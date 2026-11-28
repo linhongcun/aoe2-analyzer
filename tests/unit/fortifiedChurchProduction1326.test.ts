@@ -4,6 +4,7 @@ import { ECO as eco } from '../../src/data/eco';
 import { evaluateArmyCost } from '../../src/domain/armyCost';
 import { emptyArmyCost } from '../../src/domain/armyCostConfig';
 import { projectArmySupply } from '../../src/domain/armySupply';
+import { CUMAN_MERCENARY_KIPCHAK_ID } from '../../src/domain/gameIds';
 import {
   calculateProduction,
   decodeProduction,
@@ -303,6 +304,7 @@ describe('#1326 强化教堂生产计算（共享 unitTrainingSites 单一事实
     }
 
     missing.sort((a, b) => a.civ.localeCompare(b.civ) || a.building - b.building || a.unit - b.unit);
-    expect(missing).toEqual([]);
+    // Issue 1548 有意在生产可用性入口排除零造价库曼雇佣兵精锐钦察（1260）；锁定除该项外零其他漏列（Issue 1605）。
+    expect(missing).toEqual([{ building: 82, civ: 'Cumans', unit: CUMAN_MERCENARY_KIPCHAK_ID }]);
   });
 });

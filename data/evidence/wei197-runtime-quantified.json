@@ -909,7 +909,7 @@
                 "waitSec": 52.5,
                 "from": 205.4,
                 "to": 257.9,
-                "reasonZh": "木头差 33（等待 约 52.5 秒）"
+                "reasonZh": "木材差 33（等待 约 52.5 秒）"
               }
             ]
           },
@@ -973,7 +973,7 @@
                 "waitSec": 4.3,
                 "from": 292.9,
                 "to": 297.2,
-                "reasonZh": "木头差 9（等待 约 4.3 秒）"
+                "reasonZh": "木材差 9（等待 约 4.3 秒）"
               },
               {
                 "type": "resource_short",
@@ -982,7 +982,7 @@
                 "waitSec": 38.2,
                 "from": 297.2,
                 "to": 335.4,
-                "reasonZh": "木头差 75（等待 约 38.2 秒）"
+                "reasonZh": "木材差 75（等待 约 38.2 秒）"
               },
               {
                 "type": "resource_short",
@@ -991,7 +991,7 @@
                 "waitSec": 54.5,
                 "from": 335.4,
                 "to": 389.9,
-                "reasonZh": "木头差 75（等待 约 54.5 秒）"
+                "reasonZh": "木材差 75（等待 约 54.5 秒）"
               }
             ]
           },
@@ -1295,7 +1295,7 @@
             "waitSec": 52.5,
             "from": 205.4,
             "to": 257.9,
-            "reasonZh": "木头差 33（等待 约 52.5 秒）"
+            "reasonZh": "木材差 33（等待 约 52.5 秒）"
           },
           {
             "type": "resource_short",
@@ -1304,7 +1304,7 @@
             "waitSec": 4.3,
             "from": 292.9,
             "to": 297.2,
-            "reasonZh": "木头差 9（等待 约 4.3 秒）"
+            "reasonZh": "木材差 9（等待 约 4.3 秒）"
           },
           {
             "type": "resource_short",
@@ -1313,7 +1313,7 @@
             "waitSec": 38.2,
             "from": 297.2,
             "to": 335.4,
-            "reasonZh": "木头差 75（等待 约 38.2 秒）"
+            "reasonZh": "木材差 75（等待 约 38.2 秒）"
           },
           {
             "type": "resource_short",
@@ -1322,7 +1322,7 @@
             "waitSec": 54.5,
             "from": 335.4,
             "to": 389.9,
-            "reasonZh": "木头差 75（等待 约 54.5 秒）"
+            "reasonZh": "木材差 75（等待 约 54.5 秒）"
           },
           {
             "type": "resource_short",

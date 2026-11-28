@@ -28,7 +28,18 @@ const withUnits = (changes: Record<number, Unit | undefined>, check: () => void)
     if (value) map[Number(id)] = value;
     else delete map[Number(id)];
   }
-  state.core = { ...original, unitById: map };
+  // 同步更新 core.units 以满足 unitDetailSafety 的 indexMatches 完整性校验（Issue 1605）。
+  const seen = new Set<number>();
+  const units: Unit[] = [];
+  for (const unit of original.units) {
+    seen.add(unit.id);
+    if (!Object.hasOwn(changes, String(unit.id))) units.push(unit);
+    else if (changes[unit.id]) units.push(changes[unit.id]!);
+  }
+  for (const [id, value] of Object.entries(changes)) {
+    if (value && !seen.has(Number(id))) units.push(value);
+  }
+  state.core = { ...original, units, unitById: map };
   const before = structuredClone(map);
   try {
     check();
