@@ -128,6 +128,10 @@ const STAMPS: Record<string, Stamp> = {
     how: 'Discourse created_at',
   },
   'https://forums.ageofempires.com/t/how-to-get-better-at-team-games/112860 published': { ts: '2021-01-03T09:36:54.356Z', how: 'Discourse created_at' },
+  'https://www.youtube.com/watch?v=unHGD4FAXjU published': {
+    ts: '2026-11-15T02:00:27-08:00',
+    how: '2026-11-29 读取 YouTube 公开页 publishDate/uploadDate；北京时间 2026-11-15',
+  },
 };
 
 /** 来源时间戳换算成北京时间（UTC+8）的日期 */

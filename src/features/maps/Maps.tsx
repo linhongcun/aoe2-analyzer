@@ -3,9 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
+import { hasMapTactics } from '../../data/mapTacticsIndex';
 import { CivIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs } from '../../shared/ui/layout';
+import { MapTacticsLoader } from './components/MapTacticsLoader';
 import { mapGuides } from './guides';
 import { mapMatchesQuery, selectMap } from './mapSelection';
 import { MapPositions } from './MapPositions';
@@ -43,7 +45,11 @@ export default function Maps() {
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
   const missing = selection.kind === 'missing';
   const guide = selected ? mapGuides[selected.id] : undefined;
+  const hasTactics = selected ? hasMapTactics(selected.id) : false;
   const showDetail = raw != null && listHold !== raw;
+  // Issue 1571：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把右侧详情弹回顶部
+  const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
+  const skipScrollResetRef = useRef(false);
 
   useEffect(() => {
     const pane = listRef.current;
@@ -56,7 +62,13 @@ export default function Maps() {
   }, [selected?.id, filtered.length]);
 
   useEffect(() => {
-    detailPaneRef.current?.scrollTo(0, 0);
+    const mapChanged = prevNavRef.current.id !== selected?.id || prevNavRef.current.missing !== missing;
+    prevNavRef.current = { id: selected?.id, missing };
+    const skipScroll = skipScrollResetRef.current && !mapChanged && !focusDetail.current;
+    skipScrollResetRef.current = false;
+    if (!skipScroll && (mapChanged || focusDetail.current)) {
+      detailPaneRef.current?.scrollTo(0, 0);
+    }
     if (!focusDetail.current) return;
     focusDetail.current = false;
     detailRef.current?.focus({ preventScroll: true });
@@ -248,7 +260,7 @@ export default function Maps() {
                         </p>
                       </section>
                     )}
-                    <h4>推荐文明</h4>
+                    <h4>{hasTactics ? '入门示例文明' : '推荐文明'}</h4>
                     <ul className="map-civs">
                       {guide.civs.map(([id, why]) => (
                         <li key={id}>
@@ -260,7 +272,19 @@ export default function Maps() {
                         </li>
                       ))}
                     </ul>
+                    {hasTactics && (
+                      <p className="map-tactics-intro-guide">以上为入门上手示例；如需按文明反查完整适用套路与反制清单，请浏览下方「竞技场战术库」。</p>
+                    )}
                   </>
+                )}
+                {hasTactics && (
+                  <MapTacticsLoader
+                    mapId={selected.id}
+                    detailPaneRef={detailPaneRef}
+                    onBeforeSyncMapParam={() => {
+                      skipScrollResetRef.current = true;
+                    }}
+                  />
                 )}
                 <MapPositions mapId={selected.id} />
                 <details>

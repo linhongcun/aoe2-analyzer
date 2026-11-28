@@ -5,6 +5,7 @@ import { MIXED_ARMY_ENEMIES, MIXED_ARMY_SCENARIOS } from '../../src/domain/mixed
 import { PLAN_AGES, PLAN_EXAMPLES, PLAN_OPENNESSES, POSITION_NAMES, SUPPLY_NAMES, TASK_KINDS } from '../../src/domain/teamPlan';
 import { CONTENT_ACQUISITIONS, CONTENT_EVIDENCE_STATUSES, CONTENT_KINDS, CONTENT_MODES } from '../../src/domain/contentCatalog';
 import { GLOSSARY_CATEGORIES } from '../../src/domain/glossary';
+import { MAP_TACTIC_AGES, MAP_TACTIC_CATEGORIES, MAP_TACTIC_SOURCE_KINDS, MAP_TACTIC_TIERS } from '../../src/domain/mapTactics';
 import mixedContent from '../../data/content/mixed-army.json';
 
 type Schema = Record<string, unknown>;
@@ -63,5 +64,13 @@ describe('content schema 与 domain 允许值一致（issue 838）', () => {
   it('glossary：分类相等', () => {
     const s = schema('content-glossary');
     expect(sorted(values(s, '$defs.term.properties.category.enum'))).toEqual(sorted(GLOSSARY_CATEGORIES));
+  });
+
+  it('mapTactics：层级、时代、分类与来源口径枚举完全一致', () => {
+    const s = schema('content-map-tactics');
+    expect(sorted(values(s, '$defs.tactic.properties.tier.enum'))).toEqual(sorted(MAP_TACTIC_TIERS));
+    expect(sorted(values(s, '$defs.tactic.properties.ages.items.enum'))).toEqual(sorted(MAP_TACTIC_AGES));
+    expect(sorted(values(s, '$defs.tactic.properties.category.enum'))).toEqual(sorted(MAP_TACTIC_CATEGORIES));
+    expect(sorted(values(s, '$defs.source.properties.kind.enum'))).toEqual(sorted(MAP_TACTIC_SOURCE_KINDS));
   });
 });

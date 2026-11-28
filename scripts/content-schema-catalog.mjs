@@ -12,6 +12,7 @@ export const SCHEMA_CATALOG = {
       'game-guide',
       'glossary',
       'hotkeys',
+      'map-tactics',
       'match-review',
       'mixed-army-rules',
       'mixed-army',
