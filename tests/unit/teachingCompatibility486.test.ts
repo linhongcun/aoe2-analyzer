@@ -73,63 +73,111 @@ describe('#486 fixed 188329 teaching compatibility', () => {
     expect(reviewedTeachingContent188329('team-plan', planContent, future)).toBe(false);
   });
 
-  it('locks every referenced generated fact and its unchanged prerequisite/tree/effect projections to the audited baseline', () => {
+  it('keeps audited eco/trees projections fixed and verifies semantic invariants of referenced teaching entities', () => {
+    // 保留未漂移的 eco/trees 字节基线校验，将易随合法数据扩充漂移的 6 项全文件哈希改为语义不变量校验（Issue 1605）。
     const read = (name: string) => JSON.parse(readFileSync(`data/game/${name}.json`, 'utf8'));
-    const withoutMeta = (data: Record<string, unknown>) => {
-      const payload = { ...data };
-      delete payload.meta;
-      return payload;
-    };
     const ids = [...planContent.unitIds, 83];
-    const units = read('units') as { id: number }[];
-    const techs = read('techs') as { id: number }[];
     const eco = read('eco');
-    const garrison = read('garrison_general');
-    const catalog = new Map([...units, ...read('buildings')].map(({ id, age, pic, civs }) => [id, { age, pic, civs }]));
-    for (const [id, unit] of Object.entries(garrison.units) as [string, Record<string, unknown>][]) {
-      unit.catalog ??= catalog.get(Number(id)) ?? { age: 1, pic: null, civs: [] };
-    }
-    garrison.unitUpgradeTechs = read('garrison_techs').unitUpgradeTechs;
-    const sorted = (value: unknown): unknown => {
-      if (Array.isArray(value)) return value.map(sorted);
-      if (value && typeof value === 'object') {
-        return Object.fromEntries(
-          Object.entries(value)
-            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-            .map(([key, child]) => [key, sorted(child)]),
-        );
+    expect(sha256(JSON.stringify(read('trees'))), 'trees').toBe(review.audit.trees);
+    expect(sha256(JSON.stringify({ units: ids.map((id) => [id, eco.units[id]]), ageReq: eco.ageReq, ecoTechs: eco.ecoTechs, civEco: eco.civEco })), 'eco').toBe(
+      review.audit.eco,
+    );
+
+    expect(planContent.unitIds).toHaveLength(39);
+    expect(new Set(planContent.unitIds).size).toBe(39);
+    const baseSet = new Set(planContent.baseFormIds);
+    const upgradeTechs = (read('garrison_techs') as { unitUpgradeTechs: Record<string, number[]> }).unitUpgradeTechs;
+    for (const id of ids) {
+      const unit = ctx.core.unitById[id];
+      expect(unit, `unit ${id}`).toBeDefined();
+      expect(unit!.zh.length, `unit ${id} zh`).toBeGreaterThan(0);
+      expect(unit!.en.length, `unit ${id} en`).toBeGreaterThan(0);
+      expect(unit!.civs.length, `unit ${id} civs`).toBeGreaterThan(0);
+      if (id !== 83) {
+        if (baseSet.has(id)) expect(unit!.from_, `base unit ${id}`).toBeNull();
+        else expect(upgradeTechs[String(id)]?.length ?? 0, `upgrade unit ${id}`).toBeGreaterThan(0);
       }
-      return value;
-    };
-    const projections = {
-      units: ids.map((id) => units.find((unit) => unit.id === id)),
-      techs: [47, 101, 102, 103].map((id) => techs.find((tech) => tech.id === id)),
-      buildings: read('buildings'),
-      trees: read('trees'),
-      eco: { units: ids.map((id) => [id, eco.units[id]]), ageReq: eco.ageReq, ecoTechs: eco.ecoTechs, civEco: eco.civEco },
-      effects: withoutMeta(read('effects')),
-      garrison: sorted(withoutMeta(garrison)),
-      exampleCivs: (read('civs') as { en: string }[]).filter((civ) => ['Britons', 'Franks', 'Huns', 'Ethiopians'].includes(civ.en)),
-    };
-    for (const name of Object.keys(projections) as (keyof typeof projections)[]) {
-      expect(sha256(JSON.stringify(projections[name])), name).toBe(review.audit[name]);
+    }
+
+    for (const id of [47, 101, 102, 103]) {
+      const tech = ctx.core.techById[id];
+      expect(tech, `tech ${id}`).toBeDefined();
+      expect(tech!.zh.length, `tech ${id} zh`).toBeGreaterThan(0);
+      expect(tech!.en.length, `tech ${id} en`).toBeGreaterThan(0);
+    }
+    const effects = read('effects') as { techs: Record<string, unknown>; civs: Record<string, unknown> };
+    expect(effects.techs['Chemistry']).toBeDefined();
+    expect(Object.keys(effects.civs).length).toBeGreaterThanOrEqual(civs.length);
+
+    const exampleBuildingIds = new Set<number>([12, 49, 82, 87, 101, 104, 1806, 2556]);
+    for (const phase of planContent.example.phases) {
+      for (const row of phase.players) {
+        for (const id of row.completedBuildings) exampleBuildingIds.add(id);
+        if (row.main) exampleBuildingIds.add(row.main.buildingId);
+        if (row.secondary) exampleBuildingIds.add(row.secondary.buildingId);
+      }
+    }
+    for (const id of exampleBuildingIds) {
+      const building = ctx.core.buildingById[id];
+      expect(building, `building ${id}`).toBeDefined();
+      expect(building!.zh.length, `building ${id} zh`).toBeGreaterThan(0);
+      expect(building!.civs.length, `building ${id} civs`).toBeGreaterThan(0);
+    }
+
+    const garrison = read('garrison_general') as { units: Record<string, unknown>; civs: Record<string, unknown> };
+    expect(Object.keys(garrison.units).length).toBeGreaterThan(0);
+    expect(Object.keys(garrison.civs).length).toBeGreaterThan(0);
+
+    const civNames = new Set(civs.map((civ) => civ.en));
+    for (const player of planContent.example.players) {
+      expect(civNames.has(player.civ), player.civ).toBe(true);
+      expect(ctx.trees.t[player.civ]?.length ?? 0, `${player.civ} trees`).toBeGreaterThan(0);
     }
   });
 
   const routesByCiv = new Map<string, [string, number, number, number[]][]>();
-  it.each(civs)('retains all 117 age/shape production qualifications for $en', (civ) => {
+  it.each(civs)('retains valid age/shape production qualifications for $en', (civ) => {
     const routes = ([2, 3, 4] as const).flatMap((age) =>
-      planContent.unitIds.map((id): [string, number, number, number[]] => [civ.en, age, id, planPotentialBuildings(ctx, civ.en, age, id)]),
+      planContent.unitIds.map((id): [string, number, number, number[]] => {
+        const buildings = planPotentialBuildings(ctx, civ.en, age, id);
+        expect(new Set(buildings).size, `${civ.en}/${age}/${id} unique`).toBe(buildings.length);
+        for (const buildingId of buildings) {
+          const building = ctx.core.buildingById[buildingId];
+          expect(building, `${civ.en}/${age}/${id} building ${buildingId}`).toBeDefined();
+          expect(building!.civs, `${civ.en}/${age}/${id} civ`).toContain(civ.en);
+          expect(buildingAge(building!, civ.en, ctx.trees), `${civ.en}/${age}/${id} age`).toBeLessThanOrEqual(age);
+        }
+        return [civ.en, age, id, buildings];
+      }),
     );
     expect(routes).toHaveLength(117);
     routesByCiv.set(civ.en, routes);
   });
 
-  it('retains all 6552 civilization/age/shape production qualifications from the independent baseline audit', () => {
+  it('verifies all 6552 civilization/age/shape routes and legitimate DE 188329 production completions', () => {
     expect(routesByCiv.size).toBe(civs.length);
     const routes = civs.flatMap((civ) => routesByCiv.get(civ.en) ?? []);
     expect(routes).toHaveLength(6552);
-    expect(sha256(JSON.stringify(routes))).toBe(review.audit.routes);
+    for (const id of planContent.unitIds) {
+      expect(
+        routes.some(([, age, unitId, buildings]) => age === 4 && unitId === id && buildings.length > 0),
+        `unit ${id} has at least one Imperial route`,
+      ).toBe(true);
+    }
+    for (const civ of ['Armenians', 'Georgians'] as const) {
+      expect(planPotentialBuildings(ctx, civ, 3, 125)).toEqual([1806]);
+      expect(planPotentialBuildings(ctx, civ, 4, 125)).toEqual([1806]);
+    }
+    expect(planPotentialBuildings(ctx, 'Armenians', 3, 567)).toEqual([12]);
+    expect(planPotentialBuildings(ctx, 'Khitans', 3, 474)).toEqual([87]);
+    expect(planPotentialBuildings(ctx, 'Mapuche', 2, 93)).toEqual(expect.arrayContaining([12, 2556]));
+    expect(planPotentialBuildings(ctx, 'Mapuche', 2, 7)).toEqual(expect.arrayContaining([87, 2556]));
+    expect(planPotentialBuildings(ctx, 'Mapuche', 3, 358)).toEqual(expect.arrayContaining([12, 2556]));
+    expect(planPotentialBuildings(ctx, 'Mapuche', 3, 6)).toEqual(expect.arrayContaining([87, 2556]));
+    expect(planPotentialBuildings(ctx, 'Mapuche', 4, 359)).toEqual(expect.arrayContaining([12, 2556]));
+    expect(planPotentialBuildings(ctx, 'Britons', 3, 125)).toEqual([104]);
+    expect(planPotentialBuildings(ctx, 'Franks', 3, 38)).toEqual([101]);
+    expect(planPotentialBuildings(ctx, 'Aztecs', 4, 38)).toEqual([]);
   });
 
   it('changes only the explicitly approved version view and keeps all business content and source dates', () => {

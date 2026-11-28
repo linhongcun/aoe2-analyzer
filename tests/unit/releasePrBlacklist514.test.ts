@@ -67,7 +67,7 @@ it('#659 pageRegistry and global shared CSS require complete browser coverage ev
 
 it('#659 a feature keeps its own width/theme guard; unrelated civs and long tours need actual owners', () => {
   const matrix = readdirSync('tests/e2e')
-    .filter((name) => name.endsWith('197.spec.ts') || name === 'civDlcFilters.spec.ts' || name === 'smoke.spec.ts')
+    .filter((name) => /^[a-z]+197\.spec\.ts$/.test(name) || name === 'civDlcFilters.spec.ts' || name === 'smoke.spec.ts')
     .map((name) => `tests/e2e/${name}`);
   const wei = applyBrowserPolicy(
     { scope: 'targeted', full: false, data: false, features: ['civs'], unit: [], e2e: matrix, paths: ['tests/unit/wei197.test.ts'] },

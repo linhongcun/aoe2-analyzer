@@ -133,7 +133,15 @@ describe('#243 exact shapes and independently confirmed prerequisites', () => {
     expect(state.completedForms).toEqual([492]);
   });
   it('uses eco/tree routes rather than Unit.b and rejects a wrong or future building', () => {
-    expect(ctx.core.unitById[125]!.b).not.toBe(104);
+    const monk = ctx.core.unitById[125]!;
+    // DE 188329 目录中僧侣 Unit.b 为修道院（104），亚美尼亚/格鲁吉亚须走强化教堂（1806）路线（Issue 1605）。
+    expect(monk.b).toBe(104);
+    for (const civ of ['Armenians', 'Georgians'] as const) {
+      expect(planPotentialBuildings(ctx, civ, 3, 125)).toEqual([1806]);
+      expect(checkPlanForce(ctx, player(civ), row({ completedBuildings: [1806] }), 3, force(125, 1806)).status).toBe('conditions-met');
+      expect(checkPlanForce(ctx, player(civ), row({ completedBuildings: [monk.b] }), 3, force(125, 1806)).status).toBe('missing-prerequisites');
+      expect(checkPlanForce(ctx, player(civ), row({ completedBuildings: [monk.b] }), 3, force(125, monk.b)).status).toBe('invalid');
+    }
     expect(checkPlanForce(ctx, player(), row({ completedBuildings: [104] }), 3, force(125, 104)).status).toBe('conditions-met');
     expect(checkPlanForce(ctx, player(), row({ completedBuildings: [87] }), 3, force(38, 87)).status).toBe('invalid');
     const plan = defaultTeamPlan();

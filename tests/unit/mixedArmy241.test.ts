@@ -139,11 +139,17 @@ describe('#241 honest unit prerequisites', () => {
   });
   it('uses actual monk production location rather than the catalog Unit.b', () => {
     const unit = ctx.core.unitById[125]!;
-    const result = prereq({ civ: 'Britons', age: 3, unitId: 125, completedBuildings: [104] });
-    expect(unit.b).not.toBe(104);
-    expect(result.potentialBuildingIds).toContain(104);
-    expect(result.status).toBe('conditions-met');
-    expect(prereq({ unitId: 125, completedBuildings: [unit.b] }).status).toBe('missing-prerequisites');
+    // DE 188329 目录中僧侣 Unit.b 为修道院（104），亚美尼亚/格鲁吉亚实际生产建筑为强化教堂（1806）（Issue 1605）。
+    expect(unit.b).toBe(104);
+    for (const civ of ['Armenians', 'Georgians'] as const) {
+      const actual = prereq({ civ, age: 3, unitId: 125, completedBuildings: [1806] });
+      expect(actual.potentialBuildingIds).toEqual([1806]);
+      expect(actual.status).toBe('conditions-met');
+      expect(prereq({ civ, age: 3, unitId: 125, completedBuildings: [unit.b] }).status).toBe('missing-prerequisites');
+    }
+    const britonsMonk = prereq({ civ: 'Britons', age: 3, unitId: 125, completedBuildings: [104] });
+    expect(britonsMonk.potentialBuildingIds).toContain(104);
+    expect(britonsMonk.status).toBe('conditions-met');
   });
   it('retains a lower selected shape and reports its replacement conflict', () => {
     const result = prereq({ unitId: 24, completedForms: [24, 492], completedBuildings: [87] });

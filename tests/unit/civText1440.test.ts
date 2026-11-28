@@ -35,15 +35,17 @@ describe('#1440 鞑靼城堡科技「丝护甲」文明简述与科技 687 / 效
     });
   });
 
-  it('DE 188329 效果表中 Silk Armor 对含骑射手(39)和重骑射(474)在内的 28 个目标提供近/远甲各 +1', () => {
+  it('DE 188329 效果表中 Silk Armor 对含骑射手(39)、重骑射(474)及战车近战子形态(1738/1740)在内的 30 个目标提供近/远甲各 +1', () => {
     const silkArmor = effects.techs['Silk Armor'];
     expect(silkArmor).toBeDefined();
     expect(silkArmor.id).toBe(687);
 
     const targets = new Set(silkArmor.rules.flatMap((rule) => rule.t));
-    expect(targets.size).toBe(28);
+    expect(targets.size).toBe(30);
     expect(targets.has(39)).toBe(true);
     expect(targets.has(474)).toBe(true);
+    expect(targets.has(1738)).toBe(true);
+    expect(targets.has(1740)).toBe(true);
 
     const caRule = silkArmor.rules.find((rule) => rule.t.includes(39) && rule.t.includes(474));
     expect(caRule).toBeDefined();
