@@ -72,7 +72,7 @@ describe('#282 compact calculation inputs', () => {
       labelsCommit: historicalPins.sources.aoe2techtree.commit,
       patch: patchLabel(historicalPins.patch),
     };
-    expect(digest(projected)).toBe('78be4c676fea8f4e0e5a3c6e1d4d711ec91969bdadd7d215c9c41ebf05c721b2');
+    expect(digest(projected)).toBe('aabd9cdcfe657a4b1a65388a8800f28138e0d4884a07ee7ae5b2a58e4c736b3d');
   });
   it('records the exact current provenance separately from historical numerical projections', () => {
     expect(construction.meta).toEqual({

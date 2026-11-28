@@ -429,4 +429,30 @@ describe('建筑详情各文明满科技对照（#1393）', () => {
     expect(garrisonChecked).toBeGreaterThan(2000);
     expect(constructionChecked).toBeGreaterThan(3000);
   });
+
+  it('鞑靼 82/234/79/109 城堡与帝王共 8 组跳转链接自动剔除免费扳指 437 且空/满箭上限不变（Issue 1535）', () => {
+    const expected = [
+      [82, 3, [199, 200], 5, 21],
+      [82, 4, [47, 199, 200, 201], 5, 21],
+      [234, 3, [199, 200], 1, 5],
+      [234, 4, [47, 199, 200, 201], 1, 5],
+      [79, 3, [199, 200], 1, 5],
+      [79, 4, [47, 199, 200, 201], 1, 5],
+      [109, 3, [199, 200], 0, 10],
+      [109, 4, [47, 64, 199, 200, 201], 0, 10],
+    ] as const;
+    for (const [bid, age, manualIds, baseProj, maxProj] of expected) {
+      const b = building(bid);
+      const rank = buildBuildingCivRank(ctx, b, age, readyArrows(b, age));
+      const row = rank.rows.find((r) => r.civ === 'Tatars')!;
+      expect(row.garrisonTechIds, `Tatars/${bid}/age${age}`).toEqual([...manualIds]);
+      expect(row.garrisonTechIds).not.toContain(437);
+      expect([row.baseProj, row.maxProj]).toEqual([baseProj, maxProj]);
+      const href = buildBuildingRankGarrisonHref(bid, row, age);
+      const parsed = readGeneralGarrison(new URLSearchParams(href.slice(href.indexOf('?') + 1)), b);
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.config.techs).toEqual([...manualIds]);
+      expect(calculateGeneralGarrison(ctx, b, parsed.config).errors).toEqual([]);
+    }
+  });
 });

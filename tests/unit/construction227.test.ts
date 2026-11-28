@@ -407,4 +407,34 @@ describe('#227 construction', () => {
     expect(toggleConstructionTech(ctx, turksCastleWithChem, 47)).not.toContain(47);
     expect(calculateConstruction(ctx, { ...turksCastleWithChem, task: 'wood' }).free.has(47)).toBe(false);
   });
+  it('applies free Burmese lumberjack upgrades and keeps 4 other auto-bonus civs zero-leak (Issue 1535)', () => {
+    const burmeseCases = [
+      { buildingId: 82, age: 4, free: [202, 203, 221], forgone: 168.8653, extraForgone: 84.4327 },
+      { buildingId: 82, age: 3, free: [202, 203], forgone: 158.0636, extraForgone: 79.0318 },
+      { buildingId: 70, age: 2, free: [202], forgone: 17.3205, extraForgone: 8.6603 },
+    ] as const;
+    for (const c of burmeseCases) {
+      const res = calc({
+        buildingId: c.buildingId,
+        civ: 'Burmese',
+        age: c.age,
+        builders: '4',
+        baseline: '1',
+        hasTownCenter: true,
+        task: 'wood',
+        walk: '3',
+        farm: '0',
+      });
+      expect(res.errors, `Burmese/${c.buildingId}/age${c.age}`).toEqual([]);
+      expect([...res.free].sort((a, b) => a - b)).toEqual([...c.free]);
+      expect(res.target!.forgone).toBeCloseTo(c.forgone, 3);
+      expect(res.target!.extraForgone).toBeCloseTo(c.extraForgone, 3);
+    }
+
+    for (const civ of ['Tatars', 'Burmese', 'Koreans', 'Muisca', 'Wu'] as const) {
+      expect([...freeConstructionTechs(ctx, config({ buildingId: 82, civ, age: 4, task: '' }))], `${civ} task=''`).toEqual([]);
+      const woodFree = [...freeConstructionTechs(ctx, config({ buildingId: 82, civ, age: 4, task: 'wood' }))].sort((a, b) => a - b);
+      expect(woodFree, `${civ} task='wood'`).toEqual(civ === 'Burmese' ? [202, 203, 221] : []);
+    }
+  });
 });

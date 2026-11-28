@@ -17,5 +17,5 @@ it('#282 preserves the free-technology matrix for all civilizations, ages, build
           expect(freeGarrisonTechs(ctx, building, config), `${civ}/${age}/${building.id}`).toEqual(result);
           hash.update(JSON.stringify([civ, age, building.id, result]) + '\n');
         }
-  expect(hash.digest('hex')).toBe('a3dbcca9d19c4d4ad5223aa4185ba56acc3a02681e078fc0f59a0d4a4f7ee9c0');
+  expect(hash.digest('hex')).toBe('2ff75dac9ebd6cee622754c88779be592b2de22310be0fdba35fe7fc6f15ed16');
 }, 15_000);

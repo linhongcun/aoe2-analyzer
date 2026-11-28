@@ -185,6 +185,101 @@ class GarrisonGeneral224Test(unittest.TestCase):
         # the starting rule must not rewrite the normal unit catalog age.
         self.assertEqual(self.data['units']['751'].get('catalog', self.catalog['751'])['age'], 2)
 
+    def test_auto_civ_bonus_free_techs_exact_5_civs_12_items_and_zero_disabled_drift(self):
+        # Issue 1535: exact 15 civs / 37 free techs across all 56 civs (5 civs +12 items, 51 others unchanged).
+        expected_free = {
+            'Bohemians': [55, 182, 278, 279],
+            'Burmese': [202, 203, 221],
+            'Byzantines': [8, 280],
+            'Franks': [12, 13, 14],
+            'Koreans': [63, 64, 140, 211, 212, 219],
+            'Magyars': [67, 68, 75],
+            'Malay': [74, 76, 77],
+            'Muisca': [15, 48],
+            'Slavs': [602, 875],
+            'Tatars': [436, 437],
+            'Teutons': [441],
+            'Turks': [47],
+            'Vietnamese': [315],
+            'Vikings': [213, 249],
+            'Wu': [374, 375],
+        }
+        self.assertEqual(len(self.data['civs']), 56)
+        self.assertEqual(set(self.data['civs']), set(self.techs['civs']))
+        for civ, record in self.data['civs'].items():
+            with self.subTest(civ=civ):
+                self.assertEqual(record['free'], expected_free.get(civ, []))
+                self.assertEqual(self.techs['civs'][civ]['free'], record['free'])
+                self.assertEqual(self.techs['civs'][civ]['disabled'], record['disabled'])
+        self.assertEqual(sum(len(r['free']) for r in self.data['civs'].values()), 37)
+        # Auto-bonus internal mutual-exclusion Type=102 commands must never pollute disabled.
+        self.assertEqual(len(self.data['civs']['Huns']['disabled']), 37)
+        self.assertNotIn(238, self.data['civs']['Huns']['disabled'])
+        self.assertEqual(len(self.data['civs']['Mongols']['disabled']), 29)
+        self.assertTrue({286, 287, 288, 388}.isdisjoint(self.data['civs']['Mongols']['disabled']))
+        self.assertEqual(len(self.data['civs']['Wei']['disabled']), 33)
+        self.assertTrue({1056, 1057, 1058, 1059}.isdisjoint(self.data['civs']['Wei']['disabled']))
+
+    def test_is_starting_civ_bonus_and_derive_civ_free_and_disabled_synthetic(self):
+        # Positive & negative boundary matrix for is_starting_civ_bonus (Issue 1535).
+        mk_tech = lambda **kw: {
+            'Civ': 1, 'ResearchLocation': -1, 'EffectID': 1, 'Cost': [],
+            'RequiredTechs': [-1, -1, -1, -1, -1, -1], 'RequiredTechCount': 0, **kw,
+        }
+        self.assertTrue(module.is_starting_civ_bonus(mk_tech()))
+        self.assertTrue(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[104, -1], RequiredTechCount=1)))
+        self.assertTrue(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[0, -1], RequiredTechCount=0)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[104, 104], RequiredTechCount=2)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(RequiredTechCount=-1)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(EffectID=-1)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(ResearchLocation=82)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(Cost=[[7, 1, 1]])))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[103], RequiredTechCount=1)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[307], RequiredTechCount=1)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[104, 107], RequiredTechCount=2)))
+        self.assertFalse(module.is_starting_civ_bonus(mk_tech(RequiredTechs=[], RequiredTechCount=1)))
+
+        def zero_cmds(tid, resources=(0, 3)):
+            return [{'Type': 101, 'A': tid, 'B': r, 'C': 0, 'D': 0} for r in resources] + [
+                {'Type': 103, 'A': tid, 'B': -1, 'C': 0, 'D': 0}
+            ]
+
+        # Synthetic .dat slice testing tree/auto separation, EffectID bounds, disabled auto, conditional & partial zeroing.
+        effects = [
+            {'EffectCommands': [{'Type': 102, 'A': -1, 'B': -1, 'C': -1, 'D': 2}, *zero_cmds(10)]},  # 0: TechTreeID
+            {'EffectCommands': [*zero_cmds(11), {'Type': 102, 'A': -1, 'B': -1, 'C': -1, 'D': 99}]},  # 1: Dark 104 bonus + Type 102
+            {'EffectCommands': zero_cmds(12)},  # 2: disabled auto tech (id=2)
+            {'EffectCommands': zero_cmds(13)},  # 3: Imperial age-gated (req=[103])
+            {'EffectCommands': zero_cmds(14)},  # 4: costed auto tech
+            {'EffectCommands': [{'Type': 101, 'A': 15, 'B': 2, 'C': 0, 'D': 0}, {'Type': 103, 'A': 15, 'B': -1, 'C': 0, 'D': 0}]},  # 5: partial zero
+            {'EffectCommands': [{'Type': 101, 'A': 16, 'B': 0, 'C': 0, 'D': 0}]},  # 6: missing Type=103
+        ]
+        techs = [
+            mk_tech(EffectID=1, RequiredTechs=[104, -1], RequiredTechCount=1),  # 0: valid Dark 104 bonus -> 11 free, Type=102=99 ignored
+            mk_tech(EffectID=999),  # 1: out-of-bounds EffectID -> safely skipped
+            mk_tech(EffectID=2),  # 2: disabled by TechTreeID -> 12 excluded
+            mk_tech(EffectID=3, RequiredTechs=[103], RequiredTechCount=1),  # 3: age-gated -> 13 excluded
+            mk_tech(EffectID=4, Cost=[[0, 1, 1]]),  # 4: costed -> 14 excluded
+            mk_tech(EffectID=5),  # 5: partial resource zero -> 15 excluded
+            mk_tech(EffectID=6),  # 6: missing time zero -> 16 excluded
+            mk_tech(Civ=2, EffectID=2),  # 7: other civ -> excluded
+            mk_tech(),  # 8: filler
+            mk_tech(),  # 9: filler
+            mk_tech(ResearchLocation=82, Cost=[[0, 100, 1], [3, 50, 1]]),  # 10: free via TechTreeID
+            mk_tech(ResearchLocation=82, Cost=[[0, 100, 1], [3, 50, 1]]),  # 11: free via Dark 104 bonus
+            mk_tech(ResearchLocation=82, Cost=[[0, 100, 1], [3, 50, 1]]),  # 12: via disabled auto
+            mk_tech(ResearchLocation=82, Cost=[[0, 100, 1], [3, 50, 1]]),  # 13: via age-gated auto
+            mk_tech(ResearchLocation=82, Cost=[[0, 100, 1], [3, 50, 1]]),  # 14: via costed auto
+            mk_tech(ResearchLocation=82, Cost=[[0, 200, 1], [2, 100, 1]]),  # 15: partial zero (Teutons 322 shape)
+            mk_tech(ResearchLocation=82, Cost=[[0, 100, 1]]),  # 16: missing Type=103
+        ]
+        free, disabled = module.derive_civ_free_and_disabled(
+            {'Effects': effects}, techs, {'TechTreeID': 0}, 1, {10, 11, 12, 13, 14, 15, 16},
+        )
+        self.assertEqual(free, [10, 11])
+        self.assertEqual(disabled, [2])
+        self.assertNotIn(99, disabled)
+
 
 if __name__ == '__main__':
     unittest.main()

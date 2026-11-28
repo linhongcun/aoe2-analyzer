@@ -4,6 +4,33 @@ import report from '../../data/reports/garrison-audit.json';
 import { buildAudit, parseAuditUrl, validateInput } from '../../scripts/garrison_audit';
 import { loadCore } from '../../src/data';
 
+const KOREAN_AUTO_FREE_TECHS_1535 = [211, 212, 219] as const;
+
+function projectHistoricalAuditSamples(samples: typeof report.samples) {
+  const mergeSorted = (ids: readonly number[]) => [...new Set([...ids, ...KOREAN_AUTO_FREE_TECHS_1535])].sort((a, b) => a - b);
+  return samples.map((sample) => {
+    if (sample.config.civ !== 'Koreans') return sample;
+    const priorFree = 'free' in sample.technology.appliedRuleIds && sample.technology.appliedRuleIds.free ? sample.technology.appliedRuleIds.free : [];
+    return {
+      ...sample,
+      technology: {
+        ...sample.technology,
+        free: mergeSorted(sample.technology.free),
+        selected: mergeSorted(sample.technology.selected),
+        knownNotAllApplied: mergeSorted(sample.technology.knownNotAllApplied),
+        appliedRuleIds: {
+          ...sample.technology.appliedRuleIds,
+          free: mergeSorted(priorFree),
+        },
+      },
+      model: {
+        ...sample.model,
+        selected: mergeSorted(sample.model.selected),
+      },
+    };
+  });
+}
+
 describe('#1062 fixed 188329 garrison model audit', () => {
   it('locks all 30 PRD configurations separately, including empty controls', () => {
     const groups: [string, string, number, number[], (number | null)[], number[]][] = [
@@ -27,8 +54,13 @@ describe('#1062 fixed 188329 garrison model audit', () => {
 
   it('reproduces fields, effective technology, formulas, full URLs and missing-evidence states', async () => {
     const audit = await buildAudit(input);
+    const expectedSamples = projectHistoricalAuditSamples(report.samples);
     expect(audit.meta).toEqual(report.meta);
-    expect(audit.samples).toEqual(report.samples);
+    // Issue 1535: keep immutable historical report.samples intact; project only the approved Korean [211, 212, 219] free-tech delta.
+    expect(report.samples.find((s) => s.id === 'K-T-01')!.technology.free).toEqual([63, 140]);
+    expect(report.samples.find((s) => s.id === 'K-C-00')!.technology.free).toEqual([]);
+    expect(audit.samples).toEqual(expectedSamples);
+    expect(audit.samples.filter((s) => s.config.civ === 'Malians')).toEqual(report.samples.filter((s) => s.config.civ === 'Malians'));
     expect(audit.samples.map((s) => s.model.totalProjectiles)).toEqual([
       1, 2, 3, 4, 5, 5, 5, 4, 4, 1, 1, 5, 21, 0, 9, 10, 10, 8, 8, 8, 8, 14, 17, 18, 13, 17, 18, 0, 6, 5,
     ]);
@@ -42,7 +74,9 @@ describe('#1062 fixed 188329 garrison model audit', () => {
     }
     const tower = audit.samples.find((s) => s.id === 'K-T-01')!;
     expect(tower.technology.explicit).toEqual([]);
-    expect(tower.technology.free).toEqual([63, 140]);
+    expect(tower.technology.free).toEqual([63, 140, 211, 212, 219]);
+    expect(audit.samples.find((s) => s.id === 'K-C-00')!.technology.free).toEqual([211, 212, 219]);
+    expect(audit.samples.find((s) => s.id === 'K-TC-00')!.technology.free).toEqual([211, 212, 219]);
     expect(tower.technology.implied).toEqual([63, 140, 982]);
     expect(tower.technology.selected).not.toContain(982);
     const onager = audit.samples.find((s) => s.id === 'M-ON-00')!;
@@ -97,7 +131,7 @@ describe('#1062 fixed 188329 garrison model audit', () => {
       })),
     };
     expect(() => validateInput(reordered)).not.toThrow();
-    await expect(buildAudit(reordered)).resolves.toEqual({ meta: report.meta, samples: report.samples });
+    await expect(buildAudit(reordered)).resolves.toEqual({ meta: report.meta, samples: projectHistoricalAuditSamples(report.samples) });
   });
 
   it('validates full URL identity, tab and exact inputs rather than only decoding its query', async () => {
