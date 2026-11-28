@@ -254,6 +254,20 @@ describe('#902 科技详情按源码规则呈现', () => {
     expect(svanSummaries).toContain('+2 攻击（作用于下方完整名单）');
     expect(svanSummaries.some((s) => s.startsWith('需要斯万箭塔：'))).toBe(false);
   });
+
+  it('Issue 1477：#/tech/506 呈现经济科技收益直达入口并保留 DetailSource，非收益科技不渲染入口', () => {
+    const html506 = markup('/tech/506');
+    expect(html506).toContain('class="ulink tech-payoff-entry" href="/eco-payoff?civ=Hindustanis&amp;target=506&amp;age=3"');
+    expect(visible(html506)).toContain('查看经济科技收益与研究投入');
+    expect(visible(html506)).toContain('本页不逐条模拟属性；持续生产、市场与圣物收益工具已采用固定数据编码，其余效果以游戏说明为准');
+
+    const html202 = markup('/tech/202');
+    expect(html202).toContain('class="ulink tech-payoff-entry" href="/eco-payoff?civ=Byzantines&amp;target=202&amp;age=2"');
+
+    for (const id of [213, 13, 34]) {
+      expect(markup(`/tech/${id}`), `tech ${id}`).not.toContain('tech-payoff-entry');
+    }
+  });
 });
 
 describe('256 倍科技特殊规则', () => {

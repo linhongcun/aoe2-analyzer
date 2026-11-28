@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
 import { AGE_ZH } from '../../../domain/ratings';
+import { payoffEntryHref } from '../../../domain/ecoPayoff';
 import { buildTechCostChangeView, buildTechPopulationChangeView, classifyTechDataConsumption } from '../../../domain/techDetailCost';
 import { techEffectEntries, techTypeMark } from '../../../domain/techDetailView';
 import { TECH_AKA } from '../../../data/aliases';
@@ -26,8 +27,6 @@ import { TechPopulationChanges } from './TechPopulationChanges';
 import { TechRepeatableRule } from './TechRepeatableRule';
 import '../../../shared/ui/contextLinks.css';
 import './tech-detail.css';
-
-const ECO_PAYOFF = [202, 203, 221, 55, 182, 278, 279];
 
 export default function TechDetail() {
   const { id = '' } = useParams();
@@ -86,6 +85,7 @@ export default function TechDetail() {
   const affectsParams = new URLSearchParams(params);
   affectsParams.set('tab', 'affects');
   const ageTech = tech.id === 101 || tech.id === 102 || tech.id === 103 ? tech.id : null;
+  const payoffHref = payoffEntryHref(tech);
   const jump = (target: string) => document.getElementById(target)?.scrollIntoView({ block: 'start' });
 
   return (
@@ -214,9 +214,9 @@ export default function TechDetail() {
           </div>
         </div>
         <p className="td-kicker">目录费用和时间，不含文明折扣。</p>
-        {ECO_PAYOFF.includes(tech.id) && (
+        {payoffHref && (
           <p>
-            <Link className="ulink tech-payoff-entry" to={`/eco-payoff?civ=Byzantines&target=${tech.id}&age=${tech.age}`}>
+            <Link className="ulink tech-payoff-entry" to={payoffHref}>
               查看经济科技收益与研究投入
             </Link>
           </p>

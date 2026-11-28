@@ -181,8 +181,8 @@ describe('#1448 科技来源说明与站内工具真实消费行为一致', () =
     expect(relicHindBase.resources.Gold.perMinute).toBe(30);
     expect(relicHindGtr.resources.Gold.perMinute).toBeCloseTo(33, 5);
 
-    // 506 大干道：持续生产 + 市场 + 圣物收益，不在经济收益工具可选清单中
-    expect(payoffAvailable(ctx, { civ: 'Hindustanis', age: 4 }).map((t) => t.id)).not.toContain(506);
+    // 506 大干道：Issue 1477 起已接入印度斯坦经济收益工具；按非目标边界 DetailSource 消费分类暂保持 ['production', 'market', 'relic-income']
+    expect(payoffAvailable(ctx, { civ: 'Hindustanis', age: 4 }).map((t) => t.id)).toContain(506);
     expect(marketFee({ civ: 'Hindustanis', guilds: false, unique: true })).toBe(0.1);
     const prodBefore506 = calculateProduction(ctx, {
       civ: 'Hindustanis',

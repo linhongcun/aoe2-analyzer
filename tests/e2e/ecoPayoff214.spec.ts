@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 for (const width of [360, 375, 390, 1280])
@@ -180,4 +181,160 @@ test('#1473 亚美尼亚骡车科技与波希米亚未研狂热回本（1280 & 3
     await checkLayout(width);
   }
   expect(errors).toEqual([]);
+});
+
+test.describe('Issue 1477 印度斯坦大干道纯采金回本评估、基准勾选与科技详情入口', () => {
+  const EXTRA_NOTE = '额外未计入收益：圣物 +10%、商路 +10% 与市场交易税降至 10% 属于未计入本次纯采金劳动量回本的额外收益。';
+  const GTR_URL = './#/eco-payoff?civ=Hindustanis&age=4&target=506&known=55,182,202,203,221,213,249&distance=3&minutes=10&food=0&wood=0&gold=28&stone=0';
+
+  const checkLayout = async (page: import('@playwright/test').Page, label: string) => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), label).toBe(true);
+    const wrapped = await page.locator('main .num, main .nw').evaluateAll((els) =>
+      els.flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return [];
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const tops = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.top);
+        return tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 6 ? [(el.textContent ?? '').trim()] : [];
+      }),
+    );
+    expect(wrapped, label).toEqual([]);
+  };
+
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+      [360, 760],
+    ] as const) {
+      test(`UX 图 1/2/5：${theme} @${width}×${height} 大干道完整态、非阻断蓝框对比度与 #/tech/506 入口`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('console', (m) => {
+          if (m.type() === 'error') errors.push(m.text());
+        });
+
+        await page.setViewportSize({ width, height });
+        await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
+        await page.goto(GTR_URL);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.getByTestId('eco-payoff-page')).toBeVisible();
+
+        // 下拉末尾第 8 项与基准区末尾「城堡」分组
+        const targetSelect = page.getByRole('combobox', { name: '待研究科技', exact: true });
+        await expect(targetSelect).toBeVisible();
+        const targetOpts = await targetSelect.locator('option').allTextContents();
+        expect(targetOpts).toHaveLength(8);
+        expect(targetOpts.at(-1)).toBe('大干道（城堡独特科技）');
+        const legends = await page.locator('.eco-tech-group legend').allTextContents();
+        expect(legends).toEqual(['城镇中心', '伐木场', '采矿场', '城堡']);
+        const gtrLabel = page.locator('.eco-tech-group').last().locator('.eco-check');
+        await expect(gtrLabel).toContainText('大干道');
+        await expect(gtrLabel).toContainText('城堡独特科技');
+        expect((await gtrLabel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+        // 完整结果态与蓝色非阻断说明（零橙色阻断）
+        await expect(page.getByTestId('eco-lead')).toHaveText('大干道：从现在起约 6:42。');
+        await expect(page.getByTestId('eco-balance')).toHaveText('从现在起约 6:42');
+        await expect(page.getByTestId('eco-research-time')).toHaveText('40 秒');
+        await expect(page.getByTestId('eco-resource-Gold')).toContainText('单村民：25.91 至 28.11 / 分钟');
+        await expect(page.getByTestId('eco-gain-Gold')).toHaveText('573.94');
+        await expect(page.getByTestId('eco-incomplete')).toHaveCount(0);
+        await expect(page.locator('.eco-warnings')).toHaveCount(0);
+
+        const extraNote = page.getByTestId('eco-extra-note');
+        await expect(extraNote).toBeVisible();
+        await expect(extraNote).toHaveAttribute('role', 'note');
+        await expect(extraNote).toHaveText(EXTRA_NOTE);
+        await expect(extraNote.locator('.num.nw')).toHaveCount(3);
+        const contrastViolations = (await new AxeBuilder({ page }).include('[data-testid="eco-extra-note"]').withRules(['color-contrast']).analyze())
+          .violations;
+        expect(contrastViolations, `${theme}@${width}`).toEqual([]);
+        await checkLayout(page, `gtr-${theme}-${width}`);
+
+        // UX 图 5：#/tech/506 跳链入口、触控高度与落地态（DetailSource 保持原样）
+        await page.goto('./#/tech/506');
+        await expect(page.locator('#tech h1')).toBeVisible();
+        const entry = page.getByRole('link', { name: '查看经济科技收益与研究投入', exact: true });
+        await expect(entry).toBeVisible();
+        await expect(entry).toHaveAttribute('href', '#/eco-payoff?civ=Hindustanis&target=506&age=3');
+        expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(page.locator('.detail-source')).toContainText(
+          '本页不逐条模拟属性；持续生产、市场与圣物收益工具已采用固定数据编码，其余效果以游戏说明为准',
+        );
+        await checkLayout(page, `tech506-${theme}-${width}`);
+
+        await entry.click();
+        await expect(page.getByTestId('eco-payoff-page')).toBeVisible();
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        await expect(page.getByTestId('eco-extra-note')).toBeVisible();
+        await expect(page.getByTestId('eco-resource-Gold')).toContainText('单村民：17.74 至 19.09 / 分钟');
+        await expect(page.getByTestId('eco-balance')).toContainText('零人数或无增益，无有限平衡时间');
+        await page.getByRole('textbox', { name: '黄金村民数', exact: true }).fill('28');
+        await expect(page.getByTestId('eco-balance')).toContainText('从现在起约');
+        await checkLayout(page, `tech506-landed-${theme}-${width}`);
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  test('UX 图 3/4：对照魏阻断态、基准勾选 506 评估 182 与 already 态、非印度斯坦与封建时代不可用报错', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+
+    // UX 图 3 上：魏橙色阻断对照
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./#/eco-payoff?civ=Wei&age=2&target=202&known=&distance=3&minutes=10&food=0&wood=10&gold=0&stone=0');
+    await expect(page.getByTestId('eco-incomplete')).toBeVisible();
+    await expect(page.getByTestId('eco-balance')).toHaveText('机制未完整核实，暂不提供');
+    await expect(page.getByTestId('eco-extra-note')).toHaveCount(0);
+
+    // UX 图 3 下左：基准勾选大干道后评估钻井采金法 182
+    await page.goto('./#/eco-payoff?civ=Hindustanis&age=4&target=182&known=55,202,203,221,213,249,506&distance=3&minutes=10&food=0&wood=0&gold=28&stone=0');
+    await expect(page.getByRole('checkbox', { name: '已有大干道', exact: true })).toBeChecked();
+    await expect(page.getByTestId('eco-balance')).toHaveText('从现在起约 3:28');
+    await expect(page.getByTestId('eco-resource-Gold')).toContainText('单村民：24.94 至 28.11 / 分钟');
+    await expect(page.getByTestId('eco-extra-note')).toHaveCount(0);
+
+    // UX 图 3 下右：已研究 506 且目标切为 506 进入标准 already 态
+    await page.getByRole('combobox', { name: '待研究科技', exact: true }).selectOption('506');
+    await expect(page.getByTestId('eco-already')).toBeVisible();
+    await expect(page.getByTestId('eco-lead')).toHaveText('大干道：已研究，无新增投入。');
+    await expect(page.getByTestId('eco-extra-note')).toHaveCount(0);
+
+    // UX 图 4：拜占庭帝王 & 印度斯坦封建携带 target=506&known=506（含 360 窄屏核对）
+    for (const [width, height, query] of [
+      [1280, 800, 'civ=Byzantines&age=4&target=506&known=506&distance=3&minutes=10&food=0&wood=0&gold=28&stone=0'],
+      [360, 760, 'civ=Hindustanis&age=2&target=506&known=506&distance=3&minutes=10&food=0&wood=0&gold=28&stone=0'],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`./#/eco-payoff?${query}`);
+      const targetSelect = page.getByRole('combobox', { name: '待研究科技', exact: true });
+      await expect(targetSelect).toBeVisible();
+      const optTexts = await targetSelect.locator('option').allTextContents();
+      expect(optTexts.at(-1)).toBe('大干道（当前不可用）');
+      expect(optTexts.join('|')).not.toContain('无效科技：506');
+      expect(await page.locator('.eco-tech-group legend').allTextContents()).not.toContain('城堡');
+      const alert = page.getByRole('alert');
+      await expect(alert).toContainText('大干道在当前文明或时代不可用。');
+      await expect(alert).toContainText('已有科技「大干道」在当前文明或时代不可用。');
+      await checkLayout(page, `unavail-${width}`);
+
+      const clearBtn = page.getByRole('button', { name: '清除不可用的已有科技', exact: true });
+      await expect(clearBtn).toBeVisible();
+      await clearBtn.click();
+      await expect(alert).not.toContainText('已有科技「大干道」');
+      await expect(alert).toContainText('大干道在当前文明或时代不可用。');
+    }
+
+    // 真正非法科技号仍保留「无效科技：999999」
+    await page.goto('./#/eco-payoff?civ=Byzantines&age=4&target=999999');
+    await expect(page.getByRole('combobox', { name: '待研究科技', exact: true }).locator('option').first()).toHaveText('无效科技：999999');
+    await expect(page.getByRole('alert')).toContainText('请选择支持的伐木、采金、采石或适用文明采集科技作为目标。');
+    expect(errors).toEqual([]);
+  });
 });
