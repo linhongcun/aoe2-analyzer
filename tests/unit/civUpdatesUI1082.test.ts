@@ -82,8 +82,14 @@ it('F1 keeps the history tab and full return URL through inline retry, expansion
   await act(async () => frames.splice(0).forEach((callback) => callback(0)));
   expect(fetch).toHaveBeenCalledTimes(3);
   expectContext();
-  const version = view.root.findAllByType('button').find((node) => node.props['aria-expanded'] !== undefined)!;
-  await act(async () => version.props.onClick());
+  const versionButton = () =>
+    view.root
+      .findByProps({ 'data-testid': 'entity-history' })
+      .findAllByType('button')
+      .find((node) => node.props['aria-expanded'] !== undefined)!;
+  expect(versionButton().props['aria-expanded']).toBe(true);
+  await act(async () => versionButton().props.onClick());
+  expect(versionButton().props['aria-expanded']).toBe(false);
   expectContext();
   const complete = view.root.findAllByType('a').find((node) => text(node) === '查看完整历史')!;
   expect(new URLSearchParams(complete.props.href.split('?')[1]).get('histReturn')).toBe('/civ/Cumans?tab=history');

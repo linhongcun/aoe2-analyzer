@@ -95,7 +95,9 @@ export function useCivBonusReturn(civ: string) {
   const currentRoute = useRef<RouteIdentity>(current);
   const matching =
     navigation === 'POP'
-      ? snapshots.find((snapshot) => matchesBonusReturn(snapshot, current, previous, window.history.state as HistoryState | null))
+      ? snapshots.find((snapshot) =>
+          matchesBonusReturn(snapshot, current, previous, typeof window === 'undefined' ? null : (window.history.state as HistoryState | null)),
+        )
       : undefined;
   const frozenOwner = arrivalOwner && sameRoute(arrivalOwner.route, current) ? arrivalOwner.snapshot : undefined;
   const activeSnapshot = matching ?? frozenOwner;
