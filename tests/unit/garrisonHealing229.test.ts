@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees } from '../../src/data';
+import { buildingAge } from '../../src/domain/availabilityAge';
 import {
   DEFAULT_HEALING_CONFIG,
   GARRISON_HEALING_DATA,
@@ -294,7 +295,6 @@ describe('#229 strict share configuration', () => {
     expect(badTech.errors.length).toBeGreaterThan(0);
     expect(badTech.fieldErrors).toEqual({});
   });
-
   it('Issue 1539: locks Bohemians Houfnice (1709) leave-in at Siege Workshop (49) without Chemistry (47) and restores when selected', () => {
     const base = { buildingId: 49, civ: 'Bohemians', age: 4, unitId: 1709, entry: 'created' as const, currentHp: '10', targetHp: '90' };
     expect(getHealingCandidates(ctx, config({ ...base, techs: [] })).find((c) => c.id === 1709)).toBeUndefined();
@@ -312,5 +312,24 @@ describe('#229 strict share configuration', () => {
     // 城堡时代提前化学 47 仍拦截帝王单位 1709
     expect(getHealingCandidates(ctx, config({ ...base, age: 3, techs: [47] })).find((c) => c.id === 1709)).toBeUndefined();
     expect(calc({ ...base, age: 3, techs: [47] })).toMatchObject({ status: 'ineligible', seconds: null });
+  });
+  it('keeps freeHealingTechs zero-leak across all 5 auto-bonus civs, hosts, ages and occupants (Issue 1535)', () => {
+    const hosts = getHealingBuildings(ctx);
+    let checked = 0;
+    for (const civ of ['Tatars', 'Burmese', 'Koreans', 'Muisca', 'Wu'] as const) {
+      for (const b of hosts) {
+        if (!b.civs.includes(civ)) continue;
+        const minAge = buildingAge(b, civ, ctx.trees);
+        for (let age = minAge; age <= 4; age++) {
+          const base = config({ buildingId: b.id, civ, age });
+          for (const u of getHealingCandidates(ctx, base)) {
+            const entry = u.canEnter ? ('enter' as const) : ('created' as const);
+            expect(freeHealingTechs(ctx, { ...base, unitId: u.id, entry }), `${civ}/${b.id}/age${age}/${u.id}`).toEqual([]);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBe(1407);
   });
 });

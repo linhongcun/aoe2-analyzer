@@ -180,6 +180,44 @@ def extra_label(unit):
     return (name, name)
 
 
+DARK_AGE_TECH_ID = 104
+
+
+def is_starting_civ_bonus(tech):
+    """Return True iff tech is an uncosted automatic civ bonus active at Dark Age start."""
+    if tech['ResearchLocation'] >= 1 or tech['EffectID'] < 0:
+        return False
+    if any(resource[1] > 0 for resource in tech.get('Cost') or ()):
+        return False
+    need = tech['RequiredTechCount']
+    if need < 0:
+        return False
+    if need == 0:
+        return True
+    req = [r for r in tech['RequiredTechs'] if r >= 0]
+    return len({r for r in req if r == DARK_AGE_TECH_ID}) >= need
+
+
+def derive_civ_free_and_disabled(d, techs, dat_civ, civ_index, relevant):
+    """Derive civ free and disabled tech IDs without letting auto-bonus Type=102 pollute disabled."""
+    tree_commands = d['Effects'][dat_civ['TechTreeID']]['EffectCommands']
+    disabled = sorted(int(c['D']) for c in tree_commands if c['Type'] == 102)
+    disabled_set = set(disabled)
+    free_commands = list(tree_commands)
+    for i, t in enumerate(techs):
+        if t['Civ'] == civ_index and i not in disabled_set and is_starting_civ_bonus(t) and t['EffectID'] < len(d['Effects']):
+            free_commands.extend(d['Effects'][t['EffectID']]['EffectCommands'])
+    free = sorted(
+        tid for tid in relevant
+        if any(c['Type'] == 103 and c['A'] == tid and c['C'] == 0 and c['D'] == 0 for c in free_commands)
+        and all(
+            any(c['Type'] == 101 and c['A'] == tid and c['B'] in (resource[0], -1) and c['C'] == 0 and c['D'] == 0 for c in free_commands)
+            for resource in techs[tid]['Cost'] if resource[1] > 0
+        )
+    )
+    return free, disabled
+
+
 def generate(d, raw):
     buildings = json.loads((ROOT / 'data/game/buildings.json').read_text())
     roster = json.loads((ROOT / 'data/game/units.json').read_text())
@@ -267,11 +305,8 @@ def generate(d, raw):
         automatic = [{'id': -1, 'requires': [], 'count': 0, 'effects': effects(dat_civ['TechTreeID'])}]
         automatic += [rule(i) for i, t in enumerate(techs) if t['Civ'] == index and t['ResearchLocation'] < 1]
         automatic.append({'id': -2, 'requires': [], 'count': 0, 'effects': effects(dat_civ['TeamBonusID'])})
-        commands = d['Effects'][dat_civ['TechTreeID']]['EffectCommands']
         relevant = {int(k) for k in research}
-        free = [tid for tid in relevant if any(c['Type'] == 103 and c['A'] == tid and c['C'] == 0 and c['D'] == 0 for c in commands)
-                and all(any(c['Type'] == 101 and c['A'] == tid and c['B'] in (resource[0], -1) and c['C'] == 0 and c['D'] == 0 for c in commands)
-                        for resource in techs[tid]['Cost'] if resource[1] > 0)]
+        free, disabled = derive_civ_free_and_disabled(d, techs, dat_civ, index, relevant)
         override = {}
         for key, value in raw['civs'][dat_civ['Name']].items():
             if not value:
@@ -282,9 +317,9 @@ def generate(d, raw):
         starting_scout = raw['startingScoutIds'][dat_civ['Name']]
         if not isinstance(starting_scout, (int, float)) or not float(starting_scout).is_integer() or int(starting_scout) < 0 or str(int(starting_scout)) not in units:
             raise ValueError('Invalid or unexported starting scout: %s %r' % (civ['en'], starting_scout))
-        result['civs'][civ['en']] = {'automatic': automatic, 'free': sorted(free),
+        result['civs'][civ['en']] = {'automatic': automatic, 'free': free,
                                     'startingScoutId': int(starting_scout),
-                                    'disabled': sorted(int(c['D']) for c in commands if c['Type'] == 102),
+                                    'disabled': disabled,
                                     'baseOverrides': override}
 
     # Include potential hosts enabled by civilization rules, not only base
