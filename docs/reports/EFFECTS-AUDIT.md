@@ -134,10 +134,6 @@
 - 手工 `hp +165, ma +1, pa +1, barm +3` → .dat `—`：城门(Gate)
 - 手工 `hp +300, ma +1, pa +1, barm +3` → .dat `—`：垛墙(Fortified Wall)
 
-### Arrowslits
-
-- 手工 `atk +3` → .dat `atk +1`：城楼(Donjon)
-
 ### Murder Holes
 
 - 手工 `—` → .dat `minr -1`：船坞(Dock)、巨港(Harbor)、强化教堂(Fortified Church)
@@ -381,8 +377,8 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 - 102 `Castle Age`：时代 ≥ 3 → 4 个目标 [{"s":"los","v":2}]；1 个目标 [{"op":"mul","s":"hp","v":1.2}]；1 个目标 [{"s":"los","v":2}]；1 个目标 [{"s":"atk","v":3},{"s":"hp","v":25},{"s":"ma","v":2},{"s":"pa","v":1}]；1 个目标 [{"s":"atk","v":3},{"op":"mul","s":"bt","v":0.75},{"s":"hp","v":25},{"s":"ma","v":2},{"s":"pa","v":1}]；1 个目标 [{"op":"mul","s":"hp","v":1.2},{"s":"ma","v":1},{"s":"pa","v":1}]
 - 103 `Imperial Age`：时代 ≥ 4 → 4 个目标 [{"s":"los","v":2}]；1 个目标 [{"op":"mul","s":"hp","v":1.166667},{"s":"ma","v":1},{"s":"pa","v":1}]；1 个目标 [{"s":"los","v":2}]；1 个目标 [{"s":"bonus","v":1,"vs":"船只"}]；1 个目标 [{"op":"mul","s":"hp","v":1.5},{"s":"ma","v":1},{"s":"pa","v":1}]
 - 387 `Upgrade Eagle in Age3`：时代 ≥ 3，限 Aztecs / Mayans → 1 个目标 [{"s":"atk","v":3},{"s":"bonus","v":1,"vs":"船只"},{"s":"bonus","v":1,"vs":"骆驼"},{"s":"bonus","v":2,"vs":"骑兵"},{"op":"mul","s":"bt","v":0.76}]
-- 610 `Arrowslits (Guard tower)`：时代 ≥ 1，需 Arrowslits + Guard Tower → 4 个目标 [{"s":"atk","v":1}]
-- 611 `Arrowslits (Keep)`：时代 ≥ 1，需 Arrowslits + Keep → 4 个目标 [{"s":"atk","v":1}]
+- 610 `Arrowslits (Guard tower)`：时代 ≥ 1，需 Arrowslits + Guard Tower（或标记 775[Sicilians: 1665] 抵扣 1 项） → 4 个目标 [{"s":"atk","v":1}]
+- 611 `Arrowslits (Keep)`：时代 ≥ 1，需 Arrowslits + Keep（或标记 775[Sicilians: 1665] 抵扣 1 项） → 4 个目标 [{"s":"atk","v":1}]
 - 669 `Thalassocracy + Fletching`：时代 ≥ 1，需 Fletching + Thalassocracy → 1 个目标 [{"s":"los","v":1},{"s":"rng","v":1}]；1 个目标 [{"s":"atk","v":1},{"s":"los","v":1},{"s":"rng","v":1}]
 - 670 `Thalassocracy + Bodkin`：时代 ≥ 1，需 Bodkin Arrow + Thalassocracy → 2 个目标 [{"s":"los","v":1},{"s":"rng","v":1}]
 - 671 `Thalassocracy + Bracer`：时代 ≥ 1，需 Bracer + Thalassocracy → 2 个目标 [{"s":"los","v":1},{"s":"rng","v":1}]
@@ -400,4 +396,4 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 
 ---
 
-差异小计：科技 59 组、文明加成 15 条、团队加成 10 条。
+差异小计：科技 58 组、文明加成 15 条、团队加成 10 条。

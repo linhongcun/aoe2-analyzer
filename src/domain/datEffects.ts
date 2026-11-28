@@ -78,6 +78,12 @@ export interface DatTech {
   /** .dat 乘法抵消残差清除后无剩余规则/经济命中的显式排除单位 ID（仅非空时存在） */
   excluded?: number[];
 }
+export interface DatGenericReqMarker {
+  tech: number;
+  civs: string[];
+  buildings: number[];
+  age: number;
+}
 export interface DatGeneric {
   tech: number;
   name: string;
@@ -85,6 +91,7 @@ export interface DatGeneric {
   req: string[];
   any: boolean;
   civs?: string[];
+  reqMarkers?: DatGenericReqMarker[];
   rules: DatRule[];
 }
 /** #24 结构化训练费用折扣（scripts/effects_build.py cost_discounts）：tiers 为该时代的累计乘数，由 .dat 费用效果算出 */

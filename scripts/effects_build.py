@@ -508,9 +508,10 @@ def age_alias_techs(AT, tech_by_id, disabled=(), build_tech_ids=(), fx_triggered
 
 
 def building_activation_markers(AT, AE, AC, ours, tech_by_id, adat, catalog_civ_ens, disabled=None, build_tech_ids=(), fx_triggered_ids=()):
-    """识别两类目录建筑激活/替换隐藏标记：
+    """识别三类目录建筑激活/替换隐藏标记：
     (a) 文明专属建筑替换隐藏科技（Civ > 0，Type=3 全部升级为该文明实际拥有的目录建筑，如 930/941 -> 1806）；
-    (b) 开局全局禁用并由目录文明 TechTreeID 重新启用的纯目录建筑解锁隐藏科技（Type=2, B=1，如 1353 -> 2556）。
+    (b) 文明专属建筑启用隐藏科技（Civ > 0，前置仅含时代/104 且全量 AND，纯 Type=2, B=1 启用该文明实际拥有的目录建筑，如 775 -> 1665）；
+    (c) 开局全局禁用并由目录文明 TechTreeID 重新启用的纯目录建筑解锁隐藏科技（Civ = -1，Type=2, B=1，如 1353 -> 2556）。
     """
     if disabled is None:
         disabled = global_disabled_techs(AT, AE)
@@ -545,12 +546,21 @@ def building_activation_markers(AT, AE, AC, ours, tech_by_id, adat, catalog_civ_
             en = dat_to_en.get(t['Civ'])
             if not en:
                 continue
-            if not all(c['Type'] == 3 and c['B'] in ours and ours[c['B']].get('_b') for c in cmds):
-                continue
-            bids = frozenset(c['B'] for c in cmds if en in ours[c['B']].get('civs', ()))
-            if not bids:
-                continue
-            markers[i] = {'civs': [en], 'buildings': bids, 'age': 1}
+            if all(c['Type'] == 3 and c['B'] in ours and ours[c['B']].get('_b') for c in cmds):
+                bids = frozenset(c['B'] for c in cmds if en in ours[c['B']].get('civs', ()))
+                if not bids:
+                    continue
+                markers[i] = {'civs': [en], 'buildings': bids, 'age': 1}
+            elif all(c['Type'] == 2 and c['B'] == 1 and c['A'] in ours and ours[c['A']].get('_b') for c in cmds):
+                rq = [x for x in t['RequiredTechs'] if x >= 0]
+                need = t['RequiredTechCount'] or len(rq)
+                if not all(x in AGE_TECH or x == 104 for x in rq) or len(rq) != need:
+                    continue
+                bids = frozenset(c['A'] for c in cmds if en in ours[c['A']].get('civs', ()))
+                if not bids:
+                    continue
+                unlock_age = max([AGE_TECH[x] for x in rq if x in AGE_TECH] or [1])
+                markers[i] = {'civs': [en], 'buildings': bids, 'age': unlock_age}
         elif t['Civ'] == -1 and i in disabled:
             rq = [x for x in t['RequiredTechs'] if x >= 0]
             need = t['RequiredTechCount'] or len(rq)
@@ -608,6 +618,41 @@ def _filter_redundant_building_rules(rules, kept_bids, mine, tech_rules_by_en):
     return out
 
 
+def _collect_generic_req_markers(tid, tech, ages, mine, other, need, rules, ours, bld_markers, disabled):
+    """提取通用建筑组合科技（0 < need < len(rq)）中可与常规 req 同级按 n-of-m 抵扣前置的建筑激活标记（Issue 1583，严格 fail-closed）。"""
+    if ages or len(mine) != need or need < 2 or not other:
+        return []
+    if tid in disabled or tech_resource_costs(tech):
+        return []
+    if any(not r.get('b') for r in rules):
+        return []
+    rule_blds = {bid for r in rules for bid in r['t']}
+    markers = []
+    seen_techs = set()
+    pair_counts = defaultdict(int)
+    for r in other:
+        if r in seen_techs or r not in bld_markers:
+            continue
+        seen_techs.add(r)
+        m = bld_markers[r]
+        scoped_blds = sorted(bid for bid in m['buildings'] if bid in rule_blds and bid in ours and ours[bid].get('_b'))
+        if not scoped_blds:
+            continue
+        scoped_civs = sorted(c for c in m['civs'] if any(c in ours[bid].get('civs', ()) for bid in scoped_blds))
+        if not scoped_civs:
+            continue
+        if any(c not in ours[bid].get('civs', ()) for c in scoped_civs for bid in scoped_blds):
+            continue
+        for c in scoped_civs:
+            for bid in scoped_blds:
+                pair_counts[(c, bid)] += 1
+        markers.append({'tech': r, 'civs': scoped_civs, 'buildings': scoped_blds, 'age': m['age']})
+    if not markers or any(cnt >= need for cnt in pair_counts.values()):
+        return []
+    markers.sort(key=lambda item: item['tech'])
+    return markers
+
+
 def build_generic_entries(AT, AE, AC, ours, tech_by_id, adat, catalog_civ_ens, a_cmds, compile_cmds, build_tech_ids=(), fx_triggered_ids=None, tech_rules_by_en=None):
     """导出通用与限定文明隐藏科技：时代科技自身单位与建筑属性（101/102/103）+ 常规/区域解锁/建筑条件隐藏科技。"""
     if fx_triggered_ids is None:
@@ -648,7 +693,11 @@ def build_generic_entries(AT, AE, AC, ours, tech_by_id, adat, catalog_civ_ens, a
             rules, _eco = compile_cmds(cmds)
             if not rules:
                 continue
-            generic.append({'tech': i, 'name': t['Name'], 'age': max(ages or [1]), 'req': mine, 'any': len(ages) + len(mine) > need, 'rules': rules})
+            entry = {'tech': i, 'name': t['Name'], 'age': max(ages or [1]), 'req': mine, 'any': len(ages) + len(mine) > need, 'rules': rules}
+            req_markers = _collect_generic_req_markers(i, t, ages, mine, other, need, rules, ours, bld_markers, disabled)
+            if req_markers:
+                entry['reqMarkers'] = req_markers
+            generic.append(entry)
             continue
         # 区域单位解锁隐藏前置（严格全量 AND，如 387 = 城堡时代 102 + 鹰斥候解锁 433）
         unlock_reqs = [r for r in other if r in unlocks]

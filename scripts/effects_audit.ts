@@ -14,7 +14,7 @@ import pins from '../data/sources/data_sources.json';
 import { MANUAL_BUILDING_CIV_BONUSES, MANUAL_BUILDING_EFFECTS } from '../src/domain/buildingEffects.manual';
 import { MANUAL_CIV_BONUSES, MANUAL_TECH_EFFECTS, MANUAL_TEAM_BONUSES } from '../src/domain/effects.manual';
 import { DAT, toEffects, type DatEntry, type DatRule } from '../src/domain/datEffects';
-import { BONUS_SRC, GENERIC_FX, NEW_IDS, TECH_SRC, bonusCoverage, genericFx } from '../src/domain/effects';
+import { BONUS_SRC, GENERIC_FX, NEW_IDS, TECH_SRC, bonusCoverage, matchingGenericFx } from '../src/domain/effects';
 import { buildingBase } from '../src/domain/buildingSim';
 import { applyEffects, baseStats } from '../src/domain/simulator';
 import type { Building, Effect, StatSet, Unit } from '../src/domain/types';
@@ -23,7 +23,7 @@ const units = unitsRaw as unknown as Unit[];
 const blds = bldRaw as unknown as Building[];
 const civs = civsRaw as unknown as { en: string; zh: string; bon: string[]; bonEn: string[]; tb: string; tbEn: string }[];
 const techs = techsRaw as unknown as { id: number; en: string; zh: string; type: string; descEn: string }[];
-type Obj = { id: number; en: string; zh: string };
+type Obj = { id: number; en: string; zh: string; civs: string[] };
 const objs: [Obj, boolean][] = [...units.map((u) => [u, false] as [Obj, boolean]), ...blds.map((b) => [b, true] as [Obj, boolean])];
 const treeT = (treesRaw as unknown as { t: Record<string, [number, number, number, [number, number, string, number, number, number | null][]][]> }).t;
 const AVAIL: Record<string, Set<number>> = {};
@@ -199,8 +199,12 @@ export function buildAudit() {
         : (MANUAL_TECH_EFFECTS[en] ?? []).filter(([f]) => f(o as Unit)).flatMap((x) => x[1]);
       const dat = [
         ...datRuleFx(dt.rules, o),
-        ...GENERIC_FX.filter((g) => g.req.includes(en) && g.b === b && g.pred(o))
-          .filter((g) => genericFx(o, b, 4, (t) => t === en).length && g.req.every((r) => r === en || r === o.en || (o.en === 'Keep' && r === 'Guard Tower')))
+        ...GENERIC_FX.filter((g) => g.req.includes(en) && g.b === b && !g.civs && g.pred(o))
+          .filter((g) => {
+            if (g.req.every((r) => r === en || r === o.en || (o.en === 'Keep' && r === 'Guard Tower'))) return true;
+            if (!b || !g.reqMarkers?.length || !o.civs.length) return false;
+            return o.civs.every((civ) => matchingGenericFx(o, true, 4, (t) => t === en, civ).includes(g));
+          })
           .flatMap((g) => g.fx),
       ];
       if (!man.length && !dat.length) return;
@@ -384,11 +388,14 @@ export function buildAudit() {
   P();
   P('## 七、通用/限定文明隐藏科技（时代自动或组合触发）');
   P();
-  DAT.generic.forEach((g) =>
+  DAT.generic.forEach((g) => {
+    const markerText = g.reqMarkers?.length
+      ? `（或标记 ${g.reqMarkers.map((m) => `${m.tech}[${m.civs.join('/')}: ${m.buildings.join(',')}${m.age > 1 ? ` @时代≥${m.age}` : ''}]`).join(' / ')} 抵扣 1 项）`
+      : '';
     P(
-      `- ${g.tech} \`${g.name}\`：时代 ≥ ${g.age}${g.civs?.length ? `，限 ${g.civs.join(' / ')}` : ''}${g.req.length ? `，需 ${g.req.join(' + ')}` : ''} → ${g.rules.map((r) => `${r.t.length} 个目标 ${JSON.stringify(r.fx)}`).join('；')}`,
-    ),
-  );
+      `- ${g.tech} \`${g.name}\`：时代 ≥ ${g.age}${g.civs?.length ? `，限 ${g.civs.join(' / ')}` : ''}${g.req.length ? `，需 ${g.req.join(' + ')}` : ''}${markerText} → ${g.rules.map((r) => `${r.t.length} 个目标 ${JSON.stringify(r.fx)}`).join('；')}`,
+    );
+  });
   P();
   P(`---`);
   P(`差异小计：科技 ${mm.tech} 组、文明加成 ${mm.civ} 条、团队加成 ${mm.team} 条。`);
