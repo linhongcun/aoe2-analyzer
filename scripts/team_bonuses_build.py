@@ -76,15 +76,43 @@ def building_aliases(data, buildings):
             return aliases
 
 
-def build(data=None, civs=None, units=None, buildings=None, techs=None):
+def tree_training_units(trees, unit_ids):
+    """Map building IDs to available catalogue unit IDs from trees.json (Issue 1618)."""
+    if not isinstance(trees, dict) or not isinstance(trees.get('t'), dict):
+        raise ValueError('trees must be a dict containing a "t" mapping')
+    by_building = {}
+    for civ_name, blocks in trees['t'].items():
+        if not isinstance(blocks, list):
+            raise ValueError(f'trees["t"][{civ_name!r}] must be a list of building blocks')
+        for block in blocks:
+            if not isinstance(block, (list, tuple)) or len(block) < 4:
+                raise ValueError(f'Invalid tree building block for {civ_name!r}: {block!r}')
+            bid, cells = block[0], block[3]
+            if isinstance(bid, bool) or not isinstance(bid, int) or bid < 0 or not isinstance(cells, list):
+                raise ValueError(f'Invalid tree building entry for {civ_name!r}: {block!r}')
+            for cell in cells:
+                if not isinstance(cell, (list, tuple)) or len(cell) < 5:
+                    raise ValueError(f'Invalid tree cell for {civ_name!r} building {bid}: {cell!r}')
+                kind, uid, status = cell[2], cell[3], cell[4]
+                if (kind == 'u'
+                        and type(status) is int and status == 1
+                        and not isinstance(uid, bool) and isinstance(uid, int)
+                        and uid in unit_ids):
+                    by_building.setdefault(bid, set()).add(uid)
+    return by_building
+
+
+def build(data=None, civs=None, units=None, buildings=None, techs=None, trees=None):
     data = data if data is not None else load()
     read = lambda name: json.loads((ROOT / 'data/game' / (name + '.json')).read_text())
     civs = civs if civs is not None else read('civs')
     units = units if units is not None else read('units')
     buildings = buildings if buildings is not None else read('buildings')
     techs = techs if techs is not None else read('techs')
+    trees = trees if trees is not None else read('trees')
     unit_ids = {u['id'] for u in units}
     building_ids = {b['id'] for b in buildings}
+    tree_units = tree_training_units(trees, unit_ids)
     objects = data['Civs'][1]['Units']
     aliases = building_aliases(data, buildings)
     dat_civs = {CIV_DAT.get(c['Name'], c['Name']): (index, c)
@@ -118,14 +146,17 @@ def build(data=None, civs=None, units=None, buildings=None, techs=None):
         return mapped & unit_ids, mapped & building_ids, classes, unmapped
 
     def production_units(command, targets_buildings):
-        # Attribute 13 is work rate. Catalogue location and raw TrainAt are
-        # independent fixed-data directories, across every civilization.
+        # Attribute 13 is work rate. Catalogue location, raw TrainAt and
+        # per-civilization tech-tree availability are independent fixed-data
+        # directories, across every civilization (Issue 1618).
         if base_type(command) not in (0, 4, 5) or command['C'] != 13:
             return set()
         raw_locations = set().union(*(aliases[b] for b in targets_buildings)) if targets_buildings else set()
-        return {u['id'] for u in units if u.get('b') in raw_locations or (
+        direct = {u['id'] for u in units if u.get('b') in raw_locations or (
             u['id'] < len(objects) and objects[u['id']] and any(
                 location[0] in raw_locations for location in objects[u['id']].get('TrainAt', [])))}
+        from_trees = {uid for loc in raw_locations for uid in tree_units.get(loc, ())}
+        return direct | from_trees
 
     def describe(commands):
         linked_units, linked_buildings, production = set(), set(), set()
