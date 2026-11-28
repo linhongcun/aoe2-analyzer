@@ -6,7 +6,7 @@ import { civByEn } from '../data';
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { cmpNum, filterCivRankRows, finiteOr, fmtTrim, RANK_EPS, type SortDir } from './civRankShared';
 import { civStatus } from './civStatus';
-import { clampBonusDamageResistance, hasIgnoreArmor } from './damageCore';
+import { clampBonusDamageResistance } from './damageCore';
 import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack } from './duel';
 import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker } from './duelTrainingCost';
@@ -17,6 +17,7 @@ import { applicableSimCostTechs } from './simEffectiveCost';
 import { simTechs, simulate, unitPath, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
 import { deriveUnitRankFilterTechs, type UnitCivRankFilterTech } from './unitCivRankFilter';
+import { createUnitRankTraceCollector, hasMountedReductionArmc, suppressCommonModeledMechs, type UnitCivRankModeledMech } from './unitCivRankModeled';
 
 export type { SortDir };
 export type RankCombatKind = 'normal' | 'suicide' | 'non-attacking';
@@ -85,6 +86,8 @@ export interface UnitCivRankRow {
   ignoreArmorTech?: string;
   /** issue 1500：文明常驻额外伤害减免比例（0..1，已计入模拟器与 PK，绝不进 unmodeledPills） */
   bonusDamageReduction?: number;
+  /** Issue 1494：已计入模拟器的文明专属护甲类修正与克制伤害加成（绝不进 unmodeledPills） */
+  modeledMechs?: UnitCivRankModeledMech[];
   unmodeledPills: string[];
   /** 与 duelSide.resolve(..., 'f') 一致的满科技所选 ID（有序） */
   selTechIds: number[];
@@ -124,6 +127,8 @@ export interface UnitCivRankResult {
   hasEstimatedCost: boolean;
   hasRelicBonus: boolean;
   hasBonusDamageReduction: boolean;
+  hasModeledMech: boolean;
+  hasMountedReduction: boolean;
 }
 
 export interface UnitCivRankFilterResult {
@@ -229,7 +234,6 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
 
   const pending: PendingRow[] = [];
   const trainableCivs = u.civs.filter((c) => trainingUnitAge(c, u.id, u.age) <= age);
-  const intrinsicIgnoreArmor = hasIgnoreArmor(u.combatAbility);
 
   for (const civ of trainableCivs) {
     const civInfo = civByEn(civ);
@@ -240,27 +244,9 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
     const costs = applicableTrainingTechs(ctx, u, civ, age, earlyAgeMarker);
     const sel = selectTrainingIds('f', avail, age, costs, civ, u.id);
 
-    let ignoreArmorTech: string | undefined;
-    const S = simulate(
-      ctx,
-      u,
-      civ,
-      age,
-      sel,
-      new Set(),
-      (step) => {
-        if (intrinsicIgnoreArmor) return;
-        const beforeOn = hasIgnoreArmor(step.before.ca);
-        const afterOn = hasIgnoreArmor(step.after.ca);
-        if (!beforeOn && afterOn && step.techId !== undefined) {
-          ignoreArmorTech = avail.find((item) => item.t.id === step.techId)?.t.zh;
-        } else if (beforeOn && !afterOn) {
-          ignoreArmorTech = undefined;
-        }
-      },
-      0,
-    );
-    if (intrinsicIgnoreArmor || !hasIgnoreArmor(S.ca)) ignoreArmorTech = undefined;
+    const collector = createUnitRankTraceCollector(u, avail, age);
+    const S = simulate(ctx, u, civ, age, sel, new Set(), collector.trace, 0);
+    const { ignoreArmorTech, modeledMechs } = collector.finish(S);
 
     const training = quoteTraining(u, civ, age, sel, costs, ok, earlyAgeMarker);
     const totalCost = finiteOr(costSum(training.price.cost));
@@ -344,6 +330,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
         ...(relicBonus ? { relicBonus } : {}),
         ...(ignoreArmorTech ? { ignoreArmorTech } : {}),
         ...(bonusDamageReduction > 0 ? { bonusDamageReduction } : {}),
+        ...(modeledMechs ? { modeledMechs } : {}),
         unmodeledPills: rawPills,
         selTechIds,
         simTechIds,
@@ -374,6 +361,8 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
       }
     }
   }
+
+  suppressCommonModeledMechs(pending.map((p) => p.row));
 
   const rows = sortUnitCivRankRows(
     pending.map((p) => p.row),
@@ -406,6 +395,8 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
     hasEstimatedCost: rows.some((r) => r.estimatedCost),
     hasRelicBonus: rows.some((r) => Boolean(r.relicBonus)),
     hasBonusDamageReduction: rows.some((r) => (r.bonusDamageReduction ?? 0) > 0),
+    hasModeledMech: rows.some((r) => Boolean(r.ignoreArmorTech) || Boolean(r.modeledMechs?.length)),
+    hasMountedReduction: rows.some((r) => hasMountedReductionArmc(r.modeledMechs)),
   };
 }
 
