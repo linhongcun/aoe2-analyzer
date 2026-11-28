@@ -15,8 +15,8 @@
     },
     "civs": {
       "type": "array",
-      "minItems": 42,
-      "maxItems": 42,
+      "minItems": 46,
+      "maxItems": 46,
       "items": {
         "$ref": "#/$defs/civ"
       }

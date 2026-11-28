@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/content-civ-formations.json",
   "type": "array",
-  "minItems": 42,
-  "maxItems": 42,
+  "minItems": 46,
+  "maxItems": 46,
   "items": {
     "$ref": "#/$defs/civ"
   },
