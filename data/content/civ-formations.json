@@ -20451,5 +20451,3178 @@
         ]
       }
     ]
+  },
+  {
+    "civ": "Berbers",
+    "lead": "按城堡产能与对手射程择一路线：有城堡首选折价翼骑兵配精锐骆驼射手，无城堡快速爆兵走折价重装骆驼或重骑配精锐标枪骑兵；两路为条件替代，不必同时开齐。",
+    "source": {
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/b04f31855f0452a40a2e9c2df4f974f94e4f0ecd/role/game-strategy.md#L1996-L2034",
+      "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1441",
+      "boundary": "单兵拉扯、真混编、持续生产与研究账本均为站内一维或固定规则模型复核，未含马格里布骆驼实战回血、手推炮固有溅射及客户端实战胜率验证。"
+    },
+    "routes": [
+      {
+        "id": "berbers-hussar-camel-archer",
+        "title": "折价翼骑兵＋精锐骆驼射手",
+        "tabHint": "城堡后排主力，拉扯通吃重骑步兵骑射",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "已有城堡可稳定产出后排、需以高机动远程拉扯压制敌方重骑、步兵或骑射手时的默认主路；帝王马厩折扣 -20% 自动生效。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 441,
+            "historicalName": "翼骑兵",
+            "role": "帝王折价仅 64 食物，免金前排清掷矛、吸箭与多线骚扰"
+          },
+          {
+            "kind": "unit",
+            "id": 1009,
+            "historicalName": "精锐骆驼射手",
+            "role": "80 血 12 攻 4/5 甲 7 射程 1.70 秒攻速，拉扯核心与骑射克星"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "mechanism-support",
+            "condition": "有城堡后按需研究土堡（250 食物、250 黄金）提升城堡生产速度 +25%，并研究马格里布骆驼（700 食物、300 黄金）赋予骆驼系每分钟回血 15 点",
+            "entities": [
+              {
+                "kind": "tech",
+                "id": 578,
+                "historicalName": "土堡",
+                "role": "城堡工作速度 +25%，持续生产已计入加速并标估算提示"
+              },
+              {
+                "kind": "tech",
+                "id": 579,
+                "historicalName": "马格里布骆驼",
+                "role": "骆驼系每分钟回血 15 点（研究账本合法计入，PK 显式勾选标未建模）"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "需要拆除敌方城堡、箭塔或压制远程攻城器时按需补满配手推炮或巨型投石机",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 36,
+                "historicalName": "手推炮",
+                "role": "攻城技师加持 13 射程拆防反炮，固有溅射未建模"
+              },
+              {
+                "kind": "unit",
+                "id": 331,
+                "historicalName": "巨型投石机",
+                "role": "远距离安全拔除敌方核心城堡与防线"
+              }
+            ]
+          }
+        ],
+        "reason": "帝王马厩 -20% 让铁匠铺全满翼骑仅 64 食物；精锐骆驼射手 80 血 12 攻 7 射程 100% 命中，预算 3000 下 27 名拉扯胜法兰克游侠 24/27、对日本冠军/法兰克长戟/日本骑射全 27/27 零损、站桩胜不列颠劲弩 12/27；真混编翼骑 28 名配骆驼射手 20 名胜不列颠枪弓（剩 5 与 20）与法兰克骑枪（剩 7 与 20）。",
+        "limitation": "柏柏尔无长戟兵、劲弩手、游侠、重型冲车、重型投石车、大型箭塔与炮塔，缺帕提亚战术、软甲、建筑学与双人锯；精锐骆驼射手单兵怕精锐掷矛手（敌剩 36/50），翼骑配骆驼射手正面负马扎尔双金（敌剩 2 与 28）。马格里布骆驼回血与手推炮溅射均未进入 PK 伤害结算。",
+        "attack": "折价翼骑率先清掉敌方掷矛并扰乱后排经济，精锐骆驼射手保持射程拉扯收割近战与骑射群，推进固定防线配 13 射程手推炮或巨型投石机。",
+        "defense": "借助马厩折扣快速补员与骆驼射手机动边走边射拦截敌军，遭遇敌方攻城推进时以手推炮反制，避免无前排状态下与成群掷矛对射。",
+        "adjustments": [
+          {
+            "id": "berbers-main-vs-skirmishers",
+            "when": "敌方成群精锐掷矛手压制",
+            "text": "预算 3000 下精锐骆驼射手 27 名站桩负西班牙精锐掷矛手 50 名（敌剩 36/50）；严禁纯骆驼射手对点，用折价翼骑贴脸收割掷矛后再由骆驼射手接管战场。"
+          },
+          {
+            "id": "berbers-main-vs-double-gold",
+            "when": "面对双金硬阵（如马扎尔游侠配劲弩）",
+            "text": "真混编翼骑 28 名配骆驼射手 20 名虽胜不列颠 33 名长戟与 28 名劲弩（剩 5 与 20）及法兰克 15 名游侠与 33 名长戟（剩 7 与 20），但正面负马扎尔 15 名游侠与 28 名劲弩（敌剩 2 与 28）；切忌一维硬撞，靠拉扯拉长战线并补手推炮或巨投逼退敌方劲弩。"
+          },
+          {
+            "id": "berbers-main-castle-tempo",
+            "when": "城堡成型后需要提速出兵与持久续航",
+            "text": "研究土堡（578）可将骆驼射手训练周期从 18.80 秒缩至 15.04 秒（翼骑马厩 4 座配骆驼射手城堡 2 座，持续生产由 50 升至 56 名村民并带估算提示）；研究马格里布骆驼（579）使账本由 8665 升至 9665，且单位 PK 显式勾选 579 会自动标注回血未建模。",
+            "requires": [
+              {
+                "kind": "tech",
+                "id": 578
+              },
+              {
+                "kind": "tech",
+                "id": 579
+              }
+            ],
+            "fallback": "城堡队列偏紧时保持折价翼骑与常规骆驼射手节奏，土堡 578（250 食物、250 黄金）不计入研究账本。"
+          },
+          {
+            "id": "berbers-main-siege",
+            "when": "需拆除核心城堡、箭塔或反制敌方攻城器",
+            "text": "发挥攻城技师（377）加持的 13 射程手推炮或巨型投石机安全拆防，由翼骑与骆驼射手护住侧翼。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 36
+              }
+            ],
+            "fallback": "柏柏尔无重型冲车与重型投石车，拆防优先依赖巨型投石机与马厩折价护卫。"
+          }
+        ],
+        "alternatives": "前期缺石无城堡或对手主攻步弓与骑射时，不必硬憋城堡骆驼射手，直接切换零城堡折价重装骆驼或重骑配精锐标枪骑兵更快成型。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的柏柏尔有城堡默认主路；土堡、马格里布骆驼与攻城器按局势补充。",
+          "playtest": "待实战验证；DE 188329 站内单兵、拉扯、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖柏柏尔有城堡主路（折价翼骑兵配精锐骆驼射手，按需补土堡 578、马格里布骆驼 579、手推炮与巨投）。预算 3000 下骆驼射手 27 名拉扯胜游侠 24/27、胜冠军/长戟/日本骑射全 27/27、站桩胜不列颠劲弩 12/27、仅负精锐掷矛（敌剩 36/50）。混编翼骑 28 名配骆驼射手 20 名（总价 3992）胜不列颠枪弓（剩 5 与 20）与法兰克骑枪（剩 7 与 20），负马扎尔双金（敌剩 2 与 28）。持续生产已补齐 182 钻井采金法（缺双人锯 221）：翼骑（马厩 4 座）配骆驼射手（城堡 2 座，含征招）需 50 名村民（23 食物、12 木材、15 黄金），加土堡 578 升至 56 名村民（带估算提示）；研究账本含弹道学 93 为 8665（含马格里布骆驼 579 为 9665，土堡目录价 250 食物、250 黄金另计）。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [1996, 1998, 2004, 2005, 2007, 2009, 2011, 2017, 2018, 2030, 2032, 2034],
+          "links": [
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手 拉扯对 22 名法兰克游侠（胜，剩 24/27，40.0 格触顶）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.f.&b=569.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手（显式含马格里布骆驼 579）拉扯对 22 名法兰克游侠（标回血未建模，剩 24/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.39-47-93-199-200-201-211-212-219-435-437-579.&b=569.Franks.4.f.&m=r&bud=3000&ka=1",
+              "requires": [
+                {
+                  "kind": "tech",
+                  "id": 579
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手 站桩对 42 名不列颠劲弩手（胜，剩 12/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.f.&b=492.Britons.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手 拉扯对 42 名日本冠军剑士（胜，剩 27/27，后撤 29.8 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手 拉扯对 50 名法兰克长戟兵（胜，剩 27/27，后撤 23.2 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.f.&b=359.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手 拉扯对 30 名日本重装骑射手（胜，剩 27/27，后撤 11.6 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.f.&b=474.Japanese.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 27 名精锐骆驼射手 站桩对 50 名西班牙精锐掷矛手（负，敌剩 36/50）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1009.Berbers.4.f.&b=6.Spanish.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "混编 · 28 名折价翼骑兵 与 20 名精锐骆驼射手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 5、骆驼射手 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Berbers%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2228%22%7D%2C%7B%22uid%22%3A%221009%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 28 名折价翼骑兵 与 20 名精锐骆驼射手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 7、骆驼射手 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Berbers%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2228%22%7D%2C%7B%22uid%22%3A%221009%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 28 名折价翼骑兵 与 20 名精锐骆驼射手 对马扎尔 15 名游侠 与 28 名劲弩手（负，敌剩游侠 2、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Berbers%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2228%22%7D%2C%7B%22uid%22%3A%221009%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "持续生产 · 折价翼骑兵（马厩 4 座）＋精锐骆驼射手（城堡 2 座）· 50 名村民（含 182 与征招，无土堡）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Berbers&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279%2C315%2C373&rows=441%3A101%3A4%2C1009%3A82%3A2"
+            },
+            {
+              "label": "持续生产 · 折价翼骑兵（马厩 4 座）＋精锐骆驼射手（城堡 2 座）· 56 名村民（含 182、征招与土堡 578 估算提示）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Berbers&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279%2C315%2C373%2C578&rows=441%3A101%3A4%2C1009%3A82%3A2",
+              "requires": [
+                {
+                  "kind": "tech",
+                  "id": 578
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋精锐骆驼射手基础净额（含弹道学 93，不含土堡与马格里布骆驼，合计 8665）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Berbers&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1009%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋精锐骆驼射手＋马格里布骆驼 579（含弹道学 93，合法计入合计 9665）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Berbers&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1009%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A579%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D",
+              "requires": [
+                {
+                  "kind": "tech",
+                  "id": 579
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-skirmishers",
+            "chipLabel": "敌方成群精锐掷矛手",
+            "actionHint": "翼骑贴脸收掷矛",
+            "group": "opponent",
+            "adjustmentIds": ["berbers-main-vs-skirmishers"],
+            "links": [
+              {
+                "index": 6
+              }
+            ]
+          },
+          {
+            "id": "vs-double-gold",
+            "chipLabel": "枪弓与双金硬阵对照",
+            "actionHint": "拉扯配炮防硬碰",
+            "group": "opponent",
+            "adjustmentIds": ["berbers-main-vs-double-gold"],
+            "links": [
+              {
+                "index": 7
+              },
+              {
+                "index": 8
+              },
+              {
+                "index": 9
+              }
+            ]
+          },
+          {
+            "id": "castle-tempo",
+            "chipLabel": "城堡提速与骆驼回血",
+            "actionHint": "研土堡与马格里布",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["berbers-main-castle-tempo"],
+            "links": [
+              {
+                "index": 1,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "tech",
+                  "id": 579
+                }
+              },
+              {
+                "index": 11,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "tech",
+                  "id": 578
+                }
+              },
+              {
+                "index": 13,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "tech",
+                  "id": 579
+                }
+              }
+            ]
+          },
+          {
+            "id": "siege-support",
+            "chipLabel": "拆防与反远程攻城器",
+            "actionHint": "补手推炮或巨投",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "condition",
+            "supplementIndices": [1],
+            "adjustmentIds": ["berbers-main-siege"]
+          }
+        ]
+      },
+      {
+        "id": "berbers-camel-genitour-zero-castle",
+        "title": "零城堡折价重装骆驼兵＋精锐标枪骑兵",
+        "tabHint": "无城堡快速爆兵，反弓反骑射低成本成型",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "严格零城堡快速爆兵、反制敌方骑兵与远程步弓/骑射时的平行条件路线；持续生产与研究账本严格移除征招（315）与一切城堡科技。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 330,
+            "historicalName": "重装骆驼兵",
+            "role": "帝王折价仅 92 总价，无城堡快速成型反重骑与护卫后排"
+          },
+          {
+            "kind": "unit",
+            "id": 1012,
+            "historicalName": "精锐标枪骑兵",
+            "role": "75 血 3/8 护甲 7 射程（75 价），免金高机动压制劲弩与骑射"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "敌方步弓压制强于重骑时，前排可将重装骆驼替换为折价重装骑士（108 价）提升抗箭与切后排能力",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 283,
+                "historicalName": "重装骑士",
+                "role": "帝王折价 108 价、5/6 护甲，替代重骆驼顶箭切弓手"
+              }
+            ]
+          },
+          {
+            "mode": "conditional",
+            "condition": "遭遇敌方强步兵海（冠军或长戟压线）而标枪骑兵清步乏力时，靶场补火枪手解场",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 5,
+                "historicalName": "火枪手",
+                "role": "零城堡靶场快速补足反步兵输出"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "推进固定建筑或反制攻城器时按需补满配 13 射程手推炮（零城堡可用）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 36,
+                "historicalName": "手推炮",
+                "role": "攻城技师加持 13 射程，零城堡阶段承担拆防任务"
+              }
+            ]
+          }
+        ],
+        "reason": "绕开城堡石料投入与排队瓶颈：40 名精锐标枪骑兵在预算 3000 下站桩胜 42 名不列颠劲弩手（35/40）、胜 50 名西班牙掷矛（18/40）、胜 30 名日本骑射（34/40）；32 名折价重骆驼胜 22 名法兰克游侠（6/32）。零城堡混编 22 名重骆驼配 26 名标枪骑兵（总价 3974）胜不列颠枪弓（剩 0 与 21）与法兰克骑枪（剩 3 与 26），马厩 3 座、靶场 3 座无征招仅需 48 名村民、研究净额 7500。",
+        "limitation": "标枪骑兵对重步兵与高近防近战输出疲软，敌出强步兵海必须补火枪手；全队零城堡阶段不含征招 315 与马格里布骆驼 579，且面对马扎尔双金正面落败（敌剩 9 与 28）。",
+        "attack": "以折价重骆驼或重骑护住阵线吸收近战冲击，精锐标枪骑兵高机动贴身压死敌方步弓与骑射群，遇固定防御补 13 射程手推炮。",
+        "defense": "靠靶场与马厩低门槛多线刷兵拦截敌方骑射骚扰与弓手前压，若对手转冠军或长戟硬推则及时在靶场切出火枪手兜底。",
+        "adjustments": [
+          {
+            "id": "berbers-alt-vs-archers-ca",
+            "when": "敌方以长射程步弓或骑射手为主",
+            "text": "预算 3000 下精锐标枪骑兵 40 名站桩胜不列颠劲弩（35/40）、西班牙掷矛（18/40）与日本骑射（34/40），配合前排零城堡混编直接压制不列颠枪弓（剩 0 与 21）。"
+          },
+          {
+            "id": "berbers-alt-vs-cavalry",
+            "when": "敌方重骑兵或骑枪混编冲阵",
+            "text": "发挥 92 价折价重装骆驼的性价比优势正面迎击（预算 3000 下 32 名胜 22 名法兰克游侠剩 6/32，混编胜法兰克骑枪剩 3 与 26）。"
+          },
+          {
+            "id": "berbers-alt-frontline-cavalier",
+            "when": "敌方步弓压制强于重骑、需要更高远甲前排",
+            "text": "将前排折价重骆驼替换为折价重装骑士（108 价，5/6 护甲），零城堡重装骑士（马厩 3 座）与标枪骑兵（靶场 3 座）持续生产仅需 44 名村民。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 283
+              }
+            ],
+            "fallback": "维持重装骆驼与标枪骑兵机动拉扯，避开纯长枪正面硬撞。"
+          },
+          {
+            "id": "berbers-alt-vs-infantry",
+            "when": "敌方强步兵海（冠军／长戟）推进或需拆防",
+            "text": "标枪骑兵反步乏力，敌出强步兵时在靶场条件补火枪手清步，拆建筑与反炮按需补 13 射程手推炮。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 5
+              }
+            ],
+            "fallback": "遇强步兵推进时依托机动性避战转线，待补建城堡后转主路精锐骆驼射手清步。"
+          }
+        ],
+        "alternatives": "补建城堡并稳住石料后，可随时升级至主路折价翼骑兵配精锐骆驼射手，补齐反步兵与全能拉扯上限。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的柏柏尔零城堡平行条件路线；重装骑士、火枪手与手推炮按局势补充。",
+          "playtest": "待实战验证；DE 188329 站内单兵、真混编、零城堡持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖柏柏尔严格零城堡平行路线（折价重装骆驼兵配精锐标枪骑兵，前排可换折价重装骑士，敌强步兵补火枪手，拆防配手推炮）。预算 3000 下标枪骑兵 40 名站桩胜不列颠劲弩 35/40、西班牙掷矛 18/40、日本骑射 34/40；32 名折价重骆驼胜游侠 6/32、日本骑射 2/32。零城堡混编 22 名重骆驼配 26 名标枪骑兵（3974）胜不列颠枪弓（剩 0 与 21）与法兰克骑枪（剩 3 与 26）。持续生产已补齐 182 钻井采金法且移除征招 315：重骆驼（马厩 3 座）与标枪骑兵（靶场 3 座）需 48 名村民（23 食物、10 木材、15 黄金；重骑替代 44 名）；零城堡研究账本含弹道学 93 合计 7500（4220 食物、1000 木材、2280 黄金）。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [1996, 1998, 2006, 2009, 2011, 2019, 2020, 2030, 2032, 2034],
+          "links": [
+            {
+              "label": "预算 3000 · 40 名精锐标枪骑兵 站桩对 42 名不列颠劲弩手（胜，剩 35/40）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1012.Berbers.4.f.&b=492.Britons.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 40 名精锐标枪骑兵 站桩对 50 名西班牙精锐掷矛手（胜，剩 18/40）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1012.Berbers.4.f.&b=6.Spanish.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 40 名精锐标枪骑兵 站桩对 30 名日本重装骑射手（胜，剩 34/40）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1012.Berbers.4.f.&b=474.Japanese.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 32 名折价重装骆驼兵 站桩对 22 名法兰克游侠（胜，剩 6/32）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=330.Berbers.4.f.&b=569.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 32 名折价重装骆驼兵 站桩对 30 名日本重装骑射手（胜，剩 2/32）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=330.Berbers.4.f.&b=474.Japanese.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "混编 · 零城堡 22 名折价重装骆驼兵 与 26 名精锐标枪骑兵 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩重骆驼 0、标枪骑兵 21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Berbers%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22330%22%2C%22qty%22%3A%2222%22%7D%2C%7B%22uid%22%3A%221012%22%2C%22qty%22%3A%2226%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 零城堡 22 名折价重装骆驼兵 与 26 名精锐标枪骑兵 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩重骆驼 3、标枪骑兵 26）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Berbers%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22330%22%2C%22qty%22%3A%2222%22%7D%2C%7B%22uid%22%3A%221012%22%2C%22qty%22%3A%2226%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "持续生产 · 零城堡 折价重装骆驼兵（马厩 3 座）＋精锐标枪骑兵（靶场 3 座）· 48 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Berbers&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279%2C373&rows=330%3A101%3A3%2C1012%3A87%3A3"
+            },
+            {
+              "label": "持续生产 · 零城堡 折价重装骑士（马厩 3 座）＋精锐标枪骑兵（靶场 3 座）· 44 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Berbers&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279%2C373&rows=283%3A101%3A3%2C1012%3A87%3A3",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 283
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 零城堡 重装骆驼兵＋精锐标枪骑兵（含弹道学 93，零城堡科技，合计 7500）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Berbers&age=4&acunits=%5B%7B%22unit%22%3A330%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1012%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-archers-ca",
+            "chipLabel": "敌方长射程弓手与骑射",
+            "actionHint": "标枪骑兵站桩压制",
+            "group": "opponent",
+            "adjustmentIds": ["berbers-alt-vs-archers-ca"],
+            "links": [
+              {
+                "index": 0
+              },
+              {
+                "index": 1
+              },
+              {
+                "index": 2
+              },
+              {
+                "index": 5
+              }
+            ]
+          },
+          {
+            "id": "vs-cavalry",
+            "chipLabel": "敌方重骑与骑枪冲阵",
+            "actionHint": "折价重骆驼正面反骑",
+            "group": "opponent",
+            "adjustmentIds": ["berbers-alt-vs-cavalry"],
+            "links": [
+              {
+                "index": 3
+              },
+              {
+                "index": 4
+              },
+              {
+                "index": 6
+              }
+            ]
+          },
+          {
+            "id": "frontline-cavalier",
+            "chipLabel": "敌方纯弓高压换前排",
+            "actionHint": "换折价重装骑士",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["berbers-alt-frontline-cavalier"],
+            "links": [
+              {
+                "index": 8,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "vs-infantry",
+            "chipLabel": "敌方强步兵推进与拆防",
+            "actionHint": "补火枪手配手推炮",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "opponent",
+            "supplementIndices": [1, 2],
+            "adjustmentIds": ["berbers-alt-vs-infantry"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "civ": "Burgundians",
+    "lead": "按黄金存量与地形择一路线：黄金充裕走双金游侠配高攻火枪手与手推炮，省金反重骑走长戟配火枪手与手推炮，并可直接在兵营切换弗拉芒民兵（免先研弗拉芒革命）。",
+    "source": {
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/b04f31855f0452a40a2e9c2df4f974f94e4f0ecd/role/game-strategy.md#L2036-L2074",
+      "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1441",
+      "boundary": "单兵拉扯、真混编、持续生产与研究账本均为站内一维或固定规则模型复核，未含马上轻装兵蓄力增伤、勃艮第葡萄园农夫产金、提前经济滚雪球与手推炮溅射。"
+    },
+    "routes": [
+      {
+        "id": "burgundians-paladin-handcannon-bbc",
+        "title": "游侠＋火枪手＋手推炮",
+        "tabHint": "双金推进主路，高攻火药配骑兵撕线",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "依托提前一时代经济与半价马厩升级建立黄金优势时的默认双金推进主路；有城堡需高爆发切后排时可将游侠替换为精锐马上轻装兵。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 569,
+            "historicalName": "游侠",
+            "role": "马厩升级半价成型极快，160 血 5/7 护甲强硬前排"
+          },
+          {
+            "kind": "unit",
+            "id": 5,
+            "historicalName": "火枪手",
+            "role": "火药攻击力 +25% 达 21.25 攻，拉扯零损清冠军与长戟"
+          },
+          {
+            "kind": "unit",
+            "id": 36,
+            "historicalName": "手推炮",
+            "role": "火药攻击力 +25% 达 50 攻、12 射程拆建筑砸后排，固有溅射未建模"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "已有城堡且需高爆发冲阵收割脆皮时，可将游侠替换为精锐马上轻装兵（145 血 15 攻 110 价，+25 蓄力增伤未建模）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1657,
+                "historicalName": "精锐马上轻装兵",
+                "role": "110 价城堡骑兵，+25 蓄力增伤未计入 PK 伤害"
+              }
+            ]
+          },
+          {
+            "mode": "conditional",
+            "condition": "城堡时代提前解锁重装骑士（283），可在城堡中期抢节奏压制常规骑士文明（预算 2000 胜法兰克城堡骑士 2/14）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 283,
+                "age": 3,
+                "historicalName": "重装骑士",
+                "role": "城堡时代提前解锁，120 血 14 攻正胜法兰克城堡骑士"
+              }
+            ]
+          }
+        ],
+        "reason": "经济科技提前一时代且食物 -40%、马厩科技 -50% 令全线成型极快（游侠＋火枪＋手推炮研究净额仅 4390）。火药 +25% 攻使火枪手 31 名拉扯 31/31 零损清日本冠军与法兰克长戟、对法兰克游侠仅惜败敌 1/22；真混编 16 名游侠配 19 名火枪手（3965）稳胜不列颠枪弓（剩 8 与 19）与法兰克骑枪（剩 8 与 19）。",
+        "limitation": "勃艮第缺血统、扳指、帕提亚、射手锁甲、软甲、攻城技师与重冲/重投/劲弩，手推炮射程 12 偏短；缺异教（439）仅作科技树客观缺口，风险限于城堡至帝王初期小规模精锐对拼或竞技场僧侣快攻。勃艮第葡萄园（754，400 食物、300 黄金）农夫产金、精锐马上轻装兵 +25 蓄力与手推炮溅射均未建模。",
+        "attack": "依托城堡重骑或帝王初半价游侠抢占先手撕开阵型，高攻火枪点杀来援长戟与步兵，50 攻手推炮推进摧毁建筑并压制敌方远程后排。",
+        "defense": "火枪手依托地形拉扯拦截敌方步兵与骑兵，游侠机动清掉切入后排的轻骑或攻城器，手推炮远程点杀敌方冲车与投石车。",
+        "adjustments": [
+          {
+            "id": "burgundians-main-castle-window",
+            "when": "城堡时代与强骑士文明抢中期节奏",
+            "text": "勃艮第城堡时代即可升级重装骑士（283，120 血 14 攻），预算 2000 下勃艮第城堡重骑 14 名正面胜法兰克城堡骑士 14 名（38，120 血来自文明加成且法兰克无血统）剩 2/14。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 283,
+                "age": 3
+              }
+            ],
+            "fallback": "依托提前一时代经济科技建立资源差，尽快升帝转游侠配火药。"
+          },
+          {
+            "id": "burgundians-main-coustillier",
+            "when": "已有城堡且需低造价高爆发切入",
+            "text": "可用精锐马上轻装兵（1657，110 价，研究净额 4865）替换游侠；站内 PK 自动提示「蓄力增伤攻击」未建模，纯无蓄力底线负法兰克游侠（敌剩 4/22）与不列颠劲弩（敌剩 7/42），实战爆发依赖首击 +25 蓄力。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 1657
+              }
+            ],
+            "fallback": "缺乏城堡队列时坚持半价马厩游侠推进。"
+          },
+          {
+            "id": "burgundians-main-vs-inf-cav",
+            "when": "敌方长戟步兵或枪弓/骑枪常规混编",
+            "text": "火枪手 31 名拉扯可 31/31 满血零损清日本冠军与法兰克长戟，游侠 16 名配火枪手 19 名正面稳胜不列颠枪弓（剩 8 与 19）与法兰克骑枪（剩 8 与 19）。"
+          },
+          {
+            "id": "burgundians-main-vs-double-gold",
+            "when": "面对双金硬阵（如马扎尔游侠配劲弩）",
+            "text": "游侠 16 名配火枪手 19 名正面仅余敌残弓惜败（敌剩 0 与 16），实战依托 50 攻手推炮先手溅射压制敌方后排劲弩即可扭转战局；勃艮第葡萄园（754）产金未入模型，长局黄金吃紧时可切长戟平行路。"
+          }
+        ],
+        "alternatives": "黄金存量偏紧或对手纯重骑强冲窄口时，直接切平行路线长戟兵配火枪手与手推炮，或兵营直训弗拉芒民兵压缩研究费与前排压力。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的勃艮第双金推进主路；精锐马上轻装兵与城堡重骑窗口按局势运用。",
+          "playtest": "待实战验证；DE 188329 站内单兵、拉扯、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖勃艮第双金主路（游侠配火枪手与手推炮，有城堡可换精锐马上轻装兵，附城堡时代 283 重骑对法兰克 38 骑士对照）。预算 2000 城堡 14 名勃艮第重骑胜 14 名法兰克骑士 2/14；帝王预算 3000 下 31 名火枪拉扯零损清冠军与长戟、对游侠惜败敌 1/22；精锐马上轻装兵未计蓄力自动提示「蓄力增伤攻击」。混编 16 名游侠配 19 名火枪（3965）胜英枪弓（剩 8 与 19）与法骑枪（剩 8 与 19），负马双金仅敌残弓（0 与 16）。持续生产已补齐 182 钻井采金法（全采集科技）：游侠（马厩 3 座）配火枪（靶场 3 座）配手推炮（攻城武器厂 1 座，含征招）需 81 名村民（无征招 65 名）；研究账本 4390（马厩科技半价已计入；换马上轻装兵 4865；勃艮第葡萄园 754 不计入账本）。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2036, 2038, 2044, 2045, 2049, 2051, 2057, 2060, 2070, 2072, 2074],
+          "links": [
+            {
+              "label": "预算 2000 · 城堡 14 名勃艮第重装骑士 对 14 名法兰克骑士（胜，剩 2/14）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=283.Burgundians.3.f.&b=38.Franks.3.f.&m=r&bud=2000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 283,
+                  "age": 3
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 31 名勃艮第火枪手 拉扯对 42 名日本冠军剑士（胜，剩 31/31，后撤 14.9 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=5.Burgundians.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 31 名勃艮第火枪手 拉扯对 50 名法兰克长戟兵（胜，剩 31/31，后撤 11.9 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=5.Burgundians.4.f.&b=359.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 31 名勃艮第火枪手 拉扯对 22 名法兰克游侠（惜败，敌剩 1/22，后撤 9.0 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=5.Burgundians.4.f.&b=569.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 27 名精锐马上轻装兵 站桩对 22 名法兰克游侠（未计蓄力底线负，敌剩 4/22）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1657.Burgundians.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1657
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名精锐马上轻装兵 站桩对 42 名不列颠劲弩手（未计蓄力底线负，敌剩 7/42）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1657.Burgundians.4.f.&b=492.Britons.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1657
+                }
+              ]
+            },
+            {
+              "label": "混编 · 16 名游侠 与 19 名火枪手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩游侠 8、火枪 19）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2216%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2219%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 16 名游侠 与 19 名火枪手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩游侠 8、火枪 19）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2216%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2219%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 16 名游侠 与 19 名火枪手 对马扎尔 15 名游侠 与 28 名劲弩手（负，敌剩游侠 0、劲弩 16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2216%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2219%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "持续生产 · 游侠（马厩 3 座）＋火枪手（靶场 3 座）＋手推炮（攻城武器厂 1 座）· 81 名村民（全采集含 182 与征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Burgundians&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=569%3A101%3A3%2C5%3A87%3A3%2C36%3A49%3A1"
+            },
+            {
+              "label": "持续生产 · 零城堡 游侠（马厩 3 座）＋火枪手（靶场 3 座）＋手推炮（攻城武器厂 1 座）· 65 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Burgundians&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279&rows=569%3A101%3A3%2C5%3A87%3A3%2C36%3A49%3A1"
+            },
+            {
+              "label": "研究账本 · 游侠＋火枪手＋手推炮（马厩半价自动计入，不含抗招降，合计 4390）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Burgundians&age=4&acunits=%5B%7B%22unit%22%3A569%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A5%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A36%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A39%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%5D"
+            },
+            {
+              "label": "研究账本 · 精锐马上轻装兵＋火枪手＋手推炮（马厩半价自动计入，不含抗招降，合计 4865）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Burgundians&age=4&acunits=%5B%7B%22unit%22%3A1657%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A5%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A36%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A39%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1657
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "castle-cavalier-window",
+            "chipLabel": "城堡重骑中期窗口",
+            "actionHint": "城堡提前出重骑",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "condition",
+            "supplementIndices": [1],
+            "adjustmentIds": ["burgundians-main-castle-window"],
+            "links": [
+              {
+                "index": 0,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "coustillier-burst",
+            "chipLabel": "有城堡切马上轻装兵",
+            "actionHint": "换马上轻装爆发",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["burgundians-main-coustillier"],
+            "links": [
+              {
+                "index": 4,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 5,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 12,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "vs-infantry-cavalry",
+            "chipLabel": "枪弓与骑枪正面接战",
+            "actionHint": "火枪拉扯清步兵",
+            "group": "opponent",
+            "adjustmentIds": ["burgundians-main-vs-inf-cav"],
+            "links": [
+              {
+                "index": 1
+              },
+              {
+                "index": 2
+              },
+              {
+                "index": 3
+              },
+              {
+                "index": 6
+              },
+              {
+                "index": 7
+              }
+            ]
+          },
+          {
+            "id": "vs-double-gold",
+            "chipLabel": "双金硬阵与金流收紧",
+            "actionHint": "手推炮先手砸弓",
+            "group": "opponent",
+            "adjustmentIds": ["burgundians-main-vs-double-gold"],
+            "links": [
+              {
+                "index": 8
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "burgundians-halberdier-handcannon-bbc",
+        "title": "长戟兵＋火枪手＋手推炮",
+        "tabHint": "省金阵地反重骑，可按需切兵营弗拉芒民兵",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "低金窄口阵地战或敌方重骑主导时的平行条件路线；需要更强抗弓与全能前排时可在兵营直接训练弗拉芒民兵（1699）替代长戟，无需先研究弗拉芒革命（755）。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 359,
+            "historicalName": "长戟兵",
+            "role": "步兵攻防全满免金前排，专克重骑并降低前排黄金消耗"
+          },
+          {
+            "kind": "unit",
+            "id": 5,
+            "historicalName": "火枪手",
+            "role": "21.25 攻火药输出核心，清理敌方长戟与步兵"
+          },
+          {
+            "kind": "unit",
+            "id": 36,
+            "historicalName": "手推炮",
+            "role": "50 攻远程拆建筑并压制敌方远程弓阵与攻城器"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "需要更强抗弓与全能步兵前排时，可在兵营（12）直接训练弗拉芒民兵替代长戟（DE 188329 自封建起兵营直训，无需先研究弗拉芒革命 755）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1699,
+                "historicalName": "弗拉芒民兵",
+                "role": "兵营直训 60 价（35 食物、25 黄金），4/5 护甲兼顾反骑抗弓，无需先研 755"
+              }
+            ]
+          }
+        ],
+        "reason": "免金长戟护住 +25% 攻火枪手与手推炮可把前排黄金压到极低，33 名长戟配 21 名火枪（3975）正面大胜法兰克骑枪（剩 19 与 21），研究净额仅 4090。条件在兵营直训弗拉芒民兵（1699，零 755 门控、研究净额仅 2940）后，预算 3000 下 50 名同时胜游侠 2/50、长戟 26/50、掷矛 35/50，混编 33 名弗拉芒配 21 名火枪双胜英枪弓（8 与 21）与法骑枪（21 与 21）。",
+        "limitation": "长戟前排抗长射程步弓偏弱，33 名长戟配 21 名火枪负不列颠枪弓（敌剩 0 与 17）；弗拉芒民兵耗金且兵营 4 座连产食物与黄金压力上升至 99 名村民（无征招 79 名）。帝王独科弗拉芒革命（755，200 食物、150 黄金）仅执行一次性将现有村民转化为兵力的搏命效果，未建模且不推荐作为常规前置。",
+        "attack": "以长戟或兵营直训弗拉芒民兵排成厚重前排缓慢推线，高攻火枪点杀敌方近战，50 攻手推炮先手拔塔拆城并压制敌方弓手站位。",
+        "defense": "依托窄口与建筑防线由长戟阻截重骑突击、火枪清掉敌方步兵推进、手推炮点杀敌方冲车与投石车。",
+        "adjustments": [
+          {
+            "id": "burgundians-alt-vs-cavalry",
+            "when": "敌方重骑兵或骑枪正面强冲",
+            "text": "长戟配高攻火枪表现极强，真混编 33 名长戟配 21 名火枪大胜法兰克 15 名游侠与 33 名长戟（剩长戟 19、火枪 21）。"
+          },
+          {
+            "id": "burgundians-alt-vs-archers",
+            "when": "敌方长射程步弓枪弓阵（如不列颠枪弓）",
+            "text": "纯长戟前排抗箭吃亏，33 名长戟配 21 名火枪正面负不列颠 33 名长戟与 28 名劲弩（敌剩 0 与 17）；须靠 50 攻手推炮先手轰击后排，或切换弗拉芒民兵前排（或转主路游侠）。"
+          },
+          {
+            "id": "burgundians-alt-flemish-shift",
+            "when": "有适量黄金、需要兵营直训全能步兵顶弓反骑",
+            "text": "直接在兵营训练弗拉芒民兵（1699，14 秒周期、含征招 10.53 秒，无需先研弗拉芒革命 755）替代长戟：研究净额降至 2940，混编 33 名弗拉芒配 21 名火枪同时胜英枪弓（剩 8 与 21）与法骑枪（剩 21 与 21）；一次性转化村民的弗拉芒革命（755）仅作极端残局搏命另行评估。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 1699
+              }
+            ],
+            "fallback": "维持长戟配火枪手与手推炮阵地推进，靠手推炮压制敌方步弓。"
+          }
+        ],
+        "alternatives": "地图开阔且黄金充裕时切回主路游侠配火枪手与手推炮，获得更强机动性与切后排能力。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的勃艮第省金阵地平行路线；按 DE 188329 真实机制将弗拉芒民兵 1699 定位为兵营直训条件替换，与弗拉芒革命 755 严格分述。",
+          "playtest": "待实战验证；DE 188329 站内单兵、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖勃艮第省金阵地平行路线（长戟兵配火枪手与手推炮，条件于兵营直训弗拉芒民兵 1699 替代长戟，无需先研 755）。预算 3000 下弗拉芒民兵 50 名胜法游侠 2/50、法长戟 26/50、西掷矛 35/50；混编 33 名长戟配 21 名火枪胜法骑枪（19 与 21）但负英枪弓（敌剩 0 与 17），换 33 名弗拉芒配 21 名火枪双胜英枪弓（8 与 21）与法骑枪（21 与 21）。持续生产已补齐 182 钻井采金法：长戟（兵营 4 座）配火枪（靶场 4 座）配手推炮（攻城武器厂 1 座，含征招）需 79 名村民（无征招 64 名），弗拉芒直训为 99 名（无征招 79 名）；研究账本长戟路 4090、弗拉芒直训路 2940（零 755 门控）。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2036, 2038, 2046, 2047, 2049, 2051, 2058, 2059, 2067, 2070, 2072, 2074],
+          "links": [
+            {
+              "label": "预算 3000 · 50 名弗拉芒民兵 站桩对 22 名法兰克游侠（胜，剩 2/50）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1699.Burgundians.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 50 名弗拉芒民兵 站桩对 50 名法兰克长戟兵（胜，剩 26/50）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1699.Burgundians.4.f.&b=359.Franks.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 50 名弗拉芒民兵 站桩对 50 名西班牙精锐掷矛手（胜，剩 35/50）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1699.Burgundians.4.f.&b=6.Spanish.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "混编 · 33 名长戟兵 与 21 名火枪手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩长戟 19、火枪 21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 33 名长戟兵 与 21 名火枪手 对不列颠 33 名长戟兵 与 28 名劲弩手（负，敌剩长戟 0、劲弩 17）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 33 名弗拉芒民兵 与 21 名火枪手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩弗拉芒 8、火枪 21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221699%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "混编 · 33 名弗拉芒民兵 与 21 名火枪手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩弗拉芒 21、火枪 21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Burgundians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221699%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 长戟兵（兵营 4 座）＋火枪手（靶场 4 座）＋手推炮（攻城武器厂 1 座）· 79 名村民（含 182 与征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Burgundians&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=359%3A12%3A4%2C5%3A87%3A4%2C36%3A49%3A1"
+            },
+            {
+              "label": "持续生产 · 零城堡 长戟兵（兵营 4 座）＋火枪手（靶场 4 座）＋手推炮（攻城武器厂 1 座）· 64 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Burgundians&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279&rows=359%3A12%3A4%2C5%3A87%3A4%2C36%3A49%3A1"
+            },
+            {
+              "label": "持续生产 · 弗拉芒民兵（兵营 4 座）＋火枪手（靶场 4 座）＋手推炮（攻城武器厂 1 座）· 99 名村民（含 182 与征招，无 755）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Burgundians&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=1699%3A12%3A4%2C5%3A87%3A4%2C36%3A49%3A1",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 零城堡 弗拉芒民兵（兵营 4 座）＋火枪手（靶场 4 座）＋手推炮（攻城武器厂 1 座）· 79 名村民（含 182，无征招无 755）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Burgundians&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279&rows=1699%3A12%3A4%2C5%3A87%3A4%2C36%3A49%3A1",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 长戟兵＋火枪手＋手推炮（不含抗招降，合计 4090）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Burgundians&age=4&acunits=%5B%7B%22unit%22%3A359%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A5%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A36%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A215%22%2C%22t%3A47%22%2C%22t%3A602%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A74%22%2C%22t%3A75%22%2C%22t%3A76%22%2C%22t%3A77%22%5D"
+            },
+            {
+              "label": "研究账本 · 弗拉芒民兵＋火枪手＋手推炮（免 755 门控，不含抗招降，合计 2940）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Burgundians&age=4&acunits=%5B%7B%22unit%22%3A1699%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A5%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A36%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A215%22%2C%22t%3A47%22%2C%22t%3A602%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A74%22%2C%22t%3A75%22%2C%22t%3A76%22%2C%22t%3A77%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1699
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-cavalry",
+            "chipLabel": "敌方重骑与骑枪强冲",
+            "actionHint": "长戟火枪正面大胜",
+            "group": "opponent",
+            "adjustmentIds": ["burgundians-alt-vs-cavalry"],
+            "links": [
+              {
+                "index": 3
+              }
+            ]
+          },
+          {
+            "id": "vs-archers",
+            "chipLabel": "敌方长射程步弓枪弓",
+            "actionHint": "手推炮压弓或换前排",
+            "group": "opponent",
+            "adjustmentIds": ["burgundians-alt-vs-archers"],
+            "links": [
+              {
+                "index": 4
+              }
+            ]
+          },
+          {
+            "id": "flemish-militia-shift",
+            "chipLabel": "兵营直训弗拉芒民兵",
+            "actionHint": "免革命直换前排",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["burgundians-alt-flemish-shift"],
+            "links": [
+              {
+                "index": 0,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 1,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 2,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 5,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 6,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 9,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 10,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 12,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "civ": "Cumans",
+    "lead": "按城堡条件与交战风格择一路线：有城堡走高速翼骑兵配精锐钦察（无城可切靶场重骑射），正面硬推走高速游侠或精锐草原枪兵配精锐掷矛手；无石墙须以机动主动反打。",
+    "source": {
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/b04f31855f0452a40a2e9c2df4f974f94e4f0ecd/role/game-strategy.md#L2076-L2114",
+      "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1441",
+      "boundary": "单兵拉扯、真混编、持续生产与研究账本均为站内一维或固定规则模型复核，未含精锐钦察额外副箭、库曼雇佣兵免费钦察与封建双城镇中心节奏。"
+    },
+    "routes": [
+      {
+        "id": "cumans-hussar-kipchak",
+        "title": "高速翼骑兵＋精锐钦察",
+        "tabHint": "城堡机动拉扯主路，无城可切靶场重骑射",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "已有城堡出产低金精锐钦察并研究大草原畜牧（689）打多线高机动拉扯时的默认主路；无城堡阶段可将后排切靶场重装骑射手，且不把 689 与征招提前计入无城产能。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 441,
+            "historicalName": "翼骑兵",
+            "role": "移速 1.74、受大草原畜牧加速（15 秒 / 含征招 11.28 秒），高速清掷矛与骚扰"
+          },
+          {
+            "kind": "unit",
+            "id": 1233,
+            "historicalName": "精锐钦察",
+            "role": "移速 1.62、仅 35 黄金，低金拉扯主力（3 支额外副箭未建模）"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "mechanism-support",
+            "condition": "城堡研究大草原畜牧（200 食物、300 木材）令轻骑兵、草原枪兵与骑射手训练提速 +100%，但注意不加速精锐钦察",
+            "entities": [
+              {
+                "kind": "tech",
+                "id": 689,
+                "historicalName": "大草原畜牧",
+                "role": "加速翼骑/草原枪/骑射（不提速钦察），目录价 500 不计入研究账本"
+              }
+            ]
+          },
+          {
+            "mode": "replace",
+            "condition": "无城堡或需靶场快产稳定单箭输出时，后排可换重装骑射手（缺护腕 6 射程，但享大草原畜牧加速）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 474,
+                "historicalName": "重装骑射手",
+                "role": "零城堡靶场替代主力，预算 3000 站桩胜劲弩、拉扯零损清长戟"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "库曼无手推炮且缺攻城技师，拆除城堡与固定防线时按需补重型冲车或巨型投石机",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 548,
+                "historicalName": "重型冲车",
+                "role": "配合高速骑兵强拆前线建筑"
+              },
+              {
+                "kind": "unit",
+                "id": 331,
+                "historicalName": "巨型投石机",
+                "role": "远程拆除核心城堡与防御阵地"
+              }
+            ]
+          }
+        ],
+        "reason": "帝王骑乘移速 ×1.1576 使翼骑达 1.74、钦察与重骑射达 1.62；精锐钦察仅 35 黄金且拉扯 31/31 零损清法兰克长戟，配大草原畜牧 689 后马厩翼骑训练周期缩至 11.28 秒（含征招）。无城堡切重装骑射手后，30 名站桩胜不列颠劲弩 16/30、拉扯胜冠军 18/30 与长戟 30/30，零城堡混编 25 名翼骑配 20 名重骑射（4000）稳胜英枪弓（7 与 20）与法骑枪（4 与 20）。",
+        "limitation": "库曼缺全部石墙、城门与警戒及以上箭塔，亦缺护腕、攻城技师、手推炮、劲弩与火枪；精锐钦察 3 支额外副箭未计入模型（#/duel 自动提示「多弹丸 / 副弹丸」），纯主箭下 25 名翼骑配 20 名钦察对法兰克骑枪反负（敌剩 0 与 25），且 689 不提速钦察、在研究账本中须移除并另注目录价 200 食物、300 木材。",
+        "attack": "借 1.74 翼骑与 1.62 钦察/重骑射的高移速多线撕扯敌方防线与农田，拉扯消耗敌方长戟与步兵，攻城阶段补重冲或巨投拆防。",
+        "defense": "因无石墙与高级箭塔，依靠外围侦察与高速机动部队主动反切敌方推进与攻城器，避免被动龟缩基地。",
+        "adjustments": [
+          {
+            "id": "cumans-main-steppe-husbandry",
+            "when": "已有城堡且农田充足、需要极限爆翼骑节奏",
+            "text": "研究大草原畜牧（689，目录价 200 食物、300 木材）后单开 689 翼骑周期 15.00 秒、叠加征招 315 达 11.28 秒，但 689 不加速精锐钦察（仍为 20.00 秒 / 含征招 15.04 秒）；马厩 4 座翼骑配城堡 2 座钦察持续生产由 56 名升至 84 名村民，须先铺够农田。",
+            "requires": [
+              {
+                "kind": "tech",
+                "id": 689
+              }
+            ],
+            "fallback": "未研 689 时仅含征招持续生产需 56 名村民，按常规城堡节奏补兵。"
+          },
+          {
+            "id": "cumans-main-zero-castle-hca",
+            "when": "无城堡窗口或需靶场常规骑射正面接战",
+            "text": "将后排换为靶场重装骑射手（474，严格零城堡不含 689 与征招时需 52 名村民、研究净额 8365）：零城堡 25 名翼骑配 20 名重骑射稳胜英枪弓（剩 7 与 20）与法骑枪（剩 4 与 20）；注意该胜果归重骑射分支，未计副箭的 25 名翼骑配 20 名钦察对法骑枪反负（敌剩 0 与 25）。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 474
+              }
+            ],
+            "fallback": "维持精锐钦察机动拉扯，避开纯正面站桩硬拼重骑枪阵。"
+          },
+          {
+            "id": "cumans-main-siege",
+            "when": "推进固定防线或防家内缺石墙被切",
+            "text": "库曼缺手推炮与攻城技师且无石墙/城门/高级箭塔，拆建筑按需补重型冲车或巨型投石机，同时留机动翼骑回防保护农区。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 548
+              }
+            ],
+            "fallback": "依托高移速多线转点牵制敌军，待补出巨型投石机后再强拔核心城堡。"
+          }
+        ],
+        "alternatives": "遭遇强弓阵或需要更厚前排正面平推时，直接切换平行路线高速游侠或精锐草原枪兵配精锐掷矛手。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的库曼高机动主路；大草原畜牧、无城重骑射与攻城器按条件触发。",
+          "playtest": "待实战验证；DE 188329 站内单兵、拉扯、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖库曼高机动主路（高速翼骑兵配精锐钦察，无城可换靶场重装骑射手，按需补重冲/巨投）。预算 3000 下 31 名钦察拉扯 31/31 清法兰克长戟（自动提示「多弹丸 / 副弹丸」）；30 名库曼重骑射站桩胜英劲弩 16/30、拉扯胜法长戟 30/30 与日冠军 18/30。混编 25 名翼骑配 20 名重骑射（4000，零城）胜英枪弓（7 与 20）与法骑枪（4 与 20），而未计副箭的 25 名翼骑配 20 名钦察（3900）对法骑枪反负（敌剩 0 与 25）。持续生产已补齐 182 钻井采金法（缺钻井采石 279）：有城含 315 与 689 需 84 名村民（仅含 315 为 56 名，无城重骑射替代无 315 无 689 为 52 名）；研究账本移除无效 t:689 后主路净额 9065（含弹道学 93，689 目录价 200 食物、300 木材另计；零城重骑射替代 8365）。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2076, 2078, 2084, 2085, 2087, 2089, 2091, 2097, 2110, 2112, 2114],
+          "links": [
+            {
+              "label": "预算 3000 · 31 名精锐钦察 拉扯对 50 名法兰克长戟兵（未计副箭仍胜，剩 31/31，后撤 28.8 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1233.Cumans.4.f.&b=359.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 30 名库曼重装骑射手 站桩对 42 名不列颠劲弩手（胜，剩 16/30）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=474.Cumans.4.f.&b=492.Britons.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 30 名库曼重装骑射手 拉扯对 50 名法兰克长戟兵（胜，剩 30/30，后撤 11.7 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=474.Cumans.4.f.&b=359.Franks.4.f.&m=r&bud=3000&ka=1",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 30 名库曼重装骑射手 拉扯对 42 名日本冠军剑士（胜，剩 18/30，40.0 格触顶）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=474.Cumans.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "混编 · 25 名翼骑兵 与 20 名精锐钦察 对法兰克 15 名游侠 与 33 名长戟兵（未计副箭反例负，敌剩游侠 0、长戟 25）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22436%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%221233%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 20 名重装骑射手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 7、重骑射 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22436%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22474%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 20 名重装骑射手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 4、重骑射 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22436%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22474%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 翼骑兵（马厩 4 座）＋精锐钦察（城堡 2 座）· 84 名村民（含 182、征招与大草原畜牧 689）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Cumans&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C315%2C689&rows=441%3A101%3A4%2C1233%3A82%3A2",
+              "requires": [
+                {
+                  "kind": "tech",
+                  "id": 689
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 翼骑兵（马厩 4 座）＋精锐钦察（城堡 2 座）· 56 名村民（含 182 与征招，未研 689）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Cumans&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C315&rows=441%3A101%3A4%2C1233%3A82%3A2"
+            },
+            {
+              "label": "持续生产 · 零城堡 翼骑兵（马厩 4 座）＋重装骑射手（靶场 4 座）· 52 名村民（含 182，无征招无 689）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Cumans&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278&rows=441%3A101%3A4%2C474%3A87%3A4",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋精锐钦察（含弹道学 93，不含 689 目录价 500，合计 9065）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Cumans&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1233%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A435%22%2C%22t%3A436%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            },
+            {
+              "label": "研究账本 · 零城堡 翼骑兵＋重装骑射手（含弹道学 93，零城堡科技，合计 8365）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Cumans&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A474%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A435%22%2C%22t%3A436%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "steppe-husbandry-tempo",
+            "chipLabel": "大草原畜牧城堡前提",
+            "actionHint": "核对畜牧提速范围",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["cumans-main-steppe-husbandry"],
+            "links": [
+              {
+                "index": 7,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 8
+              }
+            ]
+          },
+          {
+            "id": "zero-castle-hca",
+            "chipLabel": "无城堡切靶场重骑射",
+            "actionHint": "靶场重骑射接班",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "condition",
+            "supplementIndices": [1],
+            "adjustmentIds": ["cumans-main-zero-castle-hca"],
+            "links": [
+              {
+                "index": 1,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 2,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 3,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 4
+              },
+              {
+                "index": 5,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 6,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 9,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 11,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "siege-support",
+            "chipLabel": "拆防与无石墙防务",
+            "actionHint": "补重冲巨投防绕后",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 2
+            },
+            "group": "condition",
+            "supplementIndices": [2],
+            "adjustmentIds": ["cumans-main-siege"]
+          }
+        ]
+      },
+      {
+        "id": "cumans-paladin-skirmisher",
+        "title": "高速游侠＋精锐掷矛手",
+        "tabHint": "常规一金一免金冲阵，低金可换精锐草原枪",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "需要硬前排正面撕开枪弓阵或绕开城堡队列时的平行条件路线；黄金偏紧或需低研费多排穿刺时可将游侠替换为精锐草原枪兵（1372）。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 569,
+            "historicalName": "游侠",
+            "role": "满科技 180 血 18 攻 5/7 护甲、移速 1.56，正面撕线与抗箭主力"
+          },
+          {
+            "kind": "unit",
+            "id": 6,
+            "historicalName": "精锐掷矛手",
+            "role": "免金后排清理敌方长戟兵、步弓手与骑射手"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "黄金受限或需更高移速与极速补员时，前排可将游侠替换为精锐草原枪兵（1372，射程 1、移速 1.68 且吃大草原畜牧 689 提速，游侠不吃 689）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1372,
+                "historicalName": "精锐草原枪兵",
+                "role": "移速 1.68、10 秒/7.52 秒极速训练，预算 3000 站桩 6 战 5 胜"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "遇双金硬阵或强建筑防线时按需补重型投石车或重型冲车破阵",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 588,
+                "historicalName": "重型投石车",
+                "role": "轰碎双金后排弓群，固有溅射未建模"
+              },
+              {
+                "kind": "unit",
+                "id": 548,
+                "historicalName": "重型冲车",
+                "role": "顶箭推进拆除敌方城堡与关键防御"
+              }
+            ]
+          }
+        ],
+        "reason": "一金一免金结构不占城堡队列：满科技移速 1.56 游侠配精锐掷矛（16 配 30，总价 3960）稳胜不列颠枪弓（剩 3 与 30）与法兰克骑枪（剩 1 与 30）。前排切移速 1.68 精锐草原枪兵后，预算 3000 下 27 名站桩 6 战 5 胜 1 微负（胜游侠 1/27、英劲弩 11/27、法长戟 1/27、西掷矛 25/27、日骑射 6/27，仅微负日冠军敌 1/42），研究净额由 8225 骤降至 6725 且混编 20 配 30 同样双胜英法。",
+        "limitation": "库曼缺护腕（掷矛射程略短于满配文明）且无全部石墙、城门与高级箭塔；大草原畜牧（689）需有城堡且仅加速精锐草原枪兵（不加速游侠与掷矛）；纯游侠或草原枪配掷矛正面均负马扎尔双金（敌剩 9 与 28 / 10 与 28）。",
+        "attack": "高速游侠或精锐草原枪正面冲散敌方步弓与攻城器，精锐掷矛跟进点杀长戟与骑射，硬阵地配重投或重冲强行破防。",
+        "defense": "依托高速骑兵快速拦截多线骚扰与切入基地的敌军，掷矛守住高地或路口消耗敌方远程主力。",
+        "adjustments": [
+          {
+            "id": "cumans-alt-vs-archers-cav",
+            "when": "敌方枪弓阵或骑枪混编正面推进",
+            "text": "零城堡游侠 16 名配精锐掷矛手 30 名稳胜不列颠 33 名长戟与 28 名劲弩（剩 3 与 30）及法兰克 15 名游侠与 33 名长戟（剩 1 与 30）。"
+          },
+          {
+            "id": "cumans-alt-steppe-shift",
+            "when": "黄金偏紧、追求低升级费或已研大草原畜牧提速",
+            "text": "将游侠换为精锐草原枪兵（1372）：研究净额由 8225 降至 6725，单兵预算 3000 站桩 6 战 5 胜仅微负日本冠军（敌剩 1/42），混编 20 名草原枪配 30 名掷矛稳胜英法（剩 0 与 25 / 0 与 30）；有城研 689 后草原枪周期缩至 10.00 秒（含征招 7.52 秒），游侠不吃 689。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 1372
+              }
+            ],
+            "fallback": "维持高速游侠配精锐掷矛手正面冲阵。"
+          },
+          {
+            "id": "cumans-alt-vs-double-gold",
+            "when": "面对双金硬阵或密集弓手防线",
+            "text": "游侠配掷矛与草原枪配掷矛正面均不敌马扎尔双金（敌剩 9 与 28 / 10 与 28），须按需补重型投石车炸毁后排或重型冲车吸箭破阵。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 588
+              }
+            ],
+            "fallback": "避免正面硬撞双金火力网，依托骑兵速度多线切经济并配重型冲车拆防。"
+          }
+        ],
+        "alternatives": "已有城堡且需远程高机动拉扯控图时，可切回主路高速翼骑兵配精锐钦察。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的库曼正面冲阵平行路线；精锐草原枪兵与重投/重冲按条件补充。",
+          "playtest": "待实战验证；DE 188329 站内单兵、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖库曼高速游侠配精锐掷矛手平行路线（前排可换精锐草原枪兵，按需补重投/重冲）。预算 3000 下 27 名库曼精锐草原枪站桩胜游侠 1/27、英劲弩 11/27、法长戟 1/27、西掷矛 25/27、日骑射 6/27，仅微负日冠军敌 1/42。零城堡混编 16 名游侠配 30 名掷矛（3960）胜英枪弓（3 与 30）与法骑枪（1 与 30）；20 名草原枪配 30 名掷矛（4000）胜英枪弓（0 与 25）与法骑枪（0 与 30）。持续生产已补齐 182 钻井采金法：游侠（马厩 3 座）配掷矛（靶场 3 座，含征招）需 62 名村民（零城堡无征招 47 名；草原枪零城堡替代 64 名）；研究账本含弹道学 93 游侠路 8225、草原枪替代 6725。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2076, 2078, 2086, 2087, 2089, 2091, 2098, 2099, 2110, 2112, 2114],
+          "links": [
+            {
+              "label": "预算 3000 · 27 名库曼精锐草原枪兵 站桩对 22 名法兰克游侠（胜，剩 1/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1372.Cumans.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名库曼精锐草原枪兵 站桩对 42 名不列颠劲弩手（胜，剩 11/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1372.Cumans.4.f.&b=492.Britons.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名库曼精锐草原枪兵 站桩对 50 名法兰克长戟兵（胜，剩 1/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1372.Cumans.4.f.&b=359.Franks.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名库曼精锐草原枪兵 站桩对 50 名西班牙精锐掷矛手（胜，剩 25/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1372.Cumans.4.f.&b=6.Spanish.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名库曼精锐草原枪兵 站桩对 30 名日本重装骑射手（胜，剩 6/27）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1372.Cumans.4.f.&b=474.Japanese.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 27 名库曼精锐草原枪兵 站桩对 42 名日本冠军剑士（微负，敌剩 1/42）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1372.Cumans.4.f.&b=567.Japanese.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 16 名游侠 与 30 名精锐掷矛手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩游侠 3、掷矛 30）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2216%22%7D%2C%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2230%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 零城堡 16 名游侠 与 30 名精锐掷矛手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩游侠 1、掷矛 30）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2216%22%7D%2C%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2230%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 零城堡 20 名精锐草原枪兵 与 30 名精锐掷矛手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩草原枪 0、掷矛 25）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221372%22%2C%22qty%22%3A%2220%22%7D%2C%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2230%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 20 名精锐草原枪兵 与 30 名精锐掷矛手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩草原枪 0、掷矛 30）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Cumans%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221372%22%2C%22qty%22%3A%2220%22%7D%2C%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2230%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 游侠（马厩 3 座）＋精锐掷矛手（靶场 3 座）· 62 名村民（含 182 与征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Cumans&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C315&rows=569%3A101%3A3%2C6%3A87%3A3"
+            },
+            {
+              "label": "持续生产 · 零城堡 游侠（马厩 3 座）＋精锐掷矛手（靶场 3 座）· 47 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Cumans&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278&rows=569%3A101%3A3%2C6%3A87%3A3"
+            },
+            {
+              "label": "持续生产 · 零城堡 精锐草原枪兵（马厩 4 座）＋精锐掷矛手（靶场 3 座）· 64 名村民（含 182，无征招无 689）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Cumans&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278&rows=1372%3A101%3A4%2C6%3A87%3A3",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 游侠＋精锐掷矛手（含弹道学 93，零城堡科技，合计 8225）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Cumans&age=4&acunits=%5B%7B%22unit%22%3A569%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A6%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            },
+            {
+              "label": "研究账本 · 精锐草原枪兵＋精锐掷矛手（含弹道学 93，零城堡科技，合计 6725）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Cumans&age=4&acunits=%5B%7B%22unit%22%3A1372%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A6%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1372
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-archers-cavalry",
+            "chipLabel": "敌方枪弓与骑枪推进",
+            "actionHint": "高速游侠配掷矛稳压",
+            "group": "opponent",
+            "adjustmentIds": ["cumans-alt-vs-archers-cav"],
+            "links": [
+              {
+                "index": 6
+              },
+              {
+                "index": 7
+              }
+            ]
+          },
+          {
+            "id": "steppe-lancer-shift",
+            "chipLabel": "低金或研畜牧切草原枪",
+            "actionHint": "换精锐草原枪提速",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["cumans-alt-steppe-shift"],
+            "links": [
+              {
+                "index": 0,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 1,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 2,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 3,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 4,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 5,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 8,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 9,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 12,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 14,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "vs-double-gold",
+            "chipLabel": "双金硬阵与拆防补攻城",
+            "actionHint": "补重投或重冲破阵",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "opponent",
+            "supplementIndices": [1],
+            "adjustmentIds": ["cumans-alt-vs-double-gold"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "civ": "Khmer",
+    "lead": "按地形与黄金存量择一路线：常规阵地首选免回仓翼骑配 9 射程双箭重型弩炮（遇重炮可换火枪或劲弩），正面强推走獠牙剑精锐象兵配掷矛或富金双金阵。",
+    "source": {
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/b04f31855f0452a40a2e9c2df4f974f94e4f0ecd/role/game-strategy.md#L2116-L2154",
+      "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1441",
+      "boundary": "单兵、真混编、持续生产与研究账本均为站内一维或固定规则模型复核，未含免回仓农田实际效率、象兵践踏溅射及弩炮/重弩战象直线穿透、双箭额外弹矢与砍树开道。"
+    },
+    "routes": [
+      {
+        "id": "khmer-hussar-heavy-scorpion",
+        "title": "翼骑兵＋重型弩炮",
+        "tabHint": "免回仓食物撑翼骑，远射双箭弩炮清场",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "常规阵地清场与低操作稳定推进的默认主路；本方常驻团队加成自动赋予重型弩炮 9 射程，遇敌方重炮压制或需稳定单点火力时后排可改用火枪手或劲弩手。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 441,
+            "historicalName": "翼骑兵",
+            "role": "骑兵攻防血统全满，配免回仓农田食物流持续刷线与切炮"
+          },
+          {
+            "kind": "unit",
+            "id": 542,
+            "historicalName": "重型弩炮",
+            "role": "攻城技师加本方常驻队加自动 9 射程，直线穿透与双箭未建模"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "mechanism-support",
+            "condition": "补建城堡后研究双箭弩（700 食物、400 黄金）赋予重型弩炮与重弩战象额外弩箭，研究账本合法计入（7415 升至 8515）",
+            "entities": [
+              {
+                "kind": "tech",
+                "id": 623,
+                "historicalName": "双箭弩",
+                "role": "重弩炮与重弩战象发射双箭，单位 PK 显式勾选自动提示未建模"
+              }
+            ]
+          },
+          {
+            "mode": "replace",
+            "condition": "高棉无手推炮与重投，遭遇敌方重炮压制或需单点稳健输出时，可将重型弩炮替换为火枪手或劲弩手",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 5,
+                "historicalName": "火枪手",
+                "role": "零城堡 25 名翼骑配 21 名火枪胜英法，规避重炮秒杀集群风险"
+              },
+              {
+                "kind": "unit",
+                "id": 492,
+                "historicalName": "劲弩手",
+                "role": "零城堡翼骑 25 名配劲弩 28 名胜英法，护腕射手锁甲齐全"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "推进拆建筑与拔除敌方城堡时按需补重型冲车或巨型投石机",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 548,
+                "historicalName": "重型冲车",
+                "role": "顶箭吸火配合弩炮与翼骑推进"
+              },
+              {
+                "kind": "unit",
+                "id": 331,
+                "historicalName": "巨型投石机",
+                "role": "远程安全拔除敌方城堡与箭塔"
+              }
+            ]
+          }
+        ],
+        "reason": "高棉农田免回仓赋予源源不断的食物流支撑满防翼骑海；重型弩炮含攻城技师与本方常驻队加（team=[] 自动生效）即达 9 射程，补城研究双箭弩（623）后对密集步兵与步弓极具压制力。遇敌方重炮换后排时，零城堡 25 名翼骑配 21 名火枪（3995）或 28 名劲弩（3960）均稳胜不列颠枪弓（剩 2 与 21 / 5 与 28）与法兰克骑枪（剩 5 与 21 / 4 与 28）。",
+        "limitation": "高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯、行会与异教（抗招降缺口仅限城堡至帝王初小规模精锐或竞技场僧侣快攻）。持续生产页自动提示农田免回仓未计入并按基础农田估算；PK 引擎仅按单体单弹结算重型弩炮，直线穿透与双箭弩额外弹矢均未计入伤害。",
+        "attack": "满防翼骑在前方拉扯并强切敌方手推炮与投石车，9 射程双箭重弩炮在后排形成贯穿火力网，攻城拆防配重冲或巨投；遇重炮群时果断换火枪或劲弩接力。",
+        "defense": "重型弩炮依托 9 射程与路口阵型封锁正面推进，翼骑机动护翼并清理敌方远程攻城器。",
+        "adjustments": [
+          {
+            "id": "khmer-main-double-crossbow",
+            "when": "补建城堡后准备全面强化重型弩炮齐射火力",
+            "text": "研究双箭弩（623，700 食物、400 黄金）后研究账本由 7415 升至 8515（合法计入）；单位 PK 在 team=[] 下已自动按本方队加显示 9 射程，显式勾选 623 会按顺序自动展示「额外弹矢 · 双箭弩」与「直线穿透」两项未建模提示（单体单弹底线胜西班牙掷矛 14/20）。",
+            "requires": [
+              {
+                "kind": "tech",
+                "id": 623
+              }
+            ],
+            "fallback": "未建城堡或未研双箭弩时保持零城堡基础研究账本 7415 与无征招村民 68 名节奏。"
+          },
+          {
+            "id": "khmer-main-vs-artillery",
+            "when": "敌方手推炮、重型投石车压制或需稳定单点火力",
+            "text": "重型弩炮集群极怕手推炮与重投溅射，此时将后排换为火枪手或劲弩手：零城堡 25 名翼骑配 21 名火枪胜英枪弓（2 与 21）与法骑枪（5 与 21），配劲弩 28 名同样双胜英法（5 与 28 / 4 与 28）。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 5
+              }
+            ],
+            "fallback": "拉散弩炮站位，由翼骑多线绕切敌方重炮并配巨投远程对轰。"
+          },
+          {
+            "id": "khmer-main-siege",
+            "when": "需拆除敌方城堡、石墙防线",
+            "text": "高棉无手推炮与重型投石车，推进硬防线按需补重型冲车吸箭或巨型投石机远程拔城。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 331
+              }
+            ],
+            "fallback": "用重型冲车配合翼骑和弩炮步步推进。"
+          }
+        ],
+        "alternatives": "黄金充裕或需要正面强吃双金游侠配劲弩时，直接切换平行路线精锐象兵配火枪手或劲弩手。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的高棉常规阵地主路；双箭弩、火枪/劲弩替换与攻城器按条件触发。",
+          "playtest": "待实战验证；DE 188329 站内单兵、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖高棉常规阵地主路（翼骑兵配重型弩炮，补城研双箭弩 623，遇重炮可换火枪手或劲弩手，拆防配重冲/巨投）。本方常驻队加自动赋予 542 9 射程（team=[]），显式勾选 623 在单位 PK 自动显示「额外弹矢 · 双箭弩」与「直线穿透」未建模提示。零城堡混编 25 名翼骑配 21 名火枪（3995）胜英枪弓（2 与 21）与法骑枪（5 与 21）；25 名翼骑配 28 名劲弩（3960）胜英枪弓（5 与 28）与法骑枪（4 与 28）。持续生产已补齐 182 钻井采金法（缺双人锯 221，触发农田免回仓未计入告警）：翼骑（马厩 4 座）配重型弩炮（攻城武器厂 4 座，含征招）需 75 名村民（零城堡无征招 68 名）；研究账本含弹道学 93 与攻城技师 377 基础 7415，含双箭弩 623 为 8515。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2116, 2118, 2124, 2127, 2129, 2131, 2137, 2150, 2152, 2154],
+          "links": [
+            {
+              "label": "预算 3000 · 20 名高棉重型弩炮（显式含双箭弩 623，9 射程）站桩对 50 名西班牙精锐掷矛手（未计穿透双箭仍胜，剩 14/20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=542.Khmer.4.47-93-377-623.&b=6.Spanish.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "tech",
+                  "id": 623
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 21 名火枪手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 2、火枪 21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 5
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 21 名火枪手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 5、火枪 21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 5
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 28 名劲弩手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 5、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 492
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 28 名劲弩手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 4、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 492
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 翼骑兵（马厩 4 座）＋重型弩炮（攻城武器厂 4 座）· 75 名村民（含 182 与征招，农田免回仓告警）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Khmer&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279%2C315&rows=441%3A101%3A4%2C542%3A49%3A4"
+            },
+            {
+              "label": "持续生产 · 零城堡 翼骑兵（马厩 4 座）＋重型弩炮（攻城武器厂 4 座）· 68 名村民（含 182，无征招，农田免回仓告警）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Khmer&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279&rows=441%3A101%3A4%2C542%3A49%3A4"
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋重型弩炮基础净额（含弹道学 93 与攻城技师，不含 623，合计 7415）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Khmer&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A542%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A377%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋重型弩炮＋双箭弩 623（含弹道学 93 与攻城技师，合法计入合计 8515）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Khmer&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A542%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A377%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A47%22%2C%22t%3A623%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D",
+              "requires": [
+                {
+                  "kind": "tech",
+                  "id": 623
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "double-crossbow-upgrade",
+            "chipLabel": "补城研究双箭弩",
+            "actionHint": "核对射程与双箭",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["khmer-main-double-crossbow"],
+            "links": [
+              {
+                "index": 0,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 8,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "vs-artillery-single-target",
+            "chipLabel": "遇敌重炮改火枪或劲弩",
+            "actionHint": "切火枪或劲弩防炮",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "opponent",
+            "supplementIndices": [1],
+            "adjustmentIds": ["khmer-main-vs-artillery"],
+            "links": [
+              {
+                "index": 1,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 5
+                }
+              },
+              {
+                "index": 2,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 5
+                }
+              },
+              {
+                "index": 3,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 492
+                }
+              },
+              {
+                "index": 4,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 492
+                }
+              }
+            ]
+          },
+          {
+            "id": "siege-support",
+            "chipLabel": "拆城拔防补重冲巨投",
+            "actionHint": "补重冲或巨投拆城",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 2
+            },
+            "group": "condition",
+            "supplementIndices": [2],
+            "adjustmentIds": ["khmer-main-siege"]
+          }
+        ]
+      },
+      {
+        "id": "khmer-elephant-skirmisher",
+        "title": "精锐象兵＋精锐掷矛手",
+        "tabHint": "獠牙剑高血硬推，富金可升双金全胜阵容",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "需要超厚前排强行平推阵线或黄金充裕打双金一波推时的平行条件路线；基础以精锐掷矛清枪反弓，高金可无缝升格为精锐象兵配火枪手或劲弩手三基准全胜阵容。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 1134,
+            "historicalName": "精锐象兵",
+            "role": "含獠牙剑 320 血 21 攻 4/7 护甲、移速 1.09，未计践踏即单兵 6 战 5 胜"
+          },
+          {
+            "kind": "unit",
+            "id": 6,
+            "historicalName": "精锐掷矛手",
+            "role": "低金后排清理敌方长戟兵与步弓手"
+          }
+        ],
+        "prerequisites": [
+          {
+            "kind": "tech",
+            "id": 622,
+            "historicalName": "獠牙剑",
+            "role": "城堡独科（300 木材、450 黄金）赋予战象系 +3 攻击，是象兵成型核心"
+          }
+        ],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "黄金充足打一波强推时，将后排精锐掷矛升格为火枪手或劲弩手，未计践踏即可三基准全胜并正面击穿马扎尔双金",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 5,
+                "historicalName": "火枪手",
+                "role": "象兵 12 名配火枪 20 名三基准全胜，正穿马双金剩 2 与 20"
+              },
+              {
+                "kind": "unit",
+                "id": 492,
+                "historicalName": "劲弩手",
+                "role": "象兵 12 名配劲弩 28 名三基准全胜，正穿马双金剩 1 与 28"
+              }
+            ]
+          },
+          {
+            "mode": "conditional",
+            "condition": "黑森林等密林封闭图或需穿透破林时，条件配精锐重弩战象（本方队加自动 6 射程，穿透/双箭/砍树均未建模）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1122,
+                "historicalName": "精锐重弩战象",
+                "role": "300 血 6 射程可砍树开道，穿透与双箭弩均未建模"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "拔除敌方核心城堡与石墙防线时按需补重型冲车或巨型投石机",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 548,
+                "historicalName": "重型冲车",
+                "role": "随象兵团推进拆除关键建筑"
+              },
+              {
+                "kind": "unit",
+                "id": 331,
+                "historicalName": "巨型投石机",
+                "role": "远程拆除密集城堡防线"
+              }
+            ]
+          }
+        ],
+        "reason": "含獠牙剑（622）的精锐象兵达 320 血 21 攻 4/7 护甲 1.09 速，未计固有践踏下预算 3000 的 17 名已 6 战 5 胜（胜游侠 4/17、英劲弩 9/17、日冠军 2/17、西掷矛 16/17、日骑射 8/17）；基础象兵 13 名配掷矛 30 名（4010）稳胜英枪弓（4 与 30）与法骑枪（3 与 30），富金换象兵 12 名配火枪 20 名（3940）或劲弩 28 名（4000）更实现三基准全胜，正面击穿马扎尔双金（分别剩 2 与 20、1 与 28）。",
+        "limitation": "单兵精锐象兵唯一硬敌是长戟海（敌剩 10/50），不可无远程护卫裸冲；持续生产象兵（马厩 4 座）配掷矛（靶场 3 座，含征招）需 104 名村民（农田免回仓未计入告警），食物与黄金负担极高；高棉缺异教（439），城堡至帝王初期小规模精锐对拼须防僧侣点杀，大后期大规模会战不按僧侣海假设。象兵践踏溅射及重弩战象穿透/双箭/砍树均未建模。",
+        "attack": "獠牙剑精锐象兵顶在前排硬吃箭雨并碾压阵线，后排掷矛、火枪或劲弩集火秒杀长戟兵，密林图用重弩战象破林绕袭并配重冲或巨投拔城。",
+        "defense": "以象兵高血量挡住敌方重骑或主力推进，远程后排优先清理长戟与攻城器，避免分散落单被前期僧侣逐个招降。",
+        "adjustments": [
+          {
+            "id": "khmer-alt-vs-halberdiers",
+            "when": "敌方大量长戟兵反象",
+            "text": "预算 3000 下精锐象兵 17 名单挑负法兰克长戟兵 50 名（敌剩 10/50）；严禁纯象兵冲长戟海，必须保持后排精锐掷矛、火枪手或劲弩手先清枪再接战。"
+          },
+          {
+            "id": "khmer-alt-high-gold",
+            "when": "黄金充裕、需正面击穿双金硬阵（如马扎尔游侠配劲弩）",
+            "text": "将后排掷矛升格为火枪手或劲弩手：未计象兵践踏下，精锐象兵 12 名配火枪手 20 名（3940）与配劲弩手 28 名（4000）均三基准全胜，正面打穿马扎尔双金分别剩 2 与 20、1 与 28。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 5
+              }
+            ],
+            "fallback": "黄金有限时坚持象兵 13 名配掷矛 30 名稳吃英枪弓（4 与 30）与法骑枪（3 与 30）。"
+          },
+          {
+            "id": "khmer-alt-ballista-cut",
+            "when": "密林封闭地形破林开道或攻坚拆防",
+            "text": "按需出精锐重弩战象（1122，本方队加自动 6 射程，显式勾双箭弩 623 自动标「额外弹矢 · 双箭弩」与「直线穿透」未建模，单体未计穿透双箭已胜英劲弩 11/16、西掷矛 14/16），配重冲或巨投拆城。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 1122
+              }
+            ],
+            "fallback": "常规地形以象兵配远程后排加巨投或重冲正推即可。"
+          }
+        ],
+        "alternatives": "黄金紧张或图势需要低成本拉扯守线时，切回主路翼骑兵配重型弩炮（持续生产需村民 75 名）。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的高棉重装推进平行路线；高金火枪/劲弩升格、重弩战象与攻城器按条件补充。",
+          "playtest": "待实战验证；DE 188329 站内单兵、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖高棉重装推进平行路线（獠牙剑精锐象兵配精锐掷矛手，富金可升火枪手或劲弩手，密林图配精锐重弩战象，拆防补重冲/巨投）。预算 3000 下 17 名精锐象兵未计践踏 6 战 5 胜（胜游侠 4/17、英劲弩 9/17、日冠军 2/17、西掷矛 16/17、日骑射 8/17，仅负法长戟敌 10/50）；16 名重弩战象（team=[] 6 射程，显式含 623）单体胜英劲弩 11/16 与西掷矛 14/16。混编象兵 13 名配掷矛 30 名（4010）胜英法（4 与 30 / 3 与 30）；象兵 12 名配火枪 20 名（3940）与配劲弩 28 名（4000）三基准全胜（打穿马双金剩 2 与 20 / 1 与 28）。持续生产已补齐 182 钻井采金法（农田免回仓告警）：象兵（马厩 4 座）配掷矛（靶场 3 座，含征招）需 104 名村民（无征招 79 名）；研究账本含弹道学 93 与獠牙剑 622 合计 8225。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2116, 2118, 2125, 2126, 2127, 2129, 2131, 2138, 2139, 2140, 2150, 2152, 2154],
+          "links": [
+            {
+              "label": "预算 3000 · 17 名高棉精锐象兵 站桩对 22 名法兰克游侠（未计践踏仍胜，剩 4/17）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Khmer.4.f.&b=569.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 17 名高棉精锐象兵 站桩对 42 名不列颠劲弩手（未计践踏仍胜，剩 9/17）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Khmer.4.f.&b=492.Britons.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 17 名高棉精锐象兵 站桩对 42 名日本冠军剑士（未计践踏仍胜，剩 2/17）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Khmer.4.f.&b=567.Japanese.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 17 名高棉精锐象兵 站桩对 50 名西班牙精锐掷矛手（未计践踏仍胜，剩 16/17）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Khmer.4.f.&b=6.Spanish.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 17 名高棉精锐象兵 站桩对 30 名日本重装骑射手（未计践踏仍胜，剩 8/17）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Khmer.4.f.&b=474.Japanese.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 17 名高棉精锐象兵 站桩对 50 名法兰克长戟兵（负，敌剩 10/50）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Khmer.4.f.&b=359.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 16 名精锐重弩战象（显式含双箭弩 623，6 射程）站桩对 42 名不列颠劲弩手（未计穿透双箭仍胜，剩 11/16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1122.Khmer.4.39-47-80-81-82-93-377-435-623.&b=492.Britons.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1122
+                },
+                {
+                  "kind": "tech",
+                  "id": 623
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 16 名精锐重弩战象（显式含双箭弩 623，6 射程）站桩对 50 名西班牙精锐掷矛手（未计穿透双箭仍胜，剩 14/16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1122.Khmer.4.39-47-80-81-82-93-377-435-623.&b=6.Spanish.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 1122
+                },
+                {
+                  "kind": "tech",
+                  "id": 623
+                }
+              ]
+            },
+            {
+              "label": "混编 · 13 名精锐象兵 与 30 名精锐掷矛手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩象兵 4、掷矛 30）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2213%22%7D%2C%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2230%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 13 名精锐象兵 与 30 名精锐掷矛手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩象兵 3、掷矛 30）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2213%22%7D%2C%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2230%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 12 名精锐象兵 与 20 名火枪手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩象兵 6、火枪 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2212%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 5
+                }
+              ]
+            },
+            {
+              "label": "混编 · 12 名精锐象兵 与 20 名火枪手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩象兵 6、火枪 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2212%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 5
+                }
+              ]
+            },
+            {
+              "label": "混编 · 12 名精锐象兵 与 20 名火枪手 对马扎尔 15 名游侠 与 28 名劲弩手（三基准全胜，剩象兵 2、火枪 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2212%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 5
+                }
+              ]
+            },
+            {
+              "label": "混编 · 12 名精锐象兵 与 28 名劲弩手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩象兵 7、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2212%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 492
+                }
+              ]
+            },
+            {
+              "label": "混编 · 12 名精锐象兵 与 28 名劲弩手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩象兵 6、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2212%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 492
+                }
+              ]
+            },
+            {
+              "label": "混编 · 12 名精锐象兵 与 28 名劲弩手 对马扎尔 15 名游侠 与 28 名劲弩手（三基准全胜，剩象兵 1、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Khmer%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22622%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221134%22%2C%22qty%22%3A%2212%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 492
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 精锐象兵（马厩 4 座）＋精锐掷矛手（靶场 3 座）· 104 名村民（含 182 与征招，农田免回仓告警）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Khmer&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279%2C315&rows=1134%3A101%3A4%2C6%3A87%3A3"
+            },
+            {
+              "label": "持续生产 · 零城堡 精锐象兵（马厩 4 座）＋精锐掷矛手（靶场 3 座）· 79 名村民（含 182，无征招，农田免回仓告警）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Khmer&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C249%2C278%2C279&rows=1134%3A101%3A4%2C6%3A87%3A3"
+            },
+            {
+              "label": "研究账本 · 精锐象兵＋精锐掷矛手（含弹道学 93 与獠牙剑 622，合计 8225）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Khmer&age=4&acunits=%5B%7B%22unit%22%3A1134%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A6%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A47%22%2C%22t%3A622%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-halberdiers",
+            "chipLabel": "敌方长戟海反象",
+            "actionHint": "远程后排优先清枪",
+            "group": "opponent",
+            "adjustmentIds": ["khmer-alt-vs-halberdiers"],
+            "links": [
+              {
+                "index": 0
+              },
+              {
+                "index": 1
+              },
+              {
+                "index": 2
+              },
+              {
+                "index": 3
+              },
+              {
+                "index": 4
+              },
+              {
+                "index": 5
+              },
+              {
+                "index": 8
+              },
+              {
+                "index": 9
+              }
+            ]
+          },
+          {
+            "id": "high-gold-push",
+            "chipLabel": "富金双金三基准全胜",
+            "actionHint": "升火枪或劲弩正穿",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "condition",
+            "supplementIndices": [0],
+            "adjustmentIds": ["khmer-alt-high-gold"],
+            "links": [
+              {
+                "index": 10,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 5
+                }
+              },
+              {
+                "index": 11,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 5
+                }
+              },
+              {
+                "index": 12,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 5
+                }
+              },
+              {
+                "index": 13,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 492
+                }
+              },
+              {
+                "index": 14,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 492
+                }
+              },
+              {
+                "index": 15,
+                "whenAvailable": {
+                  "kind": "entity",
+                  "entityKind": "unit",
+                  "id": 492
+                }
+              }
+            ]
+          },
+          {
+            "id": "ballista-cut",
+            "chipLabel": "密林破林与攻城拆防",
+            "actionHint": "补重弩战象与巨投",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "condition",
+            "supplementIndices": [1, 2],
+            "adjustmentIds": ["khmer-alt-ballista-cut"],
+            "links": [
+              {
+                "index": 6,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 7,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "civ": "Saracens",
+    "lead": "按城堡产能与对手弓阵规模择一路线：有城堡首选翼骑兵或精锐掷矛配精锐马穆鲁克（三基准全胜），无城堡走满配翼骑配劲弩（按局换 170 血重装骆驼或满配重骑射）。",
+    "source": {
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/b04f31855f0452a40a2e9c2df4f974f94e4f0ecd/role/game-strategy.md#L2156-L2194",
+      "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1441",
+      "boundary": "单兵拉扯、真混编、持续生产与研究账本均为站内一维或固定规则模型复核，未含 5% 市场税换金、重投/手推炮溅射与穆斯林诊所群疗。"
+    },
+    "routes": [
+      {
+        "id": "saracens-hussar-mameluke",
+        "title": "翼骑兵＋精锐马穆鲁克",
+        "tabHint": "城堡主路三基准全胜，遇大弓阵切掷矛前排",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "已有城堡出产精锐马穆鲁克时的全能默认主路；遇大规模长射程步弓阵可将前排翼骑换为精锐掷矛手，推进与反密集弓阵配配重块巨投、手推炮或重型投石车。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 441,
+            "historicalName": "翼骑兵",
+            "role": "铁匠铺与血统全满的免金前排，吸箭护翼与收割攻城器"
+          },
+          {
+            "kind": "unit",
+            "id": 556,
+            "historicalName": "精锐马穆鲁克",
+            "role": "120 血 14 近战攻（射程 3、对骑兵 +12），拉扯零损清所有近战"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "面对超大规模长射程步弓阵（如不列颠长戟 34 名配劲弩 35 名）时，前排由翼骑换精锐掷矛手反克弓海",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 6,
+                "historicalName": "精锐掷矛手",
+                "role": "铁匠铺全满免金反弓前排，29 名掷矛配 16 名马穆鲁克通杀大弓阵"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "推进城堡防线或反密集远程时按需补巨型投石机、重型投石车或手推炮，并研究配重块（454，650 食物、500 黄金）放大重投（87.25 攻）与巨投（231 攻）火力",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 331,
+                "historicalName": "巨型投石机",
+                "role": "配重块加持 231 攻、17 射程极速拔城"
+              },
+              {
+                "kind": "unit",
+                "id": 588,
+                "historicalName": "重型投石车",
+                "role": "配重块加持 87.25 攻反密集弓阵，固有溅射未建模"
+              },
+              {
+                "kind": "unit",
+                "id": 36,
+                "historicalName": "手推炮",
+                "role": "攻城技师加持 13 射程反炮拆防，固有溅射未建模"
+              },
+              {
+                "kind": "tech",
+                "id": 454,
+                "historicalName": "配重块",
+                "role": "提升重投与巨投攻击力，研究账本合法计入"
+              }
+            ]
+          }
+        ],
+        "reason": "预算 3000 下 21 名精锐马穆鲁克站桩 6 战 5 胜（胜游侠 17/21、日冠军 11/21、法长戟 8/21、西掷矛 10/21、日骑射 12/21，仅负不列颠劲弩），拉扯对游侠/冠军/长戟三大近战全 21/21 零损。22 名翼骑配 16 名马穆鲁克（4000）与 29 名掷矛配 16 名马穆鲁克（3980）双双三基准全胜，基础研究净额仅 4890、马厩 4 座配城堡 2 座仅需 64 名村民。",
+        "limitation": "兵种树缺长戟兵、重装骑士、游侠与重型弩炮，经济缺轮作、钻井采石法与行会（由 5% 市场税替代）；马穆鲁克单兵负长射程不列颠劲弩（敌剩 13/42），面对更大规模不列颠 34 名长戟配 35 名劲弩（4490）时翼骑前排反负（敌剩 0 与 16），须果断换掷矛前排或补配重块重投。5% 市场税换金、重投/手推炮溅射与穆斯林诊所（28，300 木材、200 黄金）群疗均未建模。",
+        "attack": "翼骑或精锐掷矛在前吸收弓箭火力，精锐马穆鲁克凭 3 射程近战高伤清扫重骑与步兵，攻城阶段补配重块巨投、手推炮或重投摧毁防线。",
+        "defense": "马穆鲁克靠移速 1.54 与 3 射程边走边射零损风筝一切近战强推，翼骑与手推炮清理敌方攻城器，遭遇大弓海切精锐掷矛配重投反压。",
+        "adjustments": [
+          {
+            "id": "saracens-main-vs-archers",
+            "when": "敌方长射程大规模步弓阵（如不列颠长戟 34 名配劲弩 35 名）",
+            "text": "22 名翼骑配 16 名马穆鲁克虽胜标准英枪弓（33 配 28，剩 0 与 13），但面对更高投入不列颠大枪弓（34 配 35，4490）反负（敌剩 0 与 16）；换 29 名精锐掷矛配 16 名马穆鲁克则反胜剩 0 与 14（对标准英枪弓剩 6 与 16、马双金剩 0 与 14）。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 6
+              }
+            ],
+            "fallback": "避开翼骑与马穆鲁克直冲大规模长射程步弓阵，补重型投石车压制后排。"
+          },
+          {
+            "id": "saracens-main-vs-melee",
+            "when": "敌方重骑兵、步兵或双金硬阵正面接战",
+            "text": "精锐马穆鲁克单兵拉扯对法游侠、日冠军与法长戟全 21/21 零损，翼骑配马穆鲁克稳穿法兰克骑枪（8 与 16）与马扎尔双金（3 与 16）。"
+          },
+          {
+            "id": "saracens-main-siege",
+            "when": "需拔除核心防线或强化重投/巨投攻城火力",
+            "text": "按需补巨型投石机（配重块 454 达 231 攻，研究账本由 4890 升至 7140）、重型投石车（配重块达 87.25 攻，研究账本 10890）或 13 射程手推炮；穆斯林诊所（28，300 木材、200 黄金）群疗与 5% 市场税均不计入账本与 PK。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 331
+              },
+              {
+                "kind": "tech",
+                "id": 454
+              }
+            ],
+            "fallback": "按可用攻城武器厂单位配 13 射程手推炮或重型冲车推进。"
+          }
+        ],
+        "alternatives": "前期缺石无城堡时，直接走零城堡平行路线满配翼骑兵配劲弩手或重骑射，待补建城堡后再转精锐马穆鲁克与配重块体系。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的萨拉森城堡全能主路；精锐掷矛前排切换与配重块攻城体系按对手触发。",
+          "playtest": "待实战验证；DE 188329 站内单兵、拉扯、真混编、持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖萨拉森城堡主路（翼骑兵配精锐马穆鲁克，大弓阵换精锐掷矛前排，拆防补配重块巨投/重投/手推炮）。预算 3000 下 21 名马穆鲁克站桩 6 战 5 胜（仅负英劲弩敌 13/42），拉扯对法游侠/日冠军/法长戟全 21/21 零损。混编 22 名翼骑配 16 名马穆鲁克（4000）三基准全胜（0 与 13 / 8 与 16 / 3 与 16），对英大枪弓 34 配 35（4490）反负（敌剩 0 与 16）；换 29 名掷矛配 16 名马穆鲁克（3980）三基准及大枪弓全胜（6 与 16 / 15 与 16 / 0 与 14 / 0 与 14）。持续生产已补齐 182 钻井采金法：马厩 4 座翼骑配城堡 2 座马穆鲁克（含征招）需 64 名村民（41 食物、0 木材、23 黄金）；研究账本基础 4890，含巨投配重块 454 为 7140，含重投配重块 454 为 10890。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2156, 2158, 2164, 2165, 2167, 2169, 2171, 2177, 2178, 2190, 2192, 2194],
+          "links": [
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 站桩对 22 名法兰克游侠（胜，剩 17/21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=569.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 站桩对 42 名日本冠军剑士（胜，剩 11/21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=567.Japanese.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 站桩对 50 名法兰克长戟兵（胜，剩 8/21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=359.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 站桩对 50 名西班牙精锐掷矛手（胜，剩 10/21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=6.Spanish.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 站桩对 30 名日本重装骑射手（胜，剩 12/21）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=474.Japanese.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 站桩对 42 名不列颠劲弩手（负，敌剩 13/42）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=492.Britons.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 拉扯对 22 名法兰克游侠（胜，剩 21/21，后撤 27.7 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=569.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 拉扯对 42 名日本冠军剑士（胜，剩 21/21，后撤 27.5 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "预算 3000 · 21 名精锐马穆鲁克 拉扯对 50 名法兰克长戟兵（胜，剩 21/21，后撤 30.8 格）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=556.Saracens.4.f.&b=359.Franks.4.f.&m=r&bud=3000&ka=1"
+            },
+            {
+              "label": "混编 · 22 名翼骑兵 与 16 名精锐马穆鲁克 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 0、马穆鲁克 13）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2222%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 22 名翼骑兵 与 16 名精锐马穆鲁克 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 8、马穆鲁克 16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2222%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 22 名翼骑兵 与 16 名精锐马穆鲁克 对马扎尔 15 名游侠 与 28 名劲弩手（三基准全胜，剩翼骑 3、马穆鲁克 16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2222%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 22 名翼骑兵 与 16 名精锐马穆鲁克 对不列颠大枪弓 34 名长戟兵 与 35 名劲弩手（反例负，敌剩长戟 0、劲弩 16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22435%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2222%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2234%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2235%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 29 名精锐掷矛手 与 16 名精锐马穆鲁克 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩掷矛 6、马穆鲁克 16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2229%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 6
+                }
+              ]
+            },
+            {
+              "label": "混编 · 29 名精锐掷矛手 与 16 名精锐马穆鲁克 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩掷矛 15、马穆鲁克 16）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2229%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 6
+                }
+              ]
+            },
+            {
+              "label": "混编 · 29 名精锐掷矛手 与 16 名精锐马穆鲁克 对马扎尔 15 名游侠 与 28 名劲弩手（三基准全胜，剩掷矛 0、马穆鲁克 14）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2229%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 6
+                }
+              ]
+            },
+            {
+              "label": "混编 · 29 名精锐掷矛手 与 16 名精锐马穆鲁克 对不列颠大枪弓 34 名长戟兵 与 35 名劲弩手（反胜，剩掷矛 0、马穆鲁克 14）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%226%22%2C%22qty%22%3A%2229%22%7D%2C%7B%22uid%22%3A%22556%22%2C%22qty%22%3A%2216%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2234%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2235%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 6
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 翼骑兵（马厩 4 座）＋精锐马穆鲁克（城堡 2 座）· 64 名村民（含 182 与征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Saracens&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C315&rows=441%3A101%3A4%2C556%3A82%3A2"
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋精锐马穆鲁克基础净额（不含抗招降与穆斯林诊所，合计 4890）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Saracens&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A556%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%5D"
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋精锐马穆鲁克＋巨型投石机＋配重块 454（含攻城技师，合计 7140）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Saracens&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A556%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A331%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A377%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A454%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 331
+                },
+                {
+                  "kind": "tech",
+                  "id": 454
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 翼骑兵＋精锐马穆鲁克＋重型投石车＋配重块 454（含攻城技师，合计 10890）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Saracens&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A556%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A588%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A377%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A454%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 588
+                },
+                {
+                  "kind": "tech",
+                  "id": 454
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-long-range-archers",
+            "chipLabel": "大规模长射程步弓阵",
+            "actionHint": "切精锐掷矛前排",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "opponent",
+            "supplementIndices": [0],
+            "adjustmentIds": ["saracens-main-vs-archers"],
+            "links": [
+              {
+                "index": 5
+              },
+              {
+                "index": 9
+              },
+              {
+                "index": 12
+              },
+              {
+                "index": 13,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 14,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 15,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 16,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "vs-cavalry-melee",
+            "chipLabel": "重骑步兵与双金硬阵",
+            "actionHint": "马穆鲁克拉扯零损",
+            "group": "opponent",
+            "adjustmentIds": ["saracens-main-vs-melee"],
+            "links": [
+              {
+                "index": 0
+              },
+              {
+                "index": 1
+              },
+              {
+                "index": 2
+              },
+              {
+                "index": 3
+              },
+              {
+                "index": 4
+              },
+              {
+                "index": 6
+              },
+              {
+                "index": 7
+              },
+              {
+                "index": 8
+              },
+              {
+                "index": 10
+              },
+              {
+                "index": 11
+              }
+            ]
+          },
+          {
+            "id": "siege-counterweights",
+            "chipLabel": "补城配重块拆防体系",
+            "actionHint": "配重块巨投或重投",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "condition",
+            "supplementIndices": [1],
+            "adjustmentIds": ["saracens-main-siege"],
+            "links": [
+              {
+                "index": 19,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 20,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "saracens-hussar-arbalester-zero-castle",
+        "title": "零城堡满配翼骑兵＋劲弩手",
+        "tabHint": "零城堡满科技常规双线，按局换重骆驼或骑射",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-11-28",
+        "condition": "严格零城堡满科技常规推进的平行条件路线；敌重骑主导时前排换 170 血重装骆驼，开阔图机动拉扯可把后排劲弩换满配重装骑射手，补建城堡后才列配重块（454）与巨投（331）。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 441,
+            "historicalName": "翼骑兵",
+            "role": "满科技免金前排抗箭、清掷矛与掩护靶场远程输出"
+          },
+          {
+            "kind": "unit",
+            "id": 492,
+            "historicalName": "劲弩手",
+            "role": "护腕、扳指、化学与射手锁甲全满，零城堡稳定远程火力"
+          }
+        ],
+        "prerequisites": [],
+        "supplements": [
+          {
+            "mode": "replace",
+            "condition": "敌方重骑兵主导且萨拉森无长戟兵时，前排将翼骑换为 170 血满配重装骆驼兵正面反骑",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 330,
+                "historicalName": "重装骆驼兵",
+                "role": "文明加成 170 血，预算 3000 站桩胜法兰克游侠 6/26"
+              }
+            ]
+          },
+          {
+            "mode": "replace",
+            "condition": "开阔地形需要高机动拉扯与多线控图时，将劲弩手换为扳指与帕提亚全满的重装骑射手",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 474,
+                "historicalName": "重装骑射手",
+                "role": "靶场常规科技全满（7 射程 5/6 护甲），零城堡 25 名翼骑配 20 名重骑射双胜英法"
+              }
+            ]
+          },
+          {
+            "mode": "as-needed",
+            "condition": "零城堡阶段拆建筑仅配常规重型冲车、手推炮或无配重块重型投石车；补建城堡后方可升级配重块（454）与巨型投石机（331）",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 548,
+                "historicalName": "重型冲车",
+                "role": "零城堡阶段顶箭拆建筑"
+              },
+              {
+                "kind": "unit",
+                "id": 36,
+                "historicalName": "手推炮",
+                "role": "零城堡 13 射程拆防反炮"
+              },
+              {
+                "kind": "unit",
+                "id": 588,
+                "historicalName": "重型投石车",
+                "role": "零城堡无配重块版反弓群，补城后可研 454 提攻"
+              }
+            ]
+          }
+        ],
+        "reason": "萨拉森铁匠铺、兵营、马厩与靶场常规科技零缺项，零城堡即可拉出完全体常规双线：25 名翼骑配 28 名满配劲弩（3960）稳胜不列颠枪弓（剩 9 与 28）与法兰克骑枪（剩 8 与 28），马厩 4 座、靶场 4 座无征招仅需 46 名村民；开阔图换满配重骑射（25 配 20，4000）同样双胜英法（7 与 20 / 6 与 20），遇重骑切 170 血重骆驼正面稳克游侠（6/26）。",
+        "limitation": "兵种树仍缺长戟兵、重装骑士与游侠，纯翼骑配劲弩或重骑射一维正面对撞均负马扎尔双金（敌剩 5 与 28）；严格零城堡阶段不含征招 315、配重块 454 与巨型投石机 331。",
+        "attack": "满配翼骑在前吸收火力并清扫敌方掷矛与攻城器，劲弩或重骑射持续齐射推进，零城堡阶段配重冲或 13 射程手推炮拆防。",
+        "defense": "依托靶场常规满科技远程火力卡点反打，敌重骑冲阵时切 170 血重装骆驼护住后排，补建城堡后再解锁配重块与巨投反攻。",
+        "adjustments": [
+          {
+            "id": "saracens-alt-vs-cavalry",
+            "when": "敌方游侠或重骑兵主导推进",
+            "text": "萨拉森无长戟兵，遇纯重骑高压时将前排换为 170 血重装骆驼兵（预算 3000 下 26 名胜 22 名法兰克游侠剩 6/26、胜日本骑射 2/26，零城堡重骆驼马厩 3 座、劲弩靶场 4 座需村民 58 名）。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 330
+              }
+            ],
+            "fallback": "用满配翼骑缠住敌方重骑并集中劲弩齐射点杀。"
+          },
+          {
+            "id": "saracens-alt-open-hca",
+            "when": "开阔地形需要更高机动拉扯",
+            "text": "依托扳指与帕提亚战术全满优势，在零城堡直接把后排劲弩换为重装骑射手（474，零城堡 25 名翼骑配 20 名重骑射胜英枪弓 7 与 20、胜法骑枪 6 与 20，持续生产 52 名村民、研究净额 9015）。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 474
+              }
+            ],
+            "fallback": "维持零城堡满配翼骑配劲弩推进（46 名村民、研究净额 8240）。"
+          },
+          {
+            "id": "saracens-alt-siege",
+            "when": "零城堡拆防与补城后攻城器边界",
+            "text": "严格零城堡阶段仅配常规重型冲车、13 射程手推炮或无配重块重型投石车；补建城堡后再引入配重块（454）、征招（315）与巨型投石机（331）或转主路马穆鲁克。",
+            "requires": [
+              {
+                "kind": "unit",
+                "id": 36
+              }
+            ],
+            "fallback": "零城堡阶段用重型冲车配合满配翼骑和劲弩拆防。"
+          }
+        ],
+        "alternatives": "补建城堡并稳住黄金后，可无缝升级至主路精锐马穆鲁克与配重块体系，补齐正面硬穿双金阵的能力。",
+        "evidence": {
+          "recognition": "经维护者与产品评审确认的萨拉森零城堡常规平行路线；重装骆驼、重装骑射手与零城堡攻城器按条件补充。",
+          "playtest": "待实战验证；DE 188329 站内单兵、真混编、零城堡持续生产与研究账本已全量复核，未经客户端实战确认。",
+          "scope": "覆盖萨拉森严格零城堡满科技双线（满配翼骑兵配劲弩手，敌重骑换 170 血重装骆驼，开阔图换满配重骑射，零城堡仅配常规重冲/手推炮/无配重块重投）。预算 3000 下 26 名萨拉森重骆驼胜游侠 6/26、胜日本骑射 2/26；零城堡混编 25 名翼骑配 28 名劲弩（3960）胜英枪弓（9 与 28）与法骑枪（8 与 28），25 名翼骑配 20 名重骑射（4000）胜英枪弓（7 与 20）与法骑枪（6 与 20）。持续生产已补齐 182 钻井采金法且移除征招 315：翼骑（马厩 4 座）配劲弩（靶场 4 座）需 46 名村民（重骑射替代 52 名、重骆驼配劲弩 58 名）；零城堡研究账本含弹道学 93 劲弩路 8240、重骑射替代 9015。",
+          "recordedVersion": "v0.99.107 · DE 188329 · 19565907",
+          "sourceLines": [2156, 2158, 2166, 2167, 2169, 2171, 2178, 2180, 2187, 2190, 2192, 2194],
+          "links": [
+            {
+              "label": "预算 3000 · 26 名萨拉森重装骆驼兵 站桩对 22 名法兰克游侠（胜，剩 6/26）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=330.Saracens.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 330
+                }
+              ]
+            },
+            {
+              "label": "预算 3000 · 26 名萨拉森重装骆驼兵 站桩对 30 名日本重装骑射手（胜，剩 2/26）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=330.Saracens.4.f.&b=474.Japanese.4.f.&m=r&bud=3000",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 330
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 28 名满配劲弩手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 9、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 28 名满配劲弩手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 8、劲弩 28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D"
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 20 名满配重装骑射手 对不列颠 33 名长戟兵 与 28 名劲弩手（胜，剩翼骑 7、重骑射 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22436%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22474%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%223%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22215%22%2C%22219%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "混编 · 零城堡 25 名翼骑兵 与 20 名满配重装骑射手 对法兰克 15 名游侠 与 33 名长戟兵（胜，剩翼骑 6、重骑射 20）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Saracens%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2247%22%2C%2267%22%2C%2268%22%2C%2275%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22199%22%2C%22200%22%2C%22201%22%2C%22211%22%2C%22212%22%2C%22219%22%2C%22435%22%2C%22436%22%2C%22437%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%22474%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2239%22%2C%2267%22%2C%2268%22%2C%2274%22%2C%2275%22%2C%2276%22%2C%2277%22%2C%2280%22%2C%2281%22%2C%2282%22%2C%22215%22%2C%22602%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%5D%7D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 零城堡 翼骑兵（马厩 4 座）＋劲弩手（靶场 4 座）· 46 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Saracens&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278&rows=441%3A101%3A4%2C492%3A87%3A4"
+            },
+            {
+              "label": "持续生产 · 零城堡 翼骑兵（马厩 4 座）＋重装骑射手（靶场 4 座）· 52 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Saracens&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278&rows=441%3A101%3A4%2C474%3A87%3A4",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            },
+            {
+              "label": "持续生产 · 零城堡 重装骆驼兵（马厩 3 座）＋劲弩手（靶场 4 座）· 58 名村民（含 182，无征招）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Saracens&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278&rows=330%3A101%3A3%2C492%3A87%3A4",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 330
+                }
+              ]
+            },
+            {
+              "label": "研究账本 · 零城堡 翼骑兵＋劲弩手（含弹道学 93，零城堡科技，合计 8240）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Saracens&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A492%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
+            },
+            {
+              "label": "研究账本 · 零城堡 翼骑兵＋重装骑射手（含弹道学 93 与帕提亚 436，零城堡科技，合计 9015）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Saracens&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A474%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A436%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D",
+              "requires": [
+                {
+                  "kind": "unit",
+                  "id": 474
+                }
+              ]
+            }
+          ]
+        },
+        "scenarios": [
+          {
+            "id": "vs-heavy-cavalry",
+            "chipLabel": "敌方重骑主导反骑",
+            "actionHint": "换高血重装骆驼",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 0
+            },
+            "group": "opponent",
+            "supplementIndices": [0],
+            "adjustmentIds": ["saracens-alt-vs-cavalry"],
+            "links": [
+              {
+                "index": 0,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 1,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              },
+              {
+                "index": 8,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "open-map-hca",
+            "chipLabel": "开阔图换满配重骑射",
+            "actionHint": "靶场直切重骑射",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 1
+            },
+            "group": "condition",
+            "supplementIndices": [1],
+            "adjustmentIds": ["saracens-alt-open-hca"],
+            "links": [
+              {
+                "index": 2
+              },
+              {
+                "index": 3
+              },
+              {
+                "index": 4,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 5,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 7,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              },
+              {
+                "index": 10,
+                "whenAvailable": {
+                  "kind": "supplement",
+                  "index": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "after-castle-siege",
+            "chipLabel": "零城攻城与补城边界",
+            "actionHint": "无城仅用重冲手推炮",
+            "actionHintGate": {
+              "kind": "supplement",
+              "index": 2
+            },
+            "group": "condition",
+            "supplementIndices": [2],
+            "adjustmentIds": ["saracens-alt-siege"]
+          }
+        ]
+      }
+    ]
   }
 ]
