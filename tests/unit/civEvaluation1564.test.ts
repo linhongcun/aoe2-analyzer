@@ -236,11 +236,21 @@ describe('Issue 1564: URL 编解码、NumWrappedText 扩展、懒加载零污染
     expect(def).toMatchObject({ a: 'Turks', b: 'Byzantines', age: 4, gold: 'full', invalid: false, invalidEval: false, needsReplace: true });
     expect(def.search).toBe('?a=Turks&b=Byzantines');
 
-    const slice = resolveCompareQuery('?a=Turks&b=Byzantines&age=3&gold=none&theater=land');
-    expect(slice).toMatchObject({ a: 'Turks', b: 'Byzantines', age: 3, gold: 'none', invalidEval: false, needsReplace: false });
-    expect(swapCompareCivilizations(slice.search)).toBe('?a=Byzantines&b=Turks&age=3&gold=none&theater=land');
-    expect(selectCompareCivilization(slice.search, 'a', 'Persians')).toBe('?a=Persians&b=Byzantines&age=3&gold=none&theater=land');
-    expect(selectCompareEvalSlice(slice.search, { age: 4 })).toBe('?a=Turks&b=Byzantines&gold=none&theater=land');
+    const slice = resolveCompareQuery('?a=Turks&b=Byzantines&age=3&gold=none&theater=land&extra=1');
+    expect(slice).toMatchObject({
+      a: 'Turks',
+      b: 'Byzantines',
+      theater: 'land',
+      age: 3,
+      gold: 'none',
+      invalidEval: false,
+      invalidTheater: false,
+      needsReplace: true,
+    });
+    expect(slice.search).toBe('?a=Turks&b=Byzantines&age=3&gold=none&extra=1');
+    expect(swapCompareCivilizations(slice.search)).toBe('?a=Byzantines&b=Turks&age=3&gold=none&extra=1');
+    expect(selectCompareCivilization(slice.search, 'a', 'Persians')).toBe('?a=Persians&b=Byzantines&age=3&gold=none&extra=1');
+    expect(selectCompareEvalSlice(slice.search, { age: 4 })).toBe('?a=Turks&b=Byzantines&gold=none&extra=1');
     expect(selectCompareEvalSlice(slice.search, { age: 3, gold: 'none' })).toBeNull();
 
     const badEval = resolveCompareQuery('?a=Turks&b=Byzantines&age=99&gold=abc');

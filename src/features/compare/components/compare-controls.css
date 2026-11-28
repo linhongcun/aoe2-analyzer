@@ -66,8 +66,14 @@
   white-space: nowrap;
 }
 
-.eval-seg-btn:hover {
+.eval-seg-btn:hover:not(:disabled) {
   background: var(--color-surface);
+}
+
+.eval-seg-btn:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
 }
 
 .eval-seg-btn[aria-pressed='true'] {
@@ -78,6 +84,26 @@
 .eval-seg-btn:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: 2px;
+}
+
+.eval-controls-hint {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.eval-controls-hint .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--color-muted);
 }
 
 .eval-invalid-note {
@@ -266,18 +292,91 @@
   outline-offset: 2px;
 }
 
+/* Issue 1565: Naval unique warship tag, defense verification box, and hexagonal radar skeleton */
+.ev-unique-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-soft);
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ev-unique-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.ev-defense-check {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-muted);
+  background: var(--color-surface-2);
+}
+
+.ev-defense-check.is-harbor {
+  border-left-color: var(--color-accent);
+  background: var(--color-warn-soft);
+}
+
+.ev-defense-check-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ev-defense-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ev-defense-pill.is-harbor {
+  color: var(--color-accent);
+}
+
+.ev-defense-pill .ic {
+  width: 13px;
+  height: 13px;
+}
+
+.ev-defense-check-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+.compare-skeleton-radar.is-hex {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+}
+
 @media (max-width: 600px) {
   .eval-controls {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
-    padding: 10px 12px;
+    gap: 8px;
+    padding: 8px 12px;
   }
 
   .eval-control-group {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 4px;
   }
 
   .eval-seg {
@@ -325,5 +424,21 @@
 
   .compare-reset-btn {
     width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  #compare .is-naval #ctab td:first-child {
+    white-space: normal;
+  }
+
+  #compare .is-naval #ctab .compare-axis-btn {
+    padding: 6px 2px;
+    gap: 4px;
+  }
+
+  #compare .is-naval #ctab .compare-axis-name {
+    font-size: 12.5px;
+    line-height: 1.3;
   }
 }

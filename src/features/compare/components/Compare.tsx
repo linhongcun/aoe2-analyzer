@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../../data';
-import type { CivEvaluationData, EvalAge, GoldState } from '../../../domain/civEvaluationTypes';
+import type { CivEvaluationData, EvalAge, EvalTheater, GoldState, NavalEvaluationData } from '../../../domain/civEvaluationTypes';
 import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../../domain/compare';
 import { parseCompareFact } from '../../../domain/compareFactFormat';
 import { TYPE_ZH } from '../../../domain/ratings';
@@ -43,6 +43,8 @@ type CompareLinkNote = { kind: 'invalid' } | { kind: 'picked'; side: 'a' | 'b'; 
 interface CompareLocationState {
   compareLinkNote?: CompareLinkNote;
   compareEvalInvalid?: boolean;
+  compareTheaterInvalid?: boolean;
+  compareNavalGoldIgnored?: boolean;
 }
 function resolveLinkNote(input: string): CompareLinkNote | null {
   const resolved = resolveCompareQuery(input);
@@ -95,25 +97,34 @@ function FactCell({ raw }: { raw: string }) {
   );
 }
 
-export default function Compare({ initialEvalData }: { initialEvalData?: CivEvaluationData }) {
+export default function Compare({ initialEvalData, initialNavalData }: { initialEvalData?: CivEvaluationData; initialNavalData?: NavalEvaluationData }) {
   const location = useLocation();
   const { pathname, search: query } = location;
   const navigate = useNavigate();
-  const { a: aName, b: bName, age, gold, search, needsReplace, invalidEval } = resolveCompareQuery(query);
+  const { a: aName, b: bName, theater, age, gold, search, needsReplace, invalidEval, invalidTheater, ignoredNavalGold } = resolveCompareQuery(query);
   const locationState = location.state as CompareLocationState | null;
   const linkNote = resolveLinkNote(query) ?? locationState?.compareLinkNote ?? null;
   const evalInvalidNote = invalidEval || !!locationState?.compareEvalInvalid;
+  const theaterInvalidNote = invalidTheater || !!locationState?.compareTheaterInvalid;
+  const navalGoldIgnoredNote = ignoredNavalGold || !!locationState?.compareNavalGoldIgnored;
   const a = civByEn(aName)!;
   const b = civByEn(bName)!;
 
   useEffect(() => {
     if (!compareLocationIsCurrent(location, window.location.hash)) return;
     const note = resolveLinkNote(query);
-    if (!needsReplace && !note && !invalidEval && pathname === '/compare') return;
+    if (!needsReplace && !note && !invalidEval && !invalidTheater && !ignoredNavalGold && pathname === '/compare') return;
     const nextState: CompareLocationState | undefined =
-      note || invalidEval ? { ...(note ? { compareLinkNote: note } : {}), ...(invalidEval ? { compareEvalInvalid: true } : {}) } : undefined;
+      note || invalidEval || invalidTheater || ignoredNavalGold
+        ? {
+            ...(note ? { compareLinkNote: note } : {}),
+            ...(invalidEval ? { compareEvalInvalid: true } : {}),
+            ...(invalidTheater ? { compareTheaterInvalid: true } : {}),
+            ...(ignoredNavalGold ? { compareNavalGoldIgnored: true } : {}),
+          }
+        : undefined;
     navigate({ pathname: '/compare', search }, { replace: true, state: nextState });
-  }, [location, pathname, query, search, needsReplace, invalidEval, navigate]);
+  }, [location, pathname, query, search, needsReplace, invalidEval, invalidTheater, ignoredNavalGold, navigate]);
 
   const selectCivilization = (side: 'a' | 'b', civ: string) => {
     const next = selectCompareCivilization(query, side, civ);
@@ -123,7 +134,7 @@ export default function Compare({ initialEvalData }: { initialEvalData?: CivEval
     const next = swapCompareCivilizations(query);
     if (next !== null) navigate({ pathname: '/compare', search: next });
   };
-  const changeEvalSlice = (next: Partial<{ age: EvalAge; gold: GoldState }>) => {
+  const changeEvalSlice = (next: Partial<{ theater: EvalTheater; age: EvalAge; gold: GoldState }>) => {
     const nextSearch = selectCompareEvalSlice(query, next);
     if (nextSearch !== null) navigate({ pathname: '/compare', search: nextSearch });
   };
@@ -234,11 +245,15 @@ export default function Compare({ initialEvalData }: { initialEvalData?: CivEval
       <CompareEvaluation
         a={a}
         b={b}
+        theater={theater}
         age={age}
         goldState={gold}
         evalInvalidNote={evalInvalidNote}
+        theaterInvalidNote={theaterInvalidNote}
+        navalGoldIgnoredNote={navalGoldIgnoredNote}
         onSliceChange={changeEvalSlice}
         initialData={initialEvalData}
+        initialNavalData={initialNavalData}
       />
       <div id="cpos">
         <PosBox list={[a, b]} compareVariant />

@@ -13,6 +13,10 @@ import civEvaluationA3None from '../../data/game/civ_evaluation_a3_none.json';
 import civEvaluationA2Full from '../../data/game/civ_evaluation_a2_full.json';
 import civEvaluationA2None from '../../data/game/civ_evaluation_a2_none.json';
 import validateCivEvaluation from '../../src/content/schema/compiled/civ-evaluation.mjs';
+import civEvaluationNavalA4 from '../../data/game/civ_evaluation_naval_a4.json';
+import civEvaluationNavalA3 from '../../data/game/civ_evaluation_naval_a3.json';
+import civEvaluationNavalA2 from '../../data/game/civ_evaluation_naval_a2.json';
+import validateCivEvaluationNaval from '../../src/content/schema/compiled/civ-evaluation-naval.mjs';
 import mapTactics from '../../data/content/map-tactics.json';
 import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
 
@@ -39,7 +43,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['map-tactics','data/content/map-tactics.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');
@@ -94,6 +98,33 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     expect(validateCivEvaluation(badDefense)).toBe(false);
     const extraField = { ...structuredClone(civEvaluation), leaked: true };
     expect(validateCivEvaluation(extraField)).toBe(false);
+  });
+
+  it('海战能力评估预编译校验器接受全部 3 份切片并严格拒绝普通船坞夹带火力、巨港缺字段、goldState=none 与 no-free-unit', () => {
+    for (const sliceData of [civEvaluationNavalA4, civEvaluationNavalA3, civEvaluationNavalA2]) {
+      expect(validateCivEvaluationNaval(sliceData)).toBe(true);
+    }
+    const dockWithAtk = structuredClone(civEvaluationNavalA4) as unknown as Record<string, unknown>;
+    (dockWithAtk.civs as Record<string, { axes: { water_eco: { defenseCheck: Record<string, unknown> } } }>).Vikings!.axes.water_eco.defenseCheck.atk = 3;
+    expect(validateCivEvaluationNaval(dockWithAtk)).toBe(false);
+
+    const dockCanShoot = structuredClone(civEvaluationNavalA4) as unknown as Record<string, unknown>;
+    (dockCanShoot.civs as Record<string, { axes: { water_eco: { defenseCheck: Record<string, unknown> } } }>).Vikings!.axes.water_eco.defenseCheck.canShoot =
+      true;
+    expect(validateCivEvaluationNaval(dockCanShoot)).toBe(false);
+
+    const harborMissingMaxProj = structuredClone(civEvaluationNavalA4) as unknown as Record<string, unknown>;
+    delete (harborMissingMaxProj.civs as Record<string, { axes: { water_eco: { defenseCheck: Record<string, unknown> } } }>).Malay!.axes.water_eco.defenseCheck
+      .maxProj;
+    expect(validateCivEvaluationNaval(harborMissingMaxProj)).toBe(false);
+
+    const badGoldState = structuredClone(civEvaluationNavalA4) as unknown as { meta: { slice: { goldState: string } } };
+    badGoldState.meta.slice.goldState = 'none';
+    expect(validateCivEvaluationNaval(badGoldState)).toBe(false);
+
+    const badStatus = structuredClone(civEvaluationNavalA4) as unknown as { civs: Record<string, { axes: { demo: { status: string } } }> };
+    badStatus.civs.Vikings!.axes.demo.status = 'no-free-unit';
+    expect(validateCivEvaluationNaval(badStatus)).toBe(false);
   });
 
   it('地图战术库预编译校验器接受当前载荷并拒绝违规双层字段或未知字段', () => {

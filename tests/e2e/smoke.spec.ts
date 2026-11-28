@@ -522,7 +522,7 @@ test('rating help: beside 能力评分, opens/closes by click, outside click and
   await expect(pop).toBeFocused();
   await expect(pop).toContainText('不是胜率或精确战力');
   await expect(pop).toContainText('DE 188329');
-  await expect(pop).toContainText('海战另见独立海战视图');
+  await expect(pop).toContainText('陆战 7 维与海战 6 维');
   await expect(pop.getByRole('link', { name: /数据来源与反馈/ })).toHaveAttribute('href', /issues\/new/);
   await expect(btn).toHaveAttribute('aria-expanded', 'true');
   await page.locator('#compare .lhead h1').click();

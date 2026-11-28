@@ -83,14 +83,15 @@ function isEvaluationData(v: unknown): v is CivEvaluationData {
 }
 
 export function useCivEvaluation(initialData?: CivEvaluationData): CivEvaluationState;
-export function useCivEvaluation(slice: { age: EvalAge; goldState: GoldState }, initialData?: CivEvaluationData): CivEvaluationState;
+export function useCivEvaluation(slice: { age: EvalAge; goldState: GoldState; enabled?: boolean }, initialData?: CivEvaluationData): CivEvaluationState;
 export function useCivEvaluation(
-  sliceOrInitial?: CivEvaluationData | { age: EvalAge; goldState: GoldState },
+  sliceOrInitial?: CivEvaluationData | { age: EvalAge; goldState: GoldState; enabled?: boolean },
   initialDataArg?: CivEvaluationData,
 ): CivEvaluationState {
   const initialData = isEvaluationData(sliceOrInitial) ? sliceOrInitial : initialDataArg;
   const age: EvalAge = !isEvaluationData(sliceOrInitial) && sliceOrInitial ? sliceOrInitial.age : DEFAULT_LAND_SLICE.age;
   const goldState: GoldState = !isEvaluationData(sliceOrInitial) && sliceOrInitial ? sliceOrInitial.goldState : DEFAULT_LAND_SLICE.goldState;
+  const enabled = !isEvaluationData(sliceOrInitial) && sliceOrInitial && sliceOrInitial.enabled !== undefined ? sliceOrInitial.enabled : true;
   const key = landSliceKey(age, goldState);
   const matchingInitial = initialData && initialData.meta.slice.age === age && initialData.meta.slice.goldState === goldState ? initialData : undefined;
 
@@ -111,7 +112,7 @@ export function useCivEvaluation(
   const useInitial = matchingInitial && sliceRetryCount === 0 ? matchingInitial : null;
 
   useEffect(() => {
-    if (useInitial || resolved.has(key)) return;
+    if (!enabled || useInitial || resolved.has(key)) return;
     let active = true;
     // Always call reload=false; targeted invalidation happens only inside retry() for the active slice key.
     loadCivEvaluation({ age, goldState }, false).then(
@@ -126,7 +127,7 @@ export function useCivEvaluation(
       active = false;
       setState((prev) => (prev.key === key && prev.error ? { key, data: null, error: false } : prev));
     };
-  }, [age, goldState, key, sliceRetryCount, useInitial]);
+  }, [age, enabled, goldState, key, sliceRetryCount, useInitial]);
 
   const cached = resolved.get(key);
   const effectiveData = useInitial ?? cached ?? (state.key === key ? state.data : null);

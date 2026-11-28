@@ -1,23 +1,46 @@
 /**
- * Issue 1563 / Issue 1564: Objective 7-axis land capability evaluation section for #/compare.
- * Supports 6 slices (Feudal/Castle/Imperial x full/no-gold), lifted axis expansion state,
- * delta cells, empty-axis badges, lazy loading skeleton, dual-button error fallback, and SSR.
+ * Issue 1563 / Issue 1564 / Issue 1565: Objective civilization capability evaluation section for #/compare.
+ * Coordinates Land 7-axis (6 slices) and independent Naval 6-axis (3 lazy-loaded slices) with:
+ * - Zero static bundle impact on default land #/compare (React.lazy CompareNavalBoard + dynamic useNavalEvaluation);
+ * - Optional NavalBoardComponent injection for synchronous React 18 renderToStaticMarkup SSR/unit testing;
+ * - Theater-isolated expanded axis states, dual fallback notices, skeletons, and error recovery cards.
  */
-import { Fragment, useState } from 'react';
+import { Fragment, lazy, Suspense, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useCivEvaluation } from '../../../data/civEvaluation';
-import { buildLandRubric, EVAL_AGE_ZH, EVAL_GOLD_ZH } from '../../../domain/civEvaluationMeta';
-import { LAND_AXES, type AxisStatus, type CivEvaluationData, type EvalAge, type GoldState, type LandAxisKey } from '../../../domain/civEvaluationTypes';
+import { useNavalEvaluation } from '../../../data/useNavalEvaluation';
+import { buildLandRubric, buildNavalRubric, EVAL_AGE_ZH, EVAL_GOLD_ZH } from '../../../domain/civEvaluationMeta';
+import type {
+  AxisStatus,
+  CivEvaluationData,
+  EvalAge,
+  EvalTheater,
+  GoldState,
+  LandAxisKey,
+  NavalAxisKey,
+  NavalEvaluationData,
+} from '../../../domain/civEvaluationTypes';
 import type { Civ } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { RatingHelp } from '../../../shared/ui/RatingHelp';
 import { Radar } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
-import { CompareEvalControls, CompareEvalInvalidNote, CompareSliceBadge, CompareSliceSummary } from './CompareEvalControls';
+import {
+  CompareEvalControls,
+  CompareEvalInvalidNote,
+  CompareNavalGoldIgnoredNote,
+  CompareSliceBadge,
+  CompareSliceSummary,
+  CompareTheaterInvalidNote,
+} from './CompareEvalControls';
+import { EvaluationError, EvaluationSkeleton, NavalEvaluationError, NavalEvaluationSkeleton } from './CompareEvalStates';
 import { CompareEvidence } from './CompareEvidence';
+import type { CompareNavalBoardProps } from './CompareNavalBoard';
 import { CompareRubric } from './CompareRubric';
 import './compare-evidence.css';
+
+const LazyCompareNavalBoard = lazy(() => import('./CompareNavalBoard'));
 
 function isLeading(ownStatus: AxisStatus, otherStatus: AxisStatus, ownScore: number, otherScore: number): boolean {
   if (ownStatus !== 'ok') return false;
@@ -93,7 +116,7 @@ function ScoreCell({
   );
 }
 
-/** Pure presentational board (compatible with SSR renderToStaticMarkup and standalone rendering). */
+/** Pure presentational land board (compatible with SSR renderToStaticMarkup and standalone rendering). */
 export function CompareEvaluationBoard({
   a,
   b,
@@ -228,121 +251,83 @@ export function CompareEvaluationBoard({
   );
 }
 
-function EvaluationSkeleton({ age, goldState }: { age: EvalAge; goldState: GoldState }) {
-  return (
-    <div className="compare-eval-loading" role="status" aria-live="polite" data-testid="compare-eval-loading">
-      <div className="compare-eval-status-bar">
-        <Icon name="database" className="ic" />
-        <span>
-          正在加载「{EVAL_AGE_ZH[age]} · {EVAL_GOLD_ZH[goldState]}」切片数据…
-        </span>
-      </div>
-      <div className="compare-board compare-board-skeleton" aria-hidden="true">
-        <div className="compare-scores compare-skeleton-box">
-          <div className="compare-skeleton-line is-head" />
-          {LAND_AXES.map((axis) => (
-            <div className="compare-skeleton-row" key={axis.key}>
-              <span className="compare-skeleton-bar is-label" />
-              <span className="compare-skeleton-bar is-val" />
-              <span className="compare-skeleton-bar is-val" />
-            </div>
-          ))}
-        </div>
-        <div className="compare-radar compare-skeleton-box">
-          <div className="compare-skeleton-line is-head" />
-          <div className="compare-skeleton-radar" />
-        </div>
-      </div>
-      <p className="compare-skeleton-hint">切片数据按需加载中，上方参考开局、切换控件与下方团战位置均保持可用</p>
-    </div>
-  );
-}
-
-function EvaluationError({
-  age,
-  goldState,
-  onRetry,
-  onResetDefault,
-}: {
-  age: EvalAge;
-  goldState: GoldState;
-  onRetry: () => void;
-  onResetDefault?: () => void;
-}) {
-  const isDefault = age === 4 && goldState === 'full';
-  return (
-    <div className="compare-eval-error" role="alert" data-testid="compare-eval-error">
-      <div className="compare-eval-error-main">
-        <Icon name="circle-alert" className="ic compare-eval-error-icon" />
-        <div>
-          <h3>切片数据加载失败</h3>
-          <p>
-            「{EVAL_AGE_ZH[age]} · {EVAL_GOLD_ZH[goldState]}」切片数据加载失败，请检查网络后重试，或切回其他已加载切片。
-          </p>
-        </div>
-      </div>
-      <div className="compare-eval-error-actions">
-        <button type="button" className="compare-retry-btn" onClick={onRetry}>
-          <Icon name="rotate-ccw" className="ic" />
-          重新加载当前切片
-        </button>
-        {!isDefault && onResetDefault && (
-          <button type="button" className="compare-reset-btn" onClick={onResetDefault}>
-            返回默认视图（帝王 · 黄金充足）
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function CompareEvaluation({
   a,
   b,
+  theater = 'land',
   age = 4,
   goldState = 'full',
   evalInvalidNote = false,
+  theaterInvalidNote = false,
+  navalGoldIgnoredNote = false,
   onSliceChange,
   initialData,
+  initialNavalData,
+  NavalBoardComponent = LazyCompareNavalBoard,
 }: {
   a: Civ;
   b: Civ;
+  theater?: EvalTheater;
   age?: EvalAge;
   goldState?: GoldState;
   evalInvalidNote?: boolean;
-  onSliceChange?: (next: Partial<{ age: EvalAge; gold: GoldState }>) => void;
+  theaterInvalidNote?: boolean;
+  navalGoldIgnoredNote?: boolean;
+  onSliceChange?: (next: Partial<{ theater: EvalTheater; age: EvalAge; gold: GoldState }>) => void;
   initialData?: CivEvaluationData;
+  initialNavalData?: NavalEvaluationData;
+  NavalBoardComponent?: ComponentType<CompareNavalBoardProps>;
 }) {
-  const { data, error, retry } = useCivEvaluation({ age, goldState }, initialData);
+  const isNaval = theater === 'naval';
+  const { data: landData, error: landError, retry: retryLand } = useCivEvaluation({ age, goldState, enabled: !isNaval }, initialData);
+  const { data: navalData, error: navalError, retry: retryNaval } = useNavalEvaluation(age, isNaval, initialNavalData);
   const [basisOpen, setBasisOpen] = useState(false);
-  const [expanded, setExpanded] = useState<Partial<Record<LandAxisKey, boolean>>>({});
-  const patch = data?.meta.patch ?? String(DATA_SOURCES.patch?.build ?? '');
-  const patchDate = String(DATA_SOURCES.patch?.date ?? '');
-  const rubric = data?.rubric ?? buildLandRubric(patch, patchDate, { age, goldState, theater: 'land' });
+  const [expandedLand, setExpandedLand] = useState<Partial<Record<LandAxisKey, boolean>>>({});
+  const [expandedNaval, setExpandedNaval] = useState<Partial<Record<NavalAxisKey, boolean>>>({});
 
-  const toggleAxis = (key: LandAxisKey) => {
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+  const activeData = isNaval ? navalData : landData;
+  const patch = activeData?.meta.patch ?? String(DATA_SOURCES.patch?.build ?? '');
+  const patchDate = String(DATA_SOURCES.patch?.date ?? '');
+  const rubric = isNaval
+    ? (navalData?.rubric ?? buildNavalRubric(patch, patchDate, age))
+    : (landData?.rubric ?? buildLandRubric(patch, patchDate, { age, goldState, theater: 'land' }));
+
+  const toggleLandAxis = (key: LandAxisKey) => {
+    setExpandedLand((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+  const toggleNavalAxis = (key: NavalAxisKey) => {
+    setExpandedNaval((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
     <section className="compare-eval" id="compare-eval" aria-labelledby="compare-eval-title">
       <div className="compare-eval-head ratehead">
         <h2 id="compare-eval-title" className="compare-section-title">
-          客观能力评估（陆战 <span className="num nw">7</span> 维）
+          {isNaval ? (
+            <>
+              客观能力评估（海战 <span className="num nw">6</span> 维）
+            </>
+          ) : (
+            <>
+              客观能力评估（陆战 <span className="num nw">7</span> 维）
+            </>
+          )}
         </h2>
         <span className="compare-data-badge">
           <Icon name="database" className="ic" />
           DE <span className="num nw">{patch}</span> 数据派生
         </span>
-        <CompareSliceBadge age={age} goldState={goldState} />
+        <CompareSliceBadge theater={theater} age={age} goldState={goldState} />
         <RatingHelp patch={patch} />
       </div>
-      <CompareEvalControls age={age} goldState={goldState} onSliceChange={onSliceChange} />
-      <CompareEvalInvalidNote visible={evalInvalidNote} />
+      <CompareEvalControls theater={theater} age={age} goldState={goldState} onSliceChange={onSliceChange} />
+      <CompareTheaterInvalidNote visible={theaterInvalidNote} />
+      <CompareNavalGoldIgnoredNote visible={navalGoldIgnoredNote} />
+      <CompareEvalInvalidNote visible={evalInvalidNote} theater={theater} />
       <div className="compare-basis" data-testid="compare-rating-basis">
         <div className="compare-basis-bar">
           <p className="compare-summary" data-testid="compare-rating-summary">
-            <CompareSliceSummary patch={patch} age={age} goldState={goldState} />
+            <CompareSliceSummary patch={patch} theater={theater} age={age} goldState={goldState} />
           </p>
           <button
             type="button"
@@ -355,17 +340,27 @@ export function CompareEvaluation({
             <Icon name={basisOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
           </button>
         </div>
-        {basisOpen && <CompareRubric rubric={rubric} civCount={data?.meta.civCount ?? 56} />}
+        {basisOpen && <CompareRubric rubric={rubric} civCount={activeData?.meta.civCount ?? 56} />}
       </div>
-      {error && !data ? (
+      {isNaval ? (
+        navalError && !navalData ? (
+          <NavalEvaluationError age={age} onRetry={retryNaval} onSwitchLand={onSliceChange ? () => onSliceChange({ theater: 'land' }) : undefined} />
+        ) : navalData ? (
+          <Suspense fallback={<NavalEvaluationSkeleton age={age} />}>
+            <NavalBoardComponent a={a} b={b} data={navalData} expanded={expandedNaval} onToggleAxis={toggleNavalAxis} />
+          </Suspense>
+        ) : (
+          <NavalEvaluationSkeleton age={age} />
+        )
+      ) : landError && !landData ? (
         <EvaluationError
           age={age}
           goldState={goldState}
-          onRetry={retry}
+          onRetry={retryLand}
           onResetDefault={onSliceChange ? () => onSliceChange({ age: 4, gold: 'full' }) : undefined}
         />
-      ) : data ? (
-        <CompareEvaluationBoard a={a} b={b} data={data} expanded={expanded} onToggleAxis={toggleAxis} />
+      ) : landData ? (
+        <CompareEvaluationBoard a={a} b={b} data={landData} expanded={expandedLand} onToggleAxis={toggleLandAxis} />
       ) : (
         <EvaluationSkeleton age={age} goldState={goldState} />
       )}

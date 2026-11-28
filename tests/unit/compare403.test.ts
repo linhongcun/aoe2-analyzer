@@ -139,6 +139,7 @@ describe('#403 query preservation and idempotence', () => {
     expect(resolveCompareQuery(search)).toEqual({
       a: 'Mapuche',
       b: 'Muisca',
+      theater: 'land',
       age: 4,
       gold: 'full',
       search,
@@ -147,11 +148,14 @@ describe('#403 query preservation and idempotence', () => {
       missingB: false,
       invalid: false,
       invalidEval: false,
+      invalidTheater: false,
+      ignoredNavalGold: false,
       autoPicked: false,
     });
     expect(resolveCompareQuery(search.slice(1))).toEqual({
       a: 'Mapuche',
       b: 'Muisca',
+      theater: 'land',
       age: 4,
       gold: 'full',
       search,
@@ -160,6 +164,8 @@ describe('#403 query preservation and idempotence', () => {
       missingB: false,
       invalid: false,
       invalidEval: false,
+      invalidTheater: false,
+      ignoredNavalGold: false,
       autoPicked: false,
     });
   });

@@ -74,6 +74,30 @@
       "auditStatus": "reproduced-by-check"
     },
     {
+      "file": "data/game/civ_evaluation_naval_a4.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1565.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_naval_a3.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1565.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_naval_a2.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1565.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
       "file": "data/game/siege.json",
       "generator": "scripts/siege_build.py",
       "pin": "dat",
