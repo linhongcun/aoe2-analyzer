@@ -1,7 +1,6 @@
 /**
- * Issue 1563 / Issue 1564: Shared pure types for deterministic civilization capability evaluation.
- * Designed for zero-rework forward compatibility across Issue 1563 (Imperial land 7-axis),
- * Issue 1564 (age x goldState 6 slices), and Issue 1565 (independent naval theater).
+ * Issue 1563 / Issue 1564 / Issue 1565: Shared pure types for deterministic civilization capability evaluation.
+ * Supports Land 7-axis (6 age x goldState slices) and independent Naval 6-axis (3 age slices, goldState='full').
  */
 import type { Core } from '../data/core';
 import type { EcoDataView } from './ecoTypes';
@@ -16,12 +15,22 @@ export type LandAxisKey = 'cavalry' | 'ranged' | 'infantry' | 'siege' | 'monk' |
 export type MilAxisKey = 'cavalry' | 'ranged' | 'infantry' | 'siege';
 export type AxisStatus = 'ok' | 'locked' | 'no-free-unit' | 'none';
 export type LandEvalSliceKey = 'a4_full' | 'a4_none' | 'a3_full' | 'a3_none' | 'a2_full' | 'a2_none';
+export type NavalAxisKey = 'galley' | 'fire' | 'hulk' | 'demo' | 'siege_ship' | 'water_eco';
+export type NavalCombatAxisKey = 'galley' | 'fire' | 'hulk' | 'demo' | 'siege_ship';
+export type NavalAxisStatus = 'ok' | 'age-locked' | 'missing-line';
+export type NavalEvalSliceKey = 'naval_a4' | 'naval_a3' | 'naval_a2';
 export type UnitRankCache = Map<string, UnitCivRankResult>;
 
 export interface CivEvalSlice {
   age: EvalAge;
   goldState: GoldState;
   theater: EvalTheater;
+}
+
+export interface NavalEvalSlice {
+  age: EvalAge;
+  goldState: 'full';
+  theater: 'naval';
 }
 
 export const DEFAULT_LAND_SLICE: Readonly<CivEvalSlice> = Object.freeze({
@@ -41,12 +50,34 @@ export const ALL_LAND_SLICES: readonly Readonly<CivEvalSlice>[] = Object.freeze(
 
 export const LAND_SLICE_KEYS: readonly LandEvalSliceKey[] = Object.freeze(['a4_full', 'a4_none', 'a3_full', 'a3_none', 'a2_full', 'a2_none']);
 
+export const DEFAULT_NAVAL_SLICE: Readonly<NavalEvalSlice> = Object.freeze({
+  age: 4,
+  goldState: 'full',
+  theater: 'naval',
+});
+
+export const ALL_NAVAL_SLICES: readonly Readonly<NavalEvalSlice>[] = Object.freeze([
+  Object.freeze({ age: 4, goldState: 'full', theater: 'naval' }),
+  Object.freeze({ age: 3, goldState: 'full', theater: 'naval' }),
+  Object.freeze({ age: 2, goldState: 'full', theater: 'naval' }),
+]);
+
+export const NAVAL_SLICE_KEYS: readonly NavalEvalSliceKey[] = Object.freeze(['naval_a4', 'naval_a3', 'naval_a2']);
+
 export function landSliceKey(age: EvalAge, goldState: GoldState): LandEvalSliceKey {
   return `a${age}_${goldState}` as LandEvalSliceKey;
 }
 
 export function landSliceFilename(age: EvalAge, goldState: GoldState): string {
   return age === 4 && goldState === 'full' ? 'civ_evaluation.json' : `civ_evaluation_a${age}_${goldState}.json`;
+}
+
+export function navalSliceKey(age: EvalAge): NavalEvalSliceKey {
+  return `naval_a${age}` as NavalEvalSliceKey;
+}
+
+export function navalSliceFilename(age: EvalAge): string {
+  return `civ_evaluation_naval_a${age}.json`;
 }
 
 /** Age-isolated unitCivRank cache key (prevents cross-age cache pollution across batch slices). */
@@ -70,6 +101,22 @@ export const LAND_AXES: readonly EvalAxisMeta[] = Object.freeze([
   { key: 'economy', zh: '经济', shareLabel: '经济能力' },
 ]);
 
+export interface NavalAxisMeta {
+  key: NavalAxisKey;
+  zh: string;
+  shareLabel: string;
+  radarLines?: readonly [string, string];
+}
+
+export const NAVAL_AXES: readonly NavalAxisMeta[] = Object.freeze([
+  { key: 'galley', zh: '箭船/战舰线', shareLabel: '箭船/战舰线能力' },
+  { key: 'fire', zh: '喷火船线', shareLabel: '喷火船线能力' },
+  { key: 'hulk', zh: '趸船/大帆船线', shareLabel: '趸船/大帆船线能力', radarLines: ['趸船 /', '大帆船线'] as const },
+  { key: 'demo', zh: '爆破船线', shareLabel: '爆破船线能力' },
+  { key: 'siege_ship', zh: '攻城舰船线', shareLabel: '攻城舰船线能力' },
+  { key: 'water_eco', zh: '水域经济与船坞防御', shareLabel: '水域经济与船坞防御能力', radarLines: ['水域经济 /', '与船坞防御'] as const },
+]);
+
 export interface RelicIncomeLite {
   modifiers: Record<string, { civ: string; techId?: number | null; displayValue?: number; value?: number; operation?: string }>;
 }
@@ -83,6 +130,18 @@ export interface TradeIncomeLite {
   units: Record<string, { population: number }>;
 }
 
+export interface ArmyResearchModLite {
+  A: number;
+  B: number;
+  C: number;
+  D: number;
+  Type: number;
+}
+
+export interface ArmyResearchLite {
+  civs: Record<string, { mods: readonly ArmyResearchModLite[] }>;
+}
+
 export interface CivEvalContext {
   civs: readonly Civ[];
   core: Core;
@@ -91,6 +150,7 @@ export interface CivEvalContext {
   relicIncome: RelicIncomeLite;
   generateResource: GenerateResourceLite;
   tradeIncome: TradeIncomeLite;
+  armyResearch: ArmyResearchLite;
   metaSource: {
     patch: string;
     date: string;
@@ -103,6 +163,14 @@ export interface EvalEvidenceLine {
   id: number;
   zh: string;
   summary: string;
+  regional?: boolean;
+}
+
+export interface NavalEvidenceLine {
+  id: number;
+  zh: string;
+  summary: string;
+  unique?: boolean;
   regional?: boolean;
 }
 
@@ -214,6 +282,87 @@ export interface CivEvaluationData {
   axes: EvalAxisMeta[];
   rubric: CivEvaluationRubric;
   civs: Record<string, CivEvalEntry>;
+}
+
+export interface NavalCombatAxisEvidence {
+  score: number;
+  status: NavalAxisStatus;
+  emptyReason?: string;
+  lines: NavalEvidenceLine[];
+  bonuses: string[];
+  gaps: string[];
+  unmodeled: string[];
+}
+
+export interface NavalDockDefenseCheck {
+  buildingId: 45;
+  buildingZh: string;
+  canShoot: false;
+  hp: number;
+  ma: number;
+  pa: number;
+  garrisonCap: number;
+  summary: string;
+}
+
+export interface NavalHarborDefenseCheck {
+  buildingId: 1189;
+  buildingZh: string;
+  canShoot: true;
+  hp: number;
+  ma: number;
+  pa: number;
+  garrisonCap: number;
+  atk: number;
+  antiShipBonus: number;
+  rng: number;
+  baseProj: number;
+  maxProj: number;
+  summary: string;
+}
+
+export type NavalDefenseCheck = NavalDockDefenseCheck | NavalHarborDefenseCheck;
+
+export interface NavalWaterEcoAxisEvidence {
+  score: number;
+  status: 'ok';
+  factors: string[];
+  gaps: string[];
+  unmodeled: string[];
+  defenseCheck: NavalDefenseCheck;
+}
+
+export interface NavalCivEvalAxes {
+  galley: NavalCombatAxisEvidence;
+  fire: NavalCombatAxisEvidence;
+  hulk: NavalCombatAxisEvidence;
+  demo: NavalCombatAxisEvidence;
+  siege_ship: NavalCombatAxisEvidence;
+  water_eco: NavalWaterEcoAxisEvidence;
+}
+
+export interface NavalCivEvalEntry {
+  /** Fixed 6-axis order: galley, fire, hulk, demo, siege_ship, water_eco. */
+  scores: [number, number, number, number, number, number];
+  axes: NavalCivEvalAxes;
+}
+
+export interface NavalEvaluationMeta {
+  generatedBy: 'scripts/civ_evaluation_build.ts';
+  patch: string;
+  date: string;
+  commit: string;
+  sha256: string;
+  civCount: number;
+  slice: NavalEvalSlice;
+}
+
+export interface NavalEvaluationData {
+  schemaVersion: 1;
+  meta: NavalEvaluationMeta;
+  axes: NavalAxisMeta[];
+  rubric: CivEvaluationRubric;
+  civs: Record<string, NavalCivEvalEntry>;
 }
 
 /** Shared numeric helpers kept in types module to avoid circular imports. */

@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-civ-evaluation-naval.json",
+  "title": "AoE2 deterministic 6-axis naval civilization capability evaluation data",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "generatedBy": {
+          "const": "scripts/civ_evaluation_build.ts"
+        },
+        "patch": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "civCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "slice": {
+          "type": "object",
+          "properties": {
+            "age": {
+              "type": "integer",
+              "enum": [2, 3, 4]
+            },
+            "goldState": {
+              "const": "full"
+            },
+            "theater": {
+              "const": "naval"
+            }
+          },
+          "required": ["age", "goldState", "theater"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["generatedBy", "patch", "date", "commit", "sha256", "civCount", "slice"],
+      "additionalProperties": false
+    },
+    "axes": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": ["galley", "fire", "hulk", "demo", "siege_ship", "water_eco"]
+          },
+          "zh": {
+            "$ref": "common.defs.json#/$defs/nonEmptyString"
+          },
+          "shareLabel": {
+            "$ref": "common.defs.json#/$defs/nonEmptyString"
+          },
+          "radarLines": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "common.defs.json#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "required": ["key", "zh", "shareLabel"],
+        "additionalProperties": false
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "summary": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "cards": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "$ref": "common.defs.json#/$defs/nonEmptyString"
+              },
+              "body": {
+                "$ref": "common.defs.json#/$defs/nonEmptyString"
+              }
+            },
+            "required": ["title", "body"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["version", "date", "summary", "cards"],
+      "additionalProperties": false
+    },
+    "civs": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/navalCivEntry"
+      }
+    }
+  },
+  "required": ["schemaVersion", "meta", "axes", "rubric", "civs"],
+  "additionalProperties": false,
+  "$defs": {
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "navalAxisStatus": {
+      "type": "string",
+      "enum": ["ok", "age-locked", "missing-line"]
+    },
+    "navalEvidenceLine": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "zh": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "summary": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "regional": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "zh", "summary"],
+      "additionalProperties": false
+    },
+    "navalCombatAxis": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/score" },
+        "status": { "$ref": "#/$defs/navalAxisStatus" },
+        "emptyReason": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "lines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/navalEvidenceLine" }
+        },
+        "bonuses": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "gaps": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" }
+      },
+      "required": ["score", "status", "lines", "bonuses", "gaps", "unmodeled"],
+      "additionalProperties": false
+    },
+    "dock45DefenseCheck": {
+      "type": "object",
+      "properties": {
+        "buildingId": { "const": 45 },
+        "buildingZh": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "canShoot": { "const": false },
+        "hp": { "type": "number", "minimum": 1 },
+        "ma": { "type": "number" },
+        "pa": { "type": "number" },
+        "garrisonCap": { "type": "integer", "minimum": 0 },
+        "summary": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+      },
+      "required": ["buildingId", "buildingZh", "canShoot", "hp", "ma", "pa", "garrisonCap", "summary"],
+      "additionalProperties": false
+    },
+    "harbor1189DefenseCheck": {
+      "type": "object",
+      "properties": {
+        "buildingId": { "const": 1189 },
+        "buildingZh": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "canShoot": { "const": true },
+        "hp": { "type": "number", "minimum": 1 },
+        "ma": { "type": "number" },
+        "pa": { "type": "number" },
+        "garrisonCap": { "type": "integer", "minimum": 1 },
+        "atk": { "type": "number", "minimum": 1 },
+        "antiShipBonus": { "type": "number", "minimum": 0 },
+        "rng": { "type": "number", "minimum": 1 },
+        "baseProj": { "type": "integer", "minimum": 1 },
+        "maxProj": { "type": "integer", "minimum": 1 },
+        "summary": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+      },
+      "required": ["buildingId", "buildingZh", "canShoot", "hp", "ma", "pa", "garrisonCap", "atk", "antiShipBonus", "rng", "baseProj", "maxProj", "summary"],
+      "additionalProperties": false
+    },
+    "navalDefenseCheck": {
+      "oneOf": [{ "$ref": "#/$defs/dock45DefenseCheck" }, { "$ref": "#/$defs/harbor1189DefenseCheck" }]
+    },
+    "navalWaterEcoAxis": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/score" },
+        "status": { "const": "ok" },
+        "factors": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "gaps": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "defenseCheck": { "$ref": "#/$defs/navalDefenseCheck" }
+      },
+      "required": ["score", "status", "factors", "gaps", "unmodeled", "defenseCheck"],
+      "additionalProperties": false
+    },
+    "navalCivEntry": {
+      "type": "object",
+      "properties": {
+        "scores": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/score" }
+        },
+        "axes": {
+          "type": "object",
+          "properties": {
+            "galley": { "$ref": "#/$defs/navalCombatAxis" },
+            "fire": { "$ref": "#/$defs/navalCombatAxis" },
+            "hulk": { "$ref": "#/$defs/navalCombatAxis" },
+            "demo": { "$ref": "#/$defs/navalCombatAxis" },
+            "siege_ship": { "$ref": "#/$defs/navalCombatAxis" },
+            "water_eco": { "$ref": "#/$defs/navalWaterEcoAxis" }
+          },
+          "required": ["galley", "fire", "hulk", "demo", "siege_ship", "water_eco"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["scores", "axes"],
+      "additionalProperties": false
+    }
+  }
+}

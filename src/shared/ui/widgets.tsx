@@ -6,10 +6,10 @@ import { useCore } from '../../data/hooks';
 import { DATA_SOURCES } from '../utils/dataInfo';
 import { Icon } from './Icon';
 
-const SIGN_OR_MUL = String.raw`(?:[+＋−-]\s*|×\s*)?`;
+const SIGN_OR_MUL = String.raw`(?:[#+＋−-]\s*|×\s*)?`;
 const NUM_ATOM = String.raw`${SIGN_OR_MUL}\d+(?:\.\d+)?`;
 const NUM_PART = String.raw`${NUM_ATOM}(?:\s*\/\s*${NUM_ATOM}|\s*[–—]\s*${NUM_ATOM}|-(?=\d)${NUM_ATOM})*`;
-const UNIT_PART = String.raw`%|金\/分|食\/分|个村民|名村民|人口空间|人口|生命值|每分钟|秒|分钟|木材|食物|黄金|石料|资源|头绵羊|个模板|格范围内|格范围|射程|攻击力|护甲|格|片果树丛|片|个单位|个|项|枚圣物|枚|箭|攻|甲|金|HP\b`;
+const UNIT_PART = String.raw`%|HP\/min\b|DPS\b|HP\b|金\/分|食\/分|食物\/秒|个村民|名村民|人口空间|人口|生命值|每分钟|秒|分钟|木材|食物|黄金|石料|资源|头绵羊|个模板|艘渔船|艘|格溅射|格范围内|格范围|射程|攻击力|护甲|格|片果树丛|片|个单位|个|项|枚圣物|枚|箭|攻|甲|木|食|金|倍|维|轴|国|种|档`;
 const NUM_UNIT_RE = new RegExp(`(${NUM_PART}(?:\\s*(?:${UNIT_PART}))?)`, 'g');
 
 /** 将文本中的符号/斜杠数值与「数字+单位」包裹 .num.nw，避免窄屏折行。 */
@@ -94,7 +94,17 @@ export interface RadarSeries {
 }
 
 /** 通用正 N 边形能力雷达图（canvas，承接 Issue 1563 陆战 7 轴与 Issue 1565 海战 6 轴）；颜色从设计令牌读取。 */
-export function Radar({ axes, series, id, label }: { axes: readonly string[]; series: readonly RadarSeries[]; id?: string; label?: string }) {
+export function Radar({
+  axes,
+  series,
+  id,
+  label,
+}: {
+  axes: readonly (string | readonly string[])[];
+  series: readonly RadarSeries[];
+  id?: string;
+  label?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -104,11 +114,12 @@ export function Radar({ axes, series, id, label }: { axes: readonly string[]; se
       const css = getComputedStyle(cv);
       const tok = (name: string) => css.getPropertyValue(name).trim();
       const COL = [tok('--color-accent'), tok('--color-link')];
+      const hasLongLabel = axes.some((l) => Array.isArray(l) || l.length >= 5);
       const W = cv.width,
         H = cv.height,
         cx = W / 2,
         cy = H / 2,
-        R = Math.min(W, H) / 2 - 44,
+        R = Math.min(W, H) / 2 - (hasLongLabel ? 72 : 44),
         n = axes.length;
       const ang = (i: number) => (i / n) * 2 * Math.PI - Math.PI / 2;
       x.clearRect(0, 0, W, H);
@@ -129,14 +140,36 @@ export function Radar({ axes, series, id, label }: { axes: readonly string[]; se
       x.font = '13px sans-serif';
       axes.forEach((l, i) => {
         const a = ang(i);
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
         x.beginPath();
         x.moveTo(cx, cy);
-        x.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a));
+        x.lineTo(cx + R * cosA, cy + R * sinA);
         x.strokeStyle = tok('--color-border');
         x.stroke();
         x.fillStyle = tok('--color-text');
-        x.textAlign = 'center';
-        x.fillText(l, cx + (R + 24) * Math.cos(a), cy + (R + 20) * Math.sin(a) + 4);
+        if (!hasLongLabel) {
+          x.textAlign = 'center';
+          x.fillText(String(l), cx + (R + 24) * cosA, cy + (R + 20) * sinA + 4);
+        } else {
+          const lines = Array.isArray(l) ? l : [l];
+          const lineH = 16;
+          if (Math.abs(cosA) < 0.15) {
+            x.textAlign = 'center';
+            const vy = cy + (R + 22) * sinA;
+            lines.forEach((ln, k) => x.fillText(ln, cx, vy + (k - (lines.length - 1) / 2) * lineH + 4));
+          } else if (cosA > 0) {
+            x.textAlign = 'left';
+            const vx = cx + R * cosA + 10;
+            const vy = cy + R * sinA;
+            lines.forEach((ln, k) => x.fillText(ln, vx, vy + (k - (lines.length - 1) / 2) * lineH + 4));
+          } else {
+            x.textAlign = 'right';
+            const vx = cx + R * cosA - 10;
+            const vy = cy + R * sinA;
+            lines.forEach((ln, k) => x.fillText(ln, vx, vy + (k - (lines.length - 1) / 2) * lineH + 4));
+          }
+        }
       });
       series.forEach((s, k) => {
         const color = COL[k % COL.length]!;

@@ -476,8 +476,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </p>
           {showsRatings && (
             <p className="note">
-              陆战 <span className="num nw">7</span> 维能力评估由 DE <span className="num nw">{DATA_SOURCES.patch.build}</span>{' '}
-              游戏数据按所选时代与黄金供给自动派生（
+              陆战 <span className="num nw">7</span> 维与海战 <span className="num nw">6</span> 维能力评估均由 DE{' '}
+              <span className="num nw">{DATA_SOURCES.patch.build}</span> 游戏数据按所选战场、时代与黄金供给自动派生（
               <span className="num nw">0–10</span> 模型指数，不是胜率或精确战力）；团战位置适配仍为维护者主观参考；数据随补丁更新。
             </p>
           )}

@@ -1,9 +1,19 @@
 /**
- * Issue 1564: Lightweight zero-JSON evaluation copy & label helpers shared between
- * the offline evaluation engine (civEvaluation.ts) and the #/compare UI without pulling
- * trees/effects/eco/market/garrison into the #/compare cold JS bundle.
+ * Issue 1564 / Issue 1565: Lightweight zero-JSON evaluation copy & label helpers shared between
+ * offline evaluation engines (civEvaluation.ts / civEvaluationNaval.ts) and the #/compare UI without
+ * pulling trees/effects/eco/market/garrison/army_research into the #/compare cold JS bundle.
  */
-import { DEFAULT_LAND_SLICE, type CivEvalSlice, type CivEvaluationRubric, type EvalAge, type GoldState } from './civEvaluationTypes';
+import { DEFAULT_LAND_SLICE, type CivEvalSlice, type CivEvaluationRubric, type EvalAge, type EvalTheater, type GoldState } from './civEvaluationTypes';
+
+export const EVAL_THEATER_ZH: Readonly<Record<EvalTheater, string>> = Object.freeze({
+  land: '陆战能力',
+  naval: '海战能力',
+});
+
+export const EVAL_THEATER_SHORT_ZH: Readonly<Record<EvalTheater, string>> = Object.freeze({
+  land: '陆战',
+  naval: '海战',
+});
 
 export const EVAL_AGE_ZH: Readonly<Record<EvalAge, string>> = Object.freeze({
   2: '封建时代',
@@ -27,7 +37,7 @@ export const EVAL_GOLD_SHORT_ZH: Readonly<Record<GoldState, string>> = Object.fr
   none: '后期缺金',
 });
 
-/** Single-source dynamic summary text matching Issue 1564 UX verbatim copy. */
+/** Single-source dynamic summary text for land slices matching Issue 1564 UX verbatim copy. */
 export function buildSliceSummary(patch: string, age: EvalAge, goldState: GoldState): string {
   if (goldState === 'none') {
     return `当前切片：${EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）。按对应时代科技已成形后的持续训练零黄金单位计算（不含一次性研发黄金前置）；无零金单位轴标为「无免金单位」，非贸易持续金流在经济明细单独提示、不折算入指数。`;
@@ -39,6 +49,14 @@ export function buildSliceSummary(patch: string, age: EvalAge, goldState: GoldSt
     return `当前切片：城堡时代 · 黄金充足。基于 DE ${patch} 游戏数据按城堡时代可用单位、科技与城堡独特科技派生（0–10 模型指数，不是胜率或精确战力）；帝王专属兵种与科技尚未计入。`;
   }
   return `当前切片：帝王时代 · 黄金充足。基于 DE ${patch} 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照。`;
+}
+
+/** Single-source dynamic summary text for naval slices matching Issue 1565 UX verbatim copy. */
+export function buildNavalSliceSummary(patch: string, age: EvalAge): string {
+  if (age === 4) {
+    return `当前视图：海战能力 · 帝王时代。陆海评估已解耦可一键切换，海战 6 维基于 DE ${patch} 游戏数据确定性派生（0–10 模型指数，不是胜率或精确战力）；独特与区域战船唯一归入对应舰种线、不重复计分。`;
+  }
+  return `当前视图：海战能力 · ${EVAL_AGE_ZH[age]}。陆海评估已解耦可一键切换，基于 DE ${patch} 游戏数据按${EVAL_AGE_ZH[age]}已解锁舰船与海战科技派生（0–10 模型指数，不是胜率或精确战力）；攻城舰船线显式标为「未解锁」。`;
 }
 
 export function buildLandRubric(version: string, date: string, slice: CivEvalSlice = DEFAULT_LAND_SLICE): CivEvaluationRubric {
@@ -53,7 +71,7 @@ export function buildLandRubric(version: string, date: string, slice: CivEvalSli
       },
       {
         title: '2. 陆海解耦与 3 档时代门控',
-        body: '本区聚焦陆战 7 维并支持封建、城堡、帝王三档主流交战时代切换（不含黑暗时代），严格按时代解锁单位、升级、文明提前解锁与独特科技；海战另见独立海战视图。',
+        body: '本区聚焦陆战 7 维并支持封建、城堡、帝王三档主流交战时代切换（不含黑暗时代），严格按时代解锁单位、升级、文明提前解锁与独特科技；海战 6 维已在评估区顶部提供一键切换独立视图。',
       },
       {
         title: '3. 军事聚合与后期缺金口径',
@@ -62,6 +80,32 @@ export function buildLandRubric(version: string, date: string, slice: CivEvalSli
       {
         title: '4. 空轴标注与非贸易金流边界',
         body: '固定陆战 7 轴拓扑不变：空轴在雷达几何归 0，表格显式标为「未解锁」或「无免金单位」（双方同空不加高亮）。市场税率、圣物产金、战斗产金及大商站、葡萄园、纸币、采石换金等被动/采集金流均在经济明细单独提示，不折算入能力指数。',
+      },
+    ],
+  };
+}
+
+export function buildNavalRubric(version: string, date: string, age: EvalAge = 4): CivEvaluationRubric {
+  return {
+    version,
+    date,
+    summary: buildNavalSliceSummary(version, age),
+    cards: [
+      {
+        title: '1. 数据来源与非胜率声明',
+        body: `基于本站当前 DE ${version} 游戏数据确定性派生，输出 0–10 一位小数模型指数，仅反映对应时代各舰船线面板与水域体系完整度，不代表水图胜率或精确战力。`,
+      },
+      {
+        title: '2. 陆海解耦与 6 维舰种拓扑',
+        body: '陆战 7 维与海战 6 维在评估区顶部一键切换并按链接参数复现；海战按箭船/战舰线、喷火船线、趸船/大帆船线、爆破船线、攻城舰船线与水域经济与船坞防御固定 6 轴呈现，复用封建、城堡、帝王 3 档战斗时代（不含黑暗时代）。',
+      },
+      {
+        title: '3. 独特战船唯一归属与同名区分',
+        body: '维京长船与卡拉维尔战舰唯一归入箭船/战舰线，龙舟唯一归入喷火船线，龟甲船与达罗毗荼楼船唯一归入趸船/大帆船线，东亚攻城楼船与炮舰、大型投石战舰、德罗蒙战舰互斥覆盖全站 56 国攻城舰船线；所有独特与区域战船均不跨轴重复计分，无独特战船文明不产生空轴塌缩。',
+      },
+      {
+        title: '4. 黄金供给边界与反失真机制',
+        body: '全站 25 种战斗舰船均耗黄金，海战态置灰禁用后期缺金开关并自动忽略链接中的缺金筛选；缺爆破船线文明标为「无此舰种」，封建/城堡攻城舰船标为「未解锁」。普通码头目录伪攻击已过滤，仅马来巨港计入真实防御射击；玛雅渔船成对机制及虹吸管、燃烧弹等未折算特性均在明细单列。',
       },
     ],
   };

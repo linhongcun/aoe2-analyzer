@@ -46,8 +46,9 @@ export function RatingHelp({ patch = String(DATA_SOURCES.patch?.build ?? '') }: 
         <div id={id} ref={pop} className="rl-pop" role="dialog" aria-label="客观评估口径说明" tabIndex={-1}>
           <strong className="rl-title">客观评估口径说明</strong>
           <p>
-            陆战 <span className="num nw">7</span> 维由 DE <span className="num nw">{patch}</span> 游戏数据确定性派生（
-            <span className="num nw">0–10</span> 模型指数，不是胜率或精确战力）；海战另见独立海战视图，底部团战位置仍为主观参考。
+            陆战 <span className="num nw">7</span> 维与海战 <span className="num nw">6</span> 维均由 DE <span className="num nw">{patch}</span>{' '}
+            游戏数据确定性派生（
+            <span className="num nw">0–10</span> 模型指数，不是胜率或精确战力）；顶部可一键切换陆海视图，底部团战位置仍为主观参考。
           </p>
           <p>
             点开任一维度可核对双方满科技面板、加成、缺口与未折算机制。

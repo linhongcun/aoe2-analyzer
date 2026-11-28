@@ -16,6 +16,12 @@ const targets = [
   ['page-metadata', 'data-page-metadata.json', "import type { PageMeta } from '../../../domain/sharePage';", 'Record<string, PageMeta>'],
   ['team-bonuses', 'data-team-bonuses.json', "import type { TeamBonusData } from '../../../domain/teamBonuses';", 'TeamBonusData'],
   ['civ-evaluation', 'data-civ-evaluation.json', "import type { CivEvaluationData } from '../../../domain/civEvaluationTypes';", 'CivEvaluationData'],
+  [
+    'civ-evaluation-naval',
+    'data-civ-evaluation-naval.json',
+    "import type { NavalEvaluationData } from '../../../domain/civEvaluationTypes';",
+    'NavalEvaluationData',
+  ],
   ['map-tactics', 'content-map-tactics.json', "import type { MapTacticsCatalog } from '../../../domain/mapTactics';", 'MapTacticsCatalog'],
 ];
 
