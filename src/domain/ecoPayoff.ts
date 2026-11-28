@@ -4,7 +4,8 @@ import { civByEn } from '../data';
 import { DAT } from './datEffects';
 import { freeProductionTechs, productionTechAge, type ProductionContext } from './production';
 import { isCivTechEnabled, litTreeIds } from './availabilityAge';
-import { gatherModel, type GatherRes } from './realCost';
+import { formatMarketPercent, TRADE_FEE_RES } from './marketFeeFacts';
+import { gatherModel, hasGatherAttrEffect, type GatherRes } from './realCost';
 import { civStatus } from './simulator';
 import type { Cost, Tech } from './types';
 
@@ -12,6 +13,14 @@ export const PAYOFF_TARGETS = [202, 203, 221, 55, 182, 278, 279] as const;
 export const PAYOFF_BASELINE = [...PAYOFF_TARGETS, 213, 249];
 export const PAYOFF_RESOURCES: GatherRes[] = ['Food', 'Wood', 'Gold', 'Stone'];
 const TASK = { Food: 'farm', Wood: 'wood', Gold: 'gold', Stone: 'stone' } as const;
+const RELIC_GOLD_RES = 191;
+const TRADE_UNIT_TARGETS = new Set(['unit:17', 'unit:128']);
+const GATHER_TASK_SCOPE_ZH: Record<string, string> = {
+  'task:farm': '纯农田采集',
+  'task:wood': '纯伐木',
+  'task:gold': '纯采金',
+  'task:stone': '纯采石',
+};
 export interface EcoPayoffConfig {
   civ: string;
   age: number;
@@ -32,14 +41,121 @@ export const DEFAULT_PAYOFF: EcoPayoffConfig = {
 };
 const op = (n: number, kind: string | undefined, v: number) => (kind === 'set' ? v : kind === 'mul' ? n * v : n + v);
 const unique = (x: string[]) => [...new Set(x)];
+
+type CivEcoTechRecord = NonNullable<typeof eco.civEcoTechs>[string];
+
+function isPayoffCivEcoRecord(rec: CivEcoTechRecord | undefined): rec is CivEcoTechRecord {
+  return !!rec && hasGatherAttrEffect(rec.effects);
+}
+
+/** Issue 1477：按固定 eco.civEcoTechs 推导全部触及村民采集属性的文明独特科技，不硬编码科技 ID。 */
+function payoffCivTechEntries(): { id: number; civ: string; age: number }[] {
+  return Object.entries(eco.civEcoTechs ?? {})
+    .filter(([id, rec]) => /^\d+$/.test(id) && isPayoffCivEcoRecord(rec))
+    .map(([id, rec]) => ({ id: Number(id), civ: rec.civ, age: rec.age }))
+    .filter((entry) => Number.isSafeInteger(entry.id))
+    .sort((a, b) => a.age - b.age || a.id - b.id);
+}
+
+/** 是否属于固定 eco.civEcoTechs 登记且触及村民采集属性的文明独特科技。 */
+export function isPayoffCivTechId(id: number): boolean {
+  return Boolean(eco.civEcoTechs && Object.hasOwn(eco.civEcoTechs, String(id)) && isPayoffCivEcoRecord(eco.civEcoTechs[String(id)]));
+}
+
+function isPayoffTargetId(id: number): boolean {
+  return PAYOFF_TARGETS.some((tid) => tid === id) || isPayoffCivTechId(id);
+}
+
+/** 当前文明与时代可用的文明采集独特科技（经 eco.civEcoTechs、目录、科技树与时代四重门控）。 */
+export function payoffCivTargets(ctx: ProductionContext, config: Pick<EcoPayoffConfig, 'civ' | 'age'>): Tech[] {
+  const st = civStatus(ctx.trees, config.civ);
+  return payoffCivTechEntries()
+    .filter((entry) => entry.civ === config.civ)
+    .map((entry) => ctx.core.techById[entry.id])
+    .filter(
+      (t): t is Tech =>
+        !!t && isCivTechEnabled(t, config.civ, st) && productionTechAge(t, config.civ) <= config.age && (eco.civEcoTechs?.[t.id]?.age ?? t.age) <= config.age,
+    );
+}
+
+/** 科技详情页直达经济科技收益工具的链接；不支持的科技返回 null。 */
+export function payoffEntryHref(tech: Pick<Tech, 'id' | 'age'>): string | null {
+  if (PAYOFF_TARGETS.some((id) => id === tech.id)) {
+    return `/eco-payoff?civ=Byzantines&target=${tech.id}&age=${tech.age}`;
+  }
+  const rec = eco.civEcoTechs && Object.hasOwn(eco.civEcoTechs, String(tech.id)) ? eco.civEcoTechs[String(tech.id)] : undefined;
+  if (isPayoffCivEcoRecord(rec)) {
+    return `/eco-payoff?civ=${encodeURIComponent(rec.civ)}&target=${tech.id}&age=${rec.age}`;
+  }
+  return null;
+}
+
+const formatMulDeltaPct = (v: number) => {
+  const pct = Math.round((v - 1) * 100 * 1e6) / 1e6;
+  const clean = Object.is(pct, -0) ? 0 : pct;
+  return `${clean >= 0 ? '+' : '\u2212'}${Math.abs(clean)}%`;
+};
+const gapBeforeZh = (s: string) => (/[A-Za-z0-9%]$/.test(s) ? `${s} ` : s);
+const joinZhList = (items: string[]) => {
+  if (items.length <= 1) return items[0] ?? '';
+  if (items.length === 2) return `${gapBeforeZh(items[0]!)}与${items[1]!}`;
+  return `${gapBeforeZh(items.slice(0, -1).join('、'))}与${items.at(-1)!}`;
+};
+
+/** 从固定 civEcoTechs 效果提取未计入基础村民采集劳动量回本的非阻断额外收益说明（绝不写入 warnings）。 */
+function civEcoExtraNotes(techId: number): string[] {
+  const rec = eco.civEcoTechs && Object.hasOwn(eco.civEcoTechs, String(techId)) ? eco.civEcoTechs[String(techId)] : undefined;
+  if (!isPayoffCivEcoRecord(rec)) return [];
+  const nonGather = rec.effects.filter((e) => !hasGatherAttrEffect([e]));
+  if (!nonGather.length) return [];
+
+  const parts: string[] = [];
+  const relicMul = nonGather.find(
+    (e) => e.kind === 'res' && e.res === RELIC_GOLD_RES && e.op === 'mul' && typeof e.v === 'number' && Number.isFinite(e.v) && e.v !== 1,
+  );
+  if (relicMul) parts.push(`圣物 ${formatMulDeltaPct(relicMul.v!)}`);
+
+  const tradeMuls = nonGather
+    .filter(
+      (e) =>
+        e.kind === 'attr' &&
+        e.attr === 'workRate' &&
+        e.target !== undefined &&
+        TRADE_UNIT_TARGETS.has(e.target) &&
+        e.op === 'mul' &&
+        typeof e.v === 'number' &&
+        Number.isFinite(e.v) &&
+        e.v !== 1,
+    )
+    .map((e) => e.v!);
+  if (tradeMuls.length) {
+    const uniqueTrade = [...new Set(tradeMuls.map((v) => Math.round(v * 1e6)))];
+    parts.push(uniqueTrade.length === 1 ? `商路 ${formatMulDeltaPct(tradeMuls[0]!)}` : '商路收益');
+  }
+
+  const feeSet = nonGather.find((e) => e.kind === 'res' && e.res === TRADE_FEE_RES && e.op === 'set' && typeof e.v === 'number' && Number.isFinite(e.v));
+  if (feeSet) parts.push(`市场交易税降至 ${formatMarketPercent(feeSet.v!)}`);
+
+  const gatherTargets = [...new Set(rec.effects.filter((e) => hasGatherAttrEffect([e])).map((e) => e.target ?? ''))];
+  const scopeLabel = gatherTargets.length === 1 && GATHER_TASK_SCOPE_ZH[gatherTargets[0]!] ? GATHER_TASK_SCOPE_ZH[gatherTargets[0]!]! : '基础采集';
+
+  if (!parts.length) return [`该科技另含未计入本次${scopeLabel}劳动量回本的其他效果。`];
+  return [`${gapBeforeZh(joinZhList(parts))}属于未计入本次${scopeLabel}劳动量回本的额外收益。`];
+}
+
+/** 通用基准三组固定在前，适用的文明采集独特科技追加于末尾，切换文明/时代不引起通用分组跳动。 */
 export function payoffAvailable(ctx: ProductionContext, config: Pick<EcoPayoffConfig, 'civ' | 'age'>): Tech[] {
   const st = civStatus(ctx.trees, config.civ);
-  return ctx.core.techs.filter((t) => PAYOFF_BASELINE.includes(t.id) && isCivTechEnabled(t, config.civ, st) && productionTechAge(t, config.civ) <= config.age);
+  const generic = ctx.core.techs.filter(
+    (t) => PAYOFF_BASELINE.includes(t.id) && isCivTechEnabled(t, config.civ, st) && productionTechAge(t, config.civ) <= config.age,
+  );
+  const civTechs = payoffCivTargets(ctx, config).filter((t) => !PAYOFF_BASELINE.includes(t.id));
+  return [...generic, ...civTechs];
 }
 
 /** 非零倍率读取 eco（其科研 op 已修正），零值由 effects 保留的明确 set0 补齐。 */
 export function payoffResearch(config: Pick<EcoPayoffConfig, 'civ' | 'age'>, t: Tech) {
-  const base = eco.techs[t.id];
+  const base = eco.techs[t.id] ?? eco.civEcoTechs?.[t.id];
   const cost: Cost = { ...(base?.cost ?? t.cost) };
   let time = base?.researchTime ?? t.rt;
   let allCost = 1,
@@ -119,6 +235,7 @@ export interface EcoPayoffResult {
   state: 'ready' | 'already' | 'free' | 'invalid';
   errors: string[];
   warnings: string[];
+  extraNotes: string[];
   target: Tech | null;
   resources: PayoffResource[];
   known: Set<number>;
@@ -138,13 +255,17 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
   const target = ctx.core.techById[config.target] ?? null;
   const available = payoffAvailable(ctx, config),
     allowed = new Set(available.map((t) => t.id));
-  const free = new Set([...freeProductionTechs(ctx, config)].filter((id) => PAYOFF_BASELINE.includes(id)));
+  const free = new Set([...freeProductionTechs(ctx, config)].filter((id) => allowed.has(id)));
   const known = new Set([...config.known, ...free]);
   if (civByEn(config.civ) === undefined) errors.push('文明不存在，请重新选择。');
   if (![1, 2, 3, 4].includes(config.age)) errors.push('时代无效。');
-  if (!PAYOFF_TARGETS.some((id) => id === config.target) || !target) errors.push('请选择伐木、采金或采石科技作为目标。');
+  if (!isPayoffTargetId(config.target) || !target) errors.push('请选择支持的伐木、采金、采石或适用文明采集科技作为目标。');
   else if (!allowed.has(config.target)) errors.push(`${target.zh}在当前文明或时代不可用。`);
-  for (const id of config.known) if (!allowed.has(id)) errors.push(`已有科技 ID ${id} 在当前文明或时代不可用。`);
+  for (const id of config.known) {
+    if (allowed.has(id)) continue;
+    const knownTech = ctx.core.techById[id];
+    errors.push(knownTech ? `已有科技「${knownTech.zh}」在当前文明或时代不可用。` : `已有科技 ID ${id} 在当前文明或时代不可用。`);
+  }
   const checkPre = (id: number, label: string) => {
     const pre = ctx.core.techById[id]?.pre;
     if (pre && !known.has(pre)) errors.push(`${label}缺少前置：${ctx.core.techById[pre]?.zh ?? pre}。请在已有科技中明确勾选。`);
@@ -162,6 +283,7 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
     state: 'invalid',
     errors: unique(errors),
     warnings,
+    extraNotes: [],
     target,
     resources: [],
     known,
@@ -179,8 +301,9 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
   const isKnown = known.has(target.id);
   const afterKnown = new Set([...known, target.id]);
   const availableTechIds = litTreeIds(ctx.trees, config.civ, 't');
-  const before = gatherModel(config.age, config.civ, { techIds: known, availableTechIds, walkTiles: distance });
-  const after = gatherModel(config.age, config.civ, { techIds: afterKnown, availableTechIds, walkTiles: distance });
+  // Issue 1477：仅收益页显式开启文明采集独科，不改动 gatherModel() 默认口径（false）。
+  const before = gatherModel(config.age, config.civ, { techIds: known, availableTechIds, walkTiles: distance, includeCivEcoTechs: true });
+  const after = gatherModel(config.age, config.civ, { techIds: afterKnown, availableTechIds, walkTiles: distance, includeCivEcoTechs: true });
   const research = payoffResearch(config, target);
   warnings.push(...research.warnings, ...[...before.unsupported, ...after.unsupported].map((x) => `${x.label}：采集机制未完整计入。`));
   const special: Record<string, string> = {
@@ -213,11 +336,13 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
   const labourGainPerSecond = resources.reduce((n, r) => n + r.gainPerMinute / 60 / r.beforeRate, 0);
   const complete = warnings.length === 0;
   const balance = !isKnown && complete && labourGainPerSecond > 0 ? time + investment / labourGainPerSecond : null;
+  const state = free.has(target.id) ? 'free' : isKnown ? 'already' : 'ready';
   return {
     ...result,
-    state: free.has(target.id) ? 'free' : isKnown ? 'already' : 'ready',
+    state,
     errors: [],
     warnings: unique(warnings),
+    extraNotes: state === 'ready' ? civEcoExtraNotes(target.id) : [],
     resources,
     time,
     cost,

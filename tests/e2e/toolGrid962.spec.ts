@@ -120,7 +120,7 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
 
   await open(page, '/eco-payoff');
   await expect(page.locator('#eco-result [data-testid="eco-lead"]')).toBeVisible();
-  await expect(page.locator('.tool-foot')).toContainText('首版评估伐木、采金、采石的一次升级');
+  await expect(page.locator('.tool-foot')).toContainText('评估伐木、采金、采石通用科技及适用的文明采集独特科技的一次升级');
   await open(page, '/trade-income');
   const tradeInput = page.locator('.trade-income-card', { has: page.getByRole('heading', { name: '本局贸易条件', exact: true }) });
   await expect(tradeInput).toContainText('默认数字只是用户测量示例，不是游戏固定收益。');
