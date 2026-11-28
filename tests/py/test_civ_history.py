@@ -324,8 +324,7 @@ class CivHistoryTests(unittest.TestCase):
                 *[f'data/game/{name}.json' for name in ['civs', 'units', 'buildings', 'techs']],
                 'data/schemas/common.defs.json', 'data/schemas/content-civ-updates.json',
                 'scripts/civ_history_build.py', 'scripts/civ_history_validate.mjs', 'scripts/unit_history.py',
-                'scripts/content-schema.mjs', 'scripts/content-baseline.mjs',
-                'scripts/content-schema-catalog.mjs', 'src/content/schema/policy.mjs',
+                'scripts/schema-compiler.mjs', 'src/content/schema/policy.mjs',
             ]:
                 (root / relative).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / relative, root / relative)

@@ -1,43 +1,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
-import { _ } from 'ajv/dist/compile/codegen/index.js';
-import { publicFormats, constructionReferenceProblems } from '../src/content/schema/policy.mjs';
+import { join, relative, sep } from 'node:path';
+import { constructionReferenceProblems } from '../src/content/schema/policy.mjs';
 import { LEGACY_SOURCE_BASELINE } from './content-baseline.mjs';
 import { schemaFileFor } from './content-schema-catalog.mjs';
 import { FORMATIONS_FILE, FORMATION_CONTRACT_FILE, formationProblems } from './check-civ-formations.mjs';
+import { createSchemaCompiler, SCHEMA_DIRECTORY, SCHEMA_ID_BASE } from './schema-compiler.mjs';
 
-export const SCHEMA_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '../data/schemas');
-export const SCHEMA_ID_BASE = 'https://linhongcun.github.io/aoe2-analyzer/schema/';
-export { LEGACY_SOURCE_BASELINE, schemaFileFor };
-
-/** Synchronous validators never coerce, remove, default or otherwise mutate data. */
-export function createSchemaCompiler({ standalone = false, schemaFiles } = {}) {
-  const ajv = new Ajv2020({
-    strict: true,
-    allowUnionTypes: true,
-    inlineRefs: false,
-    allErrors: !standalone,
-    coerceTypes: false,
-    removeAdditional: false,
-    useDefaults: false,
-    ...(standalone ? { code: { source: true, esm: true, lines: true, formats: _`publicFormats` } } : {}),
-  });
-  for (const [name, format] of Object.entries(publicFormats)) ajv.addFormat(name, format);
-  const files =
-    schemaFiles ??
-    readdirSync(SCHEMA_DIRECTORY)
-      .filter((file) => file.endsWith('.json'))
-      .sort();
-  for (const file of files) {
-    const schema = JSON.parse(readFileSync(join(SCHEMA_DIRECTORY, file), 'utf8'));
-    if (schema.$async) throw new Error(`Async JSON schema is not supported: ${file}`);
-    ajv.addSchema(schema);
-  }
-  return ajv;
-}
+export { createSchemaCompiler, LEGACY_SOURCE_BASELINE, SCHEMA_DIRECTORY, SCHEMA_ID_BASE, schemaFileFor };
 
 let compiler;
 const fingerprint = (value) =>
