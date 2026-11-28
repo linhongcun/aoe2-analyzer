@@ -21,6 +21,8 @@ import {
   EXCLUDED_MIL_UNIT_IDS,
   NON_COMBAT_BONUS_CLASSES,
 } from '../../src/domain/civEvaluationMilitary';
+import { buildMilitaryGaps } from '../../src/domain/civEvaluationMilitaryEvidence';
+import { AXIS_BONUS_RE } from '../../src/domain/civEvaluationPool';
 import {
   DEF_TECH_IDS,
   evaluateDefenseAxis,
@@ -32,19 +34,28 @@ import {
   WARRIOR_PRIEST_ID,
 } from '../../src/domain/civEvaluationSystems';
 import {
+  ALL_LAND_SLICES,
   DEFAULT_LAND_SLICE,
   evalClamp,
   evalQuantile,
   evalRankPercentile,
   evalRound1,
   LAND_AXES,
+  landSliceKey,
   type CivEvaluationData,
+  type LandEvalSliceKey,
 } from '../../src/domain/civEvaluationTypes';
 import { CUMAN_MERCENARY_KIPCHAK_ID } from '../../src/domain/gameIds';
 import { makeSimContext } from '../../src/domain/simulator';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
 import { CompareEvaluation, CompareEvaluationBoard } from '../../src/features/compare/components/CompareEvaluation';
-import { buildCivEvaluation, DEFAULT_CIV_EVALUATION_DEST, formatCivEvaluationJson, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
+import {
+  buildCivEvaluation,
+  civEvaluationDestForSlice,
+  DEFAULT_CIV_EVALUATION_DEST,
+  formatCivEvaluationJson,
+  loadCivEvalContext,
+} from '../../scripts/civ_evaluation_lib';
 
 const ctx = loadCivEvalContext();
 const evaluated = evaluateCivs(ctx, DEFAULT_LAND_SLICE);
@@ -280,5 +291,165 @@ describe('Issue 1563: 懒加载数据校验、并发防驱逐与失败重试 UI'
       view = create(h(MemoryRouter, null, h(CompareEvaluationBoard, { a, b, data: pinned })));
     });
     expect(view!.root.findByProps({ id: 'ctab' })).toBeDefined();
+  });
+});
+
+describe('Issue 1627: 全 7 维陆战加成正则清洗与军事短板官方译名去重（56 国 × 6 切片）', () => {
+  const allLandPinned = Object.fromEntries(
+    ALL_LAND_SLICES.map((s) => [landSliceKey(s.age, s.goldState), JSON.parse(readFileSync(civEvaluationDestForSlice(s), 'utf8')) as CivEvaluationData]),
+  ) as Record<LandEvalSliceKey, CivEvaluationData>;
+
+  it('防御轴精准命中 14 条真实防御加成（含拜占庭/法兰克/撒克逊保底），0 时代词污染、0 非防御串轴；僧侣轴精准命中 8 条', () => {
+    const expectedDefenseBonuses = [
+      'Britons: 从城堡时代开始，城镇中心的木材费用 -50%',
+      'Bulgarians: 在城堡时代可建造营垒',
+      'Bulgarians: 城镇中心石料费用 -50%',
+      'Byzantines: 建筑在黑暗/封建/城堡/帝王时代的生命值 +10/20/30/40%',
+      'Chinese: 城镇中心的视野 +7，提供的人口空间 +15',
+      'Cumans: 在封建时代可额外建造一座城镇中心',
+      'Franks: 城堡在城堡/帝王时代的费用 -15/25%',
+      'Jurchens: 攻城和防御工事升级木材费用 -75%，研究速度 +100%',
+      'Koreans: 弓兵护甲和塔升级免费 (升级炮塔需要化学)',
+      'Persians: 城镇中心和码头的生命值 +100%，在黑暗/封建/城堡/帝王时代的工作速度 +5/10/15/20%',
+      'Saxons: 塔和城堡从城堡时代开始，发射的基础箭矢 +100%',
+      'Sicilians: 在黑暗时代可建造城楼，替换瞭望塔系',
+      'Sicilians: 防御工事建造速度 +50%，城镇中心建造速度 +100%',
+      'Teutons: 城镇中心驻扎容量 +10；塔驻扎容量 +5',
+    ];
+    const expectedMonkCivBonuses = [
+      'Armenians: 建造首座强化教堂可免费获得一件圣物',
+      'Aztecs: 研究一项修道院科技后僧侣的生命值 +5',
+      'Bengalis: 僧侣近战护甲 +3/远程护甲 +3',
+      'Burmese: 修道院科技费用 -50%',
+      'Lithuanians: 每驻守一件圣物，骑士系和烈堤司的攻击力 +1 (最高 +4)',
+      'Muisca: 僧侣信仰的恢复速度 +50%',
+      'Slavs: 僧侣移动速度 +20%',
+      'Teutons: 僧侣治疗范围 +100%',
+    ];
+    const civBonSetByEn = new Map(ctx.civs.map((c) => [c.en, new Set(c.bon)]));
+
+    for (const [sliceKey, slice] of Object.entries(allLandPinned)) {
+      const defHits: string[] = [];
+      const monkHits: string[] = [];
+      for (const [civEn, entry] of Object.entries(slice.civs)) {
+        for (const b of entry.axes.defense.bonuses.slice(1)) defHits.push(`${civEn}: ${b}`);
+        const bonSet = civBonSetByEn.get(civEn)!;
+        for (const b of entry.axes.monk.bonuses) {
+          if (bonSet.has(b)) monkHits.push(`${civEn}: ${b}`);
+        }
+        // 明确排除孟加拉象兵抗招降与穆伊斯卡聚落治疗
+        expect(entry.axes.monk.bonuses.join(' '), `${sliceKey} ${civEn}`).not.toMatch(/抵抗招降|聚落成本/);
+      }
+      expect(defHits.sort(), `${sliceKey} defense`).toEqual(expectedDefenseBonuses);
+      if (slice.meta.slice.age >= 3 && slice.meta.slice.goldState === 'full') {
+        expect(monkHits.sort(), `${sliceKey} monk`).toEqual(expectedMonkCivBonuses);
+      }
+    }
+    // 典型时代词污染与非防御串轴文明不再出现误匹配
+    for (const cleanCiv of [
+      'Japanese',
+      'Vikings',
+      'Hindustanis',
+      'Bohemians',
+      'Georgians',
+      'Gurjaras',
+      'Bengalis',
+      'Huns',
+      'Khmer',
+      'Lithuanians',
+      'Tatars',
+      'Vietnamese',
+      'Mapuche',
+      'Armenians',
+    ]) {
+      expect(allLandPinned.a4_full.civs[cleanCiv]!.axes.defense.bonuses, cleanCiv).toHaveLength(1);
+    }
+  });
+
+  it('陆战军事 4 轴 AXIS_BONUS_RE 清除全部 9 处跨轴误匹配，罗马蝎式弩归位攻城轴且骑兵轴保持零污染', () => {
+    const hitsByAxis = { cavalry: 0, ranged: 0, infantry: 0, siege: 0 };
+    for (const c of ctx.civs) {
+      for (const line of c.bon) {
+        if (AXIS_BONUS_RE.cavalry.test(line)) hitsByAxis.cavalry++;
+        if (AXIS_BONUS_RE.ranged.test(line)) hitsByAxis.ranged++;
+        if (AXIS_BONUS_RE.infantry.test(line)) hitsByAxis.infantry++;
+        if (AXIS_BONUS_RE.siege.test(line)) hitsByAxis.siege++;
+      }
+    }
+    expect(hitsByAxis).toEqual({ cavalry: 23, ranged: 27, infantry: 25, siege: 12 });
+
+    // 校验 9 处跨轴剔除与罗马蝎式弩归位（全 6 切片一致）
+    for (const [sliceKey, slice] of Object.entries(allLandPinned)) {
+      expect(slice.civs.Armenians!.axes.ranged.bonuses.join(' '), sliceKey).not.toContain('德罗蒙战舰');
+      expect(slice.civs.Saxons!.axes.ranged.bonuses.join(' '), sliceKey).not.toContain('塔和城堡');
+      expect(slice.civs.Teutons!.axes.ranged.bonuses.join(' '), sliceKey).not.toContain('近射孔');
+      expect(slice.civs.Romans!.axes.ranged.bonuses.join(' '), sliceKey).not.toContain('蝎式弩');
+      expect(slice.civs.Bengalis!.axes.ranged.bonuses.join(' '), sliceKey).not.toContain('骑兵对掷矛手');
+      expect(slice.civs.Incas!.axes.infantry.bonuses.join(' '), sliceKey).not.toContain('村民产生影响');
+      expect(slice.civs.Mapuche!.axes.siege.bonuses.join(' '), sliceKey).not.toContain('投石手');
+      expect(slice.civs.Saxons!.axes.siege.bonuses.join(' '), sliceKey).not.toContain('大型投石战舰');
+      expect(slice.civs.Varangians!.axes.siege.bonuses.join(' '), sliceKey).not.toContain('大型投石战舰');
+    }
+    expect(allLandPinned.a4_full.civs.Romans!.axes.siege.bonuses).toContain('蝎式弩黄金费用 -50%');
+    expect(allLandPinned.a3_full.civs.Romans!.axes.siege.bonuses).toContain('蝎式弩黄金费用 -50%');
+  });
+
+  it('军事短板经 core.techById/unitById 动态生成：0 旧铁匠铺译名、0 缺轻骑兵、0 重复短板且单科技 100% 匹配 techs.json', () => {
+    const deprecatedAliases = new Set(['缺骑兵板甲', '缺步兵板甲', '缺弓兵环甲', '缺弓兵皮甲', '缺轻骑兵', '缺轻骑兵/翼骑兵']);
+    const officialTechZh = new Set(CORE.techs.map((t) => t.zh));
+    const officialUnitZh = new Set(CORE.units.map((u) => u.zh));
+    const allowedCompositeOrReason = new Set([
+      '缺轻型骑兵/翼骑兵',
+      '缺重装骑士线',
+      '缺重骑线',
+      '缺长枪兵、长戟兵',
+      '缺冲车/攻城象线',
+      '缺投石车/火箭推车线',
+      '本文明无可用骑兵支线',
+      '本文明无可用本维支线',
+      '轻型骑兵缺血统（未达常规满科技血统线）',
+    ]);
+
+    for (const [sliceKey, slice] of Object.entries(allLandPinned)) {
+      for (const [civEn, entry] of Object.entries(slice.civs)) {
+        for (const ax of ['cavalry', 'ranged', 'infantry', 'siege', 'defense', 'economy'] as const) {
+          const gaps = entry.axes[ax].gaps;
+          expect(new Set(gaps).size, `${sliceKey} ${civEn}.${ax} dup`).toBe(gaps.length);
+          for (const g of gaps) {
+            expect(deprecatedAliases.has(g), `${sliceKey} ${civEn}.${ax} deprecated ${g}`).toBe(false);
+          }
+        }
+        for (const ax of ['cavalry', 'ranged', 'infantry', 'siege'] as const) {
+          for (const g of entry.axes[ax].gaps) {
+            if (allowedCompositeOrReason.has(g)) continue;
+            expect(g.startsWith('缺'), `${sliceKey} ${civEn}.${ax} ${g}`).toBe(true);
+            const stem = g.slice(1);
+            expect(officialTechZh.has(stem) || officialUnitZh.has(stem), `${sliceKey} ${civEn}.${ax} official ${g}`).toBe(true);
+          }
+        }
+      }
+    }
+
+    // 代表文明精确防回归：原 39 处冲突去重与 u546 官方名轻型骑兵对齐
+    expect(allLandPinned.a4_none.civs.Goths!.axes.infantry.gaps).toEqual(['缺步兵钢甲', '缺纵火']);
+    expect(allLandPinned.a4_none.civs.Poles!.axes.cavalry.gaps).toEqual(['缺骑兵钢甲']);
+    expect(allLandPinned.a4_none.civs.Burmese!.axes.ranged.gaps).toEqual(['缺射手锁甲', '缺射手皮甲', '缺扳指']);
+    expect(allLandPinned.a4_none.civs.Muisca!.axes.ranged.gaps).toEqual(['缺射手锁甲']);
+    expect(allLandPinned.a3_none.civs.Burmese!.axes.ranged.gaps).toEqual(['缺射手皮甲', '缺扳指']);
+    expect(allLandPinned.a4_full.civs.Teutons!.axes.cavalry.gaps).toContain('缺轻型骑兵/翼骑兵');
+    expect(allLandPinned.a3_full.civs.Teutons!.axes.cavalry.gaps).toContain('缺轻型骑兵');
+    expect(allLandPinned.a4_full.civs.Mapuche!.axes.cavalry.gaps).toContain('缺轻型骑兵/翼骑兵');
+    expect(allLandPinned.a3_full.civs.Mapuche!.axes.cavalry.gaps).toContain('缺轻型骑兵');
+
+    // 直接调用 buildMilitaryGaps 验证动态读取 core.techById / core.unitById（零硬编码）
+    const directCav = buildMilitaryGaps('cavalry', 4, 'none', new Map(), {}, [], false, CORE);
+    expect(directCav).toEqual([
+      `缺${CORE.unitById[546]!.zh}/${CORE.unitById[441]!.zh}`,
+      `缺${CORE.techById[435]!.zh}`,
+      `缺${CORE.techById[80]!.zh}`,
+      `缺${CORE.techById[75]!.zh}`,
+    ]);
+    const directRng = buildMilitaryGaps('ranged', 3, 'none', new Map(), {}, [], false, CORE);
+    expect(directRng).toEqual([`缺${CORE.unitById[6]!.zh}`, `缺${CORE.techById[200]!.zh}`, `缺${CORE.techById[212]!.zh}`]);
   });
 });

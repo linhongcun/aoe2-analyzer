@@ -28,7 +28,8 @@ export const RELIGIOUS_UNIT_IDS: ReadonlySet<number> = new Set([MONK_ID, MISSION
 /** 10 differentiated monastery techs (excludes Devotion 46 shared by all 56 civs). */
 export const MONK_DIFF_TECH_IDS: readonly number[] = [231, 252, 316, 319, 439, 441, 45, 230, 233, 438];
 const RELIGIOUS_UT_IDS = new Set([28, 492, 756, 1491, 21, 785, 834]);
-const MONK_BON_RE = /僧侣|圣物|修道院|传教士|祭司|招降|治疗/;
+/** Issue 1627: Excludes conversion-resistance lines and non-monk building healing while keeping monk healing. */
+const MONK_BON_RE = /僧侣|圣物|修道院|传教士|祭司|(?<!抵抗|抗|被)招降/;
 
 export function evaluateMonkAxis(
   ctx: CivEvalContext,
