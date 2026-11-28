@@ -4,16 +4,23 @@
  * 2. 引擎层：整槽向下取整容差 1e-5 消除全库 float32 负偏、无假阳性，并同步守护旧版村民驻军引擎。
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadCore, loadTrees } from '../../src/data';
+import { civs, loadCore, loadTrees } from '../../src/data';
 import { calculateGarrison, GARRISON_DATA } from '../../src/domain/garrison';
 import {
   calculateGeneralGarrison,
   explainGeneralGarrison,
   GENERAL_GARRISON_DATA,
+  getFreeGarrisonTechs,
+  getGarrisonBuildingAge,
+  getGarrisonBuildings,
+  getGarrisonCandidates,
+  getGarrisonTechs,
   type GeneralGarrisonConfig,
   type GeneralGarrisonContext,
+  type GeneralGarrisonData,
   type GeneralGarrisonRow,
 } from '../../src/domain/garrisonGeneral';
+import { GARRISON_TECH_DATA } from '../../src/domain/garrisonTechs';
 import { unitGarrisonSummary } from '../../src/features/units/garrisonSummary';
 
 let ctx: GeneralGarrisonContext;
@@ -140,4 +147,55 @@ describe('Issue 1593: 驻军互抵乘数消除与 1e-5 整槽容差精度回归'
       expect(res.totalArrows).toBe(expected);
     }
   });
+
+  it('全库 56 文明 × 20 宿主 × 4 时代：保留扳指 437 的全部组合必改非互抵单位火力，8 个互抵单位零漂移', () => {
+    const cancelled8 = new Set([6, 7, 185, 1010, 1012, 1155, 2562, 2564]);
+    const hosts = getGarrisonBuildings(ctx);
+    let checked = 0;
+    let kept437 = 0;
+    let free437 = 0;
+    for (const civ of civs.map((c) => c.en)) {
+      for (const b of hosts) {
+        if (!b.civs.includes(civ)) continue;
+        const minAge = getGarrisonBuildingAge(b, civ, ctx.trees);
+        for (let age = minAge; age <= 4; age++) {
+          checked++;
+          const base = cfg(civ, age, [], []);
+          if (!getGarrisonTechs(ctx, b, base).some((t) => t.id === 437)) continue;
+          kept437++;
+          const isFree = getFreeGarrisonTechs(ctx, b, base).includes(437);
+          if (isFree) free437++;
+          const withoutData: GeneralGarrisonData = isFree
+            ? {
+                ...GENERAL_GARRISON_DATA,
+                unitUpgradeTechs: GARRISON_TECH_DATA.unitUpgradeTechs,
+                civs: {
+                  ...GENERAL_GARRISON_DATA.civs,
+                  [civ]: { ...GENERAL_GARRISON_DATA.civs[civ]!, free: GENERAL_GARRISON_DATA.civs[civ]!.free.filter((id) => id !== 437) },
+                },
+              }
+            : GENERAL_GARRISON_DATA;
+          const rowsAll = getGarrisonCandidates(ctx, b, base).map((u) => ({
+            unitId: u.id,
+            count: '0',
+            entry: (u.canDeposit ? 'deposit' : u.canEnter ? 'enter' : 'created') as 'enter' | 'created' | 'deposit',
+          }));
+          let realDiffs = 0;
+          for (let i = 0; i < rowsAll.length; i += 32) {
+            const chunk = rowsAll.slice(i, i + 32);
+            const r0 = calculateGeneralGarrison(ctx, b, cfg(civ, age, [], chunk), withoutData);
+            const r1 = calculateGeneralGarrison(ctx, b, cfg(civ, age, isFree ? [] : [437], chunk));
+            for (let j = 0; j < chunk.length; j++) {
+              const uid = chunk[j]!.unitId;
+              const diff = !Object.is(r0.rows[j]!.powerEach, r1.rows[j]!.powerEach);
+              if (cancelled8.has(uid)) expect(diff, `${civ}/${b.id}/a${age}/u${uid} cancelled unit drifted`).toBe(false);
+              else if (diff) realDiffs++;
+            }
+          }
+          expect(realDiffs, `${civ}/${b.id}/a${age} kept no-op 437`).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect([checked, kept437, free437]).toEqual([2265, 307, 9]);
+  }, 30_000);
 });

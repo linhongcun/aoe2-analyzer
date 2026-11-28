@@ -445,4 +445,17 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     constCapData.techs = Object.fromEntries(capIds.map((id) => [id, mkRule(id, [{ unit: 109, stat: 'capacity', op: 'set', value: 15 }])]));
     expect(techIds(109, 'Britons', 4, constCapData)).toEqual([]);
   });
+
+  it('Issue 1593 契约守卫：宿主仅含 8 个扳指互抵单位时严格过滤手选与免费 437（注回旧互抵乘数复现误留）', () => {
+    const cancelledOnlyData = structuredClone({ ...GENERAL_GARRISON_DATA, unitUpgradeTechs: GARRISON_TECH_DATA.unitUpgradeTechs });
+    cancelledOnlyData.rosterIds = [6, 7, 185, 1010, 1012, 1155, 2562, 2564];
+    expect(techIds(109, 'Vietnamese', 4, cancelledOnlyData)).not.toContain(437);
+    expect(techIds(109, 'Tatars', 4, cancelledOnlyData)).not.toContain(437);
+    cancelledOnlyData.techs[437]!.effects.push(
+      { unit: 6, stat: 'reload', op: 'mul', value: 0.8500000238418579 },
+      { unit: 6, stat: 'reload', op: 'mul', value: 1.1764706373214722 },
+    );
+    expect(techIds(109, 'Vietnamese', 4, cancelledOnlyData)).toContain(437);
+    expect(techIds(109, 'Tatars', 4, cancelledOnlyData)).toContain(437);
+  });
 });

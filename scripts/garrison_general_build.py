@@ -107,7 +107,13 @@ CANCEL_MUL_EPS = 1e-4
 
 
 def _prune_cancelling_muls(effects):
-    """Issue 1593: drop contiguous multi-op mul runs on the same (unit, stat) whose product cancels to ~1."""
+    """Issue 1593: within a single rule, drop contiguous pure-mul runs (>=2 ops)
+    on the same (unit, stat) whose product cancels to ~1 (|prod - 1| < 1e-4).
+
+    Scope: operates strictly inside one decoded rule's effects list—never merges
+    across separate rules, never spans across interleaved set/add operations on
+    the same (unit, stat), and leaves single mul ops or non-1 products intact.
+    """
     by_key = {}
     for idx, effect in enumerate(effects):
         by_key.setdefault((effect['unit'], effect['stat']), []).append(idx)
