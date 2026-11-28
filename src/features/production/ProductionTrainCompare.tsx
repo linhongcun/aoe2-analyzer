@@ -11,6 +11,7 @@ import { commitUrl } from '../../shared/utils/dataInfo';
 import { encodeTrainCompare, TRAIN_COMPARE_UNITS, type TrainCompareConfig } from './trainCompareCodec';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { availableTrainingCivs, compareTraining } from './trainCompareModel';
+import { AppliedText } from './AppliedText';
 import { CompareNumberText } from './CompareNumberText';
 
 const num = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
@@ -222,7 +223,10 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                           <td colSpan={4} className="train-compare-details-cell">
                             <details>
                               <summary>来源与限制：{civByEn(row.civ)?.zh ?? row.civ}</summary>
-                              <p>已计入训练/费用：{row.line.applied.join('；') || '固定单位基础训练时间与费用，无额外已计入项。'}</p>
+                              <p>
+                                已计入训练/费用：
+                                {row.line.applied.length > 0 ? <AppliedText items={row.line.applied} /> : '固定单位基础训练时间与费用，无额外已计入项。'}
+                              </p>
                               <p>
                                 城堡时代，所选形态已解锁；<span className="num nw">1 座马厩</span>，本时代可用生产相关科技已研究。
                               </p>

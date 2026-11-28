@@ -3,6 +3,7 @@ import { civs, loadCore, loadTrees } from '../../src/data';
 import ecoRaw from '../../data/game/eco.json';
 import { litTreeIds } from '../../src/domain/availabilityAge';
 import { DAT, type DatFx } from '../../src/domain/datEffects';
+import { formatProductionNumber } from '../../src/domain/formatTime';
 import { gatherModel } from '../../src/domain/realCost';
 import { defaultTeamPlan, teamPlanErrors } from '../../src/domain/teamPlan';
 import { compareTraining } from '../../src/features/production/trainCompareModel';
@@ -14,8 +15,10 @@ import {
   productionBuildings,
   productionTechAge,
   productionTechs,
+  productionUnits,
   toggleProductionTech,
   DEFAULT_PRODUCTION,
+  PRODUCTION_LIMIT,
   type ProductionConfig,
   type ProductionContext,
 } from '../../src/domain/production';
@@ -399,6 +402,56 @@ describe('Issue 1473 持续生产亚美尼亚骡车科技与波希米亚前置�
       const res = run({ civ: 'Bohemians', age, techs: [], rows: [{ unit: 83, building: 109, count: '1' }] });
       expect(res.errors).toEqual([]);
       expect(res.warnings.some((w) => w.includes('村民移速 +15%'))).toBe(false);
+    }
+  });
+});
+
+describe('Issue 1531 持续生产非团队训练与建筑速度标签中文化与防泄漏', () => {
+  it('全站 56 文明 × 4 时代 × 2 科技态 × 全部可生产（单位×建筑）无拉丁字母或 .dat 英文内部名', () => {
+    let scannedLines = 0;
+    for (const { en: civ } of civs) {
+      for (const age of [1, 2, 3, 4] as const) {
+        for (const allTechs of [false, true]) {
+          const base = plan({ civ, age, techs: allTechs ? productionTechs(ctx, { civ, age }).map((t) => t.id) : [], rows: [] });
+          const pairs = productionUnits(ctx, base).flatMap((u) => productionBuildings(ctx, base, u).map((building) => ({ unit: u.id, building, count: '1' })));
+          for (let i = 0; i < pairs.length; i += PRODUCTION_LIMIT) {
+            const res = calculateProduction(ctx, { ...base, rows: pairs.slice(i, i + PRODUCTION_LIMIT) });
+            expect(res.errors, `${civ}/${age}/${allTechs}`).toEqual([]);
+            for (const w of res.warnings) expect(w, `${civ}/${age} warning`).not.toMatch(/[A-Za-z]/);
+            for (const line of res.lines) {
+              scannedLines++;
+              for (const s of [...line.applied, ...line.rowWarnings]) expect(s, `${civ}/${age}/${line.unit.id}@${line.building}`).not.toMatch(/[A-Za-z]/);
+            }
+          }
+        }
+      }
+    }
+    expect(scannedLines).toBeGreaterThan(10000);
+  });
+
+  it('三国代表算例精确文案与数值零漂移（契丹/阿兹特克/波斯全 4 时代 TC 与船坞）', () => {
+    const khitans = calculateProduction(ctx, decodeProduction('?civ=Khitans&age=4&techs=315&walk=3&farm=1&rows=441:101:2,6:87:2,358:12:2').config);
+    expect([khitans.errors, khitans.total, khitans.lines.map((l) => formatProductionNumber(l.seconds))]).toEqual([[], 64, ['19.61', '14.38', '14.38']]);
+    for (const line of khitans.lines) expect(line.applied).toEqual(['掷矛手、长矛兵和斥候骑兵系训练和升级速度 +15%', '征招']);
+
+    const aztecs = calculateProduction(ctx, decodeProduction('?civ=Aztecs&age=4&techs=315&walk=3&farm=1&rows=567:12:2').config);
+    expect([aztecs.errors, aztecs.total, formatProductionNumber(aztecs.lines[0]!.seconds)]).toEqual([[], 26, '13.73']);
+    expect(aztecs.lines[0]!.applied).toEqual(['军事单位训练速度 +15%', '征招']);
+
+    for (const [age, ageZh, pct, dockUnit] of [
+      [1, '黑暗时代', '+5%', 13],
+      [2, '封建时代', '+10%', 539],
+      [3, '城堡时代', '+15%', 539],
+      [4, '帝王时代', '+20%', 539],
+    ] as const) {
+      const tc = run({ civ: 'Persians', age, rows: [{ unit: 83, building: 109, count: '2' }] });
+      const dock = run({ civ: 'Persians', age, rows: [{ unit: dockUnit, building: 45, count: '1' }] });
+      expect(tc.lines[0]!.applied).toEqual([`城镇中心工作速度 ${pct}（${ageZh}）`]);
+      expect(dock.lines[0]!.applied).toEqual([`船坞工作速度 ${pct}（${ageZh}）`]);
+      if (age === 4) {
+        expect([formatProductionNumber(tc.lines[0]!.seconds), tc.total]).toEqual(['20.83', 11]);
+        expect([formatProductionNumber(dock.lines[0]!.seconds), dock.total]).toEqual(['37.5', 11]);
+      }
     }
   });
 });
