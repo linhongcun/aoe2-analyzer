@@ -141,15 +141,15 @@ export function buildNavalCombatBonusesAndUnmodeled(
       if (st['t910'] === 1 && t910 && militaryTechAge(civ.en, 910, t910.age) <= age && !hasKeyword('燃烧弹')) {
         addUnm(`${name}：燃烧弹（爆炸与附加火焰效果，未折算入单标量）`);
       }
-      const t1080 = ctx.core.techById[1080];
-      if (st['t1080'] === 1 && t1080 && t1080.civs.includes(civ.en) && militaryTechAge(civ.en, 1080, t1080.age) <= age && !hasKeyword('赤壁战术')) {
-        addUnm(`${name}：赤壁战术（喷火船附加持续燃烧伤害，未折算入单标量）`);
-      }
     }
     if (axis === 'demo') {
       const t922 = ctx.core.techById[922];
       if (st['t922'] === 1 && t922 && t922.civs.includes(civ.en) && militaryTechAge(civ.en, 922, t922.age) <= age && !hasKeyword('奇里乞亚舰队')) {
         addUnm(`${name}：奇里乞亚舰队（爆破船爆炸半径 +20%，未折算入单标量）`);
+      }
+      const t1080 = ctx.core.techById[1080];
+      if (st['t1080'] === 1 && t1080 && t1080.civs.includes(civ.en) && militaryTechAge(civ.en, 1080, t1080.age) <= age && !hasKeyword('赤壁战术')) {
+        addUnm(`${name}：赤壁战术（爆破船对船只和建筑造成火焰伤害，未折算入单标量）`);
       }
     }
     if (axis === 'siege_ship') {

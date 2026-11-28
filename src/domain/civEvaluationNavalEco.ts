@@ -185,9 +185,11 @@ export function evaluateNavalWaterEcoAxis(
 
     const fishRow = fishRowByCiv.get(c.en);
     if (fishRow) {
-      if (fishRow.totalCost < 74.5) {
-        const dropPct = Math.round((1 - fishRow.totalCost / 75) * 100);
-        pA += Math.min(0.75, (1 - fishRow.totalCost / 75) * 4.5);
+      const expectedFishWood = (age === 4 && st['t373'] === 1 ? 0.8 : 1) * (uFish13.cost.Wood ?? 75);
+      if (fishRow.totalCost < expectedFishWood - 0.5) {
+        const civDrop = 1 - fishRow.totalCost / expectedFishWood;
+        const dropPct = Math.round(civDrop * 100);
+        pA += Math.min(0.75, civDrop * 4.5);
         addF(`渔船造价 -${dropPct}%（${fmtTrim(fishRow.totalCost)} 木）`);
       }
       if (fishRow.hp > uFish13.hp * 1.05) {
@@ -304,9 +306,11 @@ export function evaluateNavalWaterEcoAxis(
       addF(`免费海战科技：${freeNavalIds.map((id) => ctx.core.techById[id]?.zh ?? String(id)).join('、')}`);
     }
 
-    // Army research tech cost discounts across age-gated naval pool + 376
+    // Army research tech cost discounts across age-gated naval pool + 376 (excluding Pillar A fishing tech discounts)
     const arPool = age === 4 ? [...poolTechs, 376] : [...poolTechs];
-    const arDiscounted = arPool.filter((tid) => !freeNavalIds.includes(tid) && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99);
+    const arDiscounted = arPool.filter(
+      (tid) => !freeNavalIds.includes(tid) && !fishTechDiscounts.includes(tid) && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99,
+    );
     if (arDiscounted.length > 0) {
       pB += Math.min(1.05, 0.22 + arDiscounted.length * 0.08);
       addF(`海战/码头相关科技费用折价（${arDiscounted.length} 项）`);

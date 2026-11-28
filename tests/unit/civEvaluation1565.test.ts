@@ -27,6 +27,7 @@ import {
   NAVAL_REGIONAL_UNIT_IDS,
   NAVAL_UNIQUE_UNIT_IDS,
   navalUnitDisplayName,
+  type NavalPoolAuditResult,
 } from '../../src/domain/civEvaluationNavalPool';
 import {
   ALL_NAVAL_SLICES,
@@ -60,7 +61,8 @@ const pinnedNaval = Object.fromEntries(
 
 describe('Issue 1565: 28 项船坞单位池审计与 DE 188329 海战红线全集', () => {
   it('28 项船坞单位 0 重复/0 遗漏，全 25 战船耗金，同名楼船 1948 vs 1750 按 ID 严格隔离', () => {
-    expect(auditNavalUnitPool(CORE)).toEqual({
+    const poolAudit: NavalPoolAuditResult = auditNavalUnitPool(CORE);
+    expect(poolAudit).toEqual({
       dockTotal: 28,
       combatAssignedCount: 25,
       ecoShipCount: 3,
@@ -189,10 +191,20 @@ describe('Issue 1565: 28 项船坞单位池审计与 DE 188329 海战红线全�
     expect(a4.civs.Mayans!.axes.water_eco.unmodeled.join(' ')).toContain('不作单边扣分');
 
     expect(a4.civs.Turks!.axes.fire.unmodeled.join(' ')).toContain('燃烧弹');
-    expect(a4.civs.Wu!.axes.fire.unmodeled.join(' ')).toContain('赤壁战术');
+    expect(a3.civs.Wu!.axes.demo.unmodeled.join(' ')).toContain('赤壁战术');
+    expect(a4.civs.Wu!.axes.demo.unmodeled.join(' ')).toContain('赤壁战术');
+    expect(a3.civs.Wu!.axes.fire.unmodeled.join(' ')).not.toContain('赤壁战术');
+    expect(a4.civs.Wu!.axes.fire.unmodeled.join(' ')).not.toContain('赤壁战术');
     expect(a4.civs.Spanish!.axes.siege_ship.unmodeled.join(' ')).toContain('炮舰攻击移动目标的准确度提高');
     expect(a4.civs.Byzantines!.axes.siege_ship.unmodeled.filter((s) => s.includes('希腊之火'))).toHaveLength(1);
     expect(a4.civs.Armenians!.axes.demo.unmodeled.join(' ')).toContain('奇里乞亚舰队');
+
+    expect(a4.civs.Incas!.axes.water_eco.factors.join(' ')).not.toContain('渔船造价');
+    expect(a4.civs.Mayans!.axes.water_eco.factors.join(' ')).not.toContain('渔船造价');
+    expect(a2.civs.Italians!.axes.water_eco.factors.join(' ')).toContain('渔船造价 -15%');
+    expect(a3.civs.Italians!.axes.water_eco.factors.join(' ')).toContain('渔船造价 -15%');
+    expect(a4.civs.Italians!.axes.water_eco.factors.join(' ')).toContain('渔船造价 -15%');
+    expect(a2.civs.Italians!.axes.water_eco.factors.join(' ')).not.toContain('海战/码头相关科技费用折价');
 
     const forbiddenPlayerText = /[→←↑↓]|[\u{1F300}-\u{1FAFF}]|civ_evaluation|unit:\d|class:\d|res:\d/u;
     for (const key of NAVAL_SLICE_KEYS) {

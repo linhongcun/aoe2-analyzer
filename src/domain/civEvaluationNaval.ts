@@ -4,10 +4,9 @@
  * Composes naval combat (5 axes) and water economy / dock defense (1 axis) with zero React/UI
  * imports and zero direct core JSON imports (all data injected via CivEvalContext).
  */
-import { buildNavalRubric, buildNavalSliceSummary } from './civEvaluationMeta';
+import { buildNavalRubric } from './civEvaluationMeta';
 import { evaluateNavalCombatAxes } from './civEvaluationNavalCombat';
 import { evaluateNavalWaterEcoAxis } from './civEvaluationNavalEco';
-import { auditNavalUnitPool } from './civEvaluationNavalPool';
 import {
   NAVAL_AXES,
   type CivEvalContext,
@@ -19,8 +18,6 @@ import {
   type UnitRankCache,
 } from './civEvaluationTypes';
 import { makeSimContext } from './simulator';
-
-export { auditNavalUnitPool, buildNavalRubric, buildNavalSliceSummary };
 
 /** Returns top-N naval axes for a civilization (stable tie-break by fixed 6-axis order). */
 export function topNavalAxes(
