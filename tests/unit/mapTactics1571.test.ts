@@ -1,0 +1,368 @@
+// Issue 1571：地图战术库 Schema、DE 188329 科技树双向校验、单源派生、URL 编解码与懒加载单测
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import mapCatalog from '../../data/game/mapCatalog.json';
+import treesRaw from '../../data/game/trees.json';
+import mapTacticsRaw from '../../data/content/map-tactics.json';
+import { validateDocument } from '../../scripts/content-schema.mjs';
+import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
+import { civs } from '../../src/data';
+import { buildOrders } from '../../src/data/buildOrders';
+import { CORE } from '../../src/data/core';
+import { loadMapTactics, resetMapTacticsCache } from '../../src/data/mapTactics';
+import { hasMapTactics } from '../../src/data/mapTacticsIndex';
+import { civStatus } from '../../src/domain/civStatus';
+import {
+  DEFAULT_MAP_TACTICS_FILTERS,
+  MAP_TACTIC_AGES,
+  MAP_TACTIC_CATEGORIES,
+  MAP_TACTIC_SOURCE_KINDS,
+  MAP_TACTIC_TIERS,
+  assertMapTacticsIntegrity,
+  decodeMapTacticsQuery,
+  deriveRelatedTricks,
+  encodeMapTacticsQuery,
+  filterMapTactics,
+  resolveJumpFilters,
+  type MapTacticsCatalog,
+} from '../../src/domain/mapTactics';
+import { decodeSiege } from '../../src/domain/siege';
+import type { Trees } from '../../src/domain/types';
+import Maps from '../../src/features/maps/Maps';
+import { PAGES } from '../../src/shared/nav/pageRegistry';
+
+const catalog = mapTacticsRaw as unknown as MapTacticsCatalog;
+const trees = treesRaw as unknown as Trees;
+const arena = catalog.maps.arena!;
+const validMapIds = new Set(mapCatalog.maps.map((m) => m.id));
+const validCivNames = new Set(civs.map((c) => c.en));
+const buildOrderIds = new Set(buildOrders.map((b) => b.id));
+const staticRoutes = new Set(PAGES.filter((p) => p.kind !== 'redirect' && !/[:*]/.test(p.path)).map((p) => p.path));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetMapTacticsCache();
+});
+
+describe('Issue 1571 Schema 与预编译校验器守卫', () => {
+  it('真实 data/content/map-tactics.json 同时通过 content-schema 与预编译校验器', () => {
+    expect(validateDocument('data/content/map-tactics.json', catalog).valid).toBe(true);
+    expect(validateMapTactics(catalog)).toBe(true);
+  });
+
+  it('枚举常量与 Schema 定义完全一致', () => {
+    const schema = JSON.parse(readFileSync('data/schemas/content-map-tactics.json', 'utf8')) as {
+      $defs: {
+        tactic: { properties: { tier: { enum: string[] }; ages: { items: { enum: string[] } }; category: { enum: string[] } } };
+        source: { properties: { kind: { enum: string[] } } };
+      };
+    };
+    expect([...schema.$defs.tactic.properties.tier.enum].sort()).toEqual([...MAP_TACTIC_TIERS].sort());
+    expect([...schema.$defs.tactic.properties.ages.items.enum].sort()).toEqual([...MAP_TACTIC_AGES].sort());
+    expect([...schema.$defs.tactic.properties.category.enum].sort()).toEqual([...MAP_TACTIC_CATEGORIES].sort());
+    expect([...schema.$defs.source.properties.kind.enum].sort()).toEqual([...MAP_TACTIC_SOURCE_KINDS].sort());
+  });
+
+  it('拒绝未知字段、双层字段违规、空串、坏链接、未来日期与内部来源用语，并放行大写文明深链', () => {
+    const withCivLink = structuredClone(catalog);
+    withCivLink.maps.arena!.tactics[0]!.tools.push({ label: '法兰克详情', to: '/civ/Franks' });
+    expect(validateMapTactics(withCivLink)).toBe(true);
+
+    const extraTop = { ...structuredClone(catalog), extra: true };
+    expect(validateMapTactics(extraTop)).toBe(false);
+
+    const frameworkWithRefs = structuredClone(catalog);
+    frameworkWithRefs.maps.arena!.tactics[0]!.attachesToFrameworks = ['arena-fc-boom'];
+    expect(validateMapTactics(frameworkWithRefs)).toBe(false);
+
+    const trickMissingRefs = structuredClone(catalog);
+    const trick = trickMissingRefs.maps.arena!.tactics.find((t) => t.tier === 'trick')!;
+    delete trick.countersFrameworks;
+    expect(validateMapTactics(trickMissingRefs)).toBe(false);
+
+    const emptyTitle = structuredClone(catalog);
+    emptyTitle.maps.arena!.tactics[0]!.title = '';
+    expect(validateMapTactics(emptyTitle)).toBe(false);
+
+    const badUrl = structuredClone(catalog);
+    badUrl.maps.arena!.tactics[0]!.sources[0]!.url = 'file:///etc/passwd';
+    expect(validateMapTactics(badUrl)).toBe(false);
+
+    const jsTool = structuredClone(catalog);
+    jsTool.maps.arena!.tactics[0]!.tools[0]!.to = 'javascript:alert(1)';
+    expect(validateMapTactics(jsTool)).toBe(false);
+
+    const extTool = structuredClone(catalog);
+    extTool.maps.arena!.tactics[0]!.tools[0]!.to = 'https://evil.example/siege';
+    expect(validateMapTactics(extTool)).toBe(false);
+
+    const futureDate = structuredClone(catalog);
+    futureDate.maps.arena!.checkedAt = '2099-01-01';
+    expect(validateMapTactics(futureDate)).toBe(false);
+
+    const commitText = structuredClone(catalog);
+    commitText.maps.arena!.tactics[0]!.summary = '参考 commit abcdef12 数据';
+    expect(validateMapTactics(commitText)).toBe(false);
+
+    const internalPath = structuredClone(catalog);
+    internalPath.maps.arena!.tactics[0]!.sources[0]!.label = '参见 data/game/units.json';
+    expect(validateMapTactics(internalPath)).toBe(false);
+  });
+});
+
+describe('Issue 1571 引用完整性与单源反向派生', () => {
+  it('竞技场精确包含 6 条主流框架 + 1 条奇招且去重引用 27 国', () => {
+    expect(() => assertMapTacticsIntegrity(catalog)).not.toThrow();
+    expect(arena.tactics.filter((t) => t.tier === 'framework')).toHaveLength(6);
+    expect(arena.tactics.filter((t) => t.tier === 'trick')).toHaveLength(1);
+    const allCivs = new Set<string>();
+    for (const tactic of arena.tactics) {
+      for (const item of tactic.applicableCivs) allCivs.add(item.civ);
+      for (const civ of tactic.unavailableCivs?.civs ?? []) allCivs.add(civ);
+      for (const item of tactic.targetCivs) allCivs.add(item.civ);
+    }
+    expect(allCivs.size).toBe(27);
+  });
+
+  it('单源反向派生框架上的可挂载与被针对奇招列表', () => {
+    const related = deriveRelatedTricks(arena.tactics);
+    expect(related.get('arena-fc-relic-control')?.counteredByTricks.map((t) => t.id)).toEqual(['arena-relic-wall']);
+    expect(related.get('arena-fc-relic-control')?.attachedTricks).toEqual([]);
+    expect(related.get('arena-fc-boom')?.attachedTricks.map((t) => t.id)).toEqual(['arena-relic-wall']);
+    expect(related.get('arena-forward-castle')?.attachedTricks.map((t) => t.id)).toEqual(['arena-relic-wall']);
+  });
+
+  it('assertMapTacticsIntegrity 拦截悬空框架、自引用、未知文明、重叠加不可用与 // 协议跳转', () => {
+    const dangling = structuredClone(catalog);
+    dangling.maps.arena!.tactics.find((t) => t.tier === 'trick')!.countersFrameworks = ['no-such-framework'];
+    expect(() => assertMapTacticsIntegrity(dangling)).toThrow(/无效框架/);
+
+    const selfRef = structuredClone(catalog);
+    selfRef.maps.arena!.tactics.find((t) => t.tier === 'trick')!.attachesToFrameworks = ['arena-relic-wall'];
+    expect(() => assertMapTacticsIntegrity(selfRef)).toThrow(/自引用/);
+
+    const unknownCiv = structuredClone(catalog);
+    unknownCiv.maps.arena!.tactics[0]!.targetCivs.push({ civ: 'Atlanteans', reason: '不存在文明' });
+    expect(() => assertMapTacticsIntegrity(unknownCiv)).toThrow(/未知针对文明/);
+
+    const overlap = structuredClone(catalog);
+    overlap.maps.arena!.tactics.find((t) => t.id === 'arena-relic-wall')!.applicableCivs.push({ civ: 'Goths', reason: '冲突' });
+    expect(() => assertMapTacticsIntegrity(overlap)).toThrow(/重叠/);
+
+    const protoRel = structuredClone(catalog);
+    protoRel.maps.arena!.tactics[0]!.tools[0]!.to = '//evil.example/path';
+    expect(() => assertMapTacticsIntegrity(protoRel)).toThrow(/不安全工具链接/);
+  });
+});
+
+describe('Issue 1571 DE 188329 科技树、实体与站内链接真实性校验', () => {
+  it('全部地图、文明、单位、建筑、科技 ID 真实存在且科技树双校无越界', () => {
+    for (const [mapKey, collection] of Object.entries(catalog.maps)) {
+      expect(validMapIds.has(mapKey), mapKey).toBe(true);
+      expect(hasMapTactics(mapKey), mapKey).toBe(true);
+      for (const tactic of collection.tactics) {
+        for (const id of tactic.entities.unitIds) expect(CORE.unitById[id], `${tactic.id}:u${id}`).toBeDefined();
+        for (const id of tactic.entities.buildingIds) expect(CORE.buildingById[id], `${tactic.id}:b${id}`).toBeDefined();
+        for (const id of tactic.entities.techIds) expect(CORE.techById[id], `${tactic.id}:t${id}`).toBeDefined();
+
+        for (const item of tactic.applicableCivs) {
+          expect(validCivNames.has(item.civ), item.civ).toBe(true);
+          const status = civStatus(trees, item.civ);
+          for (const unitId of item.boundUnits ?? []) {
+            expect(CORE.unitById[unitId]?.civs.includes(item.civ), `${tactic.id}/${item.civ}/u${unitId}`).toBe(true);
+            expect(Boolean(status[`u${unitId}`]), `trees ${tactic.id}/${item.civ}/u${unitId}`).toBe(true);
+          }
+          for (const techId of item.boundTechs ?? []) {
+            expect(CORE.techById[techId]?.civs.includes(item.civ), `${tactic.id}/${item.civ}/t${techId}`).toBe(true);
+            expect(Boolean(status[`t${techId}`]), `trees ${tactic.id}/${item.civ}/t${techId}`).toBe(true);
+          }
+          for (const bldgId of item.boundBuildings ?? []) {
+            expect(CORE.buildingById[bldgId]?.civs.includes(item.civ), `${tactic.id}/${item.civ}/b${bldgId}`).toBe(true);
+          }
+          for (const unitId of item.missingNote?.unitIds ?? []) {
+            expect(CORE.unitById[unitId]?.civs.includes(item.civ), `miss ${tactic.id}/${item.civ}/u${unitId}`).toBe(false);
+            expect(Boolean(status[`u${unitId}`]), `miss trees ${tactic.id}/${item.civ}/u${unitId}`).toBe(false);
+          }
+          for (const techId of item.missingNote?.techIds ?? []) {
+            expect(CORE.techById[techId]?.civs.includes(item.civ), `miss ${tactic.id}/${item.civ}/t${techId}`).toBe(false);
+            expect(Boolean(status[`t${techId}`]), `miss trees ${tactic.id}/${item.civ}/t${techId}`).toBe(false);
+          }
+          for (const bldgId of item.missingNote?.buildingIds ?? []) {
+            expect(CORE.buildingById[bldgId]?.civs.includes(item.civ), `miss ${tactic.id}/${item.civ}/b${bldgId}`).toBe(false);
+          }
+        }
+        for (const item of tactic.targetCivs) {
+          expect(validCivNames.has(item.civ), item.civ).toBe(true);
+        }
+        if (tactic.unavailableCivs?.missingBuildingIds?.length) {
+          for (const bldgId of tactic.unavailableCivs.missingBuildingIds) {
+            const lacking = civs
+              .filter((c) => !CORE.buildingById[bldgId]?.civs.includes(c.en))
+              .map((c) => c.en)
+              .sort();
+            expect([...tactic.unavailableCivs.civs].sort()).toEqual(lacking);
+          }
+        }
+      }
+    }
+  });
+
+  it('锁定全部高价值勘误与数据精度断言', () => {
+    const byId = new Map(arena.tactics.map((t) => [t.id, t] as const));
+
+    const relicCtrl = byId.get('arena-fc-relic-control')!;
+    const aztecs = relicCtrl.applicableCivs.find((c) => c.civ === 'Aztecs')!;
+    expect(aztecs.boundUnits).toEqual(expect.arrayContaining([751, 753]));
+    expect(aztecs.boundUnits).not.toContain(546);
+    expect(aztecs.missingNote?.unitIds).toContain(546);
+    expect(aztecs.missingNote?.techIds).toContain(435);
+    expect(relicCtrl.applicableCivs.find((c) => c.civ === 'Armenians')?.boundBuildings).toContain(1806);
+    expect(relicCtrl.applicableCivs.find((c) => c.civ === 'Armenians')?.missingNote?.buildingIds).toContain(104);
+    expect(relicCtrl.applicableCivs.find((c) => c.civ === 'Poles')?.missingNote?.techIds).toContain(319);
+    expect(relicCtrl.applicableCivs.find((c) => c.civ === 'Burgundians')?.missingNote?.techIds).toContain(435);
+
+    const fastImp = byId.get('arena-fast-imperial')!;
+    expect(fastImp.entities.techIds).toContain(103);
+    expect(fastImp.entities.buildingIds).not.toContain(103);
+    const malay = fastImp.applicableCivs.find((c) => c.civ === 'Malay')!;
+    expect(malay.boundUnits).toEqual(expect.arrayContaining([36, 331, 492]));
+    expect(malay.boundUnits).not.toContain(5);
+    expect(malay.missingNote?.unitIds).toContain(5);
+    const turks = fastImp.applicableCivs.find((c) => c.civ === 'Turks')!;
+    expect(turks.missingNote?.techIds).toContain(230);
+    expect(turks.missingNote?.unitIds).toContain(492);
+
+    const smush = byId.get('arena-castle-smush')!;
+    expect(smush.applicableCivs.find((c) => c.civ === 'Bengalis')?.boundUnits).toContain(1744);
+    expect(smush.applicableCivs.find((c) => c.civ === 'Bengalis')?.missingNote?.unitIds).toContain(1258);
+    const slavs = smush.applicableCivs.find((c) => c.civ === 'Slavs')!;
+    expect(slavs.missingNote?.techIds).toContain(252);
+    expect(slavs.reason).toContain('攻城武器厂单位费用 -15%');
+
+    const feudal = byId.get('arena-feudal-breach')!;
+    const siciliansFeudal = feudal.applicableCivs.find((c) => c.civ === 'Sicilians')!;
+    expect(siciliansFeudal.boundBuildings).toContain(1665);
+    expect(siciliansFeudal.missingNote?.buildingIds).toContain(79);
+    expect(JSON.stringify(feudal)).not.toContain('射箭槽');
+
+    const relicWall = byId.get('arena-relic-wall')!;
+    expect([...(relicWall.unavailableCivs?.civs ?? [])].sort()).toEqual(['Cumans', 'Goths']);
+    const incas = relicWall.applicableCivs.find((c) => c.civ === 'Incas')!;
+    expect(incas.reason).toContain('4.25 石/格');
+    expect(incas.reason).toContain('85 石');
+  });
+
+  it('全部站内工具链接命中 pageRegistry、buildOrders 与 decodeSiege 且不含脆弱长参', () => {
+    for (const collection of Object.values(catalog.maps)) {
+      for (const tactic of collection.tactics) {
+        for (const tool of tactic.tools) {
+          const [pathname, query = ''] = tool.to.split('?');
+          expect(pathname).toBeTruthy();
+          expect(tool.to.startsWith('/construction?')).toBe(false);
+          expect(tool.to.startsWith('/relic-income?')).toBe(false);
+          if (pathname!.startsWith('/civ/')) {
+            expect(validCivNames.has(pathname!.slice('/civ/'.length))).toBe(true);
+          } else {
+            expect(staticRoutes.has(pathname!), tool.to).toBe(true);
+          }
+          if (pathname === '/builds' && query) {
+            const bo = new URLSearchParams(query).get('bo');
+            expect(bo && buildOrderIds.has(bo), tool.to).toBe(true);
+          }
+          if (pathname === '/siege' && query) {
+            const sp = new URLSearchParams(query);
+            const decoded = decodeSiege(`?${query}`, { units: CORE.units, buildings: CORE.buildings, techs: CORE.techs, trees });
+            if (sp.has('unit')) expect(decoded.unit).toBe(Number(sp.get('unit')));
+            if (sp.has('n')) expect(decoded.n).toBe(Number(sp.get('n')));
+            if (sp.has('bldg')) expect(decoded.bldg).toBe(Number(sp.get('bldg')));
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('Issue 1571 筛选、空态诊断、跳链放宽、URL 编解码与懒加载', () => {
+  it('多维筛选与哥特不可用空态诊断精确', () => {
+    const lithCounter = filterMapTactics(arena.tactics, { ...DEFAULT_MAP_TACTICS_FILTERS, civ: 'Lithuanians', role: 'counter' });
+    expect(lithCounter.items.map((t) => t.id)).toEqual(['arena-relic-wall']);
+    expect(lithCounter.emptyDiagnosis).toBeNull();
+
+    const sicSelf = filterMapTactics(arena.tactics, { ...DEFAULT_MAP_TACTICS_FILTERS, civ: 'Sicilians', role: 'self' });
+    expect(sicSelf.items.map((t) => t.id)).toEqual(['arena-forward-castle', 'arena-feudal-breach', 'arena-relic-wall']);
+
+    const gothTrick = filterMapTactics(arena.tactics, { civ: 'Goths', role: 'self', tier: 'trick', age: 'all' });
+    expect(gothTrick.items).toEqual([]);
+    expect(gothTrick.emptyDiagnosis).toMatchObject({ kind: 'unavailable', civ: 'Goths', reason: '全站仅此 2 国无石墙' });
+  });
+
+  it('URL 解码/编码往返、省略默认值并准确标记非法或重复参数', () => {
+    const clean = decodeMapTacticsQuery(new URLSearchParams('map=arena'));
+    expect(clean).toEqual({ filters: DEFAULT_MAP_TACTICS_FILTERS, hadInvalidParam: false });
+
+    const valid = decodeMapTacticsQuery(new URLSearchParams('map=arena&civ=Lithuanians&role=counter&tier=trick&age=feudal'));
+    expect(valid.hadInvalidParam).toBe(false);
+    expect(valid.filters).toEqual({ civ: 'Lithuanians', role: 'counter', tier: 'trick', age: 'feudal' });
+
+    const encoded = encodeMapTacticsQuery(new URLSearchParams('map=arena'), valid.filters, 'arena');
+    expect(encoded.toString()).toBe('map=arena&civ=Lithuanians&role=counter&tier=trick&age=feudal');
+
+    const cleared = encodeMapTacticsQuery(encoded, DEFAULT_MAP_TACTICS_FILTERS, 'arena');
+    expect(cleared.toString()).toBe('map=arena');
+
+    const orphanRole = decodeMapTacticsQuery(new URLSearchParams('map=arena&role=self'));
+    expect(orphanRole.hadInvalidParam).toBe(true);
+    expect(orphanRole.filters.role).toBe('all');
+
+    const badCiv = decodeMapTacticsQuery(new URLSearchParams('map=arena&civ=NoSuchCiv&role=bad'));
+    expect(badCiv.hadInvalidParam).toBe(true);
+    expect(badCiv.filters).toEqual(DEFAULT_MAP_TACTICS_FILTERS);
+
+    const dupParam = decodeMapTacticsQuery(new URLSearchParams('map=arena&tier=trick&tier=framework'));
+    expect(dupParam.hadInvalidParam).toBe(true);
+    expect(dupParam.filters.tier).toBe('all');
+  });
+
+  it('双向跳链自动放宽冲突的层级、时代或视角筛选', () => {
+    const fwRelic = arena.tactics.find((t) => t.id === 'arena-fc-relic-control')!;
+    const res1 = resolveJumpFilters(fwRelic, { civ: '', role: 'all', tier: 'trick', age: 'feudal' });
+    expect(res1.nextFilters).toEqual({ civ: '', role: 'all', tier: 'all', age: 'all' });
+    expect(res1.relaxedLabels).toEqual(['战术层级', '时代窗口']);
+
+    const res2 = resolveJumpFilters(fwRelic, { civ: 'Lithuanians', role: 'counter', tier: 'all', age: 'all' });
+    expect(res2.nextFilters).toEqual({ civ: 'Lithuanians', role: 'all', tier: 'all', age: 'all' });
+    expect(res2.relaxedLabels).toEqual(['攻防视角']);
+  });
+
+  it('loadMapTactics 缓存成功结果并在失败后清缓存允许重试', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 500 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ broken: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => catalog });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(loadMapTactics()).rejects.toThrow(/读取失败/);
+    await expect(loadMapTactics()).rejects.toThrow(/校验失败/);
+    const ok1 = await loadMapTactics();
+    const ok2 = await loadMapTactics();
+    expect(ok1.maps.arena?.tactics).toHaveLength(7);
+    expect(ok2).toBe(ok1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('Maps SSR 渲染竞技场显示入门示例文明、引导句与懒加载壳，阿拉伯保持原样', () => {
+    const arenaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arena'] }, createElement(Maps)));
+    expect(arenaHtml).toContain('入门示例文明');
+    expect(arenaHtml).toContain('竞技场战术库');
+    expect(arenaHtml).toContain('正在按需加载竞技场战术库数据');
+
+    const arabiaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arabia'] }, createElement(Maps)));
+    expect(arabiaHtml).toContain('推荐文明');
+    expect(arabiaHtml).not.toContain('入门示例文明');
+    expect(arabiaHtml).not.toContain('map-tactics');
+  });
+});

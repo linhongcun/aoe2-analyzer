@@ -1,0 +1,774 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "DE Update 188329",
+  "maps": {
+    "arena": {
+      "mapId": "arena",
+      "title": "竞技场战术库",
+      "subtitle": "按「主流框架（宏观节奏与经济底盘）」与「奇招 / 反制技巧（挂载在框架上的针对性变招）」双层组织，支持按文明与攻防视角反查。",
+      "dataVersion": "DE Update 188329",
+      "checkedAt": "2026-11-29",
+      "tactics": [
+        {
+          "id": "arena-fc-relic-control",
+          "tier": "framework",
+          "title": "直城轻骑/鹰勇 + 僧侣控圣物",
+          "enTitle": "FC Light Cav / Eagle + Monks Relic Control",
+          "ages": ["castle"],
+          "category": "relic",
+          "summary": "以修道院搭配轻骑或鹰勇士争夺中场 5 件圣物，建立持续黄金红利并平顺向 3TC 过渡。",
+          "mechanics": [
+            "标准中场圣物博弈底盘：修道院（175 木、40s）与僧侣（100 金、51s），配轻型骑兵（80 肉，对僧侣 +10 伤害）或美洲鹰勇士抢夺全图 5 件圣物。",
+            "稳定控下 3–5 件圣物约可提供 90–150 金/分（相当于 4–6 名无限采金村民），大幅拉开中后期黄金储量。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Lithuanians",
+              "reason": "每件圣物使骑士系与烈堤司获得 +1 攻（上限 +4），且团队修道院工作效率 +20%。",
+              "boundUnits": [546, 125],
+              "boundBuildings": [104]
+            },
+            {
+              "civ": "Aztecs",
+              "reason": "无马厩与轻型骑兵、无血统，改以鹰勇士配合僧侣控圣物；团队圣物产金 +33%（单件 39.9 金/分）。",
+              "boundUnits": [751, 753, 125],
+              "boundBuildings": [104],
+              "missingNote": {
+                "unitIds": [546],
+                "techIds": [435],
+                "note": "美洲文明无马厩、无轻型骑兵与血统，改以鹰勇士配合僧侣争夺中场圣物。"
+              }
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "团队圣物额外产 20 肉/分（合计 50 资源/分）；注意缺少血统，轻骑拼刺须靠僧侣与数量掩护。",
+              "boundUnits": [546, 125],
+              "boundBuildings": [104],
+              "missingNote": {
+                "techIds": [435],
+                "note": "缺少血统，轻骑对拼偏脆，需靠先手兵力或僧侣补血。"
+              }
+            },
+            {
+              "civ": "Burmese",
+              "reason": "团队开局直接可见全图圣物位置，且修道院科技费用 -50%。",
+              "boundUnits": [546, 125],
+              "boundBuildings": [104]
+            },
+            {
+              "civ": "Armenians",
+              "reason": "首座强化教堂（200 木、50s）自带 1 件免费圣物，中场博弈更主动。",
+              "boundUnits": [546, 125],
+              "boundBuildings": [1806],
+              "missingNote": {
+                "buildingIds": [104],
+                "note": "无常规修道院，以强化教堂替代。"
+              }
+            },
+            {
+              "civ": "Turks",
+              "reason": "免费升级轻型骑兵且斥候系 +1 远防，极省食物即可压制对手僧侣。",
+              "boundUnits": [546, 125],
+              "boundBuildings": [104]
+            },
+            {
+              "civ": "Poles",
+              "reason": "斥候系升级与血统仅食物费用 -50%；注意缺少赎罪，对僧侣重在轻骑切入。",
+              "boundUnits": [546, 125],
+              "boundBuildings": [104],
+              "missingNote": {
+                "techIds": [319],
+                "note": "缺少赎罪，无法直接招降敌方僧侣。"
+              }
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "倾向免建筑前置速升城裸 3TC 放空圣物，易在无压力下让出中场黄金红利。"
+            },
+            {
+              "civ": "Vikings",
+              "reason": "常依托免费独轮与手推车走纯经济种田，早期中场控图兵力偏薄。"
+            },
+            {
+              "civ": "Persians",
+              "reason": "前期偏重高效率 TC 滚村民，若不补侦察与轻骑易丢光中场圣物。"
+            },
+            {
+              "civ": "Cumans",
+              "reason": "若走封建 2TC 晚升城路线，进入城堡时中场圣物常已被抢空。"
+            }
+          ],
+          "targetRouteNotes": ["常规裸 3TC 无兵控图对手：只要对方放弃中场斥候与修道院争夺，即可低战损收齐 4–5 件圣物。"],
+          "counters": [
+            "重点克制放空圣物的裸 3TC 经济对手，但容易被「石墙围圣物」「城堡 1TC 僧侣 + 攻城强压」与「早期前置城堡」打断节奏。",
+            "反制重在保住起始斥候，尽早侦察对手修道院、马厩数量与中场围墙村民；必要时以己方轻骑配僧侣对抢，或直接石墙封锁圣物拖慢其收益。"
+          ],
+          "hiddenCosts": [
+            "过早起双修道院并连续补轻骑会延后追加城镇中心节奏，通常抢下 3 件以上即可稳步转 3TC。",
+            "切忌为最后 1 件靠近对手家门口的圣物赔光轻骑与僧侣。"
+          ],
+          "tools": [
+            { "label": "前往圣物收益", "to": "/relic-income" },
+            { "label": "前往单位 PK", "to": "/duel" }
+          ],
+          "entities": {
+            "unitIds": [546, 751, 753, 125],
+            "buildingIds": [104, 1806],
+            "techIds": [435, 319]
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "修道院、僧侣、轻骑、鹰勇士与各国圣物加成按 DE 188329 核验（含阿兹特克无轻骑、波兰缺赎罪、勃艮第缺血统、亚美尼亚以强化教堂替代）。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "竞技场中场 5 圣物争夺与补 3TC 时机的常规对局权衡。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arena-forward-castle",
+          "tier": "framework",
+          "title": "直城前置城堡 / 独特兵破墙",
+          "enTitle": "Forward Castle Drop",
+          "ages": ["castle"],
+          "category": "pressure",
+          "summary": "速升城堡紧贴敌方石墙落堡，以特色单位或爆破兵强行破墙破门，压制墙内核心矿林。",
+          "mechanics": [
+            "城堡（650 石、200s、4800 HP）直接贴墙封锁外矿与城门，同步训练高威胁特色单位或爆破兵（65 肉 20 金、25s）炸开石墙与内层补墙。",
+            "强迫对手立刻暂停经济扩展、内撤农田或起防守城堡应对，具体分阶段应对可直接联动站内「城堡前置应对」指南。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Spanish",
+              "reason": "村民建造速度 +30% 抢落前置堡极快，配合征服者破墙后压制力极强。",
+              "boundUnits": [440],
+              "boundBuildings": [82]
+            },
+            {
+              "civ": "Turks",
+              "reason": "城堡时代直出高伤苏丹亲兵配合爆破兵或冲车推进，墙内很难靠常规兵挡住。",
+              "boundUnits": [440],
+              "boundBuildings": [82]
+            },
+            {
+              "civ": "Bohemians",
+              "reason": "胡斯战车配僧侣与爆破兵稳扎稳打推平城墙与防御建筑。",
+              "boundUnits": [440],
+              "boundBuildings": [82]
+            },
+            {
+              "civ": "Portuguese",
+              "reason": "风琴炮强拆墙后单位与建筑，全单位黄金费用 -20%（爆破兵仅 16 金、僧侣仅 80 金）。",
+              "boundUnits": [440],
+              "boundBuildings": [82]
+            },
+            {
+              "civ": "Franks",
+              "reason": "城堡时代城堡费用 -15%（552.5 石，帝王时代 -25% 为 487.5 石），前置落堡门槛更低。",
+              "boundUnits": [440],
+              "boundBuildings": [82]
+            },
+            {
+              "civ": "Bulgarians",
+              "reason": "营垒仅 350 石（150s、2600 HP），可极低门槛前压并量产骑兵强突。",
+              "boundUnits": [440],
+              "boundBuildings": [82, 1251]
+            },
+            {
+              "civ": "Sicilians",
+              "reason": "初始 +100 石且城堡建造速度 +50%（1 农 133.3s），最难被对手拆掉地基。",
+              "boundUnits": [440],
+              "boundBuildings": [82]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "习惯裸直城 3TC 种田且常少起前置军事建筑，外墙失守后极易被迫大面积撤农。"
+            },
+            {
+              "civ": "Vikings",
+              "reason": "偏重步兵与纯经济发育，面对早期前置堡配特色火药或骑射时解堡偏慢。"
+            },
+            {
+              "civ": "Persians",
+              "reason": "常规慢热多 TC 路线前期缺少高射程反制手段，容易被卡住主金矿。"
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "若过早投入经济科技拖慢出兵节奏，外墙防线容易被前置城堡直接锁死。"
+            }
+          ],
+          "counters": [
+            "封建末至升城初保持斥候巡逻敌方石墙外死角与采石分差，发现村民前出立刻拦截施工农或用弓兵/塔阻断落堡点。",
+            "若城堡已落地，墙内提前留出纵深用房屋/市场二层补墙、内撤主力经济，以投石车或防守城堡配僧侣守住并抢先跳帝王出巨型投石机反拆。"
+          ],
+          "hiddenCosts": [
+            "前期集中采石 650 石并长途派 6–8 名村民前出施工，一旦地基被打断或未能拆穿二层防线，经济会严重落后于稳健 3TC 对手。",
+            "落堡后仍需保留足够空间与兵力掩护后续攻城器，避免被对手抢先帝王用巨投反推。"
+          ],
+          "tools": [
+            { "label": "前往城堡前置应对", "to": "/matchup/castle-defense" },
+            { "label": "前往多人施工", "to": "/construction" },
+            { "label": "前往攻城拆建筑", "to": "/siege" }
+          ],
+          "entities": {
+            "unitIds": [440],
+            "buildingIds": [82, 1251],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "城堡、营垒、爆破兵费用与法兰克、西西里、葡萄牙、西班牙加成按 DE 188329 核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "community",
+              "label": "AOE2 Guide · Arena 竞技场核心路线参考（2024-09-30）",
+              "detail": "外部攻略",
+              "url": "https://aoe2.guide/arena/",
+              "publishedAt": "2024-09-30",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arena-castle-smush",
+          "tier": "framework",
+          "title": "城堡 1TC 僧侣 + 攻城武器强压（Smush）",
+          "enTitle": "Castle Age 1TC Monk-Siege Push (Smush)",
+          "ages": ["castle"],
+          "category": "pressure",
+          "summary": "放弃 3TC 扩张，升城直接前线起攻城厂与修道院，用攻城器破墙配招降滚雪球打穿。",
+          "mechanics": [
+            "前线直接建攻城武器厂（200 木）与修道院（175 木），以攻城锤（160 木 75 金）、轻型投石车（160 木 135 金）或装甲战象（120 肉 95 金）破开石墙与内层建筑。",
+            "补救赎（475 金）、圣洁（175 金）与赎罪（325 金），利用僧侣招降敌方攻城厂、铁匠铺与重骑兵，形成滚雪球式 1TC 强推。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Bohemians",
+              "reason": "修道院与火药攻城体系衔接顺滑，免费采矿科技与高性价比僧侣支撑前线持续压制。",
+              "boundUnits": [125, 280, 1258],
+              "boundBuildings": [49, 104],
+              "boundTechs": [316, 231, 319]
+            },
+            {
+              "civ": "Aztecs",
+              "reason": "每研究 1 项修道院科技僧侣 +5 HP，高血量僧侣极难被投石车与轻骑秒杀。",
+              "boundUnits": [125, 280, 1258],
+              "boundBuildings": [49, 104],
+              "boundTechs": [316, 231, 319]
+            },
+            {
+              "civ": "Burmese",
+              "reason": "修道院科技费用 -50%，极低金耗即可凑齐救赎、圣洁与赎罪全套核心科技。",
+              "boundUnits": [125, 280, 1258],
+              "boundBuildings": [49, 104],
+              "boundTechs": [316, 231, 319]
+            },
+            {
+              "civ": "Bengalis",
+              "reason": "僧侣自带 +3/+3 护甲生存极强，配南亚专属装甲战象替代攻城锤破墙稳健。",
+              "boundUnits": [125, 280, 1744],
+              "boundBuildings": [49, 104],
+              "boundTechs": [316, 231, 319],
+              "missingNote": {
+                "unitIds": [1258],
+                "note": "南亚文明无攻城锤，以装甲战象替代破墙。"
+              }
+            },
+            {
+              "civ": "Slavs",
+              "reason": "攻城武器厂单位费用 -15%（不含攻城厂建筑 200 木），僧侣移速 +20% 替代缺失的狂热科技。",
+              "boundUnits": [125, 280, 1258],
+              "boundBuildings": [49, 104],
+              "boundTechs": [316, 231, 319],
+              "missingNote": {
+                "techIds": [252],
+                "note": "缺少狂热科技，由文明被动僧侣移速 +20% 替代。"
+              }
+            },
+            {
+              "civ": "Saracens",
+              "reason": "市场税率仅 5% 且市场减 100 木，可用市场灵活调配木金爆发 1TC 僧投强推。",
+              "boundUnits": [125, 280, 1258],
+              "boundBuildings": [49, 104],
+              "boundTechs": [316, 231, 319]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Franks",
+              "reason": "常规依赖城堡重骑兵推进，易被救赎与圣洁僧侣群体招降并反噬经济。"
+            },
+            {
+              "civ": "Persians",
+              "reason": "高成本骑兵与裸 3TC 扩张节奏极怕前线僧侣配投石车锁门。"
+            },
+            {
+              "civ": "Khmer",
+              "reason": "贪心裸 3TC 阶段缺少军事建筑缓冲，前线破门后很难迅速补齐轻骑海。"
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "前期重投经济科技且缺少血统，一旦被 1TC 僧投逼停种田节奏容易崩盘。"
+            }
+          ],
+          "targetRouteNotes": ["除克制贪心裸 3TC 与重骑外，城堡 1TC 僧投因本来就前线拍攻城厂，还能顺路天然破解对手「石墙围圣物」。"],
+          "counters": [
+            "早侦察对手升城后未补 3TC、前线起攻城厂与双修道院，立刻转双马厩轻骑海切僧侣，或自拍投石车对砸抢清前线攻城器。",
+            "条顿（团队抗招降）等高防御文明可依托二层补墙与城堡拖住前线，靠 3TC 经济领先在城堡末期反推。"
+          ],
+          "hiddenCosts": [
+            "全程 1TC 运作且重度依赖黄金与高强度僧侣多线微操；一旦第一波僧侣被轻骑海清光，家中既无村民基数也缺后续经济翻盘。",
+            "未控制好救赎研究时机或攻城器脱节时，极易被对手守城投石车一炮清场。"
+          ],
+          "tools": [
+            { "label": "前往攻城拆建筑", "to": "/siege" },
+            { "label": "前往单位 PK", "to": "/duel" }
+          ],
+          "entities": {
+            "unitIds": [125, 280, 1258, 1744],
+            "buildingIds": [49, 104],
+            "techIds": [316, 231, 319, 252]
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "攻城武器厂、轻型投石车、攻城锤、装甲战象、救赎/圣洁/赎罪费用及斯拉夫攻城单位 -15% 与僧侣移速 +20% 均按 DE 188329 核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "竞技场 1TC 僧投推进与轻骑海/投石车对砸反制窗口的实战总结。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arena-feudal-breach",
+          "tier": "framework",
+          "title": "封建破墙与非对称突袭",
+          "enTitle": "Feudal Breach & Asymmetric Rush",
+          "ages": ["feudal"],
+          "category": "asymmetric",
+          "summary": "打破竞技场默认封建绝对安全的惯性，以箭塔、封建冲车或步弓拆墙直切墙内经济。",
+          "mechanics": [
+            "利用竞技场玩家封建期零防守裸直城的心理盲区，提前在封建时代通过瞭望箭塔（35 木 125 石、80s、850 HP）、城楼或破墙单位打开缺口。",
+            "库曼封建攻城武器厂配攻城锤对封建 1080 HP 石墙仅需 9 击 / 40s 即可破墙；萨拉森团队步弓手对建筑 +3 伤害同样可强拆城门与石墙切入墙内资源区。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Cumans",
+              "reason": "全站唯一可在封建时代建攻城武器厂并造攻城锤的文明，对封建 1080 HP 石墙仅需 9 击 / 40s 破门。",
+              "boundUnits": [1258],
+              "boundBuildings": [49, 79]
+            },
+            {
+              "civ": "Koreans",
+              "reason": "采石速度 +20% 且箭塔免费升级，适合连续拍塔封锁对手墙内木矿。",
+              "boundBuildings": [79]
+            },
+            {
+              "civ": "Poles",
+              "reason": "采石附带产金，打塔推的同时可顺手攒出升城或步弓黄金。",
+              "boundBuildings": [79]
+            },
+            {
+              "civ": "Incas",
+              "reason": "建筑石料费用 -15%（瞭望箭塔 106.25 石、游戏内显示 106 石），压塔成本更低。",
+              "boundBuildings": [79]
+            },
+            {
+              "civ": "Sicilians",
+              "reason": "无瞭望箭塔，改为黑暗时代即可建造的城楼（50 木 175 石）且防御工事建造速度 +50%（1 农 83.3s），前压极难被村民强拆。",
+              "boundBuildings": [1665],
+              "missingNote": {
+                "buildingIds": [79],
+                "note": "无瞭望箭塔，由黑暗时代可建的城楼替代。"
+              }
+            },
+            {
+              "civ": "Teutons",
+              "reason": "箭塔驻扎容量额外 +5，单塔压制火力与村民掩护能力突出。",
+              "boundBuildings": [79]
+            },
+            {
+              "civ": "Saracens",
+              "reason": "团队步弓手和掷矛手对建筑 +3 伤害，可不靠攻城器直接用弓兵齐射点穿石墙或城门。",
+              "boundUnits": [4]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "极度依赖免建筑前置的惯性裸直城，墙内一旦在封建期破口常无兵可守。"
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "封建期倾向先点经济科技而非出兵，对早期贴墙破门反应窗口窄。"
+            },
+            {
+              "civ": "Persians",
+              "reason": "默认慢热直城开局，外围矿林贴墙时极易被早塔或封建冲车打乱节奏。"
+            },
+            {
+              "civ": "Turks",
+              "reason": "若对手打算极限直城或速帝王且封建完全放弃防守，早破墙可直接打断其升时代链条。"
+            }
+          ],
+          "counters": [
+            "进封建切忌把斥候挂机或把主力木矿紧贴外石墙；看到对手封建异常早到、分数偏低或村民离家前出，立刻用房屋/建筑二层补墙并留石起防守塔。",
+            "面对库曼封建冲车可在内层补墙的同时留村民准备强拆冲车，或提前补少量近战/箭塔拦截。"
+          ],
+          "hiddenCosts": [
+            "投入大量封建木材与石料前压会显著拖慢升城堡时间；一旦未能穿透二层补墙或未能瘫痪对方关键矿林，对手进城堡后靠骑士/投石车即可轻易反清。"
+          ],
+          "tools": [
+            { "label": "前往攻城拆建筑（1 台攻城锤拆石墙）", "to": "/siege?unit=1258&n=1&bldg=117" },
+            { "label": "前往多人施工", "to": "/construction" }
+          ],
+          "entities": {
+            "unitIds": [4, 1258],
+            "buildingIds": [49, 79, 117, 1665],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "瞭望箭塔（35 木 125 石）、西西里黑暗时代城楼（50 木 175 石、+50% 建造）、库曼封建攻城锤 9 击 / 40s 拆封建石墙及萨拉森团队步弓对建筑 +3 均按 DE 188329 核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "竞技场非对称封建破墙与二层房屋补墙防守的实战经验。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arena-fast-imperial",
+          "tier": "framework",
+          "title": "速帝王火药 / 攻城强推（Fast Imperial）",
+          "enTitle": "Fast Imperial Gunpowder / Siege Push",
+          "ages": ["fast-imperial"],
+          "category": "pressure",
+          "summary": "1TC 跳过城堡中盘扩张，以极精简农数速点帝王，落地凭火药或重型攻城直接压垮慢热 3TC。",
+          "mechanics": [
+            "帝王时代需 1000 肉 800 金、研究 190s；常规火药路线落地直出火枪手（45 肉 50 金）配手推炮（225 木 225 金）强拆对手城堡与城镇中心。",
+            "无火枪手文明（如马来）则依托极速升时代，以劲弩手或满科技僧侣配合手推炮、巨型投石机（200 木 200 金）实现破防。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Turks",
+              "reason": "免费化学（省 300 肉 200 金与 100s）、采金 +25%、火药 +25% 血；注意缺少雕版印刷术与劲弩手，主打火枪配手推炮。",
+              "boundUnits": [5, 36, 331],
+              "boundTechs": [103, 47],
+              "missingNote": {
+                "unitIds": [492],
+                "techIds": [230],
+                "note": "缺少雕版印刷术与劲弩手，不走劲弩或远射程僧侣变招。"
+              }
+            },
+            {
+              "civ": "Byzantines",
+              "reason": "升帝王费用 -33%，能以更低资源门槛极早跳帝，灵活转手推炮、巨投或满科技僧侣。",
+              "boundUnits": [5, 36, 331],
+              "boundTechs": [103, 47]
+            },
+            {
+              "civ": "Italians",
+              "reason": "升时代费用 -15%、火药单位便宜 -20%（火枪 36 肉 40 金、手推炮 180 木 180 金）。",
+              "boundUnits": [5, 36, 331],
+              "boundTechs": [103, 47]
+            },
+            {
+              "civ": "Malay",
+              "reason": "无火枪手，凭升时代速度 +66% 走劲弩手或僧侣配合手推炮、巨型投石机的速帝王攻城路线。",
+              "boundUnits": [492, 36, 331, 125],
+              "boundTechs": [103, 47, 316, 230],
+              "missingNote": {
+                "unitIds": [5],
+                "note": "科技树无火枪手，速帝王路线改以劲弩手或僧侣配合手推炮与巨型投石机推进。"
+              }
+            },
+            {
+              "civ": "Bohemians",
+              "reason": "城堡时代即可提前研发化学与火枪手，无缝衔接帝王手推炮推进。",
+              "boundUnits": [5, 36, 331],
+              "boundTechs": [103, 47]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Teutons",
+              "reason": "慢热纯 3TC 种田若未及时侦察对手跳帝信号，城堡与城镇中心容易被首波手推炮强拆。"
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "纯经济暴农节奏若拖进被动挨打，城堡期无早期压迫会直接放任对手安稳点帝。"
+            },
+            {
+              "civ": "Persians",
+              "reason": "前期重投多 TC 扩张、缺少早期城堡期军事压迫时，容易在帝王时间差内被拆光前线。"
+            },
+            {
+              "civ": "Khmer",
+              "reason": "惯性无压种田路线一旦错过城堡中盘抓跳帝窗口，前排农田极易被火药配手推炮打穿。"
+            }
+          ],
+          "counters": [
+            "看到土耳其、拜占庭或马来等极晚升城且迟迟不见补 TC 或抢圣物时，切忌继续无脑补农；应果断在城堡期停农爆骑士、轻骑或投石车，趁对手火药未成规模前吃掉前线手推炮。",
+            "亦可提前在城堡期主动前压（前置城堡或僧投），迫使对方消耗资源防守而无力点帝。"
+          ],
+          "hiddenCosts": ["速帝王总农数通常仅 30 余名，经济底盘极脆；一旦首波火药与攻城器被重骑或轻骑海清光，几乎没有二次翻盘产能。"],
+          "tools": [
+            { "label": "前往攻城拆建筑", "to": "/siege" },
+            { "label": "前往单位 PK", "to": "/duel" }
+          ],
+          "entities": {
+            "unitIds": [5, 36, 331, 492, 125],
+            "buildingIds": [],
+            "techIds": [103, 47, 316, 230]
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "帝王时代费用、化学原价（300 肉 200 金 100s）及马来无火枪手、土耳其缺雕版印刷术与劲弩手等科技树均按 DE 188329 核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "城堡期停农转重骑或轻骑反吃速帝王前线手推炮的实战窗口。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arena-fc-boom",
+          "tier": "framework",
+          "title": "纯 3TC–4TC 经济爆种田",
+          "enTitle": "FC 3TC-4TC Boom",
+          "ages": ["castle"],
+          "category": "boom",
+          "summary": "竞技场的经济基准标尺：用初始 200 石落地补 2 座额外城镇中心，以产能优势接管中后期。",
+          "mechanics": [
+            "依托竞技场出生自带石墙，直城落地使用初始 200 石拍下 2 座额外城镇中心（每座 275 木 100 石），形成 3TC 持续爆农，并可联动站内「速升城堡暴经济」开局流程。",
+            "全地图所有非对称快攻、前置城堡与圣物投资的盈亏，本质上都在与「对手纯 3TC–4TC 经济增速」赛跑。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Cumans",
+              "reason": "封建时代即可建造第 2 座城镇中心提前滚村民，经济雪球起跑最早。",
+              "boundBuildings": [109]
+            },
+            {
+              "civ": "Bengalis",
+              "reason": "每次升时代每座已建成城镇中心自动产 2 名村民，配合高农数爆发极快。",
+              "boundBuildings": [109]
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "经济科技提前一个时代开放且食物费用 -40%，前期木粮滚雪球极强。",
+              "boundBuildings": [109]
+            },
+            {
+              "civ": "Khmer",
+              "reason": "免时代建筑前置可更快升城，农田免交存让种田效率稳居前列。",
+              "boundBuildings": [109]
+            },
+            {
+              "civ": "Teutons",
+              "reason": "农田木材费用 -40%（仅 36 木），3TC 铺田期木材结余极为充裕。",
+              "boundBuildings": [109]
+            },
+            {
+              "civ": "Vikings",
+              "reason": "免费获得独轮手推车与手推车，不占 TC 生产队列即可直接拔高全线采集效率。",
+              "boundBuildings": [109],
+              "boundTechs": [213, 249]
+            },
+            {
+              "civ": "Persians",
+              "reason": "城镇中心工作速度按时代提升 +5/10/15/20%，同 TC 数下产农显著更快。",
+              "boundBuildings": [109]
+            },
+            {
+              "civ": "Poles",
+              "reason": "大庄园周边农田瞬间结算部分食物，配合低磨坊消耗爆农节奏极快。",
+              "boundBuildings": [109, 1734]
+            }
+          ],
+          "targetCivs": [],
+          "targetRouteNotes": ["针对慢节奏、无早期军事威胁的纯发育对手，作为全场经济增速标尺，以更快的帝王时间与满人口编队碾压对手。"],
+          "counters": [
+            "纯贪 3TC 最怕直城前置城堡、城堡 1TC 僧投强推、速帝王火药强推，以及无对抗放掉全部 5 件圣物。",
+            "决定是否裸 3TC 前必须核对敌方文明威胁并保留起始斥候侦察中场动向，必要时先出少量控图兵或留石二层补墙。"
+          ],
+          "hiddenCosts": [
+            "普通文明初始仅 200 石恰好够拍 2 座额外 TC，任何额外石墙、箭塔或早期修墙花石都会直接卡住第 3 座 TC 落地时间。",
+            "盲目追求 4TC 而不留军队过渡时，面对对手城堡中后期强推往往来不及把资源转化为战力。"
+          ],
+          "tools": [
+            { "label": "前往速升城堡暴经济", "to": "/builds?bo=fast-castle-boom" },
+            { "label": "前往多人施工", "to": "/construction" }
+          ],
+          "entities": {
+            "unitIds": [],
+            "buildingIds": [109, 1734],
+            "techIds": [213, 249]
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "城镇中心费用、孟加拉升时代每座已建成 TC 产 2 农、勃艮第经济科技食物 -40%、条顿农田 36 木、波斯 TC 工作 +5/10/15/20% 等均按 DE 188329 核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "竞技场纯 3TC–4TC 发育基准线与高威胁对手防快攻侦察权衡。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arena-relic-wall",
+          "tier": "trick",
+          "title": "石墙围圣物（Relic Wall / 圣物保险箱）",
+          "enTitle": "Relic Wall",
+          "ages": ["feudal", "castle"],
+          "category": "relic",
+          "summary": "用 3–8 格石墙封死中场圣物，逼迫依赖圣物的对手额外投入 415–435 资源造攻城器，己方后续按删除键零成本秒收。",
+          "attachesToFrameworks": ["arena-fc-boom", "arena-forward-castle"],
+          "countersFrameworks": ["arena-fc-relic-control"],
+          "mechanics": [
+            "石墙单格仅 5 石、1 农施工 10s（8 近防、10 远防、16 建筑甲）；空地满围 8 格防斜角漏捡共 40 石、1 农 80s，借树林或矿堆可省至 3–5 格。己方后续回收只需选中石墙按删除键零成本瞬拆。",
+            "对手轻骑（铸铁 9 攻，每击仅 1 伤，拆城堡石墙需 1800 击）与 3 只铸铁骑士（12 攻，每击 4 伤，拆 1800 HP 需 150 轮，首击计 268.2s、含收招 270s）均难硬拆。",
+            "被迫投入攻城武器厂（200 木）加攻城锤（160 木 75 金，合计 435 资源，134 伤/击）或南亚装甲战象（120 肉 95 金，合计 415 资源，74 伤/击）；按单圣物 30 金/分计，仅 435 资源回本就需 14.5 游戏分钟（未计建厂、训练与行军延误）。"
+          ],
+          "callout": {
+            "tone": "warn",
+            "title": "石墙时代血量与站内攻城工具口径提示",
+            "bullets": [
+              "封建时代基础 1080 HP：单攻城锤 9 击 / 40s，单装甲战象 15 击 / 42s。",
+              "城堡时代自动跳升至 1800 HP：单攻城锤 14 击 / 65s，单装甲战象 25 击 / 72s（拜占庭 2340 HP 需攻城锤 18 击 / 85s，单装甲战象 32 击 / 93s）。",
+              "工具口径说明：站内「攻城拆建筑」工具当前默认按封建基础 1080 HP 结算石墙（显示 9 击 / 40s），城堡时代破墙请以上方 1800 HP 为准。"
+            ]
+          },
+          "applicableCivs": [
+            {
+              "civ": "Sicilians",
+              "reason": "初始 +100 石共 300 石，建成首座 TC 后防御工事建造 +50%（6.7s/格，8 格仅 53.3s），围 1–2 件不卡 3TC。",
+              "boundBuildings": [117]
+            },
+            {
+              "civ": "Bulgarians",
+              "reason": "城镇中心石料费用 -50%（仅 50 石/座），补 2 座额外 TC 仅耗 100 石，同样有 100 石盈余。",
+              "boundBuildings": [117]
+            },
+            {
+              "civ": "Byzantines",
+              "reason": "城堡石墙达 2340 HP，单攻城锤拆穿需 18 击 / 85s（单装甲战象 32 击 / 93s），拖延收益更高。",
+              "boundBuildings": [117]
+            },
+            {
+              "civ": "Spanish",
+              "reason": "村民建造速度 +30%（7.7s/格，8 格 61.5s），且常打 1TC 或 2TC 前压控图路线，不依赖初始石拍 3TC。",
+              "boundBuildings": [117]
+            },
+            {
+              "civ": "Incas",
+              "reason": "建筑石料费用 -15%，石墙精确 4.25 石/格（游戏内显示约 4 石/格），且首座 TC 建成后每座额外 TC 仅 85 石，2 座额外 TC 共省 30 石不卡补 TC。",
+              "boundBuildings": [117]
+            }
+          ],
+          "unavailableCivs": {
+            "civs": ["Cumans", "Goths"],
+            "reason": "全站仅此 2 国无石墙",
+            "missingBuildingIds": [117]
+          },
+          "targetCivs": [
+            {
+              "civ": "Lithuanians",
+              "reason": "每件圣物为骑士系与烈堤司提供 +1 攻（上限 +4）且团队修道院 +20%，极度依赖早抢圣物。"
+            },
+            {
+              "civ": "Burgundians",
+              "reason": "每件圣物额外产 20 肉/分（合计 50 资源/分），封锁圣物可重创其中盘经济雪球。"
+            },
+            {
+              "civ": "Aztecs",
+              "reason": "团队圣物产金 +33%（单件 39.9 金/分），常规必走鹰勇士配僧侣抢圣物。"
+            },
+            {
+              "civ": "Burmese",
+              "reason": "开局可见全图圣物且修道院科技 -50%，默认走高效率僧侣控图。"
+            }
+          ],
+          "targetRouteNotes": [
+            "常规「轻骑 + 僧侣控圣物转 3TC」对手：封死中场圣物可迫使其在放弃圣物或承担 435 资源攻城税之间两难。",
+            "亚美尼亚边界注记：亚美尼亚首座强化教堂自带的 1 件免费圣物在自家教堂内围不住，仅能封锁中场其余 4 件圣物。"
+          ],
+          "counters": [
+            "对手若本就计划城堡 1TC 僧投或库曼封建攻城厂前推，则攻城厂并非沉没成本，顺路即可敲开圣物石墙。",
+            "若对手直接放弃外围圣物裸 3TC 或速帝王，围墙方须配套 1TC / 2TC 压制或依托盈余石料文明，否则反被卡死经济；封建期派斥候巡逻中场也可直接截杀施工农或点碎未成型低血地基。"
+          ],
+          "hiddenCosts": [
+            "普通文明初始仅 200 石（刚好拍 2 座额外 TC），花 40 石围圣物会直接卡死裸 3TC，更适合与 1TC / 2TC 控图推进或西西里、保加利亚、印加等盈余石料文明绑定。",
+            "施工停采木材（1 农建 8 格耗时 80s，不含往返路程）：区间为 24.1–34.5 木（无科技 24.1 木 / 双刃斧 27.7 木 / 弓锯 31.6 木 / 弓锯+独轮 34.5 木；西西里须已建成首座 TC 生效，8 格 53.3s 无科技损 16.1 木；西班牙 8 格 61.5s 无科技损 18.6 木）。",
+            "木栅栏不可替代：黑暗时代仅 150 HP、封建时代跳升至 250 HP（2 近防），4 只铸铁轻骑（9 攻，每击 7 伤，9 轮）首击计仅 16s（含收招 18s）即拆穿，无法制造攻城税。"
+          ],
+          "tools": [
+            { "label": "前往攻城拆建筑（1 台攻城锤拆石墙）", "to": "/siege?unit=1258&n=1&bldg=117" },
+            { "label": "前往圣物收益", "to": "/relic-income" },
+            { "label": "前往多人施工", "to": "/construction" }
+          ],
+          "entities": {
+            "unitIds": [546, 38, 1258, 1744],
+            "buildingIds": [117, 72, 49, 109, 1806],
+            "techIds": [202, 203, 213]
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "石墙与木栅栏分时代血量、攻城锤与装甲战象击数、停采木材区间、印加 4.25 石/格与首座 TC 后 85 石及全 56 国无石墙文明核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "community",
+              "label": "韋恩 Wayne Chang 解说 Sebastian「围遗迹弓兵流」实战（2026-11-15）",
+              "detail": "外部视频",
+              "url": "https://www.youtube.com/watch?v=unHGD4FAXjU",
+              "publishedAt": "2026-11-15",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "借树林或矿堆省至 3–5 格石墙，以及搭配 1TC / 2TC 压制防卡 3TC 的实战心得。",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "hypothesis",
+              "label": "空地满围 8 格防斜角漏捡与中场往返步行损益尚未经游戏引擎实测。",
+              "detail": "待客户端实测"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
