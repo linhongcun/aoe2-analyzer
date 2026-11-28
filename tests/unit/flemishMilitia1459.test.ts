@@ -163,12 +163,13 @@ describe('#1459 Flemish Militia (1699) direct barracks availability without Flem
       ).toEqual([]);
     }
 
-    // 化学 47（火枪手 5、手推炮 36、炮舰 420、精锐炮舰 691）
+    // 化学 47（火枪手 5、手推炮 36、炮舰 420、精锐炮舰 691、波希米亚榴弹炮 1709）
     for (const [uid, bid, civ] of [
       [5, 87, 'Franks'],
       [36, 49, 'Franks'],
       [420, 45, 'Franks'],
       [691, 45, 'Spanish'],
+      [1709, 49, 'Bohemians'],
     ] as const) {
       const u = CORE.unitById[uid]!;
       const b = CORE.buildingById[bid]!;

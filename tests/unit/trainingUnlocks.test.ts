@@ -11,9 +11,9 @@ import garrisonGeneralRaw from '../../data/game/garrison_general.json';
 import { civs, loadTrees } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import { AGE_TECH_IDS } from '../../src/domain/gameIds';
-import { getGarrisonCandidates } from '../../src/domain/garrisonGeneral';
+import { calculateGeneralGarrison, getGarrisonCandidates } from '../../src/domain/garrisonGeneral';
 import { availableHealingTechs, DEFAULT_HEALING_CONFIG, GARRISON_HEALING_DATA } from '../../src/domain/garrisonHealing';
-import { DEFAULT_PRODUCTION, freeProductionTechs, PRODUCTION_UNLOCK_TECH_IDS, productionBuildings } from '../../src/domain/production';
+import { calculateProduction, DEFAULT_PRODUCTION, freeProductionTechs, PRODUCTION_UNLOCK_TECH_IDS, productionBuildings } from '../../src/domain/production';
 import {
   CONDITIONAL_TRAINING_FAMILIES,
   isHealingUnlockTechForBuilding,
@@ -45,16 +45,6 @@ const garrisonGeneral = garrisonGeneralRaw as unknown as GarrisonGeneralDataset;
 const trees = await loadTrees();
 const ctx = { core: CORE, trees };
 const ageTechSet = new Set<number>(AGE_TECH_IDS);
-
-/**
- * Issue #1525 严守等价重构原则，不顺手修改未验收的既有页面行为。
- * 固定 .dat（army_research.json node 787）表明波希米亚「榴弹炮（1709）」由手推炮（36，需化学 47）升级而来，
- * 既有代码遗漏该门控已另立 Issue #1539 跟进；此处显式登记并做双向校验：
- * 一旦 #1539 补齐 1709（或 .dat 不再升级出 1709），须同步清空此项，防待修复记录过期。
- */
-const KNOWN_PENDING_UPGRADE_GAPS: Readonly<Record<number, readonly number[]>> = {
-  47: [1709],
-};
 
 /**
  * 从固定 .dat 派生数据（army_research.json + garrison_general.json + trees.json）独立推导期望的训练解锁规则，
@@ -190,15 +180,7 @@ function auditTrainingUnlocks(gates: readonly TrainingUnlockGate[], families: re
   }
   for (const [techId, directUnits] of datUnitEnablesByTech) {
     if (datRelocByTech.has(techId)) continue;
-    const expanded = expandUpgrades(directUnits);
-    const pending = KNOWN_PENDING_UPGRADE_GAPS[techId] ?? [];
-    for (const pid of pending) {
-      if (!expanded.includes(pid)) {
-        errors.push(`stale KNOWN_PENDING_UPGRADE_GAPS entry: tech ${techId} unit ${pid} no longer derived from .dat`);
-      }
-    }
-    const pendingSet = new Set<number>(pending);
-    expectedGateMap.set(techId, { unitIds: expanded.filter((uid) => !pendingSet.has(uid)) });
+    expectedGateMap.set(techId, { unitIds: expandUpgrades(directUnits) });
   }
 
   const seenGateTechs = new Set<number>();
@@ -256,8 +238,10 @@ describe('#1525 trainingUnlocks single source of truth & .dat consistency', () =
     }
 
     // 3. 门控单位漏项或误增必须失败
-    const droppedUnit = TRAINING_UNLOCK_GATES.map((g) => (g.techId === 47 ? { ...g, unitIds: g.unitIds.filter((u) => u !== 691) } : g));
-    expect(auditTrainingUnlocks(droppedUnit, CONDITIONAL_TRAINING_FAMILIES).some((e) => e.includes('gate tech 47 unitIds mismatch'))).toBe(true);
+    for (const droppedUid of [691, 1709]) {
+      const droppedUnit = TRAINING_UNLOCK_GATES.map((g) => (g.techId === 47 ? { ...g, unitIds: g.unitIds.filter((u) => u !== droppedUid) } : g));
+      expect(auditTrainingUnlocks(droppedUnit, CONDITIONAL_TRAINING_FAMILIES).some((e) => e.includes('gate tech 47 unitIds mismatch'))).toBe(true);
+    }
 
     const extraUnit = TRAINING_UNLOCK_GATES.map((g) => (g.techId === 47 ? { ...g, unitIds: [...g.unitIds, 1699] } : g));
     expect(auditTrainingUnlocks(extraUnit, CONDITIONAL_TRAINING_FAMILIES).some((e) => e.includes('gate tech 47 unitIds mismatch'))).toBe(true);
@@ -277,6 +261,8 @@ describe('#1525 trainingUnlocks single source of truth & .dat consistency', () =
     expect(requiredTrainingUnlockTech(36, 49)).toBe(47);
     expect(requiredTrainingUnlockTech(420, 45)).toBe(47);
     expect(requiredTrainingUnlockTech(691, 45)).toBe(47);
+    expect(requiredTrainingUnlockTech(1709, 49)).toBe(47);
+    expect(requiredTrainingUnlockTech(1709)).toBe(47);
     expect(requiredTrainingUnlockTech(759, 12)).toBe(16);
     expect(requiredTrainingUnlockTech(761, 12)).toBe(16);
     expect(requiredTrainingUnlockTech(759, 82)).toBeUndefined();
@@ -345,5 +331,51 @@ describe('#1525 trainingUnlocks single source of truth & .dat consistency', () =
     expect(
       availableHealingTechs(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 1189, civ: 'Malay', age: 4, unitId: 420, entry: 'created' }).map((t) => t.id),
     ).not.toContain(47);
+  });
+
+  it('Issue 1539: gates Bohemians Houfnice (1709) behind Chemistry (47) in Imperial and blocks early unlock in Castle', () => {
+    const houfnice = CORE.unitById[1709]!;
+    const bombard = CORE.unitById[36]!;
+    const hc = CORE.unitById[5]!;
+    const workshop = CORE.buildingById[49]!;
+    const range = CORE.buildingById[87]!;
+
+    // 帝王时代未勾化学 47：持续生产与驻军预览均拦截，勾选 47 后恢复且算出 26 人
+    const impWithoutCfg = { ...DEFAULT_PRODUCTION, civ: 'Bohemians', age: 4, techs: [], rows: [{ unit: 1709, building: 49, count: '1' }] };
+    const impWithCfg = { ...impWithoutCfg, techs: [47] };
+    expect(productionBuildings(ctx, impWithoutCfg, houfnice)).toEqual([]);
+    expect(calculateProduction(ctx, impWithoutCfg).errors.length).toBeGreaterThan(0);
+    expect(productionBuildings(ctx, impWithCfg, houfnice)).toEqual([49]);
+    const impWithRes = calculateProduction(ctx, impWithCfg);
+    expect(impWithRes.errors).toEqual([]);
+    expect(impWithRes.total).toBe(26);
+
+    expect(getGarrisonCandidates(ctx, workshop, { civ: 'Bohemians', age: 4, techs: [], rows: [] }).find((c) => c.id === 1709)).toBeUndefined();
+    const gWithout = calculateGeneralGarrison(ctx, workshop, {
+      civ: 'Bohemians',
+      age: 4,
+      techs: [],
+      rows: [{ unitId: 1709, count: '1', entry: 'created' }],
+    });
+    expect(gWithout.errors).toContain('榴弹炮不能以所选方式驻军。');
+    expect(getGarrisonCandidates(ctx, workshop, { civ: 'Bohemians', age: 4, techs: [47], rows: [] }).find((c) => c.id === 1709)).toMatchObject({
+      canCreate: true,
+      canEnter: false,
+    });
+    expect(
+      calculateGeneralGarrison(ctx, workshop, { civ: 'Bohemians', age: 4, techs: [47], rows: [{ unitId: 1709, count: '1', entry: 'created' }] }).errors,
+    ).toEqual([]);
+
+    // 城堡时代勾选提前化学 47：帝王单位 1709 与 36 在持续生产与驻军预览均拦截，火枪手 5 正常放行
+    const castleWithChem = { ...DEFAULT_PRODUCTION, civ: 'Bohemians', age: 3, techs: [47], rows: [{ unit: 1709, building: 49, count: '1' }] };
+    expect(productionBuildings(ctx, castleWithChem, houfnice)).toEqual([]);
+    expect(productionBuildings(ctx, castleWithChem, bombard)).toEqual([]);
+    expect(productionBuildings(ctx, castleWithChem, hc)).toEqual([87]);
+    expect(calculateProduction(ctx, castleWithChem).errors.length).toBeGreaterThan(0);
+    expect(calculateProduction(ctx, { ...castleWithChem, rows: [{ unit: 5, building: 87, count: '1' }] }).errors).toEqual([]);
+    const castleWorkshopCands = getGarrisonCandidates(ctx, workshop, { civ: 'Bohemians', age: 3, techs: [47], rows: [] });
+    expect(castleWorkshopCands.find((c) => c.id === 1709)).toBeUndefined();
+    expect(castleWorkshopCands.find((c) => c.id === 36)).toBeUndefined();
+    expect(getGarrisonCandidates(ctx, range, { civ: 'Bohemians', age: 3, techs: [47], rows: [] }).find((c) => c.id === 5)?.canCreate).toBe(true);
   });
 });

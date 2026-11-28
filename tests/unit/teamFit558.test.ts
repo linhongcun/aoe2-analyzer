@@ -68,6 +68,19 @@ describe('#558 full-tree shape identity and sources', () => {
     );
     const bohemians = project('Bohemians', []);
     expect(bohemians.directions.find((d) => d.role === 'siege')!.added.find((r) => r.key === 'Bombard Cannon')!.terminalKeys).toEqual(['Houfnice']);
+    // Issue 1539: 波希米亚榴弹炮（1709）路线地点须标注化学（47）解锁条件，与手推炮一致
+    const bohemianShapes = fitShapes(core, trees, ['Bohemians']);
+    const houfnice = bohemianShapes.find((s) => s.key === 'Houfnice')!;
+    const bombard = bohemianShapes.find((s) => s.key === 'Bombard Cannon')!;
+    expect(houfnice.rawIds).toContain(1709);
+    expect(houfnice.locations[0]?.techs).toContain(47);
+    expect(houfnice.locations[0]?.techs).toEqual(bombard.locations[0]?.techs);
+    expect(
+      bohemians.directions
+        .find((d) => d.role === 'siege')!
+        .added.find((r) => r.key === 'Bombard Cannon')!
+        .forms.find((f) => f.key === 'Houfnice')!.locations[0]?.techs,
+    ).toContain(47);
     expect(project('', ['Franks']).forward).toEqual([]);
     expect(project('Italians', ['Franks']).forward.find((r) => r.key === 'p:Italians-team')!.unlocks).toEqual([882]);
     expect(
