@@ -152,10 +152,10 @@ function formatDelta(n: number) {
 function listed(ctx: ProductionContext, civ: string, age: number, id: number) {
   return productionTechs(ctx, { civ, age }).some((tech) => tech.id === id);
 }
-function unlockNames(ctx: ProductionContext, civ: string, id: number): string[] {
+function unlockNames(ctx: ProductionContext, civ: string, age: number, id: number): string[] {
   const tech = ctx.core.techById[id];
   if (!tech || !tech.civs.includes(civ)) return [];
-  const probeAge = productionTechAge(tech, civ);
+  const probeAge = Math.max(age, productionTechAge(tech, civ));
   if (!listed(ctx, civ, probeAge, id)) return [];
   const before = new Set(productionUnits(ctx, shell(civ, probeAge, [])).map((unit) => unit.id));
   return productionUnits(ctx, shell(civ, probeAge, [id]))
@@ -254,7 +254,7 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
   for (const id of UNLOCK_IDS) {
     const tech = ctx.core.techById[id];
     const selected = config.techs.includes(id);
-    const names = open ? unlockNames(ctx, config.civ, id) : [];
+    const names = open ? unlockNames(ctx, config.civ, age!, id) : [];
     if (!selected && !names.length) continue;
     const selectable = open && names.length > 0 && listed(ctx, config.civ, age!, id);
     let invalidReason = '';
