@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-civ-evaluation.json",
+  "title": "AoE2 deterministic civilization capability evaluation data",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "generatedBy": {
+          "const": "scripts/civ_evaluation_build.ts"
+        },
+        "patch": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "civCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "slice": {
+          "type": "object",
+          "properties": {
+            "age": {
+              "type": "integer",
+              "enum": [2, 3, 4]
+            },
+            "goldState": {
+              "type": "string",
+              "enum": ["full", "none"]
+            },
+            "theater": {
+              "type": "string",
+              "enum": ["land", "naval"]
+            }
+          },
+          "required": ["age", "goldState", "theater"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["generatedBy", "patch", "date", "commit", "sha256", "civCount", "slice"],
+      "additionalProperties": false
+    },
+    "axes": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": ["cavalry", "ranged", "infantry", "siege", "monk", "defense", "economy"]
+          },
+          "zh": {
+            "$ref": "common.defs.json#/$defs/nonEmptyString"
+          },
+          "shareLabel": {
+            "$ref": "common.defs.json#/$defs/nonEmptyString"
+          }
+        },
+        "required": ["key", "zh", "shareLabel"],
+        "additionalProperties": false
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "summary": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "cards": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "$ref": "common.defs.json#/$defs/nonEmptyString"
+              },
+              "body": {
+                "$ref": "common.defs.json#/$defs/nonEmptyString"
+              }
+            },
+            "required": ["title", "body"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["version", "date", "summary", "cards"],
+      "additionalProperties": false
+    },
+    "civs": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/civEntry"
+      }
+    }
+  },
+  "required": ["schemaVersion", "meta", "axes", "rubric", "civs"],
+  "additionalProperties": false,
+  "$defs": {
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "axisStatus": {
+      "type": "string",
+      "enum": ["ok", "locked", "no-free-unit", "none"]
+    },
+    "evidenceLine": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "zh": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "summary": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "regional": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "zh", "summary"],
+      "additionalProperties": false
+    },
+    "militaryAxis": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/score" },
+        "status": { "$ref": "#/$defs/axisStatus" },
+        "lines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidenceLine" }
+        },
+        "bonuses": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "gaps": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" }
+      },
+      "required": ["score", "status", "lines", "bonuses", "gaps", "unmodeled"],
+      "additionalProperties": false
+    },
+    "monkAxis": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/score" },
+        "status": { "$ref": "#/$defs/axisStatus" },
+        "lines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidenceLine" }
+        },
+        "ownedTechs": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "missingTechs": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "bonuses": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" }
+      },
+      "required": ["score", "status", "lines", "ownedTechs", "missingTechs", "bonuses", "unmodeled"],
+      "additionalProperties": false
+    },
+    "economyAxis": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/score" },
+        "status": { "$ref": "#/$defs/axisStatus" },
+        "factors": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "gaps": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" }
+      },
+      "required": ["score", "status", "factors", "gaps", "unmodeled"],
+      "additionalProperties": false
+    },
+    "civEntry": {
+      "type": "object",
+      "properties": {
+        "scores": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "items": { "$ref": "#/$defs/score" }
+        },
+        "axes": {
+          "type": "object",
+          "properties": {
+            "cavalry": { "$ref": "#/$defs/militaryAxis" },
+            "ranged": { "$ref": "#/$defs/militaryAxis" },
+            "infantry": { "$ref": "#/$defs/militaryAxis" },
+            "siege": { "$ref": "#/$defs/militaryAxis" },
+            "monk": { "$ref": "#/$defs/monkAxis" },
+            "defense": { "$ref": "#/$defs/militaryAxis" },
+            "economy": { "$ref": "#/$defs/economyAxis" }
+          },
+          "required": ["cavalry", "ranged", "infantry", "siege", "monk", "defense", "economy"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["scores", "axes"],
+      "additionalProperties": false
+    }
+  }
+}

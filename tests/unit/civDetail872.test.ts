@@ -4,7 +4,6 @@ import techCatalog from '../../data/game/techs.json';
 import { civByEn, civs, loadCore, type Core } from '../../src/data';
 import { civUniqueTechs, civUniqueUnitItems, civUniqueUnits, kitUpgradeLabel, relatedRegionalLines, relatedRegionalUnitItems } from '../../src/domain/civKit';
 import { regionalUnitLines } from '../../src/domain/civUnits';
-import { strengths } from '../../src/domain/ratings';
 
 let core: Core;
 
@@ -186,15 +185,13 @@ describe('文明详情套件装配', () => {
     expect(tokens).not.toMatch(/\.civ-read\s*\{/);
   });
 
-  it('评分、位置和开局字段还在，优劣计算没有删掉', () => {
+  it('团战位置与开局字段保留，旧主观 s 已退役并更新详情页提示句', () => {
     const mongols = civByEn('Mongols');
     if (!mongols) throw new Error('Mongols');
-    expect(mongols.s).toHaveLength(8);
     expect(typeof mongols.fl).toBe('number');
     expect(typeof mongols.pk).toBe('number');
     expect(mongols.op.length).toBeGreaterThan(0);
-    const [pros, cons] = strengths(mongols);
-    expect(pros).toHaveLength(3);
-    expect(cons).toHaveLength(3);
+    const detail = readFileSync('src/features/civs/components/CivDetail.tsx', 'utf8');
+    expect(detail).toContain('团战位置和开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。');
   });
 });

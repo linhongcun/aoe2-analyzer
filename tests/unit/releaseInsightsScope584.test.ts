@@ -10,7 +10,7 @@ describe('#584 insight presentation CI scope', () => {
     const selected = plan('src/domain/insights.ts');
     expect(selected).toMatchObject({ full: false, data: false, scope: 'targeted', features: ['civs', 'units'], browser: 'capped' });
     expect(selected.unit.filter((path: string) => path === 'tests/unit/insights584.test.ts')).toHaveLength(1);
-    expect(selected.e2e).toEqual(expect.arrayContaining(['tests/e2e/insights584.spec.ts', 'tests/e2e/civ603.spec.ts']));
+    expect(selected.e2e).toEqual(expect.arrayContaining(['tests/e2e/insights584.spec.ts', 'tests/e2e/civNav602.spec.ts']));
     expect(selected.e2e.filter((path: string) => path === 'tests/e2e/insights584.spec.ts')).toHaveLength(1);
     expect(selected.features).not.toContain('insights');
   });

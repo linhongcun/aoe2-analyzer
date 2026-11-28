@@ -2,85 +2,88 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { RATING_BASIS, RATING_FILE_VERIFIED_AT } from '../../src/data/ratingBasis';
-import { AXES } from '../../src/domain/ratings';
+import evalJson from '../../data/game/civ_evaluation.json';
+import { LAND_AXES, type CivEvaluationData } from '../../src/domain/civEvaluationTypes';
 import { defaultTeamBonusConfig, encodeTeamBonuses, updateTeamRoster } from '../../src/domain/teamBonuses';
-import Compare, { COMPARE_AXIS_NAMES_NOTE, CompareRatingDetail, compareRatingSummary } from '../../src/features/compare/components/Compare';
+import Compare, { COMPARE_LEDE } from '../../src/features/compare/components/Compare';
+import { CompareRubric } from '../../src/features/compare/components/CompareRubric';
 
-const PAGE_LEDE = '选定两个文明，先对照文明资料，再按需参考开局示例与主观分数。分数不是胜率或精确战力。';
-const FACT_NOTE = '以下四项是文明机制资料，不由主观分数推导。';
+const EVAL_DATA = evalJson as unknown as CivEvaluationData;
+const PAGE_LEDE =
+  '选定两个文明，先对照文明资料与参考开局，再查看基于游戏数据派生的陆战 7 维客观能力评估与证据明细；底部另附主观团战位置参考。各项指数均不代表胜率或精确战力。';
+const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_TITLE = '参考开局（打法示例）';
-const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由评分推导。请按地图、对手和当前局势调整。';
-const RUBRIC_NOTE = '特色兵种、城堡科技、帝王科技和团队加成属于资料对照；参考开局另列为维护者整理的可选打法示例。两者均不由这些分数推导。';
-const SUMMARY =
-  '八维分数是维护者整理的 1–10 整数，用来对照和画雷达，不是胜率或精确战力。各轴没有单独的量化规则，规则待核。分数适用的游戏补丁未知。同一分数没有按地图、时代或打法拆开，这些边界未知。可复查的记录是维护者主观判断，没有逐条出处，缺出处的部分待核。旧说明写过团战排位社区的普遍看法。这份文件没有可复查的社区出处，该依据待核，不能当成已证实来源。文件复核日 2026-11-10 只表示本文件结构和口径查过，不是逐文明重打分，也不表示已经对齐当前资料版本。';
+const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
+const SUMMARY = '基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；本区评估陆战 7 维，海战另见独立海战视图。';
+const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估；不代表胜率。';
 
-function page(path: string) {
-  return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(Compare)));
+function page(path: string, initialEvalData: CivEvaluationData | null = EVAL_DATA) {
+  return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(Compare, initialEvalData ? { initialEvalData } : {})));
 }
 
 function text(html: string) {
   return html.replace(/<[^>]+>/g, '');
 }
 
-describe('#941 文明对比信息层级', () => {
-  it('短摘要逐字保留裁定文案，复核日来自评分文件', () => {
-    expect(RATING_FILE_VERIFIED_AT).toBe('2026-11-10');
-    expect(compareRatingSummary(RATING_FILE_VERIFIED_AT)).toBe(SUMMARY);
-    expect(SUMMARY).toContain('没有按地图、时代或打法拆开');
-    expect(SUMMARY).toContain('不能当成已证实来源');
-  });
-
-  it('资料先于主观评分，完整口径默认收起且摘要、表和雷达保留', () => {
+describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估', () => {
+  it('资料与参考开局先于客观评估，完整口径默认收起且 7 维对照、雷达与底部主观位置清晰区隔', () => {
+    expect(COMPARE_LEDE).toBe(PAGE_LEDE);
     const html = page('/compare?a=Franks&b=Britons');
     const body = text(html);
     expect(body).toContain(PAGE_LEDE);
-    expect(html).toContain(`data-testid="compare-rating-summary"`);
+    expect(html).toContain('data-testid="compare-rating-summary"');
     expect(body).toContain(SUMMARY);
-    expect(html).not.toContain('>完整评分口径<');
-    expect(html).toContain('查看完整评分口径');
+    expect(html).not.toContain('data-testid="compare-rating-full"');
+    expect(body).toContain('查看完整计算口径');
+    expect(body).toContain('客观能力评估（陆战 7 维）');
+    expect(body).toContain('DE 188329 数据派生');
+    expect(body).not.toContain('主观评分参考');
+    expect(body).not.toContain('规则待核');
     expect(html.indexOf('compare-toolbar')).toBeLessThan(html.indexOf('id="compare-facts-title"'));
     expect(html.indexOf('id="compare-facts-title"')).toBeLessThan(html.indexOf('id="compare-openings-title"'));
-    expect(html.indexOf('id="compare-openings-title"')).toBeLessThan(html.indexOf('data-testid="compare-rating-basis"'));
-    expect(html.indexOf('compare-rating-basis')).toBeLessThan(html.indexOf('id="compare-scores-title"'));
-    expect(html.indexOf('id="compare-scores-title"')).toBeLessThan(html.indexOf('>能力评分<'));
-    expect(html.indexOf('>能力评分<')).toBeLessThan(html.indexOf('团战位置适配'));
-    expect(body.indexOf('查看这两个文明的团队加成来源')).toBeLessThan(body.indexOf('评分性质'));
+    expect(html.indexOf('id="compare-openings-title"')).toBeLessThan(html.indexOf('id="compare-eval-title"'));
+    expect(html.indexOf('data-testid="compare-rating-basis"')).toBeLessThan(html.indexOf('id="compare-scores-title"'));
+    expect(html.indexOf('id="compare-scores-title"')).toBeLessThan(html.indexOf('陆战 <span class="num nw">7</span> 轴雷达'));
+    expect(html.indexOf('id="crd"')).toBeLessThan(html.indexOf('id="compare-pos-title"'));
     const facts = html.match(/<section class="compare-facts"[\s\S]*?<\/section>/)?.[0] ?? '';
     expect(facts.match(/<tr(?:\s|>)/g) ?? []).toHaveLength(5);
-    expect(facts).not.toContain('参考开局');
     expect(body).toContain(FACT_NOTE);
     expect(body).toContain(OPENINGS_TITLE);
     expect(body).toContain(OPENINGS_NOTE);
     expect(body).toContain('文明 A · 法兰克');
     expect(body).toContain('文明 B · 不列颠');
-    expect(body).toContain('速城堡骑士');
-    expect(body).toContain('城堡弩兵');
+    expect(body).toContain('团战位置适配（主观参考）');
+    expect(body).toContain('维护者主观参考');
+    expect(body).toContain(POS_SUB);
+    for (const axis of LAND_AXES) expect(html).toContain(`data-axis="${axis.key}"`);
+    expect(html).not.toContain('>海军<');
     expect(html).toContain('href="/team-bonuses?');
     expect(html).toContain(encodeTeamBonuses(updateTeamRoster(defaultTeamBonusConfig(), ['Franks', 'Britons'])).replace(/&/g, '&amp;'));
-    expect(html).not.toMatch(/href="\/team-bonuses"/);
     expect(body).not.toContain('赢家');
     expect(body).not.toContain('总分');
-    expect(body).not.toContain('compare-r1-theme');
   });
 
-  it('展开区保留原句、全部轴名，且不再逐轴重复 axisGap', () => {
-    const html = renderToStaticMarkup(createElement(CompareRatingDetail));
+  it('未预加载 initialEvalData 时首屏渲染不阻塞的懒加载骨架，上方资料和下方位置立即可见', () => {
+    const html = page('/compare?a=Franks&b=Britons', null);
     const body = text(html);
-    expect(body).toContain(RATING_BASIS.axisRule);
-    expect(body).toContain(`刻度是 1–10 的整数。文件复核日 ${RATING_FILE_VERIFIED_AT}。`);
-    expect(body).toContain(RATING_BASIS.verifiedAtMeans);
-    expect(body).toContain(COMPARE_AXIS_NAMES_NOTE);
-    expect(body).toContain(RATING_BASIS.reviewableEvidence);
-    expect(body).toContain(RATING_BASIS.communityClaimNote);
-    expect(body).toContain(RATING_BASIS.uncertainty);
-    expect(body).toContain(RATING_BASIS.highlight);
-    expect(body).toContain(RUBRIC_NOTE);
-    expect(body).not.toContain('特色兵种、城堡科技、帝王科技、团队加成和开局是资料对照');
-    expect(RATING_BASIS.axes).toEqual([...AXES]);
-    for (const axis of RATING_BASIS.axes) expect(html).toContain(`<li>${axis}</li>`);
-    expect(body.split(RATING_BASIS.axisGap).length - 1).toBe(0);
-    expect(body).not.toContain('188329');
+    expect(html).toContain('data-testid="compare-eval-loading"');
+    expect(body).toContain('正在加载 DE 188329 客观能力评估数据…');
+    expect(body).toContain('独立数据分包按需加载中，不阻塞上方资料对照与下方位置参考');
+    expect(body).toContain('资料对照');
+    expect(body).toContain('参考开局（打法示例）');
+    expect(body).toContain('团战位置适配（主观参考）');
+  });
+
+  it('CompareRubric 渲染 4 张规则卡与 DE 188329 基线注记', () => {
+    const html = renderToStaticMarkup(createElement(CompareRubric, { rubric: EVAL_DATA.rubric, civCount: EVAL_DATA.meta.civCount }));
+    const body = text(html);
+    expect(body).toContain('完整计算口径');
+    expect(body).toContain('数据基线：DE 188329（2026-10-28）· 全站 56 国同源标定');
+    for (const card of EVAL_DATA.rubric.cards) {
+      expect(body).toContain(card.title);
+      expect(body).toContain(card.body);
+    }
+    expect(html).not.toMatch(/<h1(?:\s|>)/);
   });
 
   it('同文明不加高亮，非法和缺侧沿用原提示，团队链接跟当前双方', () => {
@@ -90,7 +93,7 @@ describe('#941 文明对比信息层级', () => {
     expect(page('/compare?a=Japanese&b=Mongols')).toContain('players=Japanese%2CMongols');
   });
 
-  it('Issue 1471 主标题渲染唯一 h1「文明对比」，.lhead 不含 h2 且后续分区层级不变', () => {
+  it('Issue 1471 / Issue 1563 主标题渲染唯一 h1「文明对比」，.lhead 不含 h2 且后续分区层级清晰', () => {
     for (const path of ['/compare', '/compare?a=Franks&b=Britons', '/compare?a=Nope&b=Britons', '/compare?a=Britons', '/compare?a=Franks&b=Franks']) {
       const html = page(path);
       expect(html.match(/<h1(?:\s|>)/g) ?? [], path).toHaveLength(1);
@@ -99,10 +102,8 @@ describe('#941 文明对比信息层级', () => {
       expect(lhead, path).not.toMatch(/<h2(?:\s|>)/);
       expect(html, path).toContain('<h2 id="compare-facts-title">资料对照</h2>');
       expect(html, path).toContain('<h2 class="compare-section-title" id="compare-openings-title">参考开局（打法示例）</h2>');
-      expect(html, path).toContain('<h2 class="compare-section-title">主观评分参考</h2>');
+      expect(html, path).toContain('<h2 id="compare-eval-title" class="compare-section-title">客观能力评估（陆战 <span class="num nw">7</span> 维）</h2>');
+      expect(html, path).toContain('<h2 id="compare-pos-title">团战位置适配（主观参考）</h2>');
     }
-    const detailHtml = renderToStaticMarkup(createElement(CompareRatingDetail));
-    expect(detailHtml).not.toMatch(/<h1(?:\s|>)/);
-    expect(detailHtml).toContain('<h4>完整评分口径</h4>');
   });
 });

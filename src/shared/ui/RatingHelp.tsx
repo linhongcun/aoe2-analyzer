@@ -1,28 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { DATA_SOURCES } from '../utils/dataInfo';
 import FeedbackLink from './FeedbackLink';
 import { Icon } from './Icon';
 
-/** 「能力评分」标题 + 主观评分标注（详情页、对比页共用） */
-export function RatingHeading() {
-  return (
-    <div className="ratehead">
-      <h4>能力评分</h4>
-      <RatingLabel />
-    </div>
-  );
-}
-
-/** 「主观评分，仅供参考」小字 + 问号按钮（点开说明评分来源） */
-export function RatingLabel() {
-  return (
-    <span className="ratelabel">
-      <span className="rl-text">主观评分，仅供参考</span>
-      <RatingHelp />
-    </span>
-  );
-}
-
-function RatingHelp() {
+/** Issue 1563: 客观能力评估问号口径说明按钮与浮层（桌面与移动端均 >= 44×44）。 */
+export function RatingHelp({ patch = String(DATA_SOURCES.patch?.build ?? '') }: { patch?: string }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -52,7 +34,7 @@ function RatingHelp() {
         ref={btn}
         type="button"
         className="rl-btn"
-        aria-label="评分说明"
+        aria-label="评估口径说明"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -61,17 +43,18 @@ function RatingHelp() {
         <Icon name="circle-help" className="ic rl-ic" />
       </button>
       {open && (
-        <div id={id} ref={pop} className="rl-pop" role="dialog" aria-label="评分口径在页面上" tabIndex={-1}>
-          <strong className="rl-title">评分口径在页面上</strong>
-          <p>八项分数是维护者主观整理的整数，用来画雷达。不是胜率，也不是精确战力。</p>
-          <p>各轴只有名称，没有单独的量化规则，规则待核。可复查的记录是维护者主观判断；社区出处没有写入文件，待核。</p>
-          <p>分数适用的游戏补丁未知。复核日只表示文件结构和口径查过，不是逐文明重打分，也不表示已经对齐当前资料版本。</p>
+        <div id={id} ref={pop} className="rl-pop" role="dialog" aria-label="客观评估口径说明" tabIndex={-1}>
+          <strong className="rl-title">客观评估口径说明</strong>
           <p>
-            觉得不准？
+            陆战 <span className="num nw">7</span> 维由 DE <span className="num nw">{patch}</span> 游戏数据确定性派生（
+            <span className="num nw">0–10</span> 模型指数，不是胜率或精确战力）；海战另见独立海战视图，底部团战位置仍为主观参考。
+          </p>
+          <p>
+            点开任一维度可核对双方满科技面板、加成、缺口与未折算机制。
             <FeedbackLink
               label={
                 <>
-                  反馈给我们 <Icon name="arrow-right" />
+                  数据来源与反馈 <Icon name="arrow-right" />
                 </>
               }
             />

@@ -89,7 +89,7 @@ for (const width of [390, 1280])
       for (const [route, selector] of [
         ['', '#home [data-testid="home-catalog"]'],
         ['unit/531', '#unit h1'],
-        ['civ/Franks?tab=data', '.ratehead'],
+        ['compare?a=Franks&b=Britons', '#ctab'],
         ['units', '#ugrid .unit-row'],
         ['unit/569/Franks/4', '#sim .simtab'],
       ]) {
@@ -326,17 +326,3 @@ for (const width of WIDTHS)
     await expect(pop).toBeHidden();
     await expect(card.getByRole('button', { name: '射程说明', exact: true })).toBeFocused();
   });
-
-test('#6 文明评分明确为主观数据，仅两个关键评分强调，开局建议置首', async ({ page }) => {
-  await ready(page, 'civ/Franks', '#detail h1');
-  const opening = page.locator('#detail .dmain > section').first();
-  await expect(opening).toHaveAttribute('aria-label', '开局建议');
-  await expect(opening.locator('a[href^="#/builds?bo="]').first()).toBeVisible();
-  await page.getByRole('tab', { name: '数据', exact: true }).click();
-  await expect(page.locator('.ratehead')).toContainText('主观评分，仅供参考');
-  const ratings = page.locator('#detail [data-stat^="rating-"]');
-  await expect(ratings).toHaveCount(8);
-  await expect(page.locator('#detail [data-stat^="rating-"].is-key')).toHaveCount(2);
-  await expect(page.locator('#detail [data-stat="rating-0"]')).toHaveClass(/\bis-key\b/);
-  await expect(page.locator('#detail [data-stat="rating-3"]')).toHaveClass(/\bis-key\b/);
-});

@@ -10,29 +10,13 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const CIV_TYPES = Object.freeze(['cav', 'arch', 'inf', 'naval', 'monk', 'siege', 'def', 'eco']);
-export const AXIS_NAMES = Object.freeze(['骑兵', '弓手', '步兵', '经济', '防御', '攻城', '僧侣', '海军']);
 export const META_KEYS = Object.freeze(['_doc', 'verifiedAt', 'schemaVersion', 'basis']);
 
 const META = new Set(META_KEYS);
 const TYPES = new Set(CIV_TYPES);
-const FIELDS = ['fl', 'op', 'pk', 's', 'ty'];
+const FIELDS = ['fl', 'op', 'pk', 'ty'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const BASIS_KEYS = [
-  'axes',
-  'scale',
-  'nature',
-  'reviewableEvidence',
-  'axisRule',
-  'axisGap',
-  'alignedPatch',
-  'alignedPatchStatus',
-  'verifiedAtMeans',
-  'communityClaim',
-  'communityClaimNote',
-  'highlight',
-  'uncertainty',
-  'positions',
-];
+const BASIS_KEYS = ['positions'];
 const POSITION_KEYS = ['fields', 'labels', 'independentOfAxes', 'nature', 'alignedPatch', 'alignedPatchStatus', 'source'];
 const BANNED_BASIS = ['188329', 'DE Update', '已对齐', '赢面'];
 
@@ -84,27 +68,13 @@ function requireUnknownPatch(problems, where, value) {
  */
 function validateBasis(problems, basis) {
   if (!isPlainObject(basis)) {
-    problems.push('basis: 必须是 object，写明轴、依据性质和未知项');
+    problems.push('basis: 必须是 object，写明团战站位主观口径');
     return;
   }
   if (!sameKeys(Object.keys(basis), BASIS_KEYS)) {
     problems.push(`basis: 字段必须恰好是 ${BASIS_KEYS.join('/')}`);
   }
   rejectStamp(problems, 'basis', basis);
-  if (!Array.isArray(basis.axes) || basis.axes.length !== AXIS_NAMES.length || basis.axes.some((name, index) => name !== AXIS_NAMES[index])) {
-    problems.push(`basis.axes: 必须依次是 ${AXIS_NAMES.join('、')}`);
-  }
-  if (basis.scale !== '1-10-integer') problems.push('basis.scale: 必须是 1-10-integer');
-  if (basis.nature !== 'maintainer-subjective') problems.push('basis.nature: 必须是 maintainer-subjective');
-  requirePhrase(problems, 'basis.reviewableEvidence', basis.reviewableEvidence, ['维护者主观', '待核']);
-  requirePhrase(problems, 'basis.axisRule', basis.axisRule, ['主观', '待核']);
-  requirePhrase(problems, 'basis.axisGap', basis.axisGap, ['主观', '待核']);
-  requireUnknownPatch(problems, 'basis', basis);
-  requirePhrase(problems, 'basis.verifiedAtMeans', basis.verifiedAtMeans, ['复核', '未知']);
-  if (basis.communityClaim !== 'unverified') problems.push('basis.communityClaim: 必须是 unverified，不能把没有出处的社区看法写成已证实');
-  requirePhrase(problems, 'basis.communityClaimNote', basis.communityClaimNote, ['待核']);
-  requirePhrase(problems, 'basis.highlight', basis.highlight, ['不是胜率']);
-  requirePhrase(problems, 'basis.uncertainty', basis.uncertainty, ['未知']);
 
   const positions = basis.positions;
   if (!isPlainObject(positions)) {
@@ -137,7 +107,7 @@ export function validateCivRatings(ratings, civNames) {
   if (!Array.isArray(civNames)) return ['civs.json 必须是文明数组'];
 
   if (typeof ratings._doc !== 'string' || !ratings._doc.trim()) {
-    problems.push('_doc: 必须是非空字符串，写明 8 轴顺序、1–10 分与主观口径');
+    problems.push('_doc: 必须是非空字符串，写明主观站位与口径');
   } else {
     requirePhrase(problems, '_doc', ratings._doc, ['由维护者主观判断', '不是胜率', '待核', '未知']);
   }
@@ -181,17 +151,6 @@ export function validateCivRatings(ratings, civNames) {
       for (const value of ty) {
         if (!TYPES.has(value)) problems.push(`${where}.ty: 未知类型 ${JSON.stringify(value)}`);
       }
-    }
-
-    const s = row.s;
-    if (!Array.isArray(s) || s.length !== 8) {
-      problems.push(`${where}.s: 必须恰好 8 项`);
-    } else {
-      s.forEach((value, index) => {
-        if (!Number.isInteger(value) || value < 1 || value > 10) {
-          problems.push(`${where}.s[${index}]: 必须是 1–10 的整数，实际 ${JSON.stringify(value)}`);
-        }
-      });
     }
 
     for (const field of ['fl', 'pk']) {

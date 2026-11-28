@@ -82,16 +82,22 @@ for (const [file, type] of [
       });
     }
   }
+const civEval = read('civ_evaluation');
+const topLandStats = (en) => {
+  const entry = civEval.civs?.[en];
+  if (!entry) throw new Error(`civ_evaluation.json 缺少文明：${en}`);
+  return civEval.axes
+    .map((axis, idx) => ({ label: axis.shareLabel, idx, score: entry.scores[idx] }))
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .slice(0, 3)
+    .map(({ label, score }) => [label, `${score.toFixed(1)} / 10`]);
+};
 for (const c of read('civs')) {
   add(`/civ/${c.en}`, c.zh, `${c.zh}（${c.en}）：文明加成、特色单位、科技与开局建议。`, {
     kind: 'civ',
     icon: `img/civs/${c.en.toLowerCase()}.webp`,
-    stats: [
-      ['骑兵评分', `${c.s[0]} / 10`],
-      ['经济评分', `${c.s[3]} / 10`],
-      ['防御评分', `${c.s[4]} / 10`],
-    ],
-    note: '评分是本站主观参考，不代表胜率。',
+    stats: topLandStats(c.en),
+    note: `基于 DE ${dataBuild} 游戏数据派生的模型指数，不代表胜率。`,
   });
   c.bon.forEach((text, i) => add(`/civ/${c.en}/bonus/${i}`, `${c.zh}加成 ${i + 1}`, text));
   add(`/civ/${c.en}/bonus/team`, `${c.zh}团队加成`, c.tb);

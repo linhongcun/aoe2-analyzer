@@ -26,6 +26,14 @@
       "auditStatus": "reproduced-by-check"
     },
     {
+      "file": "data/game/civ_evaluation.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
       "file": "data/game/siege.json",
       "generator": "scripts/siege_build.py",
       "pin": "dat",

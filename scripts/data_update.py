@@ -138,6 +138,7 @@ def main():
         run(sys.executable, 'scripts/%s_build.py' % name)
     run('npx', 'vite-node', 'scripts/army_cost_usage_build.ts')
     run('npx', 'vite-node', 'scripts/sim_research_prices_build.ts')
+    run('npx', 'vite-node', 'scripts/civ_evaluation_build.ts')
     run('npx', 'vite-node', 'scripts/build_orders_check.ts')
     run('npx', 'vite-node', 'scripts/effects_audit.ts')
     run(sys.executable, 'scripts/stats_crosscheck.py')

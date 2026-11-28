@@ -9,6 +9,8 @@ const main = { GITHUB_EVENT_NAME: 'push', CI_E2E_FULL: 'true' };
 const change = (path: string, before: string | null = '', after: string | null = 'changed') => ({ path, before, after });
 const browser = (changes: unknown, env = pr) => applyBrowserPolicy(planChanges(changes), env);
 
+const RETIRED_E2E = new Set(['tests/e2e/civ603.spec.ts']);
+
 describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
   it.each(['src/features/buildings/components/BuildingDetail.tsx', 'src/features/patches/Patches.tsx'])(
     '%s retains shared building history regressions',
@@ -39,7 +41,7 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
       expect(selected.data).toBe(old.data);
       if (!selected.full) {
         expect(selected.unit).toEqual(expect.arrayContaining(old.unit));
-        expect(selected.e2e).toEqual(expect.arrayContaining(old.e2e.filter((path) => !prCappedExcludes(path, selected.paths))));
+        expect(selected.e2e).toEqual(expect.arrayContaining(old.e2e.filter((path) => !RETIRED_E2E.has(path) && !prCappedExcludes(path, selected.paths))));
       }
     }
   });

@@ -51,16 +51,6 @@
       "tbEn": {
         "type": "string"
       },
-      "s": {
-        "type": "array",
-        "items": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 10
-        },
-        "minItems": 8,
-        "maxItems": 8
-      },
       "fl": {
         "type": "number"
       },
@@ -79,7 +69,7 @@
         "pattern": "^[a-z]*$"
       }
     },
-    "required": ["en", "zh", "ty", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "s", "fl", "pk", "op", "py", "pyi"],
+    "required": ["en", "zh", "ty", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "fl", "pk", "op", "py", "pyi"],
     "additionalProperties": false
   },
   "minItems": 1

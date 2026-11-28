@@ -33,10 +33,11 @@ async function compareColumnMetrics(page: Page, selector: string) {
     cells.map((cell) => {
       const rect = cell.getBoundingClientRect();
       const style = getComputedStyle(cell);
+      const target = cell.querySelector('.compare-axis-name') ?? cell;
       const range = document.createRange();
-      range.selectNodeContents(cell);
+      range.selectNodeContents(target);
       return {
-        text: cell.textContent ?? '',
+        text: (target.textContent ?? '').trim(),
         width: rect.width,
         height: rect.height,
         lineHeight: Number.parseFloat(style.lineHeight),
@@ -49,7 +50,7 @@ async function compareColumnMetrics(page: Page, selector: string) {
 
 const compareLabels = (page: Page) =>
   Promise.all([
-    compareColumnMetrics(page, '#ctab tbody tr:not(:first-child) td:first-child'),
+    compareColumnMetrics(page, '#ctab tbody tr:not(:first-child):not(.ev-row) td:first-child'),
     compareColumnMetrics(page, '#compare-facts tbody tr:not(:first-child) td:first-child'),
   ]).then(([scores, facts]) => [...scores, ...facts]);
 
@@ -57,30 +58,16 @@ for (const width of MOBILE)
   test(`#776 @${width} /compare 首列标签单行、首列 ≥64`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/compare');
-    await expect(page.locator('#compare')).toBeVisible();
+    await expect(page.locator('#ctab')).toBeVisible();
     await fontsReady(page);
     const cells = await compareLabels(page);
-    expect(cells.map((cell) => cell.text)).toEqual([
-      '骑兵',
-      '弓手',
-      '步兵',
-      '经济',
-      '防御',
-      '攻城',
-      '僧侣',
-      '海军',
-      '特色兵种',
-      '城堡科技',
-      '帝王科技',
-      '团队加成',
-      '参考开局',
-    ]);
+    expect(cells.map((cell) => cell.text)).toEqual(['骑兵', '远程', '步兵', '攻城', '僧侣', '防御', '经济', '特色兵种', '城堡科技', '帝王科技', '团队加成']);
     for (const cell of cells) {
       expect(cell.width, `${cell.text} 首列宽`).toBeGreaterThanOrEqual(64);
       expect(cell.whiteSpace, `${cell.text} 用 nowrap`).toBe('nowrap');
       expect(cell.textLines, `${cell.text} 标签单行`).toBe(1);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollHeight), `${width} 整页高度`).toBeLessThan(3400);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight), `${width} 整页高度`).toBeLessThan(3800);
   });
 
 test('#776 @1280 /compare 桌面不套用窄屏首列 nowrap', async ({ page }) => {

@@ -37,7 +37,7 @@ describe('#888 对局助手不再用评分推导强弱与打法', () => {
     expect(ratings).not.toContain('function matchup');
     expect(ratings).not.toContain('function strengthEntries');
     expect(ratings).not.toContain('STRONG_THRESHOLD');
-    expect(ratings).toContain('export function strengths');
+    expect(ratings).not.toContain('export function strengths');
     expect(ratings).toContain('export function filterCounterUnits');
   });
 

@@ -23,7 +23,7 @@ test('#558 Compare晚到规范化不能夺回已发起的Matchup导航', async (
     // Keep the original smoke's immediate departure after the rating text exists;
     // waiting for Compare's canonical URL here would hide the stale-effect race.
     await page.goto('./#/compare');
-    await expect(page.locator('#compare .ratehead')).toContainText('主观评分，仅供参考');
+    await expect(page.locator('#compare .ratehead')).toContainText('DE 188329 数据派生');
     await page.goto('./#/matchup');
     await expect(page).toHaveURL(/#\/matchup$/);
     await expect(page.locator('#mres')).toContainText('通用类型反制');
