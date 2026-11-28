@@ -24,7 +24,7 @@ import {
   type ConditionalTrainingFamily,
   type TrainingUnlockGate,
 } from '../../src/domain/trainingUnlocks';
-import { trainingAtBuilding } from '../../src/domain/unitTrainingSites';
+import { catalogueTrainingUnit, trainingAtBuilding } from '../../src/domain/unitTrainingSites';
 
 interface ArmyResearchNode {
   requires?: number[];
@@ -289,8 +289,16 @@ describe('#1525 trainingUnlocks single source of truth & .dat consistency', () =
           const isFreeUnlock = freeProductionTechs(ctx, { civ: civ.en, age: 4 }).has(gate.techId);
           const prodWithout = productionBuildings(ctx, { ...DEFAULT_PRODUCTION, civ: civ.en, age: 4, techs: [] }, u);
           const prodWith = productionBuildings(ctx, { ...DEFAULT_PRODUCTION, civ: civ.en, age: 4, techs: [gate.techId] }, u);
-          const candWithout = getGarrisonCandidates(ctx, b, { civ: civ.en, age: 4, techs: [], rows: [] }).find((c) => c.id === uid);
-          const candWith = getGarrisonCandidates(ctx, b, { civ: civ.en, age: 4, techs: [gate.techId], rows: [] }).find((c) => c.id === uid);
+          const garrisonUid = catalogueTrainingUnit(uid);
+          const candsWithout = getGarrisonCandidates(ctx, b, { civ: civ.en, age: 4, techs: [], rows: [] });
+          const candsWith = getGarrisonCandidates(ctx, b, { civ: civ.en, age: 4, techs: [gate.techId], rows: [] });
+          const candWithout = candsWithout.find((c) => c.id === garrisonUid);
+          const candWith = candsWith.find((c) => c.id === garrisonUid);
+
+          if (garrisonUid !== uid) {
+            expect(candsWithout.some((c) => c.id === uid)).toBe(false);
+            expect(candsWith.some((c) => c.id === uid)).toBe(false);
+          }
 
           if (isFreeUnlock) {
             expect([civ.en, gate.techId]).toEqual(['Turks', 47]);

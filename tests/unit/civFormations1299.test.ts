@@ -168,15 +168,17 @@ describe('#1299 九文明驻军满科技与工具数据核实', () => {
     });
     expect([bul18.totalProjectiles, bul19.totalProjectiles]).toEqual([16, 17]);
 
-    // 西西里城楼产精锐萨金特卫兵（1661）同样不增箭
+    // 西西里城楼规范主 ID 精锐萨金特卫兵（1659，Issue 1547 合并 1661 留驻权限）外部进入与生产留驻均不增箭
     const donjon = ctx.core.buildingById[1665]!;
-    const donjonSerjeant = calculateGeneralGarrison(ctx, donjon, {
-      civ: 'Sicilians',
-      age: 4,
-      techs: [199, 200, 201, 47],
-      rows: [{ unitId: 1661, count: '10', entry: 'enter' }],
-    });
-    expect([donjonSerjeant.errors, donjonSerjeant.totalProjectiles, donjonSerjeant.rows[0]?.powerEach]).toEqual([[], 3, 0]);
+    for (const entry of ['enter', 'created'] as const) {
+      const donjonSerjeant = calculateGeneralGarrison(ctx, donjon, {
+        civ: 'Sicilians',
+        age: 4,
+        techs: [199, 200, 201, 47],
+        rows: [{ unitId: 1659, count: '10', entry }],
+      });
+      expect([donjonSerjeant.errors, donjonSerjeant.totalProjectiles, donjonSerjeant.rows[0]?.powerEach], entry).toEqual([[], 3, 0]);
+    }
 
     // 日本无射箭槽对照：5 劲弩 7/7、5 村民 6/7
     const keep = ctx.core.buildingById[235]!;
