@@ -1,22 +1,25 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadCore, loadTrees } from '../../src/data';
+import { civs, loadCore, loadTrees } from '../../src/data';
 import {
   calculateConstruction,
   constructionLink,
+  constructionTechs,
   decodeConstruction,
   encodeConstruction,
+  freeConstructionTechs,
   idealConstructionSeconds,
   toggleConstructionTech,
   CONSTRUCTION_DATA,
   DEFAULT_CONSTRUCTION,
   type ConstructionConfig,
   type ConstructionContext,
+  type ConstructionTask,
 } from '../../src/domain/construction';
 import eco from '../../data/game/eco.json';
 import { buildOrders } from '../../src/data/buildOrders';
 import { simulateBuild, type EcoData } from '../../src/domain/buildSim';
 import { GARRISON_TECH_DATA } from '../../src/domain/garrisonTechs';
-import { gatherModel } from '../../src/domain/realCost';
+import { gatherModel, hasGatherAttrEffect } from '../../src/domain/realCost';
 let ctx: ConstructionContext;
 beforeAll(async () => {
   ctx = { core: await loadCore(), trees: await loadTrees() };
@@ -275,5 +278,133 @@ describe('#227 construction', () => {
     const noTask = calc({ buildingId: 82, civ: 'Khitans', age: 4, builders: '1', baseline: '1', hasTownCenter: true, task: '' });
     expect(noTask.errors).toEqual([]);
     expect(noTask.warnings.some((w) => w.includes('牧场取代农田'))).toBe(false);
+  });
+  it('limits constructionTechs gathering pool to 11 gather ecoTechs across all 56 civs (Issue 1536)', () => {
+    const expectedGatherIds = [13, 14, 55, 182, 202, 203, 213, 221, 249, 278, 279];
+    const derivedGatherIds = Object.entries(eco.ecoTechs)
+      .filter(([, tech]) => hasGatherAttrEffect(tech.effects))
+      .map(([id]) => Number(id))
+      .sort((a, b) => a - b);
+    expect(derivedGatherIds).toEqual(expectedGatherIds);
+
+    const forbidden = new Set([47, 373, 506, 8, 12, 15, 17, 22, 23, 34, 35, 48, 65, 101, 102, 103, 280, 906]);
+    const tasks: ConstructionTask[] = ['', 'farm', 'wood', 'gold', 'stone'];
+    expect(civs).toHaveLength(56);
+    for (const civ of civs) {
+      for (const age of [1, 2, 3, 4]) {
+        for (const task of tasks) {
+          for (const buildingId of [82, 235, 236]) {
+            const shapeIds = new Set(buildingId === 236 ? [64] : (GARRISON_TECH_DATA.unitUpgradeTechs?.[buildingId] ?? []));
+            const ids = constructionTechs(ctx, config({ buildingId, civ: civ.en, age, task, techs: [] })).map((t) => t.id);
+            for (const id of ids) {
+              expect(forbidden.has(id), `${civ.en}/age=${age}/b=${buildingId}/task=${task}/tech=${id}`).toBe(false);
+              expect(
+                id === 54 || shapeIds.has(id) || (task !== '' && derivedGatherIds.includes(id)),
+                `${civ.en}/age=${age}/b=${buildingId}/task=${task}/tech=${id}`,
+              ).toBe(true);
+            }
+          }
+        }
+      }
+    }
+
+    const turksWood = config({ buildingId: 82, civ: 'Turks', age: 4, task: 'wood', techs: [] });
+    const turksIds = constructionTechs(ctx, turksWood)
+      .map((t) => t.id)
+      .sort((a, b) => a - b);
+    expect(turksIds).toEqual([13, 14, 54, 55, 182, 202, 203, 213, 221, 249, 278]);
+    expect(turksIds).toHaveLength(11);
+    const turksRes = calculateConstruction(ctx, turksWood);
+    expect(turksRes.errors).toEqual([]);
+    expect(turksRes.target!.seconds).toBe(100);
+    expect(turksRes.target!.forgone).toBeCloseTo(120.7, 1);
+
+    const bohCastle = config({ buildingId: 82, civ: 'Bohemians', age: 3, task: 'wood', techs: [] });
+    const bohIds = constructionTechs(ctx, bohCastle).map((t) => t.id);
+    expect(bohIds).not.toContain(47);
+    expect(bohIds).not.toContain(373);
+    expect([...calculateConstruction(ctx, bohCastle).free].sort((a, b) => a - b)).toEqual([55, 182, 278, 279]);
+  });
+  it('clips freeConstructionTechs to intrinsic construction/gather pool across 56 civs x 4 ages x 38 buildings x 5 tasks (Issue 1536)', () => {
+    const gatherSet = new Set([13, 14, 55, 182, 202, 203, 213, 221, 249, 278, 279]);
+    const tasks: ConstructionTask[] = ['', 'farm', 'wood', 'gold', 'stone'];
+    const buildingIds = Object.keys(CONSTRUCTION_DATA.buildings).map(Number);
+    expect(buildingIds).toHaveLength(38);
+    const shapeAllowed = (buildingId: number) => {
+      const ids = new Set<number>([54]);
+      const add = (id: number) => {
+        if (ids.has(id)) return;
+        ids.add(id);
+        const pre = ctx.core.techById[id]?.pre;
+        if (pre) add(pre);
+      };
+      for (const id of buildingId === 236 ? [64] : (GARRISON_TECH_DATA.unitUpgradeTechs?.[buildingId] ?? [])) add(id);
+      return ids;
+    };
+    const shapeByBuilding = new Map(buildingIds.map((id) => [id, shapeAllowed(id)]));
+    for (const civ of civs) {
+      for (const age of [1, 2, 3, 4]) {
+        for (const buildingId of buildingIds) {
+          const baseAllowed = shapeByBuilding.get(buildingId)!;
+          for (const task of tasks) {
+            const free = freeConstructionTechs(ctx, config({ buildingId, civ: civ.en, age, task, techs: [] }));
+            for (const id of free) {
+              expect(baseAllowed.has(id) || (task !== '' && gatherSet.has(id)), `${civ.en}/age=${age}/b=${buildingId}/task=${task}/free=${id}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+
+    const noTaskCivs = ['Bohemians', 'Byzantines', 'Franks', 'Magyars', 'Malay', 'Slavs', 'Teutons', 'Turks', 'Vietnamese', 'Vikings'];
+    for (const civ of noTaskCivs) {
+      expect(freeConstructionTechs(ctx, config({ buildingId: 82, civ, age: 4, task: '' })).size, `${civ} task=''`).toBe(0);
+    }
+    for (const civ of ['Byzantines', 'Magyars', 'Malay', 'Slavs', 'Teutons', 'Turks', 'Vietnamese']) {
+      expect(freeConstructionTechs(ctx, config({ buildingId: 82, civ, age: 4, task: 'wood' })).size, `${civ} task='wood'`).toBe(0);
+    }
+    expect([...freeConstructionTechs(ctx, config({ buildingId: 82, civ: 'Franks', age: 4, task: 'wood' }))].sort((a, b) => a - b)).toEqual([13, 14]);
+    expect([...freeConstructionTechs(ctx, config({ buildingId: 82, civ: 'Bohemians', age: 4, task: 'wood' }))].sort((a, b) => a - b)).toEqual([
+      55, 182, 278, 279,
+    ]);
+    expect([...freeConstructionTechs(ctx, config({ buildingId: 82, civ: 'Vikings', age: 4, task: 'wood' }))].sort((a, b) => a - b)).toEqual([213, 249]);
+  });
+  it('preserves tower shape prereqs and keeps URL-imported Chemistry unlockable on non-tower buildings (Issue 1536)', () => {
+    const korKeepCfg = config({ buildingId: 235, civ: 'Koreans', age: 4, task: '' });
+    expect(constructionTechs(ctx, korKeepCfg).map((t) => t.id)).toEqual([54, 63]);
+    const korKeep = calculateConstruction(ctx, korKeepCfg);
+    expect(korKeep.errors).toEqual([]);
+    expect([...korKeep.free].sort((a, b) => a - b)).toEqual([63, 140]);
+    expect(korKeep.target!.seconds).toBe(40);
+
+    const korBbtInit = config({ buildingId: 236, civ: 'Koreans', age: 4, task: '' });
+    expect(constructionTechs(ctx, korBbtInit).map((t) => t.id)).toEqual([54, 64]);
+    const korBbtNext = toggleConstructionTech(ctx, korBbtInit, 64);
+    expect(korBbtNext).toContain(47);
+    expect(korBbtNext).toContain(64);
+    const korBbt = calculateConstruction(ctx, { ...korBbtInit, techs: korBbtNext });
+    expect(korBbt.errors).toEqual([]);
+    expect(korBbt.free.has(64)).toBe(true);
+    expect(korBbt.single).toBe(80);
+    expect(korBbt.target!.seconds).toBe(40);
+
+    const turksBbtInit = config({ buildingId: 236, civ: 'Turks', age: 4, task: '' });
+    expect(constructionTechs(ctx, turksBbtInit).map((t) => t.id)).toEqual([54, 64]);
+    const turksBbtNext = toggleConstructionTech(ctx, turksBbtInit, 64);
+    expect(turksBbtNext).toContain(47);
+    expect(turksBbtNext).toContain(64);
+    const turksBbt = calculateConstruction(ctx, { ...turksBbtInit, techs: turksBbtNext });
+    expect(turksBbt.errors).toEqual([]);
+    expect(turksBbt.free.has(47)).toBe(true);
+    expect(turksBbt.single).toBe(80);
+    expect(turksBbt.target!.seconds).toBe(40);
+
+    const turksCastleWithChem = config({ buildingId: 82, civ: 'Turks', age: 4, task: '', techs: [47] });
+    expect(constructionTechs(ctx, turksCastleWithChem).map((t) => t.id)).toContain(47);
+    const turksCastleRes = calculateConstruction(ctx, turksCastleWithChem);
+    expect(turksCastleRes.errors).toEqual([]);
+    expect(turksCastleRes.free.has(47)).toBe(false);
+    expect(toggleConstructionTech(ctx, turksCastleWithChem, 47)).not.toContain(47);
+    expect(calculateConstruction(ctx, { ...turksCastleWithChem, task: 'wood' }).free.has(47)).toBe(false);
   });
 });

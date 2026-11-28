@@ -1,11 +1,12 @@
 /** Issue 227: audited ordinary-villager construction, independent of historical opening simulations. */
 import { CONSTRUCTION_DATA } from '../data/construction';
 import type { ConstructionData } from '../data/construction';
+import { ECO } from '../data/eco';
 import { civByEn, type Core } from '../data';
 import type { Trees } from './types';
 import { civStatus } from './simulator';
-import { gatherModel, type GatherModel } from './realCost';
-import { productionTechAge, productionTechs } from './production';
+import { gatherModel, hasGatherAttrEffect, type GatherModel } from './realCost';
+import { productionTechAge } from './production';
 import { GARRISON_TECH_DATA, freeGarrisonTechs } from './garrisonTechs';
 import { buildingAge as constructionBuildingAge, isCivTechEnabled, litTreeIds } from './availabilityAge';
 import { AGE_TECH_IDS } from './gameIds';
@@ -85,19 +86,44 @@ function legalTechs(ctx: ConstructionContext, config: Pick<ConstructionConfig, '
   const status = civStatus(ctx.trees, config.civ);
   return ctx.core.techs.filter((t) => isCivTechEnabled(t, config.civ, status) && productionTechAge(t, config.civ) <= config.age);
 }
+/** Issue 1536: general villager gathering technologies participating in gatherModel. */
+const GATHER_TECH_IDS: ReadonlySet<number> = new Set(
+  Object.entries(ECO.ecoTechs)
+    .filter(([, tech]) => hasGatherAttrEffect(tech.effects))
+    .map(([id]) => Number(id)),
+);
 const shapeTechs = (id: number) => (id === 236 ? [64] : (GARRISON_TECH_DATA.unitUpgradeTechs?.[id] ?? []));
+function shapeTechsWithPrereqs(ctx: ConstructionContext, buildingId: number): Set<number> {
+  const ids = new Set<number>();
+  const add = (id: number) => {
+    if (ids.has(id)) return;
+    ids.add(id);
+    const pre = ctx.core.techById[id]?.pre;
+    if (pre) add(pre);
+  };
+  for (const id of shapeTechs(buildingId)) add(id);
+  return ids;
+}
+function intrinsicConstructionTechIds(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'buildingId' | 'task'>): Set<number> {
+  const allowed = shapeTechsWithPrereqs(ctx, config.buildingId);
+  allowed.add(54);
+  if (config.task !== '') for (const id of GATHER_TECH_IDS) allowed.add(id);
+  return allowed;
+}
 export function constructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
-  const gatherIds = new Set(
-    productionTechs(ctx, config)
-      .filter((t) => t.ben !== 'Castle')
-      .map((t) => t.id),
-  );
   const shapeIds = new Set(shapeTechs(config.buildingId));
-  return legalTechs(ctx, config).filter((t) => t.id === 54 || shapeIds.has(t.id) || (config.task !== '' && gatherIds.has(t.id)) || config.techs.includes(t.id));
+  return legalTechs(ctx, config).filter(
+    (t) => t.id === 54 || shapeIds.has(t.id) || (config.task !== '' && GATHER_TECH_IDS.has(t.id)) || config.techs.includes(t.id),
+  );
 }
 export function freeConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
   const b = ctx.core.buildingById[config.buildingId];
-  return b ? new Set(freeGarrisonTechs(ctx, b, { civ: config.civ, age: config.age, techs: config.techs, rows: [] })) : new Set<number>();
+  if (!b) return new Set<number>();
+  const rawFree = freeGarrisonTechs(ctx, b, { civ: config.civ, age: config.age, techs: config.techs, rows: [] });
+  if (!rawFree.length) return new Set<number>();
+  const allowed = intrinsicConstructionTechIds(ctx, config);
+  const legal = new Set(legalTechs(ctx, config).map((t) => t.id));
+  return new Set(rawFree.filter((id) => allowed.has(id) && legal.has(id)));
 }
 export function effectiveConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
   const available = new Set(legalTechs(ctx, config).map((t) => t.id));
