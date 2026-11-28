@@ -152,11 +152,82 @@
       "required": ["id", "zh", "summary"],
       "additionalProperties": false
     },
+    "freeGoldTechPrereq": {
+      "type": "object",
+      "properties": {
+        "techId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "techZh": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "unlockAge": {
+          "type": "integer",
+          "enum": [2, 3, 4]
+        },
+        "researchCost": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "effectSummary": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "disclaimer": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "orderNote": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        }
+      },
+      "required": ["techId", "techZh", "unlockAge", "researchCost", "effectSummary", "disclaimer"],
+      "additionalProperties": false
+    },
+    "nonTradeGoldProfile": {
+      "type": "object",
+      "properties": {
+        "marketFee": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "relicIncome": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "combatGold": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "passiveGold": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        }
+      },
+      "required": ["marketFee", "relicIncome", "combatGold", "passiveGold"],
+      "additionalProperties": false
+    },
     "militaryAxis": {
       "type": "object",
       "properties": {
         "score": { "$ref": "#/$defs/score" },
         "status": { "$ref": "#/$defs/axisStatus" },
+        "emptyReason": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "lines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidenceLine" }
+        },
+        "bonuses": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "gaps": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "freeGoldTechs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/freeGoldTechPrereq" }
+        }
+      },
+      "required": ["score", "status", "lines", "bonuses", "gaps", "unmodeled"],
+      "additionalProperties": false
+    },
+    "defenseAxis": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/score" },
+        "status": { "$ref": "#/$defs/axisStatus" },
+        "emptyReason": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
         "lines": {
           "type": "array",
           "items": { "$ref": "#/$defs/evidenceLine" }
@@ -173,6 +244,7 @@
       "properties": {
         "score": { "$ref": "#/$defs/score" },
         "status": { "$ref": "#/$defs/axisStatus" },
+        "emptyReason": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
         "lines": {
           "type": "array",
           "items": { "$ref": "#/$defs/evidenceLine" }
@@ -180,7 +252,11 @@
         "ownedTechs": { "$ref": "common.defs.json#/$defs/stringArray" },
         "missingTechs": { "$ref": "common.defs.json#/$defs/stringArray" },
         "bonuses": { "$ref": "common.defs.json#/$defs/stringArray" },
-        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" }
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "freeGoldTechs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/freeGoldTechPrereq" }
+        }
       },
       "required": ["score", "status", "lines", "ownedTechs", "missingTechs", "bonuses", "unmodeled"],
       "additionalProperties": false
@@ -190,9 +266,14 @@
       "properties": {
         "score": { "$ref": "#/$defs/score" },
         "status": { "$ref": "#/$defs/axisStatus" },
+        "gatherTotal": {
+          "type": "integer",
+          "minimum": 1
+        },
         "factors": { "$ref": "common.defs.json#/$defs/stringArray" },
         "gaps": { "$ref": "common.defs.json#/$defs/stringArray" },
-        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" }
+        "unmodeled": { "$ref": "common.defs.json#/$defs/stringArray" },
+        "nonTradeGold": { "$ref": "#/$defs/nonTradeGoldProfile" }
       },
       "required": ["score", "status", "factors", "gaps", "unmodeled"],
       "additionalProperties": false
@@ -206,6 +287,16 @@
           "maxItems": 7,
           "items": { "$ref": "#/$defs/score" }
         },
+        "deltas": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "items": {
+            "type": ["number", "null"],
+            "minimum": -10,
+            "maximum": 0
+          }
+        },
         "axes": {
           "type": "object",
           "properties": {
@@ -214,7 +305,7 @@
             "infantry": { "$ref": "#/$defs/militaryAxis" },
             "siege": { "$ref": "#/$defs/militaryAxis" },
             "monk": { "$ref": "#/$defs/monkAxis" },
-            "defense": { "$ref": "#/$defs/militaryAxis" },
+            "defense": { "$ref": "#/$defs/defenseAxis" },
             "economy": { "$ref": "#/$defs/economyAxis" }
           },
           "required": ["cavalry", "ranged", "infantry", "siege", "monk", "defense", "economy"],

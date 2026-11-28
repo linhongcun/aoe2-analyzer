@@ -1,20 +1,94 @@
 /**
- * Issue 1563: Expandable side-by-side / stacked evidence details row for a single land axis.
- * Renders 3 distinct structures: Military/Defense (4 sections), Monk (neutral 3 sections),
- * and Economy (3 sections: counted factors, tech gaps, unmodeled special mechanisms).
+ * Issue 1563 / Issue 1564: Expandable side-by-side / stacked evidence details row for a single land axis.
+ * Renders Military/Defense (with free-gold UT prerequisites), Monk (dynamic age denominator + 785 prereq),
+ * Economy (dynamic gatherTotal + non-trade sustainable gold profile), and explicit empty-axis info boxes.
  */
+import { EVAL_AGE_ZH } from '../../../domain/civEvaluationMeta';
 import type {
+  AxisStatus,
   CivEvalEntry,
   DefenseAxisEvidence,
   EconomyAxisEvidence,
   EvalAxisMeta,
+  FreeGoldTechPrereq,
+  GoldState,
   MilitaryAxisEvidence,
   MonkAxisEvidence,
+  NonTradeGoldProfile,
 } from '../../../domain/civEvaluationTypes';
 import type { Civ } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
+
+function EmptyAxisBox({ reason }: { reason: string }) {
+  return (
+    <div className="ev-empty-box">
+      <Icon name="info" className="ic" />
+      <p>
+        <NumWrappedText text={reason} />
+      </p>
+    </div>
+  );
+}
+
+function FreeGoldPrereqBox({ items }: { items?: readonly FreeGoldTechPrereq[] }) {
+  if (!items || !items.length) return null;
+  return (
+    <div className="ev-prereq" data-testid="compare-ev-free-gold-prereq">
+      <span className="ev-prereq-pill">
+        <Icon name="triangle-alert" className="ic" />
+        免金转换前置（一次性研发）
+      </span>
+      {items.map((item) => (
+        <div key={item.techId}>
+          <p className="ev-prereq-text">
+            <strong>{item.techZh}</strong>（{EVAL_AGE_ZH[item.unlockAge]}独特科技）· 一次性研发费用 <NumWrappedText text={item.researchCost} /> ·{' '}
+            <NumWrappedText text={item.effectSummary} />（{item.disclaimer}）
+          </p>
+          {item.orderNote && (
+            <p className="ev-prereq-order">
+              <NumWrappedText text={item.orderNote} />
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NonTradeGoldBox({ profile }: { profile?: NonTradeGoldProfile }) {
+  if (!profile) return null;
+  return (
+    <div className="ev-nontrade" data-testid="compare-ev-non-trade-gold">
+      <div className="ev-nontrade-head">
+        <h4 className="ev-nontrade-title">非贸易持续金流特性（未折算入指数）</h4>
+        <span className="ev-unmodeled-pill">
+          <Icon name="info" className="ic" />
+          已生效 · 未折算入指数
+        </span>
+      </div>
+      <ul className="ev-list">
+        <li>
+          <strong>市场税率：</strong>
+          <NumWrappedText text={profile.marketFee} />
+        </li>
+        <li>
+          <strong>圣物产金：</strong>
+          <NumWrappedText text={profile.relicIncome} />
+        </li>
+        <li>
+          <strong>战斗产金：</strong>
+          <NumWrappedText text={profile.combatGold} />
+        </li>
+        <li>
+          <strong>被动与采集副产金流：</strong>
+          <NumWrappedText text={profile.passiveGold} />
+        </li>
+      </ul>
+    </div>
+  );
+}
 
 function UnmodeledBox({ items, title }: { items: readonly string[]; title: string }) {
   if (!items.length) return null;
@@ -38,15 +112,22 @@ function UnmodeledBox({ items, title }: { items: readonly string[]; title: strin
   );
 }
 
-function MilitaryOrDefenseBody({ axis, data }: { axis: EvalAxisMeta; data: MilitaryAxisEvidence | DefenseAxisEvidence }) {
-  if (data.status === 'none' || data.status === 'no-free-unit') {
+function MilitaryOrDefenseBody({ axis, goldState, data }: { axis: EvalAxisMeta; goldState: GoldState; data: MilitaryAxisEvidence | DefenseAxisEvidence }) {
+  if (data.status === 'locked' || data.status === 'no-free-unit') {
+    const fallback = data.status === 'locked' ? '当前时代尚未解锁本维可用支线。' : '当前无持续训练零黄金的本维单位，缺金态本轴不计分。';
+    return <EmptyAxisBox reason={data.emptyReason ?? fallback} />;
+  }
+  if (data.status === 'none') {
     const emptyText = data.gaps[0] ?? (axis.key === 'cavalry' ? '本文明无可用骑兵支线' : '本文明无可用本维支线');
     return <p className="ev-empty">{emptyText}</p>;
   }
+  const freeGoldTechs = 'freeGoldTechs' in data ? data.freeGoldTechs : undefined;
+  const lineHeading = goldState === 'none' && axis.key !== 'defense' ? '当前切片零黄金可用支线与满科技摘要' : '代表支线与满科技摘要';
   return (
     <>
+      <FreeGoldPrereqBox items={freeGoldTechs} />
       <div className="ev-block">
-        <h4 className="ev-block-title">代表支线与满科技摘要</h4>
+        <h4 className="ev-block-title">{lineHeading}</h4>
         <ul className="ev-list">
           {data.lines.map((line) => (
             <li key={`${line.id}-${line.zh}`}>
@@ -90,8 +171,17 @@ function MilitaryOrDefenseBody({ axis, data }: { axis: EvalAxisMeta; data: Milit
 }
 
 function MonkBody({ data }: { data: MonkAxisEvidence }) {
+  if (data.status === 'locked' || data.status === 'no-free-unit') {
+    const fallback =
+      data.status === 'locked'
+        ? '封建时代未解锁修道院与僧侣单位；进入城堡时代后方可建造修道院。'
+        : '当前无持续训练零黄金的宗教单位；僧侣训练仍需 100 金，缺金态本轴不计分。';
+    return <EmptyAxisBox reason={data.emptyReason ?? fallback} />;
+  }
+  const techTotal = data.ownedTechs.length + data.missingTechs.length;
   return (
     <>
+      <FreeGoldPrereqBox items={data.freeGoldTechs} />
       <div className="ev-block">
         <h4 className="ev-block-title">代表单位与科技完整度</h4>
         <ul className="ev-list">
@@ -106,7 +196,11 @@ function MonkBody({ data }: { data: MonkAxisEvidence }) {
       </div>
       <div className="ev-block">
         <h4 className="ev-block-title">
-          持有修道院科技（<span className="num nw">{data.ownedTechs.length}/10</span>）
+          持有修道院科技（
+          <span className="num nw">
+            {data.ownedTechs.length}/{techTotal}
+          </span>
+          ）
         </h4>
         <div className="ev-pills">
           {data.ownedTechs.map((t) => (
@@ -118,7 +212,11 @@ function MonkBody({ data }: { data: MonkAxisEvidence }) {
       </div>
       <div className="ev-block">
         <h4 className="ev-block-title">
-          未拥有修道院科技（<span className="num nw">{data.missingTechs.length}/10</span>）
+          未拥有修道院科技（
+          <span className="num nw">
+            {data.missingTechs.length}/{techTotal}
+          </span>
+          ）
         </h4>
         {data.missingTechs.length ? (
           <div className="ev-pills">
@@ -129,7 +227,9 @@ function MonkBody({ data }: { data: MonkAxisEvidence }) {
             ))}
           </div>
         ) : (
-          <p className="ev-neutral-note">10 项差异化修道院科技完整</p>
+          <p className="ev-neutral-note">
+            <span className="num nw">{techTotal}</span> 项差异化修道院科技完整
+          </p>
         )}
       </div>
       {data.bonuses.length > 0 && (
@@ -150,6 +250,7 @@ function MonkBody({ data }: { data: MonkAxisEvidence }) {
 }
 
 function EconomyBody({ data }: { data: EconomyAxisEvidence }) {
+  const gatherTotal = data.gatherTotal ?? 11;
   return (
     <>
       <div className="ev-block">
@@ -174,16 +275,55 @@ function EconomyBody({ data }: { data: EconomyAxisEvidence }) {
           </ul>
         ) : (
           <p className="ev-neutral-note">
-            <span className="num nw">11</span> 项通用采集科技完整
+            <span className="num nw">{gatherTotal}</span> 项通用采集科技完整
           </p>
         )}
       </div>
       <UnmodeledBox items={data.unmodeled} title="已生效未折算特殊机制" />
+      <NonTradeGoldBox profile={data.nonTradeGold} />
     </>
   );
 }
 
-function CivEvidenceCard({ civ, side, axis, entry }: { civ: Civ; side: 'a' | 'b'; axis: EvalAxisMeta; entry: CivEvalEntry }) {
+function CardScoreBadge({
+  status,
+  score,
+  side,
+  goldState,
+  delta,
+}: {
+  status: AxisStatus;
+  score: number;
+  side: 'a' | 'b';
+  goldState: GoldState;
+  delta?: number | null;
+}) {
+  if (status === 'locked') return <span className="ev-card-score is-empty">未解锁</span>;
+  if (status === 'no-free-unit') return <span className="ev-card-score is-empty">无免金单位</span>;
+  if (status === 'none') return <span className="ev-card-score is-empty num nw">0.0 / 10</span>;
+  const deltaText = goldState === 'none' && delta !== null && delta !== undefined ? ` (${delta < 0 ? `−${Math.abs(delta).toFixed(1)}` : '0.0'})` : '';
+  return (
+    <span className={`ev-card-score ev-card-score-${side} num nw`}>
+      {score.toFixed(1)} / 10{deltaText}
+    </span>
+  );
+}
+
+function CivEvidenceCard({
+  civ,
+  side,
+  axis,
+  axisIndex,
+  goldState,
+  entry,
+}: {
+  civ: Civ;
+  side: 'a' | 'b';
+  axis: EvalAxisMeta;
+  axisIndex: number;
+  goldState: GoldState;
+  entry: CivEvalEntry;
+}) {
   const axisData = entry.axes[axis.key];
   return (
     <article className={`ev-card ev-card-${side}`} data-testid={`compare-ev-card-${axis.key}-${side}`}>
@@ -192,7 +332,7 @@ function CivEvidenceCard({ civ, side, axis, entry }: { civ: Civ; side: 'a' | 'b'
           <CivIcon c={civ} />
           <strong>{civ.zh}</strong>
         </span>
-        <span className={`ev-card-score ev-card-score-${side} num nw`}>{axisData.score.toFixed(1)} / 10</span>
+        <CardScoreBadge status={axisData.status} score={axisData.score} side={side} goldState={goldState} delta={entry.deltas?.[axisIndex]} />
       </header>
       <div className="ev-card-body">
         {axis.key === 'monk' ? (
@@ -200,7 +340,7 @@ function CivEvidenceCard({ civ, side, axis, entry }: { civ: Civ; side: 'a' | 'b'
         ) : axis.key === 'economy' ? (
           <EconomyBody data={entry.axes.economy} />
         ) : (
-          <MilitaryOrDefenseBody axis={axis} data={entry.axes[axis.key]} />
+          <MilitaryOrDefenseBody axis={axis} goldState={goldState} data={entry.axes[axis.key]} />
         )}
       </div>
     </article>
@@ -210,6 +350,8 @@ function CivEvidenceCard({ civ, side, axis, entry }: { civ: Civ; side: 'a' | 'b'
 export function CompareEvidence({
   panelId,
   axis,
+  axisIndex = 0,
+  goldState = 'full',
   a,
   b,
   entryA,
@@ -217,6 +359,8 @@ export function CompareEvidence({
 }: {
   panelId: string;
   axis: EvalAxisMeta;
+  axisIndex?: number;
+  goldState?: GoldState;
   a: Civ;
   b: Civ;
   entryA: CivEvalEntry;
@@ -226,8 +370,8 @@ export function CompareEvidence({
     <tr className="ev-row" id={panelId} data-testid={`compare-ev-${axis.key}`}>
       <td colSpan={3}>
         <div className="ev-grid">
-          <CivEvidenceCard civ={a} side="a" axis={axis} entry={entryA} />
-          <CivEvidenceCard civ={b} side="b" axis={axis} entry={entryB} />
+          <CivEvidenceCard civ={a} side="a" axis={axis} axisIndex={axisIndex} goldState={goldState} entry={entryA} />
+          <CivEvidenceCard civ={b} side="b" axis={axis} axisIndex={axisIndex} goldState={goldState} entry={entryB} />
         </div>
       </td>
     </tr>

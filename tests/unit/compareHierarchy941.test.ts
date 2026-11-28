@@ -14,7 +14,8 @@ const PAGE_LEDE =
 const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_TITLE = '参考开局（打法示例）';
 const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
-const SUMMARY = '基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；本区评估陆战 7 维，海战另见独立海战视图。';
+const SUMMARY =
+  '当前切片：帝王时代 · 黄金充足。基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照。';
 const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估；不代表胜率。';
 
 function page(path: string, initialEvalData: CivEvaluationData | null = EVAL_DATA) {
@@ -67,8 +68,8 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     const html = page('/compare?a=Franks&b=Britons', null);
     const body = text(html);
     expect(html).toContain('data-testid="compare-eval-loading"');
-    expect(body).toContain('正在加载 DE 188329 客观能力评估数据…');
-    expect(body).toContain('独立数据分包按需加载中，不阻塞上方资料对照与下方位置参考');
+    expect(body).toContain('正在加载「帝王时代 · 黄金充足」切片数据…');
+    expect(body).toContain('切片数据按需加载中，上方参考开局、切换控件与下方团战位置均保持可用');
     expect(body).toContain('资料对照');
     expect(body).toContain('参考开局（打法示例）');
     expect(body).toContain('团战位置适配（主观参考）');

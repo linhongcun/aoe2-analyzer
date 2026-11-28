@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../../data';
-import { resolveCompareQuery, selectCompareCivilization, swapCompareCivilizations } from '../../../domain/compare';
+import type { CivEvaluationData, EvalAge, GoldState } from '../../../domain/civEvaluationTypes';
+import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../../domain/compare';
 import { parseCompareFact } from '../../../domain/compareFactFormat';
-import type { CivEvaluationData } from '../../../domain/civEvaluationTypes';
 import { TYPE_ZH } from '../../../domain/ratings';
 import { defaultTeamBonusConfig, encodeTeamBonuses, updateTeamRoster } from '../../../domain/teamBonuses';
 import type { Civ } from '../../../domain/types';
@@ -40,6 +40,10 @@ const comparePage = PAGES.find((item) => item.key === 'compare');
 
 /** issue 772：坏参数/缺参的说明；地址栏被 replace 成完整参数后靠 location.state 保留一次。 */
 type CompareLinkNote = { kind: 'invalid' } | { kind: 'picked'; side: 'a' | 'b'; civ: string };
+interface CompareLocationState {
+  compareLinkNote?: CompareLinkNote;
+  compareEvalInvalid?: boolean;
+}
 function resolveLinkNote(input: string): CompareLinkNote | null {
   const resolved = resolveCompareQuery(input);
   if (resolved.invalid) return { kind: 'invalid' };
@@ -95,17 +99,21 @@ export default function Compare({ initialEvalData }: { initialEvalData?: CivEval
   const location = useLocation();
   const { pathname, search: query } = location;
   const navigate = useNavigate();
-  const { a: aName, b: bName, search, needsReplace } = resolveCompareQuery(query);
-  const linkNote = resolveLinkNote(query) ?? (location.state as { compareLinkNote?: CompareLinkNote } | null)?.compareLinkNote ?? null;
+  const { a: aName, b: bName, age, gold, search, needsReplace, invalidEval } = resolveCompareQuery(query);
+  const locationState = location.state as CompareLocationState | null;
+  const linkNote = resolveLinkNote(query) ?? locationState?.compareLinkNote ?? null;
+  const evalInvalidNote = invalidEval || !!locationState?.compareEvalInvalid;
   const a = civByEn(aName)!;
   const b = civByEn(bName)!;
 
   useEffect(() => {
     if (!compareLocationIsCurrent(location, window.location.hash)) return;
     const note = resolveLinkNote(query);
-    if (!needsReplace && !note && pathname === '/compare') return;
-    navigate({ pathname: '/compare', search }, { replace: true, state: note ? { compareLinkNote: note } : undefined });
-  }, [location, pathname, query, search, needsReplace, navigate]);
+    if (!needsReplace && !note && !invalidEval && pathname === '/compare') return;
+    const nextState: CompareLocationState | undefined =
+      note || invalidEval ? { ...(note ? { compareLinkNote: note } : {}), ...(invalidEval ? { compareEvalInvalid: true } : {}) } : undefined;
+    navigate({ pathname: '/compare', search }, { replace: true, state: nextState });
+  }, [location, pathname, query, search, needsReplace, invalidEval, navigate]);
 
   const selectCivilization = (side: 'a' | 'b', civ: string) => {
     const next = selectCompareCivilization(query, side, civ);
@@ -114,6 +122,10 @@ export default function Compare({ initialEvalData }: { initialEvalData?: CivEval
   const swapCivilizations = () => {
     const next = swapCompareCivilizations(query);
     if (next !== null) navigate({ pathname: '/compare', search: next });
+  };
+  const changeEvalSlice = (next: Partial<{ age: EvalAge; gold: GoldState }>) => {
+    const nextSearch = selectCompareEvalSlice(query, next);
+    if (nextSearch !== null) navigate({ pathname: '/compare', search: nextSearch });
   };
   const teamSearch = encodeTeamBonuses(updateTeamRoster(defaultTeamBonusConfig(), [a.en, b.en]));
 
@@ -219,7 +231,15 @@ export default function Compare({ initialEvalData }: { initialEvalData?: CivEval
           ))}
         </div>
       </section>
-      <CompareEvaluation a={a} b={b} initialData={initialEvalData} />
+      <CompareEvaluation
+        a={a}
+        b={b}
+        age={age}
+        goldState={gold}
+        evalInvalidNote={evalInvalidNote}
+        onSliceChange={changeEvalSlice}
+        initialData={initialEvalData}
+      />
       <div id="cpos">
         <PosBox list={[a, b]} compareVariant />
       </div>

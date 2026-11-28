@@ -139,21 +139,27 @@ describe('#403 query preservation and idempotence', () => {
     expect(resolveCompareQuery(search)).toEqual({
       a: 'Mapuche',
       b: 'Muisca',
+      age: 4,
+      gold: 'full',
       search,
       needsReplace: false,
       missingA: false,
       missingB: false,
       invalid: false,
+      invalidEval: false,
       autoPicked: false,
     });
     expect(resolveCompareQuery(search.slice(1))).toEqual({
       a: 'Mapuche',
       b: 'Muisca',
+      age: 4,
+      gold: 'full',
       search,
       needsReplace: true,
       missingA: false,
       missingB: false,
       invalid: false,
+      invalidEval: false,
       autoPicked: false,
     });
   });

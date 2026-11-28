@@ -6,8 +6,10 @@ import { useCore } from '../../data/hooks';
 import { DATA_SOURCES } from '../utils/dataInfo';
 import { Icon } from './Icon';
 
-const NUM_PART = String.raw`(?:[+＋−-]\s*)?\d+(?:\.\d+)?(?:\s*\/\s*(?:[+＋−-]\s*)?\d+(?:\.\d+)?)*`;
-const UNIT_PART = String.raw`%|个村民|名村民|人口空间|生命值|每分钟|秒|分钟|木材|食物|黄金|石料|资源|头绵羊|个模板|格范围内|格范围|射程|攻击力|护甲|格|片果树丛|片|个单位|个|项|箭|攻|甲|HP\b`;
+const SIGN_OR_MUL = String.raw`(?:[+＋−-]\s*|×\s*)?`;
+const NUM_ATOM = String.raw`${SIGN_OR_MUL}\d+(?:\.\d+)?`;
+const NUM_PART = String.raw`${NUM_ATOM}(?:\s*\/\s*${NUM_ATOM}|\s*[–—]\s*${NUM_ATOM}|-(?=\d)${NUM_ATOM})*`;
+const UNIT_PART = String.raw`%|金\/分|食\/分|个村民|名村民|人口空间|人口|生命值|每分钟|秒|分钟|木材|食物|黄金|石料|资源|头绵羊|个模板|格范围内|格范围|射程|攻击力|护甲|格|片果树丛|片|个单位|个|项|枚圣物|枚|箭|攻|甲|金|HP\b`;
 const NUM_UNIT_RE = new RegExp(`(${NUM_PART}(?:\\s*(?:${UNIT_PART}))?)`, 'g');
 
 /** 将文本中的符号/斜杠数值与「数字+单位」包裹 .num.nw，避免窄屏折行。 */

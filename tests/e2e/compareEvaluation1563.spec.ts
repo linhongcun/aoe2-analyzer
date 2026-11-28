@@ -75,7 +75,7 @@ test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对
   await page.goto('./#/compare?a=Turks&b=Franks');
   // 1. 加载中骨架可见且不阻塞上方资料对照、参考开局和底部团战位置
   await expect(page.getByTestId('compare-eval-loading')).toBeVisible();
-  await expect(page.getByTestId('compare-eval-loading')).toContainText('正在加载 DE 188329 客观能力评估数据…');
+  await expect(page.getByTestId('compare-eval-loading')).toContainText('正在加载「帝王时代 · 黄金充足」切片数据…');
   await expect(page.locator('#compare-facts')).toBeVisible();
   await expect(page.getByTestId('compare-openings')).toBeVisible();
   await expect(page.locator('#cpos')).toContainText('团战位置适配（主观参考）');
@@ -84,8 +84,8 @@ test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对
   releaseFirst();
   const errBox = page.getByTestId('compare-eval-error');
   await expect(errBox).toBeVisible();
-  await expect(errBox).toContainText('客观能力评估数据加载失败，请检查网络后重试');
-  const retryBtn = errBox.getByRole('button', { name: '重新加载评估数据' });
+  await expect(errBox).toContainText('「帝王时代 · 黄金充足」切片数据加载失败，请检查网络后重试');
+  const retryBtn = errBox.getByRole('button', { name: '重新加载当前切片' });
   const rBox = await retryBtn.boundingBox();
   expect(rBox!.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('#compare-facts')).toBeVisible();

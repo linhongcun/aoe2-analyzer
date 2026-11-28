@@ -258,7 +258,7 @@ describe('Issue 1563: 懒加载数据校验、并发防驱逐与失败重试 UI'
       view = create(h(MemoryRouter, null, h(CompareEvaluation, { a, b })));
     });
     expect(view!.root.findByProps({ 'data-testid': 'compare-eval-error' })).toBeDefined();
-    const retryBtn = view!.root.findAllByType('button').find((n) => nodeText(n).includes('重新加载评估数据'))!;
+    const retryBtn = view!.root.findAllByType('button').find((n) => nodeText(n).includes('重新加载当前切片'))!;
     await act(async () => {
       retryBtn.props.onClick();
     });

@@ -6,7 +6,8 @@ const evalData = JSON.parse(readFileSync(new URL('../../data/game/civ_evaluation
   civs: Record<string, { scores: number[] }>;
 };
 
-const SUMMARY = '基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；本区评估陆战 7 维，海战另见独立海战视图。';
+const SUMMARY =
+  '当前切片：帝王时代 · 黄金充足。基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照。';
 const PAGE_LEDE =
   '选定两个文明，先对照文明资料与参考开局，再查看基于游戏数据派生的陆战 7 维客观能力评估与证据明细；底部另附主观团战位置参考。各项指数均不代表胜率或精确战力。';
 const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
@@ -111,7 +112,7 @@ test('#941 / Issue 1563 展开完整计算口径后可收起，shot 与 basis �
   await expect(full).toContainText('完整计算口径');
   await expect(full).toContainText('数据基线：DE 188329（2026-10-28）· 全站 56 国同源标定');
   await expect(full).toContainText('1. 数据来源与非胜率声明');
-  await expect(full).toContainText('4. 僧侣 / 防御 / 经济口径');
+  await expect(full).toContainText('4. 空轴标注与非贸易金流边界');
   await expect(openings).toBeVisible();
   await page.getByRole('button', { name: /收起完整计算口径/ }).click();
   await expect(full).toHaveCount(0);
