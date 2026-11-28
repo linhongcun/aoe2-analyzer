@@ -1,4 +1,32 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+type FormationFixture = { civ: string };
+
+const decodeModuleString = (literal: string): string =>
+  literal.startsWith('"')
+    ? (JSON.parse(literal) as string)
+    : (JSON.parse('"' + literal.slice(1, -1).replace(/\\[\s\S]|"/g, (t) => (t === "\\'" ? "'" : t === '"' ? '\\"' : t)) + '"') as string);
+
+async function mockFormationContent(page: Page, dropCiv: string) {
+  let mocked = false;
+  await page.route(/\/(?:data\/content\/civ-formations\.json|assets\/CivDetailPage-[\w-]+\.js)(?:\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const isModule = !source.trimStart().startsWith('[');
+    const payload = isModule
+      ? [...source.matchAll(/JSON\.parse\(("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\)/g)].find((m) => /^\[\s*\{\s*"civ"\s*:/.test(decodeModuleString(m[1]!)))
+      : undefined;
+    if (isModule && !payload?.[1]) throw new Error('Vite civ formations JSON module payload is unavailable');
+    const formations = (JSON.parse(payload?.[1] ? decodeModuleString(payload[1]) : source) as FormationFixture[]).filter(({ civ }) => civ !== dropCiv);
+    mocked = true;
+    const serialized = JSON.stringify(formations);
+    const body = payload
+      ? source.slice(0, payload.index) + 'JSON.parse(' + JSON.stringify(serialized) + ')' + source.slice(payload.index + payload[0].length)
+      : serialized;
+    await route.fulfill({ response, body });
+  });
+  return () => mocked;
+}
 
 const paladin = 'formation-paladin-skirmisher';
 const formations = '#formations';
@@ -86,7 +114,9 @@ for (const width of [1280, 390]) {
 }
 
 test('#1120 无 hash 的实体返回、跨文明和现有工具入口', async ({ page, context }) => {
+  const mocked = await mockFormationContent(page, 'Vikings');
   await page.goto(spanish);
+  await expect.poll(mocked).toBe(true);
   const section = page.locator(formations);
   await section.getByRole('tab', { name: /游侠＋精锐掷矛手/ }).click();
   const entity = page.locator(`#${paladin}-unit-569`);
@@ -300,6 +330,7 @@ for (const asset of ['core', 'trees']) {
 }
 
 test('#1120 切换文明后迟到读取不带回旧路线', async ({ page }) => {
+  const mocked = await mockFormationContent(page, 'Vikings');
   let unblock!: () => void;
   const gate = new Promise<void>((resolve) => {
     unblock = resolve;
@@ -310,6 +341,7 @@ test('#1120 切换文明后迟到读取不带回旧路线', async ({ page }) => 
   });
   try {
     await page.goto(`${spanish}#formations`, { waitUntil: 'domcontentloaded' });
+    await expect.poll(mocked).toBe(true);
     await expect(page.locator(formations).getByRole('status').filter({ hasText: '正在读取推荐阵容' })).toBeAttached();
     await page.goto('./#/civ/Vikings#formations', { waitUntil: 'commit' });
     unblock();

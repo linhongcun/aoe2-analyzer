@@ -104,7 +104,7 @@ test('#1200 波斯：弩手补员说明直接可见，原栏只保留城镇中�
   await expectNoHScroll(page);
 });
 
-test('#1200 孟加拉、撒克逊、印加和条顿留在原栏，孟加拉仍无阵容', async ({ page }) => {
+test('#1200 孟加拉、撒克逊、印加和条顿留在原栏（全建档后孟加拉已具推荐阵容）', async ({ page }) => {
   for (const { civ, name, facts } of [
     { civ: 'Bengalis', name: /孟加拉/, facts: ['战车造价无粮（60 木 + 60 金）。', '无粮骑兵 UU（对照骑士线）。'] },
     { civ: 'Saxons', name: /撒克逊/, facts: ['磨坊、木营、采矿场建成得石，利于早塔/防塔爆。'] },
@@ -115,7 +115,7 @@ test('#1200 孟加拉、撒克逊、印加和条顿留在原栏，孟加拉仍�
     await expect(slot(page).getByRole('heading', { name: '鲜为人知' })).toBeVisible();
     await expect(slot(page).getByTestId('insight-item')).toHaveText(facts);
     await expect(page.locator('#formations .formation-decision')).toHaveCount(0);
-    if (civ === 'Bengalis') await expect(page.locator('#formations')).toContainText('暂无已整理阵容');
+    if (civ === 'Bengalis') await expect(page.locator('#formations').getByRole('tab')).toHaveCount(2);
     await expectNoHScroll(page);
   }
 });

@@ -240,8 +240,8 @@ describe('#1139 optional siege and source-backed availability regressions', () =
     expect(missing.status).toBe('current');
     if (missing.status === 'current') expect(missing.supplements.some(({ entities }) => entities.some(({ entity }) => entity.id === 331))).toBe(false);
 
-    expect(civFormationContent).toHaveLength(51);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(104);
+    expect(civFormationContent).toHaveLength(56);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
     const saxons = route('Saxons', 'saxons-retainer-tower');
     expect(saxons.required.map(({ id }) => id)).toEqual([235, 2706, 331]);
     expect(saxons.prerequisites).toEqual([]);
