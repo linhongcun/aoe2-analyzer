@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadTrees } from '../../src/data';
 import { CORE } from '../../src/data/core';
+import { armyResearchChoices, evaluateArmyCost } from '../../src/domain/armyCost';
 import { armySupplyResearch, projectArmySupply } from '../../src/domain/armySupply';
 import { ARMY_COST_DATA, emptyArmyCost } from '../../src/domain/armyCostConfig';
 import { calculateProduction } from '../../src/domain/production';
@@ -132,5 +133,35 @@ describe('阵容账本的持续生产交接', () => {
     expect(estProd.lines[1]!.cost).toEqual({ Wood: 42.5, Gold: 47 });
     expect(estProd.total).toBeLessThan(baseProd.total);
     expect(estProd.warnings).toContain('布图马普：已按可解码生产或费用效果计入；另含未解码资源或条件效果，结果仅为估算。');
+  });
+
+  it('Issue 1539：波希米亚榴弹炮（1709）当前口径缺化学阻断，完成 t:47 或 t:787 后恢复供给', () => {
+    const source = { ...emptyArmyCost('Bohemians', '4'), rows: [{ unit: 1709, qty: '2' }] };
+    expect(armyResearchChoices(ctx, source)).toContain(47);
+    const quote = evaluateArmyCost(ctx, source);
+    expect(quote.blocked).toEqual([]);
+    expect(quote.total).toEqual({ Food: 1400, Wood: 450, Gold: 1450, Stone: 0 });
+
+    const rows = [{ building: 49, count: '1', confirmed: true }];
+    const blocked = projectArmySupply(ctx, source, { ...emptyArmySupply(source), stance: 'current', rows });
+    expect(blocked.rows[0]?.buildings).toEqual([]);
+    expect(blocked.rows[0]?.issue).toBe('供给模型需要确认相关研究：化学。');
+    expect(blocked.config).toBeNull();
+
+    for (const doneKey of ['t:47', 't:787'] as const) {
+      const doneSource = { ...source, done: [doneKey] };
+      const ready = projectArmySupply(ctx, doneSource, { ...emptyArmySupply(doneSource), stance: 'current', rows });
+      expect(ready.rows[0]?.buildings).toEqual([49]);
+      expect(ready.rows[0]?.issue).toBe('');
+      expect(ready.config?.techs).toEqual([47]);
+      const prod = calculateProduction(ctx, ready.config!);
+      expect(prod.errors).toEqual([]);
+      expect(prod.total).toBe(26);
+    }
+
+    const planned = projectArmySupply(ctx, source, { ...emptyArmySupply(source), stance: 'plan', planned: [47], rows });
+    expect(planned.rows[0]?.buildings).toEqual([49]);
+    expect(planned.config?.techs).toEqual([47]);
+    expect(calculateProduction(ctx, planned.config!).total).toBe(26);
   });
 });

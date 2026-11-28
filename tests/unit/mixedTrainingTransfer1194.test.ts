@@ -333,9 +333,9 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
     expect(dual.decoded.config.techs).toEqual([16, 47]);
   });
 
-  it('验收 4：全站 56 文明 × [5, 36, 420, 691] 合法火药组合在满科技与无科技下零拦截且总价一致', () => {
+  it('验收 4：全站 56 文明 × [5, 36, 420, 691, 1709] 合法火药组合在满科技与无科技下零拦截且总价一致', () => {
     expect(civs).toHaveLength(56);
-    const gunpowderIds = [5, 36, 420, 691] as const;
+    const gunpowderIds = [5, 36, 420, 691, 1709] as const;
     const gunpowderCivs = new Set<string>();
     let checked = 0;
 
@@ -437,5 +437,13 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
     expect(mixedTrainingTransfer(context, { ...input, age: '3' }, 'a', imperialView)).toMatchObject({
       errors: [{ field: 'mix-a-unit-0', message: expect.stringContaining('化学') }],
     });
+  });
+
+  it('Issue 1539：无科技波希米亚帝王榴弹炮（1709）跳往训练总价自动补齐 techs=47 与化学提示', () => {
+    const input: MixedSideInput = { civ: 'Bohemians', age: '4', techs: [], team: [], rows: [{ uid: '1709', qty: '5' }] };
+    const { plan, decoded, transferred } = expectTransferMatchesManual(input, [47], ['化学']);
+    expect(plan.to).toContain('techs=47');
+    expect(decoded.config.techs).toEqual([47]);
+    expect(transferred.total).toEqual({ Wood: 1125, Gold: 1125 });
   });
 });

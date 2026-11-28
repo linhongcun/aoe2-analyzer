@@ -230,4 +230,31 @@ describe('#1009 production mode transfers without quantity conversion', () => {
     expect(readProductionTransfer(withoutProductionTransfer(state))).toBeNull();
     expect(readProductionTransfer({ productionTransfer: { source: 'production', count: 1, skipped: [null] } })).toBeNull();
   });
+
+  it('Issue 1539: skips Bohemians Houfnice (1709) without Chemistry (47) in mode transfers while keeping 1v1 duelToTrainTotal contract', () => {
+    const houfniceZh = ctx.core.unitById[1709]!.zh;
+    const toProdWithout = trainTotalToProduction(ctx, total({ civ: 'Bohemians', age: 4, techs: [], rows: [{ unit: 1709, qty: '2' }] }));
+    expect(toProdWithout.notice).toEqual({ source: 'total', count: 0, skipped: [{ name: houfniceZh, reason: 'current' }] });
+    const toProdWith = trainTotalToProduction(ctx, total({ civ: 'Bohemians', age: 4, techs: [47], rows: [{ unit: 1709, qty: '2' }] }));
+    expect(toProdWith.config.techs).toEqual([47]);
+    expect(toProdWith.config.rows.map((row) => [row.unit, row.building])).toEqual([[1709, 49]]);
+    expect(toProdWith.notice).toEqual({ source: 'total', count: 1, skipped: [] });
+
+    const toTotalWithout = productionToTrainTotal(ctx, production({ civ: 'Bohemians', age: 4, techs: [], rows: [{ unit: 1709, building: 49, count: '1' }] }));
+    expect(toTotalWithout.config.rows).toEqual([]);
+    expect(toTotalWithout.notice).toEqual({ source: 'production', count: 0, skipped: [{ name: houfniceZh, reason: 'current' }] });
+    const toTotalWith = productionToTrainTotal(ctx, production({ civ: 'Bohemians', age: 4, techs: [47], rows: [{ unit: 1709, building: 49, count: '1' }] }));
+    expect(toTotalWith.config.techs).toEqual([47]);
+    expect(toTotalWith.config.rows).toEqual([{ unit: 1709, qty: '' }]);
+    expect(toTotalWith.notice).toEqual({ source: 'production', count: 1, skipped: [] });
+
+    for (const preset of ['f', 'c'] as const) {
+      const fromDuel = transferredSide(1709, 'Bohemians', preset).transfer.config;
+      expect(fromDuel.techs).not.toContain(47);
+      expect(evaluateTrainTotal(ctx, fromDuel).lines[0]).toMatchObject({ status: 'unavail', needUnlockId: 47 });
+    }
+    const explicitDuel = transferredSide(1709, 'Bohemians', [47]).transfer.config;
+    expect(explicitDuel.techs).toContain(47);
+    expect(evaluateTrainTotal(ctx, explicitDuel).lines[0]?.status).toBe('ok');
+  });
 });

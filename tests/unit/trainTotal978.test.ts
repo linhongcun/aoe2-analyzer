@@ -154,4 +154,21 @@ describe('#978 training total uses unitCost and excludes research', () => {
     expect(partial.count).toBe('已计入 1 / 3 行');
     expect(partial.scopes).toEqual([TRAIN_TOTAL_PARTIAL_SCOPE, TRAIN_TOTAL_ESTIMATE_SCOPE]);
   });
+
+  it('Issue 1539: gates Bohemians Houfnice (1709) behind Chemistry (47) and blocks early Castle unlock', () => {
+    const locked = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 4, techs: [], rows: [{ unit: 1709, qty: '2' }] }));
+    expect(locked.lines[0]).toMatchObject({ status: 'unavail', needUnlockId: 47, unlockSelectable: true });
+    expect(locked.validCount).toBe(0);
+    expect(locked.total).toEqual({});
+
+    const opened = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 4, techs: [47], rows: [{ unit: 1709, qty: '2' }] }));
+    expect(opened.lines[0]).toMatchObject({ status: 'ok', cost: { Wood: 225, Gold: 225 } });
+    expect(opened.validCount).toBe(1);
+    expect(opened.incomplete).toBe(false);
+    expect(opened.total).toEqual({ Wood: 450, Gold: 450 });
+
+    const castleWithChem = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 3, techs: [47], rows: [{ unit: 1709, qty: '2' }] }));
+    expect(castleWithChem.lines[0]?.status).toBe('unavail');
+    expect(castleWithChem.validCount).toBe(0);
+  });
 });

@@ -4,7 +4,7 @@
  * 集中维护固定 .dat（army_research.json + garrison_general.json + trees.json）中
  * 由可研究科技解锁的单位训练门槛：
  * - 16 无政府（哥特：城堡 41/555，兵营 12 次要节点 759/761）
- * - 47 化学（火枪手 5、手推炮 36、炮舰 420、精锐炮舰 691）
+ * - 47 化学（火枪手 5、手推炮 36、炮舰 420、精锐炮舰 691、波希米亚榴弹炮 1709）
  * - 483 掠夺者（匈奴：城堡 755/757，马厩 101 次要节点 886/887）
  */
 
@@ -73,7 +73,7 @@ export const TRAINING_UNLOCK_GATES: readonly TrainingUnlockGate[] = [
   },
   {
     techId: 47,
-    unitIds: [5, 36, 420, 691],
+    unitIds: [5, 36, 420, 691, 1709],
     healingBuildingIds: [87, 49],
   },
   {

@@ -294,4 +294,23 @@ describe('#229 strict share configuration', () => {
     expect(badTech.errors.length).toBeGreaterThan(0);
     expect(badTech.fieldErrors).toEqual({});
   });
+
+  it('Issue 1539: locks Bohemians Houfnice (1709) leave-in at Siege Workshop (49) without Chemistry (47) and restores when selected', () => {
+    const base = { buildingId: 49, civ: 'Bohemians', age: 4, unitId: 1709, entry: 'created' as const, currentHp: '10', targetHp: '90' };
+    expect(getHealingCandidates(ctx, config({ ...base, techs: [] })).find((c) => c.id === 1709)).toBeUndefined();
+    expect(calc({ ...base, techs: [] })).toMatchObject({ status: 'ineligible', seconds: null });
+    expect(
+      readHealingConfig(new URLSearchParams('hv=1&b=49&civ=Bohemians&age=4&u=1709&entry=created&techs=&current=10&target=90'), ctx).errors.length,
+    ).toBeGreaterThan(0);
+    expect(healingLink(ctx, { buildingId: 49, civ: 'Bohemians', age: 4, unitId: 1709, entry: 'created', techs: [] })).toBeNull();
+
+    expect(getHealingCandidates(ctx, config({ ...base, techs: [47] })).find((c) => c.id === 1709)).toMatchObject({ canCreate: true, canEnter: false });
+    expect(calc({ ...base, techs: [47] })).toMatchObject({ errors: [], status: 'zero-rate', maxHp: 90 });
+    expect(readHealingConfig(new URLSearchParams('hv=1&b=49&civ=Bohemians&age=4&u=1709&entry=created&techs=47&current=10&target=90'), ctx).errors).toEqual([]);
+    expect(healingLink(ctx, { buildingId: 49, civ: 'Bohemians', age: 4, unitId: 1709, entry: 'created', techs: [47] })).toContain('techs=47');
+
+    // 城堡时代提前化学 47 仍拦截帝王单位 1709
+    expect(getHealingCandidates(ctx, config({ ...base, age: 3, techs: [47] })).find((c) => c.id === 1709)).toBeUndefined();
+    expect(calc({ ...base, age: 3, techs: [47] })).toMatchObject({ status: 'ineligible', seconds: null });
+  });
 });
