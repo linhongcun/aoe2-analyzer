@@ -4,6 +4,7 @@ import { duel, fighterCanAttack, fighterFrom, type DuelOutcome, type Fighter } f
 import { TEAM_BONUSES, unitRelicBonus } from './effects';
 import { civStatus, presetUpTo, simTechs, simulate, type SimContext } from './simulator';
 import type { Cost, StatSet, Tech, Unit } from './types';
+import { resolveUnitOrFormFromMap } from './unitForm';
 
 export interface UpgradeSide {
   uid: number;
@@ -39,12 +40,14 @@ const sameContext = (a: UpgradePlan['spec'], b: UpgradePlan['spec']) =>
 
 /** 严格解析比较方案；不沿用普通 PK 对非法配置的回落或丢弃行为。 */
 export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: UpgradeSide): UpgradePlan | InvalidUpgrade {
-  const u = byId[spec.uid];
-  if (!Number.isInteger(spec.uid) || !u) return { ok: false, reason: '单位不存在，请重新选择单位。' };
+  const resolved = Number.isInteger(spec.uid) ? resolveUnitOrFormFromMap(byId, spec.uid) : undefined;
+  const u = resolved?.unit;
+  const owner = resolved?.owner;
+  if (!Number.isInteger(spec.uid) || !u || !owner) return { ok: false, reason: '单位不存在，请重新选择单位。' };
   if (!Object.hasOwn(ctx.trees.t, spec.civ)) return { ok: false, reason: '文明不存在，请重新选择文明。' };
   const status = civStatus(ctx.trees, spec.civ);
-  if (!u.civs.includes(spec.civ) || !status['u' + u.id]) return { ok: false, reason: '所选文明不能生产该单位。' };
-  if (!Number.isInteger(spec.age) || spec.age < 1 || spec.age > 4 || spec.age < trainingUnitAge(spec.civ, u.id, u.age))
+  if (!owner.civs.includes(spec.civ) || !status['u' + owner.id]) return { ok: false, reason: '所选文明不能生产该单位。' };
+  if (!Number.isInteger(spec.age) || spec.age < 1 || spec.age > 4 || spec.age < trainingUnitAge(spec.civ, owner.id, owner.age))
     return { ok: false, reason: '所选时代无效，或尚未解锁该单位。' };
 
   const rawTeam = sortedUnique(spec.team);

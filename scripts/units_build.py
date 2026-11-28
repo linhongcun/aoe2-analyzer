@@ -151,6 +151,33 @@ def derive_charge_target(source_unit):
     return val if val != 0 else None
 
 
+def enrich_form_dat_fields(form_dat, dat_units):
+    """Issue 1456：复用主单位同口径的固定 DAT 派生逻辑，为 .form 子形态补齐 8 项属性字段。"""
+    if not form_dat:
+        return {}
+    out = {}
+    dispersion = form_dat.get('AccuracyDispersion')
+    if type(dispersion) in (int, float) and 0 <= dispersion < math.inf:
+        out['accuracyDispersion'] = dispersion
+    radii = (form_dat.get('CollisionSizeX'), form_dat.get('CollisionSizeY'))
+    if all(type(radius) in (int, float) and 0 < radius < math.inf for radius in radii):
+        out['collisionRadiusX'], out['collisionRadiusY'] = radii
+    for field in ('BlastDamage', 'BlastAttackLevel', 'FriendlyFireDamage'):
+        if field in form_dat:
+            out[field[0].lower() + field[1:]] = form_dat[field]
+    tp = form_dat.get('TotalProjectiles', 0)
+    sec = (form_dat.get('Projectiles') or [-1, -1])[1]
+    if type(tp) in (int, float) and math.isfinite(tp) and tp > 1:
+        sec_unit = dat_units[sec] if 0 <= sec < len(dat_units) else None
+        has_damage = sec < 0 or (sec_unit is not None and any(a[1] > 0 for a in (sec_unit.get('Attacks') or [])))
+        if has_damage:
+            out['totalProjectiles'] = int(round(tp))
+    unmodeled = derive_unmodeled_dat_fields(form_dat, dat_units)
+    if unmodeled.get('projectilePassThrough'):
+        out['projectilePassThrough'] = True
+    return out
+
+
 def resolve_building_train_time(source_unit, building_id, fallback_tt=None):
     """#1403：按目录主训练建筑匹配 .dat TrainAt 槽位时间；未命中槽位时回退 .dat TrainTime，仅当 .dat 缺有效值时回退 fallback_tt。"""
     train_at = source_unit.get('TrainAt') or []
@@ -364,6 +391,7 @@ def main():
             zh=f"{entry['zh']}（{zh_suffix}）",
             **combat_stats(alternate),
             combatAbility=form_ca,
+            **enrich_form_dat_fields(form_dat, _DU),
         )
 
     # Only the Bengali elephant bonus (technology 846, effect 865) is in scope.

@@ -53,6 +53,7 @@ export function RealCostBlock({
   headingLevel,
   trainCount = 1,
   hideCount = false,
+  originNote,
 }: {
   k: 'a' | 'b';
   civ: string;
@@ -66,6 +67,8 @@ export function RealCostBlock({
   trainCount?: number;
   /** issue 1483：等采集时间数值输入非法时保留单单位用时与口径浮层，仅隐藏过期的派出数量行。 */
   hideCount?: boolean;
+  /** Issue 1456：子形态等采集时间原单位造价口径说明。 */
+  originNote?: string;
 }) {
   const { g, rc } = realCostOf(d, age, civ);
   const tc = Number.isInteger(trainCount) && trainCount > 1 ? trainCount : 1;
@@ -157,6 +160,11 @@ export function RealCostBlock({
           <span title={uncountedText(civ, civZh, a.label)}>{uncountedText(civ, civZh, a.label)}</span>
         </div>
       ))}
+      {originNote && (
+        <p className="note rc-form-origin-note" data-t="rc-form-origin">
+          {originNote}
+        </p>
+      )}
       <Basis age={age} food={rc.hasFood} headingLevel={headingLevel} />
     </div>
   );

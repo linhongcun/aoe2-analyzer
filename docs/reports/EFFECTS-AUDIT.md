@@ -376,7 +376,7 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 - 20 `Auto upgrade Scout Feudal Age`：时代 ≥ 2 → 3 个目标 [{"s":"los","v":2}]；1 个目标 [{"s":"atk","v":2},{"s":"los","v":2},{"s":"spd","v":0.35}]；1 个目标 [{"s":"los","v":1}]；1 个目标 [{"s":"atk","v":3},{"s":"bonus","v":2,"vs":"船只"},{"s":"bonus","v":2,"vs":"骆驼"},{"s":"bonus","v":4,"vs":"骑兵"},{"s":"los","v":1},{"s":"spd","v":0.25}]
 - 71 `Walls HP castle age`：时代 ≥ 3 → 2 个目标 [{"op":"mul","s":"hp","v":1.666667}]
 - 72 `Palisade Walls HP feudal age`：时代 ≥ 2 → 2 个目标 [{"op":"mul","s":"hp","v":1.66667}]
-- 90 `Tracking`：时代 ≥ 2 → 76 个目标 [{"s":"los","v":2}]
+- 90 `Tracking`：时代 ≥ 2 → 78 个目标 [{"s":"los","v":2}]
 - 101 `Feudal Age`：时代 ≥ 2 → 1 个目标 [{"s":"los","v":2}]；1 个目标 [{"s":"atk","v":5},{"s":"bonus","v":6,"vs":"船只"},{"s":"bonus","v":2,"vs":"长矛兵"},{"s":"bonus","v":1,"vs":"骆驼"},{"op":"mul","s":"hp","v":2},{"s":"ma","v":1},{"s":"pa","v":1},{"s":"rng","v":8}]
 - 102 `Castle Age`：时代 ≥ 3 → 4 个目标 [{"s":"los","v":2}]；1 个目标 [{"op":"mul","s":"hp","v":1.2}]；1 个目标 [{"s":"los","v":2}]；1 个目标 [{"s":"atk","v":3},{"s":"hp","v":25},{"s":"ma","v":2},{"s":"pa","v":1}]；1 个目标 [{"s":"atk","v":3},{"op":"mul","s":"bt","v":0.75},{"s":"hp","v":25},{"s":"ma","v":2},{"s":"pa","v":1}]；1 个目标 [{"op":"mul","s":"hp","v":1.2},{"s":"ma","v":1},{"s":"pa","v":1}]
 - 103 `Imperial Age`：时代 ≥ 4 → 4 个目标 [{"s":"los","v":2}]；1 个目标 [{"op":"mul","s":"hp","v":1.166667},{"s":"ma","v":1},{"s":"pa","v":1}]；1 个目标 [{"s":"los","v":2}]；1 个目标 [{"s":"bonus","v":1,"vs":"船只"}]；1 个目标 [{"op":"mul","s":"hp","v":1.5},{"s":"ma","v":1},{"s":"pa","v":1}]

@@ -2,6 +2,7 @@ import { civByEn } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import type { CostDiscount } from '../../../domain/costDiscount';
 import { hasIgnoreArmor } from '../../../domain/damageCore';
+import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { fighterFrom, type Fighter } from '../../../domain/duel';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
@@ -10,11 +11,15 @@ import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { StatSet, Tech, Trees, Unit } from '../../../domain/types';
 import type { SideSpec } from '../../../domain/duelState';
 import { unitAvailable } from '../../../domain/unitAvailability';
+import { resolveUnitOrFormFromMap } from '../../../domain/unitForm';
 import { substituteIn } from './substitute';
 
 export interface Resolved {
   spec: SideSpec;
   u: Unit;
+  /** Issue 1456：所属可训练目录父单位（主形态时 owner === u）。 */
+  owner: Unit;
+  isSubform: boolean;
   civ: string;
   age: number;
   sel: Set<number>;
@@ -36,6 +41,8 @@ export interface Unavail {
   unavail: true;
   spec: SideSpec;
   u: Unit;
+  owner: Unit;
+  isSubform: boolean;
   civ: string;
   age: number;
   /** 可替代单位；null = 没有替代 */
@@ -139,6 +146,24 @@ export function switchSideUnit(techById: Record<number, Tech>, spec: SideSpec, n
   return { ...spec, uid: nextUid, techs: filterExplicitTechsForUnit(spec.techs, techById, nextUid, spec.civ, baseChargeType) };
 }
 
+/** Issue 1456：在同原单位主/子形态或跨档子形态间切换，按目标形态有效数值/未建模科技与原单位费用科技精确裁剪显式科技。 */
+export function switchSideForm(ctx: SimContext, byId: Record<number, Unit>, spec: SideSpec, nextUid: number): SideSpec {
+  const resolved = resolveUnitOrFormFromMap(byId, nextUid);
+  if (!resolved || !Array.isArray(spec.techs)) return { ...spec, uid: nextUid };
+  const { owner, unit: target } = resolved;
+  const civ = owner.civs.includes(spec.civ) ? spec.civ : (owner.civs[0] ?? spec.civ);
+  const { age, earlyAgeMarker } = resolveSideAge({ byId, trees: ctx.trees }, civ, owner, spec.age, spec.ageSet);
+  const avail = simTechs(ctx, target, civ);
+  const unmodeled = applicableUnmodeledTechIds(avail, target.id, target.combatAbility ?? 0, target.chargeType ?? 0);
+  const allowed = new Set<number>([
+    ...avail.filter((x) => x.ef !== null || x.t.en === 'Ballistics').map((x) => x.t.id),
+    ...unmodeled,
+    ...applicableTrainingTechs(ctx, owner, civ, age, earlyAgeMarker).map((x) => x.tech.id),
+  ]);
+  const nextTechs = spec.techs.filter((id) => allowed.has(id));
+  return { ...spec, uid: nextUid, techs: nextTechs.length === spec.techs.length ? spec.techs : nextTechs };
+}
+
 /** 普通 PK 链接规范化：未知单位回退默认、空/未知文明回落首个可用文明，并剔除对当前文明或单位不适用的作用域未建模科技。 */
 export function canonicalizeDuelSide(
   core: { unitById: Record<number, Unit>; techById: Record<number, Tech> } | null | undefined,
@@ -146,12 +171,15 @@ export function canonicalizeDuelSide(
   fallback: SideSpec,
 ): SideSpec {
   if (!core) return spec;
-  let next = !core.unitById[spec.uid] ? fallback : spec;
+  const requested = resolveUnitOrFormFromMap(core.unitById, spec.uid);
+  let next = !requested ? fallback : spec;
+  const resolved = resolveUnitOrFormFromMap(core.unitById, next.uid);
   if (!civByEn(next.civ)) {
-    const u = core.unitById[next.uid]?.civs.length ? core.unitById[next.uid]! : core.unitById[fallback.uid];
+    const u = resolved?.owner.civs.length ? resolved.owner : core.unitById[fallback.uid];
     if (u?.civs.length) next = { ...next, civ: u.civs[0]! };
   }
-  return switchSideUnit(core.techById, next, next.uid, core.unitById[next.uid]?.chargeType ?? 0);
+  const target = resolveUnitOrFormFromMap(core.unitById, next.uid);
+  return switchSideUnit(core.techById, next, next.uid, target?.unit.chargeType ?? 0);
 }
 
 /** 切文明时按目标文明实际解析出的时代与作用域未建模科技规则裁剪显式科技，避免沿用旧文明被抬高后的 side.age 或他国作用域科技残留。 */
@@ -168,19 +196,19 @@ export function switchSideCiv(
 }
 
 export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideSpec, fallback: number, relics = 0): SideState {
-  const requestedUnit = byId[spec.uid];
-  let u = requestedUnit;
-  if (!u || !u.civs.length) u = byId[fallback]!;
+  const requested = resolveUnitOrFormFromMap(byId, spec.uid);
+  const resolved = !requested || !requested.owner.civs.length ? resolveUnitOrFormFromMap(byId, fallback)! : requested;
+  const { owner, unit: u, isSubform } = resolved;
   // issue 124：URL 里是一个真实文明但它造不了这个单位时，不再静默换成 civs[0]；只有文明为空/不认识时才回落
-  if (!u.civs.includes(spec.civ) && civByEn(spec.civ)) {
-    const s = substituteIn(byId, u.id, spec.civ);
-    return { unavail: true, spec, u, civ: spec.civ, age: Math.max(u.age, spec.age), sub: s !== null && s !== u.id ? byId[s]! : null };
+  if (!owner.civs.includes(spec.civ) && civByEn(spec.civ)) {
+    const s = substituteIn(byId, owner.id, spec.civ);
+    return { unavail: true, spec, u, owner, isSubform, civ: spec.civ, age: Math.max(owner.age, spec.age), sub: s !== null && s !== owner.id ? byId[s]! : null };
   }
-  const civ = u.civs.includes(spec.civ) ? spec.civ : u.civs[0]!;
+  const civ = owner.civs.includes(spec.civ) ? spec.civ : owner.civs[0]!;
   const { age, earlyAgeMarker } =
-    requestedUnit === u && requestedUnit?.id === spec.uid
-      ? resolveSideAge({ byId, trees: ctx.trees }, spec.civ, u, spec.age, spec.ageSet)
-      : { age: Math.max(u.age, spec.age), earlyAgeMarker: undefined };
+    requested === resolved && requested?.unit.id === spec.uid
+      ? resolveSideAge({ byId, trees: ctx.trees }, spec.civ, owner, spec.age, spec.ageSet)
+      : { age: Math.max(owner.age, spec.age), earlyAgeMarker: undefined };
   const avail = simTechs(ctx, u, civ);
   const ok = new Set(avail.map((x) => x.t.id));
   // issue 100：模拟、标题、取价统一用 URL 时代（未写时代按帝王）。
@@ -200,7 +228,7 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
         })()
       : spec.techs;
   const resolvedSpec = resolvedTechs === spec.techs ? spec : { ...spec, techs: resolvedTechs };
-  const costs = applicableTrainingTechs(ctx, u, civ, age, earlyAgeMarker);
+  const costs = applicableTrainingTechs(ctx, owner, civ, age, earlyAgeMarker);
   const sel = selectTrainingIds(resolvedSpec.techs, avail, age, costs, civ, u.id, u.chargeType ?? 0);
   const relicBonus = unitRelicBonus(civ, u);
   const effectiveRelics = relicBonus ? Math.min(relicBonus.maxRelics, Math.max(0, Math.floor(Number.isFinite(relics) ? relics : 0))) : 0;
@@ -226,10 +254,12 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     effectiveRelics,
   );
   if (intrinsicIgnoreArmor || !hasIgnoreArmor(S.ca)) ignoreArmorTech = undefined;
-  const training = quoteTraining(u, civ, age, sel, costs, ok, earlyAgeMarker);
+  const training = quoteTraining(owner, civ, age, sel, costs, ok, earlyAgeMarker);
   return {
     spec: resolvedSpec,
     u,
+    owner,
+    isSubform,
     civ,
     age,
     sel,

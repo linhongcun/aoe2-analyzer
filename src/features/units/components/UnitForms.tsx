@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { Unit, UnitForm } from '../../../domain/types';
-import { CostView } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { OrderedCost } from '../../../shared/ui/sim/SimEffectiveCost';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 
 export interface FormRelation {
@@ -123,17 +123,9 @@ export function FormAccess({ owner, form, elite, href }: Pick<FormRelation, 'own
             : '非独立训练单位。需先在城堡训练' + (elite ? '精锐战车' : '普通战车') + '，再于游戏内主动切换至近战模式。'}
       </p>
       <p className="ud-kicker">
-        {dismount ? (
-          '训练费用与训练时间归属骑乘原单位。'
-        ) : barrage ? (
-          <>
-            训练造价（
-            <CostView c={owner.cost} />
-            ）与训练时间（<span className="num nw">{owner.tt} 秒</span>）归属原单位。
-          </>
-        ) : (
-          '训练造价、训练时间与折后价均归属原单位。'
-        )}
+        训练造价（
+        <OrderedCost cost={owner.cost} />
+        ）与训练时间（<span className="num nw">{owner.tt} 秒</span>）归属{dismount ? '骑乘原单位' : '原单位'}，不单独进入持续生产。
       </p>
       {!dismount && (
         <Link className="ud-btn" to={href(owner.id)}>
@@ -155,15 +147,4 @@ export function FormDescriptionSource({ owner, form, elite, alternate }: FormRel
     );
   }
   return alternate ? <p className="ud-kicker">复用自{form.kind === 'barrage' ? '蜀国战车' : owner.zh}的单位级说明。</p> : null;
-}
-
-export function FormRelatedTechLink({ ownerHref }: { ownerHref: string }) {
-  const [pathname, query] = ownerHref.split('?');
-  const params = new URLSearchParams(query);
-  params.set('tab', 'rel');
-  return (
-    <p>
-      当前形态仅展示目录基础属性。<Link to={{ pathname, search: params.toString() }}>查看原单位的相关科技</Link>
-    </p>
-  );
 }

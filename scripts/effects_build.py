@@ -82,6 +82,30 @@ def r6(x):
     return int(x) if abs(x - round(x)) < 1e-9 else round(x, 6)
 
 
+def catalog_subforms(units):
+    """Issue 1456：遍历 data/game/units.json 全部 .form 子形态，按 id 去重并合并多父单位 civs 并集，完整保留 atks/rof 等战斗字段。"""
+    merged = {}
+    order = []
+    for u in units:
+        form = u.get('form')
+        if not isinstance(form, dict) or not isinstance(form.get('id'), int):
+            continue
+        fid = form['id']
+        owner_civs = u.get('civs') or ()
+        if fid not in merged:
+            merged[fid] = {**form, 'civs': list(dict.fromkeys(owner_civs)), '_subform': True}
+            order.append(fid)
+        else:
+            merged[fid]['civs'] = list(dict.fromkeys([*merged[fid]['civs'], *owner_civs]))
+    return [merged[fid] for fid in order]
+
+
+def _catalog_subform_ids():
+    """Issue 1456：从 data/game/units.json 读取全部 .form 子形态 ID 集合，用于 cost_discounts 隔离。"""
+    units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))
+    return {u['form']['id'] for u in units if isinstance(u.get('form'), dict) and isinstance(u['form'].get('id'), int)}
+
+
 def validate_pop_space_baselines(eco, dat_units, units_by_id, owner=''):
     """#1499：校验全部 C=110 人口空间命令命中的目录单位在固定 .dat 中基线 PopSpace === -1.0（fail-closed）。"""
     for item in eco:
@@ -723,7 +747,14 @@ def main():
     civs = json.load(open(ROOT / 'data/game/civs.json'))
     trees = json.load(open(ROOT / 'data/game/trees.json'))
     units_by_id = {u['id']: u for u in units}
+    subforms = catalog_subforms(units)
+    units_and_subforms = units + subforms
+    units_and_subforms_by_id = {**units_by_id, **{sf['id']: sf for sf in subforms}}
     ours = {u['id']: u for u in units}
+    for sf in subforms:
+        if sf['id'] in ours:
+            raise ValueError(f'Subform {sf["id"]} unexpectedly collides with catalog unit')
+        ours[sf['id']] = sf
     ours.update({b['id']: dict(b, _b=1) for b in blds})
     forms = building_age_forms(A, [b['id'] for b in blds])
     blds_by_id = {b['id']: b for b in blds}
@@ -1028,16 +1059,18 @@ def main():
     # ---- #1328 弹道学（科技 93）弹丸适用单位（与 army_research_build.py 共用同一推导模块） ----
     dat_units = AC[1]['Units']
 
-    # ---- #1499 人口空间属性（C=110）命中目录单位的固定 .dat 基线强校验（PopSpace === -1.0，fail-closed） ----
+    # ---- #1499 人口空间属性（C=110）命中目录单位与子形态的固定 .dat 基线强校验（PopSpace === -1.0，fail-closed） ----
     for tech_en, rec in out['techs'].items():
-        validate_pop_space_baselines(rec.get('eco') or (), dat_units, units_by_id, owner=f'tech:{tech_en}')
+        validate_pop_space_baselines(rec.get('eco') or (), dat_units, units_and_subforms_by_id, owner=f'tech:{tech_en}')
     for civ_en, cre in out['civs'].items():
         for ent in cre.get('bonus') or ():
-            validate_pop_space_baselines(ent.get('eco') or (), dat_units, units_by_id, owner=f'civ:{civ_en}:bonus:{ent.get("tech")}')
+            validate_pop_space_baselines(ent.get('eco') or (), dat_units, units_and_subforms_by_id, owner=f'civ:{civ_en}:bonus:{ent.get("tech")}')
         for ent in cre.get('conditional') or ():
-            validate_pop_space_baselines(ent.get('eco') or (), dat_units, units_by_id, owner=f'civ:{civ_en}:conditional:{ent.get("tech")}')
-        validate_pop_space_baselines((cre.get('team') or {}).get('eco') or (), dat_units, units_by_id, owner=f'civ:{civ_en}:team')
+            validate_pop_space_baselines(ent.get('eco') or (), dat_units, units_and_subforms_by_id, owner=f'civ:{civ_en}:conditional:{ent.get("tech")}')
+        validate_pop_space_baselines((cre.get('team') or {}).get('eco') or (), dat_units, units_and_subforms_by_id, owner=f'civ:{civ_en}:team')
     unit_forms = transform_closure(dat_units, [u['id'] for u in units])
+    for sf in subforms:
+        unit_forms[sf['id']] = {sf['id']}
     bld_forms = transform_closure(dat_units, [b['id'] for b in blds])
     attacking_blds = [b for b in blds if building_can_attack(b)]
     ballistics_eid = AT[93]['EffectID']
@@ -1046,7 +1079,7 @@ def main():
     ballistics_units, ballistics_charge_only = split_projectile_units(
         dat_units,
         unit_forms,
-        units,
+        units_and_subforms,
         ballistics_pids,
     )
     ballistics_blds, _ = split_projectile_units(
@@ -1067,7 +1100,7 @@ def main():
         if not poison_pids:
             continue
         tech_civs = set(t.get('civs') or ())
-        scoped_units = [u for u in units if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
+        scoped_units = [u for u in units_and_subforms if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
         scoped_blds = [b for b in attacking_blds if not tech_civs or (set(b.get('civs') or ()) & tech_civs)]
         p_units, _ = split_projectile_units(dat_units, unit_forms, scoped_units, poison_pids)
         p_blds, _ = split_projectile_units(dat_units, bld_forms, scoped_blds, poison_pids)
@@ -1085,7 +1118,7 @@ def main():
         if not pt_pids:
             continue
         tech_civs = set(t.get('civs') or ())
-        scoped_units = [u for u in units if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
+        scoped_units = [u for u in units_and_subforms if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
         scoped_blds = [b for b in attacking_blds if not tech_civs or (set(b.get('civs') or ()) & tech_civs)]
         pt_units, _ = split_projectile_units(dat_units, unit_forms, scoped_units, pt_pids)
         pt_blds, _ = split_projectile_units(dat_units, bld_forms, scoped_blds, pt_pids)
@@ -1105,7 +1138,7 @@ def main():
         if not track_pids and not speed_pids:
             continue
         tech_civs = set(t.get('civs') or ())
-        scoped_units = [u for u in units if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
+        scoped_units = [u for u in units_and_subforms if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
         scoped_blds = [b for b in attacking_blds if not tech_civs or (set(b.get('civs') or ()) & tech_civs)]
         t_units, _ = split_projectile_units(dat_units, unit_forms, scoped_units, track_pids) if track_pids else ([], [])
         t_blds, _ = split_projectile_units(dat_units, bld_forms, scoped_blds, track_pids) if track_pids else ([], [])
@@ -1361,6 +1394,7 @@ def cost_discounts(out, civs):
     text 只用于对账。ok=True 表示这一序号下每个分组的整数百分比都等于本句文本；
     运行时不看这个总开关，而是按组对账，一组还能对上同一文明的另一句费用文本。
     文本没列出的时代不给档（tiers 不含该时代）。对不上任何句子的组不计入。"""
+    subform_ids = _catalog_subform_ids()
     res = {}
     for c in civs:
         ent = out['civs'].get(c['en'])
@@ -1370,7 +1404,10 @@ def cost_discounts(out, civs):
             if e.get('req'): continue
             for x in e['eco']:
                 if x.get('a') in COST_RES and x.get('op') == 'mul' and x.get('t'):
-                    by_idx[e['idx']].append((e['tech'], e['age'], x))
+                    filtered_t = [u for u in x['t'] if u not in subform_ids]
+                    if not filtered_t:
+                        continue
+                    by_idx[e['idx']].append((e['tech'], e['age'], {**x, 't': filtered_t}))
         lst = []
         for idx, xs in by_idx.items():
             per_unit = defaultdict(lambda: defaultdict(lambda: {a: 1.0 for a in (1, 2, 3, 4)}))

@@ -46,14 +46,23 @@ it('缺失与显式零按各字段分别判断', () => {
   expect(receiver).not.toContain('攻击方（本单位打出）');
 });
 
-it('切换到近战形态后保留自己的半径，清除训练记录的系数与受方数据', async () => {
+it('子形态透传自身溅射参数：1738/1740 渲染 UnitBlast，1252/1253 与 1980 不渲染', async () => {
   const core = await loadCore();
   for (const id of [1738, 1740]) {
     const { rawTarget, owner } = resolveUnitForm(core, id);
     expect(owner?.blastDamage).toBeDefined();
     expect(rawTarget?.blast).toBe(0.5);
-    expect(rawTarget?.blastDamage).toBeUndefined();
-    expect(rawTarget?.blastAttackLevel).toBeUndefined();
-    expect(rawTarget?.friendlyFireDamage).toBeUndefined();
+    expect(rawTarget?.blastDamage).toBeCloseTo(0.2, 5);
+    expect(rawTarget?.blastAttackLevel).toBe(2);
+    expect(rawTarget?.friendlyFireDamage).toBe(1);
+    const out = text(rawTarget!);
+    expect(out).toContain('0.5');
+    expect(out).toContain('×0.2');
+    expect(out).toContain('等级 2（周边单位）');
+  }
+  for (const id of [1252, 1253, 1980]) {
+    const { rawTarget } = resolveUnitForm(core, id);
+    expect(rawTarget?.blast).toBe(0);
+    expect(text(rawTarget!)).toBe('');
   }
 });

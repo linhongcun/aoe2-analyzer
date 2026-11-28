@@ -1,14 +1,14 @@
 /** 工具：单位 PK（1v1 / N vs M / 等资源 / 混编），URL 与结果协调。 */
 import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
-import { civByEn } from '../../../data';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { isChampiUnit } from '../../../domain/champiCounters';
 import { damageByClass } from '../../../domain/duel';
-import { buildDuelBudgetErrorParts, DUEL_UNIT_REPLACED_NOTE, isDuelExcludedUnit, replaceDuelUnitId, resolveSideBudgetCount } from '../../../domain/duelBudget';
+import { buildDuelBudgetErrorParts, isDuelExcludedUnit, replaceDuelUnitId, resolveSideBudgetCount } from '../../../domain/duelBudget';
 import { unitTrainCount } from '../../../domain/trainBatch';
+import { resolveUnitOrForm, resolveUnitOrFormFromMap } from '../../../domain/unitForm';
 import '../duel-headings.css';
 import { collapse } from '../../../domain/family';
 import { makeSimContext } from '../../../domain/simulator';
@@ -16,16 +16,14 @@ import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
 import { canonDuelKite, canonDuelParams, canonDuelRelics, decodeDuelKite, decodeDuelParams, decodeDuelRelics } from '../../../domain/duelParams';
 import { unitRelicBonus } from '../../../domain/effects';
 import type { KiteOptions } from '../../../domain/contactKite';
-import { buildsPath } from '../../../domain/matchupRoute';
 import '../../../shared/ui/contextLinks.css';
 import { fmtClock, realCostOf } from '../../../domain/realCost';
 import { extractDuelSourceParams, readDuelMatchupContext } from '../logic/duelContext';
 import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
 import { swapSingleDuelParams } from '../logic/duelSwap';
-import { DUEL_COST_MODEL } from '../logic/trainingCostView';
 import { Icon } from '../../../shared/ui/Icon';
-import { DuelFieldErrors, DuelNumericField, DuelParamAdjustedNotice } from './DuelNumericFeedback';
+import { DuelFieldErrors, DuelNumericField } from './DuelNumericFeedback';
 import { DuelNPairHints, pairBatchQtyPatch } from './DuelTradeAndBudget';
 import { useDuelNumericState } from './useDuelNumericState';
 import { radioKeyboard } from './radioKeyboard';
@@ -33,7 +31,9 @@ import { ListHead } from '../../../shared/ui/layout';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { isMixedDuelLink } from '../../../domain/mixedDuelParams';
+import { DuelContextBar, DuelLinkNotices } from './DuelContextBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
+import { DuelModelNote } from './DuelModelNote';
 import { DuelStage } from './DuelStage';
 import { MixedDuel } from './MixedDuel';
 import { BreakEven } from './BreakEven';
@@ -41,8 +41,6 @@ import { DamageBreakdown } from './DamageBreakdown';
 import { AgeComparison } from './AgeComparison';
 import { UpgradeComparison } from './UpgradeComparison';
 import { Side } from './DuelSelection';
-import { CONTACT_BOUNDARY } from './ContactSummary';
-import { KiteContactBoundary } from './KiteSummaryCard';
 import { canonicalizeDuelSide, resolve, isUnavail, type SideState } from '../logic/duelSide';
 
 const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] };
@@ -97,7 +95,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
       const raw = sp.get(key);
       if (!raw) return false;
       const uid = rawUid(raw);
-      return uid === null || !core.unitById[uid];
+      return uid === null || !resolveUnitOrForm(core.units, core.unitById, uid);
     });
   const invalidLink = linkStateInvalid || techFieldInvalid(sp.get('a')) || techFieldInvalid(sp.get('b')) || uidInvalid;
   const unitReplacedInUrl =
@@ -197,7 +195,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
   const sideBudget = (s: SideState | null) => {
     if (!s || isUnavail(s) || (mode !== 'r' && mode !== 't')) return null;
     const unitSec = mode === 't' ? realCostOf({ ...s.disc, cost: s.training.price.cost, exact: s.training.price.exact }, s.age, s.civ).rc.total : 0;
-    return resolveSideBudgetCount(mode, s.training.price.cost, unitSec, { bud, vils, mins }, unitTrainCount(s.u));
+    return resolveSideBudgetCount(mode, s.training.price.cost, unitSec, { bud, vils, mins }, unitTrainCount(s.owner));
   };
   const budgetA = sideBudget(A);
   const budgetB = sideBudget(B);
@@ -210,28 +208,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
       ? buildDuelBudgetErrorParts({ side: 'A', unitName: A.u.zh, resolved: budgetA }, { side: 'B', unitName: B.u.zh, resolved: budgetB }, { bud, vils, mins })
       : null;
 
-  const contextBar = matchupContext ? (
-    <nav className="ctx-bar" aria-label="对阵相关入口">
-      <Link className={matchupContext.practiceReturnLabel ? 'community-tool-entry duel-practice-return' : 'community-tool-entry'} to={matchupContext.returnTo}>
-        <Icon name="arrow-left" />
-        <span>
-          回对局助手
-          {matchupContext.practiceReturnLabel && <span className="duel-practice-return-detail">{matchupContext.practiceReturnLabel}</span>}
-        </span>
-      </Link>
-      {matchupContext.civs.map((civ) => (
-        <Link key={`civ-${civ}`} className="community-tool-entry" to={`/civ/${civ}`}>
-          {civByEn(civ)?.zh}
-        </Link>
-      ))}
-      {matchupContext.civs.map((civ) => (
-        <Link key={`builds-${civ}`} className="community-tool-entry" to={buildsPath(civ, 'duel')}>
-          <Icon name="list-ordered" />
-          {civByEn(civ)?.zh} 开局
-        </Link>
-      ))}
-    </nav>
-  ) : null;
+  const contextBar = <DuelContextBar matchupContext={matchupContext} />;
 
   if (!core || !ctx || !A || !B)
     return (
@@ -261,7 +238,8 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
   const damageFormula = hasNegative ? FULL_DAMAGE : SIMPLE_DAMAGE;
   const upd = (k: 'a' | 'b', s: SideSpec) => {
     const qtyKey = k === 'a' ? 'na' : 'nb';
-    const pairPatch = activeDrafts[qtyKey] !== undefined ? {} : pairBatchQtyPatch(mode, k, (k === 'a' ? A : B).u, core.unitById[s.uid], k === 'a' ? na : nb);
+    const nextOwner = resolveUnitOrFormFromMap(core.unitById, s.uid)?.owner;
+    const pairPatch = activeDrafts[qtyKey] !== undefined ? {} : pairBatchQtyPatch(mode, k, (k === 'a' ? A : B).owner, nextOwner, k === 'a' ? na : nb);
     set({ [k]: fmtSide(s), ...pairPatch });
   };
   const enterMixed = (viaKeyboard: boolean) => {
@@ -283,17 +261,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
     <>
       <section id="duel" className="pane">
         <ListHead level={1} title="单位 PK" desc="选择双方单位、文明与科技，计算每击伤害、击杀次数与用时；支持群战与等资源对比" />
-        {invalidLink && (
-          <p className="note" role="status">
-            链接中的单位或科技无效，已回退为默认对决；地址栏已写成实际使用的参数。
-          </p>
-        )}
-        {unitReplaced && (
-          <p className="note" role="status" data-t="duel-unit-replaced">
-            {DUEL_UNIT_REPLACED_NOTE}
-          </p>
-        )}
-        <DuelParamAdjustedNotice items={visibleParamsAdjusted} />
+        <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
         {contextBar}
         <DuelModeBar
           active={eq ? 'r' : mode}
@@ -391,6 +359,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
             <Side
               k="a"
               side={A}
+              ctx={ctx}
               fams={fams}
               onChange={(s) => upd('a', s)}
               count={sideCntA}
@@ -423,6 +392,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
             <Side
               k="b"
               side={B}
+              ctx={ctx}
               fams={fams}
               onChange={(s) => upd('b', s)}
               count={sideCntB}
@@ -483,28 +453,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
             onOpen={(n, m) => set({ m: 'n', na: String(n), nb: String(m) }, mode === 'n' ? [] : ['be'], true)}
           />
         )}
-        <p className="note duel-note" id="duel-model">
-          <Icon name="triangle-alert" className="ic warn" />
-          近似模型：
-          <span role="math" title={formulaTitle} aria-label={`${formulaTitle} ${damageFormula}`}>
-            {damageFormula}
-          </span>
-          （来源：Fandom「Armor class」、aoe2.rocks 伤害计算）。攻击方带「无视护甲」且目标不抵抗时，近战、穿刺护甲按 <span className="num nw">0</span>{' '}
-          计。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害先按同类相减再按比例折减，合计后仍最低为 <span className="num nw">1</span>
-          。常规远程按命中率取期望伤害。目录准确度为 <span className="num nw">0%</span> 的特殊远程攻击按每击命中主目标估算。
-          {kiteOpt ? (
-            <KiteContactBoundary />
-          ) : mode === '1' ? (
-            <>
-              1v1 有有效碰撞数据时按一维接敌与射程先手模拟（自爆或无普攻单位降级为 <span className="num nw">t=0</span>{' '}
-              静态对照）；不含走位/风筝、地形高低差、冲锋攻击、溅射、
-              {isChampiUnit(A.u.id) || isChampiUnit(B.u.id) ? '未建模的独特/特殊效果未计入；已建模数值科技按实际选择计算。' : '特殊能力与独特科技（仅文本）。'}
-            </>
-          ) : (
-            CONTACT_BOUNDARY
-          )}
-          {DUEL_COST_MODEL}
-        </p>
+        <DuelModelNote formulaTitle={formulaTitle} damageFormula={damageFormula} kiteOpt={kiteOpt} mode={mode} unitIdA={A.u.id} unitIdB={B.u.id} />
       </section>
       {after}
       <CivArtCredit civs={[A.civ, B.civ]} />

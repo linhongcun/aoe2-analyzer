@@ -157,13 +157,18 @@ class UnitUnmodeled1367Tests(unittest.TestCase):
         low_hp = sorted(u['id'] for u in self.units if u.get('lowHpTransform') is True)
         self.assertEqual(low_hp, [1974])
 
-        # 7 个副形态均不携带这 4 个新字段
+        # Issue 1456：7 个副形态透传自身 .dat 派生字段——仅 1980（蜀战车掩护，U1[1957].ProjectileHitMode=1）携带 projectilePassThrough=True，
+        # 其余 6 条副形态不含这 4 项新字段，且全部 7 条均不含 onHitEffect / damagedTargetBonus / lowHpTransform
         new_keys = ('projectilePassThrough', 'onHitEffect', 'damagedTargetBonus', 'lowHpTransform')
         forms = [u['form'] for u in self.units if 'form' in u]
         self.assertEqual(len(forms), 7)
         for form in forms:
-            for key in new_keys:
+            for key in ('onHitEffect', 'damagedTargetBonus', 'lowHpTransform'):
                 self.assertNotIn(key, form, f'form {form["id"]} unexpectedly carries {key}')
+            if form['id'] == 1980:
+                self.assertIs(form.get('projectilePassThrough'), True)
+            else:
+                self.assertNotIn('projectilePassThrough', form, f'form {form["id"]} unexpectedly carries projectilePassThrough')
 
     def test_matches_pinned_dat_when_cached(self):
         dat_path = dat_source.CACHE / f"empires2_x2_p1.{dat_source.DAT['commit'][:7]}.dat"

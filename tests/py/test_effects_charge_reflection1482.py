@@ -106,7 +106,9 @@ class EffectsChargeReflection1482Tests(unittest.TestCase):
         def attr_targets(tech_en, attr):
             return sorted({uid for e in techs[tech_en]['eco'] if e.get('a') == attr for uid in (e.get('t') or [])})
 
-        self.assertEqual(attr_targets('Lamellar Armor', 118), EXPECTED_1006_UNITS)
+        lam_targets = attr_targets('Lamellar Armor', 118)
+        self.assertEqual(len(lam_targets), 83)
+        self.assertEqual(lam_targets, sorted(EXPECTED_1006_UNITS + [1252, 1253]))
         for attr in (59, 60, 61, 62):
             self.assertEqual(attr_targets('Comitatenses', attr), EXPECTED_884_UNITS, f'884 a:{attr}')
             self.assertEqual(attr_targets('Gothikon', attr), EXPECTED_1474_UNITS, f'1474 a:{attr}')

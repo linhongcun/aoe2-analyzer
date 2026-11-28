@@ -157,8 +157,11 @@ class PopulationSpace1499Tests(unittest.TestCase):
         self.assertEqual(len(azn['eco']), 4)
         self.assertTrue(all(e['a'] == 110 and e['op'] == 'set' and e['v'] == -0.8 for e in azn['eco']))
         azn_targets = sorted({uid for e in azn['eco'] for uid in e['t']})
-        self.assertEqual(len(azn_targets), 90)
-        azn_geo = sorted(uid for uid in azn_targets if 'Georgians' in self.unit_by_id[uid]['civs'])
+        self.assertEqual(len(azn_targets), 93)
+        azn_catalog = [uid for uid in azn_targets if uid in self.unit_by_id]
+        self.assertEqual(len(azn_catalog), 90)
+        self.assertEqual(sorted(set(azn_targets) - set(azn_catalog)), [1738, 1740, 1980])
+        azn_geo = sorted(uid for uid in azn_catalog if 'Georgians' in self.unit_by_id[uid]['civs'])
         self.assertEqual(azn_geo, EXPECTED_924_GEORGIAN_UNITS)
 
         # 2) army_research.json：仅 834/924 写入 populationUnits，其余 1,508 个节点不含该字段，combatUnits 保持 []
@@ -169,7 +172,7 @@ class PopulationSpace1499Tests(unittest.TestCase):
         self.assertEqual(nodes['834']['combatUnits'], [])
         self.assertEqual(nodes['924']['combatUnits'], [])
         self.assertEqual(nodes['834']['populationUnits'], EXPECTED_834_UNITS)
-        self.assertEqual(nodes['924']['populationUnits'], azn_targets)
+        self.assertEqual(nodes['924']['populationUnits'], azn_catalog)
 
     def test_matches_pinned_dat_full_scan_when_cached(self):
         dat_path = dat_source.CACHE / f"empires2_x2_p1.{dat_source.DAT['commit'][:7]}.dat"

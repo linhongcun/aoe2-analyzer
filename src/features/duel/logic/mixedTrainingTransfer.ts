@@ -8,6 +8,7 @@ import type { ProductionTransferNotice } from '../../../domain/productionTransfe
 import { emptyTrainTotal, encodeTrainTotal, evaluateTrainTotal } from '../../../domain/trainTotal';
 import type { Unit } from '../../../domain/types';
 import { isUnitCostAttribute } from '../../../domain/unitCost';
+import { findFormOwnersForSubform, FORM_KIND_META, resolveUnitOrForm } from '../../../domain/unitForm';
 import type { MixedFieldError, MixedSideView } from './mixedDuel';
 
 type MixedNotice = Extract<ProductionTransferNotice, { source: 'mixed-duel' }>;
@@ -33,12 +34,19 @@ export function isUnclassifiedTransferEcoEffect(
   effect: DatEco,
   armyUnitIds: ReadonlySet<number>,
   unitById: Readonly<Record<number, Unit | undefined>>,
+  knownSubformIds?: ReadonlySet<number>,
 ): boolean {
   if (effect.res !== undefined) return !NON_PRICING_RESOURCE_SET.has(effect.res);
   if (isUnitCostAttribute(effect.a)) return !effect.t?.length;
   if (effect.a !== undefined && (combatAttributes.has(effect.a) || nonPricingAttributes.has(effect.a))) return false;
-  // Attribute effects whose explicit catalog unit targets are all outside this side's army cannot alter its training price.
-  if (effect.a !== undefined && effect.t?.length && effect.t.every((target) => Boolean(unitById[target]) && !armyUnitIds.has(target))) return false;
+  // Attribute effects whose explicit known unit/subform targets are all outside this side's army cannot alter its training price.
+  if (
+    effect.a !== undefined &&
+    effect.t?.length &&
+    effect.t.every((target) => (Boolean(unitById[target]) || Boolean(knownSubformIds?.has(target))) && !armyUnitIds.has(target))
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -46,14 +54,37 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
   if (!view.army) return { errors: view.errors };
   const age = Number(input.age);
   const ids = input.techs.map(Number);
-  const units = view.army.map(({ uid }) => context.core.unitById[uid]!);
-  const armyUnitIds = new Set(units.map((unit) => unit.id));
-  const rows = view.army.map(({ uid }, index) => ({ unit: uid, qty: input.rows[index]!.qty }));
   const errors: MixedFieldError[] = [];
+  const fail = (field: string, message: string) => errors.push({ field: `mix-${side}-${field}`, message });
+  const resolvedRows = view.army.map(({ uid }, index) => ({
+    rawUid: uid,
+    resolved: resolveUnitOrForm(context.core.units, context.core.unitById, uid)!,
+    qty: input.rows[index]!.qty,
+  }));
+  // Issue 1456：同方同时包含同一原单位的主/子形态（含城堡/营垒共子形态）时禁止自动合并带入训练总价。
+  const conflictSeen = new Set<string>();
+  for (const row of resolvedRows) {
+    if (!row.resolved.isSubform || !row.resolved.alternate) continue;
+    const owners = findFormOwnersForSubform(context.core.units, row.rawUid);
+    const matchedOwner = owners.find((owner) => resolvedRows.some((other) => other.rawUid === owner.id));
+    if (!matchedOwner) continue;
+    const key = `${matchedOwner.id}:${row.rawUid}`;
+    if (conflictSeen.has(key)) continue;
+    conflictSeen.add(key);
+    const meta = FORM_KIND_META[row.resolved.alternate.kind];
+    fail(
+      'rows',
+      `本方同时包含「${matchedOwner.zh}」的多种形态（${meta.subLabel}与${meta.mainLabel}），暂不自动合并带入训练总价；请按实际训练总数在持续生产页核对。`,
+    );
+  }
+  if (errors.length) return { errors };
+  const units = resolvedRows.map((row) => row.resolved.owner);
+  const armyUnitIds = new Set<number>([...units.map((unit) => unit.id), ...resolvedRows.map((row) => row.rawUid)]);
+  const knownSubformIds = new Set<number>(context.core.units.flatMap((unit) => (unit.form ? [unit.form.id] : [])));
+  const rows = resolvedRows.map((row) => ({ unit: row.resolved.owner.id, qty: row.qty }));
   const pricing: number[] = [];
   const unlocks: number[] = [];
   const omitted: string[] = [];
-  const fail = (field: string, message: string) => errors.push({ field: `mix-${side}-${field}`, message });
   const setup = { civ: input.civ, age, techs: ids, walk: 0, farm: 0, rows: [] };
   for (const id of ids) {
     const tech = context.core.techById[id]!;
@@ -71,7 +102,7 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
         return withTech.length > 0 && withoutTech.length === 0;
       });
     const unclassifiedEffect =
-      data.eco.some((effect) => isUnclassifiedTransferEcoEffect(effect, armyUnitIds, context.core.unitById)) ||
+      data.eco.some((effect) => isUnclassifiedTransferEcoEffect(effect, armyUnitIds, context.core.unitById, knownSubformIds)) ||
       data.rules.some((rule) => toEffects(rule.fx).length !== rule.fx.length);
     const hasGuidance = Boolean(getProjectileGuidanceScope(tech.en));
     if (unclassifiedEffect) {

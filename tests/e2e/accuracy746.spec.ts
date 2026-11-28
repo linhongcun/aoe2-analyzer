@@ -162,8 +162,12 @@ test('远程散布的单位、来源、零值与双列窄屏', async ({ page }) 
   await page.goto('./#/unit/1962');
   await expect(panel).toBeVisible();
   await page.goto('./#/unit/1980');
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator('.ud-form-warn')).toContainText('目录准确度为 0%');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-accuracy=percent]')).toHaveText('0%');
+  await expect(panel.locator('[data-accuracy=dispersion] dd').first()).toHaveText('0.65');
+  await expect(panel.locator('[data-accuracy=ballistics]')).toHaveAttribute('data-ballistics-applicable', 'true');
+  await expect(panel).toContainText('不表示打不中');
+  await expect(page.locator('.ud-form-warn')).toHaveCount(0);
 });
 
 test('#1507 弹道学不适用远程、无普攻回退与双宽明暗核验', async ({ page }) => {

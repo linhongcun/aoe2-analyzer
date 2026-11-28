@@ -277,6 +277,17 @@
   line-height: 1.3;
   color: var(--color-text);
 }
+#simhub .sim-form-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
 #simhub .sim-en,
 #simhub .sim-prod {
   font-weight: 400;

@@ -50,6 +50,14 @@ export type UnitForm = Pick<
   | 'frameDelay'
   | 'garrisonCapacity'
   | 'combatAbility'
+  | 'accuracyDispersion'
+  | 'collisionRadiusX'
+  | 'collisionRadiusY'
+  | 'blastDamage'
+  | 'blastAttackLevel'
+  | 'friendlyFireDamage'
+  | 'totalProjectiles'
+  | 'projectilePassThrough'
 > & { kind: 'weapon' | 'barrage' | 'dismount' };
 
 export interface ConversionResistance {
@@ -63,6 +71,15 @@ export interface Unit {
   bengaliConversion?: { minTimeMod: number; maxTimeMod: number; bonusDamageReduction: number };
   casterTasks?: { action: number; value1: number; value2: number }[];
   form?: UnitForm;
+  /** 运行时子形态归属元数据（由 domain/unitForm.ts 投影写入，不落盘至 units.json）。 */
+  formOrigin?: {
+    ownerId: number;
+    ownerZh: string;
+    ownerCost: Cost;
+    ownerTt: number;
+    ownerBz: string;
+    kind: UnitForm['kind'];
+  };
   /** issue 123 全拼 / 首字母，构建时生成 */
   py?: string;
   pyi?: string;

@@ -307,10 +307,10 @@ describe('#1296 未建模机制精准判定（全量 24 充能单位 + 5 类机�
     expect(applicableUnmodeledTechIds(simTechs(ctx, byId[567]!, 'Slavs'), 567).has(techByEn.Druzhina!.id)).toBe(true);
     expect(applicableUnmodeledTechIds(simTechs(ctx, byId[359]!, 'Japanese'), 359).size).toBe(0);
 
-    // #/unit/1980 掩护模式不透传 1962 的 totalProjectiles / chargeMultiProjectiles
+    // Issue 1456：#/unit/1980 掩护模式保留自身 .dat totalProjectiles=9，仍清除非自身 chargeMultiProjectiles
     const form1980 = resolveUnitForm(CORE, 1980);
     expect(form1980.rawTarget?.id).toBe(1980);
-    expect(form1980.rawTarget?.totalProjectiles).toBeUndefined();
+    expect(form1980.rawTarget?.totalProjectiles).toBe(9);
     expect(form1980.rawTarget?.chargeMultiProjectiles).toBeUndefined();
   });
 

@@ -53,22 +53,25 @@ test('每个目标直链的属性、边界与窄屏版式', async ({ page }) => 
     await page.goto('./#/unit/' + id + '?tab=sim');
     await expect(page.locator('#unit h1')).toContainText(title);
     await expect(page.locator('#unit-core')).toContainText('获取方式与范围');
-    await expect(page.locator('#unit-sim')).toContainText('不开放科技模拟器');
+    await expect(page.locator('#unit-sim [data-t="sim-form-banner"]')).toBeVisible();
+    await expect(page.locator('#unit-sim [data-t="sim-form-cost-note"]')).toBeVisible();
+    await expect(page.locator('#sim')).toBeVisible();
     await expect(page.locator('#unit-obtain,#unit-gather,#unit-garrison,#unitciv,[data-t="catalog-cost"],[data-t="reverse-counter-pk"]')).toHaveCount(0);
     await expect(page.locator('#unit-reverse-counters')).toBeAttached();
     await page.locator('.ud-icon img').scrollIntoViewIfNeeded();
     await expect.poll(() => page.locator('.ud-icon img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (id === 1980) {
-      await expect(page.locator('.ud-form-warn')).toContainText('不是「永远打不中」');
-      await expect(page.locator('[data-accuracy="boundary"]')).toHaveCount(0);
+      await expect(page.locator('.ud-form-warn')).toHaveCount(0);
+      await expect(page.locator('[data-accuracy="boundary"]')).toBeVisible();
+      await expect(page.locator('[data-accuracy="boundary"]')).toContainText('不表示打不中');
     }
     if (id === 1252 || id === 1253) {
       await expect(page.getByRole('radio')).toHaveCount(0);
       const bar = page.getByRole('region', { name: '形态关系' });
       await expect(bar.getByRole('link', { name: '返回骑乘原资料' })).toHaveAttribute('href', '#/unit/' + (id === 1252 ? 1225 : 1227));
       await expect(page.locator('.ud-armor')).toContainText('步兵 0');
-      await expect(page.getByRole('row').filter({ hasText: '对 标准建筑' })).toContainText('+4');
+      await expect(page.locator('#unit-notes').getByRole('row').filter({ hasText: '对 标准建筑' })).toContainText('+4');
     }
   }
   await page.goto('./#/unit/1226');
@@ -91,7 +94,7 @@ test('城堡与营垒保加利亚骑兵均可直达同档下马资料，形态�
   await page.goto('./#/unit/1255');
   await expect(page.getByRole('link', { name: '查看下马步兵' })).toHaveAttribute('href', '#/unit/1253');
   await page.goto('./#/unit/1740?civ=Bengalis');
-  await page.getByRole('link', { name: '查看原单位的相关科技' }).click();
-  await expect(page).toHaveURL(/#\/unit\/1761\?civ=Bengalis&tab=rel$/);
   await expect(page.locator('#unit-related a[href="#/tech/833"]')).toHaveText('派');
+  await expect(page.locator('#unit-related a[href="#/tech/67"]')).toHaveText('锻造');
+  await expect(page.locator('#unit-related')).toContainText('以上仅列作用于当前形态的已编码数值科技');
 });

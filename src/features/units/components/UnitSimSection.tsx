@@ -1,0 +1,93 @@
+/** 单位详情「科技模拟器」区块及子形态口径横幅（Issue 1456 从 UnitDetail 抽离，零直引 SimPanel）。 */
+import { Link } from 'react-router-dom';
+import type { SimRoute } from '../../../domain/simulator';
+import type { Unit, UnitForm } from '../../../domain/types';
+import { FORM_KIND_META } from '../../../domain/unitForm';
+import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
+import { Icon } from '../../../shared/ui/Icon';
+import Simulator from '../../../shared/ui/sim/Simulator';
+
+export function UnitSimSection({
+  u,
+  owner,
+  alternate,
+  workspace,
+  showEngine,
+  invalidCombatProjection,
+  simulatorRoute,
+  simNavigationAdapter,
+  openSim,
+  closeSim,
+}: {
+  u: Unit;
+  owner: Unit;
+  alternate: UnitForm | undefined;
+  workspace: boolean;
+  showEngine: boolean;
+  invalidCombatProjection: boolean;
+  simulatorRoute: SimRoute;
+  simNavigationAdapter: SimNavigationAdapter;
+  openSim: () => void;
+  closeSim: () => void;
+}) {
+  const meta = alternate ? FORM_KIND_META[alternate.kind] : null;
+  const ownerBuilding = owner.bz.replace(/\s+/g, '');
+  return (
+    <section className="ud-section" id="unit-sim" aria-label="科技模拟器">
+      <div className="ud-sim-entry">
+        <div>
+          <h2>科技模拟器</h2>
+          <p>
+            {alternate
+              ? '这里给出当前形态与设置下的近似模拟值。已建模科技与部分文明加成计入；独特科技与未建模效果可能只显示文本、不计入。累计研究费用汇总在工作区里，不是训练价。'
+              : '这里给出当前设置下的近似模拟值。已建模科技与部分文明加成计入；独特科技与未建模效果可能只显示文本、不计入。累计研究费用汇总在工作区里，不是训练价。'}
+          </p>
+        </div>
+        {workspace ? (
+          <button type="button" className="ud-btn" onClick={closeSim}>
+            返回概览
+          </button>
+        ) : (
+          <button type="button" className="ud-btn" onClick={openSim}>
+            打开科技模拟器 <Icon name="arrow-right" />
+          </button>
+        )}
+      </div>
+      {workspace && (
+        <div className="ud-workspace" data-t="workspace-open">
+          {alternate && meta && (
+            <div className="sim-form-banner" role="region" aria-label="形态模拟口径" data-t="sim-form-banner">
+              <div className="sim-form-banner-main">
+                <div className="sim-form-banner-head">
+                  <strong>当前模拟：{u.zh}</strong>
+                  <span className="sim-form-kind-tag nw">
+                    <Icon name={meta.icon} className="ic" />
+                    {meta.simTag}
+                  </span>
+                </div>
+                <p className="sim-form-banner-sub">
+                  {alternate.kind === 'dismount'
+                    ? `由骑乘形态被击倒后单向生成，无独立训练建筑与造价（归属骑乘原单位「${owner.zh}」，${ownerBuilding}）；不进入持续生产。`
+                    : `造价与训练建筑归属原单位「${owner.zh}」（${ownerBuilding}）；本形态不可直接训练，不进入持续生产。`}
+                </p>
+              </div>
+              <Link className="ud-btn sim-form-banner-back" to={`/unit/${owner.id}?tab=sim`} data-t="sim-form-back">
+                <Icon name="arrow-left" className="ic" />
+                {meta.simBackLabel}
+              </Link>
+            </div>
+          )}
+          {showEngine ? (
+            <Simulator key={u.id} u={u} route={simulatorRoute} navigationAdapter={simNavigationAdapter} />
+          ) : invalidCombatProjection ? (
+            <p role="alert" data-t="workspace-invalid-target">
+              本单位攻击或护甲类别资料异常，已停用模拟器；不会用清理后的零值代替原始数据。
+            </p>
+          ) : (
+            <p>该文明无法训练本单位，因此不给出该文明的近似模拟值。</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

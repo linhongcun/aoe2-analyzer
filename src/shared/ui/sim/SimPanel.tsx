@@ -1,31 +1,30 @@
 /** 通用科技模拟器面板（单位与建筑共用）：文明/时代选择、分组科技开关、预设、属性表、费用汇总、团队加成、对比列 */
-import { Fragment } from 'react';
+import type { ReactNode } from 'react';
 import { CivPicker } from '../CivPicker';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { SimResearchPricesData } from '../../../data/simResearchPrices';
 import { ARMC_CLASS_NOTE, MOUNTED_REDUCTION_CLASS } from '../../../domain/affects';
 import { militaryTechAge } from '../../../domain/availabilityAge';
-import { clampBonusDamageResistance, formatBdrPercent, formatBdrSigned, hasIgnoreArmor } from '../../../domain/damageCore';
 import type { CivRelicBonus } from '../../../domain/effects';
 import { toggleTech } from '../../../domain/prereq';
 import { AGE_ZH } from '../../../domain/ratings';
 import { allNumeric, presetUpTo, simGroup, type SimTech } from '../../../domain/simulator';
 import { quoteSimTechPrice, summarizeSimResearch } from '../../../domain/simResearchCost';
 import type { SimCostBadgeKind, SimEffectiveCostView } from '../../../domain/simEffectiveCost';
-import type { NumStat, StatSet, Tech } from '../../../domain/types';
-import { StatIcon, TechIcon } from '../art';
+import type { StatSet, Tech } from '../../../domain/types';
+import { TechIcon } from '../art';
 import { Icon } from '../Icon';
 import { RelicCountSelector } from '../RelicCountSelector';
 import { NumWrappedText } from '../widgets';
 import { fmtStat } from '../../utils/simFormat';
 import { DATA_SOURCES } from '../../utils/dataInfo';
 import { SimEffectiveCost } from './SimEffectiveCost';
+import { StatRows, type StatRow } from './SimPanelStats';
 import { SimResearchSummaryCard, SimRowPrice } from './SimResearchSummary';
 import { SimTeamBonusCard, splitSimTeamBonuses, type SimTeamBonusItem } from './SimTeamBonusCard';
 
-export type { SimTeamBonusItem };
-export type StatRow = [NumStat, string, string];
+export type { SimTeamBonusItem, StatRow };
 export interface SimPanelProps {
   civs: string[];
   minAge: number;
@@ -59,6 +58,8 @@ export interface SimPanelProps {
   hideAge?: boolean;
   /** 模拟器有效训练/建造价视图（单位与建筑详情模拟器传入，与累计研究费严格隔离）。 */
   effectiveCost?: SimEffectiveCostView;
+  /** Issue 1456：替代有效训练价卡片的自定义造价口径插槽（如子形态无独立训练造价条）。 */
+  costSlot?: ReactNode;
   /** 费用科技行徽标映射（影响造价 / 含未解码效果）。 */
   costTechBadges?: ReadonlyMap<number, SimCostBadgeKind>;
   /** 累计研究费用卡片副说明（如「一次性研究投入，不计入单兵训练价」）。 */
@@ -69,92 +70,6 @@ export interface SimPanelProps {
   cmpRelicNote?: { civZh: string; perRelicAtk: number; maxAtk: number };
   /** 可选研究价规则索引覆写（仅防御性单测注入使用；默认走内置派生索引）。 */
   researchPrices?: SimResearchPricesData;
-}
-
-function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: StatSet; C: StatSet | null }) {
-  const showIgnoreArmor = hasIgnoreArmor(B.ca) || hasIgnoreArmor(S.ca) || (C !== null && hasIgnoreArmor(C.ca));
-  const ignoreArmorRow = showIgnoreArmor ? (
-    <tr key="ignore-armor" data-t="sim-ignore-armor">
-      <td>无视护甲</td>
-      <td className="nw">{hasIgnoreArmor(B.ca) ? '是' : '否'}</td>
-      <td className="nw">
-        <b>{hasIgnoreArmor(S.ca) ? '是' : '否'}</b>
-      </td>
-      {C && <td className="nw">{hasIgnoreArmor(C.ca) ? '是' : '否'}</td>}
-    </tr>
-  ) : null;
-  const bBdr = clampBonusDamageResistance(B.bdr);
-  const sBdr = clampBonusDamageResistance(S.bdr);
-  const cBdr = C ? clampBonusDamageResistance(C.bdr) : 0;
-  const showBdr = bBdr > 0 || sBdr > 0 || (C !== null && cBdr > 0);
-  const bdrDelta = sBdr - bBdr;
-  const bdrRow = showBdr ? (
-    <tr key="bdr" data-t="sim-bdr">
-      <td>
-        <StatIcon k="" t="额外伤害减免" />
-        额外伤害减免
-      </td>
-      <td className="num nw">
-        {formatBdrSigned(bBdr)}
-        {Math.abs(bdrDelta) > 1e-9 && (
-          <>
-            {' '}
-            <span className={`${bdrDelta > 0 ? 'up' : 'dn'} num nw`}>
-              {bdrDelta > 0 ? `-${formatBdrPercent(bdrDelta)}` : `+${formatBdrPercent(-bdrDelta)}`}
-            </span>
-          </>
-        )}
-      </td>
-      <td className="num nw">
-        <b>{formatBdrSigned(sBdr)}</b>
-      </td>
-      {C && <td className="num nw">{formatBdrSigned(cBdr)}</td>}
-    </tr>
-  ) : null;
-  const hasAccRow = rows.some(([k]) => k === 'acc');
-  return (
-    <>
-      {rows.map(([k, n, ic]) => {
-        const d = S[k] - B[k],
-          good = k === 'rof' || k === 'bt' || k === 'minr' ? d < 0 : d > 0;
-        return (
-          <Fragment key={k}>
-            <tr>
-              <td>
-                <StatIcon k={ic} t={n} />
-                {n}
-              </td>
-              <td>
-                {fmtStat(k, B[k])}{' '}
-                {Math.abs(d) > 1e-9 && (
-                  <span className={good ? 'up' : 'dn'}>
-                    {d > 0 ? '+' : ''}
-                    {fmtStat(k, d).replace('s', '')}
-                  </span>
-                )}
-              </td>
-              <td>
-                <b>{fmtStat(k, S[k])}</b>
-              </td>
-              {C && <td>{fmtStat(k, C[k])}</td>}
-            </tr>
-            {k === 'acc' && (
-              <>
-                {ignoreArmorRow}
-                {bdrRow}
-              </>
-            )}
-          </Fragment>
-        );
-      })}
-      {!hasAccRow && (
-        <>
-          {ignoreArmorRow}
-          {bdrRow}
-        </>
-      )}
-    </>
-  );
 }
 
 const BONUS_NOTE = '对这些目标类别造成的额外伤害（进攻向，与自身属性不同）';
@@ -450,7 +365,7 @@ export default function SimPanel(p: SimPanelProps) {
           <SimTeamBonusCard civ={p.civ} team={p.team} teamBonuses={p.teamBonuses} headingLevel={p.headingLevel} onToggle={teamToggle} />
         </div>
         <div>
-          {p.effectiveCost && <SimEffectiveCost view={p.effectiveCost} headingLevel={p.headingLevel} />}
+          {p.costSlot ?? (p.effectiveCost && <SimEffectiveCost view={p.effectiveCost} headingLevel={p.headingLevel} />)}
           <SimResearchSummaryCard
             civ={p.civ}
             age={p.age}

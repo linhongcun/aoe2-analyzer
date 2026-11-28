@@ -22,7 +22,7 @@ export function DuelNPairHints({ A, B, na, nb }: { A: SideState; B: SideState; n
     ] as const
   ).filter((entry): entry is readonly ['A' | 'B', SideState, number] => {
     const [, side, qty] = entry;
-    return qty !== null && !isUnavail(side) && unitTrainCount(side.u) > 1 && Math.floor(qty) % unitTrainCount(side.u) !== 0;
+    return qty !== null && !isUnavail(side) && unitTrainCount(side.owner) > 1 && Math.floor(qty) % unitTrainCount(side.owner) !== 0;
   });
   if (!oddSides.length) return null;
   return (
@@ -30,7 +30,7 @@ export function DuelNPairHints({ A, B, na, nb }: { A: SideState; B: SideState; n
       {oddSides.map(([label, side, qty]) => (
         <PairHintLine key={label} dataT={`duel-n-pair-hint-${label.toLowerCase()}`}>
           {oddSides.length > 1 ? `${label} 方：` : ''}游戏里只能成对训练；带入训练总价时按{' '}
-          <span className="num nw">{batchesForQty(Math.floor(qty), unitTrainCount(side.u))} 对</span>计费。
+          <span className="num nw">{batchesForQty(Math.floor(qty), unitTrainCount(side.owner))} 对</span>计费。
         </PairHintLine>
       ))}
     </div>
@@ -48,7 +48,7 @@ export function BudgetSummary({ A, B, na, nb, bud }: { A: Resolved; B: Resolved;
           ['B', B, nb],
         ] as const
       ).map(([key, side, count]) => {
-        const tc = unitTrainCount(side.u);
+        const tc = unitTrainCount(side.owner);
         const isPair = tc > 1;
         const unitCost = costSum(side.training.price.cost);
         const batches = isPair ? batchesForQty(count, tc) : count;
@@ -83,8 +83,8 @@ export function TradeRow({ A, B, na, nb, aAlive, bAlive }: { A: Resolved; B: Res
     bAlive,
     costA: A.training.price.cost,
     costB: B.training.price.cost,
-    trainCountA: unitTrainCount(A.u),
-    trainCountB: unitTrainCount(B.u),
+    trainCountA: unitTrainCount(A.owner),
+    trainCountB: unitTrainCount(B.owner),
   });
   const f = formatTrade(t);
   return (

@@ -182,19 +182,22 @@ class BallisticsScope1328Tests(unittest.TestCase):
         self.assertEqual(fx['techs']['Ballistics']['rules'], [])
         self.assertEqual(fx['techs']['Ballistics']['eco'], [])
 
-        # 2. effects.json 顶层 ballistics 与 army_research.json 节点 93 100% 一致
+        # 2. effects.json 顶层 ballistics 与 army_research.json 节点 93：248 目录切片 100% 一致，Issue 1456 子形态增量为 [1980]
         b_units = fx['ballistics']['units']
         b_charge_only = fx['ballistics']['chargeOnly']
         node93 = ar['nodes']['93']
+        catalog_ids = {u['id'] for u in units}
+        b_catalog = [uid for uid in b_units if uid in catalog_ids]
         self.assertEqual(b_units, sorted(set(b_units)))
-        self.assertEqual(len(b_units), 66)
-        self.assertEqual(b_units, node93['combatUnits'])
+        self.assertEqual(len(b_units), 67)
+        self.assertEqual(b_catalog, node93['combatUnits'])
+        self.assertEqual(sorted(set(b_units) - catalog_ids), [1980])
         self.assertEqual(b_charge_only, [2705, 2706])
         self.assertEqual(b_charge_only, node93['chargeOnlyCombatUnits'])
         self.assertTrue(set(b_charge_only).issubset(set(b_units)))
 
         # 3. 具名正反例与 1948 楼船常规适用
-        for uid in (4, 24, 39, 279, 539, 1911, 1948, 1952, 1968, 2569, 2705, 2706):
+        for uid in (4, 24, 39, 279, 539, 1911, 1948, 1952, 1968, 1980, 2569, 2705, 2706):
             self.assertIn(uid, b_units, f'unit {uid} should be in ballistics.units')
         self.assertNotIn(1948, b_charge_only)
         for uid in (5, 36, 46, 125, 280, 281, 282, 331, 529, 532, 775, 831, 832, 1103, 1302, 1901, 1903, 2711, 2712):
@@ -202,12 +205,12 @@ class BallisticsScope1328Tests(unittest.TestCase):
 
         # 4. 248 目录单位四类划分精确守恒（64 常规 + 2 仅蓄力 + 41 移除误报 + 141 近战未命中 = 248）
         self.assertEqual(len(units), 248)
-        unit_set = set(b_units)
+        unit_set = set(b_catalog)
         removed_fp = [u['id'] for u in units if u['rng'] > 1 and u['id'] not in unit_set]
         melee_excluded = [u['id'] for u in units if u['rng'] <= 1 and u['id'] not in unit_set]
         self.assertEqual(len(removed_fp), 41)
         self.assertEqual(len(melee_excluded), 141)
-        self.assertEqual(len(b_units) - len(b_charge_only), 64)
+        self.assertEqual(len(b_catalog) - len(b_charge_only), 64)
 
         # 5. 全库 1,510 项科技中仅 93 具有 chargeOnlyCombatUnits，且所有节点均满足子集关系
         self.assertEqual(len(ar['nodes']), 1510)
@@ -236,8 +239,8 @@ class BallisticsScope1328Tests(unittest.TestCase):
         for neg_id in (598, 1021, 2556):
             self.assertNotIn(neg_id, b_blds, f'non-attacking building {neg_id} must not be in ballistics.buildings')
 
-        # 单位侧 ballistics.units / chargeOnly 与 techs.Ballistics 保持不变
-        self.assertEqual(len(fx['ballistics']['units']), 66)
+        # 单位侧 ballistics.units（含子形态 1980 共 67） / chargeOnly 与 techs.Ballistics 保持不变
+        self.assertEqual(len(fx['ballistics']['units']), 67)
         self.assertEqual(fx['ballistics']['chargeOnly'], [2705, 2706])
         self.assertEqual(fx['techs']['Ballistics']['rules'], [])
         self.assertEqual(fx['techs']['Ballistics']['eco'], [])

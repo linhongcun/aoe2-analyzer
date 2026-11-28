@@ -74,9 +74,9 @@ export function UnitNotes({
           本单位类别资料部分无法解析；已跳过异常值，不会补成 0。
         </p>
       )}
-      {!alternate && catalogAccuracyFeedsExpectedHit(u) ? (
+      {catalogAccuracyFeedsExpectedHit(u) ? (
         <AccuracyBoundaryNote unit={u} techs={techs} />
-      ) : !alternate && !unitHasNormalAttack(u) ? (
+      ) : !unitHasNormalAttack(u) ? (
         <div className="ud-acc-fallback" data-accuracy="no-normal-attack">
           <p className="ud-acc-fallback-head">
             <span>
@@ -93,21 +93,7 @@ export function UnitNotes({
           准确度 <span className="num nw">{u.acc}%</span>
         </p>
       )}
-      {alternate?.kind === 'barrage' && (
-        <p className="ud-form-warn">
-          目录准确度为 <span className="num nw">{u.acc}%</span>
-          ，不是「永远打不中」。掩护模式用于覆盖更广区域、降低单点精准度；此数值为目录原始记录，不代表实战命中率为零，也不用于单位 PK 期望命中计算。
-        </p>
-      )}
-      {alternate ? (
-        !!u.blast && (
-          <p>
-            溅射范围 <span className="num nw">{u.blast}</span>
-          </p>
-        )
-      ) : (
-        <UnitBlast unit={u} catalog={catalog} />
-      )}
+      <UnitBlast unit={u} catalog={catalog} />
       {!alternate && <ConversionTarget key={u.id} unit={u} civ={civ} techs={techs} />}
       <h3>说明</h3>
       <p className="ud-desc">

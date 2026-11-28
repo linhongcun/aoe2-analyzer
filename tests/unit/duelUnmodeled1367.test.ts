@@ -384,11 +384,11 @@ describe('#1367 单位 PK 补齐 combatAbility 与投射物穿透驱动的未建
     }
   });
 
-  it('副形态隔离：resolveUnitForm(CORE, 1980) 清空 4 项新可选字段且保留 combatAbility=2', () => {
+  it('副形态隔离：resolveUnitForm(CORE, 1980) 保留自身 combatAbility=2 与 projectilePassThrough=true，清除其余可选字段', () => {
     const form1980 = resolveUnitForm(CORE, 1980);
     expect(form1980.rawTarget?.id).toBe(1980);
     expect(form1980.rawTarget?.combatAbility).toBe(2);
-    expect(form1980.rawTarget?.projectilePassThrough).toBeUndefined();
+    expect(form1980.rawTarget?.projectilePassThrough).toBe(true);
     expect(form1980.rawTarget?.onHitEffect).toBeUndefined();
     expect(form1980.rawTarget?.damagedTargetBonus).toBeUndefined();
     expect(form1980.rawTarget?.lowHpTransform).toBeUndefined();

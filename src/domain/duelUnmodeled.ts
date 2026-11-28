@@ -313,6 +313,27 @@ export function detectUnitUnmodeled(input: {
     });
   }
 
+  // Issue 1456：子形态独立参战时的单形态边界提示（按 formOrigin.kind 数据驱动，零硬编码单位 ID）
+  if (unit.formOrigin?.kind === 'dismount') {
+    out.push({
+      kind: 'dismount',
+      pill: '单形态下马阶段',
+      detail: '当前仅按阵亡后的下马步兵形态独立结算，未计入阵亡前的骑乘阶段承伤与输出。',
+    });
+  } else if (unit.formOrigin?.kind === 'weapon') {
+    out.push({
+      kind: 'form-switch',
+      pill: '可切换形态',
+      detail: '当前仅按近战模式持续交战结算，未计入战斗中切换为远程模式的效果。',
+    });
+  } else if (unit.formOrigin?.kind === 'barrage') {
+    out.push({
+      kind: 'form-switch',
+      pill: '可切换形态',
+      detail: '当前仅按掩护模式持续交战结算，未计入战斗中切换为集中射击的效果。',
+    });
+  }
+
   // 6–8. combatAbility 位驱动未建模机制（复用 issue 1366 完整位掩码与 a:63 算术叠加；排除 bit 1/2/8/16）
   const effectiveCa = effectiveCombatAbility(unit.combatAbility, unit.id, civ, age, selectedTechs);
   if ((effectiveCa & COMBAT_ABILITY_ARMOR_STRIP) !== 0) {
