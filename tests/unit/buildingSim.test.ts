@@ -324,9 +324,21 @@ describe('building simulator (values vs AoE2 Fandom Wiki)', () => {
         .sort((a, b) => a - b),
     ).toEqual([8, 47, 50, 54, 199, 200, 201, 280, 322, 380]);
 
-    // 累计研究费用与研究时长对齐 UX 规格
-    expect(totalCost(geoAvail, allNumeric(geoAvail))).toEqual({ cost: { Food: 2225, Gold: 850, Wood: 575, Stone: 150 }, time: 490 });
-    expect(totalCost(armAvail, allNumeric(armAvail))).toEqual({ cost: { Food: 1975, Gold: 750, Wood: 375, Stone: 150 }, time: 405 });
+    // 累计研究费用与研究时长对齐 UX 规格（Issue 1580：保留无 civ 目录原价调用并锁定核心 SimResearchSummary 字段）
+    const normalSummary = (cost: { Food: number; Wood: number; Gold: number; Stone: number }, time: number, count: number) => ({
+      state: 'normal' as const,
+      cost,
+      baseCost: cost,
+      time,
+      selectedCount: count,
+      verifiedCount: count,
+      unverifiedCount: 0,
+      discounted: false,
+      allFree: false,
+      orderConflict: null,
+    });
+    expect(totalCost(geoAvail, allNumeric(geoAvail))).toMatchObject(normalSummary({ Food: 2225, Wood: 575, Gold: 850, Stone: 150 }, 490, 11));
+    expect(totalCost(armAvail, allNumeric(armAvail))).toMatchObject(normalSummary({ Food: 1975, Wood: 375, Gold: 750, Stone: 150 }, 405, 10));
 
     // 帝王一键满科技（无双算，最小射程严格为 0，且保留 #1453 基础对船/骆驼加成）
     const armFull = full('Fortified Church', 'Armenians');
