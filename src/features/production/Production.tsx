@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Loading } from '../../shared/ui/widgets';
 import { Icon } from '../../shared/ui/Icon';
@@ -33,6 +33,7 @@ import { useShareLink } from '../../shared/ui/useShareLink';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
 import { decodeTrainCompare } from './trainCompareCodec';
 import { ProductionCompareError } from './ProductionCompareError';
+import { AppliedText } from './AppliedText';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { ProductionTechs } from './ProductionTechs';
 import { ProductionTrainCompare } from './ProductionTrainCompare';
@@ -167,27 +168,6 @@ function LegacyProduction({ context }: { context: ProductionContext }) {
         });
       }}
     />
-  );
-}
-
-function AppliedText({ items }: { items: readonly string[] }) {
-  return (
-    <>
-      {items.map((item, idx) => (
-        <Fragment key={item}>
-          {idx > 0 && '；'}
-          {item.split(/(×\d+(?:\.\d+)?)/g).map((part, partIdx) =>
-            partIdx % 2 === 1 ? (
-              <span className="num nw" key={partIdx}>
-                {part}
-              </span>
-            ) : (
-              part
-            ),
-          )}
-        </Fragment>
-      ))}
-    </>
   );
 }
 

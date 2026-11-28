@@ -393,4 +393,96 @@ describe('#1340 马普切聚落训练地点与分时代倍率（共享 unitTrain
     const duped = [...structuredClone(baseRows), structuredClone(baseRows.find((r) => r.tech === 1405)!)];
     expect(mapucheSettlementFooterSummary(duped)).toBeNull();
   });
+
+  it('Issue 1531：马普切聚落非法倍率故障注入输出纯中文告警，不泄漏英文内部名或 Imperia;', () => {
+    const saved = eco.civEco[MAPUCHE_CIV]!;
+    try {
+      const mutated = structuredClone(saved);
+      mutated.find((r) => r.tech === 1405)!.effects.find((e) => e.target === 'unit:6')!.op = 'add';
+      mutated.find((r) => r.tech === 1406)!.effects.find((e) => e.target === 'unit:6')!.v = 0;
+      mutated.find((r) => r.tech === 1407)!.effects.find((e) => e.target === 'unit:6')!.v = Number.NaN;
+      eco.civEco[MAPUCHE_CIV] = mutated;
+
+      const res = calculateProduction(ctx, plan({ age: 4, rows: [{ unit: 6, building: SETTLEMENT, count: '1' }] }));
+      expect(res.errors).toEqual([]);
+      expect(res.warnings).toEqual(
+        expect.arrayContaining([
+          '马普切聚落训练时间加成（封建时代）：训练效果未核实，未计入。',
+          '马普切聚落训练时间加成（城堡时代）：训练效果未核实，未计入。',
+          '马普切聚落训练时间加成（帝王时代）：训练效果未核实，未计入。',
+        ]),
+      );
+      for (const w of res.warnings) expect(w).not.toMatch(/[A-Za-z]/);
+    } finally {
+      eco.civEco[MAPUCHE_CIV] = saved;
+    }
+  });
+
+  it('Issue 1531：L354 非法倍率故障注入与无映射兜底输出纯中文且零 r.name 泄漏', () => {
+    const saved = { Khitans: eco.civEco.Khitans!, Aztecs: eco.civEco.Aztecs!, Persians: eco.civEco.Persians!, Huns: eco.civEco.Huns! };
+    try {
+      const kh = structuredClone(saved.Khitans);
+      kh.find((r) => r.tech === 1011)!.effects.find((e) => e.target === 'unit:441')!.op = 'add';
+      eco.civEco.Khitans = kh;
+      expect(calculateProduction(ctx, plan({ civ: 'Khitans', age: 4, rows: [{ unit: 441, building: 101, count: '1' }] })).warnings).toContain(
+        '掷矛手、长矛兵和斥候骑兵系训练和升级速度 +15%：训练效果未核实，未计入。',
+      );
+
+      const az = structuredClone(saved.Aztecs);
+      az.find((r) => r.source === 'tree')!.effects.find((e) => e.attr === 'trainTime' && e.target === 'class:6')!.v = 0;
+      eco.civEco.Aztecs = az;
+      expect(calculateProduction(ctx, plan({ civ: 'Aztecs', age: 4, rows: [{ unit: 567, building: 12, count: '1' }] })).warnings).toContain(
+        '军事单位训练速度 +15%：训练效果未核实，未计入。',
+      );
+
+      const pe = structuredClone(saved.Persians);
+      pe.find((r) => r.tech === 409)!.effects.find((e) => e.target === 'unit:142')!.v = -1;
+      pe.push(
+        {
+          source: 'bonus',
+          age: 1,
+          tech: 999991,
+          name: 'C-Bonus, Bad Work',
+          effects: [{ kind: 'attr', attr: 'workRate', target: 'unit:142', op: 'add', v: 0.1 }],
+        },
+        {
+          source: 'bonus',
+          age: 1,
+          tech: 999992,
+          name: 'C-Bonus, Bad Train',
+          effects: [{ kind: 'attr', attr: 'trainTime', target: 'unit:83', op: 'mul', v: 0 }],
+        },
+        {
+          source: 'bonus',
+          age: 1,
+          tech: 999993,
+          name: 'C-Bonus, Fallback Train',
+          effects: [{ kind: 'attr', attr: 'trainTime', target: 'unit:83', op: 'mul', v: 0.9 }],
+        },
+        {
+          source: 'bonus',
+          age: 1,
+          tech: 999994,
+          name: 'C-Bonus, Fallback Work',
+          effects: [{ kind: 'attr', attr: 'workRate', target: 'unit:142', op: 'mul', v: 1 }],
+        },
+      );
+      eco.civEco.Persians = pe;
+      const peRes = calculateProduction(ctx, plan({ civ: 'Persians', age: 4, rows: [{ unit: 83, building: 109, count: '1' }] }));
+      expect(peRes.warnings).toEqual(
+        expect.arrayContaining(['本文明建筑工作速度加成：训练效果未核实，未计入。', '本文明训练加速加成：训练效果未核实，未计入。']),
+      );
+      expect(peRes.lines[0]!.applied).toEqual(expect.arrayContaining(['本文明训练加速加成', '本文明建筑工作速度加成']));
+      for (const s of [...peRes.warnings, ...peRes.lines[0]!.applied]) expect(s).not.toMatch(/[A-Za-z]/);
+
+      const hu = structuredClone(saved.Huns);
+      hu.find((r) => r.source === 'team')!.effects.find((e) => e.target === 'unit:101')!.v = Number.NaN;
+      eco.civEco.Huns = hu;
+      expect(calculateProduction(ctx, plan({ civ: 'Huns', age: 3, rows: [{ unit: 38, building: 101, count: '1' }] })).warnings).toContain(
+        '本文明团队训练加成：训练效果未核实，未计入。',
+      );
+    } finally {
+      Object.assign(eco.civEco, saved);
+    }
+  });
 });

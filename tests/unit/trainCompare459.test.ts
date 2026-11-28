@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { civs, loadCore, loadTrees } from '../../src/data';
 import {
@@ -9,6 +12,9 @@ import {
   type ProductionContext,
 } from '../../src/domain/production';
 import { productionMode } from '../../src/domain/productionMode';
+import { AppliedText } from '../../src/features/production/AppliedText';
+import Production from '../../src/features/production/Production';
+import { ProductionTrainCompare } from '../../src/features/production/ProductionTrainCompare';
 import { decodeTrainCompare, encodeTrainCompare, type TrainCompareConfig } from '../../src/features/production/trainCompareCodec';
 import { compareTraining } from '../../src/features/production/trainCompareModel';
 
@@ -210,5 +216,60 @@ describe('#459 wrapper preserves the existing fixed-data production results', ()
       expect(result.errors.length).toBeGreaterThan(0);
       expect(result.rows).toEqual([]);
     }
+  });
+});
+
+describe('Issue 1531 共享 AppliedText 百分比与倍率 .num.nw 防折行渲染', () => {
+  it('AppliedText 对单值百分比、多时代斜杠百分比、负号与倍率均包裹 .num.nw', () => {
+    const html = renderToStaticMarkup(
+      createElement(AppliedText, {
+        items: [
+          '掷矛手、长矛兵和斥候骑兵系训练和升级速度 +15%',
+          '城镇中心工作速度 +20%（帝王时代）',
+          '步兵在黑暗/封建/城堡/帝王时代的费用 -15/20/25/30%',
+          '城镇中心和船坞工作速度 +5/10/15/20%',
+          '聚落训练时间 ×1（马普切，至帝王时代累计）',
+          '所有单位的黄金费用 −20%',
+        ],
+      }),
+    );
+    for (const token of ['+15%', '+20%', '-15/20/25/30%', '+5/10/15/20%', '×1', '−20%']) {
+      expect(html).toContain(`<span class="num nw">${token}</span>`);
+    }
+    expect(html.match(/；/g)).toHaveLength(5);
+  });
+
+  it('Production 与 ProductionTrainCompare 共享 AppliedText 正确包裹 .num.nw 且无英文泄漏', () => {
+    const khitansHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/production?civ=Khitans&age=4&techs=315&walk=3&farm=1&rows=441:101:2,6:87:2,358:12:2'] },
+        createElement(Production),
+      ),
+    );
+    expect(khitansHtml).toContain('掷矛手、长矛兵和斥候骑兵系训练和升级速度 <span class="num nw">+15%</span>；征招');
+    expect(khitansHtml).not.toMatch(/C-Bonus|25% faster/);
+
+    const persiansHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/production?civ=Persians&age=4&techs=&walk=3&farm=1&rows=83:109:2,539:45:1'] },
+        createElement(Production),
+      ),
+    );
+    expect(persiansHtml).toContain('城镇中心工作速度 <span class="num nw">+20%</span>（帝王时代）');
+    expect(persiansHtml).toContain('船坞工作速度 <span class="num nw">+20%</span>（帝王时代）');
+    expect(persiansHtml).not.toMatch(/C-Bonus|work rate/);
+
+    const compareHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/production?mode=train-compare&v=1&unit=38&age=3&n=10'] },
+        createElement(ProductionTrainCompare, { context: ctx, config: config({ civs: ['Berbers', 'Portuguese', 'Huns'] }) }),
+      ),
+    );
+    expect(compareHtml).toContain('马厩单位在城堡/帝王时代的费用 <span class="num nw">-15/20%</span>');
+    expect(compareHtml).toContain('所有单位的黄金费用 <span class="num nw">-20%</span>');
+    expect(compareHtml).toContain('已计入训练/费用：本文明团队训练加成');
   });
 });

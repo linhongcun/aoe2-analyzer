@@ -2,11 +2,13 @@
 import { ECO as eco } from '../data/eco';
 import { civByEn, type Core } from '../data';
 import { DAT, type DatEco } from './datEffects';
+import type { CivEcoRow } from './ecoTypes';
 import { matchingGenericFx } from './effects';
 import { AGE_ZH } from './ratings';
 import { unitCost } from './unitCost';
 import { gatherModel, gatherUnsupportedSources, hasGatherAttrEffect, type GatherRes } from './realCost';
 import { isEconomicBonusText, mergeProductionEcoWarnings, resolveGatherBonusIdx } from './productionWarnings';
+import { mapucheSettlementWarningLabel, resolveCivTrainingAppliedLabel } from './productionLabels';
 export { mergeProductionEcoWarnings, resolveGatherBonusIdx };
 import type { Cost, Tech, Trees, Unit } from './types';
 import { buildingAge, earlyEcoGatherTechAge, litTreeIds, militaryTechAge, trainingUnitAge } from './availabilityAge';
@@ -155,15 +157,7 @@ export function productionUnits(ctx: ProductionContext, config: ProductionConfig
   return ctx.core.units.filter((u) => productionBuildings(ctx, config, u).length > 0);
 }
 
-interface EcoEffect {
-  kind: string;
-  target?: string;
-  attr?: string;
-  op?: string;
-  v?: number;
-  tech?: number;
-  res?: number;
-}
+type EcoEffect = CivEcoRow['effects'][number];
 function matches(e: EcoEffect, u: Unit) {
   return (
     e.target === `unit:${u.id}` ||
@@ -206,9 +200,9 @@ function mapucheSettlementMultipliers(
   unitId: number,
   age: number,
   rows = eco.civEco[MAPUCHE_CIV] ?? [],
-): { ops: TrainingCycleOp[]; cumulative: number; applied: boolean; invalidNames: string[] } {
+): { ops: TrainingCycleOp[]; cumulative: number; applied: boolean; invalidLabels: string[] } {
   const ops: TrainingCycleOp[] = [];
-  const invalidNames: string[] = [];
+  const invalidLabels: string[] = [];
   let cumulative = 1;
   let applied = false;
   const settlementRows = rows
@@ -218,7 +212,7 @@ function mapucheSettlementMultipliers(
     const relevant = r.effects.filter((e) => e.kind === 'attr' && e.attr === 'trainTime' && e.target === `unit:${unitId}`);
     if (!relevant.length) continue;
     if (relevant.some((e) => e.op !== 'mul' || !Number.isFinite(e.v) || (e.v ?? 0) <= 0)) {
-      invalidNames.push(r.name);
+      invalidLabels.push(mapucheSettlementWarningLabel(r.age));
       continue;
     }
     for (const e of relevant) {
@@ -227,7 +221,7 @@ function mapucheSettlementMultipliers(
     }
     applied = true;
   }
-  return { ops, cumulative, applied, invalidNames };
+  return { ops, cumulative, applied, invalidLabels };
 }
 
 /** 马普切聚落三时代累计倍率汇总；对全部 5 个聚落单位核验完整一致，缺失、非法或不一致时 fail-closed 返回 null。 */
@@ -239,7 +233,7 @@ export function mapucheSettlementFooterSummary(
     const vals: number[] = [];
     for (const age of [2, 3, 4] as const) {
       const res = mapucheSettlementMultipliers(id, age, rows);
-      if (res.invalidNames.length > 0 || !res.applied || res.ops.length !== age - 1 || !Number.isFinite(res.cumulative) || res.cumulative <= 0) {
+      if (res.invalidLabels.length > 0 || !res.applied || res.ops.length !== age - 1 || !Number.isFinite(res.cumulative) || res.cumulative <= 0) {
         return null;
       }
       vals.push(res.cumulative);
@@ -261,8 +255,8 @@ export function mapucheSettlementUnitTimes(unit: Pick<Unit, 'id' | 'age'>): { ag
   const minAge = trainingUnitAge(MAPUCHE_CIV, unit.id, unit.age);
   const out: { age: number; seconds: number }[] = [];
   for (let age = minAge; age <= 4; age++) {
-    const { ops, invalidNames } = mapucheSettlementMultipliers(unit.id, age);
-    if (invalidNames.length > 0) continue;
+    const { ops, invalidLabels } = mapucheSettlementMultipliers(unit.id, age);
+    if (invalidLabels.length > 0) continue;
     const seconds = trainingCycle(base, ops).seconds;
     if (Number.isFinite(seconds) && seconds > 0) out.push({ age, seconds });
   }
@@ -350,16 +344,17 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       if (!relevant.length) continue;
       const needed = (r.requires ?? []).filter((id) => !!ctx.core.techById[id] && !isAgeTech(id));
       if (needed.some((id) => !sel.has(id))) continue;
+      const appliedLabel = resolveCivTrainingAppliedLabel(config.civ, config.age, ctx.core.buildingById[row.building]?.zh, r, relevant);
       if (relevant.some((e) => e.op !== 'mul' || !Number.isFinite(e.v) || (e.v ?? 0) <= 0)) {
-        warnings.push(`${r.name}：训练效果未核实，未计入。`);
+        warnings.push(`${appliedLabel}：训练效果未核实，未计入。`);
         continue;
       }
       for (const e of relevant) cycleOps.push({ kind: e.attr === 'trainTime' ? 'train' : 'work', op: 'mul', v: e.v! });
-      notes.push(r.source === 'team' ? '本文明团队训练加成' : r.name);
+      notes.push(appliedLabel);
     }
     if (config.civ === MAPUCHE_CIV && row.building === SETTLEMENT) {
       const settlement = mapucheSettlementMultipliers(u.id, config.age);
-      for (const name of settlement.invalidNames) warnings.push(`${name}：训练效果未核实，未计入。`);
+      for (const invalidLabel of settlement.invalidLabels) warnings.push(`${invalidLabel}：训练效果未核实，未计入。`);
       cycleOps.push(...settlement.ops);
       if (settlement.applied) notes.push(`聚落训练时间 ×${formatProductionNumber(settlement.cumulative)}（马普切，至${AGE_ZH[config.age]}累计）`);
     }
