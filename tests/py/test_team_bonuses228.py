@@ -23,6 +23,7 @@ class TeamBonuses228Tests(unittest.TestCase):
         cls.units = json.loads((ROOT / 'data/game/units.json').read_text())
         cls.buildings = json.loads((ROOT / 'data/game/buildings.json').read_text())
         cls.techs = json.loads((ROOT / 'data/game/techs.json').read_text())
+        cls.trees = json.loads((ROOT / 'data/game/trees.json').read_text())
 
     def test_pinned_metadata_and_every_catalogue_civilization(self):
         pins = json.loads((ROOT / 'data/sources/data_sources.json').read_text())
@@ -211,6 +212,82 @@ class TeamBonuses228Tests(unittest.TestCase):
 
     def test_reproducible_export(self):
         self.assertEqual(build(self.raw), self.export)
+
+    def test_fortified_church_relation_includes_monk_from_trees(self):
+        """Issue 1618: keep Fortified Church (1806) Monk link when units[125].b == 104."""
+        monk = next(u for u in self.units if u['id'] == 125)
+        self.assertEqual(monk['b'], 104)
+        rebuilt = build(self.raw)
+        lithuanians = next(x for x in rebuilt['permanent'] if x['civ'] == 'Lithuanians')
+        church_rel = next(
+            r for r in lithuanians['targetRelations']
+            if r['effectId'] == 713 and r['index'] == 4
+        )
+        self.assertEqual(church_rel['buildingIds'], [1806])
+        self.assertEqual(church_rel['productionUnitIds'], [125, 1811])
+        for monastery_only_uid in (775, 2586, 2587):
+            self.assertNotIn(monastery_only_uid, church_rel['productionUnitIds'])
+        # Preserve existing 104 and Kasbah (578) relations from units.json.b / .dat TrainAt.
+        monastery_rel = next(
+            r for r in lithuanians['targetRelations']
+            if r['effectId'] == 713 and r['index'] == 0
+        )
+        self.assertEqual(monastery_rel['buildingIds'], [104])
+        self.assertEqual(monastery_rel['productionUnitIds'], [125, 775, 1811, 2586, 2587])
+        kasbah = next(x for x in rebuilt['technologies'] if x['id'] == 578)
+        self.assertTrue({759, 761, 886, 887} <= set(kasbah['productionUnits']))
+
+    def test_synthetic_trees_only_merges_enabled_catalog_units(self):
+        """Issue 1618: only kind=='u' and status==1 catalog units merge into production links."""
+        unit_ids = {u['id'] for u in self.units}
+        # Pick catalogue units outside Monastery/Fortified Church plus one out-of-catalogue ID.
+        for uid in (4, 7, 38, 39, 74):
+            self.assertIn(uid, unit_ids)
+        self.assertNotIn(999999, unit_ids)
+        synthetic_trees = {
+            'b': {},
+            't': {
+                'SyntheticCiv': [
+                    [
+                        1806,
+                        0,
+                        6,
+                        [
+                            [0, 0, 'u', 4, 1, None],
+                            [0, 1, 'u', 7, 0, None],
+                            [0, 2, 't', 38, 1, None],
+                            [0, 3, 'b', 39, 1, None],
+                            [0, 4, 'u', 999999, 1, None],
+                            [0, 5, 'u', 74, True, None],
+                        ],
+                    ],
+                ],
+            },
+        }
+        rebuilt = build(self.raw, trees=synthetic_trees)
+        lithuanians = next(x for x in rebuilt['permanent'] if x['civ'] == 'Lithuanians')
+        church_rel = next(
+            r for r in lithuanians['targetRelations']
+            if r['effectId'] == 713 and r['index'] == 4
+        )
+        self.assertEqual(church_rel['buildingIds'], [1806])
+        self.assertEqual(church_rel['productionUnitIds'], [4, 1811])
+        self.assertIn(4, lithuanians['productionUnits'])
+        for excluded_uid in (7, 38, 39, 74, 999999):
+            self.assertNotIn(excluded_uid, church_rel['productionUnitIds'])
+            self.assertNotIn(excluded_uid, lithuanians['productionUnits'])
+        with self.assertRaises(ValueError):
+            build(self.raw, trees={})
+
+    def test_build_signature_backward_compatibility(self):
+        """Issue 1618: keep existing build(raw) and build(raw, techs=...) call forms working."""
+        self.assertEqual(build(self.raw), self.export)
+        self.assertEqual(build(self.raw, techs=self.techs), self.export)
+        self.assertEqual(
+            build(self.raw, self.civs, self.units, self.buildings, self.techs),
+            self.export,
+        )
+        self.assertEqual(build(self.raw, trees=self.trees), self.export)
 
 
 if __name__ == '__main__':
