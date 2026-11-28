@@ -12,7 +12,7 @@ import { mapucheSettlementWarningLabel, resolveCivTrainingAppliedLabel } from '.
 export { mergeProductionEcoWarnings, resolveGatherBonusIdx };
 import type { Cost, Tech, Trees, Unit } from './types';
 import { buildingAge, earlyEcoGatherTechAge, litTreeIds, militaryTechAge, trainingUnitAge } from './availabilityAge';
-import { isAgeTech, NON_PRICING_RESOURCE_SET, TC_BY_AGE, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
+import { CUMAN_MERCENARY_KIPCHAK_ID, isAgeTech, NON_PRICING_RESOURCE_SET, TC_BY_AGE, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
 import { trainingCycle, type TrainingCycleOp } from './trainingCycle';
 import { formatProductionNumber, ratePerMinute } from './formatTime';
 import { toggleSelected } from './prereq';
@@ -132,6 +132,7 @@ export function toggleProductionTech(ctx: ProductionContext, config: ProductionC
 
 /** 独立生产地点由该文明树格确认；已按固定文明树登记的替换或条件地点共享 unitTrainingSites，其余地点沿用 .dat 训练记录。 */
 export function productionBuildings(ctx: ProductionContext, config: ProductionConfig, u: Unit): number[] {
+  if (u.id === CUMAN_MERCENARY_KIPCHAK_ID) return [];
   const data = eco.units[u.id];
   if (!data || !u.civs.includes(config.civ)) return [];
   const selected = effectiveProductionTechs(ctx, config);
