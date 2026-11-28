@@ -7,9 +7,10 @@
  *   domain-upward       domain/ 不能 import react、features/、app/、shared/ui
  *   core-json-direct    data/game/{civs,units,techs,buildings,trees,eco,effects}.json 只能由 LOADERS 里逐个登记的
  *                       7 个文件直接 import；src 下其他任何文件（含 shared/、app/、data/ 其他文件）都不行
- *   raw-direct          src/data/raw/* 只能由 src/data/** 内的文件 import；其他层同步读 src/data/core 的 CORE 或 src/data 的 civs
- *   ui-data-json        features/、shared/、app/ 不直接 import src/data/ 或 data/game/ 下的 JSON
- * `import type` 和动态 import() 也算：分层依赖与是否打包无关。
+ *   raw-direct             src/data/raw/* 只能由 src/data/** 内的文件 import；其他层同步读 src/data/core 的 CORE 或 src/data 的 civs
+ *   ui-data-json           features/、shared/、app/ 不直接 import src/data/ 或 data/game/ 下的 JSON
+ *   core-static-transitive 受保护入口与无 CORE 共享域模块不能经非 typeOnly、非 dynamic 的静态边传递可达 src/data/core.ts（Issue 1614）
+ * 前六条规则 `import type` 和动态 import() 也算：分层依赖与是否打包无关；core-static-transitive 只计静态运行时边，放行 import type 与动态 import()。
  *
  * 用法：
  *   node scripts/check-layers.mjs            只报告，总以 0 退出（本地排查用）
@@ -33,7 +34,27 @@ export const RULES = {
   'core-json-direct': '核心数据 JSON 只能经 LOADERS 登记的文件读取',
   'raw-direct': 'src/data/raw/* 只能由 src/data/** import',
   'ui-data-json': '界面层只能经类型化入口读取 src/data/ 与 data/game/ 的 JSON',
+  'core-static-transitive': '受保护入口与无 CORE 共享域模块不能静态传递依赖 src/data/core.ts',
 };
+export const CORE_MODULE = 'src/data/core.ts';
+/**
+ * 受保护入口与无 CORE 共享域模块（Issue 1614）：
+ * 禁止经非 typeOnly、非 dynamic 的静态导入边传递可达 src/data/core.ts；
+ * 合法的 import type 与动态 import('./core')（loadCore()）照常放行。
+ */
+export const CORE_ISOLATED = Object.freeze([
+  'src/main.tsx',
+  'src/app/App.tsx',
+  'src/domain/realCost.ts',
+  'src/app/CivDetailPage.tsx',
+  'src/features/civs/components/CivList.tsx',
+  'src/features/matchup/components/Matchup.tsx',
+  'src/features/siege/Siege.tsx',
+  'src/features/tree/components/CivTechTree.tsx',
+  'src/domain/duelUnmodeledEco.ts',
+  'src/domain/simulator.ts',
+  'src/domain/buildingSim.ts',
+]);
 export const CORE_JSON = ['civs', 'units', 'techs', 'buildings', 'trees', 'eco', 'effects'].map((n) => `data/game/${n}.json`);
 /**
  * 核心数据 JSON 的读取入口白名单（逐个列名，不用通配）。src 下除这 7 个文件外，任何文件
@@ -231,13 +252,78 @@ export function sourceFiles(dir = SRC) {
   return out.sort();
 }
 
-export function layerViolations(files = sourceFiles()) {
+/**
+ * 检查受保护入口与无 CORE 共享域模块是否经非 typeOnly、非 dynamic 的静态导入边传递可达目标模块（默认 src/data/core.ts）。
+ * 命中时用 BFS 返回最短静态导入链，便于排障定位首个引入边与完整路径。
+ */
+export function coreStaticViolations(edges, isolated = CORE_ISOLATED, target = CORE_MODULE) {
+  const adj = new Map();
+  for (const edge of edges) {
+    if (edge.typeOnly || edge.dynamic || !edge.to) continue;
+    let list = adj.get(edge.from);
+    if (!list) {
+      list = [];
+      adj.set(edge.from, list);
+    }
+    list.push(edge);
+  }
   const out = [];
-  for (const file of files)
+  for (const entry of isolated) {
+    if (entry === target) continue;
+    const seen = new Set([entry]);
+    const queue = [{ file: entry, chain: [entry], firstEdge: null }];
+    let hit = null;
+    for (let head = 0; head < queue.length && !hit; head++) {
+      const cur = queue[head];
+      for (const edge of adj.get(cur.file) ?? []) {
+        if (seen.has(edge.to)) continue;
+        const chain = [...cur.chain, edge.to];
+        const firstEdge = cur.firstEdge ?? edge;
+        if (edge.to === target) {
+          hit = { firstEdge, chain };
+          break;
+        }
+        seen.add(edge.to);
+        queue.push({ file: edge.to, chain, firstEdge });
+      }
+    }
+    if (hit) {
+      out.push({
+        from: entry,
+        line: hit.firstEdge.line,
+        spec: hit.firstEdge.spec,
+        to: target,
+        typeOnly: false,
+        dynamic: false,
+        rule: 'core-static-transitive',
+        chain: hit.chain,
+      });
+    }
+  }
+  return out;
+}
+
+export function layerViolations(files = sourceFiles(), { isolated = CORE_ISOLATED } = {}) {
+  const out = [];
+  const edges = [];
+  const scanned = new Set();
+  for (const file of files) {
+    scanned.add(posix(relative(ROOT, file)));
     for (const e of parseImports(file)) {
+      edges.push(e);
       const rule = classify(e);
       if (rule) out.push({ ...e, rule });
     }
+  }
+  if (!existsSync(join(ROOT, CORE_MODULE))) {
+    throw new Error(`核心模块不存在：${CORE_MODULE}`);
+  }
+  for (const entry of isolated) {
+    if (!scanned.has(entry) && !existsSync(join(ROOT, entry))) {
+      throw new Error(`CORE_ISOLATED 登记的文件不存在：${entry}`);
+    }
+  }
+  out.push(...coreStaticViolations(edges, isolated));
   return out;
 }
 
@@ -254,8 +340,12 @@ function main(argv) {
     const hits = all.filter((v) => v.rule === rule);
     console.log(`\n${rule}（${desc}）：${hits.length} 处`);
     for (const v of hits) {
-      console.log(`  ${v.from}:${v.line} -> ${v.to ?? v.spec}${v.typeOnly ? '（type）' : ''}${v.dynamic ? '（动态）' : ''}`);
-      if (gha) console.log(`::${strict ? 'error' : 'warning'} file=${v.from},line=${v.line},title=分层边界 ${rule}::${desc}：${v.to ?? v.spec}`);
+      const targetText = v.chain ? v.chain.slice(1).join(' -> ') : `${v.to ?? v.spec}${v.typeOnly ? '（type）' : ''}${v.dynamic ? '（动态）' : ''}`;
+      console.log(`  ${v.from}:${v.line} -> ${targetText}`);
+      if (gha) {
+        const ghaDetail = v.chain ? v.chain.join(' -> ') : (v.to ?? v.spec);
+        console.log(`::${strict ? 'error' : 'warning'} file=${v.from},line=${v.line},title=分层边界 ${rule}::${desc}：${ghaDetail}`);
+      }
     }
   }
   return strict && all.length ? 1 : 0;

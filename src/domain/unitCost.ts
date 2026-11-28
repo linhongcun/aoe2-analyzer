@@ -15,19 +15,11 @@ import { DAT, type DatCostDiscount } from './datEffects';
 import { discountedCost, type CostDiscount } from './costDiscount';
 import { applyEffectValue } from './numericEffects';
 import type { Cost } from './types';
+import { COST_ATTR, isUnitCostAttribute, UNIT_COST_RESOURCES, type UnitCostResource } from './unitCostAttrs';
 
-export const UNIT_COST_RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
-export type UnitCostResource = (typeof UNIT_COST_RESOURCES)[number];
+export { isUnitCostAttribute, UNIT_COST_RESOURCES, type UnitCostResource };
 
-const COST_ATTR: Record<number, UnitCostResource | 'all'> = {
-  100: 'all',
-  103: 'Food',
-  104: 'Wood',
-  105: 'Gold',
-  106: 'Stone',
-};
 const COST_OPS = new Set(['set', 'mul', 'add']);
-export const isUnitCostAttribute = (attr: number | undefined) => attr !== undefined && COST_ATTR[attr] !== undefined;
 
 export interface UnitCostEffect {
   a?: number;

@@ -1,10 +1,10 @@
 /**
- * issue 1482：单位 PK 未建模机制的纯 eco/充能/作用域谓词（下层无环纯函数模块，仅依赖 datEffects / unitCost / types）。
+ * issue 1482：单位 PK 未建模机制的纯 eco/充能/作用域谓词（下层无环纯函数模块，仅依赖 datEffects / unitCostAttrs / types）。
  * 100% 由固定 DAT 导出数据驱动，零硬编码单位或科技 ID 白名单。
  */
 import { DAT, type DatEco, type DatFile, type DatProjectileGuidanceScope } from './datEffects';
 import type { Tech } from './types';
-import { isUnitCostAttribute } from './unitCost';
+import { isUnitCostAttribute } from './unitCostAttrs';
 
 const EPS = 1e-9;
 
