@@ -197,6 +197,14 @@
             },
             "minItems": 1
           },
+          "reqMarkers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/genericReqMarker"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
           "rules": {
             "type": "array",
             "items": {
@@ -823,6 +831,40 @@
         }
       },
       "required": ["idx", "techs", "groups", "text", "ok"],
+      "additionalProperties": false
+    },
+    "genericReqMarker": {
+      "type": "object",
+      "properties": {
+        "tech": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "civs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "buildings": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "age": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      },
+      "required": ["tech", "civs", "buildings", "age"],
       "additionalProperties": false
     }
   }

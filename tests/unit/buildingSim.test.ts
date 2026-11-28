@@ -181,7 +181,7 @@ describe('building simulator (values vs AoE2 Fandom Wiki)', () => {
     expect(donjonIds).toEqual(expect.arrayContaining([47, 199, 200, 201, 322, 380, 608]));
     const fullDonjon = full('Donjon', 'Sicilians');
     expect(formatHp(fullDonjon.hp)).toBe('3575');
-    expect([fullDonjon.ma, fullDonjon.pa, fullDonjon.barm, fullDonjon.atk, fullDonjon.rng, fullDonjon.minr, fullDonjon.los]).toEqual([4, 10, 3, 10, 11, 0, 21]);
+    expect([fullDonjon.ma, fullDonjon.pa, fullDonjon.barm, fullDonjon.atk, fullDonjon.rng, fullDonjon.minr, fullDonjon.los]).toEqual([4, 10, 3, 12, 11, 0, 21]);
     expect([fullDonjon.bonus['船只'], fullDonjon.bonus['长矛兵'], fullDonjon.bonus['骆驼']]).toEqual([13.5, 2, 1]);
 
     // 合成边界：仅凭 atks 非空即可判定具备攻击能力；四项为 0 且 atks 为空则过滤进攻文本项（如 Ballistics）
