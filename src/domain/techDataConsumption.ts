@@ -12,7 +12,7 @@ import { getProjectileGuidanceScope } from './duelUnmodeledEco';
 import { GARRISON_NUMERIC_EFFECT_TECH_IDS } from './garrisonTechs';
 import { TRADE_FEE_RES, TRIBUTE_TAX_RES } from './marketFeeFacts';
 import type { Building, Tech, Unit } from './types';
-import { isUnitCostAttribute } from './unitCost';
+import { isUnitCostAttribute } from './unitCostAttrs';
 
 export const TECH_COST_OPS = new Set(['set', 'mul', 'add']);
 export const POPULATION_SPACE_ATTR = 110;

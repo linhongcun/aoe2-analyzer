@@ -2,9 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 纯 JS 脚本，没有类型声明
-import { classify, LOADERS, parseImports, ROOT, RULES } from '../../scripts/check-layers.mjs';
+import { classify, CORE_ISOLATED, CORE_MODULE, coreStaticViolations, layerViolations } from '../../scripts/check-layers.mjs';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { LOADERS, parseImports, ROOT, RULES, sourceFiles } from '../../scripts/check-layers.mjs';
 // @ts-expect-error CI scripts are plain Node modules.
 import { STATIC_CHECKS } from '../../scripts/ci-commands.mjs';
+import { isUnitCostAttribute, UNIT_COST_RESOURCES } from '../../src/domain/unitCost';
+import { COST_ATTR, isUnitCostAttribute as isUnitCostAttrPure, UNIT_COST_RESOURCES as PURE_UNIT_COST_RESOURCES } from '../../src/domain/unitCostAttrs';
 
 interface Edge {
   from: string;
@@ -14,13 +18,25 @@ interface Edge {
   typeOnly: boolean;
   dynamic?: boolean;
 }
+interface Violation extends Edge {
+  rule: string;
+  chain?: string[];
+}
 const e = (from: string, to: string | null, spec = to ?? '', dynamic = false): Edge => ({ from, line: 1, spec, to, typeOnly: false, dynamic });
 const rule = (edge: Edge) => (classify as (x: Edge) => string | null)(edge);
 
 /** #281 ①：分层规则脚本本身的行为。违规清零的断言在 ⑤ 改为 --strict 时由 CI 负责。 */
 describe('#281 分层边界检查脚本', () => {
   it('四条规则按 #281 验收标准分类', () => {
-    expect(Object.keys(RULES)).toEqual(['feature-to-feature', 'shared-upward', 'domain-upward', 'core-json-direct', 'raw-direct', 'ui-data-json']);
+    expect(Object.keys(RULES)).toEqual([
+      'feature-to-feature',
+      'shared-upward',
+      'domain-upward',
+      'core-json-direct',
+      'raw-direct',
+      'ui-data-json',
+      'core-static-transitive',
+    ]);
     expect(rule(e('src/features/a/A.tsx', 'src/features/b/B.tsx'))).toBe('feature-to-feature');
     expect(rule(e('src/features/a/A.tsx', 'src/features/a/x/Y.ts'))).toBeNull();
     expect(rule(e('src/features/a/A.tsx', 'src/features/b/B.tsx', './B', true))).toBe('feature-to-feature');
@@ -206,6 +222,124 @@ describe('#281 分层边界检查脚本', () => {
     expect(ci).toContain('run: node scripts/ci-commands.mjs static');
     expect(STATIC_CHECKS).toContainEqual(['layers', 'npm', ['run', 'lint:layers', '--', '--strict']]);
     expect(ci).not.toMatch(/warn only/i);
+  });
+
+  it('Issue 1614 core-static-transitive：受保护入口与无 CORE 共享域登记完整、当前代码零违规且 unitCostAttrs 零外部依赖', () => {
+    const required = [
+      'src/main.tsx',
+      'src/app/App.tsx',
+      'src/domain/realCost.ts',
+      'src/app/CivDetailPage.tsx',
+      'src/features/civs/components/CivList.tsx',
+      'src/features/matchup/components/Matchup.tsx',
+      'src/features/siege/Siege.tsx',
+      'src/features/tree/components/CivTechTree.tsx',
+      'src/domain/duelUnmodeledEco.ts',
+      'src/domain/simulator.ts',
+      'src/domain/buildingSim.ts',
+    ];
+    expect(CORE_MODULE).toBe('src/data/core.ts');
+    expect([...(CORE_ISOLATED as readonly string[])]).toEqual(required);
+    for (const file of CORE_ISOLATED as readonly string[]) expect(readFileSync(`${ROOT}/${file}`, 'utf8').length).toBeGreaterThan(0);
+
+    // unitCostAttrs 必须零外部依赖，且 unitCost 保留单源重导出
+    const parse = parseImports as (f: string, t?: string) => Edge[];
+    expect(parse(`${ROOT}/src/domain/unitCostAttrs.ts`)).toEqual([]);
+    expect(UNIT_COST_RESOURCES).toBe(PURE_UNIT_COST_RESOURCES);
+    expect(isUnitCostAttribute).toBe(isUnitCostAttrPure);
+    expect(Object.keys(COST_ATTR).map(Number)).toEqual([100, 103, 104, 105, 106]);
+
+    // 真实仓库全量扫描零违规；登记了不存在文件时立即 fail-closed 抛错
+    expect((layerViolations as () => Violation[])()).toEqual([]);
+    expect(() =>
+      (layerViolations as (files: string[], opts: { isolated: string[] }) => Violation[])([], { isolated: ['src/domain/missing-entry.ts'] }),
+    ).toThrow(/不存在/);
+  });
+
+  it('Issue 1614 core-static-transitive：静态传递可达 CORE 立即阻断并打印最短链，import type 与动态 import() 放行', () => {
+    const check = coreStaticViolations as (edges: Edge[], isolated?: readonly string[], target?: string) => Violation[];
+    const edge = (from: string, to: string, opts: { line?: number; spec?: string; typeOnly?: boolean; dynamic?: boolean } = {}): Edge => ({
+      from,
+      line: opts.line ?? 1,
+      spec: opts.spec ?? to,
+      to,
+      typeOnly: opts.typeOnly ?? false,
+      dynamic: opts.dynamic ?? false,
+    });
+
+    // 1) 多路径与环路：取最短静态链，不死循环；非受保护入口不受限
+    const graph: Edge[] = [
+      edge('src/app/CivDetailPage.tsx', 'src/domain/a.ts', { line: 2, spec: '../domain/a' }),
+      edge('src/domain/a.ts', 'src/domain/b.ts', { line: 3 }),
+      edge('src/domain/b.ts', 'src/domain/a.ts', { line: 4 }),
+      edge('src/domain/b.ts', 'src/domain/c.ts', { line: 5 }),
+      edge('src/domain/c.ts', CORE_MODULE, { line: 6 }),
+      edge('src/app/CivDetailPage.tsx', 'src/domain/short.ts', { line: 9, spec: '../domain/short' }),
+      edge('src/domain/short.ts', CORE_MODULE, { line: 10 }),
+      edge('src/features/units/components/UnitDetail.tsx', CORE_MODULE, { line: 1 }),
+    ];
+    const hits = check(graph, ['src/app/CivDetailPage.tsx']);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({
+      from: 'src/app/CivDetailPage.tsx',
+      line: 9,
+      spec: '../domain/short',
+      to: CORE_MODULE,
+      rule: 'core-static-transitive',
+      chain: ['src/app/CivDetailPage.tsx', 'src/domain/short.ts', CORE_MODULE],
+    });
+
+    // 2) import type 与动态 import() 阻断静态传递，均放行
+    const safeEdges: Edge[] = [
+      edge('src/app/CivDetailPage.tsx', 'src/data/index.ts', { line: 3 }),
+      edge('src/data/index.ts', CORE_MODULE, { line: 4, typeOnly: true }),
+      edge('src/data/index.ts', CORE_MODULE, { line: 19, dynamic: true }),
+      edge('src/domain/duelUnmodeledEco.ts', CORE_MODULE, { line: 1, typeOnly: true }),
+      edge('src/domain/simulator.ts', CORE_MODULE, { line: 2, dynamic: true }),
+    ];
+    expect(check(safeEdges, ['src/app/CivDetailPage.tsx', 'src/domain/duelUnmodeledEco.ts', 'src/domain/simulator.ts'])).toEqual([]);
+
+    // 3) 真实 TS AST 探针：复用真实仓库边，仅将 duelUnmodeledEco.ts 临时回退为静态 import ./unitCost 即刻拦住全部 8 处链路
+    const parse = parseImports as (f: string, t?: string) => Edge[];
+    const repoEdges = (sourceFiles as () => string[])().flatMap((f) => parse(f));
+    const ecoFile = 'src/domain/duelUnmodeledEco.ts';
+    const regressionEdges = [
+      ...repoEdges.filter((x) => x.from !== ecoFile),
+      ...parse(`${ROOT}/${ecoFile}`, "import { isUnitCostAttribute } from './unitCost';\nexport { isUnitCostAttribute };"),
+    ];
+    const regressionHits = check(regressionEdges);
+    const hitFroms = regressionHits.map((v) => v.from);
+    for (const affected of [
+      'src/app/CivDetailPage.tsx',
+      'src/features/civs/components/CivList.tsx',
+      'src/features/matchup/components/Matchup.tsx',
+      'src/features/siege/Siege.tsx',
+      'src/features/tree/components/CivTechTree.tsx',
+      'src/domain/duelUnmodeledEco.ts',
+      'src/domain/simulator.ts',
+      'src/domain/buildingSim.ts',
+    ]) {
+      expect(hitFroms).toContain(affected);
+    }
+    const ecoHit = regressionHits.find((v) => v.from === ecoFile);
+    expect(ecoHit?.chain).toEqual([ecoFile, 'src/domain/unitCost.ts', 'src/domain/costPolicy.ts', CORE_MODULE]);
+
+    // 4) TS AST 语法变体：export from 与 eager glob 均阻断；import type / inline type / export type / 动态 import() 均放行
+    const reexportEdges = parse(`${ROOT}/${ecoFile}`, "export { CORE } from '../data/core';");
+    expect(check(reexportEdges, [ecoFile])[0]?.chain).toEqual([ecoFile, CORE_MODULE]);
+    const eagerGlobEdges = parse(`${ROOT}/${ecoFile}`, "const m = import.meta.glob('../data/core.ts', { eager: true });");
+    expect(check(eagerGlobEdges, [ecoFile])[0]?.chain).toEqual([ecoFile, CORE_MODULE]);
+    const allowedSyntaxEdges = parse(
+      `${ROOT}/${ecoFile}`,
+      [
+        "import type { Core } from '../data/core';",
+        "import { type Core as CoreAlias } from '../data/core';",
+        "export type { Core } from '../data/core';",
+        "const load = () => import('../data/core');",
+        "const lazy = import.meta.glob('../data/core.ts');",
+      ].join('\n'),
+    );
+    expect(check(allowedSyntaxEdges, [ecoFile])).toEqual([]);
   });
 
   it('默认模式只报警（退出码 0），--strict 在有违规时退出码 1', () => {
