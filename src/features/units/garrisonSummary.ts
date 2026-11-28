@@ -1,5 +1,6 @@
 import {
   calculateGeneralGarrison,
+  canonicalGarrisonUnitId,
   GENERAL_GARRISON_DATA,
   getGarrisonBuildingAge,
   getGarrisonBuildings,
@@ -12,6 +13,8 @@ import {
 } from '../../domain/garrisonGeneral';
 import { civStatus } from '../../domain/simulator';
 import type { Building } from '../../domain/types';
+
+export { canonicalGarrisonUnitId };
 
 export interface UnitGarrisonHost {
   building: Building;
@@ -33,19 +36,28 @@ function exactRow(result: GeneralGarrisonResult, unitId: number, count: string) 
   return result.rows.length === 1 && row?.unitId === unitId && row.entry === 'enter' && row.count === count && row.countValue === Number(count);
 }
 
-function earliestHost(ctx: GeneralGarrisonContext, building: Building, unitId: number, civ: string, data: GeneralGarrisonData): UnitGarrisonHost | null {
+function earliestHost(
+  ctx: GeneralGarrisonContext,
+  building: Building,
+  unitId: number,
+  civ: string,
+  data: GeneralGarrisonData,
+  status: Record<string, number>,
+): UnitGarrisonHost | null {
   const pending: UnitGarrisonHost = { building, age: null, config: null, result: null, href: null };
   try {
     if (!data.units[unitId] || !data.civs[civ]) return pending;
     const firstAge = getGarrisonBuildingAge(building, civ, ctx.trees);
     if (!Number.isSafeInteger(firstAge) || firstAge < 1 || firstAge > 4) return pending;
     for (let age = firstAge; age <= 4; age++) {
-      const probe: GeneralGarrisonConfig = { civ, age, techs: [], rows: [{ unitId, count: '0', entry: 'enter' }] };
+      const queryId = canonicalGarrisonUnitId(ctx, unitId, civ, age, data, status);
+      if (!data.units[queryId]) return pending;
+      const probe: GeneralGarrisonConfig = { civ, age, techs: [], rows: [{ unitId: queryId, count: '0', entry: 'enter' }] };
       const initial = calculateGeneralGarrison(ctx, building, probe, data);
       // A processed exact zero row proves that the model passed its capacity preflight.
-      if (!exactRow(initial, unitId, '0') || !validCapacity(initial.capacity) || initial.usedSlots !== 0 || initial.remainingSlots !== initial.capacity)
+      if (!exactRow(initial, queryId, '0') || !validCapacity(initial.capacity) || initial.usedSlots !== 0 || initial.remainingSlots !== initial.capacity)
         return pending;
-      const canEnter = getGarrisonCandidates(ctx, building, probe, data).find((u) => u.id === unitId)?.canEnter ?? false;
+      const canEnter = getGarrisonCandidates(ctx, building, probe, data).find((u) => u.id === queryId)?.canEnter ?? false;
       if (canEnter !== initial.rows[0]!.canEnter) return pending;
       if (!canEnter) {
         const control = calculateGeneralGarrison(ctx, building, { ...probe, rows: [] }, data);
@@ -64,7 +76,7 @@ function earliestHost(ctx: GeneralGarrisonContext, building: Building, unitId: n
       }
       if (initial.errors.length || initial.capacity === 0) return pending;
       const count = String(initial.capacity);
-      const config: GeneralGarrisonConfig = { ...probe, rows: [{ unitId, count, entry: 'enter' }] };
+      const config: GeneralGarrisonConfig = { ...probe, rows: [{ unitId: queryId, count, entry: 'enter' }] };
       const result = calculateGeneralGarrison(ctx, building, config, data);
       if (
         result.errors.length ||
@@ -72,7 +84,7 @@ function earliestHost(ctx: GeneralGarrisonContext, building: Building, unitId: n
         result.capacity !== initial.capacity ||
         result.usedSlots !== result.capacity ||
         result.remainingSlots !== 0 ||
-        !exactRow(result, unitId, count) ||
+        !exactRow(result, queryId, count) ||
         !result.rows[0]!.canEnter
       )
         return pending;
@@ -92,10 +104,11 @@ export function unitGarrisonSummary(
 ): UnitGarrisonSummary {
   if (!civ) return { kind: 'select', rows: [] };
   const unit = ctx.core.unitById[unitId];
-  if (!unit?.civs.includes(civ) || civStatus(ctx.trees, civ)['u' + unitId] === 0) return { kind: 'unavailable', rows: [] };
+  const status = civStatus(ctx.trees, civ);
+  if (!unit?.civs.includes(civ) || status['u' + unitId] === 0) return { kind: 'unavailable', rows: [] };
   const rows: UnitGarrisonHost[] = [];
   for (const building of getGarrisonBuildings(ctx).filter((b) => b.civs.includes(civ))) {
-    const host = earliestHost(ctx, building, unitId, civ, data);
+    const host = earliestHost(ctx, building, unitId, civ, data, status);
     if (host) rows.push(host);
   }
   return { kind: 'hosts', rows };

@@ -104,10 +104,11 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     expect(techIds(87, 'Burgundians', 4)).not.toContain(755);
     expect(calculateGeneralGarrison(ctx, range, cfg('Burgundians', 4, [], [{ unitId: 1699, count: '1', entry: 'created' }])).errors.length).toBeGreaterThan(0);
 
-    // 兵营 12 正常保留无政府 16 及其自产留驻；勃艮第 1699 自封建起无需 755 即可留驻，且 755 不再出现在兵营驻军科技中
+    // 兵营 12 正常保留无政府 16 及其规范主 ID（41/555）自产留驻，非规范次要 ID（759）严格拒绝；勃艮第 1699 自封建起无需 755 即可留驻，且 755 不再出现在兵营驻军科技中
     expect(techIds(12, 'Goths', 4)).toContain(16);
     expect(calculateGeneralGarrison(ctx, barracks, cfg('Goths', 4, [16], [{ unitId: 41, count: '1', entry: 'created' }])).errors).toEqual([]);
-    expect(calculateGeneralGarrison(ctx, barracks, cfg('Goths', 4, [16], [{ unitId: 759, count: '1', entry: 'created' }])).errors).toEqual([]);
+    expect(calculateGeneralGarrison(ctx, barracks, cfg('Goths', 4, [16], [{ unitId: 555, count: '1', entry: 'created' }])).errors).toEqual([]);
+    expect(calculateGeneralGarrison(ctx, barracks, cfg('Goths', 4, [16], [{ unitId: 759, count: '1', entry: 'created' }])).errors.length).toBeGreaterThan(0);
     expect(techIds(12, 'Burgundians', 4)).not.toContain(755);
     for (const age of [2, 3, 4]) {
       expect(calculateGeneralGarrison(ctx, barracks, cfg('Burgundians', age, [], [{ unitId: 1699, count: '1', entry: 'created' }])).errors).toEqual([]);

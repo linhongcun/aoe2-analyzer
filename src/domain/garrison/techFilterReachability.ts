@@ -19,7 +19,8 @@ import {
   type Snapshot,
   type StaticGarrisonIndex,
 } from './types';
-import { availableTechs, buildingProductionScope, getStaticIndex, snapshot, unitAge, unitAvailable } from './snapshot';
+import { availableTechs, buildingProductionScope, getStaticIndex, isSuppressedGarrisonUnit, snapshot, unitAge, unitAvailable } from './snapshot';
+import { hasMergedCatalogProduction } from './variants';
 import { canExtremeFlip, hasMinHits, inspectStatFlipBounds, isShootingBuilding } from './techFilterMath';
 
 export interface TechFilterReachability {
@@ -106,7 +107,7 @@ export function prepareTechFilterReachability(
   const isAvailEligible = (uid: number): boolean => {
     const cached = availUnitCache.get(uid);
     if (cached !== undefined) return cached;
-    const ok = eligiblePool.has(uid) && uid !== 286 && unitAvailable(ctx, uid, baseConfig, data, status);
+    const ok = eligiblePool.has(uid) && !isSuppressedGarrisonUnit(ctx, uid, baseConfig, data, status) && unitAvailable(ctx, uid, baseConfig, data, status);
     availUnitCache.set(uid, ok);
     return ok;
   };
@@ -230,7 +231,7 @@ export function prepareTechFilterReachability(
     if (!isAvailEligible(uid) || relicIds.includes(uid) || unitAge(ctx, uid, config.civ, data) > config.age) return false;
     const prodId = uid === FEMALE_VILLAGER_ID ? VILLAGER_UNIT_ID : uid;
     if (everRelocatedIntoB.has(prodId) || baseState.productionLocations[prodId]?.some((loc) => trainSources.includes(loc))) return true;
-    const catalogProduction = catalogSources.some((sourceId) => data.buildings[sourceId]?.produces.includes(prodId));
+    const catalogProduction = hasMergedCatalogProduction(catalogSources, data, prodId);
     return (
       catalogProduction &&
       (!!baseState.units[prodId]?.trainLocations.some((t) => trainSources.includes(t.unitId)) ||

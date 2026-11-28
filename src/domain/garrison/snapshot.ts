@@ -4,9 +4,10 @@ import type { Building, Tech } from '../types';
 import { civStatus } from '../simulator';
 import { productionTechAge } from '../production';
 import { disabledTechSet, isCivTechEnabled, trainingUnitAge } from '../availabilityAge';
-import { AGE_TECH_IDS, FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../gameIds';
+import { AGE_TECH_IDS, CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID, FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../gameIds';
 import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET } from '../trainingUnlocks';
 import type { GeneralGarrisonConfig } from '../garrisonUrl';
+import { hasMergedCatalogProduction, SECONDARY_GARRISON_PRIMARY, suppressedHerdableIds } from './variants';
 import {
   acceptsTask,
   categoryNames,
@@ -261,6 +262,42 @@ export function snapshot(
   };
 }
 
+/**
+ * Issue 1547: 判定单位 ID 在当前文明与时代下是否应被驻军候选收口剔除：
+ * - 圣物搬运占位（286）与库曼雇佣兵限量免费召唤精锐钦察（1260）；
+ * - 瞿折罗磨坊同源牲畜的非最小代表皮肤 ID；
+ * - 11 个跨建筑次要变体在对应规范主 ID 当前时代可用时统一收口至主 ID（西西里封建 age=2 仅 1660 可用故保留）。
+ */
+export function isSuppressedGarrisonUnit(
+  ctx: GeneralGarrisonContext,
+  id: number,
+  config: GeneralGarrisonConfig,
+  data: GeneralGarrisonData,
+  status: Record<string, number> = civStatus(ctx.trees, config.civ),
+): boolean {
+  if (id === 286 || id === CUMAN_MERCENARY_KIPCHAK_ID) return true;
+  if (suppressedHerdableIds(data).has(id)) return true;
+  const primaryId = SECONDARY_GARRISON_PRIMARY.get(id);
+  return primaryId !== undefined && unitAvailable(ctx, primaryId, config, data, status);
+}
+
+/** Issue 1547: 将次要跨建筑变体与库曼雇佣兵（1260）解析为当前 (civ, age) 下的规范驻军单位 ID。 */
+export function canonicalGarrisonUnitId(
+  ctx: GeneralGarrisonContext,
+  unitId: number,
+  civ: string,
+  age: number,
+  data: GeneralGarrisonData = GENERAL_GARRISON_DATA,
+  status: Record<string, number> = civStatus(ctx.trees, civ),
+): number {
+  if (unitId === CUMAN_MERCENARY_KIPCHAK_ID) return ELITE_KIPCHAK_ID;
+  const primaryId = SECONDARY_GARRISON_PRIMARY.get(unitId);
+  if (primaryId !== undefined && unitAvailable(ctx, primaryId, { civ, age, techs: [], rows: [] }, data, status)) {
+    return primaryId;
+  }
+  return unitId;
+}
+
 export function candidate(
   ctx: GeneralGarrisonContext,
   b: Building,
@@ -271,7 +308,7 @@ export function candidate(
   scope = buildingProductionScope(b, data),
   status: Record<string, number> = civStatus(ctx.trees, config.civ),
 ): GarrisonCandidate | null {
-  if (id === 286) return null; // Carrier representation is used to validate relic deposits, never as a second occupant.
+  if (isSuppressedGarrisonUnit(ctx, id, config, data, status)) return null;
   const u = state.units[id],
     B = state.building;
   if (!u || !B || !unitAvailable(ctx, id, config, data, status)) return null;
@@ -282,7 +319,7 @@ export function candidate(
   // Female villagers share the normal villager production slot rather than a separate raw train-location record.
   const productionId = id === FEMALE_VILLAGER_ID ? VILLAGER_UNIT_ID : id;
   const producer = state.units[productionId];
-  const catalogProduction = catalogSources.some((sourceId) => data.buildings[sourceId]?.produces.includes(productionId));
+  const catalogProduction = hasMergedCatalogProduction(catalogSources, data, productionId);
   const relocatedProduction = state.productionLocations[productionId]?.some((location) => trainSources.includes(location)) ?? false;
   let canCreate =
     B.capacity > 0 &&

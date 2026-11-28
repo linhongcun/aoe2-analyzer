@@ -16,7 +16,7 @@ export {
   type GeneralGarrisonRule,
   type GeneralGarrisonUnit,
 } from './garrison/types';
-export { getGarrisonCandidates } from './garrison/snapshot';
+export { canonicalGarrisonUnitId, getGarrisonCandidates } from './garrison/snapshot';
 export { getGarrisonTechs } from './garrison/techFilter';
 export {
   calculateGeneralGarrison,

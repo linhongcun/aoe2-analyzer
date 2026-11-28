@@ -8,6 +8,9 @@ export const VILLAGER_UNIT_ID = 83;
 export const FEMALE_VILLAGER_ID = 293;
 export const VILLAGER_CLASS = 4;
 export const FISH_TRAP_BUILDING_ID = 199;
+/** 常规城堡精锐钦察（1233）与库曼雇佣兵限量免费召唤精锐钦察（1260，Issue 1368 / Issue 1547 全站统一口径）。 */
+export const ELITE_KIPCHAK_ID = 1233;
+export const CUMAN_MERCENARY_KIPCHAK_ID = 1260;
 
 /**
  * 经固定 .dat（empires2_x2_p1.dat, DE Update 188329）与 UGC Guide 核实的非计价/非生产玩家资源白名单：

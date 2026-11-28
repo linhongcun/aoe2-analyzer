@@ -137,30 +137,42 @@ describe('#1459 Flemish Militia (1699) direct barracks availability without Flem
   });
 
   it('AC5: preserves real unlock gates (16/47/483), rejects non-Burgundians/Dark Age/Archery Range, and errors on legacy techs=755 links', () => {
-    // 无政府 16（哥特兵营 759/761）
-    for (const uid of [759, 761]) {
-      const u = CORE.unitById[uid]!;
+    // 无政府 16（持续生产保留哥特兵营 759/761；驻军预览按 Issue 1547 校验规范主 ID 41/555 并拒绝次要 ID）
+    for (const [primary, alt] of [
+      [41, 759],
+      [555, 761],
+    ] as const) {
+      const u = CORE.unitById[alt]!;
       expect(productionBuildings(ctx, prodConfig({ civ: 'Goths', age: 4, techs: [] }), u)).not.toContain(12);
       expect(productionBuildings(ctx, prodConfig({ civ: 'Goths', age: 4, techs: [16] }), u)).toContain(12);
       expect(
-        calculateGeneralGarrison(ctx, barracks, { civ: 'Goths', age: 4, techs: [], rows: [{ unitId: uid, count: '1', entry: 'created' }] }).errors.length,
+        calculateGeneralGarrison(ctx, barracks, { civ: 'Goths', age: 4, techs: [], rows: [{ unitId: primary, count: '1', entry: 'created' }] }).errors.length,
       ).toBeGreaterThan(0);
       expect(
-        calculateGeneralGarrison(ctx, barracks, { civ: 'Goths', age: 4, techs: [16], rows: [{ unitId: uid, count: '1', entry: 'created' }] }).errors,
+        calculateGeneralGarrison(ctx, barracks, { civ: 'Goths', age: 4, techs: [16], rows: [{ unitId: primary, count: '1', entry: 'created' }] }).errors,
       ).toEqual([]);
+      expect(
+        calculateGeneralGarrison(ctx, barracks, { civ: 'Goths', age: 4, techs: [16], rows: [{ unitId: alt, count: '1', entry: 'created' }] }).errors.length,
+      ).toBeGreaterThan(0);
     }
 
-    // 掠夺者 483（匈奴马厩 886/887）
-    for (const uid of [886, 887]) {
-      const u = CORE.unitById[uid]!;
+    // 掠夺者 483（持续生产保留匈奴马厩 886/887；驻军预览按 Issue 1547 校验规范主 ID 755/757 并拒绝次要 ID）
+    for (const [primary, alt] of [
+      [755, 886],
+      [757, 887],
+    ] as const) {
+      const u = CORE.unitById[alt]!;
       expect(productionBuildings(ctx, prodConfig({ civ: 'Huns', age: 4, techs: [] }), u)).not.toContain(101);
       expect(productionBuildings(ctx, prodConfig({ civ: 'Huns', age: 4, techs: [483] }), u)).toContain(101);
       expect(
-        calculateGeneralGarrison(ctx, stable, { civ: 'Huns', age: 4, techs: [], rows: [{ unitId: uid, count: '1', entry: 'created' }] }).errors.length,
+        calculateGeneralGarrison(ctx, stable, { civ: 'Huns', age: 4, techs: [], rows: [{ unitId: primary, count: '1', entry: 'created' }] }).errors.length,
       ).toBeGreaterThan(0);
       expect(
-        calculateGeneralGarrison(ctx, stable, { civ: 'Huns', age: 4, techs: [483], rows: [{ unitId: uid, count: '1', entry: 'created' }] }).errors,
+        calculateGeneralGarrison(ctx, stable, { civ: 'Huns', age: 4, techs: [483], rows: [{ unitId: primary, count: '1', entry: 'created' }] }).errors,
       ).toEqual([]);
+      expect(
+        calculateGeneralGarrison(ctx, stable, { civ: 'Huns', age: 4, techs: [483], rows: [{ unitId: alt, count: '1', entry: 'created' }] }).errors.length,
+      ).toBeGreaterThan(0);
     }
 
     // 化学 47（火枪手 5、手推炮 36、炮舰 420、精锐炮舰 691、波希米亚榴弹炮 1709）
