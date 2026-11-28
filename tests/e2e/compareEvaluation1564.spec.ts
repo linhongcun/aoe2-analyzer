@@ -210,3 +210,85 @@ test('Issue 1564 景 07-09 & 13：1280/390/360 × 浅暗双主题零溢出、零
   }
   expect(errors).toEqual([]);
 });
+
+test('Issue 1564 并发状态机回归（场景 A/B）：在途切走后台 200 与失败返回默认再切回均不卡死骨架或旧错', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 场景 A：500 失败 → 点重试 → 在途切去已缓存 a4_full → 第 2 次请求后台 200 resolve → 切回 a4_none 立即渲染 #ctab
+  let a4NoneHits = 0;
+  let releaseA!: () => void;
+  const holdA = new Promise<void>((resolve) => {
+    releaseA = resolve;
+  });
+  await page.route('**/civ_evaluation_a4_none*.json', async (route) => {
+    a4NoneHits += 1;
+    if (a4NoneHits === 1) {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+      return;
+    }
+    if (a4NoneHits === 2) await holdA;
+    await route.continue();
+  });
+
+  await page.goto('./#/compare?a=Turks&b=Byzantines');
+  await expect(page.locator('#ctab')).toBeVisible();
+  await page.getByRole('button', { name: '后期缺金（无贸易线）' }).click();
+  await expect(page.getByTestId('compare-eval-error')).toBeVisible();
+
+  await page.getByRole('button', { name: '重新加载当前切片' }).click();
+  await expect(page.getByTestId('compare-eval-loading')).toBeVisible();
+
+  await page.getByRole('button', { name: '黄金充足' }).click();
+  await expect(page.locator('#ctab')).toBeVisible();
+  const settledA = page.waitForResponse((res) => res.url().includes('civ_evaluation_a4_none') && res.status() === 200);
+  releaseA();
+  await settledA;
+
+  await page.getByRole('button', { name: '后期缺金（无贸易线）' }).click();
+  await expect(page.locator('#ctab')).toBeVisible();
+  await expect(page.getByTestId('compare-eval-loading')).toHaveCount(0);
+  await expect(page.getByTestId('compare-eval-error')).toHaveCount(0);
+  expect(a4NoneHits).toBe(2);
+
+  // 场景 B（回到默认链接并重载清空模块缓存）：500 失败 → 返回默认视图 → 再切后期缺金重拉展示骨架而非旧错 → 在途切走待 200 后切回立即展示数据
+  await page.unroute('**/civ_evaluation_a4_none*.json');
+  let bHits = 0;
+  let releaseB!: () => void;
+  const holdB = new Promise<void>((resolve) => {
+    releaseB = resolve;
+  });
+  await page.route('**/civ_evaluation_a4_none*.json', async (route) => {
+    bHits += 1;
+    if (bHits === 1) {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+      return;
+    }
+    if (bHits === 2) await holdB;
+    await route.continue();
+  });
+
+  await page.goto('./#/compare?a=Turks&b=Byzantines');
+  await page.reload();
+  await expect(page.locator('#ctab')).toBeVisible();
+  await page.getByRole('button', { name: '后期缺金（无贸易线）' }).click();
+  await expect(page.getByTestId('compare-eval-error')).toBeVisible();
+
+  await page.getByRole('button', { name: '返回默认视图（帝王 · 黄金充足）' }).click();
+  await expect(page.locator('#ctab')).toBeVisible();
+
+  await page.getByRole('button', { name: '后期缺金（无贸易线）' }).click();
+  await expect(page.getByTestId('compare-eval-loading')).toBeVisible();
+  await expect(page.getByTestId('compare-eval-error')).toHaveCount(0);
+
+  await page.getByRole('button', { name: '黄金充足' }).click();
+  await expect(page.locator('#ctab')).toBeVisible();
+  const settledB = page.waitForResponse((res) => res.url().includes('civ_evaluation_a4_none') && res.status() === 200);
+  releaseB();
+  await settledB;
+
+  await page.getByRole('button', { name: '后期缺金（无贸易线）' }).click();
+  await expect(page.locator('#ctab')).toBeVisible();
+  await expect(page.getByTestId('compare-eval-loading')).toHaveCount(0);
+  await expect(page.getByTestId('compare-eval-error')).toHaveCount(0);
+  expect(bHits).toBe(2);
+});

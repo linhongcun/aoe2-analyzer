@@ -166,7 +166,7 @@ export function buildMilitaryGaps(
         if (st['t200'] !== 1) add('缺锥子箭');
         if (st['t212'] !== 1) add('缺弓兵皮甲');
       } else {
-        if (st['t199'] !== 1) add('缺羽箭');
+        if (st['t199'] !== 1) add('缺箭羽');
         if (st['t211'] !== 1) add('缺射手软甲');
       }
     } else if (axis === 'infantry') {
@@ -235,7 +235,7 @@ export function buildMilitaryGaps(
     } else if (axis === 'ranged') {
       if (!umap.has(4)) add('缺步弓手');
       if (!umap.has(7)) add('缺掷矛手');
-      if (st['t199'] !== 1) add('缺羽箭');
+      if (st['t199'] !== 1) add('缺箭羽');
       if (st['t211'] !== 1) add('缺射手软甲');
     } else if (axis === 'infantry') {
       if (!umap.has(75)) add('缺武士');

@@ -463,11 +463,11 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
     if (age === 2) {
       if (!mSWall.has(c.en)) gaps.push('缺石墙');
       if (!mWatch.has(c.en) && !bDonjon.civs.includes(c.en)) gaps.push('缺瞭望箭塔');
-      if (st['t199'] !== 1) gaps.push('缺羽箭');
+      if (st['t199'] !== 1) gaps.push('缺箭羽');
     } else if (age === 3) {
       if (!mGuard.has(c.en) && !bDonjon.civs.includes(c.en)) gaps.push('缺警戒箭塔');
       if (!mFWall.has(c.en)) gaps.push(mSWall.has(c.en) ? '缺垛墙' : '缺石墙与垛墙');
-      if (st['t50'] !== 1) gaps.push('缺石匠');
+      if (st['t50'] !== 1) gaps.push('缺石工术');
       if (st['t322'] !== 1) gaps.push('缺近射孔');
       if (st['t93'] !== 1) gaps.push('缺弹道学');
       if (st['t200'] !== 1) gaps.push('缺锥子箭');

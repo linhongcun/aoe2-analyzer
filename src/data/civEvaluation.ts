@@ -59,6 +59,7 @@ export function loadCivEvaluation(
       if (!response.ok) throw new Error('客观能力评估数据读取失败');
       const parsed = readValidatedJson(await response.json(), validate, '客观能力评估数据');
       if (pending.get(key) === request) {
+        pending.delete(key);
         resolved.set(key, parsed);
       }
       return parsed;
@@ -93,15 +94,24 @@ export function useCivEvaluation(
   const key = landSliceKey(age, goldState);
   const matchingInitial = initialData && initialData.meta.slice.age === age && initialData.meta.slice.goldState === goldState ? initialData : undefined;
 
+  const [trackedKey, setTrackedKey] = useState<LandEvalSliceKey>(key);
   const [state, setState] = useState<{ key: LandEvalSliceKey; data: CivEvaluationData | null; error: boolean }>(() => ({
     key,
     data: matchingInitial ?? resolved.get(key) ?? null,
     error: false,
   }));
-  const [retrySeq, setRetrySeq] = useState(0);
+  const [retryCounts, setRetryCounts] = useState<Partial<Record<LandEvalSliceKey, number>>>({});
+
+  if (trackedKey !== key) {
+    setTrackedKey(key);
+    setState({ key, data: null, error: false });
+  }
+
+  const sliceRetryCount = retryCounts[key] ?? 0;
+  const useInitial = matchingInitial && sliceRetryCount === 0 ? matchingInitial : null;
 
   useEffect(() => {
-    if ((matchingInitial && retrySeq === 0) || resolved.has(key)) return;
+    if (useInitial || resolved.has(key)) return;
     let active = true;
     // Always call reload=false; targeted invalidation happens only inside retry() for the active slice key.
     loadCivEvaluation({ age, goldState }, false).then(
@@ -114,11 +124,13 @@ export function useCivEvaluation(
     );
     return () => {
       active = false;
+      setState((prev) => (prev.key === key && prev.error ? { key, data: null, error: false } : prev));
     };
-  }, [age, goldState, key, matchingInitial, retrySeq]);
+  }, [age, goldState, key, sliceRetryCount, useInitial]);
 
-  const effectiveData = matchingInitial && retrySeq === 0 ? matchingInitial : state.key === key ? state.data : (resolved.get(key) ?? null);
-  const effectiveError = state.key === key ? state.error : false;
+  const cached = resolved.get(key);
+  const effectiveData = useInitial ?? cached ?? (state.key === key ? state.data : null);
+  const effectiveError = useInitial || cached ? false : state.key === key ? state.error : false;
 
   return {
     data: effectiveData,
@@ -126,7 +138,7 @@ export function useCivEvaluation(
     retry: () => {
       clearCivEvaluationSlice(key);
       setState({ key, data: null, error: false });
-      setRetrySeq((value) => value + 1);
+      setRetryCounts((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
     },
   };
 }

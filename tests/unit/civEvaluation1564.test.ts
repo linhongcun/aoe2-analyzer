@@ -11,6 +11,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { civByEn } from '../../src/data';
+import { clearCivEvaluationSlice } from '../../src/data/civEvaluation';
 import { buildLandRubric, buildSliceSummary, evaluateCivs } from '../../src/domain/civEvaluation';
 import { evaluateEconomyAxis } from '../../src/domain/civEvaluationEco';
 import { EVAL_AGE_SHORT_ZH, EVAL_AGE_ZH, EVAL_GOLD_SHORT_ZH, EVAL_GOLD_ZH } from '../../src/domain/civEvaluationMeta';
@@ -130,8 +131,11 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
   });
 
   it('时代边界修复：土耳其城堡无 377 误报、波希米亚城堡早化学、西西里封建 1660/1665、库曼封建 1258 与防御无城堡崩溃', () => {
-    // 土耳其城堡攻城不报缺攻城技师
+    // 土耳其城堡攻城不报缺攻城技师；城堡防御缺口译名与 techs.json 一致（石工术）
     expect(pinnedSlices.a3_full.civs.Turks!.axes.siege.gaps).toEqual([]);
+    expect(pinnedSlices.a3_full.civs.Aztecs!.axes.defense.gaps).toContain('缺石工术');
+    expect(pinnedSlices.a3_full.civs.Byzantines!.axes.defense.gaps).toContain('缺石工术');
+    expect(pinnedSlices.a3_full.civs.Tupi!.axes.defense.gaps).toContain('缺石工术');
     // 女真城堡提前 377
     expect(pinnedSlices.a3_full.civs.Jurchens!.axes.siege.bonuses.join(' ')).toContain('攻城技师');
     // 波希米亚城堡提前化学 47（远程 9.4 + 防御 8.4）
@@ -223,7 +227,8 @@ describe('Issue 1564: URL 编解码、NumWrappedText 扩展、懒加载零污染
     if (view) act(() => view!.unmount());
     view = undefined;
     vi.unstubAllGlobals();
-    vi.resetModules();
+    clearCivEvaluationSlice('a4_full');
+    clearCivEvaluationSlice('a4_none');
   });
 
   it('compare.ts 完整支持 ?age=&gold= 编解码、默认省略、非法评估参数仅回退切片且预留 theater', () => {
@@ -287,7 +292,6 @@ describe('Issue 1564: URL 编解码、NumWrappedText 扩展、懒加载零污染
       .mockResolvedValueOnce({ ok: false })
       .mockResolvedValueOnce({ ok: true, json: async () => pinnedSlices.a4_none });
     vi.stubGlobal('fetch', fetchMock);
-    const { clearCivEvaluationSlice } = await import('../../src/data/civEvaluation');
     clearCivEvaluationSlice('a4_full');
     clearCivEvaluationSlice('a4_none');
 
@@ -320,5 +324,150 @@ describe('Issue 1564: URL 编解码、NumWrappedText 扩展、懒加载零污染
       view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full' })));
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('场景 A：a4_none 在途切去已缓存 a4_full，后台 200 完成后切回 a4_none 立即展示数据而非卡死骨架', async () => {
+    let resolveNone!: (v: unknown) => void;
+    const noneDeferred = new Promise((resolve) => {
+      resolveNone = resolve;
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => pinnedSlices.a4_full })
+      .mockImplementationOnce(() => noneDeferred);
+    vi.stubGlobal('fetch', fetchMock);
+    clearCivEvaluationSlice('a4_full');
+    clearCivEvaluationSlice('a4_none');
+
+    const a = civByEn('Turks')!;
+    const b = civByEn('Byzantines')!;
+
+    await act(async () => {
+      view = create(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full' })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // 切至 a4_none 进入在途加载骨架
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'none' })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(view!.root.findByProps({ 'data-testid': 'compare-eval-loading' })).toBeDefined();
+
+    // 在途切回已缓存 a4_full
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full' })));
+    });
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-loading' })).toHaveLength(0);
+
+    // a4_none 请求在后台 200 resolve 写入 resolved 缓存
+    await act(async () => {
+      resolveNone({ ok: true, json: async () => pinnedSlices.a4_none });
+      await Promise.resolve();
+    });
+
+    // 切回 a4_none：直接命中 resolved 展示真实评估表，既不卡死骨架也不重复请求
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'none' })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-loading' })).toHaveLength(0);
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-error' })).toHaveLength(0);
+    expect(view!.root.findByProps({ id: 'ctab' })).toBeDefined();
+  });
+
+  it('场景 B：a4_none 失败切默认视图后切回重拉展示骨架（不闪旧错），后台 200 完成后切回立即展示数据', async () => {
+    let resolveRefetch!: (v: unknown) => void;
+    const refetchDeferred = new Promise((resolve) => {
+      resolveRefetch = resolve;
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => pinnedSlices.a4_full })
+      .mockResolvedValueOnce({ ok: false })
+      .mockImplementationOnce(() => refetchDeferred);
+    vi.stubGlobal('fetch', fetchMock);
+    clearCivEvaluationSlice('a4_full');
+    clearCivEvaluationSlice('a4_none');
+
+    const a = civByEn('Turks')!;
+    const b = civByEn('Byzantines')!;
+
+    await act(async () => {
+      view = create(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full' })));
+    });
+
+    // a4_none 首次失败进入错误态
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'none', onSliceChange: () => {} })));
+    });
+    expect(view!.root.findByProps({ 'data-testid': 'compare-eval-error' })).toBeDefined();
+
+    // 切回已缓存 a4_full（模拟点击「返回默认视图」）
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full', onSliceChange: () => {} })));
+    });
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-error' })).toHaveLength(0);
+
+    // 再次切到 a4_none 发起第 2 次请求：拉取中必须显示加载骨架，绝不闪回旧错误卡
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'none', onSliceChange: () => {} })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(view!.root.findByProps({ 'data-testid': 'compare-eval-loading' })).toBeDefined();
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-error' })).toHaveLength(0);
+
+    // 拉取在途再切走至 a4_full，待后台 200 resolve 后切回 a4_none 立即展示数据
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full', onSliceChange: () => {} })));
+    });
+    await act(async () => {
+      resolveRefetch({ ok: true, json: async () => pinnedSlices.a4_none });
+      await Promise.resolve();
+    });
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'none', onSliceChange: () => {} })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-loading' })).toHaveLength(0);
+    expect(view!.root.findAllByProps({ 'data-testid': 'compare-eval-error' })).toHaveLength(0);
+    expect(view!.root.findByProps({ id: 'ctab' })).toBeDefined();
+  });
+
+  it('带 initialData（a4_full）时重试 a4_none 再切回 a4_full 仍短路复用 initialData 零额外请求', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, json: async () => pinnedSlices.a4_none });
+    vi.stubGlobal('fetch', fetchMock);
+    clearCivEvaluationSlice('a4_full');
+    clearCivEvaluationSlice('a4_none');
+
+    const a = civByEn('Turks')!;
+    const b = civByEn('Byzantines')!;
+
+    await act(async () => {
+      view = create(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full', initialData: pinnedSlices.a4_full })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+
+    // 切到 a4_none 失败后点击重试恢复
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'none', initialData: pinnedSlices.a4_full })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const retryBtn = view!.root.findAllByType('button').find((n) => nodeText(n).includes('重新加载当前切片'))!;
+    await act(async () => {
+      retryBtn.props.onClick();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(view!.root.findByProps({ id: 'ctab' })).toBeDefined();
+
+    // 切回 a4_full：initialData 仍短路命中，不额外触发 fetch
+    await act(async () => {
+      view!.update(h(MemoryRouter, null, h(CompareEvaluation, { a, b, age: 4, goldState: 'full', initialData: pinnedSlices.a4_full })));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(view!.root.findByProps({ id: 'ctab' })).toBeDefined();
   });
 });
