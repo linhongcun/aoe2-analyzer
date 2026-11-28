@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadCore, loadTrees } from '../../src/data';
+import { civs, loadCore, loadTrees } from '../../src/data';
 import { priceAge } from '../../src/domain/costDiscount';
 import { applicableTrainingTechs } from '../../src/domain/duelTrainingCost';
-import type { ProductionContext } from '../../src/domain/production';
+import { PRODUCTION_UNLOCK_TECH_IDS, productionTechAge, productionTechs, productionUnits, type ProductionContext } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
 import { evaluateTrainTotal, pickNewUnit, type TrainTotalConfig } from '../../src/domain/trainTotal';
 import { unitCost } from '../../src/domain/unitCost';
@@ -170,5 +170,216 @@ describe('#978 training total uses unitCost and excludes research', () => {
     const castleWithChem = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 3, techs: [47], rows: [{ unit: 1709, qty: '2' }] }));
     expect(castleWithChem.lines[0]?.status).toBe('unavail');
     expect(castleWithChem.validCount).toBe(0);
+  });
+});
+
+describe('Issue 1596: train-total unlock hints align with current age and blocker gating', () => {
+  const unlockChoice = (civ: string, age: number, id: number, techs: number[] = []) =>
+    evaluateTrainTotal(ctx, config({ civ, age, techs })).techs.find((item) => item.panel === 'unlock' && item.id === id);
+
+  const unlockedNamesAtAge = (civ: string, probeAge: number, id: number) => {
+    const tech = ctx.core.techById[id];
+    if (!tech || !tech.civs.includes(civ)) return [];
+    if (!productionTechs(ctx, { civ, age: probeAge }).some((item) => item.id === id)) return [];
+    const before = new Set(productionUnits(ctx, { civ, age: probeAge, techs: [], walk: 0, farm: 0, rows: [] }).map((u) => u.id));
+    return productionUnits(ctx, { civ, age: probeAge, techs: [id], walk: 0, farm: 0, rows: [] })
+      .filter((u) => !before.has(u.id))
+      .sort((a, b) => a.id - b.id)
+      .map((u) => u.zh);
+  };
+
+  it('lists Bohemians Chemistry (47) units per age and matches row-level gating for 5/36/420/691/1709', () => {
+    for (const age of [1, 2]) {
+      expect(unlockChoice('Bohemians', age, 47)).toMatchObject({
+        selectable: false,
+        selected: false,
+        hint: '用于解锁火枪手，不改变单价。研究费用不含在合计里。城堡时代起可研究。',
+      });
+    }
+
+    expect(unlockChoice('Bohemians', 3, 47)).toMatchObject({
+      selectable: true,
+      selected: false,
+      hint: '用于解锁火枪手，不改变单价。研究费用不含在合计里。',
+    });
+
+    expect(unlockChoice('Bohemians', 4, 47)).toMatchObject({
+      selectable: true,
+      selected: false,
+      hint: '用于解锁火枪手、手推炮、炮舰、精锐炮舰、榴弹炮，不改变单价。研究费用不含在合计里。',
+    });
+
+    const imperialRows = [5, 36, 420, 691, 1709].map((unit) => ({ unit, qty: '2' }));
+    const locked = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 4, techs: [], rows: imperialRows }));
+    for (const line of locked.lines) {
+      expect(line).toMatchObject({ status: 'unavail', needUnlockId: 47, unlockName: '化学', unlockSelectable: true });
+    }
+    const opened = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 4, techs: [47], rows: imperialRows }));
+    expect(opened.lines.map((line) => line.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+
+    const castleWithChem = evaluateTrainTotal(ctx, config({ civ: 'Bohemians', age: 3, techs: [47], rows: imperialRows }));
+    expect(castleWithChem.lines.map((line) => line.status)).toEqual(['ok', 'unavail', 'unavail', 'unavail', 'unavail']);
+  });
+
+  it('lists Goths Anarchy (16) and Huns Marauders (483) units per age and matches 761/887 row gating', () => {
+    for (const age of [1, 2]) {
+      expect(unlockChoice('Goths', age, 16)).toMatchObject({
+        selectable: false,
+        selected: false,
+        hint: '用于解锁近卫军，不改变单价。研究费用不含在合计里。城堡时代起可研究。',
+      });
+      expect(unlockChoice('Huns', age, 483)).toMatchObject({
+        selectable: false,
+        selected: false,
+        hint: '用于解锁答刺罕骑兵，不改变单价。研究费用不含在合计里。城堡时代起可研究。',
+      });
+    }
+
+    expect(unlockChoice('Goths', 3, 16)).toMatchObject({
+      selectable: true,
+      hint: '用于解锁近卫军，不改变单价。研究费用不含在合计里。',
+    });
+    expect(unlockChoice('Goths', 4, 16)).toMatchObject({
+      selectable: true,
+      hint: '用于解锁近卫军、精锐近卫军，不改变单价。研究费用不含在合计里。',
+    });
+
+    const gothsLocked = evaluateTrainTotal(
+      ctx,
+      config({
+        civ: 'Goths',
+        age: 4,
+        techs: [],
+        rows: [
+          { unit: 759, qty: '2' },
+          { unit: 761, qty: '2' },
+        ],
+      }),
+    );
+    for (const line of gothsLocked.lines) {
+      expect(line).toMatchObject({ status: 'unavail', needUnlockId: 16, unlockName: '无政府', unlockSelectable: true });
+    }
+    const gothsOpened = evaluateTrainTotal(
+      ctx,
+      config({
+        civ: 'Goths',
+        age: 4,
+        techs: [16],
+        rows: [
+          { unit: 759, qty: '2' },
+          { unit: 761, qty: '2' },
+        ],
+      }),
+    );
+    expect(gothsOpened.lines.map((line) => line.status)).toEqual(['ok', 'ok']);
+    expect(evaluateTrainTotal(ctx, config({ civ: 'Goths', age: 3, techs: [16], rows: [{ unit: 761, qty: '2' }] })).lines[0]?.status).toBe('unavail');
+
+    expect(unlockChoice('Huns', 3, 483)).toMatchObject({
+      selectable: true,
+      hint: '用于解锁答刺罕骑兵，不改变单价。研究费用不含在合计里。',
+    });
+    expect(unlockChoice('Huns', 4, 483)).toMatchObject({
+      selectable: true,
+      hint: '用于解锁答刺罕骑兵、精锐答刺罕骑兵，不改变单价。研究费用不含在合计里。',
+    });
+
+    const hunsLocked = evaluateTrainTotal(
+      ctx,
+      config({
+        civ: 'Huns',
+        age: 4,
+        techs: [],
+        rows: [
+          { unit: 886, qty: '2' },
+          { unit: 887, qty: '2' },
+        ],
+      }),
+    );
+    for (const line of hunsLocked.lines) {
+      expect(line).toMatchObject({ status: 'unavail', needUnlockId: 483, unlockName: '掠夺者', unlockSelectable: true });
+    }
+    const hunsOpened = evaluateTrainTotal(
+      ctx,
+      config({
+        civ: 'Huns',
+        age: 4,
+        techs: [483],
+        rows: [
+          { unit: 886, qty: '2' },
+          { unit: 887, qty: '2' },
+        ],
+      }),
+    );
+    expect(hunsOpened.lines.map((line) => line.status)).toEqual(['ok', 'ok']);
+    expect(evaluateTrainTotal(ctx, config({ civ: 'Huns', age: 3, techs: [483], rows: [{ unit: 887, qty: '2' }] })).lines[0]?.status).toBe('unavail');
+  });
+
+  it('preserves standard Imperial Chemistry controls (Franks) and hides free Chemistry by default (Turks)', () => {
+    expect(unlockChoice('Franks', 3, 47)).toMatchObject({
+      selectable: false,
+      selected: false,
+      hint: '用于解锁火枪手、手推炮、炮舰，不改变单价。研究费用不含在合计里。帝王时代起可研究。',
+    });
+    expect(unlockChoice('Franks', 4, 47)).toMatchObject({
+      selectable: true,
+      selected: false,
+      hint: '用于解锁火枪手、手推炮、炮舰，不改变单价。研究费用不含在合计里。',
+    });
+
+    for (const age of [1, 2, 3, 4]) {
+      const turks = evaluateTrainTotal(ctx, config({ civ: 'Turks', age }));
+      expect(turks.techs.filter((item) => item.panel === 'unlock')).toEqual([]);
+    }
+  });
+
+  it('has zero duplicate unit names across all 56 civs x 4 ages x 3 unlock techs and zero diff for the other 53 civs', () => {
+    expect(civs).toHaveLength(56);
+    expect(PRODUCTION_UNLOCK_TECH_IDS).toEqual([16, 47, 483]);
+    const namesCache = new Map<string, string[]>();
+    const cachedNamesAtAge = (civ: string, probeAge: number, id: number) => {
+      const key = `${civ}:${probeAge}:${id}`;
+      let hit = namesCache.get(key);
+      if (!hit) {
+        hit = unlockedNamesAtAge(civ, probeAge, id);
+        namesCache.set(key, hit);
+      }
+      return hit;
+    };
+    const changedCases: string[] = [];
+
+    for (const civ of civs) {
+      for (const age of [1, 2, 3, 4]) {
+        const evaluated = evaluateTrainTotal(ctx, config({ civ: civ.en, age }));
+        const unlockById = new Map(evaluated.techs.filter((item) => item.panel === 'unlock').map((item) => [item.id, item]));
+
+        for (const id of PRODUCTION_UNLOCK_TECH_IDS) {
+          const tech = ctx.core.techById[id]!;
+          const minAge = productionTechAge(tech, civ.en);
+          const legacyNames = cachedNamesAtAge(civ.en, minAge, id);
+          const expectedNames = cachedNamesAtAge(civ.en, Math.max(age, minAge), id);
+          const choice = unlockById.get(id);
+
+          // 无重名约束
+          expect(new Set(expectedNames).size).toBe(expectedNames.length);
+
+          if (expectedNames.length === 0) {
+            expect(choice).toBeUndefined();
+          } else {
+            expect(choice).toBeDefined();
+            const expectedLead = `用于解锁${expectedNames.join('、')}，不改变单价。研究费用不含在合计里。`;
+            expect(choice!.hint.startsWith(expectedLead)).toBe(true);
+            const match = /^用于解锁([^，]+)，不改变单价。/.exec(choice!.hint);
+            expect(match?.[1]?.split('、')).toEqual(expectedNames);
+            expect(new Set(match?.[1]?.split('、')).size).toBe(expectedNames.length);
+          }
+
+          if (legacyNames.join('、') !== expectedNames.join('、')) {
+            changedCases.push(`${civ.en}:${age}:${id}`);
+          }
+        }
+      }
+    }
+
+    expect(changedCases).toEqual(['Bohemians:4:47', 'Goths:4:16', 'Huns:4:483']);
   });
 });
