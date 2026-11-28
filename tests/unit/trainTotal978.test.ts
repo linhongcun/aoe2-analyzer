@@ -332,54 +332,67 @@ describe('Issue 1596: train-total unlock hints align with current age and blocke
     }
   });
 
-  it('has zero duplicate unit names across all 56 civs x 4 ages x 3 unlock techs and zero diff for the other 53 civs', () => {
-    expect(civs).toHaveLength(56);
+  const EXPECTED_UNLOCK_DIFFS = ['Bohemians:4:47', 'Goths:4:16', 'Huns:4:483'] as const;
+  const HALF_CIV_COUNT = 28;
+  const namesCache = new Map<string, string[]>();
+  const cachedNamesAtAge = (civ: string, probeAge: number, id: number) => {
+    const key = `${civ}:${probeAge}:${id}`;
+    let hit = namesCache.get(key);
+    if (!hit) {
+      hit = unlockedNamesAtAge(civ, probeAge, id);
+      namesCache.set(key, hit);
+    }
+    return hit;
+  };
+  const SWEEP_SHARDS = [1, 2, 3, 4].flatMap((age) => [
+    { age, part: 1, start: 0, end: HALF_CIV_COUNT },
+    { age, part: 2, start: HALF_CIV_COUNT, end: HALF_CIV_COUNT * 2 },
+  ]);
+
+  it.each(SWEEP_SHARDS)('has zero duplicate unlock names and exact diffs for age $age civ shard $part/2 (28 civs)', ({ age, start, end }) => {
+    expect(civs).toHaveLength(HALF_CIV_COUNT * 2);
     expect(PRODUCTION_UNLOCK_TECH_IDS).toEqual([16, 47, 483]);
-    const namesCache = new Map<string, string[]>();
-    const cachedNamesAtAge = (civ: string, probeAge: number, id: number) => {
-      const key = `${civ}:${probeAge}:${id}`;
-      let hit = namesCache.get(key);
-      if (!hit) {
-        hit = unlockedNamesAtAge(civ, probeAge, id);
-        namesCache.set(key, hit);
-      }
-      return hit;
-    };
+    expect(EXPECTED_UNLOCK_DIFFS.every((entry) => civs.some((civ) => civ.en === entry.split(':')[0]))).toBe(true);
+    const shard = civs.slice(start, end);
+    expect(shard).toHaveLength(HALF_CIV_COUNT);
+    const shardCivs = new Set(shard.map((civ) => civ.en));
     const changedCases: string[] = [];
 
-    for (const civ of civs) {
-      for (const age of [1, 2, 3, 4]) {
-        const evaluated = evaluateTrainTotal(ctx, config({ civ: civ.en, age }));
-        const unlockById = new Map(evaluated.techs.filter((item) => item.panel === 'unlock').map((item) => [item.id, item]));
+    for (const civ of shard) {
+      const evaluated = evaluateTrainTotal(ctx, config({ civ: civ.en, age }));
+      const unlockById = new Map(evaluated.techs.filter((item) => item.panel === 'unlock').map((item) => [item.id, item]));
 
-        for (const id of PRODUCTION_UNLOCK_TECH_IDS) {
-          const tech = ctx.core.techById[id]!;
-          const minAge = productionTechAge(tech, civ.en);
-          const legacyNames = cachedNamesAtAge(civ.en, minAge, id);
-          const expectedNames = cachedNamesAtAge(civ.en, Math.max(age, minAge), id);
-          const choice = unlockById.get(id);
+      for (const id of PRODUCTION_UNLOCK_TECH_IDS) {
+        const tech = ctx.core.techById[id]!;
+        const minAge = productionTechAge(tech, civ.en);
+        const legacyNames = cachedNamesAtAge(civ.en, minAge, id);
+        const expectedNames = cachedNamesAtAge(civ.en, Math.max(age, minAge), id);
+        const choice = unlockById.get(id);
 
-          // 无重名约束
-          expect(new Set(expectedNames).size).toBe(expectedNames.length);
+        // 无重名约束
+        expect(new Set(expectedNames).size).toBe(expectedNames.length);
 
-          if (expectedNames.length === 0) {
-            expect(choice).toBeUndefined();
-          } else {
-            expect(choice).toBeDefined();
-            const expectedLead = `用于解锁${expectedNames.join('、')}，不改变单价。研究费用不含在合计里。`;
-            expect(choice!.hint.startsWith(expectedLead)).toBe(true);
-            const match = /^用于解锁([^，]+)，不改变单价。/.exec(choice!.hint);
-            expect(match?.[1]?.split('、')).toEqual(expectedNames);
-            expect(new Set(match?.[1]?.split('、')).size).toBe(expectedNames.length);
-          }
+        if (expectedNames.length === 0) {
+          expect(choice).toBeUndefined();
+        } else {
+          expect(choice).toBeDefined();
+          const expectedLead = `用于解锁${expectedNames.join('、')}，不改变单价。研究费用不含在合计里。`;
+          expect(choice!.hint.startsWith(expectedLead)).toBe(true);
+          const match = /^用于解锁([^，]+)，不改变单价。/.exec(choice!.hint);
+          expect(match?.[1]?.split('、')).toEqual(expectedNames);
+          expect(new Set(match?.[1]?.split('、')).size).toBe(expectedNames.length);
+        }
 
-          if (legacyNames.join('、') !== expectedNames.join('、')) {
-            changedCases.push(`${civ.en}:${age}:${id}`);
-          }
+        if (legacyNames.join('、') !== expectedNames.join('、')) {
+          changedCases.push(`${civ.en}:${age}:${id}`);
         }
       }
     }
 
-    expect(changedCases).toEqual(['Bohemians:4:47', 'Goths:4:16', 'Huns:4:483']);
+    const expectedShardDiffs = EXPECTED_UNLOCK_DIFFS.filter((entry) => {
+      const [civName, entryAge] = entry.split(':');
+      return Number(entryAge) === age && shardCivs.has(civName!);
+    });
+    expect(changedCases).toEqual(expectedShardDiffs);
   });
 });
