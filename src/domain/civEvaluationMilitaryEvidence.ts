@@ -132,95 +132,102 @@ export function buildMilitaryGaps(
   st: Readonly<Record<string, number>>,
   topBranches: readonly CivBranchEval[],
   hasSE: boolean,
+  catalog: Pick<CivEvalContext['core'], 'techById' | 'unitById'>,
 ): string[] {
   const gaps: string[] = [];
   const add = (text: string) => {
-    if (!gaps.includes(text)) gaps.push(text);
+    if (text && !gaps.includes(text)) gaps.push(text);
   };
+  const techZh = (id: number): string => catalog.techById[id]?.zh ?? String(id);
+  const addTechGap = (id: number) => {
+    const zh = catalog.techById[id]?.zh;
+    if (zh) add(`缺${zh}`);
+  };
+  const unitZh = (id: number): string => catalog.unitById[id]?.zh ?? String(id);
   const anyBloodlinesComp = topBranches.some((b) => b.bestUnit.bloodlinesCompensated);
 
   if (goldState === 'none') {
     // Gold=none: strictly zero-gold unit lines & their relevant blacksmith/unit techs only (never flag gold units).
     if (axis === 'cavalry') {
       if (age === 4) {
-        if (!umap.has(441) && !umap.has(1707)) add(umap.has(546) ? '缺翼骑兵' : '缺轻骑兵/翼骑兵');
-        if (st['t435'] !== 1 && !anyBloodlinesComp) add('缺血统');
-        if (st['t80'] !== 1) add('缺骑兵板甲');
-        if (st['t75'] !== 1) add('缺鼓风炉');
+        if (!umap.has(441) && !umap.has(1707)) add(umap.has(546) ? `缺${unitZh(441)}` : `缺${unitZh(546)}/${unitZh(441)}`);
+        if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
+        if (st['t80'] !== 1) addTechGap(80);
+        if (st['t75'] !== 1) addTechGap(75);
       } else if (age === 3) {
-        if (!umap.has(546)) add('缺轻骑兵');
-        if (st['t435'] !== 1 && !anyBloodlinesComp) add('缺血统');
-        if (st['t82'] !== 1) add('缺骑兵锁甲');
+        if (!umap.has(546)) add(`缺${unitZh(546)}`);
+        if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
+        if (st['t82'] !== 1) addTechGap(82);
       } else {
-        if (st['t81'] !== 1) add('缺骑兵鳞甲');
-        if (st['t67'] !== 1) add('缺锻造');
+        if (st['t81'] !== 1) addTechGap(81);
+        if (st['t67'] !== 1) addTechGap(67);
       }
     } else if (axis === 'ranged') {
       if (age === 4) {
-        if (!umap.has(6) && !umap.has(1155)) add('缺精锐掷矛手');
-        if (st['t201'] !== 1) add('缺护腕');
-        if (st['t219'] !== 1) add('缺弓兵环甲');
-        if (st['t47'] !== 1) add('缺化学');
+        if (!umap.has(6) && !umap.has(1155)) add(`缺${unitZh(6)}`);
+        if (st['t201'] !== 1) addTechGap(201);
+        if (st['t219'] !== 1) addTechGap(219);
+        if (st['t47'] !== 1) addTechGap(47);
       } else if (age === 3) {
-        if (!umap.has(6)) add('缺精锐掷矛手');
-        if (st['t200'] !== 1) add('缺锥子箭');
-        if (st['t212'] !== 1) add('缺弓兵皮甲');
+        if (!umap.has(6)) add(`缺${unitZh(6)}`);
+        if (st['t200'] !== 1) addTechGap(200);
+        if (st['t212'] !== 1) addTechGap(212);
       } else {
-        if (st['t199'] !== 1) add('缺箭羽');
-        if (st['t211'] !== 1) add('缺射手软甲');
+        if (st['t199'] !== 1) addTechGap(199);
+        if (st['t211'] !== 1) addTechGap(211);
       }
     } else if (axis === 'infantry') {
       if (age === 4) {
-        if (!umap.has(358) && !umap.has(359)) add('缺长枪兵、长戟兵');
-        else if (!umap.has(359)) add('缺长戟兵');
-        if (st['t77'] !== 1) add('缺步兵板甲');
-        if (st['t75'] !== 1) add('缺鼓风炉');
+        if (!umap.has(358) && !umap.has(359)) add(`缺${unitZh(358)}、${unitZh(359)}`);
+        else if (!umap.has(359)) add(`缺${unitZh(359)}`);
+        if (st['t77'] !== 1) addTechGap(77);
+        if (st['t75'] !== 1) addTechGap(75);
       } else if (age === 3) {
-        if (!umap.has(358)) add('缺长枪兵');
-        if (st['t76'] !== 1) add('缺步兵锁甲');
-        if (st['t215'] !== 1) add('缺护卫');
+        if (!umap.has(358)) add(`缺${unitZh(358)}`);
+        if (st['t76'] !== 1) addTechGap(76);
+        if (st['t215'] !== 1) addTechGap(215);
       } else {
-        if (st['t74'] !== 1) add('缺步兵鳞甲');
-        if (st['t67'] !== 1) add('缺锻造');
+        if (st['t74'] !== 1) addTechGap(74);
+        if (st['t67'] !== 1) addTechGap(67);
       }
     }
   } else if (age === 4) {
     if (axis === 'cavalry') {
-      if (!umap.has(441) && !umap.has(1707)) add(umap.has(546) ? '缺翼骑兵' : '缺轻骑兵/翼骑兵');
-      if (!umap.has(569) && !umap.has(1813) && !umap.has(1946) && !umap.has(1134)) add(umap.has(283) ? '缺游侠' : '缺重装骑士线');
-      if (st['t435'] !== 1 && !anyBloodlinesComp) add('缺血统');
+      if (!umap.has(441) && !umap.has(1707)) add(umap.has(546) ? `缺${unitZh(441)}` : `缺${unitZh(546)}/${unitZh(441)}`);
+      if (!umap.has(569) && !umap.has(1813) && !umap.has(1946) && !umap.has(1134)) add(umap.has(283) ? `缺${unitZh(569)}` : `缺${unitZh(283)}线`);
+      if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
     } else if (axis === 'ranged') {
-      if (!umap.has(492)) add('缺劲弩手');
-      if (!umap.has(6) && !umap.has(1155)) add('缺精锐掷矛手');
-      if (st['t437'] !== 1) add('缺扳指');
-      if (st['t201'] !== 1) add('缺护腕');
+      if (!umap.has(492)) add(`缺${unitZh(492)}`);
+      if (!umap.has(6) && !umap.has(1155)) add(`缺${unitZh(6)}`);
+      if (st['t437'] !== 1) addTechGap(437);
+      if (st['t201'] !== 1) addTechGap(201);
     } else if (axis === 'infantry') {
-      if (!umap.has(567) && !umap.has(1793)) add('缺冠军剑士');
-      if (!umap.has(358) && !umap.has(359)) add('缺长枪兵、长戟兵');
-      else if (!umap.has(359)) add('缺长戟兵');
-      if (st['t875'] !== 1) add('缺软甲');
+      if (!umap.has(567) && !umap.has(1793)) add(`缺${unitZh(567)}`);
+      if (!umap.has(358) && !umap.has(359)) add(`缺${unitZh(358)}、${unitZh(359)}`);
+      else if (!umap.has(359)) add(`缺${unitZh(359)}`);
+      if (st['t875'] !== 1) addTechGap(875);
     } else {
-      if (!umap.has(36) && !umap.has(1709)) add('缺手推炮');
-      if (!umap.has(588) && !umap.has(1907)) add('缺重型投石车');
-      if (!umap.has(548) && !umap.has(1746)) add('缺重型冲车');
-      if (!hasSE) add('缺攻城技师');
+      if (!umap.has(36) && !umap.has(1709)) add(`缺${unitZh(36)}`);
+      if (!umap.has(588) && !umap.has(1907)) add(`缺${unitZh(588)}`);
+      if (!umap.has(548) && !umap.has(1746)) add(`缺${unitZh(548)}`);
+      if (!hasSE) addTechGap(377);
     }
   } else if (age === 3) {
     if (axis === 'cavalry') {
-      if (!umap.has(546)) add('缺轻骑兵');
+      if (!umap.has(546)) add(`缺${unitZh(546)}`);
       if (!umap.has(38) && !umap.has(283) && !umap.has(1944) && !umap.has(1132)) add('缺重骑线');
-      if (st['t435'] !== 1 && !anyBloodlinesComp) add('缺血统');
-      if (st['t39'] !== 1) add('缺畜牧');
+      if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
+      if (st['t39'] !== 1) addTechGap(39);
     } else if (axis === 'ranged') {
-      if (!umap.has(24)) add('缺弩手');
-      if (!umap.has(6)) add('缺精锐掷矛手');
-      if (st['t437'] !== 1) add('缺扳指');
-      if (st['t200'] !== 1) add('缺锥子箭');
+      if (!umap.has(24)) add(`缺${unitZh(24)}`);
+      if (!umap.has(6)) add(`缺${unitZh(6)}`);
+      if (st['t437'] !== 1) addTechGap(437);
+      if (st['t200'] !== 1) addTechGap(200);
     } else if (axis === 'infantry') {
-      if (!umap.has(77)) add('缺长剑士');
-      if (!umap.has(358)) add('缺长枪兵');
-      if (st['t215'] !== 1) add('缺护卫');
-      if (st['t76'] !== 1) add('缺步兵锁甲');
+      if (!umap.has(77)) add(`缺${unitZh(77)}`);
+      if (!umap.has(358)) add(`缺${unitZh(358)}`);
+      if (st['t215'] !== 1) addTechGap(215);
+      if (st['t76'] !== 1) addTechGap(76);
     } else {
       // Castle Age siege: never flag Imperial-age Siege Engineers (377).
       if (!umap.has(1258) && !umap.has(422) && !umap.has(1744)) add('缺冲车/攻城象线');
@@ -229,19 +236,19 @@ export function buildMilitaryGaps(
   } else {
     // Feudal Age (age === 2)
     if (axis === 'cavalry') {
-      if (!umap.has(448)) add('缺斥候骑兵');
-      if (st['t81'] !== 1) add('缺骑兵鳞甲');
-      if (st['t67'] !== 1) add('缺锻造');
+      if (!umap.has(448)) add(`缺${unitZh(448)}`);
+      if (st['t81'] !== 1) addTechGap(81);
+      if (st['t67'] !== 1) addTechGap(67);
     } else if (axis === 'ranged') {
-      if (!umap.has(4)) add('缺步弓手');
-      if (!umap.has(7)) add('缺掷矛手');
-      if (st['t199'] !== 1) add('缺箭羽');
-      if (st['t211'] !== 1) add('缺射手软甲');
+      if (!umap.has(4)) add(`缺${unitZh(4)}`);
+      if (!umap.has(7)) add(`缺${unitZh(7)}`);
+      if (st['t199'] !== 1) addTechGap(199);
+      if (st['t211'] !== 1) addTechGap(211);
     } else if (axis === 'infantry') {
-      if (!umap.has(75)) add('缺武士');
-      if (!umap.has(93)) add('缺长矛兵');
-      if (st['t74'] !== 1) add('缺步兵鳞甲');
-      if (st['t67'] !== 1) add('缺锻造');
+      if (!umap.has(75)) add(`缺${unitZh(75)}`);
+      if (!umap.has(93)) add(`缺${unitZh(93)}`);
+      if (st['t74'] !== 1) addTechGap(74);
+      if (st['t67'] !== 1) addTechGap(67);
     }
   }
 
@@ -250,9 +257,9 @@ export function buildMilitaryGaps(
       if (mt.id === 435 && b.bestUnit.bloodlinesCompensated) continue;
       if (gaps.length < 5) {
         if (mt.id === 435 && anyBloodlinesComp) {
-          add(`${b.bestUnit.unit.zh}缺血统（未达常规满科技血统线）`);
+          add(`${b.bestUnit.unit.zh}缺${techZh(435)}（未达常规满科技血统线）`);
         } else {
-          add(`缺${mt.zh}`);
+          add(`缺${catalog.techById[mt.id]?.zh ?? mt.zh}`);
         }
       }
     }

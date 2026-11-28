@@ -24,7 +24,9 @@ export const DEF_TECH_IDS: readonly number[] = [50, 51, 54, 63, 64, 140, 194, 32
 /** Single-civ unique defensive buildings; Donjon uses single entry 1665 (aligns with Issue 1564 excluding 1786-1788). */
 export const UNIQUE_DEF_BLDG_IDS: readonly number[] = [1251, 1665, 1806];
 
-const DEF_BON_RE = /城堡|箭塔|炮塔|城墙|城镇中心|城楼|营垒|强化教堂|防御|建筑生命|射箭槽/;
+/** Issue 1627: Semantic defense bonus matcher excluding era mentions and non-defensive TC/Castle/Church lines. */
+const DEF_BON_RE =
+  /(?<!敌方)(?:城堡(?!(?:\/[^，。；\s]{1,6})?时代)|城镇中心|强化教堂)(?:[^，。；]{0,16}(?:费用|成本|生命值?|护甲|视野|驻扎|建造速度|射程|攻击)|.{0,16}箭矢)|额外建造.{0,4}城镇中心|箭塔|炮塔|城墙|城楼|营垒|防御|建筑[^，。；]{0,18}生命值?|射箭槽/;
 
 export interface UniqueDefSimResult {
   hp: number;

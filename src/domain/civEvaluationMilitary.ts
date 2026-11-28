@@ -306,7 +306,7 @@ function computeFullAxisPass(
       status: 'ok',
       lines: topLines.map((b) => formatUnitLine(b.bestUnit)),
       bonuses,
-      gaps: buildMilitaryGaps(axis, age, 'full', civUnitMap.get(en)!, entry.st, topLines, entry.hasSE),
+      gaps: buildMilitaryGaps(axis, age, 'full', civUnitMap.get(en)!, entry.st, topLines, entry.hasSE, ctx.core),
       unmodeled,
     };
   }
@@ -471,7 +471,7 @@ export function evaluateMilitaryAxes(
         status: 'ok',
         lines: topLines.map((b) => formatUnitLine(b.bestUnit)),
         bonuses,
-        gaps: buildMilitaryGaps(axis, age, 'none', noneUnitMap.get(c.en)!, st, topLines, hasSE),
+        gaps: buildMilitaryGaps(axis, age, 'none', noneUnitMap.get(c.en)!, st, topLines, hasSE, ctx.core),
         unmodeled,
         ...(freeGoldTechs.length ? { freeGoldTechs } : {}),
       };
