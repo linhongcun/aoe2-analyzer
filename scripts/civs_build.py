@@ -89,5 +89,5 @@ for k,v in d['civs'].items():
                     help_text=z[str(correction['help_string_id'])].split('<br>',1)[1]
                     text=name+' ('+strip(help_text).removesuffix('。')+')'
         return text+'｜'+ez[2][i].split(' (')[0]
-    out.append(dict(en=k,zh=z[str(v['name_string_id'])],ty=r['ty'],desc=zz[0],uu=zz[1]+'（'+ez[1]+'）',ct=nm(0),it=nm(1),bon=bonuses,bonEn=ez[3],tb=tb,tbEn=tb_en,s=r['s'],fl=r['fl'],pk=r['pk'],op=r['op']))
+    out.append(dict(en=k,zh=z[str(v['name_string_id'])],ty=r['ty'],desc=zz[0],uu=zz[1]+'（'+ez[1]+'）',ct=nm(0),it=nm(1),bon=bonuses,bonEn=ez[3],tb=tb,tbEn=tb_en,fl=r['fl'],pk=r['pk'],op=r['op']))
 json.dump(out,open('data/game/civs.json','w'),ensure_ascii=False);print('civs',len(out))

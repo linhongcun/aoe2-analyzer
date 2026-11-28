@@ -17,8 +17,6 @@ export interface Civ {
   bonEn: string[];
   tb: string;
   tbEn: string;
-  /** 8 项能力评分：骑兵 弓手 步兵 经济 防御 攻城 僧侣 海军 */
-  s: number[];
   fl: number;
   pk: number;
   op: string;

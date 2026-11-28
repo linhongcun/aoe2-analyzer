@@ -133,6 +133,12 @@
       "kind": "generator"
     },
     {
+      "script": "scripts/civ_evaluation_build.ts",
+      "args": [],
+      "when": "always",
+      "kind": "generator"
+    },
+    {
       "script": "scripts/build_orders_check.ts",
       "args": [],
       "when": "always",
@@ -240,7 +246,7 @@
       "path": "data/sources/civ_ratings.json",
       "owner": "维护者",
       "ownerEvidence": "由维护者主观判断",
-      "touch": "主观评分 ty、s、fl、pk、op。不要把分数写进生成的 civs.json。"
+      "touch": "主观文明分类与站位 ty、fl、pk、op。不要把主观分直接手写进生成的 civs.json。"
     },
     {
       "id": "aliases",

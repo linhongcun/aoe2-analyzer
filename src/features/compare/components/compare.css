@@ -1,7 +1,7 @@
 .compare-basis {
   position: static;
-  margin: 0 0 8px;
-  padding: 6px 12px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -378,6 +378,10 @@
   padding: var(--space-5);
 }
 
+#compare .compare-radar {
+  align-self: start;
+}
+
 #compare #ctab th,
 #compare .compare-facts th {
   background: var(--color-surface-2);
@@ -385,7 +389,7 @@
 
 #compare #ctab th,
 #compare #ctab td {
-  padding: 2px 8px;
+  padding: 4px 8px;
   vertical-align: middle;
 }
 

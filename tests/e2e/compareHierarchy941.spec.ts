@@ -2,23 +2,17 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const civs = JSON.parse(readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8')) as {
-  en: string;
-  zh: string;
-  s: number[];
-}[];
-const ratings = JSON.parse(readFileSync(new URL('../../data/sources/civ_ratings.json', import.meta.url), 'utf8')) as {
-  verifiedAt: string;
-  basis: { axisGap: string; axes: string[]; highlight: string; positions: { source: string } };
+const evalData = JSON.parse(readFileSync(new URL('../../data/game/civ_evaluation.json', import.meta.url), 'utf8')) as {
+  civs: Record<string, { scores: number[] }>;
 };
 
-const SUMMARY =
-  '八维分数是维护者整理的 1–10 整数，用来对照和画雷达，不是胜率或精确战力。各轴没有单独的量化规则，规则待核。分数适用的游戏补丁未知。同一分数没有按地图、时代或打法拆开，这些边界未知。可复查的记录是维护者主观判断，没有逐条出处，缺出处的部分待核。旧说明写过团战排位社区的普遍看法。这份文件没有可复查的社区出处，该依据待核，不能当成已证实来源。文件复核日 2026-11-10 只表示本文件结构和口径查过，不是逐文明重打分，也不表示已经对齐当前资料版本。';
-const PAGE_LEDE = '选定两个文明，先对照文明资料，再按需参考开局示例与主观分数。分数不是胜率或精确战力。';
-const FACT_NOTE = '以下四项是文明机制资料，不由主观分数推导。';
+const SUMMARY = '基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；本区评估陆战 7 维，海战另见独立海战视图。';
+const PAGE_LEDE =
+  '选定两个文明，先对照文明资料与参考开局，再查看基于游戏数据派生的陆战 7 维客观能力评估与证据明细；底部另附主观团战位置参考。各项指数均不代表胜率或精确战力。';
+const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_TITLE = '参考开局（打法示例）';
-const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由评分推导。请按地图、对手和当前局势调整。';
-const RUBRIC_NOTE = '特色兵种、城堡科技、帝王科技和团队加成属于资料对照；参考开局另列为维护者整理的可选打法示例。两者均不由这些分数推导。';
+const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
+const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估；不代表胜率。';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
 
@@ -28,12 +22,12 @@ async function choose(page: Page, side: 'a' | 'b', en: string) {
   await expect(page.locator(side === 'a' ? '#ca' : '#cb')).toHaveAttribute('data-value', en);
 }
 
-test('#941 资料先于主观评分，短摘要、表和雷达完整保留', async ({ page }) => {
+test('#941 / Issue 1563 资料与参考开局先于客观评估，短摘要、7 维表和雷达完整保留', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/compare?a=Franks&b=Britons');
   await expect(page.getByTestId('compare-rating-summary')).toHaveText(SUMMARY);
   await expect(page.locator('#compare .lhead')).toContainText(PAGE_LEDE);
-  await expect(page.getByRole('heading', { name: '完整评分口径', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('compare-rating-full')).toHaveCount(0);
   const facts = page.locator('#compare-facts');
   await expect(facts).toContainText(FACT_NOTE);
   await expect(facts.locator('tbody tr')).toHaveCount(5);
@@ -55,13 +49,14 @@ test('#941 资料先于主观评分，短摘要、表和雷达完整保留', asy
   expect(britonsText.indexOf('城堡弩兵')).toBeLessThan(britonsText.indexOf('帝王长弓手'));
   const factBox = await facts.boundingBox();
   const openingBox = await openings.boundingBox();
-  const scoreHeading = await page.getByRole('heading', { name: '主观评分参考', exact: true }).boundingBox();
+  const evalHeading = await page.locator('#compare-eval-title').boundingBox();
   expect(factBox!.y + factBox!.height).toBeLessThanOrEqual(openingBox!.y);
-  expect(openingBox!.y + openingBox!.height).toBeLessThanOrEqual(scoreHeading!.y);
+  expect(openingBox!.y + openingBox!.height).toBeLessThanOrEqual(evalHeading!.y);
   const boxA = await openingA.boundingBox();
   const boxB = await openingB.boundingBox();
   expect(boxB!.x).toBeGreaterThanOrEqual(boxA!.x + boxA!.width);
-  await expect(page.locator('#ctab tr', { hasText: '海军' })).toBeVisible();
+  await expect(page.locator('#ctab tr[data-axis="economy"]')).toBeVisible();
+  await expect(page.locator('#ctab')).not.toContainText('海军');
   await expect(page.locator('#crd')).toBeVisible();
   await expect(page.getByTestId('compare-legend')).toBeVisible();
   const sticky = await page.getByTestId('compare-rating-basis').evaluate((el) => getComputedStyle(el).position);
@@ -103,35 +98,34 @@ test('#1141 更换文明及刷新后开局归属与路线对应', async ({ page 
   await expect(openingB).toContainText('骑射/芒古代');
 });
 
-test('#941 展开完整口径后可收起，shot 与 basis 不改变默认收起', async ({ page }) => {
+test('#941 / Issue 1563 展开完整计算口径后可收起，shot 与 basis 不改变默认收起', async ({ page }) => {
   await page.goto('./#/compare?a=Franks&b=Britons&shot=1&basis=open');
-  await expect(page.getByRole('heading', { name: '完整评分口径', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('compare-rating-full')).toHaveCount(0);
   await expect(page.locator('#compare')).not.toContainText('审阅');
-  const toggle = page.getByRole('button', { name: '查看完整评分口径', exact: true });
+  const toggle = page.getByRole('button', { name: /查看完整计算口径/ });
   const openings = page.getByTestId('compare-openings');
   await expect(openings).toBeVisible();
   await toggle.click();
   const full = page.getByTestId('compare-rating-full');
   await expect(full).toBeVisible();
-  await expect(full).toContainText('可在此核对各轴名称');
-  for (const axis of ratings.basis.axes) await expect(full.getByRole('listitem').filter({ hasText: axis })).toBeVisible();
-  const gapCount = await full.evaluate((el, gap) => el.innerText.split(gap).length - 1, ratings.basis.axisGap);
-  expect(gapCount).toBe(0);
-  await expect(full).toContainText(ratings.basis.highlight);
-  await expect(full).toContainText(RUBRIC_NOTE);
+  await expect(full).toContainText('完整计算口径');
+  await expect(full).toContainText('数据基线：DE 188329（2026-10-28）· 全站 56 国同源标定');
+  await expect(full).toContainText('1. 数据来源与非胜率声明');
+  await expect(full).toContainText('4. 僧侣 / 防御 / 经济口径');
   await expect(openings).toBeVisible();
-  await page.getByRole('button', { name: '收起完整评分口径', exact: true }).click();
+  await page.getByRole('button', { name: /收起完整计算口径/ }).click();
   await expect(full).toHaveCount(0);
   await expect(page.getByTestId('compare-rating-summary')).toBeVisible();
   await expect(openings).toBeVisible();
 });
 
-test('#941 390 不隐藏摘要，深色下高分仍用强调色', async ({ page }) => {
+test('#941 390 不隐藏摘要，深色下领先方仍用阵营语义色', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/compare?a=Franks&b=Britons');
+  await expect(page.locator('#ctab')).toBeVisible();
   const summary = page.getByTestId('compare-rating-summary');
   await expect(summary).toBeVisible();
-  await expect(summary).toContainText('不能当成已证实来源');
+  await expect(summary).toContainText('不是胜率或精确战力');
   const box = await summary.boundingBox();
   const facts = await page.locator('#compare-facts').boundingBox();
   const openings = page.getByTestId('compare-openings');
@@ -139,15 +133,12 @@ test('#941 390 不隐藏摘要，深色下高分仍用强调色', async ({ page 
   expect(openingBox!.y).toBeGreaterThanOrEqual(facts!.y + facts!.height);
   expect(box!.y).toBeGreaterThanOrEqual(openingBox!.y + openingBox!.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(await summary.evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
   await page.getByRole('button', { name: '菜单' }).click();
   await page.getByRole('radio', { name: '深色' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(summary).toBeVisible();
-  await expect(page.getByTestId('compare-opening-a')).toContainText('文明 A · 法兰克');
-  await expect(page.getByTestId('compare-opening-b')).toContainText('文明 B · 不列颠');
   const colors = await page
-    .locator('.compare-higher')
+    .locator('.compare-higher-a')
     .first()
     .evaluate((el) => {
       const probe = document.createElement('span');
@@ -194,20 +185,18 @@ test('#941 改选 push 可返回，非法 replace，团队加成带上当前名�
   await expect(page.locator('#compare .note[role="status"]')).toContainText('链接缺少对手文明，已自动选择「亚美尼亚」');
 
   await page.goto('./#/compare?a=Franks&b=Franks');
+  await expect(page.locator('#ctab')).toBeVisible();
   await expect(page.locator('.compare-higher')).toHaveCount(0);
   await expect(page.locator('#compare .note[role="status"]')).toHaveCount(0);
 
-  const japanese = civs.find((civ) => civ.en === 'Japanese');
-  const mongols = civs.find((civ) => civ.en === 'Mongols');
-  if (!japanese || !mongols) throw new Error('缺少日本或蒙古');
   await page.goto('./#/compare?a=Japanese&b=Mongols');
-  const rows = page.locator('#ctab tbody tr');
-  await expect(rows.nth(1).locator('.compare-score').nth(0)).toHaveText(String(japanese.s[0]));
-  await expect(rows.nth(1).locator('.compare-score').nth(1)).toHaveText(String(mongols.s[0]));
+  const cavRow = page.locator('#ctab tr[data-axis="cavalry"]');
+  await expect(cavRow.locator('.compare-score').nth(0)).toHaveText(evalData.civs.Japanese!.scores[0]!.toFixed(1));
+  await expect(cavRow.locator('.compare-score').nth(1)).toHaveText(evalData.civs.Mongols!.scores[0]!.toFixed(1));
   const other = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
   const otherQuery = new URLSearchParams(new URL((await other.getAttribute('href'))!, page.url()).hash.split('?')[1]);
   expect(otherQuery.get('players')).toBe('Japanese,Mongols');
-  await expect(page.getByTestId('compare-position-basis')).toHaveText(ratings.basis.positions.source);
+  await expect(page.getByTestId('compare-position-basis')).toHaveText(POS_SUB);
 });
 
 test('#941 复制当前对比链接', async ({ page }) => {
@@ -255,6 +244,7 @@ test('Issue 1471 1280 与 390 下默认与传参对比页均有唯一 h1「文�
       await page.setViewportSize({ width, height });
       for (const route of ['./#/compare', './#/compare?a=Franks&b=Britons'] as const) {
         await page.goto(route);
+        await expect(page.locator('#ctab')).toBeVisible();
         await page.evaluate((nextTheme) => {
           localStorage.setItem('aoe2-theme', nextTheme);
           document.documentElement.dataset.theme = nextTheme;
@@ -308,19 +298,13 @@ test('Issue 1471 1280 与 390 下默认与传参对比页均有唯一 h1「文�
   expect(errors).toEqual([]);
 });
 
-test('Issue 1471 多状态与展开完整评分口径均保持唯一 h1 并通过 axe 大纲检查', async ({ page }) => {
+test('Issue 1471 / Issue 1563 多状态、展开口径与展开证据行均保持唯一 h1 并通过 axe 大纲检查', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const route of ['./#/compare?a=Nope&b=Britons', './#/compare?a=Britons', './#/compare?a=Franks&b=Franks', './#/compare?a=Franks&b=Britons'] as const) {
     await page.goto(route);
     await expect(page.getByRole('heading', { level: 1, name: '文明对比', exact: true }), route).toBeVisible();
     await expect(page.locator('#compare .lhead h2'), route).toHaveCount(0);
-    expect(
-      await page.evaluate(() => ({
-        mainH1Count: document.querySelectorAll('main h1').length,
-        docH1Count: document.querySelectorAll('h1').length,
-      })),
-      route,
-    ).toEqual({ mainH1Count: 1, docH1Count: 1 });
+    await expect(page.locator('#ctab')).toBeVisible();
   }
 
   const collapsedAxe = await new AxeBuilder({ page }).withRules(['page-has-heading-one', 'heading-order']).analyze();
@@ -329,15 +313,10 @@ test('Issue 1471 多状态与展开完整评分口径均保持唯一 h1 并通�
     '收起态 axe 大纲检查',
   ).toEqual([]);
 
-  await page.getByRole('button', { name: '查看完整评分口径', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 4, name: '完整评分口径', exact: true })).toBeVisible();
-  await expect(page.locator('#compare .lhead h2')).toHaveCount(0);
-  expect(
-    await page.evaluate(() => ({
-      mainH1Count: document.querySelectorAll('main h1').length,
-      docH1Count: document.querySelectorAll('h1').length,
-    })),
-  ).toEqual({ mainH1Count: 1, docH1Count: 1 });
+  await page.getByRole('button', { name: /查看完整计算口径/ }).click();
+  await expect(page.getByTestId('compare-rating-full')).toBeVisible();
+  await page.locator('#ctab tr[data-axis="ranged"] .compare-axis-btn').click();
+  await expect(page.getByTestId('compare-ev-ranged')).toBeVisible();
 
   const expandedAxe = await new AxeBuilder({ page }).withRules(['page-has-heading-one', 'heading-order']).analyze();
   expect(

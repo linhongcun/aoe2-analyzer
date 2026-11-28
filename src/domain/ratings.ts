@@ -1,6 +1,5 @@
-import type { Civ, CivType } from './types';
+import type { CivType } from './types';
 
-export const AXES = ['骑兵', '弓手', '步兵', '经济', '防御', '攻城', '僧侣', '海军'] as const;
 export const TYPE_ZH: Record<CivType, string> = {
   cav: '骑兵',
   arch: '弓手',
@@ -14,12 +13,6 @@ export const TYPE_ZH: Record<CivType, string> = {
 export const AGE_ZH: Record<number, string> = { 1: '黑暗时代', 2: '封建时代', 3: '城堡时代', 4: '帝王时代' };
 export const AGE_SHORT_ZH = { 1: '黑暗', 2: '封建', 3: '城堡', 4: '帝王' } as const satisfies Record<number, string>;
 export const RES_ZH: Record<string, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
-
-/** 前三项优势与后三项弱项，仅为评分的相对排序，不代表兵种可用性。 */
-export function strengths(c: Civ): [string[], string[]] {
-  const a = c.s.map((v, i) => [v, AXES[i]!] as const).sort((x, y) => y[0] - x[0]);
-  return [a.slice(0, 3).map((x) => x[1]), a.slice(-3).map((x) => x[1])];
-}
 
 /**
  * 各兵种类型的反制单位 id（units.json）。id 化后不再依赖中文显示名；

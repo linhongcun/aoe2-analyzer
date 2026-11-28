@@ -557,7 +557,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           {nomad && <NomadRevealView card={nomad} />}
         </section>
       )}
-      <p className="note civ-reading-note">能力评分、团战位置和开局短句不作为本页推荐依据。</p>
+      <p className="note civ-reading-note">团战位置和开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。</p>
       <section className="civ-more" id="more" data-testid="civ-more">
         <p className="civ-kicker">继续使用</p>
         <h2 id="civ-more-title" tabIndex={-1}>

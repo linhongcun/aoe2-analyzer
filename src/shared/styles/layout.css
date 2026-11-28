@@ -251,13 +251,16 @@ a.hcard:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   background: transparent;
   border: 0;
   border-radius: 50%;
   color: var(--c-muted);
+  cursor: pointer;
 }
 .rl-btn:hover,
 .rl-btn[aria-expanded='true'] {
@@ -290,7 +293,7 @@ a.hcard:hover {
   content: '';
   position: absolute;
   top: -6px;
-  left: 19px;
+  left: 25px;
   width: 10px;
   height: 10px;
   background: var(--c-panel);
@@ -300,6 +303,12 @@ a.hcard:hover {
 }
 .rl-pop p {
   margin: 0 0 6px;
+}
+.rl-pop a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
 }
 .rl-title {
   display: block;

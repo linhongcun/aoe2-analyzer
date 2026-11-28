@@ -1,13 +1,13 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Civ } from '../../domain/types';
-import { AXES } from '../../domain/ratings';
 import { linkify } from '../../domain/linker';
 import { useCore } from '../../data/hooks';
+import { DATA_SOURCES } from '../utils/dataInfo';
 import { Icon } from './Icon';
 
 const NUM_PART = String.raw`(?:[+＋−-]\s*)?\d+(?:\.\d+)?(?:\s*\/\s*(?:[+＋−-]\s*)?\d+(?:\.\d+)?)*`;
-const UNIT_PART = String.raw`%|个村民|人口空间|生命值|每分钟|秒|分钟|木材|食物|黄金|石料|资源|头绵羊|个模板|格范围内|格范围|射程|攻击力|护甲|格|片果树丛|片|个单位|个|HP\b`;
+const UNIT_PART = String.raw`%|个村民|名村民|人口空间|生命值|每分钟|秒|分钟|木材|食物|黄金|石料|资源|头绵羊|个模板|格范围内|格范围|射程|攻击力|护甲|格|片果树丛|片|个单位|个|项|箭|攻|甲|HP\b`;
 const NUM_UNIT_RE = new RegExp(`(${NUM_PART}(?:\\s*(?:${UNIT_PART}))?)`, 'g');
 
 /** 将文本中的符号/斜杠数值与「数字+单位」包裹 .num.nw，避免窄屏折行。 */
@@ -86,13 +86,18 @@ export function Join({ items, sep }: { items: ReactNode[]; sep: ReactNode }) {
   );
 }
 
-/** 8 轴能力雷达图（canvas）；canvas 不认 var()，颜色从设计令牌读取 */
-export function Radar({ list, id, label }: { list: Civ[]; id?: string; label?: string }) {
+export interface RadarSeries {
+  label: string;
+  values: readonly number[];
+}
+
+/** 通用正 N 边形能力雷达图（canvas，承接 Issue 1563 陆战 7 轴与 Issue 1565 海战 6 轴）；颜色从设计令牌读取。 */
+export function Radar({ axes, series, id, label }: { axes: readonly string[]; series: readonly RadarSeries[]; id?: string; label?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
     const x = cv?.getContext('2d');
-    if (!cv || !x) return;
+    if (!cv || !x || axes.length < 3) return;
     const draw = () => {
       const css = getComputedStyle(cv);
       const tok = (name: string) => css.getPropertyValue(name).trim();
@@ -101,11 +106,10 @@ export function Radar({ list, id, label }: { list: Civ[]; id?: string; label?: s
         H = cv.height,
         cx = W / 2,
         cy = H / 2,
-        R = Math.min(W, H) / 2 - 40,
-        n = AXES.length;
+        R = Math.min(W, H) / 2 - 44,
+        n = axes.length;
       const ang = (i: number) => (i / n) * 2 * Math.PI - Math.PI / 2;
       x.clearRect(0, 0, W, H);
-      x.font = '13px sans-serif';
       for (let r = 1; r <= 5; r++) {
         x.beginPath();
         for (let i = 0; i <= n; i++) {
@@ -113,27 +117,38 @@ export function Radar({ list, id, label }: { list: Civ[]; id?: string; label?: s
           x.lineTo(cx + p * Math.cos(ang(i)), cy + p * Math.sin(ang(i)));
         }
         x.strokeStyle = tok('--color-border');
+        x.lineWidth = 1;
         x.stroke();
+        x.font = '11px sans-serif';
+        x.fillStyle = tok('--color-muted');
+        x.textAlign = 'left';
+        x.fillText(String(r * 2), cx + 4, cy - (R * r) / 5 + 11);
       }
-      AXES.forEach((l, i) => {
+      x.font = '13px sans-serif';
+      axes.forEach((l, i) => {
         const a = ang(i);
         x.beginPath();
         x.moveTo(cx, cy);
         x.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a));
+        x.strokeStyle = tok('--color-border');
         x.stroke();
         x.fillStyle = tok('--color-text');
         x.textAlign = 'center';
-        x.fillText(l, cx + (R + 22) * Math.cos(a), cy + (R + 18) * Math.sin(a) + 4);
+        x.fillText(l, cx + (R + 24) * Math.cos(a), cy + (R + 20) * Math.sin(a) + 4);
       });
-      list.forEach((c, k) => {
+      series.forEach((s, k) => {
+        const color = COL[k % COL.length]!;
         x.beginPath();
-        c.s.forEach((s, i) => x.lineTo(cx + ((R * s) / 10) * Math.cos(ang(i)), cy + ((R * s) / 10) * Math.sin(ang(i))));
+        s.values.slice(0, n).forEach((val, i) => {
+          const clamped = Math.max(0, Math.min(10, val));
+          x.lineTo(cx + ((R * clamped) / 10) * Math.cos(ang(i)), cy + ((R * clamped) / 10) * Math.sin(ang(i)));
+        });
         x.closePath();
-        x.globalAlpha = 0.3;
-        x.fillStyle = COL[k]!;
+        x.globalAlpha = 0.28;
+        x.fillStyle = color;
         x.fill();
         x.globalAlpha = 1;
-        x.strokeStyle = COL[k]!;
+        x.strokeStyle = color;
         x.lineWidth = 2;
         x.stroke();
         x.lineWidth = 1;
@@ -143,12 +158,20 @@ export function Radar({ list, id, label }: { list: Civ[]; id?: string; label?: s
     const theme = new MutationObserver(draw);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => theme.disconnect();
-  }, [list]);
+  }, [axes, series]);
   return <canvas id={id} ref={ref} width={440} height={440} role={label ? 'img' : undefined} aria-label={label} />;
 }
 
-/** 团战位置适配（边位/口袋）横条 */
-export function PosBox({ list }: { list: Civ[] }) {
+/** 团战位置适配（边位/口袋）横条；compareVariant=true 仅用于 #/compare 底部视觉与语义区隔，不污染全局 .posbox。 */
+export function PosBox({
+  list,
+  compareVariant = false,
+  patch = String(DATA_SOURCES.patch?.build ?? ''),
+}: {
+  list: Civ[];
+  compareVariant?: boolean;
+  patch?: string;
+}) {
   const cl = ['var(--c-gold)', 'var(--c-blue)'];
   const row = (n: string, k: 'fl' | 'pk') => (
     <div className="prow">
@@ -166,6 +189,24 @@ export function PosBox({ list }: { list: Civ[] }) {
       </div>
     </div>
   );
+  if (compareVariant) {
+    return (
+      <section className="posbox posbox-compare" aria-labelledby="compare-pos-title">
+        <div className="posbox-compare-head">
+          <h2 id="compare-pos-title">团战位置适配（主观参考）</h2>
+          <span className="posbox-compare-badge">
+            <Icon name="info" className="ic" />
+            维护者主观参考
+          </span>
+        </div>
+        <p className="posbox-compare-sub" data-testid="compare-position-basis">
+          以下为维护者主观经验参考，独立于上方基于 DE <span className="num nw">{patch}</span> 游戏数据派生的客观能力评估；不代表胜率。
+        </p>
+        {row('边位 Flank', 'fl')}
+        {row('口袋 Pocket', 'pk')}
+      </section>
+    );
+  }
   return (
     <div className="posbox">
       <h4>

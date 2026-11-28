@@ -32,6 +32,7 @@ export const SCHEMA_CATALOG = {
       ['army_research', 'army-research'],
       ['army_cost_usage', 'army-cost-usage'],
       ['sim_research_prices', 'sim-research-prices'],
+      ['civ_evaluation', 'civ-evaluation'],
       ['construction', 'construction'],
       ['garrison', 'garrison'],
       ['garrison_general', 'garrison-general'],

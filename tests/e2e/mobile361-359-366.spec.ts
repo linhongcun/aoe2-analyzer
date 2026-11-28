@@ -133,16 +133,16 @@ test.describe('#359 科技链接虚线不再吃到时间轴留白', () => {
   });
 });
 
-test.describe('#366 评分说明不被「反馈给我们」盖住', () => {
+test.describe('#366 评估口径说明不被「数据来源与反馈」盖住', () => {
   for (const theme of ['light', 'dark'] as const)
     for (const w of NARROW)
-      test(`@${w} ${theme}：评分说明网格命中自己，「反馈给我们」仍 ≥44×44，axe target-size 0`, async ({ page }) => {
-        await go(page, '/civ/Britons', w, theme);
-        const btn = page.getByRole('button', { name: '评分说明' }).first();
+      test(`@${w} ${theme}：评估口径说明网格命中自己，「数据来源与反馈」仍 ≥44×44，axe target-size 0`, async ({ page }) => {
+        await go(page, '/compare?a=Franks&b=Britons', w, theme);
+        const btn = page.getByRole('button', { name: '评估口径说明' }).first();
         await btn.click();
-        const pop = page.getByRole('dialog', { name: '评分是怎么来的' });
+        const pop = page.getByRole('dialog', { name: '客观评估口径说明' });
         await expect(pop).toBeVisible();
-        const link = pop.getByRole('link', { name: /反馈给我们/ });
+        const link = pop.getByRole('link', { name: /数据来源与反馈/ });
         const grid = await btn.evaluate((button) => {
           const r = button.getBoundingClientRect();
           const misses: string[] = [];
@@ -160,15 +160,15 @@ test.describe('#366 评分说明不被「反馈给我们」盖住', () => {
         const z = await hitSize(link);
         expect(z.w).toBeGreaterThanOrEqual(44);
         expect(z.h).toBeGreaterThanOrEqual(44);
-        const axe = await new AxeBuilder({ page }).include('.detail-ratings-heading').withRules(['target-size']).analyze();
+        const axe = await new AxeBuilder({ page }).include('.compare-eval-head').withRules(['target-size']).analyze();
         expect(axe.violations).toEqual([]);
       });
 
-  test('@1280：浮层不盖住评分说明', async ({ page }) => {
-    await go(page, '/civ/Britons', 1280, 'light', 900);
-    await page.getByRole('button', { name: '评分说明' }).first().click();
+  test('@1280：浮层不盖住评估口径说明', async ({ page }) => {
+    await go(page, '/compare?a=Franks&b=Britons', 1280, 'light', 900);
+    await page.getByRole('button', { name: '评估口径说明' }).first().click();
     const overlap = await page.evaluate(() => {
-      const r = document.querySelector('button[aria-label="评分说明"]')!.getBoundingClientRect();
+      const r = document.querySelector('button[aria-label="评估口径说明"]')!.getBoundingClientRect();
       const lr = document.querySelector('.rl-pop a')!.getBoundingClientRect();
       return lr.left < r.right && lr.right > r.left && lr.top < r.bottom && lr.bottom > r.top;
     });

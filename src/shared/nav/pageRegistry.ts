@@ -323,11 +323,11 @@ export const PAGES: readonly PageDef[] = [
     label: '文明对比',
     en: 'Compare',
     icon: 'scale',
-    desc: '两个文明的主观参考雷达、资料对照与关键差异',
+    desc: '对照两个文明的资料差异、参考开局与基于游戏数据派生的陆战 7 维客观能力及证据明细',
     match: /^\/compare$/,
     component: 'Compare',
     metaTitle: '文明对比',
-    metaDescription: '对照两个文明的主观参考分、特色兵种、科技、团队加成与开局。分数不是胜率或精确战力。',
+    metaDescription: '对照两个文明的资料差异、特色兵种、科技、团队加成、参考开局与基于游戏数据派生的陆战 7 维客观能力及证据明细。各项指数不是胜率或精确战力。',
   },
   {
     key: 'matchup',

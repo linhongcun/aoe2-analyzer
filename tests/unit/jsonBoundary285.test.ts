@@ -6,6 +6,8 @@ import healing from '../../data/game/garrison_healing.json';
 import scouting from '../../data/content/scouting.json';
 import pageMetadata from '../../data/game/page-metadata.json';
 import teamBonuses from '../../data/game/team_bonuses.json';
+import civEvaluation from '../../data/game/civ_evaluation.json';
+import validateCivEvaluation from '../../src/content/schema/compiled/civ-evaluation.mjs';
 
 const modules = [
   '../../data/game/charge_attack.json',
@@ -30,7 +32,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');
@@ -68,5 +70,14 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('团队来源必须拒绝未登记的内部字段', async () => {
     vi.doMock('../../data/game/team_bonuses.json', () => ({ default: { ...teamBonuses, privateCsv: 'internal.csv' } }));
     await expect(import('../../src/domain/teamBonuses')).rejects.toThrow(/数据.*校验/);
+  });
+
+  it('文明能力评估预编译校验器接受当前载荷并拒绝越界分值或未登记字段', () => {
+    expect(validateCivEvaluation(civEvaluation)).toBe(true);
+    const badScore = structuredClone(civEvaluation);
+    badScore.civs.Franks!.scores[0] = 10.5;
+    expect(validateCivEvaluation(badScore)).toBe(false);
+    const extraField = { ...structuredClone(civEvaluation), leaked: true };
+    expect(validateCivEvaluation(extraField)).toBe(false);
   });
 });

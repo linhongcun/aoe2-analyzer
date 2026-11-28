@@ -474,7 +474,12 @@ export function Layout({ children }: { children: ReactNode }) {
             )}{' '}
             {FEEDBACK_NOTE} <SiteVersionInfo />
           </p>
-          {showsRatings && <p className="note">面向团战排位 · 所有评分（1-10）均为主观近似评分，仅供参考；数据可能随版本补丁变化。</p>}
+          {showsRatings && (
+            <p className="note">
+              陆战 <span className="num nw">7</span> 维能力评估由 DE <span className="num nw">{DATA_SOURCES.patch.build}</span> 游戏数据自动派生（
+              <span className="num nw">0–10</span> 模型指数，不是胜率或精确战力）；团战位置适配仍为维护者主观参考；数据随补丁更新。
+            </p>
+          )}
           <details className="footer-sources">
             <summary>资料来源与使用声明</summary>
             <SourceUsageStatement />
