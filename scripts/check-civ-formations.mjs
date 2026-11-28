@@ -6,6 +6,86 @@ import { isAgeProgressionSupplement, partitionableSupplementIndices } from '../s
 
 export const FORMATIONS_FILE = 'data/content/civ-formations.json';
 export const FORMATION_CONTRACT_FILE = 'data/reference/civ-formations-contract.json';
+
+/**
+ * Issue 1604: 与 src/domain/garrison/variants.ts 及 snapshot.ts 对齐的驻军深链禁/次要单位 ID 规则。
+ * 单源一致性由 tests/unit/civFormationsGarrisonLinks1604.test.ts 双向校验。
+ */
+export const GARRISON_LINK_UNIT_RULES = Object.freeze({
+  disabledIds: Object.freeze([286, 1260]),
+  suppressedHerdableIds: Object.freeze([1596, 1598, 1600, 1963, 2085, 2087]),
+  unconditionalSecondaryToPrimary: Object.freeze({
+    759: 41,
+    761: 555,
+    886: 755,
+    887: 757,
+    1254: 1225,
+    1255: 1227,
+    1661: 1659,
+    1786: 93,
+    1787: 358,
+    1788: 359,
+  }),
+  feudalOnlySecondaryToPrimary: Object.freeze({
+    1660: 1658,
+  }),
+});
+
+const DISABLED_GARRISON_ID_SET = new Set(GARRISON_LINK_UNIT_RULES.disabledIds);
+const SUPPRESSED_HERDABLE_ID_SET = new Set(GARRISON_LINK_UNIT_RULES.suppressedHerdableIds);
+const GARRISON_ARMY_TOKEN_RE = /^(\d+)(?::|%3[Aa])([^:,]*)(?::|%3[Aa])(e|c|d)$/;
+
+function extractHashQuery(href) {
+  if (typeof href !== 'string') return null;
+  let hash;
+  if (href.startsWith('#')) {
+    hash = href;
+  } else {
+    try {
+      hash = new URL(href).hash;
+    } catch {
+      return null;
+    }
+  }
+  const qIndex = hash.indexOf('?');
+  return qIndex >= 0 ? hash.slice(qIndex + 1) : null;
+}
+
+export function garrisonLinkProblems(href, path = '') {
+  const query = extractHashQuery(href);
+  if (query === null) return [];
+  const params = new URLSearchParams(query);
+  if (params.get('tab') !== 'garrison') return [];
+  const rawAge = params.get('age');
+  const age = rawAge !== null && /^\d+$/.test(rawAge) ? Number(rawAge) : null;
+  const problems = [];
+  for (const rawArmy of params.getAll('army')) {
+    if (rawArmy === '') continue;
+    for (const token of rawArmy.split(',')) {
+      const match = GARRISON_ARMY_TOKEN_RE.exec(token);
+      if (!match || !Number.isSafeInteger(Number(match[1])) || Number(match[1]) <= 0) {
+        problems.push({ path, message: `驻军链接 army 项格式无效：${token}` });
+        continue;
+      }
+      const unitId = Number(match[1]);
+      if (DISABLED_GARRISON_ID_SET.has(unitId)) {
+        problems.push({ path, message: `驻军链接不能使用已禁用单位 ID ${unitId}` });
+      } else if (SUPPRESSED_HERDABLE_ID_SET.has(unitId)) {
+        problems.push({ path, message: `驻军链接不能使用非代表牲畜 ID ${unitId}` });
+      } else if (Object.hasOwn(GARRISON_LINK_UNIT_RULES.unconditionalSecondaryToPrimary, unitId)) {
+        const primaryId = GARRISON_LINK_UNIT_RULES.unconditionalSecondaryToPrimary[unitId];
+        problems.push({ path, message: `驻军链接不能使用跨建筑次要变体 ID ${unitId}，请改用规范主 ID ${primaryId}` });
+      } else if (Object.hasOwn(GARRISON_LINK_UNIT_RULES.feudalOnlySecondaryToPrimary, unitId) && age !== 2) {
+        const primaryId = GARRISON_LINK_UNIT_RULES.feudalOnlySecondaryToPrimary[unitId];
+        problems.push({
+          path,
+          message: `驻军链接在非封建期（age=${rawAge ?? '未指定'}）不能使用次要变体 ID ${unitId}，请改用规范主 ID ${primaryId}`,
+        });
+      }
+    }
+  }
+  return problems;
+}
 const FIXED_SOURCE_COMMIT = '8d1adeacc7c97374ee6d95d9cabfceb793d080d3';
 const GAME_DATA_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../data/game');
 
@@ -324,6 +404,7 @@ export function formationProblems(content, contract, catalogIds = getDefaultCata
         for (const [rIdx, dep] of (link.requires ?? []).entries()) {
           validateCatalogRef(dep.kind, dep.id, `${routePath}/evidence/links/${lIdx}/requires/${rIdx}`, catalogIds, add);
         }
+        problems.push(...garrisonLinkProblems(link.href, `${routePath}/evidence/links/${lIdx}/href`));
       }
       if (
         Boolean(actualLinkRequires.length) !== Boolean(contractRoute.evidenceLinkRequires?.length) ||
