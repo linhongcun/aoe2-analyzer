@@ -445,13 +445,15 @@
   color: var(--color-good);
   font-weight: 600;
 }
-/* issue 1500：已计入的防御/战斗机制行内标签（不进 unmodeledPills），实底绿区隔于灰底「未计入：…」与虚线条件圣物标签 */
+/* issue 1500 / Issue 1494：已计入专属机制实底绿标签（不进 unmodeledPills）；gap: 0 配合 .ucr-seg-sp 消除顿号多余空隙 */
 .ucr-tag.is-modeled {
-  column-gap: 4px;
-  row-gap: 0;
+  gap: 0;
   background: var(--color-good-soft);
   color: var(--color-good);
   font-weight: 600;
+}
+.ucr-seg-sp {
+  margin-right: 3px;
 }
 .ucr-tag.is-mech {
   background: var(--color-tag);
@@ -651,6 +653,27 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   text-align: right;
+}
+.ucr-detail-mech {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.ucr-detail-mech-title {
+  margin: 0 0 2px;
+  font-weight: 700;
+}
+.ucr-detail-mech-list {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-text-2);
+}
+.ucr-detail-mech-list li + li {
+  margin-top: 2px;
 }
 .ucr-dl-sim {
   width: 100%;

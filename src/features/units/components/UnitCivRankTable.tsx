@@ -17,6 +17,7 @@ import {
 import { CivIcon } from '../../../shared/ui/art';
 import { CivRankMechTag } from '../../../shared/ui/CivRankMechTag';
 import { Icon } from '../../../shared/ui/Icon';
+import { CivRankIgnoreArmorTag, CivRankModeledTag, formatBdrDetail, UnitCivRankDetailMech } from './UnitCivRankModeled';
 
 interface UnitCivRankTableProps {
   data: UnitCivRankResult;
@@ -63,19 +64,18 @@ function CivTags({ row }: { row: UnitCivRankRow }) {
           </span>
         </span>
       )}
-      {row.ignoreArmorTech && <CivRankMechTag text={`无视护甲 · ${row.ignoreArmorTech}（已计入）`} />}
+      {row.ignoreArmorTech && <CivRankIgnoreArmorTag techZh={row.ignoreArmorTech} />}
       {row.bonusDamageReduction !== undefined && row.bonusDamageReduction > 0 && (
-        <span
-          className="ucr-tag is-modeled"
-          data-t="ucr-bdr-tag"
-          title={`文明常驻：受到的额外伤害 ${formatBdrSigned(row.bonusDamageReduction)}，已计入科技模拟器与单位 PK`}
-        >
-          <span className="nw">额外伤害减免</span>{' '}
+        <span className="ucr-tag is-modeled" data-t="ucr-bdr-tag" title={formatBdrDetail(row.bonusDamageReduction)}>
+          <span className="nw ucr-seg-sp">额外伤害减免</span>{' '}
           <span className="nw">
             <span className="num">{formatBdrSigned(row.bonusDamageReduction)}</span>（已计入）
           </span>
         </span>
       )}
+      {row.modeledMechs?.map((mech) => (
+        <CivRankModeledTag key={mech.key} mech={mech} />
+      ))}
       {row.unmodeledPills.map((pill) => (
         <CivRankMechTag key={pill} text={`未计入：${pill}`} />
       ))}
@@ -265,6 +265,7 @@ export function UnitCivRankTable({
                               </div>
                             ))}
                           </dl>
+                          <UnitCivRankDetailMech row={row} />
                           <Link className="ud-btn ucr-dl-sim" to={simHref} onClick={handleSimLinkClick}>
                             <Icon name="flask-conical" />
                             <span>在模拟器打开{ageLabel}满科技</span>

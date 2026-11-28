@@ -156,6 +156,8 @@ const extraOk = (civ: string, t: Tech, u: Unit, age: number) => (CIV_TECH_EXTRAS
 export interface SimStep {
   source: string;
   techId?: number;
+  /** 本步实际施加的效果列表（供上层区分 mul/add，避免由数值比值反推；Issue 1494）。 */
+  effects?: readonly Effect[];
   before: StatSet;
   after: StatSet;
 }
@@ -175,7 +177,7 @@ export function simulate(
     if (!list.length) return;
     const before = trace ? { ...S, bonus: { ...S.bonus }, armc: { ...S.armc } } : null;
     applyEffects(S, list);
-    if (trace && before) trace({ source, techId, before, after: { ...S, bonus: { ...S.bonus }, armc: { ...S.armc } } });
+    if (trace && before) trace({ source, techId, effects: list, before, after: { ...S, bonus: { ...S.bonus }, armc: { ...S.armc } } });
   };
   const maxAge = Math.floor(age);
   // issue 1517（方案 B1）：按年代序逐时代先施加无前置时代自动升级，再施加同代常驻文明加成

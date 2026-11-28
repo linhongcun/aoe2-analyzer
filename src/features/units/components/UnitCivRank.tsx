@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ARMC_CLASS_NOTE } from '../../../domain/affects';
 import { trainingUnitAge } from '../../../domain/availabilityAge';
 import { AGE_ZH } from '../../../domain/ratings';
 import { makeSimContext } from '../../../domain/simulator';
@@ -32,7 +33,7 @@ import {
 import { useNarrowTable } from '../../../shared/hooks/useNarrowTable';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
-import { SearchInput } from '../../../shared/ui/widgets';
+import { NumWrappedText, SearchInput } from '../../../shared/ui/widgets';
 import { UnitCivRankRelicNotes, UnitCivRankTable } from './UnitCivRankTable';
 import { UnitCivRankChampions, UnitCivRankEmpty, UnitCivRankPkBar, UnitCivRankTechFilter, type UnitCivRankAgeNotice } from './UnitCivRankTechFilter';
 import '../../../shared/styles/civ-rank.css';
@@ -463,6 +464,17 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
             {data.hasBonusDamageReduction && (
               <li data-t="ucr-bdr-note">
                 「额外伤害减免」：文明常驻减免非基础克制伤害，已计入科技模拟器与单位 PK，不改变上表 <span className="num nw">11</span> 列基础面板与排序。
+              </li>
+            )}
+            {data.hasModeledMech && (
+              <li data-t="ucr-modeled-note">
+                绿色实底标签（专属护甲类修正、克制伤害加成、无视护甲等）：已计入科技模拟器与单位 PK
+                结算，不改变上表基础数值列与排序；灰色「未计入：…」代表尚未纳入模拟。
+              </li>
+            )}
+            {data.hasMountedReduction && (
+              <li data-t="ucr-armc-note">
+                <NumWrappedText text={ARMC_CLASS_NOTE} />
               </li>
             )}
             {data.hasRelicBonus && <UnitCivRankRelicNotes rows={data.rows} />}
