@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createSchemaCompiler, SCHEMA_ID_BASE } from './content-schema.mjs';
+import { createSchemaCompiler, SCHEMA_ID_BASE } from './schema-compiler.mjs';
 
 // Explicit caller for sources, snapshots, migration maps and audit reports.
 // The normal content scanner deliberately only visits data/content + data/game.

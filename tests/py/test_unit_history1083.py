@@ -61,7 +61,7 @@ class UnitHistoryTests(unittest.TestCase):
             root = Path(directory)
             for name in ['data/sources/civ_history', 'data/sources/unit_history', 'data/sources/building_history', 'data/game/patches']:
                 shutil.copytree(ROOT / name, root / name)
-            for name in [*[f'data/game/{n}.json' for n in ['civs', 'units', 'buildings', 'techs']], 'data/schemas/common.defs.json', 'data/schemas/content-civ-updates.json', 'scripts/civ_history_build.py', 'scripts/unit_history.py', 'scripts/civ_history_validate.mjs', 'scripts/content-schema.mjs', 'scripts/content-schema-catalog.mjs', 'scripts/content-baseline.mjs', 'src/content/schema/policy.mjs']:
+            for name in [*[f'data/game/{n}.json' for n in ['civs', 'units', 'buildings', 'techs']], 'data/schemas/common.defs.json', 'data/schemas/content-civ-updates.json', 'scripts/civ_history_build.py', 'scripts/unit_history.py', 'scripts/civ_history_validate.mjs', 'scripts/schema-compiler.mjs', 'src/content/schema/policy.mjs']:
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / name, root / name)
             shutil.copytree(ROOT / 'data/sources/tech_history', root / 'data/sources/tech_history')

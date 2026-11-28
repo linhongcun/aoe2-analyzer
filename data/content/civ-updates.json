@@ -142351,7 +142351,7 @@
   ],
   "units": {
     "catalogSize": 248,
-    "directorySha256": "f580e0e0e67c6728e3d44cf3dd68b79a330c5444f15351fde62ae31d122c896d",
+    "directorySha256": "2e118e201d0874e03820198db2247389ae028f7acc6c68f636a61e33588f68bc",
     "coverageNote": "部分收录；仅定点检查钦察单位页，其余独立单位来源页未检查。已有文明章节与旧档案仍可查询。没有收录不代表从未改动，处理完成不等于事实核验。",
     "rows": [
       {
@@ -153535,7 +153535,7 @@
   },
   "buildings": {
     "catalogSize": 38,
-    "directorySha256": "9b6b290d946512cdd421c8f7c616d601930d3f3c0bb46eb37087c8e08697e902",
+    "directorySha256": "695d4e41ce332f5745a731be95ce586d515bcf934690cb77348ce80edad436a6",
     "coverageNote": "部分收录；仅城镇中心与瞭望箭塔两个独立章节已逐条处置，其余页只在固定建筑索引定位、尚未检查。文明关联证据与独立来源分列；未收录不等于从未改动，处理完成不等于事实已核验。",
     "rows": [
       {
@@ -155564,7 +155564,7 @@
   },
   "techs": {
     "catalogSize": 199,
-    "directorySha256": "9d7fed55d795e3cf33a6f9015f5984f368954f1450dc81fbd147c23517b33cee",
+    "directorySha256": "e021de4e7c1c6a2346fb9a6085a82b8ea228dd5c8e9b867db1b225fdb383f548",
     "coverageNote": "科技历史仅含已登记的共享证据和旧档案；独立科技来源均未检查。当前目录用于身份导航，不作历史数值；未收录不代表从未改动，社区原文处理不表示事实核验。",
     "rows": [
       {
