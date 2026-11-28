@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -49,23 +49,36 @@ export function splitBrowserSubjects(files) {
 }
 
 function exactSuite(file, root) {
-  return file.endsWith('.spec.ts') && existsSync(file) && statSync(file).isFile() && realpathSync(file) === file &&
-    file.startsWith(root + sep) && !file.slice(root.length + 1).includes(sep);
+  try {
+    return (
+      file.endsWith('.spec.ts') &&
+      existsSync(file) &&
+      lstatSync(file).isFile() &&
+      realpathSync(file) === file &&
+      file.startsWith(root + sep) &&
+      !file.slice(root.length + 1).includes(sep)
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Mirror Playwright's public test-list file/project/title format; unknown input stays conservative. */
 function testListSuites(path, root) {
   try {
-    const lines = readFileSync(path, 'utf8').split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+    const lines = readFileSync(path, 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
     if (!lines.length) return null;
     const files = [];
     for (const line of lines) {
-      const tokens = line.split(line.includes('›') ? '›' : '>').map(token => token.trim());
+      const tokens = line.split(line.includes('›') ? '›' : '>').map((token) => token.trim());
       if (tokens[0].startsWith('[')) {
         if (!tokens[0].endsWith(']')) return null;
         tokens.shift();
       }
-      if (!tokens.length || tokens.some(token => !token)) return null;
+      if (!tokens.length || tokens.some((token) => !token)) return null;
       // Playwright accepts optional :line[:column] after the rootDir-relative file.
       const fileName = tokens[0].replace(/:(\d+):?(\d+)?$/, '');
       if (!/^[A-Za-z0-9_.-]+\.spec\.ts$/.test(fileName)) return null;
@@ -100,7 +113,20 @@ export function needsHistoricalServer(args = process.argv.slice(2), directory = 
   ]);
   const switches = new Set(['--headed', '--debug', '--list', '--forbid-only', '--quiet', '--pass-with-no-tests', '--fail-on-flaky-tests']);
   const values = args[0] === 'test' ? args.slice(1) : args;
-  const root = resolve(directory, 'tests/e2e');
+  let resolvedDir;
+  let realDir;
+  let root;
+  try {
+    resolvedDir = resolve(directory);
+    realDir = realpathSync(resolvedDir);
+    const expectedRoot = resolve(realDir, 'tests/e2e');
+    root = realpathSync(expectedRoot);
+    if (root !== expectedRoot || !lstatSync(root).isDirectory()) return true;
+  } catch {
+    return true;
+  }
+  const dirPrefix = resolvedDir.endsWith(sep) ? resolvedDir : resolvedDir + sep;
+  const realPrefix = realDir.endsWith(sep) ? realDir : realDir + sep;
   for (let index = 0; index < values.length; index++) {
     const value = values[index];
     if (value.startsWith('-')) {
@@ -110,14 +136,15 @@ export function needsHistoricalServer(args = process.argv.slice(2), directory = 
       const argument = inline ?? values[++index];
       if (!argument || argument.startsWith('-')) return true;
       if (option === '--test-list' || option === '--test-list-invert') {
-        const files = testListSuites(resolve(directory, argument), root);
+        const files = testListSuites(resolve(realDir, argument), root);
         if (!files) return true;
         // Inversion alone cannot prove that no historical test remains selected.
         if (option === '--test-list') listed.push(...files);
       }
       continue;
     }
-    const file = resolve(directory, value);
+    const resolved = resolve(realDir, value);
+    const file = resolvedDir !== realDir && resolved.startsWith(dirPrefix) ? realPrefix + resolved.slice(dirPrefix.length) : resolved;
     if (!exactSuite(file, root)) return true;
     selectors.push(file);
   }

@@ -59,6 +59,7 @@ function readMemory(entry: HistoryEntry | null, civ: string): FormationReading |
 }
 
 export function readFormationReturn(civ: string, previous: NavigationEntry | undefined) {
+  if (typeof window === 'undefined') return undefined;
   const memory = readMemory(window.history.state, civ);
   return memory && previous?.formationReturn === memory.token && previous.idx === memory.idx + 1 ? memory : undefined;
 }
