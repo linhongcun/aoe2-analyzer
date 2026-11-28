@@ -66,9 +66,10 @@ export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNaviga
       rt.civ ??
       ((session.lastCiv && u.civs.includes(session.lastCiv) && session.lastCiv) || (session.lastSim?.uid === u.id ? session.lastSim.civ : '') || u.civs[0]!);
     if (!u.civs.includes(civ)) civ = u.civs[0]!;
-    const minAge = (Object.hasOwn(EARLY_UNIT_AGES, civ) ? EARLY_UNIT_AGES[civ]?.[u.id] : undefined) ?? u.age;
+    const ownerId = u.formOrigin?.ownerId ?? u.id;
+    const minAge = (Object.hasOwn(EARLY_UNIT_AGES, civ) ? EARLY_UNIT_AGES[civ]?.[ownerId] : undefined) ?? u.age;
     const age = Math.max(minAge, Math.min(4, rt.age || 4));
-    const costTechs = applicableSimCostTechs(ctx, u, civ);
+    const costTechs = u.formOrigin ? [] : applicableSimCostTechs(ctx, u, civ);
     const costTechIds = new Set(costTechs.map((item) => item.tech.id));
     const avail = mergeSimCostTechs(simTechs(ctx, u, civ), costTechs);
     const ok = new Set(avail.filter((x) => (x.ef || costTechIds.has(x.t.id)) && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id));

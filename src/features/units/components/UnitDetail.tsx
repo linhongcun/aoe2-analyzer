@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { Link, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom';
-import { civByEn, civs } from '../../../data';
+import { civByEn } from '../../../data';
 import { entityCivLink } from '../../../domain/civRoute';
 import { civNote, dupPeers } from '../../../domain/dupNames';
 import { baseUnit } from '../../../domain/family';
@@ -12,13 +12,12 @@ import { AGE_ZH } from '../../../domain/ratings';
 import { stripQueryRelics } from '../../../domain/relicParams';
 import { unitRelatedTechs } from '../../../domain/relatedTechs';
 import { civStatus, makeSimContext, parseUnitPath, routeWithQueryCiv } from '../../../domain/simulator';
-import type { Trees, Unit } from '../../../domain/types';
-import { uniqueCivs, upgradeLine } from '../../../domain/units';
+import { upgradeLine } from '../../../domain/units';
 import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountView, replaceUnitCiv } from '../../../domain/unitDetailView';
 import { supportsUnitCivRank } from '../../../domain/unitCivRank';
 import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
 import { trainingSites } from '../../../domain/unitTrainingSites';
-import { AgeImg, CivChip, CostView, DlcBadge, UnitIcon } from '../../../shared/ui/art';
+import { AgeImg, DlcBadge, UnitIcon } from '../../../shared/ui/art';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
@@ -29,7 +28,6 @@ import { Breadcrumbs } from '../../../shared/ui/layout';
 import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
 import { EntityHistoryInline } from '../../../shared/ui/EntityHistoryInline';
 import { useEntityHistory } from '../../../shared/ui/useEntityHistory';
-import Simulator from '../../../shared/ui/sim/Simulator';
 import { Loading } from '../../../shared/ui/widgets';
 import { unitDisplayAge } from '../displayAge';
 import { unitSiegeHref } from '../siegeEntry';
@@ -43,19 +41,19 @@ import { SplashMechanics } from './SplashMechanics';
 import { TrebuchetStates } from './TrebuchetStates';
 import UnitList from './UnitList';
 import { VillagerGather } from './VillagerGather';
-import UnitGarrison from './UnitGarrison';
 import { UnitCharge } from './UnitCharge';
 import { UnitTransportCapacity } from './UnitTransportCapacity';
-import { BuildingTag, CatalogCostColumn, CatalogStats, GatherLine, RelatedTechs } from './unitDetailParts';
+import { BuildingTag, CatalogCostColumn, CatalogStats, GatherLine } from './unitDetailParts';
 import { ReverseCounters } from './ReverseCounters';
 import { projectUnitForDetail, useUnitDetailResources } from '../unitDetailSafety';
 import { readReverseCounterSession, reverseCounterSessionKey } from '../reverseCounterSession';
 import { advanceUnitSimReturnState, createUnitSimReturnState, readUnitSimReturnSource, sameUnitSimLocation } from '../unitSimReturnProvenance';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
-import { UpgradeLine } from './UpgradeLine';
-import { UnitTrainingConditions } from './UnitTrainingConditions';
-import { FormAccess, FormBar, FormDifference, FormRelatedTechLink } from './UnitForms';
-import { AvailableCivsHeader, UnitCivRank } from './UnitCivRank';
+import { FormAccess, FormBar, FormDifference } from './UnitForms';
+import { UnitCivRank } from './UnitCivRank';
+import { UnitObtainSection } from './UnitObtainSection';
+import { UnitRelatedSection } from './UnitRelatedSection';
+import { UnitSimSection } from './UnitSimSection';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
 import './unit-detail.css';
 import './unit-detail-1283.css';
@@ -138,6 +136,12 @@ export default function UnitDetail() {
   const elite = core.fam.eliteOf[base.id];
   const isE = owner.id !== base.id;
   const formHref = (id: number) => entityCivLink('unit', id, (pathToken ? pathCiv : queryCiv)?.en);
+  const formTierHref = (id: number) => {
+    const target = formHref(id);
+    if (!workspace) return target;
+    const [pathname, query] = target.split('?');
+    return pathname + withUnitTab(query ? `?${query}` : '', 'sim');
+  };
   const relation = owner.form ? { owner, form: owner.form, alternate: !!alternate, elite: isE, href: formHref, otherTier: (isE ? base : elite)?.form } : null;
   const showUpgrade = elite && (!alternate || alternate.kind === 'weapon');
   const typeLabel = unitTypeLabel(u.type);
@@ -149,7 +153,7 @@ export default function UnitDetail() {
   const avail = status ? (id: number) => status['u' + id] === 1 : undefined;
   const line = trees && !alternate ? upgradeLine(u, core.units, core.unitById, avail) : [];
   const notes = trees && !alternate ? upgradeNotes(line, core.units, avail) : [];
-  const rel = !alternate && trees ? unitRelatedTechs(makeSimContext(core.techs, trees), u, context?.en) : null;
+  const rel = trees ? unitRelatedTechs(makeSimContext(core.techs, trees), u, context?.en) : null;
   const peers = alternate ? [] : dupPeers(base, core.units);
   const conf =
     alternate || peers.length
@@ -175,7 +179,8 @@ export default function UnitDetail() {
   const trainingBuildingLabel = extraBuildings.length ? [baseBuildingLabel, ...extraBuildings].join('、') : baseBuildingLabel;
   const siegeHref = unitSiegeHref(u, core.buildingById[82]);
   const showEngine = workspace && (!context || canTrain) && !invalidCombatProjection;
-  const simulatorRoute = routeWithQueryCiv(rt, context && canTrain ? context.en : undefined, u.civs);
+  const simQueryCiv = alternate ? (queryCiv && u.civs.includes(queryCiv.en) ? queryCiv.en : undefined) : context && canTrain ? context.en : undefined;
+  const simulatorRoute = routeWithQueryCiv(rt, simQueryCiv, u.civs);
   const simNavigationAdapter: SimNavigationAdapter = ({ current, next, civ, maxRelics }) => {
     const historyKey = (window.history.state as { key?: unknown } | null)?.key;
     if (typeof historyKey === 'string' && historyKey !== loc.key) return { kind: 'ignore' };
@@ -200,20 +205,6 @@ export default function UnitDetail() {
     const source = readUnitSimReturnSource(loc.state, current, u.id, u.civs, context?.en);
     if (source) navigator.push(source, null);
     else nav({ pathname: loc.pathname, search: stripQueryRelics(withUnitTab(loc.search, 'ov')) });
-  };
-  const forkCivs = (id: number) => {
-    if (!trees) return '';
-    const target = core.unitById[id];
-    if (!target) return '';
-    const names = uniqueCivs(target, trees).map((en) => civByEn(en)?.zh ?? en);
-    if (!names.length || names.length > 4) return '';
-    return `（${names.join('、')}）`;
-  };
-  const nodeCiv = (x: Unit, tree: Trees) => {
-    if (x.type !== 'UniqueUnit') return null;
-    const names = uniqueCivs(x, tree).map((en) => civByEn(en)?.zh ?? en);
-    if (!names.length || names.length > 3) return null;
-    return <span className="ud-node-meta">{names.join('、')}</span>;
   };
   const cz = (en: string) => civByEn(en)?.zh;
   const showEliteResearch = !!(elite?.up && (u.id === elite.id || u.id === base.id));
@@ -281,7 +272,7 @@ export default function UnitDetail() {
                 role="radio"
                 aria-checked={!isE}
                 className={isE ? undefined : 'on'}
-                to={alternate && base.form ? formHref(base.form.id) : swap(base.id)}
+                to={alternate && base.form ? formTierHref(base.form.id) : swap(base.id)}
                 replace
               >
                 普通
@@ -290,7 +281,7 @@ export default function UnitDetail() {
                 role="radio"
                 aria-checked={isE}
                 className={isE ? 'on' : undefined}
-                to={alternate && elite.form ? formHref(elite.form.id) : swap(elite.id)}
+                to={alternate && elite.form ? formTierHref(elite.form.id) : swap(elite.id)}
                 replace
               >
                 精锐
@@ -306,7 +297,7 @@ export default function UnitDetail() {
       <nav className="ud-jump" aria-label="本页章节">
         {JUMPS.filter(
           ([id]) =>
-            (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison' && id !== 'unit-sim')) &&
+            (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
             (id !== 'unit-garrison' || !workspace) &&
             (id !== 'unit-civ-rank' || showCivRank) &&
             (id !== 'unit-history' || !entityHistory.empty),
@@ -329,11 +320,9 @@ export default function UnitDetail() {
         <p className="ud-kicker">
           目录基础值，未计文明加成与科技。
           {alternate &&
-            (alternate.kind === 'weapon'
-              ? '训练与文明模拟请回到原单位。'
-              : alternate.kind === 'barrage'
-                ? '本形态不进单位 PK 或科技模拟器。'
-                : '下马后不可单独升级，档位由骑乘单位是否升级精锐决定。')}
+            (alternate.kind === 'dismount'
+              ? '有效攻防与科技模拟见下方「科技模拟器」；下马后不可单独升级，训练建筑与造价归属骑乘原单位。'
+              : '有效攻防与科技模拟见下方「科技模拟器」；训练建筑与造价归属原单位。')}
         </p>
         {context && !canTrain && (
           <p className="ud-kicker" data-t="cannot-train">
@@ -364,81 +353,25 @@ export default function UnitDetail() {
       {u.id === 331 && <p className="ud-kicker">目录护甲、准确度和移动是打包记录；攻击、射程和攻击间隔是展开记录。科技模拟器不切换这两态。</p>}
 
       {!alternate && (
-        <section className="ud-section" id="unit-obtain" aria-label="如何获得与升级">
-          <h2>如何获得与升级</h2>
-          <p className="ud-obtain">
-            {trainingBuilding}
-            <span className="num nw">
-              <Icon name="clock" />
-              {u.tt}秒
-            </span>
-          </p>
-          <UnitTrainingConditions training={training} core={core} unit={u} civ={context?.en} />
-          {showPrior && u.up && (
-            <p>
-              从上一级升级为{u.zh}：<CostView c={u.up[0]} />{' '}
-              <span className="num nw">
-                <Icon name="clock" />
-                {u.up[1]}秒
-              </span>
-            </p>
-          )}
-          {showEliteResearch && elite?.up && (
-            <p id="ediff">
-              精锐升级研究：
-              <CostView c={elite.up[0]} />{' '}
-              <span className="num nw">
-                <Icon name="clock" />
-                {elite.up[1]}秒
-              </span>
-            </p>
-          )}
-          {trees ? (
-            <UpgradeLine>
-              {line.map((x, index) => (
-                <span key={x.id} className="ud-line-step">
-                  {index > 0 && <Icon name="chevron-right" className="ic ud-line-connector" />}
-                  {x.id === u.id ? (
-                    <span className="ud-node is-current" aria-current="true">
-                      <UnitIcon u={x} />
-                      <span>
-                        <span className="ud-node-name">{x.zh}</span>
-                        {nodeCiv(x, trees)}
-                      </span>
-                    </span>
-                  ) : (
-                    <Link className="ud-node" to={entityCivLink('unit', x.id, site?.civ)}>
-                      <UnitIcon u={x} />
-                      <span>
-                        <span className="ud-node-name">{x.zh}</span>
-                        {nodeCiv(x, trees)}
-                      </span>
-                    </Link>
-                  )}
-                </span>
-              ))}
-            </UpgradeLine>
-          ) : (
-            treeWaiting
-          )}
-          {notes.map((note) => (
-            <p key={note.id} className="ud-kicker" data-t="upgrade-note">
-              {note.kind === 'fork' ? `另有独特升级：${note.zh}${forkCivs(note.id)}` : `该文明没有${note.zh}这一升级形态`}
-            </p>
-          ))}
-        </section>
-      )}
-
-      {!alternate && !workspace && (
-        <UnitGarrison
+        <UnitObtainSection
+          u={u}
           core={core}
           trees={trees}
-          unitId={u.id}
-          civ={context?.en ?? ''}
-          onSelectCiv={setCiv}
-          error={resources.treesError}
-          pending={resources.treesPending}
-          retry={resources.retryTrees}
+          context={context}
+          training={training}
+          trainingBuilding={trainingBuilding}
+          showPrior={showPrior}
+          showEliteResearch={showEliteResearch}
+          elite={elite}
+          line={line}
+          notes={notes}
+          siteCiv={site?.civ}
+          treeWaiting={treeWaiting}
+          workspace={workspace}
+          setCiv={setCiv}
+          treesError={resources.treesError}
+          treesPending={resources.treesPending}
+          retryTrees={resources.retryTrees}
         />
       )}
 
@@ -473,87 +406,32 @@ export default function UnitDetail() {
       {insights.length > 0 && <InsightSlot items={insights} />}
       {!alternate && <GatherLine u={u} cost={gatherCost} age={rt.age} civ={canTrain && context ? context.en : ''} />}
 
-      <section className="ud-section" id="unit-related" aria-label="相关">
-        <h2>相关</h2>
-        {(peers.length > 0 || conf.length > 0) && (
-          <div data-t="rel-first">
-            {peers.map((p) => (
-              <Link key={p.id} className="ud-rel" to={`/unit/${p.id}`} data-t="dup-link">
-                <Icon name="copy" />
-                <span>
-                  同名单位：{p.zh}
-                  <span className="civnote">{civNote(p, cz)}</span>
-                </span>
-              </Link>
-            ))}
-            {conf.map(({ u: other, reason }) => (
-              <Link key={other!.id} className="ud-rel" to={`/unit/${other!.id}`} data-t="conf-link">
-                <Icon name="info" />
-                <span>
-                  别和 {other!.zh} 混淆
-                  {reason && <span className="ud-kicker">{reason}</span>}
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-        <h3>相关科技</h3>
-        {alternate ? <FormRelatedTechLink ownerHref={formHref(owner.id)} /> : rel ? <RelatedTechs items={rel} civ={context?.en} /> : treeWaiting}
-        <AvailableCivsHeader count={u.civs.length} total={civs.length} showRankLink={showCivRank} />
-        <div className="ud-civs">
-          {u.civs.map((name) => {
-            const c = civByEn(name);
-            return c ? <CivChip key={c.en} c={c} /> : <span key={name}>{name}</span>;
-          })}
-        </div>
-      </section>
+      <UnitRelatedSection
+        u={u}
+        alternate={alternate}
+        peers={peers}
+        conf={conf}
+        rel={rel}
+        contextCiv={context?.en}
+        showCivRank={showCivRank}
+        treeWaiting={treeWaiting}
+        cz={cz}
+      />
 
       {showCivRank && <UnitCivRank key={u.id} unit={u} core={core} trees={trees} treeWaiting={treeWaiting} onRankQuerySync={markRankQuerySync} />}
 
-      {alternate ? (
-        workspace && (
-          <section className="ud-section" id="unit-sim">
-            <h2>科技模拟器</h2>
-            <p>当前形态仅用于查阅目录基础属性，不开放科技模拟器。请返回原单位使用模拟器与单位 PK。</p>
-            <Link className="ud-btn" to={formHref(owner.id)}>
-              回到原单位
-            </Link>
-          </section>
-        )
-      ) : (
-        <section className="ud-section" id="unit-sim" aria-label="科技模拟器">
-          <div className="ud-sim-entry">
-            <div>
-              <h2>科技模拟器</h2>
-              <p>
-                这里给出当前设置下的近似模拟值。已建模科技与部分文明加成计入；独特科技与未建模效果可能只显示文本、不计入。累计研究费用汇总在工作区里，不是训练价。
-              </p>
-            </div>
-            {workspace ? (
-              <button type="button" className="ud-btn" onClick={closeSim}>
-                返回概览
-              </button>
-            ) : (
-              <button type="button" className="ud-btn" onClick={openSim}>
-                打开科技模拟器 <Icon name="arrow-right" />
-              </button>
-            )}
-          </div>
-          {workspace && (
-            <div className="ud-workspace" data-t="workspace-open">
-              {showEngine ? (
-                <Simulator key={u.id} u={u} route={simulatorRoute} navigationAdapter={simNavigationAdapter} />
-              ) : invalidCombatProjection ? (
-                <p role="alert" data-t="workspace-invalid-target">
-                  本单位攻击或护甲类别资料异常，已停用模拟器；不会用清理后的零值代替原始数据。
-                </p>
-              ) : (
-                <p>该文明无法训练本单位，因此不给出该文明的近似模拟值。</p>
-              )}
-            </div>
-          )}
-        </section>
-      )}
+      <UnitSimSection
+        u={u}
+        owner={owner}
+        alternate={alternate}
+        workspace={workspace}
+        showEngine={showEngine}
+        invalidCombatProjection={invalidCombatProjection}
+        simulatorRoute={simulatorRoute}
+        simNavigationAdapter={simNavigationAdapter}
+        openSim={openSim}
+        closeSim={closeSim}
+      />
 
       {!alternate && (siegeHref || (me && opp)) && (
         <nav className="ud-tools" aria-label="本页相关工具">

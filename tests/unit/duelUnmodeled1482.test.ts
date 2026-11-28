@@ -78,10 +78,12 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       expect(codeOnly, `${f} must not hardcode target tech IDs`).not.toMatch(/\b(?:884|909|997|1006|1474)\b/);
     }
 
-    // 1) 精确导出数据检查
+    // 1) 精确导出数据检查（Issue 1456：effects.json 含子形态 1252/1253 共 83，248 目录切片仍 81）
+    const catalogIds = new Set(CORE.units.map((u) => u.id));
     const lam118 = [...new Set((DAT.techs['Lamellar Armor']?.eco ?? []).filter((e) => e.a === 118).flatMap((e) => e.t ?? []))].sort((a, b) => a - b);
-    expect(lam118).toHaveLength(81);
-    expect(ARMY_RESEARCH.nodes['1006']!.combatUnits).toEqual(lam118);
+    expect(lam118).toHaveLength(83);
+    expect(lam118.filter((id) => catalogIds.has(id))).toEqual(ARMY_RESEARCH.nodes['1006']!.combatUnits);
+    expect(lam118.filter((id) => !catalogIds.has(id))).toEqual([1252, 1253]);
 
     const com62 = [...new Set((DAT.techs.Comitatenses?.eco ?? []).filter((e) => e.a === 62).flatMap((e) => e.t ?? []))].sort((a, b) => a - b);
     expect(com62).toEqual(EXPECTED_884_UNITS);

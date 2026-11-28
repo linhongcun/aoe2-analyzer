@@ -3,32 +3,27 @@ import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { formatMixedBallisticsScope } from '../../../domain/ballistics';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
-import { fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import { civRelicBonus } from '../../../domain/effects';
-import { formatHp } from '../../../domain/hpFormat';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { toggleTech } from '../../../domain/prereq';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
-import { civBonusNotes, type SimContext } from '../../../domain/simulator';
-import { batchesForQty, unitTrainCount } from '../../../domain/trainBatch';
+import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
 import { Icon } from '../../../shared/ui/Icon';
-import { PairHintLine } from '../../../shared/ui/PairTrainingHint';
 import { RelicCountSelector } from '../../../shared/ui/RelicCountSelector';
-import { NumWrappedText } from '../../../shared/ui/widgets';
 import { resolveSideArtCiv } from '../../../shared/utils/civBackgrounds';
 import { filterMixedTeamOnCivChange, mixedSideRelicMatchedUnits, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
+import { MixedRowCard } from './MixedRowCard';
 import { MixedTrainingAction } from './MixedTrainingAction';
-import { computeMixedTeamState, formatMixedRowTeamEffects, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
+import { computeMixedTeamState, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
 import { RangedModeToggle } from './RangedModeToggle';
-import { UnitPicker } from '../../../shared/ui/UnitPicker';
 import '../unmodeled-notes.css';
 
 export function MixedSideEditor({
@@ -292,201 +287,33 @@ export function MixedSideEditor({
       <p className="note mix-queue-note">从上到下依次受击。最前一行清空后，下一行顶上。</p>
       <div id={`${prefix}-rows`} tabIndex={-1}>
         {fieldErrors('rows')}
-        {input.rows.map((row, i) => {
-          const state = view.rows[i],
-            u = state?.unit,
-            r = state?.resolved;
-          const numericIds = new Set(r?.avail.filter((o) => o.ef).map((o) => o.t.id));
-          return (
-            <div className="mix-row" key={i} data-testid={`${prefix}-row-${i}`}>
-              <div className="mix-row-head">
-                <strong>
-                  受击优先级 <span className="num nw">{i + 1}</span>
-                </strong>
-                <div className="mix-row-actions">
-                  <button type="button" id={`${prefix}-up-${i}`} disabled={i === 0} aria-label={`${label}第 ${i + 1} 行上移`} onClick={() => move(i, -1)}>
-                    <Icon name="arrow-up" />
-                  </button>
-                  <button
-                    type="button"
-                    id={`${prefix}-down-${i}`}
-                    disabled={i === input.rows.length - 1}
-                    aria-label={`${label}第 ${i + 1} 行下移`}
-                    onClick={() => move(i, 1)}
-                  >
-                    <Icon name="arrow-down" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`删除${label}第 ${i + 1} 行`}
-                    onClick={() => {
-                      emitChange({ ...input, rows: input.rows.filter((_, n) => n !== i) }, `${label}已删除第 ${i + 1} 行`);
-                      focus(input.rows.length > 1 ? `${prefix}-unit-${Math.min(i, input.rows.length - 2)}` : `${prefix}-add`);
-                    }}
-                  >
-                    删除
-                  </button>
-                </div>
-              </div>
-              <div className="mix-row-inputs">
-                <div className="mix-unit-control">
-                  <UnitPicker
-                    id={`${prefix}-unit-${i}`}
-                    label={`${label}第 ${i + 1} 行单位`}
-                    value={u}
-                    civ={input.civ}
-                    unavailableGroupTitle={civByEn(input.civ) ? `${civByEn(input.civ)!.zh}不可用（选择后需修改本方文明）` : undefined}
-                    list={units}
-                    formatLabel={formatUnitLabel}
-                    invalid={!!errors(`unit-${i}`).length}
-                    describedBy={errors(`unit-${i}`).length ? `${prefix}-unit-${i}-error` : `${prefix}-identity-${i}`}
-                    onChange={(unit) => {
-                      const tc = unitTrainCount(unit);
-                      changeRow(i, tc > 1 && (row.qty === '' || row.qty === '1') ? { uid: String(unit.id), qty: String(tc) } : { uid: String(unit.id) });
-                    }}
-                  />
-                </div>
-                <label className="mix-qty" htmlFor={`${prefix}-qty-${i}`}>
-                  数量
-                  <input
-                    id={`${prefix}-qty-${i}`}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={row.qty}
-                    className="num"
-                    aria-label={`${label}第 ${i + 1} 行数量`}
-                    aria-invalid={!!errors(`qty-${i}`).length}
-                    aria-describedby={errors(`qty-${i}`).length ? `${prefix}-qty-${i}-error` : undefined}
-                    onChange={(e) => changeRow(i, { qty: e.target.value })}
-                  />
-                </label>
-                <div className="mix-ratio">
-                  <small>单位数占比</small>
-                  <strong className="num nw">{percentage(row.qty)}</strong>
-                </div>
-              </div>
-              {u && unitTrainCount(u) > 1 && (
-                <PairHintLine dataT={`${prefix}-pair-hint-${i}`}>
-                  每次训练 <span className="num nw">{unitTrainCount(u)} 只</span>；
-                  {/^[1-9]\d*$/.test(row.qty) && Number(row.qty) <= 200 ? (
-                    <>
-                      计算训练费用时 <span className="num nw">{Number(row.qty)} 只</span>按{' '}
-                      <span className="num nw">{batchesForQty(Number(row.qty), unitTrainCount(u))} 对</span>计费。
-                    </>
-                  ) : (
-                    '计算训练费用时按整对向上计费。'
-                  )}
-                </PairHintLine>
-              )}
-              <p id={`${prefix}-identity-${i}`} className="note mix-identity">
-                {u ? `${u.en} · 具体 ID ${u.id} · ${AGE_ZH[age] ?? '时代待修正'}` : `单位 ID：${row.uid || '未选择'}`} · {civByEn(input.civ)?.zh ?? input.civ}
-              </p>
-              {fieldErrors(`unit-${i}`)}
-              {fieldErrors(`qty-${i}`)}
-              <details className="mix-row-stats">
-                <summary>生效属性与未计入效果</summary>
-                {r ? (
-                  <>
-                    <dl className="mix-stats">
-                      <div>
-                        <dt>生命值</dt>
-                        <dd className="num nw">{formatHp(r.F.hp)}</dd>
-                      </div>
-                      <div>
-                        <dt>攻击力</dt>
-                        <dd className={fighterCanAttack(r.F) ? 'num nw' : undefined}>
-                          {fighterCanAttack(r.F) ? `${formatHp(r.S.atk)}（${mainAttackType(r.u)}）` : NO_NORMAL_ATTACK_REASON}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>护甲（近战 / 穿刺）</dt>
-                        <dd className="num nw">{`${formatHp(r.S.ma)} / ${formatHp(r.S.pa)}`}</dd>
-                      </div>
-                      <div>
-                        <dt>攻击间隔</dt>
-                        <dd className={fighterCanAttack(r.F) && r.F.rof > 0 ? 'num nw' : undefined}>
-                          {!fighterCanAttack(r.F) ? NO_NORMAL_ATTACK_REASON : r.F.rof > 0 ? `${formatHp(r.F.rof)} 游戏秒` : '—'}
-                        </dd>
-                      </div>
-                      {!fighterCanAttack(r.F) ? (
-                        <div>
-                          <dt>本场命中口径</dt>
-                          <dd>{NO_NORMAL_ATTACK_REASON}</dd>
-                        </div>
-                      ) : fighterUsesAssumeHit(r.F) ? (
-                        <div className="mix-acc-row" data-t={`mix-assume-hit-stat-${side}-${i}`}>
-                          <dt>
-                            <span>本场命中口径</span>
-                            <small className="note mix-acc-sub">
-                              目录准确度 <span className="num nw">0%</span>
-                            </small>
-                          </dt>
-                          <dd>
-                            <span className="pk-acc-pill nw">按每击命中估算</span>
-                          </dd>
-                        </div>
-                      ) : (
-                        <div>
-                          <dt>命中率</dt>
-                          <dd className="num nw">{`${formatHp(r.F.acc * 100)}%`}</dd>
-                        </div>
-                      )}
-                    </dl>
-                    {(
-                      [
-                        ['实际攻击类别（含附加攻击）', r.F.attack],
-                        ['实际护甲类别', r.F.armor],
-                      ] as const
-                    ).map(([title, values]) => (
-                      <div key={title}>
-                        <h4>{title}</h4>
-                        <dl className="mix-stats" aria-label={title}>
-                          {Object.entries(values).map(([category, value]) => (
-                            <div key={category}>
-                              <dt>{category}</dt>
-                              <dd className="num nw">{formatHp(value)}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
-                    ))}
-                    <p className="note">以上类别直接用于逐击伤害；负类别攻击按原公式抵扣，零类别护甲不代表忽略该类攻击。</p>
-                    <p className="note">
-                      本行数值科技：
-                      {[...r.sel]
-                        .filter((id) => numericIds.has(id))
-                        .map((id) => core.techById[id]?.zh)
-                        .join('、') || '无'}
-                    </p>
-                    <p className="note">
-                      本行文本 / 费用记录（不影响混编战果）：
-                      {[...r.sel]
-                        .filter((id) => !numericIds.has(id))
-                        .map((id) => core.techById[id]?.zh)
-                        .join('、') || '无'}
-                    </p>
-                    <p className="note">
-                      本行团队数值效果：
-                      <NumWrappedText text={formatMixedRowTeamEffects(r.civ, r.u, input.team)} />
-                    </p>
-                    <p className="note">
-                      常驻文明加成：
-                      <NumWrappedText text={civBonusNotes(r.u, r.civ).join('；') || '无适用条目'} />
-                    </p>
-                  </>
-                ) : (
-                  <p className="note">请先修正本行单位与共享上下文，暂不展示有效属性。</p>
-                )}
-                <p className="note">
-                  以本行接敌距离判断出手资格。前排近战受占位限制，后排远程在射程内可以出手。战斗沿用本站伤害类别、护甲与常规远程命中期望公式（目录准确度为{' '}
-                  <span className="num nw">0%</span> 的特殊远程攻击按每击命中主目标估算）。
-                </p>
-                {!!view.errors.length && <p className="mix-field-error">本方配置尚有错误，以上仅供修正时核对；不可据此生成战果。</p>}
-              </details>
-            </div>
-          );
-        })}
+        {input.rows.map((row, i) => (
+          <MixedRowCard
+            key={i}
+            side={side}
+            index={i}
+            rowCount={input.rows.length}
+            row={row}
+            state={view.rows[i]}
+            input={input}
+            core={core}
+            age={age}
+            units={units}
+            formatUnitLabel={formatUnitLabel}
+            percentage={percentage(row.qty)}
+            hasSideErrors={!!view.errors.length}
+            hasUnitError={!!errors(`unit-${i}`).length}
+            hasQtyError={!!errors(`qty-${i}`).length}
+            unitErrorNode={fieldErrors(`unit-${i}`)}
+            qtyErrorNode={fieldErrors(`qty-${i}`)}
+            onMove={(delta) => move(i, delta)}
+            onDelete={() => {
+              emitChange({ ...input, rows: input.rows.filter((_, n) => n !== i) }, `${label}已删除第 ${i + 1} 行`);
+              focus(input.rows.length > 1 ? `${prefix}-unit-${Math.min(i, input.rows.length - 2)}` : `${prefix}-add`);
+            }}
+            onChangeRow={(value) => changeRow(i, value)}
+          />
+        ))}
       </div>
       {!input.rows.length && <p className="mix-info">军队为空，请添加第一行单位；不会自动填入默认单位。</p>}
       <footer className="mix-add">

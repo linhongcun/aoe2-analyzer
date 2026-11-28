@@ -11,6 +11,7 @@ import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
+import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 
 export interface MixedFieldError {
@@ -27,6 +28,8 @@ export interface MixedTechOption {
 }
 export interface MixedRowView {
   unit?: Unit;
+  /** Issue 1456：所属可训练目录父单位（主形态时 owner === unit）。 */
+  owner?: Unit;
   resolved?: Resolved;
 }
 export interface MixedSideView {
@@ -67,7 +70,7 @@ export function stripIneligibleMixedRelics(core: Core, sideInput: MixedSideInput
   if (!sideInput.relics) return sideInput;
   const eligible = sideInput.rows.some((row) => {
     const uid = positiveId(row.uid);
-    const u = uid !== null ? core.unitById[uid] : undefined;
+    const u = uid !== null ? resolveUnitOrForm(core.units, core.unitById, uid)?.unit : undefined;
     return Boolean(u && !isDuelExcludedUnit(u.id) && unitRelicBonus(sideInput.civ, u));
   });
   if (eligible) return sideInput;
@@ -77,15 +80,16 @@ export function stripIneligibleMixedRelics(core: Core, sideInput: MixedSideInput
 }
 
 /**
- * issue 1279：判断混编单侧是否具备切回单兵种模式的最小有效上下文（允许自爆单位与科技树时代滞后单位安全退出，不锁死退路）。
+ * issue 1279：判断混编单侧是否具备切回单兵种模式的最小有效上下文（允许自爆单位、子形态与科技树时代滞后单位安全退出，不锁死退路）。
  */
 export function canRecoverSingleDuelSide(ctx: SimContext, core: Core, input: MixedSideInput, requireQty: boolean): boolean {
   const row0 = input.rows[0];
   if (!row0) return false;
   const uid = positiveId(row0.uid);
   if (uid === null) return false;
-  const u = core.unitById[uid];
-  if (!u || !u.civs.length) return false;
+  const resolved = resolveUnitOrForm(core.units, core.unitById, uid);
+  const u = resolved?.unit;
+  if (!u || !resolved.owner.civs.length) return false;
   if (!civByEn(input.civ) || !ctx.trees.t[input.civ]) return false;
   const age = /^[1-4]$/.test(input.age) ? +input.age : null;
   if (!age) return false;
@@ -121,8 +125,10 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   const seen = new Set<number>();
   const rows: MixedRowView[] = input.rows.map((row, i) => {
     const uid = positiveId(row.uid);
-    const u = uid === null ? undefined : core.unitById[uid];
-    if (!u || !u.civs.length) fail(`unit-${i}`, `第 ${i + 1} 行单位无效：${row.uid || '未选择'}`);
+    const resolved = uid === null ? undefined : resolveUnitOrForm(core.units, core.unitById, uid);
+    const u = resolved?.unit;
+    const owner = resolved?.owner;
+    if (!u || !owner || !owner.civs.length) fail(`unit-${i}`, `第 ${i + 1} 行单位无效：${row.uid || '未选择'}`);
     else if (isDuelExcludedUnit(u.id))
       fail(
         `unit-${i}`,
@@ -132,21 +138,21 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
     if (uid !== null) seen.add(uid);
     const qty = positiveId(row.qty);
     if (qty === null || qty > 200) fail(`qty-${i}`, `第 ${i + 1} 行数量须为 1–200 的正整数`);
-    if (u && !isDuelExcludedUnit(u.id) && civ && age) {
-      if (!u.civs.includes(input.civ)) fail(`unit-${i}`, `第 ${i + 1} 行${civ.zh}不可用${u.zh}，请更换单位或文明`);
-      else if (!unitAvailable({ core, trees: ctx.trees }, input.civ, u.id, age))
+    if (u && owner && !isDuelExcludedUnit(u.id) && civ && age) {
+      if (!owner.civs.includes(input.civ)) fail(`unit-${i}`, `第 ${i + 1} 行${civ.zh}不可用${u.zh}，请更换单位或文明`);
+      else if (!unitAvailable({ core, trees: ctx.trees }, input.civ, owner.id, age))
         fail(`unit-${i}`, `第 ${i + 1} 行${u.zh}在本方时代不可用，请显式提高本方时代或更换单位`);
     }
-    return { unit: u };
+    return { unit: u, owner };
   });
   const total = input.rows.every((r) => positiveId(r.qty) !== null) ? input.rows.reduce((s, r) => s + +r.qty, 0) : null;
   if (total !== null && (!Number.isSafeInteger(total) || total < 1 || total > 200)) fail('rows', '合计须为 1–200 个单位');
   const candidates = new Map<number, MixedTechOption>();
   const status = civ ? civStatus(ctx.trees, input.civ) : {};
-  rows.forEach(({ unit: u }, i) => {
-    if (!u || isDuelExcludedUnit(u.id) || !civ || !u.civs.includes(input.civ)) return;
+  rows.forEach(({ unit: u, owner }, i) => {
+    if (!u || !owner || isDuelExcludedUnit(u.id) || !civ || !owner.civs.includes(input.civ)) return;
     const avail = simTechs(ctx, u, input.civ);
-    const costs = applicableTrainingTechs(ctx, u, input.civ, age ?? 4);
+    const costs = applicableTrainingTechs(ctx, owner, input.civ, age ?? 4);
     for (const item of [
       ...avail
         .filter(({ t, ef }) => {
@@ -206,7 +212,8 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   const sideRelics = parseRelicCount(input.relics);
   rows.forEach((row, i) => {
     const u = row.unit;
-    if (!u || isDuelExcludedUnit(u.id) || !civ || !age || !unitAvailable({ core, trees: ctx.trees }, input.civ, u.id, age)) return;
+    const owner = row.owner;
+    if (!u || !owner || isDuelExcludedUnit(u.id) || !civ || !age || !unitAvailable({ core, trees: ctx.trees }, input.civ, owner.id, age)) return;
     const applicable = [...selected].filter((id) => candidates.get(id)?.rows.includes(i));
     const result = resolve(ctx, core.unitById, { uid: u.id, civ: input.civ, age, ageSet: true, techs: applicable, team: [...team] }, u.id, sideRelics);
     if (isUnavail(result) || result.civ !== input.civ || result.age !== age || result.u.id !== u.id) {

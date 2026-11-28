@@ -14,11 +14,18 @@ test('目录中战象、投石车与弩炮分别解释范围、来源及穿透',
   await page.goto('./#/unit/550');
   await expect(stat('level')).toHaveText('等级 1（含树木）');
   await expect(page.getByRole('region', { name: '溅射与最小射程', exact: true })).toHaveCount(1);
-  for (const id of [441, 546, 279, 542, 1980, 1738, 1740]) {
+  for (const id of [441, 546, 279, 542, 1980, 1252, 1253]) {
     await page.goto('./#/unit/' + id);
     await expect(page.locator('#unit-notes')).toBeVisible();
     await expect(panel).toHaveCount(0);
-    if (id === 1738 || id === 1740) await expect(page.locator('#unit-notes')).toContainText('溅射范围 0.5');
+  }
+  for (const id of [1738, 1740]) {
+    await page.goto('./#/unit/' + id);
+    await expect(panel).toBeVisible();
+    await expect(stat('radius')).toHaveText('0.5');
+    await expect(stat('damage')).toHaveText('×0.2');
+    await expect(stat('level')).toHaveText('等级 2（周边单位）');
+    await expect(panel.locator('.ud-blast-ff')).toHaveCount(0);
   }
 });
 

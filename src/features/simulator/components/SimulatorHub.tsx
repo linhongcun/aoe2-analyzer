@@ -5,7 +5,8 @@ import { useCore } from '../../../data/hooks';
 import { AGE_ZH } from '../../../domain/ratings';
 import { UNIT_ROLE_ZH, type UnitRole } from '../../../domain/unitRoles';
 import type { Unit } from '../../../domain/types';
-import { buildingName, simHref, simHubRows, simHubTotal } from '../hubList';
+import { FORM_KIND_META } from '../../../domain/unitForm';
+import { buildingName, entryFormKind, simHref, simHubRows, simHubTotal } from '../hubList';
 import { CostView, EliteBadge, UnitIcon, img } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
@@ -145,7 +146,7 @@ export default function SimulatorHub() {
               </div>
             </div>
             <p className="sim-cost-basis">造价为目录基础值，不是该文明折后训练价。</p>
-            <p className="sim-note">精锐形态在进入模拟后切换。</p>
+            <p className="sim-note">精锐形态与多形态单位的子形态在进入模拟后切换。</p>
             <p className="sim-note">文明可用性按当前版本科技树，不计队友解锁。</p>
             <details className="sim-help">
               <summary>
@@ -173,27 +174,36 @@ export default function SimulatorHub() {
                 <span>造价</span>
                 <span />
               </div>
-              {rows.map(({ u, elite }) => (
-                <Link key={u.id} className="sim-row" to={simHref(u.id, civ)} data-unit-id={u.id}>
-                  <span className="sim-id">
-                    <UnitIcon u={u} />
-                    <span className="sim-names">
-                      <span className="sim-zh">
-                        {u.zh}
-                        {elite && <EliteBadge />}
+              {rows.map((entry) => {
+                const { u, elite } = entry;
+                const formKind = entryFormKind(entry);
+                return (
+                  <Link key={u.id} className="sim-row" to={simHref(u.id, civ)} data-unit-id={u.id}>
+                    <span className="sim-id">
+                      <UnitIcon u={u} />
+                      <span className="sim-names">
+                        <span className="sim-zh">
+                          {u.zh}
+                          {elite && <EliteBadge />}
+                          {formKind && (
+                            <span className="sim-form-tag nw" data-t="sim-form-tag">
+                              {FORM_KIND_META[formKind].hubTag}
+                            </span>
+                          )}
+                        </span>
+                        <span className="sim-en">{u.en}</span>
                       </span>
-                      <span className="sim-en">{u.en}</span>
                     </span>
-                  </span>
-                  <span className="sim-mid">
-                    <span className="sim-prod">{productionText(u)}</span>
-                    <span className="sim-cost">
-                      <CostView c={u.cost} />
+                    <span className="sim-mid">
+                      <span className="sim-prod">{productionText(u)}</span>
+                      <span className="sim-cost">
+                        <CostView c={u.cost} />
+                      </span>
                     </span>
-                  </span>
-                  <Icon name="chevron-right" className="sim-go" />
-                </Link>
-              ))}
+                    <Icon name="chevron-right" className="sim-go" />
+                  </Link>
+                );
+              })}
             </div>
           )}
         </>

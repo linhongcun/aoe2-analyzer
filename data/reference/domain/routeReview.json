@@ -1,13 +1,13 @@
 {
   "version": "feudal-castle-review-1",
   "effects": {
-    "Britons": "60a03f2d",
-    "Ethiopians": "32758c54",
-    "Franks": "82699d75",
-    "Mayans": "3858f629",
-    "Vietnamese": "3b66a8dc",
-    "Berbers": "f13e0432",
-    "Huns": "6ec8b237"
+    "Britons": "87138cee",
+    "Ethiopians": "ddd25169",
+    "Franks": "6df74e5f",
+    "Mayans": "f0b41282",
+    "Vietnamese": "83a03e4d",
+    "Berbers": "2a26dadf",
+    "Huns": "3212aafa"
   },
   "units": {
     "4": {

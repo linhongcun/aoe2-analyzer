@@ -75,9 +75,37 @@
           "combatAbility": {
             "$ref": "#/items/properties/combatAbility"
           },
+          "accuracyDispersion": {
+            "$ref": "#/items/properties/accuracyDispersion"
+          },
+          "collisionRadiusX": {
+            "$ref": "#/items/properties/collisionRadiusX"
+          },
+          "collisionRadiusY": {
+            "$ref": "#/items/properties/collisionRadiusY"
+          },
+          "blastDamage": {
+            "$ref": "#/items/properties/blastDamage"
+          },
+          "blastAttackLevel": {
+            "$ref": "#/items/properties/blastAttackLevel"
+          },
+          "friendlyFireDamage": {
+            "$ref": "#/items/properties/friendlyFireDamage"
+          },
+          "totalProjectiles": {
+            "$ref": "#/items/properties/totalProjectiles"
+          },
+          "projectilePassThrough": {
+            "$ref": "#/items/properties/projectilePassThrough"
+          },
           "kind": {
             "enum": ["weapon", "barrage", "dismount"]
           }
+        },
+        "dependentRequired": {
+          "collisionRadiusX": ["collisionRadiusY"],
+          "collisionRadiusY": ["collisionRadiusX"]
         },
         "required": [
           "id",

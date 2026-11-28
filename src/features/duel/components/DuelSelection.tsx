@@ -10,10 +10,11 @@ import { baseUnit, isElite } from '../../../domain/family';
 import type { collapse } from '../../../domain/family';
 import { AGE_ZH } from '../../../domain/ratings';
 import { TEAM_BONUSES, type CivRelicBonus } from '../../../domain/effects';
-import { baseStats, civBonusNotes } from '../../../domain/simulator';
+import { baseStats, civBonusNotes, makeSimContext, type SimContext } from '../../../domain/simulator';
 import type { SideSpec } from '../../../domain/duelState';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import { unitAvailable } from '../../../domain/unitAvailability';
+import { subformBudgetNote } from '../../../domain/unitForm';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import type { Unit } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
@@ -28,10 +29,12 @@ import { SIM_ROWS } from '../../../shared/utils/simFormat';
 import { RealCostBlock } from '../../../shared/ui/RealCost';
 import { EMPTY_TRAINING_TECH } from '../logic/trainingCostView';
 import { CostDiscountBlock } from './CostDiscount';
+import { DuelFormToggle } from './DuelFormToggle';
+import { UnavailSide } from './DuelUnavailSide';
 import { PkCost } from './PkCost';
 import { TrainingPrice } from './TrainingPrice';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
-import { filterExplicitTechsForAge, isUnavail, r1, switchSideCiv, switchSideUnit, type SideState, type Unavail } from '../logic/duelSide';
+import { filterExplicitTechsForAge, isUnavail, r1, switchSideCiv, switchSideForm, switchSideUnit, type SideState } from '../logic/duelSide';
 import { radioKeyboard } from './radioKeyboard';
 import { RangedModeToggle } from './RangedModeToggle';
 import { duelToTrainTotal } from '../../../domain/productionTransfer';
@@ -46,6 +49,7 @@ const AGES = [1, 2, 3, 4] as const;
 export function Side({
   k,
   side,
+  ctx,
   fams,
   onChange,
   count,
@@ -63,6 +67,7 @@ export function Side({
 }: {
   k: 'a' | 'b';
   side: SideState;
+  ctx?: SimContext;
   fams: ReturnType<typeof collapse>;
   onChange: (s: SideSpec) => void;
   count: number | null;
@@ -82,6 +87,7 @@ export function Side({
   onRelicsChange?: (relics: number) => void;
 }) {
   const core = useCore()!;
+  const simCtx = useMemo(() => ctx ?? makeSimContext(context.core.techs, context.trees), [ctx, context.core.techs, context.trees]);
   const fullUnits = useMemo(() => fams.map((entry) => entry.u), [fams]);
   const formatUnitLabel = useMemo(() => (unit: Unit) => unitOptionLabel(context, unit, fullUnits), [context, fullUnits]);
   const displayCount = count ?? 0;
@@ -90,7 +96,7 @@ export function Side({
       count !== null && count >= 1
         ? duelToTrainTotal(context, {
             side: k,
-            unit: side.u,
+            unit: side.owner,
             civ: side.civ,
             age: side.age,
             count,
@@ -108,18 +114,20 @@ export function Side({
       replace={false}
     >
       <Icon name="calculator" />
-      <span>算 {k.toUpperCase()} 方训练总价</span>
+      <span>
+        算 {k.toUpperCase()} 方{side.isSubform ? '原单位' : ''}训练总价
+      </span>
       {displayCount > 1 && <span className="num nw">（× {displayCount}）</span>}
       <Icon name="arrow-right" />
     </Link>
   ) : null;
   if (isUnavail(side))
     return <UnavailSide k={k} side={side} fams={fams} formatUnitLabel={formatUnitLabel} onChange={onChange} transferLink={transferLink} context={context} />;
-  const { u, spec } = side;
-  const tc = unitTrainCount(u);
-  const base = baseUnit(u, core.fam),
+  const { u, owner, isSubform, spec } = side;
+  const tc = unitTrainCount(owner);
+  const base = baseUnit(owner, core.fam),
     elite = core.fam.eliteOf[base.id];
-  const eliteSelected = isElite(u, core.fam);
+  const eliteSelected = isElite(owner, core.fam);
   const preset = Array.isArray(spec.techs) ? (spec.techs.length ? '' : 'none') : spec.techs === 'f' && side.age < 4 ? 'c' : spec.techs;
   const rows: StatRow[] = SIM_ROWS.map(([kk, n, ic]) => [kk, n, ic === null ? (mainAttackType(u) === '穿刺' ? 'patk' : 'atk') : ic]);
   const onAgeChange = (nextAge: number) => {
@@ -131,10 +139,14 @@ export function Side({
     onChange({ ...spec, age: nextAge, ageSet: true, techs: nextTechs });
   };
   const onCivChange = (nextCiv: string) =>
-    onChange(switchSideCiv({ byId: context.core.unitById, techById: context.core.techById, trees: context.trees }, spec, u, nextCiv));
+    onChange(switchSideCiv({ byId: context.core.unitById, techById: context.core.techById, trees: context.trees }, spec, owner, nextCiv));
   const civObj = civByEn(side.civ);
   const ownTeamLabels = TEAM_BONUSES.filter(([teamCiv, , f]) => teamCiv === side.civ && f(u)).map(([, label]) => label);
   const extraTeam = new Set(spec.team.filter((id) => TEAM_BONUSES[id]?.[0] !== side.civ));
+  const selectTier = (targetTier: Unit) => {
+    const nextUid = isSubform ? (targetTier.form?.id ?? targetTier.id) : targetTier.id;
+    onChange(isSubform ? switchSideForm(simCtx, core.unitById, spec, nextUid) : switchSideUnit(core.techById, spec, nextUid, targetTier.chargeType ?? 0));
+  };
   return (
     <div className={`duel-side side-${k} civ-art-host`} id={`duel-${k}`}>
       <CivArtLayer civ={side.civ} side={k} variant="head-band" mirror={k === 'b'} />
@@ -153,13 +165,20 @@ export function Side({
                 {civObj?.zh} · <span className="duel-age">{AGE_ZH[side.age]}</span>
               </span>
             </span>
-            <PkCost cost={side.training.price.cost} base={side.training.before} showPairTag={(bud > 0 || time !== null) && tc > 1} />
+            <span className="duel-meta-price">
+              {isSubform && (
+                <span className="duel-cost-origin nw" data-t={`duel-cost-origin-${k}`}>
+                  原单位造价
+                </span>
+              )}
+              <PkCost cost={side.training.price.cost} base={side.training.before} showPairTag={(bud > 0 || time !== null) && tc > 1} />
+            </span>
           </small>
         </div>
       </div>
       <div data-t={`pk-cost-${k}`}>
-        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} count={count} batches={batches} trainCount={tc} />
-        <CostDiscountBlock unit={u.zh} civ={civByEn(side.civ)?.zh ?? side.civ} d={side.disc} />
+        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} />
+        <CostDiscountBlock unit={owner.zh} civ={civByEn(side.civ)?.zh ?? side.civ} d={side.disc} />
       </div>
       {time && (
         <RealCostBlock
@@ -173,6 +192,7 @@ export function Side({
           min={time[1]}
           trainCount={tc}
           hideCount={hideTimeCount}
+          originNote={u.formOrigin ? subformBudgetNote(u.formOrigin) : undefined}
         />
       )}
       <div className="duel-pickers">
@@ -180,7 +200,7 @@ export function Side({
           <UnitPicker
             id={`duel-${k}-unit`}
             label={`${k.toUpperCase()} 方单位`}
-            value={u}
+            value={owner}
             civ={side.civ}
             list={fams}
             formatLabel={formatUnitLabel}
@@ -191,10 +211,10 @@ export function Side({
               <button
                 type="button"
                 role="radio"
-                aria-checked={u.id === base.id}
-                tabIndex={u.id === base.id ? 0 : -1}
-                className={u.id === base.id ? 'on' : undefined}
-                onClick={() => onChange(switchSideUnit(core.techById, spec, base.id, base.chargeType ?? 0))}
+                aria-checked={owner.id === base.id}
+                tabIndex={owner.id === base.id ? 0 : -1}
+                className={owner.id === base.id ? 'on' : undefined}
+                onClick={() => selectTier(base)}
               >
                 普通
               </button>
@@ -204,7 +224,7 @@ export function Side({
                 aria-checked={eliteSelected}
                 tabIndex={eliteSelected ? 0 : -1}
                 className={eliteSelected ? 'on' : undefined}
-                onClick={() => onChange(switchSideUnit(core.techById, spec, elite.id, elite.chargeType ?? 0))}
+                onClick={() => selectTier(elite)}
               >
                 精锐
               </button>
@@ -212,9 +232,17 @@ export function Side({
           )}
         </div>
         <div className="duel-civ-slot">
-          <CivPicker id={`duel-${k}-civ`} label={`${k.toUpperCase()} 方文明`} value={side.civ} allowed={u.civs} compactTrigger onChange={onCivChange} />
+          <CivPicker id={`duel-${k}-civ`} label={`${k.toUpperCase()} 方文明`} value={side.civ} allowed={owner.civs} compactTrigger onChange={onCivChange} />
         </div>
       </div>
+      {owner.form && (
+        <DuelFormToggle
+          owner={owner}
+          activeSubform={isSubform}
+          ariaLabel={`${k.toUpperCase()} 方形态`}
+          onSelect={(nextUid) => onChange(switchSideForm(simCtx, core.unitById, spec, nextUid))}
+        />
+      )}
       <div className="duel-age-presets">
         <select
           id={`duel-${k}-age`}
@@ -224,7 +252,7 @@ export function Side({
           onChange={(e) => onAgeChange(Number(e.target.value))}
         >
           {AGES.map((age) => (
-            <option key={age} value={age} disabled={!unitAvailable(context, side.civ, u.id, age) && age !== side.age}>
+            <option key={age} value={age} disabled={!unitAvailable(context, side.civ, owner.id, age) && age !== side.age}>
               {AGE_ZH[age]}
             </option>
           ))}
@@ -349,8 +377,8 @@ export function Side({
             hideAge
             headingLevel={2}
             embedded={`duel-${k}`}
-            civs={u.civs}
-            minAge={AGES.find((a) => unitAvailable(context, side.civ, u.id, a)) ?? u.age}
+            civs={owner.civs}
+            minAge={AGES.find((a) => unitAvailable(context, side.civ, owner.id, a)) ?? owner.age}
             civ={side.civ}
             age={side.age}
             sel={side.sel}
@@ -398,96 +426,6 @@ export function Side({
         </details>
         {transferLink}
       </div>
-    </div>
-  );
-}
-
-/** issue 124：选的文明造不了这个单位。文明保持玩家选的，URL 不动；只有点按钮才改写 a / b */
-function UnavailSide({
-  k,
-  side,
-  fams,
-  formatUnitLabel,
-  onChange,
-  transferLink,
-  context,
-}: {
-  k: 'a' | 'b';
-  side: Unavail;
-  fams: ReturnType<typeof collapse>;
-  formatUnitLabel: (unit: Unit) => string;
-  onChange: (s: SideSpec) => void;
-  transferLink: React.ReactNode;
-  context: ProductionContext;
-}) {
-  const { u, spec, sub } = side;
-  const civObj = civByEn(side.civ);
-  const civZh = civObj?.zh ?? side.civ;
-  const civId = `duel-${k}-civ`;
-  return (
-    <div className={`duel-side side-${k} is-unavail civ-art-host`} id={`duel-${k}`} data-unavailable="true">
-      <CivArtLayer civ={side.civ} side={k} variant="head-band" mirror={k === 'b'} muted />
-      <div className="duel-head">
-        <UnitIcon u={u} big />
-        <div className="duel-head-main">
-          <h2 className="duel-side-title">
-            <span className={`civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
-            <span>{u.zh}</span>
-          </h2>
-          <small className="note duel-meta">
-            <span className="duel-meta-civ">
-              {civObj && <CivIcon c={civObj} alt="" />}
-              <span>
-                {civZh} · <span className="duel-age">{AGE_ZH[side.age]}</span>
-              </span>
-            </span>
-          </small>
-        </div>
-      </div>
-      <div className="pk-unavail" role="status">
-        <p className="pk-unavail-t">
-          <Icon name="info" className="ic" />
-          <span data-t={`pk-unavail-${k}`}>{sub ? `${civZh}造不了${u.zh}。` : `${civZh}造不了${u.zh}，也没有可以替代的单位。`}</span>
-        </p>
-        <div className="pk-unavail-acts">
-          {sub && (
-            <button
-              type="button"
-              className="pk-act pri"
-              onClick={() => onChange({ ...switchSideUnit(context.core.techById, spec, sub.id, sub.chargeType ?? 0), age: Math.max(spec.age, sub.age) })}
-            >
-              换成{sub.zh}
-            </button>
-          )}
-          <button type="button" className="pk-act" onClick={() => document.getElementById(civId)?.click()}>
-            换个文明
-          </button>
-        </div>
-      </div>
-      <div className="duel-pickers">
-        <div className="duel-unit-slot">
-          <UnitPicker
-            id={`duel-${k}-unit`}
-            label={`${k.toUpperCase()} 方单位`}
-            value={u}
-            civ={side.civ}
-            list={fams}
-            formatLabel={formatUnitLabel}
-            onChange={(x) => onChange(switchSideUnit(context.core.techById, spec, x.id, x.chargeType ?? 0))}
-          />
-        </div>
-        <div className="duel-civ-slot">
-          <CivPicker
-            id={civId}
-            label={`${k.toUpperCase()} 方文明`}
-            value={side.civ}
-            allowed={u.civs}
-            compactTrigger
-            onChange={(c) => onChange(switchSideCiv({ byId: context.core.unitById, techById: context.core.techById, trees: context.trees }, spec, u, c))}
-          />
-        </div>
-      </div>
-      <div className="duel-card-foot duel-card-foot-unavail">{transferLink}</div>
     </div>
   );
 }

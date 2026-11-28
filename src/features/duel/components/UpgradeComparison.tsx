@@ -8,6 +8,7 @@ import { decodeDuelRelics } from '../../../domain/duelParams';
 import { unitRelicBonus } from '../../../domain/effects';
 import { formatHp } from '../../../domain/hpFormat';
 import { upgradeCombatAvailable, upgradeComparison, upgradePlan, type UpgradeSide } from '../../../domain/upgradeComparison';
+import { resolveUnitOrFormFromMap } from '../../../domain/unitForm';
 import type { SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { CostView, TechLink } from '../../../shared/ui/art';
@@ -55,8 +56,8 @@ function PlanCard({ label, plan, opponent, testId }: { label: string; plan: Plan
       <p className="note">完整科技（{plan.techs.length} 项）</p>
       {techList(plan.techs, '无科技')}
       <p>
-        单位训练费用（基础价）：
-        <CostView c={plan.u.cost} />
+        {plan.u.formOrigin ? '原单位训练费用（基础价）：' : '单位训练费用（基础价）：'}
+        <CostView c={plan.u.formOrigin ? plan.u.formOrigin.ownerCost : plan.u.cost} />
       </p>
       <p className="note">数据版本：{versionLabel(DATA_SOURCES)}</p>
       <p className="note">{MODEL}</p>
@@ -98,7 +99,7 @@ export function UpgradeComparison({
   const rawRelics = decodeDuelRelics(params);
   const attachRelics = (side: UpgradeSide | null, count: number): UpgradeSide | null => {
     if (!side || count <= 0) return side;
-    const u = byId[side.uid];
+    const u = resolveUnitOrFormFromMap(byId, side.uid)?.unit;
     const rb = u ? unitRelicBonus(side.civ, u) : null;
     if (!rb) return side;
     return { ...side, relics: Math.min(rb.maxRelics, count) };
@@ -111,7 +112,7 @@ export function UpgradeComparison({
     const raw = rawAll[0]!;
     if (!/^[1-9]\d*$/.test(raw)) return null;
     const count = Number(raw);
-    const u = byId[side.uid];
+    const u = resolveUnitOrFormFromMap(byId, side.uid)?.unit;
     const rb = u ? unitRelicBonus(side.civ, u) : null;
     if (!rb || count > rb.maxRelics) return null;
     return { ...side, relics: count };

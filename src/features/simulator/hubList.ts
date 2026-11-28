@@ -2,7 +2,7 @@ import { displayUnitAge } from '../../domain/availabilityAge';
 import { collapse, type Families, type FamilyEntry } from '../../domain/family';
 import { filterUnitFamilies } from '../../domain/unitFilters';
 import type { UnitRole } from '../../domain/unitRoles';
-import type { Unit } from '../../domain/types';
+import type { Unit, UnitForm } from '../../domain/types';
 
 export interface SimHubFilters {
   query: string;
@@ -48,4 +48,9 @@ export function simHref(id: number, civ: string): string {
 export function buildingName(bz: string | undefined): string {
   const name = bz?.replace(/\s+/g, '') ?? '';
   return name || '—';
+}
+
+/** Issue 1456：识别折叠条目（普通或精锐）是否携带 .form 子形态。 */
+export function entryFormKind(entry: FamilyEntry): UnitForm['kind'] | undefined {
+  return entry.u.form?.kind ?? entry.elite?.form?.kind;
 }

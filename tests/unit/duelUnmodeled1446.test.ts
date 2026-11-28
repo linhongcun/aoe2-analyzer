@@ -90,8 +90,11 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     const sicilian771A24 = DAT.civs.Sicilians!.bonus.filter((b) => b.tech === 771).flatMap((b) => b.eco.filter((e) => e.a === 24));
     expect(sicilian771A24).toHaveLength(8);
     expect(sicilian771A24.map((e) => e.cls).sort((a, b) => (a ?? -1) - (b ?? -1))).toEqual([0, 6, 12, 23, 35, 36, 44, 47]);
+    const catalogIds = new Set(units.map((u) => u.id));
     const sicilian771Targets = [...new Set(sicilian771A24.flatMap((e) => e.t ?? []))].sort((a, b) => a - b);
-    expect(sicilian771Targets).toHaveLength(197);
+    expect(sicilian771Targets).toHaveLength(202);
+    expect(sicilian771Targets.filter((id) => catalogIds.has(id))).toHaveLength(197);
+    expect(sicilian771Targets.filter((id) => !catalogIds.has(id))).toEqual([1252, 1253, 1738, 1740, 1980]);
     const expectedSicilianAvail = [
       4, 6, 7, 24, 38, 74, 75, 77, 93, 283, 358, 359, 440, 448, 473, 492, 546, 567, 1658, 1659, 1660, 1661, 1786, 1787, 1788, 2700, 2701,
     ];

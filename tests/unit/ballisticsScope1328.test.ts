@@ -48,9 +48,12 @@ describe('#1328 弹道学（科技 93）弹丸适用性与蓄力限定', () => {
     const fxChargeOnly = DAT.ballistics?.chargeOnly ?? [];
     const arNode93 = ARMY_RESEARCH.nodes['93']!;
 
-    expect(fxUnits).toHaveLength(66);
+    const catalogIds = new Set(CORE.units.map((u) => u.id));
+    const fxCatalog = fxUnits.filter((id) => catalogIds.has(id));
+    expect(fxUnits).toHaveLength(67);
     expect(fxUnits).toEqual([...new Set(fxUnits)].sort((a, b) => a - b));
-    expect(fxUnits).toEqual(arNode93.combatUnits);
+    expect(fxCatalog).toEqual(arNode93.combatUnits);
+    expect(fxUnits.filter((id) => !catalogIds.has(id))).toEqual([1980]);
     expect(fxChargeOnly).toEqual([2705, 2706]);
     expect(fxChargeOnly).toEqual(arNode93.chargeOnlyCombatUnits);
 
