@@ -133,9 +133,10 @@ describe('#1120 与 #1139 发布契约', () => {
     });
   });
 
-  it('目录解析精确保留旧四路与格鲁吉亚野战路线，Vikings 仍为空态，旧补丁保留历史状态', async () => {
+  it('目录解析精确保留旧四路与格鲁吉亚野战路线，未收录空输入与草稿返回空数组，旧补丁保留历史状态', async () => {
     const resources = await catalog();
-    expect(approvedFormations(civFormationContent.find(({ civ }) => civ === 'Vikings'))).toEqual([]);
+    expect(approvedFormations(undefined)).toEqual([]);
+    expect(approvedFormations(civFormationContent.find(({ civ }) => civ === 'UnarchivedCiv'))).toEqual([]);
     expect(approvedFormations({ ...spanish!, routes: [{ ...conquistador!, status: 'draft' }] })).toEqual([]);
     expect(projectFormation({ ...tower, patch: { ...tower.patch, build: tower.patch.build - 1 } }, 'Georgians', DATA_PATCH).status).toBe('historical');
     expect(resources.trees.t.Georgians?.some(([id]) => id === 235)).toBe(false);
