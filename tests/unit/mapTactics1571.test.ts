@@ -247,6 +247,10 @@ describe('Issue 1571 DE 188329 科技树、实体与站内链接真实性校验'
     expect(siciliansFeudal.boundBuildings).toContain(1665);
     expect(siciliansFeudal.missingNote?.buildingIds).toContain(79);
     expect(JSON.stringify(feudal)).not.toContain('射箭槽');
+    // Issue 1630：锁定库曼封建攻城锤拆石墙适用理由的「破墙」口径，防止回退为「破门」
+    const cumansFeudal = feudal.applicableCivs.find((c) => c.civ === 'Cumans')!;
+    expect(cumansFeudal.reason).toContain('破墙');
+    expect(cumansFeudal.reason).not.toContain('破门');
 
     const relicWall = byId.get('arena-relic-wall')!;
     expect([...(relicWall.unavailableCivs?.civs ?? [])].sort()).toEqual(['Cumans', 'Goths']);
