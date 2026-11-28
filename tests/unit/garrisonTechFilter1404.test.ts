@@ -398,7 +398,7 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     expect(toggleGeneralGarrisonTech(preCtx, preTc, cfg('Britons', 4, []), 233, preData)).toEqual([233]);
     expect(toggleGeneralGarrisonTech(preCtx, preTc, cfg('Britons', 4, [199, 233]), 199, preData)).toEqual([233]);
 
-    // 2. R11 P2-1: 副弹丸攻击 20 -> 20 + 1e-11 在阈值处令弹丸 1 -> 0，精确比较不吞掉
+    // 2. R11 P2-1: 副弹丸攻击 20 -> 20 + 1e-11 在 1e-5 整槽阈值（Issue 1593）处令弹丸 1 -> 0，精确比较不吞掉
     const epsData = cloneData();
     epsData.techs = { 233: mkRule(233, [{ unit: 54, stat: 'attack', op: 'add', value: 1e-11 }]) };
     epsData.civs.Britons!.automatic = [];
@@ -406,7 +406,7 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     epsData.conditional = [];
     epsData.units[54] = { ...epsData.units[54]!, attack: 20 };
     for (const form of tcForms) epsData.units[form] = { ...epsData.units[form]!, reload: 2, secondaryProjectile: 54 };
-    epsData.units[492] = { ...epsData.units[492]!, attack: 19.999999980005, reload: 2, total: 1, firepower: 1 };
+    epsData.units[492] = { ...epsData.units[492]!, attack: 19.999800000005, reload: 2, total: 1, firepower: 1 };
     expect(techIds(109, 'Britons', 4, epsData)).toContain(233);
     const epsBefore = calculateGeneralGarrison(ctx, tc, cfg('Britons', 4, [], [{ unitId: 492, count: '1', entry: 'enter' }]), epsData);
     const epsAfter = calculateGeneralGarrison(ctx, tc, cfg('Britons', 4, [233], [{ unitId: 492, count: '1', entry: 'enter' }]), epsData);

@@ -17508,18 +17508,6 @@
         {
           "op": "mul",
           "stat": "reload",
-          "unit": 6,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 7,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
           "unit": 8,
           "value": 0.8500000238418579
         },
@@ -17533,12 +17521,6 @@
           "op": "mul",
           "stat": "reload",
           "unit": 73,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 185,
           "value": 0.8500000238418579
         },
         {
@@ -17598,12 +17580,6 @@
         {
           "op": "mul",
           "stat": "reload",
-          "unit": 1155,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
           "unit": 1800,
           "value": 0.8500000238418579
         },
@@ -17623,18 +17599,6 @@
           "op": "mul",
           "stat": "reload",
           "unit": 1970,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 2562,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 2564,
           "value": 0.8500000238418579
         },
         {
@@ -17712,18 +17676,6 @@
         {
           "op": "mul",
           "stat": "reload",
-          "unit": 1010,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 1012,
-          "value": 0.8500000238418579
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
           "unit": 1231,
           "value": 0.8500000238418579
         },
@@ -17784,42 +17736,6 @@
         {
           "op": "mul",
           "stat": "reload",
-          "unit": 7,
-          "value": 1.1764700412750244
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 6,
-          "value": 1.1764706373214722
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 1155,
-          "value": 1.1764706373214722
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 1010,
-          "value": 1.1764700412750244
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 1012,
-          "value": 1.1764706373214722
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 185,
-          "value": 1.1764706373214722
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
           "unit": 39,
           "value": 1.0588200092315674
         },
@@ -17852,18 +17768,6 @@
           "stat": "reload",
           "unit": 559,
           "value": 0.9411759972572327
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 2562,
-          "value": 1.1764700412750244
-        },
-        {
-          "op": "mul",
-          "stat": "reload",
-          "unit": 2564,
-          "value": 1.1764706373214722
         },
         {
           "op": "mul",

@@ -89,9 +89,10 @@ describe('#224 general garrison model', () => {
     const threshold = 2.5;
     const unit = GENERAL_GARRISON_DATA.units[1903]!;
     const input = config({ civ: 'Jurchens', rows: [row(1903)] });
+    // Issue 1593: guard both sides of the 1e-5 whole-slot floor tolerance.
     for (const [difference, expected] of [
-      [5e-10, 3],
-      [2e-9, 2],
+      [5e-6, 3],
+      [2e-5, 2],
     ] as const) {
       const result = explainGeneralGarrison(ctx, ctx.core.buildingById[235]!, input, {
         ...GENERAL_GARRISON_DATA,
