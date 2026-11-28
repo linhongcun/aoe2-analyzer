@@ -7,7 +7,7 @@
       "title": "竞技场战术库",
       "subtitle": "按「主流框架（宏观节奏与经济底盘）」与「奇招 / 反制技巧（挂载在框架上的针对性变招）」双层组织，支持按文明与攻防视角反查。",
       "dataVersion": "DE Update 188329",
-      "checkedAt": "2026-11-29",
+      "checkedAt": "2026-11-28",
       "tactics": [
         {
           "id": "arena-fc-relic-control",
@@ -123,12 +123,12 @@
               "kind": "mechanic",
               "label": "修道院、僧侣、轻骑、鹰勇士与各国圣物加成按 DE 188329 核验（含阿兹特克无轻骑、波兰缺赎罪、勃艮第缺血统、亚美尼亚以强化教堂替代）。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "experience",
               "label": "竞技场中场 5 圣物争夺与补 3TC 时机的常规对局权衡。",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             }
           ]
         },
@@ -229,7 +229,7 @@
               "kind": "mechanic",
               "label": "城堡、营垒、爆破兵费用与法兰克、西西里、葡萄牙、西班牙加成按 DE 188329 核验。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "community",
@@ -237,7 +237,7 @@
               "detail": "外部攻略",
               "url": "https://aoe2.guide/arena/",
               "publishedAt": "2024-09-30",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             }
           ]
         },
@@ -346,12 +346,12 @@
               "kind": "mechanic",
               "label": "攻城武器厂、轻型投石车、攻城锤、装甲战象、救赎/圣洁/赎罪费用及斯拉夫攻城单位 -15% 与僧侣移速 +20% 均按 DE 188329 核验。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "experience",
               "label": "竞技场 1TC 僧投推进与轻骑海/投石车对砸反制窗口的实战总结。",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             }
           ]
         },
@@ -448,12 +448,12 @@
               "kind": "mechanic",
               "label": "瞭望箭塔（35 木 125 石）、西西里黑暗时代城楼（50 木 175 石、+50% 建造）、库曼封建攻城锤 9 击 / 40s 拆封建石墙及萨拉森团队步弓对建筑 +3 均按 DE 188329 核验。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "experience",
               "label": "竞技场非对称封建破墙与二层房屋补墙防守的实战经验。",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             }
           ]
         },
@@ -547,12 +547,12 @@
               "kind": "mechanic",
               "label": "帝王时代费用、化学原价（300 肉 200 金 100s）及马来无火枪手、土耳其缺雕版印刷术与劲弩手等科技树均按 DE 188329 核验。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "experience",
               "label": "城堡期停农转重骑或轻骑反吃速帝王前线手推炮的实战窗口。",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             }
           ]
         },
@@ -635,12 +635,12 @@
               "kind": "mechanic",
               "label": "城镇中心费用、孟加拉升时代每座已建成 TC 产 2 农、勃艮第经济科技食物 -40%、条顿农田 36 木、波斯 TC 工作 +5/10/15/20% 等均按 DE 188329 核验。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "experience",
               "label": "竞技场纯 3TC–4TC 发育基准线与高威胁对手防快攻侦察权衡。",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             }
           ]
         },
@@ -746,7 +746,7 @@
               "kind": "mechanic",
               "label": "石墙与木栅栏分时代血量、攻城锤与装甲战象击数、停采木材区间、印加 4.25 石/格与首座 TC 后 85 石及全 56 国无石墙文明核验。",
               "dataVersion": "DE 188329",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "community",
@@ -754,12 +754,12 @@
               "detail": "外部视频",
               "url": "https://www.youtube.com/watch?v=unHGD4FAXjU",
               "publishedAt": "2026-11-15",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "experience",
               "label": "借树林或矿堆省至 3–5 格石墙，以及搭配 1TC / 2TC 压制防卡 3TC 的实战心得。",
-              "checkedAt": "2026-11-29"
+              "checkedAt": "2026-11-28"
             },
             {
               "kind": "hypothesis",
