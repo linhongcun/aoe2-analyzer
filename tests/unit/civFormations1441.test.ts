@@ -45,11 +45,11 @@ function findFormationViolations(html: string): string[] {
 }
 
 describe('Issue 1441 骑兵与机动五国推荐阵容契约、结构投影、去重与文案守卫', () => {
-  it('全站 46 国 94 路契约通过，仅五国钉 DOC_SHA_1441，原有 37 国零引用且去重计数不变量守恒', async () => {
+  it('全站 51 国 104 路契约通过，仅五国钉 DOC_SHA_1441，原有 37 国零引用且去重计数不变量守恒', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
-    expect(civFormationContent).toHaveLength(46);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(94);
+    expect(civFormationContent).toHaveLength(51);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(104);
 
     const EXPECTED_RANGES: Record<(typeof TARGET_CIVS)[number], readonly [number, number]> = {
       Berbers: [1996, 2034],
