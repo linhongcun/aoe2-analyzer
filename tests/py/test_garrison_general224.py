@@ -280,6 +280,66 @@ class GarrisonGeneral224Test(unittest.TestCase):
         self.assertEqual(disabled, [2])
         self.assertNotIn(99, disabled)
 
+    def test_decode_prunes_cancelling_mul_runs_and_preserves_non_unit_or_interleaved_ops(self):
+        units = {
+            '6': {'class': 0},
+            '7': {'class': 0},
+            '474': {'class': 36},
+            '73': {'class': 0},
+            '100': {'class': 0},
+            '101': {'class': 0},
+            '102': {'class': 0},
+        }
+        # Same-rule near-1 cancelling pure mul runs (both +6.98e-8 and -4.37e-7 drift), interleaved with other units.
+        commands = [
+            {'Type': 5, 'A': -1, 'B': 0, 'C': 10, 'D': 0.8500000238418579},
+            {'Type': 5, 'A': -1, 'B': 36, 'C': 10, 'D': 0.8500000238418579},
+            {'Type': 5, 'A': 6, 'B': -1, 'C': 10, 'D': 1.1764706373214722},
+            {'Type': 5, 'A': 7, 'B': -1, 'C': 10, 'D': 1.1764700412750244},
+            {'Type': 5, 'A': 474, 'B': -1, 'C': 10, 'D': 1.058823585510254},
+            {'Type': 5, 'A': 73, 'B': -1, 'C': 10, 'D': 0.9411764740943909},
+            # Interleaved add breaks mul run -> must keep all 3 ops for unit 100.
+            {'Type': 4, 'A': 100, 'B': -1, 'C': 10, 'D': 0.5},
+            {'Type': 5, 'A': 100, 'B': -1, 'C': 10, 'D': 1.1764706373214722},
+            # Interleaved set breaks mul run -> must keep all 3 ops for unit 101.
+            {'Type': 0, 'A': 101, 'B': -1, 'C': 10, 'D': 2.0},
+            {'Type': 5, 'A': 101, 'B': -1, 'C': 10, 'D': 1.1764706373214722},
+            # Single mul left untouched for unit 102 (class 0 gave 0.85; test single ~1 mul separately below).
+        ]
+        decoded = module.decode(commands, units)
+        by_unit = {}
+        for effect in decoded:
+            by_unit.setdefault(effect['unit'], []).append((effect['op'], effect['value']))
+        self.assertNotIn(6, by_unit)
+        self.assertNotIn(7, by_unit)
+        self.assertEqual(by_unit[474], [('mul', 0.8500000238418579), ('mul', 1.058823585510254)])
+        self.assertEqual(by_unit[73], [('mul', 0.8500000238418579), ('mul', 0.9411764740943909)])
+        self.assertEqual(by_unit[100], [('mul', 0.8500000238418579), ('add', 0.5), ('mul', 1.1764706373214722)])
+        self.assertEqual(by_unit[101], [('mul', 0.8500000238418579), ('set', 2.0), ('mul', 1.1764706373214722)])
+        self.assertEqual(by_unit[102], [('mul', 0.8500000238418579)])
+        # Single near-1 mul and outside-threshold multi-mul (>= 1e-4) remain untouched.
+        single_and_outside = module.decode([
+            {'Type': 5, 'A': 6, 'B': -1, 'C': 10, 'D': 1.0},
+            {'Type': 5, 'A': 7, 'B': -1, 'C': 10, 'D': 1.0002},
+            {'Type': 5, 'A': 7, 'B': -1, 'C': 10, 'D': 1.0},
+        ], units)
+        self.assertEqual(single_and_outside, [
+            {'unit': 6, 'stat': 'reload', 'op': 'mul', 'value': 1.0},
+            {'unit': 7, 'stat': 'reload', 'op': 'mul', 'value': 1.0002},
+            {'unit': 7, 'stat': 'reload', 'op': 'mul', 'value': 1.0},
+        ])
+
+    def test_generated_thumb_ring_437_drops_only_8_cancelling_units_and_keeps_non_1_muls(self):
+        effects = self.data['techs']['437']['effects']
+        reload_by_unit = {}
+        for effect in effects:
+            if effect['stat'] == 'reload':
+                reload_by_unit.setdefault(effect['unit'], []).append((effect['op'], effect['value']))
+        for uid in (6, 7, 185, 1010, 1012, 1155, 2562, 2564):
+            self.assertNotIn(uid, reload_by_unit, f'tech 437 should drop cancelling reload mul for unit {uid}')
+        for uid in (39, 73, 474, 559, 827, 829, 2700, 2701):
+            self.assertEqual(len(reload_by_unit[uid]), 2, f'tech 437 should preserve non-1 reload muls for unit {uid}')
+
 
 if __name__ == '__main__':
     unittest.main()

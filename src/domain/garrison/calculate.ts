@@ -23,6 +23,10 @@ import {
 import { buildingProductionScope, candidate, getStaticIndex, snapshot } from './snapshot';
 import { computeGarrisonTechs } from './techFilter';
 
+// Issue 1593 / Issue 1262: .dat float32 负偏上限约 1.37e-6，全库单兵种最小真实数学负间隙为 1.6454e-3，
+// 1e-5 容差在两者间保留约 164 倍安全边际，消除浮点误扣且零假阳性。
+const GARRISON_FLOOR_EPSILON = 1e-5;
+
 export function getFreeGarrisonTechs(ctx: GeneralGarrisonContext, b: Building, config: GeneralGarrisonConfig, data = GENERAL_GARRISON_DATA): number[] {
   return freeGarrisonTechs(ctx, b, config, technologyData(data));
 }
@@ -229,7 +233,7 @@ function calculateGarrison(
   }
   if (explanation)
     explanation.buildingThreshold = { attack, reload: B.reload, source: secondaryAttack !== undefined ? 'secondary' : hasSecondary ? 'building' : 'primary' };
-  const wholeSlotsFor = (quotient: number) => Math.floor(quotient + 1e-9);
+  const wholeSlotsFor = (quotient: number) => Math.floor(quotient + GARRISON_FLOOR_EPSILON);
   const projectilesFor = (slots: number) => (hasPrimary ? Math.max(1, slots) : Math.max(0, slots - 1));
   const cappedProjectiles = (wholeSlots: number) => projectilesFor(Math.min(B.max, B.total + wholeSlots));
   const countShots = (p: number) => cappedProjectiles(wholeSlotsFor(p / buildingPower));

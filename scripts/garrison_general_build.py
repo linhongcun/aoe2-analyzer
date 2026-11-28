@@ -7,6 +7,7 @@ python3 scripts/garrison_general_build.py [--check]
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import urllib.request
@@ -102,6 +103,39 @@ def strings(locale):
     return json.loads(path.read_text())
 
 
+CANCEL_MUL_EPS = 1e-4
+
+
+def _prune_cancelling_muls(effects):
+    """Issue 1593: within a single rule, drop contiguous pure-mul runs (>=2 ops)
+    on the same (unit, stat) whose product cancels to ~1 (|prod - 1| < 1e-4).
+
+    Scope: operates strictly inside one decoded rule's effects list—never merges
+    across separate rules, never spans across interleaved set/add operations on
+    the same (unit, stat), and leaves single mul ops or non-1 products intact.
+    """
+    by_key = {}
+    for idx, effect in enumerate(effects):
+        by_key.setdefault((effect['unit'], effect['stat']), []).append(idx)
+    drop = set()
+    for indices in by_key.values():
+        run = []
+        for idx in indices:
+            if effects[idx]['op'] == 'mul':
+                run.append(idx)
+            else:
+                if len(run) >= 2:
+                    prod = math.prod(effects[r]['value'] for r in run)
+                    if math.isfinite(prod) and abs(prod - 1.0) < CANCEL_MUL_EPS:
+                        drop.update(run)
+                run = []
+        if len(run) >= 2:
+            prod = math.prod(effects[r]['value'] for r in run)
+            if math.isfinite(prod) and abs(prod - 1.0) < CANCEL_MUL_EPS:
+                drop.update(run)
+    return [effect for idx, effect in enumerate(effects) if idx not in drop] if drop else effects
+
+
 def decode(commands, units, canonical=None):
     """Expand raw unit/class targets and keep encoded attack classes separate."""
     canonical = canonical or {}
@@ -141,7 +175,7 @@ def decode(commands, units, canonical=None):
             emitted[group] = occurrences[source]
             result.append({'unit': actual, 'stat': ATTRS[attr],
                            'op': {0: 'set', 4: 'add', 5: 'mul'}[typ], 'value': value})
-    return result
+    return _prune_cancelling_muls(result)
 
 
 def training_changes(commands, units):

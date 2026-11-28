@@ -398,7 +398,7 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     expect(toggleGeneralGarrisonTech(preCtx, preTc, cfg('Britons', 4, []), 233, preData)).toEqual([233]);
     expect(toggleGeneralGarrisonTech(preCtx, preTc, cfg('Britons', 4, [199, 233]), 199, preData)).toEqual([233]);
 
-    // 2. R11 P2-1: 副弹丸攻击 20 -> 20 + 1e-11 在阈值处令弹丸 1 -> 0，精确比较不吞掉
+    // 2. R11 P2-1: 副弹丸攻击 20 -> 20 + 1e-11 在 1e-5 整槽阈值（Issue 1593）处令弹丸 1 -> 0，精确比较不吞掉
     const epsData = cloneData();
     epsData.techs = { 233: mkRule(233, [{ unit: 54, stat: 'attack', op: 'add', value: 1e-11 }]) };
     epsData.civs.Britons!.automatic = [];
@@ -406,7 +406,7 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     epsData.conditional = [];
     epsData.units[54] = { ...epsData.units[54]!, attack: 20 };
     for (const form of tcForms) epsData.units[form] = { ...epsData.units[form]!, reload: 2, secondaryProjectile: 54 };
-    epsData.units[492] = { ...epsData.units[492]!, attack: 19.999999980005, reload: 2, total: 1, firepower: 1 };
+    epsData.units[492] = { ...epsData.units[492]!, attack: 19.999800000005, reload: 2, total: 1, firepower: 1 };
     expect(techIds(109, 'Britons', 4, epsData)).toContain(233);
     const epsBefore = calculateGeneralGarrison(ctx, tc, cfg('Britons', 4, [], [{ unitId: 492, count: '1', entry: 'enter' }]), epsData);
     const epsAfter = calculateGeneralGarrison(ctx, tc, cfg('Britons', 4, [233], [{ unitId: 492, count: '1', entry: 'enter' }]), epsData);
@@ -444,5 +444,18 @@ describe('Issue 1404: getGarrisonTechs 数据驱动过滤与正例锁定', () =>
     constCapData.conditional = [];
     constCapData.techs = Object.fromEntries(capIds.map((id) => [id, mkRule(id, [{ unit: 109, stat: 'capacity', op: 'set', value: 15 }])]));
     expect(techIds(109, 'Britons', 4, constCapData)).toEqual([]);
+  });
+
+  it('Issue 1593 契约守卫：宿主仅含 8 个扳指互抵单位时严格过滤手选与免费 437（注回旧互抵乘数复现误留）', () => {
+    const cancelledOnlyData = structuredClone({ ...GENERAL_GARRISON_DATA, unitUpgradeTechs: GARRISON_TECH_DATA.unitUpgradeTechs });
+    cancelledOnlyData.rosterIds = [6, 7, 185, 1010, 1012, 1155, 2562, 2564];
+    expect(techIds(109, 'Vietnamese', 4, cancelledOnlyData)).not.toContain(437);
+    expect(techIds(109, 'Tatars', 4, cancelledOnlyData)).not.toContain(437);
+    cancelledOnlyData.techs[437]!.effects.push(
+      { unit: 6, stat: 'reload', op: 'mul', value: 0.8500000238418579 },
+      { unit: 6, stat: 'reload', op: 'mul', value: 1.1764706373214722 },
+    );
+    expect(techIds(109, 'Vietnamese', 4, cancelledOnlyData)).toContain(437);
+    expect(techIds(109, 'Tatars', 4, cancelledOnlyData)).toContain(437);
   });
 });

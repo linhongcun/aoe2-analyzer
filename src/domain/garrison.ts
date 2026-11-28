@@ -38,6 +38,8 @@ export interface GarrisonData {
 }
 export const GARRISON_DATA = raw as unknown as GarrisonData;
 export const GARRISON_BUILDINGS = [109, 79, 234, 235] as const;
+// Issue 1593: 与通用驻军引擎对齐整槽取整容差（覆盖 .dat float32 负偏上限 1.37e-6，距最小真实负间隙 1.6454e-3 保留约 164 倍边际）。
+const GARRISON_FLOOR_EPSILON = 1e-5;
 export interface GarrisonContext {
   core: Core;
   trees: Trees;
@@ -180,7 +182,7 @@ export function calculateGarrison(ctx: GarrisonContext, b: Building, config: Gar
   const max = B.max - absentMain;
   const unitPower = V.attack / V.reload - V.firepower;
   const arrowPower = B.attack / B.reload;
-  const arrows = (count: number) => base + Math.min(B.max - B.total, Math.floor((count * unitPower) / arrowPower + 1e-9));
+  const arrows = (count: number) => base + Math.min(B.max - B.total, Math.floor((count * unitPower) / arrowPower + GARRISON_FLOOR_EPSILON));
   result.baseArrows = base;
   result.maxArrows = max;
   result.totalArrows = arrows(n);

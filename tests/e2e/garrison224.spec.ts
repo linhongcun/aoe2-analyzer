@@ -484,12 +484,12 @@ test('#1262 空、零与待核实保留各自读数', async ({ page }) => {
 });
 
 test('#1262 仍需火力时，极小的差值不会显示为零', async ({ page }) => {
-  await page.goto(url(79, 'Dravidians', 3, '6:2:e'));
-  await expect(total(page)).toHaveText('1');
+  // Issue 1593: 使用真实数学差值约 0.00294（非 float32 负偏误扣）验证极小差值渲染为「小于 0.01」
+  await page.goto(url(109, 'Chinese', 4, '24:6:e,559:1:e', '437'));
+  await expect(total(page)).toHaveText('9');
   await expect(firepower(page)).toContainText('当前差 小于 0.01');
-  await expect(firepower(page)).toContainText('再驻 1 个即增加');
-  await quantity(page).fill('3');
-  await expect(total(page)).toHaveText('2');
+  await quantity(page).fill('7');
+  await expect(total(page)).toHaveText('10');
 });
 
 test('#1262 炮塔、强化教堂与非射击模式使用各自口径', async ({ page }) => {
