@@ -31,7 +31,7 @@ test('#889 / Issue 1563 对比页可见陆战 7 轴雷达、客观分值、资�
   await expect(basis).toBeVisible();
   await expect(summary).toContainText('DE 188329');
   await expect(summary).toContainText('0–10 模型指数不是胜率或精确战力');
-  await expect(summary).toContainText('海战另见独立海战视图');
+  await expect(summary).toContainText('可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照');
   await expect(basis).not.toContainText('规则待核');
   await expect(basis).not.toContainText('赢面');
   await expect(page.getByTestId('compare-rating-full')).toHaveCount(0);
@@ -39,9 +39,9 @@ test('#889 / Issue 1563 对比页可见陆战 7 轴雷达、客观分值、资�
   const full = page.getByTestId('compare-rating-full');
   await expect(full).toContainText('完整计算口径');
   await expect(full).toContainText('1. 数据来源与非胜率声明');
-  await expect(full).toContainText('2. 陆海解耦边界');
-  await expect(full).toContainText('3. 军事 4 轴聚合规则');
-  await expect(full).toContainText('4. 僧侣 / 防御 / 经济口径');
+  await expect(full).toContainText('2. 陆海解耦与 3 档时代门控');
+  await expect(full).toContainText('3. 军事聚合与后期缺金口径');
+  await expect(full).toContainText('4. 空轴标注与非贸易金流边界');
   await expect(page.locator('#crd')).toBeVisible();
   await expect(page.locator('#crd')).toHaveAttribute('aria-label', /不是胜率/);
   await expect(page.locator('#ctab')).toBeVisible();

@@ -7,6 +7,11 @@ import scouting from '../../data/content/scouting.json';
 import pageMetadata from '../../data/game/page-metadata.json';
 import teamBonuses from '../../data/game/team_bonuses.json';
 import civEvaluation from '../../data/game/civ_evaluation.json';
+import civEvaluationA4None from '../../data/game/civ_evaluation_a4_none.json';
+import civEvaluationA3Full from '../../data/game/civ_evaluation_a3_full.json';
+import civEvaluationA3None from '../../data/game/civ_evaluation_a3_none.json';
+import civEvaluationA2Full from '../../data/game/civ_evaluation_a2_full.json';
+import civEvaluationA2None from '../../data/game/civ_evaluation_a2_none.json';
 import validateCivEvaluation from '../../src/content/schema/compiled/civ-evaluation.mjs';
 import mapTactics from '../../data/content/map-tactics.json';
 import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
@@ -74,11 +79,19 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     await expect(import('../../src/domain/teamBonuses')).rejects.toThrow(/数据.*校验/);
   });
 
-  it('文明能力评估预编译校验器接受当前载荷并拒绝越界分值或未登记字段', () => {
-    expect(validateCivEvaluation(civEvaluation)).toBe(true);
+  it('文明能力评估预编译校验器接受全部 6 份切片并拒绝越界分值、正 delta 或 defense.freeGoldTechs', () => {
+    for (const sliceData of [civEvaluation, civEvaluationA4None, civEvaluationA3Full, civEvaluationA3None, civEvaluationA2Full, civEvaluationA2None]) {
+      expect(validateCivEvaluation(sliceData)).toBe(true);
+    }
     const badScore = structuredClone(civEvaluation);
     badScore.civs.Franks!.scores[0] = 10.5;
     expect(validateCivEvaluation(badScore)).toBe(false);
+    const badDelta = structuredClone(civEvaluationA4None);
+    badDelta.civs.Turks!.deltas[0] = 0.2;
+    expect(validateCivEvaluation(badDelta)).toBe(false);
+    const badDefense = structuredClone(civEvaluationA4None) as unknown as Record<string, unknown>;
+    (badDefense.civs as Record<string, { axes: { defense: Record<string, unknown> } }>).Turks!.axes.defense.freeGoldTechs = [];
+    expect(validateCivEvaluation(badDefense)).toBe(false);
     const extraField = { ...structuredClone(civEvaluation), leaked: true };
     expect(validateCivEvaluation(extraField)).toBe(false);
   });

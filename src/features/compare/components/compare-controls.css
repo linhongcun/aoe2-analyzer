@@ -1,0 +1,329 @@
+/* Issue 1564: Age & gold-supply segmented controls, slice badge, invalid-param notice, delta cells, and free-gold/non-trade callouts. */
+.compare-slice-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-warn-soft);
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.eval-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 0 0 var(--space-3);
+  padding: 10px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.eval-control-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.eval-control-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.eval-seg {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+}
+
+.eval-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.eval-seg-btn:hover {
+  background: var(--color-surface);
+}
+
+.eval-seg-btn[aria-pressed='true'] {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
+
+.eval-seg-btn:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+.eval-invalid-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--space-3);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-link-soft);
+  color: var(--color-text);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.eval-invalid-note .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-link);
+}
+
+/* Table score + delta & empty axis states */
+.compare-scores-hint-mobile {
+  display: none;
+}
+
+.compare-score-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.compare-delta {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.compare-delta.is-neg {
+  color: var(--color-bad);
+}
+
+.compare-delta.is-zero {
+  color: var(--color-muted);
+}
+
+.compare-empty-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+  line-height: 1.35;
+}
+
+/* Evidence card empty box, free-gold UT prerequisite box & non-trade gold box */
+.ev-card-score.is-empty {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+}
+
+.ev-empty-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ev-empty-box .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-muted);
+}
+
+.ev-empty-box p {
+  margin: 0;
+}
+
+.ev-prereq {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-warn-soft);
+}
+
+.ev-prereq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ev-prereq-pill .ic {
+  width: 13px;
+  height: 13px;
+}
+
+.ev-prereq-text,
+.ev-prereq-order {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+.ev-prereq-order {
+  margin-top: 4px;
+  color: var(--color-muted);
+}
+
+.ev-nontrade {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-link);
+  background: var(--color-surface-2);
+}
+
+.ev-nontrade-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ev-nontrade-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* Error secondary recovery button */
+.compare-eval-error-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.compare-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.compare-reset-btn:hover {
+  background: var(--color-surface-2);
+}
+
+.compare-reset-btn:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .eval-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .eval-control-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .eval-seg {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .eval-seg-btn {
+    flex: 1 1 auto;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .compare-scores-hint-desktop {
+    display: none;
+  }
+
+  .compare-scores-hint-mobile {
+    display: inline;
+  }
+
+  .compare-score-wrap {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+
+  .compare-delta-paren,
+  .compare-nofree-paren {
+    display: none;
+  }
+
+  .compare-empty-state.is-nofree {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    font-size: 12px;
+  }
+
+  .compare-eval-error-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .compare-reset-btn {
+    width: 100%;
+  }
+}

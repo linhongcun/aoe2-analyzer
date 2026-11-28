@@ -1,31 +1,74 @@
 /**
- * Issue 1563: On-demand lazy loader for data/game/civ_evaluation.json.
- * Uses ?url + fetch() + precompiled Ajv standalone validator so #/compare never
- * bundles trees/effects/eco/garrison_general or the evaluation JSON into JS chunks.
+ * Issue 1563 / Issue 1564: On-demand per-slice lazy loader for all 6 land evaluation snapshots.
+ * Uses ?url + fetch() + precompiled Ajv standalone validator so #/compare never bundles
+ * trees/effects/eco/garrison_general or the evaluation JSON payloads into JS chunks.
  */
 import { useEffect, useState } from 'react';
-import evalUrl from '../../data/game/civ_evaluation.json?url';
+import evalA2FullUrl from '../../data/game/civ_evaluation_a2_full.json?url';
+import evalA2NoneUrl from '../../data/game/civ_evaluation_a2_none.json?url';
+import evalA3FullUrl from '../../data/game/civ_evaluation_a3_full.json?url';
+import evalA3NoneUrl from '../../data/game/civ_evaluation_a3_none.json?url';
+import evalA4NoneUrl from '../../data/game/civ_evaluation_a4_none.json?url';
+import evalA4FullUrl from '../../data/game/civ_evaluation.json?url';
 import validate from '../content/schema/compiled/civ-evaluation.mjs';
-import type { CivEvaluationData } from '../domain/civEvaluationTypes';
+import { DEFAULT_LAND_SLICE, landSliceKey, type CivEvaluationData, type EvalAge, type GoldState, type LandEvalSliceKey } from '../domain/civEvaluationTypes';
 import { readValidatedJson } from './validatedJson';
 
-let pending: Promise<CivEvaluationData> | undefined;
+const SLICE_URLS: Readonly<Record<LandEvalSliceKey, string>> = {
+  a4_full: evalA4FullUrl,
+  a4_none: evalA4NoneUrl,
+  a3_full: evalA3FullUrl,
+  a3_none: evalA3NoneUrl,
+  a2_full: evalA2FullUrl,
+  a2_none: evalA2NoneUrl,
+};
 
-/** Fetches and validates the precomputed land evaluation payload; failed requests are never cached. */
-export function loadCivEvaluation(reload = false): Promise<CivEvaluationData> {
-  if (reload) pending = undefined;
-  if (pending) return pending;
-  const request = fetch(evalUrl)
+const pending = new Map<LandEvalSliceKey, Promise<CivEvaluationData>>();
+const resolved = new Map<LandEvalSliceKey, CivEvaluationData>();
+
+/** Targeted cache invalidation for a single slice (prevents retry from evicting unrelated cached slices). */
+export function clearCivEvaluationSlice(key: LandEvalSliceKey): void {
+  pending.delete(key);
+  resolved.delete(key);
+}
+
+/** Fetches and validates one precomputed land evaluation slice; failed requests are never cached. */
+export function loadCivEvaluation(reload?: boolean): Promise<CivEvaluationData>;
+export function loadCivEvaluation(slice: { age: EvalAge; goldState: GoldState }, reload?: boolean): Promise<CivEvaluationData>;
+export function loadCivEvaluation(
+  sliceOrReload: boolean | { age: EvalAge; goldState: GoldState } = DEFAULT_LAND_SLICE,
+  reload = false,
+): Promise<CivEvaluationData> {
+  const isBool = typeof sliceOrReload === 'boolean';
+  const slice = isBool ? DEFAULT_LAND_SLICE : sliceOrReload;
+  const forceReload = isBool ? sliceOrReload : reload;
+  const key = landSliceKey(slice.age, slice.goldState);
+
+  if (forceReload) {
+    pending.delete(key);
+    resolved.delete(key);
+  } else {
+    const cached = resolved.get(key);
+    if (cached) return Promise.resolve(cached);
+    const inflight = pending.get(key);
+    if (inflight) return inflight;
+  }
+
+  const request = fetch(SLICE_URLS[key])
     .then(async (response) => {
       if (!response.ok) throw new Error('客观能力评估数据读取失败');
-      return readValidatedJson(await response.json(), validate, '客观能力评估数据');
+      const parsed = readValidatedJson(await response.json(), validate, '客观能力评估数据');
+      if (pending.get(key) === request) {
+        resolved.set(key, parsed);
+      }
+      return parsed;
     })
     .catch((error: unknown) => {
-      if (pending === request) pending = undefined;
+      if (pending.get(key) === request) pending.delete(key);
       throw error;
     });
-  pending = request;
-  return pending;
+  pending.set(key, request);
+  return request;
 }
 
 export interface CivEvaluationState {
@@ -34,37 +77,56 @@ export interface CivEvaluationState {
   retry: () => void;
 }
 
-export function useCivEvaluation(initialData?: CivEvaluationData): CivEvaluationState {
-  const [data, setData] = useState<CivEvaluationData | null>(initialData ?? null);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+function isEvaluationData(v: unknown): v is CivEvaluationData {
+  return !!v && typeof v === 'object' && 'schemaVersion' in v && 'civs' in v;
+}
+
+export function useCivEvaluation(initialData?: CivEvaluationData): CivEvaluationState;
+export function useCivEvaluation(slice: { age: EvalAge; goldState: GoldState }, initialData?: CivEvaluationData): CivEvaluationState;
+export function useCivEvaluation(
+  sliceOrInitial?: CivEvaluationData | { age: EvalAge; goldState: GoldState },
+  initialDataArg?: CivEvaluationData,
+): CivEvaluationState {
+  const initialData = isEvaluationData(sliceOrInitial) ? sliceOrInitial : initialDataArg;
+  const age: EvalAge = !isEvaluationData(sliceOrInitial) && sliceOrInitial ? sliceOrInitial.age : DEFAULT_LAND_SLICE.age;
+  const goldState: GoldState = !isEvaluationData(sliceOrInitial) && sliceOrInitial ? sliceOrInitial.goldState : DEFAULT_LAND_SLICE.goldState;
+  const key = landSliceKey(age, goldState);
+  const matchingInitial = initialData && initialData.meta.slice.age === age && initialData.meta.slice.goldState === goldState ? initialData : undefined;
+
+  const [state, setState] = useState<{ key: LandEvalSliceKey; data: CivEvaluationData | null; error: boolean }>(() => ({
+    key,
+    data: matchingInitial ?? resolved.get(key) ?? null,
+    error: false,
+  }));
+  const [retrySeq, setRetrySeq] = useState(0);
 
   useEffect(() => {
-    if (initialData && attempt === 0) return;
+    if ((matchingInitial && retrySeq === 0) || resolved.has(key)) return;
     let active = true;
-    loadCivEvaluation(attempt > 0).then(
+    // Always call reload=false; targeted invalidation happens only inside retry() for the active slice key.
+    loadCivEvaluation({ age, goldState }, false).then(
       (loaded) => {
-        if (active) {
-          setData(loaded);
-          setError(false);
-        }
+        if (active) setState({ key, data: loaded, error: false });
       },
       () => {
-        if (active) setError(true);
+        if (active) setState({ key, data: null, error: true });
       },
     );
     return () => {
       active = false;
     };
-  }, [attempt, initialData]);
+  }, [age, goldState, key, matchingInitial, retrySeq]);
+
+  const effectiveData = matchingInitial && retrySeq === 0 ? matchingInitial : state.key === key ? state.data : (resolved.get(key) ?? null);
+  const effectiveError = state.key === key ? state.error : false;
 
   return {
-    data,
-    error,
+    data: effectiveData,
+    error: effectiveError,
     retry: () => {
-      setError(false);
-      setData(null);
-      setAttempt((value) => value + 1);
+      clearCivEvaluationSlice(key);
+      setState({ key, data: null, error: false });
+      setRetrySeq((value) => value + 1);
     },
   };
 }

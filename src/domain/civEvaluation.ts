@@ -1,12 +1,12 @@
 /**
- * Issue 1563: Main pure entrypoint for deterministic 7-axis land civilization evaluation.
+ * Issue 1563 / Issue 1564: Main pure entrypoint for deterministic 7-axis land civilization evaluation
+ * across 3 ages (Feudal / Castle / Imperial) x 2 gold states (full / none).
  * Composes military, systems (monk + defense), and economy modules with zero React/UI imports
  * and zero direct core JSON imports (all data injected via CivEvalContext).
  */
 import type { Core } from '../data/core';
-import { makeSimContext } from './simulator';
-import type { UnitCivRankResult } from './unitCivRank';
 import { evaluateEconomyAxis } from './civEvaluationEco';
+import { buildLandRubric, buildSliceSummary } from './civEvaluationMeta';
 import { ALL_MIL_BRANCHES, EXCLUDED_MIL_UNIT_IDS, evaluateMilitaryAxes } from './civEvaluationMilitary';
 import { evaluateDefenseAxis, evaluateMonkAxis, RELIGIOUS_UNIT_IDS } from './civEvaluationSystems';
 import {
@@ -16,10 +16,14 @@ import {
   type CivEvalEntry,
   type CivEvalSlice,
   type CivEvaluationData,
-  type CivEvaluationRubric,
   type EvalAxisMeta,
+  type EvalDeltaTuple,
   type LandAxisKey,
+  type UnitRankCache,
 } from './civEvaluationTypes';
+import { makeSimContext } from './simulator';
+
+export { buildLandRubric, buildSliceSummary };
 
 export interface PoolAuditResult {
   totalUnits: number;
@@ -77,32 +81,6 @@ export function auditMilitaryUnitPool(core: Pick<Core, 'units' | 'unitById'>): P
   };
 }
 
-export function buildLandRubric(version: string, date: string): CivEvaluationRubric {
-  return {
-    version,
-    date,
-    summary: `基于 DE ${version} 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；本区评估陆战 7 维，海战另见独立海战视图。`,
-    cards: [
-      {
-        title: '1. 数据来源与非胜率声明',
-        body: `基于本站当前 DE ${version} 游戏数据确定性派生，输出 0–10 一位小数模型指数，仅反映满科技面板与体系完整度，不代表对局胜率或精确战力。`,
-      },
-      {
-        title: '2. 陆海解耦边界',
-        body: '本区仅评估陆战 7 维（骑兵、远程、步兵、攻城、僧侣、防御、经济）；船坞与战船能力在独立海战评估视图另行提供，不混入陆战雷达。',
-      },
-      {
-        title: '3. 军事 4 轴聚合规则',
-        body: '候选池排除零造价限量召唤兵种（如库曼雇佣兵）；以最强可用支线满科技分位主导上限（80%），辅以可用支线覆盖度与关键升级完整度修正（20%）。',
-      },
-      {
-        title: '4. 僧侣 / 防御 / 经济口径',
-        body: '僧侣轴中性呈现 10 项差异化修道院科技清单与属性（不把缺异教/信念标为大后期弱点）；防御轴涵盖满科技通用与特色防御建筑；经济轴采用多因子结构化评估，明确区分「已计入客观因子」与「已生效未折算特殊机制」。',
-      },
-    ],
-  };
-}
-
 /** Returns top-N land axes for a civilization (stable tie-break by fixed axis order). */
 export function topLandAxes(
   entry: CivEvalEntry,
@@ -116,24 +94,42 @@ export function topLandAxes(
     .map(({ key, zh, shareLabel, score }) => ({ key, zh, shareLabel, score }));
 }
 
+export interface EvaluateCivsOptions {
+  civList?: readonly string[];
+  fullRef?: CivEvaluationData;
+  unitRankCache?: UnitRankCache;
+}
+
 /**
- * Pure deterministic evaluation entrypoint.
- * Issue 1563 computes { age: 4, goldState: 'full', theater: 'land' }.
- * Full 56-civ cross-section is always computed first so percentiles remain invariant when opts.civList filters output.
+ * Pure deterministic evaluation entrypoint across all 6 land slices (age 2|3|4 x goldState full|none).
+ * Self-sufficient contract: when goldState='none' and fullRef is omitted (or partial/mismatched),
+ * automatically computes the full 56-civ same-age full reference first using the shared age-keyed cache.
  */
-export function evaluateCivs(ctx: CivEvalContext, slice: CivEvalSlice = DEFAULT_LAND_SLICE, opts?: { civList?: readonly string[] }): CivEvaluationData {
+export function evaluateCivs(ctx: CivEvalContext, slice: CivEvalSlice = DEFAULT_LAND_SLICE, opts: EvaluateCivsOptions = {}): CivEvaluationData {
   if (slice.theater !== 'land') {
-    throw new Error(`Unsupported theater "${slice.theater}" in Issue 1563 land evaluator (reserved for Issue 1565)`);
+    throw new Error(`Unsupported theater "${slice.theater}" in land evaluator (reserved for Issue 1565)`);
   }
   const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
-  const unitRankCache = new Map<number, UnitCivRankResult>();
+  const unitRankCache: UnitRankCache = opts.unitRankCache ?? new Map();
+
+  let fullRef: CivEvaluationData | undefined;
+  if (slice.goldState === 'none') {
+    const candidate = opts.fullRef;
+    const validFullRef =
+      candidate &&
+      candidate.meta.slice.age === slice.age &&
+      candidate.meta.slice.goldState === 'full' &&
+      candidate.meta.slice.theater === 'land' &&
+      candidate.meta.civCount === ctx.civs.length;
+    fullRef = validFullRef ? candidate : evaluateCivs(ctx, { age: slice.age, goldState: 'full', theater: 'land' }, { unitRankCache });
+  }
 
   const mil = evaluateMilitaryAxes(ctx, simCtx, slice.age, slice.goldState, unitRankCache);
-  const monk = evaluateMonkAxis(ctx, simCtx, slice.age, unitRankCache);
-  const defense = evaluateDefenseAxis(ctx, simCtx, slice.age);
-  const economy = evaluateEconomyAxis(ctx, slice.age);
+  const monk = evaluateMonkAxis(ctx, simCtx, slice.age, unitRankCache, slice.goldState);
+  const defense = evaluateDefenseAxis(ctx, simCtx, slice.age, slice.goldState);
+  const economy = evaluateEconomyAxis(ctx, slice.age, slice.goldState);
 
-  const selectedSet = opts?.civList ? new Set(opts.civList) : null;
+  const selectedSet = opts.civList ? new Set(opts.civList) : null;
   const sortedCivs = [...ctx.civs].sort((a, b) => a.en.localeCompare(b.en));
   const civEntries: Record<string, CivEvalEntry> = {};
 
@@ -146,10 +142,23 @@ export function evaluateCivs(ctx: CivEvalContext, slice: CivEvalSlice = DEFAULT_
     const mnk = monk[c.en]!;
     const def = defense[c.en]!;
     const eco = economy[c.en]!;
-    civEntries[c.en] = {
-      scores: [cav.score, rng.score, inf.score, sge.score, mnk.score, def.score, eco.score],
-      axes: { cavalry: cav, ranged: rng, infantry: inf, siege: sge, monk: mnk, defense: def, economy: eco },
-    };
+    const scores: CivEvalEntry['scores'] = [cav.score, rng.score, inf.score, sge.score, mnk.score, def.score, eco.score];
+    const axesObj = { cavalry: cav, ranged: rng, infantry: inf, siege: sge, monk: mnk, defense: def, economy: eco };
+    const entry: CivEvalEntry = { scores, axes: axesObj };
+    if (slice.goldState === 'none' && fullRef) {
+      const fullEntry = fullRef.civs[c.en]!;
+      const deltas = LAND_AXES.map((meta, idx) => {
+        const curAxis = axesObj[meta.key];
+        const fullAxis = fullEntry.axes[meta.key];
+        if (curAxis.status === 'ok' && fullAxis.status === 'ok') {
+          const diff = Math.round((scores[idx]! - fullEntry.scores[idx]!) * 10) / 10;
+          return Object.is(diff, -0) ? 0 : diff;
+        }
+        return null;
+      }) as EvalDeltaTuple;
+      entry.deltas = deltas;
+    }
+    civEntries[c.en] = entry;
   }
 
   return {
@@ -164,7 +173,7 @@ export function evaluateCivs(ctx: CivEvalContext, slice: CivEvalSlice = DEFAULT_
       slice: { ...slice },
     },
     axes: LAND_AXES.map((a) => ({ ...a })),
-    rubric: buildLandRubric(ctx.metaSource.patch, ctx.metaSource.date),
+    rubric: buildLandRubric(ctx.metaSource.patch, ctx.metaSource.date, slice),
     civs: civEntries,
   };
 }

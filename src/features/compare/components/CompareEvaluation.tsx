@@ -1,51 +1,28 @@
 /**
- * Issue 1563: Objective 7-axis land capability evaluation section for #/compare.
- * Supports lazy loading skeleton, retryable error fallback, and pure SSR rendering via initialData.
+ * Issue 1563 / Issue 1564: Objective 7-axis land capability evaluation section for #/compare.
+ * Supports 6 slices (Feudal/Castle/Imperial x full/no-gold), lifted axis expansion state,
+ * delta cells, empty-axis badges, lazy loading skeleton, dual-button error fallback, and SSR.
  */
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCivEvaluation } from '../../../data/civEvaluation';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
-import { LAND_AXES, type CivEvaluationData, type CivEvaluationRubric, type LandAxisKey } from '../../../domain/civEvaluationTypes';
+import { buildLandRubric, EVAL_AGE_ZH, EVAL_GOLD_ZH } from '../../../domain/civEvaluationMeta';
+import { LAND_AXES, type AxisStatus, type CivEvaluationData, type EvalAge, type GoldState, type LandAxisKey } from '../../../domain/civEvaluationTypes';
 import type { Civ } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { RatingHelp } from '../../../shared/ui/RatingHelp';
 import { Radar } from '../../../shared/ui/widgets';
+import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import { CompareEvalControls, CompareEvalInvalidNote, CompareSliceBadge, CompareSliceSummary } from './CompareEvalControls';
 import { CompareEvidence } from './CompareEvidence';
 import { CompareRubric } from './CompareRubric';
 import './compare-evidence.css';
 
-function fallbackRubric(patch: string): CivEvaluationRubric {
-  return {
-    version: patch,
-    date: '2026-10-28',
-    summary: `基于 DE ${patch} 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；本区评估陆战 7 维，海战另见独立海战视图。`,
-    cards: [
-      {
-        title: '1. 数据来源与非胜率声明',
-        body: `基于本站当前 DE ${patch} 游戏数据确定性派生，输出 0–10 一位小数模型指数，仅反映满科技面板与体系完整度，不代表对局胜率或精确战力。`,
-      },
-      {
-        title: '2. 陆海解耦边界',
-        body: '本区仅评估陆战 7 维（骑兵、远程、步兵、攻城、僧侣、防御、经济）；船坞与战船能力在独立海战评估视图另行提供，不混入陆战雷达。',
-      },
-      {
-        title: '3. 军事 4 轴聚合规则',
-        body: '候选池排除零造价限量召唤兵种（如库曼雇佣兵）；以最强可用支线满科技分位主导上限（80%），辅以可用支线覆盖度与关键升级完整度修正（20%）。',
-      },
-      {
-        title: '4. 僧侣 / 防御 / 经济口径',
-        body: '僧侣轴中性呈现 10 项差异化修道院科技清单与属性（不把缺异教/信念标为大后期弱点）；防御轴涵盖满科技通用与特色防御建筑；经济轴采用多因子结构化评估，明确区分「已计入客观因子」与「已生效未折算特殊机制」。',
-      },
-    ],
-  };
-}
-
-function scoreClass(own: number, other: number, side: 'a' | 'b') {
-  const ownR = Math.round(own * 10);
-  const otherR = Math.round(other * 10);
-  return `compare-score num nw${ownR > otherR ? ` compare-higher compare-higher-${side}` : ''}`;
+function isLeading(ownStatus: AxisStatus, otherStatus: AxisStatus, ownScore: number, otherScore: number): boolean {
+  if (ownStatus !== 'ok') return false;
+  if (otherStatus !== 'ok') return true;
+  return Math.round(ownScore * 10) > Math.round(otherScore * 10);
 }
 
 function EvalCivHead({ civ, side }: { civ: Civ; side: 'a' | 'b' }) {
@@ -59,16 +36,90 @@ function EvalCivHead({ civ, side }: { civ: Civ; side: 'a' | 'b' }) {
   );
 }
 
-/** Pure presentational board (compatible with SSR renderToStaticMarkup when data is preloaded). */
-export function CompareEvaluationBoard({ a, b, data }: { a: Civ; b: Civ; data: CivEvaluationData }) {
-  const [expanded, setExpanded] = useState<Partial<Record<LandAxisKey, boolean>>>({});
+function ScoreCell({
+  score,
+  status,
+  leading,
+  side,
+  goldState,
+  delta,
+}: {
+  score: number;
+  status: AxisStatus;
+  leading: boolean;
+  side: 'a' | 'b';
+  goldState: GoldState;
+  delta?: number | null;
+}) {
+  if (status === 'locked') {
+    return (
+      <td className="compare-score-cell">
+        <span className="compare-empty-state">未解锁</span>
+      </td>
+    );
+  }
+  if (status === 'no-free-unit') {
+    return (
+      <td className="compare-score-cell">
+        <span className="compare-empty-state is-nofree">
+          <span className="compare-nofree-dash">—</span>
+          <span className="compare-nofree-paren">（</span>
+          <span className="compare-nofree-label">无免金单位</span>
+          <span className="compare-nofree-paren">）</span>
+        </span>
+      </td>
+    );
+  }
+  const cls = `compare-score num nw${leading ? ` compare-higher compare-higher-${side}` : ''}`;
+  if (goldState !== 'none' || delta === null || delta === undefined) {
+    return (
+      <td className="compare-score-cell">
+        <span className={cls}>{score.toFixed(1)}</span>
+      </td>
+    );
+  }
+  const neg = delta < 0;
+  return (
+    <td className="compare-score-cell">
+      <span className="compare-score-wrap">
+        <span className={cls}>{score.toFixed(1)}</span>
+        <span className={`compare-delta num nw${neg ? ' is-neg' : ' is-zero'}`}>
+          <span className="compare-delta-paren">(</span>
+          {neg ? `−${Math.abs(delta).toFixed(1)}` : '0.0'}
+          <span className="compare-delta-paren">)</span>
+        </span>
+      </span>
+    </td>
+  );
+}
+
+/** Pure presentational board (compatible with SSR renderToStaticMarkup and standalone rendering). */
+export function CompareEvaluationBoard({
+  a,
+  b,
+  data,
+  expanded: controlledExpanded,
+  onToggleAxis,
+}: {
+  a: Civ;
+  b: Civ;
+  data: CivEvaluationData;
+  expanded?: Partial<Record<LandAxisKey, boolean>>;
+  onToggleAxis?: (key: LandAxisKey) => void;
+}) {
+  const [localExpanded, setLocalExpanded] = useState<Partial<Record<LandAxisKey, boolean>>>({});
+  const expanded = controlledExpanded ?? localExpanded;
+  const toggleAxis = (key: LandAxisKey) => {
+    if (onToggleAxis) onToggleAxis(key);
+    else setLocalExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const entryA = data.civs[a.en];
   const entryB = data.civs[b.en];
   if (!entryA || !entryB) return null;
 
-  const toggleAxis = (key: LandAxisKey) => {
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const { age, goldState } = data.meta.slice;
+  const isNoneGold = goldState === 'none';
 
   return (
     <div className="compare-board">
@@ -77,7 +128,14 @@ export function CompareEvaluationBoard({ a, b, data }: { a: Civ; b: Civ; data: C
           <h3 id="compare-scores-title">
             陆战 <span className="num nw">7</span> 维能力对照
           </h3>
-          <span className="compare-scores-hint">点击任一维度展开双文明客观证据</span>
+          {isNoneGold ? (
+            <span className="compare-scores-hint">
+              <span className="compare-scores-hint-desktop">括号内为较同年代黄金充足态落差；点击维度核对零金单位与前置条件</span>
+              <span className="compare-scores-hint-mobile">次行为较同年代黄金充足态落差；点击维度核对零金单位与前置条件</span>
+            </span>
+          ) : (
+            <span className="compare-scores-hint">点击任一维度展开当前时代双文明客观证据</span>
+          )}
         </div>
         <table id="ctab">
           <tbody>
@@ -89,6 +147,8 @@ export function CompareEvaluationBoard({ a, b, data }: { a: Civ; b: Civ; data: C
             {data.axes.map((axis, index) => {
               const sa = entryA.scores[index] ?? 0;
               const sb = entryB.scores[index] ?? 0;
+              const statusA = entryA.axes[axis.key].status;
+              const statusB = entryB.axes[axis.key].status;
               const isOpen = !!expanded[axis.key];
               const panelId = `compare-ev-panel-${axis.key}`;
               return (
@@ -103,14 +163,26 @@ export function CompareEvaluationBoard({ a, b, data }: { a: Civ; b: Civ; data: C
                         </span>
                       </button>
                     </td>
-                    <td className="compare-score-cell">
-                      <span className={scoreClass(sa, sb, 'a')}>{sa.toFixed(1)}</span>
-                    </td>
-                    <td className="compare-score-cell">
-                      <span className={scoreClass(sb, sa, 'b')}>{sb.toFixed(1)}</span>
-                    </td>
+                    <ScoreCell
+                      score={sa}
+                      status={statusA}
+                      leading={isLeading(statusA, statusB, sa, sb)}
+                      side="a"
+                      goldState={goldState}
+                      delta={entryA.deltas?.[index]}
+                    />
+                    <ScoreCell
+                      score={sb}
+                      status={statusB}
+                      leading={isLeading(statusB, statusA, sb, sa)}
+                      side="b"
+                      goldState={goldState}
+                      delta={entryB.deltas?.[index]}
+                    />
                   </tr>
-                  {isOpen && <CompareEvidence panelId={panelId} axis={axis} a={a} b={b} entryA={entryA} entryB={entryB} />}
+                  {isOpen && (
+                    <CompareEvidence panelId={panelId} axis={axis} axisIndex={index} goldState={goldState} a={a} b={b} entryA={entryA} entryB={entryB} />
+                  )}
                 </Fragment>
               );
             })}
@@ -128,7 +200,7 @@ export function CompareEvaluationBoard({ a, b, data }: { a: Civ; b: Civ; data: C
             { label: a.zh, values: entryA.scores },
             { label: b.zh, values: entryB.scores },
           ]}
-          label="陆战 7 轴客观能力模型指数雷达，不是胜率或精确战力"
+          label={`${EVAL_AGE_ZH[age]} · ${EVAL_GOLD_ZH[goldState]} 陆战 7 轴客观能力模型指数雷达，不是胜率或精确战力`}
         />
         <p className="compare-legend" data-testid="compare-legend">
           <span>
@@ -141,20 +213,28 @@ export function CompareEvaluationBoard({ a, b, data }: { a: Civ; b: Civ; data: C
           </span>
         </p>
         <p className="compare-radar-note">
-          陆战 <span className="num nw">7</span> 维模型指数（<span className="num nw">0–10</span>）· 海战另见独立海战视图
+          {isNoneGold ? (
+            <>
+              {EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）· 陆战 <span className="num nw">7</span> 维（空轴归 <span className="num nw">0</span>）
+            </>
+          ) : (
+            <>
+              {EVAL_AGE_ZH[age]} · 黄金充足 · 陆战 <span className="num nw">7</span> 维（模型指数 <span className="num nw">0–10</span>）
+            </>
+          )}
         </p>
       </div>
     </div>
   );
 }
 
-function EvaluationSkeleton({ patch }: { patch: string }) {
+function EvaluationSkeleton({ age, goldState }: { age: EvalAge; goldState: GoldState }) {
   return (
     <div className="compare-eval-loading" role="status" aria-live="polite" data-testid="compare-eval-loading">
       <div className="compare-eval-status-bar">
         <Icon name="database" className="ic" />
         <span>
-          正在加载 DE <span className="num nw">{patch}</span> 客观能力评估数据…
+          正在加载「{EVAL_AGE_ZH[age]} · {EVAL_GOLD_ZH[goldState]}」切片数据…
         </span>
       </div>
       <div className="compare-board compare-board-skeleton" aria-hidden="true">
@@ -173,34 +253,76 @@ function EvaluationSkeleton({ patch }: { patch: string }) {
           <div className="compare-skeleton-radar" />
         </div>
       </div>
-      <p className="compare-skeleton-hint">独立数据分包按需加载中，不阻塞上方资料对照与下方位置参考</p>
+      <p className="compare-skeleton-hint">切片数据按需加载中，上方参考开局、切换控件与下方团战位置均保持可用</p>
     </div>
   );
 }
 
-function EvaluationError({ onRetry }: { onRetry: () => void }) {
+function EvaluationError({
+  age,
+  goldState,
+  onRetry,
+  onResetDefault,
+}: {
+  age: EvalAge;
+  goldState: GoldState;
+  onRetry: () => void;
+  onResetDefault?: () => void;
+}) {
+  const isDefault = age === 4 && goldState === 'full';
   return (
     <div className="compare-eval-error" role="alert" data-testid="compare-eval-error">
       <div className="compare-eval-error-main">
         <Icon name="circle-alert" className="ic compare-eval-error-icon" />
         <div>
-          <h3>客观能力评估数据加载失败</h3>
-          <p>客观能力评估数据加载失败，请检查网络后重试。上方文明资料对照、参考开局与下方团战位置参考不受影响。</p>
+          <h3>切片数据加载失败</h3>
+          <p>
+            「{EVAL_AGE_ZH[age]} · {EVAL_GOLD_ZH[goldState]}」切片数据加载失败，请检查网络后重试，或切回其他已加载切片。
+          </p>
         </div>
       </div>
-      <button type="button" className="compare-retry-btn" onClick={onRetry}>
-        <Icon name="rotate-ccw" className="ic" />
-        重新加载评估数据
-      </button>
+      <div className="compare-eval-error-actions">
+        <button type="button" className="compare-retry-btn" onClick={onRetry}>
+          <Icon name="rotate-ccw" className="ic" />
+          重新加载当前切片
+        </button>
+        {!isDefault && onResetDefault && (
+          <button type="button" className="compare-reset-btn" onClick={onResetDefault}>
+            返回默认视图（帝王 · 黄金充足）
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-export function CompareEvaluation({ a, b, initialData }: { a: Civ; b: Civ; initialData?: CivEvaluationData }) {
-  const { data, error, retry } = useCivEvaluation(initialData);
+export function CompareEvaluation({
+  a,
+  b,
+  age = 4,
+  goldState = 'full',
+  evalInvalidNote = false,
+  onSliceChange,
+  initialData,
+}: {
+  a: Civ;
+  b: Civ;
+  age?: EvalAge;
+  goldState?: GoldState;
+  evalInvalidNote?: boolean;
+  onSliceChange?: (next: Partial<{ age: EvalAge; gold: GoldState }>) => void;
+  initialData?: CivEvaluationData;
+}) {
+  const { data, error, retry } = useCivEvaluation({ age, goldState }, initialData);
   const [basisOpen, setBasisOpen] = useState(false);
+  const [expanded, setExpanded] = useState<Partial<Record<LandAxisKey, boolean>>>({});
   const patch = data?.meta.patch ?? String(DATA_SOURCES.patch?.build ?? '');
-  const rubric = data?.rubric ?? fallbackRubric(patch);
+  const patchDate = String(DATA_SOURCES.patch?.date ?? '');
+  const rubric = data?.rubric ?? buildLandRubric(patch, patchDate, { age, goldState, theater: 'land' });
+
+  const toggleAxis = (key: LandAxisKey) => {
+    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <section className="compare-eval" id="compare-eval" aria-labelledby="compare-eval-title">
@@ -212,13 +334,15 @@ export function CompareEvaluation({ a, b, initialData }: { a: Civ; b: Civ; initi
           <Icon name="database" className="ic" />
           DE <span className="num nw">{patch}</span> 数据派生
         </span>
+        <CompareSliceBadge age={age} goldState={goldState} />
         <RatingHelp patch={patch} />
       </div>
+      <CompareEvalControls age={age} goldState={goldState} onSliceChange={onSliceChange} />
+      <CompareEvalInvalidNote visible={evalInvalidNote} />
       <div className="compare-basis" data-testid="compare-rating-basis">
         <div className="compare-basis-bar">
           <p className="compare-summary" data-testid="compare-rating-summary">
-            基于 DE <span className="num nw">{patch}</span> 游戏数据自动派生，<span className="num nw">0–10</span> 模型指数不是胜率或精确战力；本区评估陆战{' '}
-            <span className="num nw">7</span> 维，海战另见独立海战视图。
+            <CompareSliceSummary patch={patch} age={age} goldState={goldState} />
           </p>
           <button
             type="button"
@@ -233,7 +357,18 @@ export function CompareEvaluation({ a, b, initialData }: { a: Civ; b: Civ; initi
         </div>
         {basisOpen && <CompareRubric rubric={rubric} civCount={data?.meta.civCount ?? 56} />}
       </div>
-      {error && !data ? <EvaluationError onRetry={retry} /> : data ? <CompareEvaluationBoard a={a} b={b} data={data} /> : <EvaluationSkeleton patch={patch} />}
+      {error && !data ? (
+        <EvaluationError
+          age={age}
+          goldState={goldState}
+          onRetry={retry}
+          onResetDefault={onSliceChange ? () => onSliceChange({ age: 4, gold: 'full' }) : undefined}
+        />
+      ) : data ? (
+        <CompareEvaluationBoard a={a} b={b} data={data} expanded={expanded} onToggleAxis={toggleAxis} />
+      ) : (
+        <EvaluationSkeleton age={age} goldState={goldState} />
+      )}
     </section>
   );
 }

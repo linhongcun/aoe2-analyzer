@@ -30,7 +30,47 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_a4_none.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_a3_full.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_a3_none.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_a2_full.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/game/civ_evaluation_a2_none.json",
+      "generator": "scripts/civ_evaluation_build.ts",
+      "pin": "dat",
+      "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
+      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
