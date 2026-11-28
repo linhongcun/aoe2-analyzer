@@ -112,11 +112,11 @@ test('#1120 无 hash 的实体返回、跨文明和现有工具入口', async ({
   await onScreenBelowNav(page.locator('#formation-monaspa-towers'));
   await expect(section.getByRole('link', { name: /^大型箭塔 建筑支点/ })).toHaveAttribute('href', '#/building/235?civ=Georgians');
   await expect(section.getByRole('link', { name: /^斯万箭塔/ })).toHaveAttribute('href', '#/tech/923?civ=Georgians');
-  await page.goto('./#/civ/Celts#formations');
+  await page.goto('./#/civ/Vikings#formations');
   await expect(section.getByRole('heading', { name: '暂无已整理阵容' })).toBeVisible();
-  await expect(section.getByRole('link', { name: '查看科技树' })).toHaveAttribute('href', '#/civ/Celts#techtree');
-  await expect(page.getByTestId('civ-tool-train-total')).toHaveAttribute('href', '#/production?mode=train-total&civ=Celts');
-  await expect(page.getByTestId('civ-tool-matchup')).toHaveAttribute('href', '#/matchup?me=Celts');
+  await expect(section.getByRole('link', { name: '查看科技树' })).toHaveAttribute('href', '#/civ/Vikings#techtree');
+  await expect(page.getByTestId('civ-tool-train-total')).toHaveAttribute('href', '#/production?mode=train-total&civ=Vikings');
+  await expect(page.getByTestId('civ-tool-matchup')).toHaveAttribute('href', '#/matchup?me=Vikings');
 });
 
 test('#1120 刷新实体详情后返回只按锚点定位', async ({ page }) => {
@@ -311,10 +311,10 @@ test('#1120 切换文明后迟到读取不带回旧路线', async ({ page }) => 
   try {
     await page.goto(`${spanish}#formations`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator(formations).getByRole('status').filter({ hasText: '正在读取推荐阵容' })).toBeAttached();
-    await page.goto('./#/civ/Celts#formations', { waitUntil: 'commit' });
+    await page.goto('./#/civ/Vikings#formations', { waitUntil: 'commit' });
     unblock();
     await expect(page.locator(formations).getByRole('heading', { name: '暂无已整理阵容' })).toBeVisible();
-    await expect(page.getByTestId('civ-techtree')).toHaveAttribute('data-tree-civ', 'Celts');
+    await expect(page.getByTestId('civ-techtree')).toHaveAttribute('data-tree-civ', 'Vikings');
     await expect(page.locator(formations).locator('article')).toHaveCount(0);
   } finally {
     unblock();

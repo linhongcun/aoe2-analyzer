@@ -38,9 +38,9 @@ function expectCurrent(view: FormationView): Extract<FormationView, { status: 'c
 }
 
 describe('#1436 推荐阵容分区与契约校验', () => {
-  it('全量 46 国 94 路内容与独立发布契约完全通过', () => {
-    expect(civFormationContent).toHaveLength(46);
-    expect(civFormationContent.reduce((sum, civ) => sum + civ.routes.length, 0)).toBe(94);
+  it('全量 51 国 104 路内容与独立发布契约完全通过', () => {
+    expect(civFormationContent).toHaveLength(51);
+    expect(civFormationContent.reduce((sum, civ) => sum + civ.routes.length, 0)).toBe(104);
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
   });
 
