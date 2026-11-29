@@ -176,7 +176,7 @@ const schema19 = {
       type: 'object',
       properties: {
         scores: { type: 'array', minItems: 7, maxItems: 7, items: { $ref: '#/$defs/score' } },
-        deltas: { type: 'array', minItems: 7, maxItems: 7, items: { type: ['number', 'null'], minimum: -10, maximum: 0 } },
+        deltas: { type: 'array', minItems: 7, maxItems: 7, items: { type: ['number', 'null'], minimum: -10, maximum: 10 } },
         axes: {
           type: 'object',
           properties: {
@@ -232,7 +232,7 @@ const schema22 = {
   type: 'object',
   properties: {
     scores: { type: 'array', minItems: 7, maxItems: 7, items: { $ref: '#/$defs/score' } },
-    deltas: { type: 'array', minItems: 7, maxItems: 7, items: { type: ['number', 'null'], minimum: -10, maximum: 0 } },
+    deltas: { type: 'array', minItems: 7, maxItems: 7, items: { type: ['number', 'null'], minimum: -10, maximum: 10 } },
     axes: {
       type: 'object',
       properties: {
@@ -2073,14 +2073,14 @@ function validate62(data, { instancePath = '', parentData, parentDataProperty, r
                         }
                         if (errors === _errs7) {
                           if (typeof data3 == 'number' && isFinite(data3)) {
-                            if (data3 > 0 || isNaN(data3)) {
+                            if (data3 > 10 || isNaN(data3)) {
                               validate62.errors = [
                                 {
                                   instancePath: instancePath + '/deltas/' + i1,
                                   schemaPath: '#/properties/deltas/items/maximum',
                                   keyword: 'maximum',
-                                  params: { comparison: '<=', limit: 0 },
-                                  message: 'must be <= 0',
+                                  params: { comparison: '<=', limit: 10 },
+                                  message: 'must be <= 10',
                                 },
                               ];
                               return false;

@@ -294,7 +294,7 @@
           "items": {
             "type": ["number", "null"],
             "minimum": -10,
-            "maximum": 0
+            "maximum": 10
           }
         },
         "axes": {

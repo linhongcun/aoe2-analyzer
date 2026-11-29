@@ -33,9 +33,9 @@ test('Issue 1564 默认冷加载 0 额外切片拉取 + 景 01-02 后期缺金�
 
   // 核对土耳其远程/步兵大幅负落差与攻城/僧侣同空不高亮
   const rngRow = page.locator('#ctab tr[data-axis="ranged"]');
-  await expect(rngRow.locator('.compare-delta').first()).toContainText('−6.6');
+  await expect(rngRow.locator('.compare-delta').first()).toContainText('−7.0');
   const infRow = page.locator('#ctab tr[data-axis="infantry"]');
-  await expect(infRow.locator('.compare-delta').first()).toContainText('−3.6');
+  await expect(infRow.locator('.compare-delta').first()).toContainText('−3.9');
   for (const ax of ['siege', 'monk'] as const) {
     const row = page.locator(`#ctab tr[data-axis="${ax}"]`);
     await expect(row).toContainText('—（无免金单位）');
@@ -50,7 +50,7 @@ test('Issue 1564 默认冷加载 0 额外切片拉取 + 景 01-02 后期缺金�
 
   await page.locator('#ctab tr[data-axis="economy"] .compare-axis-btn').click();
   const ecoB = page.getByTestId('compare-ev-card-economy-b');
-  await expect(ecoB.getByTestId('compare-ev-non-trade-gold')).toContainText('非贸易持续金流特性（未折算入指数）');
+  await expect(ecoB.getByTestId('compare-ev-non-trade-gold')).toContainText('非贸易持续金流与市场韧性');
   await expect(ecoB.getByTestId('compare-ev-non-trade-gold')).toContainText('市场税率：');
   await expect(ecoB.getByTestId('compare-ev-non-trade-gold')).toContainText('圣物产金：');
   await expect(ecoB.getByTestId('compare-ev-non-trade-gold')).toContainText('战斗产金：');

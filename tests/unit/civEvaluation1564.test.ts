@@ -47,11 +47,7 @@ import { buildAllLandEvaluations, civEvaluationDestForSlice, loadCivEvalContext 
 const ctx = loadCivEvalContext();
 const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
 const pinnedSlices = Object.fromEntries(
-  ALL_LAND_SLICES.map((s) => {
-    const key = landSliceKey(s.age, s.goldState);
-    const data = JSON.parse(readFileSync(civEvaluationDestForSlice(s), 'utf8')) as CivEvaluationData;
-    return [key, data];
-  }),
+  ALL_LAND_SLICES.map((s) => [landSliceKey(s.age, s.goldState), JSON.parse(readFileSync(civEvaluationDestForSlice(s), 'utf8')) as CivEvaluationData]),
 ) as Record<LandEvalSliceKey, CivEvaluationData>;
 
 function nodeText(node: ReactTestInstance): string {
@@ -59,7 +55,7 @@ function nodeText(node: ReactTestInstance): string {
 }
 
 describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
-  it('6 份切片全部存在、56 国 0 NaN、1,176 组有金/缺金单调性 0 违例且 deltas 恒在 [-10, 0]', () => {
+  it('6 份切片全部存在、56 国 0 NaN、1,176 组有金/缺金 deltas 精确对齐且恒在 [-10, 10]', () => {
     expect(LAND_SLICE_KEYS).toHaveLength(6);
     expect(landSliceFilename(4, 'full')).toBe('civ_evaluation.json');
     expect(landSliceFilename(3, 'none')).toBe('civ_evaluation_a3_none.json');
@@ -73,9 +69,7 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
       const s = pinnedSlices[key];
       expect(Object.keys(s.civs), key).toHaveLength(56);
       for (const [civ, entry] of Object.entries(s.civs)) {
-        for (let i = 0; i < 7; i++) {
-          expect(Number.isFinite(entry.scores[i]), `${key} ${civ} [${i}]`).toBe(true);
-        }
+        for (let i = 0; i < 7; i++) expect(Number.isFinite(entry.scores[i]), `${key} ${civ} [${i}]`).toBe(true);
       }
     }
 
@@ -87,15 +81,25 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
         const n = none.civs[civ]!;
         expect(n.deltas, `age=${age} ${civ}`).toHaveLength(7);
         for (let i = 0; i < 7; i++) {
-          expect(n.scores[i]!, `age=${age} ${civ} [${i}]`).toBeLessThanOrEqual(f.scores[i]! + 1e-9);
           const d = n.deltas![i];
-          if (d !== null) {
-            expect(d).toBeLessThanOrEqual(0);
-            expect(d).toBeGreaterThanOrEqual(-10);
-          }
+          if (d == null) continue;
+          const expected = Math.round((n.scores[i]! - f.scores[i]!) * 10) / 10;
+          expect(d >= -10 && d <= 10, `age=${age} ${civ} [${i}]`).toBe(true);
+          expect(d, `age=${age} ${civ} [${i}] diff`).toBe(Object.is(expected, -0) ? 0 : expected);
         }
       }
     }
+
+    // Issue 1628 invariants: 43 standard Feudal skirmisher civs <= 0; Imperial defense 38 non-BBT === 0, 18 BBT in [-0.9, -0.4]
+    const skirmBonus = new Set(['Byzantines', 'Dravidians', 'Incas', 'Mapuche', 'Lithuanians']);
+    const stdSkirms = Object.keys(pinnedSlices.a2_full.civs).filter((c) => pinnedSlices.a2_full.civs[c]!.axes.ranged.score === 4.4 && !skirmBonus.has(c));
+    expect(stdSkirms).toHaveLength(43);
+    for (const civ of stdSkirms) expect(pinnedSlices.a2_none.civs[civ]!.deltas![1], `a2_none ranged ${civ}`).toBeLessThanOrEqual(0);
+
+    const bbtCivs = new Set(ctx.core.buildingById[236]!.civs);
+    const a4DefEntries = Object.entries(pinnedSlices.a4_none.civs);
+    expect(a4DefEntries.filter(([civ, e]) => !bbtCivs.has(civ) && e.deltas![5] === 0)).toHaveLength(38);
+    expect(a4DefEntries.filter(([civ, e]) => bbtCivs.has(civ) && e.deltas![5]! >= -0.9 && e.deltas![5]! <= -0.4)).toHaveLength(18);
   });
 
   it('零黄金池 0 泄漏 1260/83/13/545/1786-1788，精确 4 项免金 UT 且缺金 gaps 不报耗金兵种', () => {
@@ -138,9 +142,9 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
     expect(pinnedSlices.a3_full.civs.Tupi!.axes.defense.gaps).toContain('缺石工术');
     // 女真城堡提前 377
     expect(pinnedSlices.a3_full.civs.Jurchens!.axes.siege.bonuses.join(' ')).toContain('攻城技师');
-    // 波希米亚城堡提前化学 47（远程 9.4 + 防御 8.4）
+    // 波希米亚城堡提前化学 47（远程 9.4 + 防御 8.3）
     expect(pinnedSlices.a3_full.civs.Bohemians!.axes.ranged.score).toBe(9.4);
-    expect(pinnedSlices.a3_full.civs.Bohemians!.axes.defense.score).toBe(8.4);
+    expect(pinnedSlices.a3_full.civs.Bohemians!.axes.defense.score).toBe(8.3);
     // 库曼封建攻城 7.1，其余 55 国 locked
     expect(pinnedSlices.a2_full.civs.Cumans!.axes.siege.status).toBe('ok');
     expect(pinnedSlices.a2_full.civs.Cumans!.axes.siege.score).toBe(7.1);
@@ -210,7 +214,7 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
 
     // 防御与经济分时代直接可调
     expect(evaluateDefenseAxis(ctx, simCtx, 2, 'full').Sicilians!.score).toBe(8.7);
-    expect(evaluateEconomyAxis(ctx, 2, 'none').Vikings!.score).toBe(5.8);
+    expect(evaluateEconomyAxis(ctx, 2, 'none').Vikings!.score).toBe(6.5);
 
     // evaluateCivs 未传 fullRef 直调 a2_none（封建单切片轻量且验证自动 fullRef 逻辑）
     const directA2None = evaluateCivs(ctx, { age: 2, goldState: 'none', theater: 'land' }, { civList: ['Turks', 'Cumans'] });
@@ -258,8 +262,23 @@ describe('Issue 1564: URL 编解码、NumWrappedText 扩展、懒加载零污染
     expect(badEval.search).toBe('?a=Turks&b=Byzantines');
   });
 
-  it('NumWrappedText 扩展正则完整包裹 12 类新增数字/单位且 CompareEvidence 动态分母无硬编码', () => {
-    const samples = ['30 金/分', '20 食/分', '×1.33', '40 金/分', '×1.10', '33 金/分', '×0.5', '100 金', '20 人口', '1 枚圣物', '0–10', '1–5 箭'];
+  it('NumWrappedText 扩展正则完整包裹 14 类新增数字/单位且 CompareEvidence 动态分母无硬编码', () => {
+    const samples = [
+      '30 金/分',
+      '20 食/分',
+      '×1.33',
+      '39.9 金/分',
+      '×1.10',
+      '33 金/分',
+      '×0.5',
+      '100 金',
+      '20 人口',
+      '1 枚圣物',
+      '0–10',
+      '1–5 箭',
+      '+20 黄金',
+      '4 项',
+    ];
     for (const s of samples) {
       const html = renderToStaticMarkup(h(NumWrappedText, { text: `前缀 ${s} 后缀` }));
       expect(html, s).toContain(`<span class="num nw">${s}</span>`);
@@ -271,26 +290,17 @@ describe('Issue 1564: URL 编解码、NumWrappedText 扩展、懒加载零污染
     const monkAxis = LAND_AXES.find((a) => a.key === 'monk')!;
     const a = civByEn('Aztecs')!;
     const b = civByEn('Turks')!;
-    const html = renderToStaticMarkup(
-      h(
-        'table',
-        null,
-        h(
-          'tbody',
-          null,
-          h(CompareEvidence, {
-            panelId: 'ev-monk',
-            axis: monkAxis,
-            axisIndex: 4,
-            goldState: 'full',
-            a,
-            b,
-            entryA: pinnedSlices.a3_full.civs.Aztecs!,
-            entryB: pinnedSlices.a3_full.civs.Turks!,
-          }),
-        ),
-      ),
-    );
+    const monkProps = {
+      panelId: 'ev-monk',
+      axis: monkAxis,
+      axisIndex: 4,
+      goldState: 'full' as const,
+      a,
+      b,
+      entryA: pinnedSlices.a3_full.civs.Aztecs!,
+      entryB: pinnedSlices.a3_full.civs.Turks!,
+    };
+    const html = renderToStaticMarkup(h('table', null, h('tbody', null, h(CompareEvidence, monkProps))));
     expect(html).toContain('6/6');
     expect(html).toContain('<span class="num nw">6</span> 项差异化修道院科技完整');
   });

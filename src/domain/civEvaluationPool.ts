@@ -55,7 +55,8 @@ export const ALL_MIL_BRANCHES: Readonly<Record<MilAxisKey, readonly MilBranchDef
   cavalry: [
     { id: 'cav_light', zh: '轻骑/翼骑系', core: true, unitIds: [448, 546, 441, 1707] },
     { id: 'cav_heavy', zh: '重骑系', core: true, unitIds: [38, 283, 569, 1813, 1944, 1946, 1132, 1134] },
-    { id: 'cav_camel_lancer', zh: '骆驼/草原枪兵系', core: false, unitIds: [1755, 329, 330, 207, 1370, 1372] },
+    { id: 'cav_camel', zh: '骆驼骑兵系', core: false, unitIds: [1755, 329, 330, 207] },
+    { id: 'cav_lancer', zh: '草原枪兵系', core: false, unitIds: [1370, 1372] },
     {
       id: 'cav_unique',
       zh: '骑兵独特单位',

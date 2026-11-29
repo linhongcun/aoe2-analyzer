@@ -31,7 +31,7 @@ const structureMutations: Mutation[] = [
   { file: 'civ_evaluation', path: ['civs', 'Franks', 'scores', 0], value: 11 },
   { file: 'civ_evaluation', path: ['meta', 'slice', 'goldState'], value: 'no-gold' },
   { file: 'civ_evaluation_a4_none', path: ['civs', 'Franks', 'axes', 'defense', 'freeGoldTechs'], value: [] },
-  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'deltas', 0], value: 0.5 },
+  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'deltas', 0], value: 10.5 },
   { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'deltas', 0], value: -10.5 },
   { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'axes', 'economy', 'nonTradeGold', 'extraField'], value: 'bad' },
   { file: 'civ_evaluation_a4_none', path: ['civs', 'Persians', 'axes', 'ranged', 'freeGoldTechs', 0, 'disclaimer'], value: '' },
@@ -114,6 +114,14 @@ describe('#285 生成数据保留各领域的精确结构', () => {
   it('经济时代前置要求不能接收未定义的递归节点', () => {
     const file = 'eco';
     expect(validate(file, rewrite(load(file), ['ageReq', '2', 'req'], { n: 1, of: [{ privateRequirement: 12 }] })).valid).toBe(false);
+  });
+
+  it('缺金陆战评估切片允许 [-10, 10] 正变化值并拒绝越界 delta', () => {
+    const file = 'civ_evaluation_a4_none';
+    const original = load(file);
+    expect(validate(file, rewrite(original, ['civs', 'Turks', 'deltas', 0], 0.5)).valid).toBe(true);
+    expect(validate(file, rewrite(original, ['civs', 'Turks', 'deltas', 0], 10.5)).valid).toBe(false);
+    expect(validate(file, rewrite(original, ['civs', 'Turks', 'deltas', 0], -10.5)).valid).toBe(false);
   });
 });
 
