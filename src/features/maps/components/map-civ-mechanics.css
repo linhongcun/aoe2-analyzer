@@ -89,9 +89,13 @@
 }
 
 .mcm-civ-chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
+}
+
+.mcm-civ-chips.is-nomad {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .mcm-civ-chip {
@@ -347,8 +351,8 @@
     padding: var(--space-3);
   }
 
-  .mcm-civ-chip {
-    width: 100%;
+  .mcm-civ-chips.is-nomad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .mcm-cost-grid {

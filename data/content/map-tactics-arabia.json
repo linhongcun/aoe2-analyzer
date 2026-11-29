@@ -1,0 +1,904 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "DE Update 188329",
+  "maps": {
+    "arabia": {
+      "mapId": "arabia",
+      "title": "阿拉伯半岛战术",
+      "subtitle": "阿拉伯半岛第二批主流框架与奇招反制。",
+      "dataVersion": "DE Update 188329",
+      "checkedAt": "2026-11-29",
+      "tactics": [
+        {
+          "id": "arabia-feudal-scouts",
+          "tier": "framework",
+          "title": "封建斥候抢攻",
+          "enTitle": "Feudal Scout Rush",
+          "ages": [
+            "feudal"
+          ],
+          "category": "pressure",
+          "summary": "封建先出斥候，侦察外侧木线并迫使对手分兵。",
+          "mechanics": [
+            "马厩为 175 木，斥候骑兵为 80 肉、45 HP；阿拉伯开阔地形让斥候能持续骚扰外围伐木与猎人。",
+            "成功拖慢对手上城节奏后，可补马厩扩大数量，也可转弓箭手或直城骑士。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Mongols",
+              "reason": "猎人效率 +40% 更早支撑斥候食物消耗，团队斥候视野 +2 便于找外围资源点。",
+              "boundUnits": [
+                448
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Lithuanians",
+              "reason": "每座城镇中心提供食物 +100，能缓冲斥候开局的肉压力。",
+              "boundUnits": [
+                448
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Khmer",
+              "reason": "可跳过马厩前置条件，按木材状况更快调整出兵建筑。",
+              "boundUnits": [
+                448
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Huns",
+              "reason": "免房屋且骑射手折扣适合后续转城堡机动，斥候先行争夺外侧资源。",
+              "boundUnits": [
+                448
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "多村民开局便于更早铺伐木与食物，承担斥候持续生产。",
+              "boundUnits": [
+                448
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Franks",
+              "reason": "骑士系成长线完整，斥候骚扰后可自然衔接城堡骑兵推进。",
+              "boundUnits": [
+                448
+              ],
+              "boundBuildings": [
+                101
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Aztecs",
+              "reason": "无马厩文明无法跟进斥候对冲，外围村民更易被迫撤退。"
+            },
+            {
+              "civ": "Mayans",
+              "reason": "无马厩，常用弓箭手防守但移动速度不足以追击斥候。"
+            },
+            {
+              "civ": "Vikings",
+              "reason": "免费经济升级常诱导慢军事开局，外围伐木点暴露。"
+            }
+          ],
+          "counters": [
+            "克制慢速裸经济与小墙未完成的对手；被快速全围、提前长矛防守或高地箭塔反制。",
+            "应对时优先把伐木点贴近城镇中心，必要时用木墙封住斥候绕行路线。"
+          ],
+          "hiddenCosts": [
+            "斥候持续出兵会吃掉升级城堡所需食物；若只杀少量村民，继续扩马厩可能反而拖慢自己。",
+            "不要忽略对手同时全围跳城，斥候数量需服务于拖延而非无谓交换。"
+          ],
+          "tools": [
+            {
+              "label": "查看 18 人口斥候骑兵流程",
+              "to": "/builds?bo=scouts-18"
+            },
+            {
+              "label": "打开单位 PK",
+              "to": "/duel"
+            },
+            {
+              "label": "计算生产节奏",
+              "to": "/production"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              448
+            ],
+            "buildingIds": [
+              101
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "马厩费用、斥候骑兵费用/生命与缺马厩文明按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "阿拉伯斥候抢攻对外围伐木、猎人和慢围墙对手的经验性收益。",
+              "checkedAt": "2026-11-29"
+            }
+          ],
+          "unavailableCivs": {
+            "civs": [
+              "Aztecs",
+              "Incas",
+              "Mapuche",
+              "Mayans",
+              "Muisca",
+              "Tupi"
+            ],
+            "reason": "这些文明没有马厩，不能生产斥候骑兵执行本条路线。",
+            "missingBuildingIds": [
+              101
+            ]
+          }
+        },
+        {
+          "id": "arabia-feudal-archers",
+          "tier": "framework",
+          "title": "封建双靶步弓压制",
+          "enTitle": "Feudal Double-Range Archer Pressure",
+          "ages": [
+            "feudal"
+          ],
+          "category": "pressure",
+          "summary": "两座靶场集结步弓，先压制暴露的金矿或伐木点。",
+          "mechanics": [
+            "靶场为 175 木，步弓手为 25 木、45 金、30 HP、4 攻；双靶场能在封建早期形成连续远程火力。",
+            "步弓适合点杀停留在资源点附近的村民，但惧怕斥候贴近和完备小墙。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Britons",
+              "reason": "步弓手后续射程成长突出，早期压制可衔接城堡弩手。",
+              "boundUnits": [
+                4
+              ],
+              "boundBuildings": [
+                87
+              ]
+            },
+            {
+              "civ": "Ethiopians",
+              "reason": "步弓手攻击速度优势使双靶场火力更集中。",
+              "boundUnits": [
+                4
+              ],
+              "boundBuildings": [
+                87
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "多村民开局与科技折扣支持双靶场持续出兵。",
+              "boundUnits": [
+                4
+              ],
+              "boundBuildings": [
+                87
+              ]
+            },
+            {
+              "civ": "Mayans",
+              "reason": "步弓手费用优势与开局资源余量适合持续压制。",
+              "boundUnits": [
+                4
+              ],
+              "boundBuildings": [
+                87
+              ]
+            },
+            {
+              "civ": "Vietnamese",
+              "reason": "步弓手生命加成提高换血容错。",
+              "boundUnits": [
+                4
+              ],
+              "boundBuildings": [
+                87
+              ]
+            },
+            {
+              "civ": "Khmer",
+              "reason": "免建筑前置可按局面更快补靶场或跳过不必要建筑。",
+              "boundUnits": [
+                4
+              ],
+              "boundBuildings": [
+                87
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Mongols",
+              "reason": "若食物投入猎人且外围点位分散，步弓可迫使其放弃高效狩猎。"
+            },
+            {
+              "civ": "Huns",
+              "reason": "免房屋常意味着木墙不完整，资源点更容易暴露。"
+            },
+            {
+              "civ": "Persians",
+              "reason": "偏 TC 效率与经济滚动的开局早期军力可能不足。"
+            }
+          ],
+          "counters": [
+            "克制未围资源点、贪经济慢出兵的对手；被斥候抢攻、前置塔与快速全围反制。",
+            "反制重点是早补木墙与用斥候逼步弓移动，避免村民在原地硬吃箭。"
+          ],
+          "hiddenCosts": [
+            "双靶场与持续步弓消耗大量木材和黄金，过早投入会推迟城堡时代。",
+            "步弓移动慢，若对手完成全围，继续堆数量可能无法转化为击杀。"
+          ],
+          "tools": [
+            {
+              "label": "查看 19 人口弓箭手流程",
+              "to": "/builds?bo=archers-19"
+            },
+            {
+              "label": "打开单位 PK",
+              "to": "/duel"
+            },
+            {
+              "label": "计算生产节奏",
+              "to": "/production"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              4
+            ],
+            "buildingIds": [
+              87
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "靶场与步弓手费用、生命、攻击按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "双靶场步弓压制金矿与伐木点为阿拉伯常见封建节奏。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arabia-maa-archers",
+          "tier": "framework",
+          "title": "黑暗民兵 / 封建武士转靶场前压",
+          "enTitle": "Dark-Age Militia into Man-at-Arms and Archers",
+          "ages": [
+            "dark",
+            "feudal"
+          ],
+          "category": "pressure",
+          "summary": "用民兵牵制采集，再补靶场衔接远程火力。",
+          "mechanics": [
+            "兵营为 175 木；民兵 50 肉、20 金、40 HP、4 攻，武士为 45 HP、6 攻。",
+            "民兵先在黑暗时代干扰对手节奏，封建升级武士后与靶场步弓形成近战/远程组合。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Bulgarians",
+              "reason": "民兵系升级免费，武士衔接成本低。",
+              "boundUnits": [
+                74,
+                75
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Celts",
+              "reason": "步兵移动速度加成让民兵和武士更容易贴近村民。",
+              "boundUnits": [
+                74,
+                75
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Japanese",
+              "reason": "封建起步兵攻击速度加成提升换血能力。",
+              "boundUnits": [
+                74,
+                75
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Malians",
+              "reason": "兵营单位远程护甲成长让武士更能顶住靶场火力。",
+              "boundUnits": [
+                74,
+                75
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Slavs",
+              "reason": "步兵线与经济承接稳定，适合民兵压制后继续推进。",
+              "boundUnits": [
+                74,
+                75
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Khmer",
+              "reason": "免建筑前置可灵活安排兵营、靶场与升时代资源。",
+              "boundUnits": [
+                74,
+                75
+              ],
+              "boundBuildings": [
+                12,
+                87
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Persians",
+              "reason": "偏经济滚动的开局若被民兵拖住，TC 效率优势难以兑现。"
+            },
+            {
+              "civ": "Vikings",
+              "reason": "免费经济升级路线可能晚出兵营，黑暗防守压力较大。"
+            },
+            {
+              "civ": "Khmer",
+              "reason": "若过度贪免建筑前置跳城，黑暗村民可能被持续牵制。"
+            }
+          ],
+          "counters": [
+            "克制慢围墙、贪经济和伐木点外置的对手；被快速小墙、前置塔与斥候反制。",
+            "反制时优先封死资源点入口，并用侦察确认兵营数量，避免过度反应。"
+          ],
+          "hiddenCosts": [
+            "民兵压制会消耗食物与黄金，若未逼停采集，升级武士和补靶场会明显拖慢自己。",
+            "武士移动偏慢，对手全围后应果断转型而不是继续送兵。"
+          ],
+          "tools": [
+            {
+              "label": "查看武士转弓箭流程",
+              "to": "/builds?bo=maa-archers-18"
+            },
+            {
+              "label": "查看封建民兵流程",
+              "to": "/builds?bo=feudal-drush-18"
+            },
+            {
+              "label": "打开单位 PK",
+              "to": "/duel"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              4,
+              74,
+              75
+            ],
+            "buildingIds": [
+              12,
+              87
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "兵营、民兵、武士费用/生命/攻击及缺民兵文明按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "民兵牵制接武士和靶场是阿拉伯常见前压框架。",
+              "checkedAt": "2026-11-29"
+            }
+          ],
+          "unavailableCivs": {
+            "civs": [
+              "Incas",
+              "Mapuche",
+              "Muisca",
+              "Tupi"
+            ],
+            "reason": "这些文明没有民兵线，不能执行民兵/武士前压。",
+            "missingUnitIds": [
+              74
+            ]
+          }
+        },
+        {
+          "id": "arabia-castle-cav-ca",
+          "tier": "framework",
+          "title": "城堡骑士 / 骑射控图推进",
+          "enTitle": "Castle-Age Knights or Cavalry Archers Map Control",
+          "ages": [
+            "castle"
+          ],
+          "category": "pressure",
+          "summary": "用骑士或骑射手守住外侧资源，依科技树选择转型。",
+          "mechanics": [
+            "骑士为 60 肉、75 金、100 HP、10 攻；骑射手为 40 木、60 金、50 HP、6 攻。",
+            "骑士适合强吃落单兵种与突破薄弱围墙，骑射手适合在开阔地利用射程和机动控图。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Franks",
+              "reason": "骑士体系核心文明，城堡时代控图推进稳定。",
+              "boundUnits": [
+                38
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Persians",
+              "reason": "城镇中心效率支持骑士持续生产，骑士对远程士兵还有团队加成。",
+              "boundUnits": [
+                38
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Lithuanians",
+              "reason": "每座城镇中心食物 +100，支持骑士食物消耗与后续圣物加成线。",
+              "boundUnits": [
+                38
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Malians",
+              "reason": "骑士线完整且后续骑兵攻击成长明显。",
+              "boundUnits": [
+                38
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Khmer",
+              "reason": "骑士与骑射手均可使用，免建筑前置便于调整马厩和靶场。",
+              "boundUnits": [
+                38,
+                39
+              ],
+              "boundBuildings": [
+                101,
+                87
+              ]
+            },
+            {
+              "civ": "Mongols",
+              "reason": "骑射手攻击速度加成突出，适合机动控图。",
+              "boundUnits": [
+                39
+              ],
+              "boundBuildings": [
+                87
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "骑士与骑射手均可使用，科技折扣降低后续转型成本。",
+              "boundUnits": [
+                38,
+                39
+              ],
+              "boundBuildings": [
+                101,
+                87
+              ]
+            },
+            {
+              "civ": "Huns",
+              "reason": "骑射手城堡/帝王费用折扣明显，骑士也可用。",
+              "boundUnits": [
+                38,
+                39
+              ],
+              "boundBuildings": [
+                101,
+                87
+              ]
+            },
+            {
+              "civ": "Spanish",
+              "reason": "骑士线完整，后续可衔接征服者或火药单位。",
+              "boundUnits": [
+                38
+              ],
+              "boundBuildings": [
+                101
+              ]
+            },
+            {
+              "civ": "Britons",
+              "reason": "有骑士但无骑射手；应以骑士与自身弓兵线分工。",
+              "boundUnits": [
+                38
+              ],
+              "boundBuildings": [
+                101
+              ],
+              "missingNote": {
+                "note": "不列颠没有骑射手，不能把本条理解为骑士/骑射任选。",
+                "unitIds": [
+                  39
+                ]
+              }
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Vikings",
+              "reason": "若经济开局未及时补军事建筑，外围资源点会被机动骑兵锁住。"
+            },
+            {
+              "civ": "Khmer",
+              "reason": "裸经济或跳城路线缺乏早期骑兵时容易被持续压制。"
+            },
+            {
+              "civ": "Aztecs",
+              "reason": "无马厩，面对骑士需要更早准备长矛或僧侣。"
+            }
+          ],
+          "counters": [
+            "克制慢速经济与未控外侧资源的对手；被长矛兵群、僧侣、完整围墙与前置城堡反制。",
+            "反制时优先保住核心金矿，并用长矛兵配合墙体限制骑兵切入角度。"
+          ],
+          "hiddenCosts": [
+            "骑士食物与黄金消耗高，数量不足时强冲围墙或长矛阵地会快速亏经济。",
+            "骑射手需要操作与数量积累，单列绕图很难直接结束比赛。"
+          ],
+          "tools": [
+            {
+              "label": "查看速城堡骑士流程",
+              "to": "/builds?bo=fast-castle-knights"
+            },
+            {
+              "label": "打开单位 PK",
+              "to": "/duel"
+            },
+            {
+              "label": "计算生产节奏",
+              "to": "/production"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              38,
+              39
+            ],
+            "buildingIds": [
+              87,
+              101
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "骑士、骑射手费用/生命/攻击与文明科技树拥有情况按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "阿拉伯城堡时代骑士或骑射手控图为常见主线。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "arabia-forward-tower",
+          "tier": "trick",
+          "title": "封建前置箭塔封主金 / 主木",
+          "enTitle": "Forward Towers on Main Gold or Wood",
+          "ages": [
+            "feudal"
+          ],
+          "category": "asymmetric",
+          "summary": "先侦察主金与主木，前置塔迫使对手转移采集点。",
+          "mechanics": [
+            "瞭望箭塔为 35 木、125 石、850 HP；前置塔的目标不是硬拆基地，而是封锁关键资源点并制造采集迁移。",
+            "西西里没有瞭望箭塔，需用 50 木、175 石、625 HP 的城楼替代，射程与驻军逻辑不同。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Koreans",
+              "reason": "塔系升级与射程优势明显，适合前置封资源。",
+              "boundBuildings": [
+                79
+              ]
+            },
+            {
+              "civ": "Japanese",
+              "reason": "箭塔射箭孔特色科技提高后续压制力。",
+              "boundBuildings": [
+                79
+              ]
+            },
+            {
+              "civ": "Incas",
+              "reason": "建筑石料折扣降低连续起塔成本。",
+              "boundBuildings": [
+                79
+              ]
+            },
+            {
+              "civ": "Spanish",
+              "reason": "建筑工速度 +30% 能更快完成前置塔。",
+              "boundBuildings": [
+                79
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "长城特色科技增强塔生命，适合拖延资源点。",
+              "boundBuildings": [
+                79
+              ]
+            },
+            {
+              "civ": "Sicilians",
+              "reason": "以城楼替代瞭望箭塔前置，配合额外起始石料仍有封锁能力。",
+              "boundBuildings": [
+                1665
+              ],
+              "missingNote": {
+                "note": "西西里没有瞭望箭塔，只能以城楼替代；城楼更贵且不能简单照搬常规塔推节奏。",
+                "buildingIds": [
+                  79
+                ]
+              }
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "若贪免建筑前置跳城，主金/主木被封会显著拖慢后续投入。"
+            },
+            {
+              "civ": "Vikings",
+              "reason": "经济升级路线依赖持续采集，被迫迁点会抵消效率优势。"
+            },
+            {
+              "civ": "Chinese",
+              "reason": "多村民开局虽强，但早期资源被塔封住会迫使重新分配。"
+            }
+          ],
+          "counters": [
+            "依附于民兵或斥候前压提供的视野与牵制；可被对手提前发现塔位、村民围杀或反向小墙反制。",
+            "主要针对步弓与城堡机动兵框架：迫使其黄金或木材断供，降低反击能力。"
+          ],
+          "hiddenCosts": [
+            "前置塔消耗石料，失败后会影响己方后续防御塔、城堡或城镇中心规划。",
+            "塔位必须贴近真实主资源点；封错副矿只会浪费时间和村民工时。"
+          ],
+          "tools": [
+            {
+              "label": "查看建筑建造与修复",
+              "to": "/construction"
+            },
+            {
+              "label": "计算攻城拆建筑",
+              "to": "/siege"
+            }
+          ],
+          "entities": {
+            "unitIds": [],
+            "buildingIds": [
+              79,
+              1665
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "瞭望箭塔/城楼费用、生命与西西里替代关系按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "阿拉伯前置箭塔封主金/主木为高风险高骚扰技巧。",
+              "checkedAt": "2026-11-29"
+            }
+          ],
+          "attachesToFrameworks": [
+            "arabia-maa-archers",
+            "arabia-feudal-scouts"
+          ],
+          "countersFrameworks": [
+            "arabia-feudal-archers",
+            "arabia-castle-cav-ca"
+          ]
+        },
+        {
+          "id": "arabia-small-wall-fc",
+          "tier": "trick",
+          "title": "全围小墙跳城反制",
+          "enTitle": "Full Small-Wall Fast-Castle Counter",
+          "ages": [
+            "dark",
+            "feudal",
+            "castle"
+          ],
+          "category": "boom",
+          "summary": "利用木墙和建筑封小口，守住资源后升级城堡时代。",
+          "mechanics": [
+            "木栅栏为 3 木、150 HP，房屋为 25 木、550 HP；阿拉伯多数点位可用少量墙体封住关键入口。",
+            "匈奴没有房屋，需要以木栅栏或军事建筑围口，且开局木材更少。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "免建筑前置与村民可驻房提升防守容错，适合稳守跳城。",
+              "boundBuildings": [
+                72,
+                70
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "多村民开局便于更快补墙和维持经济，但要注意初始资源赤字。",
+              "boundBuildings": [
+                72,
+                70
+              ]
+            },
+            {
+              "civ": "Lithuanians",
+              "reason": "初始城镇中心食物缓冲支持围墙后直城。",
+              "boundBuildings": [
+                72,
+                70
+              ]
+            },
+            {
+              "civ": "Spanish",
+              "reason": "建筑工速度 +30% 缩短关键围墙或建筑封口时间。",
+              "boundBuildings": [
+                72,
+                70
+              ]
+            },
+            {
+              "civ": "Huns",
+              "reason": "免房屋但初始木材 -100；小墙要以木栅栏或军事建筑围口，不能把房屋当作可用防线。",
+              "boundBuildings": [
+                72
+              ],
+              "missingNote": {
+                "note": "匈奴没有房屋，需以木栅栏或军事建筑围口。",
+                "buildingIds": [
+                  70
+                ]
+              }
+            },
+            {
+              "civ": "Persians",
+              "reason": "城镇中心工作效率提升可放大围墙保护下的经济收益。",
+              "boundBuildings": [
+                72,
+                70
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Mongols",
+              "reason": "斥候或骑射节奏依赖开阔入口，完整小墙会显著降低其骚扰效率。"
+            },
+            {
+              "civ": "Celts",
+              "reason": "步兵前压在完整围墙前难以转化为村民击杀。"
+            },
+            {
+              "civ": "Bulgarians",
+              "reason": "武士压制遇到早早全围时投资回报下降。"
+            }
+          ],
+          "counters": [
+            "依附于城堡骑士/骑射控图推进：先守住经济，升城后反用机动兵种夺回地图。",
+            "主要反制斥候抢攻与民兵/武士前压；若对手直接前置塔或快速攻城，仍需补防守兵力。"
+          ],
+          "hiddenCosts": [
+            "全围会提前消耗木材和村民工时，墙位错误或被偷入一个村民都可能导致整局崩盘。",
+            "小墙不是永久安全，进入城堡后仍要关注冲车、箭塔和切树方向。"
+          ],
+          "tools": [
+            {
+              "label": "查看直城流程",
+              "to": "/builds?bo=drush-fc"
+            },
+            {
+              "label": "查看建筑建造与修复",
+              "to": "/construction"
+            }
+          ],
+          "entities": {
+            "unitIds": [],
+            "buildingIds": [
+              70,
+              72
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "木栅栏、房屋费用/生命及匈奴无房屋事实按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "阿拉伯全围小墙跳城是反制封建前压的常见选择。",
+              "checkedAt": "2026-11-29"
+            }
+          ],
+          "attachesToFrameworks": [
+            "arabia-castle-cav-ca"
+          ],
+          "countersFrameworks": [
+            "arabia-feudal-scouts",
+            "arabia-maa-archers"
+          ]
+        }
+      ]
+    }
+  }
+}

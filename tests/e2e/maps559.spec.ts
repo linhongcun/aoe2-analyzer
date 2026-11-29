@@ -35,7 +35,10 @@ function watch(page: Page) {
 
 async function openMap(page: Page, id: string, name: string, en: string) {
   await page.goto('./#/maps');
-  await page.getByRole('searchbox', { name: '搜索地图', exact: true }).fill(en);
+  const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
+  if ((page.viewportSize()?.width ?? 1280) <= 899) await page.getByRole('button', { name: '返回目录', exact: true }).click();
+  await expect(search).toBeVisible();
+  await search.fill(en);
   await page
     .getByRole('navigation', { name: '选择地图' })
     .getByRole('button', { name: `${name} ${en}`, exact: true })
@@ -190,10 +193,10 @@ async function expectLayout(positions: Locator, layout: 'columns' | 'stack') {
   }
 }
 
-test('#559 阿拉伯半岛：推荐文明仍在，其下边路与中路各 3–8 行', async ({ page }) => {
+test('#559 阿拉伯半岛：入门示例文明仍在，其下边路与中路各 3–8 行', async ({ page }) => {
   const errors = watch(page);
   const article = await openMap(page, 'arabia', '阿拉伯半岛', 'Arabia');
-  const rec = article.getByRole('heading', { level: 4, name: '推荐文明', exact: true });
+  const rec = article.getByRole('heading', { level: 4, name: '入门示例文明', exact: true });
   await expect(rec).toBeVisible();
   const old = rec.locator('xpath=following-sibling::ul[1]');
   await expect(old.getByRole('link')).toHaveCount(2);
@@ -204,7 +207,7 @@ test('#559 阿拉伯半岛：推荐文明仍在，其下边路与中路各 3–8
   await expect(positions, '地图详情应有边路/中路区块 map-positions').toBeVisible();
   expect(
     await article.evaluate((root) => {
-      const heading = [...root.querySelectorAll('h4')].find((item) => item.textContent === '推荐文明');
+      const heading = [...root.querySelectorAll('h4')].find((item) => item.textContent === '入门示例文明');
       const list = heading?.nextElementSibling;
       const block = root.querySelector('[data-testid="map-positions"]');
       const source = root.querySelector('details');

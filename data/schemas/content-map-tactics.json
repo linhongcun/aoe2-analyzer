@@ -172,13 +172,13 @@
         "enTitle": { "$ref": "#/$defs/nonEmptySourceText" },
         "ages": {
           "type": "array",
-          "items": { "type": "string", "enum": ["feudal", "castle", "fast-imperial"] },
+          "items": { "type": "string", "enum": ["dark", "feudal", "castle", "fast-imperial", "imperial"] },
           "minItems": 1,
           "uniqueItems": true
         },
         "category": {
           "type": "string",
-          "enum": ["relic", "pressure", "boom", "asymmetric"]
+          "enum": ["relic", "pressure", "boom", "asymmetric", "water", "control"]
         },
         "summary": { "$ref": "#/$defs/nonEmptySourceText" },
         "attachesToFrameworks": { "$ref": "#/$defs/slugList" },

@@ -128,8 +128,8 @@ const schema19 = {
         tier: { type: 'string', enum: ['framework', 'trick'] },
         title: { $ref: '#/$defs/nonEmptySourceText' },
         enTitle: { $ref: '#/$defs/nonEmptySourceText' },
-        ages: { type: 'array', items: { type: 'string', enum: ['feudal', 'castle', 'fast-imperial'] }, minItems: 1, uniqueItems: true },
-        category: { type: 'string', enum: ['relic', 'pressure', 'boom', 'asymmetric'] },
+        ages: { type: 'array', items: { type: 'string', enum: ['dark', 'feudal', 'castle', 'fast-imperial', 'imperial'] }, minItems: 1, uniqueItems: true },
+        category: { type: 'string', enum: ['relic', 'pressure', 'boom', 'asymmetric', 'water', 'control'] },
         summary: { $ref: '#/$defs/nonEmptySourceText' },
         attachesToFrameworks: { $ref: '#/$defs/slugList' },
         countersFrameworks: { $ref: '#/$defs/slugList' },
@@ -318,8 +318,8 @@ const schema24 = {
     tier: { type: 'string', enum: ['framework', 'trick'] },
     title: { $ref: '#/$defs/nonEmptySourceText' },
     enTitle: { $ref: '#/$defs/nonEmptySourceText' },
-    ages: { type: 'array', items: { type: 'string', enum: ['feudal', 'castle', 'fast-imperial'] }, minItems: 1, uniqueItems: true },
-    category: { type: 'string', enum: ['relic', 'pressure', 'boom', 'asymmetric'] },
+    ages: { type: 'array', items: { type: 'string', enum: ['dark', 'feudal', 'castle', 'fast-imperial', 'imperial'] }, minItems: 1, uniqueItems: true },
+    category: { type: 'string', enum: ['relic', 'pressure', 'boom', 'asymmetric', 'water', 'control'] },
     summary: { $ref: '#/$defs/nonEmptySourceText' },
     attachesToFrameworks: { $ref: '#/$defs/slugList' },
     countersFrameworks: { $ref: '#/$defs/slugList' },
@@ -2131,7 +2131,7 @@ function validate63(data, { instancePath = '', parentData, parentDataProperty, r
                               ];
                               return false;
                             }
-                            if (!(data10 === 'feudal' || data10 === 'castle' || data10 === 'fast-imperial')) {
+                            if (!(data10 === 'dark' || data10 === 'feudal' || data10 === 'castle' || data10 === 'fast-imperial' || data10 === 'imperial')) {
                               validate63.errors = [
                                 {
                                   instancePath: instancePath + '/ages/' + i0,
@@ -2210,7 +2210,14 @@ function validate63(data, { instancePath = '', parentData, parentDataProperty, r
                         ];
                         return false;
                       }
-                      if (!(data11 === 'relic' || data11 === 'pressure' || data11 === 'boom' || data11 === 'asymmetric')) {
+                      if (!(
+                        data11 === 'relic' ||
+                        data11 === 'pressure' ||
+                        data11 === 'boom' ||
+                        data11 === 'asymmetric' ||
+                        data11 === 'water' ||
+                        data11 === 'control'
+                      )) {
                         validate63.errors = [
                           {
                             instancePath: instancePath + '/category',

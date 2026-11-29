@@ -6,6 +6,15 @@ import { describe, expect, it } from 'vitest';
 import catalog from '../../data/game/mapCatalog.json';
 import Maps from '../../src/features/maps/Maps';
 import { mapMatchesQuery, selectMap } from '../../src/features/maps/mapSelection';
+import {
+  MAPS_LIST_HOLD_KEY,
+  migrateMapListHold,
+  readMapListHold,
+  resolveMapSurface,
+  tokenForRaw,
+  withMapListHold,
+  withoutMapListHold,
+} from '../../src/features/maps/mapListHold';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 
 const knownIds = catalog.maps.map((map) => map.id);
@@ -127,5 +136,65 @@ describe('地图页标记 #935', () => {
     expect(islands).toContain('查看已核对的单码头速封流程（外部）');
     expect(islands).toContain('/builds?bo=hybrid-fish-18');
     expect(islands).toContain('路位推荐暂缺');
+  });
+});
+
+
+describe('地图目录/详情 history-state 状态机 #1681', () => {
+  it('token/read/write/without 精确保留无关 history-state 键并拒绝异形状', () => {
+    expect(tokenForRaw(null)).toBe('bare');
+    expect(tokenForRaw('arabia')).toBe('map:arabia');
+    expect(tokenForRaw('')).toBe('map:');
+    const state = withMapListHold({ returnTo: '/civs', nested: { x: 1 } }, 'bare');
+    expect(readMapListHold(state)).toBe('bare');
+    expect(state.returnTo).toBe('/civs');
+    expect(readMapListHold({ [MAPS_LIST_HOLD_KEY]: 'map:' })).toBe('map:');
+    expect(readMapListHold({ [MAPS_LIST_HOLD_KEY]: 'list' })).toBeUndefined();
+    expect(readMapListHold(null)).toBeUndefined();
+    expect(withoutMapListHold(state)).toEqual({ returnTo: '/civs', nested: { x: 1 } });
+    expect(withoutMapListHold(null)).toBeNull();
+  });
+
+  it('surface 只在 H===U 时为目录，缺失/过期/未知图均 fail-open 到详情，空结果强制目录', () => {
+    expect(resolveMapSurface({ raw: null, state: null, hasDetailTarget: true })).toBe('detail');
+    expect(resolveMapSurface({ raw: null, state: { [MAPS_LIST_HOLD_KEY]: 'bare' }, hasDetailTarget: true })).toBe('list');
+    expect(resolveMapSurface({ raw: 'arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arabia' }, hasDetailTarget: true })).toBe('list');
+    expect(resolveMapSurface({ raw: 'arabia', state: { [MAPS_LIST_HOLD_KEY]: 'bare' }, hasDetailTarget: true })).toBe('detail');
+    expect(resolveMapSurface({ raw: 'not-a-map', state: null, hasDetailTarget: true })).toBe('detail');
+    expect(resolveMapSurface({ raw: null, state: { [MAPS_LIST_HOLD_KEY]: 'bare' }, hasDetailTarget: false })).toBe('list');
+  });
+
+  it('migrateMapListHold 只在 token 匹配时原子迁移；过期删除、无 hold 原样返回且保留其他键', () => {
+    const unrelated = { returnTo: '/duel' };
+    expect(migrateMapListHold(unrelated, 'map=arabia', 'map=arena')).toBe(unrelated);
+
+    const bare = withMapListHold(unrelated, 'bare');
+    const migratedBare = migrateMapListHold(bare, '', 'map=arabia&civ=Khmer') as Record<string, unknown>;
+    expect(readMapListHold(migratedBare)).toBe('map:arabia');
+    expect(migratedBare.returnTo).toBe('/duel');
+
+    const explicit = withMapListHold(unrelated, 'map:arabia');
+    const migrated = migrateMapListHold(explicit, new URLSearchParams('map=arabia'), new URLSearchParams('map=arena')) as Record<string, unknown>;
+    expect(readMapListHold(migrated)).toBe('map:arena');
+
+    const expired = migrateMapListHold(explicit, 'map=black-forest', 'map=arena') as Record<string, unknown>;
+    expect(readMapListHold(expired)).toBeUndefined();
+    expect(expired.returnTo).toBe('/duel');
+  });
+
+  it('SSR 按当前历史项 H/U 输出 is-detail/is-list，不做视口分支', () => {
+    expect(page()).toContain('map-guide is-detail');
+    const bareList = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: [{ pathname: '/maps', state: { [MAPS_LIST_HOLD_KEY]: 'bare', other: 1 } }] }, createElement(Maps)),
+    );
+    expect(bareList).toContain('map-guide is-list');
+    const explicitList = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arabia' } }] }, createElement(Maps)),
+    );
+    expect(explicitList).toContain('map-guide is-list');
+    const stale = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arena' } }] }, createElement(Maps)),
+    );
+    expect(stale).toContain('map-guide is-detail');
   });
 });

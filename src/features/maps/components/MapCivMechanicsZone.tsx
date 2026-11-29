@@ -1,9 +1,10 @@
 /** Issue 1649：地图页文明专属机制概览条与按需卡片插槽（单点导入 map-civ-mechanics.css） */
-import type { ComponentType } from 'react';
+import { useEffect, useRef, type ComponentType } from 'react';
 import { civByEn } from '../../../data';
 import type { MapCivMechanicMeta } from '../../../data/mapTacticsIndex';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { MapTacticText } from './MapTacticText';
 import './map-civ-mechanics.css';
 
 interface MapCivMechanicsZoneProps {
@@ -16,18 +17,9 @@ interface MapCivMechanicsZoneProps {
 }
 
 function ChipHint({ text }: { text: string }) {
-  const parts = text.split(/((?:[+-]\s*)?\d+(?:\.\d+)?(?:\s*%|\s*金)?)/gu);
   return (
     <span className="mcm-civ-chip-hint">
-      {parts.map((part, index) =>
-        index % 2 === 1 ? (
-          <span className="num nw" key={index}>
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
+      <MapTacticText text={text} />
     </span>
   );
 }
@@ -35,24 +27,46 @@ function ChipHint({ text }: { text: string }) {
 function overviewMeta(mapId: string, count: number): { title: string; countLabel: string; desc: string } {
   if (mapId === 'arena') {
     return {
-      title: '竞技场文明专属机制：不挖金直城黄金收支',
-      countLabel: `${count} 国`,
-      desc: '点选下方文明，或直接在上方「按文明反查」中切换，即可查看不安排村民挖金直城的黄金收支测算。',
+      title: '竞技场文明专属机制',
+      countLabel: `${count} 项`,
+      desc: '选择文明，查看不挖金直城的黄金收支。',
+    };
+  }
+  if (mapId === 'arabia') {
+    return {
+      title: '阿拉伯半岛文明专属机制',
+      countLabel: `${count} 项`,
+      desc: '选择文明，查看开局资源、采集或升时代条件。',
     };
   }
   if (mapId === 'nomad') {
     return {
-      title: '已收录游牧文明专属机制',
+      title: '游牧文明专属机制',
       countLabel: `${count} 项`,
-      desc: '点选下方文明，或在上方「按文明查看本图专属机制」中切换，即可查看开局定位与揭示边界。',
+      desc: '选择文明，查看开局定位、资源到账或建造条件。',
     };
   }
   return {
-    title: '已收录本图文明专属机制',
+    title: '本图文明专属机制',
     countLabel: `${count} 项`,
-    desc: '点选下方文明即可查看本图专属机制详情。',
+    desc: '选择文明，查看本图的专属机制与适用条件。',
   };
 }
+
+function SelectedMechanicCard({ civ, MechanicsSlot }: { civ: string; MechanicsSlot: ComponentType<{ civ: string }> }) {
+  const zoneRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    zoneRef.current?.querySelector<HTMLElement>('h5[tabindex="-1"]')?.focus({ preventScroll: true });
+  }, [civ, MechanicsSlot]);
+
+  return (
+    <div className="mcm-zone" data-testid="map-civ-mechanics-zone" ref={zoneRef}>
+      <MechanicsSlot civ={civ} />
+    </div>
+  );
+}
+
 
 export function MapCivMechanicsZone({ mapId, mechanics, selectedCiv, hideSelectedCard, MechanicsSlot, onSelectCiv }: MapCivMechanicsZoneProps) {
   if (mechanics.length === 0) return null;
@@ -70,7 +84,7 @@ export function MapCivMechanicsZone({ mapId, mechanics, selectedCiv, hideSelecte
             <span className="mcm-count-pill num nw">{meta.countLabel}</span>
           </div>
           <p className="mcm-overview-desc">{meta.desc}</p>
-          <div className="mcm-civ-chips">
+          <div className={`mcm-civ-chips is-${mapId}`}>
             {mechanics.map((item) => {
               const zh = civByEn(item.civEn)?.zh ?? item.civEn;
               return (
@@ -93,9 +107,5 @@ export function MapCivMechanicsZone({ mapId, mechanics, selectedCiv, hideSelecte
   const matched = mechanics.some((item) => item.civEn === selectedCiv);
   if (!matched || hideSelectedCard || !MechanicsSlot) return null;
 
-  return (
-    <div className="mcm-zone" data-testid="map-civ-mechanics-zone">
-      <MechanicsSlot civ={selectedCiv} />
-    </div>
-  );
+  return <SelectedMechanicCard key={selectedCiv} civ={selectedCiv} MechanicsSlot={MechanicsSlot} />;
 }

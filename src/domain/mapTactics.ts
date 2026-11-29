@@ -9,10 +9,10 @@ import { catalogCivByRouteEn } from './civRoute';
 export const MAP_TACTIC_TIERS = ['framework', 'trick'] as const;
 export type MapTacticTier = (typeof MAP_TACTIC_TIERS)[number];
 
-export const MAP_TACTIC_AGES = ['feudal', 'castle', 'fast-imperial'] as const;
+export const MAP_TACTIC_AGES = ['dark', 'feudal', 'castle', 'fast-imperial', 'imperial'] as const;
 export type MapTacticAge = (typeof MAP_TACTIC_AGES)[number];
 
-export const MAP_TACTIC_CATEGORIES = ['relic', 'pressure', 'boom', 'asymmetric'] as const;
+export const MAP_TACTIC_CATEGORIES = ['relic', 'pressure', 'boom', 'asymmetric', 'water', 'control'] as const;
 export type MapTacticCategory = (typeof MAP_TACTIC_CATEGORIES)[number];
 
 export const MAP_TACTIC_SOURCE_KINDS = ['mechanic', 'community', 'experience', 'hypothesis'] as const;
@@ -30,16 +30,20 @@ export const TIER_LABEL: Record<MapTacticTier, string> = {
 };
 
 export const AGE_LABEL: Record<MapTacticAge, string> = {
+  dark: '黑暗',
   feudal: '封建',
   castle: '城堡',
   'fast-imperial': '速帝王',
+  imperial: '帝王',
 };
 
 export const CATEGORY_LABEL: Record<MapTacticCategory, string> = {
   relic: '圣物博弈',
-  pressure: '前压破墙',
+  pressure: '前压压制',
   boom: '经济发育',
   asymmetric: '非对称偷招',
+  water: '海权控水',
+  control: '隘口控图',
 };
 
 export const ROLE_LABEL: Record<MapTacticRole, string> = {

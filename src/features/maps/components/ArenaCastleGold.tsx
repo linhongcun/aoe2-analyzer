@@ -40,7 +40,7 @@ export function ArenaCastleGoldView({ card }: { card: ArenaCastleGoldCard }) {
       <div className="mcm-detail-head">
         <div className="mcm-detail-title">
           <CivIcon c={{ en: card.civ }} alt="" />
-          <h5>
+          <h5 tabIndex={-1}>
             <Icon name="scale" className="ic" />
             <span>
               {card.title} · {civZh}

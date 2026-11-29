@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
@@ -10,11 +10,14 @@ import { Breadcrumbs } from '../../shared/ui/layout';
 import { MapTacticsLoader } from './components/MapTacticsLoader';
 import { mapGuides } from './guides';
 import { mapMatchesQuery, selectMap } from './mapSelection';
+import { getMapTacticsPresentation } from './mapTacticsPresentation';
+import { migrateMapListHold, resolveMapSurface, tokenForRaw, withMapListHold, withoutMapListHold } from './mapListHold';
 import { MapPositions } from './MapPositions';
 import SuddenDessaster3 from './SuddenDessaster3';
 import SuddenDessasterMechanics from './SuddenDessasterMechanics';
 import SuddenDessasterWatch from './SuddenDessasterWatch';
 import './maps.css';
+import './components/map-guide-label.css';
 
 const GROUPS: Record<string, string> = {
   open: '开放陆图',
@@ -32,17 +35,19 @@ const TACTICS_ANCHOR_ID = 'map-tactics';
 
 export default function Maps() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const raw = params.get('map');
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('all');
   const [implicitId, setImplicitId] = useState(KNOWN_IDS[0] ?? '');
-  const [listHold, setListHold] = useState<string | null>(null);
   const focusDetail = useRef(false);
   const focusList = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const detailPaneRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLElement>(null);
+  const popFocusReadyRef = useRef(false);
   const filtered = catalog.maps.filter((map) => (group === 'all' || map.group === group) && mapMatchesQuery(map, query));
   const selection = selectMap({ raw, filteredIds: filtered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
@@ -52,7 +57,11 @@ export default function Maps() {
   const tacticsCount = selected ? getMapTacticsCount(selected.id) : 0;
   const mechanicsCount = selected ? getMapCivMechanicsCount(selected.id) : 0;
   const hasCivContent = selected ? hasMapCivContent(selected.id) : false;
-  const showDetail = raw != null && listHold !== raw;
+  const topicPresentation = selected
+    ? getMapTacticsPresentation({ mapId: selected.id, mapNameZh: selected.name, hasTactics, mechanicsCount })
+    : null;
+  const surface = resolveMapSurface({ raw, state: location.state, hasDetailTarget: Boolean(selected || missing) });
+  const showDetail = surface === 'detail';
   // Issue 1571 / 1633：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把整页/详情弹回顶部
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
   const skipScrollResetRef = useRef(false);
@@ -95,18 +104,34 @@ export default function Maps() {
     target?.scrollIntoView({ block: 'nearest' });
   }, [showDetail]);
 
+  useEffect(() => {
+    if (!popFocusReadyRef.current) {
+      popFocusReadyRef.current = true;
+      return;
+    }
+    if (navigationType !== 'POP') return;
+    const active = document.activeElement as HTMLElement | null;
+    const focusLost = !active || active === document.body || active.offsetParent === null;
+    if (!focusLost) return;
+    if (showDetail) {
+      detailRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const row = listRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    (row ?? searchRef.current)?.focus({ preventScroll: true });
+  }, [navigationType, showDetail, selected?.id]);
+
   const chooseMap = (id: string) => {
     focusDetail.current = true;
-    setListHold(null);
-    setParams({ map: id });
+    setParams({ map: id }, { state: withoutMapListHold(location.state) });
   };
   const retarget = (nextQuery: string, nextGroup: string) => {
     const nextFiltered = catalog.maps.filter((map) => (nextGroup === 'all' || map.group === nextGroup) && mapMatchesQuery(map, nextQuery));
     const next = selectMap({ raw, filteredIds: nextFiltered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
     if (next.implicitId !== implicitId) setImplicitId(next.implicitId);
     if (next.kind === 'map' && next.replaceParam) {
-      setParams({ map: next.id }, { replace: true });
-      setListHold((held) => (held == null ? held : next.id));
+      const nextParams = new URLSearchParams({ map: next.id });
+      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
     }
     setQuery(nextQuery);
     setGroup(nextGroup);
@@ -214,7 +239,7 @@ export default function Maps() {
               className="map-back"
               onClick={() => {
                 focusList.current = true;
-                setListHold(raw);
+                setParams(new URLSearchParams(params), { replace: true, state: withMapListHold(location.state, tokenForRaw(raw)) });
               }}
             >
               <Icon name="arrow-left" />
@@ -315,17 +340,11 @@ export default function Maps() {
                       ))}
                     </ul>
                     {hasCivContent && (
-                      <p className="map-tactics-intro-guide">
-                        {hasTactics && mechanicsCount > 0
-                          ? '以上为入门上手示例；如需按文明反查完整适用套路、反制清单与竞技场专属机制，请浏览下方「竞技场战术与专属机制」。'
-                          : hasTactics
-                            ? '以上为入门上手示例；如需按文明反查完整适用套路与反制清单，请浏览下方战术库。'
-                            : '以上为推荐上手文明；如需按文明查看游牧专属机制与揭示边界，请浏览下方「游牧文明专属机制」。'}
-                      </p>
+                      <p className="map-tactics-intro-guide">{topicPresentation?.intro}</p>
                     )}
                   </>
                 )}
-                {hasCivContent && <MapTacticsLoader mapId={selected.id} onBeforeSyncMapParam={handleBeforeSyncMapParam} />}
+                {hasCivContent && <MapTacticsLoader mapId={selected.id} mapNameZh={selected.name} onBeforeSyncMapParam={handleBeforeSyncMapParam} />}
                 <MapPositions mapId={selected.id} />
                 <details>
                   <summary>来源与核对日期</summary>

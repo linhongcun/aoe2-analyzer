@@ -1,17 +1,18 @@
 /**
- * Issue 1571 / 1649：地图战术库与文明专属机制按需懒加载外壳。
- * 仅在选中含战术或专属机制的地图（如 arena / nomad）时挂载，按地图能力并行拉取所需分包，
- * 渲染加载骨架态与可重试降级态；严守 arabia 等其余 81 图 0 B、nomad 0 B map-tactics / eco 隔离。
+ * Issue 1571 / 1649 / 1681：地图战术库与文明专属机制按需懒加载外壳。
+ * 每图独立拉取自己的战术分片与机制插槽；加载壳、失败壳标题与完成态严格一致。
  */
-import { useEffect, useState, type ComponentType } from 'react';
-import { hasMapCivMechanics, hasMapTactics } from '../../../data/mapTacticsIndex';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { getMapCivMechanicsCount, hasMapCivMechanics, hasMapTactics } from '../../../data/mapTacticsIndex';
 import type { MapTacticsCollection } from '../../../domain/mapTactics';
 import { Icon } from '../../../shared/ui/Icon';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
+import { getMapTacticsPresentation } from '../mapTacticsPresentation';
 import type { MapTacticsSectionProps } from './MapTacticsSection';
 
 export interface MapTacticsLoaderProps {
   mapId: string;
+  mapNameZh: string;
   onBeforeSyncMapParam: () => void;
 }
 
@@ -22,44 +23,14 @@ interface LoadedBundle {
   MechanicsSlot: ComponentType<{ civ: string }> | null;
 }
 
-interface ShellMeta {
-  readonly title: string;
-  readonly subtitle: string;
-  readonly showVerified: boolean;
-  readonly statusLoading: string;
-  readonly statusFailed: string;
-  readonly retryLabel: string;
+function mechanicsSlotImport(mapId: string) {
+  if (mapId === 'arena') return import('./ArenaMechanicsSlot');
+  if (mapId === 'arabia') return import('./ArabiaMechanicsSlot');
+  if (mapId === 'nomad') return import('./NomadMechanicsSlot');
+  return Promise.resolve(null);
 }
 
-const DEFAULT_SHELL_META: ShellMeta = {
-  title: '地图战术库',
-  subtitle: '按「主流框架（宏观节奏与经济底盘）」与「奇招 / 反制技巧（挂载在框架上的针对性变招）」双层组织，支持按文明与攻防视角反查。',
-  showVerified: true,
-  statusLoading: '正在按需加载战术条目…',
-  statusFailed: '暂未能读取战术条目',
-  retryLabel: '重新加载战术库',
-};
-
-const SHELL_META: Readonly<Record<string, ShellMeta>> = {
-  arena: {
-    title: '竞技场战术与专属机制',
-    subtitle: '按文明反查本图专属机制（不挖金直城黄金收支）与双层战术库（主流框架 / 奇招反制技巧）。',
-    showVerified: true,
-    statusLoading: '正在按需加载战术条目…',
-    statusFailed: '暂未能读取战术条目',
-    retryLabel: '重新加载战术库',
-  },
-  nomad: {
-    title: '游牧文明专属机制',
-    subtitle: '按文明查看本图专属机制与打法边界；后续将持续补充更多游牧文明战术与机制。',
-    showVerified: false,
-    statusLoading: '正在按需加载文明专属机制…',
-    statusFailed: '暂未能读取文明专属机制',
-    retryLabel: '重新加载文明机制',
-  },
-};
-
-export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoaderProps) {
+export function MapTacticsLoader({ mapId, mapNameZh, onBeforeSyncMapParam }: MapTacticsLoaderProps) {
   const [loaded, setLoaded] = useState<LoadedBundle | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -67,11 +38,21 @@ export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoad
   const failed = failedKey === requestKey;
   const hasTactics = hasMapTactics(mapId);
   const hasMechanics = hasMapCivMechanics(mapId);
+  const meta = useMemo(
+    () =>
+      getMapTacticsPresentation({
+        mapId,
+        mapNameZh,
+        hasTactics,
+        mechanicsCount: getMapCivMechanicsCount(mapId),
+      }),
+    [mapId, mapNameZh, hasTactics],
+  );
 
   useEffect(() => {
     let active = true;
-    const tacticsPromise = hasTactics ? import('../../../data/mapTactics').then((mod) => mod.loadMapTactics(attempt > 0)) : Promise.resolve(null);
-    const mechanicsPromise = mapId === 'arena' ? import('./ArenaMechanicsSlot') : mapId === 'nomad' ? import('./NomadMechanicsSlot') : Promise.resolve(null);
+    const tacticsPromise = hasTactics ? import('../../../data/mapTactics').then((mod) => mod.loadMapTactics(mapId, attempt > 0)) : Promise.resolve(null);
+    const mechanicsPromise = hasMechanics ? mechanicsSlotImport(mapId) : Promise.resolve(null);
 
     Promise.all([import('./MapTacticsSection'), tacticsPromise, mechanicsPromise]).then(
       ([sectionMod, catalog, mechanicsMod]) => {
@@ -101,17 +82,15 @@ export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoad
 
   if (loaded && loaded.mapId === mapId) {
     const { Section, collection, MechanicsSlot } = loaded;
-    return <Section mapId={mapId} collection={collection} MechanicsSlot={MechanicsSlot ?? undefined} onBeforeSyncMapParam={onBeforeSyncMapParam} />;
+    return <Section mapId={mapId} mapNameZh={mapNameZh} collection={collection} MechanicsSlot={MechanicsSlot ?? undefined} onBeforeSyncMapParam={onBeforeSyncMapParam} />;
   }
-
-  const meta = Object.hasOwn(SHELL_META, mapId) ? SHELL_META[mapId]! : DEFAULT_SHELL_META;
 
   return (
     <section id="map-tactics" tabIndex={-1} className="map-tactics-shell" data-testid="map-tactics" aria-label={meta.title}>
       <div className="mt-shell-head">
         <div className="mt-shell-title">
           <h4>{meta.title}</h4>
-          {meta.showVerified && (
+          {hasTactics && (
             <span className="mt-shell-verified">
               <Icon name="check" />
               <span className="num nw">DE 188329 核验</span>
@@ -119,7 +98,7 @@ export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoad
           )}
         </div>
         <span className="mt-shell-status" role="status">
-          {failed ? meta.statusFailed : meta.statusLoading}
+          {failed ? '加载失败' : '正在加载'}
         </span>
       </div>
       <p className="mt-shell-subtitle">{meta.subtitle}</p>
@@ -130,7 +109,7 @@ export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoad
             <Icon name="triangle-alert" />
             <h5>{meta.title}加载失败</h5>
           </div>
-          <p>{meta.title}加载失败，请检查网络后重试。上方地图概述、入门示例与开局参考不受影响。</p>
+          <p>请检查网络后重试。你仍可查看上方的地图特点和开局参考。</p>
           <button
             type="button"
             className="mt-retry-btn"
@@ -141,14 +120,14 @@ export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoad
             }}
           >
             <Icon name="rotate-ccw" />
-            <span>{meta.retryLabel}</span>
+            <span>重新加载</span>
           </button>
         </div>
       ) : (
         <div className="mt-skeleton-wrap" data-testid="map-tactics-loading" aria-busy="true">
           <div className="mt-skeleton-head">
             <Icon name="clock" />
-            <span>正在按需加载{meta.title}数据…</span>
+            <span>正在加载{meta.title}…</span>
           </div>
           <div className="mt-skeleton-card" aria-hidden="true">
             <span className="mt-skel-bar is-short" />

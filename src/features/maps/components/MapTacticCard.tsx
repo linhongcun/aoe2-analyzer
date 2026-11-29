@@ -218,7 +218,7 @@ export function MapTacticCard({
             {tactic.callout && (
               <div className={`mt-callout is-${tactic.callout.tone}`} data-testid="map-tactic-callout">
                 <div className="mt-callout-head">
-                  <Icon name="info" />
+                  <Icon name={tactic.callout.tone === 'warn' ? 'triangle-alert' : 'info'} />
                   <span>{tactic.callout.title}</span>
                 </div>
                 <ul className="mt-bullets">
