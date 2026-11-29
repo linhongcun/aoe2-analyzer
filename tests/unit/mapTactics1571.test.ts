@@ -7,13 +7,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import mapCatalog from '../../data/game/mapCatalog.json';
 import treesRaw from '../../data/game/trees.json';
 import mapTacticsRaw from '../../data/content/map-tactics.json';
+// @ts-expect-error scripts/*.mjs has no declaration
+import { planChanges } from '../../scripts/ci-scope.mjs';
 import { validateDocument } from '../../scripts/content-schema.mjs';
 import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
 import { civs } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { loadMapTactics, resetMapTacticsCache } from '../../src/data/mapTactics';
-import { hasMapTactics } from '../../src/data/mapTacticsIndex';
+import { MAP_TACTICS_COUNTS, getMapTacticsCount, hasMapTactics } from '../../src/data/mapTacticsIndex';
 import { civStatus } from '../../src/domain/civStatus';
 import {
   DEFAULT_MAP_TACTICS_FILTERS,
@@ -366,15 +368,40 @@ describe('Issue 1571 筛选、空态诊断、跳链放宽、URL 编解码与懒�
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('Maps SSR 渲染竞技场显示入门示例文明、引导句与懒加载壳，阿拉伯保持原样', () => {
+  it('Maps SSR 渲染竞技场显示入门示例文明、首屏直达按钮与三态落点，阿拉伯保持零战术库输出', () => {
     const arenaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arena'] }, createElement(Maps)));
     expect(arenaHtml).toContain('入门示例文明');
     expect(arenaHtml).toContain('竞技场战术库');
     expect(arenaHtml).toContain('正在按需加载竞技场战术库数据');
+    expect(arenaHtml).toContain('class="map-detail-head"');
+    expect(arenaHtml).toContain('class="map-detail-jump"');
+    expect(arenaHtml).toContain('直达战术库');
+    expect(arenaHtml).toContain('7 条');
+    expect(arenaHtml).toContain('id="map-tactics"');
+    expect(arenaHtml).toContain('tabindex="-1"');
 
     const arabiaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arabia'] }, createElement(Maps)));
     expect(arabiaHtml).toContain('推荐文明');
     expect(arabiaHtml).not.toContain('入门示例文明');
     expect(arabiaHtml).not.toContain('map-tactics');
+    expect(arabiaHtml).not.toContain('map-detail-jump');
+    expect(arabiaHtml).not.toContain('直达战术库');
+  });
+
+  it('Issue 1633 静态战术条数索引与 map-tactics.json 双向一致、防原型链污染并补登 PROFILES.maps', () => {
+    expect(Object.keys(MAP_TACTICS_COUNTS).sort()).toEqual(Object.keys(catalog.maps).sort());
+    for (const [mapKey, collection] of Object.entries(catalog.maps)) {
+      expect(MAP_TACTICS_COUNTS[mapKey]).toBe(collection.tactics.length);
+      expect(getMapTacticsCount(mapKey)).toBe(collection.tactics.length);
+      expect(hasMapTactics(mapKey)).toBe(true);
+    }
+    expect(getMapTacticsCount('arabia')).toBe(0);
+    expect(getMapTacticsCount('toString')).toBe(0);
+    expect(hasMapTactics('constructor')).toBe(false);
+    expect(hasMapTactics('__proto__')).toBe(false);
+
+    const plan = planChanges([{ path: 'src/features/maps/Maps.tsx', before: '', after: 'changed' }]);
+    expect(plan.unit).toContain('tests/unit/mapTactics1571.test.ts');
+    expect(plan.e2e).toContain('tests/e2e/mapTactics1571.spec.ts');
   });
 });

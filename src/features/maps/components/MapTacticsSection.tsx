@@ -3,7 +3,7 @@
  * 严守两条门禁：① hadInvalidParam === false 时挂载零次调用 setParams；
  * ② 首次写入 map=arena 前触发 onBeforeSyncMapParam 防止桌面端详情区弹回顶部。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import {
@@ -24,11 +24,10 @@ import './map-tactics.css';
 
 export interface MapTacticsSectionProps {
   collection: MapTacticsCollection;
-  detailPaneRef: RefObject<HTMLDivElement | null>;
   onBeforeSyncMapParam: () => void;
 }
 
-export default function MapTacticsSection({ collection, detailPaneRef, onBeforeSyncMapParam }: MapTacticsSectionProps) {
+export default function MapTacticsSection({ collection, onBeforeSyncMapParam }: MapTacticsSectionProps) {
   const [params, setParams] = useSearchParams();
   const decoded = useMemo(() => decodeMapTacticsQuery(params), [params]);
   const { filters, hadInvalidParam } = decoded;
@@ -124,15 +123,7 @@ export default function MapTacticsSection({ collection, detailPaneRef, onBeforeS
       if (!cardEl) return;
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       const behavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
-      const pane = detailPaneRef.current;
-      if (pane && pane.scrollHeight > pane.clientHeight + 2) {
-        const paneRect = pane.getBoundingClientRect();
-        const cardRect = cardEl.getBoundingClientRect();
-        const top = Math.max(0, pane.scrollTop + (cardRect.top - paneRect.top) - 12);
-        pane.scrollTo({ top, behavior });
-      } else {
-        cardEl.scrollIntoView({ block: 'start', behavior });
-      }
+      cardEl.scrollIntoView({ block: 'start', behavior });
       toggleRefs.current.get(targetId)?.focus({ preventScroll: true });
       setHighlightedId(targetId);
       if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
@@ -142,13 +133,13 @@ export default function MapTacticsSection({ collection, detailPaneRef, onBeforeS
       setPendingJumpId(null);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [pendingJumpId, filtered.items, detailPaneRef]);
+  }, [pendingJumpId, filtered.items]);
 
   const verifiedBadgeText = `${collection.dataVersion.replace(/^DE Update\s+/u, 'DE ')} 核验`;
   const selectedCivZh = filters.civ ? (civByEn(filters.civ)?.zh ?? filters.civ) : '';
 
   return (
-    <section ref={sectionRef} className="map-tactics" data-testid="map-tactics" aria-label={collection.title}>
+    <section ref={sectionRef} id="map-tactics" tabIndex={-1} className="map-tactics" data-testid="map-tactics" aria-label={collection.title}>
       <div className="mt-head">
         <div className="mt-head-title">
           <h4>{collection.title}</h4>
@@ -171,13 +162,7 @@ export default function MapTacticsSection({ collection, detailPaneRef, onBeforeS
         </div>
       )}
 
-      <MapTacticsFilters
-        filters={filters}
-        matchedCount={filtered.items.length}
-        detailPaneRef={detailPaneRef}
-        onChange={(next) => commitFilters(next)}
-        onReset={resetFilters}
-      />
+      <MapTacticsFilters filters={filters} matchedCount={filtered.items.length} onChange={(next) => commitFilters(next)} onReset={resetFilters} />
 
       {jumpNotice && (
         <p className="mt-jump-notice" role="status" data-testid="map-tactics-jump-notice">

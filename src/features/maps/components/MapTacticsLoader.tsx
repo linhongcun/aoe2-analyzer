@@ -3,14 +3,13 @@
  * 仅在选中含战术库的地图（如 arena）时挂载，并行拉取 UI chunk 与 JSON 数据，
  * 渲染加载骨架态与可重试降级态；不影响 arabia 等其他地图的冷加载体积。
  */
-import { useEffect, useState, type ComponentType, type RefObject } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import type { MapTacticsCollection } from '../../../domain/mapTactics';
 import { Icon } from '../../../shared/ui/Icon';
 import type { MapTacticsSectionProps } from './MapTacticsSection';
 
 export interface MapTacticsLoaderProps {
   mapId: string;
-  detailPaneRef: RefObject<HTMLDivElement | null>;
   onBeforeSyncMapParam: () => void;
 }
 
@@ -25,7 +24,7 @@ const SHELL_TITLE: Record<string, string> = {
 
 const SHELL_SUBTITLE = '按「主流框架（宏观节奏与经济底盘）」与「奇招 / 反制技巧（挂载在框架上的针对性变招）」双层组织，支持按文明与攻防视角反查。';
 
-export function MapTacticsLoader({ mapId, detailPaneRef, onBeforeSyncMapParam }: MapTacticsLoaderProps) {
+export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoaderProps) {
   const [loaded, setLoaded] = useState<LoadedBundle | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -57,13 +56,13 @@ export function MapTacticsLoader({ mapId, detailPaneRef, onBeforeSyncMapParam }:
 
   if (loaded && loaded.collection.mapId === mapId) {
     const { Section, collection } = loaded;
-    return <Section collection={collection} detailPaneRef={detailPaneRef} onBeforeSyncMapParam={onBeforeSyncMapParam} />;
+    return <Section collection={collection} onBeforeSyncMapParam={onBeforeSyncMapParam} />;
   }
 
   const title = SHELL_TITLE[mapId] ?? '地图战术库';
 
   return (
-    <section className="map-tactics-shell" data-testid="map-tactics" aria-label={title}>
+    <section id="map-tactics" tabIndex={-1} className="map-tactics-shell" data-testid="map-tactics" aria-label={title}>
       <div className="mt-shell-head">
         <div className="mt-shell-title">
           <h4>{title}</h4>
