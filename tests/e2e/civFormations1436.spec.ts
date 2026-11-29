@@ -119,7 +119,7 @@ test('#1436 西西里单路线默认收起、单槽展开、Esc 回焦、零内�
   await expect(panel).toHaveCount(1);
   await expect(panel.locator('dt', { hasText: '行动结论' })).toBeVisible();
   await expect(panel).toContainText('700 食物、600 黄金');
-  await expect(panel).toContainText('16/50');
+  await expect(panel).toContainText('2/50');
   await expect(panel).toContainText('4/22');
 
   const donjonChip = section.getByRole('button', { name: /石头充足·已有稳定战线/ });
@@ -314,7 +314,7 @@ test('#1436 西西里 historical 折叠承接归位边界且零当前推荐实�
   await section.getByText('查看历史说明（非当前推荐）').click();
   await expect(section).toContainText('原记录补充边界');
   await expect(section).toContainText('700 食物、600 黄金');
-  await expect(section).toContainText('16/50');
+  await expect(section).toContainText('2/50');
   await expect(section).toContainText('4/22');
   await expect(section).toContainText('33/42');
   await expect(section.locator('a[href^="#/unit/"], a[href^="#/tech/"], a[href^="#/building/"]')).toHaveCount(0);

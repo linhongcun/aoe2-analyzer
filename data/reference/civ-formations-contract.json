@@ -947,10 +947,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L199-L213",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L224-L238",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [199, 201, 203, 205, 206, 207, 208, 209, 213],
+          "sourceLines": [224, 226, 228, 230, 231, 232, 233, 234, 238],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=559.Chinese.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=559.Chinese.4.f.&b=359.Franks.4.f.&m=r&bud=3000&ka=1",
@@ -959,7 +959,8 @@
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Chinese%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2280%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22546%22%2C%22qty%22%3A%2223%22%7D%2C%7B%22uid%22%3A%22559%22%2C%22qty%22%3A%2224%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%223%22%2C%2268%22%2C%2276%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2230%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2226%22%7D%5D%7D",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Chinese%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%2268%22%2C%2276%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2230%22%7D%2C%7B%22uid%22%3A%22559%22%2C%22qty%22%3A%2224%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%223%22%2C%2268%22%2C%2276%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2230%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2226%22%7D%5D%7D",
             "https://linhongcun.github.io/aoe2-analyzer/#/building/82?tab=garrison&gv=2&civ=Chinese&age=4&gtechs=47%2C199%2C200%2C201%2C437&army=559%3A14%3Ae",
-            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Chinese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315%2C373&rows=546%3A101%3A4%2C559%3A82%3A2"
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Chinese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315%2C373&rows=546%3A101%3A4%2C559%3A82%3A2",
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Chinese&age=4&acunits=%5B%7B%22unit%22%3A559%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A546%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A331%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D"
           ],
           "scenarios": [
             {
@@ -1075,10 +1076,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L215-L251",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L240-L276",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [215, 219, 223, 224, 225, 226, 228, 230, 236, 237, 238, 239, 245, 246, 247, 249, 251],
+          "sourceLines": [240, 244, 248, 249, 250, 251, 253, 255, 261, 262, 263, 264, 270, 271, 272, 274, 276],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/building/235?tab=garrison&gv=2&civ=Chinese&age=4&gtechs=199,200,201,47,437&army=559:3:e",
             "https://linhongcun.github.io/aoe2-analyzer/#/building/235?tab=garrison&gv=2&civ=Chinese&age=4&gtechs=199,200,201,47,437,608&army=559:3:e",
@@ -1277,15 +1278,17 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L199-L213",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L224-L238",
             "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1406"
           },
-          "sourceLines": [199, 203, 211, 213],
+          "sourceLines": [224, 228, 236, 238],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Chinese%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2280%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22546%22%2C%22qty%22%3A%2223%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2226%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%223%22%2C%2268%22%2C%2276%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2230%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2226%22%7D%5D%7D",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Chinese%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2280%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22546%22%2C%22qty%22%3A%2223%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2226%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%223%22%2C%2268%22%2C%2276%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2233%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
             "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Chinese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C373&rows=546%3A101%3A4%2C492%3A87%3A4",
-            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Chinese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C373&rows=359%3A12%3A4%2C492%3A87%3A4"
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Chinese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C373&rows=359%3A12%3A4%2C492%3A87%3A4",
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Chinese&age=4&acunits=%5B%7B%22unit%22%3A492%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A546%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A39%22%2C%22t%3A435%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%5D",
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Chinese&age=4&acunits=%5B%7B%22unit%22%3A492%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A359%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A199%22%2C%22t%3A200%22%2C%22t%3A201%22%2C%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A215%22%2C%22t%3A219%22%2C%22t%3A437%22%2C%22t%3A47%22%2C%22t%3A602%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A74%22%2C%22t%3A75%22%2C%22t%3A76%22%2C%22t%3A77%22%2C%22t%3A93%22%5D"
           ],
           "scenarios": [
             {
@@ -1304,6 +1307,9 @@
                 },
                 {
                   "index": 2
+                },
+                {
+                  "index": 4
                 }
               ],
               "adjustmentIds": ["china-zero-castle-vs-archers"]
@@ -1318,6 +1324,9 @@
               "links": [
                 {
                   "index": 3
+                },
+                {
+                  "index": 5
                 }
               ],
               "adjustmentIds": ["china-zero-castle-vs-cavalry"]
@@ -1410,10 +1419,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L253-L306",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L278-L331",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [253, 257, 261, 262, 263, 269, 285, 286, 287, 290, 292, 295, 301, 302, 304, 306],
+          "sourceLines": [278, 282, 286, 287, 288, 294, 310, 311, 312, 315, 317, 320, 326, 327, 329, 331],
           "evidenceLinks": [
             "https://github.com/linhongcun/aoe2-analyzer/blob/e419a6c935782b679e0ca284094172ac22d931ef/role/game-strategy.md#L246",
             "https://github.com/linhongcun/aoe2-analyzer/blob/c5aa0bcf258146ce9bb915c42ee5375b68b087c7/data/game/effects.json",
@@ -1429,8 +1438,8 @@
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Hindustanis%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22212%22%2C%2275%22%2C%2280%22%2C%22219%22%2C%22507%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Japanese%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%2268%22%2C%2276%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%22437%22%2C%22875%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22567%22%2C%22qty%22%3A%2228%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Hindustanis%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22212%22%2C%2275%22%2C%2280%22%2C%22219%22%2C%22507%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2280%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
             "https://linhongcun.github.io/aoe2-analyzer/#/building/82?tab=garrison&gv=2&civ=Hindustanis&age=4&gtechs=47%2C199%2C200%2C201%2C437&army=5%3A20%3Ae",
-            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Hindustanis&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=441%3A101%3A4%2C5%3A87%3A4",
-            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Hindustanis&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=441%3A101%3A4%2C5%3A87%3A4%2C36%3A49%3A1",
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Hindustanis&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315%2C506&rows=441%3A101%3A4%2C5%3A87%3A4",
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?civ=Hindustanis&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C182%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315%2C506&rows=441%3A101%3A4%2C5%3A87%3A4%2C36%3A49%3A1",
             "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Hindustanis&age=4&acunits=%5B%7B%22unit%22%3A441%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A5%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A36%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A211%22%2C%22t%3A212%22%2C%22t%3A219%22%2C%22t%3A377%22%2C%22t%3A39%22%2C%22t%3A428%22%2C%22t%3A435%22%2C%22t%3A46%22%2C%22t%3A47%22%2C%22t%3A507%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A80%22%2C%22t%3A81%22%2C%22t%3A82%22%5D"
           ],
           "scenarios": [
@@ -1575,10 +1584,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L253-L306",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L278-L331",
             "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1386"
           },
-          "sourceLines": [253, 271, 275, 276, 277, 278, 279, 285, 286, 287, 288, 293, 294, 301, 302, 304, 306],
+          "sourceLines": [278, 296, 300, 301, 302, 303, 304, 310, 311, 312, 313, 318, 319, 326, 327, 329, 331],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/tech/506?civ=Hindustanis",
             "https://linhongcun.github.io/aoe2-analyzer/#/unit/1746?civ=Hindustanis",
@@ -2613,10 +2622,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L438-L486",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L467-L515",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [438, 442, 446, 447, 448, 449, 451, 453, 463, 464, 470, 471, 472, 473, 479, 480, 481, 482, 484, 486],
+          "sourceLines": [467, 471, 475, 476, 477, 478, 480, 482, 492, 493, 499, 500, 501, 502, 508, 509, 510, 511, 513, 515],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=546.Malians.4.f.&b=492.Britons.4.f.&m=r&bud=3000",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=546.Malians.4.f.&b=36.Teutons.4.f.&m=r&bud=3000",
@@ -2851,10 +2860,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L438-L486",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L467-L515",
             "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1386"
           },
-          "sourceLines": [438, 455, 459, 460, 463, 464, 470, 471, 479, 480, 486],
+          "sourceLines": [467, 484, 488, 489, 492, 493, 499, 500, 508, 509, 515],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/unit/283?civ=Malians",
             "https://linhongcun.github.io/aoe2-analyzer/#/unit/330?civ=Malians",
@@ -3401,10 +3410,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/6c3cdc6ded5200eac43e95efb28878066b96c3d9/role/game-strategy.md#L496-L532",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L567-L603",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [496, 500, 504, 505, 506, 508, 510, 512, 518, 519, 520, 521, 527, 528, 529, 530, 532],
+          "sourceLines": [567, 571, 575, 576, 577, 579, 581, 583, 589, 590, 591, 592, 598, 599, 600, 601, 603],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/building/1665?tab=garrison&gv=2&civ=Sicilians&age=4&gtechs=199,200,201,47&army=83:9:e",
             "https://linhongcun.github.io/aoe2-analyzer/#/building/1665?tab=garrison&gv=2&civ=Sicilians&age=4&gtechs=199,200,201,47,608&army=83:10:e",
@@ -3416,7 +3425,8 @@
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=283.Sicilians.4.f.&b=359.Franks.4.f.&m=r&bud=3000",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=283.Sicilians.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=2701.Sicilians.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1",
-            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=2701.Sicilians.4.f.&b=492.Britons.4.f.&m=r&bud=3000"
+            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=2701.Sicilians.4.f.&b=492.Britons.4.f.&m=r&bud=3000",
+            "https://linhongcun.github.io/aoe2-analyzer/#/building/1665?civ=Sicilians&age=4"
           ],
           "scenarios": [
             {
@@ -3562,6 +3572,13 @@
                 },
                 {
                   "index": 3,
+                  "whenAvailable": {
+                    "kind": "supplement",
+                    "index": 1
+                  }
+                },
+                {
+                  "index": 11,
                   "whenAvailable": {
                     "kind": "supplement",
                     "index": 1
@@ -9031,10 +9048,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/415863b2a3e94078129554c09378c9a9fba04b57/role/game-strategy.md#L1185-L1221",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L1355-L1391",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [1185, 1187, 1191, 1195, 1196, 1198, 1202, 1204, 1210, 1211, 1212, 1219, 1221],
+          "sourceLines": [1355, 1357, 1361, 1365, 1366, 1368, 1372, 1374, 1380, 1381, 1382, 1389, 1391],
           "evidenceLinks": [
             "https://github.com/linhongcun/aoe2-analyzer/blob/531df914b66bdc2e28cd7e189e1426ce92d1d7ae/data/game/trees.json",
             "https://github.com/linhongcun/aoe2-analyzer/blob/531df914b66bdc2e28cd7e189e1426ce92d1d7ae/data/game/techs.json",
@@ -9176,10 +9193,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/415863b2a3e94078129554c09378c9a9fba04b57/role/game-strategy.md#L1200",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L1370",
             "discussion": "https://app.devin.ai/sessions/0324fdbe099145518bae6f421b8925c4"
           },
-          "sourceLines": [1187, 1191, 1200, 1204, 1211, 1218, 1221],
+          "sourceLines": [1357, 1361, 1370, 1374, 1381, 1388, 1391],
           "evidenceLinks": [
             "https://github.com/linhongcun/aoe2-analyzer/blob/531df914b66bdc2e28cd7e189e1426ce92d1d7ae/data/game/trees.json",
             "https://github.com/linhongcun/aoe2-analyzer/blob/531df914b66bdc2e28cd7e189e1426ce92d1d7ae/data/game/techs.json",
@@ -16594,10 +16611,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/45cfd61e979b4b35fb91cb446aefd13b484119f6/role/game-strategy.md#L2200-L2238",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L2210-L2248",
             "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1442"
           },
-          "sourceLines": [2200, 2202, 2208, 2209, 2211, 2213, 2215, 2221, 2222, 2224, 2234, 2236, 2238],
+          "sourceLines": [2210, 2212, 2218, 2219, 2221, 2223, 2225, 2231, 2232, 2234, 2244, 2246, 2248],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1761.Bengalis.4.f.&b=492.Britons.4.f.&m=r&bud=3000",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1761.Bengalis.4.f.&b=567.Japanese.4.f.&m=r&bud=3000&ka=1",
@@ -16908,10 +16925,10 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/45cfd61e979b4b35fb91cb446aefd13b484119f6/role/game-strategy.md#L2200-L2238",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L2210-L2248",
             "discussion": "https://github.com/linhongcun/aoe2-analyzer/issues/1442"
           },
-          "sourceLines": [2200, 2202, 2210, 2211, 2213, 2215, 2222, 2223, 2224, 2231, 2234, 2236, 2238],
+          "sourceLines": [2210, 2212, 2220, 2221, 2223, 2225, 2232, 2233, 2234, 2241, 2244, 2246, 2248],
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Bengalis.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
             "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1134.Bengalis.4.f.&b=492.Britons.4.f.&m=r&bud=3000",

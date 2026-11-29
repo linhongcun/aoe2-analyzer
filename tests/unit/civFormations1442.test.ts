@@ -51,6 +51,9 @@ describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影�
     expect(civFormationContent).toHaveLength(56);
     expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
 
+    const SUPERSEDED_BY_LATER = new Map<string, { sha: string; range: readonly [number, number] }>([
+      ['Bengalis', { sha: 'e412963b899215f267ae77b2900585419db658c2', range: [2210, 2248] }],
+    ]);
     const EXPECTED_RANGES: Record<(typeof TARGET_CIVS)[number], readonly [number, number]> = {
       Bengalis: [2200, 2238],
       Burmese: [2240, 2278],
@@ -62,8 +65,10 @@ describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影�
     let targetRouteCount = 0;
     for (const civ of civFormationContent) {
       if (targetSet.has(civ.civ)) {
-        const [startLine, endLine] = EXPECTED_RANGES[civ.civ as (typeof TARGET_CIVS)[number]];
-        const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1442}/role/game-strategy.md#L${startLine}-L${endLine}`;
+        const later = SUPERSEDED_BY_LATER.get(civ.civ);
+        const expectedSha = later?.sha ?? DOC_SHA_1442;
+        const [startLine, endLine] = later?.range ?? EXPECTED_RANGES[civ.civ as (typeof TARGET_CIVS)[number]];
+        const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${expectedSha}/role/game-strategy.md#L${startLine}-L${endLine}`;
         expect(civ.source.content, civ.civ).toBe(expectedUrl);
         expect(civ.source.discussion, civ.civ).toBe('https://github.com/linhongcun/aoe2-analyzer/issues/1442');
         expect(civ.routes, civ.civ).toHaveLength(2);

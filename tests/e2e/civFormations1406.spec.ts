@@ -118,10 +118,10 @@ for (const width of [1280, 360]) {
             expect(routeText).toContain('建城后有城堡产能');
             expect(routeText).toContain('巨型投石机');
 
-            // Zero-castle production links must NOT enable Castle tech Conscription (315)
+            // Zero-castle production & army-cost links must NOT enable Castle tech Conscription (315)
             const zeroCastleProdLinks = card.locator('a[href*="#/production"]');
-            await expect(zeroCastleProdLinks).toHaveCount(2);
-            for (let i = 0; i < 2; i++) {
+            await expect(zeroCastleProdLinks).toHaveCount(4);
+            for (let i = 0; i < 4; i++) {
               const href = (await zeroCastleProdLinks.nth(i).getAttribute('href')) ?? '';
               expect(href).not.toContain('315');
             }

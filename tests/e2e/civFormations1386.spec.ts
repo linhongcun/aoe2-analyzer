@@ -48,7 +48,7 @@ const MERGED_CASES = [
     civ: 'Sicilians',
     count: 1,
     anchorId: 'sicilians-serjeant-light-cavalry',
-    mustContain: ['第一次十字军东征', '重型投石车', '重装骑马弩兵', '共用城堡生产队列', '16/50'],
+    mustContain: ['第一次十字军东征', '重型投石车', '重装骑马弩兵', '共用城堡生产队列', '2/50'],
   },
   {
     civ: 'Persians',

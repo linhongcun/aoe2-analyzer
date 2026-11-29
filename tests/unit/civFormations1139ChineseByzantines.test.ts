@@ -6,9 +6,9 @@ import { loadCore, loadTrees } from '../../src/data';
 import { projectFormation } from '../../src/domain/civFormations';
 import { assertDefinedProperties, optionalEntityAge } from './civFormationsTestUtils';
 
-const CHINESE_SOURCE_URL = 'https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L215-L251';
+const CHINESE_SOURCE_URL = 'https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L240-L276';
 const BYZANTINE_SOURCE_URL = 'https://github.com/linhongcun/aoe2-analyzer/blob/372fbdd43c4902b9d03ef1dc69dcf203cb2f8e6e/role/game-strategy.md#L400-L440';
-const CHINESE_SOURCE_LINES = [215, 219, 223, 224, 225, 226, 228, 230, 236, 237, 238, 239, 245, 246, 247, 249, 251];
+const CHINESE_SOURCE_LINES = [240, 244, 248, 249, 250, 251, 253, 255, 261, 262, 263, 264, 270, 271, 272, 274, 276];
 const BYZANTINE_SOURCE_LINES = [400, 404, 408, 409, 410, 411, 413, 415, 425, 426, 427, 433, 434, 435, 436, 438, 440];
 
 const byCiv = (civ: string) => civFormationContent.find((entry) => entry.civ === civ)!;

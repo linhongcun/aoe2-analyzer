@@ -15,9 +15,9 @@ describe('#1139 西西里、哥特与波西米亚内容回归', () => {
       {
         civ: 'Sicilians',
         id: 'sicilians-serjeant-light-cavalry',
-        lines: [496, 500, 504, 505, 506, 508, 510, 512, 518, 519, 520, 521, 527, 528, 529, 530, 532],
-        version: `${reviewedGarrisonVersion}；批 2 实战修订复核：v0.99.40 · DE 188329 · 68b6c671`,
-        links: 11,
+        lines: [567, 571, 575, 576, 577, 579, 581, 583, 589, 590, 591, 592, 598, 599, 600, 601, 603],
+        version: `${reviewedGarrisonVersion}；批 2 实战修订复核：v0.99.40 · DE 188329 · 68b6c671；六国同源刷新复核：v0.102.2 · DE 188329`,
+        links: 12,
       },
       {
         civ: 'Goths',

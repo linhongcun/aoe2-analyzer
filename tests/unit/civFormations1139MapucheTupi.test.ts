@@ -26,7 +26,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
         'combined',
         'unreported',
         [2566, 2569],
-        'v0.78.3 · DE 188329 · 构建 40c323a；拉扯与展示复核：v0.99.34 · DE 188329 · 55613e4a',
+        'v0.78.3 · DE 188329 · 构建 40c323a；拉扯与展示复核：v0.99.34 · DE 188329 · 55613e4a；六国同源刷新复核：v0.102.2 · DE 188329',
       ],
       [
         'Mapuche',
@@ -35,7 +35,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
         'combined',
         'unreported',
         [2566, 185],
-        'v0.78.3 · DE 188329 · 构建 40c323a；展示与机制复核：v0.99.34 · DE 188329 · 55613e4a',
+        'v0.78.3 · DE 188329 · 构建 40c323a；展示与机制复核：v0.99.34 · DE 188329 · 55613e4a；六国同源刷新复核：v0.102.2 · DE 188329',
       ],
       [
         'Tupi',
@@ -90,7 +90,9 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
     expect(konaBolas.limitation).toContain('不适于攻击步弓手、掷矛手和近程单位');
     expect(konaBolas.limitation).toContain('不保证对所有骑兵占优');
     expect(konaBolas.limitation).toContain('击杀产金适用范围未完全说明');
-    expect(konaBolas.limitation).toContain('布图马普（1380）支持手动勾选套用 -15% 折后价，但团队资源标记 res:33 仍未解码、全站自动预设跳过');
+    expect(konaBolas.limitation).toContain(
+      '布图马普（1380）支持手动勾选套用 -15% 折后价，已贯通持续生产与研究账本（仍含 res:33 非阻断估算提示），属纯费用 .eco 科技，战斗预设 .f. 不自动勾选、需手勾后对马普切双特色骑兵均生效（其中精锐科那 2568 折后 55 食物＋34 黄金＝89，预算 3000 数量由 28 升至 33）',
+    );
     expect([slingerSupport.entities[0]!.id, slingerSupport.entities[0]!.historicalName]).toEqual([185, '投石手']);
     expect(slingerSupport.condition).toContain('确有实际反步兵缺口');
     expect(slingerSupport.condition).toContain('已有双金主路仍能支撑追加补兵资源');
@@ -107,7 +109,9 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
     expect(konaSlinger.reason).toContain('黄金吃紧或反步兵职责确有需要');
     expect(konaSlinger.limitation).toContain('持续补兵仍需资源');
     expect(konaSlinger.limitation).toContain('击杀产金适用范围未完全说明');
-    expect(konaSlinger.limitation).toContain('布图马普（1380）支持手动勾选套用 -15% 折后价，但团队资源标记 res:33 仍未解码、全站自动预设跳过');
+    expect(konaSlinger.limitation).toContain(
+      '布图马普（1380）支持手动勾选套用 -15% 折后价，已贯通持续生产与研究账本（仍含 res:33 非阻断估算提示），属纯费用 .eco 科技，战斗预设 .f. 不自动勾选、需手勾后对马普切双特色骑兵均生效（其中精锐科那 2568 折后 55 食物＋34 黄金＝89，预算 3000 数量由 28 升至 33）',
+    );
     expect(narrative(konaSlinger)).not.toContain('掷石绳骑兵');
     expect(routeAdjustment.requires).toEqual([{ kind: 'route', id: 'mapuche-kona-bolas' }]);
     expect(routeAdjustment.text).toContain('持续支撑两条金线并承受损失');
@@ -234,11 +238,11 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
   });
 
   it('来源行和固定版本URL锚点按四路线独立字面期望核对', () => {
-    const MAPUCHE_SHA = '415863b2a3e94078129554c09378c9a9fba04b57';
+    const MAPUCHE_SHA = 'e412963b899215f267ae77b2900585419db658c2';
     const TUPI_SHA = '798133a5f20ee5b2b7261895bca3c505495415a6';
     const expected = [
-      ['Mapuche', 'mapuche-kona-bolas', MAPUCHE_SHA, 'L1185-L1221', [1185, 1187, 1191, 1195, 1196, 1198, 1202, 1204, 1210, 1211, 1212, 1219, 1221]],
-      ['Mapuche', 'mapuche-kona-slinger', MAPUCHE_SHA, 'L1200', [1187, 1191, 1200, 1204, 1211, 1218, 1221]],
+      ['Mapuche', 'mapuche-kona-bolas', MAPUCHE_SHA, 'L1355-L1391', [1355, 1357, 1361, 1365, 1366, 1368, 1372, 1374, 1380, 1381, 1382, 1389, 1391]],
+      ['Mapuche', 'mapuche-kona-slinger', MAPUCHE_SHA, 'L1370', [1357, 1361, 1370, 1374, 1381, 1388, 1391]],
       [
         'Tupi',
         'tupi-champi-slinger',

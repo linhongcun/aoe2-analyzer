@@ -17,6 +17,11 @@ import { FormationText } from '../../src/features/civs/components/CivFormations'
 import { decodeArmyCost } from '../../src/features/production/armyCostCodec';
 
 const DOC_SHA_1406 = '54f7f61d762a5ec6bf665431c28f549df43681f9';
+const SUPERSEDED_BY_LATER = new Map<string, string>([
+  ['Chinese', 'e412963b899215f267ae77b2900585419db658c2'],
+  ['Hindustanis', 'e412963b899215f267ae77b2900585419db658c2'],
+  ['Malians', 'e412963b899215f267ae77b2900585419db658c2'],
+]);
 const TARGET_CIVS = ['Chinese', 'Hindustanis', 'Persians', 'Turks', 'Malians', 'Malay'] as const;
 
 const byCiv = (civ: string) => civFormationContent.find((entry) => entry.civ === civ)!;
@@ -41,8 +46,8 @@ const PRODUCTION_CASES: readonly (readonly [TargetCiv, string, string, number])[
   ['Chinese', 'china-chu-ko-nu', '持续生产 · 轻型骑兵（马厩 4 座）＋精锐诸葛弩（城堡 2 座）· 62 名村民', 62],
   ['Chinese', 'china-arbalest-zero-castle', '持续生产 · 轻型骑兵（马厩 4 座）＋劲弩手（靶场 4 座）· 46 名村民（无征招）', 46],
   ['Chinese', 'china-arbalest-zero-castle', '持续生产 · 长戟兵（兵营 4 座）＋劲弩手（靶场 4 座）· 46 名村民（无征招）', 46],
-  ['Hindustanis', 'hindustani-handcannon-hussar', '持续生产 · 翼骑兵（马厩 4 座）＋火枪手（靶场 4 座）· 62 名村民', 62],
-  ['Hindustanis', 'hindustani-handcannon-hussar', '持续生产 · 加手推炮（攻城武器厂 1 座）· 79 名村民', 79],
+  ['Hindustanis', 'hindustani-handcannon-hussar', '持续生产 · 翼骑兵（马厩 4 座）＋火枪手（靶场 4 座）· 60 名村民（含大干道 506）', 60],
+  ['Hindustanis', 'hindustani-handcannon-hussar', '持续生产 · 加手推炮（攻城武器厂 1 座）· 77 名村民（含大干道 506）', 77],
   ['Persians', 'persian-savar-crossbow-bombard', '持续生产 · 萨瓦尔（马厩 4 座）＋免金弩手（靶场 4 座）· 73 名村民', 73],
   ['Persians', 'persian-savar-crossbow-bombard', '持续生产 · 加手推炮（攻城武器厂 1 座）· 90 名村民', 90],
   ['Persians', 'persian-savar-crossbow-bombard', '持续生产 · 萨瓦尔（马厩 4 座）＋火枪手（靶场 4 座）· 85 名村民', 85],
@@ -221,10 +226,10 @@ describe('#1406 第二档六国策略与阵容升级：驻军/生产/研究账�
     expect(malaySwords.adjustments?.[0]?.text).toContain('少用 23 名采金村民');
     expect(malaySwords.adjustments?.[0]?.text).toContain('敌剩冠军 3、劲弩 28');
 
-    // Malians: base gold-gathering model boundary (#1410) explicitly noted on both routes
+    // Malians: base gold-gathering model boundary explicitly noted on both routes (stale Issue 1410 reference cleared in Issue 1626)
     for (const r of byCiv('Malians').routes) {
       expect(r.evidence.scope, r.id).toContain('基础采金模型');
-      expect(r.evidence.scope, r.id).toContain('#1410');
+      expect(r.evidence.scope, r.id).not.toContain('#1410');
     }
 
     // Turks existing-line-choice anchor covers sourceLines 374-396
@@ -251,10 +256,11 @@ describe('#1406 第二档六国策略与阵容升级：驻军/生产/研究账�
     const targetSet = new Set<string>(TARGET_CIVS);
     for (const civ of civFormationContent) {
       if (targetSet.has(civ.civ)) {
-        expect(civ.source.content, civ.civ).toContain(`/blob/${DOC_SHA_1406}/role/game-strategy.md#L`);
+        const expectedSha = SUPERSEDED_BY_LATER.get(civ.civ) ?? DOC_SHA_1406;
+        expect(civ.source.content, civ.civ).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
         for (const r of civ.routes) {
           if (civ.civ === 'Persians') expect(r.source, `${civ.civ}/${r.id}`).toBeUndefined();
-          else expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${DOC_SHA_1406}/role/game-strategy.md#L`);
+          else expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
           expect(new Set(hrefs).size, `${civ.civ}/${r.id} duplicate href`).toBe(hrefs.length);
           for (const href of hrefs) expect(isPublicSourceUrl(href), `${civ.civ}/${r.id} ${href}`).toBe(true);
