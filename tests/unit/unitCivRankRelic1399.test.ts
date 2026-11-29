@@ -142,11 +142,9 @@ describe('#1399 单位跨文明对照：条件圣物加攻数据驱动派生与�
           sortCol: 'dps',
           sortDir: 'desc',
           selected: [],
-          utechExp: null,
           preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
-          onToggleUtech: () => {},
         }),
       ),
     );

@@ -4,6 +4,8 @@ import type { Core } from '../../../data';
 import { buildingAge } from '../../../domain/availabilityAge';
 import {
   buildBuildingCivRank,
+  buildBuildingCivRankBase,
+  projectBuildingCivRank,
   BUILDING_RANK_COL_META_BY_KEY,
   buildingRankAgeBounds,
   buildingRankCategory,
@@ -138,7 +140,6 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
   const [sortCol, setSortCol] = useState<BuildingRankSortCol>('hp');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [showAll, setShowAll] = useState(false);
-  const [expandedCiv, setExpandedCiv] = useState<string | null>(null);
 
   useEffect(() => {
     if (!needsGarrison || inView || typeof IntersectionObserver !== 'function') return;
@@ -214,7 +215,8 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
     return { status: garrisonState };
   }, [needsGarrison, garrisonState, resolvedGarrisonMod, ctx, building, clampedAge]);
 
-  const data = useMemo(() => (ctx ? buildBuildingCivRank(ctx, building, clampedAge, garrisonArrows) : null), [ctx, building, clampedAge, garrisonArrows]);
+  const base = useMemo(() => (ctx ? buildBuildingCivRankBase(ctx, building, clampedAge, {}) : null), [ctx, building, clampedAge]);
+  const data = useMemo(() => (base ? projectBuildingCivRank(base, garrisonArrows) : null), [base, garrisonArrows]);
 
   const effectiveSortCol: BuildingRankSortCol = !data || sortCol === 'civ' || data.sortableCols.includes(sortCol) ? sortCol : data.defaultSortCol;
   const effectiveSortDir: SortDir = effectiveSortCol === sortCol ? sortDir : BUILDING_RANK_COL_META_BY_KEY[effectiveSortCol as BuildingRankMetricCol].bestDir;
@@ -242,7 +244,6 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
   const handleAgeChange = (nextAge: number) => {
     if (nextAge === clampedAge) return;
     setAge(nextAge);
-    setExpandedCiv(null);
     if (ctx && sortCol !== 'civ') {
       const nextArrows: BuildingGarrisonArrowsState =
         needsGarrison && garrisonState === 'ready' && resolvedGarrisonMod
@@ -457,9 +458,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
                 narrow={narrow}
                 sortCol={effectiveSortCol}
                 sortDir={effectiveSortDir}
-                expandedCiv={expandedCiv}
                 onSort={handleSort}
-                onToggleExpand={(civ) => setExpandedCiv((prev) => (prev === civ ? null : civ))}
               />
               {!query.trim() && collapsibleCount > 0 && (
                 <div className="ucr-more-wrap">

@@ -96,6 +96,7 @@ interface AgedPermanentBonus<P> {
   age: number | null;
   fx: (age: number) => Effect[];
   note: string;
+  key?: string;
 }
 const AGED_CIV_BONUSES: Record<string, AgedPermanentBonus<UnitPred>[]> = {};
 const AGED_BUILDING_CIV_BONUSES: Record<string, AgedPermanentBonus<BPred>[]> = {};
@@ -226,6 +227,7 @@ civs.forEach((c) => {
     const es = byIdxPermanent[k] ?? [];
     const idx = k === 'hidden' ? -1 : +k;
     const label = idx >= 0 ? c.bon[idx]! : '隐藏加成（.dat 中存在、加成文本未列出）';
+    const key = idx >= 0 && c.bon[idx] ? `civ:${c.en}:bonus:${idx}` : undefined;
     // .dat 为当前固定补丁：不再按文本一致性回退；fresh 仅供审计/页面提示；零本文明可拥有目标的 rules 不计入战斗属性编码
     const entries = es
       .map((e) => ({
@@ -244,12 +246,12 @@ civs.forEach((c) => {
             const pred = idPred(r.t) as BPred;
             const gated = gate(e.age, fx);
             B.push([pred, gated, label, idx]);
-            AB.push({ pred, age: e.age, fx: gated, note: label });
+            AB.push({ pred, age: e.age, fx: gated, note: label, key });
           } else {
             const pred = idPred(r.t) as UnitPred;
             const gated = gate(e.age, fx);
             U.push([pred, gated, label, idx]);
-            AU.push({ pred, age: e.age, fx: gated, note: label });
+            AU.push({ pred, age: e.age, fx: gated, note: label, key });
           }
         });
         bdrGroups.forEach(({ uids, fx }) => {
@@ -260,7 +262,7 @@ civs.forEach((c) => {
             const pred = idPred(uids) as UnitPred;
             const gated = gate(e.age, fx);
             U.push([pred, gated, label, idx]);
-            AU.push({ pred, age: e.age, fx: gated, note: label });
+            AU.push({ pred, age: e.age, fx: gated, note: label, key });
           }
         });
       });
@@ -281,8 +283,8 @@ civs.forEach((c) => {
     if (mu.length || mb.length) {
       U.push(...mu);
       B.push(...mb);
-      mu.forEach(([pred, fn, note]) => AU.push({ pred, age: null, fx: fn, note }));
-      mb.forEach(([pred, fn, note]) => AB.push({ pred, age: null, fx: fn, note }));
+      mu.forEach(([pred, fn, note]) => AU.push({ pred, age: null, fx: fn, note, key }));
+      mb.forEach(([pred, fn, note]) => AB.push({ pred, age: null, fx: fn, note, key }));
       src[k] = 'manual';
     } else src[k] = (byIdx[k] ?? []).some((e) => e.eco.length) ? 'eco' : 'text';
   });
@@ -293,18 +295,31 @@ civs.forEach((c) => {
 });
 
 const EMPTY_FX: readonly Effect[] = [];
-const EMPTY_AGED_BONUSES: readonly { note: string; fx: readonly Effect[] }[] = [];
+type AgedEffectGroup = { key?: string; note: string; fx: readonly Effect[] };
+const EMPTY_AGED_BONUSES: readonly AgedEffectGroup[] = [];
 
 /** 返回某文明在推进至 targetAge 过程中、于指定时代 stepAge 触发的常驻单位文明加成（issue 1517） */
-export function civBonusesForAge(civ: string, u: Unit, stepAge: number, targetAge: number): readonly { note: string; fx: readonly Effect[] }[] {
-  const list = AGED_CIV_BONUSES[civ];
+export function civBonusesForAge(civ: string, u: Unit, stepAge: number, targetAge: number): readonly AgedEffectGroup[] {
+  return agedEffectGroups(AGED_CIV_BONUSES[civ], u, stepAge, targetAge);
+}
+
+export function buildingCivBonusGroupsForAge(civ: string, b: Building, stepAge: number, targetAge: number): readonly AgedEffectGroup[] {
+  return agedEffectGroups(AGED_BUILDING_CIV_BONUSES[civ], b, stepAge, targetAge);
+}
+
+function agedEffectGroups<T>(
+  list: AgedPermanentBonus<(entity: T) => boolean>[] | undefined,
+  entity: T,
+  stepAge: number,
+  targetAge: number,
+): readonly AgedEffectGroup[] {
   if (!list?.length) return EMPTY_AGED_BONUSES;
-  let out: { note: string; fx: readonly Effect[] }[] | null = null;
+  let out: AgedEffectGroup[] | null = null;
   for (const item of list) {
     if (item.age !== null ? item.age !== stepAge : stepAge !== targetAge) continue;
-    if (!item.pred(u)) continue;
+    if (!item.pred(entity)) continue;
     const fx = item.fx(item.age === null ? targetAge : stepAge);
-    if (fx.length) (out ??= []).push({ note: item.note, fx });
+    if (fx.length) (out ??= []).push({ note: item.note, fx, key: item.key });
   }
   return out ?? EMPTY_AGED_BONUSES;
 }

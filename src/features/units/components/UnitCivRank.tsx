@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ARMC_CLASS_NOTE } from '../../../domain/affects';
 import { trainingUnitAge } from '../../../domain/availabilityAge';
@@ -35,7 +35,6 @@ import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { NumWrappedText, SearchInput } from '../../../shared/ui/widgets';
 import { UnitCivRankRelicNotes, UnitCivRankTable } from './UnitCivRankTable';
-import type { UtechExpansion } from './UnitCivRankUTech';
 import { UnitCivRankChampions, UnitCivRankEmpty, UnitCivRankPkBar, UnitCivRankTechFilter, type UnitCivRankAgeNotice } from './UnitCivRankTechFilter';
 import '../../../shared/styles/civ-rank.css';
 import './unit-civ-rank.css';
@@ -94,7 +93,6 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
   const [removedNotice, setRemovedNotice] = useState<string | null>(null);
   const [ageNotice, setAgeNotice] = useState<UnitCivRankAgeNotice | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [utechExp, setUtechExp] = useState<UtechExpansion | null>(null);
   const [localSyncSearch, setLocalSyncSearch] = useState<string | null>(null);
   const [prevSearch, setPrevSearch] = useState(loc.search);
 
@@ -103,13 +101,6 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
     setLocalSyncSearch(nextSearch);
     onRankQuerySync?.(nextSearch);
     nav({ pathname: loc.pathname, search: nextSearch, hash: loc.hash }, { replace: true, state: loc.state });
-  };
-
-  const toggleUtech = (civ: string, techId: number | null) => {
-    setUtechExp((prev) => {
-      const same = techId === null ? prev?.civ === civ : prev?.civ === civ && prev?.techId === techId;
-      return same ? null : { civ, techId };
-    });
   };
 
   if (prevSearch !== loc.search) {
@@ -129,7 +120,8 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
   }
 
   const ctx = useMemo(() => (trees ? makeSimContext(core.techs, trees) : null), [core.techs, trees]);
-  const data = useMemo(() => (ctx ? buildUnitCivRank(ctx, unit, age) : null), [ctx, unit, age]);
+  const effectiveAge = Math.max(bounds.minAge, age);
+  const data = useMemo(() => (ctx ? buildUnitCivRank(ctx, unit, effectiveAge, {}) : null), [ctx, unit, effectiveAge]);
   const rowByCiv = useMemo(() => {
     const map = new Map<string, UnitCivRankRow>();
     if (data) for (const r of data.rows) map.set(r.civ, r);
@@ -207,12 +199,6 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
       : { visibleRows: collapsed, hiddenCount: collapsible, collapsibleCount: collapsible };
   }, [filtered.rows, hasActiveTechFilter, query, showAll, selected]);
 
-  useEffect(() => {
-    if (!utechExp || visibleRows.some((row) => row.civ === utechExp.civ)) return;
-    const timer = window.setTimeout(() => setUtechExp(null), 0);
-    return () => window.clearTimeout(timer);
-  }, [visibleRows, utechExp]);
-
   const handleToggleTech = (techId: number) => {
     const nextIds = selectedTechIds.includes(techId) ? selectedTechIds.filter((id) => id !== techId) : [...selectedTechIds, techId].sort((a, b) => a - b);
     setAgeNotice(null);
@@ -243,7 +229,6 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
   const handleAgeChange = (nextAge: number) => {
     if (nextAge === age) return;
     setAge(nextAge);
-    setUtechExp(null);
     const nextData = ctx ? buildUnitCivRank(ctx, unit, nextAge) : null;
     const { keptIds, removedTechs } =
       data && nextData ? reconcileTechFilterOnAgeChange(selectedTechIds, data.filterTechs, nextData.filterTechs) : { keptIds: [], removedTechs: [] };
@@ -429,11 +414,9 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
                 sortDir={sortDir}
                 selected={selected}
                 allowSelect={allowDuelSelect}
-                utechExp={utechExp}
                 preserveSearch={loc.search}
                 onSort={handleSort}
                 onToggleSelect={handleToggleSelect}
-                onToggleUtech={toggleUtech}
               />
               {!query.trim() && !hasActiveTechFilter && collapsibleCount > 0 && (
                 <div className="ucr-more-wrap">

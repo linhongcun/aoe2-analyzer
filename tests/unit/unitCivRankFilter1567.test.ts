@@ -352,11 +352,9 @@ describe('#1567 单位满科技对照：按适用科技反查可用文明', () =
           sortDir: 'desc',
           selected: [],
           allowSelect: false,
-          utechExp: null,
           preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
-          onToggleUtech: () => {},
         }),
       ),
     );

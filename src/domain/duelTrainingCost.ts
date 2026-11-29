@@ -15,7 +15,7 @@ import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import { presetUpTo, type SimContext, type SimTech } from './simulator';
 import type { TechSpec } from './duelState';
 import type { Cost, Tech, Unit } from './types';
-import { isUnitCostAttribute, unitCost, type UnitCostResult, type UnitCostTech } from './unitCost';
+import { isUnitCostAttribute, unitCost, type UnitCostOptions, type UnitCostResult, type UnitCostTech } from './unitCost';
 
 export const TRAINING_RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 
@@ -138,6 +138,7 @@ export function quoteTraining(
   costs: readonly TrainingCostTech[],
   techIds?: ReadonlySet<number>,
   marker?: TrainingAgeMarker,
+  probe?: Pick<UnitCostOptions, 'discountProbe' | 'onAppliedOps'>,
 ): TrainingQuote {
   const tier = trainingPriceAge(unit, civ, age, marker);
   const opts = techIds ? { techIds } : {};
@@ -147,7 +148,7 @@ export function quoteTraining(
     civ,
     tier,
     chosen.map((item) => asInput(item.tech)),
-    opts,
+    probe ? { ...opts, ...probe } : opts,
   );
   const before = unitCost(unit, civ, tier, [], opts).cost;
   const byId = new Map(chosen.map((item) => [item.tech.id, item.tech]));

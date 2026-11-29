@@ -30,6 +30,8 @@ async function expandAll(sec: Locator) {
   if (await more.count()) await more.click();
 }
 
+const research = (sec: Locator, id: number) => sec.locator(`[data-rank-content="research:${id}"]`);
+
 async function expectOverflowAndNums(page: Page) {
   const result = await page.evaluate(() => {
     const root = document.getElementById('unit-civ-rank');
@@ -58,16 +60,19 @@ test('#1697 桌面 1280：死士/马镫披露、键盘 aria-controls 闭环、�
   const deadly = malians.locator('[data-t="ucr-utech-btn"]');
   await expect(deadly).toHaveCount(1);
   await expect(deadly).toContainText('死士');
-  await expect(deadly).toContainText('（已计入）');
-  expect(await deadly.getAttribute('aria-controls')).toBeNull();
+  await expect(deadly).toContainText('需研究 · 死士');
+  const target = (await deadly.getAttribute('aria-controls'))!;
+  const shell = sec.locator(`[id="${target}"]`);
+  await expect(shell).toHaveCount(1);
+  await expect(shell).toBeHidden();
   await expect(malians).toContainText('缺 鼓风炉');
 
   await deadly.focus();
   await expect(deadly).toBeFocused();
   await page.keyboard.press('Enter');
-  const detail = sec.locator('#ucr-utech-Malians-577');
+  const detail = research(sec, 577);
   await expect(detail).toBeVisible();
-  await expect(deadly).toHaveAttribute('aria-controls', 'ucr-utech-Malians-577');
+  await expect(deadly).toHaveAttribute('aria-controls', target);
   await expect(deadly).toHaveAttribute('aria-expanded', 'true');
   await expect(detail).toContainText('死士');
   await expect(detail).toContainText('帝王时代 · 城堡');
@@ -82,12 +87,13 @@ test('#1697 桌面 1280：死士/马镫披露、键盘 aria-controls 闭环、�
   await page.keyboard.press('Space');
   await expect(deadly).toBeFocused();
   await expect(deadly).toHaveAttribute('aria-expanded', 'false');
-  expect(await deadly.getAttribute('aria-controls')).toBeNull();
+  await expect(deadly).toHaveAttribute('aria-controls', target);
+  await expect(shell).toBeHidden();
   await expect(detail).toHaveCount(0);
 
   const bulgarianBtn = sec.locator('tr[data-civ="Bulgarians"]').first().locator('[data-t="ucr-utech-btn"]');
   await bulgarianBtn.click();
-  const stirrupsDetail = sec.locator('#ucr-utech-Bulgarians-685');
+  const stirrupsDetail = research(sec, 685);
   await expect(stirrupsDetail).toContainText('城堡时代 · 城堡');
   await expect(stirrupsDetail.locator('[data-metric="rof"]')).toContainText('攻击间隔');
   await expect(stirrupsDetail.locator('[data-metric="rof"]')).toContainText('2.00 秒');
@@ -113,28 +119,27 @@ test('#1697 桌面：反曲弓/丝护甲/博格斯维加尔、古吉拉双组单
   let sec = await open(page, '/unit/39', 1280, 900);
   await expandAll(sec);
   await sec.locator('tr[data-civ="Magyars"]').first().locator('[data-t="ucr-utech-btn"]').click();
-  const recurve = sec.locator('#ucr-utech-Magyars-515');
+  const recurve = research(sec, 515);
   await expect(recurve.locator('[data-metric="atk"]')).toContainText('11');
   await expect(recurve.locator('[data-metric="rng"]')).toContainText('8');
   await expect(recurve.locator('[data-metric="dps"]')).toContainText('6.11');
 
   // 搜索使展开行不可见后幂等清理；恢复搜索时不复活旧展开。
   await sec.locator('#ucr-search').fill('鞑靼');
-  await expect(sec.locator('#ucr-utech-Magyars-515')).toHaveCount(0);
+  await expect(research(sec, 515)).toHaveCount(0);
   await expect(sec.locator('tr[data-civ="Magyars"]')).toHaveCount(0);
-  await page.waitForTimeout(20);
   await sec.locator('#ucr-search').fill('');
   await expandAll(sec);
   const magyarBtn = sec.locator('tr[data-civ="Magyars"]').first().locator('[data-t="ucr-utech-btn"]');
   await expect(magyarBtn).toHaveAttribute('aria-expanded', 'false');
   await magyarBtn.click();
-  await expect(sec.locator('#ucr-utech-Magyars-515')).toBeVisible();
+  await expect(research(sec, 515)).toBeVisible();
 
   await sec.locator('tr[data-civ="Tatars"]').first().locator('[data-t="ucr-utech-btn"]').click();
-  const silk = sec.locator('#ucr-utech-Tatars-687');
+  const silk = research(sec, 687);
   await expect(silk.locator('[data-metric="ma"]')).toContainText('近甲');
   await expect(silk.locator('[data-metric="pa"]')).toContainText('远甲');
-  await expect(sec.locator('#ucr-utech-Magyars-515')).toHaveCount(0);
+  await expect(research(sec, 515)).toHaveCount(0);
 
   sec = await open(page, '/unit/873', 1280, 900);
   await expandAll(sec);
@@ -142,10 +147,10 @@ test('#1697 桌面：反曲弓/丝护甲/博格斯维加尔、古吉拉双组单
   const btns = row.locator('[data-t="ucr-utech-btn"]');
   await expect(btns).toHaveCount(2);
   await btns.nth(0).click();
-  await expect(sec.locator('#ucr-utech-Gurjaras-835')).toContainText('有效总价');
+  await expect(research(sec, 835)).toContainText('有效总价');
   await btns.nth(1).click();
-  await expect(sec.locator('#ucr-utech-Gurjaras-835')).toHaveCount(0);
-  await expect(sec.locator('#ucr-utech-Gurjaras-836')).toContainText('近甲');
+  await expect(research(sec, 835)).toHaveCount(0);
+  await expect(research(sec, 836)).toContainText('近甲');
   await expect(btns.nth(1)).toBeFocused();
 
   sec = await open(page, '/unit/420', 1280, 900);
@@ -153,7 +158,7 @@ test('#1697 桌面：反曲弓/丝护甲/博格斯维加尔、古吉拉双组单
   const portugal = sec.locator('tr[data-civ="Portuguese"]').first();
   await expect(portugal.locator('[data-t="ucr-utech-btn"]')).toHaveCount(1);
   await portugal.locator('[data-t="ucr-utech-btn"]').click();
-  const world = sec.locator('#ucr-utech-Portuguese-1404');
+  const world = research(sec, 1404);
   await expect(world).toContainText('环游世界');
   await expect(world).toContainText('训练时间');
   await expect(world.locator('[data-metric="bt"]')).toContainText('46.0 秒');
@@ -164,7 +169,7 @@ test('#1697 桌面：反曲弓/丝护甲/博格斯维加尔、古吉拉双组单
   const vikings = sec.locator('tr[data-civ="Vikings"]').first();
   await expect(vikings).toContainText('缺 扳指');
   await vikings.locator('[data-t="ucr-utech-btn"]').click();
-  await expect(sec.locator('#ucr-utech-Vikings-49')).toContainText('博格斯维加尔');
+  await expect(research(sec, 49)).toContainText('博格斯维加尔');
   expect(errors).toEqual([]);
 });
 
@@ -175,13 +180,15 @@ test('#1697 移动 390 深色：纯文本标签、行末一次展开两组、火
   const row = sec.locator('tr[data-civ="Gurjaras"]').first();
   await expect(row.locator('[data-t="ucr-utech-btn"]')).toHaveCount(0);
   await expect(row.locator('[data-t="ucr-utech-text"]')).toHaveCount(2);
-  await expect(row.locator('[data-t="ucr-utech-text"]')).toContainText(['刹帝利（已计入）', '边防部队（已计入）']);
+  await expect(row.locator('[data-t="ucr-utech-text"]')).toContainText(['需研究 · 刹帝利', '需研究 · 边防部队']);
 
   const exp = row.locator('button.ucr-exp-btn');
-  expect(await exp.getAttribute('aria-controls')).toBeNull();
+  const target = (await exp.getAttribute('aria-controls'))!;
+  const detail = sec.locator(`[id="${target}"]`);
+  await expect(detail).toHaveCount(1);
+  await expect(detail).toBeHidden();
   await exp.click();
-  await expect(exp).toHaveAttribute('aria-controls', 'ucr-detail-Gurjaras');
-  const detail = sec.locator('#ucr-detail-Gurjaras');
+  await expect(exp).toHaveAttribute('aria-controls', target);
   await expect(detail.locator('[data-t="ucr-utech-detail"]')).toHaveCount(2);
   await expect(detail).toContainText('有效总价');
   await expect(detail).toContainText('近甲');
@@ -189,27 +196,27 @@ test('#1697 移动 390 深色：纯文本标签、行末一次展开两组、火
 
   // 跨宽残留不造成死锁：窄屏整行态到桌面不展开单科技；重新展开后回窄屏仍可视同文明整行并必能收起。
   await page.setViewportSize({ width: 1280, height: 844 });
-  await expect(sec.locator('#ucr-utech-Gurjaras-835')).toHaveCount(0);
+  await expect(research(sec, 835)).toHaveCount(0);
   const desktopFirst = sec.locator('tr[data-civ="Gurjaras"]').first().locator('[data-t="ucr-utech-btn"]').first();
   await desktopFirst.click();
-  await expect(sec.locator('#ucr-utech-Gurjaras-835')).toBeVisible();
+  await expect(research(sec, 835)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(sec.locator('#ucr-detail-Gurjaras')).toBeVisible();
+  await expect(detail).toBeVisible();
   await sec.locator('tr[data-civ="Gurjaras"]').first().locator('button.ucr-exp-btn').click();
-  await expect(sec.locator('#ucr-detail-Gurjaras')).toHaveCount(0);
+  await expect(detail).toBeHidden();
 
   sec = await open(page, '/unit/5', 390, 844, 'dark');
   await expandAll(sec);
   const hindu = sec.locator('tr[data-civ="Hindustanis"]').first();
   await expect(hindu).toContainText('科技齐全');
   await hindu.locator('button.ucr-exp-btn').click();
-  const hinduDetail = sec.locator('#ucr-detail-Hindustanis');
+  const hinduDetail = sec.locator('[data-civ-detail="Hindustanis"]');
   await expect(hinduDetail.locator('[data-t="ucr-utech-detail"]')).toHaveCount(1);
   await expect(hinduDetail).toContainText('印度火铳');
   await expect(hinduDetail.locator('[data-metric="rng"]')).toContainText('7');
   await expect(hinduDetail.locator('[data-metric="rng"]')).toContainText('9');
-  await expect(hinduDetail.locator('.ucr-utech-metrics [data-metric="ma"]')).toHaveCount(0);
-  await expect(hinduDetail.locator('.ucr-utech-metrics [data-metric="pa"]')).toHaveCount(0);
+  await expect(research(sec, 507).locator('[data-metric="ma"], [data-metric="pa"]')).toHaveCount(0);
+  for (const col of ['ma', 'pa']) await expect(hinduDetail.locator(`[data-t="rank-auto-detail"] tr[data-metric="${col}"] td`)).toHaveText(['4', '5']);
   await expect(hinduDetail).not.toContainText('los+2');
   await expect(hinduDetail.locator('.ucr-dl')).toContainText('5');
   await expectOverflowAndNums(page);

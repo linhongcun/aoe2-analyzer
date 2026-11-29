@@ -13,11 +13,13 @@ import {
   BUILDING_EFFECTS,
   BUILDING_TEXT_ONLY,
   buildingCivBonusesForAge,
+  buildingCivBonusGroupsForAge,
   conditionalGenericFx,
   GENERIC_FX,
   TEAM_BUILDING_BONUSES,
   genericBuildingTriggerReqs,
 } from './effects';
+import { keepsRankSource, type RankProbe } from './rankSource';
 export type { BPred, BCivBonus } from './buildingEffects.manual';
 export { BUILDING_CIV_BONUSES, BUILDING_EFFECTS };
 
@@ -184,6 +186,7 @@ export function simulateBuilding(
   age: number,
   sel: ReadonlySet<number>,
   team: ReadonlySet<number> = new Set(),
+  probe?: RankProbe,
 ): StatSet {
   const S = buildingBase(b);
   const st = civStatus(ctx.trees, civ);
@@ -194,16 +197,21 @@ export function simulateBuilding(
   for (let a = 1; a <= maxAge; a++) {
     const autoFx = filterOff(ageAutoGenericFx(b, true, a, civ));
     if (autoFx.length) applyEffects(S, autoFx);
-    const civFx = buildingCivBonusesForAge(civ, b, a, maxAge);
+    const civFx = probe
+      ? buildingCivBonusGroupsForAge(civ, b, a, maxAge).flatMap(({ key, note, fx }) =>
+          !key || keepsRankSource(probe, { key, note, kind: 'civ', stepAge: a }, fx) ? fx : [],
+        )
+      : buildingCivBonusesForAge(civ, b, a, maxAge);
     if (civFx.length) applyEffects(S, civFx);
   }
   // 仅对直接建筑规则（BUILDING_EFFECTS）施加一次；带前置组合规则统一由下方 conditionalGenericFx 施加，结构上杜绝双重叠加
   directBuildingSimTechs(ctx, b, civ, canAttack, st).forEach(({ t, ef }) => {
     if (sel.has(t.id)) applyEffects(S, ef);
   });
-  TEAM_BUILDING_BONUSES.forEach(([teamCiv, , f, ef], i) => {
+  TEAM_BUILDING_BONUSES.forEach(([teamCiv, note, f, ef], i) => {
     if ((teamCiv === civ || team.has(i)) && f(b)) {
-      applyEffects(S, filterOff(ef(b)));
+      const fx = filterOff(ef(b));
+      if (!probe || teamCiv !== civ || keepsRankSource(probe, { key: `own-team:${civ}`, note, kind: 'own-team', stepAge: maxAge }, fx)) applyEffects(S, fx);
     }
   });
   const hasOwnedSelected = (n: string) => {
