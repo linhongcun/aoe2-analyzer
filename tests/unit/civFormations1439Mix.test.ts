@@ -83,7 +83,7 @@ const MIX_CASES: readonly MixCase[] = [
     'huns-paladin-hca',
     '混编 · 15 名游侠 与 25 名折价重装骑射手 对马扎尔 15 名游侠 与 28 名劲弩手（胜，剩游侠 0、骑射 22）',
     'a',
-    [0, 22],
+    [0, 23],
     [0, 0],
     false,
   ],

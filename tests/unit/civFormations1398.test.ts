@@ -109,7 +109,7 @@ const NEW_LINK_CASES: readonly LinkDuelCase[] = [
     0,
     true,
     'b',
-    13,
+    14,
     22,
     10.1,
     false,

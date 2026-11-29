@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { damageSources } from '../../src/domain/damageBreakdown';
 import { duel, fighterFrom } from '../../src/domain/duel';
 import { TEAM_BONUSES } from '../../src/domain/effects';
-import { allNumeric, parseUnitPath, presetUpTo, simTechs, simulate, totalCost, unitPath, type SimStep } from '../../src/domain/simulator';
+import { allNumeric, applyEffects, parseUnitPath, presetUpTo, simTechs, simulate, totalCost, unitPath, type SimStep } from '../../src/domain/simulator';
 import { ctx, unit, units } from './helpers';
 
 const full = (en: string, civ: string, team = new Set<number>()) => {
@@ -170,6 +170,66 @@ describe('#1517 方案 B1：逐时代自动升级先于同代常驻文明加成�
       const s = simulate(ctx, u, civ, 4, allNumeric(simTechs(ctx, u, civ)), new Set());
       expect(s.hp, `${civ}/${uid}`).toBeCloseTo(hp, 5);
     }
+  });
+});
+
+describe('Issue 1653 攻速精确间隔乘子 m 与展示字段 v 兼容', () => {
+  it('关键攻速乘法与加法科技/加成无 1e-6 级微秒截断漂移', () => {
+    const exact12: [string, string, number, number][] = [
+      ['日本冠军剑士', 'Japanese', 567, 1.5],
+      ['保加利亚马镫重骑', 'Bulgarians', 283, 1.35],
+      ['保加利亚马镫翼骑', 'Bulgarians', 441, 1.425],
+      ['保加利亚马镫精锐保加利亚骑兵', 'Bulgarians', 1255, 1.8],
+      ['扳指劲弩手', 'Japanese', 492, 1.7],
+      ['埃塞扳指劲弩手', 'Ethiopians', 492, 1.445],
+      ['蒙古扳指精锐突骑', 'Mongols', 561, 1.428],
+    ];
+    for (const [label, civ, uid, expectedRof] of exact12) {
+      const u = unitById(uid);
+      const s = simulate(ctx, u, civ, 4, allNumeric(simTechs(ctx, u, civ)), new Set());
+      expect(Math.abs(s.rof - expectedRof), `${label} rof=${s.rof}`).toBeLessThan(1e-12);
+    }
+
+    const exact11: [string, string, number, number][] = [
+      ['高丽神机箭火箭推车', 'Koreans', 1904, 5.15],
+      ['高丽神机箭重型火箭推车', 'Koreans', 1907, 5.0],
+    ];
+    for (const [label, civ, uid, expectedRof] of exact11) {
+      const u = unitById(uid);
+      const s = simulate(ctx, u, civ, 4, allNumeric(simTechs(ctx, u, civ)), new Set());
+      expect(Math.abs(s.rof - expectedRof), `${label} rof=${s.rof}`).toBeLessThan(1e-11);
+    }
+  });
+
+  it('applyEffects 优先使用精确乘子 m，缺省 m 时无缝回退至 1 + v', () => {
+    const base = {
+      hp: 70,
+      atk: 13,
+      ma: 1,
+      pa: 1,
+      rng: 0,
+      spd: 0.9,
+      rof: 2,
+      rofx: 1,
+      acc: 100,
+      los: 5,
+      minr: 0,
+      bt: 0,
+      gar: 0,
+      bdr: 0,
+      barm: 0,
+      ca: 0,
+      bonus: {},
+      armc: {},
+    };
+    const withM = { ...base, bonus: {}, armc: {} };
+    applyEffects(withM, [{ s: 'rof', v: 0.333333, m: 0.75 }]);
+    expect(Math.abs(withM.rof / withM.rofx - 1.5)).toBeLessThan(1e-15);
+
+    const legacyV = { ...base, bonus: {}, armc: {} };
+    applyEffects(legacyV, [{ s: 'rof', v: 0.25 }]);
+    expect(legacyV.rofx).toBe(1.25);
+    expect(legacyV.rof / legacyV.rofx).toBe(1.6);
   });
 });
 

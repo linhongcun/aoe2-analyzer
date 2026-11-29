@@ -5,9 +5,9 @@
  * 单位数值来源：aoe2techtree 数据 + 模拟器效果表（已与 Fandom 核对：法兰克满科技圣骑士 192 生命 / 18 攻 / 5/7 护甲）。
  */
 import { describe, expect, it } from 'vitest';
-import { countForBudget, damagePerHit, duel, fighterFrom, groupFight, oneWay, type Fighter } from '../../src/domain/duel';
+import { countForBudget, damagePerHit, duel, fighterFrom, groupFight, oneVOneFight, oneWay, type Fighter } from '../../src/domain/duel';
 import { allNumeric, simTechs, simulate } from '../../src/domain/simulator';
-import { ctx, unit } from './helpers';
+import { ctx, unit, units } from './helpers';
 
 const F = (en: string, civ: string, full = true) => {
   const u = unit(en);
@@ -116,5 +116,157 @@ describe('N vs M', () => {
     const b = testFighter({ rof: 1000, hp: 2 });
     expect(groupFight(a, 1, b, 1, 1)).toMatchObject({ status: 'timeout', winner: null, duration: 1, aAlive: 1, bAlive: 1 });
     expect(groupFight(a, 1, b, 1, 0)).toMatchObject({ status: 'timeout', winner: null, duration: 0, aAlive: 1, bAlive: 1 });
+  });
+});
+
+describe('Issue 1653 攻速精确平局、近战首击前摇对称与同刻死亡口径', () => {
+  const byId = (id: number, civ: string) => {
+    const u = units.find((x) => x.id === id)!;
+    return fighterFrom(u, simulate(ctx, u, civ, 4, allNumeric(simTechs(ctx, u, civ)), new Set()));
+  };
+
+  it('日本冠军剑士 vs 阿兹特克 / 达罗毗荼乌兹钢冠军剑士 1v1 均结算为平局（6s vs 6s）', () => {
+    const jp = byId(567, 'Japanese');
+    for (const foeCiv of ['Aztecs', 'Dravidians'] as const) {
+      const foe = byId(567, foeCiv);
+      const stat = duel(jp, foe);
+      expect(stat.outcome, foeCiv).toBe('draw');
+      expect(stat.winner, foeCiv).toBe('draw');
+      expect(stat.ab.time, foeCiv).toBe(6);
+      expect(stat.ba.time, foeCiv).toBe(6);
+
+      const contact = oneVOneFight(jp, foe);
+      expect(contact.mode, foeCiv).toBe('contact');
+      if (contact.mode === 'contact') {
+        expect(contact.status, foeCiv).toBe('draw');
+        expect(contact.winner, foeCiv).toBe('draw');
+        expect(contact.remaining, foeCiv).toBe(0);
+      }
+    }
+  });
+
+  it('全目录遍历：rng <= 1 近战全部 firstHitDelay === 0，rng > 1 远程及投掷近战伤害全保留', () => {
+    let meleeAll = 0;
+    let meleeWithRawDelayTop = 0;
+    let meleeWithRawDelayAll = 0;
+    const byUnitId = new Map<number, (typeof units)[number]>();
+
+    for (const u of units) {
+      byUnitId.set(u.id, u);
+      if (u.rng <= 1 && (u.attackDelaySeconds ?? 0) > 0) meleeWithRawDelayTop++;
+      const forms = u.form ? [u, { ...u, ...u.form, form: undefined }] : [u];
+      for (const item of forms) {
+        if (item.id !== u.id) byUnitId.set(item.id, item);
+        const civ = u.civs[0] ?? 'Franks';
+        const fighter = fighterFrom(item, simulate(ctx, item, civ, 4, new Set(), new Set()));
+        if (item.rng <= 1) {
+          meleeAll++;
+          if ((item.attackDelaySeconds ?? 0) > 0) meleeWithRawDelayAll++;
+          expect(fighter.contact?.firstHitDelay, `${item.id} ${item.en}`).toBe(0);
+        } else {
+          expect(fighter.contact?.firstHitDelay, `${item.id} ${item.en}`).toBe(item.attackDelaySeconds ?? 0);
+        }
+      }
+    }
+
+    expect(meleeAll).toBe(149);
+    expect(meleeWithRawDelayTop).toBe(30);
+    expect(meleeWithRawDelayAll).toBe(34);
+
+    // 显式核对 rng = 1 近战归零（枪兵长、草原枪兵、趸船系）
+    for (const id of [879, 881, 1370, 1372]) {
+      const u = byUnitId.get(id)!;
+      expect(u.rng, `melee rng=1 ${id}`).toBe(1);
+      expect(fighterFrom(u, simulate(ctx, u, u.civs[0]!, 4, new Set(), new Set())).contact?.firstHitDelay).toBe(0);
+    }
+
+    // 显式核对远程与投掷近战伤害远程单位完整保留 attackDelaySeconds
+    for (const [id, minDelay] of [
+      [561, 0.49], // 精锐蒙古突骑
+      [474, 0.89], // 重装骑射手
+      [281, 0.99], // 掷斧兵
+      [531, 0.81], // 精锐掷斧兵
+      [282, 0.39], // 马穆鲁克
+      [556, 0.19], // 精锐马穆鲁克
+      [1013, 0.99], // 飞刀女兵
+      [1015, 0.99], // 精锐飞刀女兵
+      [1741, 0.79], // 飞轮刃投掷手
+      [1743, 0.79], // 精锐飞轮刃投掷手
+      [2708, 0.73], // 首领
+      [2709, 0.73], // 精锐首领
+    ] as const) {
+      const u = byUnitId.get(id)!;
+      expect(u.rng, `ranged ${id}`).toBeGreaterThan(1);
+      const fighter = fighterFrom(u, simulate(ctx, u, u.civs[0]!, 4, new Set(), new Set()));
+      expect(fighter.contact?.firstHitDelay, `ranged delay ${id}`).toBe(u.attackDelaySeconds);
+      expect(fighter.contact?.firstHitDelay ?? 0, `ranged min delay ${id}`).toBeGreaterThan(minDelay);
+    }
+  });
+
+  it('经典近战 1v1 恢复对称准确，游侠与保加利亚骑兵对长戟兵不再多掉 37 HP', () => {
+    const fraPal = byId(569, 'Franks');
+    const spaHalb = byId(359, 'Spanish');
+    const fraHalb = byId(359, 'Franks');
+    const jpHalb = byId(359, 'Japanese');
+    const bulKonnik = byId(1255, 'Bulgarians');
+
+    const palVsSpaHalb = oneVOneFight(fraPal, spaHalb);
+    expect(palVsSpaHalb.mode).toBe('contact');
+    if (palVsSpaHalb.mode === 'contact') expect([palVsSpaHalb.winner, palVsSpaHalb.remaining]).toEqual(['a', 118]);
+
+    const palVsFraHalb = oneVOneFight(fraPal, fraHalb);
+    expect(palVsFraHalb.mode).toBe('contact');
+    if (palVsFraHalb.mode === 'contact') expect([palVsFraHalb.winner, palVsFraHalb.remaining]).toEqual(['a', 118]);
+
+    // 日本长戟兵 2.25s 攻速在 5.7s 内可出 3 刀（0 / 2.25 / 4.5s），游侠剩 192 - 111 = 81 HP
+    const palVsJpHalb = oneVOneFight(fraPal, jpHalb);
+    expect(palVsJpHalb.mode).toBe('contact');
+    if (palVsJpHalb.mode === 'contact') expect([palVsJpHalb.winner, palVsJpHalb.remaining]).toEqual(['a', 81]);
+
+    const konnikVsSpaHalb = oneVOneFight(bulKonnik, spaHalb);
+    expect(konnikVsSpaHalb.mode).toBe('contact');
+    if (konnikVsSpaHalb.mode === 'contact') expect([konnikVsSpaHalb.winner, konnikVsSpaHalb.remaining]).toEqual(['a', 66]);
+
+    // 经典受影响对称对阵
+    const teuPalVsCen = oneVOneFight(byId(569, 'Teutons'), byId(1792, 'Romans'));
+    expect(teuPalVsCen.mode).toBe('contact');
+    if (teuPalVsCen.mode === 'contact') expect(teuPalVsCen.winner).toBe('draw');
+
+    const bulCavVsTemple = oneVOneFight(byId(283, 'Bulgarians'), byId(2566, 'Muisca'));
+    expect(bulCavVsTemple.mode).toBe('contact');
+    if (bulCavVsTemple.mode === 'contact') expect(bulCavVsTemple.winner).toBe('a');
+
+    const impCamelVsArmChamp = oneVOneFight(byId(207, 'Hindustanis'), byId(567, 'Armenians'));
+    expect(impCamelVsArmChamp.mode).toBe('contact');
+    if (impCamelVsArmChamp.mode === 'contact') expect(impCamelVsArmChamp.winner).toBe('a');
+
+    const mongSteppeVsKona = oneVOneFight(byId(1372, 'Mongols'), byId(2568, 'Mapuche'));
+    expect(mongSteppeVsKona.mode).toBe('contact');
+    if (mongSteppeVsKona.mode === 'contact') expect(mongSteppeVsKona.winner).toBe('a');
+  });
+
+  it('法兰克游侠 vs 条顿游侠：静态 duel() 与 contact 1v1 同刻死亡口径统一剩 15 HP，非同刻不误算败方致死击', () => {
+    const fraPal = byId(569, 'Franks');
+    const teuPal = byId(569, 'Teutons');
+    const stat = duel(fraPal, teuPal);
+    expect(stat.outcome).toBe('win');
+    expect(stat.winner).toBe('b');
+    expect(stat.remaining).toBe(15);
+
+    const contact = oneVOneFight(fraPal, teuPal);
+    expect(contact.mode).toBe('contact');
+    if (contact.mode === 'contact') {
+      expect(contact.status).toBe('win');
+      expect(contact.winner).toBe('b');
+      expect(contact.remaining).toBe(15);
+    }
+
+    // tA < tB 且 tB - tA >= 1e-9 时，败方不得误计致死一击
+    const fast = testFighter({ hp: 10, attack: { 近战: 5 }, rof: 1 });
+    const slightlySlower = testFighter({ hp: 10, attack: { 近战: 5 }, rof: 1 + 1e-8 });
+    const edge = duel(fast, slightlySlower);
+    expect(edge.outcome).toBe('win');
+    expect(edge.winner).toBe('a');
+    expect(edge.remaining).toBe(5);
   });
 });

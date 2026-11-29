@@ -24,11 +24,11 @@ type MixCase = readonly [TargetCiv, string, string, 'a' | 'b', readonly number[]
 const MIX_CASES: readonly MixCase[] = [
   // Bengalis (9)
   ['Bengalis', 'bengalis-light-cav-ratha', '25 名轻型骑兵 与 16 名精锐战车 对不列颠', 'a', [0, 9], [0, 0], false],
-  ['Bengalis', 'bengalis-light-cav-ratha', '25 名轻型骑兵 与 16 名精锐战车 对法兰克', 'a', [0, 13], [0, 0], false],
+  ['Bengalis', 'bengalis-light-cav-ratha', '25 名轻型骑兵 与 16 名精锐战车 对法兰克', 'a', [0, 12], [0, 0], false],
   ['Bengalis', 'bengalis-light-cav-ratha', '25 名轻型骑兵 与 16 名精锐战车 对马扎尔', 'b', [0, 0], [9, 28], false],
   ['Bengalis', 'bengalis-elephant-elephant-archer', '12 名精锐象兵 与 13 名精锐骑象射手 对不列颠', 'a', [3, 13], [0, 0], false],
   ['Bengalis', 'bengalis-elephant-elephant-archer', '12 名精锐象兵 与 13 名精锐骑象射手 对法兰克', 'a', [4, 13], [0, 0], false],
-  ['Bengalis', 'bengalis-elephant-elephant-archer', '三基准全胜，剩象兵 0、骑象 8', 'a', [0, 8], [0, 0], false],
+  ['Bengalis', 'bengalis-elephant-elephant-archer', '三基准全胜，剩象兵 0、骑象 8', 'a', [0, 9], [0, 0], false],
   ['Bengalis', 'bengalis-elephant-elephant-archer', '纯无城去派 833', 'b', [0, 0], [0, 25], true],
   ['Bengalis', 'bengalis-elephant-elephant-archer', '12 名精锐象兵 与 33 名精锐掷矛手 对不列颠', 'a', [5, 33], [0, 0], false],
   ['Bengalis', 'bengalis-elephant-elephant-archer', '12 名精锐象兵 与 33 名精锐掷矛手 对法兰克', 'a', [3, 33], [0, 0], false],
@@ -56,8 +56,8 @@ const MIX_CASES: readonly MixCase[] = [
   ['Dravidians', 'dravidians-halberdier-elephant-archer', '24 名长戟兵 与 17 名精锐骑象射手（显式含 831）对不列颠', 'a', [0, 9], [0, 0], false],
   ['Dravidians', 'dravidians-halberdier-elephant-archer', '24 名长戟兵 与 17 名精锐骑象射手（显式含 831）对法兰克', 'a', [10, 17], [0, 0], false],
   ['Dravidians', 'dravidians-halberdier-elephant-archer', '16 名冠军剑士 与 19 名精锐骑象射手（显式含 831）对不列颠', 'a', [0, 19], [0, 0], false],
-  ['Dravidians', 'dravidians-halberdier-elephant-archer', '16 名冠军剑士 与 19 名精锐骑象射手（显式含 831）对法兰克', 'a', [8, 19], [0, 0], false],
-  ['Dravidians', 'dravidians-halberdier-elephant-archer', '16 名冠军剑士 与 19 名精锐骑象射手（显式含 831）对马扎尔', 'b', [0, 0], [0, 10], false],
+  ['Dravidians', 'dravidians-halberdier-elephant-archer', '16 名冠军剑士 与 19 名精锐骑象射手（显式含 831）对法兰克', 'a', [7, 19], [0, 0], false],
+  ['Dravidians', 'dravidians-halberdier-elephant-archer', '16 名冠军剑士 与 19 名精锐骑象射手（显式含 831）对马扎尔', 'b', [0, 0], [0, 15], false],
 
   // Gurjaras (9 - ALL explicit "835", HC mix explicitly zeroCastle: false!)
   ['Gurjaras', 'gurjaras-hussar-elephant-archer', '25 名折价翼骑兵 与 19 名精锐骑象射手（显式含 835）对不列颠', 'a', [0, 19], [0, 0], false],

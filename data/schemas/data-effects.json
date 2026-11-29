@@ -408,6 +408,10 @@
             },
             "v": {
               "type": "number"
+            },
+            "m": {
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "required": ["s", "v"],

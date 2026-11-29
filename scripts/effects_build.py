@@ -208,6 +208,37 @@ def is_identity_fx(f):
     return False
 
 
+def compile_rof_cmd(base, op, d):
+    """Issue 1653：构造单条 s:'rof' 效果；v 保留 6 位倒数增益供展示，m 为精确间隔乘子（新间隔 / 基间隔）。"""
+    if not base:
+        return None
+    if op == 'mul':
+        new = base * d
+        m = float(d)
+        is_mul = True
+    else:
+        dc = r6(d)
+        new = base + dc if op == 'add' else dc
+        m = new / base
+        is_mul = False
+    if new > 0 and abs(new - base) > 1e-9:
+        return {'s': 'rof', 'v': r6(base / new - 1), 'm': m, '_mm': is_mul}
+    return None
+
+
+def merge_rof_fx(prev, nxt):
+    """Issue 1653：同单位同科技内合并多条 rof 命令（保留 6 位 v 兼容，双精度连乘精确间隔乘子 m）。"""
+    prev['v'] = r6((1 + prev['v']) * (1 + nxt['v']) - 1)
+    prev['m'] = prev['m'] * nxt['m']
+    prev['_mm'] = prev['_mm'] and nxt['_mm']
+
+
+def finalize_rof_fx(f):
+    """Issue 1653：规范化合并后的精确间隔乘子 m（纯 mul 走 r6 消 float32 噪点，含 add/set 走 12 位小数）。"""
+    f['m'] = r6(f['m']) if f.pop('_mm') else round(f['m'], 12)
+    return f
+
+
 def rules_have_owned_target(rules, civ_en, ours):
     """判断 rules 是否至少命中 1 个本文明目录可拥有的单位或建筑。"""
     for r in rules:
@@ -872,10 +903,8 @@ def main():
                         if main_atk(o) == cls: out.append((i, {'s': 'atk', 'op': op, 'v': amt}))
                     else: out.append((i, {'s': 'bonus', 'vs': CL.get(cls, '类别%d' % cls), 'op': op, 'v': amt}))
             elif s == 'reload':
-                base = o.get('rof') or 0
-                if not base: continue
-                new = base * d if op == 'mul' else base + d if op == 'add' else d
-                if new > 0 and abs(new - base) > 1e-9: out.append((i, {'s': 'rof', 'v': r6(base / new - 1)}))
+                fx = compile_rof_cmd(o.get('rof') or 0, op, d)
+                if fx: out.append((i, fx))
             elif s == 'tt':
                 out.append((i, {'s': 'bt', 'op': op, 'v': r6(d)}))
             else:
@@ -919,7 +948,8 @@ def main():
                     mul_counts[k] += 1
                 if k not in m: m[k] = dict(f); continue
                 g = m[k]
-                if f['s'] == 'rof': g['v'] = r6((1 + g['v']) * (1 + f['v']) - 1)
+                if f['s'] == 'rof':
+                    merge_rof_fx(g, f)
                 elif g.get('op', 'add') == 'add': g['v'] = r6(g['v'] + f['v'])
                 elif g['op'] == 'mul': g['v'] = r6(g['v'] * f['v'])
                 else: g['v'] = f['v']
@@ -929,6 +959,7 @@ def main():
             )
             fx = [f for f in m.values() if not is_identity_fx(f)]
             for f in fx:
+                if f['s'] == 'rof': finalize_rof_fx(f)
                 if f.get('op') == 'add' or f['s'] == 'rof': f.pop('op', None)
             fx.sort(key=lambda f: (f['s'], f.get('vs') or '', f.get('op') or ''))
             if fx:
@@ -1219,9 +1250,18 @@ def main():
     U0 = AC[0]['Units']
     out['meta']['newIds'] = sorted(i for i in ours if i >= len(U0) or U0[i] is None)
     out['meta']['unmatchedCivs'] = [c['en'] for c in civs if c['en'] not in adat]
-    (ROOT / 'data/game/effects.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
+    out_path = ROOT / 'data/game/effects.json'
+    payload = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+    if '--check' in sys.argv[1:]:
+        current = out_path.read_text(encoding='utf-8') if out_path.exists() else ''
+        if current != payload:
+            print('data/game/effects.json out of date; run python3 scripts/effects_build.py', file=sys.stderr)
+            sys.exit(1)
+        print('effects.json --check ok, size', len(payload.encode('utf-8')))
+        return
+    out_path.write_text(payload, encoding='utf-8')
     n = sum(len(v['bonus']) for v in out['civs'].values())
-    print('techs', len(out['techs']), 'civ bonus techs', n, 'size', (ROOT / 'data/game/effects.json').stat().st_size)
+    print('techs', len(out['techs']), 'civ bonus techs', n, 'size', out_path.stat().st_size)
 
 
 

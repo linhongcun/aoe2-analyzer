@@ -11,6 +11,7 @@ export interface DatFx {
   s: string;
   op?: DatOp;
   v: number;
+  m?: number;
   vs?: string;
 }
 export interface DatRule {
@@ -142,7 +143,7 @@ const NUM = new Set(['hp', 'atk', 'ma', 'pa', 'rng', 'spd', 'los', 'acc', 'minr'
 export function toEffects(fx: readonly DatFx[]): Effect[] {
   const out: Effect[] = [];
   fx.forEach((f) => {
-    if (f.s === 'rof') out.push({ s: 'rof', v: f.v });
+    if (f.s === 'rof') out.push(f.m !== undefined ? { s: 'rof', v: f.v, m: f.m } : { s: 'rof', v: f.v });
     else if (f.s === 'bonus' && f.vs) out.push(f.op === 'mul' ? { s: 'bonus', vs: f.vs, v: f.v, op: 'mul' } : { s: 'bonus', vs: f.vs, v: f.v });
     else if (f.s === 'armc' && f.vs) out.push(f.op === 'mul' ? { s: 'armc', vs: f.vs, v: f.v, op: 'mul' } : { s: 'armc', vs: f.vs, v: f.v });
     else if (NUM.has(f.s)) out.push({ s: f.s as Exclude<NumStat, 'rof'>, op: f.op ?? 'add', v: f.v } as Effect);

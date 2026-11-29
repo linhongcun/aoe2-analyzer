@@ -56,7 +56,7 @@ type DuelCase = readonly [
 const DUEL_CASES: readonly DuelCase[] = [
   ['Hindustanis', 'hindustani-camel-ghulam-field', '预算 3000 · 26 名帝王骆驼兵 对法兰克游侠 22 名（剩 7/26）', false, 'a', 7, 26, null, null],
   ['Hindustanis', 'hindustani-camel-ghulam-field', '预算 3000 · 26 名帝王骆驼兵 对条顿游侠 22 名（剩 7/26）', false, 'a', 7, 26, null, null],
-  ['Hindustanis', 'hindustani-camel-ghulam-field', '预算 3000 · 精锐古拉姆 40 名对 42 个不列颠劲弩手（剩 20/40，未计溅射）', false, 'a', 20, 40, null, null],
+  ['Hindustanis', 'hindustani-camel-ghulam-field', '预算 3000 · 精锐古拉姆 40 名对 42 个不列颠劲弩手（剩 20/40，未计溅射）', false, 'a', 21, 40, null, null],
   [
     'Hindustanis',
     'hindustani-camel-ghulam-field',
@@ -124,7 +124,7 @@ const DUEL_CASES: readonly DuelCase[] = [
     null,
   ],
   ['Wei', 'wei-hussar-xianbei', '预算 3000 · 23 名重装黑光铠骑兵 对法兰克游侠 22 名（剩 1/23）', false, 'a', 1, 23, null, null],
-  ['Wei', 'wei-hussar-xianbei', '预算 3000 · 23 名重装黑光铠骑兵 对 42 个日本冠军剑士（剩 2/23）', false, 'a', 2, 23, null, null],
+  ['Wei', 'wei-hussar-xianbei', '预算 3000 · 23 名重装黑光铠骑兵 对 42 个日本冠军剑士（剩 2/23）', false, 'a', 1, 23, null, null],
   ['Shu', 'shu-crossbow-arbalester', '预算 3000 · 40 名精锐白毦兵 对法兰克游侠 22 名（游侠剩 1/22，未计减速）', false, 'b', 1, 22, null, null],
   ['Shu', 'shu-crossbow-arbalester', '预算 3000 · 30 个重装骑射手 拉扯对 42 个日本冠军剑士（剩 21/30，后撤 29.2 格）', true, 'a', 21, 30, 29.2, false],
   ['Shu', 'shu-crossbow-arbalester', '预算 3000 · 30 个重装骑射手 对 42 个不列颠劲弩手（劲弩剩 21/42）', false, 'b', 21, 42, null, null],

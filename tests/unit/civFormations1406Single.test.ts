@@ -62,7 +62,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
     12.5,
     { hp: 2000, full: true },
   ),
-  s('Chinese', 'china-chu-ko-nu', '预算 3000 · 40 名精锐诸葛弩 拉扯对法兰克游侠 22 名（剩 26/40，后撤 9.8 格，未计副弹）', true, false, 'a', 26, 40, 9.8),
+  s('Chinese', 'china-chu-ko-nu', '预算 3000 · 40 名精锐诸葛弩 拉扯对法兰克游侠 22 名（剩 26/40，后撤 9.8 格，未计副弹）', true, false, 'a', 25, 40, 9.8),
   s('Chinese', 'china-chu-ko-nu', '预算 3000 · 40 名精锐诸葛弩 拉扯对哥特精锐近卫军 38 名（剩 24/40，后撤 20.9 格，未计副弹）', true, false, 'a', 24, 40, 20.9),
   s('Hindustanis', 'hindustani-handcannon-hussar', '预算 3000 · 31 名火枪手 拉扯对 42 名日本劲弩手（剩 23/31，后撤 20.8 格）', true, false, 'a', 23, 31, 20.8),
   s(
