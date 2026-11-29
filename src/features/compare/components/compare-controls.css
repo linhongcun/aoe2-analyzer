@@ -140,9 +140,15 @@
 }
 
 .compare-delta {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
+}
+
+.compare-delta.is-pos {
+  color: var(--color-good);
 }
 
 .compare-delta.is-neg {
@@ -165,6 +171,41 @@
 
 /* Evidence card empty box, free-gold UT prerequisite box & non-trade gold box */
 .ev-card-score.is-empty {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+}
+
+.ev-card-score-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ev-card-delta {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ev-card-delta.is-pos {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+
+.ev-card-delta.is-neg {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+.ev-card-delta.is-zero {
   background: var(--color-surface-2);
   color: var(--color-muted);
   border: 1px solid var(--color-border);
@@ -238,7 +279,7 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-link);
+  border-left: 3px solid var(--color-good);
   background: var(--color-surface-2);
 }
 
@@ -255,6 +296,32 @@
   font-size: 12.5px;
   font-weight: 700;
   color: var(--color-text);
+}
+
+.ev-nontrade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ev-nontrade-pill .ic {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.ev-nontrade-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-muted);
 }
 
 /* Error secondary recovery button */

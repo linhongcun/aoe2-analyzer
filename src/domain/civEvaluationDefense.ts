@@ -7,6 +7,7 @@ import { buildingAge, militaryTechAge } from './availabilityAge';
 import { buildBuildingCivRank, type BuildingCivRankRow, type BuildingGarrisonArrowEntry } from './buildingCivRank';
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
 import {
+  evalClamp,
   evalRankPercentile,
   evalRound1,
   type CivEvalContext,
@@ -166,6 +167,7 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
   }
 
   const distCastle = [...castleP.values()].sort((a, b) => a - b);
+  const maxCastle = distCastle[distCastle.length - 1] ?? 1;
   const distTower = [...towerP.values()].sort((a, b) => a - b);
   const distBBT = [...bbtP.values()].sort((a, b) => a - b);
   const distWall = [...wallP.values()].sort((a, b) => a - b);
@@ -179,9 +181,12 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
       const t = ctx.core.techById[id];
       return st['t' + id] === 1 && !!t && militaryTechAge(c.en, id, t.age) <= age;
     }).length;
-    const scCastle = castleP.has(c.en) ? 2.0 + 8.0 * evalRankPercentile(castleP.get(c.en)!, distCastle) : 0;
+    const cVal = castleP.get(c.en);
+    const scCastle =
+      cVal !== undefined
+        ? 2.0 + 8.0 * (0.4 * evalRankPercentile(cVal, distCastle) + 0.6 * evalClamp((cVal / Math.max(1e-6, maxCastle) - 0.55) / 0.45, 0, 1))
+        : 0;
     const scTower = towerP.has(c.en) ? 1.5 + 8.5 * evalRankPercentile(towerP.get(c.en)!, distTower) : 0;
-    const scBBT = bbtP.has(c.en) ? 7.0 + 3.0 * evalRankPercentile(bbtP.get(c.en)!, distBBT) : 0;
     const scWall = wallP.has(c.en) ? 2.5 + 7.5 * evalRankPercentile(wallP.get(c.en)!, distWall) : 0;
     const scTC = tcP.has(c.en) ? 2.0 + 8.0 * evalRankPercentile(tcP.get(c.en)!, distTC) : 0;
     const scTech = stdDefTechs.length > 0 ? Math.min(10, (ownedDefCount / stdDefTechs.length) * 10) : 0;
@@ -192,8 +197,9 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
 
     let score: number;
     if (age === 4) {
-      const bbtTerm = goldState === 'none' ? 0 : 0.15 * scBBT;
-      score = evalRound1(0.3 * scCastle + 0.22 * scTower + bbtTerm + 0.13 * scWall + 0.08 * scTC + 0.12 * scTech + (hasUniqueDef ? 0.65 : 0));
+      const nonBbtBase = 0.9 * (0.28 * scCastle + 0.3 * scTower + 0.16 * scWall + 0.1 * scTC + 0.16 * scTech) + (hasUniqueDef ? 0.55 : 0);
+      const bbtBonus = goldState === 'none' || !bbtP.has(c.en) ? 0 : 0.45 + 0.35 * evalRankPercentile(bbtP.get(c.en)!, distBBT);
+      score = evalRound1(nonBbtBase + bbtBonus);
     } else if (age === 3) {
       score = evalRound1(0.35 * scCastle + 0.25 * scTower + 0.16 * scWall + 0.1 * scTC + 0.14 * scTech + (hasUniqueDef ? 0.65 : 0));
     } else {

@@ -83,16 +83,22 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     await expect(import('../../src/domain/teamBonuses')).rejects.toThrow(/数据.*校验/);
   });
 
-  it('文明能力评估预编译校验器接受全部 6 份切片并拒绝越界分值、正 delta 或 defense.freeGoldTechs', () => {
+  it('文明能力评估预编译校验器接受全部 6 份切片并接受合法正 delta、拒绝越界分值/delta 或 defense.freeGoldTechs', () => {
     for (const sliceData of [civEvaluation, civEvaluationA4None, civEvaluationA3Full, civEvaluationA3None, civEvaluationA2Full, civEvaluationA2None]) {
       expect(validateCivEvaluation(sliceData)).toBe(true);
     }
     const badScore = structuredClone(civEvaluation);
     badScore.civs.Franks!.scores[0] = 10.5;
     expect(validateCivEvaluation(badScore)).toBe(false);
-    const badDelta = structuredClone(civEvaluationA4None);
-    badDelta.civs.Turks!.deltas[0] = 0.2;
-    expect(validateCivEvaluation(badDelta)).toBe(false);
+    const okPosDelta = structuredClone(civEvaluationA4None);
+    okPosDelta.civs.Turks!.deltas[0] = 0.2;
+    expect(validateCivEvaluation(okPosDelta)).toBe(true);
+    const badDeltaHigh = structuredClone(civEvaluationA4None);
+    badDeltaHigh.civs.Turks!.deltas[0] = 10.5;
+    expect(validateCivEvaluation(badDeltaHigh)).toBe(false);
+    const badDeltaLow = structuredClone(civEvaluationA4None);
+    badDeltaLow.civs.Turks!.deltas[0] = -10.5;
+    expect(validateCivEvaluation(badDeltaLow)).toBe(false);
     const badDefense = structuredClone(civEvaluationA4None) as unknown as Record<string, unknown>;
     (badDefense.civs as Record<string, { axes: { defense: Record<string, unknown> } }>).Turks!.axes.defense.freeGoldTechs = [];
     expect(validateCivEvaluation(badDefense)).toBe(false);

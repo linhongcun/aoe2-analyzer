@@ -40,6 +40,11 @@ function buildMarketFeeNote(ctx: CivEvalContext, civEn: string, age: EvalAge): s
   return `标准市场手续费 ${basePct}%（无行会减费）`;
 }
 
+const fmtRate1 = (v: number): string => {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+};
+
 function buildRelicIncomeNote(ctx: CivEvalContext, civEn: string, age: EvalAge): string {
   if (age < 3) {
     return '封建时代尚未解锁修道院，城堡时代起圣物通用基准 30 金/分';
@@ -53,7 +58,7 @@ function buildRelicIncomeNote(ctx: CivEvalContext, civEn: string, age: EvalAge):
       if (!t || t.age > age) continue;
       if (tid === 506) {
         const mult = mod.displayValue ?? 1.1;
-        extras.push(`「${t.zh}」使圣物产金 ×${mult.toFixed(2)}（${Math.round(30 * mult)} 金/分）`);
+        extras.push(`「${t.zh}」使圣物产金 ×${mult.toFixed(2)}（${fmtRate1(30 * mult)} 金/分）`);
       } else if (tid === 21) {
         const mult = mod.displayValue ?? 0.5;
         extras.push(`「${t.zh}」使敌方圣物产金 ×${mult}`);
@@ -62,7 +67,7 @@ function buildRelicIncomeNote(ctx: CivEvalContext, civEn: string, age: EvalAge):
     }
     if (mod.operation === 'mul') {
       const mult = mod.displayValue ?? 1.33;
-      extras.push(`圣物产金 ×${mult}（约 ${Math.round(30 * mult)} 金/分）`);
+      extras.push(`圣物产金 ×${mult}（${fmtRate1(30 * mult)} 金/分）`);
     } else if (mod.operation === 'set') {
       const food = mod.displayValue ?? 20;
       extras.push(`每枚圣物额外产出 ${food} 食/分`);
@@ -99,25 +104,25 @@ function buildPassiveGoldNote(ctx: CivEvalContext, civEn: string, age: EvalAge, 
 
   const b1021 = ctx.core.buildingById[1021];
   if (b1021 && b1021.civs.includes(civEn) && buildingAge(b1021, civEn, ctx.trees) <= age) {
-    items.push('大商站（占 20 人口被动产四资源）：已生效，未折算精确每分钟产金量');
+    items.push('大商站（占 20 人口被动产四资源）：已按定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   const t754 = ctx.core.techById[754];
   if (t754 && t754.age <= age && t754.civs.includes(civEn)) {
-    items.push('勃艮第葡萄园（农田持续产金）：已生效，未折算精确每分钟产金量');
+    items.push('勃艮第葡萄园（农田持续产金）：已按定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   const t629 = ctx.core.techById[629];
   if (t629 && t629.age <= age && t629.civs.includes(civEn)) {
-    items.push('纸币（伐木工持续产金）：已生效，未折算精确每分钟产金量');
+    items.push('纸币（伐木工持续产金）：已按定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   if (hasRes(241)) {
-    items.push('采石换金（石矿工采石同步产金）：已生效，未折算精确每分钟产金量');
+    items.push('采石换金（石矿工采石同步产金）：已按定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   if (hasRes(298)) {
-    items.push('牧羊/狩猎/捕鱼副产黄金：已生效，未折算精确每分钟产金量');
+    items.push('牧羊/狩猎/捕鱼副产黄金：已按定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   const hasMountedInAge = ALL_MIL_BRANCHES.cavalry.some((b) =>
@@ -127,15 +132,15 @@ function buildPassiveGoldNote(ctx: CivEvalContext, civEn: string, age: EvalAge, 
     }),
   );
   if (hasRes(33, 26) && hasMountedInAge) {
-    items.push('骑乘单位击杀敌军产出 +3 黄金：已生效，未折算精确每分钟产金量');
+    items.push('骑乘单位击杀敌军产出 +3 黄金：已按事件型定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   if (hasRes(291)) {
-    items.push('摧毁敌方建筑返还其 25% 造价资源（含对应黄金费用）：已生效，未折算精确每分钟产金量');
+    items.push('摧毁敌方建筑返还其 25% 造价资源（含对应黄金费用）：已按事件型定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
-  if (civEn === 'Spanish') {
-    items.push('每研究一项科技获得 +20 黄金：已生效，未折算精确每分钟产金量');
+  if (hasRes(269)) {
+    items.push('每研究一项科技获得 +20 黄金：一次性上限（受可研科技总数封顶、升时代不计，非无限持续金流）；后期科技研完后归零，不按无限持续金流计入缺金经济分');
   }
 
   return items.length ? items.join('；') : '无被动或采集副产金流机制';

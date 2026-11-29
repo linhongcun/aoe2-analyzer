@@ -3,7 +3,7 @@
  * Renders Military/Defense (with free-gold UT prerequisites), Monk (dynamic age denominator + 785 prereq),
  * Economy (dynamic gatherTotal + non-trade sustainable gold profile), and explicit empty-axis info boxes.
  */
-import { EVAL_AGE_ZH } from '../../../domain/civEvaluationMeta';
+import { EVAL_AGE_ZH, formatEvalDelta } from '../../../domain/civEvaluationMeta';
 import type {
   AxisStatus,
   CivEvalEntry,
@@ -62,12 +62,15 @@ function NonTradeGoldBox({ profile }: { profile?: NonTradeGoldProfile }) {
   return (
     <div className="ev-nontrade" data-testid="compare-ev-non-trade-gold">
       <div className="ev-nontrade-head">
-        <h4 className="ev-nontrade-title">非贸易持续金流特性（未折算入指数）</h4>
-        <span className="ev-unmodeled-pill">
-          <Icon name="info" className="ic" />
-          已生效 · 未折算入指数
+        <h4 className="ev-nontrade-title">非贸易持续金流与市场韧性</h4>
+        <span className="ev-nontrade-pill">
+          <Icon name="check" className="ic" />
+          已按定性档位计入缺金经济分
         </span>
       </div>
+      <p className="ev-nontrade-note">
+        <NumWrappedText text="以下 4 项已按当前时代可用性折算为缺金经济定性档位，不推算精确每分钟产金量。" />
+      </p>
       <ul className="ev-list">
         <li>
           <strong>市场税率：</strong>
@@ -301,10 +304,16 @@ function CardScoreBadge({
   if (status === 'locked') return <span className="ev-card-score is-empty">未解锁</span>;
   if (status === 'no-free-unit') return <span className="ev-card-score is-empty">无免金单位</span>;
   if (status === 'none') return <span className="ev-card-score is-empty num nw">0.0 / 10</span>;
-  const deltaText = goldState === 'none' && delta !== null && delta !== undefined ? ` (${delta < 0 ? `−${Math.abs(delta).toFixed(1)}` : '0.0'})` : '';
+  const fd = goldState === 'none' && delta !== null && delta !== undefined ? formatEvalDelta(delta) : null;
+  if (!fd) {
+    return <span className={`ev-card-score ev-card-score-${side} num nw`}>{score.toFixed(1)} / 10</span>;
+  }
   return (
-    <span className={`ev-card-score ev-card-score-${side} num nw`}>
-      {score.toFixed(1)} / 10{deltaText}
+    <span className="ev-card-score-group">
+      <span className={`ev-card-score ev-card-score-${side} num nw`}>{score.toFixed(1)} / 10</span>
+      <span className={`ev-card-delta num nw is-${fd.kind}`} aria-label={fd.ariaLabel}>
+        {fd.text}
+      </span>
     </span>
   );
 }

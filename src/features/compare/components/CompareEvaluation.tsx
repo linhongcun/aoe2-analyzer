@@ -9,7 +9,7 @@ import { Fragment, lazy, Suspense, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useCivEvaluation } from '../../../data/civEvaluation';
 import { useNavalEvaluation } from '../../../data/useNavalEvaluation';
-import { buildLandRubric, buildNavalRubric, EVAL_AGE_ZH, EVAL_GOLD_ZH } from '../../../domain/civEvaluationMeta';
+import { buildLandRubric, buildNavalRubric, EVAL_AGE_ZH, EVAL_GOLD_ZH, formatEvalDelta } from '../../../domain/civEvaluationMeta';
 import type {
   AxisStatus,
   CivEvaluationData,
@@ -101,14 +101,14 @@ function ScoreCell({
       </td>
     );
   }
-  const neg = delta < 0;
+  const fd = formatEvalDelta(delta);
   return (
     <td className="compare-score-cell">
       <span className="compare-score-wrap">
         <span className={cls}>{score.toFixed(1)}</span>
-        <span className={`compare-delta num nw${neg ? ' is-neg' : ' is-zero'}`}>
+        <span className={`compare-delta num nw is-${fd.kind}`} aria-label={fd.ariaLabel}>
           <span className="compare-delta-paren">(</span>
-          {neg ? `−${Math.abs(delta).toFixed(1)}` : '0.0'}
+          {fd.text}
           <span className="compare-delta-paren">)</span>
         </span>
       </span>
@@ -153,8 +153,8 @@ export function CompareEvaluationBoard({
           </h3>
           {isNoneGold ? (
             <span className="compare-scores-hint">
-              <span className="compare-scores-hint-desktop">括号内为较同年代黄金充足态落差；点击维度核对零金单位与前置条件</span>
-              <span className="compare-scores-hint-mobile">次行为较同年代黄金充足态落差；点击维度核对零金单位与前置条件</span>
+              <span className="compare-scores-hint-desktop">括号内为较同年代黄金充足态变化（+ 抬升 / − 回落 / 0.0 持平）；点击维度核对零金单位与前置条件</span>
+              <span className="compare-scores-hint-mobile">次行为较同年代黄金充足态变化（+ 抬升 / − 回落）；点击维度核对零金单位与前置条件</span>
             </span>
           ) : (
             <span className="compare-scores-hint">点击任一维度展开当前时代双文明客观证据</span>

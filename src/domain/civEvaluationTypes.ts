@@ -184,6 +184,7 @@ export interface FreeGoldTechPrereq {
   orderNote?: string;
 }
 
+/** Non-trade sustainable gold profile & market resilience notes shown under goldState='none'. */
 export interface NonTradeGoldProfile {
   marketFee: string;
   relicIncome: string;
@@ -249,7 +250,7 @@ export type EvalDeltaTuple = [number | null, number | null, number | null, numbe
 export interface CivEvalEntry {
   /** Fixed 7-axis order: cavalry, ranged, infantry, siege, monk, defense, economy. */
   scores: [number, number, number, number, number, number, number];
-  /** Present only on goldState='none' slices: noneScore - sameAgeFullScore (in [-10, 0]), or null when either side is non-ok. */
+  /** Present only on goldState='none' slices: noneScore - sameAgeFullScore (in [-10, 10]), or null when either side is non-ok. */
   deltas?: EvalDeltaTuple;
   axes: CivEvalAxes;
 }

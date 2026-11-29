@@ -37,10 +37,30 @@ export const EVAL_GOLD_SHORT_ZH: Readonly<Record<GoldState, string>> = Object.fr
   none: '后期缺金',
 });
 
-/** Single-source dynamic summary text for land slices matching Issue 1564 UX verbatim copy. */
+interface FormattedEvalDelta {
+  kind: 'pos' | 'neg' | 'zero';
+  text: string;
+  ariaLabel: string;
+}
+
+/** Issue 1628: Canonical tri-state formatter for no-gold delta (guards -0.0 and uses U+2212 minus). */
+export function formatEvalDelta(delta: number): FormattedEvalDelta {
+  const rounded = Math.round(delta * 10) / 10;
+  if (rounded > 0) {
+    const text = `+${rounded.toFixed(1)}`;
+    return { kind: 'pos', text, ariaLabel: `较同年代黄金充足态变化 ${text}` };
+  }
+  if (rounded < 0) {
+    const text = `−${Math.abs(rounded).toFixed(1)}`;
+    return { kind: 'neg', text, ariaLabel: `较同年代黄金充足态变化 ${text}` };
+  }
+  return { kind: 'zero', text: '0.0', ariaLabel: '较同年代黄金充足态持平 0.0' };
+}
+
+/** Single-source dynamic summary text for land slices matching Issue 1564 / Issue 1628 UX verbatim copy. */
 export function buildSliceSummary(patch: string, age: EvalAge, goldState: GoldState): string {
   if (goldState === 'none') {
-    return `当前切片：${EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）。按对应时代科技已成形后的持续训练零黄金单位计算（不含一次性研发黄金前置）；无零金单位轴标为「无免金单位」，非贸易持续金流在经济明细单独提示、不折算入指数。`;
+    return `当前切片：${EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）。按对应时代科技已成形后的持续训练零黄金单位计算（不含一次性研发黄金前置），分值与变化反映无金生态下的相对强弱；无零金单位轴标为「无免金单位」，市场税率与非贸易持续金流按定性档位计入缺金经济分并在经济明细单列。`;
   }
   if (age === 2) {
     return `当前切片：封建时代 · 黄金充足。基于 DE ${patch} 游戏数据按封建时代可用单位、科技与文明提前解锁派生（0–10 模型指数，不是胜率或精确战力）；封建未开放系统显式标为「未解锁」。`;
@@ -75,11 +95,11 @@ export function buildLandRubric(version: string, date: string, slice: CivEvalSli
       },
       {
         title: '3. 军事聚合与后期缺金口径',
-        body: '候选池排除零造价限量召唤兵种（如库曼雇佣兵）、非战斗单位与跨建筑重复变体。后期缺金（无贸易线）严格按科技已成形后持续训练零黄金单位计算，并显式列出波斯步弓手、科维尼安军队、强征兵役与胡斯革新 4 项免金转换科技的一次性研发黄金前置（波希米亚修道院 11 项科技改费受研究顺序影响，不作静态扣金）。',
+        body: '候选池排除零造价限量召唤兵种（如库曼雇佣兵）、非战斗单位与跨建筑重复变体。后期缺金（无贸易线）严格按科技已成形后持续训练零黄金单位计算，表格与证据卡以 + / − / 0.0 标出较同年代黄金充足态的相对变化（具备免金转换科技或零金区域主力兵种的文明可呈正抬升），并显式列出波斯步弓手、科维尼安军队、强征兵役与胡斯革新 4 项免金转换科技的一次性研发黄金前置（波希米亚修道院 11 项科技改费受研究顺序影响，不作静态扣金）。',
       },
       {
         title: '4. 空轴标注与非贸易金流边界',
-        body: '固定陆战 7 轴拓扑不变：空轴在雷达几何归 0，表格显式标为「未解锁」或「无免金单位」（双方同空不加高亮）。市场税率、圣物产金、战斗产金及大商站、葡萄园、纸币、采石换金等被动/采集金流均在经济明细单独提示，不折算入能力指数。',
+        body: '固定陆战 7 轴拓扑不变：空轴在雷达几何归 0，表格显式标为「未解锁」或「无免金单位」（双方同空不加高亮）。后期缺金态下，市场税率、圣物产金、战斗产金及大商站、葡萄园、纸币、采石换金等持续金流按时代门控的透明定性档位计入缺金经济分，并在经济明细单列依据（不编造精确每分钟产金量；西班牙研究科技产金为一次性上限，不按无限持续金流加分）。',
       },
     ],
   };
