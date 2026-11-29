@@ -89,6 +89,38 @@ PAGE_RELEASE_HEADING_OVERRIDES: dict[tuple[str, str, int], str] = {
     # 世界奇观：第 2 个“蛮王崛起”实为《印度王朝》（2022 印度更名印度斯坦并改为胡马雍陵），位于《最后的可汗》之后
     ('https://seicing.com/html/aoe2/buildings/世界奇观.html', '蛮王崛起', 1): '印度王朝',
 }
+
+UNRELEASED_PLACEHOLDER_RE = re.compile(r'待补充|待定|TBD|PUP|预览|测试服|未实装|敬请期待')
+_DE_PLAIN_VERSION_RE = re.compile(r'[0-9]{5,6}')
+ENTRY_VERSION_CALIBRATIONS: tuple[dict[str, str], ...] = (
+    {
+        'sourceUrl': 'https://seicing.com/html/aoe2/unit/骑象射手.html',
+        'matchText': '185872版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金',
+        'fixedText': '188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金',
+    },
+    {
+        'sourceUrl': 'https://seicing.com/html/aoe2/unit/骑象射手.html',
+        'matchText': '185872版本补丁后，骑象射手的生命值从230下调到220',
+        'fixedText': '188329版本补丁后，骑象射手的生命值从230下调到220',
+    },
+    {
+        'sourceUrl': 'https://seicing.com/html/aoe2/unit/精锐骑象射手.html',
+        'matchText': '185872版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金',
+        'fixedText': '188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金',
+    },
+    {
+        'sourceUrl': 'https://seicing.com/html/aoe2/unit/精锐骑象射手.html',
+        'matchText': '185872版本补丁后，精锐骑象射手的生命值从280下调到270',
+        'fixedText': '188329版本补丁后，精锐骑象射手的生命值从280下调到270',
+    },
+    {
+        'sourceUrl': 'https://seicing.com/html/aoe2/unit/蔷琵斥候.html',
+        'matchText': '185872版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2',
+        'fixedText': '188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2',
+    },
+)
+CALIBRATION_EVIDENCE = 'DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md'
+
 _FORBIDDEN_ANCHORS = frozenset({'oth', 'relk', 'his'})
 _SYNCED_AT_RE = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$')
 _CJK_SPACE_RE = re.compile(r'(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]) (?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])')
@@ -814,6 +846,134 @@ def parse_change_section(
     raise ValueError(f'Unexpected no-group #change content in {page_url}: {outside!r}')
 
 
+def _entry_release_signals(entry: dict[str, Any], patch_build: int) -> tuple[bool, list[str]]:
+    def is_ahead(version: str) -> bool:
+        return _DE_PLAIN_VERSION_RE.fullmatch(version) is not None and int(version) > patch_build
+
+    reasons: list[str] = []
+    if UNRELEASED_PLACEHOLDER_RE.search(entry['text']):
+        reasons.append('unreleased-placeholder')
+    versions = entry['versions']
+    if any(is_ahead(version) for version in versions):
+        reasons.append('future-de-patch')
+    has_released = any(not is_ahead(version) for version in versions)
+    return has_released, reasons
+
+
+def apply_release_publication_rules(
+    record: dict[str, Any],
+    *,
+    entity_type: str,
+    record_key: str,
+    patch_build: int,
+    audit: dict[str, Any],
+) -> dict[str, Any]:
+    if record.get('status') != 'ok':
+        return record
+
+    source_url = record['sourceUrl']
+    groups: list[dict[str, Any]] = []
+    for group in record['groups']:
+        kept_entries: list[dict[str, Any]] = []
+        removed_count = 0
+        for entry in group['entries']:
+            has_released, reasons = _entry_release_signals(entry, patch_build)
+            if reasons and has_released:
+                raise ValueError(
+                    f'Mixed released and unreleased release signals in {entity_type}/{record_key} '
+                    f'({source_url}): {entry["text"]!r}'
+                )
+            if reasons:
+                removed_count += 1
+                audit['filteredEntries'].append(
+                    {
+                        'entityType': entity_type,
+                        'recordKey': record_key,
+                        'sourceUrl': source_url,
+                        'release': group['release'],
+                        'releaseLabel': group['label'],
+                        'versions': list(entry['versions']),
+                        'text': entry['text'],
+                        'reasons': reasons,
+                    }
+                )
+            else:
+                kept_entries.append({**entry, 'versions': list(entry['versions'])})
+
+        if kept_entries:
+            groups.append({**group, 'entries': kept_entries})
+        elif removed_count:
+            audit['emptiedGroupsRemoved'].append(
+                {
+                    'entityType': entity_type,
+                    'recordKey': record_key,
+                    'sourceUrl': source_url,
+                    'release': group['release'],
+                    'releaseLabel': group['label'],
+                    'removedEntries': removed_count,
+                }
+            )
+
+    if not groups and record['groups']:
+        audit['noLogConverged'].append({'entityType': entity_type, 'recordKey': record_key, 'sourceUrl': source_url})
+        return {'sourceUrl': source_url, 'status': 'no-log', 'groups': []}
+    return {'sourceUrl': source_url, 'status': 'ok', 'groups': groups}
+
+
+def apply_entry_version_calibrations(
+    record: dict[str, Any],
+    *,
+    entity_type: str,
+    record_key: str,
+    calibration_index: dict[tuple[str, str], int],
+    calibration_hits: list[int],
+    audit: dict[str, Any],
+) -> dict[str, Any]:
+    if record.get('status') != 'ok':
+        return record
+
+    source_url = record['sourceUrl']
+    groups: list[dict[str, Any]] = []
+    for group in record['groups']:
+        entries: list[dict[str, Any]] = []
+        for entry in group['entries']:
+            rule_idx = calibration_index.get((source_url, entry['text']))
+            if rule_idx is None:
+                entries.append(entry)
+                continue
+
+            calibration_hits[rule_idx] += 1
+            rule = ENTRY_VERSION_CALIBRATIONS[rule_idx]
+            fixed_versions = extract_versions(rule['fixedText'])
+            original_versions = list(entry['versions'])
+            corrected_text = rule['fixedText']
+            audit['calibrations'].append(
+                {
+                    'entityType': entity_type,
+                    'recordKey': record_key,
+                    'sourceUrl': source_url,
+                    'release': group['release'],
+                    'releaseLabel': group['label'],
+                    'originalText': entry['text'],
+                    'correctedText': corrected_text,
+                    'fromVersion': original_versions[0] if len(original_versions) == 1 else '',
+                    'toVersion': fixed_versions[0] if len(fixed_versions) == 1 else '',
+                    'evidence': CALIBRATION_EVIDENCE,
+                }
+            )
+            entries.append({**entry, 'versions': fixed_versions, 'text': corrected_text})
+        groups.append({**group, 'entries': entries})
+    return {'sourceUrl': source_url, 'status': 'ok', 'groups': groups}
+
+
+def verify_entry_version_calibrations(hits: list[int]) -> None:
+    if len(hits) != len(ENTRY_VERSION_CALIBRATIONS):
+        raise ValueError(f'Calibration hit count length mismatch: {len(hits)} != {len(ENTRY_VERSION_CALIBRATIONS)}')
+    bad = [(idx + 1, count) for idx, count in enumerate(hits) if count != 1]
+    if bad:
+        raise ValueError(f'Calibration rules must hit exactly once: {bad}')
+
+
 def validate_releases_alignment(intro_releases: list[str]) -> None:
     expected_14 = [r for r in TIMELINE_RELEASES if r != '成王败寇']
     if intro_releases != expected_14:
@@ -1015,6 +1175,23 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
     synced_at = manifest.get('syncedAt', '')
     if not isinstance(synced_at, str) or not _SYNCED_AT_RE.match(synced_at):
         raise ValueError(f'Invalid syncedAt timestamp in manifest.json: {synced_at!r}')
+
+    data_sources = json.loads((root / 'data/sources/data_sources.json').read_text(encoding='utf-8'))
+    patch_build = data_sources.get('patch', {}).get('build')
+    if not isinstance(patch_build, int) or isinstance(patch_build, bool) or patch_build <= 0:
+        raise ValueError('data/sources/data_sources.json missing positive integer patch.build')
+
+    for rule in ENTRY_VERSION_CALIBRATIONS:
+        if extract_versions(rule['fixedText']) != ['188329']:
+            raise ValueError(f'Calibration fixedText does not yield [\'188329\']: {rule["fixedText"]!r}')
+    calibration_index: dict[tuple[str, str], int] = {}
+    for idx, rule in enumerate(ENTRY_VERSION_CALIBRATIONS):
+        calibration_key = (rule['sourceUrl'], rule['matchText'])
+        if calibration_key in calibration_index:
+            raise ValueError(f'Duplicate calibration key: {calibration_key!r}')
+        calibration_index[calibration_key] = idx
+    calibration_hits = [0] * len(ENTRY_VERSION_CALIBRATIONS)
+
     ayanami_snippets = manifest.get('ayanamiSnippets')
     if not isinstance(ayanami_snippets, dict):
         raise ValueError('manifest.json missing ayanamiSnippets')
@@ -1032,6 +1209,14 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
         'resourceIconHits': {'food': 0, 'wood': 0, 'gold': 0, 'stone': 0, 'time': 0, 'total': 0},
         'civIconStripped': 0,
         'unmatchedFiveSixDigitTokens': [],
+    }
+    release_audit: dict[str, Any] = {
+        'baselinePatchBuild': patch_build,
+        'patchBuildSource': 'data/sources/data_sources.json',
+        'filteredEntries': [],
+        'emptiedGroupsRemoved': [],
+        'noLogConverged': [],
+        'calibrations': [],
     }
 
     parsed_records: dict[str, dict[str, Any]] = {}
@@ -1052,6 +1237,21 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
         for key, page_data in verified_pages.items():
             parsed = parse_change_section(page_data['sectionHtml'], page_data['sourceUrl'], ayanami_snippets)
             rec = parsed['record']
+            rec = apply_release_publication_rules(
+                rec,
+                entity_type=entity_type,
+                record_key=key,
+                patch_build=patch_build,
+                audit=release_audit,
+            )
+            rec = apply_entry_version_calibrations(
+                rec,
+                entity_type=entity_type,
+                record_key=key,
+                calibration_index=calibration_index,
+                calibration_hits=calibration_hits,
+                audit=release_audit,
+            )
             m = parsed['metrics']
             records[key] = rec
 
@@ -1085,6 +1285,8 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
             'entriesWithoutVersion': entries_without_version,
             'entriesWithMultipleVersions': entries_with_multiple_versions,
         }
+
+    verify_entry_version_calibrations(calibration_hits)
 
     # Verify unit idToPage references and page coverage
     id_to_page = catalog['unitIdToPage']
@@ -1175,6 +1377,7 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
             'civIconStripped': agg_metrics['civIconStripped'],
             'unmatchedFiveSixDigitTokens': agg_metrics['unmatchedFiveSixDigitTokens'],
         },
+        'releaseBoundary': release_audit,
         'noLogEntities': no_log_entities,
         'excludedUnlistedPages': excluded_report,
         'shardSizes': {

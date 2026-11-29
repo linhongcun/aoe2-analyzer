@@ -53,6 +53,7 @@ const civsCatalog = readJson<Array<{ en: string }>>('data/game/civs.json');
 const unitsCatalog = readJson<Array<{ id: number; form?: { id: number } }>>('data/game/units.json');
 const buildingsCatalog = readJson<Array<{ id: number }>>('data/game/buildings.json');
 const introductions = readJson<{ releases: string[]; units: Array<{ id: number; sourceURL: string }> }>('data/sources/catalog_introductions.json');
+const dataSources = readJson<{ patch: { build: number } }>('data/sources/data_sources.json');
 
 const civsRaw = readRaw('data/content/timelines/civs.json');
 const unitsRaw = readRaw('data/content/timelines/units.json');
@@ -63,7 +64,14 @@ const unitsShard = JSON.parse(unitsRaw.toString('utf8')) as UnitsShard;
 const buildingsShard = JSON.parse(buildingsRaw.toString('utf8')) as EntitiesShard;
 const report = readJson<{
   summary: {
-    civs: { indexPageCount: number; mappedUniquePageCount: number; excludedUnlistedCount: number; catalogCount: number };
+    civs: {
+      indexPageCount: number;
+      mappedUniquePageCount: number;
+      excludedUnlistedCount: number;
+      catalogCount: number;
+      noLogPages: number;
+      totalEntries: number;
+    };
     units: {
       catalogTopLevelCount: number;
       catalogFormCount: number;
@@ -73,8 +81,52 @@ const report = readJson<{
       oneToOnePages: number;
       manyToOnePages: number;
       excludedUnlistedCount: number;
+      noLogPages: number;
+      totalEntries: number;
     };
-    buildings: { indexPageCount: number; mappedUniquePageCount: number; excludedUnlistedCount: number; catalogCount: number };
+    buildings: {
+      indexPageCount: number;
+      mappedUniquePageCount: number;
+      excludedUnlistedCount: number;
+      catalogCount: number;
+      noLogPages: number;
+      totalEntries: number;
+    };
+  };
+  releaseBoundary?: {
+    baselinePatchBuild: number;
+    patchBuildSource: string;
+    filteredEntries: Array<{
+      entityType: string;
+      recordKey: string;
+      sourceUrl: string;
+      release: number;
+      releaseLabel: string;
+      versions: string[];
+      text: string;
+      reasons: string[];
+    }>;
+    emptiedGroupsRemoved: Array<{
+      entityType: string;
+      recordKey: string;
+      sourceUrl: string;
+      release: number;
+      releaseLabel: string;
+      removedEntries: number;
+    }>;
+    noLogConverged: Array<{ entityType: string; recordKey: string; sourceUrl: string }>;
+    calibrations: Array<{
+      entityType: string;
+      recordKey: string;
+      sourceUrl: string;
+      release: number;
+      releaseLabel: string;
+      originalText: string;
+      correctedText: string;
+      fromVersion: string;
+      toVersion: string;
+      evidence: string;
+    }>;
   };
   excludedUnlistedPages: Array<{ entityType: string; pageKey: string; url: string; reason: string }>;
   shardSizes: {
@@ -220,6 +272,110 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
 
     const weiTexts = civsShard.entities.Wei!.groups.flatMap((g) => g.entries.map((e) => e.text));
     expect(weiTexts.some((t) => t.includes('115/130下调到125'))).toBe(true);
+  });
+
+  it('Issue 1678 发布边界审计、no-log 收敛、188329 校准与全局零占位零超前版本', () => {
+    const boundary = report.releaseBoundary!;
+    expect(boundary).toBeDefined();
+    expect(boundary.baselinePatchBuild).toBe(188329);
+    expect(boundary.patchBuildSource).toBe('data/sources/data_sources.json');
+
+    const filteredKeys = boundary.filteredEntries.map((item) => `${item.entityType}/${item.recordKey}`).sort();
+    expect(filteredKeys).toEqual(
+      [
+        'civs/Dravidians',
+        'civs/Varangians',
+        'civs/Varangians',
+        'civs/Vikings',
+        'units/印度剑客',
+        'units/投石手',
+        'units/狂战士',
+        'units/蔷琵斥候',
+        'units/蔷琵步兵',
+        'units/首领',
+        'buildings/598',
+      ].sort(),
+    );
+    expect(boundary.filteredEntries).toHaveLength(11);
+    expect(boundary.emptiedGroupsRemoved).toHaveLength(8);
+    expect(boundary.noLogConverged).toEqual([
+      { entityType: 'civs', recordKey: 'Varangians', sourceUrl: 'https://seicing.com/html/aoe2/2/瓦兰吉.html' },
+      { entityType: 'units', recordKey: '首领', sourceUrl: 'https://seicing.com/html/aoe2/unit/首领.html' },
+    ]);
+    expect(boundary.calibrations).toHaveLength(5);
+    for (const calibration of boundary.calibrations) {
+      expect(calibration.correctedText.startsWith('188329版本补丁后，')).toBe(true);
+      expect(calibration.fromVersion).toBe('185872');
+      expect(calibration.toVersion).toBe('188329');
+      expect(calibration.evidence).toContain('data/game/patches/188329.json');
+    }
+
+    expect(civsShard.entities.Varangians!.status).toBe('no-log');
+    expect(civsShard.entities.Varangians!.groups).toEqual([]);
+    expect(unitsShard.pages['首领']!.status).toBe('no-log');
+    expect(unitsShard.pages['首领']!.groups).toEqual([]);
+    expect(unitsShard.idToPage['2708']).toBe('首领');
+    expect(unitsShard.idToPage['2709']).toBe('首领');
+
+    const calibratedExpectations: Array<[string, string]> = [
+      ['骑象射手', '188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金'],
+      ['骑象射手', '188329版本补丁后，骑象射手的生命值从230下调到220'],
+      ['精锐骑象射手', '188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金'],
+      ['精锐骑象射手', '188329版本补丁后，精锐骑象射手的生命值从280下调到270'],
+      ['蔷琵斥候', '188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2'],
+    ];
+    for (const [pageKey, text] of calibratedExpectations) {
+      const entries = unitsShard.pages[pageKey]!.groups.flatMap((group) => group.entries);
+      expect(entries.some((entry) => entry.text === text && entry.versions.includes('188329'))).toBe(true);
+    }
+
+    const allEntries: TimelineEntry[] = [];
+    let totalGroups = 0;
+    const collectEntries = (records: Record<string, TimelineRecord>) => {
+      for (const record of Object.values(records)) {
+        for (const group of record.groups) {
+          totalGroups += 1;
+          allEntries.push(...group.entries);
+        }
+      }
+    };
+    collectEntries(civsShard.entities);
+    collectEntries(unitsShard.pages);
+    collectEntries(buildingsShard.entities);
+    expect(allEntries).toHaveLength(3473);
+    expect(totalGroups).toBe(1399);
+
+    const placeholderRe = /待补充|待定|TBD|PUP|预览|测试服|未实装|敬请期待/;
+    let hits188329 = 0;
+    let hits185872 = 0;
+    for (const entry of allEntries) {
+      expect(placeholderRe.test(entry.text)).toBe(false);
+      for (const version of entry.versions) {
+        if (/^[0-9]{5,6}$/.test(version)) expect(Number(version)).toBeLessThanOrEqual(dataSources.patch.build);
+      }
+      if (entry.versions.includes('188329')) hits188329 += 1;
+      if (entry.versions.includes('185872')) hits185872 += 1;
+    }
+    expect(hits188329).toBe(7);
+    expect(hits185872).toBe(100);
+
+    expect(report.summary.civs.totalEntries).toBe(1105);
+    expect(report.summary.units.totalEntries).toBe(1888);
+    expect(report.summary.buildings.totalEntries).toBe(480);
+    expect(report.summary.civs.noLogPages).toBe(3);
+    expect(report.summary.units.noLogPages).toBe(16);
+    expect(report.summary.buildings.noLogPages).toBe(0);
+
+    const original141935 = '141935版本更新后，印度剑客攻击力从8/10上调到9/11，移动速度从1.05上调到1.1';
+    const dravEntries = civsShard.entities.Dravidians!.groups.flatMap((group) => group.entries);
+    const urumiEntries = unitsShard.pages['印度剑客']!.groups.flatMap((group) => group.entries);
+    expect(dravEntries.some((entry) => entry.text === original141935)).toBe(true);
+    expect(urumiEntries.some((entry) => entry.text === original141935)).toBe(true);
+
+    const scoutRel14 = unitsShard.pages['蔷琵斥候']!.groups.find((group) => group.release === 14);
+    expect(scoutRel14).toBeDefined();
+    expect(scoutRel14!.entries).toHaveLength(1);
+    expect(scoutRel14!.entries[0]!.text.endsWith('188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2')).toBe(true);
   });
 
   it('总 gzip 体积严控在 150 KiB 以内、报告哈希精确一致且零外部耦合', () => {
