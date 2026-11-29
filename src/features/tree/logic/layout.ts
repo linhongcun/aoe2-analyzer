@@ -11,9 +11,14 @@ export { AGE_BANDS } from '../../../domain/treeAge';
 export interface LCell {
   k: 'u' | 't' | 'b';
   id: number;
+  bid: number;
+  row: number;
+  col: number;
+  triggerKey: string;
   x: number;
   y: number;
   avail: boolean;
+  cmpAvail: boolean | null;
   diff: '' | 'onlyA' | 'onlyB';
 }
 export interface LBuilding {
@@ -55,7 +60,8 @@ export function layoutTree(trees: Trees, civ: string, cmpCiv: string | null, exi
         py = HD + (r - 1) * TH;
       pos[k + id] = [px + TW / 2, py];
       const diff = sb ? (st && !sb[k + id] ? 'onlyA' : !st && sb[k + id] ? 'onlyB' : '') : '';
-      cells.push({ k, id, x: px + 4, y: py + 4, avail: !!st, diff });
+      const triggerKey = `cell:${bid}:${r}:${c}:${k}${id}`;
+      cells.push({ k, id, bid, row: r, col: c, triggerKey, x: px + 4, y: py + 4, avail: !!st, cmpAvail: sb ? !!sb[k + id] : null, diff });
     });
     cs.forEach(([, , k, id, st, lk]) => {
       if (lk == null) return;

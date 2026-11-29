@@ -115,7 +115,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(unitRg).toHaveAttribute('aria-label', '骑马弩兵，区域单位');
     await expect(techUq).toHaveAttribute('aria-label', '王家敕令骑兵，独特科技');
     await expect(techRg).toHaveAttribute('aria-label', '便携弯弩装置，区域科技');
-    expect(await techRg.getAttribute('title')).toContain('区域科技');
+    expect(await techRg.getAttribute('title')).toBeNull();
+    await expect(normal).toHaveAttribute('aria-label', '精锐炮舰，单位');
 
     await pickCiv(page, 'civ-tt-cmp', 'Portuguese');
     await expect(techUq).toHaveClass(/\bonlyA\b/);

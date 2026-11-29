@@ -5,63 +5,27 @@ import { civByEn } from '../../../data';
 import type { Core } from '../../../data';
 import type { Civ, Trees } from '../../../domain/types';
 import { offColumnSpecialBuildings, treeNodeIdentity } from '../../../domain/treeIdentity';
+import { buildTreePreviewModel, type TreeEntityKind, type TreePreviewEntity, type TreePreviewTrigger } from '../../../domain/treePreview';
 import { consumeTreeSummaryHistory, readTreeSummaryMemory } from '../../../domain/treeSummaryNavigation';
-import { AgeImg, costText, img, TechLink, UnitLink } from '../../../shared/ui/art';
+import { AgeImg, img } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { useSticky } from '../../../shared/utils/sticky';
-import { AGE_BANDS, extraItems, HD, jumpScrollLeft, layoutTree, TH } from '../logic/layout';
+import { AGE_BANDS, HD, jumpScrollLeft, layoutTree, TH } from '../logic/layout';
 import { JumpToBuilding, type JumpTarget } from './JumpToBuilding';
+import { DiffLists, Legend } from './treeSections';
+import { TreeNodePreviewCard } from './TreeNodePreviewCard';
+import { useTreeNodePreview, type TreePreviewTriggerMeta } from './useTreeNodePreview';
 import { UnavailableSummary } from './UnavailableSummary';
 import '../tree.css';
+import '../tree-preview.css';
 
 const JUMP_MS = 1600;
 
-function Legend({ mine, other }: { mine: string; other: string | null }) {
-  return (
-    <div className="tleg">
-      <span>
-        <i className="tl1" />
-        可用
-      </span>
-      <span>
-        <i className="tl1 na" />
-        不可用
-      </span>
-      <span>
-        <i className="tl1 unit-identity uq" />
-        独特单位
-      </span>
-      <span>
-        <i className="tl1 unit-identity rg" />
-        区域单位
-      </span>
-      <span>
-        <i className="tl1 uq" />
-        独特科技／建筑
-      </span>
-      <span>
-        <i className="tl1 rg" />
-        区域科技／建筑
-      </span>
-      {other && (
-        <>
-          <span>
-            <i className="tl1 onlyA" />仅 {mine} 有
-          </span>
-          <span>
-            <i className="tl1 onlyB" />仅 {other} 有
-          </span>
-        </>
-      )}
-    </div>
-  );
-}
-
 function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: Core; civ: Civ; cmp: string | null; jumpSlot: HTMLElement | null }) {
   const location = useLocation();
-  const get = (k: 'u' | 't' | 'b', id: number) => (k === 'u' ? core.unitById[id] : k === 'b' ? core.buildingById[id] : core.techById[id]);
+  const get = (k: TreeEntityKind, id: number) => (k === 'u' ? core.unitById[id] : k === 'b' ? core.buildingById[id] : core.techById[id]);
   const dir = { u: ['unit', 'units'], t: ['tech', 'techs'], b: ['building', 'buildings'] } as const;
   const blocks = trees.t[civ.en];
   const L = layoutTree(trees, civ.en, cmp, (k, id) => !!get(k, id));
@@ -77,6 +41,17 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
   });
   const missing = blocks ? offColumnSpecialBuildings(civ.en, core.buildings, blocks) : [];
   const civQuery = `?civ=${civ.en}`;
+  const cmpCiv = cmp ? civByEn(cmp) : undefined;
+  const preview = useTreeNodePreview({ contextKey: `${civ.en}|${cmp ?? ''}|${location.hash}` });
+  const modelFor = (kind: TreeEntityKind, entity: TreePreviewEntity, trigger: TreePreviewTrigger) =>
+    buildTreePreviewModel({
+      kind,
+      id: entity.id,
+      entity,
+      trigger,
+      mainCiv: { en: civ.en, zh: civ.zh },
+      cmpCiv: cmpCiv ? { en: cmpCiv.en, zh: cmpCiv.zh } : null,
+    });
 
   useEffect(() => {
     const token = gen;
@@ -154,20 +129,29 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
           <ul className="tother-list">
             {missing.map((b) => {
               const ident = treeNodeIdentity('b', b.id, null);
-              const to = `/building/${b.id}${civQuery}`;
+              const key = `offcolumn:${b.id}`;
+              const model = modelFor('b', b, { trigger: 'offcolumn' });
+              const meta: TreePreviewTriggerMeta = { key, triggerKind: 'offcolumn', entityKind: 'b', id: b.id, model };
+              const action = preview.touchPreferred ? '预览建筑' : '打开建筑详情';
               return (
                 <li key={b.id}>
                   <Link
                     className="tother-link"
-                    to={to}
-                    title={`${b.en}${ident ? ` ${ident.label}` : ''}`}
-                    aria-label={`${b.zh}，${ident?.label ?? '建筑'}，打开建筑详情。此建筑不在科技树列中。`}
-                    onClick={openNode}
+                    to={model.detailTo}
+                    aria-label={`${b.zh}，${model.typeLabel}，${action}。此建筑不在科技树列中。`}
+                    {...preview.bindTrigger(meta)}
+                    onClick={(event) => {
+                      if (preview.consumeClick(key, event)) {
+                        event.preventDefault();
+                        return;
+                      }
+                      openNode(event);
+                    }}
                   >
                     <img src={img(`buildings/${b.pic}.webp`)} alt="" width={28} height={28} />
                     <span>{b.zh}</span>
                     {ident && <span className={`tother-kind is-${ident.group === 'unique' ? 'uq' : 'rg'}`}>{ident.label}</span>}
-                    <span className="tother-go">详情</span>
+                    <span className="tother-go">{preview.touchPreferred ? '预览' : '详情'}</span>
                   </Link>
                 </li>
               );
@@ -177,10 +161,14 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
       )}
       {scrollState.canScrollX && (
         <div className="civ-tt-scrollbar" data-testid="civ-tt-scrollbar">
-          <p className="civ-tt-scroll-hint">
-            左右滑动或点左右按钮浏览全部 <span className="num nw">{L.buildings.length} 列</span>建筑科技树（
-            {scrollState.atStart ? '当前位于最左侧，右侧还有更多建筑列' : scrollState.atEnd ? '已到达最右侧' : '左右均有更多建筑列'}）
-          </p>
+          {preview.touchPreferred ? (
+            <p className="civ-tt-scroll-hint">轻点图标预览，左右滑动浏览科技树。</p>
+          ) : (
+            <p className="civ-tt-scroll-hint">
+              左右滑动或点左右按钮浏览全部 <span className="num nw">{L.buildings.length} 列</span>建筑科技树（
+              {scrollState.atStart ? '当前位于最左侧，右侧还有更多建筑列' : scrollState.atEnd ? '已到达最右侧' : '左右均有更多建筑列'}）
+            </p>
+          )}
           <div className="civ-tt-scroll-btns">
             <button type="button" className="civ-tt-scroll-btn" aria-label="向左滚动科技树" disabled={scrollState.atStart} onClick={() => scrollHorizontal(-1)}>
               <Icon name="chevron-left" />
@@ -232,7 +220,11 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
                   </div>
                 );
               const identB = treeNodeIdentity('b', b.bid, null);
-              const to = `/building/${b.bid}${civQuery}`;
+              const catalog = core.buildingById[b.bid];
+              const key = `header:${b.bid}`;
+              const model = catalog ? modelFor('b', catalog, { trigger: 'header' }) : null;
+              const meta: TreePreviewTriggerMeta | null = model ? { key, triggerKind: 'header', entityKind: 'b', id: b.bid, model } : null;
+              const to = model?.detailTo ?? `/building/${b.bid}${civQuery}`;
               return (
                 <Link
                   key={b.bid}
@@ -240,9 +232,15 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
                   data-bid={b.bid}
                   style={{ left: b.x, width: b.w }}
                   to={to}
-                  title={identB ? `${B[0]} ${B[1]} ${identB.label}` : `${B[0]} ${B[1]}`}
-                  aria-label={identB ? `${B[0]}，${identB.label}` : undefined}
-                  onClick={openNode}
+                  aria-label={`${B[0]}，${model?.typeLabel ?? identB?.label ?? '建筑'}`}
+                  {...(meta ? preview.bindTrigger(meta) : {})}
+                  onClick={(event) => {
+                    if (meta && preview.consumeClick(key, event)) {
+                      event.preventDefault();
+                      return;
+                    }
+                    openNode(event);
+                  }}
                 >
                   <img src={img(`buildings/${B[2]}.webp`)} alt="" />
                   <span className="tbld-name">{B[0]}</span>
@@ -253,7 +251,9 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
             {L.cells.map((c) => {
               const o = get(c.k, c.id)!;
               const ident = treeNodeIdentity(c.k, c.id, c.k === 'b' ? null : o.type);
-              const title = `${o.zh} ${o.en}${ident ? `\n${ident.label}` : ''}\n${costText(o.cost)}${c.k === 't' ? '，' + (o as { rt: number }).rt + 's' : ''}${c.avail ? '' : '\n（该文明不可用）'}`;
+              const model = modelFor(c.k, o, { trigger: 'cell', mainAvail: c.avail, cmpAvail: c.cmpAvail });
+              const key = c.triggerKey;
+              const meta: TreePreviewTriggerMeta = { key, triggerKind: 'cell', entityKind: c.k, id: c.id, model };
               const cls = [
                 'tcell',
                 c.k === 'u' && ident ? 'unit-identity' : '',
@@ -264,16 +264,22 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
               ]
                 .filter(Boolean)
                 .join(' ');
-              const to = `/${dir[c.k][0]}/${c.id}${civQuery}`;
+              const to = model.detailTo;
               return (
                 <Link
-                  key={c.k + c.id}
+                  key={c.triggerKey}
                   className={cls}
                   to={to}
                   style={{ left: c.x, top: c.y }}
-                  title={title}
-                  aria-label={ident ? `${o.zh}，${ident.label}` : undefined}
-                  onClick={openNode}
+                  aria-label={`${o.zh}，${model.typeLabel}`}
+                  {...preview.bindTrigger(meta)}
+                  onClick={(event) => {
+                    if (preview.consumeClick(key, event)) {
+                      event.preventDefault();
+                      return;
+                    }
+                    openNode(event);
+                  }}
                 >
                   <img src={img(`${dir[c.k][1]}/${o.pic}.webp`)} alt="" loading="lazy" />
                 </Link>
@@ -282,32 +288,21 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
           </div>
         </div>
       </div>
+      {preview.active && typeof document !== 'undefined'
+        ? createPortal(
+            <TreeNodePreviewCard
+              active={preview.active}
+              cardRef={preview.cardRef}
+              onClose={preview.close}
+              onMeasure={preview.onMeasure}
+              onPointerEnter={preview.onCardPointerEnter}
+              onPointerLeave={preview.onCardPointerLeave}
+              onDetailClick={openNode}
+            />,
+            document.body,
+          )
+        : null}
     </>
-  );
-}
-
-function DiffLists({ trees, core, mine, other }: { trees: Trees; core: Core; mine: Civ; other: Civ }) {
-  const items = (x: string, y: string) =>
-    extraItems(trees, x, y)
-      .map(([k, id]) => {
-        if (k === 'b') return null;
-        const o = k === 'u' ? core.unitById[id] : core.techById[id];
-        return o ? k === 'u' ? <UnitLink key={k + id} u={core.unitById[id]!} /> : <TechLink key={k + id} t={core.techById[id]!} /> : null;
-      })
-      .filter(Boolean);
-  const missingHere = items(mine.en, other.en);
-  const missingThere = items(other.en, mine.en);
-  return (
-    <div className="civ-tt-diff">
-      <h3>
-        {other.zh} 有而 {mine.zh} 树中没有的项目（<span className="num nw">{missingHere.length}</span>）
-      </h3>
-      <div className="uchips">{missingHere.length ? missingHere : '—'}</div>
-      <h3>
-        {mine.zh} 有而 {other.zh} 树中没有的项目（<span className="num nw">{missingThere.length}</span>）
-      </h3>
-      <div className="uchips">{missingThere.length ? missingThere : '—'}</div>
-    </div>
   );
 }
 
