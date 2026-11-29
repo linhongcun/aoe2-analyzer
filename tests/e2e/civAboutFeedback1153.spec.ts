@@ -160,7 +160,7 @@ test('非文明、文明子路由和未知文明保留原页脚', async ({ page 
     await expect(footer).toContainText('未获 Microsoft 认可或赞助');
     await expect(footer.getByRole('link', { name: 'Lucide', exact: true })).toHaveAttribute('href', 'https://lucide.dev');
     await expect(footer.locator('[data-t="footer-version"]')).toHaveAttribute('href', '#/about-data');
-    if (route === '/compare') await expect(footer).toContainText('所有评分（1-10）');
+    if (route === '/compare') await expect(footer).not.toContainText('不是胜率或精确战力');
     await expect(page.locator('.civ-background-credit')).toHaveCount(0);
     await footer.getByText('资料来源与使用声明', { exact: true }).click();
   }

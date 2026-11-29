@@ -101,13 +101,15 @@ test.describe('issue 1313 文明素描复用至文明对比、对局助手与单
         expect(styles.imgTransformB).not.toBe('none');
         if (theme === 'dark') expect(styles.filterA).toContain('invert(1)');
 
-        // 窄屏 390 单列堆叠 + 横向「互换」胶囊显示文字
+        // Issue 1636：窄屏 390 双列紧凑并排 + 纯图标互换钮隐藏文字，桌面 1280 保留文字
         if (width === 390) {
           const boxA = (await page.locator('.compare-field-a').boundingBox())!;
           const boxB = (await page.locator('.compare-field-b').boundingBox())!;
-          expect(boxB.y).toBeGreaterThanOrEqual(boxA.y + boxA.height);
-          const swapLabel = page.locator('.compare-swap-label');
-          await expect(swapLabel).toBeVisible();
+          expect(Math.abs(boxA.y - boxB.y)).toBeLessThanOrEqual(2);
+          expect(boxB.x).toBeGreaterThan(boxA.x + boxA.width);
+          await expect(page.locator('.compare-swap-label')).toBeHidden();
+        } else {
+          await expect(page.locator('.compare-swap-label')).toBeVisible();
         }
 
         // 单一底部署名与 44px 触控热区

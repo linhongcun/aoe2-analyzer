@@ -64,17 +64,13 @@ test('#775 一局与观赛浏览器标题去掉「卡」，导航短名不变', 
   await expect(page.locator('#tools-menu').getByRole('link', { name: '一局与观赛', exact: true })).toBeVisible();
 });
 
-test('#775 页脚评分免责只出现在含 1–10 评分的页面', async ({ page }) => {
-  for (const route of ['/hotkeys', '/match-review', '/team-plan']) {
+test('#775 / Issue 1636 全站统一页脚不再重复输出对比评分免责', async ({ page }) => {
+  for (const route of ['/hotkeys', '/match-review', '/team-plan', '/compare']) {
     await page.goto('./#' + route);
     await expect(page.locator('main')).not.toBeEmpty();
     const footer = page.locator('footer.editorial-footer');
     await expect(footer).not.toContainText('所有评分（1-10）');
-  }
-  for (const route of ['/compare']) {
-    await page.goto('./#' + route);
-    await expect(page.locator('main')).not.toBeEmpty();
-    await expect(page.locator('footer.editorial-footer')).toContainText('所有评分（1-10）');
+    await expect(footer).not.toContainText('不是胜率或精确战力');
   }
   await page.goto('./#/civ/Franks');
   await expect(page.getByRole('button', { name: '关于与反馈 展开' })).toBeVisible();
