@@ -238,6 +238,15 @@
       "evidenceFile": "scripts/map_catalog_build.py",
       "ownerEvidence": "从固定双语 API 快照、图标清单及人工分类生成地图目录。",
       "command": "python3 scripts/map_catalog_build.py"
+    },
+    {
+      "id": "entity-timelines-1642",
+      "script": "scripts/entity_timelines_build.py",
+      "reason": "文明、单位与建筑轻量更新日志来自独立同步的 seicing.com 有界 #change 区块快照与清单，不随 .dat 补丁自动重新抓取网络。",
+      "owner": "更新日志数据同步维护者，发布新游戏补丁后手动运行 entity_timelines_sync.py 刷新并复核报告。",
+      "evidenceFile": "data/sources/entity_timelines/manifest.json",
+      "ownerEvidence": "manifest.json 记录三目录计数、排除页、techaoe2.js 摘要与每页 #change SHA-256；scripts/entity_timelines_build.py 纯离线复现三份分片与 data/reports/entity-timelines-report.json，CI data 保留离线 --check。",
+      "command": "python3 scripts/entity_timelines_build.py --check"
     }
   ],
   "humanItems": [

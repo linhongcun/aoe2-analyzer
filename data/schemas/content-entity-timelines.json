@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/content-entity-timelines.json",
+  "title": "文明、单位与建筑轻量更新日志分片",
+  "oneOf": [{ "$ref": "#/$defs/civsShard" }, { "$ref": "#/$defs/buildingsShard" }, { "$ref": "#/$defs/unitsShard" }],
+  "$defs": {
+    "releaseLabel": {
+      "enum": [
+        "国王时代",
+        "征服者",
+        "失落帝国",
+        "非洲王国",
+        "蛮王崛起",
+        "最后的可汗",
+        "西方霸主",
+        "公爵的崛起",
+        "印度王朝",
+        "罗马归来",
+        "皇家山脉",
+        "成王败寇",
+        "三国",
+        "最后的酋长",
+        "维京传奇"
+      ]
+    },
+    "timelineEntry": {
+      "type": "object",
+      "properties": {
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[0-9]{5,6}|[0-9]+\\.[0-9]+[a-z]?)$"
+          },
+          "uniqueItems": true
+        },
+        "text": {
+          "$ref": "common.defs.json#/$defs/nonEmptyString"
+        }
+      },
+      "required": ["versions", "text"],
+      "additionalProperties": false
+    },
+    "timelineGroup": {
+      "type": "object",
+      "properties": {
+        "release": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 14
+        },
+        "label": {
+          "$ref": "#/$defs/releaseLabel"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/timelineEntry" }
+        }
+      },
+      "required": ["release", "label", "entries"],
+      "additionalProperties": false
+    },
+    "timelineRecord": {
+      "type": "object",
+      "properties": {
+        "sourceUrl": {
+          "type": "string",
+          "$ref": "common.defs.json#/$defs/publicUrl",
+          "pattern": "^https://seicing\\.com/html/aoe2/(?:2|unit|buildings)/[^/?#]+\\.html$"
+        },
+        "status": {
+          "enum": ["ok", "no-log"]
+        },
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/timelineGroup" }
+        }
+      },
+      "required": ["sourceUrl", "status", "groups"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "type": "object", "properties": { "status": { "const": "no-log" } }, "required": ["status"] },
+          "then": { "type": "object", "properties": { "groups": { "type": "array", "maxItems": 0 } } }
+        },
+        {
+          "if": { "type": "object", "properties": { "status": { "const": "ok" } }, "required": ["status"] },
+          "then": { "type": "object", "properties": { "groups": { "type": "array", "minItems": 1 } } }
+        }
+      ]
+    },
+    "metaCommon": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "entityType": { "enum": ["civs", "units", "buildings"] },
+        "source": { "type": "string", "$ref": "common.defs.json#/$defs/sourceText", "pattern": "\\S" },
+        "indexUrl": { "$ref": "common.defs.json#/$defs/publicUrl" },
+        "syncedAt": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "releases": {
+          "type": "array",
+          "const": [
+            "国王时代",
+            "征服者",
+            "失落帝国",
+            "非洲王国",
+            "蛮王崛起",
+            "最后的可汗",
+            "西方霸主",
+            "公爵的崛起",
+            "印度王朝",
+            "罗马归来",
+            "皇家山脉",
+            "成王败寇",
+            "三国",
+            "最后的酋长",
+            "维京传奇"
+          ]
+        }
+      },
+      "required": ["schemaVersion", "entityType", "source", "indexUrl", "syncedAt", "releases"],
+      "additionalProperties": false
+    },
+    "civsShard": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "allOf": [
+            { "$ref": "#/$defs/metaCommon" },
+            {
+              "type": "object",
+              "properties": {
+                "entityType": { "const": "civs" },
+                "indexUrl": { "const": "https://seicing.com/html/aoe2/index-aoe2.html" }
+              }
+            }
+          ]
+        },
+        "entities": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "type": "string", "pattern": "^[A-Z][A-Za-z]+$" },
+          "additionalProperties": {
+            "type": "object",
+            "allOf": [
+              { "$ref": "#/$defs/timelineRecord" },
+              {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": { "type": "string", "pattern": "^https://seicing\\.com/html/aoe2/2/[^/?#]+\\.html$" }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": ["meta", "entities"],
+      "additionalProperties": false
+    },
+    "buildingsShard": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "allOf": [
+            { "$ref": "#/$defs/metaCommon" },
+            {
+              "type": "object",
+              "properties": {
+                "entityType": { "const": "buildings" },
+                "indexUrl": { "const": "https://seicing.com/html/aoe2/index-aoe2buildings.html" }
+              }
+            }
+          ]
+        },
+        "entities": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "additionalProperties": {
+            "type": "object",
+            "allOf": [
+              { "$ref": "#/$defs/timelineRecord" },
+              {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": { "type": "string", "pattern": "^https://seicing\\.com/html/aoe2/buildings/[^/?#]+\\.html$" }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": ["meta", "entities"],
+      "additionalProperties": false
+    },
+    "unitsShard": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "allOf": [
+            { "$ref": "#/$defs/metaCommon" },
+            {
+              "type": "object",
+              "properties": {
+                "entityType": { "const": "units" },
+                "indexUrl": { "const": "https://seicing.com/html/aoe2/index-aoe2units.html" }
+              }
+            }
+          ]
+        },
+        "idToPage": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "additionalProperties": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+        },
+        "pages": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "type": "string", "pattern": "\\S" },
+          "additionalProperties": {
+            "type": "object",
+            "allOf": [
+              { "$ref": "#/$defs/timelineRecord" },
+              {
+                "type": "object",
+                "properties": {
+                  "sourceUrl": { "type": "string", "pattern": "^https://seicing\\.com/html/aoe2/unit/[^/?#]+\\.html$" }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": ["meta", "idToPage", "pages"],
+      "additionalProperties": false
+    }
+  }
+}
