@@ -48,11 +48,17 @@ const REVISED_BY_LATER = new Map<string, string>([
   ['Mapuche/mapuche-kona-bolas', '2026-11-29'],
   ['Mapuche/mapuche-kona-slinger', '2026-11-29'],
   ['Muisca/muisca-temple-guard-slinger', '2026-11-26'],
+  ['Muisca/muisca-arbalester-temple-champi', '2026-11-29'],
+  ['Muisca/muisca-arbalester-skirmisher', '2026-11-29'],
+  ['Muisca/muisca-champi-barracks', '2026-11-29'],
   ['Tupi/tupi-champi-slinger', '2026-11-26'],
   ['Tupi/tupi-blackwood-halberdier', '2026-11-26'],
 ]);
 // 按路线忠实保留历史版本链：黑檀木路线历史止于 v0.99.12，后续直接追加 v0.99.44 与 v0.99.56（不伪造 v0.99.34）
 const EXPECTED_RECORDED_VERSIONS = new Map<string, readonly string[]>([
+  ['Muisca/muisca-arbalester-temple-champi', ['v0.120.0 · DE 188329 · 10b96ada']],
+  ['Muisca/muisca-arbalester-skirmisher', ['v0.120.0 · DE 188329 · 10b96ada']],
+  ['Muisca/muisca-champi-barracks', ['v0.120.0 · DE 188329 · 10b96ada']],
   ['Spanish/paladin-skirmisher', ['v0.99.56 · DE 188329']],
   ['Spanish/handcannon-halberdier', ['v0.99.56 · DE 188329']],
   ['Tupi/tupi-champi-slinger', ['v0.99.34 · DE 188329 · 55613e4a', 'v0.99.44 · DE 188329 · f1d5aab', 'v0.99.56 · DE 188329']],
@@ -65,6 +71,8 @@ const ROUTE_SHA_1680 = new Set<string>([
   'Tupi/tupi-blackwood-halberdier',
 ]);
 const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+const DOC_SHA_1687 = '8ac987d2ecef8ce0cb1de9c7a8ee4aef3b2e86e1';
+const ROUTE_SHA_1687 = new Set<string>(['Muisca/muisca-arbalester-temple-champi', 'Muisca/muisca-arbalester-skirmisher', 'Muisca/muisca-champi-barracks']);
 
 const TARGET_CIVS = [
   'Spanish',
@@ -456,9 +464,11 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
           if (civ.civ === 'Spanish' || civ.civ === 'Britons') {
             expect(r.source, key).toBeUndefined();
           } else {
-            expect(r.source?.content, key).toContain(`/blob/${ROUTE_SHA_1680.has(key) ? DOC_SHA_1680 : expectedSha}/role/game-strategy.md#L`);
+            expect(r.source?.content, key).toContain(
+              `/blob/${ROUTE_SHA_1680.has(key) ? DOC_SHA_1680 : ROUTE_SHA_1687.has(key) ? DOC_SHA_1687 : expectedSha}/role/game-strategy.md#L`,
+            );
           }
-          if (ADDED_BY_1386.has(key)) continue;
+          if (ADDED_BY_1386.has(key) && !REVISED_BY_LATER.has(key)) continue;
           if (UNCHANGED_SUBROUTES.has(key)) {
             unchangedCount += 1;
             expect(r.revised, key).toBe(UNCHANGED_SUBROUTES.get(key));
@@ -478,7 +488,7 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
         }
       }
     }
-    expect([updatedCount, unchangedCount]).toEqual([19, 5]);
+    expect([updatedCount, unchangedCount]).toEqual([22, 5]);
 
     // 渲染不变量：FormationText 零拆分 + #1285 去重计数 + 公开链接唯一性
     const core = await loadCore();

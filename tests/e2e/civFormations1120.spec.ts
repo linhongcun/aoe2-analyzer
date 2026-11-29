@@ -364,7 +364,7 @@ test('#1139 26 个文明入口均有独立路线卡', async ({ page }) => {
     Incas: 2,
     Mayans: 2,
     Mapuche: 2,
-    Muisca: 3,
+    Muisca: 4,
     Tupi: 2,
     Japanese: 2,
   };

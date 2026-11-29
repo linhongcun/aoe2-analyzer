@@ -105,7 +105,7 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
 
     const targetSet = new Set<string>(TARGET_CIVS);
     let checkedRoutes = 0;

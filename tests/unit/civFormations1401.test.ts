@@ -13,10 +13,16 @@ import { FormationText } from '../../src/features/civs/components/CivFormations'
 
 const DOC_SHA_1401 = '798133a5f20ee5b2b7261895bca3c505495415a6';
 const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+const DOC_SHA_1687 = '8ac987d2ecef8ce0cb1de9c7a8ee4aef3b2e86e1';
 const ROUTE_ANCHORS_1680: Record<string, readonly [number, number]> = {
   'bulgarians-stirrups-cav-hca-siege': [1080, 1137],
   'japanese-halberdier-hca-trebuchet': [1607, 1662],
   'tupi-blackwood-halberdier': [1444, 1495],
+};
+const ROUTE_ANCHORS_1687: Record<string, readonly [number, number]> = {
+  'muisca-arbalester-temple-champi': [1393, 1451],
+  'muisca-arbalester-skirmisher': [1393, 1451],
+  'muisca-champi-barracks': [1393, 1451],
 };
 const TARGET_CIVS = ['Muisca', 'Spanish', 'Japanese', 'Bulgarians', 'Tupi', 'Jurchens'] as const;
 
@@ -61,7 +67,7 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
 
     const EXPECTED_ANCHORS: Record<string, readonly [number, number]> = {
       'muisca-temple-guard-slinger': [1368, 1417],
@@ -90,10 +96,11 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
         for (const r of civ.routes) {
           targetRouteCount += 1;
           const refreshed1680 = ROUTE_ANCHORS_1680[r.id];
-          const range = refreshed1680 ?? EXPECTED_ANCHORS[r.id];
+          const refreshed1687 = ROUTE_ANCHORS_1687[r.id];
+          const range = refreshed1680 ?? refreshed1687 ?? EXPECTED_ANCHORS[r.id];
           expect(range, `missing expected anchor for ${r.id}`).toBeDefined();
           const [startLine, endLine] = range!;
-          const routeDocSha = refreshed1680 ? DOC_SHA_1680 : DOC_SHA_1401;
+          const routeDocSha = refreshed1680 ? DOC_SHA_1680 : refreshed1687 ? DOC_SHA_1687 : DOC_SHA_1401;
           const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${routeDocSha}/role/game-strategy.md#L${startLine}-L${endLine}`;
           if (civ.civ === 'Spanish') {
             expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
@@ -120,13 +127,14 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
         for (const r of civ.routes) expect(r.source?.content ?? '', `${civ.civ}/${r.id}`).not.toContain(DOC_SHA_1401);
       }
     }
-    expect(targetRouteCount).toBe(16);
+    expect(targetRouteCount).toBe(17);
 
     // 五国路线顺序与 status/playtest 门禁
     expect(byCiv('Muisca').routes.map(({ id, status, playtest }) => [id, status, playtest])).toEqual([
       ['muisca-temple-guard-slinger', 'approved', 'unreported'],
       ['muisca-arbalester-temple-champi', 'approved', 'pending'],
       ['muisca-arbalester-skirmisher', 'approved', 'pending'],
+      ['muisca-champi-barracks', 'approved', 'reported'],
     ]);
     expect(byCiv('Spanish').routes.map(({ id, status, playtest }) => [id, status, playtest])).toEqual([
       ['conquistador-hussar', 'approved', 'unreported'],
@@ -186,6 +194,22 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
       }
     }
 
+    const muiChampi = route('Muisca', 'muisca-champi-barracks');
+    expect([muiChampi.status, muiChampi.playtest, muiChampi.required.map(({ id }) => id)]).toEqual(['approved', 'reported', [2554]]);
+    expect(projectFormation(muiChampi, 'Muisca', DATA_PATCH, { core, trees }, mui.routes, mui.source).status).toBe('current');
+    {
+      const unitById = { ...core.unitById };
+      delete unitById[2554];
+      expect(projectFormation(muiChampi, 'Muisca', DATA_PATCH, { core: { ...core, unitById }, trees }, mui.routes, mui.source).status).toBe('unavailable');
+    }
+    {
+      const unitById = { ...core.unitById };
+      delete unitById[588];
+      const view = projectFormation(muiChampi, 'Muisca', DATA_PATCH, { core: { ...core, unitById }, trees }, mui.routes, mui.source);
+      expect(view.status).toBe('current');
+      if (view.status === 'current') expect(view.supplements.flatMap((s) => s.entities.map((e) => e.entity.id))).not.toContain(588);
+    }
+
     const bul = byCiv('Bulgarians');
     const bulStirrups = route('Bulgarians', 'bulgarians-stirrups-cav-hca-siege');
     expect(bulStirrups.composition).toBe('combined');
@@ -232,7 +256,7 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
     expect(sharedCounts).toEqual({ Teutons: 1, Franks: 2, Poles: 2, Mapuche: 5 });
   });
 
-  it('双边 FormationText 守卫自测通过，且六国全部 16 条路线文本与链接标签零拆词', () => {
+  it('双边 FormationText 守卫自测通过，且六国全部 17 条路线文本与链接标签零拆词', () => {
     const mustReject = [
       '0/2/4 圣物',
       '2 件',
@@ -308,6 +332,6 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
         }
       }
     }
-    expect(checkedRoutes).toBe(16);
+    expect(checkedRoutes).toBe(17);
   });
 });

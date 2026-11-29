@@ -19,7 +19,7 @@ describe('#1139 文明路线契约与投影', () => {
     );
     const originalContent = civFormationContent.filter(({ civ }) => originalCivs.has(civ));
     expect(originalContent).toHaveLength(28);
-    expect(originalContent.flatMap(({ routes }) => routes)).toHaveLength(62);
+    expect(originalContent.flatMap(({ routes }) => routes)).toHaveLength(63);
     expect(originalContent.slice(0, 2).map(({ civ, routes }) => [civ, routes.length])).toEqual([
       ['Spanish', 4],
       ['Georgians', 2],
@@ -48,7 +48,7 @@ describe('#1139 文明路线契约与投影', () => {
       Incas: 2,
       Mayans: 2,
       Mapuche: 2,
-      Muisca: 3,
+      Muisca: 4,
       Tupi: 2,
       Japanese: 2,
     });

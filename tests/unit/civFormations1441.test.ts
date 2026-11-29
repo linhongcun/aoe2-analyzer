@@ -52,11 +52,11 @@ const TARGET_ROUTE_1680: Record<string, string> = {
 const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
 
 describe('Issue 1441 骑兵与机动五国推荐阵容契约、结构投影、去重与文案守卫', () => {
-  it('全站 56 国 114 路契约通过，仅五国钉 DOC_SHA_1441，原有 37 国零引用且去重计数不变量守恒', async () => {
+  it('全站 56 国 115 路契约通过，仅五国钉 DOC_SHA_1441，原有 37 国零引用且去重计数不变量守恒', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
 
     const EXPECTED_RANGES: Record<(typeof TARGET_CIVS)[number], readonly [number, number]> = {
       Berbers: [1996, 2034],

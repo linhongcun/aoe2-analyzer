@@ -50,11 +50,11 @@ const TARGET_ROUTE_1680: Record<string, string> = {
 const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
 
 describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影、去重与文案守卫', () => {
-  it('全站 56 国 114 路契约通过，仅四国钉 DOC_SHA_1442，原有 42 国零引用且去重计数不变量守恒', async () => {
+  it('全站 56 国 115 路契约通过，仅四国钉 DOC_SHA_1442，原有 42 国零引用且去重计数不变量守恒', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
 
     const SUPERSEDED_BY_LATER = new Map<string, { sha: string; range: readonly [number, number] }>([
       ['Bengalis', { sha: 'e412963b899215f267ae77b2900585419db658c2', range: [2210, 2248] }],
