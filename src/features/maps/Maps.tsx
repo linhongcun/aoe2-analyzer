@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
-import { hasMapTactics } from '../../data/mapTacticsIndex';
+import { getMapTacticsCount, hasMapTactics } from '../../data/mapTacticsIndex';
 import { CivIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs } from '../../shared/ui/layout';
@@ -26,6 +26,9 @@ const GROUPS: Record<string, string> = {
 };
 const KNOWN_IDS = catalog.maps.map((map) => map.id);
 const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
+// 桌面顶栏实测 64px（<=900px 为 61px），统一取 80px 基准（含 16px/19px 净距），与 maps.css 对齐
+const STICKY_TOP_OFFSET = 80;
+const TACTICS_ANCHOR_ID = 'map-tactics';
 
 export default function Maps() {
   const [params, setParams] = useSearchParams();
@@ -46,8 +49,9 @@ export default function Maps() {
   const missing = selection.kind === 'missing';
   const guide = selected ? mapGuides[selected.id] : undefined;
   const hasTactics = selected ? hasMapTactics(selected.id) : false;
+  const tacticsCount = selected ? getMapTacticsCount(selected.id) : 0;
   const showDetail = raw != null && listHold !== raw;
-  // Issue 1571：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把右侧详情弹回顶部
+  // Issue 1571 / 1633：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把整页/详情弹回顶部
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
   const skipScrollResetRef = useRef(false);
 
@@ -67,7 +71,10 @@ export default function Maps() {
     const skipScroll = skipScrollResetRef.current && !mapChanged && !focusDetail.current;
     skipScrollResetRef.current = false;
     if (!skipScroll && (mapChanged || focusDetail.current)) {
-      detailPaneRef.current?.scrollTo(0, 0);
+      const rect = detailPaneRef.current?.getBoundingClientRect();
+      if (rect && rect.top < STICKY_TOP_OFFSET) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - STICKY_TOP_OFFSET), behavior: 'auto' });
+      }
     }
     if (!focusDetail.current) return;
     focusDetail.current = false;
@@ -100,6 +107,14 @@ export default function Maps() {
     setGroup(nextGroup);
   };
   const clearFilters = () => retarget('', 'all');
+  const jumpToTactics = () => {
+    const target = document.getElementById(TACTICS_ANCHOR_ID);
+    if (!target) return;
+    const reducedMotion =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  };
 
   return (
     <section className={`pane map-guide${showDetail ? ' is-detail' : ' is-list'}`}>
@@ -207,11 +222,21 @@ export default function Maps() {
             )}
             {selected && (
               <article id="map-details" ref={detailRef} aria-label={mapName(selected)} tabIndex={-1} data-map-id={selected.id}>
-                <h3 className="map-detail-title">
-                  {selected.name} <span className="map-english">{selected.en}</span>
-                  <span className="map-tag">{GROUPS[selected.group] ?? GROUPS.other}</span>
-                  {guide && <span className="map-tag map-tag-guide">指南</span>}
-                </h3>
+                <div className="map-detail-head">
+                  <h3 className="map-detail-title">
+                    {selected.name} <span className="map-english">{selected.en}</span>
+                    <span className="map-tag">{GROUPS[selected.group] ?? GROUPS.other}</span>
+                    {guide && <span className="map-tag map-tag-guide">指南</span>}
+                  </h3>
+                  {hasTactics && (
+                    <button type="button" className="map-detail-jump" onClick={jumpToTactics}>
+                      <span>
+                        直达战术库（<span className="num nw">{tacticsCount} 条</span>）
+                      </span>
+                      <Icon name="arrow-down" />
+                    </button>
+                  )}
+                </div>
                 <div className="map-overview">
                   <figure>
                     <img
@@ -280,7 +305,6 @@ export default function Maps() {
                 {hasTactics && (
                   <MapTacticsLoader
                     mapId={selected.id}
-                    detailPaneRef={detailPaneRef}
                     onBeforeSyncMapParam={() => {
                       skipScrollResetRef.current = true;
                     }}

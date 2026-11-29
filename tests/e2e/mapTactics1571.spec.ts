@@ -11,6 +11,33 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+async function readJumpLanding(page: Page) {
+  return page.evaluate(() => {
+    const topbar = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const target = document.getElementById('map-tactics')?.getBoundingClientRect().top ?? -9999;
+    return { scrollY: window.scrollY, topbarBottom: topbar, rectTop: target };
+  });
+}
+
+async function expectJumpLanded(page: Page, maxTop = 120) {
+  await expect
+    .poll(async () => {
+      const m = await readJumpLanding(page);
+      return m.scrollY > 200 && m.rectTop >= m.topbarBottom + 8 && m.rectTop <= maxTop;
+    })
+    .toBe(true);
+}
+
+async function expectDetailAligned(page: Page) {
+  const land = await page.evaluate(() => ({
+    topbar: document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0,
+    detailTop: document.querySelector('.map-detail-pane')!.getBoundingClientRect().top,
+  }));
+  expect(land.detailTop).toBeGreaterThanOrEqual(land.topbar);
+  expect(land.detailTop).toBeLessThanOrEqual(96);
+  await expect(page.locator('.map-detail-title')).toBeInViewport();
+}
+
 async function assertLayoutHealth(page: Page, selector: string, checkAxe = false) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -83,18 +110,15 @@ test('Issue 1571 隐式 arena 挂载零写参且首次筛选不弹回顶部', as
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   expect(page.url()).not.toMatch(/[?&]map=/);
 
-  const pane = page.locator('.map-detail-pane');
-  await pane.evaluate((el) => {
-    el.scrollTop = 460;
-  });
-  const beforeScroll = await pane.evaluate((el) => el.scrollTop);
-  expect(beforeScroll).toBeGreaterThan(200);
+  await page.evaluate(() => window.scrollTo(0, 620));
+  const beforeScroll = await page.evaluate(() => window.scrollY);
+  expect(beforeScroll).toBeGreaterThanOrEqual(500);
 
   await page.getByRole('group', { name: '战术层级' }).getByRole('button', { name: '奇招技巧', exact: true }).click();
   await expect(page).toHaveURL(/map=arena/);
   await expect(page).toHaveURL(/tier=trick/);
-  const afterScroll = await pane.evaluate((el) => el.scrollTop);
-  expect(afterScroll).toBeGreaterThan(200);
+  const afterScroll = await page.evaluate(() => window.scrollY);
+  expect(afterScroll).toBeGreaterThanOrEqual(beforeScroll - 80);
   expect(errors).toEqual([]);
 });
 
@@ -155,19 +179,15 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
   await fwImp.getByRole('button', { name: /展开详情/ }).click();
   await expect(fwImp).toContainText('无火枪手');
 
-  // 文明弹层在桌面局滚触发器滚出可视区时自动关闭
+  // 文明弹层在桌面整页滚动触发器离屏时自动关闭
   await page.getByTestId('map-tactics-civ-trigger').click();
   const civDialog = page.getByRole('dialog', { name: '按文明反查' });
   await expect(civDialog).toBeVisible();
-  await page.locator('.map-detail-pane').evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(civDialog).toBeHidden();
 
   // 选立陶宛 + 针对或提防，刷新保留，切图清参
-  await page.locator('.map-detail-pane').evaluate((el) => {
-    el.scrollTop = 420;
-  });
+  await page.getByTestId('map-tactics-civ-trigger').scrollIntoViewIfNeeded();
   await page.getByTestId('map-tactics-civ-trigger').click();
   const civDialog2 = page.getByRole('dialog', { name: '按文明反查' });
   await civDialog2.getByRole('combobox').fill('Lithuanians');
@@ -229,17 +249,32 @@ test('Issue 1571 受控请求闸门：骨架态与 HTTP 500 失败降级重试�
   await expect(page.locator('#map-details').getByRole('heading', { level: 4, name: '入门示例文明' })).toBeVisible();
   await expect(page.getByTestId('map-positions')).toContainText('路位推荐暂缺');
 
+  // Issue 1633：骨架加载态下点击直达按钮，URL 不被篡改、聚焦 #map-tactics 且真实滚至顶栏下方 80px 附近
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const jumpBtn = page.getByRole('button', { name: '直达战术库（7 条）', exact: true });
+  await jumpBtn.click();
+  expect(page.url()).toMatch(/#\/maps\?map=arena$/);
+  await expect(page.locator('#map-tactics')).toBeFocused();
+  await expectJumpLanded(page, 120);
+
   mode = 'pass';
   releaseHeld!();
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
 
-  // 重新打开并模拟失败 -> 重试恢复
+  // 重新打开并模拟失败 -> 失败态直达跳转（兼容页底 clamp）-> 重试恢复
   mode = 'fail';
   await page.reload();
   await expect(page.getByTestId('map-tactics-error')).toBeVisible();
   await expect(page.getByTestId('map-tactics-error')).toContainText('竞技场战术库加载失败');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await jumpBtn.click();
+  expect(page.url()).toMatch(/#\/maps\?map=arena$/);
+  await expect(page.locator('#map-tactics')).toBeFocused();
+  await expectJumpLanded(page, 260);
+  const retryBtn = page.getByRole('button', { name: '重新加载战术库', exact: true });
+  await expect(retryBtn).toBeInViewport();
   mode = 'pass';
-  await page.getByRole('button', { name: '重新加载战术库', exact: true }).click();
+  await retryBtn.click();
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   expect(errors.filter((e) => !/500|Failed to load resource/i.test(e))).toEqual([]);
 });
@@ -280,6 +315,171 @@ test('Issue 1571 三宽双主题（1280 / 768 / 390 / 360）、移动底部抽�
       await expect(dialog).toHaveAttribute('data-placement', 'sheet');
       await dialog.getByRole('button', { name: '关闭', exact: true }).click();
     }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('Issue 1633 桌面自然流、左侧粘性目录、短图收底与条件式切图回顶', async ({ page }) => {
+  const errors = watchErrors(page);
+  const viewports = [
+    { width: 1440, height: 900, checkShortHeight: true },
+    { width: 1280, height: 800, checkShortHeight: true },
+    { width: 900, height: 720, checkShortHeight: false },
+  ] as const;
+
+  for (const vp of viewports) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto('./#/maps?map=arena');
+    await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
+
+    const styles = await page.evaluate(() => {
+      const listEl = document.querySelector<HTMLElement>('.map-list-pane')!;
+      const list = getComputedStyle(listEl);
+      return {
+        wsAlign: getComputedStyle(document.querySelector('.map-workspace')!).alignItems,
+        detailOverflowY: getComputedStyle(document.querySelector('.map-detail-pane')!).overflowY,
+        listPos: list.position,
+        listTop: list.top,
+        listOverscrollY: list.overscrollBehaviorY,
+        listScrollable: listEl.scrollHeight > listEl.clientHeight,
+      };
+    });
+    expect(styles).toMatchObject({ wsAlign: 'start', listPos: 'sticky', listTop: '80px', listOverscrollY: 'contain', listScrollable: true });
+    expect(['auto', 'scroll']).not.toContain(styles.detailOverflowY);
+
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const stickyTop = await page.locator('.map-list-pane').evaluate((el) => el.getBoundingClientRect().top);
+    expect(stickyTop).toBeGreaterThanOrEqual(78);
+    expect(stickyTop).toBeLessThanOrEqual(82);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const bottomGap = await page.evaluate(
+      () => document.querySelector('.map-sd3')!.getBoundingClientRect().top - document.querySelector('.map-list-pane')!.getBoundingClientRect().bottom,
+    );
+    expect(bottomGap).toBeGreaterThanOrEqual(-1);
+
+    // 微滚态切至索引 2 无指南短图「黑森林」不跳顶（按钮已在主视口内，避免触发自动滚窗）
+    await page.evaluate(() => window.scrollTo(0, 40));
+    expect(await page.locator('.map-detail-pane').evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(80);
+    const bfBtn = page.getByRole('button', { name: '黑森林 Black Forest', exact: true });
+    const bfBox = (await bfBtn.boundingBox())!;
+    expect(bfBox.y).toBeGreaterThanOrEqual(80);
+    expect(bfBox.y + bfBox.height).toBeLessThanOrEqual(vp.height);
+    await bfBtn.click();
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'black-forest');
+    const afterMicro = await page.evaluate(() => window.scrollY);
+    expect(afterMicro).toBeGreaterThanOrEqual(35);
+    expect(afterMicro).toBeLessThanOrEqual(45);
+    await expect(page.locator('.map-detail-jump')).toHaveCount(0);
+
+    if (vp.checkShortHeight) {
+      const h = await page.evaluate(() => ({
+        detail: document.querySelector('.map-detail-pane')!.getBoundingClientRect().height,
+        list: document.querySelector('.map-list-pane')!.getBoundingClientRect().height,
+      }));
+      expect(h.detail).toBeLessThan(h.list);
+    } else {
+      const narrow = await page.evaluate(() => ({
+        wsAlign: getComputedStyle(document.querySelector('.map-workspace')!).alignItems,
+        detailOverflowY: getComputedStyle(document.querySelector('.map-detail-pane')!).overflowY,
+      }));
+      expect(narrow).toEqual({ wsAlign: 'start', detailOverflowY: 'visible' });
+    }
+
+    // 切回竞技场后深滚切图 -> 详情顶对齐 80px 且标题在视口内
+    await page.getByRole('button', { name: '竞技场 Arena', exact: true }).click();
+    await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 1000));
+    await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+    await expectDetailAligned(page);
+  }
+
+  // 1280 专项补充：wolf-hill 短图自然收底、筛选不改静态总条数 7 条、深滚键盘 Enter 切图回顶
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/maps?map=wolf-hill');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'wolf-hill');
+  await expect(page.locator('.map-detail-jump')).toHaveCount(0);
+  const wolfH = await page.evaluate(() => ({
+    detail: document.querySelector('.map-detail-pane')!.getBoundingClientRect().height,
+    list: document.querySelector('.map-list-pane')!.getBoundingClientRect().height,
+  }));
+  expect(wolfH.detail).toBeLessThan(wolfH.list);
+
+  await page.goto('./#/maps?map=arena');
+  await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
+  await page.getByRole('group', { name: '战术层级' }).getByRole('button', { name: '奇招技巧', exact: true }).click();
+  await expect(page.locator('.map-detail-jump')).toHaveText('直达战术库（7 条）');
+  await page.goto('./#/maps?map=arena');
+  await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'black-forest');
+  await expectDetailAligned(page);
+  expect(errors).toEqual([]);
+});
+
+test('Issue 1633 双端首屏直达按钮、无障碍落点、reduced-motion、0 溢出与按钮区 Axe 0 违规', async ({ page }) => {
+  const errors = watchErrors(page);
+  for (const [width, height] of [
+    [1280, 800],
+    [900, 720],
+    [390, 844],
+    [360, 760],
+  ] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('./#/maps?map=arena');
+      await page.evaluate((t) => {
+        localStorage.setItem('aoe2-theme', t);
+        document.documentElement.dataset.theme = t;
+        window.scrollTo(0, 0);
+      }, theme);
+      await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
+
+      const check = await page.evaluate(() => {
+        const btn = document.querySelector<HTMLButtonElement>('.map-detail-jump');
+        const num = btn?.querySelector<HTMLElement>('.num.nw');
+        const tops = num ? [...num.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.top) : [];
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          inHead: Boolean(btn?.closest('.map-detail-head')),
+          inH3: Boolean(btn?.closest('h3')),
+          height: btn?.getBoundingClientRect().height ?? 0,
+          text: btn?.textContent?.trim() ?? '',
+          wrapped: tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 6,
+        };
+      });
+      expect(check.overflow).toBeLessThanOrEqual(0);
+      expect(check).toMatchObject({ inHead: true, inH3: false, text: '直达战术库（7 条）', wrapped: false });
+      expect(check.height).toBeGreaterThanOrEqual(43.5);
+
+      const axe = await new AxeBuilder({ page }).include('.map-detail-jump').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations).toEqual([]);
+
+      await page.locator('.map-detail-jump').click();
+      expect(page.url()).toMatch(/#\/maps\?map=arena$/);
+      await expect(page.locator('#map-tactics')).toBeFocused();
+      await expectJumpLanded(page, 120);
+    }
+  }
+
+  // 1280 显式验证 prefers-reduced-motion: reduce 键盘 Enter 瞬时到位与 :focus-visible
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('.map-detail-jump').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#map-tactics')).toBeFocused();
+    const rm = await readJumpLanding(page);
+    expect(rm.scrollY).toBeGreaterThan(200);
+    expect(rm.rectTop).toBeGreaterThanOrEqual(rm.topbarBottom + 8);
+    expect(rm.rectTop).toBeLessThanOrEqual(120);
+    expect(await page.locator('#map-tactics').evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
   expect(errors).toEqual([]);
 });

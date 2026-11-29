@@ -1,9 +1,9 @@
 /**
  * Issue 1571：地图战术库多维筛选栏。
- * 内置 56 国可搜索文明选择器（Portal + 移动端底部抽屉 + 桌面详情区局滚越界自动关闭）、
+ * 内置 56 国可搜索文明选择器（Portal + 移动端底部抽屉 + 桌面整页滚动越界由 useFixedPopover 自动关闭）、
  * 攻防视角（未选文明时禁用后两项并给单行引导）、战术层级与时代窗口筛选。
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { civByEn, civs } from '../../../data';
 import { DLCS } from '../../../domain/dlc';
@@ -29,7 +29,6 @@ import { useFixedPopover } from '../../../shared/ui/useFixedPopover';
 export interface MapTacticsFiltersProps {
   filters: MapTacticsFilters;
   matchedCount: number;
-  detailPaneRef: RefObject<HTMLDivElement | null>;
   onChange: (next: MapTacticsFilters) => void;
   onReset: () => void;
 }
@@ -43,7 +42,7 @@ function visibleFocusables(container: HTMLElement | null): HTMLElement[] {
   );
 }
 
-export function MapTacticsFilters({ filters, matchedCount, detailPaneRef, onChange, onReset }: MapTacticsFiltersProps) {
+export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: MapTacticsFiltersProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -91,22 +90,6 @@ export function MapTacticsFilters({ filters, matchedCount, detailPaneRef, onChan
 
   const closeOffscreen = useCallback(() => close(false), [close]);
   const popover = useFixedPopover(open, triggerRef, panelRef, closeOffscreen);
-
-  // Issue 1571：桌面端监听 .map-detail-pane 内部滚动，触发器滚出面板可视区时自动关闭弹层
-  useEffect(() => {
-    if (!open || popover.mobile) return;
-    const pane = detailPaneRef.current;
-    if (!pane) return;
-    const onPaneScroll = () => {
-      const trigger = triggerRef.current;
-      if (!trigger) return;
-      const tRect = trigger.getBoundingClientRect();
-      const pRect = pane.getBoundingClientRect();
-      if (tRect.bottom <= pRect.top || tRect.top >= pRect.bottom) close(false);
-    };
-    pane.addEventListener('scroll', onPaneScroll, { passive: true });
-    return () => pane.removeEventListener('scroll', onPaneScroll);
-  }, [open, popover.mobile, detailPaneRef, close]);
 
   useEffect(() => {
     if (!open) return;
