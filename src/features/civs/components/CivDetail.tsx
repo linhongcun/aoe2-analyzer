@@ -377,7 +377,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             onChange={(nextEn) => {
               if (!nextEn || nextEn === c.en) return;
               const preserved = new URLSearchParams();
-              if (listReturn.kind === 'filtered' || listReturn.kind === 'pending') {
+              if (listReturn.kind === 'filtered' || listReturn.kind === 'globe' || listReturn.kind === 'globe-filtered' || listReturn.kind === 'pending') {
                 const rawList = params.get('civList');
                 if (rawList) preserved.set('civList', rawList);
               }
@@ -393,10 +393,16 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           {listReturn.kind !== 'pending' && (
             <Link
               className="civ-list-link"
-              to={listReturn.kind === 'filtered' ? listReturn.to : '/civs'}
+              to={listReturn.kind === 'filtered' || listReturn.kind === 'globe' || listReturn.kind === 'globe-filtered' ? listReturn.to : '/civs'}
               aria-describedby={listReturn.kind === 'invalid' ? 'civ-list-return-note' : undefined}
             >
-              {listReturn.kind === 'filtered' ? '返回筛选结果' : '文明列表'}
+              {listReturn.kind === 'globe'
+                ? '返回地球视图'
+                : listReturn.kind === 'globe-filtered'
+                  ? '返回地球筛选结果'
+                  : listReturn.kind === 'filtered'
+                    ? '返回筛选结果'
+                    : '文明列表'}
             </Link>
           )}
           {listReturn.kind === 'invalid' && (

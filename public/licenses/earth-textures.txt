@@ -1,0 +1,40 @@
+3D Historical Globe Earth Textures — Public Domain Attribution & Processing Notes
+=================================================================================
+
+All 4 self-hosted 2048x1024 WebP textures in public/img/globe/ are derived
+exclusively from U.S. Government / Natural Earth Public Domain datasets and
+bundled locally with zero runtime external network requests:
+
+1. earth-day.webp (2048x1024, sRGB color map)
+   - Source: NASA Earth Observatory / Visible Earth — Blue Marble Next Generation
+     with Topography and Bathymetry (August 2004, summer cloud-free composite)
+   - Upstream mirror: Wikimedia Commons (Public Domain — PD-USGov-NASA)
+     https://upload.wikimedia.org/wikipedia/commons/5/56/Blue_Marble_Next_Generation_%2B_topography_%2B_bathymetry.jpg
+   - Processing: Lanczos downsampled to 2048x1024 and encoded to WebP via
+     scripts/build_globe_textures.py.
+
+2. earth-bump.webp (2048x1024, grayscale elevation bump map)
+   - Source: NASA Visible Earth — SRTM World Topography (srtm_ramp2.world.21600x10800)
+   - Upstream mirror: Wikimedia Commons (Public Domain — PD-USGov-NASA)
+     https://upload.wikimedia.org/wikipedia/commons/1/15/Srtm_ramp2.world.21600x10800.jpg
+   - Processing: Converted to 8-bit grayscale, Lanczos downsampled to 2048x1024,
+     and encoded to WebP.
+
+3. earth-specular.webp (2048x1024, grayscale ocean specular mask)
+   - Source: Natural Earth — 1:50m Ocean Polygons (ne_50m_ocean.zip, Public Domain)
+     https://naciscdn.org/naturalearth/50m/physical/ne_50m_ocean.zip
+   - Processing: Rasterized equirectangularly (ocean=255, land=0) with 2x
+     supersampling and subtle 0.8 px coastline anti-aliasing, encoded to WebP.
+
+4. earth-clouds.webp (2048x1024, grayscale cloud alpha map)
+   - Source: NASA Visible Earth — Blue Marble Land Ocean Ice Cloud (Reto Stockli /
+     NASA Goddard Space Flight Center, Public Domain — PD-USGov-NASA)
+   - Upstream mirror: Wikimedia Commons
+     https://upload.wikimedia.org/wikipedia/commons/6/6b/Land_ocean_ice_cloud_hires.jpg
+   - Processing: Aligned against cloud-free earth-day to extract low-saturation
+     cloud brightness delta with high-latitude ice suppression, encoded as an
+     8-bit grayscale WebP alphaMap.
+
+Notice: No NASA insignia, logo, or emblem is used anywhere in this project.
+This fan project is not endorsed, sponsored, or affiliated with NASA or
+Natural Earth.
