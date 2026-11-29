@@ -116,6 +116,23 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(economy.sections.map((s) => s.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
   });
 
+  it('团队子页归入团队分区且自动展开抽屉对局计划分组，不增减主导航与首页条目', () => {
+    const renderDrawer = (path: string) =>
+      renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
+    const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
+
+    for (const path of ['/team-fit', '/team-bonuses', '/team-plan', '/team-plan/']) {
+      expect(sectionOf(path)?.key, path).toBe('team-fit');
+    }
+    for (const path of ['/team-bonuses', '/team-plan']) {
+      const html = renderDrawer(path);
+      expect(openDetailsCount(html), path).toBe(1);
+      expect(html, path).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-planning"/);
+    }
+    expect(ALL.some((s) => s.key === 'team-bonuses' || s.key === 'team-plan')).toBe(false);
+    expect(HOME_GROUPS.flatMap((group) => group.sections).some((s) => s.key === 'team-bonuses' || s.key === 'team-plan')).toBe(false);
+  });
+
   it('规划中模块不进入首页与工具菜单', () => {
     const html = home();
     const entries = [...HOME_GROUPS, ...TOOL_GROUPS].flatMap((group) => group.sections);

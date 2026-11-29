@@ -51,7 +51,8 @@ test('全局搜索直达三个费用模式，保留对照方案的复制和校�
   await expect(page.getByRole('table').locator('caption').getByText('10 个', { exact: true })).toBeVisible();
 
   await count.fill('12');
-  await page.getByRole('button', { name: '应用数量' }).click();
+  await expect(page).toHaveURL(/n=12/);
+  await expect(page.getByRole('table').locator('caption').getByText('12 个', { exact: true })).toBeVisible();
   const modified = new URL(page.url());
   await page.reload();
   await expect(count).toHaveValue('12');

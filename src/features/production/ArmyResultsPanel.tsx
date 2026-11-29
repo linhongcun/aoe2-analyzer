@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { hasDecimalCost, type evaluateArmyCost } from '../../domain/armyCost';
 import type { ArmyCostConfig } from '../../domain/armyCostConfig';
 import { RES_ZH } from '../../domain/ratings';
@@ -24,12 +23,10 @@ function ResourceGrid({ cost, primary = false }: { cost: Cost; primary?: boolean
 export function ArmyResultsPanel({
   config,
   result,
-  resultRef,
   onRemoveResearch,
 }: {
   config: ArmyCostConfig;
   result: ReturnType<typeof evaluateArmyCost> | null;
-  resultRef: RefObject<HTMLHeadingElement>;
   onRemoveResearch: (key: string) => void;
 }) {
   const decimalCount = result?.ledger.filter((e) => e.status === 'planned' && hasDecimalCost(e.cost)).length ?? 0;
@@ -40,7 +37,7 @@ export function ArmyResultsPanel({
     <div className="army-results">
       <section className="army-card">
         <div className="army-section-heading army-result-heading">
-          <h2 ref={resultRef} tabIndex={-1}>
+          <h2 id="army-result-title" className="calc-dock-target" tabIndex={-1}>
             {result?.partial ? '已核实项目小计' : '本期新增费用合计'}
           </h2>
           {estimatedCount > 0 && (

@@ -2,7 +2,7 @@ import type { evaluateTrainTotal, TrainTotalConfig, TrainTotalTechChoice } from 
 import { RES_ZH } from '../../domain/ratings';
 import type { Tech } from '../../domain/types';
 import { CostView, RK, StatIcon, TechIcon, UnitIcon } from '../../shared/ui/art';
-import { pendingTrainQuantity, TRAIN_TOTAL_PENDING, type TrainTotalSummary } from './trainTotalCopy';
+import { pendingTrainQuantity, TRAIN_TOTAL_EMPTY_SCOPE, TRAIN_TOTAL_PENDING, type TrainTotalSummary } from './trainTotalCopy';
 
 const RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 const amount = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
@@ -82,9 +82,10 @@ export function TrainTotalResult({
         </div>
       )}
       {summary.empty && (
-        <p className="train-total-empty" data-testid="train-total-empty">
-          {summary.empty}
-        </p>
+        <div className="train-total-empty">
+          <span data-testid="train-total-empty">{summary.empty}</span>
+          <span className="train-total-empty-scope">{TRAIN_TOTAL_EMPTY_SCOPE}</span>
+        </div>
       )}
       {summary.none && (
         <p className="train-total-empty" data-testid="train-total-none">

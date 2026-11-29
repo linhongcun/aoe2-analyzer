@@ -8,11 +8,13 @@
 .train-total-page .num {
   font-variant-numeric: tabular-nums;
 }
-.train-total-page nav.crumbs a {
-  box-sizing: border-box;
-  min-width: 44px;
-  min-height: 44px;
-  justify-content: center;
+@media (max-width: 600px) {
+  .train-total-page nav.crumbs a {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
 }
 .train-total-page header.tool-head .tool-head-actions .calc-dock .btn,
 .train-total-page header.tool-head .tool-head-actions .calc-dock-jump {
@@ -146,9 +148,13 @@
   font-size: var(--fs-h3);
 }
 .train-total-rows .note,
+.train-total-rows .prod-example-guide,
 .train-total-row-list,
 .train-total-unlocks {
   grid-column: 1 / -1;
+}
+.train-total-rows .prod-example-guide {
+  margin: 0;
 }
 .train-total-add {
   grid-column: 2;
@@ -249,6 +255,15 @@
   padding: var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
+}
+.train-total-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.train-total-empty-scope {
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
 }
 .train-total-alert {
   display: grid;

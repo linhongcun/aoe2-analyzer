@@ -622,7 +622,7 @@ export const PAGES: readonly PageDef[] = [
     searchPy: { py: 'tuandui', pyi: 'td' },
     icon: 'users',
     desc: '文明搭配、团队加成汇总，以及手填团战分工的分享和打印',
-    match: /^\/team-fit$/,
+    match: /^\/team-(?:fit|bonuses|plan)\/?$/,
     searchAliases: ['文明搭配', '团队加成', '团战分工', '队伍加成', '队伍加成来源', '团战计划', '队伍分工', 'team fit', 'team bonuses', 'team plan'],
     component: 'TeamFit',
     metaTitle: '团队',

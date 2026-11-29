@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGES: { path: string; title: string; top: 'crumbs' | 'team' }[] = [
+const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/construction', title: '多人施工', top: 'crumbs' },
   { path: '/market', title: '市场买卖预算', top: 'crumbs' },
   { path: '/game-clock', title: '游戏与现实时间换算', top: 'crumbs' },
-  { path: '/team-bonuses', title: '团队加成一屏汇总', top: 'team' },
+  { path: '/team-bonuses', title: '团队加成一屏汇总', top: 'crumbs' },
   { path: '/eco-payoff', title: '经济科技收益', top: 'crumbs' },
   { path: '/trade-income', title: '商路供给规划', top: 'crumbs' },
   { path: '/relic-income', title: '圣物收益', top: 'crumbs' },
@@ -12,8 +12,8 @@ const PAGES: { path: string; title: string; top: 'crumbs' | 'team' }[] = [
   { path: '/matchup/scouting', title: '侦察情报辨析卡', top: 'crumbs' },
   { path: '/matchup/mixed-army', title: '混兵情境卡', top: 'crumbs' },
   { path: '/matchup/castle-defense', title: '城堡前置应对', top: 'crumbs' },
-  { path: '/team-fit', title: '文明搭配', top: 'team' },
-  { path: '/team-plan', title: '团战分工计划', top: 'team' },
+  { path: '/team-fit', title: '文明搭配', top: 'crumbs' },
+  { path: '/team-plan', title: '团战分工计划', top: 'crumbs' },
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
   { path: '/game-guide', title: '一局与观赛入门', top: 'crumbs' },

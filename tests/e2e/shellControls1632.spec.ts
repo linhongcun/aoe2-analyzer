@@ -38,6 +38,9 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
     '/hotkeys',
     '/match-review',
     '/trade-income',
+    '/team-fit',
+    '/team-bonuses',
+    '/team-plan',
   ];
 
   for (const theme of ['light', 'dark'] as const) {
@@ -89,7 +92,7 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
   expect(narrowDesktop.overlap).toBe(false);
   expect(narrowDesktop.overflow).toBeLessThanOrEqual(0);
 
-  for (const route of ['/start', '/about-data', '/team-fit']) {
+  for (const route of ['/start', '/about-data']) {
     await openAt(page, route, desktop, 'light');
     await expect(page.locator('.fbbar'), route).toHaveCount(0);
     await expect(page.locator('main .crumbs-row'), route).toHaveCount(0);
@@ -199,7 +202,7 @@ test('全站按钮与 4 组非 btn 图标间距统一且特例与打印隐藏无
     expect(await siegeCopy.evaluate((el) => getComputedStyle(el).gap)).toBe('4px');
 
     await openAt(page, '/production?mode=army-cost&civ=Franks&age=3', viewport, 'light');
-    const armyCopy = page.locator('.army-actions .btn').first();
+    const armyCopy = page.locator('header.tool-head .tool-head-actions .btn').first();
     await expect(armyCopy).toBeVisible();
     const armyStyle = await armyCopy.evaluate((el) => {
       const s = getComputedStyle(el);

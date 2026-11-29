@@ -227,7 +227,7 @@ for (const width of [360, 375, 390, 1280])
         .evaluateAll((elements) =>
           elements
             .filter((e) => {
-              if (e.closest('.tool-head-actions, nav.crumbs')) return false;
+              if (e.closest('.tool-head-actions') || (window.innerWidth > 600 && e.closest('.crumbs-row, nav.crumbs'))) return false;
               const r = e.getBoundingClientRect();
               return r.width > 0 && r.height > 0 && (r.width < 43.5 || r.height < 43.5);
             })

@@ -358,3 +358,10 @@
     font-size: var(--fs-h2);
   }
 }
+@media (min-width: 601px) {
+  .team-fit-page nav.crumbs a {
+    min-width: auto;
+    min-height: auto;
+    justify-content: flex-start;
+  }
+}
