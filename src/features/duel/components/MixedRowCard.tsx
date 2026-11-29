@@ -4,7 +4,6 @@ import { civByEn, type Core } from '../../../data';
 import { fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
-import { AGE_ZH } from '../../../domain/ratings';
 import { civBonusNotes } from '../../../domain/simulator';
 import { batchesForQty, unitTrainCount } from '../../../domain/trainBatch';
 import type { Unit } from '../../../domain/types';
@@ -12,7 +11,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { PairHintLine } from '../../../shared/ui/PairTrainingHint';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
 import { NumWrappedText } from '../../../shared/ui/widgets';
-import type { MixedRowView } from '../logic/mixedDuel';
+import { formatMixedIdentitySubtitle, type MixedRowView } from '../logic/mixedDuel';
 import { DuelFormToggle } from './DuelFormToggle';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
 
@@ -149,7 +148,7 @@ export function MixedRowCard({
         </PairHintLine>
       )}
       <p id={`${prefix}-identity-${index}`} className="note mix-identity">
-        {u ? `${u.en} · 具体 ID ${u.id} · ${AGE_ZH[age] ?? '时代待修正'}` : `单位 ID：${row.uid || '未选择'}`} · {civByEn(input.civ)?.zh ?? input.civ}
+        {formatMixedIdentitySubtitle(u, row.uid, formatUnitLabel, age, input.civ)}
       </p>
       {unitErrorNode}
       {qtyErrorNode}

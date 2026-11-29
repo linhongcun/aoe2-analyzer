@@ -1,0 +1,101 @@
+/* issue 1635：混编顶部单行折叠规则条样式。
+ * 所有选择器均严格限定在 #duel 下且不使用相邻组合符，以通过 duelCssOnly 范围校验。 */
+#duel .mix-info.mix-rules {
+  padding: 0;
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-link);
+  border-radius: var(--radius-md);
+  background: var(--color-link-soft);
+  color: var(--color-text);
+  overflow: hidden;
+}
+#duel .mix-rules > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+#duel .mix-rules > details > summary::-webkit-details-marker {
+  display: none;
+}
+#duel .mix-rules-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+#duel .mix-rules-ic {
+  flex: none;
+  color: var(--color-link);
+}
+#duel .mix-rules-title {
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  flex: none;
+}
+#duel .mix-rules-brief {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#duel .mix-rules-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+#duel .mix-rules-less {
+  display: none;
+}
+#duel .mix-rules > details[open] .mix-rules-more {
+  display: none;
+}
+#duel .mix-rules > details[open] .mix-rules-less {
+  display: inline;
+}
+#duel .mix-rules > details[open] .mix-rules-chevron {
+  transform: rotate(180deg);
+}
+#duel .mix-rules-body {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+#duel .mix-rules-body p {
+  margin: 0 0 var(--space-2);
+}
+#duel .mix-rules-body ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+#duel .mix-rules-body li {
+  margin-bottom: var(--space-2);
+}
+#duel .mix-rules-body li:last-child {
+  margin-bottom: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #duel .mix-rules-chevron {
+    transition: transform 0.15s ease;
+  }
+}
+@media (max-width: 780px) {
+  #duel .mix-rules-brief {
+    display: none;
+  }
+}

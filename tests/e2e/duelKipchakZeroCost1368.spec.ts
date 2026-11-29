@@ -166,9 +166,10 @@ test('#1368 选择器无 1260 且同名带后缀（混编近卫军/长矛兵/钦
   const q = new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data: CURRENT_DATA, ma, mb });
   await page.goto(`./#/duel?${q.toString()}`);
 
-  // 混编 B 方按钮显示「近卫军（兵营）」，下方具体 ID 小字保持不变
+  // 混编 B 方按钮显示「近卫军（兵营）」，下方身份副标去内部 ID 并保留建筑消歧
   await expect(page.locator('#mix-b-unit-0')).toContainText('近卫军（兵营）');
-  await expect(page.locator('#mix-b-identity-0')).toContainText('具体 ID 759');
+  await expect(page.locator('#mix-b-identity-0')).toHaveText('Huskarl · 兵营 · 帝王时代 · 哥特');
+  await expect(page.locator('#mix-b-identity-0')).not.toContainText('ID');
 
   await page.locator('#mix-b-unit-0').click();
   const mixBDialog = page.getByRole('dialog', { name: 'B 方第 1 行单位', exact: true });

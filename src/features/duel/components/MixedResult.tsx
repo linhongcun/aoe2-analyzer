@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type RefObject } from 'react';
+import { Fragment, useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
 import { clampBonusDamageResistance, evaluateBonusDamageReduction, evaluateIgnoreArmor, formatBdrSigned } from '../../../domain/damageCore';
 import { damageByClass, fighterUsesAssumeHit } from '../../../domain/duel';
@@ -21,6 +21,7 @@ import { BattleReplay } from './BattleReplay';
 import { CONTACT_BOUNDARY, MixedContact, STOP_LABELS } from './ContactSummary';
 import { DisengagedNotice } from './KiteSummaryCard';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
+import '../mixed-rules.css';
 
 function selectedTechsOf(side: Resolved): Tech[] {
   const seen = new Set<number>();
@@ -43,33 +44,42 @@ function selectedTechsOf(side: Resolved): Tech[] {
 export function MixedRules() {
   return (
     <aside className="mix-info mix-rules" aria-label="混编规则">
-      <strong>
-        <Icon name="info" />
-        {MIXED_RULE_LABEL}
-      </strong>
-      <p>按行序受击，最前一行清空后由下一行顶上。前排近战能同时出手的人数受占位限制。后排远程进入射程后可以越过己方前排输出。</p>
       <details>
-        <summary>查看完整规则</summary>
-        <ul>
-          <li>
-            每方 <span className="num nw">1–3 行</span>，最多 <span className="num nw">{FIGHT_CAP} 个单位</span>。
-          </li>
-          <li>
-            前排按移速接近。进入射程后开始首击前摇，之后按攻击间隔出手。缺少目录前摇时按零处理。单兵低于最小射程时无法开火；多人数远程行按纵深排数判定，仅贴脸低于最小射程的前排停火，后排纵深仍可开火。
-          </li>
-          <li>后排近战等前排清空后才能接敌。先进入射程的一方可能有接敌前的齐射窗口。</li>
-          <li>同一时刻先快照双方存活攻击者，故该时刻被击杀的单位仍能完成本次攻击；之后不再出手。</li>
-          <li>同刻攻击按本方行顺序逐击结算。清空前排后，仅对还在射程内的下一行继续结算，按新目标计算每击伤害。单击超出的伤害丢弃。</li>
-          <li>
-            沿用本站伤害类别、护甲和常规远程命中率期望（目录准确度为 <span className="num nw">0%</span>{' '}
-            的特殊远程攻击按每击命中主目标估算），攻击方「无视护甲」时目标的近战、穿刺护甲不扣，目标「抵抗无视护甲」时照扣；占比只是单位数量占比，不是人口、资源或攻击权重。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按比例折减后再合计。同型满额多弹丸单位按单发保底{' '}
-            <span className="num nw">1</span> 伤害后再乘以每轮发数结算；含独立副弹丸、散射或溅射的多弹丸单位仍按单发主攻击估算。
-          </li>
-          <li>
-            达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或事件、攻击计算上限时停止。双方仍存活时显示存活数量，暂无胜者。
-          </li>
-          <li>{CONTACT_BOUNDARY}</li>
-        </ul>
+        <summary className="mix-rules-summary">
+          <span className="mix-rules-main">
+            <Icon name="info" className="ic mix-rules-ic" />
+            <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
+            <span className="mix-rules-brief">按行序受击、近战占位、远程越排输出</span>
+          </span>
+          <span className="mix-rules-toggle">
+            <span className="mix-rules-more">查看完整规则</span>
+            <span className="mix-rules-less">收起规则</span>
+            <Icon name="chevron-down" className="ic mix-rules-chevron" />
+          </span>
+        </summary>
+        <div className="mix-rules-body">
+          <p>按行序受击，最前一行清空后由下一行顶上。前排近战能同时出手的人数受占位限制。后排远程进入射程后可以越过己方前排输出。</p>
+          <ul>
+            <li>
+              每方 <span className="num nw">1–3 行</span>，最多 <span className="num nw">{FIGHT_CAP} 个单位</span>。
+            </li>
+            <li>
+              前排按移速接近。进入射程后开始首击前摇，之后按攻击间隔出手。缺少目录前摇时按零处理。单兵低于最小射程时无法开火；多人数远程行按纵深排数判定，仅贴脸低于最小射程的前排停火，后排纵深仍可开火。
+            </li>
+            <li>后排近战等前排清空后才能接敌。先进入射程的一方可能有接敌前的齐射窗口。</li>
+            <li>同一时刻先快照双方存活攻击者，故该时刻被击杀的单位仍能完成本次攻击；之后不再出手。</li>
+            <li>同刻攻击按本方行顺序逐击结算。清空前排后，仅对还在射程内的下一行继续结算，按新目标计算每击伤害。单击超出的伤害丢弃。</li>
+            <li>
+              沿用本站伤害类别、护甲和常规远程命中率期望（目录准确度为 <span className="num nw">0%</span>{' '}
+              的特殊远程攻击按每击命中主目标估算），攻击方「无视护甲」时目标的近战、穿刺护甲不扣，目标「抵抗无视护甲」时照扣；占比只是单位数量占比，不是人口、资源或攻击权重。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按比例折减后再合计。同型满额多弹丸单位按单发保底{' '}
+              <span className="num nw">1</span> 伤害后再乘以每轮发数结算；含独立副弹丸、散射或溅射的多弹丸单位仍按单发主攻击估算。
+            </li>
+            <li>
+              达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或事件、攻击计算上限时停止。双方仍存活时显示存活数量，暂无胜者。
+            </li>
+            <li>{CONTACT_BOUNDARY}</li>
+          </ul>
+        </div>
       </details>
     </aside>
   );
@@ -154,6 +164,8 @@ export function MixedResult({
   input,
   a,
   b,
+  formatUnitLabel,
+  resultElRef,
   headingRef,
   onEdit,
   onShare,
@@ -162,6 +174,8 @@ export function MixedResult({
   input: MixedDuelInput;
   a: MixedSideView;
   b: MixedSideView;
+  formatUnitLabel: (unit: Unit) => string;
+  resultElRef?: Ref<HTMLElement>;
   headingRef: RefObject<HTMLHeadingElement>;
   onEdit: () => void;
   onShare: () => void;
@@ -238,7 +252,7 @@ export function MixedResult({
   const ignoreArmorNote = buildMixedIgnoreArmorNote(a, b);
   const bdrGroups = buildMixedBdrGroups(a, b);
   return (
-    <section className="mix-result" data-testid="mixed-result" aria-labelledby="mix-result-title">
+    <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <div className="mix-result-head">
         <div>
           <p className="mix-eyebrow">混编结果 · {MIXED_RULE_LABEL}</p>
@@ -308,8 +322,8 @@ export function MixedResult({
       <DuelUnmodeledNotes mixed group entries={unmodeledEntries} vgSides={vgSides} />
       <MixedContact value={result.contact} status={result.status} a={lines(a, 'a')} b={lines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />
       <BattleReplay key={replayKey} model={replayModel} unitById={unitById} />
-      <ArmyResult side="a" value={result.a} view={a} input={input} />
-      <ArmyResult side="b" value={result.b} view={b} input={input} />
+      <ArmyResult side="a" value={result.a} view={a} input={input} formatUnitLabel={formatUnitLabel} />
+      <ArmyResult side="b" value={result.b} view={b} input={input} formatUnitLabel={formatUnitLabel} />
       <div className="bar mix-result-actions">
         <button type="button" onClick={onEdit}>
           <Icon name="arrow-left" />
@@ -360,18 +374,21 @@ export function MixedResult({
               )}
               <br />
               单位与数量：
-              {s.rows.map((r, i) => (
-                <span key={r.uid}>
-                  {i > 0 && '；'}
-                  {view.rows[i]?.unit?.zh}（<span className="num nw">ID {r.uid}</span>）<span className="num nw">× {r.qty}</span>
-                </span>
-              ))}
+              {s.rows.map((r, i) => {
+                const unit = view.rows[i]?.unit;
+                return (
+                  <span key={r.uid}>
+                    {i > 0 && '；'}
+                    {unit ? formatUnitLabel(unit) : ''} <span className="num nw">× {r.qty}</span>
+                  </span>
+                );
+              })}
             </p>
           );
         })}
         <p>人数与顺序见上表；生命合计按每个存活个体实际生命相加。展示值四舍五入不影响逐击计算。</p>
         <p>
-          规则：{MIXED_RULE_LABEL}（{input.rule}）。链接只保存配置，不回放历史战果；打开链接后须重新计算。
+          规则：{MIXED_RULE_LABEL}（{input.rule}）。链接只保存配置，不回放历史战果；当前数据版本打开将自动计算。
         </p>
         <p className="mix-pin">固定数据标识：{input.data}</p>
       </details>
@@ -379,7 +396,19 @@ export function MixedResult({
   );
 }
 
-function ArmyResult({ side, value, view, input }: { side: 'a' | 'b'; value: MixedArmyResult; view: MixedSideView; input: MixedDuelInput }) {
+function ArmyResult({
+  side,
+  value,
+  view,
+  input,
+  formatUnitLabel,
+}: {
+  side: 'a' | 'b';
+  value: MixedArmyResult;
+  view: MixedSideView;
+  input: MixedDuelInput;
+  formatUnitLabel: (unit: Unit) => string;
+}) {
   return (
     <section className="mix-army-result" aria-labelledby={`mix-${side}-result-title`}>
       <div className="mix-side-head">
@@ -402,33 +431,34 @@ function ArmyResult({ side, value, view, input }: { side: 'a' | 'b'; value: Mixe
           </tr>
         </thead>
         <tbody>
-          {value.rows.map((r, i) => (
-            <tr key={r.uid}>
-              <th scope="row">
-                <span className="mix-result-unit">
-                  {view.rows[i]?.unit && <UnitIcon u={view.rows[i]!.unit!} />}
-                  <span>
-                    {view.rows[i]?.unit?.zh}
-                    <small className="note">
-                      ID <span className="num nw">{r.uid}</span>
-                    </small>
+          {value.rows.map((r, i) => {
+            const unit = view.rows[i]?.unit;
+            return (
+              <tr key={r.uid}>
+                <th scope="row">
+                  <span className="mix-result-unit">
+                    {unit && <UnitIcon u={unit} />}
+                    <span>
+                      {unit ? formatUnitLabel(unit) : ''}
+                      {unit?.en && <small className="note">{unit.en}</small>}
+                    </span>
                   </span>
-                </span>
-              </th>
-              <td data-label="初始（个）" className="num nw">
-                {r.initial}
-              </td>
-              <td data-label="阵亡（个）" className="num nw">
-                {r.lost}
-              </td>
-              <td data-label="剩余（个）" className="num nw">
-                {r.alive}
-              </td>
-              <td data-label="剩余总生命" className="num nw">
-                {formatHp(r.hp)}
-              </td>
-            </tr>
-          ))}
+                </th>
+                <td data-label="初始（个）" className="num nw">
+                  {r.initial}
+                </td>
+                <td data-label="阵亡（个）" className="num nw">
+                  {r.lost}
+                </td>
+                <td data-label="剩余（个）" className="num nw">
+                  {r.alive}
+                </td>
+                <td data-label="剩余总生命" className="num nw">
+                  {formatHp(r.hp)}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
         <tfoot>
           <tr>

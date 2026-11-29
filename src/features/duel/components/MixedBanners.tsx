@@ -1,0 +1,133 @@
+/** issue 1635：混编模式顶部状态横幅（从 MixedDuel 抽离，零语义与 DOM 契约变化）。 */
+import type { RefObject } from 'react';
+import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
+import { MIXED_RULE_LABEL } from '../../../domain/mixedFight';
+import { Loading } from '../../../shared/ui/widgets';
+import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import type { MixedFieldError } from '../logic/mixedDuel';
+
+export type MixedNotice = { kind: 'status' | 'error'; text: string };
+
+export function MixedBanners({
+  legacy,
+  dataMismatch,
+  dataVersion,
+  input,
+  ready,
+  loadError,
+  notice,
+  protocolErrors,
+  viewError,
+  fields,
+  configErrorRef,
+  onUpgrade,
+  onResetBroken,
+  onConfirmDataVersion,
+  onRetry,
+  onFocusField,
+}: {
+  legacy: boolean;
+  dataMismatch: boolean;
+  dataVersion: string;
+  input: MixedDuelInput;
+  ready: boolean;
+  loadError: boolean;
+  notice: MixedNotice | null;
+  protocolErrors: readonly string[];
+  viewError: string;
+  fields: readonly MixedFieldError[];
+  configErrorRef: RefObject<HTMLElement>;
+  onUpgrade: () => void;
+  onResetBroken: () => void;
+  onConfirmDataVersion: () => void;
+  onRetry: () => void;
+  onFocusField: (id: string) => void;
+}) {
+  return (
+    <>
+      {legacy && (
+        <section className="mix-warning mix-upgrade" aria-labelledby="mix-upgrade-title">
+          <h2 id="mix-upgrade-title">旧混编规则已停用</h2>
+          <p>已保留双方文明、时代、科技和单位顺序。继续后将按「{MIXED_RULE_LABEL}」重新计算。</p>
+          {dataMismatch && (
+            <p>
+              这次也会使用当前游戏数据（<span className="num nw">DE {DATA_SOURCES.patch?.build ?? '未知'}</span>）。
+            </p>
+          )}
+          <button type="button" className="pri" disabled={!ready} onClick={onUpgrade}>
+            按新规则载入并计算
+          </button>
+        </section>
+      )}
+      {notice && (
+        <p role={notice.kind === 'error' ? 'alert' : 'status'} className={notice.kind === 'error' ? 'mix-error' : 'mix-info'}>
+          {notice.text}
+        </p>
+      )}
+      {!!protocolErrors.length && (
+        <section className="mix-error" role="alert" aria-label="链接失效">
+          <h2>混编链接失效，未回退为默认对决</h2>
+          <ul>
+            {protocolErrors.map((message, i) => (
+              <li key={i}>{message}</li>
+            ))}
+          </ul>
+          <details>
+            <summary>查看保留的原始链接</summary>
+            <textarea aria-label="原始混编链接" readOnly value={window.location.href} rows={5} />
+          </details>
+          <button type="button" onClick={onResetBroken}>
+            重新配置双方（清空损坏方案）
+          </button>
+        </section>
+      )}
+      {dataMismatch && !legacy && !protocolErrors.length && (
+        <section className="mix-warning" role="alert">
+          <h2>链接数据版本与当前站点不同</h2>
+          <p>不能回放旧数据战果。确认后保留输入，并使用当前固定数据重新校验和计算。</p>
+          <details>
+            <summary>查看双方数据标识</summary>
+            <p className="mix-pin">链接：{input.data}</p>
+            <p className="mix-pin">当前：{dataVersion}</p>
+          </details>
+          <button type="button" onClick={onConfirmDataVersion}>
+            确认使用当前数据重新校验
+          </button>
+        </section>
+      )}
+      {!ready &&
+        (loadError ? (
+          <p role="alert" className="mix-error">
+            资料加载失败，链接与输入均保留。
+            <button type="button" onClick={onRetry}>
+              重试资料
+            </button>
+          </p>
+        ) : (
+          <Loading />
+        ))}
+      {viewError && (
+        <section role="alert" tabIndex={-1} ref={configErrorRef} className="mix-error">
+          {viewError}
+          <button type="button" onClick={onRetry}>
+            重试资料
+          </button>
+        </section>
+      )}
+      {!!fields.length && ready && (
+        <section className="mix-error" aria-label="配置错误" role="alert" tabIndex={-1} ref={configErrorRef}>
+          <h2>请修正配置后再计算</h2>
+          <ul>
+            {fields.map((error, i) => (
+              <li key={`${error.field}-${i}`}>
+                <button type="button" className="mix-error-link" onClick={() => onFocusField(error.field)}>
+                  {error.message}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

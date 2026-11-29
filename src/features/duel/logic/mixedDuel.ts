@@ -1,17 +1,21 @@
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
+import { isKiteEligible } from '../../../domain/contactKite';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
+import { fmtSide, type Mode } from '../../../domain/duelState';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
-import type { MixedSideInput } from '../../../domain/mixedDuelParams';
+import type { MixedDuelInput, MixedSideInput } from '../../../domain/mixedDuelParams';
 import { mixedFighterError, type MixedFighter } from '../../../domain/mixedFight';
 import { prereqChain } from '../../../domain/prereq';
+import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
 import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
+import type { DuelSourceParams } from './duelContext';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 
 export interface MixedFieldError {
@@ -233,4 +237,89 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
     total: errors.some((e) => e.field !== `mix-${side}-techs` && e.field !== `mix-${side}-team`) ? null : total,
     army: errors.length ? null : rows.map((r, i) => ({ uid: r.unit!.id, count: +input.rows[i]!.qty, fighter: r.resolved!.F })),
   };
+}
+
+export type MixedPresetScope = 'none' | 'current' | 'full';
+
+/** issue 1635：纯派生混编单侧科技预设高亮状态（age 4 与满科技重合时优先高亮「满科技」；空科技集不双高亮）。 */
+export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideView): MixedPresetScope | null {
+  const validAge = /^[1-4]$/.test(input.age) ? Number(input.age) : null;
+  if (validAge === null || !input.rows.length) return null;
+  if (!civByEn(input.civ) || !view.rows.some((r) => Boolean(r.unit))) return null;
+  const selected = new Set(input.techs);
+  if (selected.size !== input.techs.length) return null;
+  const expectedIds = new Set(
+    view.techs.filter((t) => (t.numeric || (t.cost && !t.partial)) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge).map((t) => String(t.t.id)),
+  );
+  if (expectedIds.size === 0) return selected.size === 0 ? 'none' : null;
+  if (selected.size === 0) return 'none';
+  if (selected.size === expectedIds.size && [...expectedIds].every((id) => selected.has(id))) {
+    return validAge === 4 ? 'full' : 'current';
+  }
+  return null;
+}
+
+/** issue 1635：基于单源 unitOptionLabel 派生混编行身份副标，清理内部编号并保留同名消歧。 */
+export function formatMixedIdentitySubtitle(unit: Unit | undefined, rawUid: string, formatUnitLabel: (u: Unit) => string, age: number, civ: string): string {
+  const civLabel = civByEn(civ)?.zh ?? civ;
+  if (!unit) {
+    return rawUid ? `无效单位（编号 ${rawUid}） · ${civLabel}` : `尚未选择单位 · ${civLabel}`;
+  }
+  const ageLabel = AGE_ZH[age] ?? '时代待修正';
+  const optionLabel = formatUnitLabel(unit);
+  const prefix = `${unit.zh}（`;
+  const suffix = optionLabel.startsWith(prefix) && optionLabel.endsWith('）') ? optionLabel.slice(prefix.length, -1) : '';
+  const disambig = suffix && suffix !== unit.en ? ` · ${suffix}` : '';
+  return `${unit.en}${disambig} · ${ageLabel} · ${civLabel}`;
+}
+
+/** issue 1635：从混编模式切回单兵种模式时构造目标 URL 参数。 */
+export function buildExitSingleDuelParams(
+  core: Core,
+  input: MixedDuelInput,
+  view: { a: MixedSideView | null; b: MixedSideView | null } | null,
+  mode: Exclude<Mode, 't'>,
+  preservedSource: DuelSourceParams | null,
+): URLSearchParams {
+  const requireQty = mode === 'n';
+  const side = (key: 'a' | 'b') => {
+    const s = input[key];
+    const age = +s.age;
+    const techs = [
+      ...new Set(
+        s.techs
+          .map(positiveId)
+          .filter((id): id is number => id !== null && Boolean(core.techById[id]) && militaryTechAge(s.civ, id, core.techById[id]!.age) <= age),
+      ),
+    ];
+    const team = [
+      ...new Set(
+        s.team
+          .filter((item) => /^(0|[1-9]\d*)$/.test(item) && Number.isSafeInteger(+item))
+          .map(Number)
+          .filter((id) => Boolean(TEAM_BONUSES[id]) && TEAM_BONUSES[id]![0] !== s.civ),
+      ),
+    ];
+    return fmtSide({ uid: +s.rows[0]!.uid, civ: s.civ, age, ageSet: true, techs, team });
+  };
+  const next = new URLSearchParams({
+    m: mode,
+    a: side('a'),
+    b: side('b'),
+    ...(requireQty ? { na: input.a.rows[0]!.qty, nb: input.b.rows[0]!.qty } : {}),
+  });
+  const firstA = view?.a?.rows[0]?.resolved?.F;
+  const firstB = view?.b?.rows[0]?.resolved?.F;
+  if (input.a.kite === true && firstA && isKiteEligible(firstA)) next.set('ka', '1');
+  if (input.b.kite === true && firstB && isKiteEligible(firstB)) next.set('kb', '1');
+  const firstUnitA = view?.a?.rows[0]?.unit;
+  const firstUnitB = view?.b?.rows[0]?.unit;
+  const ra = parseRelicCount(input.a.relics);
+  const rb = parseRelicCount(input.b.relics);
+  if (ra > 0 && firstUnitA && unitRelicBonus(input.a.civ, firstUnitA)) next.set('ra', String(ra));
+  if (rb > 0 && firstUnitB && unitRelicBonus(input.b.civ, firstUnitB)) next.set('rb', String(rb));
+  if (preservedSource?.me) next.set('me', preservedSource.me);
+  if (preservedSource?.opp) next.set('opp', preservedSource.opp);
+  if (preservedSource?.practice) next.set('practice', preservedSource.practice);
+  return next;
 }
