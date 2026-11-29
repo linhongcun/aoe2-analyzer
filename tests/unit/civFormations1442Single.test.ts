@@ -81,7 +81,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '20 名精锐骑象射手（显式含医疗部队 831）站桩对 22 名法兰克游侠',
+    '20 名精锐骑象射手（满科技含医疗部队 831）站桩对 22 名法兰克游侠',
     null,
     'a',
     12,
@@ -91,7 +91,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '20 名精锐骑象射手（显式含医疗部队 831）站桩对 42 名不列颠劲弩手',
+    '20 名精锐骑象射手（满科技含医疗部队 831）站桩对 42 名不列颠劲弩手',
     null,
     'a',
     17,
@@ -101,7 +101,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '20 名精锐骑象射手（显式含医疗部队 831）站桩对 50 名西班牙精锐掷矛手',
+    '20 名精锐骑象射手（满科技含医疗部队 831）站桩对 50 名西班牙精锐掷矛手',
     null,
     'b',
     29,
@@ -111,7 +111,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '20 名精锐骑象射手（显式含医疗部队 831）拉扯对 42 名日本冠军剑士',
+    '20 名精锐骑象射手（满科技含医疗部队 831）拉扯对 42 名日本冠军剑士',
     [13.4, false],
     'a',
     17,
@@ -121,7 +121,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '20 名精锐骑象射手（显式含医疗部队 831）拉扯对 50 名法兰克长戟兵',
+    '20 名精锐骑象射手（满科技含医疗部队 831）拉扯对 50 名法兰克长戟兵',
     [12.3, false],
     'a',
     16,
@@ -131,7 +131,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '20 名精锐骑象射手（显式含医疗部队 831）拉扯对 30 名日本重装骑射手',
+    '20 名精锐骑象射手（满科技含医疗部队 831）拉扯对 30 名日本重装骑射手',
     [29.6, false],
     'a',
     13,
@@ -141,7 +141,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Dravidians',
     'dravidians-halberdier-elephant-archer',
-    '13 名达罗毗荼攻城战象（显式含医疗部队 831）',
+    '13 名达罗毗荼攻城战象（满科技含医疗部队 831）',
     null,
     'b',
     15,
@@ -193,7 +193,7 @@ describe('Issue 1442 南亚与东南亚四国单兵站桩、拉扯与未建模�
         expect(rawA, `${link.label} Gurjaras raw URL includes 835`).toMatch(/(?:\.|-)835(?:-|\.)/);
       }
       if (civ === 'Dravidians' && hint.includes('20 名精锐骑象射手')) {
-        expect(rawA, `${link.label} aligns .f.+831 without 93`).toBe('875.Dravidians.4.39-47-199-200-201-211-212-219-437-831.');
+        expect(rawA, `${link.label} aligns full-tech .f.`).toBe('875.Dravidians.4.f.');
       }
 
       const sideA = resolve(ctx, core.unitById, parseSide(rawA, { uid: 1, civ: '', age: 4, techs: 'f', team: [] }), 1);

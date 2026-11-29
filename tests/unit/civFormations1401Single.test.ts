@@ -135,7 +135,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 站桩对西班牙火枪手 31 名（胜，剩 23/30）', false, false, 'a', 23, 30, false],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 拉扯对 50 个法兰克长戟兵（30/30 满血零损）', true, false, 'a', 30, 30, true],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 拉扯对 42 个日本冠军剑士（胜，剩 24/30）', true, false, 'a', 24, 30, false],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 12/30）', true, false, 'a', 4, 30, false],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 4/30）', true, false, 'a', 4, 30, false],
   [
     'Japanese',
     'japanese-halberdier-hca-trebuchet',
@@ -173,7 +173,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
     false,
   ],
   ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 22 名马镫重装骑士 对法兰克游侠 22 名（负，游侠剩 2/22）', false, false, 'b', 2, 22, false],
-  ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 7/30）', true, false, 'b', 3, 22, false],
+  ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对法兰克游侠 22 名（负，法兰克游侠剩 3/22）', true, false, 'b', 3, 22, false],
   ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对 50 个法兰克长戟兵（30/30 满血零损）', true, false, 'a', 30, 30, true],
   ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对 42 个日本冠军剑士（胜，剩 23/30）', true, false, 'a', 23, 30, false],
   ['Bulgarians', 'bulgarians-bagains-ths-siege', '预算 3000 · 42 名协议双手剑士 对 42 个日本冠军剑士（胜，剩 1/42）', false, false, 'a', 1, 42, false],
@@ -245,7 +245,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Tupi',
     'tupi-blackwood-halberdier',
-    '预算 3000 · 70 只精锐黑檀木步弓手 站桩对西班牙翼骑兵 37 名（胜，剩 38/70）',
+    '预算 3000 · 70 只精锐黑檀木步弓手 站桩对西班牙翼骑兵 37 名（胜，剩 37/70）',
     false,
     false,
     'a',
@@ -269,7 +269,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Tupi',
     'tupi-blackwood-halberdier',
-    '预算 3000 · 70 只精锐黑檀木步弓手 站桩对保加利亚翼骑兵 37 名（胜，剩 23/70）',
+    '预算 3000 · 70 只精锐黑檀木步弓手 站桩对保加利亚翼骑兵 37 名（胜，剩 22/70）',
     false,
     false,
     'a',

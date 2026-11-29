@@ -37,7 +37,7 @@ const BUDGET_CASES: readonly BudgetCase[] = [
   [
     'Berbers',
     'berbers-hussar-camel-archer',
-    '预算 3000 · 27 名精锐骆驼射手 拉扯对 22 名法兰克游侠（胜，剩 24/27，40.0 格触顶）',
+    '预算 3000 · 27 名精锐骆驼射手 拉扯对 22 名法兰克游侠（胜，剩 9/27，40.0 格触顶）',
     3000,
     [40.0, true],
     'a',
@@ -47,7 +47,7 @@ const BUDGET_CASES: readonly BudgetCase[] = [
   [
     'Berbers',
     'berbers-hussar-camel-archer',
-    '预算 3000 · 27 名精锐骆驼射手（显式含马格里布骆驼 579）拉扯对 22 名法兰克游侠（标回血未建模，剩 24/27）',
+    '预算 3000 · 27 名精锐骆驼射手（满科技含马格里布骆驼 579）拉扯对 22 名法兰克游侠（标回血未建模，剩 9/27）',
     3000,
     [40.0, true],
     'a',
@@ -177,10 +177,10 @@ const BUDGET_CASES: readonly BudgetCase[] = [
   ['Cumans', 'cumans-hussar-kipchak', '预算 3000 · 30 名库曼重装骑射手 拉扯对 42 名日本冠军剑士（胜，剩 18/30，40.0 格触顶）', 3000, [40.0, true], 'a', 18, 30],
   ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 22 名法兰克游侠（胜，剩 1/27）', 3000, null, 'a', 1, 27],
   ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 42 名不列颠劲弩手（胜，剩 11/27）', 3000, null, 'a', 11, 27],
-  ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 50 名法兰克长戟兵（胜，剩 1/27）', 3000, null, 'a', 2, 27],
+  ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 50 名法兰克长戟兵（胜，剩 2/27）', 3000, null, 'a', 2, 27],
   ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 50 名西班牙精锐掷矛手（胜，剩 25/27）', 3000, null, 'a', 25, 27],
-  ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 30 名日本重装骑射手（胜，剩 6/27）', 3000, null, 'a', 7, 27],
-  ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 42 名日本冠军剑士（微负，敌剩 1/42）', 3000, null, 'a', 1, 27],
+  ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 30 名日本重装骑射手（胜，剩 7/27）', 3000, null, 'a', 7, 27],
+  ['Cumans', 'cumans-paladin-skirmisher', '预算 3000 · 27 名库曼精锐草原枪兵 站桩对 42 名日本冠军剑士（胜，剩 1/27）', 3000, null, 'a', 1, 27],
 
   // Khmer (9)
   [

@@ -43,7 +43,7 @@ for (const width of [1280, 360]) {
     const bolasCard = mapucheSection.locator('article').filter({ has: page.locator('#formation-mapuche-kona-bolas') });
     await expect(bolasCard).toBeVisible();
     const mapucheText = (await mapucheSection.innerText()) + '\n' + (await collectCardWithScenarios(bolasCard));
-    expect(mapucheText).toContain('布图马普（1380）支持手动勾选套用 -15% 折后价');
+    expect(mapucheText).toContain('布图马普（1380）可由帝王满科技 .f. 自动纳入并套用 -15% 折后价');
     expect(mapucheText).toContain('res:33');
     expect(mapucheText).toContain('聚落 2556');
     expect(mapucheText).toContain('16/33');

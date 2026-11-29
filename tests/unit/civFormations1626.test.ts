@@ -24,6 +24,8 @@ import { decodeArmyCost } from '../../src/features/production/armyCostCodec';
 
 const DOC_SHA_1626 = 'e412963b899215f267ae77b2900585419db658c2';
 const REFRESH_VERSION_SUFFIX = '；六国同源刷新复核：v0.102.2 · DE 188329';
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+const REFRESH_VERSION_SUFFIX_1680 = '；v0.116.0 引擎同源复核：DE 188329';
 const TARGET_CIVS = ['Chinese', 'Sicilians', 'Hindustanis', 'Mapuche', 'Bengalis', 'Malians'] as const;
 
 const EXPECTED_CIV_ANCHORS: Record<(typeof TARGET_CIVS)[number], string> = {
@@ -115,7 +117,8 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
           checkedRoutes += 1;
           const spec = EXPECTED_ROUTES[r.id]!;
           const k = contractRoute(civ.civ, r.id);
-          const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1626}/role/game-strategy.md#${spec.anchor}`;
+          const routeDocSha = r.id.startsWith('mapuche-') ? DOC_SHA_1680 : DOC_SHA_1626;
+          const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${routeDocSha}/role/game-strategy.md#${spec.anchor}`;
           if (spec.inherited) expect(r.source, `${civ.civ}/${r.id}`).toBeUndefined();
           else expect(r.source?.content, `${civ.civ}/${r.id}`).toBe(expectedUrl);
           expect(k.source.content, `${civ.civ}/${r.id} contract.source`).toBe(expectedUrl);
@@ -123,7 +126,7 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
           expect(k.sourceLines, `${civ.civ}/${r.id} contract.sourceLines`).toEqual(spec.lines);
           if (!spec.untouchedVersion) {
             expect(r.revised, `${civ.civ}/${r.id} revised`).toBe('2026-11-29');
-            expect(r.evidence.recordedVersion.endsWith(REFRESH_VERSION_SUFFIX), `${civ.civ}/${r.id} recordedVersion`).toBe(true);
+            expect(r.evidence.recordedVersion.endsWith(r.id.startsWith('mapuche-') ? REFRESH_VERSION_SUFFIX_1680 : REFRESH_VERSION_SUFFIX), `${civ.civ}/${r.id} recordedVersion`).toBe(true);
           }
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
           expect(new Set(hrefs).size, `${civ.civ}/${r.id} unique href`).toBe(hrefs.length);

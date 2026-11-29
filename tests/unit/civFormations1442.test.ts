@@ -44,6 +44,11 @@ function findFormationViolations(html: string): string[] {
   return hits;
 }
 
+const TARGET_ROUTE_1680: Record<string, string> = {
+  'dravidians-halberdier-elephant-archer': 'L2290-L2328',
+};
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+
 describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影、去重与文案守卫', () => {
   it('全站 56 国 114 路契约通过，仅四国钉 DOC_SHA_1442，原有 42 国零引用且去重计数不变量守恒', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
@@ -74,7 +79,11 @@ describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影�
         expect(civ.routes, civ.civ).toHaveLength(2);
         for (const r of civ.routes) {
           targetRouteCount += 1;
-          expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          if (TARGET_ROUTE_1680[r.id]) {
+            expect(r.source?.content, `${civ.civ}/${r.id} route source #1680`).toBe(`https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1680}/role/game-strategy.md#${TARGET_ROUTE_1680[r.id]}`);
+          } else {
+            expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          }
           expect([r.status, r.playtest, r.age], `${civ.civ}/${r.id}`).toEqual(['approved', 'pending', 4]);
           expect(r.tabHint, `${civ.civ}/${r.id} tabHint`).toBeTruthy();
           expect(r.tabHint!.length, `${civ.civ}/${r.id} tabHint <= 48`).toBeLessThanOrEqual(48);
@@ -90,9 +99,13 @@ describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影�
           }
           const lines = r.evidence.sourceLines ?? [];
           expect(lines.length, `${civ.civ}/${r.id} sourceLines`).toBeGreaterThan(0);
+          const effectiveUrl = (r.source ?? civ.source).content;
+          const anchorMatch = /#L(\d+)(?:-L(\d+))?$/.exec(effectiveUrl);
+          const effectiveStart = Number(anchorMatch?.[1]);
+          const effectiveEnd = Number(anchorMatch?.[2] ?? anchorMatch?.[1]);
           for (let i = 0; i < lines.length; i += 1) {
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(startLine);
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(endLine);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(effectiveStart);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(effectiveEnd);
             if (i > 0) expect(lines[i], `${civ.civ}/${r.id} ascending`).toBeGreaterThan(lines[i - 1]!);
           }
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
@@ -200,7 +213,7 @@ describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影�
     expect(draNo831.status).toBe('current');
     if (draNo831.status === 'current') {
       expect(draNo831.evidenceLinks.some((l) => l.label.includes('9140'))).toBe(false);
-      expect(draNo831.evidenceLinks.some((l) => l.label.includes('显式含医疗部队 831'))).toBe(false);
+      expect(draNo831.evidenceLinks.some((l) => l.label.includes('满科技含医疗部队 831'))).toBe(false);
       expect(draNo831.evidenceLinks.some((l) => l.label.includes('8640'))).toBe(true);
     }
 
@@ -311,6 +324,13 @@ describe('Issue 1442 南亚与东南亚四国推荐阵容契约、结构投影�
     const draText = JSON.stringify(byCiv('Dravidians'));
     expect(draText).toContain('乌兹钢');
     expect(draText).toContain('生命回复 · 医疗部队');
+    const draAltText = JSON.stringify(route('Dravidians', 'dravidians-halberdier-elephant-archer'));
+    expect(draAltText).toContain('帝王满科技 .f. 会自动纳入 831');
+    expect(draAltText).toContain('敌余 0＋15（游侠 0、劲弩 15）');
+    expect(draAltText).not.toContain('不在 PK 默认满科预设内');
+    expect(draAltText).not.toContain('显式携带 831');
+    expect(draAltText).not.toContain('残弓 10 名');
+    expect(draAltText).not.toContain('仅余敌 0 与 10');
 
     const gurText = JSON.stringify(byCiv('Gurjaras'));
     expect(gurText).toContain('骑乘单位');

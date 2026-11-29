@@ -44,6 +44,13 @@ function findFormationViolations(html: string): string[] {
   return hits;
 }
 
+const TARGET_ROUTE_1680: Record<string, string> = {
+  'berbers-hussar-camel-archer': 'L2010-L2048',
+  'burgundians-paladin-handcannon-bbc': 'L2050-L2088',
+  'cumans-paladin-skirmisher': 'L2090-L2128',
+};
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+
 describe('Issue 1441 骑兵与机动五国推荐阵容契约、结构投影、去重与文案守卫', () => {
   it('全站 56 国 114 路契约通过，仅五国钉 DOC_SHA_1441，原有 37 国零引用且去重计数不变量守恒', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
@@ -70,7 +77,11 @@ describe('Issue 1441 骑兵与机动五国推荐阵容契约、结构投影、�
         expect(civ.routes, civ.civ).toHaveLength(2);
         for (const r of civ.routes) {
           targetRouteCount += 1;
-          expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          if (TARGET_ROUTE_1680[r.id]) {
+            expect(r.source?.content, `${civ.civ}/${r.id} route source #1680`).toBe(`https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1680}/role/game-strategy.md#${TARGET_ROUTE_1680[r.id]}`);
+          } else {
+            expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          }
           expect([r.status, r.playtest, r.age], `${civ.civ}/${r.id}`).toEqual(['approved', 'pending', 4]);
           expect(r.tabHint, `${civ.civ}/${r.id} tabHint`).toBeTruthy();
           expect(r.tabHint!.length, `${civ.civ}/${r.id} tabHint <= 48`).toBeLessThanOrEqual(48);
@@ -82,9 +93,13 @@ describe('Issue 1441 骑兵与机动五国推荐阵容契约、结构投影、�
           }
           const lines = r.evidence.sourceLines ?? [];
           expect(lines.length, `${civ.civ}/${r.id} sourceLines`).toBeGreaterThan(0);
+          const effectiveUrl = (r.source ?? civ.source).content;
+          const anchorMatch = /#L(\d+)(?:-L(\d+))?$/.exec(effectiveUrl);
+          const effectiveStart = Number(anchorMatch?.[1]);
+          const effectiveEnd = Number(anchorMatch?.[2] ?? anchorMatch?.[1]);
           for (let i = 0; i < lines.length; i += 1) {
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(startLine);
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(endLine);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(effectiveStart);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(effectiveEnd);
             if (i > 0) expect(lines[i], `${civ.civ}/${r.id} ascending`).toBeGreaterThan(lines[i - 1]!);
           }
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
@@ -220,7 +235,7 @@ describe('Issue 1441 骑兵与机动五国推荐阵容契约、结构投影、�
     }
     const mustAllow = [
       '持续生产 · 折价翼骑兵（马厩 4 座）＋精锐骆驼射手（城堡 2 座）· 50 名村民（含 182 与征招，无土堡）',
-      '预算 3000 · 27 名精锐骆驼射手 拉扯对 22 名法兰克游侠（胜，剩 24/27，40.0 格触顶）',
+      '预算 3000 · 27 名精锐骆驼射手 拉扯对 22 名法兰克游侠（胜，剩 9/27，40.0 格触顶）',
       '移速 1.54',
     ];
     for (const ok of mustAllow) {

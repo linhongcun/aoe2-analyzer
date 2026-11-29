@@ -56,6 +56,12 @@ function findFormationViolations(html: string): string[] {
   return hits;
 }
 
+const TARGET_ROUTE_1680: Record<string, string> = {
+  'portuguese-arbalest-halberdier-bbc': 'L2610-L2648',
+  'danes-jomsviking-so-skirmisher': 'L2690-L2728',
+};
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+
 describe('Issue 1444 地中海火药与北欧五国推荐阵容 56 国全覆盖契约、投影降级、去重与文案守卫', () => {
   it('全站 56/56 文明全覆盖 114 路契约通过，仅五国钉 DOC_SHA_1444，前 51 国零引用且去重不变量守恒', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
@@ -83,16 +89,25 @@ describe('Issue 1444 地中海火药与北欧五国推荐阵容 56 国全覆盖�
     for (const civ of civFormationContent) {
       if (targetSet.has(civ.civ)) {
         const [startLine, endLine] = EXPECTED_RANGES[civ.civ as (typeof TARGET_CIVS)[number]];
-        const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1444}/role/game-strategy.md#L${startLine}-L${endLine}`;
+        const civDocSha = civ.civ === 'Varangians' ? DOC_SHA_1680 : DOC_SHA_1444;
+        const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${civDocSha}/role/game-strategy.md#L${startLine}-L${endLine}`;
         expect(civ.source.content, civ.civ).toBe(expectedUrl);
         expect(civ.source.discussion, civ.civ).toBe('https://github.com/linhongcun/aoe2-analyzer/issues/1444');
         expect(civ.routes, civ.civ).toHaveLength(2);
         const contractCiv = formationContract.civs.find((entry) => entry.civ === civ.civ)!;
         for (const r of civ.routes) {
           targetRouteCount += 1;
-          expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          if (TARGET_ROUTE_1680[r.id]) {
+            expect(r.source?.content, `${civ.civ}/${r.id} route source #1680`).toBe(`https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1680}/role/game-strategy.md#${TARGET_ROUTE_1680[r.id]}`);
+          } else {
+            expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          }
           expect([r.status, r.playtest, r.age], `${civ.civ}/${r.id}`).toEqual(['approved', 'pending', 4]);
-          expect(r.evidence.recordedVersion, `${civ.civ}/${r.id} recordedVersion`).toBe('v0.100.5 · DE 188329 · 9b61abf4');
+          if (['portuguese-arbalest-halberdier-bbc', 'danes-jomsviking-so-skirmisher', 'varangians-jarl-hussar-siege', 'varangians-gothikon-vg-skirmisher'].includes(r.id)) {
+            expect(r.evidence.recordedVersion, `${civ.civ}/${r.id} recordedVersion`).toBe('v0.100.5 · DE 188329 · 9b61abf4；v0.116.0 引擎同源复核：DE 188329');
+          } else {
+            expect(r.evidence.recordedVersion, `${civ.civ}/${r.id} recordedVersion`).toBe('v0.100.5 · DE 188329 · 9b61abf4');
+          }
           expect(r.tabHint, `${civ.civ}/${r.id} tabHint`).toBeTruthy();
           expect(r.tabHint!.length, `${civ.civ}/${r.id} tabHint <= 48`).toBeLessThanOrEqual(48);
           expect(r.tabHint, `${civ.civ}/${r.id} tabHint no raw digits`).not.toMatch(/\d/);
@@ -110,9 +125,13 @@ describe('Issue 1444 地中海火药与北欧五国推荐阵容 56 国全覆盖�
           expect(lines, `${civ.civ}/${r.id} pinned non-blank sourceLines`).toEqual(expectedLines);
           expect(contractCiv.routes.find((entry) => entry.id === r.id)?.sourceLines, `${civ.civ}/${r.id} contract sourceLines`).toEqual(expectedLines);
           if (civ.civ === 'Vikings') expect(lines, `${civ.civ}/${r.id} no blank L2662`).not.toContain(2662);
+          const effectiveUrl = (r.source ?? civ.source).content;
+          const anchorMatch = /#L(\d+)(?:-L(\d+))?$/.exec(effectiveUrl);
+          const effectiveStart = Number(anchorMatch?.[1]);
+          const effectiveEnd = Number(anchorMatch?.[2] ?? anchorMatch?.[1]);
           for (let i = 0; i < lines.length; i += 1) {
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(startLine);
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(endLine);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(effectiveStart);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(effectiveEnd);
             if (i > 0) expect(lines[i], `${civ.civ}/${r.id} ascending`).toBeGreaterThan(lines[i - 1]!);
           }
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
@@ -283,6 +302,11 @@ describe('Issue 1444 地中海火药与北欧五国推荐阵容 56 国全覆盖�
     const varText = JSON.stringify(byCiv('Varangians'));
     expect(varText).toContain('文德尔传承');
     expect(varText).not.toMatch(/team%22%3A%5B%2221%22%5D|\.21&/);
+    const varTargetText = JSON.stringify(route('Varangians', 'varangians-gothikon-vg-skirmisher'));
+    expect(varTargetText).toContain('满科技 .f. 自动纳入 1474');
+    expect(varTargetText).not.toContain('显式携带 1474');
+    expect(varTargetText).not.toContain('显式携带触发');
+    expect(varTargetText).not.toContain('显式带 1473');
     const danText = JSON.stringify(byCiv('Danes'));
     expect(danText).toContain('全游仅 2');
     expect(danText).not.toMatch(/team%22%3A%5B%221%22%5D|\.1&/);

@@ -27,12 +27,12 @@ type BudgetCase = readonly [string, string, string, KiteExpect, 'a' | 'b', numbe
 const TUPI_EXPLICIT: readonly ExplicitCase[] = [
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个不列颠劲弩手（胜，剩 61/120）', 120, 60, null, 'a', 61, 120],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个日本劲弩手（胜，剩 81/120）', 120, 60, null, 'a', 81, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个西班牙翼骑兵（胜，剩 81/120）', 120, 60, null, 'a', 80, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个土耳其翼骑兵（胜，剩 9/120）', 120, 60, null, 'a', 7, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 拉扯对 60 个土耳其翼骑兵（胜，剩 25/120）', 120, 60, [7.9, false], 'a', 24, 120],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个西班牙翼骑兵（胜，剩 80/120）', 120, 60, null, 'a', 80, 120],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个土耳其翼骑兵（胜，剩 7/120）', 120, 60, null, 'a', 7, 120],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 拉扯对 60 个土耳其翼骑兵（胜，剩 24/120）', 120, 60, [7.9, false], 'a', 24, 120],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个日本冠军剑士（胜，剩 18/120）', 120, 60, null, 'a', 18, 120],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个法兰克长戟兵（胜，剩 118/120）', 120, 60, null, 'a', 118, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对法兰克游侠 60 名（负，游侠剩 44/60）', 120, 60, null, 'b', 45, 60],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对法兰克游侠 60 名（负，游侠剩 45/60）', 120, 60, null, 'b', 45, 60],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 拉扯对法兰克游侠 60 名（负，游侠剩 42/60）', 120, 60, [10.1, false], 'b', 42, 60],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 名精锐掷矛手（负，掷矛剩 26/60）', 120, 60, null, 'b', 26, 60],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 名日本重装骑射手（负，骑射剩 48/60）', 120, 60, null, 'b', 48, 60],
@@ -52,14 +52,14 @@ const CAVALRY_ARCHER_EXPLICIT: readonly ExplicitCase[] = [
 
 const JAPANESE_BUDGET: readonly BudgetCase[] = [
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名日本重装骑射手 站桩对法兰克游侠 22 名（负，游侠剩 2/22）', null, 'b', 2, 22],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 站桩对法兰克游侠 22 名（胜，剩 3/30）', null, 'a', 2, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 17/30）', [40.0, true], 'a', 10, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 站桩对法兰克游侠 22 名（胜，剩 10/37）', null, 'a', 9, 37],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 22/37）', [40.0, true], 'a', 15, 37],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 站桩对法兰克游侠 22 名（胜，剩 2/30）', null, 'a', 2, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 10/30）', [40.0, true], 'a', 10, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 站桩对法兰克游侠 22 名（胜，剩 9/37）', null, 'a', 9, 37],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 15/37）', [40.0, true], 'a', 15, 37],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名马扎尔重装骑射手 站桩对法兰克游侠 22 名（胜，剩 10/30）', null, 'a', 10, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名马扎尔重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 19/30）', [40.0, true], 'a', 14, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名马扎尔重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 14/30）', [40.0, true], 'a', 14, 30],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名土耳其重装骑射手 站桩对法兰克游侠 22 名（胜，剩 6/30）', null, 'a', 6, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名土耳其重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 15/30）', [40.0, true], 'a', 10, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名土耳其重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 10/30）', [40.0, true], 'a', 10, 30],
 ];
 
 const LATE_CAVALRY_BUDGET: readonly BudgetCase[] = [
@@ -285,7 +285,7 @@ describe('#1438 六国策略反馈同步专项回归', () => {
     expect(muiscaSkirm.evidence.scope).toContain('13.3 至 17.1 秒');
     expect(muiscaSkirm.evidence.scope).toContain('近战接敌至倒地约 8.1 至 11.9 秒');
     expect(muiscaSkirm.evidence.scope).not.toContain('存活时间 +50%');
-    expect(route('Tupi', 'tupi-blackwood-halberdier').evidence.sourceLines).toEqual(expect.arrayContaining([1432, 1433, 1434, 1435]));
+    expect(route('Tupi', 'tupi-blackwood-halberdier').evidence.sourceLines).toEqual(expect.arrayContaining([1444, 1446, 1452, 1455]));
 
     for (const [civ, routeId] of [
       ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege'],

@@ -19,6 +19,7 @@ import { FormationText } from '../../src/features/civs/components/CivFormations'
 import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
 
 const DOC_SHA_1398 = 'b63cccc015b677017efb4a64de8ebc01cd727ffd';
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
 const SUPERSEDED_BY_LATER = new Map<string, string>([
   ['Lithuanians', '372fbdd43c4902b9d03ef1dc69dcf203cb2f8e6e'],
   ['Tupi', '798133a5f20ee5b2b7261895bca3c505495415a6'],
@@ -105,7 +106,7 @@ const NEW_LINK_CASES: readonly LinkDuelCase[] = [
   [
     'Tupi',
     'tupi-blackwood-halberdier',
-    '预算 3000 · 70 只精锐黑檀木步弓手 拉扯对法兰克游侠 22 名（游侠剩 13/22，后撤 10.1 格，一维接敌模型）',
+    '预算 3000 · 70 只精锐黑檀木步弓手 拉扯对法兰克游侠 22 名（游侠剩 14/22，后撤 10.1 格，一维接敌模型）',
     0,
     true,
     'b',
@@ -335,7 +336,8 @@ describe('#1398 图皮成对黑檀木与立陶宛 0/2/4 圣物同步收口回归
         const expectedSha = SUPERSEDED_BY_LATER.get(civ.civ) ?? DOC_SHA_1398;
         expect(civ.source.content, civ.civ).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
         for (const r of civ.routes) {
-          expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
+          const routeSha = r.id === 'tupi-blackwood-halberdier' ? DOC_SHA_1680 : expectedSha;
+          expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${routeSha}/role/game-strategy.md#L`);
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
           expect(new Set(hrefs).size, `${civ.civ}/${r.id} duplicate href`).toBe(hrefs.length);
           for (const href of hrefs) expect(isPublicSourceUrl(href), `${civ.civ}/${r.id} ${href}`).toBe(true);
@@ -435,7 +437,7 @@ describe('#1398 图皮成对黑檀木与立陶宛 0/2/4 圣物同步收口回归
           '70/70',
           '29.1 格',
           '22 名',
-          '13/22',
+          '14/22',
           '10.1 格',
         ],
       ],

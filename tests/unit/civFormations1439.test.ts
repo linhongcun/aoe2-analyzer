@@ -12,6 +12,7 @@ import { dedupeFormationClauses } from '../../src/domain/formationDedup';
 import { FormationText } from '../../src/features/civs/components/CivFormations';
 
 const DOC_SHA_1439 = 'e9de5773c335e61abced408011361b4e39b94de5';
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
 const TARGET_CIVS = ['Mongols', 'Huns', 'Tatars', 'Khitans'] as const;
 
 const byCiv = (civ: string) => civFormationContent.find((entry) => entry.civ === civ)!;
@@ -52,10 +53,10 @@ describe('Issue 1439 草原骑射四国推荐阵容契约、结构投影、去�
     expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
 
     const EXPECTED_RANGES: Record<(typeof TARGET_CIVS)[number], readonly [number, number]> = {
-      Mongols: [1828, 1867],
+      Mongols: [1847, 1886],
       Huns: [1869, 1908],
       Tatars: [1910, 1949],
-      Khitans: [1951, 1989],
+      Khitans: [1970, 2008],
     };
 
     const targetSet = new Set<string>(TARGET_CIVS);
@@ -63,22 +64,31 @@ describe('Issue 1439 草原骑射四国推荐阵容契约、结构投影、去�
     for (const civ of civFormationContent) {
       if (targetSet.has(civ.civ)) {
         const [startLine, endLine] = EXPECTED_RANGES[civ.civ as (typeof TARGET_CIVS)[number]];
-        const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1439}/role/game-strategy.md#L${startLine}-L${endLine}`;
+        const civDocSha = civ.civ === 'Mongols' || civ.civ === 'Khitans' ? DOC_SHA_1680 : DOC_SHA_1439;
+        const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${civDocSha}/role/game-strategy.md#L${startLine}-L${endLine}`;
         expect(civ.source.content, civ.civ).toBe(expectedUrl);
         expect(civ.source.discussion, civ.civ).toBe('https://github.com/linhongcun/aoe2-analyzer/issues/1439');
         expect(civ.routes, civ.civ).toHaveLength(2);
         for (const r of civ.routes) {
           targetRouteCount += 1;
-          expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          if (r.id === 'huns-paladin-hca') {
+            expect(r.source?.content, `${civ.civ}/${r.id} route source #1680`).toBe(`https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1680}/role/game-strategy.md#L1888-L1927`);
+          } else {
+            expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
+          }
           expect([r.status, r.playtest, r.age], `${civ.civ}/${r.id}`).toEqual(['approved', 'pending', 4]);
           expect(r.tabHint, `${civ.civ}/${r.id} tabHint`).toBeTruthy();
           expect(r.tabHint!.length, `${civ.civ}/${r.id} tabHint <= 48`).toBeLessThanOrEqual(48);
           expect(r.scenarios?.length ?? 0, `${civ.civ}/${r.id} scenarios`).toBeGreaterThanOrEqual(3);
           const lines = r.evidence.sourceLines ?? [];
           expect(lines.length, `${civ.civ}/${r.id} sourceLines`).toBeGreaterThan(0);
+          const effectiveUrl = (r.source ?? civ.source).content;
+          const anchorMatch = /#L(\d+)(?:-L(\d+))?$/.exec(effectiveUrl);
+          const effectiveStart = Number(anchorMatch?.[1]);
+          const effectiveEnd = Number(anchorMatch?.[2] ?? anchorMatch?.[1]);
           for (let i = 0; i < lines.length; i += 1) {
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(startLine);
-            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(endLine);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeGreaterThanOrEqual(effectiveStart);
+            expect(lines[i], `${civ.civ}/${r.id} line ${lines[i]}`).toBeLessThanOrEqual(effectiveEnd);
             if (i > 0) expect(lines[i], `${civ.civ}/${r.id} ascending`).toBeGreaterThan(lines[i - 1]!);
           }
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
@@ -251,5 +261,13 @@ describe('Issue 1439 草原骑射四国推荐阵容契约、结构投影、去�
     expect(khitansSerialized).toContain('落地燃烧');
     expect(khitansSerialized).toContain('多弹丸');
     expect(khitansSerialized).toContain('持续流血');
+    const khiMainText = JSON.stringify(route('Khitans', 'khitans-steppe-mounted-trebuchet'));
+    expect(khiMainText).toContain('生命回复 · 斡鲁朵骑兵');
+    expect(khiMainText).not.toContain('斡鲁朵在 PK 中无自动提示');
+    expect(khiMainText).not.toContain('该机制在单位 PK 无自动提示');
+    const khiAltText = JSON.stringify(route('Khitans', 'khitans-liaodao-rocket-cart'));
+    expect(khiAltText).toContain('满科技 .f. 自动纳入札甲 1006');
+    expect(khiAltText).not.toContain('显式勾选札甲 1006');
+    expect(khiAltText).not.toContain('链接显式勾选 1006');
   });
 });

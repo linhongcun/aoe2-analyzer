@@ -17,6 +17,7 @@ import { FormationText } from '../../src/features/civs/components/CivFormations'
 import { decodeArmyCost } from '../../src/features/production/armyCostCodec';
 
 const DOC_SHA_1406 = '54f7f61d762a5ec6bf665431c28f549df43681f9';
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
 const SUPERSEDED_BY_LATER = new Map<string, string>([
   ['Chinese', 'e412963b899215f267ae77b2900585419db658c2'],
   ['Hindustanis', 'e412963b899215f267ae77b2900585419db658c2'],
@@ -260,7 +261,10 @@ describe('#1406 第二档六国策略与阵容升级：驻军/生产/研究账�
         expect(civ.source.content, civ.civ).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
         for (const r of civ.routes) {
           if (civ.civ === 'Persians') expect(r.source, `${civ.civ}/${r.id}`).toBeUndefined();
-          else expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
+          else {
+            const routeSha = r.id === 'malay-battle-elephant-progression' ? DOC_SHA_1680 : expectedSha;
+            expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${routeSha}/role/game-strategy.md#L`);
+          }
           const hrefs = (r.evidence.links ?? []).map(({ href }) => href);
           expect(new Set(hrefs).size, `${civ.civ}/${r.id} duplicate href`).toBe(hrefs.length);
           for (const href of hrefs) expect(isPublicSourceUrl(href), `${civ.civ}/${r.id} ${href}`).toBe(true);

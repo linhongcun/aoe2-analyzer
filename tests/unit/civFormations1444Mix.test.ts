@@ -123,7 +123,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（显式含 1473，自动队加）对不列颠',
+    '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（满科技含 1473，自动队加）对不列颠',
     'a',
     [0, 28],
     [0, 0],
@@ -132,7 +132,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（显式含 1473，自动队加）对法兰克',
+    '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（满科技含 1473，自动队加）对法兰克',
     'a',
     [0, 32],
     [0, 0],
@@ -141,7 +141,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（显式含 1473，自动队加）对马扎尔',
+    '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（满科技含 1473，自动队加）对马扎尔',
     'b',
     [0, 0],
     [11, 28],
@@ -190,7 +190,7 @@ describe('Issue 1444 地中海火药与北欧五国真混编（m=mix）领域回
           '充能远程攻击 · 哥瑟砍',
         ]);
       }
-      if (hint.includes('显式含 1473')) {
+      if (hint.includes('满科技含 1473')) {
         expect(dec.input.a.techs, link.label).toContain('1473');
         expect(detectUnitUnmodeled({ unit: core.unitById[283]!, civ: 'Varangians', age: 4, selectedTechs }).map((m) => m.pill)).toEqual([
           '践踏 / 溅射伤害 · 文德尔传承',
@@ -220,7 +220,7 @@ describe('Issue 1444 地中海火药与北欧五国真混编（m=mix）领域回
     const varMixLink = uniqueMixLink(
       'Varangians',
       'varangians-gothikon-vg-skirmisher',
-      '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（显式含 1473，自动队加）对法兰克',
+      '15 名 150 血文德尔传承重装骑士 与 33 名精锐掷矛手（满科技含 1473，自动队加）对法兰克',
     );
     const dec = decodeMixedDuel(new URLSearchParams(new URL(varMixLink.href).hash.split('?')[1] ?? ''));
     const sideA0 = resolveMixedSide(ctx, core, dec.input.a, 'a');
