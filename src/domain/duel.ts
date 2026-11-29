@@ -21,6 +21,7 @@ export {
   fighterFrom,
   fighterUsesAssumeHit,
   mainAttackType,
+  modeledFullProjectiles,
   unitHasNormalAttack,
   unitIsNonAttackingCaster,
   type Fighter,

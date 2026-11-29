@@ -96,6 +96,9 @@
           "totalProjectiles": {
             "$ref": "#/items/properties/totalProjectiles"
           },
+          "hasSecondaryProjectile": {
+            "$ref": "#/items/properties/hasSecondaryProjectile"
+          },
           "projectilePassThrough": {
             "$ref": "#/items/properties/projectilePassThrough"
           },
@@ -213,6 +216,7 @@
       "rechargeRate": { "type": "number", "minimum": 0 },
       "rechargeDuration": { "type": "number", "minimum": 0 },
       "totalProjectiles": { "type": "integer", "minimum": 2 },
+      "hasSecondaryProjectile": { "type": "boolean" },
       "chargeMultiProjectiles": { "type": "boolean" },
       "attackDelaySeconds": {
         "type": "number",

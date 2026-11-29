@@ -5,9 +5,25 @@
  * 单位数值来源：aoe2techtree 数据 + 模拟器效果表（已与 Fandom 核对：法兰克满科技圣骑士 192 生命 / 18 攻 / 5/7 护甲）。
  */
 import { describe, expect, it } from 'vitest';
-import { countForBudget, damagePerHit, duel, fighterFrom, groupFight, oneVOneFight, oneWay, type Fighter } from '../../src/domain/duel';
-import { allNumeric, simTechs, simulate } from '../../src/domain/simulator';
-import { ctx, unit, units } from './helpers';
+import { totalDamage } from '../../src/domain/damageCore';
+import {
+  countForBudget,
+  damageByClass,
+  damagePerHit,
+  duel,
+  expectedHit,
+  fighterFrom,
+  groupFight,
+  modeledFullProjectiles,
+  oneVOneFight,
+  oneWay,
+  type Fighter,
+} from '../../src/domain/duel';
+import { detectUnitUnmodeled } from '../../src/domain/duelUnmodeled';
+import { allNumeric, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
+import { projectSubformUnit } from '../../src/domain/unitForm';
+import { resolve } from '../../src/features/duel/logic/duelSide';
+import { ctx, techById, unit, units } from './helpers';
 
 const F = (en: string, civ: string, full = true) => {
   const u = unit(en);
@@ -275,5 +291,169 @@ describe('Issue 1653 攻速精确平局、近战首击前摇对称与同刻死�
     expect(ulpEdge.outcome).toBe('win');
     expect(ulpEdge.winner).toBe('a');
     expect(ulpEdge.remaining).toBe(5);
+  });
+});
+
+describe('海战同型满额多弹丸建模、保底与未建模精准豁免', () => {
+  const uById = new Map(units.map((u) => [u.id, u]));
+  const uRecord = Object.fromEntries(units.map((u) => [u.id, u]));
+  const fullAt = (id: number, civ: string, age: number) => {
+    const u = uById.get(id)!;
+    const sel = presetUpTo(simTechs(ctx, u, civ), age, civ);
+    return fighterFrom(u, simulate(ctx, u, civ, age, sel, new Set()));
+  };
+  const budgetCount = (id: number, civ: string, age: number, budget: number) => {
+    const res = resolve(ctx, uRecord, { uid: id, civ, age, ageSet: true, techs: age === 4 ? 'f' : 'c', team: [] }, id);
+    if ('unavail' in res) throw new Error(`unavailable ${id} ${civ}`);
+    return countForBudget(res.training.price.cost, budget)!;
+  };
+
+  it('全目录 248 单位 + 7 子形态遍历：modeledFullProjectiles 精确且仅命中 5 艘船，且子形态无父字段泄漏', () => {
+    expect(units).toHaveLength(248);
+    const modeled: [number, number][] = [];
+    let subformCount = 0;
+    for (const u of units) {
+      const n = modeledFullProjectiles(u);
+      if (n > 1) modeled.push([u.id, n]);
+      if (u.form) {
+        subformCount++;
+        const sub = projectSubformUnit(u, u.form);
+        expect(sub.hasSecondaryProjectile).toBeUndefined();
+        expect(modeledFullProjectiles(sub), `subform ${sub.id}`).toBe(1);
+      }
+    }
+    expect(subformCount).toBe(7);
+    expect(modeled.sort((a, b) => a[0] - b[0])).toEqual([
+      [250, 4],
+      [533, 4],
+      [2626, 3],
+      [2627, 3],
+      [2628, 3],
+    ]);
+
+    // 9 条 P1 === -1 散射/溅射/充能/穿透/0% 准确度条目与 8 个 P1 >= 0 独立副弹丸单位均保持 1 发
+    for (const id of [831, 832, 1001, 1003, 1795, 1904, 1907, 1962]) {
+      expect(uById.get(id)!.hasSecondaryProjectile).toBeUndefined();
+      expect(modeledFullProjectiles(uById.get(id)!), `excluded P1=-1 ${id}`).toBe(1);
+    }
+    for (const id of [73, 559, 1231, 1233, 1260, 1704, 1706, 1750]) {
+      expect(uById.get(id)!.hasSecondaryProjectile, `secondary ${id}`).toBe(true);
+      expect(modeledFullProjectiles(uById.get(id)!), `excluded P1>=0 ${id}`).toBe(1);
+    }
+    // 合成父单位带 hasSecondaryProjectile: true 时，投影到无该字段的子形态不得泄漏
+    const owner1962 = uById.get(1962)!;
+    const projectedNoLeak = projectSubformUnit({ ...owner1962, hasSecondaryProjectile: true }, owner1962.form!);
+    expect(projectedNoLeak.hasSecondaryProjectile).toBeUndefined();
+  });
+
+  it('每发独立保底再乘发数（1×3 / 1×4）、手构无 projectiles 兼容与远程期望伤害一致', () => {
+    const gal = fullAt(2628, 'Spanish', 4);
+    const longboat = fullAt(533, 'Vikings', 4);
+    const highArmor = testFighter({ armor: { 近战: 99, 穿刺: 99 } });
+    expect(gal.projectiles).toBe(3);
+    expect(longboat.projectiles).toBe(4);
+    expect(damagePerHit(gal, highArmor)).toBe(3);
+    expect(expectedHit(gal, highArmor)).toBe(3);
+    expect(damagePerHit(longboat, highArmor)).toBe(4);
+    expect(expectedHit(longboat, highArmor)).toBe(4);
+
+    // 手构无 projectiles 字段保持 1× 行为；合成 acc < 1 多弹丸按每发独立期望合计
+    const plain = testFighter({ attack: { 穿刺: 5 }, ranged: true, acc: 0.8 });
+    expect(damagePerHit(plain, testFighter())).toBe(5);
+    expect(expectedHit(plain, testFighter())).toBeCloseTo(4, 6);
+    const synthMulti = testFighter({ attack: { 穿刺: 5 }, ranged: true, acc: 0.8, projectiles: 3 });
+    expect(damagePerHit(synthMulti, testFighter())).toBe(15);
+    expect(expectedHit(synthMulti, testFighter())).toBeCloseTo(12, 6);
+  });
+
+  it('169123 海战三角（全时代）与维京长船线回归成立，且 7 组未建模多弹丸严格维持 1× 与告警', () => {
+    // 1) 西班牙满科：大帆船线 > 喷火船线
+    const impGal = fullAt(2628, 'Spanish', 4);
+    const impFire = fullAt(532, 'Spanish', 4);
+    expect(damagePerHit(impGal, impFire)).toBe(18);
+    expect(oneVOneFight(impGal, impFire).winner).toBe('a');
+    expect(groupFight(impGal, 10, impFire, 10).winner).toBe('a');
+    expect(groupFight(impGal, budgetCount(2628, 'Spanish', 4, 3000), impFire, budgetCount(532, 'Spanish', 4, 3000)).winner).toBe('a');
+
+    const casHulk = fullAt(2627, 'Spanish', 3);
+    const casFire = fullAt(529, 'Spanish', 3);
+    expect(damagePerHit(casHulk, casFire)).toBe(15);
+    expect(oneVOneFight(casHulk, casFire).winner).toBe('a');
+    expect(groupFight(casHulk, 10, casFire, 10).winner).toBe('a');
+    expect(groupFight(casHulk, budgetCount(2627, 'Spanish', 3, 3000), casFire, budgetCount(529, 'Spanish', 3, 3000)).winner).toBe('a');
+
+    const feuHulk = fullAt(2626, 'Spanish', 2);
+    const feuFire = fullAt(1103, 'Spanish', 2);
+    expect(damagePerHit(feuHulk, feuFire)).toBe(15);
+    expect(oneVOneFight(feuHulk, feuFire).winner).toBe('a');
+    expect(groupFight(feuHulk, 10, feuFire, 10).winner).toBe('a');
+
+    // 2) 战舰线风筝 10v10 克制大帆船线（封建/城堡/帝王），快速喷火船 10v10 克制大型战舰
+    for (const [galleyId, hulkId, age] of [
+      [539, 2626, 2],
+      [21, 2627, 3],
+      [442, 2628, 4],
+    ] as const) {
+      expect(groupFight(fullAt(galleyId, 'Spanish', age), 10, fullAt(hulkId, 'Spanish', age), 10, { kite: { a: true } }).winner).toBe('a');
+    }
+    expect(groupFight(impFire, 10, fullAt(442, 'Spanish', 4), 10).winner).toBe('a');
+
+    // 3) 维京长船线 vs 西班牙战舰线（含 1v1、10v10 与同价 25 vs 25；不含造船匠时均为 120 资源/艘）
+    const eliteLong = fullAt(533, 'Vikings', 4);
+    const spaGalleon = fullAt(442, 'Spanish', 4);
+    expect(damagePerHit(eliteLong, spaGalleon)).toBe(20);
+    expect(oneVOneFight(eliteLong, spaGalleon).winner).toBe('a');
+    expect(groupFight(eliteLong, 10, spaGalleon, 10).winner).toBe('a');
+    expect(budgetCount(533, 'Vikings', 4, 3000)).toBe(25);
+    expect(countForBudget(spaGalleon.cost, 3000)).toBe(25);
+    expect(groupFight(eliteLong, 25, spaGalleon, 25).winner).toBe('a');
+
+    const casLong = fullAt(250, 'Vikings', 3);
+    const spaWarGal = fullAt(21, 'Spanish', 3);
+    expect(oneVOneFight(casLong, spaWarGal).winner).toBe('a');
+    expect(groupFight(casLong, 10, spaWarGal, 10).winner).toBe('a');
+
+    // 4) 5 艘已建模船豁免 multi-projectile；7 组未建模反向守卫严格维持单发主攻击 + multi-projectile 告警
+    for (const [uid, civ] of [
+      [2626, 'Spanish'],
+      [2627, 'Spanish'],
+      [2628, 'Spanish'],
+      [250, 'Vikings'],
+      [533, 'Vikings'],
+    ] as const) {
+      expect(
+        detectUnitUnmodeled({ unit: uById.get(uid)!, civ, age: 4, selectedTechs: [] }).map((m) => m.kind),
+        `exempt ${uid}`,
+      ).not.toContain('multi-projectile');
+    }
+    const target = fullAt(567, 'Spanish', 4);
+    for (const [uid, civ] of [
+      [559, 'Chinese'],
+      [1001, 'Portuguese'],
+      [1904, 'Jurchens'],
+      [1795, 'Byzantines'],
+      [831, 'Koreans'],
+      [1962, 'Shu'],
+      [1750, 'Chinese'],
+    ] as const) {
+      const f = fullAt(uid, civ, 4);
+      expect(f.projectiles, `guard projectiles ${uid}`).toBe(1);
+      expect(damagePerHit(f, target), `guard 1x dmg ${uid}`).toBe(totalDamage(damageByClass(f, target)));
+      expect(
+        detectUnitUnmodeled({ unit: uById.get(uid)!, civ, age: 4, selectedTechs: [] }).map((m) => m.kind),
+        `guard unmodeled ${uid}`,
+      ).toContain('multi-projectile');
+    }
+    // 文明与科技额外弹矢提示维持不变
+    expect(detectUnitUnmodeled({ unit: uById.get(539)!, civ: 'Armenians', age: 2, selectedTechs: [] }).map((m) => m.kind)).toContain('multi-projectile');
+    expect(detectUnitUnmodeled({ unit: uById.get(1122)!, civ: 'Khmer', age: 4, selectedTechs: [techById[623]!] }).map((m) => m.kind)).toContain(
+      'multi-projectile',
+    );
+    expect(detectUnitUnmodeled({ unit: uById.get(6)!, civ: 'Mayans', age: 4, selectedTechs: [techById[485]!] }).map((m) => m.kind)).toContain(
+      'multi-projectile',
+    );
+    expect(detectUnitUnmodeled({ unit: uById.get(1962)!, civ: 'Shu', age: 4, selectedTechs: [techById[1069]!] }).map((m) => m.kind)).toContain(
+      'multi-projectile',
+    );
   });
 });

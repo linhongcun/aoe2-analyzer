@@ -55,6 +55,7 @@ export type UnitForm = Pick<
   | 'blastAttackLevel'
   | 'friendlyFireDamage'
   | 'totalProjectiles'
+  | 'hasSecondaryProjectile'
   | 'projectilePassThrough'
 > & { kind: 'weapon' | 'barrage' | 'dismount' };
 
@@ -112,6 +113,8 @@ export interface Unit {
   rechargeDuration?: number;
   /** issue 1296：固定 DAT 固有副弹丸/多弹丸总数（仅大于 1 且非纯视觉装饰时导出）。 */
   totalProjectiles?: number;
+  /** 固定 DAT 独立带攻击副弹丸标记（totalProjectiles 大于 1 且存在正攻击副弹丸时导出）。 */
+  hasSecondaryProjectile?: boolean;
   /** issue 1296：固定 DAT 充能多弹丸齐射标记（chargeType 为 6/7 且上限大于 1、基础非固有齐射时导出）。 */
   chargeMultiProjectiles?: boolean;
   /** 目录基础出手前摇（秒）。可缺失，零是有效读数。 */

@@ -292,6 +292,25 @@
   margin-right: 0;
   flex-shrink: 0;
 }
+/* 单兵种属性卡「攻击」格内同型满额多弹丸每轮发数标注 */
+#duel .duel-atk-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-1);
+}
+/* 特异性 (1,2,0) 压过 #duel span.nw (1,1,1)，保证胶囊维持 inline-flex 对齐 */
+#duel .duel-atk-val .duel-proj-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.35;
+}
 #duel .duel-acc-assume {
   display: flex;
   flex-direction: column;

@@ -105,6 +105,7 @@ export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
     blastAttackLevel: form.blastAttackLevel,
     friendlyFireDamage: form.friendlyFireDamage,
     totalProjectiles: form.totalProjectiles,
+    hasSecondaryProjectile: form.hasSecondaryProjectile,
     projectilePassThrough: form.projectilePassThrough,
     attackDelaySeconds: form.attackDelaySeconds,
     frameDelay: form.frameDelay,

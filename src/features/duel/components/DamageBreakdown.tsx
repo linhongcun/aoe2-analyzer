@@ -42,7 +42,8 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
       <p className="note">
         每类攻击只与同类护甲相减，再合计；负攻击可能扣减伤害，有普通攻击时总伤害最低为 <span className="num nw">1</span>
         。常规远程期望伤害另计命中率；目录准确度为 <span className="num nw">0%</span>{' '}
-        的特殊远程攻击按每击命中主目标估算。攻击方「无视护甲」时，目标的近战、穿刺护甲不扣；目标「抵抗无视护甲」时照扣。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按减免比例折减后再合计。
+        的特殊远程攻击按每击命中主目标估算。攻击方「无视护甲」时，目标的近战、穿刺护甲不扣；目标「抵抗无视护甲」时照扣。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按减免比例折减后再合计。同型满额多弹丸单位按单发合计并执行最低{' '}
+        <span className="num nw">1</span> 伤害保底后，再乘以每轮发数计为每击伤害。
       </p>
       {(
         [
@@ -111,17 +112,46 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                     {d.bonusDamageReduction.hasNegativeBonus ? '；正负额外伤害行同比例折减以保持抵消' : ''}）。
                   </p>
                 )}
+                {d.projectiles > 1 && (
+                  <p className="note" data-t={`damage-proj-note-${side}`}>
+                    以上为单发伤害明细；每轮发出 <span className="num nw">{d.projectiles} 发</span>同型满额弹丸，单发保底 <span className="num nw">1</span>{' '}
+                    伤害后再乘以发数。
+                  </p>
+                )}
                 {d.minimum > 0 && (
                   <p>
-                    最低伤害补足：<b className="nw">+{n(d.minimum)}</b>
+                    {d.projectiles > 1 ? '单发最低伤害补足：' : '最低伤害补足：'}
+                    <b className="nw">+{n(d.minimum)}</b>
                   </p>
                 )}
                 <p>
                   每击伤害：
-                  <b className="nw" data-t={`damage-total-${side}`}>
-                    {n(d.total)}
-                  </b>
-                  ；期望每击：<b className="nw">{n(d.expected)}</b>
+                  {d.projectiles > 1 && (
+                    <span data-t={`damage-multi-proj-${side}`}>
+                      <span className="nw">
+                        单发 <b className="num">{n(d.perProjectile)}</b>
+                      </span>{' '}
+                      <span className="nw">
+                        × <b className="num">{d.projectiles}</b> 发
+                      </span>{' '}
+                    </span>
+                  )}
+                  {d.projectiles > 1 ? (
+                    <span className="nw">
+                      ={' '}
+                      <b className="num" data-t={`damage-total-${side}`}>
+                        {n(d.total)}
+                      </b>
+                    </span>
+                  ) : (
+                    <b className="nw" data-t={`damage-total-${side}`}>
+                      {n(d.total)}
+                    </b>
+                  )}
+                  ；
+                  <span className="nw">
+                    期望每击：<b className="num">{n(d.expected)}</b>
+                  </span>
                   {fighterUsesAssumeHit(attacker.F) && (
                     <>
                       （按每击命中主目标估算，目录准确度 <span className="num nw">0%</span>）

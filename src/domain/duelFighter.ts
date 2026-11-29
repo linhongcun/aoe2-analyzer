@@ -22,6 +22,8 @@ export interface Fighter {
   combatAbility?: number;
   /** 额外伤害减免比例（属性 24，0..1）；缺省按 0 计以兼容手构测试对象。 */
   bonusDamageResistance?: number;
+  /** 每轮已建模同型满额弹丸数；缺省按 1 计以兼容手构测试对象。 */
+  projectiles?: number;
   ranged: boolean;
   rng: number;
   cost: Cost;
@@ -56,6 +58,32 @@ export function fighterCanAttack(f: Pick<Fighter, 'canAttack' | 'attack' | 'cont
 /** 参战对象是否采用「目录准确度 0% → 按每击命中估算」口径。 */
 export function fighterUsesAssumeHit(f: Pick<Fighter, 'canAttack' | 'attack' | 'contact' | 'ranged' | 'accuracyMode'>): boolean {
   return fighterCanAttack(f) && f.ranged && f.accuracyMode === 'assume-hit';
+}
+
+/** 纯数据判定单位是否适用同型满额多弹丸建模（无独立副弹丸、无散射/溅射/充能/直线穿透且目录准确度 100%）。 */
+export function modeledFullProjectiles(
+  u: Pick<Unit, 'totalProjectiles' | 'hasSecondaryProjectile' | 'acc' | 'accuracyDispersion' | 'blast' | 'chargeType' | 'projectilePassThrough'>,
+): number {
+  const tp = u.totalProjectiles ?? 1;
+  if (
+    Number.isFinite(tp) &&
+    tp > 1 &&
+    !u.hasSecondaryProjectile &&
+    u.acc === 100 &&
+    !(u.accuracyDispersion && u.accuracyDispersion > 0) &&
+    !(u.blast > 0) &&
+    !(u.chargeType && u.chargeType > 0) &&
+    !u.projectilePassThrough
+  ) {
+    return Math.max(1, Math.trunc(tp));
+  }
+  return 1;
+}
+
+/** 归约参战对象每轮已建模同型满额弹丸数（缺省或非正按 1 计）。 */
+export function fighterProjectiles(f: Pick<Fighter, 'projectiles'>): number {
+  const n = f.projectiles;
+  return typeof n === 'number' && Number.isFinite(n) && n > 1 ? Math.trunc(n) : 1;
 }
 
 /** 主攻击类别：先非零（近战优先于穿刺），次显式零值（近战优先于穿刺），兜底按射程判定。 */
@@ -95,6 +123,7 @@ export function fighterFrom(u: Unit, S: StatSet): Fighter {
     accuracyMode,
     combatAbility: S.ca,
     bonusDamageResistance: S.bdr,
+    projectiles: canAttack ? modeledFullProjectiles(u) : 1,
     ranged: u.rng > 1,
     rng: S.rng,
     cost: u.cost,
@@ -123,13 +152,14 @@ export function damageByClass(
     ...(d.bonusDamageResistance !== undefined ? { bonusDamageResistance: d.bonusDamageResistance } : {}),
   }).rows;
 }
-/** 单次命中伤害（不含命中率）；无普通攻击返回 0。 */
+/** 每轮命中伤害（不含命中率；同型满额多弹丸按每发独立保底再乘发数）；无普通攻击返回 0。 */
 export function damagePerHit(
-  a: Pick<Fighter, 'attack' | 'canAttack' | 'contact' | 'combatAbility'>,
+  a: Pick<Fighter, 'attack' | 'canAttack' | 'contact' | 'combatAbility' | 'projectiles'>,
   d: Pick<Fighter, 'armor' | 'combatAbility' | 'bonusDamageResistance'>,
 ): number {
   if (!fighterCanAttack(a)) return 0;
-  return totalDamage(damageByClass(a, d));
+  const single = totalDamage(damageByClass(a, d));
+  return single * fighterProjectiles(a);
 }
 /** 期望每次攻击伤害（无普通攻击为 0；近战与目录 0% 特殊远程按每击命中估算；常规远程乘命中率）。 */
 export function expectedHit(a: Fighter, d: Fighter): number {

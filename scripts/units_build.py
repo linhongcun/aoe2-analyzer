@@ -169,9 +169,11 @@ def enrich_form_dat_fields(form_dat, dat_units):
     sec = (form_dat.get('Projectiles') or [-1, -1])[1]
     if type(tp) in (int, float) and math.isfinite(tp) and tp > 1:
         sec_unit = dat_units[sec] if 0 <= sec < len(dat_units) else None
-        has_damage = sec < 0 or (sec_unit is not None and any(a[1] > 0 for a in (sec_unit.get('Attacks') or [])))
-        if has_damage:
+        has_sec_damage = sec >= 0 and sec_unit is not None and any(a[1] > 0 for a in (sec_unit.get('Attacks') or []))
+        if sec < 0 or has_sec_damage:
             out['totalProjectiles'] = int(round(tp))
+            if has_sec_damage:
+                out['hasSecondaryProjectile'] = True
     unmodeled = derive_unmodeled_dat_fields(form_dat, dat_units)
     if unmodeled.get('projectilePassThrough'):
         out['projectilePassThrough'] = True
@@ -326,9 +328,11 @@ def main():
             sec = (source_unit.get('Projectiles') or [-1, -1])[1]
             if type(tp) in (int, float) and math.isfinite(tp) and tp > 1:
                 sec_unit = _DU[sec] if 0 <= sec < len(_DU) else None
-                has_damage = sec < 0 or (sec_unit is not None and any(a[1] > 0 for a in (sec_unit.get('Attacks') or [])))
-                if has_damage:
+                has_sec_damage = sec >= 0 and sec_unit is not None and any(a[1] > 0 for a in (sec_unit.get('Attacks') or []))
+                if sec < 0 or has_sec_damage:
                     u['totalProjectiles'] = int(round(tp))
+                    if has_sec_damage:
+                        u['hasSecondaryProjectile'] = True
             if (
                 u.get('chargeType') in (6, 7)
                 and type(mtp) in (int, float)

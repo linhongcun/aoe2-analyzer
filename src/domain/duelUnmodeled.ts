@@ -3,6 +3,7 @@
  * 100% 由固定 DAT / units.json / effects.json 数据驱动，零硬编码单位或科技 ID 白名单。
  */
 import { applyCombatAbilityEco, DAT, type DatEco } from './datEffects';
+import { modeledFullProjectiles } from './duelFighter';
 import {
   getProjectileGuidanceScope,
   hasPositiveDamageReflection,
@@ -247,7 +248,7 @@ export function detectUnitUnmodeled(input: {
   }
 
   // 2. 多弹丸 / 额外弹矢（固有 + 文明加成合并为 1 枚胶囊；已选科技按项列出，单发充能远程抑制冗余额外弹矢）
-  const intrinsicMulti = (unit.totalProjectiles ?? 0) > 1;
+  const intrinsicMulti = (unit.totalProjectiles ?? 0) > 1 && modeledFullProjectiles(unit) <= 1;
   const civMulti = activeCivBonuses.some((entry) => hasPositiveExtraProjectiles(entry.eco, unit.id));
   if (intrinsicMulti || civMulti) {
     const sourceNote = intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : '';

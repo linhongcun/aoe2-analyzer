@@ -38,3 +38,16 @@ class UnitProjectilesForms1296(unittest.TestCase):
         # 单发充能远程（mtp=1）及已有固有 totalProjectiles=3 的龟甲船不得标记 chargeMultiProjectiles
         for excluded in (2569, 2571, 2705, 2706, 2711, 2712, 831, 832):
             self.assertNotIn('chargeMultiProjectiles', self.units[excluded], f'unit {excluded} should not export chargeMultiProjectiles')
+
+    def test_has_secondary_projectile_matches_exact_8_units_and_excludes_p1_neg1_and_subforms(self):
+        expected_secondary = {73, 559, 1231, 1233, 1260, 1704, 1706, 1750}
+        actual = {uid for uid, u in self.units.items() if u.get('hasSecondaryProjectile') is True}
+        self.assertEqual(actual, expected_secondary)
+        # 全部 13 个 P1 === -1 顶层多弹丸单位及装饰副弹丸投石车系不得含 hasSecondaryProjectile
+        for excluded in (2626, 2627, 2628, 250, 533, 831, 832, 1001, 1003, 1795, 1904, 1907, 1962, 280, 550, 588):
+            self.assertNotIn('hasSecondaryProjectile', self.units[excluded], f'unit {excluded} should not export hasSecondaryProjectile')
+        # 全部 7 个 .form 子形态均不含 hasSecondaryProjectile
+        forms = [u['form'] for u in self.units.values() if 'form' in u]
+        self.assertEqual(len(forms), 7)
+        for form in forms:
+            self.assertNotIn('hasSecondaryProjectile', form, f'subform {form["id"]} should not export hasSecondaryProjectile')
