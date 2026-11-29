@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
-import { TOOL_GROUPS, WIKI, WIKI_NAV_KEYS } from '../../shared/nav/sections';
+import { QUICK_TOOL_KEYS, TOOL_GROUPS, WIKI_NAV_KEYS, navPlacement } from '../../shared/nav/sections';
 
-/** 当前页所在工具组：先剔除顶栏与抽屉「百科」已列出的项，避免百科页误展「资料」组。 */
 function currentGroupKey(path: string) {
-  return TOOL_GROUPS.find((group) => group.sections.some((s) => !WIKI_NAV_KEYS.has(s.key) && s.match.test(path)))?.key ?? null;
+  const placement = navPlacement(path);
+  return placement.type === 'detail' ? placement.group : null;
 }
 function toolsPath(path: string) {
-  return !WIKI.some((s) => !s.hideNav && s.match.test(path)) && currentGroupKey(path) !== null;
+  const type = navPlacement(path).type;
+  return type === 'quick' || type === 'detail';
 }
 export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOpen?: boolean }) {
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
       <div className="tools" ref={ref}>
         <div ref={panel} id="tools-menu" className="tools-panel" onKeyDown={move}>
           {TOOL_GROUPS.map((group) => {
-            const sections = group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key));
+            const sections = group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
             return (
               <details key={group.key} className="tools-group" open={group.key === groupKey}>
                 <summary className="tools-group-title" id={`tools-${group.key}`}>
@@ -132,10 +133,6 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
             </section>
           );
         })}
-        <div className="tools-footer">
-          <span>顶栏已提供「文明 / 单位 / 建筑 / 科技 / 地图 / 更新历史」，此处不再重复</span>
-          <span className="tools-footer-hint">Esc 关闭</span>
-        </div>
       </div>
     </div>
   );

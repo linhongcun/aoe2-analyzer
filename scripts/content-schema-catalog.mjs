@@ -63,6 +63,7 @@ export const SCHEMA_CATALOG = {
       ['mapPreviews', 'map-previews'],
       ['search-py', 'search-py'],
       ['page-metadata', 'page-metadata'],
+      ['patch-search', 'patch-search'],
       ['team_bonuses', 'team-bonuses'],
       ['scripted_unmodeled_mechanisms', 'scripted-unmodeled-mechanisms'],
       ['ladder-beginner', 'ladder-beginner'],

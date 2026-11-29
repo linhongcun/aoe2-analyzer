@@ -12,6 +12,7 @@ import {
   TOOL_GROUPS,
   WIKI,
   WIKI_NAV_KEYS,
+  navPlacement,
   sectionOf,
 } from '../../src/shared/nav/sections';
 import { ToolsMenu } from '../../src/app/nav/ToolsMenu';
@@ -45,13 +46,20 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
     expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(25);
-    expect(menuHtml).toContain('顶栏已提供「文明 / 单位 / 建筑 / 科技 / 地图 / 更新历史」，此处不再重复');
+    expect(menuHtml).not.toContain('tools-footer');
   });
 
-  it('四组按高频工具优先排序，有标题与登记说明且去重后组内图标互不重复', () => {
+  it('五组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
     const html = home();
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
-      expect(groups.map((group) => group.title)).toEqual(['对局计划', '经济计算', '资料', '新手入门']);
+      expect(groups.map((group) => group.title)).toEqual(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+      expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
+        ['start', 'builds', 'matchup', 'team-fit', 'match-review'],
+        ['duel', 'siege', 'simulator', 'garrison-healing'],
+        ['production', 'eco-payoff', 'market', 'relic-income', 'trade-income', 'construction'],
+        ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps', 'patches'],
+        ['glossary', 'game-guide', 'campaigns', 'game-clock', 'hotkeys'],
+      ]);
       for (const group of groups) {
         expect(group.desc.length).toBeGreaterThan(0);
         expect(group.sections.length).toBeGreaterThan(0);
@@ -84,7 +92,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('ToolsMenu 抽屉态直展四组无二级按钮，首页与百科页及非工具页零展开，桌面态不变', () => {
+  it('ToolsMenu 抽屉态直展五组无二级按钮，首页与百科页及非工具页零展开，桌面平铺无折叠', () => {
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
     const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
@@ -92,13 +100,16 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     for (const path of ['/', '/civs', '/civ/Franks', '/about-data']) {
       const html = renderDrawer(path);
       expect(html, path).not.toContain('<button');
-      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(4);
+      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(5);
       expect(openDetailsCount(html), `${path} 不应展开任何工具组`).toBe(0);
     }
 
     const duelHtml = renderDrawer('/duel');
-    expect(openDetailsCount(duelHtml)).toBe(1);
-    expect(duelHtml).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-planning"/);
+    expect(openDetailsCount(duelHtml)).toBe(0);
+
+    const siegeHtml = renderDrawer('/siege');
+    expect(openDetailsCount(siegeHtml)).toBe(1);
+    expect(siegeHtml).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-combat"/);
 
     const bonusesHtml = renderDrawer('/bonuses');
     expect(openDetailsCount(bonusesHtml)).toBe(1);
@@ -107,8 +118,8 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     const desktopHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: false })));
     expect(desktopHtml).toContain('<button');
     expect(desktopHtml).not.toContain('<details');
-    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(4);
-    expect(desktopHtml).toContain('tools-footer');
+    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(5);
+    expect(desktopHtml).not.toContain('tools-footer');
   });
 
   it('市场买卖与经济科技收益归入经济计算', () => {
@@ -116,7 +127,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(economy.sections.map((s) => s.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
   });
 
-  it('团队子页归入团队分区且自动展开抽屉对局计划分组，不增减主导航与首页条目', () => {
+  it('团队子页归入团队分区且自动展开抽屉开局与对局分组，不增减主导航与首页条目', () => {
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
     const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
@@ -127,7 +138,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     for (const path of ['/team-bonuses', '/team-plan']) {
       const html = renderDrawer(path);
       expect(openDetailsCount(html), path).toBe(1);
-      expect(html, path).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-planning"/);
+      expect(html, path).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-match"/);
     }
     expect(ALL.some((s) => s.key === 'team-bonuses' || s.key === 'team-plan')).toBe(false);
     expect(HOME_GROUPS.flatMap((group) => group.sections).some((s) => s.key === 'team-bonuses' || s.key === 'team-plan')).toBe(false);
@@ -144,5 +155,33 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(false);
       expect(html, s.key).not.toContain(`href="${s.path}"`);
     }
+  });
+
+  it('navPlacement 把快捷页状态归入常用工具，隐藏百科与普通工具归入折叠组', () => {
+    for (const path of ['/duel', '/matchup/mixed-army', '/matchup/castle-defense', '/matchup/scouting', '/production', '/compare']) {
+      expect(navPlacement(path).type, path).toBe('quick');
+    }
+    for (const [path, type, group] of [
+      ['/', 'home', null],
+      ['/civs', 'wiki', null],
+      ['/civ/Franks', 'wiki', null],
+      ['/about-data', 'none', null],
+      ['/bonuses', 'detail', 'reference'],
+      ['/market', 'detail', 'economy'],
+      ['/team-bonuses', 'detail', 'match'],
+      ['/hotkeys', 'detail', 'beginner'],
+    ] as const) {
+      const placement = navPlacement(path);
+      expect(placement.type, path).toBe(type);
+      if (group) expect(placement.type === 'detail' ? placement.group : null, path).toBe(group);
+    }
+  });
+
+  it('移动抽屉分组剔除 5 个常用工具后恰为 20 项且 href 不重复', () => {
+    const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
+    const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
+    expect(hrefs).toHaveLength(20);
+    expect(new Set(hrefs).size).toBe(20);
+    for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
   });
 });

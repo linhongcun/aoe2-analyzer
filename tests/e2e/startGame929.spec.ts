@@ -30,7 +30,7 @@ test('#929 @1280 首页只有一条普通开一局，工具菜单同一条', asy
   await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '配置本局', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '已在大厅', exact: true })).toHaveCount(0);
-  const planning = page.locator('section[aria-labelledby="home-planning"]');
+  const planning = page.locator('section[aria-labelledby="home-match"]');
   await expect(planning.locator('a[href="#/start"]')).toHaveCount(1);
   await expect(planning.locator('a[href="#/builds"]')).toHaveCount(1);
   await expect(page.locator('#home a[href="#/start"]')).toHaveCount(1);
@@ -45,13 +45,13 @@ test('#929 @390 首页目录入口唯一且不横溢', async ({ page }) => {
   await page.goto('./#/');
   await expect(page.locator('#home a[href="#/start"]')).toHaveCount(1);
   await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
-  const planning = page.locator('section[aria-labelledby="home-planning"]');
+  const planning = page.locator('section[aria-labelledby="home-match"]');
   await planning.locator('a[href="#/start"]').scrollIntoViewIfNeeded();
   await expect(planning.locator('a[href="#/start"]')).toBeVisible();
   await expect(planning.locator('a[href="#/builds"]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '菜单', exact: true }).click();
-  await page.locator('#tools-menu details', { hasText: '对局计划' }).locator('summary').click();
+  await page.locator('#tools-menu details', { hasText: '开局与对局' }).locator('summary').click();
   await expect(page.locator('#tools-menu a[href="#/start"]')).toHaveCount(1);
 });
 

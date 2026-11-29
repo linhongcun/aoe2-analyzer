@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Link, NavLink, matchPath, useLocation } from 'react-router-dom';
+import { Link, matchPath, useLocation } from 'react-router-dom';
 import { Icon } from '../shared/ui/Icon';
 import { Loading } from '../shared/ui/widgets';
 import { QUICK_TOOL_SECTIONS, WIKI } from '../shared/nav/sections';
@@ -382,10 +382,10 @@ export function Layout({ children }: { children: ReactNode }) {
           {/* issue 774：外观段放到抽屉首屏（导航上方），≤900 页头主题按钮隐藏时不必滚到抽屉底部才能切主题。 */}
           {menu && <MobileTheme preference={preference} onSelect={select} />}
           <div className="ngroup">
-            <NavLink to="/" end className={() => `nitem${pathname === '/' ? ' on' : ''}`} data-t="home">
+            <Link to="/" className={`nitem${pathname === '/' ? ' on' : ''}`} aria-current={pathname === '/' ? 'page' : undefined} data-t="home">
               <Icon name="home" />
               首页
-            </NavLink>
+            </Link>
             <span className="nav-group-label">百科</span>
             {WIKI.filter((s) => !s.hideNav).map((s) => (
               <NavItem key={s.key} s={s} path={pathname} />
@@ -395,7 +395,12 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span className="nav-group-label">常用工具</span>
                 <div className="drawer-quick">
                   {QUICK_TOOL_SECTIONS.map((s) => (
-                    <Link key={s.key} to={s.path} className={`drawer-quick-item${s.match.test(pathname) ? ' is-current' : ''}`}>
+                    <Link
+                      key={s.key}
+                      to={s.path}
+                      className={`drawer-quick-item${s.match.test(pathname) ? ' is-current' : ''}`}
+                      aria-current={s.match.test(pathname) ? 'page' : undefined}
+                    >
                       <Icon name={s.icon} />
                       {s.label}
                     </Link>
@@ -408,14 +413,14 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
           {menu && (
             <div className="drawer-footer">
-              <NavLink
+              <Link
                 to="/about-data"
-                className={({ isActive }) => `drawer-data-link${isActive ? ' on' : ''}`}
+                className={`drawer-data-link${pathname === '/about-data' ? ' on' : ''}`}
                 aria-label={`关于数据（DE ${DATA_SOURCES.patch.build}），数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
               >
                 <Icon name="database" />
                 <span>关于数据（DE {DATA_SOURCES.patch.build}）</span>
-              </NavLink>
+              </Link>
               <a href={REPO} className="drawer-repo-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库（在新标签页打开）">
                 <Icon name="github" />
                 <span>GitHub 仓库</span>

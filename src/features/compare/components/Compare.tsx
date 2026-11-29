@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { CivEvaluationData, EvalAge, EvalTheater, GoldState, NavalEvaluationData } from '../../../domain/civEvaluationTypes';
@@ -122,8 +122,28 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
             ...(ignoredNavalGold ? { compareNavalGoldIgnored: true } : {}),
           }
         : undefined;
-    navigate({ pathname: '/compare', search }, { replace: true, state: nextState });
+    navigate({ pathname: '/compare', search, hash: location.hash }, { replace: true, state: nextState });
   }, [location, pathname, query, search, needsReplace, invalidEval, invalidTheater, ignoredNavalGold, navigate]);
+
+  const previousHash = useRef<string | null>(null);
+  useEffect(() => {
+    const shouldScroll = location.hash === '#compare-eval' && previousHash.current !== '#compare-eval';
+    previousHash.current = location.hash;
+    if (!shouldScroll) return;
+    let frame = 0;
+    let tries = 0;
+    const scrollWhenReady = () => {
+      const target = document.getElementById('compare-eval');
+      if (target) {
+        target.scrollIntoView({ block: 'start' });
+        return;
+      }
+      tries += 1;
+      if (tries < 120) frame = requestAnimationFrame(scrollWhenReady);
+    };
+    frame = requestAnimationFrame(scrollWhenReady);
+    return () => cancelAnimationFrame(frame);
+  }, [location.hash]);
 
   const selectCivilization = (side: 'a' | 'b', civ: string) => {
     const next = selectCompareCivilization(query, side, civ);

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const GROUPS = ['对局计划', '经济计算', '资料', '新手入门'];
+const GROUPS = ['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门'];
 const TOPBAR_WIKI_HREFS = ['#/civs', '#/units', '#/buildings', '#/techs', '#/maps', '#/patches'];
 const EXTENDED_REF_HREFS = ['#/bonuses', '#/dlc', '#/content-guide', '#/ladder'];
 
@@ -54,7 +54,7 @@ for (const width of [1031, 1280])
     await expect(panel.getByRole('link')).toHaveCount(25);
     for (const href of TOPBAR_WIKI_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 不应重复`).toHaveCount(0);
     for (const href of EXTENDED_REF_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 应保留`).toHaveCount(1);
-    await expect(panel.locator('.tools-footer')).toContainText('顶栏已提供「文明 / 单位 / 建筑 / 科技 / 地图 / 更新历史」，此处不再重复');
+    await expect(panel.locator('.tools-footer')).toHaveCount(0);
 
     // 四组内部图标 SVG 路径彼此不同，消除同组撞车。
     const duplicateGroups = await panel.locator('.tools-group').evaluateAll((groups) =>

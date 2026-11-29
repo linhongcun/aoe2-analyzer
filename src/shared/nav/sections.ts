@@ -23,6 +23,8 @@ export interface Section {
   aliases?: readonly string[];
   /** 全局搜索俗称 */
   searchAliases?: readonly string[];
+  /** 全局搜索里的短用途；缺省用 desc */
+  searchSub?: string;
 }
 
 function toSection(page: PageDef): Section {
@@ -40,6 +42,7 @@ function toSection(page: PageDef): Section {
     hideNav: page.hideNav,
     aliases: page.aliases,
     searchAliases: page.searchAliases,
+    searchSub: page.searchSub,
   };
 }
 
@@ -51,10 +54,13 @@ export const FUTURE: Section[] = PAGES.filter((page) => page.lane === 'future').
 
 export const ALL = [...WIKI, ...TOOLS, ...SECONDARY_TOOLS, ...FUTURE];
 /** 两处入口都从模块的 group 派生，新增已上线模块自动进入对应分组。 */
-export const HOME_GROUPS = SECTION_GROUPS.map((group) => ({
-  ...group,
-  sections: ALL.filter((section) => section.status !== 'planned' && section.group === group.key),
-}));
+export const HOME_GROUPS = SECTION_GROUPS.map((group) => {
+  const rank = new Map<string, number>(group.order.map((key, index) => [key, index] as const));
+  const sections = ALL.filter((section) => section.status !== 'planned' && section.group === group.key).sort(
+    (a, b) => (rank.get(a.key) ?? group.order.length) - (rank.get(b.key) ?? group.order.length) || a.key.localeCompare(b.key),
+  );
+  return { ...group, sections };
+});
 export const TOOL_GROUPS = HOME_GROUPS;
 
 /** 顶栏与抽屉「百科」一级入口键集合（未隐藏的 wiki 项），供工具面板与常用工具去重。 */
@@ -74,3 +80,16 @@ export const QUICK_TOOL_SECTIONS: readonly Section[] = SEARCH_QUICK_SECTIONS.fil
 export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
 
 export const sectionOf = (path: string) => ALL.find((s) => s.match.test(path));
+
+export type NavPlacement =
+  { type: 'home' } | { type: 'none' } | { type: 'wiki' | 'quick'; section: Section } | { type: 'detail'; section: Section; group: SectionGroup };
+
+/** 导航归属唯一状态机：先求 section，再按一级百科 / 常用工具 / 折叠组分类。查询串由 Router pathname 天然排除。 */
+export function navPlacement(pathname: string): NavPlacement {
+  if (pathname === '/') return { type: 'home' };
+  const section = sectionOf(pathname);
+  if (!section) return { type: 'none' };
+  if (WIKI_NAV_KEYS.has(section.key)) return { type: 'wiki', section };
+  if (QUICK_TOOL_KEYS.includes(section.key)) return { type: 'quick', section };
+  return { type: 'detail', section, group: section.group };
+}

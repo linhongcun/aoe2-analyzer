@@ -327,6 +327,14 @@
     "py": "penhuochuanhedeluomengzhanjiandegongjisudu",
     "pyi": "phchdlmzjdgjsd"
   },
+  "团战分工": {
+    "py": "tuanzhanfengong",
+    "pyi": "tzfg"
+  },
+  "团队加成": {
+    "py": "tuanduijiacheng",
+    "pyi": "tdjc"
+  },
   "圣物不仅能产生黄金，还能产生食物": {
     "py": "shengwubujinnengchanshenghuangjinhainengchanshengshiwu",
     "pyi": "swbjncshjhncssw"
@@ -598,10 +606,6 @@
   "扳指、帕提亚战术免费": {
     "py": "banzhipatiyazhanshumianfei",
     "pyi": "bzptyzsmf"
-  },
-  "持续生产": {
-    "py": "chixushengchan",
-    "pyi": "cxsc"
   },
   "捕鱼船和村民存放的食物 +5%": {
     "py": "buyuchuanhecunmincunfangdeshiwu",
@@ -942,6 +946,10 @@
   "瓦兰吉卫队的攻击速度 +25%，产生的黄金 +50%": {
     "py": "walanjiweiduidegongjisuduchanshengdehuangjin",
     "pyi": "wljwddgjsdcsdhj"
+  },
+  "生产与费用": {
+    "py": "shengchanyufeiyong",
+    "pyi": "scyfy"
   },
   "石矿工不仅能产生石料，还能产生黄金": {
     "py": "shikuanggongbujinnengchanshengshiliaohainengchanshenghuangjin",

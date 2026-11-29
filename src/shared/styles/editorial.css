@@ -307,6 +307,13 @@ a.hcard:hover {
   color: var(--color-muted);
   cursor: default;
 }
+.cmdk-empty {
+  margin: 0;
+  padding: 28px 14px;
+  color: var(--color-muted);
+  text-align: center;
+  font-size: var(--fs-sm);
+}
 .cmdk-list li.on {
   background: var(--color-route-current);
   color: var(--color-on-route-current);

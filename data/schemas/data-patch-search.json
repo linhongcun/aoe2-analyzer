@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-patch-search.json",
+  "type": "array",
+  "minItems": 1,
+  "uniqueItems": true,
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9]+$"
+      },
+      "date": {
+        "type": "string",
+        "format": "iso-date-past"
+      },
+      "title": {
+        "$ref": "common.defs.json#/$defs/nonEmptyString"
+      }
+    },
+    "required": ["id", "date"],
+    "additionalProperties": false
+  }
+}

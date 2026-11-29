@@ -115,9 +115,16 @@ for (const f of readdirSync(path.join(root, 'data/game/build-orders')).filter((f
     note: '时间以模拟结果为准；实战受地图和操作影响。',
   });
 }
+const patchSearchRows = [];
+const patchSearchIds = new Set();
 try {
   for (const f of readdirSync(path.join(root, 'data/game/patches')).filter((f) => f.endsWith('.json'))) {
     const p = read('patches/' + f.slice(0, -5));
+    if (patchSearchIds.has(p.id)) throw new Error(`重复补丁编号：${p.id}`);
+    patchSearchIds.add(p.id);
+    const date = p.releaseDate ?? p.date;
+    if (!date) throw new Error(`补丁 ${p.id} 缺少发布日期`);
+    patchSearchRows.push({ id: p.id, ...(typeof p.title === 'string' && p.title.trim() ? { title: p.title } : {}), date });
     add(`/patches/${p.id}`, `DE Update ${p.id}`, `查看 ${p.id} 的平衡调整、新内容和文明改动。`);
     for (const target of p.archivedTargets ?? []) {
       const route = `/${target.targetType}/${target.targetId}`;
@@ -137,6 +144,9 @@ try {
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
+patchSearchRows.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+const patchSearchTarget = path.join(root, 'data/game/patch-search.json');
+const patchSearchContents = JSON.stringify(patchSearchRows) + '\n';
 const target = path.join(root, 'data/game/page-metadata.json');
 // 已有键保持原顺序，避免只因登记表遍历顺序变化而重写整份 JSON。
 const previous = JSON.parse(readFileSync(target, 'utf8'));
@@ -146,5 +156,9 @@ for (const key of Object.keys(pages)) if (!ordered[key]) ordered[key] = pages[ke
 const contents = JSON.stringify(ordered) + '\n';
 if (process.argv.includes('--check')) {
   if (readFileSync(target, 'utf8') !== contents) throw new Error('page-metadata.json 需要重新生成');
-} else writeFileSync(target, contents);
-console.log(`页面元数据：${Object.keys(pages).length} 页`);
+  if (readFileSync(patchSearchTarget, 'utf8') !== patchSearchContents) throw new Error('patch-search.json 需要重新生成');
+} else {
+  writeFileSync(target, contents);
+  writeFileSync(patchSearchTarget, patchSearchContents);
+}
+console.log(`页面元数据：${Object.keys(pages).length} 页；补丁搜索：${patchSearchRows.length} 条`);

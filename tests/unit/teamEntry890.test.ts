@@ -19,7 +19,7 @@ describe('团队单一入口（#890）', () => {
     const fit = PAGES.find((page) => page.key === 'team-fit');
     const bonuses = PAGES.find((page) => page.key === 'team-bonuses');
     const plan = PAGES.find((page) => page.key === 'team-plan');
-    expect(fit).toMatchObject({ path: '/team-fit', lane: 'secondary', group: 'planning', label: '团队', component: 'TeamFit' });
+    expect(fit).toMatchObject({ path: '/team-fit', lane: 'secondary', group: 'match', label: '团队', component: 'TeamFit' });
     expect(bonuses).toMatchObject({ path: '/team-bonuses', kind: 'page', component: 'TeamBonuses', entry: 'none' });
     expect(plan).toMatchObject({ path: '/team-plan', kind: 'page', component: 'TeamPlan', entry: 'none', omitShareSearch: true });
     expect(bonuses?.lane).toBeUndefined();
@@ -30,7 +30,7 @@ describe('团队单一入口（#890）', () => {
     expect(paths).not.toContain('/team-plan');
     for (const group of HOME_GROUPS) {
       const groupPaths = group.sections.map((section) => section.path);
-      expect(groupPaths.filter((path) => path === '/team-fit').length).toBe(group.key === 'planning' ? 1 : 0);
+      expect(groupPaths.filter((path) => path === '/team-fit').length).toBe(group.key === 'match' ? 1 : 0);
       expect(groupPaths).not.toContain('/team-bonuses');
       expect(groupPaths).not.toContain('/team-plan');
     }
@@ -49,18 +49,17 @@ describe('团队单一入口（#890）', () => {
     const html = renderToStaticMarkup(createElement(SearchProbe));
     const items: SearchItem[] = JSON.parse(html.slice('<script>'.length, -'</script>'.length));
     const teamPages = items.filter((item) => item.kind === 'page' && ['/team-fit', '/team-bonuses', '/team-plan'].includes(item.href));
-    expect(teamPages.map((item) => item.href)).toEqual(['/team-fit']);
+    expect(teamPages.map((item) => item.href)).toEqual(['/team-fit', '/team-plan', '/team-bonuses']);
     expect(teamPages[0]).toMatchObject({ zh: '团队', py: 'tuandui', pyi: 'td' });
-    for (const query of ['团队', '文明搭配', '团队加成', '团战分工', '队伍加成', 'td']) {
+    for (const query of ['团队', '文明搭配', 'td']) {
       expect(
         search(items, query).some((item) => item.href === '/team-fit'),
         query,
       ).toBe(true);
-      expect(
-        search(items, query).some((item) => item.href === '/team-bonuses' || item.href === '/team-plan'),
-        query,
-      ).toBe(false);
     }
+    expect(search(items, '团队加成')[0]?.href).toBe('/team-bonuses');
+    expect(search(items, '团战分工')[0]?.href).toBe('/team-plan');
+    expect(search(items, '队伍加成')[0]?.href).toBe('/team-bonuses');
     const links = fitToolLinks({ candidate: 'Franks', mates: ['Britons'] });
     expect(links?.bonuses.startsWith('/team-bonuses?')).toBe(true);
     expect(links?.plan?.startsWith('/team-plan?')).toBe(true);

@@ -3,6 +3,8 @@ import { civs, civByEn } from '../../data';
 import { useCore } from '../../data/hooks';
 import { withSearchPy, type SearchItem } from '../../domain/search';
 import { ALL } from '../../shared/nav/sections';
+import { PAGES } from '../../shared/nav/pageRegistry';
+import { PATCH_SEARCH_ITEMS } from '../../domain/patchSearch';
 import { collapse } from '../../domain/family';
 import { allCivBonuses } from '../../domain/civBonus';
 import { TYPE_ZH } from '../../domain/ratings';
@@ -14,7 +16,18 @@ import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/produc
 
 export { TECH_AKA } from '../../data/aliases';
 
-const PRODUCTION_TASKS: SearchItem[] = [
+const MODE_TASKS: SearchItem[] = [
+  {
+    kind: 'page',
+    id: 'production-legacy',
+    zh: PRODUCTION_MODE_LABELS.legacy,
+    en: 'Continuous Production',
+    py: 'chixushengchan',
+    pyi: 'cxsc',
+    href: '/production',
+    sub: '生产与费用 · 计算连续训练所需的资源供给。',
+    badge: '子模式',
+  },
   {
     kind: 'page',
     id: 'production-train-total',
@@ -23,7 +36,9 @@ const PRODUCTION_TASKS: SearchItem[] = [
     py: 'xunlianzongjia',
     pyi: 'xlzj',
     href: '/production?mode=train-total',
-    sub: '合计这批单位的训练费用，不含研究费。',
+    sub: '生产与费用 · 合计这批单位的训练费用。',
+    aliases: ['固定兵量费用', '造兵费用', '练兵费用', '训练费用'],
+    badge: '子模式',
   },
   {
     kind: 'page',
@@ -33,8 +48,9 @@ const PRODUCTION_TASKS: SearchItem[] = [
     py: 'zhenrongxinzengfeiyong',
     pyi: 'zrxzfy',
     href: '/production?mode=army-cost',
-    sub: '计算新增兵种和未完成研究还要花多少资源。',
+    sub: '生产与费用 · 计算新增训练和未完成研究的费用。',
     aliases: ['研究费用'],
+    badge: '子模式',
   },
   {
     kind: 'page',
@@ -44,7 +60,32 @@ const PRODUCTION_TASKS: SearchItem[] = [
     py: 'kuawenmingxunlianduizhao',
     pyi: 'kwmxldz',
     href: TRAIN_COMPARE_ENTRY,
-    sub: '比较不同文明在同一座马厩的训练间隔与费用。',
+    sub: '生产与费用 · 对照各文明的训练间隔与费用。',
+    badge: '子模式',
+  },
+  {
+    kind: 'page',
+    id: 'compare-naval-eval',
+    zh: '海战评估',
+    en: 'Naval Evaluation',
+    py: 'haizhanpinggu',
+    pyi: 'hzpg',
+    href: '/compare?theater=naval#compare-eval',
+    sub: '文明对比 · 定位两个文明的海战六维评估。',
+    aliases: ['海战能力', '对比海战', '海战对比', '海战 6 维', 'naval'],
+    badge: '子模式',
+  },
+  {
+    kind: 'page',
+    id: 'duel-mixed',
+    zh: '混编对战',
+    en: 'Mixed Duel',
+    py: 'hunbianduizhan',
+    pyi: 'hbdz',
+    href: '/duel?m=mix',
+    sub: '单位 PK · 模拟两边混编部队的交战结果。',
+    aliases: ['混编', '混编 PK', '多兵种对拼', 'mixed duel'],
+    badge: '子模式',
   },
 ];
 
@@ -57,8 +98,19 @@ export function useSearchIndex(): SearchItem[] {
       zh: s.label,
       en: s.en,
       href: s.path,
-      sub: s.key === 'simulator' ? '选一个单位，查看所选科技的累计研究费用。' : s.desc,
+      sub: s.key === 'simulator' ? '选一个单位，查看所选科技的累计研究费用。' : (s.searchSub ?? s.desc),
       aliases: s.searchAliases ? [...s.searchAliases] : undefined,
+      badge: s.lane === 'wiki' ? '百科' : '工具',
+    }));
+    const searchEntries = PAGES.filter((page) => page.searchEntry).map((page) => ({
+      kind: 'page' as const,
+      id: page.key,
+      zh: page.label!,
+      en: page.en!,
+      href: page.path,
+      sub: page.desc!,
+      aliases: page.searchAliases ? [...page.searchAliases] : undefined,
+      badge: '子页',
     }));
     civs.forEach((c) =>
       items.push({
@@ -145,6 +197,6 @@ export function useSearchIndex(): SearchItem[] {
         late: true,
       }),
     );
-    return [...items, ...PRODUCTION_TASKS, ...glossarySearchItems].map(withSearchPy);
+    return [...items, ...searchEntries, ...MODE_TASKS, ...PATCH_SEARCH_ITEMS, ...glossarySearchItems].map(withSearchPy);
   }, [core]);
 }
