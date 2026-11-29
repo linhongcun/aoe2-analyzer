@@ -370,9 +370,11 @@ test.describe('#1455 生产页四模式字段旁报错、条件 ARIA 与报错�
       await page.goto('./#/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns');
 
       const input = page.getByRole('textbox', { name: '目标数量', exact: true });
-      const applyBtn = page.getByRole('button', { name: '应用数量', exact: true });
+      const unitSelect = page.getByRole('combobox', { name: '对照单位', exact: true });
       const copyBtn = page.getByRole('button', { name: '复制对照链接', exact: true });
       const fieldErr = page.locator('#train-compare-target-error');
+
+      await expect(page.getByRole('button', { name: '应用数量', exact: true })).toHaveCount(0);
 
       // 合法态无 aria-invalid、无 aria-describedby、无字段错误
       await expect(input).not.toHaveAttribute('aria-invalid');
@@ -388,32 +390,36 @@ test.describe('#1455 生产页四模式字段旁报错、条件 ARIA 与报错�
         await expect(fieldErr).not.toHaveAttribute('role');
         await assertNowrapRanges(fieldErr.locator('.num.nw'));
 
-        // 输入框与应用按钮仍在同一行，错误提示占下一整行且在视口内
+        // 目标数量输入框与对照单位等宽对齐，错误提示占下一整行且在视口内
         const inputBox = (await input.boundingBox())!;
-        const btnBox = (await applyBtn.boundingBox())!;
+        const unitBox = (await unitSelect.boundingBox())!;
         const errBox = (await fieldErr.boundingBox())!;
-        expect(Math.abs(inputBox.y - btnBox.y)).toBeLessThanOrEqual(4);
+        expect(Math.abs(inputBox.width - unitBox.width)).toBeLessThanOrEqual(2);
         expect(errBox.y).toBeGreaterThanOrEqual(inputBox.y + inputBox.height - 2);
         expect(errBox.y + errBox.height).toBeLessThanOrEqual(height + 1);
 
         await expect(copyBtn).toBeDisabled();
         await expect(page.getByRole('alert')).toHaveCount(1);
         await expect(page.locator('.train-compare-results [role="alert"]')).toHaveText(
-          '目标数量未应用。修正后点击“应用数量”更新对照；修正前不能复制对照链接。',
+          '目标数量无效，未更新对照。请填写 1–1000 的整数；修正后将自动更新，修正前不能复制对照链接。',
         );
         await assertNoOverflow(page);
       }
 
-      // 改为合法未应用草稿：字段错误与 ARIA 立即消失，结果区切回 status 说明
+      // 改为合法数字：字段错误与 alert 立即消失，无旧 status，并防抖自动更新至 n=20
       await input.fill('20');
       await expect(fieldErr).toHaveCount(0);
       await expect(input).not.toHaveAttribute('aria-invalid');
       await expect(input).not.toHaveAttribute('aria-describedby');
       await expect(page.getByRole('alert')).toHaveCount(0);
-      await expect(page.locator('.train-compare-results [role="status"]')).toContainText('应用数量后更新对照。');
+      await expect(page.locator('.train-compare-results [role="status"]')).toHaveCount(0);
+      await expect(copyBtn).toBeEnabled();
+      await expect(page).toHaveURL(/n=20/);
+      await expect(page.getByTestId('train-compare-row')).toHaveCount(2);
 
-      // 恢复已应用值 10：恢复对照结果与复制按钮
+      // 改回 10：防抖自动恢复对照结果与复制按钮
       await input.fill('10');
+      await expect(page).toHaveURL(/n=10/);
       await expect(copyBtn).toBeEnabled();
       await expect(page.getByTestId('train-compare-row')).toHaveCount(2);
       expect(errors).toEqual([]);

@@ -14,6 +14,7 @@ import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
+import { ProdExampleGuide, TRAIN_TOTAL_EXAMPLE_CONFIG, TRAIN_TOTAL_EXAMPLE_PROMPT } from './ProdExampleGuide';
 import { QtyStepper } from './QtyStepper';
 import { decodeTrainTotal, encodeTrainTotal, legacyHrefFromTotal } from './trainTotalCodec';
 import { TRAIN_TOTAL_DESCRIPTION, TRAIN_TOTAL_FOOTER, TRAIN_TOTAL_TITLE, pendingTrainQuantity, trainTotalSummary } from './trainTotalCopy';
@@ -247,6 +248,11 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
               最多 12 条。填写的是训练数量，不是建筑数量。数量须为 1–1000
               的整数。单位列表随文明、时代和化学等解锁科技变化；当前不可用的行会保留，不会自动改成其它形态。没有可训练形态时，新行保持待选，不会自动填入某个单位。
             </p>
+            {config.rows.length === 0 && !blocked && (
+              <ProdExampleGuide prompt={TRAIN_TOTAL_EXAMPLE_PROMPT} testId="train-total-example" onApply={() => write(TRAIN_TOTAL_EXAMPLE_CONFIG)}>
+                填入示例：法兰克 <span className="num nw">10 骑士</span> + <span className="num nw">10 长枪兵</span>
+              </ProdExampleGuide>
+            )}
             <div className="train-total-row-list">
               {result.lines.map((line, index) => {
                 const row = config.rows[index];

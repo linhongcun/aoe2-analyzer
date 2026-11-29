@@ -10,6 +10,7 @@ import { productionMode } from '../../src/domain/productionMode';
 import { decodeTrainTotal, encodeTrainTotal, legacyHrefFromTotal, trainTotalHrefFrom } from '../../src/features/production/trainTotalCodec';
 import {
   TRAIN_TOTAL_EMPTY,
+  TRAIN_TOTAL_EMPTY_SCOPE,
   TRAIN_TOTAL_ESTIMATE_SCOPE,
   TRAIN_TOTAL_FULL_SCOPE,
   TRAIN_TOTAL_NONE,
@@ -138,9 +139,11 @@ describe('#978 training total uses unitCost and excludes research', () => {
     expect(trainTotalSummary({ blocked: false, rowCount: 0, validCount: 0, incomplete: false })).toMatchObject({
       title: '训练总价',
       marks: [],
+      scopes: [],
       empty: TRAIN_TOTAL_EMPTY,
       showCards: false,
     });
+    expect(TRAIN_TOTAL_EMPTY_SCOPE).toContain('训练费用');
     expect(trainTotalSummary({ blocked: false, rowCount: 2, validCount: 0, incomplete: true })).toMatchObject({
       title: '训练总价',
       marks: [],

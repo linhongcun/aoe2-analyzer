@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civs, civByEn } from '../../data';
 import type { ProductionContext } from '../../domain/production';
@@ -15,7 +15,17 @@ import { availableTrainingCivs, compareTraining } from './trainCompareModel';
 import { AppliedText } from './AppliedText';
 import { CompareNumberText } from './CompareNumberText';
 
+const DEBOUNCE_MS = 250;
+const DEFAULT_TARGET_N = 10;
+
 const num = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+
+function parseValidTargetCount(raw: string): number | null {
+  if (!/^[1-9]\d*$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value >= 1 && value <= 1000 ? value : null;
+}
+
 export function ProductionTrainCompare({ context, config }: { context: ProductionContext; config: TrainCompareConfig }) {
   const location = useLocation(),
     navigate = useNavigate();
@@ -23,28 +33,70 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
   const result = useMemo(() => compareTraining(context, { ...config, civs: config.civs ?? available }), [context, config, available]);
   const [draft, setDraft] = useState(String(config.n));
   const [observedSearch, setObservedSearch] = useState(location.search);
+  const [composing, setComposing] = useState(false);
+  const composingRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
   if (observedSearch !== location.search) {
     setObservedSearch(location.search);
     setDraft(String(config.n));
+    setComposing(false);
   }
-  const changed = draft !== String(config.n);
-  const invalidDraft = !/^[1-9]\d*$/.test(draft) || !Number.isSafeInteger(+draft) || +draft < 1 || +draft > 1000;
+  const clearPendingTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    composingRef.current = false;
+    return () => {
+      clearPendingTimer();
+    };
+  }, [location.search, clearPendingTimer]);
+  const validN = parseValidTargetCount(draft);
+  const invalidDraft = validN === null;
+  const resolved = useMemo(() => ({ ...config, civs: result.civs }), [config, result.civs]);
+  const shareStateKey = validN !== null && !result.errors.length ? '?' + encodeTrainCompare({ ...resolved, n: validN }) : `invalid:${location.search}`;
   const { copy, status, manualLink, reset } = useShareLink({
-    stateKey: location.search,
+    stateKey: shareStateKey,
     successMessage: '对照链接已复制，包含当前全部选择。',
     failureMessage: '自动复制失败，请手动复制下方完整链接。',
   });
-  const resolved = { ...config, civs: result.civs };
-  const update = (fields: Partial<TrainCompareConfig>) => {
-    reset();
-    navigate('/production?' + encodeTrainCompare({ ...resolved, ...fields }));
+  useEffect(() => {
+    clearPendingTimer();
+    if (composing || validN === null || validN === config.n) return;
+    const nextSearch = '?' + encodeTrainCompare({ ...resolved, n: validN });
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      navigate({ pathname: '/production', search: nextSearch }, { replace: true });
+    }, DEBOUNCE_MS);
+    return clearPendingTimer;
+  }, [clearPendingTimer, composing, config.n, navigate, resolved, validN]);
+  const commitQuantity = (raw: string) => {
+    const nextN = parseValidTargetCount(raw);
+    clearPendingTimer();
+    if (nextN === null || nextN === config.n) return;
+    navigate({ pathname: '/production', search: '?' + encodeTrainCompare({ ...resolved, n: nextN }) }, { replace: true });
   };
-  const share = () =>
-    copy(() => {
+  const update = (fields: Partial<TrainCompareConfig>) => {
+    if (validN === null) return;
+    clearPendingTimer();
+    reset();
+    navigate('/production?' + encodeTrainCompare({ ...resolved, n: validN, ...fields }));
+  };
+  const share = () => {
+    if (validN === null || result.errors.length) return;
+    clearPendingTimer();
+    const nextQuery = encodeTrainCompare({ ...resolved, n: validN });
+    if (validN !== config.n) {
+      navigate({ pathname: '/production', search: '?' + nextQuery }, { replace: true });
+    }
+    void copy(() => {
       const url = new URL(window.location.href);
-      url.hash = '/production?' + encodeTrainCompare(resolved);
+      url.hash = '/production?' + nextQuery;
       return url.href;
     });
+  };
   return (
     <section className="pane train-compare-page" data-testid="train-compare-page">
       <ToolPageHeader
@@ -54,14 +106,18 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
         subnav={<ProductionModeNav />}
         dock={
           <CalcDock
-            note={!changed ? status : ''}
+            note={!invalidDraft ? status : ''}
             resultId="train-compare-results-title"
             actions={[
-              { label: '复制对照链接', icon: 'copy', disabled: changed || !!result.errors.length, onClick: () => void share() },
+              { label: '复制对照链接', icon: 'copy', disabled: invalidDraft || !!result.errors.length, onClick: share },
               {
                 label: '重置',
                 icon: 'rotate-ccw',
                 onClick: () => {
+                  clearPendingTimer();
+                  composingRef.current = false;
+                  setComposing(false);
+                  setDraft(String(DEFAULT_TARGET_N));
                   reset();
                   navigate(TRAIN_COMPARE_ENTRY);
                 },
@@ -70,7 +126,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
           />
         }
       />
-      {!changed && manualLink && (
+      {!invalidDraft && manualLink && (
         <label className="train-compare-manual">
           手动复制对照链接
           <textarea aria-label="手动复制对照链接" value={manualLink} readOnly rows={3} onFocus={(event) => event.currentTarget.select()} />
@@ -82,7 +138,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
           <div className="train-compare-settings">
             <label>
               对照单位
-              <select aria-label="对照单位" value={config.unit} disabled={changed} onChange={(event) => update({ unit: +event.target.value })}>
+              <select aria-label="对照单位" value={config.unit} disabled={invalidDraft} onChange={(event) => update({ unit: +event.target.value })}>
                 {TRAIN_COMPARE_UNITS.map((id) => (
                   <option key={id} value={id}>
                     {context.core.unitById[id]?.zh ?? id}
@@ -93,12 +149,8 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                reset();
-                if (invalidDraft) {
-                  const params = new URLSearchParams(encodeTrainCompare(resolved));
-                  params.set('n', draft);
-                  navigate('/production?' + params.toString());
-                } else update({ n: +draft });
+                if (composingRef.current) return;
+                commitQuantity(draft);
               }}
             >
               <label>
@@ -107,18 +159,30 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                   aria-label="目标数量"
                   type="text"
                   inputMode="numeric"
+                  placeholder="填写 1–1000"
                   value={draft}
                   aria-invalid={invalidDraft || undefined}
                   aria-describedby={invalidDraft ? 'train-compare-target-error' : undefined}
+                  onCompositionStart={() => {
+                    clearPendingTimer();
+                    composingRef.current = true;
+                    setComposing(true);
+                  }}
+                  onCompositionEnd={(event) => {
+                    composingRef.current = false;
+                    setComposing(false);
+                    setDraft(event.currentTarget.value);
+                  }}
+                  onBlur={(event) => {
+                    if (composingRef.current) return;
+                    commitQuantity(event.currentTarget.value);
+                  }}
                   onChange={(event) => {
                     setDraft(event.target.value);
                     reset();
                   }}
                 />
               </label>
-              <button className="btn" type="submit">
-                应用数量
-              </button>
               {invalidDraft && (
                 <p className="train-compare-field-error" id="train-compare-target-error">
                   <Icon name="triangle-alert" />
@@ -140,10 +204,10 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
               选择文明（已选 <span className="num nw">{result.civs.length} 个</span>）
             </summary>
             <div className="train-compare-actions">
-              <button className="btn" type="button" disabled={changed} onClick={() => update({ civs: available })}>
+              <button className="btn" type="button" disabled={invalidDraft} onClick={() => update({ civs: available })}>
                 选择当前可用文明
               </button>
-              <button className="btn" type="button" disabled={changed} onClick={() => update({ civs: [] })}>
+              <button className="btn" type="button" disabled={invalidDraft} onClick={() => update({ civs: [] })}>
                 清空文明
               </button>
             </div>
@@ -154,7 +218,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                     type="checkbox"
                     value={civ.en}
                     checked={result.civs.includes(civ.en)}
-                    disabled={changed}
+                    disabled={invalidDraft}
                     onChange={(event) => update({ civs: event.target.checked ? [...result.civs, civ.en] : result.civs.filter((name) => name !== civ.en) })}
                   />
                   <span>
@@ -170,19 +234,12 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
           <h2 id="train-compare-results-title" className="calc-dock-target" tabIndex={-1}>
             训练对照结果
           </h2>
-          {changed && (
-            <p className="note" role={invalidDraft ? 'alert' : 'status'}>
-              {invalidDraft ? (
-                '目标数量未应用。修正后点击“应用数量”更新对照；修正前不能复制对照链接。'
-              ) : (
-                <>
-                  <CompareNumberText text="应用数量后更新对照。" />
-                  当前未生成结果或可复制链接。
-                </>
-              )}
+          {invalidDraft && (
+            <p className="note" role="alert">
+              目标数量无效，未更新对照。请填写 <span className="num nw">1–1000</span> 的整数；修正后将自动更新，修正前不能复制对照链接。
             </p>
           )}
-          {!changed &&
+          {!invalidDraft &&
             (result.errors.length ? (
               <p role="alert">
                 <CompareNumberText text={result.errors.join(' ')} />

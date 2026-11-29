@@ -355,13 +355,6 @@
   .army-editor-columns {
     grid-template-columns: 1fr;
   }
-  .army-cost-page .team-sections {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .army-cost-page .team-sections > * {
-    text-align: center;
-  }
 }
 
 .army-supply-entry {

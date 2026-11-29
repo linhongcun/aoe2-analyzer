@@ -257,6 +257,13 @@
     flex: 1;
   }
 }
+@media (min-width: 601px) {
+  .team-plan-page nav.crumbs a[href] {
+    min-width: auto;
+    min-height: auto;
+    justify-content: flex-start;
+  }
+}
 @media print {
   :root:has(.team-plan-page),
   :root[data-theme]:has(.team-plan-page) {

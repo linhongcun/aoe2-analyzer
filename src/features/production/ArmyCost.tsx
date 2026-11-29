@@ -9,17 +9,19 @@ import { productionUnits, PRODUCTION_UNLOCK_TECH_IDS, type ProductionContext } f
 import { AGE_ZH } from '../../domain/ratings';
 import { unitTrainCount } from '../../domain/trainBatch';
 import { CostView, UnitIcon } from '../../shared/ui/art';
+import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { PairOddBillingHint } from '../../shared/ui/PairTrainingHint';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { SHARE_STATUS_PROPS, useShareLink } from '../../shared/ui/useShareLink';
+import { useShareLink } from '../../shared/ui/useShareLink';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { PRODUCTION_MODE_LABELS } from '../../domain/productionMode';
 import { decodeArmyCost, encodeArmyCost } from './armyCostCodec';
 import { ArmyResultsPanel } from './ArmyResultsPanel';
 import { ArmyUnitPicker } from './ArmyUnitPicker';
 import { armySupplyHref } from './armySupplyCodec';
+import { ARMY_COST_EXAMPLE_CONFIG, ARMY_COST_EXAMPLE_PROMPT, canShowArmyCostExample, ProdExampleGuide } from './ProdExampleGuide';
 import './armyCost.css';
 
 export default function ArmyCost({ context, loadingError }: { context: ProductionContext | null; loadingError: boolean }) {
@@ -33,7 +35,6 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
   const [picker, setPicker] = useState<number | null>(null);
   const [doneSearch, setDoneSearch] = useState('');
   const [targetSearch, setTargetSearch] = useState('');
-  const resultRef = useRef<HTMLHeadingElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const editorTitle = useRef<HTMLHeadingElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -136,22 +137,11 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.army} />}
         subnav={<ProductionModeNav />}
         dock={
-          <div className="army-actions">
-            <button type="button" className="btn" disabled={!config || decoded.dataChanged} onClick={copy}>
-              <Icon name="copy" />
-              复制方案链接
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setEditing(false);
-                requestAnimationFrame(() => focus(resultRef.current));
-              }}
-            >
-              查看费用
-            </button>
-          </div>
+          <CalcDock
+            actions={[{ label: '复制方案链接', icon: 'copy', disabled: !config || decoded.dataChanged, onClick: copy }]}
+            resultId={editing || !config ? undefined : 'army-result-title'}
+            note={share.status}
+          />
         }
       />
       <p className="army-boundary">
@@ -168,7 +158,6 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
           原兵种、数量和研究状态未更改。
         </p>
       )}
-      {share.status && <p {...(share.manualLink ? { role: 'alert' } : SHARE_STATUS_PROPS)}>{share.status}</p>}
       {share.manualLink && (
         <label>
           手动复制完整链接
@@ -187,9 +176,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
       )}
       {!config ? (
         <section className="army-card">
-          <h2 ref={resultRef} tabIndex={-1}>
-            无法打开这个方案链接
-          </h2>
+          <h2>无法打开这个方案链接</h2>
           <div role="alert">
             {decoded.errors.map((e) => (
               <p key={e}>{e}</p>
@@ -423,6 +410,11 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                       }}
                     />
                   )}
+                  {canShowArmyCostExample(config, context, decoded.dataChanged, picker, result) && (
+                    <ProdExampleGuide prompt={ARMY_COST_EXAMPLE_PROMPT} testId="army-cost-example" onApply={() => update(ARMY_COST_EXAMPLE_CONFIG)}>
+                      填入示例：法兰克 <span className="num nw">10 游侠</span>（含升级）
+                    </ProdExampleGuide>
+                  )}
                   <button
                     type="button"
                     className="btn"
@@ -488,7 +480,6 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
               <ArmyResultsPanel
                 config={config}
                 result={result}
-                resultRef={resultRef}
                 onRemoveResearch={(key) => update({ ...config, done: config.done.filter((k) => k !== key), targets: config.targets.filter((k) => k !== key) })}
               />
             </div>

@@ -81,9 +81,10 @@ export default function TeamBonuses() {
   return (
     <section className="pane team-bonuses-page" data-testid="team-bonuses-page">
       <ToolPageHeader
-        top={<TeamSections />}
+        crumb="团队加成"
         title="团队加成一屏汇总"
         description="选择队友文明，检查常驻效果与需要研究的团队科技。"
+        subnav={<TeamSections />}
         actions={[{ label: '复制队伍方案', icon: 'copy', disabled: !valid, onClick: () => void share() }]}
       />
       {decoded.locked && (

@@ -78,9 +78,10 @@ export default function TeamPlanPage() {
     <section className="pane team-plan-page" data-testid="team-plan-page">
       <ToolPageHeader
         className="tp-screen"
-        top={<TeamSections />}
+        crumb="团战分工"
         title="团战分工计划"
         description="记录谁出兵、谁承担任务、何时会合；各阶段按玩家各自到达的时代约定。"
+        subnav={<TeamSections />}
         dock={
           <CalcDock
             note={notice}

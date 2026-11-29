@@ -58,9 +58,9 @@ export default function TeamFit() {
   return (
     <section className="pane team-fit-page" data-testid="team-fit-page">
       <ToolPageHeader
-        top={<TeamSections />}
         title="文明搭配"
         description="先选候选，看它和队友有哪些关联。"
+        subnav={<TeamSections />}
         dock={
           <CalcDock
             note={share.status}

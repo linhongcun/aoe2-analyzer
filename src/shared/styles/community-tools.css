@@ -17,9 +17,32 @@
 .community-tool-entry:hover {
   background: var(--color-link-soft);
 }
-.team-sections a[aria-current='page'] {
+.team-sections a.community-tool-entry[aria-current='page'],
+.team-sections a.community-tool-entry[aria-current='page']:hover {
+  background: var(--color-selected);
+  border-color: var(--color-selected);
+  color: var(--color-on-selected);
   font-weight: 700;
-  border-color: var(--color-link);
+}
+/* 中和全局 .community-tool-entry:hover(--color-link-soft)，防止触屏设备(hover: none)点按后产生粘滞蓝底 */
+.team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
+  background: var(--color-surface);
+}
+@media (hover: hover) {
+  .team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
+    background: var(--color-surface-2);
+  }
+}
+.team-sections .community-tool-entry[aria-disabled='true'],
+.team-sections .community-tool-entry[aria-disabled='true']:hover {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+.team-sections .community-tool-entry:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
 }
 .community-tool-row {
   display: flex;
