@@ -36,6 +36,8 @@ const rowOf = (unitId: number, age: number, civ: string) => {
 };
 
 const labelsOf = (unitId: number, age: number, civ: string) => (rowOf(unitId, age, civ).row.modeledMechs ?? []).map((m) => m.label);
+const mergedDetailsOf = (unitId: number, age: number, civ: string, techId: number) =>
+  rowOf(unitId, age, civ).row.uniqueTechs?.find((t) => t.techId === techId)?.mechDetails ?? [];
 
 describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克制伤害加成', () => {
   it('全库 89 多文明单位 × 172 (unit, age) × 5,504 行实算遍历一致、19 组活跃来源 / 161 行 / 25 种形态精确闭环且零污染 unmodeledPills', () => {
@@ -47,6 +49,7 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
     let hitRows = 0;
     const uniqueLabels = new Set<string>();
     const activeSourceKeys = new Set<string>();
+    const mergedDetails = new Set<string>();
 
     for (const u of multi) {
       const imp = buildUnitCivRank(ctx, u, 4);
@@ -61,6 +64,7 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
           const avail = simTechs(ctx, u, row.civ);
           const availById = new Map(avail.map((x) => [x.t.id, x.t]));
           const selSet = new Set(row.selTechIds);
+          const disclosedUniqueIds = new Set((row.uniqueTechs ?? []).map((t) => t.techId));
           const expectedTargets = new Set<string>();
 
           simulate(
@@ -81,6 +85,7 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
                 const keys = new Set([...Object.keys(step.before[field]), ...Object.keys(step.after[field])]);
                 for (const k of keys) {
                   if (INTERNAL_CLASS_RE.test(k)) continue;
+                  if (step.techId !== undefined && disclosedUniqueIds.has(step.techId)) continue;
                   const diff = (step.after[field][k] ?? 0) - (step.before[field][k] ?? 0);
                   if (Math.abs(diff) > RANK_EPS) expectedTargets.add(`${field}:${k}`);
                 }
@@ -93,8 +98,10 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
           const actualTargets = new Set(mechs.flatMap((m) => m.targets.map((t) => `${m.kind === 'armc' ? 'armc' : 'bonus'}:${t}`)));
           expect(actualTargets, `target mismatch ${u.id}@${age}:${row.civ}`).toEqual(expectedTargets);
 
-          if (mechs.length > 0) {
+          const merged = (row.uniqueTechs ?? []).flatMap((t) => t.mechDetails);
+          if (mechs.length > 0 || merged.length > 0) {
             hitRows++;
+            for (const detail of merged) mergedDetails.add(detail);
             for (const m of mechs) {
               uniqueLabels.add(m.label);
               const joined = m.segments.map((s) => (s.spaceAfter ? `${s.text} ` : s.text)).join('');
@@ -123,7 +130,8 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
     expect(pairCount).toBe(172);
     expect(totalRows).toBe(5504);
     expect(hitRows).toBe(161);
-    expect(uniqueLabels.size).toBe(25);
+    expect(uniqueLabels.size).toBe(20);
+    expect(mergedDetails.size).toBe(6);
     expect(activeSourceKeys.size).toBeGreaterThanOrEqual(19);
   });
 
@@ -164,19 +172,21 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
     expect(labelsOf(448, 4, 'Gurjaras')).toEqual(['对僧侣 +39.9%']);
     for (const id of [93, 358, 359]) expect(labelsOf(id, 4, 'Bohemians')).toEqual(['克制伤害 +25%']);
     for (const id of [5, 36, 420, 691]) expect(labelsOf(id, 4, 'Burgundians')).toEqual(['克制伤害 +25%']);
-    for (const id of [1904, 1907, 1948]) expect(labelsOf(id, 4, 'Chinese')).toEqual(['克制伤害 +25% · 火箭术']);
-    for (const id of [280, 550, 588]) expect(labelsOf(id, 4, 'Saracens')).toEqual(['克制伤害 +15% · 配重块']);
-    expect(labelsOf(2633, 4, 'Danes')).toEqual(['克制伤害 +40% · 北方人之怒']);
+    for (const id of [1904, 1907, 1948]) {
+      expect(labelsOf(id, 4, 'Chinese')).toEqual([]);
+      expect(mergedDetailsOf(id, 4, 'Chinese', 52)).toEqual(['火箭术：全部克制伤害 +25%（已计入模拟器与单位 PK）']);
+    }
+    for (const id of [280, 550, 588]) {
+      expect(labelsOf(id, 4, 'Saracens')).toEqual([]);
+      expect(mergedDetailsOf(id, 4, 'Saracens', 454)).toEqual(['配重块：全部克制伤害 +15%（已计入模拟器与单位 PK）']);
+    }
+    expect(labelsOf(2633, 4, 'Danes')).toEqual([]);
+    expect(mergedDetailsOf(2633, 4, 'Danes', 1483)).toEqual(['北方人之怒：全部克制伤害 +40%（已计入模拟器与单位 PK）']);
 
     // 3. 乘法子集与单目标防过度概括
     for (const id of [279, 542]) {
-      const { row } = rowOf(id, 4, 'Chinese');
-      expect(row.modeledMechs![0]).toMatchObject({
-        kind: 'bonus-mul-subset',
-        targets: ['所有建筑', '战象', '步兵'],
-        label: '对所有建筑、战象、步兵 +25% · 火箭术',
-        detail: '火箭术：对所有建筑、战象、步兵克制伤害 +25%（仅作用于所列类别，已计入模拟器与单位 PK）',
-      });
+      expect(labelsOf(id, 4, 'Chinese')).toEqual([]);
+      expect(mergedDetailsOf(id, 4, 'Chinese', 52)).toEqual(['火箭术：对所有建筑、战象、步兵克制伤害 +25%（仅作用于所列类别，已计入模拟器与单位 PK）']);
     }
     const dane440 = rowOf(440, 4, 'Danes').row.modeledMechs![0]!;
     expect(dane440).toMatchObject({
@@ -185,10 +195,15 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
       label: '对城堡、所有建筑、城墙/城门 +40% · 北方人之怒',
       detail: '北方人之怒：对城堡、所有建筑、城墙/城门克制伤害 +40%（仅作用于所列类别，已计入模拟器与单位 PK）',
     });
-    for (const id of [279, 280, 1258, 422, 542, 548, 550, 588, 331]) {
+    for (const id of [279, 1258, 422, 542, 548, 331]) {
       expect(labelsOf(id, 4, 'Danes'), `Danes siege ${id}`).toEqual(['对所有建筑 +40% · 北方人之怒']);
     }
-    expect(labelsOf(331, 4, 'Saracens')).toEqual(['对所有建筑 +15% · 配重块']);
+    for (const id of [280, 550, 588]) {
+      expect(labelsOf(id, 4, 'Danes'), `Danes merged siege ${id}`).toEqual([]);
+      expect(mergedDetailsOf(id, 4, 'Danes', 1483)).toEqual(['北方人之怒：对所有建筑克制伤害 +40%（已计入模拟器与单位 PK）']);
+    }
+    expect(labelsOf(331, 4, 'Saracens')).toEqual([]);
+    expect(mergedDetailsOf(331, 4, 'Saracens', 454)).toEqual(['配重块：对所有建筑克制伤害 +15%（已计入模拟器与单位 PK）']);
 
     // 4. 加法单/多类、正负成对与防坑 #4（哥特 93 封建 1 -> 2 绝不误判为 +100%）
     for (const id of [567, 2704]) {
@@ -321,11 +336,11 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
           sortCol: 'dps',
           sortDir: 'desc',
           selected: [],
-          expandedCiv: null,
+          utechExp: null,
           preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
-          onToggleExpand: () => {},
+          onToggleUtech: () => {},
         }),
       ),
     );
@@ -354,11 +369,11 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
           sortCol: 'dps',
           sortDir: 'desc',
           selected: [],
-          expandedCiv: 'Bengalis',
+          utechExp: { civ: 'Bengalis', techId: null },
           preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
-          onToggleExpand: () => {},
+          onToggleUtech: () => {},
         }),
       ),
     );
@@ -381,11 +396,11 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
           sortCol: 'dps',
           sortDir: 'desc',
           selected: [],
-          expandedCiv: 'Franks',
+          utechExp: { civ: 'Franks', techId: null },
           preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
-          onToggleExpand: () => {},
+          onToggleUtech: () => {},
         }),
       ),
     );

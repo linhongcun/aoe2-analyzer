@@ -492,3 +492,155 @@
     height: 10px;
   }
 }
+
+/* issue 1697：已计入独特科技标签与研发明细（全语义令牌，双主题可用） */
+.ucr-scope-note {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+.ucr-utech-btn {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-link-soft);
+  color: var(--color-link);
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ucr-utech-btn:hover {
+  color: var(--color-link);
+  filter: brightness(0.98);
+}
+.ucr-utech-btn .ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.ucr-utech-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-link);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ucr-utech-detail-row td {
+  padding: 0;
+  background: var(--color-surface-2);
+}
+.ucr-utech-detail {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.75fr) minmax(320px, 1.25fr);
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-link);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+}
+.ucr-utech-copy {
+  min-width: 0;
+}
+.ucr-utech-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+.ucr-utech-name {
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.ucr-utech-cond {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.ucr-utech-note {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.ucr-utech-mechs {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.ucr-utech-mechs li + li {
+  margin-top: 2px;
+}
+.ucr-utech-metrics-wrap {
+  min-width: 0;
+}
+.ucr-utech-metrics {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+.ucr-utech-metrics th,
+.ucr-utech-metrics td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+.ucr-utech-metrics tbody tr:last-child th,
+.ucr-utech-metrics tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ucr-utech-metrics thead th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+.ucr-utech-metrics th[scope='row'] {
+  color: var(--color-text-2);
+  font-weight: 600;
+  text-align: left;
+}
+.ucr-utech-metrics thead th:nth-child(2),
+.ucr-utech-metrics thead th:nth-child(3),
+.ucr-utech-metrics td {
+  text-align: right;
+}
+.ucr-utech-value,
+.ucr-utech-before-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  max-width: 100%;
+}
+.ucr-utech-arrow {
+  width: 12px;
+  height: 12px;
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+@media (max-width: 720px) {
+  .ucr-utech-detail-list {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .ucr-utech-detail {
+    display: block;
+    margin: 0;
+  }
+  .ucr-utech-metrics-wrap {
+    margin-top: var(--space-2);
+  }
+}

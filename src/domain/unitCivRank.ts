@@ -4,7 +4,7 @@
  */
 import { civByEn } from '../data';
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
-import { cmpNum, filterCivRankRows, finiteOr, fmtTrim, RANK_EPS, type SortDir } from './civRankShared';
+import { cmpNum, filterCivRankRows, finiteOr, RANK_EPS, type SortDir } from './civRankShared';
 import { civStatus } from './civStatus';
 import { clampBonusDamageResistance } from './damageCore';
 import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack } from './duel';
@@ -12,45 +12,19 @@ import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker } from './duelTrainingCost';
 import { applicableUnmodeledTechIds, detectUnitUnmodeled } from './duelUnmodeled';
 import { TECH_EFFECTS, unitRelicBonus } from './effects';
-import { formatHp } from './hpFormat';
 import { applicableSimCostTechs } from './simEffectiveCost';
 import { simTechs, simulate, unitPath, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
 import { deriveUnitRankFilterTechs, type UnitCivRankFilterTech } from './unitCivRankFilter';
+import { formatRankMetric, quantizeRankMetric, RANK_COL_META_BY_KEY, RANK_METRIC_COLS, type RankMetricCol } from './unitCivRankMeta';
+import { deriveRowUniqueTechs, mergeUniqueTechModeledMechs, type UnitCivRankUniqueTech } from './unitCivRankUniqueTech';
 import { createUnitRankTraceCollector, hasMountedReductionArmc, suppressCommonModeledMechs, type UnitCivRankModeledMech } from './unitCivRankModeled';
 
 export type { SortDir };
+export { formatRankMetric, quantizeRankMetric, RANK_COL_META_BY_KEY, RANK_METRIC_COLS } from './unitCivRankMeta';
+export type { RankColMeta, RankMetricCol } from './unitCivRankMeta';
 export type RankCombatKind = 'normal' | 'suicide' | 'non-attacking';
-export type RankMetricCol = 'hp' | 'atk' | 'rof' | 'dps' | 'ma' | 'pa' | 'rng' | 'spd' | 'totalCost' | 'gold' | 'bt';
 export type RankSortCol = RankMetricCol | 'civ';
-
-export interface RankColMeta {
-  col: RankMetricCol;
-  shortLabel: string;
-  unitLabel?: string;
-  fullLabel: string;
-  championLabel: string;
-  bestDir: SortDir;
-}
-
-export const RANK_METRIC_COLS: readonly RankColMeta[] = [
-  { col: 'hp', shortLabel: '生命', fullLabel: '生命值', championLabel: '生命最高', bestDir: 'desc' },
-  { col: 'atk', shortLabel: '攻击', fullLabel: '攻击力', championLabel: '攻击最高', bestDir: 'desc' },
-  { col: 'rof', shortLabel: '间隔', unitLabel: '秒', fullLabel: '攻击间隔（秒）', championLabel: '间隔最短', bestDir: 'asc' },
-  { col: 'dps', shortLabel: '裸 DPS', fullLabel: '裸 DPS（攻击 ÷ 间隔）', championLabel: '裸 DPS 最高', bestDir: 'desc' },
-  { col: 'ma', shortLabel: '近甲', fullLabel: '近战护甲', championLabel: '近甲最高', bestDir: 'desc' },
-  { col: 'pa', shortLabel: '远甲', fullLabel: '远程护甲', championLabel: '远甲最高', bestDir: 'desc' },
-  { col: 'rng', shortLabel: '射程', fullLabel: '射程', championLabel: '射程最远', bestDir: 'desc' },
-  { col: 'spd', shortLabel: '移速', fullLabel: '移动速度', championLabel: '移速最快', bestDir: 'desc' },
-  { col: 'totalCost', shortLabel: '总价', fullLabel: '有效总价', championLabel: '总价最低', bestDir: 'asc' },
-  { col: 'gold', shortLabel: '黄金', fullLabel: '折后黄金', championLabel: '黄金最少', bestDir: 'asc' },
-  { col: 'bt', shortLabel: '训练', unitLabel: '秒', fullLabel: '训练时间（秒）', championLabel: '训练最快', bestDir: 'asc' },
-] as const;
-
-export const RANK_COL_META_BY_KEY: Readonly<Record<RankMetricCol, RankColMeta>> = Object.fromEntries(
-  RANK_METRIC_COLS.map((item) => [item.col, item]),
-) as Record<RankMetricCol, RankColMeta>;
-
 export interface UnitCivRankMissingTech {
   id: number;
   zh: string;
@@ -88,6 +62,8 @@ export interface UnitCivRankRow {
   bonusDamageReduction?: number;
   /** Issue 1494：已计入模拟器的文明专属护甲类修正与克制伤害加成（绝不进 unmodeledPills） */
   modeledMechs?: UnitCivRankModeledMech[];
+  /** issue 1697：按表格展示精度命中的已计入独特科技披露（无命中时缺省） */
+  uniqueTechs?: UnitCivRankUniqueTech[];
   unmodeledPills: string[];
   /** 与 duelSide.resolve(..., 'f') 一致的满科技所选 ID（有序） */
   selTechIds: number[];
@@ -145,17 +121,6 @@ export function supportsUnitCivRank(u: Pick<Unit, 'civs'> | null | undefined, al
   return !!u && !alternate && !invalidCombatProjection && Array.isArray(u.civs) && u.civs.length >= 2;
 }
 
-/** 各指标精确格式化（hp 复用 domain/hpFormat，总价与黄金保留至多一位小数，攻/射程至多两位小数）。 */
-export function formatRankMetric(col: RankMetricCol, value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—';
-  if (col === 'hp') return formatHp(value);
-  if (col === 'atk' || col === 'rng') return fmtTrim(value, 2);
-  if (col === 'rof' || col === 'dps' || col === 'spd') return value.toFixed(2);
-  if (col === 'ma' || col === 'pa') return String(Math.round(value));
-  if (col === 'totalCost' || col === 'gold') return fmtTrim(value, 1);
-  return value.toFixed(1);
-}
-
 export function unitRankCombatKind(u: Pick<Unit, 'atks' | 'rof'>): RankCombatKind {
   if (!unitHasNormalAttack(u)) return 'non-attacking';
   return Number.isFinite(u.rof) && u.rof > 0 ? 'normal' : 'suicide';
@@ -169,13 +134,6 @@ export function unitRankAgeBounds(u: Pick<Unit, 'id' | 'age' | 'civs'>): { minAg
   const availableAges: number[] = [];
   for (let a = clampedMin; a <= 4; a++) availableAges.push(a);
   return { minAge: clampedMin, standardAge: Math.max(clampedMin, Math.min(4, standardAge)), availableAges };
-}
-
-/** 按表格展示精度量化指标（直接与 formatRankMetric 同源），确保排序、并列判定、绿标高亮与展示数字 100% 一致。 */
-export function quantizeRankMetric(col: RankMetricCol, value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  const parsed = Number(formatRankMetric(col, value));
-  return Number.isFinite(parsed) && !Object.is(parsed, -0) ? parsed : 0;
 }
 
 /** 稳定排序：不适用（null）沉底；主维度按展示精度比较，同值按 生命降序 -> 总价升序 -> 文明英文名升序。 */
@@ -308,6 +266,33 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
         : undefined;
 
     const bonusDamageReduction = clampBonusDamageResistance(S.bdr);
+    const uniqueTechs = deriveRowUniqueTechs({
+      ctx,
+      unit: u,
+      civ,
+      age,
+      combatKind,
+      avail,
+      costs,
+      sel,
+      selTechIds,
+      validTechIds: ok,
+      earlyAgeMarker,
+      after: {
+        hp,
+        atk,
+        rof,
+        dps,
+        ma: finiteOr(S.ma),
+        pa: finiteOr(S.pa),
+        rng: finiteOr(S.rng),
+        spd: finiteOr(S.spd),
+        totalCost,
+        gold,
+        bt: finiteOr(S.bt),
+        estimatedCost,
+      },
+    });
 
     pending.push({
       row: {
@@ -331,6 +316,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
         ...(ignoreArmorTech ? { ignoreArmorTech } : {}),
         ...(bonusDamageReduction > 0 ? { bonusDamageReduction } : {}),
         ...(modeledMechs ? { modeledMechs } : {}),
+        ...(uniqueTechs.length ? { uniqueTechs } : {}),
         unmodeledPills: rawPills,
         selTechIds,
         simTechIds,
@@ -363,6 +349,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
   }
 
   suppressCommonModeledMechs(pending.map((p) => p.row));
+  mergeUniqueTechModeledMechs(pending.map((p) => p.row));
 
   const rows = sortUnitCivRankRows(
     pending.map((p) => p.row),
