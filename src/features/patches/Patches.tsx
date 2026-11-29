@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { civs } from '../../data';
 import { useCore } from '../../data/hooks';
 import { usePatchArchives } from '../../data/patchHistory';
+import { catalogCivByRouteEn } from '../../domain/civRoute';
 import { archiveOrderingDate, historyCoverage, type PatchArchive } from '../../domain/patchHistory';
 import {
   ARCHIVE_KIND_LABEL,
@@ -12,30 +13,42 @@ import {
   civSelection,
   filterPatch,
   groupTreeChanges,
-  treeChangeLabel,
+  parseLegacyHistoryBookmark,
   partitionByStatedCiv,
   patchTarget,
   statedCivIds,
+  treeChangeLabel,
   type PatchEntry,
 } from '../../domain/patches';
 import { Icon } from '../../shared/ui/Icon';
-import { EntryBody, civZh } from './patchParts';
-import { useCivUpdates } from '../../data/civUpdates';
-import { historyArchiveFallback, historyReaderPath, projectReaderEvents } from '../../domain/historyReader';
-import { safeHistorySourceUrl } from '../../domain/civUpdates';
-import { SourceTime } from '../../shared/ui/CivUpdatePrimitives';
-import { canPopHistoryReturn, HistoryReaderLink, historyVisitKey, rememberHistoryVisit, savedHistoryVisit } from '../../shared/ui/HistoryReaderLink';
 import { Breadcrumbs } from '../../shared/ui/layout';
-import { HistoryReader } from './HistoryReader';
+import { LegacyCatalogRedirect } from './LegacyCatalogRedirect';
+import { EntryBody, civZh } from './patchParts';
 import './patches.css';
 
 const UNREVIEWED = '本档案尚未完成逐条原文核对。来源冲突的条目会单独标明，不会按数值改写档案标记。';
 const PINNED = '本站数值按此版本固定。这不表示本档案已收录该版本的全部官方说明，也不表示本站是完整更新史。';
 const KNOWN_CIVS = civs.map((civ) => civ.en);
-const canonicalSearch = (search: string) => {
-  const params = new URLSearchParams(search);
-  return params.size ? '?' + params.toString() : '';
-};
+
+function safeHistorySourceUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function SourceTime({ value, missing = '未知' }: { value: string | null; missing?: string }) {
+  return value ? (
+    <time className="num nw" dateTime={value}>
+      {value}
+    </time>
+  ) : (
+    <>{missing}</>
+  );
+}
 
 function hasFilter(params: URLSearchParams) {
   return PATCH_FILTER_KEYS.some((key) => (params.get(key) ?? '').trim().length > 0);
@@ -102,7 +115,7 @@ function PatchLoading({ error, retry }: { error: boolean; retry: () => void }) {
   );
 }
 
-function ArchiveList({ from }: { from: string }) {
+function ArchiveList() {
   const { archives, error, retry } = usePatchArchives();
   const [oldest, setOldest] = useState(false);
   const pinned = String(__DATA_SOURCES__.patch.build);
@@ -114,7 +127,7 @@ function ArchiveList({ from }: { from: string }) {
       <h2 id="history-archives" tabIndex={-1}>
         版本档案
       </h2>
-      <p>档案与对象时间线各自保留原记录，不合并计数。</p>
+      <p>部分官方版本已收录；未收录不代表该版本无改动。</p>
       {error ? (
         <>
           <p role="alert">版本档案加载失败。</p>
@@ -136,7 +149,7 @@ function ArchiveList({ from }: { from: string }) {
           <div className="patch-versions">
             {versions.map((archive) => (
               <article className="patch-version" key={archive.id} data-testid="patch-version-card">
-                <HistoryReaderLink to={`/patches/${archive.id}`} from={from} id={'history-archive-' + archive.id}>
+                <Link to={`/patches/${archive.id}`} id={'history-archive-' + archive.id}>
                   <h3>
                     DE Update <span className="num nw">{archive.id}</span>
                   </h3>
@@ -146,7 +159,7 @@ function ArchiveList({ from }: { from: string }) {
                   <p>
                     本档案 <span className="num nw">{archive.entries.length} 条</span>
                   </p>
-                </HistoryReaderLink>
+                </Link>
               </article>
             ))}
           </div>
@@ -168,27 +181,7 @@ function MissingVersion({ id }: { id: string }) {
 function VersionReading({ archive }: { archive: PatchArchive }) {
   const core = useCore();
   const location = useLocation();
-  const navigate = useNavigate();
-  const navigation = useNavigationType();
-  const { data, error } = useCivUpdates();
-  const readerPrefix = '/patches?';
-  const fromState = typeof location.state?.historyFrom === 'string' && location.state.historyFrom.startsWith(readerPrefix) ? location.state.historyFrom : null;
-  const versionList = '/patches?read=versions';
-  const browseFrom = data && fromState ? historyArchiveFallback(data, new URLSearchParams(fromState.slice(readerPrefix.length))) : versionList;
-  const checkingReturn = fromState && fromState !== versionList && !data && !error;
-  const from = location.pathname + canonicalSearch(location.search);
   const safeSource = safeHistorySourceUrl(archive.source);
-  useEffect(() => {
-    if (navigation !== 'POP' || !data) return;
-    const saved = savedHistoryVisit(location);
-    if (!saved?.focusId?.startsWith('archive-object-')) return;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(saved.focusId!)?.focus({ preventScroll: true });
-      window.scrollTo(0, saved.y);
-      rememberHistoryVisit(location, { y: saved.y });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [data, location, navigation]);
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
   const [filterOpen, setFilterOpen] = useState(() => hasFilter(params));
@@ -237,33 +230,12 @@ function VersionReading({ archive }: { archive: PatchArchive }) {
     list.map((entry) => (
       <article className={`patch-entry patch-${entry.kind}`} key={entry.id} data-entry={entry.id} data-civs={statedCivIds(entry).join(',')}>
         <EntryBody entry={entry} core={core} />
-        {(() => {
-          const matches = data?.entities.filter((entity) => entity.type === entry.targetType && entity.catalogId === String(entry.targetId)) ?? [];
-          const entity = matches.length === 1 ? matches[0] : undefined;
-          const mapping = data?.legacyMap.find((row) => row.patchId === archive.id && row.entryId === entry.id);
-          const id =
-            data && entity && mapping?.eventId && projectReaderEvents(data, entity).some((r) => r.event.id === mapping.eventId) ? mapping.eventId : undefined;
-          return (
-            entity && (
-              <HistoryReaderLink from={from} to={historyReaderPath(entity.id, undefined, id, from)} id={'archive-object-' + entry.id}>
-                在对象时间线阅读
-              </HistoryReaderLink>
-            )
-          );
-        })()}
       </article>
     ));
   return (
     <section className="pane patches patches-read">
       <p className="patch-eyebrow">
-        {checkingReturn ? <span role="status">正在恢复更新历史来处…</span> : (
-          <Link to={browseFrom} onClick={(e) => {
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && fromState && canPopHistoryReturn(location.state, fromState)) {
-              e.preventDefault();
-              navigate(-1);
-            }
-          }}>更新历史</Link>
-        )}
+        <Link to="/patches">更新历史</Link>
       </p>
       <h1>
         DE Update <span className="num nw">{archive.id}</span>
@@ -474,47 +446,28 @@ function VersionPage({ id }: { id: string }) {
   return archive ? <VersionReading key={archive.id} archive={archive} /> : <MissingVersion id={id} />;
 }
 
-const archiveVisits = new Set<string>();
 function ReaderPage() {
   const location = useLocation();
-  const navigation = useNavigationType();
-  const visitKey = historyVisitKey(location);
-  const archiveParams = new URLSearchParams(location.search);
-  archiveParams.delete('histReturn');
-  const archiveFrom = archiveParams.size ? '/patches?' + archiveParams.toString() : '/patches?read=versions';
-  const [archives, setArchives] = useState<{ key: string; active: boolean }>();
-  const active = archives?.key === visitKey ? archives.active :
-    archiveVisits.has(visitKey) || new URLSearchParams(location.search).get('read') === 'versions';
-  const [opened, setOpened] = useState({ archives: active, objects: !active });
-  useEffect(() => {
-    if (!active || navigation !== 'POP') return;
-    const saved = savedHistoryVisit(location);
-    if (!saved?.focusId?.startsWith('history-archive-')) return;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(saved.focusId!)?.focus({ preventScroll: true });
-      window.scrollTo(0, saved.y);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [active, location, navigation]);
-  function select(next: boolean) {
-    if (next) {
-      archiveVisits.add(visitKey);
-      if (archiveVisits.size > 60) archiveVisits.delete(archiveVisits.keys().next().value!);
-    } else archiveVisits.delete(visitKey);
-    setArchives({ key: visitKey, active: next });
-    setOpened((current) => ({ archives: current.archives || next, objects: current.objects || !next }));
+  const bookmark = parseLegacyHistoryBookmark(new URLSearchParams(location.search));
+  if (bookmark?.type === 'civ') {
+    const matched = catalogCivByRouteEn(civs, bookmark.id);
+    if (matched) return <Navigate to={`/civ/${matched.en}?tab=history`} replace />;
   }
-  return <section className="pane patches history-reader">
-    <Breadcrumbs />
-    <h1 className="page-heading" id="history-page-title" tabIndex={-1}>更新历史</h1>
-    <p>按对象和版本阅读已收录的变化。部分收录；未收录不代表从未改动。</p>
-    <div className="history-controls" role="group" aria-label="阅读方式">
-      <button type="button" aria-pressed={!active} onClick={() => select(false)}>按对象</button>
-      <button type="button" aria-pressed={active} onClick={() => select(true)}>按版本</button>
-    </div>
-    <div hidden={active}>{(!active || opened.objects) && <HistoryReader active={!active} />}</div>
-    <div hidden={!active}>{(active || opened.archives) && <ArchiveList from={archiveFrom} />}</div>
-  </section>;
+  const fallback = <ArchiveList />;
+  return (
+    <section className="pane patches">
+      <Breadcrumbs />
+      <h1 className="page-heading" id="history-page-title" tabIndex={-1}>
+        更新历史
+      </h1>
+      <p>按版本查看已收录的官方更新档案；单个文明、单位或建筑的历史沿革请直接前往对应详情页的「更新日志」区块查看。</p>
+      {bookmark && bookmark.type !== 'civ' ? (
+        <LegacyCatalogRedirect key={`${bookmark.type}:${bookmark.id}:${bookmark.retired ? 'r' : 'a'}`} target={bookmark} fallback={fallback} />
+      ) : (
+        fallback
+      )}
+    </section>
+  );
 }
 
 export default function Patches() {

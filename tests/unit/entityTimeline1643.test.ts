@@ -1,0 +1,215 @@
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  assertTimelineShard,
+  loadEntityTimeline,
+  resolveTimelineTarget,
+  safeTimelineSourceUrl,
+  type EntitiesTimelineShard,
+  type TimelineRecord,
+  type UnitsTimelineShard,
+} from '../../src/data/entityTimelines';
+import * as patchHistoryData from '../../src/data/patchHistory';
+import { parseLegacyHistoryBookmark } from '../../src/domain/patches';
+import { LegacyCatalogRedirect } from '../../src/features/patches/LegacyCatalogRedirect';
+import { EntityTimeline } from '../../src/shared/ui/EntityTimeline';
+import type { EntityTimelineState } from '../../src/shared/ui/useEntityTimeline';
+
+const civsShard = JSON.parse(readFileSync('data/content/timelines/civs.json', 'utf8')) as EntitiesTimelineShard;
+const unitsShard = JSON.parse(readFileSync('data/content/timelines/units.json', 'utf8')) as UnitsTimelineShard;
+const buildingsShard = JSON.parse(readFileSync('data/content/timelines/buildings.json', 'utf8')) as EntitiesTimelineShard;
+
+const okJsonResponse = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('entityTimelines 加载器缓存、竞态与结构守卫', () => {
+  it('按实体类型拉取单分片并复用缓存；失败后可重试且旧失败不淘汰新重试', async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    let resolveSecond!: (response: Response) => void;
+    const firstPromise = new Promise<Response>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondPromise = new Promise<Response>((resolve) => {
+      resolveSecond = resolve;
+    });
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(firstPromise).mockReturnValueOnce(secondPromise);
+
+    const first = loadEntityTimeline('buildings', true);
+    const second = loadEntityTimeline('buildings', true);
+    rejectFirst(new Error('stale network failure'));
+    await expect(first).rejects.toThrow('stale network failure');
+
+    resolveSecond(okJsonResponse(buildingsShard));
+    const loaded = await second;
+    expect(loaded.meta.entityType).toBe('buildings');
+
+    const cached = await loadEntityTimeline('buildings');
+    expect(cached).toBe(loaded);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('非法 JSON 或类型不匹配的分片严格拒收', () => {
+    expect(() => assertTimelineShard('civs', null)).toThrow();
+    expect(() => assertTimelineShard('civs', { meta: { schemaVersion: 2, entityType: 'civs', releases: [] }, entities: {} })).toThrow();
+    expect(() => assertTimelineShard('units', { meta: { schemaVersion: 1, entityType: 'civs', releases: [] }, idToPage: {}, pages: {} })).toThrow();
+    expect(() => assertTimelineShard('units', { meta: { schemaVersion: 1, entityType: 'units', releases: [] }, entities: {} })).toThrow();
+    expect(assertTimelineShard('civs', civsShard)).toBe(civsShard);
+  });
+
+  it('safeTimelineSourceUrl 仅放行 https://seicing.com/html/aoe2/ 且拒绝凭据与异域链接', () => {
+    expect(safeTimelineSourceUrl('https://seicing.com/html/aoe2/index-aoe2.html')).toBe('https://seicing.com/html/aoe2/index-aoe2.html');
+    expect(safeTimelineSourceUrl('http://seicing.com/html/aoe2/index-aoe2.html')).toBeNull();
+    expect(safeTimelineSourceUrl('https://example.com/html/aoe2/index-aoe2.html')).toBeNull();
+    expect(safeTimelineSourceUrl('https://user:pass@seicing.com/html/aoe2/index-aoe2.html')).toBeNull();
+    expect(safeTimelineSourceUrl('https://seicing.com/other/path')).toBeNull();
+    expect(safeTimelineSourceUrl('not-a-url')).toBeNull();
+  });
+});
+
+describe('resolveTimelineTarget 与 EntityTimeline 四态及 7 组 no-log 共享页渲染', () => {
+  it('覆盖 56 文明、38 建筑、253 单位（含 5 个 .form 子形态）与 67 共享页动态判定', () => {
+    expect(Object.keys(civsShard.entities)).toHaveLength(56);
+    expect(Object.keys(buildingsShard.entities)).toHaveLength(38);
+    expect(Object.keys(unitsShard.idToPage)).toHaveLength(253);
+
+    expect(resolveTimelineTarget('civs', civsShard, 'Chinese')?.isSharedPage).toBe(false);
+    expect(resolveTimelineTarget('buildings', buildingsShard, '79')?.isSharedPage).toBe(false);
+
+    for (const subformId of ['1252', '1253', '1738', '1740', '1980']) {
+      const target = resolveTimelineTarget('units', unitsShard, subformId);
+      expect(target, `subform ${subformId}`).not.toBeNull();
+      expect(target!.isSharedPage).toBe(true);
+    }
+
+    const sharedPages = new Set<string>();
+    for (const [id, pageKey] of Object.entries(unitsShard.idToPage)) {
+      if (resolveTimelineTarget('units', unitsShard, id)?.isSharedPage) sharedPages.add(pageKey);
+    }
+    expect(sharedPages.size).toBe(67);
+    expect(resolveTimelineTarget('units', unitsShard, '38')?.isSharedPage).toBe(false);
+    expect(resolveTimelineTarget('units', unitsShard, '1231')?.isSharedPage).toBe(true);
+  });
+
+  it('7 组 no-log 共享单位页渲染空态与来源链接，且绝不输出共享提示', () => {
+    const noLogSharedIds = ['1920', '1922', '1959', '1961', '1968', '1970', '2566', '2568', '2582', '2584', '2705', '2706', '2711', '2712'];
+    for (const unitId of noLogSharedIds) {
+      const resolved = resolveTimelineTarget('units', unitsShard, unitId);
+      expect(resolved).not.toBeNull();
+      expect(resolved!.record.status).toBe('no-log');
+      expect(resolved!.isSharedPage).toBe(true);
+
+      const state: EntityTimelineState = {
+        kind: 'units',
+        entityKey: unitId,
+        status: 'ready',
+        record: resolved!.record,
+        isSharedPage: resolved!.isSharedPage,
+        retry: () => {},
+      };
+      const html = renderToStaticMarkup(createElement(EntityTimeline, { id: 'unit-history', headingLevel: 2, state }));
+      expect(html).toContain('data-testid="et-empty"');
+      expect(html).toContain('暂无已收录的平衡更新记录。');
+      expect(html).toContain('seicing.com');
+      expect(html).not.toContain('et-shared-note');
+      expect(html).not.toContain('本页更新日志与同系列精锐或切换形态共享');
+    }
+  });
+
+  it('有日志共享页渲染共享提示与无空 title 的 StatIcon，并覆盖加载中与失败态', () => {
+    const okRecord: TimelineRecord = {
+      sourceUrl: 'https://seicing.com/html/aoe2/unit/test',
+      status: 'ok',
+      groups: [{ release: 14, label: '维京传奇', entries: [{ versions: ['188329'], text: '成本从50食物下调到45食物' }] }],
+    };
+    const okHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'unit-history',
+        headingLevel: 2,
+        state: { kind: 'units', entityKey: '1231', status: 'ready', record: okRecord, isSharedPage: true, retry: () => {} },
+      }),
+    );
+    expect(okHtml).toContain('data-testid="et-shared-note"');
+    expect(okHtml).toContain('alt=""');
+    expect(okHtml).not.toContain('title=""');
+
+    const loadingHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'patches',
+        headingLevel: 3,
+        state: { kind: 'civs', entityKey: 'Chinese', status: 'loading', record: null, isSharedPage: false, retry: () => {} },
+      }),
+    );
+    expect(loadingHtml).toContain('正在加载更新日志…');
+    expect(loadingHtml).toContain('role="status"');
+
+    const errorHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'patches',
+        headingLevel: 3,
+        state: { kind: 'civs', entityKey: 'Chinese', status: 'error', record: null, isSharedPage: false, retry: () => {} },
+      }),
+    );
+    expect(errorHtml).toContain('更新日志加载失败，请稍后重试。');
+    expect(errorHtml).toContain('role="alert"');
+  });
+});
+
+describe('旧历史书签解析与 LegacyCatalogRedirect 失败回退', () => {
+  it('覆盖全部 6 类旧书签、多值/冲突拒收、空 @retired 与非 @retired 旧退役科技边界', () => {
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=civ:chinese'))).toEqual({ type: 'civ', id: 'chinese', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=civ/Franks'))).toEqual({ type: 'civ', id: 'Franks', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=unit:1252'))).toEqual({ type: 'unit', id: '1252', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=unit/1231'))).toEqual({ type: 'unit', id: '1231', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=building:79'))).toEqual({ type: 'building', id: '79', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=building/109'))).toEqual({ type: 'building', id: '109', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:435'))).toEqual({ type: 'tech', id: '435', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=tech/22'))).toEqual({ type: 'tech', id: '22', retired: false });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:716@retired'))).toEqual({ type: 'tech', id: '716', retired: true });
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=tech/legacy-berserkergang@retired'))).toEqual({
+      type: 'tech',
+      id: 'legacy-berserkergang',
+      retired: true,
+    });
+
+    // 无效参数、多值冲突、空 @retired 与非 @retired 旧科技 slug 均返回 null（留页不跳转）
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=foo:1'))).toBeNull();
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=civ:a&obj=civ:b'))).toBeNull();
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=civ:Franks&histEntity=civ/Chinese'))).toBeNull();
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:@retired'))).toBeNull();
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=tech/@retired'))).toBeNull();
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:legacy-berserkergang'))).toBeNull();
+    // 不含 @retired 的旧退役数字科技 id 按常规在册科技解析（不在 core.techById 中，由页面留页不跳转）
+    expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:716'))).toEqual({ type: 'tech', id: '716', retired: false });
+  });
+
+  it('LegacyCatalogRedirect 在 usePatchArchives 加载失败时立即回退 fallback，不卡在跳转状态', () => {
+    vi.spyOn(patchHistoryData, 'usePatchArchives').mockReturnValue({
+      archives: null,
+      error: true,
+      retry: () => {},
+    });
+    const html = renderToStaticMarkup(
+      createElement(
+        StaticRouter,
+        { location: '/patches?obj=tech:716@retired' },
+        createElement(LegacyCatalogRedirect, {
+          target: { type: 'tech', id: '716', retired: true },
+          fallback: createElement('div', { 'data-testid': 'archive-fallback' }, 'fallback-archives'),
+        }),
+      ),
+    );
+    expect(html).toContain('fallback-archives');
+    expect(html).not.toContain('正在跳转');
+  });
+});

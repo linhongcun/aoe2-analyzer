@@ -618,28 +618,11 @@
 .ud-history {
   margin-bottom: var(--space-5);
 }
-.ud-history > summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--color-text);
-  font-size: 18px;
-  font-weight: 700;
-  cursor: pointer;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.ud-history[open] > summary .ic {
-  transform: rotate(180deg);
-}
 .ud-sim-entry .ud-btn {
   background: var(--color-accent-soft);
   color: var(--color-accent);
   border-color: transparent;
   font-weight: 700;
-}
-.ud-history > summary h2 {
-  margin: 0;
 }
 .ud [id] {
   scroll-margin-top: 80px;

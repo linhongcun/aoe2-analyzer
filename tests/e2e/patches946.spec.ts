@@ -31,7 +31,6 @@ test('#946 版本阅读首屏、筛选边界与前进后退', async ({ page }, t
   await page.screenshot({ path: testInfo.outputPath('patches-946-1280.png'), fullPage: false });
 
   await page.goto('./#/patches');
-  await page.getByRole('button', { name: '按版本', exact: true }).click();
   await page.getByRole('link', { name: /DE Update 185872/ }).click();
   await page.locator('.patch-filters summary').click();
   await page.locator('.patch-filters').getByRole('button', { name: '削弱', exact: true }).click();
@@ -89,10 +88,11 @@ test('#946 四类历史深链、科技折叠、身份回退与文明链接', asy
   const errors = watch(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/unit/24');
-  await expect(page.locator('#unit-history')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#unit-history')).toBeVisible();
+  await expect(page.locator('#unit-history [data-testid="entity-history"]')).toBeVisible();
+  await expect(page.locator('#unit-history').getByRole('link', { name: /seicing\.com/ })).toHaveAttribute('href', /seicing\.com\/html\/aoe2\//);
   await page.goto('./#/unit/24?tab=history');
-  await expect(page.locator('#unit-history')).toHaveAttribute('open', '');
-  await expect(page.locator('#unit-history').getByRole('link', { name: '查看完整历史' })).toHaveAttribute('href', /obj=unit%3A24/u);
+  await expect(page.locator('#unit-history')).toBeVisible();
   const unitBox = await page.locator('#unit-history').boundingBox();
   expect(unitBox!.y).toBeLessThan(800);
 
@@ -103,8 +103,9 @@ test('#946 四类历史深链、科技折叠、身份回退与文明链接', asy
   await expect(page.getByRole('button', { name: '更新历史', exact: true })).toHaveCount(0);
 
   await page.goto('./#/building/84?tab=history');
-  await expect(page.locator('#building-history')).toHaveAttribute('open', '');
-  await expect(page.locator('#building-history').getByRole('link', { name: '查看完整历史' })).toHaveAttribute('href', /obj=building%3A84/u);
+  await expect(page.locator('#building-history')).toBeVisible();
+  await expect(page.locator('#building-history [data-testid="entity-history"]')).toBeVisible();
+  await expect(page.locator('#building-history').getByRole('link', { name: /seicing\.com/ })).toHaveAttribute('href', /seicing\.com\/html\/aoe2\//);
   await page.goto('./#/building/999999999');
   await expect(page.getByRole('heading', { name: '尚未收录该对象的更新历史' })).toBeVisible();
   await expect(page.locator('#bgrid')).toHaveCount(0);
@@ -117,9 +118,9 @@ test('#946 四类历史深链、科技折叠、身份回退与文明链接', asy
   await expect(page.getByRole('heading', { name: '没找到这个文明' })).toHaveCount(0);
 
   await page.goto('./#/civ/Franks?tab=history');
-  const link = page.getByRole('link', { name: '查看完整历史' }).first();
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute('href', /obj=civ%3AFranks/u);
+  await expect(page.getByTestId('civ-patches')).toBeVisible();
+  await expect(page.getByTestId('civ-patches').getByTestId('entity-history')).toBeVisible();
+  await expect(page.getByTestId('civ-patches').getByRole('link', { name: /seicing\.com/ })).toHaveAttribute('href', /seicing\.com\/html\/aoe2\//);
   expect(errors).toEqual([]);
 });
 

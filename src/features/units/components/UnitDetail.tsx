@@ -26,8 +26,8 @@ import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { InsightSlot } from '../../../shared/ui/InsightSlot';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
-import { EntityHistoryInline } from '../../../shared/ui/EntityHistoryInline';
-import { useEntityHistory } from '../../../shared/ui/useEntityHistory';
+import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
+import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Loading } from '../../../shared/ui/widgets';
 import { unitDisplayAge } from '../displayAge';
 import { unitSiegeHref } from '../siegeEntry';
@@ -79,7 +79,6 @@ export default function UnitDetail() {
   const trees = resources.trees;
   const rt = parseUnitPath(loc.pathname);
   const params = new URLSearchParams(loc.search);
-  const tab = params.get('tab');
   const pathToken = rt?.civ;
   const pathCiv = pathToken ? civByEn(pathToken) : undefined;
   const queryCiv = civByEn(params.get('civ') ?? '');
@@ -91,16 +90,14 @@ export default function UnitDetail() {
   const u = targetProjection?.unit;
   const invalidCombatProjection = targetProjection?.invalidFields.some((field) => ['atks', 'armc', 'arms'].includes(field)) ?? false;
   const showCivRank = supportsUnitCivRank(u, !!alternate, invalidCombatProjection);
-  const entityHistory = useEntityHistory(u ? 'unit/' + u.id : undefined, tab === 'history');
+  const timeline = useEntityTimeline('units', u ? String(u.id) : undefined);
   const savedReverseSession = readReverseCounterSession(reverseCounterSessionKey(rt?.id ?? null, context?.en ?? '', loc), loc);
   const hasSavedReverseReaderLocation = !!(savedReverseSession?.anchor || savedReverseSession?.fallbackAnchor);
   const workspace = rt ? unitWorkspaceOpen(rt, loc.search) : false;
-  const setHistory = (open: boolean) => {
+  const openHistory = () => {
     const next = new URLSearchParams(loc.search);
-    if (open) {
-      next.set('tab', 'history');
-      next.delete('relics');
-    } else if (next.get('tab') === 'history') next.delete('tab');
+    next.set('tab', 'history');
+    next.delete('relics');
     const query = next.toString();
     nav({ pathname: loc.pathname, search: query ? `?${query}` : '' }, { state: loc.state });
   };
@@ -108,7 +105,6 @@ export default function UnitDetail() {
     unitId: u?.id,
     workspace,
     hasSavedReverseReaderLocation,
-    entityHistoryEmpty: entityHistory.empty,
     showCivRank,
     treesReady: Boolean(trees),
   });
@@ -299,14 +295,13 @@ export default function UnitDetail() {
           ([id]) =>
             (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
             (id !== 'unit-garrison' || !workspace) &&
-            (id !== 'unit-civ-rank' || showCivRank) &&
-            (id !== 'unit-history' || !entityHistory.empty),
+            (id !== 'unit-civ-rank' || showCivRank),
         ).map(([id, label]) => (
           <button
             key={id}
             type="button"
             onClick={() => {
-              if (id === 'unit-history') setHistory(true);
+              if (id === 'unit-history') openHistory();
               document.getElementById(id)?.scrollIntoView({ block: 'start' });
             }}
           >
@@ -448,23 +443,7 @@ export default function UnitDetail() {
         </nav>
       )}
 
-      {!entityHistory.empty && (
-        <details
-          className="ud-history"
-          id="unit-history"
-          open={tab === 'history'}
-          onToggle={(event) => {
-            if (event.currentTarget.open === (tab === 'history')) return;
-            setHistory(event.currentTarget.open);
-          }}
-        >
-          <summary>
-            <h2>更新历史</h2>
-            <Icon name="chevron-down" />
-          </summary>
-          <EntityHistoryInline resource={entityHistory} />
-        </details>
-      )}
+      <EntityTimeline id="unit-history" className="ud-history" headingLevel={2} state={timeline} />
     </section>
   );
 }

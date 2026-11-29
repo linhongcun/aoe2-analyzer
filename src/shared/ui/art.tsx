@@ -54,7 +54,7 @@ export const CivChip = ({ c, title }: { c: Civ; title?: string }) => (
 
 /** 属性图标；k 为空时输出占位（多页共享，不加全局 loading="lazy"） */
 export const StatIcon = ({ k, t }: { k: string; t?: string }) =>
-  k ? <img className="si" src={img(`stats/${k}.webp`)} alt={t ?? k} title={t ?? k} decoding="async" /> : <span className="si" />;
+  k ? <img className="si" src={img(`stats/${k}.webp`)} alt={t ?? k} title={t === '' ? undefined : (t ?? k)} decoding="async" /> : <span className="si" />;
 
 export const RK: Record<string, string> = { Food: 'food', Wood: 'wood', Gold: 'gold', Stone: 'stone' };
 export function CostView({ c }: { c: Cost }) {

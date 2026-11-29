@@ -28,10 +28,10 @@ import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
-import { EntityHistoryInline } from '../../../shared/ui/EntityHistoryInline';
+import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { CostDeltaPills, OrderedCost } from '../../../shared/ui/sim/SimEffectiveCost';
-import { useEntityHistory } from '../../../shared/ui/useEntityHistory';
+import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Linked, Loading } from '../../../shared/ui/widgets';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingCatalog } from './BuildingCatalog';
@@ -61,7 +61,7 @@ export default function BuildingDetail() {
   const params = new URLSearchParams(loc.search);
   const tab = params.get('tab');
   const b = core?.buildingById[+id];
-  const entityHistory = useEntityHistory(b ? 'building/' + b.id : undefined, tab === 'history');
+  const timeline = useEntityTimeline('buildings', b ? String(b.id) : undefined);
   const host = !!b && garrisonHosts.includes(b.id);
   const view = buildingSurface(tab, host);
   const civ = b ? buildingCiv(params.get('civ'), b.civs) : null;
@@ -86,11 +86,6 @@ export default function BuildingDetail() {
 
   useEffect(() => {
     if (!b || (tab === 'garrison' && !host)) return;
-    if (tab === 'history' && entityHistory.empty) {
-      pendingScroll.current = null;
-      window.scrollTo(0, 0);
-      return;
-    }
     const next = buildingSurface(tab, host);
     if (next.surface === 'sim' || next.surface === 'garrison') {
       const surfaceKey = `${b.id}:${next.surface}`;
@@ -106,7 +101,7 @@ export default function BuildingDetail() {
       return;
     }
     if (loc.hash === `#${POP_ANCHOR}`) document.getElementById(POP_ANCHOR)?.scrollIntoView({ block: 'start' });
-  }, [b, tab, host, loc.hash, entityHistory.empty, routeScrollTarget]);
+  }, [b, tab, host, loc.hash, routeScrollTarget]);
 
   if (!core)
     return (
@@ -233,11 +228,9 @@ export default function BuildingDetail() {
             {label}
           </button>
         ))}
-        {!entityHistory.empty && (
-          <button type="button" onClick={openHistory}>
-            更新历史
-          </button>
-        )}
+        <button type="button" onClick={openHistory}>
+          更新历史
+        </button>
       </nav>
 
       <div className="bd-civ">
@@ -472,24 +465,7 @@ export default function BuildingDetail() {
             </div>
           </section>
           {showCivRank && <BuildingCivRank key={b.id} building={b} core={core} />}
-          {!entityHistory.empty && (
-            <details
-              className="bd-history"
-              id="building-history"
-              open={tab === 'history'}
-              onToggle={(event) => {
-                const open = event.currentTarget.open;
-                if (open === (tab === 'history')) return;
-                go({ tab: open ? 'history' : 'ov' });
-              }}
-            >
-              <summary>
-                <Icon name="chevron-down" />
-                <h2>更新历史</h2>
-              </summary>
-              <EntityHistoryInline resource={entityHistory} />
-            </details>
-          )}
+          <EntityTimeline id="building-history" className="bd-history" headingLevel={2} state={timeline} />
         </>
       )}
     </section>

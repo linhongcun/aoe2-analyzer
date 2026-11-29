@@ -22,23 +22,7 @@ Markdown 只给人看，放在 `docs/`；代码、测试和 CI 要用的内容�
 
 ## 子目录
 
-文明更新历史使用独立的 `data/sources/civ_history/` JSON 输入，离线生成
-`data/content/civ-updates.json` 和 `data/reports/civ-history.json`，后者排成
-[`reports/CIV-HISTORY.md`](reports/CIV-HISTORY.md)。输入、各章节快照、迁移映射和审计
-由 `scripts/civ_history_build.py` 显式调用独立 schema 的 `$defs` 校验；默认内容扫描器不会替它扫描来源目录。
-这条链不复用文明背景摘要 `data/content/civs/history.json` 或 `content-civ-history.json`。
-
-单位历史的固定目录覆盖、单位章节快照和逐旧键映射位于 `data/sources/unit_history/`；
-同一生成器通过 `scripts/unit_history.py` 扩展统一事件图，并校验最终 schema/双向引用。
-`data/reports/unit-history.json` 排成 [`reports/UNIT-HISTORY.md`](reports/UNIT-HISTORY.md)，
-包含单位来源缺口与全部单位旧键去向。文明审计保留一期文明输入投影基线，单位审计另报最终图计数。
-未检查的单位页不等于缺页或无日志；这些离线输入不随 DAT 更新采集，不以当前数值推历史。
-
-建筑历史的目录、固定索引、两份有界章节和逐旧键映射位于 `data/sources/building_history/`；
-`scripts/building_history.py` 复用同一精确身份生成链，加入统一运行时的 `buildings` 投影。
-`data/reports/building-history.json` 排成 [`reports/BUILDING-HISTORY.md`](reports/BUILDING-HISTORY.md)。
-只处理城镇中心、瞭望箭塔两个独立章节，其余目录页只能标已定位未检查；文明关联证据不冒充建筑独立来源。
-各阶段审计保留其输入基线，建筑审计记录最终图；来源处理与事实核验分开，不以当前建筑数值补历史未知值。
+文明、单位与建筑详情页的极简更新日志分片位于 `data/content/timelines/{civs,units,buildings}.json`，由 `scripts/entity_timelines_build.py` 根据 `data/sources/entity_timelines/` 离线构建与校验，统计结果记录在 `data/reports/entity-timelines-report.json`。这条链与文明中世纪背景摘要 `data/content/civs/history.json`（schema 为 `content-civ-history.json`）各自独立。
 
 | 目录           | 用途与边界                                                                                                                                                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

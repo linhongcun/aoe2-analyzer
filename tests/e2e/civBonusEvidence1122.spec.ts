@@ -233,38 +233,6 @@ test.describe('civ bonus evidence dialog', () => {
     await expect(page.getByRole('heading', { name: '文明加成' })).toBeFocused();
   });
 
-  test('#1137 history POP then #formations bonus POP keeps bonus restoration owner', async ({ page }) => {
-    await page.goto('./#/civ/Gurjaras#formations');
-    await page.locator('#patches summary').click();
-    await page.getByRole('link', { name: '查看完整历史' }).click();
-    await expect(page).toHaveURL(/#\/patches\?obj=civ%3AGurjaras/u);
-    await page.goBack();
-    await expect(page).toHaveURL(/civ\/Gurjaras#formations/u);
-    const source = row(page, 'Gurjaras-2');
-    const trigger = source.getByRole('button', { name: /作用与依据/u });
-    await trigger.scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollTo(0, Math.max(0, window.scrollY - 80)));
-    const sourceY = await page.evaluate(() => window.scrollY);
-    const dialog = await open(page, 'Gurjaras-2');
-    await dialog.getByRole('link', { name: '查看完整详情' }).click();
-    await expect(page).toHaveURL(/civ\/Gurjaras\/bonus\/2/u);
-    await page.goBack();
-    await expect(page).toHaveURL(/civ\/Gurjaras#formations/u);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(sourceY);
-    const focused = await page.evaluate(() => {
-      const element = document.activeElement as HTMLElement | null;
-      return {
-        tag: element?.tagName,
-        id: element?.id,
-        label: element?.getAttribute('aria-label'),
-        bonusAction: element?.dataset.bonusAction,
-      };
-    });
-    expect(focused, JSON.stringify(focused)).toMatchObject({ bonusAction: 'Gurjaras-2' });
-    await expect(trigger).toBeFocused();
-    await expect(page.getByRole('dialog')).not.toBeVisible();
-  });
-
   test('canceled and modified detail clicks do not navigate or close the dialog', async ({ page }) => {
     await page.goto('./#/civ/Gurjaras');
     const dialog = await open(page, 'Gurjaras-2');

@@ -137,7 +137,6 @@ test('旧 tab 定位标题且避开顶栏，驯化术保持通用，目录关联
   for (const [id, tab, target] of [
     [22, 'affects', '#affects'],
     [22, 'civs', '#tech-civs'],
-    [463, 'history', '#tech-history'],
   ] as const) {
     await open(page, `/tech/${id}?tab=${tab}`);
     await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
@@ -145,6 +144,9 @@ test('旧 tab 定位标题且避开顶栏，驯化术保持通用，目录关联
     const nav = await page.locator('header.topbar').evaluate((el) => el.getBoundingClientRect().bottom);
     expect(top).toBeGreaterThanOrEqual(nav - 2);
   }
+  await open(page, '/tech/463?tab=history');
+  await expect(page.locator('#tech h1')).toBeVisible();
+  await expect(page.locator('#tech-history')).toHaveCount(0);
   await open(page, '/tech/1014');
   await expect(page.locator('[data-t="catalog-type"]')).toHaveText('通用科技');
   await expect(page.locator('[data-t="effect-summary"]')).toHaveCount(0);

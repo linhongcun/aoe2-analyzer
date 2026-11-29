@@ -12,7 +12,6 @@ interface UnitDetailScrollOptions {
   unitId: number | undefined;
   workspace: boolean;
   hasSavedReverseReaderLocation: boolean;
-  entityHistoryEmpty: boolean;
   showCivRank: boolean;
   treesReady: boolean;
 }
@@ -24,7 +23,7 @@ interface UnitDetailScrollOptions {
  * - 冷开带 rankTech 链接在 trees 首次就绪时单次对齐 #unit-civ-rank，同页 hash 锚点按 key:hash 去重。
  */
 export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScrollOptions) {
-  const { unitId, workspace, hasSavedReverseReaderLocation, entityHistoryEmpty, showCivRank, treesReady } = opts;
+  const { unitId, workspace, hasSavedReverseReaderLocation, showCivRank, treesReady } = opts;
   const { key: locationKey, search, hash } = loc;
   const tab = new URLSearchParams(search).get('tab');
   const hasRankTechParam = hasUnitRankTechParam(search);
@@ -33,7 +32,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const prevRouteRef = useRef<{ unitId: number | undefined; workspace: boolean; tab: string | null; hash: string } | null>(null);
   const lastAnchorRef = useRef<string | null>(null);
   const lastNonHistoryKeyRef = useRef<string | null>(null);
-  const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string } | null>(null);
+  const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; targetId: 'unit-civ-rank' | 'unit-history' } | null>(null);
 
   const markRankQuerySync = useCallback((nextSearch: string) => {
     pendingInPlaceSearchRef.current = nextSearch;
@@ -77,8 +76,8 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       pendingTreesAlignRef.current = null;
       document.getElementById('unit-related')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'history') {
-      pendingTreesAlignRef.current = null;
-      if (!entityHistoryEmpty) document.getElementById('unit-history')?.scrollIntoView({ block: 'start' });
+      document.getElementById('unit-history')?.scrollIntoView({ block: 'start' });
+      pendingTreesAlignRef.current = !treesReady && showCivRank && unitId !== undefined ? { unitId, locationKey, targetId: 'unit-history' } : null;
     } else if (unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR) {
       pendingTreesAlignRef.current = null;
       const anchorKey = `${locationKey}:${hash}`;
@@ -95,34 +94,36 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       }
     } else if (showCivRank && hasRankTechParam) {
       document.getElementById('unit-civ-rank')?.scrollIntoView({ block: 'start' });
-      pendingTreesAlignRef.current = !treesReady && unitId !== undefined ? { unitId, locationKey } : null;
+      pendingTreesAlignRef.current = !treesReady && unitId !== undefined ? { unitId, locationKey, targetId: 'unit-civ-rank' } : null;
     } else {
       pendingTreesAlignRef.current = null;
       scrollTo(0, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, entityHistoryEmpty, showCivRank, hasRankTechParam]);
+  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, hasRankTechParam]);
 
   useEffect(() => {
     const pending = pendingTreesAlignRef.current;
     if (!pending) return;
     const eligible =
-      pending.unitId === unitId &&
-      pending.locationKey === locationKey &&
-      showCivRank &&
-      hasRankTechParam &&
-      !hasSavedReverseReaderLocation &&
-      !workspace &&
-      tab !== 'rel' &&
-      tab !== 'history' &&
-      !(unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR);
+      pending.targetId === 'unit-history'
+        ? pending.unitId === unitId && pending.locationKey === locationKey && showCivRank && !hasSavedReverseReaderLocation && !workspace && tab === 'history'
+        : pending.unitId === unitId &&
+          pending.locationKey === locationKey &&
+          showCivRank &&
+          hasRankTechParam &&
+          !hasSavedReverseReaderLocation &&
+          !workspace &&
+          tab !== 'rel' &&
+          tab !== 'history' &&
+          !(unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR);
     if (!eligible) {
       pendingTreesAlignRef.current = null;
       return;
     }
     if (!treesReady) return;
     pendingTreesAlignRef.current = null;
-    document.getElementById('unit-civ-rank')?.scrollIntoView({ block: 'start' });
+    document.getElementById(pending.targetId)?.scrollIntoView({ block: 'start' });
   }, [treesReady, unitId, locationKey, showCivRank, hasRankTechParam, hasSavedReverseReaderLocation, workspace, tab, hash]);
 
   useEffect(() => {

@@ -19,7 +19,7 @@ describe('#437 建筑历史展示的 CI 影响范围', () => {
     }
     expect(plan.unit).toContain('tests/unit/entityHistory435.test.ts');
     expect(plan.e2e).toContain('tests/e2e/entityHistory435.spec.ts');
-    expect(plan.e2e).toContain('tests/e2e/buildingHistory.spec.ts');
+    expect(plan.e2e).toContain('tests/e2e/entityTimeline1643.spec.ts');
     for (const path of [...plan.unit, ...plan.e2e]) expect(existsSync(path), path).toBe(true);
     expect(new Set(plan.unit).size).toBe(plan.unit.length);
     expect(new Set(plan.e2e).size).toBe(plan.e2e.length);
@@ -30,14 +30,14 @@ describe('#437 建筑历史展示的 CI 影响范围', () => {
       change(history),
       change('src/features/buildings/components/BuildingDetail.tsx'),
       change('src/features/patches/Patches.tsx'),
-      change('tests/e2e/buildingHistory.spec.ts'),
+      change('tests/e2e/entityTimeline1643.spec.ts'),
       change('tests/unit/buildingHistoryCiScope.test.ts'),
       change('scripts/ci-scope.mjs'),
     ]);
     expect(plan).toMatchObject({ scope: 'full', features: ['all', ...features], full: true, data: false });
     const browser = resolveTestFiles(['tests/e2e/*.spec.ts'], 'e2e');
     const unit = resolveTestFiles(['tests/unit/*.test.ts'], 'unit');
-    expect(browser).toContain('tests/e2e/buildingHistory.spec.ts');
+    expect(browser).toContain('tests/e2e/entityTimeline1643.spec.ts');
     expect(browser).toContain('tests/e2e/entityHistory435.spec.ts');
     expect(unit).toContain('tests/unit/buildingHistoryCiScope.test.ts');
     expect(unit).toContain('tests/unit/entityHistory435.test.ts');
