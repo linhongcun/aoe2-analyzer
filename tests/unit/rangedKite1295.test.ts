@@ -36,15 +36,9 @@ const row = (uid: number, count: number, fighter: Fighter): ArmyRow => ({ uid, c
 describe('issue 1295 ranged kiting engine (TRD v4)', () => {
   it('keeps default standing mode 100% bit-for-bit identical across undefined / false / omitted kite', () => {
     const pairs: [ArmyRow[], ArmyRow[]][] = [
-      [[{ uid: 2701, count: 37, fighter: getF(2701, 'Franks') }], [{ uid: 359, count: 50, fighter: getF(359, 'Franks') }]],
-      [[{ uid: 474, count: 30, fighter: getF(474, 'Magyars') }], [{ uid: 492, count: 42, fighter: getF(492, 'Britons') }]],
-      [
-        [
-          { uid: 871, count: 6, fighter: getF(871, 'Magyars') },
-          { uid: 474, count: 15, fighter: getF(474, 'Magyars') },
-        ],
-        [{ uid: 359, count: 80, fighter: getF(359, 'Franks') }],
-      ],
+      [[row(2701, 37, getF(2701, 'Franks'))], [row(359, 50, getF(359, 'Franks'))]],
+      [[row(474, 30, getF(474, 'Magyars'))], [row(492, 42, getF(492, 'Britons'))]],
+      [[row(871, 6, getF(871, 'Magyars')), row(474, 15, getF(474, 'Magyars'))], [row(359, 80, getF(359, 'Franks'))]],
     ];
     for (const [a, b] of pairs) {
       const rOmit = contactFight(a, b, { recordReplay: true });
@@ -58,19 +52,13 @@ describe('issue 1295 ranged kiting engine (TRD v4)', () => {
 
   it('keeps recordReplay true vs false bit-for-bit identical and coordinate error < 1e-9', () => {
     const cases: [ArmyRow[], ArmyRow[], { a?: boolean; b?: boolean }][] = [
-      [[{ uid: 2701, count: 37, fighter: getF(2701, 'Franks') }], [{ uid: 359, count: 50, fighter: getF(359, 'Franks') }], { a: true }],
-      [[{ uid: 474, count: 15, fighter: getF(474, 'Magyars') }], [{ uid: 554, count: 30, fighter: getF(554, 'Teutons') }], { a: true }],
-      [[{ uid: 474, count: 30, fighter: getF(474, 'Magyars') }], [{ uid: 492, count: 42, fighter: getF(492, 'Britons') }], { a: true, b: true }],
-      [[{ uid: 474, count: 30, fighter: getF(474, 'Magyars') }], [{ uid: 492, count: 42, fighter: getF(492, 'Britons') }], { b: true }],
-      [[{ uid: 474, count: 10, fighter: getF(474, 'Magyars') }], [{ uid: 548, count: 10, fighter: getF(548, 'Celts') }], { a: true }],
-      [
-        [
-          { uid: 871, count: 1, fighter: getF(871, 'Magyars') },
-          { uid: 6, count: 1, fighter: getF(6, 'Byzantines') },
-        ],
-        [{ uid: 554, count: 1, fighter: getF(554, 'Teutons') }],
-        { a: true },
-      ],
+      [[row(2701, 37, getF(2701, 'Franks'))], [row(359, 50, getF(359, 'Franks'))], { a: true }],
+      [[row(474, 15, getF(474, 'Magyars'))], [row(554, 30, getF(554, 'Teutons'))], { a: true }],
+      [[row(474, 30, getF(474, 'Magyars'))], [row(492, 42, getF(492, 'Britons'))], { a: true, b: true }],
+      [[row(474, 30, getF(474, 'Magyars'))], [row(492, 42, getF(492, 'Britons'))], { b: true }],
+      [[row(474, 10, getF(474, 'Magyars'))], [row(548, 10, getF(548, 'Celts'))], { a: true }],
+      [[row(2571, 30, getF(2571, 'Mapuche'))], [row(5, 30, getF(5, 'Byzantines'))], { b: true }],
+      [[row(871, 1, getF(871, 'Magyars')), row(6, 1, getF(6, 'Byzantines'))], [row(554, 1, getF(554, 'Teutons'))], { a: true }],
     ];
     for (const [a, b, kite] of cases) {
       const r0 = contactFight(a, b, { kite, recordReplay: false });
@@ -191,39 +179,16 @@ describe('issue 1295 ranged kiting engine (TRD v4)', () => {
   });
 
   it('preserves bit-for-bit standing equivalence for rng=1 melee fronts/opponents (Round 2 P0-1)', () => {
-    const kamayuk = getF(881, 'Incas');
-    const slinger = getF(185, 'Incas');
-    const paladin = getF(569, 'Franks');
-    const hca = getF(474, 'Magyars');
-    const steppe = getF(1372, 'Mongols');
-
-    const a1: ArmyRow[] = [
-      { uid: 881, count: 10, fighter: kamayuk },
-      { uid: 185, count: 10, fighter: slinger },
+    const pairs: [ArmyRow[], ArmyRow[]][] = [
+      [[row(881, 10, getF(881, 'Incas')), row(185, 10, getF(185, 'Incas'))], [row(569, 10, getF(569, 'Franks'))]],
+      [[row(569, 10, getF(569, 'Franks')), row(474, 10, getF(474, 'Magyars'))], [row(1372, 10, getF(1372, 'Mongols'))]],
     ];
-    const b1: ArmyRow[] = [{ uid: 569, count: 10, fighter: paladin }];
-    const s1 = contactFight(a1, b1);
-    const k1 = contactFight(a1, b1, { kite: { a: true } });
-    if (s1.status === 'error' || k1.status === 'error') throw new Error('unexpected error');
-    expect(k1.duration).toBe(s1.duration);
-    expect(k1.a).toEqual(s1.a);
-    expect(k1.b).toEqual(s1.b);
-    expect(k1.contact.kite?.a.triggered).toBe(false);
-    expect(k1.contact.kite?.a.retreated).toBe(0);
-
-    const a2: ArmyRow[] = [
-      { uid: 569, count: 10, fighter: paladin },
-      { uid: 474, count: 10, fighter: hca },
-    ];
-    const b2: ArmyRow[] = [{ uid: 1372, count: 10, fighter: steppe }];
-    const s2 = contactFight(a2, b2);
-    const k2 = contactFight(a2, b2, { kite: { a: true } });
-    if (s2.status === 'error' || k2.status === 'error') throw new Error('unexpected error');
-    expect(k2.duration).toBe(s2.duration);
-    expect(k2.a).toEqual(s2.a);
-    expect(k2.b).toEqual(s2.b);
-    expect(k2.contact.kite?.a.triggered).toBe(false);
-    expect(k2.contact.kite?.a.retreated).toBe(0);
+    for (const [a, b] of pairs) {
+      const s = contactFight(a, b);
+      const k = contactFight(a, b, { kite: { a: true } });
+      if (s.status === 'error' || k.status === 'error') throw new Error('unexpected error');
+      expect([k.duration, k.a, k.b, k.contact.kite?.a.triggered, k.contact.kite?.a.retreated]).toEqual([s.duration, s.a, s.b, false, 0]);
+    }
   });
 
   it('escapes minRange vs stationary ranged (Round 2 P1-1) and resets escapingMinRange for BBC vs BallistaEle/Mameluke (Round 3 P1-1)', () => {
@@ -481,5 +446,45 @@ describe('issue 1295 ranged kiting engine (TRD v4)', () => {
     // breakEven with dual-kite disengaged
     const beDis = breakEven(hca.F, arb.F, 10, 15, (fa, na, fb, nb) => groupFight(fa, na, fb, nb, { kite: { a: true, b: true } }));
     expect(beDis.incomplete?.status).toBe('disengaged');
+  });
+
+  it('Issue 1655: faster ranged pursuer closes during free cooldown window without moving fire and preserves positive benchmarks', () => {
+    const bolas = getF(2571, 'Mapuche');
+    const byzHc = getF(5, 'Byzantines');
+    const vietArb = getF(492, 'Vietnamese');
+    const britArb = getF(492, 'Britons');
+    const frPal = getF(569, 'Franks');
+
+    // 30 Mapuche Elite Bolas Rider (1.50) vs 30 Byzantines HC (0.96) kite B & 30 Vietnamese Arbalest (0.96) kite B
+    const hcStand = groupFight(bolas, 30, byzHc, 30);
+    const hcKite = groupFight(bolas, 30, byzHc, 30, { kite: { b: true }, recordReplay: true });
+    const hcSwap = groupFight(byzHc, 30, bolas, 30, { kite: { a: true } });
+    const arbKite = groupFight(bolas, 30, vietArb, 30, { kite: { b: true }, recordReplay: true });
+    if (hcStand.status !== 'win' || hcKite.status !== 'win' || hcSwap.status !== 'win' || arbKite.status !== 'win') throw new Error('expected win');
+    expect([hcStand.winner, hcStand.aAlive]).toEqual(['a', 15]);
+    expect([hcKite.winner, hcKite.aAlive]).toEqual(['a', 12]);
+    expect([hcSwap.winner, hcSwap.bAlive]).toEqual(['b', 12]);
+    expect(hcKite.contact.kite?.b.retreated).toBeCloseTo(27.84, 1);
+    expect(hcSwap.contact.kite?.a.retreated).toBeCloseTo(27.84, 1);
+    expect([arbKite.winner, arbKite.aAlive, arbKite.contact.kite?.b.capHit]).toEqual(['a', 5, true]);
+    for (const res of [hcKite, arbKite]) {
+      const frames = res.replay!.frames;
+      for (let i = 0; i < frames.length; i++) {
+        const f = frames[i]!;
+        if (f.vxA > 1e-9) expect(f.aRows[0]!.active).toBe(0);
+        if (i > 0 && frames[i - 1]!.vxA > 1e-9) expect(f.aFired).toBe(0);
+        if (f.vxB > 1e-9) expect(f.bRows[0]!.active).toBe(0);
+        if (i > 0 && frames[i - 1]!.vxB > 1e-9) expect(f.bFired).toBe(0);
+      }
+    }
+
+    // Positive benchmarks preserved: Britons 11-rng kite, Mongols Mangudai kite vs Paladin, Tatars HCA kite vs Paladin
+    const britWin = groupFight(vietArb, 30, britArb, 30, { kite: { b: true } });
+    const mangWin = groupFight(getF(561, 'Mongols'), 30, frPal, 30, { kite: { a: true } });
+    const tatLose = groupFight(getF(474, 'Tatars'), 30, frPal, 30, { kite: { a: true } });
+    if (britWin.status !== 'win' || mangWin.status !== 'win' || tatLose.status !== 'win') throw new Error('expected win');
+    expect([britWin.winner, britWin.bAlive]).toEqual(['b', 30]);
+    expect(mangWin.winner).toBe('a');
+    expect(tatLose.winner).toBe('b');
   });
 });

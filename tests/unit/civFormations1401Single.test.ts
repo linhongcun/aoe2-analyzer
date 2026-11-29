@@ -118,7 +118,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Spanish', 'handcannon-halberdier', '预算 3000 · 31 名火枪手 拉扯对印度斯坦帝王骆驼兵 26 名（胜，剩 15/31）', true, false, 'a', 15, 31, false],
   ['Spanish', 'handcannon-halberdier', '预算 3000 · 31 名火枪手 拉扯对 42 个日本冠军剑士（31/31 满血零损）', true, false, 'a', 31, 31, true],
   ['Spanish', 'spanish-hmc-hussar', '预算 3000 · 28 名重装骑马弩兵 站桩对精锐西班牙征服者 22 名（胜，剩 8/28）', false, false, 'a', 8, 28, false],
-  ['Spanish', 'spanish-hmc-hussar', '预算 3000 · 28 名重装骑马弩兵 拉扯对精锐西班牙征服者 22 名（胜，剩 15/28）', true, false, 'a', 15, 28, false],
+  ['Spanish', 'spanish-hmc-hussar', '预算 3000 · 28 名重装骑马弩兵 拉扯对精锐西班牙征服者 22 名（胜，剩 12/28）', true, false, 'a', 12, 28, false],
   ['Spanish', 'spanish-hmc-hussar', '预算 3000 · 28 名重装骑马弩兵 拉扯对 50 个法兰克长戟兵（胜，剩 23/28）', true, false, 'a', 23, 28, false],
   ['Spanish', 'spanish-hmc-hussar', '预算 3000 · 28 名重装骑马弩兵 拉扯对 42 个日本冠军剑士（胜，剩 20/28）', true, false, 'a', 20, 28, false],
   ['Spanish', 'spanish-hmc-hussar', '预算 3000 · 28 名重装骑马弩兵 拉扯对法兰克游侠 22 名（负，游侠剩 5/22）', true, false, 'b', 5, 22, false],
@@ -126,7 +126,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
 
   // Japanese (12)
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 站桩对 42 个不列颠劲弩手（胜，剩 20/30）', false, false, 'a', 20, 30, false],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 对拉扯不列颠劲弩手 42 名（胜，剩 11/30）', false, true, 'a', 11, 30, false],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 对拉扯不列颠劲弩手 42 名（胜，剩 14/30）', false, true, 'a', 14, 30, false],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 站桩对 30 名蒙古重装骑射手（胜，剩 17/30）', false, false, 'a', 17, 30, false],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 站桩对 37 名匈奴重装骑射手（胜，剩 11/30）', false, false, 'a', 11, 30, false],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名重装骑射手 站桩对 30 名鞑靼重装骑射手（胜，剩 11/30）', false, false, 'a', 11, 30, false],
