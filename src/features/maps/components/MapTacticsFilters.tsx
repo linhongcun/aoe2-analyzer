@@ -29,6 +29,9 @@ import { useFixedPopover } from '../../../shared/ui/useFixedPopover';
 export interface MapTacticsFiltersProps {
   filters: MapTacticsFilters;
   matchedCount: number;
+  hasTactics?: boolean;
+  mechanicCivs?: ReadonlySet<string>;
+  matchedMechanicsCount?: number;
   onChange: (next: MapTacticsFilters) => void;
   onReset: () => void;
 }
@@ -42,7 +45,15 @@ function visibleFocusables(container: HTMLElement | null): HTMLElement[] {
   );
 }
 
-export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: MapTacticsFiltersProps) {
+export function MapTacticsFilters({
+  filters,
+  matchedCount,
+  hasTactics = true,
+  mechanicCivs,
+  matchedMechanicsCount = 0,
+  onChange,
+  onReset,
+}: MapTacticsFiltersProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -54,6 +65,7 @@ export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: 
   const listId = useId();
   const civFieldId = useId();
 
+  const civFieldLabel = hasTactics ? '按文明反查' : '按文明查看本图专属机制';
   const selectedCiv = filters.civ ? civByEn(filters.civ) : undefined;
   const isActive = hasActiveMapTacticsFilters(filters);
 
@@ -203,13 +215,13 @@ export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: 
               style={popover.style}
               role="dialog"
               aria-modal="true"
-              aria-label="按文明反查"
+              aria-label={civFieldLabel}
               onKeyDown={handleKeyDown}
             >
               <div className="mt-sheet-bar">
                 <span className="mt-sheet-grip" aria-hidden="true" />
                 <div className="mt-sheet-head">
-                  <span className="mt-sheet-title">按文明反查</span>
+                  <span className="mt-sheet-title">{civFieldLabel}</span>
                   <button type="button" className="mt-sheet-close" aria-label="关闭" onClick={() => close(true)}>
                     <Icon name="x" />
                   </button>
@@ -279,6 +291,7 @@ export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: 
                         <span>{row.c ? row.c.zh : `全部文明（${civs.length} 国）`}</span>
                         {row.c && <small lang="en">{row.c.en}</small>}
                       </span>
+                      {row.c && mechanicCivs?.has(row.c.en) && <span className="mcm-opt-badge">专属机制</span>}
                       {selected && <Icon name="check" />}
                     </div>
                   );
@@ -297,10 +310,10 @@ export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: 
 
   return (
     <div className="mt-filters" data-testid="map-tactics-filters">
-      <div className="mt-filter-grid">
+      <div className={`mt-filter-grid${hasTactics ? '' : ' is-civ-only'}`}>
         <div className="mt-field">
           <label className="mt-field-label" htmlFor={civFieldId}>
-            按文明反查
+            {civFieldLabel}
           </label>
           <div className="mt-civ-row">
             <button
@@ -311,7 +324,7 @@ export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: 
               data-testid="map-tactics-civ-trigger"
               aria-haspopup="listbox"
               aria-expanded={open}
-              aria-label={selectedCiv ? `按文明反查：${selectedCiv.zh}（${selectedCiv.en}）` : `按文明反查：全部文明（${civs.length} 国）`}
+              aria-label={selectedCiv ? `${civFieldLabel}：${selectedCiv.zh}（${selectedCiv.en}）` : `${civFieldLabel}：全部文明（${civs.length} 国）`}
               onClick={handleToggle}
             >
               {selectedCiv ? <CivIcon c={selectedCiv} alt="" /> : <Icon name="search" className="ic mt-civ-search-ic" />}
@@ -340,73 +353,90 @@ export function MapTacticsFilters({ filters, matchedCount, onChange, onReset }: 
           {dialog}
         </div>
 
-        <div className="mt-field">
-          <span className="mt-field-label">攻防视角</span>
-          <div className="mt-seg" role="group" aria-label="攻防视角">
-            {MAP_TACTIC_ROLES.map((role) => {
-              const disabled = role !== 'all' && !filters.civ;
-              const pressed = filters.role === role;
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  className={`mt-seg-btn${pressed ? ' is-active' : ''}${disabled ? ' is-disabled' : ''}`}
-                  aria-pressed={pressed}
-                  disabled={disabled}
-                  onClick={() => onChange({ ...filters, role })}
-                >
-                  {ROLE_LABEL[role]}
-                </button>
-              );
-            })}
-          </div>
-          {!filters.civ && (
-            <p className="mt-role-hint" data-testid="map-tactics-role-hint">
-              <Icon name="info" />
-              <span>先选定具体文明，即可按「我方可用」或「针对或提防」视角筛选。</span>
-            </p>
-          )}
-        </div>
+        {hasTactics && (
+          <>
+            <div className="mt-field">
+              <span className="mt-field-label">攻防视角</span>
+              <div className="mt-seg" role="group" aria-label="攻防视角">
+                {MAP_TACTIC_ROLES.map((role) => {
+                  const disabled = role !== 'all' && !filters.civ;
+                  const pressed = filters.role === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      className={`mt-seg-btn${pressed ? ' is-active' : ''}${disabled ? ' is-disabled' : ''}`}
+                      aria-pressed={pressed}
+                      disabled={disabled}
+                      onClick={() => onChange({ ...filters, role })}
+                    >
+                      {ROLE_LABEL[role]}
+                    </button>
+                  );
+                })}
+              </div>
+              {!filters.civ && (
+                <p className="mt-role-hint" data-testid="map-tactics-role-hint">
+                  <Icon name="info" />
+                  <span>先选定具体文明，即可按「我方可用」或「针对或提防」视角筛选。</span>
+                </p>
+              )}
+            </div>
 
-        <div className="mt-field">
-          <span className="mt-field-label">战术层级</span>
-          <div className="mt-seg" role="group" aria-label="战术层级">
-            {(['all', ...MAP_TACTIC_TIERS] as MapTacticTierFilter[]).map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                className={`mt-seg-btn${filters.tier === tier ? ' is-active' : ''}`}
-                aria-pressed={filters.tier === tier}
-                onClick={() => onChange({ ...filters, tier })}
-              >
-                {tier === 'all' ? '全部' : TIER_LABEL[tier]}
-              </button>
-            ))}
-          </div>
-        </div>
+            <div className="mt-field">
+              <span className="mt-field-label">战术层级</span>
+              <div className="mt-seg" role="group" aria-label="战术层级">
+                {(['all', ...MAP_TACTIC_TIERS] as MapTacticTierFilter[]).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    className={`mt-seg-btn${filters.tier === tier ? ' is-active' : ''}`}
+                    aria-pressed={filters.tier === tier}
+                    onClick={() => onChange({ ...filters, tier })}
+                  >
+                    {tier === 'all' ? '全部' : TIER_LABEL[tier]}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div className="mt-field">
-          <span className="mt-field-label">时代窗口</span>
-          <div className="mt-seg mt-seg-ages" role="group" aria-label="时代窗口">
-            {(['all', ...MAP_TACTIC_AGES] as MapTacticAgeFilter[]).map((age) => (
-              <button
-                key={age}
-                type="button"
-                className={`mt-seg-btn${filters.age === age ? ' is-active' : ''}`}
-                aria-pressed={filters.age === age}
-                onClick={() => onChange({ ...filters, age })}
-              >
-                {age === 'all' ? '全部时代' : AGE_LABEL[age]}
-              </button>
-            ))}
-          </div>
-        </div>
+            <div className="mt-field">
+              <span className="mt-field-label">时代窗口</span>
+              <div className="mt-seg mt-seg-ages" role="group" aria-label="时代窗口">
+                {(['all', ...MAP_TACTIC_AGES] as MapTacticAgeFilter[]).map((age) => (
+                  <button
+                    key={age}
+                    type="button"
+                    className={`mt-seg-btn${filters.age === age ? ' is-active' : ''}`}
+                    aria-pressed={filters.age === age}
+                    onClick={() => onChange({ ...filters, age })}
+                  >
+                    {age === 'all' ? '全部时代' : AGE_LABEL[age]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {isActive && (
         <div className="mt-active-bar" data-testid="map-tactics-active-bar">
           <span className="mt-active-summary">
-            当前筛选：{summaryParts.join(' · ')} · 命中 <span className="num nw">{matchedCount} 条</span>
+            当前筛选：{summaryParts.join(' · ')} ·{' '}
+            {!hasTactics ? (
+              <>
+                命中 <span className="num nw">{matchedMechanicsCount > 0 ? '1 项专属机制' : '0 项'}</span>
+              </>
+            ) : matchedMechanicsCount > 0 ? (
+              <>
+                命中 <span className="num nw">{matchedMechanicsCount} 项</span>专属机制 · <span className="num nw">{matchedCount} 条</span>通用战术
+              </>
+            ) : (
+              <>
+                命中 <span className="num nw">{matchedCount} 条</span>
+              </>
+            )}
           </span>
           <button type="button" className="mt-clear-btn" onClick={onReset}>
             <Icon name="rotate-ccw" />

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
-import { getMapTacticsCount, hasMapTactics } from '../../data/mapTacticsIndex';
+import { getMapCivMechanicsCount, getMapTacticsCount, hasMapCivContent, hasMapTactics } from '../../data/mapTacticsIndex';
 import { CivIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs } from '../../shared/ui/layout';
@@ -50,10 +50,15 @@ export default function Maps() {
   const guide = selected ? mapGuides[selected.id] : undefined;
   const hasTactics = selected ? hasMapTactics(selected.id) : false;
   const tacticsCount = selected ? getMapTacticsCount(selected.id) : 0;
+  const mechanicsCount = selected ? getMapCivMechanicsCount(selected.id) : 0;
+  const hasCivContent = selected ? hasMapCivContent(selected.id) : false;
   const showDetail = raw != null && listHold !== raw;
   // Issue 1571 / 1633：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把整页/详情弹回顶部
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
   const skipScrollResetRef = useRef(false);
+  const handleBeforeSyncMapParam = useCallback(() => {
+    skipScrollResetRef.current = true;
+  }, []);
 
   useEffect(() => {
     const pane = listRef.current;
@@ -228,10 +233,22 @@ export default function Maps() {
                     <span className="map-tag">{GROUPS[selected.group] ?? GROUPS.other}</span>
                     {guide && <span className="map-tag map-tag-guide">指南</span>}
                   </h3>
-                  {hasTactics && (
+                  {hasCivContent && (
                     <button type="button" className="map-detail-jump" onClick={jumpToTactics}>
                       <span>
-                        直达战术库（<span className="num nw">{tacticsCount} 条</span>）
+                        {hasTactics && mechanicsCount > 0 ? (
+                          <>
+                            直达战术与机制（<span className="num nw">{tacticsCount} 条</span> · <span className="num nw">{mechanicsCount} 项</span>）
+                          </>
+                        ) : hasTactics ? (
+                          <>
+                            直达战术库（<span className="num nw">{tacticsCount} 条</span>）
+                          </>
+                        ) : (
+                          <>
+                            直达文明机制（<span className="num nw">{mechanicsCount} 项</span>）
+                          </>
+                        )}
                       </span>
                       <Icon name="arrow-down" />
                     </button>
@@ -297,19 +314,18 @@ export default function Maps() {
                         </li>
                       ))}
                     </ul>
-                    {hasTactics && (
-                      <p className="map-tactics-intro-guide">以上为入门上手示例；如需按文明反查完整适用套路与反制清单，请浏览下方「竞技场战术库」。</p>
+                    {hasCivContent && (
+                      <p className="map-tactics-intro-guide">
+                        {hasTactics && mechanicsCount > 0
+                          ? '以上为入门上手示例；如需按文明反查完整适用套路、反制清单与竞技场专属机制，请浏览下方「竞技场战术与专属机制」。'
+                          : hasTactics
+                            ? '以上为入门上手示例；如需按文明反查完整适用套路与反制清单，请浏览下方战术库。'
+                            : '以上为推荐上手文明；如需按文明查看游牧专属机制与揭示边界，请浏览下方「游牧文明专属机制」。'}
+                      </p>
                     )}
                   </>
                 )}
-                {hasTactics && (
-                  <MapTacticsLoader
-                    mapId={selected.id}
-                    onBeforeSyncMapParam={() => {
-                      skipScrollResetRef.current = true;
-                    }}
-                  />
-                )}
+                {hasCivContent && <MapTacticsLoader mapId={selected.id} onBeforeSyncMapParam={handleBeforeSyncMapParam} />}
                 <MapPositions mapId={selected.id} />
                 <details>
                   <summary>来源与核对日期</summary>

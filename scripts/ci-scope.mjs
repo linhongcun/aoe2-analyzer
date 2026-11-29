@@ -302,8 +302,20 @@ export const PROFILES = {
   siege: profile(['siege308', 'trebuchet711'], ['siege308', 'siege533', 'siege554-555', 'siege581', 'trebuchet711']),
   teamFit: profile(['teamFit558', 'teamBonuses228', 'teamChainNote273'], ['teamFit558', 'teamBonuses228', 'v0300-273']),
   maps: profile(
-    ['sd3Watch702', 'sd3Mechanics752', 'mapTactics1571'],
-    ['maps34', 'mapPreviews', 'mapCatalog422', 'maps559', 'maps935', 'sd3Watch702', 'sd3Mechanics752', 'mapTactics1571'],
+    ['sd3Watch702', 'sd3Mechanics752', 'mapTactics1571', 'arenaCastleGold757', 'nomadReveal758'],
+    [
+      'maps34',
+      'mapPreviews',
+      'mapCatalog422',
+      'maps559',
+      'maps935',
+      'sd3Watch702',
+      'sd3Mechanics752',
+      'mapTactics1571',
+      'arenaCastleGold757',
+      'nomadReveal758',
+      'mapCivMechanics1649',
+    ],
   ),
   compare: profile(['compare403', 'compareLocation558', 'teamBonuses228'], ['compare403', 'compareNavigation558', 'civText402', 'teamBonuses228']),
   // Display-only helpers. Combat, eco and cost math stay on the full plan.

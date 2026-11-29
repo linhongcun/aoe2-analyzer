@@ -36,8 +36,6 @@
 .civ-columns > section,
 .civ-techtree,
 .civ-history-chapter,
-.civ-read > .insight-slot,
-.civ-read > .detail-section,
 .civ-more {
   border: 1px solid var(--civ-line);
   border-radius: var(--radius-lg);
@@ -105,7 +103,6 @@
 #techtree,
 #history,
 #formations,
-#insights,
 #more,
 #patches {
   scroll-margin-top: calc(var(--nav-h) + var(--civ-chapter-bar-height) + 12px);
@@ -807,17 +804,47 @@
   margin-top: 20px;
 }
 
-.civ-insights-chapter {
-  margin-top: 20px;
+.civ-read .civ-inline-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 8px 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-link);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background-color: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
-.civ-insights-chapter > h2 {
-  margin: 0 0 12px;
+.civ-read .civ-inline-note.is-kit {
+  margin: 2px 8px 10px;
 }
 
-.civ-read .civ-insights-chapter > .detail-section {
-  margin: 20px 0 0;
-  padding: 20px 24px 24px;
+.civ-read .civ-inline-note-ic {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  color: var(--color-link);
+}
+
+.civ-read .civ-inline-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.civ-read .civ-inline-note-line {
+  margin: 0;
+}
+
+/* 屏蔽 .civ-read .num 琥珀色穿透：浅 15.46:1 / 暗 12.80:1 AAA */
+.civ-read .civ-inline-note .num {
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .civ-reading-note {
@@ -863,38 +890,9 @@
   clip: rect(0 0 0 0);
 }
 
-.civ-read .civ-history p,
-.civ-read .insight-item,
-.civ-read .civ-arena-gold,
-.civ-read .civ-nomad-reveal,
-.civ-read .detail-cost-grid dd {
-  color: var(--civ-ink);
-}
-
 .civ-read .civ-history p {
-  font-size: 16px;
-}
-
-.civ-read > .insight-slot,
-.civ-read > .detail-section {
-  margin: 20px 0 0;
-  padding: 20px 24px 24px;
-}
-
-.civ-read .insight-slot > h2 {
   color: var(--civ-ink);
-}
-
-.civ-read .detail-cost-grid dt {
-  color: var(--civ-ink-3);
-  font-size: 13px;
-}
-
-.civ-read .civ-arena-gold h2,
-.civ-read .civ-nomad-reveal h2 {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+  font-size: 16px;
 }
 
 .civ-read .history-filters input,
@@ -993,11 +991,8 @@
   .civ-read header.civ-identity,
   .civ-columns > section,
   .civ-techtree,
-  .civ-read > .insight-slot,
-  .civ-read > .detail-section,
   .civ-more,
-  .civ-history-chapter,
-  .civ-read .civ-insights-chapter > .detail-section {
+  .civ-history-chapter {
     padding: 16px;
   }
 

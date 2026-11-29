@@ -3,9 +3,11 @@ import { useCallback, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../../shared/ui/Icon';
 import { civBonuses } from '../../../domain/civBonus';
+import { civBonusInsights } from '../../../domain/insights';
 import type { Civ } from '../../../domain/types';
 import type { CivBonusEnt } from '../../../domain/civBonus';
 import { CivBonusText } from './civBonusText';
+import { CivInlineNotes } from './CivInlineNotes';
 import { BonusEvidenceDialog } from './BonusEvidenceDialog';
 
 export function BonusRows({
@@ -20,6 +22,7 @@ export function BonusRows({
   const [originScrollY, setOriginScrollY] = useState(0);
   const dismiss = useCallback(() => setSelected(null), []);
   const row = (b: CivBonusEnt) => {
+    const notes = !b.team && typeof b.idx === 'number' ? civBonusInsights(c.en, b.idx) : [];
     return (
       <li key={b.id} className="brow" data-bonus={b.idx} data-bonus-id={b.id}>
         <div className="brow-content">
@@ -43,6 +46,7 @@ export function BonusRows({
           </button>
         </div>
         {b.fresh === false && <p className="civ-bonus-warning">游戏说明与游戏数据不一致</p>}
+        <CivInlineNotes items={notes} variant="bonus" />
       </li>
     );
   };

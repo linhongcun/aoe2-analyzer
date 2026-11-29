@@ -3,17 +3,15 @@ import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams 
 import { civEnCasePath } from '../../../domain/civRoute';
 import { startReturnPath } from '../../../domain/startGameReturn';
 import { civByEn, civs } from '../../../data';
+import { getCivMapMechanicLinks } from '../../../data/mapTacticsIndex';
 import { DLCS } from '../../../domain/dlc';
-import { civInsights } from '../../../domain/insights';
-import { arenaCastleGold } from '../arenaCastleGold';
-import { nomadReveal } from '../nomadReveal';
+import { civKitTechInsights, civKitUnitInsights } from '../../../domain/insights';
 import { civUniqueTechs, civUniqueUnitItems, relatedRegionalUnitItems, type KitUnitItem } from '../../../domain/civKit';
 import { AGE_ZH, TYPE_ZH } from '../../../domain/ratings';
 import type { Building, Civ } from '../../../domain/types';
 import { DlcImg, img, TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { InsightSlot } from '../../../shared/ui/InsightSlot';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { session } from '../../../shared/utils/sticky';
@@ -23,9 +21,8 @@ import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { readBrowseReturn } from '../logic/browse';
-import { ArenaCastleGoldView } from './ArenaCastleGold';
-import { NomadRevealView } from './NomadReveal';
 import { CivHistory } from './CivHistory';
+import { CivInlineNotes } from './CivInlineNotes';
 import { CivBackground } from './CivBackground';
 import { CivRegionalBuildings } from './CivRegionalBuildings';
 import { CivUniqueBuildings } from './CivUniqueBuildings';
@@ -53,9 +50,10 @@ const CHAPTERS = [
   ['techtree', '科技树'],
   ['history', '历史'],
   ['formations', '推荐阵容'],
-  ['insights', '打法解读'],
   ['more', '工具'],
 ] as const;
+
+const CHAPTER_IDS = CHAPTERS.map(([id]) => id);
 
 type CivRestoreOwner = 'bonus' | 'formation' | null;
 
@@ -194,24 +192,27 @@ function KitUnits({
         const made = buildingZh(u.b, buildings);
         const parts = [u.en, upgradeLabel, made ? `${made}生产` : ''].filter((part): part is string => Boolean(part));
         return (
-          <Link className="kit-row uchips" key={u.id} to={`/unit/${u.id}?civ=${encodeURIComponent(civ)}`}>
-            <span className="kit-icons">
-              <UnitIcon u={u} />
-              {upgrade && <UnitIcon u={upgrade} />}
-            </span>
-            <span className="kit-meta">
-              <span className="kit-name">{u.zh}</span>
-              <span className="kit-sub">
-                {parts.map((part, index) => (
-                  <Fragment key={index}>
-                    {index > 0 ? ' ' : null}
-                    <span className="kit-sub-part nw">{index < parts.length - 1 ? `${part} ·` : part}</span>
-                  </Fragment>
-                ))}
+          <Fragment key={u.id}>
+            <Link className="kit-row uchips" to={`/unit/${u.id}?civ=${encodeURIComponent(civ)}`}>
+              <span className="kit-icons">
+                <UnitIcon u={u} />
+                {upgrade && <UnitIcon u={upgrade} />}
               </span>
-            </span>
-            <span className="kit-age">{AGE_ZH[u.age] ?? ''}</span>
-          </Link>
+              <span className="kit-meta">
+                <span className="kit-name">{u.zh}</span>
+                <span className="kit-sub">
+                  {parts.map((part, index) => (
+                    <Fragment key={index}>
+                      {index > 0 ? ' ' : null}
+                      <span className="kit-sub-part nw">{index < parts.length - 1 ? `${part} ·` : part}</span>
+                    </Fragment>
+                  ))}
+                </span>
+              </span>
+              <span className="kit-age">{AGE_ZH[u.age] ?? ''}</span>
+            </Link>
+            <CivInlineNotes items={civKitUnitInsights(civ, u.id)} variant="kit" />
+          </Fragment>
         );
       })}
     </div>
@@ -258,18 +259,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
   const tab = params.get('tab');
-  const { insights, arenaGold, nomad } = useMemo(
-    () => ({
-      insights: civInsights(c.en),
-      arenaGold: arenaCastleGold(c.en),
-      nomad: nomadReveal(c.en),
-    }),
-    [c.en],
-  );
-  const hasInsights = insights.length > 0 || arenaGold !== null || nomad !== null;
-  const chapters = useMemo(() => CHAPTERS.filter(([id]) => id !== 'insights' || hasInsights), [hasInsights]);
-  const chapterIds = useMemo(() => chapters.map(([id]) => id), [chapters]);
-  const chapter = useActiveChapter(location.pathname, location.hash, chapterIds);
+  const chapter = useActiveChapter(location.pathname, location.hash, CHAPTER_IDS);
   const chapterFocusConsumed = useRef<string | null>(null);
   const chaptersRef = useRef<HTMLElement>(null);
   const [chaptersRightFade, setChaptersRightFade] = useState(false);
@@ -287,7 +277,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       removeEventListener('resize', syncFade);
       observer?.disconnect();
     };
-  }, [chapters, c.en]);
+  }, [c.en]);
   useEffect(() => {
     const nav = chaptersRef.current;
     if (!nav || nav.scrollWidth <= nav.clientWidth + 1) return;
@@ -298,7 +288,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     if (activeLink.offsetLeft < nav.scrollLeft) nav.scrollTo({ left: Math.max(0, activeLink.offsetLeft), behavior: 'auto' });
     else if (desired > nav.scrollLeft) nav.scrollTo({ left: Math.min(maxLeft, desired), behavior: 'auto' });
     setChaptersRightFade(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-  }, [chapter, chapters]);
+  }, [chapter]);
   useEffect(() => {
     session.lastCiv = c.en;
     if (restoreOwner !== null) return;
@@ -330,13 +320,15 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
   const regional = core ? relatedRegionalUnitItems(c, core.units, core.techs, core.fam) : [];
-  const tools = [
+  const mapLinks = getCivMapMechanicLinks(c.en);
+  const tools: readonly (readonly [string, string, string])[] = [
     ['civ-tool-builds', `/builds?civ=${c.en}`, '开局流程'],
     ['civ-tool-production', `/production?civ=${c.en}`, '持续生产'],
     ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '训练总价'],
     ['civ-tool-matchup', `/matchup?me=${c.en}`, '对局助手'],
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比'],
-  ] as const;
+    ...mapLinks.map((item) => [item.id, item.to, item.label] as const),
+  ];
   return (
     <CivBackground civ={c.en} className="civ-read">
       <Breadcrumbs current={c.zh} />
@@ -415,7 +407,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         </div>
       </header>
       <nav ref={chaptersRef} className={`civ-chapters${chaptersRightFade ? ' has-right-fade' : ''}`} aria-label="本页章节">
-        {chapters.map(([id, label]) => (
+        {CHAPTERS.map(([id, label]) => (
           <Link
             key={id}
             to={{ pathname: location.pathname, search: location.search, hash: `#${id}` }}
@@ -482,18 +474,21 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 <span>本文明专属</span>
               </p>
               {uniqueTechs.map((tech) => (
-                <Link className="kit-row" key={tech.id} to={`/tech/${tech.id}`}>
-                  <span className="kit-icons">
-                    <TechIcon t={tech} />
-                  </span>
-                  <span className="kit-meta">
-                    <span className="kit-name">{tech.zh}</span>
-                    <span className="kit-sub">
-                      <EmNum text={tech.desc} />
+                <Fragment key={tech.id}>
+                  <Link className="kit-row" to={`/tech/${tech.id}`}>
+                    <span className="kit-icons">
+                      <TechIcon t={tech} />
                     </span>
-                  </span>
-                  <span className="kit-age">{AGE_ZH[tech.age] ?? ''}</span>
-                </Link>
+                    <span className="kit-meta">
+                      <span className="kit-name">{tech.zh}</span>
+                      <span className="kit-sub">
+                        <EmNum text={tech.desc} />
+                      </span>
+                    </span>
+                    <span className="kit-age">{AGE_ZH[tech.age] ?? ''}</span>
+                  </Link>
+                  <CivInlineNotes items={civKitTechInsights(c.en, tech.id)} variant="kit" />
+                </Fragment>
               ))}
             </div>
           )}
@@ -531,16 +526,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         <EntityTimeline id="patches" testId="civ-patches" headingLevel={3} state={timeline} />
       </section>
       <CivFormations key={c.en} civ={c.en} resources={resources} suppressRestore={suppressFormationRestore} />
-      {hasInsights && (
-        <section id="insights" className="civ-insights-chapter" aria-labelledby="civ-insights-title">
-          <h2 id="civ-insights-title" tabIndex={-1}>
-            打法解读
-          </h2>
-          {insights.length > 0 && <InsightSlot items={insights} />}
-          {arenaGold && <ArenaCastleGoldView card={arenaGold} />}
-          {nomad && <NomadRevealView card={nomad} />}
-        </section>
-      )}
       <p className="note civ-reading-note">团战位置和开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。</p>
       <section className="civ-more" id="more" data-testid="civ-more">
         <p className="civ-kicker">继续使用</p>

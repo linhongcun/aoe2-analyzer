@@ -15,7 +15,19 @@ import { civs } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { loadMapTactics, resetMapTacticsCache } from '../../src/data/mapTactics';
-import { MAP_TACTICS_COUNTS, getMapTacticsCount, hasMapTactics } from '../../src/data/mapTacticsIndex';
+import {
+  MAP_CIV_MECHANICS,
+  MAP_TACTICS_COUNTS,
+  getCivMapMechanicLinks,
+  getMapCivMechanics,
+  getMapCivMechanicsCount,
+  getMapTacticsCount,
+  hasMapCivContent,
+  hasMapCivMechanics,
+  hasMapTactics,
+} from '../../src/data/mapTacticsIndex';
+import { ARENA_CASTLE_CIVS } from '../../src/features/maps/arenaCastleGold';
+import { NOMAD_REVEAL_CIV } from '../../src/features/maps/nomadReveal';
 import { civStatus } from '../../src/domain/civStatus';
 import {
   DEFAULT_MAP_TACTICS_FILTERS,
@@ -313,13 +325,46 @@ describe('Issue 1571 筛选、空态诊断、跳链放宽、URL 编解码与懒�
     expect(gothTrick.emptyDiagnosis).toMatchObject({ kind: 'unavailable', civ: 'Goths', reason: '全站仅此 2 国无石墙' });
   });
 
-  it('URL 解码/编码往返、省略默认值并准确标记非法或重复参数', () => {
+  it('URL 解码/编码往返、省略默认值、静默规范化 civ 大小写并按地图能力标记非法参数', () => {
     const clean = decodeMapTacticsQuery(new URLSearchParams('map=arena'));
-    expect(clean).toEqual({ filters: DEFAULT_MAP_TACTICS_FILTERS, hadInvalidParam: false });
+    expect(clean).toEqual({ filters: DEFAULT_MAP_TACTICS_FILTERS, hadInvalidParam: false, needsCanonicalSync: false });
 
     const valid = decodeMapTacticsQuery(new URLSearchParams('map=arena&civ=Lithuanians&role=counter&tier=trick&age=feudal'));
     expect(valid.hadInvalidParam).toBe(false);
+    expect(valid.needsCanonicalSync).toBe(false);
     expect(valid.filters).toEqual({ civ: 'Lithuanians', role: 'counter', tier: 'trick', age: 'feudal' });
+
+    const lowerArena = decodeMapTacticsQuery(new URLSearchParams('map=arena&civ=muisca'));
+    expect(lowerArena).toEqual({
+      filters: { ...DEFAULT_MAP_TACTICS_FILTERS, civ: 'Muisca' },
+      hadInvalidParam: false,
+      needsCanonicalSync: true,
+    });
+
+    const lowerCombo = decodeMapTacticsQuery(new URLSearchParams('map=arena&civ=lithuanians&role=counter'));
+    expect(lowerCombo).toEqual({
+      filters: { ...DEFAULT_MAP_TACTICS_FILTERS, civ: 'Lithuanians', role: 'counter' },
+      hadInvalidParam: false,
+      needsCanonicalSync: true,
+    });
+
+    const lowerNomad = decodeMapTacticsQuery(new URLSearchParams('map=nomad&civ=vietnamese'), { hasTactics: false });
+    expect(lowerNomad).toEqual({
+      filters: { ...DEFAULT_MAP_TACTICS_FILTERS, civ: 'Vietnamese' },
+      hadInvalidParam: false,
+      needsCanonicalSync: true,
+    });
+
+    const nomadBadRole = decodeMapTacticsQuery(new URLSearchParams('map=nomad&civ=Vietnamese&role=self'), { hasTactics: false });
+    expect(nomadBadRole).toEqual({
+      filters: { ...DEFAULT_MAP_TACTICS_FILTERS, civ: 'Vietnamese' },
+      hadInvalidParam: true,
+      needsCanonicalSync: false,
+    });
+
+    const nomadBadTierAge = decodeMapTacticsQuery(new URLSearchParams('map=nomad&tier=trick&age=castle'), { hasTactics: false });
+    expect(nomadBadTierAge.hadInvalidParam).toBe(true);
+    expect(nomadBadTierAge.filters).toEqual(DEFAULT_MAP_TACTICS_FILTERS);
 
     const encoded = encodeMapTacticsQuery(new URLSearchParams('map=arena'), valid.filters, 'arena');
     expect(encoded.toString()).toBe('map=arena&civ=Lithuanians&role=counter&tier=trick&age=feudal');
@@ -368,40 +413,75 @@ describe('Issue 1571 筛选、空态诊断、跳链放宽、URL 编解码与懒�
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('Maps SSR 渲染竞技场显示入门示例文明、首屏直达按钮与三态落点，阿拉伯保持零战术库输出', () => {
+  it('Maps SSR 渲染竞技场与游牧按能力区分首屏直达按钮与三态落点，阿拉伯保持零战术与机制输出', () => {
     const arenaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arena'] }, createElement(Maps)));
     expect(arenaHtml).toContain('入门示例文明');
-    expect(arenaHtml).toContain('竞技场战术库');
-    expect(arenaHtml).toContain('正在按需加载竞技场战术库数据');
+    expect(arenaHtml).toContain('竞技场战术与专属机制');
+    expect(arenaHtml).toContain('正在按需加载竞技场战术与专属机制数据');
     expect(arenaHtml).toContain('class="map-detail-head"');
     expect(arenaHtml).toContain('class="map-detail-jump"');
-    expect(arenaHtml).toContain('直达战术库');
+    expect(arenaHtml).toContain('直达战术与机制');
     expect(arenaHtml).toContain('7 条');
+    expect(arenaHtml).toContain('3 项');
     expect(arenaHtml).toContain('id="map-tactics"');
     expect(arenaHtml).toContain('tabindex="-1"');
+
+    const nomadHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=nomad'] }, createElement(Maps)));
+    expect(nomadHtml).toContain('推荐文明');
+    expect(nomadHtml).not.toContain('入门示例文明');
+    expect(nomadHtml).toContain('class="map-detail-jump"');
+    expect(nomadHtml).toContain('直达文明机制');
+    expect(nomadHtml).toContain('1 项');
+    expect(nomadHtml).toContain('游牧文明专属机制');
+    expect(nomadHtml).toContain('正在按需加载游牧文明专属机制数据');
+    expect(nomadHtml).not.toContain('DE 188329 核验');
 
     const arabiaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arabia'] }, createElement(Maps)));
     expect(arabiaHtml).toContain('推荐文明');
     expect(arabiaHtml).not.toContain('入门示例文明');
     expect(arabiaHtml).not.toContain('map-tactics');
     expect(arabiaHtml).not.toContain('map-detail-jump');
-    expect(arabiaHtml).not.toContain('直达战术库');
+    expect(arabiaHtml).not.toContain('直达战术');
   });
 
-  it('Issue 1633 静态战术条数索引与 map-tactics.json 双向一致、防原型链污染并补登 PROFILES.maps', () => {
+  it('Issue 1633 / 1649 静态战术与专属机制索引双向一致、防原型链污染并补登 PROFILES.maps', () => {
     expect(Object.keys(MAP_TACTICS_COUNTS).sort()).toEqual(Object.keys(catalog.maps).sort());
     for (const [mapKey, collection] of Object.entries(catalog.maps)) {
       expect(MAP_TACTICS_COUNTS[mapKey]).toBe(collection.tactics.length);
       expect(getMapTacticsCount(mapKey)).toBe(collection.tactics.length);
       expect(hasMapTactics(mapKey)).toBe(true);
     }
-    expect(getMapTacticsCount('arabia')).toBe(0);
-    expect(getMapTacticsCount('toString')).toBe(0);
-    expect(hasMapTactics('constructor')).toBe(false);
-    expect(hasMapTactics('__proto__')).toBe(false);
+    expect(MAP_CIV_MECHANICS.arena?.map((item) => item.civEn)).toEqual([...ARENA_CASTLE_CIVS]);
+    expect(MAP_CIV_MECHANICS.nomad?.map((item) => item.civEn)).toEqual([NOMAD_REVEAL_CIV]);
+    expect(getMapCivMechanicsCount('arena')).toBe(3);
+    expect(getMapCivMechanicsCount('nomad')).toBe(1);
+    expect(hasMapCivMechanics('nomad')).toBe(true);
+    expect(hasMapCivContent('nomad')).toBe(true);
+    expect(hasMapTactics('nomad')).toBe(false);
+    expect(getCivMapMechanicLinks('Muisca')).toEqual([{ id: 'civ-tool-map-arena', to: '/maps?map=arena&civ=Muisca', label: '竞技场收支' }]);
+    expect(getCivMapMechanicLinks('Vietnamese')).toEqual([{ id: 'civ-tool-map-nomad', to: '/maps?map=nomad&civ=Vietnamese', label: '游牧机制' }]);
+    expect(getCivMapMechanicLinks('Franks')).toEqual([]);
+
+    for (const bad of ['arabia', 'toString', 'constructor', '__proto__']) {
+      expect(getMapTacticsCount(bad)).toBe(0);
+      expect(hasMapTactics(bad)).toBe(false);
+      expect(getMapCivMechanics(bad)).toEqual([]);
+      expect(getMapCivMechanicsCount(bad)).toBe(0);
+      expect(hasMapCivMechanics(bad)).toBe(false);
+      expect(hasMapCivContent(bad)).toBe(false);
+    }
 
     const plan = planChanges([{ path: 'src/features/maps/Maps.tsx', before: '', after: 'changed' }]);
-    expect(plan.unit).toContain('tests/unit/mapTactics1571.test.ts');
-    expect(plan.e2e).toContain('tests/e2e/mapTactics1571.spec.ts');
+    expect(plan.unit).toEqual(
+      expect.arrayContaining(['tests/unit/mapTactics1571.test.ts', 'tests/unit/arenaCastleGold757.test.ts', 'tests/unit/nomadReveal758.test.ts']),
+    );
+    expect(plan.e2e).toEqual(
+      expect.arrayContaining([
+        'tests/e2e/mapTactics1571.spec.ts',
+        'tests/e2e/arenaCastleGold757.spec.ts',
+        'tests/e2e/nomadReveal758.spec.ts',
+        'tests/e2e/mapCivMechanics1649.spec.ts',
+      ]),
+    );
   });
 });

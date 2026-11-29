@@ -3,7 +3,8 @@
  * 包含多地图双层战术数据契约、引用完整性校验、单源反向派生、多维筛选与不可用诊断、
  * URL 参数编解码与双向跳链冲突放宽；零 React / UI 依赖。
  */
-import { civByEn } from '../data';
+import { civByEn, civs } from '../data';
+import { catalogCivByRouteEn } from './civRoute';
 
 export const MAP_TACTIC_TIERS = ['framework', 'trick'] as const;
 export type MapTacticTier = (typeof MAP_TACTIC_TIERS)[number];
@@ -160,9 +161,14 @@ export const DEFAULT_MAP_TACTICS_FILTERS: MapTacticsFilters = {
   age: 'all',
 };
 
+export interface DecodeMapTacticsOptions {
+  readonly hasTactics?: boolean;
+}
+
 export interface MapTacticsQueryResult {
   filters: MapTacticsFilters;
   hadInvalidParam: boolean;
+  needsCanonicalSync: boolean;
 }
 
 export interface RelatedTricks {
@@ -345,9 +351,11 @@ function isAge(value: string): value is MapTacticAge {
   return (MAP_TACTIC_AGES as readonly string[]).includes(value);
 }
 
-/** 从 URL query 解码战术筛选参数并检测非法或重复参数。 */
-export function decodeMapTacticsQuery(params: URLSearchParams): MapTacticsQueryResult {
+/** 从 URL query 解码战术与机制筛选参数；支持 civ 大小写静默规范化与按地图能力校验非法或重复参数。 */
+export function decodeMapTacticsQuery(params: URLSearchParams, options?: DecodeMapTacticsOptions): MapTacticsQueryResult {
+  const hasTactics = options?.hasTactics !== false;
   let hadInvalidParam = false;
+  let needsCanonicalSync = false;
   let civ = '';
   let role: MapTacticRole = 'all';
   let tier: MapTacticTierFilter = 'all';
@@ -358,15 +366,25 @@ export function decodeMapTacticsQuery(params: URLSearchParams): MapTacticsQueryR
     hadInvalidParam = true;
   } else if (civValues.length === 1) {
     const candidate = civValues[0] ?? '';
-    if (candidate && civByEn(candidate)) {
+    if (!candidate) {
+      hadInvalidParam = true;
+    } else if (civByEn(candidate)) {
       civ = candidate;
     } else {
-      hadInvalidParam = true;
+      const matched = catalogCivByRouteEn(civs, candidate);
+      if (matched) {
+        civ = matched.en;
+        needsCanonicalSync = true;
+      } else {
+        hadInvalidParam = true;
+      }
     }
   }
 
   const roleValues = params.getAll('role');
-  if (roleValues.length > 1) {
+  if (!hasTactics) {
+    if (roleValues.length > 0) hadInvalidParam = true;
+  } else if (roleValues.length > 1) {
     hadInvalidParam = true;
   } else if (roleValues.length === 1) {
     const candidate = roleValues[0] ?? '';
@@ -382,7 +400,9 @@ export function decodeMapTacticsQuery(params: URLSearchParams): MapTacticsQueryR
   }
 
   const tierValues = params.getAll('tier');
-  if (tierValues.length > 1) {
+  if (!hasTactics) {
+    if (tierValues.length > 0) hadInvalidParam = true;
+  } else if (tierValues.length > 1) {
     hadInvalidParam = true;
   } else if (tierValues.length === 1) {
     const candidate = tierValues[0] ?? '';
@@ -394,7 +414,9 @@ export function decodeMapTacticsQuery(params: URLSearchParams): MapTacticsQueryR
   }
 
   const ageValues = params.getAll('age');
-  if (ageValues.length > 1) {
+  if (!hasTactics) {
+    if (ageValues.length > 0) hadInvalidParam = true;
+  } else if (ageValues.length > 1) {
     hadInvalidParam = true;
   } else if (ageValues.length === 1) {
     const candidate = ageValues[0] ?? '';
@@ -405,7 +427,7 @@ export function decodeMapTacticsQuery(params: URLSearchParams): MapTacticsQueryR
     }
   }
 
-  return { filters: { civ, role, tier, age }, hadInvalidParam };
+  return { filters: { civ, role, tier, age }, hadInvalidParam, needsCanonicalSync };
 }
 
 /** 将战术筛选态编码回 URLSearchParams；默认值省略，仅在需要或原有 map 参数时写入 mapId。 */

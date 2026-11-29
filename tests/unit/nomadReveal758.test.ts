@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import { civByEn } from '../../src/data';
-import { arenaCastleGold } from '../../src/features/civs/arenaCastleGold';
-import { NomadReveal, NomadRevealView } from '../../src/features/civs/components/NomadReveal';
+import { arenaCastleGold } from '../../src/features/maps/arenaCastleGold';
+import { NomadRevealView } from '../../src/features/maps/components/NomadReveal';
 import {
   NOMAD_REVEAL_CHECKED,
   NOMAD_REVEAL_EN,
@@ -17,11 +17,14 @@ import {
   nomadRevealText,
   type NomadReveal as NomadRevealCard,
   type NomadRevealCiv,
-} from '../../src/features/civs/nomadReveal';
+} from '../../src/features/maps/nomadReveal';
 
 const markup = (card: NomadRevealCard) =>
-  renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Vietnamese' }, createElement(NomadRevealView, { card })));
-const page = (en: string) => renderToStaticMarkup(createElement(StaticRouter, { location: `/civ/${en}` }, createElement(NomadReveal, { en })));
+  renderToStaticMarkup(createElement(StaticRouter, { location: '/maps?map=nomad&civ=Vietnamese' }, createElement(NomadRevealView, { card })));
+const page = (en: string) => {
+  const card = nomadReveal(en);
+  return card ? markup(card) : '';
+};
 const visible = (html: string) => html.replace(/<[^>]*>/g, '');
 const line = (card: NomadRevealCard, id: string) => {
   const found = card.lines.find((item) => item.id === id);
@@ -111,12 +114,16 @@ describe('#758 越南游牧定位与揭示边界', () => {
     expect(nomadRevealLineText(moved!.lines.find((item) => item.id === 'team')!)).toBe(civ.tb);
   });
 
-  it('说明渲染在越南页的同一张卡上，并链到加成与来源', () => {
+  it('说明渲染在游牧专属机制卡上，降级为 h5 且不含 article/summary，并链到加成与来源', () => {
     const card = nomadReveal('Vietnamese')!;
     const html = markup(card);
     expect(html).toContain('data-civ="Vietnamese"');
     expect(html).toContain('data-bonus-index="0"');
     expect(html).toContain('data-pending="true"');
+    expect(html).toContain('<h5');
+    expect(html).not.toContain('<h2');
+    expect(html).not.toContain('<article');
+    expect(html).not.toContain('<summary');
     expect(html).toContain('href="/civ/Vietnamese/bonus/0"');
     expect(html).toContain('href="/civ/Vietnamese/bonus/team"');
     expect(html).toContain(`href="${NOMAD_REVEAL_HREFS.fextralife}"`);
