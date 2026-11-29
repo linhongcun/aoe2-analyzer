@@ -26,6 +26,7 @@ import {
   type NavalCombatAxisKey,
   type UnitRankCache,
 } from './civEvaluationTypes';
+import { modeledFullProjectiles } from './duelFighter';
 import { detectUnitUnmodeled } from './duelUnmodeled';
 import { TECH_EFFECTS } from './effects';
 import { civStatus, simulate, type SimContext } from './simulator';
@@ -115,10 +116,11 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
   const dps = row.dps ?? atk / rof;
   const bShip = Math.max(0, bonus['船只'] ?? 0, bonus['远程战船'] ?? 0, bonus['喷火船'] ?? 0, bonus['重型战舰'] ?? 0, bonus['渔船'] ?? 0);
   const bBldg = Math.max(0, bonus['标准建筑'] ?? 0, bonus['所有建筑'] ?? 0, bonus['石质防御'] ?? 0, bonus['城堡'] ?? 0);
+  const proj = axis === 'galley' || axis === 'hulk' ? modeledFullProjectiles(u) : 1;
 
   if (axis === 'galley') {
     const D = row.hp * (1 + 0.04 * row.ma + 0.11 * row.pa);
-    const oEff = (0.55 * atk + 0.45 * Math.max(1, atk - 5) + 0.28 * bShip) / rof;
+    const oEff = ((0.55 * atk + 0.45 * Math.max(1, atk - 5) + 0.28 * bShip) * proj) / rof;
     return (
       Math.pow(Math.max(1, D), 0.32) *
       Math.pow(Math.max(0.1, oEff), 0.42) *
@@ -144,7 +146,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
   }
   if (axis === 'hulk') {
     const D = row.hp * (1 + 0.09 * row.ma + 0.1 * row.pa);
-    const O = dps + (0.2 * bShip) / rof;
+    const O = (dps + (0.2 * bShip) / rof) * proj;
     const R = 1 + 0.22 * Math.max(0, row.rng - 1);
     return (
       Math.pow(Math.max(1, D), 0.42) *
@@ -342,7 +344,8 @@ export function evaluateNavalCombatAxes(
           bScore = evalClamp(5.5 + 22.0 * (ev.power / Math.max(0.01, p50) - 1), 2.5, 9.6);
         } else {
           const pct = evalRankPercentile(ev.power, axisTopPowers);
-          const robustRatio = p95 > p05 ? evalClamp((ev.power - p05) / (p95 - p05), 0, 1.05) : 0.5;
+          const upper = axis === 'galley' ? evalQuantile(axisTopPowers, 0.9) : p95;
+          const robustRatio = upper > p05 ? evalClamp((ev.power - p05) / (upper - p05), 0, 1.05) : 0.5;
           const tierPenalty = age === 4 && ev.unit.age < 4 ? (axis === 'demo' ? 1.6 : 1.3) : 0;
           bScore = evalClamp(2.0 + 7.6 * (0.55 * pct + 0.45 * robustRatio) - tierPenalty, 1.5, 9.8);
         }

@@ -4,6 +4,24 @@
 import type { CivEvaluationRubric } from '../../../domain/civEvaluationTypes';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 
+const RUBRIC_PROJECTILES_RE = /(每轮\s*×\d+)/g;
+
+function RubricBodyText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(RUBRIC_PROJECTILES_RE).map((part, index) =>
+        index % 2 ? (
+          <span className="num nw" key={index}>
+            {part}
+          </span>
+        ) : (
+          <NumWrappedText key={index} text={part} />
+        ),
+      )}
+    </>
+  );
+}
+
 export function CompareRubric({ rubric, civCount = 56 }: { rubric: CivEvaluationRubric; civCount?: number }) {
   return (
     <div id="compare-basis-full" className="compare-rubric" data-testid="compare-rating-full">
@@ -22,7 +40,7 @@ export function CompareRubric({ rubric, civCount = 56 }: { rubric: CivEvaluation
           <article className="compare-rubric-card" key={card.title}>
             <h4>{card.title}</h4>
             <p>
-              <NumWrappedText text={card.body} />
+              <RubricBodyText text={card.body} />
             </p>
           </article>
         ))}

@@ -6,6 +6,7 @@
 import { militaryTechAge } from './availabilityAge';
 import { NAVAL_AXIS_BONUS_RE, NAVAL_REGIONAL_UNIT_IDS, NAVAL_UNIQUE_UNIT_IDS, navalUnitDisplayName } from './civEvaluationNavalPool';
 import type { ArmyResearchLite, CivEvalContext, EvalAge, NavalCombatAxisKey, NavalEvidenceLine } from './civEvaluationTypes';
+import { modeledFullProjectiles } from './duelFighter';
 import type { Civ, Unit } from './types';
 import type { UnitCivRankMissingTech, UnitCivRankResult, UnitCivRankRow } from './unitCivRank';
 
@@ -56,6 +57,8 @@ export function formatNavalUnitLine(axis: NavalCombatAxisKey, ev: NavalEvalUnitR
     const atkVals = rankResult.rows.map((r) => r.atk ?? 0);
     const atkTag = isChampionRank(atkVals, row.atk, 'desc') ? ` 全站 #1/${total}` : '';
     parts.push(`${fmtStat(row.atk)} 攻${atkTag}`);
+    const projectiles = modeledFullProjectiles(unit);
+    if (projectiles > 1) parts.push(`每轮 ×${projectiles}`);
   }
 
   if (axis === 'demo' && unit.blast > 0) {

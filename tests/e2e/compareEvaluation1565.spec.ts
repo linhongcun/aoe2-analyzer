@@ -16,6 +16,45 @@ import { expect, test, type Page } from '@playwright/test';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
 
+async function ensureAxisExpanded(page: Page, axis: string) {
+  const btn = page.locator(`#ctab tr[data-axis="${axis}"] .compare-axis-btn`);
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await expect(page.getByTestId(`compare-ev-${axis}`)).toBeVisible();
+}
+
+async function ensureRubricOpen(page: Page) {
+  const btn = page.getByRole('button', { name: /完整计算口径/ });
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await expect(page.getByTestId('compare-rating-full')).toBeVisible();
+}
+
+async function expectCompareLayoutSample(page: Page, label: string) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow, `${label} 横向溢出`).toBe(false);
+
+  const wrappedNums = await page.locator('#compare .num.nw').evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+        if (rects.length <= 1) return false;
+        const tops = rects.map((r) => r.top);
+        return Math.max(...tops) - Math.min(...tops) > 6;
+      })
+      .map((el) => el.textContent),
+  );
+  expect(wrappedNums, `${label} .num.nw 折行`).toEqual([]);
+
+  // 所有控件热区（含禁用态缺金按钮与 6 行展开按钮）均 >= 44x44
+  for (const btn of await page.locator('.eval-seg-btn, #ctab .compare-axis-btn').all()) {
+    const box = await btn.boundingBox();
+    expect(box!.height, `${label} btn height`).toBeGreaterThanOrEqual(44);
+    expect(box!.width, `${label} btn width`).toBeGreaterThanOrEqual(44);
+  }
+
+  const axe = await new AxeBuilder({ page }).include('#compare').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(axe.violations, `${label} axe`).toEqual([]);
+}
+
 test('Issue 1565 默认陆战冷加载 0 海战请求 + 景 01-02 维京 vs 高丽双缺爆破与独特/区域战船胶囊', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const navalRequests: string[] = [];
@@ -63,6 +102,54 @@ test('Issue 1565 默认陆战冷加载 0 海战请求 + 景 01-02 维京 vs 高�
   await expect(page.getByTestId('compare-ev-card-demo-a')).toContainText('本文明科技树不含爆破船线（爆破筏至重型爆破船）；本轴不计分。');
 });
 
+test('Issue 1679 帝王/城堡/封建满额多弹丸证据顺序、反例与未建模告警', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await page.goto('./#/compare?a=Vikings&b=Portuguese&theater=naval');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'galley');
+  const galleyA = page.getByTestId('compare-ev-card-galley-a');
+  const galleyALines = galleyA.locator('.ev-block').first().locator('li');
+  await expect(galleyALines.first()).toContainText('精锐维京长船');
+  await expect(galleyALines.first()).toContainText('130 HP / 12 攻 全站 #1/4 / 每轮 ×4 / 10 射程');
+  await expect(galleyALines.nth(1)).toContainText('大型战舰');
+  const galleyB = page.getByTestId('compare-ev-card-galley-b');
+  const caravelLine = galleyB.locator('.ev-block').first().locator('li').filter({ hasText: '精锐卡拉维尔战舰' });
+  await expect(caravelLine).toContainText('11 攻');
+  await expect(caravelLine).not.toContainText('每轮 ×');
+  await expect(galleyB).toContainText('直线穿透');
+
+  await page.goto('./#/compare?a=Koreans&b=Italians&theater=naval');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'hulk');
+  const hulkA = page.getByTestId('compare-ev-card-hulk-a');
+  const hulkALines = hulkA.locator('.ev-block').first().locator('li');
+  await expect(hulkALines.first()).toContainText('大帆船');
+  await expect(hulkALines.first()).toContainText('135 HP / 6 攻 / 每轮 ×3 / 6/3 甲');
+  await expect(hulkALines.nth(1)).toContainText('精锐龟甲船');
+  await expect(hulkALines.nth(1)).toContainText('13 攻');
+  await expect(hulkALines.nth(1)).not.toContainText('每轮 ×');
+  await expect(hulkA).toContainText('充能远程攻击、多弹丸 / 副弹丸、额外弹矢 · 神机箭、固有溅射伤害');
+  const hulkB = page.getByTestId('compare-ev-card-hulk-b');
+  await expect(hulkB.locator('.ev-block').first().locator('li').first()).toContainText('135 HP / 8 攻 / 每轮 ×3 / 6/3 甲');
+
+  await page.goto('./#/compare?a=Vikings&b=Portuguese&theater=naval&age=3');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'galley');
+  await expect(page.getByTestId('compare-ev-card-galley-a').locator('.ev-block').first().locator('li').first()).toContainText(
+    '125 HP / 7 攻 / 每轮 ×4 / 8 射程',
+  );
+  const castleCaravel = page.getByTestId('compare-ev-card-galley-b').locator('.ev-block').first().locator('li').filter({ hasText: '卡拉维尔战舰' });
+  await expect(castleCaravel).not.toContainText('每轮 ×');
+  await ensureAxisExpanded(page, 'hulk');
+  await expect(page.getByTestId('compare-ev-card-hulk-a').locator('.ev-block').first().locator('li').first()).toContainText('110 HP / 6 攻 / 每轮 ×3 / 4/2 甲');
+
+  await page.goto('./#/compare?a=Vikings&b=Portuguese&theater=naval&age=2');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'hulk');
+  await expect(page.getByTestId('compare-ev-card-hulk-a').locator('.ev-block').first().locator('li').first()).toContainText('85 HP / 5 攻 / 每轮 ×3 / 3/1 甲');
+});
+
 test('Issue 1565 景 03-06：同名楼船严格隔离、马来巨港 14 箭与玛雅反扣分、土拜对照、城堡攻城未解锁', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -72,13 +159,29 @@ test('Issue 1565 景 03-06：同名楼船严格隔离、马来巨港 14 箭与�
   await page.locator('#ctab tr[data-axis="fire"] .compare-axis-btn').click();
   await expect(page.getByTestId('compare-ev-card-fire-a')).toContainText('龙舟');
   await expect(page.getByTestId('compare-ev-card-fire-a')).toContainText('缺外板平接船体');
+  const dragonLine = page.getByTestId('compare-ev-card-fire-a').locator('.ev-block').first().locator('li').filter({ hasText: '龙舟' });
+  await expect(dragonLine).not.toContainText('每轮 ×');
 
   await page.locator('#ctab tr[data-axis="hulk"] .compare-axis-btn').click();
   await expect(page.getByTestId('compare-ev-card-hulk-b')).toContainText('楼船（达罗毗荼重型独特战船）');
   await expect(page.getByTestId('compare-ev-card-hulk-a')).not.toContainText('楼船');
+  const thirisadaiLine = page
+    .getByTestId('compare-ev-card-hulk-b')
+    .locator('.ev-block')
+    .first()
+    .locator('li')
+    .filter({ hasText: '楼船（达罗毗荼重型独特战船）' });
+  await expect(thirisadaiLine).not.toContainText('每轮 ×');
 
   await page.locator('#ctab tr[data-axis="siege_ship"] .compare-axis-btn').click();
   await expect(page.getByTestId('compare-ev-card-siege_ship-a')).toContainText('楼船（东亚攻城舰）');
+  const eastAsiaLouChuanLine = page
+    .getByTestId('compare-ev-card-siege_ship-a')
+    .locator('.ev-block')
+    .first()
+    .locator('li')
+    .filter({ hasText: '楼船（东亚攻城舰）' });
+  await expect(eastAsiaLouChuanLine).not.toContainText('每轮 ×');
   await expect(page.getByTestId('compare-ev-card-siege_ship-b')).toContainText('精锐炮舰');
   await expect(page.getByTestId('compare-ev-card-siege_ship-b')).not.toContainText('楼船');
 
@@ -109,6 +212,8 @@ test('Issue 1565 景 03-06：同名楼船严格隔离、马来巨港 14 箭与�
   await expect(page.getByTestId('compare-ev-card-siege_ship-a')).toContainText('精锐炮舰');
   await expect(page.getByTestId('compare-ev-card-siege_ship-b')).toContainText('德罗蒙战舰');
   await expect(page.getByTestId('compare-ev-card-siege_ship-b')).toContainText('希腊之火');
+  const dromonLine = page.getByTestId('compare-ev-card-siege_ship-b').locator('.ev-block').first().locator('li').filter({ hasText: '德罗蒙战舰' });
+  await expect(dromonLine).not.toContainText('每轮 ×');
 
   // 景 06：城堡时代海战（攻城舰双标「未解锁」不高亮，维京喷火正常有值，互换保留 theater=naval&age=3）
   await page.goto('./#/compare?a=Vikings&b=Koreans&theater=naval&age=3');
@@ -140,6 +245,9 @@ test('Issue 1565 景 10-12：深链忽略缺金、海战 4 卡口径、非法参
   await expect(fullRubric).toContainText('2. 陆海解耦与 6 维舰种拓扑');
   await expect(fullRubric).toContainText('3. 独特战船唯一归属与同名区分');
   await expect(fullRubric).toContainText('4. 黄金供给边界与反失真机制');
+  await expect(fullRubric).toContainText(
+    '同型满额弹丸按单位 PK 的发数计分。维京长船系先折算单发护甲影响，再计每轮 ×4，趸船系按单发输出计每轮 ×3。独立副弹丸、散射、溅射和充能等附加效果仍在未折算项单列。',
+  );
   await expect(fullRubric).not.toContainText('海战另见独立海战视图');
 
   // 景 12b：非法 ?theater=air 回退陆战 + 海战态非法 ?age=99 回退海战帝王 + .note[role="status"] 严格隔离
@@ -216,51 +324,96 @@ test('Issue 1565 景 07-09 & 13：1280/390/360 × 浅暗双主题 + 360px 长文
     if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
   });
 
-  await page.goto('./#/compare?a=Vikings&b=Koreans&theater=naval');
-  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
-  await page.locator('#ctab tr[data-axis="galley"] .compare-axis-btn').click();
-  await page.locator('#ctab tr[data-axis="water_eco"] .compare-axis-btn').click();
-  await expect(page.getByTestId('compare-ev-water_eco')).toBeVisible();
+  test.setTimeout(120_000);
 
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate((v) => {
-      localStorage.setItem('aoe2-theme', v);
-      document.documentElement.dataset.theme = v;
-    }, theme);
-    for (const [width, height] of [
-      [1280, 800],
-      [390, 844],
-      [360, 760],
-    ] as const) {
-      await page.setViewportSize({ width, height });
-      await expect(page.getByTestId('compare-ev-water_eco')).toBeVisible();
+  const scenarios = [
+    {
+      name: '帝王长船证据',
+      url: './#/compare?a=Vikings&b=Portuguese&theater=naval',
+      axis: 'galley',
+      card: 'compare-ev-card-galley-a',
+      orderedText: '130 HP / 12 攻 全站 #1/4 / 每轮 ×4 / 10 射程',
+    },
+    {
+      name: '帝王大帆船证据',
+      url: './#/compare?a=Koreans&b=Italians&theater=naval',
+      axis: 'hulk',
+      card: 'compare-ev-card-hulk-a',
+      orderedText: '135 HP / 6 攻 / 每轮 ×3 / 6/3 甲',
+    },
+  ] as const;
 
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-      expect(overflow, `${theme} @${width} 横向溢出`).toBe(false);
+  for (const scene of scenarios) {
+    await page.goto(scene.url);
+    await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+    await ensureAxisExpanded(page, scene.axis);
+    if (scene.axis === 'galley') await ensureAxisExpanded(page, 'water_eco');
+    await ensureRubricOpen(page);
 
-      const wrappedNums = await page.locator('#compare .num.nw').evaluateAll((els) =>
-        els
-          .filter((el) => {
-            const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
-            if (rects.length <= 1) return false;
-            const tops = rects.map((r) => r.top);
-            return Math.max(...tops) - Math.min(...tops) > 6;
-          })
-          .map((el) => el.textContent),
-      );
-      expect(wrappedNums, `${theme} @${width} .num.nw 折行`).toEqual([]);
-
-      // 所有控件热区（含禁用态缺金按钮与 6 行展开按钮）均 >= 44x44
-      for (const btn of await page.locator('.eval-seg-btn, #ctab .compare-axis-btn').all()) {
-        const box = await btn.boundingBox();
-        expect(box!.height, `${theme} @${width} btn height`).toBeGreaterThanOrEqual(44);
-        expect(box!.width, `${theme} @${width} btn width`).toBeGreaterThanOrEqual(44);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((v) => {
+        localStorage.setItem('aoe2-theme', v);
+        document.documentElement.dataset.theme = v;
+      }, theme);
+      for (const [width, height] of [
+        [1280, 800],
+        [390, 844],
+        [360, 760],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await expect(page.getByTestId(`compare-ev-${scene.axis}`)).toBeVisible();
+        if (scene.axis === 'galley') await expect(page.getByTestId('compare-ev-water_eco')).toBeVisible();
+        await expect(page.getByTestId('compare-rating-full')).toBeVisible();
+        await expect(page.getByTestId(scene.card)).toContainText(scene.orderedText);
+        await expect(page.getByTestId('compare-rating-full')).toContainText(
+          '同型满额弹丸按单位 PK 的发数计分。维京长船系先折算单发护甲影响，再计每轮 ×4，趸船系按单发输出计每轮 ×3。',
+        );
+        await expectCompareLayoutSample(page, `${scene.name} ${theme} @${width}`);
       }
-
-      const axe = await new AxeBuilder({ page }).include('#compare').withTags(['wcag2a', 'wcag2aa']).analyze();
-      expect(axe.violations, `${theme} @${width} axe`).toEqual([]);
     }
   }
+
+  await page.evaluate(() => {
+    localStorage.setItem('aoe2-theme', 'light');
+    document.documentElement.dataset.theme = 'light';
+  });
+  await page.setViewportSize({ width: 360, height: 760 });
+
+  await page.goto('./#/compare?a=Vikings&b=Portuguese&theater=naval&age=3');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'galley');
+  await ensureAxisExpanded(page, 'hulk');
+  await expect(page.locator('#compare')).toContainText('125 HP / 7 攻 / 每轮 ×4 / 8 射程');
+  await expect(page.locator('#compare')).toContainText('110 HP / 6 攻 / 每轮 ×3 / 4/2 甲');
+  await expectCompareLayoutSample(page, '城堡多弹丸 light @360');
+
+  await page.goto('./#/compare?a=Vikings&b=Portuguese&theater=naval&age=2');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'hulk');
+  await expect(page.locator('#compare')).toContainText('85 HP / 5 攻 / 每轮 ×3 / 3/1 甲');
+  await expectCompareLayoutSample(page, '封建趸船 light @360');
+
+  await page.goto('./#/compare?a=Chinese&b=Dravidians&theater=naval');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'fire');
+  await ensureAxisExpanded(page, 'hulk');
+  await ensureAxisExpanded(page, 'siege_ship');
+  for (const [card, name] of [
+    ['compare-ev-card-fire-a', '龙舟'],
+    ['compare-ev-card-hulk-b', '楼船（达罗毗荼重型独特战船）'],
+    ['compare-ev-card-siege_ship-a', '楼船（东亚攻城舰）'],
+  ] as const) {
+    const line = page.getByTestId(card).locator('.ev-block').first().locator('li').filter({ hasText: name });
+    await expect(line).not.toContainText('每轮 ×');
+  }
+  await expectCompareLayoutSample(page, '龙舟楼船反例 light @360');
+
+  await page.goto('./#/compare?a=Turks&b=Byzantines&theater=naval');
+  await expect(page.getByTestId('compare-naval-board')).toBeVisible();
+  await ensureAxisExpanded(page, 'siege_ship');
+  const matrixDromonLine = page.getByTestId('compare-ev-card-siege_ship-b').locator('.ev-block').first().locator('li').filter({ hasText: '德罗蒙战舰' });
+  await expect(matrixDromonLine).not.toContainText('每轮 ×');
+  await expectCompareLayoutSample(page, '德罗蒙反例 light @360');
 
   // P2-5 专项：360px 超窄屏长文明名对（埃塞俄比亚 vs 达罗毗荼 / 撒克逊人）0 横向溢出 + 六边形雷达不贴边
   await page.setViewportSize({ width: 360, height: 760 });

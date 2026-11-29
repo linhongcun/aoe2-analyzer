@@ -4,6 +4,7 @@
  * homonymous Lou Chuan (1948 vs 1750) qualifiers, renders the shield-badged Dock 45 / Harbor 1189
  * defense verification box, unmodeled naval mechanics box, and explicit empty-axis info boxes.
  */
+import { Fragment } from 'react';
 import type {
   NavalAxisMeta,
   NavalAxisStatus,
@@ -16,6 +17,39 @@ import type { Civ } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
+
+const NAVAL_PROJECTILES_FIELD_RE = /^每轮 ×\d+$/;
+const CHAMPION_RANK_RE = /(全站\s*#\d+(?:\.\d+)?\/\d+(?:\.\d+)?)/g;
+
+function NavalRankAwareText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(CHAMPION_RANK_RE).map((part, index) =>
+        index % 2 ? (
+          <span className="num nw" key={index}>
+            {part}
+          </span>
+        ) : (
+          <NumWrappedText key={index} text={part} />
+        ),
+      )}
+    </>
+  );
+}
+
+/** 证据摘要按「 / 」字段级分隔渲染，避免通用数字正则跨字段合并排名、发数与射程。 */
+function NavalLineSummaryText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(' / ').map((field, index) => (
+        <Fragment key={`${index}:${field}`}>
+          {index > 0 && ' / '}
+          {NAVAL_PROJECTILES_FIELD_RE.test(field) ? <span className="num nw">{field}</span> : <NavalRankAwareText text={field} />}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 function NavalEmptyAxisBox({ reason }: { reason: string }) {
   return (
@@ -85,7 +119,7 @@ function NavalCombatBody({ data }: { data: NavalCombatAxisEvidence }) {
               {line.unique && <span className="ev-unique-tag">独特战船</span>}
               {line.regional && <span className="ev-regional-tag">区域战船</span>}
               {'：'}
-              <NumWrappedText text={line.summary} />
+              <NavalLineSummaryText text={line.summary} />
             </li>
           ))}
         </ul>

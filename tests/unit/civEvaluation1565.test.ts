@@ -40,10 +40,12 @@ import {
   type NavalEvaluationData,
 } from '../../src/domain/civEvaluationTypes';
 import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../src/domain/compare';
+import { modeledFullProjectiles } from '../../src/domain/duelFighter';
 import { civStatus, makeSimContext } from '../../src/domain/simulator';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
 import { CompareEvaluation } from '../../src/features/compare/components/CompareEvaluation';
 import { CompareNavalBoard } from '../../src/features/compare/components/CompareNavalBoard';
+import { CompareRubric } from '../../src/features/compare/components/CompareRubric';
 import { NumWrappedText } from '../../src/shared/ui/widgets';
 import {
   buildAllNavalEvaluations,
@@ -58,6 +60,21 @@ const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
 const pinnedNaval = Object.fromEntries(
   ALL_NAVAL_SLICES.map((s) => [navalSliceKey(s.age), JSON.parse(readFileSync(civEvaluationNavalDestForAge(s.age), 'utf8')) as NavalEvaluationData]),
 ) as Record<NavalEvalSliceKey, NavalEvaluationData>;
+
+const navalScoreIndex = { galley: 0, fire: 1, hulk: 2, demo: 3, siege_ship: 4, water_eco: 5 } as const;
+type NavalScoreAxis = keyof typeof navalScoreIndex;
+
+function maxTwoPointWindow(slice: NavalEvaluationData, axis: NavalScoreAxis): [number, number] {
+  const vals = Object.values(slice.civs)
+    .filter((entry) => entry.axes[axis].status === 'ok')
+    .map((entry) => entry.scores[navalScoreIndex[axis]]!);
+  let maxCount = 0;
+  for (let lo10 = 0; lo10 <= 80; lo10++) {
+    const count = vals.filter((v) => v >= lo10 / 10 - 1e-9 && v <= (lo10 + 20) / 10 + 1e-9).length;
+    if (count > maxCount) maxCount = count;
+  }
+  return [maxCount, vals.length];
+}
 
 describe('Issue 1565: 28 项船坞单位池审计与 DE 188329 海战红线全集', () => {
   it('28 项船坞单位 0 重复/0 遗漏，全 25 战船耗金，同名楼船 1948 vs 1750 按 ID 严格隔离', () => {
@@ -222,6 +239,145 @@ describe('Issue 1565: 28 项船坞单位池审计与 DE 188329 海战红线全�
     }
   });
 
+  it('Issue 1679 精确 5 艘满额多弹丸战船命中，其余 20 艘战斗船全部为 1', () => {
+    const expectedHits = new Map([
+      [250, 4],
+      [533, 4],
+      [2626, 3],
+      [2627, 3],
+      [2628, 3],
+    ]);
+    const ids: number[] = [];
+    for (const branches of Object.values(NAVAL_COMBAT_BRANCHES)) {
+      for (const branch of branches) {
+        for (const uid of branch.unitIds) {
+          ids.push(uid);
+          expect(modeledFullProjectiles(CORE.unitById[uid]!), `unit ${uid}`).toBe(expectedHits.get(uid) ?? 1);
+        }
+      }
+    }
+    expect(ids).toHaveLength(25);
+    expect(new Set(ids).size).toBe(25);
+    expect(ids.filter((id) => expectedHits.has(id)).sort((a, b) => a - b)).toEqual([250, 533, 2626, 2627, 2628]);
+  });
+  it('Issue 1679 galley/hulk 先单发折算再乘一次发数，fire/demo/siege_ship 零外溢', () => {
+    const u533 = CORE.unitById[533]!;
+    const single533 = { ...u533, totalProjectiles: 1 };
+    const row533 = buildUnitCivRank(simCtx, u533, 4).rows.find((r) => r.civ === 'Vikings')!;
+    const lowRow = { ...row533, atk: 4, rof: 2, dps: 2 };
+    const galleyRatio = computeNavalUnitPower('galley', u533, lowRow, {}) / computeNavalUnitPower('galley', single533, lowRow, {});
+    expect(galleyRatio).toBeCloseTo(Math.pow(4, 0.42), 10);
+    const wrongArmorOnceRatio = Math.pow((0.55 * 16 + 0.45 * Math.max(1, 16 - 5)) / 2 / ((0.55 * 4 + 0.45 * Math.max(1, 4 - 5)) / 2), 0.42);
+    expect(Math.abs(galleyRatio - wrongArmorOnceRatio)).toBeGreaterThan(0.1);
+    expect(Math.abs(galleyRatio - Math.pow(16, 0.42))).toBeGreaterThan(0.5);
+    for (const [uid, age, civEn] of [
+      [2626, 2, 'Franks'],
+      [2628, 4, 'Italians'],
+    ] as const) {
+      const unit = CORE.unitById[uid]!;
+      const row = buildUnitCivRank(simCtx, unit, age).rows.find((r) => r.civ === civEn)!;
+      const ratio = computeNavalUnitPower('hulk', unit, row, {}) / computeNavalUnitPower('hulk', { ...unit, totalProjectiles: 1 }, row, {});
+      expect(ratio, `hulk ${uid}`).toBeCloseTo(Math.pow(3, 0.38), 10);
+    }
+    for (const axis of ['fire', 'demo', 'siege_ship'] as const) {
+      expect(computeNavalUnitPower(axis, u533, lowRow, {}), axis).toBe(computeNavalUnitPower(axis, single533, lowRow, {}));
+    }
+  });
+  it('Issue 1679 封建分数不变且趸船证据保留单发攻击并标明每轮 ×3', () => {
+    const a2 = pinnedNaval.naval_a2;
+    for (const [civEn, galleyScore, hulkScore] of [
+      ['Vikings', 6.9, 6.8],
+      ['Portuguese', 7.5, 7.6],
+      ['Koreans', 6.9, 6.8],
+      ['Italians', 6.0, 6.0],
+    ] as const) {
+      expect(a2.civs[civEn]!.scores[0], `${civEn} galley`).toBe(galleyScore);
+      expect(a2.civs[civEn]!.scores[2], `${civEn} hulk`).toBe(hulkScore);
+    }
+    expect(a2.civs.Vikings!.axes.hulk.lines[0]!.summary).toContain('5 攻 / 每轮 ×3');
+  });
+  it('Issue 1679 城堡长船四国晋升与高丽趸船重排，未建模告警保留', () => {
+    const a3 = pinnedNaval.naval_a3;
+    for (const [civEn, score] of [
+      ['Vikings', 9.7],
+      ['Danes', 9.6],
+      ['Varangians', 9.6],
+      ['Saxons', 9.5],
+    ] as const) {
+      expect(a3.civs[civEn]!.scores[0], civEn).toBe(score);
+      expect(a3.civs[civEn]!.axes.galley.lines[0]!.id, civEn).toBe(250);
+    }
+    expect(a3.civs.Portuguese!.scores[0]).toBe(8.3);
+    expect(a3.civs.Italians!.scores[0]).toBe(6.0);
+    const koreans = a3.civs.Koreans!.axes.hulk;
+    expect(a3.civs.Koreans!.scores[2]).toBe(7.0);
+    expect(koreans.lines.map((line) => line.id)).toEqual([2627, 831]);
+    expect(koreans.unmodeled.join(' ')).toContain('充能远程攻击、多弹丸 / 副弹丸、固有溅射伤害');
+  });
+  it('Issue 1679 帝王分布、首条代表舰、无倒挂与 2 分窗集中度锁定', () => {
+    const { naval_a3: a3, naval_a4: a4 } = pinnedNaval;
+    for (const [civEn, score] of [
+      ['Vikings', 9.8],
+      ['Varangians', 9.8],
+      ['Danes', 9.7],
+      ['Saxons', 9.4],
+    ] as const) {
+      expect(a4.civs[civEn]!.scores[0], civEn).toBe(score);
+      expect(a4.civs[civEn]!.axes.galley.lines[0]!.id, civEn).toBe(533);
+    }
+    expect(a4.civs.Vikings!.scores[0]).toBeGreaterThanOrEqual(a4.civs.Varangians!.scores[0]);
+    expect(a4.civs.Portuguese!.scores[0]).toBeGreaterThanOrEqual(9.0);
+    expect(a4.civs.Koreans!.scores[0]).toBeGreaterThanOrEqual(9.0);
+    expect(a4.civs.Saracens!.scores[0]).toBeGreaterThanOrEqual(8.3);
+    for (const civEn of ['Italians', 'Spanish', 'Malay'] as const) expect(a4.civs[civEn]!.scores[0], civEn).toBeGreaterThanOrEqual(8.0);
+    for (const civEn of ['Portuguese', 'Koreans', 'Saracens'] as const) {
+      expect(a4.civs[civEn]!.scores[0], `${civEn} a4<a3`).toBeGreaterThanOrEqual(a3.civs[civEn]!.scores[0]!);
+    }
+    expect(a4.civs.Portuguese!.scores[2]).toBe(9.4);
+    expect(a4.civs.Berbers!.scores[2]).toBe(9.4);
+    expect(a4.civs.Vikings!.scores[2]).toBe(9.3);
+    expect(a4.civs.Koreans!.axes.hulk.lines.map((line) => line.id)).toEqual([2628, 832]);
+    expect(a4.civs.Dravidians!.axes.hulk.lines.map((line) => line.id)).toEqual([2628, 1750]);
+    expect(a4.civs.Koreans!.axes.hulk.unmodeled.join(' ')).toContain('充能远程攻击、多弹丸 / 副弹丸、额外弹矢 · 神机箭、固有溅射伤害');
+    expect(a4.civs.Dravidians!.axes.hulk.unmodeled.join(' ')).toContain('多弹丸 / 副弹丸');
+    expect(maxTwoPointWindow(a4, 'galley')).toEqual([22, 56]);
+    expect(maxTwoPointWindow(a4, 'hulk')).toEqual([22, 56]);
+    expect(maxTwoPointWindow(a4, 'demo')).toEqual([25, 50]);
+    for (const axis of Object.keys(navalScoreIndex) as NavalScoreAxis[]) {
+      const [count, total] = maxTwoPointWindow(a4, axis);
+      expect(count / total, axis).toBeLessThan(0.8);
+    }
+  });
+  it('Issue 1679 三时代 176 条命中证据全覆盖，20 艘非命中船 0 误标', () => {
+    const projectileByUnit: Readonly<Record<number, number>> = { 250: 4, 533: 4, 2626: 3, 2627: 3, 2628: 3 };
+    const hitCounts = [0, 0, 0];
+    let totalHits = 0;
+    for (const key of NAVAL_SLICE_KEYS) {
+      const slice = pinnedNaval[key];
+      for (const entry of Object.values(slice.civs)) {
+        for (const axis of ['galley', 'fire', 'hulk', 'demo', 'siege_ship'] as const) {
+          for (const line of entry.axes[axis].lines) {
+            const projectiles = projectileByUnit[line.id];
+            if (!projectiles) {
+              expect(line.summary, `${key} ${line.id}`).not.toContain('每轮 ×');
+              continue;
+            }
+            const token = `每轮 ×${projectiles}`;
+            const tokenIndex = line.summary.indexOf(token);
+            expect(tokenIndex, `${key} ${line.id} ${line.summary}`).toBeGreaterThan(0);
+            const beforeToken = line.summary.slice(0, tokenIndex);
+            expect(beforeToken.endsWith(' / ')).toBe(true);
+            expect(beforeToken.slice(0, -3).split(' / ')[1]).toMatch(/^\d+(?:\.\d+)? 攻(?: 全站 #1\/\d+)?$/);
+            hitCounts[slice.meta.slice.age - 2]!++;
+            totalHits++;
+          }
+        }
+      }
+    }
+    expect(hitCounts).toEqual([56, 60, 60]);
+    expect(totalHits).toBe(176);
+    expect(pinnedNaval.naval_a4.civs.Portuguese!.axes.galley.unmodeled.join(' ')).toContain('直线穿透');
+  });
   it('实时构建子集复现一致性（封建单切面轻量核对）', () => {
     const opts: EvaluateNavalCivsOptions = { civList: ['Vikings', 'Malay', 'Mayans'] };
     const liveA2 = evaluateNavalCivs(ctx, 2, opts);
@@ -415,16 +571,29 @@ describe('Issue 1565: URL 编解码、useNavalEvaluation 并发状态机、NumWr
     expect(syncSsr).toContain('id="ctab"');
     expect(syncSsr).toContain('无此舰种');
     expect(syncSsr).toContain('全部战斗舰船均耗黄金，缺金对照仅适用于陆战。');
-
     const ecoHtml = renderToStaticMarkup(
       h(MemoryRouter, null, h(CompareNavalBoard, { a: civByEn('Malay')!, b: civByEn('Mayans')!, data: pinnedNaval.naval_a4, expanded: { water_eco: true } })),
     );
     expect(ecoHtml).toContain('船坞 / 巨港防御核验');
     expect(ecoHtml).toContain('不作单边扣分');
-
     const castleHtml = renderToStaticMarkup(
       h(MemoryRouter, null, h(CompareNavalBoard, { a: vikings, b: koreans, data: pinnedNaval.naval_a3, expanded: { siege_ship: true } })),
     );
     expect(castleHtml).toContain('城堡时代尚未解锁攻城舰船');
+    const card4Note =
+      '同型满额弹丸按单位 PK 的发数计分。维京长船系先折算单发护甲影响，再计每轮 ×4，趸船系按单发输出计每轮 ×3。独立副弹丸、散射、溅射和充能等附加效果仍在未折算项单列。';
+    expect(buildNavalRubric('188329', '2026-10-28', 4).cards[3]!.body.endsWith(card4Note)).toBe(true);
+    const rubricHtml = renderToStaticMarkup(h(CompareRubric, { rubric: pinnedNaval.naval_a4.rubric }));
+    expect(rubricHtml).toContain('<span class="num nw">每轮 ×4</span>');
+    expect(rubricHtml).toContain('<span class="num nw">每轮 ×3</span>');
+    const galleyHtml = renderToStaticMarkup(
+      h(MemoryRouter, null, h(CompareNavalBoard, { a: vikings, b: civByEn('Portuguese')!, data: pinnedNaval.naval_a4, expanded: { galley: true } })),
+    );
+    expect(galleyHtml).toContain('<span class="num nw">全站 #1/4</span>');
+    expect(galleyHtml).toContain('<span class="num nw">每轮 ×4</span>');
+    const numSpans = [...galleyHtml.matchAll(/<span class="num nw">([^<]*)<\/span>/g)].map((m) => m[1]!);
+    expect(numSpans.some((s) => s.includes(' / '))).toBe(false);
+    expect(galleyHtml).not.toContain('<span class="num nw">全站 #1/4 / 每轮 ×4</span>');
+    expect(galleyHtml).not.toContain('<span class="num nw">每轮 ×4 / 10 射程</span>');
   });
 });
