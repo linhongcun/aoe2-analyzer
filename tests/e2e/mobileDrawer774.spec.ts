@@ -38,7 +38,11 @@ test('#774 @360 抽屉变短、外观在首屏、工具只展开当前组', asyn
   await openDrawer(page, '/hotkeys');
   const nav = drawer(page);
   expect(await nav.evaluate((element) => element.scrollHeight), '抽屉 scrollHeight 应 < 1500').toBeLessThan(1500);
-  await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveCount(0);
+  const quickLinks = nav.locator('.drawer-quick a');
+  await expect(quickLinks).toHaveCount(5);
+  await expect(quickLinks.first()).toBeInViewport();
+  await expect(nav.locator('.drawer-quick a[href="#/civs"]')).toHaveCount(0);
 
   // 只展开当前页所在组：/hotkeys → 新手入门（Issue 1282 排在第 4 组）。
   const groups = toolsGroups(page);

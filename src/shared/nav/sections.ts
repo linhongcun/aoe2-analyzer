@@ -57,11 +57,20 @@ export const HOME_GROUPS = SECTION_GROUPS.map((group) => ({
 }));
 export const TOOL_GROUPS = HOME_GROUPS;
 
+/** 顶栏与抽屉「百科」一级入口键集合（未隐藏的 wiki 项），供工具面板与常用工具去重。 */
+export const WIKI_NAV_KEYS: ReadonlySet<string> = new Set(WIKI.filter((s) => !s.hideNav).map((s) => s.key));
+
 /** 全局搜索空态直达的高频工具列表，与页面登记表同源。 */
 export const SEARCH_QUICK_SECTIONS: readonly Section[] = SEARCH_QUICK_KEYS.map((key) => {
   const found = ALL.find((section) => section.key === key && section.status !== 'planned');
   if (!found) throw new Error(`缺少全局搜索快捷入口 ${key}`);
   return found;
 });
+
+/** 常用工具直达列表：从 SEARCH_QUICK_SECTIONS 剔除已在一级百科展示的项，供移动抽屉与首页快捷入口共用。 */
+export const QUICK_TOOL_SECTIONS: readonly Section[] = SEARCH_QUICK_SECTIONS.filter((section) => !WIKI_NAV_KEYS.has(section.key));
+
+/** 常用工具键列表（从 QUICK_TOOL_SECTIONS 派生，保持与 SEARCH_QUICK_KEYS 同源单序）。 */
+export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
 
 export const sectionOf = (path: string) => ALL.find((s) => s.match.test(path));

@@ -51,7 +51,6 @@ test('#929 @390 首页目录入口唯一且不横溢', async ({ page }) => {
   await expect(planning.locator('a[href="#/builds"]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '菜单', exact: true }).click();
-  await page.getByRole('button', { name: '工具', exact: true }).click();
   await page.locator('#tools-menu details', { hasText: '对局计划' }).locator('summary').click();
   await expect(page.locator('#tools-menu a[href="#/start"]')).toHaveCount(1);
 });

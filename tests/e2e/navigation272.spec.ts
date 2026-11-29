@@ -33,15 +33,16 @@ for (const width of [360, 375, 390, 1280])
       await page.screenshot({ path: info.outputPath(`home-${theme}-${width}.png`), fullPage: true });
 
       if (width < 900) await page.getByRole('button', { name: '菜单', exact: true }).click();
-      const tools = page.getByRole('button', { name: '工具', exact: true });
-      await tools.click();
+      else await page.getByRole('button', { name: '工具', exact: true }).click();
       const panel = page.locator('#tools-menu');
       // 菜单分组名不用标题元素，避免页头的隐藏面板打乱页面标题层级。
       // #774 起手机抽屉里这些标题是可折叠的 summary，桌面仍是平铺分组标题，文案一致。
       await expect(panel.locator('.tools-group-title')).toHaveText(groups);
       // 首页所有已上线模块入口在顶栏百科 + 去重后的工具面板并集中完整覆盖（Issue 1282）。
       const paths = await home.locator('a[href^="#/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')).sort());
-      const entryHrefs = await page.locator('nav.mainnav a:not(.drawer-data-link)').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+      const entryHrefs = await page
+        .locator('nav.mainnav a:not(.drawer-data-link):not(.drawer-repo-link)')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
       expect([...new Set(entryHrefs)].filter((href) => href !== '#/').sort()).toEqual(paths);
       // 手机抽屉先展开全部组，才能检查每组链接文字不折行（桌面本来就全展开）。
       if (width < 900) for (const group of await panel.locator('details').all()) await group.locator('summary').click();
