@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/entity_timelines_build.py",
+  "syncedAt": "2026-11-29T01:13:04Z",
+  "releases": [
+    "国王时代",
+    "征服者",
+    "失落帝国",
+    "非洲王国",
+    "蛮王崛起",
+    "最后的可汗",
+    "西方霸主",
+    "公爵的崛起",
+    "印度王朝",
+    "罗马归来",
+    "皇家山脉",
+    "成王败寇",
+    "三国",
+    "最后的酋长",
+    "维京传奇"
+  ],
+  "summary": {
+    "civs": {
+      "catalogCount": 56,
+      "indexPageCount": 56,
+      "mappedUniquePageCount": 56,
+      "excludedUnlistedCount": 0,
+      "okPages": 54,
+      "noLogPages": 2,
+      "totalEntries": 1109,
+      "entriesWithoutVersion": 364,
+      "entriesWithMultipleVersions": 1
+    },
+    "units": {
+      "catalogTopLevelCount": 248,
+      "catalogFormCount": 5,
+      "idToPageCount": 253,
+      "indexPageCount": 174,
+      "mappedUniquePageCount": 173,
+      "oneToOnePages": 107,
+      "manyToOnePages": 66,
+      "excludedUnlistedCount": 1,
+      "okPages": 158,
+      "noLogPages": 15,
+      "totalEntries": 1894,
+      "entriesWithoutVersion": 888,
+      "entriesWithMultipleVersions": 44
+    },
+    "buildings": {
+      "catalogCount": 38,
+      "indexPageCount": 38,
+      "mappedUniquePageCount": 38,
+      "excludedUnlistedCount": 0,
+      "okPages": 38,
+      "noLogPages": 0,
+      "totalEntries": 481,
+      "entriesWithoutVersion": 282,
+      "entriesWithMultipleVersions": 5
+    }
+  },
+  "parserMetrics": {
+    "ayanamiHits": 4,
+    "ayanamiKeysUsed": [
+      "维京便宜战船"
+    ],
+    "resourceIconHits": {
+      "food": 0,
+      "wood": 0,
+      "gold": 0,
+      "stone": 0,
+      "time": 0,
+      "total": 0
+    },
+    "civIconStripped": 874,
+    "unmatchedFiveSixDigitTokens": []
+  },
+  "noLogEntities": {
+    "civs": [
+      "Danes",
+      "Saxons"
+    ],
+    "units": [
+      "伊比拉贝玛战士",
+      "刘备",
+      "孙坚",
+      "扈从部队",
+      "曹操",
+      "波兰翼骑兵",
+      "火焰弓箭手",
+      "瓦兰吉卫队",
+      "白毦兵",
+      "科那",
+      "精锐瓦兰吉卫队",
+      "约姆斯维京",
+      "辽刀",
+      "重装骑马弩兵",
+      "骑马弩兵"
+    ],
+    "buildings": []
+  },
+  "excludedUnlistedPages": [
+    {
+      "entityType": "units",
+      "pageKey": "索洛托勇士",
+      "url": "https://seicing.com/html/aoe2/unit/索洛托勇士.html",
+      "reason": "站内 data/game/units.json（固定 DE 188329 .dat）未收录该单位，按 #1642 规则显式排除，不扩增站内单位目录"
+    }
+  ],
+  "shardSizes": {
+    "civs": {
+      "rawBytes": 137655,
+      "sha256": "38cdd8039bfbb7e7f435eeda93b3ca4cb7a3208003a6037272785dd48b9a2912"
+    },
+    "units": {
+      "rawBytes": 248888,
+      "sha256": "df85e4799c5217cb7c72f0a24207b95f44ce70168b96b3b36f3883184b9f9ee5"
+    },
+    "buildings": {
+      "rawBytes": 56258,
+      "sha256": "7f71ad11e6b3cdb0e9173d79daf51235fadcb36c0e654dd6e73512c08870aafa"
+    },
+    "totalRawBytes": 442801
+  }
+}

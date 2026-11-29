@@ -4,6 +4,9 @@ export const SCHEMA_CATALOG = {
   'data/reference/civ-formations-contract.json': 'content-civ-formations-contract.json',
   'data/content/civ-updates.json': 'content-civ-updates.json',
   'data/content/civs/history.json': 'content-civ-history.json',
+  'data/content/timelines/civs.json': 'content-entity-timelines.json',
+  'data/content/timelines/units.json': 'content-entity-timelines.json',
+  'data/content/timelines/buildings.json': 'content-entity-timelines.json',
   ...Object.fromEntries(
     [
       'campaigns',
