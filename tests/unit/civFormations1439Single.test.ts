@@ -30,18 +30,18 @@ const BUDGET_CASES: readonly BudgetCase[] = [
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 25 名精锐蒙古突骑 站桩对 30 名鞑靼重装骑射手（负，敌剩 17/30）', null, 'b', 17, 30],
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 25 名精锐蒙古突骑 站桩对 42 名不列颠劲弩手（胜，剩 4/25）', null, 'a', 4, 25],
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 25 名精锐蒙古突骑 站桩对 22 名法兰克游侠（负，游侠剩 1/22）', null, 'b', 1, 22],
-  ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 25 名精锐蒙古突骑 拉扯对 22 名法兰克游侠（胜，剩 23/25，40.0 格触顶）', [40.0, true], 'a', 14, 25],
+  ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 25 名精锐蒙古突骑 拉扯对 22 名法兰克游侠（胜，剩 14/25，40.0 格触顶）', [40.0, true], 'a', 14, 25],
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 27 名精锐草原枪兵 对 22 名法兰克游侠（胜，剩 3/27）', null, 'a', 3, 27],
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 27 名精锐草原枪兵 对 42 名日本冠军剑士（胜，剩 3/27）', null, 'a', 3, 27],
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 27 名精锐草原枪兵 对 42 名不列颠劲弩手（胜，剩 6/27）', null, 'a', 6, 27],
   ['Mongols', 'mongols-mangudai-steppe-siege', '预算 3000 · 27 名蒙古精锐草原枪兵 对 27 名鞑靼精锐草原枪兵（平局）', null, 'draw', 0, 27],
-  ['Mongols', 'mongols-hca-zero-castle', '预算 3000 · 30 名蒙古重装骑射手 拉扯对 22 名法兰克游侠（胜，剩 17/30，后撤 36.8 格）', [40.0, true], 'a', 10, 30],
+  ['Mongols', 'mongols-hca-zero-castle', '预算 3000 · 30 名蒙古重装骑射手 拉扯对 22 名法兰克游侠（胜，剩 10/30，40.0 格触顶）', [40.0, true], 'a', 10, 30],
   ['Mongols', 'mongols-hca-zero-castle', '预算 3000 · 25 名精锐蒙古突骑 站桩对 30 名蒙古重装骑射手（重骑射胜，剩 9/30）', null, 'b', 9, 30],
 
   // Huns
   ['Huns', 'huns-paladin-hca', '预算 3000 · 37 名匈奴重装骑射手 站桩对 42 名不列颠劲弩手（胜，剩 21/37）', null, 'a', 21, 37],
   ['Huns', 'huns-paladin-hca', '预算 3000 · 37 名匈奴重装骑射手 站桩对 30 名蒙古重装骑射手（胜，剩 16/37）', null, 'a', 16, 37],
-  ['Huns', 'huns-paladin-hca', '预算 3000 · 37 名匈奴重装骑射手 拉扯对 22 名法兰克游侠（胜，剩 22/37，40.0 格触顶）', [40.0, true], 'a', 15, 37],
+  ['Huns', 'huns-paladin-hca', '预算 3000 · 37 名匈奴重装骑射手 拉扯对 22 名法兰克游侠（胜，剩 15/37，40.0 格触顶）', [40.0, true], 'a', 15, 37],
   ['Huns', 'huns-paladin-hca', '预算 3000 · 25 名精锐答刺罕骑兵 站桩对 42 名不列颠劲弩手（胜，剩 13/25）', null, 'a', 13, 25],
 
   // Tatars with Silk Armor
@@ -64,19 +64,19 @@ const BUDGET_CASES: readonly BudgetCase[] = [
   // Khitans
   ['Khitans', 'khitans-steppe-mounted-trebuchet', '预算 3000 · 城堡 27 名契丹草原枪兵 对 22 名法兰克骑士（胜，剩 4/27）', null, 'a', 4, 27],
   ['Khitans', 'khitans-steppe-mounted-trebuchet', '预算 3000 · 27 名契丹精锐草原枪兵 对 22 名法兰克游侠（未计斡鲁朵回血，负，敌剩 2/22）', null, 'b', 2, 22],
-  ['Khitans', 'khitans-steppe-mounted-trebuchet', '预算 3000 · 27 名契丹精锐草原枪兵 对 42 名日本冠军剑士（未计斡鲁朵回血，负，敌剩 4/42）', null, 'b', 3, 42],
+  ['Khitans', 'khitans-steppe-mounted-trebuchet', '预算 3000 · 27 名契丹精锐草原枪兵 对 42 名日本冠军剑士（未计斡鲁朵回血，负，敌剩 3/42）', null, 'b', 3, 42],
   ['Khitans', 'khitans-steppe-mounted-trebuchet', '预算 3000 · 城堡 30 名契丹重装骑射手 对 33 名匈奴城堡骑射手（等资源负，敌剩 9/33）', null, 'b', 9, 33],
   [
     'Khitans',
     'khitans-steppe-mounted-trebuchet',
-    '预算 3000 · 帝王 30 名契丹重装骑射手 拉扯对 22 名法兰克游侠（负，敌剩 2/22，40.0 格触顶）',
+    '预算 3000 · 帝王 30 名契丹重装骑射手 拉扯对 22 名法兰克游侠（负，敌剩 6/22，40.0 格触顶）',
     [40.0, true],
     'b',
     6,
     22,
   ],
-  ['Khitans', 'khitans-liaodao-rocket-cart', '预算 3000 · 37 名精锐辽刀兵（含札甲提示）对 42 名日本冠军剑士（未计流血反伤，负，敌剩 4/42）', null, 'b', 4, 42],
-  ['Khitans', 'khitans-liaodao-rocket-cart', '预算 3000 · 37 名精锐辽刀兵（含札甲提示）对 22 名法兰克游侠（未计流血反伤，负，敌剩 2/22）', null, 'b', 2, 22],
+  ['Khitans', 'khitans-liaodao-rocket-cart', '预算 3000 · 37 名精锐辽刀兵（满科技含札甲提示）对 42 名日本冠军剑士（未计流血反伤，负，敌剩 4/42）', null, 'b', 4, 42],
+  ['Khitans', 'khitans-liaodao-rocket-cart', '预算 3000 · 37 名精锐辽刀兵（满科技含札甲提示）对 22 名法兰克游侠（未计流血反伤，负，敌剩 2/22）', null, 'b', 2, 22],
 ];
 
 const EXPLICIT_CASES: readonly ExplicitCase[] = [

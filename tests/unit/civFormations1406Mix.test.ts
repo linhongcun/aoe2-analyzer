@@ -307,7 +307,7 @@ const MIX_CASES: readonly MixCase[] = [
   m(
     'Malay',
     'malay-battle-elephant-progression',
-    '混编 · 18 只精锐象兵 与 28 名劲弩手 对马扎尔游侠 15 名与 28 名劲弩手（胜，象兵全灭、剩劲弩 19）',
+    '混编 · 18 只精锐象兵 与 28 名劲弩手 对马扎尔游侠 15 名与 28 名劲弩手（胜，象兵全灭、剩劲弩 17）',
     3949,
     3985,
     false,

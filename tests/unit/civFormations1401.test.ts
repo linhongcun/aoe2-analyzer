@@ -12,6 +12,12 @@ import { dedupeFormationClauses } from '../../src/domain/formationDedup';
 import { FormationText } from '../../src/features/civs/components/CivFormations';
 
 const DOC_SHA_1401 = '798133a5f20ee5b2b7261895bca3c505495415a6';
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+const ROUTE_ANCHORS_1680: Record<string, readonly [number, number]> = {
+  'bulgarians-stirrups-cav-hca-siege': [1080, 1137],
+  'japanese-halberdier-hca-trebuchet': [1607, 1662],
+  'tupi-blackwood-halberdier': [1444, 1495],
+};
 const TARGET_CIVS = ['Muisca', 'Spanish', 'Japanese', 'Bulgarians', 'Tupi', 'Jurchens'] as const;
 
 const byCiv = (civ: string) => civFormationContent.find((entry) => entry.civ === civ)!;
@@ -83,10 +89,12 @@ describe('#1401 第一档批 2 五国策略与阵容契约、状态顺序、投�
         expect(civ.source.content, civ.civ).toContain(`/blob/${DOC_SHA_1401}/role/game-strategy.md#L`);
         for (const r of civ.routes) {
           targetRouteCount += 1;
-          const range = EXPECTED_ANCHORS[r.id];
+          const refreshed1680 = ROUTE_ANCHORS_1680[r.id];
+          const range = refreshed1680 ?? EXPECTED_ANCHORS[r.id];
           expect(range, `missing expected anchor for ${r.id}`).toBeDefined();
           const [startLine, endLine] = range!;
-          const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${DOC_SHA_1401}/role/game-strategy.md#L${startLine}-L${endLine}`;
+          const routeDocSha = refreshed1680 ? DOC_SHA_1680 : DOC_SHA_1401;
+          const expectedUrl = `https://github.com/linhongcun/aoe2-analyzer/blob/${routeDocSha}/role/game-strategy.md#L${startLine}-L${endLine}`;
           if (civ.civ === 'Spanish') {
             expect(r.source, `${civ.civ}/${r.id} inherits civ.source`).toBeUndefined();
             expect(civ.source.content, civ.civ).toBe(expectedUrl);

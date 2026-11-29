@@ -26,7 +26,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
         'combined',
         'unreported',
         [2566, 2569],
-        'v0.78.3 · DE 188329 · 构建 40c323a；拉扯与展示复核：v0.99.34 · DE 188329 · 55613e4a；六国同源刷新复核：v0.102.2 · DE 188329',
+        'v0.78.3 · DE 188329 · 构建 40c323a；拉扯与展示复核：v0.99.34 · DE 188329 · 55613e4a；六国同源刷新复核：v0.102.2 · DE 188329；v0.116.0 引擎同源复核：DE 188329'
       ],
       [
         'Mapuche',
@@ -35,7 +35,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
         'combined',
         'unreported',
         [2566, 185],
-        'v0.78.3 · DE 188329 · 构建 40c323a；展示与机制复核：v0.99.34 · DE 188329 · 55613e4a；六国同源刷新复核：v0.102.2 · DE 188329',
+        'v0.78.3 · DE 188329 · 构建 40c323a；展示与机制复核：v0.99.34 · DE 188329 · 55613e4a；六国同源刷新复核：v0.102.2 · DE 188329；v0.116.0 引擎同源复核：DE 188329'
       ],
       [
         'Tupi',
@@ -53,7 +53,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
         'combined',
         'reported',
         [2581, 359],
-        'v0.77.107、构建 da6e280 为前次观察，本次未刷新核对；载具容量复核：v0.99.12 · DE 188329 · 66620c9；成对训练与群战复核：v0.99.44 · DE 188329 · f1d5aab；第一档批 2 全工具复核：v0.99.56 · DE 188329；策略与实战反馈同步：v0.99.58 · DE 188329',
+        'v0.77.107、构建 da6e280 为前次观察，本次未刷新核对；载具容量复核：v0.99.12 · DE 188329 · 66620c9；成对训练与群战复核：v0.99.44 · DE 188329 · f1d5aab；第一档批 2 全工具复核：v0.99.56 · DE 188329；策略与实战反馈同步：v0.99.58 · DE 188329；v0.116.0 引擎同源复核：DE 188329'
       ],
     ] as const;
 
@@ -91,7 +91,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
     expect(konaBolas.limitation).toContain('不保证对所有骑兵占优');
     expect(konaBolas.limitation).toContain('击杀产金适用范围未完全说明');
     expect(konaBolas.limitation).toContain(
-      '布图马普（1380）支持手动勾选套用 -15% 折后价，已贯通持续生产与研究账本（仍含 res:33 非阻断估算提示），属纯费用 .eco 科技，战斗预设 .f. 不自动勾选、需手勾后对马普切双特色骑兵均生效（其中精锐科那 2568 折后 55 食物＋34 黄金＝89，预算 3000 数量由 28 升至 33）',
+      '布图马普（1380）可由帝王满科技 .f. 自动纳入并套用 -15% 折后价，已贯通持续生产与研究账本（仍含 res:33 非阻断估算提示），属纯费用 .eco 科技，帝王满科技预设 .f. 自动纳入后对马普切双特色骑兵均生效（其中精锐科那 2568 折后 55 食物＋34 黄金＝89，预算 3000 数量由 28 升至 33）',
     );
     expect([slingerSupport.entities[0]!.id, slingerSupport.entities[0]!.historicalName]).toEqual([185, '投石手']);
     expect(slingerSupport.condition).toContain('确有实际反步兵缺口');
@@ -110,7 +110,7 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
     expect(konaSlinger.limitation).toContain('持续补兵仍需资源');
     expect(konaSlinger.limitation).toContain('击杀产金适用范围未完全说明');
     expect(konaSlinger.limitation).toContain(
-      '布图马普（1380）支持手动勾选套用 -15% 折后价，已贯通持续生产与研究账本（仍含 res:33 非阻断估算提示），属纯费用 .eco 科技，战斗预设 .f. 不自动勾选、需手勾后对马普切双特色骑兵均生效（其中精锐科那 2568 折后 55 食物＋34 黄金＝89，预算 3000 数量由 28 升至 33）',
+      '布图马普（1380）可由帝王满科技 .f. 自动纳入并套用 -15% 折后价，已贯通持续生产与研究账本（仍含 res:33 非阻断估算提示），属纯费用 .eco 科技，帝王满科技预设 .f. 自动纳入后对马普切双特色骑兵均生效（其中精锐科那 2568 折后 55 食物＋34 黄金＝89，预算 3000 数量由 28 升至 33）',
     );
     expect(narrative(konaSlinger)).not.toContain('掷石绳骑兵');
     expect(routeAdjustment.requires).toEqual([{ kind: 'route', id: 'mapuche-kona-bolas' }]);
@@ -238,8 +238,9 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
   });
 
   it('来源行和固定版本URL锚点按四路线独立字面期望核对', () => {
-    const MAPUCHE_SHA = 'e412963b899215f267ae77b2900585419db658c2';
+    const MAPUCHE_SHA = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
     const TUPI_SHA = '798133a5f20ee5b2b7261895bca3c505495415a6';
+    const TUPI_TARGET_SHA = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
     const expected = [
       ['Mapuche', 'mapuche-kona-bolas', MAPUCHE_SHA, 'L1355-L1391', [1355, 1357, 1361, 1365, 1366, 1368, 1372, 1374, 1380, 1381, 1382, 1389, 1391]],
       ['Mapuche', 'mapuche-kona-slinger', MAPUCHE_SHA, 'L1370', [1357, 1361, 1370, 1374, 1381, 1388, 1391]],
@@ -253,9 +254,9 @@ describe('#1139 马普切与图皮路线边界及条件支援', () => {
       [
         'Tupi',
         'tupi-blackwood-halberdier',
-        TUPI_SHA,
-        'L1419-L1470',
-        [1419, 1421, 1427, 1430, 1432, 1433, 1434, 1435, 1438, 1439, 1440, 1441, 1443, 1445, 1447, 1449, 1455, 1456, 1457, 1458, 1464, 1465, 1466, 1468, 1470],
+        TUPI_TARGET_SHA,
+        'L1444-L1495',
+        [1444, 1446, 1452, 1455, 1457, 1458, 1459, 1460, 1463, 1464, 1465, 1466, 1468, 1470, 1472, 1474, 1480, 1481, 1482, 1483, 1489, 1490, 1491, 1493, 1495],
       ],
     ] as const;
     const url = (sha: string, anchor: string) => `https://github.com/linhongcun/aoe2-analyzer/blob/${sha}/role/game-strategy.md#${anchor}`;

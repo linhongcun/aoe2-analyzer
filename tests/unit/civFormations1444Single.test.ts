@@ -286,7 +286,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Vikings', 'vikings-bogsveigar-arbalest-pikeman', '50 名酋长长枪兵 站桩对 22 名法兰克游侠', null, 'a', 3, 50, []],
 
   // Danes (18; #1656 起丹麦步兵 .f. 满科技自动勾选哈马思克 1484，产出「失血提高攻击 · 哈马思克」)
-  ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京（陆地零胶囊）站桩对 22 名法兰克游侠', null, 'a', 7, 37, ['失血提高攻击 · 哈马思克']],
+  ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京（陆地不触发对船充能提示）站桩对 22 名法兰克游侠', null, 'a', 7, 37, ['失血提高攻击 · 哈马思克']],
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 50 名法兰克长戟兵', null, 'a', 22, 37, ['失血提高攻击 · 哈马思克']],
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 50 名西班牙精锐掷矛手', null, 'a', 31, 37, ['失血提高攻击 · 哈马思克']],
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 30 名日本重装骑射手', null, 'a', 4, 37, ['失血提高攻击 · 哈马思克']],
@@ -324,7 +324,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '27 名哥瑟砍精锐瓦兰吉卫队（显式含 1474 投斧胶囊）站桩对 22 名法兰克游侠',
+    '27 名哥瑟砍精锐瓦兰吉卫队（满科技含 1474 投斧胶囊）站桩对 22 名法兰克游侠',
     null,
     'a',
     3,
@@ -334,7 +334,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '27 名哥瑟砍精锐瓦兰吉卫队（显式含 1474 投斧胶囊）站桩对 42 名不列颠劲弩手',
+    '27 名哥瑟砍精锐瓦兰吉卫队（满科技含 1474 投斧胶囊）站桩对 42 名不列颠劲弩手',
     null,
     'a',
     5,
@@ -344,7 +344,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '27 名哥瑟砍精锐瓦兰吉卫队（显式含 1474 投斧胶囊）站桩对 50 名法兰克长戟兵',
+    '27 名哥瑟砍精锐瓦兰吉卫队（满科技含 1474 投斧胶囊）站桩对 50 名法兰克长戟兵',
     null,
     'a',
     19,
@@ -354,7 +354,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '27 名哥瑟砍精锐瓦兰吉卫队（显式含 1474 投斧胶囊）站桩对 50 名西班牙精锐掷矛手',
+    '27 名哥瑟砍精锐瓦兰吉卫队（满科技含 1474 投斧胶囊）站桩对 50 名西班牙精锐掷矛手',
     null,
     'a',
     24,
@@ -364,7 +364,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '27 名哥瑟砍精锐瓦兰吉卫队（显式含 1474 投斧胶囊）站桩对 30 名日本重装骑射手',
+    '27 名哥瑟砍精锐瓦兰吉卫队（满科技含 1474 投斧胶囊）站桩对 30 名日本重装骑射手',
     null,
     'a',
     1,
@@ -374,7 +374,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '27 名哥瑟砍精锐瓦兰吉卫队（显式含 1474 投斧胶囊）站桩对 42 名日本冠军剑士',
+    '27 名哥瑟砍精锐瓦兰吉卫队（满科技含 1474 投斧胶囊）站桩对 42 名日本冠军剑士',
     null,
     'b',
     11,
@@ -389,14 +389,14 @@ const SINGLE_CASES: readonly SingleCase[] = [
     'a',
     3,
     27,
-    ['充能远程攻击 · 哥瑟砍'],
+    [],
   ],
   ['Varangians', 'varangians-gothikon-vg-skirmisher', '28 名瓦兰吉 85 血重装骑马弩兵 拉扯对 42 名日本冠军剑士', [33.1, false], 'a', 26, 28, []],
   ['Varangians', 'varangians-gothikon-vg-skirmisher', '28 名瓦兰吉 85 血重装骑马弩兵 拉扯对 50 名法兰克长戟兵', [24.8, false], 'a', 25, 28, []],
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '22 名 150 血文德尔传承重装骑士（显式含 1473 践踏胶囊）站桩对 50 名西班牙精锐掷矛手',
+    '22 名 150 血文德尔传承重装骑士（满科技含 1473 践踏胶囊）站桩对 50 名西班牙精锐掷矛手',
     null,
     'a',
     19,
@@ -406,7 +406,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '22 名 150 血文德尔传承重装骑士（显式含 1473 践踏胶囊）站桩对 22 名法兰克游侠',
+    '22 名 150 血文德尔传承重装骑士（满科技含 1473 践踏胶囊）站桩对 22 名法兰克游侠',
     null,
     'b',
     4,
@@ -416,7 +416,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Varangians',
     'varangians-gothikon-vg-skirmisher',
-    '22 名 150 血文德尔传承重装骑士（显式含 1473 践踏胶囊）站桩对 42 名日本冠军剑士',
+    '22 名 150 血文德尔传承重装骑士（满科技含 1473 践踏胶囊）站桩对 42 名日本冠军剑士',
     null,
     'b',
     5,

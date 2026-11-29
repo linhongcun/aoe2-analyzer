@@ -58,6 +58,14 @@ const EXPECTED_RECORDED_VERSIONS = new Map<string, readonly string[]>([
   ['Tupi/tupi-champi-slinger', ['v0.99.34 · DE 188329 · 55613e4a', 'v0.99.44 · DE 188329 · f1d5aab', 'v0.99.56 · DE 188329']],
   ['Tupi/tupi-blackwood-halberdier', ['v0.99.12 · DE 188329 · 66620c9', 'v0.99.44 · DE 188329 · f1d5aab', 'v0.99.56 · DE 188329']],
 ]);
+const ROUTE_SHA_1680 = new Set<string>([
+  'Magyars/magyars-huszar-hca',
+  'Mapuche/mapuche-kona-bolas',
+  'Mapuche/mapuche-kona-slinger',
+  'Tupi/tupi-blackwood-halberdier',
+]);
+const DOC_SHA_1680 = 'fb7a2803d8dff14d5454b14af709d150fb0854fa';
+
 const TARGET_CIVS = [
   'Spanish',
   'Hindustanis',
@@ -177,9 +185,9 @@ const SINGLE_CASES: readonly KiteCase[] = [
   ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对 50 个法兰克长戟兵（30/30 满血零损，后撤 11.1 格）', true, 'a', 30, 30, 11.1, false],
   ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对 42 个日本冠军剑士（剩 28/30，后撤 22.2 格）', true, 'a', 28, 30, 22.2, false],
   ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 站桩对西班牙游侠 22 名（剩 12/30）', false, 'a', 12, 30, null, null],
-  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对西班牙游侠 22 名（剩 20/30，40.0 格触顶）', true, 'a', 16, 30, 40.0, true],
-  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 站桩对条顿游侠 22 名（剩 13/30）', false, 'a', 12, 30, null, null],
-  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对条顿游侠 22 名（剩 24/30，后撤 38.9 格）', true, 'a', 17, 30, 40.0, true],
+  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对西班牙游侠 22 名（剩 16/30，40.0 格触顶）', true, 'a', 16, 30, 40.0, true],
+  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 站桩对条顿游侠 22 名（剩 12/30）', false, 'a', 12, 30, null, null],
+  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对条顿游侠 22 名（剩 17/30，40.0 格触顶）', true, 'a', 17, 30, 40.0, true],
   ['Koreans', 'koreans-war-wagon-halberdier', '预算 3000 · 18 辆精锐高丽战车 站桩对 50 个法兰克长戟兵（长戟剩 16/50）', false, 'b', 16, 50, null, null],
   ['Koreans', 'koreans-war-wagon-halberdier', '预算 3000 · 18 辆精锐高丽战车 拉扯对 50 个法兰克长戟兵（剩 9/18，后撤 38.1 格）', true, 'a', 9, 18, 38.1, false],
   ['Muisca', 'muisca-temple-guard-slinger', '预算 3000 · 40 个穆伊斯卡投石手 站桩对 42 个日本冠军剑士（冠军剩 11/42）', false, 'b', 11, 42, null, null],
@@ -257,11 +265,11 @@ const SINGLE_CASES: readonly KiteCase[] = [
     19.6,
     false,
   ],
-  ['Mapuche', 'mapuche-kona-bolas', '预算 3000 · 33 个精锐掷石绳骑兵（含 1380）站桩对 42 个日本冠军剑士（冠军剩 21/42）', false, 'b', 21, 42, null, null],
+  ['Mapuche', 'mapuche-kona-bolas', '预算 3000 · 33 个精锐掷石绳骑兵（满科技含 1380）站桩对 42 个日本冠军剑士（冠军剩 21/42）', false, 'b', 21, 42, null, null],
   [
     'Mapuche',
     'mapuche-kona-bolas',
-    '预算 3000 · 33 个精锐掷石绳骑兵（含 1380）拉扯对 42 个日本冠军剑士（剩 16/33，40.0 格触顶）',
+    '预算 3000 · 33 个精锐掷石绳骑兵（满科技含 1380）拉扯对 42 个日本冠军剑士（剩 16/33，40.0 格触顶）',
     true,
     'a',
     16,
@@ -416,6 +424,16 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
       expect(r.adjustments!.find((a) => a.id === 'mapuche-halberdier-support')!.text).toContain('未实战验证');
     }
 
+    const bolas = route('Mapuche', 'mapuche-kona-bolas');
+    for (const text of [bolas.evidence.scope, bolas.limitation]) {
+      expect(text).toContain('去除 1380 仅 28 名时拉扯仍负');
+      expect(text).toContain('对 42 个不列颠劲弩手 同预设拉扯胜剩 8/33');
+      expect(text).toContain('充能远程攻击');
+      expect(text).toContain('直线穿透 · 突袭');
+      expect(text).not.toContain('手勾布图马普');
+      expect(text).not.toContain('未手勾 1380');
+    }
+
     // Round 2 P2-1：印度斯坦清理硬编码来源行、印加候选同步 L1118
     expect(route('Hindustanis', 'hindustani-handcannon-hussar').evidence.scope).not.toContain('来源行');
     expect(route('Incas', 'incas-champi-candidate').evidence.scope).toContain('固定来源 L1118');
@@ -438,7 +456,7 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
           if (civ.civ === 'Spanish' || civ.civ === 'Britons') {
             expect(r.source, key).toBeUndefined();
           } else {
-            expect(r.source?.content, key).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
+            expect(r.source?.content, key).toContain(`/blob/${ROUTE_SHA_1680.has(key) ? DOC_SHA_1680 : expectedSha}/role/game-strategy.md#L`);
           }
           if (ADDED_BY_1386.has(key)) continue;
           if (UNCHANGED_SUBROUTES.has(key)) {

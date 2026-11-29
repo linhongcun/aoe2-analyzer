@@ -174,7 +174,7 @@ describe('#1139 保加利亚与马扎尔实战/模型证据边界', () => {
     expect(main.evidence.playtest).toContain('未单独经 hongcun 实战确认');
     expect(main.evidence.scope).not.toContain('来源行');
     expect(main.evidence.recordedVersion).toBe(
-      'DE 188329 · 2026-11-15 读取；碰撞接敌复核：v0.99.15 · DE 188329 · d070ec71；拉扯复核：v0.99.34 · DE 188329 · 55613e4a',
+      'DE 188329 · 2026-11-15 读取；碰撞接敌复核：v0.99.15 · DE 188329 · d070ec71；拉扯复核：v0.99.34 · DE 188329 · 55613e4a；v0.116.0 引擎同源复核：DE 188329',
     );
     expect(main.reason).toContain('城堡生产');
     expect(main.reason).toContain('重装骑射手提供远程输出');
@@ -224,8 +224,8 @@ describe('#1139 保加利亚与马扎尔实战/模型证据边界', () => {
       [
         'Magyars',
         'magyars-huszar-hca',
-        'https://github.com/linhongcun/aoe2-analyzer/blob/415863b2a3e94078129554c09378c9a9fba04b57/role/game-strategy.md#L977-L1033',
-        [977, 981, 985, 986, 987, 988, 990, 992, 998, 1000, 1002, 1008, 1012, 1013, 1014, 1015, 1017, 1023, 1024, 1025, 1026, 1027, 1031, 1033],
+        'https://github.com/linhongcun/aoe2-analyzer/blob/fb7a2803d8dff14d5454b14af709d150fb0854fa/role/game-strategy.md#L1139-L1195',
+        [1139, 1143, 1147, 1148, 1149, 1150, 1152, 1154, 1160, 1162, 1164, 1170, 1174, 1175, 1176, 1177, 1179, 1185, 1186, 1187, 1188, 1189, 1193, 1195],
       ],
     ] as const;
 

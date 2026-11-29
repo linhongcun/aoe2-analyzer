@@ -140,7 +140,7 @@ test('Issue 1442 南亚与东南亚四国推荐阵容 1280/360 交互、零折�
   await page.goto('./#/civ/Dravidians#formation-dravidians-halberdier-elephant-archer');
   const draAlt = page.locator('#formations');
   await draAlt.locator('summary', { hasText: /来源与核对/ }).click();
-  const draDuelHref = await draAlt.getByRole('link', { name: /20 名精锐骑象射手（显式含医疗部队 831）站桩对 22 名法兰克游侠/ }).getAttribute('href');
+  const draDuelHref = await draAlt.getByRole('link', { name: /20 名精锐骑象射手（满科技含医疗部队 831）站桩对 22 名法兰克游侠/ }).getAttribute('href');
   expect(draDuelHref).toBeTruthy();
   await page.goto(`./${new URL(draDuelHref!).hash}`);
   await expect(page.locator('main')).toContainText('生命回复 · 医疗部队');

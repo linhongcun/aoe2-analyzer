@@ -126,7 +126,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Japanese',
     'japanese-halberdier-hca-trebuchet',
-    '混编 · 25 名长戟兵 与 15 名重装骑射手 对法兰克游侠 14 名与 18 名精锐掷矛手（胜，剩长戟 1、骑射 15）',
+    '混编 · 25 名长戟兵 与 15 名重装骑射手 对法兰克游侠 14 名与 18 名精锐掷矛手（胜，剩长戟 0、骑射 14）',
     'a',
     [0, 14],
     [0, 0],

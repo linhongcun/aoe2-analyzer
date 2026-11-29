@@ -90,7 +90,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Burgundians',
     'burgundians-paladin-handcannon-bbc',
-    '混编 · 16 名游侠 与 19 名火枪手 对马扎尔 15 名游侠 与 28 名劲弩手（负，敌剩游侠 0、劲弩 16）',
+    '混编 · 16 名游侠 与 19 名火枪手 对马扎尔 15 名游侠 与 28 名劲弩手（负，敌剩游侠 0、劲弩 14）',
     'b',
     [0, 0],
     [0, 14],
