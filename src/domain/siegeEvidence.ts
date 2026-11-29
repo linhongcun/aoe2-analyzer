@@ -1,8 +1,16 @@
-import { SIEGE_EVIDENCE, type SiegeArmorTechEvidence, type SiegeCivModifier, type SiegeCombatEvidence, type SiegeEvidence } from '../data/siege';
+import {
+  SIEGE_EVIDENCE,
+  type SiegeAgeAutoBuildingEvidence,
+  type SiegeArmorTechEvidence,
+  type SiegeAttackerTechEvidence,
+  type SiegeCivModifier,
+  type SiegeCombatEvidence,
+  type SiegeEvidence,
+} from '../data/siege';
 import { damageRows, totalDamage } from './damageCore';
 import type { Building, Unit } from './types';
 
-export const SIEGE_EVIDENCE_SCHEMA_VERSION = 2;
+export const SIEGE_EVIDENCE_SCHEMA_VERSION = 3;
 
 const validClasses = (rows: readonly (readonly number[])[]) =>
   Array.isArray(rows) &&
@@ -94,18 +102,65 @@ function applyCivModifier(
   return { attacker: { ...attacker, attacks }, interval };
 }
 
+function applyAttackerTechs(
+  attacker: SiegeCombatEvidence,
+  attackerTechIds: readonly number[],
+  attackerTechs: Readonly<Record<string, SiegeAttackerTechEvidence>>,
+): SiegeCombatEvidence | undefined {
+  if (attackerTechIds.length === 0) return attacker;
+  if (!attackerTechs || typeof attackerTechs !== 'object' || Array.isArray(attackerTechs)) return undefined;
+  if (!validClasses(attacker.attacks)) return undefined;
+  const attackMap = new Map(attacker.attacks.map(([id, amount]) => [id!, amount!]));
+  for (const tid of attackerTechIds) {
+    const key = String(tid);
+    if (!Object.hasOwn(attackerTechs, key)) return undefined;
+    const tech = attackerTechs[key];
+    if (!tech || tech.verified !== true || !Array.isArray(tech.attackMul) || tech.attackMul.length === 0) return undefined;
+    const seen = new Set<number>();
+    for (const row of tech.attackMul) {
+      if (!Array.isArray(row) || row.length !== 2) return undefined;
+      const [cls, mul] = row;
+      if (!Number.isInteger(cls) || !Number.isFinite(mul) || mul <= 0 || seen.has(cls!) || !attackMap.has(cls!)) return undefined;
+      seen.add(cls!);
+      const next = attackMap.get(cls!)! * mul!;
+      if (!Number.isFinite(next)) return undefined;
+      attackMap.set(cls!, next);
+    }
+  }
+  const attacks = attacker.attacks.map(([id]) => [id!, attackMap.get(id!)!]);
+  return { ...attacker, attacks };
+}
+
+function applyAgeAutoBuilding(
+  defender: SiegeCombatEvidence,
+  buildingKey: string,
+  targetAge: number,
+  ageAutoBuildings: Readonly<Record<string, SiegeAgeAutoBuildingEvidence>>,
+): SiegeCombatEvidence | undefined {
+  if (!ageAutoBuildings || typeof ageAutoBuildings !== 'object' || Array.isArray(ageAutoBuildings)) return undefined;
+  if (!Object.hasOwn(ageAutoBuildings, buildingKey)) return defender;
+  const rule = ageAutoBuildings[buildingKey];
+  if (!rule || rule.verified !== true || !Number.isInteger(rule.age) || rule.age < 1 || rule.age > 4 || !Number.isFinite(rule.hpMul) || rule.hpMul <= 0)
+    return undefined;
+  if (targetAge < rule.age) return defender;
+  const hp = defender.hp * rule.hpMul;
+  if (!Number.isFinite(hp) || hp <= 0) return undefined;
+  return { ...defender, hp };
+}
+
 function applyArmorTechs(
   defender: SiegeCombatEvidence,
   armorIds: readonly number[],
   armorTechs: Readonly<Record<string, SiegeArmorTechEvidence>>,
 ): SiegeCombatEvidence | undefined {
   if (armorIds.length === 0) return defender;
+  if (!armorTechs || typeof armorTechs !== 'object' || Array.isArray(armorTechs)) return undefined;
   if (!Number.isInteger(defender.class) || !validClasses(defender.armors)) return undefined;
   let hp = defender.hp;
   const armorMap = new Map(defender.armors.map(([id, amount]) => [id!, amount!]));
   for (const tid of armorIds) {
     const key = String(tid);
-    if (!armorTechs || !Object.hasOwn(armorTechs, key)) return undefined;
+    if (!Object.hasOwn(armorTechs, key)) return undefined;
     const tech = armorTechs[key];
     if (
       !tech ||
@@ -134,10 +189,22 @@ function applyArmorTechs(
 }
 
 /** Exact configurations plus catalog consistency; legal unsupported selections stay unknown. */
-export function verifiedSiegeInputs(u: Unit, b: Building, civ: string, armor: readonly number[], evidence: SiegeEvidence = SIEGE_EVIDENCE) {
+export function verifiedSiegeInputs(
+  u: Unit,
+  b: Building,
+  civ: string,
+  armor: readonly number[],
+  attackerTechs: readonly number[] = [],
+  targetAge = 4,
+  evidence: SiegeEvidence = SIEGE_EVIDENCE,
+) {
   if (evidence.schemaVersion !== SIEGE_EVIDENCE_SCHEMA_VERSION) return undefined;
+  if (!Number.isInteger(targetAge) || targetAge < 1 || targetAge > 4) return undefined;
   if (!Array.isArray(armor) || !armor.every((id) => Number.isInteger(id)) || new Set(armor).size !== armor.length) return undefined;
+  if (!Array.isArray(attackerTechs) || !attackerTechs.every((id) => Number.isInteger(id)) || new Set(attackerTechs).size !== attackerTechs.length)
+    return undefined;
   const sortedArmor = [...armor].sort((x, y) => x - y);
+  const sortedAttackerTechs = [...attackerTechs].sort((x, y) => x - y);
   if (
     !Array.isArray(evidence.coverage) ||
     !evidence.coverage.some(
@@ -148,7 +215,9 @@ export function verifiedSiegeInputs(u: Unit, b: Building, civ: string, armor: re
         Array.isArray(c.civs) &&
         c.civs.includes(civ) &&
         Array.isArray(c.armors) &&
-        c.armors.some((allowed: readonly number[]) => Array.isArray(allowed) && sameNumberArray(allowed, sortedArmor)),
+        c.armors.some((allowed: readonly number[]) => Array.isArray(allowed) && sameNumberArray(allowed, sortedArmor)) &&
+        Array.isArray(c.attackerTechs) &&
+        c.attackerTechs.some((allowed: readonly number[]) => Array.isArray(allowed) && sameNumberArray(allowed, sortedAttackerTechs)),
     )
   )
     return undefined;
@@ -175,9 +244,13 @@ export function verifiedSiegeInputs(u: Unit, b: Building, civ: string, armor: re
   const civMod = evidence.civModifiers && Object.hasOwn(evidence.civModifiers, civ) ? evidence.civModifiers[civ] : undefined;
   const modifiedAttacker = applyCivModifier(a, civMod);
   if (!modifiedAttacker) return undefined;
-  const modifiedDefender = applyArmorTechs(d, sortedArmor, evidence.armorTechs);
+  const techAttacker = applyAttackerTechs(modifiedAttacker.attacker, sortedAttackerTechs, evidence.attackerTechs);
+  if (!techAttacker) return undefined;
+  const agedDefender = applyAgeAutoBuilding(d, bKey, targetAge, evidence.ageAutoBuildings);
+  if (!agedDefender) return undefined;
+  const modifiedDefender = applyArmorTechs(agedDefender, sortedArmor, evidence.armorTechs);
   if (!modifiedDefender) return undefined;
-  const damage = siegeEvidenceDamage(modifiedAttacker.attacker, modifiedDefender);
+  const damage = siegeEvidenceDamage(techAttacker, modifiedDefender);
   if (damage === undefined) return undefined;
   return { damage, hp: modifiedDefender.hp, interval: modifiedAttacker.interval };
 }

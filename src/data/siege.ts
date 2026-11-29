@@ -27,11 +27,26 @@ export interface SiegeArmorTechEvidence {
   readonly verified: boolean;
 }
 
+export interface SiegeAttackerTechEvidence {
+  readonly name: string;
+  readonly attackMul: readonly (readonly number[])[];
+  readonly nonCombatAdds: readonly (readonly number[])[];
+  readonly verified: boolean;
+}
+
+export interface SiegeAgeAutoBuildingEvidence {
+  readonly age: number;
+  readonly hpMul: number;
+  readonly tech: number;
+  readonly verified: boolean;
+}
+
 export interface SiegeCoverageEntry {
   readonly unit: number;
   readonly building: number;
   readonly civs: readonly string[];
   readonly armors: readonly (readonly number[])[];
+  readonly attackerTechs: readonly (readonly number[])[];
   readonly status: string;
 }
 
@@ -42,6 +57,8 @@ export interface SiegeEvidence {
   readonly buildings: Readonly<Record<string, SiegeCombatEvidence>>;
   readonly civModifiers: Readonly<Record<string, SiegeCivModifier>>;
   readonly armorTechs: Readonly<Record<string, SiegeArmorTechEvidence>>;
+  readonly attackerTechs: Readonly<Record<string, SiegeAttackerTechEvidence>>;
+  readonly ageAutoBuildings: Readonly<Record<string, SiegeAgeAutoBuildingEvidence>>;
   readonly coverage: readonly SiegeCoverageEntry[];
 }
 

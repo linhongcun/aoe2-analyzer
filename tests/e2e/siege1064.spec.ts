@@ -39,7 +39,7 @@ for (const [width, theme] of [
     await expect(comparison.getByRole('row', { name: /城堡/ })).toContainText('32.5');
     await expect(comparison.getByRole('row', { name: /瞭望箭塔/ })).toContainText('0.0');
     await expect(comparison.getByRole('row', { name: /石墙/ })).toContainText('6.5');
-    await expect(comparison.getByRole('row', { name: /城门/ })).toContainText('6.5');
+    await expect(comparison.getByRole('row', { name: /城门/ })).toContainText('13');
 
     // 勃艮第 +25% 攻击（5 击 / 26s / 15.3s）与石工+建筑学（6 击 / 32.5s / 19.1s）+ 刷新保留
     await page.getByLabel('攻方文明', { exact: true }).selectOption('Burgundians');

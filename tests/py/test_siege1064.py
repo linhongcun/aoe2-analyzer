@@ -37,8 +37,8 @@ class Siege1064(unittest.TestCase):
 
         self.tt = {
             'civs': {
-                **{civ: {'Unit': [36]} for civ in siege.CANNON_CIVS},
-                'Britons': {'Unit': [4]},
+                **{civ: {'Unit': [36], 'Tech': [377] if civ in siege.CANNON_SE_CIVS else []} for civ in siege.CANNON_CIVS},
+                'Britons': {'Unit': [4], 'Tech': [377]},
             },
             'data': {'Unit': {}, 'Building': {}},
         }
@@ -91,6 +91,57 @@ class Siege1064(unittest.TestCase):
             }
             effects[rec['effect']] = {'Name': rec['name'], 'EffectCommands': armor_tech_commands()}
 
+        techs[377] = {
+            'Civ': -1, 'Name': 'Siege Engineers', 'RequiredTechs': [103, 978, -1, -1, -1, -1],
+            'ResearchLocation': 209, 'EffectID': 375,
+        }
+        effects[375] = {
+            'Name': 'Siege Engineers',
+            'EffectCommands': [
+                {'Type': 5, 'A': -1, 'B': 13, 'C': 9, 'D': float((11 << 8) | 120)},
+                {'Type': 4, 'A': -1, 'B': 13, 'C': 12, 'D': 1.0},
+                {'Type': 4, 'A': -1, 'B': 13, 'C': 23, 'D': 1.0},
+                {'Type': 4, 'A': -1, 'B': 13, 'C': 1, 'D': 1.0},
+            ],
+        }
+        techs[71] = {
+            'Civ': -1, 'Name': 'Walls HP castle age', 'RequiredTechs': [102, -1, -1, -1, -1, -1],
+            'ResearchLocation': -1, 'EffectID': 292,
+        }
+        effects[292] = {
+            'Name': 'Walls HP castle age',
+            'EffectCommands': [
+                {'Type': 5, 'A': 117, 'B': -1, 'C': 0, 'D': 1.6666666269302368},
+                {'Type': 5, 'A': 487, 'B': -1, 'C': 0, 'D': 1.6666666269302368},
+            ],
+        }
+        techs[101] = {
+            'Civ': -1, 'Name': 'Middle Age', 'RequiredTechs': [659, -1, -1, -1, -1, -1],
+            'ResearchLocation': 109, 'EffectID': 101,
+        }
+        effects[101] = {'Name': 'Middle Age', 'EffectCommands': [{'Type': 3, 'A': 109, 'B': 71, 'C': -1, 'D': 0.0}]}
+        techs[102] = {
+            'Civ': -1, 'Name': 'Feudal Age', 'RequiredTechs': [101, 660, -1, -1, -1, -1],
+            'ResearchLocation': 109, 'EffectID': 102,
+        }
+        effects[102] = {
+            'Name': 'Feudal Age',
+            'EffectCommands': [
+                {'Type': 5, 'A': 79, 'B': -1, 'C': 0, 'D': 1.2000000476837158},
+                {'Type': 3, 'A': 109, 'B': 141, 'C': -1, 'D': 0.0},
+            ],
+        }
+        techs[103] = {
+            'Civ': -1, 'Name': 'Imperial Age', 'RequiredTechs': [102, 661, -1, -1, -1, -1],
+            'ResearchLocation': 109, 'EffectID': 103,
+        }
+        effects[103] = {'Name': 'Imperial Age', 'EffectCommands': [{'Type': 3, 'A': 109, 'B': 142, 'C': -1, 'D': 0.0}]}
+        techs[707] = {
+            'Civ': -1, 'Name': 'Cuman Mercenaries Castle Effect', 'RequiredTechs': [103, -1, -1, -1, -1, -1],
+            'ResearchLocation': -1, 'EffectID': 707,
+        }
+        effects[707] = {'Name': 'Cuman Mercenaries Castle Effect', 'EffectCommands': [{'Type': 4, 'A': 82, 'B': -1, 'C': 26, 'D': 5.0}]}
+
         self.d = {'Version': saved['meta']['dat']['version'], 'Civs': civs, 'Techs': techs, 'Effects': effects}
         self.civ_audits = civ_audits
 
@@ -99,20 +150,24 @@ class Siege1064(unittest.TestCase):
 
     def test_exact_coverage_and_zero_vs_absence_survive_generation(self):
         result = self.generate()
-        self.assertEqual(result['schemaVersion'], 2)
+        self.assertEqual(result['schemaVersion'], 3)
+        self.assertEqual(len(result['coverage']), 18)
         expanded = {
-            (entry['unit'], entry['building'], civ, tuple(armor))
+            (entry['unit'], entry['building'], civ, tuple(armor), tuple(at))
             for entry in result['coverage']
             for civ in entry['civs']
             for armor in entry['armors']
+            for at in entry['attackerTechs']
         }
+        se_civs = {'', *siege.CANNON_SE_CIVS}
         expected = {
-            (36, bid, civ, armor)
+            (36, bid, civ, armor, at)
             for civ in ('', *siege.CANNON_CIVS)
             for bid in siege.BUILDING_IDS
             for armor in (((), (50,), (51,), (50, 51)) if bid in siege.ARMOR_TECH_BUILDING_IDS else ((),))
+            for at in (((), (377,)) if civ in se_civs else ((),))
         }
-        self.assertEqual(len(expanded), 702)
+        self.assertEqual(len(expanded), 1107)
         self.assertEqual(expanded, expected)
         for bid in ('82', '109'):
             self.assertNotIn(13, dict(result['buildings'][bid]['armors']))
@@ -124,6 +179,17 @@ class Siege1064(unittest.TestCase):
                          [[11, 1.25], [16, 1.25], [4, 1.25], [20, 1.25], [13, 1.25], [37, 1.25]])
         self.assertEqual(result['civModifiers']['Spanish']['reloadMul'], 0.85)
         self.assertEqual(set(result['armorTechs'].keys()), {'50', '51'})
+        self.assertEqual(result['attackerTechs'], {
+            '377': {'name': 'Siege Engineers', 'attackMul': [[11, 1.2]], 'nonCombatAdds': [[1, 1], [12, 1], [23, 1]], 'verified': True},
+        })
+        self.assertEqual(result['ageAutoBuildings'], {
+            '79': {'age': 3, 'hpMul': 1.2, 'tech': 102, 'verified': True},
+            '117': {'age': 3, 'hpMul': 1.666667, 'tech': 71, 'verified': True},
+            '487': {'age': 3, 'hpMul': 1.666667, 'tech': 71, 'verified': True},
+        })
+        self.assertEqual(result['audit']['ageAutoBuildings'][0]['ignoredUpgradeCommands'], [])
+        self.assertEqual(result['audit']['ageAutoBuildings'][1]['ignoredUpgradeCommands'],
+                         [{'Type': 3, 'A': 109, 'B': 141, 'C': -1, 'D': 0.0}])
         self.assertFalse(result['meta']['engineVerifiedInPinnedBuild'])
 
     def test_raw_civ_override_cannot_be_hidden_by_shared_parser(self):
@@ -242,6 +308,84 @@ class Siege1064(unittest.TestCase):
         self.setUp()
         self.d['Effects'][50]['EffectCommands'].append({'Type': 5, 'A': -1, 'B': -1, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'wildcard command'):
+            self.generate()
+
+    def test_attacker_tech_377_tampering_requires_audit(self):
+        # Altered building attack multiplier 120 -> 125
+        self.d['Effects'][375]['EffectCommands'][0]['D'] = float((11 << 8) | 125)
+        with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
+            self.generate()
+
+        # Extra attack command on class 13
+        self.setUp()
+        self.d['Effects'][375]['EffectCommands'].append({'Type': 5, 'A': -1, 'B': 13, 'C': 9, 'D': float((13 << 8) | 120)})
+        with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
+            self.generate()
+
+        # Missing Search Radius (C=23) command
+        self.setUp()
+        self.d['Effects'][375]['EffectCommands'] = [c for c in self.d['Effects'][375]['EffectCommands'] if c['C'] != 23]
+        with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
+            self.generate()
+
+        # Wildcard attribute command (including Type 202)
+        self.setUp()
+        self.d['Effects'][375]['EffectCommands'].append({'Type': 202, 'A': -1, 'B': -1, 'C': 9, 'D': float((11 << 8) | 110)})
+        with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
+            self.generate()
+
+        # Tech tree drift: Turks gaining 377 or Portuguese losing 377
+        self.setUp()
+        self.tt['civs']['Turks']['Tech'].append(377)
+        with self.assertRaisesRegex(ValueError, 'Siege Engineers civ set mismatch'):
+            self.generate()
+
+        self.setUp()
+        self.tt['civs']['Portuguese']['Tech'].remove(377)
+        with self.assertRaisesRegex(ValueError, 'Siege Engineers civ set mismatch'):
+            self.generate()
+
+    def test_age_auto_building_tampering_requires_audit(self):
+        # Tech 71 multiplier drift 5/3 -> 1.5
+        self.d['Effects'][292]['EffectCommands'][0]['D'] = 1.5
+        with self.assertRaisesRegex(ValueError, 'Tech 71'):
+            self.generate()
+
+        # Tech 71 adding Fortified Wall (155)
+        self.setUp()
+        self.d['Effects'][292]['EffectCommands'].append({'Type': 5, 'A': 155, 'B': -1, 'C': 0, 'D': 1.6666666269302368})
+        with self.assertRaisesRegex(ValueError, 'Tech 71'):
+            self.generate()
+
+        # Tech 102 Watch Tower (79) multiplier drift 1.2 -> 1.3
+        self.setUp()
+        self.d['Effects'][102]['EffectCommands'][0]['D'] = 1.3
+        with self.assertRaisesRegex(ValueError, 'Tech 102'):
+            self.generate()
+
+        # Tech 102 adding attribute command on Town Center (109)
+        self.setUp()
+        self.d['Effects'][102]['EffectCommands'].append({'Type': 5, 'A': 109, 'B': -1, 'C': 0, 'D': 1.1})
+        with self.assertRaisesRegex(ValueError, 'Tech 102'):
+            self.generate()
+
+        # Tech 103 adding HP multiplier on Castle (82)
+        self.setUp()
+        self.d['Effects'][103]['EffectCommands'].append({'Type': 5, 'A': 82, 'B': -1, 'C': 0, 'D': 1.1})
+        with self.assertRaisesRegex(ValueError, 'Tech 103'):
+            self.generate()
+
+        # Other universal automatic age tech (req 104) adding bonusResistance (C=24) on Castle (82)
+        self.setUp()
+        self.d['Techs'][800] = {'Civ': -1, 'Name': 'Future Age Auto', 'RequiredTechs': [104, -1, -1, -1, -1, -1], 'ResearchLocation': -1, 'EffectID': 800}
+        self.d['Effects'][800] = {'Name': 'Future Age Auto', 'EffectCommands': [{'Type': 4, 'A': 82, 'B': -1, 'C': 24, 'D': 0.25}]}
+        with self.assertRaisesRegex(ValueError, 'automatic age tech 800'):
+            self.generate()
+
+        # Tech 707 adding extra attribute command on Castle (82)
+        self.setUp()
+        self.d['Effects'][707]['EffectCommands'].append({'Type': 5, 'A': 82, 'B': -1, 'C': 0, 'D': 1.1})
+        with self.assertRaisesRegex(ValueError, 'Tech 707'):
             self.generate()
 
     def test_different_file_cannot_reuse_coverage_or_cached_dump(self):

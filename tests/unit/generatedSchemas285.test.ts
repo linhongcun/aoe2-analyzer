@@ -64,6 +64,9 @@ const structureMutations: Mutation[] = [
   { file: 'mapCatalog', path: ['maps', 0, 'preview', 'sourceUrl'], value: 'file:///cache/map.webp' },
   { file: 'mapPreviews', path: ['arabia', 'width'], value: 0 },
   { file: 'search-py', path: ['CA：骑射手', 'py'], value: '123' },
+  { file: 'siege', path: ['attackerTechs', '377', 'verified'], value: false },
+  { file: 'siege', path: ['ageAutoBuildings', '117', 'age'], value: 5 },
+  { file: 'siege', path: ['audit', 'ageAutoBuildings', 0, 'ignoredUpgradeCommands'], value: 'bad' },
   { file: 'build-orders/hybrid-fish-18', path: ['steps', 0, 'actions'], value: [{ type: 'train', unit: '83' }] },
   { file: 'patches/185872', path: ['entries', 0, 'source'], value: '/internal/patch-notes' },
 ];

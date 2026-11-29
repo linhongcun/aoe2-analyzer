@@ -174,7 +174,7 @@ test('#308 同一台攻城锤的对照表含城镇中心、城堡、瞭望箭塔
   await expect(table.getByRole('columnheader', { name: '现实秒', exact: true })).toBeVisible();
   await expectRow(table, /城镇中心/, 16, 75);
   await expectRow(table, /城堡/, 34, 165);
-  await expectRow(table, /瞭望箭塔/, 6, 25);
+  await expectRow(table, /瞭望箭塔/, 7, 30);
 });
 
 test('#308 轻型、中型、重型投石车未核实，不给出完整用时', async ({ page }) => {

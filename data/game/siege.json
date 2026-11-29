@@ -1,4 +1,24 @@
 {
+  "ageAutoBuildings": {
+    "117": {
+      "age": 3,
+      "hpMul": 1.666667,
+      "tech": 71,
+      "verified": true
+    },
+    "487": {
+      "age": 3,
+      "hpMul": 1.666667,
+      "tech": 71,
+      "verified": true
+    },
+    "79": {
+      "age": 3,
+      "hpMul": 1.2,
+      "tech": 102,
+      "verified": true
+    }
+  },
   "armorTechs": {
     "50": {
       "armorAdd": [
@@ -119,7 +139,87 @@
     "modifiersVerified": true,
     "reload": 6.5
   },
+  "attackerTechs": {
+    "377": {
+      "attackMul": [
+        [
+          11,
+          1.2
+        ]
+      ],
+      "name": "Siege Engineers",
+      "nonCombatAdds": [
+        [
+          1,
+          1
+        ],
+        [
+          12,
+          1
+        ],
+        [
+          23,
+          1
+        ]
+      ],
+      "verified": true
+    }
+  },
   "audit": {
+    "ageAutoBuildings": [
+      {
+        "age": 3,
+        "commandsSha256": "e59c3367b55941de64e337c8b69f8138182e72140d38dfd7c3ca6c5c7be5fcf0",
+        "effect": 292,
+        "hpMul": 1.666667,
+        "ignoredUpgradeCommands": [],
+        "location": -1,
+        "matchedBuildings": [
+          117,
+          487
+        ],
+        "name": "Walls HP castle age",
+        "requires": [
+          102,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "tech": 71
+      },
+      {
+        "age": 3,
+        "commandsSha256": "b92e82a7e234cf8ba4f15a4f0c80b4eed979b5d25c4876d908f80318ad1f78e4",
+        "effect": 102,
+        "hpMul": 1.2,
+        "ignoredUpgradeCommands": [
+          {
+            "A": 109,
+            "B": 141,
+            "C": -1,
+            "D": 0.0,
+            "Type": 3
+          }
+        ],
+        "location": 109,
+        "matchedBuildings": [
+          79
+        ],
+        "name": "Feudal Age",
+        "requires": [
+          101,
+          660,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "tech": 102
+      }
+    ],
+    "ageAutoCoverage": "Audited universal building age-auto HP multipliers inside the 9-building set: Tech 71 (117, 487 at age 3 x1.666667) and Tech 102 (79 at age 3 x1.2); other 6 buildings keep base HP across ages 1-4.",
     "armorTechCoverage": "Granted for Masonry (50) and Architecture (51) on audited Class 3/52 buildings (82, 235, 109, 79, 234, 236); excluded for wall/gate buildings (117, 155, 487).",
     "armorTechs": [
       {
@@ -159,6 +259,53 @@
           -1
         ],
         "tech": 51
+      }
+    ],
+    "attackerTechs": [
+      {
+        "civsWithTech": [
+          "Berbers",
+          "Bohemians",
+          "Burmese",
+          "Ethiopians",
+          "Franks",
+          "Hindustanis",
+          "Jurchens",
+          "Koreans",
+          "Malay",
+          "Poles",
+          "Portuguese",
+          "Saracens",
+          "Teutons",
+          "Vietnamese"
+        ],
+        "civsWithoutTech": [
+          "Burgundians",
+          "Byzantines",
+          "Dravidians",
+          "Goths",
+          "Gurjaras",
+          "Italians",
+          "Lithuanians",
+          "Malians",
+          "Persians",
+          "Spanish",
+          "Turks"
+        ],
+        "commandsSha256": "ec4866d8a1f7e0b845a33c571d39144e000b160cdf41690bf47e4e326a8b8a03",
+        "effect": 375,
+        "location": 209,
+        "matchedClass": 13,
+        "name": "Siege Engineers",
+        "requires": [
+          103,
+          978,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "tech": 377
       }
     ],
     "chemistry": {
@@ -1291,33 +1438,28 @@
           51
         ]
       ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
       "building": 82,
       "civs": [
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1335,6 +1477,46 @@
         [
           50,
           51
+        ]
+      ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 82,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
         ]
       ],
       "building": 235,
@@ -1342,28 +1524,17 @@
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1381,6 +1552,46 @@
         [
           50,
           51
+        ]
+      ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 235,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
         ]
       ],
       "building": 109,
@@ -1388,28 +1599,17 @@
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1427,6 +1627,46 @@
         [
           50,
           51
+        ]
+      ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 109,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
         ]
       ],
       "building": 79,
@@ -1434,28 +1674,17 @@
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1473,6 +1702,46 @@
         [
           50,
           51
+        ]
+      ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 79,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
         ]
       ],
       "building": 234,
@@ -1480,28 +1749,17 @@
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1521,33 +1779,62 @@
           51
         ]
       ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 234,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
       "building": 236,
       "civs": [
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1555,35 +1842,64 @@
     },
     {
       "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
         []
+      ],
+      "building": 236,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
       ],
       "building": 117,
       "civs": [
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1592,34 +1908,53 @@
     {
       "armors": [
         []
+      ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 117,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
       ],
       "building": 155,
       "civs": [
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
       ],
       "status": "verified",
@@ -1629,34 +1964,77 @@
       "armors": [
         []
       ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 155,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
       "building": 487,
       "civs": [
         "",
         "Berbers",
         "Bohemians",
-        "Burgundians",
         "Burmese",
-        "Byzantines",
-        "Dravidians",
         "Ethiopians",
         "Franks",
-        "Goths",
-        "Gurjaras",
         "Hindustanis",
-        "Italians",
         "Jurchens",
         "Koreans",
-        "Lithuanians",
         "Malay",
-        "Malians",
-        "Persians",
         "Poles",
         "Portuguese",
         "Saracens",
-        "Spanish",
         "Teutons",
-        "Turks",
         "Vietnamese"
+      ],
+      "status": "verified",
+      "unit": 36
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        []
+      ],
+      "building": 487,
+      "civs": [
+        "Burgundians",
+        "Byzantines",
+        "Dravidians",
+        "Goths",
+        "Gurjaras",
+        "Italians",
+        "Lithuanians",
+        "Malians",
+        "Persians",
+        "Spanish",
+        "Turks"
       ],
       "status": "verified",
       "unit": 36
@@ -1687,7 +2065,7 @@
       "Unit.type_50.attacks/armours/base_armor/reload_time",
       "Unit.type_50.bonus_damage_resistance/damage_reflection/blast_damage/accuracy_percent",
       "Unit.creatable.total_projectiles/max_total_projectiles/secondary_projectile_unit/special_ability/charge_type/charge_event/rear_attack_modifier/flank_attack_modifier",
-      "Techs[25 cannon civs automatic/47/50/51], Effects[25 cannon civs tech_tree_id/team_bonus_id]"
+      "Techs[25 cannon civs automatic/47/50/51/71/101/102/103/377], Effects[25 cannon civs tech_tree_id/team_bonus_id]"
     ],
     "generatedBy": "scripts/siege_build.py",
     "mechanics": {
@@ -1696,7 +2074,7 @@
       "sha256": "8d03cb7b4f3de5e3bdc64acb5b110f376fc2f86b833c8b44db58a6ec8c63e7c8",
       "url": "https://raw.githubusercontent.com/Divy1211/AoE2DE_UGC_Guide/5d8cdd0e269b20c7084bfff8793c35b50a4b5d6f/docs/general/damage_calculation.md"
     },
-    "model": "flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses and defender Masonry/Architecture only; no optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack",
+    "model": "flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses, optional attacker Siege Engineers (377), building age-auto HP rules (Tech 71/102), and defender Masonry/Architecture only; no other optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack",
     "patch": "DE Update 188329 (2026-10-28)",
     "techtree": {
       "commit": "e56728e76b7d08301fba7b18d5f16bc8554c109a",
@@ -1706,5 +2084,5 @@
       "sha256": "e21b3d22d5101257a62fc6298377314852f929c12b0c997a9e986919658fd460"
     }
   },
-  "schemaVersion": 2
+  "schemaVersion": 3
 }
