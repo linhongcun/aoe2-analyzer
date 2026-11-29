@@ -227,7 +227,9 @@ def compile_rof_cmd(base, op, d):
 
 
 def merge_rof_fx(prev, nxt):
-    """Issue 1653：同单位同科技内合并多条 rof 命令（保留 6 位 v 兼容，双精度连乘精确间隔乘子 m）。"""
+    """Issue 1653：同单位同科技内合并多条 rof 命令（保留 6 位 v 兼容，双精度连乘精确间隔乘子 m）。
+    注：DE 188329 全部 reload 科技均为纯 mul 或单条 add（仅神机箭），无 mul+add 混用；若未来补丁同科技同单位混用 mul 与 add/set，需改按顺序在基间隔上逐步求值。
+    """
     prev['v'] = r6((1 + prev['v']) * (1 + nxt['v']) - 1)
     prev['m'] = prev['m'] * nxt['m']
     prev['_mm'] = prev['_mm'] and nxt['_mm']

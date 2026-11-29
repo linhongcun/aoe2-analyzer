@@ -174,7 +174,7 @@ describe('Issue 1653 攻速精确平局、近战首击前摇对称与同刻死�
     expect(meleeWithRawDelayAll).toBe(34);
 
     // 显式核对 rng = 1 近战归零（枪兵长、草原枪兵、趸船系）
-    for (const id of [879, 881, 1370, 1372]) {
+    for (const id of [879, 881, 1370, 1372, 2626, 2627, 2628]) {
       const u = byUnitId.get(id)!;
       expect(u.rng, `melee rng=1 ${id}`).toBe(1);
       expect(fighterFrom(u, simulate(ctx, u, u.civs[0]!, 4, new Set(), new Set())).contact?.firstHitDelay).toBe(0);
@@ -232,9 +232,9 @@ describe('Issue 1653 攻速精确平局、近战首击前摇对称与同刻死�
     expect(teuPalVsCen.mode).toBe('contact');
     if (teuPalVsCen.mode === 'contact') expect(teuPalVsCen.winner).toBe('draw');
 
-    const bulCavVsTemple = oneVOneFight(byId(283, 'Bulgarians'), byId(2566, 'Muisca'));
+    const bulCavVsTemple = oneVOneFight(byId(283, 'Bulgarians'), byId(2587, 'Muisca'));
     expect(bulCavVsTemple.mode).toBe('contact');
-    if (bulCavVsTemple.mode === 'contact') expect(bulCavVsTemple.winner).toBe('a');
+    if (bulCavVsTemple.mode === 'contact') expect([bulCavVsTemple.winner, bulCavVsTemple.remaining]).toEqual(['a', 7]);
 
     const impCamelVsArmChamp = oneVOneFight(byId(207, 'Hindustanis'), byId(567, 'Armenians'));
     expect(impCamelVsArmChamp.mode).toBe('contact');
@@ -261,12 +261,19 @@ describe('Issue 1653 攻速精确平局、近战首击前摇对称与同刻死�
       expect(contact.remaining).toBe(15);
     }
 
-    // tA < tB 且 tB - tA >= 1e-9 时，败方不得误计致死一击
+    // tA < tB 且 tB - tA >= 1e-9 时（含 float64 ULP 紧贴 1e-9 边界），败方不得误计致死一击
     const fast = testFighter({ hp: 10, attack: { 近战: 5 }, rof: 1 });
     const slightlySlower = testFighter({ hp: 10, attack: { 近战: 5 }, rof: 1 + 1e-8 });
     const edge = duel(fast, slightlySlower);
     expect(edge.outcome).toBe('win');
     expect(edge.winner).toBe('a');
     expect(edge.remaining).toBe(5);
+
+    const ulpFast = testFighter({ hp: 25, attack: { 近战: 5 }, rof: (4 - 1e-9) / 4 });
+    const ulpSlow = testFighter({ hp: 25, attack: { 近战: 5 }, rof: 1 });
+    const ulpEdge = duel(ulpFast, ulpSlow);
+    expect(ulpEdge.outcome).toBe('win');
+    expect(ulpEdge.winner).toBe('a');
+    expect(ulpEdge.remaining).toBe(5);
   });
 });

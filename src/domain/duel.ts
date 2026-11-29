@@ -94,7 +94,7 @@ export function duel(a: Fighter, b: Fighter): DuelResult {
   const [w, l, T] = aWins ? [a, ba, tA] : [b, ab, tB];
   const foeRof = aWins ? b.rof : a.rof;
   const hitsTaken = !l.canAttack ? 0 : foeRof > 0 ? Math.floor((T + 1e-9) / foeRof) + 1 : l.hits > 0 ? 1 : 0;
-  const remaining = Math.max(0, w.hp - Math.min(hitsTaken, l.hits) * l.expDmg);
+  const remaining = Math.max(0, w.hp - Math.min(hitsTaken, Math.max(0, l.hits - 1)) * l.expDmg);
   return { ab, ba, winner: aWins ? 'a' : 'b', outcome: 'win', remaining: Math.round(remaining * 10) / 10, duration: T };
 }
 
