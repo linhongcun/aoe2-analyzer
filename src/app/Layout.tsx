@@ -5,7 +5,7 @@ import { Loading } from '../shared/ui/widgets';
 import { WIKI } from '../shared/nav/sections';
 import { NavItem } from './nav/NavItem';
 import { ToolsMenu } from './nav/ToolsMenu';
-import FeedbackLink, { SiegeFeedbackNote } from '../shared/ui/FeedbackLink';
+import FeedbackLink from '../shared/ui/FeedbackLink';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
 import { FEEDBACK_NOTE, SiteVersionInfo, SourceUsageStatement } from '../shared/ui/SiteInfo';
 import { PAGES } from '../shared/nav/pageRegistry';
@@ -228,7 +228,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search, hash } = useLocation();
   const civMatch = matchPath({ path: civDetailPath, end: true }, pathname);
   const footerCiv = civMatch ? catalogCivByRouteEn(civs, civMatch.params.en ?? '') : undefined;
-  const siegePage = pathname === '/siege' || pathname === '/siege/';
   const { preference, select } = useTheme();
   const nav = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
@@ -445,12 +444,6 @@ export function Layout({ children }: { children: ReactNode }) {
         <ThemeMenu preference={preference} onSelect={select} />
       </header>
       <main ref={main} id="main-content">
-        {pathname !== '/' && (
-          <div className="fbbar">
-            {siegePage && <SiegeFeedbackNote />}
-            <FeedbackLink compact />
-          </div>
-        )}
         <Suspense fallback={<Loading />}>{children}</Suspense>
       </main>
       {cmdk && (
@@ -463,14 +456,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ) : (
         <footer className="editorial-footer">
           <p className="fbfoot">
-            <FeedbackLink /> <FeedbackLink kind="feature" />
-            {siegePage && (
-              <>
-                {' '}
-                <SiegeFeedbackNote />
-              </>
-            )}{' '}
-            {FEEDBACK_NOTE} <SiteVersionInfo />
+            <FeedbackLink /> <FeedbackLink kind="feature" /> {FEEDBACK_NOTE} <SiteVersionInfo />
           </p>
           <details className="footer-sources">
             <summary>资料来源与使用声明</summary>

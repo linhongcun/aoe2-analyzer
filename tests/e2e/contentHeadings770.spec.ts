@@ -7,23 +7,22 @@ import { expect, test, type Page } from '@playwright/test';
 // #771 在地图/版本补丁标题上方加了面包屑（标题下移一行），两页 top 变为 170（1280）/170（360），字号/行高/边距不变。
 // 开局时间线 .tl-title 40px/46px、margin-top 8px（360 由既有移动端设计隐藏）。
 const LIST_HEADINGS = [
-  ['/civs', '文明'],
-  ['/units', '单位'],
-  ['/techs', '科技'],
-  ['/buildings', '建筑'],
-  ['/bonuses', '文明加成'],
-  ['/dlc', 'DLC / 资料片'],
-] as const;
-const PLAIN_HEADINGS = [
-  ['/maps', '地图与开局', { 1280: 170, 360: 170 }],
-  ['/patches', '更新历史', { 1280: 170, 360: 170 }],
-  ['/about-data', '关于数据', { 1280: 138, 360: 136 }],
+  ['/civs', '文明', { 1280: 127, 360: 111 }],
+  ['/units', '单位', { 1280: 127, 360: 111 }],
+  ['/techs', '科技', { 1280: 127, 360: 111 }],
+  ['/buildings', '建筑', { 1280: 131, 360: 119 }],
+  ['/bonuses', '文明加成', { 1280: 127, 360: 111 }],
+  ['/dlc', 'DLC / 资料片', { 1280: 127, 360: 111 }],
 ] as const;
 
 const LIST_STYLE = { fontSize: '28px', lineHeight: '37.8px', marginTop: '0px', marginBottom: '0px' };
 const PLAIN_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '18.675px', marginBottom: '18.675px' };
-const TOP_1280 = { list: 151 } as const;
-const TOP_360 = { list: 151 } as const;
+const MAPS_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '3.375px', marginBottom: '6.75px' };
+const PLAIN_HEADINGS = [
+  ['/maps', '地图与开局', { 1280: 131, 360: 114 }, MAPS_STYLE],
+  ['/patches', '更新历史', { 1280: 169, 360: 130 }, PLAIN_STYLE],
+  ['/about-data', '关于数据', { 1280: 115, 360: 96 }, PLAIN_STYLE],
+] as const;
 
 const failures = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -59,28 +58,28 @@ async function singleTitle(page: Page, route: string, expected: string, style: R
   expect(box, `${route} h1 视觉应与修复前 h2 一致`).toEqual({ ...style, top, visible: true });
 }
 
-for (const [route, expected] of LIST_HEADINGS)
+for (const [route, expected, tops] of LIST_HEADINGS)
   test(`#770 @1280 列表页 ${route} 有唯一 h1 且视觉不变`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await singleTitle(page, route, expected, LIST_STYLE, TOP_1280.list);
+    await singleTitle(page, route, expected, LIST_STYLE, tops[1280]);
   });
 
-for (const [route, expected, tops] of PLAIN_HEADINGS)
+for (const [route, expected, tops, style] of PLAIN_HEADINGS)
   test(`#770 @1280 ${route} 有唯一 h1 且视觉不变`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await singleTitle(page, route, expected, PLAIN_STYLE, tops[1280]);
+    await singleTitle(page, route, expected, style, tops[1280]);
   });
 
-for (const [route, expected] of LIST_HEADINGS)
+for (const [route, expected, tops] of LIST_HEADINGS)
   test(`#770 @360 ${route} 有唯一 h1`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 900 });
-    await singleTitle(page, route, expected, LIST_STYLE, TOP_360.list);
+    await singleTitle(page, route, expected, LIST_STYLE, tops[360]);
   });
 
-for (const [route, expected, tops] of PLAIN_HEADINGS)
+for (const [route, expected, tops, style] of PLAIN_HEADINGS)
   test(`#770 @360 ${route} 有唯一 h1`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 900 });
-    await singleTitle(page, route, expected, PLAIN_STYLE, tops[360]);
+    await singleTitle(page, route, expected, style, tops[360]);
   });
 
 test('#770 @1280 开局时间线与跟练两个视图各有且仅有一个 h1', async ({ page }) => {
@@ -100,7 +99,7 @@ test('#770 @1280 开局时间线与跟练两个视图各有且仅有一个 h1', 
       visible: rect.width > 0 && rect.height > 0,
     };
   });
-  expect(box).toEqual({ fontSize: '40px', lineHeight: '46px', marginTop: '8px', top: 279, visible: true });
+  expect(box).toEqual({ fontSize: '40px', lineHeight: '46px', marginTop: '8px', top: 255, visible: true });
 
   await page.goto('./#/builds?bo=feudal-drush-18&view=practice');
   await expect(page.locator('h1')).toHaveCount(1);

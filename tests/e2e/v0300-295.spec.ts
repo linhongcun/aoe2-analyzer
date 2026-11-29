@@ -19,11 +19,15 @@ async function go(page: Page, route: string, w: number, theme: 'light' | 'dark' 
   await expect(page.locator('main')).not.toBeEmpty();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
-const targets = (page: Page): [string, Locator][] => [
-  ['顶部 .fbbar「报错/反馈」', page.locator('main .fbbar a[data-t="feedback"]').first()],
-  ['页脚「报错/反馈」', page.locator('footer a[data-t="feedback"]').first()],
-  ['页脚「功能建议」', page.locator('footer a[data-t="feature"]').first()],
-];
+const targets = (page: Page, width: number): [string, Locator][] => {
+  const list: [string, Locator][] = [];
+  if (width > 600) list.push(['顶部 .crumbs-row「报错/反馈」', page.locator('main .crumbs-row a[data-t="feedback"]').first()]);
+  list.push(
+    ['页脚「报错/反馈」', page.locator('footer a[data-t="feedback"]').first()],
+    ['页脚「功能建议」', page.locator('footer a[data-t="feature"]').first()],
+  );
+  return list;
+};
 /** 可点区域：沿经过链接中心的横线、竖线逐像素用 elementFromPoint 探测，取落在这个链接上的连续长度（允许 ::before 等不对称扩展） */
 async function hitSize(loc: Locator) {
   await loc.scrollIntoViewIfNeeded();
@@ -72,8 +76,10 @@ test.describe('#295 手机宽度热区 ≥44×44', () => {
       for (const route of ROUTES)
         test(`#${route} @${w} ${theme}：报错/反馈、功能建议的可点区域 ≥44×44`, async ({ page }) => {
           await go(page, route, w, theme);
+          await expect(page.locator('.fbbar')).toHaveCount(0);
+          await expect(page.locator('main .crumbs-row a.fbbtn')).toBeHidden();
           const bad: string[] = [];
-          for (const [name, loc] of targets(page)) {
+          for (const [name, loc] of targets(page, w)) {
             await expect(loc, name).toBeVisible();
             const z = await hitSize(loc);
             if (z.w < 44 || z.h < 44) bad.push(`${name} ${z.w}×${z.h}`);
@@ -95,16 +101,17 @@ test.describe('#295 对照：1280 不错位、无横向滚动', () => {
     test(`#${route} @1280：无横向滚动；三个入口都可见、中心点就是自己（没被盖住）；页脚两项在同一行；顶部入口仍在 main 顶部`, async ({ page }) => {
       await go(page, route, 1280);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-      for (const [name, loc] of targets(page)) {
+      const list = targets(page, 1280);
+      for (const [name, loc] of list) {
         await expect(loc, name).toBeVisible();
         expect((await hitSize(loc)).w, `${name} 中心可点`).toBeGreaterThan(0);
       }
-      const [, fb, ft] = targets(page);
-      const a = (await fb[1].boundingBox())!;
-      const b = (await ft[1].boundingBox())!;
+      const [, fb, ft] = list;
+      const a = (await fb![1].boundingBox())!;
+      const b = (await ft![1].boundingBox())!;
       expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)), '页脚两项同一行').toBeLessThanOrEqual(4);
       expect(a.x + a.width <= b.x || b.x + b.width <= a.x, '页脚两项不重叠').toBe(true);
-      const bar = (await page.locator('main .fbbar').boundingBox())!;
+      const bar = (await page.locator('main .crumbs-row').first().boundingBox())!;
       const main = (await page.locator('main').boundingBox())!;
       expect(bar.y - main.y, '顶部入口在 main 顶部').toBeLessThan(80);
     });
@@ -112,9 +119,9 @@ test.describe('#295 对照：1280 不错位、无横向滚动', () => {
     test(`@${w}：无横向滚动；页脚两项热区不重叠`, async ({ page }) => {
       await go(page, '/market', w);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-      const [, fb, ft] = targets(page);
-      const a = (await fb[1].boundingBox())!;
-      const b = (await ft[1].boundingBox())!;
+      const [fb, ft] = targets(page, w);
+      const a = (await fb![1].boundingBox())!;
+      const b = (await ft![1].boundingBox())!;
       const overlap = !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
       expect(overlap).toBe(false);
     });
@@ -123,9 +130,9 @@ test.describe('#295 对照：1280 不错位、无横向滚动', () => {
 test.describe('#295 对照：浅色/深色对比 ≥4.5，图标仍是 Lucide、没有 emoji', () => {
   for (const theme of ['light', 'dark'] as const)
     for (const w of [390, 1280])
-      test(`${theme} @${w}：三个入口文字对比 ≥4.5，图标是 svg.lucide，文字无 emoji`, async ({ page }) => {
+      test(`${theme} @${w}：可见入口文字对比 ≥4.5，图标是 svg.lucide，文字无 emoji`, async ({ page }) => {
         await go(page, '/market', w, theme);
-        for (const [name, loc] of targets(page)) {
+        for (const [name, loc] of targets(page, w)) {
           expect(await contrast(loc), name).toBeGreaterThanOrEqual(4.5);
           await expect(loc.locator('svg').first(), name).toBeAttached();
           expect(await loc.locator('svg').first().getAttribute('class'), name).toMatch(/lucide/);

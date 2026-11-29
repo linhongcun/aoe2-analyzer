@@ -22,7 +22,7 @@ import {
   type SiegeConfig,
 } from '../../domain/siege';
 import type { Trees } from '../../domain/types';
-import FeedbackLink, { SiegeFeedbackNote } from '../../shared/ui/FeedbackLink';
+import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { Loading } from '../../shared/ui/widgets';
@@ -385,7 +385,6 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
                     <p data-testid="siege-unverified-reason">{unverifiedBody(result.reason)}</p>
                     <div className="siege-gap-feedback">
                       <FeedbackLink kind="data" label="反馈数据缺口" />
-                      <SiegeFeedbackNote />
                     </div>
                   </section>
                 )

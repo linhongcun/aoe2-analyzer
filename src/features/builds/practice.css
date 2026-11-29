@@ -314,7 +314,6 @@
   }
   body:has(.bo-practice) .topbar,
   body:has(.bo-practice) .editorial-footer,
-  body:has(.bo-practice) .fbbar,
   .bo-practice .bp-screen-only {
     display: none !important;
   }

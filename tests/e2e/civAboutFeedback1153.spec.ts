@@ -10,7 +10,8 @@ test('默认收起在工具与原分享之后，工具和顶部反馈保持可�
   const toggle = page.getByRole('button', { name: '关于与反馈 展开' });
   await expect(toggle).toHaveCount(1);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('main .fbbar a[data-t="feedback"]')).toBeVisible();
+  await expect(page.locator('main .crumbs-row a[data-t="feedback"]')).toBeVisible();
+  await expect(page.locator('.civ-about-bar a[data-t="feedback"]')).toBeVisible();
   await expect(page.locator('footer.editorial-footer')).toHaveCount(0);
   await expect(page.locator('#detail .civ-background-credit')).toHaveCount(0);
   await expect(page.locator('.civ-about-content')).toBeHidden();
@@ -116,13 +117,14 @@ test('反馈原预填及跨文明/离开后的折叠生命周期', async ({ page
   await page.goto('./#/civ/Wei?ref=1153');
   await page.getByRole('button', { name: '关于与反馈 展开' }).click();
   const panel = page.locator('.civ-about-feedback');
+  const content = panel.locator('.civ-about-content');
   for (const [kind, name] of [
     ['data', '报错/反馈'],
     ['feature', '功能建议'],
   ] as const) {
     const source = page.url();
     const popupPromise = page.waitForEvent('popup');
-    await panel.getByRole('link', { name, exact: true }).click();
+    await content.getByRole('link', { name, exact: true }).click();
     const popup = await popupPromise;
     await popup.waitForLoadState();
     const url = new URL(popup.url());
@@ -139,7 +141,7 @@ test('反馈原预填及跨文明/离开后的折叠生命周期', async ({ page
   await expect(page.getByRole('button', { name: '关于与反馈 展开' })).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('button', { name: '关于与反馈 展开' }).click();
   await expect(panel.getByRole('link', { name: '背景插画 · AoE2 Companion' })).toHaveAttribute('href', /\/history_chinese\.png$/);
-  const body = new URL((await panel.locator('[data-t="feedback"]').getAttribute('href'))!).searchParams.get('body');
+  const body = new URL((await content.locator('[data-t="feedback"]').getAttribute('href'))!).searchParams.get('body');
   expect(body).toContain('文明 / Chinese');
   await page.evaluate(() => {
     window.location.hash = '/market';

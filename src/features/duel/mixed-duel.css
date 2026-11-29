@@ -28,6 +28,12 @@
 .mix-dialog button {
   min-width: 44px;
 }
+:where(.mixed-duel, .mix-dialog) button:where(:not(.cp-trigger, .cp-x, .mix-swap, .mix-error-link)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
 .mixed-duel h2,
 .mixed-duel h3,
 .mixed-duel p {

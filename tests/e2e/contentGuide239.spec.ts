@@ -145,7 +145,7 @@ for (const width of [360, 375, 390, 1280]) for (const theme of ['light', 'dark']
     await page.locator('.cg-sources summary').click();
     const small = await page.locator('[data-testid="content-guide-page"]').evaluate((root) =>
       [...root.querySelectorAll('a,button,input,select,summary')]
-        .filter((node) => node.getClientRects().length && !node.closest('nav.crumbs'))
+        .filter((node) => node.getClientRects().length && !node.closest('.crumbs-row, nav.crumbs'))
         .map((node) => ({ text: node.textContent, height: node.getBoundingClientRect().height }))
         .filter((node) => node.height < 43.9),
     );

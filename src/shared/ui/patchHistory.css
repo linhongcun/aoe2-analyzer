@@ -84,10 +84,13 @@
   width: 100%;
   min-height: 44px;
   color: var(--color-text);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: var(--space-2);
+}
+.history-filters select {
+  padding-right: 36px;
 }
 .history-status {
   margin-top: var(--space-2);

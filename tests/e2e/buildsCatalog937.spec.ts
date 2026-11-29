@@ -34,7 +34,7 @@ test('#937 目录比较开局，时间动态，不展开步骤', async ({ page }
   ] as const) {
     await expect(page.getByRole('link', { name: label, exact: true })).toHaveAttribute('href', href);
   }
-  await expect(page.locator('#builds a[data-t="feedback"]')).toBeVisible();
+  await expect(page.locator('#builds a.fblink[data-t="feedback"]')).toBeVisible();
   await expect(page.locator('[data-t="bo-time"]')).toHaveCount(orders.length);
   const catalog = await page.locator('#builds').innerText();
   expect(catalog).not.toMatch(/推荐文明|难度|风格|beginner|intermediate|advanced/);

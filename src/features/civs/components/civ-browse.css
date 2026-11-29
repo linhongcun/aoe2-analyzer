@@ -395,7 +395,7 @@
 #list .civ-field input[type='search'] {
   width: 100%;
   min-height: 44px;
-  background: var(--color-surface);
+  background-color: var(--color-surface);
 }
 
 #list .civ-help {

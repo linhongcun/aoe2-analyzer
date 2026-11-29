@@ -9,6 +9,7 @@ import { HideLowSample, LadderFilters } from './LadderFilters';
 import { LadderTeam } from './LadderTeam';
 import { LadderViewSwitch, type LadderViewId } from './LadderViewSwitch';
 import { Icon } from '../../shared/ui/Icon';
+import { BreadcrumbsRow } from '../../shared/ui/layout';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import './ladder.css';
 
@@ -94,15 +95,17 @@ export default function Ladder() {
 
   return (
     <section className="pane ladder-page" data-testid="ladder-page" data-patch-mismatch={aligned ? undefined : 'true'}>
-      <nav className="crumbs" aria-label="面包屑">
-        <Link to="/">
-          <Icon name="home" /> 首页
-        </Link>
-        <Icon name="chevron-right" />
-        <span>资料</span>
-        <Icon name="chevron-right" />
-        <span>天梯数据</span>
-      </nav>
+      <BreadcrumbsRow>
+        <nav className="crumbs" aria-label="面包屑">
+          <Link to="/">
+            <Icon name="home" /> 首页
+          </Link>
+          <Icon name="chevron-right" />
+          <span>资料</span>
+          <Icon name="chevron-right" />
+          <span>天梯数据</span>
+        </nav>
+      </BreadcrumbsRow>
       <div className="ladder-head">
         <div>
           <h1>

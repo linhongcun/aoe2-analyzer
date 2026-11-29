@@ -1,8 +1,8 @@
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCore } from '../../data/hooks';
 import { Icon } from './Icon';
-import { feedbackUrl, siegeFeedbackText } from '../utils/feedback';
+import { feedbackUrl } from '../utils/feedback';
 
 type Kind = 'bug' | 'data' | 'feature';
 
@@ -24,24 +24,6 @@ function useSiegeUnitName(): string | undefined {
 function SiegeFeedbackLink({ compact, kind, label }: { compact?: boolean; kind: Kind; label?: ReactNode }) {
   const unitName = useSiegeUnitName();
   return <FeedbackAnchor compact={compact} kind={kind} label={label} unitName={unitName} />;
-}
-
-/**
- * issue 581 旁注：离开本站前写出与 issue 555 预填相同的「名 / ID」。
- * 只包住名称和编号；「将附带：」在节点外。没有可附带上下文时不渲染。
- */
-export function SiegeFeedbackNote() {
-  const { pathname, search } = useLocation();
-  const unitName = useSiegeUnitName();
-  const label = siegeFeedbackText({ pathname, search, href: '', ua: '', unitName });
-  if (!label) return null;
-  const id = new URLSearchParams(search).get('unit') ?? '';
-  const suffix = ` / ${id}`;
-  const name = id && label.endsWith(suffix) ? label.slice(0, -suffix.length) : '';
-  // 不用 JSX 换行，避免空白文本节点插进「将附带：」和「名 / ID」之间。
-  const value = name ? [name, ' / ', createElement('span', { className: 'num' }, id)] : label;
-  const context = createElement('span', { className: 'nw', 'data-testid': 'siege-feedback-context' }, value);
-  return createElement('span', { className: 'fbctx' }, '将附带：', context);
 }
 
 function FeedbackAnchor({ compact, kind, label, unitName }: { compact?: boolean; kind: Kind; label?: ReactNode; unitName?: string }) {

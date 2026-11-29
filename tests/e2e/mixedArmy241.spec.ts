@@ -292,7 +292,7 @@ for (const width of [360, 375, 390, 1280])
         .evaluateAll((nodes) =>
           nodes
             .filter((node) => {
-              if (node.closest('.tool-head-actions, nav.crumbs')) return false;
+              if (node.closest('.tool-head-actions, .crumbs-row, nav.crumbs')) return false;
               const rect = node.getBoundingClientRect();
               return rect.width > 0 && rect.height > 0 && (rect.width < 44 || rect.height < 44);
             })

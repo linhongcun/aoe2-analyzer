@@ -29,6 +29,7 @@
   --color-grip: #c7c7cc; /* 手机抽屉拖动条，装饰（#95） */
   --color-link: #0066cc; /* 链接 5.57:1 */
   --color-chevron: #aeaeb2; /* 行尾装饰箭头（不承载信息） */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23636366' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --color-good: #1f7a35; /* 增益 +n 5.39:1 */
   --color-bad: #c4281c; /* 卡点 / 减益 5.73:1 */
   --color-bad-soft: #fdeeec; /* 卡点行底色 */
@@ -154,6 +155,7 @@
   --color-grip: #636366;
   --color-link: #4da3ff;
   --color-chevron: #636366;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --color-good: #4cd964;
   --color-bad: #ff6961;
   --color-bad-soft: #452323;

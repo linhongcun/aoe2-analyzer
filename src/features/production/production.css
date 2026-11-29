@@ -66,7 +66,7 @@
 }
 .production-page select[aria-invalid='true'] {
   border-color: var(--color-bad);
-  background: var(--color-bad-soft);
+  background-color: var(--color-bad-soft);
 }
 .production-field-error {
   display: flex;

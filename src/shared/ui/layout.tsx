@@ -4,29 +4,41 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { sectionOf } from '../nav/sections';
 import { Icon } from './Icon';
 import { CopyPageLink } from './DetailBlocks';
+import FeedbackLink from './FeedbackLink';
 import '../styles/editorial-details.css';
+
+export function BreadcrumbsRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="crumbs-row">
+      {children}
+      <FeedbackLink compact />
+    </div>
+  );
+}
 
 export function Breadcrumbs({ current }: { current?: string }) {
   const { pathname } = useLocation();
   const s = sectionOf(pathname);
   return (
-    <nav className="crumbs" aria-label="面包屑">
-      <Link to="/">
-        <Icon name="home" /> 首页
-      </Link>
-      {s && (
-        <>
-          <Icon name="chevron-right" />
-          {current ? <Link to={s.path}>{s.label}</Link> : <span>{s.label}</span>}
-        </>
-      )}
-      {current && (
-        <>
-          <Icon name="chevron-right" />
-          <span>{current}</span>
-        </>
-      )}
-    </nav>
+    <BreadcrumbsRow>
+      <nav className="crumbs" aria-label="面包屑">
+        <Link to="/">
+          <Icon name="home" /> 首页
+        </Link>
+        {s && (
+          <>
+            <Icon name="chevron-right" />
+            {current ? <Link to={s.path}>{s.label}</Link> : <span>{s.label}</span>}
+          </>
+        )}
+        {current && (
+          <>
+            <Icon name="chevron-right" />
+            <span>{current}</span>
+          </>
+        )}
+      </nav>
+    </BreadcrumbsRow>
   );
 }
 

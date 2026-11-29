@@ -155,10 +155,14 @@ test.describe('issue 1285 civ detail and compare polish', () => {
     expect(endFade.widthAfter).toBe(endFade.widthBefore);
     await expect(nav).not.toHaveClass(/has-right-fade/);
 
-    const fbBox = await page.locator('.fbbtn').boundingBox();
-    const crumbBox = await page.locator('.civ-read nav.crumbs a').first().boundingBox();
-    expect(fbBox && crumbBox).toBeTruthy();
-    expect(crumbBox!.y - (fbBox!.y + fbBox!.height)).toBeGreaterThanOrEqual(8);
+    await expect(page.locator('.fbbar')).toHaveCount(0);
+    await expect(page.locator('.crumbs-row a.fbbtn')).toBeHidden();
+    await expect(page.locator('.civ-read nav.crumbs a').first()).toBeVisible();
+    const directFb = page.locator('.civ-about-bar a[data-t="feedback"]');
+    await expect(directFb).toBeVisible();
+    const directFbBox = (await directFb.boundingBox())!;
+    expect(directFbBox.width).toBeGreaterThanOrEqual(44);
+    expect(directFbBox.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 

@@ -101,7 +101,11 @@
   min-height: 48px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
+}
+#units #urole,
+#units #udlc {
+  padding-right: 36px;
 }
 #units .cp-trigger {
   justify-content: space-between;
@@ -126,7 +130,7 @@
 #units #udlc.is-on,
 #units .catalog-filter-toggle.is-on,
 #units .unit-chips button.on {
-  background: var(--color-accent-soft);
+  background-color: var(--color-accent-soft);
   border-color: transparent;
   color: var(--color-accent);
   font-weight: 700;
@@ -514,7 +518,8 @@
     padding: 0 var(--space-3);
   }
   #units #urole {
-    padding-right: var(--space-1);
+    padding-right: 32px;
+    background-position: right 10px center;
   }
   #units .catalog-filter-toggle {
     grid-column: auto;
