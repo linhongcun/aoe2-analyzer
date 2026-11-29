@@ -150,7 +150,7 @@ describe('#1294 同源战斗过程回放轨迹与不变量', () => {
     expect(partialFrame).toBeDefined();
   });
 
-  it('日本精锐武士 vs 西班牙游侠 1v1 同源实算：游侠胜、剩 92/180、用时约 10.56s', async () => {
+  it('日本精锐武士 vs 西班牙游侠 1v1 同源实算：游侠胜、剩 103/180、用时约 9.89s', async () => {
     const { side } = await loadHelper();
     const jp = side('560.Japanese.4.f.');
     const es = side('569.Spanish.4.f.');
@@ -159,8 +159,8 @@ describe('#1294 同源战斗过程回放轨迹与不变量', () => {
     if (res.mode !== 'contact') return;
     expect(res.status).toBe('win');
     expect(res.winner).toBe('b');
-    expect(res.remaining).toBe(92);
-    expect(res.duration).toBeCloseTo(10.5585, 2);
+    expect(res.remaining).toBe(103);
+    expect(res.duration).toBeCloseTo(9.8868, 2);
   });
 
   it('groupFight 第 5 参同时兼容 number 与 GroupFightOptions，且回传 replay', async () => {
@@ -422,7 +422,7 @@ describe('#1294 同源战斗过程回放轨迹与不变量', () => {
       checkFixedPeak(mMix, '活跃输出');
     }
 
-    // 65 不列颠劲弩 vs 65 精锐印加枪兵长：多时刻（含 9.58s / 10.30s / 56.83s）均恒为 峰值 65 vs 24
+    // 65 不列颠劲弩 vs 65 精锐印加枪兵长：多时刻（含 9.58s / 10.30s / 56.83s）均恒为 峰值 65 vs 21
     const kam = side('881.Incas.4.f.');
     const gArbKam = groupFight(arb.F, 65, kam.F, 65, { recordReplay: true });
     expect(gArbKam.status).not.toBe('error');
@@ -432,7 +432,7 @@ describe('#1294 同源战斗过程回放轨迹与不变量', () => {
         { uid: arb.u.id, fighter: arb.F, count: 65, civZh: '不列颠' },
         { uid: kam.u.id, fighter: kam.F, count: 65, civZh: '印加' },
       );
-      expect([mArbKam.aPeakActive, mArbKam.bPeakActive]).toEqual([65, 24]);
+      expect([mArbKam.aPeakActive, mArbKam.bPeakActive]).toEqual([65, 21]);
       checkFixedPeak(mArbKam, '活跃输出', [9.58, 10.3, 56.83]);
       checkFixedPeak(mArbKam, '活跃输出');
     }

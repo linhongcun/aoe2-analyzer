@@ -177,9 +177,9 @@ const SINGLE_CASES: readonly KiteCase[] = [
   ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对 50 个法兰克长戟兵（30/30 满血零损，后撤 11.1 格）', true, 'a', 30, 30, 11.1, false],
   ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对 42 个日本冠军剑士（剩 28/30，后撤 22.2 格）', true, 'a', 28, 30, 22.2, false],
   ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 站桩对西班牙游侠 22 名（剩 12/30）', false, 'a', 12, 30, null, null],
-  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对西班牙游侠 22 名（剩 20/30，40.0 格触顶）', true, 'a', 20, 30, 40.0, true],
-  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 站桩对条顿游侠 22 名（剩 13/30）', false, 'a', 13, 30, null, null],
-  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对条顿游侠 22 名（剩 24/30，后撤 38.9 格）', true, 'a', 24, 30, 38.9, false],
+  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对西班牙游侠 22 名（剩 20/30，40.0 格触顶）', true, 'a', 16, 30, 40.0, true],
+  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 站桩对条顿游侠 22 名（剩 13/30）', false, 'a', 12, 30, null, null],
+  ['Magyars', 'magyars-huszar-hca', '预算 3000 · 30 个重装骑射手 拉扯对条顿游侠 22 名（剩 24/30，后撤 38.9 格）', true, 'a', 17, 30, 40.0, true],
   ['Koreans', 'koreans-war-wagon-halberdier', '预算 3000 · 18 辆精锐高丽战车 站桩对 50 个法兰克长戟兵（长戟剩 16/50）', false, 'b', 16, 50, null, null],
   ['Koreans', 'koreans-war-wagon-halberdier', '预算 3000 · 18 辆精锐高丽战车 拉扯对 50 个法兰克长戟兵（剩 9/18，后撤 38.1 格）', true, 'a', 9, 18, 38.1, false],
   ['Muisca', 'muisca-temple-guard-slinger', '预算 3000 · 40 个穆伊斯卡投石手 站桩对 42 个日本冠军剑士（冠军剩 11/42）', false, 'b', 11, 42, null, null],
@@ -312,7 +312,7 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
     const currentDataVer = mixedDataVersion(dataSources);
     for (const [label, kiteExpected, winnerExpected, aRowsExpected] of [
       ['混编站桩 · 8 个轻型骑兵 与 20 个重装骑马弩兵 对 50 个法兰克长戟兵（长戟剩 2/50）', false, 'b', [0, 0]],
-      ['混编拉扯 · 8 个轻型骑兵 与 20 个重装骑马弩兵 对 50 个法兰克长戟兵（剩 5/20，26.9 秒接管、后撤 28.4 格）', true, 'a', [0, 5]],
+      ['混编拉扯 · 8 个轻型骑兵 与 20 个重装骑马弩兵 对 50 个法兰克长戟兵（剩 5/20，26.9 秒接管、后撤 28.4 格）', true, 'a', [0, 6]],
     ] as const) {
       const link = hmcLinks.find((item) => item.label === label);
       expect(link, label).toBeDefined();
@@ -336,7 +336,7 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
       ).toEqual([...aRowsExpected]);
       if (kiteExpected) {
         expect(Number(fight.contact.kite!.a.activatedAt!.toFixed(1))).toBe(26.9);
-        expect(Number(fight.contact.kite!.a.retreated.toFixed(1))).toBe(28.4);
+        expect(Number(fight.contact.kite!.a.retreated.toFixed(1))).toBe(24.3);
       }
     }
 

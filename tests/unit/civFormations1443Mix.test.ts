@@ -49,7 +49,7 @@ const MIX_CASES: readonly MixCase[] = [
 
   // Ethiopians (10)
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '纯无城 33 名长戟兵 与 28 名劲弩手 对不列颠', 'a', [0, 28], [0, 0], true],
-  ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '纯无城 33 名长戟兵 与 28 名劲弩手 对法兰克', 'a', [19, 28], [0, 0], true],
+  ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '纯无城 33 名长戟兵 与 28 名劲弩手 对法兰克', 'a', [18, 28], [0, 0], true],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '纯无城 33 名长戟兵 与 28 名劲弩手 对马扎尔', 'b', [0, 0], [7, 28], true],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '17 名龙脉重装骆驼兵 与 29 名劲弩手 对不列颠', 'a', [1, 29], [0, 0], false],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '17 名龙脉重装骆驼兵 与 29 名劲弩手 对法兰克', 'a', [9, 29], [0, 0], false],
@@ -70,7 +70,7 @@ const MIX_CASES: readonly MixCase[] = [
   ['Romans', 'romans-halberdier-heavy-scorpion', '28 名罗马军 与 18 台折价重型弩炮 对法兰克', 'a', [17, 18], [0, 0], false],
   ['Romans', 'romans-halberdier-heavy-scorpion', '28 名罗马军 与 18 台折价重型弩炮 对马扎尔', 'b', [0, 0], [3, 28], false],
   ['Romans', 'romans-legionary-centurion-push', '纯无城 28 名罗马军 与 34 名精锐掷矛手 对不列颠', 'a', [2, 34], [0, 0], true],
-  ['Romans', 'romans-legionary-centurion-push', '纯无城 28 名罗马军 与 34 名精锐掷矛手 对法兰克', 'a', [5, 34], [0, 0], true],
+  ['Romans', 'romans-legionary-centurion-push', '纯无城 28 名罗马军 与 34 名精锐掷矛手 对法兰克', 'a', [4, 34], [0, 0], true],
   ['Romans', 'romans-legionary-centurion-push', '28 名罗马军 与 12 名精锐百夫长 对不列颠', 'b', [0, 0], [6, 28], false],
   ['Romans', 'romans-legionary-centurion-push', '28 名罗马军 与 12 名精锐百夫长 对法兰克', 'b', [0, 0], [0, 8], false],
 
@@ -84,7 +84,7 @@ const MIX_CASES: readonly MixCase[] = [
   ['Slavs', 'slavs-druzhina-infantry-hussar-siege', '28 名皇家卫队冠军剑士 与 16 台折价重型弩炮（显式含 513）对不列颠', 'a', [0, 8], [0, 0], false],
   ['Slavs', 'slavs-druzhina-infantry-hussar-siege', '28 名皇家卫队冠军剑士 与 16 台折价重型弩炮（显式含 513）对法兰克', 'a', [8, 16], [0, 0], false],
   ['Slavs', 'slavs-druzhina-infantry-hussar-siege', '28 名皇家卫队冠军剑士 与 16 台折价重型弩炮（显式含 513）对马扎尔', 'b', [0, 0], [8, 28], false],
-  ['Slavs', 'slavs-druzhina-infantry-hussar-siege', '33 名皇家卫队长戟兵 与 16 台折价重型弩炮（显式含 513）对法兰克', 'a', [10, 16], [0, 0], false],
+  ['Slavs', 'slavs-druzhina-infantry-hussar-siege', '33 名皇家卫队长戟兵 与 16 台折价重型弩炮（显式含 513）对法兰克', 'a', [9, 16], [0, 0], false],
 ];
 
 describe('Issue 1443 步兵与攻城阵地五国真混编（m=mix）领域回归与罗马 minr=2 双胜负翻转', () => {

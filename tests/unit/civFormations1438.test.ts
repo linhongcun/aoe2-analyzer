@@ -27,12 +27,12 @@ type BudgetCase = readonly [string, string, string, KiteExpect, 'a' | 'b', numbe
 const TUPI_EXPLICIT: readonly ExplicitCase[] = [
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个不列颠劲弩手（胜，剩 61/120）', 120, 60, null, 'a', 61, 120],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个日本劲弩手（胜，剩 81/120）', 120, 60, null, 'a', 81, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个西班牙翼骑兵（胜，剩 81/120）', 120, 60, null, 'a', 81, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个土耳其翼骑兵（胜，剩 9/120）', 120, 60, null, 'a', 9, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 拉扯对 60 个土耳其翼骑兵（胜，剩 25/120）', 120, 60, [7.9, false], 'a', 25, 120],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个西班牙翼骑兵（胜，剩 81/120）', 120, 60, null, 'a', 80, 120],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个土耳其翼骑兵（胜，剩 9/120）', 120, 60, null, 'a', 7, 120],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 拉扯对 60 个土耳其翼骑兵（胜，剩 25/120）', 120, 60, [7.9, false], 'a', 24, 120],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个日本冠军剑士（胜，剩 18/120）', 120, 60, null, 'a', 18, 120],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 个法兰克长戟兵（胜，剩 118/120）', 120, 60, null, 'a', 118, 120],
-  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对法兰克游侠 60 名（负，游侠剩 44/60）', 120, 60, null, 'b', 44, 60],
+  ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对法兰克游侠 60 名（负，游侠剩 44/60）', 120, 60, null, 'b', 45, 60],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 拉扯对法兰克游侠 60 名（负，游侠剩 42/60）', 120, 60, [10.1, false], 'b', 42, 60],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 名精锐掷矛手（负，掷矛剩 26/60）', 120, 60, null, 'b', 26, 60],
   ['Tupi', 'tupi-blackwood-halberdier', '同人口 60 · 120 只精锐黑檀木步弓手 站桩对 60 名日本重装骑射手（负，骑射剩 48/60）', 120, 60, null, 'b', 48, 60],
@@ -52,14 +52,14 @@ const CAVALRY_ARCHER_EXPLICIT: readonly ExplicitCase[] = [
 
 const JAPANESE_BUDGET: readonly BudgetCase[] = [
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名日本重装骑射手 站桩对法兰克游侠 22 名（负，游侠剩 2/22）', null, 'b', 2, 22],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 站桩对法兰克游侠 22 名（胜，剩 3/30）', null, 'a', 3, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 17/30）', [36.8, false], 'a', 17, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 站桩对法兰克游侠 22 名（胜，剩 10/37）', null, 'a', 10, 37],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 22/37）', [40.0, true], 'a', 22, 37],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 站桩对法兰克游侠 22 名（胜，剩 3/30）', null, 'a', 2, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名蒙古重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 17/30）', [40.0, true], 'a', 10, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 站桩对法兰克游侠 22 名（胜，剩 10/37）', null, 'a', 9, 37],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 37 名匈奴重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 22/37）', [40.0, true], 'a', 15, 37],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名马扎尔重装骑射手 站桩对法兰克游侠 22 名（胜，剩 10/30）', null, 'a', 10, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名马扎尔重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 19/30）', [40.0, true], 'a', 19, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名马扎尔重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 19/30）', [40.0, true], 'a', 14, 30],
   ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名土耳其重装骑射手 站桩对法兰克游侠 22 名（胜，剩 6/30）', null, 'a', 6, 30],
-  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名土耳其重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 15/30）', [40.0, true], 'a', 15, 30],
+  ['Japanese', 'japanese-halberdier-hca-trebuchet', '预算 3000 · 30 名土耳其重装骑射手 拉扯对法兰克游侠 22 名（胜，剩 15/30）', [40.0, true], 'a', 10, 30],
 ];
 
 const LATE_CAVALRY_BUDGET: readonly BudgetCase[] = [
@@ -166,8 +166,8 @@ describe('#1438 六国策略反馈同步专项回归', () => {
     const ctx = makeSimContext(core.techs, trees);
 
     for (const [label, staticDur, contactDur, postMeleeDur, dmg, hits] of [
-      ['1v1 · 西班牙翼骑兵 对日本劲弩手（击杀用时 7.6 秒）', 7.6, 13.33, 8.1, 8, 5],
-      ['1v1 · 西班牙翼骑兵 对穆伊斯卡劲弩手（击杀用时 11.4 秒）', 11.4, 17.11, 11.9, 6, 7],
+      ['1v1 · 西班牙翼骑兵 对日本劲弩手（击杀用时 7.6 秒）', 7.6, 12.83, 7.6, 8, 5],
+      ['1v1 · 西班牙翼骑兵 对穆伊斯卡劲弩手（击杀用时 11.4 秒）', 11.4, 16.61, 11.4, 6, 7],
     ] as const) {
       const params = paramsOf(linkFor('Muisca', 'muisca-arbalester-temple-champi', label).href);
       expect(decodeDuelParams(params).mode, label).toBe('1');

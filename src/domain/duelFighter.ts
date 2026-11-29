@@ -103,7 +103,7 @@ export function fighterFrom(u: Unit, S: StatSet): Fighter {
       radiusY: u.collisionRadiusY,
       speed: S.spd,
       minRange: S.minr,
-      firstHitDelay: u.attackDelaySeconds ?? 0,
+      firstHitDelay: u.rng > 1 ? (u.attackDelaySeconds ?? 0) : 0,
       repeatableAttack: canAttack,
     },
   };

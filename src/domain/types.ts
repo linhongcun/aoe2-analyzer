@@ -235,7 +235,7 @@ export type Effect =
   | { s: Exclude<NumStat, 'rof'>; op?: 'add' | 'mul' | 'set'; v: number }
   | { s: 'ca'; op?: 'add' | 'mul' | 'set'; v: number }
   | { s: 'bdr'; op?: 'add' | 'mul' | 'set'; v: number }
-  | { s: 'rof'; v: number }
+  | { s: 'rof'; v: number; m?: number }
   | { s: 'bonus'; vs: string; v: number; op?: 'add' | 'mul' }
   | { s: 'armc'; vs: string; v: number; op?: 'add' | 'mul' };
 export type UnitPred = (u: Unit) => boolean;

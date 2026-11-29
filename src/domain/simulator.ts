@@ -81,7 +81,7 @@ export function applyEffects(S: StatSet, list: readonly Effect[]): void {
     } else if (e.s === 'armc') {
       const cur = S.armc[e.vs] ?? 0;
       S.armc[e.vs] = e.op === 'mul' ? cur * e.v : cur + e.v;
-    } else if (e.s === 'rof') S.rofx *= 1 + e.v;
+    } else if (e.s === 'rof') S.rofx *= e.m !== undefined ? 1 / e.m : 1 + e.v;
     else S[e.s] = applyEffectValue(S[e.s], e.op, e.v);
   }
 }

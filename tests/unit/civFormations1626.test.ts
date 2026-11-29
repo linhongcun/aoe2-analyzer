@@ -244,7 +244,7 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
     const duel = groupFight(cav.F, 22, frkHalb.F, 50);
     expect(duel.status).toBe('win');
     if (duel.status === 'win') {
-      expect([duel.winner, duel.bAlive, Number(duel.hpLeft.toFixed(1))]).toEqual(['b', 2, 94]);
+      expect([duel.winner, duel.bAlive, Number(duel.hpLeft.toFixed(1))]).toEqual(['b', 2, 81]);
     }
 
     const serj = full(1659, 'Sicilians');
@@ -275,7 +275,7 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
     const f3 = contactFight(serjLcab, britArmy);
     const f4 = contactFight(serjLcab, frankArmy);
     expect([f1.status, f1.status === 'win' ? f1.winner : null, f1.status === 'win' ? f1.a.rows.map((r) => r.alive) : []]).toEqual(['win', 'a', [4, 26]]);
-    expect([f2.status, f2.status === 'win' ? f2.winner : null, f2.status === 'win' ? f2.a.rows.map((r) => r.alive) : []]).toEqual(['win', 'a', [1, 26]]);
+    expect([f2.status, f2.status === 'win' ? f2.winner : null, f2.status === 'win' ? f2.a.rows.map((r) => r.alive) : []]).toEqual(['win', 'a', [0, 26]]);
     expect([f3.status, f3.status === 'win' ? f3.winner : null, f3.status === 'win' ? f3.b.rows.map((r) => r.alive) : []]).toEqual(['win', 'b', [10, 28]]);
     expect([f4.status, f4.status === 'win' ? f4.winner : null, f4.status === 'win' ? f4.b.rows.map((r) => r.alive) : []]).toEqual(['win', 'b', [0, 14]]);
 

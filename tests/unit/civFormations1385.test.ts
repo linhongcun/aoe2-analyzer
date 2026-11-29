@@ -56,9 +56,9 @@ const DUEL_CASES: readonly DuelCase[] = [
     18.2,
     false,
   ],
-  ['Jurchens', 'jurchens-steppe-siege-field', '预算 3000 · 27 名精锐草原枪兵 对法兰克游侠 22 名（剩 4/27）', false, 'a', 4, 27, null, null],
+  ['Jurchens', 'jurchens-steppe-siege-field', '预算 3000 · 27 名精锐草原枪兵 对法兰克游侠 22 名（剩 4/27）', false, 'a', 5, 27, null, null],
   ['Jurchens', 'jurchens-steppe-siege-field', '预算 3000 · 27 名精锐草原枪兵 对 42 个日本冠军剑士（剩 4/27）', false, 'a', 4, 27, null, null],
-  ['Jurchens', 'jurchens-steppe-siege-field', '预算 3000 · 27 名精锐草原枪兵 对 42 个不列颠劲弩手（剩 12/27）', false, 'a', 12, 27, null, null],
+  ['Jurchens', 'jurchens-steppe-siege-field', '预算 3000 · 27 名精锐草原枪兵 对 42 个不列颠劲弩手（剩 12/27）', false, 'a', 13, 27, null, null],
   [
     'Jurchens',
     'jurchens-steppe-siege-field',

@@ -27,7 +27,7 @@ const MIX_CASES: readonly MixCase[] = [
     'muisca-arbalester-temple-champi',
     '混编 · 精锐神庙护卫 20 名与 32 名劲弩手 对法兰克游侠 18 名与 25 名长戟兵（胜，剩神庙护卫 14、劲弩 32）',
     'a',
-    [14, 32],
+    [13, 32],
     [0, 0],
   ],
   [
@@ -59,7 +59,7 @@ const MIX_CASES: readonly MixCase[] = [
     'muisca-arbalester-skirmisher',
     '混编 · 零城堡无草药学 32 名劲弩手 与 35 名精锐掷矛手 对法兰克游侠 18 名与 25 名长戟兵（胜，剩劲弩 4、掷矛 35）',
     'a',
-    [4, 35],
+    [3, 35],
     [0, 0],
   ],
   [
@@ -102,7 +102,7 @@ const MIX_CASES: readonly MixCase[] = [
     'spanish-hmc-hussar',
     '混编 · 28 名翼骑兵 与 22 名重装骑马弩兵 对法兰克游侠 18 名与 25 名长戟兵（胜，剩翼骑 5、骑马弩 22）',
     'a',
-    [5, 22],
+    [6, 22],
     [0, 0],
   ],
   [
@@ -120,7 +120,7 @@ const MIX_CASES: readonly MixCase[] = [
     'japanese-halberdier-hca-trebuchet',
     '混编 · 25 名长戟兵 与 15 名重装骑射手 对法兰克游侠 14 名与 20 名长戟兵（胜，剩长戟 12、骑射 15）',
     'a',
-    [12, 15],
+    [11, 15],
     [0, 0],
   ],
   [
@@ -128,7 +128,7 @@ const MIX_CASES: readonly MixCase[] = [
     'japanese-halberdier-hca-trebuchet',
     '混编 · 25 名长戟兵 与 15 名重装骑射手 对法兰克游侠 14 名与 18 名精锐掷矛手（胜，剩长戟 1、骑射 15）',
     'a',
-    [1, 15],
+    [0, 14],
     [0, 0],
   ],
   [

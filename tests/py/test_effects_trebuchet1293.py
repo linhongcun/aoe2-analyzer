@@ -10,8 +10,11 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from effects_build import (  # noqa: E402
     UNIT_FORM_ALIASES,
     cmd_dedup_key,
+    compile_rof_cmd,
     filter_aliased_cmds,
+    finalize_rof_fx,
     main_atk,
+    merge_rof_fx,
     resolve_unit_alias,
 )
 
@@ -194,7 +197,7 @@ class EffectsTrebuchet1293(unittest.TestCase):
 
         kataparuto = fx['techs']['Kataparuto']
         self.assertEqual(kataparuto['id'], 59)
-        self.assertEqual(kataparuto['rules'], [{'t': [331, 1923, 1942], 'fx': [{'s': 'rof', 'v': 0.333333}]}])
+        self.assertEqual(kataparuto['rules'], [{'t': [331, 1923, 1942], 'fx': [{'s': 'rof', 'v': 0.333333, 'm': 0.75}]}])
         self.assertEqual(kataparuto['eco'], [{'a': 13, 'op': 'mul', 'v': 4, 't': [331], 'cls': None, 'unit': 331}])
 
         for unrelated in ('Torsion Engines', 'Drill'):
@@ -210,6 +213,71 @@ class EffectsTrebuchet1293(unittest.TestCase):
         self.assertEqual(tt1['idx'], 0)
         self.assertEqual(tt1['linked'], 'manual')
         self.assertEqual(tt1['eco'], [{'res': 4, 'name': '人口上限', 'op': 'add', 'v': 2000}])
+
+
+class EffectsRofMultiplier1653(unittest.TestCase):
+    def test_rof_helper_normalizes_float32_mul_and_preserves_non_mul_precision(self):
+        # Single mul with float32 noise
+        f_085 = finalize_rof_fx(compile_rof_cmd(2.0, 'mul', 0.8500000238418579))
+        self.assertEqual(f_085, {'s': 'rof', 'v': 0.176471, 'm': 0.85})
+        f_080 = finalize_rof_fx(compile_rof_cmd(2.0, 'mul', 0.800000011920929))
+        self.assertEqual(f_080, {'s': 'rof', 'v': 0.25, 'm': 0.8})
+        f_075 = finalize_rof_fx(compile_rof_cmd(2.0, 'mul', 0.75))
+        self.assertEqual(f_075, {'s': 'rof', 'v': 0.333333, 'm': 0.75})
+
+        # Multi-command mul inside the same tech (Thumb Ring special cases)
+        tr_c1 = compile_rof_cmd(2.0, 'mul', 0.8500000238418579)
+        tr_c2 = compile_rof_cmd(2.0, 'mul', 1.058823585510254)
+        merge_rof_fx(tr_c1, tr_c2)
+        self.assertEqual(finalize_rof_fx(tr_c1), {'s': 'rof', 'v': 0.111111, 'm': 0.9})
+
+        tr_c1b = compile_rof_cmd(2.0, 'mul', 0.8500000238418579)
+        tr_c3 = compile_rof_cmd(2.0, 'mul', 1.0588200092315674)
+        merge_rof_fx(tr_c1b, tr_c3)
+        self.assertEqual(finalize_rof_fx(tr_c1b), {'s': 'rof', 'v': 0.111116, 'm': 0.899997})
+
+        # Non-mul add command (Korean Shinkichon D = -0.35 in float32)
+        sh_1904 = finalize_rof_fx(compile_rof_cmd(5.5, 'add', -0.3499999940395355))
+        self.assertEqual(sh_1904['v'], 0.067961)
+        self.assertEqual(sh_1904['m'], 0.936363636364)
+        self.assertLess(abs(5.5 * sh_1904['m'] - 5.15), 1e-11)
+
+        sh_1907 = finalize_rof_fx(compile_rof_cmd(5.35, 'add', -0.3499999940395355))
+        self.assertEqual(sh_1907['v'], 0.07)
+        self.assertEqual(sh_1907['m'], 0.934579439252)
+        self.assertLess(abs(5.35 * sh_1907['m'] - 5.0), 1e-11)
+
+    def test_committed_effects_json_has_exact_rof_multipliers_and_unchanged_v(self):
+        fx = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
+        rof_count = 0
+        for t in fx['techs'].values():
+            for r in t['rules']:
+                for f in r['fx']:
+                    if f['s'] == 'rof':
+                        rof_count += 1
+                        self.assertIn('m', f)
+                        self.assertGreater(f['m'], 0)
+        for c in fx['civs'].values():
+            for b in c['bonus']:
+                for r in b['rules']:
+                    for f in r['fx']:
+                        if f['s'] == 'rof':
+                            rof_count += 1
+                            self.assertIn('m', f)
+                            self.assertGreater(f['m'], 0)
+        self.assertGreaterEqual(rof_count, 25)
+
+        jp_inf = next(b for b in fx['civs']['Japanese']['bonus'] if b['tech'] == 341)
+        self.assertEqual(jp_inf['rules'][0]['fx'], [{'s': 'rof', 'v': 0.333333, 'm': 0.75}])
+        self.assertEqual(fx['techs']['Stirrups']['rules'][0]['fx'], [{'s': 'rof', 'v': 0.333333, 'm': 0.75}])
+        self.assertEqual(fx['techs']['Paiks']['rules'][0]['fx'], [{'s': 'rof', 'v': 0.2, 'm': 0.833333}])
+        sh_rules = {
+            tuple(r['t']): next(f for f in r['fx'] if f['s'] == 'rof')
+            for r in fx['techs']['Shinkichon']['rules']
+            if any(f['s'] == 'rof' for f in r['fx'])
+        }
+        self.assertEqual(sh_rules[(1904,)], {'s': 'rof', 'v': 0.067961, 'm': 0.936363636364})
+        self.assertEqual(sh_rules[(1907,)], {'s': 'rof', 'v': 0.07, 'm': 0.934579439252})
 
 
 if __name__ == '__main__':

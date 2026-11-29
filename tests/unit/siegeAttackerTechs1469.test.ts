@@ -52,8 +52,12 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     // 孟加拉：满科技 67, 68, 75, 377, 833（展示顺序通用在前、独科在后）
     expect(siegeAttackerTechs(siegeElephant, 'Bengalis', ctx).map((t) => t.id)).toEqual([67, 68, 75, 377, 833]);
     const bengalis = calculateSiege(siegeElephant, castle, 4, 'Bengalis', [], [67, 68, 75, 377, 833], ctx);
-    expect(bengalis).toMatchObject({ verified: true, damage: 118, hits: 11, gameSeconds: 25 });
-    if (bengalis.verified) expect(bengalis.realSeconds.toFixed(1)).toBe('14.7');
+    expect(bengalis).toMatchObject({ verified: true, damage: 118, hits: 11 });
+    if (bengalis.verified) {
+      expect(bengalis.gameSeconds).toBeCloseTo(24.99999, 5);
+      expect(Number(bengalis.gameSeconds.toFixed(2))).toBe(25);
+      expect(bengalis.realSeconds.toFixed(1)).toBe('14.7');
+    }
 
     // 印度斯坦：满科技 67, 68, 75, 377（无护甲城堡 + 砌石/建筑学城堡）
     expect(siegeAttackerTechs(siegeElephant, 'Hindustanis', ctx).map((t) => t.id)).toEqual([67, 68, 75, 377]);
@@ -79,8 +83,12 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     if (hindTc.verified) expect(hindTc.realSeconds.toFixed(1)).toBe('7.1');
 
     const bengTc = calculateSiege(siegeElephant, tc, 4, 'Bengalis', [], [67, 68, 75, 377, 833], ctx);
-    expect(bengTc).toMatchObject({ verified: true, damage: 131, hits: 5, gameSeconds: 10 });
-    if (bengTc.verified) expect(bengTc.realSeconds.toFixed(1)).toBe('5.9');
+    expect(bengTc).toMatchObject({ verified: true, damage: 131, hits: 5 });
+    if (bengTc.verified) {
+      expect(bengTc.gameSeconds).toBeCloseTo(9.999996, 5);
+      expect(Number(bengTc.gameSeconds.toFixed(2))).toBe(10);
+      expect(bengTc.realSeconds.toFixed(1)).toBe('5.9');
+    }
   });
 
   it('验收 2：日本/萨拉森/丹麦满科技与 simulator.ts 同源、入参顺序与重复 ID 无关，且城堡单位可勾帝王科技', () => {

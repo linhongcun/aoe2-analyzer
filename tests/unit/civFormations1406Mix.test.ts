@@ -42,7 +42,7 @@ const MIX_CASES: readonly MixCase[] = [
     3620,
     false,
     'a',
-    [5, 24],
+    [6, 24],
   ),
   m(
     'Chinese',
@@ -82,7 +82,7 @@ const MIX_CASES: readonly MixCase[] = [
     3940,
     false,
     'a',
-    [4, 26],
+    [5, 26],
   ),
   m(
     'Hindustanis',
@@ -102,7 +102,7 @@ const MIX_CASES: readonly MixCase[] = [
     3920,
     false,
     'a',
-    [0, 7],
+    [0, 8],
   ),
   m(
     'Hindustanis',
@@ -212,7 +212,7 @@ const MIX_CASES: readonly MixCase[] = [
     3940,
     false,
     'b',
-    [0, 3],
+    [0, 2],
   ),
   m(
     'Turks',
@@ -252,7 +252,7 @@ const MIX_CASES: readonly MixCase[] = [
     3640,
     false,
     'a',
-    [0, 5],
+    [0, 4],
   ),
   m(
     'Malians',
@@ -262,7 +262,7 @@ const MIX_CASES: readonly MixCase[] = [
     3640,
     true,
     'b',
-    [0, 8],
+    [0, 9],
   ),
   m(
     'Malians',
@@ -272,7 +272,7 @@ const MIX_CASES: readonly MixCase[] = [
     3640,
     true,
     'a',
-    [0, 17],
+    [0, 16],
   ),
   m(
     'Malians',
@@ -292,7 +292,7 @@ const MIX_CASES: readonly MixCase[] = [
     3640,
     true,
     'b',
-    [0, 4],
+    [0, 5],
   ),
   m(
     'Malay',
@@ -312,7 +312,7 @@ const MIX_CASES: readonly MixCase[] = [
     3985,
     false,
     'a',
-    [0, 19],
+    [0, 17],
   ),
   m(
     'Malay',
@@ -342,7 +342,7 @@ const MIX_CASES: readonly MixCase[] = [
     4005,
     false,
     'a',
-    [10, 28],
+    [9, 28],
   ),
 ];
 

@@ -89,7 +89,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
     '39 名烟火之术折价火枪手（自动含 902 穿透胶囊）站桩对 22 名法兰克游侠',
     null,
     'b',
-    1,
+    2,
     22,
     ['直线穿透 · 烟火之术'],
   ],
@@ -129,7 +129,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Italians', 'italians-pirotechnia-hc-hussar-bbc', '42 名意大利 4/5 甲劲弩手 拉扯对 50 名法兰克长戟兵', [10.4, false], 'a', 42, 42, []],
   ['Italians', 'italians-pirotechnia-hc-hussar-bbc', '42 名意大利 4/5 甲劲弩手 拉扯对 42 名日本冠军剑士', [20.9, false], 'a', 39, 42, []],
   ['Italians', 'italians-pirotechnia-hc-hussar-bbc', '42 名意大利 4/5 甲劲弩手 站桩对 50 名西班牙精锐掷矛手', null, 'b', 37, 50, []],
-  ['Italians', 'italians-pirotechnia-hc-hussar-bbc', '42 名意大利 4/5 甲劲弩手 站桩对 22 名法兰克游侠', null, 'b', 6, 22, []],
+  ['Italians', 'italians-pirotechnia-hc-hussar-bbc', '42 名意大利 4/5 甲劲弩手 站桩对 22 名法兰克游侠', null, 'b', 7, 22, []],
 
   // Portuguese (24)
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 站桩对 42 名不列颠劲弩手', null, 'a', 18, 49, []],
@@ -137,7 +137,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 拉扯对 42 名日本冠军剑士', [19.6, false], 'a', 49, 49, []],
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 拉扯对 50 名法兰克长戟兵', [9.1, false], 'a', 49, 49, []],
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 站桩对 22 名法兰克游侠', null, 'b', 3, 22, []],
-  ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 拉扯对 22 名法兰克游侠', [8.1, false], 'a', 4, 49, []],
+  ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 拉扯对 22 名法兰克游侠', [8.1, false], 'a', 2, 49, []],
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 拉扯对 30 名日本重装骑射手', [22.2, false], 'a', 24, 49, []],
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '49 名葡萄牙折价劲弩手 站桩对 50 名西班牙精锐掷矛手', null, 'b', 34, 50, []],
   ['Portuguese', 'portuguese-arbalest-halberdier-bbc', '50 名葡萄牙长戟兵 站桩对 22 名法兰克游侠', null, 'a', 1, 50, []],
@@ -288,9 +288,9 @@ const SINGLE_CASES: readonly SingleCase[] = [
   // Danes (18)
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京（陆地零胶囊）站桩对 22 名法兰克游侠', null, 'a', 7, 37, []],
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 50 名法兰克长戟兵', null, 'a', 22, 37, []],
-  ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 50 名西班牙精锐掷矛手', null, 'a', 30, 37, []],
+  ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 50 名西班牙精锐掷矛手', null, 'a', 31, 37, []],
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 30 名日本重装骑射手', null, 'a', 4, 37, []],
-  ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 42 名不列颠劲弩手', null, 'b', 18, 42, []],
+  ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 42 名不列颠劲弩手', null, 'b', 17, 42, []],
   ['Danes', 'danes-jomsviking-so-skirmisher', '37 名精锐约姆斯维京 站桩对 42 名日本冠军剑士', null, 'b', 11, 42, []],
   ['Danes', 'danes-jomsviking-so-skirmisher', '27 名丹麦高速精锐瓦兰吉卫队 站桩对 42 名不列颠劲弩手', null, 'a', 1, 27, []],
   ['Danes', 'danes-jomsviking-so-skirmisher', '27 名丹麦高速精锐瓦兰吉卫队 站桩对 50 名法兰克长戟兵', null, 'a', 17, 27, []],
@@ -307,7 +307,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
 
   // Varangians (27)
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 22 名法兰克游侠', null, 'a', 13, 23, []],
-  ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 22 名法兰克游侠', [7.5, false], 'a', 15, 23, []],
+  ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 22 名法兰克游侠', [7.5, false], 'a', 14, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 42 名不列颠劲弩手', null, 'a', 8, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 42 名日本冠军剑士', null, 'a', 18, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 42 名日本冠军剑士', [16.9, false], 'a', 23, 23, []],
@@ -315,8 +315,8 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 50 名法兰克长戟兵', [15.0, false], 'a', 23, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 50 名西班牙精锐掷矛手', null, 'a', 20, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 26 名萨拉森重装骆驼兵', null, 'a', 6, 23, []],
-  ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 26 名萨拉森重装骆驼兵', [5.6, false], 'a', 9, 23, []],
-  ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 26 名印度斯坦帝王骆驼兵', null, 'a', 2, 23, []],
+  ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 26 名萨拉森重装骆驼兵', [5.6, false], 'a', 8, 23, []],
+  ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 26 名印度斯坦帝王骆驼兵', null, 'a', 1, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 拉扯对 26 名印度斯坦帝王骆驼兵', [5.6, false], 'a', 6, 23, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 35 名意大利精锐热那亚弩手', null, 'b', 27, 35, []],
   ['Varangians', 'varangians-jarl-hussar-siege', '23 名精锐首领 站桩对 30 名日本重装骑射手', null, 'b', 3, 30, []],

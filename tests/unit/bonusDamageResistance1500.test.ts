@@ -121,7 +121,7 @@ describe('Issue 1500 单位 PK 额外伤害减免（a:24）结算、边界与全
     expect(hitCount(sicKnt.F.hp, damagePerHit(fraPike.F, sicKnt.F))).toBe(8);
     const g6 = groupFight(sicKnt.F, countForBudget(sicKnt.F.cost, 2000)!, fraPike.F, countForBudget(fraPike.F.cost, 2000)!);
     expect(g6.status).toBe('win');
-    if (g6.status === 'win') expect([g6.winner, g6.bAlive]).toEqual(['b', 3]);
+    if (g6.status === 'win') expect([g6.winner, g6.bAlive]).toEqual(['b', 2]);
 
     // 7) 西西里 1661 精锐萨金特卫兵 vs 日本 5 火枪手（3000 预算，远程期望 16 × 0.75 = 12）
     const sicSerj = resolveSide(1661, 'Sicilians', 4);

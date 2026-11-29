@@ -27,7 +27,7 @@ describe('#1293 巨型投石机 331 在战狼号（461）与弹射器（59）中
 
     const kataparuto = DAT.techs.Kataparuto!;
     expect(kataparuto.id).toBe(59);
-    expect(kataparuto.rules).toEqual([{ t: [331, 1923, 1942], fx: [{ s: 'rof', v: 0.333333 }] }]);
+    expect(kataparuto.rules).toEqual([{ t: [331, 1923, 1942], fx: [{ s: 'rof', v: 0.333333, m: 0.75 }] }]);
     expect(kataparuto.eco).toEqual([{ a: 13, op: 'mul', v: 4, t: [331], cls: null, unit: 331 }]);
 
     for (const rule of [...warwolf.rules, ...kataparuto.rules]) {
@@ -58,7 +58,7 @@ describe('#1293 巨型投石机 331 在战狼号（461）与弹射器（59）中
     expect(britFull).toMatchObject({ atk: 201, rng: 17, los: 20, acc: 100, bonus: { 所有建筑: 300 } });
 
     const jpTechs = simTechs(sim, trebuchet, 'Japanese');
-    expect(jpTechs.find(({ t }) => t.id === 59)?.ef).toEqual([{ s: 'rof', v: 0.333333 }]);
+    expect(jpTechs.find(({ t }) => t.id === 59)?.ef).toEqual([{ s: 'rof', v: 0.333333, m: 0.75 }]);
     const jpBase = simulate(sim, trebuchet, 'Japanese', 4, new Set(), new Set());
     const jpKata = simulate(sim, trebuchet, 'Japanese', 4, new Set([59]), new Set());
     expect(jpBase.rof).toBe(10);

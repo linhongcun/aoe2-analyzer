@@ -78,7 +78,7 @@ const GROUP_CASES: readonly GroupCase[] = [
   ['Incas', 'incas-kamayuk-skirmisher', '预算 3000 · 精锐印加枪兵长 38 名对 50 个法兰克长戟兵（剩 32/38）', 'a', 32, 38],
   ['Bulgarians', 'bulgarians-krepost-konnik', '预算 3000 · 23 个精锐保加利亚骑兵 对西班牙游侠 22 名（骑马阶段游侠剩 2/22）', 'b', 2, 22],
   ['Bulgarians', 'bulgarians-krepost-konnik', '预算 3000 · 23 个精锐保加利亚骑兵 对 42 个日本冠军剑士（骑马阶段冠军剩 3/42）', 'b', 3, 42],
-  ['Bulgarians', 'bulgarians-krepost-konnik', '预算 3000 · 23 个精锐保加利亚骑兵 对 50 个法兰克长戟兵（骑马阶段长戟剩 9/50）', 'b', 9, 50],
+  ['Bulgarians', 'bulgarians-krepost-konnik', '预算 3000 · 23 个精锐保加利亚骑兵 对 50 个法兰克长戟兵（骑马阶段长戟剩 9/50）', 'b', 8, 50],
   ['Bulgarians', 'bulgarians-krepost-konnik', '预算 3000 · 23 个精锐保加利亚骑兵 对 42 个不列颠劲弩手（骑马阶段剩 1/23）', 'a', 1, 23],
   ['Bulgarians', 'bulgarians-krepost-konnik', '预算 3000 · 23 个精锐保加利亚骑兵 对 6 个条顿手推炮（剩 21/23）', 'a', 21, 23],
   ['Franks', 'franks-paladin-skirmisher', '预算 3000 · 法兰克游侠 22 名对 42 个不列颠劲弩手（剩 10/22）', 'a', 10, 22],
