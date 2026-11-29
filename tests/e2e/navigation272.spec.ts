@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const groups = ['对局计划', '经济计算', '资料', '新手入门'];
+const groups = ['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门'];
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -112,8 +112,10 @@ test('#272 历史首发与当前购买在页头互相说明并链接', async ({ 
   await expect(dlcLink).toContainText('想看当前本体包含哪些内容、哪些需要另购');
   await dlcLink.getByRole('link', { name: '查看当前内容与购买导航', exact: true }).click();
   await expect(page).toHaveURL(/#\/content-guide(?:\?|$)/);
-  const contentHead = page.locator('.cg-heading');
-  await expect(contentHead).toContainText('想看文明最早在哪个版本登场');
-  await contentHead.getByRole('link', { name: '查看文明历史首发列表', exact: true }).click();
+  const contentHead = page.locator('header.tool-head');
+  await expect(contentHead).toContainText('内容与购买导航');
+  await expect(contentHead).toContainText('分清当前本体已包含与另购项目');
+  const related = page.getByRole('navigation', { name: '相关工具', exact: true });
+  await related.getByRole('link', { name: '查看文明历史首发列表', exact: true }).click();
   await expect(page).toHaveURL(/#\/dlc$/);
 });

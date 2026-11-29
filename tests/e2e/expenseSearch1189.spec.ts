@@ -24,7 +24,7 @@ test('全局搜索直达三个费用模式，保留对照方案的复制和校�
 
   await searchFor(page, '训练总价');
   const total = dialogOf(page).getByRole('option', { name: /训练总价/ });
-  await expect(total).toContainText('合计这批单位的训练费用，不含研究费。');
+  await expect(total).toContainText('生产与费用 · 合计这批单位的训练费用。');
   await total.click();
   expect(new URL(page.url()).hash).toBe('#/production?mode=train-total');
   await expectMode(page, '训练总价');
@@ -32,7 +32,7 @@ test('全局搜索直达三个费用模式，保留对照方案的复制和校�
 
   await searchFor(page, '阵容');
   const army = dialogOf(page).getByRole('option', { name: /阵容新增费用/ });
-  await expect(army).toContainText('计算新增兵种和未完成研究还要花多少资源。');
+  await expect(army).toContainText('生产与费用 · 计算新增训练和未完成研究的费用。');
   await army.click();
   expect(new URL(page.url()).hash).toBe('#/production?mode=army-cost');
   await expectMode(page, '阵容新增费用');
@@ -40,7 +40,7 @@ test('全局搜索直达三个费用模式，保留对照方案的复制和校�
 
   const search = await searchFor(page, '跨文明');
   const compare = dialogOf(page).getByRole('option', { name: /跨文明训练对照/ });
-  await expect(compare).toContainText('比较不同文明在同一座马厩的训练间隔与费用。');
+  await expect(compare).toContainText('生产与费用 · 对照各文明的训练间隔与费用。');
   await expect(compare).toHaveAttribute('aria-selected', 'true');
   await search.press('Enter');
   expect(new URL(page.url()).hash).toBe(comparison);
@@ -83,17 +83,17 @@ test('窄屏研究费用显示两个用途，原页面与实体仍可搜索', as
   const input = await searchFor(page, '研究费用');
   const list = dialogOf(page).getByRole('listbox');
   await expect(list.getByRole('option')).toHaveCount(2);
-  await expect(list.getByRole('option', { name: /阵容新增费用/ })).toContainText('计算新增兵种和未完成研究还要花多少资源。');
+  await expect(list.getByRole('option', { name: /阵容新增费用/ })).toContainText('生产与费用 · 计算新增训练和未完成研究的费用。');
   const simulator = list.getByRole('option', { name: /科技模拟器/ });
   await expect(simulator).toContainText('选一个单位，查看所选科技的累计研究费用。');
   for (const row of await list.getByRole('option').all()) {
-    await expect(row.locator('.tag')).toHaveText('页面');
+    await expect(row.locator('.tag')).toHaveText(/子模式|工具/);
     expect(await row.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   for (const [query, result, type] of [
-    ['开局', '开局流程', '页面'],
+    ['开局', '开局流程', '工具'],
     ['骑士', '骑士', '单位'],
     ['法兰克', '法兰克', '文明'],
   ] as const) {

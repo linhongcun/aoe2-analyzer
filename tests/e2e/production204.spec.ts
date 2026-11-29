@@ -99,13 +99,13 @@ for (const width of [390, 1280])
     if (width < 600) await page.getByRole('button', { name: '菜单', exact: true }).click();
     if (width >= 600) await page.getByRole('button', { name: '工具', exact: true }).click();
     const menu = page.locator('#tools-menu');
-    // #774 / Issue 1282：手机抽屉工具组默认折叠，分组顺序为对局计划(0) → 经济计算(1) → 资料(2) → 新手入门(3)。
-    const planning = width < 600 ? menu.locator('details').nth(0) : menu.locator('section[aria-labelledby="tools-planning"]');
+    // #774 / Issue 1282：手机抽屉工具组默认折叠，分组顺序为开局与对局(0) → 生产与经济(1) → 资料(2) → 新手入门(3)。
+    const planning = width < 600 ? menu.locator('details').nth(0) : menu.locator('section[aria-labelledby="tools-match"]');
     if (width < 600) await planning.locator('summary').click();
     await expect(planning.getByRole('link').first()).toContainText('开局流程');
-    await expect(menu.locator('.tools-group-title')).toHaveText(['对局计划', '经济计算', '资料', '新手入门']);
-    if (width < 600) await menu.locator('details').nth(1).locator('summary').click();
-    await menu.getByRole('link', { name: /持续生产/ }).click();
+    await expect(menu.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+    if (width < 600) await menu.locator('details').nth(2).locator('summary').click();
+    await menu.getByRole('link', { name: /生产与费用/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: '持续生产' })).toBeVisible();
     await expect(menu).toBeHidden();
   });

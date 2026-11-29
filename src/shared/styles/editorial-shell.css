@@ -47,17 +47,18 @@ header.topbar.editorial-topbar .nitem:hover {
   color: var(--color-text);
 }
 header.topbar.editorial-topbar .nitem.on {
-  color: var(--color-text);
-  background: transparent;
+  color: var(--color-on-route-current);
+  background: var(--color-route-current);
   font-weight: 600;
 }
 header.topbar.editorial-topbar .nitem.on::after {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 2px;
-  height: 2px;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  height: auto;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
 }
@@ -68,11 +69,11 @@ header.topbar.editorial-topbar .tools-panel {
   left: 24px;
   right: 24px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
   min-width: 184px;
-  max-width: 960px;
+  max-width: 1160px;
   max-height: calc(100dvh - 96px);
   margin-inline: auto;
   overflow-y: auto;
@@ -111,25 +112,8 @@ header.topbar.editorial-topbar .tools-panel .nitem .ic {
   margin-right: 4px;
 }
 header.topbar.editorial-topbar .tools-panel .nitem.on::after {
-  left: 12px;
-  right: 12px;
-}
-header.topbar.editorial-topbar .tools-footer {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 12px 12px 0;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-header.topbar.editorial-topbar .tools-footer-hint {
-  flex: none;
-  color: var(--color-text-2);
+  left: 0;
+  right: auto;
 }
 header.topbar.editorial-topbar .verbadge {
   min-height: 44px;
@@ -371,6 +355,9 @@ footer.editorial-footer .footer-sources a {
   }
 }
 @media (max-width: 1100px) and (min-width: 901px) {
+  header.topbar.editorial-topbar .tools-panel {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   header.topbar.editorial-topbar {
     gap: 8px;
     padding-inline: 16px;
@@ -536,6 +523,7 @@ footer.editorial-footer .footer-sources a {
     margin: var(--space-1) 0;
   }
   header.topbar.editorial-topbar .drawer-quick-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -569,10 +557,20 @@ footer.editorial-footer .footer-sources a {
     color: var(--color-on-route-current);
     font-weight: 600;
   }
+  header.topbar.editorial-topbar .drawer-quick-item.is-current::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    width: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent);
+  }
   header.topbar.editorial-topbar .nitem.on::after {
-    left: 12px;
-    right: 12px;
-    bottom: 1px;
+    left: 0;
+    right: auto;
+    bottom: 6px;
   }
   header.topbar.editorial-topbar .tools {
     margin-top: 0;
@@ -614,6 +612,14 @@ footer.editorial-footer .footer-sources a {
   }
   header.topbar.editorial-topbar .tools-group[open] > summary.tools-group-title .ic {
     transform: rotate(180deg);
+  }
+  header.topbar.editorial-topbar .tools-group[open] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px var(--space-2);
+  }
+  header.topbar.editorial-topbar .tools-group[open] > summary.tools-group-title {
+    grid-column: 1 / -1;
   }
   /* issue 774：外观段移到抽屉首屏（导航上方），≤900 隐藏页头主题按钮时不用滚到底部。 */
   header.topbar.editorial-topbar .drawer-appearance {

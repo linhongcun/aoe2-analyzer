@@ -6,7 +6,7 @@ const failures = new WeakMap<Page, string[]>();
 const EXPECTED_TOOLS = [
   { label: '单位 PK', href: '#/duel', urlRe: /#\/duel(?:\?|$)/, ready: '#duel-res' },
   { label: '对局助手', href: '#/matchup', urlRe: /#\/matchup(?:\?|$)/, ready: '#mres' },
-  { label: '持续生产', href: '#/production', urlRe: /#\/production(?:\?|$)/, ready: '[data-testid="production-page"]' },
+  { label: '生产与费用', href: '#/production', urlRe: /#\/production(?:\?|$)/, ready: '[data-testid="production-page"]' },
   { label: '科技模拟器', href: '#/simulator', urlRe: /#\/simulator(?:\?|$)/, ready: '#simhub' },
   { label: '文明对比', href: '#/compare', urlRe: /#\/compare(?:\?|$)/, ready: '#ctab' },
 ] as const;
@@ -64,7 +64,7 @@ test('Issue 1638 快捷直达条单源准确、5 项逐一可达与全局搜索�
   await openHome(page, { width: 1280, height: 800 }, 'light');
 
   const quick = page.locator('[data-testid="home-quick"]');
-  await expect(quick.locator('#home-quick-title')).toHaveText('常用计算工具');
+  await expect(quick.locator('#home-quick-title')).toHaveText('常用工具');
 
   const items = quick.locator('a.home-quick-item');
   await expect(items).toHaveCount(EXPECTED_TOOLS.length);
@@ -77,7 +77,7 @@ test('Issue 1638 快捷直达条单源准确、5 项逐一可达与全局搜索�
   await expect(quick.locator('[title]')).toHaveCount(0);
   await expect(quick.locator('nav')).toHaveCount(0);
   await expect(quick.locator('.home-group')).toHaveCount(0);
-  await expect(page.locator('#home .home-group')).toHaveCount(4);
+  await expect(page.locator('#home .home-group')).toHaveCount(5);
   await expect(page.locator('#home a[data-k="civs"]')).toHaveCount(1);
 
   for (let i = 0; i < EXPECTED_TOOLS.length; i += 1) {

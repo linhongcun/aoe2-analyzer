@@ -39,10 +39,10 @@ describe('#929 开一局独立页', () => {
     expect(hasLegacyStartQuery('?x=1&sgv=1&sg=nope')).toBe(true);
   });
 
-  it('登记在对局计划，开局流程仍是另一页', () => {
+  it('登记在开局与对局，开局流程仍是另一页', () => {
     expect(PAGES.find((page) => page.path === '/start')).toMatchObject({
       lane: 'tool',
-      group: 'planning',
+      group: 'match',
       label: '开一局',
       component: 'StartPage',
     });

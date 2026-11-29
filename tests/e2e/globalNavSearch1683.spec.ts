@@ -1,0 +1,255 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const failures = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => {
+  const errors: string[] = [];
+  failures.set(page, errors);
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+});
+test.afterEach(({ page }) => expect(failures.get(page)).toEqual([]));
+
+const WIKI = ['/civs', '/units', '/buildings', '/techs', '/maps', '/patches', '/civ/Franks', '/unit/38', '/building/82', '/tech/101', '/patches/188329'];
+const QUICK = [
+  '/duel',
+  '/duel?m=mix',
+  '/matchup',
+  '/matchup/mixed-army',
+  '/matchup/castle-defense',
+  '/matchup/scouting',
+  '/simulator',
+  '/production',
+  '/production?mode=train-total',
+  '/production?mode=army-cost',
+  '/compare',
+  '/compare?theater=naval',
+];
+const DETAIL = [
+  '/glossary',
+  '/bonuses',
+  '/dlc',
+  '/builds',
+  '/start',
+  '/siege',
+  '/game-guide',
+  '/match-review',
+  '/content-guide',
+  '/campaigns',
+  '/relic-income',
+  '/game-clock',
+  '/hotkeys',
+  '/trade-income',
+  '/construction',
+  '/team-fit',
+  '/team-bonuses',
+  '/team-plan',
+  '/garrison-healing',
+  '/eco-payoff',
+  '/market',
+  '/ladder',
+];
+const MATRIX = [...WIKI, ...QUICK, ...DETAIL];
+const REDIRECTS = [
+  ['/events', '/'],
+  ['/players', '/'],
+  ['/players/abc', '/'],
+  ['/tree', '/civs'],
+  ['/tree/Franks', '/civ/Franks'],
+  ['/scouting', '/matchup/scouting'],
+  ['/mixed-army', '/matchup/mixed-army'],
+  ['/castle-defense', '/matchup/castle-defense'],
+  ['/list', '/civs'],
+  ['/trade', '/trade-income'],
+  ['/garrison', '/garrison-healing'],
+  ['/garrison-general', '/garrison-healing'],
+] as const;
+
+async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dark' = 'light') {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`./#${route}`);
+  await page.evaluate((value) => {
+    localStorage.setItem('aoe2-theme', value);
+    document.documentElement.dataset.theme = value;
+  }, theme);
+  await expect(page.locator('main')).toBeVisible();
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  const nav = page.locator('nav.mainnav');
+  await expect(nav).toBeVisible();
+  return nav;
+}
+
+test('Issue 1683 AC01/AC03 45 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
+  expect(new Set(MATRIX).size).toBe(45);
+  expect(MATRIX).toHaveLength(45);
+  for (const route of [...MATRIX, '/', '/about-data', '/missing-1683']) {
+    const nav = await openMobileDrawer(page, route);
+    const all = nav.locator('[aria-current="page"]');
+    const quick = nav.locator('.drawer-quick [aria-current="page"]');
+    const grouped = nav.locator('#tools-menu [aria-current="page"]');
+    const wiki = nav.locator('.ngroup > a[aria-current="page"]');
+    const openGroups = nav.locator('#tools-menu > details[open]');
+    if (route === '/') {
+      await expect(all, route).toHaveCount(1);
+      await expect(wiki, route).toHaveCount(1);
+      await expect(openGroups, route).toHaveCount(0);
+    } else if (route === '/about-data' || route === '/missing-1683') {
+      await expect(all, route).toHaveCount(0);
+      await expect(openGroups, route).toHaveCount(0);
+    } else if (WIKI.includes(route)) {
+      await expect(all, route).toHaveCount(1);
+      await expect(wiki, route).toHaveCount(1);
+      await expect(quick, route).toHaveCount(0);
+      await expect(grouped, route).toHaveCount(0);
+      await expect(openGroups, route).toHaveCount(0);
+    } else if (QUICK.includes(route)) {
+      await expect(all, route).toHaveCount(1);
+      await expect(quick, route).toHaveCount(1);
+      await expect(grouped, route).toHaveCount(0);
+      await expect(openGroups, route).toHaveCount(0);
+    } else {
+      await expect(all, route).toHaveCount(1);
+      await expect(quick, route).toHaveCount(0);
+      await expect(grouped, route).toHaveCount(1);
+      await expect(openGroups, route).toHaveCount(1);
+      await expect(openGroups.first().locator('[aria-current="page"]'), route).toHaveCount(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(nav).toBeHidden();
+  }
+});
+
+test('Issue 1683 十二条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
+  for (const [from, to] of REDIRECTS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`./#${from}`);
+    await expect.poll(() => new URL(page.url()).hash.startsWith(`#${to}`)).toBe(true);
+    await page.getByRole('button', { name: '菜单', exact: true }).click();
+    await expect(page.locator('nav.mainnav [aria-current="page"]'), `${from} -> ${to}`).toHaveCount(1);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页五组 27 项与双主题 Axe', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./#/');
+    await page.evaluate((value) => {
+      localStorage.setItem('aoe2-theme', value);
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    await expect(page.locator('[data-testid="home-quick"]')).toBeVisible();
+    await expect(page.locator('#home-quick-title')).toHaveText('常用工具');
+    await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
+    await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+    await expect(page.locator('#home .home-group')).toHaveCount(5);
+    expect(await page.locator('#home .home-group a').count()).toBe(27);
+    await expect(page.locator('#home .home-group-desc')).toHaveCount(5);
+
+    await page.getByRole('button', { name: '工具', exact: true }).click();
+    if ((await page.getByRole('button', { name: '工具', exact: true }).getAttribute('aria-expanded')) !== 'true') {
+      await page.getByRole('button', { name: '工具', exact: true }).press('Enter');
+    }
+    const panel = page.locator('#tools-menu');
+    await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+    await expect(panel.locator('a[href]')).toHaveCount(25);
+    await expect(panel.locator('.tools-footer')).toHaveCount(0);
+    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
+    await page.setViewportSize({ width: 1000, height: 800 });
+    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations, theme).toEqual([]);
+  }
+});
+
+async function openSearch(page: Page, query = '') {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/civs');
+  await page.locator('header .searchbtn').click();
+  const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByRole('combobox', { name: '全局搜索' });
+  if (query) await input.fill(query);
+  return { dialog, input };
+}
+
+test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组徽标与无命中语义', async ({ page }) => {
+  let { dialog, input } = await openSearch(page);
+  await expect(dialog.getByRole('option')).toHaveCount(6);
+  await expect(dialog.getByRole('option').first()).toContainText('单位 PK');
+  await expect(dialog.getByRole('option').last()).toContainText('文明');
+
+  for (const [query, text, sub, href, badge] of [
+    ['混兵情境', '混兵情境', '对局助手 · 查看混兵情境卡与应对思路。', '/matchup/mixed-army', '子页'],
+    ['城堡前置应对', '城堡前置应对', '对局助手 · 按局势判断如何应对前置城堡。', '/matchup/castle-defense', '子页'],
+    ['侦察辨析', '侦察辨析', '对局助手 · 对照侦察信号，选择下一步补查。', '/matchup/scouting', '子页'],
+    ['海战评估', '海战评估', '文明对比 · 定位两个文明的海战六维评估。', '/compare?theater=naval#compare-eval', '子模式'],
+    ['混编对战', '混编对战', '单位 PK · 模拟两边混编部队的交战结果。', '/duel?m=mix', '子模式'],
+  ] as const) {
+    await input.fill(query);
+    const first = dialog.getByRole('option').first();
+    await expect(first).toContainText(text);
+    await expect(first).toContainText(sub);
+    await expect(first).toContainText(badge);
+    await expect(dialog.locator('.cmdk-sec').first()).toHaveText('页面与工具');
+    await page.keyboard.press('Enter');
+    expect(new URL(page.url()).hash).toBe(`#${href}`);
+    ({ dialog, input } = await openSearch(page));
+  }
+
+  await input.fill('研究费用');
+  await expect(dialog.getByRole('option')).toHaveCount(2);
+  await input.fill('更新历史');
+  await expect(dialog.getByRole('option').first()).toContainText('更新历史');
+  await input.fill('188329');
+  const patch = dialog.getByRole('option').first();
+  await expect(patch).toContainText('DE Update 188329');
+  await expect(patch).toContainText('补丁');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/patches\/188329/);
+
+  await openSearch(page, '绝对没有的结果1683');
+  await expect(dialog.getByRole('option')).toHaveCount(0);
+  await expect(dialog.getByRole('status')).toHaveText('无匹配结果');
+  await expect(input).toHaveAttribute('aria-expanded', 'false');
+  const before = page.url();
+  await page.keyboard.press('Enter');
+  expect(page.url()).toBe(before);
+});
+
+test('Issue 1683 AC07 compare hash 一次性定位且页内切换不重复跳滚', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/compare?a=Vikings&b=Koreans&theater=naval#compare-eval');
+  await expect(page.locator('#compare-eval')).toBeVisible();
+  await expect.poll(async () => page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(160);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const awayTop = await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top);
+  expect(awayTop).toBeGreaterThan(500);
+  await page.getByRole('button', { name: '陆战能力' }).evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('#compare-eval-title')).toContainText('陆战 7 维');
+  expect(await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(awayTop, 1);
+});
+
+test('Issue 1683 390/360 双主题抽屉 Axe、零溢出与数字不换行', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const width of [390, 360]) {
+      const nav = await openMobileDrawer(page, '/market', theme === 'dark' ? 'dark' : 'light');
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const badNums = await nav.locator('.num.nw').evaluateAll((els) =>
+        els.filter((el) => {
+          const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+          return rects.length > 1 && Math.max(...rects.map((r) => r.top)) - Math.min(...rects.map((r) => r.top)) > 6;
+        }),
+      );
+      expect(badNums).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('nav.mainnav').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations, `${width} ${theme}`).toEqual([]);
+      await page.keyboard.press('Escape');
+    }
+  }
+});

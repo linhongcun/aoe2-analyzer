@@ -91,7 +91,7 @@ test('Ctrl+K command palette searches across civs/units/techs', async ({ page })
   await page.locator('#home').waitFor();
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: '全局搜索', exact: true }).fill('paladin');
-  await expect(page.locator('.cmdk-list li').first()).toContainText('Paladin');
+  await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('Paladin');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/unit\/569/);
 });

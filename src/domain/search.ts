@@ -3,7 +3,7 @@ import extraPy from '../../data/game/search-py.json';
 import { PAGES } from '../shared/nav/pageRegistry';
 
 export interface SearchItem {
-  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page' | 'term' | 'build';
+  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page' | 'term' | 'build' | 'patch';
   id: string;
   zh: string;
   en: string;
@@ -16,6 +16,10 @@ export interface SearchItem {
   aliases?: string[];
   /** 护甲类别等检索关键词，排在名称、别名和拼音之后。 */
   keywords?: string[];
+  /** 结果右端的精确分类标签；缺省按 kind 显示 */
+  badge?: string;
+  /** 展示标题与匹配标题分离；不参与评分 */
+  displayZh?: string;
   /** 文明小字（#44 完全重名单位）：结果里同名单位同时出现时才显示 */
   civNote?: string;
   /** 同分时排在其他结果之后（开局：搜单位名时不压过单位） */
@@ -75,7 +79,7 @@ function score1(zh: string, en: string, q: string): number {
   return 0;
 }
 // 开局（build）沿用原 page 的 KIND_ORDER 位次；具体开局同分时靠 late 排在实体结果之后。
-const KIND_ORDER = { page: 0, build: 0, civ: 1, unit: 2, building: 3, tech: 4, bonus: 5, term: 6 } as const;
+const KIND_ORDER = { page: 0, build: 0, patch: 1, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6, term: 7 } as const;
 /** issue 145 E：给只靠拼音命中的结果最多预留这么多位，并提前展示 */
 export const PY_RESERVE = 5;
 /**

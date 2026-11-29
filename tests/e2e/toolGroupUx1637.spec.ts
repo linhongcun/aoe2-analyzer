@@ -185,7 +185,7 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
     }
   }
 
-  // 手机 360×760：team-plan 三模式单行且抽屉自动展开对局计划；army-cost 子导航自然流 flex
+  // 手机 360×760：team-plan 三模式单行且抽屉自动展开开局与对局；army-cost 子导航自然流 flex
   await openAt(page, '/team-plan', { width: 360, height: 760 }, 'light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const teamYs = await page.locator('nav.team-sections a').evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().top)));
@@ -193,7 +193,7 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
   expect(new Set(teamYs).size).toBe(1);
 
   await page.locator('header.topbar button[aria-controls="main-navigation"]').click();
-  const planningDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-planning') });
+  const planningDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-match') });
   await expect(planningDetails).toHaveAttribute('open', '');
 
   await openAt(page, '/production?mode=army-cost', { width: 360, height: 760 }, 'light');

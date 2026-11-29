@@ -72,7 +72,7 @@ describe('首页方向 B #876', () => {
     }
   });
 
-  it('Issue 1638 Home SSR 渲染常用计算工具快捷直达条且与 QUICK_TOOL_SECTIONS 单源一致', () => {
+  it('Issue 1638 Home SSR 渲染常用工具快捷直达条且与 QUICK_TOOL_SECTIONS 单源一致', () => {
     const html = home();
     const refIdx = html.indexOf('class="home-ref"');
     const quickIdx = html.indexOf('data-testid="home-quick"');
@@ -83,7 +83,7 @@ describe('首页方向 B #876', () => {
 
     const quickSection = html.slice(html.lastIndexOf('<section', quickIdx), catalogIdx);
     expect(quickSection).toContain('<section class="home-quick" data-testid="home-quick" aria-labelledby="home-quick-title">');
-    expect(quickSection).toContain('<h2 id="home-quick-title" class="home-quick-title">常用计算工具</h2>');
+    expect(quickSection).toContain('<h2 id="home-quick-title" class="home-quick-title">常用工具</h2>');
     expect(quickSection).not.toContain('<nav');
     expect(quickSection).not.toContain('home-group');
     expect(quickSection).not.toContain('data-k=');
@@ -96,7 +96,7 @@ describe('首页方向 B #876', () => {
     expect(hrefs).toEqual(QUICK_TOOL_SECTIONS.map((section) => section.path));
     expect(hrefs).toEqual(['/duel', '/matchup', '/production', '/simulator', '/compare']);
     expect(labels).toEqual(QUICK_TOOL_SECTIONS.map((section) => section.label));
-    expect(labels).toEqual(['单位 PK', '对局助手', '持续生产', '科技模拟器', '文明对比']);
+    expect(labels).toEqual(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
 
     const iconWrappers = [...quickSection.matchAll(/<span class="home-quick-icon" aria-hidden="true">/g)];
     expect(iconWrappers).toHaveLength(QUICK_TOOL_SECTIONS.length);

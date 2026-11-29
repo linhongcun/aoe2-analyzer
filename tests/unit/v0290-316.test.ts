@@ -11,7 +11,7 @@ import { ALL } from '../../src/shared/nav/sections';
 
 // ---------- #316 ③ ----------
 const OLD_DESC = '对照相容解释、反证和缺失信息，决定下一次补查什么';
-const NEW_DESC = '对照具体信号，判断对手在做什么，安排下一步';
+const NEW_DESC = '对局助手 · 对照侦察信号，选择下一步补查。';
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);

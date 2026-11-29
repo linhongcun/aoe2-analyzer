@@ -111,7 +111,7 @@ export default function Home() {
 
       <section className="home-quick" data-testid="home-quick" aria-labelledby="home-quick-title">
         <h2 id="home-quick-title" className="home-quick-title">
-          常用计算工具
+          常用工具
         </h2>
         <ul className="home-quick-list">
           {QUICK_TOOL_SECTIONS.map((section) => (
@@ -140,6 +140,7 @@ export default function Home() {
                 <p className="home-group-count">
                   <span className="num nw">{group.sections.length}</span> 项
                 </p>
+                <p className="home-group-desc">{group.desc}</p>
               </div>
               <ul>
                 {group.sections.map((section) => (

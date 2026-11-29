@@ -139,7 +139,7 @@ test('Issue 1634 移动抽屉两步直达、左对齐、安全高、唯一当前
         await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveCount(0);
         const quickLinks = nav.locator('.drawer-quick a');
         await expect(quickLinks).toHaveCount(5);
-        await expect(quickLinks).toHaveText(['单位 PK', '对局助手', '持续生产', '科技模拟器', '文明对比']);
+        await expect(quickLinks).toHaveText(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
         await expect(nav.locator('.drawer-quick a[href="#/civs"]')).toHaveCount(0);
         await expect(nav.locator('a[href="#/civs"]')).toHaveCount(1);
         const quickTops = await quickLinks.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
@@ -167,10 +167,10 @@ test('Issue 1634 移动抽屉两步直达、左对齐、安全高、唯一当前
   await expect(nav).toBeVisible();
   expect(await nav.evaluate((el) => el.scrollHeight)).toBeLessThan(1500);
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(nav.locator('#tools-menu [aria-current="page"]')).toHaveCount(1);
+  await expect(nav.locator('#tools-menu [aria-current="page"]')).toHaveCount(0);
   const quickCurrent = nav.locator('.drawer-quick-item.is-current');
   await expect(quickCurrent).toHaveCount(1);
-  expect(await quickCurrent.getAttribute('aria-current')).toBeNull();
+  expect(await quickCurrent.getAttribute('aria-current')).toBe('page');
 
   const layout = await nav.evaluate((el) => {
     const readAlign = (node: Element) => {

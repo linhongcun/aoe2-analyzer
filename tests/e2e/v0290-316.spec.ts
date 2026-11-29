@@ -12,7 +12,7 @@ const toolsButton = (page: Page) => page.getByRole('button', { name: '工具', e
 test.describe('#316 首页与导航', () => {
   test('首页四组卡片的「打开」提示一致（全显示或全不显示），读屏名称不重复「打开」', async ({ page }) => {
     await page.goto('./#/');
-    const cards = page.locator('#home a.hcard');
+    const cards = page.locator('#home .home-group a');
     await expect(cards.first()).toBeVisible();
     // 按实际是否看得见判断（用 CSS 统一隐藏也算「都不显示」）
     const flags = await cards.evaluateAll((els) =>
@@ -31,8 +31,8 @@ test.describe('#316 首页与导航', () => {
 
   test('「侦察辨析」不再列入首页和工具菜单，指南页仍用新措辞', async ({ page }) => {
     await page.goto('./#/');
-    const NEW = '对照具体信号，判断对手在做什么，安排下一步';
-    await expect(page.locator('#home a.hcard[href$="/scouting"]')).toHaveCount(0);
+    const NEW = '对照具体信号，记录观察，安排下一步行动。';
+    await expect(page.locator('#home .home-group a[href$="/scouting"]')).toHaveCount(0);
     await toolsButton(page).click();
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
@@ -55,7 +55,7 @@ test.describe('#316 首页与导航', () => {
         await menuButton(page).click();
         await expect(toolsButton(page), route).toHaveCount(0);
         await expect(page.locator('nav.mainnav [aria-current="page"]'), route).toHaveCount(1);
-        const current = page.locator(`#tools-menu a[href$="#${route}"]`);
+        const current = route === '/matchup' ? page.locator(`.drawer-quick a[href$="#${route}"]`) : page.locator(`#tools-menu a[href$="#${route}"]`);
         await expect(current).toBeVisible();
         await expect(current).toHaveAttribute('aria-current', 'page');
         await noOverflow(page);
@@ -66,7 +66,7 @@ test.describe('#316 首页与导航', () => {
     });
 
   for (const width of [360, 390])
-    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且四组默认折叠`, async ({ page }) => {
+    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且五组默认折叠`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const route of ['/', '/civs', '/units']) {
         await page.goto('./#' + route);
@@ -76,8 +76,8 @@ test.describe('#316 首页与导航', () => {
         await expect(quickLinks, route).toHaveCount(5);
         await expect(quickLinks.first(), route).toBeVisible();
         const groups = page.locator('#tools-menu > details');
-        await expect(groups, route).toHaveCount(4);
-        for (let i = 0; i < 4; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
+        await expect(groups, route).toHaveCount(5);
+        for (let i = 0; i < 5; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
         await page.keyboard.press('Escape');
       }
     });
@@ -103,7 +103,7 @@ test.describe('#316 首页与导航', () => {
     test(`首页 @${width}：.num 不折行`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('./#/');
-      await expect(page.locator('#home a.hcard').first()).toBeVisible();
+      await expect(page.locator('#home .home-group a').first()).toBeVisible();
       expect(await wrappedNums(page, 'main')).toEqual([]);
     });
 });
