@@ -163,7 +163,9 @@ test('Issue 1494 桌面 1280（浅/深双主题）：330/329 龙脉、567/1134/5
   await open(page, '/unit/542', 1280, 900, 'light');
   const s542 = page.locator('#unit-civ-rank');
   await expandAllRows(s542);
-  await expect(s542.locator('tr[data-civ="Chinese"] [data-t="ucr-modeled-tag"]')).toHaveText('对所有建筑、战象、步兵 +25% · 火箭术');
+  // issue 1697 起：兼有常规面板命中的火箭术改在独特科技明细内披露，不再重复出绿标签；纯机制的丹麦来源仍保留原标签。
+  await expect(s542.locator('tr[data-civ="Chinese"] [data-t="ucr-modeled-tag"]')).toHaveCount(0);
+  await expect(s542.locator('tr[data-civ="Chinese"] [data-t="ucr-utech-btn"]')).toContainText('火箭术');
   await expect(s542.locator('tr[data-civ="Danes"] [data-t="ucr-modeled-tag"]')).toHaveText('对所有建筑 +40% · 北方人之怒');
 
   // 6. 283 重装骑士（深色选中 + 按文明排序）：五类标签同表 + 注脚严格顺序 miss → filter → bdr → modeled → relic(last)

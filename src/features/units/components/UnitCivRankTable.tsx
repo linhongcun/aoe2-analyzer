@@ -18,6 +18,7 @@ import { CivIcon } from '../../../shared/ui/art';
 import { CivRankMechTag } from '../../../shared/ui/CivRankMechTag';
 import { Icon } from '../../../shared/ui/Icon';
 import { CivRankIgnoreArmorTag, CivRankModeledTag, formatBdrDetail, UnitCivRankDetailMech } from './UnitCivRankModeled';
+import { UnitCivRankUTechDetail, UnitCivRankUTechTag, type UtechExpansion } from './UnitCivRankUTech';
 
 interface UnitCivRankTableProps {
   data: UnitCivRankResult;
@@ -28,11 +29,11 @@ interface UnitCivRankTableProps {
   selected: readonly string[];
   /** issue 1567：允许勾选进入单位 PK（默认 data.canDuel && data.rows.length >= 2；科技筛选命中 < 2 家时关闭以隐藏无效单选圈） */
   allowSelect?: boolean;
-  expandedCiv: string | null;
+  utechExp: UtechExpansion | null;
   preserveSearch: string;
   onSort: (col: RankSortCol) => void;
   onToggleSelect: (civ: string) => void;
-  onToggleExpand: (civ: string) => void;
+  onToggleUtech: (civ: string, techId: number | null) => void;
 }
 
 function handleSimLinkClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -41,7 +42,17 @@ function handleSimLinkClick(event: MouseEvent<HTMLAnchorElement>) {
   }
 }
 
-function CivTags({ row }: { row: UnitCivRankRow }) {
+function CivTags({
+  row,
+  narrow,
+  utechExp,
+  onToggleUtech,
+}: {
+  row: UnitCivRankRow;
+  narrow: boolean;
+  utechExp: UtechExpansion | null;
+  onToggleUtech: (civ: string, techId: number | null) => void;
+}) {
   const relic = row.relicBonus;
   return (
     <div className="ucr-civ-tags">
@@ -92,6 +103,17 @@ function CivTags({ row }: { row: UnitCivRankRow }) {
       ) : (
         <span className="ucr-all-tech">科技齐全</span>
       )}
+      {row.uniqueTechs?.map((tech) => (
+        <UnitCivRankUTechTag
+          key={tech.techId}
+          civ={row.civ}
+          civZh={row.civZh}
+          tech={tech}
+          narrow={narrow}
+          open={!narrow && utechExp?.civ === row.civ && utechExp.techId === tech.techId}
+          onToggle={onToggleUtech}
+        />
+      ))}
     </div>
   );
 }
@@ -176,11 +198,11 @@ export function UnitCivRankTable({
   sortDir,
   selected,
   allowSelect,
-  expandedCiv,
+  utechExp,
   preserveSearch,
   onSort,
   onToggleSelect,
-  onToggleExpand,
+  onToggleUtech,
 }: UnitCivRankTableProps) {
   const showSelectCol = allowSelect ?? (data.canDuel && data.rows.length >= 2);
   const applicableSet = new Set(data.applicableCols);
@@ -219,7 +241,7 @@ export function UnitCivRankTable({
           <tbody>
             {rows.map((row) => {
               const slot = slotOf(row.civ);
-              const expanded = expandedCiv === row.civ;
+              const expanded = utechExp?.civ === row.civ;
               const simHref = buildCivRankSimHref(data.unitId, row, data.age, preserveSearch);
               return (
                 <Fragment key={row.civ}>
@@ -234,7 +256,7 @@ export function UnitCivRankTable({
                         <CivIcon c={{ en: row.civ }} alt="" />
                         <span className="ucr-civ-name">{row.civZh}</span>
                       </div>
-                      <CivTags row={row} />
+                      <CivTags row={row} narrow={narrow} utechExp={utechExp} onToggleUtech={onToggleUtech} />
                     </td>
                     <td className={sortCol === 'civ' ? 'ucr-num-cell' : 'ucr-num-cell is-sorted'}>
                       <MetricCellContent data={data} row={row} col={activeMetricCol} />
@@ -244,17 +266,25 @@ export function UnitCivRankTable({
                         type="button"
                         className="ucr-exp-btn"
                         aria-expanded={expanded}
+                        aria-controls={expanded ? `ucr-detail-${row.civ}` : undefined}
                         aria-label={expanded ? `收起${row.civZh}明细` : `展开${row.civZh}明细`}
-                        onClick={() => onToggleExpand(row.civ)}
+                        onClick={() => onToggleUtech(row.civ, null)}
                       >
                         <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />
                       </button>
                     </td>
                   </tr>
                   {expanded && (
-                    <tr className="ucr-detail-row" data-civ-detail={row.civ}>
+                    <tr className="ucr-detail-row" id={`ucr-detail-${row.civ}`} data-civ-detail={row.civ}>
                       <td colSpan={colSpan}>
                         <div className="ucr-detail-box">
+                          {row.uniqueTechs?.length ? (
+                            <div className="ucr-utech-detail-list">
+                              {row.uniqueTechs.map((tech) => (
+                                <UnitCivRankUTechDetail key={tech.techId} tech={tech} />
+                              ))}
+                            </div>
+                          ) : null}
                           <dl className="ucr-dl">
                             {RANK_METRIC_COLS.map((meta) => (
                               <div key={meta.col} className="ucr-dl-item">
@@ -341,37 +371,51 @@ export function UnitCivRankTable({
           {rows.map((row) => {
             const slot = slotOf(row.civ);
             const simHref = buildCivRankSimHref(data.unitId, row, data.age, preserveSearch);
+            const openTech = row.uniqueTechs?.find((tech) => utechExp?.civ === row.civ && utechExp.techId === tech.techId);
             return (
-              <tr key={row.civ} className={slot ? 'ucr-row is-selected' : 'ucr-row'} data-civ={row.civ}>
-                {showSelectCol && (
+              <Fragment key={row.civ}>
+                <tr className={slot ? 'ucr-row is-selected' : 'ucr-row'} data-civ={row.civ}>
+                  {showSelectCol && (
+                    <td className="ucr-action-cell">
+                      <SelectButton row={row} slot={slot} full={full} onToggle={onToggleSelect} />
+                    </td>
+                  )}
+                  <td className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
+                    <div className="ucr-civ-head">
+                      <CivIcon c={{ en: row.civ }} alt="" />
+                      <span className="ucr-civ-name">{row.civZh}</span>
+                    </div>
+                    <CivTags row={row} narrow={narrow} utechExp={utechExp} onToggleUtech={onToggleUtech} />
+                  </td>
+                  {RANK_METRIC_COLS.map((meta) => (
+                    <td key={meta.col} className={sortCol === meta.col ? 'ucr-num-cell is-sorted' : 'ucr-num-cell'}>
+                      <MetricCellContent data={data} row={row} col={meta.col} />
+                    </td>
+                  ))}
                   <td className="ucr-action-cell">
-                    <SelectButton row={row} slot={slot} full={full} onToggle={onToggleSelect} />
+                    <Link
+                      className="ucr-sim-btn"
+                      to={simHref}
+                      aria-label={`在模拟器打开${row.civZh}${ageLabel}满科技`}
+                      title={`在模拟器打开${row.civZh}${ageLabel}满科技`}
+                      onClick={handleSimLinkClick}
+                    >
+                      <Icon name="flask-conical" />
+                    </Link>
                   </td>
-                )}
-                <td className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
-                  <div className="ucr-civ-head">
-                    <CivIcon c={{ en: row.civ }} alt="" />
-                    <span className="ucr-civ-name">{row.civZh}</span>
-                  </div>
-                  <CivTags row={row} />
-                </td>
-                {RANK_METRIC_COLS.map((meta) => (
-                  <td key={meta.col} className={sortCol === meta.col ? 'ucr-num-cell is-sorted' : 'ucr-num-cell'}>
-                    <MetricCellContent data={data} row={row} col={meta.col} />
-                  </td>
-                ))}
-                <td className="ucr-action-cell">
-                  <Link
-                    className="ucr-sim-btn"
-                    to={simHref}
-                    aria-label={`在模拟器打开${row.civZh}${ageLabel}满科技`}
-                    title={`在模拟器打开${row.civZh}${ageLabel}满科技`}
-                    onClick={handleSimLinkClick}
+                </tr>
+                {openTech && (
+                  <tr
+                    className="ucr-detail-row ucr-utech-detail-row"
+                    id={`ucr-utech-${row.civ}-${openTech.techId}`}
+                    data-civ-utech-detail={`${row.civ}-${openTech.techId}`}
                   >
-                    <Icon name="flask-conical" />
-                  </Link>
-                </td>
-              </tr>
+                    <td colSpan={RANK_METRIC_COLS.length + 2 + (showSelectCol ? 1 : 0)}>
+                      <UnitCivRankUTechDetail tech={openTech} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
