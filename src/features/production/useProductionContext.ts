@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { coreCache, loadCore, loadTrees, treesCache } from '../../data';
 import type { ProductionContext } from '../../domain/production';
+import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
 
 export function useProductionContext() {
   const [context, setContext] = useState<ProductionContext | null>(() => (coreCache && treesCache ? { core: coreCache, trees: treesCache } : null));
@@ -12,8 +13,8 @@ export function useProductionContext() {
       ([core, trees]) => {
         if (active) setContext({ core, trees });
       },
-      () => {
-        if (active) setError(true);
+      (err: unknown) => {
+        if (active) handleDynamicImportError(err, () => active && setError(true), { shouldProceed: () => active });
       },
     );
     return () => {

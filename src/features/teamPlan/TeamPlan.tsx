@@ -10,6 +10,7 @@ import { ToolFooter } from '../../shared/ui/ToolShell';
 import { PlanEditor } from './PlanEditor';
 import { PrintPlan } from './PrintPlan';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/utils/chunkRecoveryBrowser';
 import './teamPlan.css';
 
 export { unitOptionLabel } from './teamPlanLabels';
@@ -42,8 +43,8 @@ export default function TeamPlanPage() {
       .then(([core, trees]) => {
         if (active) setContext({ core, trees });
       })
-      .catch(() => {
-        if (active) setLoadError('单位资料加载失败，请刷新页面重试。');
+      .catch((error: unknown) => {
+        if (active) handleDynamicImportError(error, () => active && setLoadError('单位资料加载失败，请刷新页面重试。'), { shouldProceed: () => active });
       });
     return () => {
       active = false;
@@ -119,7 +120,7 @@ export default function TeamPlanPage() {
           <div role={loadError ? 'alert' : 'status'} className="tp-panel">
             <p>{loadError || '正在加载文明、单位与前置资料。'}</p>
             {!!loadError && (
-              <button className="btn" onClick={() => window.location.reload()}>
+              <button className="btn" onClick={() => reloadAfterManualReset()}>
                 刷新重试
               </button>
             )}

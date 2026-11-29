@@ -9,6 +9,7 @@ import { Icon } from '../../shared/ui/Icon';
 import { TeamSections } from '../../shared/ui/TeamSections';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/utils/chunkRecoveryBrowser';
 import type { TeamFitResultsProps } from './TeamFitResults';
 import './teamFit.css';
 
@@ -26,8 +27,9 @@ export default function TeamFit() {
       .then(([core, trees, module]) => {
         if (active) setLoaded({ props: { core, trees }, Results: module.default });
       })
-      .catch(() => {
-        if (active) setFailed(true);
+      .catch((error: unknown) => {
+        if (!active) return;
+        handleDynamicImportError(error, () => active && setFailed(true), { shouldProceed: () => active });
       });
     return () => {
       active = false;
@@ -162,7 +164,7 @@ export default function TeamFit() {
             <div className="tf-error" role="alert">
               <h2>搭配资料加载失败</h2>
               <p>你的选择已保留。重新加载后再查看关联。</p>
-              <button className="btn" onClick={() => window.location.reload()}>
+              <button className="btn" onClick={() => reloadAfterManualReset()}>
                 重新加载资料
               </button>
             </div>

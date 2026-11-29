@@ -6,14 +6,23 @@ import {
   CHUNK_RELOAD_WINDOW_MS,
   clearChunkReloadMarker,
   decideChunkReload,
+  extractEntryModuleScriptSrc,
   formatErrorDetail,
   isChunkLoadError,
+  isCrossDeployEntryHtml,
+  normalizeEntryScriptUrl,
   normalizeHashPath,
   readChunkReloadState,
   type ReloadStorageLike,
 } from '../../src/domain/chunkRecovery';
 import { ErrorBoundary } from '../../src/shared/ui/ErrorRecovery';
-import { installPreloadErrorRecovery, isMarkedPreloadError } from '../../src/shared/utils/chunkRecoveryBrowser';
+import {
+  installPreloadErrorRecovery,
+  isMarkedPreloadError,
+  markPreloadError,
+  probeCrossDeployEntry,
+  tryRecoverCrossDeployChunkError,
+} from '../../src/shared/utils/chunkRecoveryBrowser';
 
 function memoryStorage(initial: Record<string, string> = {}): ReloadStorageLike & { dump(): Record<string, string> } {
   const map = new Map<string, string>(Object.entries(initial));
@@ -408,5 +417,81 @@ describe('ErrorBoundary 双壳与双态恢复渲染（Issue 1278）', () => {
     expect(store.getItem(CHUNK_RELOAD_STORAGE_KEY)).toBeNull();
     expect(collectText(renderer)).toContain('安全首页');
     spy.mockRestore();
+  });
+});
+
+describe('跨版入口探针与安全单次重载（Issue 1669）', () => {
+  const BASE = 'https://linhongcun.github.io/aoe2-analyzer/';
+  const OLD_SRC = './assets/index-OLD111.js';
+  const NEW_HTML = '<!doctype html><script crossorigin src="./assets/index-NEW222.js" type="module"></script>';
+  const fakeDoc = (src: string | null) =>
+    ({ baseURI: BASE, querySelectorAll: () => (src === null ? [] : [{ getAttribute: (n: string) => (n === 'src' ? src : null) }]) }) as unknown as Document;
+  const fakeWin = (hash = '#/civ/Britons') => ({ location: { hash, reload: vi.fn() } }) as unknown as Window;
+  const htmlFetch = (status: number, body: string) => vi.fn(async () => ({ status, text: async () => body }) as unknown as Response);
+
+  it('解析入口 module 脚本并严格比对同版、跨版与异常 HTML', () => {
+    const html =
+      '<!-- <script type="module" src="./assets/old.js"></script> --><script type="module" src="/@vite/client"></script><SCRIPT SRC="./assets/index-NEW222.js" TYPE=\'module\'></SCRIPT>';
+    expect(extractEntryModuleScriptSrc(html)).toBe('./assets/index-NEW222.js');
+    expect(normalizeEntryScriptUrl(OLD_SRC, BASE)).toBe(`${BASE}assets/index-OLD111.js`);
+    expect(normalizeEntryScriptUrl('https://evil.example/a.js', BASE)).toBeNull();
+    expect(isCrossDeployEntryHtml(`<script type="module" src="${BASE}assets/index-OLD111.js"></script>`, OLD_SRC, BASE)).toBe(false);
+    expect(isCrossDeployEntryHtml(NEW_HTML, OLD_SRC, BASE)).toBe(true);
+    const bads = '|{"ok":true}|<script src="./a.js"></script>|<script type="module">1</script>|<script type="module" src="https://evil.example/a.js"></script>';
+    for (const bad of bads.split('|')) expect(isCrossDeployEntryHtml(bad, OLD_SRC, BASE)).toBe(false);
+  });
+
+  it('断网、非 200、超时、同版、非 chunk 错误与 dev 均不重载，并发探针去重', async () => {
+    const chunkErr = new TypeError('Failed to fetch dynamically imported module: https://example.com/assets/BonusBody-a.js');
+    const reload = vi.fn();
+    const baseOpts = { win: fakeWin(), doc: fakeDoc(OLD_SRC), getStorage: () => memoryStorage(), reload };
+    const cases: Array<[unknown, Record<string, unknown>, string]> = [
+      [new TypeError('Cannot read properties of undefined'), { fetchImpl: htmlFetch(200, NEW_HTML) }, 'not-chunk-error'],
+      [chunkErr, { doc: fakeDoc('/src/main.tsx'), fetchImpl: htmlFetch(200, NEW_HTML) }, 'no-running-entry'],
+      [chunkErr, { fetchImpl: vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))) }, 'probe-failed'],
+      [chunkErr, { fetchImpl: htmlFetch(500, NEW_HTML) }, 'probe-failed'],
+      [chunkErr, { fetchImpl: htmlFetch(404, NEW_HTML) }, 'probe-failed'],
+      [chunkErr, { timeoutMs: 10, fetchImpl: vi.fn(() => new Promise<Response>(() => {})) }, 'probe-failed'],
+      [chunkErr, { fetchImpl: htmlFetch(200, `<script type="module" src="${OLD_SRC}"></script>`) }, 'same-entry'],
+    ];
+    for (const [err, extra, reason] of cases) expect((await tryRecoverCrossDeployChunkError(err, { ...baseOpts, ...extra })).reason).toBe(reason);
+    expect(reload).not.toHaveBeenCalled();
+
+    let resolveFetch!: (res: Response) => void;
+    const sharedFetch = vi.fn(() => new Promise<Response>((r) => void (resolveFetch = r)));
+    const probe = () => probeCrossDeployEntry({ doc: fakeDoc(OLD_SRC), fetchImpl: sharedFetch });
+    const pair = [probe(), probe()];
+    resolveFetch({ status: 200, text: async () => NEW_HTML } as unknown as Response);
+    expect(await Promise.all(pair)).toEqual(['cross-deploy', 'cross-deploy']);
+    expect(sharedFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('30s 防循环、隐私模式降级、手动重试清标单次重载与标记预加载错误', async () => {
+    const t0 = 1_700_000_000_000;
+    const store = memoryStorage(),
+      reload = vi.fn(),
+      beforeReload = vi.fn(),
+      err = new Error('本地化模块加载错误');
+    markPreloadError(err);
+    const base = {
+      win: fakeWin('#/civ/Britons'),
+      doc: fakeDoc(OLD_SRC),
+      fetchImpl: htmlFetch(200, NEW_HTML),
+      getStorage: () => store,
+      reload,
+      beforeReload,
+      now: () => t0,
+    };
+    const run = (extra = {}) => tryRecoverCrossDeployChunkError(err, { ...base, ...extra });
+    expect(await run({ shouldProceed: () => false })).toEqual({ recovered: false, reason: 'aborted' });
+    expect(await run()).toEqual({ recovered: true, reason: 'reloaded' });
+    expect(beforeReload).toHaveBeenCalledTimes(1);
+    expect(store.getItem(CHUNK_RELOAD_STORAGE_KEY)).not.toBeNull();
+    expect(await run({ now: () => t0 + 1000 })).toEqual({ recovered: false, reason: 'already-retried' });
+    expect(await run({ manual: true })).toEqual({ recovered: true, reason: 'manual-reloaded' });
+    expect(store.getItem(CHUNK_RELOAD_STORAGE_KEY)).toBeNull();
+    expect(await run({ getStorage: () => throwingStorage() })).toEqual({ recovered: false, reason: 'storage-unavailable' });
+    expect(await run({ getStorage: () => throwingStorage(), manual: true })).toEqual({ recovered: true, reason: 'manual-reloaded' });
+    expect(reload).toHaveBeenCalledTimes(3);
   });
 });

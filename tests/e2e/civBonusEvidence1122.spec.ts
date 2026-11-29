@@ -344,3 +344,133 @@ test.describe('civ bonus evidence dialog', () => {
     await expect(reopened.locator('.civ-bonus-dialog-original')).toHaveText(nextOriginal);
   });
 });
+
+async function setupCrossDeployBonusFixture(
+  page: import('@playwright/test').Page,
+  { failLoads = 1, staleEntryLoads = 1 }: { failLoads?: number; staleEntryLoads?: number } = {},
+) {
+  let docRequests = 0;
+  let loadCount = 0;
+  page.on('load', () => {
+    loadCount += 1;
+  });
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    const url = req.url();
+    const pathname = new URL(url).pathname;
+    if (req.resourceType() === 'document' && (pathname === '/' || pathname.endsWith('/index.html'))) {
+      docRequests += 1;
+      await route.continue();
+      return;
+    }
+    if (req.resourceType() === 'fetch' && (pathname === '/' || pathname.endsWith('/index.html')) && docRequests <= staleEntryLoads) {
+      const response = await route.fetch();
+      const html = await response.text();
+      const patched = html.replace(/(<script\b[^>]*type="module"[^>]*src=")([^"]+)(")/i, `$1./assets/index-NEW${docRequests}1669.js$3`);
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: patched });
+      return;
+    }
+    if (req.resourceType() === 'script' && /bonusbody-[^/]+\.js/iu.test(url) && docRequests <= failLoads) {
+      await route.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Page not found</title>' });
+      return;
+    }
+    await route.continue();
+  });
+  return { getLoadCount: () => loadCount };
+}
+
+test.describe('Issue 1669 cross-deploy bonus dialog recovery', () => {
+  for (const sample of [
+    { id: 'Britons-0', original: '羊倌工作速度 +25%', expectedText: '暂无本条对应的原始数据记录' },
+    { id: 'Britons-team', original: '靶场工作速度 +10%', expectedText: '团队加成对你和所有盟友生效（包括你自己）。' },
+  ] as const) {
+    test(`cross-deploy 404 reloads once, reopens ${sample.id} and restores scroll/focus`, async ({ page }) => {
+      const tracker = await setupCrossDeployBonusFixture(page, { failLoads: 1, staleEntryLoads: 1 });
+      await page.goto('./#/civ/Britons');
+      const trigger = row(page, sample.id).getByRole('button', { name: /作用与依据/u });
+      await trigger.scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollTo(0, 280));
+      const sourceY = await page.evaluate(() => window.scrollY);
+      expect(sourceY).toBeGreaterThan(0);
+
+      await trigger.click();
+      await expect.poll(() => tracker.getLoadCount(), { timeout: 15000 }).toBe(2);
+      await expect(page).toHaveURL(/#\/civ\/Britons$/u);
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible({ timeout: 15000 });
+      await expect(dialog.locator('.civ-bonus-dialog-original')).toHaveText(sample.original);
+      await expect(dialog).toContainText(sample.expectedText);
+      await expect(dialog.locator('.civ-bonus-dialog-error')).toHaveCount(0);
+      await expect(dialog.getByRole('heading', { name: '作用与依据' })).toBeFocused();
+      expect(tracker.getLoadCount()).toBe(2);
+      await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem('aoe2-bonus-dialog-recovery'))).toBeNull();
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+      await expect(trigger).toBeFocused();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(sourceY);
+    });
+  }
+
+  test('persistent cross-deploy 404 stops after one reload and falls back to error state', async ({ page }) => {
+    const tracker = await setupCrossDeployBonusFixture(page, { failLoads: 99, staleEntryLoads: 99 });
+    await page.goto('./#/civ/Britons');
+    await row(page, 'Britons-0')
+      .getByRole('button', { name: /作用与依据/u })
+      .click();
+    await expect.poll(() => tracker.getLoadCount(), { timeout: 15000 }).toBe(2);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.civ-bonus-dialog-error')).toContainText('这条加成的明细读取失败', { timeout: 15000 });
+    await expect(dialog.locator('.civ-bonus-dialog-original')).toHaveText('羊倌工作速度 +25%');
+    await page.waitForTimeout(300);
+    expect(tracker.getLoadCount()).toBe(2);
+  });
+
+  test('offline click does not reload, keeps error state and recovers locally once back online', async ({ page, context }) => {
+    let loadCount = 0;
+    page.on('load', () => {
+      loadCount += 1;
+    });
+    await page.goto('./#/civ/Britons');
+    await expect(row(page, 'Britons-0')).toBeVisible();
+    expect(loadCount).toBe(1);
+
+    await context.setOffline(true);
+    try {
+      const dialog = await open(page, 'Britons-0');
+      await expect(dialog.locator('.civ-bonus-dialog-error')).toContainText('这条加成的明细读取失败', { timeout: 15000 });
+      await expect(dialog.locator('.civ-bonus-dialog-original')).toHaveText('羊倌工作速度 +25%');
+      expect(loadCount).toBe(1);
+    } finally {
+      await context.setOffline(false);
+    }
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: '重试读取明细' }).click();
+    await expect(dialog).toContainText('暂无本条对应的原始数据记录');
+    await expect(dialog.locator('.civ-bonus-dialog-error')).toHaveCount(0);
+    expect(loadCount).toBe(1);
+  });
+
+  test('privacy mode SecurityError skips auto-reload and recovers via manual retry', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('Storage disabled', 'SecurityError');
+        },
+      });
+    });
+    const tracker = await setupCrossDeployBonusFixture(page, { failLoads: 1, staleEntryLoads: 1 });
+    await page.goto('./#/civ/Britons');
+    const dialog = await open(page, 'Britons-0');
+    await expect(dialog.locator('.civ-bonus-dialog-error')).toContainText('这条加成的明细读取失败', { timeout: 15000 });
+    expect(tracker.getLoadCount()).toBe(1);
+
+    await dialog.getByRole('button', { name: '重试读取明细' }).click();
+    await expect.poll(() => tracker.getLoadCount(), { timeout: 15000 }).toBe(2);
+    const recovered = await open(page, 'Britons-0');
+    await expect(recovered).toContainText('暂无本条对应的原始数据记录');
+    await expect(recovered.locator('.civ-bonus-dialog-error')).toHaveCount(0);
+    expect(tracker.getLoadCount()).toBe(2);
+  });
+});

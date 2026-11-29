@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { CircleAlert, RotateCw } from 'lucide-react';
+import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
 
 /** 时间线加载失败（数据分包取不到）或计算出错时的状态：说明 + 重试，不留白屏 */
 function TimelineError({ onRetry }: { onRetry: () => void }) {
@@ -39,7 +40,12 @@ export default function TimelineLoader() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    import('./BuildTimelineView').then((m) => live && setView(() => m.default)).catch(() => live && setFailed(true));
+    import('./BuildTimelineView')
+      .then((m) => live && setView(() => m.default))
+      .catch((error: unknown) => {
+        if (!live) return;
+        handleDynamicImportError(error, () => live && setFailed(true), { manual: attempt > 0, shouldProceed: () => live });
+      });
     return () => {
       live = false;
     };

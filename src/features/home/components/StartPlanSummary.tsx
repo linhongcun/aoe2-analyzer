@@ -8,6 +8,7 @@ import { scenePlanOptions, scenarioProfile, scenarioRows, scenarioVersion, type 
 import { ageRoutes } from '../../../domain/ageRoutes';
 import { sceneDefaults } from '../../../domain/startGameInputs';
 import type { StartState } from '../../../domain/startGame';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { SceneEvidence } from './ScenarioSuggestions';
 import { RouteEvidence } from './RouteContinuity';
 import { SceneTechnologies, technologyPlanLabel } from './TechnologyPlans';
@@ -25,8 +26,10 @@ export default function StartPlanSummary({ state }: { state: StartState }) {
       .then(([core, trees, catalog]) => {
         if (live) setData({ context: { core, trees }, orders: catalog.buildOrders });
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error: unknown) => {
+        if (!live) return;
+        if (attempt > 0) handleDynamicImportError(error, () => live && setFailed(true), { manual: true, shouldProceed: () => live });
+        else setFailed(true);
       });
     return () => {
       live = false;

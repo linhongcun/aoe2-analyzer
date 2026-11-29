@@ -23,6 +23,7 @@ import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolExample, ToolGrid } from '../../shared/ui/ToolShell';
 import { Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/utils/chunkRecoveryBrowser';
 import './mixedArmy.css';
 
 /** issue 271：每页/每卡第一次出现的站内单位名链到详情（Steve：后面重复不必再链；精锐形态也算「胡斯派战车」） */
@@ -255,8 +256,8 @@ export default function MixedArmy() {
       .then(([core, trees]) => {
         if (active) setContext({ core, trees });
       })
-      .catch(() => {
-        if (active) setLoadError(true);
+      .catch((error: unknown) => {
+        if (active) handleDynamicImportError(error, () => active && setLoadError(true), { shouldProceed: () => active });
       });
     return () => {
       active = false;
@@ -329,7 +330,7 @@ export default function MixedArmy() {
       {loadError ? (
         <div role="alert" className="mixed-error">
           <p>固定资料加载失败，暂时无法核对前置。</p>
-          <button className="btn" type="button" onClick={() => window.location.reload()}>
+          <button className="btn" type="button" onClick={() => reloadAfterManualReset()}>
             重新加载资料
           </button>
         </div>

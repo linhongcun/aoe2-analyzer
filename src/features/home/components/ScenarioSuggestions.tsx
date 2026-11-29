@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { civByEn, loadCore, loadTrees } from '../../../data';
 import { formatHp } from '../../../domain/hpFormat';
 import { Icon } from '../../../shared/ui/Icon';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import {
   DEFAULT_FLANK_SCENE,
   DEFAULT_SCENE,
@@ -41,8 +42,10 @@ export default function ScenarioSuggestions({ state, onChange }: { state: StartS
       .then(([core, trees]) => {
         if (live) setContext({ core, trees });
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error: unknown) => {
+        if (!live) return;
+        if (attempt > 0) handleDynamicImportError(error, () => live && setFailed(true), { manual: true, shouldProceed: () => live });
+        else setFailed(true);
       });
     return () => {
       live = false;
