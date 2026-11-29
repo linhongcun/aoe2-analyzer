@@ -321,4 +321,21 @@ describe('固定数据实战单位与有界性能', () => {
     expect(performance.now() - scanStart).toBeLessThan(2500);
     expect(groupFight(a, 201, b, 200)).toMatchObject({ status: 'error', reason: expect.stringContaining('200 个单位') });
   });
+
+  it('Issue 1655: 1 射程多排近战 maxMelee 准确统计同时活跃出手人数且 0 射程近战统计不变', () => {
+    const pal = get(569, 'Franks').F;
+    const kam = groupFight(get(881, 'Incas').F, 30, pal, 30);
+    const kamRec = groupFight(get(881, 'Incas').F, 30, pal, 30, { recordReplay: true });
+    const carrack = groupFight(get(2628, 'Spanish').F, 10, get(532, 'Spanish').F, 10);
+    const steppe = groupFight(get(1372, 'Mongols').F, 30, pal, 30);
+    const mirrorPal = groupFight(pal, 30, pal, 30);
+    if (kam.status !== 'win' || kamRec.status !== 'win' || carrack.status !== 'win' || steppe.status !== 'win' || mirrorPal.status === 'error') {
+      throw new Error('unexpected status');
+    }
+    expect([kam.winner, kam.aAlive, kam.contact.a[0]!.maxMelee, kam.contact.b[0]!.maxMelee]).toEqual(['a', 16, 18, 4]);
+    expect(kamRec.contact.a[0]!.maxMelee).toBe(kam.contact.a[0]!.maxMelee);
+    expect([carrack.winner, carrack.contact.a[0]!.maxMelee]).toEqual(['a', 6]);
+    expect([steppe.winner, steppe.contact.a[0]!.maxMelee, steppe.contact.b[0]!.maxMelee]).toEqual(['a', 15, 5]);
+    expect([mirrorPal.contact.a[0]!.maxMelee, mirrorPal.contact.b[0]!.maxMelee]).toEqual([5, 5]);
+  });
 });

@@ -373,9 +373,9 @@ export function contactFight(
       }
       if (leavingOpening) closeOpening();
       lastAttack = time;
-      for (const [army, volley, rows, ks, front] of [
-        [A, aShots, contact.a, kA, left.front],
-        [B, bShots, contact.b, kB, right.front],
+      for (const [army, volley, elig, rows, ks, front] of [
+        [A, aShots, inA, contact.a, kA, left.front],
+        [B, bShots, inB, contact.b, kB, right.front],
       ] as const) {
         army.forEach((row, i) => {
           const ranks = volley[i]!;
@@ -391,8 +391,22 @@ export function contactFight(
               clock.cycles++;
             }
           }
-          const key = row.fighter.ranged ? 'maxRanged' : 'maxMelee';
-          rows[i]![key] = Math.max(rows[i]![key], fired);
+          if (row.fighter.ranged) {
+            rows[i]!.maxRanged = Math.max(rows[i]!.maxRanged, fired);
+          } else {
+            let activeMelee = 0;
+            for (const rank of elig[i]!) {
+              if (rank.leaving) continue;
+              if (row.canFightAtMultipleDepths) {
+                for (let k = rank.first; k < rank.first + rank.count; k++) {
+                  if ((row.clocks[k]?.cycles ?? 0) > 0) activeMelee++;
+                }
+              } else if ((row.clocks[rank.first]?.cycles ?? 0) > 0) {
+                activeMelee += rank.count;
+              }
+            }
+            rows[i]!.maxMelee = Math.max(rows[i]!.maxMelee, fired, activeMelee);
+          }
           if (kiteMode) recordKiteVolley(row, front, ks, time, bothEngaged, gap);
         });
       }

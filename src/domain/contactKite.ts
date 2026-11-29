@@ -96,6 +96,8 @@ export interface KiteStep {
   escTargetB: number;
   advStopA: number;
   advStopB: number;
+  advFreeA: number;
+  advFreeB: number;
   bothEngaged: boolean;
   aFrontMoving: boolean;
   bFrontMoving: boolean;
@@ -204,8 +206,8 @@ export function computeKiteStep(left: KiteFormation, right: KiteFormation, kA: K
   const bothEngaged = canVolleyKite(left.front, kA) && canVolleyKite(right.front, kB) && kA.engaged && kB.engaged;
 
   const updateMinEsc = (front: KiteRowState, other: KiteRowState, ks: KiteRuntime, active: boolean, otherNotChasing: boolean) => {
-    // Round 4 P2-2: 合成防御，用 Math.max(other.rof, other.delay) 计算对手追击内收有效射程
-    const otherWait = Math.max(other.fighter.rof, other.delay);
+    // 合成防御：与高速追击冷却内收深度 safeStop 一致，按 rof + delay 估算对手有效射程
+    const otherWait = other.fighter.rof + other.delay;
     const otherEffectiveRng = other.fighter.rng - (other.speed > front.speed + EPS ? front.speed * otherWait + CHASE_MARGIN : 0);
     const otherSpd = otherNotChasing
       ? 0
@@ -251,25 +253,38 @@ export function computeKiteStep(left: KiteFormation, right: KiteFormation, kA: K
   const remRetA = retA ? (kA.retreatUntil !== null ? Math.max(0, kA.retreatUntil - time) : Infinity) : 0;
   const remRetB = retB ? (kB.retreatUntil !== null ? Math.max(0, kB.retreatUntil - time) : Infinity) : 0;
 
-  const rawAdv = (front: KiteRowState, ks: KiteRuntime, oRet: boolean, oSpd: number, oRem: number) => {
-    if (bothEngaged && ks.engaged) return { speed: 0, stopAt: front.fighter.rng };
-    if (!front.fighter.ranged) return { speed: gap > EPS || (oRet && oSpd > EPS) ? Math.max(0, front.speed) : 0, stopAt: 0 };
+  const rawAdv = (front: KiteRowState, ks: KiteRuntime, oRet: boolean, oEngaged: boolean, oSpd: number, oRem: number) => {
+    if (bothEngaged && ks.engaged) return { speed: 0, stopAt: front.fighter.rng, freeMove: 0 };
+    if (!front.fighter.ranged) return { speed: gap > EPS || (oRet && oSpd > EPS) ? Math.max(0, front.speed) : 0, stopAt: 0, freeMove: 0 };
     let stopAt = front.fighter.rng;
-    if (oRet && oSpd > EPS) {
+    if ((oRet || oEngaged) && oSpd > EPS) {
       const info = frontAimInfo(front, time);
-      if (info.hasActiveAim && gap <= front.fighter.rng + EPS && gap >= front.minRange - EPS) {
-        if (gap + oSpd * Math.min(info.remDue, oRem) <= front.fighter.rng + EPS) return { speed: 0, stopAt: front.fighter.rng };
+      if (front.speed > oSpd + EPS) {
+        const safeStop = Math.max(front.minRange, front.fighter.rng - oSpd * (front.fighter.rof + front.delay) - CHASE_MARGIN);
+        const freeMoveWindow = info.remCooldown - front.delay;
+        if (freeMoveWindow > EPS && gap - safeStop > EPS) {
+          return { speed: Math.max(0, front.speed), stopAt: safeStop, freeMove: freeMoveWindow };
+        }
       }
-      const waitNeed = Math.max(front.delay, info.remCooldown);
-      const targetStop = Math.max(front.minRange, front.fighter.rng - oSpd * Math.min(waitNeed, oRem) - CHASE_MARGIN);
-      if (front.speed > oSpd + EPS) stopAt = targetStop;
-      else if (gap >= front.fighter.rng - EPS) return { speed: Math.max(0, front.speed), stopAt: front.fighter.rng };
+      if (oRet) {
+        if (info.hasActiveAim && gap <= front.fighter.rng + EPS && gap >= front.minRange - EPS) {
+          if (gap + oSpd * Math.min(info.remDue, oRem) <= front.fighter.rng + EPS) return { speed: 0, stopAt: front.fighter.rng, freeMove: 0 };
+        }
+        const waitNeed = Math.max(front.delay, info.remCooldown);
+        const targetStop = Math.max(front.minRange, front.fighter.rng - oSpd * Math.min(waitNeed, oRem) - CHASE_MARGIN);
+        if (front.speed > oSpd + EPS) stopAt = targetStop;
+        else if (gap >= front.fighter.rng - EPS) return { speed: Math.max(0, front.speed), stopAt: front.fighter.rng, freeMove: 0 };
+      }
     }
-    return { speed: gap - stopAt > EPS ? Math.max(0, front.speed) : 0, stopAt };
+    return { speed: gap - stopAt > EPS ? Math.max(0, front.speed) : 0, stopAt, freeMove: 0 };
   };
 
-  const advA = retA ? { speed: 0, stopAt: left.front.fighter.rng } : rawAdv(left.front, kA, retB, right.front.speed, remRetB);
-  const advB = retB ? { speed: 0, stopAt: right.front.fighter.rng } : rawAdv(right.front, kB, retA, left.front.speed, remRetA);
+  const advA = retA
+    ? { speed: 0, stopAt: left.front.fighter.rng, freeMove: 0 }
+    : rawAdv(left.front, kA, retB, kB.engaged && activeB, right.front.speed, remRetB);
+  const advB = retB
+    ? { speed: 0, stopAt: right.front.fighter.rng, freeMove: 0 }
+    : rawAdv(right.front, kB, retA, kA.engaged && activeA, left.front.speed, remRetA);
   let vxA = retA ? -left.front.speed : advA.speed;
   let vxB = retB ? right.front.speed : -advB.speed;
 
@@ -315,6 +330,8 @@ export function computeKiteStep(left: KiteFormation, right: KiteFormation, kA: K
     escTargetB,
     advStopA: advA.stopAt,
     advStopB: advB.stopAt,
+    advFreeA: advA.freeMove,
+    advFreeB: advB.freeMove,
     bothEngaged,
     aFrontMoving: left.front.fighter.ranged && Math.abs(vxA) > EPS,
     bFrontMoving: right.front.fighter.ranged && Math.abs(vxB) > EPS,
@@ -331,7 +348,7 @@ export function scheduleKiteEvents(
   time: number,
   schedule: (delay: number) => void,
 ): void {
-  const { vxA, vxB, closingSpeed, openingSpeed, retA, retB, escA, escB, escTargetA, escTargetB, advStopA, advStopB, bothEngaged } = step;
+  const { vxA, vxB, closingSpeed, openingSpeed, retA, retB, escA, escB, escTargetA, escTargetB, advStopA, advStopB, advFreeA, advFreeB, bothEngaged } = step;
   if (kA.retreatUntil !== null && kA.retreatUntil - time > EPS) schedule(kA.retreatUntil - time);
   if (kB.retreatUntil !== null && kB.retreatUntil - time > EPS) schedule(kB.retreatUntil - time);
   if (retA && vxA < -EPS) {
@@ -349,6 +366,8 @@ export function scheduleKiteEvents(
     if (!retB && vxB < -EPS && gap - advStopB > EPS) schedule((gap - advStopB) / closingSpeed);
     if (gap > EPS) schedule(gap / closingSpeed);
   }
+  if (!retA && vxA > EPS && advFreeA > EPS) schedule(advFreeA);
+  if (!retB && vxB < -EPS && advFreeB > EPS) schedule(advFreeB);
 }
 
 export function recordKiteVolley(row: KiteRowState, front: KiteRowState, ks: KiteRuntime, time: number, bothEngaged = false, gap = Infinity): void {

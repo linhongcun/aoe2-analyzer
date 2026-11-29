@@ -32,7 +32,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Armenians', 'armenians-composite-bowman-infantry', '37 名精锐复合弓箭手 站桩对 42 名日本冠军剑士', null, 'a', 24, 37, []],
   ['Armenians', 'armenians-composite-bowman-infantry', '37 名精锐复合弓箭手 拉扯对 50 名法兰克长戟兵', [11.5, false], 'a', 37, 37, []],
   ['Armenians', 'armenians-composite-bowman-infantry', '37 名精锐复合弓箭手 站桩对 50 名西班牙精锐掷矛手', null, 'a', 7, 37, []],
-  ['Armenians', 'armenians-composite-bowman-infantry', '37 名精锐复合弓箭手 拉扯对 30 名日本重装骑射手', [15.8, false], 'a', 20, 37, []],
+  ['Armenians', 'armenians-composite-bowman-infantry', '37 名精锐复合弓箭手 拉扯对 30 名日本重装骑射手', [18.7, false], 'a', 13, 37, []],
   ['Armenians', 'armenians-composite-bowman-infantry', '37 名精锐复合弓箭手 站桩对 42 名不列颠劲弩手', null, 'b', 19, 42, []],
   ['Armenians', 'armenians-fereters-champion-skirmisher', '42 名费雷特斯冠军剑士 站桩对 22 名法兰克游侠', null, 'a', 3, 42, []],
   ['Armenians', 'armenians-fereters-champion-skirmisher', '42 名费雷特斯冠军剑士 站桩对 42 名不列颠劲弩手', null, 'a', 13, 42, []],
@@ -60,12 +60,12 @@ const SINGLE_CASES: readonly SingleCase[] = [
   ['Celts', 'celts-woad-raider-skirmisher', '28 名凯尔特重装骑马弩兵 拉扯对 42 名日本冠军剑士', [40.0, true], 'b', 9, 42, []],
   ['Celts', 'celts-woad-raider-skirmisher', '28 名凯尔特重装骑马弩兵 拉扯对 50 名法兰克长戟兵', [40.0, true], 'b', 6, 50, []],
   ['Celts', 'celts-woad-raider-skirmisher', '28 名凯尔特重装骑马弩兵 站桩对 50 名西班牙精锐掷矛手', null, 'b', 48, 50, []],
-  ['Celts', 'celts-woad-raider-skirmisher', '28 名凯尔特重装骑马弩兵 拉扯对 30 名日本重装骑射手', [14.3, false], 'b', 26, 30, []],
+  ['Celts', 'celts-woad-raider-skirmisher', '28 名凯尔特重装骑马弩兵 拉扯对 30 名日本重装骑射手', [10.2, false], 'b', 27, 30, []],
 
   // Ethiopians (14)
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 拉扯对 42 名日本冠军剑士', [18.0, false], 'a', 41, 42, []],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 拉扯对 50 名法兰克长戟兵', [8.5, false], 'a', 42, 42, []],
-  ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 拉扯对 30 名日本重装骑射手', [24.3, false], 'a', 15, 42, []],
+  ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 拉扯对 30 名日本重装骑射手', [21.2, false], 'b', 10, 30, []],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 拉扯对 22 名法兰克游侠', [7.4, false], 'b', 2, 22, []],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 站桩对 42 名不列颠劲弩手', null, 'b', 8, 42, []],
   ['Ethiopians', 'ethiopians-arbalester-halberdier-bbc', '42 名埃塞劲弩手 站桩对 50 名西班牙精锐掷矛手', null, 'b', 37, 50, []],
