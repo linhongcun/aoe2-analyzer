@@ -68,8 +68,8 @@ const JUMPS = [
   ['unit-reverse-counters', '反向查询'],
   ['unit-related', '相关'],
   ['unit-civ-rank', '各文明对照'],
-  ['unit-sim', '模拟器'],
-  ['unit-history', '更新历史'],
+  ['unit-sim', '科技模拟器'],
+  ['unit-history', '更新日志'],
 ] as const;
 
 export default function UnitDetail() {
@@ -103,12 +103,14 @@ export default function UnitDetail() {
     const query = next.toString();
     nav({ pathname: loc.pathname, search: query ? `?${query}` : '' }, { state: loc.state });
   };
-  const { markRankQuerySync } = useUnitDetailScroll(loc, {
+  const { markRankQuerySync, activateHistory } = useUnitDetailScroll(loc, {
     unitId: u?.id,
     workspace,
     hasSavedReverseReaderLocation,
     showCivRank,
     treesReady: Boolean(trees),
+    treesPending: resources.treesPending,
+    treesError: resources.treesError,
   });
 
   if (!core)
@@ -228,8 +230,11 @@ export default function UnitDetail() {
     id,
     label,
     onClick: () => {
-      if (id === 'unit-history') openHistory();
-      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      if (id === 'unit-history') {
+        openHistory();
+        activateHistory();
+      }
+      if (id !== 'unit-history') document.getElementById(id)?.scrollIntoView({ block: 'start' });
     },
   }));
 

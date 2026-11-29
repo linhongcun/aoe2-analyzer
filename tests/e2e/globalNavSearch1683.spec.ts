@@ -204,7 +204,7 @@ test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组
   await input.fill('研究费用');
   await expect(dialog.getByRole('option')).toHaveCount(2);
   await input.fill('更新历史');
-  await expect(dialog.getByRole('option').first()).toContainText('更新历史');
+  await expect(dialog.getByRole('option').first()).toContainText('版本更新');
   await input.fill('188329');
   const patch = dialog.getByRole('option').first();
   await expect(patch).toContainText('DE Update 188329');

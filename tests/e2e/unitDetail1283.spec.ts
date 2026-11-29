@@ -116,8 +116,8 @@ test('#1283 页内跳转条顺序与正文可见章节自上而下完全一致',
     反向查询: 'unit-reverse-counters',
     相关: 'unit-related',
     各文明对照: 'unit-civ-rank',
-    模拟器: 'unit-sim',
-    更新历史: 'unit-history',
+    科技模拟器: 'unit-sim',
+    更新日志: 'unit-history',
   };
 
   for (const [hash, unitId] of [

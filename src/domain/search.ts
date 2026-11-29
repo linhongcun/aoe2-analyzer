@@ -38,8 +38,23 @@ export const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 /** issue 162 加成和页面共用构建时生成的拼音，排序与其他类型一致。 */
 export function withSearchPy(it: SearchItem): SearchItem {
   if (!['bonus', 'page', 'term'].includes(it.kind) || it.id.startsWith('bo-')) return it;
-  const fields = PAGES.find((page) => page.label === it.zh)?.searchPy ?? (extraPy as Record<string, { py: string; pyi: string }>)[it.zh];
-  return fields ? { ...it, ...fields } : it;
+  const table = extraPy as Record<string, { py: string; pyi: string }>;
+  const lookup = (name: string) => PAGES.find((page) => page.label === name)?.searchPy ?? table[name];
+  const fields = lookup(it.zh);
+  const keyOf = (value: { py?: string; pyi?: string }) => `${value.py ?? ''}\n${value.pyi ?? ''}`;
+  const seen = new Set([fields, ...(it.altPy ?? [])].filter((value) => value && (value.py || value.pyi)).map((value) => keyOf(value!)));
+  const aliasPy = [...(it.altPy ?? [])];
+  const aliasPinyinEnabled = it.id === 'patches';
+  for (const alias of aliasPinyinEnabled ? (it.aliases ?? []) : []) {
+    const value = lookup(alias);
+    if (!value || (!value.py && !value.pyi)) continue;
+    const key = keyOf(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    aliasPy.push({ py: value.py, pyi: value.pyi });
+  }
+  const additions = aliasPy.length > (it.altPy?.length ?? 0) ? { altPy: aliasPy } : {};
+  return fields || Object.keys(additions).length ? { ...it, ...fields, ...additions } : it;
 }
 
 /** 分档：名称完全匹配 > 名称前缀 > 别名完全匹配 > 名称包含 > 别名包含 > 拼音前缀（issue 123） */

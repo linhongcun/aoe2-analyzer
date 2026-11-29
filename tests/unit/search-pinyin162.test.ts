@@ -47,6 +47,27 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
     expect(search(items, item.en)).toContain(item);
   });
 
+  it('版本更新仅为本 issue 中文别名补充拼音，保留主拼音与既有 altPy', () => {
+    const item = items.find((r) => r.kind === 'page' && r.id === 'patches')!;
+    expect({ py: item.py, pyi: item.pyi }).toEqual({ py: 'banbengengxin', pyi: 'bbgx' });
+    expect(item.altPy).toEqual([
+      { py: 'gengxinlishi', pyi: 'gxls' },
+      { py: 'banbenbuding', pyi: 'bbbd' },
+      { py: 'buding', pyi: 'bd' },
+      { py: 'banbendangan', pyi: 'bbda' },
+    ]);
+    for (const query of ['gengxin', 'buding', 'banben']) expect(search(items, query)[0]?.href, query).toBe('/patches');
+  });
+
+  it('父页既有别名不越权合并拼音，独立子页拼音直达保持首项', () => {
+    for (const query of ['zhencha', 'zcbx', 'zhenchabianxi']) {
+      expect(search(items, query)[0]?.href, query).toBe('/matchup/scouting');
+    }
+    for (const query of ['hunbing', 'hbqj', 'hunbingqingjing']) {
+      expect(search(items, query)[0]?.href, query).toBe('/matchup/mixed-army');
+    }
+  });
+
   it('开局不做拼音索引（v0.12.0 候选），中文名仍能命中', () => {
     const item = items.find((r) => r.id === 'bo-scouts-18')!;
     expect(item.py).toBeUndefined();

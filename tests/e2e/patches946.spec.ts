@@ -93,8 +93,7 @@ test('#946 四类历史深链、科技折叠、身份回退与文明链接', asy
   await expect(page.locator('#unit-history').getByRole('link', { name: /seicing\.com/ })).toHaveAttribute('href', /seicing\.com\/html\/aoe2\//);
   await page.goto('./#/unit/24?tab=history');
   await expect(page.locator('#unit-history')).toBeVisible();
-  const unitBox = await page.locator('#unit-history').boundingBox();
-  expect(unitBox!.y).toBeLessThan(800);
+  await expect.poll(async () => (await page.locator('#unit-history').boundingBox())!.y).toBeLessThan(800);
 
   await page.goto('./#/tech/22');
   await expect(page.locator('#tech-history')).toHaveCount(0);
