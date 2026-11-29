@@ -184,11 +184,14 @@ describe('#1364 科技树去角标与五色身份边框', () => {
         const ident = treeNodeIdentity(cell.k, cell.id, cell.k === 'b' ? null : entity.type);
 
         expect(classes.has('na'), `${civ.en} ${cell.k}${cell.id} na 类`).toBe(!cell.avail);
+        const genericLabel = cell.k === 'u' ? '单位' : cell.k === 't' ? '科技' : '建筑';
+        expect(node.props['aria-label'], `${civ.en} ${cell.k}${cell.id} 普通格也应有名称`).toBe(`${entity.zh}，${ident?.label ?? genericLabel}`);
+        expect(node.props.title, `${civ.en} ${cell.k}${cell.id} 不应再有原生 title`).toBeUndefined();
+        expect(node.props['data-preview-key']).toBe(cell.triggerKey);
         if (!ident) {
           expect(classes.has('uq'), `${civ.en} ${cell.k}${cell.id}`).toBe(false);
           expect(classes.has('rg'), `${civ.en} ${cell.k}${cell.id}`).toBe(false);
           expect(classes.has('unit-identity'), `${civ.en} ${cell.k}${cell.id}`).toBe(false);
-          expect(node.props['aria-label']).toBeUndefined();
         } else {
           if (ident.group === 'unique') uniqueCount++;
           else {
@@ -198,8 +201,6 @@ describe('#1364 科技树去角标与五色身份边框', () => {
           expect(classes.has('uq'), `${civ.en} ${cell.k}${cell.id}`).toBe(ident.group === 'unique');
           expect(classes.has('rg'), `${civ.en} ${cell.k}${cell.id}`).toBe(ident.group === 'regional');
           expect(classes.has('unit-identity'), `${civ.en} ${cell.k}${cell.id}`).toBe(cell.k === 'u');
-          expect(node.props['aria-label']).toBe(`${entity.zh}，${ident.label}`);
-          expect(String(node.props.title)).toContain(ident.label);
         }
       }
 
