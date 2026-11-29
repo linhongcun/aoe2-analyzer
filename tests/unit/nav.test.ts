@@ -16,6 +16,7 @@ import {
   sectionOf,
 } from '../../src/shared/nav/sections';
 import { ToolsMenu } from '../../src/app/nav/ToolsMenu';
+import { NavItem } from '../../src/app/nav/NavItem';
 import Home from '../../src/features/home/components/Home';
 
 const visibleWiki = WIKI.filter((s) => !s.hideNav);
@@ -25,6 +26,21 @@ const home = () => renderToStaticMarkup(createElement(StaticRouter, { location: 
 describe('导航与首页入口 #272 / Issue 1282', () => {
   it('顶部保留紧凑的百科快捷入口', () => {
     expect(visibleWiki.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'patches']);
+  });
+
+  it('文明登记路径仍是列表，只有主导航 Link 使用一次性地球目的地', () => {
+    const civSection = WIKI.find((s) => s.key === 'civs')!;
+    expect(civSection.path).toBe('/civs');
+    expect(civSection.navTo).toBe('/civs?view=globe');
+    expect(civSection.navState).toEqual({ civsMenuGlobeEntry: true });
+
+    const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(NavItem, { s: civSection, path: '/' })));
+    expect(html).toContain('href="/civs?view=globe"');
+    expect(html).not.toContain('civsMenuGlobeEntry');
+    expect(home()).toContain('href="/civs"');
+    expect(home()).not.toContain('href="/civs?view=globe"');
+    expect(SEARCH_QUICK_SECTIONS.find((s) => s.key === 'civs')?.path).toBe('/civs');
+    expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
   it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 6 个百科项并保留其余 25 项', () => {

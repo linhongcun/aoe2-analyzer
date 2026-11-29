@@ -23,6 +23,10 @@ export interface Section {
   aliases?: readonly string[];
   /** 全局搜索俗称 */
   searchAliases?: readonly string[];
+  /** 仅主导航可见入口使用的目的地；缺省仍用 path。 */
+  navTo?: string;
+  /** 主导航一次性条目状态；不得进入 URL。 */
+  navState?: Readonly<Record<string, unknown>>;
   /** 全局搜索里的短用途；缺省用 desc */
   searchSub?: string;
 }
@@ -38,6 +42,8 @@ function toSection(page: PageDef): Section {
     icon: page.icon!,
     desc: page.desc!,
     match: page.match!,
+    navTo: page.navTo,
+    navState: page.navState,
     status: page.status,
     hideNav: page.hideNav,
     aliases: page.aliases,

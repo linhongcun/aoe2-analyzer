@@ -358,11 +358,8 @@ export function GlobeOverlays({
             <span className="civ-globe-modal-icon">
               <Icon name="triangle-alert" />
             </span>
-            <h3>当前浏览器暂不支持 3D 地球视图</h3>
-            <p>
-              未能初始化硬件加速三维画布，或图形上下文已中断。您可切回列表浏览全部 <span className="num nw">{totalCivs} 个</span>
-              文明，或在开启加速后重试。
-            </p>
+            <h3>暂时无法显示地球</h3>
+            <p>可以切回列表继续浏览，已选条件会保留。</p>
             <div className="civ-globe-modal-actions">
               <button type="button" className="civ-globe-btn-primary" onClick={onSwitchToList}>
                 切回列表视图
@@ -382,11 +379,11 @@ export function GlobeOverlays({
             </span>
             <h3>链接中的筛选条件无效</h3>
             <p>
-              当前地址中的必备单位或科技参数格式有误，暂不展示地球分布。请移除上方无效项，或重置全部以恢复 <span className="num nw">{totalCivs} 个</span>文明。
+              当前地址中的必备单位或科技参数格式有误，暂不展示地球分布。请移除上方无效项，或清空筛选以恢复 <span className="num nw">{totalCivs} 个</span>文明。
             </p>
             <div className="civ-globe-modal-actions">
               <button type="button" className="civ-globe-btn-primary" onClick={onResetFilters}>
-                重置全部
+                清空筛选
               </button>
             </div>
           </div>
@@ -404,11 +401,11 @@ export function GlobeOverlays({
             </span>
             <h3>没有符合当前条件的文明</h3>
             <p>
-              当前筛选组合未命中任何文明。可移除上方筛选条件，或一键重置以查看全部 <span className="num nw">{totalCivs} 个</span>文明。
+              当前筛选组合未命中任何文明。可移除上方筛选条件，或清空筛选以查看全部 <span className="num nw">{totalCivs} 个</span>文明。
             </p>
             <div className="civ-globe-modal-actions">
               <button type="button" className="civ-globe-btn-primary" onClick={onResetFilters}>
-                重置全部
+                清空筛选
               </button>
             </div>
           </div>

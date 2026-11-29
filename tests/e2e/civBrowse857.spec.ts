@@ -47,7 +47,7 @@ test('名称、版本和骑士一起筛选，速览使用真实加成', async ({
   await expect(page.locator('#option-search')).toHaveValue('骑士');
   await expect(page.locator('#dlc')).toHaveValue('');
 
-  await page.getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#option-search')).toHaveValue('');
   await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
   await expect(page.getByTestId('requirement-chip')).toHaveCount(0);
@@ -121,7 +121,7 @@ test('#1118 手机连续身份行满足八行密度，搜索及长名称完整',
   await search.fill('不存在的文明');
   await expect(rows).toHaveCount(0);
   await expect(page.getByText('没有符合条件的文明', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(rows).toHaveCount(civs.length);
   await rows.first().click({ position: { x: 3, y: 32 } });
   await expect(page.locator('#civ-preview .civ-en')).toHaveText('Armenians');
@@ -188,7 +188,7 @@ test('#1118 600px 边界、桌面卡片、速览切换和完整资料返回', as
   await expect(row.locator('.civ-type')).toBeVisible();
   await expect(row.locator('.civ-unique')).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#grid .card')).toHaveCount(civs.length);
   expect(await fontSize(page, '#grid .civ-zh')).toBe(20);
   expect(await fontSize(page, '#grid .civ-uu')).toBe(14);
@@ -394,6 +394,6 @@ test('#1118 条件无效与真实空结果分别反馈，移除名称不清其�
   await expect(page.locator('#cnt')).toHaveText(`0 / ${civs.length}`);
   await expect(page.getByTestId('requirements-blocked')).toHaveCount(0);
   await expect(page.getByText('没有符合条件的文明', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
 });

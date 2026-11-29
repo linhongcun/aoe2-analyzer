@@ -69,6 +69,10 @@ nav.mainnav {
 .nitem:hover {
   background: var(--c-control);
 }
+.nitem:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
 button.nitem {
   background: none;
   border: 0;
