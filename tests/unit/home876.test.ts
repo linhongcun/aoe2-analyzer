@@ -116,8 +116,10 @@ describe('首页方向 B #876', () => {
     expect(homeSrc).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
     expect(homeSrc).not.toMatch(rawHexOrColor);
 
-    expect(homeCss).toContain('.home-quick {');
-    expect(homeCss).toContain('overflow: visible;');
+    const quickBlock = homeCss.match(/\.home-quick\s*\{([^}]*)\}/)?.[1] ?? '';
+    const quickListBlock = homeCss.match(/\.home-quick-list\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(quickBlock).toContain('overflow: visible;');
+    expect(quickListBlock).toContain('overflow: visible;');
     expect(homeCss).toContain('.home-quick-item .home-quick-arrow');
     expect(homeCss).toContain('@media (max-width: 1040px)');
     expect(homeCss).toContain('@media (max-width: 400px)');

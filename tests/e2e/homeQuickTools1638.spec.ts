@@ -37,12 +37,26 @@ test.afterEach(({ page }) => {
 async function openHome(page: Page, viewport: { width: number; height: number }, theme: 'light' | 'dark' = 'light') {
   await page.setViewportSize(viewport);
   await page.goto('./#/');
-  await page.evaluate((value) => {
+  const needsReload = await page.evaluate((value) => {
     localStorage.setItem('aoe2-theme', value);
-    document.documentElement.dataset.theme = value;
+    return document.documentElement.dataset.theme !== value;
   }, theme);
+  if (needsReload) {
+    await page.reload();
+  }
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page.locator('[data-testid="home-quick"]')).toBeVisible();
+  const expected = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;transition:none;background:var(--color-surface);color:var(--color-bg)';
+    document.body.append(probe);
+    const style = getComputedStyle(probe);
+    const result = { surface: style.backgroundColor, bg: style.color };
+    probe.remove();
+    return result;
+  });
+  await expect(page.locator('body')).toHaveCSS('background-color', expected.bg);
+  await expect(page.locator('[data-testid="home-quick"] a.home-quick-item').first()).toHaveCSS('background-color', expected.surface);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -103,10 +117,10 @@ test('Issue 1638 6+1 视口与双主题几何、首屏预算、热区、防折�
           const rect = item.getBoundingClientRect();
           const style = getComputedStyle(item);
           const labelEl = item.querySelector('.home-quick-label') as HTMLElement;
-          const labelRect = labelEl.getBoundingClientRect();
           const range = document.createRange();
           range.selectNodeContents(labelEl);
           const lineTops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+          const glyphRect = range.getBoundingClientRect();
           const arrow = item.querySelector('.home-quick-arrow') as SVGElement;
           const arrowStyle = getComputedStyle(arrow);
           const arrowRect = arrow.getBoundingClientRect();
@@ -119,7 +133,7 @@ test('Issue 1638 6+1 视口与双主题几何、首屏预算、热区、防折�
             borderRight: Number.parseFloat(style.borderRightWidth) || 0,
             textDecorationLine: style.textDecorationLine,
             labelLines: lineTops.size,
-            labelRight: labelRect.right,
+            labelRight: glyphRect.right,
             arrowDisplay: arrowStyle.display,
             arrowWidth: arrowRect.width,
             arrowLeft: arrowRect.left,
