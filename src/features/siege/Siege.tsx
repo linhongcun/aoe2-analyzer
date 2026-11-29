@@ -7,12 +7,12 @@ import {
   calculateSiege,
   decideSiegeCanonical,
   decodeSiege,
+  defaultSiegeTargetAge,
   encodeSiege,
   parseSiegeCountInput,
   siegeArmorTechs,
   siegeAttackerTechs,
   siegeUnitCounter,
-  SIEGE_COMPARE_IDS,
   SIEGE_MANGONEL_IDS,
   SIEGE_MANGONEL_REASON,
   SIEGE_MAX_COUNT,
@@ -23,17 +23,23 @@ import {
 } from '../../domain/siege';
 import type { Trees } from '../../domain/types';
 import FeedbackLink, { SiegeFeedbackNote } from '../../shared/ui/FeedbackLink';
-import { Icon, type IconName } from '../../shared/ui/Icon';
+import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { siegeCivNote, siegeConditionSummary, siegeTechsEmptyNote, siegeTechsHint } from './siegeDisplay';
+import { SiegeCompareTable } from './SiegeCompareTable';
+import { SiegeTargetPanel } from './SiegeTargetPanel';
+import {
+  formatSiegeRealSeconds,
+  formatSiegeSeconds,
+  siegeCivNote,
+  siegeConditionSummary,
+  siegeTargetAgeNote,
+  siegeTechsEmptyNote,
+  siegeTechsHint,
+} from './siegeDisplay';
 import './siege.css';
 
-const num = (n: number) => String(Number(n.toFixed(2)));
-// 现实秒按稿保留 1 位小数（75 → 44.1）。
-const real = (n: number) => n.toFixed(1);
-const buildingIcon = (id: number): IconName => (id === 82 ? 'castle' : id === 79 ? 'tower-control' : 'building-2');
 const ONE_REASON = new Set([SIEGE_MANGONEL_REASON, SIEGE_STONE_DEFENSE_REASON]);
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
 const unverifiedBody = (reason: string) => (ONE_REASON.has(reason) ? reason : `${reason} 核实前不显示击数与用时，避免给出错误数字。`);
@@ -56,7 +62,10 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const navigationType = useNavigationType();
   const catalog = useMemo(() => ({ ...core, trees }), [core, trees]);
   const config = useMemo(() => decodeSiege(location.search, catalog), [location.search, catalog]);
-  const canonical = '?' + encodeSiege(config);
+  const u = core.unitById[config.unit]!;
+  const b = core.buildingById[config.bldg]!;
+  const defaultBage = defaultSiegeTargetAge(u);
+  const canonical = '?' + encodeSiege(config, defaultBage);
   const [observed, setObserved] = useState({ key: location.key, search: location.search });
   const [countDraft, setCountDraft] = useState<{ search: string; fromSearch?: string; value: string } | null>(null);
   const locationChanged = observed.key !== location.key || observed.search !== location.search;
@@ -81,15 +90,14 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   }, [canonical, location.search, navigate]);
   const [garrison, setGarrison] = useState(false);
   const share = useShareLink({ stateKey: JSON.stringify([canonical, activeDraft]) });
-  const u = core.unitById[config.unit]!;
-  const b = core.buildingById[config.bldg]!;
   const attackerTechs = useMemo(() => siegeAttackerTechs(u, config.civ, catalog), [u, config.civ, catalog]);
-  const result = isCountInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog);
+  const result = isCountInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog, config.bage);
   const armorTechs = siegeArmorTechs(b);
   const counter = siegeUnitCounter(u.id);
   const civNote = siegeCivNote(u, config.civ, attackerTechs, config.techs);
   const techsHint = siegeTechsHint(u, attackerTechs, core.techById);
-  const conditions = siegeConditionSummary(u, config.civ, attackerTechs, config.techs, armorTechs, config.armor, core.techById);
+  const targetAgeNote = useMemo(() => siegeTargetAgeNote(b), [b]);
+  const conditions = siegeConditionSummary(u, config.civ, attackerTechs, config.techs, armorTechs, config.armor, core.techById, config.bage);
   const allTechsSelected = attackerTechs.length > 0 && config.techs.length === attackerTechs.length;
   const title = (
     <>
@@ -101,8 +109,13 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   );
   const update = (patch: Partial<SiegeConfig>) => {
     const clearsDraft = patch.n !== undefined;
-    const next = decodeSiege('?' + encodeSiege({ ...config, ...patch }), catalog);
-    const nextSearch = '?' + encodeSiege(next);
+    const nextUnitId = patch.unit ?? config.unit;
+    const nextUnit = core.unitById[nextUnitId] ?? u;
+    const nextDefaultBage = defaultSiegeTargetAge(nextUnit);
+    const nextBage = patch.bage ?? (patch.unit !== undefined && patch.unit !== config.unit && config.bage === defaultBage ? nextDefaultBage : config.bage);
+    const merged: SiegeConfig = { ...config, ...patch, bage: nextBage };
+    const next = decodeSiege('?' + encodeSiege(merged, nextDefaultBage), catalog);
+    const nextSearch = '?' + encodeSiege(next, defaultSiegeTargetAge(core.unitById[next.unit] ?? nextUnit));
     if (clearsDraft) {
       setCountDraft(null);
     } else if (activeDraft !== null) {
@@ -276,53 +289,20 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
               )}
             </fieldset>
           </section>
-          <section className="siege-panel" aria-labelledby="siege-target-title">
-            <h2 id="siege-target-title">目标</h2>
-            <div className="siege-field">
-              <label htmlFor="siege-building">目标建筑</label>
-              <select id="siege-building" value={config.bldg} onChange={(e) => update({ bldg: Number(e.target.value) })}>
-                {core.buildings.map((target) => (
-                  <option key={target.id} value={target.id}>
-                    {target.zh}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <fieldset className="siege-field siege-armor">
-              <legend>守方建筑护甲科技</legend>
-              <div className="siege-toggles">
-                {armorTechs.map((t) => {
-                  const checked = config.armor.includes(t.id);
-                  return (
-                    <label className={checked ? 'siege-check siege-check-active' : 'siege-check'} key={t.id}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => update({ armor: e.target.checked ? [...config.armor, t.id] : config.armor.filter((id) => id !== t.id) })}
-                      />
-                      {core.techById[t.id]!.zh}
-                    </label>
-                  );
-                })}
-              </div>
-              {!armorTechs.length && <p className="siege-note">当前建筑没有可核实的砌石、建筑学效果，未提供选项。</p>}
-            </fieldset>
-            {b.gar > 0 && (
-              <div className="siege-field">
-                <span className="siege-label">驻军</span>
-                <label className={garrison ? 'siege-check siege-check-active' : 'siege-check'}>
-                  <input type="checkbox" checked={garrison} onChange={(e) => setGarrison(e.target.checked)} />
-                  驻满村民
-                </label>
-                {garrison && (
-                  <p className="siege-note siege-notice">
-                    <Icon name="circle-alert" />
-                    <span>驻满村民：未计入（暂无可核实数据，用时按未驻军计）</span>
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
+          <SiegeTargetPanel
+            buildings={core.buildings}
+            selectedBuilding={b}
+            targetAge={config.bage}
+            targetAgeNote={targetAgeNote}
+            armorTechs={armorTechs}
+            selectedArmor={config.armor}
+            techById={core.techById}
+            garrison={garrison}
+            onBuildingChange={(bldg) => update({ bldg })}
+            onTargetAgeChange={(bage) => update({ bage })}
+            onArmorChange={(armor) => update({ armor })}
+            onGarrisonChange={setGarrison}
+          />
         </div>
         <div className="siege-output">
           {u.id === 331 && (
@@ -355,6 +335,14 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
                       {conditions.techActive && <Icon name="flask-conical" />}
                       <span>{conditions.techText}</span>
                     </span>
+                    <span
+                      className={conditions.targetAgeCustom ? 'siege-cond siege-cond-active siege-cond-target' : 'siege-cond siege-cond-target'}
+                      data-testid="siege-cond-target"
+                    >
+                      <span className="nw">{conditions.targetAgeText}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="num nw">{result.targetHp} HP</span>
+                    </span>
                     {conditions.armorText && <span className="siege-cond">{conditions.armorText}</span>}
                   </div>
                   <dl className="siege-metrics">
@@ -367,13 +355,13 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
                     <div className="siege-primary">
                       <dt>游戏秒</dt>
                       <dd className="num" data-testid="siege-game-seconds">
-                        {num(result.gameSeconds)}
+                        {formatSiegeSeconds(result.gameSeconds)}
                       </dd>
                     </div>
                     <div>
                       <dt>现实秒</dt>
                       <dd className="num" data-testid="siege-real-seconds">
-                        {real(result.realSeconds)}
+                        {formatSiegeRealSeconds(result.realSeconds)}
                       </dd>
                     </div>
                   </dl>
@@ -406,58 +394,15 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           )}
           {shareControls}
           {!isCountInvalid && result?.verified && (
-            <section className="siege-panel siege-compare" data-testid="siege-compare">
-              <table aria-label={`同组合对照：${config.n} ${counter}${u.zh}`}>
-                <caption>
-                  <span className="siege-compare-title">
-                    同组合对照 ·{' '}
-                    <span className="num nw">
-                      {config.n} {counter}
-                    </span>
-                    {u.zh}
-                  </span>
-                  <span className="siege-compare-cond" data-testid="siege-compare-conditions">
-                    {conditions.compareLine}
-                  </span>
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">建筑</th>
-                    <th scope="col">击数</th>
-                    <th scope="col">游戏秒</th>
-                    <th scope="col">现实秒</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {SIEGE_COMPARE_IDS.map((id) => {
-                    const target = core.buildingById[id]!;
-                    const row = calculateSiege(u, target, config.n, config.civ, config.armor, config.techs, catalog);
-                    return (
-                      <tr key={id} aria-current={config.bldg === id ? 'true' : undefined}>
-                        <th scope="row">
-                          <button type="button" onClick={() => update({ bldg: id })}>
-                            <Icon name={buildingIcon(id)} />
-                            <span className="nw">{target.zh}</span>
-                          </button>
-                        </th>
-                        {row.verified ? (
-                          <>
-                            <td className="num">{row.hits}</td>
-                            <td className="num">{num(row.gameSeconds)}</td>
-                            <td className="num">{real(row.realSeconds)}</td>
-                          </>
-                        ) : (
-                          <td colSpan={3} className="siege-note">
-                            暂不计算 · 数据待补
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="siege-note">点一行设为目标建筑；当前目标高亮。</p>
-            </section>
+            <SiegeCompareTable
+              unit={u}
+              counter={counter}
+              config={config}
+              buildingById={core.buildingById}
+              catalog={catalog}
+              compareSegments={conditions.compareSegments}
+              onSelectBuilding={(bldg) => update({ bldg })}
+            />
           )}
           <aside className="siege-model">
             <Icon name="info" />

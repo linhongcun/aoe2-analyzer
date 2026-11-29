@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""#1064 / #1489: bounded direct-hit evidence, not a general combat simulator.
+"""Issue 1064 / 1489 / 1629: bounded direct-hit evidence, not a general combat simulator.
 
 Only the audited file can grant coverage. Complete absent classes use the
 target's *actual* base armour; an uncollected table never grants coverage.
@@ -22,13 +22,16 @@ GUIDE_URL = ('https://raw.githubusercontent.com/Divy1211/AoE2DE_UGC_Guide/'
              + GUIDE_COMMIT + '/docs/general/damage_calculation.md')
 
 UNIT_ID = 36
+ATTACKER_TECH_ID = 377
 ARMOR_TECH_BUILDING_IDS = (82, 235, 109, 79, 234, 236)
 WALL_GATE_BUILDING_IDS = (117, 155, 487)
 BUILDING_IDS = (*ARMOR_TECH_BUILDING_IDS, *WALL_GATE_BUILDING_IDS)
 ARMOR_TECH_IDS = (50, 51)
 ARMOR_TECH_CLASSES = (3, 52)
 WALL_GATE_CLASSES = (27, 39)
+BUILDING_CLASSES = (*ARMOR_TECH_CLASSES, *WALL_GATE_CLASSES)
 ARMOR_TECH_EXPECTED_ADDS = ((4, 1), (3, 1), (11, 3))
+ATTR_CMD_TYPES = (0, 4, 5, 10, 14, 15, 201, 202)
 
 CANNON_CIVS = (
     'Berbers', 'Bohemians', 'Burgundians', 'Burmese', 'Byzantines',
@@ -36,6 +39,16 @@ CANNON_CIVS = (
     'Hindustanis', 'Italians', 'Jurchens', 'Koreans', 'Lithuanians',
     'Malay', 'Malians', 'Persians', 'Poles', 'Portuguese',
     'Saracens', 'Spanish', 'Teutons', 'Turks', 'Vietnamese',
+)
+CANNON_SE_CIVS = (
+    'Berbers', 'Bohemians', 'Burmese', 'Ethiopians', 'Franks',
+    'Hindustanis', 'Jurchens', 'Koreans', 'Malay', 'Poles',
+    'Portuguese', 'Saracens', 'Teutons', 'Vietnamese',
+)
+CANNON_NO_SE_CIVS = (
+    'Burgundians', 'Byzantines', 'Dravidians', 'Goths', 'Gurjaras',
+    'Italians', 'Lithuanians', 'Malians', 'Persians', 'Spanish',
+    'Turks',
 )
 DAT_CIV_NAMES = {'Byzantines': 'Byzantine', 'Franks': 'French'}
 RAW_CIVS = ('Gaia', 'British', *(DAT_CIV_NAMES.get(c, c) for c in CANNON_CIVS))
@@ -215,6 +228,151 @@ def audit_armor_techs(d, base):
     return armor_techs, armor_audit
 
 
+def applicable_or_attr_wildcard(command, uid, unit_class):
+    return applicable(command, uid, unit_class) or (
+        command['Type'] in ATTR_CMD_TYPES and command['A'] == -1 and command['B'] == -1
+    )
+
+
+def hits_audited_building(command):
+    return (
+        command['A'] in BUILDING_IDS
+        or (command['A'] == -1 and command['B'] in BUILDING_CLASSES)
+        or (command['Type'] in ATTR_CMD_TYPES and command['A'] == -1 and command['B'] == -1)
+    )
+
+
+def audit_attacker_techs(d, attacker, tt):
+    require(set(CANNON_SE_CIVS).isdisjoint(CANNON_NO_SE_CIVS), 'Cannon SE civ groups overlap')
+    require(tuple(sorted((*CANNON_SE_CIVS, *CANNON_NO_SE_CIVS))) == CANNON_CIVS, 'Cannon SE civ partition mismatch')
+    tt_se_civs = tuple(sorted(c for c in CANNON_CIVS if ATTACKER_TECH_ID in tt['civs'][c].get('Tech', [])))
+    require(tt_se_civs == CANNON_SE_CIVS, 'Siege Engineers civ set mismatch with aoe2techtree')
+
+    require(d['Techs'][ATTACKER_TECH_ID]['Civ'] == -1, 'Siege Engineers tech Civ must be universal (-1)')
+    rec = effect_record(d, ATTACKER_TECH_ID)
+    require(rec['name'] == 'Siege Engineers', 'Unexpected Siege Engineers tech name')
+    require(rec['effect'] >= 0 and rec['location'] == 209 and rec['requires'] == [103, 978, -1, -1, -1, -1],
+            'Unexpected Siege Engineers tech metadata')
+    cmds = rec['commands']
+    rel = [c for c in cmds if applicable_or_attr_wildcard(c, UNIT_ID, attacker['class'])]
+    expected_specs = [
+        (5, -1, attacker['class'], 9, float((11 << 8) | 120), 1e-9),
+        (4, -1, attacker['class'], 12, 1.0, 1e-9),
+        (4, -1, attacker['class'], 23, 1.0, 1e-9),
+        (4, -1, attacker['class'], 1, 1.0, 1e-9),
+    ]
+    require(match_command_set(rel, expected_specs), 'Unreviewed Siege Engineers (377) command set for unit 36 / class 13')
+    atk_cmd = next(c for c in rel if c['Type'] == 5 and c['C'] == 9)
+    atk_cls, atk_pct = decode_class_value(atk_cmd['D'])
+    require((atk_cls, atk_pct) == (11, 120), 'Unexpected Siege Engineers building attack multiplier')
+    attacker_techs = {
+        str(ATTACKER_TECH_ID): {
+            'name': rec['name'],
+            'attackMul': [[atk_cls, atk_pct / 100.0]],
+            'nonCombatAdds': [[1, 1], [12, 1], [23, 1]],
+            'verified': True,
+        },
+    }
+    attacker_audit = [{
+        'tech': rec['tech'],
+        'effect': rec['effect'],
+        'name': rec['name'],
+        'requires': rec['requires'],
+        'location': rec['location'],
+        'matchedClass': attacker['class'],
+        'civsWithTech': list(CANNON_SE_CIVS),
+        'civsWithoutTech': list(CANNON_NO_SE_CIVS),
+        'commandsSha256': sha256_json(cmds),
+    }]
+    return attacker_techs, attacker_audit
+
+
+def audit_age_auto_buildings(d):
+    # Tech 71: Walls HP castle age (117 Stone Wall & 487 Stone Gate x5/3 at Castle Age).
+    require(d['Techs'][71]['Civ'] == -1, 'Tech 71 Civ must be universal (-1)')
+    rec71 = effect_record(d, 71)
+    require(rec71['name'] == 'Walls HP castle age' and rec71['effect'] >= 0
+            and rec71['location'] == -1 and rec71['requires'] == [102, -1, -1, -1, -1, -1],
+            'Unexpected Tech 71 metadata')
+    rel71 = [c for c in rec71['commands'] if hits_audited_building(c)]
+    require(match_command_set(rel71, [
+        (5, 117, -1, 0, 5.0 / 3.0, 1e-6),
+        (5, 487, -1, 0, 5.0 / 3.0, 1e-6),
+    ]), 'Unreviewed Tech 71 age-auto building commands')
+
+    # Tech 102: Castle Age (legacy .dat Name is 'Feudal Age'; 79 Watch Tower x1.2 at Castle Age).
+    require(d['Techs'][102]['Civ'] == -1, 'Tech 102 Civ must be universal (-1)')
+    rec102 = effect_record(d, 102)
+    require(rec102['name'] == 'Feudal Age' and rec102['effect'] >= 0 and rec102['requires'][:2] == [101, 660],
+            'Unexpected Tech 102 metadata')
+    rel102_attr = [c for c in rec102['commands'] if c['Type'] in ATTR_CMD_TYPES and hits_audited_building(c)]
+    require(match_command_set(rel102_attr, [(5, 79, -1, 0, 1.2, 1e-6)]),
+            'Unreviewed Tech 102 age-auto building attribute commands')
+    rel102_other = [c for c in rec102['commands'] if c['Type'] not in ATTR_CMD_TYPES and hits_audited_building(c)]
+    require(match_command_set(rel102_other, [(3, 109, 141, -1, 0.0, 1e-9)]),
+            'Unreviewed Tech 102 non-attribute building commands')
+
+    # Tech 101 (Feudal Age, .dat Name 'Middle Age') and Tech 103 (Imperial Age): zero attr hits on audited buildings.
+    for tid, exp_name, exp_tc_target in ((101, 'Middle Age', 71), (103, 'Imperial Age', 142)):
+        require(d['Techs'][tid]['Civ'] == -1, 'Tech %s Civ must be universal (-1)' % tid)
+        rec = effect_record(d, tid)
+        require(rec['name'] == exp_name and rec['effect'] >= 0, 'Unexpected Tech %s metadata' % tid)
+        attr_hits = [c for c in rec['commands'] if c['Type'] in ATTR_CMD_TYPES and hits_audited_building(c)]
+        require(not attr_hits, 'Unreviewed Tech %s age-auto building attribute commands' % tid)
+        other_hits = [c for c in rec['commands'] if c['Type'] not in ATTR_CMD_TYPES and hits_audited_building(c)]
+        require(all(command_matches(c, (3, 109, exp_tc_target, -1, 0.0, 1e-9)) for c in other_hits),
+                'Unreviewed Tech %s non-attribute building commands' % tid)
+
+    # All other universal automatic age-triggered techs (RequiredTechs subset of {101, 102, 103, 104}).
+    for tid, t in enumerate(d['Techs']):
+        if tid == 71 or t['Civ'] != -1 or t['ResearchLocation'] not in (-1, 0) or t['EffectID'] < 0:
+            continue
+        reqs = [r for r in t['RequiredTechs'] if r >= 0]
+        if not reqs or not (set(reqs) <= {101, 102, 103, 104}):
+            continue
+        cmds = d['Effects'][t['EffectID']]['EffectCommands']
+        attr_hits = [c for c in cmds if c['Type'] in ATTR_CMD_TYPES and hits_audited_building(c)]
+        if tid == 707:
+            require(match_command_set(attr_hits, [(4, 82, -1, 26, 5.0, 1e-9)]),
+                    'Unreviewed Tech 707 age-auto building attribute commands')
+        else:
+            require(not attr_hits, 'Unreviewed universal automatic age tech %s affects audited buildings' % tid)
+
+    wall_hp_mul = round(5.0 / 3.0, 6)
+    age_auto_buildings = {
+        '79': {'age': 3, 'hpMul': 1.2, 'tech': 102, 'verified': True},
+        '117': {'age': 3, 'hpMul': wall_hp_mul, 'tech': 71, 'verified': True},
+        '487': {'age': 3, 'hpMul': wall_hp_mul, 'tech': 71, 'verified': True},
+    }
+    age_auto_audit = [
+        {
+            'tech': rec71['tech'],
+            'effect': rec71['effect'],
+            'name': rec71['name'],
+            'age': 3,
+            'requires': rec71['requires'],
+            'location': rec71['location'],
+            'matchedBuildings': [117, 487],
+            'hpMul': wall_hp_mul,
+            'ignoredUpgradeCommands': [],
+            'commandsSha256': sha256_json(rec71['commands']),
+        },
+        {
+            'tech': rec102['tech'],
+            'effect': rec102['effect'],
+            'name': rec102['name'],
+            'age': 3,
+            'requires': rec102['requires'],
+            'location': rec102['location'],
+            'matchedBuildings': [79],
+            'hpMul': 1.2,
+            'ignoredUpgradeCommands': rel102_other,
+            'commandsSha256': sha256_json(rec102['commands']),
+        },
+    ]
+    return age_auto_buildings, age_auto_audit
+
+
 def audit_civs(d, attacker):
     dat_civ_by_name = {c['Name']: (i, c) for i, c in enumerate(d['Civs'])}
     civ_modifiers = {}
@@ -342,22 +500,34 @@ def generate(d, raw, tt, actual_sha, guide_sha):
             'Chemistry contains unreviewed wildcard command')
 
     armor_techs, armor_audit = audit_armor_techs(d, base)
+    attacker_techs, attacker_audit = audit_attacker_techs(d, attacker, tt)
+    age_auto_buildings, age_auto_audit = audit_age_auto_buildings(d)
 
-    all_civs = ['', *CANNON_CIVS]
+    civs_with_se = ['', *CANNON_SE_CIVS]
+    civs_without_se = list(CANNON_NO_SE_CIVS)
     armor_combos = [[], [50], [51], [50, 51]]
-    coverage = [
-        {
+    coverage = []
+    for bid in BUILDING_IDS:
+        armors = armor_combos if bid in ARMOR_TECH_BUILDING_IDS else [[]]
+        coverage.append({
             'unit': UNIT_ID,
             'building': bid,
-            'civs': list(all_civs),
-            'armors': [list(a) for a in (armor_combos if bid in ARMOR_TECH_BUILDING_IDS else [[]])],
+            'civs': list(civs_with_se),
+            'armors': [list(a) for a in armors],
+            'attackerTechs': [[], [ATTACKER_TECH_ID]],
             'status': 'verified',
-        }
-        for bid in BUILDING_IDS
-    ]
+        })
+        coverage.append({
+            'unit': UNIT_ID,
+            'building': bid,
+            'civs': list(civs_without_se),
+            'armors': [list(a) for a in armors],
+            'attackerTechs': [[]],
+            'status': 'verified',
+        })
 
     return {
-        'schemaVersion': 2,
+        'schemaVersion': 3,
         'meta': {'generatedBy': 'scripts/siege_build.py', 'patch': DAT['patch'],
                  'dat': {'repo': DAT['repo'], 'commit': DAT['commit'], 'path': DAT['path'],
                          'sha256': actual_sha, 'version': d['Version'], 'markers': markers_of(d), 'parser': GENIEUTILS},
@@ -366,18 +536,20 @@ def generate(d, raw, tt, actual_sha, guide_sha):
                  'mechanics': {'url': GUIDE_URL, 'sha256': guide_sha,
                                'section': '3.3 steps 2-4: explicit armor or target base armor; sum; minimum 1',
                                'limitation': 'Guide warns it omits modern modifiers. Only its class/base-armor rule is used; neutral direct-hit modifiers are audited separately.'},
-                 'model': 'flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses and defender Masonry/Architecture only; no optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack',
+                 'model': 'flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses, optional attacker Siege Engineers (377), building age-auto HP rules (Tech 71/102), and defender Masonry/Architecture only; no other optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack',
                  'engineVerifiedInPinnedBuild': False,
                  'fields': ['Civs[Gaia/British + 25 cannon civs].Units[36/82/235/109/79/234/236/117/155/487].hit_points',
                             'Unit.type_50.attacks/armours/base_armor/reload_time',
                             'Unit.type_50.bonus_damage_resistance/damage_reflection/blast_damage/accuracy_percent',
                             'Unit.creatable.total_projectiles/max_total_projectiles/secondary_projectile_unit/special_ability/charge_type/charge_event/rear_attack_modifier/flank_attack_modifier',
-                            'Techs[25 cannon civs automatic/47/50/51], Effects[25 cannon civs tech_tree_id/team_bonus_id]']},
+                            'Techs[25 cannon civs automatic/47/50/51/71/101/102/103/377], Effects[25 cannon civs tech_tree_id/team_bonus_id]']},
         'classes': {str(k): v for k, v in CLASSES.items()},
         'attacker': {**attacker, 'id': UNIT_ID, 'attacksComplete': True, 'armorsComplete': True, 'modifiersVerified': True},
         'buildings': {str(uid): {**base[str(uid)], 'attacksComplete': True, 'armorsComplete': True, 'modifiersVerified': True} for uid in BUILDING_IDS},
         'civModifiers': civ_modifiers,
         'armorTechs': armor_techs,
+        'attackerTechs': attacker_techs,
+        'ageAutoBuildings': age_auto_buildings,
         'coverage': coverage,
         'audit': {
             'rawCivsCompared': list(RAW_CIVS),
@@ -392,6 +564,9 @@ def generate(d, raw, tt, actual_sha, guide_sha):
             },
             'armorTechs': armor_audit,
             'armorTechCoverage': 'Granted for Masonry (50) and Architecture (51) on audited Class 3/52 buildings (82, 235, 109, 79, 234, 236); excluded for wall/gate buildings (117, 155, 487).',
+            'attackerTechs': attacker_audit,
+            'ageAutoBuildings': age_auto_audit,
+            'ageAutoCoverage': 'Audited universal building age-auto HP multipliers inside the 9-building set: Tech 71 (117, 487 at age 3 x1.666667) and Tech 102 (79 at age 3 x1.2); other 6 buildings keep base HP across ages 1-4.',
         },
     }
 

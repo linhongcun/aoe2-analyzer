@@ -515,3 +515,37 @@
 .siege-share-status:empty {
   margin: 0;
 }
+.siege-age {
+  border: 0;
+  padding: 0;
+}
+.siege-age-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.siege-page .siege-age-btn {
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.siege-page .siege-age-btn[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.siege-age-note {
+  margin: 6px 0 0;
+}
+.siege-cond-target {
+  gap: 4px;
+}

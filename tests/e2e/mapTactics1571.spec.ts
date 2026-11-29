@@ -124,9 +124,12 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
   // 展开石墙围圣物并核对口径
   const trickCard = tactics.locator('[data-tactic-id="arena-relic-wall"]');
   await trickCard.getByRole('button', { name: /展开详情/ }).click();
+  await expect(trickCard.getByTestId('map-tactic-callout')).toHaveClass(/\bis-info\b/);
+  await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('石墙时代血量与站内攻城工具口径');
   await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('1080 HP');
   await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('1800 HP');
   await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('攻城拆建筑');
+  await expect(trickCard.getByRole('link', { name: '前往攻城拆建筑（1 台攻城锤拆城堡石墙）' })).toHaveAttribute('href', '#/siege?unit=1258&n=1&bldg=117');
   await expect(trickCard.getByTestId('map-tactic-unavail')).toContainText('哥特、库曼');
   await expect(trickCard).toContainText('24.1–34.5 木');
   await expect(trickCard).toContainText('4.25 石/格');

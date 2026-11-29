@@ -251,12 +251,19 @@ describe('Issue 1571 DE 188329 科技树、实体与站内链接真实性校验'
     const cumansFeudal = feudal.applicableCivs.find((c) => c.civ === 'Cumans')!;
     expect(cumansFeudal.reason).toContain('破墙');
     expect(cumansFeudal.reason).not.toContain('破门');
+    // Issue 1629：封建破墙深链显式传 bage=2，城堡围圣物深链默认城堡且提示条转为 info 态
+    expect(feudal.tools[0]).toEqual({ label: '前往攻城拆建筑（1 台攻城锤拆封建石墙）', to: '/siege?unit=1258&n=1&bldg=117&bage=2' });
 
     const relicWall = byId.get('arena-relic-wall')!;
     expect([...(relicWall.unavailableCivs?.civs ?? [])].sort()).toEqual(['Cumans', 'Goths']);
     const incas = relicWall.applicableCivs.find((c) => c.civ === 'Incas')!;
     expect(incas.reason).toContain('4.25 石/格');
     expect(incas.reason).toContain('85 石');
+    expect(relicWall.callout?.tone).toBe('info');
+    expect(relicWall.callout?.title).toBe('石墙时代血量与站内攻城工具口径');
+    expect(relicWall.callout?.bullets[2]).toContain('已默认按城堡 1800 HP 结算城堡攻城器拆石墙');
+    expect(relicWall.callout?.bullets[2]).not.toContain('当前默认按封建基础 1080 HP');
+    expect(relicWall.tools[0]).toEqual({ label: '前往攻城拆建筑（1 台攻城锤拆城堡石墙）', to: '/siege?unit=1258&n=1&bldg=117' });
   });
 
   it('全部站内工具链接命中 pageRegistry、buildOrders 与 decodeSiege 且不含脆弱长参', () => {
@@ -282,6 +289,7 @@ describe('Issue 1571 DE 188329 科技树、实体与站内链接真实性校验'
             if (sp.has('unit')) expect(decoded.unit).toBe(Number(sp.get('unit')));
             if (sp.has('n')) expect(decoded.n).toBe(Number(sp.get('n')));
             if (sp.has('bldg')) expect(decoded.bldg).toBe(Number(sp.get('bldg')));
+            if (sp.has('bage')) expect(decoded.bage).toBe(Number(sp.get('bage')));
           }
         }
       }

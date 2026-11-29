@@ -219,7 +219,7 @@ describe('Issue 1444 地中海火药与北欧五国持续生产、研究账本�
       expect(ev.ledger.find((e) => e.id === badTechId)?.status, `${civ} +t:${badTechId} invalid`).toBe('invalid');
     }
 
-    // 4. 攻城拆防 (17 条路由级链接 + 葡萄牙手推炮传 377 反事实 verified=false)
+    // 4. 攻城拆防 (17 条路由级链接 + 葡萄牙手推炮含 377 已核实与意大利无 377 反事实 verified=false)
     expect(SIEGE_CASES).toHaveLength(17);
     for (const [civ, routeId, hint, expectedUnit, expectedDmg, expectedHits, expectedGame, expectedReal] of SIEGE_CASES) {
       const link = uniqueLink(civ, routeId, '攻城拆防 ·', hint);
@@ -238,6 +238,8 @@ describe('Issue 1444 地中海火药与北欧五国持续生产、研究账本�
       }
     }
     const porBbcWith377 = calculateSiege(core.unitById[36]!, core.buildingById[82]!, 4, 'Portuguese', [], [377], { techs: core.techs, trees });
-    expect(porBbcWith377.verified).toBe(false);
+    expect(porBbcWith377).toMatchObject({ verified: true, damage: 264, hits: 5, gameSeconds: 26, targetHp: 4800 });
+    const itaBbcWith377 = calculateSiege(core.unitById[36]!, core.buildingById[82]!, 4, 'Italians', [], [377], { techs: core.techs, trees });
+    expect(itaBbcWith377.verified).toBe(false);
   });
 });
