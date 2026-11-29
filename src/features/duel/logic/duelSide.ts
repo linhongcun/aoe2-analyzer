@@ -135,15 +135,16 @@ export function filterExplicitTechsForUnit(
   unitId: number,
   civ?: string,
   baseChargeType = 0,
+  unitCls?: readonly number[],
 ): SideSpec['techs'] {
   if (!Array.isArray(techs) || !techs.length) return techs;
-  const next = techs.filter((id) => keepsScopedUnmodeledTech(techById[id], civ, unitId, baseChargeType));
+  const next = techs.filter((id) => keepsScopedUnmodeledTech(techById[id], civ, unitId, baseChargeType, unitCls));
   return next.length === techs.length ? techs : next;
 }
 
 /** 切单位时剔除对当前文明或新单位不适用的作用域未建模显式科技 ID，其余显式科技与预设保持原样。 */
-export function switchSideUnit(techById: Record<number, Tech>, spec: SideSpec, nextUid: number, baseChargeType = 0): SideSpec {
-  return { ...spec, uid: nextUid, techs: filterExplicitTechsForUnit(spec.techs, techById, nextUid, spec.civ, baseChargeType) };
+export function switchSideUnit(techById: Record<number, Tech>, spec: SideSpec, nextUid: number, baseChargeType = 0, unitCls?: readonly number[]): SideSpec {
+  return { ...spec, uid: nextUid, techs: filterExplicitTechsForUnit(spec.techs, techById, nextUid, spec.civ, baseChargeType, unitCls) };
 }
 
 /** Issue 1456：在同原单位主/子形态或跨档子形态间切换，按目标形态有效数值/未建模科技与原单位费用科技精确裁剪显式科技。 */
@@ -154,7 +155,7 @@ export function switchSideForm(ctx: SimContext, byId: Record<number, Unit>, spec
   const civ = owner.civs.includes(spec.civ) ? spec.civ : (owner.civs[0] ?? spec.civ);
   const { age, earlyAgeMarker } = resolveSideAge({ byId, trees: ctx.trees }, civ, owner, spec.age, spec.ageSet);
   const avail = simTechs(ctx, target, civ);
-  const unmodeled = applicableUnmodeledTechIds(avail, target.id, target.combatAbility ?? 0, target.chargeType ?? 0);
+  const unmodeled = applicableUnmodeledTechIds(avail, target.id, target.combatAbility ?? 0, target.chargeType ?? 0, target.cls);
   const allowed = new Set<number>([
     ...avail.filter((x) => x.ef !== null || x.t.en === 'Ballistics').map((x) => x.t.id),
     ...unmodeled,
@@ -179,7 +180,7 @@ export function canonicalizeDuelSide(
     if (u?.civs.length) next = { ...next, civ: u.civs[0]! };
   }
   const target = resolveUnitOrFormFromMap(core.unitById, next.uid);
-  return switchSideUnit(core.techById, next, next.uid, target?.unit.chargeType ?? 0);
+  return switchSideUnit(core.techById, next, next.uid, target?.unit.chargeType ?? 0, target?.unit.cls);
 }
 
 /** 切文明时按目标文明实际解析出的时代与作用域未建模科技规则裁剪显式科技，避免沿用旧文明被抬高后的 side.age 或他国作用域科技残留。 */
@@ -192,7 +193,7 @@ export function switchSideCiv(
   const { age: nextAge } = resolveSideAge(data, nextCiv, u, spec.age, spec.ageSet);
   const aged = filterExplicitTechsForAge(spec.techs, data.techById, nextCiv, nextAge);
   const team = spec.team.filter((id) => TEAM_BONUSES[id]?.[0] !== spec.civ && TEAM_BONUSES[id]?.[0] !== nextCiv);
-  return { ...spec, civ: nextCiv, techs: filterExplicitTechsForUnit(aged, data.techById, u.id, nextCiv, u.chargeType ?? 0), team };
+  return { ...spec, civ: nextCiv, techs: filterExplicitTechsForUnit(aged, data.techById, u.id, nextCiv, u.chargeType ?? 0, u.cls), team };
 }
 
 export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideSpec, fallback: number, relics = 0): SideState {
@@ -222,6 +223,7 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
               civ,
               u.id,
               u.chargeType ?? 0,
+              u.cls,
             ),
           );
           return next.length === spec.techs.length ? spec.techs : next;
@@ -229,7 +231,7 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
       : spec.techs;
   const resolvedSpec = resolvedTechs === spec.techs ? spec : { ...spec, techs: resolvedTechs };
   const costs = applicableTrainingTechs(ctx, owner, civ, age, earlyAgeMarker);
-  const sel = selectTrainingIds(resolvedSpec.techs, avail, age, costs, civ, u.id, u.chargeType ?? 0);
+  const sel = selectTrainingIds(resolvedSpec.techs, avail, age, costs, civ, u.id, u.chargeType ?? 0, u.combatAbility ?? 0, u.cls);
   const relicBonus = unitRelicBonus(civ, u);
   const effectiveRelics = relicBonus ? Math.min(relicBonus.maxRelics, Math.max(0, Math.floor(Number.isFinite(relics) ? relics : 0))) : 0;
   const intrinsicIgnoreArmor = hasIgnoreArmor(u.combatAbility);

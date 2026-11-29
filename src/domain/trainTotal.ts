@@ -59,6 +59,7 @@ export interface TrainTotalLine {
   subtotal: Cost | null;
   notes: string[];
   pricingProblems?: string[];
+  blockingPricingProblems?: string[];
 }
 export interface TrainTotalTechChoice {
   id: number;
@@ -197,6 +198,7 @@ function quoteRow(config: TrainTotalConfig, unit: Unit, inputs: UnitCostTech[], 
   const name = civZh(config.civ);
   for (const line of priced.discount.applied) notes.push(`已计入：${name} ${line.text}`);
   const pricingProblems = priced.discount.unsupported.map((line) => `折扣未计入：${line.text || line.label}`);
+  const blockingPricingProblems = [...pricingProblems];
   notes.push(...pricingProblems);
   const byId = new Map(inputs.map((item) => [item.id, item]));
   const applied = new Set<number>();
@@ -227,13 +229,14 @@ function quoteRow(config: TrainTotalConfig, unit: Unit, inputs: UnitCostTech[], 
         ? `${item.tech}含未解码资源或条件效果，对本单位未改单价，结果仅为估算。`
         : `未能完整计入：${item.tech}，单价未改。`;
     pricingProblems.push(note);
+    if (!(choice?.supported && choice.partial)) blockingPricingProblems.push(note);
     notes.push(note);
   }
   for (const choice of selected) {
     if (choice.panel !== 'cost' || !choice.selected || choice.invalidReason || applied.has(choice.id) || undecoded.has(choice.id)) continue;
     notes.push(`已选${choice.zh}，不作用于该单位，单价未改。`);
   }
-  return { cost: priced.cost, notes, applied: [...applied], pricingProblems };
+  return { cost: priced.cost, notes, applied: [...applied], pricingProblems, blockingPricingProblems };
 }
 
 /** 跨单位合并训练总价候选费用科技：保守保留 partial（任一单位为 partial 即保持 partial=true），与 mixedDuel 一致。 */
@@ -450,6 +453,7 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
       subtotal,
       notes: quote.notes,
       ...(quote.pricingProblems.length ? { pricingProblems: quote.pricingProblems } : {}),
+      ...(quote.blockingPricingProblems.length ? { blockingPricingProblems: quote.blockingPricingProblems } : {}),
     });
   });
   for (const choice of costs) {

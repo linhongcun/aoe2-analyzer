@@ -202,7 +202,8 @@ describe('模拟器有效训练/建造价（全部 11 项费用科技与 5 种�
     expect(mapucheTechs).toHaveLength(1);
     expect(mapucheTechs[0]!.partial).toBe(true);
     expect(costTechBadgeMap(mapucheTechs).get(1380)).toBe('partial');
-    expect(presetCostTechIds(mapucheTechs, 'all').has(1380)).toBe(false);
+    expect(presetCostTechIds(mapucheTechs, 'all').has(1380)).toBe(true);
+    expect(presetCostTechIds(mapucheTechs, 3).has(1380)).toBe(false);
 
     const avail = buildSimEffectiveCost(bolas, 'unit', 'Mapuche', 4, new Set(), mapucheTechs);
     expect(avail.kind).toBe('available');
@@ -221,7 +222,8 @@ describe('模拟器有效训练/建造价（全部 11 项费用科技与 5 种�
       expect(konaTechs[0]!.tech.id).toBe(1380);
       expect(konaTechs[0]!.partial).toBe(true);
       expect(costTechBadgeMap(konaTechs).get(1380)).toBe('partial');
-      expect(presetCostTechIds(konaTechs, 'all').has(1380)).toBe(false);
+      expect(presetCostTechIds(konaTechs, 'all').has(1380)).toBe(true);
+      expect(presetCostTechIds(konaTechs, 3).has(1380)).toBe(false);
       const konaAvail = buildSimEffectiveCost(kona, 'unit', 'Mapuche', 4, new Set(), konaTechs);
       expect(konaAvail.kind).toBe('available');
       expect(konaAvail.availablePartialOnly).toBe(true);
@@ -314,7 +316,7 @@ describe('建筑详情文明被动折后造价（buildingDiscountView）', () =>
 });
 
 describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 卡头）', () => {
-  it('混编 PK 合并保留 partial=true 且自动预设跳过 1380，计算训练费用交接成功；手选仍保守拦截', () => {
+  it('混编 PK 合并保留 partial=true，自动预设纳入 1380 并按估算带入训练费用；未核实科技仍保守拦截', () => {
     const input = {
       civ: 'Mapuche',
       age: '4',
@@ -328,19 +330,27 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
     expect(butalmapu?.cost).toBe(false);
     expect(butalmapu?.partial).toBe(true);
 
-    // 模拟点击「满科技」预设：跳过 partial (1380)
-    const presetTechs = view.techs.filter((t) => (t.numeric || (t.cost && !t.partial)) && t.t.age <= 4).map((t) => String(t.t.id));
-    expect(presetTechs).not.toContain('1380');
+    // 模拟点击「满科技」预设：纳入合法解码的 partial 费用科技 (1380) 与未建模战斗科技 (1379)
+    const presetTechs = view.techs.filter((t) => (t.numeric || t.unmodeled || t.cost || t.partial) && t.t.age <= 4).map((t) => String(t.t.id));
+    expect(presetTechs).toContain('1380');
+    expect(presetTechs).toContain('1379');
     const presetInput = { ...input, techs: presetTechs };
     const plan = mixedTrainingTransfer(prodCtx, presetInput, 'a', resolveMixedSide(sim, CORE, presetInput, 'a'));
     expect(plan).toHaveProperty('to');
+    if ('to' in plan) {
+      expect(plan.notice.pricing).toEqual(['布图马普']);
+      expect(plan.notice.omitted).toContain('突袭（仅影响战斗）');
+    }
 
-    // 手动勾选 1380 仍由 mixedTrainingTransfer fail-closed 拦截
+    // 单独勾选 1380 亦按估算折算带入训练总价（trainTotal 保持 incomplete=true）
     const manualInput = { ...input, techs: ['1380'] };
-    const blocked = mixedTrainingTransfer(prodCtx, manualInput, 'a', resolveMixedSide(sim, CORE, manualInput, 'a'));
-    expect(blocked).toMatchObject({ errors: [{ field: 'mix-a-techs', message: expect.stringContaining('布图马普') }] });
+    const transferred = mixedTrainingTransfer(prodCtx, manualInput, 'a', resolveMixedSide(sim, CORE, manualInput, 'a'));
+    expect(transferred).toHaveProperty('to');
+    if ('to' in transferred) {
+      expect(transferred.notice.pricing).toEqual(['布图马普']);
+    }
 
-    // #1464：混编 2568 + 2571 同时适用 1380 且保留 partial=true，满科技预设跳过、手选仍拦截
+    // #1464 / #1656：混编 2568 + 2571 同时适用 1380 且保留 partial=true，带入训练费用按估算折算
     const dualInput = {
       civ: 'Mapuche',
       age: '4',
@@ -355,15 +365,18 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
     const dual1380 = dualView.techs.find((item) => item.t.id === 1380);
     expect(dual1380).toMatchObject({ cost: false, partial: true, rows: [0, 1] });
     const dualManual = { ...dualInput, techs: ['1380'] };
-    expect(mixedTrainingTransfer(prodCtx, dualManual, 'a', resolveMixedSide(sim, CORE, dualManual, 'a'))).toMatchObject({
-      errors: [{ field: 'mix-a-techs', message: expect.stringContaining('布图马普') }],
-    });
+    const dualTransfer = mixedTrainingTransfer(prodCtx, dualManual, 'a', resolveMixedSide(sim, CORE, dualManual, 'a'));
+    expect(dualTransfer).toHaveProperty('to');
+    if ('to' in dualTransfer) expect(dualTransfer.notice.pricing).toEqual(['布图马普']);
   });
 
-  it('单兵 PK 到训练总价交接：满科技不带入 1380，手选 1380 可正常带入', () => {
+  it('单兵 PK 到训练总价交接：帝王满科技默认带入 1380，城堡与无科技不带入，手选 1380 可正常带入', () => {
     const bolas = CORE.unitById[2569]!;
     const full = duelToTrainTotal(prodCtx, { side: 'a', unit: bolas, civ: 'Mapuche', age: 4, count: 10, techs: 'f' });
-    expect(full.config.techs).not.toContain(1380);
+    expect(full.config.techs).toContain(1380);
+
+    const castle = duelToTrainTotal(prodCtx, { side: 'a', unit: bolas, civ: 'Mapuche', age: 3, count: 10, techs: 'c' });
+    expect(castle.config.techs).not.toContain(1380);
 
     const manual = duelToTrainTotal(prodCtx, { side: 'a', unit: bolas, civ: 'Mapuche', age: 4, count: 10, techs: [1380], selected: new Set([1380]) });
     expect(manual.config.techs).toContain(1380);
@@ -420,13 +433,20 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
     expect(view.lines[0]?.text).toContain('另含未解码效果，当前价格非完整最终价');
     expect(simTechs(sim, CORE.unitById[2571]!, 'Mapuche').some((row) => row.t.id === 1380)).toBe(true);
 
-    // #1464：精锐科那 2568 默认满科技 f 跳过 1380（28 名）；手选 1380 折至 55 食 34 金 = 89（3000 预算 33 名、投入 2937）
+    // #1464 / #1656：精锐科那 2568 帝王满科技 f 默认纳入 1380（55 食 34 金 = 89，3000 预算 33 名、投入 2937）；无科技态回退原价 28 名
     const konaFull = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: 'f', team: [] }, 2568);
     expect(isUnavail(konaFull)).toBe(false);
     if (isUnavail(konaFull)) return;
-    expect(konaFull.sel.has(1380)).toBe(false);
-    expect(konaFull.training.price.cost).toEqual({ Food: 65, Gold: 40 });
-    expect(countForBudget(konaFull.training.price.cost, 3000)).toBe(28);
+    expect(konaFull.sel.has(1380)).toBe(true);
+    expect(konaFull.training.price.cost).toEqual({ Food: 55, Gold: 34 });
+    expect(countForBudget(konaFull.training.price.cost, 3000)).toBe(33);
+
+    const konaNone = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: [], team: [] }, 2568);
+    expect(isUnavail(konaNone)).toBe(false);
+    if (isUnavail(konaNone)) return;
+    expect(konaNone.sel.has(1380)).toBe(false);
+    expect(konaNone.training.price.cost).toEqual({ Food: 65, Gold: 40 });
+    expect(countForBudget(konaNone.training.price.cost, 3000)).toBe(28);
 
     const konaPicked = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: [1380], team: [] }, 2568);
     expect(isUnavail(konaPicked)).toBe(false);

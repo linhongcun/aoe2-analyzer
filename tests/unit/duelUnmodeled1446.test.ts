@@ -302,12 +302,16 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
       expect(groupFight(fighterFrom(u, sUnchecked), 15, oppF, 10)).toEqual(groupBefore);
     }
 
-    // 3) 零误报反例：丹麦冠军剑士 567（含显式 1484）、意大利劲弩手 492（含 902）、马普切长戟兵 359（含 1379）
-    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[567]!, 'Danes'), 567, byId[567]!.combatAbility ?? 0).has(1484)).toBe(false);
-    expect(detectUnitUnmodeled({ unit: byId[567]!, civ: 'Danes', age: 4, selectedTechs: [techById[1484]!] })).toEqual([]);
-    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[492]!, 'Italians'), 492, byId[492]!.combatAbility ?? 0).has(902)).toBe(false);
+    // 3) 正反例校验：丹麦步兵 567 命中脚本清单 1484，非步兵 546（含 1484）、意大利劲弩手 492（含 902）、马普切长戟兵 359（含 1379）零误报
+    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[567]!, 'Danes'), 567, byId[567]!.combatAbility ?? 0, 0, byId[567]!.cls).has(1484)).toBe(true);
+    expect(detectUnitUnmodeled({ unit: byId[567]!, civ: 'Danes', age: 4, selectedTechs: [techById[1484]!] }).map((m) => m.pill)).toEqual([
+      '失血提高攻击 · 哈马思克',
+    ]);
+    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[546]!, 'Danes'), 546, byId[546]!.combatAbility ?? 0, 0, byId[546]!.cls).has(1484)).toBe(false);
+    expect(detectUnitUnmodeled({ unit: byId[546]!, civ: 'Danes', age: 4, selectedTechs: [techById[1484]!] })).toEqual([]);
+    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[492]!, 'Italians'), 492, byId[492]!.combatAbility ?? 0, 0, byId[492]!.cls).has(902)).toBe(false);
     expect(detectUnitUnmodeled({ unit: byId[492]!, civ: 'Italians', age: 4, selectedTechs: [techById[902]!] })).toEqual([]);
-    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[359]!, 'Mapuche'), 359, byId[359]!.combatAbility ?? 0).has(1379)).toBe(false);
+    expect(applicableUnmodeledTechIds(simTechs(ctx, byId[359]!, 'Mapuche'), 359, byId[359]!.combatAbility ?? 0, 0, byId[359]!.cls).has(1379)).toBe(false);
     expect(detectUnitUnmodeled({ unit: byId[359]!, civ: 'Mapuche', age: 4, selectedTechs: [techById[1379]!] })).toEqual([]);
   });
 
@@ -484,7 +488,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     const hcHref = buildCivRankDuelHref(5, itHcRow, turkHcRow, 4, hcRank.combatKind);
     expect(new URLSearchParams(hcHref.split('?')[1]).get('a')).toBe('5.Italians.4.f.');
 
-    // 4) 投石手 185 与精锐掷矛手 6：马普切行出现「直线穿透 · 突袭」，且 PK 跳转链接展开显式 ID 带入 1379
+    // 4) 投石手 185 与精锐掷矛手 6：马普切行出现「直线穿透 · 突袭」，且 1379 已进入 f 预设，PK 跳转链接保持 .f.
     for (const [uid, oppCiv] of [
       [185, 'Incas'],
       [6, 'Britons'],
@@ -493,12 +497,11 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
       const mapRow = rank.rows.find((r) => r.civ === 'Mapuche')!;
       const oppRow = rank.rows.find((r) => r.civ === oppCiv)!;
       expect(mapRow.unmodeledPills, `rank ${uid}`).toContain('直线穿透 · 突袭');
-      expect(mapRow.selTechIds).not.toContain(1379);
+      expect(mapRow.selTechIds).toContain(1379);
       expect(mapRow.activeUnmodeledTechIds).toContain(1379);
       const href = buildCivRankDuelHref(uid, mapRow, oppRow, 4, rank.combatKind);
       const aParam = new URLSearchParams(href.split('?')[1]).get('a')!;
-      expect(aParam).not.toContain('.f.');
-      expect(aParam.split('.')[3]!.split('-').map(Number)).toContain(1379);
+      expect(aParam).toBe(`${uid}.Mapuche.4.f.`);
     }
 
     // 5) 单文明单位（692/694/1966/2571）：UI 端按既有规则不渲染单文明对照表，领域层保留精确行内未计入标签（仅 rows.length >= 2 时上提 commonMechanisms）

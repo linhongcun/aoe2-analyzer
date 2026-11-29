@@ -10,6 +10,7 @@ import { mixedFighterError, type MixedFighter } from '../../../domain/mixedFight
 import { prereqChain } from '../../../domain/prereq';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
+import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
@@ -25,6 +26,7 @@ export interface MixedFieldError {
 export interface MixedTechOption {
   t: Tech;
   numeric: boolean;
+  unmodeled?: boolean;
   cost: boolean;
   partial?: boolean;
   rows: number[];
@@ -156,17 +158,19 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   rows.forEach(({ unit: u, owner }, i) => {
     if (!u || !owner || isDuelExcludedUnit(u.id) || !civ || !owner.civs.includes(input.civ)) return;
     const avail = simTechs(ctx, u, input.civ);
+    const unmodeledIds = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
     const costs = applicableTrainingTechs(ctx, owner, input.civ, age ?? 4);
     for (const item of [
       ...avail
         .filter(({ t, ef }) => {
           if (ef !== null) return true;
-          return keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0);
+          return keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls);
         })
-        .map(({ t, ef, chargeOnly }) => ({ t, numeric: !!ef, cost: false, partial: false, chargeOnly: !!chargeOnly })),
+        .map(({ t, ef, chargeOnly }) => ({ t, numeric: !!ef, unmodeled: unmodeledIds.has(t.id), cost: false, partial: false, chargeOnly: !!chargeOnly })),
       ...costs.map(({ tech, supported, partial }) => ({
         t: tech,
         numeric: false,
+        unmodeled: false,
         cost: supported && !partial,
         partial: Boolean(partial),
         chargeOnly: false,
@@ -181,10 +185,12 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
           if (!current.chargeOnlyRows.includes(i)) current.chargeOnlyRows.push(i);
         }
         current.numeric ||= item.numeric;
+        if (item.unmodeled) current.unmodeled = true;
         current.cost ||= item.cost;
         if (item.partial) current.partial = true;
       } else {
         const next: MixedTechOption = { t: item.t, numeric: item.numeric, cost: item.cost, rows: [i] };
+        if (item.unmodeled) next.unmodeled = true;
         if (item.partial) next.partial = true;
         if (item.chargeOnly) next.chargeOnlyRows = [i];
         candidates.set(item.t.id, next);
@@ -249,7 +255,9 @@ export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideV
   const selected = new Set(input.techs);
   if (selected.size !== input.techs.length) return null;
   const expectedIds = new Set(
-    view.techs.filter((t) => (t.numeric || (t.cost && !t.partial)) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge).map((t) => String(t.t.id)),
+    view.techs
+      .filter((t) => (t.numeric || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge)
+      .map((t) => String(t.t.id)),
   );
   if (expectedIds.size === 0) return selected.size === 0 ? 'none' : null;
   if (selected.size === 0) return 'none';

@@ -10,6 +10,7 @@ import { militaryTechAge } from './availabilityAge';
 import { civStatus } from './civStatus';
 import { priceAge } from './costDiscount';
 import { DAT } from './datEffects';
+import { applicableUnmodeledTechIds } from './duelUnmodeled';
 import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import { presetUpTo, type SimContext, type SimTech } from './simulator';
 import type { TechSpec } from './duelState';
@@ -83,7 +84,7 @@ export function applicableTrainingTechs(ctx: SimContext, unit: Unit, civ: string
   return found;
 }
 
-/** f / c 扩展费用科技（跳过含未解码边界的 partial 项）；显式 id 只保留当前时代可用的战斗/费用科技，并对按数据限定作用域的无数值未建模科技按文明与单位裁剪。 */
+/** f / c 扩展同代适用的已支持费用科技（含合法解码折扣的 partial 项）与未建模战斗科技；显式 id 只保留当前时代可用科技，并按文明/单位/护甲类裁剪作用域未建模科技。 */
 export function selectTrainingIds(
   techs: TechSpec,
   avail: readonly SimTech[],
@@ -92,17 +93,27 @@ export function selectTrainingIds(
   civ: string,
   unitId?: number,
   baseChargeType = 0,
+  baseCombatAbility = 0,
+  unitCls?: readonly number[],
 ): Set<number> {
   if (techs === 'f' || techs === 'c') {
     const sel = presetUpTo(avail, age, civ);
-    for (const item of costs) if (item.supported && !item.partial) sel.add(item.tech.id);
+    for (const item of costs) {
+      if (item.supported && militaryTechAge(civ, item.tech.id, item.tech.age) <= age) sel.add(item.tech.id);
+    }
+    if (unitId !== undefined) {
+      const unmodeled = applicableUnmodeledTechIds(avail, unitId, baseCombatAbility, baseChargeType, unitCls);
+      for (const item of avail) {
+        if (unmodeled.has(item.t.id) && militaryTechAge(civ, item.t.id, item.t.age) <= age) sel.add(item.t.id);
+      }
+    }
     return sel;
   }
   const allowed = new Set([
     ...avail
       .filter((item) => {
         if (militaryTechAge(civ, item.t.id, item.t.age) > age) return false;
-        if (unitId !== undefined && item.ef === null && !keepsScopedUnmodeledTech(item.t, civ, unitId, baseChargeType)) return false;
+        if (unitId !== undefined && item.ef === null && !keepsScopedUnmodeledTech(item.t, civ, unitId, baseChargeType, unitCls)) return false;
         return true;
       })
       .map((item) => item.t.id),

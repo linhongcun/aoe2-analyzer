@@ -6,6 +6,7 @@ import { civByEn } from '../../../data';
 import { collectDuelUnmodeled, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { NumWrappedText } from '../../../shared/ui/widgets';
 import { prepareVgDisplay, VgNotes, type VgSide } from './VgNotes';
 import '../unmodeled-notes.css';
 
@@ -34,7 +35,7 @@ function renderCoexistingMechanism(m: UnmodeledMechanism, key: string) {
   return (
     <p key={key} className="pk-unm-desc">
       <strong>{m.pill}：</strong>
-      {m.detail}
+      <NumWrappedText text={m.detail} />
     </p>
   );
 }
@@ -143,12 +144,14 @@ export function DuelUnmodeledNotes({
                     {item.mechanisms.map((m, i) => renderCoexistingMechanism(m, `${m.kind}-${m.techId ?? 'base'}-${i}`))}
                   </>
                 ) : item.mechanisms.length === 1 ? (
-                  <p className="pk-unm-desc">{item.mechanisms[0]!.detail}</p>
+                  <p className="pk-unm-desc">
+                    <NumWrappedText text={item.mechanisms[0]!.detail} />
+                  </p>
                 ) : (
                   item.mechanisms.map((m, i) => (
                     <p key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-desc">
                       <strong>{m.pill}：</strong>
-                      {m.detail}
+                      <NumWrappedText text={m.detail} />
                     </p>
                   ))
                 )}

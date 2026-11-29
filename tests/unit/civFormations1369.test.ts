@@ -340,26 +340,33 @@ describe('#1369 13 文明拉扯重估、JSON B 项清零与指针回归', () => 
       }
     }
 
-    // 马普切默认 f 跳过 partial 科技 1380 对照（28 名拉扯仍负）+ 充能未建模卡；不列颠战狼号准确度 100% + 溅射未建模卡
+    // 马普切默认 f 现纳入 partial 科技 1380（33 名、42.5W 47G）与突袭 1379，显式不含 1380 对照 28 名拉扯负；不列颠战狼号准确度 100% + 溅射未建模卡
     const mapucheDefault = resolve(ctx, core.unitById, parseSide('2571.Mapuche.4.f.', { uid: 1, civ: '', age: 4, techs: 'f', team: [] }), 1);
     const jpChamp = resolve(ctx, core.unitById, parseSide('567.Japanese.4.f.', { uid: 1, civ: '', age: 4, techs: 'f', team: [] }), 1);
     expect([isUnavail(mapucheDefault), isUnavail(jpChamp)]).toEqual([false, false]);
     if (!isUnavail(mapucheDefault) && !isUnavail(jpChamp)) {
-      expect(mapucheDefault.sel.has(1380)).toBe(false);
-      const na = countForBudget(mapucheDefault.training.price.cost, 3000);
-      const nb = countForBudget(jpChamp.training.price.cost, 3000);
-      expect(na).toBe(28);
-      expect(nb).not.toBeNull();
-      const res = groupFight(mapucheDefault.F, na!, jpChamp.F, nb!, { kite: { a: true, b: false } });
-      expect(res.status).toBe('win');
-      if (res.status === 'win') expect([res.winner, res.bAlive]).toEqual(['b', 4]);
+      expect(mapucheDefault.sel.has(1380)).toBe(true);
+      expect(mapucheDefault.sel.has(1379)).toBe(true);
+      expect(countForBudget(mapucheDefault.training.price.cost, 3000)).toBe(33);
+      const no1380Ids = [...mapucheDefault.sel].filter((id) => id !== 1380);
+      const mapucheNo1380 = resolve(ctx, core.unitById, { uid: 2571, civ: 'Mapuche', age: 4, techs: no1380Ids, team: [] }, 1);
+      expect(isUnavail(mapucheNo1380)).toBe(false);
+      if (!isUnavail(mapucheNo1380)) {
+        const na = countForBudget(mapucheNo1380.training.price.cost, 3000);
+        const nb = countForBudget(jpChamp.training.price.cost, 3000);
+        expect(na).toBe(28);
+        expect(nb).not.toBeNull();
+        const res = groupFight(mapucheNo1380.F, na!, jpChamp.F, nb!, { kite: { a: true, b: false } });
+        expect(res.status).toBe('win');
+        if (res.status === 'win') expect([res.winner, res.bAlive]).toEqual(['b', 4]);
+      }
       const pills = detectUnitUnmodeled({
         unit: mapucheDefault.u,
         civ: 'Mapuche',
         age: 4,
         selectedTechs: [...mapucheDefault.sel].map((id) => core.techById[id]!).filter(Boolean),
       }).map(({ pill }) => pill);
-      expect(pills).toContain('充能远程攻击');
+      expect(pills).toEqual(['充能远程攻击', '直线穿透 · 突袭']);
     }
 
     const treb = core.unitById[331]!;

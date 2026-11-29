@@ -19,6 +19,8 @@ import civEvaluationNavalA2 from '../../data/game/civ_evaluation_naval_a2.json';
 import validateCivEvaluationNaval from '../../src/content/schema/compiled/civ-evaluation-naval.mjs';
 import mapTactics from '../../data/content/map-tactics.json';
 import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
+import scriptedUnmodeled from '../../data/game/scripted_unmodeled_mechanisms.json';
+import validateScriptedUnmodeled from '../../src/content/schema/compiled/scripted-unmodeled-mechanisms.mjs';
 
 const modules = [
   '../../data/game/charge_attack.json',
@@ -27,6 +29,7 @@ const modules = [
   '../../data/content/scouting.json',
   '../../data/game/page-metadata.json',
   '../../data/game/team_bonuses.json',
+  '../../data/game/scripted_unmodeled_mechanisms.json',
 ];
 afterEach(() => {
   modules.forEach((path) => vi.doUnmock(path));
@@ -43,7 +46,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');
@@ -140,5 +143,19 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     expect(validateMapTactics(badFramework)).toBe(false);
     const extraField = { ...structuredClone(mapTactics), leaked: true };
     expect(validateMapTactics(extraField)).toBe(false);
+  });
+
+  it('脚本驱动未建模机制预编译校验器接受当前载荷并拒绝非法类别、缺目标或未知字段', async () => {
+    expect(validateScriptedUnmodeled(scriptedUnmodeled)).toBe(true);
+    const badKind = structuredClone(scriptedUnmodeled);
+    (badKind.units[0] as unknown as Record<string, unknown>).kind = 'unknown-kind';
+    expect(validateScriptedUnmodeled(badKind)).toBe(false);
+    const missingTargets = structuredClone(scriptedUnmodeled);
+    delete (missingTargets.techs[0] as unknown as Record<string, unknown>).units;
+    expect(validateScriptedUnmodeled(missingTargets)).toBe(false);
+    const extraField = { ...structuredClone(scriptedUnmodeled), leaked: true };
+    expect(validateScriptedUnmodeled(extraField)).toBe(false);
+    vi.doMock('../../data/game/scripted_unmodeled_mechanisms.json', () => ({ default: badKind }));
+    await expect(import('../../src/domain/scriptedUnmodeled')).rejects.toThrow(/数据.*校验/);
   });
 });

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-scripted-unmodeled-mechanisms.json",
+  "title": "AoE2 scripted unmodeled combat mechanisms",
+  "type": "object",
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "patch": { "$ref": "common.defs.json#/$defs/sourceText" },
+        "verifiedDate": { "type": "string", "format": "iso-date" },
+        "source": { "$ref": "common.defs.json#/$defs/sourceText" }
+      },
+      "required": ["patch", "verifiedDate", "source"],
+      "additionalProperties": false
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "kind": {
+            "type": "string",
+            "enum": ["kill-scaling", "aura", "on-hit", "damaged-bonus", "regen", "death-explosion"]
+          },
+          "civs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+          },
+          "units": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "integer", "minimum": 0 }
+          },
+          "requiresAllies": { "type": "boolean" },
+          "requiresRangedOpponent": { "type": "boolean" },
+          "pill": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+          "detail": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+        },
+        "required": ["id", "kind", "civs", "units", "pill", "detail"],
+        "additionalProperties": false
+      }
+    },
+    "techs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "techEn": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+          "techId": { "type": "integer", "minimum": 0 },
+          "kind": {
+            "type": "string",
+            "enum": ["kill-scaling", "aura", "on-hit", "damaged-bonus", "regen", "death-explosion"]
+          },
+          "units": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "integer", "minimum": 0 }
+          },
+          "armorClasses": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "integer", "minimum": 0 }
+          },
+          "shipTargetOnly": { "type": "boolean" },
+          "label": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+          "detail": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+        },
+        "required": ["techEn", "techId", "kind", "label", "detail"],
+        "anyOf": [
+          { "properties": { "units": {} }, "required": ["units"] },
+          { "properties": { "armorClasses": {} }, "required": ["armorClasses"] }
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["meta", "units", "techs"],
+  "additionalProperties": false
+}

@@ -15,6 +15,7 @@ import {
   type UnmodeledKind,
 } from '../../src/domain/duelUnmodeled';
 import { presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
+import { SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
 import type { Tech, Unit } from '../../src/domain/types';
 import { DuelUnmodeledNotes } from '../../src/features/duel/components/DuelUnmodeledNotes';
 import { resolveUnitForm } from '../../src/features/units/unitFormDetail';
@@ -61,6 +62,11 @@ function expectedKindsForBase(u: Unit, civ: string, age: number): UnmodeledKind[
   if (typeof u.regenRate === 'number' && Number.isFinite(u.regenRate) && u.regenRate > 1e-9) out.push('regen');
   if (hasPositiveEcoAttr(civEco, u.id, 109, 1e-9)) out.push('regen');
   if (u.deathHealAura === true) out.push('death-heal');
+  for (const entry of SCRIPTED_UNMODELED_DATA.units) {
+    if (!entry.requiresAllies && !entry.requiresRangedOpponent && entry.civs.includes(civ) && entry.units.includes(u.id)) {
+      out.push(entry.kind);
+    }
+  }
   return out;
 }
 

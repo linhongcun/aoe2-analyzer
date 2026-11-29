@@ -99,7 +99,9 @@ export function MixedSideEditor({
     const selected =
       scope === 'none'
         ? []
-        : options.filter((t) => (t.numeric || (t.cost && !t.partial)) && militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge).map((t) => String(t.t.id));
+        : options
+            .filter((t) => (t.numeric || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge)
+            .map((t) => String(t.t.id));
     onChange(
       { ...input, age: String(targetAge), techs: selected },
       `${label}已应用${scope === 'none' ? '无科技' : scope === 'full' ? '帝王时代满科技' : '当前时代科技'}预设`,
@@ -334,7 +336,7 @@ export function MixedSideEditor({
                       {numeric
                         ? '匹配行数值计入'
                         : partial
-                          ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用时将保守拦截）'
+                          ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用按估算折算）'
                           : cost
                             ? '仅费用记录，不影响混编战果'
                             : '文本效果未计入战斗'}

@@ -1,15 +1,16 @@
-import { DAT, toEffects, type DatEco } from '../../../domain/datEffects';
+import { DAT, toEffects, type DatEco, type DatTech } from '../../../domain/datEffects';
 import { getProjectileGuidanceScope } from '../../../domain/duelUnmodeledEco';
 import { TEAM_BONUSES } from '../../../domain/effects';
 import { NON_PRICING_RESOURCE_SET } from '../../../domain/gameIds';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { PRODUCTION_UNLOCK_TECH_IDS, freeProductionTechs, productionBuildings, type ProductionContext } from '../../../domain/production';
 import type { ProductionTransferNotice } from '../../../domain/productionTransfer';
+import { isScriptedUnmodeledTech } from '../../../domain/scriptedUnmodeled';
 import { emptyTrainTotal, encodeTrainTotal, evaluateTrainTotal } from '../../../domain/trainTotal';
 import type { Unit } from '../../../domain/types';
 import { isUnitCostAttribute } from '../../../domain/unitCost';
 import { findFormOwnersForSubform, FORM_KIND_META, resolveUnitOrForm } from '../../../domain/unitForm';
-import type { MixedFieldError, MixedSideView } from './mixedDuel';
+import type { MixedFieldError, MixedSideView, MixedTechOption } from './mixedDuel';
 
 type MixedNotice = Extract<ProductionTransferNotice, { source: 'mixed-duel' }>;
 export type MixedTrainingTransfer = { errors: MixedFieldError[] } | { to: string; notice: MixedNotice };
@@ -26,6 +27,45 @@ const combatAttributes = new Set([10, 22, 24, 59, 60, 61, 62, 63, 102, 107, 108,
 // 14 Carry Capacity (unit.resource_capacity),
 // 110 Population Space (unit.resource_storages[type=4]; does not alter unit training price or unlock).
 const nonPricingAttributes = new Set([13, 14, 110]);
+const VALID_COST_OPS = new Set(['set', 'mul', 'add']);
+// Pinned .dat verified combat/team script trigger resource slots on pure-combat unmodeled & partial pricing techs:
+// 33 script/team trigger marker, 277 Wu Red Cliff Tactics fire-damage toggle.
+const PURE_COMBAT_TRIGGER_RES = new Set([33, 277]);
+const PARTIAL_COST_TRIGGER_RES = 33;
+
+export function isPureCombatUnmodeledTransferTech(techEn: string, eco: readonly DatEco[]): boolean {
+  const matched =
+    Boolean(DAT.projectilePoison?.[techEn]) ||
+    Boolean(DAT.projectilePassThrough?.[techEn]) ||
+    Boolean(getProjectileGuidanceScope(techEn)) ||
+    isScriptedUnmodeledTech(techEn);
+  if (!matched) return false;
+  return eco.every((effect) => {
+    if (isUnitCostAttribute(effect.a)) return false;
+    if (effect.res !== undefined) return NON_PRICING_RESOURCE_SET.has(effect.res) || PURE_COMBAT_TRIGGER_RES.has(effect.res);
+    return effect.a !== undefined && (combatAttributes.has(effect.a) || nonPricingAttributes.has(effect.a));
+  });
+}
+
+function isVerifiedPartialPricingTech(
+  option: MixedTechOption | undefined,
+  data: DatTech,
+  armyUnitIds: ReadonlySet<number>,
+  unitById: Readonly<Record<number, Unit | undefined>>,
+  knownSubformIds: ReadonlySet<number>,
+): boolean {
+  if (!option?.partial) return false;
+  if (!data.eco.some((effect) => isUnitCostAttribute(effect.a) && Boolean(effect.t?.length))) return false;
+  if (data.rules.some((rule) => toEffects(rule.fx).length !== rule.fx.length)) return false;
+  return data.eco.every((effect) => {
+    if (effect.res !== undefined) return NON_PRICING_RESOURCE_SET.has(effect.res) || effect.res === PARTIAL_COST_TRIGGER_RES;
+    if (isUnitCostAttribute(effect.a)) {
+      return Boolean(effect.t?.length) && VALID_COST_OPS.has(effect.op) && Number.isFinite(effect.v) && (effect.op !== 'mul' || effect.v > 0);
+    }
+    return !isUnclassifiedTransferEcoEffect(effect, armyUnitIds, unitById, knownSubformIds);
+  });
+}
+
 export function hasUnsupportedTransferResourceOrCost(eco: readonly DatEco[]): boolean {
   return eco.some((effect) => (effect.res !== undefined && !NON_PRICING_RESOURCE_SET.has(effect.res)) || (isUnitCostAttribute(effect.a) && !effect.t?.length));
 }
@@ -83,13 +123,22 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
   const knownSubformIds = new Set<number>(context.core.units.flatMap((unit) => (unit.form ? [unit.form.id] : [])));
   const rows = resolvedRows.map((row) => ({ unit: row.resolved.owner.id, qty: row.qty }));
   const pricing: number[] = [];
+  const acceptedPartialPricing = new Set<number>();
   const unlocks: number[] = [];
   const omitted: string[] = [];
+  const optionById = new Map(view.techs.map((option) => [option.t.id, option]));
   const setup = { civ: input.civ, age, techs: ids, walk: 0, farm: 0, rows: [] };
   for (const id of ids) {
     const tech = context.core.techById[id]!;
     const data = DAT.techs[tech.en];
-    if (data?.id !== id || hasUnsupportedTransferResourceOrCost(data.eco)) {
+    if (data?.id !== id) {
+      fail('techs', `${tech.zh}的条件无法完整换算为训练计价。`);
+      continue;
+    }
+    const pureCombatUnmodeled =
+      isPureCombatUnmodeledTransferTech(tech.en, data.eco) && data.rules.every((rule) => toEffects(rule.fx).length === rule.fx.length);
+    const partialPricing = isVerifiedPartialPricingTech(optionById.get(id), data, armyUnitIds, context.core.unitById, knownSubformIds);
+    if (!pureCombatUnmodeled && !partialPricing && hasUnsupportedTransferResourceOrCost(data.eco)) {
       fail('techs', `${tech.zh}的条件无法完整换算为训练计价。`);
       continue;
     }
@@ -101,20 +150,33 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
         const withoutTech = productionBuildings(context, { ...setup, techs: ids.filter((other) => other !== id) }, unit);
         return withTech.length > 0 && withoutTech.length === 0;
       });
+    if (pureCombatUnmodeled && !priceEffect && !unlock) {
+      omitted.push(`${tech.zh}（仅影响战斗）`);
+      continue;
+    }
+    if (partialPricing) {
+      if (priceEffect || unlock) {
+        if (priceEffect) {
+          pricing.push(id);
+          acceptedPartialPricing.add(id);
+        }
+        if (unlock) unlocks.push(id);
+      } else {
+        fail('techs', `${tech.zh}的条件无法完整换算为训练计价。`);
+      }
+      continue;
+    }
     const unclassifiedEffect =
       data.eco.some((effect) => isUnclassifiedTransferEcoEffect(effect, armyUnitIds, context.core.unitById, knownSubformIds)) ||
       data.rules.some((rule) => toEffects(rule.fx).length !== rule.fx.length);
-    const hasGuidance = Boolean(getProjectileGuidanceScope(tech.en));
     if (unclassifiedEffect) {
       fail('techs', `${tech.zh}有尚未核实的训练条件。`);
     } else if (priceEffect || unlock) {
       if (priceEffect) pricing.push(id);
       if (unlock) unlocks.push(id);
-    } else if (data.rules.length || data.eco.length || tech.en === 'Ballistics' || hasGuidance || unlockIds.includes(id)) {
+    } else if (data.rules.length || data.eco.length || tech.en === 'Ballistics' || unlockIds.includes(id)) {
       const combatOnly =
-        tech.en === 'Ballistics' ||
-        (hasGuidance && !data.rules.length && !data.eco.length) ||
-        (data.rules.length && !data.eco.length && data.rules.every((rule) => rule.fx.every((effect) => effect.s !== 'bt')));
+        tech.en === 'Ballistics' || (data.rules.length && !data.eco.length && data.rules.every((rule) => rule.fx.every((effect) => effect.s !== 'bt')));
       omitted.push(`${tech.zh}（${combatOnly ? '仅影响战斗' : '不改变本方训练单价或解锁'}）`);
     } else {
       fail('techs', `${tech.zh}有尚未核实的训练条件。`);
@@ -156,13 +218,18 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
   for (const message of result.blocked) fail('rows', message);
   for (const [index, line] of result.lines.entries()) {
     if (line.status !== 'ok') fail(line.status === 'badqty' ? `qty-${index}` : `unit-${index}`, line.summary);
-    for (const problem of line.pricingProblems ?? []) fail(`unit-${index}`, `第 ${index + 1} 行（${line.unit?.zh}）：${problem}`);
+    for (const problem of line.blockingPricingProblems ?? []) fail(`unit-${index}`, `第 ${index + 1} 行（${line.unit?.zh}）：${problem}`);
   }
   for (const tech of result.techs) {
     if (tech.selected && tech.invalidReason) fail('techs', tech.invalidReason);
     else if (tech.selected && (!tech.supported || (pricing.includes(tech.id) && !tech.appliedSomewhere))) fail('techs', `${tech.zh}无法完整计入本方单价。`);
   }
-  if (!errors.length && (result.incomplete || result.validCount !== rows.length)) fail('rows', '本方存在无法完整核算的训练条件。');
+  const hasBlockingIncomplete =
+    result.incomplete &&
+    (!acceptedPartialPricing.size ||
+      result.lines.some((line) => (line.blockingPricingProblems?.length ?? 0) > 0) ||
+      result.techs.some((tech) => tech.selected && !tech.invalidReason && (!tech.supported || (tech.partial && !acceptedPartialPricing.has(tech.id)))));
+  if (!errors.length && (hasBlockingIncomplete || result.validCount !== rows.length)) fail('rows', '本方存在无法完整核算的训练条件。');
   if (errors.length) return { errors };
   const search = '?' + encodeTrainTotal(config);
   return {

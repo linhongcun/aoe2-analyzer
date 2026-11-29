@@ -246,7 +246,7 @@ test('#1297 / #1464 马普切 2571 与科那 2566/2568 + 布图马普 1380 折�
   const text = await card.innerText();
   expect(text).not.toMatch(/res:\s*33|a:\s*100/i);
 
-  // #1464：科那 2566 与精锐科那 2568 均可勾选 1380，满科技不自动勾选，勾选后显示 55 食 34 金与未解码提示
+  // #1464 / issue 1656：科那 2566 与精锐科那 2568 均可勾选 1380，帝王满科技默认勾选，勾选后显示 55 食 34 金与未解码提示
   for (const uid of [2566, 2568]) {
     await page.goto(`./#/unit/${uid}?civ=Mapuche&tab=sim`);
     const konaRow = page.locator('#sim label.simt').filter({ has: page.getByRole('link', { name: '布图马普', exact: true }) });
@@ -266,13 +266,13 @@ test('#1297 / #1464 马普切 2571 与科那 2566/2568 + 布图马普 1380 折�
   await page.goto('./#/unit/93?civ=Mapuche&tab=sim');
   await expect(card).toHaveAttribute('data-state', 'plain');
 
-  // 单兵等资源 PK（3000 预算）：默认满科技 f 跳过 1380 派 28 名，手选 1380 派 33 名（单价 89，投入 2937）
+  // 单兵等资源 PK（3000 预算）：帝王满科技 f 默认纳入 1380 派 33 名（单价 89，投入 2937）；无科技派 28 名
   await page.goto('./#/duel?a=2568.Mapuche.4.f.&b=359.Britons.4.f.&m=r&bud=3000');
-  await expect(page.locator('#duel')).toContainText('28');
-  await page.goto('./#/duel?a=2568.Mapuche.4.1380.&b=359.Britons.4.f.&m=r&bud=3000');
   await expect(page.locator('#duel')).toContainText('33');
   await expect(page.locator('#duel')).toContainText('2937');
   await expect(page.locator('#duel')).toContainText('另含未解码效果，当前价格非完整最终价');
+  await page.goto('./#/duel?a=2568.Mapuche.4..&b=359.Britons.4.f.&m=r&bud=3000');
+  await expect(page.locator('#duel')).toContainText('28');
 
   // 训练总价：20 精锐科那 + 20 精锐掷石绳骑兵（含 1380）双行折价且保留估算标记
   await page.goto('./#/production?mode=train-total&civ=Mapuche&age=4&techs=1380&units=2568:20,2571:20');

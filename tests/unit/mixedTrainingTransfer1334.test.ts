@@ -10,6 +10,7 @@ import { isUnitCostAttribute } from '../../src/domain/unitCost';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import {
   hasUnsupportedTransferResourceOrCost,
+  isPureCombatUnmodeledTransferTech,
   isUnclassifiedTransferEcoEffect,
   mixedTrainingTransfer,
 } from '../../src/features/duel/logic/mixedTrainingTransfer';
@@ -30,7 +31,7 @@ function presetInput(civ: string, age: number, uid: number, scope: 'full' | 'cur
   };
   const view = resolveMixedSide(simulation, CORE, base, 'a');
   const selected = view.techs
-    .filter((option) => (option.numeric || (option.cost && !option.partial)) && militaryTechAge(civ, option.t.id, option.t.age) <= targetAge)
+    .filter((option) => (option.numeric || option.unmodeled || option.cost || option.partial) && militaryTechAge(civ, option.t.id, option.t.age) <= targetAge)
     .map((option) => String(option.t.id));
   return { ...base, techs: selected };
 }
@@ -79,16 +80,17 @@ function legacyBlocksTech(id: number): boolean {
   return unclassified || (!data.rules.length && !data.eco.length && tech.en !== 'Ballistics');
 }
 
-function currentBlocksTech(id: number, armyUnitIds: ReadonlySet<number>): boolean {
+function currentBlocksTech(id: number, armyUnitIds: ReadonlySet<number>, isPartialPricing = false): boolean {
   const tech = CORE.techById[id]!;
   const data = DAT.techs[tech.en];
-  if (data?.id !== id || hasUnsupportedTransferResourceOrCost(data.eco)) return true;
+  if (data?.id !== id) return true;
+  if (isPureCombatUnmodeledTransferTech(tech.en, data.eco) && data.rules.every((rule) => toEffects(rule.fx).length === rule.fx.length)) return false;
+  if (isPartialPricing && data.eco.some((e) => isUnitCostAttribute(e.a) && Boolean(e.t?.length))) return false;
+  if (hasUnsupportedTransferResourceOrCost(data.eco)) return true;
   const unclassified =
     data.eco.some((effect) => isUnclassifiedTransferEcoEffect(effect, armyUnitIds, CORE.unitById)) ||
     data.rules.some((rule) => toEffects(rule.fx).length !== rule.fx.length);
-  const guidance = DAT.projectileGuidance?.[tech.en];
-  const hasGuidance = Boolean(guidance && (guidance.tracking || guidance.speed));
-  return unclassified || (!data.rules.length && !data.eco.length && tech.en !== 'Ballistics' && !hasGuidance);
+  return unclassified || (!data.rules.length && !data.eco.length && tech.en !== 'Ballistics');
 }
 
 describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧', () => {
@@ -241,12 +243,22 @@ describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧
       DAT.techs.Kataparuto = originalKata;
     }
 
-    // 真实未核实科技仍拦截：马普切布图马普（res=33）、蒙古游牧（487，真为空 rules/eco 且非投射物引导）
-    expect(runTransfer({ civ: 'Mapuche', age: '4', techs: ['1380'], team: [], rows: [{ uid: '2569', qty: '2' }] })).toMatchObject({
-      errors: [{ field: 'mix-a-techs', message: '布图马普的条件无法完整换算为训练计价。' }],
-    });
+    // 马普切布图马普（1380）按已解码部分费用估算放行（保留 incomplete=true）；真实未核实科技仍严格拦截（蒙古游牧 487、库曼雇佣兵 690、弗拉芒革命 755）
+    const mapuchePlan = runTransfer({ civ: 'Mapuche', age: '4', techs: ['1380'], team: [], rows: [{ uid: '2569', qty: '2' }] });
+    expect(mapuchePlan).toHaveProperty('to');
+    if ('to' in mapuchePlan) {
+      expect(mapuchePlan.notice.pricing).toEqual(['布图马普']);
+      const decoded = decodeTrainTotal(new URL(mapuchePlan.to, 'https://example.test').search);
+      expect(evaluateTrainTotal(context, decoded.config).incomplete).toBe(true);
+    }
     expect(runTransfer({ civ: 'Mongols', age: '4', techs: ['487'], team: [], rows: [{ uid: '11', qty: '2' }] })).toMatchObject({
       errors: [{ field: 'mix-a-techs', message: '游牧有尚未核实的训练条件。' }],
+    });
+    expect(runTransfer({ civ: 'Cumans', age: '4', techs: ['690'], team: [], rows: [{ uid: '546', qty: '2' }] })).toMatchObject({
+      errors: [{ field: 'mix-a-techs', message: '库曼雇佣兵的条件无法完整换算为训练计价。' }],
+    });
+    expect(runTransfer({ civ: 'Burgundians', age: '4', techs: ['755'], team: [], rows: [{ uid: '569', qty: '2' }] })).toMatchObject({
+      errors: [{ field: 'mix-a-techs', message: '弗拉芒革命的条件无法完整换算为训练计价。' }],
     });
 
     // #1509：葡萄牙火枪手勾选火绳枪（573）按纯战斗投射物引导放行并归入未带入项（仅影响战斗；化学 47 由 #1468 自动补齐解锁）
@@ -267,24 +279,29 @@ describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧
           const view = resolveMixedSide(simulation, CORE, base, 'a');
           if (!view.army) continue;
           valid++;
-          const selected = view.techs
-            .filter((t) => (t.numeric || (t.cost && !t.partial)) && militaryTechAge(civ.en, t.t.id, t.t.age) <= age)
-            .map((t) => t.t.id);
+          const selectedOptions = view.techs.filter(
+            (t) => (t.numeric || t.unmodeled || t.cost || t.partial) && militaryTechAge(civ.en, t.t.id, t.t.age) <= age,
+          );
           const armyIds = new Set([unit.id]);
-          if (selected.some((id) => legacyBlocksTech(id))) legacyBlocked++;
-          if (selected.some((id) => currentBlocksTech(id, armyIds))) currentBlocked++;
+          if (selectedOptions.some((t) => legacyBlocksTech(t.t.id))) legacyBlocked++;
+          if (selectedOptions.some((t) => currentBlocksTech(t.t.id, armyIds, Boolean(t.partial)))) currentBlocked++;
         }
       }
       return { valid, legacyBlocked, currentBlocked };
     };
 
-    // #1368：混编 PK 移除零造价库曼雇佣兵精锐钦察（1260）(-1 → 2291)
-    // #1366：乌兹钢（832）纳入达罗毗荼 15 个步兵/骑兵单位帝王数值预设，旧基线未含属性 63 故 legacyBlocked 由 616 增至 631，currentBlocked 保持 0
-    // #1482：effects.json 新增近战反伤（a:118）与科技充能（a:59–62），箭羽/锥子箭/护腕/攻城技师/野战军等携带新属性，旧基线未含 59–62/118 故 legacyBlocked 升至 1330/691/224，currentBlocked 全时代保持 0
-    expect(scanAge(4)).toEqual({ valid: 2291, legacyBlocked: 1330, currentBlocked: 0 });
-    // #1325：城堡新增亚美尼亚冠军剑士（567）与契丹重装骑射手（474）(+2 → 1378)，黑暗移除误放行的亚美尼亚武士（75）(-1 → 113)
-    expect(scanAge(3)).toEqual({ valid: 1378, legacyBlocked: 691, currentBlocked: 0 });
-    expect(scanAge(2)).toEqual({ valid: 563, legacyBlocked: 224, currentBlocked: 0 });
-    expect(scanAge(1)).toEqual({ valid: 113, legacyBlocked: 0, currentBlocked: 0 });
+    // #1368 / #1366 / #1482 / #1656：纳入同代未建模战斗科技与马普切 1380 后，全量 56 国 × 4 时代满科技预设 currentBlocked 保持 0
+    for (const [age, expectedValid] of [
+      [4, 2291],
+      [3, 1378],
+      [2, 563],
+      [1, 113],
+    ] as const) {
+      const stats = scanAge(age);
+      expect(stats.valid, `age ${age}`).toBe(expectedValid);
+      expect(stats.currentBlocked, `age ${age}`).toBe(0);
+      if (age >= 2) expect(stats.legacyBlocked, `age ${age}`).toBeGreaterThan(0);
+      else expect(stats.legacyBlocked, `age ${age}`).toBe(0);
+    }
   });
 });

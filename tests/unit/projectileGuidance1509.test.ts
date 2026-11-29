@@ -394,7 +394,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
       expect(badMix.errors).toContainEqual({ field: 'mix-a-techs', message: 'A 方科技无效或对本方全部单位不适用：573' });
     }
 
-    // 4) 单位满科技对照（多文明 5/36/420/691 出标签并显式带 573 进 PK；单文明 1001/1003 领域层保留标签）
+    // 4) 单位满科技对照（多文明 5/36/420/691 出标签且 573 已纳入 f 预设保持 .f. 跳转；单文明 1001/1003 领域层保留标签）
     for (const [uid, oppCiv] of [
       [5, 'Italians'],
       [36, 'Turks'],
@@ -405,12 +405,11 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
       const portRow = rank.rows.find((r) => r.civ === 'Portuguese')!;
       const oppRow = rank.rows.find((r) => r.civ === oppCiv)!;
       expect(portRow.unmodeledPills, `rank ${uid}`).toContain(ARQUEBUS_PILL);
-      expect(portRow.selTechIds).not.toContain(573);
+      expect(portRow.selTechIds).toContain(573);
       expect(portRow.activeUnmodeledTechIds).toContain(573);
       const href = buildCivRankDuelHref(uid, portRow, oppRow, 4, rank.combatKind);
       const aParam = new URLSearchParams(href.split('?')[1]).get('a')!;
-      expect(aParam).not.toContain('.f.');
-      expect(aParam.split('.')[3]!.split('-').map(Number)).toContain(573);
+      expect(aParam).toBe(`${uid}.Portuguese.4.f.`);
     }
     for (const uid of [1001, 1003]) {
       const rank = buildUnitCivRank(ctx, byId[uid]!, 4);

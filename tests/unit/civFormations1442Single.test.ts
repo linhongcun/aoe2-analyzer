@@ -242,14 +242,26 @@ describe('Issue 1442 南亚与东南亚四国单兵站桩、拉扯与未建模�
     }
     const dra875Default = resolve(ctx, core.unitById, { uid: 875, civ: 'Dravidians', age: 4, techs: 'f', team: [] }, 1);
     if (!isUnavail(dra875Default)) {
-      expect(dra875Default.sel.has(831)).toBe(false);
+      expect(dra875Default.sel.has(831)).toBe(true);
       const defaultPills = detectUnitUnmodeled({
         unit: dra875Default.u,
         civ: 'Dravidians',
         age: 4,
         selectedTechs: [...dra875Default.sel].map((id) => core.techById[id]!).filter(Boolean),
       }).map((m) => m.pill);
-      expect(defaultPills).toEqual([]);
+      expect(defaultPills).toEqual(['生命回复 · 医疗部队']);
+    }
+    const dra875None = resolve(ctx, core.unitById, { uid: 875, civ: 'Dravidians', age: 4, techs: [], team: [] }, 1);
+    if (!isUnavail(dra875None)) {
+      expect(dra875None.sel.has(831)).toBe(false);
+      expect(
+        detectUnitUnmodeled({
+          unit: dra875None.u,
+          civ: 'Dravidians',
+          age: 4,
+          selectedTechs: [...dra875None.sel].map((id) => core.techById[id]!).filter(Boolean),
+        }).map((m) => m.pill),
+      ).toEqual([]);
     }
   });
 });

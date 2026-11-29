@@ -62,6 +62,7 @@ export const SCHEMA_CATALOG = {
       ['search-py', 'search-py'],
       ['page-metadata', 'page-metadata'],
       ['team_bonuses', 'team-bonuses'],
+      ['scripted_unmodeled_mechanisms', 'scripted-unmodeled-mechanisms'],
       ['ladder-beginner', 'ladder-beginner'],
     ].map(([file, schema]) => [`data/game/${file}.json`, `data-${schema}.json`]),
   ),
