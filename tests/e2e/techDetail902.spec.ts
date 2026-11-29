@@ -44,7 +44,10 @@ test('390 血统图标与标题并列，费用时间两列，完整名单不挤�
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '/tech/435');
   await setTheme(page, 'light');
-  await expect(page.locator('.td-jump')).toBeHidden();
+  const jump = page.locator('.td-jump');
+  await expect(jump).toBeVisible();
+  const jumpRows = await jump.locator('button').evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
+  expect(jumpRows).toBe(1);
   const icon = await page.locator('.td-icon').boundingBox();
   const title = await page.locator('#tech h1').boundingBox();
   expect(icon!.width).toBeGreaterThanOrEqual(54);
@@ -168,7 +171,13 @@ test('256 倍模式的条件随状态保留，窄屏可访问两条来源链接'
     await open(page, '/tech/' + id);
     await setTheme(page, theme);
     const rule = page.getByRole('region', { name: '256 倍科技特殊规则' });
+    const details = rule.locator('details.td-special-details');
+    await expect(details).not.toHaveAttribute('open', '');
     await expect(rule.locator('.td-rep-badge')).toHaveText('256 倍模式：' + label);
+    await expect(rule.locator('.td-special-toggle')).toContainText('展开说明');
+    await rule.locator('summary.td-special-summary').click();
+    await expect(details).toHaveAttribute('open', '');
+    await expect(rule.locator('.td-special-toggle')).toContainText('收起说明');
     await expect(rule).toContainText('普通对局');
     await expect(rule).toContainText('不推算叠加后的属性、费用或研究时间');
     await expect(page.locator('.td-tags')).not.toContainText('256 倍');

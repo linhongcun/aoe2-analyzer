@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, versionLabel } from '../../../shared/utils/dataInfo';
@@ -35,39 +36,58 @@ const states = {
 } as const;
 
 export function TechRepeatableRule({ repeatable, researchScope }: { repeatable?: unknown; researchScope?: string }) {
+  const [open, setOpen] = useState(false);
   const state = repeatable === true ? 'repeatable' : repeatable === false ? 'once' : 'unknown';
   const { icon, label, description } = states[state];
   return (
     <div className="td-special-rule" role="region" aria-label="256 倍科技特殊规则" data-t="tech-repeatable-rule">
-      <header>
-        <h3>
-          <Icon name="info" />
-          <span>特殊规则：{mode}科技（going above and beyond）</span>
-        </h3>
-        <span className={`td-rep-badge is-${state}`}>
-          <Icon name={icon} />
-          <span>
-            {mode}模式：{label}
+      <details
+        className="td-special-details"
+        open={open}
+        onToggle={(event) => {
+          const next = event.currentTarget.open;
+          if (next !== open) setOpen(next);
+        }}
+      >
+        <summary className="td-special-summary">
+          <span className="td-special-summary-main">
+            <span className={`td-rep-badge is-${state}`}>
+              <Icon name={icon} />
+              <span>
+                {mode}模式：{label}
+              </span>
+            </span>
+            <span className="td-special-summary-hint">仅 {mode}自定义 Mod（going above and beyond），普通对局不适用</span>
           </span>
-        </span>
-      </header>
-      <p>
-        {researchScope}
-        {description}
-      </p>
-      <p className="td-special-boundary">
-        仅反映固定源标记；不承诺可研究满 <span className="num nw">256 次</span>，不推算叠加后的属性、费用或研究时间，也不涵盖地图触发器。
-      </p>
-      <p className="td-special-source">
-        来源：aoe2techtree 固定源
-        {DATA_SOURCES.patch && (
-          <>
-            {' '}
-            · <span className="num nw">{versionLabel(DATA_SOURCES)}</span>
-          </>
-        )}{' '}
-        · <a href="https://github.com/SiegeEngineers/aoe2techtree/issues/122#issuecomment-1540319367">规则说明</a> · <Link to="/about-data">数据说明</Link>
-      </p>
+          <span className="td-special-toggle">
+            <span>{open ? '收起说明' : '展开说明'}</span>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+          </span>
+        </summary>
+        <div className="td-special-body">
+          <h3>
+            <Icon name="info" />
+            <span>特殊规则：{mode}科技（going above and beyond）</span>
+          </h3>
+          <p>
+            {researchScope}
+            {description}
+          </p>
+          <p className="td-special-boundary">
+            仅反映固定源标记；不承诺可研究满 <span className="num nw">256 次</span>，不推算叠加后的属性、费用或研究时间，也不涵盖地图触发器。
+          </p>
+          <p className="td-special-source">
+            来源：aoe2techtree 固定源
+            {DATA_SOURCES.patch && (
+              <>
+                {' '}
+                · <span className="num nw">{versionLabel(DATA_SOURCES)}</span>
+              </>
+            )}{' '}
+            · <a href="https://github.com/SiegeEngineers/aoe2techtree/issues/122#issuecomment-1540319367">规则说明</a> · <Link to="/about-data">数据说明</Link>
+          </p>
+        </div>
+      </details>
     </div>
   );
 }

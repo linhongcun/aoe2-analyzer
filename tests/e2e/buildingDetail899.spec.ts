@@ -350,7 +350,7 @@ test('1280 浅色深色和 390 只看城堡市场靶场的代表页', async ({ p
     await setTheme(page, 'light');
     const hp = await page.locator('[data-stat="hp"]').boundingBox();
     expect(hp!.y).toBeLessThan(844);
-    await expect(page.locator('.bd-jump')).toBeHidden();
+    await expect(page.locator('.bd-jump')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`${id}-390-light.png`), fullPage: false });
   }
 });

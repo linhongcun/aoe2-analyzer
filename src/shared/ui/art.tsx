@@ -91,7 +91,7 @@ export const DlcImg = ({ i, className = 'dlci' }: { i: number; className?: strin
   const d = DLCS[i]!;
   return <img className={className} src={img(`dlc/${i}.webp`)} alt={`${d.zh} ${d.en}`} title={`${d.zh} · ${d.en} (${d.year})`} />;
 };
-export function DlcBadge({ i, linked = true }: { i: number | null; linked?: boolean }) {
+function DlcBadge({ i, linked = true }: { i: number | null; linked?: boolean }) {
   if (i == null) return null;
   const d = DLCS[i]!;
   if (!linked)

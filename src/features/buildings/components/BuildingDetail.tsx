@@ -25,6 +25,7 @@ import { GARRISON_HOST_IDS as garrisonHosts } from '../../../data/garrisonHosts'
 import { AgeImg, BuildingIcon, CivChip, DlcBadgeL } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
+import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
@@ -42,6 +43,7 @@ import { MarketFees } from './MarketFees';
 import { RepairCosts } from './RepairCosts';
 import { WallAgeChanges } from './WallAgeChanges';
 import './building-detail.css';
+import '../../../shared/ui/detailHeaderChips.css';
 
 const BuildingSimulator = lazy(() => import('./BuildingSimulator'));
 const GarrisonPreview = lazy(() => import('./GeneralGarrisonPreview'));
@@ -66,7 +68,8 @@ export default function BuildingDetail() {
   const view = buildingSurface(tab, host);
   const civ = b ? buildingCiv(params.get('civ'), b.civs) : null;
   const requestedCiv = civByEn(params.get('civ') ?? '');
-  const pendingScroll = useRef<string | null>(null);
+  const [scrollRequest, setScrollRequest] = useState<{ target: string; seq: number } | null>(null);
+  const lastScrolledSeq = useRef(0);
   const scrolledSurfaceRef = useRef<string | null>(null);
   const routeState = loc.state as { scrollTo?: string } | null;
   const routeScrollTarget = typeof routeState?.scrollTo === 'string' ? routeState.scrollTo : null;
@@ -77,12 +80,12 @@ export default function BuildingDetail() {
   }, [tab, b, host, nav, loc.pathname, loc.search]);
 
   useEffect(() => {
-    const target = pendingScroll.current;
-    const node = target ? document.getElementById(target) : null;
-    if (!target || !node) return;
-    pendingScroll.current = null;
+    if (!scrollRequest || scrollRequest.seq === lastScrolledSeq.current) return;
+    const node = document.getElementById(scrollRequest.target);
+    if (!node) return;
+    lastScrolledSeq.current = scrollRequest.seq;
     node.scrollIntoView({ block: 'start' });
-  }, [loc.search, tab, b?.id]);
+  }, [scrollRequest, loc.search, tab, b?.id]);
 
   useEffect(() => {
     if (!b || (tab === 'garrison' && !host)) return;
@@ -162,16 +165,36 @@ export default function BuildingDetail() {
   const scrollTo = (target: string) => {
     const node = document.getElementById(target);
     if (node) {
-      pendingScroll.current = null;
       node.scrollIntoView({ block: 'start' });
       return;
     }
-    pendingScroll.current = target;
+    setScrollRequest((prev) => ({ target, seq: (prev?.seq ?? 0) + 1 }));
   };
   const openHistory = () => {
     if (tab !== 'history') go({ tab: 'history' });
     scrollTo('building-history');
   };
+  const chapterItems: DetailChapterItem[] = [
+    ...(
+      [
+        ['building-core', '属性', null],
+        ['building-prod', '生产', 'ov'],
+        ['building-tech', '研究', 'ov'],
+        ['building-notes', '说明', 'ov'],
+        ['building-civs', '相关', 'ov'],
+        ...(showCivRank ? ([['building-civ-rank', '各文明对照', 'ov']] as const) : []),
+      ] as const
+    ).map(([target, label, next]) => ({
+      kind: 'button' as const,
+      id: target,
+      label,
+      onClick: () => {
+        if (next && view.surface !== 'overview') go({ tab: 'ov' });
+        scrollTo(target);
+      },
+    })),
+    { kind: 'button', id: 'building-history', label: '更新历史', onClick: openHistory },
+  ];
 
   return (
     <section id="building" className="pane bd" data-view={view.surface}>
@@ -206,32 +229,12 @@ export default function BuildingDetail() {
         </div>
       </div>
 
-      <nav className="bd-jump" aria-label="本页章节">
-        {(
-          [
-            ['building-core', '属性', null],
-            ['building-prod', '生产', 'ov'],
-            ['building-tech', '研究', 'ov'],
-            ['building-notes', '说明', 'ov'],
-            ['building-civs', '相关', 'ov'],
-            ...(showCivRank ? ([['building-civ-rank', '各文明对照', 'ov']] as const) : []),
-          ] as const
-        ).map(([target, label, next]) => (
-          <button
-            key={target}
-            type="button"
-            onClick={() => {
-              if (next && view.surface !== 'overview') go({ tab: 'ov' });
-              scrollTo(target);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-        <button type="button" onClick={openHistory}>
-          更新历史
-        </button>
-      </nav>
+      <DetailChapterNav
+        items={chapterItems}
+        className="bd-jump"
+        routeKey={`${b.id}:${view.surface}`}
+        clearBelowId={view.surface === 'overview' ? undefined : 'building-workspace'}
+      />
 
       <div className="bd-civ">
         <CivPicker id="building-civ" label="选择文明" value={civ ?? ''} onChange={setCiv} allowed={b.civs} none="未指定文明" />

@@ -1,0 +1,74 @@
+/* issue 1639：单位、建筑与科技详情页头资料芯片统一规格（严格限定 .ud-tags/.bd-tags/.td-tags，不触碰正文 #unit-obtain 与文明页头）。 */
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is([data-t='building-dlc'], [data-t='tech-release']) {
+  display: inline-flex;
+  align-items: center;
+}
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(.ud-tag, .bd-tag, .td-tag, .tag[data-tech-release]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) a.dlcb.big {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) a.dlcb.big .dlci {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big) {
+  position: relative;
+}
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big):hover {
+  background: var(--color-control);
+  color: var(--color-text);
+}
+
+@media (min-width: 601px) {
+  :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+@media (max-width: 600px) {
+  :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big) {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+}

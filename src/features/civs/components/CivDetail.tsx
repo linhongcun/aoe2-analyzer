@@ -14,6 +14,7 @@ import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
+import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { session } from '../../../shared/utils/sticky';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
@@ -53,8 +54,6 @@ const CHAPTERS = [
   ['more', '工具'],
 ] as const;
 
-const CHAPTER_IDS = CHAPTERS.map(([id]) => id);
-
 type CivRestoreOwner = 'bonus' | 'formation' | null;
 
 interface CivRestoreEntry {
@@ -64,61 +63,6 @@ interface CivRestoreEntry {
   search: string;
   hash: string;
   owner: CivRestoreOwner;
-}
-
-const ACTIVE_CHAPTER_BOUNDARY_TOLERANCE_PX = 0.5;
-
-/** 章节条跟着滚动标出当前所在章节。 */
-function useActiveChapter(pathname: string, hash: string, chapterIds: readonly string[]): string {
-  const [active, setActive] = useState<string>(chapterIds[0] ?? 'identity');
-  useEffect(() => {
-    let frame = 0;
-    const root = document.querySelector<HTMLElement>('.civ-read');
-    const nav = root?.querySelector<HTMLElement>('.civ-chapters');
-    const read = () => {
-      frame = 0;
-      const barHeight = nav?.getBoundingClientRect().height ?? 44;
-      const heightValue = String(barHeight) + 'px';
-      if (root?.style.getPropertyValue('--civ-chapter-bar-height') !== heightValue) root?.style.setProperty('--civ-chapter-bar-height', heightValue);
-      const boundary = (nav?.getBoundingClientRect().bottom ?? 140) + 12;
-      const first = chapterIds[0] ?? 'identity';
-      let current = first;
-      let nearest = -Infinity;
-      if (chapterIds.length && innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && scrollY > 0)
-        current = chapterIds[chapterIds.length - 1] ?? first;
-      else
-        for (const id of chapterIds) {
-          const el = root?.querySelector<HTMLElement>('#' + id);
-          if (!el) continue;
-          const top = el.getBoundingClientRect().top;
-          if (top <= boundary + ACTIVE_CHAPTER_BOUNDARY_TOLERANCE_PX && (top > nearest || (top === nearest && hash === '#' + id))) {
-            current = id;
-            nearest = top;
-          }
-        }
-      setActive(current);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(read);
-    };
-    onScroll();
-    addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', onScroll);
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(onScroll);
-    if (root) observer?.observe(root);
-    if (nav) observer?.observe(nav);
-    for (const id of chapterIds) {
-      const element = root?.querySelector<HTMLElement>('#' + id);
-      if (element) observer?.observe(element);
-    }
-    return () => {
-      removeEventListener('scroll', onScroll);
-      removeEventListener('resize', onScroll);
-      observer?.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [chapterIds, hash, pathname]);
-  return active;
 }
 
 function chapterFocusTarget(id: string): HTMLElement | null {
@@ -259,36 +203,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
   const tab = params.get('tab');
-  const chapter = useActiveChapter(location.pathname, location.hash, CHAPTER_IDS);
   const chapterFocusConsumed = useRef<string | null>(null);
-  const chaptersRef = useRef<HTMLElement>(null);
-  const [chaptersRightFade, setChaptersRightFade] = useState(false);
-  useEffect(() => {
-    const nav = chaptersRef.current;
-    if (!nav) return;
-    const syncFade = () => setChaptersRightFade(nav.scrollWidth > nav.clientWidth + 2 && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-    syncFade();
-    nav.addEventListener('scroll', syncFade, { passive: true });
-    addEventListener('resize', syncFade);
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(syncFade);
-    observer?.observe(nav);
-    return () => {
-      nav.removeEventListener('scroll', syncFade);
-      removeEventListener('resize', syncFade);
-      observer?.disconnect();
-    };
-  }, [c.en]);
-  useEffect(() => {
-    const nav = chaptersRef.current;
-    if (!nav || nav.scrollWidth <= nav.clientWidth + 1) return;
-    const activeLink = nav.querySelector<HTMLElement>('a[aria-current="location"]');
-    if (!activeLink) return;
-    const maxLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
-    const desired = activeLink.offsetLeft + activeLink.offsetWidth - nav.clientWidth;
-    if (activeLink.offsetLeft < nav.scrollLeft) nav.scrollTo({ left: Math.max(0, activeLink.offsetLeft), behavior: 'auto' });
-    else if (desired > nav.scrollLeft) nav.scrollTo({ left: Math.min(maxLeft, desired), behavior: 'auto' });
-    setChaptersRightFade(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-  }, [chapter]);
   useEffect(() => {
     session.lastCiv = c.en;
     if (restoreOwner !== null) return;
@@ -329,6 +244,28 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比'],
     ...mapLinks.map((item) => [item.id, item.to, item.label] as const),
   ];
+  const chapterItems: DetailChapterItem[] = CHAPTERS.map(([id, label]) => ({
+    kind: 'link',
+    id,
+    label,
+    to: { pathname: location.pathname, search: location.search, hash: `#${id}` },
+    state: id === 'formations' ? { focusFormation: true } : location.hash === '#' + id ? undefined : { civChapterFocus: id },
+    onClick: (event) => {
+      if (
+        id === 'formations' ||
+        location.hash !== '#' + id ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      chapterFocusTarget(id)?.focus({ preventScroll: true });
+    },
+  }));
   return (
     <CivBackground civ={c.en} className="civ-read">
       <Breadcrumbs current={c.zh} />
@@ -412,33 +349,13 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           )}
         </div>
       </header>
-      <nav ref={chaptersRef} className={`civ-chapters${chaptersRightFade ? ' has-right-fade' : ''}`} aria-label="本页章节">
-        {CHAPTERS.map(([id, label]) => (
-          <Link
-            key={id}
-            to={{ pathname: location.pathname, search: location.search, hash: `#${id}` }}
-            state={id === 'formations' ? { focusFormation: true } : location.hash === '#' + id ? undefined : { civChapterFocus: id }}
-            onClick={(event) => {
-              if (
-                id === 'formations' ||
-                location.hash !== '#' + id ||
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              document.getElementById(id)?.scrollIntoView({ block: 'start' });
-              chapterFocusTarget(id)?.focus({ preventScroll: true });
-            }}
-            aria-current={chapter === id ? 'location' : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <DetailChapterNav
+        items={chapterItems}
+        className="civ-chapters"
+        routeKey={location.pathname}
+        hash={location.hash}
+        heightCssVar="--civ-chapter-bar-height"
+      />
       <div className="civ-columns">
         <section id="bonuses" aria-labelledby="civ-bonus-title" data-testid="civ-bonuses">
           <p className="civ-kicker">机制事实</p>
