@@ -202,74 +202,243 @@ test('科技页零共享历史区块、退役历史兜底页完好，版本页�
   expect(errors).toEqual([]);
 });
 
+const VIEWPORTS = [
+  [1280, 800],
+  [390, 844],
+  [360, 760],
+] as const;
+
+async function assertTimelineAlignment(
+  page: Page,
+  sectionSelector: string,
+  expectedGroups: number,
+  expectedDlcIndices: readonly number[],
+  fallbackLabels: readonly string[] = [],
+) {
+  const section = page.locator(sectionSelector);
+  await expect(section.locator('.et-group').first()).toBeVisible();
+  const toggle = section.locator('.et-toggle');
+  if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(section.locator('.et-group')).toHaveCount(expectedGroups);
+  for (let i = 0; i < expectedGroups; i += 1) await section.locator('.et-group').nth(i).scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => section.evaluate((root) => [...root.querySelectorAll<HTMLImageElement>('.et-node-img')].every((i) => i.complete && i.naturalWidth > 0)))
+    .toBe(true);
+
+  const metrics = await section.evaluate((root) => {
+    let wrapped = 0;
+    for (const el of root.querySelectorAll('.num.nw, .et-res.nw')) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+      if (rects.length > 1 && Math.max(...rects.map((r) => r.top)) >= Math.min(...rects.map((r) => r.bottom)) - 1) wrapped += 1;
+    }
+    const groups = [...root.querySelectorAll<HTMLLIElement>('.et-group')].map((group, idx, arr) => {
+      const node = group.querySelector<HTMLElement>('.et-node')!;
+      const title = group.querySelector<HTMLElement>('.et-group-title')!;
+      const nr = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+      const firstLine = rects.filter((r) => r.top < rects[0]!.bottom - 1);
+      const firstCenter = (Math.min(...firstLine.map((r) => r.top)) + Math.max(...firstLine.map((r) => r.bottom))) / 2;
+      const tcs = getComputedStyle(title);
+      const bcs = getComputedStyle(group, '::before');
+      const img = node.querySelector<HTMLImageElement>('.et-node-img');
+      return {
+        isLast: idx === arr.length - 1,
+        label: title.textContent?.trim() ?? '',
+        size: [Math.round(nr.width * 10) / 10, Math.round(nr.height * 10) / 10],
+        ariaHidden: node.getAttribute('aria-hidden'),
+        focusables: node.querySelectorAll('a,button,[tabindex]').length,
+        deltaY: nr.top + nr.height / 2 - firstCenter,
+        titleStyle: [tcs.marginTop, tcs.marginBottom, tcs.fontSize, tcs.lineHeight, tcs.fontWeight],
+        before: [bcs.display, bcs.width, bcs.top, bcs.left, bcs.bottom],
+        afterContent: getComputedStyle(group, '::after').content,
+        imgSrc: img?.getAttribute('src') ?? null,
+        imgOk: img ? img.complete && img.naturalWidth > 0 && img.alt === '' && !img.hasAttribute('title') : false,
+        hasSvg: Boolean(node.querySelector('svg.et-node-ic')),
+      };
+    });
+    return { overflow: document.documentElement.scrollWidth > innerWidth, wrapped, groups };
+  });
+
+  expect(metrics.overflow).toBe(false);
+  expect(metrics.wrapped).toBe(0);
+  expect(metrics.groups).toHaveLength(expectedGroups);
+  const actualDlcIndices: number[] = [];
+  for (const g of metrics.groups) {
+    expect(g.size, g.label).toEqual([30, 30]);
+    expect(g.ariaHidden).toBe('true');
+    expect(g.focusables).toBe(0);
+    expect(Math.abs(g.deltaY), `${sectionSelector} ${g.label}`).toBeLessThanOrEqual(1);
+    expect(g.titleStyle, `${sectionSelector} ${g.label}`).toEqual(['0px', '0px', '15px', '22px', '700']);
+    expect(g.afterContent).toBe('none');
+    if (g.isLast) expect(g.before[0]).toBe('none');
+    else expect([g.before[0] !== 'none', g.before[1], g.before[2], g.before[3], g.before[4]]).toEqual([true, '2px', '30px', '14px', '0px']);
+    if (fallbackLabels.includes(g.label)) {
+      expect(g.imgSrc).toBeNull();
+      expect(g.hasSvg).toBe(true);
+    } else {
+      expect(g.imgOk, g.label).toBe(true);
+      expect(g.hasSvg).toBe(false);
+      const match = g.imgSrc?.match(/img\/dlc\/(\d+)\.webp$/);
+      expect(match, String(g.imgSrc)).not.toBeNull();
+      actualDlcIndices.push(Number(match![1]));
+    }
+  }
+  expect(actualDlcIndices).toEqual(expectedDlcIndices);
+  for (const control of [section.locator('.et-toggle'), section.locator('.et-source a')]) {
+    const box = await control.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  const axe = await new AxeBuilder({ page }).include(sectionSelector).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(axe.violations).toEqual([]);
+}
+
 for (const theme of ['light', 'dark'] as const) {
-  for (const [width, height] of [
-    [1280, 800],
-    [390, 844],
-    [360, 760],
-  ] as const) {
-    test(`响应式与无障碍 ${theme} ${width}x${height}：零溢出、零数字折行、防琥珀穿透、44px 热区与 axe 零违规`, async ({ page }) => {
+  for (const [width, height] of VIEWPORTS) {
+    test(`文明页响应式与节点对齐 ${theme} ${width}x${height}：对齐、防穿透、44px 与 axe 零违规`, async ({ page }) => {
       const errors = watchErrors(page);
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await page.setViewportSize({ width, height });
-
       await page.goto('./#/civ/Chinese');
       const civPatches = page.getByTestId('civ-patches');
       await expect(civPatches.locator('.et-group').first()).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-      // .civ-read .num 不得穿透为琥珀色 --civ-gold
-      const numColorCheck = await civPatches.evaluate((section) => {
+      const numColor = await civPatches.evaluate((section) => {
         const readRoot = document.querySelector('.civ-read')!;
-        const civGold = getComputedStyle(readRoot).getPropertyValue('--civ-gold').trim();
         const probe = document.createElement('span');
-        probe.style.color = civGold;
+        probe.style.color = getComputedStyle(readRoot).getPropertyValue('--civ-gold').trim();
         readRoot.appendChild(probe);
         const resolvedGold = getComputedStyle(probe).color;
         probe.remove();
         const bodyNum = section.querySelector('.et-text .num');
         return { resolvedGold, actual: bodyNum ? getComputedStyle(bodyNum).color : null };
       });
-      expect(numColorCheck.actual).not.toBeNull();
-      expect(numColorCheck.actual).not.toBe(numColorCheck.resolvedGold);
+      expect(numColor.actual).not.toBeNull();
+      expect(numColor.actual).not.toBe(numColor.resolvedGold);
 
-      // 数值与行内资源不折行（同行内 img 与文本基线差不算换行；若出现不相交的垂直区间才算折行）
-      const wrappedCount = await civPatches.evaluate((section) => {
-        let wrapped = 0;
-        for (const el of section.querySelectorAll('.num.nw, .et-res.nw')) {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
-          if (rects.length <= 1) continue;
-          const maxTop = Math.max(...rects.map((r) => r.top));
-          const minBottom = Math.min(...rects.map((r) => r.bottom));
-          if (maxTop >= minBottom - 1) wrapped += 1;
-        }
-        return wrapped;
-      });
-      expect(wrappedCount).toBe(0);
-
-      // 行内 StatIcon 图片加载成功、alt="" 且无 title 属性
-      const iconCheck = await civPatches.evaluate((section) => {
+      await assertTimelineAlignment(page, '[data-testid="civ-patches"]', 11, [13, 12, 11, 10, 9, 7, 6, 5, 2, 1, 0]);
+      const iconOk = await civPatches.evaluate((section) => {
         const imgs = [...section.querySelectorAll<HTMLImageElement>('.et-res img.si')];
-        return {
-          count: imgs.length,
-          allValid: imgs.every((img) => img.complete && img.naturalWidth > 0 && img.alt === '' && !img.hasAttribute('title')),
-        };
+        return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0 && img.alt === '' && !img.hasAttribute('title'));
       });
-      expect(iconCheck.count).toBeGreaterThan(0);
-      expect(iconCheck.allValid).toBe(true);
+      expect(iconOk).toBe(true);
+      expect(errors).toEqual([]);
+    });
+  }
 
-      // 可点击控件均满足 >= 44x44
-      for (const control of [civPatches.locator('.et-toggle'), civPatches.locator('.et-source a')]) {
-        const box = await control.boundingBox();
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+  const extraSamples: readonly [string, string, string, number, readonly number[], readonly string[]][] = [
+    ['单位页', './#/unit/83?tab=history', '#unit-history', 10, [11, 9, 8, 6, 5, 4, 3, 2, 1, 0], []],
+    ['建筑页', './#/building/79?tab=history', '#building-history', 9, [12, 8, 5, 4, 3, 2, 1, 0], ['成王败寇']],
+  ];
+  for (const [name, url, sel, groups, dlc, fallback] of extraSamples) {
+    test(`${name}三宽节点对齐与 axe 零违规 ${theme}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(url);
+      for (const [width, height] of VIEWPORTS) {
+        await page.setViewportSize({ width, height });
+        await assertTimelineAlignment(page, sel, groups, dlc, fallback);
       }
-
-      const axe = await new AxeBuilder({ page }).include('[data-testid="civ-patches"]').withTags(['wcag2a', 'wcag2aa']).analyze();
-      expect(axe.violations).toEqual([]);
       expect(errors).toEqual([]);
     });
   }
 }
+
+test('按需懒加载与丹麦无日志页：折叠隐藏组零提前请求，丹麦时间线零节点零额外 DLC 图请求', async ({ page }) => {
+  const errors = watchErrors(page);
+  const dlcRequests: string[] = [];
+  page.on('request', (req) => {
+    if (/img\/dlc\/\d+\.webp/.test(req.url())) dlcRequests.push(req.url());
+  });
+
+  await page.goto('./#/civ/Chinese');
+  const civPatches = page.getByTestId('civ-patches');
+  await expect(civPatches.locator('.et-group')).toHaveCount(3);
+  await civPatches.scrollIntoViewIfNeeded();
+  await expect(civPatches.locator('.et-node-img')).toHaveCount(3);
+  expect(dlcRequests.filter((u) => /img\/dlc\/(?:[1-9]|10)\.webp/.test(u))).toEqual([]);
+  await civPatches.locator('.et-toggle').click();
+  await expect(civPatches.locator('.et-node-img')).toHaveCount(11);
+
+  dlcRequests.length = 0;
+  await page.goto('./#/civ/Danes?tab=history');
+  const danes = page.getByTestId('civ-patches');
+  await expect(danes.getByTestId('et-empty')).toBeVisible();
+  await expect(danes.locator('.et-node')).toHaveCount(0);
+  await expect(danes.locator('img[src*="img/dlc/"]')).toHaveCount(0);
+  // 排除丹麦自身页头自带的 img/dlc/13.webp，确认时间线不触发任何其他 DLC 图标请求
+  expect(dlcRequests.filter((u) => /img\/dlc\/(?:[0-9]|1[0-2])\.webp/.test(u))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('404 坏图 onError 优雅降级为 swords 且不影响同组其他 DLC 图标', async ({ page }) => {
+  const unexpectedErrors: string[] = [];
+  page.on('pageerror', (error) => unexpectedErrors.push(error.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !/404|Failed to load resource/i.test(msg.text())) unexpectedErrors.push(msg.text());
+  });
+  let hit404 = false;
+  await page.route(/img\/dlc\/11\.webp$/, async (route) => {
+    hit404 = true;
+    await route.fulfill({ status: 404, body: 'not found' });
+  });
+
+  await page.goto('./#/unit/83?tab=history');
+  const section = page.locator('#unit-history');
+  await expect(section.locator('.et-group')).toHaveCount(3);
+  for (let i = 0; i < 3; i += 1) await section.locator('.et-group').nth(i).scrollIntoViewIfNeeded();
+  await expect.poll(() => hit404).toBe(true);
+  await expect(section.locator('.et-group.is-latest .et-node img')).toHaveCount(0);
+  await expect(section.locator('.et-group.is-latest .et-node svg.et-node-ic')).toHaveCount(1);
+  await expect
+    .poll(() =>
+      section.evaluate((root) => {
+        const imgs = [...root.querySelectorAll<HTMLImageElement>('.et-group:not(.is-latest) .et-node-img')];
+        return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      }),
+    )
+    .toBe(true);
+
+  const check = await section.locator('.et-group.is-latest').evaluate((first) => {
+    const nr = first.querySelector<HTMLElement>('.et-node')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(first.querySelector<HTMLElement>('.et-group-title')!);
+    const r = range.getClientRects()[0]!;
+    return { size: [Math.round(nr.width * 10) / 10, Math.round(nr.height * 10) / 10], deltaY: nr.top + nr.height / 2 - (r.top + r.height / 2) };
+  });
+  expect(check.size).toEqual([30, 30]);
+  expect(Math.abs(check.deltaY)).toBeLessThanOrEqual(1);
+  expect(unexpectedErrors).toEqual([]);
+});
+
+test('360x760 窄屏长标题双行换行时节点仍锚定首行文字中心且零横向溢出', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto('./#/unit/83?tab=history');
+  const secondGroup = page.locator('#unit-history .et-group').nth(1);
+  await expect(secondGroup).toBeVisible();
+  await secondGroup.scrollIntoViewIfNeeded();
+
+  const wrapped = await secondGroup.evaluate((group) => {
+    const title = group.querySelector<HTMLElement>('.et-group-title')!;
+    title.textContent = '罗马归来与皇家山脉资料片超长平衡性调整记录';
+    const nr = group.querySelector<HTMLElement>('.et-node')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    const lineTops: number[] = [];
+    for (const r of rects) if (!lineTops.some((top) => Math.abs(top - r.top) < 2)) lineTops.push(r.top);
+    const firstLine = rects.filter((r) => r.top < rects[0]!.bottom - 1);
+    const firstCenter = (Math.min(...firstLine.map((r) => r.top)) + Math.max(...firstLine.map((r) => r.bottom))) / 2;
+    return { lineCount: lineTops.length, deltaY: nr.top + nr.height / 2 - firstCenter, overflow: document.documentElement.scrollWidth > innerWidth };
+  });
+  expect(wrapped.lineCount).toBeGreaterThanOrEqual(2);
+  expect(Math.abs(wrapped.deltaY)).toBeLessThanOrEqual(1);
+  expect(wrapped.overflow).toBe(false);
+  expect(errors).toEqual([]);
+});

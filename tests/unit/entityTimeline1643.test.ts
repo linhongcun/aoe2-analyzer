@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertTimelineShard,
@@ -15,6 +16,7 @@ import {
 import * as patchHistoryData from '../../src/data/patchHistory';
 import { parseLegacyHistoryBookmark } from '../../src/domain/patches';
 import { LegacyCatalogRedirect } from '../../src/features/patches/LegacyCatalogRedirect';
+import { img } from '../../src/shared/ui/art';
 import { EntityTimeline } from '../../src/shared/ui/EntityTimeline';
 import type { EntityTimelineState } from '../../src/shared/ui/useEntityTimeline';
 
@@ -211,5 +213,130 @@ describe('旧历史书签解析与 LegacyCatalogRedirect 失败回退', () => {
     );
     expect(html).toContain('fallback-archives');
     expect(html).not.toContain('正在跳转');
+  });
+});
+
+describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（issue 1670）', () => {
+  const makeState = (groups: TimelineRecord['groups'], status: TimelineRecord['status'] = 'ok'): EntityTimelineState => ({
+    kind: 'units',
+    entityKey: '83',
+    status: 'ready',
+    record: { sourceUrl: 'https://seicing.com/html/aoe2/unit/villager', status, groups },
+    isSharedPage: false,
+    retry: () => {},
+  });
+
+  it('SSR 渲染有图资料片纯装饰 img 节点（相对子路径、无 title/链接）与成王败寇/未知/空态兜底', () => {
+    const imgPairs: readonly [number, string, number][] = [
+      [14, '维京传奇', 13],
+      [12, '三国', 11],
+      [5, '最后的可汗', 5],
+      [0, '国王时代', 0],
+    ];
+    for (const [release, label, dlcIdx] of imgPairs) {
+      const html = renderToStaticMarkup(
+        createElement(EntityTimeline, {
+          id: 'unit-history',
+          headingLevel: 2,
+          state: makeState([{ release, label, entries: [{ versions: ['188329'], text: '生命值提升' }] }]),
+        }),
+      );
+      expect(html).toContain('<span class="et-node" aria-hidden="true">');
+      const imgMatch = html.match(/<img[^>]*class="et-node-img"[^>]*>/);
+      expect(imgMatch, `release ${release}`).not.toBeNull();
+      const imgTag = imgMatch![0];
+      expect(imgTag).toContain('alt=""');
+      expect(imgTag).toContain('width="24"');
+      expect(imgTag).toContain('height="24"');
+      expect(imgTag).toContain('loading="lazy"');
+      expect(imgTag).toContain('decoding="async"');
+      expect(imgTag).not.toContain('title=');
+      const srcMatch = imgTag.match(/src="([^"]+)"/);
+      expect(srcMatch).not.toBeNull();
+      const src = srcMatch![1]!;
+      expect(src).toBe(img(`dlc/${dlcIdx}.webp`));
+      expect(src.startsWith('/assets/')).toBe(false);
+      expect(src).toMatch(/(?:^|\/)img\/dlc\/\d+\.webp$/);
+      const nodeHtml = html.match(/<span class="et-node" aria-hidden="true">[\s\S]*?<\/span>/)?.[0] ?? '';
+      expect(nodeHtml).not.toContain('<a ');
+    }
+
+    const fallbackHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'building-history',
+        headingLevel: 2,
+        state: makeState([
+          { release: 11, label: '成王败寇', entries: [{ versions: ['111772'], text: '防御调整' }] },
+          { release: 99, label: '未知资料片', entries: [{ versions: ['199999'], text: '未知版本' }] },
+        ]),
+      }),
+    );
+    expect(fallbackHtml.match(/class="et-node"/g)).toHaveLength(2);
+    expect(fallbackHtml).not.toContain('et-node-img');
+    expect(fallbackHtml).not.toContain('img/dlc/');
+    expect(fallbackHtml.match(/et-node-ic/g)).toHaveLength(2);
+    expect(fallbackHtml.match(/lucide-swords/g)).toHaveLength(2);
+
+    const noLogHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'patches',
+        headingLevel: 3,
+        state: makeState([], 'no-log'),
+      }),
+    );
+    expect(noLogHtml).not.toContain('et-node');
+    expect(noLogHtml).not.toContain('img/dlc/');
+  });
+
+  it('运行期 onError 立即卸载破损 img 并降级为 swords，切换 release 后经 key 重挂载干净重置', () => {
+    const buildElement = (release: number, label: string) =>
+      createElement(EntityTimeline, {
+        id: 'unit-history',
+        headingLevel: 2,
+        state: makeState([{ release, label, entries: [{ versions: ['188329'], text: '生命值调整' }] }]),
+      });
+
+    let view: ReactTestRenderer | undefined;
+    try {
+      act(() => {
+        view = create(buildElement(14, '维京传奇'));
+      });
+      const findImgs = () => view!.root.findAll((node) => node.type === 'img' && node.props.className === 'et-node-img');
+      const findFallbackSvgs = () =>
+        view!.root.findAll((node) => node.type === 'svg' && typeof node.props.className === 'string' && /\bet-node-ic\b/.test(node.props.className));
+
+      const initialImgs = findImgs();
+      expect(initialImgs).toHaveLength(1);
+      expect(String(initialImgs[0]!.props.src)).toContain('img/dlc/13.webp');
+      expect(String(initialImgs[0]!.props.src).startsWith('/assets/')).toBe(false);
+      expect(findFallbackSvgs()).toHaveLength(0);
+
+      act(() => {
+        initialImgs[0]!.props.onError();
+      });
+      expect(findImgs()).toHaveLength(0);
+      expect(findFallbackSvgs()).toHaveLength(1);
+      expect(view!.root.findAll((node) => node.type === 'li' && node.props.className === 'et-group is-latest')).toHaveLength(1);
+
+      act(() => {
+        view!.update(buildElement(12, '三国'));
+      });
+      const switchedImgs = findImgs();
+      expect(switchedImgs).toHaveLength(1);
+      expect(String(switchedImgs[0]!.props.src)).toContain('img/dlc/11.webp');
+      expect(String(switchedImgs[0]!.props.src).startsWith('/assets/')).toBe(false);
+      expect(findFallbackSvgs()).toHaveLength(0);
+
+      // A(fail) -> B -> A 往返切回时凭 key={src} 重挂载，无 stale failed 残留
+      act(() => {
+        view!.update(buildElement(14, '维京传奇'));
+      });
+      const restoredImgs = findImgs();
+      expect(restoredImgs).toHaveLength(1);
+      expect(String(restoredImgs[0]!.props.src)).toContain('img/dlc/13.webp');
+      expect(findFallbackSvgs()).toHaveLength(0);
+    } finally {
+      if (view) act(() => view!.unmount());
+    }
   });
 });

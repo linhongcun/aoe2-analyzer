@@ -187,3 +187,33 @@ export function tokenizeTimelineText(text: string): TimelineSegment[] {
   segments.push(...tokenizeInlineAtoms(text.slice(cursor)));
   return segments;
 }
+
+/**
+ * 更新日志分片 15 档资料片 ID（0..14）到全站 14 档 DLC 图标序号（0..13）的显式映射表。
+ * ID 11「成王败寇」为战役资料片，无对应文明首发图标，显式映射为 null（由 UI 渲染统一矢量兜底）。
+ * 严禁将 group.release 直接当作 DLCS 下标或用于算术偏移（issue 1670）。
+ */
+export const TIMELINE_RELEASE_TO_DLC: Readonly<Record<number, number | null>> = Object.freeze({
+  0: 0, // 国王时代
+  1: 1, // 征服者
+  2: 2, // 失落帝国
+  3: 3, // 非洲王国
+  4: 4, // 蛮王崛起
+  5: 5, // 最后的可汗
+  6: 6, // 西方霸主
+  7: 7, // 公爵的崛起
+  8: 8, // 印度王朝
+  9: 9, // 罗马归来
+  10: 10, // 皇家山脉
+  11: null, // 成王败寇（无专属图，走站内矢量兜底）
+  12: 11, // 三国
+  13: 12, // 最后的酋长
+  14: 13, // 维京传奇
+});
+
+/** 按显式映射表解析资料片 ID 对应的 DLC 图标序号；未知 ID、非整数或原型链键安全返回 null。 */
+export function timelineReleaseDlcIndex(release: number): number | null {
+  if (!Number.isInteger(release)) return null;
+  if (!Object.prototype.hasOwnProperty.call(TIMELINE_RELEASE_TO_DLC, release)) return null;
+  return TIMELINE_RELEASE_TO_DLC[release] ?? null;
+}

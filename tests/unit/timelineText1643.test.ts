@@ -1,10 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import type { EntitiesTimelineShard, TimelineGroup, UnitsTimelineShard } from '../../src/data/entityTimelines';
+import { DLCS } from '../../src/domain/dlc';
 import {
+  TIMELINE_RELEASE_TO_DLC,
   orderTimelineGroups,
   splitDefaultTimelineGroups,
+  timelineReleaseDlcIndex,
   tokenizeInlineAtoms,
   tokenizeTimelineText,
   versionSortScore,
@@ -226,5 +229,76 @@ describe('timelineText ReDoS 防护、复合词 0 拆词与全量 3,484 条不�
     expect(resHits).toBe(1567);
     expect(bareDigits).toBe(0);
     expect(compoundSplits).toBe(0);
+  });
+});
+
+describe('timelineReleaseDlcIndex 15 档显式映射与三份分片/资产一致性（issue 1670）', () => {
+  it('显式映射表已冻结且严格覆盖 0..14 共 15 档，11 映射为 null、12..14 映射为 11..13', () => {
+    expect(Object.isFrozen(TIMELINE_RELEASE_TO_DLC)).toBe(true);
+    expect(Object.keys(TIMELINE_RELEASE_TO_DLC)).toEqual(Array.from({ length: 15 }, (_, index) => String(index)));
+    for (let release = 0; release <= 10; release += 1) {
+      expect(timelineReleaseDlcIndex(release), `release ${release}`).toBe(release);
+    }
+    expect(timelineReleaseDlcIndex(11)).toBeNull();
+    expect(timelineReleaseDlcIndex(12)).toBe(11);
+    expect(timelineReleaseDlcIndex(13)).toBe(12);
+    expect(timelineReleaseDlcIndex(14)).toBe(13);
+  });
+
+  it('三份时间线分片 meta.releases 与 DLCS 中文名、public/img/dlc WebP 文件逐档一致', () => {
+    const shards = [civsShard, unitsShard, buildingsShard] as const;
+    for (const shard of shards) {
+      expect(shard.meta.releases).toHaveLength(15);
+      expect(shard.meta.releases[5]).toBe('最后的可汗');
+      expect(shard.meta.releases[11]).toBe('成王败寇');
+      for (let release = 0; release < shard.meta.releases.length; release += 1) {
+        expect(Object.prototype.hasOwnProperty.call(TIMELINE_RELEASE_TO_DLC, release)).toBe(true);
+        const dlcIdx = timelineReleaseDlcIndex(release);
+        if (release === 11) {
+          expect(dlcIdx).toBeNull();
+          continue;
+        }
+        expect(dlcIdx, `release ${release}`).not.toBeNull();
+        expect(shard.meta.releases[release]).toBe(DLCS[dlcIdx!]!.zh);
+        expect(existsSync(`public/img/dlc/${dlcIdx}.webp`), `public/img/dlc/${dlcIdx}.webp`).toBe(true);
+      }
+    }
+
+    const seenReleases = new Set<number>();
+    const checkRecords = (records: readonly { readonly groups: readonly TimelineGroup[] }[], releases: readonly string[]) => {
+      for (const record of records) {
+        for (const group of record.groups) {
+          expect(Object.prototype.hasOwnProperty.call(TIMELINE_RELEASE_TO_DLC, group.release)).toBe(true);
+          expect(group.label).toBe(releases[group.release]);
+          seenReleases.add(group.release);
+        }
+      }
+    };
+    checkRecords(Object.values(civsShard.entities), civsShard.meta.releases);
+    checkRecords(Object.values(unitsShard.pages), unitsShard.meta.releases);
+    checkRecords(Object.values(buildingsShard.entities), buildingsShard.meta.releases);
+    expect([...seenReleases].sort((a, b) => a - b)).toEqual(Array.from({ length: 15 }, (_, index) => index));
+  });
+
+  it('未知 ID、非整数与原型链键均安全返回 null 且不抛错', () => {
+    const invalidInputs: readonly unknown[] = [
+      -1,
+      15,
+      999,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      '0',
+      'toString',
+      'constructor',
+      'valueOf',
+      '__proto__',
+      null,
+      undefined,
+    ];
+    for (const input of invalidInputs) {
+      expect(timelineReleaseDlcIndex(input as number), `input ${String(input)}`).toBeNull();
+    }
   });
 });
