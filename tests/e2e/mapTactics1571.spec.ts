@@ -80,7 +80,7 @@ test('Issue 1571 非竞技场地图冷加载零战术库请求且保持原样', 
   const errors = watchErrors(page);
   const tacticsRequests: string[] = [];
   page.on('request', (req) => {
-    if (/map-tactics|MapTactics/i.test(req.url())) tacticsRequests.push(req.url());
+    if (/map-tactics|MapTacticsSection|\/mapTactics-/i.test(req.url())) tacticsRequests.push(req.url());
   });
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -130,7 +130,7 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
   const tactics = page.getByTestId('map-tactics');
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   await expect(page.locator('#map-details').getByRole('heading', { level: 4, name: '入门示例文明', exact: true })).toBeVisible();
-  await expect(page.locator('.map-tactics-intro-guide')).toContainText('竞技场战术库');
+  await expect(page.locator('.map-tactics-intro-guide')).toContainText('竞技场战术与专属机制');
   await expect(page.locator('.map-guide article')).toHaveCount(1);
   await expect(page.locator('#map-details summary')).toHaveCount(1);
 
@@ -141,7 +141,7 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
   });
   expect(orderOk).toBe(true);
 
-  await expect(page.getByTestId('map-tactics-count')).toContainText('共 7 条：6 条主流框架 · 1 条奇招技巧');
+  await expect(page.getByTestId('map-tactics-count')).toContainText('7 条战术（6 主流 · 1 奇招） · 3 项文明专属机制');
   await expect(page.getByTestId('map-tactics-role-hint')).toBeVisible();
   await expect(page.getByRole('group', { name: '攻防视角' }).getByRole('button', { name: '我方可用' })).toBeDisabled();
 
@@ -206,7 +206,7 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
     .getByTestId('map-tactics-empty')
     .getByRole('button', { name: /重置筛选查看全部/ })
     .click();
-  await expect(page.getByTestId('map-tactics-count')).toContainText('共 7 条');
+  await expect(page.getByTestId('map-tactics-count')).toContainText('7 条战术（6 主流 · 1 奇招） · 3 项文明专属机制');
 
   // 非法参数回退横幅并保留 map=arena
   await page.goto('./#/maps?map=arena&civ=NoSuchCiv&role=bad');
@@ -251,7 +251,7 @@ test('Issue 1571 受控请求闸门：骨架态与 HTTP 500 失败降级重试�
 
   // Issue 1633：骨架加载态下点击直达按钮，URL 不被篡改、聚焦 #map-tactics 且真实滚至顶栏下方 80px 附近
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const jumpBtn = page.getByRole('button', { name: '直达战术库（7 条）', exact: true });
+  const jumpBtn = page.getByRole('button', { name: '直达战术与机制（7 条 · 3 项）', exact: true });
   await jumpBtn.click();
   expect(page.url()).toMatch(/#\/maps\?map=arena$/);
   await expect(page.locator('#map-tactics')).toBeFocused();
@@ -265,7 +265,7 @@ test('Issue 1571 受控请求闸门：骨架态与 HTTP 500 失败降级重试�
   mode = 'fail';
   await page.reload();
   await expect(page.getByTestId('map-tactics-error')).toBeVisible();
-  await expect(page.getByTestId('map-tactics-error')).toContainText('竞技场战术库加载失败');
+  await expect(page.getByTestId('map-tactics-error')).toContainText('竞技场战术与专属机制加载失败');
   await page.evaluate(() => window.scrollTo(0, 0));
   await jumpBtn.click();
   expect(page.url()).toMatch(/#\/maps\?map=arena$/);
@@ -409,7 +409,7 @@ test('Issue 1633 桌面自然流、左侧粘性目录、短图收底与条件式
   await page.goto('./#/maps?map=arena');
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   await page.getByRole('group', { name: '战术层级' }).getByRole('button', { name: '奇招技巧', exact: true }).click();
-  await expect(page.locator('.map-detail-jump')).toHaveText('直达战术库（7 条）');
+  await expect(page.locator('.map-detail-jump')).toHaveText('直达战术与机制（7 条 · 3 项）');
   await page.goto('./#/maps?map=arena');
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 1000));
@@ -440,19 +440,23 @@ test('Issue 1633 双端首屏直达按钮、无障碍落点、reduced-motion、0
 
       const check = await page.evaluate(() => {
         const btn = document.querySelector<HTMLButtonElement>('.map-detail-jump');
-        const num = btn?.querySelector<HTMLElement>('.num.nw');
-        const tops = num ? [...num.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.top) : [];
+        const nums = [...(btn?.querySelectorAll<HTMLElement>('.num.nw') ?? [])];
+        const wrapped = nums.some((num) => {
+          const tops = [...num.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.top);
+          return tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 6;
+        });
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           inHead: Boolean(btn?.closest('.map-detail-head')),
           inH3: Boolean(btn?.closest('h3')),
           height: btn?.getBoundingClientRect().height ?? 0,
           text: btn?.textContent?.trim() ?? '',
-          wrapped: tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 6,
+          numCount: nums.length,
+          wrapped,
         };
       });
       expect(check.overflow).toBeLessThanOrEqual(0);
-      expect(check).toMatchObject({ inHead: true, inH3: false, text: '直达战术库（7 条）', wrapped: false });
+      expect(check).toMatchObject({ inHead: true, inH3: false, text: '直达战术与机制（7 条 · 3 项）', numCount: 2, wrapped: false });
       expect(check.height).toBeGreaterThanOrEqual(43.5);
 
       const axe = await new AxeBuilder({ page }).include('.map-detail-jump').withTags(['wcag2a', 'wcag2aa']).analyze();

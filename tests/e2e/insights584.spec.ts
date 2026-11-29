@@ -1,18 +1,13 @@
-// #584 鲜为人知洞察槽位 · 按已批准 #621 路由合同迁移 PR #623。
-// 对照设计短稿：https://github.com/linhongcun/aoe2-analyzer/tree/362f1ed7a7acebbecb08f43dfa04684828eba923/docs/design/insights-584/。#603 起，没有条目的文明概览不挂空槽；单位页空态仍是「暂无」。
-// #619 折进布局后，空槽与已挂上的种子可以是绿的。后面补上的种子③（孟加拉页）按产品 AC 仍应红，不要放宽。
-// 扈从只留两条、战车种子③仅挂孟加拉；明确禁止驻扎句和「第一个」序位。
-// 本文件随 #584 实现折入，不要单独把仍红的用例合进 main。Relates #584，不关 issue。
-// 不改 tests/**/v0*-acceptance*。
-//
-// 槽位：data-testid="insight-slot"（section，标题「鲜为人知」）
-// 条目：data-testid="insight-item"（ul > li）
-// 空态：data-testid="insight-empty"，正文「暂无」；有内容时不要留这个节点
+// Issue 584 / 1649：单位页固定洞察槽（insight-slot）与文明页精准内联轻注（civ-inline-note）E2E 验收。
+// 单位页保留固定洞察槽与空态「暂无」；文明页移除 #insights 独立章节，5 国通用短句精准内联至对应加成/套件挂点。
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const AMBER = 'rgb(166, 90, 20)';
 const RANGE = `\u2192`;
+const RATHA_FOODLESS = '无粮骑兵 UU（对照骑士线）。';
+const RATHA_TRAINING_NOTE = '训练不消耗食物。';
+const SEVEN_CHAPTERS = ['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '工具'];
 
 async function openDetail(page: Page, hash: string, title: RegExp, width = 1280) {
   await page.setViewportSize({ width, height: 900 });
@@ -38,7 +33,6 @@ async function expectFixedSlot(page: Page) {
     return {
       tag: el.tagName,
       inMain: !!el.closest('.dmain'),
-      inCivChapter: !!el.closest('#insights'),
       inSide: !!el.closest('aside.dside'),
       inDetails: !!el.closest('details'),
       inDesc: !!el.closest('p.desc'),
@@ -48,9 +42,9 @@ async function expectFixedSlot(page: Page) {
       links: el.querySelectorAll('a').length,
     };
   });
-  expect(facts.inMain || facts.inCivChapter).toBe(true);
   expect(facts).toMatchObject({
     tag: 'SECTION',
+    inMain: true,
     inSide: false,
     inDetails: false,
     inDesc: false,
@@ -105,8 +99,6 @@ async function expectList(region: Locator, minimumItems = 2) {
   return texts;
 }
 
-const RATHA_FOODLESS = '无粮骑兵 UU（对照骑士线）。';
-
 async function expectNoHScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
@@ -141,25 +133,6 @@ async function unitNeighbors(page: Page) {
   });
 }
 
-async function civNeighbors(page: Page) {
-  return page.evaluate(() => {
-    const main = document.querySelector('.civ-read');
-    const insight = main?.querySelector('[data-testid="insight-slot"]') ?? null;
-    const formations = main?.querySelector('#formations') ?? null;
-    const insightChapter = main?.querySelector('#insights') ?? null;
-    const more = main?.querySelector('#more') ?? null;
-    const follows = (earlier: Element | null, later: Element | null) =>
-      !!earlier && !!later && (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    return {
-      afterFormations: follows(formations, insightChapter),
-      beforeTools: follows(insightChapter, more),
-      outsideBonusList: !insight?.closest('ul.blrows, li.brow'),
-      outsideOpening: !insight?.closest('[data-testid="civ-opening"]'),
-      outsideFootnote: !insight?.closest('[data-testid="civ-rating-footnote"]'),
-    };
-  });
-}
-
 async function expectNowrap(region: Locator, pattern: RegExp) {
   const host = region.locator('.nw').filter({ hasText: pattern }).first();
   await expect(host).toBeVisible();
@@ -174,34 +147,38 @@ async function expectNowrap(region: Locator, pattern: RegExp) {
   expect(metrics.nowrap).toBe(true);
 }
 
-test('#/unit/38 骑士：造价与生产正下方有空槽「暂无」', async ({ page }) => {
+async function expectRathaTrainingCost(page: Page) {
+  const cost = page.locator('section[aria-label="造价与生产"]');
+  for (const resource of ['木材', '黄金']) {
+    await expect(cost.locator('.res').filter({ has: page.getByRole('img', { name: resource, exact: true }) })).toHaveText('60');
+  }
+  await expect(cost.getByRole('img', { name: '食物', exact: true })).toHaveCount(0);
+  await expectEmpty(slot(page));
+  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
+  return cost;
+}
+
+test('unit 38 骑士：造价与生产正下方有空槽「暂无」', async ({ page }) => {
   await openDetail(page, '/unit/38', /骑士/);
   const region = await expectFixedSlot(page);
   await expectEmpty(region);
-  const placement = await page.evaluate(() => {
-    const cost = document.querySelector('section[aria-label="造价与生产"]');
-    const insight = document.querySelector('[data-testid="insight-slot"]');
-    const stats = document.querySelector('section[aria-label="基础属性"]');
-    return { underCost: !!cost && cost.nextElementSibling === insight, aboveStats: !!insight && insight.nextElementSibling === stats };
-  });
-  expect(placement).toEqual({ underCost: true, aboveStats: true });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
+  await expectNoHScroll(page);
   await leaveAndReturn(page, '相关');
   await expectEmpty(slot(page));
 });
 
-test('#1137 #/civ/Franks 法兰克：没有洞察就不挂槽，不出现空章节', async ({ page }) => {
+test('civ Franks 法兰克：统一 7 章节，无独立洞察章节与内联轻注', async ({ page }) => {
   await openDetail(page, '/civ/Franks', /法兰克/);
   await expect(slot(page)).toHaveCount(0);
   await expect(page.getByTestId('insight-empty')).toHaveCount(0);
   await expect(page.locator('#insights')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('navigation', { name: '本页章节' }).getByRole('link', { name: '工具' }).click();
-  await expect(page.locator('#insights')).toHaveCount(0);
-  await expect(slot(page)).toHaveCount(0);
+  await expect(page.getByTestId('civ-inline-note')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
+  await expectNoHScroll(page);
 });
 
-test('#/unit/2705 扈从部队：种子①标枪 + 种子②无粮步兵，不留驻扎句', async ({ page }) => {
+test('unit 2705 扈从部队：种子标枪 + 无粮步兵，不留驻扎句', async ({ page }) => {
   await openDetail(page, '/unit/2705', /扈从部队/);
   const region = await expectFixedSlot(page);
   const texts = await expectList(region);
@@ -216,13 +193,7 @@ test('#/unit/2705 扈从部队：种子①标枪 + 种子②无粮步兵，不�
   await expect(region.locator('.num').filter({ hasText: /^35$/ })).toHaveCount(1);
   await expectNowrap(region, /80\s*木/);
   await expectNowrap(region, /35\s*金/);
-  const placement = await page.evaluate(() => {
-    const cost = document.querySelector('section[aria-label="造价与生产"]');
-    const insight = document.querySelector('[data-testid="insight-slot"]');
-    const stats = document.querySelector('section[aria-label="基础属性"]');
-    return { underCost: !!cost && cost.nextElementSibling === insight, aboveStats: !!insight && insight.nextElementSibling === stats };
-  });
-  expect(placement).toEqual({ underCost: true, aboveStats: true });
+  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
   await leaveAndReturn(page, '相关');
   await expect(slot(page).getByTestId('insight-item').filter({ hasText: '无粮步兵（对照火矛兵）' })).toBeVisible();
 });
@@ -231,7 +202,7 @@ for (const [id, title] of [
   [2705, /扈从部队/],
   [2706, /精锐扈从部队/],
 ] as const) {
-  test(`#582 /unit/${id} 概览明确基础标枪无需先研远程科技`, async ({ page }) => {
+  test(`unit ${id} 概览明确基础标枪无需先研远程科技`, async ({ page }) => {
     await openDetail(page, `/unit/${id}`, title);
     const region = await expectFixedSlot(page);
     const texts = await expectList(region);
@@ -250,158 +221,53 @@ for (const [id, title] of [
   });
 }
 
-test('#/unit/73 诸葛弩：种子⑩多箭与 0 近战，不成攻城克制', async ({ page }) => {
+test('unit 73 / 559 诸葛弩：多箭与 0 近战，不成攻城克制', async ({ page }) => {
   await openDetail(page, '/unit/73', /^诸葛弩/);
   const region = await expectFixedSlot(page);
   const texts = await expectList(region);
   expect(texts).toEqual(['非精锐每轮 3 箭、精锐 5 箭；次级弹含 0 近战，对负甲冲车有额外咬伤。', '成群可远程磨掉冲车突袭。']);
-  const body = texts.join('\n');
-  expect(body).not.toMatch(/攻城加成|克制冲车|不怕冲车|绝对反制/);
+  expect(texts.join('\n')).not.toMatch(/攻城加成|克制冲车|不怕冲车|绝对反制/);
   await expect(region.locator('.num').filter({ hasText: /^3$/ })).toHaveCount(1);
   await expect(region.locator('.num').filter({ hasText: /^5$/ })).toHaveCount(1);
   await expect(region.locator('.num').filter({ hasText: /^0$/ })).toHaveCount(1);
   await expectNowrap(region, /3\s*箭/);
   await expectNowrap(region, /5\s*箭/);
   await expectNowrap(region, /0\s*近战/);
-  const placement = await page.evaluate(() => {
-    const cost = document.querySelector('section[aria-label="造价与生产"]');
-    const insight = document.querySelector('[data-testid="insight-slot"]');
-    const stats = document.querySelector('section[aria-label="基础属性"]');
-    return { underCost: !!cost && cost.nextElementSibling === insight, aboveStats: !!insight && insight.nextElementSibling === stats };
-  });
-  expect(placement).toEqual({ underCost: true, aboveStats: true });
+  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
   await leaveAndReturn(page, '相关');
   await expect(slot(page).getByTestId('insight-item').filter({ hasText: '成群可远程磨掉冲车突袭。' })).toBeVisible();
-});
 
-test('#/unit/559 精锐诸葛弩：与普通诸葛弩同一组种子⑩', async ({ page }) => {
   await openDetail(page, '/unit/559', /精锐诸葛弩/);
-  const texts = await expectList(await expectFixedSlot(page));
-  expect(texts).toEqual(['非精锐每轮 3 箭、精锐 5 箭；次级弹含 0 近战，对负甲冲车有额外咬伤。', '成群可远程磨掉冲车突袭。']);
-  expect(texts.join('\n')).not.toMatch(/攻城加成|克制冲车|不怕冲车|绝对反制/);
+  const eliteTexts = await expectList(await expectFixedSlot(page));
+  expect(eliteTexts).toEqual(['非精锐每轮 3 箭、精锐 5 箭；次级弹含 0 近战，对负甲冲车有额外咬伤。', '成群可远程磨掉冲车突袭。']);
+  expect(eliteTexts.join('\n')).not.toMatch(/攻城加成|克制冲车|不怕冲车|绝对反制/);
 });
 
-test('#1137 #/civ/Persians 波斯：原栏只保留城镇中心生命值', async ({ page }) => {
+test('civ Persians 波斯：城镇中心血量轻注精准内联至对应加成行，无独立洞察章节', async ({ page }) => {
   await openDetail(page, '/civ/Persians', /波斯/);
-  const region = await expectFixedSlot(page);
-  const texts = await expectList(region, 1);
-  expect(texts).toEqual([`城镇中心生命值 +100%（2400${RANGE}4800，同砌体与城堡基础齐），可当前线伪城堡。`]);
-  const body = texts.join('\n');
-  expect(body).not.toMatch(/火力等于城堡|绝对反制|免黄金|免费弓/);
-  await expect(region.locator('.num').filter({ hasText: /^\+100$/ })).toHaveCount(1);
-  await expect(region.locator('.num').filter({ hasText: /^2400$/ })).toHaveCount(1);
-  await expect(region.locator('.num').filter({ hasText: /^4800$/ })).toHaveCount(1);
-  await expectNowrap(region, /\+100%/);
-  await expectNowrap(region, new RegExp(`2400${RANGE}4800`));
-  const placement = await page.evaluate(() => {
-    const main = document.querySelector('.civ-read');
-    const insight = main?.querySelector('[data-testid="insight-slot"]') ?? null;
-    const formations = main?.querySelector('#formations') ?? null;
-    const insightChapter = main?.querySelector('#insights') ?? null;
-    const more = main?.querySelector('#more') ?? null;
-    const follows = (earlier: Element | null, later: Element | null) =>
-      !!earlier && !!later && (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    return {
-      afterFormations: follows(formations, insightChapter),
-      beforeTools: follows(insightChapter, more),
-      outsideBonusList: !insight?.closest('ul.blrows, li.brow'),
-      outsideOpening: !insight?.closest('[data-testid="civ-opening"]'),
-    };
-  });
-  expect(placement).toEqual({ afterFormations: true, beforeTools: true, outsideBonusList: true, outsideOpening: true });
-  await page.getByRole('navigation', { name: '本页章节' }).getByRole('link', { name: '工具' }).click();
-  await page.getByRole('navigation', { name: '本页章节' }).getByRole('link', { name: '打法解读' }).click();
-  await expect(
-    slot(page)
-      .getByTestId('insight-item')
-      .filter({ hasText: `2400${RANGE}4800` }),
-  ).toBeVisible();
-});
-
-test('#/unit/2706 精锐扈从部队：种子①自带标枪 + 种子②无粮步兵，仍是同一槽', async ({ page }) => {
-  await openDetail(page, '/unit/2706', /精锐扈从部队/);
-  const region = await expectFixedSlot(page);
-  const texts = await expectList(region);
-  expect(texts).toHaveLength(2);
-  expect(texts.join('\n')).not.toMatch(/驻扎|基础箭|\+100%/);
-  expect(texts.filter((text) => text.includes('近战前自带投掷标枪'))).toHaveLength(1);
-  expect(texts.filter((text) => text.includes('无粮步兵（对照火矛兵）'))).toHaveLength(1);
-  expect(texts.join('\n')).not.toMatch(/第一个|第二个|全游戏第一个|等同步弓单兵必加/);
-  await expect(region.locator('.num').filter({ hasText: /^80$/ })).toHaveCount(1);
-  await expect(region.locator('.num').filter({ hasText: /^35$/ })).toHaveCount(1);
-  await expectNowrap(region, /80\s*木/);
-  await expectNowrap(region, /35\s*金/);
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
-  await expectNoHScroll(page);
-  await leaveAndReturn(page, '相关');
-  await expect(slot(page).getByTestId('insight-item').filter({ hasText: '无粮步兵（对照火矛兵）' })).toBeVisible();
+  await expect(page.locator('#insights')).toHaveCount(0);
+  await expect(slot(page)).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
+  const note = page.locator('#bonuses li[data-bonus="1"] [data-testid="civ-inline-note"]');
+  await expect(note).toHaveCount(1);
+  await expect(note).toHaveAttribute('data-anchor-kind', 'bonus');
+  await expect(note.getByTestId('civ-inline-note-item')).toHaveText([`城镇中心 2400${RANGE}4800 血（同砌体与城堡基础齐），可当前线伪城堡。`]);
+  await expect(note).not.toContainText(/火力等于城堡|绝对反制|免黄金|免费弓/);
+  await expect(note.locator('.num').filter({ hasText: /^2400$/ })).toHaveCount(1);
+  await expect(note.locator('.num').filter({ hasText: /^4800$/ })).toHaveCount(1);
+  await expectNowrap(note, new RegExp(`2400${RANGE}4800\\s*血`));
+  expect(await note.evaluate((el) => !el.closest('a'))).toBe(true);
 });
 
 for (const [id, name] of [
   [1759, /^战车/],
   [1761, /精锐战车/],
 ] as const) {
-  test(`#/unit/${id} 战车：种子③仅挂文明，单位固定槽为空`, async ({ page }) => {
+  test(`unit ${id} 战车：固定槽为空，造价区明确训练不消耗食物`, async ({ page }) => {
     await openDetail(page, `/unit/${id}`, name);
     const region = await expectFixedSlot(page);
     await expectEmpty(region);
     await expect(region).not.toContainText(RATHA_FOODLESS);
-    expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
-    await expectNoHScroll(page);
-    await leaveAndReturn(page, '相关');
-    await expectEmpty(slot(page));
-  });
-}
-
-test('#/civ/Bengalis 孟加拉：种子③在洞察槽，不埋进特色兵种，不写「第一个」', async ({ page }) => {
-  // #621 指定孟加拉承载两条，两个单位不复制同一洞察。
-  await openDetail(page, '/civ/Bengalis', /孟加拉/);
-  await expect(page.locator('#kit')).not.toContainText(RATHA_FOODLESS);
-  await expect(page.locator('.civ-reading-note')).not.toContainText(RATHA_FOODLESS);
-  await expect(page.getByTestId('insight-empty')).toHaveCount(0);
-  await expect(slot(page), '孟加拉页要有固定洞察槽，种子③不能只留在单位页').toHaveCount(1);
-  const region = await expectFixedSlot(page);
-  const texts = await expectList(region);
-  expect(texts).toEqual(['战车造价无粮（60 木 + 60 金）。', RATHA_FOODLESS]);
-  await expect(region).not.toContainText('第一个');
-  await expectNowrap(region, /60\s*木/);
-  await expectNowrap(region, /60\s*金/);
-  await expect(region.getByTestId('insight-item').filter({ hasText: RATHA_FOODLESS })).toBeVisible();
-  await expect(region.getByTestId('insight-empty')).toHaveCount(0);
-  expect(await civNeighbors(page)).toEqual({
-    afterFormations: true,
-    beforeTools: true,
-    outsideBonusList: true,
-    outsideOpening: true,
-    outsideFootnote: true,
-  });
-  await expectNoHScroll(page);
-  const chapters = page.getByRole('navigation', { name: '本页章节' });
-  await chapters.getByRole('link', { name: '套件', exact: true }).click();
-  await chapters.getByRole('link', { name: '打法解读', exact: true }).click();
-  await expect(slot(page).getByTestId('insight-item').filter({ hasText: RATHA_FOODLESS })).toBeVisible();
-});
-
-// #585 训练提示位于造价分区，单位洞察仍空；不复制文明洞察或泛化其它无粮单位。
-const RATHA_TRAINING_NOTE = '训练不消耗食物。';
-
-async function expectRathaTrainingCost(page: Page) {
-  const cost = page.locator('section[aria-label="造价与生产"]');
-  for (const resource of ['木材', '黄金']) {
-    await expect(cost.locator('.res').filter({ has: page.getByRole('img', { name: resource, exact: true }) })).toHaveText('60');
-  }
-  await expect(cost.getByRole('img', { name: '食物', exact: true })).toHaveCount(0);
-  await expectEmpty(slot(page));
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
-  return cost;
-}
-
-for (const [id, name] of [
-  [1759, /^战车/],
-  [1761, /精锐战车/],
-] as const) {
-  test(`#585 /unit/${id} 造价区明确训练不消耗食物，切换后仍正确`, async ({ page }) => {
-    await openDetail(page, `/unit/${id}`, name);
     const cost = await expectRathaTrainingCost(page);
     await expect(cost.getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: id === 1759 ? '精锐' : '普通', exact: true }).click();
@@ -409,6 +275,7 @@ for (const [id, name] of [
     await expect(swapped.getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
     await leaveAndReturn(page, '相关');
     await expect(page.locator('section[aria-label="造价与生产"]').getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
+    await expectNoHScroll(page);
   });
 }
 
@@ -417,14 +284,14 @@ for (const [id, name] of [
   [1962, /^战车/],
   [39, /^骑射手/],
 ] as const) {
-  test(`#585 /unit/${id} 不因名字或无粮成本显示Ratha训练提示`, async ({ page }) => {
+  test(`unit ${id} 不误显示战车无粮训练提示`, async ({ page }) => {
     await openDetail(page, `/unit/${id}`, name);
     await expect(page.locator('section[aria-label="造价与生产"]')).toBeVisible();
     await expect(page.getByText(RATHA_TRAINING_NOTE, { exact: true })).toHaveCount(0);
   });
 }
 
-test('#585 精锐战车升级研究仍显示800食物、800木材与45秒', async ({ page }) => {
+test('unit 1761 精锐战车升级研究仍显示800食物、800木材与45秒', async ({ page }) => {
   await openDetail(page, '/unit/1761', /精锐战车/);
   await expectRathaTrainingCost(page);
   const upgrade = page.locator('section#ediff[aria-label="精锐升级"]');
@@ -432,6 +299,23 @@ test('#585 精锐战车升级研究仍显示800食物、800木材与45秒', asyn
     await expect(upgrade.locator('.res').filter({ has: page.getByRole('img', { name: resource, exact: true }) })).toHaveText('800');
   }
   await expect(upgrade).toContainText('45s');
+});
+
+test('civ Bengalis 孟加拉：战车轻注精准内联于独特单位行下方兄弟位，不嵌进链接', async ({ page }) => {
+  await openDetail(page, '/civ/Bengalis', /孟加拉/);
+  await expect(page.locator('#insights')).toHaveCount(0);
+  await expect(slot(page)).toHaveCount(0);
+  await expect(page.getByTestId('insight-empty')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
+  const note = page.locator('#kit [data-testid="civ-unique-units"] [data-testid="civ-inline-note"]');
+  await expect(note).toHaveCount(1);
+  await expect(note).toHaveAttribute('data-anchor-kind', 'kit');
+  await expect(note.getByTestId('civ-inline-note-item')).toHaveText(['战车造价无粮（60 木 + 60 金）。', RATHA_FOODLESS]);
+  await expect(note).not.toContainText('第一个');
+  await expectNowrap(note, /60\s*木/);
+  await expectNowrap(note, /60\s*金/);
+  expect(await note.evaluate((el) => !el.closest('a') && el.previousElementSibling?.tagName === 'A')).toBe(true);
+  await expectNoHScroll(page);
 });
 
 test('单位页有内容洞察共用外壳，空槽收敛为紧凑状态行', async ({ page }) => {
@@ -458,53 +342,60 @@ test('单位页有内容洞察共用外壳，空槽收敛为紧凑状态行', as
   await expectNoHScroll(page);
 });
 
-test('#1137 文明页 1 条和 2 条洞察共用同一槽位外壳，位置不随条数变', async ({ page }) => {
+test('civ Saxons 与 Vietnamese：均统一 7 章节且无 #insights；撒克逊内联轻注、越南补游牧导流', async ({ page }) => {
   await openDetail(page, '/civ/Saxons', /撒克逊/);
-  const single = await slotShell(page);
-  const singleCount = await slot(page).getByTestId('insight-item').count();
-  expect(await civNeighbors(page)).toEqual({
-    afterFormations: true,
-    beforeTools: true,
-    outsideBonusList: true,
-    outsideOpening: true,
-    outsideFootnote: true,
-  });
-  await openDetail(page, '/civ/Bengalis', /孟加拉/);
-  const pair = await slotShell(page);
-  const pairCount = await slot(page).getByTestId('insight-item').count();
-  expect(pair).toEqual(single);
-  expect(single.childTags).toBe('H2,UL');
-  expect(singleCount).toBeGreaterThanOrEqual(1);
-  expect(pairCount).toBeGreaterThan(singleCount);
-  expect(await civNeighbors(page)).toEqual({
-    afterFormations: true,
-    beforeTools: true,
-    outsideBonusList: true,
-    outsideOpening: true,
-    outsideFootnote: true,
-  });
-  await expectNoHScroll(page);
-});
+  await expect(page.locator('#insights')).toHaveCount(0);
+  await expect(slot(page)).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
+  const saxonNote = page.locator('#bonuses li[data-bonus="0"] [data-testid="civ-inline-note"]');
+  await expect(saxonNote).toHaveCount(1);
+  await expect(saxonNote.getByTestId('civ-inline-note-item')).toHaveText(['资源点建成得石，利于早塔/防塔爆。']);
+  expect(await saxonNote.evaluate((el) => !el.closest('a'))).toBe(true);
 
-test('#1137 越南与撒克逊洞察和专题卡按内容只出现一次', async ({ page }) => {
-  for (const [civ, title] of [
-    ['Vietnamese', /越南/],
-    ['Saxons', /撒克逊/],
-  ] as const) {
-    await openDetail(page, '/civ/' + civ, title);
-    const chapter = page.locator('#insights');
-    await expect(chapter).toHaveCount(1);
-    await expect(page.getByRole('navigation', { name: '本页章节' }).getByRole('link', { name: '打法解读' })).toHaveCount(1);
-    await expect(chapter.getByTestId('insight-slot')).toHaveCount(civ === 'Saxons' ? 1 : 0);
-    await expect(chapter.getByTestId('nomad-reveal')).toHaveCount(civ === 'Vietnamese' ? 1 : 0);
-    await expect(chapter.getByTestId('arena-castle-gold')).toHaveCount(0);
-    expect(await civNeighbors(page)).toMatchObject({ afterFormations: true, beforeTools: true });
-  }
+  await openDetail(page, '/civ/Vietnamese', /越南/);
+  await expect(page.locator('#insights')).toHaveCount(0);
+  await expect(slot(page)).toHaveCount(0);
+  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
+  await expect(page.getByTestId('civ-inline-note')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
+  await expect(page.getByTestId('civ-tool-map-nomad')).toHaveAttribute('href', '#/maps?map=nomad&civ=Vietnamese');
+  await expect(page.getByTestId('civ-tool-map-nomad')).toHaveText('游牧机制');
 });
 
 for (const theme of ['light', 'dark']) {
   for (const width of [360, 375, 390, 1280]) {
-    test(`#584 ${theme} @${width} 已批准路由内容、空态和数字可读`, async ({ page }, testInfo) => {
+    test(`Issue 1649 civ ${theme} @${width} 孟加拉与波斯内联轻注可读、不折行且 Axe 零违规`, async ({ page }, testInfo) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
+      await openDetail(page, '/civ/Bengalis', /孟加拉/, width);
+      await expect(page.locator('#insights')).toHaveCount(0);
+      const note = page.locator('#kit [data-testid="civ-unique-units"] [data-testid="civ-inline-note"]');
+      await expect(note).toBeVisible();
+      await expect(note.getByTestId('civ-inline-note-item')).toHaveCount(2);
+      await expectNowrap(note, /60\s*木/);
+      await expectNowrap(note, /60\s*金/);
+      expect(await note.evaluate((el) => !el.closest('a'))).toBe(true);
+      await expectNoHScroll(page);
+      if (width === 1280) {
+        expect((await new AxeBuilder({ page }).include('[data-testid="civ-inline-note"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+        await page.screenshot({ path: testInfo.outputPath(`bengalis-${theme}-${width}.png`), fullPage: true });
+      }
+      await openDetail(page, '/civ/Persians', /波斯/, width);
+      const persianNote = page.locator('#bonuses li[data-bonus="1"] [data-testid="civ-inline-note"]');
+      await expect(persianNote).toBeVisible();
+      await expectNowrap(persianNote, new RegExp(`2400${RANGE}4800\\s*血`));
+      await expectNoHScroll(page);
+      if (width === 1280) {
+        expect((await new AxeBuilder({ page }).include('[data-testid="civ-inline-note"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+
+    test(`Issue 584 unit ${theme} @${width} 单位槽位与战车无粮提示可读`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
@@ -513,47 +404,18 @@ for (const theme of ['light', 'dark']) {
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await openDetail(page, '/unit/2705', /扈从部队/, width);
       await expect(slot(page).getByTestId('insight-item')).toHaveCount(2);
-      await expect(slot(page)).not.toContainText('驻扎');
       await expectNowrap(slot(page), /80\s*木/);
       await expectNowrap(slot(page), /35\s*金/);
       await expectNoHScroll(page);
-      if (width === 1280) await page.screenshot({ path: testInfo.outputPath(`hearth-${theme}.png`), fullPage: true });
-      for (const [id, name] of [
-        [1759, /^战车/],
-        [1761, /精锐战车/],
-      ] as const) {
-        await openDetail(page, `/unit/${id}`, name, width);
-        const cost = await expectRathaTrainingCost(page);
-        const note = cost.getByText(RATHA_TRAINING_NOTE, { exact: true });
-        await expect(note).toBeVisible();
-        expect(await note.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
-        await expectNoHScroll(page);
-        if (width === 1280) {
-          if (id === 1759) await page.screenshot({ path: testInfo.outputPath(`ratha-empty-${theme}.png`), fullPage: true });
-          expect((await new AxeBuilder({ page }).include('section[aria-label="造价与生产"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
-        }
-        await page.screenshot({ path: testInfo.outputPath(`ratha-training-${id}-${theme}-${width}.png`), fullPage: true });
-      }
-      await openDetail(page, '/civ/Bengalis', /孟加拉/, width);
-      const region = await expectFixedSlot(page);
-      await expect(region.getByTestId('insight-item')).toHaveCount(2);
-      await expect(region).toContainText('战车造价无粮');
-      await expect(region).not.toContainText('第一个');
-      await expectNowrap(region, /60\s*木/);
-      await expectNowrap(region, /60\s*金/);
-      expect(await civNeighbors(page)).toEqual({
-        afterFormations: true,
-        beforeTools: true,
-        outsideBonusList: true,
-        outsideOpening: true,
-        outsideFootnote: true,
-      });
+
+      await openDetail(page, '/unit/1759', /^战车/, width);
+      const cost = await expectRathaTrainingCost(page);
+      await expect(cost.getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
       await expectNoHScroll(page);
       if (width === 1280) {
-        expect((await new AxeBuilder({ page }).include('[data-testid="insight-slot"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+        expect((await new AxeBuilder({ page }).include('section[aria-label="造价与生产"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
       }
       expect(errors).toEqual([]);
-      await page.screenshot({ path: testInfo.outputPath(`bengalis-${theme}-${width}.png`), fullPage: true });
     });
   }
 }

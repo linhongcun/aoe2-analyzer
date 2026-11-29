@@ -17,47 +17,48 @@ async function open(page: Page, path: string, width: number, theme: 'dark' | 'li
   return errors;
 }
 
-test('越南详情有揭示说明，其他页和 #757 文明不挂', async ({ page }) => {
-  const errors = await open(page, '/civ/Franks', 1280, 'dark');
-  await expect(page.locator('#detail h1')).toContainText('法兰克');
+test('越南揭示边界已迁至游牧地图页，文明页与其他地图不挂', async ({ page }) => {
+  const errors = await open(page, '/civ/Vietnamese', 1280, 'dark');
+  await expect(page.locator('#detail h1')).toContainText('越南');
   await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await page.goto('./#/civ/Muisca');
-  await expect(page.locator('#detail h1')).toContainText('穆伊斯卡');
+  for (const hash of [
+    '/civ/Franks',
+    '/civ/Muisca',
+    '/civ/Ethiopians',
+    '/civ/Varangians',
+    '/',
+    '/bonuses',
+    '/builds',
+    '/civ/Vietnamese/bonus/0',
+    '/civ/Vietnamese/bonus/team',
+  ]) {
+    await page.goto(`./#${hash}`);
+    await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
+  }
+  await page.goto('./#/maps?map=arena&civ=Muisca');
+  await expect(page.getByTestId('arena-castle-gold')).toBeVisible();
   await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await expect(page.getByTestId('arena-castle-gold')).toHaveCount(1);
-  await page.goto('./#/civ/Ethiopians');
-  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await expect(page.getByTestId('arena-castle-gold')).toHaveCount(1);
-  await page.goto('./#/civ/Varangians');
-  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await expect(page.getByTestId('arena-castle-gold')).toHaveCount(1);
-  await page.goto('./#/');
-  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await page.goto('./#/bonuses');
-  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await page.goto('./#/builds');
-  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await page.goto('./#/civ/Vietnamese/bonus/0');
-  await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
-  await page.goto('./#/civ/Vietnamese/bonus/team');
+  await page.goto('./#/maps?map=arena&civ=Vietnamese');
+  await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
   expect(errors).toEqual([]);
   await noOverflow(page);
 });
 
 for (const width of widths) {
-  test(`#758 越南揭示边界 ${width} 深色`, async ({ page }, info) => {
-    const errors = await open(page, '/civ/Vietnamese', width, 'dark');
-    await expect(page.locator('#detail h1')).toContainText('越南');
+  test(`Issue 758 越南游牧揭示边界 ${width} 深色`, async ({ page }, info) => {
+    const errors = await open(page, '/maps?map=nomad&civ=Vietnamese', width, 'dark');
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'nomad');
     const card = page.getByTestId('nomad-reveal');
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('data-civ', 'Vietnamese');
     await expect(card).toHaveAttribute('data-bonus-index', '0');
+    await expect(card.locator('h5')).toHaveCount(1);
+    await expect(card.locator('h2')).toHaveCount(0);
+    await expect(page.locator('.map-guide article')).toHaveCount(1);
+    await expect(page.locator('#map-details summary')).toHaveCount(1);
     await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
-    const bonus = await page.getByTestId('civ-bonuses').boundingBox();
-    const box = await card.boundingBox();
-    expect(box!.y).toBeGreaterThan(bonus!.y);
-    await expect(card).toContainText('游牧定位与揭示边界');
+    await expect(card).toContainText('游牧定位与揭示边界 · 越南');
     await expect(card).toContainText('游戏开始时就能显示敌方城镇中心位置');
     await expect(card).toContainText('Enemy Town Centers are revealed at the start of the game');
     await expect(card).toContainText('文明加成');
@@ -110,20 +111,19 @@ for (const width of widths) {
     expect((await new AxeBuilder({ page }).include('[data-testid="nomad-reveal"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
     expect(errors).toEqual([]);
     await noOverflow(page);
-    await page.addStyleTag({ content: '.skip-link, header.topbar { display: none !important; }' });
     await card.scrollIntoViewIfNeeded();
-    await card.screenshot({ path: `/opt/cursor/artifacts/nomad-reveal-758/Vietnamese-${width}-dark.png` });
     await page.screenshot({ path: info.outputPath(`nomad-Vietnamese-${width}-dark.png`), fullPage: true });
   });
 }
 
-test('#758 越南揭示边界浅色 1280 仍可读', async ({ page }) => {
-  const errors = await open(page, '/civ/Vietnamese', 1280, 'light');
+test('Issue 758 越南游牧揭示边界浅色 1280 仍可读', async ({ page }) => {
+  const errors = await open(page, '/maps?map=nomad&civ=Vietnamese', 1280, 'light');
   const card = page.getByTestId('nomad-reveal');
   await expect(card).toBeVisible();
   await expect(card).toContainText('敌方初始城镇中心位置');
   await expect(card).toContainText('当前版本待确认，本站未实测');
   expect(await wrappedNums(page, '[data-testid="nomad-reveal"]')).toEqual([]);
+  expect((await new AxeBuilder({ page }).include('[data-testid="nomad-reveal"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
   expect(errors).toEqual([]);
   await noOverflow(page);
 });

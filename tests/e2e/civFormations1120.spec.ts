@@ -208,14 +208,15 @@ for (const width of [360, 390]) {
     await expect(page.locator('#more h2')).toHaveText('工具');
     await expect(page.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/builds?civ=Malay');
     await page.goto('./#/civ/Vietnamese');
-    await expect(chapters.locator('a')).toHaveText(['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '打法解读', '工具']);
-    const eightChapterLayout = await chapterGeometry(chapters);
-    expect(eightChapterLayout.count).toBe(8);
-    expect(eightChapterLayout.rows).toBe(1);
-    expect(eightChapterLayout.scrollWidth).toBeGreaterThan(eightChapterLayout.width);
+    await expect(chapters.locator('a')).toHaveText(['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '工具']);
+    await expect(page.locator('#insights')).toHaveCount(0);
+    const sevenChapterLayout = await chapterGeometry(chapters);
+    expect(sevenChapterLayout.count).toBe(7);
+    expect(sevenChapterLayout.rows).toBe(1);
+    expect(sevenChapterLayout.scrollWidth).toBeGreaterThan(sevenChapterLayout.width);
     await expect
       .poll(() => page.locator('.civ-read').evaluate((element) => Number.parseFloat(getComputedStyle(element).getPropertyValue('--civ-chapter-bar-height'))))
-      .toBeCloseTo(eightChapterLayout.height, 1);
+      .toBeCloseTo(sevenChapterLayout.height, 1);
     await chapters.getByRole('link', { name: '推荐阵容' }).click();
     await expect(chapters.getByRole('link', { name: '推荐阵容' })).toHaveAttribute('aria-current', 'location');
     await onScreenBelowNav(page.locator('#formations h2'));

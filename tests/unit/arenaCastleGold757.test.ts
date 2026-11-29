@@ -4,7 +4,7 @@ import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import { civByEn } from '../../src/data';
 import eco from '../../src/data/raw/eco';
-import { ArenaCastleGoldView } from '../../src/features/civs/components/ArenaCastleGold';
+import { ArenaCastleGoldView } from '../../src/features/maps/components/ArenaCastleGold';
 import {
   ARENA_CASTLE_GOLD_CHECKED,
   OFFICIAL_AGE_HREF,
@@ -15,11 +15,11 @@ import {
   type ArenaCastleCiv,
   type ArenaCastleGold,
   type ArenaEco,
-} from '../../src/features/civs/arenaCastleGold';
+} from '../../src/features/maps/arenaCastleGold';
 
 const live = eco as unknown as ArenaEco;
 const markup = (card: ArenaCastleGold) =>
-  renderToStaticMarkup(createElement(StaticRouter, { location: `/civ/${card.civ}` }, createElement(ArenaCastleGoldView, { card })));
+  renderToStaticMarkup(createElement(StaticRouter, { location: `/maps?map=arena&civ=${card.civ}` }, createElement(ArenaCastleGoldView, { card })));
 const visible = (html: string) => html.replace(/<[^>]*>/g, '');
 const line = (card: ArenaCastleGold, id: string) => {
   const found = card.lines.find((item) => item.id === id);
@@ -140,10 +140,14 @@ describe('#757 竞技场不挖金的黄金收支', () => {
     expect(arenaCastleGold('Varangians', changed)).toBeNull();
   });
 
-  it('说明渲染在文明页用的同一张卡上，并链到城堡与织布', () => {
+  it('说明渲染在地图页专属机制卡上，降级为 h5 且不含 article/summary，并链到城堡与织布', () => {
     for (const civ of ['Muisca', 'Ethiopians', 'Varangians'] as ArenaCastleCiv[]) {
       const html = markup(arenaCastleGold(civ, live)!);
       expect(html).toContain('data-civ="' + civ + '"');
+      expect(html).toContain('<h5');
+      expect(html).not.toContain('<h2');
+      expect(html).not.toContain('<article');
+      expect(html).not.toContain('<summary');
       expect(html).toContain('href="/tech/102"');
       expect(html).toContain('href="/tech/22"');
       expect(html).toContain(OFFICIAL_AGE_HREF);

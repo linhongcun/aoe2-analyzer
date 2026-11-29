@@ -9,7 +9,7 @@ const FEATURE_FILES = [
   'src/features/builds/listMeta.ts',
   'src/features/builds/shareCard.ts',
   'src/features/buildings/repairCost.ts',
-  'src/features/civs/arenaCastleGold.ts',
+  'src/features/maps/arenaCastleGold.ts',
 ] as const;
 
 const walk = (directory: string): string[] =>

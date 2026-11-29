@@ -1,7 +1,10 @@
+/** Issue 758 / 1649：游牧越南开局定位与揭示边界专属机制卡片（地图页按需渲染，标题降级为 h5） */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { nomadReveal, type NomadReveal as NomadRevealCard, type NomadRevealLine } from '../nomadReveal';
+import { civByEn } from '../../../data';
+import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import type { NomadReveal as NomadRevealCard, NomadRevealLine } from '../nomadReveal';
 
 function Chunks({ line }: { line: NomadRevealLine }) {
   return line.parts.map((part, index) => {
@@ -22,28 +25,24 @@ function Chunks({ line }: { line: NomadRevealLine }) {
   });
 }
 
-/** 只挂在越南文明详情的概览。其他文明、加成详情和工具页不渲染。 */
-export function NomadReveal({ en }: { en: string }) {
-  const card = nomadReveal(en);
-  if (!card) return null;
-  return <NomadRevealView card={card} />;
-}
-
 export function NomadRevealView({ card }: { card: NomadRevealCard }) {
+  const civZh = civByEn(card.civ)?.zh ?? card.civ;
   return (
-    <section
-      className="detail-section civ-nomad-reveal"
-      aria-label={card.title}
-      data-testid="nomad-reveal"
-      data-civ={card.civ}
-      data-bonus-index={card.bonusIndex}
-    >
-      <h2>
-        <Icon name="map" className="ic" />
-        {card.title}
-      </h2>
-      <p>{card.summary}</p>
-      <dl className="detail-cost-grid">
+    <section className="mcm-detail-card" aria-label={card.title} data-testid="nomad-reveal" data-civ={card.civ} data-bonus-index={card.bonusIndex}>
+      <div className="mcm-detail-head">
+        <div className="mcm-detail-title">
+          <CivIcon c={{ en: card.civ }} alt="" />
+          <h5>
+            <Icon name="map" className="ic" />
+            <span>
+              {card.title} · {civZh}
+            </span>
+          </h5>
+        </div>
+        <span className="mcm-mech-badge">文明专属机制</span>
+      </div>
+      <p className="mcm-detail-summary">{card.summary}</p>
+      <dl className="mcm-cost-grid">
         {card.lines.map((line) => (
           <div key={line.id}>
             <dt>{line.label}</dt>
@@ -54,15 +53,15 @@ export function NomadRevealView({ card }: { card: NomadRevealCard }) {
         ))}
       </dl>
       {card.notes.map((note) => (
-        <p className="note" data-note={note.id} key={note.id}>
+        <p className="mcm-detail-note" data-note={note.id} key={note.id}>
           {note.text}
         </p>
       ))}
-      <div className="community-tool-row">
+      <div className="mcm-links-row">
         {card.links.map((link) =>
           link.external ? (
-            <a className="community-tool-entry" data-link={link.id} href={link.href} key={link.id} rel="noreferrer" target="_blank">
-              {link.label}
+            <a className="mcm-link-btn" data-link={link.id} href={link.href} key={link.id} rel="noreferrer" target="_blank">
+              <span>{link.label}</span>
               <Icon name="external-link" className="ic" />
             </a>
           ) : (
@@ -76,7 +75,7 @@ export function NomadRevealView({ card }: { card: NomadRevealCard }) {
 
 function InternalLink({ href, id, label }: { href: string; id: string; label: string }): ReactNode {
   return (
-    <Link className="community-tool-entry" data-link={id} to={href}>
+    <Link className="mcm-link-btn" data-link={id} to={href}>
       {label}
     </Link>
   );

@@ -10,9 +10,19 @@ import techs from '../../data/game/techs.json';
 import units from '../../data/game/units.json';
 import trees from '../../data/game/trees.json';
 import { civStatus } from '../../src/domain/civStatus';
-import { CIV_INSIGHTS, civInsights, insightText, UNIT_INSIGHTS, unitInsights } from '../../src/domain/insights';
+import {
+  CIV_INSIGHTS,
+  civBonusInsights,
+  civInsights,
+  civKitTechInsights,
+  civKitUnitInsights,
+  insightText,
+  UNIT_INSIGHTS,
+  unitInsights,
+} from '../../src/domain/insights';
 import { buildFamilies } from '../../src/domain/family';
 import type { Trees, Unit } from '../../src/domain/types';
+import { CivInlineNotes } from '../../src/features/civs/components/CivInlineNotes';
 import UnitDetail from '../../src/features/units/components/UnitDetail';
 import { InsightSlot } from '../../src/shared/ui/InsightSlot';
 
@@ -159,7 +169,7 @@ describe('#584 鲜为人知槽位', () => {
 
   it('撒克逊送石和印加减石不锁未核实换算', () => {
     const saxons = civInsights('Saxons').map(insightText).join('\n');
-    expect(saxons).toBe('磨坊、木营、采矿场建成得石，利于早塔/防塔爆。');
+    expect(saxons).toBe('资源点建成得石，利于早塔/防塔爆。');
     expect(saxons).not.toMatch(/箭塔|食物|\+50|\+35|≈/);
     const incas = civInsights('Incas').map(insightText).join('\n');
     expect(incas).toBe('开局 200 石可盖城镇中心 + 瞭望箭塔。');
@@ -195,7 +205,7 @@ describe('#584 鲜为人知槽位', () => {
     expect(techRows.find((tech) => tech.id === 50)?.desc).toContain('生命值 +10%');
 
     const lines = civInsights('Persians').map(insightText);
-    expect(lines).toEqual([`城镇中心生命值 +100%（2400${`\u2192`}4800，同砌体与城堡基础齐），可当前线伪城堡。`]);
+    expect(lines).toEqual([`城镇中心 2400${`\u2192`}4800 血（同砌体与城堡基础齐），可当前线伪城堡。`]);
     expect(lines.join('\n')).not.toMatch(/火力等于城堡|绝对反制|免黄金|免费弓/);
     expect(unitInsights(109)).toEqual([]);
   });
@@ -224,8 +234,7 @@ describe('#584 鲜为人知槽位', () => {
     expect(chuKoNu).toContain('<span class="nw"><span class="num">5</span><span> 箭</span></span>');
     expect(chuKoNu).toContain('<span class="nw"><span class="num">0</span><span> 近战</span></span>');
     const persians = renderToStaticMarkup(createElement(InsightSlot, { items: civInsights('Persians') }));
-    expect(persians).toContain('<span class="nw"><span class="num">+100</span><span>%</span></span>');
-    expect(persians).toContain(`<span class="nw"><span class="num">2400</span><span>${`\u2192`}</span><span class="num">4800</span></span>`);
+    expect(persians).toContain(`<span class="nw"><span class="num">2400</span><span>${`\u2192`}</span><span class="num">4800</span><span> 血</span></span>`);
     const empty = renderToStaticMarkup(createElement(InsightSlot, { items: [] }));
     expect(empty).toContain('data-state="empty"');
     expect(empty).toContain('data-testid="insight-empty">暂无</p>');
@@ -254,5 +263,29 @@ describe('#584 鲜为人知槽位', () => {
     expect(block.startsWith('.insight-slot {')).toBe(true);
     expect(block).toContain('border: 1px solid var(--color-border)');
     expect(block).not.toMatch(/#(?:[0-9a-fA-F]{3,8})\b|var\(--color-accent\)/);
+  });
+
+  it('Issue 1649 文明轻注按挂点查询并经 CivInlineNotes 渲染', () => {
+    expect(civBonusInsights('Incas', 1).map((item) => item.id)).toEqual(['incas-stone']);
+    expect(civBonusInsights('Incas', 0)).toEqual([]);
+    expect(civBonusInsights('Saxons', 0).map((item) => item.id)).toEqual(['saxons-stone']);
+    expect(civBonusInsights('Persians', 1).map((item) => item.id)).toEqual(['persians-tc-hp']);
+    expect(civKitUnitInsights('Bengalis', 1759).map((item) => item.id)).toEqual(['ratha-cost', 'ratha-foodless']);
+    expect(civKitUnitInsights('Bengalis', 1761)).toEqual([]);
+    expect(civKitTechInsights('Teutons', 11).map((item) => item.id)).toEqual(['teutons-crenellations']);
+    expect(civBonusInsights('Franks', 0)).toEqual([]);
+    expect(civBonusInsights('toString', 0)).toEqual([]);
+
+    expect(renderToStaticMarkup(createElement(CivInlineNotes, { items: [], variant: 'bonus' }))).toBe('');
+    const bonusHtml = renderToStaticMarkup(createElement(CivInlineNotes, { items: civBonusInsights('Persians', 1), variant: 'bonus' }));
+    expect(bonusHtml).toContain('data-testid="civ-inline-note"');
+    expect(bonusHtml).toContain('data-anchor-kind="bonus"');
+    expect(bonusHtml).toContain('data-insight-id="persians-tc-hp"');
+    expect(bonusHtml).toContain(`<span class="nw"><span class="num">2400</span><span>${`\u2192`}</span><span class="num">4800</span><span> 血</span></span>`);
+
+    const kitHtml = renderToStaticMarkup(createElement(CivInlineNotes, { items: civKitUnitInsights('Bengalis', 1759), variant: 'kit' }));
+    expect(kitHtml).toContain('data-anchor-kind="kit"');
+    expect(kitHtml).toContain('class="civ-inline-note is-kit"');
+    expect(kitHtml.match(/data-testid="civ-inline-note-item"/g)).toHaveLength(2);
   });
 });

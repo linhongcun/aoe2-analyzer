@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const RANGE = `→`;
+const RANGE = `\u2192`;
 
 async function openDetail(page: Page, hash: string, title: RegExp, width = 1280) {
   await page.setViewportSize({ width, height: 900 });
@@ -89,11 +89,13 @@ for (const { civ, name, route, chipName, facts } of [
   });
 }
 
-test('#1200 波斯：弩手补员说明直接可见，原栏只保留城镇中心生命值', async ({ page }) => {
+test('Issue 1200 / 1649 波斯：弩手补员说明直接可见，城镇中心血量精准内联至对应加成行', async ({ page }) => {
   await openDetail(page, '/civ/Persians', /波斯/);
-  await expect(slot(page).getByTestId('insight-item')).toHaveCount(1);
-  const texts = await slot(page).getByTestId('insight-item').allTextContents();
-  expect(texts).toEqual([`城镇中心生命值 +100%（2400${RANGE}4800，同砌体与城堡基础齐），可当前线伪城堡。`]);
+  await expect(page.locator('#insights')).toHaveCount(0);
+  await expect(slot(page)).toHaveCount(0);
+  const noteItems = page.locator('#bonuses li[data-bonus="1"] [data-testid="civ-inline-note-item"]');
+  await expect(noteItems).toHaveCount(1);
+  expect(await noteItems.allTextContents()).toEqual([`城镇中心 2400${RANGE}4800 血（同砌体与城堡基础齐），可当前线伪城堡。`]);
   const decision = page.locator('.formation-research .formation-training-price + .formation-decision');
   await expect(decision).toBeVisible();
   await expect(decision).toContainText('已完成波斯步弓手（卡曼达兰）研究');
@@ -104,16 +106,29 @@ test('#1200 波斯：弩手补员说明直接可见，原栏只保留城镇中�
   await expectNoHScroll(page);
 });
 
-test('#1200 孟加拉、撒克逊、印加和条顿留在原栏（全建档后孟加拉已具推荐阵容）', async ({ page }) => {
-  for (const { civ, name, facts } of [
-    { civ: 'Bengalis', name: /孟加拉/, facts: ['战车造价无粮（60 木 + 60 金）。', '无粮骑兵 UU（对照骑士线）。'] },
-    { civ: 'Saxons', name: /撒克逊/, facts: ['磨坊、木营、采矿场建成得石，利于早塔/防塔爆。'] },
-    { civ: 'Incas', name: /印加/, facts: ['开局 200 石可盖城镇中心 + 瞭望箭塔。'] },
-    { civ: 'Teutons', name: /条顿/, facts: ['开垛口：叠箭羽+锥子后城堡约 13，可压过手推炮 12。'] },
+test('Issue 1200 / 1649 孟加拉、撒克逊、印加和条顿精准内联至加成或套件挂点，无独立洞察章节', async ({ page }) => {
+  for (const { civ, name, selector, facts } of [
+    {
+      civ: 'Bengalis',
+      name: /孟加拉/,
+      selector: '#kit [data-testid="civ-unique-units"] [data-testid="civ-inline-note"]',
+      facts: ['战车造价无粮（60 木 + 60 金）。', '无粮骑兵 UU（对照骑士线）。'],
+    },
+    { civ: 'Saxons', name: /撒克逊/, selector: '#bonuses li[data-bonus="0"] [data-testid="civ-inline-note"]', facts: ['资源点建成得石，利于早塔/防塔爆。'] },
+    { civ: 'Incas', name: /印加/, selector: '#bonuses li[data-bonus="1"] [data-testid="civ-inline-note"]', facts: ['开局 200 石可盖城镇中心 + 瞭望箭塔。'] },
+    {
+      civ: 'Teutons',
+      name: /条顿/,
+      selector: '#kit [data-testid="civ-unique-techs"] [data-testid="civ-inline-note"]',
+      facts: ['叠箭羽+锥子后城堡约 13，可压过手推炮 12。'],
+    },
   ]) {
-    await openDetail(page, `/civ/${civ}#insights`, name, 390);
-    await expect(slot(page).getByRole('heading', { name: '鲜为人知' })).toBeVisible();
-    await expect(slot(page).getByTestId('insight-item')).toHaveText(facts);
+    await openDetail(page, `/civ/${civ}`, name, 390);
+    await expect(page.locator('#insights')).toHaveCount(0);
+    await expect(slot(page)).toHaveCount(0);
+    const note = page.locator(selector);
+    await expect(note).toBeVisible();
+    await expect(note.getByTestId('civ-inline-note-item')).toHaveText(facts);
     await expect(page.locator('#formations .formation-decision')).toHaveCount(0);
     if (civ === 'Bengalis') await expect(page.locator('#formations').getByRole('tab')).toHaveCount(2);
     await expectNoHScroll(page);

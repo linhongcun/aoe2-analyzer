@@ -9,7 +9,7 @@ const civs = [
   ['Varangians', '瓦兰吉人', '牧羊、狩猎', '至少还要产生 100 黄金', '至少还要产生 150 黄金'],
 ] as const;
 
-async function openCiv(page: Page, en: string, width: number, theme: 'dark' | 'light') {
+async function openHash(page: Page, hash: string, width: number, theme: 'dark' | 'light') {
   await page.setViewportSize({ width, height: 900 });
   await setTheme(page, theme);
   const errors: string[] = [];
@@ -17,23 +17,24 @@ async function openCiv(page: Page, en: string, width: number, theme: 'dark' | 'l
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.goto(`./#/civ/${en}`);
+  await page.goto(`./#${hash}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   return errors;
 }
 
-test('三个文明详情有黄金收支，其他页不挂', async ({ page }) => {
-  const errors = await openCiv(page, 'Franks', 1280, 'dark');
+test('竞技场 3 国黄金收支已迁至地图页，文明页与其他页不挂', async ({ page }) => {
+  const errors = await openHash(page, '/civ/Franks', 1280, 'dark');
   await expect(page.locator('#detail h1')).toContainText('法兰克');
   await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
-  await page.goto('./#/civ/Vietnamese');
-  await expect(page.locator('#detail h1')).toContainText('越南');
+  for (const hash of ['/civ/Muisca', '/civ/Ethiopians', '/civ/Varangians', '/civ/Vietnamese', '/bonuses', '/builds', '/civ/Muisca/bonus/0']) {
+    await page.goto(`./#${hash}`);
+    await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
+  }
+  await page.goto('./#/maps?map=arabia');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
   await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
-  await page.goto('./#/bonuses');
-  await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
-  await page.goto('./#/builds');
-  await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
-  await page.goto('./#/civ/Muisca/bonus/0');
+  await page.goto('./#/maps?map=nomad&civ=Muisca');
+  await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   await expect(page.getByTestId('arena-castle-gold')).toHaveCount(0);
   expect(errors).toEqual([]);
   await noOverflow(page);
@@ -41,16 +42,17 @@ test('三个文明详情有黄金收支，其他页不挂', async ({ page }) => 
 
 for (const width of widths) {
   for (const [en, zh, marker, plain, loom] of civs) {
-    test(`#757 ${zh} 黄金收支 ${width} 深色`, async ({ page }, info) => {
-      const errors = await openCiv(page, en, width, 'dark');
-      await expect(page.locator('#detail h1')).toContainText(zh);
+    test(`Issue 757 ${zh} 竞技场黄金收支 ${width} 深色`, async ({ page }, info) => {
+      const errors = await openHash(page, `/maps?map=arena&civ=${en}`, width, 'dark');
+      await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arena');
       const card = page.getByTestId('arena-castle-gold');
       await expect(card).toBeVisible();
       await expect(card).toHaveAttribute('data-civ', en);
-      const bonus = await page.getByTestId('civ-bonuses').boundingBox();
-      const box = await card.boundingBox();
-      expect(box!.y).toBeGreaterThan(bonus!.y);
-      await expect(card).toContainText('竞技场黄金收支');
+      await expect(card.locator('h5')).toHaveCount(1);
+      await expect(card.locator('h2')).toHaveCount(0);
+      await expect(page.locator('.map-guide article')).toHaveCount(1);
+      await expect(page.locator('#map-details summary')).toHaveCount(1);
+      await expect(card).toContainText(`竞技场黄金收支 · ${zh}`);
       await expect(card).toContainText('不是已实测的完整直城流程');
       await expect(card).toContainText('不等于没有黄金收入');
       await expect(card).toContainText('也不表示一定成功');
@@ -94,18 +96,18 @@ for (const width of widths) {
       expect(errors).toEqual([]);
       await noOverflow(page);
       await card.scrollIntoViewIfNeeded();
-      await card.screenshot({ path: `/opt/cursor/artifacts/arena-gold-757/${en}-${width}-dark.png` });
       await page.screenshot({ path: info.outputPath(`arena-${en}-${width}-dark.png`), fullPage: true });
     });
   }
 }
 
-test('#757 穆伊斯卡浅色 1280 仍可读', async ({ page }) => {
-  const errors = await openCiv(page, 'Muisca', 1280, 'light');
+test('Issue 757 穆伊斯卡浅色 1280 仍可读', async ({ page }) => {
+  const errors = await openHash(page, '/maps?map=arena&civ=Muisca', 1280, 'light');
   const card = page.getByTestId('arena-castle-gold');
   await expect(card).toBeVisible();
   await expect(card).toContainText('若开局黄金按模型为 100 黄金，先付织布 50 黄金，还差 50 黄金');
   expect(await wrappedNums(page, '[data-testid="arena-castle-gold"]')).toEqual([]);
+  expect((await new AxeBuilder({ page }).include('[data-testid="arena-castle-gold"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
   expect(errors).toEqual([]);
   await noOverflow(page);
 });
