@@ -43,7 +43,7 @@ test('所属版本下拉按文明首发筛选，不表示账号拥有', async ({
     await expect(page.getByRole('button', { name: `移除 DLC ${item.zh}`, exact: true })).toBeVisible();
     await expectCivs(page, releaseCivs(index));
   }
-  await page.getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(dlc).toHaveValue('');
   await expectCivs(
     page,

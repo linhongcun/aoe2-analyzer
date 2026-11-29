@@ -56,7 +56,7 @@ test('#206 搜索单位科技、单项移除和重置', async ({ page }) => {
   await expect(page.getByTestId('requirement-chip')).toHaveCount(1);
   await expectCivs(page, paladins);
   await expect(page.locator('#option-search')).toHaveValue('血统');
-  await page.getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.getByTestId('requirement-chip')).toHaveCount(0);
   await expect(page.locator('#option-search')).toHaveValue('');
   await expect(page.locator('#cnt')).toHaveText('56 / 56');

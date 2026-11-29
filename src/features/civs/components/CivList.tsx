@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civs, civByEn } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
 import { DLCS } from '../../../domain/dlc';
@@ -17,6 +17,8 @@ import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { ListHead } from '../../../shared/ui/layout';
 import { NumWrappedText } from '../../../shared/ui/widgets';
+import { GlobeLoadingCard } from './GlobeLoadingCard';
+import { readCivsMenuGlobeFreshKey } from '../logic/menuEntry';
 import {
   browseCivs,
   browseDetailPath,
@@ -39,21 +41,10 @@ const CivGlobeView = lazy(() => import('../globe/CivGlobeView'));
 
 const TYPE_OPTIONS = Object.keys(TYPE_ZH) as CivType[];
 
-function GlobeLoadingSkeleton({ onSwitchToList }: { onSwitchToList: () => void }) {
-  return (
-    <div className="civ-globe-skeleton" data-testid="globe-loading-skeleton" role="status" aria-live="polite">
-      <div className="civ-globe-skeleton-orb" aria-hidden="true" />
-      <strong className="civ-globe-skeleton-title">正在加载 3D 历史地球…</strong>
-      <p className="civ-globe-skeleton-desc">首次切换需加载三维视窗与卫星地貌，顶部筛选与视图切换可随时操作。</p>
-      <button type="button" className="civ-globe-skeleton-btn" onClick={onSwitchToList}>
-        切回列表视图
-      </button>
-    </div>
-  );
-}
-
 export default function CivList() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const core = useCore();
   const trees = useTrees();
   const read = readCivRequirements(params, EMPTY_CIV_FILTERS);
@@ -66,10 +57,12 @@ export default function CivList() {
   const [panel, setPanel] = useState<'filter' | 'detail' | null>(null);
   const [detailEn, setDetailEn] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const listViewRef = useRef<HTMLButtonElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const filterCloseRef = useRef<HTMLButtonElement>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
   const view = readBrowseView(params);
+  const freshEntryKey = readCivsMenuGlobeFreshKey(location.state, location.key, navigationType);
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selected = new Set(conditions.map((item) => item.token));
@@ -87,6 +80,7 @@ export default function CivList() {
     if (next === view) return;
     if (next === 'globe' && panel === 'detail') setPanel(null);
     setParams(writeBrowseView(params, next), { replace: true });
+    if (next === 'list') requestAnimationFrame(() => listViewRef.current?.focus({ preventScroll: true }));
   };
   const changeFilters = (partial: Partial<BrowseFilters>) => commit({ ...filters, ...partial }, conditions);
   const removeCondition = (index: number) =>
@@ -171,7 +165,7 @@ export default function CivList() {
         </p>
         <span className="civ-scope">{active ? '条件已生效' : '全部文明，未设置条件'}</span>
         <div className="civ-view-switch" role="group" aria-label="视图切换" data-testid="civ-view-switch">
-          <button type="button" className="civ-view-btn" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+          <button ref={listViewRef} type="button" className="civ-view-btn" aria-pressed={view === 'list'} onClick={() => setView('list')}>
             <Icon name="layout-grid" />
             列表
           </button>
@@ -194,7 +188,7 @@ export default function CivList() {
           </button>
           {active && (
             <button type="button" className="civ-reset" onClick={reset}>
-              重置全部
+              清空筛选
             </button>
           )}
         </div>
@@ -257,13 +251,13 @@ export default function CivList() {
       </div>
       {view === 'list' && result.blocked && (
         <p className="requirements-blocked" data-testid="requirements-blocked" role="alert">
-          组合含无效条件，暂不显示文明。请移除上方无效项目或重置全部后再查询。
+          组合含无效条件，暂不显示文明。请移除上方无效项目或清空筛选后再查询。
         </p>
       )}
       <div className="civ-layout">
         <section className="civ-results" aria-label={view === 'globe' ? '3D 历史地球视图' : '文明结果'}>
           {view === 'globe' ? (
-            <Suspense fallback={<GlobeLoadingSkeleton onSwitchToList={() => setView('list')} />}>
+            <Suspense fallback={<GlobeLoadingCard onSwitchToList={() => setView('list')} />}>
               <CivGlobeView
                 loading={result.loading}
                 blocked={result.blocked}
@@ -273,6 +267,7 @@ export default function CivList() {
                 conditions={conditions}
                 filterPanelOpen={panel === 'filter'}
                 resetNonce={resetNonce}
+                freshEntryKey={freshEntryKey}
                 onReset={reset}
                 onSwitchToList={() => setView('list')}
               />

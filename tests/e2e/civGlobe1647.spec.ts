@@ -216,7 +216,7 @@ test('筛选手推炮 25/56、延迟数据加载不闪 0/56、空态与无效 re
   await expect(page.locator('#cnt')).toHaveText(`0 / ${civs.length}`);
   await expect(page.getByTestId('globe-empty-overlay')).toBeVisible();
   await expect(page.getByTestId('globe-empty-overlay')).toContainText('没有符合当前条件的文明');
-  await page.getByTestId('globe-empty-overlay').getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByTestId('globe-empty-overlay').getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page).toHaveURL(/#\/civs\?view=globe$/);
   await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
 
@@ -224,7 +224,7 @@ test('筛选手推炮 25/56、延迟数据加载不闪 0/56、空态与无效 re
   await page.goto('./#/civs?view=globe&req=broken');
   await expect(page.getByTestId('requirements-blocked')).toHaveCount(1);
   await expect(page.getByTestId('requirements-blocked')).toContainText('链接中的筛选条件无效');
-  await page.getByTestId('requirements-blocked').getByRole('button', { name: '重置全部', exact: true }).click();
+  await page.getByTestId('requirements-blocked').getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page).toHaveURL(/#\/civs\?view=globe$/);
   await expect(page.getByTestId('requirements-blocked')).toHaveCount(0);
 });
@@ -365,11 +365,12 @@ test('无 WebGL 确定性降级（0 B three 请求）与 webglcontextlost 降级
     await noGlPage.goto(new URL('./#/civs?view=globe', baseURL).href);
     const fallback = noGlPage.getByTestId('globe-webgl-fallback');
     await expect(fallback).toBeVisible();
-    await expect(fallback).toContainText('当前浏览器暂不支持 3D 地球视图');
+    await expect(fallback).toContainText('暂时无法显示地球');
+    await expect(fallback).toContainText('可以切回列表继续浏览，已选条件会保留。');
     await expect(noGlPage).toHaveURL(/#\/civs\?view=globe$/);
     await expect(fallback.getByRole('button', { name: '重试加载' })).toBeVisible();
 
-    expect(noGlRequests.filter((url) => /\/img\/globe\//i.test(url))).toEqual([]);
+    expect(noGlRequests.filter((url) => /\/img\/globe\/|\/assets\/three[^/]*\.js/i.test(url))).toEqual([]);
     await fallback.getByRole('button', { name: '切回列表视图', exact: true }).click();
     await expect(noGlPage).toHaveURL(/#\/civs$/);
     await expect(noGlPage.locator('#grid .card')).toHaveCount(civs.length);

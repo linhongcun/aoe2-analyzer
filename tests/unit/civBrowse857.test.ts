@@ -4,6 +4,7 @@ import { DLCS } from '../../src/domain/dlc';
 import { parseRequirements } from '../../src/domain/civRequirements';
 import { civStatus } from '../../src/domain/simulator';
 import { filterCivs } from '../../src/features/civs/logic/filter';
+import { readCivsMenuGlobeFreshKey } from '../../src/features/civs/logic/menuEntry';
 import {
   browseCivs,
   browseDetailPath,
@@ -114,12 +115,14 @@ describe('文明详情的列表筛选来源', () => {
   it('地球视图参数读写仅放行精确单值 view=globe，其余静默回退列表', () => {
     expect(readBrowseView(new URLSearchParams(''))).toBe('list');
     expect(readBrowseView(new URLSearchParams('view=globe'))).toBe('globe');
-    expect(readBrowseView(new URLSearchParams('view=list'))).toBe('list');
-    expect(readBrowseView(new URLSearchParams('view=invalid'))).toBe('list');
-    expect(readBrowseView(new URLSearchParams('view=globe&view=globe'))).toBe('list');
+    for (const query of ['view=list', 'view=invalid', 'view=Globe', 'view=%E4%B8%8D', 'view=', 'view=globe&view=list', 'view=globe&view=globe']) {
+      expect(readBrowseView(new URLSearchParams(query)), query).toBe('list');
+    }
 
     expect(writeBrowseView(new URLSearchParams('ty=cav'), 'globe').toString()).toBe('ty=cav&view=globe');
-    expect(writeBrowseView(new URLSearchParams('ty=cav&view=globe'), 'list').toString()).toBe('ty=cav');
+    expect(writeBrowseView(new URLSearchParams('ty=cav&view=globe&view=list'), 'globe').toString()).toBe('ty=cav&view=globe');
+    expect(writeBrowseView(new URLSearchParams('ty=cav&view=globe&req=u%3A38'), 'list').toString()).toBe('ty=cav&req=u%3A38');
+    expect(writeBrowseView(new URLSearchParams('q=x&ty=cav&dlc=1&req=u%3A38&view=globe'), 'list').toString()).toBe('q=x&ty=cav&dlc=1&req=u%3A38');
     expect(writeBrowseQuery(new URLSearchParams('view=globe&q=法兰克'), empty, []).toString()).toBe('view=globe');
   });
 
@@ -149,6 +152,23 @@ describe('文明详情的列表筛选来源', () => {
       'view=globe&unknown=1',
     ]) {
       expect(readBrowseReturn(new URLSearchParams({ civList: bad }), ctx, false), bad).toEqual({ kind: 'invalid' });
+    }
+  });
+});
+
+describe('#1704 文明菜单一次性地球入口状态', () => {
+  it('仅 PUSH 与同 URL REPLACE 的菜单 state 产生 fresh key，POP 与无 state 不触发', () => {
+    for (const type of ['PUSH', 'REPLACE']) {
+      expect(readCivsMenuGlobeFreshKey({ civsMenuGlobeEntry: true }, `key-${type}`, type)).toBe(`key-${type}`);
+    }
+    for (const [state, type] of [
+      [{ civsMenuGlobeEntry: true }, 'POP'],
+      [{ civsMenuGlobeEntry: false }, 'PUSH'],
+      [{}, 'REPLACE'],
+      [null, 'REPLACE'],
+      ['civsMenuGlobeEntry', 'PUSH'],
+    ] as const) {
+      expect(readCivsMenuGlobeFreshKey(state, 'stable-key', type)).toBeUndefined();
     }
   });
 });

@@ -3,6 +3,7 @@ import { civByEn, civs } from '../../../data';
 import type { RequirementCondition } from '../../../domain/civRequirements';
 import type { Civ } from '../../../domain/types';
 import { img } from '../../../shared/ui/art';
+import { GlobeLoadingCard } from '../components/GlobeLoadingCard';
 import type { BrowseFilters } from '../logic/browse';
 import { buildGlobeCivItems, CIV_GEOGRAPHY, DEFAULT_GLOBE_POSE, GLOBE_REGIONS } from './geoData';
 import { GlobeMarkersLayer, GlobeOverlays } from './GlobeOverlays';
@@ -21,6 +22,7 @@ interface CivGlobeViewProps {
   conditions: readonly RequirementCondition[];
   filterPanelOpen: boolean;
   resetNonce: number;
+  freshEntryKey?: string;
   onReset: () => void;
   onSwitchToList: () => void;
 }
@@ -53,10 +55,13 @@ export default function CivGlobeView({
   conditions,
   filterPanelOpen,
   resetNonce,
+  freshEntryKey,
   onReset,
   onSwitchToList,
 }: CivGlobeViewProps) {
-  const [webglFailed, setWebglFailed] = useState<boolean>(() => !detectWebGLSupport());
+  const initialWebglSupported = useMemo(() => detectWebGLSupport(), []);
+  const [webglFailed, setWebglFailed] = useState<boolean>(() => !initialWebglSupported);
+  const [sceneBooting, setSceneBooting] = useState<boolean>(() => initialWebglSupported);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => readInitialReducedMotion());
   const [autoRotate, setAutoRotate] = useState<boolean>(() => !readInitialReducedMotion());
   const [retryNonce, setRetryNonce] = useState(0);
@@ -196,13 +201,19 @@ export default function CivGlobeView({
           }
         },
         onContextLost() {
-          if (!cancelled) setWebglFailed(true);
+          if (cancelled) return;
+          setSceneBooting(false);
+          setWebglFailed(true);
         },
         onReady() {
-          if (!cancelled) setSceneReadyNonce((value) => value + 1);
+          if (cancelled) return;
+          setSceneBooting(false);
+          setSceneReadyNonce((value) => value + 1);
         },
         onError() {
-          if (!cancelled) setWebglFailed(true);
+          if (cancelled) return;
+          setSceneBooting(false);
+          setWebglFailed(true);
         },
       },
     })
@@ -230,7 +241,9 @@ export default function CivGlobeView({
         }
       })
       .catch(() => {
-        if (!cancelled) setWebglFailed(true);
+        if (cancelled) return;
+        setSceneBooting(false);
+        setWebglFailed(true);
       });
 
     return () => {
@@ -297,7 +310,7 @@ export default function CivGlobeView({
     if (visibleSelectedEn) cardCloseRef.current?.focus({ preventScroll: true });
   }, [visibleSelectedEn]);
 
-  const queueOrFly = (pose: CameraPose, regionId: string | null) => {
+  const queueOrFly = useCallback((pose: CameraPose, regionId: string | null) => {
     const handle = sceneRef.current;
     if (handle) {
       handle.setAutoRotate(autoRotateRef.current);
@@ -306,7 +319,7 @@ export default function CivGlobeView({
       pendingFlyRef.current = { pose, regionId };
       pendingZoomDeltaRef.current = 0;
     }
-  };
+  }, []);
 
   const selectCivPin = (en: string) => {
     const geo = CIV_GEOGRAPHY.civs[en];
@@ -338,7 +351,7 @@ export default function CivGlobeView({
     queueOrFly(region.camera, region.id);
   };
 
-  const handleResetView = () => {
+  const handleResetView = useCallback(() => {
     setHovered(null);
     setSelected(null);
     lastRegionRef.current = null;
@@ -347,7 +360,14 @@ export default function CivGlobeView({
     autoRotateRef.current = nextRotate;
     setAutoRotate(nextRotate);
     queueOrFly(DEFAULT_GLOBE_POSE, null);
-  };
+  }, [queueOrFly, reducedMotion]);
+
+  const consumedFreshEntryKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!freshEntryKey || consumedFreshEntryKeyRef.current === freshEntryKey) return;
+    consumedFreshEntryKeyRef.current = freshEntryKey;
+    handleResetView();
+  }, [freshEntryKey, handleResetView]);
 
   const handleToggleRotate = () => {
     const next = reducedMotion ? false : !autoRotate;
@@ -370,10 +390,12 @@ export default function CivGlobeView({
 
   const handleRetryWebGL = () => {
     if (!detectWebGLSupport()) {
+      setSceneBooting(false);
       setWebglFailed(true);
       return;
     }
     lastSigRef.current = '';
+    setSceneBooting(true);
     setWebglFailed(false);
     setRetryNonce((value) => value + 1);
   };
@@ -413,6 +435,12 @@ export default function CivGlobeView({
       tabIndex={-1}
     >
       <div ref={canvasHostRef} className="civ-globe-canvas-host" />
+
+      {sceneBooting && !webglFailed && (
+        <div className="civ-globe-boot-layer">
+          <GlobeLoadingCard embedded onSwitchToList={onSwitchToList} />
+        </div>
+      )}
 
       {!modalBlockingPins && (
         <GlobeMarkersLayer

@@ -619,6 +619,29 @@
   color: var(--globe-on-accent);
 }
 
+#list .civ-globe-boot-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+#list .civ-globe-boot-layer .civ-globe-skeleton {
+  width: min(420px, 100%);
+  min-height: 0;
+  padding: var(--space-5);
+  pointer-events: auto;
+}
+
+#list .civ-globe-boot-layer .civ-globe-skeleton-orb {
+  width: 72px;
+  height: 72px;
+}
+
 #list .civ-globe-loading-bar {
   position: absolute;
   top: 50%;

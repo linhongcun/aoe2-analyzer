@@ -115,6 +115,10 @@ export interface PageDef {
   redirectTo?: string;
   /** /tree/:civ 转到该文明详情的科技树章节 */
   redirectCivTree?: boolean;
+  /** 仅主导航可见入口使用的目的地；缺省仍用 path。不得影响路由、首页、搜索或元数据。 */
+  navTo?: string;
+  /** 主导航一次性条目状态；不得进入 URL。 */
+  navState?: Readonly<Record<string, unknown>>;
   /** 分享用的 og:url 不带查询（复盘、团战计划） */
   omitShareSearch?: boolean;
   /** 旧地址跳到新分区时保留原查询，不把指南参数并进别的页面。 */
@@ -176,6 +180,8 @@ export const PAGES: readonly PageDef[] = [
     icon: 'shield',
     desc: '56 个文明的定位、加成、特色单位与科技',
     match: /^\/(civs|civ\/.*)$/,
+    navTo: '/civs?view=globe',
+    navState: { civsMenuGlobeEntry: true },
     component: 'CivList',
     metaTitle: '文明百科',
     metaDescription: '查看全部文明的加成、特色科技、单位与开局建议。',

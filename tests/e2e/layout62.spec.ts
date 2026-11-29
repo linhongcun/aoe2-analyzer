@@ -139,7 +139,7 @@ for (const width of WIDTHS)
       await expect(civRoot.locator('#cnt')).toHaveText(`${CIVS.length} / ${CIVS.length}`);
       await page.evaluate((hash) => (location.hash = hash), kept);
       await expect(civRoot.locator('#cnt')).toHaveText(`${filteredCivs.length} / ${CIVS.length}`);
-      await civRoot.getByRole('button', { name: '重置全部', exact: true }).click();
+      await civRoot.getByRole('button', { name: '清空筛选', exact: true }).click();
       await expect(civRoot.locator('#ty')).toHaveValue('');
       await expect(civRoot.locator('#dlc')).toHaveValue('');
       await expect(civRoot.locator('#cnt')).toHaveText(`${CIVS.length} / ${CIVS.length}`);
@@ -147,7 +147,7 @@ for (const width of WIDTHS)
       await civRoot.locator('#dlc').selectOption(String(LARGE_DLC));
       await page.reload();
       await expect(civRoot.locator('#cnt')).toHaveText(`${DLC_CIVS.length} / ${CIVS.length}`);
-      await civRoot.getByRole('button', { name: '重置全部', exact: true }).click();
+      await civRoot.getByRole('button', { name: '清空筛选', exact: true }).click();
 
       await ready(page, 'techs', '#tgrid .tech-row');
       const techRoot = page.locator('#techs');

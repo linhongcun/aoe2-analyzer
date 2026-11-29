@@ -12,6 +12,8 @@ describe('页面登记表 #283', () => {
     const routes = readFileSync('src/app/routes.tsx', 'utf8');
     const paths = PAGES.map((page) => page.path);
     expect(new Set(paths).size).toBe(paths.length);
+    expect(paths.every((path) => !path.includes('?'))).toBe(true);
+    expect(PAGES.find((page) => page.key === 'civs')).toMatchObject({ path: '/civs', navTo: '/civs?view=globe' });
     expect(routes).toContain('PAGE_REGISTRY.map');
     expect(routes).toContain('path="*"');
     expect(routes).not.toMatch(/path="\/[a-z]/);
