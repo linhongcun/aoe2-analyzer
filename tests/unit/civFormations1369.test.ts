@@ -25,8 +25,9 @@ const DOC_SHA = '415863b2a3e94078129554c09378c9a9fba04b57';
 const SUPERSEDED_BY_LATER = new Map<string, string>([
   ['Koreans', 'bc3c0bc5e50f7e3e7f92ab159d8b8e965f0023b8'],
   ['Spanish', '798133a5f20ee5b2b7261895bca3c505495415a6'],
-  ['Hindustanis', '54f7f61d762a5ec6bf665431c28f549df43681f9'],
+  ['Hindustanis', 'e412963b899215f267ae77b2900585419db658c2'],
   ['Turks', '54f7f61d762a5ec6bf665431c28f549df43681f9'],
+  ['Mapuche', 'e412963b899215f267ae77b2900585419db658c2'],
   ['Muisca', '798133a5f20ee5b2b7261895bca3c505495415a6'],
   ['Tupi', '798133a5f20ee5b2b7261895bca3c505495415a6'],
 ]);
@@ -38,12 +39,14 @@ const ADDED_BY_1386 = new Set<string>([
   'Muisca/muisca-arbalester-skirmisher',
 ]);
 const REVISED_BY_LATER = new Map<string, string>([
-  ['Hindustanis/hindustani-handcannon-hussar', '2026-11-25'],
+  ['Hindustanis/hindustani-handcannon-hussar', '2026-11-29'],
   ['Turks/turks-hussar-handcannon', '2026-11-25'],
   ['Turks/turks-existing-line-choice', '2026-11-25'],
   ['Spanish/conquistador-hussar', '2026-11-26'],
   ['Spanish/paladin-skirmisher', '2026-11-26'],
   ['Spanish/handcannon-halberdier', '2026-11-26'],
+  ['Mapuche/mapuche-kona-bolas', '2026-11-29'],
+  ['Mapuche/mapuche-kona-slinger', '2026-11-29'],
   ['Muisca/muisca-temple-guard-slinger', '2026-11-26'],
   ['Tupi/tupi-champi-slinger', '2026-11-26'],
   ['Tupi/tupi-blackwood-halberdier', '2026-11-26'],

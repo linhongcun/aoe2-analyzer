@@ -355,8 +355,10 @@ describe('#1139 文明路线契约与投影', () => {
     const fireLancer = route('Chinese', 'china-fire-lancer-tower');
     const fireLancerAdjustments = fireLancer.adjustments ?? [];
     const mainText = `${main.reason} ${main.limitation}`;
-    expect(main.evidence.sourceLines).toEqual([199, 201, 203, 205, 206, 207, 208, 209, 213]);
-    expect(main.evidence.recordedVersion).toBe('原讨论的完整站点版本与构建未记录，不将后续版本补作原观察；二档六国升级复核：v0.99.46 · DE 188329 · c8c4c79');
+    expect(main.evidence.sourceLines).toEqual([224, 226, 228, 230, 231, 232, 233, 234, 238]);
+    expect(main.evidence.recordedVersion).toBe(
+      '原讨论的完整站点版本与构建未记录，不将后续版本补作原观察；二档六国升级复核：v0.99.46 · DE 188329 · c8c4c79；六国同源刷新复核：v0.102.2 · DE 188329',
+    );
     expect(main.evidence.scope).toContain('原讨论的完整站点版本和构建未记录');
     expect(main.evidence.scope).not.toContain('来源行');
     expect(main.reason).toContain('经常使用精锐诸葛弩＋轻骑兵＋少量巨型投石机');
@@ -381,7 +383,7 @@ describe('#1139 文明路线契约与投影', () => {
     const hauberkCaveat = sicilian.scenarios?.find(({ id }) => id === 'hauberk-cavalier')?.caveats?.[0]?.text ?? '';
     expect(hauberkCaveat).toContain('700 食物、600 黄金');
     expect(hauberkCaveat).toContain('22 名锁子甲重装骑士');
-    expect(hauberkCaveat).toContain('敌剩 16/50');
+    expect(hauberkCaveat).toContain('敌剩 2/50');
     expect(hauberkCaveat).toContain('敌剩 4/22');
     const hmcCaveat = sicilian.scenarios?.find(({ id }) => id === 'vs-slow-infantry')?.caveats?.[0]?.text ?? '';
     expect(hmcCaveat).toContain('敌剩 33/42');
@@ -501,7 +503,7 @@ describe('#1139 文明路线契约与投影', () => {
       expect(view).not.toHaveProperty('route');
       expect(view).not.toHaveProperty('required');
       expect(view.pendingText).toContain('待核实');
-      expect(view.source?.content).toContain('54f7f61d762a5ec6bf665431c28f549df43681f9');
+      expect(view.source?.content).toContain('e412963b899215f267ae77b2900585419db658c2');
     }
   });
 

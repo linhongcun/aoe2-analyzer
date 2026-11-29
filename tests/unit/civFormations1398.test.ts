@@ -351,9 +351,9 @@ describe('#1398 图皮成对黑檀木与立陶宛 0/2/4 圣物同步收口回归
     // 确认 #1385 与 #1386 既有固定指针未受波及
     expect(byCiv('Aztecs').source.content).toContain('/blob/bc3c0bc5e50f7e3e7f92ab159d8b8e965f0023b8/role/game-strategy.md#L');
     expect(byCiv('Mayans').source.content).toContain('/blob/bc3c0bc5e50f7e3e7f92ab159d8b8e965f0023b8/role/game-strategy.md#L');
-    expect(byCiv('Mapuche').source.content).toContain('/blob/415863b2a3e94078129554c09378c9a9fba04b57/role/game-strategy.md#L');
+    expect(byCiv('Mapuche').source.content).toContain('/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L');
     expect(byCiv('Spanish').source.content).toContain('/blob/798133a5f20ee5b2b7261895bca3c505495415a6/role/game-strategy.md#L');
-    expect(byCiv('Malians').source.content).toContain('/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L');
+    expect(byCiv('Malians').source.content).toContain('/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L');
 
     // 去重计数不变量
     const core = await loadCore();

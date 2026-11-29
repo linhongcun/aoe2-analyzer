@@ -7,9 +7,9 @@ import { projectFormation } from '../../src/domain/civFormations';
 import { techAvailable } from '../../src/domain/unitAvailability';
 import { assertDefinedProperties } from './civFormationsTestUtils';
 
-const MALIAN_SOURCE_URL = 'https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L438-L486';
+const MALIAN_SOURCE_URL = 'https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L467-L515';
 const LITHUANIAN_SOURCE_URL = 'https://github.com/linhongcun/aoe2-analyzer/blob/372fbdd43c4902b9d03ef1dc69dcf203cb2f8e6e/role/game-strategy.md#L964-L1011';
-const MALIAN_SOURCE_LINES = [438, 442, 446, 447, 448, 449, 451, 453, 463, 464, 470, 471, 472, 473, 479, 480, 481, 482, 484, 486];
+const MALIAN_SOURCE_LINES = [467, 471, 475, 476, 477, 478, 480, 482, 492, 493, 499, 500, 501, 502, 508, 509, 510, 511, 513, 515];
 const LITHUANIAN_SOURCE_LINES = [964, 968, 972, 973, 974, 975, 977, 979, 983, 989, 990, 991, 992, 998, 999, 1000, 1002, 1004, 1005, 1006, 1007, 1009, 1011];
 
 const byCiv = (civ: string) => civFormationContent.find((entry) => entry.civ === civ)!;

@@ -10,7 +10,7 @@ import { formationProblems } from '../../scripts/check-civ-formations.mjs';
 import { assertDefinedProperties } from './civFormationsTestUtils';
 
 const urls = {
-  'hindustani-handcannon-hussar': 'https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L253-L306',
+  'hindustani-handcannon-hussar': 'https://github.com/linhongcun/aoe2-analyzer/blob/e412963b899215f267ae77b2900585419db658c2/role/game-strategy.md#L278-L331',
   'turks-hussar-handcannon': 'https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L351-L398',
   'turks-existing-line-choice': 'https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L374-L396',
   'malay-battle-elephant-progression':
@@ -19,7 +19,7 @@ const urls = {
     'https://github.com/linhongcun/aoe2-analyzer/blob/54f7f61d762a5ec6bf665431c28f549df43681f9/role/game-strategy.md#L488-L536',
 } as const;
 const lines = {
-  'hindustani-handcannon-hussar': [253, 257, 261, 262, 263, 269, 285, 286, 287, 290, 292, 295, 301, 302, 304, 306],
+  'hindustani-handcannon-hussar': [278, 282, 286, 287, 288, 294, 310, 311, 312, 315, 317, 320, 326, 327, 329, 331],
   'turks-hussar-handcannon': [351, 355, 359, 360, 361, 363, 365, 369, 371, 373, 375, 381, 382, 383, 384, 385, 391, 392, 393, 394, 396, 398],
   'turks-existing-line-choice': [374, 375, 391, 392, 396],
   'malay-battle-elephant-progression': [488, 492, 496, 499, 501, 503, 506, 508, 510, 511, 517, 518, 519, 520, 527, 529, 530, 532, 534, 536],
