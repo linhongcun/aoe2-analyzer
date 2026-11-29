@@ -325,7 +325,7 @@ describe('#1398 图皮成对黑檀木与立陶宛 0/2/4 圣物同步收口回归
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(114);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
 
     const serialized = JSON.stringify(civFormationContent);
     expect(serialized).not.toMatch(/一只还是一对|计价单位未明|计价单位未核|不折半|每对价格单位/);

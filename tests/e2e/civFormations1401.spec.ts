@@ -3,11 +3,15 @@ import { expect, test } from '@playwright/test';
 const CIV_CASES = [
   {
     civ: 'Muisca',
-    count: 3,
+    count: 4,
     mustContain: [
       '精锐神庙护卫＋投石手',
       '高速高近甲劲弩手＋精锐神庙护卫／精锐蔷琵战士',
       '劲弩手＋精锐掷矛手（纯靶场低金零城堡）',
+      '精锐蔷琵战士（纯兵营零木低操作主路）',
+      '用户报告用过',
+      '纯精锐蔷琵战士单兵种大量压制',
+      '硬天敌',
       '89 名村民',
       '55 名村民',
       '46 名村民',
@@ -162,6 +166,12 @@ for (const width of [1280, 360]) {
             await expect(zeroProd).toHaveCount(1);
             expect((await zeroProd.getAttribute('href')) ?? '').not.toContain('315');
           }
+          if (t === 3) {
+            await expect(card.locator('#formation-muisca-champi-barracks')).toHaveCount(1);
+            await expect(card.getByLabel('路线状态')).toHaveText(/讨论认可.*用户报告用过/);
+            await expect(card).toContainText('纯精锐蔷琵战士单兵种大量压制');
+            await expect(card).toContainText('硬天敌');
+          }
         }
 
         if (item.civ === 'Spanish' && t === 3) {
@@ -287,6 +297,10 @@ for (const width of [1280, 360]) {
         /食物\s*2,075[\s\S]*木材\s*780[\s\S]*黄金\s*1,455/,
       );
       await extractAndVisit('Muisca', '零城堡 劲弩手（靶场 4 座）＋精锐掷矛手（靶场 4 座）· 46 名村民（无征招）', /合计\s*46\s*人/);
+      const muiZeroMix = await extractAndVisit('Muisca', '真零城堡 20 名精锐神庙护卫与 25 名精锐蔷琵战士 对法兰克游侠 30 名', /A 方在此规则下获胜/);
+      expect(muiZeroMix).not.toBeNull();
+      await expect(muiZeroMix!.locator('.mix-army-result').nth(0).locator('.mix-side-head')).toContainText(/剩余\s*26\s*\/\s*45/);
+      await extractAndVisit('Muisca', '零城堡 精锐蔷琵战士（兵营 6 座）· 46 名村民（无征招）', /合计\s*46\s*人/);
       await extractAndVisit('Spanish', '施工工期 · 8 名村民 建城堡 46.2 秒', /46\.2\s*秒|46\.15\s*秒/);
       const spaMix = await extractAndVisit('Spanish', '28 名翼骑兵 与 22 名重装骑马弩兵 对不列颠 34 名长戟兵 与 35 名劲弩手', /A 方在此规则下获胜/);
       expect(spaMix).not.toBeNull();

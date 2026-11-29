@@ -32,14 +32,14 @@ type SingleCase = readonly [
 ];
 
 const SINGLE_CASES: readonly SingleCase[] = [
-  // Muisca (12)
+  // Muisca (14)
   ['Muisca', 'muisca-temple-guard-slinger', '预算 3000 · 精锐神庙护卫 26 名对法兰克游侠 22 名（胜，剩 4/26）', false, false, 'a', 4, 26, false],
   ['Muisca', 'muisca-temple-guard-slinger', '预算 3000 · 50 名长枪兵 对法兰克游侠 22 名（负，游侠剩 4/22）', false, false, 'b', 4, 22, false],
   ['Muisca', 'muisca-temple-guard-slinger', '预算 3000 · 精锐格查战士 27 名对穆伊斯卡精锐掷矛手 50 名（负，掷矛剩 7/50）', false, false, 'b', 7, 50, false],
   [
     'Muisca',
     'muisca-arbalester-temple-champi',
-    '预算 3000 · 42 名劲弩手（含草药学）拉扯对法兰克游侠 22 名（胜，剩 10/42）',
+    '预算 3000 · 42 名劲弩手（含草药学）拉扯对法兰克游侠 22 名（胜，剩 9/42）',
     true,
     false,
     'a',
@@ -77,7 +77,7 @@ const SINGLE_CASES: readonly SingleCase[] = [
   [
     'Muisca',
     'muisca-arbalester-skirmisher',
-    '预算 3000 · 42 名劲弩手（无草药学）拉扯对法兰克游侠 22 名（胜，剩 7/42）',
+    '预算 3000 · 42 名劲弩手（无草药学）拉扯对法兰克游侠 22 名（胜，剩 6/42）',
     true,
     false,
     'a',
@@ -111,6 +111,8 @@ const SINGLE_CASES: readonly SingleCase[] = [
     { expectNoTechA: 1365 },
   ],
   ['Muisca', 'muisca-arbalester-skirmisher', '预算 3000 · 50 名精锐掷矛手 对拉扯不列颠劲弩手 42 名（负，劲弩 42/42 满血零损）', false, true, 'b', 42, 42, true],
+  ['Muisca', 'muisca-champi-barracks', '预算 3000 · 40 名精锐蔷琵战士 站桩对不列颠劲弩手 42 名（胜，剩 15/40）', false, false, 'a', 15, 40, false],
+  ['Muisca', 'muisca-champi-barracks', '预算 3000 · 40 名精锐蔷琵战士 对拉扯不列颠劲弩手 42 名（胜，剩 9/40）', false, true, 'a', 9, 40, false],
 
   // Spanish (10)
   ['Spanish', 'conquistador-hussar', '预算 3000 · 精锐西班牙征服者 22 名拉扯对法兰克游侠 22 名（胜，剩 7/22）', true, false, 'a', 6, 22, false],
@@ -173,7 +175,17 @@ const SINGLE_CASES: readonly SingleCase[] = [
     false,
   ],
   ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 22 名马镫重装骑士 对法兰克游侠 22 名（负，游侠剩 2/22）', false, false, 'b', 2, 22, false],
-  ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对法兰克游侠 22 名（负，法兰克游侠剩 3/22）', true, false, 'b', 3, 22, false],
+  [
+    'Bulgarians',
+    'bulgarians-stirrups-cav-hca-siege',
+    '预算 3000 · 30 名重装骑射手 拉扯对法兰克游侠 22 名（负，法兰克游侠剩 3/22）',
+    true,
+    false,
+    'b',
+    3,
+    22,
+    false,
+  ],
   ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对 50 个法兰克长戟兵（30/30 满血零损）', true, false, 'a', 30, 30, true],
   ['Bulgarians', 'bulgarians-stirrups-cav-hca-siege', '预算 3000 · 30 名重装骑射手 拉扯对 42 个日本冠军剑士（胜，剩 23/30）', true, false, 'a', 23, 30, false],
   ['Bulgarians', 'bulgarians-bagains-ths-siege', '预算 3000 · 42 名协议双手剑士 对 42 个日本冠军剑士（胜，剩 1/42）', false, false, 'a', 1, 42, false],
@@ -305,12 +317,12 @@ const SINGLE_CASES: readonly SingleCase[] = [
 ];
 
 describe('#1401 第一档批 2 五国单兵、拉扯与图皮成对预算 3000 群战回归', () => {
-  it('全部 57 条新增单兵与拉扯链接解码、图皮 35 对/70 只计价与穆伊斯卡草药学切换均与 DE 188329 领域引擎 100% 一致', async () => {
+  it('全部 59 条新增单兵与拉扯链接解码、图皮 35 对/70 只计价与穆伊斯卡草药学切换均与 DE 188329 领域引擎 100% 一致', async () => {
     const core = await loadCore();
     const trees = await loadTrees();
     const ctx = makeSimContext(core.techs, trees);
 
-    expect(SINGLE_CASES).toHaveLength(57);
+    expect(SINGLE_CASES).toHaveLength(59);
 
     for (const [civ, routeId, label, ka, kb, winnerExpected, aliveExpected, initialExpected, fullHpExpected, opts] of SINGLE_CASES) {
       const link = route(civ, routeId).evidence.links?.find((item) => item.label === label);

@@ -25,7 +25,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Muisca',
     'muisca-arbalester-temple-champi',
-    '混编 · 精锐神庙护卫 20 名与 32 名劲弩手 对法兰克游侠 18 名与 25 名长戟兵（胜，剩神庙护卫 14、劲弩 32）',
+    '混编 · 精锐神庙护卫 20 名与 32 名劲弩手 对法兰克游侠 18 名与 25 名长戟兵（胜，剩神庙护卫 13、劲弩 32）',
     'a',
     [13, 32],
     [0, 0],
@@ -57,7 +57,7 @@ const MIX_CASES: readonly MixCase[] = [
   [
     'Muisca',
     'muisca-arbalester-skirmisher',
-    '混编 · 零城堡无草药学 32 名劲弩手 与 35 名精锐掷矛手 对法兰克游侠 18 名与 25 名长戟兵（胜，剩劲弩 4、掷矛 35）',
+    '混编 · 零城堡无草药学 32 名劲弩手 与 35 名精锐掷矛手 对法兰克游侠 18 名与 25 名长戟兵（胜，剩劲弩 3、掷矛 35）',
     'a',
     [3, 35],
     [0, 0],
@@ -71,6 +71,41 @@ const MIX_CASES: readonly MixCase[] = [
     [4, 35],
   ],
 
+  [
+    'Muisca',
+    'muisca-arbalester-temple-champi',
+    '混编 · 精锐蔷琵战士 30 名与 32 名劲弩手 对马扎尔游侠 15 名与 28 名劲弩手（胜，剩蔷琵 0、劲弩 25，存活总血 992）',
+    'a',
+    [0, 25],
+    [0, 0],
+  ],
+  [
+    'Muisca',
+    'muisca-arbalester-temple-champi',
+    '混编 · 精锐神庙护卫 20 名与 32 名劲弩手 对马扎尔游侠 15 名与 28 名劲弩手（负，敌剩游侠 0、劲弩 28，存活总血 1084）',
+    'b',
+    [0, 0],
+    [0, 28],
+  ],
+  ['Muisca', 'muisca-champi-barracks', '混编 · 53 名精锐蔷琵战士 对法兰克游侠 30 名（负，敌剩 9）', 'b', [0], [9]],
+  ['Muisca', 'muisca-champi-barracks', '混编 · 53 名精锐蔷琵战士 对日本冠军剑士 57 名（负，敌剩 17）', 'b', [0], [17]],
+  ['Muisca', 'muisca-champi-barracks', '混编 · 53 名精锐蔷琵战士 对马扎尔游侠 15 名与 20 名重装骑射手（负，敌剩游侠 11、重装骑射手 20）', 'b', [0], [11, 20]],
+  [
+    'Muisca',
+    'muisca-champi-barracks',
+    '混编 · 真零城堡 20 名精锐神庙护卫与 25 名精锐蔷琵战士 对法兰克游侠 30 名（胜，剩神庙护卫 1、蔷琵 25，存活总血 1649）',
+    'a',
+    [1, 25],
+    [0],
+  ],
+  [
+    'Muisca',
+    'muisca-champi-barracks',
+    '混编 · 真零城堡 20 名精锐神庙护卫与 25 名精锐蔷琵战士 对法兰克游侠 18 名与 25 名长戟兵（胜，剩神庙护卫 2、蔷琵 25，存活总血 1747）',
+    'a',
+    [2, 25],
+    [0, 0],
+  ],
   // Spanish (6)
   [
     'Spanish',
@@ -226,7 +261,7 @@ describe('#1401 第一档批 2 五国真混编（m=mix）领域回归', () => {
     const ctx = makeSimContext(core.techs, trees);
     const currentDataVer = mixedDataVersion(dataSources);
 
-    expect(MIX_CASES).toHaveLength(27);
+    expect(MIX_CASES).toHaveLength(34);
 
     for (const [civ, routeId, label, winnerExpected, aAliveExpected, bAliveExpected] of MIX_CASES) {
       const link = route(civ, routeId).evidence.links?.find((item) => item.label === label);
@@ -236,7 +271,7 @@ describe('#1401 第一档批 2 五国真混编（m=mix）领域回归', () => {
       const dec = decodeMixedDuel(params);
       expect([dec.errors, dec.input.data, dec.input.a.civ], label).toEqual([[], currentDataVer, civ]);
 
-      if (routeId === 'muisca-arbalester-skirmisher') {
+      if ((routeId === 'muisca-arbalester-skirmisher' && label.includes('零城堡')) || label.includes('真零城堡')) {
         for (const tid of dec.input.a.techs) {
           expect(core.techById[Number(tid)]?.b, `${label} zero castle must exclude castle tech ${tid}`).not.toBe(82);
         }
@@ -247,7 +282,8 @@ describe('#1401 第一档批 2 五国真混编（m=mix）领域回归', () => {
       const sideB = resolveMixedSide(ctx, core, dec.input.b, 'b');
       expect([sideA.errors, sideB.errors], label).toEqual([[], []]);
 
-      const fight = contactFight(sideA.army!, sideB.army!);
+      const kite = dec.input.a.kite || dec.input.b.kite ? { kite: { a: !!dec.input.a.kite, b: !!dec.input.b.kite } } : undefined;
+      const fight = contactFight(sideA.army!, sideB.army!, kite);
       expect(fight.status, label).toBe('win');
       if (fight.status !== 'win') continue;
       expect(fight.winner, label).toBe(winnerExpected);
@@ -259,7 +295,25 @@ describe('#1401 第一档批 2 五国真混编（m=mix）领域回归', () => {
         fight.b.rows.map(({ alive }) => alive),
         `${label} bAlive`,
       ).toEqual([...bAliveExpected]);
+      if (label.includes('20 名重装骑射手')) {
+        expect(dec.input.b.techs, `${label} Magyar HCA canonical`).toEqual(expect.arrayContaining(['436', '515']));
+      }
+      if (label.includes('28 名劲弩手') && label.includes('马扎尔')) {
+        expect(dec.input.b.techs, `${label} Magyar arbalester canonical`).not.toEqual(expect.arrayContaining(['436', '515']));
+      }
+      const hpMatch = /存活总血 (\d+)/.exec(label);
+      if (hpMatch) {
+        const rows = fight.winner === 'a' ? fight.a.rows : fight.b.rows;
+        expect(
+          rows.reduce((sum, row) => sum + row.hp, 0),
+          `${label} survivor HP`,
+        ).toBe(Number(hpMatch[1]));
+      }
     }
+
+    const templeChampiLinks = route('Muisca', 'muisca-arbalester-temple-champi').evidence.links!;
+    expect(templeChampiLinks[21]!.label).toContain('剩蔷琵 0、劲弩 25，存活总血 992');
+    expect(templeChampiLinks[22]!.label).toContain('敌剩游侠 0、劲弩 28，存活总血 1084');
 
     // 穆伊斯卡纯靶场补草药学 1365 对不列颠枪弓对照：敌剩从 4＋35 变为 3＋35（仍负）
     const britLink = route('Muisca', 'muisca-arbalester-skirmisher').evidence.links!.find((item) => item.label.includes('对不列颠'))!;

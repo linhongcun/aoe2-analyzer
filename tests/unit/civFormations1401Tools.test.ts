@@ -32,6 +32,10 @@ const PRODUCTION_CASES: readonly (readonly [TargetCiv, string, string, number, b
   ['Muisca', 'muisca-arbalester-temple-champi', '持续生产 · 精锐蔷琵战士（兵营 3 座）＋劲弩手（靶场 4 座）· 61 名村民（含征招）', 61, true],
   ['Muisca', 'muisca-arbalester-skirmisher', '持续生产 · 零城堡 劲弩手（靶场 4 座）＋精锐掷矛手（靶场 4 座）· 46 名村民（无征招）', 46, false],
   ['Muisca', 'muisca-arbalester-skirmisher', '持续生产 · 劲弩手（靶场 4 座）＋精锐掷矛手（靶场 4 座）· 61 名村民（含征招）', 61, true],
+  ['Muisca', 'muisca-champi-barracks', '持续生产 · 零城堡 精锐蔷琵战士（兵营 6 座）· 46 名村民（无征招）', 46, false],
+  ['Muisca', 'muisca-champi-barracks', '持续生产 · 精锐蔷琵战士（兵营 6 座）· 60 名村民（含征招）', 60, true],
+  ['Muisca', 'muisca-champi-barracks', '持续生产 · 零城堡 精锐蔷琵战士（兵营 4 座）＋精锐神庙护卫（兵营 2 座）· 51 名村民（无征招）', 51, false],
+  ['Muisca', 'muisca-champi-barracks', '持续生产 · 精锐蔷琵战士（兵营 4 座）＋精锐神庙护卫（兵营 2 座）· 68 名村民（含征招）', 68, true],
   ['Spanish', 'conquistador-hussar', '持续生产 · 翼骑兵（马厩 4 座）＋精锐西班牙征服者（城堡 2 座）· 63 名村民', 63, true],
   ['Spanish', 'paladin-skirmisher', '持续生产 · 游侠（马厩 3 座）＋精锐掷矛手（靶场 3 座）· 65 名村民', 65, true],
   ['Spanish', 'handcannon-halberdier', '持续生产 · 长戟兵（兵营 4 座）＋火枪手（靶场 4 座）· 64 名村民', 64, true],
@@ -66,6 +70,10 @@ const ARMY_COST_CASES: readonly ArmyCase[] = [
     false,
   ],
   ['Muisca', 'muisca-arbalester-skirmisher', '研究账本 · 劲弩手＋精锐掷矛手含草药学（不含抗招降，合计 4960）', [2375, 780, 1805, 0], 4960, 'full', true],
+  ['Muisca', 'muisca-champi-barracks', '研究账本 · 精锐蔷琵战士无草药学（不含抗招降，合计 3015）', [1960, 0, 1055, 0], 3015, 'full', false],
+  ['Muisca', 'muisca-champi-barracks', '研究账本 · 精锐蔷琵战士含草药学（不含抗招降，合计 3665）', [2260, 0, 1405, 0], 3665, 'full', true],
+  ['Muisca', 'muisca-champi-barracks', '研究账本 · 精锐蔷琵战士＋精锐神庙护卫无草药学（不含抗招降，合计 4165）', [2460, 0, 1705, 0], 4165, 'full', false],
+  ['Muisca', 'muisca-champi-barracks', '研究账本 · 精锐蔷琵战士＋精锐神庙护卫含草药学（不含抗招降，合计 4815）', [2760, 0, 2055, 0], 4815, 'full', true],
   ['Spanish', 'conquistador-hussar', '研究账本 · 精锐西班牙征服者＋翼骑兵（不含抗招降，合计 5095）', [3745, 0, 1350, 0], 5095, 'full', false],
   ['Spanish', 'paladin-skirmisher', '研究账本 · 游侠＋精锐掷矛手（不含抗招降，合计 7430）', [4995, 780, 1655, 0], 7430, 'full', false],
   ['Spanish', 'handcannon-halberdier', '研究账本 · 火枪手＋长戟兵（不含抗招降，合计 3595）', [2680, 0, 915, 0], 3595, 'full', false],
@@ -150,7 +158,7 @@ const ARMY_COST_CASES: readonly ArmyCase[] = [
 ];
 
 describe('#1401 第一档批 2 五国驻军、施工、持续生产、研究账本与穆伊斯卡两轴复算', () => {
-  it('全部 2 条营垒驻军、3 条西班牙施工、21 条持续生产（含零城堡无征招）与 24 条研究账本及穆伊斯卡两轴复算 100% 一致', async () => {
+  it('全部 2 条营垒驻军、3 条西班牙施工、25 条持续生产（含零城堡无征招）与 28 条研究账本及穆伊斯卡两轴复算 100% 一致', async () => {
     const core = await loadCore();
     const trees = await loadTrees();
 
@@ -202,7 +210,7 @@ describe('#1401 第一档批 2 五国驻军、施工、持续生产、研究账�
       expect(Number(res.target?.seconds.toFixed(2)), label).toBe(expectedSeconds);
     }
 
-    expect(PRODUCTION_CASES).toHaveLength(21);
+    expect(PRODUCTION_CASES).toHaveLength(25);
     for (const [civ, routeId, label, expectedVils, expect315] of PRODUCTION_CASES) {
       const link = route(civ, routeId).evidence.links?.find((item) => item.label === label);
       expect(link, `${civ}/${routeId} missing ${label}`).toBeDefined();
@@ -221,7 +229,7 @@ describe('#1401 第一档批 2 五国驻军、施工、持续生产、研究账�
       expect(res.total, label).toBe(expectedVils);
     }
 
-    expect(ARMY_COST_CASES).toHaveLength(24);
+    expect(ARMY_COST_CASES).toHaveLength(28);
     for (const [civ, routeId, label, [Food, Wood, Gold, Stone], expectedSum, antiKind, expectHerbalism] of ARMY_COST_CASES) {
       const link = route(civ, routeId).evidence.links?.find((item) => item.label === label);
       expect(link, `${civ}/${routeId} missing ${label}`).toBeDefined();
