@@ -28,6 +28,16 @@ export function isMixedDuelLink(params: URLSearchParams): boolean {
   return params.getAll('m').includes('mix') || ['ma', 'mb', 'rule'].some((key) => params.has(key));
 }
 
+/** issue 1682：严格识别纯模式直达入口（解析后恰好仅含唯一参数 m=mix，不接受重复键、未知键、大小写变体或显式空载荷）。 */
+export function isPureMixedDuelEntry(params: URLSearchParams): boolean {
+  let seen = false;
+  for (const [key, value] of params) {
+    if (seen || key !== 'm' || value !== 'mix') return false;
+    seen = true;
+  }
+  return seen;
+}
+
 export function decodeMixedDuel(params: URLSearchParams): {
   input: MixedDuelInput;
   errors: string[];
@@ -93,6 +103,11 @@ export function decodeMixedDuel(params: URLSearchParams): {
   const input = { rule, data, a: side('a'), b: side('b') };
   const errors = [...sharedErrors, ...sideErrors.a, ...sideErrors.b];
   return { input, errors, sharedErrors, sideErrors, legacy: rule === LEGACY_MIXED_RULE && !errors.length };
+}
+
+/** issue 1682：纯模式直达入口在资料就绪前复用的稳定空解码结果；input.data 由调用方传入当前数据版本，天然不触发数据版本横幅。 */
+export function emptyMixedDuelDecode(data: string): ReturnType<typeof decodeMixedDuel> {
+  return { input: emptyMixedDuel(data), errors: [], sharedErrors: [], sideErrors: { a: [], b: [] }, legacy: false };
 }
 
 /** issue 1383：检测原始 ma/mb JSON 是否携带了非法或按 0 省略的 relics 键，供页面规范化单次清理。 */

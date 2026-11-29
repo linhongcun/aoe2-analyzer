@@ -2,13 +2,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees, type Core } from '../../src/data';
 import { isDuelExcludedUnit } from '../../src/domain/duelBudget';
 import { parseSide } from '../../src/domain/duelState';
-import { decodeMixedDuel, type MixedDuelInput, type MixedSideInput } from '../../src/domain/mixedDuelParams';
+import { decodeMixedDuel, isPureMixedDuelEntry, type MixedDuelInput, type MixedSideInput } from '../../src/domain/mixedDuelParams';
 import { mixedFight, type MixedFightResult } from '../../src/domain/mixedFight';
 import { makeSimContext, type SimContext } from '../../src/domain/simulator';
 import type { Trees, Unit } from '../../src/domain/types';
 import { resolveUnitOrForm } from '../../src/domain/unitForm';
 import { unitOptionLabel } from '../../src/domain/unitOptionLabel';
-import { buildEnterMixedParams } from '../../src/features/duel/logic/duelKiteView';
+import { buildDefaultMixedDuelParams, buildEnterMixedParams } from '../../src/features/duel/logic/duelKiteView';
 import { resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { GROUP_STOP_LABELS, MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeMixed } from '../../src/features/duel/logic/duelSummary';
 import { formatMixedIdentitySubtitle, resolveActiveMixedPreset, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
@@ -195,5 +195,28 @@ describe('issue 1635 formatMixedIdentitySubtitle', () => {
         expect(formSub).not.toMatch(/\bID\s*\d+/i);
       }
     }
+  });
+});
+
+describe('issue 1682 buildDefaultMixedDuelParams', () => {
+  it('derives params char-identical to the 混编 Tab entry and decodes to full-tech imperial defaults', () => {
+    const specA = parseSide(null, { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] });
+    const specB = parseSide(null, { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] });
+    const a1 = resolve(ctx, core.unitById, specA, specA.uid) as Resolved;
+    const b1 = resolve(ctx, core.unitById, specB, specB.uid) as Resolved;
+    const expected = buildEnterMixedParams(a1, b1, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false });
+    const actual = buildDefaultMixedDuelParams(ctx, core.unitById);
+    expect(actual).not.toBeNull();
+    expect(actual!.toString()).toBe(expected.toString());
+    expect(isPureMixedDuelEntry(actual!)).toBe(false);
+    const decoded = decodeMixedDuel(actual!);
+    expect(decoded.errors).toEqual([]);
+    expect(decoded.legacy).toBe(false);
+    expect(decoded.input.a.rows).toEqual([{ uid: '569', qty: '10' }]);
+    expect(decoded.input.b.rows).toEqual([{ uid: '359', qty: '10' }]);
+    expect(decoded.input.a.age).toBe('4');
+    expect(decoded.input.b.age).toBe('4');
+    expect(resolveActiveMixedPreset(decoded.input.a, resolveMixedSide(ctx, core, decoded.input.a, 'a'))).toBe('full');
+    expect(resolveActiveMixedPreset(decoded.input.b, resolveMixedSide(ctx, core, decoded.input.b, 'b'))).toBe('full');
   });
 });

@@ -39,6 +39,13 @@ async function assertAxeClean(page: Page, label: string) {
   expect(axe.violations, `${label}: axe`).toEqual([]);
 }
 
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return errors;
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`issue 1635 桌面 1280x800 (${theme}) 首屏双军首行完整露出、规则折叠保留多弹丸第 6 条、select 箭头与无桌面浮底条`, async ({ page }) => {
     const errors: string[] = [];
@@ -102,6 +109,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 test('issue 1635 静默首算无滚屏无焦点劫持、改参过期态、手动重算聚焦与裸链 fail-closed', async ({ page }) => {
+  const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/duel?m=1');
   const mode = page.getByRole('radiogroup', { name: '模式', exact: true });
@@ -129,11 +137,23 @@ test('issue 1635 静默首算无滚屏无焦点劫持、改参过期态、手动
   await expect(page.getByTestId('mixed-result')).toBeVisible();
   await expect(page.locator('#mix-result-title')).toBeFocused();
 
-  // 裸链 fail-closed：报错且无结果、无浮底条
+  // issue 1682：裸 ?m=mix 纯模式直达规范化为与「混编」Tab 相同的完整链并静默首算
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.goto('./#/duel?m=mix');
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  expect(page.url()).toBe(validUrl);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator('#mix-result-title')).not.toBeFocused();
+  await expect(page.getByTestId('duel-sticky-result')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toHaveCount(0);
+
+  // issue 1682：显式坏链仍 fail-closed，保留原 URL、无结果无浮底条
+  await page.goto('./#/duel?m=mix&ma={bad');
   await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toBeVisible();
+  expect(new URLSearchParams(page.url().split('?')[1]).toString()).toBe(new URLSearchParams('m=mix&ma={bad').toString());
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
   await expect(page.getByTestId('duel-sticky-result')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('issue 1635 科技预设派生激活态 (.on + aria-pressed) 与空科技集不双高亮', async ({ page }) => {
@@ -353,5 +373,123 @@ test('issue 1635 去内部 ID 单源消歧与卡脚同源双形态禁带态双�
     await assertNoOverflowAndNowrap(page, `blocked-360-${theme}`);
     await assertAxeClean(page, `blocked-360-${theme}`);
   }
+  expect(errors).toEqual([]);
+});
+
+test('issue 1682 纯模式直达：规范化 replace、单步后退、刷新还原、复制完整链、改参过期态、手机浮底', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/duel?m=1');
+  await page.getByRole('radio', { name: '混编', exact: true }).click();
+  const validUrl = page.url();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  await page.goto('./#/');
+  await page.goto('./#/duel?m=mix');
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  expect(page.url()).toBe(validUrl);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator('#mix-result-title')).not.toBeFocused();
+  await expect(page.getByTestId('duel-sticky-result')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId('mixed-duel')).toHaveCount(0);
+  await page.goForward();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  expect(page.url()).toBe(validUrl);
+  await page.getByTestId('mix-share').click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(validUrl);
+  await page.locator('#mix-a-qty-0').fill('15');
+  await expect(page.getByText('配置已变化，请重新计算。', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  await expect(page.locator('#mix-result-title')).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/duel?m=mix');
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  await expect(page.getByTestId('duel-sticky-result')).toHaveAttribute('data-state', 'result');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('issue 1682 纯模式直达：资料加载失败保原链不闪红，重试后完成规范化与首算', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && !/trees|Failed to load resource|net::ERR/i.test(`${m.text()} ${m.location().url}`) && errors.push(m.text()));
+  const trees = (url: URL) => /\/assets\/trees-[^/]+\.js$/.test(url.pathname) || url.pathname.endsWith('/data/game/trees.json');
+  await page.route(trees, (route) => route.abort());
+  await page.goto('./#/duel?m=mix');
+  await expect(page.getByText('资料加载失败，链接与输入均保留。')).toBeVisible();
+  expect(page.url()).toMatch(/#\/duel\?m=mix$/);
+  await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toHaveCount(0);
+  await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+  await page.unroute(trees);
+  await page.getByRole('button', { name: '重试资料', exact: true }).click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  const q = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+  expect(q.get('m')).toBe('mix');
+  expect(q.get('rule')).toBe('frontline-v2');
+  expect(errors).toEqual([]);
+});
+
+test('issue 1682 非纯模式入口全部 fail-closed：损坏/空值/重复/未知参数保留原链、无结果无浮底', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/duel?m=1');
+  await page.getByRole('radio', { name: '混编', exact: true }).click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  const valid = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+  const cur = () => new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+  const bad = [
+    'm=mix&ma={bad',
+    'm=mix&ma=',
+    'm=mix&mb=',
+    'm=mix&data=',
+    'm=mix&rule=',
+    'm=mix&m=mix',
+    'm=n&m=mix',
+    'm=mix&m=n',
+    'm=mix&x=1',
+    'm=mix&me=Franks',
+  ];
+  for (const q of bad) {
+    await page.goto('./#/duel?' + q);
+    await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toBeVisible();
+    expect(cur().toString()).toBe(new URLSearchParams(q).toString());
+    await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+    await expect(page.getByTestId('duel-sticky-result')).toHaveCount(0);
+    await expect(page.locator('.mix-calculate button:disabled')).toHaveCount(2);
+  }
+  for (const mutate of [(q: URLSearchParams) => q.set('mb', '{'), (q: URLSearchParams) => q.delete('rule'), (q: URLSearchParams) => q.set('m', 'Mix')]) {
+    const q = new URLSearchParams(valid);
+    mutate(q);
+    await page.goto('./#/duel?' + q);
+    await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toBeVisible();
+    expect(cur().toString()).toBe(q.toString());
+    await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+  }
+  const qMb = new URLSearchParams(valid);
+  qMb.set('mb', '{');
+  await page.goto('./#/duel?' + qMb);
+  await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toBeVisible();
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
+  await page.getByRole('button', { name: '重新配置双方（清空损坏方案）' }).click();
+  await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(0);
+  await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+  await page.goto('./#/duel?m=Mix');
+  await expect(page.getByTestId('mixed-duel')).toHaveCount(0);
+  await expect.poll(() => cur().get('m')).toBe('1');
+  expect(errors).toEqual([]);
+});
+
+test('issue 1682 自定义单兵切混编仍迁移当前双方，不被裸链默认覆盖', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./#/duel?m=n&a=359.Japanese.4..&b=567.Japanese.4..&na=20&nb=10');
+  await page.getByRole('radio', { name: '混编', exact: true }).click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  const q = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+  expect(JSON.parse(q.get('ma')!).rows[0]).toMatchObject({ uid: '359', qty: '20' });
+  expect(JSON.parse(q.get('mb')!).rows[0]).toMatchObject({ uid: '567', qty: '10' });
   expect(errors).toEqual([]);
 });
