@@ -25,9 +25,7 @@ import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
 import { MixedSideEditor } from './MixedSideEditor';
 import { MixedResult, MixedRules } from './MixedResult';
-import { CONTACT_BOUNDARY } from './ContactSummary';
-import { KiteContactBoundary } from './KiteSummaryCard';
-import { buildDefaultMixedDuelParams, hasAnyKiteEnabled, mixedSideCanKite } from '../logic/duelKiteView';
+import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
 import '../mixed-duel.css';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
@@ -368,7 +366,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
         action={
           stickyState && stickyState.tone !== 'result'
             ? {
-                label: stickyState.tone === 'stale' ? '重新计算' : '立即计算',
+                label: stickyState.tone === 'stale' ? '重新计算' : '计算',
                 icon: stickyState.tone === 'stale' ? 'rotate-ccw' : 'calculator',
                 iconPosition: 'before',
                 onClick: () => compute(true),
@@ -425,7 +423,6 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       <div className="mix-calculate" ref={setCalcEl}>
         <div>
           <strong>{canCompute ? '双方配置已就绪' : legacy ? '等待按新规则重算' : '配置尚未就绪'}</strong>
-          <p className="note">占比由数量派生，仅用于阅读，不参与伤害分配。</p>
         </div>
         <button type="button" className="pri" disabled={!canCompute} onClick={() => compute(false)}>
           <Icon name="calculator" />
@@ -471,12 +468,8 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           onShare={share}
         />
       )}
-      <p className="note mix-footer">拐点、盈亏平衡可在单兵种模式查看。</p>
       <p className="note mix-footer">
-        固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '未知'}</span> · {MIXED_RULE_LABEL}
-      </p>
-      <p className="note mix-footer">
-        {result && result.status !== 'error' && hasAnyKiteEnabled(result.contact.kite) ? <KiteContactBoundary /> : CONTACT_BOUNDARY}
+        固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> · {MIXED_RULE_LABEL} · 拐点、盈亏平衡可在单兵种模式查看。
       </p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}
       {exitMode && (

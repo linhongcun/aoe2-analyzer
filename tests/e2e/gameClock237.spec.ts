@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Page } from '@playwright/test';
 
 const messages = new WeakMap<Page, string[]>();
@@ -18,6 +19,18 @@ const pageRoot = (page: Page) => page.getByTestId('game-clock-page');
 const params = (values: Record<string, string>) => new URLSearchParams(values).toString();
 const query = (values: Record<string, string> = {}) => params({ v: '1', direction: 'game-to-real', unit: 'seconds', duration: '600', ratio: '1.7', ...values });
 const input = (page: Page) => page.getByRole('textbox', { name: /原始(?:游戏|现实)时长/ });
+
+for (const invalid of [false, true])
+  toolMatrix(invalid ? '时钟非法输入' : '时钟有效', {
+    route: '/game-clock',
+    ready: '#gc-result-title',
+    target: 'gc-result-title',
+    copy: invalid ? 'disabled' : 'enabled',
+    prepare: async (page) => {
+      await input(page).fill(invalid ? '10:60' : '10:00');
+    },
+  });
+toolMatrix('时钟坏链', { route: '/game-clock?v=bad', ready: 'main [role="alert"]', target: null, copy: 'disabled' });
 
 test('#237 默认标准速度下，同一个原始时长双向换算', async ({ page }) => {
   await page.goto('./#/game-clock');

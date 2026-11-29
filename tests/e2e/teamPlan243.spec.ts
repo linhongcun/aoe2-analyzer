@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type contentSchema from '../../data/content/team-plan.json';
@@ -7,6 +8,22 @@ import { TEACHING_COMPATIBILITY_188329 } from '../../src/data/teachingCompatibil
 const content: typeof contentSchema = JSON.parse(readFileSync(new URL('../../data/content/team-plan.json', import.meta.url), 'utf8'));
 
 const panel = (page: Page) => page.getByTestId('team-plan-page');
+toolMatrix('团队计划默认', { route: '/team-plan', ready: '#tp-phase-heading', target: 'tp-phase-heading', copy: 'enabled' });
+toolMatrix('团队计划多阶段', {
+  route: '/team-plan',
+  ready: '#tp-phase-heading',
+  target: 'tp-phase-heading',
+  prepare: async (page) => {
+    await page.getByRole('button', { name: '城堡阶段', exact: true }).click();
+    await page.getByLabel('本阶段需要支援', { exact: true }).check();
+    await page.getByRole('button', { name: '帝王阶段', exact: true }).click();
+    await page.getByLabel('支援触发', { exact: true }).fill('帝王另有约定');
+    await page.getByRole('button', { name: '封建阶段', exact: true }).click();
+    await page.getByLabel('本阶段需要破城', { exact: true }).check();
+    await page.getByLabel('有意留空破城', { exact: true }).check();
+  },
+});
+toolMatrix('团队计划坏链', { route: '/team-plan?version=1', ready: 'main [role="alert"]', target: null, copy: 'disabled' });
 // Current-version cases use the explicitly reviewed example qualification.
 const example = () => ({ ...structuredClone(content.example), patch: TEACHING_COMPATIBILITY_188329.approvedPatch });
 const query = (plan: unknown) => '?' + new URLSearchParams({ version: '1', plan: Buffer.from(JSON.stringify(plan)).toString('base64url') });

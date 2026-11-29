@@ -79,7 +79,7 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
   const isPair = !isBuilding && tc > 1;
   const shortLabel = isBuilding ? '有效建造价' : '有效训练价';
   const title = isBuilding ? '当前模拟有效建造价' : '当前模拟有效训练价';
-  const scopeTag = isBuilding ? '单座建造价 · 不含研究费' : isPair ? '每对训练价 · 不含研究费' : '单兵训练价 · 不含研究费';
+  const scopeTag = isBuilding ? '单座建造价 · 不含研究费' : isPair ? '每对训练价 · 不含研究费' : '单兵训练价，不含研究费。';
   const pairBadge = isPair ? (
     <PairBadge dataT="sim-pair-badge">
       每对（<span className="num nw">{tc} 只</span>）
@@ -102,6 +102,7 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
           {shortLabel}与目录一致（
           <OrderedCost cost={view.base} />）
         </span>
+        {!isBuilding && <span className="sim-eff-scope nw">{scopeTag}</span>}
         {isPair && <SimPairPerUnit cost={view.cost} trainCount={tc} trainSeconds={view.trainSeconds} />}
       </p>
     );
@@ -122,6 +123,7 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
           <strong className="sim-eff-avail-label">{title}：</strong>
           <OrderedCost cost={view.base} />
           <span className="sim-eff-avail-hint">{actionHint ? `（与目录一致；${actionHint}）` : '（与目录一致）'}</span>
+          {!isBuilding && <span className="sim-eff-scope nw">{scopeTag}</span>}
           {isPair && <SimPairPerUnit cost={view.cost} trainCount={tc} trainSeconds={view.trainSeconds} />}
         </p>
         {unsupportedDiscountNotice}

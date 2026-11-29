@@ -302,7 +302,7 @@ export function CompareEvaluation({
   return (
     <section className="compare-eval" id="compare-eval" aria-labelledby="compare-eval-title">
       <div className="compare-eval-head ratehead">
-        <h2 id="compare-eval-title" className="compare-section-title">
+        <h2 id="compare-eval-title" className="compare-section-title" tabIndex={-1}>
           {isNaval ? (
             <>
               客观能力评估（海战 <span className="num nw">6</span> 维）

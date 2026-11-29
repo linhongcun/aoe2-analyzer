@@ -37,11 +37,7 @@ export function UnitSimSection({
       <div className="ud-sim-entry">
         <div>
           <h2>科技模拟器</h2>
-          <p>
-            {alternate
-              ? '这里给出当前形态与设置下的近似模拟值。已建模科技与部分文明加成计入；独特科技与未建模效果可能只显示文本、不计入。累计研究费用汇总在工作区里，不是训练价。'
-              : '这里给出当前设置下的近似模拟值。已建模科技与部分文明加成计入；独特科技与未建模效果可能只显示文本、不计入。累计研究费用汇总在工作区里，不是训练价。'}
-          </p>
+          <p data-t="unit-sim-lede">选择文明与科技，查看当前形态的近似属性和费用。展开后配置区标题「文明与科技」。</p>
         </div>
         {workspace ? (
           <button type="button" className="ud-btn" onClick={closeSim}>

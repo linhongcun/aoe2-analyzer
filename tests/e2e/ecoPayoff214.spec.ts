@@ -1,5 +1,26 @@
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test } from '@playwright/test';
+
+for (const q of ['target=no', 'age=no', 'known=bad', 'age=2&age=3'])
+  toolMatrix(`科研坏链 ${q}`, { route: `/eco-payoff?${q}`, ready: '.eco-errors', target: 'eco-result', copy: 'disabled' });
+for (const wood of ['17', '0', '-1', '201'])
+  toolMatrix(`科研木材人数 ${wood}`, {
+    route: '/eco-payoff',
+    ready: '#eco-result',
+    target: 'eco-result',
+    // Only structural decode errors lock sharing; an editable invalid draft can still be copied.
+    copy: 'enabled',
+    prepare: async (page) => {
+      await page.getByLabel('木材村民数', { exact: true }).fill(wood);
+      await page.getByLabel('观察时长', { exact: true }).fill('8.5');
+      await page.getByLabel('已有独轮推车', { exact: true }).check();
+      if (wood === '-1' || wood === '201') {
+        await expect(page.getByLabel('木材村民数', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByTestId('eco-balance')).toHaveCount(0);
+      }
+    },
+  });
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark'])

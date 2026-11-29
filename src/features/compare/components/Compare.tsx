@@ -36,6 +36,22 @@ const ROWS: [string, 'uu' | 'ct' | 'it' | 'tb'][] = [
 const cell = (c: Civ, k: (typeof ROWS)[number][1]) => c[k];
 const civTypeLabel = (c: Civ) => c.ty.map((t) => TYPE_ZH[t]).join(' · ');
 const comparePage = PAGES.find((item) => item.key === 'compare');
+const COMPARE_SECTIONS = {
+  facts: { scrollId: 'compare-facts', focusId: 'compare-facts-title' },
+  eval: { scrollId: 'compare-eval', focusId: 'compare-eval-title' },
+} as const;
+type CompareSectionKey = keyof typeof COMPARE_SECTIONS;
+const compareHashKey = (hash: string): CompareSectionKey | null => (hash === '#compare-facts' ? 'facts' : hash === '#compare-eval' ? 'eval' : null);
+const compareScrollBehavior = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function scrollToCompareSection(key: CompareSectionKey) {
+  const ids = COMPARE_SECTIONS[key];
+  const target = document.getElementById(ids.scrollId);
+  if (!target) return false;
+  target.scrollIntoView({ behavior: compareScrollBehavior(), block: 'start' });
+  document.getElementById(ids.focusId)?.focus({ preventScroll: true });
+  return true;
+}
 
 /** issue 772：坏参数/缺参的说明；地址栏被 replace 成完整参数后靠 location.state 保留一次。 */
 type CompareLinkNote = { kind: 'invalid' } | { kind: 'picked'; side: 'a' | 'b'; civ: string };
@@ -127,19 +143,21 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
 
   const previousHash = useRef<string | null>(null);
   useEffect(() => {
-    const shouldScroll = location.hash === '#compare-eval' && previousHash.current !== '#compare-eval';
-    previousHash.current = location.hash;
-    if (!shouldScroll) return;
+    const key = compareHashKey(location.hash);
+    if (!key) {
+      previousHash.current = null;
+      return;
+    }
+    if (previousHash.current === location.hash) return;
     let frame = 0;
     let tries = 0;
     const scrollWhenReady = () => {
-      const target = document.getElementById('compare-eval');
-      if (target) {
-        target.scrollIntoView({ block: 'start' });
+      if (scrollToCompareSection(key)) {
+        previousHash.current = location.hash;
         return;
       }
       tries += 1;
-      if (tries < 120) frame = requestAnimationFrame(scrollWhenReady);
+      if (tries < 8) frame = requestAnimationFrame(scrollWhenReady);
     };
     frame = requestAnimationFrame(scrollWhenReady);
     return () => cancelAnimationFrame(frame);
@@ -147,15 +165,15 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
 
   const selectCivilization = (side: 'a' | 'b', civ: string) => {
     const next = selectCompareCivilization(query, side, civ);
-    if (next !== null) navigate({ pathname: '/compare', search: next });
+    if (next !== null) navigate({ pathname: '/compare', search: next, hash: location.hash });
   };
   const swapCivilizations = () => {
     const next = swapCompareCivilizations(query);
-    if (next !== null) navigate({ pathname: '/compare', search: next });
+    if (next !== null) navigate({ pathname: '/compare', search: next, hash: location.hash });
   };
   const changeEvalSlice = (next: Partial<{ theater: EvalTheater; age: EvalAge; gold: GoldState }>) => {
     const nextSearch = selectCompareEvalSlice(query, next);
-    if (nextSearch !== null) navigate({ pathname: '/compare', search: nextSearch });
+    if (nextSearch !== null) navigate({ pathname: '/compare', search: nextSearch, hash: location.hash });
   };
   const teamSearch = encodeTeamBonuses(updateTeamRoster(defaultTeamBonusConfig(), [a.en, b.en]));
 
@@ -203,6 +221,14 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
           </Link>
         </div>
       </div>
+      <nav className="compare-section-nav" aria-label="本页分区">
+        <button type="button" className="compare-section-link" onClick={() => scrollToCompareSection('facts')}>
+          资料
+        </button>
+        <button type="button" className="compare-section-link" onClick={() => scrollToCompareSection('eval')}>
+          能力评估
+        </button>
+      </nav>
       {linkNote?.kind === 'invalid' && (
         <p className="note" role="status">
           链接中的文明无效，已整组回退为默认对比。
@@ -214,7 +240,9 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
         </p>
       )}
       <section className="compare-facts" id="compare-facts" aria-labelledby="compare-facts-title">
-        <h2 id="compare-facts-title">资料对照</h2>
+        <h2 id="compare-facts-title" tabIndex={-1}>
+          资料对照
+        </h2>
         <p className="note">{DATA_NOTE}</p>
         <table>
           <tbody>
