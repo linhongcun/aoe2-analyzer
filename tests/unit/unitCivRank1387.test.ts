@@ -205,7 +205,8 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
     expect(paramsS.get('bud')).toBe('3000');
     const sideA = parseSide(paramsS.get('a'), { uid: 567, civ: 'Slavs', age: 4, techs: 'f', team: [] });
     const sideB = parseSide(paramsS.get('b'), { uid: 567, civ: 'Teutons', age: 4, techs: 'f', team: [] });
-    expect(Array.isArray(sideA.techs) && sideA.techs.includes(513)).toBe(true);
+    expect(slavs.selTechIds).toContain(513);
+    expect(sideA.techs).toBe('f');
     expect(sideB.techs).toBe('f');
 
     // 331 巨型投石机·不列颠（461 战狼号）已含于 sel，保留 'f' 预设高亮

@@ -69,10 +69,10 @@ export function trainingLines(quote: TrainingQuote, sel: ReadonlySet<number>): {
           kind: 'available',
           id: item.tech.id,
           partial: true,
-          text: `可计入未勾选：${item.tech.zh}（另含未解码效果，满科技不自动勾选）`,
+          text: `可计入未勾选：${item.tech.zh}（另含未解码效果，勾选后计入已解码折扣）`,
         });
         notes.push(
-          `${item.tech.zh}的已解码费用折扣可手动勾选计入，但另含未解码的条件或资源触发效果，满科技不会自动勾选。其研究费用为 ${researchBill(item.tech)}；这笔费用不摊进每名训练价，也不从派出预算里扣除。`,
+          `「${item.tech.zh}」的已解码费用折扣可在科技详情中勾选计入（同代满科技默认勾选），但另含未解码的条件或资源触发效果，计入后当前价格仍非完整最终价。其研究费用为 ${researchBill(item.tech)}；这笔费用不摊进每名训练价，也不从派出预算里扣除。`,
         );
       } else {
         lines.push({ kind: 'available', id: item.tech.id, text: `可计入未勾选：${item.tech.zh}` });

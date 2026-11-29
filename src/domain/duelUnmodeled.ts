@@ -5,6 +5,7 @@
 import { applyCombatAbilityEco, DAT, type DatEco } from './datEffects';
 import { modeledFullProjectiles } from './duelFighter';
 import {
+  allowsRangedChargeTarget,
   getProjectileGuidanceScope,
   hasPositiveDamageReflection,
   hasPositiveEcoAttr,
@@ -21,6 +22,7 @@ import {
   resolveTechChargeGrant,
   type TechChargeGrant,
 } from './duelUnmodeledEco';
+import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
 import type { SimTech } from './simulator';
 import type { Tech, Unit } from './types';
 
@@ -48,7 +50,9 @@ export type UnmodeledKind =
   | 'regen'
   | 'death-heal'
   | 'damage-reflection'
-  | 'projectile-guidance';
+  | 'projectile-guidance'
+  | 'kill-scaling'
+  | 'death-explosion';
 
 export interface UnmodeledMechanism {
   kind: UnmodeledKind;
@@ -83,10 +87,6 @@ const EPS = 1e-9;
 const COMBAT_ABILITY_ARMOR_STRIP = 4;
 const COMBAT_ABILITY_AURA = 32 | 64;
 const COMBAT_ABILITY_ON_HIT = 128;
-/** issue 1522：.dat charge_target 位掩码（步/骑/弓/骑射/僧/民/攻城 = 0xBF；船只 = 0x40；护甲类 16 = 船只）。 */
-const CHARGE_TARGET_LAND_UNIT_MASK = 0xbf;
-const CHARGE_TARGET_SHIP_BIT = 0x40;
-const SHIP_ARMOR_CLASS = 16;
 
 const mech = (kind: UnmodeledKind, pill: string, detail: string): UnmodeledMechanism => ({ kind, pill, detail });
 
@@ -129,40 +129,52 @@ function changesUnmodeledCombatAbility(eco: readonly DatEco[] | undefined, unitI
 }
 
 /**
- * 返回当前文明/单位可用科技列表中，具备净正溅射（a:22）、额外弹矢（a:102/107）、生命回复（a:109）、
- * 近战伤害反弹（a:118）、科技赋予充能攻击（a:62，限固有 chargeType === 0）、
- * 投射物剧毒（DAT.projectilePoison）、投射物直线穿透（DAT.projectilePassThrough）
- * 或改变未建模 combatAbility 位（bit 4/32|64/128）的科技 ID 集合，
- * 供单兵种 SimPanel 开放勾选（与混编模式及 issue 943 费用科技一致；不进入 f/c 自动预设）。
+ * 返回当前文明/单位可用科技列表中，具备净正溅射、额外弹矢、生命回复、近战伤害反弹、
+ * 科技赋予充能、投射物剧毒/直线穿透/追踪提速、改变未建模 combatAbility 位或命中脚本驱动未建模清单的科技 ID 集合，
+ * 供单位 PK 满科技预设与单兵/混编科技面板统一选用。
  */
-export function applicableUnmodeledTechIds(avail: readonly SimTech[], unitId: number, baseCombatAbility = 0, baseChargeType = 0): Set<number> {
+export function applicableUnmodeledTechIds(
+  avail: readonly SimTech[],
+  unitId: number,
+  baseCombatAbility = 0,
+  baseChargeType = 0,
+  unitCls?: readonly number[],
+): Set<number> {
   const ids = new Set<number>();
   for (const { t } of avail) {
-    const eco = DAT.techs[t.en]?.eco;
     if (
-      hasPositiveSplash(eco, unitId) ||
-      hasPositiveExtraProjectiles(eco, unitId) ||
-      hasPositiveRegen(eco, unitId) ||
-      hasPositiveDamageReflection(eco, unitId) ||
-      resolveTechChargeGrant(eco, unitId, baseChargeType) !== null ||
       hasProjectilePoison(t.en, unitId) ||
       hasProjectilePassThrough(t.en, unitId) ||
       hasProjectileGuidance(t.en, unitId) ||
-      changesUnmodeledCombatAbility(eco, unitId, baseCombatAbility)
+      hasScriptedUnmodeledTechForUnit(t.en, unitId, unitCls)
+    ) {
+      ids.add(t.id);
+      continue;
+    }
+    const eco = DAT.techs[t.en]?.eco;
+    if (!eco?.length) continue;
+    let mask = 0;
+    for (const item of eco) {
+      if (item.a === 22) mask |= 1;
+      else if (item.a === 102 || item.a === 107) mask |= 2;
+      else if (item.a === 109) mask |= 4;
+      else if (item.a === 118) mask |= 8;
+      else if (item.a === 62) mask |= 16;
+      else if (item.a === 63) mask |= 32;
+    }
+    if (!mask) continue;
+    if (
+      ((mask & 1) !== 0 && hasPositiveSplash(eco, unitId)) ||
+      ((mask & 2) !== 0 && hasPositiveExtraProjectiles(eco, unitId)) ||
+      ((mask & 4) !== 0 && hasPositiveRegen(eco, unitId)) ||
+      ((mask & 8) !== 0 && hasPositiveDamageReflection(eco, unitId)) ||
+      ((mask & 16) !== 0 && resolveTechChargeGrant(eco, unitId, baseChargeType) !== null) ||
+      ((mask & 32) !== 0 && changesUnmodeledCombatAbility(eco, unitId, baseCombatAbility))
     ) {
       ids.add(t.id);
     }
   }
   return ids;
-}
-
-function allowsRangedChargeTarget(unit: Pick<Unit, 'chargeTarget' | 'cls'>, opponents?: readonly Unit[]): boolean {
-  const target = unit.chargeTarget;
-  if (typeof target !== 'number' || !Number.isInteger(target) || target <= 0) return true;
-  if ((target & CHARGE_TARGET_LAND_UNIT_MASK) !== 0) return true;
-  if ((target & CHARGE_TARGET_SHIP_BIT) === 0) return false;
-  if (opponents && opponents.length > 0) return opponents.some((o) => o.cls.includes(SHIP_ARMOR_CLASS));
-  return unit.cls.includes(SHIP_ARMOR_CLASS);
 }
 
 function detectChargeMechanism(
@@ -221,9 +233,10 @@ export function detectUnitUnmodeled(input: {
   civ: string;
   age: number;
   selectedTechs: readonly Tech[];
+  allies?: readonly Unit[];
   opponents?: readonly Unit[];
 }): UnmodeledMechanism[] {
-  const { unit, civ, age, selectedTechs, opponents } = input;
+  const { unit, civ, age, selectedTechs, allies, opponents } = input;
   const out: UnmodeledMechanism[] = [];
   const ranged = unit.rng > 1;
   const selectedEn = new Set(selectedTechs.map((t) => t.en));
@@ -459,6 +472,9 @@ export function detectUnitUnmodeled(input: {
     if (label && detail) out.push({ kind: 'projectile-guidance', pill: `${label} · ${tech.zh}`, detail, techId: tech.id, techEn: tech.en });
   }
 
+  // 16. 脚本驱动 / 无标准位掩码的固有与科技未建模机制（由 data/game/scripted_unmodeled_mechanisms.json 驱动）
+  out.push(...detectScriptedUnmodeled({ unit, civ, selectedTechs, allies, opponents }));
+
   return out;
 }
 
@@ -468,12 +484,14 @@ export function detectUnitUnmodeled(input: {
 export function collectDuelUnmodeled(entries: readonly DuelUnmodeledInput[]): DuelUnmodeledEntry[] {
   const seen = new Set<string>();
   const out: DuelUnmodeledEntry[] = [];
-  for (const entry of entries) {
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
     const key = `${entry.side}:${entry.unit.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    const allies = entries.filter((e, idx) => idx !== i && e.side === entry.side && e.unit.id !== entry.unit.id).map((e) => e.unit);
     const opponents = entries.filter((e) => e.side !== entry.side).map((e) => e.unit);
-    const mechanisms = detectUnitUnmodeled({ ...entry, opponents });
+    const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents });
     if (!mechanisms.length) continue;
     out.push({ side: entry.side, badge: entry.badge, unit: entry.unit, civ: entry.civ, mechanisms });
   }

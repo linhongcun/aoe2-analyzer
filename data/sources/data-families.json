@@ -218,6 +218,14 @@
       "auditStatus": "manual-input"
     },
     {
+      "file": "data/game/scripted_unmodeled_mechanisms.json",
+      "generator": null,
+      "pin": "manual",
+      "check": [],
+      "tests": ["tests/unit/duelFullTechBlindspots1656.test.ts"],
+      "auditStatus": "manual-input"
+    },
+    {
       "file": "data/content/timelines/civs.json",
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",

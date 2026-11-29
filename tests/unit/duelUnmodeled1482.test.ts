@@ -482,7 +482,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
   });
 
   it('验收 6：单位满科技对照（358/6/283/532/529/1103/2704 及单文明 1922/1793/1302）、PK 跳转与零内部字段泄漏', () => {
-    // 1) 358 长枪兵 & 6 精锐掷矛手：契丹行含「近战伤害反弹 · 札甲」，跳转展开显式 ID 含 1006
+    // 1) 358 长枪兵 & 6 精锐掷矛手：契丹行含「近战伤害反弹 · 札甲」，1006 已纳入 f 预设，跳转保持 .f.
     for (const [uid, oppCiv] of [
       [358, 'Japanese'],
       [6, 'Britons'],
@@ -491,12 +491,11 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       const khiRow = rank.rows.find((r) => r.civ === 'Khitans')!;
       const oppRow = rank.rows.find((r) => r.civ === oppCiv)!;
       expect(khiRow.unmodeledPills, `unit ${uid}`).toContain('近战伤害反弹 · 札甲');
-      expect(khiRow.selTechIds).not.toContain(1006);
+      expect(khiRow.selTechIds).toContain(1006);
       expect(khiRow.activeUnmodeledTechIds).toContain(1006);
       const href = buildCivRankDuelHref(uid, khiRow, oppRow, 4, rank.combatKind);
       const aParam = new URLSearchParams(href.split('?')[1]).get('a')!;
-      expect(aParam).not.toContain('.f.');
-      expect(aParam.split('.')[3]!.split('-').map(Number)).toContain(1006);
+      expect(aParam).toBe(`${uid}.Khitans.4.f.`);
     }
 
     // 2) 283 重装骑士：罗马行含「蓄力增伤攻击 · 野战军」，884 在 f 预设内故跳转保持 .f.
@@ -516,7 +515,8 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
     expect(byz532.unmodeledPills).toEqual(['充能远程攻击 · 虹吸管']);
     expect(jpn532.unmodeledPills).not.toContain('充能远程攻击 · 虹吸管');
     const a532 = new URLSearchParams(buildCivRankDuelHref(532, byz532, jpn532, 4, rank532.combatKind).split('?')[1]).get('a')!;
-    expect(a532.split('.')[3]!.split('-').map(Number)).toContain(909);
+    expect(byz532.selTechIds).toContain(909);
+    expect(a532).toBe('532.Byzantines.4.f.');
 
     for (const uid of [529, 1103]) {
       const rank = buildUnitCivRank(ctx, byId[uid]!, 4);

@@ -385,7 +385,7 @@ describe('Issue 1441 骑兵与机动五国单兵站桩、拉扯与未建模提�
     const khmScorpDefault = resolve(ctx, core.unitById, { uid: 542, civ: 'Khmer', age: 4, techs: 'f', team: [] }, 1);
     expect(isUnavail(khmScorpDefault)).toBe(false);
     if (!isUnavail(khmScorpDefault)) {
-      expect(khmScorpDefault.sel.has(623)).toBe(false);
+      expect(khmScorpDefault.sel.has(623)).toBe(true);
       expect(khmScorpDefault.S.rng).toBe(9);
       const pills = detectUnitUnmodeled({
         unit: khmScorpDefault.u,
@@ -393,7 +393,19 @@ describe('Issue 1441 骑兵与机动五国单兵站桩、拉扯与未建模提�
         age: 4,
         selectedTechs: [...khmScorpDefault.sel].map((id) => core.techById[id]!).filter(Boolean),
       }).map((m) => m.pill);
-      expect(pills).toEqual(['直线穿透']);
+      expect(pills).toEqual(['额外弹矢 · 双箭弩', '直线穿透']);
+    }
+    const khmScorpNone = resolve(ctx, core.unitById, { uid: 542, civ: 'Khmer', age: 4, techs: [], team: [] }, 1);
+    if (!isUnavail(khmScorpNone)) {
+      expect(khmScorpNone.sel.has(623)).toBe(false);
+      expect(
+        detectUnitUnmodeled({
+          unit: khmScorpNone.u,
+          civ: 'Khmer',
+          age: 4,
+          selectedTechs: [...khmScorpNone.sel].map((id) => core.techById[id]!).filter(Boolean),
+        }).map((m) => m.pill),
+      ).toEqual(['直线穿透']);
     }
   });
 });

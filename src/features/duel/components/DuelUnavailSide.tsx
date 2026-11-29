@@ -64,7 +64,9 @@ export function UnavailSide({
             <button
               type="button"
               className="pk-act pri"
-              onClick={() => onChange({ ...switchSideUnit(context.core.techById, spec, sub.id, sub.chargeType ?? 0), age: Math.max(spec.age, sub.age) })}
+              onClick={() =>
+                onChange({ ...switchSideUnit(context.core.techById, spec, sub.id, sub.chargeType ?? 0, sub.cls), age: Math.max(spec.age, sub.age) })
+              }
             >
               换成{sub.zh}
             </button>
@@ -83,7 +85,7 @@ export function UnavailSide({
             civ={side.civ}
             list={fams}
             formatLabel={formatUnitLabel}
-            onChange={(x) => onChange(switchSideUnit(context.core.techById, spec, x.id, x.chargeType ?? 0))}
+            onChange={(x) => onChange(switchSideUnit(context.core.techById, spec, x.id, x.chargeType ?? 0, x.cls))}
           />
         </div>
         <div className="duel-civ-slot">

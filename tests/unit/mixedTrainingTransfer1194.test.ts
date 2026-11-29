@@ -104,7 +104,7 @@ describe('#1194 mixed duel training transfer', () => {
     expect(transfer(b, 'b')).toHaveProperty('to');
   });
 
-  it('fails closed on a real unimplemented resource modifier and names the technology', () => {
+  it('transfers verified partial pricing tech (Mapuche 1380) with estimation, and fails closed on truly unverified resource modifiers (690/755)', () => {
     const mapuche = {
       civ: 'Mapuche',
       age: '4',
@@ -116,7 +116,35 @@ describe('#1194 mixed duel training transfer', () => {
       ],
     };
     expect(resolveMixedSide(simulation, CORE, mapuche, 'a').errors).toEqual([]);
-    expect(transfer(mapuche)).toMatchObject({ errors: [{ field: 'mix-a-techs', message: expect.stringContaining('布图马普') }] });
+    const mapuchePlan = transfer(mapuche);
+    expect(mapuchePlan).toHaveProperty('to');
+    if ('to' in mapuchePlan) {
+      expect(mapuchePlan.notice.pricing).toEqual(['布图马普']);
+      const decoded = decodeTrainTotal(new URL(mapuchePlan.to, 'https://example.test').search);
+      const evaluated = evaluateTrainTotal(context, decoded.config);
+      expect(evaluated.incomplete).toBe(true);
+      expect(evaluated.lines[0]?.cost).toEqual({ Wood: 42.5, Gold: 47 });
+    }
+
+    const cumans = {
+      civ: 'Cumans',
+      age: '4',
+      team: [],
+      techs: ['690'],
+      rows: [{ uid: '546', qty: '2' }],
+    };
+    expect(resolveMixedSide(simulation, CORE, cumans, 'a').errors).toEqual([]);
+    expect(transfer(cumans)).toMatchObject({ errors: [{ field: 'mix-a-techs', message: expect.stringContaining('库曼雇佣兵') }] });
+
+    const burgundians = {
+      civ: 'Burgundians',
+      age: '4',
+      team: [],
+      techs: ['755'],
+      rows: [{ uid: '569', qty: '2' }],
+    };
+    expect(resolveMixedSide(simulation, CORE, burgundians, 'a').errors).toEqual([]);
+    expect(transfer(burgundians)).toMatchObject({ errors: [{ field: 'mix-a-techs', message: expect.stringContaining('弗拉芒革命') }] });
   });
 
   it('auto-adds an available non-free unlock when omitted and stays idempotent when already selected', () => {
@@ -170,7 +198,7 @@ function buildPreset(civ: string, age: number, rows: MixedSideInput['rows'], mod
   if (mode === 'none') return base;
   const view = resolveMixedSide(simulation, CORE, base, 'a');
   const selected = view.techs
-    .filter((option) => (option.numeric || (option.cost && !option.partial)) && militaryTechAge(civ, option.t.id, option.t.age) <= targetAge)
+    .filter((option) => (option.numeric || option.unmodeled || option.cost || option.partial) && militaryTechAge(civ, option.t.id, option.t.age) <= targetAge)
     .map((option) => String(option.t.id));
   return { ...base, techs: selected };
 }
@@ -371,7 +399,9 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
           checked++;
 
           const fullTechs = noneView.techs
-            .filter((option) => (option.numeric || (option.cost && !option.partial)) && militaryTechAge(civ.en, option.t.id, option.t.age) <= age)
+            .filter(
+              (option) => (option.numeric || option.unmodeled || option.cost || option.partial) && militaryTechAge(civ.en, option.t.id, option.t.age) <= age,
+            )
             .map((option) => String(option.t.id));
           const fullInput: MixedSideInput = { ...noneInput, techs: fullTechs };
           const fullView = resolveMixedSide(simulation, CORE, fullInput, 'a');

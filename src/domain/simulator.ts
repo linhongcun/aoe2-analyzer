@@ -16,6 +16,7 @@ import {
 import { DAT } from './datEffects';
 import { getProjectileGuidanceScope, hasPositiveDamageReflection, projectileGuidanceUnitScopeNote, resolveTechChargeGrant } from './duelUnmodeledEco';
 import { applyEffectValue } from './numericEffects';
+import { hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
 
 export interface SimContext {
   techs: Tech[];
@@ -90,59 +91,76 @@ export function applyEffects(S: StatSet, list: readonly Effect[]): void {
 export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   const st = civStatus(ctx.trees, civ);
   const r: SimTech[] = [];
+  const seen = new Set<number>();
+  const add = (item: SimTech) => {
+    seen.add(item.t.id);
+    r.push(item);
+  };
   const ex = CIV_TECH_EXTRAS[civ] ?? {};
   Object.keys(TECH_EFFECTS).forEach((n) => {
     const t = ctx.techByEn[n];
     if (!t || !st['t' + t.id]) return;
     if (t.type === 'UniqueTech' && !t.civs.includes(civ)) return;
     const ef = [...TECH_EFFECTS[n]!.filter(([f]) => f(u)).flatMap((x) => x[1]), ...(ex[n] ?? []).filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx)];
-    if (ef.length) r.push({ t, ef });
+    if (ef.length) add({ t, ef });
   });
   // 本文明加成由科技触发、但通用科技本身不作用于该单位（如印加村民 + 锻造）
   Object.entries(ex).forEach(([n, l]) => {
     const t = ctx.techByEn[n];
-    if (!t || !st['t' + t.id] || r.some((x) => x.t.id === t.id)) return;
+    if (!t || !st['t' + t.id] || seen.has(t.id)) return;
     const ef = l.filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx);
-    if (ef.length) r.push({ t, ef });
+    if (ef.length) add({ t, ef });
   });
-  ctx.techs
-    .filter(
-      (t) =>
-        t.type === 'UniqueTech' &&
-        t.civs.includes(civ) &&
-        !getProjectileGuidanceScope(t.en) &&
-        !r.some((x) => x.t.id === t.id) &&
-        !DAT.techs[t.en]?.excluded?.includes(u.id),
-    )
-    .forEach((t) => r.push({ t, ef: null }));
-  // issue 1509：按 DAT.projectileGuidance 精准挂载投射物追踪/弹速科技，不泄露至非适用单位
-  ctx.techs.forEach((t) => {
-    const scope = getProjectileGuidanceScope(t.en);
-    if (!scope || !st['t' + t.id] || !t.civs.includes(civ) || !scope.units.includes(u.id)) return;
-    if (r.some((x) => x.t.id === t.id) || DAT.techs[t.en]?.excluded?.includes(u.id)) return;
-    const scopeNote = projectileGuidanceUnitScopeNote(scope);
-    r.push(scopeNote ? { t, ef: null, scopeNote } : { t, ef: null });
-  });
-  // issue 1482：按固定数据补充无 rules 但带单位级近战反伤（a:118）或科技赋予充能（a:62）的常规研究科技（如虹吸管 909）
   const baseChargeType = u.chargeType ?? 0;
-  ctx.techs
-    .filter((t) => {
-      if (t.type === 'UniqueTech' || st['t' + t.id] !== 1 || !t.civs.includes(civ)) return false;
-      if (r.some((x) => x.t.id === t.id) || DAT.techs[t.en]?.excluded?.includes(u.id)) return false;
-      const eco = DAT.techs[t.en]?.eco;
-      return hasPositiveDamageReflection(eco, u.id) || resolveTechChargeGrant(eco, u.id, baseChargeType) !== null;
-    })
-    .forEach((t) => r.push({ t, ef: null }));
+  for (const t of ctx.techs) {
+    if (seen.has(t.id)) continue;
+    if (t.type === 'UniqueTech') {
+      if (!t.civs.includes(civ)) continue;
+      const datTech = DAT.techs[t.en];
+      if (datTech?.excluded?.includes(u.id)) continue;
+      const guidance = getProjectileGuidanceScope(t.en);
+      if (guidance) {
+        if (st['t' + t.id] && guidance.units.includes(u.id)) {
+          const scopeNote = projectileGuidanceUnitScopeNote(guidance);
+          add(scopeNote ? { t, ef: null, scopeNote } : { t, ef: null });
+        }
+        continue;
+      }
+      add({ t, ef: null });
+      continue;
+    }
+    if (st['t' + t.id] !== 1) continue;
+    const guidance = getProjectileGuidanceScope(t.en);
+    if (guidance) {
+      if (t.civs.includes(civ) && !DAT.techs[t.en]?.excluded?.includes(u.id) && guidance.units.includes(u.id)) {
+        const scopeNote = projectileGuidanceUnitScopeNote(guidance);
+        add(scopeNote ? { t, ef: null, scopeNote } : { t, ef: null });
+      }
+      continue;
+    }
+    if (hasScriptedUnmodeledTechForUnit(t.en, u.id, u.cls)) {
+      if (t.civs.includes(civ) && !DAT.techs[t.en]?.excluded?.includes(u.id)) add({ t, ef: null });
+      continue;
+    }
+    const datTech = DAT.techs[t.en];
+    const eco = datTech?.eco;
+    if (!eco?.length) continue;
+    if (!eco.some((e) => e.a === 118 || e.a === 62)) continue;
+    if (!t.civs.includes(civ) || datTech?.excluded?.includes(u.id)) continue;
+    if (hasPositiveDamageReflection(eco, u.id) || resolveTechChargeGrant(eco, u.id, baseChargeType) !== null) {
+      add({ t, ef: null });
+    }
+  }
   TEXT_ONLY_TECHS.forEach((n) => {
     const t = ctx.techByEn[n];
     if (!t || !st['t' + t.id]) return;
     if (n === 'Ballistics') {
       const scope = ballisticsScope(u.id);
       if (!scope) return;
-      r.push(scope === 'charge-only' ? { t, ef: null, scopeNote: BALLISTICS_CHARGE_ONLY_NOTE, chargeOnly: true } : { t, ef: null });
+      add(scope === 'charge-only' ? { t, ef: null, scopeNote: BALLISTICS_CHARGE_ONLY_NOTE, chargeOnly: true } : { t, ef: null });
       return;
     }
-    r.push({ t, ef: null });
+    add({ t, ef: null });
   });
   return r;
 }

@@ -115,9 +115,21 @@ test('#1194 无效侧定位并保留输入，另一方独立，失效版本暂�
       ],
     },
   });
+  await expect(a).toBeVisible();
+  await expect(b).toBeVisible();
+  await open(page, {
+    ...fixture,
+    a: {
+      civ: 'Cumans',
+      age: '4',
+      techs: ['690'],
+      team: [],
+      rows: [{ uid: '546', qty: '2' }],
+    },
+  });
   await expect(a).toHaveCount(0);
   await expect(b).toBeVisible();
-  await expect(blocked).toContainText('布图马普');
+  await expect(blocked).toContainText('库曼雇佣兵');
   const malformed = encodeMixedDuel(fixture);
   malformed.set('ma', '{');
   await page.goto('./#/duel?' + malformed);

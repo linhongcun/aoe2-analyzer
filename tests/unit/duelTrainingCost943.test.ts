@@ -105,31 +105,17 @@ describe('#943 单位 PK 训练价', () => {
     expect(countForBudget(withTech.training.price.cost, 1000)).toBe(20);
   });
 
-  it('布图马普为部分解码：满科技默认未选，手选折算并常显未解码边界；非法操作仍整项跳过', () => {
+  it('布图马普为部分解码：满科技默认勾选折算并常显未解码边界，取消勾选回退原价且文案准确；非法操作仍整项跳过', () => {
     const costs = applicableTrainingTechs(ctx, bolas, 'Mapuche', 4);
     const item = costs.find((row) => row.tech.id === butalmapu.id);
     expect(item).toEqual({ tech: butalmapu, supported: true, partial: true });
 
     const full = side(bolas.id, 'Mapuche', 4, 'f');
-    expect(full.sel.has(butalmapu.id)).toBe(false);
-    expect(full.training.price.cost).toEqual({ Wood: 50, Gold: 55 });
-    const offView = trainingLines(full.training, full.sel);
-    expect(offView.lines.find((line) => line.id === butalmapu.id)).toEqual({
-      kind: 'available',
-      id: butalmapu.id,
-      partial: true,
-      text: '可计入未勾选：布图马普（另含未解码效果，满科技不自动勾选）',
-    });
-    const offNote = offView.notes.find((line) => line.includes('布图马普'));
-    expect(offNote).toContain('满科技不会自动勾选');
-    expect(offNote).toContain(`${butalmapu.cost.Food} 食物`);
-    expect(offNote).toContain(`${butalmapu.rt} 秒`);
-
-    const picked = side(bolas.id, 'Mapuche', 4, [butalmapu.id]);
-    expect(picked.training.price.cost).toEqual({ Wood: 42.5, Gold: 47 });
-    expect(picked.training.price.cost.Food).toBeUndefined();
-    expect(picked.training.price.cost.Stone).toBeUndefined();
-    const onView = trainingLines(picked.training, picked.sel);
+    expect(full.sel.has(butalmapu.id)).toBe(true);
+    expect(full.training.price.cost).toEqual({ Wood: 42.5, Gold: 47 });
+    expect(full.training.price.cost.Food).toBeUndefined();
+    expect(full.training.price.cost.Stone).toBeUndefined();
+    const onView = trainingLines(full.training, full.sel);
     expect(onView.lines.find((line) => line.id === butalmapu.id)).toEqual({
       kind: 'applied',
       id: butalmapu.id,
@@ -137,6 +123,22 @@ describe('#943 单位 PK 训练价', () => {
       text: '已计入：布图马普（木材 −7.5，黄金 −8）；另含未解码效果，当前价格非完整最终价',
     });
     expect(onView.notes.some((line) => line.includes('另含未解码的条件或资源触发效果'))).toBe(true);
+
+    const unchecked = side(bolas.id, 'Mapuche', 4, []);
+    expect(unchecked.sel.has(butalmapu.id)).toBe(false);
+    expect(unchecked.training.price.cost).toEqual({ Wood: 50, Gold: 55 });
+    const offView = trainingLines(unchecked.training, unchecked.sel);
+    expect(offView.lines.find((line) => line.id === butalmapu.id)).toEqual({
+      kind: 'available',
+      id: butalmapu.id,
+      partial: true,
+      text: '可计入未勾选：布图马普（另含未解码效果，勾选后计入已解码折扣）',
+    });
+    const offNote = offView.notes.find((line) => line.includes('布图马普'));
+    expect(offNote).toContain('同代满科技默认勾选');
+    expect(offNote).not.toContain('满科技不会自动勾选');
+    expect(offNote).toContain(`${butalmapu.cost.Food} 食物`);
+    expect(offNote).toContain(`${butalmapu.rt} 秒`);
 
     // 临时注入无战斗效果的非法 op 科技，锁住完全未支持科技的回退与文案边界。
     const hussite = techByEn('Hussite Reforms');

@@ -242,7 +242,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
     const avail = simTechs(ctx, u, civ);
     const ok = new Set(avail.map((x) => x.t.id));
     const costs = applicableTrainingTechs(ctx, u, civ, age, earlyAgeMarker);
-    const sel = selectTrainingIds('f', avail, age, costs, civ, u.id);
+    const sel = selectTrainingIds('f', avail, age, costs, civ, u.id, u.chargeType ?? 0, u.combatAbility ?? 0, u.cls);
 
     const collector = createUnitRankTraceCollector(u, avail, age);
     const S = simulate(ctx, u, civ, age, sel, new Set(), collector.trace, 0);
@@ -260,7 +260,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
     const simTechIds = selTechIds.filter((id) => allowedSimIds.has(id));
 
     // 显式合并当前时代可用未建模特色科技与数据驱动常规未建模科技 ID
-    const unmodeledSet = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0);
+    const unmodeledSet = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
     const activeUnmodeledTechIds = avail
       .filter((x) => unmodeledSet.has(x.t.id) && militaryTechAge(civ, x.t.id, x.t.age) <= age)
       .map((x) => x.t.id)

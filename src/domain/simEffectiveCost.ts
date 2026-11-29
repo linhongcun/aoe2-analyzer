@@ -119,12 +119,12 @@ export function costTechBadgeMap(costTechs: readonly SimCostTech[]): Map<number,
   return map;
 }
 
-/** 自动预设（满科技 / 时代预设）纳入的费用科技 ID：仅含完全可解码的 supported && !partial。 */
+/** 自动预设（满科技 / 时代预设）纳入的费用科技 ID：所有 supported === true（含合法已解码折扣的 partial 项），排除非法操作项。 */
 export function presetCostTechIds(costTechs: readonly SimCostTech[], scope: 'all' | number): Set<number> {
   const limit = scope === 'all' ? 4 : scope;
   const ids = new Set<number>();
   for (const item of costTechs) {
-    if (item.supported && !item.partial && item.tech.age <= limit) ids.add(item.tech.id);
+    if (item.supported && item.tech.age <= limit) ids.add(item.tech.id);
   }
   return ids;
 }

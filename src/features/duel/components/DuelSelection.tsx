@@ -145,7 +145,11 @@ export function Side({
   const extraTeam = new Set(spec.team.filter((id) => TEAM_BONUSES[id]?.[0] !== side.civ));
   const selectTier = (targetTier: Unit) => {
     const nextUid = isSubform ? (targetTier.form?.id ?? targetTier.id) : targetTier.id;
-    onChange(isSubform ? switchSideForm(simCtx, core.unitById, spec, nextUid) : switchSideUnit(core.techById, spec, nextUid, targetTier.chargeType ?? 0));
+    onChange(
+      isSubform
+        ? switchSideForm(simCtx, core.unitById, spec, nextUid)
+        : switchSideUnit(core.techById, spec, nextUid, targetTier.chargeType ?? 0, targetTier.cls),
+    );
   };
   return (
     <div className={`duel-side side-${k} civ-art-host`} id={`duel-${k}`}>
@@ -204,7 +208,7 @@ export function Side({
             civ={side.civ}
             list={fams}
             formatLabel={formatUnitLabel}
-            onChange={(x) => onChange(switchSideUnit(core.techById, spec, x.id, x.chargeType ?? 0))}
+            onChange={(x) => onChange(switchSideUnit(core.techById, spec, x.id, x.chargeType ?? 0, x.cls))}
           />
           {elite && (
             <span className="eseg" role="radiogroup" aria-label="普通/精锐" onKeyDown={radioKeyboard}>
@@ -398,17 +402,19 @@ export function Side({
             selectableWithoutEffect={
               new Set([
                 ...side.training.costs.map((item) => item.tech.id),
-                ...applicableUnmodeledTechIds(side.avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0),
+                ...applicableUnmodeledTechIds(side.avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls),
                 ...side.sel,
               ])
             }
             presetExtra={(scope) => {
               const limit = scope === 'all' ? 4 : scope;
-              return new Set(
-                side.training.costs
-                  .filter((item) => item.supported && !item.partial && militaryTechAge(side.civ, item.tech.id, item.tech.age) <= limit)
+              const unmodeled = applicableUnmodeledTechIds(side.avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
+              return new Set([
+                ...side.training.costs
+                  .filter((item) => item.supported && militaryTechAge(side.civ, item.tech.id, item.tech.age) <= limit)
                   .map((item) => item.tech.id),
-              );
+                ...side.avail.filter((row) => unmodeled.has(row.t.id) && militaryTechAge(side.civ, row.t.id, row.t.age) <= limit).map((row) => row.t.id),
+              ]);
             }}
             techById={core.techById}
             rows={rows}

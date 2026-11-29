@@ -11,6 +11,7 @@ import { DAT, type DatEco, type DatFile } from './datEffects';
 import { getProjectileGuidanceScope } from './duelUnmodeledEco';
 import { GARRISON_NUMERIC_EFFECT_TECH_IDS } from './garrisonTechs';
 import { TRADE_FEE_RES, TRIBUTE_TAX_RES } from './marketFeeFacts';
+import { matchesScriptedTechUnit, scriptedTechMechanism } from './scriptedUnmodeled';
 import type { Building, Tech, Unit } from './types';
 import { isUnitCostAttribute } from './unitCostAttrs';
 
@@ -315,6 +316,17 @@ export function classifyTechDataConsumption(
   const poisonScope = dat.projectilePoison?.[tech.en];
   const passThroughScope = dat.projectilePassThrough?.[tech.en];
   const guidanceScope = getProjectileGuidanceScope(tech.en, dat);
+  const scriptedScope = scriptedTechMechanism(tech.en);
+  const scriptedTargetIds = scriptedScope
+    ? [
+        ...(scriptedScope.units ?? []),
+        ...(scriptedScope.armorClasses?.length && deps.unitById
+          ? Object.values(deps.unitById)
+              .filter((u) => techOwnedByEntity(u.civs) && matchesScriptedTechUnit(scriptedScope, u.id, u.cls))
+              .map((u) => u.id)
+          : []),
+      ]
+    : [];
 
   // 独立科技模拟器仅对弹道学与投射物追踪/弹速科技展示数据驱动 scopeNote；其余单位未建模战斗机制仅由单位 PK（duelUnmodeled）读取提示
   if (tech.id === BALLISTICS_TECH_ID && Boolean(dat.ballistics)) {
@@ -329,12 +341,14 @@ export function classifyTechDataConsumption(
     ...(poisonScope?.units ?? []),
     ...(passThroughScope?.units ?? []),
     ...(guidanceScope?.units ?? []),
+    ...scriptedTargetIds,
   ];
   const hasDuelUnmodeled =
     hasUnitTarget(duelUnmodeledTargetIds) ||
     (poisonScope?.units.length ?? 0) > 0 ||
     (passThroughScope?.units.length ?? 0) > 0 ||
-    (guidanceScope?.units.length ?? 0) > 0;
+    (guidanceScope?.units.length ?? 0) > 0 ||
+    Boolean(scriptedScope && (!deps.unitById || scriptedTargetIds.length > 0));
   if (hasDuelUnmodeled) {
     notices.push('duel-unmodeled');
     if (hasMultiCivUnitTarget(duelUnmodeledTargetIds)) {

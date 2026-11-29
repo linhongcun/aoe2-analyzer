@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "patch": "DE Update 188329",
+    "verifiedDate": "2026-11-29",
+    "source": "DE Update 188329 游戏实测与官方说明"
+  },
+  "units": [
+    {
+      "id": "wei-tiger-cavalry-kill-scaling",
+      "kind": "kill-scaling",
+      "civs": ["Wei"],
+      "units": [1949, 1951],
+      "pill": "击杀属性成长",
+      "detail": "当前按固定基础属性结算，未计入击杀敌方军事单位后获得的生命值与攻击力成长；持续收割战局中实际战力明显高于此处估算。"
+    },
+    {
+      "id": "aztecs-jaguar-warrior-kill-scaling",
+      "kind": "kill-scaling",
+      "civs": ["Aztecs"],
+      "units": [725, 726],
+      "pill": "击杀攻击成长",
+      "detail": "当前按固定攻击力结算，未计入每次击杀敌方军事单位带来的攻击成长（每击杀 +1，上限 +4）；连续作战时实际输出高于此处估算。"
+    },
+    {
+      "id": "bohemians-hussite-wagon-rear-mitigation",
+      "kind": "aura",
+      "civs": ["Bohemians"],
+      "units": [1704, 1706],
+      "requiresAllies": true,
+      "requiresRangedOpponent": true,
+      "pill": "后排远程减伤",
+      "detail": "当前未计入胡斯派战车为身后友军减免 50% 远程弹道伤害的保护光环；本场混编含其他友军且对手含远程单位，己方后排实际承伤能力高于此处估算。"
+    }
+  ],
+  "techs": [
+    {
+      "techEn": "Incendiaries",
+      "techId": 910,
+      "kind": "death-explosion",
+      "units": [1103, 529, 532],
+      "label": "沉没爆炸",
+      "detail": "当前未计入喷火船被击沉时引爆造成的范围伤害（已选科技「燃烧弹」；未勾选该科技时本项不会触发）；密集海战贴脸换船时实际输出高于此处估算。"
+    },
+    {
+      "techEn": "Coiled Serpent Array",
+      "techId": 1070,
+      "kind": "aura",
+      "units": [93, 358, 359, 1959, 1961],
+      "label": "相邻额外生命",
+      "detail": "当前按单兵基础生命值结算，未计入长矛兵系与白毦兵相邻编队时获得的额外生命值（已选科技「盘蛇阵」；未勾选该科技时本项不会触发）；成群作战时实际生存能力高于此处估算。"
+    },
+    {
+      "techEn": "Ordo Cavalry",
+      "techId": 1007,
+      "kind": "regen",
+      "units": [448, 546, 441, 1370, 1372, 329, 330],
+      "label": "生命回复",
+      "detail": "当前未计入战斗中的生命回复（已选科技「斡鲁朵骑兵」；未勾选该科技时本项不会触发）；持久战中实际生存能力通常高于此处估算。"
+    },
+    {
+      "techEn": "Hamask",
+      "techId": 1484,
+      "kind": "damaged-bonus",
+      "armorClasses": [1],
+      "label": "失血提高攻击",
+      "detail": "当前按固定攻击力结算，未计入步兵随生命值损失逐步提高的攻击力（已选科技「哈马思克」；未勾选该科技时本项不会触发）；残血缠斗时实际输出高于此处估算。"
+    },
+    {
+      "techEn": "Shield Wall",
+      "techId": 1464,
+      "kind": "aura",
+      "armorClasses": [1],
+      "label": "成群额外护甲",
+      "detail": "当前按单兵面板护甲结算，未计入步兵成群作战时获得的额外护甲（已选科技「盾墙」；未勾选该科技时本项不会触发）；群战接敌时实际承伤能力高于此处估算。"
+    },
+    {
+      "techEn": "Red Cliff Tactics",
+      "techId": 1080,
+      "kind": "on-hit",
+      "units": [1968, 1970, 1104, 527, 528],
+      "shipTargetOnly": true,
+      "label": "对船火焰伤害",
+      "detail": "当前未计入对船只与建筑造成的持续火焰伤害（已选科技「赤壁战术」；未勾选该科技时本项不会触发，且仅在对手含船只时提示）；海战对拼时实际输出高于此处估算。"
+    }
+  ]
+}

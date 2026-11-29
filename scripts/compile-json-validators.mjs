@@ -22,6 +22,12 @@ const targets = [
     'NavalEvaluationData',
   ],
   ['map-tactics', 'content-map-tactics.json', "import type { MapTacticsCatalog } from '../../../domain/mapTactics';", 'MapTacticsCatalog'],
+  [
+    'scripted-unmodeled-mechanisms',
+    'data-scripted-unmodeled-mechanisms.json',
+    "import type { ScriptedUnmodeledData } from '../../../domain/scriptedUnmodeled';",
+    'ScriptedUnmodeledData',
+  ],
 ];
 
 // Ajv's standalone output uses require for a few tiny string/equality helpers.

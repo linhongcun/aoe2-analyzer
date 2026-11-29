@@ -69,6 +69,9 @@ const structureMutations: Mutation[] = [
   { file: 'siege', path: ['audit', 'ageAutoBuildings', 0, 'ignoredUpgradeCommands'], value: 'bad' },
   { file: 'build-orders/hybrid-fish-18', path: ['steps', 0, 'actions'], value: [{ type: 'train', unit: '83' }] },
   { file: 'patches/185872', path: ['entries', 0, 'source'], value: '/internal/patch-notes' },
+  { file: 'scripted_unmodeled_mechanisms', path: ['units', 0, 'kind'], value: 'invalid' },
+  { file: 'scripted_unmodeled_mechanisms', path: ['techs', 0, 'techId'], value: '910' },
+  { file: 'scripted_unmodeled_mechanisms', path: ['meta', 'extra'], value: true },
 ];
 
 describe('#285 生成数据保留各领域的精确结构', () => {
@@ -138,6 +141,7 @@ const sourceMutations: Mutation[] = [
   { file: 'build-orders/hybrid-fish-18', path: ['sources', 0, 'ref'], value: 'owner/repository@abcdef12' },
   { file: 'build-orders/hybrid-fish-18', path: ['sources', 0, 'section'], value: 'src/content/build-orders/example.yaml' },
   { file: 'build-orders/hybrid-fish-18', path: ['license'], value: '提交 abcdef12 转写' },
+  { file: 'scripted_unmodeled_mechanisms', path: ['meta', 'source'], value: 'SHA256: internal digest' },
 ];
 describe('#285 生成数据的可见来源与内部 provenance 分开校验', () => {
   it('真实费用把文明加成作为玩家来源，不能把内部定位写进 bon', async () => {

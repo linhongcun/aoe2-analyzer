@@ -3,7 +3,8 @@
  * 100% 由固定 DAT 导出数据驱动，零硬编码单位或科技 ID 白名单。
  */
 import { DAT, type DatEco, type DatFile, type DatProjectileGuidanceScope } from './datEffects';
-import type { Tech } from './types';
+import { matchesScriptedTechUnit, scriptedTechMechanism } from './scriptedUnmodeled';
+import type { Tech, Unit } from './types';
 import { isUnitCostAttribute } from './unitCostAttrs';
 
 const EPS = 1e-9;
@@ -214,21 +215,29 @@ export function isSingleShotChargeProjectileEco(eco: readonly DatEco[] | undefin
  * 非上述五类作用域科技原样保留（返回 true）；命中作用域的科技须通过文明归属校验，
  * 且对目标单位仍具备任一有效规则、未建模或费用效果（如 997 在 1948 楼船上的 a:107 set 11）方可保留。
  */
-export function keepsScopedUnmodeledTech(tech: Tech | undefined, civ: string | undefined, unitId: number, baseChargeType = 0): boolean {
+export function keepsScopedUnmodeledTech(
+  tech: Tech | undefined,
+  civ: string | undefined,
+  unitId: number,
+  baseChargeType = 0,
+  unitCls?: readonly number[],
+): boolean {
   if (!tech) return true;
   const poison = DAT.projectilePoison?.[tech.en];
   const passThrough = DAT.projectilePassThrough?.[tech.en];
   const guidance = getProjectileGuidanceScope(tech.en);
+  const scripted = scriptedTechMechanism(tech.en);
   const datTech = DAT.techs[tech.en];
   const eco = datTech?.eco;
   const hasAnyReflection = hasAnyPositiveDamageReflection(eco);
   const hasAnyCharge = hasAnyPositiveTechCharge(eco);
-  if (!poison && !passThrough && !guidance && !hasAnyReflection && !hasAnyCharge) return true;
+  if (!poison && !passThrough && !guidance && !scripted && !hasAnyReflection && !hasAnyCharge) return true;
   if (civ !== undefined && !tech.civs.includes(civ)) return false;
   if (
     poison?.units.includes(unitId) ||
     passThrough?.units.includes(unitId) ||
     guidance?.units.includes(unitId) ||
+    (scripted && matchesScriptedTechUnit(scripted, unitId, unitCls)) ||
     hasPositiveDamageReflection(eco, unitId) ||
     resolveTechChargeGrant(eco, unitId, baseChargeType) !== null ||
     hasPositiveExtraProjectiles(eco, unitId) ||
@@ -239,4 +248,18 @@ export function keepsScopedUnmodeledTech(tech: Tech | undefined, civ: string | u
     return true;
   }
   return Boolean(datTech?.rules.some((r) => !r.b && r.t.includes(unitId)));
+}
+
+/** issue 1522：.dat charge_target 位掩码（步/骑/弓/骑射/僧/民/攻城 = 0xBF；船只 = 0x40；护甲类 16 = 船只）。 */
+const CHARGE_TARGET_LAND_UNIT_MASK = 0xbf;
+const CHARGE_TARGET_SHIP_BIT = 0x40;
+const SHIP_ARMOR_CLASS = 16;
+
+export function allowsRangedChargeTarget(unit: Pick<Unit, 'chargeTarget' | 'cls'>, opponents?: readonly Unit[]): boolean {
+  const target = unit.chargeTarget;
+  if (typeof target !== 'number' || !Number.isInteger(target) || target <= 0) return true;
+  if ((target & CHARGE_TARGET_LAND_UNIT_MASK) !== 0) return true;
+  if ((target & CHARGE_TARGET_SHIP_BIT) === 0) return false;
+  if (opponents && opponents.length > 0) return opponents.some((o) => o.cls.includes(SHIP_ARMOR_CLASS));
+  return unit.cls.includes(SHIP_ARMOR_CLASS);
 }

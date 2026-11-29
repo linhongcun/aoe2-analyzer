@@ -79,7 +79,10 @@ test('海战同型满额多弹丸主流程、4 发长船、高甲保底、未建
   await expect(page.locator('[data-t="pk-proj-stat-a"]')).toHaveText('每轮 ×3');
   await expect(page.locator('[data-t="pk-proj-stat-b"]')).toHaveCount(0);
   await expect(page.locator('#duel-res h2.duel-win')).toContainText('A · 大帆船 获胜');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  // issue 1656：西班牙 532 快速喷火船帝王满科技自动纳入「虹吸管」（无燃烧弹），A 方 2628 大帆船零未建模
+  await expect(page.locator('[data-t="pk-unmodeled-item"][data-side="a"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="pk-unmodeled-item"][data-side="b"] .pk-unm-pill')).toHaveText(['充能远程攻击 · 虹吸管']);
+  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('燃烧弹');
   const bdGal = await openDetails(page, '[data-t="damage-breakdown"]');
   await expect(bdGal).toContainText('同型满额多弹丸单位按单发合计并执行最低 1 伤害保底后，再乘以每轮发数计为每击伤害。');
   const secA = bdGal.locator('section[aria-label="A 伤害拆解"]');
