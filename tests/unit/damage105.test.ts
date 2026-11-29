@@ -43,6 +43,31 @@ describe('逐击来源与战斗引擎一致', () => {
     const u = units.find((u) => u.id === 74)!;
     const f = damageSources(ctx, u, 'Japanese', 1, new Set(), new Set()).fighter;
     const d = damageBreakdown({ ...f, attack: { 近战: 2, 村民: -3 } }, { ...f, armor: { 近战: 0, 村民: 0 } });
-    expect(d).toMatchObject({ subtotal: -1, minimum: 2, total: 1 });
+    expect(d).toMatchObject({ subtotal: -1, minimum: 2, perProjectile: 1, projectiles: 1, total: 1 });
+  });
+  it('同型满额多弹丸在 damageBreakdown 中分别保留单发保底与乘发数总伤害', () => {
+    const u2628 = units.find((u) => u.id === 2628)!;
+    const u532 = units.find((u) => u.id === 532)!;
+    const u554 = units.find((u) => u.id === 554)!;
+    const u533 = units.find((u) => u.id === 533)!;
+    const u442 = units.find((u) => u.id === 442)!;
+    const full = (u: (typeof units)[number], civ: string) => damageSources(ctx, u, civ, 4, presetUpTo(simTechs(ctx, u, civ), 4, civ), new Set()).fighter;
+
+    const galleon = full(u2628, 'Spanish');
+    const fire = full(u532, 'Spanish');
+    const dGalFire = damageBreakdown(galleon, fire);
+    expect(dGalFire).toMatchObject({ canAttack: true, subtotal: 6, minimum: 0, perProjectile: 6, projectiles: 3, total: 18, expected: 18 });
+
+    const etk = full(u554, 'Teutons');
+    const dGalEtk = damageBreakdown(galleon, etk);
+    expect(dGalEtk).toMatchObject({ canAttack: true, subtotal: 0, minimum: 1, perProjectile: 1, projectiles: 3, total: 3, expected: 3 });
+
+    const longboat = full(u533, 'Vikings');
+    const impGalley = full(u442, 'Spanish');
+    const dLongGal = damageBreakdown(longboat, impGalley);
+    expect(dLongGal).toMatchObject({ canAttack: true, subtotal: 5, minimum: 0, perProjectile: 5, projectiles: 4, total: 20, expected: 20 });
+
+    const dLongHighArmor = damageBreakdown(longboat, { ...impGalley, armor: { 近战: 99, 穿刺: 99 } });
+    expect(dLongHighArmor).toMatchObject({ canAttack: true, subtotal: 0, minimum: 1, perProjectile: 1, projectiles: 4, total: 4, expected: 4 });
   });
 });

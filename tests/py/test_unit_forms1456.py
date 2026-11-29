@@ -61,6 +61,7 @@ class UnitForms1456Test(unittest.TestCase):
             'blastAttackLevel',
             'friendlyFireDamage',
             'totalProjectiles',
+            'hasSecondaryProjectile',
             'projectilePassThrough',
         )
         for u in self.units:

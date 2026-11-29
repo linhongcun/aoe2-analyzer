@@ -300,10 +300,17 @@ export function Side({
               fighterCanAttack(side.F) && mainAttackType(u) === '穿刺' ? 'patk' : 'atk',
               '攻击',
               fighterCanAttack(side.F) ? (
-                <>
-                  <span className="num nw">{r1(side.S.atk)}</span>
-                  {`（${mainAttackType(u)}）`}
-                </>
+                <span className="duel-atk-val">
+                  <span className="nw">
+                    <span className="num">{r1(side.S.atk)}</span>
+                    {`（${mainAttackType(u)}）`}
+                  </span>
+                  {(side.F.projectiles ?? 1) > 1 && (
+                    <span className="duel-proj-pill num nw" data-t={`pk-proj-stat-${k}`} title={`每轮发出 ${side.F.projectiles} 发同型满额弹丸（已计入伤害）`}>
+                      每轮 ×{side.F.projectiles}
+                    </span>
+                  )}
+                </span>
               ) : (
                 <span data-t={`pk-no-atk-${k}`}>{NO_NORMAL_ATTACK_REASON}</span>
               ),

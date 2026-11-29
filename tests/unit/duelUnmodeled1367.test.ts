@@ -31,7 +31,18 @@ function expectedKindsForBase(u: Unit, civ: string, age: number): UnmodeledKind[
   const ct = u.chargeType ?? 0;
   const shipOrBldOnly = (ct === 6 || ct === 7) && typeof u.chargeTarget === 'number' && u.chargeTarget > 0 && (u.chargeTarget & 0xbf) === 0;
   if (ct > 0 && (!shipOrBldOnly || ((u.chargeTarget! & 0x40) !== 0 && u.cls.includes(16)))) out.push('charge');
-  if ((u.totalProjectiles ?? 0) > 1 || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 102, 1) || hasPositiveEcoAttr(b.eco, u.id, 107, 1))) {
+  const isModeledFullMulti =
+    (u.totalProjectiles ?? 1) > 1 &&
+    !u.hasSecondaryProjectile &&
+    u.acc === 100 &&
+    !(u.accuracyDispersion && u.accuracyDispersion > 0) &&
+    !(u.blast > 0) &&
+    !(u.chargeType && u.chargeType > 0) &&
+    !u.projectilePassThrough;
+  if (
+    ((u.totalProjectiles ?? 0) > 1 && !isModeledFullMulti) ||
+    bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 102, 1) || hasPositiveEcoAttr(b.eco, u.id, 107, 1))
+  ) {
     out.push('multi-projectile');
   }
   if (u.blast > 0 || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 22, 1e-9))) {

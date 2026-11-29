@@ -2,11 +2,13 @@ import {
   evaluateBonusDamageReduction,
   evaluateIgnoreArmor,
   hasIgnoreArmor,
+  totalDamage,
   type BonusDamageReductionEvaluation,
   type DamageRow,
   type IgnoreArmorEvaluation,
 } from './damageCore';
 import { damageByClass, damagePerHit, expectedHit, fighterCanAttack, fighterFrom } from './duel';
+import { fighterProjectiles } from './duelFighter';
 import { baseStats, simulate, type SimContext, type SimStep } from './simulator';
 import type { Unit } from './types';
 
@@ -59,6 +61,8 @@ type DamageBreakdownResult =
       rows: DamageRow[];
       subtotal: number;
       minimum: number;
+      perProjectile: number;
+      projectiles: number;
       total: number;
       expected: number;
       ignoreArmor: IgnoreArmorEvaluation;
@@ -69,11 +73,15 @@ export function damageBreakdown(a: ReturnType<typeof fighterFrom>, b: ReturnType
   if (!fighterCanAttack(a)) return { canAttack: false, rows: [], subtotal: 0, minimum: 0, total: 0, expected: 0 };
   const rows = damageByClass(a, b);
   const subtotal = rows.reduce((sum, row) => sum + row.damage, 0);
+  const perProjectile = totalDamage(rows);
+  const projectiles = fighterProjectiles(a);
   return {
     canAttack: true,
     rows,
     subtotal,
     minimum: Math.max(0, 1 - subtotal),
+    perProjectile,
+    projectiles,
     total: damagePerHit(a, b),
     expected: expectedHit(a, b),
     ignoreArmor: evaluateIgnoreArmor(a, b),
