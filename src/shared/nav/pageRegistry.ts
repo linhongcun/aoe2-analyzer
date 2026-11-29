@@ -292,14 +292,14 @@ export const PAGES: readonly PageDef[] = [
     kind: 'page',
     lane: 'wiki',
     group: 'reference',
-    label: '更新历史',
+    label: '版本更新',
     en: 'Update History',
     icon: 'scroll',
-    desc: '按版本浏览已收录的官方更新档案',
+    desc: '按版本浏览已收录的官方更新档案。',
     match: /^\/patches(\/.*)?$/,
-    searchAliases: ['版本补丁', '补丁', '版本档案'],
+    searchAliases: ['更新历史', '版本补丁', '补丁', '版本档案'],
     component: 'Patches',
-    metaTitle: '更新历史',
+    metaTitle: '版本更新',
     metaDescription: '按版本查看已收录的帝国时代 II 决定版官方更新档案与改动明细。',
   },
   {
@@ -883,7 +883,7 @@ export const PAGES: readonly PageDef[] = [
     kind: 'detail',
     component: 'Patches',
     entry: 'none',
-    entryReason: '某个版本的更新历史，入口在更新历史',
+    entryReason: '某个版本的更新档案，入口在版本更新',
   },
 ];
 

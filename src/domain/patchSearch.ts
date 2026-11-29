@@ -22,7 +22,7 @@ export const PATCH_SEARCH_ITEMS: SearchItem[] = rows.map((row) => {
     displayZh: titleHasId ? undefined : '补丁 ' + row.id,
     en: 'DE Update ' + row.id,
     href: '/patches/' + row.id,
-    sub: title && !titleHasId ? `${title} · ${row.date}` : `更新历史 · ${row.date}`,
+    sub: title && !titleHasId ? `${title} · ${row.date}` : `版本更新 · ${row.date}`,
     badge: '补丁',
     aliases: [row.id, '补丁 ' + row.id, '补丁' + row.id],
   };

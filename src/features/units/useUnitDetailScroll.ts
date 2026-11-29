@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { hasUnitRankTechParam } from '../../domain/unitCivRankFilter';
+import { useAnchorActivation, useSettledAnchorScroll } from '../../shared/ui/useSettledAnchorScroll';
 import { CONVERSION_ANCHOR, MONK_ID } from './conversion';
 
 interface UnitDetailLocation {
@@ -14,6 +15,8 @@ interface UnitDetailScrollOptions {
   hasSavedReverseReaderLocation: boolean;
   showCivRank: boolean;
   treesReady: boolean;
+  treesPending: boolean;
+  treesError: boolean;
 }
 
 /**
@@ -32,12 +35,30 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const prevRouteRef = useRef<{ unitId: number | undefined; workspace: boolean; tab: string | null; hash: string } | null>(null);
   const lastAnchorRef = useRef<string | null>(null);
   const lastNonHistoryKeyRef = useRef<string | null>(null);
-  const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; targetId: 'unit-civ-rank' | 'unit-history' } | null>(null);
+  const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; targetId: 'unit-civ-rank' } | null>(null);
 
-  const markRankQuerySync = useCallback((nextSearch: string) => {
-    pendingInPlaceSearchRef.current = nextSearch;
-    pendingTreesAlignRef.current = null;
-  }, []);
+  const historyEnabled = tab === 'history' && !workspace && !hasSavedReverseReaderLocation;
+  const { activation: historyActivation, activate: activateHistory, clear: clearHistoryActivation } = useAnchorActivation({
+    entityId: unitId,
+    enabled: historyEnabled,
+    locationKey,
+  });
+  const treesStable = treesReady || opts.treesError || (!opts.treesPending && !treesReady);
+  useSettledAnchorScroll({
+    targetId: 'unit-history',
+    key: historyActivation?.key ?? `inactive:${unitId ?? 'pending'}:${locationKey}`,
+    enabled: historyEnabled && historyActivation !== null,
+    resourcesReady: treesStable,
+  });
+
+  const markRankQuerySync = useCallback(
+    (nextSearch: string) => {
+      pendingInPlaceSearchRef.current = nextSearch;
+      pendingTreesAlignRef.current = null;
+      if (tab === 'history') clearHistoryActivation();
+    },
+    [tab, clearHistoryActivation],
+  );
 
   useEffect(() => {
     const prev = prevRouteRef.current;
@@ -76,8 +97,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       pendingTreesAlignRef.current = null;
       document.getElementById('unit-related')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'history') {
-      document.getElementById('unit-history')?.scrollIntoView({ block: 'start' });
-      pendingTreesAlignRef.current = !treesReady && showCivRank && unitId !== undefined ? { unitId, locationKey, targetId: 'unit-history' } : null;
+      pendingTreesAlignRef.current = null;
     } else if (unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR) {
       pendingTreesAlignRef.current = null;
       const anchorKey = `${locationKey}:${hash}`;
@@ -106,17 +126,15 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     const pending = pendingTreesAlignRef.current;
     if (!pending) return;
     const eligible =
-      pending.targetId === 'unit-history'
-        ? pending.unitId === unitId && pending.locationKey === locationKey && showCivRank && !hasSavedReverseReaderLocation && !workspace && tab === 'history'
-        : pending.unitId === unitId &&
-          pending.locationKey === locationKey &&
-          showCivRank &&
-          hasRankTechParam &&
-          !hasSavedReverseReaderLocation &&
-          !workspace &&
-          tab !== 'rel' &&
-          tab !== 'history' &&
-          !(unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR);
+      pending.unitId === unitId &&
+      pending.locationKey === locationKey &&
+      showCivRank &&
+      hasRankTechParam &&
+      !hasSavedReverseReaderLocation &&
+      !workspace &&
+      tab !== 'rel' &&
+      tab !== 'history' &&
+      !(unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR);
     if (!eligible) {
       pendingTreesAlignRef.current = null;
       return;
@@ -132,5 +150,5 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     }
   }, [search, unitId, workspace, tab, hash]);
 
-  return { markRankQuerySync };
+  return { markRankQuerySync, activateHistory };
 }

@@ -34,8 +34,8 @@ for (const width of [360, 375, 390, 1280]) {
     await page.goto('./#/patches/unknown');
     await expect(page.getByRole('heading', { name: '找不到版本 unknown' })).toBeVisible();
     await page.goto('./#/about-data');
-    await page.getByRole('link', { name: '查看更新历史' }).click();
-    await expect(page.getByRole('heading', { name: '更新历史', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: '查看版本更新' }).click();
+    await expect(page.getByRole('heading', { name: '版本更新', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

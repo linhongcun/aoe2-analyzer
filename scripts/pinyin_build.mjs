@@ -58,6 +58,24 @@ function labels(node) {
   ts.forEachChild(node, labels);
 }
 labels(sections);
+function patchesSearchAliases(node) {
+  const out = [];
+  const visit = (current) => {
+    if (ts.isObjectLiteralExpression(current)) {
+      const key = current.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText(sections) === 'key');
+      if (key && ts.isPropertyAssignment(key) && ts.isStringLiteral(key.initializer) && key.initializer.text === 'patches') {
+        const aliases = current.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText(sections) === 'searchAliases');
+        if (aliases && ts.isPropertyAssignment(aliases) && ts.isArrayLiteralExpression(aliases.initializer)) {
+          for (const item of aliases.initializer.elements) if (ts.isStringLiteral(item) && /[\u4e00-\u9fff]/.test(item.text)) out.push(item.text);
+        }
+      }
+    }
+    ts.forEachChild(current, visit);
+  };
+  visit(node);
+  return out;
+}
+names.push(...patchesSearchAliases(sections));
 for (const term of JSON.parse(fs.readFileSync('data/content/glossary.json', 'utf8'))) names.push(term.zh);
 for (const c of JSON.parse(fs.readFileSync('data/game/civs.json', 'utf8'))) names.push(...c.bon, c.tb);
 const extra = Object.fromEntries([...new Set(names)].sort().map((zh) => [zh, toPy(zh)]));

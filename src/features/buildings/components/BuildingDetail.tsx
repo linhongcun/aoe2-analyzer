@@ -37,6 +37,8 @@ import { Linked, Loading } from '../../../shared/ui/widgets';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingCatalog } from './BuildingCatalog';
 import { BuildingCivRank, BuildingCivsHeader } from './BuildingCivRank';
+import { useBuildingHistoryScroll } from './useBuildingHistoryScroll';
+import { useBuildingRankStability } from './useBuildingRankStability';
 import { FoodAmount } from './FoodAmount';
 import { HousingGuideLink, POP_ANCHOR } from './HousingGuideLink';
 import { MarketFees } from './MarketFees';
@@ -74,6 +76,10 @@ export default function BuildingDetail() {
   const routeState = loc.state as { scrollTo?: string } | null;
   const routeScrollTarget = typeof routeState?.scrollTo === 'string' ? routeState.scrollTo : null;
   const [garrisonDiscountAge, setGarrisonDiscountAge] = useState<{ key: string; age: number } | null>(null);
+  const showCivRank = b ? supportsBuildingCivRank(b) : false;
+  const { handleRankStability, resourcesReady: rankResourcesReady } = useBuildingRankStability(b?.id, showCivRank);
+  const historyAvailable = tab === 'history' && view.surface === 'overview';
+  const activateHistory = useBuildingHistoryScroll(id, loc.key, historyAvailable && !!b, rankResourcesReady);
 
   useEffect(() => {
     if (tab === 'garrison' && b && !host) nav({ pathname: loc.pathname, search: patchBuildingSearch(loc.search, { tab: 'ov' }) }, { replace: true });
@@ -100,7 +106,7 @@ export default function BuildingDetail() {
     }
     scrolledSurfaceRef.current = null;
     if (next.anchor) {
-      document.getElementById(ANCHOR[next.anchor])?.scrollIntoView({ block: 'start' });
+      if (next.anchor !== 'history') document.getElementById(ANCHOR[next.anchor])?.scrollIntoView({ block: 'start' });
       return;
     }
     if (loc.hash === `#${POP_ANCHOR}`) document.getElementById(POP_ANCHOR)?.scrollIntoView({ block: 'start' });
@@ -126,7 +132,6 @@ export default function BuildingDetail() {
   const discount = buildingDiscountView(b, civ, rawDiscountAge);
   const construction = buildingConstructionEntry(b.id, b.age, civ);
   const showSiege = siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID]);
-  const showCivRank = supportsBuildingCivRank(b);
   const attack = buildingHasAttack(b);
   const workspaceStatus = host
     ? civ
@@ -171,8 +176,8 @@ export default function BuildingDetail() {
     setScrollRequest((prev) => ({ target, seq: (prev?.seq ?? 0) + 1 }));
   };
   const openHistory = () => {
+    activateHistory();
     if (tab !== 'history') go({ tab: 'history' });
-    scrollTo('building-history');
   };
   const chapterItems: DetailChapterItem[] = [
     ...(
@@ -193,7 +198,7 @@ export default function BuildingDetail() {
         scrollTo(target);
       },
     })),
-    { kind: 'button', id: 'building-history', label: '更新历史', onClick: openHistory },
+    { kind: 'button', id: 'building-history', label: '更新日志', onClick: openHistory },
   ];
 
   return (
@@ -467,7 +472,7 @@ export default function BuildingDetail() {
               })}
             </div>
           </section>
-          {showCivRank && <BuildingCivRank key={b.id} building={b} core={core} />}
+          {showCivRank && <BuildingCivRank key={b.id} building={b} core={core} onStabilityChange={handleRankStability} />}
           <EntityTimeline id="building-history" className="bd-history" headingLevel={2} state={timeline} />
         </>
       )}

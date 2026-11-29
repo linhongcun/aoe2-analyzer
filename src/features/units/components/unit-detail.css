@@ -599,9 +599,13 @@
 }
 .ud-sim-entry .ud-btn {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-text-2);
   border-color: transparent;
   font-weight: 700;
+}
+
+:root[data-theme='dark'] .ud-sim-entry .ud-btn {
+  color: var(--color-accent);
 }
 .ud [id] {
   scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);

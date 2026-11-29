@@ -331,7 +331,7 @@ export function HistoricalEntityDetail({ target }: { target: HistoryTarget }) {
       <section className="pane">
         <h1>尚未收录该对象的更新历史</h1>
         <p>当前目录和历史档案均未找到此项。</p>
-        <Link to="/patches">查看更新历史</Link>
+        <Link to="/patches">查看版本更新</Link>
       </section>
     );
   return (

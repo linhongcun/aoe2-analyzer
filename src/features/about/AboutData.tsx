@@ -53,7 +53,7 @@ export default function AboutData() {
         </tbody>
       </table>
       <p>
-        <Link to="/patches">查看更新历史</Link>
+        <Link to="/patches">查看版本更新</Link>
       </p>
       <h2>补丁数据变化</h2>
       <ul>

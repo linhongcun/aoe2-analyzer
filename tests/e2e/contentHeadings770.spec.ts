@@ -20,7 +20,7 @@ const PLAIN_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '18
 const MAPS_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '3.375px', marginBottom: '6.75px' };
 const PLAIN_HEADINGS = [
   ['/maps', '地图与开局', { 1280: 131, 360: 114 }, MAPS_STYLE],
-  ['/patches', '更新历史', { 1280: 169, 360: 130 }, PLAIN_STYLE],
+  ['/patches', '版本更新', { 1280: 169, 360: 130 }, PLAIN_STYLE],
   ['/about-data', '关于数据', { 1280: 115, 360: 96 }, PLAIN_STYLE],
 ] as const;
 

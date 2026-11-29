@@ -107,12 +107,18 @@ export function BuildingCivsHeader({ count, showRankLink }: { count: number; sho
   );
 }
 
+export interface BuildingCivRankStability {
+  trees: 'pending' | 'ready' | 'error';
+  garrison: 'pending' | 'ready' | 'error' | 'deferred' | 'not-required';
+}
+
 interface BuildingCivRankProps {
   building: Building;
   core: Core;
+  onStabilityChange?: (buildingId: number, stability: BuildingCivRankStability) => void;
 }
 
-export function BuildingCivRank({ building, core }: BuildingCivRankProps) {
+export function BuildingCivRank({ building, core, onStabilityChange }: BuildingCivRankProps) {
   const narrow = useNarrowTable();
   const { trees: treesRes } = useCoreTrees();
   const trees = treesRes.data;
@@ -179,6 +185,26 @@ export function BuildingCivRank({ building, core }: BuildingCivRankProps) {
         : inView && trees
           ? 'loading'
           : 'idle';
+
+  const stability = useMemo<BuildingCivRankStability>(
+    () => ({
+      trees: trees ? 'ready' : treesRes.error && !treesRes.pending ? 'error' : 'pending',
+      garrison: !needsGarrison
+        ? 'not-required'
+        : resolvedGarrisonMod
+          ? 'ready'
+          : failedAttempt === garrisonAttempt
+            ? 'error'
+            : inView && trees
+              ? 'pending'
+              : 'deferred',
+    }),
+    [trees, treesRes.error, treesRes.pending, needsGarrison, resolvedGarrisonMod, failedAttempt, garrisonAttempt, inView],
+  );
+
+  useEffect(() => {
+    onStabilityChange?.(building.id, stability);
+  }, [building.id, onStabilityChange, stability]);
 
   const garrisonArrows = useMemo<BuildingGarrisonArrowsState>(() => {
     if (!needsGarrison) return { status: 'idle' };

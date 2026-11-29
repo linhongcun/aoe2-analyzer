@@ -100,16 +100,16 @@ function coverageText(archive: PatchArchive) {
 function PatchLoading({ error, retry }: { error: boolean; retry: () => void }) {
   return (
     <section className="pane patches">
-      <h1 className="page-heading">更新历史</h1>
+      <h1 className="page-heading">版本更新</h1>
       {error ? (
         <>
-          <p role="alert">更新历史加载失败，请重试。</p>
+          <p role="alert">版本更新加载失败，请重试。</p>
           <button type="button" onClick={retry}>
             重试
           </button>
         </>
       ) : (
-        <p role="status">正在加载更新历史</p>
+        <p role="status">正在加载版本更新</p>
       )}
     </section>
   );
@@ -173,7 +173,7 @@ function MissingVersion({ id }: { id: string }) {
   return (
     <section className="pane patches">
       <h1>找不到版本 {id}</h1>
-      <Link to="/patches">返回更新历史</Link>
+      <Link to="/patches">返回版本更新</Link>
     </section>
   );
 }
@@ -235,7 +235,7 @@ function VersionReading({ archive }: { archive: PatchArchive }) {
   return (
     <section className="pane patches patches-read">
       <p className="patch-eyebrow">
-        <Link to="/patches">更新历史</Link>
+        <Link to="/patches">版本更新</Link>
       </p>
       <h1>
         DE Update <span className="num nw">{archive.id}</span>
@@ -458,9 +458,9 @@ function ReaderPage() {
     <section className="pane patches">
       <Breadcrumbs />
       <h1 className="page-heading" id="history-page-title" tabIndex={-1}>
-        更新历史
+        版本更新
       </h1>
-      <p>按版本查看已收录的官方更新档案；单个文明、单位或建筑的历史沿革请直接前往对应详情页的「更新日志」区块查看。</p>
+      <p>按版本浏览已收录的官方更新档案。</p>
       {bookmark && bookmark.type !== 'civ' ? (
         <LegacyCatalogRedirect key={`${bookmark.type}:${bookmark.id}:${bookmark.retired ? 'r' : 'a'}`} target={bookmark} fallback={fallback} />
       ) : (

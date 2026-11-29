@@ -53,8 +53,12 @@
 .ud-reverse-source {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
-  color: var(--color-accent);
+  color: var(--color-text-2);
   background: var(--color-accent-soft);
+}
+
+:root[data-theme='dark'] .ud-reverse-source {
+  color: var(--color-accent);
 }
 
 .ud-reverse-model {

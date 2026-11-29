@@ -185,7 +185,7 @@ test('#1567 URL 互操作（%2C/CopyPageLink/setCiv/setHistory/openSim）、滚�
   await page.getByRole('button', { name: '返回概览' }).click();
   await expect(sec.locator('tbody tr.ucr-row')).toHaveCount(6);
 
-  await page.locator('.ud-jump').getByRole('button', { name: '更新历史', exact: true }).click();
+  await page.locator('.ud-jump').getByRole('button', { name: '更新日志', exact: true }).click();
   await expect(page).toHaveURL(/tab=history/);
   await expect(page).toHaveURL(/rankTech=/);
   await expect(page.locator('#unit-history')).toBeVisible();
