@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
 import { AGE_ZH } from '../../../domain/ratings';
@@ -13,8 +13,6 @@ import { Icon } from '../../../shared/ui/Icon';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
-import { EntityHistoryInline } from '../../../shared/ui/EntityHistoryInline';
-import { useEntityHistory } from '../../../shared/ui/useEntityHistory';
 import { Join, Linked, Loading } from '../../../shared/ui/widgets';
 import { AgeBuildingRequirements } from './AgeBuildingRequirements';
 import { BallisticsBoundaryNote } from './BallisticsBoundaryNote';
@@ -31,7 +29,6 @@ import './tech-detail.css';
 export default function TechDetail() {
   const { id = '' } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
   const tab = params.get('tab');
   const contextCiv = civByEn(params.get('civ') ?? '');
@@ -40,28 +37,16 @@ export default function TechDetail() {
   const core = useCore();
   const trees = useTrees();
   const tech = core?.techById[+id];
-  const entityHistory = useEntityHistory(tech ? 'tech/' + tech.id : undefined, tab === 'history');
-  const setHistory = (open: boolean) => {
-    const next = new URLSearchParams(location.search);
-    if (open) next.set('tab', 'history');
-    else if (next.get('tab') === 'history') next.delete('tab');
-    const query = next.toString();
-    navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { state: location.state });
-  };
 
   useEffect(() => {
     if (!tech) return;
-    if (tab === 'history' && entityHistory.empty) {
-      window.scrollTo(0, 0);
-      return;
-    }
-    const target = tab === 'affects' ? 'affects' : tab === 'civs' ? 'tech-civs' : tab === 'history' ? 'tech-history' : null;
+    const target = tab === 'affects' ? 'affects' : tab === 'civs' ? 'tech-civs' : null;
     if (!target) {
       window.scrollTo(0, 0);
       return;
     }
     document.getElementById(target)?.scrollIntoView({ block: 'start' });
-  }, [tech, tab, entityHistory.empty]);
+  }, [tech, tab]);
 
   if (!core)
     return (
@@ -170,17 +155,6 @@ export default function TechDetail() {
         {(previous || next.length > 0) && (
           <button type="button" onClick={() => jump('tech-links')}>
             目录关联
-          </button>
-        )}
-        {!entityHistory.empty && (
-          <button
-            type="button"
-            onClick={() => {
-              setHistory(true);
-              jump('tech-history');
-            }}
-          >
-            更新历史
           </button>
         )}
       </nav>
@@ -305,24 +279,6 @@ export default function TechDetail() {
       )}
 
       <DetailSource note={consumption.sourceNote} />
-
-      {!entityHistory.empty && (
-        <details
-          className="td-history"
-          id="tech-history"
-          open={tab === 'history'}
-          onToggle={(event) => {
-            if (event.currentTarget.open === (tab === 'history')) return;
-            setHistory(event.currentTarget.open);
-          }}
-        >
-          <summary>
-            <Icon name="chevron-right" />
-            <h2>更新历史</h2>
-          </summary>
-          <EntityHistoryInline resource={entityHistory} />
-        </details>
-      )}
     </section>
   );
 }

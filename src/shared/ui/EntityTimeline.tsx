@@ -1,0 +1,237 @@
+import { Fragment, useMemo, useState } from 'react';
+import { safeTimelineSourceUrl } from '../../data/entityTimelines';
+import {
+  orderTimelineGroups,
+  splitDefaultTimelineGroups,
+  tokenizeTimelineText,
+  type InlineAtom,
+  type OrderedTimelineGroup,
+  type TimelineSplit,
+} from '../../domain/timelineText';
+import { StatIcon } from './art';
+import { Icon } from './Icon';
+import type { EntityTimelineState } from './useEntityTimeline';
+import './entity-timeline.css';
+
+interface EntityTimelineProps {
+  readonly id: string;
+  readonly testId?: string;
+  readonly className?: string;
+  readonly headingLevel: 2 | 3;
+  readonly state: EntityTimelineState;
+}
+
+function renderInlineAtoms(atoms: readonly InlineAtom[]) {
+  return atoms.map((atom, index) => {
+    if (atom.kind === 'text') return <Fragment key={index}>{atom.value}</Fragment>;
+    if (atom.kind === 'num') {
+      return (
+        <span key={index} className="num nw">
+          {atom.value}
+        </span>
+      );
+    }
+    return (
+      <span key={index} className="et-res nw">
+        <StatIcon k={atom.resource} t="" />
+        <span className="num nw">{atom.value}</span>
+      </span>
+    );
+  });
+}
+
+function TimelineText({ text }: { readonly text: string }) {
+  const segments = useMemo(() => tokenizeTimelineText(text), [text]);
+  return (
+    <>
+      {segments.map((segment, index) => {
+        if (segment.kind !== 'compare') {
+          return <Fragment key={index}>{renderInlineAtoms([segment])}</Fragment>;
+        }
+        if (segment.isArrow) {
+          return (
+            <span key={index} className="et-cmp">
+              <span className="et-old">{renderInlineAtoms(segment.oldParts)}</span>
+              <Icon name="arrow-right" className="ic et-arrow" />
+              <span className="et-sr">变为</span>
+              <span className="et-new">{renderInlineAtoms(segment.newParts)}</span>
+            </span>
+          );
+        }
+        return (
+          <Fragment key={index}>
+            {segment.prefix}
+            <span className="et-old">{renderInlineAtoms(segment.oldParts)}</span>
+            {segment.connector}
+            <span className="et-new">{renderInlineAtoms(segment.newParts)}</span>
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+function TimelineSourceFooter({ sourceUrl }: { readonly sourceUrl: string | undefined }) {
+  const safeUrl = sourceUrl ? safeTimelineSourceUrl(sourceUrl) : null;
+  if (!safeUrl) return null;
+  return (
+    <footer className="et-source">
+      <span>更新日志参考：</span>
+      <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+        <span>seicing.com</span>
+        <Icon name="external-link" className="ic et-ext-ic" />
+      </a>
+    </footer>
+  );
+}
+
+function TimelineGroupsView({
+  orderedGroups,
+  split,
+  headingLevel,
+  isSharedPage,
+  sourceUrl,
+}: {
+  readonly orderedGroups: readonly OrderedTimelineGroup[];
+  readonly split: TimelineSplit;
+  readonly headingLevel: 2 | 3;
+  readonly isSharedPage: boolean;
+  readonly sourceUrl: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const GroupHeading = headingLevel === 2 ? 'h3' : 'h4';
+  const shownGroups = expanded ? orderedGroups : split.visibleGroups;
+
+  return (
+    <>
+      {isSharedPage && (
+        <p className="et-shared-note" data-testid="et-shared-note">
+          <Icon name="info" className="ic et-inline-ic" />
+          <span>本页更新日志与同系列精锐或切换形态共享。</span>
+        </p>
+      )}
+      <ol className="et-timeline">
+        {shownGroups.map((group, groupIndex) => (
+          <li key={`${group.release}:${group.label}`} className={`et-group${groupIndex === 0 ? ' is-latest' : ''}`}>
+            <div className="et-group-head">
+              <GroupHeading className="et-group-title">{group.label}</GroupHeading>
+              <span className="et-group-count num nw">{group.entries.length} 条</span>
+            </div>
+            <ul className="et-entries">
+              {group.entries.map((entry, entryIndex) => (
+                <li key={entryIndex} className="et-entry">
+                  {entry.versions.length > 0 && (
+                    <span className="et-vers">
+                      {entry.versions.map((ver, verIndex) => (
+                        <span key={`${ver}-${verIndex}`} className="et-ver num nw">
+                          {ver}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  <span className="et-text">
+                    <TimelineText text={entry.text} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {split.hasMore && (
+        <div className="et-actions">
+          <button type="button" className="et-toggle" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+            {expanded ? (
+              <>
+                <Icon name="chevron-up" className="ic" />
+                <span>收起较早版本</span>
+              </>
+            ) : (
+              <>
+                <Icon name="chevron-down" className="ic" />
+                <span>
+                  展开较早版本（<span className="num nw">{split.hiddenGroupCount} 个时代</span> · <span className="num nw">{split.hiddenEntryCount} 条</span>）
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+      <TimelineSourceFooter sourceUrl={sourceUrl} />
+    </>
+  );
+}
+
+/** 文明、单位与建筑详情页通用的极简纵向更新日志时间线。 */
+export function EntityTimeline({ id, testId, className, headingLevel, state }: EntityTimelineProps) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const orderedGroups = useMemo(
+    () => (state.status === 'ready' && state.record?.status === 'ok' ? orderTimelineGroups(state.record.groups) : []),
+    [state.status, state.record],
+  );
+  const split = useMemo(() => splitDefaultTimelineGroups(orderedGroups), [orderedGroups]);
+  const hasLogs = state.status === 'ready' && state.record?.status === 'ok' && split.totalGroups > 0;
+  const resetKey = `${state.kind}:${state.entityKey ?? ''}`;
+
+  return (
+    <section id={id} data-testid={testId} className={className ? `et-section ${className}` : 'et-section'} aria-labelledby={`${id}-title`}>
+      <div className="et-head">
+        <Heading id={`${id}-title`} className="et-title">
+          更新日志
+        </Heading>
+        {hasLogs && (
+          <span className="et-count">
+            <span className="num nw">{split.totalGroups} 个时代</span> · <span className="num nw">{split.totalEntries} 条</span>
+          </span>
+        )}
+      </div>
+
+      <div className="et-root" data-testid="entity-history">
+        {state.status === 'loading' ? (
+          <div className="et-skeleton" role="status" aria-live="polite" aria-busy="true">
+            <p className="et-status-text">正在加载更新日志…</p>
+            <div className="et-skel-list" aria-hidden="true">
+              <div className="et-skel-group">
+                <span className="et-skel-bar is-title" />
+                <span className="et-skel-bar is-line" />
+                <span className="et-skel-bar is-short" />
+              </div>
+              <div className="et-skel-group">
+                <span className="et-skel-bar is-title" />
+                <span className="et-skel-bar is-line" />
+              </div>
+            </div>
+          </div>
+        ) : state.status === 'error' ? (
+          <div className="et-error" role="alert">
+            <p className="et-error-text">
+              <Icon name="circle-alert" className="ic et-inline-ic" />
+              <span>更新日志加载失败，请稍后重试。</span>
+            </p>
+            <button type="button" className="et-retry" onClick={state.retry}>
+              <Icon name="rotate-ccw" className="ic" />
+              <span>重试</span>
+            </button>
+          </div>
+        ) : hasLogs && state.record ? (
+          <TimelineGroupsView
+            key={resetKey}
+            orderedGroups={orderedGroups}
+            split={split}
+            headingLevel={headingLevel}
+            isSharedPage={state.isSharedPage}
+            sourceUrl={state.record.sourceUrl}
+          />
+        ) : (
+          <>
+            <p className="et-empty" data-testid="et-empty">
+              <Icon name="clock" className="ic et-inline-ic" />
+              <span>暂无已收录的平衡更新记录。</span>
+            </p>
+            <TimelineSourceFooter sourceUrl={state.record?.sourceUrl} />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

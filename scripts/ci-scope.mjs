@@ -88,10 +88,7 @@ export const PROFILES = {
     [...sourceChecks, 'gameGuide256', 'v0300-335', 'elevation734', 'housing743', 'standardVictory747'],
     ['sourcePresentation442', 'gameGuide256', 'elevation734', 'housing743', 'standardVictory747'],
   ),
-  patches: profile(
-    ['patches16', 'patchTree417', 'patchSearch16', 'buildingUpdates1084', 'buildingUpdatesUI1084'],
-    ['patches16', 'patchTree417', 'buildingHistory'],
-  ),
+  patches: profile(['patches16', 'patchTree417', 'patchSearch16', 'entityTimeline1643'], ['patches16', 'patchTree417', 'entityTimeline1643']),
   matchup: profile(['matchup194', 'p0Batch', 'simRoute424', 'simulator'], ['matchup194', 'matchupSim424', 'rush35']),
   civs: profile(
     [
@@ -107,6 +104,8 @@ export const PROFILES = {
       'civHistory',
       'civBackgrounds',
       'repairCost744',
+      'timelineText1643',
+      'entityTimeline1643',
     ],
     [
       'civDlcFilters',
@@ -127,6 +126,7 @@ export const PROFILES = {
       'civHistory',
       'civBackgrounds',
       'repairCost744',
+      'entityTimeline1643',
     ],
   ),
   units: profile(
@@ -153,6 +153,8 @@ export const PROFILES = {
       'fishingGather735',
       'accuracy746',
       'repairCost744',
+      'timelineText1643',
+      'entityTimeline1643',
     ],
     [
       'unitCards6',
@@ -178,6 +180,7 @@ export const PROFILES = {
       'fishingGather735',
       'accuracy746',
       'repairCost744',
+      'entityTimeline1643',
     ],
   ),
   simulator: profile(['simulator', 'simRoute424', 'prereq', 'simulatorHub970'], ['layout62', 'matchupSim424', 'upgradeLine10', 'simulator970']),
@@ -264,8 +267,8 @@ export const PROFILES = {
   ),
   buildings: profile(
     [
-      'buildingUpdates1084',
-      'buildingUpdatesUI1084',
+      'timelineText1643',
+      'entityTimeline1643',
       'buildings',
       'buildingSim',
       'buildingAge357',
@@ -280,7 +283,7 @@ export const PROFILES = {
       'buildingQuery881',
     ],
     [
-      'buildingHistory',
+      'entityTimeline1643',
       'garrison218',
       'garrison224',
       'sidebar44',
@@ -789,7 +792,7 @@ export function planChanges(changes) {
       for (const feature of ['patches', 'civs', 'units', 'techs', 'buildings']) features.add(feature);
       extraUnit.add('tests/unit/entityHistory435.test.ts');
       extraE2e.add('tests/e2e/entityHistory435.spec.ts');
-      extraE2e.add('tests/e2e/buildingHistory.spec.ts');
+      extraE2e.add('tests/e2e/entityTimeline1643.spec.ts');
     } else if (['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx'].includes(path)) {
       // Audited presentation consumers only; state, calculations and other shared files stay full.
       for (const feature of ['duel', 'units', 'buildings']) features.add(feature);

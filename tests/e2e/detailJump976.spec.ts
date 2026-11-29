@@ -1,8 +1,8 @@
 // #976 科技与建筑详情的页内章节导航与单位页左对齐。只核对这次对齐和直接相关的显隐、跳转，不是全站验收。
 import { expect, test, type Page } from '@playwright/test';
 
-const TECH_LABELS = ['研究', '作用对象', '说明', '文明', '更新历史'];
-const TECH_WITHOUT_AFFECTS = ['研究', '说明', '文明', '目录关联', '更新历史'];
+const TECH_LABELS = ['研究', '作用对象', '说明', '文明'];
+const TECH_WITHOUT_AFFECTS = ['研究', '说明', '文明', '目录关联'];
 const BUILDING_LABELS = ['属性', '生产', '研究', '说明', '相关', '各文明对照', '更新历史'];
 const UNIT_LABELS = ['属性', '如何获得', '说明', '相关', '模拟器', '更新历史'];
 const CIV_LABELS = ['身份', '加成', '兵种', '科技树', '其他'];
@@ -53,7 +53,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark') {
 async function openAt(page: Page, hash: string, ready: string) {
   await page.goto('./#' + hash);
   await expect(page.locator(ready)).toBeVisible();
-  await expect(page.getByText('正在加载更新历史…', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('正在加载更新日志…', { exact: true })).toHaveCount(0);
 }
 
 async function jumpEdge(page: Page, selector: string) {
@@ -197,6 +197,6 @@ test('缺项仍左对齐，点击跳转、更新历史和键盘焦点保持原�
   const coreTop = await core.evaluate((el) => el.getBoundingClientRect().top);
   expect(coreTop).toBeGreaterThanOrEqual(0);
   expect(coreTop).toBeLessThan(160);
-  await expect(page.locator('#building-history')).toHaveCount(0);
-  await expect(buildingNav.getByRole('button', { name: '更新历史', exact: true })).toHaveCount(0);
+  await expect(page.locator('#building-history')).toBeVisible();
+  await expect(buildingNav.getByRole('button', { name: '更新历史', exact: true })).toBeVisible();
 });

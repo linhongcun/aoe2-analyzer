@@ -185,8 +185,10 @@ test('#1567 URL 互操作（%2C/CopyPageLink/setCiv/setHistory/openSim）、滚�
   await page.getByRole('button', { name: '返回概览' }).click();
   await expect(sec.locator('tbody tr.ucr-row')).toHaveCount(6);
 
-  await page.locator('#unit-history > summary').click();
-  await expect(page.locator('#unit-history')).toHaveAttribute('open', '');
+  await page.locator('.ud-jump').getByRole('button', { name: '更新历史', exact: true }).click();
+  await expect(page).toHaveURL(/tab=history/);
+  await expect(page).toHaveURL(/rankTech=/);
+  await expect(page.locator('#unit-history')).toBeVisible();
   await expect(sec.locator('[data-t="ucr-tech-url-notice"]')).toHaveCount(0);
 
   // 就地清空科技筛选不跳回页顶 (0, 0) 并移除 URL 参数
@@ -205,7 +207,8 @@ test('#1567 URL 互操作（%2C/CopyPageLink/setCiv/setHistory/openSim）、滚�
   await open(page, '/unit/2700?tab=rel&rankTech=201,435,437', 'light');
   await expect(page.locator('#unit-related h2')).toBeInViewport();
   await open(page, '/unit/2700?tab=history&rankTech=201,435,437', 'light');
-  await expect(page.locator('#unit-history')).toHaveAttribute('open', '');
+  await expect(page.locator('#unit-history')).toBeVisible();
+  await expect(page.locator('#unit-history h2')).toBeInViewport();
 
   // 3. 普通/精锐切单位（873 骑象射手 → 875 精锐骑象射手）清空 rankTech/rankAge 但保留 civ/me/opp
   await open(page, '/unit/873?civ=Bengalis&me=Bengalis&opp=Dravidians&rankTech=435&rankAge=3', 'light');

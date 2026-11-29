@@ -218,22 +218,6 @@
       "auditStatus": "manual-input"
     },
     {
-      "file": "data/content/civ-updates.json",
-      "generator": "scripts/civ_history_build.py",
-      "pin": "bounded",
-      "inputs": [
-        "data/sources/civ_history/catalog.json",
-        "data/sources/unit_history/catalog.json",
-        "data/sources/building_history/catalog.json",
-        "data/sources/tech_history/catalog.json",
-        "data/sources/tech_history/imports.json"
-      ],
-      "check": ["python3 scripts/civ_history_build.py --check"],
-      "tests": ["tests/py/test_tech_history1085.py", "tests/unit/techUpdates1085.test.ts"],
-      "audit": "data/reports/tech-history.json",
-      "auditStatus": "reproduced-by-check"
-    },
-    {
       "file": "data/content/timelines/civs.json",
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",

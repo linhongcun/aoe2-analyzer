@@ -167,26 +167,6 @@ test('#1120 刷新实体详情后返回只按锚点定位', async ({ page }) => 
   await expect(entity).not.toBeFocused();
 });
 
-test('#1137 历史快照后阵容实体返回仍由阵容 owner 恢复', async ({ page }) => {
-  await page.goto('./#/civ/Spanish#formations');
-  await page.locator('#patches summary').click();
-  const historyLink = page.getByRole('link', { name: '查看完整历史' });
-  await historyLink.click();
-  await page.goBack();
-  await expect(historyLink).toBeFocused();
-  const section = page.locator(formations);
-  await section.getByRole('tab', { name: /游侠＋精锐掷矛手/ }).click();
-  const card = section.locator('article').filter({ has: page.locator('#' + paladin) });
-  await card.getByText('攻守配合与不默认加入', { exact: true }).click();
-  const entity = card.locator('#' + paladin + '-unit-569');
-  await entity.click();
-  await expect(page.getByRole('heading', { level: 1, name: /游侠/ })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/#\/civ\/Spanish#formations$/);
-  await expect(entity).toBeFocused();
-  await onScreenBelowNav(entity);
-});
-
 for (const width of [360, 390]) {
   test('#1137 ' + width + ' 导航顺序、动态高亮与普通章节标题焦点', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

@@ -1,11 +1,4 @@
-// #952 单位、建筑、科技展开更新历史后只留一枚真实标题。
 import { expect, test, type Page } from '@playwright/test';
-
-const PAGES = [
-  ['/unit/1699?tab=history', '#unit-history', 'unit'],
-  ['/building/50?tab=history', '#building-history', 'building'],
-  ['/tech/463?tab=history', '#tech-history', 'tech'],
-] as const;
 
 function watch(page: Page) {
   const errors: string[] = [];
@@ -21,13 +14,13 @@ async function lightDesktop(page: Page) {
   await page.addInitScript(() => localStorage.setItem('aoe2-theme', 'light'));
 }
 
-async function visibleTitles(page: Page, selector: string) {
-  return page.locator(selector).evaluate((root) => {
+async function visibleExactTitles(page: Page, selector: string, label: string) {
+  return page.locator(selector).evaluate((root, target) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let count = 0;
     let node = walker.nextNode();
     while (node) {
-      if (node.textContent?.trim() === '更新历史') {
+      if (node.textContent?.trim() === target) {
         const range = document.createRange();
         range.selectNodeContents(node);
         if ([...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0)) count += 1;
@@ -35,78 +28,50 @@ async function visibleTitles(page: Page, selector: string) {
       node = walker.nextNode();
     }
     return count;
-  });
+  }, label);
 }
 
-test('#952 单位、建筑、科技展开后只有一枚更新历史标题', async ({ page }) => {
+test('单位与建筑页极简时间线只有一枚更新日志标题，科技页无更新历史区块', async ({ page }) => {
   const errors = watch(page);
   await lightDesktop(page);
-  for (const [route, root, kind] of PAGES) {
+
+  for (const [route, root] of [
+    ['/unit/1699?tab=history', '#unit-history'],
+    ['/building/50?tab=history', '#building-history'],
+  ] as const) {
     await page.goto(`./#${route}`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     const block = page.locator(root);
-    await expect(block).toHaveAttribute('open', '');
-    const heading = block.getByRole('heading', { level: 2, name: '更新历史', exact: true });
+    await expect(block).toBeVisible();
+    await expect(block.getByTestId('entity-history')).toBeVisible();
+    const heading = block.getByRole('heading', { level: 2, name: '更新日志', exact: true });
     await expect(heading).toHaveCount(1);
     await expect(heading).toBeVisible();
-    await expect(block.locator('> summary').getByRole('heading', { level: 2, name: '更新历史', exact: true })).toHaveCount(1);
-    await expect(block.getByTestId('entity-history').getByRole('heading', { name: '更新历史', exact: true })).toHaveCount(0);
-    await expect(block.getByRole('region', { name: '更新历史', exact: true })).toHaveCount(0);
-    expect(await visibleTitles(page, root)).toBe(1);
-    const box = await block.locator('> summary').boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    await expect(block.getByRole('link', { name: '查看完整历史' })).toHaveAttribute(
-      'href',
-      new RegExp('/patches\\?obj=' + kind + '%3A' + route.split('/')[2]?.split('?')[0]),
-    );
+    await expect(block.getByTestId('entity-history').getByRole('heading', { name: /^更新(?:日志|历史)$/ })).toHaveCount(0);
+    expect(await visibleExactTitles(page, root, '更新日志')).toBe(1);
+    expect(await visibleExactTitles(page, root, '更新历史')).toBe(0);
   }
+
+  await page.goto('./#/tech/463?tab=history');
+  await expect(page.locator('#tech h1')).toBeVisible();
+  await expect(page.locator('#tech-history')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('#952 折叠、键盘、深链和返回仍只保留这一枚标题', async ({ page }) => {
-  const errors = watch(page);
-  await lightDesktop(page);
-  await page.goto('./#/unit/1699');
-  const block = page.locator('#unit-history');
-  await expect(block).not.toHaveAttribute('open', '');
-  expect(await visibleTitles(page, '#unit-history')).toBe(1);
-  const summary = block.locator('> summary');
-  await summary.focus();
-  await expect(summary).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(block).toHaveAttribute('open', '');
-  await expect(page).toHaveURL(/tab=history/);
-  await expect(block.getByRole('heading', { level: 2, name: '更新历史', exact: true })).toHaveCount(1);
-  expect(await visibleTitles(page, '#unit-history')).toBe(1);
-  await summary.focus();
-  await page.keyboard.press('Enter');
-  await expect(block).not.toHaveAttribute('open', '');
-  await expect(page).not.toHaveURL(/tab=history/);
-  await page.goto('./#/building/50?tab=history');
-  await expect(page.locator('#building-history')).toHaveAttribute('open', '');
-  await page.goBack();
-  await expect(page).toHaveURL(/#\/unit\/1699\/?$/);
-  await expect(block).not.toHaveAttribute('open', '');
-  expect(await visibleTitles(page, '#unit-history')).toBe(1);
-  expect(errors).toEqual([]);
-});
-
-test('#952 文明页历史与更新标题不变', async ({ page }) => {
+test('文明页保留历史与更新大标题且仅有一枚更新日志子标题', async ({ page }) => {
   const errors = watch(page);
   await lightDesktop(page);
   await page.goto('./#/civ/Burgundians?tab=history');
   await expect(page.getByRole('heading', { level: 2, name: '历史与更新', exact: true })).toBeVisible();
-  const fold = page.getByTestId('civ-patches');
-  await expect(fold).toHaveAttribute('open', '');
-  await expect(fold.locator('> summary')).toHaveText('更新历史');
-  await expect(fold.locator('> summary').getByRole('heading')).toHaveCount(0);
-  await expect(fold.getByTestId('entity-history').getByRole('heading', { name: '更新历史', exact: true })).toHaveCount(0);
-  await expect(fold.getByRole('link', { name: '查看完整历史' })).toHaveAttribute('href', /obj=civ%3ABurgundians/u);
+  const patches = page.getByTestId('civ-patches');
+  await expect(patches).toBeVisible();
+  await expect(patches.getByRole('heading', { level: 3, name: '更新日志', exact: true })).toHaveCount(1);
+  await expect(patches.getByTestId('entity-history').getByRole('heading', { name: /^更新(?:日志|历史)$/ })).toHaveCount(0);
+  expect(await visibleExactTitles(page, '#patches', '更新日志')).toBe(1);
   expect(errors).toEqual([]);
 });
 
-test('#952 目录缺失回退只留一枚更新历史标题', async ({ page }) => {
+test('目录缺失回退只留一枚更新历史标题', async ({ page }) => {
   const errors = watch(page);
   await lightDesktop(page);
   await page.goto('./#/tech/716?tab=history');
@@ -120,7 +85,7 @@ test('#952 目录缺失回退只留一枚更新历史标题', async ({ page }) =
   await expect(heading).toBeVisible();
   await expect(page.getByRole('tab', { name: '更新历史', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '更新历史', exact: true })).toHaveCount(0);
-  expect(await visibleTitles(page, '#historical-entity')).toBe(1);
+  expect(await visibleExactTitles(page, '#historical-entity', '更新历史')).toBe(1);
   await expect(page).toHaveURL(/tab=history/);
   expect(errors).toEqual([]);
 });

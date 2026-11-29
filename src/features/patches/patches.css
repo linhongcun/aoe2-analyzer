@@ -42,8 +42,32 @@
   padding: 0.75rem 1rem;
   margin-block: 0.75rem;
 }
+.history-archives {
+  margin-block: 1.7rem;
+}
+.history-archive-dates p {
+  margin-block: 0.35rem;
+}
+.history-archives select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
 .patch-version > a {
   display: block;
+  text-decoration: none;
+  color: var(--color-text);
+}
+.patch-version > a h3 {
+  color: var(--color-link);
+}
+.patch-version > a:hover h3 {
+  text-decoration: underline;
 }
 .patches-read .patch-entry {
   margin-block: 0.5rem;
@@ -62,7 +86,8 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text);
-  background: var(--color-bg);
+  background: var(--color-timeline-band);
+  font-weight: 600;
 }
 .patches input:not([type='checkbox']) {
   width: 100%;

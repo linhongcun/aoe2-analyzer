@@ -53,81 +53,37 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-test('#1137 切换文明与章节：历史背景不串页，更新 Fold 保留补丁语义', async ({ page }) => {
+test('#1137 切换文明与章节：历史背景不串页，更新日志区块直显且不展开摘要', async ({ page }) => {
   await page.goto('./#/civ/Franks');
   const historyFold = page.getByTestId('civ-history-summary');
-  const updatesFold = page.getByTestId('civ-patches');
+  const patches = page.getByTestId('civ-patches');
   await expect(historyFold).not.toHaveAttribute('open', '');
-  await expect(updatesFold).not.toHaveAttribute('open', '');
+  await expect(patches).toBeVisible();
+  expect(await patches.evaluate((el) => el.tagName)).toBe('SECTION');
+  await expect(patches.getByTestId('entity-history')).toBeVisible();
+  await expect(patches.getByRole('link', { name: /seicing\.com/ })).toHaveAttribute('href', /seicing\.com\/html\/aoe2\//);
   await historyFold.locator('summary').click();
   const history = page.getByTestId('civ-history');
   await expect(history).toContainText('法兰克');
   await history.locator('summary').click();
   await expect(history.locator('details')).toHaveAttribute('open', '');
-  await updatesFold.locator('summary').click();
-  await expect(updatesFold).toHaveAttribute('open', '');
-  await expect(history.locator('details')).toHaveAttribute('open', '');
   const originalSummary = await history.locator('.civ-history-lead').innerText();
+  const originalSource = await patches.getByRole('link', { name: /seicing\.com/ }).getAttribute('href');
   await page.evaluate(() => {
     window.location.hash = '/civ/Khitans';
   });
   await expect(historyFold).not.toHaveAttribute('open', '');
+  await expect(patches).toBeVisible();
+  await expect(patches.getByRole('link', { name: /seicing\.com/ })).not.toHaveAttribute('href', originalSource ?? '');
   await historyFold.locator('summary').click();
   await expect(history).toContainText('契丹');
   await expect(history.locator('.civ-history-lead')).not.toHaveText(originalSummary);
   await expect(history.locator('details')).not.toHaveAttribute('open', '');
   await expect(history.getByRole('link', { name: /官方原文/ })).toHaveAttribute('href', /ageofempires\.com/);
   await page.goto('./#/civ/Chinese?tab=history');
-  await expect(page.locator('#patches')).toHaveAttribute('open', '');
+  await expect(page.locator('#patches')).toBeVisible();
+  await expect(page.getByTestId('civ-patches').getByTestId('entity-history')).toBeVisible();
   await expect(page.getByTestId('civ-history-summary')).not.toHaveAttribute('open', '');
-});
-
-for (const hash of ['#formations', '#formation-paladin-skirmisher']) {
-  test('#1137 历史 POP 保留阵容锚点并由历史链接恢复 ' + hash, async ({ page }) => {
-    await page.goto('./#/civ/Spanish' + hash);
-    const updates = page.locator('#patches');
-    await updates.locator('summary').click();
-    const historyLink = page.getByRole('link', { name: '查看完整历史' });
-    await historyLink.scrollIntoViewIfNeeded();
-    const savedY = await page.evaluate(() => scrollY);
-    await historyLink.click();
-    await expect(page).toHaveURL(/#\/patches\?obj=civ%3ASpanish/u);
-    await page.goBack();
-    await expect(page).toHaveURL(new RegExp('/civ/Spanish' + hash + '$'));
-    await expect(page.locator('#patches')).toHaveAttribute('open', '');
-    await expect(historyLink).toBeFocused();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(savedY);
-  });
-}
-
-test('#1137 历史 POP owner 抑制待加载阵容的延迟锚点跳转', async ({ page }) => {
-  let unblock!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    unblock = resolve;
-  });
-  await page.route(/\/assets\/trees-[^/]+\.js$/, async (route) => {
-    await gate;
-    await route.continue();
-  });
-  try {
-    await page.goto('./#/civ/Spanish#formation-paladin-skirmisher', { waitUntil: 'domcontentloaded' });
-    const formations = page.locator('#formations');
-    await expect(formations.getByRole('status').filter({ hasText: '正在读取推荐阵容' })).toBeAttached();
-    await page.locator('#patches summary').click();
-    const historyLink = page.getByRole('link', { name: '查看完整历史' });
-    await historyLink.scrollIntoViewIfNeeded();
-    const savedY = await page.evaluate(() => scrollY);
-    await historyLink.click();
-    await page.goBack();
-    await expect(historyLink).toBeFocused();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(savedY);
-    unblock();
-    await expect(formations.getByRole('status').filter({ hasText: '正在读取推荐阵容' })).toHaveCount(0);
-    await expect(historyLink).toBeFocused();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(savedY);
-  } finally {
-    unblock();
-  }
 });
 
 for (const width of [360, 375]) {

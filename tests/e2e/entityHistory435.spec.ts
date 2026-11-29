@@ -91,7 +91,6 @@ test('#435 历史科技复制静态链接后新上下文打开和刷新仍保留
 test('#435 按版本浏览四份档案，旧版不混入后来热修和最新版说明', async ({ page }) => {
   const errors = recordErrors(page);
   await page.goto('./#/patches');
-  await page.getByRole('button', { name: '按版本', exact: true }).click();
   for (const id of ['185872', '125283', '81058', '66692']) await expect(page.getByRole('link', { name: new RegExp(`DE Update ${id}`) })).toBeVisible();
   for (const id of ['66692', '81058', '125283', '185872']) {
     await page.goto(`./#/patches/${id}`);

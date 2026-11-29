@@ -163,7 +163,8 @@ test('旧查询定位到概览，工作区保留参数，非宿主驻军回到�
 
   await open(page, '/building/82?tab=history');
   await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
-  await expect(page.locator('#building-history')).toHaveJSProperty('open', true);
+  await expect(page.locator('#building-history')).toBeVisible();
+  await expect(page.locator('#building-history [data-testid="entity-history"]')).toBeVisible();
   await expect(page.getByRole('tab', { name: '更新历史' })).toHaveCount(0);
   const history = await page.locator('#building-history').boundingBox();
   const bar = await page.locator('header.topbar').boundingBox();

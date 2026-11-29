@@ -32,7 +32,7 @@ export type ArchiveKind = (typeof ARCHIVE_KINDS)[number];
 export const ARCHIVE_KIND_LABEL: Record<ArchiveKind, string> = { new: '新内容', buff: '加强', nerf: '削弱', adjust: '调整' };
 export const PATCH_TYPES: Record<string, string> = { unit: '单位', tech: '科技', building: '建筑', civ: '文明加成' };
 export const PATCH_FILTER_KEYS = ['q', 'kind', 'type', 'civ', 'ctype'] as const;
-export const OBJECT_TYPES = ['unit', 'building', 'tech', 'civ'] as const;
+const OBJECT_TYPES = ['unit', 'building', 'tech', 'civ'] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 export function statedCivIds(entry: Pick<PatchEntry, 'civIds' | 'affectedCivIds'>): string[] {
@@ -94,6 +94,48 @@ export function parseObjectParam(raw: string | null): { type: ObjectType; id: st
   }
   if (!id || !(OBJECT_TYPES as readonly string[]).includes(type)) return null;
   return { type: type as ObjectType, id };
+}
+
+export interface LegacyHistoryBookmark {
+  readonly type: ObjectType;
+  readonly id: string;
+  readonly retired: boolean;
+}
+
+const POSITIVE_INT_RE = /^[1-9]\d*$/;
+const RETIRED_SUFFIX = '@retired';
+
+/** 解析旧历史页书签（?obj=type:id 或 ?histEntity=type/id）；多值、双参冲突或无效格式返回 null。 */
+export function parseLegacyHistoryBookmark(params: URLSearchParams): LegacyHistoryBookmark | null {
+  const objAll = params.getAll('obj');
+  const histAll = params.getAll('histEntity');
+  if (objAll.length > 1 || histAll.length > 1 || (objAll.length > 0 && histAll.length > 0)) return null;
+  let parsed: { type: ObjectType; id: string } | null = null;
+  if (objAll.length === 1) {
+    parsed = parseObjectParam(objAll[0] ?? null);
+  } else if (histAll.length === 1) {
+    const raw = histAll[0] ?? '';
+    const sep = raw.indexOf('/');
+    if (sep <= 0) return null;
+    const type = raw.slice(0, sep);
+    let id = raw.slice(sep + 1).trim();
+    try {
+      id = decodeURIComponent(id).trim();
+    } catch {
+      return null;
+    }
+    if (!id || !(OBJECT_TYPES as readonly string[]).includes(type)) return null;
+    parsed = { type: type as ObjectType, id };
+  }
+  if (!parsed) return null;
+  if (parsed.type === 'civ') return { type: 'civ', id: parsed.id, retired: false };
+  if (parsed.type === 'tech' && parsed.id.endsWith(RETIRED_SUFFIX)) {
+    const catalogId = parsed.id.slice(0, -RETIRED_SUFFIX.length).trim();
+    if (!catalogId) return null;
+    return { type: 'tech', id: catalogId, retired: true };
+  }
+  if (!POSITIVE_INT_RE.test(parsed.id)) return null;
+  return { type: parsed.type, id: parsed.id, retired: false };
 }
 
 export interface ObjectCandidate {

@@ -285,30 +285,6 @@
 .td-links p {
   margin: 8px 0;
 }
-.td-history {
-  padding: 16px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-.td-history > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--color-text);
-  cursor: pointer;
-  list-style: none;
-}
-.td-history > summary::-webkit-details-marker {
-  display: none;
-}
-.td-history[open] > summary .ic {
-  transform: rotate(90deg);
-}
-.td-history > summary h2 {
-  margin: 0;
-}
 .td [id] {
   scroll-margin-top: calc(var(--nav-h) + 12px);
 }
@@ -333,8 +309,7 @@
     padding: 16px;
   }
   .td-research,
-  .td-section,
-  .td-history {
+  .td-section {
     padding: 16px;
   }
   .td-research-grid {

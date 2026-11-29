@@ -20,9 +20,8 @@ import { session } from '../../../shared/utils/sticky';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
 import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
-import { savedHistoryVisit } from '../../../shared/ui/HistoryReaderLink';
-import { EntityHistoryInline } from '../../../shared/ui/EntityHistoryInline';
-import { useEntityHistory } from '../../../shared/ui/useEntityHistory';
+import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
+import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { readBrowseReturn } from '../logic/browse';
 import { ArenaCastleGoldView } from './ArenaCastleGold';
 import { NomadRevealView } from './NomadReveal';
@@ -58,7 +57,7 @@ const CHAPTERS = [
   ['more', '工具'],
 ] as const;
 
-type CivRestoreOwner = 'bonus' | 'formation' | 'history' | null;
+type CivRestoreOwner = 'bonus' | 'formation' | null;
 
 interface CivRestoreEntry {
   civ: string;
@@ -234,7 +233,7 @@ export default function CivDetail({ techTree }: { techTree: TechTreeComponent })
 
 function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeComponent }) {
   const location = useLocation();
-  const entityHistory = useEntityHistory('civ/' + c.en, new URLSearchParams(location.search).get('tab') === 'history' || location.hash === '#patches');
+  const timeline = useEntityTimeline('civs', c.en);
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const homeReturn = startReturnPath(location.search);
@@ -242,17 +241,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const core = resources.core.data;
   const previous = usePreviousHistoryEntry();
   const bonusReturn = useCivBonusReturn(c.en);
-  const historySnapshot = savedHistoryVisit(location);
-  const historyFocusId = historySnapshot?.focusId;
   const restoreOwnerEntry = useMemo<CivRestoreEntry>(() => {
     const formationOwner = readFormationReturn(c.en, previous);
-    const owner: CivRestoreOwner = bonusReturn.ownsRestore
-      ? 'bonus'
-      : formationOwner
-        ? 'formation'
-        : navigationType === 'POP' && historyFocusId === 'encyclopedia-complete-history'
-          ? 'history'
-          : null;
+    const owner: CivRestoreOwner = bonusReturn.ownsRestore ? 'bonus' : formationOwner ? 'formation' : null;
     return {
       civ: c.en,
       key: location.key,
@@ -261,10 +252,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       hash: location.hash,
       owner,
     };
-  }, [bonusReturn.ownsRestore, c.en, historyFocusId, location.hash, location.key, location.pathname, location.search, navigationType, previous]);
+  }, [bonusReturn.ownsRestore, c.en, location.hash, location.key, location.pathname, location.search, previous]);
   const restoreOwner = restoreOwnerEntry.owner;
-  const suppressFormationRestore = restoreOwner === 'bonus' || restoreOwner === 'history';
-  const historyRestoreEnabled = restoreOwner !== 'bonus' && restoreOwner !== 'formation';
+  const suppressFormationRestore = restoreOwner === 'bonus';
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
   const tab = params.get('tab');
@@ -347,8 +337,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     ['civ-tool-matchup', `/matchup?me=${c.en}`, '对局助手'],
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比'],
   ] as const;
-  const historyOpen =
-    tab === 'history' || location.hash === '#patches' || (historyRestoreEnabled && historySnapshot?.focusId === 'encyclopedia-complete-history');
   return (
     <CivBackground civ={c.en} className="civ-read">
       <Breadcrumbs current={c.zh} />
@@ -540,11 +528,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         <Fold key={`${c.en}-history`} title="文明历史摘要" wanted={false} testId="civ-history-summary">
           <CivHistory civ={c.en} />
         </Fold>
-        {!entityHistory.empty && (
-          <Fold key={`${c.en}-patches-${historyOpen ? 'open' : 'shut'}`} id="patches" title="更新历史" wanted={historyOpen} testId="civ-patches">
-            <EntityHistoryInline resource={entityHistory} restoreEnabled={historyRestoreEnabled} />
-          </Fold>
-        )}
+        <EntityTimeline id="patches" testId="civ-patches" headingLevel={3} state={timeline} />
       </section>
       <CivFormations key={c.en} civ={c.en} resources={resources} suppressRestore={suppressFormationRestore} />
       {hasInsights && (

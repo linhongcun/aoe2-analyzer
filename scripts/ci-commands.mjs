@@ -55,7 +55,6 @@ export const DATA_CHECKS = [
   ['civ-evaluation', 'npx', ['vite-node', 'scripts/civ_evaluation_build.ts', '--check']],
   python('patches', 'scripts/patches_build.py', '--check'),
   python('history', 'scripts/history_build.py', '--check'),
-  python('civ-updates', 'scripts/civ_history_build.py', '--check'),
   python('entity-timelines', 'scripts/entity_timelines_build.py', '--check'),
   python('patch-notes', 'scripts/patch_notes.py', '--check'),
   python('civ-backgrounds', 'scripts/import_backgrounds.py', '--check'),
