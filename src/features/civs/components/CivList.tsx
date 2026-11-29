@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { civs, civByEn } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
@@ -21,18 +21,36 @@ import {
   browseCivs,
   browseDetailPath,
   normalizeBrowseFilters,
+  readBrowseView,
   requirementKindLabel,
   requirementToken,
   suggestedRequirements,
   typeLabel,
   uniqueUnitLabel,
   writeBrowseQuery,
+  writeBrowseView,
   type BrowseFilters,
+  type CivBrowseView,
 } from '../logic/browse';
 import './civ-browse.css';
 import './civ-list-links.css';
 
+const CivGlobeView = lazy(() => import('../globe/CivGlobeView'));
+
 const TYPE_OPTIONS = Object.keys(TYPE_ZH) as CivType[];
+
+function GlobeLoadingSkeleton({ onSwitchToList }: { onSwitchToList: () => void }) {
+  return (
+    <div className="civ-globe-skeleton" data-testid="globe-loading-skeleton" role="status" aria-live="polite">
+      <div className="civ-globe-skeleton-orb" aria-hidden="true" />
+      <strong className="civ-globe-skeleton-title">正在加载 3D 历史地球…</strong>
+      <p className="civ-globe-skeleton-desc">首次切换需加载三维视窗与卫星地貌，顶部筛选与视图切换可随时操作。</p>
+      <button type="button" className="civ-globe-skeleton-btn" onClick={onSwitchToList}>
+        切回列表视图
+      </button>
+    </div>
+  );
+}
 
 export default function CivList() {
   const [params, setParams] = useSearchParams();
@@ -44,16 +62,19 @@ export default function CivList() {
   const context = core && trees ? { units: core.units, techs: core.techs, trees } : null;
   const result = browseCivs(civs, filters, conditions, context);
   const [optionQuery, setOptionQuery] = useState('');
+  const [resetNonce, setResetNonce] = useState(0);
   const [panel, setPanel] = useState<'filter' | 'detail' | null>(null);
   const [detailEn, setDetailEn] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const filterCloseRef = useRef<HTMLButtonElement>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
+  const view = readBrowseView(params);
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selected = new Set(conditions.map((item) => item.token));
   const detail = detailEn ? civByEn(detailEn) : undefined;
+  const detailOpen = view === 'list' && panel === 'detail' && Boolean(detail);
   const optionTrim = optionQuery.trim();
   const optionMatches = context && optionTrim ? searchRequirements(context, optionTrim, 'all') : [];
   const options = !context ? [] : optionTrim ? optionMatches.slice(0, 14) : suggestedRequirements(context);
@@ -61,6 +82,11 @@ export default function CivList() {
 
   const commit = (nextFilters: BrowseFilters, nextConditions: RequirementCondition[]) => {
     setParams(writeBrowseQuery(params, nextFilters, nextConditions), { replace: true });
+  };
+  const setView = (next: CivBrowseView) => {
+    if (next === view) return;
+    if (next === 'globe' && panel === 'detail') setPanel(null);
+    setParams(writeBrowseView(params, next), { replace: true });
   };
   const changeFilters = (partial: Partial<BrowseFilters>) => commit({ ...filters, ...partial }, conditions);
   const removeCondition = (index: number) =>
@@ -75,27 +101,28 @@ export default function CivList() {
   };
   const reset = () => {
     setOptionQuery('');
+    setResetNonce((value) => value + 1);
     commit({ q: '', ty: '', dlc: '' }, []);
   };
   const closePanel = useCallback(() => {
-    const restore = panel === 'detail' ? detailEn : null;
+    const restore = detailOpen ? detailEn : null;
     setPanel(null);
     requestAnimationFrame(() => {
       const target = restore ? document.querySelector<HTMLButtonElement>(`#grid .card[data-civ="${CSS.escape(restore)}"]`) : toggleRef.current;
       (target ?? searchRef.current)?.focus({ preventScroll: true });
     });
-  }, [panel, detailEn]);
+  }, [detailOpen, detailEn]);
 
   useEffect(() => {
-    const target = panel === 'detail' ? detailCloseRef.current : panel === 'filter' ? filterCloseRef.current : null;
+    const target = detailOpen ? detailCloseRef.current : panel === 'filter' ? filterCloseRef.current : null;
     const container = target?.closest<HTMLElement>('.civ-panel');
     if (container) container.scrollTop = 0;
     target?.focus({ preventScroll: true });
-  }, [panel, detailEn]);
+  }, [panel, detailOpen, detailEn]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && panel) {
+      if (event.key === 'Escape' && (panel === 'filter' || detailOpen)) {
         event.preventDefault();
         closePanel();
         return;
@@ -110,7 +137,7 @@ export default function CivList() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [panel, closePanel]);
+  }, [panel, detailOpen, closePanel]);
 
   return (
     <section id="list" className="pane">
@@ -143,6 +170,16 @@ export default function CivList() {
           </span>
         </p>
         <span className="civ-scope">{active ? '条件已生效' : '全部文明，未设置条件'}</span>
+        <div className="civ-view-switch" role="group" aria-label="视图切换" data-testid="civ-view-switch">
+          <button type="button" className="civ-view-btn" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+            <Icon name="layout-grid" />
+            列表
+          </button>
+          <button type="button" className="civ-view-btn" aria-pressed={view === 'globe'} onClick={() => setView('globe')}>
+            <Icon name="globe" />
+            地球
+          </button>
+        </div>
         <div className="civ-toolbar-actions">
           <button
             ref={toggleRef}
@@ -218,55 +255,74 @@ export default function CivList() {
           </span>
         ))}
       </div>
-      {result.blocked && (
+      {view === 'list' && result.blocked && (
         <p className="requirements-blocked" data-testid="requirements-blocked" role="alert">
           组合含无效条件，暂不显示文明。请移除上方无效项目或重置全部后再查询。
         </p>
       )}
       <div className="civ-layout">
-        <section className="civ-results" aria-label="文明结果">
-          {result.loading ? (
-            <p className="note" data-testid="requirements-loading" role="status">
-              正在核对科技树可用性，请稍候。
-            </p>
-          ) : result.blocked ? null : result.civs.length ? (
-            <div id="grid">
-              {result.civs.map((civ) => (
-                <button
-                  key={civ.en}
-                  type="button"
-                  className="card"
-                  data-civ={civ.en}
-                  aria-pressed={panel === 'detail' && detailEn === civ.en}
-                  onClick={() => {
-                    setDetailEn(civ.en);
-                    setPanel('detail');
-                  }}
-                >
-                  <span className="civ-card-head">
-                    <CivIcon c={civ} alt="" />
-                    <span className="civ-names">
-                      <span className="civ-zh">{civ.zh}</span>
-                      <small className="civ-en">{civ.en}</small>
-                    </span>
-                  </span>
-                  <span className="civ-type">{civ.desc}</span>
-                  <span className="civ-unique">
-                    <span className="civ-unique-label">独特单位</span>
-                    <span className="civ-uu" data-testid="civ-unique">
-                      {uniqueUnitLabel(civ.uu)}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
+        <section className="civ-results" aria-label={view === 'globe' ? '3D 历史地球视图' : '文明结果'}>
+          {view === 'globe' ? (
+            <Suspense fallback={<GlobeLoadingSkeleton onSwitchToList={() => setView('list')} />}>
+              <CivGlobeView
+                loading={result.loading}
+                blocked={result.blocked}
+                matchedCivs={result.civs}
+                active={active}
+                filters={filters}
+                conditions={conditions}
+                filterPanelOpen={panel === 'filter'}
+                resetNonce={resetNonce}
+                onReset={reset}
+                onSwitchToList={() => setView('list')}
+              />
+            </Suspense>
           ) : (
-            <div className="civ-empty">
-              <strong>没有符合条件的文明</strong>
-              <p>移除上方某个条件，或重置后重新查找。</p>
-            </div>
+            <>
+              {result.loading ? (
+                <p className="note" data-testid="requirements-loading" role="status">
+                  正在核对科技树可用性，请稍候。
+                </p>
+              ) : result.blocked ? null : result.civs.length ? (
+                <div id="grid">
+                  {result.civs.map((civ) => (
+                    <button
+                      key={civ.en}
+                      type="button"
+                      className="card"
+                      data-civ={civ.en}
+                      aria-pressed={detailOpen && detailEn === civ.en}
+                      onClick={() => {
+                        setDetailEn(civ.en);
+                        setPanel('detail');
+                      }}
+                    >
+                      <span className="civ-card-head">
+                        <CivIcon c={civ} alt="" />
+                        <span className="civ-names">
+                          <span className="civ-zh">{civ.zh}</span>
+                          <small className="civ-en">{civ.en}</small>
+                        </span>
+                      </span>
+                      <span className="civ-type">{civ.desc}</span>
+                      <span className="civ-unique">
+                        <span className="civ-unique-label">独特单位</span>
+                        <span className="civ-uu" data-testid="civ-unique">
+                          {uniqueUnitLabel(civ.uu)}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="civ-empty">
+                  <strong>没有符合条件的文明</strong>
+                  <p>移除上方某个条件，或重置后重新查找。</p>
+                </div>
+              )}
+              <p className="civ-hint">点选文明可就地查看类型、独特单位与加成，或进入完整资料。</p>
+            </>
           )}
-          <p className="civ-hint">点选文明可就地查看类型、独特单位与加成，或进入完整资料。</p>
         </section>
         <aside id="filter-panel" className="civ-panel" hidden={panel !== 'filter'} aria-label="筛选文明">
           <div className="civ-panel-head">
@@ -342,8 +398,8 @@ export default function CivList() {
           </div>
           <p className="civ-notice">按本项目现有科技树的可用性筛选，不自动补齐升级前置科技，也不代表实战强度。</p>
         </aside>
-        <aside id="civ-preview" className="civ-panel civ-preview" hidden={panel !== 'detail' || !detail} aria-label="文明速览">
-          {detail && (
+        <aside id="civ-preview" className="civ-panel civ-preview" hidden={!detailOpen} aria-label="文明速览">
+          {detailOpen && detail && (
             <>
               <div className="civ-panel-head">
                 <h2>文明速览</h2>

@@ -101,11 +101,64 @@
   font-size: var(--fs-sm);
 }
 
+#list .civ-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+}
+
+#list .civ-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#list .civ-view-btn .ic {
+  width: 16px;
+  height: 16px;
+}
+
+#list .civ-view-btn:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+#list .civ-view-btn[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+#list .civ-view-btn[aria-pressed='true']:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+#list .civ-view-btn:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
 #list .civ-toolbar-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-left: auto;
+  margin-left: 0;
 }
 
 #list .civ-filter-toggle {
@@ -520,6 +573,67 @@
   color: var(--color-bad);
 }
 
+#list .civ-globe-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: clamp(460px, calc(100vh - var(--nav-h) - 210px), 680px);
+  padding: var(--space-6);
+  border: 1px solid var(--globe-frame-border);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(circle at 50% 42%, var(--globe-space-glow) 0%, var(--globe-space-mid) 46%, var(--globe-space-deep) 100%);
+  box-shadow: var(--globe-shadow);
+  color: var(--globe-ink);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+#list .civ-globe-skeleton-orb {
+  width: 120px;
+  height: 120px;
+  border: 1px solid var(--globe-border-strong);
+  border-radius: var(--radius-pill);
+  background: radial-gradient(circle at 35% 35%, var(--globe-atmo-inner) 0%, var(--globe-atmo-outer) 44%, var(--globe-space-mid) 78%);
+  box-shadow: 0 0 36px var(--globe-accent-glow);
+}
+
+#list .civ-globe-skeleton-title {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  color: var(--globe-ink);
+}
+
+#list .civ-globe-skeleton-desc {
+  max-width: 420px;
+  margin: 0;
+  color: var(--globe-ink-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+#list .civ-globe-skeleton-btn {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--globe-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--globe-control-bg);
+  color: var(--globe-ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+#list .civ-globe-skeleton-btn:hover {
+  background: var(--globe-control-hover);
+  color: var(--globe-ink);
+}
+
+#list .civ-globe-skeleton-btn:focus-visible {
+  outline: 2px solid var(--globe-focus);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #list #grid > .card {
     transition: none;
@@ -567,6 +681,18 @@
     border-radius: 0;
     background: var(--color-surface);
     box-shadow: var(--shadow-3);
+  }
+
+  #list .civ-toolbar-actions {
+    margin-left: auto;
+  }
+
+  #list .civ-view-switch {
+    order: 2;
+    flex-basis: 100%;
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   #list .civ-scope {

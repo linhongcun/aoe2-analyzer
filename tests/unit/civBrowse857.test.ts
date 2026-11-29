@@ -8,9 +8,11 @@ import {
   browseCivs,
   browseDetailPath,
   readBrowseReturn,
+  readBrowseView,
   suggestedRequirements,
   uniqueUnitLabel,
   writeBrowseQuery,
+  writeBrowseView,
   type BrowseFilters,
 } from '../../src/features/civs/logic/browse';
 import { techs, trees, units } from './helpers';
@@ -107,5 +109,46 @@ describe('文明详情的列表筛选来源', () => {
     }
     expect(readBrowseReturn(new URLSearchParams('civList=q%3D%FF'), ctx, false)).toEqual({ kind: 'invalid' });
     expect(readBrowseReturn(new URLSearchParams('civList=ty%3Dinf&civList=ty%3Dcav'), ctx, false)).toEqual({ kind: 'invalid' });
+  });
+
+  it('地球视图参数读写仅放行精确单值 view=globe，其余静默回退列表', () => {
+    expect(readBrowseView(new URLSearchParams(''))).toBe('list');
+    expect(readBrowseView(new URLSearchParams('view=globe'))).toBe('globe');
+    expect(readBrowseView(new URLSearchParams('view=list'))).toBe('list');
+    expect(readBrowseView(new URLSearchParams('view=invalid'))).toBe('list');
+    expect(readBrowseView(new URLSearchParams('view=globe&view=globe'))).toBe('list');
+
+    expect(writeBrowseView(new URLSearchParams('ty=cav'), 'globe').toString()).toBe('ty=cav&view=globe');
+    expect(writeBrowseView(new URLSearchParams('ty=cav&view=globe'), 'list').toString()).toBe('ty=cav');
+    expect(writeBrowseQuery(new URLSearchParams('view=globe&q=法兰克'), empty, []).toString()).toBe('view=globe');
+  });
+
+  it('详情返回白名单支持地球视图及地球筛选结果，并整组拒绝非法或空白查询', () => {
+    const pureGlobePath = browseDetailPath('Chinese', empty, [], 'globe');
+    expect(pureGlobePath).toBe('/civ/Chinese?civList=view%3Dglobe');
+    expect(readBrowseReturn(new URLSearchParams(pureGlobePath.split('?')[1]), ctx, false)).toEqual({
+      kind: 'globe',
+      to: '/civs?view=globe',
+    });
+
+    const filteredGlobePath = browseDetailPath('Mapuche', { q: ' 马普切 ', ty: 'cav', dlc: '' }, parseRequirements(['u:36']), 'globe');
+    const filteredParams = new URLSearchParams(filteredGlobePath.split('?')[1]);
+    expect(readBrowseReturn(filteredParams, null, true)).toEqual({ kind: 'pending' });
+    expect(readBrowseReturn(filteredParams, ctx, false)).toEqual({
+      kind: 'globe-filtered',
+      to: '/civs?view=globe&q=%E9%A9%AC%E6%99%AE%E5%88%87&ty=cav&req=u%3A36',
+    });
+
+    for (const bad of [
+      'view=foo',
+      'view=list',
+      'view=globe&view=globe',
+      'view=globe&q=%20%20',
+      'view=globe&q=%20&ty=cav',
+      'view=globe&req=u:999999999',
+      'view=globe&unknown=1',
+    ]) {
+      expect(readBrowseReturn(new URLSearchParams({ civList: bad }), ctx, false), bad).toEqual({ kind: 'invalid' });
+    }
   });
 });
