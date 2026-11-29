@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../../shared/ui/Icon';
-import { Breadcrumbs } from '../../shared/ui/layout';
+import { Breadcrumbs, BreadcrumbsRow } from '../../shared/ui/layout';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { legacyHrefFromTotal, trainTotalHrefFrom } from './trainTotalCodec';
 import { armyContextQuery } from './armyCostCodec';
@@ -79,13 +79,15 @@ export function ProductionModeNav({ transfer }: { transfer?: ProductionModeTrans
 /** 生产页组面包屑：支持扁平（首页 / 页名）或沿栏目默认面包屑（Issue 1281）。 */
 export function ProductionCrumbs({ crumb, flat = false }: { crumb?: string; flat?: boolean }) {
   return flat ? (
-    <nav className="crumbs" aria-label="面包屑">
-      <Link to="/">
-        <Icon name="home" /> 首页
-      </Link>
-      <Icon name="chevron-right" />
-      <span>{crumb}</span>
-    </nav>
+    <BreadcrumbsRow>
+      <nav className="crumbs" aria-label="面包屑">
+        <Link to="/">
+          <Icon name="home" /> 首页
+        </Link>
+        <Icon name="chevron-right" />
+        <span>{crumb}</span>
+      </nav>
+    </BreadcrumbsRow>
   ) : (
     <Breadcrumbs current={crumb} />
   );

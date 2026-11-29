@@ -84,6 +84,23 @@ input {
   font: inherit;
   font-size: 15px;
 }
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-color: var(--c-control);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+select:hover:not(:disabled) {
+  border-color: var(--color-muted);
+}
+select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 button {
   cursor: pointer;
 }
@@ -94,6 +111,12 @@ button:hover {
 button.on {
   background: var(--color-selected, var(--color-text));
   color: var(--color-on-selected, var(--color-surface));
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
 }
 main {
   max-width: 1150px;

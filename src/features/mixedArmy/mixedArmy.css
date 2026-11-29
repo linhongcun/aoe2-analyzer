@@ -94,13 +94,14 @@
   box-sizing: border-box;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-control);
+  background-color: var(--color-control);
   color: var(--color-text);
   padding: var(--space-2) var(--space-3);
 }
 .mixed-field select {
   height: 48px;
   border-radius: var(--radius-pill);
+  padding-right: 36px;
   text-overflow: ellipsis;
 }
 .mixed-field textarea {

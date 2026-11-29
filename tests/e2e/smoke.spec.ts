@@ -464,7 +464,8 @@ test('bonus detail shows game-data source, text-vs-data note and structured eco 
 
 test('feedback link: footer + detail page button prefill GitHub issue', async ({ page }) => {
   await page.goto('./#/unit/4');
-  const btn = page.locator('.fbbar a[data-t="feedback"]');
+  await expect(page.locator('.fbbar')).toHaveCount(0);
+  const btn = page.locator('main .crumbs-row a[data-t="feedback"]');
   await expect(btn).toBeVisible();
   const href = new URL((await btn.getAttribute('href'))!);
   expect(href.origin + href.pathname).toBe('https://github.com/linhongcun/aoe2-analyzer/issues/new');
@@ -474,7 +475,7 @@ test('feedback link: footer + detail page button prefill GitHub issue', async ({
   expect(await btn.getAttribute('target')).toBe('_blank');
   await expect(page.locator('footer a[data-t="feedback"]')).toHaveAttribute('href', /issues\/new\?title=/);
   await page.goto('./#/duel');
-  await expect(page.locator('.fbbar a[data-t="feedback"]')).toHaveAttribute('href', /title=.*duel/);
+  await expect(page.locator('main .crumbs-row a[data-t="feedback"]')).toHaveAttribute('href', /title=.*duel/);
 });
 
 test('data version badge links to about-data page with pins and patch notes', async ({ page }) => {

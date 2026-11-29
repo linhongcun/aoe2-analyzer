@@ -34,6 +34,10 @@ summary:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: 3px;
 }
+select:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
 input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--color-accent);
@@ -434,9 +438,6 @@ a.hcard:hover {
 .tl-badge {
   color: var(--color-on-warn);
 }
-.fbbtn {
-  opacity: 1;
-}
 .rc-seg .seg button.on,
 .tl-seg button[aria-checked='true'] {
   background: var(--color-selected);
@@ -581,7 +582,6 @@ a.hcard:hover {
   .tl-setbtn,
   .tl-seg button,
   .tl-switch,
-  .fbbtn,
   a.dlcb,
   .tag.tagl,
   .eseg a,

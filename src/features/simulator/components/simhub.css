@@ -85,7 +85,12 @@
   min-height: 44px;
   box-sizing: border-box;
 }
-#simhub #srole.is-on,
+#simhub #srole.is-on {
+  background-color: var(--color-accent-soft);
+  border-color: transparent;
+  color: var(--color-accent);
+  font-weight: 700;
+}
 #simhub .catalog-filter-toggle.is-on,
 #simhub .sim-chips button.on {
   background: var(--color-accent-soft);

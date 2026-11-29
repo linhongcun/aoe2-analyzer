@@ -142,7 +142,7 @@ test.describe('#554 #555 攻城搜索预填与反馈标题', () => {
     expect(pageUrl).toContain(`unit=${BOMBARD_ID}`);
 
     const links: [string, Locator][] = [
-      ['页顶报错/反馈', page.locator('main .fbbar a[data-t="feedback"]')],
+      ['页顶报错/反馈', page.locator('main .crumbs-row a[data-t="feedback"]')],
       ['页脚报错/反馈', page.locator('footer a[data-t="feedback"]')],
       ['反馈数据缺口', page.getByTestId('siege-unverified').getByRole('link', { name: '反馈数据缺口', exact: true })],
     ];

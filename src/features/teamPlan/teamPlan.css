@@ -118,9 +118,12 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: var(--space-2);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+}
+.tp-field select {
+  padding-right: 36px;
 }
 .tp-field textarea {
   resize: vertical;
@@ -267,7 +270,7 @@
     --color-border: var(--color-on-resource-light);
     --color-link: var(--color-on-resource-light);
   }
-  body:has(.team-plan-page) :is(.topbar, .fbbar, .editorial-footer),
+  body:has(.team-plan-page) :is(.topbar, .editorial-footer),
   .team-plan-page .tp-screen {
     display: none;
   }

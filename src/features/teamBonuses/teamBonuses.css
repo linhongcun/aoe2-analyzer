@@ -54,7 +54,7 @@
   min-width: 0;
   box-sizing: border-box;
   color: var(--color-text);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
 }
 .team-bonuses-page summary {
   display: list-item;

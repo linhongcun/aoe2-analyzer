@@ -84,12 +84,13 @@
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-control);
+  background-color: var(--color-control);
   color: var(--color-text);
   font: inherit;
 }
 .castle-defense-settings select {
   border-radius: var(--radius-pill);
+  padding-right: 36px;
 }
 .castle-defense-settings .castle-defense-note,
 .castle-defense-reset {

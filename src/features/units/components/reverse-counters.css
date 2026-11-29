@@ -91,11 +91,11 @@
 
 .ud-reverse-controls select {
   min-height: 44px;
-  padding: 0 var(--space-3);
+  padding: 0 36px 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text);
-  background: var(--color-control);
+  background-color: var(--color-control);
   font: inherit;
 }
 

@@ -52,8 +52,11 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
   font: inherit;
+}
+.match-review-page select {
+  padding-right: 36px;
 }
 .match-review-page textarea {
   resize: vertical;
@@ -259,7 +262,7 @@
     --color-border: var(--color-on-resource-light);
     --color-link: var(--color-on-resource-light);
   }
-  body:has(.match-review-page) :is(.topbar, .fbbar, .editorial-footer),
+  body:has(.match-review-page) :is(.topbar, .editorial-footer),
   .match-review-page .mr-screen {
     display: none;
   }

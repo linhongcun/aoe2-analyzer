@@ -197,7 +197,6 @@
   }
   body:has(.hotkeys-page) .topbar,
   body:has(.hotkeys-page) .editorial-footer,
-  body:has(.hotkeys-page) .fbbar,
   .hotkeys-page .hk-screen {
     display: none !important;
   }

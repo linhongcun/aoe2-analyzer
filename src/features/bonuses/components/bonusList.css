@@ -17,9 +17,9 @@
   width: 100%;
 }
 #bonuses .bon-jump {
-  flex: 0 0 128px;
-  width: 128px;
-  max-width: 128px;
+  flex: 0 0 144px;
+  width: 144px;
+  max-width: 144px;
 }
 #bonuses .bon-filter-segs {
   display: flex;

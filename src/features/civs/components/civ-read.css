@@ -900,7 +900,7 @@
 .civ-read .history-filters input,
 .civ-read .history-filters select {
   color: var(--civ-ink);
-  background: var(--civ-lift);
+  background-color: var(--civ-lift);
   border-color: var(--civ-line-2);
 }
 
