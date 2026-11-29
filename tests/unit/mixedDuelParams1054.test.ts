@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeMixedDuel, emptyMixedDuel, encodeMixedDuel, isMixedDuelLink, mixedDataVersion } from '../../src/domain/mixedDuelParams';
+import { decodeMixedDuel, emptyMixedDuel, emptyMixedDuelDecode, encodeMixedDuel, isMixedDuelLink, isPureMixedDuelEntry, mixedDataVersion } from '../../src/domain/mixedDuelParams';
 
 const sample = () => ({
   ...emptyMixedDuel('fixed-data'),
@@ -99,5 +99,69 @@ describe('#1054 strict mixed configuration protocol', () => {
     const after = decodeMixedDuel(before);
     expect(after.input.data).toBe('fixed-data');
     expect(after.input.data).not.toBe(mixedDataVersion(one));
+  });
+});
+
+describe('issue 1682 pure mode entry predicate', () => {
+  it.each(['m=mix', 'm=mix&', '&m=mix', 'm=mix&&', 'm=%6dix', '%6d=mix'])('accepts pure entry %s', (raw) => {
+    expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(true);
+    expect(isMixedDuelLink(new URLSearchParams(raw))).toBe(true);
+  });
+  it.each([
+    '',
+    '&',
+    'm=1',
+    'm=n&na=20',
+    'a=93.Franks.4..',
+    'm=Mix',
+    'M=mix',
+    'm=MIX',
+    'm=mix%20',
+    'm=mix+',
+    'm=mix&m=mix',
+    'm=n&m=mix',
+    'm=mix&m=n',
+    'm=mix&ma=',
+    'm=mix&mb=',
+    'm=mix&data=',
+    'm=mix&rule=',
+    'm=mix&=',
+    'm=mix&=1',
+    'm=mix&x',
+    'm=mix&x=',
+    'm=mix&x=1',
+    'm=mix&me=Franks',
+    'm=mix&utm_source=x',
+    'm=mix&a=569.Franks.4.f.',
+    'm=mix&ma={bad',
+  ])('rejects non-pure entry %s', (raw) => {
+    expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(false);
+  });
+  it('keeps strict decode errors for bare m=mix while preserving baseline single-duel dispatch for bare m=Mix', () => {
+    expect(decodeMixedDuel(new URLSearchParams('m=mix')).errors).toHaveLength(4);
+    expect(decodeMixedDuel(new URLSearchParams('m=Mix')).errors.length).toBeGreaterThan(0);
+    expect(isMixedDuelLink(new URLSearchParams('m=Mix'))).toBe(false);
+    expect(isMixedDuelLink(new URLSearchParams('m=Mix&rule=x&data=x&ma={}&mb={}'))).toBe(true);
+    expect(decodeMixedDuel(new URLSearchParams('m=Mix&rule=x&data=x&ma={}&mb={}')).errors.length).toBeGreaterThan(0);
+    expect(isPureMixedDuelEntry(new URLSearchParams('rule=queue-v1&data=x&ma={}&mb={}'))).toBe(false);
+    expect(isPureMixedDuelEntry(encodeMixedDuel(sample()))).toBe(false);
+  });
+  it('corrupted mb preserves the healthy a side payload', () => {
+    const q = encodeMixedDuel(sample());
+    q.set('mb', '{');
+    const decoded = decodeMixedDuel(q);
+    expect(decoded.input.a).toEqual(sample().a);
+    expect(decoded.sideErrors.b).toEqual(['B 方链接 JSON 格式损坏']);
+    expect(isPureMixedDuelEntry(q)).toBe(false);
+  });
+  it('emptyMixedDuelDecode yields a stable error-free decode shape pinned to the given data version', () => {
+    const empty = emptyMixedDuelDecode('fixed-data');
+    expect(empty.errors).toEqual([]);
+    expect(empty.sharedErrors).toEqual([]);
+    expect(empty.sideErrors).toEqual({ a: [], b: [] });
+    expect(empty.legacy).toBe(false);
+    expect(empty.input.data).toBe('fixed-data');
+    expect(empty.input.a.rows).toEqual([]);
+    expect(empty.input.b.rows).toEqual([]);
   });
 });

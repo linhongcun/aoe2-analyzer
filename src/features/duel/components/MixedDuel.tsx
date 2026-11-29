@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote, isDuelExcludedUnit, sanitizeMixedDuelUnits } from '../../../domain/duelBudget';
 import type { Mode } from '../../../domain/duelState';
 import { decodeMixedDuel, emptyMixedDuel, encodeMixedDuel, mixedDataVersion, mixedRawRelicsDirty, type MixedDuelInput } from '../../../domain/mixedDuelParams';
+import { emptyMixedDuelDecode, isPureMixedDuelEntry } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { makeSimContext } from '../../../domain/simulator';
@@ -26,10 +27,11 @@ import { MixedSideEditor } from './MixedSideEditor';
 import { MixedResult, MixedRules } from './MixedResult';
 import { CONTACT_BOUNDARY } from './ContactSummary';
 import { KiteContactBoundary } from './KiteSummaryCard';
-import { hasAnyKiteEnabled, mixedSideCanKite } from '../logic/duelKiteView';
+import { buildDefaultMixedDuelParams, hasAnyKiteEnabled, mixedSideCanKite } from '../logic/duelKiteView';
 import '../mixed-duel.css';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
+const EMPTY_MIXED_DECODE = emptyMixedDuelDecode(DATA_VERSION);
 type ExitMode = Exclude<Mode, 't'>;
 
 function runMixedFight(a: Parameters<typeof mixedFight>[0], b: Parameters<typeof mixedFight>[1], kite?: KiteOptions): MixedFightResult {
@@ -45,11 +47,13 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const location = useLocation();
   const preservedSource = readDuelSourceState(location.state);
   const raw = params.toString();
-  const { input: decodedInput, errors: protocolErrors, sharedErrors, sideErrors, legacy } = useMemo(() => decodeMixedDuel(params), [params]);
-  const rawRelicsDirty = useMemo(() => mixedRawRelicsDirty(params), [params]);
+  const pureEntry = isPureMixedDuelEntry(params);
+  const decoded = useMemo(() => (pureEntry ? EMPTY_MIXED_DECODE : decodeMixedDuel(params)), [params, pureEntry]);
+  const { input: decodedInput, errors: protocolErrors, sharedErrors, sideErrors, legacy } = decoded;
+  const rawRelicsDirty = useMemo(() => (pureEntry ? false : mixedRawRelicsDirty(params)), [params, pureEntry]);
   const sanitized = useMemo(
-    () => (protocolErrors.length ? { input: decodedInput, positions: [] as string[] } : sanitizeMixedDuelUnits(decodedInput)),
-    [decodedInput, protocolErrors.length],
+    () => (pureEntry || protocolErrors.length ? { input: decodedInput, positions: [] as string[] } : sanitizeMixedDuelUnits(decodedInput)),
+    [decodedInput, protocolErrors.length, pureEntry],
   );
   const input = sanitized.input;
   const linkStateReplaced = (location.state as { duelMixedUnitReplaced?: string[] } | null)?.duelMixedUnitReplaced;
@@ -59,10 +63,11 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   );
   const core = resources.core.data,
     trees = resources.trees.data;
-  const dataMismatch = input.data !== DATA_VERSION;
+  const dataMismatch = !pureEntry && input.data !== DATA_VERSION;
   const loadError = resources.core.error || resources.trees.error;
+  const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   useEffect(() => {
-    if (protocolErrors.length || legacy || dataMismatch) return;
+    if (pureEntry || protocolErrors.length || legacy || dataMismatch) return;
     const hasRelicsToValidate = rawRelicsDirty || Boolean(input.a.relics) || Boolean(input.b.relics);
     if (hasRelicsToValidate && !core && !loadError) return;
     const nextA = core ? stripIneligibleMixedRelics(core, input.a) : input.a;
@@ -77,18 +82,23 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       replace: true,
       ...(Object.keys(nextState).length ? { state: nextState } : {}),
     });
-  }, [sanitized, input, rawRelicsDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, preservedSource, replacedPositions]);
-  const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
+  }, [sanitized, input, rawRelicsDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, preservedSource, replacedPositions, pureEntry]);
+  useEffect(() => {
+    if (!pureEntry || !core || !ctx || loadError) return;
+    const nextParams = buildDefaultMixedDuelParams(ctx, core.unitById);
+    if (!nextParams) return;
+    setParams(nextParams, { replace: true, ...(preservedSource ? { state: { duelSource: preservedSource } } : {}) });
+  }, [pureEntry, core, ctx, loadError, setParams, preservedSource]);
   const view = useMemo(() => {
-    if (!core || !ctx) return null;
+    if (!core || !ctx || pureEntry) return null;
     try {
       return { a: resolveMixedSide(ctx, core, input.a, 'a'), b: resolveMixedSide(ctx, core, input.b, 'b'), error: '' };
     } catch {
       return { a: null, b: null, error: '资料或属性解析异常，未生成战果。请重试资料，或更换单位后再计算。' };
     }
-  }, [core, ctx, input]);
+  }, [core, ctx, input, pureEntry]);
   const fields = [...(view?.a?.errors ?? []), ...(view?.b?.errors ?? [])];
-  const ready = !!core && !!ctx && !loadError;
+  const ready = !!core && !!ctx && !loadError && !pureEntry;
   const canCompute = ready && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !!view?.a?.army && !!view.b?.army;
   const training = useMemo(() => {
     if (!core || !trees || !view?.a || !view.b) return null;

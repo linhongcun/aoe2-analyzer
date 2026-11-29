@@ -1,13 +1,15 @@
 import { civByEn } from '../../../data';
 import { contactFight, contactFighterError, type ArmyRow, type ContactSummary } from '../../../domain/contactFight';
 import { isKiteEligible, type KiteSummary } from '../../../domain/contactKite';
-import type { DuelKite } from '../../../domain/duelParams';
+import { DUEL_NUMERIC_BOUNDS, type DuelKite } from '../../../domain/duelParams';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
-import type { Mode } from '../../../domain/duelState';
+import type { Mode, SideSpec } from '../../../domain/duelState';
 import { encodeMixedDuel, mixedDataVersion, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE } from '../../../domain/mixedFight';
+import type { SimContext } from '../../../domain/simulator';
+import type { Unit } from '../../../domain/types';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
-import { isUnavail, type Resolved, type SideState } from './duelSide';
+import { isUnavail, resolve, type Resolved, type SideState } from './duelSide';
 import type { MixedSideView } from './mixedDuel';
 
 const PRESET_ZH = { f: '满科技', c: '当前时代满科技' } as const;
@@ -52,6 +54,17 @@ export function buildEnterMixedParams(
     a: side(a, eq ? budgetMixedQty(counts.cntA) : clampMixedQty(counts.na), kite.a),
     b: side(b, eq ? budgetMixedQty(counts.cntB) : clampMixedQty(counts.nb), kite.b),
   });
+}
+
+const DEFAULT_MIXED_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] };
+const DEFAULT_MIXED_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] };
+
+/** issue 1682：与默认 #/duel 点击「混编」Tab 完全同源地动态派生默认双方与帝王满科技混编参数。 */
+export function buildDefaultMixedDuelParams(ctx: SimContext, byId: Record<number, Unit>): URLSearchParams | null {
+  const a = resolve(ctx, byId, DEFAULT_MIXED_A, DEFAULT_MIXED_A.uid);
+  const b = resolve(ctx, byId, DEFAULT_MIXED_B, DEFAULT_MIXED_B.uid);
+  if (isUnavail(a) || isUnavail(b)) return null;
+  return buildEnterMixedParams(a, b, '1', { na: DUEL_NUMERIC_BOUNDS.na.def, nb: DUEL_NUMERIC_BOUNDS.nb.def, cntA: 1, cntB: 1 }, { a: false, b: false });
 }
 
 export const formatBreakEvenSide = (s: Resolved, kite = false) => {
