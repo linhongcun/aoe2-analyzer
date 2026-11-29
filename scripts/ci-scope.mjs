@@ -101,7 +101,6 @@ export const PROFILES = {
       'civRegionalBuildings456',
       'civUniqueBuildings463',
       'insights584',
-      'civHistory',
       'civBackgrounds',
       'repairCost744',
       'timelineText1643',
@@ -123,7 +122,6 @@ export const PROFILES = {
       'civNav602',
       // #584：文明页「鲜为人知」失败验收。实现折入后应收绿，不要放宽断言。
       'insights584',
-      'civHistory',
       'civBackgrounds',
       'repairCost744',
       'entityTimeline1643',
@@ -660,7 +658,6 @@ const ownedFeatureCss = new Map([
   ['src/features/civs/components/civ-regional-buildings.css', /^\.civ-regional-buildings(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civOverview.css', /^(?:\.detail\s+)?\.civ-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-unique-buildings.css', /^\.civ-unique-buildings(?=$|\s|[.:#>\[])/],
-  ['src/features/civs/components/civ-history.css', /^\.civ-history[a-z-]*(?=$|\s|[.:#>\[])/],
 ]);
 const ownedCssExactSelectors = new Map([
   ['src/features/civs/components/civRelatedTools.css', ['#detail .dtabs:has(+ .civ-related-tools)']],

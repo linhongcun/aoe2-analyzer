@@ -22,7 +22,7 @@ Markdown 只给人看，放在 `docs/`；代码、测试和 CI 要用的内容�
 
 ## 子目录
 
-文明、单位与建筑详情页的极简更新日志分片位于 `data/content/timelines/{civs,units,buildings}.json`，由 `scripts/entity_timelines_build.py` 根据 `data/sources/entity_timelines/` 离线构建与校验，统计结果记录在 `data/reports/entity-timelines-report.json`。这条链与文明中世纪背景摘要 `data/content/civs/history.json`（schema 为 `content-civ-history.json`）各自独立。
+文明、单位与建筑详情页的极简更新日志分片位于 `data/content/timelines/{civs,units,buildings}.json`，由 `scripts/entity_timelines_build.py` 根据 `data/sources/entity_timelines/` 离线构建与校验，统计结果记录在 `data/reports/entity-timelines-report.json`。
 
 | 目录           | 用途与边界                                                                                                                                                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -59,7 +59,7 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
 
   it('a civ source edit retains actual history/background regressions, not only the initial importing diff', () => {
     const selected = browser([change('src/features/civs/components/CivDetail.tsx')]);
-    for (const name of ['civHistory', 'civBackgrounds']) {
+    for (const name of ['entityTimeline1643', 'civBackgrounds']) {
       expect(PROFILES.civs.unit).toContain('tests/unit/' + name + '.test.ts');
       expect(PROFILES.civs.e2e).toContain('tests/e2e/' + name + '.spec.ts');
       expect(selected.e2e).toContain('tests/e2e/' + name + '.spec.ts');
@@ -378,7 +378,6 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
 describe('#659 source-evidenced CSS ownership, not directory-name guessing', () => {
   it.each([
     'src/features/civs/components/civ-background.css',
-    'src/features/civs/components/civ-history.css',
     'src/features/civs/components/civRelatedTools.css',
     'src/features/civs/components/civ-list-links.css',
     'src/features/civs/components/civ-browse.css',

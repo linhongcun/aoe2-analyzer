@@ -32,7 +32,7 @@ test('文明页不再展示职业资料，关于数据仍可打开', async ({ pa
   await expect(page.locator('#detail')).not.toContainText('职业资料');
   await expect(page.locator('#detail')).not.toContainText('职业选手');
   await expect(page.locator('#detail a[href*="/players"], #detail a[href*="/events"]')).toHaveCount(0);
-  await expect(page.locator('#detail')).toContainText('历史与更新');
+  await expect(page.locator('#detail')).toContainText('更新日志');
   await page.goto('./#/about-data');
   await expect(page.getByRole('heading', { level: 1, name: '关于数据' })).toBeVisible();
 });

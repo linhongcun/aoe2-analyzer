@@ -62,11 +62,11 @@ describe('#281 分层边界检查脚本', () => {
         expect(rule({ ...e(from, to), typeOnly: true })).toBe('ui-data-json');
       }
       expect(rule(e(from, 'src/data/mapCatalog.ts'))).toBeNull();
-      // 历史正文和背景已从功能目录迁到 content/reference，仍不属于游戏数据入口。
-      expect(rule(e(from, 'data/content/civs/history.json'))).toBeNull();
+      // 内容与背景已迁到 content/reference，仍不属于游戏数据入口。
+      expect(rule(e(from, 'data/content/civ-geography.json'))).toBeNull();
       expect(rule(e(from, 'data/reference/civs/backgrounds.json'))).toBeNull();
     }
-    expect(rule(e('src/features/civs/Civ.tsx', 'src/features/civs/history.json'))).toBeNull();
+    expect(rule(e('src/features/civs/Civ.tsx', 'src/features/civs/notes.json'))).toBeNull();
     expect(rule(e('src/data/mapCatalog.ts', 'data/game/mapCatalog.json'))).toBeNull();
     expect(rule(e('src/domain/garrison.ts', 'data/game/garrison.json'))).toBeNull();
     expect(rule(e('src/domain/topic.ts', 'src/data/topic.json'))).toBeNull();

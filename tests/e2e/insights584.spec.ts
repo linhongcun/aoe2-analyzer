@@ -7,7 +7,7 @@ const AMBER = 'rgb(166, 90, 20)';
 const RANGE = `\u2192`;
 const RATHA_FOODLESS = '无粮骑兵 UU（对照骑士线）。';
 const RATHA_TRAINING_NOTE = '训练不消耗食物。';
-const SEVEN_CHAPTERS = ['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '工具'];
+const SEVEN_CHAPTERS = ['身份', '加成', '套件', '科技树', '更新日志', '推荐阵容', '工具'];
 
 async function openDetail(page: Page, hash: string, title: RegExp, width = 1280) {
   await page.setViewportSize({ width, height: 900 });

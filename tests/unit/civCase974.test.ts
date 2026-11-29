@@ -95,12 +95,10 @@ describe('#974 文明路由只差大小写时对齐到目录英文名', () => {
     }
   });
 
-  it('目录、文明史和补丁档案没有只差大小写的文明身份', () => {
+  it('目录和补丁档案没有只差大小写的文明身份', () => {
     const catalog = civs.map((civ) => civ.en);
-    const history = Object.keys(JSON.parse(readFileSync(join(root, 'data/content/civs/history.json'), 'utf8')) as Record<string, unknown>);
     const archives = archiveCivIds();
     expect(caseGroups(catalog)).toEqual([]);
-    expect(caseGroups(history)).toEqual([]);
     expect(caseGroups(archives)).toEqual([]);
     const catalogFold = new Map(catalog.map((en) => [en.toLowerCase(), en]));
     const caseOnly = (ids: readonly string[]) => [
@@ -112,7 +110,6 @@ describe('#974 文明路由只差大小写时对齐到目录英文名', () => {
       ),
     ];
     expect(caseOnly(archives)).toEqual([]);
-    expect(caseOnly(history)).toEqual([]);
   });
 
   it('小写地址第一次渲染不写 lastCiv，也不画出历史空态', () => {

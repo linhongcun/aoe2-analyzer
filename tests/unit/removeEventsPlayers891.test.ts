@@ -54,7 +54,8 @@ describe('移除赛事公告与职业选手（#891）', () => {
     const civ = readFileSync('src/features/civs/components/CivDetail.tsx', 'utf8');
     expect(civ).not.toContain('CivProfessionalView');
     expect(civ).not.toContain('职业资料');
-    expect(civ).toContain('历史与更新');
+    expect(civ).toContain('更新日志');
+    expect(civ).not.toContain('CivHistory');
     for (const file of [
       'data/content/events.json',
       'data/content/players.json',
