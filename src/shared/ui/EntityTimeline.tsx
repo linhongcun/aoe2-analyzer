@@ -194,7 +194,7 @@ export function EntityTimeline({ id, testId, className, headingLevel, state }: E
   return (
     <section id={id} data-testid={testId} className={className ? `et-section ${className}` : 'et-section'} aria-labelledby={`${id}-title`}>
       <div className="et-head">
-        <Heading id={`${id}-title`} className="et-title">
+        <Heading id={`${id}-title`} className="et-title" tabIndex={-1}>
           更新日志
         </Heading>
         {hasLogs && (

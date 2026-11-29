@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const CIV_LABELS = ['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '工具'];
+const CIV_LABELS = ['身份', '加成', '套件', '科技树', '更新日志', '推荐阵容', '工具'];
 const TECH_3_LABELS = ['研究', '作用对象', '说明', '文明'];
 const TECH_34_LABELS = ['研究', '说明', '文明', '目录关联'];
 const BUILDING_12_LABELS = ['属性', '生产', '研究', '说明', '相关', '各文明对照', '更新历史'];

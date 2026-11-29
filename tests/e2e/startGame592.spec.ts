@@ -44,7 +44,7 @@ for (const width of [360, 375, 390, 1280])
     const chapters = page.getByRole('navigation', { name: '本页章节' });
     await chapters.getByRole('link', { name: '身份', exact: true }).click();
     expect(returned()).toBe(target);
-    await chapters.getByRole('link', { name: '历史', exact: true }).click();
+    await chapters.getByRole('link', { name: '更新日志', exact: true }).click();
     expect(returned()).toBe(target);
     const history = page.getByTestId('civ-patches');
     await expect(history).toBeVisible();

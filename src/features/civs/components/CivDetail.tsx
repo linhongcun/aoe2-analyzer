@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civEnCasePath } from '../../../domain/civRoute';
 import { startReturnPath } from '../../../domain/startGameReturn';
@@ -22,7 +22,6 @@ import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { readBrowseReturn } from '../logic/browse';
-import { CivHistory } from './CivHistory';
 import { CivInlineNotes } from './CivInlineNotes';
 import { CivBackground } from './CivBackground';
 import { CivRegionalBuildings } from './CivRegionalBuildings';
@@ -49,7 +48,7 @@ const CHAPTERS = [
   ['bonuses', '加成'],
   ['kit', '套件'],
   ['techtree', '科技树'],
-  ['history', '历史'],
+  ['patches', '更新日志'],
   ['formations', '推荐阵容'],
   ['more', '工具'],
 ] as const;
@@ -90,19 +89,6 @@ function EmNum({ text }: { text: string }) {
     ) : (
       part
     ),
-  );
-}
-
-function Fold({ id, title, wanted, testId, children }: { id?: string; title: string; wanted: boolean; testId?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(wanted);
-  return (
-    <details id={id} className="civ-more-block" data-testid={testId} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>
-        <Icon name="chevron-right" className={'ic chev' + (open ? ' rot' : '')} />
-        {title}
-      </summary>
-      {open ? children : null}
-    </details>
   );
 }
 
@@ -214,6 +200,10 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: anchor ? '#' + anchor : '' }, { replace: true });
       return;
     }
+    if (location.hash === '#history') {
+      navigate({ pathname: location.pathname, search: location.search, hash: '#patches' }, { replace: true });
+      return;
+    }
     if (isFormationHash(location.hash)) return;
     const id = location.hash.replace(/^#/, '') || (tab === 'history' ? 'patches' : '');
     if (!id) {
@@ -224,13 +214,60 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     const requested = (location.state as { civChapterFocus?: unknown } | null)?.civChapterFocus === id;
     const focus = navigationType === 'PUSH' && requested && chapterFocusConsumed.current !== location.key;
     if (focus) chapterFocusConsumed.current = location.key;
+    let settleObserver: ResizeObserver | undefined;
+    let settleFrame = 0;
+    let settleTimer = 0;
+    const userEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const stopSettle = () => {
+      settleObserver?.disconnect();
+      settleObserver = undefined;
+      if (settleFrame) cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = 0;
+      for (const evt of userEvents) window.removeEventListener(evt, stopSettle);
+    };
+    const isColdLoading = () =>
+      Boolean(
+        document.querySelector('#kit [role="status"], #patches .et-skeleton, #techtree p.civ-tt-skel') ||
+          document.querySelector('#techtree .civ-tt-skel[role="status"]')?.textContent?.includes('正在加载'),
+      );
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(id);
       if (!target) return;
       target.scrollIntoView({ block: 'start' });
       if (focus) chapterFocusTarget(id)?.focus({ preventScroll: true });
+      if ((id === 'patches' || id === 'more') && typeof ResizeObserver !== 'undefined') {
+        const readRoot = document.querySelector<HTMLElement>('.civ-read');
+        if (!readRoot) return;
+        let lastHeight = readRoot.getBoundingClientRect().height;
+        const scheduleStop = () => {
+          if (settleTimer) window.clearTimeout(settleTimer);
+          if (!isColdLoading()) settleTimer = window.setTimeout(stopSettle, 250);
+        };
+        for (const evt of userEvents) window.addEventListener(evt, stopSettle, { passive: true, once: true });
+        settleObserver = new ResizeObserver(() => {
+          const nextHeight = readRoot.getBoundingClientRect().height;
+          if (Math.abs(nextHeight - lastHeight) < 1) {
+            scheduleStop();
+            return;
+          }
+          lastHeight = nextHeight;
+          if (settleFrame) cancelAnimationFrame(settleFrame);
+          settleFrame = requestAnimationFrame(() => {
+            settleFrame = 0;
+            document.getElementById(id)?.scrollIntoView({ block: 'start' });
+            scheduleStop();
+          });
+        });
+        settleObserver.observe(readRoot);
+        scheduleStop();
+      }
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      stopSettle();
+    };
   }, [c, location.hash, location.key, location.pathname, location.search, location.state, navigate, navigationType, previous, restoreOwner, tab]);
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
@@ -437,17 +474,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         </Suspense>
       </section>
       <DetailSource note="加成、单位与科技来自当前数据目录" />
-      <section id="history" className="civ-history-chapter" aria-labelledby="civ-history-title">
-        <p className="civ-kicker">历史资料</p>
-        <h2 id="civ-history-title" tabIndex={-1}>
-          历史与更新
-        </h2>
-        <p className="note">历史背景用于了解来历，不作为当前版本机制说明。</p>
-        <Fold key={`${c.en}-history`} title="文明历史摘要" wanted={false} testId="civ-history-summary">
-          <CivHistory civ={c.en} />
-        </Fold>
-        <EntityTimeline id="patches" testId="civ-patches" headingLevel={3} state={timeline} />
-      </section>
+      <EntityTimeline id="patches" testId="civ-patches" className="civ-patches" headingLevel={2} state={timeline} />
       <CivFormations key={c.en} civ={c.en} resources={resources} suppressRestore={suppressFormationRestore} />
       <p className="note civ-reading-note">团战位置和开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。</p>
       <section className="civ-more" id="more" data-testid="civ-more">

@@ -86,10 +86,19 @@ test('#974 ?tab=techtree 与 #patches 落到规范文明地址的既有位置', 
 
   await fromCivs(page, '/civ/FRANKS#patches');
   await expect(page).toHaveURL(/#\/civ\/Franks#patches$/);
-  await expect(page.locator('#patches')).toHaveJSProperty('open', true);
+  await expect(page.locator('#patches')).toBeVisible();
+  await expect(page.locator('#patches').getByTestId('entity-history')).toBeVisible();
   await expect(page.getByRole('heading', { name: EMPTY_TITLE })).toHaveCount(0);
   const hits = await caseHits(page);
   expect(hits.filter((hit) => hit !== 'history-loading')).toEqual([]);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civs$/);
+
+  await fromCivs(page, '/civ/franks#history');
+  await expect(page).toHaveURL(/#\/civ\/Franks#patches$/);
+  await expect(page.locator('#patches')).toBeVisible();
+  await expect(page.locator('#patches').getByTestId('entity-history')).toBeVisible();
+  await expect(page.getByRole('heading', { name: EMPTY_TITLE })).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/#\/civs$/);
 });

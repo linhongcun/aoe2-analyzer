@@ -58,14 +58,24 @@ test('单位与建筑页极简时间线只有一枚更新日志标题，科技�
   expect(errors).toEqual([]);
 });
 
-test('文明页保留历史与更新大标题且仅有一枚更新日志子标题', async ({ page }) => {
+test('文明页去壳纯化后仅有一枚 H2 更新日志标题，无历史摘要与混合外壳', async ({ page }) => {
   const errors = watch(page);
   await lightDesktop(page);
   await page.goto('./#/civ/Burgundians?tab=history');
-  await expect(page.getByRole('heading', { level: 2, name: '历史与更新', exact: true })).toBeVisible();
+  await expect(page.locator('#history')).toHaveCount(0);
+  await expect(page.getByTestId('civ-history')).toHaveCount(0);
+  await expect(page.getByTestId('civ-history-summary')).toHaveCount(0);
+  for (const retired of ['历史与更新', '历史资料', '文明历史摘要']) {
+    await expect(page.locator('#detail')).not.toContainText(retired);
+  }
   const patches = page.getByTestId('civ-patches');
   await expect(patches).toBeVisible();
-  await expect(patches.getByRole('heading', { level: 3, name: '更新日志', exact: true })).toHaveCount(1);
+  const heading = patches.getByRole('heading', { level: 2, name: '更新日志', exact: true });
+  await expect(heading).toHaveCount(1);
+  await expect(heading).toHaveAttribute('id', 'patches-title');
+  await expect(heading).toHaveAttribute('tabindex', '-1');
+  await expect(patches.locator('h3.et-group-title').first()).toBeVisible();
+  await expect(patches.locator('h4.et-group-title')).toHaveCount(0);
   await expect(patches.getByTestId('entity-history').getByRole('heading', { name: /^更新(?:日志|历史)$/ })).toHaveCount(0);
   expect(await visibleExactTitles(page, '#patches', '更新日志')).toBe(1);
   expect(errors).toEqual([]);

@@ -172,7 +172,7 @@ for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/civ/Malay');
     const chapters = page.getByRole('navigation', { name: '本页章节' });
-    await expect(chapters.locator('a')).toHaveText(['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '工具']);
+    await expect(chapters.locator('a')).toHaveText(['身份', '加成', '套件', '科技树', '更新日志', '推荐阵容', '工具']);
     await expect(page.locator('#insights')).toHaveCount(0);
     const layout = await chapterGeometry(chapters);
     expect(layout.count).toBe(7);
@@ -200,15 +200,15 @@ for (const width of [360, 390]) {
     const order = await page.evaluate(() =>
       [
         ...document.querySelectorAll(
-          '.civ-read #identity, .civ-read #bonuses, .civ-read #kit, .civ-read #techtree, .civ-read #history, .civ-read #formations, .civ-read #more',
+          '.civ-read #identity, .civ-read #bonuses, .civ-read #kit, .civ-read #techtree, .civ-read #patches, .civ-read #formations, .civ-read #more',
         ),
       ].map((element) => element.id),
     );
-    expect(order).toEqual(['identity', 'bonuses', 'kit', 'techtree', 'history', 'formations', 'more']);
+    expect(order).toEqual(['identity', 'bonuses', 'kit', 'techtree', 'patches', 'formations', 'more']);
     await expect(page.locator('#more h2')).toHaveText('工具');
     await expect(page.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/builds?civ=Malay');
     await page.goto('./#/civ/Vietnamese');
-    await expect(chapters.locator('a')).toHaveText(['身份', '加成', '套件', '科技树', '历史', '推荐阵容', '工具']);
+    await expect(chapters.locator('a')).toHaveText(['身份', '加成', '套件', '科技树', '更新日志', '推荐阵容', '工具']);
     await expect(page.locator('#insights')).toHaveCount(0);
     const sevenChapterLayout = await chapterGeometry(chapters);
     expect(sevenChapterLayout.count).toBe(7);
@@ -222,10 +222,11 @@ for (const width of [360, 390]) {
     await onScreenBelowNav(page.locator('#formations h2'));
     await page.goto('./#/civ/Spanish#formation-paladin-skirmisher');
     await expect(chapters.getByRole('link', { name: '推荐阵容' })).toHaveAttribute('aria-current', 'location');
-    await chapters.getByRole('link', { name: '历史' }).click();
-    const historyTitle = page.locator('#civ-history-title');
-    await expect(historyTitle).toBeFocused();
-    await onScreenBelowNav(historyTitle);
+    await chapters.getByRole('link', { name: '更新日志' }).click();
+    const patchesTitle = page.locator('#patches-title');
+    await expect(patchesTitle).toBeFocused();
+    await expect(patchesTitle).toHaveCSS('outline-style', 'solid');
+    await onScreenBelowNav(patchesTitle);
     await chapters.getByRole('link', { name: '工具' }).click();
     await expect(page.locator('#civ-more-title')).toBeFocused();
     await onScreenBelowNav(page.locator('#civ-more-title'));
@@ -241,19 +242,22 @@ test('#1137 1280 普通章节点击 active 且滚动仍驱动高亮', async ({ p
   await expect(treeLink).toHaveAttribute('aria-current', 'location');
   await onScreenBelowNav(page.locator('#civ-tt-title'));
 
-  const historyLink = chapters.getByRole('link', { name: '历史' });
-  await page.locator('#history').evaluate((element) => element.scrollIntoView({ block: 'start' }));
-  await expect(historyLink).toHaveAttribute('aria-current', 'location');
+  const patchesLink = chapters.getByRole('link', { name: '更新日志' });
+  await page.locator('#patches').evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await expect(patchesLink).toHaveAttribute('aria-current', 'location');
   await expect(page).toHaveURL(/#techtree$/);
 
   for (const [label, title] of [
-    ['历史', '#civ-history-title'],
+    ['更新日志', '#patches-title'],
     ['套件', '#civ-kit-title'],
   ] as const) {
     const link = chapters.getByRole('link', { name: label });
     await link.click();
     await expect(link).toHaveAttribute('aria-current', 'location');
-    await onScreenBelowNav(page.locator(title));
+    const heading = page.locator(title);
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS('outline-style', 'solid');
+    await onScreenBelowNav(heading);
   }
 });
 

@@ -145,23 +145,46 @@ describe('resolveTimelineTarget 与 EntityTimeline 四态及 7 组 no-log 共享
     expect(okHtml).toContain('alt=""');
     expect(okHtml).not.toContain('title=""');
 
+    const civReadyHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'patches',
+        headingLevel: 2,
+        state: { kind: 'civs', entityKey: 'Chinese', status: 'ready', record: okRecord, isSharedPage: false, retry: () => {} },
+      }),
+    );
+    expect(civReadyHtml).toContain('<h2 id="patches-title" class="et-title" tabindex="-1">更新日志</h2>');
+    expect(civReadyHtml).toContain('<h3 class="et-group-title">维京传奇</h3>');
+    expect(civReadyHtml).not.toContain('<h4 class="et-group-title">');
+
+    const nestedHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'nested-patches',
+        headingLevel: 3,
+        state: { kind: 'civs', entityKey: 'Chinese', status: 'ready', record: okRecord, isSharedPage: false, retry: () => {} },
+      }),
+    );
+    expect(nestedHtml).toContain('<h3 id="nested-patches-title" class="et-title" tabindex="-1">更新日志</h3>');
+    expect(nestedHtml).toContain('<h4 class="et-group-title">维京传奇</h4>');
+
     const loadingHtml = renderToStaticMarkup(
       createElement(EntityTimeline, {
         id: 'patches',
-        headingLevel: 3,
+        headingLevel: 2,
         state: { kind: 'civs', entityKey: 'Chinese', status: 'loading', record: null, isSharedPage: false, retry: () => {} },
       }),
     );
+    expect(loadingHtml).toContain('<h2 id="patches-title" class="et-title" tabindex="-1">更新日志</h2>');
     expect(loadingHtml).toContain('正在加载更新日志…');
     expect(loadingHtml).toContain('role="status"');
 
     const errorHtml = renderToStaticMarkup(
       createElement(EntityTimeline, {
         id: 'patches',
-        headingLevel: 3,
+        headingLevel: 2,
         state: { kind: 'civs', entityKey: 'Chinese', status: 'error', record: null, isSharedPage: false, retry: () => {} },
       }),
     );
+    expect(errorHtml).toContain('<h2 id="patches-title" class="et-title" tabindex="-1">更新日志</h2>');
     expect(errorHtml).toContain('更新日志加载失败，请稍后重试。');
     expect(errorHtml).toContain('role="alert"');
   });
@@ -280,10 +303,11 @@ describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（is
     const noLogHtml = renderToStaticMarkup(
       createElement(EntityTimeline, {
         id: 'patches',
-        headingLevel: 3,
+        headingLevel: 2,
         state: makeState([], 'no-log'),
       }),
     );
+    expect(noLogHtml).toContain('<h2 id="patches-title" class="et-title" tabindex="-1">更新日志</h2>');
     expect(noLogHtml).not.toContain('et-node');
     expect(noLogHtml).not.toContain('img/dlc/');
   });

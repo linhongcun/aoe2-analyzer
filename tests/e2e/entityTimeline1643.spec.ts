@@ -30,6 +30,7 @@ test('按需单分片拉取：文明、单位（含共享/子形态/1:1）与建
   const civSection = page.getByTestId('civ-patches');
   await expect(civSection).toBeVisible();
   await expect(civSection.locator('.et-group')).toHaveCount(3);
+  await expect(civSection.locator('.et-entry')).toHaveCount(7);
   const civToggle = civSection.locator('.et-toggle');
   await expect(civToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(civToggle).toContainText('8 个时代');
@@ -44,10 +45,12 @@ test('按需单分片拉取：文明、单位（含共享/子形态/1:1）与建
   await expect(civToggle).toContainText('收起较早版本');
   await expect(civToggle).toBeFocused();
   await expect(civSection.locator('.et-group')).toHaveCount(11);
+  await expect(civSection.locator('.et-entry')).toHaveCount(26);
   await page.keyboard.press('Space');
   await expect(civToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(civToggle).toBeFocused();
   await expect(civSection.locator('.et-group')).toHaveCount(3);
+  await expect(civSection.locator('.et-entry')).toHaveCount(7);
 
   const civBodyText = await civSection.innerText();
   for (const forbidden of FORBIDDEN_TEXTS) expect(civBodyText).not.toContain(forbidden);
@@ -307,7 +310,7 @@ for (const theme of ['light', 'dark'] as const) {
       const civPatches = page.getByTestId('civ-patches');
       await expect(civPatches.locator('.et-group').first()).toBeVisible();
 
-      const numColor = await civPatches.evaluate((section) => {
+      const civCard = await civPatches.evaluate((section) => {
         const readRoot = document.querySelector('.civ-read')!;
         const probe = document.createElement('span');
         probe.style.color = getComputedStyle(readRoot).getPropertyValue('--civ-gold').trim();
@@ -315,10 +318,18 @@ for (const theme of ['light', 'dark'] as const) {
         const resolvedGold = getComputedStyle(probe).color;
         probe.remove();
         const bodyNum = section.querySelector('.et-text .num');
-        return { resolvedGold, actual: bodyNum ? getComputedStyle(bodyNum).color : null };
+        const h = section.querySelector<HTMLElement>('#patches-title')!;
+        const [hcs, scs] = [getComputedStyle(h), getComputedStyle(section)];
+        const detail = document.querySelector('#detail')?.textContent ?? '';
+        return {
+          okNum: Boolean(bodyNum) && getComputedStyle(bodyNum!).color !== resolvedGold,
+          retired: [document.querySelectorAll('#history,[data-testid="civ-history"],[data-testid="civ-history-summary"]').length, ['历史资料', '历史与更新', '历史背景用于了解来历'].some((t) => detail.includes(t))],
+          heading: [h.tagName, h.tabIndex, hcs.fontSize, hcs.marginTop, hcs.marginBottom],
+          counts: [section.querySelectorAll('h2').length, section.querySelectorAll('h3.et-group-title').length, section.querySelectorAll('h4.et-group-title').length],
+          card: [scs.borderTopWidth, scs.borderRightWidth, scs.borderBottomWidth, scs.borderLeftWidth, Number.parseFloat(scs.borderTopLeftRadius) > 0, scs.paddingTop],
+        };
       });
-      expect(numColor.actual).not.toBeNull();
-      expect(numColor.actual).not.toBe(numColor.resolvedGold);
+      expect(civCard).toEqual({ okNum: true, retired: [0, false], heading: ['H2', -1, '22px', '0px', '0px'], counts: [1, 3, 0], card: ['1px', '1px', '1px', '1px', true, width <= 600 ? '16px' : '20px'] });
 
       await assertTimelineAlignment(page, '[data-testid="civ-patches"]', 11, [13, 12, 11, 10, 9, 7, 6, 5, 2, 1, 0]);
       const iconOk = await civPatches.evaluate((section) => {
@@ -368,7 +379,7 @@ test('按需懒加载与丹麦无日志页：折叠隐藏组零提前请求，�
   dlcRequests.length = 0;
   await page.goto('./#/civ/Danes?tab=history');
   const danes = page.getByTestId('civ-patches');
-  await expect(danes.getByTestId('et-empty')).toBeVisible();
+  await expect(danes.getByTestId('et-empty')).toContainText('暂无已收录的平衡更新记录。');
   await expect(danes.locator('.et-node')).toHaveCount(0);
   await expect(danes.locator('img[src*="img/dlc/"]')).toHaveCount(0);
   // 排除丹麦自身页头自带的 img/dlc/13.webp，确认时间线不触发任何其他 DLC 图标请求
@@ -440,5 +451,49 @@ test('360x760 窄屏长标题双行换行时节点仍锚定首行文字中心且
   expect(wrapped.lineCount).toBeGreaterThanOrEqual(2);
   expect(Math.abs(wrapped.deltaY)).toBeLessThanOrEqual(1);
   expect(wrapped.overflow).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('文明页去壳纯化：跨文明刷新重置、章节焦点环与三旧入口契约', async ({ page }) => {
+  const errors = watchErrors(page);
+  const setHash = (h: string) => page.evaluate((next) => { window.location.hash = next; }, h);
+  const expectAtPatches = async () => {
+    await expect(page.locator('#patches')).toBeVisible();
+    await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('更新日志');
+    await expect.poll(() => page.evaluate(() => { const [n, s] = [document.querySelector('nav.civ-chapters')?.getBoundingClientRect(), document.getElementById('patches')?.getBoundingClientRect()]; return Boolean(n && s && s.top >= n.bottom - 1 && s.top <= innerHeight * 0.6); })).toBe(true);
+  };
+  await page.goto('./#/civ/Franks');
+  const patches = page.getByTestId('civ-patches');
+  await expect(patches.locator('.et-group').first()).toBeVisible();
+  const franksSource = await patches.getByRole('link', { name: /seicing\.com/ }).getAttribute('href');
+  await patches.locator('.et-toggle').click();
+  await expect(patches.locator('.et-group')).toHaveCount(9);
+  await setHash('/civ/Khitans');
+  await expect(patches.getByRole('link', { name: /seicing\.com/ })).not.toHaveAttribute('href', franksSource ?? '');
+  await expect(patches.locator('.et-group-title').first()).toHaveText('最后的酋长');
+  await expect(patches.locator('.et-toggle')).toHaveCount(0);
+  await setHash('/civ/Franks');
+  await expect(patches.locator('.et-toggle')).toHaveAttribute('aria-expanded', 'false');
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./#/civ/Chinese?civList=view%3Dglobe');
+    await page.locator('nav.civ-chapters').getByRole('link', { name: '更新日志', exact: true }).click();
+    await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=view%3Dglobe#patches$/);
+    await expectAtPatches();
+    await expect.poll(() => page.locator('#patches-title').evaluate((el) => [document.activeElement === el, getComputedStyle(el).outlineStyle])).toEqual([true, 'solid']);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/civs');
+  await setHash('/civ/Chinese?civList=view%3Dglobe#history');
+  await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=view%3Dglobe#patches$/);
+  await expectAtPatches();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civs$/);
+  for (const [from, urlRe] of [['#/civ/Chinese?tab=history', /#\/civ\/Chinese\?tab=history$/], ['#/patches?obj=civ:chinese', /#\/civ\/Chinese\?tab=history$/], ['#/patches?histEntity=civ/Franks', /#\/civ\/Franks\?tab=history$/]] as const) {
+    await page.goto('about:blank');
+    await page.goto(`./${from}`);
+    await expect(page).toHaveURL(urlRe);
+    await expectAtPatches();
+  }
   expect(errors).toEqual([]);
 });
