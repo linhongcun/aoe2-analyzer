@@ -257,6 +257,16 @@ export function BuildingCivRank({ building, core }: BuildingCivRankProps) {
         <p className="ucr-sub">
           每个文明按建筑科技模拟器的「满科技」自动计入本方常驻团队加成，并研究完本时代能研究的建筑科技与造价科技；只列客观数值，不给综合分。
         </p>
+        {building.id === 50 && (
+          <>
+            <p className="ucr-sub" data-t="bcr-food-copy">
+              满科技按所选时代和各文明的科技树计算，含本方常驻团队加成，无额外盟友。
+            </p>
+            <p className="ucr-sub" data-t="bcr-food-metric">
+              单块新田可采食物（模型值） · 从建田到耗尽，每块田的食物量。
+            </p>
+          </>
+        )}
       </div>
 
       {!data || !ctx || !bounds ? (

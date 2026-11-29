@@ -45,7 +45,7 @@ def fetch(src):
 
 
 # 团队加成由引擎按「区域/团队」触发的隐藏科技（.dat 中无从文明指向它们的命令，只能按 id 列出；数值仍取自 .dat）
-TEAM_TECHS = {'Berbers': [599, 601], 'Incas': [730], 'Italians': [522], 'Wu': [1089]}
+TEAM_TECHS = {'Berbers': [599, 601], 'Chinese': [232], 'Incas': [730], 'Italians': [522], 'Wu': [1089]}
 
 # 属性号 → 站内 stat（attribute 号见 genieutils / AGE「Attribute」表）
 ATTR = {0: 'hp', 1: 'los', 2: 'gar', 5: 'spd', 8: 'armor', 9: 'attack', 10: 'reload', 11: 'acc', 12: 'rng', 20: 'minr', 101: 'tt'}
@@ -920,7 +920,12 @@ def main():
     def res_txt(c):
         t, a, b, cc, d = c
         if t in (11, 16): t -= 10
-        if t == 1: return {'res': a, 'name': RES.get(a, '资源%d' % a), 'op': 'set' if b == 0 else 'add', 'v': r6(d)}
+        if t == 1:
+            base = {'res': a, 'name': RES.get(a, '资源%d' % a), 'v': r6(d)}
+            if cc >= 0:
+                # Type=1 的 C 是依赖/来源资源；-1 或缺失才是无依赖 sentinel，0 是合法资源 ID。
+                return base | {'op': 'dep-add' if b == 1 else 'dep-set', 'depRes': cc, 'resMode': b}
+            return base | {'op': 'set' if b == 0 else 'add'}
         if t in (101, 103):
             tn = tech_name(a)
             op = tech_cost_op(cc)

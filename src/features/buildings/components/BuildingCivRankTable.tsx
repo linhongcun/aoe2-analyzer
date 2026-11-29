@@ -68,12 +68,46 @@ function BuildingCivTags({ row }: { row: BuildingCivRankRow }) {
   );
 }
 
+function foodEvidenceText(row: BuildingCivRankRow): string | null {
+  const fact = row.foodFact;
+  if (!fact) return null;
+  if (fact.status === 'pending') return fact.pendingReason ? `待核 · ${fact.pendingReason}` : '待核';
+  const active = fact.contributions.filter((x) => x.active).map((x) => x.zh);
+  const activeText = active.length > 0 ? `${active.join('、')}已生效` : '磨坊科技尚未生效';
+  const missingCrop = fact.modifiers.missingCropRotation && row.civ === 'Chinese' ? '；中国缺轮作' : fact.modifiers.missingCropRotation ? '；缺轮作' : '';
+  const base = fact.evidence.baseResource36;
+  const modifier =
+    fact.modifiers.chineseTeam === 'self-once'
+      ? `。本方中国团队 +${fact.modifiers.chineseTeamMultiplier == null ? '待核' : Math.round((fact.modifiers.chineseTeamMultiplier - 1) * 1000) / 10}%，只计一次。无额外盟友。`
+      : fact.modifiers.sicilianUpgradeMultiplier != null
+        ? `；升级新增食物 ×${fact.modifiers.sicilianUpgradeMultiplier}，基础 ${base} 保持原值。含本方常驻团队加成。无额外盟友。`
+        : '。含本方常驻团队加成，无额外盟友。';
+  return `${activeText}${missingCrop}${modifier}`;
+}
+
+function FoodFactDetail({ row }: { row: BuildingCivRankRow }) {
+  const text = foodEvidenceText(row);
+  if (!text) return null;
+  return (
+    <p className="bcr-food-evidence" data-t="bcr-food-evidence">
+      {text}
+    </p>
+  );
+}
+
 function MetricCellContent({ data, row, col }: { data: BuildingCivRankResult; row: BuildingCivRankRow; col: BuildingRankMetricCol }) {
   if ((col === 'baseProj' || col === 'maxProj') && data.category === 'A' && (data.garrisonStatus === 'idle' || data.garrisonStatus === 'loading')) {
     return <span className="bcr-skel" aria-label="加载中" />;
   }
   const value = row[col];
   if (value === null) {
+    if (col === 'food' && row.foodStatus === 'pending') {
+      return (
+        <span className="ucr-na ucr-food-pending" title={row.foodReason ?? undefined} data-food-pending="true">
+          待核
+        </span>
+      );
+    }
     return (
       <span className="ucr-na" title={col === 'bt' ? (row.btReason ?? undefined) : undefined}>
         —
@@ -208,6 +242,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow, sortCol, sortDir
                     <tr className="ucr-detail-row" data-civ-detail={row.civ}>
                       <td colSpan={3}>
                         <div className="ucr-detail-box">
+                          <FoodFactDetail row={row} />
                           <dl className="ucr-dl">
                             {data.visibleCols.map((col) => {
                               const meta = BUILDING_RANK_COL_META_BY_KEY[col];

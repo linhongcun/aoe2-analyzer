@@ -141,7 +141,15 @@ def decode(cmds, techs):
             x = {'kind': 'attr', 'target': tgt, 'attr': ATTR[cc], 'op': OP[t], 'v': round(dv, 6)}
             if x not in out: out.append(x)  # 男/女任务单位为同值副本，合并
         elif t in (1, 6):
-            out.append({'kind': 'res', 'res': a, 'label': RES_LABEL.get(a), 'op': 'mul' if t == 6 else ('add' if b == 1 else 'set'), 'v': round(dv, 6)})
+            x = {'kind': 'res', 'res': a, 'label': RES_LABEL.get(a), 'v': round(dv, 6)}
+            if t == 6:
+                x['op'] = 'mul'
+            elif cc >= 0:
+                # Type=1 的 C 是依赖/来源资源；-1 或缺失才是无依赖 sentinel，0 是合法资源 ID。
+                x.update({'op': 'dep-add' if b == 1 else 'dep-set', 'depRes': cc, 'resMode': b})
+            else:
+                x['op'] = 'add' if b == 1 else 'set'
+            out.append(x)
         elif t == 101 and 0 <= a < len(techs):
             out.append({'kind': 'techCost', 'tech': a, 'techName': techs[a]['Name'], 'res': RES.get(b, b), 'op': TECH_OP.get(cc, 'set'), 'v': dv})
         elif t == 103 and 0 <= a < len(techs):
@@ -252,6 +260,27 @@ def main():
                        'female': {k: task_rec(v[1]) for k, v in TASKS.items()}}
     # #42 哥特：猎物/家畜所含食物（unit 资源储量 type 0），猎物倍率 res 268 的基数从这里读，不写死
     G = d['Civs'][0]['Units']; out['animals'] = {k: {'unit': uid, 'en': G[uid]['Name'], 'food': G[uid]['Food']} for k, uid in (('boar', 48), ('deer', 65), ('sheep', 594))}
+    # #1700：固定 DAT 玩家初始资源与农田/养鱼场 storage 证据。count 是当前 pinned-data 指纹，不是永久 schema 不变量。
+    regular = [c for c in d['Civs'] if c.get('Name') != 'Gaia' and c.get('Resources')]
+    def resvals(rid):
+        return {c['Resources'][rid] for c in regular if len(c.get('Resources') or []) > rid}
+    def baseline(rid):
+        vals = resvals(rid)
+        return next(iter(vals)) if len(vals) == 1 else None
+    out['resourceBaseline'] = {
+        'farmFoodResource36': baseline(36), 'farmFoodDependencyResource69': baseline(69), 'fishTrapFoodResource88': baseline(88),
+        'consistentNonGaiaCivs': len(regular),
+        'consistent': {'36': len(resvals(36)) == 1, '69': len(resvals(69)) == 1, '88': len(resvals(88)) == 1},
+    }
+    def storage_evidence(uid):
+        rows = []
+        for c in regular[:2]:
+            units = c.get('Units') or []
+            if uid < len(units) and units[uid]:
+                rows = units[uid].get('ResourceStorages') or []
+                break
+        return [{'unitId': uid, 'resourceType': x[0], 'amount': x[1], 'flag': x[2]} for x in rows]
+    out['resourceStorageEvidence'] = {'farm': storage_evidence(50), 'fishTrap': storage_evidence(199)}
     out['fishingShip'] = task_rec(13) | {'trainTime': U[13]['TrainTime'], 'cost': cost(U[13]['Cost'])}
     fishing_tasks = d['Tasks']['13']
     # Deep-sea fish (class 5) and fish trap (unit 199, ResOut 0) gather tasks (action 5); retain normalized multipliers from pinned .dat.

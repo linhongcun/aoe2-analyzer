@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "purpose": "Dependency-command representation correction; all historical teaching facts and numeric snapshots retained",
+  "baseCommit": "00215778e7b3e8b52a67ea0aa758e77cc195034c",
+  "previousEvidence": "final-civs197-teaching-metadata.json",
+  "previousProjection": "58d8c72a7828f04c800f9e633283b453a95191d1c89b62003f075eaa89459a2b",
+  "currentProjection": "724c3327875a87867b696eda95920e660f2632b54d7cc58cae2f4da88caee803",
+  "changedDependencyCommands": {
+    "/ecoTechs/12/effects": "06f44503c071827e95ef8559f07636c1b8d1cb7e25ea644a3eafb7e42901f6db",
+    "/ecoTechs/13/effects": "2ef9f83130f0aa98dbbb95378acf75cc30e7f3e2109912e0b24f6317440365ca",
+    "/ecoTechs/14/effects": "26e9de785d43f21f01cb9263d254d44b0207d1816d6c3849fe105d49be255890",
+    "/civEco/Poles/tech:793/effects": "ab802fc4b19fedeca33e644f0d79efc728555b5e806585511d5efc085b2b1c9a"
+  },
+  "semanticChange": "Type=1 commands with non-negative C now preserve dep-add/dep-set, depRes and resMode instead of collapsing to plain add/set; affected rows are farm upgrades 12/13/14 and Poles tech 793 only in this projection.",
+  "reverseProof": {
+    "exactEcoProjectionRestoration": true,
+    "operations": "Replace dep-add/dep-set with add/set and remove only depRes/resMode on the four audited effect arrays",
+    "restoredProjection": "58d8c72a7828f04c800f9e633283b453a95191d1c89b62003f075eaa89459a2b",
+    "allOtherProjectionBytesExact": true
+  },
+  "preserved": "Teaching content, source pins, other audit hashes and numerical expectations unchanged"
+}

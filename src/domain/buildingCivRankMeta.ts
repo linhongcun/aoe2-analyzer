@@ -12,7 +12,7 @@ import type { Building, Trees } from './types';
 export type { SortDir };
 export type BuildingRankCategory = 'A' | 'B' | 'C' | 'D';
 export type BuildingRankMetricCol =
-  'hp' | 'atk' | 'rof' | 'rng' | 'ma' | 'pa' | 'barm' | 'gar' | 'baseProj' | 'maxProj' | 'totalCost' | 'stone' | 'gold' | 'bt';
+  'food' | 'hp' | 'atk' | 'rof' | 'rng' | 'ma' | 'pa' | 'barm' | 'gar' | 'baseProj' | 'maxProj' | 'totalCost' | 'stone' | 'gold' | 'bt';
 export type BuildingRankSortCol = BuildingRankMetricCol | 'civ';
 export type BuildingOpenSlot = 'sim' | 'garrison' | 'construction';
 
@@ -27,6 +27,7 @@ export interface BuildingRankColMeta {
 }
 
 export const BUILDING_RANK_METRIC_COLS: readonly BuildingRankColMeta[] = [
+  { col: 'food', shortLabel: '可采食物', unitLabel: '食物/块', fullLabel: '单块新田可采食物（模型值）', championLabel: '已知可采食物最多', bestDir: 'desc', widthPx: 86 },
   { col: 'hp', shortLabel: '生命', fullLabel: '生命值', championLabel: '生命最高', bestDir: 'desc', widthPx: 76 },
   { col: 'atk', shortLabel: '攻击', fullLabel: '攻击力', championLabel: '攻击最高', bestDir: 'desc', widthPx: 52 },
   { col: 'rof', shortLabel: '间隔', unitLabel: '秒', fullLabel: '攻击间隔（秒）', championLabel: '间隔最短', bestDir: 'asc', widthPx: 56 },
@@ -54,6 +55,7 @@ export const GARRISON_HOST_SET = new Set<number>(GARRISON_HOST_IDS);
 export interface BuildingCivRankRowShape {
   civ: string;
   civZh: string;
+  food: number | null;
   hp: number;
   atk: number | null;
   rof: number | null;
@@ -88,7 +90,9 @@ export function buildingRankCategory(b: Pick<Building, 'id' | 'gar'>): BuildingR
 
 export function buildingRankVisibleCols(b: Pick<Building, 'id' | 'gar' | 'cost'>): BuildingRankMetricCol[] {
   const cat = buildingRankCategory(b);
-  const cols: BuildingRankMetricCol[] = ['hp'];
+  const cols: BuildingRankMetricCol[] = [];
+  if (b.id === 50) cols.push('food');
+  cols.push('hp');
   if (cat === 'A' || cat === 'B') cols.push('atk');
   if (cat === 'B') cols.push('rof');
   if (cat === 'A' || cat === 'B') cols.push('rng');
@@ -118,6 +122,7 @@ export function buildingRankAgeBounds(
 /** 各指标精确格式化（hp 复用 domain/hpFormat，攻/射程至多两位小数，间隔两位小数，护甲/驻军/箭数整数，造价至多一位小数，工期一位小数）。 */
 export function formatBuildingRankMetric(col: BuildingRankMetricCol, value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—';
+  if (col === 'food') return fmtTrim(value, 6);
   if (col === 'hp') return formatHp(value);
   if (col === 'atk' || col === 'rng') return fmtTrim(value, 2);
   if (col === 'rof') return value.toFixed(2);

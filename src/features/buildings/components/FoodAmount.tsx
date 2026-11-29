@@ -1,60 +1,57 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
-import { useCore } from '../../../data/hooks';
+import { useCore, useTrees } from '../../../data/hooks';
+import { AGE_ZH } from '../../../domain/ratings';
 import { DetailSection } from '../../../shared/ui/DetailBlocks';
+import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import {
   FARM_BUILDING_ID,
-  FARM_FOOD_TECH_IDS,
   FISH_TRAP_BUILDING_ID,
+  MALAY_FISH_TRAP_TECH,
   UGC_RESOURCES_CHECKED,
   UGC_RESOURCES_HREF,
-  farmFoodAmount,
+  evaluateFarmFoodByAge,
   fishTrapFoodAmount,
   formatFoodAmount,
-  type FarmFoodAmount,
-  type FishTrapFoodAmount,
-  type FoodAmountStep,
-  type FoodEcoSlice,
+  type FarmFoodEvaluation,
 } from '../foodAmount';
 
-function Amount({ value, prefix = '' }: { value: number | null; prefix?: string }) {
-  return <span className="detail-number nw">{value == null ? '待确认' : `${prefix}${formatFoodAmount(value)}`}</span>;
+type FarmSample = 'generic' | 'Chinese' | 'Sicilians';
+
+const SAMPLES: { key: FarmSample; label: string }[] = [
+  { key: 'generic', label: '通用参考' },
+  { key: 'Chinese', label: civByEn('Chinese')?.zh ?? '中国' },
+  { key: 'Sicilians', label: civByEn('Sicilians')?.zh ?? '西西里' },
+];
+
+function Amount({ value }: { value: number | null }) {
+  return <span className="detail-number nw">{value == null ? '待核' : formatFoodAmount(value)}</span>;
 }
 
-function TechName({ id }: { id: string }) {
-  const core = useCore();
-  return <>{core?.techById[Number(id)]?.zh ?? id}</>;
+function contributionText(row: FarmFoodEvaluation): string {
+  const active = row.contributions.filter((x) => x.active).map((x) => x.zh);
+  const parts = [active.length ? `${active.join('、')}已生效` : '磨坊科技尚未生效'];
+  if (row.civ === 'Chinese' && row.modifiers.missingCropRotation) parts.push('缺轮作');
+  if (row.modifiers.chineseTeam === 'self-once') parts.push('本方中国团队效果只计一次');
+  if (row.modifiers.sicilianUpgradeMultiplier != null) parts.push('升级新增食物按西西里倍率放大，基础值不放大');
+  if (row.pendingReason) parts.push(row.pendingReason);
+  return parts.join('；');
 }
 
-function SourcePatch({ patch }: { patch: string | null }) {
-  return patch ? (
-    <>
-      {' '}
-      · <span className="detail-number nw">{patch}</span>
-    </>
-  ) : (
-    <> · 版本待确认</>
-  );
-}
-
-function FarmSteps({ steps, marker }: { steps: FoodAmountStep[]; marker: string }) {
+function FarmAgeRows({ rows, marker }: { rows: FarmFoodEvaluation[]; marker: string }) {
   return (
     <dl className="detail-cost-grid" data-t={marker}>
-      {steps.map((step) => (
-        <div key={step.key} data-step={step.key}>
-          <dt>{step.techId ? <TechName id={step.techId} /> : '基准'}</dt>
+      {rows.map((row) => (
+        <div key={row.age} data-step={String(row.age)}>
+          <dt>{AGE_ZH[row.age]}</dt>
           <dd>
             <span data-field="total">
-              <Amount value={step.total} />
+              <Amount value={row.value} />
+            </span>{' '}
+            <span className="note" data-field="basis">
+              {contributionText(row)}
             </span>
-            {step.techId ? (
-              <>
-                {' '}
-                <span className="note" data-field="add">
-                  <Amount value={step.add} prefix="+" />
-                </span>
-              </>
-            ) : null}
           </dd>
         </div>
       ))}
@@ -62,41 +59,47 @@ function FarmSteps({ steps, marker }: { steps: FoodAmountStep[]; marker: string 
   );
 }
 
-function FarmFood({ data }: { data: FarmFoodAmount }) {
-  const chinese = civByEn('Chinese')?.zh ?? 'Chinese';
+function FarmFood() {
+  const core = useCore();
+  const trees = useTrees();
+  const [sample, setSample] = useState<FarmSample>('generic');
+  if (!core || !trees) {
+    return (
+      <DetailSection title="食物总量">
+        <p className="note">科技树资料读取中。</p>
+      </DetailSection>
+    );
+  }
+  const civ = sample === 'generic' ? '' : sample;
+  const rows = evaluateFarmFoodByAge({ core, trees }, civ);
+  const activeTechIds = rows[3]?.contributions.filter((x) => x.active || x.missingReason !== 'not-in-tree').map((x) => x.techId) ?? [];
+  const linkIds = sample === 'Chinese' ? [14, 13] : [...new Set(activeTechIds.length ? activeTechIds : [14, 13, 12])];
   return (
     <DetailSection title="食物总量">
       <div data-t="farm-food">
-        <p>一块新农田在磨坊科技之后的满额食物。表内只累加资源 36。已有农田提供的食物数量较少。</p>
-        <p className="note">不含采集速率，也不含其它文明或团队加成。这里不做补种或配田。</p>
-        <h3>通用新田</h3>
-        <FarmSteps steps={data.steps} marker="farm-food-generic" />
-        <h3>{chinese}</h3>
-        {data.chineseFromUgc ? (
-          <>
-            <p className="note" data-t="farm-food-chinese-note">
-              {chinese}新田使用另一条起始量，再累加同一组磨坊科技。起始量来自 UGC 资源 36；eco.json 的 civEco.Chinese 没有导出这条起始行。
-            </p>
-            <FarmSteps steps={data.chineseSteps} marker="farm-food-chinese" />
-          </>
-        ) : (
-          <p data-t="farm-food-chinese-note">中国队起始量待确认。</p>
-        )}
-        <p className="note">重犁另有携带量，不在这张表里。</p>
+        <p data-t="farm-food-intro">按建田时已生效的磨坊科技，查看一块新田用至耗尽可采的食物。模型依据 DE 188329 的游戏数据和文明科技树。客户端取整与末次交粮待核。</p>
+        <div className="community-tool-row" role="radiogroup" aria-label="农田食物样例" onKeyDown={radioKeyboard} data-t="farm-food-samples">
+          {SAMPLES.map((item) => (
+            <button key={item.key} type="button" className="community-tool-entry bd-btn" role="radio" aria-checked={sample === item.key} tabIndex={sample === item.key ? 0 : -1} data-sample={item.key} onClick={() => setSample(item.key)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <FarmAgeRows rows={rows} marker={`farm-food-${sample}`} />
+        <p className="note" data-t="farm-food-team-copy">
+          默认比较：含本方常驻团队加成，无额外盟友。中国自身的团队效果只计一次。另有中国盟友：仍按自己的科技树计算。拥有轮作的文明可计轮作。联机叠加值待核，不参与默认排序。
+        </p>
         <p className="note" data-t="farm-food-source">
-          来源：通用基准与{chinese}起始见 UGC 资源表（核对日期 <span className="detail-number nw">{UGC_RESOURCES_CHECKED}</span>
-          ）资源 <span className="detail-number nw">36</span>
-          。磨坊科技增量来自 eco.json ecoTechs
-          <SourcePatch patch={data.patch} />。
+          来源：固定 DAT 玩家资源 <span className="detail-number nw">36</span>/<span className="detail-number nw">69</span>、eco.json、effects.json 与文明科技树。模型值不是客户端实测。
         </p>
         <div className="community-tool-row">
-          {FARM_FOOD_TECH_IDS.map((id) => (
+          {linkIds.map((id) => (
             <Link key={id} className="community-tool-entry" to={`/tech/${id}`}>
-              <TechName id={id} />
+              {core.techById[id]?.zh ?? id}
             </Link>
           ))}
           <a className="community-tool-entry" href={UGC_RESOURCES_HREF} target="_blank" rel="noreferrer">
-            UGC 资源表
+            UGC 资源表对读
           </a>
           <Link className="community-tool-entry" to="/production">
             持续生产
@@ -108,49 +111,41 @@ function FarmFood({ data }: { data: FarmFoodAmount }) {
   );
 }
 
-function FishTrapFood({ data }: { data: FishTrapFoodAmount }) {
+function FishTrapFood() {
   const malay = civByEn('Malay')?.zh ?? 'Malay';
+  const data = fishTrapFoodAmount();
   return (
     <DetailSection title="食物总量">
       <div data-t="fish-trap-food">
         <p>养鱼场提供的食物总量。这里不算采集速率，也不含其它文明加成。</p>
         <dl className="detail-cost-grid" data-t="fish-trap-food-table">
           <div data-step="base">
-            <dt>通用</dt>
-            <dd data-field="total">
-              <Amount value={data.base} />
-            </dd>
+            <dt>普通文明实际满额</dt>
+            <dd data-field="total">待核</dd>
           </div>
           <div data-step="malay">
-            <dt>{malay}</dt>
+            <dt>{malay} DAT 设定值</dt>
             <dd data-field="total">
-              <Amount value={data.malay?.value ?? null} />
+              <span className="detail-number nw">{data.malayDatSetValue == null ? '待核' : formatFoodAmount(data.malayDatSetValue)}</span>
+              <span className="note"> · 实际交粮待核</span>
             </dd>
           </div>
         </dl>
-        {data.malay?.triple ? (
-          <p className="note" data-t="fish-trap-triple">
-            {malay}把资源 <span className="detail-number nw">88</span> 直接设为上表数值（civEco tech <span className="detail-number nw">{data.malay.tech}</span>
-            ），等于通用基准的 <span className="detail-number nw">3</span> 倍。
-          </p>
-        ) : data.malay ? (
-          <p className="note" data-t="fish-trap-malay">
-            {malay}把资源 <span className="detail-number nw">88</span> 直接设为上表数值（civEco tech <span className="detail-number nw">{data.malay.tech}</span>
-            ）。
-          </p>
-        ) : (
-          <p className="note" data-t="fish-trap-malay">
-            马来食物总量待确认。
-          </p>
-        )}
+        <p className="note" data-t="fish-trap-pending">
+          普通满额为何待核：固定 DAT 的资源 <span className="detail-number nw">88</span> 为{' '}
+          <span className="detail-number nw">{data.ordinaryDatResource88 == null ? '待核' : formatFoodAmount(data.ordinaryDatResource88)}</span>，建筑另记{' '}
+          <span className="detail-number nw">{data.fishTrapStorage ? formatFoodAmount(data.fishTrapStorage.amount) : '待核'}</span>（type{' '}
+          <span className="detail-number nw">{data.fishTrapStorage?.resourceType ?? '待核'}</span>）鱼存储，社区资料记为{' '}
+          <span className="detail-number nw">710</span>；两项数据的关系及实际收获仍需核对。
+        </p>
         <p className="note" data-t="fish-trap-source">
-          来源：通用基准见 UGC 资源表（核对日期 <span className="detail-number nw">{UGC_RESOURCES_CHECKED}</span>
-          ）资源 <span className="detail-number nw">88</span>。{malay}见 eco.json civEco.Malay
-          <SourcePatch patch={data.patch} />。
+          {malay}科技 <span className="detail-number nw">{MALAY_FISH_TRAP_TECH}</span> 将资源 <span className="detail-number nw">88</span> 设为{' '}
+          <span className="detail-number nw">{data.malayDatSetValue == null ? '待核' : formatFoodAmount(data.malayDatSetValue)}</span>。UGC 资源表仅保留供对读（核对日期{' '}
+          <span className="detail-number nw">{UGC_RESOURCES_CHECKED}</span>）。
         </p>
         <div className="community-tool-row">
           <a className="community-tool-entry" href={UGC_RESOURCES_HREF} target="_blank" rel="noreferrer">
-            UGC 资源表
+            UGC 资源表对读
           </a>
           <Link className="community-tool-entry" to="/civ/Malay">
             {malay}
@@ -161,12 +156,9 @@ function FishTrapFood({ data }: { data: FishTrapFoodAmount }) {
   );
 }
 
-/**
- * 只在农田和养鱼场详情挂出。其它建筑不显示。
- * 用既有 detail-cost-grid，不新增 table。issue 338 里这两页的表格基准是空列表。
- */
-export function FoodAmount({ buildingId, source }: { buildingId: number; source?: FoodEcoSlice }) {
-  if (buildingId === FARM_BUILDING_ID) return <FarmFood data={farmFoodAmount(source)} />;
-  if (buildingId === FISH_TRAP_BUILDING_ID) return <FishTrapFood data={fishTrapFoodAmount(source)} />;
+/** 只在农田和养鱼场详情挂出。 */
+export function FoodAmount({ buildingId }: { buildingId: number }) {
+  if (buildingId === FARM_BUILDING_ID) return <FarmFood />;
+  if (buildingId === FISH_TRAP_BUILDING_ID) return <FishTrapFood />;
   return null;
 }

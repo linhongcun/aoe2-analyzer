@@ -29,8 +29,10 @@ export interface DatEco {
   t?: number[];
   cls?: number | null;
   unit?: number | null;
-  /** 资源效果（type 1/6） */
+  /** 资源效果（type 1/6）；depRes/resMode 保留 Type=1 的来源资源与 B 模式 */
   res?: number;
+  depRes?: number;
+  resMode?: number;
   name?: string;
   /** 科技费用/时间修改（type 101/103） */
   tech?: string;
@@ -272,6 +274,10 @@ export function ecoText(x: DatEco, nameOf: (id: number) => string | undefined): 
   }
   if (x.res !== undefined) {
     const n = x.name && !x.name.startsWith('资源') ? x.name : `游戏资源 #${x.res}`;
+    if ((x.op === 'dep-add' || x.op === 'dep-set') && x.depRes !== undefined) {
+      const verb = x.op === 'dep-add' ? '增加' : '按来源重设';
+      return `${n}${verb}：依赖资源 #${x.depRes} × ${x.v}`;
+    }
     return `${n} ${x.op === 'mul' ? '×' + x.v : x.op === 'set' ? '= ' + x.v : signed(x.v)}`;
   }
   const who =
