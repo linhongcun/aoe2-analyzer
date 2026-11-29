@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Keyboard
 import { Link, NavLink, matchPath, useLocation } from 'react-router-dom';
 import { Icon } from '../shared/ui/Icon';
 import { Loading } from '../shared/ui/widgets';
-import { WIKI } from '../shared/nav/sections';
+import { QUICK_TOOL_SECTIONS, WIKI } from '../shared/nav/sections';
 import { NavItem } from './nav/NavItem';
 import { ToolsMenu } from './nav/ToolsMenu';
 import FeedbackLink from '../shared/ui/FeedbackLink';
@@ -390,6 +390,20 @@ export function Layout({ children }: { children: ReactNode }) {
             {WIKI.filter((s) => !s.hideNav).map((s) => (
               <NavItem key={s.key} s={s} path={pathname} />
             ))}
+            {menu && (
+              <>
+                <span className="nav-group-label">常用工具</span>
+                <div className="drawer-quick">
+                  {QUICK_TOOL_SECTIONS.map((s) => (
+                    <Link key={s.key} to={s.path} className={`drawer-quick-item${s.match.test(pathname) ? ' is-current' : ''}`}>
+                      <Icon name={s.icon} />
+                      {s.label}
+                    </Link>
+                  ))}
+                </div>
+                <span className="nav-group-label">全部工具</span>
+              </>
+            )}
             <ToolsMenu key={menu ? `drawer:${pathname}` : `bar:${pathname}`} path={pathname} drawerOpen={menu} />
           </div>
           {menu && (
@@ -402,6 +416,11 @@ export function Layout({ children }: { children: ReactNode }) {
                 <Icon name="database" />
                 <span>关于数据（DE {DATA_SOURCES.patch.build}）</span>
               </NavLink>
+              <a href={REPO} className="drawer-repo-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库（在新标签页打开）">
+                <Icon name="github" />
+                <span>GitHub 仓库</span>
+                <Icon name="external-link" className="ic drawer-ext-ic" />
+              </a>
             </div>
           )}
         </nav>
@@ -433,7 +452,7 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
         <a
           href={REPO}
-          className="iconbtn"
+          className="iconbtn topbar-repo"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="GitHub 仓库（在新标签页打开）"

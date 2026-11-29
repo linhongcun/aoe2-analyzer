@@ -226,6 +226,11 @@
 .train-compare-page [role='alert'] {
   overflow-wrap: anywhere;
 }
+@media (min-width: 901px) {
+  .train-compare-page header.tool-head .tool-head-actions .calc-dock-jump {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .train-compare-workspace {
     grid-template-columns: minmax(0, 1fr);

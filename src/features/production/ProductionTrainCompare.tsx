@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { civs, civByEn } from '../../data';
 import type { ProductionContext } from '../../domain/production';
 import { CostView } from '../../shared/ui/art';
+import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { useShareLink } from '../../shared/ui/useShareLink';
@@ -28,7 +29,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
   }
   const changed = draft !== String(config.n);
   const invalidDraft = !/^[1-9]\d*$/.test(draft) || !Number.isSafeInteger(+draft) || +draft < 1 || +draft > 1000;
-  const { copy, status, manualLink, statusProps, reset } = useShareLink({
+  const { copy, status, manualLink, reset } = useShareLink({
     stateKey: location.search,
     successMessage: '对照链接已复制，包含当前全部选择。',
     failureMessage: '自动复制失败，请手动复制下方完整链接。',
@@ -51,22 +52,24 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
         description="同一单位形态、同一座马厩，比较已选文明的训练间隔与费用。"
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} />}
         subnav={<ProductionModeNav />}
-        actions={[
-          { label: '复制对照链接', icon: 'copy', disabled: changed || !!result.errors.length, onClick: () => void share() },
-          {
-            label: '重置对照',
-            onClick: () => {
-              reset();
-              navigate(TRAIN_COMPARE_ENTRY);
-            },
-          },
-        ]}
+        dock={
+          <CalcDock
+            note={!changed ? status : ''}
+            resultId="train-compare-results-title"
+            actions={[
+              { label: '复制对照链接', icon: 'copy', disabled: changed || !!result.errors.length, onClick: () => void share() },
+              {
+                label: '重置',
+                icon: 'rotate-ccw',
+                onClick: () => {
+                  reset();
+                  navigate(TRAIN_COMPARE_ENTRY);
+                },
+              },
+            ]}
+          />
+        }
       />
-      {!changed && status && (
-        <p className="note" {...statusProps}>
-          {status}
-        </p>
-      )}
       {!changed && manualLink && (
         <label className="train-compare-manual">
           手动复制对照链接
@@ -164,7 +167,9 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
           </details>
         </section>
         <section className="train-compare-results" aria-labelledby="train-compare-results-title">
-          <h2 id="train-compare-results-title">训练对照结果</h2>
+          <h2 id="train-compare-results-title" className="calc-dock-target" tabIndex={-1}>
+            训练对照结果
+          </h2>
           {changed && (
             <p className="note" role={invalidDraft ? 'alert' : 'status'}>
               {invalidDraft ? (

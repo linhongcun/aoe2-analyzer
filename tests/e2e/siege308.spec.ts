@@ -283,14 +283,14 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
     const unitSelect = page.getByLabel('攻城单位', { exact: true });
     const decBtn = page.getByRole('button', { name: '减少一台', exact: true });
     const incBtn = page.getByRole('button', { name: '增加一台', exact: true });
-    const copyBtn = page.locator('header.tool-head .tool-head-actions button').first();
+    const copyBtn = page.locator('header.tool-head .tool-head-actions .btn').first();
     const fieldError = page.locator('#siege-count-error');
     const invalidCard = page.getByTestId('siege-invalid');
 
     // 先复制一次，验证进入非法态后清空「已复制」状态文案与按钮标签
     await copyBtn.click();
     await expect(copyBtn).toHaveText('已复制');
-    await expect(page.locator('.siege-share-status')).toContainText('链接已复制');
+    await expect(page.locator('.calc-dock-note')).toContainText('链接已复制');
 
     const cases: readonly [string, boolean, boolean][] = [
       ['41', true, false],
@@ -321,7 +321,7 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
       await expect(page.locator('[role="alert"]')).toHaveCount(1);
       await expect(copyBtn).toBeDisabled();
       await expect(copyBtn).toHaveText('复制分享链接');
-      await expect(page.locator('.siege-share-status')).toHaveText('');
+      await expect(page.locator('.calc-dock-note')).toHaveCount(0);
       for (const chip of ['1', '4', '6'])
         await expect(page.locator('.siege-chips').getByRole('button', { name: chip, exact: true })).toHaveAttribute('aria-pressed', 'false');
       await expect(decBtn).toBeEnabled({ enabled: canDec });

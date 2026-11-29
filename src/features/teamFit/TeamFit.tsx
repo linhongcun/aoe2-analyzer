@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { loadCore, loadTrees } from '../../data';
 import { DATA_PATCH_BUILD } from '../../data/meta';
 import { decodeTeamFit, emptyTeamFit, encodeTeamFit, type TeamFitConfig } from '../../domain/teamFitQuery';
+import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { TeamSections } from '../../shared/ui/TeamSections';
@@ -53,21 +54,28 @@ export default function TeamFit() {
     });
   };
   const Results = loaded?.Results;
+  const resultId = !decoded.locked && !failed && Boolean(loaded) && Boolean(config.candidate) ? 'tf-forward-heading' : undefined;
   return (
     <section className="pane team-fit-page" data-testid="team-fit-page">
       <ToolPageHeader
         top={<TeamSections />}
         title="文明搭配"
         description="先选候选，看它和队友有哪些关联。"
-        actions={[
-          {
-            label: '复制搭配链接',
-            icon: 'copy',
-            disabled: decoded.locked || !config.candidate || !loaded || failed,
-            onClick: copy,
-          },
-          { label: '重置', icon: 'rotate-ccw', onClick: () => update(emptyTeamFit(), true) },
-        ]}
+        dock={
+          <CalcDock
+            note={share.status}
+            resultId={resultId}
+            actions={[
+              {
+                label: '复制搭配链接',
+                icon: 'copy',
+                disabled: decoded.locked || !config.candidate || !loaded || failed,
+                onClick: copy,
+              },
+              { label: '重置', icon: 'rotate-ccw', onClick: () => update(emptyTeamFit(), true) },
+            ]}
+          />
+        }
       />
       <p className="note">完整科技树潜力 · DE {DATA_PATCH_BUILD} · 编辑口径，非官方推荐</p>
       {decoded.locked ? (
@@ -168,7 +176,6 @@ export default function TeamFit() {
         </>
       )}
       {!decoded.locked && !config.candidate && <p className="note">选好候选后可分享，或带入队伍工具。</p>}
-      {share.status && <p {...share.statusProps}>{share.status}</p>}
       {share.manualLink && (
         <label className="tf-manual">
           完整搭配链接

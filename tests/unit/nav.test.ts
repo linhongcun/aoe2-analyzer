@@ -2,7 +2,18 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ALL, FUTURE, HOME_GROUPS, SEARCH_QUICK_SECTIONS, TOOL_GROUPS, WIKI, sectionOf } from '../../src/shared/nav/sections';
+import {
+  ALL,
+  FUTURE,
+  HOME_GROUPS,
+  QUICK_TOOL_KEYS,
+  QUICK_TOOL_SECTIONS,
+  SEARCH_QUICK_SECTIONS,
+  TOOL_GROUPS,
+  WIKI,
+  WIKI_NAV_KEYS,
+  sectionOf,
+} from '../../src/shared/nav/sections';
 import { ToolsMenu } from '../../src/app/nav/ToolsMenu';
 import Home from '../../src/features/home/components/Home';
 
@@ -61,6 +72,43 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       expect(s.status).toBeUndefined();
       expect(s.lane).toMatch(/^(wiki|tool|secondary)$/);
     }
+  });
+
+  it('WIKI_NAV_KEYS 与常用工具 5 项单源派生且不含一级百科项', () => {
+    expect([...WIKI_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'patches']);
+    expect(QUICK_TOOL_KEYS).toEqual(['duel', 'matchup', 'production', 'simulator', 'compare']);
+    expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(QUICK_TOOL_KEYS);
+    for (const s of QUICK_TOOL_SECTIONS) {
+      expect(s.status).toBeUndefined();
+      expect(WIKI_NAV_KEYS.has(s.key)).toBe(false);
+    }
+  });
+
+  it('ToolsMenu 抽屉态直展四组无二级按钮，首页与百科页及非工具页零展开，桌面态不变', () => {
+    const renderDrawer = (path: string) =>
+      renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
+    const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
+
+    for (const path of ['/', '/civs', '/civ/Franks', '/about-data']) {
+      const html = renderDrawer(path);
+      expect(html, path).not.toContain('<button');
+      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(4);
+      expect(openDetailsCount(html), `${path} 不应展开任何工具组`).toBe(0);
+    }
+
+    const duelHtml = renderDrawer('/duel');
+    expect(openDetailsCount(duelHtml)).toBe(1);
+    expect(duelHtml).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-planning"/);
+
+    const bonusesHtml = renderDrawer('/bonuses');
+    expect(openDetailsCount(bonusesHtml)).toBe(1);
+    expect(bonusesHtml).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-reference"/);
+
+    const desktopHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: false })));
+    expect(desktopHtml).toContain('<button');
+    expect(desktopHtml).not.toContain('<details');
+    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(4);
+    expect(desktopHtml).toContain('tools-footer');
   });
 
   it('市场买卖与经济科技收益归入经济计算', () => {

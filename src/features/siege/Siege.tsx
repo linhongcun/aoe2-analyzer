@@ -23,6 +23,7 @@ import {
 } from '../../domain/siege';
 import type { Trees } from '../../domain/types';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
+import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { Loading } from '../../shared/ui/widgets';
@@ -135,20 +136,15 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       setCountDraft(canonical !== location.search ? { search: canonical, fromSearch: location.search, value: raw } : { search: canonical, value: raw });
     } else update({ n: parsed });
   };
-  const shareControls = (
+  const resultId = isCountInvalid ? 'siege-invalid-title' : result?.verified ? 'siege-result-title' : result ? 'siege-unverified-why' : undefined;
+  const shareControls = share.manualLink ? (
     <div className="siege-share">
-      {/* 常驻 live region：只播报「已复制」等状态，改输入不重读结果卡。 */}
-      <p className="siege-note siege-share-status" {...share.statusProps}>
-        {share.status}
-      </p>
-      {share.manualLink && (
-        <label className="siege-field">
-          分享链接
-          <input readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
-        </label>
-      )}
+      <label className="siege-field">
+        分享链接
+        <input readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
+      </label>
     </div>
-  );
+  ) : null;
 
   return (
     <section className="pane siege-page" data-testid="siege-page">
@@ -159,16 +155,22 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
             几台攻城单位拆掉一座建筑要多久：击数、游戏秒、<span className="num">1.7</span> 倍速度下的现实秒。
           </>
         }
-        actions={[
-          {
-            label: share.copied ? '已复制' : '复制分享链接',
-            icon: 'copy',
-            disabled: isCountInvalid,
-            onClick: () => {
-              if (!isCountInvalid) void share.copy(window.location.href);
-            },
-          },
-        ]}
+        dock={
+          <CalcDock
+            note={share.status}
+            resultId={resultId}
+            actions={[
+              {
+                label: share.copied ? '已复制' : '复制分享链接',
+                icon: 'copy',
+                disabled: isCountInvalid,
+                onClick: () => {
+                  if (!isCountInvalid) void share.copy(window.location.href);
+                },
+              },
+            ]}
+          />
+        }
       />
       <div className="siege-grid">
         <div className="siege-inputs">
@@ -312,7 +314,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           )}
           {isCountInvalid ? (
             <section className="siege-invalid" data-testid="siege-invalid" role="alert" aria-labelledby="siege-invalid-title">
-              <h2 id="siege-invalid-title">
+              <h2 id="siege-invalid-title" className="calc-dock-target" tabIndex={-1}>
                 <Icon name="triangle-alert" />
                 <span>输入无效，暂停计算</span>
               </h2>
@@ -328,7 +330,9 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
             <div aria-live="polite" aria-atomic="true">
               {result?.verified ? (
                 <section className="siege-result" data-testid="siege-result" aria-labelledby="siege-result-title">
-                  <h2 id="siege-result-title">{title}</h2>
+                  <h2 id="siege-result-title" className="calc-dock-target" tabIndex={-1}>
+                    {title}
+                  </h2>
                   <div className="siege-conds" data-testid="siege-conditions">
                     <span className="siege-cond nw">{conditions.civText}</span>
                     <span className={conditions.techActive ? 'siege-cond siege-cond-active' : 'siege-cond siege-cond-muted'}>
@@ -378,7 +382,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
               ) : (
                 result && (
                   <section className="siege-unverified" data-testid="siege-unverified" role="status" aria-labelledby="siege-unverified-why">
-                    <h2 id="siege-unverified-why">
+                    <h2 id="siege-unverified-why" className="calc-dock-target" tabIndex={-1}>
                       <Icon name="circle-alert" />
                       {SIEGE_MANGONEL_IDS.includes(u.id) ? '规则未核实' : '数据未核实'}，暂不计算
                     </h2>

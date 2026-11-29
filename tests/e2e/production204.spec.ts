@@ -97,7 +97,7 @@ for (const width of [390, 1280])
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/');
     if (width < 600) await page.getByRole('button', { name: '菜单', exact: true }).click();
-    await page.getByRole('button', { name: '工具', exact: true }).click();
+    if (width >= 600) await page.getByRole('button', { name: '工具', exact: true }).click();
     const menu = page.locator('#tools-menu');
     // #774 / Issue 1282：手机抽屉工具组默认折叠，分组顺序为对局计划(0) → 经济计算(1) → 资料(2) → 新手入门(3)。
     const planning = width < 600 ? menu.locator('details').nth(0) : menu.locator('section[aria-labelledby="tools-planning"]');

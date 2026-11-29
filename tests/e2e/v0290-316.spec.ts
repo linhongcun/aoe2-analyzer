@@ -43,7 +43,7 @@ test.describe('#316 首页与导航', () => {
   });
 
   for (const width of [360, 375, 390])
-    test(`@${width} 在工具页打开抽屉：「工具」默认展开、当前页高亮；Esc 关闭后焦点回到菜单按钮`, async ({ page }) => {
+    test(`@${width} 在工具页打开抽屉：工具组直展、当前页高亮唯一；单次 Esc 关闭后焦点回到菜单按钮`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const [route, label] of [
         ['/builds', '开局流程'],
@@ -53,34 +53,41 @@ test.describe('#316 首页与导航', () => {
         void label; // 按 href 定位，链接里加说明文字也不影响
         await page.goto('./#' + route);
         await menuButton(page).click();
-        await expect(toolsButton(page), route).toHaveAttribute('aria-expanded', 'true');
+        await expect(toolsButton(page), route).toHaveCount(0);
+        await expect(page.locator('nav.mainnav [aria-current="page"]'), route).toHaveCount(1);
         const current = page.locator(`#tools-menu a[href$="#${route}"]`);
         await expect(current).toBeVisible();
         await expect(current).toHaveAttribute('aria-current', 'page');
         await noOverflow(page);
       }
-      for (let i = 0; i < 2 && (await page.locator('#main-navigation.open').count()); i++) await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
       await expect(page.locator('#main-navigation.open')).toHaveCount(0);
       await expect(menuButton(page)).toBeFocused();
     });
 
   for (const width of [360, 390])
-    test(`守卫 @${width}：在首页、百科页打开抽屉，「工具」仍收起`, async ({ page }) => {
+    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且四组默认折叠`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const route of ['/', '/civs', '/units']) {
         await page.goto('./#' + route);
         await menuButton(page).click();
-        await expect(toolsButton(page), route).toHaveAttribute('aria-expanded', 'false');
+        await expect(toolsButton(page), route).toHaveCount(0);
+        const quickLinks = page.locator('nav.mainnav .drawer-quick a');
+        await expect(quickLinks, route).toHaveCount(5);
+        await expect(quickLinks.first(), route).toBeVisible();
+        const groups = page.locator('#tools-menu > details');
+        await expect(groups, route).toHaveCount(4);
+        for (let i = 0; i < 4; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
         await page.keyboard.press('Escape');
       }
     });
 
-  test('守卫 @360：工具页抽屉按 Esc 关闭，焦点回到菜单按钮', async ({ page }) => {
+  test('守卫 @360：工具页抽屉按一次 Esc 关闭，焦点回到菜单按钮', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('./#/builds');
     await menuButton(page).click();
     await expect(page.locator('#main-navigation.open')).toHaveCount(1);
-    for (let i = 0; i < 2 && (await page.locator('#main-navigation.open').count()); i++) await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await expect(page.locator('#main-navigation.open')).toHaveCount(0);
     await expect(menuButton(page)).toBeFocused();
   });

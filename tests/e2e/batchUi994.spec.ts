@@ -47,19 +47,22 @@ for (const path of ['/', '/about-data', '/hotkeys']) {
     await page.keyboard.press('Enter');
     const close = page.getByRole('button', { name: '关闭菜单', exact: true });
     await expect(close).toBeFocused();
-    const tools = page.getByRole('button', { name: '工具', exact: true });
-    await tabTo(page, tools);
-    if ((await tools.getAttribute('aria-expanded')) !== 'true') await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveCount(0);
     const summaries = page.locator('#tools-menu summary');
     const lastGroup = page.locator('#tools-menu details').last();
     const drawerDataLink = page.locator('nav.mainnav .drawer-data-link');
+    const drawerRepoLink = page.locator('nav.mainnav .drawer-repo-link');
     for (let index = 0; index < 4; index++) await tabTo(page, summaries.nth(index));
     // /hotkeys 所在「新手入门」为末组，默认展开；其余路径末组默认收起（Issue 1282）。
     if (await lastGroup.evaluate((el) => (el as HTMLDetailsElement).open)) await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await expect(drawerDataLink).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(drawerRepoLink).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(drawerRepoLink).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(drawerDataLink).toBeFocused();
     await page.keyboard.press('Shift+Tab');
@@ -75,6 +78,8 @@ for (const path of ['/', '/about-data', '/hotkeys']) {
     await expect(lastGroup.getByRole('link').last()).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(drawerDataLink).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(drawerRepoLink).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
     await page.keyboard.press('Escape');

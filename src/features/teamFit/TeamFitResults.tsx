@@ -255,7 +255,9 @@ export default function TeamFitResults({ config, core, trees }: TeamFitResultsPr
       {config.mates.length === 0 && <p className="tf-solo">当前只有你的候选；以下查看自身潜力，加入队友后再比较新增。</p>}
       <div className="tf-source-grid">
         <section>
-          <h2>{name(config.candidate)}带来的团队来源</h2>
+          <h2 id="tf-forward-heading" className="calc-dock-target" tabIndex={-1}>
+            {name(config.candidate)}带来的团队来源
+          </h2>
           <p className="note">包含本人；已有同一来源保留提供者，不再新增一份效果。</p>
           {projection.forward.map((row) => (
             <SourceCard key={row.key} row={row} core={core} reverse={false} />

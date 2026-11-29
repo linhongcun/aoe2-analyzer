@@ -275,6 +275,26 @@ nav.tool-related.tool-related-flush {
   }
 }
 
+@media (max-width: 400px) {
+  header.tool-head .tool-head-actions {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+  header.tool-head .tool-head-actions .btn,
+  header.tool-head .tool-head-actions .calc-dock-jump,
+  header.tool-head .tool-head-actions .tool-more-trigger {
+    padding: var(--space-2);
+    gap: var(--space-1);
+    font-size: var(--fs-sm);
+  }
+  header.tool-head .tool-head-actions .btn .ic,
+  header.tool-head .tool-head-actions .calc-dock-jump .ic,
+  header.tool-head .tool-head-actions .tool-more-trigger .ic {
+    width: 14px;
+    height: 14px;
+  }
+}
+
 @media (max-width: 390px) {
   header.tool-head .tool-head-copy h1 {
     font-size: 24px;
