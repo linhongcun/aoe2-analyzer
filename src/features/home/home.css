@@ -246,8 +246,120 @@
   line-height: 1.45;
 }
 
+/* 首页常用计算工具快捷直达条（Issue 1638）：全语义令牌，外层保留 overflow: visible 避免裁切 3px 焦点环。 */
+.home-quick {
+  margin-top: var(--space-4);
+  min-width: 0;
+  overflow: visible;
+}
+
+.home-quick-title {
+  margin: 0 0 10px;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+}
+
+.home-quick-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  overflow: visible;
+}
+
+.home-quick-list > li {
+  min-width: 0;
+}
+
+.home-quick-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
+}
+
+.home-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-accent);
+  transition: background-color 0.15s;
+}
+
+.home-quick-icon .ic {
+  width: 17px;
+  height: 17px;
+}
+
+.home-quick-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.home-quick-item .home-quick-arrow {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--color-chevron);
+  transition:
+    color 0.15s,
+    transform 0.15s;
+}
+
+.home-quick-item:hover {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-1);
+  transform: translateY(-1px);
+}
+
+.home-quick-item:hover .home-quick-icon {
+  background: var(--color-accent-soft);
+}
+
+.home-quick-item:hover .home-quick-label,
+.home-quick-item:hover .home-quick-arrow {
+  color: var(--color-accent);
+}
+
+.home-quick-item:hover .home-quick-arrow {
+  transform: translateX(2px);
+}
+
+.home-quick-item:active {
+  transform: translateY(0);
+  background: var(--color-surface-2);
+}
+
 .home-catalog {
-  margin-top: 40px;
+  margin-top: var(--space-8);
   padding-bottom: 12px;
   min-width: 0;
 }
@@ -362,6 +474,36 @@
   }
 }
 
+@media (max-width: 1040px) {
+  .home-quick-list {
+    gap: var(--space-2);
+  }
+
+  .home-quick-item {
+    gap: 6px;
+    padding: 8px 8px;
+  }
+
+  .home-quick-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .home-quick-icon .ic {
+    width: 16px;
+    height: 16px;
+  }
+
+  .home-quick-label {
+    font-size: 14px;
+  }
+
+  .home-quick-item .home-quick-arrow {
+    width: 14px;
+    height: 14px;
+  }
+}
+
 @media (max-width: 900px) {
   .home-mast {
     border-radius: var(--radius-lg);
@@ -453,8 +595,54 @@
     font-size: 13px;
   }
 
+  .home-quick-title {
+    margin-bottom: var(--space-2);
+  }
+
+  .home-quick-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .home-quick-list > li {
+    flex: 1 0 auto;
+  }
+
+  .home-quick-item {
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+  }
+
+  .home-quick-icon {
+    width: 16px;
+    height: 16px;
+    background: transparent;
+  }
+
+  .home-quick-icon .ic {
+    width: 16px;
+    height: 16px;
+  }
+
+  .home-quick-item:hover .home-quick-icon {
+    background: transparent;
+  }
+
+  .home-quick-label {
+    flex: 0 0 auto;
+    font-size: 14px;
+  }
+
+  .home-quick-item .home-quick-arrow {
+    display: none;
+  }
+
   .home-catalog {
-    margin-top: 28px;
+    margin-top: var(--space-6);
   }
 
   .home-group {
@@ -487,12 +675,29 @@
   }
 }
 
+@media (max-width: 400px) {
+  .home-quick-item {
+    gap: 5px;
+    padding: 8px 8px;
+  }
+
+  .home-quick-label {
+    font-size: var(--fs-sm);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .home-ref-card {
+  .home-ref-card,
+  .home-quick-item,
+  .home-quick-icon,
+  .home-quick-item .home-quick-arrow {
     transition: none;
   }
 
-  .home-ref-card:hover {
+  .home-ref-card:hover,
+  .home-quick-item:hover,
+  .home-quick-item:active,
+  .home-quick-item:hover .home-quick-arrow {
     transform: none;
   }
 }

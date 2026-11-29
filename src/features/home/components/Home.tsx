@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { civs, civByEn } from '../../../data';
 import { searchShortcutLabel } from '../../../domain/platform';
 import { preloadGlobalSearch, requestGlobalSearch } from '../../../shared/search/globalSearch';
-import { HOME_GROUPS, WIKI, type Section } from '../../../shared/nav/sections';
+import { HOME_GROUPS, QUICK_TOOL_SECTIONS, WIKI, type Section } from '../../../shared/nav/sections';
 import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { HOME_AGE_PICS, HOME_BUILDING_PICS, HOME_EMBLEM_CIVS, HOME_REFERENCE_COPY, HOME_UNIT_PICS } from '../homeReference';
@@ -107,6 +107,25 @@ export default function Home() {
             );
           })}
         </div>
+      </section>
+
+      <section className="home-quick" data-testid="home-quick" aria-labelledby="home-quick-title">
+        <h2 id="home-quick-title" className="home-quick-title">
+          常用计算工具
+        </h2>
+        <ul className="home-quick-list">
+          {QUICK_TOOL_SECTIONS.map((section) => (
+            <li key={section.key}>
+              <Link className="home-quick-item" to={section.path}>
+                <span className="home-quick-icon" aria-hidden="true">
+                  <Icon name={section.icon} />
+                </span>
+                <span className="home-quick-label nw">{section.label}</span>
+                <Icon name="chevron-right" className="ic home-quick-arrow" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="home-catalog" data-testid="home-catalog" aria-labelledby="home-catalog-title">

@@ -72,7 +72,7 @@ for (const width of [360, 375, 390, 1280]) {
 
 test('#204 站内入口和文明时代科技解锁', async ({ page }) => {
   await page.goto('./#/');
-  await page.locator('#home a[href="#/production"]').click();
+  await page.locator('#home [data-testid="home-catalog"] a[href="#/production"]').click();
   await expect(page.getByRole('heading', { level: 1, name: '持续生产' })).toBeVisible();
   await pickCiv(page, 'Bohemians');
   await page.locator('#production-unit-0').click();
