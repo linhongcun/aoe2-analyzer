@@ -82,6 +82,7 @@ def unit(u):
     if u is None: return None
     t = u.type_50
     pop_vals = [r.amount for r in u.resource_storages if r.type == 4]
+    storages = [[r.type, r.amount, r.flag] for r in u.resource_storages]
     return {'Name': u.name, 'Class': u.class_, 'HP': u.hit_points, 'LOS': u.line_of_sight, 'Speed': u.speed, 'Garrison': u.garrison_capacity,
             'CollisionSizeX': u.collision_size_x, 'CollisionSizeY': u.collision_size_y,
             'Attacks': [[a.class_, a.amount] for a in t.attacks] if t else [], 'Armours': [[a.class_, a.amount] for a in t.armours] if t else [],
@@ -112,7 +113,7 @@ def unit(u):
             'TrainTime': u.creatable.train_locations[0].train_time if u.creatable and u.creatable.train_locations else None,
             'TrainAt': [[l.unit_id, l.train_time] for l in u.creatable.train_locations] if u.creatable else [],
             'Cost': [[c.type, c.amount, c.flag] for c in u.creatable.resource_costs if c.type >= 0 and c.amount] if u.creatable else [],
-            'Capacity': u.resource_capacity, 'Food': next((r.amount for r in u.resource_storages if r.type == 0 and r.amount > 0), 0), 'PopSpace': pop_vals[0] if len(pop_vals) == 1 else (None if not pop_vals else pop_vals), 'WorkRate': u.bird.work_rate if u.bird else 0, 'Type': u.type, 'Bld': 1 if u.building else 0}
+            'Capacity': u.resource_capacity, 'Food': next((r.amount for r in u.resource_storages if r.type == 0 and r.amount > 0), 0), 'PopSpace': pop_vals[0] if len(pop_vals) == 1 else (None if not pop_vals else pop_vals), 'WorkRate': u.bird.work_rate if u.bird else 0, 'Type': u.type, 'Bld': 1 if u.building else 0, 'ResourceStorages': storages}
 # 产资源（action 151）单位：怯薛、瓜查、瓦兰吉卫队、城堡。任务从文明单位读，不从 unit_headers。
 TASK_UNITS = {83, 293, 118, 212, 592, 590, 122, 216, 120, 354, 259, 214, 56, 57, 123, 218, 579, 581, 124, 220, 13, 2703, 2704, 1228, 1230, 2562, 2564, 82, 2418}
 # Return of Rome 子游戏专有文明。与本文件里的常规/编年史同名文明（Persians、Romans、Macedonians）不是这些实体，不在此列。
@@ -209,7 +210,7 @@ out = {
                            if t.action_type in (104, 105) and t.class_id == -1 and t.unit_id == -1]
                   for i in (125, 775) if i < len(d.civs[1].units) and d.civs[1].units[i] and d.civs[1].units[i].bird},
   'Effects': [{'Name': e.name, 'EffectCommands': [{'Type': c.type, 'A': c.a, 'B': c.b, 'C': c.c, 'D': c.d} for c in e.effect_commands]} for e in d.effects],
-  'Civs': [{'Name': c.name, 'TechTreeID': c.tech_tree_id, 'TeamBonusID': c.team_bonus_id, 'Units': [unit(u) for u in c.units] if i < 2 else None} for i, c in enumerate(d.civs)],
+  'Civs': [{'Name': c.name, 'TechTreeID': c.tech_tree_id, 'TeamBonusID': c.team_bonus_id, 'Resources': list(c.resources), 'Units': [unit(u) for u in c.units] if i < 2 else None} for i, c in enumerate(d.civs)],
   # 建筑建成时触发的科技（Building.tech_id），所有文明合并：升级时代前置建筑判定用（#3 根因 3）
   'BuildTech': {str(i): u.building.tech_id for c in d.civs for i, u in enumerate(c.units) if u is not None and u.building is not None and u.building.tech_id >= 0},
   'Version': d.version,
@@ -247,7 +248,7 @@ def derive_train_count(source_unit, unit_id=None):
 
 def parse(p):
     """解析任意 .dat 文件为精简 JSON（按文件 sha256 缓存）。"""
-    j = CACHE / ('dat.v27.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
+    j = CACHE / ('dat.v28.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
     if not j.exists():
         try:
             subprocess.check_call([str(_venv_python()), '-c', _DUMP, str(p), str(j)])

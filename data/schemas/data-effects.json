@@ -544,10 +544,16 @@
             },
             "op": {
               "type": "string",
-              "enum": ["add", "mul", "set"]
+              "enum": ["add", "mul", "set", "dep-add", "dep-set"]
             },
             "v": {
               "type": "number"
+            },
+            "depRes": {
+              "type": "integer"
+            },
+            "resMode": {
+              "type": "integer"
             }
           },
           "required": ["res", "name", "op", "v"],

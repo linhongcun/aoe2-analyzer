@@ -455,4 +455,33 @@ describe('建筑详情各文明满科技对照（#1393）', () => {
       expect(calculateGeneralGarrison(ctx, b, parsed.config).errors).toEqual([]);
     }
   });
+
+  it('issue 1700 农田食物列：西西里第一、中国缺轮作、玛雅待核双向置后', () => {
+    const farm = buildBuildingCivRank(ctx, building(50), 4);
+    expect(farm.visibleCols[0]).toBe('food');
+    expect(farm.sortableCols).toContain('food');
+    expect(farm.rows.find((r) => r.civ === 'Sicilians')).toMatchObject({ food: 1018.75, foodStatus: 'known' });
+    expect(farm.rows.find((r) => r.civ === 'Chinese')).toMatchObject({ food: 412.5, foodStatus: 'known' });
+    expect(farm.rows.find((r) => r.civ === 'Chinese')?.foodFact?.contributions.find((x) => x.techId === 12)).toMatchObject({ active: false, missingReason: 'not-in-tree' });
+    expect(farm.rows.find((r) => r.civ === 'Burgundians')).toMatchObject({ food: 550 });
+    expect(farm.rows.find((r) => r.civ === 'Poles')).toMatchObject({ food: 550 });
+    expect(farm.rows.find((r) => r.civ === 'Mayans')).toMatchObject({ food: null, foodStatus: 'pending', foodReason: '资源持续更久，耗尽前实收待核' });
+    expect(farm.rows).toHaveLength(51);
+    expect(farm.rows.some((r) => r.civ === 'Khitans')).toBe(false);
+    expect(formatBuildingRankMetric('food', 1018.75)).toBe('1018.75');
+    expect(farm.bestValues.food).toBe(1018.75);
+    expect(farm.champions.find((x) => x.col === 'food')).toMatchObject({ label: '已知可采食物最多', formattedValue: '1018.75' });
+
+    const desc = sortBuildingCivRankRows(farm.rows, 'food', 'desc');
+    const asc = sortBuildingCivRankRows(farm.rows, 'food', 'asc');
+    expect(desc[0]?.civ).toBe('Sicilians');
+    expect(desc.at(-1)?.civ).toBe('Mayans');
+    expect(asc.at(-1)?.civ).toBe('Mayans');
+    expect(asc[0]?.food).toBe(375);
+    const dark = buildBuildingCivRank(ctx, building(50), 1);
+    expect(dark.rows.find((r) => r.civ === 'Burgundians')?.food).toBe(250);
+    expect(dark.rows.find((r) => r.civ === 'Chinese')?.food).toBe(192.5);
+    expect(dark.rows.find((r) => r.civ === 'Sicilians')?.food).toBe(175);
+  });
+
 });

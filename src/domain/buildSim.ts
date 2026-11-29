@@ -84,10 +84,18 @@ export interface EffectRow {
   polesTech?: PolishRawTech;
   khmerTree?: KhmerRawTree;
   khmerTeam?: KhmerRawTeam;
-  effects: { kind: string; target?: string; attr?: string; op?: string; v?: number; res?: number; tech?: number; techName?: string }[];
+  effects: { kind: string; target?: string; attr?: string; op?: string; v?: number; res?: number; depRes?: number; resMode?: number; tech?: number; techName?: string }[];
 }
 /** eco.json 中模拟需要的部分 */
 export interface EcoData {
+  resourceBaseline?: {
+    farmFoodResource36: number | null;
+    farmFoodDependencyResource69: number | null;
+    fishTrapFoodResource88: number | null;
+    consistentNonGaiaCivs: number;
+    consistent: Record<string, boolean>;
+  };
+  resourceStorageEvidence?: Record<string, { unitId: number; resourceType: number; amount: number; flag: number }[]>;
   romanFarm?: RomanFarm;
   polesInfrastructure?: PolishInfrastructure;
   mapucheInfrastructure?: MapucheInfrastructure;

@@ -79,7 +79,7 @@ function source(id: number): { age: number; raw: PolishRawTech; effects: EffectR
         command(1, 239, 0, -1, 68),
       ]),
       effects: [
-        { kind: 'res', res: 237, op: 'set', v: 0.1 },
+        { kind: 'res', res: 237, op: 'dep-set', depRes: 36, resMode: 0, v: 0.1 },
         { kind: 'res', res: 238, op: 'set', v: 0 },
         { kind: 'res', res: 239, op: 'set', v: 68 },
       ],

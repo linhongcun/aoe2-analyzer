@@ -241,6 +241,9 @@
     min-width: var(--bcr-min-w, 746px);
   }
 }
+.bcr-c-food {
+  width: 86px;
+}
 .bcr-c-hp {
   width: 76px;
 }
@@ -716,4 +719,10 @@
   .ucr-civ-tags {
     padding-left: 0;
   }
+}
+
+.bcr-food-evidence {
+  margin: 0 0 var(--space-3);
+  color: var(--text-secondary);
+  line-height: 1.55;
 }

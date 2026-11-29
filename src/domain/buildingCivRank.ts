@@ -30,6 +30,7 @@ import {
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
 import { finiteOr, fmtTrim, RANK_EPS } from './civRankShared';
 import { civStatus } from './civStatus';
+import { evaluateFarmFood, type FarmFoodEvaluation, type FarmFoodStatus } from './foodAmountFacts';
 import { calculateConstruction, constructionTechs, DEFAULT_CONSTRUCTION } from './construction';
 import { DAT } from './datEffects';
 import { getProjectileGuidanceScope, projectileGuidanceLabel } from './duelUnmodeledEco';
@@ -84,6 +85,10 @@ export interface BuildingCivRankRow {
   civ: string;
   civZh: string;
   earlyUnlock: boolean;
+  food: number | null;
+  foodStatus: FarmFoodStatus | null;
+  foodReason: string | null;
+  foodFact: FarmFoodEvaluation | null;
   hp: number;
   atk: number | null;
   rof: number | null;
@@ -322,6 +327,7 @@ export function buildBuildingCivRank(
     const baseProj = arrowEntry ? arrowEntry.baseProjectiles : null;
     const maxProj = arrowEntry ? arrowEntry.maxProjectiles : null;
     const garrisonTechIds = arrowEntry ? [...arrowEntry.garrisonTechIds] : [];
+    const foodFact = b.id === 50 ? evaluateFarmFood(ctx, civ, age) : null;
 
     for (const item of costTechs) {
       if (
@@ -347,6 +353,10 @@ export function buildBuildingCivRank(
         civ,
         civZh,
         earlyUnlock: buildingAge(b, civ, ctx.trees) < standardAge,
+        food: foodFact?.value ?? null,
+        foodStatus: foodFact?.status ?? null,
+        foodReason: foodFact?.pendingReason ?? null,
+        foodFact,
         hp: finiteOr(S.hp),
         atk: category === 'A' || category === 'B' ? finiteOr(S.atk) : null,
         rof: category === 'B' && Number.isFinite(S.rof) && S.rof > 0 ? S.rof : null,
