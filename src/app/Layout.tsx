@@ -229,8 +229,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const civMatch = matchPath({ path: civDetailPath, end: true }, pathname);
   const footerCiv = civMatch ? catalogCivByRouteEn(civs, civMatch.params.en ?? '') : undefined;
   const siegePage = pathname === '/siege' || pathname === '/siege/';
-  // issue 775：评分免责只出现在真正展示 1–10 评分的页面。文明详情不再展示评分，只保留文明对比。
-  const showsRatings = pathname === '/compare';
   const { preference, select } = useTheme();
   const nav = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
@@ -474,13 +472,6 @@ export function Layout({ children }: { children: ReactNode }) {
             )}{' '}
             {FEEDBACK_NOTE} <SiteVersionInfo />
           </p>
-          {showsRatings && (
-            <p className="note">
-              陆战 <span className="num nw">7</span> 维与海战 <span className="num nw">6</span> 维能力评估均由 DE{' '}
-              <span className="num nw">{DATA_SOURCES.patch.build}</span> 游戏数据按所选战场、时代与黄金供给自动派生（
-              <span className="num nw">0–10</span> 模型指数，不是胜率或精确战力）；团战位置适配仍为维护者主观参考；数据随补丁更新。
-            </p>
-          )}
           <details className="footer-sources">
             <summary>资料来源与使用声明</summary>
             <SourceUsageStatement />

@@ -16,11 +16,10 @@ const britons = civs.find((civ) => civ.en === 'Britons')!;
 const franksScores = evalData.civs.Franks!.scores;
 const britonsScores = evalData.civs.Britons!.scores;
 
-const PAGE_LEDE =
-  '选定两个文明，先对照文明资料与参考开局，再查看基于游戏数据派生的陆战 7 维客观能力评估与证据明细；底部另附主观团战位置参考。各项指数均不代表胜率或精确战力。';
+const PAGE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估及主观团战参考。';
 const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
-const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估；不代表胜率。';
+const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估。';
 
 test('#889 / Issue 1563 对比页可见陆战 7 轴雷达、客观分值、资料对照、完整口径与底部主观站位区隔', async ({ page }) => {
   await page.goto('./#/compare');

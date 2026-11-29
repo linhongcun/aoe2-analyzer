@@ -95,6 +95,7 @@
   margin: 0 0 8px;
 }
 
+#compare .lhead .num,
 .compare-basis .num,
 .compare-score.num,
 #compare-facts .num,
@@ -468,6 +469,76 @@
   box-shadow: inset 3px 0 0 var(--color-link);
 }
 
+#cpos .posbox-compare .prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: var(--space-3) 0 0;
+}
+
+#cpos .posbox-compare .plab {
+  width: 96px;
+  flex: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+
+#cpos .posbox-compare .pbars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#cpos .posbox-compare .posbox-compare-bar {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) 3.2em;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#cpos .posbox-compare .posbox-compare-civ {
+  color: var(--color-text);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#cpos .posbox-compare .posbox-compare-track {
+  box-sizing: border-box;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+#cpos .posbox-compare .posbox-compare-fill {
+  height: 100%;
+  opacity: 1;
+  border-radius: var(--radius-pill);
+}
+
+#cpos .posbox-compare .posbox-compare-fill.is-a {
+  background: var(--c-gold);
+}
+
+#cpos .posbox-compare .posbox-compare-fill.is-b {
+  background: var(--c-blue);
+}
+
+#cpos .posbox-compare .posbox-compare-val {
+  color: var(--color-text);
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
 @media (min-width: 900px) {
   #compare .compare-field-b .cp-panel {
     left: auto;
@@ -502,6 +573,10 @@
 }
 
 @media (max-width: 680px) {
+  #compare .lhead {
+    margin-bottom: var(--space-3);
+  }
+
   .compare-facts {
     padding: var(--space-3);
   }
@@ -509,44 +584,121 @@
   .compare-toolbar {
     flex-direction: column;
     align-items: stretch;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
   }
 
   .compare-pickers {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
   }
 
   .compare-field {
-    min-height: 104px;
-    padding: var(--space-3);
+    box-sizing: border-box;
+    min-height: 0;
+    gap: 6px;
+    padding: 6px 5px;
+  }
+
+  #compare .compare-field .civ-art-mask {
+    width: 66%;
+  }
+
+  .compare-field-type,
+  .compare-swap-label {
+    display: none;
   }
 
   .compare-swap {
-    width: 100%;
-    align-self: stretch;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    align-self: center;
+    border-radius: var(--radius-pill);
   }
 
   #compare .civpick {
-    max-width: min(100%, 248px);
+    max-width: 100%;
   }
 
   #compare .cp-trigger {
-    padding: 6px 10px;
-    gap: 6px;
+    min-height: 44px;
+    padding: 4px 5px;
+    gap: 3px;
+    font-size: 14px;
+  }
+
+  #compare .cp-trigger .ico {
+    width: 18px;
+    height: 18px;
+  }
+
+  #compare .cp-trigger .ic {
+    width: 13px;
+    height: 13px;
+  }
+
+  #compare .cp-name {
+    flex: 1 1 auto;
+    text-align: left;
   }
 
   #compare .cp-trigger small {
     display: none;
   }
 
-  .compare-share,
-  .compare-share .detail-copy {
+  #compare .compare-share {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px 12px;
     width: 100%;
   }
 
-  .compare-share .detail-copy-button {
+  #compare .compare-share .detail-copy {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  #compare .compare-share .detail-copy-button {
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  #compare .compare-share .detail-copy:has(.detail-copy-fallback) {
+    flex: 1 0 100%;
     width: 100%;
+  }
+
+  #compare .compare-share .detail-copy-fallback {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  #cpos .posbox-compare .prow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  #cpos .posbox-compare .plab {
+    width: auto;
+  }
+
+  #cpos .posbox-compare .posbox-compare-bar {
+    grid-template-columns: 5.4em minmax(0, 1fr) 3.1em;
+    gap: 8px;
   }
 }
 
