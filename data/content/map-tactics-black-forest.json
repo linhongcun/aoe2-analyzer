@@ -1,0 +1,688 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "DE Update 188329",
+  "maps": {
+    "black-forest": {
+      "mapId": "black-forest",
+      "title": "黑森林战术",
+      "subtitle": "黑森林第二批隘口、经济与绕后破局。",
+      "dataVersion": "DE Update 188329",
+      "checkedAt": "2026-11-29",
+      "tactics": [
+        {
+          "id": "bf-early-choke-wall",
+          "tier": "framework",
+          "title": "黑暗 / 封建抢先封锁关键隘口",
+          "enTitle": "Early Chokepoint Walling",
+          "ages": [
+            "dark",
+            "feudal"
+          ],
+          "category": "control",
+          "summary": "侦察两侧林线，先用木墙或建筑封住通向基地的隘口。",
+          "mechanics": [
+            "木栅栏 3 木、150 HP，房屋 25 木、550 HP，石墙 5 石、1080 HP；黑森林狭长路口使早期墙体价值极高。",
+            "哥特与库曼没有石墙，只能依靠木墙、房屋或其他建筑封路，抗攻城能力明显更弱。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Byzantines",
+              "reason": "建筑生命成长让关键路口更耐拆。",
+              "boundBuildings": [
+                72,
+                70,
+                117
+              ]
+            },
+            {
+              "civ": "Spanish",
+              "reason": "建筑工速度 +30% 有助于抢先完成封锁。",
+              "boundBuildings": [
+                72,
+                70,
+                117
+              ]
+            },
+            {
+              "civ": "Sicilians",
+              "reason": "防御工事建造速度 +50%，且起始石料支持更早石墙。",
+              "boundBuildings": [
+                72,
+                70,
+                117
+              ]
+            },
+            {
+              "civ": "Incas",
+              "reason": "建筑石料折扣降低石墙和后续防御成本。",
+              "boundBuildings": [
+                72,
+                70,
+                117
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "长城特色科技增强墙体，适合长期守口。",
+              "boundBuildings": [
+                72,
+                70,
+                117
+              ]
+            },
+            {
+              "civ": "Goths",
+              "reason": "没有石墙，需用木墙、房屋或军事建筑封路并及时补兵防守。",
+              "boundBuildings": [
+                72,
+                70
+              ],
+              "missingNote": {
+                "note": "哥特没有石墙，不能把本条写成可升级石墙防线。",
+                "buildingIds": [
+                  117
+                ]
+              }
+            },
+            {
+              "civ": "Cumans",
+              "reason": "没有石墙，木墙生命团队加成只能部分弥补封口质量。",
+              "boundBuildings": [
+                72,
+                70
+              ],
+              "missingNote": {
+                "note": "库曼没有石墙，需以木墙、房屋或军事建筑封路。",
+                "buildingIds": [
+                  117
+                ]
+              }
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Huns",
+              "reason": "机动骑兵依赖开阔入口，被封口后难以早期骚扰。"
+            },
+            {
+              "civ": "Mongols",
+              "reason": "骑射与侦察机动性在封闭路口前收益下降。"
+            },
+            {
+              "civ": "Celts",
+              "reason": "步兵前压需要破口时间，容易被防守方集结。"
+            }
+          ],
+          "counters": [
+            "克制依赖黑暗/封建早期入侵的对手；被前出村民抢口、攻城武器强拆和后期切树绕路反制。",
+            "反制时优先侦察封口村民，必要时用自己的村民抢先占位或前出军事建筑。"
+          ],
+          "hiddenCosts": [
+            "抢墙需要村民走位和木材，过早贪墙会拖慢经济；缺口或虚假封口常在关键时刻被惩罚。",
+            "木墙不是永久防线，进入城堡后必须继续监控攻城武器与切树尝试。"
+          ],
+          "tools": [
+            {
+              "label": "查看建筑建造与修复",
+              "to": "/construction"
+            },
+            {
+              "label": "计算攻城拆建筑",
+              "to": "/siege"
+            }
+          ],
+          "entities": {
+            "unitIds": [],
+            "buildingIds": [
+              70,
+              72,
+              117
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "木栅栏、房屋、石墙费用/生命及哥特/库曼缺石墙事实按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "黑森林抢先封锁关键隘口是该图基础控制权框架。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "bf-multi-tc-imp-boom",
+          "tier": "framework",
+          "title": "3TC–4TC 极限暴经济跳帝王",
+          "enTitle": "Three-to-Four-TC Boom into Fast Imperial",
+          "ages": [
+            "castle",
+            "imperial"
+          ],
+          "category": "boom",
+          "summary": "守住路口后增建城镇中心，持续补村民，为帝王投入做准备。",
+          "mechanics": [
+            "封闭路口后，3–4 座城镇中心能持续扩大村民数量，为帝王时代攻城、火药和多线推进积蓄资源。",
+            "本条不是裸奔流程；必须确认路口安全、圣物/中立资源与对手攻城节奏后再扩张。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "免建筑前置与农田免交付提高扩张弹性。",
+              "boundBuildings": [
+                109
+              ]
+            },
+            {
+              "civ": "Britons",
+              "reason": "城堡时代起城镇中心木费折扣适合多 TC 扩张。",
+              "boundBuildings": [
+                109
+              ]
+            },
+            {
+              "civ": "Persians",
+              "reason": "城镇中心生命与工作效率加成放大暴经济收益。",
+              "boundBuildings": [
+                109
+              ]
+            },
+            {
+              "civ": "Vikings",
+              "reason": "免费经济升级支持快速滚村民。",
+              "boundBuildings": [
+                109
+              ]
+            },
+            {
+              "civ": "Bengalis",
+              "reason": "到达新时代时城镇中心额外产生村民，契合连续扩张。",
+              "boundBuildings": [
+                109
+              ]
+            },
+            {
+              "civ": "Chinese",
+              "reason": "多村民开局与科技折扣支持长期经济投入。",
+              "boundBuildings": [
+                109
+              ]
+            },
+            {
+              "civ": "Teutons",
+              "reason": "农田效率与防御向文明特性适合稳住后暴经济。",
+              "boundBuildings": [
+                109
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Turks",
+              "reason": "若正面推进依赖后期火药，对手先暴经济可获得更大兵种规模。"
+            },
+            {
+              "civ": "Goths",
+              "reason": "缺石墙导致其更难复制同等安全暴经济。"
+            }
+          ],
+          "counters": [
+            "克制无法突破隘口、只能正面等待的慢速对手；被前出偷营、切树开道、早期城堡/攻城压制反制。",
+            "反制时不要盲目对暴经济，优先寻找第二条通路或迫使对方防守投资。"
+          ],
+          "hiddenCosts": [
+            "多 TC 需要大量食物与木材，若被破口，未完成的军事转型会被迅速放大。",
+            "村民数量不等于胜率，必须预留帝王升级、攻城武器和关键兵种科技资源。"
+          ],
+          "tools": [
+            {
+              "label": "查看速城经济参考",
+              "to": "/builds?bo=fast-castle-boom"
+            },
+            {
+              "label": "计算生产节奏",
+              "to": "/production"
+            },
+            {
+              "label": "计算经济回本",
+              "to": "/eco-payoff"
+            }
+          ],
+          "entities": {
+            "unitIds": [],
+            "buildingIds": [
+              109
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "城镇中心费用/生命与相关文明经济加成按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "黑森林守口后多 TC 暴经济跳帝王为常见主线，但依赖封锁质量。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "bf-imp-siege-gunpowder-push",
+          "tier": "framework",
+          "title": "帝王重型投石车 / 火药攻城推线",
+          "enTitle": "Imperial Heavy Siege and Gunpowder Push",
+          "ages": [
+            "imperial"
+          ],
+          "category": "pressure",
+          "summary": "投石车与火药部队从已有通路推进，按文明科技树分工。",
+          "mechanics": [
+            "重型投石车负责清群兵与拆建筑，火枪手和手推炮提供远程火力与攻城推进；不同文明科技树差异极大。",
+            "高丽没有中型或重型投石车，不能把投石车绑给高丽；土耳其等文明也缺少重型投石车，需要改用火药推进。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Celts",
+              "reason": "攻城武器攻击速度加成和完整投石车线适合正面推线。",
+              "boundUnits": [
+                588
+              ]
+            },
+            {
+              "civ": "Ethiopians",
+              "reason": "攻城体系和投石车线完整，能承担主要清场任务。",
+              "boundUnits": [
+                588
+              ]
+            },
+            {
+              "civ": "Saracens",
+              "reason": "重型投石车可用，能与强力骆驼/远程体系配合。",
+              "boundUnits": [
+                588
+              ]
+            },
+            {
+              "civ": "Turks",
+              "reason": "无重型投石车，应以手推炮和火枪手等火药部队推进。",
+              "boundUnits": [
+                5,
+                36
+              ],
+              "missingNote": {
+                "note": "土耳其没有重型投石车，本条对其应理解为火药攻城推线。",
+                "unitIds": [
+                  588
+                ]
+              }
+            },
+            {
+              "civ": "Spanish",
+              "reason": "征服者与火药攻击速度优势明显，手推炮推进强。",
+              "boundUnits": [
+                5,
+                36
+              ],
+              "missingNote": {
+                "note": "西班牙没有重型投石车，应以火药部队承担推进。",
+                "unitIds": [
+                  588
+                ]
+              }
+            },
+            {
+              "civ": "Koreans",
+              "reason": "没有中型或重型投石车；应以手推炮、火枪手和特色火箭车体系推进。",
+              "boundUnits": [
+                5,
+                36
+              ],
+              "missingNote": {
+                "note": "高丽没有中型或重型投石车，不得把投石车绑给高丽。",
+                "unitIds": [
+                  550,
+                  588
+                ]
+              }
+            },
+            {
+              "civ": "Bohemians",
+              "reason": "火药体系核心文明，手推炮与火枪手推进能力强。",
+              "boundUnits": [
+                5,
+                36
+              ],
+              "missingNote": {
+                "note": "波希米亚没有重型投石车，应以火药单位推进。",
+                "unitIds": [
+                  588
+                ]
+              }
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Britons",
+              "reason": "长弓阵地若被投石车和手推炮压住射程优势，正面防守会变难。"
+            },
+            {
+              "civ": "Goths",
+              "reason": "步兵海惧怕重型投石车范围伤害。"
+            }
+          ],
+          "counters": [
+            "克制密集守口和单一兵种防线；被切树绕后、骑兵突袭、僧侣转化或反重型攻城反制。",
+            "反制时优先破坏攻城武器保护兵，必要时放弃单一路口改打侧翼。"
+          ],
+          "hiddenCosts": [
+            "帝王攻城推线资源投入极高，阵型被切开后投石车和手推炮都很难逃生。",
+            "火药单位需要化学与城堡/靶场等前置投入，不能只按最终兵种费用估算。"
+          ],
+          "tools": [
+            {
+              "label": "打开攻城拆建筑",
+              "to": "/siege"
+            },
+            {
+              "label": "打开单位 PK",
+              "to": "/duel"
+            },
+            {
+              "label": "计算生产节奏",
+              "to": "/production"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              5,
+              36,
+              550,
+              588
+            ],
+            "buildingIds": [],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "重型投石车、火枪手、手推炮拥有关系及高丽/土耳其边界按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "experience",
+              "label": "黑森林帝王攻城与火药推进依赖正面通路和阵型保护。",
+              "checkedAt": "2026-11-29"
+            }
+          ]
+        },
+        {
+          "id": "bf-sneak-villager-contest",
+          "tier": "trick",
+          "title": "黑暗前出抢位与潜入后方偷落军营",
+          "enTitle": "Dark-Age Forward Villager and Sneaky Barracks",
+          "ages": [
+            "dark",
+            "feudal"
+          ],
+          "category": "asymmetric",
+          "summary": "前出村民争路口或潜入林后，尝试在对手视野外建军营。",
+          "mechanics": [
+            "黑森林入口价值极高，前出村民可以抢先占位、干扰封口，甚至潜入后方偷落军事建筑。",
+            "该打法依赖本局停战/房规与对手侦察习惯；规则禁止早期攻击时不应执行。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Huns",
+              "reason": "免房屋减少人口压力，前出村民可更专注于军事建筑和墙体。",
+              "boundUnits": [
+                83
+              ],
+              "boundBuildings": [
+                12,
+                72
+              ]
+            },
+            {
+              "civ": "Celts",
+              "reason": "步兵移动速度加成提高偷落军营后的压制价值。",
+              "boundUnits": [
+                83
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Japanese",
+              "reason": "步兵攻击速度优势让早期军营单位更具威胁。",
+              "boundUnits": [
+                83
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Goths",
+              "reason": "步兵成本优势适合军营落地后的持续压制。",
+              "boundUnits": [
+                83
+              ],
+              "boundBuildings": [
+                12
+              ]
+            },
+            {
+              "civ": "Spanish",
+              "reason": "建筑工速度 +30% 有助于更快完成前出建筑。",
+              "boundUnits": [
+                83
+              ],
+              "boundBuildings": [
+                12
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Khmer",
+              "reason": "若全力暴经济且忽视前线侦察，容易被偷落建筑打乱。"
+            },
+            {
+              "civ": "Vikings",
+              "reason": "免费经济升级路线若只守家里，后方林地可能被渗透。"
+            },
+            {
+              "civ": "Britons",
+              "reason": "多 TC 经济扩张前若未控入口，容易被前出军事建筑牵制。"
+            }
+          ],
+          "counters": [
+            "依附于抢先封锁关键隘口：通过争抢入口控制权反过来破坏对手封锁。",
+            "针对多 TC 暴经济路线；若对手有停战保护、巡逻侦察或提前塔防，收益会大幅下降。"
+          ],
+          "hiddenCosts": [
+            "前出村民损失会直接削弱经济，偷落建筑被发现后也常血本无归。",
+            "该打法依赖信息不对称，重复对局或高纪律侦察下效果明显下降。"
+          ],
+          "tools": [
+            {
+              "label": "查看封建民兵流程参考",
+              "to": "/builds?bo=feudal-drush-18"
+            },
+            {
+              "label": "查看建筑建造与修复",
+              "to": "/construction"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              83
+            ],
+            "buildingIds": [
+              12,
+              72
+            ],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "村民、兵营、木栅栏基础数据按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "hypothesis",
+              "label": "偷落军营成功率取决于林线形状、房规和对手侦察纪律，本站未实测固定胜率。",
+              "checkedAt": "2026-11-29"
+            }
+          ],
+          "attachesToFrameworks": [
+            "bf-early-choke-wall"
+          ],
+          "countersFrameworks": [
+            "bf-multi-tc-imp-boom"
+          ]
+        },
+        {
+          "id": "bf-imp-tree-cut",
+          "tier": "trick",
+          "title": "帝王切树开道绕后破局",
+          "enTitle": "Imperial Tree-Cutting Flank",
+          "ages": [
+            "imperial"
+          ],
+          "category": "asymmetric",
+          "summary": "在林线薄处打开第二条通路，绕过已封锁的正面隘口。",
+          "mechanics": [
+            "中型/重型投石车与高棉重弩战象可通过攻击树木打开通道；攻城战象没有切树任务。",
+            "切树开道能绕过已封锁的正面，但耗时取决于林线厚度、切入位置与操作，本站未实测统一耗时。"
+          ],
+          "applicableCivs": [
+            {
+              "civ": "Celts",
+              "reason": "中型/重型投石车线完整，攻城攻速优势有助于开路和后续推进。",
+              "boundUnits": [
+                550,
+                588
+              ]
+            },
+            {
+              "civ": "Ethiopians",
+              "reason": "投石车线完整，可承担开路与正面压制双重任务。",
+              "boundUnits": [
+                550,
+                588
+              ]
+            },
+            {
+              "civ": "Khmer",
+              "reason": "重弩战象及精锐型可切树，且高棉本身有完整投石车线。",
+              "boundUnits": [
+                550,
+                1120,
+                1122
+              ]
+            },
+            {
+              "civ": "Saracens",
+              "reason": "投石车线完整，可结合强势骆驼/远程体系利用新通路。",
+              "boundUnits": [
+                550,
+                588
+              ]
+            },
+            {
+              "civ": "Slavs",
+              "reason": "投石车线完整，步兵/攻城组合适合通路打开后的推进。",
+              "boundUnits": [
+                550,
+                588
+              ]
+            }
+          ],
+          "targetCivs": [
+            {
+              "civ": "Goths",
+              "reason": "缺石墙且常依赖正面路口防守，侧翼通路会迫使其分兵。"
+            },
+            {
+              "civ": "Britons",
+              "reason": "长弓守正面时若被绕后，阵型优势会明显下降。"
+            },
+            {
+              "civ": "Teutons",
+              "reason": "慢速重甲防线面对第二通路更难快速转移。"
+            }
+          ],
+          "counters": [
+            "依附于帝王重型投石车/火药攻城推线：开路不是终点，必须让后续兵种能利用新通路。",
+            "针对抢先封锁隘口和多 TC 暴经济；若对手已有第二层墙体或机动预备队，绕后收益会下降。"
+          ],
+          "hiddenCosts": [
+            "切树会暴露攻城武器位置，且新通路宽度、角度不一定适合大部队展开。",
+            "未实测固定耗时；不要把切树当成必然破局手段，需同步准备正面牵制。"
+          ],
+          "tools": [
+            {
+              "label": "打开单位 PK",
+              "to": "/duel"
+            },
+            {
+              "label": "计算生产节奏",
+              "to": "/production"
+            }
+          ],
+          "entities": {
+            "unitIds": [
+              550,
+              588,
+              1120,
+              1122,
+              1746
+            ],
+            "buildingIds": [],
+            "techIds": []
+          },
+          "sources": [
+            {
+              "kind": "mechanic",
+              "label": "中型/重型投石车、高棉重弩战象切树与攻城战象不可切树按 DE 188329 固定数据核验。",
+              "dataVersion": "DE 188329",
+              "checkedAt": "2026-11-29"
+            },
+            {
+              "kind": "hypothesis",
+              "label": "切树耗时受树林厚度与操作影响，本站未实测统一耗时。",
+              "checkedAt": "2026-11-29"
+            }
+          ],
+          "attachesToFrameworks": [
+            "bf-imp-siege-gunpowder-push"
+          ],
+          "countersFrameworks": [
+            "bf-early-choke-wall",
+            "bf-multi-tc-imp-boom"
+          ],
+          "callout": {
+            "tone": "info",
+            "title": "哪些单位能切树",
+            "bullets": [
+              "中型与重型投石车、高棉重弩战象及其精锐型具备切树任务。攻城战象没有这项任务。",
+              "高丽无中型或重型投石车。开林耗时受树林厚度与操作影响，本站未实测统一耗时。"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

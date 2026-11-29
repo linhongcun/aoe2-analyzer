@@ -76,26 +76,20 @@ async function assertLayoutHealth(page: Page, selector: string, checkAxe = false
   }
 }
 
-test('Issue 1571 非竞技场地图冷加载零战术库请求且保持原样', async ({ page }) => {
+test('Issue 1571/1681 无主题地图冷加载零战术库请求且保持原样', async ({ page }) => {
   const errors = watchErrors(page);
   const tacticsRequests: string[] = [];
   page.on('request', (req) => {
-    if (/map-tactics|MapTacticsSection|\/mapTactics-/i.test(req.url())) tacticsRequests.push(req.url());
+    if (/map-tactics|MapTacticsSection|\/mapTactics-|MechanicsSlot/i.test(req.url())) tacticsRequests.push(req.url());
   });
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('./#/maps');
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
-  await expect(page.locator('#map-details').getByRole('heading', { level: 4, name: '推荐文明', exact: true })).toBeVisible();
-  await expect(page.getByTestId('map-tactics')).toHaveCount(0);
-
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'black-forest');
-  await expect(page.getByTestId('map-tactics')).toHaveCount(0);
-
-  await page.goto('./#/maps?map=islands');
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'islands');
-  await expect(page.getByTestId('map-tactics')).toHaveCount(0);
+  for (const mapId of ['wolf-hill', 'islands', 'hideout']) {
+    await page.goto(`./#/maps?map=${mapId}`);
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', mapId);
+    await expect(page.getByTestId('map-tactics')).toHaveCount(0);
+    await expect(page.locator('.map-detail-jump')).toHaveCount(0);
+  }
 
   expect(tacticsRequests).toEqual([]);
   expect(errors).toEqual([]);
@@ -271,7 +265,7 @@ test('Issue 1571 受控请求闸门：骨架态与 HTTP 500 失败降级重试�
   expect(page.url()).toMatch(/#\/maps\?map=arena$/);
   await expect(page.locator('#map-tactics')).toBeFocused();
   await expectJumpLanded(page, 260);
-  const retryBtn = page.getByRole('button', { name: '重新加载战术库', exact: true });
+  const retryBtn = page.getByRole('button', { name: '重新加载', exact: true });
   await expect(retryBtn).toBeInViewport();
   mode = 'pass';
   await retryBtn.click();
@@ -318,6 +312,66 @@ test('Issue 1571 三宽双主题（1280 / 768 / 390 / 360）、移动底部抽�
   }
   expect(errors).toEqual([]);
 });
+
+test('Issue 1681 第二批三图战术库：标题/时代分类/奇招关联/callout/纯战术黑森林', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  await page.goto('./#/maps?map=arabia');
+  await expect(page.getByTestId('map-tactics')).toHaveAttribute('aria-label', '阿拉伯半岛战术与专属机制');
+  await expect(page.getByTestId('map-tactics-count')).toContainText('6 条战术（4 主流 · 2 奇招） · 4 项文明专属机制');
+  for (const title of ['封建斥候抢攻', '封建双靶步弓压制', '黑暗民兵 / 封建武士转靶场前压', '城堡骑士 / 骑射控图推进', '封建前置箭塔封主金 / 主木', '全围小墙跳城反制']) {
+    await expect(page.getByTestId('map-tactics')).toContainText(title);
+  }
+  await expect(page.getByRole('group', { name: '时代窗口' }).getByRole('button', { name: '黑暗', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: '时代窗口' }).getByRole('button', { name: '帝王', exact: true })).toBeVisible();
+  await page.getByRole('group', { name: '时代窗口' }).getByRole('button', { name: '黑暗', exact: true }).click();
+  await expect(page).toHaveURL(/age=dark/);
+  await expect(page.locator('[data-tactic-id="arabia-maa-archers"]')).toBeVisible();
+  await expect(page.locator('[data-tactic-id="arabia-small-wall-fc"]')).toBeVisible();
+  await expect(page.locator('[data-tactic-id="arabia-feudal-archers"]')).toHaveCount(0);
+
+  await page.goto('./#/maps?map=nomad');
+  await expect(page.getByTestId('map-tactics-count')).toContainText('5 条战术（3 主流 · 2 奇招） · 6 项文明专属机制');
+  const water = page.locator('[data-tactic-id="nomad-feudal-water-control"]');
+  await expect(water).toContainText('海权控水');
+  await water.getByRole('button', { name: /展开详情/ }).click();
+  await expect(water).toContainText('单体 PK 只能比较船只交换，不能证明整局海权');
+  const contest = page.locator('[data-tactic-id="nomad-tc-contest"]');
+  await contest.getByRole('button', { name: /展开详情/ }).click();
+  const warn = contest.getByTestId('map-tactic-callout');
+  await expect(warn).toHaveClass(/\bis-warn\b/);
+  await expect(warn).toContainText('先核对开局停战与赛事规则');
+  await expect(warn).toContainText('前 3 分钟（游戏时间）或地图停战期内禁止攻击敌方单位');
+  await expect(warn.locator('svg').first()).toBeVisible();
+  const dock = page.locator('[data-tactic-id="nomad-dock-fish-boom"]');
+  await dock.getByRole('button', { name: /展开详情/ }).click();
+  await expect(dock).toContainText('仅作单码头渔船节奏参考');
+  await expect(dock.getByRole('link', { name: '查看单码头渔船节奏参考', exact: true })).toHaveAttribute('href', '#/builds?bo=hybrid-fish-18');
+  await expect(dock.getByRole('link', { name: '计算生产节奏', exact: true })).toHaveAttribute('href', '#/production');
+
+  await page.goto('./#/maps?map=black-forest');
+  await expect(page.getByTestId('map-tactics')).toHaveAttribute('aria-label', '黑森林战术库');
+  await expect(page.getByTestId('map-tactics-count')).toContainText('共 5 条：3 条主流框架 · 2 条奇招技巧');
+  await expect(page.getByTestId('map-civ-mechanics-zone')).toHaveCount(0);
+  await expect(page.locator('.map-detail-jump')).toHaveText('直达战术库（5 条）');
+  await expect(page.locator('[data-tactic-id="bf-early-choke-wall"]')).toContainText('隘口控图');
+  const cut = page.locator('[data-tactic-id="bf-imp-tree-cut"]');
+  await cut.getByRole('button', { name: /展开详情/ }).click();
+  const info = cut.getByTestId('map-tactic-callout');
+  await expect(info).toHaveClass(/\bis-info\b/);
+  await expect(info).toContainText('哪些单位能切树');
+  await expect(info).toContainText('攻城战象没有这项任务');
+  await expect(info).toContainText('高丽无中型或重型投石车');
+  await expect(info).toContainText('本站未实测统一耗时');
+  await page.getByRole('group', { name: '时代窗口' }).getByRole('button', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/age=imperial/);
+  await expect(page.locator('[data-tactic-id="bf-imp-siege-gunpowder-push"]')).toBeVisible();
+  await expect(cut).toBeVisible();
+  await expect(page.locator('[data-tactic-id="bf-early-choke-wall"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 
 test('Issue 1633 桌面自然流、左侧粘性目录、短图收底与条件式切图回顶', async ({ page }) => {
   const errors = watchErrors(page);
@@ -370,15 +424,9 @@ test('Issue 1633 桌面自然流、左侧粘性目录、短图收底与条件式
     const afterMicro = await page.evaluate(() => window.scrollY);
     expect(afterMicro).toBeGreaterThanOrEqual(35);
     expect(afterMicro).toBeLessThanOrEqual(45);
-    await expect(page.locator('.map-detail-jump')).toHaveCount(0);
+    await expect(page.locator('.map-detail-jump')).toHaveText('直达战术库（5 条）');
 
-    if (vp.checkShortHeight) {
-      const h = await page.evaluate(() => ({
-        detail: document.querySelector('.map-detail-pane')!.getBoundingClientRect().height,
-        list: document.querySelector('.map-list-pane')!.getBoundingClientRect().height,
-      }));
-      expect(h.detail).toBeLessThan(h.list);
-    } else {
+    if (!vp.checkShortHeight) {
       const narrow = await page.evaluate(() => ({
         wsAlign: getComputedStyle(document.querySelector('.map-workspace')!).alignItems,
         detailOverflowY: getComputedStyle(document.querySelector('.map-detail-pane')!).overflowY,

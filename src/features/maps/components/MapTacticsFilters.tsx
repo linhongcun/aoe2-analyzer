@@ -400,7 +400,7 @@ export function MapTacticsFilters({
               </div>
             </div>
 
-            <div className="mt-field">
+            <div className="mt-field mt-field-ages">
               <span className="mt-field-label">时代窗口</span>
               <div className="mt-seg mt-seg-ages" role="group" aria-label="时代窗口">
                 {(['all', ...MAP_TACTIC_AGES] as MapTacticAgeFilter[]).map((age) => (

@@ -17,7 +17,7 @@ import civEvaluationNavalA4 from '../../data/game/civ_evaluation_naval_a4.json';
 import civEvaluationNavalA3 from '../../data/game/civ_evaluation_naval_a3.json';
 import civEvaluationNavalA2 from '../../data/game/civ_evaluation_naval_a2.json';
 import validateCivEvaluationNaval from '../../src/content/schema/compiled/civ-evaluation-naval.mjs';
-import mapTactics from '../../data/content/map-tactics.json';
+import mapTactics from '../../data/content/map-tactics-arena.json';
 import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
 import scriptedUnmodeled from '../../data/game/scripted_unmodeled_mechanisms.json';
 import validateScriptedUnmodeled from '../../src/content/schema/compiled/scripted-unmodeled-mechanisms.mjs';
@@ -46,7 +46,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics-arena.json'],['map-tactics','data/content/map-tactics-arabia.json'],['map-tactics','data/content/map-tactics-nomad.json'],['map-tactics','data/content/map-tactics-black-forest.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');

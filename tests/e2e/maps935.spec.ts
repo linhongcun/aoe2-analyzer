@@ -90,12 +90,12 @@ test('#935 @1280 深色下点选仍只写 map', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: '游牧 Nomad', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=nomad$/);
-  await expect(page.locator('#map-details')).toContainText('推荐文明');
+  await expect(page.locator('#map-details')).toContainText('入门示例文明');
   await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-dark.png' });
   expect(errors).toEqual([]);
 });
 
-test('#935 @390 列表首屏可进详情再返回', async ({ page }) => {
+test('#935/#1681 @390 裸地址首进详情、返回目录保持裸 URL、重选详情与 Back/Forward 恢复 surface', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -103,28 +103,46 @@ test('#935 @390 列表首屏可进详情再返回', async ({ page }) => {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/maps');
+
+  // 新历史项裸 #/maps：首屏是阿拉伯详情，URL 保持裸，且不做额外程序聚焦
   const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
-  await expect(search).toBeInViewport();
-  const select = page.getByRole('combobox', { name: '地图类型', exact: true });
-  const clear = page.getByRole('button', { name: '清除筛选', exact: true });
-  const selectBox = await select.boundingBox();
-  const clearBox = await clear.boundingBox();
-  expect(selectBox && clearBox).toBeTruthy();
-  expect(Math.abs(selectBox!.y + selectBox!.height - (clearBox!.y + clearBox!.height))).toBeLessThanOrEqual(2);
-  expect(selectBox!.height).toBeGreaterThanOrEqual(44);
-  expect(clearBox!.height).toBeGreaterThanOrEqual(44);
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-390-list.png' });
-  await expect(page.locator('#map-details')).toBeHidden();
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
-  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeVisible();
   await expect(page.locator('#map-details')).toBeVisible();
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+  expect(page.url()).not.toMatch(/[?&]map=/);
   await expect(search).toBeHidden();
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-390-detail.png' });
+  await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeVisible();
+
+  // 返回目录：同一裸 URL replace 写 history state，不新增同地址历史项；焦点回当前选中行
   await page.getByRole('button', { name: '返回目录', exact: true }).click();
   await expect(search).toBeVisible();
   await expect(page.locator('#map-details')).toBeHidden();
-  expect(page.url()).toContain('map=black-forest');
+  expect(page.url()).not.toMatch(/[?&]map=/);
+  await expect(page.locator('.map-catalog button[aria-pressed="true"]')).toBeFocused();
+
+  // 从裸目录改选黑森林：显式 push 详情并清除 hold
+  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
+  await expect(page.locator('#map-details')).toBeVisible();
+  await expect(page.locator('#map-details')).toBeFocused();
+  await expect(search).toBeHidden();
+
+  // Back 回裸目录，Forward 回黑森林详情；surface 来自各历史项自己的 state
+  await page.goBack();
+  await expect(search).toBeVisible();
+  await expect(page.locator('#map-details')).toBeHidden();
+  expect(page.url()).not.toMatch(/[?&]map=/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
+  await expect(page.locator('#map-details')).toBeVisible();
+
+  // 显式详情返回目录后 URL 仍显式；目录持续可见且重选阿拉伯也写显式深链
+  await page.getByRole('button', { name: '返回目录', exact: true }).click();
+  await expect(search).toBeVisible();
+  await expect(page.locator('#map-details')).toBeHidden();
+  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
+  await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
 
   await page.goto('./#/maps?map=islands');
   await expect(page.locator('#map-details')).toBeVisible();

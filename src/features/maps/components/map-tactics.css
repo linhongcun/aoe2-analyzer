@@ -244,8 +244,26 @@
   background: var(--color-surface);
 }
 
+.mt-field-ages {
+  grid-column: 1 / -1;
+}
+
 .mt-seg-ages {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.mt-seg-ages .mt-seg-btn {
+  flex: 1 0 62px;
+  min-width: 62px;
+}
+
+.mt-seg-ages .mt-seg-btn:first-child {
+  flex-basis: 78px;
+  min-width: 78px;
 }
 
 .mt-seg-btn {
@@ -664,10 +682,6 @@
 }
 
 @media (max-width: 520px) {
-  .mt-seg-ages {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .mt-seg-btn {
     padding: 6px 4px;
     font-size: var(--fs-xs);

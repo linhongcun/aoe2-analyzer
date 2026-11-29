@@ -6,7 +6,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mapCatalog from '../../data/game/mapCatalog.json';
 import treesRaw from '../../data/game/trees.json';
-import mapTacticsRaw from '../../data/content/map-tactics.json';
+import arenaTacticsRaw from '../../data/content/map-tactics-arena.json';
+import arabiaTacticsRaw from '../../data/content/map-tactics-arabia.json';
+import nomadTacticsRaw from '../../data/content/map-tactics-nomad.json';
+import blackForestTacticsRaw from '../../data/content/map-tactics-black-forest.json';
 // @ts-expect-error scripts/*.mjs has no declaration
 import { planChanges } from '../../scripts/ci-scope.mjs';
 import { validateDocument } from '../../scripts/content-schema.mjs';
@@ -48,7 +51,18 @@ import type { Trees } from '../../src/domain/types';
 import Maps from '../../src/features/maps/Maps';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 
-const catalog = mapTacticsRaw as unknown as MapTacticsCatalog;
+const shardRaws = {
+  arena: arenaTacticsRaw,
+  arabia: arabiaTacticsRaw,
+  nomad: nomadTacticsRaw,
+  'black-forest': blackForestTacticsRaw,
+} as const;
+const shards = Object.fromEntries(Object.entries(shardRaws).map(([key, value]) => [key, value as unknown as MapTacticsCatalog])) as Record<string, MapTacticsCatalog>;
+const catalog = {
+  schemaVersion: 1,
+  dataVersion: 'DE Update 188329',
+  maps: Object.fromEntries(Object.entries(shards).map(([key, shard]) => [key, shard.maps[key]!])),
+} as MapTacticsCatalog;
 const trees = treesRaw as unknown as Trees;
 const arena = catalog.maps.arena!;
 const validMapIds = new Set(mapCatalog.maps.map((m) => m.id));
@@ -62,8 +76,14 @@ afterEach(() => {
 });
 
 describe('Issue 1571 Schema 与预编译校验器守卫', () => {
-  it('真实 data/content/map-tactics.json 同时通过 content-schema 与预编译校验器', () => {
-    expect(validateDocument('data/content/map-tactics.json', catalog).valid).toBe(true);
+  it('四份真实按图分片同时通过 content-schema 与预编译校验器，且每片恰好一张同名地图', () => {
+    for (const [mapId, shard] of Object.entries(shards)) {
+      const file = `data/content/map-tactics-${mapId}.json`;
+      expect(validateDocument(file, shard).valid).toBe(true);
+      expect(validateMapTactics(shard)).toBe(true);
+      expect(Object.keys(shard.maps)).toEqual([mapId]);
+      expect(shard.maps[mapId]?.mapId).toBe(mapId);
+    }
     expect(validateMapTactics(catalog)).toBe(true);
   });
 
@@ -396,52 +416,73 @@ describe('Issue 1571 筛选、空态诊断、跳链放宽、URL 编解码与懒�
     expect(res2.relaxedLabels).toEqual(['攻防视角']);
   });
 
-  it('loadMapTactics 缓存成功结果并在失败后清缓存允许重试', async () => {
+  it('loadMapTactics 按图独立缓存、失败重试只影响当前图，并拒绝错片/坏 JSON', async () => {
+    const goodArena = structuredClone(shards.arena);
+    const goodArabia = structuredClone(shards.arabia);
+    const wrongShard = structuredClone(shards.arena);
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({ ok: false, status: 500 })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ broken: true }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => catalog });
+      .mockResolvedValueOnce({ ok: true, json: async () => goodArena })
+      .mockResolvedValueOnce({ ok: true, json: async () => goodArabia })
+      .mockResolvedValueOnce({ ok: true, json: async () => wrongShard });
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(loadMapTactics()).rejects.toThrow(/读取失败/);
-    await expect(loadMapTactics()).rejects.toThrow(/校验失败/);
-    const ok1 = await loadMapTactics();
-    const ok2 = await loadMapTactics();
-    expect(ok1.maps.arena?.tactics).toHaveLength(7);
-    expect(ok2).toBe(ok1);
+    await expect(loadMapTactics('arena')).rejects.toThrow(/读取失败/);
+    await expect(loadMapTactics('arena')).rejects.toThrow(/校验失败/);
+    const arena1 = await loadMapTactics('arena');
+    const arena2 = await loadMapTactics('arena');
+    expect(arena2).toBe(arena1);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const arabia1 = await loadMapTactics('arabia');
+    expect(arabia1.maps.arabia?.tactics).toHaveLength(6);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    await expect(loadMapTactics('arabia', true)).rejects.toThrow(/不匹配/);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    resetMapTacticsCache('arena');
+    await expect(loadMapTactics('wolf-hill')).rejects.toThrow(/未知地图战术库分片/);
   });
 
-  it('Maps SSR 渲染竞技场与游牧按能力区分首屏直达按钮与三态落点，阿拉伯保持零战术与机制输出', () => {
+  it('Maps SSR 按能力渲染四图专题壳与 CTA，wolf-hill/islands 保持无专题负对照', () => {
     const arenaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arena'] }, createElement(Maps)));
     expect(arenaHtml).toContain('入门示例文明');
     expect(arenaHtml).toContain('竞技场战术与专属机制');
-    expect(arenaHtml).toContain('正在按需加载竞技场战术与专属机制数据');
-    expect(arenaHtml).toContain('class="map-detail-head"');
-    expect(arenaHtml).toContain('class="map-detail-jump"');
+    expect(arenaHtml).toContain('正在加载竞技场战术与专属机制…');
     expect(arenaHtml).toContain('直达战术与机制');
     expect(arenaHtml).toContain('7 条');
     expect(arenaHtml).toContain('3 项');
-    expect(arenaHtml).toContain('id="map-tactics"');
-    expect(arenaHtml).toContain('tabindex="-1"');
-
-    const nomadHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=nomad'] }, createElement(Maps)));
-    expect(nomadHtml).toContain('推荐文明');
-    expect(nomadHtml).not.toContain('入门示例文明');
-    expect(nomadHtml).toContain('class="map-detail-jump"');
-    expect(nomadHtml).toContain('直达文明机制');
-    expect(nomadHtml).toContain('1 项');
-    expect(nomadHtml).toContain('游牧文明专属机制');
-    expect(nomadHtml).toContain('正在按需加载游牧文明专属机制数据');
-    expect(nomadHtml).not.toContain('DE 188329 核验');
 
     const arabiaHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=arabia'] }, createElement(Maps)));
-    expect(arabiaHtml).toContain('推荐文明');
-    expect(arabiaHtml).not.toContain('入门示例文明');
-    expect(arabiaHtml).not.toContain('map-tactics');
-    expect(arabiaHtml).not.toContain('map-detail-jump');
-    expect(arabiaHtml).not.toContain('直达战术');
+    expect(arabiaHtml).toContain('入门示例文明');
+    expect(arabiaHtml).toContain('阿拉伯半岛战术与专属机制');
+    expect(arabiaHtml).toContain('正在加载阿拉伯半岛战术与专属机制…');
+    expect(arabiaHtml).toContain('直达战术与机制');
+    expect(arabiaHtml).toContain('6 条');
+    expect(arabiaHtml).toContain('4 项');
+
+    const nomadHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=nomad'] }, createElement(Maps)));
+    expect(nomadHtml).toContain('游牧战术与专属机制');
+    expect(nomadHtml).toContain('正在加载游牧战术与专属机制…');
+    expect(nomadHtml).toContain('直达战术与机制');
+    expect(nomadHtml).toContain('5 条');
+    expect(nomadHtml).toContain('6 项');
+
+    const bfHtml = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/maps?map=black-forest'] }, createElement(Maps)));
+    expect(bfHtml).toContain('黑森林战术库');
+    expect(bfHtml).toContain('正在加载黑森林战术库…');
+    expect(bfHtml).toContain('直达战术库');
+    expect(bfHtml).toContain('5 条');
+    expect(bfHtml).not.toContain('文明专属机制');
+
+    for (const mapId of ['wolf-hill', 'islands']) {
+      const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/maps?map=${mapId}`] }, createElement(Maps)));
+      expect(html).not.toContain('id="map-tactics"');
+      expect(html).not.toContain('map-detail-jump');
+      expect(html).not.toContain('直达战术');
+    }
   });
 
   it('Issue 1633 / 1649 静态战术与专属机制索引双向一致、防原型链污染并补登 PROFILES.maps', () => {
@@ -452,17 +493,21 @@ describe('Issue 1571 筛选、空态诊断、跳链放宽、URL 编解码与懒�
       expect(hasMapTactics(mapKey)).toBe(true);
     }
     expect(MAP_CIV_MECHANICS.arena?.map((item) => item.civEn)).toEqual([...ARENA_CASTLE_CIVS]);
-    expect(MAP_CIV_MECHANICS.nomad?.map((item) => item.civEn)).toEqual([NOMAD_REVEAL_CIV]);
+    expect(MAP_CIV_MECHANICS.arabia?.map((item) => item.civEn)).toEqual(['Khmer', 'Mongols', 'Chinese', 'Lithuanians']);
+    expect(MAP_CIV_MECHANICS.nomad?.map((item) => item.civEn)).toEqual([NOMAD_REVEAL_CIV, 'Persians', 'Malians', 'Spanish', 'Sicilians', 'Huns']);
     expect(getMapCivMechanicsCount('arena')).toBe(3);
-    expect(getMapCivMechanicsCount('nomad')).toBe(1);
+    expect(getMapCivMechanicsCount('arabia')).toBe(4);
+    expect(getMapCivMechanicsCount('nomad')).toBe(6);
     expect(hasMapCivMechanics('nomad')).toBe(true);
     expect(hasMapCivContent('nomad')).toBe(true);
-    expect(hasMapTactics('nomad')).toBe(false);
+    expect(hasMapTactics('nomad')).toBe(true);
+    expect(hasMapTactics('black-forest')).toBe(true);
+    expect(hasMapCivMechanics('black-forest')).toBe(false);
     expect(getCivMapMechanicLinks('Muisca')).toEqual([{ id: 'civ-tool-map-arena', to: '/maps?map=arena&civ=Muisca', label: '竞技场收支' }]);
     expect(getCivMapMechanicLinks('Vietnamese')).toEqual([{ id: 'civ-tool-map-nomad', to: '/maps?map=nomad&civ=Vietnamese', label: '游牧机制' }]);
     expect(getCivMapMechanicLinks('Franks')).toEqual([]);
 
-    for (const bad of ['arabia', 'toString', 'constructor', '__proto__']) {
+    for (const bad of ['wolf-hill', 'toString', 'constructor', '__proto__']) {
       expect(getMapTacticsCount(bad)).toBe(0);
       expect(hasMapTactics(bad)).toBe(false);
       expect(getMapCivMechanics(bad)).toEqual([]);
