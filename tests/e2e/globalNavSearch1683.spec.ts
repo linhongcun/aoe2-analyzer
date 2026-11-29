@@ -226,10 +226,12 @@ test('Issue 1683 AC07 compare hash 一次性定位且页内切换不重复跳滚
   await page.goto('./#/compare?a=Vikings&b=Koreans&theater=naval#compare-eval');
   await expect(page.locator('#compare-eval')).toBeVisible();
   await expect.poll(async () => page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(160);
-  const top = await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top);
-  await page.getByRole('button', { name: '陆战能力' }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const awayTop = await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top);
+  expect(awayTop).toBeGreaterThan(500);
+  await page.getByRole('button', { name: '陆战能力' }).evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#compare-eval-title')).toContainText('陆战 7 维');
-  expect(await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(top, 1);
+  expect(await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(awayTop, 1);
 });
 
 test('Issue 1683 390/360 双主题抽屉 Axe、零溢出与数字不换行', async ({ page }) => {
