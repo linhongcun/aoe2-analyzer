@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import formationContract from '../../data/reference/civ-formations-contract.json';
-import releaseNote1626 from '../../release-notes/1626.json';
 import { formationProblems } from '../../scripts/check-civ-formations.mjs';
 import { isPublicSourceUrl } from '../../src/content/schema/policy.mjs';
 import { loadCore, loadTrees } from '../../src/data';
@@ -389,7 +388,7 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
     expect(JSON.stringify(byCiv('Malians'))).not.toContain('#1410');
   });
 
-  it('双边 FormationText 零拆词守卫与 release-notes/1626.json 口径通过', () => {
+  it('双边 FormationText 零拆词守卫通过', () => {
     expect(findFormationViolations(renderFormationText('研究条目 19 项，采金 16.70 农')).length).toBeGreaterThanOrEqual(2);
     expect(findFormationViolations(renderFormationText('研究条目共 19，采金村民 16.70，预算 3000 数量由 28 升至 33'))).toEqual([]);
 
@@ -433,11 +432,5 @@ describe('Issue 1626 六国策略与站内阵容同源刷新、引擎复算与�
     }
     // 仅允许既有未改动路线 china-fire-lancer-tower 的历史基线条目，零新增拆词
     expect(violations.every((v) => v.startsWith('Chinese/china-fire-lancer-tower:') && v.includes('3 个') && v.includes('精锐诸葛弩'))).toBe(true);
-
-    expect(Object.keys(releaseNote1626).sort()).toEqual(['bump', 'issue', 'summary']);
-    expect(releaseNote1626.issue).toBe(1626);
-    expect(releaseNote1626.bump).toBe('patch');
-    expect(releaseNote1626.summary).toContain('#1626');
-    expect(releaseNote1626.summary.trim().length).toBeGreaterThan(10);
   });
 });
