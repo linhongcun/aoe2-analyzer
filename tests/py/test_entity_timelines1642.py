@@ -351,6 +351,169 @@ class TestUnitDeduplicationAndForms(unittest.TestCase):
             self.assertEqual(id_to_page[uid], '连弩战车')
 
 
+class TestReleaseBoundaryPublication(unittest.TestCase):
+    def make_audit(self) -> dict:
+        return {'filteredEntries': [], 'emptiedGroupsRemoved': [], 'noLogConverged': [], 'calibrations': []}
+
+    def make_record(self, entries: list[dict], source_url: str) -> dict:
+        return {
+            'sourceUrl': source_url,
+            'status': 'ok',
+            'groups': [{'release': 14, 'label': '维京传奇', 'entries': entries}],
+        }
+
+    def apply_rules(self, record: dict, audit: dict) -> dict:
+        return builder.apply_release_publication_rules(
+            record,
+            entity_type='units',
+            record_key='测试页',
+            patch_build=188329,
+            audit=audit,
+        )
+
+    def test_unreleased_placeholder_entry_is_filtered_and_empty_record_converges_to_no_log(self) -> None:
+        url = 'https://seicing.com/html/aoe2/unit/首领.html'
+        audit = self.make_audit()
+        rec = self.make_record(
+            [{'versions': [], 'text': '【待补充】版本补丁后，首领的成本从75肉55金下调到70肉50金'}],
+            url,
+        )
+        out = self.apply_rules(rec, audit)
+        self.assertEqual(out, {'sourceUrl': url, 'status': 'no-log', 'groups': []})
+        self.assertEqual(len(audit['filteredEntries']), 1)
+        filtered = audit['filteredEntries'][0]
+        self.assertEqual(filtered['sourceUrl'], url)
+        self.assertEqual(filtered['release'], 14)
+        self.assertEqual(filtered['releaseLabel'], '维京传奇')
+        self.assertEqual(filtered['versions'], [])
+        self.assertEqual(filtered['reasons'], ['unreleased-placeholder'])
+        self.assertEqual(len(audit['emptiedGroupsRemoved']), 1)
+        self.assertEqual(audit['emptiedGroupsRemoved'][0]['removedEntries'], 1)
+        self.assertEqual(audit['noLogConverged'], [{'entityType': 'units', 'recordKey': '测试页', 'sourceUrl': url}])
+
+    def test_future_de_patch_entry_is_filtered_without_placeholder(self) -> None:
+        url = 'https://seicing.com/html/aoe2/unit/测试.html'
+        audit = self.make_audit()
+        rec = self.make_record([{'versions': ['188330'], 'text': '188330版本补丁后，测试单位生命值下调'}], url)
+        out = self.apply_rules(rec, audit)
+        self.assertEqual(out['status'], 'no-log')
+        self.assertEqual(audit['filteredEntries'][0]['versions'], ['188330'])
+        self.assertEqual(audit['filteredEntries'][0]['reasons'], ['future-de-patch'])
+
+    def test_mixed_released_and_unreleased_signals_fail_fast(self) -> None:
+        url = 'https://seicing.com/html/aoe2/unit/测试.html'
+        mixed_cases = [
+            {'versions': ['185872'], 'text': '185872版本补丁后，【待补充】测试单位攻击力上调'},
+            {'versions': ['141935', '188330'], 'text': '141935、188330版本补丁后，测试单位成本调整'},
+        ]
+        for entry in mixed_cases:
+            with self.subTest(entry=entry):
+                with self.assertRaisesRegex(ValueError, 'Mixed released and unreleased'):
+                    self.apply_rules(self.make_record([entry], url), self.make_audit())
+
+    def test_dot_versions_released_versions_and_bare_resource_numbers_are_not_filtered(self) -> None:
+        url = 'https://seicing.com/html/aoe2/unit/测试.html'
+        entries = [
+            {'versions': ['1.0b'], 'text': '1.0b补丁后，造船匠减少20%木材成本'},
+            {'versions': ['4.8'], 'text': '4.8补丁中，射箭孔更变'},
+            {'versions': ['188329'], 'text': '188329版本补丁后，正式改动保留'},
+            {'versions': ['141935'], 'text': '141935版本更新后，正式历史保留'},
+            {'versions': [], 'text': '消耗199999食物后，测试单位训练完成'},
+        ]
+        audit = self.make_audit()
+        out = self.apply_rules(self.make_record(entries, url), audit)
+        self.assertEqual(out['status'], 'ok')
+        self.assertEqual(out['groups'][0]['entries'], entries)
+        self.assertEqual(audit['filteredEntries'], [])
+        self.assertEqual(audit['emptiedGroupsRemoved'], [])
+        self.assertEqual(audit['noLogConverged'], [])
+
+    def test_partially_emptied_group_is_removed_while_record_stays_ok(self) -> None:
+        url = 'https://seicing.com/html/aoe2/unit/测试.html'
+        audit = self.make_audit()
+        rec = {
+            'sourceUrl': url,
+            'status': 'ok',
+            'groups': [
+                {
+                    'release': 14,
+                    'label': '维京传奇',
+                    'entries': [{'versions': [], 'text': '【待补充】版本补丁后，测试改动'}],
+                },
+                {
+                    'release': 13,
+                    'label': '最后的酋长',
+                    'entries': [{'versions': ['177723'], 'text': '177723版本更新后，正式改动保留'}],
+                },
+            ],
+        }
+        out = self.apply_rules(rec, audit)
+        self.assertEqual(out['status'], 'ok')
+        self.assertEqual(len(out['groups']), 1)
+        self.assertEqual(out['groups'][0]['release'], 13)
+        self.assertEqual(len(audit['emptiedGroupsRemoved']), 1)
+        self.assertEqual(audit['noLogConverged'], [])
+
+    def test_page_scoped_calibration_hit_miss_and_exactly_once_verification(self) -> None:
+        rule = builder.ENTRY_VERSION_CALIBRATIONS[4]
+        calibration_index = {(r['sourceUrl'], r['matchText']): idx for idx, r in enumerate(builder.ENTRY_VERSION_CALIBRATIONS)}
+        hits = [0] * len(builder.ENTRY_VERSION_CALIBRATIONS)
+        audit = self.make_audit()
+        rec = self.make_record([{'versions': ['185872'], 'text': rule['matchText']}], rule['sourceUrl'])
+        out = builder.apply_entry_version_calibrations(
+            rec,
+            entity_type='units',
+            record_key='蔷琵斥候',
+            calibration_index=calibration_index,
+            calibration_hits=hits,
+            audit=audit,
+        )
+        entry = out['groups'][0]['entries'][0]
+        self.assertTrue(entry['text'].startswith('188329版本补丁后，'))
+        self.assertEqual(entry['versions'], ['188329'])
+        self.assertEqual(hits, [0, 0, 0, 0, 1])
+        self.assertEqual(len(audit['calibrations']), 1)
+        self.assertEqual(audit['calibrations'][0]['fromVersion'], '185872')
+        self.assertEqual(audit['calibrations'][0]['toVersion'], '188329')
+
+        other_url = 'https://seicing.com/html/aoe2/unit/骑象射手.html'
+        other_hits = [0] * len(builder.ENTRY_VERSION_CALIBRATIONS)
+        other_audit = self.make_audit()
+        other = builder.apply_entry_version_calibrations(
+            self.make_record([{'versions': ['185872'], 'text': rule['matchText']}], other_url),
+            entity_type='units',
+            record_key='骑象射手',
+            calibration_index=calibration_index,
+            calibration_hits=other_hits,
+            audit=other_audit,
+        )
+        self.assertEqual(other['groups'][0]['entries'][0]['text'], rule['matchText'])
+        self.assertEqual(other_hits, [0, 0, 0, 0, 0])
+        self.assertEqual(other_audit['calibrations'], [])
+
+        with self.assertRaisesRegex(ValueError, 'exactly once'):
+            builder.verify_entry_version_calibrations([0] * len(builder.ENTRY_VERSION_CALIBRATIONS))
+        with self.assertRaisesRegex(ValueError, 'exactly once'):
+            builder.verify_entry_version_calibrations([2, 1, 1, 1, 1])
+        builder.verify_entry_version_calibrations([1] * len(builder.ENTRY_VERSION_CALIBRATIONS))
+
+    def test_real_repo_release_boundary_counts_and_no_log_outputs(self) -> None:
+        outputs, report = builder.build_artifacts(ROOT)
+        boundary = report['releaseBoundary']
+        self.assertEqual(boundary['baselinePatchBuild'], 188329)
+        self.assertEqual(len(boundary['filteredEntries']), 11)
+        self.assertEqual(len(boundary['emptiedGroupsRemoved']), 8)
+        self.assertEqual(len(boundary['noLogConverged']), 2)
+        self.assertEqual(len(boundary['calibrations']), 5)
+
+        civs = json.loads(outputs['data/content/timelines/civs.json'].decode('utf-8'))
+        units = json.loads(outputs['data/content/timelines/units.json'].decode('utf-8'))
+        self.assertEqual(civs['entities']['Varangians']['status'], 'no-log')
+        self.assertEqual(civs['entities']['Varangians']['groups'], [])
+        self.assertEqual(units['pages']['首领']['status'], 'no-log')
+        self.assertEqual(units['pages']['首领']['groups'], [])
+
+
 class TestOfflineCheckDeterminismAndTamper(unittest.TestCase):
     def test_cli_check_passes_on_real_repo_and_detects_tampering(self) -> None:
         cmd = [sys.executable, str(ROOT / 'scripts/entity_timelines_build.py'), '--check']
@@ -363,6 +526,7 @@ class TestOfflineCheckDeterminismAndTamper(unittest.TestCase):
                 'data/game/units.json',
                 'data/game/buildings.json',
                 'data/sources/catalog_introductions.json',
+                'data/sources/data_sources.json',
                 'data/reports/entity-timelines-report.json',
             ):
                 dst = dest / rel

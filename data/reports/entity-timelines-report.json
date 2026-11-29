@@ -25,10 +25,10 @@
       "indexPageCount": 56,
       "mappedUniquePageCount": 56,
       "excludedUnlistedCount": 0,
-      "okPages": 54,
-      "noLogPages": 2,
-      "totalEntries": 1109,
-      "entriesWithoutVersion": 364,
+      "okPages": 53,
+      "noLogPages": 3,
+      "totalEntries": 1105,
+      "entriesWithoutVersion": 360,
       "entriesWithMultipleVersions": 1
     },
     "units": {
@@ -40,10 +40,10 @@
       "oneToOnePages": 107,
       "manyToOnePages": 66,
       "excludedUnlistedCount": 1,
-      "okPages": 158,
-      "noLogPages": 15,
-      "totalEntries": 1894,
-      "entriesWithoutVersion": 888,
+      "okPages": 157,
+      "noLogPages": 16,
+      "totalEntries": 1888,
+      "entriesWithoutVersion": 882,
       "entriesWithMultipleVersions": 44
     },
     "buildings": {
@@ -53,8 +53,8 @@
       "excludedUnlistedCount": 0,
       "okPages": 38,
       "noLogPages": 0,
-      "totalEntries": 481,
-      "entriesWithoutVersion": 282,
+      "totalEntries": 480,
+      "entriesWithoutVersion": 281,
       "entriesWithMultipleVersions": 5
     }
   },
@@ -74,10 +74,289 @@
     "civIconStripped": 874,
     "unmatchedFiveSixDigitTokens": []
   },
+  "releaseBoundary": {
+    "baselinePatchBuild": 188329,
+    "patchBuildSource": "data/sources/data_sources.json",
+    "filteredEntries": [
+      {
+        "entityType": "civs",
+        "recordKey": "Dravidians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/达罗毗荼.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，印度剑客生命值从55/65上调到60/70，远程护甲从0上调到了1",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Varangians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/瓦兰吉.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，首领的成本从75肉55金下调到70肉50金",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Varangians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/瓦兰吉.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，文德尔之遗成本从500肉300金下调到250肉300金",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Vikings",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/维京.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，狂战士远程护甲从1上调到了2",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "units",
+        "recordKey": "印度剑客",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/印度剑客.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，印度剑客生命值从55/65上调到60/70，远程护甲从0上调到了1",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "units",
+        "recordKey": "投石手",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/投石手.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，投石手近战护甲从0上调到1，训练时间从25下调到22秒",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "units",
+        "recordKey": "狂战士",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/狂战士.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，狂战士远程护甲从1上调到了2",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "units",
+        "recordKey": "蔷琵斥候",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/蔷琵斥候.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，蔷琵斥候训练时间从42秒下调到37秒",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "units",
+        "recordKey": "蔷琵步兵",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/蔷琵步兵.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，蔷琵步兵训练时间从34秒下调到30秒",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "units",
+        "recordKey": "首领",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/首领.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，首领的成本从75肉55金下调到70肉50金",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      },
+      {
+        "entityType": "buildings",
+        "recordKey": "598",
+        "sourceUrl": "https://seicing.com/html/aoe2/buildings/哨站.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "versions": [],
+        "text": "【待补充】版本补丁后，哨站建造时间从15秒上调到20秒，生命值从500下调到400",
+        "reasons": [
+          "unreleased-placeholder"
+        ]
+      }
+    ],
+    "emptiedGroupsRemoved": [
+      {
+        "entityType": "civs",
+        "recordKey": "Dravidians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/达罗毗荼.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Varangians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/瓦兰吉.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 2
+      },
+      {
+        "entityType": "units",
+        "recordKey": "印度剑客",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/印度剑客.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      },
+      {
+        "entityType": "units",
+        "recordKey": "投石手",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/投石手.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      },
+      {
+        "entityType": "units",
+        "recordKey": "狂战士",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/狂战士.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      },
+      {
+        "entityType": "units",
+        "recordKey": "蔷琵步兵",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/蔷琵步兵.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      },
+      {
+        "entityType": "units",
+        "recordKey": "首领",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/首领.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      },
+      {
+        "entityType": "buildings",
+        "recordKey": "598",
+        "sourceUrl": "https://seicing.com/html/aoe2/buildings/哨站.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "removedEntries": 1
+      }
+    ],
+    "noLogConverged": [
+      {
+        "entityType": "civs",
+        "recordKey": "Varangians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/瓦兰吉.html"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "首领",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/首领.html"
+      }
+    ],
+    "calibrations": [
+      {
+        "entityType": "units",
+        "recordKey": "精锐骑象射手",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/精锐骑象射手.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "originalText": "185872版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金",
+        "correctedText": "188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金",
+        "fromVersion": "185872",
+        "toVersion": "188329",
+        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "精锐骑象射手",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/精锐骑象射手.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "originalText": "185872版本补丁后，精锐骑象射手的生命值从280下调到270",
+        "correctedText": "188329版本补丁后，精锐骑象射手的生命值从280下调到270",
+        "fromVersion": "185872",
+        "toVersion": "188329",
+        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "蔷琵斥候",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/蔷琵斥候.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "originalText": "185872版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2",
+        "correctedText": "188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2",
+        "fromVersion": "185872",
+        "toVersion": "188329",
+        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "骑象射手",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/骑象射手.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "originalText": "185872版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金",
+        "correctedText": "188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金",
+        "fromVersion": "185872",
+        "toVersion": "188329",
+        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "骑象射手",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/骑象射手.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "originalText": "185872版本补丁后，骑象射手的生命值从230下调到220",
+        "correctedText": "188329版本补丁后，骑象射手的生命值从230下调到220",
+        "fromVersion": "185872",
+        "toVersion": "188329",
+        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+      }
+    ]
+  },
   "noLogEntities": {
     "civs": [
       "Danes",
-      "Saxons"
+      "Saxons",
+      "Varangians"
     ],
     "units": [
       "伊比拉贝玛战士",
@@ -94,6 +373,7 @@
       "约姆斯维京",
       "辽刀",
       "重装骑马弩兵",
+      "首领",
       "骑马弩兵"
     ],
     "buildings": []
@@ -108,17 +388,17 @@
   ],
   "shardSizes": {
     "civs": {
-      "rawBytes": 137655,
-      "sha256": "38cdd8039bfbb7e7f435eeda93b3ca4cb7a3208003a6037272785dd48b9a2912"
+      "rawBytes": 137107,
+      "sha256": "7238aee2eabb659960d57718560aae146673e753a9648755a5cdfcb0ad137317"
     },
     "units": {
-      "rawBytes": 248888,
-      "sha256": "df85e4799c5217cb7c72f0a24207b95f44ce70168b96b3b36f3883184b9f9ee5"
+      "rawBytes": 247968,
+      "sha256": "64bd651db7a4604d4ab0d4915a8199654ba7e62441490f51a12aa2cd369c76e9"
     },
     "buildings": {
-      "rawBytes": 56258,
-      "sha256": "7f71ad11e6b3cdb0e9173d79daf51235fadcb36c0e654dd6e73512c08870aafa"
+      "rawBytes": 56079,
+      "sha256": "79a8a30dfdae3953697ba2d19ceb8f0a702391a591e28ca0950d68b8ef1449d6"
     },
-    "totalRawBytes": 442801
+    "totalRawBytes": 441154
   }
 }

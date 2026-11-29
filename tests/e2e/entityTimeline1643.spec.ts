@@ -497,3 +497,70 @@ test('文明页去壳纯化：跨文明刷新重置、章节焦点环与三旧�
   }
   expect(errors).toEqual([]);
 });
+
+test('Issue 1678：过滤后空态收敛、188329 校准徽标与分组计数', async ({ page }) => {
+  const errors = watchErrors(page);
+
+  await page.goto('./#/civ/Varangians');
+  const vg = page.getByTestId('civ-patches');
+  await expect(vg.getByTestId('et-empty')).toContainText('暂无已收录的平衡更新记录。');
+  await expect(vg.getByRole('link', { name: /seicing\.com/ })).toHaveAttribute('href', /seicing\.com\/html\/aoe2\//);
+  await expect(vg.locator('.et-count')).toHaveCount(0);
+  await expect(vg.locator('.et-node')).toHaveCount(0);
+
+  for (const uid of ['2708', '2709']) {
+    await page.goto(`./#/unit/${uid}?tab=history`);
+    const sec = page.locator('#unit-history');
+    await expect(sec.getByTestId('et-empty')).toBeVisible();
+    await expect(sec.getByTestId('et-shared-note')).toHaveCount(0);
+    await expect(sec.locator('.et-count')).toHaveCount(0);
+  }
+
+  await page.goto('./#/unit/2550?tab=history');
+  const scout = page.locator('#unit-history');
+  const g14 = scout.locator('.et-group', { hasText: '维京传奇' });
+  await expect(g14.locator('.et-entry')).toHaveCount(1);
+  await expect(g14.locator('.et-ver')).toContainText('188329');
+  await expect(g14).toContainText('对骑兵和骆驼兵的额外伤害从+1上调到+2');
+  const scoutText = await scout.innerText();
+  for (const bad of ['【待补充】', '185872', '训练时间从42秒下调到37秒']) expect(scoutText).not.toContain(bad);
+
+  for (const [uid, frag] of [
+    ['873', '生命值从230下调到220'],
+    ['875', '生命值从280下调到270'],
+  ] as const) {
+    await page.goto(`./#/unit/${uid}?tab=history`);
+    const sec = page.locator('#unit-history');
+    const g = sec.locator('.et-group', { hasText: '维京传奇' });
+    await expect(g.locator('.et-entry')).toHaveCount(2);
+    await expect(g.locator('.et-ver', { hasText: '188329' })).toHaveCount(2);
+    await expect(g).toContainText(frag);
+    const text = await sec.innerText();
+    for (const bad of ['185872', '【待补充】']) expect(text).not.toContain(bad);
+  }
+
+  await page.goto('./#/building/598?tab=history');
+  const bld = page.locator('#building-history');
+  const toggle = bld.locator('.et-toggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(bld.locator('.et-group')).toHaveCount(6);
+  await expect(bld.locator('.et-entry')).toHaveCount(8);
+  const bldText = await bld.innerText();
+  for (const bad of ['【待补充】', '维京传奇', '哨站建造时间从15秒上调到20秒']) expect(bldText).not.toContain(bad);
+
+  await page.goto('./#/civ/Dravidians');
+  const drav = page.getByTestId('civ-patches');
+  await expect(drav).toContainText('141935版本更新后，印度剑客攻击力从8/10上调到9/11');
+  expect(await drav.innerText()).not.toContain('【待补充】');
+  await page.goto('./#/unit/1735?tab=history');
+  const idr = page.locator('#unit-history');
+  await expect(idr).toContainText('141935版本更新后，印度剑客攻击力从8/10上调到9/11');
+  expect(await idr.innerText()).not.toContain('【待补充】');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/civ/Varangians');
+  await expect(vg.getByTestId('et-empty')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

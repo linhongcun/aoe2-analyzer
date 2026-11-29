@@ -114,7 +114,7 @@ describe('timelineText 分组排序与默认折叠切分', () => {
   });
 });
 
-describe('timelineText ReDoS 防护、复合词 0 拆词与全量 3,484 条不变量', () => {
+describe('timelineText ReDoS 防护、复合词 0 拆词与全量 3,473 条不变量', () => {
   it('恶意长数字与混合串线性完成，绝不触发指数回溯', () => {
     const inputs = [
       '从' + '1'.repeat(22) + 'x',
@@ -175,7 +175,7 @@ describe('timelineText ReDoS 防护、复合词 0 拆词与全量 3,484 条不�
     expect(tokenizeTimelineText(quotedRewrite).some((seg) => seg.kind === 'compare')).toBe(false);
   });
 
-  it('全量 3,484 条真实数据遍历：0 抛错、0 裸数字、0 复合词拆断、命中统计精确匹配', () => {
+  it('全量 3,473 条真实数据遍历：0 抛错、0 裸数字、0 复合词拆断、命中统计精确匹配', () => {
     const allTexts: string[] = [];
     for (const record of Object.values(civsShard.entities)) {
       for (const group of record.groups) for (const entry of group.entries) allTexts.push(entry.text);
@@ -187,7 +187,7 @@ describe('timelineText ReDoS 防护、复合词 0 拆词与全量 3,484 条不�
       for (const group of record.groups) for (const entry of group.entries) allTexts.push(entry.text);
     }
 
-    expect(allTexts).toHaveLength(3484);
+    expect(allTexts).toHaveLength(3473);
 
     let cmpFrom = 0;
     let cmpArrow = 0;
@@ -223,10 +223,10 @@ describe('timelineText ReDoS 防护、复合词 0 拆词与全量 3,484 条不�
       }
     }
 
-    expect(cmpFrom).toBe(1123);
+    expect(cmpFrom).toBe(1108);
     expect(cmpArrow).toBe(20);
-    expect(cmpEntries).toBe(816);
-    expect(resHits).toBe(1567);
+    expect(cmpEntries).toBe(805);
+    expect(resHits).toBe(1555);
     expect(bareDigits).toBe(0);
     expect(compoundSplits).toBe(0);
   });

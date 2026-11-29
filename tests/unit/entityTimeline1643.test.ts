@@ -79,7 +79,7 @@ describe('entityTimelines 加载器缓存、竞态与结构守卫', () => {
   });
 });
 
-describe('resolveTimelineTarget 与 EntityTimeline 四态及 7 组 no-log 共享页渲染', () => {
+describe('resolveTimelineTarget 与 EntityTimeline 四态及 8 组 no-log 共享页渲染', () => {
   it('覆盖 56 文明、38 建筑、253 单位（含 5 个 .form 子形态）与 67 共享页动态判定', () => {
     expect(Object.keys(civsShard.entities)).toHaveLength(56);
     expect(Object.keys(buildingsShard.entities)).toHaveLength(38);
@@ -103,8 +103,8 @@ describe('resolveTimelineTarget 与 EntityTimeline 四态及 7 组 no-log 共享
     expect(resolveTimelineTarget('units', unitsShard, '1231')?.isSharedPage).toBe(true);
   });
 
-  it('7 组 no-log 共享单位页渲染空态与来源链接，且绝不输出共享提示', () => {
-    const noLogSharedIds = ['1920', '1922', '1959', '1961', '1968', '1970', '2566', '2568', '2582', '2584', '2705', '2706', '2711', '2712'];
+  it('8 组 no-log 共享单位页渲染空态与来源链接，且绝不输出共享提示', () => {
+    const noLogSharedIds = ['1920', '1922', '1959', '1961', '1968', '1970', '2566', '2568', '2582', '2584', '2705', '2706', '2708', '2709', '2711', '2712'];
     for (const unitId of noLogSharedIds) {
       const resolved = resolveTimelineTarget('units', unitsShard, unitId);
       expect(resolved).not.toBeNull();
