@@ -3,12 +3,13 @@ import { safeTimelineSourceUrl } from '../../data/entityTimelines';
 import {
   orderTimelineGroups,
   splitDefaultTimelineGroups,
+  timelineReleaseDlcIndex,
   tokenizeTimelineText,
   type InlineAtom,
   type OrderedTimelineGroup,
   type TimelineSplit,
 } from '../../domain/timelineText';
-import { StatIcon } from './art';
+import { img, StatIcon } from './art';
 import { Icon } from './Icon';
 import type { EntityTimelineState } from './useEntityTimeline';
 import './entity-timeline.css';
@@ -85,6 +86,22 @@ function TimelineSourceFooter({ sourceUrl }: { readonly sourceUrl: string | unde
   );
 }
 
+function TimelineNodeImg({ src }: { readonly src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Icon name="swords" className="ic et-node-ic" />;
+  return <img className="et-node-img" src={src} alt="" width={24} height={24} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+}
+
+function TimelineNode({ release }: { readonly release: number }) {
+  const dlcIndex = timelineReleaseDlcIndex(release);
+  const src = dlcIndex === null ? null : img(`dlc/${dlcIndex}.webp`);
+  return (
+    <span className="et-node" aria-hidden="true">
+      {src !== null ? <TimelineNodeImg key={src} src={src} /> : <Icon name="swords" className="ic et-node-ic" />}
+    </span>
+  );
+}
+
 function TimelineGroupsView({
   orderedGroups,
   split,
@@ -113,6 +130,7 @@ function TimelineGroupsView({
       <ol className="et-timeline">
         {shownGroups.map((group, groupIndex) => (
           <li key={`${group.release}:${group.label}`} className={`et-group${groupIndex === 0 ? ' is-latest' : ''}`}>
+            <TimelineNode release={group.release} />
             <div className="et-group-head">
               <GroupHeading className="et-group-title">{group.label}</GroupHeading>
               <span className="et-group-count num nw">{group.entries.length} 条</span>
