@@ -1,5 +1,8 @@
+import { civByEn } from '../../../data';
 import type { DuelResult, GroupResult, OneVOneResult } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
+import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
+import type { MixedFightResult } from '../../../domain/mixedFight';
 import { r1, type Resolved } from './duelSide';
 
 export const GROUP_STOP_LABELS = {
@@ -8,14 +11,17 @@ export const GROUP_STOP_LABELS = {
   disengaged: '双方脱离接战，暂无胜者',
 } as const;
 
+export type DuelSummaryWinner = 'a' | 'b' | 'draw' | 'warn';
+export type DuelSummaryIcon = 'trophy' | 'info' | 'rotate-ccw' | 'calculator';
+
 export interface DuelSummaryMetric {
   prefix: string;
   value: string;
 }
 
 export interface DuelSummary {
-  winner: 'a' | 'b' | 'draw';
-  icon: 'trophy' | 'info';
+  winner: DuelSummaryWinner;
+  icon: DuelSummaryIcon;
   headline: string;
   metrics: DuelSummaryMetric[];
 }
@@ -110,3 +116,57 @@ export function summarizeGroup(a: Resolved, b: Resolved, g: GroupResult, counts?
   }
   return { winner: g.winner ?? 'draw', icon: g.status === 'win' ? 'trophy' : 'info', headline, metrics };
 }
+
+/** issue 1635：混编对战结果摘要，供移动端窄屏浮底定位条复用。 */
+export function summarizeMixed(result: MixedFightResult, input: MixedDuelInput): DuelSummary | null {
+  if (result.status === 'error') return null;
+  if (result.status === 'win') {
+    const side = result.winner;
+    const civZh = civByEn(input[side].civ)?.zh ?? input[side].civ;
+    const army = result[side];
+    return {
+      winner: side,
+      icon: 'trophy',
+      headline: `${side.toUpperCase()} 方 · ${civZh}获胜`,
+      metrics: [
+        { prefix: '用时 ', value: `${formatHp(result.duration)} 游戏秒` },
+        { prefix: '剩余 ', value: `${army.total.alive} / ${army.total.initial} 个` },
+      ],
+    };
+  }
+  if (result.status === 'draw') {
+    return {
+      winner: 'draw',
+      icon: 'trophy',
+      headline: '双方同刻全灭',
+      metrics: [
+        { prefix: '用时 ', value: `${formatHp(result.duration)} 游戏秒` },
+        { prefix: '双方均无存活', value: '' },
+      ],
+    };
+  }
+  return {
+    winner: 'draw',
+    icon: 'info',
+    headline: GROUP_STOP_LABELS[result.status],
+    metrics: [
+      { prefix: '用时 ', value: `${formatHp(result.duration)} 游戏秒` },
+      { prefix: 'A 剩 ', value: `${result.a.total.alive} / ${result.a.total.initial}` },
+      { prefix: 'B 剩 ', value: `${result.b.total.alive} / ${result.b.total.initial}` },
+    ],
+  };
+}
+
+export const MIXED_STALE_SUMMARY: DuelSummary = {
+  winner: 'warn',
+  icon: 'rotate-ccw',
+  headline: '配置已变化',
+  metrics: [{ prefix: '旧结果已失效，请重新计算', value: '' }],
+};
+
+export const MIXED_READY_SUMMARY: DuelSummary = {
+  winner: 'draw',
+  icon: 'calculator',
+  headline: '双方配置已就绪',
+  metrics: [{ prefix: '点右侧按钮生成战果', value: '' }],
+};

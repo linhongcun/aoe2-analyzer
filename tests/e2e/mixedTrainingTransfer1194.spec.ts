@@ -40,7 +40,7 @@ for (const width of [1280, 360]) {
     const summary = page.getByTestId('production-transfer');
     await expect(a).toBeVisible();
     await expect(b).toBeVisible();
-    await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+    await expect(page.getByTestId('mixed-result')).toBeVisible();
     expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width === 360) await a.press('Enter');

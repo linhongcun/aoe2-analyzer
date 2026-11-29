@@ -44,7 +44,7 @@ test('#1054 编辑、行序、计算、结果失效、完整链接恢复和模�
   const tab = await context.newPage();
   await tab.goto(shared);
   await expect(tab.locator('#mix-a-qty-1')).toHaveValue('14');
-  await expect(tab.getByTestId('mixed-result')).toHaveCount(0);
+  await expect(tab.getByTestId('mixed-result')).toBeVisible();
   expect(JSON.parse(query(tab.url()).get('ma')!).rows.map((r: { uid: string }) => r.uid)).toEqual(['359', '567']);
   await tab.reload();
   await expect(tab.locator('#mix-a-qty-1')).toHaveValue('14');
@@ -65,12 +65,12 @@ test('#1054 编辑、行序、计算、结果失效、完整链接恢复和模�
   expect(query(page.url()).get('na')).toBe('14');
   await page.goBack();
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('14');
-  await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
   await page.goForward();
   await expect(page.getByTestId('mixed-duel')).toHaveCount(0);
   await page.goBack();
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('14');
-  await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
 });
 
 test('#1054 字段错误保留原值，三行上限与超额坏行可修正', async ({ page }) => {
@@ -210,7 +210,7 @@ test('#1054 分享反馈使用status，同标签坏模式和JSON不保留旧确�
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await enter(page);
   const valid = page.url();
-  const notice = page.getByText('混编配置链接已复制；打开链接后请重新计算。', { exact: true });
+  const notice = page.getByText('混编配置链接已复制；按当前数据打开将自动计算。', { exact: true });
   for (const field of ['m', 'ma']) {
     await page.goto(valid);
     await page.getByTestId('mix-share').click();
@@ -255,7 +255,7 @@ test('#1054 导航后的旧剪贴板成功或失败回调不能回写提示或�
         await expect(page.getByTestId('mix-share')).toBeEnabled();
       }
       await page.evaluate((failed) => (window as unknown as { finishCopy: (fail: boolean) => void }).finishCopy(failed), fail);
-      await expect(page.getByText('混编配置链接已复制；打开链接后请重新计算。', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('混编配置链接已复制；按当前数据打开将自动计算。', { exact: true })).toHaveCount(0);
       await expect(page.getByText('复制失败，请选择下方完整链接后手动复制。', { exact: true })).toHaveCount(0);
       await expect(page.getByRole('textbox', { name: '完整混编配置链接（可选择复制）' })).toHaveCount(0);
     }
@@ -314,13 +314,13 @@ test('旧混编规则同版本显式重算、键盘聚焦结果，复制新链�
   expect(query(page.url()).get('rule')).toBe('frontline-v2');
 
   await page.getByTestId('mix-share').click();
-  await expect(page.getByText('混编配置链接已复制；打开链接后请重新计算。')).toBeVisible();
+  await expect(page.getByText('混编配置链接已复制；按当前数据打开将自动计算。')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(page.url());
   const output = await result.innerText();
   const tab = await context.newPage();
   await tab.goto(copied);
-  await expect(tab.getByTestId('mixed-result')).toHaveCount(0);
+  await expect(tab.getByTestId('mixed-result')).toBeVisible();
   await tab.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(tab.getByTestId('mixed-result')).toHaveText(output, { useInnerText: true });
   await tab.close();

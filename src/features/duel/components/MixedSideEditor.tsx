@@ -17,7 +17,14 @@ import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
 import { Icon } from '../../../shared/ui/Icon';
 import { RelicCountSelector } from '../../../shared/ui/RelicCountSelector';
 import { resolveSideArtCiv } from '../../../shared/utils/civBackgrounds';
-import { filterMixedTeamOnCivChange, mixedSideRelicMatchedUnits, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
+import {
+  filterMixedTeamOnCivChange,
+  mixedSideRelicMatchedUnits,
+  resolveActiveMixedPreset,
+  resolveMixedSide,
+  stripIneligibleMixedRelics,
+  type MixedSideView,
+} from '../logic/mixedDuel';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedRowCard } from './MixedRowCard';
@@ -32,6 +39,8 @@ export function MixedSideEditor({
   view,
   core,
   ctx,
+  units,
+  formatUnitLabel,
   transfer,
   focusField,
   onChange,
@@ -41,15 +50,24 @@ export function MixedSideEditor({
   view: MixedSideView;
   core: Core;
   ctx: SimContext;
+  units?: { u: Unit }[];
+  formatUnitLabel?: (unit: Unit) => string;
   transfer: MixedTrainingTransfer;
   focusField: (id: string) => void;
   onChange: (next: MixedSideInput, announcement?: string) => void;
 }) {
   const prefix = `mix-${side}`,
     label = `${side.toUpperCase()} 方`;
-  const fullUnits = useMemo(() => core.units.filter((u) => u.civs.length && !isDuelExcludedUnit(u.id)), [core]);
-  const units = useMemo(() => fullUnits.map((u) => ({ u })), [fullUnits]);
-  const formatUnitLabel = useMemo(() => (unit: Unit) => unitOptionLabel({ core }, unit, fullUnits), [core, fullUnits]);
+  const fallbackUnits = useMemo(
+    () => (units && formatUnitLabel ? [] : core.units.filter((u) => u.civs.length && !isDuelExcludedUnit(u.id))),
+    [core, units, formatUnitLabel],
+  );
+  const resolvedUnits = useMemo(() => units ?? fallbackUnits.map((u) => ({ u })), [units, fallbackUnits]);
+  const resolvedFormatUnitLabel = useMemo(
+    () => formatUnitLabel ?? ((unit: Unit) => unitOptionLabel({ core }, unit, fallbackUnits)),
+    [formatUnitLabel, core, fallbackUnits],
+  );
+  const activePreset = resolveActiveMixedPreset(input, view);
   const validAge = /^[1-4]$/.test(input.age) ? +input.age : null;
   const age = validAge ?? +input.age;
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
@@ -160,131 +178,26 @@ export function MixedSideEditor({
           {fieldErrors('age')}
         </div>
       </div>
-      <MixedTrainingAction side={side} input={input} transfer={transfer} focusField={focusField} />
-      <p className="note">本方常驻团队加成已自动计入；下方仅按需勾选共用科技与额外盟友团队加成；修改上下文不会自动替换单位或删除科技。</p>
       <div className="bar mix-presets" aria-label={`${label}科技预设`}>
-        <button type="button" onClick={() => preset('none')}>
-          无科技
-        </button>
-        <button type="button" onClick={() => preset('current')}>
-          当前时代科技
-        </button>
-        <button type="button" onClick={() => preset('full')}>
-          满科技
-        </button>
+        {(
+          [
+            ['none', '无科技'],
+            ['current', '当前时代科技'],
+            ['full', '满科技'],
+          ] as const
+        ).map(([scope, text]) => (
+          <button
+            key={scope}
+            type="button"
+            className={activePreset === scope ? 'on' : undefined}
+            aria-pressed={activePreset === scope}
+            onClick={() => preset(scope)}
+          >
+            {text}
+          </button>
+        ))}
       </div>
-      {relicBonus && relicMatchedUnits.length > 0 && (
-        <RelicCountSelector
-          variant="mixed"
-          side={side}
-          value={parseRelicCount(input.relics, relicBonus.maxRelics)}
-          maxRelics={relicBonus.maxRelics}
-          perRelicAtk={relicBonus.perRelicAtk}
-          maxAtk={relicBonus.maxAtk}
-          ageLocked={validAge === null || validAge < relicBonus.minAge}
-          matchedUnits={relicMatchedUnits}
-          onChange={(n) => {
-            if (n > 0) onChange({ ...input, relics: String(n) });
-            else {
-              const { relics: _dropped, ...rest } = input;
-              void _dropped;
-              onChange(rest);
-            }
-          }}
-        />
-      )}
-      {mixedSideCanKite(view) && (
-        <RangedModeToggle
-          side={side}
-          active={input.kite === true}
-          hasMeleeFront={mixedSideHasMeleeFront(view)}
-          onChange={(k) => onChange(k ? { ...input, kite: true } : { ...input, kite: undefined })}
-        />
-      )}
-      <MixedOwnTeamSummary side={side} own={teamState.own} />
-      <details className="mix-techs">
-        <summary>
-          自选科技与额外盟友团队加成{' '}
-          <span className="num nw">
-            （数值科技 {numeric} 项{teamState.extraAllyCount > 0 ? ` · 额外盟友 ${teamState.extraAllyCount} 项` : ''}）
-          </span>
-        </summary>
-        <div id={`${prefix}-techs`} tabIndex={-1} className="mix-checklist" aria-label={`${label}共用科技`}>
-          <h3>共用科技</h3>
-          <p className="note">按本方各行适用科技取并集，效果只作用于匹配单位；选中自动补齐可选前置，取消级联移除后继。</p>
-          {fieldErrors('techs')}
-          {input.techs
-            .filter((id) => !known.has(id))
-            .map((id, i) => (
-              <p className="mix-field-error" key={`${id}-${i}`}>
-                无效或不再适用的科技：{id || '空值'}{' '}
-                <button type="button" onClick={() => onChange({ ...input, techs: input.techs.filter((_, n) => n !== input.techs.indexOf(id)) })}>
-                  移除此科技
-                </button>
-              </p>
-            ))}
-          {view.techs.map(({ t, numeric, cost, partial, rows, chargeOnlyRows }) => {
-            const scope = formatMixedBallisticsScope(rows, chargeOnlyRows ?? []);
-            return (
-              <label key={t.id} className="mix-check">
-                <input
-                  type="checkbox"
-                  checked={input.techs.includes(String(t.id))}
-                  disabled={militaryTechAge(input.civ, t.id, t.age) > age && !input.techs.includes(String(t.id))}
-                  onChange={() =>
-                    onChange({
-                      ...input,
-                      techs: [
-                        ...toggleTech(
-                          t.id,
-                          new Set(input.techs.map(Number)),
-                          view.techs.filter((o) => militaryTechAge(input.civ, o.t.id, o.t.age) <= age).map((o) => o.t),
-                          core.techById,
-                        ),
-                      ].map(String),
-                    })
-                  }
-                />
-                <span>
-                  {t.zh}
-                  <small>
-                    {AGE_ZH[t.age]} · 适用<span className="num nw">第 {rows.map((i) => i + 1).join('、')} 行</span> ·{' '}
-                    {numeric
-                      ? '匹配行数值计入'
-                      : partial
-                        ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用时将保守拦截）'
-                        : cost
-                          ? '仅费用记录，不影响混编战果'
-                          : '文本效果未计入战斗'}
-                  </small>
-                  {scope && (
-                    <span className="mix-check-scope" data-t="mix-scope-note">
-                      {scope.kind === 'rows' ? (
-                        <>
-                          <span className="num nw">第 {scope.rowNumbers} 行</span>仅蓄力远程攻击适用。
-                        </>
-                      ) : (
-                        scope.text
-                      )}
-                    </span>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-          {!view.techs.length && <p className="note">选择有效单位与文明后显示适用科技。</p>}
-        </div>
-        <MixedTeamChecklist
-          prefix={prefix}
-          label={label}
-          input={input}
-          own={teamState.own}
-          ally={teamState.ally}
-          fieldErrors={fieldErrors('team')}
-          onChange={onChange}
-        />
-      </details>
-      <p className="note mix-queue-note">从上到下依次受击。最前一行清空后，下一行顶上。</p>
+      {input.rows.length > 1 && <p className="note mix-queue-note">按从上到下顺序受击；前排清空后下一行顶上。</p>}
       <div id={`${prefix}-rows`} tabIndex={-1}>
         {fieldErrors('rows')}
         {input.rows.map((row, i) => (
@@ -298,8 +211,8 @@ export function MixedSideEditor({
             input={input}
             core={core}
             age={age}
-            units={units}
-            formatUnitLabel={formatUnitLabel}
+            units={resolvedUnits}
+            formatUnitLabel={resolvedFormatUnitLabel}
             percentage={percentage(row.qty)}
             hasSideErrors={!!view.errors.length}
             hasUnitError={!!errors(`unit-${i}`).length}
@@ -339,6 +252,122 @@ export function MixedSideEditor({
           )}
         </span>
       </footer>
+      {relicBonus && relicMatchedUnits.length > 0 && (
+        <RelicCountSelector
+          variant="mixed"
+          side={side}
+          value={parseRelicCount(input.relics, relicBonus.maxRelics)}
+          maxRelics={relicBonus.maxRelics}
+          perRelicAtk={relicBonus.perRelicAtk}
+          maxAtk={relicBonus.maxAtk}
+          ageLocked={validAge === null || validAge < relicBonus.minAge}
+          matchedUnits={relicMatchedUnits}
+          onChange={(n) => {
+            if (n > 0) onChange({ ...input, relics: String(n) });
+            else {
+              const { relics: _dropped, ...rest } = input;
+              void _dropped;
+              onChange(rest);
+            }
+          }}
+        />
+      )}
+      {mixedSideCanKite(view) && (
+        <RangedModeToggle
+          side={side}
+          active={input.kite === true}
+          hasMeleeFront={mixedSideHasMeleeFront(view)}
+          onChange={(k) => onChange(k ? { ...input, kite: true } : { ...input, kite: undefined })}
+        />
+      )}
+      <MixedOwnTeamSummary side={side} own={teamState.own} />
+      <div className="mix-card-foot">
+        <details className="mix-techs">
+          <summary>
+            <span>自选科技与盟友加成</span>
+            <span className="num nw">
+              （数值科技 {numeric} 项{teamState.extraAllyCount > 0 ? ` · 额外盟友 ${teamState.extraAllyCount} 项` : ''}）
+            </span>
+            <Icon name="chevron-down" className="ic mix-techs-chevron" />
+          </summary>
+          <p className="note mix-techs-intro">本方常驻团队加成已自动计入；下方仅按需勾选共用科技与额外盟友团队加成；修改上下文不会自动替换单位或删除科技。</p>
+          <div id={`${prefix}-techs`} tabIndex={-1} className="mix-checklist" aria-label={`${label}共用科技`}>
+            <h3>共用科技</h3>
+            <p className="note">按本方各行适用科技取并集，效果只作用于匹配单位；选中自动补齐可选前置，取消级联移除后继。</p>
+            {fieldErrors('techs')}
+            {input.techs
+              .filter((id) => !known.has(id))
+              .map((id, i) => (
+                <p className="mix-field-error" key={`${id}-${i}`}>
+                  无效或不再适用的科技：{id || '空值'}{' '}
+                  <button type="button" onClick={() => onChange({ ...input, techs: input.techs.filter((_, n) => n !== input.techs.indexOf(id)) })}>
+                    移除此科技
+                  </button>
+                </p>
+              ))}
+            {view.techs.map(({ t, numeric, cost, partial, rows, chargeOnlyRows }) => {
+              const scope = formatMixedBallisticsScope(rows, chargeOnlyRows ?? []);
+              return (
+                <label key={t.id} className="mix-check">
+                  <input
+                    type="checkbox"
+                    checked={input.techs.includes(String(t.id))}
+                    disabled={militaryTechAge(input.civ, t.id, t.age) > age && !input.techs.includes(String(t.id))}
+                    onChange={() =>
+                      onChange({
+                        ...input,
+                        techs: [
+                          ...toggleTech(
+                            t.id,
+                            new Set(input.techs.map(Number)),
+                            view.techs.filter((o) => militaryTechAge(input.civ, o.t.id, o.t.age) <= age).map((o) => o.t),
+                            core.techById,
+                          ),
+                        ].map(String),
+                      })
+                    }
+                  />
+                  <span>
+                    {t.zh}
+                    <small>
+                      {AGE_ZH[t.age]} · 适用<span className="num nw">第 {rows.map((i) => i + 1).join('、')} 行</span> ·{' '}
+                      {numeric
+                        ? '匹配行数值计入'
+                        : partial
+                          ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用时将保守拦截）'
+                          : cost
+                            ? '仅费用记录，不影响混编战果'
+                            : '文本效果未计入战斗'}
+                    </small>
+                    {scope && (
+                      <span className="mix-check-scope" data-t="mix-scope-note">
+                        {scope.kind === 'rows' ? (
+                          <>
+                            <span className="num nw">第 {scope.rowNumbers} 行</span>仅蓄力远程攻击适用。
+                          </>
+                        ) : (
+                          scope.text
+                        )}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+            {!view.techs.length && <p className="note">选择有效单位与文明后显示适用科技。</p>}
+          </div>
+          <MixedTeamChecklist
+            prefix={prefix}
+            label={label}
+            input={input}
+            own={teamState.own}
+            ally={teamState.ally}
+            fieldErrors={fieldErrors('team')}
+            onChange={onChange}
+          />
+        </details>
+        <MixedTrainingAction side={side} input={input} transfer={transfer} focusField={focusField} />
+      </div>
     </section>
   );
 }
