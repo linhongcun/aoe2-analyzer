@@ -1,7 +1,9 @@
 /** 文明页常显加成正文及按需作用依据入口 */
-import { useCallback, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../../shared/ui/Icon';
+import { getSafeSessionStorage } from '../../../shared/utils/chunkRecoveryBrowser';
+import { clearBonusDialogRecoveryIntent, peekBonusDialogRecoveryIntent, type ReloadStorageLike } from '../../../domain/chunkRecovery';
 import { civBonuses } from '../../../domain/civBonus';
 import { civBonusInsights } from '../../../domain/insights';
 import type { Civ } from '../../../domain/types';
@@ -9,6 +11,38 @@ import type { CivBonusEnt } from '../../../domain/civBonus';
 import { CivBonusText } from './civBonusText';
 import { CivInlineNotes } from './CivInlineNotes';
 import { BonusEvidenceDialog } from './BonusEvidenceDialog';
+
+/**
+ * 一次性读取并清理跨版重载前的弹窗恢复意图（Issue 1669）：
+ * - 惰性初始化阶段只读检查（兼容 React 18 StrictMode 双调用，不会在首次调用清库导致二次丢状态）；
+ * - 挂载提交阶段立即移除存储记录，并恢复原滚动位置；不匹配、过期或损坏记录静默丢弃。
+ */
+export function useBonusDialogRecovery(
+  civ: string,
+  list: readonly CivBonusEnt[],
+  getStorage: () => ReloadStorageLike | null = getSafeSessionStorage,
+): { bonus: CivBonusEnt | null; scrollY: number } {
+  const [initial] = useState(() => {
+    const validIds = new Set(list.map((b) => b.id));
+    const peeked = peekBonusDialogRecoveryIntent(getStorage(), civ, validIds);
+    const bonus = peeked.status === 'matched' ? (list.find((b) => b.id === peeked.intent.bonusId) ?? null) : null;
+    return {
+      hasStoredRecord: peeked.status !== 'empty',
+      bonus,
+      scrollY: bonus && peeked.status === 'matched' ? peeked.intent.scrollY : 0,
+    };
+  });
+
+  useEffect(() => {
+    if (!initial.hasStoredRecord) return;
+    clearBonusDialogRecoveryIntent(getStorage());
+    if (initial.bonus && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, initial.scrollY);
+    }
+  }, [getStorage, initial]);
+
+  return { bonus: initial.bonus, scrollY: initial.scrollY };
+}
 
 export function BonusRows({
   c,
@@ -18,8 +52,9 @@ export function BonusRows({
   onCaptureLink?: (event: MouseEvent<HTMLElement>, bonusId: string, scrollY: number) => (() => void) | undefined;
 }) {
   const list = civBonuses(c);
-  const [selected, setSelected] = useState<CivBonusEnt | null>(null);
-  const [originScrollY, setOriginScrollY] = useState(0);
+  const recovered = useBonusDialogRecovery(c.en, list);
+  const [selected, setSelected] = useState<CivBonusEnt | null>(recovered.bonus);
+  const [originScrollY, setOriginScrollY] = useState(recovered.scrollY);
   const dismiss = useCallback(() => setSelected(null), []);
   const row = (b: CivBonusEnt) => {
     const notes = !b.team && typeof b.idx === 'number' ? civBonusInsights(c.en, b.idx) : [];

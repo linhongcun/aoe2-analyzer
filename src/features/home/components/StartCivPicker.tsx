@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import type { CivPickerProps } from '../../../shared/ui/CivPicker';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 
 type PickerModule = { CivPicker: ComponentType<CivPickerProps> };
 const loadPicker = () => import('../../../shared/ui/CivPicker');
@@ -15,8 +16,10 @@ export default function StartCivPicker({ load = loadPicker, ...props }: CivPicke
       .then((module) => {
         if (live) setLoaded(module);
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error: unknown) => {
+        if (!live) return;
+        if (attempt > 0) handleDynamicImportError(error, () => live && setFailed(true), { manual: true, shouldProceed: () => live });
+        else setFailed(true);
       });
     return () => {
       live = false;

@@ -24,6 +24,7 @@ import { useNarrowTable } from '../../../shared/hooks/useNarrowTable';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { Loading, SearchInput } from '../../../shared/ui/widgets';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { BuildingCivRankTable } from './BuildingCivRankTable';
 import '../../../shared/styles/civ-rank.css';
@@ -154,13 +155,10 @@ export function BuildingCivRank({ building, core }: BuildingCivRankProps) {
     if (!needsGarrison || !inView || !trees || garrisonMod) return;
     let active = true;
     void loadGarrisonGeneralModule().then(
-      (mod) => {
+      (mod) => active && setGarrisonMod(mod),
+      (error: unknown) => {
         if (!active) return;
-        setGarrisonMod(mod);
-      },
-      () => {
-        if (!active) return;
-        setFailedAttempt(garrisonAttempt);
+        handleDynamicImportError(error, () => active && setFailedAttempt(garrisonAttempt), { manual: garrisonAttempt > 0, shouldProceed: () => active });
       },
     );
     return () => {

@@ -21,6 +21,7 @@ import {
 } from '../../../domain/startGame';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 
 const STEP_LABEL: Record<StepId, string> = {
   mode: '模式',
@@ -63,8 +64,10 @@ function useMapCatalog() {
       .then((list) => {
         if (live) setMaps(list);
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error: unknown) => {
+        if (!live) return;
+        if (attempt > 0) handleDynamicImportError(error, () => live && setFailed(true), { manual: true, shouldProceed: () => live });
+        else setFailed(true);
       });
     return () => {
       live = false;

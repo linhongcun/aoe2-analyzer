@@ -7,6 +7,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { hasMapCivMechanics, hasMapTactics } from '../../../data/mapTacticsIndex';
 import type { MapTacticsCollection } from '../../../domain/mapTactics';
 import { Icon } from '../../../shared/ui/Icon';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import type { MapTacticsSectionProps } from './MapTacticsSection';
 
 export interface MapTacticsLoaderProps {
@@ -88,9 +89,9 @@ export function MapTacticsLoader({ mapId, onBeforeSyncMapParam }: MapTacticsLoad
         setFailedKey(null);
         setLoaded({ mapId, Section: sectionMod.default, collection, MechanicsSlot });
       },
-      () => {
+      (error: unknown) => {
         if (!active) return;
-        setFailedKey(requestKey);
+        handleDynamicImportError(error, () => active && setFailedKey(requestKey), { manual: attempt > 0, shouldProceed: () => active });
       },
     );
     return () => {

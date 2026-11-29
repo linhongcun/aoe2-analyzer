@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { coreCache, loadCore, loadTrees, treesCache } from '../../data';
+import { handleDynamicImportError } from './chunkRecoveryBrowser';
 
 interface ResourceState<T> {
   data: T | null;
@@ -35,13 +36,19 @@ function useResource<T>(cached: T | null, load: () => Promise<T>) {
                 : current,
             );
         },
-        () => {
-          if (live && generation.current === ticket)
-            setState((current) =>
-              live && generation.current === ticket && current.generation === ticket && !current.data
-                ? { data: null, pending: false, error: true, generation: ticket }
-                : current,
-            );
+        (error: unknown) => {
+          handleDynamicImportError(
+            error,
+            () => {
+              if (live && generation.current === ticket)
+                setState((current) =>
+                  live && generation.current === ticket && current.generation === ticket && !current.data
+                    ? { data: null, pending: false, error: true, generation: ticket }
+                    : current,
+                );
+            },
+            { manual: attempt > 0, shouldProceed: () => live && generation.current === ticket },
+          );
         },
       );
     return () => {

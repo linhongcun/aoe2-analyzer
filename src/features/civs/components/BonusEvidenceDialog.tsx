@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { loadCore } from '../../../data';
+import { saveBonusDialogRecoveryIntent } from '../../../domain/chunkRecovery';
 import type { CivBonusEnt } from '../../../domain/civBonus';
 import type { Civ } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
+import { getSafeSessionStorage, handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { CivBonusText } from './civBonusText';
 import { createEvidenceLoader } from './evidenceLoader';
 import './civ-bonus-evidence.css';
@@ -40,23 +42,38 @@ export function BonusEvidenceDialog({
   const identityChanged = openingIdentity.key !== location.key || openingIdentity.civ !== c.en || openingIdentity.bonusId !== b.id;
   const [state, setState] = useState<LoadState>({ status: 'pending' });
 
-  const request = useCallback((scope: { active: boolean }) => {
-    const current = ++generation.current;
-    void loadEvidenceBundle().then(
-      ({ core, renderer: Content }) => {
-        if (scope.active && generation.current === current) setState({ status: 'ready', bundle: { core, Content } });
-      },
-      () => {
-        if (scope.active && generation.current === current) setState({ status: 'error' });
-      },
-    );
-  }, []);
+  const request = useCallback(
+    (scope: { active: boolean }, manual = false) => {
+      const current = ++generation.current;
+      void loadEvidenceBundle().then(
+        ({ core, renderer: Content }) => {
+          if (scope.active && generation.current === current) setState({ status: 'ready', bundle: { core, Content } });
+        },
+        (error: unknown) => {
+          handleDynamicImportError(
+            error,
+            () => {
+              if (scope.active && generation.current === current) setState({ status: 'error' });
+            },
+            {
+              manual,
+              shouldProceed: () => scope.active && generation.current === current,
+              beforeReload: () => {
+                saveBonusDialogRecoveryIntent(getSafeSessionStorage(), { civ: c.en, bonusId: b.id, scrollY: originScrollY });
+              },
+            },
+          );
+        },
+      );
+    },
+    [b.id, c.en, originScrollY],
+  );
 
   useEffect(() => {
     if (!open || identityChanged) return;
     const scope = { active: true };
     requestScope.current = scope;
-    request(scope);
+    request(scope, false);
     return () => {
       scope.active = false;
     };
@@ -66,7 +83,7 @@ export function BonusEvidenceDialog({
     const scope = requestScope.current;
     if (!scope?.active) return;
     setState({ status: 'pending' });
-    request(scope);
+    request(scope, true);
   }, [request]);
 
   useEffect(

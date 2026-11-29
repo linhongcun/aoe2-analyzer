@@ -1,8 +1,22 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createElement } from 'react';
+import { createElement, StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { civs, loadCore } from '../../src/data';
+import {
+  BONUS_DIALOG_RECOVERY_STORAGE_KEY,
+  BONUS_DIALOG_RECOVERY_WINDOW_MS,
+  clearBonusDialogRecoveryIntent,
+  consumeBonusDialogRecoveryIntent,
+  isValidBonusDialogRecoveryIntent,
+  parseBonusDialogRecoveryIntent,
+  peekBonusDialogRecoveryIntent,
+  saveBonusDialogRecoveryIntent,
+  serializeBonusDialogRecoveryIntent,
+  type ReloadStorageLike,
+} from '../../src/domain/chunkRecovery';
+import { useBonusDialogRecovery } from '../../src/features/civs/components/BonusRows';
 import { CivBonusText } from '../../src/features/civs/components/civBonusText';
 import { createEvidenceLoader } from '../../src/features/civs/components/evidenceLoader';
 import { civBonuses } from '../../src/domain/civBonus';
@@ -132,5 +146,145 @@ describe('civ bonus return commits and POP matching', () => {
     expect(matchesBonusReturn(snapshot, { ...source, civ: 'Romans' }, { key: 'destination', idx: 8 }, { key: 'source', idx: 7 })).toBe(false);
     expect(matchesBonusReturn(snapshot, source, { key: 'other', idx: 8 }, { key: 'source', idx: 7 })).toBe(false);
     expect(matchesBonusReturn(snapshot, source, { key: 'destination', idx: 8 }, { key: 'source', idx: 6 })).toBe(false);
+  });
+});
+
+function createMemoryStore(initial: Record<string, string> = {}): ReloadStorageLike {
+  const map = new Map<string, string>(Object.entries(initial));
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => {
+      map.set(key, value);
+    },
+    removeItem: (key) => {
+      map.delete(key);
+    },
+  };
+}
+
+describe('civ bonus dialog recovery intent and StrictMode consumption (Issue 1669)', () => {
+  const t0 = 1_700_000_000_000;
+  const britons = civs.find((civ) => civ.en === 'Britons')!;
+  const britonsList = civBonuses(britons);
+  const britonsIds = new Set(britonsList.map((b) => b.id));
+
+  it('serializes, parses, validates TTL/civ/bonusId and consumes once', () => {
+    const serialized = serializeBonusDialogRecoveryIntent({ civ: 'Britons', bonusId: 'Britons-0', scrollY: 318.6, ts: t0 });
+    expect(serialized).not.toBeNull();
+    const parsed = parseBonusDialogRecoveryIntent(serialized);
+    expect(parsed).toEqual({ civ: 'Britons', bonusId: 'Britons-0', scrollY: 319, ts: t0 });
+    expect(isValidBonusDialogRecoveryIntent(parsed, 'Britons', t0 + BONUS_DIALOG_RECOVERY_WINDOW_MS - 1)).toBe(true);
+    expect(isValidBonusDialogRecoveryIntent(parsed, 'Britons', t0 + BONUS_DIALOG_RECOVERY_WINDOW_MS)).toBe(false);
+    expect(isValidBonusDialogRecoveryIntent(parsed, 'Britons', t0 - 1)).toBe(false);
+    expect(isValidBonusDialogRecoveryIntent(parsed, 'Romans', t0 + 100)).toBe(false);
+
+    expect(serializeBonusDialogRecoveryIntent({ civ: ' ', bonusId: 'Britons-0', scrollY: 0, ts: t0 })).toBeNull();
+    expect(parseBonusDialogRecoveryIntent('{bad')).toBeNull();
+    expect(parseBonusDialogRecoveryIntent(JSON.stringify({ civ: 'Britons', bonusId: 'Britons-0', scrollY: -5, ts: t0 }))).toBeNull();
+
+    const store = createMemoryStore();
+    expect(saveBonusDialogRecoveryIntent(store, { civ: 'Britons', bonusId: 'Britons-0', scrollY: 240 }, t0)).toBe(true);
+    expect(consumeBonusDialogRecoveryIntent(store, 'Britons', britonsIds, t0 + 500)).toEqual({
+      civ: 'Britons',
+      bonusId: 'Britons-0',
+      scrollY: 240,
+      ts: t0,
+    });
+    expect(store.getItem(BONUS_DIALOG_RECOVERY_STORAGE_KEY)).toBeNull();
+    expect(consumeBonusDialogRecoveryIntent(store, 'Britons', britonsIds, t0 + 500)).toBeNull();
+
+    // 过期、跨文明、无效 bonusId 与损坏 JSON 均静默丢弃并移除记录
+    for (const [raw, civ, now] of [
+      [JSON.stringify({ civ: 'Britons', bonusId: 'Britons-0', scrollY: 100, ts: t0 }), 'Britons', t0 + BONUS_DIALOG_RECOVERY_WINDOW_MS],
+      [JSON.stringify({ civ: 'Romans', bonusId: 'Romans-0', scrollY: 100, ts: t0 }), 'Britons', t0 + 100],
+      [JSON.stringify({ civ: 'Britons', bonusId: 'Britons-999', scrollY: 100, ts: t0 }), 'Britons', t0 + 100],
+      ['{broken', 'Britons', t0 + 100],
+    ] as const) {
+      store.setItem(BONUS_DIALOG_RECOVERY_STORAGE_KEY, raw);
+      expect(consumeBonusDialogRecoveryIntent(store, civ, britonsIds, now)).toBeNull();
+      expect(store.getItem(BONUS_DIALOG_RECOVERY_STORAGE_KEY)).toBeNull();
+    }
+
+    const brokenStore: ReloadStorageLike = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    expect(saveBonusDialogRecoveryIntent(brokenStore, { civ: 'Britons', bonusId: 'Britons-0', scrollY: 120 }, t0)).toBe(false);
+    expect(consumeBonusDialogRecoveryIntent(brokenStore, 'Britons', britonsIds, t0)).toBeNull();
+  });
+
+  it('useBonusDialogRecovery survives React 18 StrictMode double invocation, restores scroll and clears once', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('window', { scrollTo });
+    try {
+      const store = createMemoryStore();
+      saveBonusDialogRecoveryIntent(store, { civ: 'Britons', bonusId: 'Britons-team', scrollY: 360 });
+      // 只读 peek 可重复调用而不清库，保证 StrictMode 双调惰性初始化不丢状态
+      expect(peekBonusDialogRecoveryIntent(store, 'Britons', britonsIds).status).toBe('matched');
+      expect(peekBonusDialogRecoveryIntent(store, 'Britons', britonsIds).status).toBe('matched');
+      expect(store.getItem(BONUS_DIALOG_RECOVERY_STORAGE_KEY)).not.toBeNull();
+
+      const ops: string[] = [];
+      const tracedStore: ReloadStorageLike = {
+        getItem: (key) => {
+          ops.push('get');
+          return store.getItem(key);
+        },
+        setItem: (key, value) => store.setItem(key, value),
+        removeItem: (key) => {
+          ops.push('remove');
+          store.removeItem(key);
+        },
+      };
+      const getStorage = () => tracedStore;
+      let latest: { bonusId: string | null; scrollY: number } = { bonusId: null, scrollY: 0 };
+
+      function Probe({ civ }: { civ: string }) {
+        const recovered = useBonusDialogRecovery(civ, britonsList, getStorage);
+        latest = { bonusId: recovered.bonus?.id ?? null, scrollY: recovered.scrollY };
+        return null;
+      }
+
+      let renderer!: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(createElement(StrictMode, null, createElement(Probe, { civ: 'Britons' })));
+      });
+      // 初始化阶段仅读取，提交期 effect 再移除，顺序严格不倒置（确保 StrictMode 双调用不丢状态）
+      expect(ops.filter((op) => op === 'get').length).toBeGreaterThanOrEqual(1);
+      expect(ops.lastIndexOf('get')).toBeLessThan(ops.indexOf('remove'));
+      expect(latest).toEqual({ bonusId: 'Britons-team', scrollY: 360 });
+      expect(store.getItem(BONUS_DIALOG_RECOVERY_STORAGE_KEY)).toBeNull();
+      expect(scrollTo).toHaveBeenCalledWith(0, 360);
+      await act(async () => renderer.unmount());
+
+      // 二次挂载不会重复打开
+      scrollTo.mockClear();
+      await act(async () => {
+        renderer = create(createElement(StrictMode, null, createElement(Probe, { civ: 'Britons' })));
+      });
+      expect(latest).toEqual({ bonusId: null, scrollY: 0 });
+      expect(scrollTo).not.toHaveBeenCalled();
+      await act(async () => renderer.unmount());
+
+      // 跨文明或无效记录静默清除且不干扰滚动
+      saveBonusDialogRecoveryIntent(store, { civ: 'Romans', bonusId: 'Romans-0', scrollY: 200 });
+      await act(async () => {
+        renderer = create(createElement(StrictMode, null, createElement(Probe, { civ: 'Britons' })));
+      });
+      expect(latest).toEqual({ bonusId: null, scrollY: 0 });
+      expect(store.getItem(BONUS_DIALOG_RECOVERY_STORAGE_KEY)).toBeNull();
+      expect(scrollTo).not.toHaveBeenCalled();
+      await act(async () => renderer.unmount());
+      expect(clearBonusDialogRecoveryIntent(null)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

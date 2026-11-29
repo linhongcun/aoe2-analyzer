@@ -21,6 +21,7 @@ import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
 import { GameClockLink } from '../../shared/ui/GameClockLink';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
 import './relicIncome.css';
 
 const resourceNames = { Gold: '黄金', Food: '食物', Wood: '木材', Stone: '石料' };
@@ -53,8 +54,9 @@ export default function RelicIncome() {
         if (!validRelicIncomeData(data)) throw new Error('Invalid relic data');
         if (active) setLoaded({ data, error: false });
       })
-      .catch(() => {
-        if (active) setLoaded({ data: null, error: true });
+      .catch((error: unknown) => {
+        if (!active) return;
+        handleDynamicImportError(error, () => active && setLoaded({ data: null, error: true }), { manual: retry > 0, shouldProceed: () => active });
       });
     return () => {
       active = false;

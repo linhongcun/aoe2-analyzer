@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { navalSliceKey, type EvalAge, type NavalEvalSliceKey, type NavalEvaluationData } from '../domain/civEvaluationTypes';
+import { handleDynamicImportError } from '../shared/utils/chunkRecoveryBrowser';
 
 export type NavalLoaderMod = typeof import('./civEvaluationNaval');
 
@@ -67,8 +68,12 @@ export function useNavalEvaluation(
         (loaded) => {
           if (active) setState({ slot: key, data: loaded, error: false });
         },
-        () => {
-          if (active) setState({ slot: key, data: null, error: true });
+        (error: unknown) => {
+          if (!active) return;
+          handleDynamicImportError(error, () => active && setState({ slot: key, data: null, error: true }), {
+            manual: sliceRetryCount > 0,
+            shouldProceed: () => active,
+          });
         },
       );
     return () => {

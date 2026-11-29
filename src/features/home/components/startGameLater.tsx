@@ -4,6 +4,7 @@ import { civByEn, civs } from '../../../data';
 import { buildsPath, explicitMatchupPath } from '../../../domain/matchupRoute';
 import { sceneSupported } from '../../../domain/startGameInputs';
 import { mapGuides } from '../../../domain/mapGuides';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import MapEditorial from './MapEditorial';
 import CivPicker from './StartCivPicker';
 import { OwnCivChip, TeamMates, TeamMatesSummary, TeamFitLink } from './StartPlayers';
@@ -75,8 +76,10 @@ function ScenarioLoader(props: SceneProps) {
       .then((module) => {
         if (live) setLoaded({ Component: module.default });
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error: unknown) => {
+        if (!live) return;
+        if (attempt > 0) handleDynamicImportError(error, () => live && setFailed(true), { manual: true, shouldProceed: () => live });
+        else setFailed(true);
       });
     return () => {
       live = false;
@@ -328,8 +331,10 @@ function PlanLoader({ state }: { state: StartState }) {
       .then((m) => {
         if (live) setComponent(() => m.default);
       })
-      .catch(() => {
-        if (live) setFailed(true);
+      .catch((error: unknown) => {
+        if (!live) return;
+        if (attempt > 0) handleDynamicImportError(error, () => live && setFailed(true), { manual: true, shouldProceed: () => live });
+        else setFailed(true);
       });
     return () => {
       live = false;

@@ -5,6 +5,7 @@ import { usePatchArchives } from '../../data/patchHistory';
 import { archivedTarget, historyFor } from '../../domain/patchHistory';
 import type { LegacyHistoryBookmark } from '../../domain/patches';
 import { resolveUnitOrForm } from '../../domain/unitForm';
+import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
 
 function LegacyRetiredTechRedirect({ catalogId, fallback }: { catalogId: string; fallback: ReactNode }) {
   const { archives, error } = usePatchArchives();
@@ -26,8 +27,8 @@ function LegacyActiveCatalogRedirect({ target, fallback }: { target: LegacyHisto
       (loaded) => {
         if (active) setCore(loaded);
       },
-      () => {
-        if (active) setFailed(true);
+      (error: unknown) => {
+        if (active) handleDynamicImportError(error, () => active && setFailed(true), { shouldProceed: () => active });
       },
     );
     return () => {
