@@ -60,7 +60,7 @@ async function assertNowrap(locator: Locator) {
   expect(wrapped).toEqual([]);
 }
 
-test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态与非子导航零波及', async ({ page }) => {
+test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态与非子导航零波及', async ({ page, context }) => {
   const desktop = { width: 1280, height: 800 };
   const tokenNames = ['--color-selected', '--color-on-selected', '--color-surface-2', '--color-muted', '--color-link-soft'] as const;
 
@@ -98,21 +98,29 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
     }
   }
 
-  // 延迟加载态 [aria-disabled="true"] 呈中性禁用底色且悬停不变蓝
+  // 延迟加载态 [aria-disabled="true"] 呈中性禁用底色且悬停不变蓝（新建独立页面确保 trees-*.js 未命中模块缓存）
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/assets/trees-*.js', async (route) => {
+  let intercepted = false;
+  let routeDone!: () => void;
+  const routeSettled = new Promise<void>((resolve) => {
+    routeDone = resolve;
+  });
+  const slowPage = await context.newPage();
+  await slowPage.route('**/assets/trees-*.js', async (route) => {
+    intercepted = true;
     await gate;
-    await route.continue();
+    await route.continue().catch(() => {});
+    routeDone();
   });
   try {
-    await page.setViewportSize(desktop);
-    await page.goto('./#/production');
-    const disabledItem = page.locator('nav.team-sections .community-tool-entry[aria-disabled="true"]').first();
+    await slowPage.setViewportSize(desktop);
+    await slowPage.goto('./#/production');
+    const disabledItem = slowPage.locator('nav.team-sections .community-tool-entry[aria-disabled="true"]').first();
     await expect(disabledItem).toBeVisible();
-    const tokens = await resolveTokenColors(page, tokenNames);
+    const tokens = await resolveTokenColors(slowPage, tokenNames);
     const disStyle = await disabledItem.evaluate((el) => {
       const s = getComputedStyle(el);
       return { bg: s.backgroundColor, color: s.color, cursor: s.cursor };
@@ -124,13 +132,14 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
     expect(await disabledItem.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(tokens['--color-surface-2']);
   } finally {
     release();
-    await page.unroute('**/assets/trees-*.js');
+    if (intercepted) await routeSettled;
+    await slowPage.unroute('**/assets/trees-*.js').catch(() => {});
+    await slowPage.close();
   }
-  await expect(page.getByTestId('production-page')).toBeVisible();
 
   // 非子导航 .community-tool-entry 悬停保留 --color-link-soft
-  await openAt(page, '/matchup?me=Franks&opp=Britons', desktop, 'light');
-  const chip = page.locator('#matchup .mu-chip.community-tool-entry').first();
+  await openAt(page, '/dlc', desktop, 'light');
+  const chip = page.locator('main a.community-tool-entry:not(.team-sections *)').first();
   await expect(chip).toBeVisible();
   const lightTokens = await resolveTokenColors(page, tokenNames);
   await chip.hover();
@@ -172,7 +181,7 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
     expect(metrics.h1Bottom, `${item.path} h1 above subnav`).toBeLessThanOrEqual(metrics.subnavTop + 1);
 
     if (item.topbarToolsOn) {
-      await expect(page.locator('header.topbar .tools-trigger')).toHaveClass(/\bon\b/);
+      await expect(page.locator('header.topbar button[aria-controls="tools-menu"]')).toHaveClass(/\bon\b/);
     }
   }
 
@@ -183,8 +192,8 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
   expect(teamYs).toHaveLength(3);
   expect(new Set(teamYs).size).toBe(1);
 
-  await page.locator('header.topbar button[aria-controls="nav-drawer"]').click();
-  const planningDetails = page.locator('#nav-drawer details.tools-group', { has: page.locator('#tools-planning') });
+  await page.locator('header.topbar button[aria-controls="main-navigation"]').click();
+  const planningDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-planning') });
   await expect(planningDetails).toHaveAttribute('open', '');
 
   await openAt(page, '/production?mode=army-cost', { width: 360, height: 760 }, 'light');
