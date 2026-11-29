@@ -11,7 +11,7 @@
 }
 
 .ud-reverse {
-  scroll-margin-top: calc(var(--nav-h) + var(--space-4));
+  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   padding: var(--space-6);

@@ -142,7 +142,7 @@
   --shadow-2: 0 2px 12px #0000000f, 0 0 0 1px var(--color-border); /* 搜索框、浮层 */
   --shadow-3: 0 12px 40px #0000001f; /* 命令面板、弹窗 */
   --focus-ring: 0 0 0 3px #0066cc55;
-  --nav-h: 52px;
+  --nav-h: 64px;
   --content-max: 1200px;
 
   /* —— 旧令牌 → 新值（兼容层） —— */
@@ -223,4 +223,10 @@
   --shadow-2: 0 0 0 1px var(--color-border);
   --shadow-3: 0 12px 40px #00000099;
   --focus-ring: 0 0 0 3px #4da3ff88;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --nav-h: 61px;
+  }
 }

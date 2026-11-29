@@ -154,17 +154,8 @@
 .ud .detail-copy-button {
   border-radius: var(--radius-pill);
 }
-.ud-jump,
 .ud-tools {
   justify-content: flex-start;
-}
-.ud-jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 0 12px;
-  border-bottom: 1px solid var(--color-line);
-  padding-inline: 10px;
 }
 .ud-garrison-list {
   list-style: none;
@@ -193,18 +184,6 @@
 .ud-garrison-row .ud-btn {
   min-height: 44px;
   min-width: 44px;
-}
-.ud-jump button {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--color-muted);
-  font-size: 13px;
-}
-.ud-jump button:hover {
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
 }
 .ud-civ {
   display: flex;
@@ -625,7 +604,7 @@
   font-weight: 700;
 }
 .ud [id] {
-  scroll-margin-top: 80px;
+  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);
 }
 
 @media (max-width: 900px) {
@@ -655,12 +634,6 @@
   .ud h1,
   .ud-stat-val {
     font-size: 22px;
-  }
-  .ud-jump {
-    display: none;
-  }
-  .ud[data-view='overview'] .ud-jump {
-    display: flex;
   }
   .ud-garrison-row {
     grid-template-columns: minmax(0, 1fr);

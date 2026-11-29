@@ -1,7 +1,7 @@
 /* 文明详情阅读页。颜色只引用现有主题令牌，随 data-theme 的 light / dark 切换。 */
 
 .civ-read {
-  --civ-chapter-bar-height: 44px;
+  --civ-chapter-bar-height: 45px;
   --civ-bg: var(--color-bg);
   --civ-bg-deep: var(--color-surface-2);
   --civ-lift: var(--color-surface-2);
@@ -60,41 +60,7 @@
 }
 
 .civ-read nav.civ-chapters {
-  position: sticky;
-  top: var(--nav-h);
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 0 12px;
   margin: 8px 0 0;
-  padding: 0;
-  overflow-x: visible;
-  border-bottom: 1px solid var(--civ-line);
-  background: var(--civ-bg);
-}
-
-.civ-chapters a {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  justify-content: center;
-  border-bottom: 2px solid transparent;
-  color: var(--civ-ink-2);
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.civ-chapters a:hover {
-  color: var(--civ-ink);
-}
-
-.civ-read .civ-chapters a[aria-current] {
-  border-bottom-color: var(--civ-gold);
-  color: var(--civ-ink);
-  font-weight: 600;
 }
 
 .civ-identity,
@@ -105,7 +71,7 @@
 #formations,
 #more,
 #patches {
-  scroll-margin-top: calc(var(--nav-h) + var(--civ-chapter-bar-height) + 12px);
+  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
 }
 
 #pro {
@@ -541,7 +507,7 @@
   min-width: 0;
   margin-top: 20px;
   padding: 20px 24px 24px;
-  scroll-margin-top: calc(var(--nav-h) + var(--civ-chapter-bar-height) + 12px);
+  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
 }
 
 .civ-techtree > .civ-tt-title {

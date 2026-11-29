@@ -126,7 +126,10 @@ test('#1283 页内跳转条顺序与正文可见章节自上而下完全一致',
     ['/unit/1738', '1738'],
   ] as const) {
     await page.goto(`./#${hash}`);
-    await expect(page.locator('#unit .ud-en')).toContainText(`id ${unitId}`);
+    const subtitle = page.locator('#unit .ud-en');
+    await expect(subtitle).toBeVisible();
+    await expect(subtitle).toHaveText(/^[A-Za-z][A-Za-z0-9 .,'()-]+$/);
+    await expect(subtitle).not.toContainText(`id ${unitId}`);
     const snapshot = await page.evaluate((map) => {
       const labels = Array.from(document.querySelectorAll('.ud-jump button')).map((el) => el.textContent?.trim() ?? '');
       const ids = labels.map((label) => map[label] ?? '');

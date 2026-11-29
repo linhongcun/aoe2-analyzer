@@ -17,10 +17,11 @@ import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountVi
 import { supportsUnitCivRank } from '../../../domain/unitCivRank';
 import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
 import { trainingSites } from '../../../domain/unitTrainingSites';
-import { AgeImg, DlcBadge, UnitIcon } from '../../../shared/ui/art';
+import { AgeImg, DlcBadgeL, UnitIcon } from '../../../shared/ui/art';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
+import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon } from '../../../shared/ui/Icon';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { InsightSlot } from '../../../shared/ui/InsightSlot';
@@ -57,6 +58,7 @@ import { UnitSimSection } from './UnitSimSection';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
 import './unit-detail.css';
 import './unit-detail-1283.css';
+import '../../../shared/ui/detailHeaderChips.css';
 
 const JUMPS = [
   ['unit-core', '属性'],
@@ -218,6 +220,19 @@ export default function UnitDetail() {
     <p role="alert">科技树资料尚不可用，目录资料仍可查看。</p>
   );
 
+  const chapterItems: DetailChapterItem[] = JUMPS.filter(
+    ([id]) =>
+      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) && (id !== 'unit-garrison' || !workspace) && (id !== 'unit-civ-rank' || showCivRank),
+  ).map(([id, label]) => ({
+    kind: 'button',
+    id,
+    label,
+    onClick: () => {
+      if (id === 'unit-history') openHistory();
+      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    },
+  }));
+
   return (
     <section id="unit" className="pane ud" data-view={workspace ? 'simulator' : 'overview'}>
       <Breadcrumbs current={u.zh} />
@@ -231,9 +246,7 @@ export default function UnitDetail() {
             {u.zh}
             {(relation || peers.length > 0 || conf.length > 0) && <span className="civnote">{civNote(u, cz)}</span>}
           </h1>
-          <p className="ud-en">
-            {u.en} · id <span className="num nw">{u.id}</span>
-          </p>
+          <p className="ud-en">{u.en}</p>
           <div className="ud-tags">
             {typeLabel && (
               <span className="ud-tag" data-t="unit-type">
@@ -253,7 +266,7 @@ export default function UnitDetail() {
               )}
             </span>
             {alternate ? <span className="ud-tag">非独立训练单位</span> : trainingBuilding}
-            <DlcBadge i={u.dlc} />
+            <DlcBadgeL i={u.dlc} />
           </div>
           {u.id === 93 && (
             <p className="ud-kicker" data-t="spear-age">
@@ -290,25 +303,7 @@ export default function UnitDetail() {
 
       {relation && <FormBar {...relation} />}
 
-      <nav className="ud-jump" aria-label="本页章节">
-        {JUMPS.filter(
-          ([id]) =>
-            (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
-            (id !== 'unit-garrison' || !workspace) &&
-            (id !== 'unit-civ-rank' || showCivRank),
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              if (id === 'unit-history') openHistory();
-              document.getElementById(id)?.scrollIntoView({ block: 'start' });
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <DetailChapterNav items={chapterItems} className="ud-jump" routeKey={`${u.id}:${workspace ? 'sim' : 'ov'}`} />
 
       <div className="ud-civ">
         {!alternate && <CivPicker id="unitciv" label="选择文明" value={context?.en ?? ''} onChange={setCiv} none="不指定" />}

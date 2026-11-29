@@ -9,6 +9,7 @@ import { techEffectEntries, techTypeMark } from '../../../domain/techDetailView'
 import { TECH_AKA } from '../../../data/aliases';
 import { AgeImg, BuildingIcon, CivChip, CivIcon, CostView, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
+import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon } from '../../../shared/ui/Icon';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { Breadcrumbs } from '../../../shared/ui/layout';
@@ -25,6 +26,7 @@ import { TechPopulationChanges } from './TechPopulationChanges';
 import { TechRepeatableRule } from './TechRepeatableRule';
 import '../../../shared/ui/contextLinks.css';
 import './tech-detail.css';
+import '../../../shared/ui/detailHeaderChips.css';
 
 export default function TechDetail() {
   const { id = '' } = useParams();
@@ -72,6 +74,15 @@ export default function TechDetail() {
   const ageTech = tech.id === 101 || tech.id === 102 || tech.id === 103 ? tech.id : null;
   const payoffHref = payoffEntryHref(tech);
   const jump = (target: string) => document.getElementById(target)?.scrollIntoView({ block: 'start' });
+  const chapterItems: DetailChapterItem[] = [
+    { kind: 'button', id: 'tech-research', label: '研究', onClick: () => jump('tech-research') },
+    ...(costChanges ? [{ kind: 'button' as const, id: 'tech-cost-changes', label: '费用变化', onClick: () => jump('tech-cost-changes') }] : []),
+    ...(popChanges ? [{ kind: 'button' as const, id: 'tech-population-changes', label: '人口空间变化', onClick: () => jump('tech-population-changes') }] : []),
+    ...(entries.length > 0 ? [{ kind: 'button' as const, id: 'affects', label: '作用对象', onClick: () => jump('affects') }] : []),
+    ...(tech.desc.trim() ? [{ kind: 'button' as const, id: 'tech-notes', label: '说明', onClick: () => jump('tech-notes') }] : []),
+    { kind: 'button', id: 'tech-civs', label: '文明', onClick: () => jump('tech-civs') },
+    ...(previous || next.length > 0 ? [{ kind: 'button' as const, id: 'tech-links', label: '目录关联', onClick: () => jump('tech-links') }] : []),
+  ];
 
   return (
     <section id="tech" className="pane td">
@@ -125,39 +136,7 @@ export default function TechDetail() {
         </div>
       </div>
 
-      <nav className="td-jump" aria-label="本页章节">
-        <button type="button" onClick={() => jump('tech-research')}>
-          研究
-        </button>
-        {costChanges && (
-          <button type="button" onClick={() => jump('tech-cost-changes')}>
-            费用变化
-          </button>
-        )}
-        {popChanges && (
-          <button type="button" onClick={() => jump('tech-population-changes')}>
-            人口空间变化
-          </button>
-        )}
-        {entries.length > 0 && (
-          <button type="button" onClick={() => jump('affects')}>
-            作用对象
-          </button>
-        )}
-        {tech.desc.trim() && (
-          <button type="button" onClick={() => jump('tech-notes')}>
-            说明
-          </button>
-        )}
-        <button type="button" onClick={() => jump('tech-civs')}>
-          文明
-        </button>
-        {(previous || next.length > 0) && (
-          <button type="button" onClick={() => jump('tech-links')}>
-            目录关联
-          </button>
-        )}
-      </nav>
+      <DetailChapterNav items={chapterItems} className="td-jump" routeKey={String(tech.id)} />
 
       <section className="td-research" id="tech-research" aria-label="研究">
         <h2>研究</h2>
@@ -196,6 +175,7 @@ export default function TechDetail() {
           </p>
         )}
         <TechRepeatableRule
+          key={tech.id}
           repeatable={tech.repeatable}
           researchScope={tech.id === 408 ? '本条的研究规则只指随机地图的「间谍」。弑君模式的「叛徒」是可以反复付费使用的指令。' : undefined}
         />
