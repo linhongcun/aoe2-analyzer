@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
@@ -9,6 +10,7 @@ import units from '../../data/game/units.json';
 import Home from '../../src/features/home/components/Home';
 import { HOME_AGE_PICS, HOME_BUILDING_PICS, HOME_EMBLEM_CIVS, HOME_UNIT_PICS } from '../../src/features/home/homeReference';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
+import { QUICK_TOOL_SECTIONS } from '../../src/shared/nav/sections';
 
 const home = (search = '') => renderToStaticMarkup(createElement(StaticRouter, { location: { pathname: '/', search } }, createElement(Home)));
 
@@ -68,5 +70,68 @@ describe('首页方向 B #876', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('Issue 1638 Home SSR 渲染常用计算工具快捷直达条且与 QUICK_TOOL_SECTIONS 单源一致', () => {
+    const html = home();
+    const refIdx = html.indexOf('class="home-ref"');
+    const quickIdx = html.indexOf('data-testid="home-quick"');
+    const catalogIdx = html.indexOf('data-testid="home-catalog"');
+    expect(refIdx).toBeGreaterThan(-1);
+    expect(quickIdx).toBeGreaterThan(refIdx);
+    expect(catalogIdx).toBeGreaterThan(quickIdx);
+
+    const quickSection = html.slice(html.lastIndexOf('<section', quickIdx), catalogIdx);
+    expect(quickSection).toContain('<section class="home-quick" data-testid="home-quick" aria-labelledby="home-quick-title">');
+    expect(quickSection).toContain('<h2 id="home-quick-title" class="home-quick-title">常用计算工具</h2>');
+    expect(quickSection).not.toContain('<nav');
+    expect(quickSection).not.toContain('home-group');
+    expect(quickSection).not.toContain('data-k=');
+    expect(quickSection).not.toContain('title=');
+    expect(quickSection).not.toContain('href="/civs"');
+
+    const linkTags = [...quickSection.matchAll(/<a\b[^>]*class="home-quick-item"[^>]*>/g)];
+    const hrefs = linkTags.map((match) => match[0].match(/href="([^"]+)"/)?.[1]);
+    const labels = [...quickSection.matchAll(/<span class="home-quick-label nw">([^<]+)<\/span>/g)].map((match) => match[1]);
+    expect(hrefs).toEqual(QUICK_TOOL_SECTIONS.map((section) => section.path));
+    expect(hrefs).toEqual(['/duel', '/matchup', '/production', '/simulator', '/compare']);
+    expect(labels).toEqual(QUICK_TOOL_SECTIONS.map((section) => section.label));
+    expect(labels).toEqual(['单位 PK', '对局助手', '持续生产', '科技模拟器', '文明对比']);
+
+    const iconWrappers = [...quickSection.matchAll(/<span class="home-quick-icon" aria-hidden="true">/g)];
+    expect(iconWrappers).toHaveLength(QUICK_TOOL_SECTIONS.length);
+    const arrowSvgs = [...quickSection.matchAll(/<svg\b[^>]*class="[^"]*\bhome-quick-arrow\b[^"]*"[^>]*>/g)];
+    expect(arrowSvgs).toHaveLength(QUICK_TOOL_SECTIONS.length);
+    for (const [svg] of arrowSvgs) {
+      expect(svg).toContain('aria-hidden="true"');
+    }
+  });
+
+  it('Issue 1638 Home.tsx 单源消费 QUICK_TOOL_SECTIONS 且 home.css 规则与令牌守卫闭环', () => {
+    const homeSrc = readFileSync('src/features/home/components/Home.tsx', 'utf8');
+    const homeCss = readFileSync('src/features/home/home.css', 'utf8');
+    const rawHexOrColor = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])|\b(?:rgb|rgba|hsl|hsla)\(/i;
+
+    expect(homeSrc).toContain('QUICK_TOOL_SECTIONS.map');
+    expect(homeSrc).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
+    expect(homeSrc).not.toMatch(rawHexOrColor);
+
+    const quickBlock = homeCss.match(/\.home-quick\s*\{([^}]*)\}/)?.[1] ?? '';
+    const quickListBlock = homeCss.match(/\.home-quick-list\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(quickBlock).toContain('overflow: visible;');
+    expect(quickListBlock).toContain('overflow: visible;');
+    expect(homeCss).toContain('.home-quick-item .home-quick-arrow');
+    expect(homeCss).toContain('@media (max-width: 1040px)');
+    expect(homeCss).toContain('@media (max-width: 400px)');
+    expect(homeCss).not.toMatch(rawHexOrColor);
+
+    const media900Start = homeCss.indexOf('@media (max-width: 900px)');
+    const media640Start = homeCss.indexOf('@media (max-width: 640px)');
+    expect(media900Start).toBeGreaterThan(-1);
+    expect(media640Start).toBeGreaterThan(media900Start);
+    const media900Block = homeCss.slice(media900Start, media640Start);
+    expect(media900Block.match(/\.home-catalog\s*\{/g)).toHaveLength(1);
+    expect(media900Block).toContain('margin-top: var(--space-6);');
+    expect(media900Block).not.toContain('margin-top: 28px;');
   });
 });
