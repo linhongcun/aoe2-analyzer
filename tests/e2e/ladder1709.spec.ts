@@ -23,6 +23,108 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 const ready = (page: Page) => expect(panel(page)).toHaveAttribute('data-status', 'ready');
 const absence = (page: Page) => expect(panel(page)).toHaveAttribute('data-status', 'never-published');
 
+for (const [suffix, keyboard] of [
+  ['', false],
+  ['?view=table', true],
+] as const) {
+  test(`#1709 R1 默认全图 ${suffix || '裸地址'} 404 可同版重试`, async ({ page }) => {
+    const reads: string[] = [];
+    await page.route(ASSET, (route) => {
+      reads.push(route.request().url());
+      return route.fulfill(reads.length === 1 ? { status: 404 } : { contentType: 'application/json', body: file });
+    });
+    await page.goto(`./#/ladder${suffix}`);
+    await expect(panel(page)).toHaveAttribute('data-status', 'static-read-error');
+    await expect(page).toHaveURL(/#\/ladder$/);
+    const retry = panel(page).getByRole('button', { name: '重试' });
+    if (keyboard) await retry.press('Enter');
+    else await retry.click();
+    await ready(page);
+    await expect(panel(page).getByRole('heading')).toBeFocused();
+    expect(reads).toHaveLength(2);
+    expect(reads[1]).toBe(reads[0]);
+  });
+}
+
+for (const edit of ['condition', 'directory'] as const) {
+  test(`#1709 R1 Forward 不信已替换的地图前驱：${edit}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#/maps?map=arabia');
+    await toLadder(page).click();
+    await absence(page);
+    const returnLink = page.getByRole('link', { name: '返回阿拉伯地图' });
+    const originHref = await returnLink.getAttribute('href');
+    const destination = await entry(page);
+    await page.goBack();
+    await expect(toLadder(page)).toBeFocused();
+    const original = await entry(page);
+    if (edit === 'condition') await mode(page).selectOption('1v1');
+    else await page.getByRole('button', { name: '返回目录', exact: true }).click();
+    await expect.poll(async () => (await entry(page)).key).not.toBe(original.key);
+    const edited = await entry(page);
+    expect(edited.idx).toBe(original.idx);
+    await page.goForward();
+    // Native Back must still land on the edited entry; only the explicit link falls back.
+    await expect(returnLink).toBeVisible();
+    await page.goBack();
+    expect(await entry(page)).toEqual(edited);
+    await page.goForward();
+    await expect(returnLink).toHaveAttribute('href', originHref!);
+    await returnLink.click();
+    await expect(toLadder(page)).toBeVisible();
+    expect(new URL(page.url()).hash).toBe(originHref);
+    expect((await entry(page)).idx).toBe(destination.idx + 1);
+    await expect(toLadder(page)).not.toBeFocused();
+  });
+}
+
+for (const operated of [false, true]) {
+  test(`#1709 R1 延迟战术规范化后${operated ? '保留玩家已选焦点' : '第一次显式返回仍回焦'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/assets\/MapTacticsSection-[\w-]+\.js$/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto('./#/maps?map=arabia&civ=franks&tier=trick', { waitUntil: 'domcontentloaded' });
+    await toLadder(page).press('Enter');
+    const returnLink = page.getByRole('link', { name: '返回阿拉伯地图' });
+    await expect(returnLink).toHaveAttribute('href', /civ=franks/);
+    const ladder = await entry(page);
+    // Make REPLACE win the race against the focus frame scheduled on POP.
+    await page.evaluate(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) =>
+        raf((time) => {
+          if (new URLSearchParams(location.hash.split('?')[1]).get('civ') === 'franks') return;
+          callback(time);
+        });
+    });
+    await returnLink.press('Enter');
+    await expect(toLadder(page)).toBeVisible();
+    if (operated) await mode(page).press('Shift');
+    release();
+    await expect(page).toHaveURL(/civ=Franks/);
+    await expect(operated ? mode(page) : toLadder(page)).toBeFocused();
+    expect((await entry(page)).idx).toBe(ladder.idx - 1);
+    await page.goForward();
+    await expect(returnLink).toBeVisible();
+    await returnLink.press('Enter');
+    await expect(page).toHaveURL(/civ=Franks/);
+    await expect(toLadder(page)).not.toBeFocused();
+    expect((await entry(page)).idx).toBe(ladder.idx - 1);
+  });
+}
+
+test('#1709 R1 归档解除 pin 后焦点移到历史标题', async ({ page }) => {
+  await page.goto(`./#/ladder?mode=arabia1v1&archive=185872&v=${PIN}`);
+  await page.getByRole('button', { name: '不指定版本查看' }).press('Enter');
+  await expect(page.getByRole('heading', { name: '历史资料 · Age of Notes' })).toBeFocused();
+});
+
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
@@ -40,6 +142,8 @@ for (const viewport of [
       await page.goto('./#/maps?map=arabia');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await absence(page);
+      await expect(page.getByRole('heading', { name: '本图文明推荐' })).toBeInViewport();
+      await expect(toLadder(page)).toBeInViewport();
       await expect(source(page)).toHaveAttribute('href', TEAM_SOURCE);
       await expect(source(page)).toHaveAttribute('target', '_blank');
       await expect(toLadder(page)).toHaveAttribute('href', new RegExp(`#\\/ladder\\?${TEAM}$`));

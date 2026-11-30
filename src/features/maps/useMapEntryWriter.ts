@@ -1,6 +1,13 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useNavigate, useNavigationType, type Location } from 'react-router-dom';
-import { nativeEntry, routeHref, sameEntry, type NativeEntry } from '../../shared/ladder-stats/mapStatsReturn';
+import {
+  confirmStatsOriginReplace,
+  nativeEntry,
+  noteStatsOriginReplace,
+  routeHref,
+  sameEntry,
+  type NativeEntry,
+} from '../../shared/ladder-stats/mapStatsReturn';
 
 export interface MapFrame {
   location: Location;
@@ -8,12 +15,14 @@ export interface MapFrame {
   mapId: string | undefined;
   detail: boolean;
 }
-export type WriteMapTactics = (mapId: string, update: (current: URLSearchParams) => URLSearchParams) => void;
+type TacticsEdit = URLSearchParams | { params: URLSearchParams; canonical: true };
+export type WriteMapTactics = (mapId: string, update: (current: URLSearchParams) => TacticsEdit) => void;
 export type BeforeMapTool = (mapId: string, depart: (frame: MapFrame) => void) => void;
 interface Write {
   href: string;
   state: unknown;
   replace: boolean;
+  canonicalTactics?: boolean;
   before?: () => void;
   written?: (entry: NativeEntry) => void;
   confirmed?: (frame: MapFrame) => void;
@@ -72,6 +81,10 @@ function createWriter() {
         clear();
         return;
       }
+      const token = frame.location.state?.mapStatsOrigin?.token;
+      if (write.replace && typeof token === 'string') {
+        noteStatsOriginReplace(token, source, write.canonicalTactics ? pending.entry : undefined);
+      }
       pending.timer = window.setTimeout(() => {
         if (waiting === pending) clear();
       }, 1000);
@@ -114,6 +127,10 @@ function createWriter() {
         const complete = waiting;
         clearTimeout(complete.timer);
         waiting = undefined;
+        if (complete.write.canonicalTactics && prior?.mapId === mapId && prior?.detail === detail) {
+          const token = location.state?.mapStatsOrigin?.token;
+          if (typeof token === 'string') confirmStatsOriginReplace(token, entry);
+        }
         if (!complete.write.replace || mapId !== prior?.mapId || (!prior?.detail && detail)) closed = false;
         complete.write.confirmed?.(frame);
       } else if (!prior || !sameEntry(prior.entry, entry)) {

@@ -87,11 +87,14 @@ export default function Maps() {
         apply({ location: current }) {
           const base = new URLSearchParams(current.search);
           if (base.has('map') && base.get('map') !== mapId) return;
-          const next = update(base);
+          const edit = update(base);
+          const canonical = !(edit instanceof URLSearchParams);
+          const next = canonical ? edit.params : edit;
           if (base.toString() === next.toString()) return;
           return {
             href: mapHref(next),
             replace: true,
+            canonicalTactics: canonical,
             state: migrateMapListHold(current.state, base, next),
             before: handleBeforeSyncMapParam,
           };
@@ -351,6 +354,7 @@ export default function Maps() {
                     </button>
                   )}
                 </div>
+                {selected.id === 'arabia' && <MapLadderRecommendations params={params} onChange={changeStats} onOpen={openStats} />}
                 <div className="map-overview">
                   <figure>
                     <img
@@ -399,7 +403,6 @@ export default function Maps() {
                         </p>
                       </section>
                     )}
-                    {selected.id === 'arabia' && <MapLadderRecommendations params={params} onChange={changeStats} onOpen={openStats} />}
                     <h4>{hasTactics ? '入门示例文明' : '推荐文明'}</h4>
                     <ul className="map-civs">
                       {guide.civs.map(([id, why]) => (

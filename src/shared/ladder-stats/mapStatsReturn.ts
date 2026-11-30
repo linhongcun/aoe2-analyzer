@@ -44,6 +44,8 @@ export interface StatsOrigin {
 }
 interface Visit {
   origin: NativeEntry;
+  originalHref: string;
+  canonicalReplacement?: NativeEntry;
   destination: NativeEntry;
   query: StatsQuery;
   expires: number;
@@ -91,12 +93,28 @@ export function recordStatsVisit(from: StatsFrom, origin: NativeEntry, destinati
     origin.idx !== from.originIdx
   )
     return;
-  visits.set(from.token, { origin, destination, query, expires: Date.now() + TTL, scrollY, consumed: false });
+  visits.set(from.token, { origin, originalHref: from.mapHref, destination, query, expires: Date.now() + TTL, scrollY, consumed: false });
 }
 
 export function canReturnToStatsOrigin(from: StatsFrom, current: NativeEntry) {
   const visit = lookup(from.token);
-  return Boolean(visit && sameEntry(current, visit.destination) && visit.origin.idx === from.originIdx && visit.origin.href === from.mapHref);
+  return Boolean(
+    visit && !visit.canonicalReplacement && sameEntry(current, visit.destination) && visit.origin.idx === from.originIdx && visit.originalHref === from.mapHref,
+  );
+}
+
+export function noteStatsOriginReplace(token: string, before: NativeEntry, equivalent?: NativeEntry) {
+  const visit = lookup(token);
+  if (!visit || !sameEntry(visit.origin, before)) return;
+  if (equivalent) visit.canonicalReplacement = equivalent;
+  else visits.delete(token);
+}
+
+export function confirmStatsOriginReplace(token: string, after: NativeEntry) {
+  const visit = lookup(token);
+  if (!visit?.canonicalReplacement || !sameEntry(visit.canonicalReplacement, after)) return;
+  visit.origin = after;
+  visit.canonicalReplacement = undefined;
 }
 
 export function updateStatsVisit(from: StatsFrom, before: NativeEntry, after: NativeEntry) {
@@ -106,24 +124,35 @@ export function updateStatsVisit(from: StatsFrom, before: NativeEntry, after: Na
   }
 }
 
-export function consumeStatsReturn(origin: StatsOrigin, current: NativeEntry, previous: NavigationEntry | undefined, query: StatsQuery) {
+export function confirmStatsReturn(origin: StatsOrigin, current: NativeEntry, previous: NavigationEntry | undefined, query: StatsQuery) {
   const visit = lookup(origin.token);
-  if (
-    !visit ||
-    visit.consumed ||
-    origin.mapId !== 'arabia' ||
-    SLICES[query.requestedKey].map !== origin.mapId ||
-    origin.originIdx !== current.idx ||
-    origin.condition !== query.requestedKey ||
-    origin.requestedVersion !== query.requestedVersion ||
-    !sameEntry(visit.origin, current) ||
-    !statsQueryEqual(visit.query, query) ||
-    previous?.pathname !== '/ladder' ||
-    previous.mapStatsToken !== origin.token ||
-    previous.key !== visit.destination.key ||
-    previous.nativeIdx !== visit.destination.idx
-  )
-    return undefined;
+  return Boolean(
+    visit &&
+    matchesPendingOrigin(visit, current) &&
+    origin.mapId === 'arabia' &&
+    SLICES[query.requestedKey].map === origin.mapId &&
+    origin.originIdx === current.idx &&
+    origin.condition === query.requestedKey &&
+    origin.requestedVersion === query.requestedVersion &&
+    statsQueryEqual(visit.query, query) &&
+    previous?.pathname === '/ladder' &&
+    previous.mapStatsToken === origin.token &&
+    previous.key === visit.destination.key &&
+    previous.nativeIdx === visit.destination.idx,
+  );
+}
+
+function matchesPendingOrigin(visit: Visit | undefined, current: NativeEntry) {
+  return Boolean(visit && !visit.consumed && !visit.canonicalReplacement && sameEntry(visit.origin, current));
+}
+
+export function isStatsReturnPending(token: string, current: NativeEntry) {
+  return matchesPendingOrigin(lookup(token), current);
+}
+
+export function consumeStatsReturn(token: string, current: NativeEntry) {
+  const visit = lookup(token);
+  if (!visit || !matchesPendingOrigin(visit, current)) return undefined;
   visit.consumed = true;
   return visit.scrollY;
 }

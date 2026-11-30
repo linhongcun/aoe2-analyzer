@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { ARABIA_SNAPSHOT as snapshot, BEGINNER_NOTES as beginner } from '../../data/ladder';
@@ -78,12 +78,14 @@ export function LadderArabia({
   elo,
   onSelect,
   hideLow,
+  titleRef,
   children,
 }: {
   view: LadderViewId;
   elo: ArchiveElo;
   onSelect: (key: ArchiveElo) => void;
   hideLow: boolean;
+  titleRef: Ref<HTMLHeadingElement>;
   children?: ReactNode;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'win', dir: firstSortDir('win') });
@@ -155,7 +157,9 @@ export function LadderArabia({
       >
         <Icon name="database" />
         <div className="ladder-copy">
-          <h2>历史资料 · Age of Notes</h2>
+          <h2 ref={titleRef} tabIndex={-1}>
+            历史资料 · Age of Notes
+          </h2>
           <p>
             阿拉伯 <span className="nw">1v1</span> · <span className="nw">{elo === 'all' ? '全 Elo' : `Elo ${elo}`}</span> · 胜率排除镜像
           </p>

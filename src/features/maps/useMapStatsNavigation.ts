@@ -1,9 +1,11 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { decodeMapStats, encodeMapStats } from '../../domain/ladderQuery';
 import type { StatsQuery } from '../../domain/ladderStats';
 import {
+  confirmStatsReturn,
   consumeStatsReturn,
+  isStatsReturnPending,
   nativeEntry,
   recordStatsVisit,
   routeHref,
@@ -25,27 +27,43 @@ export function useMapStatsNavigation(
   const location = useLocation();
   const navigationType = useNavigationType();
   const previous = usePreviousHistoryEntry();
+  const pendingReturn = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (navigationType !== 'POP' || mapId !== 'arabia') return;
+  useLayoutEffect(() => {
     const origin: StatsOrigin | undefined = location.state?.mapStatsOrigin;
-    const query = decodeMapStats(new URLSearchParams(location.search));
     const entry = nativeEntry();
-    if (!origin || query.kind !== 'rolling' || entry.key !== location.key || entry.href !== routeHref(location)) return;
+    if (!origin || mapId !== 'arabia' || entry.key !== location.key || entry.href !== routeHref(location)) {
+      pendingReturn.current = null;
+      return;
+    }
+    if (navigationType === 'POP') {
+      const query = decodeMapStats(new URLSearchParams(location.search));
+      pendingReturn.current = query.kind === 'rolling' && confirmStatsReturn(origin, entry, previous, query) ? origin.token : null;
+    }
+    // Only the writer's confirmed, lossless REPLACE may carry a POP focus handoff forward.
+    if (pendingReturn.current !== origin.token || !isStatsReturnPending(origin.token, entry)) {
+      pendingReturn.current = null;
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
       const link = detailPaneRef.current?.querySelector<HTMLAnchorElement>(`[data-testid="${STATS_MAP_LINK}"]`);
-      if (!link || link.offsetParent === null || !sameEntry(nativeEntry(), entry)) return;
-      const scrollY = consumeStatsReturn(origin, entry, previous, query);
+      if (pendingReturn.current !== origin.token || !link || link.offsetParent === null || !sameEntry(nativeEntry(), entry)) return;
+      pendingReturn.current = null;
+      const scrollY = consumeStatsReturn(origin.token, entry);
       if (scrollY === undefined) return;
       window.scrollTo({ top: scrollY, behavior: 'instant' });
       link.focus({ preventScroll: true });
     });
-    const cancel = () => window.cancelAnimationFrame(frame);
+    const cancel = () => {
+      if (pendingReturn.current === origin.token) consumeStatsReturn(origin.token, entry);
+      pendingReturn.current = null;
+      window.cancelAnimationFrame(frame);
+    };
     const userEvents = ['pointerdown', 'keydown', 'wheel'] as const;
-    for (const event of userEvents) window.addEventListener(event, cancel, { once: true });
+    for (const event of userEvents) window.addEventListener(event, cancel, { capture: true, once: true, passive: true });
     return () => {
-      cancel();
-      for (const event of userEvents) window.removeEventListener(event, cancel);
+      window.cancelAnimationFrame(frame);
+      for (const event of userEvents) window.removeEventListener(event, cancel, true);
     };
   }, [location, navigationType, previous, mapId, detailPaneRef]);
 

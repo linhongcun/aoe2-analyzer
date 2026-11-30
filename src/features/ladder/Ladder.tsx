@@ -94,13 +94,13 @@ export default function Ladder() {
     void share.copy(() => ladderShareUrl(window.location.href, state, view));
   };
   const unpin = () => {
-    if (selected.kind === 'unsupported' || !identity) return;
+    if (selected.kind === 'unsupported' || identity === null) return;
     const next = { ...selected, requestedVersion: null };
     focusIntent.current = { kind: 'unpin', from: identity, to: encodeStatsSearch(next, view) };
     change(next);
   };
   const retryHere = () => {
-    if (!identity) return;
+    if (identity === null) return;
     focusIntent.current = { kind: 'retry', from: identity, to: identity };
     retry();
   };
@@ -183,7 +183,7 @@ export default function Ladder() {
             返回滚动排行
           </Link>
           {archiveReady ? (
-            <LadderArabia view={view} elo={selected.elo} onSelect={(elo) => change({ ...selected, elo })} hideLow={hideLow}>
+            <LadderArabia view={view} elo={selected.elo} onSelect={(elo) => change({ ...selected, elo })} hideLow={hideLow} titleRef={titleRef}>
               <div className="ladder-archive-controls">
                 <ArchiveEloFilter elo={selected.elo} onSelect={(elo) => change({ ...selected, elo })} />
                 {viewSwitch}

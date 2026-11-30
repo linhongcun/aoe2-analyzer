@@ -76,7 +76,9 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
     if (hadInvalidParam || needsCanonicalSync) {
       writeTactics(mapId, (current) => {
         const latest = decodeMapTacticsQuery(current, { hasTactics });
-        return latest.hadInvalidParam || latest.needsCanonicalSync ? encodeMapTacticsQuery(current, latest.filters, mapId) : current;
+        if (!latest.hadInvalidParam && !latest.needsCanonicalSync) return current;
+        const params = encodeMapTacticsQuery(current, latest.filters, mapId);
+        return latest.hadInvalidParam ? params : { params, canonical: true };
       });
     }
   }, [hadInvalidParam, needsCanonicalSync, params, hasTactics, mapId, writeTactics]);
