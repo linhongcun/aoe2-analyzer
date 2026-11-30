@@ -18,6 +18,23 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+async function pinStagePosition(page: Page, civEn: string) {
+  return page.evaluate((target) => {
+    const pinBox = document.querySelector<HTMLElement>(`[data-globe-pin="${target}"]`)?.getBoundingClientRect();
+    const stageBox = document.querySelector<HTMLElement>('[data-testid="civ-globe-stage"]')?.getBoundingClientRect();
+    return pinBox && stageBox ? { x: pinBox.x - stageBox.x, y: pinBox.y - stageBox.y } : null;
+  }, civEn);
+}
+async function waitForPinPositionSettled(page: Page, civEn: string) {
+  const twoFrames = () => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect.poll(async () => {
+    const before = await pinStagePosition(page, civEn);
+    await twoFrames();
+    const after = await pinStagePosition(page, civEn);
+    return before && after ? Math.max(Math.abs(after.x - before.x), Math.abs(after.y - before.y)) : Number.POSITIVE_INFINITY;
+  }, { timeout: 5000 }).toBeLessThan(0.5);
+}
+
 test('默认列表态 0 B 地球增量、非法 view 静默回退与地球视图同源纹理切换', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -215,7 +232,9 @@ test('筛选手推炮 25/56、延迟数据加载不闪 0/56、空态与无效 re
   await page.locator('#q').fill('不存在的文明');
   await expect(page.locator('#cnt')).toHaveText(`0 / ${civs.length}`);
   await expect(page.getByTestId('globe-empty-overlay')).toBeVisible();
-  await expect(page.getByTestId('globe-empty-overlay')).toContainText('没有符合当前条件的文明');
+  const emptyOverlay = page.getByTestId('globe-empty-overlay');
+  await expect(emptyOverlay).toContainText('没有符合当前条件的文明');
+  await expect(emptyOverlay).toContainText('试试其他名称，或清空筛选查看全部文明。');
   await page.getByTestId('globe-empty-overlay').getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page).toHaveURL(/#\/civs\?view=globe$/);
   await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
@@ -341,7 +360,6 @@ test('减动效静止、单源 Escape 分层关闭、焦点归还与 axe 无障�
 });
 
 test('无 WebGL 确定性降级（0 B three 请求）与 webglcontextlost 降级零报错', async ({ browser, baseURL }) => {
-  // 1) 无 WebGL 环境直达 ?view=globe
   const noGlContext = await browser.newContext({ serviceWorkers: 'block' });
   await noGlContext.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
@@ -379,7 +397,6 @@ test('无 WebGL 确定性降级（0 B three 请求）与 webglcontextlost 降级
     await noGlContext.close();
   }
 
-  // 2) 正常 WebGL 态触发 webglcontextlost 切换降级卡且 0 异常
   const lostContext = await browser.newContext({ serviceWorkers: 'block' });
   const lostPage = await lostContext.newPage();
   const lostErrors: string[] = [];
@@ -399,5 +416,184 @@ test('无 WebGL 确定性降级（0 B three 请求）与 webglcontextlost 降级
     expect(lostErrors).toEqual([]);
   } finally {
     await lostContext.close();
+  }
+});
+
+async function expectBritonsGlobeRestored(page: Page) {
+  const pin = page.locator('[data-globe-pin="Britons"]');
+  await expect(pin).toBeVisible();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('globe-explore-card')).toBeVisible();
+  await expect(page.locator('.civ-globe-card-close')).toBeFocused();
+  await page.waitForTimeout(380);
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('globe-explore-card')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pin).toBeFocused();
+  expect(page.url()).not.toMatch(/selected=|lat=|lng=|alt=|fromMap=|returnTo=|expanded=/);
+}
+
+async function openUniqueBritonsDetail(page: Page) {
+  await page.goto('./#/civs?view=globe&q=%E4%B8%8D%E5%88%97%E9%A2%A0');
+  await expect(page.getByTestId('civ-globe-stage')).toBeVisible();
+  await expect(page.getByTestId('globe-unique-hit-status')).toContainText('已聚焦唯一命中 · 不列颠');
+  const cta = page.getByTestId('globe-unique-hit-cta');
+  await expect(cta).toHaveText(/查看不列颠文明详情/);
+  const box = await cta.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await cta.click();
+  await expect(page).toHaveURL(/#\/civ\/Britons\?civList=/);
+  expect(decodeURIComponent(page.url())).toContain('view=globe');
+  expect(decodeURIComponent(decodeURIComponent(page.url()))).toContain('q=不列颠');
+}
+
+test('Issue 1685 重置全球视角保留筛选、关闭浮卡并复位镜头', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/civs?view=globe&q=%E4%B8%8D%E5%88%97%E9%A2%A0');
+  await expect(page.getByTestId('globe-unique-hit-status')).toBeVisible();
+  const pin = page.locator('[data-globe-pin="Britons"]');
+  await expect(pin).toBeVisible();
+  await pin.click();
+  await expect(page.getByTestId('globe-explore-card')).toBeVisible();
+  await page.getByTestId('globe-controls').getByRole('button', { name: '重置全球视角', exact: true }).click();
+  await expect(page.locator('#q')).toHaveValue('不列颠');
+  await expect(page.getByTestId('globe-explore-card')).toHaveCount(0);
+  await expect(page.getByTestId('civ-globe-stage')).toHaveAttribute('data-near-zoom', 'false');
+  await expect(page.getByTestId('globe-region-bar').locator('[aria-pressed="true"]')).toHaveCount(0);
+});
+
+test('Issue 1685 唯一命中摘要 CTA 详情返回链回程复选与相机竞争抑制', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openUniqueBritonsDetail(page);
+  await page.getByTestId('civ-identity').getByRole('link', { name: '返回地球筛选结果', exact: true }).click();
+  await expect(page).toHaveURL(/#\/civs\?view=globe&q=/);
+  await expectBritonsGlobeRestored(page);
+});
+
+test('Issue 1685 唯一命中浏览器 POP 回程复选（独立 context）', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const messages: string[] = [];
+  errors.set(page, messages);
+  page.on('pageerror', (error) => messages.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') messages.push(message.text());
+  });
+  try {
+    await openUniqueBritonsDetail(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/civs\?view=globe&q=/);
+    await expectBritonsGlobeRestored(page);
+    expect(messages).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Issue 1685 非筛选手动图钉浮卡详情返回链恢复（1280 浅色）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await page.goto('./#/civs?view=globe');
+  await expect(page.getByTestId('civ-globe-stage')).toBeVisible();
+  await page.getByTestId('globe-region-bar').getByRole('button', { name: '西欧与北欧', exact: true }).click();
+  const pin = page.locator('[data-globe-pin="Britons"]');
+  await expect(pin).toBeVisible();
+  await pin.click();
+  await expect(page.getByTestId('globe-explore-card')).toBeVisible();
+  await waitForPinPositionSettled(page, 'Britons');
+  const beforeBox = (await pinStagePosition(page, 'Britons'))!;
+  await page.getByTestId('globe-explore-card').getByRole('link', { name: '查看文明详情', exact: true }).click();
+  await expect(page).toHaveURL(/#\/civ\/Britons\?civList=/);
+  await page.getByTestId('civ-identity').getByRole('link', { name: '返回地球视图', exact: true }).click();
+  await expect(page.getByTestId('globe-unique-hit-status')).toHaveCount(0);
+  await expectBritonsGlobeRestored(page);
+  const afterBox = (await pinStagePosition(page, 'Britons'))!;
+  expect(Math.abs(afterBox!.x - beforeBox!.x)).toBeLessThan(24);
+  expect(Math.abs(afterBox!.y - beforeBox!.y)).toBeLessThan(24);
+});
+
+test('Issue 1685 非筛选手动图钉浏览器 POP 恢复（390 深色，独立 context）', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+  const page = await context.newPage();
+  const messages: string[] = [];
+  errors.set(page, messages);
+  page.on('pageerror', (error) => messages.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') messages.push(message.text());
+  });
+  try {
+    await page.goto('./#/civs?view=globe');
+    await expect(page.getByTestId('civ-globe-stage')).toBeVisible();
+    await page.getByTestId('globe-region-bar').getByRole('button', { name: '西欧与北欧', exact: true }).click();
+    const pin = page.locator('[data-globe-pin="Britons"]');
+    await expect(pin).toBeVisible();
+    await pin.click();
+    await expect(page.getByTestId('globe-explore-card')).toBeVisible();
+    await waitForPinPositionSettled(page, 'Britons');
+    await page.getByTestId('globe-explore-card').getByRole('link', { name: '查看文明详情', exact: true }).click();
+    await expect(page).toHaveURL(/#\/civ\/Britons\?civList=/);
+    await page.goBack();
+    await expect(page.getByTestId('globe-unique-hit-status')).toHaveCount(0);
+    await expectBritonsGlobeRestored(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(messages).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Issue 1685 窄屏摘要/CTA 与控制钮结构零交叠且 CTA 热区达标', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 760 });
+    for (const theme of ['light', 'dark']) {
+      await page.goto('./#/civs?view=globe&q=%E4%B8%8D%E5%88%97%E9%A2%A0');
+      await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
+      await expect(page.getByTestId('globe-unique-hit-status')).toBeVisible();
+      await expect(page.locator('.civ-globe-canvas')).toBeVisible();
+      const buttons = page.getByTestId('globe-controls').getByRole('button');
+      await expect(buttons).toHaveCount(4);
+      for (const openCard of [false, true]) {
+        if (openCard) {
+          await page.locator('[data-globe-pin="Britons"]').click();
+          await expect(page.getByTestId('globe-explore-card')).toBeVisible();
+        }
+        const result = await page.evaluate(() => {
+          const intersects = (a: DOMRect, b: DOMRect) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+          const controls = [...document.querySelectorAll<HTMLElement>('[data-testid="globe-controls"] button')];
+          const summaries = [...document.querySelectorAll<HTMLElement>('[data-testid="globe-status-summary"], [data-testid="globe-unique-hit-cta"], [data-testid="globe-reduced-motion-status"]')];
+          const overlaps: string[] = [];
+          for (const control of controls) {
+            const cr = control.getBoundingClientRect();
+            for (const summary of summaries) {
+              if (intersects(cr, summary.getBoundingClientRect())) overlaps.push(`${control.getAttribute('aria-label')}:${summary.getAttribute('data-testid')}`);
+            }
+            const center = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2);
+            if (center && center !== control && !control.contains(center)) overlaps.push(`${control.getAttribute('aria-label')}:covered`);
+          }
+          const result = document.querySelector('[data-testid="globe-unique-hit-status"]')!;
+          const reduced = document.querySelector('[data-testid="globe-reduced-motion-status"]')!;
+          const cta = result.querySelector('[data-testid="globe-unique-hit-cta"]')!.getBoundingClientRect();
+          return {
+            overlaps, overflow: document.documentElement.scrollWidth - innerWidth,
+            resultFirst: Boolean(result.compareDocumentPosition(reduced) & Node.DOCUMENT_POSITION_FOLLOWING),
+            resultAbove: result.getBoundingClientRect().bottom <= reduced.getBoundingClientRect().top,
+            ctaMinSize: Math.min(cta.width, cta.height),
+          };
+        });
+        expect(result.overlaps, `${width}/${theme}/card=${openCard}`).toEqual([]);
+        expect(result.overflow).toBeLessThanOrEqual(0);
+        expect(result.resultFirst).toBe(true);
+        expect(result.resultAbove).toBe(true);
+        expect(result.ctaMinSize).toBeGreaterThanOrEqual(44);
+        for (const button of await buttons.all()) {
+          await button.scrollIntoViewIfNeeded();
+          expect(await button.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return Math.min(width, height) >= 44 && el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          })).toBe(true);
+        }
+      }
+    }
   }
 });

@@ -3,14 +3,18 @@ import { Link, useLocation, useNavigationType, useSearchParams } from 'react-rou
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
-import { getMapCivMechanicsCount, getMapTacticsCount, hasMapCivContent, hasMapTactics } from '../../data/mapTacticsIndex';
+import { getMapCivMechanics, getMapCivMechanicsCount, getMapTacticsCount, hasMapCivContent, hasMapTactics } from '../../data/mapTacticsIndex';
+import { decodeMapTacticsQuery } from '../../domain/mapTactics';
+import { resolveMapTacticReturnLanding } from '../../domain/mapTacticReturn';
 import { CivIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs } from '../../shared/ui/layout';
+import { readMapTacticReturnSnapshots } from '../../shared/utils/mapTacticReturnStorage';
+import { readReturnHistoryEntry } from '../../shared/utils/returnHistoryEntry';
 import { MapTacticsLoader } from './components/MapTacticsLoader';
 import { mapGuides } from './guides';
 import { mapMatchesQuery, selectMap } from './mapSelection';
-import { getMapTacticsPresentation } from './mapTacticsPresentation';
+import { getMapDetailJumpLabel, getMapTacticsPresentation, getMapTopicBadges } from './mapTacticsPresentation';
 import { migrateMapListHold, resolveMapSurface, tokenForRaw, withMapListHold, withoutMapListHold } from './mapListHold';
 import { MapPositions } from './MapPositions';
 import SuddenDessaster3 from './SuddenDessaster3';
@@ -33,6 +37,28 @@ const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
 const STICKY_TOP_OFFSET = 80;
 const TACTICS_ANCHOR_ID = 'map-tactics';
 
+function topicBadgesForMap(mapId: string): string[] {
+  return getMapTopicBadges({ hasTactics: hasMapTactics(mapId), tacticsCount: getMapTacticsCount(mapId), mechanics: getMapCivMechanics(mapId) });
+}
+
+function focusMechanicAnchor(civEn: string): boolean {
+  const anchor = document.getElementById(`map-mechanic-${civEn}`);
+  const heading = anchor?.querySelector<HTMLElement>('h5[tabindex="-1"]');
+  if (!anchor || !heading) return false;
+  const reducedMotion =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  anchor.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  heading.focus({ preventScroll: true });
+  return true;
+}
+
+function readMapArrival(location: ReturnType<typeof useLocation>, action: ReturnType<typeof useNavigationType>) {
+  const { key: entryKey, idx: entryIdx } = readReturnHistoryEntry();
+  const search = new URLSearchParams(location.search);
+  const visit = resolveMapTacticReturnLanding(readMapTacticReturnSnapshots(), { action, state: location.state, entryKey, entryIdx, search, knownIds: KNOWN_IDS });
+  return { location, visit, returnedImplicitId: search.has('map') ? undefined : visit?.mapId };
+}
+
 export default function Maps() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -41,6 +67,10 @@ export default function Maps() {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('all');
   const [implicitId, setImplicitId] = useState(KNOWN_IDS[0] ?? '');
+  // Keep the arrival stable while the lazy card consumes its visit. A different location must qualify independently.
+  const [arrival, setArrival] = useState(() => readMapArrival(location, navigationType));
+  if (arrival.location !== location) setArrival(readMapArrival(location, navigationType));
+  const activeImplicitId = arrival.returnedImplicitId ?? implicitId;
   const focusDetail = useRef(false);
   const focusList = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -48,18 +78,21 @@ export default function Maps() {
   const detailPaneRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLElement>(null);
   const popFocusReadyRef = useRef(false);
+  const pendingMechanicJumpRef = useRef<{ mapId: string; civEn: string } | null>(null);
   const filtered = catalog.maps.filter((map) => (group === 'all' || map.group === group) && mapMatchesQuery(map, query));
-  const selection = selectMap({ raw, filteredIds: filtered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
+  const selection = selectMap({ raw, filteredIds: filtered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId: activeImplicitId });
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
   const missing = selection.kind === 'missing';
   const guide = selected ? mapGuides[selected.id] : undefined;
   const hasTactics = selected ? hasMapTactics(selected.id) : false;
   const tacticsCount = selected ? getMapTacticsCount(selected.id) : 0;
   const mechanicsCount = selected ? getMapCivMechanicsCount(selected.id) : 0;
+  const mechanics = selected ? getMapCivMechanics(selected.id) : [];
   const hasCivContent = selected ? hasMapCivContent(selected.id) : false;
   const topicPresentation = selected
     ? getMapTacticsPresentation({ mapId: selected.id, mapNameZh: selected.name, hasTactics, mechanicsCount })
     : null;
+  const detailJumpLabel = selected ? getMapDetailJumpLabel({ hasTactics, tacticsCount, mechanics }) : null;
   const surface = resolveMapSurface({ raw, state: location.state, hasDetailTarget: Boolean(selected || missing) });
   const showDetail = surface === 'detail';
   // Issue 1571 / 1633：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把整页/详情弹回顶部
@@ -122,13 +155,17 @@ export default function Maps() {
   }, [navigationType, showDetail, selected?.id]);
 
   const chooseMap = (id: string) => {
+    pendingMechanicJumpRef.current = null;
     focusDetail.current = true;
     setParams({ map: id }, { state: withoutMapListHold(location.state) });
   };
   const retarget = (nextQuery: string, nextGroup: string) => {
     const nextFiltered = catalog.maps.filter((map) => (nextGroup === 'all' || map.group === nextGroup) && mapMatchesQuery(map, nextQuery));
-    const next = selectMap({ raw, filteredIds: nextFiltered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
+    const next = selectMap({ raw, filteredIds: nextFiltered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId: activeImplicitId });
     if (next.implicitId !== implicitId) setImplicitId(next.implicitId);
+    if (arrival.returnedImplicitId || (arrival.visit && (next.kind !== 'map' || next.id !== arrival.visit.mapId))) {
+      setArrival({ ...arrival, returnedImplicitId: undefined, visit: next.kind === 'map' && next.id === arrival.visit?.mapId ? arrival.visit : null });
+    }
     if (next.kind === 'map' && next.replaceParam) {
       const nextParams = new URLSearchParams({ map: next.id });
       setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
@@ -137,14 +174,49 @@ export default function Maps() {
     setGroup(nextGroup);
   };
   const clearFilters = () => retarget('', 'all');
+  useEffect(() => {
+    const abandonJumpOutsideTactics = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest(`#${TACTICS_ANCHOR_ID}`)) pendingMechanicJumpRef.current = null;
+    };
+    document.addEventListener('focusin', abandonJumpOutsideTactics);
+    document.addEventListener('pointerdown', abandonJumpOutsideTactics);
+    return () => {
+      document.removeEventListener('focusin', abandonJumpOutsideTactics);
+      document.removeEventListener('pointerdown', abandonJumpOutsideTactics);
+    };
+  }, []);
   const jumpToTactics = () => {
+    const soleMechanic = selected && !hasTactics && mechanics.length === 1 ? mechanics[0] : undefined;
+    if (soleMechanic) {
+      if (focusMechanicAnchor(soleMechanic.civEn)) {
+        pendingMechanicJumpRef.current = null;
+        return;
+      }
+      pendingMechanicJumpRef.current = { mapId: selected!.id, civEn: soleMechanic.civEn };
+      const { filters } = decodeMapTacticsQuery(params, { hasTactics: false });
+      if (filters.civ && filters.civ !== soleMechanic.civEn) {
+        const nextParams = new URLSearchParams(params);
+        nextParams.delete('civ');
+        setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
+      }
+    } else {
+      pendingMechanicJumpRef.current = null;
+    }
     const target = document.getElementById(TACTICS_ANCHOR_ID);
     if (!target) return;
     const reducedMotion =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
-    target.focus({ preventScroll: true });
+    const retry = target.querySelector<HTMLButtonElement>('[data-testid="map-tactics-error"] .mt-retry-btn');
+    (retry ?? target).focus({ preventScroll: true });
   };
+
+  const handleTacticsContentReady = useCallback((readyMapId: string) => {
+    const pending = pendingMechanicJumpRef.current;
+    if (!pending || pending.mapId !== readyMapId) return;
+    pendingMechanicJumpRef.current = null;
+    focusMechanicAnchor(pending.civEn);
+  }, []);
 
   return (
     <section className={`pane map-guide${showDetail ? ' is-detail' : ' is-list'}`}>
@@ -207,11 +279,15 @@ export default function Maps() {
         <div className="map-list-pane" ref={listRef}>
           {filtered.length > 0 && (
             <nav className="map-catalog" id="map-list" aria-label="选择地图">
-              {filtered.map((map) => (
+              {filtered.map((map) => {
+                const topicBadges = topicBadgesForMap(map.id);
+                const topicDescription = topicBadges.length > 0 ? `map-topic-${map.id}` : undefined;
+                return (
                 <button
                   type="button"
                   key={map.id}
                   aria-label={mapName(map)}
+                  aria-describedby={topicDescription}
                   aria-pressed={selected?.id === map.id}
                   aria-controls={selected ? 'map-details' : undefined}
                   onClick={() => chooseMap(map.id)}
@@ -225,10 +301,16 @@ export default function Maps() {
                     <span className="map-row-tags">
                       <span className="map-tag">{GROUPS[map.group] ?? GROUPS.other}</span>
                       {mapGuides[map.id] && <span className="map-tag map-tag-guide">指南</span>}
+                      {topicBadges.length > 0 && (
+                        <span className="map-tag map-tag-topic" id={`map-topic-${map.id}`}>
+                          {topicBadges[0]}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </nav>
           )}
         </div>
@@ -239,6 +321,7 @@ export default function Maps() {
               className="map-back"
               onClick={() => {
                 focusList.current = true;
+                if (raw === null) setImplicitId(activeImplicitId);
                 setParams(new URLSearchParams(params), { replace: true, state: withMapListHold(location.state, tokenForRaw(raw)) });
               }}
             >
@@ -261,7 +344,9 @@ export default function Maps() {
                   {hasCivContent && (
                     <button type="button" className="map-detail-jump" onClick={jumpToTactics}>
                       <span>
-                        {hasTactics && mechanicsCount > 0 ? (
+                        {!hasTactics && mechanics.length === 1 ? (
+                          detailJumpLabel
+                        ) : hasTactics && mechanicsCount > 0 ? (
                           <>
                             直达战术与机制（<span className="num nw">{tacticsCount} 条</span> · <span className="num nw">{mechanicsCount} 项</span>）
                           </>
@@ -344,7 +429,15 @@ export default function Maps() {
                     )}
                   </>
                 )}
-                {hasCivContent && <MapTacticsLoader mapId={selected.id} mapNameZh={selected.name} onBeforeSyncMapParam={handleBeforeSyncMapParam} />}
+                {hasCivContent && (
+                  <MapTacticsLoader
+                    mapId={selected.id}
+                    mapNameZh={selected.name}
+                    returnVisit={arrival.visit}
+                    onBeforeSyncMapParam={handleBeforeSyncMapParam}
+                    onContentReady={handleTacticsContentReady}
+                  />
+                )}
                 <MapPositions mapId={selected.id} />
                 <details>
                   <summary>来源与核对日期</summary>

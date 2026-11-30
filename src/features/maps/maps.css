@@ -755,3 +755,9 @@
   width: 15px;
   height: 15px;
 }
+
+.map-tag-topic {
+  background: var(--color-link-soft);
+  color: var(--color-link);
+  font-weight: 600;
+}
