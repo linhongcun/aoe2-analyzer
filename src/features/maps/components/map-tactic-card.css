@@ -657,3 +657,26 @@
     margin-left: 0;
   }
 }
+
+#map-details .mt-tool-link.is-prefill {
+  background: var(--color-link);
+  border-color: var(--color-link);
+  color: var(--color-on-accent);
+}
+
+#map-details .mt-tool-link.is-generic {
+  background: transparent;
+  border-color: var(--color-border);
+  color: var(--color-link);
+}
+
+@media (width <= 700px) {
+  #map-details .mt-tools {
+    gap: 8px;
+  }
+
+  #map-details .mt-tool-link {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}

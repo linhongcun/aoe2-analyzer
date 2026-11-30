@@ -171,7 +171,6 @@ test('#364 采集时间口径浮层展开后无标题跳级', async ({ page }) =
   await noSkippedLevel(page, '采集时间口径浮层');
 });
 
-const PANEL_TITLE = '科技模拟器 选择文明与科技，查看属性变化与累计研究费用';
 for (const [route, children] of [
   [
     '/unit/38/Franks/4/?tab=sim',
@@ -183,32 +182,20 @@ for (const [route, children] of [
   ],
 ] as const) {
   test(`#364 共享模拟器默认标题层级保留 ${route}`, async ({ page }) => {
+    const panelTitle = route.startsWith('/unit/') ? '文明与科技' : '科技模拟器 选择文明与科技，查看属性变化与累计研究费用';
     await page.goto(`./#${route}`);
     const panel = page.locator('#sim');
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole('heading', { level: 3, name: /科技模拟器/ })).toHaveCount(1);
+    await expect(panel.getByRole('heading', { level: 3, name: panelTitle, exact: true })).toHaveCount(1);
     await expect(panel.locator('.simg > h4')).not.toHaveCount(0);
     // Freeze semantic identities, not axe's incidental CSS-selector spelling.
-    // The baseline's page-level h1→this h3 report is outside this Duel repair.
     expect(
       await panel
         .getByRole('heading')
         .evaluateAll((headings) => headings.map((heading) => ({ tag: heading.tagName, text: heading.textContent!.replace(/\s+/g, ' ').trim() }))),
-    ).toEqual([{ tag: 'H3', text: PANEL_TITLE }, ...children.map((text) => ({ tag: 'H4', text }))]);
+    ).toEqual([{ tag: 'H3', text: panelTitle }, ...children.map((text) => ({ tag: 'H4', text }))]);
     const result = await new AxeBuilder({ page }).include('main').withRules(['heading-order']).analyze();
-    const violations = await Promise.all(
-      result.violations.map(async (violation) => ({
-        id: violation.id,
-        targets: await Promise.all(
-          violation.nodes.map(async (node) => {
-            const selector = node.target[0];
-            if (typeof selector !== 'string') throw new Error('Unexpected non-document heading target');
-            return page.locator(selector).evaluate((heading) => ({ tag: heading.tagName, text: heading.textContent!.replace(/\s+/g, ' ').trim() }));
-          }),
-        ),
-      })),
-    );
-    expect(violations).toEqual([{ id: 'heading-order', targets: [{ tag: 'H3', text: PANEL_TITLE }] }]);
+    expect(result.violations).toEqual([]);
     if (route.startsWith('/unit/')) {
       await page.goto('./#/unit/38');
       await page.locator('[data-t="rc-basis-btn"]').first().click();

@@ -138,6 +138,7 @@ describe('建筑详情视图（#899）', () => {
   it('建筑详情走统一建筑折后口径，不直接硬编码单位折扣，也不把暂未计算写成结果', () => {
     const detail = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
     const simulator = readFileSync('src/features/buildings/components/BuildingSimulator.tsx', 'utf8');
+    expect(simulator).not.toContain('compactApproxNote');
     expect(detail).toContain('buildingDiscountView');
     expect(detail).not.toMatch(/discountedCost|costDiscount/);
     expect(detail).not.toContain('features/duel');

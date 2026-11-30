@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { formatMixedUnitReplacedNote, isDuelExcludedUnit, sanitizeMixedDuelUnits } from '../../../domain/duelBudget';
 import type { Mode } from '../../../domain/duelState';
 import { decodeMixedDuel, emptyMixedDuel, encodeMixedDuel, mixedDataVersion, mixedRawRelicsDirty, type MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { emptyMixedDuelDecode, isPureMixedDuelEntry } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
+import type { MapTacticReturnSnapshot } from '../../../domain/mapTacticReturn';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { makeSimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
@@ -20,14 +21,13 @@ import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, 
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { swapMixedDuelInput } from '../logic/duelSwap';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
+import { MapTacticReturnBar, useMapTacticToolSearchParams } from '../../../shared/ui/MapTacticReturnBar';
 import { DuelStickyResult } from './DuelStickyResult';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
 import { MixedSideEditor } from './MixedSideEditor';
 import { MixedResult, MixedRules } from './MixedResult';
-import { CONTACT_BOUNDARY } from './ContactSummary';
-import { KiteContactBoundary } from './KiteSummaryCard';
-import { buildDefaultMixedDuelParams, hasAnyKiteEnabled, mixedSideCanKite } from '../logic/duelKiteView';
+import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
 import '../mixed-duel.css';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
@@ -42,8 +42,16 @@ function runMixedFight(a: Parameters<typeof mixedFight>[0], b: Parameters<typeof
   }
 }
 
-export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreTreesResources; pendingModeFocusRef?: MutableRefObject<TopMode | null> }) {
-  const [params, setParams] = useSearchParams();
+export function MixedDuel({
+  resources,
+  pendingModeFocusRef,
+  mapTacticReturn,
+}: {
+  resources: CoreTreesResources;
+  pendingModeFocusRef?: MutableRefObject<TopMode | null>;
+  mapTacticReturn: MapTacticReturnSnapshot | null;
+}) {
+  const [params, setParams] = useMapTacticToolSearchParams(mapTacticReturn?.id);
   const location = useLocation();
   const preservedSource = readDuelSourceState(location.state);
   const raw = params.toString();
@@ -329,6 +337,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
       <ListHead level={1} title="混编对战" desc="按行序配置两支军队，比较占位和射程先手对战损的影响。" />
+      {mapTacticReturn && <MapTacticReturnBar snapshot={mapTacticReturn} />}
       {replacedPositions.length > 0 && (
         <p className="note" role="status" data-t="duel-unit-replaced">
           {formatMixedUnitReplacedNote(replacedPositions)}
@@ -368,7 +377,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
         action={
           stickyState && stickyState.tone !== 'result'
             ? {
-                label: stickyState.tone === 'stale' ? '重新计算' : '立即计算',
+                label: stickyState.tone === 'stale' ? '重新计算' : '计算',
                 icon: stickyState.tone === 'stale' ? 'rotate-ccw' : 'calculator',
                 iconPosition: 'before',
                 onClick: () => compute(true),
@@ -425,7 +434,6 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       <div className="mix-calculate" ref={setCalcEl}>
         <div>
           <strong>{canCompute ? '双方配置已就绪' : legacy ? '等待按新规则重算' : '配置尚未就绪'}</strong>
-          <p className="note">占比由数量派生，仅用于阅读，不参与伤害分配。</p>
         </div>
         <button type="button" className="pri" disabled={!canCompute} onClick={() => compute(false)}>
           <Icon name="calculator" />
@@ -471,12 +479,8 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           onShare={share}
         />
       )}
-      <p className="note mix-footer">拐点、盈亏平衡可在单兵种模式查看。</p>
       <p className="note mix-footer">
-        固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '未知'}</span> · {MIXED_RULE_LABEL}
-      </p>
-      <p className="note mix-footer">
-        {result && result.status !== 'error' && hasAnyKiteEnabled(result.contact.kite) ? <KiteContactBoundary /> : CONTACT_BOUNDARY}
+        固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> · {MIXED_RULE_LABEL} · 拐点、盈亏平衡可在单兵种模式查看。
       </p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}
       {exitMode && (

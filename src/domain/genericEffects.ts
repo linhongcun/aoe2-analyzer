@@ -3,6 +3,7 @@
  * 从 effects.ts 拆分保持单文件规模与单一事实来源（Issue 1583）。
  */
 import { DAT, idPred, toEffects, type DatGenericReqMarker } from './datEffects';
+import { keepsRankSource, type RankProbe } from './rankSource';
 import type { Effect } from './types';
 
 const EMPTY_FX: readonly Effect[] = [];
@@ -105,12 +106,29 @@ export function genericFx(x: { id: number; en: string }, isBld: boolean, age: nu
 }
 
 /** 仅返回在精确时代 age 触发且无科技前置（req 为空）的通用/限定文明自动升级效果（issue 1517） */
-export function ageAutoGenericFx(x: { id: number; en: string }, isBld: boolean, age: number, civ?: string): readonly Effect[] {
+export function ageAutoGenericFx(x: { id: number; en: string }, isBld: boolean, age: number, civ?: string, probe?: RankProbe): readonly Effect[] {
   let out: Effect[] | null = null;
   for (const g of GENERIC_FX) {
     if (g.b !== isBld || g.req.length !== 0 || g.age !== age) continue;
     if (g.civs && (civ === undefined || !g.civs.includes(civ))) continue;
-    if (g.pred(x)) (out ??= []).push(...g.fx);
+    if (!g.pred(x)) continue;
+    if (
+      probe &&
+      g.civs?.length &&
+      !g.reqMarkers?.length &&
+      !keepsRankSource(
+        probe,
+        {
+          key: `regional:${g.tech}`,
+          kind: 'regional',
+          note: '地区单位升时代强化',
+          stepAge: age,
+        },
+        g.fx,
+      )
+    )
+      continue;
+    (out ??= []).push(...g.fx);
   }
   return out ?? EMPTY_FX;
 }

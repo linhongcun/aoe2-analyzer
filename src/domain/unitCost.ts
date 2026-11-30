@@ -12,7 +12,7 @@
  */
 import { priceFromRawFactor } from './costPolicy';
 import { DAT, type DatCostDiscount } from './datEffects';
-import { discountedCost, type CostDiscount } from './costDiscount';
+import { discountedCost, type CostDiscount, type DiscountProbe } from './costDiscount';
 import { applyEffectValue } from './numericEffects';
 import type { Cost } from './types';
 import { COST_ATTR, isUnitCostAttribute, UNIT_COST_RESOURCES, type UnitCostResource } from './unitCostAttrs';
@@ -63,7 +63,11 @@ export interface UnitCostResult {
 export interface UnitCostOptions {
   techIds?: ReadonlySet<number>;
   table?: Record<string, DatCostDiscount[]>;
+  discountProbe?: DiscountProbe;
+  onAppliedOps?: (id: number, ops: AppliedCostOp[]) => void;
 }
+
+export type AppliedCostOp = { resource: UnitCostResource; op: string; v: number };
 
 /** legacy 开局沿用整数 Math.round；其余口径统一 roundHalfPrice。 */
 export function finalizeUnitPrice(exact: number, legacy = false): number {
@@ -92,12 +96,13 @@ function techEffects(tech: UnitCostTech): readonly UnitCostEffect[] {
   return DAT.techs[tech.en]?.eco ?? [];
 }
 
-function applyCostEffect(exact: Cost, effect: UnitCostEffect) {
+function applyCostEffect(exact: Cost, effect: UnitCostEffect, applied?: AppliedCostOp[]) {
   const which = COST_ATTR[effect.a!];
   if (!which) return;
   const keys = which === 'all' ? UNIT_COST_RESOURCES : [which];
   for (const key of keys) {
     if (exact[key] === undefined && (effect.op === 'mul' || (effect.op === 'add' && effect.v <= 0))) continue;
+    applied?.push({ resource: key, op: effect.op, v: effect.v });
     exact[key] = Math.max(0, applyEffectValue(exact[key] ?? 0, effect.op, effect.v));
   }
 }
@@ -131,7 +136,9 @@ export function unitCost(
       continue;
     }
     if (!costEffects.length) continue;
-    for (const effect of costEffects) applyCostEffect(exact, effect);
+    const ops = opts.onAppliedOps ? ([] as AppliedCostOp[]) : undefined;
+    for (const effect of costEffects) applyCostEffect(exact, effect, ops);
+    if (ops) opts.onAppliedOps?.(tech.id, ops);
     appliedTechs.push({ id: tech.id, zh: tech.zh });
   }
   const cost: Cost = {};

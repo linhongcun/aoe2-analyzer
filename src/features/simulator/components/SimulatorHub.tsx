@@ -145,15 +145,15 @@ export default function SimulatorHub() {
                 </div>
               </div>
             </div>
-            <p className="sim-cost-basis">造价为目录基础值，不是该文明折后训练价。</p>
-            <p className="sim-note">精锐形态与多形态单位的子形态在进入模拟后切换。</p>
-            <p className="sim-note">文明可用性按当前版本科技树，不计队友解锁。</p>
-            <details className="sim-help">
+            <details className="sim-scope-details">
               <summary>
-                兵种交叉说明 <Icon name="chevron-down" />
+                形态、文明与兵种说明 <Icon name="chevron-down" />
               </summary>
+              <p>精锐形态与多形态单位的子形态在进入模拟后切换。</p>
+              <p>文明可用性按当前版本科技树，不计队友解锁。</p>
               <p>兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。</p>
             </details>
+            <p className="sim-cost-basis">目录基础价，未计文明训练折扣。</p>
           </div>
           {!rows.length ? (
             <div className="sim-empty" role="status">

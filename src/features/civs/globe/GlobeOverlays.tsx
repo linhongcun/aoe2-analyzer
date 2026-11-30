@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, MutableRefObject, RefObject } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { RequirementCondition } from '../../../domain/civRequirements';
@@ -167,7 +167,7 @@ export function GlobeMarkersLayer({
   );
 }
 
-interface GlobeOverlaysProps {
+interface GlobeStatusSummaryProps {
   regions: readonly GeoRegion[];
   activeRegionId: string | null;
   isNearZoom: boolean;
@@ -175,6 +175,90 @@ interface GlobeOverlaysProps {
   matchedCount: number;
   uniqueHit: { civ: Civ; geo: CivGeoEntry } | null;
   active: boolean;
+  loading: boolean;
+  blocked: boolean;
+  webglFailed: boolean;
+  reducedMotion: boolean;
+  filters: BrowseFilters;
+  conditions: readonly RequirementCondition[];
+  onOpenDetail: (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => void;
+}
+
+/** Issue 1685：地球状态摘要移出画布，参与正常文档流；唯一命中提供一键详情 CTA。 */
+export function GlobeStatusSummary({
+  regions,
+  activeRegionId,
+  isNearZoom,
+  totalCivs,
+  matchedCount,
+  uniqueHit,
+  active,
+  loading,
+  blocked,
+  webglFailed,
+  reducedMotion,
+  filters,
+  conditions,
+  onOpenDetail,
+}: GlobeStatusSummaryProps) {
+  const activeRegion = activeRegionId ? (regions.find((region) => region.id === activeRegionId) ?? null) : null;
+  const showEmpty = !webglFailed && !blocked && !loading && matchedCount === 0;
+  if (webglFailed || blocked || showEmpty) return null;
+  const hasStatus = reducedMotion || uniqueHit || (activeRegion && isNearZoom) || (active && !loading);
+  if (!hasStatus) return null;
+  return (
+    <div className="civ-globe-status-stack" data-testid="globe-status-summary">
+      {uniqueHit ? (
+        <div className="civ-globe-status-pill is-accent" data-testid="globe-unique-hit-status" role="status">
+          <Icon name="locate-fixed" />
+          <span>
+            已聚焦唯一命中 · {uniqueHit.civ.zh}（{uniqueHit.geo.landmark}）
+          </span>
+          <Link
+            className="civ-globe-status-cta"
+            data-testid="globe-unique-hit-cta"
+            to={browseDetailPath(uniqueHit.civ.en, filters, conditions, 'globe')}
+            onClick={(event) => onOpenDetail(uniqueHit.civ.en, event)}
+          >
+            查看{uniqueHit.civ.zh}文明详情
+            <Icon name="arrow-right" />
+          </Link>
+        </div>
+      ) : activeRegion && isNearZoom ? (
+        <div className="civ-globe-status-pill" data-testid="globe-region-status" role="status">
+          <Icon name="compass" />
+          <span>
+            {activeRegion.zh} · <span className="num nw">{regionCivCount(activeRegion.id)} 个</span>文明已全部展开
+          </span>
+        </div>
+      ) : active && !loading ? (
+        <div className="civ-globe-status-pill is-accent" role="status">
+          <Icon name="filter" />
+          <span>
+            已高亮{' '}
+            <span className="num nw">
+              {matchedCount} / {totalCivs}
+            </span>{' '}
+            个文明
+          </span>
+        </div>
+      ) : null}
+      {reducedMotion && (
+        <div className="civ-globe-status-pill is-reduced" data-testid="globe-reduced-motion-status" role="status">
+          <Icon name="sparkles" />
+          <span>已按系统设置减弱动效 · 已暂停自转</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface GlobeOverlaysProps {
+
+  regions: readonly GeoRegion[];
+  activeRegionId: string | null;
+  totalCivs: number;
+  matchedCount: number;
   loading: boolean;
   blocked: boolean;
   webglFailed: boolean;
@@ -195,16 +279,14 @@ interface GlobeOverlaysProps {
   onResetFilters: () => void;
   onSwitchToList: () => void;
   onRetryWebGL: () => void;
+  onOpenDetail: (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => void;
 }
 
 export function GlobeOverlays({
   regions,
   activeRegionId,
-  isNearZoom,
   totalCivs,
   matchedCount,
-  uniqueHit,
-  active,
   loading,
   blocked,
   webglFailed,
@@ -225,8 +307,8 @@ export function GlobeOverlays({
   onResetFilters,
   onSwitchToList,
   onRetryWebGL,
+  onOpenDetail,
 }: GlobeOverlaysProps) {
-  const activeRegion = activeRegionId ? (regions.find((region) => region.id === activeRegionId) ?? null) : null;
   const showEmpty = !webglFailed && !blocked && !loading && matchedCount === 0;
   const modalActive = webglFailed || blocked || showEmpty;
   const tooltipLeft = hovered ? Math.min(Math.max(12, hovered.x + 28), Math.max(12, stageWidth - (selected ? 580 : 252))) : 0;
@@ -237,43 +319,6 @@ export function GlobeOverlays({
       <button type="button" className="civ-globe-sr-list-btn" onClick={onSwitchToList}>
         切回列表视图浏览全部 {totalCivs} 个文明
       </button>
-
-      {!modalActive && (
-        <div className="civ-globe-status-stack">
-          {reducedMotion && (
-            <div className="civ-globe-status-pill is-reduced" data-testid="globe-reduced-motion-status" role="status">
-              <Icon name="sparkles" />
-              <span>已按系统设置减弱动效 · 已暂停自转</span>
-            </div>
-          )}
-          {uniqueHit ? (
-            <div className="civ-globe-status-pill is-accent" data-testid="globe-unique-hit-status" role="status">
-              <Icon name="locate-fixed" />
-              <span>
-                已聚焦唯一命中 · {uniqueHit.civ.zh}（{uniqueHit.geo.landmark}）
-              </span>
-            </div>
-          ) : activeRegion && isNearZoom ? (
-            <div className="civ-globe-status-pill" data-testid="globe-region-status" role="status">
-              <Icon name="compass" />
-              <span>
-                {activeRegion.zh} · <span className="num nw">{regionCivCount(activeRegion.id)} 个</span>文明已全部展开
-              </span>
-            </div>
-          ) : active && !loading ? (
-            <div className="civ-globe-status-pill is-accent" role="status">
-              <Icon name="filter" />
-              <span>
-                已高亮{' '}
-                <span className="num nw">
-                  {matchedCount} / {totalCivs}
-                </span>{' '}
-                个文明
-              </span>
-            </div>
-          ) : null}
-        </div>
-      )}
 
       {!webglFailed && (
         <div className={`civ-globe-controls${selected ? ' has-card' : ''}`} role="group" aria-label="地球视图控制" data-testid="globe-controls">
@@ -345,7 +390,7 @@ export function GlobeOverlays({
             </dl>
             <p className="civ-globe-card-note">{selected.geo.note}</p>
           </div>
-          <Link className="civ-globe-card-cta" to={browseDetailPath(selected.civ.en, filters, conditions, 'globe')}>
+          <Link className="civ-globe-card-cta" to={browseDetailPath(selected.civ.en, filters, conditions, 'globe')} onClick={(event) => onOpenDetail(selected.civ.en, event)}>
             查看文明详情
             <Icon name="arrow-right" />
           </Link>
@@ -379,7 +424,7 @@ export function GlobeOverlays({
             </span>
             <h3>链接中的筛选条件无效</h3>
             <p>
-              当前地址中的必备单位或科技参数格式有误，暂不展示地球分布。请移除上方无效项，或清空筛选以恢复 <span className="num nw">{totalCivs} 个</span>文明。
+              请移除上方无效项，或清空筛选后重新查询。
             </p>
             <div className="civ-globe-modal-actions">
               <button type="button" className="civ-globe-btn-primary" onClick={onResetFilters}>
@@ -401,7 +446,7 @@ export function GlobeOverlays({
             </span>
             <h3>没有符合当前条件的文明</h3>
             <p>
-              当前筛选组合未命中任何文明。可移除上方筛选条件，或清空筛选以查看全部 <span className="num nw">{totalCivs} 个</span>文明。
+              试试其他名称，或清空筛选查看全部文明。
             </p>
             <div className="civ-globe-modal-actions">
               <button type="button" className="civ-globe-btn-primary" onClick={onResetFilters}>

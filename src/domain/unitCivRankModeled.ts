@@ -5,6 +5,7 @@
 import { MOUNTED_REDUCTION_CLASS } from './affects';
 import { fmtTrim, RANK_EPS } from './civRankShared';
 import { hasIgnoreArmor } from './damageCore';
+import type { AutoOrigin } from './rankSource';
 import { AGE_ZH } from './ratings';
 import type { SimStep, SimTech } from './simulator';
 import type { Effect, StatSet, Tech, Unit } from './types';
@@ -22,6 +23,7 @@ export interface UnitCivRankModeledMech {
   key: string;
   kind: 'armc' | 'bonus-mul-all' | 'bonus-mul-subset' | 'bonus-add';
   sourceKind: 'civ' | 'tech-extra' | 'unique-tech' | 'own-team';
+  originKey?: string;
   techId?: number;
   techZh?: string;
   /** 涉及的公开目标/护甲类别名（已过滤 /^类别\d+$/，按 u.atks / before.bonus 键序保留）。 */
@@ -40,6 +42,7 @@ interface ClassifiedSource {
   sourceKind: SourceKind;
   sourceKey: string;
   source: string;
+  originKey?: string;
   techId?: number;
   techZh?: string;
 }
@@ -108,6 +111,7 @@ function buildArmcMechs(bucket: SourceBucket): UnitCivRankModeledMech[] {
   const out: UnitCivRankModeledMech[] = [];
   const prefix = bucket.techZh ? `${bucket.techZh}：` : `${bucket.source}；`;
   const techMeta = {
+    ...(bucket.originKey ? { originKey: bucket.originKey } : {}),
     ...(bucket.techId !== undefined ? { techId: bucket.techId } : {}),
     ...(bucket.techZh ? { techZh: bucket.techZh } : {}),
   };
@@ -161,6 +165,7 @@ function buildArmcMechs(bucket: SourceBucket): UnitCivRankModeledMech[] {
 function buildBonusMechs(bucket: SourceBucket, basePositiveBonusKeys: readonly string[], ageLabel: string): UnitCivRankModeledMech[] {
   const out: UnitCivRankModeledMech[] = [];
   const techMeta = {
+    ...(bucket.originKey ? { originKey: bucket.originKey } : {}),
     ...(bucket.techId !== undefined ? { techId: bucket.techId } : {}),
     ...(bucket.techZh ? { techZh: bucket.techZh } : {}),
   };
@@ -276,8 +281,14 @@ export function createUnitRankTraceCollector(u: Unit, avail: readonly SimTech[],
     .map(([k]) => k);
   const buckets = new Map<string, SourceBucket>();
   let ignoreArmorTech: string | undefined;
+  let markedStep: { step: SimStep; origin: AutoOrigin } | undefined;
+  const markOrigin = (step: SimStep, origin: AutoOrigin) => {
+    markedStep = { step, origin };
+  };
 
   const trace = (step: SimStep) => {
+    const origin = markedStep?.step === step ? markedStep.origin : undefined;
+    markedStep = undefined;
     if (!intrinsicIgnoreArmor) {
       const beforeOn = hasIgnoreArmor(step.before.ca);
       const afterOn = hasIgnoreArmor(step.after.ca);
@@ -290,6 +301,10 @@ export function createUnitRankTraceCollector(u: Unit, avail: readonly SimTech[],
     if (step.effects && !step.effects.some((e) => e.s === 'armc' || e.s === 'bonus')) return;
     const classified = classifyStep(step, availById);
     if (!classified) return;
+    if (origin) {
+      classified.sourceKey = origin.key;
+      classified.originKey = origin.key;
+    }
 
     for (const field of ['armc', 'bonus'] as const) {
       const beforeMap = step.before[field];
@@ -337,7 +352,7 @@ export function createUnitRankTraceCollector(u: Unit, avail: readonly SimTech[],
     };
   };
 
-  return { trace, finish };
+  return { trace, markOrigin, finish };
 }
 
 /** 全部可训练文明行（>= 2 行）共同命中的同类标签自动抑制，避免未来数据刷屏；单文明时代不抑制。 */

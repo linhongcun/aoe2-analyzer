@@ -1,5 +1,27 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import unitsRaw from '../../data/game/units.json' with { type: 'json' };
+import { toolMatrix } from './helpers/toolMatrix1686';
+import { guardPage } from './v0290-helpers';
+
+guardPage();
+for (const expanded of [false, true])
+  toolMatrix(expanded ? '模拟目录展开' : '模拟目录折叠', {
+    route: '/simulator',
+    ready: '.sim-row',
+    regions: ['.sim-scope-details', '.sim-cost-basis'],
+    prepare: async (page) => {
+      if (expanded) await page.locator('#simhub details:has(summary) summary').last().press('Enter');
+    },
+    check: async (page) => {
+      const details = page.locator('.sim-scope-details');
+      await expect(details).toHaveJSProperty('open', expanded);
+      await expect(details.locator('p')).toHaveText([
+        '精锐形态与多形态单位的子形态在进入模拟后切换。',
+        '文明可用性按当前版本科技树，不计队友解锁。',
+        '兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。',
+      ]);
+    },
+  });
 
 const units = unitsRaw as unknown as { id: number; en: string; zh: string; py: string; cost: Record<string, number> }[];
 const byId = Object.fromEntries(units.map((unit) => [unit.id, unit]));
@@ -48,8 +70,14 @@ test('#970 1280：筛选行目录、运行时计数和目录造价', async ({ pa
   await expect(page.getByLabel('资料片')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '独特单位', exact: true })).toHaveCount(0);
   await expect(page.locator('#simhub .ucard, #simhub #ugrid')).toHaveCount(0);
-  await expect(page.locator('.sim-cost-basis')).toHaveText('造价为目录基础值，不是该文明折后训练价。');
-  await expect(page.locator('.catalog-filter-panel').getByText('造价为目录基础值，不是该文明折后训练价。')).toHaveCount(0);
+  await expect(page.locator('.sim-cost-basis')).toHaveText('目录基础价，未计文明训练折扣。');
+  await expect(page.locator('.catalog-filter-panel').locator('.sim-cost-basis, .sim-scope-details')).toHaveCount(0);
+  const scopeDetails = page.locator('.sim-scope-details');
+  await expect(scopeDetails).not.toHaveJSProperty('open', true);
+  await expect(scopeDetails.locator('summary')).toHaveText('形态、文明与兵种说明');
+  await expect(scopeDetails).toContainText('精锐形态与多形态单位的子形态在进入模拟后切换。');
+  await expect(scopeDetails).toContainText('文明可用性按当前版本科技树，不计队友解锁。');
+  await expect(scopeDetails).toContainText('兵种按护甲类别划分，可以交叉。');
   await expect(page).toHaveURL(/#\/simulator$/);
 
   const initial = await countPair(page);
@@ -175,7 +203,7 @@ test('#970 新标签打开，不可训练文明仍走详情原有说明', async 
   const row = page.locator('#simhub .sim-row').first();
   await expect(row).toHaveJSProperty('tagName', 'A');
   const href = await row.getAttribute('href');
-  const [popup] = await Promise.all([page.context().waitForEvent('page'), row.click({ modifiers: ['Control'] })]);
+  const [popup] = await Promise.all([page.context().waitForEvent('page'), row.click({ modifiers: ['ControlOrMeta'] })]);
   await popup.waitForLoadState('domcontentloaded');
   expect(popup.url()).toContain(href!);
   await popup.close();
@@ -242,39 +270,42 @@ test('#970 390 深色：能搜能筛，口径在折叠面板外，菜单关闭�
   expect(selected && roleAfter && selected.x + selected.width <= roleAfter.x + 1).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  const contrast = await page
-    .locator('.sim-note')
-    .first()
-    .evaluate((note) => {
-      const basis = document.querySelector('.sim-cost-basis');
-      const parse = (value: string) => value.match(/\d+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
-      const lum = (channels: number[]) => {
-        const linear = channels.map((channel) => {
-          const value = channel / 255;
-          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
-      };
-      const ratio = (foreground: string, background: string) => {
-        const hi = Math.max(lum(parse(foreground)), lum(parse(background)));
-        const lo = Math.min(lum(parse(foreground)), lum(parse(background)));
-        return (hi + 0.05) / (lo + 0.05);
-      };
-      const paint = (element: Element | null) => {
-        let node = element instanceof HTMLElement ? element : null;
-        while (node) {
-          const color = getComputedStyle(node).backgroundColor;
-          const channels = parse(color);
-          if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent' && channels.length >= 3) return color;
-          node = node.parentElement;
-        }
-        return getComputedStyle(document.body).backgroundColor;
-      };
-      return {
-        note: ratio(getComputedStyle(note).color, paint(note)),
-        basis: basis ? ratio(getComputedStyle(basis).color, paint(basis)) : 0,
-      };
-    });
+  await expect(page.locator('.sim-note')).toHaveCount(0);
+  const scopeDetails = page.locator('.sim-scope-details');
+  await expect(scopeDetails).not.toHaveJSProperty('open', true);
+  await scopeDetails.locator('summary').click();
+  await expect(scopeDetails).toHaveJSProperty('open', true);
+  const contrast = await scopeDetails.evaluate((details) => {
+    const note = details.querySelector('p');
+    const basis = document.querySelector('.sim-cost-basis');
+    const parse = (value: string) => value.match(/\d+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+    const lum = (channels: number[]) => {
+      const linear = channels.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+    };
+    const ratio = (foreground: string, background: string) => {
+      const hi = Math.max(lum(parse(foreground)), lum(parse(background)));
+      const lo = Math.min(lum(parse(foreground)), lum(parse(background)));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const paint = (element: Element | null) => {
+      let node = element instanceof HTMLElement ? element : null;
+      while (node) {
+        const color = getComputedStyle(node).backgroundColor;
+        const channels = parse(color);
+        if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent' && channels.length >= 3) return color;
+        node = node.parentElement;
+      }
+      return getComputedStyle(document.body).backgroundColor;
+    };
+    return {
+      note: note ? ratio(getComputedStyle(note).color, paint(note)) : 0,
+      basis: basis ? ratio(getComputedStyle(basis).color, paint(basis)) : 0,
+    };
+  });
   expect(contrast.note).toBeGreaterThanOrEqual(4.5);
   expect(contrast.basis).toBeGreaterThanOrEqual(4.5);
 

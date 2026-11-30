@@ -16,6 +16,7 @@ import {
 import { DAT } from './datEffects';
 import { getProjectileGuidanceScope, hasPositiveDamageReflection, projectileGuidanceUnitScopeNote, resolveTechChargeGrant } from './duelUnmodeledEco';
 import { applyEffectValue } from './numericEffects';
+import { keepsRankSource, type AutoOrigin, type RankProbe } from './rankSource';
 import { hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
 
 export interface SimContext {
@@ -189,20 +190,26 @@ export function simulate(
   team: ReadonlySet<number>,
   trace?: (step: SimStep) => void,
   relics = 0,
+  probe?: RankProbe,
 ): SimStats {
   const S: SimStats = baseStats(u);
-  const apply = (list: readonly Effect[], source: string, techId?: number) => {
+  const apply = (list: readonly Effect[], source: string, techId?: number, origin?: AutoOrigin) => {
     if (!list.length) return;
     const before = trace ? { ...S, bonus: { ...S.bonus }, armc: { ...S.armc } } : null;
     applyEffects(S, list);
-    if (trace && before) trace({ source, techId, effects: list, before, after: { ...S, bonus: { ...S.bonus }, armc: { ...S.armc } } });
+    if (trace && before) {
+      const step = { source, techId, effects: list, before, after: { ...S, bonus: { ...S.bonus }, armc: { ...S.armc } } };
+      if (origin) probe?.onTraceOrigin?.(step, origin);
+      trace(step);
+    }
   };
   const maxAge = Math.floor(age);
   // issue 1517（方案 B1）：按年代序逐时代先施加无前置时代自动升级，再施加同代常驻文明加成
   for (let a = 1; a <= maxAge; a++) {
-    apply(ageAutoGenericFx(u, false, a, civ), '时代与单位特殊规则');
-    for (const { note, fx } of civBonusesForAge(civ, u, a, maxAge)) {
-      apply(fx, `文明加成：${note}`);
+    apply(ageAutoGenericFx(u, false, a, civ, probe), '时代与单位特殊规则');
+    for (const { key, note, fx } of civBonusesForAge(civ, u, a, maxAge)) {
+      const origin = probe && key ? { key, note, kind: 'civ' as const, stepAge: a } : undefined;
+      if (!origin || keepsRankSource(probe!, origin, fx)) apply(fx, `文明加成：${note}`, undefined, origin);
     }
   }
   const relicFx = activeRelicBonus(civ, u, age, relics);
@@ -228,7 +235,10 @@ export function simulate(
   });
   TEAM_BONUSES.forEach(([teamCiv, note, f, ef], i) => {
     const isOwn = teamCiv === civ;
-    if ((isOwn || team.has(i)) && f(u)) apply(ef(u), `${isOwn ? '本方常驻团队加成' : '团队加成'}：${note}`);
+    if (!(isOwn || team.has(i)) || !f(u)) return;
+    const fx = ef(u);
+    const origin = probe && isOwn ? { key: `own-team:${civ}`, note, kind: 'own-team' as const, stepAge: maxAge } : undefined;
+    if (!origin || keepsRankSource(probe!, origin, fx)) apply(fx, `${isOwn ? '本方常驻团队加成' : '团队加成'}：${note}`, undefined, origin);
   });
   apply(
     conditionalGenericFx(u, false, age, (n) => !!ctx.techByEn[n] && sel.has(ctx.techByEn[n]!.id), civ),

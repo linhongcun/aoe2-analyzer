@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { FormationView } from '../../../domain/civFormations';
 import { resolveFormationRestoreTarget } from '../../../domain/formationScenarios';
 import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/utils/navigationEntry';
+import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin } from '../logic/browseReturnSnapshot';
 
 export const formationAnchor = (id: string) => `formation-${id}`;
 export const isFormationHash = (hash: string) => hash === '#formations' || hash.startsWith('#formation-');
@@ -175,7 +176,9 @@ export function useFormationNavigation({
     if (!hash.startsWith('#formation-')) return;
     const nextHash = `#${formationAnchor(nextRouteId)}`;
     if (hash === nextHash) return;
-    navigate({ pathname, search, hash: nextHash }, { replace: true, state: { formationTabSwitch: true } });
+    const origin = readLiveCivBrowseOrigin(state, civ);
+    const browse = origin && makeCivBrowseRestoreState({ ...origin, targetCiv: civ });
+    navigate({ pathname, search, hash: nextHash }, { replace: true, state: { ...browse, formationTabSwitch: true } });
   }
 
   function remember(event: MouseEvent<HTMLAnchorElement>, routeId: string, scenarioId: string | null, to: string) {

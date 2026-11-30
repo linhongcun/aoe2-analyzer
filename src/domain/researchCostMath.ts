@@ -2,7 +2,6 @@
 import type { Cost } from './types';
 
 export const ARMY_RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
-export type ArmyResource = (typeof ARMY_RES)[number];
 
 export const roundArmyCost = (v: number): number => Math.round(v * 100) / 100 || 0;
 

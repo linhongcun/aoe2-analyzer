@@ -57,7 +57,6 @@ export interface TreePreviewTransition {
 }
 
 export const TREE_PREVIEW_OPEN_DELAY_MS = 350;
-export const TREE_PREVIEW_CLOSE_DELAY_MS = 350;
 
 export function initialTreePreviewMachine(): TreePreviewMachineState {
   return { name: 'closed', suppression: null };

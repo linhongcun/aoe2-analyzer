@@ -20,15 +20,17 @@ import { FormationEvidence, FormationTacticsFold, HistoricalFormationDetail, Sta
 import { FormationRouteTabs, formationPanelId, formationTabId, formationViewId } from './FormationRouteTabs';
 import { FormationScenarios } from './FormationScenarios';
 import { formationAnchor, formationIdFromHash, useFormationNavigation } from './useFormationNavigation';
+import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin } from '../logic/browseReturnSnapshot';
 import './civ-formations.css';
 
 export { FormationText };
 
 type VisibleFormationView = Exclude<FormationView, { status: 'draft' }>;
 
-function TreeLink() {
-  const { search } = useLocation();
-  return <Link to={{ search, hash: '#techtree' }}>查看科技树</Link>;
+function TreeLink({ civ }: { civ: string }) {
+  const { search, state } = useLocation();
+  const origin = readLiveCivBrowseOrigin(state, civ);
+  return <Link to={{ search, hash: '#techtree' }} state={origin && makeCivBrowseRestoreState({ ...origin, targetCiv: civ })}>查看科技树</Link>;
 }
 
 function ActiveFormationPanel({
@@ -98,7 +100,7 @@ function ActiveFormationPanel({
         <FormationFold id={`${anchor}-sources`} label="来源与核对" closeLabel={grouped ? '收起来源与核对' : undefined}>
           <FormationEvidence route={route} source={source} />
         </FormationFold>
-        <TreeLink />
+        <TreeLink civ={civ} />
       </article>
     );
   }
@@ -313,7 +315,9 @@ function FormationSection({
   suppressRestore?: boolean;
   retry?: () => void;
 }) {
-  const { search, hash } = useLocation();
+  const { search, hash, state } = useLocation();
+  const origin = readLiveCivBrowseOrigin(state, civ);
+  const browseState = origin && makeCivBrowseRestoreState({ ...origin, targetCiv: civ });
   const visibleViews = useMemo(() => routes.filter((view): view is VisibleFormationView => view.status !== 'draft'), [routes]);
   const visibleIds = useMemo(() => visibleViews.map(formationViewId), [visibleViews]);
   const hashRouteId = formationIdFromHash(hash);
@@ -420,7 +424,7 @@ function FormationSection({
               {pending ? '正在重试…' : '重试'}
             </button>
           )}{' '}
-          <TreeLink />
+          <TreeLink civ={civ} />
         </div>
       )}
       {!needsRetry && visibleViews.length === 0 && (
@@ -428,8 +432,8 @@ function FormationSection({
           <h3>暂无已整理阵容</h3>
           <p>这个文明尚未纳入当前整理范围。你仍可查看科技树和现有工具。</p>
           <div className="formation-source-links">
-            <TreeLink />
-            <Link to={{ search, hash: '#more' }}>查看现有工具</Link>
+            <TreeLink civ={civ} />
+            <Link to={{ search, hash: '#more' }} state={browseState}>查看现有工具</Link>
           </div>
         </div>
       )}

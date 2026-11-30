@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
-import { getMapCivMechanics, getMapCivMechanicsCount } from '../../../data/mapTacticsIndex';
+import { getMapCivMechanics, getMapCivMechanicsCount, type MapCivMechanicMeta } from '../../../data/mapTacticsIndex';
 import {
   DEFAULT_MAP_TACTICS_FILTERS,
   decodeMapTacticsQuery,
@@ -16,10 +16,15 @@ import {
   filterMapTactics,
   getTacticCivMatches,
   resolveJumpFilters,
+  type MapTacticEntry,
+  type MapTacticToolLink,
   type MapTacticsCollection,
   type MapTacticsFilters as FiltersState,
 } from '../../../domain/mapTactics';
+import { restorableExpandedTacticIds, type MapTacticReturnSnapshot } from '../../../domain/mapTacticReturn';
 import { Icon } from '../../../shared/ui/Icon';
+import { captureMapTacticReturnSnapshot, consumeStoredMapTacticReturnSnapshot, getMapTacticReturnSnapshot } from '../../../shared/utils/mapTacticReturnStorage';
+import { markReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
 import { getMapTacticsPresentation } from '../mapTacticsPresentation';
 import type { BeforeMapTool, WriteMapTactics } from '../useMapEntryWriter';
 import { MapCivMechanicsZone } from './MapCivMechanicsZone';
@@ -34,9 +39,21 @@ export interface MapTacticsSectionProps {
   MechanicsSlot?: ComponentType<{ civ: string }>;
   writeTactics: WriteMapTactics;
   beforeTool: BeforeMapTool;
+  returnVisit?: MapTacticReturnSnapshot | null;
+  /** 受控测试专用：生产路径不传，仍只读静态 index。 */
+  mechanicsOverride?: readonly MapCivMechanicMeta[];
 }
 
-export default function MapTacticsSection({ mapId, mapNameZh, collection, MechanicsSlot, writeTactics, beforeTool }: MapTacticsSectionProps) {
+export default function MapTacticsSection({
+  mapId,
+  mapNameZh,
+  collection,
+  MechanicsSlot,
+  writeTactics,
+  beforeTool,
+  returnVisit,
+  mechanicsOverride,
+}: MapTacticsSectionProps) {
   const hasTactics = collection !== null;
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -90,13 +107,16 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
   }, []);
 
   const tactics = useMemo(() => collection?.tactics ?? [], [collection]);
-  const mechanics = useMemo(() => getMapCivMechanics(mapId), [mapId]);
+  const mechanics = useMemo(() => mechanicsOverride ?? getMapCivMechanics(mapId), [mapId, mechanicsOverride]);
   const presentation = useMemo(
     () => getMapTacticsPresentation({ mapId, mapNameZh, hasTactics, mechanicsCount: getMapCivMechanicsCount(mapId) }),
     [mapId, mapNameZh, hasTactics],
   );
   const mechanicCivSet = useMemo(() => new Set(mechanics.map((m) => m.civEn)), [mechanics]);
-  const isMechanicCiv = Boolean(filters.civ && mechanicCivSet.has(filters.civ));
+  const isPureSingleMechanic = !hasTactics && mechanics.length === 1;
+  const pureSingleDefaultCiv = isPureSingleMechanic && !filters.civ ? (mechanics[0]?.civEn ?? '') : '';
+  const effectiveSelectedCiv = pureSingleDefaultCiv || filters.civ;
+  const isMechanicCiv = Boolean(effectiveSelectedCiv && mechanicCivSet.has(effectiveSelectedCiv));
   const showSelectedMechanic = isMechanicCiv && (!hasTactics || filters.role !== 'counter');
   const matchedMechanicsCount = showSelectedMechanic ? 1 : 0;
 
@@ -109,13 +129,6 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
     if (el) toggleRefs.current.set(id, el);
     else toggleRefs.current.delete(id);
   }, []);
-  const openTool = (to: string, link: HTMLAnchorElement) => {
-    // After PR 1715 lands, pass this confirmed frame to its existing tool handler.
-    beforeTool(mapId, () => {
-      if (link.isConnected) navigate(to);
-    });
-  };
-
   const commitFilters = useCallback(
     (next: FiltersState, preserveJumpNotice = false) => {
       setBannerSearch(null);
@@ -135,6 +148,41 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
     },
     [commitFilters],
   );
+
+  const handleOpenTool = (tactic: MapTacticEntry, tool: MapTacticToolLink, link: HTMLAnchorElement) => {
+    beforeTool(mapId, ({ location: confirmed }) => {
+      if (!link.isConnected) return;
+      const entry = markReturnHistoryEntry();
+      captureMapTacticReturnSnapshot({
+        id: entry.key,
+        originKey: entry.key,
+        originIdx: entry.idx,
+        mapId,
+        mapNameZh,
+        originSearch: new URLSearchParams(confirmed.search).toString(),
+        expandedIds: [...expandedIds],
+        originTacticId: tactic.id,
+        originTacticTitle: tactic.title,
+        toolPathname: tool.to.split(/[?#]/u)[0] || '/',
+      });
+      navigate(tool.to, { state: { mapTacticReturnId: entry.key } });
+    });
+  };
+
+  useEffect(() => {
+    if (!collection || !returnVisit || returnVisit.mapId !== mapId) return;
+    const frame = window.requestAnimationFrame(() => {
+      // The visit may have expired while the correct collection was loading.
+      const snapshot = getMapTacticReturnSnapshot(returnVisit.id);
+      if (!snapshot) return;
+      const ids = restorableExpandedTacticIds(snapshot, collection);
+      consumeStoredMapTacticReturnSnapshot(snapshot.id);
+      if (ids.length === 0) return;
+      setExpandedIds(new Set(ids));
+      setPendingJumpId(snapshot.originTacticId);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [collection, mapId, returnVisit]);
 
   const handleToggle = useCallback((id: string) => {
     setExpandedIds((prev) => {
@@ -224,7 +272,7 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
                 <span className="num nw">{filtered.tricks.length} 条</span>奇招技巧
               </>
             )
-          ) : !filters.civ ? (
+          ) : !filters.civ && !isPureSingleMechanic ? (
             <>
               共 <span className="num nw">{mechanics.length} 项</span>文明专属机制 · 通用战术待扩充
             </>
@@ -246,24 +294,27 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
         </div>
       )}
 
-      <MapTacticsFilters
-        filters={filters}
-        matchedCount={filtered?.items.length ?? 0}
-        hasTactics={hasTactics}
-        mechanicCivs={mechanicCivSet}
-        matchedMechanicsCount={matchedMechanicsCount}
-        onChange={(next) => commitFilters(next)}
-        onReset={resetFilters}
-      />
+      {!isPureSingleMechanic && (
+        <MapTacticsFilters
+          filters={filters}
+          matchedCount={filtered?.items.length ?? 0}
+          hasTactics={hasTactics}
+          mechanicCivs={mechanicCivSet}
+          matchedMechanicsCount={matchedMechanicsCount}
+          onChange={(next) => commitFilters(next)}
+          onReset={resetFilters}
+        />
+      )}
 
       {mechanics.length > 0 && (
         <MapCivMechanicsZone
           mapId={mapId}
           mechanics={mechanics}
-          selectedCiv={filters.civ}
+          selectedCiv={effectiveSelectedCiv}
           hideSelectedCard={hasTactics && filters.role === 'counter'}
           MechanicsSlot={MechanicsSlot}
           onSelectCiv={handleSelectMechanicCiv}
+          focusSelectedCard={!pureSingleDefaultCiv}
         />
       )}
 
@@ -339,8 +390,8 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
                       tacticTitleById={tacticTitleById}
                       onToggle={handleToggle}
                       onJump={handleJump}
-                      onOpenTool={openTool}
                       registerToggleRef={registerToggleRef}
+                      onOpenTool={handleOpenTool}
                     />
                   ))}
                 </div>
@@ -368,8 +419,8 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
                       tacticTitleById={tacticTitleById}
                       onToggle={handleToggle}
                       onJump={handleJump}
-                      onOpenTool={openTool}
                       registerToggleRef={registerToggleRef}
+                      onOpenTool={handleOpenTool}
                     />
                   ))}
                 </div>
@@ -387,10 +438,6 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
           </div>
           <p className="mt-empty-reason">当前地图仅收录部分文明专属机制；其余文明的专属战术与机制将在后续持续扩充。</p>
           <div className="mt-empty-actions">
-            <button type="button" className="mt-btn-primary" onClick={() => handleSelectMechanicCiv('Vietnamese')}>
-              <span>查看越南游牧机制</span>
-              <Icon name="arrow-right" />
-            </button>
             <button type="button" className="mt-btn-secondary" onClick={resetFilters}>
               <Icon name="rotate-ccw" />
               <span>清空文明筛选</span>

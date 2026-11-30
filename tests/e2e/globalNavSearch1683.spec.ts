@@ -196,8 +196,17 @@ test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组
     await expect(first).toContainText(sub);
     await expect(first).toContainText(badge);
     await expect(dialog.locator('.cmdk-sec').first()).toHaveText('页面与工具');
-    await page.keyboard.press('Enter');
-    expect(new URL(page.url()).hash).toBe(`#${href}`);
+    if (query === '海战评估') {
+      // Observe the search navigation itself before Compare fills in the default pair.
+      await Promise.all([page.waitForURL((url) => url.hash === `#${href}`), page.keyboard.press('Enter')]);
+      await expect(page).toHaveURL((url) => url.hash === '#/compare?theater=naval&a=Franks&b=Britons#compare-eval');
+      const heading = page.locator('#compare-eval-title');
+      await expect(heading).toContainText('海战 6 维');
+      await expect(heading).toBeFocused();
+    } else {
+      await page.keyboard.press('Enter');
+      expect(new URL(page.url()).hash).toBe(`#${href}`);
+    }
     ({ dialog, input } = await openSearch(page));
   }
 
@@ -223,15 +232,85 @@ test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组
 
 test('Issue 1683 AC07 compare hash 一次性定位且页内切换不重复跳滚', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./#/compare?a=Vikings&b=Koreans&theater=naval#compare-eval');
   await expect(page.locator('#compare-eval')).toBeVisible();
   await expect.poll(async () => page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(160);
+  await expect(page.locator('#compare-eval-title')).toBeFocused();
+  expect(new URL(page.url()).hash).toContain('#compare-eval');
   await page.evaluate(() => window.scrollTo(0, 0));
   const awayTop = await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top);
   expect(awayTop).toBeGreaterThan(500);
   await page.getByRole('button', { name: '陆战能力' }).evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#compare-eval-title')).toContainText('陆战 7 维');
-  expect(await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(awayTop, 1);
+  expect(new URL(page.url()).hash).toContain('#compare-eval');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await page.locator('#compare-eval').evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(500);
+});
+
+test('Issue 1686 compare 分区跳点、facts 深链、unknown fragment 保留不响应与 reduced-motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    const original = Element.prototype.scrollIntoView;
+    (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors = [];
+    Element.prototype.scrollIntoView = function (options?: ScrollIntoViewOptions | boolean) {
+      (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.push(
+        typeof options === 'object' && options?.behavior ? options.behavior : 'auto',
+      );
+      return original.call(this, options);
+    };
+  });
+
+  await page.goto('./#/compare?a=Franks&b=Britons');
+  const nav = page.getByRole('navigation', { name: '本页分区', exact: true });
+  await expect(nav.getByRole('button', { name: '资料', exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: '能力评估', exact: true })).toBeVisible();
+  for (const button of await nav.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  const before = page.url();
+  const historyBefore = await page.evaluate(() => history.length);
+  await nav.getByRole('button', { name: '能力评估', exact: true }).click();
+  await expect(page.locator('#compare-eval-title')).toBeFocused();
+  expect(page.url()).toBe(before);
+  expect(await page.evaluate(() => history.length)).toBe(historyBefore);
+  expect(await page.evaluate(() => (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.at(-1))).toBe('smooth');
+  await nav.getByRole('button', { name: '资料', exact: true }).click();
+  await expect(page.locator('#compare-facts-title')).toBeFocused();
+  expect(page.url()).toBe(before);
+
+  await page.goto('./#/compare?theater=naval#compare-facts');
+  await expect(page.locator('#compare-facts-title')).toBeFocused();
+  await expect(page).toHaveURL(/a=Franks.*#compare-facts$/);
+  expect(new URL(page.url()).hash).toContain('#compare-facts');
+  const calls = () => page.evaluate(() => (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.length);
+  const afterDeepLink = await calls();
+  await page.getByRole('button', { name: '互换 A、B 两个对比文明' }).click();
+  await expect(page).toHaveURL(/a=Britons.*#compare-facts$/);
+  await page.getByRole('group', { name: '评估时代' }).getByRole('button', { name: '城堡', exact: true }).click();
+  await expect(page).toHaveURL(/age=3.*#compare-facts$/);
+  expect(await calls()).toBe(afterDeepLink);
+
+  await page.goto('about:blank');
+  await page.goto('./#/compare?theater=naval#unknown-fragment');
+  await expect(page.locator('#compare-eval')).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(new URL(page.url()).hash).toContain('#unknown-fragment');
+  await page.getByRole('button', { name: '陆战能力' }).evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('#compare-eval-title')).toContainText('陆战 7 维');
+  expect(new URL(page.url()).hash).toContain('#unknown-fragment');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors)).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./#/compare?a=Franks&b=Britons#compare-eval');
+  await expect(page.locator('#compare-eval-title')).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.at(-1))).toBe('auto');
+  await nav.getByRole('button', { name: '资料', exact: true }).click();
+  await expect(page.locator('#compare-facts-title')).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.at(-1))).toBe('auto');
 });
 
 test('Issue 1683 390/360 双主题抽屉 Axe、零溢出与数字不换行', async ({ page }) => {

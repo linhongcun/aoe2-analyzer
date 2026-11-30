@@ -1,3 +1,4 @@
+import { toolMatrix } from './helpers/toolMatrix1686';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -5,6 +6,32 @@ function hashParams(url: string) {
   const hash = url.slice(url.indexOf('#') + 1);
   return new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '');
 }
+
+for (const mode of ['1', 'n'])
+  toolMatrix(`PK ${mode}`, {
+    route: `/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=${mode}`,
+    ready: '#duel-res .duel-win',
+    sticky: 'result',
+    check: async (page) => {
+      if (page.viewportSize()!.width > 780) return;
+      const sticky = page.getByTestId('duel-sticky-result');
+      await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+      await expect(page).toHaveURL(/a=359\.Japanese/);
+      await page.evaluate(() => {
+        const target = document.querySelector<HTMLElement>('#duel-res')!;
+        const original = target.scrollIntoView.bind(target);
+        target.scrollIntoView = (options) => {
+          target.dataset.jumpBehavior = typeof options === 'object' ? options.behavior : '';
+          original(options);
+        };
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await sticky.getByRole('button', { name: '看结果', exact: true }).press('Enter');
+      await expect(page.locator('#duel-res .duel-win')).toBeFocused();
+      await expect(page.locator('#duel-res')).toHaveAttribute('data-jump-behavior', 'auto');
+      await expect(sticky).toHaveCount(0);
+    },
+  });
 
 async function openDuel(page: Page, query = '') {
   await page.goto(query ? `./#/duel?${query}` : './#/duel');
@@ -142,6 +169,8 @@ test('issue 1279 首屏可见结果、降权训练总价、表层时代边界与
 
   // 展开科技详情后 #duel-a-age 仍严格唯一（无重复 ID）
   await page.locator('#duel-a details.duel-tech summary').click();
+  await expect(page.locator('#duel-a details.duel-tech [data-t="sim-approx-note"]')).toHaveCount(0);
+  await expect(page.locator('#duel-a details.duel-tech')).toContainText('数值为近似：基于 aoe2techtree 基础属性 + 手工编码的通用科技与部分文明加成');
   await expect(page.locator('#duel-a-age')).toHaveCount(1);
   await expect(page.locator('#duel-b-age')).toHaveCount(1);
 

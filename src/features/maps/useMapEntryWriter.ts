@@ -98,6 +98,21 @@ function createWriter() {
   }
 
   function submit(intent: Intent) {
+    const live = frame && nativeEntry();
+    if (
+      frame &&
+      live &&
+      !waiting &&
+      frame.entry.idx !== null &&
+      frame.entry.key === 'default' &&
+      frame.location.state === null &&
+      window.history.state === null &&
+      frame.entry.href === live.href
+    ) {
+      // A native navigation to the exact same hash can clear state without notifying HashRouter.
+      clear();
+      frame = { ...frame, entry: live };
+    }
     if (!frame || intent.mapId !== frame.mapId || (intent.detail && (closed || !detailIsActive(frame)))) return;
     if (intent.id && (waiting?.intent.id === intent.id || queue.some(({ id }) => id === intent.id))) return;
     if (intent.seal) seal(intent.seal === 'directory' ? 'directory-pending' : 'departure');
@@ -113,6 +128,8 @@ function createWriter() {
       seal: true,
       apply(confirmed) {
         if (detailIsActive(confirmed)) depart(confirmed);
+        // A confirmed filter may have unmounted the clicked tool before it could depart.
+        if (closed === 'departure' && sameEntry(confirmed.entry, nativeEntry())) closed = detailIsActive(confirmed) ? false : 'directory';
         return undefined;
       },
     });

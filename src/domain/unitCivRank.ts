@@ -6,24 +6,35 @@ import { civByEn } from '../data';
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { cmpNum, filterCivRankRows, finiteOr, RANK_EPS, type SortDir } from './civRankShared';
 import { civStatus } from './civStatus';
+import type { VisibleDiscount } from './costDiscount';
 import { clampBonusDamageResistance } from './damageCore';
 import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack } from './duel';
 import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker } from './duelTrainingCost';
 import { applicableUnmodeledTechIds, detectUnitUnmodeled } from './duelUnmodeled';
 import { TECH_EFFECTS, unitRelicBonus } from './effects';
+import { collectRankSources, type AutoGroup, type RankExplanation } from './rankSource';
 import { applicableSimCostTechs } from './simEffectiveCost';
 import { simTechs, simulate, unitPath, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
+import type { AppliedCostOp } from './unitCost';
 import { deriveUnitRankFilterTechs, type UnitCivRankFilterTech } from './unitCivRankFilter';
 import { formatRankMetric, quantizeRankMetric, RANK_COL_META_BY_KEY, RANK_METRIC_COLS, type RankMetricCol } from './unitCivRankMeta';
 import { deriveRowUniqueTechs, mergeUniqueTechModeledMechs, type UnitCivRankUniqueTech } from './unitCivRankUniqueTech';
 import { createUnitRankTraceCollector, hasMountedReductionArmc, suppressCommonModeledMechs, type UnitCivRankModeledMech } from './unitCivRankModeled';
+import {
+  describeUnitAutoGroup,
+  isUnitRankAttribute,
+  projectRankTrainingQuote,
+  unitAutoDifferences,
+  type RankCombatKind,
+  type RankTrainingQuote,
+} from './unitCivRankSources';
 
 export type { SortDir };
 export { formatRankMetric, quantizeRankMetric, RANK_COL_META_BY_KEY, RANK_METRIC_COLS } from './unitCivRankMeta';
 export type { RankColMeta, RankMetricCol } from './unitCivRankMeta';
-export type RankCombatKind = 'normal' | 'suicide' | 'non-attacking';
+export type { RankCombatKind };
 export type RankSortCol = RankMetricCol | 'civ';
 export interface UnitCivRankMissingTech {
   id: number;
@@ -64,6 +75,8 @@ export interface UnitCivRankRow {
   modeledMechs?: UnitCivRankModeledMech[];
   /** issue 1697：按表格展示精度命中的已计入独特科技披露（无命中时缺省） */
   uniqueTechs?: UnitCivRankUniqueTech[];
+  autoSources?: AutoGroup[];
+  rankQuote?: RankTrainingQuote;
   unmodeledPills: string[];
   /** 与 duelSide.resolve(..., 'f') 一致的满科技所选 ID（有序） */
   selTechIds: number[];
@@ -169,7 +182,8 @@ function findGenericBattleTechCandidates(ctx: SimContext, u: Unit, age: number):
 }
 
 /** 计算指定单位与时代下的全部可训练文明满科技对照数据。 */
-export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): UnitCivRankResult {
+export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, explain?: RankExplanation): UnitCivRankResult {
+  explain?.onEvent?.('build');
   const { minAge, standardAge, availableAges } = unitRankAgeBounds(u);
   const age = Math.max(minAge, Math.min(4, Math.floor(Number.isFinite(requestedAge) ? requestedAge : 4)));
   const combatKind = unitRankCombatKind(u);
@@ -203,13 +217,40 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
     const sel = selectTrainingIds('f', avail, age, costs, civ, u.id, u.chargeType ?? 0, u.combatAbility ?? 0, u.cls);
 
     const collector = createUnitRankTraceCollector(u, avail, age);
-    const S = simulate(ctx, u, civ, age, sel, new Set(), collector.trace, 0);
+    const sources = explain && collectRankSources(isUnitRankAttribute);
+    const team = new Set<number>();
+    explain?.onEvent?.('full', civ);
+    const S = simulate(ctx, u, civ, age, sel, team, collector.trace, 0, sources && { onApplied: sources.onApplied, onTraceOrigin: collector.markOrigin });
     const { ignoreArmorTech, modeledMechs } = collector.finish(S);
+    const autoSources = sources?.candidates().flatMap(({ origin, fx }) => {
+      explain?.onEvent?.('omit', civ, origin.key);
+      const before = simulate(ctx, u, civ, age, sel, team, undefined, 0, { omit: origin.key });
+      const diffs = unitAutoDifferences(before, S, combatKind, fx);
+      return diffs.length ? [describeUnitAutoGroup(origin, fx, diffs, age, u.zh, civInfo?.tb)] : [];
+    });
 
-    const training = quoteTraining(u, civ, age, sel, costs, ok, earlyAgeMarker);
+    const priceEvidence = explain && { discounts: [] as VisibleDiscount[], operations: new Map<number, AppliedCostOp[]>() };
+    const training = quoteTraining(
+      u,
+      civ,
+      age,
+      sel,
+      costs,
+      ok,
+      earlyAgeMarker,
+      priceEvidence && {
+        discountProbe: {
+          onVisible: (discount) => priceEvidence.discounts.push(discount),
+          onOmit: (key) => explain?.onEvent?.('discount-omit', civ, key),
+        },
+        onAppliedOps: (id, ops) => priceEvidence.operations.set(id, ops),
+      },
+    );
     const totalCost = finiteOr(costSum(training.price.cost));
     const gold = finiteOr(training.price.cost.Gold ?? 0);
     const estimatedCost = costs.some((c) => c.partial || !c.supported) || training.price.undecoded.length > 0 || training.price.discount.unsupported.length > 0;
+    explain?.onEvent?.('quote', civ);
+    const rankQuote = priceEvidence && projectRankTrainingQuote(u.id, civ, training, estimatedCost, priceEvidence.discounts, priceEvidence.operations);
 
     // 与 useSimState.ts 严格同源：avail 中仅 ef !== null 与 applicableSimCostTechs 合法，排除零差额独特科技（如古吉拉 835）
     const simCostTechs = applicableSimCostTechs(ctx, u, civ);
@@ -278,6 +319,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
       selTechIds,
       validTechIds: ok,
       earlyAgeMarker,
+      automaticArmor: autoSources?.some(({ diffs }) => diffs.some(({ col }) => col === 'ma') && diffs.some(({ col }) => col === 'pa')),
       after: {
         hp,
         atk,
@@ -317,6 +359,8 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
         ...(bonusDamageReduction > 0 ? { bonusDamageReduction } : {}),
         ...(modeledMechs ? { modeledMechs } : {}),
         ...(uniqueTechs.length ? { uniqueTechs } : {}),
+        ...(autoSources?.length ? { autoSources } : {}),
+        ...(rankQuote ? { rankQuote } : {}),
         unmodeledPills: rawPills,
         selTechIds,
         simTechIds,
@@ -350,6 +394,21 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
 
   suppressCommonModeledMechs(pending.map((p) => p.row));
   mergeUniqueTechModeledMechs(pending.map((p) => p.row));
+  const hasModeledMech = pending.some(({ row }) => Boolean(row.ignoreArmorTech) || Boolean(row.modeledMechs?.length));
+  const hasMountedReduction = pending.some(({ row }) => hasMountedReductionArmc(row.modeledMechs));
+  if (explain) {
+    for (const { row } of pending) {
+      if (!row.autoSources || !row.modeledMechs) continue;
+      const groups = new Map(row.autoSources.map((group) => [group.key, group]));
+      row.modeledMechs = row.modeledMechs.filter((mech) => {
+        const group = mech.originKey && groups.get(mech.originKey);
+        if (!group) return true;
+        group.notes.push(mech.detail);
+        return false;
+      });
+      if (!row.modeledMechs.length) delete row.modeledMechs;
+    }
+  }
 
   const rows = sortUnitCivRankRows(
     pending.map((p) => p.row),
@@ -382,8 +441,8 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4): Un
     hasEstimatedCost: rows.some((r) => r.estimatedCost),
     hasRelicBonus: rows.some((r) => Boolean(r.relicBonus)),
     hasBonusDamageReduction: rows.some((r) => (r.bonusDamageReduction ?? 0) > 0),
-    hasModeledMech: rows.some((r) => Boolean(r.ignoreArmorTech) || Boolean(r.modeledMechs?.length)),
-    hasMountedReduction: rows.some((r) => hasMountedReductionArmc(r.modeledMechs)),
+    hasModeledMech,
+    hasMountedReduction,
   };
 }
 

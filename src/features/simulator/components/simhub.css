@@ -45,7 +45,7 @@
 #simhub .sim-chips button,
 #simhub .sim-reset,
 #simhub .sim-empty button,
-#simhub .sim-help summary {
+#simhub .sim-scope-details summary {
   min-width: 44px;
   min-height: 44px;
   box-sizing: border-box;
@@ -117,8 +117,7 @@
   font-weight: 700;
 }
 #simhub .catalog-filter-active,
-#simhub .sim-note,
-#simhub .sim-help {
+#simhub .sim-scope-details {
   margin: 4px 0 0;
   color: var(--color-muted);
   font-size: 13px;
@@ -176,7 +175,7 @@
   font-weight: 700;
   line-height: 1.45;
 }
-#simhub .sim-help summary {
+#simhub .sim-scope-details summary {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -184,19 +183,19 @@
   font-weight: 700;
   color: var(--color-text-2);
 }
-#simhub .sim-help summary .ic {
+#simhub .sim-scope-details summary .ic {
   width: 14px;
   height: 14px;
   color: var(--color-muted);
 }
-#simhub .sim-help[open] summary {
+#simhub .sim-scope-details[open] summary {
   color: var(--color-text);
 }
-#simhub .sim-help[open] summary .ic {
+#simhub .sim-scope-details[open] summary .ic {
   transform: rotate(180deg);
   color: var(--color-text-2);
 }
-#simhub .sim-help p {
+#simhub .sim-scope-details p {
   margin: 0;
   color: var(--color-muted);
 }

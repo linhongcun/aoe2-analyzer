@@ -338,7 +338,7 @@ test('#1709 非普通 CTA 不写原条目，真实换图清理上一图查询但
   await expect(toLadder(page)).toHaveCount(0);
 });
 
-test('#1709 工具离场先确认已提交的统计写，不补写工具回程', async ({ page }) => {
+test('#1709 工具离场按已确认的统计写捕获回程，不另补写地图', async ({ page }) => {
   await page.goto('./#/maps');
   const card = page
     .locator('.mt-card')
@@ -356,9 +356,13 @@ test('#1709 工具离场先确认已提交的统计写，不补写工具回程',
     select.dispatchEvent(new Event('change', { bubbles: true }));
     link.click();
   });
-  await expect(page).toHaveURL(/#\/duel$/);
+  await expect(page).toHaveURL(/#\/duel\?/);
   expect((await entry(page)).idx).toBe(origin.idx + 1);
+  const back = page.getByTestId('map-tactic-return-bar').getByRole('link');
+  const params = new URLSearchParams({ statsMode: '1v1', statsElo: 'all', statsPeriod: '90d', map: 'arabia' });
+  await expect(back).toHaveAttribute('href', `#/maps?${params}`);
   await page.goBack();
+  await expect(card.locator('.mt-toggle-btn')).toBeFocused();
   await expect(mode(page)).toHaveValue('1v1');
   expect(query(page).get('statsMode')).toBe('1v1');
   expect((await entry(page)).idx).toBe(origin.idx);

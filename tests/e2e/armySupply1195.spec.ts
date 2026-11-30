@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { toolMatrix } from './helpers/toolMatrix1686';
 
 const rows = [
   { unit: 761, qty: '1' },
@@ -95,6 +96,35 @@ for (const width of [1120, 360]) {
     expect(new URL(page.url()).hash).toBe('#' + ledger);
   });
 }
+
+for (const complete of [false, true]) {
+  toolMatrix(complete ? '供给计划完成' : '供给计划未完成', {
+    route: ledger,
+    ready: '[data-testid="army-cost-page"]',
+    target: 'army-supply-result-title',
+    copy: 'enabled',
+    prepare: async (page) => {
+      await page.getByRole('link', { name: '用这些兵种规划持续生产' }).click();
+      await expect(page.getByText('暂不显示完整供给', { exact: false })).toBeVisible();
+      await expect(page.getByTestId('production-total')).toHaveCount(0);
+      if (!complete) return;
+      await page.getByRole('radio', { name: '按所选计划研究完成后估算' }).check();
+      await page.getByRole('checkbox', { name: '纳入无政府' }).check();
+      await page.getByRole('checkbox', { name: '纳入化学' }).check();
+      await confirmProductionRow(page, 1, '12', '2');
+      await confirmProductionRow(page, 2, '12', '3');
+      await confirmProductionRow(page, 3, '49', '1');
+      await expect(page.getByTestId('production-total')).toHaveText('合计 76 人');
+    },
+  });
+}
+toolMatrix('供给坏交接', {
+  route: '/production?mode=army-supply&asv=1',
+  ready: '.army-supply, [data-testid="army-supply-page"] [role="alert"]',
+  check: async (page) => {
+    await expect(page.getByTestId('calc-dock')).toHaveCount(0);
+  },
+});
 
 test('#1195 损坏的交接链接无默认汇总，普通模式仍打开原界面', async ({ page }) => {
   await page.goto('./#/production?mode=army-supply&asv=1');

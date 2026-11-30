@@ -486,3 +486,41 @@ export function resolveJumpFilters(target: MapTacticEntry, current: MapTacticsFi
 export function formatAgesLabel(ages: readonly MapTacticAge[]): string {
   return ages.map((age) => AGE_LABEL[age]).join(' / ');
 }
+
+export type MapTacticToolKind = 'prefill' | 'generic';
+
+const TOOL_ACTION_PREFIXES = ['前往', '打开', '计算', '查看'] as const;
+
+/**
+ * Issue 1685：工具链是否带可复现参数的分类。
+ * 有效键必须同时满足：key 非空、value 非空、key 在 query 中不重复。
+ * 空 key/空 value/重复 key 本身不算有效；只要仍存在至少一个有效键，整条链接就是 prefill。
+ */
+export function classifyMapTacticToolLink(to: string): MapTacticToolKind {
+  const queryIndex = to.indexOf('?');
+  if (queryIndex < 0) return 'generic';
+  const query = to.slice(queryIndex + 1);
+  if (!query) return 'generic';
+  const params = new URLSearchParams(query);
+  const counts = new Map<string, number>();
+  for (const [key] of params) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const [key, value] of params) {
+    if (!key || !value || (counts.get(key) ?? 0) !== 1) continue;
+    return 'prefill';
+  }
+  return 'generic';
+}
+
+/** Issue 1685：展示层文案转换；不改动原始 JSON label。 */
+export function mapTacticToolDisplayLabel(tool: MapTacticToolLink): { kind: MapTacticToolKind; text: string } {
+  const kind = classifyMapTacticToolLink(tool.to);
+  const original = tool.label.trim();
+  const prefix = TOOL_ACTION_PREFIXES.find((word) => original.startsWith(word));
+  const base = (prefix ? original.slice(prefix.length) : original).trim();
+  let detail = base;
+  if (kind === 'prefill') {
+    const example = base.match(/（([^（）]+)）$/u);
+    if (example?.[1]?.trim()) detail = example[1].trim();
+  }
+  return { kind, text: `${kind === 'prefill' ? '用此示例计算' : '打开工具'} · ${detail}` };
+}

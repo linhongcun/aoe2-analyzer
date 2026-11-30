@@ -11,7 +11,9 @@ import {
   SOURCE_KIND_LABEL,
   TIER_LABEL,
   formatAgesLabel,
+  mapTacticToolDisplayLabel,
   type MapTacticEntry,
+  type MapTacticToolLink,
   type RelatedTricks,
   type TacticCivMatch,
 } from '../../../domain/mapTactics';
@@ -30,7 +32,7 @@ export interface MapTacticCardProps {
   tacticTitleById: ReadonlyMap<string, string>;
   onToggle: (id: string) => void;
   onJump: (targetId: string) => void;
-  onOpenTool: (to: string, link: HTMLAnchorElement) => void;
+  onOpenTool: (tactic: MapTacticEntry, tool: MapTacticToolLink, link: HTMLAnchorElement) => void;
   registerToggleRef: (id: string, el: HTMLButtonElement | null) => void;
 }
 
@@ -233,34 +235,39 @@ export function MapTacticCard({
               </div>
             )}
             <div className="mt-tools">
-              {tactic.tools.map((tool) => (
-                <Link
-                  key={`${tool.to}-${tool.label}`}
-                  className="mt-tool-link"
-                  to={tool.to}
-                  reloadDocument
-                  onClick={(event) => {
-                    if (
-                      event.defaultPrevented ||
-                      event.button !== 0 ||
-                      event.metaKey ||
-                      event.altKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      (event.currentTarget.target && event.currentTarget.target !== '_self')
-                    )
-                      return;
-                    event.preventDefault();
-                    onOpenTool(tool.to, event.currentTarget);
-                  }}
-                >
-                  <Icon name={toolIconFor(tool.to)} />
-                  <span>
-                    <MapTacticText text={tool.label} />
-                  </span>
-                  <Icon name="arrow-right" />
-                </Link>
-              ))}
+              {tactic.tools.map((tool) => {
+                const display = mapTacticToolDisplayLabel(tool);
+                const key = `${tool.to}-${tool.label}`;
+                return (
+                  <Link
+                    key={key}
+                    className={`mt-tool-link is-${display.kind}`}
+                    data-tool-kind={display.kind}
+                    to={tool.to}
+                    reloadDocument
+                    onClick={(event) => {
+                      if (
+                        event.defaultPrevented ||
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey ||
+                        (event.currentTarget.target && event.currentTarget.target !== '_self')
+                      )
+                        return;
+                      event.preventDefault();
+                      onOpenTool(tactic, tool, event.currentTarget);
+                    }}
+                  >
+                    <Icon name={display.kind === 'prefill' ? 'calculator' : toolIconFor(tool.to)} />
+                    <span>
+                      <MapTacticText text={display.text} />
+                    </span>
+                    <Icon name="arrow-right" />
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

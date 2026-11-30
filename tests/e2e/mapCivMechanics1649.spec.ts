@@ -44,6 +44,135 @@ const anyShardRe = /\/assets\/map-tactics-(?:arena|arabia|nomad|black-forest)-[^
 const mechanicsSlotRe = /(?:Arena|Arabia|Nomad)MechanicsSlot-[^/]+\.js/i;
 const ecoChunkRe = /\/eco-[^/]+\.js/i;
 
+async function narrowNomadIndex(page: Page, civ: string) {
+  let hits = 0;
+  await page.route('**/assets/mapTacticsIndex-*.js', async (route) => {
+    const response = await route.fetch();
+    const raw = await response.text();
+    const group = raw.match(/nomad:Object\.freeze\(\[(.*?)\]\)/u);
+    const record = group?.[1]?.match(new RegExp(`\\{mapId:"nomad",civEn:"${civ}",[^}]+\\}`))?.[0];
+    if (!group || !record || !raw.includes('nomad:5,')) throw new Error('Unexpected built map index fixture signature');
+    hits++;
+    await route.fulfill({ response, body: raw.replace('nomad:5,', 'nomad:0,').replace(group[0], `nomad:Object.freeze([${record}])`) });
+  });
+  return () => hits;
+}
+
+for (const { civ, name, hint, cardId } of [
+  { civ: 'Vietnamese', name: '越南', hint: '开局显示敌方初始城镇中心位置', cardId: 'nomad-reveal' },
+  { civ: 'Persians', name: '波斯', hint: '完工后 +50 肉、+50 木', cardId: 'map-mechanic-card' },
+]) {
+  test(`pure-single ${civ}：实际机制插槽延迟加载及就绪后 Enter 均聚焦 h5`, async ({ page }) => {
+    const errors = watchErrors(page);
+    const indexHits = await narrowNomadIndex(page, civ);
+    let releaseSlot!: () => void;
+    const gate = new Promise<void>((resolve) => { releaseSlot = resolve; });
+    let slotHits = 0;
+    await page.route('**/assets/NomadMechanicsSlot-*.js', async (route) => {
+      slotHits++;
+      await gate;
+      await route.continue();
+    });
+    const jump = page.getByRole('button', { name: `直达文明机制（${name}：${hint}）`, exact: true });
+    try {
+      await page.goto('./#/maps?map=nomad');
+      await expect(page.locator('#map-topic-nomad')).toHaveText(`${name}专属机制`);
+      await expect.poll(() => slotHits).toBe(1);
+      await expect(page.getByTestId('map-tactics-loading')).toBeVisible();
+      await jump.focus();
+      await jump.press('Enter');
+      await expect(page.locator('#map-tactics')).toBeFocused();
+    } finally {
+      releaseSlot();
+    }
+    const heading = page.getByTestId(cardId).locator('h5');
+    await expect(heading).toBeFocused();
+    await expect(page.locator(`#map-mechanic-${civ}`)).toHaveCount(1);
+    await expect(page.getByTestId('map-tactics-filters')).toHaveCount(0);
+    await jump.focus();
+    await jump.press('Enter');
+    await expect(heading).toBeFocused();
+    await expect(page).toHaveURL(/#\/maps\?map=nomad$/);
+    expect(indexHits()).toBe(1);
+    expect(slotHits).toBe(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('R5 单机制合法未收录文明保留深链空态，显式直达才解除冲突并聚焦 h5', async ({ page }) => {
+  const errors = watchErrors(page);
+  const indexHits = await narrowNomadIndex(page, 'Vietnamese');
+  await page.goto('./#/maps?map=nomad&civ=Franks&tag=kept');
+  const heading = page.getByTestId('nomad-reveal').locator('h5');
+  const jump = page.getByRole('button', { name: '直达文明机制（越南：开局显示敌方初始城镇中心位置）', exact: true });
+  await expect(page.getByTestId('map-tactics-empty').getByRole('heading', { name: '游牧暂未收录「法兰克」专属战术与机制' })).toBeVisible();
+  await expect(heading).toHaveCount(0);
+  await expect(page.getByTestId('map-tactics-filters')).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/maps\?map=nomad&civ=Franks&tag=kept$/u);
+  const idx = await page.evaluate(() => history.state.idx);
+  await jump.press('Enter');
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveText(/游牧定位与揭示边界 · 越南/u);
+  await expect(page).toHaveURL(/#\/maps\?map=nomad&tag=kept$/u);
+  expect(await page.evaluate(() => history.state.idx)).toBe(idx);
+  expect(indexHits()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+for (const leave of [false, true]) {
+  test(`R3 越南单机制两次 500 再成功，${leave ? '用户主动移焦时不抢焦' : '连续保留重试焦点'}`, async ({ page }) => {
+    const errors: string[] = [];
+    const injectedErrors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return;
+      if (/\/NomadMechanicsSlot-[^/]+\.js$/u.test(message.location().url) && message.text().includes('status of 500')) injectedErrors.push(message.text());
+      else errors.push(message.text());
+    });
+    const indexHits = await narrowNomadIndex(page, 'Vietnamese');
+    const requests: number[] = [];
+    let releaseFirst!: () => void;
+    let releaseThird!: () => void;
+    const first = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    const third = new Promise<void>((resolve) => { releaseThird = resolve; });
+    await page.route('**/assets/NomadMechanicsSlot-*.js', async (route) => {
+      const status = requests.length < 2 ? 500 : 200;
+      requests.push(status);
+      if (requests.length === 1) await first;
+      if (status === 500) await route.fulfill({ status, contentType: 'text/plain', body: 'temporary' });
+      else { await third; await route.continue(); }
+    });
+    const section = page.getByTestId('map-tactics');
+    const retry = section.getByRole('button', { name: '重新加载', exact: true });
+    try {
+      await page.goto('./#/maps?map=nomad');
+      await expect.poll(() => requests).toEqual([500]);
+      await page.getByRole('button', { name: '直达文明机制（越南：开局显示敌方初始城镇中心位置）', exact: true }).press('Enter');
+      await expect(section).toBeFocused();
+      releaseFirst();
+      await expect(retry).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => requests).toEqual([500, 500]);
+      await expect(retry).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => requests).toEqual([500, 500, 200]);
+      await expect(section).toBeFocused();
+      const search = page.getByRole('button', { name: '全局搜索', exact: true });
+      if (leave) await search.focus();
+      releaseThird();
+      const heading = page.getByTestId('nomad-reveal').getByRole('heading', { level: 5 });
+      await expect(heading).toBeVisible();
+      await expect(leave ? search : heading).toBeFocused();
+      expect(indexHits()).toBe(1);
+      expect(injectedErrors).toHaveLength(2);
+      expect(errors).toEqual([]);
+    } finally {
+      releaseFirst();
+      releaseThird();
+    }
+  });
+}
+
 test('Issue 1649/1681 竞技场 3 国概览芯片、收支卡、温和轻提示与 counter 切换保持零回归', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -83,7 +212,7 @@ test('Issue 1681 阿拉伯 4 机制芯片顺序、逐字详情卡与实际通用
   await expect(page.getByTestId('map-tactics-count')).toContainText('6 条战术（4 主流 · 2 奇招） · 4 项文明专属机制');
   const overview = page.getByTestId('map-civ-mechanics-overview');
   await expect(overview).toContainText('阿拉伯半岛文明专属机制');
-  await expect(overview).toContainText('选择文明，查看开局资源、采集或升时代条件。');
+  await expect(overview).toContainText('比较各文明的开局资源、采集与升时代条件。');
   await expect(page.locator('[data-testid^="mcm-chip-"]')).toHaveText(['高棉免建筑前置', '蒙古狩猎效率 +40%', '中国标准开局 6 农', '立陶宛每座 TC +100 肉']);
 
   await page.getByTestId('mcm-chip-Khmer').click();

@@ -124,7 +124,7 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
   const tactics = page.getByTestId('map-tactics');
   await expect(page.getByTestId('map-tactics-filters')).toBeVisible();
   await expect(page.locator('#map-details').getByRole('heading', { level: 4, name: '入门示例文明', exact: true })).toBeVisible();
-  await expect(page.locator('.map-tactics-intro-guide')).toContainText('竞技场战术与专属机制');
+  await expect(page.locator('.map-tactics-intro-guide')).toHaveText('以上文明适合练习本图开局。');
   await expect(page.locator('.map-guide article')).toHaveCount(1);
   await expect(page.locator('#map-details summary')).toHaveCount(1);
 
@@ -147,7 +147,7 @@ test('Issue 1571 竞技场完整核心交互：展开、双层跳链、文明反
   await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('1080 HP');
   await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('1800 HP');
   await expect(trickCard.getByTestId('map-tactic-callout')).toContainText('攻城拆建筑');
-  await expect(trickCard.getByRole('link', { name: '前往攻城拆建筑（1 台攻城锤拆城堡石墙）' })).toHaveAttribute('href', '#/siege?unit=1258&n=1&bldg=117');
+  await expect(trickCard.getByRole('link', { name: '用此示例计算 · 1 台攻城锤拆城堡石墙' })).toHaveAttribute('href', '#/siege?unit=1258&n=1&bldg=117');
   await expect(trickCard.getByTestId('map-tactic-unavail')).toContainText('哥特、库曼');
   await expect(trickCard).toContainText('24.1–34.5 木');
   await expect(trickCard).toContainText('4.25 石/格');
@@ -263,9 +263,10 @@ test('Issue 1571 受控请求闸门：骨架态与 HTTP 500 失败降级重试�
   await page.evaluate(() => window.scrollTo(0, 0));
   await jumpBtn.click();
   expect(page.url()).toMatch(/#\/maps\?map=arena$/);
-  await expect(page.locator('#map-tactics')).toBeFocused();
-  await expectJumpLanded(page, 260);
   const retryBtn = page.getByRole('button', { name: '重新加载', exact: true });
+  await expect(retryBtn).toBeFocused();
+  await expect(page.locator('#map-tactics')).not.toBeFocused();
+  await expectJumpLanded(page, 260);
   await expect(retryBtn).toBeInViewport();
   mode = 'pass';
   await retryBtn.click();
@@ -347,8 +348,8 @@ test('Issue 1681 第二批三图战术库：标题/时代分类/奇招关联/cal
   const dock = page.locator('[data-tactic-id="nomad-dock-fish-boom"]');
   await dock.getByRole('button', { name: /展开详情/ }).click();
   await expect(dock).toContainText('仅作单码头渔船节奏参考');
-  await expect(dock.getByRole('link', { name: '查看单码头渔船节奏参考', exact: true })).toHaveAttribute('href', '#/builds?bo=hybrid-fish-18');
-  await expect(dock.getByRole('link', { name: '计算生产节奏', exact: true })).toHaveAttribute('href', '#/production');
+  await expect(dock.getByRole('link', { name: '用此示例计算 · 单码头渔船节奏参考', exact: true })).toHaveAttribute('href', '#/builds?bo=hybrid-fish-18');
+  await expect(dock.getByRole('link', { name: '打开工具 · 生产节奏', exact: true })).toHaveAttribute('href', '#/production');
 
   await page.goto('./#/maps?map=black-forest');
   await expect(page.getByTestId('map-tactics')).toHaveAttribute('aria-label', '黑森林战术库');
@@ -371,7 +372,6 @@ test('Issue 1681 第二批三图战术库：标题/时代分类/奇招关联/cal
   await expect(page.locator('[data-tactic-id="bf-early-choke-wall"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
-
 
 test('Issue 1633 桌面自然流、左侧粘性目录、短图收底与条件式切图回顶', async ({ page }) => {
   const errors = watchErrors(page);
