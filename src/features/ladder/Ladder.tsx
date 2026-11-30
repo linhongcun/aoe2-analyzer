@@ -66,6 +66,17 @@ export default function Ladder() {
   }, []);
 
   useLayoutEffect(() => {
+    const releaseRetryFocus = (event: FocusEvent) => {
+      // Removing the retry button during loading may leave focus on the body.
+      if (focusIntent.current?.kind === 'retry' && event.target !== document.body && event.target !== retryRef.current) {
+        focusIntent.current = undefined;
+      }
+    };
+    document.addEventListener('focusin', releaseRetryFocus, true);
+    return () => document.removeEventListener('focusin', releaseRetryFocus, true);
+  }, []);
+
+  useLayoutEffect(() => {
     const pending = focusIntent.current;
     if (!pending) return;
     if (pending.kind === 'unpin' && identity === pending.from) return;

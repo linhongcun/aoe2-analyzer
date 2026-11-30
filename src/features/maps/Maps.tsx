@@ -204,7 +204,7 @@ export default function Maps() {
     writer.submit({
       id: 'directory',
       mapId: selected?.id,
-      seal: true,
+      seal: 'directory',
       apply({ location: current, entry }) {
         return {
           href: entry.href,
