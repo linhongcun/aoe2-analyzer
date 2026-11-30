@@ -22,7 +22,7 @@ test('#978 空方案默认帝王且不预填科技或兵种', async ({ page }) =
   await page.setViewportSize(VIEW);
   await open(page, '/production?mode=train-total');
   await expect(page.getByRole('heading', { level: 1, name: '训练总价' })).toBeVisible();
-  await expect(page.locator('header.tool-head')).toContainText('计算同一文明、同一时代下，多种单位形态的训练总价。不含研究费用。');
+  await expect(page.locator('header.tool-head')).toContainText('按单位个数计算一次训练的总价，不含研究费用。');
   await expect(page.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name: '训练总价', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#train-total-civ')).toHaveAttribute('data-value', 'Franks');
   await expect(page.getByLabel('训练总价时代')).toHaveValue('4');
@@ -259,7 +259,11 @@ test('#978 相关工具、390 和深色页头可点且不横溢', async ({ page 
   expect(await copy.evaluate((element) => getComputedStyle(element, '::after').content)).toBe('none');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const related = page.getByRole('navigation', { name: '相关工具' });
-  await expect(related.getByRole('link', { name: '持续生产', exact: true })).toHaveAttribute('href', /#\/production\?civ=Hindustanis&age=4/);
+  await expect(related.getByRole('link', { name: '持续生产', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name: '持续生产', exact: true })).toHaveAttribute(
+    'href',
+    /#\/production\?civ=Hindustanis&age=4/,
+  );
   await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
   await expect(related.getByRole('link', { name: /详情$/ })).toHaveAttribute('href', '#/civ/Hindustanis');
   await jump.click();

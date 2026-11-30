@@ -376,7 +376,7 @@ test('#558 首页、工具、搜索派生同一真实入口', async ({ page }) =
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
   await dialog.getByRole('combobox', { name: '全局搜索', exact: true }).fill('td');
-  await dialog.getByRole('option').filter({ hasText: '团队' }).click();
+  await dialog.getByRole('option', { name: /^团队 Team\b/ }).click();
   await expect(page).toHaveURL(/#\/team-fit$/);
 });
 

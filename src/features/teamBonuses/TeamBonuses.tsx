@@ -33,6 +33,8 @@ import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter } from '../../shared/ui/ToolShell';
 import { Linked, Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { teamFitHrefFromRoster } from '../../domain/teamTransfer';
+import { useTeamPlanDestination } from '../../shared/utils/useTeamPlanDestination';
 import './teamBonuses.css';
 
 export default function TeamBonuses() {
@@ -55,14 +57,29 @@ export default function TeamBonuses() {
   const config = decoded.config,
     sources = teamBonusSources(config);
   const valid = !decoded.locked && !teamBonusErrors(config).length;
-  const update = (next: TeamBonusConfig) => {
+  const stateRecord =
+    location.state && typeof location.state === 'object' && !Array.isArray(location.state) ? (location.state as Record<string, unknown>) : null;
+  const explicit = typeof stateRecord?.tbRosterExplicit === 'boolean' ? stateRecord.tbRosterExplicit : Boolean(location.search && !decoded.locked);
+  const roster = valid && explicit ? config.players : [];
+  const planDestination = useTeamPlanDestination(roster, 'team-bonuses');
+  const destinations = {
+    fit: { to: teamFitHrefFromRoster(roster) },
+    bonuses: { to: '/team-bonuses' + location.search },
+    plan: planDestination,
+  };
+  const rosterNote = !valid ? 'empty' : explicit ? 'normal' : 'default-placeholder';
+  const update = (next: TeamBonusConfig, rosterEdited = false) => {
     if (decoded.locked) return;
-    navigate({ pathname: '/team-bonuses', search: '?' + encodeTeamBonuses(next) }, { replace: true });
+    const nextExplicit = rosterEdited ? true : explicit;
+    navigate(
+      { pathname: '/team-bonuses', search: '?' + encodeTeamBonuses(next) },
+      { replace: true, state: { ...(stateRecord ?? {}), tbRosterExplicit: nextExplicit } },
+    );
     resetShare();
   };
   const reset = () => {
     const search = '?' + encodeTeamBonuses(defaultTeamBonusConfig());
-    navigate({ pathname: '/team-bonuses', search }, { replace: true });
+    navigate({ pathname: '/team-bonuses', search }, { replace: true, state: { ...(stateRecord ?? {}), tbRosterExplicit: false } });
     announce('阵容已重置。', search);
   };
   const share = async () => {
@@ -84,7 +101,7 @@ export default function TeamBonuses() {
         crumb="团队加成"
         title="团队加成一屏汇总"
         description="选择队友文明，检查常驻效果与需要研究的团队科技。"
-        subnav={<TeamSections />}
+        subnav={<TeamSections destinations={destinations} roster={roster} rosterNote={rosterNote} step="bonuses" />}
         actions={[{ label: '复制队伍方案', icon: 'copy', disabled: !valid, onClick: () => void share() }]}
       />
       {decoded.locked && (
@@ -114,7 +131,7 @@ export default function TeamBonuses() {
                   className="btn"
                   type="button"
                   disabled={config.players.length >= 4}
-                  onClick={() => update(updateTeamRoster(config, [...config.players, config.players[0]!]))}
+                  onClick={() => update(updateTeamRoster(config, [...config.players, config.players[0]!]), true)}
                 >
                   <Icon name="plus" />
                   添加玩家
@@ -138,6 +155,7 @@ export default function TeamBonuses() {
                           config,
                           config.players.map((old, at) => (at === index ? value : old)),
                         ),
+                        true,
                       )
                     }
                   />
@@ -152,6 +170,7 @@ export default function TeamBonuses() {
                           config,
                           config.players.filter((_, at) => at !== index),
                         ),
+                        true,
                       )
                     }
                   >
@@ -269,11 +288,7 @@ export default function TeamBonuses() {
       )}
       <ToolFooter
         related={{
-          links: [
-            { to: '/team-fit', label: '选文明前看搭配' },
-            { to: '/team-plan', label: '约定团战分工与支援' },
-            { to: '/relic-income', label: '按明确来源预览圣物收益' },
-          ],
+          links: [{ to: '/relic-income', label: '按明确来源预览圣物收益' }],
         }}
       >
         <p>

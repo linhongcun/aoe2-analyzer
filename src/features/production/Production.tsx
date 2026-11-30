@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Loading } from '../../shared/ui/widgets';
 import { Icon } from '../../shared/ui/Icon';
@@ -40,9 +40,16 @@ import { ProductionTrainCompare } from './ProductionTrainCompare';
 import { QtyStepper } from './QtyStepper';
 import { TrainTotal, TrainTotalLinkError } from './TrainTotal';
 import { useProductionContext } from './useProductionContext';
-import { isDefaultProduction, productionToTrainTotal } from '../../domain/productionTransfer';
-import { encodeTrainTotal, trainTotalHrefFrom } from './trainTotalCodec';
-import { productionTransferState } from '../../shared/utils/productionTransferState';
+import {
+  resetProductionDraft,
+  markLegacyProductionEdit,
+  readProductionDrafts,
+  saveProductionDraft,
+  syncProductionControlledArrival,
+  type ProductionDrafts,
+} from './productionDrafts';
+import { buildProductionTargets } from './productionTargets';
+import { useProductionMigration } from './useProductionMigration';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
@@ -56,6 +63,7 @@ const ArmyCost = lazy(() => import('./ArmyCost'));
 const ArmySupply = lazy(() => import('./ArmySupply'));
 export default function Production() {
   const location = useLocation();
+  const migration = useProductionMigration();
   const mode = useMemo(() => productionMode(location.search), [location.search]);
   const decoded = useMemo(() => (mode.kind === 'compare' ? decodeTrainCompare(location.search) : null), [mode, location.search]);
   const { context, error } = useProductionContext();
@@ -90,15 +98,15 @@ export default function Production() {
       </p>
     </section>
   ) : mode.kind === 'legacy' ? (
-    <LegacyProduction context={context} />
+    <LegacyProduction context={context} migration={migration} />
   ) : mode.kind === 'total' ? (
-    <TrainTotal context={context} />
+    <TrainTotal context={context} migration={migration} />
   ) : (
     <ProductionTrainCompare context={context} config={decoded!.config!} />
   );
 }
 
-function LegacyProduction({ context }: { context: ProductionContext }) {
+function LegacyProduction({ context, migration }: { context: ProductionContext; migration?: ProductionDrafts['lastContextChange'] }) {
   const location = useLocation(),
     navigate = useNavigate(),
     navigationType = useNavigationType();
@@ -133,7 +141,10 @@ function LegacyProduction({ context }: { context: ProductionContext }) {
     successMessage: '链接已复制，包含当前全部设置。',
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
-  const update = (next: ProductionConfig) => {
+  useEffect(() => {
+    if (!decoded.errors.length) saveProductionDraft(config);
+  }, [config, decoded.errors.length]);
+  const update = (next: ProductionConfig, reset = false) => {
     const nextDrafts: Record<number, string> = {};
     const urlConfig: ProductionConfig = {
       ...next,
@@ -146,15 +157,20 @@ function LegacyProduction({ context }: { context: ProductionContext }) {
       }),
     };
     const nextSearch = '?' + encodeProduction(urlConfig);
+    if (reset) resetProductionDraft(config);
+    else markLegacyProductionEdit(nextSearch, config, next);
     setRawCounts({ search: nextSearch, drafts: nextDrafts });
     if (nextSearch !== location.search) {
       navigate({ pathname: '/production', search: nextSearch }, { replace: true, state: location.state });
+    } else {
+      syncProductionControlledArrival(nextSearch);
     }
     resetShare();
   };
   return (
     <ProductionBody
       context={context}
+      migration={migration}
       config={config}
       linkErrors={decoded.errors}
       update={update}
@@ -182,6 +198,7 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
 
 function ProductionBody({
   context: ctx,
+  migration,
   config,
   linkErrors,
   update,
@@ -190,21 +207,26 @@ function ProductionBody({
   manualLink,
 }: {
   context: ProductionContext;
+  migration?: ProductionDrafts['lastContextChange'];
   config: ProductionConfig;
   linkErrors: string[];
-  update: (next: ProductionConfig) => void;
+  update: (next: ProductionConfig, reset?: boolean) => void;
   share: () => Promise<void>;
   shareStatus: string;
   manualLink: string;
 }) {
   const location = useLocation();
-  const transfer = useMemo(() => {
-    const mapped = productionToTrainTotal(ctx, config);
-    return {
-      to: isDefaultProduction(config) ? trainTotalHrefFrom(location.search) : '/production?' + encodeTrainTotal(mapped.config),
-      state: productionTransferState(mapped.notice),
-    };
-  }, [ctx, config, location.search]);
+  const productionTargets = useMemo(
+    () =>
+      buildProductionTargets({
+        ctx,
+        current: 'legacy',
+        search: location.search,
+        productionConfig: config,
+        drafts: { ...readProductionDrafts(), lastContextChange: migration },
+      }),
+    [ctx, config, location.search, migration],
+  );
   const result = calculateProduction(ctx, config);
   const units = useMemo(() => productionUnits(ctx, config), [ctx, config]);
   const unitEntries = useMemo(() => units.map((u) => ({ u })), [units]);
@@ -273,9 +295,9 @@ function ProductionBody({
     <section className="pane production-page" data-testid="production-page">
       <ToolPageHeader
         title={PRODUCTION_MODE_LABELS.legacy}
-        description="从专用生产建筑反推每分钟开销与村民分配。时间均为游戏时间。"
+        description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
         top={<ProductionCrumbs />}
-        subnav={<ProductionModeNav transfer={transfer} />}
+        subnav={<ProductionModeNav targets={productionTargets} />}
         dock={
           <CalcDock
             note={dockNote}
@@ -505,7 +527,13 @@ function ProductionBody({
                 >
                   清除无效链接与不可用科技
                 </button>
-                <button type="button" className="btn" onClick={() => update({ ...DEFAULT_PRODUCTION })}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    update({ ...DEFAULT_PRODUCTION }, true);
+                  }}
+                >
                   重置方案
                 </button>
               </div>

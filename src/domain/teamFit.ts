@@ -16,7 +16,8 @@ import {
   type TeamTechnologySource,
   type PermanentTeamSource,
 } from './teamBonuses';
-import { defaultTeamPlan, emptyPlayerPhase, encodeTeamPlan, type PlayerId, type TeamPlan } from './teamPlan';
+import { encodeTeamPlan, type TeamPlan } from './teamPlan';
+import { teamPlanForRoster } from './teamTransfer';
 
 export const FIT_ROLES = { infantry: '步兵', cavalry: '骑兵', archer: '弓兵', siege: '攻城', antiCavalry: '对骑兵额外攻击' } as const;
 export type FitRole = keyof typeof FIT_ROLES;
@@ -245,14 +246,7 @@ export function projectTeamFit(core: Core, trees: Trees, config: TeamFitConfig):
 }
 export function fitTeamPlan(config: TeamFitConfig): TeamPlan | null {
   if (!config.candidate || config.mates.length < 1) return null;
-  const plan = defaultTeamPlan();
-  const players = [config.candidate, ...config.mates].map((civ, index) => ({
-    ...plan.players[0]!,
-    id: ('p' + (index + 1)) as PlayerId,
-    name: 'P' + (index + 1),
-    civ,
-  }));
-  return { ...plan, players, phases: plan.phases.map((p) => ({ ...p, players: players.map((x) => emptyPlayerPhase(x.id)) })) };
+  return teamPlanForRoster([config.candidate, ...config.mates]);
 }
 export function fitToolLinks(config: TeamFitConfig): { bonuses: string; plan: string | null } | null {
   if (!config.candidate) return null;

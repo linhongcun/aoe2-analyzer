@@ -11,6 +11,8 @@ import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/utils/chunkRecoveryBrowser';
 import type { TeamFitResultsProps } from './TeamFitResults';
+import { rosterFromTeamFit, teamBonusesHrefFromRoster } from '../../domain/teamTransfer';
+import { useTeamPlanDestination } from '../../shared/utils/useTeamPlanDestination';
 import './teamFit.css';
 
 type Loaded = { props: Pick<TeamFitResultsProps, 'core' | 'trees'>; Results: ComponentType<TeamFitResultsProps> };
@@ -42,6 +44,16 @@ export default function TeamFit() {
     if (target) document.getElementById(target)?.focus();
   }, [location.key]);
   const config = decoded.config;
+  const roster = useMemo(() => rosterFromTeamFit(config), [config]);
+  const planDestination = useTeamPlanDestination(roster, 'team-fit');
+  const destinations = useMemo(
+    () => ({
+      fit: { to: '/team-fit' + location.search },
+      bonuses: { to: teamBonusesHrefFromRoster(roster), state: roster.length ? { tbRosterExplicit: true } : undefined },
+      plan: planDestination,
+    }),
+    [location.search, roster, planDestination],
+  );
   const update = (next: TeamFitConfig, replace = false, focusTarget = 'tf-candidate') => {
     pendingFocus.current = focusTarget;
     navigate({ pathname: '/team-fit', search: '?' + encodeTeamFit(next) }, { replace });
@@ -62,7 +74,7 @@ export default function TeamFit() {
       <ToolPageHeader
         title="文明搭配"
         description="先选候选，看它和队友有哪些关联。"
-        subnav={<TeamSections />}
+        subnav={<TeamSections destinations={destinations} roster={roster} rosterNote={roster.length ? 'normal' : 'empty'} step="fit" />}
         dock={
           <CalcDock
             note={share.status}
@@ -173,7 +185,7 @@ export default function TeamFit() {
               正在加载科技树与团队来源…
             </p>
           ) : config.candidate && Results ? (
-            <Results {...loaded.props} config={config} />
+            <Results {...loaded.props} config={config} destinations={destinations} />
           ) : null}
         </>
       )}

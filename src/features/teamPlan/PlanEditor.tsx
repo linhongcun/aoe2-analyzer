@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { civs, civByEn } from '../../data';
 import type { ProductionContext } from '../../domain/production';
-import { encodeTeamBonuses } from '../../domain/teamBonuses';
+import { teamBonusesHrefFromRoster } from '../../domain/teamTransfer';
 import {
   PLAN_AGES,
   PLAN_LIMITS,
@@ -40,7 +40,10 @@ export function PlanEditor({
     phase = plan.phases.find((p) => p.age === plan.activeAge)!;
   const changePhase = (next: PlanPhase) => update({ ...plan, phases: plan.phases.map((p) => (p.age === next.age ? next : p)) });
   const changePlayer = (next: PlanPlayer) => update({ ...plan, players: plan.players.map((p) => (p.id === next.id ? next : p)) });
-  const teamHref = '/team-bonuses?' + encodeTeamBonuses({ players: plan.players.map((p) => p.civ), age: phase.age, target: 'all', unit: null, researched: [] });
+  const teamHref = teamBonusesHrefFromRoster(
+    plan.players.map((p) => p.civ),
+    phase.age,
+  );
   // 未选择文明时不生成会锁死的队伍加成链接；选齐后再启用（issue 769）。
   const civsReady = plan.players.every((p) => knownCiv(p.civ));
   return (

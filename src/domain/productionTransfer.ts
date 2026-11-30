@@ -20,10 +20,48 @@ export interface TransferSkippedRow {
   reason: 'current' | 'pending' | 'target';
 }
 
+export interface ProductionContextChange {
+  kind: 'civ' | 'age' | 'both';
+  fromCiv: string;
+  toCiv: string;
+  fromAge: number;
+  toAge: number;
+}
+export interface ProductionRestoredLine {
+  unitId: number;
+  name: string;
+  qty?: string;
+  buildingId?: number;
+  buildingName?: string;
+  count?: string;
+  paused?: boolean;
+  originalBuildingUnavailable?: boolean;
+}
+export interface ProductionPendingLine {
+  unitId: number;
+  name: string;
+  kind: 'qty' | 'default-building';
+  buildingName?: string;
+}
 export type ProductionTransferNotice =
   | { source: 'duel'; side: 'a' | 'b'; civ: string; age: number; unit: string; qty: string }
   | { source: 'mixed-duel'; side: 'a' | 'b'; civ: string; age: number; count: number; search: string; pricing: string[]; unlocks: string[]; omitted: string[] }
-  | { source: 'total' | 'production'; count: number; skipped: TransferSkippedRow[] };
+  | {
+      source: 'total' | 'production';
+      count: number;
+      skipped: TransferSkippedRow[];
+      transferKind?: 'initial' | 'restored' | 'mixed';
+      civ?: string;
+      age?: number;
+      techNames?: string[];
+      contextChange?: ProductionContextChange;
+      restoredLines?: ProductionRestoredLine[];
+      pendingLines?: ProductionPendingLine[];
+      walk?: number;
+      farm?: number;
+    }
+  | { source: 'train-compare'; unitName: string; n: number; civNames: string[] }
+  | { source: 'army-cost'; civ: string; age: number; rowCount: number; doneCount: number; targetCount: number };
 
 export interface ProductionTransfer<T> {
   config: T;

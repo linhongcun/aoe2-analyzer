@@ -1,7 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
-import { PRODUCTION_LIMIT, encodeProduction, productionUnits, type ProductionContext } from '../../domain/production';
+import { PRODUCTION_LIMIT, productionUnits, type ProductionContext } from '../../domain/production';
 import { defaultTrainQty, defaultTrainUnit, evaluateTrainTotal, TRAIN_TOTAL_QTY_MAX, type TrainTotalConfig } from '../../domain/trainTotal';
 import { unitTrainCount } from '../../domain/trainBatch';
 import { AGE_ZH } from '../../domain/ratings';
@@ -17,11 +17,18 @@ import { useShareLink } from '../../shared/ui/useShareLink';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { ProdExampleGuide, TRAIN_TOTAL_EXAMPLE_CONFIG, TRAIN_TOTAL_EXAMPLE_PROMPT } from './ProdExampleGuide';
 import { QtyStepper } from './QtyStepper';
-import { decodeTrainTotal, encodeTrainTotal, legacyHrefFromTotal } from './trainTotalCodec';
+import { decodeTrainTotal, encodeTrainTotal } from './trainTotalCodec';
 import { TRAIN_TOTAL_DESCRIPTION, TRAIN_TOTAL_FOOTER, TRAIN_TOTAL_TITLE, pendingTrainQuantity, trainTotalSummary } from './trainTotalCopy';
 import { TechCheck, TrainTotalResult } from './TrainTotalResult';
-import { trainTotalToProduction } from '../../domain/productionTransfer';
-import { productionTransferState, readProductionTransfer, withoutProductionTransfer } from '../../shared/utils/productionTransferState';
+import {
+  markProductionControlledEdit,
+  readProductionDrafts,
+  saveTrainTotalDraft,
+  syncProductionControlledArrival,
+  type ProductionDrafts,
+} from './productionDrafts';
+import { buildProductionTargets } from './productionTargets';
+import { readProductionTransfer, withoutProductionTransfer } from '../../shared/utils/productionTransferState';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import './trainTotal.css';
 
@@ -55,7 +62,7 @@ export function TrainTotalLinkError({ errors }: { errors: string[] }) {
   );
 }
 
-export function TrainTotal({ context }: { context: ProductionContext }) {
+export function TrainTotal({ context, migration }: { context: ProductionContext; migration?: ProductionDrafts['lastContextChange'] }) {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -80,10 +87,20 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
           },
     [decoded.config, activeDrafts],
   );
-  const transfer = useMemo(() => {
-    const mapped = trainTotalToProduction(context, config);
-    return { to: '/production?' + encodeProduction(mapped.config), state: productionTransferState(mapped.notice) };
-  }, [context, config]);
+  useEffect(() => {
+    if (!decoded.warnings.length) saveTrainTotalDraft(config);
+  }, [config, decoded.warnings.length]);
+  const targets = useMemo(
+    () =>
+      buildProductionTargets({
+        ctx: context,
+        current: 'total',
+        search: location.search,
+        trainTotalConfig: config,
+        drafts: { ...readProductionDrafts(), lastContextChange: migration },
+      }),
+    [context, config, location.search, migration],
+  );
   const result = useMemo(() => evaluateTrainTotal(context, config), [context, config]);
   const summary = trainTotalSummary({
     blocked: result.blocked.length > 0,
@@ -119,10 +136,11 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
     };
     const search = '?' + encodeTrainTotal(urlConfig);
     const clearNotice = search !== location.search && readProductionTransfer(location.state)?.source === 'mixed-duel';
+    markProductionControlledEdit(search, 'train-total', config, next);
     setRawQtys({ search, drafts: nextDrafts });
     if (search !== location.search) {
       navigate({ pathname: '/production', search }, { replace: true, state: clearNotice ? withoutProductionTransfer(location.state) : location.state });
-    }
+    } else syncProductionControlledArrival(search);
     share.reset();
   };
   const blocked = result.blocked.length > 0;
@@ -154,7 +172,7 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
         title={TRAIN_TOTAL_TITLE}
         description={TRAIN_TOTAL_DESCRIPTION}
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}
-        subnav={<ProductionModeNav transfer={transfer} />}
+        subnav={<ProductionModeNav targets={targets} />}
         dock={
           <CalcDock
             note={share.status}
@@ -396,7 +414,6 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
       <ToolFooter
         related={{
           links: [
-            { to: legacyHrefFromTotal(location.search), label: '持续生产' },
             { to: '/market', label: '市场买卖预算' },
             ...(civName ? [{ to: `/civ/${config.civ}`, label: `${civName}详情` }] : [{ label: '当前文明无效，不能打开文明详情。' }]),
           ],
