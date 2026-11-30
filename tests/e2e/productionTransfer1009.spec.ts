@@ -63,8 +63,9 @@ test('#1009 B1 顺序合并，逐行未带入，全跳过保留文明时代与�
   await expect(page.locator('#production-unit-2')).toHaveCount(0);
   await expect(page.getByLabel('需求 1 建筑数量')).toHaveValue('1');
   await expect(page.getByLabel('需求 2 建筑数量')).toHaveValue('1');
-  await expect(banner(page)).toContainText('已带入训练总价的 2 种兵种');
-  await expect(banner(page)).toContainText('日本武士（当前不可用）');
+  await expect(banner(page)).toContainText('已带入训练总价的兵种');
+  await expect(banner(page).getByText(/未按训练数量换算/)).toHaveCount(2);
+  await expect(banner(page)).toContainText('已跳过日本武士：当前不可用');
   await page.goBack();
   await expect(page).toHaveURL(source);
   await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('30');
@@ -74,8 +75,9 @@ test('#1009 B1 顺序合并，逐行未带入，全跳过保留文明时代与�
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Chinese');
   await expect(page.getByLabel('生产时代')).toHaveValue('3');
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '83');
-  await expect(banner(page)).toContainText('有 2 行没有带入');
-  await expect(banner(page)).toContainText('待选行');
+  await expect(banner(page)).toContainText('没有可带入的兵种');
+  await expect(banner(page)).toContainText('已跳过长戟兵：当前不可用');
+  await expect(banner(page)).toContainText('待选行未带入');
   await expect(banner(page)).toContainText('下面是默认方案');
 });
 
@@ -90,7 +92,8 @@ test('#1009 B2 空数量待填写、新标签、编辑/同址/刷新/POP与dismi
   await expect(page.getByLabel('兵种 1 训练数量')).toHaveAttribute('placeholder', '填写 1–1000');
   await expect(page.getByTestId('train-total-none')).toHaveText('当前没有已计入的训练行。不展示合计数字。填写训练数量后在这里显示合计。');
   await expect(page.getByTestId('train-total-resource-Food')).toHaveCount(0);
-  await expect(banner(page)).toContainText('已带入持续生产的 2 种兵种');
+  await expect(banner(page)).toContainText('已带入持续生产的兵种');
+  await expect(banner(page).getByText(/待填写训练数量/)).toHaveCount(2);
   const fresh = await context.newPage();
   await fresh.goto(page.url());
   await expect(fresh.getByTestId('train-total-row')).toHaveCount(2);
@@ -130,7 +133,7 @@ test('#1009 B2 空数量待填写、新标签、编辑/同址/刷新/POP与dismi
   await expect(page.getByLabel('兵种 1 训练数量')).toHaveAttribute('aria-invalid', 'true');
 });
 
-test('#1009 默认例外与非默认B2的有效时代；往返转换不恢复原数量', async ({ page }) => {
+test('#1009/#1684 默认例外与非默认B2的有效时代；往返按兵种恢复原数量', async ({ page }) => {
   await open(page, '/production');
   await modes(page).getByRole('link', { name: '训练总价', exact: true }).click();
   await expect(page.getByLabel('训练总价时代')).toHaveValue('4');
@@ -143,11 +146,14 @@ test('#1009 默认例外与非默认B2的有效时代；往返转换不恢复原
   await page.getByLabel('兵种 1 训练数量').fill('18');
   await modes(page).getByRole('link', { name: '持续生产', exact: true }).click();
   await expect(page.getByLabel('需求 1 建筑数量')).toHaveValue('1');
-  await expect(banner(page)).toContainText('已带入训练总价');
+  await expect(banner(page)).toContainText('已恢复离开前的建筑数量');
+  await expect(page.getByLabel('木金石单程距离')).toHaveValue('4');
   await page.getByLabel('需求 1 建筑数量').fill('2');
   await modes(page).getByRole('link', { name: '训练总价', exact: true }).click();
-  await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('');
-  await expect(banner(page)).toContainText('已带入持续生产');
+  await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('18');
+  await expect(banner(page)).toContainText('已恢复离开前的训练数量');
+  await modes(page).getByRole('link', { name: '持续生产', exact: true }).click();
+  await expect(page.getByLabel('需求 1 建筑数量')).toHaveValue('2');
 });
 
 test('#1009 360深色新控件不横溢且可点区域达44px', async ({ page }) => {
@@ -169,8 +175,10 @@ test('#1009 360深色新控件不横溢且可点区域达44px', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await open(page, '/production?civ=Chinese&age=4&rows=559:82:0,83:109:abc');
   await modes(page).getByRole('link', { name: '训练总价', exact: true }).click();
-  await expect(banner(page)).toBeVisible();
-  await expect(page.getByTestId('train-total-row').first()).toContainText('待填写数量');
+  await expect(banner(page)).toContainText('部分训练数量已恢复');
+  await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('30');
+  await expect(page.getByTestId('train-total-row').nth(1)).toContainText('待填写数量');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: test.info().outputPath('b2-pending-360-dark.png'), fullPage: true });
 });
 

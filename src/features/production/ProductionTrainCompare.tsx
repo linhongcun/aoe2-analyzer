@@ -14,6 +14,9 @@ import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/produc
 import { availableTrainingCivs, compareTraining } from './trainCompareModel';
 import { AppliedText } from './AppliedText';
 import { CompareNumberText } from './CompareNumberText';
+import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
+import { readProductionDrafts, saveTrainCompareDraft } from './productionDrafts';
+import { buildProductionTargets } from './productionTargets';
 
 const DEBOUNCE_MS = 250;
 const DEFAULT_TARGET_N = 10;
@@ -31,6 +34,13 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
     navigate = useNavigate();
   const available = useMemo(() => availableTrainingCivs(context, config.unit), [context, config.unit]);
   const result = useMemo(() => compareTraining(context, { ...config, civs: config.civs ?? available }), [context, config, available]);
+  useEffect(() => {
+    if (!result.errors.length) saveTrainCompareDraft(location.search);
+  }, [location.search, result.errors.length]);
+  const targets = useMemo(
+    () => buildProductionTargets({ ctx: context, current: 'compare', search: location.search, drafts: readProductionDrafts() }),
+    [context, location.search],
+  );
   const [draft, setDraft] = useState(String(config.n));
   const [observedSearch, setObservedSearch] = useState(location.search);
   const [composing, setComposing] = useState(false);
@@ -101,9 +111,13 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
     <section className="pane train-compare-page" data-testid="train-compare-page">
       <ToolPageHeader
         title={PRODUCTION_MODE_LABELS.compare}
-        description="同一单位形态、同一座马厩，比较已选文明的训练间隔与费用。"
+        description={
+          <>
+            固定城堡时代 <span className="num nw">1 座马厩</span>，比较各文明的训练间隔与单价。
+          </>
+        }
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} />}
-        subnav={<ProductionModeNav />}
+        subnav={<ProductionModeNav targets={targets} />}
         dock={
           <CalcDock
             note={!invalidDraft ? status : ''}
@@ -126,6 +140,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
           />
         }
       />
+      <ProductionTransferBanner />
       {!invalidDraft && manualLink && (
         <label className="train-compare-manual">
           手动复制对照链接

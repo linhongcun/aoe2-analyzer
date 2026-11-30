@@ -90,8 +90,8 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(page.getByRole('link', { name: '经济科技收益', exact: true })).toHaveAttribute('href', '#/eco-payoff');
 
   await open(page, '/team-bonuses');
-  await expect(page.getByRole('link', { name: '选文明前看搭配', exact: true })).toHaveAttribute('href', '#/team-fit');
-  await expect(page.getByRole('link', { name: '约定团战分工与支援', exact: true })).toHaveAttribute('href', '#/team-plan');
+  await expect(page.getByRole('link', { name: '选文明前看搭配', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '约定团战分工与支援', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '按明确来源预览圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
 
   await open(page, '/glossary');

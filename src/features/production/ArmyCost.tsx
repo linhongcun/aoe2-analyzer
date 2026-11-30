@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { ARMY_RESEARCH } from '../../data/armyResearch';
@@ -21,6 +21,9 @@ import { decodeArmyCost, encodeArmyCost } from './armyCostCodec';
 import { ArmyResultsPanel } from './ArmyResultsPanel';
 import { ArmyUnitPicker } from './ArmyUnitPicker';
 import { armySupplyHref } from './armySupplyCodec';
+import { readProductionDrafts, saveArmyCostDraft } from './productionDrafts';
+import { buildProductionTargets } from './productionTargets';
+import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { ARMY_COST_EXAMPLE_CONFIG, ARMY_COST_EXAMPLE_PROMPT, canShowArmyCostExample, ProdExampleGuide } from './ProdExampleGuide';
 import './armyCost.css';
 
@@ -29,6 +32,11 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
   const navigate = useNavigate();
   const decoded = useMemo(() => decodeArmyCost(location.search), [location.search]);
   const config = decoded.config;
+  useEffect(() => saveArmyCostDraft(decoded), [decoded]);
+  const targets = useMemo(
+    () => buildProductionTargets({ ctx: context, current: 'army', search: location.search, armyConfig: config ?? undefined, drafts: readProductionDrafts() }),
+    [context, config, location.search],
+  );
   const civ = config?.civ;
   const age = config?.age;
   const [editing, setEditing] = useState(false);
@@ -133,15 +141,26 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
     <section className="pane army-cost-page" data-testid="army-cost-page">
       <ToolPageHeader
         title={PRODUCTION_MODE_LABELS.army}
-        description="从当前科技出发，核对一套阵容还要投入多少资源。"
+        description="从已完成科技出发，计算补齐阵容还要投入的训练费与研究费。"
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.army} />}
-        subnav={<ProductionModeNav />}
+        subnav={<ProductionModeNav targets={targets} />}
         dock={
           <CalcDock
             actions={[{ label: '复制方案链接', icon: 'copy', disabled: !config || decoded.dataChanged, onClick: copy }]}
             resultId={editing || !config ? undefined : 'army-result-title'}
             note={share.status}
           />
+        }
+      />
+      <ProductionTransferBanner
+        armySummary={
+          config && context
+            ? [
+                ...config.rows.map((row) => `${row.qty ? row.qty + ' 个' : '待填写数量的'}${context.core.unitById[row.unit]?.zh ?? row.unit}`),
+                ...config.done.map((key) => `已完成的${context.core.techById[Number(key.slice(2))]?.zh ?? key}`),
+                ...config.targets.map((key) => `目标研究${context.core.techById[Number(key.slice(2))]?.zh ?? key}`),
+              ].join('、')
+            : undefined
         }
       />
       <p className="army-boundary">
@@ -341,7 +360,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                               className="num"
                               inputMode="numeric"
                               value={row.qty}
-                              aria-invalid={!/^\d+$/.test(row.qty) || +row.qty < 1 || +row.qty > 1000 || undefined}
+                              aria-invalid={(row.qty !== '' && (!/^\d+$/.test(row.qty) || +row.qty < 1 || +row.qty > 1000)) || undefined}
                               onChange={(e) => rowEdit(index, { qty: e.target.value })}
                             />
                           </label>
@@ -351,9 +370,15 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                           </div>
                         </div>
                         {rowHasError && line?.reason && (
-                          <p className="army-warning" id={`army-row-error-${index}`}>
-                            <Icon name="triangle-alert" />
-                            {line.reason.replace(/研究费用不计。?/g, '')}
+                          <p className={line.status === 'badqty' && !row.qty ? 'note' : 'army-warning'} id={`army-row-error-${index}`}>
+                            {line.status === 'badqty' && !row.qty ? (
+                              '待填写训练数量，暂不计入本行训练费。'
+                            ) : (
+                              <>
+                                <Icon name="triangle-alert" />
+                                {line.reason.replace(/研究费用不计。?/g, '')}
+                              </>
+                            )}
                           </p>
                         )}
                         {line?.subtotal && (
