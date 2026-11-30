@@ -14,6 +14,7 @@ interface MapCivMechanicsZoneProps {
   hideSelectedCard: boolean;
   MechanicsSlot?: ComponentType<{ civ: string }>;
   onSelectCiv: (civEn: string) => void;
+  focusSelectedCard?: boolean;
 }
 
 function ChipHint({ text }: { text: string }) {
@@ -29,46 +30,46 @@ function overviewMeta(mapId: string, count: number): { title: string; countLabel
     return {
       title: '竞技场文明专属机制',
       countLabel: `${count} 项`,
-      desc: '选择文明，查看不挖金直城的黄金收支。',
+      desc: '比较不挖金直城时，各文明的黄金收入与支出。',
     };
   }
   if (mapId === 'arabia') {
     return {
       title: '阿拉伯半岛文明专属机制',
       countLabel: `${count} 项`,
-      desc: '选择文明，查看开局资源、采集或升时代条件。',
+      desc: '比较各文明的开局资源、采集与升时代条件。',
     };
   }
   if (mapId === 'nomad') {
     return {
       title: '游牧文明专属机制',
       countLabel: `${count} 项`,
-      desc: '选择文明，查看开局定位、资源到账或建造条件。',
+      desc: '比较各文明的开局定位、资源到账与建造条件。',
     };
   }
   return {
     title: '本图文明专属机制',
     countLabel: `${count} 项`,
-    desc: '选择文明，查看本图的专属机制与适用条件。',
+    desc: '比较各文明在本图的专属机制与适用条件。',
   };
 }
 
-function SelectedMechanicCard({ civ, MechanicsSlot }: { civ: string; MechanicsSlot: ComponentType<{ civ: string }> }) {
+function SelectedMechanicCard({ civ, MechanicsSlot, focusOnMount }: { civ: string; MechanicsSlot: ComponentType<{ civ: string }>; focusOnMount: boolean }) {
   const zoneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    zoneRef.current?.querySelector<HTMLElement>('h5[tabindex="-1"]')?.focus({ preventScroll: true });
-  }, [civ, MechanicsSlot]);
+    if (focusOnMount) zoneRef.current?.querySelector<HTMLElement>('h5[tabindex="-1"]')?.focus({ preventScroll: true });
+  }, [civ, MechanicsSlot, focusOnMount]);
 
   return (
-    <div className="mcm-zone" data-testid="map-civ-mechanics-zone" ref={zoneRef}>
+    <div id={`map-mechanic-${civ}`} className="mcm-zone" data-testid="map-civ-mechanics-zone" ref={zoneRef}>
       <MechanicsSlot civ={civ} />
     </div>
   );
 }
 
 
-export function MapCivMechanicsZone({ mapId, mechanics, selectedCiv, hideSelectedCard, MechanicsSlot, onSelectCiv }: MapCivMechanicsZoneProps) {
+export function MapCivMechanicsZone({ mapId, mechanics, selectedCiv, hideSelectedCard, MechanicsSlot, onSelectCiv, focusSelectedCard = true }: MapCivMechanicsZoneProps) {
   if (mechanics.length === 0) return null;
 
   if (!selectedCiv) {
@@ -107,5 +108,5 @@ export function MapCivMechanicsZone({ mapId, mechanics, selectedCiv, hideSelecte
   const matched = mechanics.some((item) => item.civEn === selectedCiv);
   if (!matched || hideSelectedCard || !MechanicsSlot) return null;
 
-  return <SelectedMechanicCard key={selectedCiv} civ={selectedCiv} MechanicsSlot={MechanicsSlot} />;
+  return <SelectedMechanicCard key={selectedCiv} civ={selectedCiv} MechanicsSlot={MechanicsSlot} focusOnMount={focusSelectedCard} />;
 }

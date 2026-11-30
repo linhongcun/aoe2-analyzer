@@ -250,16 +250,11 @@
 }
 
 #list .civ-globe-status-stack {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-  z-index: 12;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  max-width: calc(100% - 88px);
-  pointer-events: none;
+  margin: 0 0 var(--space-3);
 }
 
 #list .civ-globe-status-pill,
@@ -818,5 +813,54 @@
     margin: 0 auto 6px;
     border-radius: var(--radius-pill);
     background: var(--globe-border-strong);
+  }
+}
+
+
+#list .civ-globe-status-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -6px -12px -6px 4px;
+  padding: 0 12px;
+  border-left: 1px solid var(--globe-border);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  color: var(--globe-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#list .civ-globe-status-cta:hover {
+  background: var(--globe-control-bg);
+}
+
+#list .civ-globe-status-cta:focus-visible {
+  outline: 2px solid var(--globe-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  #list .civ-globe-status-stack {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #list .civ-globe-status-pill {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #list .civ-globe-status-cta {
+    flex: 1 1 100%;
+    width: 100%;
+    margin: 4px 0 0;
+    border-top: 1px solid var(--globe-border);
+    border-left: 0;
+    border-radius: var(--radius-sm);
+    box-sizing: border-box;
   }
 }
