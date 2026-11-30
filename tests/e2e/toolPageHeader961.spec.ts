@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { guardPage } from './v0290-helpers';
+
+guardPage();
 
 const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/construction', title: '多人施工', top: 'crumbs' },
@@ -154,14 +157,16 @@ test('#961 宽屏按钮视觉 36px、热区 44px，窄屏不横向溢出', async
   }
 });
 
-test('#961 ≥1024 隐藏跳到结果，更窄时显示，底部条可点', async ({ page }) => {
+test('#961 ≥1024 隐藏看结果，更窄时显示，底部条可点', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await open(page, '/construction');
-  await expect(page.getByRole('button', { name: '跳到结果', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: '看结果', exact: true })).toBeHidden();
   await page.setViewportSize({ width: 1000, height: 844 });
-  await expect(page.getByRole('button', { name: '跳到结果', exact: true })).toBeVisible();
+  const heading = page.locator('#construction-result-title');
+  if (await heading.evaluate((el) => el.getBoundingClientRect().top >= innerHeight)) await expect(page.locator('.calc-dock-jump')).toBeVisible();
+  else await expect(page.locator('.calc-dock-jump')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  const jump = page.getByRole('button', { name: '跳到结果', exact: true });
+  const jump = page.getByRole('button', { name: '看结果', exact: true });
   await expect(jump).toBeVisible();
   expect((await jump.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await jump.click();

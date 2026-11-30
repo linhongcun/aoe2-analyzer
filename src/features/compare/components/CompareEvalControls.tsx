@@ -89,34 +89,28 @@ export function CompareEvalControls({
           ))}
         </div>
       </div>
-      <div className="eval-control-group">
-        <span className="eval-control-label">黄金供给</span>
-        <div className="eval-seg" role="group" aria-label="黄金供给状态">
-          {GOLD_OPTIONS.map((opt) => {
-            const disabled = isNaval && opt.value === 'none';
-            const pressed = isNaval ? opt.value === 'full' : goldState === opt.value;
-            return (
+      {!isNaval && (
+        <div className="eval-control-group">
+          <span className="eval-control-label">黄金供给</span>
+          <div className="eval-seg" role="group" aria-label="黄金供给状态">
+            {GOLD_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
                 className="eval-seg-btn"
-                disabled={disabled}
-                aria-disabled={disabled || undefined}
-                aria-pressed={pressed}
-                onClick={() => {
-                  if (!disabled) onSliceChange?.({ gold: opt.value });
-                }}
+                aria-pressed={goldState === opt.value}
+                onClick={() => onSliceChange?.({ gold: opt.value })}
               >
                 {opt.label}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {isNaval && (
         <p className="eval-controls-hint" data-testid="compare-naval-gold-hint">
           <Icon name="info" className="ic" />
-          <span>全部战斗舰船均耗黄金，缺金对照仅适用于陆战。</span>
+          <span>黄金供给：固定按黄金充足计。全部战斗舰船均耗黄金，缺金对照仅适用于陆战。</span>
         </p>
       )}
     </div>

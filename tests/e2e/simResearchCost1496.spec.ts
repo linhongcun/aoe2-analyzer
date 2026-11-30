@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 function attachErrorGuard(page: Page) {
@@ -9,6 +10,22 @@ function attachErrorGuard(page: Page) {
   });
   return errors;
 }
+
+for (const id of [38, 2581])
+  toolMatrix(`单位模拟 ${id}`, {
+    route: `/unit/${id}?tab=sim`,
+    ready: '#sim .sim-summary',
+    regions: ['[data-t="unit-sim-lede"]', '[data-t="sim-effective-cost"]', '#sim .sim-summary', '[data-t="sim-approx-note"]'],
+    check: async (page) => {
+      await expect(page.locator('[data-t="unit-sim-lede"]')).toHaveText('选择文明与科技，查看当前形态的近似属性和费用。展开后配置区标题「文明与科技」。');
+      await expect(page.locator('#sim').getByRole('heading', { name: '文明与科技', exact: true })).toBeVisible();
+      await expect(page.locator('[data-t="sim-effective-cost"]')).toContainText(id === 38 ? '单兵训练价，不含研究费。' : '每对训练价 · 不含研究费');
+      if (id === 2581) await expect(page.locator('[data-t="sim-pair-per-unit"]')).toContainText('折合每只');
+      await expect(page.locator('[data-t="sim-approx-note"]')).toHaveText(
+        '近似属性只计已建模科技与文明加成。仅文本的独特科技与效果不计入；未建模的文明加成、圣物和英雄效果可能改变实战数值。',
+      );
+    },
+  });
 
 async function openWithTheme(page: Page, hash: string, width: number, theme: 'light' | 'dark' = 'light') {
   await page.setViewportSize({ width, height: 900 });
@@ -95,6 +112,8 @@ test.describe('Issue 1496 科技模拟器同源研究费用与三消费面验证
 
     // 2) 意大利 城堡 82（8 项）：修正金木顺位 1575 食 / 281.25 木 / 575 金 / 75 石 + 2 项含小数提示
     await openWithTheme(page, '/building/82?tab=sim&civ=Italians&age=4&techs=47,50,51,199,200,201,322,380', 1280, 'light');
+    await expect(page.locator('#sim [data-t="sim-approx-note"]')).toHaveCount(0);
+    await expect(page.locator('#sim')).toContainText('数值为近似：基于 aoe2techtree 基础属性 + 手工编码的通用科技与部分文明加成');
     expect(await readOrderedSummary(summary)).toEqual({
       items: [
         { res: '食物', value: 1575, zero: false },

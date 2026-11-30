@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { useBelowViewport } from '../../../shared/ui/useBelowViewport';
 import { Icon } from '../../../shared/ui/Icon';
 import type { DuelSummary } from '../logic/duelSummary';
 import '../duel-sticky.css';
@@ -32,8 +33,6 @@ export function DuelStickyResult({ summary, targetEl, headingRef, action, tone =
   const [isNarrow, setIsNarrow] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY).matches : false,
   );
-  const [observed, setObserved] = useState<{ el: HTMLElement; belowViewport: boolean } | null>(null);
-
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia(NARROW_QUERY);
@@ -43,39 +42,9 @@ export function DuelStickyResult({ summary, targetEl, headingRef, action, tone =
   }, []);
 
   const hasSummary = Boolean(summary);
+  const belowViewport = useBelowViewport(targetEl, isNarrow && hasSummary);
 
-  useEffect(() => {
-    if (!isNarrow || !targetEl || !hasSummary || typeof IntersectionObserver === 'undefined') return;
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const rect = targetEl.getBoundingClientRect();
-      setObserved({ el: targetEl, belowViewport: rect.top >= window.innerHeight });
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    schedule();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[entries.length - 1];
-        if (!entry) return;
-        setObserved({ el: targetEl, belowViewport: !entry.isIntersecting && entry.boundingClientRect.top >= window.innerHeight });
-      },
-      { threshold: 0 },
-    );
-    observer.observe(targetEl);
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      observer.disconnect();
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-    };
-  }, [isNarrow, targetEl, hasSummary]);
-
-  const visible = Boolean(isNarrow && targetEl && summary && observed?.el === targetEl && observed.belowViewport);
+  const visible = Boolean(isNarrow && targetEl && summary && belowViewport);
   if (!visible || !summary) return null;
 
   const jumpToResult = () => {

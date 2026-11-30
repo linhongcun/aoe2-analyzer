@@ -67,6 +67,9 @@ export default function Simulator({ u, route, navigationAdapter }: { u: Unit; ro
       teamBonuses={TEAM_BONUSES.map(([civ, label, f]) => ({ civ, label, ok: f(u) }))}
       go={go}
       setCmp={setCmp}
+      panelTitle="文明与科技"
+      hidePanelSubtitle
+      compactApproxNote
       statHeadings={{
         base: '目录基础',
         current: '当前设置下的近似模拟值',

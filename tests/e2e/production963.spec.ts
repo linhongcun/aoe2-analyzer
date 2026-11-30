@@ -1,4 +1,15 @@
+import { toolMatrix } from './helpers/toolMatrix1686';
+import { guardPage } from './v0290-helpers';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+
+guardPage();
+toolMatrix('持续生产', {
+  route: '/production',
+  ready: '#production-summary-title',
+  target: 'production-summary-title',
+  regions: ['.production-summary'],
+  copy: 'enabled',
+});
 
 const VIEW = { width: 1280, height: 844 };
 const KNIGHTS = '/production?rows=83:109:1,38:101:3';
@@ -42,7 +53,7 @@ test('#963 1280 首屏同时看到文明、需求和村民配置', async ({ page
   // Issue 1281：桌面端（>=1024px）右侧村民配置摘要随滚动吸顶
   expect(await page.locator('.production-summary').evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
   await expect(page.locator('.production-mode-nav')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '跳到结果', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: '看结果', exact: true })).toBeHidden();
   await expect(page.locator('.production-summary')).toContainText('先合计每种资源的开销，再分别向上取整。');
   const warnings = page.locator('.production-warnings');
   if ((await warnings.count()) > 0) {
@@ -58,14 +69,14 @@ test('#963 1280 首屏同时看到文明、需求和村民配置', async ({ page
   expect(techColumns).toBeGreaterThan(1);
 });
 
-test('#963 ≥1024 隐藏跳到结果，更窄时单栏且条件在前', async ({ page }) => {
+test('#963 ≥1024 隐藏看结果，更窄时单栏且条件在前', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 844 });
   await open(page);
-  await expect(page.getByRole('button', { name: '跳到结果', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: '看结果', exact: true })).toBeHidden();
   expect(await page.locator('.tool-grid').evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
 
   await page.setViewportSize({ width: 1000, height: 844 });
-  await expect(page.getByRole('button', { name: '跳到结果', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '看结果', exact: true })).toBeVisible();
   expect(await page.locator('.tool-grid').evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1);
   expect(await page.locator('.production-summary').evaluate((element) => getComputedStyle(element).position)).toBe('static');
   expect(await top(page.locator('#production-civ'))).toBeLessThan(await top(page.locator('#production-summary-title')));
@@ -77,7 +88,7 @@ test('#963 ≥1024 隐藏跳到结果，更窄时单栏且条件在前', async (
   expect(civY).toBeGreaterThan(h1);
   expect(relatedY).toBeGreaterThan(civY);
   expect(await page.locator('.production-summary').evaluate((element) => getComputedStyle(element).position)).toBe('static');
-  const jump = page.getByRole('button', { name: '跳到结果', exact: true });
+  const jump = page.getByRole('button', { name: '看结果', exact: true });
   const copy = page.getByRole('button', { name: '复制方案链接', exact: true });
   await expect(jump).toBeVisible();
   await expect(copy).toBeVisible();

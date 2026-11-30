@@ -196,6 +196,8 @@ describe('Issue #1452：单位 PK、混编与单位详情统一按 mainAttackTyp
       [74, 'Britons'],
     ] as const) {
       const html = renderDuelSide(uid, civ);
+      expect(html).not.toContain('data-t="sim-approx-note"');
+      expect(html).toContain('数值为近似：基于 aoe2techtree');
       const cell = extractDuelAttackCell(html);
       expect(cell, `unit ${uid} label`).toContain('（近战）');
       expect(cell, `unit ${uid} no pierce`).not.toContain('（穿刺）');
@@ -271,6 +273,7 @@ describe('Issue #1452：单位 PK、混编与单位详情统一按 mainAttackTyp
       [492, 'Britons', 'stats/patk.webp'],
     ] as const) {
       const html = renderUnitSimulator(core.unitById[uid]!, civ);
+      expect(html).toContain('data-t="sim-approx-note"');
       const row = extractSimAttackRow(html);
       expect(row, `Simulator unit ${uid}`).toContain(expectedIcon);
     }

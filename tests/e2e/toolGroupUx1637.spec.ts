@@ -1,7 +1,20 @@
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, { page: string[]; console: { text: string; url: string }[]; expectedUrls: Set<string> }>();
+
+for (const editing of [false, true])
+  toolMatrix(editing ? '阵容编辑' : '阵容结果', {
+    route: '/production?mode=army-cost',
+    ready: '#army-result-title',
+    target: editing ? null : 'army-result-title',
+    copy: 'enabled',
+    prepare: async (page) => {
+      await page.getByTestId('army-cost-example').click();
+      if (editing) await page.getByRole('button', { name: '编辑研究', exact: true }).click();
+    },
+  });
 
 test.beforeEach(({ page }) => {
   const bucket = { page: [] as string[], console: [] as { text: string; url: string }[], expectedUrls: new Set<string>() };
@@ -338,10 +351,10 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
   await page.getByTestId('army-cost-example').click();
   await expect(page.locator('.army-primary')).toContainText('2,200');
 
-  const jumpBtn = page.getByRole('button', { name: '跳到结果', exact: true });
+  const jumpBtn = page.getByRole('button', { name: '看结果', exact: true });
   const copyBtn = page.getByRole('button', { name: '复制方案链接', exact: true });
 
-  // >=1024px 隐藏跳到结果且复制按钮高 36px
+  // >=1024px 隐藏看结果且复制按钮高 36px
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(jumpBtn, `w=${width}`).toBeHidden();
@@ -351,7 +364,7 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `w=${width}`).toBe(true);
   }
 
-  // <=1023px 显示跳到结果，零横溢
+  // <=1023px 只在结果仍低于视口时显示看结果。
   for (const [width, height] of [
     [1023, 800],
     [900, 800],
@@ -360,11 +373,14 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
     [360, 760],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect(jumpBtn, `w=${width}`).toBeVisible();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    if (await page.locator('#army-result-title').evaluate((el) => el.getBoundingClientRect().top >= innerHeight))
+      await expect(jumpBtn, `w=${width}`).toBeVisible();
+    else await expect(jumpBtn, `w=${width}`).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `w=${width}`).toBe(true);
   }
 
-  // 360×760 吸底双钮单行不折行，点击跳到结果聚焦安全区
+  // 360×760 吸底双钮单行不折行，点击看结果聚焦安全区
   const dockBoxes = await Promise.all([jumpBtn.boundingBox(), copyBtn.boundingBox()]);
   expect(Math.abs(dockBoxes[0]!.y - dockBoxes[1]!.y)).toBeLessThanOrEqual(2);
   expect(dockBoxes[0]!.height).toBeGreaterThanOrEqual(44);
@@ -374,11 +390,14 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
   await expect(title).toBeFocused();
   expect((await title.boundingBox())!.y).toBeGreaterThanOrEqual(61);
 
-  // 编辑研究态隐藏跳到结果，完成编辑后恢复
+  // 编辑研究态隐藏看结果，完成编辑后恢复
   await page.getByRole('button', { name: '编辑研究', exact: true }).click();
   await expect(jumpBtn).toHaveCount(0);
   await page.getByRole('button', { name: '完成编辑', exact: true }).click();
-  await expect(jumpBtn).toBeVisible();
+  await expect(title).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  if (await title.evaluate((el) => el.getBoundingClientRect().top >= innerHeight)) await expect(jumpBtn).toBeVisible();
+  else await expect(jumpBtn).toHaveCount(0);
 
   // 分享状态仅在 .calc-dock-note 出现一次
   await copyBtn.click();

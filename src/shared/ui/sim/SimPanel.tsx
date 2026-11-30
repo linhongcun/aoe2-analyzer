@@ -46,6 +46,12 @@ export interface SimPanelProps {
   setCmp: (c: string) => void;
   /** 嵌入模式（单位 PK 等）：不显示标题、文明与对比选择器；id 加前缀以免重复 */
   embedded?: string;
+  /** 非嵌入面板标题；默认保持共享的「科技模拟器」。 */
+  panelTitle?: string;
+  /** 仅单位详情工作区隐藏标题下的长副标题。 */
+  hidePanelSubtitle?: boolean;
+  /** 仅单位详情工作区使用紧凑未建模边界；默认保留共享长尾说明。 */
+  compactApproxNote?: boolean;
   /** 默认保留 h3/h4；单位 PK 显式传 2，使其子标题使用 h3。 */
   headingLevel?: 2 | 3;
   /** 单位详情工作区的列名。建筑模拟器和单位 PK 不传，仍用短列名。 */
@@ -221,7 +227,8 @@ export default function SimPanel(p: SimPanelProps) {
     <div id={p.embedded ? p.embedded + '-sim' : 'sim'} className={p.embedded ? 'posbox simemb' : 'posbox'}>
       {!p.embedded && (
         <Heading className={p.headingLevel === undefined ? undefined : 'sim-title'}>
-          <Icon name="flask-conical" /> 科技模拟器 <small className="note">选择文明与科技，查看属性变化与累计研究费用</small>
+          <Icon name="flask-conical" /> {p.panelTitle ?? '科技模拟器'}{' '}
+          {!p.hidePanelSubtitle && <small className="note">选择文明与科技，查看属性变化与累计研究费用</small>}
         </Heading>
       )}
       <div className="bar">
@@ -400,11 +407,18 @@ export default function SimPanel(p: SimPanelProps) {
           )}
           <BonusTable B={p.base.bonus} S={p.cur.bonus} C={p.cmpStats?.bonus ?? null} cmpLabel={`${civByEn(p.cmp)?.zh ?? ''} 满`} headingLevel={childLevel} />
           {p.armorClasses && <ArmorClasses list={p.armorClasses} headingLevel={childLevel} />}
-          <p className="note">
-            <Icon name="triangle-alert" className="ic warn" />
-            数值为近似：基于 aoe2techtree 基础属性 + 手工编码的通用科技与部分文明加成（来源：游戏内说明与 AoE2 Fandom
-            Wiki）。独特科技与部分效果仅显示文本、不计入；未计入的文明加成、圣物、英雄等可能使实际数值不同。
-          </p>
+          {p.compactApproxNote ? (
+            <p className="note" data-t="sim-approx-note">
+              <Icon name="triangle-alert" className="ic warn" />
+              近似属性只计已建模科技与文明加成。仅文本的独特科技与效果不计入；未建模的文明加成、圣物和英雄效果可能改变实战数值。
+            </p>
+          ) : (
+            <p className="note">
+              <Icon name="triangle-alert" className="ic warn" />
+              数值为近似：基于 aoe2techtree 基础属性 + 手工编码的通用科技与部分文明加成（来源：游戏内说明与 AoE2 Fandom
+              Wiki）。独特科技与部分效果仅显示文本、不计入；未计入的文明加成、圣物、英雄等可能使实际数值不同。
+            </p>
+          )}
         </div>
       </div>
     </div>

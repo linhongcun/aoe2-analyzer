@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { PRODUCTION_LIMIT, encodeProduction, productionUnits, type ProductionContext } from '../../domain/production';
@@ -9,6 +9,7 @@ import { CostView } from '../../shared/ui/art';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { PairHintLine, PairOddBillingHint } from '../../shared/ui/PairTrainingHint';
+import { CalcDock } from '../../shared/ui/CalcDock';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
@@ -32,16 +33,7 @@ export function TrainTotalLinkError({ errors }: { errors: string[] }) {
         description={TRAIN_TOTAL_DESCRIPTION}
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}
         subnav={<ProductionModeNav />}
-        dock={
-          <nav className="calc-dock" aria-label="方案操作">
-            <div className="calc-dock-actions">
-              <button type="button" className="btn" disabled>
-                <Icon name="copy" />
-                复制方案链接
-              </button>
-            </div>
-          </nav>
-        }
+        dock={<CalcDock actions={[{ label: '复制方案链接', icon: 'copy', disabled: true, onClick: () => {} }]} />}
       />
       <section className="train-total-summary" aria-labelledby="train-total-result-title">
         <h2 id="train-total-result-title" tabIndex={-1}>
@@ -102,8 +94,17 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
   const share = useShareLink({
     stateKey: JSON.stringify([location.search, activeDrafts]),
     successMessage: '链接已复制，包含当前全部设置。',
-    failureMessage: '自动复制失败，请手动复制下方链接。',
+    failureMessage: '自动复制失败，请手动复制已选中的方案链接。',
   });
+  const manualField = useRef<HTMLInputElement>(null);
+  const [failedCopies, setFailedCopies] = useState(0);
+  useLayoutEffect(() => {
+    const input = manualField.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    input.select();
+    input.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [failedCopies]);
   const write = (next: TrainTotalConfig) => {
     const nextDrafts: Record<number, string> = {};
     const urlConfig: TrainTotalConfig = {
@@ -125,6 +126,18 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
     share.reset();
   };
   const blocked = result.blocked.length > 0;
+  const copyTrainTotalLink = async () => {
+    const outcome = await share.copy(() => {
+      const url = new URL(window.location.href);
+      const safeConfig = {
+        ...config,
+        rows: config.rows.map((row) => (row.qty.includes(',') ? { ...row, qty: '' } : row)),
+      };
+      url.hash = '/production?' + encodeTrainTotal(safeConfig);
+      return url.href;
+    });
+    if (outcome === 'manual') setFailedCopies((n) => n + 1);
+  };
   const civName = civByEn(config.civ)?.zh;
   const options = useMemo(
     () =>
@@ -143,50 +156,18 @@ export function TrainTotal({ context }: { context: ProductionContext }) {
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}
         subnav={<ProductionModeNav transfer={transfer} />}
         dock={
-          <nav className="calc-dock" aria-label="方案操作">
-            {share.status && (
-              <p className="calc-dock-note" role="status">
-                {share.status}
-              </p>
-            )}
-            <div className="calc-dock-actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={blocked}
-                onClick={() =>
-                  void share.copy(() => {
-                    const url = new URL(window.location.href);
-                    const safeConfig = { ...config, rows: config.rows.map((r) => (r.qty.includes(',') ? { ...r, qty: '' } : r)) };
-                    url.hash = '/production?' + encodeTrainTotal(safeConfig);
-                    return url.href;
-                  })
-                }
-              >
-                <Icon name="copy" />
-                复制方案链接
-              </button>
-              <button
-                type="button"
-                className="calc-dock-jump"
-                onClick={() => {
-                  const target = document.getElementById('train-total-result-title');
-                  target?.scrollIntoView({ block: 'start' });
-                  target?.focus({ preventScroll: true });
-                }}
-              >
-                <Icon name="arrow-down" />
-                跳到结果
-              </button>
-            </div>
-          </nav>
+          <CalcDock
+            note={share.status}
+            resultId={config.rows.length > 0 || blocked ? 'train-total-result-title' : undefined}
+            actions={[{ label: '复制方案链接', icon: 'copy', disabled: blocked, onClick: copyTrainTotalLink }]}
+          />
         }
       />
       <ProductionTransferBanner />
       {share.manualLink && (
         <label className="train-total-manual">
           方案链接
-          <input readOnly value={share.manualLink} onFocus={(event) => event.currentTarget.select()} />
+          <input ref={manualField} readOnly value={share.manualLink} onFocus={(event) => event.currentTarget.select()} />
         </label>
       )}
       <div className="train-total-setup">

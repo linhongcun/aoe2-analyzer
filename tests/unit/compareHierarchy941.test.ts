@@ -39,7 +39,11 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     expect(body).toContain('DE 188329 数据派生');
     expect(body).not.toContain('主观评分参考');
     expect(body).not.toContain('规则待核');
-    expect(html.indexOf('compare-toolbar')).toBeLessThan(html.indexOf('id="compare-facts-title"'));
+    expect(html.indexOf('compare-toolbar')).toBeLessThan(html.indexOf('class="compare-section-nav"'));
+    expect(html.indexOf('class="compare-section-nav"')).toBeLessThan(html.indexOf('id="compare-facts-title"'));
+    expect(html).toContain('aria-label="本页分区"');
+    expect(body).toContain('资料');
+    expect(body).toContain('能力评估');
     expect(html.indexOf('id="compare-facts-title"')).toBeLessThan(html.indexOf('id="compare-openings-title"'));
     expect(html.indexOf('id="compare-openings-title"')).toBeLessThan(html.indexOf('id="compare-eval-title"'));
     expect(html.indexOf('data-testid="compare-rating-basis"')).toBeLessThan(html.indexOf('id="compare-scores-title"'));
@@ -100,9 +104,11 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
       expect(html, path).toContain('<div class="lhead"><h1>文明对比</h1>');
       const lhead = html.match(/<div class="lhead">[\s\S]*?<\/div>/)?.[0] ?? '';
       expect(lhead, path).not.toMatch(/<h2(?:\s|>)/);
-      expect(html, path).toContain('<h2 id="compare-facts-title">资料对照</h2>');
+      expect(html, path).toContain('<h2 id="compare-facts-title" tabindex="-1">资料对照</h2>');
       expect(html, path).toContain('<h2 class="compare-section-title" id="compare-openings-title">参考开局（打法示例）</h2>');
-      expect(html, path).toContain('<h2 id="compare-eval-title" class="compare-section-title">客观能力评估（陆战 <span class="num nw">7</span> 维）</h2>');
+      expect(html, path).toContain(
+        '<h2 id="compare-eval-title" class="compare-section-title" tabindex="-1">客观能力评估（陆战 <span class="num nw">7</span> 维）</h2>',
+      );
       expect(html, path).toContain('<h2 id="compare-pos-title">团战位置适配（主观参考）</h2>');
     }
   });

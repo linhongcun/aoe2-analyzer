@@ -99,7 +99,7 @@ function MixedGaps({ config }: { config: MixedArmyConfig }) {
   if (!gaps.length) {
     return (
       <section className="mixed-gaps" data-testid="mixed-gaps">
-        <p>关键观察都已填写。可跳到结果，查看哪些路线对得上当前条件。</p>
+        <p>填写条件后，结果区会列出符合当前条件的路线。</p>
       </section>
     );
   }

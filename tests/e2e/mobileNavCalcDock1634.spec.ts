@@ -1,7 +1,49 @@
 import AxeBuilder from '@axe-core/playwright';
+import { resultHeadingExposed, resultStartExposed, toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, string[]>();
+
+const fit = '/team-fit?v=1&mates=Britons&candidate=Franks';
+for (const [state, route, ready, heading] of [
+  ['有效', fit, '#tf-forward-heading', null],
+  ['空态', '/team-fit', '.tf-empty', '先选一个想玩的文明'],
+  ['加载', fit, '.tf-loading', null],
+  ['锁定', '/team-fit?v=bad', '.tf-error', '无法恢复这份搭配'],
+  ['分包失败', fit, '.tf-error', '搭配资料加载失败'],
+] as const) {
+  const valid = state === '有效';
+  toolMatrix(`TeamFit ${state}`, {
+    route,
+    ready,
+    chunk: state === '加载' ? 'loading' : state === '分包失败' ? 'failure' : undefined,
+    target: valid ? 'tf-forward-heading' : null,
+    copy: valid ? 'enabled' : 'disabled',
+    regions: valid ? ['.tf-source-grid > section:first-child'] : [],
+    check: async (page) => {
+      await expect(page.getByTestId('calc-dock').getByRole('button', { name: '重置' })).toBeEnabled();
+      if (heading) await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      if (!valid) await expect(page.locator('#tf-forward-heading')).toHaveCount(0);
+    },
+  });
+}
+for (const [name, route, target] of [
+  ['攻城有效', '/siege?unit=1258&n=4&bldg=82', 'siege-result-title'],
+  ['攻城未核实', '/siege?unit=280&n=1&bldg=82', 'siege-unverified-why'],
+  ['跨文明对照', '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns', 'train-compare-results-title'],
+  ['市场', '/market', 'market-compare-title'],
+  ['混兵情境', '/matchup/mixed-army', 'mixed-example-title'],
+] as const)
+  toolMatrix(name, { route, target, ready: `#${target}`, copy: 'enabled' });
+toolMatrix('攻城非法数量', {
+  route: '/siege?unit=1258&n=4&bldg=82',
+  ready: '#siege-result-title',
+  target: 'siege-invalid-title',
+  prepare: async (page) => {
+    await page.getByLabel('数量', { exact: true }).fill('0');
+    await expect(page.locator('#siege-invalid-title')).toBeVisible();
+  },
+});
 
 test.beforeEach(({ page }, testInfo) => {
   const errors: string[] = [];
@@ -11,7 +53,7 @@ test.beforeEach(({ page }, testInfo) => {
     const expectedChunkFailure =
       testInfo.title.includes('[expected chunk failure]') &&
       /\/assets\/TeamFitResults-[^/]+\.js$/.test(message.location().url) &&
-      /net::ERR_FAILED|Failed to load resource/.test(message.text());
+      /^Failed to load resource: net::ERR_FAILED$/.test(message.text());
     if (message.type() === 'error' && !expectedChunkFailure) errors.push(message.text());
   });
 });
@@ -75,11 +117,33 @@ async function expectSingleRowDock(page: Page, expectedLabels: readonly string[]
 
 async function expectJumpFocusesInSafeArea(page: Page, targetId: string) {
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.getByRole('button', { name: '跳到结果', exact: true }).click();
   const target = page.locator(`#${targetId}`);
+  await expect(target).toBeAttached();
+  const jump = page.getByRole('button', { name: '看结果', exact: true });
+  if (await resultStartExposed(target)) {
+    await expect(jump).toHaveCount(0);
+    return;
+  }
+  await expect(jump).toBeVisible();
+  await jump.click();
   await expect(target).toBeFocused();
+  // A short result can hit the end of the document before its heading reaches scroll-margin.
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        const top = el.getBoundingClientRect().top;
+        return top <= 120 || window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+      }),
+    )
+    .toBe(true);
   const top = await target.evaluate((el) => el.getBoundingClientRect().top);
   expect(top, `#${targetId} top`).toBeGreaterThanOrEqual(61);
+  expect(top).toBeLessThan(await page.evaluate(() => innerHeight));
+  await expect.poll(() => resultHeadingExposed(target)).toBe(true);
+  await expect(jump).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  if (await resultStartExposed(target)) await expect(jump).toHaveCount(0);
+  else await expect(jump).toBeVisible();
 }
 
 test('Issue 1634 移动顶栏隐藏 GitHub 保留右侧搜索，桌面顶栏保持不变', async ({ page }) => {
@@ -250,7 +314,7 @@ test('Issue 1634 攻城页 CalcDock 三态落点、免疫胶囊样式与 959/960
   for (const theme of ['light', 'dark'] as const) {
     await openAt(page, '/siege?unit=1258&n=4&bldg=82', { width: 360, height: 760 }, theme);
     await expect(page.getByTestId('siege-result')).toBeVisible();
-    await expectSingleRowDock(page, ['跳到结果', '复制分享链接']);
+    await expectSingleRowDock(page, ['看结果', '复制分享链接']);
 
     const jumpStyle = await page.locator('.calc-dock-jump').evaluate((el) => {
       const s = getComputedStyle(el);
@@ -306,7 +370,7 @@ test('Issue 1634 跨文明训练对照 CalcDock 360px 单行三按钮与 900/901
   for (const theme of ['light', 'dark'] as const) {
     await openAt(page, route, { width: 360, height: 760 }, theme);
     await expect(page.getByTestId('train-compare-row')).toHaveCount(2);
-    await expectSingleRowDock(page, ['跳到结果', '复制对照链接', '重置']);
+    await expectSingleRowDock(page, ['看结果', '复制对照链接', '重置']);
     await expectJumpFocusesInSafeArea(page, 'train-compare-results-title');
   }
 
@@ -319,8 +383,19 @@ test('Issue 1634 跨文明训练对照 CalcDock 360px 单行三按钮与 900/901
   await page.getByRole('button', { name: '重置', exact: true }).click();
   await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
 
-  // 断点 900 可见，901 / 1280 隐藏
-  await openAt(page, route, { width: 900, height: 800 }, 'light');
+  await openAt(page, route, { width: 390, height: 844 });
+  await page.getByText(/选择文明（已选/).click();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expectSingleRowDock(page, ['看结果', '复制对照链接', '重置']);
+  await page.getByRole('button', { name: '看结果' }).click();
+  await expect(page.locator('#train-compare-results-title')).toBeFocused();
+  await expect(page.locator('.calc-dock-jump')).toHaveCount(0);
+  await expectSingleRowDock(page, ['复制对照链接', '重置']);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(page.locator('.calc-dock-jump')).toBeVisible();
+
+  // 断点 900 在目标低于视口时可见，901 / 1280 隐藏（900 用 700px 高度构造 below 几何）
+  await openAt(page, route, { width: 900, height: 700 }, 'light');
   await expect(page.locator('.calc-dock-jump')).toBeVisible();
   await page.setViewportSize({ width: 901, height: 800 });
   await expect(page.locator('.calc-dock-jump')).toBeHidden();
@@ -328,10 +403,10 @@ test('Issue 1634 跨文明训练对照 CalcDock 360px 单行三按钮与 900/901
   await expect(page.locator('.calc-dock-jump')).toBeHidden();
 });
 
-test('Issue 1634 文明搭配空态、锁定态与加载态隐藏跳到结果；有结果态单行落点与 1023/1024 断点', async ({ page }) => {
+test('Issue 1634 文明搭配空态、锁定态与加载态隐藏看结果；有结果态单行落点与 1023/1024 断点', async ({ page }) => {
   await mockClipboard(page);
 
-  // 加载态拦截 TeamFitResults 分包（在冷页面首次访问前注册，避免模块缓存跳过请求）：加载期间不渲染跳到结果
+  // 加载态拦截 TeamFitResults 分包（在冷页面首次访问前注册，避免模块缓存跳过请求）：加载期间不渲染看结果
   await page.setViewportSize({ width: 360, height: 760 });
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -365,7 +440,7 @@ test('Issue 1634 文明搭配空态、锁定态与加载态隐藏跳到结果；
   for (const theme of ['light', 'dark'] as const) {
     await openAt(page, '/team-fit?v=1&mates=Britons&candidate=Franks', { width: 360, height: 760 }, theme);
     await expect(page.locator('#tf-forward-heading')).toBeVisible();
-    await expectSingleRowDock(page, ['跳到结果', '复制搭配链接', '重置']);
+    await expectSingleRowDock(page, ['看结果', '复制搭配链接', '重置']);
     await expectJumpFocusesInSafeArea(page, 'tf-forward-heading');
     const order = await page.evaluate(() => {
       const next = document.querySelector('.tf-next')!.getBoundingClientRect();
@@ -379,14 +454,15 @@ test('Issue 1634 文明搭配空态、锁定态与加载态隐藏跳到结果；
   await expect(page.locator('.calc-dock-note')).toContainText('已复制');
   await expect(page.locator('[role="status"]')).toHaveCount(1);
 
-  await openAt(page, '/team-fit?v=1&mates=Britons&candidate=Franks', { width: 1023, height: 800 }, 'light');
+  await openAt(page, '/team-fit?v=1&mates=Britons&candidate=Franks', { width: 1023, height: 500 }, 'light');
   await expect(page.locator('#tf-forward-heading')).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(page.locator('.calc-dock-jump')).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(page.locator('.calc-dock-jump')).toBeHidden();
 });
 
-test('Issue 1634 文明搭配分包加载失败时隐藏跳到结果 [expected chunk failure]', async ({ page }) => {
+test('Issue 1634 文明搭配分包加载失败时隐藏看结果 [expected chunk failure]', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 });
   await page.route('**/assets/TeamFitResults-*.js', async (route) => {
     await route.abort('failed');
@@ -398,7 +474,7 @@ test('Issue 1634 文明搭配分包加载失败时隐藏跳到结果 [expected c
 
 test('Issue 1634 市场买卖 360px 吸底单行自然受益与三目标页双主题无障碍和零溢出', async ({ page }) => {
   await openAt(page, '/market', { width: 360, height: 760 }, 'light');
-  await expectSingleRowDock(page, ['跳到结果', '复制两份方案链接', '重置']);
+  await expectSingleRowDock(page, ['看结果', '复制两份方案链接', '重置']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   const routes = [

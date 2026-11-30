@@ -12,9 +12,45 @@
  *   zero overflow, zero .num.nw wrap, >=44x44 targets, Axe wcag2a+wcag2aa 0 violations
  */
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix, watchPageErrors as watchCompareErrors } from './helpers/toolMatrix1686';
 import { expect, test, type Page } from '@playwright/test';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
+
+for (const [state, query] of [
+  ['陆战', 'a=Franks&b=Britons'],
+  ['海战', 'a=Vikings&b=Koreans&theater=naval'],
+  ['资料直达', 'theater=naval#compare-facts'],
+  ['评估直达', 'theater=naval#compare-eval'],
+  ['缺金纠正', 'theater=naval&gold=none'],
+] as const) {
+  toolMatrix(`对比 ${state}`, {
+    route: `/compare?${query}`,
+    ready: state === '陆战' ? '#ctab' : '[data-testid="compare-naval-board"]',
+    regions: ['.compare-section-nav', '[data-testid="compare-eval-controls"]'],
+    check: async (page) => {
+      const url = page.url();
+      const historyLength = await page.evaluate(() => history.length);
+      const buttons = page.getByRole('navigation', { name: '本页分区' }).getByRole('button');
+      await buttons.first().focus();
+      await page.keyboard.press('Tab');
+      await expect(buttons.nth(1)).toBeFocused();
+      for (const [index, id] of [
+        [1, 'eval'],
+        [0, 'facts'],
+      ] as const) {
+        const button = buttons.nth(index);
+        const rect = await button.boundingBox();
+        expect(Math.min(rect!.width, rect!.height)).toBeGreaterThanOrEqual(44);
+        await button.press('Enter');
+        await expect(page.locator(`#compare-${id}-title`)).toBeFocused();
+        expect(await page.locator(`#compare-${id}`).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(60);
+        expect(page.url()).toBe(url);
+        expect(await page.evaluate(() => history.length)).toBe(historyLength);
+      }
+    },
+  });
+}
 
 async function ensureAxisExpanded(page: Page, axis: string) {
   const btn = page.locator(`#ctab tr[data-axis="${axis}"] .compare-axis-btn`);
@@ -56,6 +92,7 @@ async function expectCompareLayoutSample(page: Page, label: string) {
 }
 
 test('Issue 1565 默认陆战冷加载 0 海战请求 + 景 01-02 维京 vs 高丽双缺爆破与独特/区域战船胶囊', async ({ page }) => {
+  const errors = watchCompareErrors(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   const navalRequests: string[] = [];
   page.on('request', (req) => {
@@ -74,11 +111,10 @@ test('Issue 1565 默认陆战冷加载 0 海战请求 + 景 01-02 维京 vs 高�
   await expect.poll(() => hashQuery(page).get('theater')).toBe('naval');
   await expect(page.locator('#compare-eval-title')).toHaveText('客观能力评估（海战 6 维）');
   await expect(page.getByTestId('compare-slice-badge')).toHaveText('海战 · 帝王');
-  await expect(page.getByTestId('compare-naval-gold-hint')).toHaveText('全部战斗舰船均耗黄金，缺金对照仅适用于陆战。');
+  await expect(page.getByTestId('compare-naval-gold-hint')).toHaveText('黄金供给：固定按黄金充足计。全部战斗舰船均耗黄金，缺金对照仅适用于陆战。');
 
-  const noGoldBtn = page.getByRole('button', { name: '后期缺金（无贸易线）' });
-  await expect(noGoldBtn).toBeDisabled();
-  await expect(noGoldBtn).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: '后期缺金（无贸易线）' })).toHaveCount(0);
+  await expect(page.getByText('黄金供给', { exact: true })).toHaveCount(0);
 
   // 刷新后准确复现海战视图
   await page.reload();
@@ -100,6 +136,16 @@ test('Issue 1565 默认陆战冷加载 0 海战请求 + 景 01-02 维京 vs 高�
 
   await page.locator('#ctab tr[data-axis="demo"] .compare-axis-btn').click();
   await expect(page.getByTestId('compare-ev-card-demo-a')).toContainText('本文明科技树不含爆破船线（爆破筏至重型爆破船）；本轴不计分。');
+  await page.getByRole('button', { name: '陆战能力' }).click();
+  const gold = page.getByRole('group', { name: '黄金供给状态' });
+  await gold.getByRole('button', { name: /后期缺金/ }).click();
+  await expect.poll(() => hashQuery(page).get('gold')).toBe('none');
+  await page.getByRole('button', { name: '海战能力' }).click();
+  await expect(gold).toHaveCount(0);
+  await expect.poll(() => hashQuery(page).has('gold')).toBe(false);
+  await page.getByRole('button', { name: '陆战能力' }).click();
+  await expect(gold.getByRole('button', { name: '黄金充足' })).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
 });
 
 test('Issue 1679 帝王/城堡/封建满额多弹丸证据顺序、反例与未建模告警', async ({ page }) => {

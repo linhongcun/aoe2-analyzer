@@ -1,5 +1,17 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
+
+for (const invalid of [false, true])
+  toolMatrix(invalid ? '圣物非法输入' : '圣物有效', {
+    route: '/relic-income',
+    ready: '#relic-result-title',
+    target: 'relic-result-title',
+    copy: invalid ? 'disabled' : 'enabled',
+    prepare: async (page) => {
+      if (invalid) await page.getByLabel('已生效圣物数量', { exact: true }).fill('-1');
+    },
+  });
 
 const encoded = (extra: Record<string, string> = {}) =>
   new URLSearchParams({

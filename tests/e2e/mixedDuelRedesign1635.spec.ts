@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Page } from '@playwright/test';
 import { encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../src/domain/mixedDuelParams';
-import { MIXED_RULE } from '../../src/domain/mixedFight';
+import { MIXED_RULE, MIXED_RULE_LABEL } from '../../src/domain/mixedFight';
 
 const DATA_SOURCES = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'));
 const CURRENT_DATA = mixedDataVersion(DATA_SOURCES);
@@ -44,6 +45,62 @@ function watchErrors(page: Page) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   return errors;
+}
+
+toolMatrix('混编计算错误', {
+  route: mixUrl(
+    { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+  ).slice(3),
+  ready: '#mix-result-title',
+  regions: ['.mix-error', '.mix-calculate', '.mix-footer'],
+  prepare: async (page) => {
+    // Both otherwise legal fronts are immobile: exercise the engine's error result, not URL validation.
+    await page.route(/\/assets\/core-[^/]+\.js$/, async (route) => {
+      const response = await route.fetch();
+      const source = await response.text();
+      let edits = 0;
+      const body = source.replace(/("id":(?:569|359),"en":"[^"]+"[^]*?"spd":)[\d.]+/g, (_value, prefix: string) => {
+        edits++;
+        return prefix + '0';
+      });
+      expect(edits).toBe(2);
+      await route.fulfill({ response, body });
+    });
+    await page.reload();
+    await expect(page.locator('.mix-error')).toContainText('无法移动接敌');
+    await expect(page.getByTestId('duel-sticky-result')).toHaveCount(0);
+  },
+});
+
+for (const state of ['result', 'ready', 'stale', 'invalid'] as const) {
+  const route =
+    state === 'ready'
+      ? mixUrl(
+          { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
+          { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+          { data: 'old-fixed-data' },
+        ).slice(3)
+      : state === 'invalid'
+        ? '/duel?m=mix&ma={bad'
+        : '/duel?m=mix';
+  toolMatrix(`混编 ${state}`, {
+    route,
+    ready: state === 'result' || state === 'stale' ? '#mix-result-title' : '.mix-calculate',
+    sticky: state === 'invalid' ? undefined : state,
+    regions: ['.mix-calculate', '.mix-footer'],
+    prepare: async (page) => {
+      if (state === 'ready') await page.getByRole('button', { name: '确认使用当前数据重新校验' }).click();
+      if (state === 'stale') await page.locator('#mix-a-qty-0').fill('17');
+    },
+    check: async (page) => {
+      await expect(page.locator('.mix-calculate')).not.toContainText('占比由数量派生');
+      await expect(page.locator('.mix-footer')).toHaveText(
+        `固定数据 DE ${DATA_SOURCES.patch.build} · ${MIXED_RULE_LABEL} · 拐点、盈亏平衡可在单兵种模式查看。`,
+      );
+      if (state === 'invalid') await expect(page.getByTestId('duel-sticky-result')).toHaveCount(0);
+    },
+  });
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -271,7 +328,7 @@ for (const [width, height] of [
       await expect(page.locator('#mix-result-title')).toBeFocused();
       await expect(sticky).toHaveCount(0);
 
-      // 旧 data 确认重校进入 ready 态（立即计算）
+      // 旧 data 确认重校进入 ready 态（计算）
       const oldUrl = mixUrl(
         { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
         { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
@@ -282,9 +339,9 @@ for (const [width, height] of [
       await page.getByRole('button', { name: '确认使用当前数据重新校验', exact: true }).click();
       await expect(sticky).toBeVisible();
       await expect(sticky).toHaveAttribute('data-state', 'ready');
-      await expect(sticky.getByRole('button', { name: '立即计算', exact: true })).toBeVisible();
+      await expect(sticky.getByRole('button', { name: '计算', exact: true })).toBeVisible();
       expect(await sticky.textContent()).not.toContain('计算混编结果');
-      await sticky.getByRole('button', { name: '立即计算', exact: true }).click();
+      await sticky.getByRole('button', { name: '计算', exact: true }).click();
       await expect(page.getByTestId('mixed-result')).toBeVisible();
       await expect(page.locator('#mix-result-title')).toBeFocused();
 
@@ -416,7 +473,10 @@ test('issue 1682 纯模式直达：规范化 replace、单步后退、刷新还�
 test('issue 1682 纯模式直达：资料加载失败保原链不闪红，重试后完成规范化与首算', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !/trees|Failed to load resource|net::ERR/i.test(`${m.text()} ${m.location().url}`) && errors.push(m.text()));
+  page.on(
+    'console',
+    (m) => m.type() === 'error' && !/trees|Failed to load resource|net::ERR/i.test(`${m.text()} ${m.location().url}`) && errors.push(m.text()),
+  );
   const trees = (url: URL) => /\/assets\/trees-[^/]+\.js$/.test(url.pathname) || url.pathname.endsWith('/data/game/trees.json');
   await page.route(trees, (route) => route.abort());
   await page.goto('./#/duel?m=mix');

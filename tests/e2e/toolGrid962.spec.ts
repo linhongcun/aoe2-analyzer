@@ -1,4 +1,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { toolMatrix } from './helpers/toolMatrix1686';
+import { guardPage } from './v0290-helpers';
+
+guardPage();
+toolMatrix('施工', { route: '/construction', ready: '#construction-result-title', target: 'construction-result-title', copy: 'enabled' });
+toolMatrix('市场坏链', { route: '/market?v=bad', ready: 'main [role="alert"]', target: null, copy: 'disabled' });
+toolMatrix('市场非法库存', {
+  route: '/market',
+  ready: '#market-compare-title',
+  target: 'market-compare-title',
+  copy: 'disabled',
+  prepare: async (page) => {
+    await page.getByLabel('食物库存', { exact: true }).fill('-1');
+  },
+});
 
 const VIEW = { width: 1280, height: 844 };
 
@@ -176,7 +191,7 @@ test('#962 390 宽无横向溢出，底部操作条仍可点', async ({ page }) 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
   await open(page, '/construction');
-  const jump = page.getByRole('button', { name: '跳到结果', exact: true });
+  const jump = page.getByRole('button', { name: '看结果', exact: true });
   await expect(jump).toBeVisible();
   expect((await jump.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await jump.click();
