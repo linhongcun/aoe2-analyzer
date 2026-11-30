@@ -129,7 +129,7 @@ test('#422 搜索归一化、地形筛选与无结果恢复不抢焦点', async 
   await search.fill('Arabia');
   await expect(choices(page)).toHaveCount(0);
   await expect(page.locator('.map-guide article')).toHaveCount(0);
-  await expect(page.getByText(/没有.*地图/)).toBeVisible();
+  await expect(page.locator('.map-result-count')).toHaveText('没有匹配的地图，请换一个名称或清除筛选。');
   await expect(clear).toHaveCount(1);
   await clear.click();
   await expect(search).toHaveValue('');

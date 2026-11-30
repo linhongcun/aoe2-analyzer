@@ -732,11 +732,11 @@ export const PAGES: readonly PageDef[] = [
     label: '天梯数据',
     en: 'Ladder Stats',
     icon: 'trophy',
-    desc: '默认 4v4 随机地图胜率、出场率与走势',
+    desc: '全图 4v4 旧快照的胜率、出场率与分布，另有独立历史',
     match: /^\/ladder$/,
     component: 'Ladder',
     metaTitle: '天梯数据',
-    metaDescription: '查看默认切片（4v4 随机地图、Elo 1200–1400、近 90 天、全图）的文明胜率与走势，并可切回阿拉伯 1v1。',
+    metaDescription: '查看全图 4v4 随机地图旧快照（Elo 1200–1400、固定 90 天）的文明胜率、出场率与分布，另有独立的阿拉伯 1v1 历史资料。',
   },
   {
     key: 'home',

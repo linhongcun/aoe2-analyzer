@@ -86,13 +86,8 @@ async function expectLadderPage(page: Page) {
   await expect(source).toContainText('阿拉伯');
   await expect(source).toContainText(/1v1/);
   await expect(source).toContainText(/Elo/);
-  const fixed = page.getByTestId('ladder-fixed-range');
-  await expect(fixed).toContainText('整段快照');
-  await expect(fixed).toContainText('不是可改筛选');
-  await expect(fixed.getByRole('link')).toHaveCount(0);
-  await expect(fixed.getByRole('button')).toHaveCount(0);
-  await expect(fixed.getByRole('combobox')).toHaveCount(0);
-  await expect(fixed.getByRole('radio')).toHaveCount(0);
+  await expect(source).toContainText('全 Elo');
+  await expect(source).toContainText('胜率排除镜像');
   // 当前快照的 Elo 芯片 / 只读 pill 由 #545 验收。这里只要求主表还在。
   const table = page.getByTestId('ladder-table');
   await expect(table).toBeVisible();
@@ -152,7 +147,8 @@ test('#33 #/ladder 不是规划中占位，资料分组的首页和工具菜单�
   const feature = await page.getByTestId('ladder-page').count();
   await page.goto('./#/');
   await expect(page.locator('#home')).toBeVisible();
-  const home = page.locator('#home section[aria-labelledby="home-reference"] a[data-k="ladder"]');
+  const home = page.locator('main a[href="#/ladder"]');
+  await expect(home).toBeVisible();
   await page.getByRole('button', { name: '工具', exact: true }).click();
   const menu = page.locator('#tools-menu');
   await expect(menu).toBeVisible();
@@ -171,25 +167,22 @@ test('#33 #/ladder 不是规划中占位，资料分组的首页和工具菜单�
   expect({
     homeHasOld: homeText.includes('分段胜率'),
     menuHasOld: menuText.includes('分段胜率'),
-    homeDesc: homeText.includes('默认4v4随机地图胜率、出场率与走势'),
+    homeDesc: homeText.includes('全图4v4旧快照的胜率、出场率与分布'),
   }).toEqual({ homeHasOld: false, menuHasOld: false, homeDesc: true });
   await expect(home).not.toContainText('团战');
   await expect(home).not.toContainText('规划中');
   await expect(tools).toContainText('天梯数据');
   await tools.click();
   await expect(page).toHaveURL(/#\/ladder\/?(?:\?|$)/);
-  await expect(page.getByTestId('ladder-mode-4v4')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('combobox', { name: '模式' })).toHaveValue('4v4');
 });
 
 test('#33 无查询是 4v4 默认切片；?elo=all 仍停在阿拉伯全部', async ({ page }) => {
   await page.goto('./#/ladder');
   await expect(page.getByTestId('ladder-page')).toBeVisible();
-  await expect(page.getByTestId('ladder-mode-4v4')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('combobox', { name: '模式' })).toHaveValue('4v4');
   expect(queryFlags(page.url())).toEqual({ elo: null, sort: null, dir: null, civ: null });
-  await expect(page.getByRole('radiogroup', { name: /天梯分段/ }).getByRole('radio', { name: /1200\s*(?:–|-)\s*1400/ })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(page.getByText('1200–1400', { exact: true })).toBeVisible();
   await expect(page.getByTestId('ladder-bracket')).toHaveCount(0);
   await expect(page.getByTestId('ladder-empty')).toHaveCount(0);
 
@@ -200,17 +193,13 @@ test('#33 无查询是 4v4 默认切片；?elo=all 仍停在阿拉伯全部', as
   await expect(page.getByTestId('ladder-table')).toBeVisible();
 });
 
-test('#33 非法 elo 回落全部，sort/dir/civ 不保留', async ({ page }) => {
+test('#33 非法 elo 不回落全部，也不能分享错误条件', async ({ page }) => {
   await page.goto('./#/ladder?elo=not-a-bracket&sort=win&dir=asc&civ=Franks');
-  await expectLadderPage(page);
-  const toast = page.getByTestId('ladder-fallback-toast');
-  await expect(toast).toBeVisible();
-  await expect(toast).toContainText(/未识别的分段/);
-  await expect(toast).toContainText('not-a-bracket');
-  await expect(toast).toContainText('全部');
-  await expect.poll(() => queryFlags(page.url())).toEqual({ elo: null, sort: null, dir: null, civ: null });
-  await expect(page.getByRole('radiogroup', { name: /天梯分段/ }).getByRole('radio', { name: '全部' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('ladder-empty')).toHaveCount(0);
+  await expect(page.getByTestId('stats-feedback')).toHaveAttribute('data-status', 'unsupported');
+  await expect(page.getByTestId('stats-feedback')).toContainText('elo');
+  await expect(page.getByTestId('ladder-share')).toHaveCount(0);
+  await expect(page.getByTestId('ladder-table')).toHaveCount(0);
+  expect(queryFlags(page.url()).elo).toBe('not-a-bracket');
 });
 
 test('#33 来源条披露 Age of Notes 与截止日期，补丁提示条只在版本不一致时出现，页面不请求来源站', async ({ page }) => {
@@ -231,7 +220,7 @@ test('#33 来源条披露 Age of Notes 与截止日期，补丁提示条只在�
   await expect(source).toContainText(CUTOFF);
   await expect(source).toContainText('补丁');
   await expect(source).toContainText(PATCH_BUILD);
-  await expect(source).toContainText('统计截止');
+  await expect(source).toContainText(`窗口止日 ${CUTOFF}（推定）`);
   await expect(source).not.toContainText(/wayback/i);
   await expect(source).not.toContainText('archive.org');
   await expect(source).not.toContainText('实时');
@@ -239,17 +228,13 @@ test('#33 来源条披露 Age of Notes 与截止日期，补丁提示条只在�
   await expect(root).not.toContainText(/wayback/i);
   await expect(root).not.toContainText('archive.org');
   await expect(root).not.toContainText(/aoe2scout/i);
-  await expect(source).toContainText(/本分段样本/);
   await expect(source).toContainText(/114[,，]?500/);
   await expect(source).toContainText('人次');
   await expect(source).not.toContainText('局');
   const footer = page.getByTestId('ladder-footer');
   await expect(footer).toContainText('Age of Notes');
   await expect(footer).not.toContainText('aoestats');
-  await expect(footer).toContainText(CUTOFF);
-  await expect(footer).toContainText('静态快照');
-  await expect(footer).toContainText('不实时抓取');
-  await expect(footer).toContainText('不自建统计');
+  await expect(footer).toContainText('并非已证实的对局截止日');
   await expect(footer).toContainText('胜率不是平衡建议');
   await expect(footer).toContainText('不是官方推荐');
   const sitePatch = String((JSON.parse(readFileSync('data/sources/data_sources.json', 'utf8')) as { patch: { build: number } }).patch.build);
@@ -258,19 +243,16 @@ test('#33 来源条披露 Age of Notes 与截止日期，补丁提示条只在�
   if (sitePatch === PATCH_BUILD) {
     await expect(note).toHaveCount(0);
     await expect(source).toHaveAttribute('data-cutoff', 'aligned');
-    await expect(cutoff).toContainText('统计截止');
+    await expect(cutoff).toContainText('窗口止日');
     await expect(cutoff).toContainText(CUTOFF);
-    await expect(cutoff).toContainText('静态快照');
     await expect(cutoff).not.toContainText('非当前平衡');
   } else {
     expect(await root.getAttribute('data-patch-mismatch')).toBe('true');
     await expect(source).toHaveAttribute('data-cutoff', 'mismatch');
     await expect(cutoff).toContainText('非当前平衡');
-    await expect(cutoff).toContainText('统计截止');
+    await expect(cutoff).toContainText('窗口止日');
     await expect(cutoff).toContainText(CUTOFF);
     await expect(cutoff).toContainText(PATCH_BUILD);
-    await expect(cutoff).toContainText('与本站 DE');
-    await expect(cutoff).toContainText(sitePatch);
     await expect(note).toBeVisible();
     await expect(note).toContainText('胜率可能未反映最新平衡改动');
     await expect(note).not.toContainText(CUTOFF);

@@ -32,8 +32,8 @@ export interface MapTacticCardProps {
   tacticTitleById: ReadonlyMap<string, string>;
   onToggle: (id: string) => void;
   onJump: (targetId: string) => void;
+  onOpenTool: (tactic: MapTacticEntry, tool: MapTacticToolLink, link: HTMLAnchorElement) => void;
   registerToggleRef: (id: string, el: HTMLButtonElement | null) => void;
-  onOpenTool?: (tactic: MapTacticEntry, tool: MapTacticToolLink) => void;
 }
 
 const PREVIEW_CIV_LIMIT = 5;
@@ -58,8 +58,8 @@ export function MapTacticCard({
   tacticTitleById,
   onToggle,
   onJump,
-  registerToggleRef,
   onOpenTool,
+  registerToggleRef,
 }: MapTacticCardProps) {
   const panelId = useId();
   const isTrick = tactic.tier === 'trick';
@@ -244,10 +244,20 @@ export function MapTacticCard({
                     className={`mt-tool-link is-${display.kind}`}
                     data-tool-kind={display.kind}
                     to={tool.to}
+                    reloadDocument
                     onClick={(event) => {
-                      if (!onOpenTool || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      if (
+                        event.defaultPrevented ||
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey ||
+                        (event.currentTarget.target && event.currentTarget.target !== '_self')
+                      )
+                        return;
                       event.preventDefault();
-                      onOpenTool(tactic, tool);
+                      onOpenTool(tactic, tool, event.currentTarget);
                     }}
                   >
                     <Icon name={display.kind === 'prefill' ? 'calculator' : toolIconFor(tool.to)} />

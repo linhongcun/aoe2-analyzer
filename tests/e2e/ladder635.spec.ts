@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { formatGames, formatPercent, medianOf, type LadderCivStat, type LadderSnapshot } from '../../src/domain/ladder';
+import { formatGames, medianOf, type LadderCivStat, type LadderSnapshot } from '../../src/domain/ladder';
+
+const formatPercent = (value: number) => `${value.toFixed(1)}%`;
 
 test.use({ hasTouch: true });
 const snapshot = JSON.parse(readFileSync('data/game/ladder-4v4-rm-e1200-1400-90d.json', 'utf8')) as LadderSnapshot;
 const catalog = JSON.parse(readFileSync('data/game/civs.json', 'utf8')) as { en: string; zh: string }[];
-const shown = snapshot.brackets
-  .find((item) => item.key === '1200-1400')!
-  .civs.filter((row) => row.playRate != null && row.games >= (snapshot.lowSampleGames ?? 300));
+const shown = snapshot.brackets.find((item) => item.key === '1200-1400')!.civs.filter((row) => row.playRate != null && row.games >= 50);
 const maxPick = shown.reduce((a, b) => (a.playRate! > b.playRate! ? a : b));
 const other = shown.find((row) => row.en !== maxPick.en)!;
 const zh = (en: string) => catalog.find((civ) => civ.en === en)!.zh;
@@ -78,7 +78,9 @@ test('#635 真实Tab聚焦和Enter/Space都可读取气泡，筛选往返不保�
   await detailMatches(page, row);
   await page.getByTestId('ladder-hide-low').uncheck();
   await detailMatches(page, row);
-  await page.getByTestId('ladder-mode-arabia1v1').click();
+  await page.getByRole('combobox', { name: '模式' }).selectOption('1v1');
+  await expect(page.getByTestId('ladder-meta-detail')).toHaveCount(0);
+  await page.getByRole('combobox', { name: '地图' }).selectOption('all');
   await expect(page.getByTestId('ladder-meta-detail')).not.toContainText(zh(row.en));
 });
 

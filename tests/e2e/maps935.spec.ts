@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async ({ page }) => {
+test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -16,7 +16,7 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   await expect(page.getByText('推荐', { exact: true })).toHaveCount(0);
   const searchBox = await search.boundingBox();
   expect((searchBox?.y ?? 999) + (searchBox?.height ?? 0)).toBeLessThan(900);
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-arabia.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-arabia.png') });
   const list = await page.locator('.map-list-pane').boundingBox();
   const detail = await page.locator('.map-detail-pane').boundingBox();
   expect(list && detail && list.x + list.width <= detail.x + 1).toBeTruthy();
@@ -29,13 +29,13 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   await expect(positions.getByRole('link', { name: '反馈数据缺口', exact: true })).toBeVisible();
   await expect(positions).not.toContainText('编辑口径，非官方推荐');
   await expect(positions).not.toContainText('适用：');
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-black-forest.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-black-forest.png') });
 
   await page.goto('./#/maps?map=not-a-map');
   await expect(page.getByRole('alert')).toHaveText('链接里的地图不存在');
   await expect(page.locator('#map-details')).toHaveCount(0);
   expect(page.url()).toContain('map=not-a-map');
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-invalid.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-invalid.png') });
   await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -53,7 +53,7 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   await expect(page.locator('.map-result-count')).toHaveText('没有匹配的地图，请换一个名称或清除筛选。');
   await expect(page.locator('#map-details')).toHaveCount(0);
   expect(page.url()).not.toMatch(/[?&]map=/);
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-empty.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-empty.png') });
   await page.getByRole('button', { name: '清除筛选', exact: true }).click();
 
   const topic = page.getByTestId('map-sd3');
@@ -64,21 +64,21 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   await expect(page.getByTestId('sd3-collection').getByText('暂无预览', { exact: true })).toHaveCount(11);
   await expect(page.getByTestId('sd3-mechanics').locator('[data-sd3-mechanic]')).toHaveCount(3);
   await expect(topic.locator('[data-kind="pending"]').first()).toBeVisible();
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-sd3.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-sd3.png') });
 
   await page.goto('./#/maps?map=islands');
   const islands = page.locator('#map-details');
   await expect(islands.getByRole('region', { name: '码头与渔船经济' })).toContainText('三艘渔船');
   await expect(islands.getByRole('link', { name: '查看已核对的单码头速封流程（外部）' })).toBeVisible();
   await expect(islands.getByRole('link', { name: /混合图速封/ })).toBeVisible();
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-islands-top.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-islands-top.png') });
   await islands.getByTestId('map-positions').scrollIntoViewIfNeeded();
   await expect(islands.getByTestId('map-positions')).toContainText('路位推荐暂缺');
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-islands.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-islands.png') });
   expect(errors).toEqual([]);
 });
 
-test('#935 @1280 深色下点选仍只写 map', async ({ page }) => {
+test('#935 @1280 深色下点选仍只写 map', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -91,7 +91,7 @@ test('#935 @1280 深色下点选仍只写 map', async ({ page }) => {
   await page.getByRole('button', { name: '游牧 Nomad', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=nomad$/);
   await expect(page.locator('#map-details')).toContainText('入门示例文明');
-  await page.screenshot({ path: '/opt/cursor/artifacts/maps-1280-dark.png' });
+  await page.screenshot({ path: testInfo.outputPath('maps-1280-dark.png') });
   expect(errors).toEqual([]);
 });
 

@@ -169,6 +169,7 @@ test('R5 到期的裸地图访次不恢复，也不更改普通地图深链', as
   await card.locator('.mt-toggle-btn').press('Enter');
   await card.locator('a[href="#/relic-income"]').press('Enter');
   await expect(page).toHaveURL(/#\/relic-income/u);
+  await expect(page.getByTestId('relic-income-page')).toBeVisible();
   const visit = await tacticSnapshot(page, id);
   expect(visit?.id).toBeTruthy();
   await page.clock.setFixedTime(Date.now() + 25 * 60 * 60 * 1000);

@@ -108,24 +108,13 @@ describe('天梯快照展示 #33', () => {
     expect(resolveElo('all', onlyHigh)).toEqual({ elo: 'all', toast: null });
   });
 
-  it('入口文案不再暗示已有多段胜率，空态文案仍留在页面里', () => {
+  it('入口与分享区分旧快照和独立历史，不承诺走势', () => {
     const ladder = PAGES.find((page) => page.key === 'ladder');
-    expect(ladder?.desc).toBe('默认 4v4 随机地图胜率、出场率与走势');
-    expect(ladder?.metaDescription).toBe('查看默认切片（4v4 随机地图、Elo 1200–1400、近 90 天、全图）的文明胜率与走势，并可切回阿拉伯 1v1。');
+    expect(ladder?.desc).toContain('全图 4v4 旧快照');
+    expect(ladder?.metaDescription).toContain('独立的阿拉伯 1v1 历史资料');
     expect(ladder?.label).toBe('天梯数据');
     expect(ladder?.metaTitle).toBe('天梯数据');
-    expect(`${ladder?.desc} ${ladder?.metaDescription}`).not.toContain('分段胜率');
-    const page = ['Ladder.tsx', 'LadderArabia.tsx', 'LadderTeam.tsx'].map((name) => readFileSync(`src/features/ladder/${name}`, 'utf8')).join('\n');
-    expect(page).toContain('这个分段暂无数据');
-    expect(page).toContain('不推算，不补数');
-    expect(page).toContain('data-testid="ladder-empty"');
-    expect(page).toContain('可切到阿拉伯');
-    expect(page).toContain('data-testid="ladder-cutoff"');
-    expect(page).toContain('非当前平衡');
-    expect(page).toContain('统计截止');
-    expect(page).toContain('静态快照');
-    expect(page).toContain('胜率可能未反映最新平衡改动。');
-    expect(page).not.toContain('分段胜率');
+    expect(`${ladder?.desc} ${ladder?.metaDescription}`).not.toMatch(/走势|分段胜率|持续更新/);
   });
 
   it('阿拉伯快照日期和补丁号都新于 p162286，截止用 period.to，样本按人次', () => {

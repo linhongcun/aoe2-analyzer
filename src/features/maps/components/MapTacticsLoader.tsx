@@ -9,12 +9,14 @@ import type { MapTacticsCollection } from '../../../domain/mapTactics';
 import { Icon } from '../../../shared/ui/Icon';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { getMapTacticsPresentation } from '../mapTacticsPresentation';
+import type { BeforeMapTool, WriteMapTactics } from '../useMapEntryWriter';
 import type { MapTacticsSectionProps } from './MapTacticsSection';
 
 export interface MapTacticsLoaderProps {
   mapId: string;
   mapNameZh: string;
-  onBeforeSyncMapParam: () => void;
+  writeTactics: WriteMapTactics;
+  beforeTool: BeforeMapTool;
   returnVisit?: MapTacticsSectionProps['returnVisit'];
   /** Section 已提交 DOM 后通知；pure-single 标题直达用它补做异步聚焦。 */
   onContentReady?: (mapId: string) => void;
@@ -49,7 +51,7 @@ function mechanicsSlotImport(mapId: string) {
   return Promise.resolve(null);
 }
 
-export function MapTacticsLoader({ mapId, mapNameZh, onBeforeSyncMapParam, onContentReady, returnVisit }: MapTacticsLoaderProps) {
+export function MapTacticsLoader({ mapId, mapNameZh, writeTactics, beforeTool, onContentReady, returnVisit }: MapTacticsLoaderProps) {
   const [loaded, setLoaded] = useState<LoadedBundle | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -118,7 +120,8 @@ export function MapTacticsLoader({ mapId, mapNameZh, onBeforeSyncMapParam, onCon
         mapNameZh={mapNameZh}
         collection={collection}
         MechanicsSlot={MechanicsSlot ?? undefined}
-        onBeforeSyncMapParam={onBeforeSyncMapParam}
+        writeTactics={writeTactics}
+        beforeTool={beforeTool}
         onContentReady={onContentReady}
         returnVisit={returnVisit}
       />
