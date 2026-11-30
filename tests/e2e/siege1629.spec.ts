@@ -183,7 +183,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     // 封建破墙深链 -> bage=2，9 击 / 40s / 23.5s
     const feudalCard = tactics.locator('[data-tactic-id="arena-feudal-breach"]');
     await feudalCard.getByRole('button', { name: /展开详情/ }).click();
-    await feudalCard.getByRole('link', { name: '前往攻城拆建筑（1 台攻城锤拆封建石墙）' }).click();
+    await feudalCard.getByRole('link', { name: '用此示例计算 · 1 台攻城锤拆封建石墙', exact: true }).click();
     await expect(page).toHaveURL(/#\/siege\?unit=1258&n=1&bldg=117&bage=2$/);
     await expectMetrics(page, '9', '40', '23.5');
     await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：封建时代 · 1080 HP');
@@ -194,7 +194,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await relicCard.getByRole('button', { name: /展开详情/ }).click();
     await expect(relicCard.getByTestId('map-tactic-callout')).toHaveClass(/\bis-info\b/);
     await expect(relicCard.getByTestId('map-tactic-callout')).toContainText('已默认按城堡 1800 HP 结算城堡攻城器拆石墙');
-    await relicCard.getByRole('link', { name: '前往攻城拆建筑（1 台攻城锤拆城堡石墙）' }).click();
+    await relicCard.getByRole('link', { name: '用此示例计算 · 1 台攻城锤拆城堡石墙', exact: true }).click();
     await expect(page).toHaveURL(/#\/siege\?unit=1258&n=1&bldg=117$/);
     await expectMetrics(page, '14', '65', '38.2');
     await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：城堡时代 · 1800 HP');

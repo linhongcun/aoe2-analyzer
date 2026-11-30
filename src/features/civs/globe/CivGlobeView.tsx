@@ -1,12 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import type { RequirementCondition } from '../../../domain/civRequirements';
 import type { Civ } from '../../../domain/types';
 import { img } from '../../../shared/ui/art';
+import { markReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
 import { GlobeLoadingCard } from '../components/GlobeLoadingCard';
-import type { BrowseFilters } from '../logic/browse';
+import { browseDetailPath, type BrowseFilters } from '../logic/browse';
+import {
+  captureCivBrowseReturnSnapshot,
+  consumeStoredCivBrowseReturnSnapshot,
+  findCivBrowseReturnById,
+  isCivFrontVisibleFromPose,
+  makeCivBrowseRestoreState,
+  readCivBrowseReturnSnapshots,
+  type CivBrowseRestoreRequest,
+} from '../logic/browseReturnSnapshot';
 import { buildGlobeCivItems, CIV_GEOGRAPHY, DEFAULT_GLOBE_POSE, GLOBE_REGIONS } from './geoData';
-import { GlobeMarkersLayer, GlobeOverlays } from './GlobeOverlays';
+import { GlobeMarkersLayer, GlobeOverlays, GlobeStatusSummary } from './GlobeOverlays';
 import { CLUSTER_ALTITUDE_THRESHOLD, computeGlobeMarkers } from './layout';
 import { findMatchingRegion, focusPoseForCard } from './math';
 import { detectWebGLSupport, mountGlobeScene } from './scene';
@@ -23,6 +34,7 @@ interface CivGlobeViewProps {
   filterPanelOpen: boolean;
   resetNonce: number;
   freshEntryKey?: string;
+  restoreRequest?: CivBrowseRestoreRequest | null;
   onReset: () => void;
   onSwitchToList: () => void;
 }
@@ -56,9 +68,12 @@ export default function CivGlobeView({
   filterPanelOpen,
   resetNonce,
   freshEntryKey,
+  restoreRequest,
   onReset,
   onSwitchToList,
 }: CivGlobeViewProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const initialWebglSupported = useMemo(() => detectWebGLSupport(), []);
   const [webglFailed, setWebglFailed] = useState<boolean>(() => !initialWebglSupported);
   const [sceneBooting, setSceneBooting] = useState<boolean>(() => initialWebglSupported);
@@ -270,7 +285,7 @@ export default function CivGlobeView({
     if (lastUniqueFocusedRef.current === en) return;
     const timer = window.setTimeout(() => {
       const handle = sceneRef.current;
-      if (!handle || handle.isInteracting()) return;
+      if (!handle || lastUniqueFocusedRef.current === en || handle.isInteracting()) return;
       lastUniqueFocusedRef.current = en;
       autoRotateRef.current = false;
       setAutoRotate(false);
@@ -279,6 +294,74 @@ export default function CivGlobeView({
     }, 300);
     return () => window.clearTimeout(timer);
   }, [uniqueHit, sceneReadyNonce]);
+
+  const queueOrFly = useCallback((pose: CameraPose, regionId: string | null, instant = false) => {
+    const handle = sceneRef.current;
+    if (handle) {
+      handle.setAutoRotate(autoRotateRef.current);
+      handle.flyTo(pose, { instant });
+    } else {
+      pendingFlyRef.current = { pose, regionId, instant };
+      pendingZoomDeltaRef.current = 0;
+    }
+  }, []);
+
+  const openCivDetail = useCallback(
+    (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const entry = markReturnHistoryEntry();
+      const restoreState = makeCivBrowseRestoreState({ originId: entry.key, sourceView: 'globe', targetCiv: en });
+      captureCivBrowseReturnSnapshot({
+        id: entry.key,
+        sourceKey: entry.key,
+        sourceIdx: entry.idx,
+        view: 'globe',
+        search: location.search.replace(/^\?/u, ''),
+        civ: en,
+        pose: sceneRef.current?.getPose(),
+      });
+      navigate(browseDetailPath(en, filters, conditions, 'globe'), {
+        state: restoreState,
+      });
+    },
+    [conditions, filters, location.search, navigate],
+  );
+
+  const consumedRestoreKeysRef = useRef(new Set<string>());
+
+  // 详情返回链/浏览器 POP 回程：先抑制唯一命中飞镜，再瞬时恢复同会话正面 pose 或降级到浮卡构图 pose。
+  useEffect(() => {
+    if (!restoreRequest || freshEntryKey || webglFailed || blocked || loading) return;
+    if (consumedRestoreKeysRef.current.has(restoreRequest.key)) return;
+    const targetCiv = restoreRequest.targetCiv;
+    const geo = CIV_GEOGRAPHY.civs[targetCiv];
+    const finishConsume = () => {
+      consumedRestoreKeysRef.current.add(restoreRequest.key);
+      if (restoreRequest.originId) consumeStoredCivBrowseReturnSnapshot(restoreRequest.originId);
+    };
+    if (!geo || !matchedSet.has(targetCiv)) {
+      finishConsume();
+      return;
+    }
+    if (!sceneRef.current) return;
+    lastUniqueFocusedRef.current = targetCiv;
+    finishConsume();
+    const frame = window.requestAnimationFrame(() => {
+      const snapshot = restoreRequest.snapshot ?? (restoreRequest.originId ? findCivBrowseReturnById(readCivBrowseReturnSnapshots(), restoreRequest.originId) : null);
+      autoRotateRef.current = false;
+      setAutoRotate(false);
+      sceneRef.current?.setAutoRotate(false);
+      setHovered(null);
+      setSelected({ en: targetCiv, resetNonce });
+      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 700;
+      const fallbackPose = focusPoseForCard(geo.lat, geo.lng, isMobile);
+      const pose = snapshot?.pose && snapshot.poseCiv === targetCiv && isCivFrontVisibleFromPose(geo.lat, geo.lng, snapshot.pose) ? snapshot.pose : fallbackPose;
+      queueOrFly(pose, null, true);
+      window.setTimeout(() => cardCloseRef.current?.focus({ preventScroll: true }), 80);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [restoreRequest, freshEntryKey, webglFailed, blocked, loading, matchedSet, resetNonce, queueOrFly, sceneReadyNonce]);
 
   const closeCard = useCallback(() => {
     const restoreEn = visibleSelectedEn;
@@ -309,17 +392,6 @@ export default function CivGlobeView({
   useEffect(() => {
     if (visibleSelectedEn) cardCloseRef.current?.focus({ preventScroll: true });
   }, [visibleSelectedEn]);
-
-  const queueOrFly = useCallback((pose: CameraPose, regionId: string | null) => {
-    const handle = sceneRef.current;
-    if (handle) {
-      handle.setAutoRotate(autoRotateRef.current);
-      handle.flyTo(pose);
-    } else {
-      pendingFlyRef.current = { pose, regionId };
-      pendingZoomDeltaRef.current = 0;
-    }
-  }, []);
 
   const selectCivPin = (en: string) => {
     const geo = CIV_GEOGRAPHY.civs[en];
@@ -426,8 +498,25 @@ export default function CivGlobeView({
   const modalBlockingPins = webglFailed || blocked || (!loading && matchedCivs.length === 0);
 
   return (
-    <div
-      ref={stageRef}
+    <>
+      <GlobeStatusSummary
+        regions={GLOBE_REGIONS}
+        activeRegionId={activeRegionId}
+        isNearZoom={isNearZoom}
+        totalCivs={civs.length}
+        matchedCount={matchedCivs.length}
+        uniqueHit={uniqueHit}
+        active={active}
+        loading={loading}
+        blocked={blocked}
+        webglFailed={webglFailed}
+        reducedMotion={reducedMotion}
+        filters={filters}
+        conditions={conditions}
+        onOpenDetail={openCivDetail}
+      />
+      <div
+        ref={stageRef}
       className={`civ-globe-stage${modalBlockingPins ? ' is-dimmed' : ''}`}
       data-testid="civ-globe-stage"
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
@@ -464,11 +553,8 @@ export default function CivGlobeView({
       <GlobeOverlays
         regions={GLOBE_REGIONS}
         activeRegionId={activeRegionId}
-        isNearZoom={isNearZoom}
         totalCivs={civs.length}
         matchedCount={matchedCivs.length}
-        uniqueHit={uniqueHit}
-        active={active}
         loading={loading}
         blocked={blocked}
         webglFailed={webglFailed}
@@ -492,7 +578,9 @@ export default function CivGlobeView({
         }}
         onSwitchToList={onSwitchToList}
         onRetryWebGL={handleRetryWebGL}
+        onOpenDetail={openCivDetail}
       />
-    </div>
+      </div>
+    </>
   );
 }

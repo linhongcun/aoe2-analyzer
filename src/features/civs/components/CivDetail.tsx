@@ -22,6 +22,7 @@ import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { readBrowseReturn } from '../logic/browse';
+import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin, updateStoredCivBrowseReturnSnapshotCiv } from '../logic/browseReturnSnapshot';
 import { CivInlineNotes } from './CivInlineNotes';
 import { CivBackground } from './CivBackground';
 import { CivRegionalBuildings } from './CivRegionalBuildings';
@@ -157,7 +158,11 @@ export default function CivDetail({ techTree }: { techTree: TechTreeComponent })
   const c = civByEn(en);
   // 只差大小写时先 replace 到目录英文名。
   const canonicalPath = civEnCasePath(civs, en);
-  if (canonicalPath) return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} replace />;
+  if (canonicalPath) {
+    const targetCiv = canonicalPath.slice('/civ/'.length);
+    const origin = readLiveCivBrowseOrigin(location.state, targetCiv);
+    return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} state={origin && makeCivBrowseRestoreState({ ...origin, targetCiv })} replace />;
+  }
   if (!c) return <HistoricalEntityDetail target={{ targetType: 'civ', targetId: en }} />;
   return <CivReading c={c} techTree={techTree} />;
 }
@@ -188,6 +193,13 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const suppressFormationRestore = restoreOwner === 'bonus';
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
+  const browseOrigin = readLiveCivBrowseOrigin(location.state, c.en);
+  const originId = browseOrigin?.originId;
+  const sourceView = browseOrigin?.sourceView;
+  const browseState = useMemo(
+    () => originId ? makeCivBrowseRestoreState({ originId, sourceView, targetCiv: c.en }) : undefined,
+    [c.en, originId, sourceView],
+  );
   const tab = params.get('tab');
   const chapterFocusConsumed = useRef<string | null>(null);
   useEffect(() => {
@@ -197,11 +209,11 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       const next = new URLSearchParams(location.search);
       next.delete('tab');
       const anchor = TAB_ANCHOR[tab] ?? '';
-      navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: anchor ? '#' + anchor : '' }, { replace: true });
+      navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: anchor ? '#' + anchor : '' }, { replace: true, state: browseState });
       return;
     }
     if (location.hash === '#history') {
-      navigate({ pathname: location.pathname, search: location.search, hash: '#patches' }, { replace: true });
+      navigate({ pathname: location.pathname, search: location.search, hash: '#patches' }, { replace: true, state: browseState });
       return;
     }
     if (isFormationHash(location.hash)) return;
@@ -268,7 +280,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       cancelAnimationFrame(frame);
       stopSettle();
     };
-  }, [c, location.hash, location.key, location.pathname, location.search, location.state, navigate, navigationType, previous, restoreOwner, tab]);
+  }, [browseState, c, location.hash, location.key, location.pathname, location.search, location.state, navigate, navigationType, previous, restoreOwner, tab]);
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
   const regional = core ? relatedRegionalUnitItems(c, core.units, core.techs, core.fam) : [];
@@ -286,7 +298,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     id,
     label,
     to: { pathname: location.pathname, search: location.search, hash: `#${id}` },
-    state: id === 'formations' ? { focusFormation: true } : location.hash === '#' + id ? undefined : { civChapterFocus: id },
+    state: id === 'formations' ? { ...browseState, focusFormation: true } : location.hash === '#' + id ? browseState : { ...browseState, civChapterFocus: id },
     onClick: (event) => {
       if (
         id === 'formations' ||
@@ -360,7 +372,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 if (rawReturn) preserved.set('returnTo', rawReturn);
               }
               const nextSearch = preserved.toString();
-              navigate({ pathname: `/civ/${nextEn}`, search: nextSearch ? `?${nextSearch}` : '' });
+              if (browseOrigin) updateStoredCivBrowseReturnSnapshotCiv(browseOrigin.originId, nextEn);
+              const nextState = browseOrigin && makeCivBrowseRestoreState({ ...browseOrigin, targetCiv: nextEn });
+              navigate({ pathname: `/civ/${nextEn}`, search: nextSearch ? `?${nextSearch}` : '' }, { state: nextState });
             }}
           />
           <CopyPageLink />
@@ -368,6 +382,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             <Link
               className="civ-list-link"
               to={listReturn.kind === 'filtered' || listReturn.kind === 'globe' || listReturn.kind === 'globe-filtered' ? listReturn.to : '/civs'}
+              state={browseState}
               aria-describedby={listReturn.kind === 'invalid' ? 'civ-list-return-note' : undefined}
             >
               {listReturn.kind === 'globe'
@@ -415,7 +430,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           </h2>
           <p className="note">
             打开单位资料时保留{c.zh}文明。能造什么、缺什么见下方
-            <Link to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }}>科技树</Link>。
+            <Link to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={browseState}>科技树</Link>。
           </p>
           {resources.core.pending && <p role="status">正在加载兵种与科技…</p>}
           {resources.core.error && (

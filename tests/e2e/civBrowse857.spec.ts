@@ -120,8 +120,11 @@ test('#1118 手机连续身份行满足八行密度，搜索及长名称完整',
   }
   await search.fill('不存在的文明');
   await expect(rows).toHaveCount(0);
-  await expect(page.getByText('没有符合条件的文明', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
+  const empty = page.getByTestId('civ-empty');
+  await expect(empty.getByText('没有符合当前条件的文明', { exact: true })).toBeVisible();
+  await empty.getByRole('button', { name: '清空筛选', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(empty).toBeHidden();
   await expect(rows).toHaveCount(civs.length);
   await rows.first().click({ position: { x: 3, y: 32 } });
   await expect(page.locator('#civ-preview .civ-en')).toHaveText('Armenians');
@@ -393,7 +396,12 @@ test('#1118 条件无效与真实空结果分别反馈，移除名称不清其�
   await page.locator('#q').fill('亚美尼亚');
   await expect(page.locator('#cnt')).toHaveText(`0 / ${civs.length}`);
   await expect(page.getByTestId('requirements-blocked')).toHaveCount(0);
-  await expect(page.getByText('没有符合条件的文明', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
+  const empty = page.getByTestId('civ-empty');
+  await expect(empty.getByText('没有符合当前条件的文明', { exact: true })).toBeVisible();
+  await page.locator('.civ-toolbar-actions').getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
+  await expect(page.locator('#q')).toHaveValue('');
+  await expect(page.getByTestId('requirement-chip')).toHaveCount(0);
+  await expect(page.locator('#grid .card')).toHaveCount(civs.length);
+  await expect(page).toHaveURL(/#\/civs$/);
 });
