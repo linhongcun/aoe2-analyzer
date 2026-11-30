@@ -13,7 +13,6 @@ import {
   isPatchMismatch,
   isPlayerSample,
   LOW_SAMPLE,
-  snapshotCutoff,
   snapshotPatchBuild,
   sortLadder,
   TIER_LABEL,
@@ -22,21 +21,17 @@ import {
   trendFootnote,
   viewBracket,
   visibleSourceLabel,
-  type BracketKey,
   type SortDir,
   type SortKey,
 } from '../../domain/ladder';
-import type { SliceFacts } from '../../domain/ladderQuery';
+import type { ArchiveElo } from '../../domain/ladderQuery';
 import { NumWrappedText } from '../../shared/ui/widgets';
 import { LadderMeta, LadderTiers } from './LadderBands';
-import { LadderFreshness } from './LadderFreshness';
-import { LadderSourceFacts } from './LadderSourceFacts';
 import { LadderSpark } from './LadderSpark';
 import { LadderStatMethods } from './LadderStatMethods';
 import type { LadderViewId } from './LadderViewSwitch';
 import { CivIcon } from '../../shared/ui/art';
 import { Icon, type IconName } from '../../shared/ui/Icon';
-import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import './ladder.css';
 
@@ -81,25 +76,21 @@ function SortMark({ active, dir }: { active: boolean; dir: SortDir }) {
 export function LadderArabia({
   view,
   elo,
-  facts,
   onSelect,
   hideLow,
   children,
 }: {
   view: LadderViewId;
-  elo: BracketKey;
-  facts: SliceFacts;
-  onSelect: (key: string) => void;
+  elo: ArchiveElo;
+  onSelect: (key: ArchiveElo) => void;
   hideLow: boolean;
   children?: ReactNode;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'win', dir: firstSortDir('win') });
   const [open, setOpen] = useState<string | null>(null);
-  const share = useShareLink({ stateKey: elo });
   const wide = useWideTable();
   const mismatch = isPatchMismatch(snapshot.patchNote, SITE_BUILD);
   const patchBuild = snapshotPatchBuild(snapshot.patchNote);
-  const cutoff = snapshotCutoff(snapshot);
   const playerSample = isPlayerSample(snapshot.sample?.unit);
   const sampleUnit = playerSample ? '人次' : '局';
   const gamesLabel = playerSample ? '出场' : '样本局数';
@@ -129,15 +120,6 @@ export function LadderArabia({
 
   const expandedEn = open && bracket.civs.some((civ) => civ.en === open) ? open : null;
 
-  const select = (key: string) => {
-    onSelect(key);
-    queueMicrotask(() => {
-      const node = document.querySelector<HTMLButtonElement>(`[data-testid="ladder-bracket"][data-elo="${CSS.escape(key)}"]`);
-      node?.focus();
-      node?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-    });
-  };
-
   if (!snapshot.fetchedAt) {
     return (
       <>
@@ -162,52 +144,48 @@ export function LadderArabia({
 
   return (
     <>
-      {/* 玩家界面写来源名、统计截止、相对新鲜度和样本量。Wayback 路径不渲染。来源名若是 aoe2scout 则不印出。 */}
       <div
         className="ladder-source"
         data-testid="ladder-source"
         data-cutoff={mismatch ? 'mismatch' : 'aligned'}
         data-fetched-at={snapshot.fetchedAt}
-        data-slice-mode={facts.mode}
-        data-slice-elo={facts.eloKey}
-        data-slice-map={facts.mapKey}
+        data-slice-mode="arabia1v1"
+        data-slice-elo={elo}
+        data-slice-map="arabia"
       >
         <Icon name="database" />
         <div className="ladder-copy">
-          <LadderSourceFacts facts={facts} />
+          <h2>历史资料 · Age of Notes</h2>
+          <p>
+            阿拉伯 <span className="nw">1v1</span> · <span className="nw">{elo === 'all' ? '全 Elo' : `Elo ${elo}`}</span> · 胜率排除镜像
+          </p>
           <p className="ladder-cutoff" data-testid="ladder-cutoff">
-            {mismatch && patchBuild ? (
+            {mismatch && (
               <>
-                <span className="ladder-cutoff-flag">非当前平衡</span>
-                {' · '}
-                <span className="nw">
-                  统计截止 <span className="num">{cutoff}</span>
-                </span>
-                {' · '}
-                <span className="nw">
-                  补丁 <span className="num">{patchBuild}</span> 与本站 DE <span className="num">{SITE_BUILD}</span> 不同
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="nw">
-                  统计截止 <span className="num">{cutoff}</span>
-                </span>
-                {patchBuild && (
-                  <>
-                    {' · '}
-                    <span className="nw">
-                      补丁 <span className="num">{patchBuild}</span>
-                    </span>
-                  </>
-                )}
-                {' · '}
-                <span className="ladder-fixed">静态快照</span>
+                <span className="ladder-cutoff-flag">非当前平衡</span> ·{' '}
               </>
             )}
+            <span className="nw">
+              补丁 <span className="num">{patchBuild}</span>
+            </span>
+            {' · '}
+            <span className="nw">
+              起日 <time className="num">{snapshot.period?.from}</time>
+            </span>
+            {' · '}
+            <span className="nw">
+              窗口止日 <time className="num">{snapshot.period?.to}</time>（推定）
+            </span>
           </p>
           <div className="ladder-source-meta-row">
-            <LadderFreshness fetchedAt={snapshot.fetchedAt} games={bracket.empty ? undefined : rawBracket?.games} scope="本分段样本" unit={sampleUnit} />
+            <p className="nw">
+              历史获取 <time className="num">{snapshot.fetchedAt}</time>
+            </p>
+            {rawBracket && (
+              <p className="nw" data-testid="ladder-sample">
+                <span className="num">{formatGames(rawBracket.games)}</span> 玩家出场人次
+              </p>
+            )}
             <p className="ladder-source-meta">
               <a href={snapshot.sourceUrl} target="_blank" rel="noopener noreferrer">
                 {visibleSourceLabel(snapshot.source)}
@@ -231,7 +209,7 @@ export function LadderArabia({
               <Icon name="inbox" />
               <p className="ladder-empty-title">这个分段暂无数据</p>
               <p>当前快照里没有「{bracket.label}」分段的阿拉伯 1v1 统计。不推算，不补数。</p>
-              <button type="button" onClick={() => select('all')}>
+              <button type="button" onClick={() => onSelect('all')}>
                 <Icon name="rotate-ccw" />
                 看「全部」分段
               </button>
@@ -425,25 +403,13 @@ export function LadderArabia({
               ))}
             </ul>
           </section>
-          <section className="ladder-card" data-testid="ladder-share">
-            <h2>分享</h2>
-            <button type="button" onClick={() => void share.copy(window.location.href)}>
-              <Icon name={share.copied ? 'check' : 'link'} />
-              复制当前链接
-            </button>
-            <p {...share.statusProps}>{share.status}</p>
-            {share.manualLink && <input readOnly value={share.manualLink} aria-label="分享链接" onFocus={(event) => event.currentTarget.select()} />}
-          </section>
         </aside>
       </div>
       <p className="ladder-footer" data-testid="ladder-footer">
         <Icon name="info" />
         <span className="ladder-copy">
-          数据来源：{visibleSourceLabel(snapshot.source)}（阿拉伯 · RM <span className="nw">1v1</span>）·{' '}
-          <span className="nw">
-            统计更新 <span className="num">{cutoff}</span>
-          </span>
-          。本站保存静态快照，不实时抓取、不自建统计；胜率不是平衡建议。新手友好度为本站编辑口径，不是官方推荐。
+          Age of Notes
+          历史资料不参与滚动统计。窗口止日按来源的资料修改日期推定，并非已证实的对局截止日。胜率不是平衡建议。新手友好度为本站编辑口径，不是官方推荐。
         </span>
       </p>
     </>

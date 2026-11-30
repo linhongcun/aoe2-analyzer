@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 type CopyFixture = { reject: boolean; copied: string[]; rejectPending?: (reason: Error) => void };
 type CopyWindow = Window & { copy633: CopyFixture };
+const PIN = '67dc06c088e5b541a0b8e01732e16bfd6c59ba118c28420595b68d048e627fcb';
 
 for (const width of [360, 375, 390, 1280]) {
   test(`#633 @${width} 剪贴板不可用时可选中完整链接，状态变化清理，恢复复制`, async ({ page }, testInfo) => {
@@ -27,15 +28,16 @@ for (const width of [360, 375, 390, 1280]) {
       });
     }, width === 360);
     await page.goto('./#/ladder');
+    await expect(page.getByTestId('stats-feedback')).toHaveAttribute('data-status', 'ready');
     const share = page.getByTestId('ladder-share');
-    const copy = share.getByRole('button', { name: '复制当前链接', exact: true });
+    const copy = share.getByRole('button', { name: '复制分享链接', exact: true });
     await copy.click();
     await expect(share.getByRole('status')).toHaveText('自动复制失败，请手动复制下方完整链接。');
     const input = share.getByRole('textbox', { name: '分享链接', exact: true });
     await expect(input).toBeVisible();
     await expect(input).toHaveAttribute('readonly', '');
     const href = await input.inputValue();
-    expect(new URL(href).hash).toBe('#/ladder');
+    expect(new URL(href).hash).toBe(`#/ladder?v=${PIN}`);
     await input.focus();
     expect(await input.evaluate((node: HTMLInputElement) => [node.selectionStart, node.selectionEnd])).toEqual([0, href.length]);
     const box = await input.boundingBox();
@@ -45,7 +47,7 @@ for (const width of [360, 375, 390, 1280]) {
     await page.screenshot({ path: shot, fullPage: true });
     const fresh = await page.context().newPage();
     await fresh.goto(href);
-    await expect(fresh.getByTestId('ladder-source')).toHaveAttribute('data-slice-mode', '4v4');
+    await expect(fresh.getByTestId('stats-feedback')).toHaveAttribute('data-status', 'ready');
     await expect(fresh.getByTestId('ladder-view-table')).toHaveAttribute('aria-checked', 'true');
     await fresh.close();
     const hide = page.getByTestId('ladder-hide-low');
@@ -94,8 +96,9 @@ test('#633 排序改变后不恢复延迟拒绝的旧复制提示', async ({ pag
     });
   });
   await page.goto('./#/ladder');
+  await expect(page.getByTestId('stats-feedback')).toHaveAttribute('data-status', 'ready');
   const share = page.getByTestId('ladder-share');
-  await share.getByRole('button', { name: '复制当前链接', exact: true }).click();
+  await share.getByRole('button', { name: '复制分享链接', exact: true }).click();
   await expect.poll(() => page.evaluate(() => typeof (window as CopyWindow).copy633.rejectPending)).toBe('function');
   await page.getByTestId('ladder-sort-name').click();
   await page.evaluate(() => (window as CopyWindow).copy633.rejectPending!(new Error('delayed denial')));

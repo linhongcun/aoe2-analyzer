@@ -4,9 +4,12 @@ import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { getMapCivMechanicsCount, getMapTacticsCount, hasMapCivContent, hasMapTactics } from '../../data/mapTacticsIndex';
+import { MAP_STATS_KEYS } from '../../domain/ladderQuery';
+import { DEFAULT_MAP_TACTICS_FILTERS, encodeMapTacticsQuery } from '../../domain/mapTactics';
 import { CivIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs } from '../../shared/ui/layout';
+import { MapLadderRecommendations } from './components/MapLadderRecommendations';
 import { MapTacticsLoader } from './components/MapTacticsLoader';
 import { mapGuides } from './guides';
 import { mapMatchesQuery, selectMap } from './mapSelection';
@@ -16,6 +19,8 @@ import { MapPositions } from './MapPositions';
 import SuddenDessaster3 from './SuddenDessaster3';
 import SuddenDessasterMechanics from './SuddenDessasterMechanics';
 import SuddenDessasterWatch from './SuddenDessasterWatch';
+import { mapHref, useMapEntryWriter, type WriteMapTactics } from './useMapEntryWriter';
+import { useMapStatsNavigation } from './useMapStatsNavigation';
 import './maps.css';
 import './components/map-guide-label.css';
 
@@ -33,8 +38,15 @@ const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
 const STICKY_TOP_OFFSET = 80;
 const TACTICS_ANCHOR_ID = 'map-tactics';
 
+function clearStatsOrigin(state: unknown) {
+  if (!state || typeof state !== 'object') return state;
+  const next = { ...state } as Record<string, unknown>;
+  delete next.mapStatsOrigin;
+  return next;
+}
+
 export default function Maps() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
   const raw = params.get('map');
@@ -57,9 +69,7 @@ export default function Maps() {
   const tacticsCount = selected ? getMapTacticsCount(selected.id) : 0;
   const mechanicsCount = selected ? getMapCivMechanicsCount(selected.id) : 0;
   const hasCivContent = selected ? hasMapCivContent(selected.id) : false;
-  const topicPresentation = selected
-    ? getMapTacticsPresentation({ mapId: selected.id, mapNameZh: selected.name, hasTactics, mechanicsCount })
-    : null;
+  const topicPresentation = selected ? getMapTacticsPresentation({ mapId: selected.id, mapNameZh: selected.name, hasTactics, mechanicsCount }) : null;
   const surface = resolveMapSurface({ raw, state: location.state, hasDetailTarget: Boolean(selected || missing) });
   const showDetail = surface === 'detail';
   // Issue 1571 / 1633：仅因隐式 arena 战术筛选补写 map=arena 导致 showDetail 翻转时，不把整页/详情弹回顶部
@@ -68,6 +78,28 @@ export default function Maps() {
   const handleBeforeSyncMapParam = useCallback(() => {
     skipScrollResetRef.current = true;
   }, []);
+  const writer = useMapEntryWriter(location, selected?.id, showDetail);
+  const writeTactics: WriteMapTactics = useCallback(
+    (mapId, update) => {
+      writer.submit({
+        mapId,
+        detail: true,
+        apply({ location: current }) {
+          const base = new URLSearchParams(current.search);
+          if (base.has('map') && base.get('map') !== mapId) return;
+          const next = update(base);
+          if (base.toString() === next.toString()) return;
+          return {
+            href: mapHref(next),
+            replace: true,
+            state: migrateMapListHold(current.state, base, next),
+            before: handleBeforeSyncMapParam,
+          };
+        },
+      });
+    },
+    [writer, handleBeforeSyncMapParam],
+  );
 
   useEffect(() => {
     const pane = listRef.current;
@@ -122,20 +154,67 @@ export default function Maps() {
   }, [navigationType, showDetail, selected?.id]);
 
   const chooseMap = (id: string) => {
-    focusDetail.current = true;
-    setParams({ map: id }, { state: withoutMapListHold(location.state) });
+    writer.submit({
+      mapId: selected?.id,
+      seal: true,
+      apply({ location: current, mapId }) {
+        const sameMap = mapId === id;
+        const next = sameMap ? new URLSearchParams(current.search) : new URLSearchParams();
+        next.set('map', id);
+        const state = withoutMapListHold(sameMap ? current.state : clearStatsOrigin(current.state));
+        return {
+          href: mapHref(next),
+          state,
+          replace: false,
+          before: () => {
+            focusDetail.current = true;
+          },
+        };
+      },
+    });
   };
   const retarget = (nextQuery: string, nextGroup: string) => {
     const nextFiltered = catalog.maps.filter((map) => (nextGroup === 'all' || map.group === nextGroup) && mapMatchesQuery(map, nextQuery));
-    const next = selectMap({ raw, filteredIds: nextFiltered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
-    if (next.implicitId !== implicitId) setImplicitId(next.implicitId);
-    if (next.kind === 'map' && next.replaceParam) {
-      const nextParams = new URLSearchParams({ map: next.id });
-      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
-    }
-    setQuery(nextQuery);
-    setGroup(nextGroup);
+    const filteredIds = nextFiltered.map((map) => map.id);
+    writer.submit({
+      mapId: selected?.id,
+      seal: Boolean(selected && !filteredIds.includes(selected.id)),
+      apply({ location: current, mapId }) {
+        const base = new URLSearchParams(current.search);
+        const next = selectMap({ raw: base.get('map'), filteredIds, knownIds: KNOWN_IDS, implicitId: mapId ?? implicitId });
+        setImplicitId(next.implicitId);
+        setQuery(nextQuery);
+        setGroup(nextGroup);
+        if (next.kind === 'map' && next.replaceParam) {
+          const nextParams = new URLSearchParams({ map: next.id });
+          return { href: mapHref(nextParams), replace: true, state: migrateMapListHold(clearStatsOrigin(current.state), base, nextParams) };
+        }
+        if (next.kind === 'map' && mapId && next.id !== mapId) {
+          const nextParams = encodeMapTacticsQuery(base, DEFAULT_MAP_TACTICS_FILTERS);
+          for (const key of MAP_STATS_KEYS) nextParams.delete(key);
+          if (nextParams.toString() !== base.toString()) return { href: mapHref(nextParams), replace: true, state: clearStatsOrigin(current.state) };
+        }
+      },
+    });
   };
+  const showDirectory = () => {
+    writer.submit({
+      id: 'directory',
+      mapId: selected?.id,
+      seal: true,
+      apply({ location: current, entry }) {
+        return {
+          href: entry.href,
+          replace: true,
+          state: withMapListHold(current.state, tokenForRaw(new URLSearchParams(current.search).get('map'))),
+          before: () => {
+            focusList.current = true;
+          },
+        };
+      },
+    });
+  };
+  const { changeStats, openStats } = useMapStatsNavigation(writer, selected?.id, detailPaneRef, handleBeforeSyncMapParam);
   const clearFilters = () => retarget('', 'all');
   const jumpToTactics = () => {
     const target = document.getElementById(TACTICS_ANCHOR_ID);
@@ -234,14 +313,7 @@ export default function Maps() {
         </div>
         {(selected || missing) && (
           <div className="map-detail-pane" ref={detailPaneRef}>
-            <button
-              type="button"
-              className="map-back"
-              onClick={() => {
-                focusList.current = true;
-                setParams(new URLSearchParams(params), { replace: true, state: withMapListHold(location.state, tokenForRaw(raw)) });
-              }}
-            >
+            <button type="button" className="map-back" onClick={showDirectory}>
               <Icon name="arrow-left" />
               返回目录
             </button>
@@ -327,6 +399,7 @@ export default function Maps() {
                         </p>
                       </section>
                     )}
+                    {selected.id === 'arabia' && <MapLadderRecommendations params={params} onChange={changeStats} onOpen={openStats} />}
                     <h4>{hasTactics ? '入门示例文明' : '推荐文明'}</h4>
                     <ul className="map-civs">
                       {guide.civs.map(([id, why]) => (
@@ -339,12 +412,10 @@ export default function Maps() {
                         </li>
                       ))}
                     </ul>
-                    {hasCivContent && (
-                      <p className="map-tactics-intro-guide">{topicPresentation?.intro}</p>
-                    )}
+                    {hasCivContent && <p className="map-tactics-intro-guide">{topicPresentation?.intro}</p>}
                   </>
                 )}
-                {hasCivContent && <MapTacticsLoader mapId={selected.id} mapNameZh={selected.name} onBeforeSyncMapParam={handleBeforeSyncMapParam} />}
+                {hasCivContent && <MapTacticsLoader mapId={selected.id} mapNameZh={selected.name} writeTactics={writeTactics} beforeTool={writer.beforeTool} />}
                 <MapPositions mapId={selected.id} />
                 <details>
                   <summary>来源与核对日期</summary>

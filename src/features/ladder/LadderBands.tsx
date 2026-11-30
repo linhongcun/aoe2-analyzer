@@ -21,7 +21,7 @@ const QUADS = [
   { id: '弱且常见', hint: '胜率低于 50%，出场率不低于中位' },
 ] as const;
 
-export function LadderTiers({ civs }: { civs: readonly BandCiv[] }) {
+export function LadderTiers({ civs, percent = formatPercent }: { civs: readonly BandCiv[]; percent?: typeof formatPercent }) {
   return (
     <div data-testid="ladder-tiers">
       {BANDS.map((band) => {
@@ -38,7 +38,7 @@ export function LadderTiers({ civs }: { civs: readonly BandCiv[] }) {
                   <Link key={civ.en} to={`/civ/${civ.en}`} className="ladder-tier-pill">
                     {civ.linked && <CivIcon c={{ en: civ.en }} />}
                     <span>{civ.zh}</span>
-                    <span className="num nw">{formatPercent(civ.winRate)}</span>
+                    <span className="num nw">{percent(civ.winRate)}</span>
                   </Link>
                 ))}
               </span>
@@ -51,7 +51,15 @@ export function LadderTiers({ civs }: { civs: readonly BandCiv[] }) {
   );
 }
 
-export function LadderMeta({ civs: rows, sampleUnit }: { civs: readonly BandCiv[]; sampleUnit: '人次' | '局' }) {
+export function LadderMeta({
+  civs: rows,
+  sampleUnit,
+  percent = formatPercent,
+}: {
+  civs: readonly BandCiv[];
+  sampleUnit: '人次' | '局';
+  percent?: typeof formatPercent;
+}) {
   const [selectedEn, setSelectedEn] = useState<string | null>(null);
   const detailId = useId();
   const selected = rows.find((civ) => civ.en === selectedEn);
@@ -105,17 +113,17 @@ export function LadderMeta({ civs: rows, sampleUnit }: { civs: readonly BandCiv[
         <span className="ladder-meta-axis-title ladder-meta-axis-x">出场率</span>
         <div className="ladder-plot-inner">
           <span className="ladder-meta-y-tick num nw" data-testid="ladder-meta-y-max" style={{ bottom: '100%' }}>
-            {formatPercent(yMax)}
+            {percent(yMax)}
           </span>
           <span className="ladder-meta-y-tick num nw" style={{ bottom: `${((50 - yMin) / ySpan) * 100}%` }}>
             50%
           </span>
           <span className="ladder-meta-y-tick num nw" data-testid="ladder-meta-y-min" style={{ bottom: 0 }}>
-            {formatPercent(yMin)}
+            {percent(yMin)}
           </span>
           <span className="ladder-meta-x-tick num nw">0%</span>
           <span className="ladder-meta-x-tick ladder-meta-x-end num nw" data-testid="ladder-meta-x-max">
-            {formatPercent(xMax)}
+            {percent(xMax)}
           </span>
           <span
             className="ladder-meta-line ladder-meta-win"
@@ -142,7 +150,7 @@ export function LadderMeta({ civs: rows, sampleUnit }: { civs: readonly BandCiv[
                   className="ladder-meta-bubble"
                   data-testid={`ladder-meta-bubble-${civ.en}`}
                   data-quadrant={metaQuadrant(civ.winRate, civ.playRate, median)}
-                  aria-label={`${civ.zh} (${civ.en})，胜率 ${formatPercent(civ.winRate)}，出场率 ${formatPercent(civ.playRate)}，${sampleLabel} ${formatGames(civ.games)} ${sampleUnit}`}
+                  aria-label={`${civ.zh} (${civ.en})，胜率 ${percent(civ.winRate)}，出场率 ${percent(civ.playRate)}，${sampleLabel} ${formatGames(civ.games)} ${sampleUnit}`}
                   aria-pressed={active}
                   aria-describedby={active ? detailId : undefined}
                   onMouseEnter={() => setSelectedEn(civ.en)}
@@ -158,7 +166,7 @@ export function LadderMeta({ civs: rows, sampleUnit }: { civs: readonly BandCiv[
       </div>
       <p className="ladder-slice" data-testid="ladder-meta-reference">
         气泡大小是{sampleLabel}。虚线是 <span className="num nw">50%</span> 胜率，和当前出场率中位数{' '}
-        <span className="num nw">{median != null ? formatPercent(median) : '暂无'}</span>。
+        <span className="num nw">{median != null ? percent(median) : '暂无'}</span>。
       </p>
       <div id={detailId} className="ladder-meta-detail" data-testid="ladder-meta-detail" role="status" aria-live="polite" aria-atomic="true">
         {selected ? (
@@ -168,13 +176,13 @@ export function LadderMeta({ civs: rows, sampleUnit }: { civs: readonly BandCiv[
               <div>
                 <dt>胜率</dt>
                 <dd className="num nw" data-testid="ladder-meta-win-value">
-                  {formatPercent(selected.winRate)}
+                  {percent(selected.winRate)}
                 </dd>
               </div>
               <div>
                 <dt>出场率</dt>
                 <dd className="num nw" data-testid="ladder-meta-pick-value">
-                  {formatPercent(selected.playRate)}
+                  {percent(selected.playRate)}
                 </dd>
               </div>
               <div>

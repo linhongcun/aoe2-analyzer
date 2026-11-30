@@ -34,10 +34,10 @@ for (const slice of slices) {
   });
 }
 
-function checkPercent(text: string | undefined, expected: number) {
+function checkPercent(text: string | undefined, expected: number, decimals: number) {
   const value = text?.trim() ?? '';
-  expect(value).toMatch(/^\d+\.\d{2}%$/);
-  expect(Math.abs(Number(value.slice(0, -1)) - expected)).toBeLessThanOrEqual(0.005 + 1e-9);
+  expect(value).toMatch(new RegExp(`^\\d+\\.\\d{${decimals}}%$`));
+  expect(Math.abs(Number(value.slice(0, -1)) - expected)).toBeLessThanOrEqual(0.5 / 10 ** decimals + 1e-9);
 }
 
 test('#572 表内数字保持原字段精度，出场率与出场数分别按数字排序', async ({ page }) => {
@@ -54,22 +54,23 @@ test('#572 表内数字保持原字段精度，出场率与出场数分别按数
     const source = slice.data.brackets[0]!.civs;
     expect(values.length).toBe(source.length);
     expect(slice.data.sample?.unit).toBe('player');
-    await expect(page.getByTestId('ladder-source')).toContainText('人次');
+    await expect(page.getByTestId('ladder-sample')).toContainText('玩家出场人次');
     const winIndex = headings.indexOf('胜率');
     const pickIndex = headings.indexOf('出场率');
-    const sampleIndex = headings.indexOf('出场');
+    const sampleIndex = headings.indexOf(slice.key === 'team' ? '出场人次' : '出场');
     const intervalIndex = headings.indexOf('95%区间');
     expect(Math.min(winIndex, pickIndex, sampleIndex)).toBeGreaterThanOrEqual(0);
     for (const row of values) {
       const raw = source.find((stat) => stat.en === row.en)!;
-      checkPercent(row.cells[winIndex], raw.winRate);
-      checkPercent(row.cells[pickIndex], raw.playRate);
+      const decimals = slice.interval ? 1 : 2;
+      checkPercent(row.cells[winIndex], raw.winRate, decimals);
+      checkPercent(row.cells[pickIndex], raw.playRate, decimals);
       expect(Number(row.cells[sampleIndex]?.replace(/[^\d]/g, ''))).toBe(raw.games);
       if (slice.interval) {
         expect(intervalIndex).toBeGreaterThanOrEqual(0);
         const [low, high] = (row.cells[intervalIndex] ?? '').split('–');
-        checkPercent(low, raw.ci95Low!);
-        checkPercent(high, raw.ci95High!);
+        checkPercent(low, raw.ci95Low!, decimals);
+        checkPercent(high, raw.ci95High!, decimals);
       } else expect(intervalIndex).toBe(-1);
     }
     for (const [key, field] of [
@@ -93,7 +94,7 @@ test('#572 隐藏低样本与缺档空态保持，不借用另一档的统计', 
   for (const slice of slices) {
     await openTable(page, slice.url);
     const source: readonly LadderCivStat[] = slice.data.brackets[0]!.civs;
-    const floor = slice.data.lowSampleGames ?? 300;
+    const floor = slice.key === 'team' ? 50 : 300;
     const rows = page.getByTestId('ladder-table').locator('tbody tr[data-testid^="ladder-row-"]');
     await expect(rows).toHaveCount(source.filter((row) => row.games >= floor).length);
     await page.getByTestId('ladder-hide-low').uncheck();
@@ -103,7 +104,8 @@ test('#572 隐藏低样本与缺档空态保持，不借用另一档的统计', 
   }
   for (const url of ['./#/ladder?mode=4v4&elo=1900%2B', './#/ladder?mode=arabia1v1&elo=1200-1400']) {
     await page.goto(url);
-    await expect(page.getByTestId('ladder-empty')).toContainText('没有这一模式和 Elo 的快照');
+    if (url.includes('4v4')) await expect(page.getByTestId('stats-feedback')).toHaveAttribute('data-status', 'unsupported');
+    else await expect(page.getByTestId('ladder-empty')).toContainText('这个分段暂无数据');
     await expect(page.getByTestId('ladder-table')).toHaveCount(0);
     await expect(page.getByRole('note', { name: '统计口径', exact: true })).toHaveCount(0);
   }

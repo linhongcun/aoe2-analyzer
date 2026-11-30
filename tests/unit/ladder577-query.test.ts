@@ -12,7 +12,8 @@ import {
   winBand,
   type LadderSnapshot,
 } from '../../src/domain/ladder';
-import { canonicalLadderSearch, resolveLadderLocation } from '../../src/domain/ladderQuery';
+import { decodeStatsLocation, encodeStatsSearch } from '../../src/domain/ladderQuery';
+import { ALL_MAPS } from '../../src/domain/ladderStats';
 
 const arabia = JSON.parse(readFileSync('data/game/ladder-arabia-p185872.json', 'utf8')) as LadderSnapshot;
 const team = JSON.parse(readFileSync('data/game/ladder-4v4-rm-e1200-1400-90d.json', 'utf8')) as LadderSnapshot;
@@ -33,11 +34,9 @@ describe('天梯默认切片地址与平衡口径 #577', () => {
     expect(arabia.period?.to).toBe('2026-11-01');
   });
 
-  it('4v4 样本是人次，来源名不印到界面', () => {
+  it('两份口径都以玩家出场人次计数；归档保留来源名', () => {
     expect(isPlayerSample(team.sample?.unit)).toBe(true);
     expect(isPlayerSample(arabia.sample?.unit)).toBe(true);
-    expect(visibleSourceLabel(team.source)).toBe('来源');
-    expect(visibleSourceLabel(team.source).toLowerCase()).not.toContain('aoe2scout');
     expect(visibleSourceLabel(arabia.source)).toBe('Age of Notes');
     expect(visibleSourceLabel(arabia.source).toLowerCase()).not.toContain('aoe2scout');
   });
@@ -64,18 +63,12 @@ describe('天梯默认切片地址与平衡口径 #577', () => {
     expect(formatWinDelta(50)).toEqual({ text: '0.00', tone: 'muted' });
   });
 
-  it('无参数是 4v4 表；只带 elo 进入阿拉伯；分层参数先留着', () => {
-    expect(resolveLadderLocation('', arabia)).toMatchObject({ mode: '4v4', elo: 'all', pendingView: null, toast: null });
-    expect(canonicalLadderSearch(resolveLadderLocation('', arabia))).toBe('');
-    expect(resolveLadderLocation('?elo=all', arabia)).toMatchObject({ mode: 'arabia1v1', elo: 'all', toast: null });
-    expect(canonicalLadderSearch(resolveLadderLocation('?elo=all', arabia))).toBe('?mode=arabia1v1');
-    expect(resolveLadderLocation('?elo=lt850', arabia)).toMatchObject({ mode: 'arabia1v1', elo: 'lt850', missing: true, toast: null });
-    expect(resolveLadderLocation('?mode=arabia1v1', arabia).mode).toBe('arabia1v1');
-    expect(resolveLadderLocation('?view=tiers', arabia)).toMatchObject({ mode: '4v4', pendingView: 'tiers', toast: null });
-    expect(canonicalLadderSearch(resolveLadderLocation('?view=tiers', arabia))).toBe('?view=tiers');
-    expect(resolveLadderLocation('?view=meta', arabia).pendingView).toBe('meta');
-    expect(resolveLadderLocation('?view=nope', arabia).toast).toContain('未识别的视图');
-    expect(resolveLadderLocation('?mode=2v2', arabia).toast).toContain('未识别的模式');
-    expect(canonicalLadderSearch(resolveLadderLocation('?mode=2v2', arabia))).toBe('');
+  it('裸和仅视图深链保留默认全图，旧仅 Elo 独立归档', () => {
+    expect(decodeStatsLocation('')).toMatchObject({ kind: 'rolling', requestedKey: ALL_MAPS, view: 'table' });
+    expect(decodeStatsLocation('?view=meta')).toMatchObject({ kind: 'rolling', requestedKey: ALL_MAPS, view: 'meta' });
+    const selected = decodeStatsLocation('?elo=lt850&view=tiers');
+    expect(selected).toMatchObject({ kind: 'archive', archive: '185872', elo: 'lt850', view: 'tiers' });
+    if (selected.kind !== 'archive') throw new Error('Expected archive');
+    expect(encodeStatsSearch(selected, selected.view)).toBe('?mode=arabia1v1&archive=185872&elo=lt850&view=tiers');
   });
 });

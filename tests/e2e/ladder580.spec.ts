@@ -101,7 +101,7 @@ async function openLadder(page: Page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/ladder?mode=arabia1v1');
   await expect(page.getByTestId('ladder-page')).toBeVisible();
-  await expect(page.getByTestId('ladder-mode-arabia1v1')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('heading', { name: '历史资料 · Age of Notes' })).toBeVisible();
   await expect(page.getByTestId('ladder-table')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: /天梯分段/ }).getByRole('radio', { name: '全部' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('ladder-empty')).toHaveCount(0);
@@ -237,7 +237,7 @@ test('#580 胜率列仍是静态快照百分数，不随友好度改写', async 
   const cells = await tierCells(page);
   expect(cells).toHaveLength(all.civs.length);
   await expect(page.getByTestId('ladder-table').getByRole('columnheader', { name: /胜率/ })).toBeVisible();
-  await expect(page.getByTestId('ladder-footer')).toContainText('不实时抓取');
+  await expect(page.getByTestId('ladder-footer')).toContainText('历史资料不参与滚动统计');
   const winIndex = await columnIndex(page, /胜率/);
   expect(winIndex).toBeGreaterThanOrEqual(0);
   for (const cell of cells) {

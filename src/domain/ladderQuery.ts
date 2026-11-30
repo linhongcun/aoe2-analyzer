@@ -1,192 +1,109 @@
-import { DISPLAY_BRACKETS, resolveElo, viewBracket, type LadderSnapshot } from './ladder';
+import { DISPLAY_BRACKETS, type BracketKey } from './ladder';
+import { ALL_MAPS, ARABIA_TEAM, SLICES, isStatsPin, matchSlice, type StatsQuery } from './ladderStats';
 
-export type LadderModeId = '4v4' | 'arabia1v1';
-export type LadderPendingView = 'tiers' | 'meta';
+export type StatsView = 'table' | 'tiers' | 'meta';
+export const ARABIA_ARCHIVE = '185872';
+const CONDITION_KEYS = ['mode', 'map', 'elo', 'period', 'archive'] as const;
+const LADDER_KEYS = [...CONDITION_KEYS, 'view', 'v'] as const;
+export const MAP_STATS_KEYS = ['statsMode', 'statsElo', 'statsPeriod', 'statsV'] as const;
+type Unsupported = { kind: 'unsupported'; message: string };
+export type RollingLocation = { kind: 'rolling' } & StatsQuery;
+export type ArchiveElo = BracketKey | '1200-1400';
+export type ArchiveLocation = { kind: 'archive'; archive: string; elo: ArchiveElo; requestedVersion: string | null };
+export type LadderIdentity = RollingLocation | ArchiveLocation;
+export type StatsLocation = (LadderIdentity | Unsupported) & { view: StatsView; viewNotice?: string };
 
-export interface LadderLocation {
-  mode: LadderModeId;
-  elo: string;
-  pendingView: LadderPendingView | null;
-  toast: string | null;
-  /** 这个模式和 Elo 没有文明数据。地址留着，页面不改展示另一档的胜率。 */
-  missing: boolean;
+function repeated(params: URLSearchParams, keys: readonly string[]) {
+  return keys.find((key) => params.getAll(key).length > 1);
 }
 
-/** 默认 4v4 切片不写 mode / elo / period / map。表视图不写 view。无数据组合保留 mode 和 elo。 */
-export function canonicalLadderSearch(state: Pick<LadderLocation, 'mode' | 'elo' | 'pendingView'> & { missing?: boolean }): string {
-  const params = new URLSearchParams();
-  if (state.missing) {
-    params.set('mode', state.mode);
-    if (state.elo) params.set('elo', state.elo);
-  } else {
-    if (state.mode === 'arabia1v1') params.set('mode', 'arabia1v1');
-    if (state.mode === 'arabia1v1' && state.elo !== 'all') params.set('elo', state.elo);
-    if (state.mode === '4v4' && state.elo !== 'all') {
-      params.set('mode', '4v4');
-      params.set('elo', state.elo);
-    }
+function unsupported(key: string): Unsupported {
+  return { kind: 'unsupported', message: `无法识别参数「${key}」对应的统计条件，请重新选择。` };
+}
+
+function isLegalEloKey(key: string): key is ArchiveElo {
+  return key === '1200-1400' || DISPLAY_BRACKETS.some((band) => band.key === key);
+}
+
+function decodeLadderIdentity(params: URLSearchParams): LadderIdentity | Unsupported {
+  const duplicate = repeated(params, LADDER_KEYS);
+  if (duplicate) return unsupported(duplicate);
+  const requestedVersion = params.get('v');
+  if (requestedVersion !== null && !isStatsPin(requestedVersion)) return unsupported('v');
+  const mode = params.get('mode');
+  const map = params.get('map');
+  const period = params.get('period');
+  const archive = params.get('archive');
+  const rawElo = params.get('elo');
+  const onlyLegacyElo = params.has('elo') && (mode === null || mode === '') && map === null && period === null;
+  if (archive !== null || mode === 'arabia1v1' || onlyLegacyElo) {
+    if (mode !== null && mode !== '' && mode !== 'arabia1v1') return unsupported('mode / archive');
+    if (map !== null && map !== 'arabia') return unsupported('map / archive');
+    const archiveId = archive ?? period ?? ARABIA_ARCHIVE;
+    if (!/^\d+$/.test(archiveId) || (period !== null && period !== archiveId)) return unsupported('period / archive');
+    const elo = rawElo?.replaceAll('–', '-') || 'all';
+    if (!isLegalEloKey(elo)) return unsupported('elo');
+    return { kind: 'archive', archive: archiveId, elo, requestedVersion };
   }
-  if (state.pendingView) params.set('view', state.pendingView);
+  const rolling = (requestedKey: StatsQuery['requestedKey']): RollingLocation => ({ kind: 'rolling', requestedKey, requestedVersion });
+  if (!CONDITION_KEYS.some((key) => params.has(key))) return rolling(ALL_MAPS);
+  if (mode === '4v4' && map === null && period === null && (rawElo === null || rawElo === '' || rawElo === 'all' || rawElo === '1200-1400')) {
+    return rolling(ALL_MAPS);
+  }
+  const key = matchSlice(mode, map, rawElo, period);
+  if (key) return rolling(key);
+  const candidates = Object.values(SLICES);
+  if (!candidates.some((slice) => slice.mode === mode)) return unsupported('mode');
+  if (!candidates.some((slice) => slice.mode === mode && slice.map === map)) return unsupported('map');
+  if (!candidates.some((slice) => slice.mode === mode && slice.map === map && slice.elo === rawElo)) return unsupported('elo');
+  return unsupported('period');
+}
+
+export function decodeStatsLocation(search: string): StatsLocation {
+  const params = new URLSearchParams(search);
+  const raw = params.get('view');
+  const view = raw === 'tiers' || raw === 'meta' ? raw : 'table';
+  const viewNotice = raw && raw !== 'table' && raw !== view ? `未识别的视图「${raw}」，已显示「表」。` : undefined;
+  return { ...decodeLadderIdentity(params), view, viewNotice };
+}
+
+export function encodeStatsSearch(identity: LadderIdentity, view: StatsView = 'table', base = '', explicit = false): string {
+  const params = new URLSearchParams(base);
+  for (const key of LADDER_KEYS) params.delete(key);
+  if (identity.kind === 'archive') {
+    params.set('mode', 'arabia1v1');
+    params.set('archive', identity.archive);
+    if (identity.elo !== 'all') params.set('elo', identity.elo);
+  } else if (explicit || identity.requestedKey !== ALL_MAPS) {
+    const slice = SLICES[identity.requestedKey];
+    params.set('mode', slice.mode);
+    params.set('map', slice.map);
+    params.set('elo', slice.elo);
+    params.set('period', slice.period);
+  }
+  if (view !== 'table') params.set('view', view);
+  if (identity.requestedVersion !== null) params.set('v', identity.requestedVersion);
   const query = params.toString();
   return query ? `?${query}` : '';
 }
 
-export function resolveLadderLocation(search: string, arabia: LadderSnapshot, team?: LadderSnapshot): LadderLocation {
-  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-  const rawMode = params.get('mode');
-  const rawView = params.get('view');
-  const rawElo = params.get('elo');
-  const toasts: string[] = [];
-  const askedElo = rawElo?.replaceAll('–', '-') ?? null;
-
-  let mode: LadderModeId;
-  if (rawMode == null || rawMode === '') mode = rawElo != null ? 'arabia1v1' : '4v4';
-  else if (rawMode === '4v4' || rawMode === 'arabia1v1') mode = rawMode;
-  else {
-    mode = '4v4';
-    toasts.push(`未识别的模式「${rawMode}」，已显示「4v4 随机地图」。`);
-  }
-
-  let pendingView: LadderPendingView | null = null;
-  if (rawView == null || rawView === '' || rawView === 'table') pendingView = null;
-  else if (rawView === 'tiers' || rawView === 'meta') pendingView = rawView;
-  else toasts.push(`未识别的视图「${rawView}」，已显示「表」。`);
-
-  let elo = 'all';
-  let missing = false;
-  const unrecognizedMode = rawMode != null && rawMode !== '' && rawMode !== '4v4' && rawMode !== 'arabia1v1';
-  if (mode === 'arabia1v1') {
-    if (askedElo == null || askedElo === '' || askedElo === 'all') {
-      elo = 'all';
-    } else if (isLegalEloKey(askedElo)) {
-      elo = askedElo;
-      missing = viewBracket(arabia, askedElo).empty;
-    } else {
-      const resolved = resolveElo(askedElo, arabia);
-      elo = resolved.elo;
-      if (resolved.toast) toasts.push(resolved.toast);
-    }
-  } else if (!unrecognizedMode && askedElo != null && askedElo !== '' && askedElo !== 'all' && askedElo !== TEAM_ELO_KEY) {
-    elo = askedElo;
-    const filled = team != null && isLegalEloKey(askedElo) && !viewBracket(team, askedElo).empty;
-    missing = !filled;
-  }
-
-  if (mode === '4v4' && !unrecognizedMode) {
-    const period = params.get('period');
-    if (period != null && period !== '' && period !== '90d') toasts.push(`「${period}」暂无数据，已显示「近 90 天」。`);
-    const map = params.get('map');
-    if (map != null && map !== '' && map !== 'all') toasts.push(`「${map}」暂无数据，已显示「全图」。`);
-  }
-  if (mode === 'arabia1v1') {
-    const period = params.get('period');
-    if (period != null && period !== '') toasts.push(`「${period}」暂无数据，已显示「整段快照」。`);
-    const map = params.get('map');
-    if (map != null && map !== '' && map !== 'arabia') toasts.push(`「${map}」暂无数据，已显示「阿拉伯」。`);
-  }
-
-  return { mode, elo, pendingView, toast: toasts[0] ?? null, missing };
+export function decodeMapStats(params: URLSearchParams): RollingLocation | Unsupported {
+  const duplicate = repeated(params, MAP_STATS_KEYS);
+  if (duplicate) return unsupported(duplicate);
+  if (!MAP_STATS_KEYS.some((key) => params.has(key))) return { kind: 'rolling', requestedKey: ARABIA_TEAM, requestedVersion: null };
+  const requestedVersion = params.get('statsV');
+  if (requestedVersion !== null && !isStatsPin(requestedVersion)) return unsupported('statsV');
+  const requestedKey = matchSlice(params.get('statsMode'), 'arabia', params.get('statsElo'), params.get('statsPeriod'));
+  return requestedKey ? { kind: 'rolling', requestedKey, requestedVersion } : unsupported('statsMode / statsElo / statsPeriod');
 }
 
-/** 4v4 自有快照只有这一档。其它 Elo 段没有对应文件，不能编胜率。 */
-export const TEAM_ELO_KEY = '1200-1400';
-const TEAM_ELO_LABEL = '1200–1400';
-
-export interface SliceFacts {
-  mode: LadderModeId;
-  modeLabel: string;
-  eloKey: string;
-  eloLabel: string;
-  mapKey: string;
-  mapLabel: string;
-}
-
-export interface EloFilterOption {
-  key: string;
-  label: string;
-  mode: LadderModeId;
-  /** 默认档写成 all，规范地址会省略。 */
-  elo: string;
-  enabled: boolean;
-  current: boolean;
-}
-
-function teamEloKey(elo: string): string {
-  if (elo === 'all' || elo === '' || elo === TEAM_ELO_KEY) return TEAM_ELO_KEY;
-  return elo;
-}
-
-const LEGAL_ELO_KEYS = new Set<string>([...DISPLAY_BRACKETS.map((band) => band.key), TEAM_ELO_KEY]);
-
-function isLegalEloKey(key: string): boolean {
-  return LEGAL_ELO_KEYS.has(key);
-}
-
-function displayEloLabel(key: string, fallback: string): string {
-  if (key === TEAM_ELO_KEY) return TEAM_ELO_LABEL;
-  return fallback;
-}
-
-function queryElo(mode: LadderModeId, key: string): string {
-  if (mode === '4v4' && key === TEAM_ELO_KEY) return 'all';
-  if (mode === 'arabia1v1' && key === 'all') return 'all';
-  return key;
-}
-
-function isCurrentBand(pageMode: LadderModeId, pageElo: string, mode: LadderModeId, key: string): boolean {
-  if (pageMode !== mode) return false;
-  if (mode === '4v4') return key === teamEloKey(pageElo);
-  return key === pageElo;
-}
-
-/** 表用的那一档。没有文明数据时 civs 为空，调用方不得补胜率。 */
-export function sliceBracket(mode: LadderModeId, elo: string, arabia: LadderSnapshot, team: LadderSnapshot) {
-  if (mode === '4v4') return viewBracket(team, teamEloKey(elo));
-  return viewBracket(arabia, elo);
-}
-
-/** 来源条上的模式、Elo、地图。三字段分开，换 Elo 不会把地图从这条里抹掉。 */
-export function sliceFacts(mode: LadderModeId, elo: string, arabia: LadderSnapshot, team: LadderSnapshot): SliceFacts {
-  if (mode === '4v4') {
-    const view = sliceBracket(mode, elo, arabia, team);
-    return {
-      mode,
-      modeLabel: '4v4 随机地图',
-      eloKey: view.key,
-      eloLabel: displayEloLabel(view.key, view.label),
-      mapKey: 'all',
-      mapLabel: '全图',
-    };
-  }
-  const view = sliceBracket(mode, elo, arabia, team);
-  return {
-    mode,
-    modeLabel: '阿拉伯 1v1',
-    eloKey: view.key,
-    eloLabel: displayEloLabel(view.key, view.label),
-    mapKey: 'arabia',
-    mapLabel: '阿拉伯',
-  };
-}
-
-/** Elo 只筛当前模式；另一模式持有的数据不代表此组合可用。两模式保持同一分段顺序。 */
-export function eloFilterOptions(mode: LadderModeId, elo: string, arabia: LadderSnapshot, team: LadderSnapshot): EloFilterOption[] {
-  const bands = [...DISPLAY_BRACKETS.slice(0, 4), { key: TEAM_ELO_KEY, label: TEAM_ELO_LABEL }, ...DISPLAY_BRACKETS.slice(4)];
-  const snapshot = mode === '4v4' ? team : arabia;
-  return bands.map((band) => {
-    const view = viewBracket(snapshot, band.key);
-    return {
-      key: band.key,
-      label: displayEloLabel(band.key, band.label),
-      mode,
-      elo: queryElo(mode, band.key),
-      enabled: !view.empty,
-      current: isCurrentBand(mode, elo, mode, band.key),
-    };
-  });
-}
-
-/** 有快照的档，加上当前请求但本模式没有快照的那一档。其余空档不画芯片。 */
-export function renderedEloOptions(options: readonly EloFilterOption[]): EloFilterOption[] {
-  return options.filter((option) => option.enabled || option.current);
+export function encodeMapStats(params: URLSearchParams, query: StatsQuery): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const key of MAP_STATS_KEYS) next.delete(key);
+  const slice = SLICES[query.requestedKey];
+  next.set('statsMode', slice.mode);
+  next.set('statsElo', slice.elo);
+  next.set('statsPeriod', slice.period);
+  if (query.requestedVersion !== null) next.set('statsV', query.requestedVersion);
+  return next;
 }

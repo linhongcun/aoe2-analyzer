@@ -30,6 +30,7 @@ export interface MapTacticCardProps {
   tacticTitleById: ReadonlyMap<string, string>;
   onToggle: (id: string) => void;
   onJump: (targetId: string) => void;
+  onOpenTool: (to: string, link: HTMLAnchorElement) => void;
   registerToggleRef: (id: string, el: HTMLButtonElement | null) => void;
 }
 
@@ -55,6 +56,7 @@ export function MapTacticCard({
   tacticTitleById,
   onToggle,
   onJump,
+  onOpenTool,
   registerToggleRef,
 }: MapTacticCardProps) {
   const panelId = useId();
@@ -232,7 +234,26 @@ export function MapTacticCard({
             )}
             <div className="mt-tools">
               {tactic.tools.map((tool) => (
-                <Link key={`${tool.to}-${tool.label}`} className="mt-tool-link" to={tool.to}>
+                <Link
+                  key={`${tool.to}-${tool.label}`}
+                  className="mt-tool-link"
+                  to={tool.to}
+                  reloadDocument
+                  onClick={(event) => {
+                    if (
+                      event.defaultPrevented ||
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      (event.currentTarget.target && event.currentTarget.target !== '_self')
+                    )
+                      return;
+                    event.preventDefault();
+                    onOpenTool(tool.to, event.currentTarget);
+                  }}
+                >
                   <Icon name={toolIconFor(tool.to)} />
                   <span>
                     <MapTacticText text={tool.label} />

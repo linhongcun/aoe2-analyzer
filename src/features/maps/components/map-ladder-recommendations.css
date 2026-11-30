@@ -1,0 +1,23 @@
+.map-ladder-recommendations {
+  margin: 16px 0;
+}
+.map-ladder-recommendations .map-ladder-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.map-ladder-top li {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.map-ladder-top li a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}

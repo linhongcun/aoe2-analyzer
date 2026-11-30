@@ -8,12 +8,14 @@ import type { MapTacticsCollection } from '../../../domain/mapTactics';
 import { Icon } from '../../../shared/ui/Icon';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { getMapTacticsPresentation } from '../mapTacticsPresentation';
+import type { BeforeMapTool, WriteMapTactics } from '../useMapEntryWriter';
 import type { MapTacticsSectionProps } from './MapTacticsSection';
 
 export interface MapTacticsLoaderProps {
   mapId: string;
   mapNameZh: string;
-  onBeforeSyncMapParam: () => void;
+  writeTactics: WriteMapTactics;
+  beforeTool: BeforeMapTool;
 }
 
 interface LoadedBundle {
@@ -30,7 +32,7 @@ function mechanicsSlotImport(mapId: string) {
   return Promise.resolve(null);
 }
 
-export function MapTacticsLoader({ mapId, mapNameZh, onBeforeSyncMapParam }: MapTacticsLoaderProps) {
+export function MapTacticsLoader({ mapId, mapNameZh, writeTactics, beforeTool }: MapTacticsLoaderProps) {
   const [loaded, setLoaded] = useState<LoadedBundle | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -82,7 +84,16 @@ export function MapTacticsLoader({ mapId, mapNameZh, onBeforeSyncMapParam }: Map
 
   if (loaded && loaded.mapId === mapId) {
     const { Section, collection, MechanicsSlot } = loaded;
-    return <Section mapId={mapId} mapNameZh={mapNameZh} collection={collection} MechanicsSlot={MechanicsSlot ?? undefined} onBeforeSyncMapParam={onBeforeSyncMapParam} />;
+    return (
+      <Section
+        mapId={mapId}
+        mapNameZh={mapNameZh}
+        collection={collection}
+        MechanicsSlot={MechanicsSlot ?? undefined}
+        writeTactics={writeTactics}
+        beforeTool={beforeTool}
+      />
+    );
   }
 
   return (

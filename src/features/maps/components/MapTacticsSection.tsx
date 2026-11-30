@@ -1,11 +1,11 @@
 /**
  * Issue 1571 / 1649：地图战术库与文明专属机制主容器（由 MapTacticsLoader 按需动态导入）。
- * 严守三条门禁：① 合法加载（含隐式 arena）挂载零次调用 setParams；
- * ② 首次写入 map=arena 或规范化 civ 前触发 onBeforeSyncMapParam 防止桌面端详情区弹回顶部；
+ * 严守三条门禁：① 合法加载（含隐式 arena）挂载不写 URL；
+ * ② 战术写入由地图条目协调器提交，在实际写入前通知以抑制弹回顶部；
  * ③ 纯 React state 驱动 invalidNotice（零渲染期 ref、零 useEffect 内 setState），并在游牧态严格跳过 filterMapTactics。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { getMapCivMechanics, getMapCivMechanicsCount } from '../../../data/mapTacticsIndex';
 import {
@@ -21,7 +21,7 @@ import {
 } from '../../../domain/mapTactics';
 import { Icon } from '../../../shared/ui/Icon';
 import { getMapTacticsPresentation } from '../mapTacticsPresentation';
-import { migrateMapListHold } from '../mapListHold';
+import type { BeforeMapTool, WriteMapTactics } from '../useMapEntryWriter';
 import { MapCivMechanicsZone } from './MapCivMechanicsZone';
 import { MapTacticCard } from './MapTacticCard';
 import { MapTacticsFilters } from './MapTacticsFilters';
@@ -32,13 +32,14 @@ export interface MapTacticsSectionProps {
   mapNameZh: string;
   collection: MapTacticsCollection | null;
   MechanicsSlot?: ComponentType<{ civ: string }>;
-  onBeforeSyncMapParam: () => void;
+  writeTactics: WriteMapTactics;
+  beforeTool: BeforeMapTool;
 }
 
-export default function MapTacticsSection({ mapId, mapNameZh, collection, MechanicsSlot, onBeforeSyncMapParam }: MapTacticsSectionProps) {
+export default function MapTacticsSection({ mapId, mapNameZh, collection, MechanicsSlot, writeTactics, beforeTool }: MapTacticsSectionProps) {
   const hasTactics = collection !== null;
-  const [params, setParams] = useSearchParams();
-  const location = useLocation();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const searchKey = params.toString();
   const decoded = useMemo(() => decodeMapTacticsQuery(params, { hasTactics }), [params, hasTactics]);
   const { filters, hadInvalidParam, needsCanonicalSync } = decoded;
@@ -73,11 +74,12 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
   // 仅当 URL 携带非法筛选参数或需大小写静默规范化时写回；合法加载严格 0 次调用 setParams
   useEffect(() => {
     if (hadInvalidParam || needsCanonicalSync) {
-      onBeforeSyncMapParam();
-      const nextParams = encodeMapTacticsQuery(params, filters, mapId);
-      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
+      writeTactics(mapId, (current) => {
+        const latest = decodeMapTacticsQuery(current, { hasTactics });
+        return latest.hadInvalidParam || latest.needsCanonicalSync ? encodeMapTacticsQuery(current, latest.filters, mapId) : current;
+      });
     }
-  }, [hadInvalidParam, needsCanonicalSync, params, filters, mapId, setParams, onBeforeSyncMapParam, location.state]);
+  }, [hadInvalidParam, needsCanonicalSync, params, hasTactics, mapId, writeTactics]);
 
   useEffect(() => {
     return () => {
@@ -105,16 +107,20 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
     if (el) toggleRefs.current.set(id, el);
     else toggleRefs.current.delete(id);
   }, []);
+  const openTool = (to: string, link: HTMLAnchorElement) => {
+    // After PR 1715 lands, pass this confirmed frame to its existing tool handler.
+    beforeTool(mapId, () => {
+      if (link.isConnected) navigate(to);
+    });
+  };
 
   const commitFilters = useCallback(
     (next: FiltersState, preserveJumpNotice = false) => {
       setBannerSearch(null);
       if (!preserveJumpNotice) setJumpNotice('');
-      onBeforeSyncMapParam();
-      const nextParams = encodeMapTacticsQuery(params, next, mapId);
-      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
+      writeTactics(mapId, (current) => encodeMapTacticsQuery(current, next, mapId));
     },
-    [params, mapId, setParams, onBeforeSyncMapParam, location.state],
+    [mapId, writeTactics],
   );
 
   const resetFilters = useCallback(() => {
@@ -331,6 +337,7 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
                       tacticTitleById={tacticTitleById}
                       onToggle={handleToggle}
                       onJump={handleJump}
+                      onOpenTool={openTool}
                       registerToggleRef={registerToggleRef}
                     />
                   ))}
@@ -359,6 +366,7 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
                       tacticTitleById={tacticTitleById}
                       onToggle={handleToggle}
                       onJump={handleJump}
+                      onOpenTool={openTool}
                       registerToggleRef={registerToggleRef}
                     />
                   ))}
@@ -371,7 +379,9 @@ export default function MapTacticsSection({ mapId, mapNameZh, collection, Mechan
         <div className="mt-empty-card" data-testid="map-tactics-empty">
           <div className="mt-empty-head">
             <Icon name="inbox" />
-            <h5>{mapNameZh}暂未收录「{selectedCivZh}」专属战术与机制</h5>
+            <h5>
+              {mapNameZh}暂未收录「{selectedCivZh}」专属战术与机制
+            </h5>
           </div>
           <p className="mt-empty-reason">当前地图仅收录部分文明专属机制；其余文明的专属战术与机制将在后续持续扩充。</p>
           <div className="mt-empty-actions">
