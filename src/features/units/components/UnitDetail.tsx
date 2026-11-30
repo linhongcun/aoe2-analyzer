@@ -55,6 +55,7 @@ import { UnitCivRank } from './UnitCivRank';
 import { UnitObtainSection } from './UnitObtainSection';
 import { UnitRelatedSection } from './UnitRelatedSection';
 import { UnitSimSection } from './UnitSimSection';
+import { TractionSiegeEntry } from './TractionSiegeEntry';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
 import './unit-detail.css';
 import './unit-detail-1283.css';
@@ -326,6 +327,8 @@ export default function UnitDetail() {
         )}
       </div>
 
+      {!workspace && u.id === 1942 && siegeHref && <TractionSiegeEntry civ={context?.en ?? ''} overview testId="unit-siege-overview-entry" />}
+
       <section className="ud-core" id="unit-core" aria-label={alternate ? '目录基础属性与获取方式' : '目录基础属性与造价'}>
         <div className="ud-stats">
           <h2>目录基础属性</h2>
@@ -421,6 +424,7 @@ export default function UnitDetail() {
         alternate={alternate}
         workspace={workspace}
         showEngine={showEngine}
+        contextCiv={context?.en}
         invalidCombatProjection={invalidCombatProjection}
         simulatorRoute={simulatorRoute}
         simNavigationAdapter={simNavigationAdapter}
@@ -428,14 +432,14 @@ export default function UnitDetail() {
         closeSim={closeSim}
       />
 
-      {!alternate && (siegeHref || (me && opp)) && (
+      {!alternate && ((u.id !== 1942 && siegeHref) || (me && opp)) && (
         <nav className="ud-tools" aria-label="本页相关工具">
           {me && opp && (
             <Link className="ud-btn" to={`/matchup?${new URLSearchParams({ me: me.en, opp: opp.en })}`}>
               <Icon name="arrow-left" /> 回对局助手
             </Link>
           )}
-          {siegeHref && (
+          {u.id !== 1942 && siegeHref && (
             <Link className="ud-btn" to={siegeHref} data-testid="unit-siege-entry">
               <Icon name="hammer" /> 算拆建筑
             </Link>

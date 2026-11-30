@@ -19,10 +19,22 @@ interface SiegeCompareTableProps {
   buildingById: Record<number, Building>;
   catalog: SiegeTechContext;
   compareSegments: readonly string[];
+  hitsLabel?: string;
+  integerZeroReal?: boolean;
   onSelectBuilding: (bldg: number) => void;
 }
 
-export function SiegeCompareTable({ unit, counter, config, buildingById, catalog, compareSegments, onSelectBuilding }: SiegeCompareTableProps) {
+export function SiegeCompareTable({
+  unit,
+  counter,
+  config,
+  buildingById,
+  catalog,
+  compareSegments,
+  hitsLabel = '击数',
+  integerZeroReal = false,
+  onSelectBuilding,
+}: SiegeCompareTableProps) {
   return (
     <section className="siege-panel siege-compare" data-testid="siege-compare">
       <table aria-label={`同组合对照：${config.n} ${counter}${unit.zh}`}>
@@ -47,7 +59,7 @@ export function SiegeCompareTable({ unit, counter, config, buildingById, catalog
         <thead>
           <tr>
             <th scope="col">建筑</th>
-            <th scope="col">击数</th>
+            <th scope="col">{hitsLabel}</th>
             <th scope="col">游戏秒</th>
             <th scope="col">现实秒</th>
           </tr>
@@ -68,7 +80,7 @@ export function SiegeCompareTable({ unit, counter, config, buildingById, catalog
                   <>
                     <td className="num">{row.hits}</td>
                     <td className="num">{formatSiegeSeconds(row.gameSeconds)}</td>
-                    <td className="num">{formatSiegeRealSeconds(row.realSeconds)}</td>
+                    <td className="num">{integerZeroReal && row.realSeconds === 0 ? '0' : formatSiegeRealSeconds(row.realSeconds)}</td>
                   </>
                 ) : (
                   <td colSpan={3} className="siege-note">

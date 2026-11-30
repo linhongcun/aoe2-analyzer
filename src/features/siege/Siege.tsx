@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { civs, type Core } from '../../data';
+import { civByEn, civs, type Core } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
   calculateSiege,
   decideSiegeCanonical,
-  decodeSiege,
+  decodeSiegeWithTrim,
   defaultSiegeTargetAge,
   encodeSiege,
   parseSiegeCountInput,
@@ -16,6 +16,7 @@ import {
   SIEGE_MANGONEL_IDS,
   SIEGE_MANGONEL_REASON,
   SIEGE_MAX_COUNT,
+  SIEGE_AGE_LABELS,
   SIEGE_STONE_DEFENSE_REASON,
   SIEGE_UNIT_IDS,
   toggleSiegeTech,
@@ -31,6 +32,7 @@ import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { SiegeCompareTable } from './SiegeCompareTable';
+import { TractionSiegeResult } from './TractionSiegeResult';
 import { SiegeTargetPanel } from './SiegeTargetPanel';
 import {
   formatSiegeRealSeconds,
@@ -40,6 +42,7 @@ import {
   siegeTargetAgeNote,
   siegeTechsEmptyNote,
   siegeTechsHint,
+  tractionSiegeTechHint,
 } from './siegeDisplay';
 import './siege.css';
 
@@ -66,22 +69,30 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const catalog = useMemo(() => ({ ...core, trees }), [core, trees]);
-  const config = useMemo(() => decodeSiege(location.search, catalog), [location.search, catalog]);
+  const decoded = useMemo(() => decodeSiegeWithTrim(location.search, catalog), [location.search, catalog]);
+  const config = decoded.config;
   const u = core.unitById[config.unit]!;
   const b = core.buildingById[config.bldg]!;
   const defaultBage = defaultSiegeTargetAge(u);
   const canonical = '?' + encodeSiege(config, defaultBage);
   const [observed, setObserved] = useState({ key: location.key, search: location.search });
   const [countDraft, setCountDraft] = useState<{ search: string; fromSearch?: string; value: string } | null>(null);
+  const [trimNotice, setTrimNotice] = useState<{ search: string; ids: number[] } | null>(null);
   const locationChanged = observed.key !== location.key || observed.search !== location.search;
   const syncedDraft = locationChanged
     ? navigationType === 'REPLACE' && countDraft?.search === location.search
       ? { search: location.search, value: countDraft.value }
       : null
     : countDraft;
+  const syncedTrimNotice = locationChanged ? (navigationType === 'REPLACE' && trimNotice?.search === location.search ? trimNotice : null) : trimNotice;
   if (locationChanged) {
     setObserved({ key: location.key, search: location.search });
     if (syncedDraft !== countDraft) setCountDraft(syncedDraft);
+    if (syncedTrimNotice !== trimNotice) setTrimNotice(syncedTrimNotice);
+  }
+  // 原始脏串在规范 replace 前解码出的裁剪事实只随这次过渡保留；干净刷新/POP 不会重播。
+  if (!locationChanged && decoded.trimmedTechs.length && canonical !== location.search && trimNotice?.search !== canonical) {
+    setTrimNotice({ search: canonical, ids: decoded.trimmedTechs });
   }
   const activeDraft = syncedDraft && (syncedDraft.search === location.search || syncedDraft.fromSearch === location.search) ? syncedDraft.value : null;
   const isCountInvalid = activeDraft !== null;
@@ -91,8 +102,9 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
   // HashRouter 的 replace 导航调用 history.replaceState，保持分享状态且不堆积编辑历史。
   // 读地址栏而不是这次渲染的 location：下一次导航可能已经写进 hash，旧的 replace 不能把它盖回去。
   useEffect(() => {
-    if (decideSiegeCanonical(window.location.hash, canonical).kind === 'replace')
+    if (decideSiegeCanonical(window.location.hash, canonical).kind === 'replace') {
       navigate({ pathname: '/siege', search: canonical }, { replace: true, state: mapTacticToolState(mapReturnId) });
+    }
   }, [canonical, location.search, mapReturnId, navigate]);
   const [garrison, setGarrison] = useState(false);
   const share = useShareLink({ stateKey: JSON.stringify([canonical, activeDraft]) });
@@ -100,11 +112,23 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
   const result = isCountInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog, config.bage);
   const armorTechs = siegeArmorTechs(b);
   const counter = siegeUnitCounter(u.id);
+  const isTraction = u.id === 1942;
   const civNote = siegeCivNote(u, config.civ, attackerTechs, config.techs);
-  const techsHint = siegeTechsHint(u, attackerTechs, core.techById);
+  const techsHint = isTraction ? tractionSiegeTechHint(attackerTechs, config.techs) : siegeTechsHint(u, attackerTechs, core.techById);
   const targetAgeNote = useMemo(() => siegeTargetAgeNote(b), [b]);
   const conditions = siegeConditionSummary(u, config.civ, attackerTechs, config.techs, armorTechs, config.armor, core.techById, config.bage);
   const allTechsSelected = attackerTechs.length > 0 && config.techs.length === attackerTechs.length;
+  const attackTechNames = attackerTechs.filter((t) => config.techs.includes(t.id)).map((t) => t.zh);
+  const armorTechNames = armorTechs.filter((t) => config.armor.includes(t.id)).map((t) => core.techById[t.id]!.zh);
+  const trimmedTechIds = syncedTrimNotice?.search === location.search ? syncedTrimNotice.ids : undefined;
+  const zhCiv = config.civ ? (civByEn(config.civ)?.zh ?? config.civ) : '不限文明';
+  const tractionCompareSegments = [
+    `攻方：${zhCiv}；`,
+    `攻方科技：${attackTechNames.length ? attackTechNames.join('、') : '无'}；`,
+    `目标：${SIEGE_AGE_LABELS[config.bage]}时代；`,
+    `守方科技：${armorTechNames.length ? armorTechNames.join('、') : '无'}`,
+  ];
+  const canonicalShareUrl = () => `${window.location.href.split('#')[0]}#/siege${canonical}`;
   const title = (
     <>
       <span className="num nw">
@@ -120,7 +144,8 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
     const nextDefaultBage = defaultSiegeTargetAge(nextUnit);
     const nextBage = patch.bage ?? (patch.unit !== undefined && patch.unit !== config.unit && config.bage === defaultBage ? nextDefaultBage : config.bage);
     const merged: SiegeConfig = { ...config, ...patch, bage: nextBage };
-    const next = decodeSiege('?' + encodeSiege(merged, nextDefaultBage), catalog);
+    const nextDecoded = decodeSiegeWithTrim('?' + encodeSiege(merged, nextDefaultBage), catalog);
+    const next = nextDecoded.config;
     const nextSearch = '?' + encodeSiege(next, defaultSiegeTargetAge(core.unitById[next.unit] ?? nextUnit));
     if (clearsDraft) {
       setCountDraft(null);
@@ -129,6 +154,8 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
         nextSearch !== location.search ? { search: nextSearch, fromSearch: location.search, value: activeDraft } : { search: nextSearch, value: activeDraft },
       );
     }
+    if (nextDecoded.trimmedTechs.length) setTrimNotice({ search: nextSearch, ids: nextDecoded.trimmedTechs });
+    else if (trimNotice) setTrimNotice(null);
     if (next.bldg !== config.bldg) setGarrison(false);
     if (nextSearch !== location.search) {
       navigate({ pathname: '/siege', search: nextSearch }, { replace: true, state: mapTacticToolState(mapReturnId) });
@@ -156,9 +183,13 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
       <ToolPageHeader
         title="攻城拆建筑"
         description={
-          <>
-            几台攻城单位拆掉一座建筑要多久：击数、游戏秒、<span className="num">1.7</span> 倍速度下的现实秒。
-          </>
+          isTraction ? (
+            '按数量和目标建筑，估算主弹理想命中时的齐射轮数与用时。'
+          ) : (
+            <>
+              几台攻城单位拆掉一座建筑要多久：击数、游戏秒、<span className="num">1.7</span> 倍速度下的现实秒。
+            </>
+          )
         }
         dock={
           <CalcDock
@@ -170,7 +201,7 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
                 icon: 'copy',
                 disabled: isCountInvalid,
                 onClick: () => {
-                  if (!isCountInvalid) void share.copy(window.location.href);
+                  if (!isCountInvalid) void share.copy(canonicalShareUrl());
                 },
               },
             ]}
@@ -291,6 +322,11 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
                     })}
                   </div>
                   {techsHint && <p className="siege-note siege-techs-hint">{techsHint}</p>}
+                  {trimmedTechIds && trimmedTechIds.length > 0 && (
+                    <p className="siege-note siege-techs-trimmed" data-testid="siege-techs-trimmed" role="status">
+                      未计入此配置不适用的科技。实际计入：{attackTechNames.length ? attackTechNames.join('、') : '无'}。
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="siege-note siege-techs-empty">{siegeTechsEmptyNote(u, config.civ)}</p>
@@ -302,6 +338,7 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
             selectedBuilding={b}
             targetAge={config.bage}
             targetAgeNote={targetAgeNote}
+            emptyArmorNote={isTraction ? '石墙不支持石工术、建筑学，未提供守方科技选项。' : undefined}
             armorTechs={armorTechs}
             selectedArmor={config.armor}
             techById={core.techById}
@@ -334,7 +371,17 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
             </section>
           ) : (
             <div aria-live="polite" aria-atomic="true">
-              {result?.verified ? (
+              {isTraction && result ? (
+                <TractionSiegeResult
+                  u={u}
+                  b={b}
+                  config={config}
+                  counter={counter}
+                  result={result}
+                  attackTechNames={attackTechNames}
+                  armorTechNames={armorTechNames}
+                />
+              ) : result?.verified ? (
                 <section className="siege-result" data-testid="siege-result" aria-labelledby="siege-result-title">
                   <h2 id="siege-result-title" className="calc-dock-target" tabIndex={-1}>
                     {title}
@@ -409,14 +456,18 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
               config={config}
               buildingById={core.buildingById}
               catalog={catalog}
-              compareSegments={conditions.compareSegments}
+              compareSegments={isTraction ? tractionCompareSegments : conditions.compareSegments}
+              hitsLabel={isTraction ? '齐射轮数' : '击数'}
+              integerZeroReal={isTraction}
               onSelectBuilding={(bldg) => update({ bldg })}
             />
           )}
-          <aside className="siege-model">
-            <Icon name="info" />
-            <span>模型口径：理想射击间隔，首轮 t=0；不含走位、展开、前摇、飞行、修理、反击。</span>
-          </aside>
+          {!isTraction && (
+            <aside className="siege-model">
+              <Icon name="info" />
+              <span>模型口径：理想射击间隔，首轮 t=0；不含走位、展开、前摇、飞行、修理、反击。</span>
+            </aside>
+          )}
         </div>
       </div>
     </section>

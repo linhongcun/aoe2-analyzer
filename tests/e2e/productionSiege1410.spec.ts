@@ -135,7 +135,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
 
     const unitSelect = page.getByLabel('攻城单位', { exact: true });
     const optionValues = await unitSelect.locator('option').evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
-    expect(optionValues).toEqual(['1258', '422', '548', '1744', '1746', '331', '280', '550', '588', '36']);
+    expect(optionValues).toEqual(['1258', '422', '548', '1744', '1746', '331', '1942', '280', '550', '588', '36']);
 
     // 切到装甲战象 + 瞿折罗
     await unitSelect.selectOption('1744');

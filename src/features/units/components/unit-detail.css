@@ -192,6 +192,39 @@
   gap: var(--space-2) var(--space-3);
   margin: 0 0 var(--space-4);
 }
+
+.ud-siege-tool {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-1);
+}
+.ud-siege-tool-link {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+.ud-siege-tool-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ud-siege-tool-main strong {
+  font-size: 15px;
+}
+.ud-siege-tool-main span {
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .ud-core {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.7fr);
@@ -655,6 +688,7 @@
   .ud-core,
   .ud > .ud-section:not(#unit-sim),
   .ud-sim-entry,
+  .ud-siege-tool,
   .ud-history {
     padding: var(--space-4);
   }

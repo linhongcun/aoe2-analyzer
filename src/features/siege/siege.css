@@ -358,6 +358,105 @@
   border-radius: 6px;
   padding: 2px 6px;
 }
+
+.siege-overline {
+  margin: 0 0 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.siege-traction-result {
+  border-color: var(--color-good);
+  background: var(--color-surface);
+}
+.siege-traction-state {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+}
+.siege-traction-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.siege-traction-head img {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+}
+.siege-traction-head h2,
+.siege-traction-titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+.siege-traction-state h2 {
+  margin: 12px 0 6px;
+  font-size: 16px;
+}
+.siege-traction-state p {
+  color: var(--color-text-2);
+}
+.siege-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.siege-breakdown > div {
+  min-width: 0;
+  padding: 8px;
+  border-top: 1px solid var(--color-border);
+}
+.siege-breakdown dt {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.siege-breakdown dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.siege-how {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.siege-how h3 {
+  margin: 0 0 6px;
+  color: var(--color-text);
+  font-size: 14px;
+}
+.siege-how p {
+  margin: 6px 0;
+}
+.siege-wu-note {
+  padding: 6px 8px;
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+}
+.siege-techs-trimmed {
+  color: var(--color-warn);
+}
+@media (max-width: 520px) {
+  .siege-breakdown {
+    grid-template-columns: 1fr;
+  }
+}
+
 .siege-compare table {
   width: 100%;
   border-collapse: collapse;

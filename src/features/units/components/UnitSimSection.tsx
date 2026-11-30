@@ -1,11 +1,13 @@
 /** 单位详情「科技模拟器」区块及子形态口径横幅（Issue 1456 从 UnitDetail 抽离，零直引 SimPanel）。 */
 import { Link } from 'react-router-dom';
+import { siegeAttackerTechs } from '../../../domain/siege';
 import type { SimRoute } from '../../../domain/simulator';
 import type { Unit, UnitForm } from '../../../domain/types';
 import { FORM_KIND_META } from '../../../domain/unitForm';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
 import { Icon } from '../../../shared/ui/Icon';
 import Simulator from '../../../shared/ui/sim/Simulator';
+import { TractionSiegeEntry } from './TractionSiegeEntry';
 
 export function UnitSimSection({
   u,
@@ -13,6 +15,7 @@ export function UnitSimSection({
   alternate,
   workspace,
   showEngine,
+  contextCiv,
   invalidCombatProjection,
   simulatorRoute,
   simNavigationAdapter,
@@ -24,6 +27,7 @@ export function UnitSimSection({
   alternate: UnitForm | undefined;
   workspace: boolean;
   showEngine: boolean;
+  contextCiv?: string;
   invalidCombatProjection: boolean;
   simulatorRoute: SimRoute;
   simNavigationAdapter: SimNavigationAdapter;
@@ -74,13 +78,26 @@ export function UnitSimSection({
             </div>
           )}
           {showEngine ? (
-            <Simulator key={u.id} u={u} route={simulatorRoute} navigationAdapter={simNavigationAdapter} />
+            <Simulator
+              key={u.id}
+              u={u}
+              route={simulatorRoute}
+              navigationAdapter={simNavigationAdapter}
+              renderToolEntry={(S, unit) => {
+                if (unit.id !== 1942) return null;
+                const techs = siegeAttackerTechs(unit, S.civ, S.ctx).filter((t) => S.sel.has(t.id));
+                return <TractionSiegeEntry civ={S.civ} techs={techs.map((t) => t.id)} techNames={techs.map((t) => t.zh)} testId="sim-siege-entry" />;
+              }}
+            />
           ) : invalidCombatProjection ? (
             <p role="alert" data-t="workspace-invalid-target">
               本单位攻击或护甲类别资料异常，已停用模拟器；不会用清理后的零值代替原始数据。
             </p>
           ) : (
-            <p>该文明无法训练本单位，因此不给出该文明的近似模拟值。</p>
+            <>
+              {u.id === 1942 && contextCiv && <TractionSiegeEntry civ={contextCiv} techs={[]} techNames={[]} testId="sim-siege-entry" />}
+              <p>该文明无法训练本单位，因此不给出该文明的近似模拟值。</p>
+            </>
           )}
         </div>
       )}
