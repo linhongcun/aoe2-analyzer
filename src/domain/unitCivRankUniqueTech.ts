@@ -8,8 +8,9 @@ import { costSum } from './duel';
 import { quoteTraining, type TrainingAgeMarker, type TrainingCostTech, type TrainingQuote } from './duelTrainingCost';
 import { simulate, type SimContext, type SimTech } from './simulator';
 import type { Tech, Unit } from './types';
-import { quantizeRankMetric, RANK_METRIC_COLS, type RankMetricCol } from './unitCivRankMeta';
+import { RANK_METRIC_COLS, type RankMetricCol } from './unitCivRankMeta';
 import { formatIgnoreArmorDetail, type UnitCivRankModeledMech } from './unitCivRankModeled';
+import { rankCombatSnapshot, rankMetricDifference } from './unitCivRankSources';
 
 export interface UTechMetricDiff {
   col: RankMetricCol;
@@ -34,6 +35,8 @@ export interface UnitCivRankUniqueTech {
   estimatedAfter: boolean;
   /** 兼有机制效果时按 techId 归并入本组的机制说明全文 */
   mechDetails: string[];
+  /** 同行自动来源改变双甲，但仅撤本科技时，两甲仍显示同一个数值。 */
+  unchangedArmor?: number;
 }
 
 export interface UnitCivRankMetricSnapshot {
@@ -63,6 +66,7 @@ export interface DeriveRowUniqueTechsInput {
   selTechIds: readonly number[];
   validTechIds: ReadonlySet<number>;
   earlyAgeMarker?: TrainingAgeMarker;
+  automaticArmor?: boolean;
   after: UnitCivRankMetricSnapshot;
 }
 
@@ -72,31 +76,6 @@ const DISCLOSURE_COLS: readonly RankMetricCol[] = [...RANK_METRIC_COLS.map((meta
 
 function estimatedFromQuote(costs: readonly TrainingCostTech[], training: TrainingQuote): boolean {
   return costs.some((c) => c.partial || !c.supported) || training.price.undecoded.length > 0 || training.price.discount.unsupported.length > 0;
-}
-
-function combatSnapshot(
-  stats: ReturnType<typeof simulate>,
-  combatKind: DeriveRowUniqueTechsInput['combatKind'],
-): Pick<MetricValues, 'hp' | 'atk' | 'rof' | 'dps' | 'ma' | 'pa' | 'rng' | 'spd' | 'bt'> {
-  const atk = combatKind === 'non-attacking' ? null : finiteOr(stats.atk);
-  const rof = combatKind === 'normal' && Number.isFinite(stats.rof) && stats.rof > 0 ? stats.rof : null;
-  const dps = combatKind === 'normal' && atk !== null && rof !== null ? atk / rof : null;
-  return {
-    hp: finiteOr(stats.hp),
-    atk,
-    rof,
-    dps,
-    ma: finiteOr(stats.ma),
-    pa: finiteOr(stats.pa),
-    rng: finiteOr(stats.rng),
-    spd: finiteOr(stats.spd),
-    bt: finiteOr(stats.bt),
-  };
-}
-
-function metricDiffers(col: RankMetricCol, before: number | null, after: number | null): before is number {
-  if (before === null || after === null) return false;
-  return quantizeRankMetric(col, before) !== quantizeRankMetric(col, after);
 }
 
 /** 逐项重算行内实际选入的独特科技：右值就是本行满科技面板，左值只撤本项、其余条件完全不变。 */
@@ -116,7 +95,7 @@ export function deriveRowUniqueTechs(input: DeriveRowUniqueTechsInput): UnitCivR
     const selWithout = new Set(sel);
     selWithout.delete(techId);
     const statsBefore = simulate(ctx, unit, civ, age, selWithout, new Set(), undefined, 0);
-    const beforeCombat = combatSnapshot(statsBefore, combatKind);
+    const beforeCombat = rankCombatSnapshot(statsBefore, combatKind, finiteOr);
 
     let totalCostBefore = after.totalCost;
     let goldBefore = after.gold;
@@ -149,14 +128,20 @@ export function deriveRowUniqueTechs(input: DeriveRowUniqueTechsInput): UnitCivR
 
     const metrics: UTechMetricDiff[] = [];
     for (const col of DISCLOSURE_COLS) {
-      const before = beforeValues[col];
-      const afterValue = afterValues[col];
-      if (metricDiffers(col, before, afterValue) && afterValue !== null) {
-        metrics.push({ col, before, after: afterValue });
-      }
+      const diff = rankMetricDifference(col, beforeValues[col], afterValues[col]);
+      if (diff) metrics.push(diff);
     }
     if (!metrics.length) continue;
 
+    const unchangedArmor =
+      input.automaticArmor &&
+      Number.isFinite(statsBefore.ma) &&
+      Number.isFinite(statsBefore.pa) &&
+      Math.round(after.ma) === Math.round(after.pa) &&
+      Math.round(statsBefore.ma) === Math.round(after.ma) &&
+      Math.round(statsBefore.pa) === Math.round(after.pa)
+        ? Math.round(after.ma)
+        : undefined;
     out.push({
       techId,
       zh: tech.zh,
@@ -166,6 +151,7 @@ export function deriveRowUniqueTechs(input: DeriveRowUniqueTechsInput): UnitCivR
       estimatedBefore,
       estimatedAfter: after.estimatedCost,
       mechDetails: [],
+      ...(unchangedArmor !== undefined ? { unchangedArmor } : {}),
     });
   }
 

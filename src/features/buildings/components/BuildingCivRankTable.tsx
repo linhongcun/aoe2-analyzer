@@ -16,8 +16,10 @@ import {
   type SortDir,
 } from '../../../domain/buildingCivRank';
 import { AGE_ZH } from '../../../domain/ratings';
+import { useRankExpansion, type RankExpansion } from '../../../shared/hooks/useRankExpansion';
 import { CivIcon } from '../../../shared/ui/art';
 import { CivRankMechTag } from '../../../shared/ui/CivRankMechTag';
+import { AutoRankCard, RankDetailRow, RankRowTrigger, RankSourceTrigger, sourceKindLabel } from '../../../shared/ui/CivRankSourceDetail';
 import { Icon } from '../../../shared/ui/Icon';
 
 interface BuildingCivRankTableProps {
@@ -27,9 +29,8 @@ interface BuildingCivRankTableProps {
   narrow: boolean;
   sortCol: BuildingRankSortCol;
   sortDir: SortDir;
-  expandedCiv: string | null;
+  initialExpansion?: RankExpansion | null;
   onSort: (col: BuildingRankSortCol) => void;
-  onToggleExpand: (civ: string) => void;
 }
 
 const WORKSPACE_LINK_STATE = { scrollTo: 'building-workspace' } as const;
@@ -44,7 +45,19 @@ function sortIconFor(active: boolean, dir: SortDir): 'arrow-up' | 'arrow-down' |
   return dir === 'asc' ? 'arrow-up' : 'arrow-down';
 }
 
-function BuildingCivTags({ row }: { row: BuildingCivRankRow }) {
+function BuildingCivTags({
+  row,
+  narrow,
+  panelId,
+  activeKey,
+  onToggle,
+}: {
+  row: BuildingCivRankRow;
+  narrow: boolean;
+  panelId: string;
+  activeKey?: string;
+  onToggle: (key: string) => void;
+}) {
   return (
     <div className="ucr-civ-tags">
       {row.earlyUnlock && <span className="ucr-tag is-early">提前解锁</span>}
@@ -64,6 +77,42 @@ function BuildingCivTags({ row }: { row: BuildingCivRankRow }) {
       ) : (
         <span className="ucr-all-tech">科技齐全</span>
       )}
+      {row.autoSources?.map((group) => {
+        const sharedLabel = row.autoSources?.some((other) => other.key !== group.key && other.kind === group.kind);
+        const label = sharedLabel ? `生命（${group.title}）` : '生命';
+        return (
+          <RankSourceTrigger
+            key={group.key}
+            narrow={narrow}
+            panelId={panelId}
+            triggerKey={group.key}
+            label={`${row.civZh}${label}来源`}
+            expanded={activeKey === group.key}
+            onClick={() => onToggle(group.key)}
+            testId="rank-auto-trigger"
+            text={`${sourceKindLabel[group.kind]} · ${label}`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function BuildingSourceCards({ row, activeKey }: { row: BuildingCivRankRow; activeKey?: string }) {
+  const groups = row.autoSources?.filter(({ key }) => activeKey === undefined || activeKey === key);
+  if (!groups?.length) return null;
+  return (
+    <div className="ucr-source-list">
+      {groups.map((group) => (
+        <AutoRankCard
+          key={group.key}
+          group={group}
+          civZh={row.civZh}
+          building
+          labels={{ hp: '生命' }}
+          value={(col, value) => <span className="num nw">{formatBuildingRankMetric(col, value)}</span>}
+        />
+      ))}
     </div>
   );
 }
@@ -181,7 +230,15 @@ function DesktopOpenCell({
   );
 }
 
-export function BuildingCivRankTable({ ctx, data, rows, narrow, sortCol, sortDir, expandedCiv, onSort, onToggleExpand }: BuildingCivRankTableProps) {
+export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow, sortCol, sortDir, initialExpansion, onSort }: BuildingCivRankTableProps) {
+  const { narrow, active, tableRef, toggle, panelId } = useRankExpansion({
+    objectId: data.buildingId,
+    age: data.age,
+    rows,
+    narrow: requestedNarrow,
+    triggerKeys: (row) => row.autoSources?.map(({ key }) => key) ?? [],
+    initial: initialExpansion,
+  });
   const sortableSet = new Set(data.sortableCols);
   const ageLabel = AGE_ZH[data.age] ?? `${data.age}时代`;
 
@@ -190,7 +247,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow, sortCol, sortDir
     const activeMeta = BUILDING_RANK_COL_META_BY_KEY[activeMetricCol];
     return (
       <div className="ucr-table-wrap is-mobile">
-        <table className="ucr-table ucr-table--mobile">
+        <table ref={tableRef} className="ucr-table ucr-table--mobile">
           <colgroup>
             <col className="ucr-m-civ" />
             <col className="ucr-m-val" />
@@ -209,75 +266,67 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow, sortCol, sortDir
           </thead>
           <tbody>
             {rows.map((row) => {
-              const expanded = expandedCiv === row.civ;
+              const expanded = active?.civ === row.civ;
+              const id = panelId(row.civ);
               const simHref = buildBuildingRankSimHref(data.buildingId, row, data.age);
               const garrisonHref = data.isGarrisonHost ? buildBuildingRankGarrisonHref(data.buildingId, row, data.age) : null;
               const constructionHref = buildBuildingRankConstructionHref(ctx, data.buildingId, row, data.age);
               return (
                 <Fragment key={row.civ}>
-                  <tr className="ucr-row" data-civ={row.civ}>
-                    <td className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
+                  <tr className="ucr-row" data-civ={row.civ} data-rank-civ={row.civ}>
+                    <th scope="row" tabIndex={-1} className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
                       <div className="ucr-civ-head">
                         <CivIcon c={{ en: row.civ }} alt="" />
                         <span className="ucr-civ-name">{row.civZh}</span>
                       </div>
-                      <BuildingCivTags row={row} />
-                    </td>
+                      <BuildingCivTags row={row} narrow panelId={id} onToggle={(key) => toggle(row.civ, key)} />
+                    </th>
                     <td className={sortCol === 'civ' ? 'ucr-num-cell' : 'ucr-num-cell is-sorted'}>
                       <MetricCellContent data={data} row={row} col={activeMetricCol} />
                     </td>
                     <td className="ucr-action-cell">
-                      <button
-                        type="button"
-                        className="ucr-exp-btn"
-                        aria-expanded={expanded}
-                        aria-label={expanded ? `收起${row.civZh}明细` : `展开${row.civZh}明细`}
-                        onClick={() => onToggleExpand(row.civ)}
-                      >
-                        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />
-                      </button>
+                      <RankRowTrigger civZh={row.civZh} panelId={id} expanded={expanded} onClick={() => toggle(row.civ)} />
                     </td>
                   </tr>
-                  {expanded && (
-                    <tr className="ucr-detail-row" data-civ-detail={row.civ}>
-                      <td colSpan={3}>
-                        <div className="ucr-detail-box">
-                          <FoodFactDetail row={row} />
-                          <dl className="ucr-dl">
-                            {data.visibleCols.map((col) => {
-                              const meta = BUILDING_RANK_COL_META_BY_KEY[col];
-                              return (
-                                <div key={col} className="ucr-dl-item">
-                                  <dt>{meta.fullLabel}</dt>
-                                  <dd>
-                                    <MetricCellContent data={data} row={row} col={col} />
-                                  </dd>
-                                </div>
-                              );
-                            })}
-                          </dl>
-                          <div className="bcr-dl-actions">
-                            <Link className="bd-btn ucr-dl-sim" to={simHref} state={WORKSPACE_LINK_STATE} data-bcr-open="sim">
-                              <Icon name="flask-conical" />
-                              <span>在模拟器打开{ageLabel}满科技</span>
+                  <RankDetailRow panelId={id} civ={row.civ} open={expanded} narrow colSpan={3}>
+                    {expanded && (
+                      <div className="ucr-detail-box">
+                        <BuildingSourceCards row={row} />
+                        <FoodFactDetail row={row} />
+                        <dl className="ucr-dl">
+                          {data.visibleCols.map((col) => {
+                            const meta = BUILDING_RANK_COL_META_BY_KEY[col];
+                            return (
+                              <div key={col} className="ucr-dl-item">
+                                <dt>{meta.fullLabel}</dt>
+                                <dd>
+                                  <MetricCellContent data={data} row={row} col={col} />
+                                </dd>
+                              </div>
+                            );
+                          })}
+                        </dl>
+                        <div className="bcr-dl-actions">
+                          <Link className="bd-btn ucr-dl-sim" to={simHref} state={WORKSPACE_LINK_STATE} data-bcr-open="sim">
+                            <Icon name="flask-conical" />
+                            <span>在模拟器打开{ageLabel}满科技</span>
+                          </Link>
+                          {garrisonHref && (
+                            <Link className="bd-btn ucr-dl-sim" to={garrisonHref} state={WORKSPACE_LINK_STATE} data-bcr-open="garrison">
+                              <Icon name="shield" />
+                              <span>打开驻军预览</span>
                             </Link>
-                            {garrisonHref && (
-                              <Link className="bd-btn ucr-dl-sim" to={garrisonHref} state={WORKSPACE_LINK_STATE} data-bcr-open="garrison">
-                                <Icon name="shield" />
-                                <span>打开驻军预览</span>
-                              </Link>
-                            )}
-                            {constructionHref && (
-                              <Link className="bd-btn ucr-dl-sim" to={constructionHref} data-bcr-open="construction">
-                                <Icon name="users" />
-                                <span>比较多人施工</span>
-                              </Link>
-                            )}
-                          </div>
+                          )}
+                          {constructionHref && (
+                            <Link className="bd-btn ucr-dl-sim" to={constructionHref} data-bcr-open="construction">
+                              <Icon name="users" />
+                              <span>比较多人施工</span>
+                            </Link>
+                          )}
                         </div>
-                      </td>
-                    </tr>
-                  )}
+                      </div>
+                    )}
+                  </RankDetailRow>
                 </Fragment>
               );
             })}
@@ -291,7 +340,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow, sortCol, sortDir
 
   return (
     <div className="ucr-table-wrap">
-      <table className="ucr-table bcr-table--desktop" style={desktopStyle}>
+      <table ref={tableRef} className="ucr-table bcr-table--desktop" style={desktopStyle}>
         <colgroup>
           <col className="ucr-c-civ" />
           {data.visibleCols.map((col) => (
@@ -345,23 +394,34 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow, sortCol, sortDir
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.civ} className="ucr-row" data-civ={row.civ}>
-              <td className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
-                <div className="ucr-civ-head">
-                  <CivIcon c={{ en: row.civ }} alt="" />
-                  <span className="ucr-civ-name">{row.civZh}</span>
-                </div>
-                <BuildingCivTags row={row} />
-              </td>
-              {data.visibleCols.map((col) => (
-                <td key={col} className={sortCol === col ? 'ucr-num-cell is-sorted' : 'ucr-num-cell'}>
-                  <MetricCellContent data={data} row={row} col={col} />
-                </td>
-              ))}
-              <DesktopOpenCell ctx={ctx} data={data} row={row} ageLabel={ageLabel} />
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const id = panelId(row.civ);
+            const key = active?.civ === row.civ && active.kind === 'source' ? active.triggerKey : undefined;
+            return (
+              <Fragment key={row.civ}>
+                <tr className="ucr-row" data-civ={row.civ} data-rank-civ={row.civ}>
+                  <th scope="row" tabIndex={-1} className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
+                    <div className="ucr-civ-head">
+                      <CivIcon c={{ en: row.civ }} alt="" />
+                      <span className="ucr-civ-name">{row.civZh}</span>
+                    </div>
+                    <BuildingCivTags row={row} narrow={false} panelId={id} activeKey={key} onToggle={(trigger) => toggle(row.civ, trigger)} />
+                  </th>
+                  {data.visibleCols.map((col) => (
+                    <td key={col} className={sortCol === col ? 'ucr-num-cell is-sorted' : 'ucr-num-cell'}>
+                      <MetricCellContent data={data} row={row} col={col} />
+                    </td>
+                  ))}
+                  <DesktopOpenCell ctx={ctx} data={data} row={row} ageLabel={ageLabel} />
+                </tr>
+                {!!row.autoSources?.length && (
+                  <RankDetailRow panelId={id} civ={row.civ} open={!!key} narrow={false} colSpan={data.visibleCols.length + 2}>
+                    {key && <BuildingSourceCards row={row} activeKey={key} />}
+                  </RankDetailRow>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>

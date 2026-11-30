@@ -281,7 +281,7 @@
 .bcr-c-open-3 {
   width: 132px;
 }
-.ucr-table thead th {
+.ucr-table > thead > tr > th {
   padding: 0;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-2);
@@ -356,22 +356,22 @@
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
-.ucr-table tbody td {
+.ucr-table > tbody > tr > :is(td, th.ucr-civ-cell) {
   border-bottom: 1px solid var(--color-line);
   vertical-align: middle;
 }
-.ucr-table tbody tr:last-child td {
+.ucr-table > tbody > tr:last-child > :is(td, th.ucr-civ-cell) {
   border-bottom: 0;
 }
-.ucr-row.is-selected td,
-.ucr-row.is-selected td.is-sorted {
+.ucr-row.is-selected :is(td, th.ucr-civ-cell),
+.ucr-row.is-selected .is-sorted {
   background: var(--color-route-current);
 }
 .ucr-row.is-selected .ucr-all-tech,
 .ucr-row.is-selected .ucr-na {
   color: var(--color-text-2);
 }
-.ucr-row td.is-sorted {
+.ucr-row .is-sorted {
   background: var(--color-surface-2);
 }
 .ucr-table td.ucr-action-cell {
@@ -391,9 +391,137 @@
   height: 44px;
   flex-shrink: 0;
 }
-.ucr-table td.ucr-civ-cell {
+.ucr-table th.ucr-civ-cell {
   padding: var(--space-2);
+  font-weight: normal;
   text-align: left;
+}
+
+.ucr-source-btn,
+.ucr-source-text {
+  max-width: 100%;
+  color: var(--color-link);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ucr-source-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-link-soft);
+  text-align: left;
+  cursor: pointer;
+}
+.ucr-source-btn .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.ucr-source-btn:focus-visible,
+.ucr-exp-btn:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 1px;
+}
+.ucr-source-text {
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-link-soft);
+}
+.ucr-detail-row[hidden] {
+  display: none;
+}
+.ucr-source-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3);
+}
+.ucr-source-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-link);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ucr-source-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+.ucr-source-head > strong {
+  font-size: var(--fs-sm);
+}
+.ucr-source-head > span,
+.ucr-source-note {
+  color: var(--color-muted);
+}
+.ucr-source-note,
+.ucr-source-notes {
+  margin: var(--space-1) 0 0;
+  line-height: 1.5;
+}
+.ucr-source-notes {
+  padding-left: var(--space-4);
+  color: var(--color-text-2);
+}
+.ucr-source-values {
+  min-width: 0;
+}
+.ucr-source-metrics {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ucr-source-metrics :is(th, td) {
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--color-line);
+  text-align: right;
+}
+.ucr-source-metrics th {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.ucr-source-metrics th:first-child {
+  text-align: left;
+}
+.ucr-source-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.ucr-quote-table .ucr-est,
+.ucr-quote-stages .ucr-est {
+  margin-inline-start: var(--space-1);
+}
+.ucr-quote-stages > div + div {
+  margin-top: var(--space-2);
+}
+@media (max-width: 720px) {
+  .ucr-detail-box > .ucr-source-list {
+    margin: 0 0 var(--space-3);
+  }
+  .ucr-source-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-2);
+  }
 }
 .ucr-table td.ucr-num-cell {
   padding: 6px 4px;
@@ -624,7 +752,7 @@
   text-align: right;
   white-space: nowrap;
 }
-.ucr-detail-row td {
+.ucr-detail-row > td {
   padding: 0;
   background: var(--color-surface-2);
 }

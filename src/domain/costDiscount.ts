@@ -26,6 +26,11 @@ export interface AppliedLine extends CostBonusLine {
   /** 只减部分资源时列出（如葡萄牙只减黄金） */
   res: string[] | null;
 }
+export type VisibleDiscount = { line: AppliedLine; tier: number; resources: string[] };
+export type DiscountProbe = {
+  onVisible: (discount: VisibleDiscount) => void;
+  onOmit?: (key: string) => void;
+};
 export interface CostDiscount {
   civ: string;
   /** 取价时代 */
@@ -58,7 +63,7 @@ export function discountedCost(
   u: { id: number; cost: Cost },
   civEn: string,
   age: number,
-  opts: { techIds?: ReadonlySet<number>; table?: Record<string, DatCostDiscount[]> } = {},
+  opts: { techIds?: ReadonlySet<number>; table?: Record<string, DatCostDiscount[]>; discountProbe?: DiscountProbe } = {},
 ): CostDiscount {
   const table = opts.table ?? DAT.costDiscounts ?? {};
   const base = { ...u.cost };
@@ -67,6 +72,7 @@ export function discountedCost(
   const applied: AppliedLine[] = [],
     unsupported: CostBonusLine[] = [],
     half: (CostBonusLine & { res: string[] })[] = [];
+  const records = opts.discountProbe ? ([] as VisibleDiscount[]) : undefined;
   (table[civEn] ?? []).forEach((d) => {
     d.groups.forEach((g) => {
       if (!g.units.includes(u.id)) return;
@@ -81,7 +87,9 @@ export function discountedCost(
       }
       touched.forEach((r) => (factor[r] = (factor[r] ?? 1) * tier));
       const res = [...new Set(touched)];
-      applied.push({ ...lineOf(civEn, { idx: match.idx, techs: d.techs }), pct: match.pct, res: ALL.every((r) => res.includes(r)) ? null : res });
+      const line = { ...lineOf(civEn, { idx: match.idx, techs: d.techs }), pct: match.pct, res: ALL.every((r) => res.includes(r)) ? null : res };
+      applied.push(line);
+      records?.push({ line, tier, resources: res });
     });
   });
   const exact: Cost = {},
@@ -90,6 +98,21 @@ export function discountedCost(
     exact[r] = base[r]! * (factor[r] ?? 1);
     cost[r] = priceFromRawFactor(base[r]!, factor[r] ?? 1);
   });
+  if (records?.length && opts.discountProbe) {
+    const keys = new Set(records.map(({ line }) => line.idx));
+    for (const idx of keys) {
+      opts.discountProbe.onOmit?.(`civ:${civEn}:bonus:${idx}`);
+      const without: Record<string, number> = {};
+      for (const record of records) {
+        if (record.line.idx === idx) continue;
+        for (const r of record.resources) without[r] = (without[r] ?? 1) * record.tier;
+      }
+      const changed = new Set(ALL.filter((r) => base[r] && cost[r] !== priceFromRawFactor(base[r]!, without[r] ?? 1)));
+      for (const record of records) {
+        if (record.line.idx === idx && record.resources.some((r) => changed.has(r))) opts.discountProbe.onVisible(record);
+      }
+    }
+  }
   const noCost: CostBonusLine[] = [];
   if (opts.techIds) {
     const byIdx = new Map<number, number[]>();

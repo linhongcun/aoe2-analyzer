@@ -113,7 +113,7 @@ test('#1399 桌面 1280：569/38/283 正例、0 圣物基线与联动、浅深�
 
   // 选中行 + 按文明排序列（浅色）：验证标签背景固定为 --color-surface 且对比度零违规
   await s569.locator('button.ucr-sort.is-civ').click();
-  await expect(lithRow569.locator('td.ucr-civ-cell')).toHaveClass(/is-sorted/);
+  await expect(lithRow569.locator('th.ucr-civ-cell[scope="row"]')).toHaveClass(/is-sorted/);
   const lightTagColors = await lithRow569.locator('[data-t="ucr-relic-tag"]').evaluate((el) => {
     const cs = window.getComputedStyle(el);
     return { bg: cs.backgroundColor, color: cs.color, borderColor: cs.borderTopColor };
