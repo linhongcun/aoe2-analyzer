@@ -16,10 +16,63 @@ import { tech, techById, techs } from './helpers';
 
 const filters = (overrides: Partial<TechListFilters> = {}): TechListFilters => ({ query: '', type: '', age: '', building: '', release: '', ...overrides });
 const ids = (overrides: Partial<TechListFilters>) => filterTechList(techs, filters(overrides)).map((t) => t.id);
+const releaseOrder = [
+  'dlc:0',
+  'dlc:1',
+  'dlc:2',
+  'dlc:3',
+  'dlc:4',
+  'dlc:5',
+  'update:42848',
+  'dlc:6',
+  'dlc:7',
+  'dlc:8',
+  'update:81058',
+  'dlc:9',
+  'dlc:10',
+  'update:99311',
+  'update:141935',
+  'dlc:11',
+  'dlc:12',
+  'dlc:13',
+] as const;
+const knownReleaseKeys = new Set<string>(releaseOrder);
+const releaseKey = (t: (typeof techs)[number]) => (t.introducedUpdate ? `update:${t.introducedUpdate}` : `dlc:${t.dlc}`);
+const expectedDefaultIds = [
+  ...releaseOrder.flatMap((key) => techs.filter((t) => releaseKey(t) === key).map((t) => t.id)),
+  ...techs.filter((t) => t.introducedUpdate && !knownReleaseKeys.has(releaseKey(t))).map((t) => t.id),
+  ...techs.filter((t) => techIsUnlabeled(t)).map((t) => t.id),
+];
+const originalReleaseIds = techs.filter((t) => t.dlc === 0 && !t.introducedUpdate).map((t) => t.id);
+const originalReleaseCount = originalReleaseIds.length;
 
 describe('#883 科技目录搜索与筛选', () => {
-  it('默认保持源顺序，分母是当时目录长度', () => {
-    expect(ids({})).toEqual(techs.map((t) => t.id));
+  it('默认按首发版本排序，版本内保持源序且目录无重复', () => {
+    const shown = filterTechList(techs, filters({}));
+    expect(shown.map((t) => t.id)).toEqual(expectedDefaultIds);
+    expect(shown).toHaveLength(techs.length);
+    expect(new Set(shown.map((t) => t.id)).size).toBe(techs.length);
+    expect(shown.slice(0, originalReleaseCount).map((t) => t.id)).toEqual(originalReleaseIds);
+    expect(ids({ release: 'update' })).toEqual([486, 49, 875, 46, 902]);
+  });
+
+  it('未知更新号排在已知时间线后、未标注前，两组都保留源序', () => {
+    const sample = tech('Fletching');
+    const knownUpdate = techById[875]!;
+    const fixture = [
+      { ...sample, id: -1, dlc: null, introducedUpdate: '99999' },
+      { ...sample, id: -2, dlc: null, introducedUpdate: undefined },
+      knownUpdate,
+      { ...sample, id: -3, dlc: 13, introducedUpdate: undefined },
+      { ...sample, id: -4, dlc: null, introducedUpdate: '1' },
+      { ...sample, id: -5, dlc: null, introducedUpdate: undefined },
+      { ...sample, id: -6, dlc: 0, introducedUpdate: undefined },
+    ];
+    expect(filterTechList(fixture, filters({})).map((t) => t.id)).toEqual([-6, 875, -3, -1, -4, -2, -5]);
+    const unlabeledIds = filterTechList(fixture, filters({ release: 'none' }));
+    expect(unlabeledIds.map((t) => t.id)).toEqual([-2, -5]);
+    expect(unlabeledIds.every(techIsUnlabeled)).toBe(true);
+    expect(filterTechList(fixture, filters({ release: 'update' })).map((t) => t.id)).toEqual([875, -1, -4]);
   });
 
   it('类别、时代、建筑、首发在同一条记录上 AND', () => {
@@ -28,7 +81,10 @@ describe('#883 科技目录搜索与筛选', () => {
     expect(matched.every((t) => t.type === 'UniqueTech' && t.age === yeomen.age && t.bz === yeomen.bz && t.dlc === yeomen.dlc)).toBe(true);
     expect(matched.map((t) => t.id)).toContain(3);
     expect(matched.map((t) => t.id)).toEqual(
-      techs.filter((t) => t.type === 'UniqueTech' && t.age === yeomen.age && t.bz === yeomen.bz && t.dlc === yeomen.dlc).map((t) => t.id),
+      expectedDefaultIds.filter((id) => {
+        const t = techById[id]!;
+        return t.type === 'UniqueTech' && t.age === yeomen.age && t.bz === yeomen.bz && t.dlc === yeomen.dlc;
+      }),
     );
   });
 
@@ -38,8 +94,8 @@ describe('#883 科技目录搜索与筛选', () => {
 
   it('未标注计数与 none 筛选一致，免费更新走 introducedUpdate', () => {
     expect(unlabeledTechCount(techs)).toBe(techs.filter((t) => techIsUnlabeled(t)).length);
-    expect(ids({ release: 'none' })).toEqual(techs.filter((t) => techIsUnlabeled(t)).map((t) => t.id));
-    expect(ids({ release: 'update' })).toEqual(techs.filter((t) => t.introducedUpdate).map((t) => t.id));
+    expect(ids({ release: 'none' })).toEqual(expectedDefaultIds.filter((id) => techIsUnlabeled(techById[id]!)));
+    expect(ids({ release: 'update' })).toEqual([486, 49, 875, 46, 902]);
     expect(ids({ release: 'update' })).toHaveLength(5);
     expect(unlabeledTechCount(techs)).toBe(0);
   });
@@ -60,8 +116,8 @@ describe('#883 科技目录搜索与筛选', () => {
     expect(ids({ query: 'Crane quins' })).toEqual([1452]);
   });
 
-  it('堡垒按源顺序保留同名两条，并带上包含匹配', () => {
-    expect(ids({ query: '堡垒' })).toEqual([455, 482, 996, 7]);
+  it('堡垒按首发顺序保留同名两条，并带上包含匹配', () => {
+    expect(ids({ query: '堡垒' })).toEqual([482, 455, 7, 996]);
     const named = filterTechList(techs, filters({ query: '堡垒' })).filter((t) => t.zh === '堡垒');
     expect(named.map((t) => [t.id, t.en, t.age, t.civs[0]])).toEqual([
       [482, 'Stronghold', 3, 'Celts'],
@@ -87,7 +143,7 @@ describe('#883 科技目录搜索与筛选', () => {
     expect(techCivLabel(techById[1014]!)).toBe('');
     expect(techCivLabel(techById[1013]!)).toBe('');
     expect(techCivLabel(techById[1012]!)).toBe('');
-    expect(ids({ type: 'UniqueTech' })).toEqual(techs.filter((t) => t.type === 'UniqueTech').map((t) => t.id));
+    expect(ids({ type: 'UniqueTech' })).toEqual(expectedDefaultIds.filter((id) => techById[id]!.type === 'UniqueTech'));
     expect(ids({ type: 'RegionalTech' })).toEqual([1452]);
   });
 
