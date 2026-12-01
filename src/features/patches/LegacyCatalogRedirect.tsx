@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { civs, coreCache, loadCore, type Core } from '../../data';
+import { civByEn, coreCache, loadCore, type Core } from '../../data';
 import { usePatchArchives } from '../../data/patchHistory';
 import { archivedTarget, historyFor } from '../../domain/patchHistory';
 import type { LegacyHistoryBookmark } from '../../domain/patches';
@@ -61,7 +61,7 @@ function LegacyActiveCatalogRedirect({ target }: { target: LegacyHistoryBookmark
   if (failed) return <BookmarkLoadState error retry={retry} />;
   if (!core) return <BookmarkLoadState error={false} />;
   if (target.type === 'civ') {
-    const civ = civs.find((item) => item.en === target.id);
+    const civ = civByEn(target.id);
     return civ ? <Navigate to={`/civ/${encodeURIComponent(civ.en)}?tab=history`} replace /> : <Navigate to="/" replace />;
   }
   const numericId = Number(target.id);
