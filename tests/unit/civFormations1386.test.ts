@@ -28,7 +28,7 @@ const SUPERSEDED_BY_LATER = new Map<string, string>([
   ['Poles', '372fbdd43c4902b9d03ef1dc69dcf203cb2f8e6e'],
   ['Spanish', '798133a5f20ee5b2b7261895bca3c505495415a6'],
   ['Japanese', '798133a5f20ee5b2b7261895bca3c505495415a6'],
-  ['Wei', '204a5037deb35ef204a79c9c6cdac2380c644d8d'],
+  ['Wei', 'd93b41bb62b2c8d54f82edfbf351c8d091bb4a1a'],
 ]);
 const BATCH_1_SHA = 'bc3c0bc5e50f7e3e7f92ab159d8b8e965f0023b8';
 

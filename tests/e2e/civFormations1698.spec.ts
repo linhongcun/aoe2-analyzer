@@ -11,6 +11,7 @@ test('魏国移动端两列路线入口、冻结详情与非魏国单列回归',
   await expect(weiTabs.nth(1)).toContainText('帝王有限金拉锯');
   await expect(weiTabs.nth(2)).toContainText('帝王断金残局');
   await expect(weiTabs.nth(3)).toContainText('鲜卑过渡');
+  await expect(weiTabs.nth(0)).toContainText('待实战验证');
 
   const weiBoxes = await weiTabs.evaluateAll((items) =>
     items.map((item) => {
@@ -34,17 +35,59 @@ test('魏国移动端两列路线入口、冻结详情与非魏国单列回归',
   await expect(page.getByRole('link', { name: '混编算例：对法兰克游侠' })).toBeVisible();
   await expect(page.getByRole('link', { name: '研究费明细' })).toBeVisible();
 
-  await cavalry.focus();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await cavalry.scrollIntoViewIfNeeded();
+  await cavalry.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
+  const cavalryPosition = await cavalry.evaluate((element) => ({
+    scrollY: window.scrollY,
+    top: element.getBoundingClientRect().top,
+  }));
+  expect(cavalryPosition.scrollY).toBeGreaterThan(0);
   await cavalry.press('Enter');
   await expect(page).toHaveURL(/#\/unit\/1946\?civ=Wei(?:&[^#]*)?$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/civ\/Wei#formations$/);
   await expect(weiTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(cavalry).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(cavalryPosition.scrollY);
+  await expect
+    .poll(async () => Math.abs((await cavalry.boundingBox())!.y - cavalryPosition.top))
+    .toBeLessThanOrEqual(1);
 
-  await weiTabs.nth(3)!.click();
-  await expect(page.locator('#formation-wei-hussar-xianbei')).toBeVisible();
+  const technology = page.locator('.formation-display-sections a[href*="/tech/"]').first();
+  await expect(technology).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await technology.scrollIntoViewIfNeeded();
+  await technology.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
+  const technologyPosition = await technology.evaluate((element) => ({
+    scrollY: window.scrollY,
+    top: element.getBoundingClientRect().top,
+  }));
+  expect(technologyPosition.scrollY).toBeGreaterThan(0);
+  await technology.press('Enter');
+  await expect(page).toHaveURL(/#\/tech\/\d+\?civ=Wei(?:&[^#]*)?$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civ\/Wei#formations$/);
+  await expect(weiTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect(technology).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(technologyPosition.scrollY);
+  await expect
+    .poll(async () => Math.abs((await technology.boundingBox())!.y - technologyPosition.top))
+    .toBeLessThanOrEqual(1);
+
+  const transitionTab = weiTabs.nth(3)!;
+  await expect(transitionTab).toHaveAccessibleName(/过渡窗口未实战验证\s*$/);
+  await expect(transitionTab.locator('.formation-tab-badge')).toHaveText('过渡窗口未实战验证');
+  await transitionTab.click();
+  const transitionPanel = page.locator('.formation-card').filter({ has: page.locator('#formation-wei-hussar-xianbei') });
+  await expect(transitionPanel).toBeVisible();
   await expect(page.getByText('过渡窗口未实战验证').first()).toBeVisible();
+  const inlineEvidence = transitionPanel.locator('.formation-display-sections .formation-source-links a');
+  await expect(inlineEvidence).toHaveCount(1);
+  await expect(inlineEvidence).toContainText('对马扎尔');
+  const sources = page.locator('#formation-wei-hussar-xianbei-sources');
+  await sources.locator('summary').click();
+  await expect(sources.getByRole('link', { name: /30 鲜卑拉扯负 22 法兰克游侠/ })).toBeVisible();
   await expect(page.getByText('日本冠军剑士')).toHaveCount(0);
   await page.goto('./#/civ/Wei#formation-wei-hussar-xianbei');
   await expect(page.locator('#formation-wei-hussar-xianbei')).toBeVisible();

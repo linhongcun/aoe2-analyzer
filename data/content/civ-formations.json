@@ -16557,7 +16557,7 @@
     "civ": "Wei",
     "lead": "按成军阶段和手上黄金选路线，再看前置与转轨时机。",
     "source": {
-      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1679-L1711",
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1679-L1711",
       "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
       "boundary": "冻结参数记录为 v0.124.0 / d0a4548 / DE 188329；补充重放为 v0.124.3 / build 4f5ed90，仅覆盖报告所列配置，不替代原始记录。旧路历史链接与 B/C 新路线未在该重放中核验。模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
     },
@@ -16718,7 +16718,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1683-L1689",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1683-L1689",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }
@@ -16885,7 +16885,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1691-L1697",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1691-L1697",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }
@@ -17003,7 +17003,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1699-L1704",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1699-L1704",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }
@@ -17070,15 +17070,14 @@
           {
             "id": "transition",
             "title": "转轨信号",
-            "text": "升级负担与黄金无法支撑时优先保兵量；后续帝王主力依黄金状态转有限金或断金路线。"
+            "text": "升级负担与黄金无法支撑时优先保兵量；进入帝王后按黄金与升级状态转路：两条常规线都能持续补金时转 A「帝王正面输出」；黄金只够一条常规线时转 B「帝王有限金拉锯」；关键升级已完成且黄金断供时转 C「帝王断金残局」。"
           },
           {
             "id": "historical-evidence",
             "title": "实战反馈与模型分开看",
             "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录，冻结原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 本轮未重放这两条旧路链接。",
             "evidenceLinks": [
-              0,
-              1
+              0
             ]
           }
         ],
@@ -17107,7 +17106,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1706-L1711",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1706-L1711",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }

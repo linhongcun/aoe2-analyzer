@@ -6,7 +6,7 @@ import { DATA_PATCH } from '../../src/data/sources';
 import { projectFormation } from '../../src/domain/civFormations';
 import { formationProblems } from '../../scripts/check-civ-formations.mjs';
 
-const SOURCE_SHA = '204a5037deb35ef204a79c9c6cdac2380c644d8d';
+const SOURCE_SHA = 'd93b41bb62b2c8d54f82edfbf351c8d091bb4a1a';
 const wei = civFormationContent.find(({ civ }) => civ === 'Wei')!;
 const contractWei = formationContract.civs.find(({ civ }) => civ === 'Wei')!;
 
@@ -22,6 +22,18 @@ describe('#1698 魏国推荐阵容', () => {
     ]);
     expect(wei.routes.map(({ conditionLabel }) => conditionLabel)).toEqual(['当前场景', '当前场景', '当前场景', '当前场景']);
     expect(contractWei.routes.map(({ id }) => id)).toEqual(wei.routes.map(({ id }) => id));
+  });
+
+  it('鲜卑过渡面板只展示马扎尔混编，转轨条件覆盖帝王 A/B/C', () => {
+    const route = wei.routes[3]!;
+    const transition = route.displaySections?.find(({ id }) => id === 'transition');
+    const historical = route.displaySections?.find(({ id }) => id === 'historical-evidence');
+    expect(transition?.text).toContain('两条常规线都能持续补金时转 A「帝王正面输出」');
+    expect(transition?.text).toContain('黄金只够一条常规线时转 B「帝王有限金拉锯」');
+    expect(transition?.text).toContain('关键升级已完成且黄金断供时转 C「帝王断金残局」');
+    expect(historical?.evidenceLinks).toEqual([0]);
+    expect(route.evidence.links?.[0]?.label).toContain('对马扎尔');
+    expect(route.evidence.links?.[1]?.label).toContain('法兰克游侠');
   });
 
   it('playtestLabel 只覆盖展示文案，不改旧路线状态与新路线 pending 状态', () => {

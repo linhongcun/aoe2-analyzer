@@ -56,8 +56,10 @@ function buildTabMeta(view: VisibleFormationView, groupInfo?: { groupTitle: stri
   else if (view.status === 'historical') badges.push({ text: '版本待复核', tone: 'warn' });
   else {
     if (route.status === 'candidate') badges.push({ text: '限定候选', tone: 'warn' });
-    if (route.playtest === 'pending') badges.push({ text: '待实战验证', tone: 'neutral' });
-    else if (route.playtest === 'reported') badges.push({ text: '用户报告用过', tone: 'neutral' });
+    const playtestLabel =
+      route.playtestLabel ??
+      (route.playtest === 'pending' ? '待实战验证' : route.playtest === 'reported' ? '用户报告用过' : undefined);
+    if (playtestLabel) badges.push({ text: playtestLabel, tone: 'neutral' });
   }
 
   return {
