@@ -9,6 +9,7 @@ import {
   canLoadHighResolutionDay,
   disposeOwnedTexture,
   MAX_GL_ERROR_DRAIN_ATTEMPTS,
+  prepareAndSwapMaterialMap,
   prepareCandidateTexture,
 } from '../../src/features/civs/globe/textureUpgrade';
 import {
@@ -22,7 +23,8 @@ import {
   unitVec3ToLatLng,
 } from '../../src/features/civs/globe/math';
 import type { SinglePinLayout } from '../../src/features/civs/globe/types';
-import type { Texture, WebGLRenderer } from 'three';
+import { MeshPhongMaterial, Texture } from 'three';
+import type { WebGLRenderer } from 'three';
 
 const ALL_ITEMS = buildGlobeCivItems(civs);
 const ALL_EN = new Set(civs.map((civ) => civ.en));
@@ -275,14 +277,21 @@ describe('Issue 1692 可选 4K 色图门槛与上传生命周期', () => {
     const skipped = prepareCandidateTexture({ initTexture: () => undefined } as unknown as Pick<WebGLRenderer, 'initTexture'>, stuckGl, {} as Texture, () => true);
     expect(skipped).toEqual({ kind: 'gl-errors', phase: 'preexisting', errors: Array(MAX_GL_ERROR_DRAIN_ATTEMPTS).fill(0x0502), drained: false });
 
-    const errors = [0];
-    const uploadGl = {
-      NO_ERROR: 0,
-      getError: () => errors.shift() ?? 0,
-      isContextLost: () => false,
-    } as unknown as WebGLRenderingContext;
-    const uploaded = prepareCandidateTexture({ initTexture: () => errors.push(0x0502) } as unknown as Pick<WebGLRenderer, 'initTexture'>, uploadGl, {} as Texture, () => true);
-    expect(uploaded).toEqual({ kind: 'gl-errors', phase: 'upload', errors: [0x0502], drained: true });
+    for (const errorCode of [0x0502, 0x0505]) {
+      const errors = [0];
+      const uploadGl = {
+        NO_ERROR: 0,
+        getError: () => errors.shift() ?? 0,
+        isContextLost: () => false,
+      } as unknown as WebGLRenderingContext;
+      const uploaded = prepareCandidateTexture(
+        { initTexture: () => errors.push(errorCode) } as unknown as Pick<WebGLRenderer, 'initTexture'>,
+        uploadGl,
+        {} as Texture,
+        () => true,
+      );
+      expect(uploaded).toEqual({ kind: 'gl-errors', phase: 'upload', errors: [errorCode], drained: true });
+    }
   });
 
   it('在 context loss、同步异常与重复释放时保留安全生命周期', () => {
@@ -329,5 +338,52 @@ describe('Issue 1692 可选 4K 色图门槛与上传生命周期', () => {
     expect(initCalls).toBe(1);
     expect(prepareCandidateTexture(renderer, gl, {} as Texture, () => false)).toEqual({ kind: 'disposed' });
     expect(initCalls).toBe(1);
+  });
+
+  it('候选纹理上传成功后才替换实际地球材质贴图', () => {
+    const previousDayTexture = new Texture();
+    const highResTexture = new Texture();
+    const material = new MeshPhongMaterial({ map: previousDayTexture });
+    const gl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => false,
+    } as unknown as WebGLRenderingContext;
+    let initializedTexture: Texture | null = null;
+    let mapDuringInitialization: Texture | null = null;
+    const renderer = {
+      initTexture: (texture: Texture) => {
+        initializedTexture = texture;
+        mapDuringInitialization = material.map;
+      },
+    } as unknown as Pick<WebGLRenderer, 'initTexture'>;
+
+    expect(prepareAndSwapMaterialMap(renderer, gl, material, highResTexture, () => true)).toEqual({ kind: 'ready' });
+    expect(initializedTexture).toBe(highResTexture);
+    expect(mapDuringInitialization).toBe(previousDayTexture);
+    expect(material.map).toBe(highResTexture);
+  });
+
+  it('initTexture 期间 context loss 时保留原地球材质贴图', () => {
+    const previousDayTexture = new Texture();
+    const highResTexture = new Texture();
+    const material = new MeshPhongMaterial({ map: previousDayTexture });
+    let contextLost = false;
+    let initCalls = 0;
+    const gl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => contextLost,
+    } as unknown as WebGLRenderingContext;
+    const renderer = {
+      initTexture: () => {
+        initCalls++;
+        contextLost = true;
+      },
+    } as unknown as Pick<WebGLRenderer, 'initTexture'>;
+
+    expect(prepareAndSwapMaterialMap(renderer, gl, material, highResTexture, () => true)).toEqual({ kind: 'context-lost' });
+    expect(initCalls).toBe(1);
+    expect(material.map).toBe(previousDayTexture);
   });
 });

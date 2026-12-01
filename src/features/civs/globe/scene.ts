@@ -1,6 +1,6 @@
 import { cameraPositionFromPose, clamp, clampPose, dotVec3, GLOBE_FOV_DEG, interpolatePose, latLngToUnitVec3, MAX_ALTITUDE, MIN_ALTITUDE } from './math';
 import { ATMOSPHERE_FRAGMENT_SHADER, ATMOSPHERE_VERTEX_SHADER, createStarfieldBuffers, readGlobePalette } from './shaders';
-import { canLoadHighResolutionDay, disposeOwnedTexture, MAX_GL_ERROR_DRAIN_ATTEMPTS, prepareCandidateTexture } from './textureUpgrade';
+import { canLoadHighResolutionDay, disposeOwnedTexture, MAX_GL_ERROR_DRAIN_ATTEMPTS, prepareAndSwapMaterialMap } from './textureUpgrade';
 import type { CameraPose, GlobeSceneCallbacks, GlobeSceneHandle, GlobeTextureUrls, ProjectedPoint, Vec3 } from './types';
 import type { Texture } from 'three';
 
@@ -159,14 +159,9 @@ export async function mountGlobeScene(
           texture.colorSpace = SRGBColorSpace;
           texture.anisotropy = maxAniso;
 
-          const result = prepareCandidateTexture(renderer, renderer.getContext(), texture, () => !disposed && !contextLost);
+          const result = prepareAndSwapMaterialMap(renderer, renderer.getContext(), earthMat, texture, () => !disposed && !contextLost);
           if (result.kind === 'ready') {
-            if (disposed || contextLost) {
-              disposeTexture(texture);
-              return;
-            }
             const previousDayTexture = dayTex;
-            earthMat.map = texture;
             dayTex = texture;
             disposeTexture(previousDayTexture);
             return;

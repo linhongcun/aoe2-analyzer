@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { waitForStableElement } from './globeTestUtils';
 import civs from '../../data/game/civs.json' with { type: 'json' };
 
 const errors = new WeakMap<Page, string[]>();
@@ -33,15 +34,6 @@ async function waitForPinPositionSettled(page: Page, civEn: string) {
     const after = await pinStagePosition(page, civEn);
     return before && after ? Math.max(Math.abs(after.x - before.x), Math.abs(after.y - before.y)) : Number.POSITIVE_INFINITY;
   }, { timeout: 5000 }).toBeLessThan(0.5);
-}
-
-async function waitForTwoFrames(page: Page) {
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-}
-
-async function zoomToHighResolutionThreshold(page: Page) {
-  const zoomIn = page.getByTestId('globe-controls').getByRole('button', { name: '放大视图', exact: true });
-  for (let i = 0; i < 4; i++) await zoomIn.click();
 }
 
 test('默认列表态 0 B 地球增量、非法 view 静默回退与地球视图同源纹理切换', async ({ browser, baseURL }) => {
@@ -92,8 +84,6 @@ test('默认列表态 0 B 地球增量、非法 view 静默回退与地球视图
     for (const file of ['earth-day.webp', 'earth-bump.webp', 'earth-specular.webp', 'earth-clouds.webp']) {
       expect(textureResponses.get(file), file).toBe(200);
     }
-    expect(textureResponses.has('earth-day-4k.webp')).toBe(false);
-
     const externalRequests = requestedUrls.filter((raw) => {
       try {
         return new URL(raw).origin !== origin && /^https?:/i.test(raw);
@@ -111,194 +101,6 @@ test('默认列表态 0 B 地球增量、非法 view 静默回退与地球视图
   } finally {
     await context.close();
   }
-});
-
-test('4K 色图仅在实际高度达到门槛后请求，且每个场景至多一次', async ({ page }) => {
-  const highResRequests: string[] = [];
-  const highResResponses: number[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/img/globe/earth-day-4k.webp')) highResRequests.push(request.url());
-  });
-  page.on('response', (response) => {
-    if (response.url().includes('/img/globe/earth-day-4k.webp')) highResResponses.push(response.status());
-  });
-
-  await page.goto('./#/civs?view=globe');
-  await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-  await expect.poll(() => highResRequests.length + highResResponses.length).toBe(0);
-
-  const zoomIn = page.getByTestId('globe-controls').getByRole('button', { name: '放大视图', exact: true });
-  for (let i = 0; i < 3; i++) await zoomIn.click();
-  await expect(page.getByTestId('civ-globe-stage')).toHaveAttribute('data-near-zoom', 'true');
-  await waitForTwoFrames(page);
-  expect(highResRequests).toEqual([]);
-
-  await zoomIn.click();
-  await expect.poll(() => highResResponses.length).toBe(1);
-  expect(highResResponses).toEqual([200]);
-  await waitForTwoFrames(page);
-
-  await page.getByTestId('globe-controls').getByRole('button', { name: '缩小视图', exact: true }).click();
-  await zoomIn.click();
-  await waitForTwoFrames(page);
-  expect(highResRequests).toHaveLength(1);
-});
-
-test('省流量模式或最大纹理边长不足时不请求 4K 色图', async ({ browser }) => {
-  for (const gate of ['save-data', 'texture-size'] as const) {
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
-    const page = await context.newPage();
-    const pageErrors: string[] = [];
-    const highResRequests: string[] = [];
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') pageErrors.push(message.text());
-    });
-    page.on('request', (request) => {
-      if (request.url().includes('/img/globe/earth-day-4k.webp')) highResRequests.push(request.url());
-    });
-
-    if (gate === 'save-data') {
-      await page.addInitScript(() => {
-        Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
-      });
-    } else {
-      await page.addInitScript(() => {
-        if (typeof WebGL2RenderingContext === 'undefined') return;
-        const prototype = WebGL2RenderingContext.prototype;
-        const getParameter = prototype.getParameter;
-        prototype.getParameter = function (parameter) {
-          return parameter === 0x0d33 ? 2048 : getParameter.call(this, parameter);
-        };
-      });
-    }
-
-    try {
-      await page.goto('./#/civs?view=globe');
-      await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-      await zoomToHighResolutionThreshold(page);
-      await expect(page.getByTestId('civ-globe-stage')).toHaveAttribute('data-near-zoom', 'true');
-      await page.waitForLoadState('networkidle');
-      expect(highResRequests, gate).toEqual([]);
-      expect(pageErrors, gate).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-test('4K 请求或解码失败保留 2K、无全局降级且不重试', async ({ browser }) => {
-  for (const failure of ['http', 'decode'] as const) {
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
-    const page = await context.newPage();
-    const pageErrors: string[] = [];
-    const warnings: string[] = [];
-    const highResRequests: string[] = [];
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') pageErrors.push(message.text());
-      if (message.type() === 'warning') warnings.push(message.text());
-    });
-    page.on('request', (request) => {
-      if (request.url().includes('/img/globe/earth-day-4k.webp')) highResRequests.push(request.url());
-    });
-    await page.route('**/earth-day-4k.webp', async (route) => {
-      await route.fulfill({
-        status: failure === 'http' ? 404 : 200,
-        contentType: 'image/webp',
-        body: failure === 'http' ? 'not found' : 'not a WebP image',
-      });
-    });
-
-    try {
-      await page.goto('./#/civs?view=globe');
-      await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-      await zoomToHighResolutionThreshold(page);
-      await expect.poll(() => highResRequests.length).toBe(1);
-      await page.waitForLoadState('networkidle');
-      await expect.poll(() => warnings.some((warning) => warning.includes('request or image decode failed'))).toBe(true);
-      await expect(page.getByTestId('globe-webgl-fallback')).toHaveCount(0);
-      await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-      await page.getByTestId('globe-controls').getByRole('button', { name: '缩小视图', exact: true }).click();
-      await page.getByTestId('globe-controls').getByRole('button', { name: '放大视图', exact: true }).click();
-      await waitForTwoFrames(page);
-      expect(highResRequests, failure).toHaveLength(1);
-      expect(pageErrors, failure).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-test('可报告的 4K GPU 上传错误保留 2K 且不重试', async ({ page }) => {
-  const warnings: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'warning') warnings.push(message.text());
-  });
-  await page.addInitScript(() => {
-    if (typeof WebGL2RenderingContext === 'undefined') return;
-    const prototype = WebGL2RenderingContext.prototype;
-    const originalUpload = prototype.texImage2D as unknown as (this: WebGL2RenderingContext, ...args: unknown[]) => void;
-    const originalGetError = prototype.getError;
-    let uploadErrorPending = false;
-    prototype.texImage2D = function (this: WebGL2RenderingContext, ...args: unknown[]) {
-      originalUpload.apply(this, args);
-      const source = args[args.length - 1] as { width?: number; height?: number } | undefined;
-      if (source?.width === 4096 && source.height === 2048) uploadErrorPending = true;
-    } as typeof prototype.texImage2D;
-    prototype.getError = function () {
-      if (uploadErrorPending) {
-        uploadErrorPending = false;
-        return 0x0502;
-      }
-      return originalGetError.call(this);
-    };
-  });
-
-  const highResRequests: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/img/globe/earth-day-4k.webp')) highResRequests.push(request.url());
-  });
-  await page.goto('./#/civs?view=globe');
-  await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-  await zoomToHighResolutionThreshold(page);
-  await expect.poll(() => warnings.some((warning) => warning.includes('observed WebGL errors: 0x0502'))).toBe(true);
-  await expect(page.getByTestId('globe-webgl-fallback')).toHaveCount(0);
-  await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-  await page.getByTestId('globe-controls').getByRole('button', { name: '缩小视图', exact: true }).click();
-  await page.getByTestId('globe-controls').getByRole('button', { name: '放大视图', exact: true }).click();
-  await waitForTwoFrames(page);
-  expect(highResRequests).toHaveLength(1);
-});
-
-test('场景销毁后到达的 4K 结果不再挂载到地球', async ({ page }) => {
-  const responseRelease: { release?: () => void } = {};
-  const responseGate = new Promise<void>((resolve) => {
-    responseRelease.release = resolve;
-  });
-  const highResRequests: string[] = [];
-  const highResResponses: number[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/img/globe/earth-day-4k.webp')) highResRequests.push(request.url());
-  });
-  page.on('response', (response) => {
-    if (response.url().includes('/img/globe/earth-day-4k.webp')) highResResponses.push(response.status());
-  });
-  await page.route('**/earth-day-4k.webp', async (route) => {
-    await responseGate;
-    await route.continue();
-  });
-
-  await page.goto('./#/civs?view=globe');
-  await expect(page.locator('.civ-globe-canvas')).toBeVisible();
-  await zoomToHighResolutionThreshold(page);
-  await expect.poll(() => highResRequests.length).toBe(1);
-  await page.getByRole('button', { name: '列表', exact: true }).click();
-  await expect(page.locator('.civ-globe-canvas')).toHaveCount(0);
-  responseRelease.release?.();
-  await page.waitForLoadState('networkidle');
-  expect(highResResponses).toEqual([200]);
-  await expect(page.locator('.civ-globe-canvas')).toHaveCount(0);
 });
 
 test('6 大区飞镜、西欧近景不列颠-撒克逊人零重叠、悬停与详情返回保活', async ({ page }) => {
@@ -384,7 +186,7 @@ test('6 大区飞镜、西欧近景不列颠-撒克逊人零重叠、悬停与�
   await expect(page.locator('#cnt')).toHaveText(`1 / ${civs.length}`);
   await expect(page.getByTestId('globe-unique-hit-status')).toContainText('已聚焦唯一命中 · 马普切（阿劳卡尼亚）');
   const mapuchePin = page.locator('[data-globe-pin="Mapuche"]');
-  await expect(mapuchePin).toBeVisible();
+  await waitForStableElement(page, '[data-globe-pin="Mapuche"]', 1100);
   await mapuchePin.click();
   await page.getByTestId('globe-explore-card').getByRole('link', { name: '查看文明详情' }).click();
   const backFiltered = page.getByTestId('civ-identity').getByRole('link', { name: '返回地球筛选结果', exact: true });

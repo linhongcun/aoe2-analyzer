@@ -83,3 +83,18 @@ export function prepareCandidateTexture(
 
   return { kind: 'ready' };
 }
+
+export function prepareAndSwapMaterialMap(
+  renderer: Pick<WebGLRenderer, 'initTexture'>,
+  gl: WebGLContext,
+  material: { map: Texture | null },
+  texture: Texture,
+  isAlive: () => boolean,
+): CandidateTexturePreparation {
+  const result = prepareCandidateTexture(renderer, gl, texture, isAlive);
+  if (result.kind !== 'ready') return result;
+  if (!isAlive()) return { kind: 'disposed' };
+  if (gl.isContextLost()) return { kind: 'context-lost' };
+  material.map = texture;
+  return result;
+}
