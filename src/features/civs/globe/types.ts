@@ -91,6 +91,7 @@ export type GlobeMarkerLayout = SinglePinLayout | ClusterPinLayout;
 
 export interface GlobeTextureUrls {
   day: string;
+  dayHighRes: string;
   bump: string;
   specular: string;
   clouds: string;
