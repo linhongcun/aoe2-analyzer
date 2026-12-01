@@ -47,14 +47,17 @@ export function useBonusDialogRecovery(
 
 type TooltipPosition = { left: number; top: number; placement: 'top' | 'bottom' };
 type TooltipSource = 'button' | 'tooltip' | 'focus';
+type TooltipRegion = { left: number; top: number; right: number; bottom: number };
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+const pointInRegion = (x: number, y: number, region: TooltipRegion) => x >= region.left && x <= region.right && y >= region.top && y <= region.bottom;
 
 function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: boolean; onOpen: (event: MouseEvent<HTMLButtonElement>) => void }) {
   const tooltipId = `bonus-action-tip-${b.id}`;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | null>(null);
+  const escapeHoverRegion = useRef<TooltipRegion | null>(null);
   const sources = useRef<Record<TooltipSource, boolean>>({ button: false, tooltip: false, focus: false });
   const [hoverButton, setHoverButton] = useState(false);
   const [hoverTooltip, setHoverTooltip] = useState(false);
@@ -93,6 +96,7 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
       if (source === 'tooltip') setHoverTooltip(value);
       if (source === 'focus') setFocused(value);
       if (!value && !sources.current.button && !sources.current.tooltip && !sources.current.focus) {
+        escapeHoverRegion.current = null;
         setSuppressed(false);
         scheduleClose();
       }
@@ -102,6 +106,7 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
 
   const resetForOpen = useCallback(() => {
     cancelClose();
+    escapeHoverRegion.current = null;
     sources.current.button = false;
     sources.current.tooltip = false;
     sources.current.focus = false;
@@ -173,13 +178,44 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
       if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       cancelClose();
+      const wasTooltip = sources.current.tooltip;
+      const tooltipRect = tooltipRef.current?.getBoundingClientRect();
+      // 提示卸载后不会再发出 pointerleave；用最后命中区域判断连续悬停是否真正结束。
+      escapeHoverRegion.current =
+        wasTooltip && tooltipRect ? { left: tooltipRect.left, top: tooltipRect.top, right: tooltipRect.right, bottom: tooltipRect.bottom } : null;
       sources.current.tooltip = false;
       setHoverTooltip(false);
-      setSuppressed(sources.current.button || sources.current.focus);
+      setSuppressed(sources.current.button || sources.current.focus || wasTooltip);
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [cancelClose, visible]);
+
+  useEffect(() => {
+    if (!suppressed || !escapeHoverRegion.current || typeof document === 'undefined') return;
+    const clearWhenLeft = (event: PointerEvent) => {
+      const tooltipRegion = escapeHoverRegion.current;
+      if (!tooltipRegion) return;
+      const inTooltip = pointInRegion(event.clientX, event.clientY, tooltipRegion);
+      const buttonRect = buttonRef.current?.getBoundingClientRect();
+      const inButton = buttonRect ? pointInRegion(event.clientX, event.clientY, buttonRect) : false;
+      if (inTooltip || inButton) return;
+      escapeHoverRegion.current = null;
+      if (!sources.current.button && !sources.current.focus) setSuppressed(false);
+    };
+    const clearOnCancel = () => {
+      escapeHoverRegion.current = null;
+      if (!sources.current.button && !sources.current.focus) setSuppressed(false);
+    };
+    document.addEventListener('pointermove', clearWhenLeft, true);
+    document.addEventListener('pointerout', clearWhenLeft, true);
+    document.addEventListener('pointercancel', clearOnCancel, true);
+    return () => {
+      document.removeEventListener('pointermove', clearWhenLeft, true);
+      document.removeEventListener('pointerout', clearWhenLeft, true);
+      document.removeEventListener('pointercancel', clearOnCancel, true);
+    };
+  }, [suppressed]);
 
   useEffect(
     () => () => {

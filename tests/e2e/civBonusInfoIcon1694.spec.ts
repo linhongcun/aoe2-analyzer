@@ -99,6 +99,9 @@ test.describe('civ bonus info icon', () => {
       await expect(tip).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(tip).toHaveCount(0);
+      await trigger.hover();
+      await page.waitForTimeout(30);
+      await expect(tip).toHaveCount(0);
       await page.mouse.move(8, 8);
       await trigger.hover();
       await expect(tip).toBeVisible();
