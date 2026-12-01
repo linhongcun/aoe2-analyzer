@@ -88,7 +88,7 @@ export const PROFILES = {
     [...sourceChecks, 'gameGuide256', 'v0300-335', 'elevation734', 'housing743', 'standardVictory747'],
     ['sourcePresentation442', 'gameGuide256', 'elevation734', 'housing743', 'standardVictory747'],
   ),
-  patches: profile(['patches16', 'patchTree417', 'patchSearch16', 'entityTimeline1643'], ['patches16', 'patchTree417', 'entityTimeline1643']),
+  patches: profile(['entityTimeline1643', 'patches946'], ['entityTimeline1643', 'patches946']),
   matchup: profile(['matchup194', 'p0Batch', 'simRoute424', 'simulator'], ['matchup194', 'matchupSim424', 'rush35']),
   civs: profile(
     [

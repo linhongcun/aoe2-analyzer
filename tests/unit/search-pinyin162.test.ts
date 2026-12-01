@@ -47,16 +47,11 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
     expect(search(items, item.en)).toContain(item);
   });
 
-  it('版本更新仅为本 issue 中文别名补充拼音，保留主拼音与既有 altPy', () => {
-    const item = items.find((r) => r.kind === 'page' && r.id === 'patches')!;
-    expect({ py: item.py, pyi: item.pyi }).toEqual({ py: 'banbengengxin', pyi: 'bbgx' });
-    expect(item.altPy).toEqual([
-      { py: 'gengxinlishi', pyi: 'gxls' },
-      { py: 'banbenbuding', pyi: 'bbbd' },
-      { py: 'buding', pyi: 'bd' },
-      { py: 'banbendangan', pyi: 'bbda' },
-    ]);
-    for (const query of ['gengxin', 'buding', 'banben']) expect(search(items, query)[0]?.href, query).toBe('/patches');
+  it('版本总览和版本档案不再进入全局搜索索引', () => {
+    expect(items.some((item) => item.href === '/patches' || item.href.startsWith('/patches/'))).toBe(false);
+    for (const query of ['更新历史', '版本补丁', '补丁', '版本档案', '版本更新', 'gengxin', 'buding', 'banben', '188329']) {
+      expect(search(items, query).some((item) => item.href.startsWith('/patches')), query).toBe(false);
+    }
   });
 
   it('父页既有别名不越权合并拼音，独立子页拼音直达保持首项', () => {

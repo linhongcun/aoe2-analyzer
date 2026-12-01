@@ -4,7 +4,6 @@ import { useCore } from '../../data/hooks';
 import { withSearchPy, type SearchItem } from '../../domain/search';
 import { ALL } from '../../shared/nav/sections';
 import { PAGES } from '../../shared/nav/pageRegistry';
-import { PATCH_SEARCH_ITEMS } from '../../domain/patchSearch';
 import { collapse } from '../../domain/family';
 import { allCivBonuses } from '../../domain/civBonus';
 import { TYPE_ZH } from '../../domain/ratings';
@@ -197,6 +196,6 @@ export function useSearchIndex(): SearchItem[] {
         late: true,
       }),
     );
-    return [...items, ...searchEntries, ...MODE_TASKS, ...PATCH_SEARCH_ITEMS, ...glossarySearchItems].map(withSearchPy);
+    return [...items, ...searchEntries, ...MODE_TASKS, ...glossarySearchItems].map(withSearchPy);
   }, [core]);
 }

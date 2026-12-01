@@ -12,7 +12,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(failures.get(page)).toEqual([]));
 
-const WIKI = ['/civs', '/units', '/buildings', '/techs', '/maps', '/patches', '/civ/Franks', '/unit/38', '/building/82', '/tech/101', '/patches/188329'];
+const WIKI = ['/civs', '/units', '/buildings', '/techs', '/maps', '/civ/Franks', '/unit/38', '/building/82', '/tech/101'];
 const QUICK = [
   '/duel',
   '/duel?m=mix',
@@ -213,13 +213,9 @@ test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组
   await input.fill('研究费用');
   await expect(dialog.getByRole('option')).toHaveCount(2);
   await input.fill('更新历史');
-  await expect(dialog.getByRole('option').first()).toContainText('版本更新');
+  await expect(dialog.getByRole('option').filter({ hasText: '版本更新' })).toHaveCount(0);
   await input.fill('188329');
-  const patch = dialog.getByRole('option').first();
-  await expect(patch).toContainText('DE Update 188329');
-  await expect(patch).toContainText('补丁');
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/patches\/188329/);
+  await expect(dialog.getByRole('option').filter({ hasText: 'DE Update 188329' })).toHaveCount(0);
 
   await openSearch(page, '绝对没有的结果1683');
   await expect(dialog.getByRole('option')).toHaveCount(0);

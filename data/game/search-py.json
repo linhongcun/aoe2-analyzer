@@ -703,10 +703,6 @@
     "py": "shijianhuansuan",
     "pyi": "sjhs"
   },
-  "更新历史": {
-    "py": "gengxinlishi",
-    "pyi": "gxls"
-  },
   "木栅栏生命值 +33%": {
     "py": "muzhalanshengmingzhi",
     "pyi": "mzlsmz"
@@ -903,18 +899,6 @@
     "py": "paojiangongjiyidongmubiaodizhunquedutigao",
     "pyi": "pjgjydmbdzqdtg"
   },
-  "版本更新": {
-    "py": "banbengengxin",
-    "pyi": "bbgx"
-  },
-  "版本档案": {
-    "py": "banbendangan",
-    "pyi": "bbda"
-  },
-  "版本补丁": {
-    "py": "banbenbuding",
-    "pyi": "bbbd"
-  },
   "牧场取代农田": {
     "py": "muchangqudainongtian",
     "pyi": "mcqdnt"
@@ -1110,10 +1094,6 @@
   "血统和篷车的效果 +50%": {
     "py": "xuetonghepengchedexiaoguo",
     "pyi": "xthpcdxg"
-  },
-  "补丁": {
-    "py": "buding",
-    "pyi": "bd"
   },
   "象兵单位受到的额外伤害 -25% 并提升该单位抵抗招降的能力": {
     "py": "xiangbingdanweishoudaodeewaishanghaibingtishenggaidanweidikangzhaoxiangdenengli",

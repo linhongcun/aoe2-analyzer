@@ -5,7 +5,7 @@ import { LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, hasEntryPlacement } from '
 import { HOME_GROUPS, WIKI, sectionOf } from '../../src/shared/nav/sections';
 
 const allow = new Set<string>(PLACEMENT_ALLOWLIST);
-const generated = (path: string) => /^\/(unit|tech|building|civ|tree|builds|glossary|patches)\//.test(path);
+const generated = (path: string) => /^\/(unit|tech|building|civ|tree|builds|glossary)\//.test(path);
 
 describe('页面登记表 #283', () => {
   it('每条登记都有路由，路由表只从登记表生成', () => {
@@ -56,6 +56,11 @@ describe('页面登记表 #283', () => {
     const script = readFileSync('scripts/page_metadata.mjs', 'utf8');
     expect(script).toContain('pageRegistry.ts');
     expect(script).not.toContain("'/market':");
+    const legacyRoutes = PAGES.filter((page) => page.path.startsWith('/patches'));
+    expect(legacyRoutes.map((page) => page.path)).toEqual(['/patches', '/patches/:id']);
+    expect(legacyRoutes.every((page) => page.entry === 'none' && !page.lane)).toBe(true);
+    expect(PAGE_META['/patches']).toBeUndefined();
+    expect(Object.keys(PAGE_META).some((path) => path.startsWith('/patches/'))).toBe(false);
   });
 
   it('首页从分组派生，不再手写页面 key 数组', () => {
@@ -64,6 +69,6 @@ describe('页面登记表 #283', () => {
     expect(home).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
     const economy = HOME_GROUPS.find((group) => group.key === 'economy')!;
     expect(economy.sections.map((section) => section.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
-    expect(WIKI.filter((section) => !section.hideNav).map((section) => section.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'patches']);
+    expect(WIKI.filter((section) => !section.hideNav).map((section) => section.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
   });
 });

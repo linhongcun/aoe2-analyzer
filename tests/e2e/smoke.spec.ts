@@ -190,13 +190,13 @@ test('nav: 工具 dropdown toggles on click, closes on outside click and Esc', a
   await expect(tools).toHaveClass(/\bon\b/);
 });
 
-test('home: 无占位块，版本补丁已提供正式入口', async ({ page }) => {
+test('home: 无占位块或已移除的版本总览入口', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#home [data-testid="home-catalog"]')).toBeVisible();
   await expect(page.locator('#home .soon-card')).toHaveCount(0);
   await expect(page.locator('#home')).not.toContainText('即将推出');
   await expect(page.locator('#home')).not.toContainText('正在制作');
-  await expect(page.locator('#home a[href="#/patches"]')).toBeVisible();
+  await expect(page.locator('#home a[href="#/patches"]')).toHaveCount(0);
   await expect(page.locator('#home .hcard.planned')).toHaveCount(0);
 });
 

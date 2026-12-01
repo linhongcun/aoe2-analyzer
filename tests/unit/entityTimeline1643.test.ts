@@ -16,6 +16,7 @@ import {
 import * as patchHistoryData from '../../src/data/patchHistory';
 import { parseLegacyHistoryBookmark } from '../../src/domain/patches';
 import { LegacyCatalogRedirect } from '../../src/features/patches/LegacyCatalogRedirect';
+import Patches from '../../src/features/patches/Patches';
 import { img } from '../../src/shared/ui/art';
 import { EntityTimeline } from '../../src/shared/ui/EntityTimeline';
 import type { EntityTimelineState } from '../../src/shared/ui/useEntityTimeline';
@@ -190,7 +191,7 @@ describe('resolveTimelineTarget 与 EntityTimeline 四态及 8 组 no-log 共享
   });
 });
 
-describe('旧历史书签解析与 LegacyCatalogRedirect 失败回退', () => {
+describe('旧历史书签解析与兼容路由失败状态', () => {
   it('覆盖全部 6 类旧书签、多值/冲突拒收、空 @retired 与非 @retired 旧退役科技边界', () => {
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=civ:chinese'))).toEqual({ type: 'civ', id: 'chinese', retired: false });
     expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=civ/Franks'))).toEqual({ type: 'civ', id: 'Franks', retired: false });
@@ -207,35 +208,52 @@ describe('旧历史书签解析与 LegacyCatalogRedirect 失败回退', () => {
       retired: true,
     });
 
-    // 无效参数、多值冲突、空 @retired 与非 @retired 旧科技 slug 均返回 null（留页不跳转）
+    // 无效参数、多值冲突、空 @retired 与非 @retired 旧科技 slug 均拒收
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=foo:1'))).toBeNull();
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=civ:a&obj=civ:b'))).toBeNull();
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=civ:Franks&histEntity=civ/Chinese'))).toBeNull();
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:@retired'))).toBeNull();
     expect(parseLegacyHistoryBookmark(new URLSearchParams('histEntity=tech/@retired'))).toBeNull();
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:legacy-berserkergang'))).toBeNull();
-    // 不含 @retired 的旧退役数字科技 id 按常规在册科技解析（不在 core.techById 中，由页面留页不跳转）
+    // 不含 @retired 的旧退役数字科技 id 按常规在册科技解析，数据就绪后由目录判断落点
     expect(parseLegacyHistoryBookmark(new URLSearchParams('obj=tech:716'))).toEqual({ type: 'tech', id: '716', retired: false });
   });
 
-  it('LegacyCatalogRedirect 在 usePatchArchives 加载失败时立即回退 fallback，不卡在跳转状态', () => {
-    vi.spyOn(patchHistoryData, 'usePatchArchives').mockReturnValue({
-      archives: null,
-      error: true,
-      retry: () => {},
-    });
+  it('在册目标仍在等待目录加载时显示等待状态', () => {
     const html = renderToStaticMarkup(
       createElement(
         StaticRouter,
-        { location: '/patches?obj=tech:716@retired' },
-        createElement(LegacyCatalogRedirect, {
-          target: { type: 'tech', id: '716', retired: true },
-          fallback: createElement('div', { 'data-testid': 'archive-fallback' }, 'fallback-archives'),
-        }),
+        { location: '/patches?obj=unit:1252' },
+        createElement(LegacyCatalogRedirect, { target: { type: 'unit', id: '1252', retired: false } }),
       ),
     );
-    expect(html).toContain('fallback-archives');
-    expect(html).not.toContain('正在跳转');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('正在解析实体历史书签');
+    expect(html).not.toContain('role="alert"');
+  });
+
+  it('退役科技档案加载失败保留原书签并提供可访问重试', () => {
+    const retry = vi.fn();
+    vi.spyOn(patchHistoryData, 'usePatchArchives').mockReturnValue({
+      archives: null,
+      error: true,
+      retry,
+    });
+    let renderer: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        createElement(StaticRouter, { location: '/patches?obj=tech:716@retired' }, createElement(Patches)),
+      );
+    });
+    const html = JSON.stringify(renderer!.toJSON());
+    expect(html).toContain('role":"alert"');
+    expect(html).toContain('暂时无法解析此旧书签');
+    expect(renderer!.root.findByType('button').props.children).toBe('重试');
+    act(() => renderer!.root.findByType('button').props.onClick());
+    act(() => renderer!.root.findByType('button').props.onClick());
+    expect(retry).toHaveBeenCalledTimes(2);
+    expect(renderer!.root.findByType('button').props.children).toBe('重试');
+    act(() => renderer!.unmount());
   });
 });
 

@@ -25,7 +25,7 @@ const home = () => renderToStaticMarkup(createElement(StaticRouter, { location: 
 
 describe('导航与首页入口 #272 / Issue 1282', () => {
   it('顶部保留紧凑的百科快捷入口', () => {
-    expect(visibleWiki.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'patches']);
+    expect(visibleWiki.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
   });
 
   it('文明登记路径仍是列表，只有主导航 Link 使用一次性地球目的地', () => {
@@ -68,12 +68,12 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
   it('五组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
     const html = home();
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
-      expect(groups.map((group) => group.title)).toEqual(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+      expect(groups.map((group) => group.title)).toEqual(['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
         ['start', 'builds', 'matchup', 'team-fit', 'match-review'],
         ['duel', 'siege', 'simulator', 'garrison-healing'],
         ['production', 'eco-payoff', 'market', 'relic-income', 'trade-income', 'construction'],
-        ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps', 'patches'],
+        ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps'],
         ['glossary', 'game-guide', 'campaigns', 'game-clock', 'hotkeys'],
       ]);
       for (const group of groups) {
@@ -99,7 +99,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
   });
 
   it('WIKI_NAV_KEYS 与常用工具 5 项单源派生且不含一级百科项', () => {
-    expect([...WIKI_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'patches']);
+    expect([...WIKI_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
     expect(QUICK_TOOL_KEYS).toEqual(['duel', 'matchup', 'production', 'simulator', 'compare']);
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(QUICK_TOOL_KEYS);
     for (const s of QUICK_TOOL_SECTIONS) {

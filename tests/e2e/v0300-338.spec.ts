@@ -290,7 +290,6 @@ if (RECORD_TABLES) assert.ok(!process.env.CI && !process.env.CI_BROWSER_MODE, 'G
 
 /** A heading shell is insufficient: capture real expanded citations on pages that still publish them. */
 async function openDetailsWithPlayerReadiness(page: Page, route: string) {
-  if (route === '/patches/188329') await expect(page.getByRole('heading', { name: 'DE Update 188329', exact: true })).toBeVisible();
   if (route === '/ladder') await expect(page.getByTestId('ladder-table')).toBeVisible();
   if (route === '/team-fit') {
     await expect(page.getByRole('heading', { name: '文明搭配', exact: true, level: 1 })).toBeVisible();
@@ -331,7 +330,6 @@ test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
 // 录制（在 main ead4c34 或同等表格样式的构建上，单 worker；fixture 于 5c9326f 录制，#339→ead4c34 未改表格 CSS）：
 //   V0300_RECORD=1 BASE_URL=… npx playwright test tests/e2e/v0300-338.spec.ts -g '其他页面表格' --workers=1
 const TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables.json';
-const PATCH_TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables-188329.json';
 const LADDER_TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables-ladder.json';
 const TEAM_FIT_TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables-team-fit.json';
 const TABLE_WIDTHS = [360, 1280] as const;
@@ -340,14 +338,6 @@ const recordedVisits = new Set<string>();
 const historicalTableGolden: Record<string, TableStyle[]> = existsSync(TABLES_FIXTURE)
   ? (JSON.parse(readFileSync(TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>)
   : {};
-// #486: add only the new patch page; keep the original whole-site style baseline intact.
-const patchTableGolden = JSON.parse(readFileSync(PATCH_TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>;
-const patchTableKeys = TABLE_WIDTHS.map((width) => `${width} /patches/188329`);
-assert.deepEqual(Object.keys(patchTableGolden).sort(), [...patchTableKeys].sort(), '188329 table fixture must contain exactly its two width keys');
-for (const key of patchTableKeys) {
-  assert.ok(Array.isArray(patchTableGolden[key]), `Missing explicit table expectation: ${key}`);
-  assert.ok(!Object.hasOwn(historicalTableGolden, key), `New patch fixture cannot replace a historical table expectation: ${key}`);
-}
 // #33: #/ladder 从规划占位变成有表的页面。这两条宽度键从历史空基准挪到补充文件，历史文件里其它页面的表格样式不动。
 // #577: 无参数默认 4v4，表 class 为 ladder-table ladder-table-team。display / overflow 仍与旧基准相同。
 const ladderTableGolden = JSON.parse(readFileSync(LADDER_TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>;
@@ -357,7 +347,6 @@ for (const key of ladderTableKeys) {
   assert.ok(Array.isArray(ladderTableGolden[key]), `Missing explicit table expectation: ${key}`);
   assert.ok(ladderTableGolden[key]?.length === 1, `Ladder table expectation must record the real table: ${key}`);
   assert.ok(!Object.hasOwn(historicalTableGolden, key), `Ladder fixture cannot replace a historical table expectation: ${key}`);
-  assert.ok(!Object.hasOwn(patchTableGolden, key), `Ladder fixture cannot replace the patch companion expectation: ${key}`);
 }
 // #558: only the newly registered page. Never replace an existing page's baseline.
 const teamFitTableGolden = JSON.parse(readFileSync(TEAM_FIT_TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>;
@@ -365,12 +354,11 @@ const teamFitTableKeys = TABLE_WIDTHS.map((width) => `${width} /team-fit`);
 assert.deepEqual(Object.keys(teamFitTableGolden).sort(), [...teamFitTableKeys].sort(), 'Team Fit table fixture must contain exactly its two loaded width keys');
 for (const key of teamFitTableKeys) {
   assert.ok(Array.isArray(teamFitTableGolden[key]), `Missing explicit table expectation: ${key}`);
-  for (const prior of [historicalTableGolden, patchTableGolden, ladderTableGolden])
+  for (const prior of [historicalTableGolden, ladderTableGolden])
     assert.ok(!Object.hasOwn(prior, key), `Team Fit fixture cannot replace a previous table expectation: ${key}`);
 }
 const tableFixtureGroups = [
   { file: TABLES_FIXTURE, keys: Object.keys(historicalTableGolden), golden: historicalTableGolden },
-  { file: PATCH_TABLES_FIXTURE, keys: patchTableKeys, golden: patchTableGolden },
   { file: LADDER_TABLES_FIXTURE, keys: ladderTableKeys, golden: ladderTableGolden },
   { file: TEAM_FIT_TABLES_FIXTURE, keys: teamFitTableKeys, golden: teamFitTableGolden },
 ];
@@ -378,9 +366,9 @@ const tableKeyOwners = explicitTableKeyOwners(tableFixtureGroups);
 assert.deepEqual(
   [...tableKeyOwners.keys()].sort(),
   TABLE_WIDTHS.flatMap((width) => PAGES.map((route) => `${width} ${route}`)).sort(),
-  'All four table fixture owners must partition exactly the static-page width keys; missing and extra keys are rejected',
+  'All three table fixture owners must partition exactly the static-page width keys; missing and extra keys are rejected',
 );
-const tableGolden = { ...historicalTableGolden, ...patchTableGolden, ...ladderTableGolden, ...teamFitTableGolden };
+const tableGolden = { ...historicalTableGolden, ...ladderTableGolden, ...teamFitTableGolden };
 const recordTableFixtures = createTableFixtureWriter(tableFixtureGroups);
 
 test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main ead4c34 相同', () => {
@@ -402,9 +390,8 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
     const written = new Map<string, Record<string, TableStyle[]>>();
     recordTableFixtures(tableGolden, (file, text) => written.set(file, JSON.parse(text) as Record<string, TableStyle[]>));
     const out = [...written.keys()];
-    expect(out).toEqual([TABLES_FIXTURE, PATCH_TABLES_FIXTURE, LADDER_TABLES_FIXTURE, TEAM_FIT_TABLES_FIXTURE]);
+    expect(out).toEqual([TABLES_FIXTURE, LADDER_TABLES_FIXTURE, TEAM_FIT_TABLES_FIXTURE]);
     expect(written.get(TABLES_FIXTURE)).toEqual(historicalTableGolden);
-    expect(written.get(PATCH_TABLES_FIXTURE)).toEqual(patchTableGolden);
     expect(written.get(LADDER_TABLES_FIXTURE)).toEqual(ladderTableGolden);
     expect(written.get(TEAM_FIT_TABLES_FIXTURE)).toEqual(teamFitTableGolden);
     expect(Object.keys(written.get(TEAM_FIT_TABLES_FIXTURE)!).sort()).toEqual([...teamFitTableKeys].sort());
@@ -445,14 +432,6 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
     const withTables = Object.values(tableGolden).filter((ts) => ts.length > 0).length;
     expect(withTables, '防空转：录到表格的页面×宽度').toBeGreaterThan(20);
   });
-  for (const width of TABLE_WIDTHS)
-    test(`新增 #/patches/188329 @${width}：页面已加载，表格与显式补充基准一致`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('./#/patches/188329', { waitUntil: 'networkidle' });
-      await expect(page.getByRole('heading', { name: 'DE Update 188329', exact: true })).toBeVisible();
-      await openAllDetails(page);
-      expect(await tableStyles(page)).toEqual(tableGolden[`${width} /patches/188329`]);
-    });
   for (const width of TABLE_WIDTHS)
     test(`新增 #/team-fit @${width}：真实空配置已加载，表格与显式补充基准一致`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

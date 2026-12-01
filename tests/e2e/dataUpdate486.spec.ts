@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark'])
-    test(`#486 当前数据与补丁 ${width} ${theme}`, async ({ page }, info) => {
+    test(`#486 当前数据 ${width} ${theme}`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
@@ -18,20 +18,6 @@ for (const width of [360, 375, 390, 1280])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: info.outputPath(`unit-873-${width}-${theme}.png`), fullPage: true });
 
-      await page.goto('./#/patches');
-      await page.getByRole('link', { name: /DE Update 188329/ }).click();
-      await expect(page.getByRole('heading', { name: 'DE Update 188329', exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: /当前数据版本：DE 188329/ })).toBeVisible();
-      for (const id of [873, 875, 2569, 2550]) await expect(page.locator(`.patch-entry a[href="#/unit/${id}"]`).first()).toBeVisible();
-      await expect(page.getByRole('link', { name: '官方完整补丁说明' })).toHaveAttribute(
-        'href',
-        'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-188329/',
-      );
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.screenshot({ path: info.outputPath(`patch-188329-${width}-${theme}.png`), fullPage: true });
-      await page.goto('./#/patches/185872');
-      await expect(page.getByRole('link', { name: /当前数据版本：DE 188329/ })).toBeVisible();
-      await expect(page.locator('.patches')).toContainText('数值依据当时公告，不代表当前属性');
       expect(errors).toEqual([]);
     });
 
@@ -58,7 +44,7 @@ test('#486 精锐与移速不变对照、PK 和当前版本来源', async ({ pag
   expect(await response.text()).toContain('数据版本 DE 188329');
 });
 
-test('#486 当前站点保留计算深链，已下线的 185872 专用预置不复活', async ({ page }) => {
+test('#486 当前站点保留计算深链与已下线预置状态', async ({ page }) => {
   const query = 'a=1704.Bohemians.3.c.&b=280.Franks.3.c.&m=1';
   await page.goto('./#/duel?' + query);
   await expect(page.locator('#duel-res')).toBeVisible();
@@ -69,11 +55,6 @@ test('#486 当前站点保留计算深链，已下线的 185872 专用预置不�
   await page.reload();
   await expect(page.locator('#duel-res')).toBeVisible();
   expect(new URL(page.url()).hash).toBe('#/duel?' + query);
-  for (const patch of ['185872', '188329']) {
-    await page.goto('./#/patches/' + patch);
-    await expect(page.locator('.patch-entry').first()).toBeVisible();
-    await expect(page.getByRole('region', { name: '骑马弩兵与骑射手预置', exact: true })).toHaveCount(0);
-  }
 });
 
 test('#486 实际分享图片使用当前版本声明', async ({ page }) => {

@@ -626,10 +626,8 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         console.log('Verified public game-guide sources: DE version, checked date and fixed public link');
       } else if (feature === 'patches') {
         await goto('/patches/185872');
-        const summary = page.locator('.patch-tree-summary');
-        await summary.locator('summary').click();
-        await check(summary.getByRole('link', { name: '萨拉森', exact: true })).toHaveAttribute('href', '#/civ/Saracens?tab=techtree');
-        await check(summary.locator('a[href="#/tech/54"]').first()).toBeVisible();
+        await check(page).toHaveURL(/#\/$/);
+        await check(page.locator('#home')).toBeVisible();
       } else if (feature === 'matchup') {
         await goto('/matchup');
         await check(page.locator('#mres')).toBeVisible();

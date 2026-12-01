@@ -156,9 +156,7 @@ function HistoryTimeline({ archives, target }: { archives: PatchArchive[]; targe
             <ul>
               {archives.map((patch) => (
                 <li key={patch.id}>
-                  <Link to={`/patches/${patch.id}`}>
-                    DE <span className="num nw">{patch.id}</span>
-                  </Link>
+                  DE <span className="num nw">{patch.id}</span>
                   ：{historyCoverage(patch)}
                 </li>
               ))}
@@ -234,16 +232,9 @@ function HistoryTimeline({ archives, target }: { archives: PatchArchive[]; targe
         <section className="history-version" key={patch.id} data-history-version={patch.id} aria-label={`DE ${patch.id} 更新历史`}>
           <div className="history-version-head">
             <h3>
-              <Link to={`/patches/${patch.id}`}>
-                DE Update <span className="num nw">{patch.id}</span>
-              </Link>
+              DE Update <span className="num nw">{patch.id}</span>
             </h3>
             <HistoryDate patch={patch} />
-            {target.targetType === 'civ' && (
-              <Link className="history-civ-link" to={`/patches/${patch.id}?civ=${encodeURIComponent(String(target.targetId))}`}>
-                查看本版本的文明分组改动（含未写明适用文明的记录）
-              </Link>
-            )}
           </div>
           {shown
             .filter((record) => record.patch.id === patch.id)
@@ -331,7 +322,6 @@ export function HistoricalEntityDetail({ target }: { target: HistoryTarget }) {
       <section className="pane">
         <h1>尚未收录该对象的更新历史</h1>
         <p>当前目录和历史档案均未找到此项。</p>
-        <Link to="/patches">查看版本更新</Link>
       </section>
     );
   return (
