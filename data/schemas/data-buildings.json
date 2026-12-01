@@ -39,6 +39,26 @@
       "barm": {
         "type": "number"
       },
+      "armours": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "classId": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "amount": {
+              "type": "number"
+            },
+            "label": {
+              "$ref": "common.defs.json#/$defs/nonEmptyString"
+            }
+          },
+          "required": ["classId", "amount"],
+          "additionalProperties": false
+        }
+      },
       "bt": {
         "type": "number"
       },
