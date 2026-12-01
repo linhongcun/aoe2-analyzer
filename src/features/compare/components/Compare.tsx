@@ -15,14 +15,13 @@ import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { Icon } from '../../../shared/ui/Icon';
 import { ListHead } from '../../../shared/ui/layout';
-import { NumWrappedText, PosBox, Steps } from '../../../shared/ui/widgets';
+import { NumWrappedText, Steps } from '../../../shared/ui/widgets';
 import { compareLocationIsCurrent } from '../compareLocation';
 import { CompareEvaluation } from './CompareEvaluation';
 import './compare.css';
 import '../../../shared/ui/contextLinks.css';
 
-/** 页头导语（Issue 1636 体验设计逐字定稿）。 */
-export const COMPARE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估及主观团战参考。';
+export const COMPARE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估。';
 
 const DATA_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
@@ -302,9 +301,6 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
         initialData={initialEvalData}
         initialNavalData={initialNavalData}
       />
-      <div id="cpos">
-        <PosBox list={[a, b]} />
-      </div>
       <CivArtCredit civs={[a.en, b.en]} />
     </section>
   );

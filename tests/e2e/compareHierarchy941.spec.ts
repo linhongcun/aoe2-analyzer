@@ -8,11 +8,10 @@ const evalData = JSON.parse(readFileSync(new URL('../../data/game/civ_evaluation
 
 const SUMMARY =
   '当前切片：帝王时代 · 黄金充足。基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照。';
-const PAGE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估及主观团战参考。';
+const PAGE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估。';
 const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_TITLE = '参考开局（打法示例）';
 const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
-const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估。';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
 
@@ -59,6 +58,13 @@ test('#941 / Issue 1563 资料与参考开局先于客观评估，短摘要、7 
   await expect(page.locator('#ctab')).not.toContainText('海军');
   await expect(page.locator('#crd')).toBeVisible();
   await expect(page.getByTestId('compare-legend')).toBeVisible();
+  await expect(page.locator('#cpos')).toHaveCount(0);
+  await expect(page.locator('#compare')).not.toContainText(/团战位置适配|主观团战参考|维护者主观参考|边位 Flank|口袋 Pocket/);
+  await page.getByRole('button', { name: '评估口径说明', exact: true }).click();
+  const help = page.getByRole('dialog', { name: '客观评估口径说明', exact: true });
+  await expect(help).toContainText('陆战 7 维与海战 6 维');
+  await expect(help).toContainText('不是胜率或精确战力');
+  await expect(help).not.toContainText(/团战位置|主观参考|Flank|Pocket/);
   const sticky = await page.getByTestId('compare-rating-basis').evaluate((el) => getComputedStyle(el).position);
   expect(sticky).not.toBe('sticky');
 });
@@ -196,7 +202,7 @@ test('#941 改选 push 可返回，非法 replace，团队加成带上当前名�
   const other = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
   const otherQuery = new URLSearchParams(new URL((await other.getAttribute('href'))!, page.url()).hash.split('?')[1]);
   expect(otherQuery.get('players')).toBe('Japanese,Mongols');
-  await expect(page.getByTestId('compare-position-basis')).toHaveText(POS_SUB);
+  await expect(page.locator('#cpos')).toHaveCount(0);
 });
 
 test('#941 复制当前对比链接', async ({ page }) => {
