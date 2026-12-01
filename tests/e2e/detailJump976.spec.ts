@@ -410,6 +410,8 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
 
   // 手机 390px 三页全部页头可点芯片 >= 44px（含 a.td-tag；静态 .dlcb.big 不再是可点芯片、不受 44px 约束）
   await page.setViewportSize({ width: 390, height: 844 });
+  // 建筑页头芯片全是静态 span、无锚点，反真空按三页合计：单位兵营链（a.ud-tag）与科技马厩链（a.td-tag）真实存在。
+  let totalAnchors = 0;
   for (const [hash, ready, tagsSel] of [
     ['/unit/38', '#unit h1', '.ud-tags'],
     ['/building/82', '#building h1', '.bd-tags'],
@@ -422,12 +424,13 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
         return { w: rect.width, h: rect.height };
       }),
     );
-    expect(sizes.length).toBeGreaterThanOrEqual(1);
+    totalAnchors += sizes.length;
     for (const size of sizes) {
       expect(size.w).toBeGreaterThanOrEqual(44);
       expect(size.h).toBeGreaterThanOrEqual(44);
     }
   }
+  expect(totalAnchors).toBeGreaterThanOrEqual(2);
 
   // 双主题 Axe 无障碍与对比度零违规（针对四类页改动面）
   await page.setViewportSize({ width: 1280, height: 800 });
