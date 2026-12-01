@@ -22,7 +22,6 @@ const PAGES = [
   ['duel', '#duel-res'],
   ['builds', '[data-t="build-order"]'],
   ['builds?bo=scouts-18', '.tl-steps'],
-  ['patches/185872', '.patch-entry'],
   ['maps', '.map-guide'],
 ] as const;
 

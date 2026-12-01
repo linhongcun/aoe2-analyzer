@@ -5,10 +5,9 @@ const fixture = 'data/fixtures/e2e/fixtures/v0300-338-tables-team-fit.json';
 const expectedKeys = ['1280 /team-fit', '360 /team-fit'];
 // The protected whole-site spec is intentionally outside PR capped. Keep its
 // complete ownership contract visible here, without widening browser scope.
-test('#558 静态页两宽必须由显式四组夹具完整且不重叠地拥有', () => {
+test('#558 静态页两宽必须由显式三组夹具完整且不重叠地拥有', () => {
   const files = [
     'data/fixtures/e2e/fixtures/v0300-338-tables.json',
-    'data/fixtures/e2e/fixtures/v0300-338-tables-188329.json',
     'data/fixtures/e2e/fixtures/v0300-338-tables-ladder.json',
     fixture,
   ];

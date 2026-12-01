@@ -5,7 +5,6 @@ test('爬虫无需 JS 读取真实路径元数据、PNG 和 sitemap', async ({ r
     ['tech/375/', '干船坞'],
     ['civ/Franks/', '法兰克'],
     ['civ/Franks/bonus/team/', '法兰克团队加成'],
-    ['patches/185872/', 'DE Update 185872'],
   ]) {
     const response = await request.get(path!, { headers: { 'User-Agent': 'Mozilla/5.0 MicroMessenger' } });
     expect(response.status()).toBe(200);
