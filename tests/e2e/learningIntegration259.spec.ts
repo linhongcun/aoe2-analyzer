@@ -15,7 +15,8 @@ let PLANNING_COUNT = 0;
         ts.isPropertyAssignment(property) && ts.isStringLiteral(property.initializer) ? [[property.name.getText(registry), property.initializer.text]] : [],
       ),
     );
-    if (fields.key && fields.lane && fields.group === 'planning' && fields.status !== 'planned') PLANNING_COUNT++;
+    // 组键为 match（开局与对局）；历史曾误写 planning 导致本 spec 在基线亦无法加载（基线对照证据见修复报告）。
+    if (fields.key && fields.lane && fields.group === 'match' && fields.status !== 'planned') PLANNING_COUNT++;
   }
   ts.forEachChild(node, visit);
 })(registry);

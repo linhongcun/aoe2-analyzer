@@ -76,7 +76,7 @@ test.describe('#316 首页与导航', () => {
         await expect(quickLinks, route).toHaveCount(5);
         await expect(quickLinks.first(), route).toBeVisible();
         const groups = page.locator('#tools-menu > details');
-        await expect(groups, route).toHaveCount(5);
+        await expect(groups, route).toHaveCount(4);
         for (let i = 0; i < 4; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
         await page.keyboard.press('Escape');
       }

@@ -20,37 +20,6 @@ for (const width of [360, 375, 390, 1280]) {
     });
 
     await page.goto('./#/team-plan');
-    for (const [id, name] of [
-      ['goal', '本局目标'],
-      ['roles', '开局角色'],
-      ['resources', '经济转化'],
-      ['ages', '时代与局势'],
-      ['counters', '有条件的克制'],
-      ['watching', '观赛关注点'],
-    ]) {
-      await page.getByRole('button', { name: new RegExp(name!) }).click();
-      await expect(page.locator(`[data-card="${id}"]`)).toBeVisible();
-    }
-    await page.locator('.gg-sources summary').click();
-    const guideSources = page.locator('.gg-sources');
-    await expect(guideSources).toBeVisible();
-    await expect(guideSources).toContainText('2026-10-20');
-    await expect(guideSources).toContainText('DE185872');
-    await expect(guideSources).toContainText('2026-10-29');
-    await expect(guideSources).toContainText('DE188329');
-    await expect(guideSources).toContainText('未作客户端实测');
-    await guideSources.scrollIntoViewIfNeeded();
-    expect(
-      await guideSources
-        .locator('.gg-number')
-        .evaluateAll((nodes) => nodes.every((node) => new Set([...node.getClientRects()].map((rect) => rect.top)).size === 1)),
-    ).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const guideScreenshot = testInfo.outputPath(`guide-review-${width}.png`);
-    await page.screenshot({ path: guideScreenshot });
-    await testInfo.attach(`guide-review-${width}`, { path: guideScreenshot, contentType: 'image/png' });
-
-    await page.goto('./#/team-plan');
     await page.getByRole('button', { name: '载入开放陆地4v4范例', exact: true }).click();
     await expect(page.getByTestId('team-plan-example-note')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);

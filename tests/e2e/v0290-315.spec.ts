@@ -20,9 +20,9 @@ test.describe('#315 404 页容错建议', () => {
       await expect(links.first()).toHaveText(label);
       expect(await links.count()).toBeLessThanOrEqual(3);
     });
-  test('守卫：#/construct 建议 施工，#/civ 建议 文明', async ({ page }) => {
+  test('守卫：#/construct 建议 多人施工，#/civ 建议 文明', async ({ page }) => {
     await page.goto('./#/construct');
-    await expect(page.locator('.not-found-suggestions a').first()).toHaveText('施工');
+    await expect(page.locator('.not-found-suggestions a').first()).toHaveText('多人施工');
     await page.goto('./#/civ');
     await expect(page.locator('.not-found-suggestions a').first()).toHaveText('文明');
   });
