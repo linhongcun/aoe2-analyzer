@@ -57,28 +57,24 @@ async function openSearch(page: Page, query: string) {
   return dialog;
 }
 
-test('1689 版本更新公共命名、旧词搜索兼容与单位建筑章节文案', async ({ page }) => {
+test('1689 移除版本总览入口与搜索索引，保留单位建筑章节文案', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/patches');
-  await expect(page.getByRole('heading', { level: 1, name: '版本更新', exact: true })).toBeVisible();
-  await expect(page.getByText('按版本浏览已收录的官方更新档案。', { exact: true })).toBeVisible();
-  await expect(page.locator('nav.crumbs')).toContainText('版本更新');
-  await expect(page.locator('header nav')).toContainText('版本更新');
-  await expect(page.locator('header nav')).not.toContainText('更新历史');
+  await expect(page).toHaveURL(/#\/$/);
 
   await page.goto('./#/about-data');
-  await expect(page.getByRole('link', { name: '查看版本更新', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '查看版本更新', exact: true })).toHaveCount(0);
   await page.goto('./#/patches/not-a-version');
-  await expect(page.getByRole('link', { name: '返回版本更新', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/$/);
 
   for (const query of ['更新历史', '版本补丁', '补丁', '版本档案', '版本更新', 'gengxin', 'buding', 'banben']) {
     const dialog = await openSearch(page, query);
-    const first = dialog.getByRole('option').first();
-    await expect(first, query).toContainText('版本更新');
+    await expect(dialog.getByRole('option').filter({ hasText: '版本更新' }), query).toHaveCount(0);
+    await expect(dialog.getByRole('option').filter({ hasText: 'DE Update' }), query).toHaveCount(0);
     await page.keyboard.press('Escape');
   }
   const dialog = await openSearch(page, '补丁 188329');
-  await expect(dialog.getByRole('option').first()).toContainText('DE Update 188329');
+  await expect(dialog.getByRole('option').filter({ hasText: 'DE Update 188329' })).toHaveCount(0);
 
   await page.goto('./#/unit/1699');
   await expect(page.locator('.ud-jump')).toContainText('科技模拟器');

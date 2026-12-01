@@ -6,7 +6,7 @@ import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { useSearchIndex } from '../hooks';
 
-const KIND = { page: '页面', build: '开局', patch: '补丁', civ: '文明', unit: '单位', tech: '科技', building: '建筑', bonus: '加成', term: '术语' } as const;
+const KIND = { page: '页面', build: '开局', civ: '文明', unit: '单位', tech: '科技', building: '建筑', bonus: '加成', term: '术语' } as const;
 
 /** Ctrl/Cmd+K 全局命令面板 */
 export default function CommandPalette({
@@ -120,16 +120,10 @@ export default function CommandPalette({
               <>
                 {res.map((r, i) => {
                   const cleanPath = r.href.split(/[?#]/)[0] ?? r.href;
-                  const pageIcon = r.kind === 'patch' ? 'scroll' : r.kind === 'page' ? sectionOf(cleanPath)?.icon : undefined;
-                  const group = r.kind === 'page' || r.kind === 'build' ? '页面与工具' : r.kind === 'patch' ? '补丁档案' : '资料条目';
+                  const pageIcon = r.kind === 'page' ? sectionOf(cleanPath)?.icon : undefined;
+                  const group = r.kind === 'page' || r.kind === 'build' ? '页面与工具' : '资料条目';
                   const previous = i > 0 ? res[i - 1] : undefined;
-                  const previousGroup = previous
-                    ? previous.kind === 'page' || previous.kind === 'build'
-                      ? '页面与工具'
-                      : previous.kind === 'patch'
-                        ? '补丁档案'
-                        : '资料条目'
-                    : undefined;
+                  const previousGroup = previous ? (previous.kind === 'page' || previous.kind === 'build' ? '页面与工具' : '资料条目') : undefined;
                   return (
                     <Fragment key={r.kind + r.id}>
                       {group !== previousGroup && (
@@ -153,7 +147,7 @@ export default function CommandPalette({
                           </span>
                         )}
                         <span className="cmdk-t">
-                          <b>{r.displayZh ?? r.zh}</b>
+                          <b>{r.zh}</b>
                           {r.civNote && res.some((o) => o !== r && o.kind === 'unit' && o.zh === r.zh) && <span className="civnote">{r.civNote}</span>}{' '}
                           <small>{r.en}</small>
                           <br />

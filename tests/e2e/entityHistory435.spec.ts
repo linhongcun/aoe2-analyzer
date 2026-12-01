@@ -17,10 +17,6 @@ function recordErrors(page: Page) {
   return errors;
 }
 
-async function noOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
-
 test('#435 已删除科技可直接打开历史档案，不回退到当前科技列表', async ({ page }) => {
   const errors = recordErrors(page);
   await openHistory(page, '/tech/716?tab=history');
@@ -28,9 +24,14 @@ test('#435 已删除科技可直接打开历史档案，不回退到当前科技
   await expect(page.getByText('历史档案，当前数据目录未收录', { exact: true })).toBeVisible();
   await expect(version(page, '81058')).toContainText('35');
   await expect(version(page, '81058')).toContainText('20');
-  await expect(history(page).getByRole('link', { name: /81058/ }).first()).toHaveAttribute('href', '#/patches/81058');
+  await expect(history(page).locator('a[href^="#/patches/"]')).toHaveCount(0);
+  await expect(history(page)).toContainText('81058');
   await openHistory(page, '/tech/legacy-berserkergang?tab=history');
   await expect(page.getByRole('heading', { name: /Berserkergang/ }).first()).toBeVisible();
+  await expect(page.getByText('历史档案，当前数据目录未收录', { exact: true })).toBeVisible();
+  await expect(history(page)).toContainText('81058');
+  await openHistory(page, '/tech/legacy-zealotry?tab=history');
+  await expect(page.locator('#historical-entity')).toContainText('旧狂热科技');
   await expect(page.getByText('历史档案，当前数据目录未收录', { exact: true })).toBeVisible();
   await expect(history(page)).toContainText('81058');
   expect(errors).toEqual([]);
@@ -85,25 +86,5 @@ test('#435 历史科技复制静态链接后新上下文打开和刷新仍保留
       await context.close();
     }
   }
-  expect(errors).toEqual([]);
-});
-
-test('#435 按版本浏览四份档案，旧版不混入后来热修和最新版说明', async ({ page }) => {
-  const errors = recordErrors(page);
-  await page.goto('./#/patches');
-  for (const id of ['185872', '125283', '81058', '66692']) await expect(page.getByRole('link', { name: new RegExp(`DE Update ${id}`) })).toBeVisible();
-  for (const id of ['66692', '81058', '125283', '185872']) {
-    await page.goto(`./#/patches/${id}`);
-    await expect(page.getByRole('heading', { name: `DE Update ${id}`, exact: true })).toBeVisible();
-    await expect(page.locator('.patch-entry').first()).toBeVisible();
-    await noOverflow(page);
-    if (id !== '185872') await expect(page.locator('.patches')).not.toContainText('新增地图 Arabian Desert');
-  }
-  await page.goto('./#/patches/66692');
-  await expect(page.locator('.patch-entry').filter({ hasText: '71094' })).toHaveCount(0);
-  await page.goto('./#/patches/125283');
-  await expect(page.locator('.patch-entry').filter({ hasText: '127161' })).toHaveCount(0);
-  await page.goto('./#/patches/unknown-history435');
-  await expect(page.getByRole('heading', { name: '找不到版本 unknown-history435' })).toBeVisible();
   expect(errors).toEqual([]);
 });

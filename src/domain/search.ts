@@ -3,7 +3,7 @@ import extraPy from '../../data/game/search-py.json';
 import { PAGES } from '../shared/nav/pageRegistry';
 
 export interface SearchItem {
-  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page' | 'term' | 'build' | 'patch';
+  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page' | 'term' | 'build';
   id: string;
   zh: string;
   en: string;
@@ -18,8 +18,6 @@ export interface SearchItem {
   keywords?: string[];
   /** 结果右端的精确分类标签；缺省按 kind 显示 */
   badge?: string;
-  /** 展示标题与匹配标题分离；不参与评分 */
-  displayZh?: string;
   /** 文明小字（#44 完全重名单位）：结果里同名单位同时出现时才显示 */
   civNote?: string;
   /** 同分时排在其他结果之后（开局：搜单位名时不压过单位） */
@@ -41,20 +39,7 @@ export function withSearchPy(it: SearchItem): SearchItem {
   const table = extraPy as Record<string, { py: string; pyi: string }>;
   const lookup = (name: string) => PAGES.find((page) => page.label === name)?.searchPy ?? table[name];
   const fields = lookup(it.zh);
-  const keyOf = (value: { py?: string; pyi?: string }) => `${value.py ?? ''}\n${value.pyi ?? ''}`;
-  const seen = new Set([fields, ...(it.altPy ?? [])].filter((value) => value && (value.py || value.pyi)).map((value) => keyOf(value!)));
-  const aliasPy = [...(it.altPy ?? [])];
-  const aliasPinyinEnabled = it.id === 'patches';
-  for (const alias of aliasPinyinEnabled ? (it.aliases ?? []) : []) {
-    const value = lookup(alias);
-    if (!value || (!value.py && !value.pyi)) continue;
-    const key = keyOf(value);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    aliasPy.push({ py: value.py, pyi: value.pyi });
-  }
-  const additions = aliasPy.length > (it.altPy?.length ?? 0) ? { altPy: aliasPy } : {};
-  return fields || Object.keys(additions).length ? { ...it, ...fields, ...additions } : it;
+  return fields ? { ...it, ...fields } : it;
 }
 
 /** 分档：名称完全匹配 > 名称前缀 > 别名完全匹配 > 名称包含 > 别名包含 > 拼音前缀（issue 123） */
@@ -94,7 +79,7 @@ function score1(zh: string, en: string, q: string): number {
   return 0;
 }
 // 开局（build）沿用原 page 的 KIND_ORDER 位次；具体开局同分时靠 late 排在实体结果之后。
-const KIND_ORDER = { page: 0, build: 0, patch: 1, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6, term: 7 } as const;
+const KIND_ORDER = { page: 0, build: 0, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6, term: 7 } as const;
 /** issue 145 E：给只靠拼音命中的结果最多预留这么多位，并提前展示 */
 export const PY_RESERVE = 5;
 /**

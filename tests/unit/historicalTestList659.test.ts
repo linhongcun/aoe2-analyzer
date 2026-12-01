@@ -10,7 +10,7 @@ function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'historical-test-list-659-'));
   directories.push(directory);
   mkdirSync(join(directory, 'tests/e2e'), { recursive: true });
-  for (const file of ['smoke.spec.ts', 'timeline.spec.ts', 'duelPreset372.spec.ts', 'mountedCrossbowPresets441.spec.ts'])
+  for (const file of ['smoke.spec.ts', 'timeline.spec.ts', 'duelPreset372.spec.ts'])
     writeFileSync(join(directory, 'tests/e2e', file), '// test-list fixture');
   const list = (content: string, name = 'selected.txt') => {
     const file = join(directory, name);
@@ -36,7 +36,6 @@ it.each([
 
 it.each([
   '[] › duelPreset372.spec.ts › historical case',
-  '[] › mountedCrossbowPresets441.spec.ts › historical case',
   '[] › smoke.spec.ts › current case\n[] › duelPreset372.spec.ts › historical case',
 ])('#659 selected historical cases retain the immutable fixture: %s', (content) => {
   const { directory, list } = fixture();

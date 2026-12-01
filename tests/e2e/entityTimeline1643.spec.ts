@@ -143,7 +143,7 @@ test('无日志空态（含 no-log 共享单位页）、骨架加载态与失败
   }
 });
 
-test('科技页零共享历史区块、退役历史兜底页完好，版本页直显档案与 6 类旧书签温和重定向', async ({ page }) => {
+test('实体历史保留，旧版本路径和书签替换到新落点', async ({ page }) => {
   const errors = watchErrors(page);
 
   await page.goto('./#/tech/435');
@@ -153,29 +153,18 @@ test('科技页零共享历史区块、退役历史兜底页完好，版本页�
   await expect(page.locator('#tech h1')).toBeVisible();
   await expect(page.locator('#tech-history')).toHaveCount(0);
 
-  for (const retiredPath of ['#/tech/716', '#/tech/legacy-berserkergang']) {
+  for (const retiredPath of ['#/tech/716', '#/tech/legacy-berserkergang', '#/tech/legacy-zealotry']) {
     await page.goto(`./${retiredPath}`);
     await expect(page.locator('#historical-entity')).toBeVisible();
     await expect(page.getByText('历史档案，当前数据目录未收录')).toBeVisible();
   }
 
-  // #/patches 直显 5 份版本档案卡，无「按对象/按版本」双 Tab，卡片日期紧凑且排序 select >= 44px
-  await page.goto('./#/patches');
-  await expect(page.getByRole('button', { name: '按对象', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '按版本', exact: true })).toHaveCount(0);
-  await expect(page.getByTestId('patch-version-card')).toHaveCount(5);
-  const selectBox = await page.locator('.history-archives select').boundingBox();
-  expect(selectBox!.height).toBeGreaterThanOrEqual(44);
-  const dateMargin = await page
-    .locator('.history-archive-dates p')
-    .first()
-    .evaluate((el) => Number.parseFloat(getComputedStyle(el).marginTop));
-  expect(dateMargin).toBeLessThanOrEqual(8);
-
-  // 6 类有效旧书签重定向
+  // 有效旧实体书签进入对应实体
   const redirects: readonly [string, RegExp][] = [
     ['#/patches?obj=civ:chinese', /#\/civ\/Chinese\?tab=history$/],
+    ['#/patches?obj=civ:franks', /#\/civ\/Franks\?tab=history$/],
     ['#/patches?histEntity=civ/Franks', /#\/civ\/Franks\?tab=history$/],
+    ['#/patches?histEntity=civ/FRANKS', /#\/civ\/Franks\?tab=history$/],
     ['#/patches?obj=unit:1252', /#\/unit\/1252\?tab=history$/],
     ['#/patches?obj=building:79', /#\/building\/79\?tab=history$/],
     ['#/patches?obj=tech:435', /#\/tech\/435$/],
@@ -183,24 +172,35 @@ test('科技页零共享历史区块、退役历史兜底页完好，版本页�
     ['#/patches?histEntity=tech/legacy-berserkergang@retired', /#\/tech\/legacy-berserkergang\?tab=history$/],
   ];
   for (const [from, expected] of redirects) {
+    await page.goto('about:blank');
     await page.goto(`./${from}`);
     await expect(page).toHaveURL(expected);
   }
 
-  // 非法、空 @retired、非 @retired 退役项、多值/冲突书签静默留在 #/patches
-  const stayPaths = [
+  // 无书签、筛选、无效/重复/冲突实体及旧版本页都回首页
+  const homePaths = [
+    '#/patches',
+    '#/patches?q=archer&kind=nerf&type=unit&civ=Franks&ctype=fix',
     '#/patches?obj=foo:1',
     '#/patches?obj=unit:999999',
     '#/patches?obj=civ:Franks&obj=civ:Chinese',
+    '#/patches?obj=unit:1252&histEntity=unit/1231',
     '#/patches?obj=tech:@retired',
     '#/patches?obj=tech:bad@retired',
     '#/patches?obj=tech:716',
+    '#/patches/185872?obj=unit:1252',
   ];
-  for (const path of stayPaths) {
+  for (const path of homePaths) {
+    await page.goto('about:blank');
     await page.goto(`./${path}`);
-    await expect(page.getByTestId('patch-version-card')).toHaveCount(5);
-    await expect(page).toHaveURL(/#\/patches\?/);
+    await expect(page).toHaveURL(/#\/$/);
   }
+
+  await page.goto('./#/unit/1252');
+  await page.evaluate(() => { window.location.hash = '/patches/185872?obj=unit:1252'; });
+  await expect(page).toHaveURL(/#\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/unit\/1252$/);
 
   expect(errors).toEqual([]);
 });

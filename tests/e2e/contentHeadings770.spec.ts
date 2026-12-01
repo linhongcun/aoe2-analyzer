@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // 基线度量（修复前 h2，1280×900 / 360×900，pageTop = top + scrollY）：
 // 列表页 .lhead 标题 28px/37.8px、margin-top 0、top=151；
 // 直排标题页 22.5px/30.375px、margin-top 18.675px；关于数据 top=138（1280）/136（360）；
-// #771 在地图/版本补丁标题上方加了面包屑（标题下移一行），两页 top 变为 170（1280）/170（360），字号/行高/边距不变。
+// #771 在地图标题上方加了面包屑（标题下移一行），top 变为 170（1280）/170（360），字号/行高/边距不变。
 // 开局时间线 .tl-title 40px/46px、margin-top 8px（360 由既有移动端设计隐藏）。
 const LIST_HEADINGS = [
   ['/civs', '文明', { 1280: 127, 360: 111 }],
@@ -20,7 +20,6 @@ const PLAIN_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '18
 const MAPS_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '3.375px', marginBottom: '6.75px' };
 const PLAIN_HEADINGS = [
   ['/maps', '地图与开局', { 1280: 131, 360: 114 }, MAPS_STYLE],
-  ['/patches', '版本更新', { 1280: 169, 360: 130 }, PLAIN_STYLE],
   ['/about-data', '关于数据', { 1280: 115, 360: 96 }, PLAIN_STYLE],
 ] as const;
 

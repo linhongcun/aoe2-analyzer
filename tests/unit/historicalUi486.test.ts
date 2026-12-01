@@ -33,7 +33,7 @@ function site() {
 }
 afterEach(() => directories.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true })));
 
-it('#486 selects exactly the two approved historical suites, with all other suites current', () => {
+it('#486 selects the approved historical suite, with all other suites current', () => {
   const files = readdirSync('tests/e2e')
     .filter((file) => file.endsWith('.spec.ts'))
     .map((file) => `tests/e2e/${file}`);

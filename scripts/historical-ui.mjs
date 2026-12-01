@@ -18,7 +18,7 @@ export const HISTORICAL_UI = Object.freeze({
   manifestSha256: '57d77d6a0e85a1ffddafc9cc27782c114f74eb0dc23a2bda3e09a13abcd7a0ca',
   asset: 'aoe2-analyzer-v0.58.1.zip',
 });
-export const HISTORICAL_SUITES = Object.freeze(['duelPreset372.spec.ts', 'mountedCrossbowPresets441.spec.ts']);
+export const HISTORICAL_SUITES = Object.freeze(['duelPreset372.spec.ts']);
 
 /** This setting chooses our verified server's address, never an unverified external site. */
 export function historicalBaseURL(value = process.env.HISTORICAL_185872_BASE_URL ?? 'http://127.0.0.1:4196/') {

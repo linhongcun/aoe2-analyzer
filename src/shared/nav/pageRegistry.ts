@@ -12,9 +12,9 @@ export const SECTION_GROUPS = [
   },
   {
     key: 'reference',
-    title: '资料与版本',
+    title: '资料',
     desc: '查文明差异、购买内容和天梯数据。',
-    order: ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps', 'patches'],
+    order: ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps'],
   },
   { key: 'beginner', title: '新手入门', desc: '熟悉术语、观赛和基础操作。', order: ['glossary', 'game-guide', 'campaigns', 'game-clock', 'hotkeys'] },
 ] as const;
@@ -287,20 +287,12 @@ export const PAGES: readonly PageDef[] = [
     metaDescription: '查看决定版资料片及其文明。',
   },
   {
-    key: 'patches',
+    key: 'legacy-patches',
     path: '/patches',
-    kind: 'page',
-    lane: 'wiki',
-    group: 'reference',
-    label: '版本更新',
-    en: 'Update History',
-    icon: 'scroll',
-    desc: '按版本浏览已收录的官方更新档案。',
-    match: /^\/patches(\/.*)?$/,
-    searchAliases: ['更新历史', '版本补丁', '补丁', '版本档案'],
+    kind: 'detail',
     component: 'Patches',
-    metaTitle: '版本更新',
-    metaDescription: '按版本查看已收录的帝国时代 II 决定版官方更新档案与改动明细。',
+    entry: 'none',
+    entryReason: '保留实体历史旧书签兼容；无有效实体书签时返回首页',
   },
   {
     key: 'builds',
@@ -878,12 +870,12 @@ export const PAGES: readonly PageDef[] = [
     entryReason: '术语条目，入口在术语列表',
   },
   {
-    key: 'patches-note',
+    key: 'legacy-patch-detail',
     path: '/patches/:id',
     kind: 'detail',
     component: 'Patches',
     entry: 'none',
-    entryReason: '某个版本的更新档案，入口在版本更新',
+    entryReason: '已移除的版本页旧地址返回首页',
   },
 ];
 

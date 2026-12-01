@@ -14,7 +14,6 @@ const targets = [
   ['garrison-healing', 'data-garrison-healing.json', "import type { GarrisonHealingData } from '../../../domain/garrisonHealing';", 'GarrisonHealingData'],
   ['scouting', 'content-scouting.json', "import type { ScoutingContent } from '../../../domain/scouting';", 'ScoutingContent'],
   ['page-metadata', 'data-page-metadata.json', "import type { PageMeta } from '../../../domain/sharePage';", 'Record<string, PageMeta>'],
-  ['patch-search', 'data-patch-search.json', "import type { PatchSearchRow } from '../../../domain/patchSearch';", 'PatchSearchRow[]'],
   ['team-bonuses', 'data-team-bonuses.json', "import type { TeamBonusData } from '../../../domain/teamBonuses';", 'TeamBonusData'],
   ['civ-evaluation', 'data-civ-evaluation.json', "import type { CivEvaluationData } from '../../../domain/civEvaluationTypes';", 'CivEvaluationData'],
   [

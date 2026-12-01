@@ -21,8 +21,6 @@ import mapTactics from '../../data/content/map-tactics-arena.json';
 import validateMapTactics from '../../src/content/schema/compiled/map-tactics.mjs';
 import scriptedUnmodeled from '../../data/game/scripted_unmodeled_mechanisms.json';
 import validateScriptedUnmodeled from '../../src/content/schema/compiled/scripted-unmodeled-mechanisms.mjs';
-import patchSearch from '../../data/game/patch-search.json';
-import validatePatchSearch from '../../src/content/schema/compiled/patch-search.mjs';
 
 const modules = [
   '../../data/game/charge_attack.json',
@@ -32,7 +30,6 @@ const modules = [
   '../../data/game/page-metadata.json',
   '../../data/game/team_bonuses.json',
   '../../data/game/scripted_unmodeled_mechanisms.json',
-  '../../data/game/patch-search.json',
 ];
 afterEach(() => {
   modules.forEach((path) => vi.doUnmock(path));
@@ -49,7 +46,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics-arena.json'],['map-tactics','data/content/map-tactics-arabia.json'],['map-tactics','data/content/map-tactics-nomad.json'],['map-tactics','data/content/map-tactics-black-forest.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json'],['patch-search','data/game/patch-search.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics-arena.json'],['map-tactics','data/content/map-tactics-arabia.json'],['map-tactics','data/content/map-tactics-nomad.json'],['map-tactics','data/content/map-tactics-black-forest.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');
@@ -162,14 +159,4 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     await expect(import('../../src/domain/scriptedUnmodeled')).rejects.toThrow(/数据.*校验/);
   });
 
-  it('补丁搜索索引预编译校验器拒绝非数字编号、未来日期与未知字段，坏载荷在读取边界抛错', async () => {
-    expect(validatePatchSearch(patchSearch)).toBe(true);
-    expect(validatePatchSearch([{ ...patchSearch[0], id: 'DE188329' }, ...patchSearch.slice(1)])).toBe(false);
-    expect(validatePatchSearch([{ ...patchSearch[0], date: '2999-01-01' }, ...patchSearch.slice(1)])).toBe(false);
-    expect(validatePatchSearch([{ ...patchSearch[0], body: '正文不得打包' }, ...patchSearch.slice(1)])).toBe(false);
-    const bad = structuredClone(patchSearch);
-    bad[0]!.id = 'DE188329';
-    vi.doMock('../../data/game/patch-search.json', () => ({ default: bad }));
-    await expect(import('../../src/domain/patchSearch')).rejects.toThrow(/数据.*校验/);
-  });
 });
