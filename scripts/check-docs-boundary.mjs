@@ -7,7 +7,7 @@
  * 2. 读取：scripts/、tests/、src/ 和根目录配置里的代码不读 Markdown 正文。需要的字段由生成器写进 data/ 的 JSON，
  *    Markdown 是那份 JSON 的排版。例外逐条登记在 READERS（检查文档本身的脚本、核对自己排版的生成器）和
  *    READABLE（CHANGELOG.md，发版脚本按 Keep a Changelog 解析）。
- * 3. 图片：仓库只允许指定目录下的运行时图片和测试基线。Issue 图片使用 GitHub Issue 原生附件。
+ * 3. 图片：仓库只允许指定位置下的运行时图片和测试基线。Issue 图片使用 GitHub Issue 原生附件。
  *
  * 读取检查按行匹配源码，能拦住直接写出路径的读法和「先赋值再读」的写法，不解析语法树。
  * 只读；`npm run lint` 调用。
@@ -34,6 +34,7 @@ const CODE = /\.(?:ts|tsx|mts|mjs|cjs|js|py)$/;
 const CODE_ROOTS = ['scripts/', 'tests/', 'src/'];
 const IMAGE = /\.(?:png|jpe?g|webp|gif|svg|avif|ico)$/i;
 const IMAGE_HOMES = ['public/img/', 'src/shared/assets/civ-backgrounds/', 'tests/e2e/__baselines__/'];
+const IMAGE_FILES = ['public/favicon.svg'];
 const READ_CALL = /\b(?:readFileSync|readFile|read_text|read_bytes|open|read|text|load)\s*\(|git\(\s*['"]show['"]/;
 const LITERAL = /(['"`])((?:(?!\1)[^\\\n])*?\.md)\1/g;
 /** 路径直接赋给一个名字：`const DOC = 'docs/X.md'`、`DOC = 'docs/X.md'`。 */
@@ -49,8 +50,8 @@ const isCode = (path) => CODE.test(path) && (CODE_ROOTS.some((root) => path.star
 export function misplaced(files) {
   const problems = [];
   for (const path of files) {
-    if (IMAGE.test(path) && !IMAGE_HOMES.some((home) => path.startsWith(home))) {
-      problems.push(`${path}：仓库图片只允许放在 ${IMAGE_HOMES.join('、')}。Issue 图片请用 GitHub Issue 原生附件嵌入原 Issue 正文。`);
+    if (IMAGE.test(path) && !IMAGE_FILES.includes(path) && !IMAGE_HOMES.some((home) => path.startsWith(home))) {
+      problems.push(`${path}：仓库图片只允许放在 ${IMAGE_HOMES.join('、')}，或使用 ${IMAGE_FILES.join('、')}。Issue 图片请用 GitHub Issue 原生附件嵌入原 Issue 正文。`);
     } else if (path.startsWith('docs/design/')) {
       problems.push(`${path}：docs/design/ 已退役，体验设计原则与交接统一维护在 role/experience-design.md，Issue 图片请使用 GitHub Issue 原生附件。`);
     } else if (path.endsWith('.md') && !ROOT_MARKDOWN.includes(path) && !MARKDOWN_HOMES.some((home) => path.startsWith(home)))
