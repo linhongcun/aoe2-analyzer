@@ -81,9 +81,9 @@ async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dar
   return nav;
 }
 
-test('Issue 1683 AC01/AC03 45 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
-  expect(new Set(MATRIX).size).toBe(45);
-  expect(MATRIX).toHaveLength(45);
+test('Issue 1683 AC01/AC03 43 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
+  expect(new Set(MATRIX).size).toBe(43);
+  expect(MATRIX).toHaveLength(43);
   for (const route of [...MATRIX, '/', '/about-data', '/missing-1683']) {
     const nav = await openMobileDrawer(page, route);
     const all = nav.locator('[aria-current="page"]');
@@ -133,7 +133,7 @@ test('Issue 1683 十二条重定向落地后仍进入唯一 aria-current 状态'
   }
 });
 
-test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页五组 27 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页五组 26 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -144,9 +144,9 @@ test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页
     await expect(page.locator('[data-testid="home-quick"]')).toBeVisible();
     await expect(page.locator('#home-quick-title')).toHaveText('常用工具');
     await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
-    await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+    await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门']);
     await expect(page.locator('#home .home-group')).toHaveCount(5);
-    expect(await page.locator('#home .home-group a').count()).toBe(27);
+    expect(await page.locator('#home .home-group a').count()).toBe(26);
     await expect(page.locator('#home .home-group-desc')).toHaveCount(5);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
@@ -154,7 +154,7 @@ test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页
       await page.getByRole('button', { name: '工具', exact: true }).press('Enter');
     }
     const panel = page.locator('#tools-menu');
-    await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料与版本', '新手入门']);
+    await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门']);
     await expect(panel.locator('a[href]')).toHaveCount(25);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
@@ -177,7 +177,7 @@ async function openSearch(page: Page, query = '') {
   return { dialog, input };
 }
 
-test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组徽标与无命中语义', async ({ page }) => {
+test('Issue 1683 AC04-AC06 搜索空态、子页/子模式直达、分组徽标与无命中语义', async ({ page }) => {
   let { dialog, input } = await openSearch(page);
   await expect(dialog.getByRole('option')).toHaveCount(6);
   await expect(dialog.getByRole('option').first()).toContainText('单位 PK');
@@ -217,7 +217,7 @@ test('Issue 1683 AC04-AC06 搜索空态、子页/子模式/补丁直达、分组
   await input.fill('188329');
   await expect(dialog.getByRole('option').filter({ hasText: 'DE Update 188329' })).toHaveCount(0);
 
-  await openSearch(page, '绝对没有的结果1683');
+  await input.fill('绝对没有的结果1683');
   await expect(dialog.getByRole('option')).toHaveCount(0);
   await expect(dialog.getByRole('status')).toHaveText('无匹配结果');
   await expect(input).toHaveAttribute('aria-expanded', 'false');

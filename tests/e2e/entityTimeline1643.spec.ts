@@ -162,7 +162,9 @@ test('实体历史保留，旧版本路径和书签替换到新落点', async ({
   // 有效旧实体书签进入对应实体
   const redirects: readonly [string, RegExp][] = [
     ['#/patches?obj=civ:chinese', /#\/civ\/Chinese\?tab=history$/],
+    ['#/patches?obj=civ:franks', /#\/civ\/Franks\?tab=history$/],
     ['#/patches?histEntity=civ/Franks', /#\/civ\/Franks\?tab=history$/],
+    ['#/patches?histEntity=civ/FRANKS', /#\/civ\/Franks\?tab=history$/],
     ['#/patches?obj=unit:1252', /#\/unit\/1252\?tab=history$/],
     ['#/patches?obj=building:79', /#\/building\/79\?tab=history$/],
     ['#/patches?obj=tech:435', /#\/tech\/435$/],
@@ -170,6 +172,7 @@ test('实体历史保留，旧版本路径和书签替换到新落点', async ({
     ['#/patches?histEntity=tech/legacy-berserkergang@retired', /#\/tech\/legacy-berserkergang\?tab=history$/],
   ];
   for (const [from, expected] of redirects) {
+    await page.goto('about:blank');
     await page.goto(`./${from}`);
     await expect(page).toHaveURL(expected);
   }
@@ -188,6 +191,7 @@ test('实体历史保留，旧版本路径和书签替换到新落点', async ({
     '#/patches/185872?obj=unit:1252',
   ];
   for (const path of homePaths) {
+    await page.goto('about:blank');
     await page.goto(`./${path}`);
     await expect(page).toHaveURL(/#\/$/);
   }
