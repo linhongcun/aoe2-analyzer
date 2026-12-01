@@ -195,10 +195,13 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
     const clearWhenLeft = (event: PointerEvent) => {
       const tooltipRegion = escapeHoverRegion.current;
       if (!tooltipRegion) return;
-      const inTooltip = pointInRegion(event.clientX, event.clientY, tooltipRegion);
-      const buttonRect = buttonRef.current?.getBoundingClientRect();
-      const inButton = buttonRect ? pointInRegion(event.clientX, event.clientY, buttonRect) : false;
-      if (inTooltip || inButton) return;
+      const leftWindow = (event.type === 'pointerout' || event.type === 'pointerleave') && event.relatedTarget === null;
+      if (!leftWindow) {
+        const inTooltip = pointInRegion(event.clientX, event.clientY, tooltipRegion);
+        const buttonRect = buttonRef.current?.getBoundingClientRect();
+        const inButton = buttonRect ? pointInRegion(event.clientX, event.clientY, buttonRect) : false;
+        if (inTooltip || inButton) return;
+      }
       escapeHoverRegion.current = null;
       if (!sources.current.button && !sources.current.focus) setSuppressed(false);
     };
@@ -208,10 +211,12 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
     };
     document.addEventListener('pointermove', clearWhenLeft, true);
     document.addEventListener('pointerout', clearWhenLeft, true);
+    document.addEventListener('pointerleave', clearWhenLeft, true);
     document.addEventListener('pointercancel', clearOnCancel, true);
     return () => {
       document.removeEventListener('pointermove', clearWhenLeft, true);
       document.removeEventListener('pointerout', clearWhenLeft, true);
+      document.removeEventListener('pointerleave', clearWhenLeft, true);
       document.removeEventListener('pointercancel', clearOnCancel, true);
     };
   }, [suppressed]);

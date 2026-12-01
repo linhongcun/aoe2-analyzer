@@ -122,6 +122,19 @@ test.describe('civ bonus info icon', () => {
       await expect(tip).toHaveCount(0);
       await page.keyboard.press('Tab');
       await expect(trigger).not.toBeFocused();
+
+      await trigger.hover();
+      await tip.hover();
+      await expect(tip).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(tip).toHaveCount(0);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -8, y: Math.round(tipBox!.y + tipBox!.height / 2), pointerType: 'mouse' });
+      await trigger.hover();
+      await expect(tip).toBeVisible();
+      await page.mouse.move(8, 8);
+      await expect(tip).toHaveCount(0);
+
       await trigger.focus();
       await expect(tip).toBeVisible();
     });
