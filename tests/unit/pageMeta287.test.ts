@@ -6,9 +6,9 @@ const base = 'https://example.com/aoe2-analyzer/';
 describe('页面元信息跟随匹配到的路由 #287', () => {
   it('静态页用路由 pattern，不看地址栏大小写', () => {
     for (const [pattern, alias] of [
-      ['/game-clock', '/GAME-CLOCK'],
+      ['/construction', '/CONSTRUCTION'],
       ['/duel', '/DUEL'],
-      ['/hotkeys', '/HOTKEYS'],
+      ['/market', '/MARKET'],
     ] as const) {
       expect(canonicalMetaKey(pattern, alias)).toBe(pattern);
       expect(pageKey(alias)).toBe('/');
@@ -20,7 +20,7 @@ describe('页面元信息跟随匹配到的路由 #287', () => {
     expect(canonicalMetaKey('/unit/*', '/unit/38/Franks')).toBe('/unit/38');
     expect(canonicalMetaKey('/civ/:en', '/civ/Franks')).toBe('/civ/Franks');
     expect(canonicalMetaKey('/builds', '/BUILDS', '?bo=scouts-18')).toBe('/builds/scouts-18');
-    expect(sharePageUrl('/GAME-CLOCK', '?speed=1.7', base, '/game-clock')).toBe(`${base}game-clock/?speed=1.7`);
+    expect(sharePageUrl('/CONSTRUCTION', '?civ=Franks', base, '/construction')).toBe(`${base}construction/?civ=Franks`);
   });
 
   it('复盘和团战去掉查询后仍是该页，而不是首页', () => {

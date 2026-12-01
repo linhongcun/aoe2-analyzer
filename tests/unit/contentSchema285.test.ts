@@ -4,7 +4,6 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import scouting from '../../data/content/scouting.json';
-import campaigns from '../../data/content/campaigns.json';
 import formations from '../../data/content/civ-formations.json';
 import formationsContract from '../../data/reference/civ-formations-contract.json';
 import units from '../../data/game/units.json';
@@ -61,11 +60,10 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     expect(validateDocument('data/content/scouting.json', bad).valid).toBe(false);
   });
 
-  it('合法公开 pin URL 与隐藏战役证据不被误判成可见 SHA 泄露', () => {
+  it('合法公开 pin URL 不被误判成可见 SHA 泄露', () => {
     const good = structuredClone(scouting);
     good.sources[0]!.url = 'https://github.com/SiegeEngineers/aoe2techtree/blob/0123456789abcdef0123456789abcdef01234567/data/data.json';
     expect(validateDocument('data/content/scouting.json', good).valid).toBe(true);
-    expect(validateDocument('data/content/campaigns.json', campaigns).valid).toBe(true);
   });
 
   it('正常游戏版本与核对日期不会被短十六进制正则误杀', () => {

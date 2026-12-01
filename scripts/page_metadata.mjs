@@ -31,7 +31,6 @@ function staticPagesFromRegistry() {
   return found;
 }
 for (const [route, [title, description]] of Object.entries(staticPagesFromRegistry())) add(route, title, description);
-for (const term of JSON.parse(readFileSync(path.join(root, 'data/content/glossary.json'), 'utf8'))) add(`/glossary/${term.id}`, term.zh, term.meaning);
 for (const [file, type] of [
   ['units', 'unit'],
   ['techs', 'tech'],

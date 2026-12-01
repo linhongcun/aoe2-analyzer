@@ -66,7 +66,7 @@ test.describe('#316 首页与导航', () => {
     });
 
   for (const width of [360, 390])
-    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且五组默认折叠`, async ({ page }) => {
+    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且四组默认折叠`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const route of ['/', '/civs', '/units']) {
         await page.goto('./#' + route);
@@ -77,7 +77,7 @@ test.describe('#316 首页与导航', () => {
         await expect(quickLinks.first(), route).toBeVisible();
         const groups = page.locator('#tools-menu > details');
         await expect(groups, route).toHaveCount(5);
-        for (let i = 0; i < 5; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
+        for (let i = 0; i < 4; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
         await page.keyboard.press('Escape');
       }
     });

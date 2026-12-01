@@ -18,7 +18,6 @@ import {
 import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } from '../../domain/garrisonGeneral';
 import { AGE_ZH } from '../../domain/ratings';
 import { Loading } from '../../shared/ui/widgets';
-import { GameClockLink } from '../../shared/ui/GameClockLink';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
@@ -370,7 +369,6 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
                   </div>
                 </dl>
               )}
-              {['valid', 'complete'].includes(result.status) && result.seconds !== null && <GameClockLink seconds={result.seconds} label="换算这段回血时间" />}
               {!['valid', 'complete'].includes(result.status) && (
                 <p className="healing-warning" data-testid="healing-paused">
                   已暂停恢复时间计算。该状态不能用零秒表示。

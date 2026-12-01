@@ -19,7 +19,7 @@ for (const width of [360, 375, 390, 1280]) {
       });
     });
 
-    await page.goto('./#/game-guide');
+    await page.goto('./#/team-plan');
     for (const [id, name] of [
       ['goal', '本局目标'],
       ['roles', '开局角色'],

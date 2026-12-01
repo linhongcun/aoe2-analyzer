@@ -200,13 +200,9 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
     ['data/content/contentCatalog.json', '.products[4].sources[2].publishedAt', '2023-12-21'],
     ['data/content/contentCatalog.json', '.products[7].sources[3].publishedAt', '2025-10-11'],
     ['data/content/contentCatalog.json', '.products[8].sources[3].publishedAt', '2025-10-11'],
-    ['data/content/game-guide.json', '.sources.official-185872.publishedAt', '2026-09-23'],
     ['data/content/mixed-army.json', '.sources[5].publishedAt', '2026-09-23'],
     ['data/game/patches/185872.json', '.date', '2026-09-23'],
     ['data/content/team-plan.json', '.sources[0].published', '2021-03-31'],
-    ['data/content/campaigns.json', '.sources.guide-civs-2024.publishedAt', '2021-01-28'],
-    ['data/content/glossary.json', '[5].sources[0].date', '2021-04-19'],
-    ['data/content/glossary.json', '[8].sources[0].date', '2025-08-18'],
   ];
   for (const [file, path, want] of MUST_CHANGE)
     it(`要改：${file}${path} 是北京时间 ${want}`, () => {
@@ -225,14 +221,11 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
 
   // 对照：本来就对的条目，日期不能被顺手改动（f856c9e 上为绿）
   const KEEP: [string, string, string][] = [
-    ['data/content/campaigns.json', '.sources.guide-civs-2024.updatedAt', '2024-05-12'],
-    ['data/content/campaigns.json', '.sources.ign-conquerors-2000.publishedAt', '2000-08-25'],
     ['data/content/castle-defense.json', '.sources[2].date', '2024-09-30'],
     ['data/content/castle-defense.json', '.sources[3].date', '2020-05-26'],
     ['data/content/contentCatalog.json', '.products[4].sources[3].publishedAt', '2023-05-11'],
     ['data/content/contentCatalog.json', '.products[7].sources[2].publishedAt', '2024-11-05'],
     ['data/content/contentCatalog.json', '.products[8].sources[2].publishedAt', '2024-11-05'],
-    ['data/content/glossary.json', '[7].sources[0].date', '2025-03-16'],
     ['data/content/mixed-army.json', '.sources[0].publishedAt', '2022-04-18'],
     ['data/content/mixed-army.json', '.sources[1].publishedAt', '2024-07-06'],
     ['data/content/mixed-army.json', '.sources[2].publishedAt', '2023-02-22'],
@@ -243,14 +236,14 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
     ['data/content/team-plan.json', '.sources[1].published', '2020-06-11'],
     ['data/content/team-plan.json', '.sources[2].published', '2021-01-03'],
   ];
-  it('对照：已经是北京时间的 17 处日期不变', () => {
+  it('对照：已经是北京时间的 14 处日期不变', () => {
     expect(KEEP.map(([f, p]) => ENTRIES.find((x) => x.file === f && x.path === p)?.date)).toEqual(KEEP.map(([, , d]) => d));
   });
 
   it('补丁 185872：补丁数据文件与引用官方补丁说明的地方用同一个日期', () => {
     const OFFICIAL = 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-185872/';
     const dates = ENTRIES.filter((e) => normUrl(e.url) === normUrl(OFFICIAL)).map((e) => `${e.file}${e.path}=${e.date}`);
-    expect(dates.length, '补丁文件 + game-guide + mixed-army').toBeGreaterThanOrEqual(3);
+    expect(dates.length, '补丁文件 + mixed-army').toBeGreaterThanOrEqual(2);
     expect(new Set(dates.map((d) => d.split('=')[1])).size).toBe(1);
   });
 
@@ -302,7 +295,7 @@ describe('#335 对照：不在范围的日期不变', () => {
   });
 });
 
-// 「数值和其他文字都不动」：改到的 7 个文件里，除 MUST_CHANGE 的日期外，全部叶子值（数字与文字）与 f856c9e 相同。
+// 「数值和其他文字都不动」：改到的 4 个文件里，除 MUST_CHANGE 的日期外，全部叶子值（数字与文字）与 f856c9e 相同。
 // mixed-army.json 同版还会被 #271 改单位名和 Steam 链接，所以该文件只守数字和带数字的文字（如补丁 before/after、日期），不守纯文字；#271 合入后若 URL 里数字变化，按 #271 的验收重录本快照。
 const MASKED = new Set(MUST_CHANGE_KEYS());
 function MUST_CHANGE_KEYS(): string[] {
@@ -313,26 +306,19 @@ function MUST_CHANGE_KEYS(): string[] {
     'data/content/contentCatalog.json.products[4].sources[2].publishedAt',
     'data/content/contentCatalog.json.products[7].sources[3].publishedAt',
     'data/content/contentCatalog.json.products[8].sources[3].publishedAt',
-    'data/content/game-guide.json.sources.official-185872.publishedAt',
     'data/content/mixed-army.json.sources[5].publishedAt',
     'data/game/patches/185872.json.date',
     'data/content/team-plan.json.sources[0].published',
-    'data/content/campaigns.json.sources.guide-civs-2024.publishedAt',
-    'data/content/glossary.json[5].sources[0].date',
-    'data/content/glossary.json[8].sources[0].date',
   ];
 }
 // #270 给内容指南的战役/剧本补了中文名（zh），叶子快照因此多出这些名字；日期仍按上面的表锁定。
-// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。日期掩码仍是这 13 处。
-describe('#335 对照：改到的文件里除这 13 处日期外，数值和文字都不变', () => {
+// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。日期掩码仍是这 9 处。
+describe('#335 对照：改到的文件里除这 9 处日期外，数值和文字都不变', () => {
   for (const f of [
     'data/content/contentCatalog.json',
-    'data/content/game-guide.json',
     'data/content/mixed-army.json',
     'data/game/patches/185872.json',
     'data/content/team-plan.json',
-    'data/content/campaigns.json',
-    'data/content/glossary.json',
   ])
     it(`${f}：除 #335 日期外的叶子值与 f856c9e 相同`, () => {
       const onlyDigits = f.endsWith('mixed-army.json');
@@ -345,7 +331,7 @@ describe('#335 对照：改到的文件里除这 13 处日期外，数值和文�
         leaves.push(`${p}=${JSON.stringify(o)}`);
       };
       walk(JSON.parse(readFileSync(f, 'utf8')), '');
-      expect(MASKED.size).toBe(13);
+      expect(MASKED.size).toBe(9);
       expect(leaves).toMatchSnapshot();
     });
 });

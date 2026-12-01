@@ -1,87 +1,7 @@
 {
-  "CA：骑射手": {
-    "py": "qisheshou",
-    "pyi": "qss"
-  },
   "DLC": {
     "py": "",
     "pyi": ""
-  },
-  "FC：速升城堡": {
-    "py": "sushengchengbao",
-    "pyi": "sscb"
-  },
-  "FU：满科技": {
-    "py": "mankeji",
-    "pyi": "mkj"
-  },
-  "GG：打得好": {
-    "py": "dadehao",
-    "pyi": "ddh"
-  },
-  "MAA：武士": {
-    "py": "wushi",
-    "pyi": "ws"
-  },
-  "UU：独特单位": {
-    "py": "dutedanwei",
-    "pyi": "dtdw"
-  },
-  "boom：发展经济": {
-    "py": "fazhanjingji",
-    "pyi": "fzjj"
-  },
-  "deer push：推鹿": {
-    "py": "tuilu",
-    "pyi": "tl"
-  },
-  "double range：双靶场": {
-    "py": "shuangbachang",
-    "pyi": "sbc"
-  },
-  "drush：黑暗时代快攻": {
-    "py": "heianshidaikuaigong",
-    "pyi": "hasdkg"
-  },
-  "eco：经济": {
-    "py": "jingji",
-    "pyi": "jj"
-  },
-  "flank：边位": {
-    "py": "bianwei",
-    "pyi": "bw"
-  },
-  "forward：前置": {
-    "py": "qianzhi",
-    "pyi": "qz"
-  },
-  "idle TC：城镇中心空闲": {
-    "py": "chengzhenzhongxinkongxian",
-    "pyi": "czzxkx"
-  },
-  "lure：引野猪": {
-    "py": "yinyezhu",
-    "pyi": "yyz"
-  },
-  "pocket：口袋位": {
-    "py": "koudaiwei",
-    "pyi": "kdw"
-  },
-  "scouts：侦察骑兵快攻": {
-    "py": "zhenchaqibingkuaigong",
-    "pyi": "zcqbkg"
-  },
-  "trush：塔攻": {
-    "py": "tagong",
-    "pyi": "tg"
-  },
-  "xbow：弩手": {
-    "py": "nushou",
-    "pyi": "ns"
-  },
-  "一局与观赛": {
-    "py": "yijuyuguansai",
-    "pyi": "yjygs"
   },
   "不需要建筑即可升级到下一时代或者解锁其他建筑": {
     "py": "buxuyaojianzhujikeshengjidaoxiayishidaihuozhejiesuoqitajianzhu",
@@ -567,14 +487,6 @@
     "py": "zhengzhaomianfei",
     "pyi": "zzmf"
   },
-  "快捷键速查": {
-    "py": "kuaijiejiansucha",
-    "pyi": "kjjsc"
-  },
-  "战役入门": {
-    "py": "zhanyirumen",
-    "pyi": "zyrm"
-  },
   "战船在封建/城堡/帝王时代的费用 -10/15/20%": {
     "py": "zhanchuanzaifengjianchengbaodiwangshidaidefeiyong",
     "pyi": "zczfjcbdwsddfy"
@@ -699,17 +611,9 @@
     "py": "chihouqibingxifeiyong",
     "pyi": "chqbxfy"
   },
-  "时间换算": {
-    "py": "shijianhuansuan",
-    "pyi": "sjhs"
-  },
   "木栅栏生命值 +33%": {
     "py": "muzhalanshengmingzhi",
     "pyi": "mzlsmz"
-  },
-  "术语与缩写": {
-    "py": "shuyuyusuoxie",
-    "pyi": "syysx"
   },
   "村民一击就能杀死狼群": {
     "py": "cunminyijijiunengshasilangqun",
@@ -999,10 +903,6 @@
     "py": "kejizaifengjianchengbaodiwangshidaidefeiyong",
     "pyi": "kjzfjcbdwsddfy"
   },
-  "科技效果更强": {
-    "py": "kejixiaoguogengqiang",
-    "pyi": "kjxggq"
-  },
   "科技模拟器": {
     "py": "kejimoniqi",
     "pyi": "kjmnq"
@@ -1150,10 +1050,6 @@
   "远程士兵和步兵的木材费用 -50%": {
     "py": "yuanchengshibinghebubingdemucaifeiyong",
     "pyi": "ycsbhbbdmcfy"
-  },
-  "速率与耗时": {
-    "py": "sulvyuhaoshi",
-    "pyi": "slyhs"
   },
   "采果工不仅能产生食物，还能产生木材": {
     "py": "caiguogongbujinnengchanshengshiwuhainengchanshengmucai",

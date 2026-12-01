@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error scripts/*.mjs has no declaration
 import { planChanges } from '../../scripts/ci-scope.mjs';
-import { SD3_HANDBOOK_SOURCE, VICTORY_MODE_COPY } from '../../src/features/gameGuide/victoryModes';
+import SuddenDessaster3 from '../../src/features/maps/SuddenDessaster3';
 import SuddenDessasterMechanics from '../../src/features/maps/SuddenDessasterMechanics';
 import { SD3_CHECKED_AT, SD3_MAPS } from '../../src/features/maps/suddenDessaster3Data';
 import { SD3_WATCH_CHECKED_AT, SD3_WATCH_ROWS } from '../../src/features/maps/sd3Watch';
@@ -76,10 +77,11 @@ describe('#752 手册机制短卡', () => {
     expect(SD3_MAPS.find((map) => map.id === 'sd3-holy-hollow')?.tip).toBe('火药桶会连锁炸开林地，护主城时要盯住新通道。');
     expect(SD3_WATCH_CHECKED_AT).toBe('2026-11-06');
     expect(SD3_WATCH_ROWS.map((row) => row.label)).toEqual(['半决赛', '决赛']);
-    expect(VICTORY_MODE_COPY.sd3).toBe('主办方公开手册写：不能再建城镇中心；最后一座城镇中心被毁就会立刻输掉。这只说明该赛事图包。');
-    expect(SD3_HANDBOOK_SOURCE.checkedAt).toBe('2026-11-06');
+    const sd3Html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SuddenDessaster3)));
+    expect(text(sd3Html)).toContain('不能另建城镇中心，最后一座城镇中心被毁即败');
+    expect(sd3Html).not.toContain('sd3-victory-link');
+    expect(sd3Html).not.toContain('/game-guide');
     expect(readFileSync('src/features/maps/Maps.tsx', 'utf8')).toContain('<SuddenDessaster3 />\n        <SuddenDessasterMechanics />');
-    expect(readFileSync('src/features/gameGuide/GameGuide.tsx', 'utf8')).not.toContain('SuddenDessasterMechanics');
     expect(readFileSync('src/features/maps/SuddenDessasterWatch.tsx', 'utf8')).not.toContain('火药桶');
   });
 });

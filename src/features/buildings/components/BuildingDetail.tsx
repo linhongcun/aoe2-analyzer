@@ -41,12 +41,14 @@ import { BuildingCivRank, BuildingCivsHeader } from './BuildingCivRank';
 import { useBuildingHistoryScroll } from './useBuildingHistoryScroll';
 import { useBuildingRankStability } from './useBuildingRankStability';
 import { FoodAmount } from './FoodAmount';
-import { HousingGuideLink, POP_ANCHOR } from './HousingGuideLink';
 import { MarketFees } from './MarketFees';
 import { RepairCosts } from './RepairCosts';
 import { WallAgeChanges } from './WallAgeChanges';
 import './building-detail.css';
 import '../../../shared/ui/detailHeaderChips.css';
+
+/** 人口数值卡的锚点 id：#/building/:id#pop 自动滚动定位（Issue 1751 移除住房指南互链后本地保留）。 */
+const POP_ANCHOR = 'pop';
 
 const BuildingSimulator = lazy(() => import('./BuildingSimulator'));
 const GarrisonPreview = lazy(() => import('./GeneralGarrisonPreview'));
@@ -472,7 +474,6 @@ export default function BuildingDetail() {
             )}
             <RepairCosts />
             <WallAgeChanges building={b} />
-            {b.pop ? <HousingGuideLink /> : null}
             <FoodAmount buildingId={b.id} />
             <MarketFees buildingId={b.id} />
             <DetailSource note={null} />

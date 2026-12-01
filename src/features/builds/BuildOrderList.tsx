@@ -19,9 +19,7 @@ export const sortCivs = (civs: string[], off: string[] = []) => [...civs.filter(
 const AGE = ['', '黑暗', '封建', '城堡', '帝王'];
 
 const RELATED = [
-  ['先看懂一局的目标与角色', '/game-guide'],
   ['赛后整理事实与下局目标', '/match-review'],
-  ['先从教程与战役认识游戏', '/campaigns'],
   ['查看本体包含和可选内容', '/content-guide'],
 ] as const;
 
@@ -87,12 +85,6 @@ export default function BuildOrderList() {
         <p className="bo-catalog-meta">
           <span className="nw">
             <span className="num">{buildOrders.length}</span> 个主流开局
-          </span>
-          <span>
-            看不懂 FC、drush 等用语？
-            <Link className="bo-glossary-link" to="/glossary">
-              查看术语与缩写
-            </Link>
           </span>
         </p>
       </header>
@@ -183,7 +175,7 @@ export default function BuildOrderList() {
         })}
       </ul>
       <section className="bo-related" aria-labelledby="builds-related">
-        <h2 id="builds-related">相关入门</h2>
+        <h2 id="builds-related">相关参考</h2>
         <ul>
           {RELATED.map(([label, href]) => (
             <li key={href}>

@@ -31,11 +31,4 @@ describe('#278 使用固定数据版本', () => {
     expect(next.exampleTeamPlan().patch).toBe(frozenExample.patch);
     expect(next.teamPlanShape(next.exampleTeamPlan())).toBe(false);
   });
-
-  it('数据升级后旧教学资料不会继续被当作当前版本', async () => {
-    vi.resetModules();
-    vi.doMock('../../src/data/meta', () => ({ DATA_PATCH_BUILD: sources.patch.build + 1 }));
-    const guide = await import('../../src/domain/gameGuide');
-    expect(guide.gameGuideCatalogErrors()).toContain('资料版本未识别。');
-  });
 });

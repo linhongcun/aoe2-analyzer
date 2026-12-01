@@ -184,10 +184,13 @@
   list-style: none;
 }
 .bo-related li {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: var(--fs-body);
 }
 .bo-related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--color-link);
 }
 

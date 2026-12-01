@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const PLACEHOLDER = '搜索文明、单位、科技、术语、页面、开局';
+const PLACEHOLDER = '搜索文明、单位、科技、页面、开局';
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
   const messages: string[] = [];

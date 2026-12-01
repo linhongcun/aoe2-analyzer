@@ -21,8 +21,8 @@ it('#659 replaces incomplete display profiles with full validation while retaini
     features: ['all', 'share'],
     full: true,
   });
-  expect(planChanges([change('src/features/share/PageMeta.tsx'), change('src/features/glossary/Glossary.tsx')])).toMatchObject({
-    features: ['all', 'glossary'],
+  expect(planChanges([change('src/features/share/PageMeta.tsx'), change('src/features/builds/BuildOrderList.tsx')])).toMatchObject({
+    features: ['all', 'builds'],
     full: true,
   });
   expect(planChanges([change('src/shared/ui/layout.tsx')])).toMatchObject({ scope: 'full', full: true, data: false });
@@ -30,7 +30,7 @@ it('#659 replaces incomplete display profiles with full validation while retaini
   expect(feedback).toMatchObject({ scope: 'targeted', features: ['shell'], full: false });
   expect(feedback.unit).toContain('tests/unit/feedback.test.ts');
   expect(feedback.e2e).toContain('tests/e2e/feedbackTap295.spec.ts');
-  for (const path of ['src/domain/realCost.ts', 'src/domain/gameClock.ts', 'src/shared/ui/widgets.tsx'])
+  for (const path of ['src/domain/realCost.ts', 'src/domain/simulator.ts', 'src/shared/ui/widgets.tsx'])
     expect(planChanges([change(path)])).toMatchObject({ scope: 'full', full: true, data: false });
 });
 

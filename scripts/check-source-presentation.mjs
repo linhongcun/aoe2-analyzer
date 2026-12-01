@@ -3,19 +3,19 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSchemaCompiler, SCHEMA_ID_BASE, validateDocument } from './content-schema.mjs';
-import { publicBuildPresentation, publicGameGuideSources } from '../src/domain/sourcePresentation.mjs';
+import { publicBuildPresentation } from '../src/domain/sourcePresentation.mjs';
 
 let compiler;
 const problem = (file, code, message, path = '') => ({ file, path, code, keyword: code, message });
 
 export function validateSourcePresentation(file, data) {
   const build = /^data\/game\/build-orders\/[a-z0-9-]+\.json$/u.test(file);
-  if (!build && file !== 'data/content/game-guide.json') return { valid: false, problems: [problem(file, 'coverage', '不属于来源展示输入')] };
+  if (!build) return { valid: false, problems: [problem(file, 'coverage', '不属于来源展示输入')] };
   const raw = validateDocument(file, data);
   if (!raw.valid) return raw;
-  const presentation = build ? publicBuildPresentation(data) : publicGameGuideSources(data.sources);
+  const presentation = publicBuildPresentation(data);
   compiler ??= createSchemaCompiler();
-  const validate = compiler.getSchema(SCHEMA_ID_BASE + (build ? 'public-build-sources.json' : 'public-game-guide-sources.json'));
+  const validate = compiler.getSchema(SCHEMA_ID_BASE + 'public-build-sources.json');
   if (!validate) throw new Error('公开来源 schema 未登记');
   const valid = validate(presentation);
   const problems = valid
@@ -64,9 +64,6 @@ export function checkSourcePresentation(root = process.cwd()) {
   };
   if (existsSync(buildDirectory)) walk(buildDirectory);
   if (!files.length) problems.push(problem('data/game/build-orders', 'coverage', '缺少开局来源输入'));
-  const guide = join(root, 'data/content/game-guide.json');
-  if (existsSync(guide)) read(guide);
-  else problems.push(problem('data/content/game-guide.json', 'coverage', '缺少入门来源输入'));
   return { files: files.sort(), problems };
 }
 

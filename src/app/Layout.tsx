@@ -19,7 +19,7 @@ import type { ThemePreference } from './theme/theme';
 import '../shared/styles/editorial-shell.css';
 import '../shared/styles/community-tools.css';
 
-// 全局搜索带着拼音索引、术语表和加成数据，改为第一次打开时才加载，不进首页入口包（issue 280）。
+// 全局搜索带着拼音索引和加成数据，改为第一次打开时才加载，不进首页入口包（issue 280）。
 const loadCommandPalette = () => import('../features/search/components/CommandPalette');
 const CommandPalette = lazy(loadCommandPalette);
 const civDetailPath = PAGES.find((page) => page.key === 'civ-detail')!.path;
@@ -56,7 +56,7 @@ function PalettePending({ onType, onClose }: { onType: (value: string) => void; 
             ref={input}
             autoFocus
             aria-label="全局搜索"
-            placeholder="搜索文明、单位、科技、术语、页面、开局"
+            placeholder="搜索文明、单位、科技、页面、开局"
             value={value}
             onChange={(e) => {
               setValue(e.target.value);

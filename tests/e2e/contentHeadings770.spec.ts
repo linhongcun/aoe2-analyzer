@@ -119,8 +119,6 @@ for (const width of [360, 375, 390, 1280])
   });
 
 for (const [route, expected] of [
-  ['/glossary', '术语与缩写'],
-  ['/game-guide', '一局与观赛入门'],
   ['/no-such-page', '找不到该页'],
 ] as const)
   test(`#770 既有 h1 页面不回退 ${route}`, async ({ page }) => {

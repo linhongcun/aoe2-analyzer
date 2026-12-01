@@ -32,6 +32,29 @@ const SRC_TAG: Record<string, [string, string]> = {
 
 const ageTxt = (a: number[]) => a.map((x) => AGE_ZH[x]!.slice(0, 2)).join('/');
 
+/**
+ * Issue 1751 措辞说明：原位替代已下线的术语页链接。静态只读，无链接、无按钮、无新增焦点停靠点；
+ * 默认详情与 evidence 弹层两处共用同一份文案。
+ */
+function BonusWording() {
+  return (
+    <aside className="bonus-wording" aria-label="措辞说明">
+      <h5>
+        <Icon name="info" className="ic" />
+        措辞说明
+      </h5>
+      <ul>
+        <li>
+          <strong>速率与耗时：</strong>工作/训练速率提高按「原耗时 ÷ (1 + 增幅)」换算（例：速率 <span className="num nw">+25%</span> 约省时 <span className="num nw">20%</span>，并非直接减 <span className="num nw">25%</span>），实际效果以固定数据为准。
+        </li>
+        <li>
+          <strong>科技效果更强：</strong>指放大该科技本身提供的增量，而非直接乘在单位最终总属性上，适用范围以对应文明数据为准。
+        </li>
+      </ul>
+    </aside>
+  );
+}
+
 export function BonusTags({ b, includeTeam = true, includeFresh = true }: { b: CivBonusEnt; includeTeam?: boolean; includeFresh?: boolean }) {
   const lv = bonusLevel(b);
   // 已有工具计入的经济/费用类加成不显示来源标签，见 showEcoSourceTag。逐工具明细在正文「各工具计入情况」。
@@ -227,9 +250,7 @@ export function BonusBodyContent({
         </div>
       )}
       {!b.encoded && usage.length === 0 && <TextOnlyWarning b={b} />}
-      <p className="note">
-        措辞帮助：<Link to="/glossary/rate-and-time">速率与耗时</Link> · <Link to="/glossary/stronger-effect">科技效果更强</Link>
-      </p>
+      <BonusWording />
       {groups.length > 0 ? (
         <h4>作用对象{b.team ? '（所有拥有该单位的文明）' : `（${civByEn(b.civ)?.zh} 拥有的）`}</h4>
       ) : !b.encoded && mu.length + mb.length > 0 ? (
@@ -391,9 +412,7 @@ function BonusEvidenceSections({ b, core, compact, groups, unavailTechs, techByE
           <p className="note">暂无本条对应的原始数据记录；英文说明仍可阅读。</p>
         )}
       </section>
-      <p className="note">
-        措辞帮助：<Link to="/glossary/rate-and-time">速率与耗时</Link> · <Link to="/glossary/stronger-effect">科技效果更强</Link>
-      </p>
+      <BonusWording />
     </div>
   );
 }

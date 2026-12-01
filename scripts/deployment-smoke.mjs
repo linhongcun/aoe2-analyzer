@@ -610,20 +610,6 @@ export async function checkSite({ site, version, commit, features = [], diagnost
           await page.emulateMedia({ media: 'screen' });
         }
         console.log('Verified public build sources: practice, print, public links, dates and complete MIT attribution');
-      } else if (feature === 'gameGuide') {
-        const guide = JSON.parse(readFileSync(new URL('../data/content/game-guide.json', import.meta.url), 'utf8'));
-        const pinned = guide.sources['pinned-techs'];
-        const version = pinned.version.match(/\bDE[0-9]+\b/u)?.[0];
-        assert.ok(version, 'Fixed technology citation must retain its game version');
-        await goto('/game-guide?v=1&card=ages&context=standard&victory=conquest');
-        const sources = page.locator('.gg-sources');
-        await sources.locator('summary').click();
-        await check(sources).not.toContainText(internalSourceText);
-        const fixed = sources.locator('.gg-source').filter({ has: page.getByRole('link', { name: pinned.title, exact: true }) });
-        await check(fixed.getByRole('link', { name: pinned.title, exact: true })).toHaveAttribute('href', pinned.url);
-        await check(fixed).toContainText(version);
-        await check(fixed).toContainText(pinned.checkedAt);
-        console.log('Verified public game-guide sources: DE version, checked date and fixed public link');
       } else if (feature === 'patches') {
         await goto('/patches/185872');
         await check(page).toHaveURL(/#\/$/);

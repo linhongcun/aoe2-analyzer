@@ -48,8 +48,8 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     }
   });
 
-  it('all six incompletely bounded shared helper changes stay broad until separately audited', () => {
-    for (const name of ['formatTime', 'dupNames', 'glossary', 'linker', 'sharePage', 'simRoute'])
+  it('all five incompletely bounded shared helper changes stay broad until separately audited', () => {
+    for (const name of ['formatTime', 'dupNames', 'linker', 'sharePage', 'simRoute'])
       expect(browser([change('src/domain/' + name + '.ts')])).toMatchObject({ full: true, data: false, browser: 'full' });
   });
 
@@ -301,38 +301,15 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     for (const env of [pr, main]) expect(browser([change(path)], env)).toMatchObject({ full: true, data: true, browser: 'full' });
   });
 
-  it.each([
-    'src/features/gameGuide/GameGuide.tsx',
-    'src/features/gameGuide/elevationCard.tsx',
-    'src/features/gameGuide/elevation.ts',
-    'src/domain/elevation.ts',
-    'src/features/gameGuide/standardVictoryCard.tsx',
-    'src/features/gameGuide/standardVictory.ts',
-    'src/domain/standardVictory.ts',
-  ])('%s alone retains the game-guide mechanism regressions', (path) => {
-    for (const env of [pr, main]) {
-      const selected = browser([change(path)], env);
-      expect(selected).toMatchObject({ full: false, data: false });
-      expect(selected.unit).toContain('tests/unit/elevation734.test.ts');
-      expect(selected.e2e).toContain('tests/e2e/elevation734.spec.ts');
-      expect(selected.unit).toContain('tests/unit/standardVictory747.test.ts');
-      expect(selected.e2e).toContain('tests/e2e/standardVictory747.spec.ts');
-      expect(selected.e2e).toContain('tests/e2e/gameGuide256.spec.ts');
-    }
-  });
 
   it.each([
-    'src/features/gameGuide/GameGuide.tsx',
-    'src/features/gameGuide/housingCard.tsx',
-    'src/features/gameGuide/housing.ts',
     'src/features/buildings/components/BuildingDetail.tsx',
-    'src/features/buildings/components/HousingGuideLink.tsx',
   ])('%s alone retains the housing population regression', (path) => {
     for (const env of [pr, main]) {
       const selected = browser([change(path)], env);
       expect(selected).toMatchObject({ full: false, data: false });
-      expect(selected.unit).toContain('tests/unit/housing743.test.ts');
-      expect(selected.e2e).toContain('tests/e2e/housing743.spec.ts');
+      expect(selected.unit).toContain('tests/unit/buildingDetail899.test.ts');
+      expect(selected.e2e).toContain('tests/e2e/buildingDetail899.spec.ts');
     }
   });
 
@@ -421,8 +398,8 @@ describe('#659 source-evidenced CSS ownership, not directory-name guessing', () 
 
   it('unknown feature CSS does not inherit a private-looking class namespace', () => {
     expect(planChanges([change('src/features/civs/components/not-audited.css', null, '.civ-detail-background { padding:1px }')])).toMatchObject({ full: true });
-    const hotkeys = 'src/features/hotkeys/hotkeys.css';
-    const source = readFileSync(hotkeys, 'utf8');
-    expect(planChanges([change(hotkeys, source, source)])).toMatchObject({ full: true, data: false });
+    const practice = 'src/features/builds/practice.css';
+    const source = readFileSync(practice, 'utf8');
+    expect(planChanges([change(practice, source, source)])).toMatchObject({ full: true, data: false });
   });
 });

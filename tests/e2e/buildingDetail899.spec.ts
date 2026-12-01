@@ -484,3 +484,17 @@ test('#1718 同建筑 query 保留展开态，换建筑后回到收合', async (
   await expect(page.locator('#building h1')).toContainText('石墙');
   await expect(page.locator('#building-core .bd-armour-details')).not.toHaveAttribute('open');
 });
+
+test('#1751 #pop 锚点定位到人口卡且无住房指南互链', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const id of [70, 82]) {
+    await page.goto(`./#/building/${id}#pop`);
+    await expect(page.locator('#building h1')).toBeVisible();
+    const popStat = page.locator('#pop');
+    await expect(popStat).toBeVisible();
+    await expect(popStat).toBeInViewport();
+    // Issue 1751：住房指南互链已随 game-guide 退役，详情页不再出现回链。
+    await expect(page.getByRole('link', { name: /住房|提供人口/ })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});

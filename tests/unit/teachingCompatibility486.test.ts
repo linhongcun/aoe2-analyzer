@@ -2,11 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import pins from '../../data/sources/data_sources.json';
-import guideContent from '../../data/content/game-guide.json';
 import planContent from '../../data/content/team-plan.json';
 import { civs, loadCore, loadTrees } from '../../src/data';
 import { reviewedTeachingContent188329, TEACHING_COMPATIBILITY_188329 as review } from '../../src/data/teachingCompatibility188329';
-import { GAME_GUIDE_CARDS, GAME_GUIDE_CATALOG, gameGuideCatalogErrors } from '../../src/domain/gameGuide';
 import {
   checkPlanForce,
   decodeTeamPlan,
@@ -29,7 +27,6 @@ beforeAll(async () => {
 });
 afterEach(() => {
   vi.doUnmock('../../src/data/meta');
-  vi.doUnmock('../../data/content/game-guide.json');
   vi.doUnmock('../../data/content/team-plan.json');
   vi.doUnmock('../../data/sources/data_sources.json');
   vi.resetModules();
@@ -40,19 +37,14 @@ describe('#486 fixed 188329 teaching compatibility', () => {
     expect(review.originalPatch).toBe(185872);
     expect(review.approvedPatch).toBe(188329);
     expect(review.reviewedAt).toBe('2026-10-29');
-    for (const [id, content] of [
-      ['game-guide', guideContent],
-      ['team-plan', planContent],
-    ] as const) {
+    for (const [id, content] of [['team-plan', planContent]] as const) {
       const identity = review.content[id];
       expect(sha256(readFileSync(identity.path)), identity.path).toBe(identity.sha256);
       expect(reviewedTeachingContent188329(id, content, pins)).toBe(true);
       expect(reviewedTeachingContent188329(id, { ...content, checkedAt: '2026-10-29' }, pins)).toBe(false);
     }
-    expect(guideContent.dataVersion).toBe('DE185872');
     expect(planContent.patch).toBe(185872);
     expect(planContent.example.patch).toBe(185872);
-    expect(guideContent.checkedAt).toBe('2026-10-20');
     expect(planContent.checked).toBe('2026-10-20');
   });
 
@@ -61,13 +53,11 @@ describe('#486 fixed 188329 teaching compatibility', () => {
       for (const field of ['repo', 'commit', 'path'] as const) {
         const changed = structuredClone(pins);
         changed.sources[name][field] += '-changed';
-        expect(reviewedTeachingContent188329('game-guide', guideContent, changed), `${name}.${field}`).toBe(false);
         expect(reviewedTeachingContent188329('team-plan', planContent, changed), `${name}.${field}`).toBe(false);
       }
     }
     const changedHash = structuredClone(pins);
     changedHash.sources.dat.sha256 = '0'.repeat(64);
-    expect(reviewedTeachingContent188329('game-guide', guideContent, changedHash)).toBe(false);
     const future = structuredClone(pins);
     future.patch.build = 188330;
     expect(reviewedTeachingContent188329('team-plan', planContent, future)).toBe(false);
@@ -181,10 +171,6 @@ describe('#486 fixed 188329 teaching compatibility', () => {
   });
 
   it('changes only the explicitly approved version view and keeps all business content and source dates', () => {
-    expect(GAME_GUIDE_CATALOG).toEqual({ ...guideContent, dataVersion: 'DE188329' });
-    expect(GAME_GUIDE_CARDS).toEqual(guideContent.cards);
-    expect(GAME_GUIDE_CARDS).toHaveLength(6);
-    expect(gameGuideCatalogErrors()).toEqual([]);
     const plan = exampleTeamPlan();
     expect(plan).toEqual({ ...planContent.example, patch: 188329 });
     expect(teamPlanShape(plan)).toBe(true);
@@ -246,28 +232,18 @@ describe('#486 fixed 188329 teaching compatibility', () => {
     vi.doMock('../../src/data/meta', () => ({ DATA_PATCH_BUILD: 188330 }));
     vi.resetModules();
     const planModule = await import('../../src/domain/teamPlan');
-    const guideModule = await import('../../src/domain/gameGuide');
     expect(planModule.exampleTeamPlan()).toEqual({ ...planContent.example, patch: 188329 });
     expect(planModule.teamPlanShape(planModule.exampleTeamPlan())).toBe(false);
     expect(() => planModule.encodeTeamPlan(planModule.exampleTeamPlan())).toThrow();
     expect(planModule.decodeTeamPlan(rawSearch(exampleTeamPlan())).plan).toBeNull();
-    expect(guideModule.GAME_GUIDE_CATALOG.dataVersion).toBe('DE188329');
-    expect(guideModule.gameGuideCatalogErrors()).toContain('资料版本未识别。');
   });
 
   it('leaves changed imported content historical and rejected instead of certifying the edit', async () => {
-    const changedGuide = structuredClone(guideContent);
-    changedGuide.cards[0]!.answer += 'changed';
     const changedPlan = structuredClone(planContent);
     changedPlan.example.phases[0]!.players[0]!.completedBuildings = [];
-    vi.doMock('../../data/content/game-guide.json', () => ({ default: changedGuide }));
     vi.doMock('../../data/content/team-plan.json', () => ({ default: changedPlan }));
     vi.resetModules();
-    const guideModule = await import('../../src/domain/gameGuide');
     const planModule = await import('../../src/domain/teamPlan');
-    expect(guideModule.GAME_GUIDE_COMPATIBILITY).toBeNull();
-    expect(guideModule.GAME_GUIDE_CATALOG.dataVersion).toBe('DE185872');
-    expect(guideModule.gameGuideCatalogErrors()).toContain('资料版本未识别。');
     expect(planModule.TEAM_PLAN_COMPATIBILITY).toBeNull();
     expect(planModule.exampleTeamPlan().patch).toBe(185872);
     expect(planModule.teamPlanShape(planModule.exampleTeamPlan())).toBe(false);
@@ -278,10 +254,7 @@ describe('#486 fixed 188329 teaching compatibility', () => {
     changed.sources.dat.commit = '0'.repeat(40);
     vi.doMock('../../data/sources/data_sources.json', () => ({ default: changed }));
     vi.resetModules();
-    const guideModule = await import('../../src/domain/gameGuide');
     const planModule = await import('../../src/domain/teamPlan');
-    expect(guideModule.GAME_GUIDE_COMPATIBILITY).toBeNull();
-    expect(guideModule.gameGuideCatalogErrors()).toContain('资料版本未识别。');
     expect(planModule.TEAM_PLAN_COMPATIBILITY).toBeNull();
     expect(planModule.teamPlanShape(planModule.exampleTeamPlan())).toBe(false);
   });

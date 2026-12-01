@@ -8,6 +8,7 @@
 // Steve 2026-10-22：#297 只补测试后关闭。页面不必总排在加成前；只有查询命中页面名称时，该页面排在加成之前。
 // 「命中页面名称」按搜索分档取「名称完全匹配或名称前缀」（中文名或英文名）；只靠名称中间包含、别名、拼音命中的页面不要求排前。
 // 因此本文件在 f856c9e 上全绿：都是本 issue 要求补上的单测。
+// Issue 1751 后「时间换算」页面退役：现役正向对照改为「持续/持续生产/production-legacy」（保留、名称前缀命中、且「持续」仍命中多条持续时间类加成）。
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -22,9 +23,9 @@ beforeAll(async () => {
   const html = renderToStaticMarkup(createElement(Probe));
   items = JSON.parse(html.slice('<script>'.length, -'</script>'.length));
 });
-/** [查询, 对应工具页 id（sections.ts key）, 页面名] */
+/** [查询, 搜索索引 page id（可为生产子模式）, 页面名] */
 const CASES = [
-  ['时间', 'game-clock', '时间换算'],
+  ['持续', 'production-legacy', '持续生产'],
   ['市场', 'market', '市场买卖'],
   ['开局', 'builds', '开局流程'],
 ] as const;
@@ -59,17 +60,18 @@ describe('#297 三个查询的前三名', () => {
           .join(' | '),
       ).toBe(true);
     });
-  it('「时间」：前 3 名里「持续时间」类加成不会排在页面之前', () => {
-    const res = top('时间');
-    const page = res.findIndex((r) => r.kind === 'page' && r.id === 'game-clock');
+  it('「持续」：前 3 名里加成不会排在页面之前', () => {
+    const res = top('持续');
+    const page = res.findIndex((r) => r.kind === 'page' && r.id === 'production-legacy');
     expect(res.slice(0, page).filter((r) => r.kind === 'bonus')).toEqual([]);
   });
 });
 
 describe('#297 对 page 加权', () => {
   const mk = (kind: SearchItem['kind'], zh: string, aliases?: string[]): SearchItem => ({ kind, id: zh, zh, en: '', href: '/' + zh, sub: '', aliases });
-  it('同档名称包含：页面排在加成之前（f856c9e：KIND_ORDER 同分时 page 在前）', () => {
-    const res = search([mk('bonus', '资源持续时间 +15%'), mk('page', '游戏时间换算')], '时间');
+  it('同档名称包含：页面排在加成之前（KIND_ORDER 同分时 page 在前）', () => {
+    // 查询「持续」在加成与合成 page 标签中都只是 infix/sub 同分，只有 KIND_ORDER 决定先后（Issue 1751）。
+    const res = search([mk('bonus', '资源持续时间 +15%'), mk('page', '后勤持续生产')], '持续');
     expect(res.map((r) => r.kind)).toEqual(['page', 'bonus']);
   });
   it('名称前缀同档：页面排在名称前缀命中的加成之前', () => {
@@ -91,17 +93,17 @@ describe('#297 对 page 加权', () => {
 
 describe('#297 对照：中英文、拼音与别名能力保留（f856c9e 值）', () => {
   const KEEP: [string, string][] = [
-    ['game clock', 'game-clock'],
-    ['clock', 'game-clock'],
+    ['continuous production', 'production-legacy'],
+    ['continuous', 'production-legacy'],
     ['market', 'market'],
     ['build order', 'builds'],
-    ['shijian', 'game-clock'],
-    ['sjhs', 'game-clock'],
+    ['chixu', 'production-legacy'],
+    ['cxsc', 'production-legacy'],
     ['shichang', 'market'],
     ['kaiju', 'builds'],
     ['kjlc', 'builds'],
-    ['游戏时间', 'game-clock'],
-    ['时间换算', 'game-clock'],
+    ['持续', 'production-legacy'],
+    ['持续生产', 'production-legacy'],
     ['市场买卖', 'market'],
     ['开局流程', 'builds'],
   ];

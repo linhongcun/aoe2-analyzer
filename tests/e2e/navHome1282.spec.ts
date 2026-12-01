@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const GROUPS = ['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门'];
+const GROUPS = ['开局与对局', '战斗与属性', '生产与经济', '资料'];
 const TOPBAR_WIKI_HREFS = ['#/civs', '#/civs?view=globe', '#/units', '#/buildings', '#/techs', '#/maps'];
 const EXTENDED_REF_HREFS = ['#/bonuses', '#/dlc', '#/content-guide', '#/ladder'];
 
@@ -43,7 +43,7 @@ for (const width of [390, 1280])
     });
 
 for (const width of [1031, 1280])
-  test(`#1282 桌面「工具」下拉去重至 25 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
+  test(`#1282 桌面「工具」下拉去重至 20 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('./#/');
     const trigger = page.getByRole('button', { name: '工具', exact: true });
@@ -51,7 +51,7 @@ for (const width of [1031, 1280])
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-title')).toHaveText(GROUPS);
-    await expect(panel.getByRole('link')).toHaveCount(25);
+    await expect(panel.getByRole('link')).toHaveCount(20);
     for (const href of TOPBAR_WIKI_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 不应重复`).toHaveCount(0);
     for (const href of EXTENDED_REF_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 应保留`).toHaveCount(1);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);

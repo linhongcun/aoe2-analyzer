@@ -4,7 +4,6 @@ import { SCOUTING_OBSERVATIONS, SCOUTING_SCENARIOS, SCOUTING_STAGES, SCOUTING_ST
 import { MIXED_ARMY_ENEMIES, MIXED_ARMY_SCENARIOS } from '../../src/domain/mixedArmy';
 import { PLAN_AGES, PLAN_EXAMPLES, PLAN_OPENNESSES, POSITION_NAMES, SUPPLY_NAMES, TASK_KINDS } from '../../src/domain/teamPlan';
 import { CONTENT_ACQUISITIONS, CONTENT_EVIDENCE_STATUSES, CONTENT_KINDS, CONTENT_MODES } from '../../src/domain/contentCatalog';
-import { GLOSSARY_CATEGORIES } from '../../src/domain/glossary';
 import { MAP_TACTIC_AGES, MAP_TACTIC_CATEGORIES, MAP_TACTIC_SOURCE_KINDS, MAP_TACTIC_TIERS } from '../../src/domain/mapTactics';
 import mixedContent from '../../data/content/mixed-army.json';
 
@@ -61,10 +60,6 @@ describe('content schema 与 domain 允许值一致（issue 838）', () => {
     expect(sorted(values(s, '$defs.product.properties.prerequisites.properties.status.enum'))).toEqual(sorted(CONTENT_EVIDENCE_STATUSES));
   });
 
-  it('glossary：分类相等', () => {
-    const s = schema('content-glossary');
-    expect(sorted(values(s, '$defs.term.properties.category.enum'))).toEqual(sorted(GLOSSARY_CATEGORIES));
-  });
 
   it('mapTactics：层级、时代、分类与来源口径枚举完全一致', () => {
     const s = schema('content-map-tactics');

@@ -41,7 +41,8 @@ describe('#273 圣物功能只有一个名字', () => {
   it('位置都找到了（对照）', () => {
     const p = places();
     expect(p.filter(([, t]) => t === '（没找到）')).toEqual([]);
-    expect(p.filter(([w]) => w.includes('入口链接')).length).toBeGreaterThanOrEqual(2);
+    // Issue 1751：新手入门整组退役后，跨页互链只剩 1 处；守卫降为 >= 1 仍防扫描空转。
+    expect(p.filter(([w]) => w.includes('入口链接')).length).toBeGreaterThanOrEqual(1);
   });
   it('标题、导航、h1、入口链接与 CHANGELOG 用到的名字只有一个', () => {
     const byName: Record<string, string[]> = {};

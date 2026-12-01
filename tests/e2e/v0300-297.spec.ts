@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const WIDTHS = [360, 375, 390, 1280] as const;
 const CASES = [
-  ['时间', '时间换算', '/game-clock'],
+  ['持续', '持续生产', '/production'],
   ['市场', '市场买卖', '/market'],
   ['开局', '开局流程', '/builds'],
 ] as const;

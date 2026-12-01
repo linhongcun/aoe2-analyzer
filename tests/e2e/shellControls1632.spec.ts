@@ -34,8 +34,6 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
     '/ladder',
     '/production?mode=train-total',
     '/buildings',
-    '/campaigns',
-    '/hotkeys',
     '/match-review',
     '/trade-income',
     '/team-fit',
@@ -99,7 +97,7 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
     await expect(page.locator('footer.editorial-footer a[data-t="feedback"]'), route).toBeVisible();
   }
 
-  await openAt(page, '/campaigns', desktop, 'light');
+  await openAt(page, '/content-guide', desktop, 'light');
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('main .crumbs-row > a.fbbtn[href]')).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
@@ -334,14 +332,6 @@ test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠
     expect(invStyle.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(invStyle.paddingRight).toBe('36px');
 
-    await openAt(page, '/campaigns?v=9', desktop, theme);
-    const disabledSel = page.locator('.campaigns-page select:disabled').first();
-    await expect(disabledSel).toBeVisible();
-    const disStyle = await readSelect('.campaigns-page select:disabled');
-    expect(disStyle.opacity, `disabled ${theme}`).toBe('0.55');
-    expect(disStyle.cursor, `disabled ${theme}`).toBe('not-allowed');
-    expect(disStyle.backgroundImage, `disabled ${theme}`).toContain('data:image/svg+xml');
-    expect(disStyle.backgroundImage, `disabled ${theme}`).toContain(strokeToken);
   }
 
   await openAt(page, '/builds?bo=scouts-18', desktop, 'light');

@@ -54,8 +54,6 @@ const sourceChecks = [
 
 /** Page-local changes use the page's real existing regression coverage, including its helpers. */
 export const PROFILES = {
-  // Page-local hotkeys presentation only. The action catalog, storage logic and other domain files stay full.
-  hotkeys: profile(['hotkeys236'], ['smoke', 'hotkeys236', 'hotkeys626']),
   home: profile(
     ['startGame592', 'startGame632', 'mechanism652', 'ageRoutes652'],
     ['smoke', 'editorial6', 'startGame592', 'startGame632', 'mechanism652', 'routes652'],
@@ -83,10 +81,6 @@ export const PROFILES = {
   builds: profile(
     [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildPractice216', 'buildSim', 'build41', 'v0300-335'],
     ['sourcePresentation442', 'practice216', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
-  ),
-  gameGuide: profile(
-    [...sourceChecks, 'gameGuide256', 'v0300-335', 'elevation734', 'housing743', 'standardVictory747'],
-    ['sourcePresentation442', 'gameGuide256', 'elevation734', 'housing743', 'standardVictory747'],
   ),
   patches: profile(['entityTimeline1643', 'patches946'], ['entityTimeline1643', 'patches946']),
   matchup: profile(['matchup194', 'p0Batch', 'simRoute424', 'simulator'], ['matchup194', 'matchupSim424', 'rush35']),
@@ -276,7 +270,7 @@ export const PROFILES = {
       'automaticAge705',
       'foodAmount736',
       'marketFees745',
-      'housing743',
+      'buildingDetail899',
       'repairCost744',
       'buildingQuery881',
     ],
@@ -290,7 +284,7 @@ export const PROFILES = {
       'automaticAge705',
       'foodAmount736',
       'marketFees745',
-      'housing743',
+      'buildingDetail899',
       'repairCost744',
       'buildings881',
     ],
@@ -324,7 +318,6 @@ export const PROFILES = {
   names: profile(['aliases44'], ['dupNames44']),
   links: profile(['dlc-linker'], ['civText402']),
   share: profile(['share78', 'shareCard'], ['share78', 'shareCard', 'shareLink286']),
-  glossary: profile(['glossary217', 'glossary276'], ['glossary217', 'glossary276']),
 };
 /** Every ordinary gate includes the cold-built site smoke, including documentation/version-only changes. */
 export const GATE_CORE_SMOKE_E2E = ['tests/e2e/smoke.spec.ts'];
@@ -434,22 +427,14 @@ const TIMELINE_OWNERS = [
   /BuildTimelineView/,
 ];
 const sourcePresentationFiles = new Map([
-  ['src/domain/sourcePresentation.mjs', ['builds', 'gameGuide']],
-  ['src/domain/sourcePresentation.d.mts', ['builds', 'gameGuide']],
-  ['src/domain/gameGuide.ts', ['gameGuide']],
-  ['scripts/check-source-presentation.mjs', ['builds', 'gameGuide']],
-  ['scripts/check-source-presentation.d.mts', ['builds', 'gameGuide']],
+  ['src/domain/sourcePresentation.mjs', ['builds']],
+  ['src/domain/sourcePresentation.d.mts', ['builds']],
+  ['scripts/check-source-presentation.mjs', ['builds']],
+  ['scripts/check-source-presentation.d.mts', ['builds']],
   ['data/schemas/public-build-sources.json', ['builds']],
-  ['data/schemas/public-game-guide-sources.json', ['gameGuide']],
 ]);
-const rawSourceSchemas = new Map([
-  ['data/schemas/data-build-order.json', 'builds'],
-  ['data/schemas/content-game-guide.json', 'gameGuide'],
-]);
-const legacyRawSourceSchemas = new Map([
-  ['src/content/schema/data-build-order.json', 'builds'],
-  ['src/content/schema/content-game-guide.json', 'gameGuide'],
-]);
+const rawSourceSchemas = new Map([['data/schemas/data-build-order.json', 'builds']]);
+const legacyRawSourceSchemas = new Map([['src/content/schema/data-build-order.json', 'builds']]);
 const emptySourceBaseline = 'export const LEGACY_SOURCE_BASELINE = Object.freeze([]);';
 
 /** Only the complete, canonical empty module can remove the frozen migration debt. */
@@ -716,7 +701,7 @@ export function planChanges(changes) {
     } else if (path === 'data/game/page-metadata.json') {
       // Exact generated route/share metadata only; game data paths and mixed changes remain full + data.
       full = true;
-    } else if (path === 'src/content/schema/data-build-order.json' || path === 'src/content/schema/content-game-guide.json') {
+    } else if (path === 'src/content/schema/data-build-order.json') {
       // Frozen CI snapshots retain these old paths and their original full/data semantics.
       if (sourceSchemaOnly(path, before, after)) features.add(legacyRawSourceSchemas.get(path));
       else full = true;
@@ -753,7 +738,6 @@ export function planChanges(changes) {
     } else if (path === 'scripts/content-baseline.mjs') {
       if (removesSourceBaseline(before, after)) {
         features.add('builds');
-        features.add('gameGuide');
       } else full = true;
     } else if (cssFiles.has(path)) {
       if (civCssOnly(before, after)) features.add('civs');
@@ -766,18 +750,12 @@ export function planChanges(changes) {
     } else if (path === 'src/domain/chargeAttack.ts') {
       // 蓄力攻击模型已下沉 domain；仍由 techs profile 的 romanCharge710 覆盖。
       features.add('techs');
-    } else if (path === 'src/domain/elevation.ts' || path === 'src/domain/standardVictory.ts') {
-      // 高地/Standard 模型已下沉 domain；仍由 gameGuide profile 覆盖。
-      features.add('gameGuide');
     } else if (path === 'src/domain/villagerGatherFacts.ts' || path === 'src/domain/fishingGatherFacts.ts') {
       // 村民/渔船数值事实已下沉 domain；仍由 units profile 覆盖。
       features.add('units');
     } else if (path === 'src/domain/foodAmountFacts.ts') {
       // 农田/养鱼场食物事实已下沉 domain；仍由 buildings profile 覆盖。
       features.add('buildings');
-    } else if (path === 'src/domain/housingFacts.ts') {
-      // 住房事实已下沉 domain；仍由 gameGuide profile 覆盖。
-      features.add('gameGuide');
     } else if (path === 'src/domain/conversion.ts') {
       // 招降模型已下沉 domain；units profile 不自动包含 conversion731，显式补定向用例。
       features.add('units');

@@ -61,7 +61,7 @@ test.describe('#296 对照：详情页与列表页的 h1 不冲突', () => {
     await expect(page.locator('main h1')).not.toHaveText('');
   });
   // 不含 #/team-plan：f856c9e 上该页有两个 h1（TeamPlan.tsx 109 与 670 行），不在 #296 范围
-  for (const route of ['/', '/game-clock', '/market'])
+  for (const route of ['/', '/construction', '/market'])
     test(`其它工具页 #${route} 仍恰好一个 h1`, async ({ page }) => {
       await go(page, route);
       expect(await h1s(page)).toHaveLength(1);

@@ -43,7 +43,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
-  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 6 个百科项并保留其余 25 项', () => {
+  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 6 个百科项并保留其余 20 项', () => {
     const html = home();
     const menu = TOOL_GROUPS.flatMap((group) => group.sections);
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
@@ -61,20 +61,19 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(true);
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
-    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(25);
+    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(20);
     expect(menuHtml).not.toContain('tools-footer');
   });
 
-  it('五组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
+  it('四组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
     const html = home();
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
-      expect(groups.map((group) => group.title)).toEqual(['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门']);
+      expect(groups.map((group) => group.title)).toEqual(['开局与对局', '战斗与属性', '生产与经济', '资料']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
         ['start', 'builds', 'matchup', 'team-fit', 'match-review'],
         ['duel', 'siege', 'simulator', 'garrison-healing'],
         ['production', 'eco-payoff', 'market', 'relic-income', 'trade-income', 'construction'],
         ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps'],
-        ['glossary', 'game-guide', 'campaigns', 'game-clock', 'hotkeys'],
       ]);
       for (const group of groups) {
         expect(group.desc.length).toBeGreaterThan(0);
@@ -108,7 +107,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('ToolsMenu 抽屉态直展五组无二级按钮，首页与百科页及非工具页零展开，桌面平铺无折叠', () => {
+  it('ToolsMenu 抽屉态直展四组无二级按钮，首页与百科页及非工具页零展开，桌面平铺无折叠', () => {
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
     const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
@@ -116,7 +115,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     for (const path of ['/', '/civs', '/civ/Franks', '/about-data']) {
       const html = renderDrawer(path);
       expect(html, path).not.toContain('<button');
-      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(5);
+      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(4);
       expect(openDetailsCount(html), `${path} 不应展开任何工具组`).toBe(0);
     }
 
@@ -134,7 +133,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     const desktopHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: false })));
     expect(desktopHtml).toContain('<button');
     expect(desktopHtml).not.toContain('<details');
-    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(5);
+    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(4);
     expect(desktopHtml).not.toContain('tools-footer');
   });
 
@@ -185,7 +184,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ['/bonuses', 'detail', 'reference'],
       ['/market', 'detail', 'economy'],
       ['/team-bonuses', 'detail', 'match'],
-      ['/hotkeys', 'detail', 'beginner'],
+      ['/content-guide', 'detail', 'reference'],
     ] as const) {
       const placement = navPlacement(path);
       expect(placement.type, path).toBe(type);
@@ -193,11 +192,11 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('移动抽屉分组剔除 5 个常用工具后恰为 20 项且 href 不重复', () => {
+  it('移动抽屉分组剔除 5 个常用工具后恰为 15 项且 href 不重复', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
     const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(hrefs).toHaveLength(20);
-    expect(new Set(hrefs).size).toBe(20);
+    expect(hrefs).toHaveLength(15);
+    expect(new Set(hrefs).size).toBe(15);
     for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
   });
 });

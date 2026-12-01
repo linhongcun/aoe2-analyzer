@@ -6,8 +6,8 @@ const routes = [
   { path: '/garrison-healing', label: '驻军回血' },
   { path: '/team-bonuses', label: '团队加成' },
   { path: '/team-plan', label: '团战分工' },
-  { path: '/game-guide', label: '一局与观赛' },
-  { path: '/game-clock', label: '时间换算' },
+  { path: '/match-review', label: '手填复盘' },
+  { path: '/content-guide', label: '内容指南' },
 ];
 
 describe('#290 未知路由建议', () => {

@@ -30,7 +30,6 @@ const detailSamples: Record<string, string> = {
   'tech-detail': '/tech/22',
   'tree-civ': '/tree/Franks',
   'building-detail': '/building/109',
-  'glossary-term': '/glossary/maa',
   'legacy-patches': '/patches',
   'legacy-patch-detail': '/patches/185872',
 };

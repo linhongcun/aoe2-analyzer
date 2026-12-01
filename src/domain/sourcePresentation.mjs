@@ -3,8 +3,6 @@ const guideUrl = /^https:\/\/aoe2guide\.com\/en\/builds\/([a-z0-9-]+)\/$/u;
 const guidePath = /^src\/content\/build-orders\/([a-z0-9-]+)\.yaml$/u;
 const guideRef = /^themkdemiiir\/aoe2-guide@([0-9a-f]{7,40})$/u;
 const licensePin = /（MIT License，© 2026 Mehmet Kaan Demir，提交 ([0-9a-f]{7,40})）/u;
-const techVersion = /^main ([0-9a-f]{7,40}) \/ (DE[0-9]+)$/u;
-const techSnapshot = /^https:\/\/github\.com\/linhongcun\/aoe2-analyzer\/blob\/([0-9a-f]{40})\/src\/data\/techs\.json$/u;
 
 function guidePin(source) {
   const url = guideUrl.exec(source.url ?? '');
@@ -33,15 +31,4 @@ export function publicBuildLicense(license, sources) {
 
 export function publicBuildPresentation(order) {
   return { sources: publicBuildSources(order.sources), license: publicBuildLicense(order.license, order.sources) };
-}
-
-export function publicGameGuideSources(sources) {
-  return Object.fromEntries(
-    Object.entries(sources).map(([id, source]) => {
-      const version = techVersion.exec(source.version);
-      const snapshot = techSnapshot.exec(source.url);
-      const publicVersion = id === 'pinned-techs' && version && snapshot && snapshot[1].startsWith(version[1]) ? version[2] : source.version;
-      return [id, { ...source, version: publicVersion }];
-    }),
-  );
 }
