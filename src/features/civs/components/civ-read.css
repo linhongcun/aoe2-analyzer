@@ -343,15 +343,15 @@
   height: 18px;
 }
 
-.civ-read .brow-action-tip {
+.civ-bonus-action-tip {
   position: fixed;
-  z-index: 30;
+  z-index: 60;
   box-sizing: border-box;
   max-width: calc(100vw - 16px);
   padding: 6px 0;
 }
 
-.civ-read .brow-action-tip-bubble {
+.civ-bonus-action-tip-bubble {
   display: block;
   box-sizing: border-box;
   max-width: 100%;

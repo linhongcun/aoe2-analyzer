@@ -10,7 +10,7 @@ test.describe('civ bonus info icon', () => {
         await page.goto(`./#/civ/${civ}`);
         const rows = page.locator('.brow');
         await expect(rows.first()).toBeVisible();
-        expect(await rows.count()).toBeGreaterThan(0);
+        expect(await rows.count()).toBe(4);
         for (const item of await rows.all()) {
           const sentence = await item.locator('.brow-t').innerText();
           const button = item.getByRole('button', { name: `作用与依据：${sentence}`, exact: true });
@@ -52,6 +52,7 @@ test.describe('civ bonus info icon', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('./#/civ/Britons');
     const team = row(page, 'Britons-team').getByRole('button');
+    const teamTip = page.locator('#bonus-action-tip-Britons-team');
     for (const key of ['Enter', 'Space'] as const) {
       await team.focus();
       await page.keyboard.press(key);
@@ -61,6 +62,7 @@ test.describe('civ bonus info icon', () => {
       await expect(dialog.locator('.civ-bonus-dialog-original')).toHaveText('靶场工作速度 +10%');
       await page.keyboard.press('Escape');
       await expect(team).toBeFocused();
+      await expect(teamTip).toBeVisible();
       await expect(page).toHaveURL(/#\/civ\/Britons$/u);
     }
   });
@@ -80,7 +82,7 @@ test.describe('civ bonus info icon', () => {
       await expect(trigger).toHaveAttribute('aria-describedby', 'bonus-action-tip-Wei-0');
       const buttonBox = await trigger.boundingBox();
       const tipBox = await tip.boundingBox();
-      const bubbleBox = await tip.locator('.brow-action-tip-bubble').boundingBox();
+      const bubbleBox = await tip.locator('.civ-bonus-action-tip-bubble').boundingBox();
       expect(buttonBox).toBeTruthy();
       expect(tipBox).toBeTruthy();
       expect(bubbleBox).toBeTruthy();
@@ -94,6 +96,11 @@ test.describe('civ bonus info icon', () => {
       expect(axe.violations).toEqual([]);
 
       await tip.hover();
+      await expect(tip).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(tip).toHaveCount(0);
+      await page.mouse.move(8, 8);
+      await trigger.hover();
       await expect(tip).toBeVisible();
       await page.mouse.move(8, 8);
       await expect(tip).toHaveCount(0);
@@ -126,7 +133,7 @@ test.describe('civ bonus info icon', () => {
     await expect(tip).toHaveAttribute('data-placement', 'bottom');
     const buttonBox = await trigger.boundingBox();
     const tipBox = await tip.boundingBox();
-    const bubbleBox = await tip.locator('.brow-action-tip-bubble').boundingBox();
+    const bubbleBox = await tip.locator('.civ-bonus-action-tip-bubble').boundingBox();
     expect(buttonBox).toBeTruthy();
     expect(tipBox).toBeTruthy();
     expect(bubbleBox).toBeTruthy();
@@ -135,6 +142,13 @@ test.describe('civ bonus info icon', () => {
     expect(tipBox!.y).toBeGreaterThanOrEqual(0);
     expect(tipBox!.x + tipBox!.width).toBeLessThanOrEqual(1280);
     expect(tipBox!.y + tipBox!.height).toBeLessThanOrEqual(520);
+    expect(
+      await tip.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit === element || element.contains(hit);
+      }),
+    ).toBe(true);
   });
 
   test('mouse click opens the original dialog and hides the row tooltip', async ({ page }) => {
@@ -156,7 +170,15 @@ test.describe('civ bonus info icon', () => {
       ['team', '骑兵对攻城武器的攻击力 +2'],
     ] as const;
     for (const [idx, text] of wei) {
-      await page.goto(`./#/civ/Wei/bonus/${idx}`);
+      await page.goto('./#/civ/Wei');
+      const trigger = row(page, `Wei-${idx}`).getByRole('button', { name: /作用与依据/u });
+      await trigger.click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      const detail = dialog.getByRole('link', { name: '查看完整详情' });
+      await expect(detail).toHaveAttribute('href', new RegExp(`/civ/Wei/bonus/${idx}(?:$|[?#])`, 'u'));
+      await detail.click();
+      await expect(page).toHaveURL(new RegExp(`#\\/civ\\/Wei\\/bonus\\/${idx}$`, 'u'));
       await expect(page.locator('.dhead h1')).toContainText(text);
       await expect(page.getByRole('link', { name: '返回 魏 文明页' })).toBeVisible();
     }

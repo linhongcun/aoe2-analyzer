@@ -1,5 +1,6 @@
 /** 文明页常显加成正文及按需作用依据入口 */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../../shared/ui/Icon';
 import { getSafeSessionStorage } from '../../../shared/utils/chunkRecoveryBrowser';
@@ -163,15 +164,22 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
   }, [updatePosition, visible]);
 
   useEffect(() => {
+    if (!dialogOpen && buttonRef.current === document.activeElement) updateSource('focus', true);
+  }, [dialogOpen, updateSource]);
+
+  useEffect(() => {
     if (!visible || typeof document === 'undefined') return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      setSuppressed(true);
+      cancelClose();
+      sources.current.tooltip = false;
+      setHoverTooltip(false);
+      setSuppressed(sources.current.button || sources.current.focus);
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [visible]);
+  }, [cancelClose, visible]);
 
   useEffect(
     () => () => {
@@ -205,28 +213,31 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
       >
         <Icon name="info" className="brow-action-icon" />
       </button>
-      {visible && (
-        <div
-          id={tooltipId}
-          ref={tooltipRef}
-          className="brow-action-tip"
-          data-placement={position?.placement ?? 'top'}
-          role="tooltip"
-          style={{
-            left: position?.left ?? 0,
-            top: position?.top ?? 0,
-            visibility: position ? 'visible' : 'hidden',
-          }}
-          onPointerEnter={(event) => {
-            if (event.pointerType !== 'touch') updateSource('tooltip', true);
-          }}
-          onPointerLeave={(event) => {
-            if (event.pointerType !== 'touch') updateSource('tooltip', false);
-          }}
-        >
-          <span className="brow-action-tip-bubble">查看作用与依据</span>
-        </div>
-      )}
+      {visible && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              id={tooltipId}
+              ref={tooltipRef}
+              className="civ-bonus-action-tip"
+              data-placement={position?.placement ?? 'top'}
+              role="tooltip"
+              style={{
+                left: position?.left ?? 0,
+                top: position?.top ?? 0,
+                visibility: position ? 'visible' : 'hidden',
+              }}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'touch') updateSource('tooltip', true);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType !== 'touch') updateSource('tooltip', false);
+              }}
+            >
+              <span className="civ-bonus-action-tip-bubble">查看作用与依据</span>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
