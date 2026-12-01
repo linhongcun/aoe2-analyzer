@@ -199,7 +199,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await expectTractionMetrics(page, '1', '0', '0');
   });
 
-  test('魏石墙两时代验收值与 390 深色石工术空态、零横向溢出', async ({ page }) => {
+  test('魏石墙两时代验收值、农田反例与 390 深色石工术空态、零横向溢出', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => localStorage.setItem('aoe2-theme', 'dark'));
     await page.goto('./#/siege?unit=1942&n=6&bldg=117&civ=Wei&techs=47&bage=2');
@@ -211,6 +211,14 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await expect(page.getByTestId('siege-attacker-techs')).toContainText('已选 1/1');
     await expect(page.locator('.siege-armor')).toContainText('石墙不支持石工术、建筑学，未提供守方科技选项。');
     await expect(page.locator('.siege-armor')).not.toContainText('砌石');
+    await page.getByLabel('目标建筑', { exact: true }).selectOption('50');
+    await expect(page.locator('.siege-armor')).not.toContainText('石墙不支持石工术');
+    await expect(page.locator('.siege-armor')).toContainText('当前建筑没有可核实的砌石、建筑学效果，未提供选项。');
+    await expect(page.getByTestId('siege-result')).toBeVisible();
+    await expect(page.getByTestId('siege-target-hp')).toHaveText('480 HP');
+    await page.getByLabel('目标建筑', { exact: true }).selectOption('117');
+    await expect(page.locator('.siege-armor')).toContainText('石墙不支持石工术、建筑学，未提供守方科技选项。');
+    await expect(page.getByTestId('siege-target-hp')).toHaveText('1080 HP');
     await page.getByTestId('siege-target-age').getByRole('button', { name: '城堡', exact: true }).click();
     await expectTractionMetrics(page, '2', '11', '6.5');
     await expect(page.getByTestId('siege-shot-damage')).toHaveText('257');

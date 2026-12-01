@@ -37,6 +37,7 @@ import { SiegeTargetPanel } from './SiegeTargetPanel';
 import {
   formatSiegeRealSeconds,
   formatSiegeSeconds,
+  siegeArmorEmptyNote,
   siegeCivNote,
   siegeConditionSummary,
   siegeTargetAgeNote,
@@ -338,7 +339,7 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
             selectedBuilding={b}
             targetAge={config.bage}
             targetAgeNote={targetAgeNote}
-            emptyArmorNote={isTraction ? '石墙不支持石工术、建筑学，未提供守方科技选项。' : undefined}
+            emptyArmorNote={siegeArmorEmptyNote(u, b)}
             armorTechs={armorTechs}
             selectedArmor={config.armor}
             techById={core.techById}

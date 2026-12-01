@@ -54,6 +54,11 @@ export function siegeTechsEmptyNote(u: Unit, civ: string): string {
   return '当前文明对该单位没有已编码的攻方攻城科技。';
 }
 
+export function siegeArmorEmptyNote(u: Unit, b: Building): string | undefined {
+  if (u.id === 1942 && b.id === 117) return '石墙不支持石工术、建筑学，未提供守方科技选项。';
+  return undefined;
+}
+
 /** 目标建筑跨时代自动成长说明：由通用时代自动规则实时派生，零硬编码建筑名单或血量常量。 */
 export function siegeTargetAgeNote(b: Building): string | null {
   // 缺生命或生命被写成 null 时，时代/守方科技乘加会把 null 误算成 0；输入侧解释和结果一样必须停住，不显示 NaN/假 HP。

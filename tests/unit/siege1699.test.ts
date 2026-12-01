@@ -13,7 +13,7 @@ import {
   SIEGE_UNIT_IDS,
 } from '../../src/domain/siege';
 import type { Building, Trees } from '../../src/domain/types';
-import { siegeCivNote, siegeTargetAgeNote, tractionSiegeTechHint } from '../../src/features/siege/siegeDisplay';
+import { siegeArmorEmptyNote, siegeCivNote, siegeTargetAgeNote, tractionSiegeTechHint } from '../../src/features/siege/siegeDisplay';
 import { unitSiegeHref } from '../../src/features/units/siegeEntry';
 import { tractionSiegeHref } from '../../src/features/units/components/TractionSiegeEntry';
 
@@ -144,5 +144,9 @@ describe('Issue 1699: 三国牵引抛石机攻城拆建筑', () => {
     expect(tractionSiegeTechHint(techs, [])).toBeNull();
     expect(siegeArmorTechs(core.buildingById[117]!)).toEqual([]);
     expect(core.techById[50]!.zh).toBe('石工术');
+    expect(siegeArmorEmptyNote(traction(), core.buildingById[117]!)).toBe('石墙不支持石工术、建筑学，未提供守方科技选项。');
+    expect(siegeArmorEmptyNote(traction(), core.buildingById[50]!)).toBeUndefined();
+    expect(siegeArmorEmptyNote(traction(), core.buildingById[487]!)).toBeUndefined();
+    expect(siegeArmorEmptyNote(core.unitById[331]!, core.buildingById[117]!)).toBeUndefined();
   });
 });
