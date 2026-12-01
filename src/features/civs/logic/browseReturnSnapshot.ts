@@ -1,10 +1,8 @@
 /**
- * Issue 1685：文明列表/地球回程快照纯逻辑与轻量 session 存储。
+ * Issue 1685：文明列表回程快照纯逻辑与轻量 session 存储。
  * 只允许进 location.state/sessionStorage，绝不写 URL。
  */
 import { civByEn } from '../../../data';
-import { clampPose, dotVec3, horizonDotThreshold, latLngToUnitVec3 } from '../globe/math';
-import type { CameraPose } from '../globe/types';
 
 export const CIV_BROWSE_RETURN_KEY = 'aoe2.civBrowseReturn.v1';
 export const CIV_BROWSE_RETURN_LIMIT = 12;
@@ -14,18 +12,16 @@ export interface CivBrowseReturnSnapshot {
   id: string;
   sourceKey: string;
   sourceIdx: number;
-  view: 'list' | 'globe';
+  view: 'list';
   search: string;
   civ: string;
-  pose?: CameraPose;
-  poseCiv?: string;
   createdAt: number;
   consumed?: boolean;
 }
 
 export interface CivBrowseRestoreState {
   originId?: string;
-  sourceView?: 'list' | 'globe';
+  sourceView?: 'list';
   targetCiv: string;
 }
 
@@ -45,13 +41,6 @@ function finiteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function validPose(raw: unknown): CameraPose | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const pose = raw as Record<string, unknown>;
-  if (!finiteNumber(pose.lat) || !finiteNumber(pose.lng) || !finiteNumber(pose.altitude)) return undefined;
-  return clampPose({ lat: pose.lat, lng: pose.lng, altitude: pose.altitude });
-}
-
 export function validateCivBrowseReturnSnapshot(raw: unknown): CivBrowseReturnSnapshot | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as Record<string, unknown>;
@@ -60,25 +49,20 @@ export function validateCivBrowseReturnSnapshot(raw: unknown): CivBrowseReturnSn
     !nonEmptyString(item.id) ||
     !nonEmptyString(item.sourceKey) ||
     !finiteNumber(item.sourceIdx) ||
-    (item.view !== 'list' && item.view !== 'globe') ||
+    item.view !== 'list' ||
     typeof item.search !== 'string' ||
     !nonEmptyString(item.civ) ||
     !finiteNumber(item.createdAt)
   )
     return null;
-  // Older v1 snapshots kept a pose only while its owner was also the POP target.
-  const owner = Object.hasOwn(item, 'poseCiv') ? item.poseCiv : item.civ;
-  const poseCiv = typeof owner === 'string' && civByEn(owner) ? owner : undefined;
-  const pose = item.view === 'globe' && poseCiv ? validPose(item.pose) : undefined;
   return {
     version: 1,
     id: item.id,
     sourceKey: item.sourceKey,
     sourceIdx: item.sourceIdx,
-    view: item.view,
+    view: 'list',
     search: item.search,
     civ: item.civ,
-    ...(pose ? { pose, poseCiv } : {}),
     createdAt: item.createdAt,
     ...(item.consumed === true ? { consumed: true } : {}),
   };
@@ -114,14 +98,9 @@ export function findCivBrowseReturnById(items: readonly CivBrowseReturnSnapshot[
 
 export function findCivBrowseReturnForPop(
   items: readonly CivBrowseReturnSnapshot[],
-  criteria: { sourceKey: string; sourceIdx: number; view: 'list' | 'globe'; search: string },
+  criteria: { sourceKey: string; sourceIdx: number; search: string },
 ): CivBrowseReturnSnapshot | null {
-  return (
-    items.find(
-      (item) =>
-        !item.consumed && item.sourceKey === criteria.sourceKey && item.sourceIdx === criteria.sourceIdx && item.view === criteria.view && item.search === criteria.search,
-    ) ?? null
-  );
+  return items.find((item) => !item.consumed && item.sourceKey === criteria.sourceKey && item.sourceIdx === criteria.sourceIdx && item.search === criteria.search) ?? null;
 }
 
 export function readCivBrowseRestoreState(raw: unknown): CivBrowseRestoreState | null {
@@ -130,7 +109,7 @@ export function readCivBrowseRestoreState(raw: unknown): CivBrowseRestoreState |
   if (!restore || typeof restore !== 'object') return null;
   const item = restore as Record<string, unknown>;
   if (!nonEmptyString(item.targetCiv) || !civByEn(item.targetCiv)) return null;
-  const sourceView = item.sourceView === 'list' || item.sourceView === 'globe' ? item.sourceView : undefined;
+  const sourceView = item.sourceView === 'list' ? item.sourceView : undefined;
   const originId = nonEmptyString(item.originId) ? item.originId : undefined;
   return { targetCiv: item.targetCiv, ...(sourceView ? { sourceView } : {}), ...(originId ? { originId } : {}) };
 }
@@ -151,11 +130,10 @@ export function resolveCivBrowseRestoreRequest(args: {
   locationSearch: string;
   sourceKey: string | null;
   sourceIdx: number;
-  view: 'list' | 'globe';
   snapshots: readonly CivBrowseReturnSnapshot[];
 }): CivBrowseRestoreRequest | null {
   const state = readCivBrowseRestoreState(args.state);
-  if (args.navigationType === 'PUSH' && state && (!state.sourceView || state.sourceView === args.view)) {
+  if (args.navigationType === 'PUSH' && state) {
     if (!state.originId) return null;
     const snapshot = findCivBrowseReturnById(args.snapshots, state.originId);
     if (!snapshot) return null;
@@ -172,18 +150,10 @@ export function resolveCivBrowseRestoreRequest(args: {
   const snapshot = findCivBrowseReturnForPop(args.snapshots, {
     sourceKey: args.sourceKey,
     sourceIdx: args.sourceIdx,
-    view: args.view,
     search: args.locationSearch.replace(/^\?/u, ''),
   });
   if (!snapshot) return null;
   return { targetCiv: snapshot.civ, originId: snapshot.id, source: 'pop', key: `pop:${snapshot.id}`, snapshot };
-}
-
-/** 同一文明且快照镜头里目标图钉仍在正面可见半球时才原位恢复。 */
-export function isCivFrontVisibleFromPose(civLat: number, civLng: number, pose: CameraPose): boolean {
-  const civVec = latLngToUnitVec3(civLat, civLng);
-  const cameraVec = latLngToUnitVec3(pose.lat, pose.lng);
-  return dotVec3(civVec, cameraVec) >= horizonDotThreshold(pose.altitude);
 }
 
 let memoryRaw: string | null = null;
@@ -214,8 +184,7 @@ function writeCivBrowseReturnSnapshots(items: readonly CivBrowseReturnSnapshot[]
   storageSet(JSON.stringify(items.slice(0, CIV_BROWSE_RETURN_LIMIT)));
 }
 
-export function captureCivBrowseReturnSnapshot(input: Omit<CivBrowseReturnSnapshot, 'version' | 'createdAt' | 'poseCiv'> & { createdAt?: number }): CivBrowseReturnSnapshot {
-  const pose = validPose(input.pose);
+export function captureCivBrowseReturnSnapshot(input: Omit<CivBrowseReturnSnapshot, 'version' | 'createdAt'> & { createdAt?: number }): CivBrowseReturnSnapshot {
   const snapshot: CivBrowseReturnSnapshot = {
     version: 1,
     id: input.id,
@@ -224,7 +193,6 @@ export function captureCivBrowseReturnSnapshot(input: Omit<CivBrowseReturnSnapsh
     view: input.view,
     search: input.search,
     civ: input.civ,
-    ...(pose ? { pose, poseCiv: input.civ } : {}),
     createdAt: input.createdAt ?? Date.now(),
   };
   writeCivBrowseReturnSnapshots(upsertCivBrowseReturnSnapshot(readCivBrowseReturnSnapshots(), snapshot));
