@@ -300,7 +300,26 @@
 
 .ud-reverse-case-heading h3,
 .ud-reverse-case-card h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
+}
+
+.ud-reverse-case-unit-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+}
+
+.ud-reverse-case-unit-icon .uico {
+  width: 28px;
+  height: 28px;
+}
+
+.ud-reverse-case-title {
+  min-width: 0;
 }
 
 .ud-reverse-case-heading p {
@@ -340,13 +359,46 @@
   margin: 0;
 }
 
-.ud-reverse-case-equation,
+.ud-reverse-case-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.ud-reverse-case-value {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  text-align: center;
+}
+
+.ud-reverse-case-value-label {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+}
+
+.ud-reverse-case-value .num {
+  font-weight: 700;
+}
+
 .ud-reverse-case-modifiers {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--space-1);
   font-weight: 600;
+}
+
+.ud-reverse-case-modifier-values {
+  display: inline-flex;
+  gap: var(--space-1);
+  white-space: nowrap;
 }
 
 .ud-reverse-case-modifiers {

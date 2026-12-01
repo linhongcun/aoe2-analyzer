@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useNavigationType } from 'react-router-dom';
 import { CounterGroup, rowId, pkButtonId } from './CounterGroup';
 import { KnightResponseCase } from './KnightResponseCase';
 import { civs, type Core } from '../../../data';
@@ -55,6 +56,8 @@ export function ReverseCounters({
   location,
 }: Props) {
   const detailOnly = !core.unitById[target.id];
+  const navigationType = useNavigationType();
+  const skipReaderLocationRestore = location.hash === '#unit-notes' && navigationType !== 'POP';
   const currentSession = useReverseCounterSession(target.id, targetCiv, location);
   const currentSessionIdentity = currentSession.identity;
   const {
@@ -101,6 +104,7 @@ export function ReverseCounters({
     target.id === 38
       ? baseResult.groups.find((group) => group.category === '骑兵')?.rows.find((row) => row.members.some((member) => member.id === 93))
       : undefined;
+  const knightMonk = target.id === 38 ? core.unitById[125] : undefined;
   const result = useMemo(() => {
     const targetDataWarning = targetIssues.some((field) => ['atks', 'armc', 'arms'].includes(field));
     if ((targetDataWarning || corePending || coreError) && rawResult.state === 'ready') return { ...rawResult, state: 'partial' as const };
@@ -198,6 +202,7 @@ export function ReverseCounters({
 
   restoreNoteHelpers.useRestoreNoteEffect({
     currentSession,
+    skipReaderLocationRestore,
     sessionIdentityRef: currentSessionIdentityRef,
     sessionStateReady,
     treesPending,
@@ -283,7 +288,7 @@ export function ReverseCounters({
       <p className="ud-reverse-intro">按本单位的护甲类别查找，只列扣除该类护甲后贡献为正的形态。</p>
       <p className="ud-reverse-model">基础目录参考 · 文明仅筛可用性，数值未套文明、团队或自选科技加成。</p>
       <p className="ud-reverse-boundary">未评估射程、穿透／范围伤害、走位及特殊能力。没列出不代表不能应对；类别贡献不等于单次总伤害或胜负。</p>
-      {target.id === 38 ? <KnightResponseCase target={rawTarget} spearmanRow={knightSpearRow} /> : null}
+      {target.id === 38 ? <KnightResponseCase target={rawTarget} spearmanRow={knightSpearRow} monk={knightMonk} /> : null}
       <p className="ud-reverse-summary" role="status" aria-live="polite" aria-atomic="true" data-t="reverse-counter-summary">
         {corePending ? (
           '正在重新核验目录资料。'
