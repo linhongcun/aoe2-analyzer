@@ -4,7 +4,6 @@ import type { ArmyCostConfig } from './armyCostConfig';
 import { productionBuildings, type ProductionConfig, type ProductionContext } from './production';
 import type { TrainTotalConfig } from './trainTotal';
 
-export type ProductionDraftMode = 'production' | 'train-total' | 'train-compare' | 'army-cost';
 export type ProductionContextKey = `${string}:${number}`;
 
 export interface TrainTotalRestoreLine {
