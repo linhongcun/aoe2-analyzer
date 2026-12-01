@@ -203,7 +203,10 @@ describe('建筑基础护甲类别（#1718）', () => {
     expect(html).toContain('类别 999');
     expect(html).toContain('<td class="num nw">-2</td>');
     expect(html).toContain('<td class="num nw">0</td>');
-    expect(html).toContain('数值为 0 表示有该类别；未列出的类别，原表没有记录。');
+    const noteIndex = html.indexOf('数值为 0 表示有该类别；未列出的类别，原表没有记录。');
+    const tableIndex = html.indexOf('<table class="bd-armour-table"');
+    expect(noteIndex).toBeGreaterThanOrEqual(0);
+    expect(noteIndex).toBeLessThan(tableIndex);
     expect(html).toContain(`DE <span class="num nw">${dataSources.patch.build}</span> · 未计文明与科技，不代表实际承伤。`);
     expect(html).not.toMatch(/<details[^>]* open/);
   });

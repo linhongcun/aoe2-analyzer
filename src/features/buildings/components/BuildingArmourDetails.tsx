@@ -30,6 +30,7 @@ export function BuildingArmourDetails({
         <p className="bd-kicker">原表未列出基础护甲类别。</p>
       ) : (
         <>
+          <p className="bd-kicker">数值为 0 表示有该类别；未列出的类别，原表没有记录。</p>
           <table className="bd-armour-table" aria-label="基础护甲类别">
             <thead>
               <tr>
@@ -48,7 +49,6 @@ export function BuildingArmourDetails({
               ))}
             </tbody>
           </table>
-          <p className="bd-kicker">数值为 0 表示有该类别；未列出的类别，原表没有记录。</p>
           <p className="bd-kicker">
             DE <span className="num nw">{patchBuild}</span> · 未计文明与科技，不代表实际承伤。
           </p>

@@ -160,7 +160,7 @@
 }
 .bd-armour-action {
   margin-inline-start: auto;
-  color: var(--color-muted);
+  color: var(--color-accent);
   font-size: 14px;
   font-weight: 400;
 }
@@ -185,6 +185,9 @@
   border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
+}
+.bd-armour-table th {
+  background: var(--color-surface-2);
 }
 .bd-armour-table th:first-child,
 .bd-armour-table td:first-child {

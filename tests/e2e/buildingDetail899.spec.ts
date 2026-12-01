@@ -405,6 +405,8 @@ for (const building of armourFixtures) {
       const summary = details.locator('summary');
       await expect(details).not.toHaveAttribute('open');
       await expect(summary).toHaveAccessibleName('基础护甲类别');
+      const summaryBox = await summary.boundingBox();
+      expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(48);
       await expect(details.locator('.bd-armour-action-expand')).toBeVisible();
 
       if (building.id === 82) {
