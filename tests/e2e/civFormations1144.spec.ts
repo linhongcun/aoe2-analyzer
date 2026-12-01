@@ -10,7 +10,7 @@ const cases = [
     badge: /讨论认可.*过渡窗口未实战验证/,
     summary: '保住已有的鲜卑兵群',
     adjustment: '转轨信号',
-    sha: '4432ef3336185a9b0bbecabff5fe30a5ad889e13',
+    sha: '204a5037deb35ef204a79c9c6cdac2380c644d8d',
     source: '1706-L1711',
   },
   {

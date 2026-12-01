@@ -16553,13 +16553,13 @@
       }
     ]
   },
-          {
+  {
     "civ": "Wei",
     "lead": "按成军阶段和手上黄金选路线，再看前置与转轨时机。",
     "source": {
-      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1679-L1711",
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1679-L1711",
       "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
-      "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
+      "boundary": "冻结参数记录为 v0.124.0 / d0a4548 / DE 188329；补充重放为 v0.124.3 / build 4f5ed90，仅覆盖报告所列配置，不替代原始记录。旧路历史链接与 B/C 新路线未在该重放中核验。模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
     },
     "routes": [
       {
@@ -16605,7 +16605,7 @@
         "supplements": [
           {
             "mode": "as-needed",
-            "condition": "主军稳定且资源有余时才补曹操",
+            "condition": "有可用城堡、主军已成形，且曹操训练费可在常规补员之外单独承担时才补",
             "entities": [
               {
                 "kind": "unit",
@@ -16621,8 +16621,8 @@
         "scenarios": [
           {
             "id": "cao-cao-support",
-            "chipLabel": "主军稳定后补曹操",
-            "when": "主军稳定且资源有余时才补曹操",
+            "chipLabel": "可用城堡、主军成形后补曹操",
+            "when": "有可用城堡、主军已成形，且曹操训练费可在常规补员之外单独承担时才补",
             "supplementIndices": [
               0
             ]
@@ -16660,7 +16660,7 @@
           {
             "id": "cao-cao",
             "title": "何时补曹操",
-            "text": "主军稳定且资源有余时才补；曹操不是成军前置，模型未计入其光环。",
+            "text": "仅在有可用城堡、主军已成形，且曹操训练费可在常规补员预算之外单独承担时才补；曹操不是成军前置，训练另计，模型未计入曹操光环。",
             "entities": [
               {
                 "kind": "unit",
@@ -16677,7 +16677,7 @@
           {
             "id": "model",
             "title": "模型与研究账本",
-            "text": "指定组合去重研究费 6115；加入曹操的边际研究费为 +0，训练另计。模型未计曹操光环与重弩穿透。",
+            "text": "指定组合去重研究费 6115；加入曹操的边际研究费为 +0，训练另计。冻结链接原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 · build 4f5ed90 仅为补充重放，不替代原记录。模型未计曹操光环与重弩穿透。",
             "evidenceLinks": [
               2,
               3
@@ -16687,8 +16687,8 @@
         "evidence": {
           "recognition": "按双金兵线可持续补员的条件推荐，不是强度排名。",
           "playtest": "待实战验证；参数化模型回放不等于实战胜率。",
-          "scope": "对法兰克的指定对局与研究账本；模型未测曹操光环、重弩穿透或拆墙用时。",
-          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "scope": "对法兰克的指定对局与研究账本；v0.124.3 补充重放仅核对三条对局链接，研究账本仍为冻结原记录；模型未测曹操光环、重弩穿透或拆墙用时。",
+          "recordedVersion": "v0.124.0 · DE 188329 · d0a4548（冻结原记录）；v0.124.3 · DE 188329 · build 4f5ed90（补充重放，不替代原记录）",
           "sourceLines": [
             1683,
             1684,
@@ -16708,17 +16708,17 @@
               "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.39-67-68-75-81-82-435.&b=569.Franks.4.f.&m=r&bud=3000"
             },
             {
-              "label": "对法兰克 30 游侠（剩 3+1+11）",
+              "label": "混编算例：对法兰克游侠",
               "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Wei%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2247%22%2C%2275%22%2C%221062%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221946%22%2C%22qty%22%3A%2211%22%7D%2C%7B%22uid%22%3A%221954%22%2C%22qty%22%3A%221%22%7D%2C%7B%22uid%22%3A%22542%22%2C%22qty%22%3A%2211%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2275%22%2C%2280%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2230%22%7D%5D%7D"
             },
             {
-              "label": "研究账本 6115（含曹操 `+0`）",
+              "label": "研究费明细",
               "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Wei&age=4&acunits=%5B%7B%22unit%22%3A1946%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A542%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1954%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A39%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%2C%22t%3A239%22%2C%22t%3A435%22%2C%22t%3A1033%22%2C%22t%3A1062%22%5D"
             }
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1683-L1689",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1683-L1689",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }
@@ -16766,7 +16766,7 @@
         "supplements": [
           {
             "mode": "as-needed",
-            "condition": "主军稳定且黄金仍能承担英雄投入时",
+            "condition": "有可用城堡、主军已成形，且曹操训练费可在一条金线补员之外单独承担时",
             "entities": [
               {
                 "kind": "unit",
@@ -16779,7 +16779,7 @@
           },
           {
             "mode": "as-needed",
-            "condition": "已有城堡生产能力、黄金与精锐升级都允许时替换前排",
+            "condition": "已有城堡生产能力、黄金与精锐升级都允许时才替换前排；不满足时继续单金基础线",
             "entities": [
               {
                 "kind": "unit",
@@ -16795,8 +16795,8 @@
         "scenarios": [
           {
             "id": "cao-cao-support",
-            "chipLabel": "主军稳定后补曹操",
-            "when": "主军稳定且黄金仍能承担英雄投入时",
+            "chipLabel": "可用城堡、主军成形后补曹操",
+            "when": "有可用城堡、主军已成形，且曹操训练费可在一条金线补员之外单独承担时",
             "supplementIndices": [
               0
             ]
@@ -16804,7 +16804,7 @@
           {
             "id": "elite-tiger-frontline",
             "chipLabel": "精锐虎豹骑替换前排",
-            "when": "已有城堡生产能力、黄金与精锐升级都允许时替换前排",
+            "when": "已有城堡生产能力、黄金与精锐升级都允许时才替换前排；不满足时继续单金基础线",
             "supplementIndices": [
               1
             ]
@@ -16842,7 +16842,7 @@
           {
             "id": "cao-cao",
             "title": "何时补曹操",
-            "text": "仅在主军已稳定、黄金仍能承担英雄投入时考虑；不把曹操光环写成已测收益。",
+            "text": "仅在有可用城堡、主军已成形，且曹操训练费可在一条金线补员预算之外单独承担时才考虑；不计曹操光环收益。",
             "entities": [
               {
                 "kind": "unit",
@@ -16854,7 +16854,7 @@
           {
             "id": "ranged-pressure",
             "title": "远程压力高时",
-            "text": "精锐虎豹骑仅在已有城堡生产能力、黄金与精锐升级都允许时替换前排，不是额外常驻骑兵线；模型不计击杀成长收益。",
+            "text": "精锐虎豹骑仅在已有城堡生产能力、黄金与精锐升级都允许时替换前排；不满足这些条件则继续单金基础线，不是额外常驻骑兵线；模型不计击杀成长收益。",
             "entities": [
               {
                 "kind": "unit",
@@ -16872,8 +16872,8 @@
         "evidence": {
           "recognition": "单金拉锯路线；不将条件替换兵种当作常驻第二条骑兵线。",
           "playtest": "待实战验证；模型与目录信息不是实战胜率。",
-          "scope": "只表达前排保金、后排免金及精锐虎豹骑的替换条件；不计击杀成长收益。",
-          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "scope": "只表达前排保金、后排免金及精锐虎豹骑的替换条件；未为本路补造 v0.124.3 参数结果，不计击杀成长收益。",
+          "recordedVersion": "未记录单独模型版本；本路线方案待实战验证",
           "sourceLines": [
             1691,
             1692,
@@ -16885,7 +16885,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1691-L1697",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1691-L1697",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }
@@ -16970,7 +16970,7 @@
           {
             "id": "cao-cao",
             "title": "曹操不是核心",
-            "text": "黄金断供后不新训曹操；不把英雄列入免金主轴。"
+            "text": "已有曹操可以随军，不建议断金后新训；也不假定他阵亡后可补回。"
           },
           {
             "id": "next-step",
@@ -16981,8 +16981,8 @@
         "evidence": {
           "recognition": "已升级后的断金补员路线，不把黄金升级费用与后续训练混为一谈。",
           "playtest": "待实战验证；目录与模型计算不等于实战胜率。",
-          "scope": "仅描述先升级、后断金的条件；未把训练免金外推为升级免费。；翼骑兵含/不含明光铠的单位模拟链接仅作属性对照。",
-          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "scope": "仅描述先升级、后断金的条件；未把训练免金外推为升级免费。翼骑兵含/不含明光铠的单位模拟链接仅作属性对照。",
+          "recordedVersion": "原模拟记录：站点 v0.89.2 · DE 188329 · 构建 5870754；批 2 实战修订复核：v0.99.40 · DE 188329 · 68b6c671",
           "sourceLines": [
             1699,
             1700,
@@ -17003,7 +17003,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1699-L1704",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1699-L1704",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }
@@ -17075,7 +17075,7 @@
           {
             "id": "historical-evidence",
             "title": "实战反馈与模型分开看",
-            "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录。",
+            "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录，冻结原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 本轮未重放这两条旧路链接。",
             "evidenceLinks": [
               0,
               1
@@ -17085,8 +17085,8 @@
         "evidence": {
           "recognition": "保留旧路线 ID 与锚点，限定为城堡至早帝王过渡，不作为帝王后期主推。",
           "playtest": "过渡窗口未实战验证；旧帝王后期负向反馈不外推到该窗口。",
-          "scope": "旧马扎尔混编与鲜卑对法兰克的参数化模型链接仅作模型/历史证据，不代表实战胜率。",
-          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "scope": "旧马扎尔混编与鲜卑对法兰克的参数化链接仅作冻结模型/历史证据；v0.124.3 未重放这两条旧路链接，不代表实战胜率。",
+          "recordedVersion": "v0.124.0 · DE 188329 · d0a4548（冻结原单历史链接；本轮 v0.124.3 未重放）",
           "sourceLines": [
             1706,
             1707,
@@ -17107,7 +17107,7 @@
           ]
         },
         "source": {
-          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1706-L1711",
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1706-L1711",
           "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
           "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
         }

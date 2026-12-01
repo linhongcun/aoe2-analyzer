@@ -30,6 +30,17 @@ test('魏国移动端两列路线入口、冻结详情与非魏国单列回归',
   await expect(cavalry).toBeVisible();
   await expect(cavalry.locator('img, svg')).toHaveCount(1);
   await expect(page.locator('.formation-display-sections a[href*="/duel"]').first()).toBeVisible();
+  await expect(page.locator('.formation-display-sections')).toContainText('曹操训练费可在常规补员预算之外单独承担');
+  await expect(page.getByRole('link', { name: '混编算例：对法兰克游侠' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '研究费明细' })).toBeVisible();
+
+  await cavalry.focus();
+  await cavalry.press('Enter');
+  await expect(page).toHaveURL(/#\/unit\/1946\?civ=Wei(?:&[^#]*)?$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civ\/Wei#formations$/);
+  await expect(weiTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect(cavalry).toBeFocused();
 
   await weiTabs.nth(3)!.click();
   await expect(page.locator('#formation-wei-hussar-xianbei')).toBeVisible();

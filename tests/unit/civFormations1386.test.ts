@@ -28,7 +28,7 @@ const SUPERSEDED_BY_LATER = new Map<string, string>([
   ['Poles', '372fbdd43c4902b9d03ef1dc69dcf203cb2f8e6e'],
   ['Spanish', '798133a5f20ee5b2b7261895bca3c505495415a6'],
   ['Japanese', '798133a5f20ee5b2b7261895bca3c505495415a6'],
-  ['Wei', '4432ef3336185a9b0bbecabff5fe30a5ad889e13'],
+  ['Wei', '204a5037deb35ef204a79c9c6cdac2380c644d8d'],
 ]);
 const BATCH_1_SHA = 'bc3c0bc5e50f7e3e7f92ab159d8b8e965f0023b8';
 
@@ -238,7 +238,11 @@ describe('#1386 批 2 · 8 国缺项补齐与全篇残留收口回归', () => {
           if (INHERITED_SOURCE_CIVS.has(civ.civ)) {
             expect(r.source, `${civ.civ}/${r.id}`).toBeUndefined();
           } else {
-            expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
+            const routeExpectedSha =
+              civ.civ === 'Japanese' && r.id === 'japanese-halberdier-hca-trebuchet'
+                ? 'fb7a2803d8dff14d5454b14af709d150fb0854fa'
+                : expectedSha;
+            expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${routeExpectedSha}/role/game-strategy.md#L`);
           }
           expect(r.playtest, `${civ.civ}/${r.id}`).not.toBe('reported');
         }

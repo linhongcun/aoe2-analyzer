@@ -11121,7 +11121,7 @@
         }
       ]
     },
-                        {
+    {
       "civ": "Wei",
       "routes": [
         {
@@ -11172,7 +11172,7 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1683-L1689",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1683-L1689",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11216,7 +11216,7 @@
             {
               "id": "cao-cao",
               "title": "何时补曹操",
-              "text": "主军稳定且资源有余时才补；曹操不是成军前置，模型未计入其光环。",
+              "text": "仅在有可用城堡、主军已成形，且曹操训练费可在常规补员预算之外单独承担时才补；曹操不是成军前置，训练另计，模型未计入曹操光环。",
               "entities": [
                 {
                   "kind": "unit",
@@ -11233,7 +11233,7 @@
             {
               "id": "model",
               "title": "模型与研究账本",
-              "text": "指定组合去重研究费 6115；加入曹操的边际研究费为 +0，训练另计。模型未计曹操光环与重弩穿透。",
+              "text": "指定组合去重研究费 6115；加入曹操的边际研究费为 +0，训练另计。冻结链接原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 · build 4f5ed90 仅为补充重放，不替代原记录。模型未计曹操光环与重弩穿透。",
               "evidenceLinks": [
                 2,
                 3
@@ -11312,7 +11312,7 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1691-L1697",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1691-L1697",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11356,7 +11356,7 @@
             {
               "id": "cao-cao",
               "title": "何时补曹操",
-              "text": "仅在主军已稳定、黄金仍能承担英雄投入时考虑；不把曹操光环写成已测收益。",
+              "text": "仅在有可用城堡、主军已成形，且曹操训练费可在一条金线补员预算之外单独承担时才考虑；不计曹操光环收益。",
               "entities": [
                 {
                   "kind": "unit",
@@ -11368,7 +11368,7 @@
             {
               "id": "ranged-pressure",
               "title": "远程压力高时",
-              "text": "精锐虎豹骑仅在已有城堡生产能力、黄金与精锐升级都允许时替换前排，不是额外常驻骑兵线；模型不计击杀成长收益。",
+              "text": "精锐虎豹骑仅在已有城堡生产能力、黄金与精锐升级都允许时替换前排；不满足这些条件则继续单金基础线，不是额外常驻骑兵线；模型不计击杀成长收益。",
               "entities": [
                 {
                   "kind": "unit",
@@ -11415,7 +11415,7 @@
           "adjustments": [],
           "scenarios": [],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1699-L1704",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1699-L1704",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11463,7 +11463,7 @@
             {
               "id": "cao-cao",
               "title": "曹操不是核心",
-              "text": "黄金断供后不新训曹操；不把英雄列入免金主轴。"
+              "text": "已有曹操可以随军，不建议断金后新训；也不假定他阵亡后可补回。"
             },
             {
               "id": "next-step",
@@ -11501,7 +11501,7 @@
           "adjustments": [],
           "scenarios": [],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1706-L1711",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/204a5037deb35ef204a79c9c6cdac2380c644d8d/role/game-strategy.md#L1706-L1711",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11543,7 +11543,7 @@
             {
               "id": "historical-evidence",
               "title": "实战反馈与模型分开看",
-              "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录。",
+              "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录，冻结原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 本轮未重放这两条旧路链接。",
               "evidenceLinks": [
                 0,
                 1

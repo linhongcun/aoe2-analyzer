@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import formationContract from '../../data/reference/civ-formations-contract.json';
+import { loadCore, loadTrees } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
+import { DATA_PATCH } from '../../src/data/sources';
+import { projectFormation } from '../../src/domain/civFormations';
 import { formationProblems } from '../../scripts/check-civ-formations.mjs';
 
-const SOURCE_SHA = '4432ef3336185a9b0bbecabff5fe30a5ad889e13';
+const SOURCE_SHA = '204a5037deb35ef204a79c9c6cdac2380c644d8d';
 const wei = civFormationContent.find(({ civ }) => civ === 'Wei')!;
 const contractWei = formationContract.civs.find(({ civ }) => civ === 'Wei')!;
 
@@ -32,6 +35,40 @@ describe('#1698 魏国推荐阵容', () => {
     expect(wei.routes[1]!.supplements.find(({ entities }) => entities.some(({ id }) => id === 1951))?.condition).toContain('替换前排');
   });
 
+  it('曹操与虎豹骑条件保留城堡、成军和单独负担训练的前置', () => {
+    const [frontline, singleGold, zeroGold] = wei.routes;
+    const frontlineCao = frontline!.supplements[0]!.condition!;
+    const singleGoldCao = singleGold!.supplements[0]!.condition!;
+    for (const condition of [frontlineCao, singleGoldCao]) {
+      expect(condition).toContain('可用城堡');
+      expect(condition).toContain('主军已成形');
+      expect(condition).toContain('训练费');
+      expect(condition).toContain('之外单独承担');
+    }
+    expect(frontline!.scenarios?.[0]?.when).toBe(frontlineCao);
+    expect(singleGold!.scenarios?.[0]?.when).toBe(singleGoldCao);
+    expect(singleGold!.supplements[1]!.condition).toContain('不满足时继续单金基础线');
+    expect(singleGold!.scenarios?.[1]?.when).toContain('不满足时继续单金基础线');
+    expect(zeroGold!.displaySections?.find(({ id }) => id === 'cao-cao')?.text).toBe(
+      '已有曹操可以随军，不建议断金后新训；也不假定他阵亡后可补回。',
+    );
+  });
+
+  it('魏国自定义分区仍保留未核实、版本过期和必需资料不可用状态', async () => {
+    const [core, trees] = await Promise.all([loadCore(), loadTrees()]);
+    const route = wei.routes[0]!;
+    const catalog = { core, trees };
+    const project = (candidate = route, patch = DATA_PATCH, resources = catalog) =>
+      projectFormation(candidate, 'Wei', patch, resources, wei.routes, wei.source);
+
+    expect(route.displaySections).toBeDefined();
+    expect(project({ ...route, status: 'unverified' }).status).toBe('unverified');
+    expect(project(route, { ...DATA_PATCH, build: 1 }).status).toBe('historical');
+    const techById = { ...core.techById };
+    delete techById[1062];
+    expect(project(route, DATA_PATCH, { core: { ...core, techById }, trees }).status).toBe('unavailable');
+  });
+
   it('魏国展示结构与独立契约完全一致，live evidence 不再含日本冠军剑士例', () => {
     expect(formationContract.fixedSourceCommit).toBe('8d1adeacc7c97374ee6d95d9cabfceb793d080d3');
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
@@ -44,6 +81,12 @@ describe('#1698 魏国推荐阵容', () => {
       `https://github.com/linhongcun/aoe2-analyzer/blob/${SOURCE_SHA}/role/game-strategy.md#L1706-L1711`,
     ]);
     expect(wei.routes[0]!.displaySections?.find(({ id }) => id === 'model')?.evidenceLinks).toEqual([2, 3]);
+    expect(wei.routes[0]!.evidence.links?.slice(2).map(({ label }) => label)).toEqual(['混编算例：对法兰克游侠', '研究费明细']);
+    expect(wei.routes[0]!.evidence.recordedVersion).toContain('v0.124.0 · DE 188329 · d0a4548');
+    expect(wei.routes[0]!.evidence.recordedVersion).toContain('v0.124.3 · DE 188329 · build 4f5ed90');
+    expect(wei.routes[0]!.evidence.recordedVersion).toContain('不替代原记录');
+    expect(wei.source.boundary).toContain('v0.124.0 / d0a4548 / DE 188329');
+    expect(wei.source.boundary).toContain('v0.124.3 / build 4f5ed90');
     expect(wei.routes[3]!.evidence.links?.map(({ label }) => label)).toEqual([
       '对马扎尔 15 游侠＋28 劲弩惨败（敌剩 11+28）',
       '30 鲜卑拉扯负 22 法兰克游侠（敌剩 11/22）',

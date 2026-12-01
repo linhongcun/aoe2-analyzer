@@ -23,7 +23,7 @@ const project = (civ: string, resources: Catalog, patch = DATA_PATCH) => {
 
 describe('#1144 三国阵容', () => {
   it.each([
-    ['Wei', 4, 3, 'combined', 'unreported', [546, 1952], [3, 3], [], [], [], '4432ef3336185a9b0bbecabff5fe30a5ad889e13', '1706-L1711'],
+    ['Wei', 4, 3, 'combined', 'unreported', [546, 1952], [3, 3], [], [], [], '204a5037deb35ef204a79c9c6cdac2380c644d8d', '1706-L1711'],
     [
       'Shu',
       1,
