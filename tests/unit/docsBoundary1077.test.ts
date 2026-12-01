@@ -27,7 +27,7 @@ describe('#1077 Markdown 只放文档目录，data/ 只放 JSON', () => {
   });
 });
 
-describe('Issue 1259 图片只能放在允许的资产与基线目录', () => {
+describe('Issue 1259 图片只能放在允许的资产与基线位置', () => {
   it.each([
     'docs/design/mockups/x.png',
     'role/x.webp',
@@ -39,14 +39,16 @@ describe('Issue 1259 图片只能放在允许的资产与基线目录', () => {
     'tests/e2e/__baselines__-extra/x.svg',
     'tests/e2e/artifacts/x.avif',
     'scripts/x.ico',
+    'public/favicon.svg-extra.svg',
   ])('通过边界检查拦截 %s，并提示使用原生附件', (path) => {
     const problems = checkDocsBoundary({ files: [path] });
     expect(problems).toEqual([expect.stringContaining(`${path}：`)]);
     expect(problems[0]).toContain('GitHub Issue 原生附件');
   });
 
-  it('放行运行时素材、测试基线和非图片源码', () => {
+  it('放行运行时素材、站点 favicon、测试基线和非图片源码', () => {
     const files = [
+      'public/favicon.svg',
       'public/img/units/354.webp',
       'src/shared/assets/civ-backgrounds/文明 图.WEBP',
       'tests/e2e/__baselines__/pre-redesign/x.png',
