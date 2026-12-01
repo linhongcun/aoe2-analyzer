@@ -3,6 +3,8 @@ import { hasUnitRankTechParam } from '../../domain/unitCivRankFilter';
 import { useAnchorActivation, useSettledAnchorScroll } from '../../shared/ui/useSettledAnchorScroll';
 import { CONVERSION_ANCHOR, MONK_ID } from './conversion';
 
+const UNIT_NOTES_ANCHOR = 'unit-notes';
+
 interface UnitDetailLocation {
   key: string;
   search: string;
@@ -98,6 +100,13 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       document.getElementById('unit-related')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'history') {
       pendingTreesAlignRef.current = null;
+    } else if (hash === `#${UNIT_NOTES_ANCHOR}`) {
+      pendingTreesAlignRef.current = null;
+      const anchorKey = `${locationKey}:${hash}`;
+      if (lastAnchorRef.current !== anchorKey) {
+        lastAnchorRef.current = anchorKey;
+        document.getElementById(UNIT_NOTES_ANCHOR)?.scrollIntoView({ block: 'start' });
+      }
     } else if (unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR) {
       pendingTreesAlignRef.current = null;
       const anchorKey = `${locationKey}:${hash}`;
