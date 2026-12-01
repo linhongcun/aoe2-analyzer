@@ -22,21 +22,6 @@ export interface BrowseFilters {
   dlc: string;
 }
 
-export type CivBrowseView = 'list' | 'globe';
-
-/** 仅精确单值 view=globe 进入地球视图；重复或任意其他值静默回退列表视图。 */
-export function readBrowseView(params: URLSearchParams): CivBrowseView {
-  const values = params.getAll('view');
-  return values.length === 1 && values[0] === 'globe' ? 'globe' : 'list';
-}
-
-export function writeBrowseView(current: URLSearchParams, view: CivBrowseView): URLSearchParams {
-  const next = new URLSearchParams(current);
-  if (view === 'globe') next.set('view', 'globe');
-  else next.delete('view');
-  return next;
-}
-
 export interface BrowseResult {
   civs: Civ[];
   blocked: boolean;
@@ -107,6 +92,7 @@ export function writeBrowseQuery(current: URLSearchParams, filters: BrowseFilter
   const next = new URLSearchParams(current);
   const normalized = normalizeBrowseFilters(filters);
   next.delete('pos');
+  next.delete('view');
   if (normalized.q.trim()) next.set('q', normalized.q);
   else next.delete('q');
   if (normalized.ty) next.set('ty', normalized.ty);
@@ -122,17 +108,16 @@ const LIST_ORIGIN_PARAM = 'civList';
 const LIST_ORIGIN_MAX_LENGTH = 4096;
 const LIST_FILTER_KEYS = new Set(['q', 'ty', 'dlc', 'req', 'view']);
 
-export function browseDetailPath(en: string, filters: BrowseFilters, conditions: readonly RequirementCondition[], view: CivBrowseView = 'list'): string {
+export function browseDetailPath(en: string, filters: BrowseFilters, conditions: readonly RequirementCondition[]): string {
   const path = `/civ/${en}`;
-  const seed = view === 'globe' ? new URLSearchParams({ view: 'globe' }) : new URLSearchParams();
-  const query = writeBrowseQuery(seed, { ...filters, q: filters.q.trim() }, conditions).toString();
+  const query = writeBrowseQuery(new URLSearchParams(), { ...filters, q: filters.q.trim() }, conditions).toString();
   if (!query || query.length > LIST_ORIGIN_MAX_LENGTH) return path;
   return `${path}?${new URLSearchParams({ [LIST_ORIGIN_PARAM]: query })}`;
 }
 
-export type BrowseReturn = { kind: 'absent' | 'invalid' | 'pending' } | { kind: 'filtered' | 'globe' | 'globe-filtered'; to: string };
+export type BrowseReturn = { kind: 'absent' | 'invalid' } | { kind: 'pending'; listQuery: string } | { kind: 'filtered'; to: string; listQuery: string };
 
-/** 只接收文明列表的筛选字段与精确地球视图标记，回程路径始终由应用生成。 */
+/** 只接收文明列表的筛选字段与历史精确视图标记，回程路径始终由应用生成。 */
 export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<RequirementContext, 'units' | 'techs'> | null, pending: boolean): BrowseReturn {
   const values = detailParams.getAll(LIST_ORIGIN_PARAM);
   if (!values.length) return { kind: 'absent' };
@@ -148,8 +133,10 @@ export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<Re
   for (const [key, value] of params) {
     if (!LIST_FILTER_KEYS.has(key) || !value || (key !== 'req' && params.getAll(key).length !== 1)) return { kind: 'invalid' };
   }
-  const viewRaw = params.get('view');
-  if (viewRaw !== null && viewRaw !== 'globe') return { kind: 'invalid' };
+  const viewValues = params.getAll('view');
+  if (viewValues.length > 1 || (viewValues.length === 1 && viewValues[0] !== 'globe')) return { kind: 'invalid' };
+  const legacyGlobe = viewValues.length === 1;
+  if (legacyGlobe) params.delete('view');
   const { filters, conditions } = readCivRequirements(params, EMPTY_CIV_FILTERS);
   if (
     (params.has('q') && !filters.q.trim()) ||
@@ -160,15 +147,13 @@ export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<Re
     return { kind: 'invalid' };
   }
   const filterCanonical = writeBrowseQuery(new URLSearchParams(), filters, conditions).toString();
-  if (!filterCanonical && viewRaw !== 'globe') return { kind: 'invalid' };
+  if (!filterCanonical && !legacyGlobe) return { kind: 'invalid' };
   if (conditions.length) {
-    if (!context) return { kind: pending ? 'pending' : 'invalid' };
+    if (!context) return pending ? { kind: 'pending', listQuery: filterCanonical } : { kind: 'invalid' };
     if (resolveRequirements(conditions, context).some((condition) => condition.error)) return { kind: 'invalid' };
   }
-  if (viewRaw === 'globe') {
-    return filterCanonical ? { kind: 'globe-filtered', to: `/civs?view=globe&${filterCanonical}` } : { kind: 'globe', to: '/civs?view=globe' };
-  }
-  return { kind: 'filtered', to: `/civs?${filterCanonical}` };
+  if (!filterCanonical) return { kind: 'absent' };
+  return { kind: 'filtered', to: `/civs?${filterCanonical}`, listQuery: filterCanonical };
 }
 
 export const typeLabel = (ty: string) => (ty in TYPE_ZH ? TYPE_ZH[ty as CivType] : ty);

@@ -476,16 +476,16 @@ test('文明页去壳纯化：跨文明刷新重置、章节焦点环与三旧�
   await expect(patches.locator('.et-toggle')).toHaveAttribute('aria-expanded', 'false');
   for (const [width, height] of VIEWPORTS) {
     await page.setViewportSize({ width, height });
-    await page.goto('./#/civ/Chinese?civList=view%3Dglobe');
+    await page.goto('./#/civ/Chinese?civList=q%3DChinese');
     await page.locator('nav.civ-chapters').getByRole('link', { name: '更新日志', exact: true }).click();
-    await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=view%3Dglobe#patches$/);
+    await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=q%3DChinese#patches$/);
     await expectAtPatches();
     await expect.poll(() => page.locator('#patches-title').evaluate((el) => [document.activeElement === el, getComputedStyle(el).outlineStyle])).toEqual([true, 'solid']);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/civs');
-  await setHash('/civ/Chinese?civList=view%3Dglobe#history');
-  await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=view%3Dglobe#patches$/);
+  await setHash('/civ/Chinese?civList=q%3DChinese#history');
+  await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=q%3DChinese#patches$/);
   await expectAtPatches();
   await page.goBack();
   await expect(page).toHaveURL(/#\/civs$/);

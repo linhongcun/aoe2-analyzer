@@ -37,6 +37,7 @@ describe('文明关于与反馈的共享内容', () => {
       '首页氛围插画为本项目自制（AI 辅助生成）的装饰视觉，不属于 Microsoft 原版游戏素材。',
     ])
       expect(html).toContain(value);
+    for (const removed of ['Three.js', 'NASA', 'Visible Earth', 'Natural Earth', '3D 地球']) expect(html).not.toContain(removed);
   });
   it.each(['Wei', 'Unknown', 'MissingAsset'])('%s 初始收起且按钮控制隐藏内容', (civ) => {
     const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/civ/' + civ] }, createElement(CivAboutFeedback, { civ })));
