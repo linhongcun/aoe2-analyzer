@@ -12,7 +12,6 @@ export const SCHEMA_CATALOG = {
   ...Object.fromEntries(
     [
       'castle-defense',
-      'contentCatalog',
       'match-review',
       'mixed-army-rules',
       'mixed-army',

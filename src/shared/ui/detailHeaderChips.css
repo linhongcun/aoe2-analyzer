@@ -5,7 +5,9 @@
   align-items: center;
 }
 
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(.ud-tag, .bd-tag, .td-tag, .tag[data-tech-release]) {
+/* 拆离 .tag[data-tech-release]：:is() 的 specificity 取其参数中最高者，类+属性选择器会把整条规则抬高，
+   压过窄屏媒体查询里 a.ud-tag/a.bd-tag/a.td-tag 的 44px 触控高度；两类目标分开登记，互不抬升。 */
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(.ud-tag, .bd-tag, .td-tag) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -21,7 +23,23 @@
   text-decoration: none;
 }
 
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) a.dlcb.big {
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) .tag[data-tech-release] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) .dlcb.big {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -29,32 +47,31 @@
   min-height: 32px;
   margin: 0;
   padding: 4px 10px 4px 5px;
-  border: 1px solid var(--color-accent);
+  border: 0;
   border-radius: var(--radius-pill);
   background: var(--color-tag);
-  color: var(--color-text);
+  color: var(--color-text-2);
   font-size: 13px;
   line-height: 1.2;
-  text-decoration: none;
 }
 
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) a.dlcb.big .dlci {
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) .dlcb.big .dlci {
   width: 22px;
   height: 22px;
   flex: 0 0 auto;
 }
 
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big) {
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag) {
   position: relative;
 }
 
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big):hover {
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag):hover {
   background: var(--color-control);
   color: var(--color-text);
 }
 
 @media (min-width: 601px) {
-  :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big)::after {
+  :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag)::after {
     content: '';
     position: absolute;
     left: 0;
@@ -66,7 +83,7 @@
 }
 
 @media (max-width: 600px) {
-  :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big) {
+  :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag) {
     min-height: 44px;
     min-width: 44px;
     justify-content: center;

@@ -5,7 +5,6 @@ import { validateDocument } from '../../scripts/content-schema.mjs';
 const directory = 'data/content/';
 const contentNames = [
   'castle-defense',
-  'contentCatalog',
   'map-tactics-arena',
   'map-tactics-arabia',
   'map-tactics-nomad',
@@ -39,7 +38,6 @@ describe('#285 可见来源与隐藏证据具有明确边界', () => {
 
   it.each([
     { name: 'castle-defense', path: ['sources', 0, 'scope'], value: 'main @ 075ead2' },
-    { name: 'contentCatalog', path: ['products', 0, 'sources', 0, 'note'], value: '参见 data/game/units.json' },
     { name: 'map-tactics-arena', path: ['maps', 'arena', 'tactics', 0, 'sources', 0, 'label'], value: '参见 data/game/units.json' },
     { name: 'match-review', path: ['sources', 0, 'note'], value: '0123456789abcdef'.repeat(4) },
     { name: 'mixed-army', path: ['sources', 0, 'note'], value: 'commit 0123456789abcdef' },

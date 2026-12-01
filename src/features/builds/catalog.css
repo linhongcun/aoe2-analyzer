@@ -214,3 +214,8 @@
     font-size: var(--fs-body);
   }
 }
+
+/* RELATED 归零时隐藏「相关参考」整节，反馈链接与末张开局卡保持自然间距。 */
+.bo-feedback-empty {
+  margin-top: var(--space-5);
+}

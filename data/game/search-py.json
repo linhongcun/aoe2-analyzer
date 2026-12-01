@@ -1,8 +1,4 @@
 {
-  "DLC": {
-    "py": "",
-    "pyi": ""
-  },
   "不需要建筑即可升级到下一时代或者解锁其他建筑": {
     "py": "buxuyaojianzhujikeshengjidaoxiayishidaihuozhejiesuoqitajianzhu",
     "pyi": "bxyjzjksjdxysdhzjsqtjz"
@@ -110,10 +106,6 @@
   "养鱼场费用 -33% 且提供的食物 +200%": {
     "py": "yangyuchangfeiyongqietigongdeshiwu",
     "pyi": "yycfyqtgdsw"
-  },
-  "内容与购买": {
-    "py": "neirongyugoumai",
-    "pyi": "nrygm"
   },
   "军事单位在黑暗/封建/城堡/帝王时代的食物费用 -15/20/25/30%": {
     "py": "junshidanweizaiheianfengjianchengbaodiwangshidaideshiwufeiyong",

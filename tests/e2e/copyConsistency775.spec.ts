@@ -57,7 +57,7 @@ test('#775 全站统一叫「团队加成」，旧叫法只保留为搜索别名
 
 
 test('#775 / Issue 1636 全站统一页脚不再重复输出对比评分免责', async ({ page }) => {
-  for (const route of ['/content-guide', '/match-review', '/team-plan', '/compare']) {
+  for (const route of ['/match-review', '/team-plan', '/compare']) {
     await page.goto('./#' + route);
     await expect(page.locator('main')).not.toBeEmpty();
     const footer = page.locator('footer.editorial-footer');

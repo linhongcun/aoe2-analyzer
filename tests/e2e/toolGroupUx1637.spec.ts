@@ -151,7 +151,7 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
   }
 
   // 非子导航 .community-tool-entry 悬停保留 --color-link-soft
-  await openAt(page, '/dlc', desktop, 'light');
+  await openAt(page, '/matchup', desktop, 'light');
   const chip = page.locator('main a.community-tool-entry:not(.team-sections *)').first();
   await expect(chip).toBeVisible();
   const lightTokens = await resolveTokenColors(page, tokenNames);

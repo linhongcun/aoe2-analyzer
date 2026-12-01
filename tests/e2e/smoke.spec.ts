@@ -36,7 +36,7 @@ const ROUTES: [string, string][] = [
   ['#tech/12', '#tech h1'],
   ['#tree', '#grid .card'],
   ['#tree/Britons', '.tree .tcell'],
-  ['#dlc', '.dlct tr'],
+  ['#dlc', '#grid .card'],
   ['#compare', '#ctab tr'],
   ['#matchup', '#matchup:has(#mres) h1'],
   ['#/duel', '#duel-res .duel-win'],

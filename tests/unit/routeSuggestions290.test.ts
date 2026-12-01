@@ -7,7 +7,6 @@ const routes = [
   { path: '/team-bonuses', label: '团队加成' },
   { path: '/team-plan', label: '团战分工' },
   { path: '/match-review', label: '手填复盘' },
-  { path: '/content-guide', label: '内容指南' },
 ];
 
 describe('#290 未知路由建议', () => {
