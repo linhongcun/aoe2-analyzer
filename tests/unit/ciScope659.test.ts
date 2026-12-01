@@ -18,10 +18,9 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     expect(selected.unit).toContain('tests/unit/entityTimeline1643.test.ts');
     expect(selected.e2e).toContain('tests/e2e/entityTimeline1643.spec.ts');
   });
-  it('Patches.tsx retains entity timeline and legacy bookmark regressions', () => {
-    const selected = browser([change('src/features/patches/Patches.tsx')]);
-    expect(selected.unit).toContain('tests/unit/entityTimeline1643.test.ts');
-    expect(selected.e2e).toContain('tests/e2e/entityTimeline1643.spec.ts');
+  it('shared NotFound stays conservative because every detail page consumes it', () => {
+    expect(browser([change('src/shared/ui/NotFound.tsx')])).toMatchObject({ full: true, data: false, browser: 'full' });
+    expect(browser([change('src/shared/ui/notFound.css')])).toMatchObject({ full: true, data: false, browser: 'full' });
   });
   it('retains the exact audited source identity for the v1 snapshot', () => {
     expect(baseline.sourceCommit).toBe('407b1ea5a54c098dd6e6fd5a6bfcb60ed4cd125d');
@@ -358,7 +357,6 @@ describe('#659 source-evidenced CSS ownership, not directory-name guessing', () 
     'src/features/civs/components/civRelatedTools.css',
     'src/features/civs/components/civ-list-links.css',
     'src/features/civs/components/civ-browse.css',
-    'src/features/civs/components/civ-not-found.css',
     'src/features/civs/components/civ-regional-units.css',
     'src/features/civs/components/civ-regional-buildings.css',
     'src/features/civs/components/civ-unique-buildings.css',

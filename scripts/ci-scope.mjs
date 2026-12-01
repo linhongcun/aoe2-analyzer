@@ -82,7 +82,6 @@ export const PROFILES = {
     [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildPractice216', 'buildSim', 'build41', 'v0300-335'],
     ['sourcePresentation442', 'practice216', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
   ),
-  patches: profile(['entityTimeline1643', 'patches946'], ['entityTimeline1643', 'patches946']),
   matchup: profile(['matchup194', 'p0Batch', 'simRoute424', 'simulator'], ['matchup194', 'matchupSim424', 'rush35']),
   civs: profile(
     [
@@ -399,7 +398,7 @@ export const PR_CORE_SMOKE_E2E = GATE_CORE_SMOKE_E2E;
  * A narrow feature keeps its own width/theme/negative paths, including civDlcFilters.
  * Editing one of these guard files itself is high risk and therefore selects the full plan.
  */
-export const PR_CAPPED_BLACKLIST_EXACT = ['v0300-338', 'screenshots', 'stepContrast', 'overflow64', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
+export const PR_CAPPED_BLACKLIST_EXACT = ['v0300-338', 'stepContrast', 'overflow64', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
 const BUILD41_OWNERS = [
   /(?:^|\/)build41\./,
   /^src\/features\/builds\//,
@@ -638,7 +637,6 @@ const ownedFeatureCss = new Map([
   ['src/features/civs/components/civ-background.css', /^\.civ-(?:detail-background|background-credit)(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-professional-view.css', /^\.civ-pro(?:-author)?(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civRelatedTools.css', /^\.civ-related-tools(?=$|\s|[.:#>\[])/],
-  ['src/features/civs/components/civ-not-found.css', /^\.civ-not-found[a-z-]*(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-regional-units.css', /^\.civ-regional-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-regional-buildings.css', /^\.civ-regional-buildings(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civOverview.css', /^(?:\.detail\s+)?\.civ-[a-z-]+(?=$|\s|[.:#>\[])/],
@@ -764,8 +762,6 @@ export function planChanges(changes) {
     } else if (path === 'src/domain/civUnits.ts' || path === 'src/domain/civBuildings.ts') {
       // Read-only civilization presentation; no simulation or generated data changes.
       features.add('civs');
-    } else if (path === 'src/domain/patches.ts') {
-      features.add('patches');
     } else if (
       path === 'data/reference/civs/backgrounds.source.json' ||
       path === 'data/reference/civs/backgrounds.json' ||
@@ -773,13 +769,6 @@ export function planChanges(changes) {
       path.startsWith('src/shared/assets/civ-backgrounds/')
     ) {
       full = data = true;
-    } else if (path === 'src/shared/ui/PatchHistory.tsx') {
-      // This history display is consumed by four entity details and patch pages.
-      // Its loader, domain logic, styles and all other shared files remain conservative.
-      for (const feature of ['patches', 'civs', 'units', 'techs', 'buildings']) features.add(feature);
-      extraUnit.add('tests/unit/entityHistory435.test.ts');
-      extraE2e.add('tests/e2e/entityHistory435.spec.ts');
-      extraE2e.add('tests/e2e/entityTimeline1643.spec.ts');
     } else if (['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx'].includes(path)) {
       // Audited presentation consumers only; state, calculations and other shared files stay full.
       for (const feature of ['duel', 'units', 'buildings']) features.add(feature);

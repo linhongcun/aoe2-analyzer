@@ -34,7 +34,6 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   MatchReview: lazy(() => import('../features/matchReview/MatchReview')),
   Scouting: lazy(() => import('../features/scouting/Scouting')),
   StartPage: lazy(() => import('../features/home/components/StartPage')),
-  Patches: lazy(() => import('../features/patches/Patches')),
   AboutData: lazy(() => import('../features/about/AboutData')),
   SimulatorHub: lazy(() => import('../features/simulator/components/SimulatorHub')),
   BuildOrderList: lazy(() => import('../features/builds/BuildOrderList')),

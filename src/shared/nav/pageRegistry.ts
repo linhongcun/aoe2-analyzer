@@ -55,7 +55,6 @@ export const LAZY_COMPONENTS = [
   'MatchReview',
   'Scouting',
   'StartPage',
-  'Patches',
   'AboutData',
   'SimulatorHub',
   'BuildOrderList',
@@ -269,10 +268,10 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'legacy-patches',
     path: '/patches',
-    kind: 'detail',
-    component: 'Patches',
+    kind: 'redirect',
+    redirectTo: '/',
     entry: 'none',
-    entryReason: '保留实体历史旧书签兼容；无有效实体书签时返回首页',
+    entryReason: '版本总览已移除，旧地址回到首页',
   },
   {
     key: 'builds',
@@ -820,8 +819,8 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'legacy-patch-detail',
     path: '/patches/:id',
-    kind: 'detail',
-    component: 'Patches',
+    kind: 'redirect',
+    redirectTo: '/',
     entry: 'none',
     entryReason: '已移除的版本页旧地址返回首页',
   },

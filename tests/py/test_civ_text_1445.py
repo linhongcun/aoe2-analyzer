@@ -58,7 +58,10 @@ class SaracensTeamBonusCorrection1445(unittest.TestCase):
             data = {'civs': {'Saracens': {'help_string_id': 1, 'name_string_id': 2}}}
             for filename, value in [('data.json', data), ('zh.json', zh), ('en.json', en)]:
                 (cache / filename).write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
-            (root / 'data/sources/civ_ratings.json').write_bytes((ROOT / 'data/sources/civ_ratings.json').read_bytes())
+            meta = json.loads((ROOT / 'data/sources/civ_meta.json').read_text(encoding='utf-8'))
+            (root / 'data/sources/civ_meta.json').write_text(
+                json.dumps({key: meta[key] for key in data['civs']}, ensure_ascii=False), encoding='utf-8'
+            )
             if corrections_override is None:
                 (root / 'data/sources/civ_text_corrections.json').write_bytes(
                     (ROOT / 'data/sources/civ_text_corrections.json').read_bytes()
@@ -329,7 +332,10 @@ class UniqueTechCorrectedMode1493(unittest.TestCase):
             }
             for filename, value in [('data.json', data), ('zh.json', zh), ('en.json', en)]:
                 (cache / filename).write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
-            (root / 'data/sources/civ_ratings.json').write_bytes((ROOT / 'data/sources/civ_ratings.json').read_bytes())
+            meta = json.loads((ROOT / 'data/sources/civ_meta.json').read_text(encoding='utf-8'))
+            (root / 'data/sources/civ_meta.json').write_text(
+                json.dumps({key: meta[key] for key in data['civs']}, ensure_ascii=False), encoding='utf-8'
+            )
             if corrections_override is None:
                 (root / 'data/sources/civ_text_corrections.json').write_bytes(
                     (ROOT / 'data/sources/civ_text_corrections.json').read_bytes()

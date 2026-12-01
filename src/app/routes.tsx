@@ -7,7 +7,7 @@ import { getCurrentHashPath, getSafeSessionStorage } from '../shared/utils/chunk
 import { PAGE_REGISTRY, type RegisteredPage } from './pageRegistry';
 
 const PageMeta = lazy(() => import('../features/share/PageMeta'));
-const NotFound = lazy(() => import('../features/notFound/NotFound'));
+const NotFound = lazy(() => import('../shared/ui/NotFound'));
 
 /** 当前路由的页面与元数据分包均提交后，清理已完成的自动重载标记（Issue 1278）。 */
 function ChunkRecoveryClearer() {

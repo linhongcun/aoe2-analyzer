@@ -10,15 +10,40 @@
 //   reddit：arctic-shift 公开存档 API 的 created_utc（reddit 本站拒绝匿名抓取）
 // 以后新加带来源链接的发布/更新日期，必须先把来源时间戳加进下表，否则「清单完整」一条会失败（#335「以后新加条目也照这条检查」）。
 import { readFileSync, readdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-// #486：仅把「当时当前版本」的输入封存；旧日期、数字、内容叶子快照仍按原验收锁定。
-const HISTORICAL_INPUT_RAW = readFileSync('data/sources/patch_inputs/185872.json', 'utf8');
-const HISTORICAL_INPUT = JSON.parse(HISTORICAL_INPUT_RAW) as {
+// #486：仅把「当时当前版本」仍需复核的最小输入事实封存在这里；旧日期、数字、内容叶子快照仍按原验收锁定。
+type HistoricalInput = {
   patch: { build: number; date: string; detectedFrom: string };
   sources: Record<string, { repo: string; commit: string; date: string }>;
   generatedVersions: Record<string, string[]>;
+};
+const HISTORICAL_INPUT: HistoricalInput = {
+  patch: {
+    build: 185872,
+    date: '2026-09-23',
+    detectedFrom: 'SiegeEngineers/halfon@abb48fd: Implement DE Update 185872',
+  },
+  sources: {
+    dat: { repo: 'SiegeEngineers/auto-mods', commit: '0c38027504532826c9922e4db77e2c1d33554291', date: '2026-10-07' },
+    aoe2techtree: { repo: 'SiegeEngineers/aoe2techtree', commit: '3bb43b1439eef88dfe7fe892d7f7dc41ac9dd76f', date: '2026-09-23' },
+    halfon: { repo: 'SiegeEngineers/halfon', commit: 'abb48fdbedba57d5afe2b7941d6ae85cf6e0e803', date: '2026-09-23' },
+  },
+  generatedVersions: Object.fromEntries(
+    [
+      'construction',
+      'eco',
+      'effects',
+      'garrison',
+      'garrison_general',
+      'garrison_healing',
+      'garrison_techs',
+      'generate_resource',
+      'market',
+      'relic_income',
+      'trade_income',
+    ].map((name) => [`src/data/${name}.json`, ['DE Update 185872 (2026-09-23)']]),
+  ),
 };
 
 type Stamp = { ts: string; how: string };
@@ -156,9 +181,6 @@ function collect(): Entry[] {
     ...readdirSync('data/content')
       .filter((f) => f.endsWith('.json'))
       .map((f) => `data/content/${f}`),
-    ...readdirSync('data/game/patches')
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => `data/game/patches/${f}`),
   ];
   const out: Entry[] = [];
   const walk = (o: unknown, path: string, file: string) => {
@@ -185,8 +207,8 @@ const NORM_STAMPS = new Map<string, (typeof STAMPS)[keyof typeof STAMPS]>(
 );
 
 describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日期', () => {
-  it('防空转：扫到的带来源链接的发布/更新日期不少于 29 处（f856c9e 上为 29 处）', () => {
-    expect(ENTRIES.length).toBeGreaterThanOrEqual(29);
+  it('防空转：扫到的带来源链接的发布/更新日期不少于 24 处（#1751 退役 4 份新手内容、#1759 内容文件清理后合并真实集合为 24 处）', () => {
+    expect(ENTRIES.length).toBeGreaterThanOrEqual(24);
   });
   it('清单完整：每个带来源链接的发布/更新日期都在本表登记了来源时间戳（新加条目先登记再提交）', () => {
     expect(ENTRIES.filter((e) => !NORM_STAMPS.has(keyOf(e))).map((e) => `${e.file}${e.path} ${e.date} ${e.url}`)).toEqual([]);
@@ -201,7 +223,6 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
     ['data/content/contentCatalog.json', '.products[7].sources[3].publishedAt', '2025-10-11'],
     ['data/content/contentCatalog.json', '.products[8].sources[3].publishedAt', '2025-10-11'],
     ['data/content/mixed-army.json', '.sources[5].publishedAt', '2026-09-23'],
-    ['data/game/patches/185872.json', '.date', '2026-09-23'],
     ['data/content/team-plan.json', '.sources[0].published', '2021-03-31'],
   ];
   for (const [file, path, want] of MUST_CHANGE)
@@ -243,14 +264,11 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
   it('补丁 185872：补丁数据文件与引用官方补丁说明的地方用同一个日期', () => {
     const OFFICIAL = 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-185872/';
     const dates = ENTRIES.filter((e) => normUrl(e.url) === normUrl(OFFICIAL)).map((e) => `${e.file}${e.path}=${e.date}`);
-    expect(dates.length, '补丁文件 + mixed-army').toBeGreaterThanOrEqual(2);
+    expect(dates.length, 'mixed-army（patches 档案与 game-guide 均已移除）').toBeGreaterThanOrEqual(1);
     expect(new Set(dates.map((d) => d.split('=')[1])).size).toBe(1);
   });
 
   // Steve 2026-10-22 确认：站内日期一律北京时间；185872 于 2026-09-23 01:17（北京时间）发布，数据版本日期也是 2026-09-23。
-  it('补丁 185872 的历史输入指纹仍与 #486 封存时相同', () => {
-    expect(createHash('sha256').update(HISTORICAL_INPUT_RAW).digest('hex')).toBe('94b5ae8e67dbb19382162a9a5d2f7d935ef82f7858b92af681d4397505cb2a42');
-  });
   it('补丁 185872 的数据版本日期：历史 data_sources 的 patch.date 为 2026-09-23', () => {
     const ds = HISTORICAL_INPUT;
     expect(ds.patch.build).toBe(185872);
@@ -307,17 +325,15 @@ function MUST_CHANGE_KEYS(): string[] {
     'data/content/contentCatalog.json.products[7].sources[3].publishedAt',
     'data/content/contentCatalog.json.products[8].sources[3].publishedAt',
     'data/content/mixed-army.json.sources[5].publishedAt',
-    'data/game/patches/185872.json.date',
     'data/content/team-plan.json.sources[0].published',
   ];
 }
 // #270 给内容指南的战役/剧本补了中文名（zh），叶子快照因此多出这些名字；日期仍按上面的表锁定。
-// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。日期掩码仍是这 9 处。
-describe('#335 对照：改到的文件里除这 9 处日期外，数值和文字都不变', () => {
+// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。#1751 移除 game-guide/campaigns/glossary 掩码、#1759 移除 patches 档案掩码后，日期掩码为这 8 处。
+describe('#335 对照：改到的文件里除这 8 处日期外，数值和文字都不变', () => {
   for (const f of [
     'data/content/contentCatalog.json',
     'data/content/mixed-army.json',
-    'data/game/patches/185872.json',
     'data/content/team-plan.json',
   ])
     it(`${f}：除 #335 日期外的叶子值与 f856c9e 相同`, () => {
@@ -331,7 +347,7 @@ describe('#335 对照：改到的文件里除这 9 处日期外，数值和文�
         leaves.push(`${p}=${JSON.stringify(o)}`);
       };
       walk(JSON.parse(readFileSync(f, 'utf8')), '');
-      expect(MASKED.size).toBe(9);
+      expect(MASKED.size).toBe(8);
       expect(leaves).toMatchSnapshot();
     });
 });

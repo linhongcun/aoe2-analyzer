@@ -22,7 +22,7 @@ const names = (list: readonly Civ[]) => list.map((civ) => civ.en);
 const conditions = (...values: string[]) => parseRequirements(values);
 const select = (...values: string[]) => names(filterCivsByRequirements(civs, conditions(...values), ctx));
 const paladinBloodlines = ['Cumans', 'Huns', 'Lithuanians', 'Magyars', 'Spanish', 'Teutons'];
-const sticky: CivRequirementFilters = { q: '接收者的搜索', ty: 'naval', pos: 'fl', dlc: '13' };
+const sticky: CivRequirementFilters = { q: '接收者的搜索', ty: 'naval', dlc: '13' };
 
 describe('#206 固定数据与精确形态', () => {
   it('全部 199 项科技的 civs、科技树与单条件查询一致', () => {
@@ -218,7 +218,7 @@ describe('#206 URL 与旧筛选组合', () => {
     ['req', 'u:569', EMPTY_CIV_FILTERS],
     ['q', 'Huns', { ...EMPTY_CIV_FILTERS, q: 'Huns' }],
     ['ty', 'cav', { ...EMPTY_CIV_FILTERS, ty: 'cav' }],
-    ['pos', 'pk', { ...EMPTY_CIV_FILTERS, pos: 'pk' }],
+    ['pos', 'pk', EMPTY_CIV_FILTERS],
     ['dlc', '1', { ...EMPTY_CIV_FILTERS, dlc: '1' }],
   ] as const)('任一筛选参数 %s 都让 URL 权威，未提供的旧筛选清空', (key, value, filters) => {
     const read = readCivRequirements(new URLSearchParams([[key, value]]), sticky);
@@ -240,7 +240,7 @@ describe('#206 URL 与旧筛选组合', () => {
 
   it('写入完整旧筛选快照并保留无关参数，不修改传入 URL', () => {
     const original = new URLSearchParams('utm_source=community&req=u%3A7&req=u%3A6&q=old');
-    const filters = { q: 'Huns', ty: 'cav', pos: 'pk', dlc: '1' };
+    const filters = { q: 'Huns', ty: 'cav', dlc: '1' };
     const next = writeCivRequirements(original, filters, conditions('u:569,t:435'));
     expect(original.getAll('req')).toEqual(['u:7', 'u:6']);
     expect(original.get('q')).toBe('old');
@@ -252,7 +252,8 @@ describe('#206 URL 与旧筛选组合', () => {
 
   it('空的旧筛选也全部写入，接收者 sticky 不改变分享结果', () => {
     const next = writeCivRequirements(new URLSearchParams(), EMPTY_CIV_FILTERS, conditions('u:569,t:435'));
-    for (const key of ['q', 'ty', 'pos', 'dlc']) expect(next.get(key), key).toBe('');
+    for (const key of ['q', 'ty', 'dlc']) expect(next.get(key), key).toBe('');
+    expect(next.has('pos')).toBe(false);
     const read = readCivRequirements(next, sticky);
     expect(read.filters).toEqual(EMPTY_CIV_FILTERS);
     expect(names(filterCivsByRequirements(filterCivs(civs, read.filters), read.conditions, ctx))).toEqual(paladinBloodlines);
@@ -283,7 +284,7 @@ describe('#206 URL 与旧筛选组合', () => {
   });
 
   it('旧筛选与必备条件按交集组合，清空必备条件保留旧筛选', () => {
-    const filters = { q: 'Hun', ty: 'cav', pos: 'pk', dlc: '1' };
+    const filters = { q: 'Hun', ty: 'cav', dlc: '1' };
     const oldResult = filterCivs(civs, filters);
     expect(names(oldResult)).toEqual(['Huns']);
     const parsed = conditions('u:569,t:435');

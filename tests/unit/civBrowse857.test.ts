@@ -25,7 +25,7 @@ describe('#857 文明列表筛选', () => {
     expect(browseCivs(civs, empty, [], null).civs).toHaveLength(civs.length);
     expect(names(browseCivs(civs, { q: 'falanke', ty: '', dlc: '' }, [], null).civs)).toContain('Franks');
     expect(names(browseCivs(civs, { q: 'ymny', ty: '', dlc: '' }, [], null).civs)).toContain('Armenians');
-    expect(filterCivs(civs, { q: '法兰克', ty: 'cav', pos: 'fl', dlc: '' })).toEqual([]);
+    expect(names(filterCivs(civs, { q: '法兰克', ty: 'cav', dlc: '' }))).toEqual(['Franks']);
     expect(names(browseCivs(civs, { q: '法兰克', ty: 'cav', dlc: '' }, [], null).civs)).toEqual(['Franks']);
   });
 

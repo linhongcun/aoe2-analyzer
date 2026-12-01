@@ -1,7 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import pins from '../../data/sources/data_sources.json';
-import historicalPins from '../../data/sources/patch_inputs/185872.json';
+const historicalPins = {
+  patch: { name: 'DE Update 185872', date: '2026-09-23' },
+  sources: {
+    dat: {
+      repo: 'SiegeEngineers/auto-mods',
+      commit: '0c38027504532826c9922e4db77e2c1d33554291',
+      path: 'dat/empires2_x2_p1.dat',
+      sha256: '4aa2f0a719e88e5f1502517eddb27c669aeb40c2fe9d8c4f3eec7751c01e7baa',
+    },
+    aoe2techtree: { commit: '3bb43b1439eef88dfe7fe892d7f7dc41ac9dd76f' },
+  },
+} as const;
 import eco from '../../data/game/eco.json';
 import units from '../../data/game/units.json';
 import { CONSTRUCTION_DATA } from '../../src/data/construction';

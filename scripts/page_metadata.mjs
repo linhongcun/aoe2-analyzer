@@ -114,27 +114,6 @@ for (const f of readdirSync(path.join(root, 'data/game/build-orders')).filter((f
     note: '时间以模拟结果为准；实战受地图和操作影响。',
   });
 }
-try {
-  for (const f of readdirSync(path.join(root, 'data/game/patches')).filter((f) => f.endsWith('.json'))) {
-    const p = read('patches/' + f.slice(0, -5));
-    for (const target of p.archivedTargets ?? []) {
-      const route = `/${target.targetType}/${target.targetId}`;
-      if (!pages[route]) {
-        add(
-          route,
-          target.targetNameZh,
-          `${target.targetNameZh}${target.nameEn ? `（${target.nameEn}）` : ''}的更新历史与当时官方记录。当前数据目录未收录，不代表当前可用。`,
-          {
-            kind: 'history',
-            note: '历史档案分批收录；历史数值不代表当前数值。',
-          },
-        );
-      }
-    }
-  }
-} catch (error) {
-  if (error.code !== 'ENOENT') throw error;
-}
 const target = path.join(root, 'data/game/page-metadata.json');
 // 已有键保持原顺序，避免只因登记表遍历顺序变化而重写整份 JSON。
 const previous = JSON.parse(readFileSync(target, 'utf8'));

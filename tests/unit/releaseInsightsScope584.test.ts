@@ -35,7 +35,7 @@ describe('#584 insight presentation CI scope', () => {
   it('#659 CI policy or a global guard edit cannot reduce its own verification', () => {
     const maintenance = plan('scripts/ci-scope.mjs');
     expect(maintenance).toMatchObject({ full: true, browser: 'full', data: false });
-    const selected = plan('src/domain/insights.ts', 'tests/e2e/v0300-338.spec.ts', 'tests/e2e/screenshots.spec.ts');
+    const selected = plan('src/domain/insights.ts', 'tests/e2e/v0300-338.spec.ts', 'tests/e2e/stepContrast.spec.ts');
     expect(selected).toMatchObject({ full: true, browser: 'full', data: false });
   });
 });

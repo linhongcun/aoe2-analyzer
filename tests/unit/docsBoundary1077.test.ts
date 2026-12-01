@@ -22,7 +22,7 @@ describe('#1077 Markdown 只放文档目录，data/ 只放 JSON', () => {
   );
 
   it('data/ 下的脚本、文本等非 JSON 文件被拦下，JSON 放行', () => {
-    expect(misplaced(['data/game/units.json', 'data/sources/history_inputs/66692-coverage.json'])).toEqual([]);
+    expect(misplaced(['data/game/units.json', 'data/sources/civ_meta.json'])).toEqual([]);
     expect(misplaced(['data/sources/notes.txt', 'data/game/build.py'])).toHaveLength(2);
   });
 });
@@ -79,7 +79,7 @@ describe('#1077 代码不读 Markdown 正文', () => {
   it.each([
     ['tests/unit/a.test.ts', "expect(readFileSync('docs/reports/EFFECTS-AUDIT.md', 'utf8')).toMatch(/小计/);"],
     ['tests/unit/b.test.ts', "const guide = read('docs/DATA-UPDATE.md');"],
-    ['tests/py/test_a.py', "text = (ROOT / 'docs/reports/HISTORY-DATA.md').read_text()"],
+    ['tests/py/test_a.py', "text = (ROOT / 'docs/reports/EFFECTS-AUDIT.md').read_text()"],
     ['scripts/a.py', "DOC_PATH = 'docs/DATA-UPDATE.md'\n\ndoc = text(DOC_PATH)"],
     ['tests/unit/c.test.ts', "for (const file of ['README.md', 'AGENTS.md']) {\n  const body = read(file);\n}"],
     ['scripts/b.py', "VIEW = 'docs/reports/ECO-DATA.md'\nold = (ROOT / VIEW).read_text()"],

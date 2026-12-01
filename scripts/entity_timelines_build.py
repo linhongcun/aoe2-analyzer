@@ -119,7 +119,7 @@ ENTRY_VERSION_CALIBRATIONS: tuple[dict[str, str], ...] = (
         'fixedText': '188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2',
     },
 )
-CALIBRATION_EVIDENCE = 'DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md'
+CALIBRATION_EVIDENCE = 'DE Update 188329 官方平衡说明（https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/）；data/patch-notes/188329.json；docs/patch-notes/188329.md'
 
 _FORBIDDEN_ANCHORS = frozenset({'oth', 'relk', 'his'})
 _SYNCED_AT_RE = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$')

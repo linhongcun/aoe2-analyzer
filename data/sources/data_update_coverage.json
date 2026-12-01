@@ -38,7 +38,9 @@
     },
     {
       "script": "scripts/dat_source.py",
-      "args": ["--check"],
+      "args": [
+        "--check"
+      ],
       "when": "always",
       "kind": "check"
     },
@@ -195,24 +197,6 @@
       "command": "python3 scripts/siege_build.py --check"
     },
     {
-      "id": "patches",
-      "script": "scripts/patches_build.py",
-      "reason": "补丁档案按历史身份锁定。data_update 不重写 data/game/patches。",
-      "owner": "无单独具名负责人。185872 由 patches_build.py 的 HISTORICAL_SHA256 封存；188329 由 patches_188329.py 的 FIXED_COMMITS 与 DAT_SHA256 锁定。",
-      "evidenceFile": "scripts/patches_build.py",
-      "ownerEvidence": "185872 使用封存来源；188329 使用当前固定 DAT。",
-      "command": "python3 scripts/patches_build.py"
-    },
-    {
-      "id": "history",
-      "script": "scripts/history_build.py",
-      "reason": "66692、81058、125283 只用已核实官方项目清单校验身份，不用今天的数值覆盖历史。",
-      "owner": "无单独具名负责人。主人是 history_build.py 的 PATCHES 表。",
-      "evidenceFile": "scripts/history_build.py",
-      "ownerEvidence": "生成可追溯的历史补丁；仅校验实体身份，不用今天的数值覆盖历史。",
-      "command": "python3 scripts/history_build.py"
-    },
-    {
       "id": "map-previews",
       "script": "scripts/map_previews.py",
       "reason": "地图预览是独立素材，不随 .dat 或 aoe2techtree 的 pin 编排更新。",
@@ -242,11 +226,12 @@
   ],
   "humanItems": [
     {
-      "id": "civ-ratings",
-      "path": "data/sources/civ_ratings.json",
+      "id": "civ-meta",
+      "path": "data/sources/civ_meta.json",
       "owner": "维护者",
-      "ownerEvidence": "由维护者主观判断",
-      "touch": "主观文明分类与站位 ty、fl、pk、op。不要把主观分直接手写进生成的 civs.json。"
+      "ownerEvidence": "civ_meta.json ty must be 1-3 unique known civilization types",
+      "touch": "文明分类 ty 与参考开局 op。不要把这些人工分类直接手写进生成的 civs.json。",
+      "evidenceFile": "scripts/civs_build.py"
     },
     {
       "id": "aliases",
@@ -373,7 +358,12 @@
       "ROMAN": "Romans"
     },
     "contextTechFile": "scripts/eco_build.py",
-    "existingChecks": ["scripts/check-registries.mjs", "tests/unit/buildSim815.test.ts", "tests/unit/sources801.test.ts", "tests/unit/deriveLists821.test.ts"],
+    "existingChecks": [
+      "scripts/check-registries.mjs",
+      "tests/unit/buildSim815.test.ts",
+      "tests/unit/sources801.test.ts",
+      "tests/unit/deriveLists821.test.ts"
+    ],
     "economyNote": "已有的 *Economy.ts 必须被 buildSimMechanisms.ts import。本单不重写这些实现。只有新机制确实需要新模型时才新增文件，并同时 import、登记 CIV_MECHANISMS。"
   },
   "costBonuses": {
@@ -382,9 +372,17 @@
     "policy": {
       "file": "src/domain/costPolicy.ts",
       "evidence": "单位训练费的唯一计入策略（issue 864）",
-      "symbols": ["matchCostGroup", "priceFromRawFactor", "civDiscountFactors", "alignAggregatedFactor"]
+      "symbols": [
+        "matchCostGroup",
+        "priceFromRawFactor",
+        "civDiscountFactors",
+        "alignAggregatedFactor"
+      ]
     },
-    "mustBeProducedBy": ["scripts/effects_build.py", "scripts/eco_build.py"],
+    "mustBeProducedBy": [
+      "scripts/effects_build.py",
+      "scripts/eco_build.py"
+    ],
     "effectsEvidence": "out['costDiscounts'] = cost_discounts(out, civs)",
     "effectsPolicyEvidence": "运行时直接拿来乘（src/domain/costPolicy.ts）",
     "ecoEvidence": "费用、训练/研究时间、资源",
@@ -393,7 +391,10 @@
         "symbol": "discountedCost",
         "file": "src/domain/costDiscount.ts",
         "evidence": "export function discountedCost(",
-        "mustCall": ["matchCostGroup", "priceFromRawFactor"],
+        "mustCall": [
+          "matchCostGroup",
+          "priceFromRawFactor"
+        ],
         "groupSkip": "该组不乘",
         "role": "PK 与单位页。对不上费用句的分组不乘，其它分组仍计入。"
       },
@@ -401,7 +402,10 @@
         "symbol": "costOf",
         "file": "src/domain/buildSim.ts",
         "evidence": "const costOf = (kind: 'unit' | 'building' | 'tech' | 'up'",
-        "mustCall": ["civDiscountFactors", "alignAggregatedFactor"],
+        "mustCall": [
+          "civDiscountFactors",
+          "alignAggregatedFactor"
+        ],
         "sharedPolicy": "与 PK 共用 costPolicy",
         "role": "开局单位费用通过 costPolicy 改写已从 eco 乘上的倍率。"
       },
@@ -409,55 +413,32 @@
         "symbol": "unitCost",
         "file": "src/domain/unitCost.ts",
         "evidence": "export function unitCost(",
-        "mustCall": ["discountedCost", "priceFromRawFactor"],
+        "mustCall": [
+          "discountedCost",
+          "priceFromRawFactor"
+        ],
         "role": "单位折后叠加。基础价来自 discountedCost，取整来自 costPolicy。"
       },
       {
         "symbol": "bonusDiscountCounted",
         "file": "src/domain/bonusUsage.ts",
         "evidence": "import { bonusDiscountCounted } from './costPolicy'",
-        "mustCall": ["bonusDiscountCounted"],
+        "mustCall": [
+          "bonusDiscountCounted"
+        ],
         "role": "加成百科按 costPolicy 判断句子是否被实际计入。"
       },
       {
         "symbol": "check-cost-drift",
         "file": "scripts/check-cost-drift.ts",
         "evidence": "import { civDiscountFactors, priceFromRawFactor } from '../src/domain/costPolicy'",
-        "mustCall": ["civDiscountFactors", "priceFromRawFactor"],
+        "mustCall": [
+          "civDiscountFactors",
+          "priceFromRawFactor"
+        ],
         "role": "#865 已合入的只读防漂移。本清单不改它，也不改 lint。"
       }
     ]
-  },
-  "patchHistory": {
-    "pinBuildIs": 188329,
-    "notesDir": "data/patch-notes",
-    "notesViewDir": "docs/patch-notes",
-    "archiveDir": "data/game/patches",
-    "locked": [
-      {
-        "build": "188329",
-        "module": "scripts/patches_188329.py",
-        "output": "data/game/patches/188329.json",
-        "assertText": "pins['patch']['build'] == 188329",
-        "identity": {
-          "dat": "e293dc106b0f3b0ceac2db98409fbcc5c921190b",
-          "aoe2techtree": "e56728e76b7d08301fba7b18d5f16bc8554c109a",
-          "halfon": "7f96c37fc5f63c7141ec7d88e91c627beb375b28",
-          "datSha256": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f"
-        }
-      },
-      {
-        "build": "185872",
-        "module": "scripts/patches_build.py",
-        "constant": "HISTORICAL_SHA256",
-        "sha256": "94b5ae8e67dbb19382162a9a5d2f7d935ef82f7858b92af681d4397505cb2a42",
-        "output": "data/game/patches/185872.json"
-      }
-    ],
-    "historyBuilds": ["66692", "81058", "125283"],
-    "historyScript": "scripts/history_build.py",
-    "historyOutputs": ["data/game/patches/66692.json", "data/game/patches/81058.json", "data/game/patches/125283.json"],
-    "rule": "不要改写 188329 或更早档案的锁定身份。data_update 只经 scripts/patch_notes.py 写 data/patch-notes 记录和 docs/patch-notes 排版，不调用 patches_build 或 history_build。pin 与 pinBuildIs 不一致时，本检查只报告锁定身份，不验收新档案是否存在；只改清单里的 pinBuildIs 不能证明新档案已建立。"
   },
   "failFast": {
     "stopMessage": "数据更新覆盖清单未通过，已停止，未运行生成器",
@@ -470,7 +451,9 @@
   },
   "ci": {
     "workflowDir": ".github/workflows",
-    "mustNotReference": ["data_update_coverage.py"],
+    "mustNotReference": [
+      "data_update_coverage.py"
+    ],
     "packageScripts": {
       "data:update": "python3 scripts/data_update.py",
       "data:status": "python3 scripts/data_update.py --check"

@@ -61,7 +61,7 @@ export function browseCivs(
   ctx: RequirementContext | null,
 ): BrowseResult {
   const normalized = normalizeBrowseFilters(filters);
-  const legacy: CivFilter = { ...normalized, pos: '' };
+  const legacy: CivFilter = { ...normalized };
   const base = filterCivs([...list], legacy);
   if (!conditions.length) return { civs: base, blocked: false, loading: false };
   if (!ctx) return { civs: [], blocked: false, loading: true };

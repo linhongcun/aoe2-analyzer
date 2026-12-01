@@ -28,7 +28,7 @@ import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
-import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
+import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { CostDeltaPills, OrderedCost } from '../../../shared/ui/sim/SimEffectiveCost';
@@ -129,7 +129,7 @@ export default function BuildingDetail() {
         <Loading />
       </section>
     );
-  if (!b) return <HistoricalEntityDetail target={{ targetType: 'building', targetId: id }} />;
+  if (!b) return <NotFound />;
 
   const units = b.units.map((unitId) => core.unitById[unitId]).filter((unit): unit is Unit => !!unit);
   const produced = productionEntries(units, core.fam);

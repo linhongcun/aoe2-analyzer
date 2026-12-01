@@ -1,73 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { PatchEntry } from '../../src/domain/patches';
 import { parseResourceChange, parseResourceValue, segmentUnchanged, type ValueSegment } from '../../src/domain/resourceValue';
 import { ResourceValue } from '../../src/shared/ui/ResourceValue';
-
-/** #956 基线 45 条；#955 核实通过的 14 条费用补上资源名后，显示图标的是 59 条。档案总数仍是 366。 */
-const ICON_IDS = [
-  '125283-002-003',
-  '125283-003-004',
-  '125283-019-024',
-  '185872-14',
-  '185872-24',
-  '185872-25',
-  '185872-27',
-  '185872-37',
-  '185872-40',
-  '185872-41',
-  '185872-42',
-  '185872-43',
-  '185872-46',
-  '185872-48',
-  '185872-49',
-  '185872-51',
-  '185872-54',
-  '185872-55',
-  '185872-59',
-  '185872-61',
-  '188329-1',
-  '188329-3',
-  '66692-001-001',
-  '66692-002-002',
-  '66692-005-006',
-  '81058-5',
-  '81058-6',
-  '81058-7',
-  '81058-12',
-  '81058-17',
-  '81058-19',
-  '81058-23',
-  '81058-24',
-  '81058-38',
-  '81058-43',
-  '81058-49',
-  '81058-61',
-  '81058-69',
-  '81058-70',
-  '81058-71',
-  '81058-74',
-  '81058-79',
-  '81058-80',
-  '81058-81',
-  '81058-86',
-  '81058-87',
-  '81058-88',
-  '81058-109',
-  '81058-111',
-  '81058-119',
-  '81058-124',
-  '81058-125',
-  '81058-130',
-  '81058-132',
-  '81058-142',
-  '81058-143',
-  '81058-144',
-  '81058-146',
-  '81058-148',
-] as const;
 
 /** #955 已对照官方原文核实，只保留本条改动的那种资源。 */
 const VERIFIED_185872_COSTS = {
@@ -87,16 +22,139 @@ const VERIFIED_185872_COSTS = {
   '185872-61': ['Gold', '25', '35'],
 } as const;
 
-function loadEntries() {
-  return readdirSync('data/game/patches')
-    .filter((name) => name.endsWith('.json'))
-    .flatMap((name) => (JSON.parse(readFileSync(`data/game/patches/${name}`, 'utf8')) as { entries: PatchEntry[] }).entries);
-}
+const ENTRIES = {
+  "125283-010-013": {
+    "after": "食物基础交易价115",
+    "before": "食物基础交易价100",
+    "id": "125283-010-013"
+  },
+  "125283-022-029": {
+    "after": "食物费用-50%",
+    "before": "无此加成",
+    "id": "125283-022-029"
+  },
+  "185872-14": {
+    "after": "25 木、75 金、20 秒",
+    "before": "50 木、100 金、50 秒",
+    "id": "185872-14"
+  },
+  "185872-24": {
+    "after": "80 黄金",
+    "before": "70 黄金",
+    "id": "185872-24"
+  },
+  "185872-25": {
+    "after": "80 黄金",
+    "before": "70 黄金",
+    "id": "185872-25"
+  },
+  "185872-27": {
+    "after": "35 食物",
+    "before": "30 食物",
+    "id": "185872-27"
+  },
+  "185872-40": {
+    "after": "50 木材",
+    "before": "45 木材",
+    "id": "185872-40"
+  },
+  "185872-41": {
+    "after": "55 黄金",
+    "before": "50 黄金",
+    "id": "185872-41"
+  },
+  "185872-42": {
+    "after": "50 木材",
+    "before": "45 木材",
+    "id": "185872-42"
+  },
+  "185872-43": {
+    "after": "55 黄金",
+    "before": "50 黄金",
+    "id": "185872-43"
+  },
+  "185872-46": {
+    "after": "75 食物",
+    "before": "65 食物",
+    "id": "185872-46"
+  },
+  "185872-48": {
+    "after": "75 食物",
+    "before": "70 食物",
+    "id": "185872-48"
+  },
+  "185872-49": {
+    "after": "75 食物",
+    "before": "70 食物",
+    "id": "185872-49"
+  },
+  "185872-51": {
+    "after": "30 食物",
+    "before": "0 食物",
+    "id": "185872-51"
+  },
+  "185872-54": {
+    "after": "40 木材",
+    "before": "35 木材",
+    "id": "185872-54"
+  },
+  "185872-55": {
+    "after": "40 木材",
+    "before": "35 木材",
+    "id": "185872-55"
+  },
+  "185872-61": {
+    "after": "35 黄金",
+    "before": "25 黄金",
+    "id": "185872-61"
+  },
+  "188329-3": {
+    "after": "70 食物、80 黄金",
+    "before": "60 食物、80 黄金",
+    "id": "188329-3"
+  },
+  "66692-015-032": {
+    "after": "折扣40%",
+    "before": "折扣50%",
+    "id": "66692-015-032"
+  },
+  "81058-114": {
+    "after": "125%",
+    "before": "100%",
+    "id": "81058-114"
+  },
+  "81058-19": {
+    "after": "400 食物、200 木材",
+    "before": "400 食物、200 黄金",
+    "id": "81058-19"
+  },
+  "81058-2": {
+    "id": "81058-2"
+  },
+  "81058-21": {
+    "after": "32 秒",
+    "before": "34 秒",
+    "id": "81058-21"
+  },
+  "81058-22": {
+    "after": "32 秒",
+    "before": "34 秒",
+    "id": "81058-22"
+  },
+  "81058-48": {
+    "after": "200 食物 + 每名村民 10 食物；150 黄金 + 每名村民 5 黄金",
+    "before": "1200 食物、650 黄金",
+    "id": "81058-48"
+  },
+  "81058-96": {
+    "after": "每座城镇中心 100 食物",
+    "before": "起始 150 食物",
+    "id": "81058-96"
+  }
+} as const;
 
-function entry(id: string) {
-  const found = loadEntries().find((item) => item.id === id);
-  if (!found) throw new Error(`缺少档案 ${id}`);
-  return found;
+function entry(id: string): { id: string; before?: string; after?: string } {
+  return ENTRIES[id as keyof typeof ENTRIES];
 }
 
 function resource(segments: readonly ValueSegment[] | undefined, name: 'Food' | 'Wood' | 'Gold' | 'Stone') {
@@ -145,14 +203,6 @@ describe('更新历史资源前后值 #956', () => {
     ]) {
       expect(parseResourceValue(text), text).toBeNull();
     }
-  });
-
-  it('全量档案里显示图标的条目就是这 59 条', () => {
-    const entries = loadEntries();
-    const iconIds = entries.flatMap((item) => (parseResourceChange(item) ? [item.id] : []));
-    expect(entries).toHaveLength(366);
-    expect(iconIds).toHaveLength(59);
-    expect([...iconIds].sort()).toEqual([...ICON_IDS].sort());
   });
 
   it('185872 已核实的 14 条费用只标出本条改动的资源', () => {
