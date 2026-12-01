@@ -13,16 +13,22 @@ import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/u
 import type { TeamFitResultsProps } from './TeamFitResults';
 import { rosterFromTeamFit, teamBonusesHrefFromRoster } from '../../domain/teamTransfer';
 import { useTeamPlanDestination } from '../../shared/utils/useTeamPlanDestination';
+import { readTeamViewSearch, rememberTeamViewSearch } from '../../shared/utils/teamViewState';
+import { stripTeamViewSearch, teamViewHref } from '../../shared/utils/teamViewRoute';
 import './teamFit.css';
 
 type Loaded = { props: Pick<TeamFitResultsProps, 'core' | 'trees'>; Results: ComponentType<TeamFitResultsProps> };
 export default function TeamFit() {
   const location = useLocation(),
     navigate = useNavigate();
-  const decoded = useMemo(() => decodeTeamFit(location.search), [location.search]);
+  const domainSearch = stripTeamViewSearch(location.search);
+  const decoded = useMemo(() => decodeTeamFit(domainSearch), [domainSearch]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
-  const share = useShareLink({ stateKey: location.search, successMessage: '搭配链接已复制。', failureMessage: '自动复制失败，请手动复制下方完整链接。' });
+  const share = useShareLink({ stateKey: domainSearch, successMessage: '搭配链接已复制。', failureMessage: '自动复制失败，请手动复制下方完整链接。' });
+  useEffect(() => {
+    if (!decoded.locked) rememberTeamViewSearch('fit', domainSearch);
+  }, [decoded.locked, domainSearch]);
   useEffect(() => {
     let active = true;
     void Promise.all([loadCore(), loadTrees(), import('./TeamFitResults')])
@@ -46,24 +52,29 @@ export default function TeamFit() {
   const config = decoded.config;
   const roster = useMemo(() => rosterFromTeamFit(config), [config]);
   const planDestination = useTeamPlanDestination(roster, 'team-fit');
+  const bonusesSearch = readTeamViewSearch('bonuses');
+  const planSearch = readTeamViewSearch('plan');
   const destinations = useMemo(
     () => ({
-      fit: { to: '/team-fit' + location.search },
-      bonuses: { to: teamBonusesHrefFromRoster(roster), state: roster.length ? { tbRosterExplicit: true } : undefined },
-      plan: planDestination,
+      fit: { to: teamViewHref('fit', readTeamViewSearch('fit') ?? domainSearch) },
+      bonuses: {
+        to: bonusesSearch === null ? teamBonusesHrefFromRoster(roster) : teamViewHref('bonuses', bonusesSearch),
+        state: roster.length ? { tbRosterExplicit: true } : undefined,
+      },
+      plan: planSearch === null ? planDestination : { to: teamViewHref('plan', planSearch) },
     }),
-    [location.search, roster, planDestination],
+    [domainSearch, bonusesSearch, planSearch, roster, planDestination],
   );
   const update = (next: TeamFitConfig, replace = false, focusTarget = 'tf-candidate') => {
     pendingFocus.current = focusTarget;
-    navigate({ pathname: '/team-fit', search: '?' + encodeTeamFit(next) }, { replace });
+    navigate(teamViewHref('fit', encodeTeamFit(next)), { replace });
     share.reset();
   };
   const copy = () => {
     if (decoded.locked || !config.candidate || !loaded || failed) return;
     void share.copy(() => {
       const url = new URL(document.baseURI);
-      url.hash = '/team-fit?' + encodeTeamFit(config);
+      url.hash = teamViewHref('fit', encodeTeamFit(config));
       return url.href;
     });
   };

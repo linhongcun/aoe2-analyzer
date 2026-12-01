@@ -216,7 +216,7 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
         </div>
         <div className="compare-share">
           <CopyPageLink key={search} />
-          <Link className="compare-team-link" to={'/team-bonuses?' + teamSearch}>
+          <Link className="compare-team-link" to={'/team-fit?view=bonuses&' + teamSearch}>
             查看这两个文明的团队加成来源
           </Link>
         </div>

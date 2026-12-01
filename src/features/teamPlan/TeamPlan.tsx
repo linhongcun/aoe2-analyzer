@@ -13,7 +13,9 @@ import { PlanEditor } from './PlanEditor';
 import { PrintPlan } from './PrintPlan';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/utils/chunkRecoveryBrowser';
-import { markTeamPlanReset, saveTeamPlanDraft } from '../../shared/utils/teamPlanDrafts';
+import { markTeamPlanReset, readTeamPlanDraft, saveTeamPlanDraft } from '../../shared/utils/teamPlanDrafts';
+import { readTeamViewSearch, rememberTeamViewSearch } from '../../shared/utils/teamViewState';
+import { stripTeamViewSearch, teamViewHref } from '../../shared/utils/teamViewRoute';
 import { PlanImportPanel, planNoticeText } from './PlanImportPanel';
 import { NumWrappedText } from '../../shared/ui/widgets';
 import {
@@ -35,13 +37,19 @@ const asRecord = (state: unknown): Record<string, unknown> =>
 export default function TeamPlanPage() {
   const location = useLocation(),
     navigate = useNavigate();
-  const decoded = useMemo(() => decodeTeamPlan(location.search), [location.search]);
+  const domainSearch = stripTeamViewSearch(location.search);
+  const decoded = useMemo(() => decodeTeamPlan(domainSearch), [domainSearch]);
   const [ctx, setContext] = useState<ProductionContext | null>(null),
     [loadError, setLoadError] = useState('');
   const [failure, setFailure] = useState<{ key: string; text: string } | null>(null);
   const editError = failure?.key === location.key ? failure.text : '';
   const setEditError = (text: string) => setFailure(text ? { key: location.key, text } : null);
   const returnFocus = useRef(false);
+  const focusPlanTitle = useRef(false);
+  const skipDraftSaveSearch = useRef<string | null>(null);
+  const [replaceConfirmationOpen, setReplaceConfirmationOpen] = useState(false);
+  const replaceDialog = useRef<HTMLDialogElement>(null);
+  const replaceCancelButton = useRef<HTMLButtonElement>(null);
   const noticeKey = useRef(location.search);
   const entry = decoded.plan ? readTeamPlanEntry(location.state) : null;
   const entryNotice = decoded.plan ? readTeamPlanNotice(location.state) : null;
@@ -75,7 +83,37 @@ export default function TeamPlanPage() {
   }, []);
 
   const plan = decoded.plan;
-  useEffect(() => saveTeamPlanDraft(plan), [plan, location.key]);
+  const savedDraft = readTeamPlanDraft();
+  const planSearch = plan ? encodeTeamPlan(plan) : null;
+  const planParams = new URLSearchParams(domainSearch);
+  const domainQuery = domainSearch.startsWith('?') ? domainSearch.slice(1) : domainSearch;
+  const isExternalShare = Boolean(plan && !entry && planParams.get('version') === '1' && planParams.has('plan'));
+  const hasShareConflict = Boolean(isExternalShare && savedDraft && planSearch !== savedDraft.search);
+  const [acceptedShareSearch, setAcceptedShareSearch] = useState<string | null>(() => (hasShareConflict ? null : domainQuery));
+  const shareNeedsDecision = Boolean(hasShareConflict && acceptedShareSearch !== domainQuery);
+  const localDraft = savedDraft ? decodeTeamPlan('?' + savedDraft.search).plan : null;
+  useEffect(() => {
+    if (!plan) return;
+    if (skipDraftSaveSearch.current === domainQuery) {
+      skipDraftSaveSearch.current = null;
+      return;
+    }
+    if (shareNeedsDecision) return;
+    saveTeamPlanDraft(plan);
+  }, [domainQuery, location.key, plan, planSearch, shareNeedsDecision]);
+  useEffect(() => {
+    if (plan) rememberTeamViewSearch('plan', domainSearch);
+  }, [domainSearch, plan]);
+  useEffect(() => {
+    const dialog = replaceDialog.current;
+    if (replaceConfirmationOpen) {
+      if (dialog && !dialog.open) dialog.showModal();
+      replaceCancelButton.current?.focus();
+    } else if (dialog?.open) dialog.close();
+  }, [replaceConfirmationOpen]);
+  useEffect(() => {
+    if (replaceDialog.current?.open) replaceDialog.current.close();
+  }, [location.key]);
   const resolved =
     entry?.kind === 'pending' &&
     plan &&
@@ -92,13 +130,16 @@ export default function TeamPlanPage() {
     } else if (returnFocus.current) {
       returnFocus.current = false;
       document.querySelector<HTMLElement>('[aria-label="团队能力"] [aria-current="page"]')?.focus({ preventScroll: true });
+    } else if (focusPlanTitle.current) {
+      focusPlanTitle.current = false;
+      document.getElementById('tp-title')?.focus({ preventScroll: true });
     }
   }, [focusId, location.key]);
 
   useEffect(() => {
     if (!entryConsumed && !resolved) return;
     navigate(
-      { pathname: '/team-plan', search: location.search },
+      { pathname: '/team-fit', search: location.search },
       {
         replace: true,
         state: { ...asRecord(withoutTeamPlanEntryNotice(location.state)), teamPlanNotice: { v: 1, kind: entryConsumed ? 'reverted' : 'same-resolved' } },
@@ -108,9 +149,11 @@ export default function TeamPlanPage() {
 
   const update = (nextPlan: TeamPlan, push = false) => {
     try {
-      const search = '?' + encodeTeamPlan(nextPlan);
-      navigate({ pathname: '/team-plan', search }, push ? { state: undefined } : { replace: true, state: stripNoticeKeepEntry(location.state) });
-      noticeKey.current = search;
+      const href = teamViewHref('plan', encodeTeamPlan(nextPlan));
+      const targetSearch = new URL(href, 'https://local.invalid').search;
+      if (!shareNeedsDecision) setAcceptedShareSearch(encodeTeamPlan(nextPlan));
+      navigate(href, push ? { state: undefined } : { replace: true, state: stripNoticeKeepEntry(location.state) });
+      noticeKey.current = targetSearch;
       resetShare();
       setEditError('');
       return true;
@@ -131,21 +174,45 @@ export default function TeamPlanPage() {
     await copy(url);
   };
 
+  const returnToLocalDraft = () => {
+    const localSearch = savedDraft?.search ?? '';
+    const href = teamViewHref('plan', localSearch);
+    skipDraftSaveSearch.current = localSearch;
+    setAcceptedShareSearch(localSearch);
+    focusPlanTitle.current = true;
+    setReplaceConfirmationOpen(false);
+    navigate(href, { replace: true, state: undefined });
+  };
+
+  const replaceLocalDraft = () => {
+    if (!plan || !shareNeedsDecision) return;
+    markTeamPlanReset();
+    saveTeamPlanDraft(plan);
+    setAcceptedShareSearch(domainQuery);
+    setReplaceConfirmationOpen(false);
+    announce('已用分享计划替换本地草稿。', location.search);
+  };
+
   const validCivs = plan ? plan.players.map((player) => player.civ).filter((civ) => civByEn(civ) !== undefined) : [];
   const civsReady = plan !== null && plan.players.length > 0 && plan.players.every((player) => civByEn(player.civ) !== undefined);
+  const fitSearch = readTeamViewSearch('fit');
+  const bonusesSearch = readTeamViewSearch('bonuses');
+  const planViewSearch = readTeamViewSearch('plan');
   const destinations = {
-    fit: { to: teamFitHrefFromRoster(validCivs) },
+    fit: { to: fitSearch === null ? teamFitHrefFromRoster(validCivs) : teamViewHref('fit', fitSearch) },
     bonuses: {
       to:
-        civsReady && plan
+        bonusesSearch !== null
+          ? teamViewHref('bonuses', bonusesSearch)
+          : civsReady && plan
           ? teamBonusesHrefFromRoster(
               plan.players.map((player) => player.civ),
               plan.activeAge,
             )
-          : '/team-bonuses',
+          : '/team-fit?view=bonuses',
       state: civsReady ? { tbRosterExplicit: true } : undefined,
     },
-    plan: { to: '/team-plan' + location.search },
+    plan: { to: teamViewHref('plan', planViewSearch ?? domainSearch) },
   };
   const importPreview = plan && pending ? previewTeamPlanRosterImport(plan, pending.roster) : null;
 
@@ -167,8 +234,10 @@ export default function TeamPlanPage() {
     }
     const preview = importPreview;
     markTeamPlanEntryConsumed(location.key);
+    const href = teamViewHref('plan', search);
+    saveTeamPlanDraft(merged);
     navigate(
-      { pathname: '/team-plan', search: '?' + search },
+      href,
       {
         state: {
           teamPlanNotice: {
@@ -187,7 +256,7 @@ export default function TeamPlanPage() {
     if (!pending) return;
     returnFocus.current = true;
     navigate(
-      { pathname: '/team-plan', search: location.search },
+      { pathname: '/team-fit', search: location.search },
       { replace: true, state: { ...asRecord(withoutTeamPlanEntryNotice(location.state)), teamPlanNotice: { v: 1, kind: 'kept' } } },
     );
   };
@@ -199,6 +268,7 @@ export default function TeamPlanPage() {
         crumb="团战分工"
         title="团战分工计划"
         titleId="tp-title"
+        titleTabIndex={-1}
         description="记录谁出兵、谁承担任务、何时会合；各阶段按玩家各自到达的时代约定。"
         subnav={<TeamSections destinations={destinations} roster={validCivs} rosterNote={validCivs.length ? 'normal' : 'empty'} step="plan" />}
         dock={
@@ -223,6 +293,54 @@ export default function TeamPlanPage() {
         ]}
       />
       <div className="tp-screen">
+        {shareNeedsDecision && plan && (
+          <section className="tp-panel" data-testid="team-plan-share-conflict" aria-labelledby="tp-share-conflict-title">
+            <h2 id="tp-share-conflict-title">分享计划与本地草稿分开保存</h2>
+            {localDraft ? (
+              <p>
+                分享计划 A「{plan.title}」{planSearch === savedDraft?.search ? '与' : '不同于'}本地草稿 B「{localDraft.title}」。你可以继续查看、编辑、复制和打印 A；确认前不会写入 B。
+              </p>
+            ) : (
+              <p>当前没有本地计划草稿。你可以继续查看、编辑、复制和打印 A；确认前不会将 A 保存为草稿。</p>
+            )}
+            <div className="tp-share-actions">
+              <button className="btn" type="button" onClick={() => setReplaceConfirmationOpen(true)}>
+                保存分享计划为本地草稿
+              </button>
+              <button className="btn" type="button" onClick={returnToLocalDraft}>
+                返回本地草稿
+              </button>
+            </div>
+          </section>
+        )}
+        <dialog
+          ref={replaceDialog}
+          className="tp-share-confirm"
+          aria-labelledby="tp-share-confirm-title"
+          onClose={() => setReplaceConfirmationOpen(false)}
+          onCancel={(event) => {
+            event.preventDefault();
+            returnToLocalDraft();
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) returnToLocalDraft();
+          }}
+        >
+          <h2 id="tp-share-confirm-title">替换本地草稿？</h2>
+          <p>
+            {localDraft
+              ? `确认后，分享计划 A「${plan?.title ?? ''}」将替换本地草稿 B「${localDraft.title}」。`
+              : `确认后，分享计划 A「${plan?.title ?? ''}」将保存为本地草稿。`}
+          </p>
+          <div className="tp-share-actions">
+            <button ref={replaceCancelButton} className="btn" type="button" onClick={returnToLocalDraft}>
+              取消并返回本地草稿
+            </button>
+            <button className="btn" type="button" onClick={replaceLocalDraft}>
+              确认替换
+            </button>
+          </div>
+        </dialog>
         {plan && !pending && (entryNotice || (entry && entry.kind !== 'pending')) && (
           <p className="tp-entry-note" role="status" aria-live="polite">
             {entryNotice ? (

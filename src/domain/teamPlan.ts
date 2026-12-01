@@ -297,10 +297,8 @@ export function teamPlanShareUrl(plan: TeamPlan, projectBase: string): string {
   base.search = '';
   base.hash = '';
   base.pathname = base.pathname.replace(/\/team-plan\/?$/, '/');
-  const url = new URL('team-plan/', base);
-  url.search = '';
-  url.hash = '/team-plan?' + encodeTeamPlan(plan);
-  return url.href;
+  base.hash = '/team-fit?view=plan&' + encodeTeamPlan(plan);
+  return base.href;
 }
 
 export type ForceStatus =

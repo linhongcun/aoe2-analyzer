@@ -232,7 +232,7 @@ export default function Matchup() {
             <Icon name="scroll" />
             记录本局疑问与下次练习重点
           </Link>
-          <Link to="/team-plan">
+          <Link to="/team-fit?view=plan">
             <Icon name="users" />
             记录队友分工与支援约定
           </Link>

@@ -27,7 +27,7 @@ toolMatrix('团队计划坏链', { route: '/team-plan?version=1', ready: 'main [
 // Current-version cases use the explicitly reviewed example qualification.
 const example = () => ({ ...structuredClone(content.example), patch: TEACHING_COMPATIBILITY_188329.approvedPatch });
 const query = (plan: unknown) => '?' + new URLSearchParams({ version: '1', plan: Buffer.from(JSON.stringify(plan)).toString('base64url') });
-const url = (plan: unknown) => './#/team-plan' + query(plan);
+const url = (plan: unknown) => './#/team-fit?view=plan&' + query(plan).slice(1);
 const readUrl = (href: string) => {
   const params = new URLSearchParams(new URL(href).hash.split('?')[1]);
   return JSON.parse(Buffer.from(params.get('plan')!, 'base64url').toString('utf8')) as ReturnType<typeof example>;
@@ -175,8 +175,8 @@ test('#243 maximum Chinese, emoji and multiline snapshot shares only in the hash
   expect(readUrl(shared)).toEqual(plan);
   const sharedUrl = new URL(shared);
   expect(sharedUrl.search).toBe('');
-  expect(sharedUrl.pathname.endsWith('/team-plan/')).toBe(true);
-  expect(sharedUrl.hash.startsWith('#/team-plan?version=1&plan=')).toBe(true);
+  expect(sharedUrl.pathname.endsWith('/team-plan/')).toBe(false);
+  expect(sharedUrl.hash.startsWith('#/team-fit?view=plan&version=1&plan=')).toBe(true);
   await fallback.focus();
   expect(
     await fallback.evaluate(
@@ -191,7 +191,7 @@ test('#243 maximum Chinese, emoji and multiline snapshot shares only in the hash
   expect(readUrl(receiver.url())).toEqual(plan);
   await receiver.reload();
   expect(readUrl(receiver.url())).toEqual(plan);
-  await expect.poll(() => receiver.locator('meta[property="og:url"]').getAttribute('content')).toMatch(/\/team-plan\/$/);
+  await expect.poll(() => receiver.locator('meta[property="og:url"]').getAttribute('content')).toMatch(/\/team-fit\/$/);
   for (const selector of ['meta[property="og:url"]', 'link[rel="canonical"]']) {
     const value = await receiver.locator(selector).getAttribute(selector.startsWith('meta') ? 'content' : 'href');
     expect(new URL(value!, receiver.url()).search).toBe('');
@@ -210,16 +210,89 @@ for (const [index, bad] of [
   query(example()) + '&unknown=1',
 ].entries()) {
   test(`#243 malformed structure ${index + 1} locks without showing a recovered default: ${bad.slice(0, 70)}`, async ({ page }) => {
-    await page.goto('./#/team-plan' + bad);
+    const rawSearch = '?view=plan&' + bad.slice(1);
+    await page.goto('./#/team-fit' + rawSearch);
     await expect(page.getByRole('heading', { name: '计划链接无法完整恢复', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '复制完整计划', exact: true })).toBeDisabled();
-    await expect(page.getByLabel('原始计划参数', { exact: true })).toHaveValue(bad);
+    await expect(page.getByLabel('原始计划参数', { exact: true })).toHaveValue(rawSearch);
     await expect(page.getByRole('combobox', { name: 'P1 主兵种', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '更多', exact: true }).click();
     await page.getByRole('menuitem', { name: '重置计划', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'P1 主兵种', exact: true })).toHaveValue('');
   });
 }
+
+const seedDraft = (page: Page, plan: unknown) =>
+  page.addInitScript((search) => {
+    sessionStorage.setItem('aoe2-team-plan-draft-v1', JSON.stringify({ v: 1, search, updatedAt: 1 }));
+  }, query(plan).slice(1));
+const readDraftSearch = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('aoe2-team-plan-draft-v1')!).search as string);
+
+for (const [kind, draft] of [['empty', null], ['same', 'same']] as const) {
+  test(`#1743 ${kind} 草稿打开分享计划无需确认`, async ({ page }) => {
+    const shared = { ...example(), title: '分享计划 A' };
+    const local = draft === 'same' ? shared : draft;
+    if (local) await seedDraft(page, local);
+    await page.goto(url(shared));
+    await expect(page.getByTestId('team-plan-share-conflict')).toHaveCount(0);
+    await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(shared.title);
+    await expect.poll(() => readDraftSearch(page)).toBe(query(shared).slice(1));
+  });
+}
+
+test('#1743 默认空白计划打开分享计划无需确认', async ({ page }) => {
+  const shared = { ...example(), title: '分享计划 A' };
+  await page.goto('./#/team-fit?view=plan');
+  await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue('');
+  await page.evaluate((hash) => { window.location.hash = hash; }, new URL(url(shared), 'https://local.invalid').hash);
+  await expect(page.getByTestId('team-plan-share-conflict')).toHaveCount(0);
+  await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(shared.title);
+  await expect.poll(() => readDraftSearch(page)).toBe(query(shared).slice(1));
+});
+
+test('#1743 外部分享 A 连续编辑、跨视图返回及取消均保留本地草稿 B', async ({ page }) => {
+  const local = { ...example(), title: '本地草稿 B' };
+  const shared = { ...example(), title: '分享计划 A' };
+  await seedDraft(page, local);
+  await page.goto(url(shared));
+  await expect(page.getByTestId('team-plan-share-conflict')).toBeVisible();
+  await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(shared.title);
+  expect(await readDraftSearch(page)).toBe(query(local).slice(1));
+  const edited = { ...shared, title: '分享计划 A 连续编辑' };
+  await page.getByLabel('计划名称', { exact: true }).fill(edited.title);
+  expect(await readDraftSearch(page)).toBe(query(local).slice(1));
+  await page.getByTestId('team-sections').getByRole('link', { name: '文明搭配', exact: true }).click();
+  await page.getByTestId('team-sections').getByRole('link', { name: '团战分工', exact: true }).click();
+  await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(edited.title);
+  await expect(page.getByTestId('team-plan-share-conflict')).toBeVisible();
+  expect(await readDraftSearch(page)).toBe(query(local).slice(1));
+  const sharedHash = new URL(page.url()).hash;
+  await page.getByRole('button', { name: '保存分享计划为本地草稿', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '替换本地草稿？' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '取消并返回本地草稿', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(local.title);
+  expect(await readDraftSearch(page)).toBe(query(local).slice(1));
+  await page.evaluate((hash) => { window.location.hash = hash; }, sharedHash);
+  await expect(page.getByTestId('team-plan-share-conflict')).toBeVisible();
+  await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(edited.title);
+  expect(await readDraftSearch(page)).toBe(query(local).slice(1));
+});
+
+test('#1743 显式确认后，A 成为本地草稿并可连续保存', async ({ page }) => {
+  const local = { ...example(), title: '本地草稿 B' };
+  const shared = { ...example(), title: '分享计划 A' };
+  await seedDraft(page, local);
+  await page.goto(url(shared));
+  await expect(page.getByTestId('team-plan-share-conflict')).toBeVisible();
+  await page.getByRole('button', { name: '保存分享计划为本地草稿', exact: true }).click();
+  await page.getByRole('button', { name: '确认替换', exact: true }).click();
+  await expect(page.getByTestId('team-plan-share-conflict')).toHaveCount(0);
+  expect(await readDraftSearch(page)).toBe(query(shared).slice(1));
+  const edited = { ...shared, title: '分享计划 A 已修改' };
+  await page.getByLabel('计划名称', { exact: true }).fill(edited.title);
+  await expect.poll(() => readDraftSearch(page)).toBe(query(edited).slice(1));
+});
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark']) {

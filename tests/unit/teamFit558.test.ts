@@ -157,10 +157,10 @@ describe('#558 strict lightweight URL and blank cross-tool state', () => {
   it('cross-tool links carry exact civs with no invented research, roles, tasks or completion', () => {
     const config = { candidate: 'Franks', mates: ['Persians', 'Mayans'] };
     const links = fitToolLinks(config)!;
-    const bonuses = decodeTeamBonuses(links.bonuses.split('?')[1]!);
+    const bonuses = decodeTeamBonuses(links.bonuses.split('?')[1]!.replace(/^view=bonuses&/, ''));
     expect(bonuses.locked).toBe(false);
     expect(bonuses.config).toEqual({ players: ['Franks', 'Persians', 'Mayans'], age: 4, target: 'all', unit: null, researched: [] });
-    const plan = decodeTeamPlan(links.plan!.split('?')[1]!).plan!;
+    const plan = decodeTeamPlan(links.plan!.split('?')[1]!.replace(/^view=plan&/, '')).plan!;
     expect(teamPlanErrors(plan, { core, trees })).toEqual([]);
     expect(plan.players.map((p) => p.civ)).toEqual(['Franks', 'Persians', 'Mayans']);
     for (const phase of plan.phases) {

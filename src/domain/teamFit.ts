@@ -253,7 +253,7 @@ export function fitToolLinks(config: TeamFitConfig): { bonuses: string; plan: st
   const players = [config.candidate, ...config.mates];
   const plan = fitTeamPlan(config);
   return {
-    bonuses: '/team-bonuses?' + encodeTeamBonuses({ players, age: 4, target: 'all', unit: null, researched: [] }),
-    plan: plan ? '/team-plan?' + encodeTeamPlan(plan) : null,
+    bonuses: '/team-fit?view=bonuses&' + encodeTeamBonuses({ players, age: 4, target: 'all', unit: null, researched: [] }),
+    plan: plan ? '/team-fit?view=plan&' + encodeTeamPlan(plan) : null,
   };
 }

@@ -45,6 +45,26 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
+.tp-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.tp-share-confirm {
+  width: min(34rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: 80vh;
+  margin: auto;
+  padding: var(--space-5);
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.tp-share-confirm::backdrop {
+  background: var(--color-scrim);
+}
 .tp-lead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

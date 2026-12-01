@@ -28,9 +28,9 @@ export function teamFitHrefFromRoster(roster: string[]): string {
 }
 
 export function teamBonusesHrefFromRoster(roster: string[], age = 4): string {
-  if (!roster.length) return '/team-bonuses';
+  if (!roster.length) return '/team-fit?view=bonuses';
   const config: TeamBonusConfig = { players: roster.slice(0, 4), age, target: 'all', unit: null, researched: [] };
-  return '/team-bonuses?' + encodeTeamBonuses(config);
+  return '/team-fit?view=bonuses&' + encodeTeamBonuses(config);
 }
 
 export function teamPlanForRoster(roster: string[]): TeamPlan | null {
@@ -62,17 +62,17 @@ export function teamPlanEntryForRoster(roster: string[], source: TeamSourcePage 
       ? { v: 1, kind, source: source ?? 'team-fit', roster: entryRoster, entryInstanceId }
       : { v: 1, kind, source, roster: entryRoster, entryInstanceId };
   if (roster.length < 2) {
-    return draft ? { to: '/team-plan?' + draft.search, state: { teamPlanEntry: state('return', roster) } } : { to: '/team-plan' };
+    return draft ? { to: '/team-fit?view=plan&' + draft.search, state: { teamPlanEntry: state('return', roster) } } : { to: '/team-fit?view=plan' };
   }
   const limited = roster.slice(0, 4);
   if (!draft) {
     const plan = teamPlanForRoster(limited);
-    return plan ? { to: '/team-plan?' + encodeTeamPlan(plan), state: { teamPlanEntry: state('create', limited) } } : { to: '/team-plan' };
+    return plan ? { to: '/team-fit?view=plan&' + encodeTeamPlan(plan), state: { teamPlanEntry: state('create', limited) } } : { to: '/team-fit?view=plan' };
   }
   const current = draft.plan.players.map((player) => player.civ);
-  if (sameRoster(current, limited)) return { to: '/team-plan?' + draft.search, state: { teamPlanEntry: state('same', limited) } };
-  if (!source) return { to: '/team-plan?' + draft.search };
-  return { to: '/team-plan?' + draft.search, state: { teamPlanEntry: state('pending', limited) } };
+  if (sameRoster(current, limited)) return { to: '/team-fit?view=plan&' + draft.search, state: { teamPlanEntry: state('same', limited) } };
+  if (!source) return { to: '/team-fit?view=plan&' + draft.search };
+  return { to: '/team-fit?view=plan&' + draft.search, state: { teamPlanEntry: state('pending', limited) } };
 }
 
 /** Deep structural equality is sufficient for detecting whether a plan still is exactly the blank default. */

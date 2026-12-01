@@ -25,6 +25,7 @@ import {
   type PlanPlayer,
   type TeamPlan,
 } from '../../src/domain/teamPlan';
+import { resolveTeamRoute } from '../../src/shared/utils/teamViewRoute';
 
 let ctx: ProductionContext;
 beforeAll(async () => {
@@ -229,10 +230,11 @@ describe('#243 agreements, identities and full URL restoration', () => {
     const plan = exampleTeamPlan();
     for (const base of ['https://example.test/aoe2-analyzer/?unrelated=secret#old', 'https://example.test/aoe2-analyzer/team-plan/?tracking=1#old']) {
       const url = new URL(teamPlanShareUrl(plan, base));
-      expect(url.pathname).toBe('/aoe2-analyzer/team-plan/');
+      expect(url.pathname).toBe('/aoe2-analyzer/');
       expect(url.search).toBe('');
-      expect(url.hash.startsWith('#/team-plan?version=1&plan=')).toBe(true);
-      expect(decodeTeamPlan(url.hash.slice(url.hash.indexOf('?'))).plan).toEqual(plan);
+      expect(url.hash.startsWith('#/team-fit?view=plan&version=1&plan=')).toBe(true);
+      const route = resolveTeamRoute('/team-fit', url.hash.slice(url.hash.indexOf('?')));
+      expect(route.kind === 'view' ? decodeTeamPlan(route.domainSearch).plan : null).toEqual(plan);
       expect(url.origin + url.pathname + url.search).not.toContain('plan=');
     }
   });

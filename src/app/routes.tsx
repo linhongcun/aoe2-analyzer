@@ -8,6 +8,7 @@ import { PAGE_REGISTRY, type RegisteredPage } from './pageRegistry';
 
 const PageMeta = lazy(() => import('../features/share/PageMeta'));
 const NotFound = lazy(() => import('../features/notFound/NotFound'));
+const TeamHubRoute = lazy(() => import('./TeamHub'));
 
 /** 当前路由的页面与元数据分包均提交后，清理已完成的自动重载标记（Issue 1278）。 */
 function ChunkRecoveryClearer() {
@@ -29,6 +30,16 @@ function TreeCivRedirect() {
 function RegisteredRoute({ page }: { page: RegisteredPage }) {
   const location = useLocation();
   if (page.redirectCivTree) return <TreeCivRedirect />;
+  if (page.key === 'team-bonuses' || page.key === 'team-plan')
+    return (
+      <>
+        <TeamHubRoute />
+        <Suspense fallback={null}>
+          <PageMeta pattern={page.path} omitShareSearch />
+          <ChunkRecoveryClearer />
+        </Suspense>
+      </>
+    );
   if (page.redirectTo) return <Navigate to={page.redirectKeepSearch ? { pathname: page.redirectTo, search: location.search } : page.redirectTo} replace />;
   const Page = page.Component;
   if (!Page) return null;

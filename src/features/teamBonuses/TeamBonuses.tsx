@@ -1,6 +1,6 @@
 import { playerTeamNote, teamPrereqLabel } from '../../domain/teamSourceLabels';
 export { playerTeamNote, teamPrereqLabel } from '../../domain/teamSourceLabels';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { useCore } from '../../data/hooks';
@@ -35,13 +35,16 @@ import { Linked, Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { teamFitHrefFromRoster } from '../../domain/teamTransfer';
 import { useTeamPlanDestination } from '../../shared/utils/useTeamPlanDestination';
+import { readTeamViewSearch, rememberTeamViewSearch } from '../../shared/utils/teamViewState';
+import { stripTeamViewSearch, teamViewHref } from '../../shared/utils/teamViewRoute';
 import './teamBonuses.css';
 
 export default function TeamBonuses() {
   const location = useLocation(),
     navigate = useNavigate(),
     core = useCore();
-  const decoded = useMemo(() => decodeTeamBonuses(location.search), [location.search]);
+  const domainSearch = stripTeamViewSearch(location.search);
+  const decoded = useMemo(() => decodeTeamBonuses(domainSearch), [domainSearch]);
   const {
     copy,
     status,
@@ -54,39 +57,45 @@ export default function TeamBonuses() {
     successMessage: '阵容链接已复制，包含玩家顺序、筛选和此页的研究状态。',
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
+  useEffect(() => {
+    if (!decoded.locked) rememberTeamViewSearch('bonuses', domainSearch);
+  }, [decoded.locked, domainSearch]);
   const config = decoded.config,
     sources = teamBonusSources(config);
   const valid = !decoded.locked && !teamBonusErrors(config).length;
   const stateRecord =
     location.state && typeof location.state === 'object' && !Array.isArray(location.state) ? (location.state as Record<string, unknown>) : null;
-  const explicit = typeof stateRecord?.tbRosterExplicit === 'boolean' ? stateRecord.tbRosterExplicit : Boolean(location.search && !decoded.locked);
+  const explicit = typeof stateRecord?.tbRosterExplicit === 'boolean' ? stateRecord.tbRosterExplicit : Boolean(domainSearch && !decoded.locked);
   const roster = valid && explicit ? config.players : [];
   const planDestination = useTeamPlanDestination(roster, 'team-bonuses');
+  const fitSearch = readTeamViewSearch('fit');
+  const bonusesSearch = readTeamViewSearch('bonuses');
+  const planSearch = readTeamViewSearch('plan');
   const destinations = {
-    fit: { to: teamFitHrefFromRoster(roster) },
-    bonuses: { to: '/team-bonuses' + location.search },
-    plan: planDestination,
+    fit: { to: fitSearch === null ? teamFitHrefFromRoster(roster) : teamViewHref('fit', fitSearch) },
+    bonuses: { to: teamViewHref('bonuses', bonusesSearch ?? domainSearch) },
+    plan: planSearch === null ? planDestination : { to: teamViewHref('plan', planSearch) },
   };
   const rosterNote = !valid ? 'empty' : explicit ? 'normal' : 'default-placeholder';
   const update = (next: TeamBonusConfig, rosterEdited = false) => {
     if (decoded.locked) return;
     const nextExplicit = rosterEdited ? true : explicit;
     navigate(
-      { pathname: '/team-bonuses', search: '?' + encodeTeamBonuses(next) },
+      teamViewHref('bonuses', encodeTeamBonuses(next)),
       { replace: true, state: { ...(stateRecord ?? {}), tbRosterExplicit: nextExplicit } },
     );
     resetShare();
   };
   const reset = () => {
     const search = '?' + encodeTeamBonuses(defaultTeamBonusConfig());
-    navigate({ pathname: '/team-bonuses', search }, { replace: true, state: { ...(stateRecord ?? {}), tbRosterExplicit: false } });
+    navigate(teamViewHref('bonuses', search), { replace: true, state: { ...(stateRecord ?? {}), tbRosterExplicit: false } });
     announce('阵容已重置。', search);
   };
   const share = async () => {
     if (!valid) return;
     await copy(() => {
       const url = new URL(document.baseURI);
-      url.hash = '/team-bonuses?' + encodeTeamBonuses(config);
+      url.hash = teamViewHref('bonuses', encodeTeamBonuses(config));
       return url.href;
     });
   };

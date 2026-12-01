@@ -92,6 +92,13 @@ function withSiegeRamHref(it: SearchItem, q: string): SearchItem {
   if (it.kind === 'page' && it.id === 'siege' && q === '冲车') return { ...it, href: `/siege?unit=${SIEGE_SEARCH_RAM_UNIT_ID}` };
   return it;
 }
+
+function withTeamSubviewHref(it: SearchItem, q: string): SearchItem {
+  if (it.kind !== 'page' || it.id !== 'team-fit') return it;
+  if (['团队加成', '队伍加成', '四人队加成', 'teambonuses'].includes(q)) return { ...it, href: '/team-fit?view=bonuses' };
+  if (['团战分工', '队伍分工', '团战计划', 'teamplan'].includes(q)) return { ...it, href: '/team-fit?view=plan' };
+  return it;
+}
 export function search(items: SearchItem[], raw: string, limit = 30): SearchItem[] {
   const q = norm(raw);
   if (!q || limit <= 0) return [];
@@ -114,6 +121,6 @@ export function search(items: SearchItem[], raw: string, limit = 30): SearchItem
   // 中英文精确/名称前缀命中（至少首条）优先，随后展示最多 5 条拼音，其余保持各自原顺序。
   const firstCount = Math.max(1, head.filter((x) => x.s >= TIER.prefix).length);
   return [...head.slice(0, firstCount), ...selectedPy.slice(0, PY_RESERVE), ...head.slice(firstCount), ...selectedPy.slice(PY_RESERVE)].map((x) =>
-    withSiegeRamHref(x.it, q),
+    withTeamSubviewHref(withSiegeRamHref(x.it, q), q),
   );
 }

@@ -6,8 +6,8 @@ import './productionTransfer.css';
 
 const SECTIONS = [
   ['fit', '/team-fit', '文明搭配'],
-  ['bonuses', '/team-bonuses', '团队加成'],
-  ['plan', '/team-plan', '团战分工'],
+  ['bonuses', '/team-fit?view=bonuses', '团队加成'],
+  ['plan', '/team-fit?view=plan', '团战分工'],
 ] as const;
 const STEPS = [
   ['fit', '选队友'],
@@ -28,8 +28,7 @@ export function TeamSections({
   step?: 'fit' | 'bonuses' | 'plan';
 }) {
   const { pathname, search, state } = useLocation();
-  const inferred = pathname === '/team-bonuses' ? 'bonuses' : pathname === '/team-plan' ? 'plan' : 'fit';
-  const active = step ?? inferred;
+  const active = step ?? (new URLSearchParams(search).get('view') === 'plan' ? 'plan' : new URLSearchParams(search).get('view') === 'bonuses' ? 'bonuses' : 'fit');
   return (
     <div className="team-sections-shell">
       <p className="team-workflow" aria-label="团队工作流">
@@ -42,7 +41,7 @@ export function TeamSections({
       </p>
       <nav className="bar team-sections" aria-label="团队能力" data-testid="team-sections">
         {SECTIONS.map(([key, path, label]) => {
-          const current = pathname === path;
+          const current = key === active;
           const destination = destinations?.[key];
           return (
             <Link

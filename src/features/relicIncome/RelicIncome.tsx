@@ -443,7 +443,7 @@ export default function RelicIncome() {
               </div>
             </details>
             <nav className="relic-links" aria-label="相关工具">
-              <Link className="relic-link" to="/team-bonuses">
+              <Link className="relic-link" to="/team-fit?view=bonuses">
                 团队加成来源
               </Link>
               <Link className="relic-link" to="/building/104?tab=garrison">

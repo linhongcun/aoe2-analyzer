@@ -157,6 +157,7 @@ function ToolMoreMenu({ items, triggerRef }: { items: ToolHeadAction[]; triggerR
 export function ToolPageHeader({
   title,
   titleId,
+  titleTabIndex,
   description,
   crumb,
   top,
@@ -171,6 +172,7 @@ export function ToolPageHeader({
 }: {
   title: string;
   titleId?: string;
+  titleTabIndex?: number;
   description?: ReactNode;
   /** 面包屑当前页。不传则只到所属栏目。 */
   crumb?: string;
@@ -197,7 +199,7 @@ export function ToolPageHeader({
         {top ?? <Breadcrumbs current={crumb} />}
         <div className="tool-head-main">
           <div className="tool-head-copy">
-            <h1 id={titleId}>{title}</h1>
+            <h1 id={titleId} tabIndex={titleTabIndex}>{title}</h1>
             {description != null && description !== '' && <p className="tool-head-desc">{description}</p>}
           </div>
           {hasActions && (

@@ -95,7 +95,7 @@ for (const route of ['/team-plan', '/team-plan/'])
     await page.goto('./#' + route + '?version=1&plan=' + 'p'.repeat(12000));
     await expect(page.getByTestId('team-plan-page')).toBeVisible();
     const og = page.locator('meta[property="og:url"]');
-    await expect(og).toHaveAttribute('content', /\/team-plan\/$/);
+    await expect(og).toHaveAttribute('content', /\/team-fit\/$/);
     expect(new URL((await og.getAttribute('content'))!).search).toBe('');
     expect(new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!).search).toBe('');
     expect(new URL(page.url()).hash).toContain('p'.repeat(12000));

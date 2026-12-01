@@ -5,11 +5,15 @@ import { defaultTeamPlan, encodeTeamPlan } from '../../src/domain/teamPlan';
 import { rosterFromTeamFit, teamFitHrefFromRoster, teamBonusesHrefFromRoster, teamPlanEntryForRoster, teamPlanForRoster } from '../../src/domain/teamTransfer';
 import { readTeamPlanEntry } from '../../src/shared/utils/teamPlanEntryState';
 import { markTeamPlanReset, readTeamPlanDraft, saveTeamPlanDraft } from '../../src/shared/utils/teamPlanDrafts';
+import { resolveTeamRoute } from '../../src/shared/utils/teamViewRoute';
 const roster = ['Britons', 'Franks', 'Britons'];
 it('uses candidate first, retains duplicate teammates, and never exports a placeholder', () => {
   expect(rosterFromTeamFit({ candidate: '', mates: roster })).toEqual(roster);
   expect(decodeTeamFit(teamFitHrefFromRoster(roster).split('?')[1]!).config).toEqual({ candidate: 'Britons', mates: ['Franks', 'Britons'] });
-  expect(decodeTeamBonuses(teamBonusesHrefFromRoster(roster, 3).split('?')[1]!).config).toEqual({
+  const bonusRoute = teamBonusesHrefFromRoster(roster, 3);
+  const resolvedBonusRoute = resolveTeamRoute('/team-fit', bonusRoute.slice(bonusRoute.indexOf('?')));
+  expect(resolvedBonusRoute.kind).toBe('view');
+  expect(decodeTeamBonuses(resolvedBonusRoute.kind === 'view' ? resolvedBonusRoute.domainSearch : '').config).toEqual({
     players: roster,
     age: 3,
     target: 'all',
@@ -17,12 +21,12 @@ it('uses candidate first, retains duplicate teammates, and never exports a place
     researched: [],
   });
   expect(teamFitHrefFromRoster([])).toBe('/team-fit');
-  expect(teamBonusesHrefFromRoster([])).toBe('/team-bonuses');
+  expect(teamBonusesHrefFromRoster([])).toBe('/team-fit?view=bonuses');
 });
 it('returns/create/matches/prompts on ordered roster with the original draft URL intact', () => {
   const draft = encodeTeamPlan({ ...teamPlanForRoster(roster)!, title: 'custom' });
   const entry = (r: string[], d: string | null) => teamPlanEntryForRoster(r, 'team-fit', d, 'stable');
-  expect(entry([], null)).toEqual({ to: '/team-plan' });
+  expect(entry([], null)).toEqual({ to: '/team-fit?view=plan' });
   for (const [r, kind] of [
     [[], 'return'],
     [['Franks'], 'return'],
@@ -30,7 +34,7 @@ it('returns/create/matches/prompts on ordered roster with the original draft URL
     [['Franks', 'Britons', 'Britons'], 'pending'],
   ] as const) {
     const dest = entry([...r], draft);
-    expect(dest.to).toBe('/team-plan?' + draft);
+    expect(dest.to).toBe('/team-fit?view=plan&' + draft);
     expect(readTeamPlanEntry(dest.state)?.kind).toBe(kind);
   }
   expect(readTeamPlanEntry(entry(roster, 'broken').state)?.kind).toBe('create');
