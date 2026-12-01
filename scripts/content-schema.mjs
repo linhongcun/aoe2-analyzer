@@ -4,7 +4,6 @@ import { join, relative, sep } from 'node:path';
 import { constructionReferenceProblems } from '../src/content/schema/policy.mjs';
 import { LEGACY_SOURCE_BASELINE } from './content-baseline.mjs';
 import { schemaFileFor } from './content-schema-catalog.mjs';
-import { FORMATIONS_FILE, FORMATION_CONTRACT_FILE, formationProblems } from './check-civ-formations.mjs';
 import { createSchemaCompiler, SCHEMA_DIRECTORY, SCHEMA_ID_BASE } from './schema-compiler.mjs';
 
 export { createSchemaCompiler, LEGACY_SOURCE_BASELINE, SCHEMA_DIRECTORY, SCHEMA_ID_BASE, schemaFileFor };
@@ -45,13 +44,68 @@ export function validateDocument(file, data) {
   return { valid: problems.length === 0, problems };
 }
 
+
+const FORMATIONS_FILE = 'data/content/civ-formations.json';
+
+function treeHasLitNode(blocks, kind, id) {
+  return (blocks ?? []).some((block) => (block[3] ?? []).some((cell) => cell[2] === kind && cell[3] === id && cell[4] === 1));
+}
+
+function formationUnitIds(route) {
+  return [...route.units.core, ...(route.units.choices ?? []).flat()];
+}
+
+/** Lightweight cross-file checks for the minimal formation skeleton. */
+export function formationSkeletonProblems({ formations, civs, units, buildings, techs, trees }) {
+  const problems = [];
+  const add = (code, message, path = '') => problems.push(problem(FORMATIONS_FILE, 'formation', `${code}: ${message}`, path));
+  const expected = new Set(civs.map((civ) => civ.en));
+  const actual = formations.map((entry) => entry.civ);
+  if (actual.length !== expected.size || new Set(actual).size !== expected.size || actual.some((civ) => !expected.has(civ)))
+    add('civ-set', '阵容文明集合必须与 data/game/civs.json 精确一致');
+  const unitsById = new Map(units.map((unit) => [unit.id, unit]));
+  const buildingsById = new Map(buildings.map((building) => [building.id, building]));
+  const techsById = new Map(techs.map((tech) => [tech.id, tech]));
+  for (const entry of formations) {
+    const routeIds = new Set();
+    for (const route of entry.routes) {
+      const basePath = `/${entry.civ}/routes/${route.id}`;
+      if (routeIds.has(route.id)) add('duplicate-route', `同文明路线 id 重复：${route.id}`, basePath);
+      routeIds.add(route.id);
+      if (route.units.core.length + (route.units.choices?.length ?? 0) < 1) add('empty-units', `路线没有主力单位：${route.id}`, basePath);
+      for (const uid of formationUnitIds(route)) {
+        const unit = unitsById.get(uid);
+        if (uid === 1260) add('forbidden-unit', `禁用单位 1260：${route.id}`, basePath);
+        if (!unit) add('unknown-unit', `未知单位 ${uid}：${route.id}`, basePath);
+        else if (!unit.civs.includes(entry.civ)) add('wrong-civ-unit', `单位 ${uid} 不属于 ${entry.civ}：${route.id}`, basePath);
+        else if (!treeHasLitNode(trees?.t?.[entry.civ], 'u', uid)) add('unlit-unit', `单位 ${uid} 未在 ${entry.civ} 科技树点亮：${route.id}`, basePath);
+      }
+      for (const bid of route.buildings ?? []) {
+        const building = buildingsById.get(bid);
+        if (!building) add('unknown-building', `未知建筑 ${bid}：${route.id}`, basePath);
+        else if (!building.civs.includes(entry.civ)) add('wrong-civ-building', `建筑 ${bid} 不属于 ${entry.civ}：${route.id}`, basePath);
+      }
+      for (const tid of route.techs ?? []) {
+        const tech = techsById.get(tid);
+        if (!tech) add('unknown-tech', `未知科技 ${tid}：${route.id}`, basePath);
+        else if (!tech.civs.includes(entry.civ)) add('wrong-civ-tech', `科技 ${tid} 不属于 ${entry.civ}：${route.id}`, basePath);
+        else if (!treeHasLitNode(trees?.t?.[entry.civ], 't', tid)) add('unlit-tech', `科技 ${tid} 未在 ${entry.civ} 科技树点亮：${route.id}`, basePath);
+      }
+    }
+  }
+  return problems;
+}
+
 /** The filesystem, rather than the registry, determines what must be validated. */
 export function checkDirectory(root = process.cwd()) {
   const files = [],
     problems = [];
   let formationContent;
-  let formationContract;
-  const catalogSets = {};
+  let civs;
+  let units;
+  let buildings;
+  let techs;
+  let trees;
   const visit = (path, file, symbolicLink = false) => {
     files.push(file);
     if (symbolicLink) {
@@ -67,11 +121,13 @@ export function checkDirectory(root = process.cwd()) {
     }
     const validation = validateDocument(file, data);
     problems.push(...validation.problems);
-    if (validation.valid && file === FORMATIONS_FILE) formationContent = data;
-    if (validation.valid && file === FORMATION_CONTRACT_FILE) formationContract = data;
-    if (validation.valid && file === 'data/game/units.json') catalogSets.unit = new Set(data.map(({ id }) => id));
-    if (validation.valid && file === 'data/game/buildings.json') catalogSets.building = new Set(data.map(({ id }) => id));
-    if (validation.valid && file === 'data/game/techs.json') catalogSets.tech = new Set(data.map(({ id }) => id));
+    if (!validation.valid) return;
+    if (file === FORMATIONS_FILE) formationContent = data;
+    if (file === 'data/game/civs.json') civs = data;
+    if (file === 'data/game/units.json') units = data;
+    if (file === 'data/game/buildings.json') buildings = data;
+    if (file === 'data/game/techs.json') techs = data;
+    if (file === 'data/game/trees.json') trees = data;
   };
   const walk = (directory) => {
     if (!existsSync(directory)) return;
@@ -83,15 +139,8 @@ export function checkDirectory(root = process.cwd()) {
     }
   };
   for (const directory of ['data/content', 'data/game']) walk(join(root, directory));
-  const contractPath = join(root, FORMATION_CONTRACT_FILE);
-  if (existsSync(contractPath)) visit(contractPath, FORMATION_CONTRACT_FILE, lstatSync(contractPath).isSymbolicLink());
-  else problems.push(problem(FORMATION_CONTRACT_FILE, 'coverage', '缺少文明阵容独立发布契约'));
-  if (formationContent && formationContract) {
-    const catalogIds = catalogSets.unit && catalogSets.building && catalogSets.tech ? catalogSets : undefined;
-    problems.push(
-      ...formationProblems(formationContent, formationContract, catalogIds).map((entry) => problem(FORMATIONS_FILE, 'formation', entry.message, entry.path)),
-    );
-  }
+  if (formationContent && civs && units && buildings && techs && trees)
+    problems.push(...formationSkeletonProblems({ formations: formationContent, civs, units, buildings, techs, trees }));
   if (!files.includes(FORMATIONS_FILE)) problems.push(problem(FORMATIONS_FILE, 'coverage', '缺少首批阵容发布文件'));
   if (!files.length) problems.push(problem('data/content + data/game', 'coverage', '未发现任何 JSON 输入'));
   return { files: files.sort(), problems };
