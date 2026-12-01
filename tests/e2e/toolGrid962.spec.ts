@@ -32,7 +32,6 @@ async function open(page: Page, path: string) {
 const FIRST_SCREEN: { path: string; input: string; result: string }[] = [
   { path: '/construction', input: '施工文明', result: '#construction-result-title' },
   { path: '/market', input: '文明', result: '#market-compare-title' },
-  { path: '/game-clock', input: '换算方向', result: '#gc-result-title' },
   { path: '/team-bonuses', input: '玩家 1 文明', result: '[data-testid="team-summary"]' },
   { path: '/eco-payoff', input: '收益文明', result: '#eco-result h2' },
   { path: '/trade-income', input: '贸易文明', result: 'h2:text-is("黄金供需")' },
@@ -118,14 +117,6 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
   await page.getByLabel('食物库存', { exact: true }).fill('-1');
   await expect(page.getByText('输入无效，暂停计算', { exact: true }).first()).toBeVisible();
 
-  await open(page, '/game-clock');
-  const clockFoot = page.locator('.tool-foot');
-  await expect(clockFoot).toContainText('攻略时点通常使用游戏时钟');
-  await expect(clockFoot).toContainText('换算只适用于倍率恒定、连续运行的情况');
-  await expect(clockFoot.locator('details')).not.toHaveAttribute('open');
-  await expect(clockFoot.getByRole('link', { name: '开局流程', exact: true })).toHaveAttribute('href', '#/builds');
-  await expect(clockFoot.getByRole('link', { name: '驻军回血', exact: true })).toHaveAttribute('href', '#/garrison-healing');
-
   await open(page, '/team-bonuses');
   const teamFoot = page.locator('.tool-foot');
   await expect(teamFoot).toContainText('包含本人，按效果来源汇总');
@@ -169,13 +160,6 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
   await open(page, '/team-plan');
   await expect(page.getByRole('button', { name: '载入开放陆地4v4范例', exact: true })).toBeVisible();
   await expect(page.locator('.tool-foot')).toContainText('只核对固定数据与玩家明确确认的形态升级、解锁和生产建筑。');
-  await open(page, '/hotkeys');
-  const tip = page.getByRole('complementary', { name: '推鹿与跟随提示', exact: true });
-  expect(await top(page.locator('#hk-query'))).toBeLessThan(await top(tip));
-  await open(page, '/campaigns');
-  const coverage = page.getByLabel('收录范围');
-  await expect(coverage).toContainText('并非完整目录');
-  expect(await top(page.getByLabel('搜索战役名称'))).toBeLessThan(await top(coverage));
 
   await page.goto('./#/start');
   await expect(page.locator('header.tool-head')).toHaveCount(0);
@@ -186,7 +170,7 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
 
 test('#962 390 宽无横向溢出，底部操作条仍可点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/construction', '/market', '/game-clock', '/team-bonuses']) {
+  for (const path of ['/construction', '/market', '/trade-income', '/team-bonuses']) {
     await open(page, path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }

@@ -10,7 +10,6 @@ import { TYPE_ZH } from '../../domain/ratings';
 import { buildOrders } from '../../data/buildOrders';
 import { BUILD_ALIASES, TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
-import { glossarySearchItems } from '../../domain/glossary';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 
 export { TECH_AKA } from '../../data/aliases';
@@ -196,6 +195,6 @@ export function useSearchIndex(): SearchItem[] {
         late: true,
       }),
     );
-    return [...items, ...searchEntries, ...MODE_TASKS, ...glossarySearchItems].map(withSearchPy);
+    return [...items, ...searchEntries, ...MODE_TASKS].map(withSearchPy);
   }, [core]);
 }

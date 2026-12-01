@@ -3,7 +3,6 @@ import { expect, test, type Page } from '@playwright/test';
 const entries = [
   ['内容与购买', 'content-guide', 'content-guide-page'],
   ['团队', 'team-fit', 'team-fit-page'],
-  ['战役入门', 'campaigns', 'campaigns-page'],
   ['圣物收益', 'relic-income', 'relic-income-page'],
 ] as const;
 const messages = new WeakMap<Page, string[]>();
@@ -22,14 +21,14 @@ test.afterEach(async ({ page }) => {
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark'])
-    test(`#249 首页五入口及旧规划入口 ${width} ${theme}`, async ({ page }, info) => {
+    test(`#249 首页社区入口及旧规划入口 ${width} ${theme}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await page.goto('./#/');
       // #272 起首页按用途分组：五个社区新工具与旧规划入口都以分组卡片出现，每个只出现一次。
       const home = page.locator('#home');
       for (const [, route] of entries) await expect(home.locator(`a.hcard[href="#/${route}"]`)).toHaveCount(1);
-      for (const path of ['/game-clock', '/hotkeys', '/trade-income', '/construction', '/garrison-healing'])
+      for (const path of ['/trade-income', '/construction', '/garrison-healing'])
         await expect(home.locator(`a.hcard[href="#${path}"]`)).toHaveCount(1);
       await page.screenshot({ path: info.outputPath(`community249-${theme}-${width}.png`), fullPage: true });
       for (const [, route, id] of entries) {
@@ -67,7 +66,7 @@ for (const [label, route, id] of entries) {
 
 const contexts = [
   ['/dlc', '查看当前内容与购买导航', 'content-guide-page'],
-  ['/builds', '先从教程与战役认识游戏', 'campaigns-page'],
+  ['/builds', '赛后整理事实与下局目标', 'match-review-page'],
   ['/matchup', '按敌军组合查看混兵情境', 'mixed-army-page'],
   ['/production', '在团战计划中约定主副兵种', 'team-plan-page'],
   ['/team-bonuses', '按明确来源预览圣物收益', 'relic-income-page'],

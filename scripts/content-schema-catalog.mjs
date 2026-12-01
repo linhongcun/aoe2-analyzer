@@ -11,12 +11,8 @@ export const SCHEMA_CATALOG = {
   'data/content/map-tactics-black-forest.json': 'content-map-tactics.json',
   ...Object.fromEntries(
     [
-      'campaigns',
       'castle-defense',
       'contentCatalog',
-      'game-guide',
-      'glossary',
-      'hotkeys',
       'match-review',
       'mixed-army-rules',
       'mixed-army',

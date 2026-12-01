@@ -5,16 +5,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildOrders } from '../../src/data/buildOrders';
 import { visibleSources } from '../../src/features/builds/sources';
-import guide from '../../data/content/game-guide.json';
 import type { Source } from '../../src/domain/buildOrder';
-import { publicBuildLicense, publicBuildPresentation, publicBuildSources, publicGameGuideSources } from '../../src/domain/sourcePresentation.mjs';
+import { publicBuildLicense, publicBuildPresentation, publicBuildSources } from '../../src/domain/sourcePresentation.mjs';
 import { checkSourcePresentation, validateSourcePresentation } from '../../scripts/check-source-presentation.mjs';
 import { createSchemaCompiler, SCHEMA_ID_BASE } from '../../scripts/content-schema.mjs';
 
-const rawGuide = () => structuredClone(guide);
 const rawBuild = (id = 'scouts-18') => structuredClone(buildOrders.find((build) => build.id === id)!);
 const buildFile = (id: string) => `data/game/build-orders/${id}.json`;
-const GUIDE_FILE = 'data/content/game-guide.json';
 
 describe('#442 公开开局来源与原始证据分离', () => {
   it.each(buildOrders)('$id 的公开来源不带内部 ref/path，保留链接、作者与日期', (order) => {
@@ -89,18 +86,6 @@ describe('#442 公开开局来源与原始证据分离', () => {
     expect(JSON.stringify(order)).toBe(before);
   });
 
-  it('入门只公开固定科技的DE版本，链接/日期/其它来源与原始证据保留', () => {
-    const before = JSON.stringify(guide);
-    const sources = publicGameGuideSources(guide.sources);
-    expect(sources['pinned-techs']!.version).toBe('DE185872');
-    expect(sources['pinned-techs']!.url).toBe(guide.sources['pinned-techs'].url);
-    expect(sources['pinned-techs']!.checkedAt).toBe(guide.sources['pinned-techs'].checkedAt);
-    for (const id of Object.keys(guide.sources).filter((key) => key !== 'pinned-techs')) {
-      expect(sources[id]).toEqual(guide.sources[id as keyof typeof guide.sources]);
-    }
-    expect(JSON.stringify(guide)).toBe(before);
-    expect(validateSourcePresentation(GUIDE_FILE, guide)).toEqual({ valid: true, problems: [] });
-  });
 
   it.each(['main 1234567 / DE185872', 'main abcdefa / DE185872', 'MAIN 1234567 / DE185872', 'main ABCDEFA / DE185872'])(
     '未知或错配的技术版本 %s 不能绕过公开格式',
@@ -119,14 +104,6 @@ describe('#442 公开开局来源与原始证据分离', () => {
       const build = rawBuild('hybrid-fish-18');
       build.license = value;
       expect(validateSourcePresentation(buildFile(build.id), build).valid).toBe(false);
-      for (const field of ['title', 'kind', 'version', 'locator', 'note'] as const) {
-        const content = rawGuide();
-        content.sources['official-start'][field] = value;
-        expect(validateSourcePresentation(GUIDE_FILE, content).valid, field).toBe(false);
-      }
-      const content = rawGuide();
-      content.sources['pinned-techs'].version = value;
-      expect(validateSourcePresentation(GUIDE_FILE, content).valid).toBe(false);
     },
   );
 
@@ -170,16 +147,11 @@ describe('#442 公开开局来源与原始证据分离', () => {
     const badLicense = rawBuild();
     badLicense.license += ' 依据 CSV 行号';
     expect(validateSourcePresentation(buildFile(badLicense.id), badLicense).valid).toBe(false);
-    const content = rawGuide();
-    content.sources['pinned-techs'].url += '#unrecognized-pin';
-    expect(validateSourcePresentation(GUIDE_FILE, content).valid).toBe(false);
   });
 
   it('独立checker发现新增文件并在真实CLI中阻断合法raw内的公开泄露', () => {
     const root = mkdtempSync(join(tmpdir(), 'source-presentation-442-'));
     mkdirSync(join(root, 'data/game/build-orders'), { recursive: true });
-    mkdirSync(join(root, 'data/content'), { recursive: true });
-    writeFileSync(join(root, GUIDE_FILE), JSON.stringify(guide));
     writeFileSync(join(root, buildFile('scouts-18')), JSON.stringify(rawBuild()));
     const run = () => spawnSync(process.execPath, [resolve('scripts/check-source-presentation.mjs'), '--root', root], { encoding: 'utf8' });
     try {
@@ -188,7 +160,7 @@ describe('#442 公开开局来源与原始证据分离', () => {
       bad.sources[0]!.title = 'main 1234567 / DE185872';
       writeFileSync(join(root, buildFile('new-source')), JSON.stringify(bad));
       const checked = checkSourcePresentation(root);
-      expect(checked.files).toHaveLength(3);
+      expect(checked.files).toHaveLength(2);
       expect(checked.problems.some((issue) => issue.file === buildFile('new-source') && issue.path === '/public/sources/0/title')).toBe(true);
       const failed = run();
       expect(failed.status).toBe(1);

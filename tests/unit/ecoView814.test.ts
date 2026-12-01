@@ -37,7 +37,6 @@ describe('#814 features 走 eco 类型化入口', () => {
       'src/domain/villagerGatherFacts.ts',
       'src/domain/fishingGatherFacts.ts',
       'src/domain/foodAmountFacts.ts',
-      'src/domain/housingFacts.ts',
     ]) {
       const source = readFileSync(file, 'utf8');
       expect(source, file).toContain("from '../data/eco'");
@@ -51,11 +50,6 @@ describe('#814 features 走 eco 类型化入口', () => {
     expect(source).not.toContain('data/raw/eco');
   });
 
-  it('elevation 在 domain 内使用类型化 data/eco', () => {
-    const source = readFileSync('src/domain/elevation.ts', 'utf8');
-    expect(source).toContain("from '../data/eco'");
-    expect(source).not.toContain('data/raw/eco');
-  });
 
   it('ECO 是带 meta 的类型化视图，版本与 pin 一致', () => {
     expect(ECO.meta?.patch).toContain(`DE Update ${pins.patch.build}`);

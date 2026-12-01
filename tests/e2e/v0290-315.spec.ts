@@ -9,8 +9,6 @@ guardPage();
 // ---------- #315 ----------
 test.describe('#315 404 页容错建议', () => {
   for (const [input, label] of [
-    ['/glossery', '术语与缩写'],
-    ['/glosary', '术语与缩写'],
     ['/buildorder', '开局流程'],
     ['/build-orders', '开局流程'],
     ['/tradeincome', '商路供给'],
@@ -22,9 +20,9 @@ test.describe('#315 404 页容错建议', () => {
       await expect(links.first()).toHaveText(label);
       expect(await links.count()).toBeLessThanOrEqual(3);
     });
-  test('守卫：#/hotkey 建议 快捷键速查，#/civ 建议 文明', async ({ page }) => {
-    await page.goto('./#/hotkey');
-    await expect(page.locator('.not-found-suggestions a').first()).toHaveText('快捷键速查');
+  test('守卫：#/construct 建议 多人施工，#/civ 建议 文明', async ({ page }) => {
+    await page.goto('./#/construct');
+    await expect(page.locator('.not-found-suggestions a').first()).toHaveText('多人施工');
     await page.goto('./#/civ');
     await expect(page.locator('.not-found-suggestions a').first()).toHaveText('文明');
   });

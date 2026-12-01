@@ -63,7 +63,7 @@ const structureMutations: Mutation[] = [
   { file: 'catalog-introductions', path: ['techs', '3'], value: 'release-1' },
   { file: 'mapCatalog', path: ['maps', 0, 'preview', 'sourceUrl'], value: 'file:///cache/map.webp' },
   { file: 'mapPreviews', path: ['arabia', 'width'], value: 0 },
-  { file: 'search-py', path: ['CA：骑射手', 'py'], value: '123' },
+  { file: 'search-py', path: ['市场买卖', 'py'], value: '123' },
   { file: 'siege', path: ['attackerTechs', '377', 'verified'], value: false },
   { file: 'siege', path: ['ageAutoBuildings', '117', 'age'], value: 5 },
   { file: 'siege', path: ['audit', 'ageAutoBuildings', 0, 'ignoredUpgradeCommands'], value: 'bad' },

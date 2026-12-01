@@ -55,17 +55,9 @@ test('#775 全站统一叫「团队加成」，旧叫法只保留为搜索别名
   await expect(page).toHaveURL(/#\/team-fit$/);
 });
 
-test('#775 一局与观赛浏览器标题去掉「卡」，导航短名不变', async ({ page }) => {
-  await page.goto('./#/game-guide');
-  await expect(page.getByRole('heading', { level: 1, name: '一局与观赛入门', exact: true })).toBeVisible();
-  await expect(page).toHaveTitle(`一局与观赛入门 | ${SITE}`);
-  await page.goto('./#/');
-  await page.getByRole('button', { name: '工具', exact: true }).click();
-  await expect(page.locator('#tools-menu').getByRole('link', { name: '一局与观赛', exact: true })).toBeVisible();
-});
 
 test('#775 / Issue 1636 全站统一页脚不再重复输出对比评分免责', async ({ page }) => {
-  for (const route of ['/hotkeys', '/match-review', '/team-plan', '/compare']) {
+  for (const route of ['/content-guide', '/match-review', '/team-plan', '/compare']) {
     await page.goto('./#' + route);
     await expect(page.locator('main')).not.toBeEmpty();
     const footer = page.locator('footer.editorial-footer');

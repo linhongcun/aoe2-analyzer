@@ -40,7 +40,6 @@ describe('移除赛事公告与职业选手（#891）', () => {
     expect(PAGES.find((page) => page.key === 'matchup')?.component).toBe('Matchup');
     expect(PAGES.find((page) => page.key === 'ladder')?.path).toBe('/ladder');
     expect(PAGES.find((page) => page.key === 'team-bonuses')?.path).toBe('/team-bonuses');
-    expect(PAGES.find((page) => page.key === 'game-guide')?.component).toBe('GameGuide');
   });
 
   it('搜索、文明页和专属数据链不再指向这两项', async () => {
@@ -69,7 +68,9 @@ describe('移除赛事公告与职业选手（#891）', () => {
       expect(existsSync(file), file).toBe(false);
     expect(schemaFileFor('data/content/events.json')).toBeNull();
     expect(schemaFileFor('data/content/players.json')).toBeNull();
-    expect(schemaFileFor('data/content/glossary.json')).toBe('content-glossary.json');
-    expect(schemaFileFor('data/content/game-guide.json')).toBe('content-game-guide.json');
+    expect(schemaFileFor('data/content/scouting.json')).toBe('content-scouting.json');
+    expect(schemaFileFor('data/content/team-plan.json')).toBe('content-team-plan.json');
+    expect(schemaFileFor('data/content/glossary.json')).toBeNull();
+    expect(schemaFileFor('data/content/game-guide.json')).toBeNull();
   });
 });

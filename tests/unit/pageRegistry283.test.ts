@@ -5,7 +5,7 @@ import { LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, hasEntryPlacement } from '
 import { HOME_GROUPS, WIKI, sectionOf } from '../../src/shared/nav/sections';
 
 const allow = new Set<string>(PLACEMENT_ALLOWLIST);
-const generated = (path: string) => /^\/(unit|tech|building|civ|tree|builds|glossary)\//.test(path);
+const generated = (path: string) => /^\/(unit|tech|building|civ|tree|builds)\//.test(path);
 
 describe('页面登记表 #283', () => {
   it('每条登记都有路由，路由表只从登记表生成', () => {

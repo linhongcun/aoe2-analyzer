@@ -6,7 +6,6 @@ guardPage();
 const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/construction', title: '多人施工', top: 'crumbs' },
   { path: '/market', title: '市场买卖预算', top: 'crumbs' },
-  { path: '/game-clock', title: '游戏与现实时间换算', top: 'crumbs' },
   { path: '/team-bonuses', title: '团队加成一屏汇总', top: 'crumbs' },
   { path: '/eco-payoff', title: '经济科技收益', top: 'crumbs' },
   { path: '/trade-income', title: '商路供给规划', top: 'crumbs' },
@@ -19,12 +18,8 @@ const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/team-plan', title: '团战分工计划', top: 'crumbs' },
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
-  { path: '/game-guide', title: '一局与观赛入门', top: 'crumbs' },
   { path: '/match-review', title: '手填复盘与下局目标', top: 'crumbs' },
-  { path: '/hotkeys', title: '游戏快捷键速查', top: 'crumbs' },
-  { path: '/campaigns', title: '战役入门目录', top: 'crumbs' },
   { path: '/content-guide', title: '内容与购买导航', top: 'crumbs' },
-  { path: '/glossary', title: '术语与缩写', top: 'crumbs' },
   { path: '/siege', title: '攻城拆建筑', top: 'crumbs' },
 ];
 
@@ -94,9 +89,6 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(page.getByRole('link', { name: '约定团战分工与支援', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '按明确来源预览圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
 
-  await open(page, '/glossary');
-  await expect(page.getByRole('link', { name: '用六张卡看懂一局与观赛', exact: true })).toHaveAttribute('href', '#/game-guide');
-  await expect(page.getByRole('link', { name: '查游戏操作与个人按键表', exact: true })).toHaveAttribute('href', '#/hotkeys');
 
   await open(page, '/content-guide');
   await expect(page.getByRole('link', { name: '查看文明历史首发列表', exact: true })).toHaveAttribute('href', '#/dlc');
@@ -114,12 +106,9 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(page.getByRole('link', { name: '返回对局助手', exact: true })).toHaveCount(0);
 
   const eyebrows: Record<string, string> = {
-    '/game-clock': EYEBROWS[0]!,
     '/team-fit': EYEBROWS[1]!,
     '/team-plan': EYEBROWS[2]!,
-    '/game-guide': EYEBROWS[3]!,
     '/content-guide': EYEBROWS[4]!,
-    '/glossary': EYEBROWS[5]!,
     '/match-review': EYEBROWS[6]!,
     '/matchup/scouting': EYEBROWS[7]!,
   };

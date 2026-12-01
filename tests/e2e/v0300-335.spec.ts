@@ -16,11 +16,7 @@ async function mainText(page: Page, route: string): Promise<string> {
 
 // [路由, 该来源所在行能定位的文字, 旧日期（不应再出现）, 北京时间日期]
 const PAGES: [string, string, string, string][] = [
-  ['/glossary/fu', 'Help with Tamerlane Campaign', '2021-04-18', '2021-04-19'],
-  ['/glossary/stronger-effect', 'What does this Armenian civ bonus do?', '2025-08-17', '2025-08-18'],
   ['/team-plan', '官方赛事说明', '2021-03-30', '2021-03-31'],
-  ['/campaigns', '玩家社区整理', '发布于 2021-01-27', '发布于 2021-01-28'],
-  ['/game-guide', '官方补丁', '发布 2026-09-22', '发布 2026-09-23'],
   ['/mixed-army', '官方补丁', '发布 2026-09-22', '发布 2026-09-23'],
 ];
 test.describe('#335 页面上的来源日期按北京时间', () => {
@@ -52,11 +48,6 @@ test.describe('#335 页面上的来源日期按北京时间', () => {
     const text = await mainText(page, '/content-guide');
     const count = (s: string) => text.split(s).length - 1;
     expect([count('发布日期：2023-05-11'), count('发布日期：2024-11-05'), count('商品发行日：2024-11-14')]).toEqual([1, 2, 1]);
-  });
-  test('对照 #/campaigns：指南「更新于 2024-05-12」、IGN「发布于 2000-08-25」不变', async ({ page }) => {
-    const text = await mainText(page, '/campaigns');
-    expect(text).toContain('更新于 2024-05-12');
-    expect(text).toContain('发布于 2000-08-25');
   });
   test('对照 #/team-plan：官方论坛讨论 2021-01-03 不变', async ({ page }) => {
     expect(await mainText(page, '/team-plan')).toContain('2021-01-03 · 官方论坛社区讨论');

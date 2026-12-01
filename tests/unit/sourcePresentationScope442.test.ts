@@ -9,24 +9,21 @@ const change = (path: string, before: string | null = '', after: string | null =
 const emptyBaseline = 'export const LEGACY_SOURCE_BASELINE = Object.freeze([]);';
 const existingBaseline = 'export const LEGACY_SOURCE_BASELINE = Object.freeze([{ file: "old-source" }]);';
 const buildPath = 'data/schemas/data-build-order.json';
-const guidePath = 'data/schemas/content-game-guide.json';
 
 describe('#442 bounded source-presentation CI plan', () => {
   it('a full fallback retains the changed source pages in the deployment smoke', () => {
-    expect(smokeFeatures(['all', 'builds', 'gameGuide'])).toEqual(['builds', 'gameGuide', 'simulator', 'units']);
+    expect(smokeFeatures(['all', 'builds'])).toEqual(['builds', 'simulator', 'units']);
   });
 
   it('exact public helpers and DTOs cover both real consumers and five JSON-boundary suites', () => {
     const plan = planChanges([change('src/domain/sourcePresentation.mjs')]);
-    expect(plan).toMatchObject({ scope: 'targeted', features: ['builds', 'gameGuide'], data: false, full: false });
+    expect(plan).toMatchObject({ scope: 'targeted', features: ['builds'], data: false, full: false });
     for (const name of ['contentSchema285', 'contentSources285', 'generatedSchemas285', 'jsonBoundary285', 'sourcePolicy285']) {
       expect(plan.unit).toContain(`tests/unit/${name}.test.ts`);
     }
     expect(plan.unit).toContain('tests/unit/buildOrders.test.ts');
     expect(plan.unit).toContain('tests/unit/v0300-335.test.ts');
-    expect(plan.unit).toContain('tests/unit/gameGuide256.test.ts');
     expect(plan.e2e).toContain('tests/e2e/practice216.spec.ts');
-    expect(plan.e2e).toContain('tests/e2e/gameGuide256.spec.ts');
     expect(plan.e2e).toContain('tests/e2e/sourcePresentation442.spec.ts');
   });
 
@@ -44,7 +41,7 @@ describe('#442 bounded source-presentation CI plan', () => {
     expect(planChanges([change('scripts/content-baseline.mjs', null, emptyBaseline)])).toMatchObject({ scope: 'full' });
   });
 
-  it.each([buildPath, guidePath])('%s permits citation-only edits but no step/card/unknown structural edits', (path) => {
+  it.each([buildPath])('%s permits citation-only edits but no step/card/unknown structural edits', (path) => {
     const before = readFileSync(path, 'utf8');
     const source = JSON.parse(before);
     source.properties.sources.description = 'Public citation structure';

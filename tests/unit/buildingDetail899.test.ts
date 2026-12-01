@@ -153,6 +153,27 @@ describe('建筑详情视图（#899）', () => {
   });
 });
 
+describe('建筑提供人口锚点（#1751 自 housing743 迁移）', () => {
+  it('房屋类建筑人口数据与 #pop 锚点保留，指南互链已移除', () => {
+    // Issue 1751：housing 指南卡随 game-guide 退役；提供人口数据仍在建筑详情页人口卡展示，#pop 锚点定位保留。
+    const locked = [
+      [70, 5],
+      [109, 5],
+      [1734, 5],
+      [2556, 5],
+      [82, 20],
+      [1251, 20],
+    ] as const;
+    for (const [id, pop] of locked) expect(building(id).pop, `building ${id}`).toBe(pop);
+    const source = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
+    expect(source).toContain("const POP_ANCHOR = 'pop'");
+    expect(source).toContain('id={POP_ANCHOR}');
+    expect(source).toContain('scrollIntoView');
+    expect(source).not.toContain('HousingGuideLink');
+    expect(source).not.toContain('game-guide');
+  });
+});
+
 describe('建筑基础护甲类别（#1718）', () => {
   const render = (armours: unknown) =>
     renderToStaticMarkup(createElement(BuildingArmourDetails, { armours, buildingId: 82, open: false, onOpenChange: () => {} }));

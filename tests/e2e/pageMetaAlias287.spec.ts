@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 const cases = [
-  { path: '/game-clock', title: /游戏与现实时间换算/, upper: '/GAME-CLOCK', encoded: '/%67ame-clock' },
+  { path: '/construction', title: /施工/, upper: '/CONSTRUCTION', encoded: '/%63onstruction' },
   { path: '/duel', title: /单位 PK/, upper: '/DUEL', encoded: '/%64uel' },
-  { path: '/hotkeys', title: /游戏快捷键速查/, upper: '/HOTKEYS', encoded: '/%68otkeys' },
+  { path: '/market', title: /市场买卖/, upper: '/MARKET', encoded: '/%6darket' },
 ] as const;
 
 for (const item of cases)

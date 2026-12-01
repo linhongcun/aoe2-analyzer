@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const entries = [
-  ['一局与观赛', 'game-guide', 'game-guide-page'],
   ['手填复盘', 'match-review', 'match-review-page'],
 ] as const;
 // 开局与对局组入口数从 pageRegistry 派生（与 pageBudget282 同样读 TS AST；口径同 sections.ts 的 HOME_GROUPS），新增工具不必改这里。
@@ -16,7 +15,8 @@ let PLANNING_COUNT = 0;
         ts.isPropertyAssignment(property) && ts.isStringLiteral(property.initializer) ? [[property.name.getText(registry), property.initializer.text]] : [],
       ),
     );
-    if (fields.key && fields.lane && fields.group === 'planning' && fields.status !== 'planned') PLANNING_COUNT++;
+    // 组键为 match（开局与对局）；历史曾误写 planning 导致本 spec 在基线亦无法加载（基线对照证据见修复报告）。
+    if (fields.key && fields.lane && fields.group === 'match' && fields.status !== 'planned') PLANNING_COUNT++;
   }
   ts.forEachChild(node, visit);
 })(registry);
@@ -43,7 +43,6 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/');
       const home = page.locator('#home');
       await expect(home.locator('.home-group')).toHaveCount(4);
-      await expect(home.getByRole('region', { name: '新手入门', exact: true }).getByRole('link')).toHaveCount(5);
       await expect(home.getByRole('region', { name: '开局与对局', exact: true }).getByRole('link')).toHaveCount(PLANNING_COUNT);
       await page.screenshot({ path: info.outputPath(`learning259-${theme}-${width}.png`), fullPage: true });
       for (const [label, route, id] of entries) {
@@ -78,7 +77,6 @@ for (const [label, route, id] of entries) {
 }
 
 for (const [route, id] of [
-  ['game-guide', 'game-guide-page'],
   ['scouting', 'scouting-page'],
 ] as const)
   test(`#259 静态入口保留损坏条件 ${route}`, async ({ page }) => {
@@ -86,27 +84,6 @@ for (const [route, id] of [
     await expect(page.getByTestId(id).getByRole('alert').first()).toBeVisible();
     expect(new URL(page.url()).hash).toContain('unrecognized=%ZZ');
   });
-
-test('#259 入门卡复制出的完整静态链接恢复所有条件', async ({ page }) => {
-  await page.goto('./#/game-guide');
-  await page.getByRole('button', { name: /观赛关注点/ }).click();
-  await page.getByRole('combobox', { name: '开局或模式', exact: true }).selectOption('nomad');
-  await page.getByRole('combobox', { name: '胜利设置', exact: true }).selectOption('other');
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: async (value: string) => localStorage.setItem('integration-guide-link', value) },
-    }),
-  );
-  await page.getByRole('button', { name: '复制当前卡片链接', exact: true }).click();
-  const copied = await page.evaluate(() => localStorage.getItem('integration-guide-link'));
-  expect(copied).toBeTruthy();
-  await page.goto(copied!);
-  await expect(page.getByTestId('game-guide-unsupported')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '开局或模式', exact: true })).toHaveValue('nomad');
-  await expect(page.getByRole('combobox', { name: '胜利设置', exact: true })).toHaveValue('other');
-  await expect(page.getByRole('button', { name: /观赛关注点/ })).toHaveAttribute('aria-pressed', 'true');
-});
 
 /** #269 起，观察的时间、范围与时效收进「补充…（可选）」折叠区，先展开再操作。 */
 async function openOptional(observation: Locator) {
@@ -152,9 +129,7 @@ test('#259 侦察卡复制出的完整静态链接恢复两组观察', async ({ 
 });
 
 const contexts = [
-  ['/builds', '先看懂一局的目标与角色', 'game-guide-page'],
   ['/builds', '赛后整理事实与下局目标', 'match-review-page'],
-  ['/glossary', '用六张卡看懂一局与观赛', 'game-guide-page'],
   ['/matchup', '先辨析侦察线索与缺失信息', 'scouting-page'],
   ['/matchup', '记录本局疑问与下次练习重点', 'match-review-page'],
 ] as const;

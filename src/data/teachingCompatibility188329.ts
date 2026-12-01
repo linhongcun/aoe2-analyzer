@@ -1,6 +1,6 @@
 import type { DataSources } from './sources';
 
-/** A one-patch review of two unchanged catalogues, never a migration of saved plans.
+/** A one-patch review of the unchanged team-plan catalogue, never a migration of saved plans.
  * Exact original bytes are SHA-256 checked in teachingCompatibility486.test.ts.
  * The small runtime fingerprint also refuses accidental content edits; it is not a security hash.
  */
@@ -65,11 +65,6 @@ export const TEACHING_COMPATIBILITY_188329 = {
     },
   ],
   content: {
-    'game-guide': {
-      path: 'data/content/game-guide.json',
-      sha256: '0fb5169eb64fcbf3ebd45a589936509892fca343426180d36f090fa7d94d6335',
-      fingerprint: '99826f42',
-    },
     'team-plan': {
       path: 'data/content/team-plan.json',
       sha256: '21f4384b9c5bca40fcb0892d26b418557eb6798ed5b249f5d3ba8c6a3e4cdec7',

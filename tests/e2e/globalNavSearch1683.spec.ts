@@ -28,19 +28,14 @@ const QUICK = [
   '/compare?theater=naval',
 ];
 const DETAIL = [
-  '/glossary',
   '/bonuses',
   '/dlc',
   '/builds',
   '/start',
   '/siege',
-  '/game-guide',
   '/match-review',
   '/content-guide',
-  '/campaigns',
   '/relic-income',
-  '/game-clock',
-  '/hotkeys',
   '/trade-income',
   '/construction',
   '/team-fit',
@@ -65,6 +60,12 @@ const REDIRECTS = [
   ['/trade', '/trade-income'],
   ['/garrison', '/garrison-healing'],
   ['/garrison-general', '/garrison-healing'],
+  ['/glossary', '/'],
+  ['/game-guide', '/'],
+  ['/campaigns', '/'],
+  ['/game-clock', '/'],
+  ['/hotkeys', '/'],
+  ['/glossary/rate-and-time', '/'],
 ] as const;
 
 async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dark' = 'light') {
@@ -81,9 +82,9 @@ async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dar
   return nav;
 }
 
-test('Issue 1683 AC01/AC03 43 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
-  expect(new Set(MATRIX).size).toBe(43);
-  expect(MATRIX).toHaveLength(43);
+test('Issue 1683 AC01/AC03 38 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
+  expect(new Set(MATRIX).size).toBe(38);
+  expect(MATRIX).toHaveLength(38);
   for (const route of [...MATRIX, '/', '/about-data', '/missing-1683']) {
     const nav = await openMobileDrawer(page, route);
     const all = nav.locator('[aria-current="page"]');
@@ -122,18 +123,19 @@ test('Issue 1683 AC01/AC03 43 路径移动抽屉 aria-current 唯一且归属正
   }
 });
 
-test('Issue 1683 十二条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
+test('Issue 1683 十八条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
   for (const [from, to] of REDIRECTS) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`./#${from}`);
-    await expect.poll(() => new URL(page.url()).hash.startsWith(`#${to}`)).toBe(true);
+    // 目标是首页时必须精确等于 `#/`：`#/` 前缀匹配对所有 hash 都为真，单独使用会把未跳转的假阳性吞掉（Issue 1751）。
+    await expect.poll(() => (to === '/' ? new URL(page.url()).hash === '#/' : new URL(page.url()).hash.startsWith(`#${to}`))).toBe(true);
     await page.getByRole('button', { name: '菜单', exact: true }).click();
     await expect(page.locator('nav.mainnav [aria-current="page"]'), `${from} -> ${to}`).toHaveCount(1);
     await page.keyboard.press('Escape');
   }
 });
 
-test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页五组 26 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面四组 20 项、宽屏四列窄桌面两列、首页四组 21 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -144,22 +146,22 @@ test('Issue 1683 AC02 桌面五组 25 项、宽屏五列窄桌面三列、首页
     await expect(page.locator('[data-testid="home-quick"]')).toBeVisible();
     await expect(page.locator('#home-quick-title')).toHaveText('常用工具');
     await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
-    await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门']);
-    await expect(page.locator('#home .home-group')).toHaveCount(5);
-    expect(await page.locator('#home .home-group a').count()).toBe(26);
-    await expect(page.locator('#home .home-group-desc')).toHaveCount(5);
+    await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
+    await expect(page.locator('#home .home-group')).toHaveCount(4);
+    expect(await page.locator('#home .home-group a').count()).toBe(21);
+    await expect(page.locator('#home .home-group-desc')).toHaveCount(4);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
     if ((await page.getByRole('button', { name: '工具', exact: true }).getAttribute('aria-expanded')) !== 'true') {
       await page.getByRole('button', { name: '工具', exact: true }).press('Enter');
     }
     const panel = page.locator('#tools-menu');
-    await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料', '新手入门']);
-    await expect(panel.locator('a[href]')).toHaveCount(25);
+    await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
+    await expect(panel.locator('a[href]')).toHaveCount(20);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
-    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
+    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
     await page.setViewportSize({ width: 1000, height: 800 });
-    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
+    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(axe.violations, theme).toEqual([]);

@@ -19,7 +19,6 @@ import {
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
-import { GameClockLink } from '../../shared/ui/GameClockLink';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
 import './relicIncome.css';
@@ -341,7 +340,6 @@ export default function RelicIncome() {
                         ))}
                       </ul>
                     )}
-                    <GameClockLink seconds={+c.minutes * 60} label="换算这段游戏时间" />
                     <details className="relic-details">
                       <summary>来源贡献与计算顺序</summary>
                       <p className="relic-note">

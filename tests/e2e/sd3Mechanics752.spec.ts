@@ -83,17 +83,6 @@ test('#752 @1280 合集旁能看到三张机制短卡并链到手册', async ({ 
   await expect(collection.locator('[data-sd3-id="sd3-holy-hollow"] .sd3-tip')).toHaveText('火药桶会连锁炸开林地，护主城时要盯住新通道。');
   await expect(collection.locator('.sd3-card')).toHaveCount(11);
   await expect(collection).not.toContainText('1,800');
-  await expect(collection.getByTestId('sd3-victory-link')).toHaveAttribute('href', /\/game-guide$/);
-
-  await page.goto('./#/game-guide');
-  const modes = page.getByTestId('victory-modes');
-  await expect(modes).toContainText('不能再建城镇中心');
-  await expect(modes).toContainText('最后一座城镇中心被毁就会立刻输掉');
-  await expect(modes).not.toContainText('火药桶');
-  await expect(modes).not.toContainText('薄冰');
-  await expect(modes.locator('table')).toHaveCount(0);
-  await noOverflow(page);
-
   await page.goto('./#/maps');
   await page.getByTestId('map-sd3').locator('summary').first().click();
   await page.addStyleTag({ content: 'header.topbar, .skip-link, a[href*="issues/new"] { visibility: hidden !important; }' });

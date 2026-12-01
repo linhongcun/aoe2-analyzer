@@ -58,7 +58,7 @@ for (const width of [360, 375, 390, 1280])
         expect(await buildOptions.allInnerTexts()).toEqual(expect.arrayContaining([expect.stringContaining(buildName)]));
 
         for (const [query, name] of [
-          ['时间', '时间换算'],
+          ['持续', '持续生产'],
           ['市场', '市场买卖'],
           ['开局', '开局流程'],
         ]) {

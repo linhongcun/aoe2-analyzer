@@ -1368,6 +1368,51 @@ table.ediff td.dn {
   color: inherit;
   font-weight: inherit;
 }
+/* Issue 1751：措辞说明里的 .num 继承正文颜色与字重，抵消 .civ-read .num 对证据弹层的穿透。 */
+.bonusbody .bonus-wording .num {
+  color: inherit;
+  font-weight: inherit;
+}
+
+/* Issue 1751 文明加成内联措辞说明（替代已下线的术语页链接） */
+.bonusbody .bonus-wording {
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+.civ-bonus-dialog .bonus-wording {
+  margin: var(--space-4) 0 0;
+}
+.bonusbody .bonus-wording h5 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.bonusbody .bonus-wording h5 .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--color-muted);
+}
+.bonusbody .bonus-wording ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--color-text-2);
+}
+.bonusbody .bonus-wording strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
 .bonusbody .bex .bex-val,
 .bonusbody .bex .bex-val.num {
   color: var(--color-text);
