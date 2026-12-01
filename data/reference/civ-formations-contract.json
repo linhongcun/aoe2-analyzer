@@ -11125,20 +11125,144 @@
       "civ": "Wei",
       "routes": [
         {
-          "id": "wei-hussar-xianbei",
+          "id": "wei-heavy-cavalry-heavy-scorpion",
           "status": "approved",
-          "playtest": "unreported",
+          "playtest": "pending",
           "composition": "combined",
           "age": 4,
           "required": [
             {
               "kind": "unit",
-              "id": 441,
+              "id": 1946,
               "age": 4
             },
             {
               "kind": "unit",
-              "id": 1952,
+              "id": 542,
+              "age": 4
+            }
+          ],
+          "choices": [],
+          "prerequisites": [
+            {
+              "kind": "tech",
+              "id": 1062,
+              "age": 4
+            }
+          ],
+          "supplements": [
+            {
+              "mode": "as-needed",
+              "entities": [
+                {
+                  "kind": "unit",
+                  "id": 1954,
+                  "age": 4
+                }
+              ]
+            }
+          ],
+          "adjustments": [],
+          "scenarios": [
+            {
+              "id": "cao-cao-support",
+              "supplementIndices": [
+                0
+              ]
+            }
+          ],
+          "source": {
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1683-L1689",
+            "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
+          },
+          "sourceLines": [
+            1683,
+            1684,
+            1685,
+            1686,
+            1687,
+            1688,
+            1689
+          ],
+          "displaySections": [
+            {
+              "id": "core",
+              "title": "常规主军",
+              "entities": [
+                {
+                  "kind": "unit",
+                  "id": 1946,
+                  "age": 4
+                },
+                {
+                  "kind": "unit",
+                  "id": 542,
+                  "age": 4
+                }
+              ]
+            },
+            {
+              "id": "prerequisites",
+              "title": "成军前置",
+              "text": "帝王时代完成重装黑光铠、明光铠与重型弩炮所需升级；研究费用与训练费用分开计算。",
+              "entities": [
+                {
+                  "kind": "tech",
+                  "id": 1062,
+                  "age": 4
+                }
+              ]
+            },
+            {
+              "id": "cao-cao",
+              "title": "何时补曹操",
+              "text": "仅在有可用城堡、主军已成形，且曹操训练费可在常规补员预算之外单独承担时才补；曹操不是成军前置，训练另计，模型未计入曹操光环。缺英雄训练资金时先保常规主军。",
+              "entities": [
+                {
+                  "kind": "unit",
+                  "id": 1954,
+                  "age": 4
+                }
+              ]
+            },
+            {
+              "id": "route-change",
+              "title": "何时换路",
+              "text": "黄金只够一条常规线时转有限金拉锯；相关升级完成后断金则转断金残局。"
+            },
+            {
+              "id": "model",
+              "title": "模型与研究账本",
+              "text": "指定组合去重研究费 6115；加入曹操的边际研究费为 +0，训练另计。冻结链接原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 · build 4f5ed90 仅为补充重放，不替代原记录。模型未计曹操光环与重弩穿透。",
+              "evidenceLinks": [
+                2,
+                3
+              ]
+            }
+          ],
+          "conditionLabel": "当前场景",
+          "evidenceLinks": [
+            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
+            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.39-67-68-75-81-82-435.&b=569.Franks.4.f.&m=r&bud=3000",
+            "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Wei%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2247%22%2C%2275%22%2C%221062%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221946%22%2C%22qty%22%3A%2211%22%7D%2C%7B%22uid%22%3A%221954%22%2C%22qty%22%3A%221%22%7D%2C%7B%22uid%22%3A%22542%22%2C%22qty%22%3A%2211%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2275%22%2C%2280%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2230%22%7D%5D%7D",
+            "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Wei&age=4&acunits=%5B%7B%22unit%22%3A1946%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A542%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1954%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A39%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%2C%22t%3A239%22%2C%22t%3A435%22%2C%22t%3A1033%22%2C%22t%3A1062%22%5D"
+          ]
+        },
+        {
+          "id": "wei-heavy-cavalry-elite-skirmisher",
+          "status": "approved",
+          "playtest": "pending",
+          "composition": "combined",
+          "age": 4,
+          "required": [
+            {
+              "kind": "unit",
+              "id": 1946,
+              "age": 4
+            },
+            {
+              "kind": "unit",
+              "id": 6,
               "age": 4
             }
           ],
@@ -11166,285 +11290,270 @@
               "entities": [
                 {
                   "kind": "unit",
-                  "id": 359,
+                  "id": 1951,
                   "age": 4
                 }
               ]
+            }
+          ],
+          "adjustments": [],
+          "scenarios": [
+            {
+              "id": "cao-cao-support",
+              "supplementIndices": [
+                0
+              ]
             },
             {
-              "mode": "conditional",
+              "id": "elite-tiger-frontline",
+              "supplementIndices": [
+                1
+              ]
+            }
+          ],
+          "source": {
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1691-L1697",
+            "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
+          },
+          "sourceLines": [
+            1691,
+            1692,
+            1693,
+            1694,
+            1695,
+            1696,
+            1697
+          ],
+          "displaySections": [
+            {
+              "id": "core",
+              "title": "常规主军",
               "entities": [
                 {
                   "kind": "unit",
                   "id": 1946,
                   "age": 4
-                }
-              ]
-            },
-            {
-              "mode": "mechanism-support",
-              "entities": [
-                {
-                  "kind": "tech",
-                  "id": 1061,
-                  "age": 3
-                }
-              ]
-            }
-          ],
-          "adjustments": [
-            {
-              "id": "wei-hussar-xianbei-infantry-archers",
-              "requires": []
-            },
-            {
-              "id": "wei-hussar-xianbei-halberdiers",
-              "requires": []
-            },
-            {
-              "id": "wei-hussar-xianbei-skirmishers",
-              "requires": []
-            },
-            {
-              "id": "wei-hussar-xianbei-cavalry",
-              "requires": [
+                },
                 {
                   "kind": "unit",
-                  "id": 359,
+                  "id": 6,
                   "age": 4
                 }
               ]
             },
             {
-              "id": "wei-hussar-xianbei-cao-cao",
-              "requires": [
+              "id": "prerequisites",
+              "title": "成军前置",
+              "text": "先完成黑光铠重装、明光铠与精锐掷矛手升级，再按可用黄金补前排；训练另计。",
+              "entities": [
+                {
+                  "kind": "tech",
+                  "id": 1062,
+                  "age": 4
+                }
+              ]
+            },
+            {
+              "id": "cao-cao",
+              "title": "何时补曹操",
+              "text": "仅在有可用城堡、主军已成形，且曹操训练费可在一条金线补员预算之外单独承担时才考虑；不计曹操光环收益。",
+              "entities": [
                 {
                   "kind": "unit",
                   "id": 1954,
                   "age": 4
                 }
               ]
-            }
-          ],
-          "conditionBranches": [
+            },
             {
-              "id": "wei-retain-black-light-cavalry",
-              "requires": [
+              "id": "ranged-pressure",
+              "title": "远程压力高时",
+              "text": "精锐虎豹骑仅在已有城堡生产能力、黄金与精锐升级都允许时替换前排；不满足这些条件则继续单金基础线，不是额外常驻骑兵线；模型不计击杀成长收益。",
+              "entities": [
                 {
                   "kind": "unit",
-                  "id": 1944,
-                  "age": 3
-                }
-              ],
-              "displayRequires": [
-                {
-                  "kind": "unit",
-                  "id": 1946,
+                  "id": 1951,
                   "age": 4
                 }
               ]
             },
             {
-              "id": "wei-siege-when-pushing-buildings",
-              "requires": [
-                {
-                  "kind": "unit",
-                  "id": 1942,
-                  "age": 4
-                }
-              ]
+              "id": "next-step",
+              "title": "下一步",
+              "text": "升级已完成且黄金耗尽时转断金残局；双金线可持续补员时再转帝王正面输出。"
             }
           ],
+          "conditionLabel": "当前场景"
+        },
+        {
+          "id": "wei-hussar-elite-skirmisher",
+          "status": "approved",
+          "playtest": "pending",
+          "composition": "combined",
+          "age": 4,
+          "required": [
+            {
+              "kind": "unit",
+              "id": 441,
+              "age": 4
+            },
+            {
+              "kind": "unit",
+              "id": 6,
+              "age": 4
+            }
+          ],
+          "choices": [],
+          "prerequisites": [
+            {
+              "kind": "tech",
+              "id": 1062,
+              "age": 4
+            }
+          ],
+          "supplements": [],
+          "adjustments": [],
+          "scenarios": [],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/6c3cdc6ded5200eac43e95efb28878066b96c3d9/role/game-strategy.md#L1511-L1553",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1699-L1704",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
-          "sourceLines": [1511, 1513, 1519, 1520, 1521, 1522, 1524, 1526, 1528, 1534, 1535, 1536, 1537, 1543, 1544, 1545, 1546, 1550, 1551, 1553],
+          "sourceLines": [
+            1699,
+            1700,
+            1701,
+            1702,
+            1703,
+            1704
+          ],
+          "displaySections": [
+            {
+              "id": "core",
+              "title": "常规主军",
+              "entities": [
+                {
+                  "kind": "unit",
+                  "id": 441,
+                  "age": 4
+                },
+                {
+                  "kind": "unit",
+                  "id": 6,
+                  "age": 4
+                }
+              ]
+            },
+            {
+              "id": "prerequisites",
+              "title": "成军前置",
+              "text": "翼骑兵与精锐掷矛手所需升级须在断金前支付；不能把前置升级写成免费。",
+              "entities": [
+                {
+                  "kind": "tech",
+                  "id": 1062,
+                  "age": 4
+                }
+              ]
+            },
+            {
+              "id": "replenishment",
+              "title": "持续补员",
+              "text": "断金后只有已升级兵种的训练线不再耗金，升级费用仍须提前投入。"
+            },
+            {
+              "id": "cao-cao",
+              "title": "曹操不是核心",
+              "text": "已有曹操可以随军，不建议断金后新训；也不假定他阵亡后可补回。"
+            },
+            {
+              "id": "next-step",
+              "title": "下一步",
+              "text": "先用已成型免金兵牵制、控图；黄金恢复后再按可补兵线转有限金或正面路线。"
+            }
+          ],
+          "conditionLabel": "当前场景",
           "evidenceLinks": [
             "https://linhongcun.github.io/aoe2-analyzer/#/unit/441/Wei/4/435,39,67,81,68,82,75/?civ=Wei&tab=sim",
-            "https://linhongcun.github.io/aoe2-analyzer/#/unit/441/Wei/4/1062,435,39,67,81,68,82,75/?civ=Wei&tab=sim",
-            "https://linhongcun.github.io/aoe2-analyzer/#/tech/1062?civ=Wei",
-            "https://linhongcun.github.io/aoe2-analyzer/#/unit/1954?civ=Wei",
-            "https://github.com/linhongcun/aoe2-analyzer/blob/c2b95c85ea60028f45ad04859511c1b6c309ad9c/data/game/units.json",
-            "https://github.com/linhongcun/aoe2-analyzer/blob/c4ab71cf6148e0908f2c483ebc4f0292965f57f5/data/game/civs.json",
-            "https://github.com/linhongcun/aoe2-analyzer/blob/c4ab71cf6148e0908f2c483ebc4f0292965f57f5/data/game/trees.json",
-            "https://linhongcun.github.io/aoe2-analyzer/#/unit/1946?civ=Wei",
-            "https://linhongcun.github.io/aoe2-analyzer/#/tech/1061?civ=Wei",
-            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
-            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.f.&b=567.Japanese.4.f.&m=r&bud=3000"
-          ],
-          "scenarios": [
+            "https://linhongcun.github.io/aoe2-analyzer/#/unit/441/Wei/4/1062,435,39,67,81,68,82,75/?civ=Wei&tab=sim"
+          ]
+        },
+        {
+          "id": "wei-hussar-xianbei",
+          "status": "approved",
+          "playtest": "unreported",
+          "composition": "combined",
+          "age": 3,
+          "required": [
             {
-              "id": "vs-melee-archer",
-              "group": "opponent",
-              "adjustmentIds": ["wei-hussar-xianbei-infantry-archers"]
+              "kind": "unit",
+              "id": 546,
+              "age": 3
             },
             {
-              "id": "vs-halberdiers",
-              "group": "opponent",
-              "adjustmentIds": ["wei-hussar-xianbei-halberdiers"]
-            },
-            {
-              "id": "vs-skirmishers",
-              "group": "opponent",
-              "adjustmentIds": ["wei-hussar-xianbei-skirmishers"]
-            },
-            {
-              "id": "vs-cavalry-camels",
-              "group": "opponent",
-              "actionHintGate": {
-                "kind": "supplement",
-                "index": 1
-              },
-              "omitSupplementConditions": [
-                {
-                  "supplementIndex": 1,
-                  "coveredBy": {
-                    "kind": "adjustment",
-                    "id": "wei-hussar-xianbei-cavalry"
-                  }
-                }
-              ],
-              "supplementIndices": [1],
-              "adjustmentIds": ["wei-hussar-xianbei-cavalry"]
-            },
-            {
-              "id": "heiguang-frontline",
-              "group": "condition",
-              "actionHintGate": {
-                "kind": "entity",
-                "entityKind": "unit",
-                "id": 1946,
-                "age": 4
-              },
-              "omitSupplementConditions": [
-                {
-                  "supplementIndex": 2,
-                  "coveredBy": {
-                    "kind": "conditionBranch",
-                    "id": "wei-retain-black-light-cavalry"
-                  }
-                }
-              ],
-              "links": [
-                {
-                  "index": 7,
-                  "whenAvailable": {
-                    "kind": "entity",
-                    "entityKind": "unit",
-                    "id": 1946,
-                    "age": 4
-                  }
-                },
-                {
-                  "index": 9,
-                  "whenAvailable": {
-                    "kind": "entity",
-                    "entityKind": "unit",
-                    "id": 1946,
-                    "age": 4
-                  }
-                },
-                {
-                  "index": 10,
-                  "whenAvailable": {
-                    "kind": "entity",
-                    "entityKind": "unit",
-                    "id": 1946,
-                    "age": 4
-                  }
-                }
-              ],
-              "supplementIndices": [2],
-              "conditionBranchIds": ["wei-retain-black-light-cavalry"]
-            },
-            {
-              "id": "cao-cao-aura",
-              "group": "condition",
-              "actionHintGate": {
-                "kind": "supplement",
-                "index": 0
-              },
-              "omitSupplementConditions": [
-                {
-                  "supplementIndex": 0,
-                  "coveredBy": {
-                    "kind": "adjustment",
-                    "id": "wei-hussar-xianbei-cao-cao"
-                  }
-                }
-              ],
-              "links": [
-                {
-                  "index": 3,
-                  "whenAvailable": {
-                    "kind": "supplement",
-                    "index": 0
-                  }
-                }
-              ],
-              "supplementIndices": [0],
-              "adjustmentIds": ["wei-hussar-xianbei-cao-cao"]
-            },
-            {
-              "id": "tuntian-eco",
-              "group": "condition",
-              "actionHintGate": {
-                "kind": "supplement",
-                "index": 3
-              },
-              "links": [
-                {
-                  "index": 8,
-                  "whenAvailable": {
-                    "kind": "supplement",
-                    "index": 3
-                  }
-                }
-              ],
-              "supplementIndices": [3]
-            },
-            {
-              "id": "push-buildings",
-              "group": "condition",
-              "actionHintGate": {
-                "kind": "conditionBranch",
-                "id": "wei-siege-when-pushing-buildings"
-              },
-              "conditionBranchIds": ["wei-siege-when-pushing-buildings"]
+              "kind": "unit",
+              "id": 1952,
+              "age": 3
             }
           ],
-          "evidenceLinkRequires": [
+          "choices": [],
+          "prerequisites": [],
+          "supplements": [],
+          "adjustments": [],
+          "scenarios": [],
+          "source": {
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1706-L1711",
+            "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
+          },
+          "sourceLines": [
+            1706,
+            1707,
+            1708,
+            1709,
+            1710,
+            1711
+          ],
+          "displaySections": [
             {
-              "index": 7,
-              "requires": [
+              "id": "castle",
+              "title": "城堡阶段",
+              "text": "轻型骑兵护卫已经成群的鲜卑掠骑兵；不要求先做翼骑兵、精锐护甲或曹操。",
+              "entities": [
                 {
                   "kind": "unit",
-                  "id": 1946,
-                  "age": 4
+                  "id": 546,
+                  "age": 3
+                },
+                {
+                  "kind": "unit",
+                  "id": 1952,
+                  "age": 3
                 }
               ]
             },
             {
-              "index": 9,
-              "requires": [
-                {
-                  "kind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              ]
+              "id": "early-imperial",
+              "title": "早帝王延续",
+              "text": "仅在已有兵群、相应升级和局势允许时延续，不将帝王满配倒套到城堡时代。"
             },
             {
-              "index": 10,
-              "requires": [
-                {
-                  "kind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
+              "id": "transition",
+              "title": "转轨信号",
+              "text": "敌方重骑与远程已成形、己方输出不足或金流改变时，主动转轨。升级负担与黄金无法支撑时优先保兵量；进入帝王后按黄金与升级状态转路：两条常规线都能持续补金时，转为帝王正面输出；黄金只够一条常规线时，转为帝王有限金拉锯；关键升级已完成且黄金断供时，转为帝王断金残局。"
+            },
+            {
+              "id": "historical-evidence",
+              "title": "实战反馈与模型分开看",
+              "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录，冻结原记录为 v0.124.0 / d0a4548 / DE 188329；v0.124.3 本轮未重放这两条旧路链接。",
+              "evidenceLinks": [
+                0
               ]
             }
+          ],
+          "conditionLabel": "当前场景",
+          "playtestLabel": "过渡窗口未实战验证",
+          "evidenceLinks": [
+            "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Wei%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%22201%22%2C%22219%22%2C%22436%22%2C%221062%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%221952%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2280%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D",
+            "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1952.Wei.4.f.&b=569.Franks.4.f.&m=r&bud=3000&ka=1"
           ]
         }
       ]

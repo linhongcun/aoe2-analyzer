@@ -31,6 +31,7 @@ export interface FormationReading {
   scenarioId: string | null;
   entity: string;
   open: string[];
+  scrollY?: number;
 }
 
 interface HistoryEntry {
@@ -50,6 +51,7 @@ function readMemory(entry: HistoryEntry | null, civ: string): FormationReading |
     value.idx === entry?.idx &&
     typeof value.route === 'string' &&
     typeof value.entity === 'string' &&
+    (value.scrollY === undefined || typeof value.scrollY === 'number') &&
     Array.isArray(value.open) &&
     value.open.every((id) => typeof id === 'string')
   ) {
@@ -121,6 +123,7 @@ export function useFormationNavigation({
         onRestoreTarget({ routeId: target.routeId, scenarioId: target.scenarioId });
         return;
       }
+      let restoreFrame = 0;
       const frame = requestAnimationFrame(() => {
         completed.current = key;
         lastHandledHash.current = `${key}:${hash}`;
@@ -135,12 +138,18 @@ export function useFormationNavigation({
         const routeTitle = target.routeId ? find(formationAnchor(target.routeId)) : null;
         const focusEl = entity ?? routeTitle ?? find('formations-title');
         focusEl?.focus({ preventScroll: true });
-        if (focusEl) scrollToFormation(focusEl, Boolean(entity));
+        restoreFrame = requestAnimationFrame(() => {
+          if (entity && typeof latestMem.scrollY === 'number') window.scrollTo(0, latestMem.scrollY);
+          else if (focusEl) scrollToFormation(focusEl, Boolean(entity));
+        });
         const usr = { ...latest?.usr };
         delete usr.formationReading;
         window.history.replaceState({ ...latest, usr }, '');
       });
-      return () => cancelAnimationFrame(frame);
+      return () => {
+        cancelAnimationFrame(frame);
+        if (restoreFrame) cancelAnimationFrame(restoreFrame);
+      };
     }
 
     if (!isFormationHash(hash)) return;
@@ -198,6 +207,7 @@ export function useFormationNavigation({
       token,
       key,
       idx: entry.idx,
+      scrollY: window.scrollY,
     };
     window.history.replaceState({ ...entry, usr: { ...entry.usr, formationReading: memory } }, '');
     navigate(to, { state: { formationReturn: token } });

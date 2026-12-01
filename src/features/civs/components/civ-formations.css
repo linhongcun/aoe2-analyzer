@@ -303,6 +303,14 @@
   margin-top: 16px;
 }
 
+.formation-display-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 16px;
+}
+
 .formation-composition,
 .formation-analysis {
   min-width: 0;
@@ -658,10 +666,15 @@
   .formation-route-tabs-grouped,
   .formation-route-tray-grid,
   .formation-columns,
+  .formation-display-sections,
   .formation-research-unit,
   .formation-adjustments > div,
   .formation-evidence > div {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formation-route-tabs.formation-route-tabs-wei {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .formation-age-progression {

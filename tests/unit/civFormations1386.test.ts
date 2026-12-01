@@ -28,12 +28,13 @@ const SUPERSEDED_BY_LATER = new Map<string, string>([
   ['Poles', '372fbdd43c4902b9d03ef1dc69dcf203cb2f8e6e'],
   ['Spanish', '798133a5f20ee5b2b7261895bca3c505495415a6'],
   ['Japanese', '798133a5f20ee5b2b7261895bca3c505495415a6'],
+  ['Wei', 'f8fbbc417ac46a41ca943858128e77cc67dc1147'],
 ]);
 const BATCH_1_SHA = 'bc3c0bc5e50f7e3e7f92ab159d8b8e965f0023b8';
 
 const TARGET_CIVS = ['Hindustanis', 'Persians', 'Turks', 'Malians', 'Sicilians', 'Goths', 'Poles', 'Spanish', 'Georgians', 'Japanese', 'Wei', 'Shu'] as const;
 
-const INHERITED_SOURCE_CIVS = new Set(['Spanish', 'Georgians', 'Wei', 'Shu', 'Persians']);
+const INHERITED_SOURCE_CIVS = new Set(['Spanish', 'Georgians', 'Shu', 'Persians']);
 
 const SPLIT_COUNTED_NOUN =
   /<span class="num nw">\d+\s*(?:个|名|只|座|条|辆)<\/span>(?:火枪手|村民|劲弩手|精锐萨金特卫兵|萨金特卫兵|弩手|免金弩手|精锐掷矛手|手推炮|轻型骑兵|翼骑兵|波兰翼骑兵|帝王骆驼兵|精锐古拉姆|攻城战象|重装骑射手|西帕希重装骑射手|重装骑士|死士重装骑士|重装骆驼兵|死士重装骆驼兵|锁子甲重装骑士|重装骑马弩兵|冠军剑士|精锐莫纳斯帕|重装黑光铠骑兵|精锐白毦兵|法兰克长戟兵|日本冠军剑士|不列颠劲弩手|法兰克游侠|条顿游侠|城镇中心)/;
@@ -123,8 +124,8 @@ const DUEL_CASES: readonly DuelCase[] = [
     null,
     null,
   ],
-  ['Wei', 'wei-hussar-xianbei', '预算 3000 · 23 名重装黑光铠骑兵 对法兰克游侠 22 名（剩 1/23）', false, 'a', 1, 23, null, null],
-  ['Wei', 'wei-hussar-xianbei', '预算 3000 · 23 名重装黑光铠骑兵 对 42 个日本冠军剑士（剩 2/23）', false, 'a', 1, 23, null, null],
+  ['Wei', 'wei-heavy-cavalry-heavy-scorpion', '23v22 胜法兰克游侠（剩 1/23）', false, 'a', 1, 23, null, null],
+  ['Wei', 'wei-heavy-cavalry-heavy-scorpion', '23v22 负法兰克游侠（敌剩 4/22）', false, 'b', 4, 22, null, null],
   ['Shu', 'shu-crossbow-arbalester', '预算 3000 · 40 名精锐白毦兵 对法兰克游侠 22 名（游侠剩 1/22，未计减速）', false, 'b', 1, 22, null, null],
   ['Shu', 'shu-crossbow-arbalester', '预算 3000 · 30 个重装骑射手 拉扯对 42 个日本冠军剑士（剩 21/30，后撤 29.2 格）', true, 'a', 21, 30, 29.2, false],
   ['Shu', 'shu-crossbow-arbalester', '预算 3000 · 30 个重装骑射手 对 42 个不列颠劲弩手（劲弩剩 21/42）', false, 'b', 21, 42, null, null],
@@ -222,7 +223,7 @@ describe('#1386 批 2 · 8 国缺项补齐与全篇残留收口回归', () => {
   it('12 国独立重签 DOC_SHA_1386、21 国零漂移、33 文明 59 路线契约与残留收口守卫全部通过', async () => {
     expect(formationProblems(civFormationContent, formationContract)).toEqual([]);
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(118);
 
     // 全库 JSON 与契约零 aoe2insights 外链残留
     expect(JSON.stringify(civFormationContent)).not.toContain('aoe2insights');
@@ -237,7 +238,11 @@ describe('#1386 批 2 · 8 国缺项补齐与全篇残留收口回归', () => {
           if (INHERITED_SOURCE_CIVS.has(civ.civ)) {
             expect(r.source, `${civ.civ}/${r.id}`).toBeUndefined();
           } else {
-            expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${expectedSha}/role/game-strategy.md#L`);
+            const routeExpectedSha =
+              civ.civ === 'Japanese' && r.id === 'japanese-halberdier-hca-trebuchet'
+                ? 'fb7a2803d8dff14d5454b14af709d150fb0854fa'
+                : expectedSha;
+            expect(r.source?.content, `${civ.civ}/${r.id}`).toContain(`/blob/${routeExpectedSha}/role/game-strategy.md#L`);
           }
           expect(r.playtest, `${civ.civ}/${r.id}`).not.toBe('reported');
         }
