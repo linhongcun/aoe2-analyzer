@@ -30,6 +30,12 @@ export function siegeCivNote(u: Unit, civ: string, availableTechs: readonly Tech
   if (SIEGE_MANGONEL_IDS.includes(u.id)) {
     return civ ? '投石车系主弹与副弹结算尚未对齐，文明加成暂不参与计算。' : '未选文明：投石车系主弹与副弹结算尚未对齐，暂不参与计算。';
   }
+  if (u.id === 1942) {
+    if (!civ) return '不计文明加成；未勾选科技时使用目录基础值。';
+    const zh = civByEn(civ)?.zh ?? civ;
+    if (!u.civs.includes(civ)) return `${zh}无法训练牵引抛石机。`;
+    return `只列${zh}可用、且能计入主弹伤害的科技。`;
+  }
   if (!civ) {
     return selectedTechs.length > 0
       ? '未选文明：不计入文明被动加成与独特科技；已计入下方勾选的通用攻方科技。'
@@ -48,8 +54,15 @@ export function siegeTechsEmptyNote(u: Unit, civ: string): string {
   return '当前文明对该单位没有已编码的攻方攻城科技。';
 }
 
+export function siegeArmorEmptyNote(u: Unit, b: Building): string | undefined {
+  if (u.id === 1942 && b.id === 117) return '石墙不支持石工术、建筑学，未提供守方科技选项。';
+  return undefined;
+}
+
 /** 目标建筑跨时代自动成长说明：由通用时代自动规则实时派生，零硬编码建筑名单或血量常量。 */
-export function siegeTargetAgeNote(b: Building): string {
+export function siegeTargetAgeNote(b: Building): string | null {
+  // 缺生命或生命被写成 null 时，时代/守方科技乘加会把 null 误算成 0；输入侧解释和结果一样必须停住，不显示 NaN/假 HP。
+  if (!Number.isFinite(b.hp) || b.hp <= 0 || !Number.isFinite(b.ma) || !Number.isFinite(b.pa)) return null;
   const state = buildingBase(b);
   const snaps: { age: SiegeTargetAge; hp: number; ma: number; pa: number }[] = [];
   for (const age of SIEGE_TARGET_AGES) {
@@ -84,6 +97,16 @@ export function siegeTargetAgeNote(b: Building): string {
     armorSuffix = stableBeforeImperial ? `（帝王近/远甲 +${dma}/+${dpa}）` : '（近/远甲随时代提升）';
   }
   return `${b.zh}基础生命随时代成长：${segments.join('，')}${armorSuffix}。`;
+}
+
+/** 1942 专用：只说明玩家当前实际勾选、且已确认作用于主弹目录值的科技。 */
+export function tractionSiegeTechHint(techs: readonly { id: number; zh: string }[], selected: readonly number[]): string | null {
+  const picked = techs.filter((t) => selected.includes(t.id));
+  if (!picked.length) return null;
+  const parts: string[] = [];
+  if (picked.some((t) => t.id === 47)) parts.push('化学：基础攻击 +1。');
+  if (picked.some((t) => t.id === 377)) parts.push('攻城技师：仅「所有建筑」加成 ×1.2，再分项扣甲。');
+  return parts.join(' ');
 }
 
 /** 攻方科技区底部条件辅助说明：动态提取可用前置链与跨时代提示，不命中时返回 null。 */

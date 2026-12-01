@@ -148,7 +148,7 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     expect(calculateSiege(batteringRam, castle, 4, 'Danes', [], [377, 1483], ctx)).toMatchObject({ verified: true, damage: 244, hits: 5, gameSeconds: 20 });
   });
 
-  it('验收 3：遍历全部 56 文明 × 10 攻城单位，精确覆盖 9 项科技且零误命中，手推炮/投石车与不限文明口径严格成立', () => {
+  it('验收 3：遍历全部 56 文明 × 11 攻城单位，精确覆盖 9 项科技且零误命中，手推炮/投石车与不限文明口径严格成立', () => {
     const ctx = catalog();
     const castle = core.buildingById[82]!;
     const observedTechIds = new Set<number>();
@@ -217,6 +217,7 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
       1744: [67, 68, 75, 377],
       1746: [67, 68, 75, 377],
       331: [47, 377],
+      1942: [47, 377],
       280: [],
       550: [],
       588: [],

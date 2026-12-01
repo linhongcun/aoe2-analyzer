@@ -7,7 +7,8 @@ interface SiegeTargetPanelProps {
   buildings: readonly Building[];
   selectedBuilding: Building;
   targetAge: SiegeTargetAge;
-  targetAgeNote: string;
+  targetAgeNote: string | null;
+  emptyArmorNote?: string;
   armorTechs: readonly { id: number; en: string }[];
   selectedArmor: readonly number[];
   techById: Record<number, Tech>;
@@ -27,6 +28,7 @@ export function SiegeTargetPanel({
   selectedArmor,
   techById,
   garrison,
+  emptyArmorNote,
   onBuildingChange,
   onTargetAgeChange,
   onArmorChange,
@@ -54,9 +56,11 @@ export function SiegeTargetPanel({
             </button>
           ))}
         </div>
-        <p className="siege-note siege-age-note" data-testid="siege-target-age-note">
-          {targetAgeNote}
-        </p>
+        {targetAgeNote && (
+          <p className="siege-note siege-age-note" data-testid="siege-target-age-note">
+            {targetAgeNote}
+          </p>
+        )}
       </fieldset>
       <fieldset className="siege-field siege-armor">
         <legend>守方建筑护甲科技</legend>
@@ -75,7 +79,7 @@ export function SiegeTargetPanel({
             );
           })}
         </div>
-        {!armorTechs.length && <p className="siege-note">当前建筑没有可核实的砌石、建筑学效果，未提供选项。</p>}
+        {!armorTechs.length && <p className="siege-note">{emptyArmorNote ?? '当前建筑没有可核实的砌石、建筑学效果，未提供选项。'}</p>}
       </fieldset>
       {selectedBuilding.gar > 0 && (
         <div className="siege-field">
