@@ -405,3 +405,68 @@ test('#1118 条件无效与真实空结果分别反馈，移除名称不清其�
   await expect(page.locator('#grid .card')).toHaveCount(civs.length);
   await expect(page).toHaveURL(/#\/civs$/);
 });
+
+test('Issue 1750 历史 view 书签 replace 清理，保留筛选且从首页单步后退无死循环', async ({ page }) => {
+  await page.goto('./#/');
+  await expect(page.locator('#home')).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '/civs?view=globe';
+  });
+  await expect(page).toHaveURL(/#\/civs$/);
+  await expect(page.locator('#grid .card')).toHaveCount(civs.length);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.locator('#home')).toBeVisible();
+
+  await page.evaluate(() => {
+    location.hash = '/civs?view=globe&q=Britons&foo=bar';
+  });
+  await expect(page).toHaveURL(/#\/civs\?foo=bar&q=Britons$|#\/civs\?q=Britons&foo=bar$/);
+  expect(new URL(page.url()).hash).not.toContain('view=');
+  await expect(page.locator('#q')).toHaveValue('Britons');
+  await expect(page.locator('#grid .card')).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.locator('#home')).toBeVisible();
+});
+
+test('Issue 1750 非 globe 与重复 view 一样只剥离，不进入恢复分支', async ({ page }) => {
+  await page.goto('./#/civs?view=list&ty=inf');
+  await expect(page).toHaveURL(/#\/civs\?ty=inf$/);
+  await expect(page.locator('#cnt')).not.toHaveText('条件无效');
+  await page.evaluate(() => {
+    location.hash = '/civs?view=globe&view=list&q=Britons';
+  });
+  await expect(page).toHaveURL(/#\/civs\?q=Britons$/);
+  await expect(page.locator('#q')).toHaveValue('Britons');
+});
+
+test('Issue 1750 桌面工具区右对齐 0px，窄屏两行布局且零横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/civs?q=Britons');
+  await expect(page.locator('#grid .card')).toHaveCount(1);
+  const desktop = await page.locator('.civ-toolbar-actions').evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const parent = el.parentElement!.getBoundingClientRect();
+    return { gap: parent.right - rect.right, width: rect.width, height: rect.height };
+  });
+  expect(Math.abs(desktop.gap)).toBeLessThanOrEqual(1);
+  expect(desktop.height).toBeGreaterThanOrEqual(44);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = await page.evaluate(() => {
+    const scope = document.querySelector('.civ-scope')!.getBoundingClientRect();
+    const actions = document.querySelector('.civ-toolbar-actions')!.getBoundingClientRect();
+    return {
+      scopeTop: scope.top,
+      actionsBottom: actions.bottom,
+      hit: [...document.querySelectorAll('.civ-toolbar-actions button, .civ-toolbar-actions a')].map((el) => {
+        const rect = el.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      }),
+    };
+  });
+  expect(mobile.scopeTop).toBeGreaterThanOrEqual(mobile.actionsBottom - 1);
+  expect(mobile.hit.every((item) => item.width >= 44 && item.height >= 44)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

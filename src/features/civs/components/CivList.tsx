@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civs, civByEn } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
@@ -18,8 +18,6 @@ import { Icon } from '../../../shared/ui/Icon';
 import { ListHead } from '../../../shared/ui/layout';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
-import { GlobeLoadingCard } from './GlobeLoadingCard';
-import { readCivsMenuGlobeFreshKey } from '../logic/menuEntry';
 import {
   captureCivBrowseReturnSnapshot,
   consumeStoredCivBrowseReturnSnapshot,
@@ -31,21 +29,16 @@ import {
   browseCivs,
   browseDetailPath,
   normalizeBrowseFilters,
-  readBrowseView,
   requirementKindLabel,
   requirementToken,
   suggestedRequirements,
   typeLabel,
   uniqueUnitLabel,
   writeBrowseQuery,
-  writeBrowseView,
   type BrowseFilters,
-  type CivBrowseView,
 } from '../logic/browse';
 import './civ-browse.css';
 import './civ-list-links.css';
-
-const CivGlobeView = lazy(() => import('../globe/CivGlobeView'));
 
 const TYPE_OPTIONS = Object.keys(TYPE_ZH) as CivType[];
 
@@ -62,20 +55,15 @@ export default function CivList() {
   const context = core && trees ? { units: core.units, techs: core.techs, trees } : null;
   const result = browseCivs(civs, filters, conditions, context);
   const [optionQuery, setOptionQuery] = useState('');
-  const [resetNonce, setResetNonce] = useState(0);
   const [panel, setPanel] = useState<'filter' | 'detail' | null>(null);
   const [detailEn, setDetailEn] = useState<string | null>(null);
   const [listReturnTargetEn, setListReturnTargetEn] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const listViewRef = useRef<HTMLButtonElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const filterCloseRef = useRef<HTMLButtonElement>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
-  const view = readBrowseView(params);
-  const freshEntryKey = readCivsMenuGlobeFreshKey(location.state, location.key, navigationType);
   const { key: sourceKey, idx: sourceIdx } = readReturnHistoryEntry();
   const restoreRequest = useMemo(() => {
-    if (freshEntryKey) return null;
     return resolveCivBrowseRestoreRequest({
       state: location.state,
       navigationType,
@@ -83,16 +71,23 @@ export default function CivList() {
       locationSearch: location.search,
       sourceKey,
       sourceIdx,
-      view,
       snapshots: readCivBrowseReturnSnapshots(),
     });
-  }, [freshEntryKey, location.key, location.search, location.state, navigationType, sourceKey, sourceIdx, view]);
+  }, [location.key, location.search, location.state, navigationType, sourceKey, sourceIdx]);
+
+  // Issue 1750：历史 view 参数只清理一次，不进入历史栈；其他查询原样保留。
+  useEffect(() => {
+    const current = new URLSearchParams(location.search);
+    if (!current.has('view')) return;
+    current.delete('view');
+    setParams(current, { replace: true, state: location.state });
+  }, [location.search, location.state, setParams]);
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selected = new Set(conditions.map((item) => item.token));
   const detail = detailEn ? civByEn(detailEn) : undefined;
-  const detailOpen = view === 'list' && panel === 'detail' && Boolean(detail);
+  const detailOpen = panel === 'detail' && Boolean(detail);
   const optionTrim = optionQuery.trim();
   const optionMatches = context && optionTrim ? searchRequirements(context, optionTrim, 'all') : [];
   const options = !context ? [] : optionTrim ? optionMatches.slice(0, 14) : suggestedRequirements(context);
@@ -100,12 +95,6 @@ export default function CivList() {
 
   const commit = (nextFilters: BrowseFilters, nextConditions: RequirementCondition[]) => {
     setParams(writeBrowseQuery(params, nextFilters, nextConditions), { replace: true });
-  };
-  const setView = (next: CivBrowseView) => {
-    if (next === view) return;
-    if (next === 'globe' && panel === 'detail') setPanel(null);
-    setParams(writeBrowseView(params, next), { replace: true });
-    if (next === 'list') requestAnimationFrame(() => listViewRef.current?.focus({ preventScroll: true }));
   };
   const changeFilters = (partial: Partial<BrowseFilters>) => commit({ ...filters, ...partial }, conditions);
   const removeCondition = (index: number) =>
@@ -120,32 +109,33 @@ export default function CivList() {
   };
   const reset = () => {
     setOptionQuery('');
-    setResetNonce((value) => value + 1);
     commit({ q: '', ty: '', dlc: '' }, []);
   };
   const openListDetail = (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      const entry = markReturnHistoryEntry();
-      const restoreState = makeCivBrowseRestoreState({ originId: entry.key, sourceView: 'list', targetCiv: en });
-      captureCivBrowseReturnSnapshot({
-        id: entry.key,
-        sourceKey: entry.key,
-        sourceIdx: entry.idx,
-        view: 'list',
-        search: location.search.replace(/^\?/u, ''),
-        civ: en,
-      });
-      navigate(browseDetailPath(en, filters, conditions), {
-        state: restoreState,
-      });
-    };
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const entry = markReturnHistoryEntry();
+    const restoreState = makeCivBrowseRestoreState({ originId: entry.key, sourceView: 'list', targetCiv: en });
+    const snapshotParams = new URLSearchParams(location.search);
+    snapshotParams.delete('view');
+    captureCivBrowseReturnSnapshot({
+      id: entry.key,
+      sourceKey: entry.key,
+      sourceIdx: entry.idx,
+      view: 'list',
+      search: snapshotParams.toString(),
+      civ: en,
+    });
+    navigate(browseDetailPath(en, filters, conditions), {
+      state: restoreState,
+    });
+  };
 
   const consumedListRestoreKeysRef = useRef(new Set<string>());
 
   // 列表回程只恢复目标卡焦点/定位边线，不打开速览抽屉。
   useEffect(() => {
-    if (!restoreRequest || view !== 'list' || result.loading || result.blocked) return;
+    if (!restoreRequest || result.loading || result.blocked) return;
     if (consumedListRestoreKeysRef.current.has(restoreRequest.key)) return;
     const targetCiv = restoreRequest.targetCiv;
     const finishConsume = () => {
@@ -166,7 +156,7 @@ export default function CivList() {
       card.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [restoreRequest, view, result.loading, result.blocked, result.civs]);
+  }, [restoreRequest, result.loading, result.blocked, result.civs]);
 
   const closePanel = useCallback(() => {
     const restore = detailOpen ? detailEn : null;
@@ -234,16 +224,6 @@ export default function CivList() {
           </span>
         </p>
         <span className="civ-scope">{active ? '条件已生效' : '全部文明，未设置条件'}</span>
-        <div className="civ-view-switch" role="group" aria-label="视图切换" data-testid="civ-view-switch">
-          <button ref={listViewRef} type="button" className="civ-view-btn" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-            <Icon name="layout-grid" />
-            列表
-          </button>
-          <button type="button" className="civ-view-btn" aria-pressed={view === 'globe'} onClick={() => setView('globe')}>
-            <Icon name="globe" />
-            地球
-          </button>
-        </div>
         <div className="civ-toolbar-actions">
           <button
             ref={toggleRef}
@@ -319,80 +299,59 @@ export default function CivList() {
           </span>
         ))}
       </div>
-      {view === 'list' && result.blocked && (
+      {result.blocked && (
         <div className="requirements-blocked" data-testid="requirements-blocked" role="alert">
           <strong>链接中的筛选条件无效</strong>
           <p>请移除上方无效项，或清空筛选后重新查询。</p>
         </div>
       )}
       <div className="civ-layout">
-        <section className="civ-results" aria-label={view === 'globe' ? '3D 历史地球视图' : '文明结果'}>
-          {view === 'globe' ? (
-            <Suspense fallback={<GlobeLoadingCard onSwitchToList={() => setView('list')} />}>
-              <CivGlobeView
-                loading={result.loading}
-                blocked={result.blocked}
-                matchedCivs={result.civs}
-                active={active}
-                filters={filters}
-                conditions={conditions}
-                filterPanelOpen={panel === 'filter'}
-                resetNonce={resetNonce}
-                freshEntryKey={freshEntryKey}
-                restoreRequest={restoreRequest}
-                onReset={reset}
-                onSwitchToList={() => setView('list')}
-              />
-            </Suspense>
+        <section className="civ-results" aria-label="文明结果">
+          {result.loading ? (
+            <p className="note" data-testid="requirements-loading" role="status">
+              正在核对科技树可用性，请稍候。
+            </p>
+          ) : result.blocked ? null : result.civs.length ? (
+            <div id="grid">
+              {result.civs.map((civ) => (
+                <button
+                  key={civ.en}
+                  type="button"
+                  className={`card${listReturnTargetEn === civ.en ? ' is-return-target' : ''}`}
+                  data-civ={civ.en}
+                  aria-pressed={detailOpen && detailEn === civ.en}
+                  onClick={() => {
+                    setDetailEn(civ.en);
+                    setPanel('detail');
+                  }}
+                >
+                  <span className="civ-card-head">
+                    <CivIcon c={civ} alt="" />
+                    <span className="civ-names">
+                      <span className="civ-zh">{civ.zh}</span>
+                      <small className="civ-en">{civ.en}</small>
+                    </span>
+                  </span>
+                  <span className="civ-type">{civ.desc}</span>
+                  <span className="civ-unique">
+                    <span className="civ-unique-label">独特单位</span>
+                    <span className="civ-uu" data-testid="civ-unique">
+                      {uniqueUnitLabel(civ.uu)}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
           ) : (
-            <>
-              {result.loading ? (
-                <p className="note" data-testid="requirements-loading" role="status">
-                  正在核对科技树可用性，请稍候。
-                </p>
-              ) : result.blocked ? null : result.civs.length ? (
-                <div id="grid">
-                  {result.civs.map((civ) => (
-                    <button
-                      key={civ.en}
-                      type="button"
-                      className={`card${listReturnTargetEn === civ.en ? ' is-return-target' : ''}`}
-                      data-civ={civ.en}
-                      aria-pressed={detailOpen && detailEn === civ.en}
-                      onClick={() => {
-                        setDetailEn(civ.en);
-                        setPanel('detail');
-                      }}
-                    >
-                      <span className="civ-card-head">
-                        <CivIcon c={civ} alt="" />
-                        <span className="civ-names">
-                          <span className="civ-zh">{civ.zh}</span>
-                          <small className="civ-en">{civ.en}</small>
-                        </span>
-                      </span>
-                      <span className="civ-type">{civ.desc}</span>
-                      <span className="civ-unique">
-                        <span className="civ-unique-label">独特单位</span>
-                        <span className="civ-uu" data-testid="civ-unique">
-                          {uniqueUnitLabel(civ.uu)}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="civ-empty" data-testid="civ-empty">
-                  <strong>没有符合当前条件的文明</strong>
-                  <p>试试其他名称，或清空筛选查看全部文明。</p>
-                  <button type="button" className="civ-empty-reset" onClick={reset}>
-                    清空筛选
-                  </button>
-                </div>
-              )}
-              <p className="civ-hint">点选文明可就地查看类型、独特单位与加成，或进入完整资料。</p>
-            </>
+            <div className="civ-empty" data-testid="civ-empty">
+              <strong>没有符合当前条件的文明</strong>
+              <p>试试其他名称，或清空筛选查看全部文明。</p>
+              <button type="button" className="civ-empty-reset" onClick={reset}>
+                清空筛选
+              </button>
+            </div>
           )}
+          <p className="civ-hint">点选文明可就地查看类型、独特单位与加成，或进入完整资料。</p>
         </section>
         <aside id="filter-panel" className="civ-panel" hidden={panel !== 'filter'} aria-label="筛选文明">
           <div className="civ-panel-head">

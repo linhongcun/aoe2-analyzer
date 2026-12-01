@@ -63,7 +63,7 @@ describe('#281 分层边界检查脚本', () => {
       }
       expect(rule(e(from, 'src/data/mapCatalog.ts'))).toBeNull();
       // 内容与背景已迁到 content/reference，仍不属于游戏数据入口。
-      expect(rule(e(from, 'data/content/civ-geography.json'))).toBeNull();
+      expect(rule(e(from, 'data/content/timelines/civs.json'))).toBeNull();
       expect(rule(e(from, 'data/reference/civs/backgrounds.json'))).toBeNull();
     }
     expect(rule(e('src/features/civs/Civ.tsx', 'src/features/civs/notes.json'))).toBeNull();

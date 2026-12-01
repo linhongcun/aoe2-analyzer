@@ -43,11 +43,10 @@ for (const width of [360, 375, 390, 1280])
       const entryHrefs = await page
         .locator('nav.mainnav a:not(.drawer-data-link):not(.drawer-repo-link)')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-      // #1704：只有主导航「文明」使用地球目的地；比较首页/导航覆盖面时按规范 /civs 归一化，另精确锁定这一例外。
-      expect(entryHrefs.filter((href) => href === '#/civs?view=globe')).toHaveLength(1);
-      expect(entryHrefs.filter((href) => href === '#/civs')).toHaveLength(0);
-      const normalizedEntryHrefs = entryHrefs.map((href) => (href === '#/civs?view=globe' ? '#/civs' : href));
-      expect([...new Set(normalizedEntryHrefs)].filter((href) => href !== '#/').sort()).toEqual(paths);
+      // Issue 1750：主导航「文明」与首页/搜索一样直达规范列表路径，无视图覆盖参数。
+      expect(entryHrefs.filter((href) => href === '#/civs?view=globe')).toHaveLength(0);
+      expect(entryHrefs.filter((href) => href === '#/civs')).toHaveLength(1);
+      expect([...new Set(entryHrefs)].filter((href) => href !== '#/').sort()).toEqual(paths);
       // 手机抽屉先展开全部组，才能检查每组链接文字不折行（桌面本来就全展开）。
       if (width < 900) for (const group of await panel.locator('details').all()) await group.locator('summary').click();
       expect(

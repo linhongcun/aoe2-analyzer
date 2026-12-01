@@ -2,7 +2,6 @@
 export const SCHEMA_CATALOG = {
   'data/content/civ-formations.json': 'content-civ-formations.json',
   'data/reference/civ-formations-contract.json': 'content-civ-formations-contract.json',
-  'data/content/civ-geography.json': 'content-civ-geography.json',
   'data/content/timelines/civs.json': 'content-entity-timelines.json',
   'data/content/timelines/units.json': 'content-entity-timelines.json',
   'data/content/timelines/buildings.json': 'content-entity-timelines.json',

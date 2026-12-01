@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const GROUPS = ['开局与对局', '战斗与属性', '生产与经济', '资料'];
-const TOPBAR_WIKI_HREFS = ['#/civs', '#/civs?view=globe', '#/units', '#/buildings', '#/techs', '#/maps'];
+const TOPBAR_WIKI_HREFS = ['#/civs', '#/units', '#/buildings', '#/techs', '#/maps'];
 const EXTENDED_REF_HREFS = ['#/bonuses', '#/dlc', '#/content-guide', '#/ladder'];
 
 const errorsByPage = new WeakMap<Page, string[]>();

@@ -4,16 +4,13 @@ import { DLCS } from '../../src/domain/dlc';
 import { parseRequirements } from '../../src/domain/civRequirements';
 import { civStatus } from '../../src/domain/simulator';
 import { filterCivs } from '../../src/features/civs/logic/filter';
-import { readCivsMenuGlobeFreshKey } from '../../src/features/civs/logic/menuEntry';
 import {
   browseCivs,
   browseDetailPath,
   readBrowseReturn,
-  readBrowseView,
   suggestedRequirements,
   uniqueUnitLabel,
   writeBrowseQuery,
-  writeBrowseView,
   type BrowseFilters,
 } from '../../src/features/civs/logic/browse';
 import { techs, trees, units } from './helpers';
@@ -64,9 +61,10 @@ describe('#857 文明列表筛选', () => {
     expect(uniqueUnitLabel(armenians?.uu ?? '')).toBe('复合弓箭手 (步弓手)，牧师战士 (步兵)');
   });
 
-  it('重置写入会清掉位置参数，并保留无关查询', () => {
-    const next = writeBrowseQuery(new URLSearchParams('q=法兰克&ty=cav&pos=pk&dlc=6&req=u:38&view=compact'), empty, []);
-    expect(next.toString()).toBe('view=compact');
+  it('重置写入会清掉位置与历史视图参数，并保留真正无关查询', () => {
+    const next = writeBrowseQuery(new URLSearchParams('q=法兰克&ty=cav&pos=pk&dlc=6&req=u:38&view=compact&foo=bar'), empty, []);
+    expect(next.toString()).toBe('foo=bar');
+    expect(writeBrowseQuery(new URLSearchParams('view=globe&q=法兰克'), empty, []).toString()).toBe('');
   });
 });
 
@@ -79,6 +77,7 @@ describe('文明详情的列表筛选来源', () => {
     expect(readBrowseReturn(params, ctx, false)).toEqual({
       kind: 'filtered',
       to: '/civs?q=%E9%98%BF%E5%85%B9%E7%89%B9%E5%85%8B&ty=inf&dlc=1&req=u%3A24%2Ct%3A437',
+      listQuery: 'q=%E9%98%BF%E5%85%B9%E7%89%B9%E5%85%8B&ty=inf&dlc=1&req=u%3A24%2Ct%3A437',
     });
     expect(browseDetailPath('Aztecs', empty, [])).toBe('/civ/Aztecs');
     expect(readBrowseReturn(new URLSearchParams({ returnTo: '/start?sgv=1' }), ctx, false)).toEqual({ kind: 'absent' });
@@ -86,9 +85,13 @@ describe('文明详情的列表筛选来源', () => {
 
   it('沿用重复 req 的交集语义，等待目录验证，并在目录加载失败时回退', () => {
     const params = new URLSearchParams({ civList: 'ty=inf&req=u:24&req=t:437' });
-    expect(readBrowseReturn(params, null, true)).toEqual({ kind: 'pending' });
+    expect(readBrowseReturn(params, null, true)).toEqual({ kind: 'pending', listQuery: 'ty=inf&req=u%3A24%2Ct%3A437' });
     expect(readBrowseReturn(params, null, false)).toEqual({ kind: 'invalid' });
-    expect(readBrowseReturn(params, ctx, false)).toEqual({ kind: 'filtered', to: '/civs?ty=inf&req=u%3A24%2Ct%3A437' });
+    expect(readBrowseReturn(params, ctx, false)).toEqual({
+      kind: 'filtered',
+      to: '/civs?ty=inf&req=u%3A24%2Ct%3A437',
+      listQuery: 'ty=inf&req=u%3A24%2Ct%3A437',
+    });
   });
 
   it('整组拒绝损坏、越界或冲突的来源', () => {
@@ -112,63 +115,28 @@ describe('文明详情的列表筛选来源', () => {
     expect(readBrowseReturn(new URLSearchParams('civList=ty%3Dinf&civList=ty%3Dcav'), ctx, false)).toEqual({ kind: 'invalid' });
   });
 
-  it('地球视图参数读写仅放行精确单值 view=globe，其余静默回退列表', () => {
-    expect(readBrowseView(new URLSearchParams(''))).toBe('list');
-    expect(readBrowseView(new URLSearchParams('view=globe'))).toBe('globe');
-    for (const query of ['view=list', 'view=invalid', 'view=Globe', 'view=%E4%B8%8D', 'view=', 'view=globe&view=list', 'view=globe&view=globe']) {
-      expect(readBrowseView(new URLSearchParams(query)), query).toBe('list');
-    }
+  it('历史地球标记只识别精确单值 view=globe，并降级为纯列表回程', () => {
+    expect(readBrowseReturn(new URLSearchParams({ civList: 'view=globe' }), ctx, false)).toEqual({ kind: 'absent' });
+    const filtered = new URLSearchParams({ civList: 'view=globe&q=Britons' });
+    expect(readBrowseReturn(filtered, ctx, false)).toEqual({ kind: 'filtered', to: '/civs?q=Britons', listQuery: 'q=Britons' });
 
-    expect(writeBrowseView(new URLSearchParams('ty=cav'), 'globe').toString()).toBe('ty=cav&view=globe');
-    expect(writeBrowseView(new URLSearchParams('ty=cav&view=globe&view=list'), 'globe').toString()).toBe('ty=cav&view=globe');
-    expect(writeBrowseView(new URLSearchParams('ty=cav&view=globe&req=u%3A38'), 'list').toString()).toBe('ty=cav&req=u%3A38');
-    expect(writeBrowseView(new URLSearchParams('q=x&ty=cav&dlc=1&req=u%3A38&view=globe'), 'list').toString()).toBe('q=x&ty=cav&dlc=1&req=u%3A38');
-    expect(writeBrowseQuery(new URLSearchParams('view=globe&q=法兰克'), empty, []).toString()).toBe('view=globe');
-  });
-
-  it('详情返回白名单支持地球视图及地球筛选结果，并整组拒绝非法或空白查询', () => {
-    const pureGlobePath = browseDetailPath('Chinese', empty, [], 'globe');
-    expect(pureGlobePath).toBe('/civ/Chinese?civList=view%3Dglobe');
-    expect(readBrowseReturn(new URLSearchParams(pureGlobePath.split('?')[1]), ctx, false)).toEqual({
-      kind: 'globe',
-      to: '/civs?view=globe',
-    });
-
-    const filteredGlobePath = browseDetailPath('Mapuche', { q: ' 马普切 ', ty: 'cav', dlc: '' }, parseRequirements(['u:36']), 'globe');
-    const filteredParams = new URLSearchParams(filteredGlobePath.split('?')[1]);
-    expect(readBrowseReturn(filteredParams, null, true)).toEqual({ kind: 'pending' });
-    expect(readBrowseReturn(filteredParams, ctx, false)).toEqual({
-      kind: 'globe-filtered',
-      to: '/civs?view=globe&q=%E9%A9%AC%E6%99%AE%E5%88%87&ty=cav&req=u%3A36',
-    });
+    const withReq = new URLSearchParams({ civList: 'view=globe&ty=inf&req=u:24' });
+    expect(readBrowseReturn(withReq, null, true)).toEqual({ kind: 'pending', listQuery: 'ty=inf&req=u%3A24' });
+    expect(readBrowseReturn(withReq, ctx, false)).toEqual({ kind: 'filtered', to: '/civs?ty=inf&req=u%3A24', listQuery: 'ty=inf&req=u%3A24' });
 
     for (const bad of [
       'view=foo',
       'view=list',
+      'view=Globe',
+      'view=',
       'view=globe&view=globe',
+      'view=globe&view=list',
       'view=globe&q=%20%20',
       'view=globe&q=%20&ty=cav',
       'view=globe&req=u:999999999',
       'view=globe&unknown=1',
     ]) {
       expect(readBrowseReturn(new URLSearchParams({ civList: bad }), ctx, false), bad).toEqual({ kind: 'invalid' });
-    }
-  });
-});
-
-describe('#1704 文明菜单一次性地球入口状态', () => {
-  it('仅 PUSH 与同 URL REPLACE 的菜单 state 产生 fresh key，POP 与无 state 不触发', () => {
-    for (const type of ['PUSH', 'REPLACE']) {
-      expect(readCivsMenuGlobeFreshKey({ civsMenuGlobeEntry: true }, `key-${type}`, type)).toBe(`key-${type}`);
-    }
-    for (const [state, type] of [
-      [{ civsMenuGlobeEntry: true }, 'POP'],
-      [{ civsMenuGlobeEntry: false }, 'PUSH'],
-      [{}, 'REPLACE'],
-      [null, 'REPLACE'],
-      ['civsMenuGlobeEntry', 'PUSH'],
-    ] as const) {
-      expect(readCivsMenuGlobeFreshKey(state, 'stable-key', type)).toBeUndefined();
     }
   });
 });
