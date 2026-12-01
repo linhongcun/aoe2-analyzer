@@ -545,27 +545,6 @@ a {
 h2 .dlcb {
   font-size: 13px;
 }
-.dlct {
-  width: 100%;
-  border-collapse: collapse;
-}
-.dlct td {
-  border: 1px solid var(--c-tag);
-  padding: 8px;
-}
-.dlct .dn {
-  width: 170px;
-  background: var(--c-panel);
-  color: var(--c-gold-hi);
-}
-.dlct .dn small {
-  color: var(--c-muted);
-}
-.dlct .dc {
-  width: 30px;
-  text-align: center;
-  color: var(--c-muted);
-}
 .dlcb {
   display: inline-flex;
   align-items: center;
@@ -584,11 +563,11 @@ h2 .dlcb {
 }
 .dlcb.big {
   padding: 2px 8px 2px 2px;
-  border: 1px solid var(--c-bronze);
+  border: 0;
   border-radius: 16px;
   background: var(--color-tag);
   font-size: 13px;
-  color: var(--c-gold-hi);
+  color: var(--color-text-2);
 }
 .dlcb.big .dlci {
   width: 30px;
@@ -602,19 +581,6 @@ h2 .dlcb {
 }
 #grid .card .mini {
   padding-left: 0;
-}
-.dlct .dn {
-  width: 210px;
-}
-.dnw {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.dlcL {
-  width: 52px;
-  height: 52px;
-  filter: drop-shadow(0 2px 3px var(--color-shadow));
 }
 .dbar {
   display: flex;

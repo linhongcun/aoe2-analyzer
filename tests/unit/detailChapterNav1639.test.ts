@@ -138,11 +138,13 @@ describe('UnitDetail 页头清理与 DlcBadgeL（issue 1639）', () => {
     await Promise.all([loadCore(), loadTrees()]);
   });
 
-  it('SSR 输出不含内部 id 后缀并渲染带描边大号 DlcBadgeL', () => {
+  it('SSR 输出不含内部 id 后缀并渲染静态大号 DlcBadgeL', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/unit/38' }, createElement(UnitDetail)));
     expect(html).toContain('data-t="unit-identity"');
     expect(html).toContain('<p class="ud-en">Knight</p>');
     expect(html).not.toContain('· id');
     expect(html).toContain('class="dlcb big"');
+    expect(html).not.toContain('href="/dlc"');
+    expect(html).not.toMatch(/<a[^>]*class="dlcb big"/);
   });
 });

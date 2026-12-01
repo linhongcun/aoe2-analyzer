@@ -26,10 +26,7 @@ test('#937 目录比较开局，时间动态，不展开步骤', async ({ page }
   await expect(page.getByRole('link', { name: '查看时间线', exact: true })).toHaveCount(orders.length);
   await expect(page.getByRole('link', { name: '专注跟练', exact: true })).toHaveCount(orders.length);
   await expect(page.getByRole('heading', { name: '相关参考', exact: true })).toBeVisible();
-  for (const [label, href] of [
-    ['赛后整理事实与下局目标', '#/match-review'],
-    ['查看本体包含和可选内容', '#/content-guide'],
-  ] as const) {
+  for (const [label, href] of [['赛后整理事实与下局目标', '#/match-review']] as const) {
     await expect(page.getByRole('link', { name: label, exact: true })).toHaveAttribute('href', href);
   }
   await expect(page.getByRole('link', { name: '先看懂一局的目标与角色', exact: true })).toHaveCount(0);

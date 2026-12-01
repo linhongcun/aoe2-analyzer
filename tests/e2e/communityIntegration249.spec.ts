@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const entries = [
-  ['内容与购买', 'content-guide', 'content-guide-page'],
   ['团队', 'team-fit', 'team-fit-page'],
   ['圣物收益', 'relic-income', 'relic-income-page'],
 ] as const;
@@ -65,7 +64,6 @@ for (const [label, route, id] of entries) {
 }
 
 const contexts = [
-  ['/dlc', '查看当前内容与购买导航', 'content-guide-page'],
   ['/builds', '赛后整理事实与下局目标', 'match-review-page'],
   ['/matchup', '按敌军组合查看混兵情境', 'mixed-army-page'],
   ['/production', '在团战计划中约定主副兵种', 'team-plan-page'],
@@ -79,15 +77,6 @@ for (const [route, label, id] of contexts)
     await expect(page.getByTestId(id)).toBeVisible();
   });
 
-test('#249 历史首发目录仍显示原映射且购买导航独立', async ({ page }) => {
-  await page.goto('./#/dlc');
-  await expect(page.locator('#dlcs .dlct tr')).toHaveCount(14);
-  await expect(page.locator('#dlcs')).toContainText('不代表购买要求');
-  await page.getByRole('link', { name: '查看当前内容与购买导航', exact: true }).click();
-  await expect(page.getByTestId('content-guide-page')).toBeVisible();
-  await page.goBack();
-  await expect(page.locator('#dlcs .dlct tr')).toHaveCount(14);
-});
 
 for (const route of ['/team-plan', '/team-plan/'])
   test(`#249 团战元信息不将长片段移入HTTP查询 ${route}`, async ({ page }) => {

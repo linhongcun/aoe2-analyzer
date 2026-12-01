@@ -109,16 +109,31 @@ test('#272 工具菜单键盘可达，Esc 和移出焦点收起', async ({ page 
   await expect(panel).toBeHidden();
 });
 
-test('#272 历史首发与当前购买在页头互相说明并链接', async ({ page }) => {
+test('#272 / #1752 退役的 /dlc 与 /content-guide 声明式重定向且丢弃查询、后退不回环', async ({ page }) => {
+  await page.goto('./#/civs');
+  await expect(page.locator('#grid .card').first()).toBeVisible();
+  await page.goto('./#/dlc?x=1');
+  await expect(page).toHaveURL(/#\/civs$/);
+  await expect(page.locator('#grid .card').first()).toBeVisible();
+
+  await page.goto('./#/content-guide?pack=base');
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.locator('#home [data-testid="home-catalog"]')).toBeVisible();
+
+  await page.goto('./#/content-guide?v=1&q=&mode=all&kind=all&pack=base');
+  await expect(page).toHaveURL(/#\/$/);
+
+  // replace 不新增历史栈：从重定向落地页单步后退回到重定向前一页，不在退役地址间回环。
+  await page.goto('./#/civs');
+  await expect(page.locator('#grid .card').first()).toBeVisible();
   await page.goto('./#/dlc');
-  const dlcLink = page.locator('#dlcs > p').first();
-  await expect(dlcLink).toContainText('想看当前本体包含哪些内容、哪些需要另购');
-  await dlcLink.getByRole('link', { name: '查看当前内容与购买导航', exact: true }).click();
-  await expect(page).toHaveURL(/#\/content-guide(?:\?|$)/);
-  const contentHead = page.locator('header.tool-head');
-  await expect(contentHead).toContainText('内容与购买导航');
-  await expect(contentHead).toContainText('分清当前本体已包含与另购项目');
-  const related = page.getByRole('navigation', { name: '相关工具', exact: true });
-  await related.getByRole('link', { name: '查看文明历史首发列表', exact: true }).click();
-  await expect(page).toHaveURL(/#\/dlc$/);
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.goto('./#/about-data');
+  await expect(page.locator('main')).not.toBeEmpty();
+  await page.goto('./#/content-guide');
+  await expect(page).toHaveURL(/#\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/about-data/);
 });

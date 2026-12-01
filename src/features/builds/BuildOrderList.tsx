@@ -18,10 +18,7 @@ export const sortCivs = (civs: string[], off: string[] = []) => [...civs.filter(
 
 const AGE = ['', '黑暗', '封建', '城堡', '帝王'];
 
-const RELATED = [
-  ['赛后整理事实与下局目标', '/match-review'],
-  ['查看本体包含和可选内容', '/content-guide'],
-] as const;
+const RELATED = [['赛后整理事实与下局目标', '/match-review']] as const;
 
 /** #/builds：开局目录。到达时间按通用默认参数现算，不读开局 JSON 里手写的预计时间。 */
 function useListMeta(): Record<string, ListMeta> | null {
@@ -174,17 +171,19 @@ export default function BuildOrderList() {
           );
         })}
       </ul>
-      <section className="bo-related" aria-labelledby="builds-related">
-        <h2 id="builds-related">相关参考</h2>
-        <ul>
-          {RELATED.map(([label, href]) => (
-            <li key={href}>
-              <Link to={href}>{label}</Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <p>
+      {RELATED.length > 0 && (
+        <section className="bo-related" aria-labelledby="builds-related">
+          <h2 id="builds-related">相关参考</h2>
+          <ul>
+            {RELATED.map(([label, href]) => (
+              <li key={href}>
+                <Link to={href}>{label}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className={RELATED.length ? undefined : 'bo-feedback-empty'}>
         <FeedbackLink kind="data" />
       </p>
     </section>

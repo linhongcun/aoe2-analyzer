@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { SCOUTING_OBSERVATIONS, SCOUTING_SCENARIOS, SCOUTING_STAGES, SCOUTING_STATES } from '../../src/domain/scouting';
 import { MIXED_ARMY_ENEMIES, MIXED_ARMY_SCENARIOS } from '../../src/domain/mixedArmy';
 import { PLAN_AGES, PLAN_EXAMPLES, PLAN_OPENNESSES, POSITION_NAMES, SUPPLY_NAMES, TASK_KINDS } from '../../src/domain/teamPlan';
-import { CONTENT_ACQUISITIONS, CONTENT_EVIDENCE_STATUSES, CONTENT_KINDS, CONTENT_MODES } from '../../src/domain/contentCatalog';
 import { MAP_TACTIC_AGES, MAP_TACTIC_CATEGORIES, MAP_TACTIC_SOURCE_KINDS, MAP_TACTIC_TIERS } from '../../src/domain/mapTactics';
 import mixedContent from '../../data/content/mixed-army.json';
 
@@ -49,16 +48,6 @@ describe('content schema 与 domain 允许值一致（issue 838）', () => {
     expect(sorted(values(s, '$defs.example.properties.example.enum'))).toEqual(sorted(PLAN_EXAMPLES));
   });
 
-  it('contentCatalog：模式/种类去掉 all 后相等，获取方式与证据状态相等', () => {
-    const s = schema('content-contentCatalog');
-    const modes = Object.keys(CONTENT_MODES).filter((key) => key !== 'all');
-    const kinds = Object.keys(CONTENT_KINDS).filter((key) => key !== 'all');
-    expect(sorted(values(s, '$defs.block.properties.mode.enum'))).toEqual(sorted(modes));
-    expect(sorted(values(s, '$defs.block.properties.kind.enum'))).toEqual(sorted(kinds));
-    expect(sorted(values(s, '$defs.product.properties.acquisition.properties.kind.enum'))).toEqual(sorted(Object.keys(CONTENT_ACQUISITIONS)));
-    expect(sorted(values(s, '$defs.source.properties.status.enum'))).toEqual(sorted(CONTENT_EVIDENCE_STATUSES));
-    expect(sorted(values(s, '$defs.product.properties.prerequisites.properties.status.enum'))).toEqual(sorted(CONTENT_EVIDENCE_STATUSES));
-  });
 
 
   it('mapTactics：层级、时代、分类与来源口径枚举完全一致', () => {

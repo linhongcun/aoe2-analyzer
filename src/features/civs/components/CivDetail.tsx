@@ -329,10 +329,8 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         <div className="civ-identity-main">
           {c.dlc != null && (
             <p className="civ-dlc">
-              <Link to="/dlc">
-                <DlcImg i={c.dlc} />
-                <span>{DLCS[c.dlc]!.zh}</span>
-              </Link>
+              <DlcImg i={c.dlc} />
+              <span>{DLCS[c.dlc]!.zh}</span>
             </p>
           )}
           <h1 tabIndex={-1}>

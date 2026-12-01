@@ -348,7 +348,11 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
   await openAt(page, '/unit/38', '#unit h1');
   await setTheme(page, 'light', '#unit h1');
   await expect(page.locator('#unit .ud-en')).toHaveText('Knight');
-  await expect(page.locator('.ud-tags a.dlcb.big')).toContainText('国王时代 · 1999');
+  const staticBadge = page.locator('.ud-tags .dlcb.big');
+  await expect(staticBadge).toContainText('国王时代 · 1999');
+  // #1752：首发标牌静态化，不再是锚点、不参与悬停与触控热区。
+  expect(await staticBadge.evaluate((el) => el.tagName)).toBe('SPAN');
+  await expect(page.locator('.ud-tags a.dlcb.big')).toHaveCount(0);
 
   // 验证桌面三页页头芯片统一 32px、宿主 position: relative、::after 44px 且悬停反馈有效
   for (const [hash, ready, tagsSel] of [
@@ -358,8 +362,8 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
   ] as const) {
     await openAt(page, hash, ready);
     const chipAudit = await page.locator(tagsSel).evaluate((container) => {
-      const chips = Array.from(container.querySelectorAll<HTMLElement>('.ud-tag, .bd-tag, .td-tag, .tag[data-tech-release], a.dlcb.big'));
-      const anchors = Array.from(container.querySelectorAll<HTMLElement>('a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big'));
+      const chips = Array.from(container.querySelectorAll<HTMLElement>('.ud-tag, .bd-tag, .td-tag, .tag[data-tech-release], .dlcb.big'));
+      const anchors = Array.from(container.querySelectorAll<HTMLElement>('a.ud-tag, a.bd-tag, a.td-tag'));
       return {
         heights: chips.map((el) => Math.round(el.getBoundingClientRect().height)),
         anchors: anchors.map((el) => {
@@ -383,10 +387,15 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
 
   // 验证桌面 ::after 热区不劫持页头卡片空白区域点击，且悬停芯片触发反馈色
   await openAt(page, '/unit/38', '#unit h1');
-  const dlcChip = page.locator('.ud-tags a.dlcb.big');
-  const bgBefore = await dlcChip.evaluate((el) => getComputedStyle(el).backgroundColor);
-  await dlcChip.hover();
-  const bgHover = await dlcChip.evaluate((el) => getComputedStyle(el).backgroundColor);
+  // 静态首发标牌悬停无反馈；真实可点建筑芯片保持悬停反馈色。
+  const badgeEl = page.locator('.ud-tags .dlcb.big');
+  const badgeBg = await badgeEl.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await badgeEl.hover();
+  expect(await badgeEl.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(badgeBg);
+  const anchorChip = page.locator('.ud-tags a.ud-tag').first();
+  const bgBefore = await anchorChip.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await anchorChip.hover();
+  const bgHover = await anchorChip.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bgHover).not.toBe(bgBefore);
   const idCardBox = (await page.locator('.ud-id').boundingBox())!;
   await page.mouse.click(idCardBox.x + idCardBox.width - 12, idCardBox.y + idCardBox.height - 10);
@@ -399,7 +408,7 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
   expect(settlementBox.width).toBeGreaterThanOrEqual(44);
   expect(settlementBox.height).toBeGreaterThanOrEqual(44);
 
-  // 手机 390px 三页全部页头可点芯片 >= 44px（含 a.td-tag 与 a.dlcb.big）
+  // 手机 390px 三页全部页头可点芯片 >= 44px（含 a.td-tag；静态 .dlcb.big 不再是可点芯片、不受 44px 约束）
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [hash, ready, tagsSel] of [
     ['/unit/38', '#unit h1', '.ud-tags'],
@@ -408,7 +417,7 @@ test('单位去内部编号、三页页头芯片齐平、桌面热区零劫持�
   ] as const) {
     await openAt(page, hash, ready);
     const sizes = await page.locator(tagsSel).evaluate((container) =>
-      Array.from(container.querySelectorAll<HTMLElement>('a.ud-tag, a.bd-tag, a.td-tag, a.dlcb.big')).map((el) => {
+      Array.from(container.querySelectorAll<HTMLElement>('a.ud-tag, a.bd-tag, a.td-tag')).map((el) => {
         const rect = el.getBoundingClientRect();
         return { w: rect.width, h: rect.height };
       }),

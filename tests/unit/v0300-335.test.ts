@@ -207,8 +207,8 @@ const NORM_STAMPS = new Map<string, (typeof STAMPS)[keyof typeof STAMPS]>(
 );
 
 describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日期', () => {
-  it('防空转：扫到的带来源链接的发布/更新日期不少于 24 处（#1751 退役 4 份新手内容、#1759 内容文件清理后合并真实集合为 24 处）', () => {
-    expect(ENTRIES.length).toBeGreaterThanOrEqual(24);
+  it('防空转：扫到的带来源链接的发布/更新日期不少于 15 处（#1751 退役 4 份新手内容、#1759 内容文件清理、#1752 退役 contentCatalog 后真实集合为 15 处）', () => {
+    expect(ENTRIES.length).toBeGreaterThanOrEqual(15);
   });
   it('清单完整：每个带来源链接的发布/更新日期都在本表登记了来源时间戳（新加条目先登记再提交）', () => {
     expect(ENTRIES.filter((e) => !NORM_STAMPS.has(keyOf(e))).map((e) => `${e.file}${e.path} ${e.date} ${e.url}`)).toEqual([]);
@@ -216,12 +216,6 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
 
   // #335 表格里要改的条目（f856c9e 上应为红）
   const MUST_CHANGE: [string, string, string][] = [
-    ['data/content/contentCatalog.json', '.products[1].sources[2].publishedAt', '2024-11-15'],
-    ['data/content/contentCatalog.json', '.products[2].sources[2].publishedAt', '2024-11-15'],
-    ['data/content/contentCatalog.json', '.products[3].sources[2].publishedAt', '2024-11-15'],
-    ['data/content/contentCatalog.json', '.products[4].sources[2].publishedAt', '2023-12-21'],
-    ['data/content/contentCatalog.json', '.products[7].sources[3].publishedAt', '2025-10-11'],
-    ['data/content/contentCatalog.json', '.products[8].sources[3].publishedAt', '2025-10-11'],
     ['data/content/mixed-army.json', '.sources[5].publishedAt', '2026-09-23'],
     ['data/content/team-plan.json', '.sources[0].published', '2021-03-31'],
   ];
@@ -244,9 +238,6 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
   const KEEP: [string, string, string][] = [
     ['data/content/castle-defense.json', '.sources[2].date', '2024-09-30'],
     ['data/content/castle-defense.json', '.sources[3].date', '2020-05-26'],
-    ['data/content/contentCatalog.json', '.products[4].sources[3].publishedAt', '2023-05-11'],
-    ['data/content/contentCatalog.json', '.products[7].sources[2].publishedAt', '2024-11-05'],
-    ['data/content/contentCatalog.json', '.products[8].sources[2].publishedAt', '2024-11-05'],
     ['data/content/mixed-army.json', '.sources[0].publishedAt', '2022-04-18'],
     ['data/content/mixed-army.json', '.sources[1].publishedAt', '2024-07-06'],
     ['data/content/mixed-army.json', '.sources[2].publishedAt', '2023-02-22'],
@@ -257,7 +248,7 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
     ['data/content/team-plan.json', '.sources[1].published', '2020-06-11'],
     ['data/content/team-plan.json', '.sources[2].published', '2021-01-03'],
   ];
-  it('对照：已经是北京时间的 14 处日期不变', () => {
+  it('对照：已经是北京时间的 11 处日期不变', () => {
     expect(KEEP.map(([f, p]) => ENTRIES.find((x) => x.file === f && x.path === p)?.date)).toEqual(KEEP.map(([, , d]) => d));
   });
 
@@ -291,10 +282,6 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
 
 // 不在范围的日期不动：产品 releaseDate、build-order 的 accessed / review.date（f856c9e 原值）
 describe('#335 对照：不在范围的日期不变', () => {
-  const cat = JSON.parse(readFileSync('data/content/contentCatalog.json', 'utf8')) as { products: { id: string; releaseDate?: string }[] };
-  it('contentCatalog 各产品 releaseDate 与 f856c9e 相同', () => {
-    expect(Object.fromEntries(cat.products.map((p) => [p.id, p.releaseDate ?? null]))).toMatchSnapshot();
-  });
   it('开局库 review.date / accessed 与 f856c9e 相同', () => {
     const dir = 'data/game/build-orders';
     const got: Record<string, unknown> = {};
@@ -313,29 +300,18 @@ describe('#335 对照：不在范围的日期不变', () => {
   });
 });
 
-// 「数值和其他文字都不动」：改到的 4 个文件里，除 MUST_CHANGE 的日期外，全部叶子值（数字与文字）与 f856c9e 相同。
+// 「数值和其他文字都不动」：改到的文件里，除 MUST_CHANGE 的日期外，全部叶子值（数字与文字）与 f856c9e 相同。
 // mixed-army.json 同版还会被 #271 改单位名和 Steam 链接，所以该文件只守数字和带数字的文字（如补丁 before/after、日期），不守纯文字；#271 合入后若 URL 里数字变化，按 #271 的验收重录本快照。
 const MASKED = new Set(MUST_CHANGE_KEYS());
 function MUST_CHANGE_KEYS(): string[] {
   return [
-    'data/content/contentCatalog.json.products[1].sources[2].publishedAt',
-    'data/content/contentCatalog.json.products[2].sources[2].publishedAt',
-    'data/content/contentCatalog.json.products[3].sources[2].publishedAt',
-    'data/content/contentCatalog.json.products[4].sources[2].publishedAt',
-    'data/content/contentCatalog.json.products[7].sources[3].publishedAt',
-    'data/content/contentCatalog.json.products[8].sources[3].publishedAt',
     'data/content/mixed-army.json.sources[5].publishedAt',
     'data/content/team-plan.json.sources[0].published',
   ];
 }
-// #270 给内容指南的战役/剧本补了中文名（zh），叶子快照因此多出这些名字；日期仍按上面的表锁定。
-// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。#1751 移除 game-guide/campaigns/glossary 掩码、#1759 移除 patches 档案掩码后，日期掩码为这 8 处。
-describe('#335 对照：改到的文件里除这 8 处日期外，数值和文字都不变', () => {
-  for (const f of [
-    'data/content/contentCatalog.json',
-    'data/content/mixed-army.json',
-    'data/content/team-plan.json',
-  ])
+// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。#1751 移除 game-guide/campaigns/glossary 掩码、#1759 移除 patches 档案掩码、#1752 退役 contentCatalog 后，日期掩码为这 2 处。
+describe('#335 对照：改到的文件里除这 2 处日期外，数值和文字都不变', () => {
+  for (const f of ['data/content/mixed-army.json', 'data/content/team-plan.json'])
     it(`${f}：除 #335 日期外的叶子值与 f856c9e 相同`, () => {
       const onlyDigits = f.endsWith('mixed-army.json');
       const leaves: string[] = [];
@@ -347,7 +323,7 @@ describe('#335 对照：改到的文件里除这 8 处日期外，数值和文�
         leaves.push(`${p}=${JSON.stringify(o)}`);
       };
       walk(JSON.parse(readFileSync(f, 'utf8')), '');
-      expect(MASKED.size).toBe(8);
+      expect(MASKED.size).toBe(2);
       expect(leaves).toMatchSnapshot();
     });
 });

@@ -38,7 +38,7 @@ test('#994 首页卡片图标与数量不重叠', async ({ page }) => {
   }
 });
 
-for (const path of ['/', '/about-data', '/content-guide']) {
+for (const path of ['/', '/about-data', '/bonuses']) {
   test(`#994 移动导航summary键盘循环 ${path}`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 900 });
     await page.goto('./#' + path);
@@ -53,7 +53,7 @@ for (const path of ['/', '/about-data', '/content-guide']) {
     const drawerDataLink = page.locator('nav.mainnav .drawer-data-link');
     const drawerRepoLink = page.locator('nav.mainnav .drawer-repo-link');
     for (let index = 0; index < 4; index++) await tabTo(page, summaries.nth(index));
-    // /content-guide 所在「资料」为末组，默认展开；其余路径末组默认收起（Issue 1282）。
+    // /bonuses 所在「资料」为末组，默认展开；其余路径末组默认收起（Issue 1282）。
     if (await lastGroup.evaluate((el) => (el as HTMLDetailsElement).open)) await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await expect(drawerDataLink).toBeFocused();

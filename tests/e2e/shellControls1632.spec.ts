@@ -97,7 +97,7 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
     await expect(page.locator('footer.editorial-footer a[data-t="feedback"]'), route).toBeVisible();
   }
 
-  await openAt(page, '/content-guide', desktop, 'light');
+  await openAt(page, '/bonuses', desktop, 'light');
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('main .crumbs-row > a.fbbtn[href]')).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
