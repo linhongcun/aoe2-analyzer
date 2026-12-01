@@ -13,6 +13,37 @@ export interface TechListFilters {
   release: string;
 }
 
+const TECH_RELEASE_ORDER = [
+  'dlc:0',
+  'dlc:1',
+  'dlc:2',
+  'dlc:3',
+  'dlc:4',
+  'dlc:5',
+  'update:42848',
+  'dlc:6',
+  'dlc:7',
+  'dlc:8',
+  'update:81058',
+  'dlc:9',
+  'dlc:10',
+  'update:99311',
+  'update:141935',
+  'dlc:11',
+  'dlc:12',
+  'dlc:13',
+] as const;
+
+const TECH_RELEASE_RANK = new Map<string, number>(TECH_RELEASE_ORDER.map((release, rank) => [release, rank]));
+const UNKNOWN_UPDATE_RANK = TECH_RELEASE_ORDER.length;
+const UNLABELED_RANK = UNKNOWN_UPDATE_RANK + 1;
+
+function techReleaseRank(tech: Pick<Tech, 'dlc' | 'introducedUpdate'>): number {
+  if (tech.introducedUpdate) return TECH_RELEASE_RANK.get(`update:${tech.introducedUpdate}`) ?? UNKNOWN_UPDATE_RANK;
+  if (tech.dlc === null) return UNLABELED_RANK;
+  return TECH_RELEASE_RANK.get(`dlc:${tech.dlc}`) ?? UNLABELED_RANK;
+}
+
 /**
  * 目录搜索：norm 后的中文名、英文名、效果 `desc` 包含查询，或 pyMatch，或已收录 TECH_AKA。
  * 不查 descEn，不查文明名，不打分，不改顺序。
@@ -35,9 +66,13 @@ export function techMatches(t: Tech, filters: TechListFilters): boolean {
   );
 }
 
-/** 保留 techs.json 源顺序。 */
+/** 默认按首次引入版本排序，同版本保留 techs.json 源顺序。 */
 export function filterTechList(list: readonly Tech[], filters: TechListFilters): Tech[] {
-  return list.filter((t) => techMatches(t, filters));
+  return list
+    .map((tech, index) => ({ tech, index }))
+    .filter(({ tech }) => techMatches(tech, filters))
+    .sort((a, b) => techReleaseRank(a.tech) - techReleaseRank(b.tech) || a.index - b.index)
+    .map(({ tech }) => tech);
 }
 
 export function techBuildingOptions(list: readonly Pick<Tech, 'bz'>[]): string[] {
