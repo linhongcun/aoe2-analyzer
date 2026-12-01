@@ -300,7 +300,7 @@
         "correctedText": "188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金",
         "fromVersion": "185872",
         "toVersion": "188329",
-        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+        "evidence": "DE Update 188329 官方平衡说明（https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/）；data/patch-notes/188329.json；docs/patch-notes/188329.md"
       },
       {
         "entityType": "units",
@@ -312,7 +312,7 @@
         "correctedText": "188329版本补丁后，精锐骑象射手的生命值从280下调到270",
         "fromVersion": "185872",
         "toVersion": "188329",
-        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+        "evidence": "DE Update 188329 官方平衡说明（https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/）；data/patch-notes/188329.json；docs/patch-notes/188329.md"
       },
       {
         "entityType": "units",
@@ -324,7 +324,7 @@
         "correctedText": "188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2",
         "fromVersion": "185872",
         "toVersion": "188329",
-        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+        "evidence": "DE Update 188329 官方平衡说明（https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/）；data/patch-notes/188329.json；docs/patch-notes/188329.md"
       },
       {
         "entityType": "units",
@@ -336,7 +336,7 @@
         "correctedText": "188329版本补丁后，骑象射手的成本从60食物80黄金调整为70食物80黄金",
         "fromVersion": "185872",
         "toVersion": "188329",
-        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+        "evidence": "DE Update 188329 官方平衡说明（https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/）；data/patch-notes/188329.json；docs/patch-notes/188329.md"
       },
       {
         "entityType": "units",
@@ -348,7 +348,7 @@
         "correctedText": "188329版本补丁后，骑象射手的生命值从230下调到220",
         "fromVersion": "185872",
         "toVersion": "188329",
-        "evidence": "DE Update 188329 官方平衡说明；data/game/patches/188329.json entries 188329-1..4、188329-6/7；docs/patch-notes/188329.md"
+        "evidence": "DE Update 188329 官方平衡说明（https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/）；data/patch-notes/188329.json；docs/patch-notes/188329.md"
       }
     ]
   },

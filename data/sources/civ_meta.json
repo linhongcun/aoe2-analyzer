@@ -1,0 +1,386 @@
+{
+  "Armenians": {
+    "ty": [
+      "inf",
+      "naval"
+    ],
+    "op": "民兵/长矛压制 -> 城堡复合弓 + 冠军步兵"
+  },
+  "Aztecs": {
+    "ty": [
+      "inf",
+      "monk"
+    ],
+    "op": "民兵+鹰侦察兵骚扰 -> 城堡鹰战士/弓手 -> 帝王美洲豹/武士"
+  },
+  "Bengalis": {
+    "ty": [
+      "cav",
+      "naval"
+    ],
+    "op": "侦察骑兵 -> 城堡战车 + 战象"
+  },
+  "Berbers": {
+    "ty": [
+      "cav",
+      "naval"
+    ],
+    "op": "侦察骑兵 -> 城堡骑士/骆驼射手"
+  },
+  "Bohemians": {
+    "ty": [
+      "inf",
+      "monk",
+      "siege"
+    ],
+    "op": "弓箭/长矛 -> 城堡僧侣+手炮 -> 帝王大炮"
+  },
+  "Britons": {
+    "ty": [
+      "arch"
+    ],
+    "op": "速封建弓箭手 -> 城堡弩兵 -> 帝王长弓手"
+  },
+  "Bulgarians": {
+    "ty": [
+      "cav",
+      "inf"
+    ],
+    "op": "民兵冲 -> 城堡骑士/Konnik"
+  },
+  "Burgundians": {
+    "ty": [
+      "cav"
+    ],
+    "op": "速城堡(提前农田) -> 骑士/Coustillier"
+  },
+  "Burmese": {
+    "ty": [
+      "inf",
+      "monk",
+      "cav"
+    ],
+    "op": "侦察骑兵/民兵 -> 城堡骑士+Arambai -> 战象"
+  },
+  "Byzantines": {
+    "ty": [
+      "def",
+      "arch",
+      "naval"
+    ],
+    "op": "散兵+长矛防守 -> 城堡骆驼/重甲骑兵"
+  },
+  "Celts": {
+    "ty": [
+      "inf",
+      "siege"
+    ],
+    "op": "民兵/长矛 -> 城堡蝎子+冲车 -> 帝王投石"
+  },
+  "Chinese": {
+    "ty": [
+      "arch",
+      "naval"
+    ],
+    "op": "弓箭/侦察 -> 城堡诸葛弩/骑射"
+  },
+  "Cumans": {
+    "ty": [
+      "cav"
+    ],
+    "op": "封建双TC速推 -> 城堡骑士/骑射"
+  },
+  "Danes": {
+    "ty": [
+      "inf",
+      "siege"
+    ],
+    "op": "民兵/长矛压制 -> 城堡 Jomsviking + 冲车/投石车推进"
+  },
+  "Dravidians": {
+    "ty": [
+      "inf",
+      "arch",
+      "naval"
+    ],
+    "op": "散兵/弓手 -> 城堡弩兵+大象弓手"
+  },
+  "Ethiopians": {
+    "ty": [
+      "arch",
+      "siege"
+    ],
+    "op": "速封建弓手 -> 城堡弩兵+骑射"
+  },
+  "Franks": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 速城堡骑士 -> 侠客/圣骑士"
+  },
+  "Georgians": {
+    "ty": [
+      "cav",
+      "def"
+    ],
+    "op": "侦察骑兵 -> 城堡骑士+Monaspa"
+  },
+  "Goths": {
+    "ty": [
+      "inf"
+    ],
+    "op": "侦察 -> 长兵营民兵/胡斯卡尔大爆兵"
+  },
+  "Gurjaras": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 城堡骆驼/Shrivamsha 骑手"
+  },
+  "Hindustanis": {
+    "ty": [
+      "cav",
+      "arch"
+    ],
+    "op": "侦察骑兵 -> 城堡骆驼/骑士"
+  },
+  "Huns": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 城堡骑射/骑士"
+  },
+  "Incas": {
+    "ty": [
+      "inf",
+      "monk"
+    ],
+    "op": "鹰侦察 -> 城堡投石兵+卡马尤克"
+  },
+  "Italians": {
+    "ty": [
+      "arch",
+      "naval"
+    ],
+    "op": "弓手 -> 城堡热那亚弩手"
+  },
+  "Japanese": {
+    "ty": [
+      "inf",
+      "naval"
+    ],
+    "op": "民兵冲 -> 城堡长矛/弩兵+武士"
+  },
+  "Jurchens": {
+    "ty": [
+      "cav",
+      "siege"
+    ],
+    "op": "侦察骑兵 -> 城堡 Iron Pagoda/骑士 -> 帝王 Grenadier"
+  },
+  "Khitans": {
+    "ty": [
+      "cav",
+      "inf"
+    ],
+    "op": "侦察/散兵 -> 城堡重骑射 + Liao Dao"
+  },
+  "Khmer": {
+    "ty": [
+      "cav",
+      "siege"
+    ],
+    "op": "侦察骑兵 -> 城堡骑士+弩象 -> 战象"
+  },
+  "Koreans": {
+    "ty": [
+      "arch",
+      "def",
+      "naval"
+    ],
+    "op": "弓手/塔速 -> 城堡战车/弩兵"
+  },
+  "Lithuanians": {
+    "ty": [
+      "cav",
+      "monk"
+    ],
+    "op": "侦察骑兵 -> 城堡骑士+僧侣捡遗迹"
+  },
+  "Magyars": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 骑士/骑射"
+  },
+  "Malay": {
+    "ty": [
+      "naval",
+      "inf"
+    ],
+    "op": "弓手/长矛 -> 城堡战象"
+  },
+  "Malians": {
+    "ty": [
+      "inf",
+      "cav"
+    ],
+    "op": "民兵 -> 长矛/骆驼/骑士混合"
+  },
+  "Mapuche": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵/长矛散兵 -> 城堡 Kona + Bolas Rider"
+  },
+  "Mayans": {
+    "ty": [
+      "arch",
+      "inf"
+    ],
+    "op": "鹰侦察 -> 城堡羽冠弓手/弩兵"
+  },
+  "Mongols": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 骑射/芒古代"
+  },
+  "Muisca": {
+    "ty": [
+      "arch",
+      "monk"
+    ],
+    "op": "弓手/投石兵 -> 城堡 Guecha Warrior + 僧侣"
+  },
+  "Persians": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 速城堡骑士 -> 战象"
+  },
+  "Poles": {
+    "ty": [
+      "cav",
+      "eco"
+    ],
+    "op": "侦察骑兵 -> 骑士+翼骑兵"
+  },
+  "Portuguese": {
+    "ty": [
+      "arch",
+      "naval"
+    ],
+    "op": "弓手 -> 城堡管风琴炮"
+  },
+  "Romans": {
+    "ty": [
+      "inf",
+      "arch"
+    ],
+    "op": "民兵/弓手 -> 城堡军团兵"
+  },
+  "Saracens": {
+    "ty": [
+      "arch",
+      "cav"
+    ],
+    "op": "弓手/侦察 -> 城堡骆驼/弩兵"
+  },
+  "Saxons": {
+    "ty": [
+      "inf",
+      "def"
+    ],
+    "op": "民兵/弓手 -> 城堡 Hearth Troop + 塔楼/城堡推进"
+  },
+  "Shu": {
+    "ty": [
+      "arch",
+      "siege"
+    ],
+    "op": "弓手 -> 城堡弩手 + War Chariot -> 帝王 Bolt Magazine"
+  },
+  "Sicilians": {
+    "ty": [
+      "inf",
+      "cav"
+    ],
+    "op": "侦察 -> 城堡骑士+军士"
+  },
+  "Slavs": {
+    "ty": [
+      "inf",
+      "siege"
+    ],
+    "op": "民兵/侦察 -> 城堡骑士/攻城"
+  },
+  "Spanish": {
+    "ty": [
+      "cav",
+      "monk"
+    ],
+    "op": "侦察骑兵 -> 骑士+征服者"
+  },
+  "Tatars": {
+    "ty": [
+      "cav",
+      "arch"
+    ],
+    "op": "侦察骑兵 -> 骑射/怯薛"
+  },
+  "Teutons": {
+    "ty": [
+      "inf",
+      "def"
+    ],
+    "op": "民兵/长矛 -> 城堡骑士 -> 条顿武士"
+  },
+  "Tupi": {
+    "ty": [
+      "arch",
+      "inf"
+    ],
+    "op": "弓手 -> 城堡 Blackwood Archer 爆兵"
+  },
+  "Turks": {
+    "ty": [
+      "siege",
+      "cav"
+    ],
+    "op": "侦察骑兵 -> 骑射/骑士 -> 帝王火药"
+  },
+  "Varangians": {
+    "ty": [
+      "cav",
+      "naval"
+    ],
+    "op": "侦察骑兵 -> 速城堡骑士/Jarl"
+  },
+  "Vietnamese": {
+    "ty": [
+      "arch"
+    ],
+    "op": "弓手 -> 城堡藤牌弓手"
+  },
+  "Vikings": {
+    "ty": [
+      "inf",
+      "naval"
+    ],
+    "op": "民兵冲 -> 城堡长弓手/狂战士"
+  },
+  "Wei": {
+    "ty": [
+      "cav"
+    ],
+    "op": "侦察 -> 速城堡虎豹骑"
+  },
+  "Wu": {
+    "ty": [
+      "inf",
+      "naval"
+    ],
+    "op": "民兵/弓手 -> 城堡 Jian Swordsman + Fire Archer；水图抢水"
+  }
+}

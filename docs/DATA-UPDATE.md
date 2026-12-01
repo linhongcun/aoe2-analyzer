@@ -77,18 +77,16 @@ dat 或 aoe2techtree 有变更，或者传入 `--force` 时，先跑：
 
 | 脚本                           | 为什么不跑                                   | 主人                                                                                              |
 | ------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `scripts/patches_build.py`     | 补丁档案按历史身份锁定                       | 无单独具名负责人。185872 看 `HISTORICAL_SHA256`；188329 看 `scripts/patches_188329.py` 的锁定常量 |
-| `scripts/history_build.py`     | 旧公告只校验实体身份，不用今天的数值覆盖历史 | 无单独具名负责人。主人是该文件里的 `PATCHES` 表                                                   |
 | `scripts/map_previews.py`      | 地图预览是独立素材                           | 无单独具名负责人。pin 在 `assetSources.mapPreviews`                                               |
 | `scripts/map_catalog_build.py` | 地图目录和编辑文案不跟游戏 pin 一起重生成    | 无单独具名负责人。编辑文案在 `data/sources/map_catalog_meta.json`                                 |
 
-需要时单独运行：`python3 scripts/patches_build.py`、`python3 scripts/history_build.py`、`python3 scripts/map_previews.py`、`python3 scripts/map_catalog_build.py`。
+需要时单独运行：`python3 scripts/map_previews.py`、`python3 scripts/map_catalog_build.py`。
 
 ## 人工可以改什么
 
 | 项           | 文件                                      | 主人                                                                                                                     |
 | ------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 主观评分     | `data/sources/civ_ratings.json`           | 维护者。文件写明由维护者主观判断。`basis` 只记口径；`verifiedAt` 不是补丁对齐日，对齐补丁必须留空                        |
+| 文明类型/参考开局 | `data/sources/civ_meta.json` | 维护者。只保留文明类型 `ty` 与参考开局 `op`；生成器校验 56 文明完整、类型合法且不重复、开局短句非空 |
 | 搜索别名     | `src/data/aliases.ts`                     | Reid 整理、Steve 审                                                                                                      |
 | 易混淆对照   | `src/data/confusables.ts`                 | Reid 维护、Steve 签字                                                                                                    |
 | 拼音多音字   | `scripts/pinyin_build.mjs` 的 `FIX`       | Steve。生成器在编排里，人工只改这张表                                                                                    |
@@ -109,16 +107,6 @@ dat 或 aoe2techtree 有变更，或者传入 `--force` 时，先跑：
 `scripts/civs_build.py` 读 `data/sources/civ_text_corrections.json`。特色科技原文、名称或括号对不上就 `raise`，不能改成静默跳过或静默覆盖新文本。
 
 `scripts/techs_build.py` 读 `data/sources/tech_text_corrections.json`。科技说明原文、键名或规则字段对不上就在加载 `.dat` 与写盘前直接 `raise`，不能改成静默跳过或静默覆盖新文本。
-
-## 补丁历史
-
-当前 pin 是 188329。档案目录是 `data/game/patches`。
-
-- `data/game/patches/188329.json` 由 `scripts/patches_188329.py` 锁定到这份 pin 的提交和 sha256。模块断言 pin 必须仍是 188329。
-- `data/game/patches/185872.json` 由 `scripts/patches_build.py` 的 `HISTORICAL_SHA256` 封存。
-- `data/game/patches/66692.json`、`data/game/patches/81058.json`、`data/game/patches/125283.json` 由 `scripts/history_build.py` 生成。它不收编 185872 或 188329。
-
-不要改写 188329 或更早档案的锁定身份，也不要让 `scripts/data_update.py` 去调用上述生成器。pin 与清单里的 `pinBuildIs` 不一致时，检查只报告这份锁定，不检查新补丁档案是否已经建立。只把 `pinBuildIs` 改成新号，并不能证明新档案存在。新档案要另建，且不得改写 188329 的 `FIXED_COMMITS` / `DAT_SHA256`。
 
 ## 新增文明机制或费用加成
 

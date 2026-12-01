@@ -26,7 +26,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { InsightSlot } from '../../../shared/ui/InsightSlot';
 import { Breadcrumbs } from '../../../shared/ui/layout';
-import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
+import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Loading } from '../../../shared/ui/widgets';
@@ -130,7 +130,7 @@ export default function UnitDetail() {
       </section>
     );
   if (!rt) return <UnitList />;
-  if (!u || !owner) return <HistoricalEntityDetail target={{ targetType: 'unit', targetId: rt.id }} />;
+  if (!u || !owner) return <NotFound />;
 
   const displayAge = unitDisplayAge(u, context?.en ?? '');
   const base = baseUnit(owner, core.fam);

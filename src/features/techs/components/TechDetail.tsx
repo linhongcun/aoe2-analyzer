@@ -13,7 +13,7 @@ import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/Det
 import { Icon } from '../../../shared/ui/Icon';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { Breadcrumbs } from '../../../shared/ui/layout';
-import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
+import NotFound from '../../../shared/ui/NotFound';
 import { Join, Linked, Loading } from '../../../shared/ui/widgets';
 import { AgeBuildingRequirements } from './AgeBuildingRequirements';
 import { BallisticsBoundaryNote } from './BallisticsBoundaryNote';
@@ -56,7 +56,7 @@ export default function TechDetail() {
         <Loading />
       </section>
     );
-  if (!tech) return <HistoricalEntityDetail target={{ targetType: 'tech', targetId: id }} />;
+  if (!tech) return <NotFound />;
 
   const mark = techTypeMark(tech.type);
   const building = core.buildingById[tech.b];

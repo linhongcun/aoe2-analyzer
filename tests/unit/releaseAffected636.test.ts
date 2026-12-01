@@ -71,7 +71,7 @@ describe('PR 专项浏览器覆盖 #636', () => {
   });
 
   it('#659 全局守卫自身与未知模块在 PR 保留完整浏览器验证', () => {
-    const plan = capped(['src/domain/realCost.ts', 'tests/e2e/screenshots.spec.ts', 'tests/e2e/v0300-338.spec.ts']);
+    const plan = capped(['src/domain/realCost.ts', 'tests/e2e/stepContrast.spec.ts', 'tests/e2e/v0300-338.spec.ts']);
     expect(plan).toMatchObject({ full: true, browser: 'full' });
     expect(testCommand(plan, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
     expect(capped(['src/features/unknown636/View.tsx'])).toMatchObject({ full: true, browser: 'full' });

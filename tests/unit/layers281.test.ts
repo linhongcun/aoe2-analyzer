@@ -165,8 +165,6 @@ describe('#281 分层边界检查脚本', () => {
     // 真实文件：只有 src/data/buildOrders.ts 用到，它不在 domain/features 下，不改变违规口径
     const real = parse(`${ROOT}/src/data/buildOrders.ts`, readFileSync(`${ROOT}/src/data/buildOrders.ts`, 'utf8'));
     expect(real.filter((x) => x.spec === '../../data/game/build-orders/*.json').length).toBe(eager.length);
-    const patches = parse(`${ROOT}/src/data/patchHistory.ts`, readFileSync(`${ROOT}/src/data/patchHistory.ts`, 'utf8'));
-    expect(patches.some((x) => x.spec === '../../data/game/patches/*.json' && x.to?.startsWith('data/game/patches/'))).toBe(true);
     const core = parse(`${ROOT}/src/data/index.ts`, readFileSync(`${ROOT}/src/data/index.ts`, 'utf8'));
     expect(core.map((edge) => edge.to)).toEqual(
       // #1029：civs 经 raw/civs，units/techs/buildings 经 ./core（动态 import），index 只直接读 trees.json

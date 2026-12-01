@@ -1,8 +1,23 @@
-# 从 aoe2techtree 的游戏文本生成 data/game/civs.json；主观评分/开局来自 data/sources/civ_ratings.json
+# 从 aoe2techtree 的游戏文本生成 data/game/civs.json；文明类型/参考开局来自 data/sources/civ_meta.json
 import json,re,os
 T=os.environ['AOE_CACHE']+'/';d=json.load(open(T+'data.json'));e=json.load(open(T+'en.json'));z=json.load(open(T+'zh.json'))
-R=json.load(open('data/sources/civ_ratings.json'))
+R=json.load(open('data/sources/civ_meta.json'))
 CORRECTIONS=json.load(open('data/sources/civ_text_corrections.json'))
+CIV_TYPES={'cav','arch','inf','naval','monk','siege','def','eco'}
+def validate_meta(meta,civs):
+    if len(civs)==56 and len(meta)!=56:
+        raise ValueError('civ_meta.json must contain exactly 56 civilizations')
+    if set(meta)!=set(civs):
+        raise ValueError('civ_meta.json civilization keys differ from aoe2techtree civs')
+    for key,row in meta.items():
+        if not isinstance(row,dict) or set(row)!={'ty','op'}:
+            raise ValueError(f'{key}: civ_meta.json entries must contain exactly ty and op')
+        ty=row['ty']
+        if not isinstance(ty,list) or not 1<=len(ty)<=3 or len(set(ty))!=len(ty) or any(item not in CIV_TYPES for item in ty):
+            raise ValueError(f'{key}: civ_meta.json ty must be 1-3 unique known civilization types')
+        if not isinstance(row['op'],str) or not row['op'].strip():
+            raise ValueError(f'{key}: civ_meta.json op must be a non-empty string')
+validate_meta(R,d['civs'])
 def strip(s): return re.sub(r'<[^>]+>','',s).strip()
 def parse(h):
     h=h.replace('<br>\n','\n').replace('<br>','\n');p=re.split(r'<b>[^<]*</b>',h)
@@ -89,5 +104,5 @@ for k,v in d['civs'].items():
                     help_text=z[str(correction['help_string_id'])].split('<br>',1)[1]
                     text=name+' ('+strip(help_text).removesuffix('。')+')'
         return text+'｜'+ez[2][i].split(' (')[0]
-    out.append(dict(en=k,zh=z[str(v['name_string_id'])],ty=r['ty'],desc=zz[0],uu=zz[1]+'（'+ez[1]+'）',ct=nm(0),it=nm(1),bon=bonuses,bonEn=ez[3],tb=tb,tbEn=tb_en,fl=r['fl'],pk=r['pk'],op=r['op']))
+    out.append(dict(en=k,zh=z[str(v['name_string_id'])],ty=r['ty'],desc=zz[0],uu=zz[1]+'（'+ez[1]+'）',ct=nm(0),it=nm(1),bon=bonuses,bonEn=ez[3],tb=tb,tbEn=tb_en,op=r['op']))
 json.dump(out,open('data/game/civs.json','w'),ensure_ascii=False);print('civs',len(out))

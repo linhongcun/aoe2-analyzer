@@ -1,18 +1,38 @@
+import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ALL } from '../../shared/nav/sections';
+import { ALL, sectionOf } from '../nav/sections';
 import { suggestRoutes } from '../../domain/routeSuggestions';
-import { Icon } from '../../shared/ui/Icon';
-import { Breadcrumbs } from '../../shared/ui/layout';
+import { Icon } from './Icon';
+import { Breadcrumbs } from './layout';
 import './notFound.css';
 
 const destinations = [...ALL, { path: '/about-data', label: '关于数据' }];
 
 export default function NotFound() {
   const { pathname } = useLocation();
-  const suggestions = suggestRoutes(pathname, destinations);
+  const section = sectionOf(pathname);
+  const base = suggestRoutes(pathname, destinations);
+  const suggestions = (section && base[0]?.path !== section.path ? [{ path: section.path, label: section.label }, ...base] : base)
+    .filter((item, index, list) => list.findIndex((other) => other.path === item.path) === index)
+    .slice(0, 3);
+  useEffect(() => {
+    document.documentElement.dataset.notFoundPage = 'true';
+    document.title = '找不到该页 | 帝国时代 II 分析器';
+    const description = '这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。';
+    let tag = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.name = 'description';
+      document.head.append(tag);
+    }
+    tag.content = description;
+    return () => {
+      delete document.documentElement.dataset.notFoundPage;
+    };
+  }, []);
   return (
     <section className="pane not-found-page">
-      <Breadcrumbs />
+      <Breadcrumbs current="找不到该页" />
       <div className="lhead">
         <h1>找不到该页</h1>
         <span className="note">这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。</span>

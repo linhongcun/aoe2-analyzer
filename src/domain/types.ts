@@ -17,8 +17,6 @@ export interface Civ {
   bonEn: string[];
   tb: string;
   tbEn: string;
-  fl: number;
-  pk: number;
   op: string;
   /** 派生：DLC 序号 */
   dlc: number | null;

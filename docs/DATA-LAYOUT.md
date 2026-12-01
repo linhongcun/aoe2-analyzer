@@ -17,7 +17,6 @@ Markdown 只给人看，放在 `docs/`；代码、测试和 CI 要用的内容�
 | --------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- |
 | `data/reports/effects-audit.json`             | [`reports/EFFECTS-AUDIT.md`](reports/EFFECTS-AUDIT.md) | `scripts/effects_audit.ts`                         |
 | `data/reports/eco-data.json`                  | [`reports/ECO-DATA.md`](reports/ECO-DATA.md)           | `scripts/eco_build.py`                             |
-| `data/sources/history_inputs/*-coverage.json` | [`reports/HISTORY-DATA.md`](reports/HISTORY-DATA.md)   | `scripts/history_build.py`                         |
 | `data/patch-notes/<补丁号>.json`              | [`patch-notes/<补丁号>.md`](patch-notes/)              | `scripts/data_update.py`、`scripts/patch_notes.py` |
 
 ## 子目录
@@ -30,7 +29,7 @@ Markdown 只给人看，放在 `docs/`；代码、测试和 CI 要用的内容�
 | `content/`     | 可编辑的站点内容。结构校验由 [`scripts/content-schema.mjs`](../scripts/content-schema.mjs) 和 [`scripts/content-schema-catalog.mjs`](../scripts/content-schema-catalog.mjs) 登记。                                                                                         |
 | `schemas/`     | JSON Schema 输入。策略代码与编译后的校验器仍在 `src/content/schema/`；用 `npm run content:validators` 生成并用 `--check` 验证。                                                                                                                                            |
 | `reference/`   | 经审阅的参考资料。`src/domain/routeProfiles.ts`、`src/domain/castleScenarioProfile.ts`、`src/domain/positionScenarios.ts` 与 `src/shared/utils/civBackgrounds.ts` 读取对应 JSON，沿用现有领域与共享文明背景逻辑。                                                          |
-| `sources/`     | 固定上游输入、来源清单与生成器元数据（历史补丁的人工核对输入见 [HISTORY-INPUTS.md](HISTORY-INPUTS.md)），处理规则见 [数据更新](DATA-UPDATE.md)。现有 `src/data/ratingBasis.ts` 与 `src/data/sources.ts` 会读取评分及来源清单。`.dat` 与下载缓存 `scripts/.cache/` 不提交。 |
+| `sources/`     | 固定上游输入、来源清单与生成器元数据，处理规则见 [数据更新](DATA-UPDATE.md)。`src/data/sources.ts` 会读取来源清单。`.dat` 与下载缓存 `scripts/.cache/` 不提交。 |
 | `evidence/`    | 冻结的来源快照与机器证据。大小、历史指纹和验证命令见 [来源证据流程](BUILD-SIM-SOURCES.md)。运行时不得导入或打包这些证据。                                                                                                                                                  |
 | `fixtures/`    | 仅供测试使用的 JSON fixture，不是产品输入，不得进入运行时 bundle。                                                                                                                                                                                                         |
 | `reports/`     | 审计与对账的结果记录，由对应脚本生成；测试和 CI 读这里的字段。                                                                                                                                                                                                             |
