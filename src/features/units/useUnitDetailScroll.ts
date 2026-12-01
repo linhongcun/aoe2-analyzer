@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { useNavigationType } from 'react-router-dom';
 import { hasUnitRankTechParam } from '../../domain/unitCivRankFilter';
 import { useAnchorActivation, useSettledAnchorScroll } from '../../shared/ui/useSettledAnchorScroll';
 import { CONVERSION_ANCHOR, MONK_ID } from './conversion';
+
+const UNIT_NOTES_ANCHOR = 'unit-notes';
 
 interface UnitDetailLocation {
   key: string;
@@ -28,8 +31,10 @@ interface UnitDetailScrollOptions {
 export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScrollOptions) {
   const { unitId, workspace, hasSavedReverseReaderLocation, showCivRank, treesReady } = opts;
   const { key: locationKey, search, hash } = loc;
+  const navigationType = useNavigationType();
   const tab = new URLSearchParams(search).get('tab');
   const hasRankTechParam = hasUnitRankTechParam(search);
+  const explicitUnitNotesNavigation = hash === `#${UNIT_NOTES_ANCHOR}` && navigationType !== 'POP';
 
   const pendingInPlaceSearchRef = useRef<string | null>(null);
   const prevRouteRef = useRef<{ unitId: number | undefined; workspace: boolean; tab: string | null; hash: string } | null>(null);
@@ -81,7 +86,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       }
     }
 
-    if (hasSavedReverseReaderLocation) {
+    if (hasSavedReverseReaderLocation && !explicitUnitNotesNavigation) {
       pendingTreesAlignRef.current = null;
       return;
     }
@@ -98,6 +103,13 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       document.getElementById('unit-related')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'history') {
       pendingTreesAlignRef.current = null;
+    } else if (hash === `#${UNIT_NOTES_ANCHOR}`) {
+      pendingTreesAlignRef.current = null;
+      const anchorKey = `${locationKey}:${hash}`;
+      if (lastAnchorRef.current !== anchorKey) {
+        lastAnchorRef.current = anchorKey;
+        document.getElementById(UNIT_NOTES_ANCHOR)?.scrollIntoView({ block: 'start' });
+      }
     } else if (unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR) {
       pendingTreesAlignRef.current = null;
       const anchorKey = `${locationKey}:${hash}`;
@@ -120,7 +132,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       scrollTo(0, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, hasRankTechParam]);
+  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, hasRankTechParam, navigationType]);
 
   useEffect(() => {
     const pending = pendingTreesAlignRef.current;
