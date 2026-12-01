@@ -28,9 +28,10 @@ describe('#1698 魏国推荐阵容', () => {
     const route = wei.routes[3]!;
     const transition = route.displaySections?.find(({ id }) => id === 'transition');
     const historical = route.displaySections?.find(({ id }) => id === 'historical-evidence');
-    expect(transition?.text).toContain('两条常规线都能持续补金时转 A「帝王正面输出」');
-    expect(transition?.text).toContain('黄金只够一条常规线时转 B「帝王有限金拉锯」');
-    expect(transition?.text).toContain('关键升级已完成且黄金断供时转 C「帝王断金残局」');
+    expect(transition?.text).toContain('两条常规线都能持续补金时，转为帝王正面输出');
+    expect(transition?.text).toContain('黄金只够一条常规线时，转为帝王有限金拉锯');
+    expect(transition?.text).toContain('关键升级已完成且黄金断供时，转为帝王断金残局');
+    expect(transition?.text).not.toMatch(/转 [ABC]「/);
     expect(historical?.evidenceLinks).toEqual([0]);
     expect(route.evidence.links?.[0]?.label).toContain('对马扎尔');
     expect(route.evidence.links?.[1]?.label).toContain('法兰克游侠');
