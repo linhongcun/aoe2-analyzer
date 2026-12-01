@@ -36,7 +36,10 @@ HIGH_RES_TARGET_W = 4096
 HIGH_RES_TARGET_H = 2048
 HIGH_RES_MAX_BYTES = 786_432  # 768 KiB 独立硬上限
 HIGH_RES_SOURCE_SHA256 = 'f76d7b94445e8975a755c849ddaa93ed07b7e01118fb0b7e6bc5546a68c18d5c'
+HIGH_RES_REFERENCE_SHA256 = '527f4f8e95329c71608f0b69ad2bf0b562e7924ee6269b31ae89bfaa0aec51dc'
 HIGH_RES_OUTPUT_FILE = 'earth-day-4k.webp'
+HIGH_RES_COLOR_MATCH_SIGMA = 1.0
+HIGH_RES_COLOR_MATCH_RADIUS = 3
 USER_AGENT = 'aoe2-analyzer/globe-textures (https://github.com/linhongcun/aoe2-analyzer)'
 
 SOURCES: dict[str, tuple[str, str]] = {
@@ -257,7 +260,75 @@ def build() -> int:
     return 0
 
 
+def srgb_to_linear(rgb: np.ndarray) -> np.ndarray:
+    value = rgb.astype(np.float32) / 255.0
+    return np.where(value <= 0.04045, value / 12.92, ((value + 0.055) / 1.055) ** 2.4)
+
+
+def linear_to_srgb(rgb: np.ndarray) -> np.ndarray:
+    value = np.clip(rgb, 0.0, 1.0)
+    encoded = np.where(value <= 0.0031308, value * 12.92, 1.055 * value ** (1.0 / 2.4) - 0.055)
+    return np.clip(np.rint(encoded * 255.0), 0, 255).astype(np.uint8)
+
+
+def resize_float_rgb(rgb: np.ndarray, size: tuple[int, int], resample: Image.Resampling) -> np.ndarray:
+    width, height = size
+    resized = np.empty((height, width, 3), dtype=np.float32)
+    for channel in range(3):
+        plane = Image.fromarray(rgb[:, :, channel].astype(np.float32), mode='F')
+        resized[:, :, channel] = np.asarray(plane.resize(size, resample), dtype=np.float32)
+    return resized
+
+
+def gaussian_blur_wrap_reflect(plane: np.ndarray) -> np.ndarray:
+    radius = HIGH_RES_COLOR_MATCH_RADIUS
+    axis = np.arange(-radius, radius + 1, dtype=np.float32)
+    kernel = np.exp(-(axis * axis) / (2.0 * HIGH_RES_COLOR_MATCH_SIGMA * HIGH_RES_COLOR_MATCH_SIGMA))
+    kernel /= np.sum(kernel)
+    horizontal = np.apply_along_axis(
+        lambda row: np.convolve(row, kernel, mode='valid'),
+        1,
+        np.pad(plane, ((0, 0), (radius, radius)), mode='wrap'),
+    )
+    return np.apply_along_axis(
+        lambda column: np.convolve(column, kernel, mode='valid'),
+        0,
+        np.pad(horizontal, ((radius, radius), (0, 0)), mode='reflect'),
+    )
+
+
+def harmonize_high_res_day(image: Image.Image, reference: Image.Image) -> Image.Image:
+    candidate_srgb = np.asarray(image.convert('RGB'), dtype=np.uint8)
+    reference_srgb = np.asarray(reference.convert('RGB'), dtype=np.uint8)
+    candidate_linear = srgb_to_linear(candidate_srgb)
+    reference_linear = srgb_to_linear(reference_srgb)
+    candidate_2k = resize_float_rgb(candidate_linear, (TARGET_W, TARGET_H), Image.Resampling.LANCZOS)
+    residual = reference_linear - candidate_2k
+
+    smoothed = np.empty_like(residual)
+    for channel in range(3):
+        smoothed[:, :, channel] = gaussian_blur_wrap_reflect(residual[:, :, channel])
+    correction = resize_float_rgb(
+        smoothed,
+        (HIGH_RES_TARGET_W, HIGH_RES_TARGET_H),
+        Image.Resampling.BICUBIC,
+    )
+    matched = np.clip(candidate_linear + correction, 0.0, 1.0)
+    return Image.fromarray(linear_to_srgb(matched), mode='RGB')
+
+
 def build_high_res_day(ctx: ssl.SSLContext | None = None) -> int:
+    reference_path = OUT_DIR / 'earth-day.webp'
+    if not reference_path.is_file():
+        raise RuntimeError(f'缺少 2K 色彩匹配参考图：{reference_path}')
+    reference_sha256 = hashlib.sha256(reference_path.read_bytes()).hexdigest()
+    if reference_sha256 != HIGH_RES_REFERENCE_SHA256:
+        raise RuntimeError(f'2K 色彩匹配参考图 SHA-256 不匹配：{reference_sha256}')
+    with Image.open(reference_path) as reference_image:
+        if reference_image.size != (TARGET_W, TARGET_H):
+            raise RuntimeError(f'2K 色彩匹配参考图尺寸异常：{reference_image.width}x{reference_image.height}')
+        reference = reference_image.convert('RGB')
+
     source_path = download_cached('day_4k', ctx or make_ssl_context())
     source_sha256 = hashlib.sha256(source_path.read_bytes()).hexdigest()
     if source_sha256 != HIGH_RES_SOURCE_SHA256:
@@ -267,6 +338,8 @@ def build_high_res_day(ctx: ssl.SSLContext | None = None) -> int:
         if im.size != (5400, 2700):
             raise RuntimeError(f'4K 色图原图尺寸异常：{im.width}x{im.height}，要求 5400x2700')
         image = im.convert('RGB').resize((HIGH_RES_TARGET_W, HIGH_RES_TARGET_H), Image.Resampling.LANCZOS)
+
+    image = harmonize_high_res_day(image, reference)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     dest = OUT_DIR / HIGH_RES_OUTPUT_FILE
@@ -308,6 +381,12 @@ def check() -> int:
 
     if total_bytes > MAX_TOTAL_BYTES:
         errors.append(f'总包体积 {total_bytes:,} B 超过硬上限 {MAX_TOTAL_BYTES:,} B (800 KiB)')
+
+    reference_path = OUT_DIR / 'earth-day.webp'
+    if reference_path.is_file():
+        reference_sha256 = hashlib.sha256(reference_path.read_bytes()).hexdigest()
+        if reference_sha256 != HIGH_RES_REFERENCE_SHA256:
+            errors.append(f'2K 色彩匹配参考图 SHA-256 不匹配：{reference_sha256}')
 
     high_res_path = OUT_DIR / HIGH_RES_OUTPUT_FILE
     if not high_res_path.is_file():

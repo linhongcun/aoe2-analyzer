@@ -44,8 +44,24 @@ network requests:
    - Source: 5400x2700 JPEG, SHA-256
      f76d7b94445e8975a755c849ddaa93ed07b7e01118fb0b7e6bc5546a68c18d5c
    - Status: Public Domain — U.S. Government work by NASA.
-   - Processing: SHA-256 checked, Lanczos resized to 4096x2048, then encoded
-     to WebP at quality 84 / method 6 by scripts/build_globe_textures.py.
+   - Color reference: the unchanged earth-day.webp (2048x1024), SHA-256
+     527f4f8e95329c71608f0b69ad2bf0b562e7924ee6269b31ae89bfaa0aec51dc.
+   - Processing: SHA-256 and dimensions checked; NASA RGB is Lanczos resized
+     to 4096x2048. Both maps are decoded from sRGB to linear sRGB (IEC 61966-2-1).
+     The NASA map is Lanczos downsampled to 2048x1024 using Pillow's default
+     resampling boundaries. The signed correction is the reference minus that
+     downsample; it is smoothed by a normalized separable Gaussian (sigma 1.0,
+     radius 3 in 2K pixels), wrapping longitude and reflecting at the poles.
+     The correction is bicubic-resized to 4096x2048 using Pillow's default
+     resampling boundaries, added to the NASA map in linear sRGB and clamped
+     channel-wise to [0,1], then encoded to 8-bit sRGB using the inverse
+     IEC 61966-2-1 transfer and round-to-nearest. Finally it is encoded as
+     WebP quality 84 / method 6 by scripts/build_globe_textures.py.
+   - Reproducibility: the source/reference hashes, dimensions, WebP validity
+     and byte budgets are checked. Byte-identical output is environment-limited
+     by Pillow, NumPy and the WebP encoder versions; the reviewed prototype
+     reproduced under Pillow 12.3.0 / NumPy 2.5.5 with the current encoder,
+     but no cross-version output-byte guarantee is made.
 
 Notice: No NASA insignia, logo, or emblem is used anywhere in this project.
 This fan project is not endorsed, sponsored, or affiliated with NASA or
