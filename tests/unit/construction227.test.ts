@@ -94,7 +94,7 @@ describe('#227 construction', () => {
         checked++;
       }
     }
-    expect(checked).toBe(1417);
+    expect(checked).toBe(1421);
   }, 30000);
   it.each([
     ['Spanish', 82, 3, true, 200 / 1.3],

@@ -42,6 +42,16 @@ async function assertNoOverflowAndNoNumWrap(page: Page, selector: string, checkT
   expect(metrics.tinyButtons).toEqual([]);
 }
 
+async function pickBuildingCiv(page: Page, en: string, query = en) {
+  await page.locator('#building-civ').click();
+  await page.locator('.cp-panel .cp-q').fill(query);
+  const option = page.locator(`.cp-panel [role="option"][data-civ="${en}"]`);
+  await expect(option).toBeVisible();
+  await option.click();
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  await expect(page.locator('#building-civ')).toHaveAttribute('data-value', en);
+}
+
 test('桌面 1280 浅/深色：大型箭塔、城堡与城镇中心核心排序、造价、工期与时代切换', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/building/235');
@@ -411,8 +421,8 @@ test('issue 1700 农田食物列桌面排序、时代切换、搜索与待核置
   await expect(section).toContainText('单块新田可采食物（模型值） · 从建田到耗尽，每块田的食物量。');
   await expect(section.locator('thead th').filter({ hasText: '可采食物' })).toHaveCount(1);
   await section.getByRole('button', { name: /已知可采食物最多/ }).click();
-  await section.getByRole('button', { name: /显示其余 39 个文明/ }).click();
-  await expect(section.locator('tbody tr[data-civ]')).toHaveCount(51);
+  await section.getByRole('button', { name: /显示其余 43 个文明/ }).click();
+  await expect(section.locator('tbody tr[data-civ]')).toHaveCount(55);
   await expect(section.locator('tr[data-civ="Sicilians"]')).toContainText('1018.75');
   await expect(section.locator('tr[data-civ="Chinese"]')).toContainText('412.5');
   await expect(section.locator('tr[data-civ="Mayans"]')).toContainText('待核');
@@ -444,7 +454,7 @@ test('issue 1700 390px 农田展开中国/西西里/玛雅证据且零溢出', a
   const section = page.locator('#building-civ-rank');
   await section.scrollIntoViewIfNeeded();
   await section.getByRole('button', { name: /已知可采食物最多/ }).click();
-  await section.getByRole('button', { name: /显示其余 39 个文明/ }).click();
+  await section.getByRole('button', { name: /显示其余 43 个文明/ }).click();
   await expect(section.locator('tr[data-civ="Sicilians"] .ucr-num-cell')).toContainText('1018.75');
   await section.getByRole('button', { name: '展开中国明细' }).click();
   await expect(section.locator('tr[data-civ-detail="Chinese"]')).toContainText('马轭、重犁已生效；中国缺轮作。本方中国团队 +10%，只计一次。无额外盟友。');
@@ -457,4 +467,79 @@ test('issue 1700 390px 农田展开中国/西西里/玛雅证据且零溢出', a
   await section.getByRole('button', { name: '展开玛雅明细' }).click();
   await expect(section.locator('tr[data-civ-detail="Mayans"]')).toContainText('待核 · 资源持续更久，耗尽前实收待核');
   await assertNoOverflowAndNoNumWrap(page, '#building-civ-rank', false);
+});
+
+test('农田四个聚落文明选择、相关列表、对照与契丹负例双宽回归', async ({ page }) => {
+  const targetCivs = [
+    ['Incas', '印加'],
+    ['Mapuche', '马普切'],
+    ['Muisca', '穆伊斯卡'],
+    ['Tupi', '图皮'],
+  ] as const;
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('./#/building/50');
+    await expect(page.locator('#building h1')).toContainText('农田');
+
+    const related = page.locator('#building-civs');
+    await expect(related.locator('.bd-kicker')).toContainText('拥有这座建筑的文明 55');
+    await expect(related.locator('.bd-civs a.civchip')).toHaveCount(55);
+    for (const [en, zh] of targetCivs) await expect(related.locator(`.bd-civs a.civchip[href$="/civ/${en}"]`)).toContainText(zh);
+
+    await page.locator('#building-civ').click();
+    await expect(page.locator('.cp-panel [role="option"]:not([data-civ="__none"])')).toHaveCount(55);
+    await page.locator('.cp-panel .cp-x').click();
+    await expect(page.locator('.cp-panel')).toHaveCount(0);
+
+    for (const [en, zh] of targetCivs) await pickBuildingCiv(page, en, zh);
+    await pickBuildingCiv(page, 'Chinese', '中国');
+
+    await page.locator('#building-civ').click();
+    await page.locator('.cp-panel .cp-q').fill('契丹');
+    await expect(page.locator('.cp-panel .cp-empty')).toContainText('没有找到“契丹”');
+    await expect(page.locator('.cp-panel [role="option"][data-civ="Khitans"]')).toHaveCount(0);
+    await page.locator('.cp-panel .cp-x').click();
+    await expect(page.locator('.cp-panel')).toHaveCount(0);
+    await expect(page.locator('#building-civ')).toHaveAttribute('data-value', 'Chinese');
+
+    const section = page.locator('#building-civ-rank');
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.locator('.ucr-count')).toContainText('55 / 55');
+    const search = section.locator('#bcr-search');
+    for (const [en, zh] of targetCivs) {
+      await search.fill(zh);
+      await expect(section.locator('tbody tr[data-civ]')).toHaveCount(1);
+      await expect(section.locator(`tr[data-civ="${en}"]`)).toBeVisible();
+      await expect(section.locator('[data-t="bcr-empty"]')).toHaveCount(0);
+    }
+    await search.fill('中国');
+    await expect(section.locator('tbody tr[data-civ]')).toHaveCount(1);
+    await expect(section.locator('tr[data-civ="Chinese"]')).toBeVisible();
+    await search.fill('契丹');
+    await expect(section.locator('[data-t="bcr-empty"]')).toContainText('契丹不能建造农田。');
+    await search.fill('');
+    await expect(section.locator('.ucr-count')).toContainText('55 / 55');
+
+    await section.getByRole('radio', { name: '城堡时代' }).click();
+    await expect(section.locator('.ucr-count')).toHaveText(/城堡时代可建造\s*\d+ \/ 55 个文明/);
+    await search.fill('印加');
+    await expect(section.locator('tbody tr[data-civ]')).toHaveCount(1);
+    await expect(section.locator('tr[data-civ="Incas"]')).toBeVisible();
+    await search.fill('');
+    await assertNoOverflowAndNoNumWrap(page, '#building-civ-rank', viewport.width >= 500);
+
+    await page.goto('./#/building/1889');
+    await expect(page.locator('#building h1')).toContainText('牧场');
+    await pickBuildingCiv(page, 'Khitans', '契丹');
+    expect(errors).toEqual([]);
+  }
 });
