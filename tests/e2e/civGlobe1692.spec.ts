@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 const errors = new WeakMap<Page, string[]>();
 
@@ -247,7 +248,7 @@ test('场景销毁后到达的 4K 结果不再挂载到地球', async ({ page })
   });
   await page.route('**/earth-day-4k.webp', async (route) => {
     await route.fulfill({
-      path: '/home/ubuntu/repos/aoe2-analyzer-1692/public/img/globe/earth-day-4k.webp',
+      path: fileURLToPath(new URL('../../public/img/globe/earth-day-4k.webp', import.meta.url)),
       contentType: 'image/webp',
     });
   });
