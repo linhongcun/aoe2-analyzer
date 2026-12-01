@@ -466,7 +466,9 @@ describe('建筑详情各文明满科技对照（#1393）', () => {
     expect(farm.rows.find((r) => r.civ === 'Burgundians')).toMatchObject({ food: 550 });
     expect(farm.rows.find((r) => r.civ === 'Poles')).toMatchObject({ food: 550 });
     expect(farm.rows.find((r) => r.civ === 'Mayans')).toMatchObject({ food: null, foodStatus: 'pending', foodReason: '资源持续更久，耗尽前实收待核' });
-    expect(farm.rows).toHaveLength(51);
+    expect(farm.rows).toHaveLength(55);
+    for (const civ of ['Incas', 'Mapuche', 'Muisca', 'Tupi']) expect(farm.rows.find((r) => r.civ === civ), civ).toBeDefined();
+    expect(farm.rows.find((r) => r.civ === 'Tupi')).toMatchObject({ food: 375, foodStatus: 'known' });
     expect(farm.rows.some((r) => r.civ === 'Khitans')).toBe(false);
     expect(formatBuildingRankMetric('food', 1018.75)).toBe('1018.75');
     expect(farm.bestValues.food).toBe(1018.75);
@@ -482,6 +484,16 @@ describe('建筑详情各文明满科技对照（#1393）', () => {
     expect(dark.rows.find((r) => r.civ === 'Burgundians')?.food).toBe(250);
     expect(dark.rows.find((r) => r.civ === 'Chinese')?.food).toBe(192.5);
     expect(dark.rows.find((r) => r.civ === 'Sicilians')?.food).toBe(175);
+  });
+
+  it('农田非帝王时代行集合等于可建名单按现有时代规则筛出的子集', () => {
+    const farmBuilding = building(50);
+    for (const age of [1, 2, 3]) {
+      const expected = farmBuilding.civs.filter((civ) => buildingAge(farmBuilding, civ, trees) <= age).sort();
+      const rank = buildBuildingCivRank(ctx, farmBuilding, age);
+      expect(rank.rows.map((row) => row.civ).sort(), `age ${age}`).toEqual(expected);
+      expect(expected.length, `age ${age}`).toBeGreaterThan(0);
+    }
   });
 
 });

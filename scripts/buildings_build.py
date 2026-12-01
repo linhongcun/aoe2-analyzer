@@ -24,7 +24,7 @@ for f in sorted(glob.glob(T+'trees/*.json')):
     civ=civn[os.path.basename(f)[:-5]];t=json.load(open(f));M={x['id']:x for x in t['units_techs']}
     ents=[(b,True) for b in t['buildings']]+[(x,False) for x in t['units_techs'] if x['use_type']=='Building']
     for b,hasgrid in ents:
-        bid=b['node_id'] if not hasgrid else b['building_id']
+        bid=b['node_id']
         if str(bid) not in DB: continue
         o=info.setdefault(bid,dict(en=b['name'],nid=b['name_string_id'],hid=b['help_string_id'],pic=b['picture_index'],age=b['age_id'],civs=set(),u=set(),t=set()))
         if b['node_status']!='NotAvailable': o['civs'].add(civ)
@@ -33,8 +33,10 @@ for f in sorted(glob.glob(T+'trees/*.json')):
                 for k in row:
                     if k and k in M: (o['u'] if M[k]['use_type']=='Unit' else o['t']).add(M[k]['node_id'])
 info.pop(621,None)  # 城堡时代城镇中心变体，与 109 合并
-if 50 in info:  # 农田：由磨坊/大庄园提供；牧场文明不用农田
-    info[50]['civs']=(info.get(68,{}).get('civs',set())|info.get(1734,{}).get('civs',set()))-info.get(1889,{}).get('civs',set())
+farm_source={civ for civ,v in d['civs'].items() if 50 in v['Building']}
+farm_tree=info.get(50,{}).get('civs',set())
+if farm_tree!=farm_source:
+    raise ValueError('farm availability mismatch: tree-only=%s source-only=%s'%(sorted(farm_tree-farm_source),sorted(farm_source-farm_tree)))
 L=[]
 for bid,o in info.items():
     s=DB[str(bid)]
