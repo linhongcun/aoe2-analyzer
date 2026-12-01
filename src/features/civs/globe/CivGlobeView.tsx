@@ -147,6 +147,7 @@ export default function CivGlobeView({
 
     const textureUrls = {
       day: img('globe/earth-day.webp'),
+      dayHighRes: img('globe/earth-day-4k.webp'),
       bump: img('globe/earth-bump.webp'),
       specular: img('globe/earth-specular.webp'),
       clouds: img('globe/earth-clouds.webp'),

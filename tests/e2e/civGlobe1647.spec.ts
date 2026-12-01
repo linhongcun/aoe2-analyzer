@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { waitForStableElement } from './globeTestUtils';
 import civs from '../../data/game/civs.json' with { type: 'json' };
 
 const errors = new WeakMap<Page, string[]>();
@@ -83,7 +84,6 @@ test('默认列表态 0 B 地球增量、非法 view 静默回退与地球视图
     for (const file of ['earth-day.webp', 'earth-bump.webp', 'earth-specular.webp', 'earth-clouds.webp']) {
       expect(textureResponses.get(file), file).toBe(200);
     }
-
     const externalRequests = requestedUrls.filter((raw) => {
       try {
         return new URL(raw).origin !== origin && /^https?:/i.test(raw);
@@ -186,7 +186,7 @@ test('6 大区飞镜、西欧近景不列颠-撒克逊人零重叠、悬停与�
   await expect(page.locator('#cnt')).toHaveText(`1 / ${civs.length}`);
   await expect(page.getByTestId('globe-unique-hit-status')).toContainText('已聚焦唯一命中 · 马普切（阿劳卡尼亚）');
   const mapuchePin = page.locator('[data-globe-pin="Mapuche"]');
-  await expect(mapuchePin).toBeVisible();
+  await waitForStableElement(page, '[data-globe-pin="Mapuche"]', 1100);
   await mapuchePin.click();
   await page.getByTestId('globe-explore-card').getByRole('link', { name: '查看文明详情' }).click();
   const backFiltered = page.getByTestId('civ-identity').getByRole('link', { name: '返回地球筛选结果', exact: true });

@@ -6,6 +6,13 @@ import { civs } from '../../src/data';
 import { buildGlobeCivItems, CIV_GEOGRAPHY, DEFAULT_GLOBE_POSE, GLOBE_REGIONS } from '../../src/features/civs/globe/geoData';
 import { CLUSTER_ALTITUDE_THRESHOLD, computeGlobeMarkers, resolvePinCollisions } from '../../src/features/civs/globe/layout';
 import {
+  canLoadHighResolutionDay,
+  disposeOwnedTexture,
+  MAX_GL_ERROR_DRAIN_ATTEMPTS,
+  prepareAndSwapMaterialMap,
+  prepareCandidateTexture,
+} from '../../src/features/civs/globe/textureUpgrade';
+import {
   dotVec3,
   findMatchingRegion,
   focusPoseForCard,
@@ -16,6 +23,8 @@ import {
   unitVec3ToLatLng,
 } from '../../src/features/civs/globe/math';
 import type { SinglePinLayout } from '../../src/features/civs/globe/types';
+import { MeshPhongMaterial, Texture } from 'three';
+import type { WebGLRenderer } from 'three';
 
 const ALL_ITEMS = buildGlobeCivItems(civs);
 const ALL_EN = new Set(civs.map((civ) => civ.en));
@@ -204,7 +213,7 @@ describe('Issue 1647 AABB 48x48 最小穿透轴分离与远景聚类', () => {
   });
 });
 
-describe('Issue 1647 2K 公有领域纹理资产离线核验', () => {
+describe('Issue 1647 / 1692 地球纹理资产离线核验', () => {
   it('public/img/globe/ 下 4 张 WebP 均存在、头字节合法且总包不超过 819,200 B', () => {
     const files = ['earth-day.webp', 'earth-bump.webp', 'earth-specular.webp', 'earth-clouds.webp'];
     let totalBytes = 0;
@@ -221,5 +230,160 @@ describe('Issue 1647 2K 公有领域纹理资产离线核验', () => {
     }
 
     expect(totalBytes).toBeLessThanOrEqual(819_200);
+  });
+
+  it('独立 4K 色图为 4096×2048 有效 WebP，且不超过 786,432 B', () => {
+    const full = join(process.cwd(), 'public', 'img', 'globe', 'earth-day-4k.webp');
+    const stat = statSync(full);
+    expect(stat.size).toBeGreaterThan(1024);
+    expect(stat.size).toBeLessThanOrEqual(786_432);
+    const header = readFileSync(full).subarray(0, 12);
+    expect(header.subarray(0, 4).toString('ascii')).toBe('RIFF');
+    expect(header.subarray(8, 12).toString('ascii')).toBe('WEBP');
+  });
+});
+
+describe('Issue 1692 可选 4K 色图门槛与上传生命周期', () => {
+  it('只在实际高度达到阈值、纹理边长受支持且未启用省流量时允许请求', () => {
+    expect(canLoadHighResolutionDay(1, 4096, false)).toBe(true);
+    expect(canLoadHighResolutionDay(0.72, 8192, false)).toBe(true);
+    expect(canLoadHighResolutionDay(1.0001, 8192, false)).toBe(false);
+    expect(canLoadHighResolutionDay(0.72, 4095, false)).toBe(false);
+    expect(canLoadHighResolutionDay(0.72, 8192, true)).toBe(false);
+  });
+
+  it('已有 GL 错误会被记录并阻止候选纹理初始化', () => {
+    const errors = [0x0500, 0];
+    const gl = {
+      NO_ERROR: 0,
+      getError: () => errors.shift() ?? 0,
+      isContextLost: () => false,
+    } as unknown as WebGLRenderingContext;
+    let initCalls = 0;
+    const renderer = { initTexture: () => initCalls++ } as unknown as Pick<WebGLRenderer, 'initTexture'>;
+
+    const result = prepareCandidateTexture(renderer, gl, {} as Texture, () => true);
+    expect(result).toEqual({ kind: 'gl-errors', phase: 'preexisting', errors: [0x0500], drained: true });
+    expect(initCalls).toBe(0);
+  });
+
+  it('有限错误队列无法清空时中止增强，并检测 initTexture 后的 GL 错误', () => {
+    const stuckErrors = Array.from({ length: MAX_GL_ERROR_DRAIN_ATTEMPTS }, () => 0x0502);
+    const stuckGl = {
+      NO_ERROR: 0,
+      getError: () => stuckErrors.shift() ?? 0,
+      isContextLost: () => false,
+    } as unknown as WebGLRenderingContext;
+    const skipped = prepareCandidateTexture({ initTexture: () => undefined } as unknown as Pick<WebGLRenderer, 'initTexture'>, stuckGl, {} as Texture, () => true);
+    expect(skipped).toEqual({ kind: 'gl-errors', phase: 'preexisting', errors: Array(MAX_GL_ERROR_DRAIN_ATTEMPTS).fill(0x0502), drained: false });
+
+    for (const errorCode of [0x0502, 0x0505]) {
+      const errors = [0];
+      const uploadGl = {
+        NO_ERROR: 0,
+        getError: () => errors.shift() ?? 0,
+        isContextLost: () => false,
+      } as unknown as WebGLRenderingContext;
+      const uploaded = prepareCandidateTexture(
+        { initTexture: () => errors.push(errorCode) } as unknown as Pick<WebGLRenderer, 'initTexture'>,
+        uploadGl,
+        {} as Texture,
+        () => true,
+      );
+      expect(uploaded).toEqual({ kind: 'gl-errors', phase: 'upload', errors: [errorCode], drained: true });
+    }
+  });
+
+  it('在 context loss、同步异常与重复释放时保留安全生命周期', () => {
+    const lostGl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => true,
+    } as unknown as WebGLRenderingContext;
+    const lost = prepareCandidateTexture({ initTexture: () => undefined } as unknown as Pick<WebGLRenderer, 'initTexture'>, lostGl, {} as Texture, () => true);
+    expect(lost).toEqual({ kind: 'context-lost' });
+
+    const cleanGl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => false,
+    } as unknown as WebGLRenderingContext;
+    const thrown = new Error('upload failed');
+    const failed = prepareCandidateTexture({ initTexture: () => { throw thrown; } } as unknown as Pick<WebGLRenderer, 'initTexture'>, cleanGl, {} as Texture, () => true);
+    expect(failed).toEqual({ kind: 'init-threw', error: thrown });
+
+    const disposedPerMount: number[] = [];
+    for (let mount = 0; mount < 2; mount++) {
+      let disposeCalls = 0;
+      const texture = { image: 'decoded image', dispose: () => disposeCalls++ } as unknown as Texture;
+      const owned = new Set([texture]);
+      const disposeCount = Number(disposeOwnedTexture(texture, owned)) + Number(disposeOwnedTexture(texture, owned));
+      expect(texture.image).toBeNull();
+      expect(disposeCalls).toBe(1);
+      disposedPerMount.push(disposeCount);
+    }
+    expect(disposedPerMount).toEqual([1, 1]);
+  });
+
+  it('GL 队列干净且场景仍存活时才完成候选纹理初始化', () => {
+    const gl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => false,
+    } as unknown as WebGLRenderingContext;
+    let initCalls = 0;
+    const renderer = { initTexture: () => initCalls++ } as unknown as Pick<WebGLRenderer, 'initTexture'>;
+
+    expect(prepareCandidateTexture(renderer, gl, {} as Texture, () => true)).toEqual({ kind: 'ready' });
+    expect(initCalls).toBe(1);
+    expect(prepareCandidateTexture(renderer, gl, {} as Texture, () => false)).toEqual({ kind: 'disposed' });
+    expect(initCalls).toBe(1);
+  });
+
+  it('候选纹理上传成功后才替换实际地球材质贴图', () => {
+    const previousDayTexture = new Texture();
+    const highResTexture = new Texture();
+    const material = new MeshPhongMaterial({ map: previousDayTexture });
+    const gl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => false,
+    } as unknown as WebGLRenderingContext;
+    let initializedTexture: Texture | null = null;
+    let mapDuringInitialization: Texture | null = null;
+    const renderer = {
+      initTexture: (texture: Texture) => {
+        initializedTexture = texture;
+        mapDuringInitialization = material.map;
+      },
+    } as unknown as Pick<WebGLRenderer, 'initTexture'>;
+
+    expect(prepareAndSwapMaterialMap(renderer, gl, material, highResTexture, () => true)).toEqual({ kind: 'ready' });
+    expect(initializedTexture).toBe(highResTexture);
+    expect(mapDuringInitialization).toBe(previousDayTexture);
+    expect(material.map).toBe(highResTexture);
+  });
+
+  it('initTexture 期间 context loss 时保留原地球材质贴图', () => {
+    const previousDayTexture = new Texture();
+    const highResTexture = new Texture();
+    const material = new MeshPhongMaterial({ map: previousDayTexture });
+    let contextLost = false;
+    let initCalls = 0;
+    const gl = {
+      NO_ERROR: 0,
+      getError: () => 0,
+      isContextLost: () => contextLost,
+    } as unknown as WebGLRenderingContext;
+    const renderer = {
+      initTexture: () => {
+        initCalls++;
+        contextLost = true;
+      },
+    } as unknown as Pick<WebGLRenderer, 'initTexture'>;
+
+    expect(prepareAndSwapMaterialMap(renderer, gl, material, highResTexture, () => true)).toEqual({ kind: 'context-lost' });
+    expect(initCalls).toBe(1);
+    expect(material.map).toBe(previousDayTexture);
   });
 });

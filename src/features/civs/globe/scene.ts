@@ -1,6 +1,8 @@
 import { cameraPositionFromPose, clamp, clampPose, dotVec3, GLOBE_FOV_DEG, interpolatePose, latLngToUnitVec3, MAX_ALTITUDE, MIN_ALTITUDE } from './math';
 import { ATMOSPHERE_FRAGMENT_SHADER, ATMOSPHERE_VERTEX_SHADER, createStarfieldBuffers, readGlobePalette } from './shaders';
+import { canLoadHighResolutionDay, disposeOwnedTexture, MAX_GL_ERROR_DRAIN_ATTEMPTS, prepareAndSwapMaterialMap } from './textureUpgrade';
 import type { CameraPose, GlobeSceneCallbacks, GlobeSceneHandle, GlobeTextureUrls, ProjectedPoint, Vec3 } from './types';
+import type { Texture } from 'three';
 
 /** 零依赖同步探测 WebGL 支持；无 WebGL 时不下载 three 与贴图。 */
 export function detectWebGLSupport(): boolean {
@@ -88,24 +90,40 @@ export async function mountGlobeScene(
 
   let disposed = false;
   let contextLost = false;
+  const ownedTextures = new Set<Texture>();
+  const ownTexture = (texture: Texture) => {
+    ownedTextures.add(texture);
+    return texture;
+  };
+  const disposeTexture = (texture: Texture) => disposeOwnedTexture(texture, ownedTextures);
   const onTextureError = () => {
     if (!disposed) options.callbacks.onError();
+  };
+  const onTextureLoaded = (texture: Texture) => {
+    if (disposed || contextLost) disposeTexture(texture);
   };
 
   const loader = new TextureLoader();
   const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const dayTex = loader.load(options.textureUrls.day, undefined, undefined, onTextureError);
+  let dayLoaded = false;
+  let dayTex = ownTexture(loader.load(options.textureUrls.day, (texture) => {
+    if (disposed || contextLost) {
+      disposeTexture(texture);
+      return;
+    }
+    dayLoaded = true;
+  }, undefined, onTextureError));
   dayTex.colorSpace = SRGBColorSpace;
   dayTex.anisotropy = maxAniso;
 
-  const bumpTex = loader.load(options.textureUrls.bump, undefined, undefined, onTextureError);
+  const bumpTex = ownTexture(loader.load(options.textureUrls.bump, onTextureLoaded, undefined, onTextureError));
   bumpTex.colorSpace = NoColorSpace;
   bumpTex.anisotropy = maxAniso;
 
-  const specTex = loader.load(options.textureUrls.specular, undefined, undefined, onTextureError);
+  const specTex = ownTexture(loader.load(options.textureUrls.specular, onTextureLoaded, undefined, onTextureError));
   specTex.colorSpace = NoColorSpace;
 
-  const cloudsTex = loader.load(options.textureUrls.clouds, undefined, undefined, onTextureError);
+  const cloudsTex = ownTexture(loader.load(options.textureUrls.clouds, onTextureLoaded, undefined, onTextureError));
   cloudsTex.colorSpace = NoColorSpace;
 
   const earthGeo = new SphereGeometry(1, 64, 48);
@@ -119,6 +137,63 @@ export async function mountGlobeScene(
   });
   const earthMesh = new Mesh(earthGeo, earthMat);
   scene.add(earthMesh);
+
+  let highResDayRequested = false;
+  const maybeLoadHighResolutionDay = () => {
+    if (highResDayRequested || !dayLoaded || disposed || contextLost) return;
+    const saveData = typeof navigator !== 'undefined' && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    if (!canLoadHighResolutionDay(pose.altitude, renderer.capabilities.maxTextureSize, saveData)) return;
+    highResDayRequested = true;
+
+    let candidate: Texture | null = null;
+    let candidateLoadFailed = false;
+    try {
+      candidate = loader.load(
+        options.textureUrls.dayHighRes,
+        (texture) => {
+          if (disposed || contextLost) {
+            disposeTexture(texture);
+            return;
+          }
+          if (!ownedTextures.has(texture)) ownTexture(texture);
+          texture.colorSpace = SRGBColorSpace;
+          texture.anisotropy = maxAniso;
+
+          const result = prepareAndSwapMaterialMap(renderer, renderer.getContext(), earthMat, texture, () => !disposed && !contextLost);
+          if (result.kind === 'ready') {
+            const previousDayTexture = dayTex;
+            dayTex = texture;
+            disposeTexture(previousDayTexture);
+            return;
+          }
+
+          if (result.kind === 'gl-errors') {
+            const codes = result.errors.map((code) => `0x${code.toString(16).padStart(4, '0')}`).join(', ');
+            const undrained = result.drained ? '' : `; error queue did not clear within ${MAX_GL_ERROR_DRAIN_ATTEMPTS} reads`;
+            console.warn(`[civ-globe] 4K texture initialization abandoned (${result.phase}); observed WebGL errors: ${codes || 'none'}${undrained}`);
+          } else if (result.kind === 'error-check-threw') {
+            console.warn(`[civ-globe] 4K texture initialization abandoned (${result.phase}); WebGL error check threw`, result.error);
+          } else if (result.kind === 'init-threw') {
+            console.warn('[civ-globe] 4K texture initialization threw; keeping the 2K map', result.error);
+          }
+          disposeTexture(texture);
+        },
+        undefined,
+        () => {
+          candidateLoadFailed = true;
+          if (candidate) disposeTexture(candidate);
+          if (!disposed) console.warn('[civ-globe] 4K texture request or image decode failed; keeping the 2K map');
+        },
+      );
+      ownTexture(candidate);
+      candidate.colorSpace = SRGBColorSpace;
+      candidate.anisotropy = maxAniso;
+      if (candidateLoadFailed) disposeTexture(candidate);
+    } catch (error) {
+      if (candidate) disposeTexture(candidate);
+      if (!disposed) console.warn('[civ-globe] 4K texture request failed; keeping the 2K map', error);
+    }
+  };
 
   const cloudGeo = new SphereGeometry(1.012, 48, 36);
   const cloudMat = new MeshLambertMaterial({
@@ -319,12 +394,14 @@ export async function mountGlobeScene(
 
     syncCameraAndLights();
     renderer.render(scene, camera);
+    maybeLoadHighResolutionDay();
     options.callbacks.onFrame(pose, projectPoint, { width: stageW, height: stageH }, { interacting: activePointers.size > 0, flying: flyState !== null });
     rafId = requestAnimationFrame(tick);
   };
 
   syncCameraAndLights();
   renderer.render(scene, camera);
+  maybeLoadHighResolutionDay();
   options.callbacks.onFrame(pose, projectPoint, { width: stageW, height: stageH }, { interacting: false, flying: false });
   options.callbacks.onReady();
   rafId = requestAnimationFrame(tick);
@@ -393,10 +470,7 @@ export async function mountGlobeScene(
       cloudMat.dispose();
       atmoGeo.dispose();
       atmoMat.dispose();
-      dayTex.dispose();
-      bumpTex.dispose();
-      specTex.dispose();
-      cloudsTex.dispose();
+      for (const texture of [...ownedTextures]) disposeTexture(texture);
       renderer.dispose();
       canvas.remove();
     },
