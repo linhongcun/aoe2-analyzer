@@ -51,12 +51,6 @@
       "tbEn": {
         "type": "string"
       },
-      "fl": {
-        "type": "number"
-      },
-      "pk": {
-        "type": "number"
-      },
       "op": {
         "type": "string"
       },
@@ -69,7 +63,7 @@
         "pattern": "^[a-z]*$"
       }
     },
-    "required": ["en", "zh", "ty", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "fl", "pk", "op", "py", "pyi"],
+    "required": ["en", "zh", "ty", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "op", "py", "pyi"],
     "additionalProperties": false
   },
   "minItems": 1

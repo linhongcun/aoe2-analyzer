@@ -11,7 +11,6 @@ const pyPrefix = (c: Pick<Civ, 'py' | 'pyi'>, q: string) => {
 export interface CivFilter {
   q: string;
   ty: string;
-  pos: string;
   dlc: string;
 }
 
@@ -25,5 +24,5 @@ export const civNameMatches = (c: Pick<Civ, 'zh' | 'en' | 'py' | 'pyi'>, q: stri
 export const filterCivs = (list: Civ[], f: CivFilter) =>
   list.filter(
     (c) =>
-      civNameMatches(c, f.q) && (!f.ty || (c.ty as string[]).includes(f.ty)) && (!f.pos || (f.pos === 'fl' ? c.fl >= 7 : c.pk >= 7)) && dlcMatch(c.dlc, f.dlc),
+      civNameMatches(c, f.q) && (!f.ty || (c.ty as string[]).includes(f.ty)) && dlcMatch(c.dlc, f.dlc),
   );

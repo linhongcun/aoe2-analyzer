@@ -165,8 +165,13 @@ class TestChineseBonusTypo1408(unittest.TestCase):
             data = {'civs': {'Chinese': {'help_string_id': 120155, 'name_string_id': 10276}}}
             for filename, value in [('data.json', data), ('zh.json', zh), ('en.json', en)]:
                 (cache / filename).write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
-            for filename in ['civ_ratings.json', 'civ_text_corrections.json']:
-                (root / 'data/sources' / filename).write_bytes((ROOT / 'data/sources' / filename).read_bytes())
+            meta = json.loads((ROOT / 'data/sources/civ_meta.json').read_text(encoding='utf-8'))
+            (root / 'data/sources/civ_meta.json').write_text(
+                json.dumps({key: meta[key] for key in data['civs']}, ensure_ascii=False), encoding='utf-8'
+            )
+            (root / 'data/sources/civ_text_corrections.json').write_bytes(
+                (ROOT / 'data/sources/civ_text_corrections.json').read_bytes()
+            )
             result = subprocess.run(
                 [sys.executable, str(ROOT / 'scripts/civs_build.py')],
                 cwd=root,

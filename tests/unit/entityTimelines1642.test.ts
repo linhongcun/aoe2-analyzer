@@ -307,7 +307,9 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
       expect(calibration.correctedText.startsWith('188329版本补丁后，')).toBe(true);
       expect(calibration.fromVersion).toBe('185872');
       expect(calibration.toVersion).toBe('188329');
-      expect(calibration.evidence).toContain('data/game/patches/188329.json');
+      expect(calibration.evidence).toContain('https://www.ageofempires.com/news/age-of-empires-ii-de-update-188329/');
+      expect(calibration.evidence).toContain('data/patch-notes/188329.json');
+      expect(calibration.evidence).toContain('docs/patch-notes/188329.md');
     }
 
     expect(civsShard.entities.Varangians!.status).toBe('no-log');

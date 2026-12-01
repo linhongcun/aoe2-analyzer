@@ -17,7 +17,7 @@ import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/Det
 import { session } from '../../../shared/utils/sticky';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
-import { HistoricalEntityDetail } from '../../../shared/ui/PatchHistory';
+import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { readBrowseReturn } from '../logic/browse';
@@ -162,7 +162,7 @@ export default function CivDetail({ techTree }: { techTree: TechTreeComponent })
     const origin = readLiveCivBrowseOrigin(location.state, targetCiv);
     return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} state={origin && makeCivBrowseRestoreState({ ...origin, targetCiv })} replace />;
   }
-  if (!c) return <HistoricalEntityDetail target={{ targetType: 'civ', targetId: en }} />;
+  if (!c) return <NotFound />;
   return <CivReading c={c} techTree={techTree} />;
 }
 

@@ -68,7 +68,6 @@ const structureMutations: Mutation[] = [
   { file: 'siege', path: ['ageAutoBuildings', '117', 'age'], value: 5 },
   { file: 'siege', path: ['audit', 'ageAutoBuildings', 0, 'ignoredUpgradeCommands'], value: 'bad' },
   { file: 'build-orders/hybrid-fish-18', path: ['steps', 0, 'actions'], value: [{ type: 'train', unit: '83' }] },
-  { file: 'patches/185872', path: ['entries', 0, 'source'], value: '/internal/patch-notes' },
   { file: 'scripted_unmodeled_mechanisms', path: ['units', 0, 'kind'], value: 'invalid' },
   { file: 'scripted_unmodeled_mechanisms', path: ['techs', 0, 'techId'], value: '910' },
   { file: 'scripted_unmodeled_mechanisms', path: ['meta', 'extra'], value: true },
@@ -134,10 +133,7 @@ describe('#285 生成数据保留各领域的精确结构', () => {
 const sourceMutations: Mutation[] = [
   { file: 'garrison', path: ['meta', 'patch'], value: 'SHA256: internal digest' },
   { file: 'relic_income', path: ['meta', 'patch'], value: 'CSV row 1' },
-  { file: 'patches/81058', path: ['entries', 0, 'relatedTargets', 0, 'relation'], value: 'commit abcdef12' },
   { file: 'market', path: ['engine', 'sources', 0, 'scope'], value: '由 CSV 行计算' },
-  { file: 'patches/185872', path: ['entries', 0, 'originalText'], value: 'commit abcdef12' },
-  { file: 'patches/185872', path: ['entries', 0, 'scopeNote'], value: '参见 scripts/history_build.py' },
   { file: 'build-orders/hybrid-fish-18', path: ['sources', 0, 'ref'], value: 'owner/repository@abcdef12' },
   { file: 'build-orders/hybrid-fish-18', path: ['sources', 0, 'section'], value: 'src/content/build-orders/example.yaml' },
   { file: 'build-orders/hybrid-fish-18', path: ['license'], value: '提交 abcdef12 转写' },

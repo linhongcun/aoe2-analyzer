@@ -31,8 +31,6 @@ const detailSamples: Record<string, string> = {
   'tree-civ': '/tree/Franks',
   'building-detail': '/building/109',
   'glossary-term': '/glossary/maa',
-  'legacy-patches': '/patches',
-  'legacy-patch-detail': '/patches/185872',
 };
 // Keep the registry authoritative. An unrepresented dynamic route fails visibly.
 const routes = PAGES.filter((entry) => entry.kind !== 'redirect').map((entry) => {

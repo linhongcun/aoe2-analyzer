@@ -23,10 +23,9 @@ export interface ResolvedRequirement extends RequirementCondition {
 export interface CivRequirementFilters {
   q: string;
   ty: string;
-  pos: string;
   dlc: string;
 }
-export const EMPTY_CIV_FILTERS: CivRequirementFilters = { q: '', ty: '', pos: '', dlc: '' };
+export const EMPTY_CIV_FILTERS: CivRequirementFilters = { q: '', ty: '', dlc: '' };
 export const requirementToken = (ref: RequirementRef) => `${ref.kind === 'unit' ? 'u' : 't'}:${ref.id}`;
 
 /** 接受 getAll('req')；重复 query 键均参与 AND，格式错误和空片段保留供删除。 */
@@ -88,7 +87,7 @@ export function searchRequirements(ctx: Pick<RequirementContext, 'units' | 'tech
 /** 带任一筛选参数的链接拥有完整筛选状态；缺失项为空，不叠加接收者的 sticky。 */
 export function readCivRequirements(params: URLSearchParams, sticky: CivRequirementFilters) {
   const owned = ['req', 'q', 'ty', 'pos', 'dlc'].some((key) => params.has(key));
-  const filters = owned ? { q: params.get('q') ?? '', ty: params.get('ty') ?? '', pos: params.get('pos') ?? '', dlc: params.get('dlc') ?? '' } : sticky;
+  const filters = owned ? { q: params.get('q') ?? '', ty: params.get('ty') ?? '', dlc: params.get('dlc') ?? '' } : sticky;
   return { filters, conditions: parseRequirements(params.getAll('req')), owned };
 }
 

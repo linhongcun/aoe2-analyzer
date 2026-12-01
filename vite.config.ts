@@ -33,7 +33,6 @@ const CATALOG_COUNTS = {
   techs: (JSON.parse(readFileSync('data/game/techs.json', 'utf8')) as unknown[]).length,
   buildings: (JSON.parse(readFileSync('data/game/buildings.json', 'utf8')) as unknown[]).length,
   builds: readdirSync('data/game/build-orders').filter((f) => f.endsWith('.json')).length,
-  patches: readdirSync('data/game/patches').filter((f) => f.endsWith('.json')).length,
 };
 
 // base './'：GitHub Pages 子路径 /aoe2-analyzer/ 与本地预览都可用（配合 HashRouter）

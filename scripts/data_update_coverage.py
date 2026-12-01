@@ -335,10 +335,10 @@ def check(
     nested_set = {step['script'] for step in data['nestedInBuildData']}
     for script in sorted(skip_scripts & (direct_scripts | nested_set)):
         errors.append(f'编排漂移：{script} 不能同时列入故意不跑和实际运行')
-    for required in ('scripts/patches_build.py', 'scripts/history_build.py', 'scripts/map_previews.py', 'scripts/map_catalog_build.py'):
+    for required in ('scripts/map_previews.py', 'scripts/map_catalog_build.py'):
         if required not in skip_scripts:
             errors.append(f'漏登记：{required} 必须列入故意不跑')
-    for basename in ('patches_build.py', 'history_build.py', 'map_previews.py', 'map_catalog_build.py', 'data/game/patches'):
+    for basename in ('map_previews.py', 'map_catalog_build.py'):
         if basename in data_update:
             errors.append(f'补丁历史：data_update.py 不得写入或调用 {basename}')
     if 'patch_notes.write(' not in data_update:
@@ -490,68 +490,9 @@ def check(
     except json.JSONDecodeError as exc:
         pins = {}
         errors.append(f'补丁历史：无法解析 data_sources.json：{exc}')
-    history = data['patchHistory']
-    pin_build = (pins.get('patch') or {}).get('build')
-    if pin_build != history['pinBuildIs']:
-        errors.append(
-            f'补丁历史：当前 pin 是 {pin_build}，覆盖清单 pinBuildIs 仍是 {history["pinBuildIs"]}。'
-            '本检查只拒绝改写已锁定档案的身份常量，不检查新补丁档案是否已经建立。'
-            '不要改写 data/game/patches/188329.json 或 patches_188329.py 的 FIXED_COMMITS / DAT_SHA256。'
-            '只把清单里的 pinBuildIs 改成新号，并不能证明新档案存在。'
-        )
     asset_sources = pins.get('assetSources') or {}
     if 'mapPreviews' not in asset_sources:
         errors.append('漏登记：data_sources.json 缺少 assetSources.mapPreviews')
-    def locked(build: str) -> dict | None:
-        matches = [item for item in history['locked'] if item['build'] == build]
-        if len(matches) != 1:
-            errors.append(f'漏登记：覆盖清单必须恰好有一份 {build} 档案')
-            return None
-        return matches[0]
-
-    locked_188329 = locked('188329')
-    if locked_188329:
-        module = text(locked_188329['module'])
-        if locked_188329['assertText'] not in module:
-            errors.append('补丁历史：patches_188329.py 必须继续断言 pin 就是 188329，不能改成跟随当前 pin')
-        try:
-            commits = assigned_value(module, 'FIXED_COMMITS')
-            digest = assigned_value(module, 'DAT_SHA256')
-            identity = locked_188329['identity']
-            if commits != {key: identity[key] for key in ('dat', 'aoe2techtree', 'halfon')} or digest != identity['datSha256']:
-                errors.append('补丁历史：188329 的 FIXED_COMMITS 或 DAT_SHA256 与覆盖清单不一致，不能改写这份历史')
-            if pin_build == 188329:
-                source_commits = {key: value['commit'] for key, value in pins['sources'].items()}
-                if source_commits != commits or pins['sources']['dat']['sha256'] != digest:
-                    errors.append('补丁历史：当前 pin 与 188329 锁定身份不一致')
-        except (SyntaxError, ValueError, KeyError, TypeError) as exc:
-            errors.append(f'补丁历史：无法核对 188329 锁定身份：{exc}')
-    locked_185872 = locked('185872')
-    if locked_185872:
-        try:
-            historical = assigned_value(text(locked_185872['module']), locked_185872['constant'])
-            if historical != locked_185872['sha256']:
-                errors.append('补丁历史：185872 的 HISTORICAL_SHA256 与覆盖清单不一致')
-        except (SyntaxError, ValueError) as exc:
-            errors.append(f'补丁历史：无法核对 185872：{exc}')
-    try:
-        history_keys = list(assigned_value(text(history['historyScript']), 'PATCHES'))
-    except (SyntaxError, ValueError) as exc:
-        history_keys = []
-        errors.append(f'补丁历史：无法读取 history_build.PATCHES：{exc}')
-    if history_keys != history['historyBuilds']:
-        errors.append('编排漂移：history_build.py 的历史版本与覆盖清单不一致')
-    if '188329' in history_keys or '185872' in history_keys:
-        errors.append('补丁历史：history_build.py 不能收编 185872 或 188329')
-    for rel in [item['output'] for item in history['locked'] if item.get('output')] + history['historyOutputs']:
-        raw = text(rel)
-        try:
-            archive_id = json.loads(raw).get('id') if raw else None
-        except json.JSONDecodeError:
-            archive_id = None
-        build = Path(rel).stem
-        if archive_id != build:
-            errors.append(f'补丁历史：{rel} 的 id 不是 {build}')
 
     try:
         package = json.loads(text('package.json'))

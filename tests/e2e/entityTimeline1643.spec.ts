@@ -143,7 +143,7 @@ test('无日志空态（含 no-log 共享单位页）、骨架加载态与失败
   }
 });
 
-test('实体历史保留，旧版本路径和书签替换到新落点', async ({ page }) => {
+test('旧版本路径 replace 回首页，退役与缺失实体统一 NotFound', async ({ page }) => {
   const errors = watchErrors(page);
 
   await page.goto('./#/tech/435');
@@ -153,51 +153,65 @@ test('实体历史保留，旧版本路径和书签替换到新落点', async ({
   await expect(page.locator('#tech h1')).toBeVisible();
   await expect(page.locator('#tech-history')).toHaveCount(0);
 
-  for (const retiredPath of ['#/tech/716', '#/tech/legacy-berserkergang', '#/tech/legacy-zealotry']) {
-    await page.goto(`./${retiredPath}`);
-    await expect(page.locator('#historical-entity')).toBeVisible();
-    await expect(page.getByText('历史档案，当前数据目录未收录')).toBeVisible();
+  for (const missingPath of ['#/tech/716', '#/tech/legacy-berserkergang', '#/tech/legacy-zealotry', '#/tech/99999']) {
+    await page.goto(`./${missingPath}`);
+    await expect(page.locator('.not-found-page')).toBeVisible();
+    await expect(page.locator('#historical-entity')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: '找不到该页', exact: true })).toBeVisible();
+    await expect(page).toHaveTitle('找不到该页 | 帝国时代 II 分析器');
   }
 
-  // 有效旧实体书签进入对应实体
-  const redirects: readonly [string, RegExp][] = [
-    ['#/patches?obj=civ:chinese', /#\/civ\/Chinese\?tab=history$/],
-    ['#/patches?obj=civ:franks', /#\/civ\/Franks\?tab=history$/],
-    ['#/patches?histEntity=civ/Franks', /#\/civ\/Franks\?tab=history$/],
-    ['#/patches?histEntity=civ/FRANKS', /#\/civ\/Franks\?tab=history$/],
-    ['#/patches?obj=unit:1252', /#\/unit\/1252\?tab=history$/],
-    ['#/patches?obj=building:79', /#\/building\/79\?tab=history$/],
-    ['#/patches?obj=tech:435', /#\/tech\/435$/],
-    ['#/patches?obj=tech:716@retired', /#\/tech\/716\?tab=history$/],
-    ['#/patches?histEntity=tech/legacy-berserkergang@retired', /#\/tech\/legacy-berserkergang\?tab=history$/],
-  ];
-  for (const [from, expected] of redirects) {
-    await page.goto('about:blank');
-    await page.goto(`./${from}`);
-    await expect(page).toHaveURL(expected);
+  for (const [path, section] of [
+    ['#/unit/99999', '单位'],
+    ['#/building/99999', '建筑'],
+    ['#/civ/Unknown', '文明'],
+  ] as const) {
+    await page.goto(`./${path}`);
+    await expect(page.locator('.not-found-page')).toBeVisible();
+    await expect(page).toHaveTitle('找不到该页 | 帝国时代 II 分析器');
+    const crumbs = page.locator('nav[aria-label="面包屑"]');
+    await expect(crumbs.getByRole('link', { name: section, exact: true })).toBeVisible();
+    await expect(crumbs).toContainText('找不到该页');
   }
 
-  // 无书签、筛选、无效/重复/冲突实体及旧版本页都回首页
-  const homePaths = [
+  await page.goto('./#/unit/99999');
+  const suggestions = page.locator('.not-found-suggestions a');
+  await expect(suggestions.nth(0)).toHaveText('单位');
+  await expect(suggestions.nth(1)).toHaveText('单位 PK');
+  expect(await suggestions.count()).toBeLessThanOrEqual(3);
+
+  // 所有旧版本页与旧实体书签（包括曾有效的 obj/histEntity 参数）都 replace 到干净首页。
+  const legacyPaths = [
     '#/patches',
+    '#/patches/185872',
     '#/patches?q=archer&kind=nerf&type=unit&civ=Franks&ctype=fix',
+    '#/patches?obj=civ:chinese',
+    '#/patches?obj=civ:franks',
+    '#/patches?histEntity=civ/Franks',
+    '#/patches?histEntity=civ/FRANKS',
+    '#/patches?obj=unit:1252',
+    '#/patches?obj=building:79',
+    '#/patches?obj=tech:435',
+    '#/patches?obj=tech:716@retired',
+    '#/patches?histEntity=tech/legacy-berserkergang@retired',
     '#/patches?obj=foo:1',
     '#/patches?obj=unit:999999',
     '#/patches?obj=civ:Franks&obj=civ:Chinese',
     '#/patches?obj=unit:1252&histEntity=unit/1231',
-    '#/patches?obj=tech:@retired',
-    '#/patches?obj=tech:bad@retired',
-    '#/patches?obj=tech:716',
     '#/patches/185872?obj=unit:1252',
   ];
-  for (const path of homePaths) {
+  for (const path of legacyPaths) {
     await page.goto('about:blank');
     await page.goto(`./${path}`);
     await expect(page).toHaveURL(/#\/$/);
+    await expect(page.locator('#home')).toBeVisible();
   }
 
   await page.goto('./#/unit/1252');
-  await page.evaluate(() => { window.location.hash = '/patches/185872?obj=unit:1252'; });
+  await expect(page.locator('#unit')).toBeVisible();
+  await page.evaluate(() => {
+    window.location.hash = '/patches/185872?obj=unit:1252';
+  });
   await expect(page).toHaveURL(/#\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/unit\/1252$/);
@@ -454,7 +468,7 @@ test('360x760 窄屏长标题双行换行时节点仍锚定首行文字中心且
   expect(errors).toEqual([]);
 });
 
-test('文明页去壳纯化：跨文明刷新重置、章节焦点环与三旧入口契约', async ({ page }) => {
+test('文明页去壳纯化：跨文明刷新重置、章节焦点环与历史入口契约', async ({ page }) => {
   const errors = watchErrors(page);
   const setHash = (h: string) => page.evaluate((next) => { window.location.hash = next; }, h);
   const expectAtPatches = async () => {
@@ -489,12 +503,10 @@ test('文明页去壳纯化：跨文明刷新重置、章节焦点环与三旧�
   await expectAtPatches();
   await page.goBack();
   await expect(page).toHaveURL(/#\/civs$/);
-  for (const [from, urlRe] of [['#/civ/Chinese?tab=history', /#\/civ\/Chinese\?tab=history$/], ['#/patches?obj=civ:chinese', /#\/civ\/Chinese\?tab=history$/], ['#/patches?histEntity=civ/Franks', /#\/civ\/Franks\?tab=history$/]] as const) {
-    await page.goto('about:blank');
-    await page.goto(`./${from}`);
-    await expect(page).toHaveURL(urlRe);
-    await expectAtPatches();
-  }
+  await page.goto('about:blank');
+  await page.goto('./#/civ/Chinese?tab=history');
+  await expect(page).toHaveURL(/#\/civ\/Chinese\?tab=history$/);
+  await expectAtPatches();
   expect(errors).toEqual([]);
 });
 

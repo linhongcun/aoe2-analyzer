@@ -11,7 +11,6 @@ const mainPush = { GITHUB_EVENT_NAME: 'push', CI_E2E_FULL: 'true', GITHUB_REF: '
 const spec = (name: string) => `tests/e2e/${name}.spec.ts`;
 const HARD = [
   'v0300-338',
-  'screenshots',
   'stepContrast',
   'overflow64',
   'cardWrap78',
@@ -147,7 +146,7 @@ it('#659 narrow main/PR retain the duel regressions, while nightly and edits to 
   const nightly = applyBrowserPolicy(duel, { GITHUB_EVENT_NAME: 'schedule', CI_E2E_FULL: 'true' });
   expect(nightly).toMatchObject({ browser: 'full', full: true, data: true });
   expect(testCommand(nightly, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
-  const removed = applyBrowserPolicy(planChanges([change(spec('v0300-338')), change(spec('overflow64')), change(spec('screenshots'))]), pr);
+  const removed = applyBrowserPolicy(planChanges([change(spec('v0300-338')), change(spec('overflow64'))]), pr);
   expect(removed).toMatchObject({ browser: 'full', full: true });
   expect(testCommand(removed, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
   expect(applyBrowserPolicy(planChanges([change(spec('v0300-338'))]), mainPush)).toMatchObject({ browser: 'full', full: true });

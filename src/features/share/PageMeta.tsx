@@ -23,6 +23,7 @@ export default function PageMeta({
   const meta = notFound ? notFoundMeta : (PAGE_META[key] ?? PAGE_META['/']!);
   const shareSearch = omitShareSearch ? '' : search;
   useEffect(() => {
+    if (!notFound && document.documentElement.dataset.notFoundPage === 'true') return;
     // issue 775：首页 metaTitle 就是站点名，不能拼成「帝国时代 II 分析器 | 帝国时代 II 分析器」。
     const canonicalTitle = meta.title === SITE_NAME ? SITE_NAME : `${meta.title} | ${SITE_NAME}`;
     document.title = key === '/production' ? `${PRODUCTION_MODE_LABELS[selectedProductionMode(productionMode(search))]} | ${SITE_NAME}` : canonicalTitle;
