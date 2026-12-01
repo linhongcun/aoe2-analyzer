@@ -96,8 +96,7 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
       if (source === 'tooltip') setHoverTooltip(value);
       if (source === 'focus') setFocused(value);
       if (!value && !sources.current.button && !sources.current.tooltip && !sources.current.focus) {
-        escapeHoverRegion.current = null;
-        setSuppressed(false);
+        if (!escapeHoverRegion.current) setSuppressed(false);
         scheduleClose();
       }
     },

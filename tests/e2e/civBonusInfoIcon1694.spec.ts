@@ -102,6 +102,10 @@ test.describe('civ bonus info icon', () => {
       await trigger.hover();
       await page.waitForTimeout(30);
       await expect(tip).toHaveCount(0);
+      await page.mouse.move(tipBox!.x + tipBox!.width / 2, tipBox!.y + tipBox!.height / 2);
+      await trigger.hover();
+      await page.waitForTimeout(30);
+      await expect(tip).toHaveCount(0);
       await page.mouse.move(8, 8);
       await trigger.hover();
       await expect(tip).toBeVisible();
