@@ -1,5 +1,10 @@
 // #899 建筑详情。只覆盖规格点名的行为和 82/84/87 有限代表页，不是 38 座建筑验收，也不证明静态结构图。
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const patchBuild = (
+  JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as { patch: { build: number } }
+).patch.build;
 
 async function open(page: Page, hash: string) {
   await page.goto('./#' + hash);
@@ -353,4 +358,127 @@ test('1280 浅色深色和 390 只看城堡市场靶场的代表页', async ({ p
     await expect(page.locator('.bd-jump')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`${id}-390-light.png`), fullPage: false });
   }
+});
+
+const armourFixtures = [
+  {
+    id: 82,
+    name: '城堡',
+    ma: '8',
+    pa: '11',
+    rows: [
+      ['3', '穿刺', '11'],
+      ['4', '近战', '8'],
+      ['11', '所有建筑', '8'],
+      ['21', '标准建筑', '0'],
+      ['26', '城堡', '0'],
+      ['31', '特殊近战', '8'],
+    ],
+  },
+  {
+    id: 117,
+    name: '石墙',
+    ma: '8',
+    pa: '10',
+    rows: [
+      ['3', '穿刺', '10'],
+      ['4', '近战', '8'],
+      ['11', '所有建筑', '16'],
+      ['13', '石质防御', '0'],
+      ['21', '标准建筑', '0'],
+      ['22', '城墙/城门', '0'],
+      ['31', '特殊近战', '8'],
+    ],
+  },
+];
+const armourViewports = [
+  { name: '1280x900', width: 1280, height: 900 },
+  { name: '390x844', width: 390, height: 844 },
+];
+
+for (const building of armourFixtures) {
+  for (const viewport of armourViewports) {
+    test(`#1718 ${building.name} 基础护甲 ${viewport.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await open(page, `/building/${building.id}`);
+      const details = page.locator('#building-core .bd-armour-details');
+      const summary = details.locator('summary');
+      await expect(details).not.toHaveAttribute('open');
+      await expect(summary).toHaveAccessibleName('基础护甲类别');
+      await expect(details.locator('.bd-armour-action-expand')).toBeVisible();
+
+      if (building.id === 82) {
+        await summary.focus();
+        await page.keyboard.press('Enter');
+        await expect(details).toHaveAttribute('open', '');
+        await expect(summary).toBeFocused();
+        await expect(details.locator('.bd-armour-action-collapse')).toBeVisible();
+        await summary.focus();
+        await page.keyboard.press('Space');
+        await expect(details).not.toHaveAttribute('open');
+        await expect(summary).toBeFocused();
+        await summary.focus();
+        await page.keyboard.press('Enter');
+      } else {
+        await summary.click();
+      }
+
+      const table = page.getByRole('table', { name: '基础护甲类别' });
+      await expect(table.locator('thead th')).toHaveText(['编号', '类别', '基础护甲']);
+      const rows = await table.locator('tbody tr').evaluateAll((tableRows) =>
+        tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')),
+      );
+      expect(rows).toEqual(building.rows);
+      await expect(details).toContainText('数值为 0 表示有该类别；未列出的类别，原表没有记录。');
+      await expect(details).toContainText(`DE ${patchBuild} · 未计文明与科技，不代表实际承伤。`);
+      await expect(page.locator('[data-stat="ma"] [data-t="stat-value"]')).toHaveText(building.ma);
+      await expect(page.locator('[data-stat="pa"] [data-t="stat-value"]')).toHaveText(building.pa);
+      if (building.id === 82) await expect(page.getByRole('region', { name: '攻击明细' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    });
+  }
+}
+
+test('#1718 同建筑 query 保留展开态，换建筑后回到收合', async ({ page }) => {
+  await open(page, '/building/82');
+  const details = page.locator('#building-core .bd-armour-details');
+  await details.locator('summary').click();
+  const rows = await details.locator('tbody tr').evaluateAll((tableRows) =>
+    tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')),
+  );
+  const expectRowsUnchanged = async () => {
+    const currentRows = await details.locator('tbody tr').evaluateAll((tableRows) =>
+      tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')),
+    );
+    expect(currentRows).toEqual(rows);
+  };
+  await page.getByRole('button', { name: '打开科技模拟器', exact: true }).click();
+  await expect(page).toHaveURL(/tab=sim/);
+  await expect(details).toHaveAttribute('open', '');
+  await expectRowsUnchanged();
+  await page.getByRole('button', { name: '返回概览', exact: true }).click();
+  await expect(page).toHaveURL(/tab=ov/);
+  await expect(details).toHaveAttribute('open', '');
+
+  await page.locator('#building-civ').click();
+  await page.locator('.cp-panel .cp-q').fill('Britons');
+  await page.locator('.cp-panel [data-civ="Britons"]').click();
+  await expect(page.locator('#building-civ')).toHaveAttribute('data-value', 'Britons');
+  await expect(details).toHaveAttribute('open', '');
+  await expectRowsUnchanged();
+
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '#/building/82?civ=Britons&age=4&techs=380&tab=ov');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page).toHaveURL(/building\/82\?civ=Britons&age=4&techs=380&tab=ov/);
+  await expect(details).toHaveAttribute('open', '');
+  await expectRowsUnchanged();
+
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '#/building/117?civ=Britons&age=4&techs=380&tab=ov');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.locator('#building h1')).toContainText('石墙');
+  await expect(page.locator('#building-core .bd-armour-details')).not.toHaveAttribute('open');
 });

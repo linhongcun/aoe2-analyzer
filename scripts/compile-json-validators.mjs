@@ -10,6 +10,7 @@ const targets = [
   ['charge-attack', 'data-charge-attack.json', "import type { ChargeAttackData } from '../../../domain/chargeAttack';", 'ChargeAttackData'],
   ['wei-spawn', 'wei-spawn.json', "import type { WeiSpawnContext } from '../../../domain/weiEconomy';", 'WeiSpawnContext'],
   ['construction', 'data-construction.json', "import type { CompactConstructionData } from '../../../data/construction';", 'CompactConstructionData'],
+  ['buildings', 'data-buildings.json', "import type { Building } from '../../../domain/types';", "Omit<Building, 'dlc' | 'type'>[]"],
   ['garrison-healing', 'data-garrison-healing.json', "import type { GarrisonHealingData } from '../../../domain/garrisonHealing';", 'GarrisonHealingData'],
   ['scouting', 'content-scouting.json', "import type { ScoutingContent } from '../../../domain/scouting';", 'ScoutingContent'],
   ['page-metadata', 'data-page-metadata.json', "import type { PageMeta } from '../../../domain/sharePage';", 'Record<string, PageMeta>'],

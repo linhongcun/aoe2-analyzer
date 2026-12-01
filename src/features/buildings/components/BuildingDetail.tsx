@@ -35,6 +35,7 @@ import { CostDeltaPills, OrderedCost } from '../../../shared/ui/sim/SimEffective
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Linked, Loading } from '../../../shared/ui/widgets';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
+import { BuildingArmourDetails } from './BuildingArmourDetails';
 import { BuildingCatalog } from './BuildingCatalog';
 import { BuildingCivRank, BuildingCivsHeader } from './BuildingCivRank';
 import { useBuildingHistoryScroll } from './useBuildingHistoryScroll';
@@ -76,6 +77,14 @@ export default function BuildingDetail() {
   const routeState = loc.state as { scrollTo?: string } | null;
   const routeScrollTarget = typeof routeState?.scrollTo === 'string' ? routeState.scrollTo : null;
   const [garrisonDiscountAge, setGarrisonDiscountAge] = useState<{ key: string; age: number } | null>(null);
+  const currentBuildingId = b?.id ?? null;
+  const [armourDisclosure, setArmourDisclosure] = useState<{ buildingId: number | null; open: boolean }>({
+    buildingId: currentBuildingId,
+    open: false,
+  });
+  if (armourDisclosure.buildingId !== currentBuildingId) {
+    setArmourDisclosure({ buildingId: currentBuildingId, open: false });
+  }
   const showCivRank = b ? supportsBuildingCivRank(b) : false;
   const { handleRankStability, resourcesReady: rankResourcesReady } = useBuildingRankStability(b?.id, showCivRank);
   const historyAvailable = tab === 'history' && view.surface === 'overview';
@@ -280,6 +289,12 @@ export default function BuildingDetail() {
               </>
             )}
           </div>
+          <BuildingArmourDetails
+            armours={b.armours}
+            buildingId={b.id}
+            open={armourDisclosure.buildingId === b.id && armourDisclosure.open}
+            onOpenChange={(open) => setArmourDisclosure({ buildingId: b.id, open })}
+          />
           <BuildingAttackDetails atk={b.atk} atks={b.atks} />
         </div>
         <div className="bd-cost-col">

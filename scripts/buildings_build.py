@@ -1,5 +1,5 @@
 # 建筑：aoe2techtree data.json（属性）+ 每文明 trees（可用性、生产/研究项目、说明 id、图标）→ data/game/buildings.json
-import json,glob,os,re,io,urllib.request
+import json,glob,math,os,re,io,urllib.request
 from attack_classes import ATTACK_CLASS_NAMES
 T=os.environ['AOE_CACHE']+'/';d=json.load(open(T+'data.json'));e=json.load(open(T+'en.json'));z=json.load(open(T+'zh.json'))
 civn={v['internal_name'].upper():k for k,v in d['civs'].items()};civn['HINDUSTANIS']='Hindustanis'
@@ -13,6 +13,32 @@ def attack_classes(attacks):
             row['label'] = ATTACK_CLASS_NAMES[class_id]
         rows.append(row)
     return rows
+
+def armour_classes(armours):
+    if not isinstance(armours,list):
+        raise ValueError('building Armours must be an array')
+    rows=[];seen=set()
+    for entry in armours:
+        if not isinstance(entry,dict):
+            raise ValueError('building Armours rows must be objects')
+        class_id=entry.get('Class');amount=entry.get('Amount')
+        if type(class_id) is not int or class_id < 0:
+            raise ValueError('building Armours Class must be a non-negative integer')
+        if class_id in seen:
+            raise ValueError('building Armours Class IDs must be unique')
+        if type(amount) not in (int,float) or not math.isfinite(amount):
+            raise ValueError('building Armours Amount must be finite')
+        seen.add(class_id)
+        row={'classId':class_id,'amount':amount}
+        if class_id in ATTACK_CLASS_NAMES:
+            row['label']=ATTACK_CLASS_NAMES[class_id]
+        rows.append(row)
+    return rows
+
+def legacy_base_armour(armours):
+    if armours is None:
+        return 0
+    return next((row['amount'] for row in armours if row['classId']==11),0)
 
 def clean(s):
     s=re.sub(r'<[^>]+>','',re.sub(r'<br>\s*','\n',s)).split('‹DEFAULT›')[0].strip()
@@ -40,9 +66,12 @@ if farm_tree!=farm_source:
 L=[]
 for bid,o in info.items():
     s=DB[str(bid)]
-    L.append(dict(id=bid,en=o['en'],zh=re.sub(r'<br>\s*','',z.get(str(o['nid']),o['en'])),age=o['age'],pic=o['pic'],cost=s['Cost'],hp=s['HP'],ma=s['MeleeArmor'],pa=s['PierceArmor'],barm=next((a['Amount'] for a in s['Armours'] if a['Class']==11),0),
+    armours=armour_classes(s['Armours']) if 'Armours' in s else None
+    L.append(dict(id=bid,en=o['en'],zh=re.sub(r'<br>\s*','',z.get(str(o['nid']),o['en'])),age=o['age'],pic=o['pic'],cost=s['Cost'],hp=s['HP'],ma=s['MeleeArmor'],pa=s['PierceArmor'],barm=legacy_base_armour(armours),
       bt=s['TrainTime'],gar=s['GarrisonCapacity'],atk=s['Attack'],rng=s['Range'],minr=s['MinRange'],rof=s['ReloadTime'],los=s['LineOfSight'],
       pop=(lambda m:int(m.group(1)) if m else 0)(re.search(r'[Pp]rovides\s+\+?(\d+)\s+population',e.get(str(o['hid']-79000),''))),desc=clean(z.get(str(o['hid']-79000),'')),descEn=clean(e.get(str(o['hid']-79000),'')),civs=sorted(o['civs']),units=sorted(o['u']),techs=sorted(o['t'])))
+    if armours is not None:
+        L[-1]['armours']=armours
     if s.get('Attacks') is not None:
         L[-1]['atks'] = attack_classes(s['Attacks'])
 L.sort(key=lambda x:(x['age'],x['id']))

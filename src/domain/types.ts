@@ -250,6 +250,12 @@ export interface BuildingAttackClass {
   label?: string;
 }
 
+export interface BuildingArmourClass {
+  classId: number;
+  amount: number;
+  label?: string;
+}
+
 export interface Building {
   /** issue 123 全拼 / 首字母，构建时生成 */
   py?: string;
@@ -265,6 +271,8 @@ export interface Building {
   pa: number;
   /** 所有建筑护甲（护甲类别 11） */
   barm: number;
+  /** 固定来源中的完整基础护甲类别表；缺字段表示资料不可用。 */
+  armours?: BuildingArmourClass[];
   /** 建造时间（秒） */
   bt: number;
   gar: number;

@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import buildings from '../../data/game/buildings.json';
+import dataSources from '../../data/sources/data_sources.json';
 import {
   applyCatalogView,
   buildingCiv,
@@ -16,6 +19,8 @@ import {
 } from '../../src/domain/buildingDetailView';
 import { decodeConstruction } from '../../src/domain/construction';
 import { buildFamilies } from '../../src/domain/family';
+import { buildingArmourTable } from '../../src/features/buildings/buildingArmours';
+import { BuildingArmourDetails } from '../../src/features/buildings/components/BuildingArmourDetails';
 import { units } from './helpers';
 
 const byId = Object.fromEntries(units.map((unit) => [unit.id, unit]));
@@ -145,5 +150,61 @@ describe('建筑详情视图（#899）', () => {
     expect(detail).not.toMatch(/civs\.length\s*<=\s*4/);
     expect(detail + simulator).not.toContain('暂未计算');
     expect(simulator).not.toContain('b.civs[0]');
+  });
+});
+
+describe('建筑基础护甲类别（#1718）', () => {
+  const render = (armours: unknown) =>
+    renderToStaticMarkup(createElement(BuildingArmourDetails, { armours, buildingId: 82, open: false, onOpenChange: () => {} }));
+
+  it('区分资料不可用、无效/不完整表与有效空表', () => {
+    for (const value of [
+      undefined,
+      null,
+      'invalid',
+      [{ classId: 3 }],
+      [{ classId: 3, amount: 1 }, { classId: 4 }],
+      [{ classId: 3, amount: 1 }, { classId: 3, amount: 2 }],
+      [{ classId: -1, amount: 1 }],
+      [{ classId: 1.5, amount: 1 }],
+      [{ classId: true, amount: 1 }],
+      [{ classId: 3, amount: 1, extra: true }],
+      [{ classId: 3, amount: 1, label: ' ' }],
+    ]) {
+      expect(buildingArmourTable(value)).toEqual({ kind: 'unavailable' });
+      const html = render(value);
+      expect(html).toContain('基础护甲类别资料暂缺，暂时无法判断有哪些类别。');
+      expect(html).not.toContain('<table');
+    }
+    expect(buildingArmourTable([])).toEqual({ kind: 'empty' });
+    const empty = render([]);
+    expect(empty).toContain('原表未列出基础护甲类别。');
+    expect(empty).not.toContain('<table');
+  });
+
+  it('升序渲染语义表格，保留零、负数和未知类别编号', () => {
+    const armours = [
+      { classId: 26, amount: 0, label: '城堡' },
+      { classId: 999, amount: -2 },
+      { classId: 0, amount: 0 },
+    ];
+    expect(buildingArmourTable(armours)).toEqual({
+      kind: 'rows',
+      rows: [armours[2], armours[0], armours[1]],
+    });
+    expect(armours.map(({ classId }) => classId)).toEqual([26, 999, 0]);
+    const html = render(armours);
+    expect(html).toContain('<details');
+    expect(html).toContain('<summary aria-label="基础护甲类别">');
+    expect(html).toContain('<table class="bd-armour-table" aria-label="基础护甲类别">');
+    expect(html).toContain('<th scope="col">编号</th>');
+    expect(html).toContain('<th scope="col">类别</th>');
+    expect(html).toContain('<th scope="col">基础护甲</th>');
+    expect(html).toContain('类别 999');
+    expect(html).toContain('<td class="num nw">-2</td>');
+    expect(html).toContain('<td class="num nw">0</td>');
+    expect(html).toContain('数值为 0 表示有该类别；未列出的类别，原表没有记录。');
+    expect(html).toContain(`DE <span class="num nw">${dataSources.patch.build}</span> · 未计文明与科技，不代表实际承伤。`);
+    expect(html).not.toMatch(/<details[^>]* open/);
   });
 });
