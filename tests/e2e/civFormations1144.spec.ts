@@ -5,13 +5,13 @@ const cases = [
     civ: 'Wei',
     anchor: 'wei-hussar-xianbei',
     width: 390,
-    unit: 441,
-    cardCount: 1,
-    badge: /讨论认可.*实战未说明/,
-    summary: '帝王时代',
-    adjustment: '骆驼或重骑突破屏障',
-    sha: '6c3cdc6ded5200eac43e95efb28878066b96c3d9',
-    source: '1511-L1553',
+    unit: 546,
+    cardCount: 4,
+    badge: /讨论认可.*过渡窗口未实战验证/,
+    summary: '保住已有的鲜卑兵群',
+    adjustment: '转轨信号',
+    sha: 'f8fbbc417ac46a41ca943858128e77cc67dc1147',
+    source: '1706-L1711',
   },
   {
     civ: 'Shu',
@@ -54,13 +54,8 @@ for (const { civ, anchor, width, unit, cardCount, badge, summary, adjustment, sh
     await expect(card.locator('details[open]')).toHaveCount(0);
     const panel = card.locator('.formation-scenario-panel');
     if (civ === 'Wei') {
-      await expect(card.getByRole('link', { name: /^明光铠/ })).toHaveAttribute('href', '#/tech/1062?civ=Wei');
-      await expect(card.locator('.formation-prerequisites .num.nw')).toHaveText(['2/4', '6/4']);
-      await card.getByRole('button', { name: /军队成形且可承担英雄投入/ }).click();
-      await expect(panel).toContainText('已成军且能承担英雄投入');
-      await expect(panel).toContainText('曹操');
-      await card.getByRole('button', { name: /骆驼或重骑突破屏障/ }).click();
-      await expect(panel).toContainText(adjustment);
+      await expect(card.getByRole('heading', { name: '城堡阶段' })).toBeVisible();
+      await expect(card).toContainText('不要求先做翼骑兵、精锐护甲或曹操');
     } else if (civ === 'Shu') {
       await expect(card.getByRole('heading', { name: '先后阶段组成' })).toBeVisible();
       await expect(card.getByRole('link', { name: /^劲弩手/ })).toHaveAttribute('href', '#/unit/492?civ=Shu');
@@ -82,28 +77,36 @@ for (const { civ, anchor, width, unit, cardCount, badge, summary, adjustment, sh
       await expect(panel).toContainText(adjustment);
     }
 
-    await card.locator('summary').filter({ hasText: '攻守配合与不默认加入' }).press('Enter');
-    await card.locator('summary').filter({ hasText: '来源与核对' }).press('Space');
-    await expect(card.locator('details[open]')).toHaveCount(2);
-    await expect(card.getByRole('heading', { name: '为什么不默认加入' })).toBeVisible();
+    if (civ === 'Wei') {
+      await card.locator('summary').filter({ hasText: '来源与核对' }).press('Space');
+      await expect(card.locator('details[open]')).toHaveCount(1);
+    } else {
+      await card.locator('summary').filter({ hasText: '攻守配合与不默认加入' }).press('Enter');
+      await card.locator('summary').filter({ hasText: '来源与核对' }).press('Space');
+      await expect(card.locator('details[open]')).toHaveCount(2);
+      await expect(card.getByRole('heading', { name: '为什么不默认加入' })).toBeVisible();
+    }
     await expect(card.getByRole('link', { name: '查看固定内容来源' })).toHaveAttribute(
       'href',
       `https://github.com/linhongcun/aoe2-analyzer/blob/${sha}/role/game-strategy.md#L${source}`,
     );
-    const evidence = card.locator('.formation-source-links').getByRole('link', {
-      name: civ === 'Wei' ? '翼骑兵模拟（含明光铠）' : civ === 'Shu' ? '劲弩手固定科技配置' : '赤壁战术',
+    const evidence = card.locator('details[open] .formation-source-links').getByRole('link', {
+      name: civ === 'Wei' ? '对马扎尔 15 游侠＋28 劲弩惨败（敌剩 11+28）' : civ === 'Shu' ? '劲弩手固定科技配置' : '赤壁战术',
       exact: true,
     });
-    await expect(evidence).toHaveAttribute('href', new RegExp(`https://linhongcun.github.io/aoe2-analyzer/#/.*civ=${civ}`));
+    await expect(evidence).toHaveAttribute(
+      'href',
+      civ === 'Wei' ? /https:\/\/linhongcun\.github\.io\/aoe2-analyzer\/#\/duel\?/ : new RegExp(`https://linhongcun.github.io/aoe2-analyzer/#/.*civ=${civ}`),
+    );
     await expect(evidence).toHaveAttribute('target', '_blank');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     if (civ === 'Wei') {
       await page.context().route('https://linhongcun.github.io/aoe2-analyzer/', (route) => route.fulfill({ body: 'source' }));
       const [sourceTab] = await Promise.all([page.waitForEvent('popup'), evidence.click()]);
-      await expect(sourceTab).toHaveURL((url) => url.hash.includes('/441/Wei/4/1062,'));
+      await expect(sourceTab).toHaveURL((url) => url.hash.includes('/duel?'));
       await expect(page).toHaveURL((url) => url.hash === path);
-      await expect(card.locator('details[open]')).toHaveCount(2);
+      await expect(card.locator('details[open]')).toHaveCount(civ === 'Wei' ? 1 : 2);
       await sourceTab.close();
     }
 
@@ -112,7 +115,7 @@ for (const { civ, anchor, width, unit, cardCount, badge, summary, adjustment, sh
     await expect(page).toHaveURL(new RegExp(`#/unit/${unit}\\?civ=${civ}$`));
     await page.goBack();
     await expect(page).toHaveURL((url) => url.hash === path);
-    await expect(card.locator('details[open]')).toHaveCount(2);
+    await expect(card.locator('details[open]')).toHaveCount(civ === 'Wei' ? 1 : 2);
     await expect(entity).toBeFocused();
   });
 }

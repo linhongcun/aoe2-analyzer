@@ -14,6 +14,7 @@ interface RestoreEffectOptions {
     record: ReverseCounterSession | null;
     markRestored: () => void;
   };
+  skipReaderLocationRestore: boolean;
   sessionIdentityRef: { current: object };
   sessionStateReady: boolean;
   treesPending: boolean;
@@ -41,6 +42,7 @@ export function useRestoreNoteState(sessionIdentity: object) {
 export function useRestoreNoteEffect(options: RestoreEffectOptions) {
   const {
     currentSession,
+    skipReaderLocationRestore,
     sessionIdentityRef,
     sessionStateReady,
     treesPending,
@@ -54,7 +56,7 @@ export function useRestoreNoteEffect(options: RestoreEffectOptions) {
   } = options;
   const { identity: sessionIdentity, restorePending, record, markRestored } = currentSession;
   useEffect(() => {
-    if (!sessionStateReady || !restorePending || !record || treesPending || corePending || coreError) return;
+    if (skipReaderLocationRestore || !sessionStateReady || !restorePending || !record || treesPending || corePending || coreError) return;
     const exact = record.anchor ? document.getElementById(record.anchor) : null;
     const fallback = record.fallbackAnchor ? document.getElementById(record.fallbackAnchor) : null;
     const destination = record.anchor || record.fallbackAnchor ? (exact ?? fallback ?? document.getElementById('unit-reverse-counters')) : null;
@@ -74,6 +76,7 @@ export function useRestoreNoteEffect(options: RestoreEffectOptions) {
   }, [
     sessionIdentity,
     sessionIdentityRef,
+    skipReaderLocationRestore,
     sessionStateReady,
     restorePending,
     record,

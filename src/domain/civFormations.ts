@@ -127,6 +127,14 @@ export interface FormationEvidence {
   links?: FormationEvidenceLink[];
 }
 
+export interface FormationDisplaySection {
+  id: string;
+  title: string;
+  text?: string;
+  entities?: EntityRef[];
+  evidenceLinks?: number[];
+}
+
 export type ScenarioGate =
   | { kind: 'supplement'; index: number; requireFull?: true }
   | { kind: 'adjustment'; id: string }
@@ -170,8 +178,10 @@ export interface Formation {
   id: string;
   title: string;
   tabHint?: string;
+  conditionLabel?: string;
   status: FormationStatus;
   playtest: FormationPlaytest;
+  playtestLabel?: string;
   composition: FormationComposition;
   presentation?: 'age-progression' | 'separate-support';
   age: FormationAge;
@@ -192,6 +202,7 @@ export interface Formation {
   scenarios?: FormationScenario[];
   alternatives?: string;
   evidence: FormationEvidence;
+  displaySections?: FormationDisplaySection[];
   source?: FormationSource;
 }
 

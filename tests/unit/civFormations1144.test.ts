@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { civByEn, loadCore, loadTrees } from '../../src/data';
+import { loadCore, loadTrees } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
 import { DATA_PATCH } from '../../src/data/sources';
 import { projectFormation } from '../../src/domain/civFormations';
@@ -11,14 +11,19 @@ const civs = ['Wei', 'Shu', 'Wu'];
 const byCiv = (civ: string) => civFormationContent.find((entry) => entry.civ === civ)!;
 const catalog = async () => ({ core: await loadCore(), trees: await loadTrees() });
 type Catalog = Awaited<ReturnType<typeof catalog>>;
+const projectRoute = (civ: string, routeId: string, resources: Catalog, patch = DATA_PATCH) => {
+  const { routes, source } = byCiv(civ);
+  return projectFormation(routes.find(({ id }) => id === routeId)!, civ, patch, resources, routes, source);
+};
 const project = (civ: string, resources: Catalog, patch = DATA_PATCH) => {
   const { routes, source } = byCiv(civ);
-  return projectFormation(routes[0]!, civ, patch, resources, routes, source);
+  const route = civ === 'Wei' ? routes.find(({ id }) => id === 'wei-hussar-xianbei')! : routes[0]!;
+  return projectFormation(route, civ, patch, resources, routes, source);
 };
 
 describe('#1144 三国阵容', () => {
   it.each([
-    ['Wei', 1, 4, 'combined', 'unreported', [441, 1952], [4, 4], [1062], [], [1954, 359, 1946, 1061], '6c3cdc6ded5200eac43e95efb28878066b96c3d9', '1511-L1553'],
+    ['Wei', 4, 3, 'combined', 'unreported', [546, 1952], [3, 3], [], [], [], 'f8fbbc417ac46a41ca943858128e77cc67dc1147', '1706-L1711'],
     [
       'Shu',
       1,
@@ -61,13 +66,13 @@ describe('#1144 三国阵容', () => {
     const wei = project('Wei', partial);
     expect(wei.status).toBe('current');
     if (wei.status !== 'current') throw new Error(wei.status);
-    expect(wei.supplements.flatMap(({ entities }) => entities.map(({ entity }) => entity.id))).toEqual([1946, 1061]);
-    expect(wei.adjustments.filter(({ unavailable }) => unavailable).map(({ id }) => id)).toEqual(['wei-hussar-xianbei-cavalry', 'wei-hussar-xianbei-cao-cao']);
+    expect(wei.supplements).toEqual([]);
+    expect(wei.adjustments).toEqual([]);
     const techById = { ...core.techById };
     delete techById[1062];
     delete techById[1069];
     const missingTech = { core: { ...core, techById }, trees };
-    expect(project('Wei', missingTech).status).toBe('unavailable');
+    expect(projectRoute('Wei', 'wei-heavy-cavalry-heavy-scorpion', missingTech).status).toBe('unavailable');
     const shu = project('Shu', missingTech);
     expect(shu.status === 'current' && shu.adjustments.at(-1)).toMatchObject({ unavailable: true, text: '先满足护卫、常用升级与补兵需要。' });
     delete unitById[6];
@@ -129,41 +134,23 @@ describe('#1144 三国阵容', () => {
     expect(view.route.alternatives).toContain('按减速、反骑和盘蛇阵就近扛线的职责评估');
   });
 
-  it('#1177 条件分支按对象的实际可用性分别投影，保留魏的主轴', async () => {
+  it('#1698 鲜卑路线只投影城堡至早帝王过渡主轴', async () => {
     const resources = await catalog();
-    const { core } = resources;
-    expect(civByEn('Wei')?.bon).toContain('牵引抛石机和楼船费用 -25%');
-    expect([core.unitById[1944]?.cost.Gold, core.unitById[1952]?.cost.Gold]).toEqual([65, 35]);
-    const verify = (missing: number[], ages?: { unit: number; age: number }) => {
-      const unitById = { ...core.unitById };
-      for (const id of missing) delete unitById[id];
-      if (ages) unitById[ages.unit] = { ...unitById[ages.unit]!, age: ages.age };
-      const view = project('Wei', { ...resources, core: { ...core, unitById } });
-      if (view.status !== 'current') throw new Error(view.status);
-      expect(view.required.map(({ entity }) => entity.id)).toEqual([441, 1952]);
-      expect(view.prerequisites.map(({ entity }) => entity.id)).toEqual([1062]);
-      expect(view.supplements[0]?.condition).toBe('军队成形且资源允许时');
-      return view.conditionBranches;
-    };
-    const blackLight = 'wei-retain-black-light-cavalry';
-    const siege = 'wei-siege-when-pushing-buildings';
-    const branches = verify([]);
-    expect(branches?.map(({ id, requires, evidence }) => [id, requires, evidence])).toEqual([
-      [blackLight, [{ kind: 'unit', id: 1944, age: 3 }], '未做混编或实战验证。'],
-      [siege, [{ kind: 'unit', id: 1942, age: 4 }], '未做混编或实战验证。'],
-    ]);
-    expect(branches?.[1]?.context.text).toBe('魏的牵引抛石机费用 −25%。');
-    expect(verify([1946])?.map(({ id }) => id)).toEqual([blackLight, siege]);
-    expect(verify([1944])?.map(({ id }) => id)).toEqual([siege]);
-    expect(verify([], { unit: 1944, age: 4 })?.map(({ id }) => id)).toEqual([siege]);
-    expect(verify([1942])?.map(({ id }) => id)).toEqual([blackLight]);
-    expect(verify([1942, 1944])).toBeUndefined();
+    const view = project('Wei', resources);
+    if (view.status !== 'current') throw new Error(view.status);
+    expect(view.route.id).toBe('wei-hussar-xianbei');
+    expect(view.route.age).toBe(3);
+    expect(view.required.map(({ entity, age }) => [entity.id, age])).toEqual([[546, 3], [1952, 3]]);
+    expect(view.prerequisites).toEqual([]);
+    expect(view.supplements).toEqual([]);
+    expect(view.conditionBranches).toBeUndefined();
+    expect(view.scenarios).toEqual([]);
     expect(project('Wei', resources, { ...DATA_PATCH, build: DATA_PATCH.build + 1 })).not.toHaveProperty('conditionBranches');
   });
 
   it('固定的魏帝王链接只切换明光铠，对照不增加穿甲', () => {
     const output = byCiv('Wei')
-      .routes[0]!.evidence.links!.slice(0, 2)
+      .routes.find(({ id }) => id === 'wei-hussar-elite-skirmisher')!.evidence.links!.slice(0, 2)
       .map(({ href }) => {
         const config = parseUnitPath(new URL(href).hash.split('?')[0]!.slice(2));
         if (!config?.civ || !config.age) throw new Error(`未找到固定模拟配置：${href}`);
