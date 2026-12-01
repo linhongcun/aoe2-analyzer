@@ -46,6 +46,7 @@ export default function TeamPlanPage() {
   const setEditError = (text: string) => setFailure(text ? { key: location.key, text } : null);
   const returnFocus = useRef(false);
   const focusPlanTitle = useRef(false);
+  const focusSharedEditorAfterLoad = useRef(false);
   const skipDraftSaveSearch = useRef<string | null>(null);
   const [replaceConfirmationOpen, setReplaceConfirmationOpen] = useState(false);
   const replaceDialog = useRef<HTMLDialogElement>(null);
@@ -81,6 +82,11 @@ export default function TeamPlanPage() {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!ctx || !focusSharedEditorAfterLoad.current) return;
+    focusSharedEditorAfterLoad.current = false;
+    document.querySelector<HTMLTextAreaElement>('.tp-map [aria-label="计划名称"]')?.focus();
+  }, [ctx]);
 
   const plan = decoded.plan;
   const savedDraft = readTeamPlanDraft();
@@ -191,6 +197,11 @@ export default function TeamPlanPage() {
     setAcceptedShareSearch(domainQuery);
     setReplaceConfirmationOpen(false);
     announce('已用分享计划替换本地草稿。', location.search);
+  };
+  const continueEditingSharedPlan = () => {
+    const titleField = document.querySelector<HTMLTextAreaElement>('.tp-map [aria-label="计划名称"]');
+    if (titleField) titleField.focus();
+    else focusSharedEditorAfterLoad.current = true;
   };
 
   const validCivs = plan ? plan.players.map((player) => player.civ).filter((civ) => civByEn(civ) !== undefined) : [];
@@ -303,11 +314,14 @@ export default function TeamPlanPage() {
             ) : (
               <p>当前没有本地计划草稿。你可以继续查看、编辑、复制和打印 A；确认前不会将 A 保存为草稿。</p>
             )}
-            <div className="tp-share-actions">
-              <button className="btn" type="button" onClick={() => setReplaceConfirmationOpen(true)}>
+            <div className="tp-share-actions tp-share-conflict-actions">
+              <button className="btn tp-share-continue" type="button" onClick={continueEditingSharedPlan}>
+                继续编辑（保留草稿）
+              </button>
+              <button className="btn tp-share-replace" type="button" onClick={() => setReplaceConfirmationOpen(true)}>
                 保存分享计划为本地草稿
               </button>
-              <button className="btn" type="button" onClick={returnToLocalDraft}>
+              <button className="btn tp-share-return" type="button" onClick={returnToLocalDraft}>
                 返回本地草稿
               </button>
             </div>

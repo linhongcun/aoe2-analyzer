@@ -258,6 +258,13 @@ test('#1743 外部分享 A 连续编辑、跨视图返回及取消均保留本�
   await expect(page.getByTestId('team-plan-share-conflict')).toBeVisible();
   await expect(page.getByLabel('计划名称', { exact: true })).toHaveValue(shared.title);
   expect(await readDraftSearch(page)).toBe(query(local).slice(1));
+  const continueEditing = page.getByRole('button', { name: '继续编辑（保留草稿）', exact: true });
+  await continueEditing.focus();
+  await expect(continueEditing).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('计划名称', { exact: true })).toBeFocused();
+  await expect(page.getByTestId('team-plan-share-conflict')).toBeVisible();
+  expect(await readDraftSearch(page)).toBe(query(local).slice(1));
   const edited = { ...shared, title: '分享计划 A 连续编辑' };
   await page.getByLabel('计划名称', { exact: true }).fill(edited.title);
   expect(await readDraftSearch(page)).toBe(query(local).slice(1));

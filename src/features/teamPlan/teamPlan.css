@@ -50,6 +50,28 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+.tp-share-conflict-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tp-share-conflict-actions > .btn {
+  width: 100%;
+}
+.tp-share-conflict-actions > .tp-share-continue,
+.tp-share-conflict-actions > .tp-share-continue:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.tp-share-conflict-actions > .tp-share-return {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+}
+.tp-share-conflict-actions > .tp-share-return:hover {
+  background: transparent;
+  color: var(--color-text);
+}
 .tp-share-confirm {
   width: min(34rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
