@@ -11172,7 +11172,7 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1683-L1689",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1683-L1689",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11216,7 +11216,7 @@
             {
               "id": "cao-cao",
               "title": "何时补曹操",
-              "text": "仅在有可用城堡、主军已成形，且曹操训练费可在常规补员预算之外单独承担时才补；曹操不是成军前置，训练另计，模型未计入曹操光环。",
+              "text": "仅在有可用城堡、主军已成形，且曹操训练费可在常规补员预算之外单独承担时才补；曹操不是成军前置，训练另计，模型未计入曹操光环。缺英雄训练资金时先保常规主军。",
               "entities": [
                 {
                   "kind": "unit",
@@ -11312,7 +11312,7 @@
             }
           ],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1691-L1697",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1691-L1697",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11415,7 +11415,7 @@
           "adjustments": [],
           "scenarios": [],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1699-L1704",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1699-L1704",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11501,7 +11501,7 @@
           "adjustments": [],
           "scenarios": [],
           "source": {
-            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/d93b41bb62b2c8d54f82edfbf351c8d091bb4a1a/role/game-strategy.md#L1706-L1711",
+            "content": "https://github.com/linhongcun/aoe2-analyzer/blob/f8fbbc417ac46a41ca943858128e77cc67dc1147/role/game-strategy.md#L1706-L1711",
             "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2"
           },
           "sourceLines": [
@@ -11538,7 +11538,7 @@
             {
               "id": "transition",
               "title": "转轨信号",
-              "text": "升级负担与黄金无法支撑时优先保兵量；进入帝王后按黄金与升级状态转路：两条常规线都能持续补金时，转为帝王正面输出；黄金只够一条常规线时，转为帝王有限金拉锯；关键升级已完成且黄金断供时，转为帝王断金残局。"
+              "text": "敌方重骑与远程已成形、己方输出不足或金流改变时，主动转轨。升级负担与黄金无法支撑时优先保兵量；进入帝王后按黄金与升级状态转路：两条常规线都能持续补金时，转为帝王正面输出；黄金只够一条常规线时，转为帝王有限金拉锯；关键升级已完成且黄金断供时，转为帝王断金残局。"
             },
             {
               "id": "historical-evidence",

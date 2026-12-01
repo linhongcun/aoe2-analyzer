@@ -6,7 +6,7 @@ import { DATA_PATCH } from '../../src/data/sources';
 import { projectFormation } from '../../src/domain/civFormations';
 import { formationProblems } from '../../scripts/check-civ-formations.mjs';
 
-const SOURCE_SHA = 'd93b41bb62b2c8d54f82edfbf351c8d091bb4a1a';
+const SOURCE_SHA = 'f8fbbc417ac46a41ca943858128e77cc67dc1147';
 const wei = civFormationContent.find(({ civ }) => civ === 'Wei')!;
 const contractWei = formationContract.civs.find(({ civ }) => civ === 'Wei')!;
 
@@ -28,6 +28,7 @@ describe('#1698 魏国推荐阵容', () => {
     const route = wei.routes[3]!;
     const transition = route.displaySections?.find(({ id }) => id === 'transition');
     const historical = route.displaySections?.find(({ id }) => id === 'historical-evidence');
+    expect(transition?.text).toMatch(/^敌方重骑与远程已成形、己方输出不足或金流改变时，主动转轨。/);
     expect(transition?.text).toContain('两条常规线都能持续补金时，转为帝王正面输出');
     expect(transition?.text).toContain('黄金只够一条常规线时，转为帝王有限金拉锯');
     expect(transition?.text).toContain('关键升级已完成且黄金断供时，转为帝王断金残局');
@@ -58,6 +59,9 @@ describe('#1698 魏国推荐阵容', () => {
       expect(condition).toContain('训练费');
       expect(condition).toContain('之外单独承担');
     }
+    expect(frontline!.displaySections?.find(({ id }) => id === 'cao-cao')?.text).toContain(
+      '缺英雄训练资金时先保常规主军。',
+    );
     expect(frontline!.scenarios?.[0]?.when).toBe(frontlineCao);
     expect(singleGold!.scenarios?.[0]?.when).toBe(singleGoldCao);
     expect(singleGold!.supplements[1]!.condition).toContain('不满足时继续单金基础线');
