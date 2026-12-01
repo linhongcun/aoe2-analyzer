@@ -98,8 +98,7 @@
 #compare .lhead .num,
 .compare-basis .num,
 .compare-score.num,
-#compare-facts .num,
-#cpos .num {
+#compare-facts .num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
@@ -512,76 +511,6 @@
   box-shadow: inset 3px 0 0 var(--color-link);
 }
 
-#cpos .posbox-compare .prow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: var(--space-3) 0 0;
-}
-
-#cpos .posbox-compare .plab {
-  width: 96px;
-  flex: none;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--color-text-2);
-}
-
-#cpos .posbox-compare .pbars {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-#cpos .posbox-compare .posbox-compare-bar {
-  display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr) 3.2em;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-#cpos .posbox-compare .posbox-compare-civ {
-  color: var(--color-text);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#cpos .posbox-compare .posbox-compare-track {
-  box-sizing: border-box;
-  height: 12px;
-  border-radius: var(--radius-pill);
-  background: var(--color-control);
-  border: 1px solid var(--color-border);
-  overflow: hidden;
-}
-
-#cpos .posbox-compare .posbox-compare-fill {
-  height: 100%;
-  opacity: 1;
-  border-radius: var(--radius-pill);
-}
-
-#cpos .posbox-compare .posbox-compare-fill.is-a {
-  background: var(--c-gold);
-}
-
-#cpos .posbox-compare .posbox-compare-fill.is-b {
-  background: var(--c-blue);
-}
-
-#cpos .posbox-compare .posbox-compare-val {
-  color: var(--color-text);
-  font-weight: 700;
-  text-align: right;
-  white-space: nowrap;
-}
-
 @media (min-width: 900px) {
   #compare .compare-field-b .cp-panel {
     left: auto;
@@ -729,20 +658,6 @@
     max-width: 100%;
   }
 
-  #cpos .posbox-compare .prow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
-
-  #cpos .posbox-compare .plab {
-    width: auto;
-  }
-
-  #cpos .posbox-compare .posbox-compare-bar {
-    grid-template-columns: 5.4em minmax(0, 1fr) 3.1em;
-    gap: 8px;
-  }
 }
 
 @media (max-width: 760px) {

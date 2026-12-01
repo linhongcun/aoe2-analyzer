@@ -1,28 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const fontsReady = (page: Page) => page.evaluate(() => document.fonts.ready);
-
-function parseRgb(color: string): [number, number, number] {
-  const match = color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
-  if (!match) throw new Error(`Unsupported computed color: ${color}`);
-  if (match[4] !== undefined && Number(match[4]) < 1) throw new Error(`Expected opaque color, got: ${color}`);
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-function relativeLuminance(rgb: [number, number, number]): number {
-  const toLinear = (channel: number) => {
-    const s = channel / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * toLinear(rgb[0]) + 0.7152 * toLinear(rgb[1]) + 0.0722 * toLinear(rgb[2]);
-}
-
-function contrastRatio(fg: string, bg: string): number {
-  const l1 = relativeLuminance(parseRgb(fg));
-  const l2 = relativeLuminance(parseRgb(bg));
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
 
 async function mockClipboard(page: Page, mode: 'success' | 'reject') {
   await page.evaluate((nextMode) => {
@@ -37,7 +15,7 @@ async function mockClipboard(page: Page, mode: 'success' | 'reject') {
   }, mode);
 }
 
-test.describe('Issue 1636 文明对比手机首屏压缩、团战三段条与免责去重', () => {
+test.describe('Issue 1636 文明对比手机首屏压缩、选择交互与免责去重', () => {
   test('手机首屏（360×760 与 390×844）资料对照完整露出，桌面端保留类型与互换文字', async ({ page }) => {
     for (const route of ['./#/compare?a=Franks&b=Britons', './#/compare?a=Ethiopians&b=Hindustanis'] as const) {
       await page.setViewportSize({ width: 360, height: 760 });
@@ -168,116 +146,19 @@ test.describe('Issue 1636 文明对比手机首屏压缩、团战三段条与免
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`团战三段外置条 ${theme} 主题 WCAG 1.4.3 / 1.4.11 对比度、极值零交叠与 Axe 零盲区`, async ({ page }) => {
+    test(`Compare ${theme} 主题窄屏不显示团战位置评分`, async ({ page }) => {
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
 
       for (const [a, b] of [
         ['Ethiopians', 'Britons'],
         ['Burgundians', 'Franks'],
       ] as const) {
-        for (const [width, height] of [
-          [1280, 800],
-          [390, 844],
-          [360, 760],
-        ] as const) {
-          await page.setViewportSize({ width, height });
-          await page.goto(`./#/compare?a=${a}&b=${b}`);
-          await expect(page.locator('#cpos .posbox-compare-bar')).toHaveCount(4);
-          await fontsReady(page);
-
-          const sample = await page.locator('#cpos .posbox-compare').evaluate((section) => {
-            const cardBg = getComputedStyle(section).backgroundColor;
-            const subColor = getComputedStyle(section.querySelector('.posbox-compare-sub')!).color;
-            const labColor = getComputedStyle(section.querySelector('.plab')!).color;
-            const trackBg = getComputedStyle(section.querySelector('.posbox-compare-track')!).backgroundColor;
-            const fillAStyle = getComputedStyle(section.querySelector('.posbox-compare-fill.is-a')!);
-            const fillBStyle = getComputedStyle(section.querySelector('.posbox-compare-fill.is-b')!);
-            const civColor = getComputedStyle(section.querySelector('.posbox-compare-civ')!).color;
-            const valColor = getComputedStyle(section.querySelector('.posbox-compare-val')!).color;
-
-            const bars = [...section.querySelectorAll('.posbox-compare-bar')].map((bar) => {
-              const civ = bar.querySelector('.posbox-compare-civ')!;
-              const track = bar.querySelector('.posbox-compare-track')!;
-              const val = bar.querySelector('.posbox-compare-val')!;
-              const civRect = civ.getBoundingClientRect();
-              const trackRect = track.getBoundingClientRect();
-              const valRect = val.getBoundingClientRect();
-              return {
-                civText: (civ.textContent ?? '').trim(),
-                civRight: civRect.right,
-                civHeight: civRect.height,
-                civScrollW: civ.scrollWidth,
-                civClientW: civ.clientWidth,
-                trackLeft: trackRect.left,
-                trackRight: trackRect.right,
-                trackWidth: trackRect.width,
-                valLeft: valRect.left,
-                valHeight: valRect.height,
-              };
-            });
-
-            return {
-              cardBg,
-              subColor,
-              labColor,
-              trackBg,
-              fillA: fillAStyle.backgroundColor,
-              fillAOpacity: fillAStyle.opacity,
-              fillB: fillBStyle.backgroundColor,
-              fillBOpacity: fillBStyle.opacity,
-              civColor,
-              valColor,
-              bars,
-            };
-          });
-
-          const tag = `${theme} ${a}/${b} @${width}`;
-          expect(contrastRatio(sample.civColor, sample.cardBg), `${tag} 文明名对比度`).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(sample.valColor, sample.cardBg), `${tag} 分值对比度`).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(sample.subColor, sample.cardBg), `${tag} 副标对比度`).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(sample.labColor, sample.cardBg), `${tag} 位置标签对比度`).toBeGreaterThanOrEqual(4.5);
-          expect(sample.fillAOpacity, `${tag} A 条不透明`).toBe('1');
-          expect(sample.fillBOpacity, `${tag} B 条不透明`).toBe('1');
-          expect(contrastRatio(sample.fillA, sample.trackBg), `${tag} A 条对比度`).toBeGreaterThanOrEqual(3);
-          expect(contrastRatio(sample.fillB, sample.trackBg), `${tag} B 条对比度`).toBeGreaterThanOrEqual(3);
-
-          for (const bar of sample.bars) {
-            expect(bar.civRight, `${tag} ${bar.civText} 左段不压中段`).toBeLessThanOrEqual(bar.trackLeft + 0.5);
-            expect(bar.trackRight, `${tag} ${bar.civText} 中段不压右段`).toBeLessThanOrEqual(bar.valLeft + 0.5);
-            expect(bar.trackWidth, `${tag} ${bar.civText} 轨道宽度`).toBeGreaterThanOrEqual(120);
-            expect(bar.civScrollW, `${tag} ${bar.civText} 文明名零截断`).toBeLessThanOrEqual(bar.civClientW);
-            expect(bar.civHeight, `${tag} ${bar.civText} 单行`).toBeLessThanOrEqual(26);
-            expect(bar.valHeight, `${tag} ${bar.civText} 分值单行`).toBeLessThanOrEqual(26);
-          }
-
-          const axe = await new AxeBuilder({ page }).include('#compare').withRules(['color-contrast']).analyze();
-          expect(axe.violations, `${tag} color-contrast violations`).toEqual([]);
-
-          const obscuredTargets = axe.incomplete.flatMap((item) =>
-            item.nodes
-              .filter((node) =>
-                [...node.any, ...node.all, ...node.none].some(
-                  (check) => (check.data as { messageKey?: string } | null)?.messageKey === 'elmPartiallyObscuring',
-                ),
-              )
-              .map((node) => node.target.filter((sel): sel is string => typeof sel === 'string')),
-          );
-          const cposObscured = await page.evaluate(
-            (targetGroups) =>
-              targetGroups.filter((selectors) =>
-                selectors.some((selector) => {
-                  try {
-                    return document.querySelector(selector)?.closest('#cpos') !== null;
-                  } catch {
-                    return false;
-                  }
-                }),
-              ).length,
-            obscuredTargets,
-          );
-          expect(cposObscured, `${tag} #cpos 不存在 elmPartiallyObscuring 盲区`).toBe(0);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        }
+        await page.setViewportSize({ width: 360, height: 760 });
+        await page.goto(`./#/compare?a=${a}&b=${b}`);
+        await expect(page.locator('#ctab')).toBeVisible();
+        await expect(page.locator('#cpos')).toHaveCount(0);
+        await expect(page.locator('#compare')).not.toContainText(/团战位置适配|主观团战参考|维护者主观参考|边位 Flank|口袋 Pocket/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
     });
   }

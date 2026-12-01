@@ -32,7 +32,7 @@ export function EvaluationSkeleton({ age, goldState }: { age: EvalAge; goldState
           <div className="compare-skeleton-radar" />
         </div>
       </div>
-      <p className="compare-skeleton-hint">切片数据按需加载中，上方参考开局、切换控件与下方团战位置均保持可用</p>
+      <p className="compare-skeleton-hint">切片数据按需加载中，上方参考开局与切换控件保持可用</p>
     </div>
   );
 }
@@ -98,7 +98,7 @@ export function NavalEvaluationSkeleton({ age }: { age: EvalAge }) {
           <div className="compare-skeleton-radar is-hex" />
         </div>
       </div>
-      <p className="compare-skeleton-hint">海战分片按需加载中，上方参考开局、切换控件与下方团战位置均保持可用</p>
+      <p className="compare-skeleton-hint">海战分片按需加载中，上方参考开局与切换控件保持可用</p>
     </div>
   );
 }

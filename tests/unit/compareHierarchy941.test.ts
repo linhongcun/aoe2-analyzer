@@ -9,13 +9,12 @@ import Compare, { COMPARE_LEDE } from '../../src/features/compare/components/Com
 import { CompareRubric } from '../../src/features/compare/components/CompareRubric';
 
 const EVAL_DATA = evalJson as unknown as CivEvaluationData;
-const PAGE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估及主观团战参考。';
+const PAGE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估。';
 const FACT_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_TITLE = '参考开局（打法示例）';
 const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
 const SUMMARY =
   '当前切片：帝王时代 · 黄金充足。基于 DE 188329 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照。';
-const POS_SUB = '以下为维护者主观经验参考，独立于上方基于 DE 188329 游戏数据派生的客观能力评估。';
 
 function page(path: string, initialEvalData: CivEvaluationData | null = EVAL_DATA) {
   return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(Compare, initialEvalData ? { initialEvalData } : {})));
@@ -26,7 +25,7 @@ function text(html: string) {
 }
 
 describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估', () => {
-  it('资料与参考开局先于客观评估，完整口径默认收起且 7 维对照、雷达与底部主观位置清晰区隔', () => {
+  it('资料与参考开局先于客观评估，完整口径默认收起且 7 维对照与雷达完整保留', () => {
     expect(COMPARE_LEDE).toBe(PAGE_LEDE);
     const html = page('/compare?a=Franks&b=Britons');
     const body = text(html);
@@ -48,7 +47,8 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     expect(html.indexOf('id="compare-openings-title"')).toBeLessThan(html.indexOf('id="compare-eval-title"'));
     expect(html.indexOf('data-testid="compare-rating-basis"')).toBeLessThan(html.indexOf('id="compare-scores-title"'));
     expect(html.indexOf('id="compare-scores-title"')).toBeLessThan(html.indexOf('陆战 <span class="num nw">7</span> 轴雷达'));
-    expect(html.indexOf('id="crd"')).toBeLessThan(html.indexOf('id="compare-pos-title"'));
+    expect(html).not.toContain('id="cpos"');
+    expect(html).not.toContain('id="compare-pos-title"');
     const facts = html.match(/<section class="compare-facts"[\s\S]*?<\/section>/)?.[0] ?? '';
     expect(facts.match(/<tr(?:\s|>)/g) ?? []).toHaveLength(5);
     expect(body).toContain(FACT_NOTE);
@@ -56,9 +56,7 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     expect(body).toContain(OPENINGS_NOTE);
     expect(body).toContain('文明 A · 法兰克');
     expect(body).toContain('文明 B · 不列颠');
-    expect(body).toContain('团战位置适配（主观参考）');
-    expect(body).toContain('维护者主观参考');
-    expect(body).toContain(POS_SUB);
+    expect(body).not.toMatch(/团战位置适配|主观团战参考|维护者主观参考|边位 Flank|口袋 Pocket/);
     for (const axis of LAND_AXES) expect(html).toContain(`data-axis="${axis.key}"`);
     expect(html).not.toContain('>海军<');
     expect(html).toContain('href="/team-bonuses?');
@@ -67,15 +65,16 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     expect(body).not.toContain('总分');
   });
 
-  it('未预加载 initialEvalData 时首屏渲染不阻塞的懒加载骨架，上方资料和下方位置立即可见', () => {
+  it('未预加载 initialEvalData 时首屏渲染懒加载骨架，上方资料与参考开局仍可见', () => {
     const html = page('/compare?a=Franks&b=Britons', null);
     const body = text(html);
     expect(html).toContain('data-testid="compare-eval-loading"');
     expect(body).toContain('正在加载「帝王时代 · 黄金充足」切片数据…');
-    expect(body).toContain('切片数据按需加载中，上方参考开局、切换控件与下方团战位置均保持可用');
+    expect(body).toContain('切片数据按需加载中，上方参考开局与切换控件保持可用');
     expect(body).toContain('资料对照');
     expect(body).toContain('参考开局（打法示例）');
-    expect(body).toContain('团战位置适配（主观参考）');
+    expect(html).not.toContain('id="cpos"');
+    expect(body).not.toMatch(/团战位置适配|下方团战位置|维护者主观参考/);
   });
 
   it('CompareRubric 渲染 4 张规则卡与 DE 188329 基线注记', () => {
@@ -109,7 +108,7 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
       expect(html, path).toContain(
         '<h2 id="compare-eval-title" class="compare-section-title" tabindex="-1">客观能力评估（陆战 <span class="num nw">7</span> 维）</h2>',
       );
-      expect(html, path).toContain('<h2 id="compare-pos-title">团战位置适配（主观参考）</h2>');
+      expect(html, path).not.toContain('id="cpos"');
     }
   });
 });

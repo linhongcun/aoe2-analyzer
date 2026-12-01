@@ -1,9 +1,7 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Civ } from '../../domain/types';
 import { linkify } from '../../domain/linker';
 import { useCore } from '../../data/hooks';
-import { DATA_SOURCES } from '../utils/dataInfo';
 import { Icon } from './Icon';
 
 const SIGN_OR_MUL = String.raw`(?:[#+＋−-]\s*|×\s*)?`;
@@ -195,42 +193,6 @@ export function Radar({
     return () => theme.disconnect();
   }, [axes, series]);
   return <canvas id={id} ref={ref} width={440} height={440} role={label ? 'img' : undefined} aria-label={label} />;
-}
-
-/** 团战位置适配（边位/口袋）三段外置横条；仅用于 #/compare 底部视觉与语义区隔，不污染全局 .posbox。 */
-export function PosBox({ list, patch = String(DATA_SOURCES.patch?.build ?? '') }: { list: Civ[]; patch?: string }) {
-  const row = (n: string, k: 'fl' | 'pk') => (
-    <div className="prow" data-pos={k}>
-      <span className="plab">{n}</span>
-      <div className="pbars">
-        {list.map((c, j) => (
-          <div className="posbox-compare-bar" key={c.en + j}>
-            <span className="posbox-compare-civ">{`${c.zh} `}</span>
-            <div className="posbox-compare-track" aria-hidden="true">
-              <div className={`posbox-compare-fill ${j === 0 ? 'is-a' : 'is-b'}`} style={{ width: `${c[k] * 10}%` }} />
-            </div>
-            <span className="posbox-compare-val num nw">{c[k]}/10</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-  return (
-    <section className="posbox posbox-compare" aria-labelledby="compare-pos-title">
-      <div className="posbox-compare-head">
-        <h2 id="compare-pos-title">团战位置适配（主观参考）</h2>
-        <span className="posbox-compare-badge">
-          <Icon name="info" className="ic" />
-          维护者主观参考
-        </span>
-      </div>
-      <p className="posbox-compare-sub" data-testid="compare-position-basis">
-        以下为维护者主观经验参考，独立于上方基于 DE <span className="num nw">{patch}</span> 游戏数据派生的客观能力评估。
-      </p>
-      {row('边位 Flank', 'fl')}
-      {row('口袋 Pocket', 'pk')}
-    </section>
-  );
 }
 
 export function SearchInput({

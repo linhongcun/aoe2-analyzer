@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const civilizations: { en: string; zh: string; fl: number; pk: number }[] = JSON.parse(
+const civilizations: { en: string; zh: string }[] = JSON.parse(
   readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8'),
 );
 const runtimeErrors = new WeakMap<Page, string[]>();
@@ -86,9 +86,9 @@ async function pair(page: Page, a: string, b: string) {
   for (const [index, en] of [a, b].entries()) {
     const civ = civilizations.find((value) => value.en === en)!;
     await expect(page.locator('#ctab th').nth(index + 1)).toContainText(civ.zh);
-    await expect(page.locator('#cpos')).toContainText(`${civ.zh} ${civ.fl}/10`);
-    await expect(page.locator('#cpos')).toContainText(`${civ.zh} ${civ.pk}/10`);
   }
+  await expect(page.locator('#cpos')).toHaveCount(0);
+  await expect(page.locator('#compare')).not.toContainText(/团战位置适配|主观团战参考|维护者主观参考/);
   const team = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
   const teamUrl = new URL((await team.getAttribute('href'))!, page.url());
   const teamQuery = new URLSearchParams(teamUrl.hash.split('?')[1]);

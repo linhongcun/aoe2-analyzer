@@ -2,7 +2,7 @@
  * Issue 1563: Comprehensive Playwright E2E for #/compare objective 7-axis land evaluation:
  * - Expandable double-civ evidence (Turks vs Franks ranged/infantry/monk, Khmer vs Mayans economy/0.0 cavalry)
  * - Lazy loading skeleton & retryable error fallback via page.route('**\/civ_evaluation*.json')
- * - PosBox scoped isolation (#/compare vs #/civ/Franks)
+ * - Compare no longer renders subjective position scores
  * - 1280x800, 390x844, 360x760 x light/dark zero overflow, zero .num.nw wrap, >=44x44 targets, Axe contrast 0
  */
 import AxeBuilder from '@axe-core/playwright';
@@ -54,7 +54,7 @@ test('Issue 1563 展开双文明证据：土耳其 vs 法兰克远程/步兵/僧
   await expect(ecoB).toContainText('资源持续时间 +15%');
 });
 
-test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对照和底部团战位置', async ({ page }) => {
+test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对照和参考开局', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   let hits = 0;
   let releaseFirst!: () => void;
@@ -73,12 +73,13 @@ test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对
   });
 
   await page.goto('./#/compare?a=Turks&b=Franks');
-  // 1. 加载中骨架可见且不阻塞上方资料对照、参考开局和底部团战位置
+  // 1. 加载中骨架可见且不阻塞资料对照和参考开局
   await expect(page.getByTestId('compare-eval-loading')).toBeVisible();
   await expect(page.getByTestId('compare-eval-loading')).toContainText('正在加载「帝王时代 · 黄金充足」切片数据…');
   await expect(page.locator('#compare-facts')).toBeVisible();
   await expect(page.getByTestId('compare-openings')).toBeVisible();
-  await expect(page.locator('#cpos')).toContainText('团战位置适配（主观参考）');
+  await expect(page.locator('#cpos')).toHaveCount(0);
+  await expect(page.locator('#compare')).not.toContainText(/团战位置适配|维护者主观参考|下方团战位置/);
 
   // 2. 放行 500 后进入失败可重试降级态
   releaseFirst();
@@ -89,7 +90,7 @@ test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对
   const rBox = await retryBtn.boundingBox();
   expect(rBox!.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('#compare-facts')).toBeVisible();
-  await expect(page.locator('#cpos')).toBeVisible();
+  await expect(page.locator('#cpos')).toHaveCount(0);
 
   // 3. 点击重试后恢复正常 7 维对照表与雷达
   await retryBtn.click();
@@ -98,10 +99,10 @@ test('Issue 1563 懒加载骨架态与失败可重试降级态不阻塞资料对
   await expect(errBox).toHaveCount(0);
 });
 
-test('Issue 1563 PosBox 主观区隔仅作用于 #/compare，零污染 #/civ/:en 与全站其他页面', async ({ page }) => {
+test('Issue 1563 Compare 不显示主观位置评分，文明详情页面内容保持可用', async ({ page }) => {
   await page.goto('./#/compare?a=Franks&b=Britons');
-  await expect(page.locator('#cpos .posbox.posbox-compare')).toBeVisible();
-  await expect(page.locator('#cpos .posbox-compare-badge')).toHaveText('维护者主观参考');
+  await expect(page.locator('#cpos')).toHaveCount(0);
+  await expect(page.locator('#compare')).not.toContainText(/团战位置适配|主观团战参考|维护者主观参考/);
 
   await page.goto('./#/civ/Franks');
   await expect(page.locator('#detail h1')).toBeVisible();
