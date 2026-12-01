@@ -16553,41 +16553,43 @@
       }
     ]
   },
-  {
+          {
     "civ": "Wei",
-    "lead": "帝王成军后由翼骑兵保护鲜卑掠骑兵；先确认能完成前置科技。",
+    "lead": "按成军阶段和手上黄金选路线，再看前置与转轨时机。",
     "source": {
-      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/6c3cdc6ded5200eac43e95efb28878066b96c3d9/role/game-strategy.md#L1511-L1553",
+      "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1679-L1711",
       "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
-      "boundary": "仅核对固定帝王科技配置与目录；曹操光环的幅度、范围、覆盖及混编胜负未验证。"
+      "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
     },
     "routes": [
       {
+        "id": "wei-heavy-cavalry-heavy-scorpion",
+        "title": "帝王正面输出",
+        "tabHint": "两条兵线都能补金",
+        "conditionLabel": "当前场景",
         "status": "approved",
-        "playtest": "unreported",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
         "patch": {
           "build": 188329,
           "date": "2026-10-28"
         },
-        "revised": "2026-11-24",
-        "id": "wei-hussar-xianbei",
-        "title": "明光铠翼骑兵＋鲜卑掠骑兵",
-        "composition": "combined",
-        "age": 4,
-        "condition": "进入帝王时代且能完成翼骑兵升级、研究明光铠时，用翼骑兵护住鲜卑掠骑兵。",
+        "revised": "2026-12-01",
+        "condition": "双金兵线持续补员时，用重骑护住后排弩炮。",
         "required": [
           {
             "kind": "unit",
-            "id": 441,
-            "historicalName": "翼骑兵",
-            "role": "靠明光铠顶前排、护两翼",
+            "id": 1946,
+            "historicalName": "重装黑光铠骑兵",
+            "role": "金线前排，护住后排重型弩炮",
             "age": 4
           },
           {
             "kind": "unit",
-            "id": 1952,
-            "historicalName": "鲜卑掠骑兵",
-            "role": "留在后方保持远程输出",
+            "id": 542,
+            "historicalName": "重型弩炮",
+            "role": "后排远程火力；模型未计穿透",
             "age": 4
           }
         ],
@@ -16596,170 +16598,399 @@
             "kind": "tech",
             "id": 1062,
             "historicalName": "明光铠",
-            "role": "只增加翼骑兵近甲，不增加穿甲",
-            "age": 4,
-            "condition": "同一套帝王单兵模拟配置中，只切换明光铠，翼骑兵双甲由 2/4 变为 6/4；不是城堡时代数值。"
+            "role": "帝王前置升级，费用先计入黄金规划",
+            "age": 4
           }
         ],
         "supplements": [
           {
             "mode": "as-needed",
-            "condition": "军队成形且资源允许时",
+            "condition": "主军稳定且资源有余时才补曹操",
             "entities": [
               {
                 "kind": "unit",
                 "id": 1954,
                 "historicalName": "曹操",
-                "role": "随军提供攻速光环",
+                "role": "可选随军支援；不是成军前置",
+                "age": 4
+              }
+            ]
+          }
+        ],
+        "adjustments": [],
+        "scenarios": [
+          {
+            "id": "cao-cao-support",
+            "chipLabel": "主军稳定后补曹操",
+            "when": "主军稳定且资源有余时才补曹操",
+            "supplementIndices": [
+              0
+            ]
+          }
+        ],
+        "displaySections": [
+          {
+            "id": "core",
+            "title": "常规主军",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1946,
+                "age": 4
+              },
+              {
+                "kind": "unit",
+                "id": 542,
+                "age": 4
+              }
+            ]
+          },
+          {
+            "id": "prerequisites",
+            "title": "成军前置",
+            "text": "帝王时代完成重装黑光铠、明光铠与重型弩炮所需升级；研究费用与训练费用分开计算。",
+            "entities": [
+              {
+                "kind": "tech",
+                "id": 1062,
+                "age": 4
+              }
+            ]
+          },
+          {
+            "id": "cao-cao",
+            "title": "何时补曹操",
+            "text": "主军稳定且资源有余时才补；曹操不是成军前置，模型未计入其光环。",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1954,
+                "age": 4
+              }
+            ]
+          },
+          {
+            "id": "route-change",
+            "title": "何时换路",
+            "text": "黄金只够一条常规线时转有限金拉锯；相关升级完成后断金则转断金残局。"
+          },
+          {
+            "id": "model",
+            "title": "模型与研究账本",
+            "text": "指定组合去重研究费 6115；加入曹操的边际研究费为 +0，训练另计。模型未计曹操光环与重弩穿透。",
+            "evidenceLinks": [
+              2,
+              3
+            ]
+          }
+        ],
+        "evidence": {
+          "recognition": "按双金兵线可持续补员的条件推荐，不是强度排名。",
+          "playtest": "待实战验证；参数化模型回放不等于实战胜率。",
+          "scope": "对法兰克的指定对局与研究账本；模型未测曹操光环、重弩穿透或拆墙用时。",
+          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "sourceLines": [
+            1683,
+            1684,
+            1685,
+            1686,
+            1687,
+            1688,
+            1689
+          ],
+          "links": [
+            {
+              "label": "23v22 胜法兰克游侠（剩 1/23）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.f.&b=569.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "23v22 负法兰克游侠（敌剩 4/22）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.39-67-68-75-81-82-435.&b=569.Franks.4.f.&m=r&bud=3000"
+            },
+            {
+              "label": "对法兰克 30 游侠（剩 3+1+11）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Wei%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2247%22%2C%2275%22%2C%221062%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%221946%22%2C%22qty%22%3A%2211%22%7D%2C%7B%22uid%22%3A%221954%22%2C%22qty%22%3A%221%22%7D%2C%7B%22uid%22%3A%22542%22%2C%22qty%22%3A%2211%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2275%22%2C%2280%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2230%22%7D%5D%7D"
+            },
+            {
+              "label": "研究账本 6115（含曹操 `+0`）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/production?mode=army-cost&acv=1&acdata=188329&civ=Wei&age=4&acunits=%5B%7B%22unit%22%3A1946%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A542%2C%22qty%22%3A%221%22%7D%2C%7B%22unit%22%3A1954%2C%22qty%22%3A%221%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A39%22%2C%22t%3A47%22%2C%22t%3A67%22%2C%22t%3A68%22%2C%22t%3A75%22%2C%22t%3A81%22%2C%22t%3A82%22%2C%22t%3A93%22%2C%22t%3A239%22%2C%22t%3A435%22%2C%22t%3A1033%22%2C%22t%3A1062%22%5D"
+            }
+          ]
+        },
+        "source": {
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1683-L1689",
+          "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
+          "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
+        }
+      },
+      {
+        "id": "wei-heavy-cavalry-elite-skirmisher",
+        "title": "帝王有限金拉锯",
+        "tabHint": "黄金只够一条常规线",
+        "conditionLabel": "当前场景",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-12-01",
+        "condition": "把金留给前排，后排用精锐掷矛手持续补员。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 1946,
+            "historicalName": "重装黑光铠骑兵",
+            "role": "黄金优先投入的常规前排",
+            "age": 4
+          },
+          {
+            "kind": "unit",
+            "id": 6,
+            "historicalName": "精锐掷矛手",
+            "role": "后排免金远程补员",
+            "age": 4
+          }
+        ],
+        "prerequisites": [
+          {
+            "kind": "tech",
+            "id": 1062,
+            "historicalName": "明光铠",
+            "role": "需预留黄金完成帝王升级",
+            "age": 4
+          }
+        ],
+        "supplements": [
+          {
+            "mode": "as-needed",
+            "condition": "主军稳定且黄金仍能承担英雄投入时",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1954,
+                "historicalName": "曹操",
+                "role": "可选支援，不计入核心",
                 "age": 4
               }
             ]
           },
           {
             "mode": "as-needed",
-            "condition": "敌方骑兵或骆驼能突破屏障时",
+            "condition": "已有城堡生产能力、黄金与精锐升级都允许时替换前排",
             "entities": [
               {
                 "kind": "unit",
-                "id": 359,
-                "historicalName": "长戟兵",
-                "role": "拦截突破的骑兵或骆驼",
+                "id": 1951,
+                "historicalName": "精锐虎豹骑",
+                "role": "替换前排的条件选择，不是额外常驻骑兵线",
+                "age": 4
+              }
+            ]
+          }
+        ],
+        "adjustments": [],
+        "scenarios": [
+          {
+            "id": "cao-cao-support",
+            "chipLabel": "主军稳定后补曹操",
+            "when": "主军稳定且黄金仍能承担英雄投入时",
+            "supplementIndices": [
+              0
+            ]
+          },
+          {
+            "id": "elite-tiger-frontline",
+            "chipLabel": "精锐虎豹骑替换前排",
+            "when": "已有城堡生产能力、黄金与精锐升级都允许时替换前排",
+            "supplementIndices": [
+              1
+            ]
+          }
+        ],
+        "displaySections": [
+          {
+            "id": "core",
+            "title": "常规主军",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1946,
+                "age": 4
+              },
+              {
+                "kind": "unit",
+                "id": 6,
                 "age": 4
               }
             ]
           },
           {
-            "mode": "conditional",
-            "condition": "金流充裕或正面对拼需要硬前排时，与明光铠翼骑兵并列的金线前排主选",
-            "entities": [
-              {
-                "kind": "unit",
-                "id": 1946,
-                "age": 4,
-                "historicalName": "重装黑光铠骑兵",
-                "role": "享魏 +30% 生命与明光铠 +4 近甲（137 血、16 攻、10/5 甲），预算 3000 下 23 名重装黑光铠骑兵 正面对法兰克游侠 22 名（剩 1/23）与 42 个日本冠军剑士（剩 2/23）均胜出"
-              }
-            ]
-          },
-          {
-            "mode": "mechanism-support",
-            "condition": "城堡时代于城堡研究（250 食物、300 木材），士兵持续被动产生食物，缓解长期骑兵食物消耗，不是成型前置",
+            "id": "prerequisites",
+            "title": "成军前置",
+            "text": "先完成黑光铠重装、明光铠与精锐掷矛手升级，再按可用黄金补前排；训练另计。",
             "entities": [
               {
                 "kind": "tech",
-                "id": 1061,
-                "age": 3,
-                "historicalName": "屯田",
-                "role": "士兵自动产生食物，长期对局中支撑翼骑兵与黑光铠持续补员"
+                "id": 1062,
+                "age": 4
               }
             ]
-          }
-        ],
-        "reason": "翼骑兵每名 80 食，鲜卑掠骑兵每名 65 木/35 金，训练资源分开，前排吸收火力，后排保持输出。",
-        "limitation": "翼骑兵升级、明光铠研究、城堡及英雄另有投入；不要把训练资源互补当作成军没有成本。重装黑光铠骑兵（65 食、65 金）与鲜卑掠骑兵共用黄金，断金或金流吃紧时仍应回退明光铠翼骑兵控金；屯田（1061）须先建城堡研究。",
-        "attack": "翼骑兵护住接敌窗口；鲜卑留在后方保持射程，不让翼骑正面撞进枪兵阵。",
-        "defense": "翼骑兵留出护两翼的空间，不让鲜卑被迫单独接战。",
-        "conditionBranches": [
-          {
-            "id": "wei-retain-black-light-cavalry",
-            "title": "已有黑光铠骑兵或金流充裕转重装黑光铠",
-            "requires": [
-              {
-                "kind": "unit",
-                "id": 1944,
-                "age": 3
-              }
-            ],
-            "context": {
-              "label": "保留与升格",
-              "text": "城堡时代留下的黑光铠骑兵可直接续作前排；进入帝王补齐明光铠与重装升级后，魏重装黑光铠骑兵达 137 血、10/5 甲，预算 3000 正面对法兰克游侠 22 名（剩 1/23）与 42 个日本冠军剑士（剩 2/23）均胜出。"
-            },
-            "decision": {
-              "label": "黄金配额取舍",
-              "text": "金流紧张时仍以翼骑兵配鲜卑掠骑兵控金；金流充裕或正面对拼重骑与步兵需要硬前排时，可将重装黑光铠骑兵升格为并列金线前排主选，与鲜卑按黄金配额协调补员。"
-            },
-            "evidence": "未做混编或实战验证。",
-            "displayRequires": [
-              {
-                "kind": "unit",
-                "id": 1946,
-                "age": 4
-              }
-            ],
-            "partialTitle": "已有城堡黑光铠骑兵",
-            "partialFallback": "城堡时代留下的黑光铠骑兵可继续作为前排；重装黑光铠骑兵资料暂不可用，请以当前科技树与主路明光铠翼骑兵为准。"
           },
           {
-            "id": "wei-siege-when-pushing-buildings",
-            "title": "已有推进拆城目标",
-            "requires": [
-              {
-                "kind": "unit",
-                "id": 1942,
-                "age": 4
-              }
-            ],
-            "context": {
-              "label": "目录事实",
-              "text": "魏的牵引抛石机费用 −25%。"
-            },
-            "decision": {
-              "label": "是否投入",
-              "text": "已确定要拆哪座城堡或其他建筑，且主力能掩护推进时，再考虑投入。没有明确目标，不必因折扣提前造。"
-            },
-            "evidence": "未做混编或实战验证。"
-          }
-        ],
-        "adjustments": [
-          {
-            "id": "wei-hussar-xianbei-infantry-archers",
-            "when": "普通近战兵与步弓混编",
-            "text": "翼骑在前承受火力，鲜卑留在后方输出。"
-          },
-          {
-            "id": "wei-hussar-xianbei-halberdiers",
-            "when": "长戟兵成群",
-            "text": "鲜卑保持距离，翼骑保护侧翼，不从正面硬撞。"
-          },
-          {
-            "id": "wei-hussar-xianbei-skirmishers",
-            "when": "掷矛手等散兵施压",
-            "text": "有安全接近路线才增加翼骑；路线受阻就减少鲜卑暴露。"
-          },
-          {
-            "id": "wei-hussar-xianbei-cavalry",
-            "when": "骆驼或重骑突破屏障",
-            "text": "补长戟拦截，避免让鲜卑被迫近身。",
-            "requires": [
-              {
-                "kind": "unit",
-                "id": 359,
-                "age": 4
-              }
-            ],
-            "fallback": "若当前资料无法确认长戟可用，收缩前后排间距并避开突破口。"
-          },
-          {
-            "id": "wei-hussar-xianbei-cao-cao",
-            "when": "已成军且能承担英雄投入",
-            "text": "可再用曹操提供随军光环；不把光环当作成军前提。",
-            "requires": [
+            "id": "cao-cao",
+            "title": "何时补曹操",
+            "text": "仅在主军已稳定、黄金仍能承担英雄投入时考虑；不把曹操光环写成已测收益。",
+            "entities": [
               {
                 "kind": "unit",
                 "id": 1954,
                 "age": 4
               }
-            ],
-            "fallback": "保留翼骑兵与鲜卑掠骑兵作为主轴。"
+            ]
+          },
+          {
+            "id": "ranged-pressure",
+            "title": "远程压力高时",
+            "text": "精锐虎豹骑仅在已有城堡生产能力、黄金与精锐升级都允许时替换前排，不是额外常驻骑兵线；模型不计击杀成长收益。",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 1951,
+                "age": 4
+              }
+            ]
+          },
+          {
+            "id": "next-step",
+            "title": "下一步",
+            "text": "升级已完成且黄金耗尽时转断金残局；双金线可持续补员时再转帝王正面输出。"
           }
         ],
-        "alternatives": "已有黑光铠骑兵可以继续用，但新补会与鲜卑争金，不作为帝王默认护卫；虎豹骑与前排职责重叠，也不取代主轴。曹操不在成军前投入。",
         "evidence": {
-          "recognition": "用户认可的是这一配置及其适用条件，不是每局固定出兵。",
-          "playtest": "讨论未说明实战使用；单兵机制或模拟不代表混编结果。",
-          "scope": "只比较同一帝王配置下有无明光铠，并核对独立的训练资源。",
-          "recordedVersion": "原模拟记录：站点 v0.89.2 · DE 188329 · 构建 5870754。；批 2 实战修订复核：v0.99.40 · DE 188329 · 68b6c671",
-          "sourceLines": [1511, 1513, 1519, 1520, 1521, 1522, 1524, 1526, 1528, 1534, 1535, 1536, 1537, 1543, 1544, 1545, 1546, 1550, 1551, 1553],
+          "recognition": "单金拉锯路线；不将条件替换兵种当作常驻第二条骑兵线。",
+          "playtest": "待实战验证；模型与目录信息不是实战胜率。",
+          "scope": "只表达前排保金、后排免金及精锐虎豹骑的替换条件；不计击杀成长收益。",
+          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "sourceLines": [
+            1691,
+            1692,
+            1693,
+            1694,
+            1695,
+            1696,
+            1697
+          ]
+        },
+        "source": {
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1691-L1697",
+          "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
+          "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
+        }
+      },
+      {
+        "id": "wei-hussar-elite-skirmisher",
+        "title": "帝王断金残局",
+        "tabHint": "已升级，断金后保兵量",
+        "conditionLabel": "当前场景",
+        "status": "approved",
+        "playtest": "pending",
+        "composition": "combined",
+        "age": 4,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-12-01",
+        "condition": "用已经成型的免金兵牵制、控图，不硬接满金主力。",
+        "required": [
+          {
+            "kind": "unit",
+            "id": 441,
+            "historicalName": "翼骑兵",
+            "role": "免金前排，牵制并保留兵量",
+            "age": 4
+          },
+          {
+            "kind": "unit",
+            "id": 6,
+            "historicalName": "精锐掷矛手",
+            "role": "免金远程补员",
+            "age": 4
+          }
+        ],
+        "prerequisites": [
+          {
+            "kind": "tech",
+            "id": 1062,
+            "historicalName": "明光铠",
+            "role": "相关升级必须在断金前支付",
+            "age": 4
+          }
+        ],
+        "supplements": [],
+        "adjustments": [],
+        "scenarios": [],
+        "displaySections": [
+          {
+            "id": "core",
+            "title": "常规主军",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 441,
+                "age": 4
+              },
+              {
+                "kind": "unit",
+                "id": 6,
+                "age": 4
+              }
+            ]
+          },
+          {
+            "id": "prerequisites",
+            "title": "成军前置",
+            "text": "翼骑兵与精锐掷矛手所需升级须在断金前支付；不能把前置升级写成免费。",
+            "entities": [
+              {
+                "kind": "tech",
+                "id": 1062,
+                "age": 4
+              }
+            ]
+          },
+          {
+            "id": "replenishment",
+            "title": "持续补员",
+            "text": "断金后只有已升级兵种的训练线不再耗金，升级费用仍须提前投入。"
+          },
+          {
+            "id": "cao-cao",
+            "title": "曹操不是核心",
+            "text": "黄金断供后不新训曹操；不把英雄列入免金主轴。"
+          },
+          {
+            "id": "next-step",
+            "title": "下一步",
+            "text": "先用已成型免金兵牵制、控图；黄金恢复后再按可补兵线转有限金或正面路线。"
+          }
+        ],
+        "evidence": {
+          "recognition": "已升级后的断金补员路线，不把黄金升级费用与后续训练混为一谈。",
+          "playtest": "待实战验证；目录与模型计算不等于实战胜率。",
+          "scope": "仅描述先升级、后断金的条件；未把训练免金外推为升级免费。；翼骑兵含/不含明光铠的单位模拟链接仅作属性对照。",
+          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "sourceLines": [
+            1699,
+            1700,
+            1701,
+            1702,
+            1703,
+            1704
+          ],
           "links": [
             {
               "label": "翼骑兵模拟（不含明光铠）",
@@ -16768,223 +16999,118 @@
             {
               "label": "翼骑兵模拟（含明光铠）",
               "href": "https://linhongcun.github.io/aoe2-analyzer/#/unit/441/Wei/4/1062,435,39,67,81,68,82,75/?civ=Wei&tab=sim"
-            },
-            {
-              "label": "明光铠",
-              "href": "https://linhongcun.github.io/aoe2-analyzer/#/tech/1062?civ=Wei"
-            },
-            {
-              "label": "曹操",
-              "href": "https://linhongcun.github.io/aoe2-analyzer/#/unit/1954?civ=Wei"
-            },
-            {
-              "label": "固定版本单位资料",
-              "href": "https://github.com/linhongcun/aoe2-analyzer/blob/c2b95c85ea60028f45ad04859511c1b6c309ad9c/data/game/units.json"
-            },
-            {
-              "label": "魏文明加成固定资料",
-              "href": "https://github.com/linhongcun/aoe2-analyzer/blob/c4ab71cf6148e0908f2c483ebc4f0292965f57f5/data/game/civs.json"
-            },
-            {
-              "label": "魏科技树固定资料",
-              "href": "https://github.com/linhongcun/aoe2-analyzer/blob/c4ab71cf6148e0908f2c483ebc4f0292965f57f5/data/game/trees.json"
-            },
-            {
-              "label": "重装黑光铠骑兵（1946）",
-              "href": "https://linhongcun.github.io/aoe2-analyzer/#/unit/1946?civ=Wei",
-              "requires": [
-                {
-                  "kind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              ]
-            },
-            {
-              "label": "屯田（1061）",
-              "href": "https://linhongcun.github.io/aoe2-analyzer/#/tech/1061?civ=Wei"
-            },
-            {
-              "label": "预算 3000 · 23 名重装黑光铠骑兵 对法兰克游侠 22 名（剩 1/23）",
-              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.f.&b=569.Franks.4.f.&m=r&bud=3000",
-              "requires": [
-                {
-                  "kind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              ]
-            },
-            {
-              "label": "预算 3000 · 23 名重装黑光铠骑兵 对 42 个日本冠军剑士（剩 2/23）",
-              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1946.Wei.4.f.&b=567.Japanese.4.f.&m=r&bud=3000",
-              "requires": [
-                {
-                  "kind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              ]
             }
           ]
         },
-        "scenarios": [
+        "source": {
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1699-L1704",
+          "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
+          "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
+        }
+      },
+      {
+        "id": "wei-hussar-xianbei",
+        "title": "鲜卑过渡",
+        "tabHint": "城堡至早帝王已有鲜卑",
+        "conditionLabel": "当前场景",
+        "status": "approved",
+        "playtest": "unreported",
+        "playtestLabel": "过渡窗口未实战验证",
+        "composition": "combined",
+        "age": 3,
+        "patch": {
+          "build": 188329,
+          "date": "2026-10-28"
+        },
+        "revised": "2026-12-01",
+        "condition": "保住已有的鲜卑兵群。城堡时代用轻型骑兵护卫。",
+        "required": [
           {
-            "id": "vs-melee-archer",
-            "chipLabel": "普通近战兵与步弓混编",
-            "actionHint": "翼骑扛线鲜卑射",
-            "group": "opponent",
-            "adjustmentIds": ["wei-hussar-xianbei-infantry-archers"]
+            "kind": "unit",
+            "id": 546,
+            "historicalName": "轻型骑兵",
+            "role": "城堡阶段护卫已有鲜卑兵群",
+            "age": 3
           },
           {
-            "id": "vs-halberdiers",
-            "chipLabel": "敌方长戟兵成群",
-            "actionHint": "鲜卑控距护侧翼",
-            "group": "opponent",
-            "adjustmentIds": ["wei-hussar-xianbei-halberdiers"]
-          },
-          {
-            "id": "vs-skirmishers",
-            "chipLabel": "掷矛手等散兵施压",
-            "actionHint": "看路线增翼骑",
-            "group": "opponent",
-            "adjustmentIds": ["wei-hussar-xianbei-skirmishers"]
-          },
-          {
-            "id": "vs-cavalry-camels",
-            "chipLabel": "骆驼或重骑突破屏障",
-            "actionHint": "补长戟拦截",
-            "actionHintGate": {
-              "kind": "supplement",
-              "index": 1
-            },
-            "group": "opponent",
-            "supplementIndices": [1],
-            "adjustmentIds": ["wei-hussar-xianbei-cavalry"],
-            "omitSupplementConditions": [
-              {
-                "supplementIndex": 1,
-                "coveredBy": {
-                  "kind": "adjustment",
-                  "id": "wei-hussar-xianbei-cavalry"
-                }
-              }
-            ]
-          },
-          {
-            "id": "heiguang-frontline",
-            "chipLabel": "已有黑光铠或金流充裕",
-            "actionHint": "重装黑光铠",
-            "actionHintGate": {
-              "kind": "entity",
-              "entityKind": "unit",
-              "id": 1946,
-              "age": 4
-            },
-            "group": "condition",
-            "supplementIndices": [2],
-            "conditionBranchIds": ["wei-retain-black-light-cavalry"],
-            "omitSupplementConditions": [
-              {
-                "supplementIndex": 2,
-                "coveredBy": {
-                  "kind": "conditionBranch",
-                  "id": "wei-retain-black-light-cavalry"
-                }
-              }
-            ],
-            "links": [
-              {
-                "index": 7,
-                "whenAvailable": {
-                  "kind": "entity",
-                  "entityKind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              },
-              {
-                "index": 9,
-                "whenAvailable": {
-                  "kind": "entity",
-                  "entityKind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              },
-              {
-                "index": 10,
-                "whenAvailable": {
-                  "kind": "entity",
-                  "entityKind": "unit",
-                  "id": 1946,
-                  "age": 4
-                }
-              }
-            ]
-          },
-          {
-            "id": "cao-cao-aura",
-            "chipLabel": "军队成形且可承担英雄投入",
-            "actionHint": "补曹操光环",
-            "actionHintGate": {
-              "kind": "supplement",
-              "index": 0
-            },
-            "group": "condition",
-            "supplementIndices": [0],
-            "adjustmentIds": ["wei-hussar-xianbei-cao-cao"],
-            "omitSupplementConditions": [
-              {
-                "supplementIndex": 0,
-                "coveredBy": {
-                  "kind": "adjustment",
-                  "id": "wei-hussar-xianbei-cao-cao"
-                }
-              }
-            ],
-            "links": [
-              {
-                "index": 3,
-                "whenAvailable": {
-                  "kind": "supplement",
-                  "index": 0
-                }
-              }
-            ]
-          },
-          {
-            "id": "tuntian-eco",
-            "chipLabel": "缓解长期骑兵食物消耗",
-            "actionHint": "屯田",
-            "actionHintGate": {
-              "kind": "supplement",
-              "index": 3
-            },
-            "group": "condition",
-            "supplementIndices": [3],
-            "links": [
-              {
-                "index": 8,
-                "whenAvailable": {
-                  "kind": "supplement",
-                  "index": 3
-                }
-              }
-            ]
-          },
-          {
-            "id": "push-buildings",
-            "chipLabel": "已有推进拆城目标",
-            "actionHint": "牵引抛石机",
-            "actionHintGate": {
-              "kind": "conditionBranch",
-              "id": "wei-siege-when-pushing-buildings"
-            },
-            "group": "condition",
-            "conditionBranchIds": ["wei-siege-when-pushing-buildings"]
+            "kind": "unit",
+            "id": 1952,
+            "historicalName": "鲜卑掠骑兵",
+            "role": "保留既有远程兵群，不强制重训",
+            "age": 3
           }
-        ]
+        ],
+        "prerequisites": [],
+        "supplements": [],
+        "adjustments": [],
+        "scenarios": [],
+        "displaySections": [
+          {
+            "id": "castle",
+            "title": "城堡阶段",
+            "text": "轻型骑兵护卫已经成群的鲜卑掠骑兵；不要求先做翼骑兵、精锐护甲或曹操。",
+            "entities": [
+              {
+                "kind": "unit",
+                "id": 546,
+                "age": 3
+              },
+              {
+                "kind": "unit",
+                "id": 1952,
+                "age": 3
+              }
+            ]
+          },
+          {
+            "id": "early-imperial",
+            "title": "早帝王延续",
+            "text": "仅在已有兵群、相应升级和局势允许时延续，不将帝王满配倒套到城堡时代。"
+          },
+          {
+            "id": "transition",
+            "title": "转轨信号",
+            "text": "升级负担与黄金无法支撑时优先保兵量；后续帝王主力依黄金状态转有限金或断金路线。"
+          },
+          {
+            "id": "historical-evidence",
+            "title": "实战反馈与模型分开看",
+            "text": "“过渡窗口未实战验证”。维护者报告旧搭配在帝王后期输出不足，这不是对城堡至早帝王过渡窗口的实战验证；旧马扎尔混编例仅作历史模型记录。",
+            "evidenceLinks": [
+              0,
+              1
+            ]
+          }
+        ],
+        "evidence": {
+          "recognition": "保留旧路线 ID 与锚点，限定为城堡至早帝王过渡，不作为帝王后期主推。",
+          "playtest": "过渡窗口未实战验证；旧帝王后期负向反馈不外推到该窗口。",
+          "scope": "旧马扎尔混编与鲜卑对法兰克的参数化模型链接仅作模型/历史证据，不代表实战胜率。",
+          "recordedVersion": "v0.124.3 · DE 188329 · build 4f5ed90",
+          "sourceLines": [
+            1706,
+            1707,
+            1708,
+            1709,
+            1710,
+            1711
+          ],
+          "links": [
+            {
+              "label": "对马扎尔 15 游侠＋28 劲弩惨败（敌剩 11+28）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v2&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Wei%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%22201%22%2C%22219%22%2C%22436%22%2C%221062%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22441%22%2C%22qty%22%3A%2225%22%7D%2C%7B%22uid%22%3A%221952%22%2C%22qty%22%3A%2220%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Magyars%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22199%22%2C%22211%22%2C%22435%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22200%22%2C%22212%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2280%22%2C%22201%22%2C%22219%22%5D%2C%22team%22%3A%5B%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2228%22%7D%5D%7D"
+            },
+            {
+              "label": "30 鲜卑拉扯负 22 法兰克游侠（敌剩 11/22）",
+              "href": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1952.Wei.4.f.&b=569.Franks.4.f.&m=r&bud=3000&ka=1"
+            }
+          ]
+        },
+        "source": {
+          "content": "https://github.com/linhongcun/aoe2-analyzer/blob/4432ef3336185a9b0bbecabff5fe30a5ad889e13/role/game-strategy.md#L1706-L1711",
+          "discussion": "https://app.devin.ai/sessions/e99892ed7e4247f08ff77d4ab7f21af2",
+          "boundary": "模型结果不是实战胜率或试玩结果；未测曹操光环、重型弩炮穿透或实际拆墙用时。鲜卑路线仅覆盖城堡至早帝王过渡窗口。"
+        }
       }
     ]
   },

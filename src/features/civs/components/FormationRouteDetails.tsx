@@ -18,7 +18,8 @@ export function StatusBadges({ route, grouped }: { route: Route; grouped: boolea
   const recognition = route.status === 'candidate' ? '限定候选' : '讨论认可';
   const isAgeProgression = route.presentation === 'age-progression';
   const playtest =
-    route.playtest === 'reported'
+    route.playtestLabel ??
+    (route.playtest === 'reported'
       ? '用户报告用过'
       : route.playtest === 'pending'
         ? '待实战验证'
@@ -26,7 +27,7 @@ export function StatusBadges({ route, grouped }: { route: Route; grouped: boolea
           ? '未报告实战'
           : grouped || isAgeProgression
             ? '未说明实战使用'
-            : '实战未说明';
+            : '实战未说明');
   return (
     <div className="formation-status" aria-label="路线状态">
       <span className={route.status === 'candidate' ? 'formation-status-candidate' : ''}>{recognition}</span>

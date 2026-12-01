@@ -351,9 +351,10 @@ export function formationProblems(content, contract, catalogIds = getDefaultCata
       const contractRoute = expectedCiv.routes.find((item) => item.id === route.id);
       if (!contractRoute) continue;
       const routePath = `${path}/routes/${j}`;
-      for (const key of ['status', 'playtest', 'composition', 'presentation', 'age']) {
+      for (const key of ['status', 'playtest', 'playtestLabel', 'conditionLabel', 'composition', 'presentation', 'age']) {
         if (route[key] !== contractRoute[key]) add(`${routePath}/${key}`, `与独立发布契约不一致：${key}`);
       }
+      if (!sameArray(route.displaySections, contractRoute.displaySections)) add(`${routePath}/displaySections`, '路线展示分区与独立发布契约不一致');
       if (!sameArray(entityRefs(route.required), contractRoute.required)) add(`${routePath}/required`, '必需实体或时代与独立发布契约不一致');
       const choices = (route.choices ?? []).map(({ id, preconditions, entities }) => ({
         id,
@@ -369,6 +370,35 @@ export function formationProblems(content, contract, catalogIds = getDefaultCata
         entities: entityRefs(entities),
       }));
       if (!sameArray(supplements, contractRoute.supplements)) add(`${routePath}/supplements`, '补充/选择分类与独立发布契约不一致');
+      const routeEntityRefs = [
+        ...entityRefs(route.required),
+        ...(route.choices ?? []).flatMap((choice) => entityRefs(choice.entities)),
+        ...entityRefs(route.prerequisites),
+        ...(route.supplements ?? []).flatMap((supplement) => entityRefs(supplement.entities)),
+      ];
+      const displaySectionIds = new Set();
+      for (const [sectionIndex, section] of (route.displaySections ?? []).entries()) {
+        const sectionPath = `${routePath}/displaySections/${sectionIndex}`;
+        if (displaySectionIds.has(section.id)) add(`${sectionPath}/id`, `展示分区 ID 重复：${section.id}`);
+        displaySectionIds.add(section.id);
+        for (const [entityIndex, entity] of (section.entities ?? []).entries()) {
+          const entityPath = `${sectionPath}/entities/${entityIndex}`;
+          validateCatalogRef(entity.kind, entity.id, entityPath, catalogIds, add);
+          if (!routeEntityRefs.some((candidate) => candidate.kind === entity.kind && candidate.id === entity.id && (entity.age === undefined || candidate.age === entity.age))) {
+            add(entityPath, '展示实体必须引用本路线的必需项、前置或补充实体');
+          }
+        }
+        const seenEvidenceLinks = new Set();
+        for (const [linkPosition, linkIndex] of (section.evidenceLinks ?? []).entries()) {
+          if (!Number.isInteger(linkIndex) || linkIndex < 0 || linkIndex >= (route.evidence?.links?.length ?? 0)) {
+            add(`${sectionPath}/evidenceLinks/${linkPosition}`, `展示核对链接下标越界：${linkIndex}`);
+          } else if (seenEvidenceLinks.has(linkIndex)) {
+            add(`${sectionPath}/evidenceLinks/${linkPosition}`, `展示核对链接重复：${linkIndex}`);
+          } else {
+            seenEvidenceLinks.add(linkIndex);
+          }
+        }
+      }
       const adjustments = (route.adjustments ?? []).map(({ id, requires = [] }) => ({
         id,
         requires: requires.map(routeDependency),

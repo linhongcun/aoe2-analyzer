@@ -525,6 +525,23 @@
         }
       }
     },
+    "displaySection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]+(?:-[a-z]+)*$" },
+        "title": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "entities": { "type": "array", "items": { "$ref": "#/$defs/entityRef" } },
+        "evidenceLinks": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+      },
+      "anyOf": [
+        { "properties": { "text": true }, "required": ["text"] },
+        { "properties": { "entities": true }, "required": ["entities"] },
+        { "properties": { "evidenceLinks": true }, "required": ["evidenceLinks"] }
+      ]
+    },
     "route": {
       "type": "object",
       "additionalProperties": false,
@@ -557,12 +574,14 @@
           "minLength": 1,
           "maxLength": 48
         },
+        "conditionLabel": { "type": "string", "minLength": 1 },
         "status": {
           "enum": ["approved", "candidate", "unverified", "draft"]
         },
         "playtest": {
           "enum": ["reported", "pending", "unreported"]
         },
+        "playtestLabel": { "type": "string", "minLength": 1 },
         "composition": {
           "enum": ["combined", "choice", "progression"]
         },
@@ -634,6 +653,11 @@
           "items": {
             "$ref": "#/$defs/scenario"
           }
+        },
+        "displaySections": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/displaySection" }
         },
         "evidence": {
           "$ref": "#/$defs/evidence"

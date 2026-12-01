@@ -158,7 +158,7 @@ function ActiveFormationPanel({
         <StatusBadges route={route} grouped={grouped} />
       </div>
       <p className="formation-condition">
-        <b>适用条件</b> <FormationText text={route.condition} />
+        <b>{route.conditionLabel ?? '适用条件'}</b> <FormationText text={route.condition} />
       </p>
     </header>
   );
@@ -193,6 +193,67 @@ function ActiveFormationPanel({
           onChangeOpen={onChangeScenario}
           renderEntity={scenarioEntityLine}
         />
+        {bottomFolds}
+      </article>
+    );
+  }
+
+  if (route.displaySections) {
+    const sectionEntityRows = [
+      ...view.required,
+      ...view.choices.flatMap((choice) => choice.entities),
+      ...view.prerequisites,
+      ...view.supplements.flatMap((supplement) => supplement.entities),
+    ];
+
+    return (
+      <article className="formation-card" {...panelProps}>
+        {heading}
+        <div className="formation-display-sections">
+          {route.displaySections.map((section) => {
+            const entities = (section.entities ?? []).flatMap((ref) => {
+              const row = sectionEntityRows.find(
+                (candidate) => candidate.kind === ref.kind && candidate.entity.id === ref.id && (ref.age === undefined || candidate.age === ref.age),
+              );
+              return row ? [row] : [];
+            });
+            const links = (section.evidenceLinks ?? []).flatMap((index) => {
+              const link = route.evidence.links?.[index];
+              return link ? [link] : [];
+            });
+
+            return (
+              <section className="formation-analysis-card" key={section.id}>
+                <h4>
+                  <FormationText text={section.title} />
+                </h4>
+                {section.text && (
+                  <p>
+                    <FormationText text={section.text} />
+                  </p>
+                )}
+                {entities.length > 0 && (
+                  <ul className="formation-entities">
+                    {entities.map((row) => (
+                      <li key={`${row.kind}-${row.entity.id}-${row.rawOccurrence ?? 0}`}>{coreEntityLine(row)}</li>
+                    ))}
+                  </ul>
+                )}
+                {links.length > 0 && (
+                  <div className="formation-source-links">
+                    {links.map(({ label, href }) => (
+                      <a key={href} href={href} target="_blank" rel="noreferrer">
+                        <span>
+                          <FormationText text={label} />
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
         {bottomFolds}
       </article>
     );
@@ -385,7 +446,7 @@ function FormationSection({
             <FormationText text={content.lead} />
           </p>
           <SharedFormationNotice items={dedup.shared} />
-          <FormationRouteTabs views={visibleViews} groups={content.routeGroups} activeId={activeRouteId ?? ''} onSelect={handleSelectRoute} />
+          <FormationRouteTabs views={visibleViews} groups={content.routeGroups} activeId={activeRouteId ?? ''} onSelect={handleSelectRoute} weiMobileGrid={civ === 'Wei'} />
           {activeView && (
             <ActiveFormationPanel
               key={formationViewId(activeView)}

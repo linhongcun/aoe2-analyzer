@@ -72,7 +72,7 @@ describe('#1139 条顿与印加路线边界', () => {
 
   it('保留路线统计与原四条回归路线', () => {
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(115);
+    expect(civFormationContent.flatMap(({ routes }) => routes)).toHaveLength(118);
     expect(civFormationContent.slice(0, 2).map(({ civ, routes }) => [civ, routes.length])).toEqual([
       ['Spanish', 4],
       ['Georgians', 2],

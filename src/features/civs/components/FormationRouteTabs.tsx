@@ -80,11 +80,13 @@ export function FormationRouteTabs({
   groups,
   activeId,
   onSelect,
+  weiMobileGrid = false,
 }: {
   views: readonly VisibleFormationView[];
   groups?: CivFormationContent['routeGroups'];
   activeId: string;
   onSelect: (id: string) => void;
+  weiMobileGrid?: boolean;
 }) {
   const tabRefs = useRef(new Map<string, HTMLButtonElement | null>());
   if (views.length < 2) return null;
@@ -199,7 +201,7 @@ export function FormationRouteTabs({
   }
 
   return (
-    <div className="formation-route-tabs" role="tablist" aria-label="推荐阵容路线">
+    <div className={`formation-route-tabs${weiMobileGrid ? ' formation-route-tabs-wei' : ''}`} role="tablist" aria-label="推荐阵容路线">
       {ungroupedItems.map((item) => renderTab(item, false))}
     </div>
   );

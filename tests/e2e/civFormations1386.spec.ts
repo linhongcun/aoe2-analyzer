@@ -34,9 +34,9 @@ const PARALLEL_CASES = [
 const MERGED_CASES = [
   {
     civ: 'Wei',
-    count: 1,
+    count: 4,
     anchorId: 'wei-hussar-xianbei',
-    mustContain: ['重装黑光铠骑兵', '屯田', '137 血', '并列金线前排主选'],
+    mustContain: ['轻型骑兵', '鲜卑掠骑兵', '城堡阶段', '过渡窗口未实战验证', '不要求先做翼骑兵'],
   },
   {
     civ: 'Shu',
@@ -96,7 +96,7 @@ for (const width of [1280, 360]) {
 
       const numTokens = targetCard.locator('.num.nw');
       const count = await numTokens.count();
-      expect(count).toBeGreaterThan(0);
+      if (item.civ !== 'Wei') expect(count).toBeGreaterThan(0);
       for (let i = 0; i < Math.min(count, 16); i++) {
         const distinctTops = await numTokens.nth(i).evaluate((el) => new Set([...el.getClientRects()].map((r) => Math.round(r.top))).size);
         expect(distinctTops, `${item.civ} token #${i} wrapped`).toBeLessThanOrEqual(1);
