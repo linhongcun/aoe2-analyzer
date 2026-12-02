@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PAGE_META } from '../../src/domain/sharePage';
 import { LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, hasEntryPlacement } from '../../src/shared/nav/pageRegistry';
-import { HOME_GROUPS, WIKI, sectionOf } from '../../src/shared/nav/sections';
+import { HOME_CORE_SECTIONS, HOME_GROUPS, WIKI, sectionOf } from '../../src/shared/nav/sections';
 
 const allow = new Set<string>(PLACEMENT_ALLOWLIST);
 const generated = (path: string) => /^\/(unit|tech|building|civ|tree|builds)\//.test(path);
@@ -96,6 +96,8 @@ describe('页面登记表 #283', () => {
     const home = readFileSync('src/features/home/components/Home.tsx', 'utf8');
     expect(home).toContain('HOME_GROUPS.map');
     expect(home).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
+    expect(home).toContain('HOME_CORE_SECTIONS.map');
+    expect(HOME_CORE_SECTIONS.map((section) => section.key)).toEqual(['civs', 'units', 'production', 'compare']);
     const economy = HOME_GROUPS.find((group) => group.key === 'economy')!;
     expect(economy.sections.map((section) => section.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
     expect(WIKI.filter((section) => !section.hideNav).map((section) => section.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);

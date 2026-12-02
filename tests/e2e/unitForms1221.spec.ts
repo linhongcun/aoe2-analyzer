@@ -52,7 +52,7 @@ test('每个目标直链的属性、边界与窄屏版式', async ({ page }) => 
   ] as const) {
     await page.goto('./#/unit/' + id + '?tab=sim');
     await expect(page.locator('#unit h1')).toContainText(title);
-    await expect(page.locator('#unit-core')).toContainText('获取方式与范围');
+    await expect(page.locator('#unit [data-t="unit-aside"]')).toContainText('形态归属与获取');
     await expect(page.locator('#unit-sim [data-t="sim-form-banner"]')).toBeVisible();
     await expect(page.locator('#unit-sim [data-t="sim-form-cost-note"]')).toBeVisible();
     await expect(page.locator('#sim')).toBeVisible();

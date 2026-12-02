@@ -35,7 +35,7 @@ nav.detail-chapters :is(a, button) {
   margin: 0;
   padding: 0 2px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 2.5px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--color-text-2);
@@ -54,9 +54,9 @@ nav.detail-chapters :is(a, button):hover {
 }
 
 nav.detail-chapters :is(a, button)[aria-current='location'] {
-  border-bottom-color: var(--color-accent);
+  border-bottom-color: var(--color-accent-graphic);
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-accent);
   font-weight: 600;
 }
 

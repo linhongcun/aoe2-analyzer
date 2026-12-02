@@ -1,5 +1,5 @@
 import type { IconName } from '../ui/Icon';
-import { PAGES, SEARCH_QUICK_KEYS, SECTION_GROUPS, type PageDef, type PageLane, type SectionGroup } from './pageRegistry';
+import { HOME_CORE_KEYS, PAGES, SEARCH_QUICK_KEYS, SECTION_GROUPS, type PageDef, type PageLane, type SectionGroup } from './pageRegistry';
 
 export { SECTION_GROUPS };
 export type { SectionGroup };
@@ -121,6 +121,13 @@ export const QUICK_TOOL_SECTIONS: readonly Section[] = SEARCH_QUICK_SECTIONS.fil
 
 /** 常用工具键列表（从 QUICK_TOOL_SECTIONS 派生，保持与 SEARCH_QUICK_KEYS 同源单序）。 */
 export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
+
+/** 首页核心 01-04 卡：只在这里固定 UX 选择顺序，入口元数据全部由 PAGES 单源派生（issue 1777）。 */
+export const HOME_CORE_SECTIONS: readonly Section[] = HOME_CORE_KEYS.map((key) => {
+  const found = ALL.find((section) => section.key === key && section.status !== 'planned');
+  if (!found) throw new Error(`缺少首页核心入口 ${key}`);
+  return found;
+});
 
 export const sectionOf = (path: string) => ALL.find((s) => s.match.test(path));
 

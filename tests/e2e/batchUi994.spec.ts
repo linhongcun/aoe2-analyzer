@@ -8,32 +8,26 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
-test('#994 首页卡片图标与数量不重叠', async ({ page }) => {
+test('#994 首页核心卡编号与图标不重叠', async ({ page }) => {
   await page.goto('./#/');
-  await expect(page.locator('.home-ref-card')).toHaveCount(4);
+  await expect(page.locator('.home-core-card')).toHaveCount(4);
   for (const width of [360, 375, 390, 901, 1201, 1279, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    const cards = await page.locator('.home-ref-card').evaluateAll((elements) =>
+    const cards = await page.locator('.home-core-card').evaluateAll((elements) =>
       elements.map((element) => {
         const card = element.getBoundingClientRect();
-        const count = element.querySelector('.home-ref-count')!.getBoundingClientRect();
-        const icons = [...element.querySelectorAll('.home-examples img')].filter((icon) => icon.getClientRects().length > 0);
-        const last = icons.at(-1)!.getBoundingClientRect();
-        const iconsContained = icons.every((icon) => {
-          const bounds = icon.getBoundingClientRect();
-          return bounds.left >= card.left && bounds.right <= card.right;
-        });
+        const icon = element.querySelector('.home-core-icon')!.getBoundingClientRect();
+        const no = element.querySelector('.home-core-no')!.getBoundingClientRect();
         return {
-          gap: count.left - last.right,
-          contained: iconsContained && count.left >= card.left && count.right <= card.right,
+          overlap: !(icon.right <= no.left || no.right <= icon.left || icon.bottom <= no.top || no.bottom <= icon.top),
+          contained: icon.left >= card.left && icon.right <= card.right && no.left >= card.left && no.right <= card.right,
         };
       }),
     );
     for (const card of cards) {
-      expect(card.gap, `width ${width}`).toBeGreaterThanOrEqual(3.9);
+      expect(card.overlap, `width ${width}`).toBe(false);
       expect(card.contained).toBe(true);
     }
-    if (width === 1280) await expect(page.locator('.home-ref-card[data-k="units"] img:visible')).toHaveCount(5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });

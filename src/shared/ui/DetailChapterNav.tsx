@@ -35,10 +35,12 @@ interface FadeState {
 }
 
 const ACTIVE_BOUNDARY_TOLERANCE_PX = 0.5;
+const TIE_TOLERANCE_PX = 1;
 const OVERFLOW_TOLERANCE_PX = 2;
 const FADE_SAFE_PAD_PX = 40;
 const FALLBACK_BAR_HEIGHT_PX = 45;
 const FALLBACK_NAV_BOTTOM_PX = 109;
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 function measureFade(nav: HTMLElement): FadeState {
   if (nav.scrollWidth <= nav.clientWidth + OVERFLOW_TOLERANCE_PX) return { left: false, right: false };
@@ -60,6 +62,8 @@ function setCssVar(el: HTMLElement | null, name: string, value: string): void {
 
 export function DetailChapterNav({ items, className, ariaLabel = '本页章节', routeKey, hash = '', heightCssVar, clearBelowId }: DetailChapterNavProps) {
   const navRef = useRef<HTMLElement>(null);
+  const preferredIdRef = useRef<string | null>(null);
+  const scheduleRef = useRef<(() => void) | null>(null);
   const itemIdsKey = items.map((item) => item.id).join('\0');
   const itemIds = useMemo(() => (itemIdsKey ? itemIdsKey.split('\0') : []), [itemIdsKey]);
   const firstId = itemIds[0] ?? null;
@@ -70,6 +74,7 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
   const resolvedActiveId = activeId === null ? null : itemIds.includes(activeId) ? activeId : firstId;
 
   useEffect(() => {
+    preferredIdRef.current = null;
     const nav = navRef.current;
     if (!nav) return;
     if (typeof nav.scrollTo === 'function') nav.scrollTo({ left: 0, behavior: 'auto' });
@@ -140,7 +145,9 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
           const el = getById(id);
           if (!el) continue;
           const top = el.getBoundingClientRect().top;
-          if (top <= boundary + ACTIVE_BOUNDARY_TOLERANCE_PX && (top > nearest || (top === nearest && hash === '#' + id))) {
+          const tied = Math.abs(top - nearest) <= TIE_TOLERANCE_PX;
+          const isPreferred = hash === '#' + id || preferredIdRef.current === id;
+          if (top <= boundary + ACTIVE_BOUNDARY_TOLERANCE_PX && (top > nearest + TIE_TOLERANCE_PX || (tied && isPreferred))) {
             current = id;
             nearest = top;
           }
@@ -153,6 +160,14 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
       if (typeof window.requestAnimationFrame !== 'function') return;
       if (!frame) frame = window.requestAnimationFrame(readLayoutAndActive);
     };
+    scheduleRef.current = schedule;
+
+    const clearPreferred = () => {
+      preferredIdRef.current = null;
+    };
+    const onKeyScroll = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) preferredIdRef.current = null;
+    };
 
     syncLayoutVars();
     applyFadeClasses(nav, measureFade(nav));
@@ -161,6 +176,9 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
     nav.addEventListener('scroll', syncFade, { passive: true });
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
+    window.addEventListener('wheel', clearPreferred, { passive: true });
+    window.addEventListener('touchmove', clearPreferred, { passive: true });
+    window.addEventListener('keydown', onKeyScroll);
 
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
     const topbar = queryTopbar();
@@ -177,9 +195,13 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
     }
 
     return () => {
+      scheduleRef.current = null;
       nav.removeEventListener('scroll', syncFade);
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
+      window.removeEventListener('wheel', clearPreferred);
+      window.removeEventListener('touchmove', clearPreferred);
+      window.removeEventListener('keydown', onKeyScroll);
       observer?.disconnect();
       if (frame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
     };
@@ -225,13 +247,32 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
         const current = resolvedActiveId === item.id ? 'location' : undefined;
         if (item.kind === 'link') {
           return (
-            <Link key={item.id} to={item.to} state={item.state} onClick={item.onClick} aria-current={current}>
+            <Link
+              key={item.id}
+              to={item.to}
+              state={item.state}
+              onClick={(event) => {
+                preferredIdRef.current = item.id;
+                item.onClick?.(event);
+                scheduleRef.current?.();
+              }}
+              aria-current={current}
+            >
               {item.label}
             </Link>
           );
         }
         return (
-          <button key={item.id} type="button" onClick={item.onClick} aria-current={current}>
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              preferredIdRef.current = item.id;
+              item.onClick();
+              scheduleRef.current?.();
+            }}
+            aria-current={current}
+          >
             {item.label}
           </button>
         );

@@ -108,7 +108,7 @@ test('#6 首次访问默认浅色，主题菜单可用键盘关闭并恢复焦�
   await page.emulateMedia({ colorScheme: 'dark' });
   await ready(page, '', '#home [data-testid="home-catalog"]');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const trigger = page.getByRole('button', { name: '主题：浅色', exact: true });
+  const trigger = page.getByRole('button', { name: '外观', exact: true });
   await trigger.click();
   await expect(page.getByRole('menuitemradio', { name: '浅色', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
@@ -122,7 +122,7 @@ test('#6 首次访问默认浅色，主题菜单可用键盘关闭并恢复焦�
 
 test('#6 外观菜单打开时进入全局搜索，焦点留在新搜索框并可直接输入', async ({ page }) => {
   await ready(page, '', '#home [data-testid="home-catalog"]');
-  await page.getByRole('button', { name: '主题：浅色', exact: true }).click();
+  await page.getByRole('button', { name: '外观', exact: true }).click();
   await page.getByRole('button', { name: '全局搜索', exact: true }).click();
   // 外点关闭的延迟焦点恢复必须先完成，避免只验证到弹层刚打开的一瞬。
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -150,11 +150,11 @@ test('#6 主题选择经刷新保留，系统选项响应系统变化，分享 U
   await page.emulateMedia({ colorScheme: 'light' });
   await ready(page, 'unit/281', '#unit h1');
   const url = page.url();
-  await page.getByRole('button', { name: '主题：浅色', exact: true }).click();
+  await page.getByRole('button', { name: '外观', exact: true }).click();
   await page.getByRole('menuitemradio', { name: '深色', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(page.url()).toBe(url);
-  await page.locator('#unit .dhead').getByRole('button', { name: '复制链接', exact: true }).click();
+  await page.locator('#unit [data-t="unit-identity"]').getByRole('button', { name: '复制链接', exact: true }).click();
   await expect(page.locator('#unit .detail-copy [role="status"]')).toHaveText('链接已复制');
   const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   expect(copied.pathname).toMatch(/\/unit\/281\/$/);
@@ -162,7 +162,7 @@ test('#6 主题选择经刷新保留，系统选项响应系统变化，分享 U
   expect(copied.hash).not.toContain('theme');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: '主题：深色', exact: true }).click();
+  await page.getByRole('button', { name: '外观', exact: true }).click();
   await page.getByRole('menuitemradio', { name: '跟随系统', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -210,7 +210,7 @@ test('#6 手机点击导航遮罩关闭抽屉并恢复菜单按钮焦点', async
   await trigger.click();
   const drawer = page.getByRole('dialog', { name: '主导航', exact: true });
   await expect(drawer).toBeVisible();
-  await page.locator('.nav-backdrop').click({ position: { x: 380, y: 200 } });
+  await page.locator('.nav-backdrop').click({ position: { x: 20, y: 200 } });
   await expect(drawer).toBeHidden();
   await expect(trigger).toBeFocused();
 });
@@ -236,28 +236,31 @@ for (const width of WIDTHS)
     await expect(economyGroup.locator('a[href="#/builds"]')).toHaveCount(1);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '配置本局', exact: true })).toHaveCount(0);
-    const search = page.getByTestId('home-search');
+    const search = page.locator('header.topbar .searchbtn');
     await search.click();
     await expect(page.getByPlaceholder(/搜索文明、单位、科技/)).toBeFocused();
     await page.keyboard.press('Escape');
     await page.screenshot({ path: info.outputPath(`home-light-${width}.png`), fullPage: true });
   });
 
-for (const [route, root, tab, selected] of [
-  ['unit/281', '#unit', /^科技模拟器$/, 'sim'],
-  ['civ/Franks', '#detail', /^数据$/, 'data'],
-  ['building/12', '#building', /^生产（\d+）$/, 'prod'],
+for (const [route, root, headSelector, chapter, target] of [
+  ['unit/281', '#unit', '[data-t="unit-identity"]', '科技模拟器', '#unit-sim'],
+  ['civ/Franks', '#detail', '.civ-identity', '科技树', '#techtree'],
+  ['building/12', '#building', '[data-t="building-identity"]', '生产', '#building-prod'],
 ] as const)
-  test(`#6 ${route}：唯一 H1、页头复制链接与内容页签经刷新保留`, async ({ page }) => {
+  test(`#6 ${route}：唯一 H1、页头复制链接与章节导航经刷新保留`, async ({ page }) => {
     await ready(page, route, `${root} h1`);
     await expect(page.locator('main h1')).toHaveCount(1);
-    const head = page.locator(`${root} .dhead`);
+    const head = page.locator(root).locator(headSelector);
     await expect(head.getByRole('button', { name: '复制链接', exact: true })).toBeVisible();
-    await expect(head.getByRole('button')).toHaveCount(1);
-    await page.locator(root).getByRole('tab', { name: tab, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`[?&]tab=${selected}(?:&|$)`));
+    const chapterNav = page.locator(root).locator('nav.detail-chapters');
+    await expect(chapterNav).toBeVisible();
+    await chapterNav.getByRole(chapter === '科技树' ? 'link' : 'button', { name: chapter, exact: true }).click();
+    await expect(page.locator(target)).toBeVisible();
     await page.reload();
-    await expect(page.locator(root).getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('main h1')).toHaveCount(1);
+    await expect(page.locator(root).locator('nav.detail-chapters')).toBeVisible();
+    await expect(page.locator(root).locator(headSelector).getByRole('button', { name: '复制链接', exact: true })).toBeVisible();
   });
 
 test('#6 tech/22：唯一标题，复制当前地址，tab=affects 定位作用对象', async ({ page }) => {
@@ -277,34 +280,32 @@ for (const width of WIDTHS)
   test(`#6 @${width}：属性块呈现数据、精锐增量与升级费用，切回普通版同步还原`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await ready(page, 'unit/531', '#unit h1');
-    const stats = page.getByRole('region', { name: '基础属性', exact: true });
-    await expect(stats).toBeVisible();
+    const stats = page.locator('#unit-core');
+    await expect(stats).toHaveAttribute('aria-label', '目录基础属性与造价');
     for (const key of ['hp', 'atk'] as const) {
       const item = stats.locator(`[data-stat="${key}"]`);
-      await expect(item.locator('[data-t="stat-value"]')).toHaveText(key === 'hp' ? Number(ELITE[key]).toFixed(2) : String(ELITE[key]));
-      await expect(item.locator('[data-t="stat-delta"]')).toHaveText('+' + (key === 'hp' ? Number(ELITE[key] - BASE[key]).toFixed(2) : ELITE[key] - BASE[key]));
+      await expect(item.locator('.ud-stat-val')).toHaveText(String(ELITE[key]));
+      await expect(item.locator('.ud-up')).toContainText('+' + String(ELITE[key] - BASE[key]));
     }
-    await expect(stats.locator('.is-key')).toHaveCount(2);
     const columns = await stats.locator('[data-stat]').evaluateAll((items) => {
       const firstTop = items[0]!.getBoundingClientRect().top;
       return items.filter((item) => Math.abs(item.getBoundingClientRect().top - firstTop) < 1).length;
     });
     expect(columns).toBe(width <= 600 ? 2 : 4);
-    const production = page.getByRole('region', { name: '造价与生产', exact: true });
-    await expect(production).toBeVisible();
-    const firstSection = page.locator('#unit .dmain > section').first();
-    await expect(firstSection).toHaveAttribute('aria-label', '造价与生产');
+    await expect(page.locator('#unit .ud-cost-col')).toContainText('权威造价与训练');
     const upgrade = page.locator('#ediff');
     for (const cost of Object.values(ELITE.up![0])) await expect(upgrade).toContainText(String(cost));
     await expect(upgrade).toContainText(String(ELITE.up![1]));
     await expect(upgrade.locator('table.ediff')).toHaveCount(0);
-    const eliteSwitch = page.getByRole('radiogroup', { name: '普通/精锐', exact: true });
+    const eliteSwitch = page.getByRole('radiogroup', { name: '普通或精锐', exact: true });
     await eliteSwitch.getByRole('radio', { name: '普通', exact: true }).click();
     await expect(page).toHaveURL(/#\/unit\/281(?:\?|$)/);
+    const normalStats = page.locator('#unit-core');
     for (const key of ['hp', 'atk'] as const) {
-      await expect(stats.locator(`[data-stat="${key}"] [data-t="stat-value"]`)).toHaveText(key === 'hp' ? Number(BASE[key]).toFixed(2) : String(BASE[key]));
+      await expect(normalStats.locator(`[data-stat="${key}"] .ud-stat-val`)).toHaveText(String(BASE[key]));
     }
-    await expect(stats.locator('[data-t="stat-delta"]')).toHaveCount(0);
+    await expect(normalStats.locator('[data-stat="hp"] .ud-up')).toHaveCount(0);
+    await expect(normalStats.locator('[data-stat="atk"] .ud-up')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 

@@ -48,7 +48,7 @@ test('issue 1772 三端导航收口：首页 6/3 角标、桌面 12 项、移动
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
     await expect(page.locator('#home [data-group="economy"] .home-group-count')).toContainText('6 项');
-    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 3 项', '建造与金流 3 项']);
+    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 · 3 项', '建造与金流 · 3 项']);
     await expect(page.locator('#home [data-group="economy"]')).toContainText('核算产能配比、科技回本、开局时点、施工、圣物与市场。');
     await expect(page.locator('#home a[href="#/trade-income"]')).toHaveCount(0);
 

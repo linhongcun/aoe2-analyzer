@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // #770：内容页唯一 h1。issue 1778 后六个百科目录页改用 CatalogShell 字阶，不再钉旧直排标题的像素位置。
+// issue 1777 的关于数据页使用编辑风大标题，本表记录新导航壳下的实际位置。
 const CATALOG_HEADINGS = [
   ['/civs', '文明'],
   ['/units', '单位'],
@@ -9,8 +10,8 @@ const CATALOG_HEADINGS = [
   ['/bonuses', '文明加成'],
   ['/maps', '标准随机地图'],
 ] as const;
-const PLAIN_HEADINGS = [['/about-data', '关于数据', { 1280: 115, 360: 96 }]] as const;
-const PLAIN_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '18.675px', marginBottom: '18.675px' };
+const PLAIN_HEADINGS = [['/about-data', '关于数据', { 1280: 169, 360: 148 }]] as const;
+const PLAIN_STYLE = { fontSize: '36px', lineHeight: '42.48px', marginTop: '0px', marginBottom: '18px' };
 
 const failures = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {

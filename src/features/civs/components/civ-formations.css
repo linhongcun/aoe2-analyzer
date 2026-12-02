@@ -11,10 +11,6 @@
   margin: 0;
 }
 
-.civ-formations :is(h2, h3, .formation-entity) {
-  scroll-margin-top: calc(var(--nav-h) + 64px);
-}
-
 .formation-section-head {
   display: flex;
   flex-wrap: wrap;
@@ -48,7 +44,6 @@
 }
 
 .civ-read .formation-meta .num {
-  color: inherit;
   font-weight: 500;
 }
 
@@ -336,6 +331,16 @@
 .formation-action-secondary {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* issue 1779：提高按钮与实体链接特异性以压过 .civ-read a，确保双主题对比度达 WCAG AA。 */
+.civ-read a.formation-action-primary {
+  color: var(--color-on-accent);
+}
+
+.civ-read a.formation-action-secondary,
+.civ-read a.formation-entity {
   color: var(--color-text);
 }
 

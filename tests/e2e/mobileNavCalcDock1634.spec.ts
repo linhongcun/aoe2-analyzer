@@ -128,7 +128,7 @@ test('Issue 1634 移动顶栏隐藏 GitHub 保留右侧搜索，桌面顶栏保�
       await expect(page.locator('header.topbar .topbar-repo')).toBeHidden();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const barMetrics = await page.locator('header.topbar').evaluate((bar) => {
-        const visible = [...bar.querySelectorAll<HTMLElement>(':scope > a, :scope > button')].filter((el) => {
+        const visible = [...bar.querySelectorAll<HTMLElement>('a, button')].filter((el) => {
           const r = el.getBoundingClientRect();
           return getComputedStyle(el).display !== 'none' && r.width > 0 && r.height > 0;
         });
@@ -142,13 +142,18 @@ test('Issue 1634 移动顶栏隐藏 GitHub 保留右侧搜索，桌面顶栏保�
         };
       });
       expect(barMetrics.barHeight).toBeLessThanOrEqual(72);
-      if (route === '/civs') {
-        expect(barMetrics.rightmostClass).toContain('searchbtn');
-        expect(barMetrics.rightmostW).toBeGreaterThanOrEqual(44);
-        expect(barMetrics.rightmostH).toBeGreaterThanOrEqual(44);
-      } else {
-        await expect(page.locator('header.topbar .searchbtn')).toHaveCount(0);
-      }
+      expect(barMetrics.rightmostClass).toContain('burger');
+      expect(barMetrics.rightmostW).toBeGreaterThanOrEqual(44);
+      expect(barMetrics.rightmostH).toBeGreaterThanOrEqual(44);
+      const search = page.locator('header.topbar .searchbtn');
+      await expect(search).toHaveCount(1);
+      const geometry = await page.evaluate(() => {
+        const searchBox = document.querySelector('header.topbar .searchbtn')!.getBoundingClientRect();
+        const burgerBox = document.querySelector('header.topbar .burger')!.getBoundingClientRect();
+        return { searchRight: searchBox.right, burgerLeft: burgerBox.left, burgerRight: burgerBox.right, viewport: innerWidth };
+      });
+      expect(geometry.searchRight).toBeLessThanOrEqual(geometry.burgerLeft + 1);
+      expect(geometry.burgerRight).toBeLessThanOrEqual(geometry.viewport);
     }
   }
 
@@ -255,12 +260,17 @@ test('Issue 1634 移动抽屉两步直达、左对齐、安全高、唯一当前
     };
   });
 
-  const iconXs = layout.aligned.map((item) => item.iconX);
-  const textXs = layout.aligned.map((item) => item.textX);
-  expect(iconXs.every(Number.isFinite)).toBe(true);
-  expect(textXs.every(Number.isFinite)).toBe(true);
-  expect(Math.max(...iconXs) - Math.min(...iconXs), JSON.stringify(layout.aligned)).toBeLessThanOrEqual(1);
-  expect(Math.max(...textXs) - Math.min(...textXs), JSON.stringify(layout.aligned)).toBeLessThanOrEqual(1);
+  const leftAligned = layout.aligned.filter((item) => item.iconX < 120);
+  const rightAligned = layout.aligned.filter((item) => item.iconX >= 120);
+  for (const [name, items] of [['left', leftAligned], ['right', rightAligned]] as const) {
+    const iconXs = items.map((item) => item.iconX);
+    const textXs = items.map((item) => item.textX);
+    expect(iconXs.every(Number.isFinite)).toBe(true);
+    expect(textXs.every(Number.isFinite)).toBe(true);
+    if (iconXs.length > 1) expect(Math.max(...iconXs) - Math.min(...iconXs), `${name}:${JSON.stringify(items)}`).toBeLessThanOrEqual(1);
+    if (textXs.length > 1) expect(Math.max(...textXs) - Math.min(...textXs), `${name}:${JSON.stringify(items)}`).toBeLessThanOrEqual(1);
+  }
+  expect(Math.min(...rightAligned.map((item) => item.iconX))).toBeGreaterThan(Math.max(...leftAligned.map((item) => item.iconX)) + 80);
   expect(layout.minHeight).toBeGreaterThanOrEqual(44);
   expect(layout.dataWidth).toBeGreaterThanOrEqual(200);
   expect(layout.repoHref).toContain('github.com/linhongcun/aoe2-analyzer');

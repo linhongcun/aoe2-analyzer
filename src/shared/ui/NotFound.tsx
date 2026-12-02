@@ -33,19 +33,18 @@ export default function NotFound() {
   return (
     <section className="pane not-found-page">
       <Breadcrumbs current="找不到该页" />
-      <div className="lhead">
+      <div className="not-found-card">
+        <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />PAGE NOT FOUND · 404</p>
         <h1>找不到该页</h1>
-        <span className="note">这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。</span>
-      </div>
-      <div className="posbox">
+        <p className="note">这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。</p>
         <p className="not-found-path">
           当前路径：<code>{pathname}</code>
         </p>
         <div className="not-found-actions">
-          <Link to="/">
+          <Link to="/" className="btn btn-primary">
             <Icon name="home" /> 回首页
           </Link>
-          <button type="button" onClick={() => dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}>
+          <button type="button" className="btn btn-secondary" onClick={() => dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}>
             <Icon name="search" /> 打开全局搜索
           </button>
         </div>

@@ -32,7 +32,8 @@ test('血统默认概览先读到纯文字摘要，1280 浅色和深色', async 
   const summaryBox = await summary.boundingBox();
   const costBox = await page.locator('[data-t="catalog-cost"]').boundingBox();
   const listBox = await page.locator('[data-t="affect-objects"]').first().boundingBox();
-  expect(costBox!.y).toBeLessThan(summaryBox!.y);
+  expect(costBox!.x).toBeGreaterThanOrEqual(summaryBox!.x + summaryBox!.width);
+  expect(costBox!.y).toBeLessThan(900);
   expect(summaryBox!.y).toBeLessThan(listBox!.y);
   await page.screenshot({ path: test.info().outputPath('bloodlines-1280-light.png') });
   await setTheme(page, 'dark');
@@ -50,8 +51,8 @@ test('390 血统图标与标题并列，费用时间两列，完整名单不挤�
   expect(jumpRows).toBe(1);
   const icon = await page.locator('.td-icon').boundingBox();
   const title = await page.locator('#tech h1').boundingBox();
-  expect(icon!.width).toBeGreaterThanOrEqual(54);
-  expect(icon!.width).toBeLessThanOrEqual(58);
+  expect(icon!.width).toBeGreaterThanOrEqual(58);
+  expect(icon!.width).toBeLessThanOrEqual(62);
   expect(icon!.x + icon!.width).toBeLessThanOrEqual(title!.x + 4);
   expect(Math.abs(icon!.y - title!.y)).toBeLessThan(48);
   const cost = await page.locator('[data-t="catalog-cost"]').boundingBox();
