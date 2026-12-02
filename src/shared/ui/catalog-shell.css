@@ -363,7 +363,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   .catalog-shell--mobile-detail .cat-banner-art,
   .catalog-shell--mobile-detail .cat-banner-main,
   .catalog-shell--mobile-detail .cat-banner-metric,
-  .catalog-shell--mobile-detail .cat-tabs,
+  .catalog-shell.catalog-shell--mobile-detail nav.cat-tabs,
   .catalog-shell--mobile-detail .cat-toolbar-slot {
     display: none;
   }

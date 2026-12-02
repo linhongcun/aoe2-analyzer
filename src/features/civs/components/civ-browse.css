@@ -286,6 +286,7 @@
 
 #list .civ-zh {
   display: block;
+  font-family: var(--font-serif);
   font-size: 20px;
   font-weight: 600;
   line-height: 1.4;
@@ -336,6 +337,10 @@
   color: var(--color-text-2);
   font-size: 14px;
   line-height: 1.5;
+}
+
+#list #grid[data-view='grid'] .civ-unique {
+  padding-right: 24px;
 }
 
 #list .civ-type-badges {

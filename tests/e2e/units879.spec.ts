@@ -70,7 +70,7 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   expect(await row.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/unit\/11\?civ=Mongols$/);
-  await expect(page.locator('#unit .dhead')).toContainText(mangudai.zh);
+  await expect(page.locator('#unit h1')).toContainText(mangudai.zh);
   await page.getByRole('link', { name: '单位', exact: true }).first().click();
   await expect(page.locator('#uciv')).toHaveAttribute('data-value', 'Mongols');
   await expect(page.locator('#uq')).toHaveValue('蒙古突骑');
