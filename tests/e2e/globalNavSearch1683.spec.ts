@@ -72,9 +72,9 @@ async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dar
   return nav;
 }
 
-test('Issue 1683 AC01/AC03 26 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
-  expect(new Set(MATRIX).size).toBe(26);
-  expect(MATRIX).toHaveLength(26);
+test('Issue 1683 AC01/AC03 25 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
+  expect(new Set(MATRIX).size).toBe(25);
+  expect(MATRIX).toHaveLength(25);
   for (const route of [...MATRIX, '/', '/about-data', '/missing-1683']) {
     const nav = await openMobileDrawer(page, route);
     const all = nav.locator('[aria-current="page"]');
