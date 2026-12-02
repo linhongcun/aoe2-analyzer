@@ -93,8 +93,9 @@
   gap: var(--space-2);
   margin: 0;
   padding: 0 var(--space-3);
-  background: none;
+  background: var(--color-surface-2);
   border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   text-align: left;
 }
 #bonuses .bg-head a {
@@ -118,8 +119,9 @@
 #bonuses .bg-head h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: var(--fs-h3);
-  font-weight: 650;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1.2;
 }
 #bonuses .bg-en,
@@ -169,6 +171,47 @@
 }
 #bonuses .bg-row .ic {
   color: var(--color-chevron);
+}
+#bonuses .bg-row.is-team > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-2);
+  align-items: center;
+}
+#bonuses .bg-team-top {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+#bonuses .bg-row.is-team .bg-zh {
+  grid-column: 1;
+  grid-row: 2;
+}
+#bonuses .bg-row.is-team > a > .ic {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+#bonuses .bg-row .tag.team {
+  border: 1px solid var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+#bonuses .bg-row .tag.bg-lv.ok {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+#bonuses .bg-row .tag.bg-lv.txt {
+  background: var(--color-tag);
+  color: var(--color-muted);
 }
 #bonuses .bon-empty {
   margin-top: var(--space-4);

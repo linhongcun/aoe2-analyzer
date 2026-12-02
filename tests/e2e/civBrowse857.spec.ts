@@ -66,8 +66,8 @@ test('360 宽条件栏盖住结果时仍可收起，文字不低于交接字号'
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/civs');
   await expect(page.locator('#grid .card').first()).toBeVisible();
-  await expect(page.locator('#grid .civ-type').first()).toBeHidden();
-  await expect(page.locator('#grid .civ-unique').first()).toBeHidden();
+  await expect(page.locator('#grid .civ-type').first()).toBeVisible();
+  await expect(page.locator('#grid .civ-unique').first()).toBeVisible();
   expect(await fontSize(page, '.civ-en')).toBeGreaterThanOrEqual(12);
   await page.getByRole('button', { name: '按条件筛选', exact: true }).click();
   await expect(page.locator('#filter-panel')).toBeVisible();
@@ -80,6 +80,7 @@ test('360 宽条件栏盖住结果时仍可收起，文字不低于交接字号'
 test('#1118 手机连续身份行满足八行密度，搜索及长名称完整', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/civs');
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
   const rows = page.locator('#grid .card');
   await expect(rows).toHaveCount(civs.length);
   await page.evaluate(() => document.fonts.ready);
@@ -186,10 +187,14 @@ test('#1118 600px 边界、桌面卡片、速览切换和完整资料返回', as
   await page.setViewportSize({ width: 600, height: 800 });
   await page.goto('./#/civs?q=Armenians');
   const row = page.locator('#grid .card').first();
-  await expect(row.locator('.civ-type')).toBeHidden();
-  await page.setViewportSize({ width: 601, height: 800 });
   await expect(row.locator('.civ-type')).toBeVisible();
   await expect(row.locator('.civ-unique')).toBeVisible();
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await expect(page.locator('#grid')).toHaveAttribute('data-view', 'compact');
+  await expect(row.locator('.civ-type')).toHaveCount(0);
+  await expect(row.locator('.civ-unique')).toBeVisible();
+  await page.getByRole('button', { name: '网格', exact: true }).click();
+  await expect(row.locator('.civ-type')).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#grid .card')).toHaveCount(civs.length);
@@ -392,7 +397,7 @@ test('#1118 条件无效与真实空结果分别反馈，移除名称不清其�
   expect(params.get('dlc')).toBe('1');
   expect(params.get('req')?.split(',').sort()).toEqual(['t:435', 'u:569']);
   await expect(page.locator('#grid .card')).not.toHaveCount(civs.length);
-  await expect(page.locator('#grid .card').first().locator('.civ-unique')).toBeHidden();
+  await expect(page.locator('#grid .card').first().locator('.civ-unique')).toBeVisible();
   await page.locator('#q').fill('亚美尼亚');
   await expect(page.locator('#cnt')).toHaveText(`0 / ${civs.length}`);
   await expect(page.getByTestId('requirements-blocked')).toHaveCount(0);

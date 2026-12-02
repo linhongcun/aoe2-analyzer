@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { Icon } from '../../shared/ui/Icon';
-import { Breadcrumbs } from '../../shared/ui/layout';
+import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { migrateMapListHold, resolveMapSurface, tokenForRaw, withMapListHold, withoutMapListHold } from './mapListHold';
 import { mapMatchesQuery, selectMap } from './mapSelection';
 import './maps.css';
@@ -125,61 +125,72 @@ export default function Maps() {
 
   return (
     <section className={`pane map-guide${showDetail ? ' is-detail' : ' is-list'}`}>
-      <Breadcrumbs />
-      <div className="map-head">
-        <h1 className="page-heading">标准随机地图</h1>
-        <p className="note map-source">
-          收录 <span className="num nw">{catalog.maps.length} 张</span>标准随机地图，图像与官方说明来自{' '}
-          <a href="https://app.aoe2companion.com/" target="_blank" rel="noopener noreferrer">
-            AoE2 Companion
-          </a>
-          。预览用于辨认地形，实际布局随版本和随机种子变化；这里不表示当前天梯地图池。
-        </p>
-      </div>
-      <div className="map-filters">
-        <label className="map-search">
-          <span>搜索地图</span>
-          <span className="map-search-wrap">
-            <Icon name="search" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              placeholder="黑森林、Black Forest、BF"
-              onChange={(event) => retarget(event.target.value, group)}
-            />
-          </span>
-        </label>
-        <div className="map-filter-row">
-          <label>
-            <span>地图类型</span>
-            <select value={group} onChange={(event) => retarget(query, event.target.value)}>
-              <option value="all">全部类型</option>
-              {Object.entries(GROUPS).map(([key, label]) => (
-                <option value={key} key={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={clearFilters}>
-            清除筛选
-          </button>
-        </div>
-      </div>
-      <p className="note map-result-count" role="status">
-        {filtered.length ? (
+      <CatalogShell
+        current="maps"
+        title="标准随机地图"
+        en="Maps"
+        metricUnit="张标准随机地图"
+        metricNote="AoE2 Companion 固定版本"
+        descriptionClassName="map-source"
+        description={
           <>
-            显示{' '}
-            <span className="num nw">
-              {filtered.length} / {catalog.maps.length} 张
-            </span>
-            地图
+            收录 <span className="num nw">{catalog.maps.length} 张</span>标准随机地图，图像与官方说明来自{' '}
+            <a href="https://app.aoe2companion.com/" target="_blank" rel="noopener noreferrer">
+              AoE2 Companion
+            </a>
+            。预览用于辨认地形，实际布局随版本和随机种子变化；这里不表示当前天梯地图池。
           </>
-        ) : (
-          '没有匹配的地图，请换一个名称或清除筛选。'
-        )}
-      </p>
+        }
+        mobileDetailCrumbs={showDetail}
+        toolbar={
+          <>
+            <div className="map-filters">
+              <label className="map-search">
+                <span>搜索地图</span>
+                <span className="map-search-wrap">
+                  <Icon name="search" />
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={query}
+                    placeholder="黑森林、Black Forest、BF"
+                    onChange={(event) => retarget(event.target.value, group)}
+                  />
+                </span>
+              </label>
+              <div className="map-filter-row">
+                <label>
+                  <span>地图类型</span>
+                  <select value={group} onChange={(event) => retarget(query, event.target.value)}>
+                    <option value="all">全部类型</option>
+                    {Object.entries(GROUPS).map(([key, label]) => (
+                      <option value={key} key={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" onClick={clearFilters}>
+                  清除筛选
+                </button>
+              </div>
+            </div>
+            <p className="note map-result-count" role="status">
+              {filtered.length ? (
+                <>
+                  显示{' '}
+                  <span className="num nw">
+                    {filtered.length} / {catalog.maps.length} 张
+                  </span>
+                  地图
+                </>
+              ) : (
+                '没有匹配的地图，请换一个名称或清除筛选。'
+              )}
+            </p>
+          </>
+        }
+      />
       <div className="map-workspace">
         <div className="map-list-pane" ref={listRef}>
           {filtered.length > 0 && (

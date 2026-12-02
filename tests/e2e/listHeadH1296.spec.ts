@@ -16,7 +16,7 @@ const look = (page: Page, sel: string) =>
 async function go(page: Page, route: string, theme: (typeof THEMES)[number]) {
   await page.addInitScript((v) => localStorage.setItem('aoe2-theme', v), theme);
   await page.goto(`./#${route}`, { waitUntil: 'networkidle' });
-  await expect(page.locator('.lhead > :first-child')).toBeVisible();
+  await expect(page.locator('h1').first()).toBeVisible();
 }
 
 for (const theme of THEMES)
@@ -27,7 +27,7 @@ for (const theme of THEMES)
       await expect(page.locator('.lhead h1'), '/compare').toHaveCount(1);
       await expect(page.locator('.lhead h2'), '/compare').toHaveCount(0);
       const ref = await look(page, '.lhead h1');
-      for (const route of ['/duel', '/civs']) {
+      for (const route of ['/duel']) {
         await go(page, route, theme);
         expect(await look(page, '.lhead h1'), route).toEqual(ref);
         await expect(page.locator('.lhead h2'), route).toHaveCount(0);
@@ -77,5 +77,24 @@ test('#770 把原 #296 例外清单里的列表页升级为 h1 主标题', async
     await go(page, route, 'light');
     await expect(page.locator('.lhead h1'), route).toHaveCount(1);
     await expect(page.locator('.lhead h2'), route).toHaveCount(0);
+  }
+});
+
+test('issue 1778 六个百科目录页 shell h1 字阶一致', async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const route of ['/civs', '/units', '/techs', '/buildings', '/bonuses', '/maps']) {
+      if (route === '/maps' && width < 900) {
+        await page.addInitScript((v) => localStorage.setItem('aoe2-theme', v), 'light');
+        await page.goto(`./#${route}`, { waitUntil: 'networkidle' });
+        await page.getByRole('button', { name: '返回目录', exact: true }).click();
+      } else {
+        await go(page, route, 'light');
+      }
+      const h1 = page.locator('.cat-banner .lhead h1');
+      await expect(h1, route).toHaveCount(1);
+      await expect(h1).toHaveCSS('font-size', width >= 900 ? '32px' : '24px');
+      await expect(page.locator('.lhead h2'), route).toHaveCount(0);
+    }
   }
 });

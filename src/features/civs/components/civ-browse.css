@@ -15,8 +15,8 @@
 
 #list .civ-search {
   position: relative;
-  width: min(50%, 530px);
-  margin-left: auto;
+  width: 100%;
+  min-width: 0;
 }
 
 #list .civ-search .ic {
@@ -75,12 +75,30 @@
 
 #list .civ-toolbar {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+#list .civ-toolbar-primary {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+#list .civ-toolbar-results {
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
 }
 
 #list .civ-result-title {
@@ -201,11 +219,21 @@
 }
 
 #list #grid {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
+#list #grid[data-view='compact'] {
+  grid-template-columns: 1fr;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
 #list #grid > .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -234,7 +262,7 @@
 #list #grid > .card[aria-pressed='true'] {
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 #list .civ-card-head {
@@ -308,6 +336,101 @@
   color: var(--color-text-2);
   font-size: 14px;
   line-height: 1.5;
+}
+
+#list .civ-type-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 var(--space-2);
+}
+
+#list .civ-type-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+
+#list .civ-bonus-preview {
+  display: block;
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+#list .civ-unique-label .ic {
+  width: 13px;
+  height: 13px;
+  margin-right: 3px;
+  vertical-align: -2px;
+  color: var(--color-accent);
+}
+
+#list .civ-go {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  width: 16px;
+  height: 16px;
+  color: var(--color-chevron);
+}
+
+#list #grid[data-view='compact'] > .card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 0;
+}
+
+#list #grid[data-view='compact'] > .card:not(:last-child) {
+  border-bottom: 1px solid var(--color-line);
+}
+
+#list #grid[data-view='compact'] .civ-card-head {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+#list #grid[data-view='compact'] .card .ico {
+  width: 40px;
+  height: 44px;
+}
+
+#list #grid[data-view='compact'] .civ-unique {
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 0 24px 0 var(--space-3);
+  border-top: 0;
+}
+
+#list #grid[data-view='compact'] .civ-unique-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+#list #grid[data-view='compact'] .civ-uu {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+#list #grid[data-view='compact'] .civ-go {
+  position: static;
+  flex: 0 0 auto;
 }
 
 #list .civ-hint,
@@ -537,7 +660,6 @@
 
   #list .civ-search {
     width: 100%;
-    margin-top: var(--space-4);
   }
 
   #list .civ-search input {
@@ -546,10 +668,6 @@
 
   #list .civ-search kbd {
     display: none;
-  }
-
-  #list .civ-toolbar {
-    margin-top: var(--space-4);
   }
 
   #list .civ-layout {
@@ -569,8 +687,17 @@
     box-shadow: var(--shadow-3);
   }
 
+  #list .civ-toolbar-primary {
+    justify-content: stretch;
+  }
+
+  #list .civ-toolbar-actions {
+    flex-wrap: wrap;
+    width: 100%;
+    margin-left: 0;
+  }
+
   #list .civ-scope {
-    order: 2;
     flex-basis: 100%;
   }
 }
@@ -582,51 +709,19 @@
 
   #list #grid {
     grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  #list #grid[data-view='compact'] {
     gap: 0;
-    overflow: hidden;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
   }
 
   #list #grid > .card {
-    justify-content: center;
-    min-height: 64px;
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    border-radius: 0;
-    transition: none;
-  }
-
-  #list #grid > .card:not(:last-child) {
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  #list #grid > .card:hover {
-    background: var(--color-surface-2);
-    box-shadow: none;
-    transform: none;
-  }
-
-  #list #grid > .card[aria-pressed='true'] {
-    background: var(--color-accent-soft);
-    box-shadow: inset 3px 0 0 var(--color-accent);
-  }
-
-  #list #grid > .card:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -3px;
-  }
-
-  #list #grid .civ-card-head {
-    width: 100%;
-    min-width: 0;
-    gap: var(--space-3);
-    margin-bottom: 0;
+    padding: var(--space-3);
   }
 
   #list #grid .card .ico {
-    width: 40px;
+    width: 44px;
     height: 44px;
   }
 
@@ -642,9 +737,8 @@
     font-size: 13px;
   }
 
-  #list #grid .civ-type,
-  #list #grid .civ-unique {
-    display: none;
+  #list #grid[data-view='compact'] > .card {
+    padding: var(--space-2) var(--space-3);
   }
 }
 
@@ -674,4 +768,10 @@
 
 #list .civ-chip button {
   color: var(--color-text-2);
+}
+
+@media (max-width: 480px) {
+  #list #grid[data-view='compact'] .civ-unique {
+    display: none;
+  }
 }

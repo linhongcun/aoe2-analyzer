@@ -7,28 +7,14 @@
   font-size: 16px;
   min-width: 0;
 }
-#buildings .lhead {
-  display: block;
-  margin-bottom: 2px;
-}
-#buildings .b-heading {
+#buildings .b-toolbar-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px var(--space-3);
-  margin-bottom: var(--space-4);
-}
-#buildings .b-heading > .crumbs-row {
-  flex-basis: 100%;
-  margin-bottom: 0;
-}
-#buildings .lhead .note {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-text-2);
-  font-size: 16px;
-  line-height: 1.35;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  margin-bottom: var(--space-3);
 }
 #buildings .b-guides {
   display: flex;
@@ -284,7 +270,8 @@
 #buildings .b-zh {
   margin: 0;
   color: var(--color-text);
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: 17px;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -357,6 +344,143 @@
   font-size: 16px;
 }
 
+#buildings #bgrid[data-view='compact'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+  overflow: clip;
+}
+#buildings .b-head,
+#buildings .b-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(76px, 0.62fr) minmax(76px, 0.62fr) minmax(118px, 0.9fr) minmax(72px, 0.65fr) 18px;
+  column-gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+#buildings .b-head {
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+#buildings .b-row {
+  min-height: 60px;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text);
+  text-decoration: none;
+}
+#buildings .b-row:last-child {
+  border-bottom: 0;
+}
+#buildings .b-row:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+#buildings .b-row:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+#buildings .b-row-id {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+#buildings .b-row .uico {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  object-fit: contain;
+}
+#buildings .b-row .b-id {
+  display: block;
+}
+#buildings .b-row .b-zh {
+  display: block;
+  font-size: 16px;
+}
+#buildings .b-row .b-en {
+  display: block;
+}
+#buildings .b-row-type {
+  grid-column: 2;
+  grid-row: 1;
+}
+#buildings .b-row-age {
+  grid-column: 3;
+  grid-row: 1;
+}
+#buildings .b-row-cost {
+  display: flex;
+  grid-column: 4;
+  grid-row: 1;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+#buildings .b-row-flags {
+  grid-column: 5;
+  grid-row: 1;
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+#buildings .b-row-type,
+#buildings .b-row-age {
+  min-width: 0;
+  color: var(--color-text-2);
+  font-size: 14px;
+}
+#buildings .b-go {
+  grid-column: 6;
+  grid-row: 1;
+  width: 16px;
+  height: 16px;
+  justify-self: end;
+  color: var(--color-chevron);
+}
+@media (max-width: 720px) {
+  #buildings .b-head {
+    display: none;
+  }
+  #buildings .b-row {
+    grid-template-columns: minmax(0, 1fr) 18px;
+    row-gap: 4px;
+    padding: 10px var(--space-3);
+  }
+  #buildings .b-row-id {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #buildings .b-go {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #buildings .b-row-type,
+  #buildings .b-row-age,
+  #buildings .b-row-cost,
+  #buildings .b-row-flags {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    padding-left: 52px;
+  }
+}
+
 @media (min-width: 721px) {
   #buildings .b-results-bar {
     margin-block: var(--space-3);
@@ -388,7 +512,7 @@
   }
 }
 @media (max-width: 720px) {
-  #buildings .b-heading {
+  #buildings .b-toolbar-top {
     gap: var(--space-2);
   }
   #buildings .b-type {
