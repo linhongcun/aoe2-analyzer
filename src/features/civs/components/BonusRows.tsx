@@ -324,7 +324,7 @@ export function BonusRows({
       {team.length > 0 && (
         <div className="civ-team" data-testid="civ-team">
           <h3 className="civ-bonus-team">团队加成</h3>
-          <p className="civ-team-note">团队加成对你和所有盟友生效（包括你自己）。</p>
+          <p className="civ-team-note">团队加成在 1v1 中对本文明常驻生效。</p>
           <ul className="blrows">{team.map(row)}</ul>
           {c.en === 'Georgians' && (
             <p className="community-tool-row">

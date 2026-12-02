@@ -238,7 +238,7 @@ export function UpgradeComparison({
       <summary className="upgrade-summary">
         <h2 className="upgrade-title">升级前后对比</h2>
       </summary>
-      <p className="note">保存当前 A 为升级前，固定 B；在上方 A 的科技详情选择方案。同一单位形态、文明、时代、团队加成与圣物数，仅比较 1v1。</p>
+      <p className="note">保存当前 A 为升级前，固定 B；在上方 A 的科技详情选择方案。同一单位形态、文明、时代、本方常驻团队加成与圣物数，仅比较 1v1。</p>
       <div className="upgrade-actions">
         <button type="button" disabled={!canSave} onClick={save}>
           {hasBase ? '重新保存基准' : '保存为升级前'}

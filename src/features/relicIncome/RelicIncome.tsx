@@ -6,7 +6,9 @@ import {
   calculateRelicIncome,
   decodeRelicIncome,
   encodeRelicIncome,
+  hasLegacyRelicAllyParams,
   newRelicIncomeConfig,
+  RELIC_ATHEISM_OPTIONS,
   RELIC_INPUT_MAX,
   RELIC_RESOURCES,
   relicIncomeShareUrl,
@@ -27,10 +29,10 @@ const resourceNames = { Gold: '黄金', Food: '食物', Wood: '木材', Stone: '
 const units = { Gold: '金', Food: '食物', Wood: '木材', Stone: '石料' };
 const atheismNames: Record<RelicAtheism, string> = {
   none: '未生效（默认假设）',
-  one: '一个对手来源，全期间已生效',
-  multiple: '多个已生效来源（未核实）',
+  one: '对手已研究，全期间生效',
+  multiple: '历史旧链：多个无神论来源（未核实，已暂停）',
   unknown: '是否生效未知',
-  changing: '期间状态或外交变化',
+  changing: '期间生效状态变化',
 };
 const num = (n: number) =>
   n.toLocaleString(
@@ -42,9 +44,17 @@ export default function RelicIncome() {
   const location = useLocation(),
     navigate = useNavigate();
   const decoded = useMemo(() => decodeRelicIncome(location.search), [location.search]);
+  const hasLegacyAllies = useMemo(() => hasLegacyRelicAllyParams(location.search), [location.search]);
   const [draft, setDraft] = useState<{ search: string; config: RelicIncomeConfig } | null>(null);
   const [loaded, setLoaded] = useState<{ data: RelicIncomeData | null; error: boolean }>({ data: null, error: false });
   const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (draft?.search === location.search || decoded.errors.length > 0 || !hasLegacyAllies) return;
+    const nextSearch = '?' + encodeRelicIncome(decoded.config);
+    if (nextSearch !== location.search) {
+      navigate({ pathname: '/relic-income', search: nextSearch }, { replace: true });
+    }
+  }, [draft, decoded, hasLegacyAllies, location.search, navigate]);
   useEffect(() => {
     let active = true;
     import('../../data/relicIncome')
@@ -98,7 +108,7 @@ export default function RelicIncome() {
     reset: resetShare,
   } = useShareLink({
     stateKey: JSON.stringify([location.search, c]),
-    successMessage: '方案链接已复制，包含数量、时长、队友与研究状态。',
+    successMessage: '方案链接已复制，包含文明、圣物数、时长与研究状态。',
     failureMessage: '自动复制失败，请手动复制完整方案链接。',
     invalidMessage: '无法生成完整方案链接，请核对输入。',
   });
@@ -117,9 +127,8 @@ export default function RelicIncome() {
     if (errors.length || !data) return;
     await copyLink(() => relicIncomeShareUrl(c, document.baseURI));
   };
-  const selectCiv = (value: string, change: (civ: string) => void, label: string, optional = false) => (
+  const selectCiv = (value: string, change: (civ: string) => void, label: string) => (
     <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
-      {optional && <option value="">未提供相关来源</option>}
       {value && civByEn(value) === undefined && <option value={value}>无效文明：{value}</option>}
       {civs.map((civilization) => (
         <option key={civilization.en} value={civilization.en}>
@@ -232,46 +241,27 @@ export default function RelicIncome() {
                     {targetError.hint}
                   </label>
                   <p className="relic-note relic-span">
-                    数量只填已存放、生效且整个期间固定的圣物。时长为游戏时间；每项输入上限 {RELIC_INPUT_MAX.toLocaleString('zh-CN')} 是工具限制。
+                    数量只填已存放、生效且整个期间固定的圣物。时长为游戏时间；每项输入上限{' '}
+                    <span className="num nw">{RELIC_INPUT_MAX.toLocaleString('zh-CN')}</span> 是工具限制。本方文明的圣物团队加成（如阿兹特克、勃艮第）自动计入。
                   </p>
                   <label className="relic-check relic-span">
                     <input type="checkbox" checked={c.grandTrunkRoad} onChange={(e) => update({ ...c, grandTrunkRoad: e.target.checked })} />
                     <span>本方已研究大干道（仅印度斯坦）</span>
                   </label>
-                  <p className="relic-note relic-span">研究状态须在整个期间不变；盟友的大干道不会提高本方收入。切换文明后仍保留选择，若不适用请取消。</p>
+                  <p className="relic-note relic-span">研究状态须在整个期间不变；仅本方印度斯坦生效。切换文明后仍保留选择，若不适用请取消。</p>
                   <label className="relic-span">
                     对手无神论状态
                     <select aria-label="无神论状态" value={c.atheism} onChange={(e) => update({ ...c, atheism: e.target.value as RelicAtheism })}>
                       {!ATHEISM_STATES.includes(c.atheism) && <option value={c.atheism}>无效状态：{c.atheism}</option>}
-                      {ATHEISM_STATES.map((state) => (
+                      {c.atheism === 'multiple' && <option value="multiple">{atheismNames.multiple}</option>}
+                      {RELIC_ATHEISM_OPTIONS.map((state) => (
                         <option key={state} value={state}>
                           {atheismNames[state]}
                         </option>
                       ))}
                     </select>
                   </label>
-                  <p className="relic-note relic-span">“未生效”是默认假设。一个来源仅施加一次敌对或中立分支；多个、未知或期间变化会暂停黄金与食物结果。</p>
-                  <div className="relic-span">
-                    <h3>已确认的队伍来源</h3>
-                    <p className="relic-note">
-                      本方团队来源自动计入。可记录最多三名队友；相同文明可以重复，团队效果按来源文明只计一次。留空表示本方案未提供该来源。
-                    </p>
-                  </div>
-                  {c.allies.map((ally, i) => (
-                    <label className="relic-span" key={i}>
-                      队友{i + 1}文明
-                      {selectCiv(
-                        ally,
-                        (civ) => {
-                          const allies: RelicIncomeConfig['allies'] = [...c.allies];
-                          allies[i] = civ;
-                          update({ ...c, allies });
-                        },
-                        `队友${i + 1}文明`,
-                        true,
-                      )}
-                    </label>
-                  ))}
+                  <p className="relic-note relic-span">“未生效”是默认假设。选择“对手已研究”按单一对手无神论计算；状态未知或期间变化会暂停黄金与食物结果。</p>
                 </fieldset>
               </section>
               <section
@@ -343,7 +333,7 @@ export default function RelicIncome() {
                     <details className="relic-details">
                       <summary>来源贡献与计算顺序</summary>
                       <p className="relic-note">
-                        按通用规则、团队来源、大干道、无神论顺序逐步计算。下面列出每一步的增减贡献，各资源分别对账。计算使用游戏数据里的原始数值；界面显示四舍五入，显示项的合计可能有末位差异。
+                        按通用规则、本方团队加成、大干道、对手无神论顺序逐步计算。下面列出每一步的增减贡献，各资源分别对账。计算使用游戏数据里的原始数值；界面显示四舍五入，显示项的合计可能有末位差异。
                       </p>
                       <ul className="relic-ledger">
                         {r.sources
@@ -414,7 +404,7 @@ export default function RelicIncome() {
                 亚美尼亚免费圣物如已存放，计入输入数量，不再自动加一件。修道院与强化教堂采用相同收入参数；立陶宛团队修道院工作速度不额外放大收入。其他普通团队加成不会凭文案套用成圣物收益。
               </p>
               <p>
-                仅算固定数量、固定生效状态和固定期间；不模拟抢夺、携带路程、途中增减、研究完成时刻、外交改变、战役触发或自制场景奖励。多个无神论来源尚未核实其执行叠加，暂停黄金、食物及金耗覆盖。
+                仅算固定数量、固定生效状态和固定期间；不模拟抢夺、携带路程、途中增减、研究完成时刻、战役触发或自制场景奖励。状态未知、期间变化或历史旧链多个无神论来源均未核实，暂停黄金、食物及金耗覆盖。
               </p>
               <p className="relic-note">
                 原立陶宛效果还含{data.lithuanians.extraRawTargets.map((unit) => unit.zh).join('、')}

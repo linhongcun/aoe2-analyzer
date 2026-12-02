@@ -320,7 +320,6 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
     const input = {
       civ: 'Mapuche',
       age: '4',
-      team: [] as string[],
       techs: [] as string[],
       rows: [{ uid: '2569', qty: '5' }],
     };
@@ -354,7 +353,6 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
     const dualInput = {
       civ: 'Mapuche',
       age: '4',
-      team: [] as string[],
       techs: [] as string[],
       rows: [
         { uid: '2568', qty: '22' },
@@ -424,7 +422,7 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
   });
 
   it('单位 PK 卡头常显行与模拟 avail 一致呈现 partial 边界（含 2568 科那等资源 3000 预算 33 名）', () => {
-    const resolved = resolve(sim, CORE.unitById, { uid: 2571, civ: 'Mapuche', age: 4, techs: [1380], team: [] }, 2571);
+    const resolved = resolve(sim, CORE.unitById, { uid: 2571, civ: 'Mapuche', age: 4, techs: [1380] }, 2571);
     expect(isUnavail(resolved)).toBe(false);
     if (isUnavail(resolved)) return;
     expect(resolved.training.price.cost).toEqual({ Wood: 42.5, Gold: 47 });
@@ -434,21 +432,21 @@ describe('下游 partial 闭环（混编 PK、单兵交接、训练总价与 PK 
     expect(simTechs(sim, CORE.unitById[2571]!, 'Mapuche').some((row) => row.t.id === 1380)).toBe(true);
 
     // #1464 / #1656：精锐科那 2568 帝王满科技 f 默认纳入 1380（55 食 34 金 = 89，3000 预算 33 名、投入 2937）；无科技态回退原价 28 名
-    const konaFull = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: 'f', team: [] }, 2568);
+    const konaFull = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: 'f' }, 2568);
     expect(isUnavail(konaFull)).toBe(false);
     if (isUnavail(konaFull)) return;
     expect(konaFull.sel.has(1380)).toBe(true);
     expect(konaFull.training.price.cost).toEqual({ Food: 55, Gold: 34 });
     expect(countForBudget(konaFull.training.price.cost, 3000)).toBe(33);
 
-    const konaNone = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: [], team: [] }, 2568);
+    const konaNone = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: [] }, 2568);
     expect(isUnavail(konaNone)).toBe(false);
     if (isUnavail(konaNone)) return;
     expect(konaNone.sel.has(1380)).toBe(false);
     expect(konaNone.training.price.cost).toEqual({ Food: 65, Gold: 40 });
     expect(countForBudget(konaNone.training.price.cost, 3000)).toBe(28);
 
-    const konaPicked = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: [1380], team: [] }, 2568);
+    const konaPicked = resolve(sim, CORE.unitById, { uid: 2568, civ: 'Mapuche', age: 4, techs: [1380] }, 2568);
     expect(isUnavail(konaPicked)).toBe(false);
     if (isUnavail(konaPicked)) return;
     expect(konaPicked.training.price.cost).toEqual({ Food: 55, Gold: 34 });

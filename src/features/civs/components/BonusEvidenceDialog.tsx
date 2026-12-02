@@ -180,7 +180,7 @@ export function BonusEvidenceDialog({
         <p className="civ-bonus-dialog-original">
           <CivBonusText text={b.zh} />
         </p>
-        {b.team && <p className="note civ-bonus-dialog-team-note">团队加成对你和所有盟友生效（包括你自己）。</p>}
+        {b.team && <p className="note civ-bonus-dialog-team-note">团队加成在 1v1 中对本文明常驻生效。</p>}
         {b.fresh === false && (
           <p className="civ-bonus-dialog-warning" role="alert">
             游戏说明与游戏数据不一致

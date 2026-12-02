@@ -34,8 +34,8 @@ test('#10 通用重装骑士：末级游侠，没有独特单位标签', async (
 });
 
 const unitReferences657 = [
-  { key: 'feudal', query: 'a=2588.Muisca.2.c.&b=4.Franks.2.c.&m=1' },
-  { key: 'castle', query: 'a=2552.Muisca.3.c.&b=77.Franks.3.c.&m=1' },
+  { key: 'feudal', query: 'a=2588.Muisca.2.c&b=4.Franks.2.c&m=1' },
+  { key: 'castle', query: 'a=2552.Muisca.3.c&b=77.Franks.3.c&m=1' },
 ] as const;
 async function unitTransport657(page: Page) {
   const log = {
@@ -296,7 +296,7 @@ for (const reject of [false, true])
           await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toHaveAttribute('aria-selected', 'true');
           await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Muisca');
           await expect(page.locator('#simage')).toHaveValue('4');
-          expect(new URL(page.url()).hash).toContain('/unit/2554/Muisca/4/67/');
+          expect(new URL(page.url()).hash).toContain('/unit/2554/Muisca/4/67');
           expect(new URL(page.url()).hash).toContain('probe=657');
         }
       } finally {

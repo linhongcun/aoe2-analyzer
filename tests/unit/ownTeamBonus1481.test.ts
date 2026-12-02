@@ -2,21 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { loadTrees } from '../../src/data';
 import { buildBuildingCivRank } from '../../src/domain/buildingCivRank';
-import { buildingSimTechs, filterBuildingExtraTeam, parseBuildingTeamParam, simulateBuilding } from '../../src/domain/buildingSim';
+import { buildingSimTechs, simulateBuilding } from '../../src/domain/buildingSim';
 import { calculateConstruction, DEFAULT_CONSTRUCTION } from '../../src/domain/construction';
 import { damageSources } from '../../src/domain/damageBreakdown';
 import { groupFight } from '../../src/domain/duel';
+import { fmtSide, parseSide, parseUpgradeSide } from '../../src/domain/duelState';
 import { TEAM_BLD, TEAM_BONUSES, TEAM_BUILDING_BONUSES } from '../../src/domain/effects';
 import { formatHp } from '../../src/domain/hpFormat';
 import { mixedFight } from '../../src/domain/mixedFight';
-import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { decodeMixedDuel, mixedRawTeamDirty } from '../../src/domain/mixedDuelParams';
 import { calculateProduction, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import { allNumeric, makeSimContext, simTechs, simulate } from '../../src/domain/simulator';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
 import { upgradeComparison, upgradePlan } from '../../src/domain/upgradeComparison';
 import { buildEnterMixedParams } from '../../src/features/duel/logic/duelKiteView';
 import { isUnavail, resolve, switchSideCiv } from '../../src/features/duel/logic/duelSide';
-import { filterMixedTeamOnCivChange, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { mixedTrainingTransfer } from '../../src/features/duel/logic/mixedTrainingTransfer';
 import { resolveSideBudgetCount } from '../../src/domain/duelBudget';
 import { unitTrainCount } from '../../src/domain/trainBatch';
@@ -201,22 +202,29 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
     expect(wuConstr.single).toBeCloseTo(12.5, 6);
   });
 
-  it('单位 PK（单兵等资源 3000 与混编罗马逆转）默认含本方常驻且与旧链完全一致，切文明/升级比较去重本方索引', () => {
+  it('单位 PK（单兵等资源 3000 与混编罗马逆转）默认含本方常驻且旧链额外盟友静默忽略', () => {
     const romansIdx = unitTeamIndex('Romans');
     const khmerIdx = unitTeamIndex('Khmer');
     expect(romansIdx).toBeGreaterThanOrEqual(0);
     expect(khmerIdx).toBeGreaterThanOrEqual(0);
 
-    // 单兵等资源 3000：罗马重型弩炮 vs 高棉重型弩炮
-    const aAuto = resolve(simCtx, CORE.unitById, { uid: 542, civ: 'Romans', age: 4, ageSet: true, techs: 'f', team: [] }, 542);
-    const bAuto = resolve(simCtx, CORE.unitById, { uid: 542, civ: 'Khmer', age: 4, ageSet: true, techs: 'f', team: [] }, 542);
-    const aLegacy = resolve(simCtx, CORE.unitById, { uid: 542, civ: 'Romans', age: 4, ageSet: true, techs: 'f', team: [romansIdx] }, 542);
-    const bLegacy = resolve(simCtx, CORE.unitById, { uid: 542, civ: 'Khmer', age: 4, ageSet: true, techs: 'f', team: [khmerIdx] }, 542);
+    // 单兵等资源 3000：罗马重型弩炮 vs 高棉重型弩炮（旧 5 段 URL 静默忽略第 5 段，计算等价）
+    const defA = { uid: 542, civ: 'Romans', age: 4, ageSet: true, techs: 'f' as const };
+    const defB = { uid: 542, civ: 'Khmer', age: 4, ageSet: true, techs: 'f' as const };
+    const aAuto = resolve(simCtx, CORE.unitById, defA, 542);
+    const bAuto = resolve(simCtx, CORE.unitById, defB, 542);
+    const aLegacySpec = parseSide(`542.Romans.4.f.${khmerIdx}`, defA);
+    const bLegacySpec = parseSide(`542.Khmer.4.f.${romansIdx}`, defB);
+    expect(fmtSide(aLegacySpec)).toBe('542.Romans.4.f');
+    expect(fmtSide(bLegacySpec)).toBe('542.Khmer.4.f');
+    const aLegacy = resolve(simCtx, CORE.unitById, aLegacySpec, 542);
+    const bLegacy = resolve(simCtx, CORE.unitById, bLegacySpec, 542);
     if (isUnavail(aAuto) || isUnavail(bAuto) || isUnavail(aLegacy) || isUnavail(bLegacy)) throw new Error('Expected available');
 
     expect(aAuto.S).toEqual(aLegacy.S);
     expect(bAuto.S).toEqual(bLegacy.S);
     expect(aAuto.S.minr).toBe(1);
+    expect(aAuto.S.rng).toBe(8);
     expect(bAuto.S.rng).toBe(9);
 
     const nA = resolveSideBudgetCount('r', aAuto.training.price.cost, 0, { bud: 3000, vils: 10, mins: 10 }, unitTrainCount(aAuto.u)).count!;
@@ -232,12 +240,11 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
     expect(Math.round(gAuto.hpLeft)).toBe(1052);
     expect(Number(gAuto.duration.toFixed(1))).toBe(24.1);
 
-    // 混编 PK 逆转：罗马 33 长戟 + 18 重型弩炮 vs 不列颠 33 长戟 + 28 劲弩
+    // 混编 PK 逆转：罗马 33 长戟 + 18 重型弩炮 vs 不列颠 33 长戟 + 28 劲弩（历史 ma.team 静默忽略）
     const romansMixBase = {
       civ: 'Romans',
       age: '4',
       techs: ['67', '74', '68', '76', '215', '883', '47', '75', '377'],
-      team: [] as string[],
       rows: [
         { uid: '359', qty: '33' },
         { uid: '542', qty: '18' },
@@ -247,14 +254,26 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
       civ: 'Britons',
       age: '4',
       techs: ['67', '74', '199', '211', '602', '3', '68', '76', '200', '212', '215', '47', '75', '77', '201', '219'],
-      team: [] as string[],
       rows: [
         { uid: '359', qty: '33' },
         { uid: '492', qty: '28' },
       ],
     };
+    const legacyMixParams = new URLSearchParams({
+      m: 'mix',
+      rule: 'frontline-v2',
+      data: 'DE-188329',
+      ma: JSON.stringify({ ...romansMixBase, team: [String(khmerIdx), String(romansIdx)] }),
+      mb: JSON.stringify({ ...britonsMix, team: [String(romansIdx)] }),
+    });
+    expect(mixedRawTeamDirty(legacyMixParams)).toBe(true);
+    const decodedLegacyMix = decodeMixedDuel(legacyMixParams);
+    expect(decodedLegacyMix.errors).toEqual([]);
+    expect(decodedLegacyMix.input.a).toEqual(romansMixBase);
+    expect(decodedLegacyMix.input.b).toEqual(britonsMix);
+
     const mixAutoA = resolveMixedSide(simCtx, CORE, romansMixBase, 'a');
-    const mixLegacyA = resolveMixedSide(simCtx, CORE, { ...romansMixBase, team: [String(romansIdx)] }, 'a');
+    const mixLegacyA = resolveMixedSide(simCtx, CORE, decodedLegacyMix.input.a, 'a');
     const mixB = resolveMixedSide(simCtx, CORE, britonsMix, 'b');
     expect(mixAutoA.errors).toEqual([]);
     expect(mixLegacyA.errors).toEqual([]);
@@ -269,89 +288,47 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
     expect(fightAuto.a.rows[1]!.alive).toBe(5);
     expect(formatHp(fightAuto.a.total.hp)).toBe('253.20');
 
-    // switchSideCiv 切到罗马时剔除罗马自身索引，保留高棉额外盟友索引
+    // switchSideCiv 切文明输出干净 1v1 SideSpec
     const switched = switchSideCiv(
       { byId: CORE.unitById, techById: CORE.techById, trees },
-      { uid: 542, civ: 'Britons', age: 4, ageSet: true, techs: 'f', team: [romansIdx, khmerIdx] },
+      { uid: 542, civ: 'Britons', age: 4, ageSet: true, techs: 'f' },
       CORE.unitById[542]!,
       'Romans',
     );
-    expect(switched.team).toEqual([khmerIdx]);
+    expect(switched.civ).toBe('Romans');
+    expect('team' in switched).toBe(false);
 
-    // 从携带旧链本方索引的罗马切到不列颠时，同步剥离原文明（罗马）索引，保留高棉额外盟友
-    const switchedAway = switchSideCiv(
-      { byId: CORE.unitById, techById: CORE.techById, trees },
-      { uid: 542, civ: 'Romans', age: 4, ageSet: true, techs: 'f', team: [romansIdx, khmerIdx] },
-      CORE.unitById[542]!,
-      'Britons',
-    );
-    expect(switchedAway.team).toEqual([khmerIdx]);
-    expect(
-      switchSideCiv(
-        { byId: CORE.unitById, techById: CORE.techById, trees },
-        { uid: 542, civ: 'Romans', age: 4, ageSet: true, techs: 'f', team: [romansIdx] },
-        CORE.unitById[542]!,
-        'Britons',
-      ).team,
-    ).toEqual([]);
-
-    // 混编切文明时同步剥离原文明与目标文明本方索引，不把原文明旧链残留泄漏为新文明额外盟友
-    expect(filterMixedTeamOnCivChange('Romans', 'Britons', [String(romansIdx)])).toEqual([]);
-    expect(filterMixedTeamOnCivChange('Romans', 'Britons', [String(romansIdx), String(khmerIdx)])).toEqual([String(khmerIdx)]);
-    expect(filterMixedTeamOnCivChange('Romans', 'Khmer', [String(romansIdx), String(khmerIdx)])).toEqual([]);
-    const turksIdx = String(unitTeamIndex('Turks'));
-    expect(filterMixedTeamOnCivChange('Turks', 'Britons', [turksIdx])).toEqual([]);
-
-    // 单兵旧链进入混编时剥离本方索引与无效/重复索引，保留有效额外盟友
+    // 单兵进入混编输出干净 1v1 参数（无 team 键）
     const enterMixed = buildEnterMixedParams(aLegacy, bLegacy, 'r', { na: 26, nb: 20, cntA: 26, cntB: 20 }, { a: false, b: false });
+    expect(mixedRawTeamDirty(enterMixed)).toBe(false);
     const decodedEnter = decodeMixedDuel(enterMixed);
     expect(decodedEnter.errors).toEqual([]);
-    expect(decodedEnter.input.a.team).toEqual([]);
-    expect(decodedEnter.input.b.team).toEqual([]);
-    const aWithExtra = resolve(
-      simCtx,
-      CORE.unitById,
-      { uid: 542, civ: 'Romans', age: 4, ageSet: true, techs: 'f', team: [romansIdx, khmerIdx, khmerIdx, 999] },
-      542,
-    );
-    if (isUnavail(aWithExtra)) throw new Error('Expected available');
-    const enterMixedWithAlly = buildEnterMixedParams(aWithExtra, bAuto, 'r', { na: 26, nb: 20, cntA: 26, cntB: 20 }, { a: false, b: false });
-    expect(decodeMixedDuel(enterMixedWithAlly).input.a.team).toEqual([String(khmerIdx)]);
+    expect('team' in decodedEnter.input.a).toBe(false);
+    expect('team' in decodedEnter.input.b).toBe(false);
 
-    // 建筑模拟器 ?team= 严格解析：空白、+、小数、负零、十六进制、科学计数、负数与空串均返回空；越界、本方与不适用建筑由 filterBuildingExtraTeam 拦截
-    for (const bad of [' ', '\t', '+', 'abc, ', '0.0', '-0', '0x0', '1e0', '-1', '']) {
-      expect(parseBuildingTeamParam(bad), `parseBuildingTeamParam(${JSON.stringify(bad)})`).toEqual([]);
-    }
-    expect(parseBuildingTeamParam('99')).toEqual([99]);
-    expect(parseBuildingTeamParam('0, ,1,0.0,abc,0')).toEqual([0, 1, 0]);
-    const palisadeWall = CORE.buildingById[72]!;
-    const outpostBld = CORE.buildingById[598]!;
-    expect(filterBuildingExtraTeam(palisadeWall, 'Franks', parseBuildingTeamParam(' ,+,0.0,-0,0x0,1e0'))).toEqual([]);
-    expect(filterBuildingExtraTeam(palisadeWall, 'Franks', parseBuildingTeamParam('0,1,99'))).toEqual([0]);
-    expect(filterBuildingExtraTeam(palisadeWall, 'Cumans', parseBuildingTeamParam('0'))).toEqual([]);
-    expect(filterBuildingExtraTeam(outpostBld, 'Franks', parseBuildingTeamParam('0,1'))).toEqual([1]);
-
-    // upgradePlan / upgradeComparison 对本方团队索引幂等去重
-    const upEmpty = upgradePlan(simCtx, CORE.unitById, { uid: 542, civ: 'Romans', age: 4, techs: [], team: [] });
-    const upLegacy = upgradePlan(simCtx, CORE.unitById, { uid: 542, civ: 'Romans', age: 4, techs: [], team: [romansIdx] });
+    // parseUpgradeSide / upgradePlan / upgradeComparison 兼容旧 5 段输入并按纯 1v1 比较
+    const parsedLegacyBase = parseUpgradeSide(`542.Romans.4..${khmerIdx}`);
+    const parsedLegacyCur = parseUpgradeSide(`542.Romans.4.47.${romansIdx}`);
+    const parsedLegacyFixed = parseUpgradeSide(`542.Khmer.4..${khmerIdx}`);
+    expect(parsedLegacyBase && parsedLegacyCur && parsedLegacyFixed).toBeTruthy();
+    const upEmpty = upgradePlan(simCtx, CORE.unitById, { uid: 542, civ: 'Romans', age: 4, techs: [] });
+    const upLegacy = upgradePlan(simCtx, CORE.unitById, parsedLegacyBase!);
     expect(upEmpty.ok && upLegacy.ok).toBe(true);
     if (upEmpty.ok && upLegacy.ok) {
-      expect(upEmpty.spec.team).toEqual([]);
-      expect(upLegacy.spec.team).toEqual([]);
       expect(upLegacy.S).toEqual(upEmpty.S);
       const cmp = upgradeComparison(
         simCtx,
         CORE.unitById,
-        { uid: 542, civ: 'Romans', age: 4, techs: [], team: [] },
-        { uid: 542, civ: 'Romans', age: 4, techs: [47], team: [romansIdx] },
-        { uid: 542, civ: 'Khmer', age: 4, techs: [], team: [] },
-        { uid: 542, civ: 'Khmer', age: 4, techs: [], team: [khmerIdx] },
+        parsedLegacyBase!,
+        parsedLegacyCur!,
+        { uid: 542, civ: 'Khmer', age: 4, techs: [] },
+        parsedLegacyFixed!,
       );
       expect(cmp.ok).toBe(true);
     }
   });
 
-  it('mixedTrainingTransfer：本方常驻或旧链本方索引放行且同链，非本方 bt/eco 盟友继续拦截', () => {
+  it('mixedTrainingTransfer：1v1 本方常驻放行且与持续生产一致', () => {
     const cases: [string, string, string][] = [
       ['Romans', '542', '10'],
       ['Turks', '5', '10'],
@@ -359,32 +336,12 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
       ['Magyars', '474', '10'],
     ];
     for (const [civ, uid, qty] of cases) {
-      const ownIdx = String(unitTeamIndex(civ));
-      const cleanInput = { civ, age: '4', techs: [] as string[], team: [] as string[], rows: [{ uid, qty }] };
-      const legacyInput = { ...cleanInput, team: [ownIdx] };
-      const cleanTransfer = mixedTrainingTransfer(prodCtx, cleanInput, 'a', resolveMixedSide(simCtx, CORE, cleanInput, 'a'));
-      const legacyTransfer = mixedTrainingTransfer(prodCtx, legacyInput, 'a', resolveMixedSide(simCtx, CORE, legacyInput, 'a'));
-      expect(cleanTransfer, `${civ} clean transfer`).toHaveProperty('to');
-      expect(legacyTransfer, `${civ} legacy own team transfer`).toHaveProperty('to');
-      if ('to' in cleanTransfer && 'to' in legacyTransfer) {
-        expect(legacyTransfer.to).toBe(cleanTransfer.to);
-        expect(legacyTransfer.notice.omitted).toEqual(cleanTransfer.notice.omitted);
+      const cleanInput = { civ, age: '4', techs: [] as string[], rows: [{ uid, qty }] };
+      const transfer = mixedTrainingTransfer(prodCtx, cleanInput, 'a', resolveMixedSide(simCtx, CORE, cleanInput, 'a'));
+      expect(transfer, `${civ} clean transfer`).toHaveProperty('to');
+      if ('to' in transfer) {
+        expect(transfer.notice.omitted).toEqual([]);
       }
-    }
-
-    // 非本方含 bt 的额外盟友（土耳其 + 瞿折罗）仍保守拦截
-    const gurjarasIdx = String(unitTeamIndex('Gurjaras'));
-    const turksWithGurjaras = { civ: 'Turks', age: '4', techs: [] as string[], team: [gurjarasIdx], rows: [{ uid: '5', qty: '10' }] };
-    const blocked = mixedTrainingTransfer(prodCtx, turksWithGurjaras, 'a', resolveMixedSide(simCtx, CORE, turksWithGurjaras, 'a'));
-    expect(blocked).toMatchObject({ errors: [{ field: 'mix-a-team', message: expect.stringContaining('瞿折罗') }] });
-
-    // 非本方纯战斗额外盟友（土耳其 + 高棉）放行并写入 omitted
-    const khmerIdx = String(unitTeamIndex('Khmer'));
-    const turksWithKhmer = { civ: 'Turks', age: '4', techs: [] as string[], team: [khmerIdx], rows: [{ uid: '5', qty: '10' }] };
-    const allowedWithNote = mixedTrainingTransfer(prodCtx, turksWithKhmer, 'a', resolveMixedSide(simCtx, CORE, turksWithKhmer, 'a'));
-    expect(allowedWithNote).toHaveProperty('to');
-    if ('to' in allowedWithNote) {
-      expect(allowedWithNote.notice.omitted).toContain('高棉：蝎式弩射程 +1（仅影响战斗）');
     }
   });
 });

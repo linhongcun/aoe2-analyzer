@@ -99,8 +99,8 @@ test('#1142 固定4v4 PK刷新及分享图尺寸、输入与恢复链接', async
   const parsed = new URL(share!);
   expect(parsed.pathname.endsWith('/duel/')).toBe(true);
   const params = new URLSearchParams(parsed.search);
-  expect(params.get('a')).toBe('7.Franks.2..');
-  expect(params.get('b')).toBe('4.Britons.2..');
+  expect(params.get('a')).toBe('7.Franks.2.');
+  expect(params.get('b')).toBe('4.Britons.2.');
   expect(params.get('m')).toBe('n');
   expect(params.get('na')).toBe('4');
   expect(params.get('nb')).toBe('4');

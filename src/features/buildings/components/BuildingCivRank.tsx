@@ -287,7 +287,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
         {building.id === 50 && (
           <>
             <p className="ucr-sub" data-t="bcr-food-copy">
-              满科技按所选时代和各文明的科技树计算，含本方常驻团队加成，无额外盟友。
+              满科技按所选时代和各文明的科技树计算，含本方常驻团队加成。
             </p>
             <p className="ucr-sub" data-t="bcr-food-metric">
               单块新田可采食物（模型值） · 从建田到耗尽，每块田的食物量。
@@ -518,7 +518,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
             )}
             {data.hasEstimatedCost && <li>「估算」：含尚未完全解码的造价科技，总价按已解码部分计算。</li>}
             <li>「缺」：本时代其他文明能研究、这个文明研究不了的通用科技。</li>
-            <li>各文明数值已自动计入本方常驻团队加成，未计额外盟友团队加成。</li>
+            <li>各文明数值已自动计入本方常驻团队加成。</li>
           </ul>
         </>
       )}

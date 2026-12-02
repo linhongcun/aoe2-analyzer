@@ -3,7 +3,7 @@ import { militaryTechAge } from '../../../domain/availabilityAge';
 import { isKiteEligible } from '../../../domain/contactKite';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { fmtSide, type Mode } from '../../../domain/duelState';
-import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
+import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
 import type { MixedDuelInput, MixedSideInput } from '../../../domain/mixedDuelParams';
 import { mixedFighterError, type MixedFighter } from '../../../domain/mixedFight';
@@ -61,15 +61,6 @@ export function mixedSideRelicMatchedUnits(civ: string, rows: readonly MixedRowV
   return names;
 }
 
-/** 混编单侧切换文明时，同时剥离原文明（兼容旧链残留）与目标文明自身的团队索引，避免原文明隐藏本方索引泄漏为新文明的额外盟友。 */
-export function filterMixedTeamOnCivChange(prevCiv: string, nextCiv: string, rawTeam: readonly string[]): string[] {
-  return rawTeam.filter((raw) => {
-    if (!(/^(0|[1-9]\d*)$/.test(raw) && Number.isSafeInteger(+raw))) return true;
-    const owner = TEAM_BONUSES[+raw]?.[0];
-    return owner !== prevCiv && owner !== nextCiv;
-  });
-}
-
 /** 混编单侧若不再含圣物命中单位行，移除其 relics 字段。 */
 export function stripIneligibleMixedRelics(core: Core, sideInput: MixedSideInput): MixedSideInput {
   if (!sideInput.relics) return sideInput;
@@ -109,12 +100,6 @@ export function canRecoverSingleDuelSide(ctx: SimContext, core: Core, input: Mix
     const tech = id === null ? undefined : core.techById[id];
     if (id === null || !tech || seenTechs.has(id) || militaryTechAge(input.civ, id, tech.age) > age || !status['t' + id]) return false;
     seenTechs.add(id);
-  }
-  const seenTeam = new Set<number>();
-  for (const raw of input.team) {
-    const id = /^(0|[1-9]\d*)$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : -1;
-    if (!TEAM_BONUSES[id] || seenTeam.has(id)) return false;
-    seenTeam.add(id);
   }
   return true;
 }
@@ -211,20 +196,13 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
       }
     }
   }
-  const team = new Set<number>();
-  for (const raw of input.team) {
-    const id = /^(0|[1-9]\d*)$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : -1;
-    if (!TEAM_BONUSES[id]) fail('team', `团队效果索引无效：${raw || '空值'}`);
-    else if (team.has(id)) fail('team', `团队效果重复：${raw}`);
-    else team.add(id);
-  }
   const sideRelics = parseRelicCount(input.relics);
   rows.forEach((row, i) => {
     const u = row.unit;
     const owner = row.owner;
     if (!u || !owner || isDuelExcludedUnit(u.id) || !civ || !age || !unitAvailable({ core, trees: ctx.trees }, input.civ, owner.id, age)) return;
     const applicable = [...selected].filter((id) => candidates.get(id)?.rows.includes(i));
-    const result = resolve(ctx, core.unitById, { uid: u.id, civ: input.civ, age, ageSet: true, techs: applicable, team: [...team] }, u.id, sideRelics);
+    const result = resolve(ctx, core.unitById, { uid: u.id, civ: input.civ, age, ageSet: true, techs: applicable }, u.id, sideRelics);
     if (isUnavail(result) || result.civ !== input.civ || result.age !== age || result.u.id !== u.id) {
       fail(`unit-${i}`, `第 ${i + 1} 行上下文解析不一致，未计算`);
       return;
@@ -239,7 +217,7 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
     errors,
     rows,
     techs,
-    total: errors.some((e) => e.field !== `mix-${side}-techs` && e.field !== `mix-${side}-team`) ? null : total,
+    total: errors.some((e) => e.field !== `mix-${side}-techs`) ? null : total,
     army: errors.length ? null : rows.map((r, i) => ({ uid: r.unit!.id, count: +input.rows[i]!.qty, fighter: r.resolved!.F })),
   };
 }
@@ -298,15 +276,7 @@ export function buildExitSingleDuelParams(
           .filter((id): id is number => id !== null && Boolean(core.techById[id]) && militaryTechAge(s.civ, id, core.techById[id]!.age) <= age),
       ),
     ];
-    const team = [
-      ...new Set(
-        s.team
-          .filter((item) => /^(0|[1-9]\d*)$/.test(item) && Number.isSafeInteger(+item))
-          .map(Number)
-          .filter((id) => Boolean(TEAM_BONUSES[id]) && TEAM_BONUSES[id]![0] !== s.civ),
-      ),
-    ];
-    return fmtSide({ uid: +s.rows[0]!.uid, civ: s.civ, age, ageSet: true, techs, team });
+    return fmtSide({ uid: +s.rows[0]!.uid, civ: s.civ, age, ageSet: true, techs });
   };
   const next = new URLSearchParams({
     m: mode,

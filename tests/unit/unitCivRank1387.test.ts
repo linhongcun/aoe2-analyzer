@@ -79,7 +79,7 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
       for (const age of imp.availableAges) {
         const res = buildUnitCivRank(ctx, u, age);
         for (const row of res.rows) {
-          const side = resolve(ctx, CORE.unitById, { uid: u.id, civ: row.civ, age, ageSet: true, techs: 'f', team: [] }, u.id, 0);
+          const side = resolve(ctx, CORE.unitById, { uid: u.id, civ: row.civ, age, ageSet: true, techs: 'f' }, u.id, 0);
           expect(isUnavail(side), `unit ${u.id} civ ${row.civ} age ${age}`).toBe(false);
           if (isUnavail(side)) continue;
           expect(row.hp).toBeCloseTo(side.S.hp, 6);
@@ -203,8 +203,8 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
     const paramsS = new URLSearchParams(duelSlavs.split('?')[1]);
     expect(paramsS.get('m')).toBe('r');
     expect(paramsS.get('bud')).toBe('3000');
-    const sideA = parseSide(paramsS.get('a'), { uid: 567, civ: 'Slavs', age: 4, techs: 'f', team: [] });
-    const sideB = parseSide(paramsS.get('b'), { uid: 567, civ: 'Teutons', age: 4, techs: 'f', team: [] });
+    const sideA = parseSide(paramsS.get('a'), { uid: 567, civ: 'Slavs', age: 4, techs: 'f' });
+    const sideB = parseSide(paramsS.get('b'), { uid: 567, civ: 'Teutons', age: 4, techs: 'f' });
     expect(slavs.selTechIds).toContain(513);
     expect(sideA.techs).toBe('f');
     expect(sideB.techs).toBe('f');
@@ -215,7 +215,7 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
     const franksT = treb.rows.find((r) => r.civ === 'Franks')!;
     expect(britons.unmodeledPills.some((p) => p.includes('战狼号'))).toBe(true);
     const trebHref = buildCivRankDuelHref(331, britons, franksT, 4, treb.combatKind);
-    expect(new URLSearchParams(trebHref.split('?')[1]).get('a')).toBe('331.Britons.4.f.');
+    expect(new URLSearchParams(trebHref.split('?')[1]).get('a')).toBe('331.Britons.4.f');
 
     // 528 重型爆破船（自爆）：共有机制上提，PK 走 m=1 不带 bud
     const demo = buildUnitCivRank(ctx, uById(528), 4);

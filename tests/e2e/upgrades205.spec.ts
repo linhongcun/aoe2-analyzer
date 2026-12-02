@@ -5,13 +5,13 @@ const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
 ) as typeof import('../../data/sources/data_sources.json');
 
-const KNIGHT = '38.Byzantines.3..';
-const PIKEMAN = '358.Byzantines.3..';
+const KNIGHT = '38.Byzantines.3.';
+const PIKEMAN = '358.Byzantines.3.';
 const VERSION = String(PINS.patch.build);
 const pageErrors = new WeakMap<Page, string[]>();
 
 function comparisonUrl({
-  current = '38.Byzantines.3.67.',
+  current = '38.Byzantines.3.67',
   before = KNIGHT,
   opponent = KNIGHT,
   fixed = opponent,
@@ -129,7 +129,7 @@ test('#205 保存、勾选科技、复制分享、刷新与清除比较', async 
 });
 
 test('#205 攻击提高但击杀阈值不变，并只计算新增科技费用', async ({ page }) => {
-  await page.goto(comparisonUrl({ current: '38.Byzantines.3.67-68.', before: '38.Byzantines.3.67.', opponent: PIKEMAN }));
+  await page.goto(comparisonUrl({ current: '38.Byzantines.3.67-68', before: '38.Byzantines.3.67', opponent: PIKEMAN }));
   await expectMetric(page, 'ab-dmg', 11, 12);
   await expectMetric(page, 'ab-hits', 5, 5);
   await expectMetric(page, 'ab-time', 7.2, 7.2);
@@ -143,7 +143,7 @@ test('#205 攻击提高但击杀阈值不变，并只计算新增科技费用', 
 });
 
 test('#205 畜牧只提高移速时说明模型限制', async ({ page }) => {
-  await page.goto(comparisonUrl({ current: '38.Byzantines.3.39-67.', before: '38.Byzantines.3.67.', opponent: PIKEMAN }));
+  await page.goto(comparisonUrl({ current: '38.Byzantines.3.39-67', before: '38.Byzantines.3.67', opponent: PIKEMAN }));
   await expectMetric(page, 'a-spd', 1.35, 1.485);
   await expectMetric(page, 'ab-hits', 5, 5);
   await expectMetric(page, 'ab-time', 7.2, 7.2);
@@ -153,7 +153,7 @@ test('#205 畜牧只提高移速时说明模型限制', async ({ page }) => {
 });
 
 test('#205 分享补全前置、去重收费，取消科技不退款', async ({ page }) => {
-  await page.goto(comparisonUrl({ current: '38.Byzantines.3.68-68.' }));
+  await page.goto(comparisonUrl({ current: '38.Byzantines.3.68-68' }));
   const panel = comparison(page);
   const cost = panel.locator('[data-t="upgrade-added-cost"]');
   await expectResource(cost, '食物', 370);
@@ -166,7 +166,7 @@ test('#205 分享补全前置、去重收费，取消科技不退款', async ({ 
   await expect(panel).toContainText(/文明.*折扣/);
   await expect(panel).toContainText(/训练费用/);
 
-  await page.goto(comparisonUrl({ current: KNIGHT, before: '38.Byzantines.3.67.' }));
+  await page.goto(comparisonUrl({ current: KNIGHT, before: '38.Byzantines.3.67' }));
   await expect(panel.locator('[data-t="upgrade-removed"]')).toContainText('锻造');
   await expect(panel).toContainText(/不退|不返还/);
   await expect(panel.locator('[data-t="upgrade-added-cost"]')).not.toContainText('-150');
@@ -174,7 +174,7 @@ test('#205 分享补全前置、去重收费，取消科技不退款', async ({ 
 });
 
 test('#205 两列分别等于各自的独立 1v1 结果', async ({ page }) => {
-  await page.goto(comparisonUrl({ current: '38.Byzantines.3.68.', opponent: PIKEMAN }));
+  await page.goto(comparisonUrl({ current: '38.Byzantines.3.68', opponent: PIKEMAN }));
   const entries = [
     ['每击伤害', 'ab-dmg', 'ba-dmg'],
     ['期望每击（含命中率）', 'ab-exp', 'ba-exp'],
@@ -230,19 +230,6 @@ const invalidatingChanges: [string, (page: Page) => Promise<unknown>][] = [
       await page.locator('#duel-a-age').selectOption('4');
     },
   ],
-  [
-    'A 方团队加成',
-    async (page) => {
-      await techCheckbox(page, 'a', '锻造');
-      await page
-        .locator('#duel-a [data-t="sim-team-group"]')
-        .filter({ has: page.getByRole('heading', { name: '团队加成', exact: true }) })
-        .locator('[data-t="sim-team-ally"]')
-        .getByRole('checkbox')
-        .first()
-        .check();
-    },
-  ],
   ['非 1v1 模式', async (page) => page.getByRole('radio', { name: 'N vs M', exact: true }).click()],
 ];
 
@@ -268,13 +255,13 @@ test('#205 选择未来时代科技自动升时代也使基准失效', async ({ 
 
 test('#205 非法、未来时代、无效果及不支持的分享科技不会被默默忽略', async ({ page }) => {
   const invalid = [
-    comparisonUrl({ current: '38.Byzantines.3.999999.' }),
-    comparisonUrl({ current: '38.Byzantines.3.bad.' }),
-    comparisonUrl({ current: '38.Byzantines.3.80.' }),
-    comparisonUrl({ current: '38.Byzantines.3.182.' }),
-    comparisonUrl({ current: '38.Byzantines.4.75.', before: '38.Byzantines.4..' }),
-    comparisonUrl({ before: '38.Byzantines.3.999999.' }),
-    comparisonUrl({ fixed: '38.Byzantines.3.999999.' }),
+    comparisonUrl({ current: '38.Byzantines.3.999999' }),
+    comparisonUrl({ current: '38.Byzantines.3.bad' }),
+    comparisonUrl({ current: '38.Byzantines.3.80' }),
+    comparisonUrl({ current: '38.Byzantines.3.182' }),
+    comparisonUrl({ current: '38.Byzantines.4.75', before: '38.Byzantines.4.' }),
+    comparisonUrl({ before: '38.Byzantines.3.999999' }),
+    comparisonUrl({ fixed: '38.Byzantines.3.999999' }),
     comparisonUrl({ version: '185871' }),
   ];
   for (const url of invalid) {
@@ -283,12 +270,41 @@ test('#205 非法、未来时代、无效果及不支持的分享科技不会被
   }
 });
 
+test('#205 历史 5 段比较链兼容：合法第 5 段静默忽略并规范化为 4 段，非法第 5 段报错保留原址', async ({ page }) => {
+  await page.goto(
+    comparisonUrl({
+      current: '38.Byzantines.3.67.0-1',
+      before: '38.Byzantines.3..0-1',
+      opponent: '38.Byzantines.3..0',
+      fixed: '38.Byzantines.3..0',
+    }),
+  );
+  await expectMetric(page, 'ab-dmg', 8, 9);
+  await expectMetric(page, 'ab-hits', 13, 12);
+  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('38.Byzantines.3.67');
+  const norm = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+  expect(norm.get('b')).toBe('38.Byzantines.3.');
+  expect(norm.get('base')).toBe('38.Byzantines.3.');
+  expect(norm.get('fixed')).toBe('38.Byzantines.3.');
+
+  await page.goto(
+    comparisonUrl({
+      current: '38.Byzantines.3.67.bad',
+      before: '38.Byzantines.3..',
+      opponent: '38.Byzantines.3..',
+      fixed: '38.Byzantines.3..',
+    }),
+  );
+  await expectInvalid(page);
+  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('38.Byzantines.3.67.bad');
+});
+
 test('#205 直接加载上下文发生变化的分享链接也拒绝比较', async ({ page }) => {
   const invalid = [
-    comparisonUrl({ current: '4.Byzantines.3..' }),
-    comparisonUrl({ current: '38.Franks.3.67.' }),
-    comparisonUrl({ current: '38.Byzantines.4.67.' }),
-    comparisonUrl({ opponent: '38.Byzantines.3.67.', fixed: KNIGHT }),
+    comparisonUrl({ current: '4.Byzantines.3.' }),
+    comparisonUrl({ current: '38.Franks.3.67' }),
+    comparisonUrl({ current: '38.Byzantines.4.67' }),
+    comparisonUrl({ opponent: '38.Byzantines.3.67', fixed: KNIGHT }),
     comparisonUrl({ mode: 'n' }),
   ];
   for (const url of invalid) {
@@ -298,7 +314,7 @@ test('#205 直接加载上下文发生变化的分享链接也拒绝比较', asy
 });
 
 test('#205 无法训练或非 1v1 时禁止保存基准', async ({ page }) => {
-  for (const url of [`./#/duel?a=${KNIGHT}&b=${KNIGHT}&m=n`, './#/duel?a=38.Aztecs.3..&b=38.Byzantines.3..&m=1']) {
+  for (const url of [`./#/duel?a=${KNIGHT}&b=${KNIGHT}&m=n`, './#/duel?a=38.Aztecs.3.&b=38.Byzantines.3.&m=1']) {
     await page.goto(url);
     await expandComparison(page);
     await expect(comparison(page).locator('[data-t="upgrade-status"]')).toBeVisible();
@@ -308,7 +324,7 @@ test('#205 无法训练或非 1v1 时禁止保存基准', async ({ page }) => {
 });
 
 test('#205 爆炸单位没有攻击间隔时不显示虚构的时间与胜负差值', async ({ page }) => {
-  const camel = '1263.Tatars.4..';
+  const camel = '1263.Tatars.4.';
   await page.goto(comparisonUrl({ current: camel, before: camel }));
   await expect(metric(page, 'ab-time', 0)).toHaveText('—');
   await expect(metric(page, 'ab-time', 1)).toHaveText('—');
@@ -336,7 +352,7 @@ for (const width of [360, 375, 390, 1280]) {
     test(`#205 ${theme} @${width} 完整方案、费用和差值无横向溢出`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
-      await page.goto(comparisonUrl({ current: '38.Byzantines.3.39-67-68-81-82.', before: '38.Byzantines.3.67.' }));
+      await page.goto(comparisonUrl({ current: '38.Byzantines.3.39-67-68-81-82', before: '38.Byzantines.3.67' }));
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const panel = comparison(page);
       await expect(panel.locator('[data-t="upgrade-before"]')).toBeVisible();

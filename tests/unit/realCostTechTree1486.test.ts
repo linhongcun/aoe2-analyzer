@@ -63,8 +63,8 @@ describe('Issue 1486 默认采集口径按文明科技树禁用与勃艮第提�
     expect(fmtClock(briArch.total)).toBe('3:13');
     expect(countForTime(briArch.total, 10, 10)).toBe(30);
 
-    const aFeudal = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Burgundians', age: 2, ageSet: true, techs: 'f', team: [] }, 4);
-    const bFeudal = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 2, ageSet: true, techs: 'f', team: [] }, 4);
+    const aFeudal = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Burgundians', age: 2, ageSet: true, techs: 'f' }, 4);
+    const bFeudal = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 2, ageSet: true, techs: 'f' }, 4);
     if (isUnavail(aFeudal) || isUnavail(bFeudal)) throw new Error('Expected archers available');
     const feudalDuel = groupFight(aFeudal.F, 38, bFeudal.F, 30);
     if (feudalDuel.status === 'error') throw new Error(feudalDuel.reason);
@@ -84,8 +84,8 @@ describe('Issue 1486 默认采集口径按文明科技树禁用与勃艮第提�
     expect(fmtClock(fraXbow.total)).toBe('2:36');
     expect(countForTime(fraXbow.total, 10, 10)).toBe(38);
 
-    const aCastle = resolve(sim, ctx.core.unitById, { uid: 24, civ: 'Burgundians', age: 3, ageSet: true, techs: 'f', team: [] }, 24);
-    const bCastle = resolve(sim, ctx.core.unitById, { uid: 24, civ: 'Franks', age: 3, ageSet: true, techs: 'f', team: [] }, 24);
+    const aCastle = resolve(sim, ctx.core.unitById, { uid: 24, civ: 'Burgundians', age: 3, ageSet: true, techs: 'f' }, 24);
+    const bCastle = resolve(sim, ctx.core.unitById, { uid: 24, civ: 'Franks', age: 3, ageSet: true, techs: 'f' }, 24);
     if (isUnavail(aCastle) || isUnavail(bCastle)) throw new Error('Expected xbows available');
     const castleDuel = groupFight(aCastle.F, 39, bCastle.F, 38);
     if (castleDuel.status === 'error') throw new Error(castleDuel.reason);

@@ -141,13 +141,12 @@ test('issue 1656: 混编胡斯派后排远程减伤条件触发、零误报与�
       civ: 'Bohemians',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '1706', qty: '5' },
         { uid: '5', qty: '15' },
       ],
     },
-    b: { civ: 'Britons', age: '4', techs: [], team: [], rows: [{ uid: '492', qty: '25' }] },
+    b: { civ: 'Britons', age: '4', techs: [], rows: [{ uid: '492', qty: '25' }] },
   };
   await openHash(page, '/duel?' + encodeMixedDuel(hussiteVsRanged));
   await page.locator('section.mix-side.side-a').getByRole('button', { name: '满科技', exact: true }).click();
@@ -158,7 +157,7 @@ test('issue 1656: 混编胡斯派后排远程减伤条件触发、零误报与�
   // 对纯近战对手时胡斯派后排远程减伤静默
   const hussiteVsMelee: MixedDuelInput = {
     ...hussiteVsRanged,
-    b: { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '567', qty: '20' }] },
+    b: { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '567', qty: '20' }] },
   };
   await openHash(page, '/duel?' + encodeMixedDuel(hussiteVsMelee));
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
@@ -168,8 +167,8 @@ test('issue 1656: 混编胡斯派后排远程减伤条件触发、零误报与�
   const mapucheMix: MixedDuelInput = {
     rule: 'frontline-v2',
     data: DATA_VER,
-    a: { civ: 'Mapuche', age: '4', techs: [], team: [], rows: [{ uid: '2568', qty: '10' }] },
-    b: { civ: 'Britons', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '15' }] },
+    a: { civ: 'Mapuche', age: '4', techs: [], rows: [{ uid: '2568', qty: '10' }] },
+    b: { civ: 'Britons', age: '4', techs: [], rows: [{ uid: '359', qty: '15' }] },
   };
   await openHash(page, '/duel?' + encodeMixedDuel(mapucheMix));
   const sideA = page.locator('section.mix-side.side-a');

@@ -27,7 +27,7 @@ import { ctx } from './helpers';
 const byId = CORE.unitById;
 
 function resolveMust(uid: number, civ: string, age: number, techs: 'f' | 'c' | number[] = 'f', relics = 0): Resolved {
-  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs, team: [] }, uid, relics);
+  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs }, uid, relics);
   if ('unavail' in res) throw new Error(`Unit ${uid} unavailable for ${civ}`);
   return res;
 }
@@ -186,13 +186,13 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
     expect(formatBreakEvenSide(a)).toContain('驻守 3 件圣物');
 
     // AgeComparison：城堡与帝王计入圣物，封建回溯不存在骑士且低于城堡时代不计
-    const ages0 = ageComparison(ctx, byId, { uid: 569, civ: 'Lithuanians', team: [], relics: 0 }, { uid: 569, civ: 'Franks', team: [], relics: 0 });
-    const ages2 = ageComparison(ctx, byId, { uid: 569, civ: 'Lithuanians', team: [], relics: 2 }, { uid: 569, civ: 'Franks', team: [], relics: 0 });
+    const ages0 = ageComparison(ctx, byId, { uid: 569, civ: 'Lithuanians', relics: 0 }, { uid: 569, civ: 'Franks', relics: 0 });
+    const ages2 = ageComparison(ctx, byId, { uid: 569, civ: 'Lithuanians', relics: 2 }, { uid: 569, civ: 'Franks', relics: 0 });
     expect(ages2[2]!.a!.stats.atk - ages0[2]!.a!.stats.atk).toBe(2);
     expect(ages2[3]!.a!.stats.atk - ages0[3]!.a!.stats.atk).toBe(2);
 
     // UpgradeComparison：sameContext 区分 relics，upgradePlan 归一化并应用
-    const p0 = upgradePlan(ctx, byId, { uid: 569, civ: 'Lithuanians', age: 4, techs: [], team: [], relics: 2 });
+    const p0 = upgradePlan(ctx, byId, { uid: 569, civ: 'Lithuanians', age: 4, techs: [], relics: 2 });
     expect(p0.ok).toBe(true);
     if (p0.ok) {
       expect(p0.S.atk).toBe(16);
@@ -201,10 +201,10 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
     const cmpOk = upgradeComparison(
       ctx,
       byId,
-      { uid: 569, civ: 'Lithuanians', age: 4, techs: [], team: [], relics: 2 },
-      { uid: 569, civ: 'Lithuanians', age: 4, techs: [67], team: [], relics: 2 },
-      { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] },
-      { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] },
+      { uid: 569, civ: 'Lithuanians', age: 4, techs: [], relics: 2 },
+      { uid: 569, civ: 'Lithuanians', age: 4, techs: [67], relics: 2 },
+      { uid: 569, civ: 'Franks', age: 4, techs: 'f' },
+      { uid: 569, civ: 'Franks', age: 4, techs: 'f' },
     );
     expect(cmpOk.ok).toBe(true);
     if (cmpOk.ok) {
@@ -214,20 +214,20 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
     const cmpMismatch = upgradeComparison(
       ctx,
       byId,
-      { uid: 569, civ: 'Lithuanians', age: 4, techs: [], team: [], relics: 0 },
-      { uid: 569, civ: 'Lithuanians', age: 4, techs: [67], team: [], relics: 2 },
-      { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] },
-      { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] },
+      { uid: 569, civ: 'Lithuanians', age: 4, techs: [], relics: 0 },
+      { uid: 569, civ: 'Lithuanians', age: 4, techs: [67], relics: 2 },
+      { uid: 569, civ: 'Franks', age: 4, techs: 'f' },
+      { uid: 569, civ: 'Franks', age: 4, techs: 'f' },
     );
     expect(cmpMismatch.ok).toBe(false);
     if (!cmpMismatch.ok) expect(cmpMismatch.reason).toContain('圣物数');
     const cmpBMismatch = upgradeComparison(
       ctx,
       byId,
-      { uid: 569, civ: 'Franks', age: 4, techs: [], team: [] },
-      { uid: 569, civ: 'Franks', age: 4, techs: [67], team: [] },
-      { uid: 569, civ: 'Lithuanians', age: 4, techs: 'f', team: [], relics: 1 },
-      { uid: 569, civ: 'Lithuanians', age: 4, techs: 'f', team: [], relics: 3 },
+      { uid: 569, civ: 'Franks', age: 4, techs: [] },
+      { uid: 569, civ: 'Franks', age: 4, techs: [67] },
+      { uid: 569, civ: 'Lithuanians', age: 4, techs: 'f', relics: 1 },
+      { uid: 569, civ: 'Lithuanians', age: 4, techs: 'f', relics: 3 },
     );
     expect(cmpBMismatch.ok).toBe(false);
   });
@@ -240,7 +240,6 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
         civ: 'Lithuanians',
         age: '4',
         techs: [],
-        team: [],
         rows: [
           { uid: '1236', qty: '15' },
           { uid: '569', qty: '10' },
@@ -248,7 +247,7 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
         ],
         relics: '2',
       },
-      b: { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '15' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '15' }] },
     };
     const encoded = encodeMixedDuel(base);
     const decoded = decodeMixedDuel(encoded);
@@ -287,7 +286,6 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
         civ: 'Lithuanians',
         age: '2',
         techs: [],
-        team: [],
         rows: [
           { uid: '1236', qty: '5' },
           { uid: '1236', qty: '5' },
@@ -336,7 +334,7 @@ describe('#1383 立陶宛圣物加攻：数据隔离、模拟器、单位 PK、�
       expect(html, variant).toContain('data-t="bonus-relic-condition-note"');
       expect(html, variant).toContain('条件计入');
       expect(html, variant).toContain('/unit/569/Lithuanians/4/?civ=Lithuanians&amp;tab=sim');
-      expect(html, variant).toContain('/duel?a=569.Lithuanians.4.f.&amp;b=569.Franks.4.f.&amp;m=1');
+      expect(html, variant).toContain('/duel?a=569.Lithuanians.4.f&amp;b=569.Franks.4.f&amp;m=1');
       expect(html, variant).toContain('按驻守圣物件数，城堡时代起');
       expect(html, variant).toContain('驻守 0 件');
       expect(html, variant).toContain('14（默认）');

@@ -130,7 +130,7 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
   });
 
   it('buildCivRankSimHref 输出纯净 tab=sim 且不透传 me/opp', () => {
-    expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507/?tab=sim');
+    expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507?tab=sim');
   });
 
   it('手写地图战术 JSON 已随 #1757 下线，不存在残留 /matchup/castle-defense 引用', () => {

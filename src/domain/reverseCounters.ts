@@ -476,7 +476,7 @@ export function reverseCounterDuelHref(
   } catch {
     return null;
   }
-  const a = fmtSide({ uid: target.id, civ: targetCiv, age, ageSet: true, techs: [], team: [] });
-  const b = fmtSide({ uid: counter.id, civ: counterCiv, age, ageSet: true, techs: [], team: [] });
+  const a = fmtSide({ uid: target.id, civ: targetCiv, age, ageSet: true, techs: [] });
+  const b = fmtSide({ uid: counter.id, civ: counterCiv, age, ageSet: true, techs: [] });
   return `/duel?${new URLSearchParams({ a, b, m: '1' }).toString()}`;
 }

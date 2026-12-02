@@ -15,11 +15,11 @@ import { ctx, techs, unit, units } from './helpers';
 const byId = Object.fromEntries(units.map((item) => [item.id, item]));
 const techByEn = (en: string) => techs.find((item) => item.en === en)!;
 const side = (uid: number, civ: string, age: number, selected: 'f' | 'c' | number[]) => {
-  const resolved = resolve(ctx, byId, { uid, civ, age, techs: selected, team: [] }, uid);
+  const resolved = resolve(ctx, byId, { uid, civ, age, techs: selected }, uid);
   if (isUnavail(resolved)) throw new Error(`${civ} ${uid} unavailable`);
   return resolved;
 };
-const earlyBohemian = { uid: 5, civ: 'Bohemians', age: 3, ageSet: true, techs: [], team: [] };
+const earlyBohemian = { uid: 5, civ: 'Bohemians', age: 3, ageSet: true, techs: [] };
 
 function withHandCannoneerTreeRow(change: (cell: unknown[]) => void) {
   const trees = structuredClone(ctx.trees);
@@ -200,8 +200,8 @@ describe('#943 单位 PK 训练价', () => {
   });
 
   it('仅对真实合法的显式提前时代 Duel 输入保留单位价格档位', () => {
-    const franks = resolve(ctx, byId, { uid: 93, civ: 'Franks', age: 3, ageSet: true, techs: [], team: [] }, 93);
-    const early = resolve(ctx, byId, { uid: 5, civ: 'Bohemians', age: 3, ageSet: true, techs: [], team: [] }, 5);
+    const franks = resolve(ctx, byId, { uid: 93, civ: 'Franks', age: 3, ageSet: true, techs: [] }, 93);
+    const early = resolve(ctx, byId, { uid: 5, civ: 'Bohemians', age: 3, ageSet: true, techs: [] }, 5);
     expect(isUnavail(franks)).toBe(false);
     if (isUnavail(franks)) throw new Error('Franks Spearman should be available in Castle Age');
     expect(franks.age).toBe(3);
@@ -226,7 +226,7 @@ describe('#943 单位 PK 训练价', () => {
     expect(earlyQuote.price.discount.age).toBe(3);
     expect(earlyQuote.before).toEqual(directEarly.cost);
 
-    const fallback = resolve(ctx, byId, { uid: 999_999, civ: 'Bohemians', age: 3, ageSet: true, techs: [], team: [] }, 5);
+    const fallback = resolve(ctx, byId, { uid: 999_999, civ: 'Bohemians', age: 3, ageSet: true, techs: [] }, 5);
     expect(isUnavail(fallback)).toBe(false);
     if (isUnavail(fallback)) throw new Error('fallback unit should remain available');
     expect(fallback.earlyAgeMarker).toBeUndefined();

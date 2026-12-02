@@ -451,7 +451,7 @@ export const PAGES: readonly PageDef[] = [
     searchAliases: ['圣物收入', '遗物收益', 'relic income'],
     component: 'RelicIncome',
     metaTitle: '圣物收益',
-    metaDescription: '按已生效圣物数量和固定期间，分别核对金币、食物速率与团队修正来源。',
+    metaDescription: '按 1v1 已生效圣物数量和固定期间，分别核对黄金、食物速率与本方加成来源。',
   },
   {
     key: 'game-clock',

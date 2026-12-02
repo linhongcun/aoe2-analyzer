@@ -224,7 +224,7 @@ describe('接触面与接敌先手', () => {
 
 const ctx = makeSimContext(CORE.techs, trees);
 function get(uid: number, civ: string, techs: TechSpec = 'f') {
-  const r = resolve(ctx, CORE.unitById, { uid, civ, age: 4, ageSet: true, techs, team: [] }, uid);
+  const r = resolve(ctx, CORE.unitById, { uid, civ, age: 4, ageSet: true, techs }, uid);
   if (isUnavail(r)) throw Error('fixture unavailable');
   return r;
 }

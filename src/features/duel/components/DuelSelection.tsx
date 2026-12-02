@@ -142,7 +142,6 @@ export function Side({
     onChange(switchSideCiv({ byId: context.core.unitById, techById: context.core.techById, trees: context.trees }, spec, owner, nextCiv));
   const civObj = civByEn(side.civ);
   const ownTeamLabels = TEAM_BONUSES.filter(([teamCiv, , f]) => teamCiv === side.civ && f(u)).map(([, label]) => label);
-  const extraTeam = new Set(spec.team.filter((id) => TEAM_BONUSES[id]?.[0] !== side.civ));
   const selectTier = (targetTier: Unit) => {
     const nextUid = isSubform ? (targetTier.form?.id ?? targetTier.id) : targetTier.id;
     onChange(
@@ -393,7 +392,6 @@ export function Side({
             civ={side.civ}
             age={side.age}
             sel={side.sel}
-            team={extraTeam}
             cmp=""
             avail={[
               ...side.avail,
@@ -424,14 +422,13 @@ export function Side({
             civNotes={civBonusNotes(u, side.civ)}
             armorClasses={Object.entries(side.S.armc)}
             teamBonuses={TEAM_BONUSES.map(([civ, label, f]) => ({ civ, label, ok: f(u) }))}
-            go={(civ, age, sel, team) =>
+            go={(civ, age, sel) =>
               onChange({
                 uid: u.id,
                 civ,
                 age,
                 ageSet: true,
                 techs: [...sel],
-                team: [...team].filter((id) => TEAM_BONUSES[id]?.[0] !== civ),
               })
             }
             setCmp={() => {}}

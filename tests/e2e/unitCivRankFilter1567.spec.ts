@@ -76,8 +76,8 @@ test('#1567 桌面 1280：骑马弩兵 2700 科技反查、重算各项第一、
   await sec.locator('tr[data-civ="Saxons"] .ucr-sel-btn').click();
   const pkHref = await sec.locator('[data-t="ucr-pk-go"]').getAttribute('href');
   expect(pkHref).toContain('/duel?');
-  expect(pkHref).toContain('a=2700.Danes.4.f.');
-  expect(pkHref).toContain('b=2700.Saxons.4.f.');
+  expect(pkHref).toContain('a=2700.Danes.4.f');
+  expect(pkHref).toContain('b=2700.Saxons.4.f');
 
   // 切城堡时代：自动移出护腕，保留血统+扳指仍命中 6 国，URL 同步写 rankAge=3
   await sec.getByRole('radio', { name: '城堡时代' }).click();

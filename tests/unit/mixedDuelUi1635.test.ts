@@ -32,8 +32,8 @@ describe('issue 1635 summarizeMixed', () => {
     const input: MixedDuelInput = {
       rule: 'frontline-v2',
       data: 'DE-188329',
-      a: { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
-      b: { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+      a: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] },
+      b: { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
     };
     const viewA = resolveMixedSide(ctx, core, input.a, 'a');
     const viewB = resolveMixedSide(ctx, core, input.b, 'b');
@@ -83,8 +83,8 @@ describe('issue 1635 resolveActiveMixedPreset', () => {
 
   it('derives none, current, full, custom null and avoids double-highlighting on empty tech pools', () => {
     // 1. Default 1v1 -> mixed entry (Franks Paladin vs Japanese Halberdier full imperial) -> both 'full'
-    const a1 = resolve(ctx, core.unitById, parseSide('569.Franks.4.f.', { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] }), 569) as Resolved;
-    const b1 = resolve(ctx, core.unitById, parseSide('359.Japanese.4.f.', { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] }), 359) as Resolved;
+    const a1 = resolve(ctx, core.unitById, parseSide('569.Franks.4.f.', { uid: 569, civ: 'Franks', age: 4, techs: 'f' }), 569) as Resolved;
+    const b1 = resolve(ctx, core.unitById, parseSide('359.Japanese.4.f.', { uid: 359, civ: 'Japanese', age: 4, techs: 'f' }), 359) as Resolved;
     const params = buildEnterMixedParams(a1, b1, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false });
     const decoded = decodeMixedDuel(params).input;
     expect(check(decoded.a)).toBe('full');
@@ -97,13 +97,13 @@ describe('issue 1635 resolveActiveMixedPreset', () => {
     expect(check({ ...decoded.a, techs: decoded.a.techs.slice(1) })).toBeNull();
 
     // 4. Castle age current full -> 'current'
-    const knightCastle = resolve(ctx, core.unitById, parseSide('38.Franks.3.c.', { uid: 38, civ: 'Franks', age: 3, techs: 'c', team: [] }), 38) as Resolved;
+    const knightCastle = resolve(ctx, core.unitById, parseSide('38.Franks.3.c.', { uid: 38, civ: 'Franks', age: 3, techs: 'c' }), 38) as Resolved;
     const castleParams = buildEnterMixedParams(knightCastle, b1, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false });
     const castleSide = decodeMixedDuel(castleParams).input.a;
     expect(check(castleSide)).toBe('current');
 
     // 5. Dark age Militia (0 applicable techs in age 1) -> only 'none', never double-highlights
-    const darkMilitia: MixedSideInput = { civ: 'Franks', age: '1', techs: [], team: [], rows: [{ uid: '74', qty: '10' }] };
+    const darkMilitia: MixedSideInput = { civ: 'Franks', age: '1', techs: [], rows: [{ uid: '74', qty: '10' }] };
     expect(check(darkMilitia)).toBe('none');
     expect(check({ ...darkMilitia, techs: ['67'] })).toBeNull();
 
@@ -111,8 +111,8 @@ describe('issue 1635 resolveActiveMixedPreset', () => {
     expect(check({ ...decoded.a, age: '9' })).toBeNull();
     expect(check({ ...decoded.a, rows: [] })).toBeNull();
     expect(check({ ...decoded.a, techs: ['67', '67'] })).toBeNull();
-    expect(check({ civ: 'NotACiv', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] })).toBeNull();
-    expect(check({ civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '', qty: '1' }] })).toBeNull();
+    expect(check({ civ: 'NotACiv', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] })).toBeNull();
+    expect(check({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '', qty: '1' }] })).toBeNull();
   });
 });
 
@@ -200,8 +200,8 @@ describe('issue 1635 formatMixedIdentitySubtitle', () => {
 
 describe('issue 1682 buildDefaultMixedDuelParams', () => {
   it('derives params char-identical to the 混编 Tab entry and decodes to full-tech imperial defaults', () => {
-    const specA = parseSide(null, { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] });
-    const specB = parseSide(null, { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] });
+    const specA = parseSide(null, { uid: 569, civ: 'Franks', age: 4, techs: 'f' });
+    const specB = parseSide(null, { uid: 359, civ: 'Japanese', age: 4, techs: 'f' });
     const a1 = resolve(ctx, core.unitById, specA, specA.uid) as Resolved;
     const b1 = resolve(ctx, core.unitById, specB, specB.uid) as Resolved;
     const expected = buildEnterMixedParams(a1, b1, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false });

@@ -6,14 +6,14 @@ export type RelicResource = (typeof RELIC_RESOURCES)[number];
 export const RELIC_INPUT_MAX = 1_000_000;
 export const RELIC_URL_MAX = 8000;
 export const ATHEISM_STATES = ['none', 'one', 'multiple', 'unknown', 'changing'] as const;
+/** issue 1773：1v1 常规无神论下拉项；multiple 仅作历史旧链条件兼容回显并保持暂停态。 */
+export const RELIC_ATHEISM_OPTIONS = ['none', 'one', 'unknown', 'changing'] as const;
 export type RelicAtheism = (typeof ATHEISM_STATES)[number];
 export interface RelicIncomeConfig {
   civ: string;
   count: string;
   minutes: string;
   target: string;
-  /** Distinct player slots; civilizations may repeat. Effective team sources are deduplicated. */
-  allies: [string, string, string];
   grandTrunkRoad: boolean;
   atheism: RelicAtheism;
 }
@@ -54,7 +54,6 @@ export const newRelicIncomeConfig = (): RelicIncomeConfig => ({
   count: '1',
   minutes: '10',
   target: '0',
-  allies: ['', '', ''],
   grandTrunkRoad: false,
   atheism: 'none',
 });
@@ -70,7 +69,6 @@ export function validateRelicIncomeConfig(c: RelicIncomeConfig): string[] {
   if (!numeric(c.count, true)) errors.push('圣物数量须为 0–1000000 的整数。');
   if (!numeric(c.minutes)) errors.push('持续时长须为 0–1000000 的有限游戏分钟。');
   if (!numeric(c.target)) errors.push('目标金耗须为 0–1000000 的有限数。');
-  if (!Array.isArray(c.allies) || c.allies.length !== 3 || c.allies.some((a) => a !== '' && !knownCiv(a))) errors.push('队友文明不存在或玩家槽位无效。');
   if (typeof c.grandTrunkRoad !== 'boolean') errors.push('大干道研究状态无效。');
   else if (c.grandTrunkRoad && c.civ !== 'Hindustanis') errors.push('大干道仅适用于本方印度斯坦；请修正文明或取消已研究。');
   if (!atheismValid(c.atheism)) errors.push('无神论状态无效，请重新选择。');
@@ -169,7 +167,6 @@ export function calculateRelicIncome(c: RelicIncomeConfig, d: RelicIncomeData): 
     result.sources.push({ id: `${id}-${resource}`, label, resource, providers, rule, effectId, perMinute: delta * count, total: delta * count * minutes });
   };
   for (const r of RELIC_RESOURCES) add('base', '通用规则', r, ['全部已支持文明'], `每件每游戏分钟 ${d.baseRates[r]}`, rates[r], null);
-  const players = [{ civ: c.civ, label: '本方' }, ...c.allies.map((civ, i) => ({ civ, label: `队友${i + 1}` }))];
   const apply = (id: keyof RelicIncomeData['modifiers'], label: string, providers: string[]) => {
     const m = d.modifiers[id];
     for (const r of RELIC_RESOURCES.filter((resource) => m.resources.includes(d.resourceIds[resource]))) {
@@ -182,14 +179,15 @@ export function calculateRelicIncome(c: RelicIncomeConfig, d: RelicIncomeData): 
     ['aztecs', '阿兹特克团队'],
     ['burgundians', '勃艮第团队'],
   ] as const) {
-    const providers = players.filter((p) => p.civ === d.modifiers[id].civ).map((p) => `${p.label}（${textOfCiv(p.civ)}）`);
-    if (providers.length) apply(id, name, providers);
+    if (c.civ === d.modifiers[id].civ) apply(id, name, [`本方（${textOfCiv(c.civ)}）`]);
   }
   if (c.grandTrunkRoad) apply('grandTrunkRoad', '本方大干道', ['本方印度斯坦，整个期间已研究']);
-  if (c.atheism === 'one') apply('atheism', '对手无神论', ['一个敌对或中立匈奴来源，整个期间已生效']);
+  if (c.atheism === 'one') apply('atheism', '对手无神论', ['对手匈奴，整个期间已生效']);
   if (c.atheism === 'none') result.warnings.push('当前按无神论未生效计算；这是方案假设，请按本局实际情况确认。');
-  const paused = ['multiple', 'unknown', 'changing'].includes(c.atheism);
-  if (paused) result.warnings.push('无神论来源为多个、未知或期间变化，黄金与食物未核实，已暂停；木材和石料保留已审计的零收入。');
+  const paused = c.atheism === 'multiple' || c.atheism === 'unknown' || c.atheism === 'changing';
+  if (c.atheism === 'multiple')
+    result.warnings.push('历史链接含多个无神论来源，黄金与食物未核实，已暂停；木材和石料保留已审计的零收入。请改为上方的 1v1 无神论选项。');
+  else if (paused) result.warnings.push('无神论状态未知或期间变化，黄金与食物未核实，已暂停；木材和石料保留已审计的零收入。');
   if (c.civ === 'Armenians') result.warnings.push('亚美尼亚免费圣物如已存放，应包含在填写的数量中；本工具不会再加一件。');
   for (const r of RELIC_RESOURCES) {
     if (paused && (r === 'Gold' || r === 'Food')) continue;
@@ -219,7 +217,16 @@ export function calculateRelicIncome(c: RelicIncomeConfig, d: RelicIncomeData): 
   return result;
 }
 
-const keys = ['v', 'civ', 'count', 'minutes', 'target', 'a1', 'a2', 'a3', 'gtr', 'atheism'];
+const REQUIRED_KEYS = ['v', 'civ', 'count', 'minutes', 'target', 'gtr', 'atheism'] as const;
+const LEGACY_ALLY_KEYS = ['a1', 'a2', 'a3'] as const;
+const ALLOWED_KEYS: readonly string[] = [...REQUIRED_KEYS, ...LEGACY_ALLY_KEYS];
+
+export function hasLegacyRelicAllyParams(search: string): boolean {
+  if (!search || search === '?') return false;
+  const p = new URLSearchParams(search);
+  return LEGACY_ALLY_KEYS.some((key) => p.has(key));
+}
+
 export function encodeRelicIncome(c: RelicIncomeConfig): string {
   return new URLSearchParams({
     v: '1',
@@ -227,9 +234,6 @@ export function encodeRelicIncome(c: RelicIncomeConfig): string {
     count: c.count,
     minutes: c.minutes,
     target: c.target,
-    a1: c.allies[0],
-    a2: c.allies[1],
-    a3: c.allies[2],
     gtr: c.grandTrunkRoad ? '1' : '0',
     atheism: c.atheism,
   }).toString();
@@ -245,12 +249,11 @@ export function decodeRelicIncome(search: string): { config: RelicIncomeConfig; 
   }
   if (search.length > RELIC_URL_MAX) structuralErrors.push('方案链接超过 8000 字符上限。');
   const p = new URLSearchParams(search);
-  for (const key of p.keys()) if (!keys.includes(key)) structuralErrors.push(`链接含未知参数 ${key}。`);
-  for (const key of keys) if (p.getAll(key).length !== 1) structuralErrors.push(`链接参数 ${key} 缺失或重复。`);
+  for (const key of p.keys()) if (!ALLOWED_KEYS.includes(key)) structuralErrors.push(`链接含未知参数 ${key}。`);
+  for (const key of REQUIRED_KEYS) if (p.getAll(key).length !== 1) structuralErrors.push(`链接参数 ${key} 缺失或重复。`);
   if (p.get('v') !== '1') structuralErrors.push('方案链接版本不支持。');
   if (!['0', '1'].includes(p.get('gtr') ?? '')) structuralErrors.push('大干道状态编码无效。');
   for (const key of ['civ', 'count', 'minutes', 'target'] as const) if (p.has(key)) c[key] = p.get(key)!;
-  c.allies = [p.get('a1') ?? '', p.get('a2') ?? '', p.get('a3') ?? ''];
   c.grandTrunkRoad = p.get('gtr') === '1';
   c.atheism = (p.get('atheism') ?? '') as RelicAtheism;
   return { config: c, structuralErrors: [...new Set(structuralErrors)], errors: [...new Set([...structuralErrors, ...validateRelicIncomeConfig(c)])] };

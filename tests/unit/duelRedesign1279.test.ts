@@ -11,8 +11,8 @@ import { GROUP_STOP_LABELS, summarizeGroup, summarizeOneVOne } from '../../src/f
 import { swapMixedDuelInput, swapSingleDuelParams } from '../../src/features/duel/logic/duelSwap';
 import { canRecoverSingleDuelSide, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 
-const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] };
-const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] };
+const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
+const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
 
 let core: Core;
 let trees: Trees;
@@ -41,38 +41,38 @@ function swapRoundTrip(rawQuery: string) {
 describe('issue 1279 swapSingleDuelParams', () => {
   it('swaps 1v1 cleanly without inventing na/nb and restores losslessly on second swap', () => {
     const { swapped, restored } = swapRoundTrip('a=569.Franks.4.f.&b=359.Japanese.4.c.&m=1');
-    expect(swapped.get('a')).toBe('359.Japanese.4.c.');
-    expect(swapped.get('b')).toBe('569.Franks.4.f.');
+    expect(swapped.get('a')).toBe('359.Japanese.4.c');
+    expect(swapped.get('b')).toBe('569.Franks.4.f');
     expect(swapped.get('m')).toBe('1');
     expect(swapped.has('na')).toBe(false);
     expect(swapped.has('nb')).toBe(false);
-    expect(restored.get('a')).toBe('569.Franks.4.f.');
-    expect(restored.get('b')).toBe('359.Japanese.4.c.');
+    expect(restored.get('a')).toBe('569.Franks.4.f');
+    expect(restored.get('b')).toBe('359.Japanese.4.c');
   });
 
   it('swaps N vs M quantities na/nb and preserves equal-resource & gather-time budgets', () => {
-    const nm = swapRoundTrip('a=569.Franks.4.f.&b=359.Japanese.4.f.&m=n&na=20&nb=10');
+    const nm = swapRoundTrip('a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=20&nb=10');
     expect(nm.swapped.get('na')).toBe('10');
     expect(nm.swapped.get('nb')).toBe('20');
     expect(nm.restored.get('na')).toBe('20');
     expect(nm.restored.get('nb')).toBe('10');
 
-    const res = swapRoundTrip('a=38.Franks.3.c.&b=329.Berbers..f.&m=r&bud=4500');
-    expect(res.swapped.get('a')).toBe('329.Berbers..f.');
-    expect(res.swapped.get('b')).toBe('38.Franks.3.c.');
+    const res = swapRoundTrip('a=38.Franks.3.c&b=329.Berbers..f&m=r&bud=4500');
+    expect(res.swapped.get('a')).toBe('329.Berbers..f');
+    expect(res.swapped.get('b')).toBe('38.Franks.3.c');
     expect(res.swapped.get('bud')).toBe('4500');
-    expect(res.restored.get('a')).toBe('38.Franks.3.c.');
-    expect(res.restored.get('b')).toBe('329.Berbers..f.');
+    expect(res.restored.get('a')).toBe('38.Franks.3.c');
+    expect(res.restored.get('b')).toBe('329.Berbers..f');
 
     const time = swapRoundTrip('a=569.Franks.4.67-80.0-1&b=359.Japanese.3..2&m=t&vil=18&min=12');
-    expect(time.swapped.get('a')).toBe('359.Japanese.3..2');
-    expect(time.swapped.get('b')).toBe('569.Franks.4.67-80.0-1');
+    expect(time.swapped.get('a')).toBe('359.Japanese.3.');
+    expect(time.swapped.get('b')).toBe('569.Franks.4.67-80');
     expect(time.swapped.get('vil')).toBe('18');
     expect(time.swapped.get('min')).toBe('12');
   });
 
   it('swaps single-sided na/nb in non-n mode losslessly with strict double-swap idempotency', () => {
-    const { swapped, restored } = swapRoundTrip('a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1&na=20');
+    const { swapped, restored } = swapRoundTrip('a=569.Franks.4.f&b=359.Japanese.4.f&m=1&na=20');
     expect(swapped.has('na')).toBe(false);
     expect(swapped.get('nb')).toBe('20');
     expect(restored.get('na')).toBe('20');
@@ -81,12 +81,12 @@ describe('issue 1279 swapSingleDuelParams', () => {
 
   it('preserves unavailable side chosen civ, be=1 stale marker, and upgrade params', () => {
     const { swapped, restored } = swapRoundTrip('a=569.Aztecs.4.f.&b=359.Japanese.4.f.&m=1&be=1&base=569.Franks.4..');
-    expect(swapped.get('a')).toBe('359.Japanese.4.f.');
-    expect(swapped.get('b')).toBe('569.Aztecs.4.f.');
+    expect(swapped.get('a')).toBe('359.Japanese.4.f');
+    expect(swapped.get('b')).toBe('569.Aztecs.4.f');
     expect(swapped.get('be')).toBe('1');
     expect(swapped.get('base')).toBe('569.Franks.4..');
-    expect(restored.get('a')).toBe('569.Aztecs.4.f.');
-    expect(restored.get('b')).toBe('359.Japanese.4.f.');
+    expect(restored.get('a')).toBe('569.Aztecs.4.f');
+    expect(restored.get('b')).toBe('359.Japanese.4.f');
   });
 
   it('issue 1295: swaps ka/kb kite flags cleanly and restores on second swap', () => {
@@ -113,7 +113,6 @@ describe('issue 1279 swapMixedDuelInput', () => {
         civ: 'Franks',
         age: '4',
         techs: ['67', '80'],
-        team: ['0'],
         rows: [
           { uid: '569', qty: '12' },
           { uid: '359', qty: '8' },
@@ -123,7 +122,6 @@ describe('issue 1279 swapMixedDuelInput', () => {
         civ: 'Britons',
         age: '3',
         techs: ['199'],
-        team: [],
         rows: [{ uid: '530', qty: '25' }],
       },
     };
@@ -187,16 +185,16 @@ describe('issue 1279 summarizeOneVOne & summarizeGroup', () => {
   it('preserves explicit ageSet formatting when switching from omitted age URL', () => {
     const parsed = parseSide('329.Berbers..f.', DEF_A);
     expect(parsed.ageSet).toBe(false);
-    expect(fmtSide({ ...parsed, age: 3, ageSet: true, techs: 'c' })).toBe('329.Berbers.3.c.');
+    expect(fmtSide({ ...parsed, age: 3, ageSet: true, techs: 'c' })).toBe('329.Berbers.3.c');
   });
 });
 
 describe('issue 1279 review fixes: mixed recovery', () => {
   it('allows recovering 1v1-valid explosive and dark-age-spearman rows from mixed duel while still blocking invalid rows', () => {
-    const resolvedFireCamel = resolve(ctx, core.unitById, { uid: 1263, civ: 'Tatars', age: 4, techs: 'f', team: [] }, DEF_A.uid) as Resolved;
-    const fireCamel = { civ: 'Tatars', age: '4', techs: [...resolvedFireCamel.sel].map(String), team: [], rows: [{ uid: '1263', qty: '10' }] };
-    const petard = { civ: 'Franks', age: '3', techs: [], team: [], rows: [{ uid: '440', qty: '10' }] };
-    const darkSpear = { civ: 'Franks', age: '1', techs: [], team: [], rows: [{ uid: '93', qty: '10' }] };
+    const resolvedFireCamel = resolve(ctx, core.unitById, { uid: 1263, civ: 'Tatars', age: 4, techs: 'f' }, DEF_A.uid) as Resolved;
+    const fireCamel = { civ: 'Tatars', age: '4', techs: [...resolvedFireCamel.sel].map(String), rows: [{ uid: '1263', qty: '10' }] };
+    const petard = { civ: 'Franks', age: '3', techs: [], rows: [{ uid: '440', qty: '10' }] };
+    const darkSpear = { civ: 'Franks', age: '1', techs: [], rows: [{ uid: '93', qty: '10' }] };
 
     expect(resolveMixedSide(ctx, core, fireCamel, 'a').army).toBeNull();
     expect(resolveMixedSide(ctx, core, petard, 'a').army).toBeNull();
@@ -216,15 +214,13 @@ describe('issue 1279 review fixes: mixed recovery', () => {
     expect(canRecoverSingleDuelSide(ctx, core, { ...fireCamel, age: '5' }, false)).toBe(false);
     expect(canRecoverSingleDuelSide(ctx, core, { ...fireCamel, rows: [{ uid: '999999', qty: '10' }] }, false)).toBe(false);
 
-    // 降时代遗留超时代科技、未知科技、文明不可用科技、重复科技及非法团队索引均拒绝退出
-    const franksCastle = { civ: 'Franks', age: '3', techs: ['67', '68'], team: ['0'], rows: [{ uid: '38', qty: '10' }] };
+    // 降时代遗留超时代科技、未知科技、文明不可用科技、重复科技均拒绝退出
+    const franksCastle = { civ: 'Franks', age: '3', techs: ['67', '68'], rows: [{ uid: '38', qty: '10' }] };
     expect(canRecoverSingleDuelSide(ctx, core, franksCastle, false)).toBe(true);
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, techs: ['67', '68', '75'] }, false)).toBe(false); // 75=鼓风炉（帝王）
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, techs: ['80'] }, false)).toBe(false); // 80=骑兵钢甲（帝王）
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, techs: ['435'] }, false)).toBe(false); // 435=血统（法兰克不可用）
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, techs: ['999999'] }, false)).toBe(false);
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, techs: ['67', '67'] }, false)).toBe(false);
-    expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, team: ['9999'] }, false)).toBe(false);
-    expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, team: ['0', '0'] }, false)).toBe(false);
   });
 });

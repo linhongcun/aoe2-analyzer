@@ -194,13 +194,12 @@ test('Issue 1456 #/duel?m=mix 同源双形态共存、13 项科技并集、带�
       civ: 'Bengalis',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '1740', qty: '10' },
         { uid: '1761', qty: '10' },
       ],
     },
-    { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '30' }] },
+    { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '30' }] },
   );
   await page.goto(dualUrl);
   await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible();
@@ -222,8 +221,8 @@ test('Issue 1456 #/duel?m=mix 同源双形态共存、13 项科技并集、带�
 
   // 切形态保留不适用科技并呈现「移除此科技」：从 1761 勾选化学(47) 切到 1740
   const chemUrl = mixUrl(
-    { civ: 'Bengalis', age: '4', techs: ['47'], team: [], rows: [{ uid: '1761', qty: '10' }] },
-    { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+    { civ: 'Bengalis', age: '4', techs: ['47'], rows: [{ uid: '1761', qty: '10' }] },
+    { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
   );
   await page.goto(chemUrl);
   const row0Form = page.getByRole('radiogroup', { name: 'A 方第 1 行形态' });
@@ -268,13 +267,12 @@ for (const [width, height] of [
           civ: 'Bengalis',
           age: '4',
           techs: [],
-          team: [],
           rows: [
             { uid: '1740', qty: '10' },
             { uid: '1761', qty: '10' },
           ],
         },
-        { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '30' }] },
+        { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '30' }] },
       );
       await page.goto(dualMix);
       await expect(page.locator('.mix-side.side-a .mix-form-row').first()).toBeVisible();

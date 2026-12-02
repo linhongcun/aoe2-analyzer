@@ -95,20 +95,20 @@ test('issue 1279 顶层 4 模式含混编、不可用单位禁用提示与跨模
 
 test('issue 1279 A/B 互换覆盖四模式、保留 BreakEven stale 契约', async ({ page }) => {
   // 1v1 互换与二次还原
-  await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.c.&m=1');
+  await openDuel(page, 'a=569.Franks.4.f&b=359.Japanese.4.c&m=1');
   await expect(page.locator('#duel-res')).toBeVisible();
   const beforeUrl = page.url();
   const swap = page.getByRole('button', { name: '互换 A、B 双方', exact: true });
   await swap.click();
   const swappedParams = hashParams(page.url());
-  expect(swappedParams.get('a')).toBe('359.Japanese.4.c.');
-  expect(swappedParams.get('b')).toBe('569.Franks.4.f.');
+  expect(swappedParams.get('a')).toBe('359.Japanese.4.c');
+  expect(swappedParams.get('b')).toBe('569.Franks.4.f');
   await expect(page.getByRole('link', { name: '回对局助手', exact: true })).toHaveCount(0);
   await swap.click();
   expect(page.url()).toBe(beforeUrl);
 
   // N vs M 同步对调 na/nb + BreakEven stale 契约
-  await openDuel(page, 'a=38.Franks.4.f.&b=329.Berbers.4.f.&m=n&na=20&nb=10&be=1');
+  await openDuel(page, 'a=38.Franks.4.f&b=329.Berbers.4.f&m=n&na=20&nb=10&be=1');
   await expect(page.locator('[data-t="be-n"]')).toHaveText('12');
   await swap.click();
   const nmSwapped = hashParams(page.url());
@@ -121,12 +121,12 @@ test('issue 1279 A/B 互换覆盖四模式、保留 BreakEven stale 契约', asy
   await expect(page.locator('[data-t="be-n"]')).toBeVisible();
 
   // 等资源模式互换保留预算
-  await openDuel(page, 'a=38.Franks.3.f.&b=329.Berbers.3.f.&m=r&bud=3000');
+  await openDuel(page, 'a=38.Franks.3.f&b=329.Berbers.3.f&m=r&bud=3000');
   await expect(page.locator('#duel-res')).toBeVisible();
   await swap.click();
   expect(hashParams(page.url()).get('bud')).toBe('3000');
-  expect(hashParams(page.url()).get('a')).toBe('329.Berbers.3.f.');
-  expect(hashParams(page.url()).get('b')).toBe('38.Franks.3.f.');
+  expect(hashParams(page.url()).get('a')).toBe('329.Berbers.3.f');
+  expect(hashParams(page.url()).get('b')).toBe('38.Franks.3.f');
 
   // 混编模式多行互换与二次还原
   await openDuel(page, 'a=359.Japanese.4..&b=567.Franks.4..&m=n&na=20&nb=10');
@@ -187,9 +187,9 @@ test('issue 1279 首屏可见结果、降权训练总价、表层时代边界与
   await expect(page.locator('details.duel-champi-fold')).toHaveAttribute('open', '');
 
   // 边界 1：省略时代段链接改时代写回 ageSet: true（不静默弹回帝王）
-  await openDuel(page, 'a=329.Berbers..f.&b=38.Franks.4.f.&m=1');
+  await openDuel(page, 'a=329.Berbers..f&b=38.Franks.4.f&m=1');
   await page.locator('#duel-a-age').selectOption('3');
-  expect(hashParams(page.url()).get('a')).toBe('329.Berbers.3.c.');
+  expect(hashParams(page.url()).get('a')).toBe('329.Berbers.3.c');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '当前时代满', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   // 边界 2：未知科技 ID 切时代判空不崩溃（骑士 38 支持城堡/帝王两时代）
@@ -305,8 +305,8 @@ test('issue 1279 360x500 窄矮屏卡片底缘控件不被吸底条遮挡', asyn
 
 test('issue 1279 火焰骆驼与黑暗时代长矛兵切入混编后可无锁死切回 1v1，降时代超时代科技阻断退出', async ({ page }) => {
   for (const [query, expectedA] of [
-    ['a=1263.Tatars.4.f.&b=359.Japanese.4.f.&m=1', '1263.Tatars.4.'],
-    ['a=93.Franks.1..&b=74.Britons.1..&m=1', '93.Franks.1..'],
+    ['a=1263.Tatars.4.f&b=359.Japanese.4.f&m=1', '1263.Tatars.4.'],
+    ['a=93.Franks.1.&b=74.Britons.1.&m=1', '93.Franks.1.'],
   ] as const) {
     await openDuel(page, query);
     await page.getByRole('radio', { name: '混编', exact: true }).click();
@@ -340,10 +340,12 @@ test('issue 1279 旧对局来源参数自动清洗且不显示对阵入口，单
   // 1. 旧带 me/opp 进入单兵：不显示对阵相关入口、canon 清洗地址栏，单兵↔混编编辑往返均保持干净
   await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1&me=Mongols&opp=Chinese');
   await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
-  await expect.poll(() => {
-    const q = hashParams(page.url());
-    return !q.has('me') && !q.has('opp');
-  }).toBe(true);
+  await expect
+    .poll(() => {
+      const q = hashParams(page.url());
+      return !q.has('me') && !q.has('opp');
+    })
+    .toBe(true);
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   const mixedQuery = hashParams(page.url());

@@ -322,7 +322,6 @@ describe('#1328 弹道学（科技 93）弹丸适用性与蓄力限定', () => {
           civ,
           age: 4,
           sel: new Set<number>(),
-          team: new Set<number>(),
           cmp: '',
           avail,
           techById: CORE.techById,

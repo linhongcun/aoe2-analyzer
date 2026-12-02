@@ -10,7 +10,6 @@ const fixture: MixedDuelInput = {
     civ: 'Gurjaras',
     age: '4',
     techs: ['835', '67'],
-    team: [],
     rows: [
       { uid: '330', qty: '12' },
       { uid: '1743', qty: '8' },
@@ -20,7 +19,6 @@ const fixture: MixedDuelInput = {
     civ: 'Franks',
     age: '3',
     techs: [],
-    team: [],
     rows: [
       { uid: '38', qty: '10' },
       { uid: '281', qty: '6' },
@@ -108,7 +106,6 @@ test('#1194 无效侧定位并保留输入，另一方独立，失效版本暂�
       civ: 'Mapuche',
       age: '4',
       techs: ['1380'],
-      team: [],
       rows: [
         { uid: '2569', qty: '2' },
         { uid: '93', qty: '1' },
@@ -123,7 +120,6 @@ test('#1194 无效侧定位并保留输入，另一方独立，失效版本暂�
       civ: 'Cumans',
       age: '4',
       techs: ['690'],
-      team: [],
       rows: [{ uid: '546', qty: '2' }],
     },
   });
@@ -207,7 +203,7 @@ test('#1334 日本巨型投石机与亚美尼亚牧师战士点「满科技」�
   for (const item of cases) {
     await open(page, {
       ...fixture,
-      a: { civ: item.civ, age: '4', techs: [], team: [], rows: [{ uid: item.uid, qty: item.qty }] },
+      a: { civ: item.civ, age: '4', techs: [], rows: [{ uid: item.uid, qty: item.qty }] },
     });
     const sideA = page.locator('section.mix-side.side-a');
     await sideA.getByRole('button', { name: '满科技', exact: true }).click();
@@ -244,7 +240,6 @@ test('#1468 存量火药混编链接、波希米亚城堡火枪、土耳其免�
         civ: 'Hindustanis',
         age: '4',
         techs: ['67', '81', '211', '435', '39', '68', '82', '212', '75', '80', '219', '377', '507'],
-        team: [],
         rows: [
           { uid: '1746', qty: '6' },
           { uid: '5', qty: '28' },
@@ -257,7 +252,6 @@ test('#1468 存量火药混编链接、波希米亚城堡火枪、土耳其免�
         civ: 'Hindustanis',
         age: '4',
         techs: ['67', '81', '211', '435', '39', '68', '82', '212', '75', '80', '219', '507'],
-        team: [],
         rows: [
           { uid: '441', qty: '25' },
           { uid: '5', qty: '21' },
@@ -304,7 +298,6 @@ test('#1468 存量火药混编链接、波希米亚城堡火枪、土耳其免�
         civ: 'Bohemians',
         age: '3',
         techs: [],
-        team: [],
         rows: [
           { uid: '358', qty: '10' },
           { uid: '5', qty: '10' },
@@ -320,7 +313,6 @@ test('#1468 存量火药混编链接、波希米亚城堡火枪、土耳其免�
         civ: 'Turks',
         age: '4',
         techs: [],
-        team: [],
         rows: [
           { uid: '441', qty: '10' },
           { uid: '5', qty: '10' },
@@ -332,14 +324,14 @@ test('#1468 存量火药混编链接、波希米亚城堡火枪、土耳其免�
     },
     {
       label: '哥特兵营近卫军（759）自动带无政府（16）',
-      sideA: { civ: 'Goths', age: '4', techs: [], team: [], rows: [{ uid: '759', qty: '12' }] },
+      sideA: { civ: 'Goths', age: '4', techs: [], rows: [{ uid: '759', qty: '12' }] },
       preset: '满科技',
       expectedTech: '16',
       expectedUnlockBanner: '训练解锁条件：无政府',
     },
     {
       label: '匈奴马厩答刺罕骑兵（886）自动带掠夺者（483）',
-      sideA: { civ: 'Huns', age: '4', techs: [], team: [], rows: [{ uid: '886', qty: '10' }] },
+      sideA: { civ: 'Huns', age: '4', techs: [], rows: [{ uid: '886', qty: '10' }] },
       preset: '满科技',
       expectedTech: '483',
       expectedUnlockBanner: '训练解锁条件：掠夺者',

@@ -405,20 +405,18 @@ function usageLines(b: CivBonusEnt & { idx: number }): BonusUsageLine[] {
   return out;
 }
 
-/** issue 331：团队加成（src = 'eco'）的分工具计入情况，每行写明本文明自己的 / 队友给的 */
+/** issue 331 / issue 1773：团队加成（src = 'eco'）的 1v1 分工具计入情况 */
 function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
   const out: BonusUsageLine[] = [];
   out.push({
     tool: 'sim',
     name: USAGE_TOOL_ZH.sim,
     on: false,
-    note: simSupport(b.civ)
-      ? '开局模拟不计团队加成，本文明自己的和队友给的都未计入'
-      : '暂不支持该文明，整页按通用文明计算；开局模拟也不计团队加成，本文明自己的和队友给的都未计入',
+    note: simSupport(b.civ) ? '开局模拟暂不计入团队加成' : '暂不支持该文明，整页按通用文明计算；开局模拟暂不计入团队加成',
   });
   const rows = (eco.civEco[b.civ] ?? []).filter((r) => r.source === 'team');
   if (rows.some((r) => touchesGather(r.effects as Parameters<typeof touchesGather>[0])))
-    out.push({ tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '采集模型跳过团队加成，本文明自己的和队友给的都未计入' });
+    out.push({ tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '采集模型暂未计入团队加成' });
   const cc = construction.civs[b.civ];
   if (cc && cc.team.length > 0) {
     // 与 construction.ts 的 apply 同口径：team 命令只有改施工工期（C = 101）或改普通村民 118 工作速率（C = 13）时才被使用
@@ -428,9 +426,7 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
       tool: 'construction',
       name: USAGE_TOOL_ZH.construction,
       on: used,
-      note: used
-        ? '本文明自己的团队加成已计入；不计队友给的团队加成'
-        : '施工工具会套用本文明自己的团队加成，但这条改的是建筑的工作速率，不影响建造者速率和施工工期，未计入；也不计队友给的团队加成',
+      note: used ? '本方常驻团队加成已计入' : '施工工具会套用本方常驻团队加成，但这条改的是建筑的工作速率，不影响建造者速率和施工工期，未计入',
     });
   }
   if (relicMods.some((m) => m.scope === 'team' && m.civ === b.civ))
@@ -438,10 +434,10 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
       tool: 'relic',
       name: USAGE_TOOL_ZH.relic,
       on: true,
-      note: '已计入：本方是该文明或任一队友是该文明时都生效（同一加成不叠加）',
+      note: '已计入：本方选用该文明时自动生效',
       href: '/relic-income',
     });
-  if (/repair/i.test(b.en)) out.push({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，本文明自己的和队友给的都未计入' });
+  if (/repair/i.test(b.en)) out.push({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，未计入' });
   return out;
 }
 

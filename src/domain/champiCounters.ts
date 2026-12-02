@@ -174,7 +174,7 @@ function sideFor(ctx: ChampiContext, sim: SimContext, civ: string, id: number, a
     return { state: 'unverified', reason: '当前模拟属性不可核对，暂不能计算。' };
   return {
     state: 'ok',
-    side: { unit, civ, age, stats, techIds: [...sel].sort((a, b) => a - b), spec: { uid: id, civ, age, techs: 'c', team: [] } },
+    side: { unit, civ, age, stats, techIds: [...sel].sort((a, b) => a - b), spec: { uid: id, civ, age, techs: 'c' } },
   };
 }
 

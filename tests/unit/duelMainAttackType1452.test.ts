@@ -68,7 +68,7 @@ function statTile(html: string, stat: string): string {
 }
 
 function renderDuelSide(uid: number, civ: string, age = 4, techs: 'f' | 'c' | number[] = 'f'): string {
-  const side = resolve(ctx, core.unitById, { uid, civ, age, ageSet: true, techs, team: [] }, uid);
+  const side = resolve(ctx, core.unitById, { uid, civ, age, ageSet: true, techs }, uid);
   expect(isUnavail(side)).toBe(false);
   return renderToStaticMarkup(
     createElement(
@@ -101,7 +101,7 @@ function extractSimAttackRow(html: string): string {
 }
 
 function renderMixedEditor(civ: string, uid: number, age = '4', techs: string[] = []): string {
-  const input = { civ, age, techs, team: [], rows: [{ uid: String(uid), qty: '4' }] };
+  const input = { civ, age, techs, rows: [{ uid: String(uid), qty: '4' }] };
   const view = resolveMixedSide(ctx, core, input, 'a');
   const transfer = mixedTrainingTransfer({ core, trees }, input, 'a', view);
   return renderToStaticMarkup(
@@ -130,7 +130,7 @@ function extractMixedAttackRow(html: string): string {
 
 function renderUnitSimulator(u: Unit, civ: string): string {
   return renderToStaticMarkup(
-    createElement(StaticRouter, { location: `/unit/${u.id}/${civ}/4` }, createElement(Simulator, { u, route: { id: u.id, civ, age: 4, ids: [], team: [] } })),
+    createElement(StaticRouter, { location: `/unit/${u.id}/${civ}/4` }, createElement(Simulator, { u, route: { id: u.id, civ, age: 4, ids: [] } })),
   );
 }
 
@@ -280,7 +280,7 @@ describe('Issue #1452：单位 PK、混编与单位详情统一按 mainAttackTyp
   });
 
   it('验收 3：远程近战单位保持 Fighter.ranged === true，远程先手齐射、拉扯开关、命中率口径与伤害结算零回归', () => {
-    const huskarl = resolve(ctx, core.unitById, { uid: 761, civ: 'Goths', age: 4, ageSet: true, techs: 'f', team: [] }, 761);
+    const huskarl = resolve(ctx, core.unitById, { uid: 761, civ: 'Goths', age: 4, ageSet: true, techs: 'f' }, 761);
     expect(isUnavail(huskarl)).toBe(false);
     if (isUnavail(huskarl)) return;
 
@@ -289,7 +289,7 @@ describe('Issue #1452：单位 PK、混编与单位详情统一按 mainAttackTyp
       [531, 'Franks', 10],
       [1015, 'Malians', 13],
     ] as const) {
-      const sideA = resolve(ctx, core.unitById, { uid, civ, age: 4, ageSet: true, techs: 'f', team: [] }, uid);
+      const sideA = resolve(ctx, core.unitById, { uid, civ, age: 4, ageSet: true, techs: 'f' }, uid);
       expect(isUnavail(sideA)).toBe(false);
       if (isUnavail(sideA)) continue;
 
@@ -323,7 +323,7 @@ describe('Issue #1452：单位 PK、混编与单位详情统一按 mainAttackTyp
     }
 
     // 远程近战且目录准确度 0%（火艨艟 1103）继续走 assume-hit 口径
-    const fireGalley = resolve(ctx, core.unitById, { uid: 1103, civ: 'Britons', age: 2, ageSet: true, techs: [], team: [] }, 1103);
+    const fireGalley = resolve(ctx, core.unitById, { uid: 1103, civ: 'Britons', age: 2, ageSet: true, techs: [] }, 1103);
     expect(isUnavail(fireGalley)).toBe(false);
     if (!isUnavail(fireGalley)) {
       expect(fireGalley.F.ranged).toBe(true);

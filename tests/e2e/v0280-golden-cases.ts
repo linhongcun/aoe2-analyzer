@@ -84,20 +84,13 @@ export const BUILDS: PageCase[] = [
   { id: 'bo:drush-fc-nohouse', url: './#/builds?bo=drush-fc&house=0', sel: '#builds' },
 ];
 
-// ---------- 入口页面：首页、工具菜单（#280 改 sections.ts / Layout.tsx） ----------
-export const PAGES: PageCase[] = [
-  { id: 'page:home', url: './#/', sel: '#home' },
-  { id: 'page:tools-menu', url: './#/', sel: '#tools-menu', prep: 'tools-menu' },
-];
-
-// ---------- #281 要动到的其他页面（越层引用所在的页面：加成、科技、圣物收益、单位、文明、开局列表） ----------
+// ---------- #281 要动到的其他页面（越层引用所在的页面：加成、科技、圣物收益、单位、文明） ----------
 export const LAYER_PAGES: PageCase[] = [
   { id: 'layer:civ-franks', url: './#/civ/Franks', sel: 'main' },
   { id: 'layer:civ-bonus-franks-0', url: './#/civ/Franks/bonus/0', sel: 'main' },
   { id: 'layer:tech-forging', url: './#/tech/67', sel: 'main' },
   { id: 'layer:unit-knight', url: './#/unit/38', sel: 'main' },
   { id: 'layer:relic-income', url: './#/relic-income', sel: 'main' },
-  { id: 'layer:builds-list', url: './#/builds', sel: 'main' },
 ];
 
 // ---------- 搜索：16 个查询（中文、拼音全拼/首字母、英文、大小写、短前缀 ba） ----------

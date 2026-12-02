@@ -303,7 +303,7 @@ describe('海战同型满额多弹丸建模、保底与未建模精准豁免', (
     return fighterFrom(u, simulate(ctx, u, civ, age, sel, new Set()));
   };
   const budgetCount = (id: number, civ: string, age: number, budget: number) => {
-    const res = resolve(ctx, uRecord, { uid: id, civ, age, ageSet: true, techs: age === 4 ? 'f' : 'c', team: [] }, id);
+    const res = resolve(ctx, uRecord, { uid: id, civ, age, ageSet: true, techs: age === 4 ? 'f' : 'c' }, id);
     if ('unavail' in res) throw new Error(`unavailable ${id} ${civ}`);
     return countForBudget(res.training.price.cost, budget)!;
   };

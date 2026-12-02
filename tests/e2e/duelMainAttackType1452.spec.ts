@@ -126,7 +126,6 @@ test('Issue 1452 混编生效属性栏与单位详情目录/模拟器攻击图�
       civ: 'Chinese',
       age: '4',
       techs: ['52'],
-      team: [],
       rows: [
         { uid: '1907', qty: '4' },
         { uid: '559', qty: '6' },
@@ -136,7 +135,6 @@ test('Issue 1452 混编生效属性栏与单位详情目录/模拟器攻击图�
       civ: 'Malians',
       age: '4',
       techs: ['67', '68', '75'],
-      team: [],
       rows: [{ uid: '1015', qty: '10' }],
     },
   }).toString();
@@ -188,14 +186,12 @@ test('Issue 1452 混编生效属性栏与单位详情目录/模拟器攻击图�
       civ: 'Franks',
       age: '4',
       techs: ['67', '68', '75'],
-      team: [],
       rows: [{ uid: '531', qty: '8' }],
     },
     b: {
       civ: 'Britons',
       age: '4',
       techs: ['199', '200', '201'],
-      team: [],
       rows: [{ uid: '492', qty: '8' }],
     },
   }).toString();

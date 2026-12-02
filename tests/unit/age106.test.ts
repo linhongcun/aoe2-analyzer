@@ -13,8 +13,8 @@ it('同一升级线按时代取已解锁的前置版本', () => {
   expect(unitAtAge(byId, 569, 'Franks', 2)).toBeNull();
 });
 it('各时代每一项战斗结果等于链接对应单位、文明和时代的独立满科技 PK', () => {
-  const a = { uid: 567, civ: 'Japanese', team: [] },
-    b = { uid: 569, civ: 'Franks', team: [] };
+  const a = { uid: 567, civ: 'Japanese' },
+    b = { uid: 569, civ: 'Franks' };
   for (const row of ageComparison(ctx, byId, a, b)) {
     if (!row.a || !row.b) {
       expect(row.result).toBeNull();

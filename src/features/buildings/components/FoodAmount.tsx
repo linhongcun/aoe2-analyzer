@@ -77,20 +77,32 @@ function FarmFood() {
   return (
     <DetailSection title="食物总量">
       <div data-t="farm-food">
-        <p data-t="farm-food-intro">按建田时已生效的磨坊科技，查看一块新田用至耗尽可采的食物。模型依据 DE 188329 的游戏数据和文明科技树。客户端取整与末次交粮待核。</p>
+        <p data-t="farm-food-intro">
+          按建田时已生效的磨坊科技，查看一块新田用至耗尽可采的食物。模型依据 DE 188329 的游戏数据和文明科技树。客户端取整与末次交粮待核。
+        </p>
         <div className="community-tool-row" role="radiogroup" aria-label="农田食物样例" onKeyDown={radioKeyboard} data-t="farm-food-samples">
           {SAMPLES.map((item) => (
-            <button key={item.key} type="button" className="community-tool-entry bd-btn" role="radio" aria-checked={sample === item.key} tabIndex={sample === item.key ? 0 : -1} data-sample={item.key} onClick={() => setSample(item.key)}>
+            <button
+              key={item.key}
+              type="button"
+              className="community-tool-entry bd-btn"
+              role="radio"
+              aria-checked={sample === item.key}
+              tabIndex={sample === item.key ? 0 : -1}
+              data-sample={item.key}
+              onClick={() => setSample(item.key)}
+            >
               {item.label}
             </button>
           ))}
         </div>
         <FarmAgeRows rows={rows} marker={`farm-food-${sample}`} />
         <p className="note" data-t="farm-food-team-copy">
-          默认比较：含本方常驻团队加成，无额外盟友。中国自身的团队效果只计一次。另有中国盟友：仍按自己的科技树计算。拥有轮作的文明可计轮作。联机叠加值待核，不参与默认排序。
+          默认比较按 1v1 口径计算，含本方常驻团队加成。中国自身的团队效果只计一次；拥有轮作的文明可计轮作。
         </p>
         <p className="note" data-t="farm-food-source">
-          来源：固定 DAT 玩家资源 <span className="detail-number nw">36</span>/<span className="detail-number nw">69</span>、eco.json、effects.json 与文明科技树。模型值不是客户端实测。
+          来源：固定 DAT 玩家资源 <span className="detail-number nw">36</span>/<span className="detail-number nw">69</span>、eco.json、effects.json
+          与文明科技树。模型值不是客户端实测。
         </p>
         <div className="community-tool-row">
           {linkIds.map((id) => (
@@ -140,8 +152,8 @@ function FishTrapFood() {
         </p>
         <p className="note" data-t="fish-trap-source">
           {malay}科技 <span className="detail-number nw">{MALAY_FISH_TRAP_TECH}</span> 将资源 <span className="detail-number nw">88</span> 设为{' '}
-          <span className="detail-number nw">{data.malayDatSetValue == null ? '待核' : formatFoodAmount(data.malayDatSetValue)}</span>。UGC 资源表仅保留供对读（核对日期{' '}
-          <span className="detail-number nw">{UGC_RESOURCES_CHECKED}</span>）。
+          <span className="detail-number nw">{data.malayDatSetValue == null ? '待核' : formatFoodAmount(data.malayDatSetValue)}</span>。UGC
+          资源表仅保留供对读（核对日期 <span className="detail-number nw">{UGC_RESOURCES_CHECKED}</span>）。
         </p>
         <div className="community-tool-row">
           <a className="community-tool-entry" href={UGC_RESOURCES_HREF} target="_blank" rel="noreferrer">

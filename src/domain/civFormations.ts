@@ -86,21 +86,24 @@ function actionHint(route: CivFormationRoute, combatCount: number): string {
 }
 
 /** Project one route into deterministic runtime duel/production links. Heavy calculators stay behind dynamic imports. */
-export async function projectFormationRoutes(
-  civ: string,
-  routes: readonly CivFormationRoute[],
-  catalog: FormationCatalog,
-): Promise<FormationRouteView[]> {
-  const [{ fmtSide }, { makeSimContext, simTechs, presetUpTo, baseStats }, { fighterFrom }, { mixedFighterError, MIXED_RULE }, mixedParams, production, unlocks] =
-    await Promise.all([
-      import('./duelState'),
-      import('./simulator'),
-      import('./duelFighter'),
-      import('./mixedFight'),
-      import('./mixedDuelParams'),
-      import('./production'),
-      import('./trainingUnlocks'),
-    ]);
+export async function projectFormationRoutes(civ: string, routes: readonly CivFormationRoute[], catalog: FormationCatalog): Promise<FormationRouteView[]> {
+  const [
+    { fmtSide },
+    { makeSimContext, simTechs, presetUpTo, baseStats },
+    { fighterFrom },
+    { mixedFighterError, MIXED_RULE },
+    mixedParams,
+    production,
+    unlocks,
+  ] = await Promise.all([
+    import('./duelState'),
+    import('./simulator'),
+    import('./duelFighter'),
+    import('./mixedFight'),
+    import('./mixedDuelParams'),
+    import('./production'),
+    import('./trainingUnlocks'),
+  ]);
   const simCtx = makeSimContext(catalog.core.techs, catalog.trees);
   const combatTechs = (sideCiv: string, age: number, ids: readonly number[]): string[] => {
     const selected = new Set<number>();
@@ -121,9 +124,9 @@ export async function projectFormationRoutes(
     if (ids.length === 1) {
       const uid = ids[0]!;
       const other = benchmarkSingle(civ, uid, route.age);
-      if (fighterError(uid)) return `/duel?a=${uid}.${civ}.${route.age}.c.&m=1`;
-      const a = fmtSide({ uid, civ, age: route.age, ageSet: true, techs: preset, team: [] });
-      const b = fmtSide({ uid: other.uid, civ: other.civ, age: route.age, ageSet: true, techs: preset, team: [] });
+      if (fighterError(uid)) return `/duel?a=${fmtSide({ uid, civ, age: route.age, ageSet: true, techs: 'c' })}&m=1`;
+      const a = fmtSide({ uid, civ, age: route.age, ageSet: true, techs: preset });
+      const b = fmtSide({ uid: other.uid, civ: other.civ, age: route.age, ageSet: true, techs: preset });
       return `/duel?${new URLSearchParams({ a, b, m: 'r' }).toString()}`;
     }
     const valid = ids.filter((uid) => !fighterError(uid));
@@ -133,12 +136,11 @@ export async function projectFormationRoutes(
     const input = {
       rule: MIXED_RULE,
       data: mixedParams.mixedDataVersion(DATA_SOURCES),
-      a: { civ, age: String(route.age), techs: combatTechs(civ, route.age, valid), team: [], rows: valid.map((uid) => ({ uid: String(uid), qty: '10' })) },
+      a: { civ, age: String(route.age), techs: combatTechs(civ, route.age, valid), rows: valid.map((uid) => ({ uid: String(uid), qty: '10' })) },
       b: {
         civ: other.civ,
         age: String(route.age),
         techs: combatTechs(other.civ, route.age, other.rows),
-        team: [],
         rows: other.rows.map((uid) => ({ uid: String(uid), qty: '10' })),
       },
     };

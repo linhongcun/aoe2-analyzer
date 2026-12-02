@@ -28,7 +28,7 @@ const production = (fields: Partial<ProductionConfig> = {}): ProductionConfig =>
   ...fields,
 });
 const transferredSide = (uid: number, civ: string, techs: number[] | 'f' | 'c', count = 1, age = 4, side: 'a' | 'b' = 'a') => {
-  const resolved = resolve(makeSimContext(ctx.core.techs, ctx.trees), ctx.core.unitById, { uid, civ, age, ageSet: true, techs, team: [] }, 569);
+  const resolved = resolve(makeSimContext(ctx.core.techs, ctx.trees), ctx.core.unitById, { uid, civ, age, ageSet: true, techs }, 569);
   return {
     resolved,
     transfer: duelToTrainTotal(ctx, {

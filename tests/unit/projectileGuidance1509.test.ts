@@ -310,7 +310,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
 
     // 2) 单兵 URL 规范化、切换裁剪与 upgradePlan 严格拒收
     const sideData = { byId, techById, trees };
-    const fallback = { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' as const, team: [] };
+    const fallback = { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' as const };
     for (const [uid, civ] of [
       [5, 'Turks'],
       [36, 'Italians'],
@@ -318,7 +318,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
       [492, 'Portuguese'],
       [1004, 'Portuguese'],
     ] as const) {
-      const rawSpec = { uid, civ, age: 4, ageSet: true, techs: [573] as number[], team: [] };
+      const rawSpec = { uid, civ, age: 4, ageSet: true, techs: [573] as number[] };
       const canon = canonicalizeDuelSide(CORE, rawSpec, fallback);
       expect(canon.techs, `canon ${uid}.${civ}`).toEqual([]);
       expect(upgradePlan(ctx, byId, canon).ok, `upgradePlan after canon ${uid}.${civ}`).toBe(true);
@@ -338,7 +338,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
     }
 
     // 切文明与切单位裁剪且切回不复活
-    const portHc = { uid: 5, civ: 'Portuguese', age: 4, ageSet: true, techs: [211, 573] as number[], team: [] };
+    const portHc = { uid: 5, civ: 'Portuguese', age: 4, ageSet: true, techs: [211, 573] as number[] };
     const turkHc = switchSideCiv(sideData, portHc, byId[5]!, 'Turks');
     expect(turkHc.techs).toEqual([211]);
     expect(switchSideCiv(sideData, turkHc, byId[5]!, 'Portuguese').techs).toEqual([211]);
@@ -355,7 +355,6 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
       civ: 'Portuguese',
       age: '4',
       techs: ['573'],
-      team: [] as string[],
       rows: [
         { uid: '5', qty: '10' },
         { uid: '283', qty: '10' },
@@ -386,7 +385,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
 
     // 纯非火药 [283] / [492] / [1004] 显式 573 拒收
     for (const badUid of ['283', '492', '1004']) {
-      const badMix = resolveMixedSide(ctx, CORE, { civ: 'Portuguese', age: '4', techs: ['573'], team: [], rows: [{ uid: badUid, qty: '10' }] }, 'a');
+      const badMix = resolveMixedSide(ctx, CORE, { civ: 'Portuguese', age: '4', techs: ['573'], rows: [{ uid: badUid, qty: '10' }] }, 'a');
       expect(
         badMix.techs.some((o) => o.t.id === 573),
         `mixed neg ${badUid}`,
@@ -394,7 +393,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
       expect(badMix.errors).toContainEqual({ field: 'mix-a-techs', message: 'A 方科技无效或对本方全部单位不适用：573' });
     }
 
-    // 4) 单位满科技对照（多文明 5/36/420/691 出标签且 573 已纳入 f 预设保持 .f. 跳转；单文明 1001/1003 领域层保留标签）
+    // 4) 单位满科技对照（多文明 5/36/420/691 出标签且 573 已纳入 f 预设保持 .f 跳转；单文明 1001/1003 领域层保留标签）
     for (const [uid, oppCiv] of [
       [5, 'Italians'],
       [36, 'Turks'],
@@ -409,7 +408,7 @@ describe('Issue 1509 葡萄牙火绳枪（573）投射物追踪与弹速全链�
       expect(portRow.activeUnmodeledTechIds).toContain(573);
       const href = buildCivRankDuelHref(uid, portRow, oppRow, 4, rank.combatKind);
       const aParam = new URLSearchParams(href.split('?')[1]).get('a')!;
-      expect(aParam).toBe(`${uid}.Portuguese.4.f.`);
+      expect(aParam).toBe(`${uid}.Portuguese.4.f`);
     }
     for (const uid of [1001, 1003]) {
       const rank = buildUnitCivRank(ctx, byId[uid]!, 4);

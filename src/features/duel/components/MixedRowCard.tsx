@@ -236,7 +236,7 @@ export function MixedRowCard({
             </p>
             <p className="note">
               本行团队数值效果：
-              <NumWrappedText text={formatMixedRowTeamEffects(r.civ, r.u, input.team)} />
+              <NumWrappedText text={formatMixedRowTeamEffects(r.civ, r.u)} />
             </p>
             <p className="note">
               常驻文明加成：

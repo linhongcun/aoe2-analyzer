@@ -20,9 +20,6 @@ const encoded = (extra: Record<string, string> = {}) =>
     count: '1',
     minutes: '10',
     target: '0',
-    a1: '',
-    a2: '',
-    a3: '',
     gtr: '0',
     atheism: 'none',
     ...extra,
@@ -31,7 +28,7 @@ const url = (extra: Record<string, string> = {}) => './#/relic-income?' + encode
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark']) {
-    test(`#238 ${theme} @${width} 原始数据估算、团队去重、研究分享与零语义`, async ({ page, context }, info) => {
+    test(`#238 ${theme} @${width} 1v1 原始数据估算、本方加成、研究分享与零语义`, async ({ page, context }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       page.on('console', (m) => {
@@ -43,6 +40,8 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/relic-income');
       await expect(page.getByTestId('relic-income-page')).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.getByRole('combobox', { name: /队友/ })).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: '无神论状态', exact: true }).locator('option')).toHaveCount(4);
       await expect(page.getByTestId('relic-rate-Gold')).toHaveText('30 金／游戏分钟');
       await expect(page.getByTestId('relic-total-Gold')).toHaveText('300 金');
       await expect(page.getByTestId('relic-warnings')).toContainText('方案假设');
@@ -51,15 +50,15 @@ for (const width of [360, 375, 390, 1280])
       await page.keyboard.press('Tab');
       await expect(page.getByRole('textbox', { name: '持续游戏分钟', exact: true })).toBeFocused();
       await page.getByRole('textbox', { name: '目标黄金／游戏分钟', exact: true }).fill('100');
-      await page.getByRole('combobox', { name: '队友1文明', exact: true }).selectOption('Aztecs');
-      await page.getByRole('combobox', { name: '队友2文明', exact: true }).selectOption('Aztecs');
-      await page.getByRole('combobox', { name: '队友3文明', exact: true }).selectOption('Burgundians');
+      await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Aztecs');
       await expect(page.getByTestId('relic-rate-Gold')).toHaveText('79.8 金／游戏分钟');
-      await expect(page.getByTestId('relic-rate-Food')).toHaveText('40 食物／游戏分钟');
+      await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
       await page.getByText('来源贡献与计算顺序', { exact: true }).click();
       await expect(page.getByTestId('relic-source-aztecs-Gold')).toHaveCount(1);
-      await expect(page.getByTestId('relic-source-aztecs-Gold')).toContainText('队友1');
-      await expect(page.getByTestId('relic-source-aztecs-Gold')).toContainText('队友2');
+      await expect(page.getByTestId('relic-source-aztecs-Gold')).toContainText('本方（阿兹特克）');
+      await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Burgundians');
+      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('60 金／游戏分钟');
+      await expect(page.getByTestId('relic-rate-Food')).toHaveText('40 食物／游戏分钟');
       await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Hindustanis');
       await page
         .getByRole('checkbox', {
@@ -67,15 +66,16 @@ for (const width of [360, 375, 390, 1280])
           exact: true,
         })
         .check();
-      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('87.78 金／游戏分钟');
+      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('66 金／游戏分钟');
+      await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
       await page.getByRole('combobox', { name: '无神论状态', exact: true }).selectOption('one');
-      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('43.89 金／游戏分钟');
-      await expect(page.getByTestId('relic-rate-Food')).toHaveText('20 食物／游戏分钟');
-      await expect(page.getByTestId('relic-gap')).toHaveText('56.11 金');
+      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('33 金／游戏分钟');
+      await expect(page.getByTestId('relic-gap')).toHaveText('67 金');
       await page.getByRole('button', { name: '复制方案链接', exact: true }).click();
       await expect(page.getByRole('status')).toContainText('方案链接已复制');
       const shared = await page.evaluate(() => navigator.clipboard.readText());
       expect(shared).toContain('#/relic-income?');
+      expect(shared).not.toMatch(/[&?]a[123]=/);
       await page.goto(shared);
       await page.reload();
       await expect(page.getByRole('combobox', { name: '圣物文明', exact: true })).toHaveValue('Hindustanis');
@@ -85,9 +85,8 @@ for (const width of [360, 375, 390, 1280])
           exact: true,
         }),
       ).toBeChecked();
-      await expect(page.getByRole('combobox', { name: '队友2文明', exact: true })).toHaveValue('Aztecs');
       await expect(page.getByRole('combobox', { name: '无神论状态', exact: true })).toHaveValue('one');
-      await expect(page.getByTestId('relic-total-Gold')).toHaveText('438.9 金');
+      await expect(page.getByTestId('relic-total-Gold')).toHaveText('330 金');
       const sizes = await page
         .getByTestId('relic-income-page')
         .locator('button, input, select, textarea, summary')
@@ -133,9 +132,8 @@ for (const width of [360, 375, 390, 1280])
         fullPage: true,
       });
       await page.getByRole('textbox', { name: '持续游戏分钟', exact: true }).fill('0');
-      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('43.89 金／游戏分钟');
+      await expect(page.getByTestId('relic-rate-Gold')).toHaveText('33 金／游戏分钟');
       await expect(page.getByTestId('relic-total-Gold')).toHaveText('0 金');
-      await expect(page.getByTestId('relic-total-Food')).toHaveText('0 食物');
       await page.getByRole('textbox', { name: '已生效圣物数量', exact: true }).fill('0');
       await expect(page.getByTestId('relic-rate-Gold')).toHaveText('0 金／游戏分钟');
       await expect(page.getByTestId('relic-gap')).toHaveText('100 金');
@@ -146,28 +144,25 @@ for (const width of [360, 375, 390, 1280])
     });
   }
 
-test('#238 本方团队不重复、盟友大干道不传递、阵容变动实时刷新', async ({ page }) => {
-  await page.goto(url({ civ: 'Aztecs', a1: 'Aztecs', a2: 'Aztecs', a3: 'Burgundians' }));
+test('#238 历史链接 a1/a2/a3 静默忽略并单次 replace 清理，本方切换实时刷新', async ({ page }) => {
+  await page.goto('./#/relic-income?v=1&civ=Aztecs&count=2&minutes=10&target=50&gtr=0&atheism=one&a1=Aztecs&a2=Burgundians&a3=Franks');
   await expect(page.getByTestId('relic-rate-Gold')).toHaveText('39.9 金／游戏分钟');
-  await expect(page.getByTestId('relic-rate-Food')).toHaveText('20 食物／游戏分钟');
+  await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/relic-income?v=1&civ=Aztecs&count=2&minutes=10&target=50&gtr=0&atheism=one');
   await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Burgundians');
-  await expect(page.getByTestId('relic-rate-Food')).toHaveText('20 食物／游戏分钟');
-  await page.getByRole('combobox', { name: '队友1文明', exact: true }).selectOption('Hindustanis');
-  await page.getByRole('combobox', { name: '队友2文明', exact: true }).selectOption('');
   await expect(page.getByTestId('relic-rate-Gold')).toHaveText('30 金／游戏分钟');
+  await expect(page.getByTestId('relic-rate-Food')).toHaveText('20 食物／游戏分钟');
   await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Franks');
-  await page.getByRole('combobox', { name: '队友3文明', exact: true }).selectOption('');
-  // issue 273：收入为 0 的资源不再显示卡片
   await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
 });
 
-for (const atheism of ['multiple', 'unknown', 'changing'])
+for (const atheism of ['multiple', 'unknown', 'changing'] as const)
   test(`#238 ${atheism}暂停受影响结果且完整恢复暂停方案`, async ({ page }) => {
     await page.goto(
       url({
+        civ: 'Aztecs',
         atheism,
-        a1: 'Aztecs',
-        a2: 'Burgundians',
         count: '2',
         target: '100',
       }),
@@ -177,12 +172,22 @@ for (const atheism of ['multiple', 'unknown', 'changing'])
     await expect(page.getByTestId('relic-rate-Gold')).toHaveText('未核实，暂停');
     await expect(page.getByTestId('relic-total-Food')).toHaveText('未核实，暂停');
     await expect(page.getByTestId('relic-gap')).toHaveText('暂停计算');
-    // issue 273：木材收入为 0，不再显示卡片
     await expect(page.getByTestId('relic-rate-Wood')).toHaveCount(0);
+    const select = page.getByRole('combobox', { name: '无神论状态', exact: true });
+    if (atheism === 'multiple') {
+      await expect(page.getByTestId('relic-warnings')).toContainText('历史链接含多个无神论来源');
+      await expect(select.locator('option')).toHaveCount(5);
+      await expect(select.locator('option[value="multiple"]')).toHaveText('历史旧链：多个无神论来源（未核实，已暂停）');
+    } else {
+      await expect(page.getByTestId('relic-warnings')).toContainText('无神论状态未知或期间变化');
+      await expect(select.locator('option')).toHaveCount(4);
+    }
     await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeEnabled();
     await page.reload();
-    await expect(page.getByRole('combobox', { name: '无神论状态', exact: true })).toHaveValue(atheism);
-    await page.getByRole('combobox', { name: '无神论状态', exact: true }).selectOption('none');
+    await expect(select).toHaveValue(atheism);
+    await select.selectOption('none');
+    await expect(select.locator('option')).toHaveCount(4);
+    await expect(select.locator('option[value="multiple"]')).toHaveCount(0);
     await expect(page.getByTestId('relic-result')).toHaveAttribute('data-status', 'valid');
     await expect(page.getByTestId('relic-rate-Gold')).toHaveText('79.8 金／游戏分钟');
   });
@@ -269,11 +274,9 @@ test('#238 剪贴板失败展示完整链接并清除外层无关查询', async 
   await page.goto(
     './?unrelated=1#/relic-income?' +
       encoded({
+        civ: 'Aztecs',
         count: '7',
         atheism: 'unknown',
-        a1: 'Aztecs',
-        a2: 'Burgundians',
-        a3: 'Armenians',
       }),
   );
   await page.getByRole('button', { name: '复制方案链接', exact: true }).click();
@@ -287,11 +290,9 @@ test('#238 剪贴板失败展示完整链接并清除外层无关查询', async 
   expect(full.hash).toBe(
     '#/relic-income?' +
       encoded({
+        civ: 'Aztecs',
         count: '7',
         atheism: 'unknown',
-        a1: 'Aztecs',
-        a2: 'Burgundians',
-        a3: 'Armenians',
       }),
   );
   await manual.focus();
@@ -300,7 +301,7 @@ test('#238 剪贴板失败展示完整链接并清除外层无关查询', async 
   ).toBe(true);
   await page.goto(full.href);
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '队友3文明', exact: true })).toHaveValue('Armenians');
+  await expect(page.getByRole('combobox', { name: '圣物文明', exact: true })).toHaveValue('Aztecs');
   await expect(page.getByTestId('relic-result')).toHaveAttribute('data-status', 'paused');
 });
 

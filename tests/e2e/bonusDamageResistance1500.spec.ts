@@ -161,13 +161,12 @@ test('Issue 1500 混编共存、科技模拟器、各文明满科技对照与文
       civ: 'Bengalis',
       age: '4',
       techs: ['435', '211', '212', '219', '81', '82', '80', '67', '68', '75'],
-      team: [],
       rows: [
         { uid: '1134', qty: '17' },
         { uid: '875', qty: '10' },
       ],
     },
-    b: { civ: 'Japanese', age: '4', techs: ['67', '68', '75', '74', '76', '77'], team: [], rows: [{ uid: '359', qty: '50' }] },
+    b: { civ: 'Japanese', age: '4', techs: ['67', '68', '75', '74', '76', '77'], rows: [{ uid: '359', qty: '50' }] },
   }).toString();
   await openHash(page, `/duel?${benMix}`, 1280, 'light');
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
@@ -184,8 +183,8 @@ test('Issue 1500 混编共存、科技模拟器、各文明满科技对照与文
   const coexistMix = encodeMixedDuel({
     rule: MIXED_RULE,
     data: CURRENT_DATA,
-    a: { civ: 'Dravidians', age: '4', techs: ['832'], team: [], rows: [{ uid: '359', qty: '20' }] },
-    b: { civ: 'Sicilians', age: '4', techs: [], team: [], rows: [{ uid: '283', qty: '10' }] },
+    a: { civ: 'Dravidians', age: '4', techs: ['832'], rows: [{ uid: '359', qty: '20' }] },
+    b: { civ: 'Sicilians', age: '4', techs: [], rows: [{ uid: '283', qty: '10' }] },
   }).toString();
   await openHash(page, `/duel?${coexistMix}`, 360, 'dark');
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();

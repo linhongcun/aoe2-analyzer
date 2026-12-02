@@ -25,11 +25,11 @@ function paramsOf(search: string): URLSearchParams {
 }
 
 /** 工作区是否展开。tab=ov / tab=rel 优先于已编码的时代和科技。 */
-export function unitWorkspaceOpen(route: Pick<SimRoute, 'age' | 'ids' | 'team'>, search: string): boolean {
+export function unitWorkspaceOpen(route: Pick<SimRoute, 'age' | 'ids'>, search: string): boolean {
   const tab = paramsOf(search).get('tab');
   if (tab === 'ov' || tab === 'rel') return false;
   if (tab === 'sim') return true;
-  return route.age !== undefined || route.ids.length > 0 || route.team.length > 0;
+  return route.age !== undefined || route.ids.length > 0;
 }
 
 export function withUnitTab(search: string, tab: string): string {

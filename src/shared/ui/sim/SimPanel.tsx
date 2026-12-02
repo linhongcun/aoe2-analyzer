@@ -22,7 +22,7 @@ import { DATA_SOURCES } from '../../utils/dataInfo';
 import { SimEffectiveCost } from './SimEffectiveCost';
 import { StatRows, type StatRow } from './SimPanelStats';
 import { SimResearchSummaryCard, SimRowPrice } from './SimResearchSummary';
-import { SimTeamBonusCard, splitSimTeamBonuses, type SimTeamBonusItem } from './SimTeamBonusCard';
+import { SimTeamBonusCard, ownSimTeamBonuses, type SimTeamBonusItem } from './SimTeamBonusCard';
 
 export type { SimTeamBonusItem, StatRow };
 export interface SimPanelProps {
@@ -31,7 +31,6 @@ export interface SimPanelProps {
   civ: string;
   age: number;
   sel: ReadonlySet<number>;
-  team: ReadonlySet<number>;
   cmp: string;
   avail: SimTech[];
   techById: Record<number, Tech>;
@@ -42,7 +41,7 @@ export interface SimPanelProps {
   civNotes: string[];
   armorClasses?: [string, number][];
   teamBonuses: SimTeamBonusItem[];
-  go: (civ: string, age: number, sel: Iterable<number>, team: Iterable<number>) => void;
+  go: (civ: string, age: number, sel: Iterable<number>) => void;
   setCmp: (c: string) => void;
   /** 嵌入模式（单位 PK 等）：不显示标题、文明与对比选择器；id 加前缀以免重复 */
   embedded?: string;
@@ -213,16 +212,9 @@ export default function SimPanel(p: SimPanelProps) {
         p.avail.map((a) => a.t),
         p.techById,
       ),
-      p.team,
     );
   };
-  const { own: ownTeamBonuses } = splitSimTeamBonuses(p.civ, p.teamBonuses);
-  const extraTeamFor = (civ: string, ids: Iterable<number>) => [...ids].filter((idx) => p.teamBonuses[idx]?.civ !== civ);
-  const teamToggle = (i: number) => {
-    const n = new Set(extraTeamFor(p.civ, p.team));
-    n.has(i) ? n.delete(i) : n.add(i);
-    p.go(p.civ, p.age, p.sel, n);
-  };
+  const ownTeamBonuses = ownSimTeamBonuses(p.civ, p.teamBonuses);
   return (
     <div id={p.embedded ? p.embedded + '-sim' : 'sim'} className={p.embedded ? 'posbox simemb' : 'posbox'}>
       {!p.embedded && (
@@ -234,7 +226,7 @@ export default function SimPanel(p: SimPanelProps) {
       <div className="bar">
         {!p.embedded && (
           <>
-            文明 <CivPicker id="simciv" label="文明" value={p.civ} onChange={(en) => p.go(en, p.age, p.sel, extraTeamFor(en, p.team))} allowed={p.civs} />{' '}
+            文明 <CivPicker id="simciv" label="文明" value={p.civ} onChange={(en) => p.go(en, p.age, p.sel)} allowed={p.civs} />{' '}
           </>
         )}
         {!p.hideAge && (
@@ -249,7 +241,6 @@ export default function SimPanel(p: SimPanelProps) {
                   p.civ,
                   a,
                   [...p.sel].filter((i) => militaryTechAge(p.civ, i, p.techById[i]!.age) <= a),
-                  p.team,
                 );
               }}
             >
@@ -263,8 +254,8 @@ export default function SimPanel(p: SimPanelProps) {
             </select>
           </>
         )}
-        <button onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'), p.team)}>满科技</button>
-        <button onClick={() => p.go(p.civ, p.age, [], p.team)}>清空</button>
+        <button onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'))}>满科技</button>
+        <button onClick={() => p.go(p.civ, p.age, [])}>清空</button>
         {[2, 3, 4]
           .filter((a) => a >= p.minAge)
           .map((a) => (
@@ -272,7 +263,7 @@ export default function SimPanel(p: SimPanelProps) {
               key={a}
               onClick={() => {
                 const ag = Math.max(p.minAge, a);
-                p.go(p.civ, ag, withExtra(presetUpTo(p.avail, ag, p.civ), ag), p.team);
+                p.go(p.civ, ag, withExtra(presetUpTo(p.avail, ag, p.civ), ag));
               }}
             >
               {AGE_ZH[a]!.slice(0, 2)}预设
@@ -302,7 +293,7 @@ export default function SimPanel(p: SimPanelProps) {
       {ownTeamBonuses.length > 0 && (
         <p className="note" data-t="sim-own-team-note">
           已自动计入本方常驻团队加成：
-          <NumWrappedText text={ownTeamBonuses.map((item) => item.label).join('；')} />
+          <NumWrappedText text={ownTeamBonuses.map(({ item }) => item.label).join('；')} />
         </p>
       )}
       {p.cmpRelicNote && (
@@ -369,7 +360,7 @@ export default function SimPanel(p: SimPanelProps) {
             </div>
           ))}
           {!p.avail.length && <p className="note">该文明没有可影响此对象的已编码科技</p>}
-          <SimTeamBonusCard civ={p.civ} team={p.team} teamBonuses={p.teamBonuses} headingLevel={p.headingLevel} onToggle={teamToggle} />
+          <SimTeamBonusCard civ={p.civ} teamBonuses={p.teamBonuses} headingLevel={p.headingLevel} />
         </div>
         <div>
           {p.costSlot ?? (p.effectiveCost && <SimEffectiveCost view={p.effectiveCost} headingLevel={p.headingLevel} />)}

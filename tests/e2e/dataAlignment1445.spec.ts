@@ -182,8 +182,8 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
   await expect(page.locator('[data-bonus-id="Gurjaras-2"] .civ-bonus-warning')).toBeVisible();
 
   // 萨拉森 +3 全消费点：模拟器、对比、文明速览、团队加成、团队搭配、单兵 PK、混编 PK 及带入训练总价
-  await page.goto('./#/unit/4/Britons/4/?tab=sim');
-  const simSaracen = page.locator('.simt').filter({ hasText: '萨拉森' });
+  await page.goto('./#/unit/4/Saracens/4/?tab=sim');
+  const simSaracen = page.locator('[data-t="sim-team-own"]').filter({ hasText: '萨拉森' });
   await expect(simSaracen).toContainText('+3');
   await expectSingleLine(simSaracen.locator('.num.nw', { hasText: /^\+3$/ }));
 
@@ -212,57 +212,44 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
   await expect(teamCard).toContainText('+3');
   await expectSingleLine(teamCard.locator('.num.nw', { hasText: /^\+3$/ }));
 
-  // 单兵 PK（#/duel）步弓手配置中实见萨拉森 +3 团队开关
-  await page.goto('./#/duel?a=4.Britons.4.f.&b=38.Franks.4.f.&m=1');
+  // 单兵 PK（#/duel）萨拉森步弓手配置中实见本方常驻萨拉森 +3 团队加成卡
+  await page.goto('./#/duel?a=4.Saracens.4.f&b=38.Franks.4.f&m=1');
   await page.locator('#duel-a details > summary').click();
-  const singleDuelSaracen = page.locator('#duel-a .simt').filter({ hasText: '萨拉森' });
+  const singleDuelSaracen = page.locator('#duel-a [data-t="sim-team-own"]');
   await expect(singleDuelSaracen).toBeVisible();
   await expect(singleDuelSaracen).toContainText('步弓手和掷矛手对建筑的攻击力 +3');
   const singleDuelPlus3 = singleDuelSaracen.locator('.num.nw', { hasText: /^\+3$/ });
   await expect(singleDuelPlus3).toHaveCount(1);
   await expectSingleLine(singleDuelPlus3);
 
-  // 窄屏 360px 验收：加成详情中英 +3与混编带萨拉森团队效果与训练总价提示
+  // 窄屏 360px 验收：加成详情中英 +3 与混编本方萨拉森团队效果快照防折行
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('./#/civ/Saracens/bonus/team');
   await expectSingleLine(page.locator('#bonus h1 > .num.nw', { hasText: /^\+3$/ }));
   await expectSingleLine(page.locator('#bonus h1 small .num.nw', { hasText: /^\+3$/ }));
   await expectCleanPage(page);
 
-
   await page.goto(
     './#/duel?' +
       encodeMixedDuel({
         rule: 'frontline-v2',
         data: mixedDataVersion(DATA_SOURCE),
-        a: { civ: 'Britons', age: '4', techs: [], team: [], rows: [{ uid: '4', qty: '10' }] },
-        b: { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '38', qty: '5' }] },
+        a: { civ: 'Saracens', age: '4', techs: [], rows: [{ uid: '4', qty: '10' }] },
+        b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '38', qty: '5' }] },
       }),
   );
   await page.locator('details.mix-techs').first().locator('summary').click();
-  const mixTeam = page.locator('#mix-a-team label.mix-check').filter({ hasText: '萨拉森' });
+  const mixTeam = page.locator('#mix-a-team [data-t="mix-a-team-own"]');
   await expect(mixTeam).toBeVisible();
   await expect(mixTeam).toContainText('+3');
   await expectSingleLine(mixTeam.locator('.num.nw'));
-  await mixTeam.locator('input[type="checkbox"]').check();
 
-  // 先跑混编结果，确认输入摘要中 +3 防折行
-  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  // 核对混编输入摘要中本方常驻 +3 防折行与整页无溢出
   const snapshot = page.locator('details.mix-input-snapshot');
   await expect(snapshot).toBeVisible();
   await snapshot.locator('summary').click();
   await expect(snapshot).toContainText('+3');
   await expectSingleLine(snapshot.locator('.num.nw'));
-
-  // 返回配置并带入训练总价，核对 ProductionTransferBanner 未带入提示中的 +3 包裹
-  await page.getByRole('button', { name: '修改配置', exact: true }).click();
-  const transferLink = page.getByRole('link', { name: '计算 A 方训练费用', exact: true });
-  await expect(transferLink).toBeVisible();
-  await transferLink.press('Enter');
-  const banner = page.getByTestId('production-transfer');
-  await expect(banner).toBeVisible();
-  await expect(banner).toContainText('+3');
-  await expectSingleLine(banner.locator('.num.nw'));
   await expectCleanPage(page);
 
   expect(errors).toEqual([]);

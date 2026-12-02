@@ -25,7 +25,7 @@ beforeAll(async () => {
 });
 
 function getResolved(uid: number, civ: string, techs: 'f' | number[] = 'f'): Resolved {
-  const r = resolve(ctx, core.unitById, { uid, civ, age: 4, ageSet: true, techs, team: [] }, uid);
+  const r = resolve(ctx, core.unitById, { uid, civ, age: 4, ageSet: true, techs }, uid);
   if (isUnavail(r)) throw new Error(`Unit ${uid} unavailable for ${civ}`);
   return r;
 }
@@ -369,7 +369,7 @@ describe('issue 1295 ranged kiting engine (TRD v4)', () => {
     let checked = 0;
     for (const u of core.units) {
       if (u.rng <= 1 || !u.civs.length) continue;
-      const r = resolve(ctx, core.unitById, { uid: u.id, civ: u.civs[0]!, age: 4, ageSet: true, techs: 'f', team: [] }, u.id);
+      const r = resolve(ctx, core.unitById, { uid: u.id, civ: u.civs[0]!, age: 4, ageSet: true, techs: 'f' }, u.id);
       if (isUnavail(r) || contactFighterError(r.F)) continue;
       checked++;
       for (const opp of opps) {
@@ -418,8 +418,8 @@ describe('issue 1295 ranged kiting engine (TRD v4)', () => {
     const mixIn: MixedDuelInput = {
       rule: MIXED_RULE,
       data: 'DE-188329',
-      a: { civ: 'Magyars', age: '4', techs: [], team: [], rows: [{ uid: '474', qty: '15' }], kite: true },
-      b: { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '50' }], kite: false },
+      a: { civ: 'Magyars', age: '4', techs: [], rows: [{ uid: '474', qty: '15' }], kite: true },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '359', qty: '50' }], kite: false },
     };
     const encoded = encodeMixedDuel(mixIn);
     expect(encoded.get('ma')).toContain('"kite":true');

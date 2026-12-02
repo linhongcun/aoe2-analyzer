@@ -497,14 +497,14 @@ export function filterUnitCivRankRows(
 
 /** 构造单文明模拟器链接：省略冗余 ?civ= 与旧 relics，输出纯净 ?tab=sim。 */
 export function buildCivRankSimHref(unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'simTechIds'>, age: number): string {
-  return `${unitPath(unitId, row.civ, age, row.simTechIds, [])}?tab=sim`;
+  return `${unitPath(unitId, row.civ, age, row.simTechIds)}?tab=sim`;
 }
 
 function buildDuelSideSpec(unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'selTechIds' | 'activeUnmodeledTechIds'>, age: number): SideSpec {
   const selSet = new Set(row.selTechIds);
   const needsExplicit = row.activeUnmodeledTechIds.some((id) => !selSet.has(id));
   const techs = needsExplicit ? [...new Set([...row.selTechIds, ...row.activeUnmodeledTechIds])].sort((a, b) => a - b) : age < 4 ? 'c' : 'f';
-  return { uid: unitId, civ: row.civ, age, ageSet: true, techs, team: [] };
+  return { uid: unitId, civ: row.civ, age, ageSet: true, techs };
 }
 
 /** 构造同兵种跨文明单位 PK 链接：常规战斗用等资源 3000，自爆单位走 1v1（m=1）规避群战红框并保留未建模提示。 */

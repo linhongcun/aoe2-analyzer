@@ -54,19 +54,19 @@ test('#772 duel 坏深链给出 role=status 提示并把实际使用的单位/�
       const q = hashQuery(page);
       return [q.get('a'), q.get('b'), q.get('m')];
     })
-    .toEqual(['569.Franks.4.f.', '359.Japanese.4.f.', '1']);
+    .toEqual(['569.Franks.4.f', '359.Japanese.4.f', '1']);
   await observeHealthy(page);
 
   // 单位有效但科技字段是乱码：同样提示，并把乱码科技写成空（无科技）。
   await page.goto('./#/duel?a=38.Franks.3.zzz&b=359.Japanese.4.f&m=1');
   await expect(page.locator('#duel p[role="status"]').filter({ hasText: '链接中的单位或科技无效' })).toHaveText(NOTE_DUEL_INVALID);
-  await expect.poll(() => hashQuery(page).get('a')).toBe('38.Franks.3..');
+  await expect.poll(() => hashQuery(page).get('a')).toBe('38.Franks.3.');
   await observeHealthy(page);
 
   // 正常链接不出现提示，也不改地址。
-  await page.goto('./#/duel?a=38.Franks.3.f.&b=359.Japanese.4.f.&m=1');
+  await page.goto('./#/duel?a=38.Franks.3.f&b=359.Japanese.4.f&m=1');
   await expect(page.getByText(NOTE_DUEL_INVALID, { exact: true })).toHaveCount(0);
-  await expect.poll(() => hashQuery(page).get('a')).toBe('38.Franks.3.f.');
+  await expect.poll(() => hashQuery(page).get('a')).toBe('38.Franks.3.f');
   await observeHealthy(page);
 });
 

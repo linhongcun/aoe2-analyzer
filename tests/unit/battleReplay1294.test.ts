@@ -25,7 +25,7 @@ async function loadHelper() {
   const trees = await loadTrees();
   const ctx = makeSimContext(core.techs, trees);
   const side = (raw: string) => {
-    const spec = parseSide(raw, { uid: 1, civ: 'Franks', age: 4, techs: 'f', team: [] });
+    const spec = parseSide(raw, { uid: 1, civ: 'Franks', age: 4, techs: 'f' });
     const res = resolve(ctx, core.unitById, spec, spec.uid);
     if (isUnavail(res)) throw new Error(`Unavailable side: ${raw}`);
     return res;

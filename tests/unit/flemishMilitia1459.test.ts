@@ -75,7 +75,7 @@ describe('#1459 Flemish Militia (1699) direct barracks availability without Flem
       expect(res.lines[0]).toMatchObject({ status: 'ok', cost: { Food: 35, Gold: 25 } });
       expect(res.total).toMatchObject({ Food: 350, Gold: 250 });
 
-      const input = { civ: 'Burgundians', age: String(age), techs: [], team: [], rows: [{ uid: '1699', qty: '10' }] };
+      const input = { civ: 'Burgundians', age: String(age), techs: [], rows: [{ uid: '1699', qty: '10' }] };
       const transfer = mixedTrainingTransfer(ctx, input, 'a', resolveMixedSide(sim, CORE, input, 'a'));
       if (!('to' in transfer)) throw new Error(JSON.stringify(transfer.errors));
       expect(transfer.notice.unlocks).toEqual([]);
