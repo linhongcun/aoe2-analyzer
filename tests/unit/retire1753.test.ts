@@ -48,14 +48,12 @@ describe('#1753 下线手填复盘、团战分工、开一局与开局跟练', (
 
     const matchGroup = SECTION_GROUPS.find((group) => group.key === 'match');
     expect(matchGroup?.desc).toBe('规划开局与应对局面。');
-    expect(matchGroup?.order).toEqual(['builds', 'matchup', 'team-fit']);
+    expect(matchGroup?.order).toEqual(['builds', 'team-bonuses']);
 
     const teamFit = PAGES.find((entry) => entry.key === 'team-fit');
-    expect(teamFit?.desc).toBe('文明搭配与团队加成汇总');
-    expect(teamFit?.metaDescription).toBe('从一个入口查看文明搭配的来源关联与按名单汇总的团队加成。');
-    expect(teamFit?.match?.test('/team-fit')).toBe(true);
-    expect(teamFit?.match?.test('/team-bonuses')).toBe(true);
-    expect(teamFit?.match?.test('/team-plan')).toBe(false);
+    expect(teamFit).toMatchObject({ kind: 'redirect', redirectTo: '/team-bonuses', entry: 'none' });
+    expect(teamFit?.lane).toBeUndefined();
+    expect(teamFit?.metaTitle).toBeUndefined();
   });
 
   it('首页收到旧 sgv/sg 查询时单次 replace 就地清除并保留无关参数，不经 /start 形成循环', async () => {

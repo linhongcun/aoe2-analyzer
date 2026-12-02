@@ -21,8 +21,9 @@ test('#775 全站统一叫「团队加成」，旧叫法只保留为搜索别名
   await expect(page.locator('#home h1')).toBeVisible();
   await page.getByRole('button', { name: '工具', exact: true }).click();
   const tools = page.locator('#tools-menu');
-  await expect(tools.getByRole('link', { name: '团队', exact: true })).toBeVisible();
-  await expect(tools.getByRole('link', { name: '团队加成', exact: true })).toHaveCount(0);
+  await expect(tools.getByRole('link', { name: '团队加成', exact: true })).toHaveCount(1);
+  await expect(tools.getByRole('link', { name: '团队', exact: true })).toHaveCount(0);
+  await expect(tools.getByRole('link', { name: '文明搭配', exact: true })).toHaveCount(0);
   expect(await tools.innerText()).not.toContain('队伍加成');
 
   // #/bonuses 的说明与按钮
@@ -52,7 +53,7 @@ test('#775 全站统一叫「团队加成」，旧叫法只保留为搜索别名
   const hit = options.filter({ hasText: '团队' }).first();
   await expect(hit).toBeVisible();
   await hit.click();
-  await expect(page).toHaveURL(/#\/team-fit$/);
+  await expect(page).toHaveURL(/#\/team-bonuses$/);
 });
 
 test('#775 / Issue 1636 全站统一页脚不再重复输出对比评分免责', async ({ page }) => {

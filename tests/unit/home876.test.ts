@@ -35,7 +35,7 @@ describe('首页方向 B #876', () => {
       expect(catalog).not.toContain(`href="${path}"`);
     }
     const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
-    expect(pages).toHaveLength(20); // Issue 1752(-2)、Issue 1753(-2)、Issue 1754(-1) 后为 20
+    expect(pages).toHaveLength(19); // Issue 1752(-2)、Issue 1753(-2)、Issue 1754(-1)、Issue 1755(-1) 后为 19
     for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
     expect(html).not.toContain('设计选例');
     expect(html).not.toContain('规划中');

@@ -7,7 +7,7 @@
 - **技术栈与部署**：Vite 6 + React 18 + TypeScript（`strict`、`noUncheckedIndexedAccess`）+ react-router 6 `HashRouter`（路由 `#/…`，`vite.config.ts` `base: './'`）+ lucide-react；仅推送至 `main` 才触发 GitHub Pages 部署（<https://linhongcun.github.io/aoe2-analyzer/>）。
 - **页面唯一登记表**：[pageRegistry.ts](../src/shared/nav/pageRegistry.ts) 的 `PAGES` 驱动路由、导航、首页分组与静态标题；新增页面同步在 [pageRegistry.tsx](../src/app/pageRegistry.tsx) 的 `LOADERS` 补懒加载，不手写平行路由名单。
 - **分层边界**（`npm run lint:layers -- --strict`，默认 CI `static` 强制执行）：`features/X` 不引用 `features/Y`；`shared/` 不引用 `features/` 与 `app/`；`domain/` 不引用 React、`features/`、`app/`、`shared/ui`。核心 JSON 仅由 `LOADERS` 登记的 7 个文件直引（`src/data/index.ts`、`src/data/raw/{civs,units,techs,buildings,eco}.ts`、`src/domain/datEffects.ts`）；`src/data/raw/*` 仅 `src/data/**` 可用（`raw-direct`，#1029）。
-- **数据读取入口**：同步读目录用 `src/data/core.ts` 的 `CORE`（主包模块改用 `loadCore()`/`useCore()` 防膨胀），文明用 `src/data` `civs`，经济用 `src/data/eco.ts`；专题数据走 `garrisonHosts.ts`、`ladder.ts`、`mapCatalog.ts`、`relicIncome.ts`（`ui-data-json`，#1031 禁界面三层直引 `data/game/**/*.json`），原动态加载入口保持动态 `import()` 与失败重试。
+- **数据读取入口**：同步读目录用 `src/data/core.ts` 的 `CORE`（主包模块改用 `loadCore()`/`useCore()` 防膨胀），文明用 `src/data` `civs`，经济用 `src/data/eco.ts`；专题数据走 `garrisonHosts.ts`、`mapCatalog.ts`、`relicIncome.ts`（`ui-data-json`，#1031 禁界面三层直引 `data/game/**/*.json`），原动态加载入口保持动态 `import()` 与失败重试。
 - **开发原则**：计算放 `src/domain/` 并配 `tests/unit/` 单测，状态尽量进 URL；按 [AGENTS「开发执行」](../AGENTS.md#dev-exec-2026-11-10) 不为已放弃旧行为加兼容层。进入 `阶段:软件开发` 即获既定范围内开发授权，开实现 PR 前须在原 Issue「软件开发」节写 TRD。
 
 ## 2. 游戏数据版本与生成命令

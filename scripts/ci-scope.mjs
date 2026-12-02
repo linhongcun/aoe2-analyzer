@@ -15,8 +15,6 @@ const shellFiles = new Set(['src/app/Layout.tsx', 'src/shared/ui/Icon.tsx', 'src
 const displayFiles = new Map([
   // Short insight content is read only by the unit/civilization detail pages; no simulation consumers.
   ['src/domain/insights.ts', ['units', 'civs']],
-  // Ladder-only URL/selection/source labels; snapshot values and statistical calculations are unchanged.
-  ['src/domain/ladderQuery.ts', ['ladder']],
   ['src/shared/ui/ShareImage.tsx', ['share']],
   ['src/shared/ui/FeedbackLink.tsx', ['shell']],
   ['src/shared/utils/feedback.ts', ['shell']],
@@ -53,25 +51,6 @@ const sourceChecks = [
 /** Page-local changes use the page's real existing regression coverage, including its helpers. */
 export const PROFILES = {
   home: profile(['home876'], ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']),
-  ladder: profile(
-    ['ladder33', 'ladder569', 'ladder571', 'ladder577-query', 'ladder577-snapshot', 'ladder580', 'ladder633', 'ladder635', 'ladder625'],
-    [
-      'smoke',
-      'ladder33',
-      'ladder545',
-      'ladder546',
-      'ladder547',
-      'ladder569',
-      'ladder571',
-      'ladder572',
-      'ladder577',
-      'ladder580',
-      'ladder633',
-      'ladder634',
-      'ladder635',
-      'ladder625',
-    ],
-  ),
   shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation272', 'editorial6', 'skipLink294', 'searchLoading395', 'feedbackTap295']),
   builds: profile(
     [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41', 'v0300-335'],
@@ -285,7 +264,7 @@ export const PROFILES = {
   // #533：攻城页改动跑金标准与失败验收。不把 /siege 放进全站宽度/截图矩阵。
   // #581：页内单位上下文跟攻城反馈走，后续攻城改动也要跑到 siege581。
   siege: profile(['siege308', 'trebuchet711'], ['siege308', 'siege533', 'siege554-555', 'siege581', 'trebuchet711']),
-  teamFit: profile(['teamFit558', 'teamBonuses228', 'teamChainNote273'], ['teamFit558', 'teamBonuses228', 'v0300-273']),
+  teamBonuses: profile(['teamBonuses228', 'teamChainNote273'], ['teamBonuses228', 'v0300-273']),
   maps: profile(
     ['sd3Watch702', 'sd3Mechanics752', 'mapTactics1571', 'arenaCastleGold757', 'nomadReveal758'],
     [
@@ -610,9 +589,6 @@ export function duelCssOnly(before, after) {
 // New files, namespaces and global selectors do not inherit ownership from a feature directory.
 const ownedFeatureCss = new Map([
   ['src/features/home/home.css', /^(?:#home|\.home-group(?:-desc)?)(?=$|\s|[.:#>\[])/],
-  ['src/features/ladder/ladder.css', /^\.ladder-[a-z-]+(?=$|\s|[.:#>\[])/],
-  ['src/features/ladder/ladderMeta.css', /^\.ladder-[a-z-]+(?=$|\s|[.:#>\[])/],
-  ['src/features/ladder/stat-methods.css', /^\.ladder-stat-methods(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-list-links.css', /^#list #grid > \.card(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-browse.css', /^#list(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-background.css', /^\.civ-(?:detail-background|background-credit)(?=$|\s|[.:#>\[])/],
@@ -626,7 +602,6 @@ const ownedFeatureCss = new Map([
 const ownedCssExactSelectors = new Map([
   ['src/features/civs/components/civRelatedTools.css', ['#detail .dtabs:has(+ .civ-related-tools)']],
   ['src/features/civs/components/civOverview.css', ['#detail .dmain > .insight-slot']],
-  ['src/features/ladder/stat-methods.css', ['.ladder-stat-methods p + p']],
 ]);
 
 export function featureCssOnly(path, before, after) {

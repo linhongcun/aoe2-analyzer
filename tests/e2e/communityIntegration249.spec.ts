@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const entries = [
-  ['团队', 'team-fit', 'team-fit-page'],
+  ['团队加成', 'team-bonuses', 'team-bonuses-page'],
   ['圣物收益', 'relic-income', 'relic-income-page'],
 ] as const;
 const messages = new WeakMap<Page, string[]>();
@@ -26,11 +26,11 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/');
       // #272 起首页按用途分组：五个社区新工具与旧规划入口都以分组卡片出现，每个只出现一次。
       const home = page.locator('#home');
-      for (const [, route] of entries) await expect(home.locator(`a.hcard[href="#/${route}"]`)).toHaveCount(1);
-      for (const path of ['/trade-income', '/construction', '/garrison-healing']) await expect(home.locator(`a.hcard[href="#${path}"]`)).toHaveCount(1);
+      for (const [, route] of entries) await expect(home.locator(`a[href="#/${route}"]`)).toHaveCount(1);
+      for (const path of ['/trade-income', '/construction', '/garrison-healing']) await expect(home.locator(`a[href="#${path}"]`)).toHaveCount(1);
       await page.screenshot({ path: info.outputPath(`community249-${theme}-${width}.png`), fullPage: true });
       for (const [, route, id] of entries) {
-        const link = home.locator(`a.hcard[href="#/${route}"]`);
+        const link = home.locator(`a[href="#/${route}"]`);
         const box = await link.boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(44);
         await link.focus();

@@ -48,7 +48,6 @@ export const SCHEMA_CATALOG = {
       ['page-metadata', 'page-metadata'],
       ['team_bonuses', 'team-bonuses'],
       ['scripted_unmodeled_mechanisms', 'scripted-unmodeled-mechanisms'],
-      ['ladder-beginner', 'ladder-beginner'],
     ].map(([file, schema]) => [`data/game/${file}.json`, `data-${schema}.json`]),
   ),
 };
@@ -56,7 +55,5 @@ export const SCHEMA_CATALOG = {
 export function schemaFileFor(file) {
   if (Object.hasOwn(SCHEMA_CATALOG, file)) return SCHEMA_CATALOG[file];
   if (/^data\/game\/build-orders\/[a-z0-9-]+\.json$/u.test(file)) return 'data-build-order.json';
-  if (/^data\/game\/ladder-arabia-[a-z0-9.-]+\.json$/u.test(file)) return 'data-ladder-arabia.json';
-  if (/^data\/game\/ladder-4v4-[a-z0-9.-]+\.json$/u.test(file)) return 'data-ladder-4v4.json';
   return null;
 }

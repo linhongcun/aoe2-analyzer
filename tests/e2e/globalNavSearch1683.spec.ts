@@ -30,12 +30,10 @@ const DETAIL = [
   '/relic-income',
   '/trade-income',
   '/construction',
-  '/team-fit',
   '/team-bonuses',
   '/garrison-healing',
   '/eco-payoff',
   '/market',
-  '/ladder',
 ];
 const MATRIX = [...WIKI, ...QUICK, ...DETAIL];
 const REDIRECTS = [
@@ -65,6 +63,8 @@ const REDIRECTS = [
   ['/content-guide', '/'],
   ['/match-review', '/'],
   ['/team-plan', '/'],
+  ['/team-fit', '/team-bonuses'],
+  ['/ladder', '/'],
   ['/start', '/'],
 ] as const;
 
@@ -82,9 +82,9 @@ async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dar
   return nav;
 }
 
-test('Issue 1683 AC01/AC03 29 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
-  expect(new Set(MATRIX).size).toBe(29);
-  expect(MATRIX).toHaveLength(29);
+test('Issue 1683 AC01/AC03 27 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
+  expect(new Set(MATRIX).size).toBe(27);
+  expect(MATRIX).toHaveLength(27);
   for (const route of [...MATRIX, '/', '/about-data', '/missing-1683']) {
     const nav = await openMobileDrawer(page, route);
     const all = nav.locator('[aria-current="page"]');
@@ -123,7 +123,7 @@ test('Issue 1683 AC01/AC03 29 路径移动抽屉 aria-current 唯一且归属正
   }
 });
 
-test('Issue 1683 二十七条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
+test('Issue 1683 二十九条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
   for (const [from, to] of REDIRECTS) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`./#${from}`);
@@ -135,7 +135,7 @@ test('Issue 1683 二十七条重定向落地后仍进入唯一 aria-current 状�
   }
 });
 
-test('Issue 1683 AC02 桌面四组 15 项、宽屏四列窄桌面两列、首页四组 16 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面四组 14 项、宽屏四列窄桌面两列、首页四组 15 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -148,7 +148,7 @@ test('Issue 1683 AC02 桌面四组 15 项、宽屏四列窄桌面两列、首页
     await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '生产与费用', '科技模拟器', '文明对比']);
     await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
     await expect(page.locator('#home .home-group')).toHaveCount(4);
-    expect(await page.locator('#home .home-group a').count()).toBe(16);
+    expect(await page.locator('#home .home-group a').count()).toBe(15);
     await expect(page.locator('#home .home-group-desc')).toHaveCount(4);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
@@ -157,7 +157,7 @@ test('Issue 1683 AC02 桌面四组 15 项、宽屏四列窄桌面两列、首页
     }
     const panel = page.locator('#tools-menu');
     await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
-    await expect(panel.locator('a[href]')).toHaveCount(15);
+    await expect(panel.locator('a[href]')).toHaveCount(14);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
     await page.setViewportSize({ width: 1000, height: 800 });

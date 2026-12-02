@@ -243,24 +243,14 @@ test('#1753 跨页胶水清零与保留链路回归', async ({ page }) => {
   await page.goto('./#/matchup');
   await expect(page.locator('.mu-related-tools')).toHaveCount(0);
   await expect(page.locator('main a[href="#/match-review"], main a[href="#/start"]')).toHaveCount(0);
-  await expect(page.locator('main a[href="#/matchup/mixed-army"]')).toBeVisible();
 
-  // 文明搭配 & 团队加成：2 步 / 2 页签，零团战分工，保留阵容互带与文明对比→团队加成
+  // 团队加成：无团队分区页签与团战分工链接，旧 /team-fit 只重定向到洁净独立页
   await page.goto('./#/team-fit?v=1&mates=Persians%2CMayans&candidate=Franks');
-  await expect(page.locator('.team-workflow-step')).toHaveText(['选队友', '查加成']);
-  await expect(page.locator('[data-testid="team-sections"] a')).toHaveText(['文明搭配', '团队加成']);
-  await expect(page.locator('#tf-next-heading')).toHaveText('继续核对团队加成');
-  await expect(page.locator('.tf-next')).toContainText('只带入实际文明，不代选研究状态。');
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/team-bonuses');
+  await expect(page.locator('[data-testid="team-sections"]')).toHaveCount(0);
+  await expect(page.locator('.team-workflow-step')).toHaveCount(0);
   await expect(page.locator('main a[href*="/team-plan"]')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('团战分工');
-
-  await page.locator('.tf-next a[href*="/team-bonuses"]').click();
-  await expect(page).toHaveURL(/#\/team-bonuses\?.*players=.*Franks/);
-  await expect(page.locator('.team-workflow-step')).toHaveText(['选队友', '查加成']);
-  await expect(page.locator('[data-testid="team-sections"] a')).toHaveText(['文明搭配', '团队加成']);
-  await expect(page.locator('main a[href*="/team-plan"]')).toHaveCount(0);
-  await page.locator('[data-testid="team-sections"] a', { hasText: '文明搭配' }).click();
-  await expect(page).toHaveURL(/#\/team-fit\?.*mates=/);
 
   await page.goto('./#/compare?a=Franks&b=Britons');
   const compareTeam = page.locator('main a[href*="/team-bonuses"]').first();

@@ -4,29 +4,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, string[]>();
 
-const fit = '/team-fit?v=1&mates=Britons&candidate=Franks';
-for (const [state, route, ready, heading] of [
-  ['有效', fit, '#tf-forward-heading', null],
-  ['空态', '/team-fit', '.tf-empty', '先选一个想玩的文明'],
-  ['加载', fit, '.tf-loading', null],
-  ['锁定', '/team-fit?v=bad', '.tf-error', '无法恢复这份搭配'],
-  ['分包失败', fit, '.tf-error', '搭配资料加载失败'],
-] as const) {
-  const valid = state === '有效';
-  toolMatrix(`TeamFit ${state}`, {
-    route,
-    ready,
-    chunk: state === '加载' ? 'loading' : state === '分包失败' ? 'failure' : undefined,
-    target: valid ? 'tf-forward-heading' : null,
-    copy: valid ? 'enabled' : 'disabled',
-    regions: valid ? ['.tf-source-grid > section:first-child'] : [],
-    check: async (page) => {
-      await expect(page.getByTestId('calc-dock').getByRole('button', { name: '重置' })).toBeEnabled();
-      if (heading) await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-      if (!valid) await expect(page.locator('#tf-forward-heading')).toHaveCount(0);
-    },
-  });
-}
 for (const [name, route, target] of [
   ['攻城有效', '/siege?unit=1258&n=4&bldg=82', 'siege-result-title'],
   ['攻城未核实', '/siege?unit=280&n=1&bldg=82', 'siege-unverified-why'],
@@ -44,16 +21,12 @@ toolMatrix('攻城非法数量', {
   },
 });
 
-test.beforeEach(({ page }, testInfo) => {
+test.beforeEach(({ page }) => {
   const errors: string[] = [];
   failures.set(page, errors);
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    const expectedChunkFailure =
-      testInfo.title.includes('[expected chunk failure]') &&
-      /\/assets\/TeamFitResults-[^/]+\.js$/.test(message.location().url) &&
-      /^Failed to load resource: net::ERR_FAILED$/.test(message.text());
-    if (message.type() === 'error' && !expectedChunkFailure) errors.push(message.text());
+    if (message.type() === 'error') errors.push(message.text());
   });
 });
 
@@ -402,75 +375,6 @@ test('Issue 1634 跨文明训练对照 CalcDock 360px 单行三按钮与 900/901
   await expect(page.locator('.calc-dock-jump')).toBeHidden();
 });
 
-test('Issue 1634 文明搭配空态、锁定态与加载态隐藏看结果；有结果态单行落点与 1023/1024 断点', async ({ page }) => {
-  await mockClipboard(page);
-
-  // 加载态拦截 TeamFitResults 分包（在冷页面首次访问前注册，避免模块缓存跳过请求）：加载期间不渲染看结果
-  await page.setViewportSize({ width: 360, height: 760 });
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let markIntercepted!: () => void;
-  const intercepted = new Promise<void>((resolve) => {
-    markIntercepted = resolve;
-  });
-  await page.route('**/assets/TeamFitResults-*.js', async (route) => {
-    markIntercepted();
-    await gate;
-    await route.continue();
-  });
-  await page.goto('./#/team-fit?v=1&mates=Britons&candidate=Franks');
-  await intercepted;
-  await expect(page.locator('.tf-loading')).toBeVisible();
-  await expect(page.locator('.calc-dock-jump')).toHaveCount(0);
-  release();
-  await expect(page.locator('#tf-forward-heading')).toBeVisible();
-  await page.unroute('**/assets/TeamFitResults-*.js');
-
-  await openAt(page, '/team-fit', { width: 360, height: 760 }, 'light');
-  await expect(page.getByRole('heading', { name: '先选一个想玩的文明' })).toBeVisible();
-  await expect(page.locator('.calc-dock-jump')).toHaveCount(0);
-
-  await openAt(page, '/team-fit?v=bad', { width: 360, height: 760 }, 'light');
-  await expect(page.getByRole('heading', { name: '无法恢复这份搭配' })).toBeVisible();
-  await expect(page.locator('.calc-dock-jump')).toHaveCount(0);
-
-  for (const theme of ['light', 'dark'] as const) {
-    await openAt(page, '/team-fit?v=1&mates=Britons&candidate=Franks', { width: 360, height: 760 }, theme);
-    await expect(page.locator('#tf-forward-heading')).toBeVisible();
-    await expectSingleRowDock(page, ['看结果', '复制搭配链接', '重置']);
-    await expectJumpFocusesInSafeArea(page, 'tf-forward-heading');
-    const order = await page.evaluate(() => {
-      const next = document.querySelector('.tf-next')!.getBoundingClientRect();
-      const heading = document.getElementById('tf-forward-heading')!.getBoundingClientRect();
-      return { nextBottom: next.bottom, headingTop: heading.top };
-    });
-    expect(order.nextBottom).toBeLessThanOrEqual(order.headingTop);
-  }
-
-  await page.getByRole('button', { name: '复制搭配链接', exact: true }).click();
-  await expect(page.locator('.calc-dock-note')).toContainText('已复制');
-  await expect(page.locator('[role="status"]')).toHaveCount(1);
-
-  await openAt(page, '/team-fit?v=1&mates=Britons&candidate=Franks', { width: 1023, height: 500 }, 'light');
-  await expect(page.locator('#tf-forward-heading')).toBeVisible();
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(page.locator('.calc-dock-jump')).toBeVisible();
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await expect(page.locator('.calc-dock-jump')).toBeHidden();
-});
-
-test('Issue 1634 文明搭配分包加载失败时隐藏看结果 [expected chunk failure]', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 760 });
-  await page.route('**/assets/TeamFitResults-*.js', async (route) => {
-    await route.abort('failed');
-  });
-  await page.goto('./#/team-fit?v=1&mates=Britons&candidate=Franks');
-  await expect(page.getByRole('heading', { name: '搭配资料加载失败' })).toBeVisible();
-  await expect(page.locator('.calc-dock-jump')).toHaveCount(0);
-});
-
 test('Issue 1634 市场买卖 360px 吸底单行自然受益与三目标页双主题无障碍和零溢出', async ({ page }) => {
   await openAt(page, '/market', { width: 360, height: 760 }, 'light');
   await expectSingleRowDock(page, ['看结果', '复制两份方案链接', '重置']);
@@ -479,12 +383,10 @@ test('Issue 1634 市场买卖 360px 吸底单行自然受益与三目标页双�
   const routes = [
     '/siege?unit=1258&n=4&bldg=82',
     '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns',
-    '/team-fit?v=1&mates=Britons&candidate=Franks',
   ];
   for (const theme of ['light', 'dark'] as const) {
     for (const route of routes) {
       await openAt(page, route, { width: 360, height: 760 }, theme);
-      if (route.startsWith('/team-fit')) await expect(page.locator('#tf-forward-heading')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} ${theme}`).toBe(true);
       const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(axe.violations, `${route} ${theme}`).toEqual([]);

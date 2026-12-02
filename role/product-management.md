@@ -51,7 +51,7 @@
 
 - **科技模拟器与 PK**：模拟器列表只挑单位，属性变化与累计研究费在单位详情工作区；单位 PK 忽略走位、地形与部分特殊效果，对局助手不自动带入双方；对局助手坚持通用参考，不加自动优势建议（[#888](https://github.com/linhongcun/aoe2-analyzer/issues/888) 已关闭）。
 - **开一局与开局流程**：开一局仅传递手动选择不做自动推荐；开局流程到达时间按通用参数现算，未计入文明保留文明名并按通用计算。
-- **主观评分与天梯快照**：文明对比雷达是维护者 1–10 主观整数（[civ_ratings.json](../data/sources/civ_ratings.json)，[Compare.tsx](../src/features/compare/components/Compare.tsx) 常显「评分性质」，[#889](https://github.com/linhongcun/aoe2-analyzer/issues/889) 已关闭）；天梯（[LadderTeam.tsx](../src/features/ladder/LadderTeam.tsx)）为静态快照，其自身补丁号与本站钉扎数据版本分开读，不互相混抄。
+- **主观评分与天梯快照**：文明对比雷达是维护者 1–10 主观整数（[civ_ratings.json](../data/sources/civ_ratings.json)，[Compare.tsx](../src/features/compare/components/Compare.tsx) 常显「评分性质」，[#889](https://github.com/linhongcun/aoe2-analyzer/issues/889) 已关闭）。
 
 ### 跨页上下文语义
 

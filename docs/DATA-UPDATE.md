@@ -154,14 +154,6 @@ dat 或 aoe2techtree 有变更，或者传入 `--force` 时，先跑：
 
 团队加成由 [`scripts/team_bonuses_build.py`](../scripts/team_bonuses_build.py) 读取相同固定 pin，生成 [`data/game/team_bonuses.json`](../data/game/team_bonuses.json)；`python3 scripts/team_bonuses_build.py --check` 做复现检查。代码与测试区分启用、研究和研究时间修改，不把启用科技说成已研究，也不合成队伍倍率。`engineVerifiedInPinnedBuild` 为 `false`；单位/类别目标与生产目录是静态关联，`targetCoverage` 可能为 partial/unknown。未知资源、引擎函数、科技修改和目录外对象不从说明文案推断适用目标，不能声称完整客户端验证。回归位于 `tests/py/test_garrison_general224.py`、`tests/py/test_team_bonuses228.py` 与对应 unit tests；历史专例见清理前不可变的 [驻军说明](https://github.com/linhongcun/aoe2-analyzer/blob/80f856ae3924ebce9d9d3b44211d6accad74c9b2/docs/data/garrison-general224.md) 与[团队加成说明](https://github.com/linhongcun/aoe2-analyzer/blob/80f856ae3924ebce9d9d3b44211d6accad74c9b2/docs/data/team-bonuses228.md)。
 
-### 天梯静态快照解释边界
-
-提交的 [`data/game/ladder-arabia-p185872.json`](../data/game/ladder-arabia-p185872.json) 与 [`data/game/ladder-4v4-rm-e1200-1400-90d.json`](../data/game/ladder-4v4-rm-e1200-1400-90d.json) 是既有快照，不由 `data:update` 自动刷新。快照和旧说明中的时间/样本解释是历史记录，本次没有重新访问上游验证。
-
-清理前的快照说明记录了以下采样事实（本次未重新访问上游验证）：阿拉伯快照的开放 `temporalCoverage` 区间从 2026-09-22 开始，终点由来源 `modifieddate`（2026-11-01）推断，并非已知的真实采集截止；`fetchedAt` 也是 2026-11-01。4v4 快照覆盖 2026-08-02 至 2026-10-30 的 90 日窗口，抓取日期为 2026-11-01。两份快照的 `games` 统计单位均是玩家出现次数，不是完整对局数；4v4 月度趋势是自然月数据，不能替代这段 90 日窗口的趋势。来源版本注记不足以证明与目标游戏补丁对齐。保留这些边界，不从快照补造真实截止、完整对局数或补丁归属。
-
-历史采集细节与解释原件见清理前不可变的[阿拉伯快照说明](https://github.com/linhongcun/aoe2-analyzer/blob/80f856ae3924ebce9d9d3b44211d6accad74c9b2/docs/data/ladder-arabia-p185872.md)、[4v4 快照说明](https://github.com/linhongcun/aoe2-analyzer/blob/80f856ae3924ebce9d9d3b44211d6accad74c9b2/docs/data/ladder-4v4-rm-e1200-1400-90d.md)。原始 JSON 保持为现有证据，不在此复制大表或变更采集口径。
-
 ## 提交前
 
 覆盖清单通过后，再按当次 diff 做相关测试。不要为了这份清单去下载或更新真实 pin。

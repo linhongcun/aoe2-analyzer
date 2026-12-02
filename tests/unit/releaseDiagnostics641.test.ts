@@ -55,10 +55,10 @@ describe('Release 提前失败证据 #641', () => {
   });
 
   it('异常和事件中的URL统一去掉凭据、敏感查询与hash参数，保留定位用路由', () => {
-    const url = 'https://fixture-user:fixture-password@example.invalid/path?token=fixture-secret&mode=4v4#/ladder?api_key=fixture-key&view=meta';
+    const url = 'https://fixture-user:fixture-password@example.invalid/path?token=fixture-secret&mode=4v4#/team-bonuses?api_key=fixture-key&view=meta';
     const clean = diagnosticUrl(url);
     expect(clean).toContain('mode=4v4');
-    expect(clean).toContain('#/ladder?');
+    expect(clean).toContain('#/team-bonuses?');
     expect(clean).toContain('view=meta');
     for (const secret of ['fixture-user', 'fixture-password', 'fixture-secret', 'fixture-key']) expect(clean).not.toContain(secret);
     expect(diagnosticText(`navigation failed ${url}\nAuthorization: Bearer fake-credential`)).not.toContain('fake-credential');

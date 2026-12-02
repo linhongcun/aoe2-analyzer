@@ -7,17 +7,11 @@ const widths = [1280, 390, 360] as const;
 const heights = { 1280: 800, 390: 844, 360: 760 };
 type Step = (page: Page) => Promise<void>;
 
-export function watchPageErrors(page: Page, teamFitFailure = false) {
+export function watchPageErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
-    if (
-      teamFitFailure &&
-      /\/assets\/TeamFitResults-[^/]+\.js$/.test(message.location().url) &&
-      /^Failed to load resource: net::ERR_FAILED$/.test(message.text())
-    )
-      return;
     errors.push(`${message.text()} ${message.location().url}`);
   });
   return errors;
@@ -71,29 +65,18 @@ interface Scenario {
   target?: string | null;
   copy?: 'enabled' | 'disabled';
   check?: Step;
-  chunk?: 'loading' | 'failure';
 }
 
 export function toolMatrix(name: string, scenario: Scenario) {
   for (const width of widths)
     for (const theme of ['light', 'dark'] as const) {
-      test(`1686 ${name} ${width} ${theme}${scenario.chunk === 'failure' ? ' [expected chunk failure]' : ''}`, async ({ page }) => {
+      test(`1686 ${name} ${width} ${theme}`, async ({ page }) => {
         test.setTimeout(90000);
-        const errors = watchPageErrors(page, scenario.chunk === 'failure');
+        const errors = watchPageErrors(page);
         await page.setViewportSize({ width, height: heights[width] });
         await page.addInitScript((v) => localStorage.setItem('aoe2-theme', v), theme);
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        let release = () => {};
-        const gate = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        const chunkUrl = '**/assets/TeamFitResults-*.js';
-        if (scenario.chunk)
-          await page.route(chunkUrl, async (route) => {
-            if (scenario.chunk === 'failure') return route.abort('failed');
-            await gate;
-            await route.continue();
-          });
+        const release = () => {};
         try {
           await page.goto(`./#${scenario.route}`);
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -141,7 +124,6 @@ export function toolMatrix(name: string, scenario: Scenario) {
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), key).toBe(true);
         } finally {
           release();
-          if (scenario.chunk) await page.unrouteAll({ behavior: 'wait' });
           expect(errors).toEqual([]);
         }
       });

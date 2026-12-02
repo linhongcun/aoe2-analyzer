@@ -25,21 +25,31 @@
         "pr": {
           "scope": "maintenance",
           "features": [],
-          "unit": ["tests/unit/release*.test.ts"],
+          "unit": [
+            "tests/unit/release*.test.ts"
+          ],
           "e2e": [],
           "data": false,
           "full": false,
-          "paths": ["docs/TESTING.md", "package.json"],
+          "paths": [
+            "docs/TESTING.md",
+            "package.json"
+          ],
           "browser": "none"
         },
         "main": {
           "scope": "maintenance",
           "features": [],
-          "unit": ["tests/unit/release*.test.ts"],
+          "unit": [
+            "tests/unit/release*.test.ts"
+          ],
           "e2e": [],
           "data": false,
           "full": false,
-          "paths": ["docs/TESTING.md", "package.json"],
+          "paths": [
+            "docs/TESTING.md",
+            "package.json"
+          ],
           "browser": "none"
         }
       }
@@ -66,7 +76,9 @@
       "old": {
         "pr": {
           "scope": "civ-ui",
-          "features": ["civs"],
+          "features": [
+            "civs"
+          ],
           "unit": [
             "tests/unit/civBonus.test.ts",
             "tests/unit/civOpening77.test.ts",
@@ -95,12 +107,17 @@
           ],
           "data": false,
           "full": false,
-          "paths": ["src/features/civs/components/CivDetail.tsx", "src/features/civs/components/civ-background.css"],
+          "paths": [
+            "src/features/civs/components/CivDetail.tsx",
+            "src/features/civs/components/civ-background.css"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "civ-ui",
-          "features": ["civs"],
+          "features": [
+            "civs"
+          ],
           "unit": [
             "tests/unit/civBonus.test.ts",
             "tests/unit/civOpening77.test.ts",
@@ -130,7 +147,10 @@
           ],
           "data": false,
           "full": false,
-          "paths": ["src/features/civs/components/CivDetail.tsx", "src/features/civs/components/civ-background.css"],
+          "paths": [
+            "src/features/civs/components/CivDetail.tsx",
+            "src/features/civs/components/civ-background.css"
+          ],
           "browser": "capped"
         }
       }
@@ -157,8 +177,15 @@
       "old": {
         "pr": {
           "scope": "targeted",
-          "features": ["home"],
-          "unit": ["tests/unit/ageRoutes652.test.ts", "tests/unit/mechanism652.test.ts", "tests/unit/startGame592.test.ts", "tests/unit/startGame632.test.ts"],
+          "features": [
+            "home"
+          ],
+          "unit": [
+            "tests/unit/ageRoutes652.test.ts",
+            "tests/unit/mechanism652.test.ts",
+            "tests/unit/startGame592.test.ts",
+            "tests/unit/startGame632.test.ts"
+          ],
           "e2e": [
             "tests/e2e/editorial6.spec.ts",
             "tests/e2e/mechanism652.spec.ts",
@@ -169,13 +196,23 @@
           ],
           "data": false,
           "full": false,
-          "paths": ["src/domain/startGame.ts", "src/features/home/components/StartGame.tsx"],
+          "paths": [
+            "src/domain/startGame.ts",
+            "src/features/home/components/StartGame.tsx"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "targeted",
-          "features": ["home"],
-          "unit": ["tests/unit/ageRoutes652.test.ts", "tests/unit/mechanism652.test.ts", "tests/unit/startGame592.test.ts", "tests/unit/startGame632.test.ts"],
+          "features": [
+            "home"
+          ],
+          "unit": [
+            "tests/unit/ageRoutes652.test.ts",
+            "tests/unit/mechanism652.test.ts",
+            "tests/unit/startGame592.test.ts",
+            "tests/unit/startGame632.test.ts"
+          ],
           "e2e": [
             "tests/e2e/editorial6.spec.ts",
             "tests/e2e/mechanism652.spec.ts",
@@ -186,99 +223,10 @@
           ],
           "data": false,
           "full": false,
-          "paths": ["src/domain/startGame.ts", "src/features/home/components/StartGame.tsx"],
-          "browser": "capped"
-        }
-      }
-    },
-    {
-      "name": "ladder-query",
-      "changes": [
-        {
-          "path": "src/domain/ladderQuery.ts",
-          "before": "",
-          "after": "changed"
-        },
-        {
-          "path": "src/features/ladder/LadderFilters.tsx",
-          "before": "",
-          "after": "changed"
-        }
-      ],
-      "expected": {
-        "scope": "targeted",
-        "full": false,
-        "data": false
-      },
-      "old": {
-        "pr": {
-          "scope": "targeted",
-          "features": ["ladder"],
-          "unit": [
-            "tests/unit/ladder33.test.ts",
-            "tests/unit/ladder569.test.ts",
-            "tests/unit/ladder571.test.ts",
-            "tests/unit/ladder577-query.test.ts",
-            "tests/unit/ladder577-snapshot.test.ts",
-            "tests/unit/ladder580.test.ts",
-            "tests/unit/ladder625.test.ts",
-            "tests/unit/ladder633.test.ts",
-            "tests/unit/ladder635.test.ts"
+          "paths": [
+            "src/domain/startGame.ts",
+            "src/features/home/components/StartGame.tsx"
           ],
-          "e2e": [
-            "tests/e2e/ladder33.spec.ts",
-            "tests/e2e/ladder545.spec.ts",
-            "tests/e2e/ladder546.spec.ts",
-            "tests/e2e/ladder547.spec.ts",
-            "tests/e2e/ladder569.spec.ts",
-            "tests/e2e/ladder571.spec.ts",
-            "tests/e2e/ladder572.spec.ts",
-            "tests/e2e/ladder577.spec.ts",
-            "tests/e2e/ladder580.spec.ts",
-            "tests/e2e/ladder625.spec.ts",
-            "tests/e2e/ladder633.spec.ts",
-            "tests/e2e/ladder634.spec.ts",
-            "tests/e2e/ladder635.spec.ts",
-            "tests/e2e/smoke.spec.ts"
-          ],
-          "data": false,
-          "full": false,
-          "paths": ["src/domain/ladderQuery.ts", "src/features/ladder/LadderFilters.tsx"],
-          "browser": "capped"
-        },
-        "main": {
-          "scope": "targeted",
-          "features": ["ladder"],
-          "unit": [
-            "tests/unit/ladder33.test.ts",
-            "tests/unit/ladder569.test.ts",
-            "tests/unit/ladder571.test.ts",
-            "tests/unit/ladder577-query.test.ts",
-            "tests/unit/ladder577-snapshot.test.ts",
-            "tests/unit/ladder580.test.ts",
-            "tests/unit/ladder625.test.ts",
-            "tests/unit/ladder633.test.ts",
-            "tests/unit/ladder635.test.ts"
-          ],
-          "e2e": [
-            "tests/e2e/ladder33.spec.ts",
-            "tests/e2e/ladder545.spec.ts",
-            "tests/e2e/ladder546.spec.ts",
-            "tests/e2e/ladder547.spec.ts",
-            "tests/e2e/ladder569.spec.ts",
-            "tests/e2e/ladder571.spec.ts",
-            "tests/e2e/ladder572.spec.ts",
-            "tests/e2e/ladder577.spec.ts",
-            "tests/e2e/ladder580.spec.ts",
-            "tests/e2e/ladder625.spec.ts",
-            "tests/e2e/ladder633.spec.ts",
-            "tests/e2e/ladder634.spec.ts",
-            "tests/e2e/ladder635.spec.ts",
-            "tests/e2e/smoke.spec.ts"
-          ],
-          "data": false,
-          "full": false,
-          "paths": ["src/domain/ladderQuery.ts", "src/features/ladder/LadderFilters.tsx"],
           "browser": "capped"
         }
       }
@@ -325,7 +273,16 @@
       "old": {
         "pr": {
           "scope": "targeted",
-          "features": ["clock", "glossary", "links", "matchup", "names", "share", "simulator", "units"],
+          "features": [
+            "clock",
+            "glossary",
+            "links",
+            "matchup",
+            "names",
+            "share",
+            "simulator",
+            "units"
+          ],
           "unit": [
             "tests/unit/aliases44.test.ts",
             "tests/unit/dlc-linker.test.ts",
@@ -389,7 +346,16 @@
         },
         "main": {
           "scope": "targeted",
-          "features": ["clock", "glossary", "links", "matchup", "names", "share", "simulator", "units"],
+          "features": [
+            "clock",
+            "glossary",
+            "links",
+            "matchup",
+            "names",
+            "share",
+            "simulator",
+            "units"
+          ],
           "unit": [
             "tests/unit/aliases44.test.ts",
             "tests/unit/dlc-linker.test.ts",
@@ -476,22 +442,34 @@
       "old": {
         "pr": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
-          "e2e": ["tests/e2e/smoke.spec.ts"],
+          "e2e": [
+            "tests/e2e/smoke.spec.ts"
+          ],
           "data": false,
           "full": true,
-          "paths": ["src/domain/realCost.ts", "src/domain/simulator.ts"],
+          "paths": [
+            "src/domain/realCost.ts",
+            "src/domain/simulator.ts"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
           "e2e": [],
           "data": false,
           "full": true,
-          "paths": ["src/domain/realCost.ts", "src/domain/simulator.ts"],
+          "paths": [
+            "src/domain/realCost.ts",
+            "src/domain/simulator.ts"
+          ],
           "browser": "full"
         }
       }
@@ -523,22 +501,36 @@
       "old": {
         "pr": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
-          "e2e": ["tests/e2e/smoke.spec.ts"],
+          "e2e": [
+            "tests/e2e/smoke.spec.ts"
+          ],
           "data": false,
           "full": true,
-          "paths": ["src/data/index.ts", "src/shared/nav/pageRegistry.ts", "src/shared/styles/tokens.css"],
+          "paths": [
+            "src/data/index.ts",
+            "src/shared/nav/pageRegistry.ts",
+            "src/shared/styles/tokens.css"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
           "e2e": [],
           "data": false,
           "full": true,
-          "paths": ["src/data/index.ts", "src/shared/nav/pageRegistry.ts", "src/shared/styles/tokens.css"],
+          "paths": [
+            "src/data/index.ts",
+            "src/shared/nav/pageRegistry.ts",
+            "src/shared/styles/tokens.css"
+          ],
           "browser": "full"
         }
       }
@@ -570,22 +562,36 @@
       "old": {
         "pr": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
-          "e2e": ["tests/e2e/smoke.spec.ts"],
+          "e2e": [
+            "tests/e2e/smoke.spec.ts"
+          ],
           "data": true,
           "full": true,
-          "paths": ["package.json", "scripts/data_sources.json", "src/data/civs.json"],
+          "paths": [
+            "package.json",
+            "scripts/data_sources.json",
+            "src/data/civs.json"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
           "e2e": [],
           "data": true,
           "full": true,
-          "paths": ["package.json", "scripts/data_sources.json", "src/data/civs.json"],
+          "paths": [
+            "package.json",
+            "scripts/data_sources.json",
+            "src/data/civs.json"
+          ],
           "browser": "full"
         }
       }
@@ -607,7 +613,9 @@
       "old": {
         "pr": {
           "scope": "targeted",
-          "features": ["builds"],
+          "features": [
+            "builds"
+          ],
           "unit": [
             "tests/unit/boSources.test.ts",
             "tests/unit/build41.test.ts",
@@ -625,15 +633,23 @@
             "tests/unit/sources.test.ts",
             "tests/unit/v0300-335.test.ts"
           ],
-          "e2e": ["tests/e2e/practice216.spec.ts", "tests/e2e/sourcePresentation442.spec.ts", "tests/e2e/v0290-322-golden.spec.ts"],
+          "e2e": [
+            "tests/e2e/practice216.spec.ts",
+            "tests/e2e/sourcePresentation442.spec.ts",
+            "tests/e2e/v0290-322-golden.spec.ts"
+          ],
           "data": false,
           "full": false,
-          "paths": ["src/content/schema/data-build-order.json"],
+          "paths": [
+            "src/content/schema/data-build-order.json"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "targeted",
-          "features": ["builds"],
+          "features": [
+            "builds"
+          ],
           "unit": [
             "tests/unit/boSources.test.ts",
             "tests/unit/build41.test.ts",
@@ -659,7 +675,9 @@
           ],
           "data": false,
           "full": false,
-          "paths": ["src/content/schema/data-build-order.json"],
+          "paths": [
+            "src/content/schema/data-build-order.json"
+          ],
           "browser": "capped"
         }
       }
@@ -681,22 +699,32 @@
       "old": {
         "pr": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
-          "e2e": ["tests/e2e/smoke.spec.ts"],
+          "e2e": [
+            "tests/e2e/smoke.spec.ts"
+          ],
           "data": false,
           "full": true,
-          "paths": ["src/content/schema/data-build-order.json"],
+          "paths": [
+            "src/content/schema/data-build-order.json"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
           "e2e": [],
           "data": false,
           "full": true,
-          "paths": ["src/content/schema/data-build-order.json"],
+          "paths": [
+            "src/content/schema/data-build-order.json"
+          ],
           "browser": "full"
         }
       }
@@ -718,22 +746,32 @@
       "old": {
         "pr": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
-          "e2e": ["tests/e2e/smoke.spec.ts"],
+          "e2e": [
+            "tests/e2e/smoke.spec.ts"
+          ],
           "data": false,
           "full": true,
-          "paths": ["src/features/notAudited659/New.tsx"],
+          "paths": [
+            "src/features/notAudited659/New.tsx"
+          ],
           "browser": "capped"
         },
         "main": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
           "e2e": [],
           "data": false,
           "full": true,
-          "paths": ["src/features/notAudited659/New.tsx"],
+          "paths": [
+            "src/features/notAudited659/New.tsx"
+          ],
           "browser": "full"
         }
       }
@@ -749,16 +787,22 @@
       "old": {
         "pr": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
-          "e2e": ["tests/e2e/smoke.spec.ts"],
+          "e2e": [
+            "tests/e2e/smoke.spec.ts"
+          ],
           "data": true,
           "full": true,
           "browser": "capped"
         },
         "main": {
           "scope": "full",
-          "features": ["all"],
+          "features": [
+            "all"
+          ],
           "unit": [],
           "e2e": [],
           "data": true,
@@ -790,21 +834,31 @@
         "pr": {
           "scope": "maintenance",
           "features": [],
-          "unit": ["tests/unit/release*.test.ts"],
+          "unit": [
+            "tests/unit/release*.test.ts"
+          ],
           "e2e": [],
           "data": false,
           "full": false,
-          "paths": [".github/workflows/ci.yml", "scripts/ci-scope.mjs"],
+          "paths": [
+            ".github/workflows/ci.yml",
+            "scripts/ci-scope.mjs"
+          ],
           "browser": "none"
         },
         "main": {
           "scope": "maintenance",
           "features": [],
-          "unit": ["tests/unit/release*.test.ts"],
+          "unit": [
+            "tests/unit/release*.test.ts"
+          ],
           "e2e": [],
           "data": false,
           "full": false,
-          "paths": [".github/workflows/ci.yml", "scripts/ci-scope.mjs"],
+          "paths": [
+            ".github/workflows/ci.yml",
+            "scripts/ci-scope.mjs"
+          ],
           "browser": "none"
         }
       }
@@ -831,17 +885,23 @@
           "e2e": [],
           "data": false,
           "full": false,
-          "paths": ["tests/e2e/v0300-338.spec.ts"],
+          "paths": [
+            "tests/e2e/v0300-338.spec.ts"
+          ],
           "browser": "none"
         },
         "main": {
           "scope": "targeted",
           "features": [],
           "unit": [],
-          "e2e": ["tests/e2e/v0300-338.spec.ts"],
+          "e2e": [
+            "tests/e2e/v0300-338.spec.ts"
+          ],
           "data": false,
           "full": false,
-          "paths": ["tests/e2e/v0300-338.spec.ts"],
+          "paths": [
+            "tests/e2e/v0300-338.spec.ts"
+          ],
           "browser": "capped"
         }
       }

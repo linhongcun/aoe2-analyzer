@@ -38,7 +38,7 @@ describe('移除赛事公告与职业选手（#891）', () => {
       expect(groupPaths).not.toContain('/players');
     }
     expect(PAGES.find((page) => page.key === 'duel')?.component).toBe('Duel');
-    expect(PAGES.find((page) => page.key === 'ladder')?.path).toBe('/ladder');
+    expect(PAGES.find((page) => page.key === 'ladder')).toMatchObject({ path: '/ladder', kind: 'redirect', redirectTo: '/', entry: 'none' });
     expect(PAGES.find((page) => page.key === 'team-bonuses')?.path).toBe('/team-bonuses');
   });
 

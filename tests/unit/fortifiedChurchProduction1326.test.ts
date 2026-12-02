@@ -17,7 +17,6 @@ import {
 } from '../../src/domain/production';
 import { productionToTrainTotal, trainTotalToProduction } from '../../src/domain/productionTransfer';
 import { makeSimContext } from '../../src/domain/simulator';
-import { fitShapes } from '../../src/domain/teamFit';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { mixedTrainingTransfer } from '../../src/features/duel/logic/mixedTrainingTransfer';
@@ -227,13 +226,6 @@ describe('#1326 强化教堂生产计算（共享 unitTrainingSites 单一事实
     const decoded = decodeTrainTotal(new URL(transfer.to, 'https://example.test').search);
     expect(decoded.warnings).toEqual([]);
     expect(evaluateTrainTotal(ctx, decoded.config).total).toEqual({ Food: 200, Gold: 250 });
-
-    // 组队适配
-    const armShapes = fitShapes(ctx.core, ctx.trees, ['Armenians']);
-    expect(armShapes.find((s) => s.rawIds.includes(125))?.locations.map((l) => l.building)).toEqual([1806]);
-    expect(armShapes.find((s) => s.rawIds.includes(1811))?.locations.map((l) => l.building)).toEqual([1806]);
-    const geoShapes = fitShapes(ctx.core, ctx.trees, ['Georgians']);
-    expect(geoShapes.find((s) => s.rawIds.includes(125))?.locations.map((l) => l.building)).toEqual([1806]);
 
     // 持续生产 ↔ 训练总价互转
     const toTotal = productionToTrainTotal(

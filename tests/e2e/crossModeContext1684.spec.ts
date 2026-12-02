@@ -3,9 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import sources from '../../data/sources/data_sources.json' with { type: 'json' };
 
 const mode = (p: Page, name: string) => p.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name, exact: true });
-const team = (p: Page, name: string) => p.getByTestId('team-sections').getByRole('link', { name, exact: true });
 const banner = (p: Page) => p.getByTestId('production-transfer');
-const fit = (civs: string[]) => './#/team-fit?' + new URLSearchParams({ v: '1', mates: civs.slice(1).join(','), candidate: civs[0] || '' });
 const army =
   './#/production?' +
   new URLSearchParams({
@@ -31,37 +29,6 @@ test.beforeEach(({ page }) => {
 test.afterEach(async ({ page }) => {
   expect(runtime.get(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-test('team 1–4: ordered repeated slots, shared destinations, and compare-to-team-bonuses transfer', async ({ page }) => {
-  await page.goto(fit([]));
-  await expect(page.getByTestId('team-current-roster')).toHaveText('尚未选择文明。');
-  await expect(page.locator('.team-workflow-step')).toHaveText(['选队友', '查加成']);
-  const roster = ['Franks', 'Britons', 'Britons'];
-  await page.goto(fit(roster));
-  await expect(page.getByTestId('team-current-roster')).toHaveText('当前阵容：P1 法兰克 · P2 不列颠 · P3 不列颠');
-  await expect(page.getByRole('link', { name: '查看完整团队加成' })).toHaveAttribute('href', (await team(page, '团队加成').getAttribute('href'))!);
-  await page.goto('./#/compare');
-  await page.getByRole('link', { name: '查看这两个文明的团队加成来源' }).click();
-  const players = new URLSearchParams(page.url().split('?')[1]).get('players')!.split(',');
-  await team(page, '文明搭配').click();
-  const params = new URLSearchParams(page.url().split('?')[1]);
-  expect([params.get('candidate'), params.get('mates')]).toEqual(players);
-});
-test('non-roster edits, reload, reset and history never turn the Franks placeholder into a choice', async ({ page }) => {
-  await page.goto('./#/team-bonuses');
-  await page.getByRole('combobox', { name: '当前时代' }).selectOption('3');
-  await page.reload();
-  await expect(team(page, '文明搭配')).toHaveAttribute('href', '#/team-fit');
-  await expect(page.getByTestId('team-current-roster')).toHaveText('当前显示默认法兰克，尚未选定阵容。');
-  await team(page, '文明搭配').click();
-  await page.goBack();
-  await expect(team(page, '文明搭配')).toHaveAttribute('href', '#/team-fit');
-  await page.goto(fit(['Franks']));
-  await team(page, '团队加成').click();
-  await expect(team(page, '文明搭配')).toHaveAttribute('href', /candidate=Franks/);
-  await page.goto('./#/team-bonuses?tv=broken');
-  await page.getByRole('button', { name: '重置队伍方案' }).click();
-  await expect(team(page, '文明搭配')).toHaveAttribute('href', '#/team-fit');
 });
 test('P7/13/14/16: controlled age edit retains provenance, direct URL suppresses it, reset deletes both contexts', async ({ page }) => {
   await page.goto('./#/production?civ=Franks&age=3&rows=38:101:2&walk=4');
@@ -257,7 +224,7 @@ for (const width of [1280, 390, 360])
     test(`team tabs and restored banner: ${width}px ${theme}, keyboard targets and AA`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 360 ? 760 : width === 390 ? 844 : 800 });
       await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
-      await page.goto(fit(['Franks', 'Britons']));
+      await page.goto(army);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const check = async (selector: string) => {
         const root = page.locator(selector);
@@ -270,10 +237,6 @@ for (const width of [1280, 390, 360])
         }
         expect((await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
       };
-      const teamLinks = page.getByTestId('team-sections').getByRole('link');
-      await expect(teamLinks).toHaveCount(2);
-      const tops = await teamLinks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-      expect(new Set(tops).size).toBe(1);
       await page.goto(army);
       await mode(page, '持续生产').click();
       await mode(page, '阵容新增费用').click();

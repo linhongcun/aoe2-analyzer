@@ -1,13 +1,27 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useNavigate, useNavigationType, type Location } from 'react-router-dom';
-import {
-  confirmStatsOriginReplace,
-  nativeEntry,
-  noteStatsOriginReplace,
-  routeHref,
-  sameEntry,
-  type NativeEntry,
-} from '../../shared/ladder-stats/mapStatsReturn';
+export interface NativeEntry {
+  key: string;
+  idx: number | null;
+  href: string;
+}
+
+export function routeHref(location: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+  return location.pathname + location.search + location.hash;
+}
+
+export function nativeEntry(): NativeEntry {
+  return {
+    key: window.history.state?.key ?? 'default',
+    // Native same-document hash entries have no Router index, unlike a cold load.
+    idx: window.history.state?.idx ?? null,
+    href: window.location.hash.slice(1) || '/',
+  };
+}
+
+export function sameEntry(left: NativeEntry, right: NativeEntry) {
+  return left.key === right.key && left.idx === right.idx && left.href === right.href;
+}
 
 export interface MapFrame {
   location: Location;
@@ -22,7 +36,6 @@ interface Write {
   href: string;
   state: unknown;
   replace: boolean;
-  canonicalTactics?: boolean;
   before?: () => void;
   written?: (entry: NativeEntry) => void;
   confirmed?: (frame: MapFrame) => void;
@@ -85,10 +98,6 @@ function createWriter() {
         clear();
         return;
       }
-      const token = frame.location.state?.mapStatsOrigin?.token;
-      if (write.replace && typeof token === 'string') {
-        noteStatsOriginReplace(token, source, write.canonicalTactics ? pending.entry : undefined);
-      }
       pending.timer = window.setTimeout(() => {
         if (waiting === pending) clear();
       }, 1000);
@@ -148,10 +157,6 @@ function createWriter() {
         const complete = waiting;
         clearTimeout(complete.timer);
         waiting = undefined;
-        if (complete.write.canonicalTactics && prior?.mapId === mapId && prior?.detail === detail) {
-          const token = location.state?.mapStatsOrigin?.token;
-          if (typeof token === 'string') confirmStatsOriginReplace(token, entry);
-        }
         if (!complete.write.replace || mapId !== prior?.mapId || (!prior?.detail && detail)) closed = false;
         else if (complete.intent.seal === 'directory' && closed === 'directory-pending') closed = detailIsActive(frame) ? false : 'directory';
         // Confirm committed writes, but never continue an old detail action after its surface was sealed.

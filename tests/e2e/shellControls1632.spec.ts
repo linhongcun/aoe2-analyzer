@@ -31,11 +31,9 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
   const desktop = { width: 1280, height: 800 };
   const routesWithCrumbs = [
     '/siege?unit=1258&n=4&bldg=82',
-    '/ladder',
     '/production?mode=train-total',
     '/buildings',
     '/trade-income',
-    '/team-fit',
     '/team-bonuses',
   ];
 
