@@ -25,7 +25,6 @@ import { discountedCost } from '../../src/domain/costDiscount';
 import { gatherModel, gatherUnsupportedSources, realCostOf, type CivGatherSource } from '../../src/domain/realCost';
 import { calculateConstruction, DEFAULT_CONSTRUCTION, decodeConstruction } from '../../src/domain/construction';
 import { armySupplyResearch, projectArmySupply, type ArmySupplySettings } from '../../src/domain/armySupply';
-import { calculateTradeIncome, newTradeIncomeConfig } from '../../src/domain/tradeIncome';
 import { buildOrders } from '../../src/data/buildOrders';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
@@ -150,7 +149,7 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
     expect(feudalRes.errors).toContain('方案含当前文明或时代不可用的科技，请清除不可用科技。');
   });
 
-  it('默认真实费用、施工停采、持续供给、团战计划、训练对照、商路供给、开局模拟与 #486 ECO 指纹全部零漂移', () => {
+  it('默认真实费用、施工停采、持续供给、团战计划、训练对照、开局模拟与 #486 ECO 指纹全部零漂移', () => {
     // 1. 默认 gatherModel / realCostOf（未显式传 includeCivEcoTechs）：全 56 文明 × 4 时代零变化
     for (const civ of civs) {
       for (const age of [1, 2, 3, 4]) {
@@ -226,35 +225,7 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
     expect(hindRow).toBeDefined();
     expect(hindRow!.techs).not.toContain(506);
 
-    // 6. 商路供给 (#/trade-income) 带入含/不含 506 的印度斯坦方案均合法且目标金耗一致
-    const tradeProdBase: ProductionConfig = {
-      civ: 'Hindustanis',
-      age: 3,
-      walk: 3,
-      farm: 1,
-      techs: [],
-      rows: [{ unit: 329, building: 101, count: '1' }],
-    };
-    const tradeWithout = calculateTradeIncome(ctx, {
-      ...newTradeIncomeConfig(),
-      civ: 'Hindustanis',
-      age: 3,
-      targetMode: 'production',
-      source: encodeProduction(tradeProdBase),
-    });
-    const tradeWith = calculateTradeIncome(ctx, {
-      ...newTradeIncomeConfig(),
-      civ: 'Hindustanis',
-      age: 3,
-      targetMode: 'production',
-      source: encodeProduction({ ...tradeProdBase, techs: [506] }),
-    });
-    expect(tradeWithout.errors).toEqual([]);
-    expect(tradeWith.errors).toEqual([]);
-    expect(Number(tradeWithout.target!.toFixed(2))).toBe(163.64);
-    expect(tradeWith.target).toBe(tradeWithout.target);
-
-    // 7. 开局模拟 (buildSim) 显式手动研究 506 不触发大干道采金倍率（可达检查点 + 研究先于采样 + 正对照防空过）
+    // 6. 开局模拟 (buildSim) 显式手动研究 506 不触发大干道采金倍率（可达检查点 + 研究先于采样 + 正对照防空过）
     const ecoClone = structuredClone(ECO as unknown as EcoData);
     ecoClone.villager.trainTime = 100;
     ecoClone.buildings[82] = { ...(ecoClone.buildings[82] ?? { buildTime: 1, cost: {} }), buildTime: 1, cost: {} };

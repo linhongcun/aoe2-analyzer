@@ -35,7 +35,6 @@ export const SCHEMA_CATALOG = {
       ['market', 'market'],
       ['relic_income', 'relic-income'],
       ['charge_attack', 'charge-attack'],
-      ['trade_income', 'trade-income'],
       ['generate_resource', 'generate-resource'],
       ['catalog-introductions', 'catalog-introductions'],
       ['mapCatalog', 'map-catalog'],

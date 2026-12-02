@@ -52,16 +52,15 @@ dat 或 aoe2techtree 有变更，或者传入 `--force` 时，先跑：
 6. `scripts/market_build.py`
 7. `scripts/garrison_build.py`
 8. `scripts/garrison_general_build.py`
-9. `scripts/trade_income_build.py`
-10. `scripts/construction_build.py`
-11. `scripts/team_bonuses_build.py`
-12. `scripts/garrison_healing_build.py`
-13. `scripts/relic_income_build.py`
-14. `scripts/generate_resource_build.py`
-15. `scripts/charge_attack_build.py`
-16. `scripts/build_orders_check.ts`
-17. `scripts/effects_audit.ts`
-18. `scripts/stats_crosscheck.py`
+9. `scripts/construction_build.py`
+10. `scripts/team_bonuses_build.py`
+11. `scripts/garrison_healing_build.py`
+12. `scripts/relic_income_build.py`
+13. `scripts/generate_resource_build.py`
+14. `scripts/charge_attack_build.py`
+15. `scripts/build_orders_check.ts`
+16. `scripts/effects_audit.ts`
+17. `scripts/stats_crosscheck.py`
 
 差异记录写到 `data/patch-notes/<补丁号>.json`，并由 `scripts/patch_notes.py` 排成 `docs/patch-notes/<补丁号>.md`。这是本次差异说明，不是补丁档案。改了记录后运行 `python3 scripts/patch_notes.py` 重排，`--check` 只核对。
 

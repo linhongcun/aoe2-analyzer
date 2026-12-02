@@ -41,7 +41,6 @@ const HISTORICAL_INPUT: HistoricalInput = {
       'generate_resource',
       'market',
       'relic_income',
-      'trade_income',
     ].map((name) => [`src/data/${name}.json`, ['DE Update 185872 (2026-09-23)']]),
   ),
 };

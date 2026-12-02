@@ -44,7 +44,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
-  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 14 项', () => {
+  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 13 项', () => {
     const html = home();
     const menu = TOOL_GROUPS.flatMap((group) => group.sections);
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
@@ -62,7 +62,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(true);
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
-    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(14);
+    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(13);
     expect(menuHtml).not.toContain('tools-footer');
   });
 
@@ -72,7 +72,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
         ['duel', 'simulator', 'siege', 'garrison-healing'],
-        ['production', 'eco-payoff', 'builds', 'construction', 'trade-income', 'relic-income', 'market'],
+        ['production', 'eco-payoff', 'builds', 'construction', 'relic-income', 'market'],
         ['compare', 'team-bonuses'],
         ['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
       ]);
@@ -92,12 +92,12 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     const economy = HOME_GROUPS.find((g) => g.key === 'economy')!;
     expect(economy.subgroups?.map((sg) => [sg.key, sg.title, sg.sections.map((s) => s.key)])).toEqual([
       ['capacity', '产能与开局', ['production', 'eco-payoff', 'builds']],
-      ['build-gold', '建造与金流', ['construction', 'trade-income', 'relic-income', 'market']],
+      ['build-gold', '建造与金流', ['construction', 'relic-income', 'market']],
     ]);
     const drawerEconomy = economy.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
     expect(splitGroupSubgroups(economy, drawerEconomy)?.map((sg) => [sg.key, sg.sections.map((s) => s.key)])).toEqual([
       ['capacity', ['eco-payoff', 'builds']],
-      ['build-gold', ['construction', 'trade-income', 'relic-income', 'market']],
+      ['build-gold', ['construction', 'relic-income', 'market']],
     ]);
     expect(splitGroupSubgroups(HOME_GROUPS[0]!, HOME_GROUPS[0]!.sections)).toBeNull();
   });
@@ -205,11 +205,11 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('移动抽屉分组剔除 4 个常用工具后恰为 10 项且 href 不重复', () => {
+  it('移动抽屉分组剔除 4 个常用工具后恰为 9 项且 href 不重复', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
     const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(hrefs).toHaveLength(10);
-    expect(new Set(hrefs).size).toBe(10);
+    expect(hrefs).toHaveLength(9);
+    expect(new Set(hrefs).size).toBe(9);
     for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
   });
 });

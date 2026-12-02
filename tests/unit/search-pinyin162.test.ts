@@ -120,7 +120,6 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
       ['经济回本', '/eco-payoff'],
       ['jjhb', '/eco-payoff'],
       ['拍城堡', '/construction'],
-      ['商车', '/trade-income'],
       ['换资源', '/market'],
       ['草药', '/garrison-healing'],
       ['团队加成', '/team-bonuses'],
@@ -130,6 +129,12 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
         `${query} -> ${expectedHref}`,
       ).toBe(true);
     }
+
+    for (const query of ['商车', '商船', '商路收益', '商路供给', '贸易', 'trade']) {
+      expect(search(items, query).some((item) => item.kind === 'page' && item.href === '/trade-income'), `${query} 不应命中退役商路工具`).toBe(false);
+    }
+    expect(search(items, '贸易').some((item) => item.href === '/unit/17'), '贸易船单位仍保留').toBe(true);
+    expect(search(items, '贸易').some((item) => item.href === '/unit/128'), '贸易车单位仍保留').toBe(true);
     expect(items.filter((item) => item.kind === 'page' && item.href === '/team-bonuses')).toHaveLength(1);
     const pyJson = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
     expect(pyJson['产能与开局']).toBeUndefined();

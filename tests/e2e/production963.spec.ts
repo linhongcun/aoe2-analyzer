@@ -129,39 +129,25 @@ test('#963 点当前模式保留参数，另一模式仍去原来的入口', asy
   await expect(page.locator('header.tool-head').getByRole('navigation', { name: '生产模式' })).toBeVisible();
 });
 
-test('#963 相关工具保留原文和地址，商路入口带入当前方案', async ({ page }) => {
+test('#963 相关工具保留 3 条 1v1 原文和地址且无商路入口', async ({ page }) => {
   await page.setViewportSize(VIEW);
   const related = page.getByRole('navigation', { name: '相关工具' });
-  const trade = related.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true });
   for (const path of ['/production', KNIGHTS]) {
     await open(page, path);
     const currentCiv = await page.locator('#production-civ').getAttribute('data-value');
     const currentAge = await page.getByLabel('生产时代', { exact: true }).inputValue();
+    await expect(related.getByRole('link')).toHaveCount(3);
     await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
     await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute(
       'href',
       `#/eco-payoff?civ=${encodeURIComponent(currentCiv!)}&age=${currentAge}`,
     );
+    await expect(related).toContainText('沿用当前文明与时代');
     await expect(related.getByRole('link', { name: '结合当前局面查看混兵条件', exact: true })).toHaveCount(0);
     await expect(related.getByRole('link', { name: '在团战计划中约定主副兵种', exact: true })).toHaveCount(0);
     await expect(related.getByRole('link', { name: '另查固定圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
-    const source = new URLSearchParams((await trade.getAttribute('href'))!.split('?')[1]);
-    expect(source.get('mode')).toBe('production');
-    expect(source.get('civ')).toBe(currentCiv);
-    expect(source.get('age')).toBe(currentAge);
-    const plan = new URLSearchParams(source.get('source')!);
-    expect(plan.get('civ')).toBe(currentCiv);
-    expect(plan.get('age')).toBe(currentAge);
-    expect(plan.get('walk')).toBe(await page.getByLabel('木金石单程距离', { exact: true }).inputValue());
-    expect(plan.get('farm')).toBe(await page.getByLabel('农田单程距离', { exact: true }).inputValue());
-    const rows = await page.getByTestId('production-row').evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const unit = node.querySelector('.unitpick .cp-trigger')?.getAttribute('data-value') ?? '';
-        const value = (label: string) => (node.querySelector(`[aria-label$="${label}"]`) as HTMLInputElement | HTMLSelectElement).value;
-        return `${unit}:${value('建筑')}:${value('数量')}`;
-      }),
-    );
-    expect(plan.get('rows')).toBe(rows.join(','));
+    await expect(related.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true })).toHaveCount(0);
+    await expect(related).not.toContainText('修正当前生产配置后可带入商路供给');
     await expect(page.getByTestId('production-total')).toBeVisible();
     for (const key of ['Food', 'Wood', 'Gold', 'Stone']) await expect(page.getByTestId('production-resource-' + key)).toContainText('人');
   }
@@ -169,20 +155,22 @@ test('#963 相关工具保留原文和地址，商路入口带入当前方案', 
   await open(page);
   expect(await page.getByTestId('production-total').innerText()).not.toBe(knightsTotal);
   await pickProductionCiv(page, 'Britons');
-  const canonical = new URL(page.url()).hash.slice(1).split('?')[1];
-  const carried = new URLSearchParams((await trade.getAttribute('href'))!.split('?')[1]);
-  expect(carried.get('source')).toBe(canonical);
-  await trade.click();
-  await expect(page.getByTestId('trade-income-page')).toBeVisible();
-  expect(new URL(page.url()).hash).toContain('mode=production');
-  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('source')).toBe(canonical);
+  await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute(
+    'href',
+    '#/eco-payoff?civ=Britons&age=3',
+  );
 
   await open(page, '/production?civ=Nope&rows=83:109:1');
   await expect(page.locator('.production-summary').getByRole('alert')).toContainText('链接中的文明无效');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
   await expect(page.getByText('请先修正链接错误，再复制方案。', { exact: true })).toBeVisible();
+  await expect(related.getByRole('link')).toHaveCount(3);
+  await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
+  await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute('href', '#/eco-payoff');
+  await expect(related.getByRole('link', { name: '另查固定圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
   await expect(related.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true })).toHaveCount(0);
-  await expect(related).toContainText('修正当前生产配置后可带入商路供给。');
+  await expect(related).not.toContainText('修正当前生产配置后可带入商路供给');
+  await expect(related).not.toContainText('沿用当前文明与时代');
   await expect(page.locator('.production-summary').getByRole('button', { name: '重置方案', exact: true })).toBeVisible();
 
   await open(page, '/production?rows=');

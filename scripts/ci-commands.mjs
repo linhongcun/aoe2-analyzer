@@ -41,7 +41,6 @@ export const DATA_CHECKS = [
     'market',
     'garrison',
     'garrison_general',
-    'trade_income',
     'construction',
     'team_bonuses',
     'garrison_healing',

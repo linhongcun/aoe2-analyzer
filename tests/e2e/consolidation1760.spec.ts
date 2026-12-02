@@ -32,15 +32,15 @@ async function openThemed(page: Page, route: string, viewport: { width: number; 
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-test('#1760 首页 4 大支柱 19 项映射、桌面 3 列/窄桌面 2 列工具面板与移动抽屉真 2 列零溢出', async ({ page }) => {
+test('#1760 首页 4 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具面板与移动抽屉真 2 列零溢出', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
-    // 1. 桌面 1280×800：4 资料卡 + 4 常用工具 + 15 目录项（经济与建造 3+4 分层），工具下拉 3 列 14 项零重复图标
+    // 1. 桌面 1280×800：4 资料卡 + 4 常用工具 + 14 目录项（经济与建造 3+3 分层），工具下拉 3 列 13 项零重复图标
     await openThemed(page, '/', { width: 1280, height: 800 }, theme);
     await expect(page.locator('#home .home-ref-card')).toHaveCount(4);
     await expect(page.locator('#home .home-quick-item')).toHaveCount(4);
     await expect(page.locator('#home .home-group-title')).toHaveText(PILLARS);
-    await expect(page.locator('#home .home-group a')).toHaveCount(15);
-    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 3 项', '建造与金流 4 项']);
+    await expect(page.locator('#home .home-group a')).toHaveCount(14);
+    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 3 项', '建造与金流 3 项']);
     await expect(page.getByTestId('home-search')).toContainText('搜索文明、单位、科技、经济回本…');
 
     // 每个支柱组内图标零重复
@@ -56,7 +56,7 @@ test('#1760 首页 4 大支柱 19 项映射、桌面 3 列/窄桌面 2 列工具
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-title')).toHaveText(PILLARS);
-    await expect(panel.getByRole('link')).toHaveCount(14);
+    await expect(panel.getByRole('link')).toHaveCount(13);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
 
     // 窄桌面 960×800：2 列且 .tools-col-stack 跨满两列内部 2 列平排（零半行空洞）
@@ -99,7 +99,7 @@ test('#1760 首页 4 大支柱 19 项映射、桌面 3 列/窄桌面 2 列工具
             return { x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height, overflow: el.scrollWidth > el.clientWidth + 1 };
           }),
         );
-      expect(econItems).toHaveLength(6);
+      expect(econItems).toHaveLength(5);
       expect(econItems.every((item) => item.h >= 44 && !item.overflow)).toBe(true);
       expect(Math.abs(econItems[0]!.y - econItems[1]!.y)).toBeLessThanOrEqual(2);
       expect(econItems[1]!.x - econItems[0]!.x).toBeGreaterThan(80);
@@ -112,7 +112,7 @@ test('#1760 首页 4 大支柱 19 项映射、桌面 3 列/窄桌面 2 列工具
   }
 });
 
-test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/商车/换资源/草药/团队加成）与零退役残留', async ({ page }) => {
+test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/换资源/草药/团队加成）与零退役残留', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/');
   await page.getByTestId('home-search').click();
@@ -123,13 +123,16 @@ test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/商车/换资
     ['经济回本', '经济科技收益'],
     ['jjhb', '经济科技收益'],
     ['拍城堡', '多人施工'],
-    ['商车', '商路供给'],
     ['换资源', '市场买卖'],
     ['草药', '驻军回血'],
     ['团队加成', '团队加成'],
   ] as const) {
     await input.fill(query);
     await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: label }).first(), query).toBeVisible();
+  }
+  for (const query of ['商车', '商船', '商路收益', '商路供给', '贸易', 'trade']) {
+    await input.fill(query);
+    await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: '商路供给' }), query).toHaveCount(0);
   }
   await input.fill('团队加成');
   await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: '团队加成' })).toHaveCount(1);

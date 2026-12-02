@@ -56,7 +56,7 @@ for (const width of [360, 375, 390, 1280])
     });
 
 for (const [oldPath, destination, selector] of [
-  ['/trade', '/trade-income', '[data-testid="trade-income-page"]'],
+  ['/trade', '/', '#home'],
   ['/garrison', '/garrison-healing', '[data-testid="garrison-healing-page"]'],
   ['/garrison-general', '/garrison-healing', '[data-testid="garrison-healing-page"]'],
 ])

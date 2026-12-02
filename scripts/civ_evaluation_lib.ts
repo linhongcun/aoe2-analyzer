@@ -32,7 +32,6 @@ import {
   type NavalEvalSliceKey,
   type NavalEvaluationData,
   type RelicIncomeLite,
-  type TradeIncomeLite,
   type UnitRankCache,
 } from '../src/domain/civEvaluationTypes';
 import type { Trees } from '../src/domain/types';
@@ -62,7 +61,6 @@ export function loadCivEvalContext(): CivEvalContext {
   const pins = readJson<DataSourcesFile>('data/sources/data_sources.json');
   const trees = readJson<Trees>('data/game/trees.json');
   const generateResource = readJson<GenerateResourceLite>('data/game/generate_resource.json');
-  const tradeIncome = readJson<TradeIncomeLite>('data/game/trade_income.json');
   const armyResearch = readJson<ArmyResearchLite>('data/game/army_research.json');
   return {
     civs,
@@ -71,7 +69,6 @@ export function loadCivEvalContext(): CivEvalContext {
     eco: ECO,
     relicIncome: RELIC_INCOME_RAW as RelicIncomeLite,
     generateResource,
-    tradeIncome,
     armyResearch,
     metaSource: {
       patch: String(pins.patch.build),
