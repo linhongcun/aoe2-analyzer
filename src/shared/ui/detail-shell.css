@@ -1,0 +1,419 @@
+/* issue 1779：五类百科详情页共享骨架（双模式头图 + 960px 两栏吸顶 + 三段流 + 全宽跳出 + 12px 统一锚点避让）。
+ * 全量消费 tokens.css 语义令牌，零硬编码色值、零外部资源、零反向依赖。 */
+
+/* —— 1. 共享详情头图（DetailHero） —— */
+.dh-hero {
+  position: relative;
+  overflow: visible;
+  margin: var(--space-3) 0 var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+}
+
+.dh-hero:has(.cp-panel) {
+  z-index: 10;
+}
+
+@media (max-width: 899px) {
+  .dh-hero:has(.cp-panel) {
+    z-index: 60;
+  }
+}
+
+/* 独立背景裁剪层：所有背景图、纯令牌渐变与遮罩在此裁剪，外层 .dh-hero 恒为 overflow: visible 防裁弹层 */
+.dh-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.dh-hero-pattern {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 92% 14%, var(--color-accent-soft) 0%, transparent 52%),
+    linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-2) 100%);
+}
+
+.dh-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-mid) 56%, var(--color-hero-scrim-edge) 100%);
+}
+
+.dh-hero-token > .dh-hero-bg > .dh-hero-scrim {
+  opacity: 0.45;
+}
+
+.dh-hero-top,
+.dh-hero-body {
+  position: relative;
+  z-index: 1;
+}
+
+.dh-hero-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-5);
+  align-items: start;
+}
+
+.dh-hero.no-media > .dh-hero-body {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dh-hero.no-actions > .dh-hero-body {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.dh-hero.no-media.no-actions > .dh-hero-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dh-media {
+  flex: 0 0 auto;
+}
+
+.dh-main {
+  min-width: 0;
+}
+
+.dh-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.dh-kicker {
+  margin: 0 0 var(--space-1);
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+/* 单位、建筑与科技头图统一框装图标（桌面 84x84 内净 82x82，窄屏 60x60 内净 58x58） */
+:is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) {
+  box-sizing: border-box;
+  width: 84px;
+  height: 84px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+:is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) > img.uico.big {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+/* 建筑头图目录造价 + 面板工期成组胶囊（.dh-pill-group 整组防拆行） */
+.dh-pill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.dh-pill-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+
+.dh-pill-label {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dh-pill-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--color-border);
+  flex: 0 0 auto;
+}
+
+.dh-pill-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dh-pill-item .rico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+/* 中和 BonusDetail 保留 .dhead 时的遗留 flex / :nth-child(2) 规则，避免拉伸 .dh-media */
+.detail .dh-hero.dhead {
+  display: block;
+}
+
+.detail .dh-hero.dhead > :nth-child(2) {
+  flex: initial;
+}
+
+@media (max-width: 900px) {
+  .dh-hero {
+    margin: var(--space-2) 0 var(--space-3);
+    padding: 14px var(--space-4);
+  }
+
+  .dh-hero-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .dh-hero.no-media > .dh-hero-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dh-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+@media (max-width: 600px) {
+  .dh-pill-sep {
+    display: none;
+  }
+}
+
+@media (max-width: 430px) {
+  .dh-hero {
+    padding: var(--space-3) 14px;
+  }
+}
+
+/* —— 2. 共享详情外壳（DetailShell：960px 两栏吸顶 + 三段流 + 全宽跳出） —— */
+.ds-shell {
+  display: block;
+  min-width: 0;
+}
+
+/* 统一锚点避让：严格对齐 DetailChapterNav 的 nav.bottom + 12px 边界判定 */
+.ds-shell [id] {
+  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);
+}
+
+/* 无 contextBar 直接紧接章节条时（文明/科技）留 20px > 12.5px，确保文明页初始高亮严格为「身份」 */
+.ds-shell > nav.detail-chapters {
+  margin-bottom: 0;
+}
+
+.ds-shell > nav.detail-chapters + .ds-grid {
+  margin-top: var(--space-5);
+}
+
+.ds-shell > nav.detail-chapters + .ds-context-bar {
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.ds-context-bar {
+  min-width: 0;
+}
+
+.ds-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.ds-main,
+.ds-main-rest,
+.ds-aside,
+.ds-full {
+  min-width: 0;
+}
+
+.ds-main,
+.ds-main-rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ds-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ds-aside-sticky {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ds-full {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+}
+
+/* 科技详情窄屏：研究卡前置到作用对象之前 */
+.ds-grid.is-tech-order > .ds-aside {
+  order: -1;
+}
+
+/* 桌面两栏断点严格对齐 UX 规格（>= 960px 双栏，< 960px 单列） */
+@media (min-width: 960px) {
+  .ds-grid.has-aside {
+    grid-template-columns: minmax(0, 1fr) 332px;
+    column-gap: var(--space-6);
+    row-gap: var(--space-5);
+    grid-template-areas: 'main aside';
+  }
+
+  .ds-grid.has-aside.has-main-rest {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'main aside'
+      'main-rest aside';
+  }
+
+  .ds-grid.has-aside > .ds-main {
+    grid-area: main;
+  }
+
+  .ds-grid.has-aside > .ds-main-rest {
+    grid-area: main-rest;
+  }
+
+  .ds-grid.has-aside > .ds-aside {
+    grid-area: aside;
+    align-self: stretch;
+  }
+
+  .ds-grid.is-tech-order > .ds-aside {
+    order: 0;
+  }
+
+  .ds-aside-sticky {
+    position: sticky;
+    top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);
+  }
+}
+
+/* —— 3. 共享右栏卡片与 CTA 原语 —— */
+.ds-card {
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.ds-card-title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-family: var(--font-serif);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ds-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.ds-cta-primary,
+.ds-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ds-cta-primary {
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ds-cta-primary:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+
+.ds-cta-secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.ds-cta-secondary:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+  color: var(--color-text);
+}
+
+:is(.ds-cta-primary, .ds-cta-secondary):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .ds-card {
+    padding: var(--space-4);
+  }
+}

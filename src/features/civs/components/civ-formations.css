@@ -11,10 +11,6 @@
   margin: 0;
 }
 
-.civ-formations :is(h2, h3, .formation-entity) {
-  scroll-margin-top: calc(var(--nav-h) + 64px);
-}
-
 .formation-section-head {
   display: flex;
   flex-wrap: wrap;
@@ -48,7 +44,6 @@
 }
 
 .civ-read .formation-meta .num {
-  color: inherit;
   font-weight: 500;
 }
 

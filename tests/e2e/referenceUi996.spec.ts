@@ -38,12 +38,10 @@ test('#996 科技详情研究分区与移动卡片不遮挡', async ({ page }) =
     );
     expect(boxes).toHaveLength(3);
     expect(boxes[1]!.y).toBe(boxes[0]!.y);
-    if (width > 900) {
-      expect(boxes[2]!.y).toBe(boxes[0]!.y);
-      expect(boxes[2]!.x).toBeGreaterThanOrEqual(boxes[1]!.x + boxes[1]!.width);
-    } else expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
+    expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.locator('.td-history > summary').click();
-  await expect(page.locator('.td-history')).toHaveAttribute('open');
+  await expect(page.locator('.td-history')).toHaveCount(0);
+  await page.locator('.td-special-summary').click();
+  await expect(page.locator('details.td-special-details')).toHaveAttribute('open');
 });

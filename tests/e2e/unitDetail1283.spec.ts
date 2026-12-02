@@ -45,8 +45,8 @@ test('#1283 首屏属性置顶、前摇两位小数、右栏训练摘要与深�
     const rngBox = (await core.locator('[data-stat="rng"]').boundingBox())!;
     expect(Math.abs(rngBox.height - spdBox.height)).toBeLessThanOrEqual(2);
 
-    const costCol = core.locator('.ud-cost-col');
-    await expect(costCol.getByRole('heading', { name: '目录造价与训练', exact: true })).toBeVisible();
+    const costCol = page.locator('#unit .ud-cost-col');
+    await expect(costCol.getByRole('heading', { name: '权威造价与训练', exact: true })).toBeVisible();
     const trainSummary = costCol.locator('[data-t="catalog-training"]');
     await expect(trainSummary).toContainText('训练时间');
     await expect(trainSummary).toContainText('30 秒');
@@ -56,11 +56,13 @@ test('#1283 首屏属性置顶、前摇两位小数、右栏训练摘要与深�
     await expect(trainSummary).toContainText('帝王时代');
 
     await checkNoNumWrap(core);
+    await checkNoNumWrap(costCol);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     if (width === 1280) {
       const axe = await new AxeBuilder({ page })
         .include('#unit-core')
+        .include('.ud-cost-col')
         .include('.ud-garrison-empty')
         .include('.ud-cr-compact-wrap')
         .withRules(['color-contrast'])

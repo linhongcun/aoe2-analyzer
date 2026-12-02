@@ -48,8 +48,17 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
   const shown = buildingId === MARKET_BUILDING_ID;
   useEffect(() => {
     if (!shown || location.hash !== `#${MARKET_FEE_ANCHOR}`) return;
-    const timer = window.setTimeout(() => document.getElementById(MARKET_FEE_ANCHOR)?.scrollIntoView({ block: 'start' }), 0);
-    return () => window.clearTimeout(timer);
+    // issue 1779：双 rAF 等待 DetailChapterNav 首次同步 --detail-nav-top / --detail-chapter-bar-h，确保标题不被吸顶条遮挡。
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        document.getElementById(MARKET_FEE_ANCHOR)?.scrollIntoView({ block: 'start' });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      if (inner) window.cancelAnimationFrame(inner);
+    };
   }, [location.hash, shown]);
   if (!shown) return null;
   const data = facts ?? marketFeeFacts();

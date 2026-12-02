@@ -50,8 +50,8 @@ test('Issue 1456 单位详情子形态解锁模拟器、满科技数值、切档
   // 1) 1740 孟加拉精锐战车（近战）：模拟器解锁、满科技数值、无 bt 行、UnitBlast、12 项 RelatedTechs、切档保留 ?tab=sim
   await page.goto('./#/unit/1740?tab=sim');
   await expect(page.locator('#unit h1')).toContainText('精锐战车（近战）');
-  await expect(page.locator('#unit-core')).toContainText('训练造价');
-  await expect(page.locator('#unit-core')).toContainText('归属原单位，不单独进入持续生产');
+  await expect(page.locator('#unit [data-t="unit-aside"]')).toContainText('训练造价');
+  await expect(page.locator('#unit [data-t="unit-aside"]')).toContainText('归属原单位，不单独进入持续生产');
   await expect(page.getByRole('region', { name: '范围攻击与友方误伤' })).toBeVisible();
   await expect(page.locator('#unit-related a[href="#/tech/833"]')).toHaveText('派');
   await expect(page.locator('#unit-related')).toContainText('以上仅列作用于当前形态的已编码数值科技');
