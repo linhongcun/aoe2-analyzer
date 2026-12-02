@@ -9,7 +9,7 @@
 #about-data .about-summary p:last-child { margin-bottom: 0; }
 #about-data .about-card h2 { margin: 0 0 12px; font-family: var(--font-serif); font-size: var(--fs-h2); }
 #about-data .about-patch-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-#about-data .about-patch-list a { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; }
+#about-data .about-patch-list a { display: flex; align-items: center; gap: 4px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; }
 #about-data .about-actions .btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius-md); text-decoration: none; }
 @media (max-width: 720px) {
   #about-data .about-patch-list { grid-template-columns: minmax(0, 1fr); }

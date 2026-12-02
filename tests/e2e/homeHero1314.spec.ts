@@ -15,7 +15,8 @@ function watchPage(page: Page) {
   page.on('response', (response) => {
     if (HERO_PATH_RE.test(response.url())) heroResponses.push(response);
     const host = new URL(response.url()).host;
-    if (!['127.0.0.1:4205', 'localhost:4205'].includes(host) && /\.(woff2?|png|jpe?g|webp|avif)(?:\?|$)/i.test(response.url())) externalBad.push(response.url());
+    const pageHost = new URL(page.url()).host;
+    if (host !== pageHost && /\.(woff2?|png|jpe?g|webp|avif)(?:\?|$)/i.test(response.url())) externalBad.push(response.url());
   });
   return { errors, heroResponses, externalBad };
 }

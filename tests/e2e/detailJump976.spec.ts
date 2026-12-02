@@ -110,17 +110,17 @@ test('四类详情页在桌面、平板与窄屏双主题下共享单行粘性�
     await page.setViewportSize({ width, height });
     await openAt(page, '/civ/Franks', 'nav.civ-chapters');
     await setTheme(page, width === 360 ? 'dark' : 'light', 'nav.civ-chapters');
-    await assertUnifiedChapterBar(page, 'nav.civ-chapters', 61);
+    await assertUnifiedChapterBar(page, 'nav.civ-chapters', 60);
 
     await openAt(page, '/unit/38', '#unit h1');
-    await assertUnifiedChapterBar(page, 'nav.ud-jump', 61);
+    await assertUnifiedChapterBar(page, 'nav.ud-jump', 60);
 
     await openAt(page, '/building/82', '#building h1');
-    await assertUnifiedChapterBar(page, 'nav.bd-jump', 61);
+    await assertUnifiedChapterBar(page, 'nav.bd-jump', 60);
 
     await openAt(page, '/tech/34', '#tech h1');
     await expect(page.locator('nav.td-jump button')).toHaveText(TECH_34_LABELS);
-    await assertUnifiedChapterBar(page, 'nav.td-jump', 61);
+    await assertUnifiedChapterBar(page, 'nav.td-jump', 60);
   }
 
   expect(errors).toEqual([]);

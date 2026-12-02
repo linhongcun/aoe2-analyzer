@@ -278,7 +278,7 @@ footer.editorial-footer .footer-sources summary { min-height: 44px; box-sizing: 
   footer.editorial-footer .footer-version { text-align: center; }
 }
 @media (max-width: 600px) {
-  footer.editorial-footer .footer-feedback a.fblink { min-height: 44px; margin-block: -8px; padding-block: 8px; border: 0; background: transparent; }
+  footer.editorial-footer .footer-feedback a.fblink { min-height: 44px; margin-block: -8px 0; padding-block: 8px 0; border: 0; background: transparent; }
   footer.editorial-footer .footer-feedback a.fblink .ic { width: 14px; height: 14px; }
 }
 @media (min-width: 901px) {
@@ -364,7 +364,7 @@ footer.editorial-footer .note {
 }
 footer.editorial-footer .footer-sources {
   max-width: 860px;
-  margin: auto;
+  margin: var(--space-4) auto 0;
 }
 footer.editorial-footer .footer-sources summary {
   display: list-item;

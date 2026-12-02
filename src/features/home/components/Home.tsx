@@ -161,7 +161,7 @@ function HomeContent() {
                     ))}
                   </div>
                 ) : (
-                  <ToolList sections={group.sections} cols={group.sections.length === 3 ? '3' : '2'} />
+                  <ToolList sections={group.sections} cols={group.sections.length === 4 ? '2' : '3'} />
                 )}
               </section>
             );
