@@ -107,7 +107,7 @@ describe('地图页标记 #935 / #1757', () => {
 
   it('空地址渲染轻量标准随机地图目录与默认首图，彻底移除 SD3 与战术/路位噪声', () => {
     const html = page();
-    expect(html).toContain('<h1 class="page-heading">标准随机地图</h1>');
+    expect(html).toContain('<h1>标准随机地图</h1>');
     expect(html).toContain(`收录 <span class="num nw">${catalog.maps.length} 张</span>标准随机地图`);
     expect(html).toContain('data-map-id="arabia"');
     expect(html).toContain(`${catalog.maps.length} / ${catalog.maps.length}`);

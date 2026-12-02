@@ -55,7 +55,7 @@ test.describe('#965 文明加成按文明分组', () => {
     await page.getByRole('radio', { name: '团队', exact: true }).click();
     await page.getByRole('radio', { name: /仅文本/ }).click();
     await expect.poll(() => page.locator('#blist li').count()).toBeGreaterThan(0);
-    await expect(page.locator('#blist li').first().locator('.tag.team')).toHaveText('团队');
+    await expect(page.locator('#blist li').first().locator('.tag.team')).toHaveText('团队加成 · 1v1 本方常驻');
     await expect(page.locator('#blist li').first().locator('.bg-lv')).toHaveText('仅文本');
     await page.locator('#bq').fill('没有这个加成zz');
     await expect(page.getByRole('status')).toContainText('没有符合条件的加成。');

@@ -7,7 +7,7 @@ import { bonusLevel, LEVEL_ZH, type BonusLevel } from '../../../domain/bonusUsag
 import { CivIcon } from '../../../shared/ui/art';
 import { BonusText } from '../../../shared/ui/BonusBody';
 import { Icon } from '../../../shared/ui/Icon';
-import { ListHead } from '../../../shared/ui/layout';
+import { CatalogShell } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
 import './bonusList.css';
@@ -154,7 +154,23 @@ export default function BonusList() {
   };
   return (
     <section id="bonuses" className="pane" ref={rootRef}>
-      <ListHead level={1} title="文明加成" desc={`${civs.length} 个文明的 ${ALL.length} 条文明与团队加成，按文明分组`} />
+      <CatalogShell
+        current="bonuses"
+        title="文明加成"
+        en="Civ Bonuses"
+        metricUnit="条加成"
+        metricNote={
+          <>
+            <span className="num nw">{civs.length}</span> 个文明 · 1v1 口径
+          </>
+        }
+        description={
+          <>
+            <span className="num nw">{civs.length}</span> 个文明的 <span className="num nw">{ALL.length} 条</span>文明与团队加成，按文明分组；1v1
+            下团队加成对本方常驻生效。
+          </>
+        }
+      />
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : { role: 'search' as const, 'aria-label': '筛选文明加成' })}>
         <div className="bon-filter-main" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>
           <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索加成或文明（中/英）" />
@@ -241,13 +257,26 @@ export default function BonusList() {
                   {group.rows.map((b) => {
                     const level = levelOf(b);
                     return (
-                      <li key={b.id} className="bg-row">
+                      <li key={b.id} className={b.team ? 'bg-row is-team' : 'bg-row'}>
                         <Link to={`/civ/${b.civ}/bonus/${b.idx}`}>
-                          {b.team && <span className="tag team">团队</span>}
-                          <span className="bg-zh">
-                            <BonusText b={b} linked={false} />
-                          </span>
-                          <span className={'tag bg-lv ' + (level === 'none' ? 'txt' : 'ok')}>{LEVEL_ZH[level]}</span>
+                          {b.team ? (
+                            <>
+                              <span className="bg-team-top">
+                                <span className="tag team">团队加成 · 1v1 本方常驻</span>
+                                <span className={'tag bg-lv ' + (level === 'none' ? 'txt' : 'ok')}>{LEVEL_ZH[level]}</span>
+                              </span>
+                              <span className="bg-zh">
+                                <BonusText b={b} linked={false} />
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="bg-zh">
+                                <BonusText b={b} linked={false} />
+                              </span>
+                              <span className={'tag bg-lv ' + (level === 'none' ? 'txt' : 'ok')}>{LEVEL_ZH[level]}</span>
+                            </>
+                          )}
                           <Icon name="chevron-right" />
                         </Link>
                       </li>
@@ -261,7 +290,8 @@ export default function BonusList() {
       )}
       <p className="bon-legend note">
         <b>标签说明。</b>
-        已计入表示有可计算的效果；部分计入表示只有部分工具计入；仅文本表示只展示游戏说明。点开单条加成可查看适用对象和各工具的计入情况。
+        「团队加成 · 1v1 本方常驻」表示 1v1
+        对局中本文明团队加成对本方常驻生效；已计入表示有可计算的效果；部分计入表示只有部分工具计入；仅文本表示只展示游戏说明。点开单条加成可查看适用对象和各工具的计入情况。
       </p>
     </section>
   );
