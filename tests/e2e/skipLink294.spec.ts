@@ -31,7 +31,7 @@ for (const width of [360, 375, 390, 1280]) {
       const el = document.activeElement as HTMLElement;
       return el.getAttribute('aria-label') || el.innerText.trim();
     });
-    expect(name).toBe(width <= 900 ? '菜单' : '帝国时代 II 分析器');
+    expect(name).toBe('帝国时代 II 分析器');
   });
 }
 

@@ -34,14 +34,12 @@ async function openThemed(page: Page, route: string, viewport: { width: number; 
 
 test('#1760 首页 3 大支柱 17 项映射、桌面 3 列/窄桌面 2 列工具面板与移动抽屉真 2 列零溢出', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
-    // 1. 桌面 1280×800：4 资料卡 + 4 常用工具 + 13 目录项（经济与建造 3+3 分层），工具下拉 3 列 12 项零重复图标
+    // 1. 桌面 1280×800：4 核心卡 + 17 项目录（经济与建造 3+3 分层），工具下拉 3 列 12 项零重复图标
     await openThemed(page, '/', { width: 1280, height: 800 }, theme);
-    await expect(page.locator('#home .home-ref-card')).toHaveCount(4);
-    await expect(page.locator('#home .home-quick-item')).toHaveCount(4);
+    await expect(page.locator('#home .home-core-card')).toHaveCount(4);
     await expect(page.locator('#home .home-group-title')).toHaveText(PILLARS);
-    await expect(page.locator('#home .home-group a')).toHaveCount(13);
-    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 3 项', '建造与金流 3 项']);
-    await expect(page.getByTestId('home-search')).toContainText('搜索文明、单位、科技、经济回本…');
+    await expect(page.locator('#home .home-group a')).toHaveCount(17);
+    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 · 3 项', '建造与金流 · 3 项']);
 
     // 每个支柱组内图标零重复
     const homeDupIcons = await page.locator('#home .home-group').evaluateAll((groups) =>
@@ -55,7 +53,7 @@ test('#1760 首页 3 大支柱 17 项映射、桌面 3 列/窄桌面 2 列工具
     await page.getByRole('button', { name: '工具', exact: true }).click();
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
-    await expect(panel.locator('.tools-group-title')).toHaveText(PILLARS);
+    await expect(panel.locator('.tools-group-name')).toHaveText(PILLARS);
     await expect(panel.getByRole('link')).toHaveCount(12);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
 
@@ -82,8 +80,12 @@ test('#1760 首页 3 大支柱 17 项映射、桌面 3 列/窄桌面 2 列工具
     for (const theme of ['light', 'dark'] as const) {
       await openThemed(page, '/', { width, height }, theme);
       if (width === 390) {
-        const econTop = await page.locator('#home [data-group="economy"]').evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
-        expect(econTop).toBeLessThan(1400);
+        await expect(page.locator('#home .home-group')).toHaveCount(3);
+        await page.getByRole('tab', { name: /经济与建造/ }).click();
+        await expect(page.locator('#home .home-group')).toHaveCount(1);
+        await expect(page.locator('#home [data-group="economy"]')).toBeVisible();
+        await page.getByRole('tab', { name: /全部/ }).click();
+        await expect(page.locator('#home .home-group')).toHaveCount(3);
       }
       await page.getByRole('button', { name: '菜单', exact: true }).click();
       const drawer = page.locator('nav.mainnav');
@@ -117,7 +119,7 @@ test('#1760 首页 3 大支柱 17 项映射、桌面 3 列/窄桌面 2 列工具
 test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/换资源/草药）与零退役残留', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/');
-  await page.getByTestId('home-search').click();
+  await page.locator('header.topbar .searchbtn').click();
   const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
   const input = dialog.getByRole('combobox', { name: '全局搜索' });
 

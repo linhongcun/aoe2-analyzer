@@ -80,12 +80,13 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
   expect(narrowDesktop.overlap).toBe(false);
   expect(narrowDesktop.overflow).toBeLessThanOrEqual(0);
 
-  for (const route of ['/about-data']) {
-    await openAt(page, route, desktop, 'light');
-    await expect(page.locator('.fbbar'), route).toHaveCount(0);
-    await expect(page.locator('main .crumbs-row'), route).toHaveCount(0);
-    await expect(page.locator('footer.editorial-footer a[data-t="feedback"]'), route).toBeVisible();
-  }
+  await openAt(page, '/about-data', desktop, 'light');
+  await expect(page.locator('.fbbar')).toHaveCount(0);
+  const aboutRow = page.locator('main .crumbs-row').first();
+  await expect(aboutRow).toBeVisible();
+  await expect(aboutRow.locator('nav.crumbs')).toBeVisible();
+  await expect(aboutRow.locator('> a.fbbtn[data-t="feedback"]')).toBeVisible();
+  await expect(page.locator('footer.editorial-footer a[data-t="feedback"]')).toBeVisible();
 
   await openAt(page, '/bonuses', desktop, 'light');
   await page.emulateMedia({ media: 'print' });
