@@ -60,7 +60,7 @@ async function expectRelicTagGeometry(tag: Locator, label: string) {
   });
 
   expect(geom.borderStyle, `${label} 虚线描边`).toBe('dashed');
-  expect(geom.borderRadius, `${label} 沿用 --radius-sm`).toBe('8px');
+  expect(geom.borderRadius, `${label} 沿用 --radius-sm`).toBe('6px');
   expect(geom.tagRight, `${label} 不越出文明单元格`).toBeLessThanOrEqual(geom.tdRight + 0.5);
   for (const seg of geom.segMetrics) {
     expect(seg.lineCount, `${label} 段内折行：${seg.text}`).toBe(1);
@@ -118,7 +118,7 @@ test('#1399 桌面 1280：569/38/283 正例、0 圣物基线与联动、浅深�
     const cs = window.getComputedStyle(el);
     return { bg: cs.backgroundColor, color: cs.color, borderColor: cs.borderTopColor };
   });
-  expect(lightTagColors.bg).toBe('rgb(255, 255, 255)');
+  expect(lightTagColors.bg).toBe('rgb(252, 252, 248)');
   const lightAxe = (await new AxeBuilder({ page }).include('#unit-civ-rank').withRules(['color-contrast']).analyze()).violations;
   expect(lightAxe).toEqual([]);
 
@@ -132,7 +132,7 @@ test('#1399 桌面 1280：569/38/283 正例、0 圣物基线与联动、浅深�
     const cs = window.getComputedStyle(el);
     return { bg: cs.backgroundColor, color: cs.color, borderColor: cs.borderTopColor };
   });
-  expect(darkTagColors.bg).toBe('rgb(28, 28, 30)');
+  expect(darkTagColors.bg).toBe('rgb(21, 30, 25)');
   const darkAxe = (await new AxeBuilder({ page }).include('#unit-civ-rank').withRules(['color-contrast']).analyze()).violations;
   expect(darkAxe).toEqual([]);
 

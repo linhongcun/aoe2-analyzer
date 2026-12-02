@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 // #770：11 个内容页补 h1；标签由 h2 升级为 h1，但视觉保持原样（字体大小/位置不变）。
 // 基线度量（修复前 h2，1280×900 / 360×900，pageTop = top + scrollY）：
-// 列表页 .lhead 标题 28px/37.8px、margin-top 0、top=151；
+// 列表页 .lhead 标题 26px/35.1px、margin-top 0、top=151；
 // 直排标题页 22.5px/30.375px、margin-top 18.675px；关于数据 top=138（1280）/136（360）；
 // #771 在地图标题上方加了面包屑（标题下移一行），top 变为 170（1280）/170（360），字号/行高/边距不变。
-// 开局时间线 .tl-title 40px/46px、margin-top 8px（360 由既有移动端设计隐藏）。
+// 开局时间线 .tl-title 36px/42.48px、margin-top 8px（360 由既有移动端设计隐藏）。
 const LIST_HEADINGS = [
   ['/civs', '文明', { 1280: 127, 360: 111 }],
   ['/units', '单位', { 1280: 127, 360: 111 }],
@@ -14,7 +14,7 @@ const LIST_HEADINGS = [
   ['/bonuses', '文明加成', { 1280: 127, 360: 111 }],
 ] as const;
 
-const LIST_STYLE = { fontSize: '28px', lineHeight: '37.8px', marginTop: '0px', marginBottom: '0px' };
+const LIST_STYLE = { fontSize: '26px', lineHeight: '35.1px', marginTop: '0px', marginBottom: '0px' };
 const PLAIN_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '18.675px', marginBottom: '18.675px' };
 const MAPS_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '3.375px', marginBottom: '6.75px' };
 const PLAIN_HEADINGS = [
@@ -103,7 +103,7 @@ test('#770 @1280 开局时间线视图有且仅有一个 h1', async ({ page }) =
       visible: rect.width > 0 && rect.height > 0,
     };
   });
-  expect(box).toEqual({ fontSize: '40px', lineHeight: '46px', marginTop: '8px', top: 341, visible: true });
+  expect(box).toEqual({ fontSize: '36px', lineHeight: '42.48px', marginTop: '8px', top: 341, visible: true });
 });
 
 for (const width of [360, 375, 390, 1280])

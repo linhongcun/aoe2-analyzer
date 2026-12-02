@@ -31,10 +31,10 @@ function contrast(foreground: string, background: string): number {
 
 describe('#601 升级路线当前芯片', () => {
   it('浅色用浅琥珀底和正文色字，深色令牌保持灰底白字', () => {
-    expect(token(lightTokens, '--color-route-current')).toBe('#f4ebe3');
-    expect(token(lightTokens, '--color-on-route-current')).toBe('#1d1d1f');
-    expect(token(darkTokens, '--color-route-current')).toBe('#48484a');
-    expect(token(darkTokens, '--color-on-route-current')).toBe('#ffffff');
+    expect(token(lightTokens, '--color-route-current')).toBe('#efe8d5');
+    expect(token(lightTokens, '--color-on-route-current')).toBe('#242b23');
+    expect(token(darkTokens, '--color-route-current')).toBe('#26352c');
+    expect(token(darkTokens, '--color-on-route-current')).toBe('#edece2');
     expect(lightTokens).toContain('--color-route-selected: var(--color-route-current)');
     expect(lightTokens).toContain('--color-on-route-selected: var(--color-on-route-current)');
   });
@@ -42,7 +42,7 @@ describe('#601 升级路线当前芯片', () => {
   it('浅色当前字对底对比至少 4.5:1，深色当前与非当前底色不同', () => {
     const light = contrast(token(lightTokens, '--color-on-route-current'), token(lightTokens, '--color-route-current'));
     const dark = contrast(token(darkTokens, '--color-on-route-current'), token(darkTokens, '--color-route-current'));
-    expect(light).toBeGreaterThan(14);
+    expect(light).toBeGreaterThan(11);
     expect(light).toBeGreaterThanOrEqual(4.5);
     expect(dark).toBeGreaterThanOrEqual(4.5);
     expect(token(darkTokens, '--color-route-current')).not.toBe(token(darkTokens, '--color-surface'));

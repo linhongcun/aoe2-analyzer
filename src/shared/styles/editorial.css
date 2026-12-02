@@ -31,15 +31,16 @@ select:focus-visible,
 input:focus-visible,
 a:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 select:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 input[type='checkbox'],
-input[type='radio'] {
+input[type='radio'],
+input[type='range'] {
   accent-color: var(--color-accent);
 }
 button:disabled {
@@ -80,6 +81,7 @@ kbd {
 }
 /* 列表页主标题可为 h1（开局流程、单位 PK 页），外观与 h2 一致 */
 .lhead :is(h1, h2) {
+  font-family: var(--font-serif);
   font-size: var(--fs-h2);
   line-height: 1.35;
 }
@@ -144,6 +146,7 @@ kbd {
 }
 .hero h1 {
   color: var(--color-text);
+  font-family: var(--font-serif);
   font-size: var(--fs-h1);
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -183,6 +186,7 @@ kbd {
   white-space: nowrap;
 }
 .hsec {
+  font-family: var(--font-serif);
   margin: var(--space-8) 0 var(--space-4);
   padding: 0;
   border: 0;
@@ -633,4 +637,29 @@ a.hcard:hover {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* issue 1776: section heading and geometric diamond primitives. */
+.ds-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.ds-kicker {
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ds-diamond {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  transform: rotate(45deg);
+  background: var(--color-accent-graphic);
+}
+.hcard:hover {
+  border-color: var(--color-accent-border);
+  box-shadow: var(--shadow-2);
 }

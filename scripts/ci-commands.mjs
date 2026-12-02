@@ -8,11 +8,11 @@ export const STATIC_CHECKS = [
   ['content', 'npm', ['run', 'content:check', '--', '--strict']],
   ['sources', 'node', ['scripts/check-source-presentation.mjs']],
   ['validators', 'npm', ['run', 'content:validators', '--', '--check']],
+  ['contrast', 'python3', ['scripts/contrast.py']],
   ['layers', 'npm', ['run', 'lint:layers', '--', '--strict']],
 ];
 export const MAIN_CHECKS = [
   ['unused', 'npm', ['run', 'unused:check']],
-  ['contrast', 'python3', ['scripts/contrast.py']],
   ['introductions', 'npm', ['run', 'introductions:check']],
 ];
 /** Kept for callers that still pass the old plan object. */

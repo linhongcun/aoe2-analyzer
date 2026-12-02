@@ -292,7 +292,7 @@ test('Issue 1634 攻城页 CalcDock 三态落点、免疫胶囊样式与 959/960
       const s = getComputedStyle(el);
       return { borderRadius: s.borderRadius, gap: s.gap };
     });
-    expect(jumpStyle).toEqual({ borderRadius: '8px', gap: '4px' });
+    expect(jumpStyle).toEqual({ borderRadius: '6px', gap: '4px' });
 
     const ageBtns = await page.locator('.siege-age-btn').evaluateAll((els) =>
       els.map((el) => {

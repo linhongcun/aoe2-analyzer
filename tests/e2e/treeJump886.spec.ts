@@ -239,7 +239,7 @@ test('#886 独特与区域标识、不可用灰化只作用在图标上', async 
   const galleon = page.locator('a.tcell[href*="/unit/691"]');
   await expect(galleon).not.toHaveClass(/\buq\b/);
   await expect(galleon).not.toHaveClass(/\brg\b/);
-  await expect(galleon).toHaveCSS('border-color', 'rgb(229, 229, 234)');
+  await expect(galleon).toHaveCSS('border-color', 'rgb(216, 221, 208)');
 
   await page.goto('./#/civ/Portuguese#techtree');
   const heavy = page.locator('a.tcell[href*="/unit/2701"]');
@@ -251,7 +251,7 @@ test('#886 独特与区域标识、不可用灰化只作用在图标上', async 
     .first()
     .evaluate((el) => getComputedStyle(el).borderColor);
   for (const [cell, border] of [
-    [heavy, 'rgb(59, 76, 202)'],
+    [heavy, 'rgb(53, 73, 158)'],
     [crane, 'rgb(11, 114, 133)'],
   ] as const) {
     await expect(cell).toHaveClass(/\bna\b/);
@@ -274,7 +274,7 @@ test('#886 独特与区域标识、不可用灰化只作用在图标上', async 
     expect(style.cellShadow).toBe('none');
     expect(style.cellBorder).toBe(border);
     expect(style.cellBorder).not.toBe(normalNaBorder);
-    expect(style.cellBg).toBe('rgb(236, 236, 240)');
+    expect(style.cellBg).toBe('rgb(233, 235, 226)');
     expect(Number(style.imgOpacity)).toBeLessThan(0.5);
     expect(style.imgFilter).toContain('grayscale');
   }
@@ -415,11 +415,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('./#/civ/Bengalis#techtree');
     const legend = page.locator('.tleg');
     await expect(legend.locator(':scope > span')).toHaveText(['可用', '不可用', '独特单位', '区域单位', '独特科技／建筑', '区域科技／建筑']);
-    const unique = theme === 'light' ? 'rgb(111, 45, 168)' : 'rgb(192, 124, 240)';
-    const regional = theme === 'light' ? 'rgb(59, 76, 202)' : 'rgb(131, 147, 248)';
-    const amber = theme === 'light' ? 'rgb(166, 90, 20)' : 'rgb(240, 164, 84)';
+    const unique = theme === 'light' ? 'rgb(120, 50, 104)' : 'rgb(216, 139, 201)';
+    const regional = theme === 'light' ? 'rgb(53, 73, 158)' : 'rgb(134, 156, 240)';
+    const amber = theme === 'light' ? 'rgb(117, 90, 31)' : 'rgb(215, 188, 128)';
     const techRg = theme === 'light' ? 'rgb(11, 114, 133)' : 'rgb(79, 195, 217)';
-    const controlBg = theme === 'light' ? 'rgb(236, 236, 240)' : 'rgb(44, 44, 46)';
+    const controlBg = theme === 'light' ? 'rgb(233, 235, 226)' : 'rgb(33, 46, 39)';
     await expect(page.locator('.tmark')).toHaveCount(0);
     await expect(legend.locator('.tl1.uq:not(.unit-identity)')).toHaveCSS('margin-right', '4px');
     await expect(legend.locator('.tl1.rg:not(.unit-identity)')).toHaveCSS('border-color', techRg);

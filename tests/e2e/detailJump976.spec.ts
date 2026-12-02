@@ -21,7 +21,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark', ready?: string) {
   await page.evaluate((value) => localStorage.setItem('aoe2-theme', value), theme);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  await expect(page.locator('body')).toHaveCSS('background-color', theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(251, 251, 253)');
+  await expect(page.locator('body')).toHaveCSS('background-color', theme === 'dark' ? 'rgb(16, 23, 19)' : 'rgb(247, 247, 242)');
   if (ready) await expect(page.locator(ready).first()).toBeVisible();
 }
 

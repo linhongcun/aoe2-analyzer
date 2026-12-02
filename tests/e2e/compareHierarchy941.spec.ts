@@ -258,7 +258,7 @@ test('Issue 1471 1280 与 390 下默认与传参对比页均有唯一 h1「文�
           const s = getComputedStyle(el);
           const probe = document.createElement('span');
           probe.style.color = 'var(--c-gold-hi)';
-          probe.style.fontSize = '28px';
+          probe.style.fontSize = '26px';
           probe.style.letterSpacing = '-0.02em';
           document.body.appendChild(probe);
           const probeStyle = getComputedStyle(probe);
@@ -283,8 +283,8 @@ test('Issue 1471 1280 与 390 下默认与传参对比页均有唯一 h1「文�
         expect(metrics, `${theme} @${width} ${route}`).toEqual({
           mainH1Count: 1,
           docH1Count: 1,
-          fontSize: '28px',
-          lineHeight: '37.8px',
+          fontSize: '26px',
+          lineHeight: '35.1px',
           fontWeight: '700',
           letterSpacing: metrics.expectedLetterSpacing,
           expectedLetterSpacing: metrics.expectedLetterSpacing,
