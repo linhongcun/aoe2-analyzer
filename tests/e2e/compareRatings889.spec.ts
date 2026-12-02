@@ -63,10 +63,6 @@ test('#889 / Issue 1563 对比页可见陆战 7 轴雷达、客观分值、资�
 
   await expect(page.locator('#cpos')).toHaveCount(0);
   await expect(page.locator('#compare')).not.toContainText(/团战位置适配|维护者主观参考|边位 Flank|口袋 Pocket/);
-
-  await page.goto('./#/matchup');
-  await expect(page.locator('#mres')).toContainText('通用类型反制');
-  await expect(page.locator('#mres')).not.toContainText('你的相对优势');
 });
 
 test('#889 360 宽下评估数字不折行', async ({ page }) => {

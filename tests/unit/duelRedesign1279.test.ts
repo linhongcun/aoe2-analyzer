@@ -6,7 +6,6 @@ import { fmtSide, parseSide, type SideSpec } from '../../src/domain/duelState';
 import type { MixedDuelInput } from '../../src/domain/mixedDuelParams';
 import { makeSimContext, type SimContext } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
-import { extractDuelSourceParams, readDuelMatchupContext, readDuelSourceState } from '../../src/features/duel/logic/duelContext';
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { GROUP_STOP_LABELS, summarizeGroup, summarizeOneVOne } from '../../src/features/duel/logic/duelSummary';
 import { swapMixedDuelInput, swapSingleDuelParams } from '../../src/features/duel/logic/duelSwap';
@@ -80,16 +79,11 @@ describe('issue 1279 swapSingleDuelParams', () => {
     expect(restored.has('nb')).toBe(false);
   });
 
-  it('preserves unavailable side chosen civ, be=1 stale marker, upgrade params, and unreversed matchup context', () => {
-    const { swapped, restored } = swapRoundTrip(
-      'a=569.Aztecs.4.f.&b=359.Japanese.4.f.&m=1&be=1&me=Mongols&opp=Chinese&practice=Mongols.Chinese.scouts&base=569.Franks.4..',
-    );
+  it('preserves unavailable side chosen civ, be=1 stale marker, and upgrade params', () => {
+    const { swapped, restored } = swapRoundTrip('a=569.Aztecs.4.f.&b=359.Japanese.4.f.&m=1&be=1&base=569.Franks.4..');
     expect(swapped.get('a')).toBe('359.Japanese.4.f.');
     expect(swapped.get('b')).toBe('569.Aztecs.4.f.');
     expect(swapped.get('be')).toBe('1');
-    expect(swapped.get('me')).toBe('Mongols');
-    expect(swapped.get('opp')).toBe('Chinese');
-    expect(swapped.get('practice')).toBe('Mongols.Chinese.scouts');
     expect(swapped.get('base')).toBe('569.Franks.4..');
     expect(restored.get('a')).toBe('569.Aztecs.4.f.');
     expect(restored.get('b')).toBe('359.Japanese.4.f.');
@@ -137,53 +131,6 @@ describe('issue 1279 swapMixedDuelInput', () => {
     expect(swapped.a).toEqual(input.b);
     expect(swapped.b).toEqual(input.a);
     expect(swapMixedDuelInput(swapped)).toEqual(input);
-  });
-});
-
-describe('issue 1279 readDuelMatchupContext', () => {
-  it('returns null for bare duel or pure a/b links without explicit matchup source', () => {
-    expect(readDuelMatchupContext(new URLSearchParams(''))).toBeNull();
-    expect(readDuelMatchupContext(new URLSearchParams('a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1'))).toBeNull();
-    expect(readDuelMatchupContext(new URLSearchParams('me=NotACiv&opp=AlsoFake'))).toBeNull();
-    expect(readDuelMatchupContext(new URLSearchParams('practice=Teutons.Japanese.unknown'))).toBeNull();
-  });
-
-  it('rejects duplicate me/opp params and deduplicates mirror civs', () => {
-    expect(readDuelMatchupContext(new URLSearchParams('me=Franks&me=Britons&opp=Japanese'))).toBeNull();
-    expect(readDuelMatchupContext(new URLSearchParams('me=Franks&opp=Britons&opp=Japanese'))).toBeNull();
-
-    const mirror = readDuelMatchupContext(new URLSearchParams('me=Franks&opp=Franks'));
-    expect(mirror).toEqual({
-      returnTo: '/matchup?me=Franks&opp=Franks',
-      practiceReturnLabel: null,
-      civs: ['Franks'],
-    });
-  });
-
-  it('supports single-sided me, explicit me/opp pair, and practice-derived civs', () => {
-    expect(readDuelMatchupContext(new URLSearchParams('me=Mongols'))).toEqual({
-      returnTo: '/matchup?me=Mongols',
-      practiceReturnLabel: null,
-      civs: ['Mongols'],
-    });
-
-    expect(readDuelMatchupContext(new URLSearchParams('me=Mongols&opp=Chinese'))).toEqual({
-      returnTo: '/matchup?me=Mongols&opp=Chinese',
-      practiceReturnLabel: null,
-      civs: ['Mongols', 'Chinese'],
-    });
-
-    expect(readDuelMatchupContext(new URLSearchParams('practice=Teutons.Japanese.scouts'))).toEqual({
-      returnTo: '/matchup?rush=scouts&pair=explicit&me=Teutons&opp=Japanese',
-      practiceReturnLabel: '条顿 对 日本 · 肉马',
-      civs: ['Teutons', 'Japanese'],
-    });
-
-    expect(readDuelMatchupContext(new URLSearchParams('practice=Franks.Franks.militia'))).toEqual({
-      returnTo: '/matchup?rush=militia&pair=explicit&me=Franks&opp=Franks',
-      practiceReturnLabel: null,
-      civs: ['Franks'],
-    });
   });
 });
 
@@ -244,7 +191,7 @@ describe('issue 1279 summarizeOneVOne & summarizeGroup', () => {
   });
 });
 
-describe('issue 1279 review fixes: mixed recovery and matchup source state', () => {
+describe('issue 1279 review fixes: mixed recovery', () => {
   it('allows recovering 1v1-valid explosive and dark-age-spearman rows from mixed duel while still blocking invalid rows', () => {
     const resolvedFireCamel = resolve(ctx, core.unitById, { uid: 1263, civ: 'Tatars', age: 4, techs: 'f', team: [] }, DEF_A.uid) as Resolved;
     const fireCamel = { civ: 'Tatars', age: '4', techs: [...resolvedFireCamel.sel].map(String), team: [], rows: [{ uid: '1263', qty: '10' }] };
@@ -279,22 +226,5 @@ describe('issue 1279 review fixes: mixed recovery and matchup source state', () 
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, techs: ['67', '67'] }, false)).toBe(false);
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, team: ['9999'] }, false)).toBe(false);
     expect(canRecoverSingleDuelSide(ctx, core, { ...franksCastle, team: ['0', '0'] }, false)).toBe(false);
-  });
-
-  it('extracts and validates matchup source state without accepting malformed or duplicate params', () => {
-    expect(extractDuelSourceParams(new URLSearchParams('a=569.Franks.4.f.&m=1'))).toBeNull();
-    expect(extractDuelSourceParams(new URLSearchParams('me=Mongols&opp=Chinese'))).toEqual({ me: 'Mongols', opp: 'Chinese' });
-    expect(extractDuelSourceParams(new URLSearchParams('practice=Teutons.Japanese.scouts'))).toEqual({ practice: 'Teutons.Japanese.scouts' });
-    expect(extractDuelSourceParams(new URLSearchParams('me=Mongols&me=Franks&opp=Chinese'))).toBeNull();
-
-    expect(readDuelSourceState(null)).toBeNull();
-    expect(readDuelSourceState({ duelSource: { me: 'NotACiv', opp: 'AlsoFake' } })).toBeNull();
-    expect(readDuelSourceState({ duelSource: { me: 'Mongols', opp: 'Chinese', practice: 'Teutons.Japanese.unknown' } })).toEqual({
-      me: 'Mongols',
-      opp: 'Chinese',
-    });
-    expect(readDuelSourceState({ duelSource: { practice: 'Teutons.Japanese.scouts' } })).toEqual({
-      practice: 'Teutons.Japanese.scouts',
-    });
   });
 });

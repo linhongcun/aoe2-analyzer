@@ -505,7 +505,7 @@ test('Issue 1685 siege 浏览器 POP 恢复原战术卡（独立 context）', as
   }
 });
 
-test('Issue 1685 duel 泛入口返回条、直开负对照与对局助手上下文优先', async ({ page }) => {
+test('Issue 1685 duel 泛入口返回条、直开负对照与旧对局参数清洗', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   const card = await openArenaTactic(page, 'arena-fc-relic-control');
@@ -520,8 +520,14 @@ test('Issue 1685 duel 泛入口返回条、直开负对照与对局助手上下�
   await page.goto('./#/duel');
   await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
   await page.goto('./#/duel?me=Franks&opp=Japanese');
-  await expect(page.getByText('回对局助手')).toBeVisible();
+  await expect(page.getByText('回对局助手')).toHaveCount(0);
   await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
+  await expect.poll(() => {
+    const hash = new URL(page.url()).hash;
+    const qs = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+    const sp = new URLSearchParams(qs);
+    return !sp.has('me') && !sp.has('opp');
+  }).toBe(true);
   expect(page.url()).not.toMatch(/fromMap=|returnTo=/);
   expect(errors).toEqual([]);
 });

@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process';
 import charge from '../../data/game/charge_attack.json';
 import construction from '../../data/game/construction.json';
 import healing from '../../data/game/garrison_healing.json';
-import scouting from '../../data/content/scouting.json';
 import pageMetadata from '../../data/game/page-metadata.json';
 import teamBonuses from '../../data/game/team_bonuses.json';
 import civEvaluation from '../../data/game/civ_evaluation.json';
@@ -26,7 +25,6 @@ const modules = [
   '../../data/game/charge_attack.json',
   '../../data/game/construction.json',
   '../../data/game/garrison_healing.json',
-  '../../data/content/scouting.json',
   '../../data/game/page-metadata.json',
   '../../data/game/team_bonuses.json',
   '../../data/game/scripted_unmodeled_mechanisms.json',
@@ -46,7 +44,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['scouting','data/content/scouting.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics-arena.json'],['map-tactics','data/content/map-tactics-arabia.json'],['map-tactics','data/content/map-tactics-nomad.json'],['map-tactics','data/content/map-tactics-black-forest.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['map-tactics','data/content/map-tactics-arena.json'],['map-tactics','data/content/map-tactics-arabia.json'],['map-tactics','data/content/map-tactics-nomad.json'],['map-tactics','data/content/map-tactics-black-forest.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');
@@ -67,13 +65,6 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('驻军回血不接受把建筑 ID 列表写成字符串', async () => {
     vi.doMock('../../data/game/garrison_healing.json', () => ({ default: { ...healing, hostIds: ['109'] } }));
     await expect(import('../../src/domain/garrisonHealing')).rejects.toThrow(/数据.*校验/);
-  });
-
-  it('侦察来源 URL 必须是外部公开链接', async () => {
-    const bad = structuredClone(scouting);
-    bad.sources[0]!.url = 'file:///scripts/private-source.csv';
-    vi.doMock('../../data/content/scouting.json', () => ({ default: bad }));
-    await expect(import('../../src/domain/scouting')).rejects.toThrow(/数据.*校验/);
   });
 
   it('分享元信息不能把标题当数字接收', async () => {

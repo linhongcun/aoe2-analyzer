@@ -49,7 +49,7 @@ async function decodeArt(page: Page, clip: Locator) {
   }, url);
 }
 
-test.describe('issue 1313 文明素描复用至文明对比、对局助手与单位 PK', () => {
+test.describe('issue 1313 文明素描复用至文明对比与单位 PK', () => {
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 390] as const) {
       test(`#/compare ${theme} ${width}：方图/宽图双比例、互换、弹层命中、单一署名与 WCAG AA`, async ({ page }) => {
@@ -135,57 +135,6 @@ test.describe('issue 1313 文明素描复用至文明对比、对局助手与单
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await assertNowrap(page.locator('#compare'));
         expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
-        expect(errors).toEqual([]);
-      });
-
-      test(`#/matchup ${theme} ${width}：已选堆叠、单/双空态零图与单一署名`, async ({ page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (e) => errors.push(e.message));
-        page.on('console', (m) => {
-          if (m.type() === 'error') errors.push(m.text());
-        });
-
-        await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
-        await page.setViewportSize({ width, height: 900 });
-        await page.goto('./#/matchup?me=Armenians&opp=Franks');
-
-        await expect(page.locator('.mu-pick-a [data-civ-art="Armenians"]')).toHaveAttribute('data-ratio', 'wide');
-        await expect(page.locator('.mu-pick-b [data-civ-art="Franks"]')).toHaveAttribute('data-ratio', 'square');
-        await expect(page.locator('.civ-art-credit')).toHaveCount(1);
-
-        // .mu-pair-ready 在桌面窄侧栏与移动端均纵向堆叠
-        const boxA = (await page.locator('.mu-pick-a').boundingBox())!;
-        const boxB = (await page.locator('.mu-pick-b').boundingBox())!;
-        expect(boxB.y).toBeGreaterThanOrEqual(boxA.y + boxA.height);
-
-        // 打开对手选择器验证真实命中
-        await page.locator('#me').click();
-        await expect(page.locator('.cp-panel')).toBeVisible();
-        await assertHitInside(page, page.locator('.cp-panel .cp-q'), '.cp-panel');
-        await page.keyboard.press('Escape');
-
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        await assertNowrap(page.locator('#matchup'));
-        expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
-
-        // 单侧未选空态：对手侧虚线无图，全页仍 1 处署名
-        await page.goto('./#/matchup?pair=explicit&me=Franks');
-        await expect(page.locator('.mu-pick-a [data-civ-art="Franks"]')).toBeVisible();
-        await expect(page.locator('.mu-pick-b')).toHaveClass(/is-empty/);
-        await expect(page.locator('.mu-pick-b')).toContainText('待选择');
-        await expect(page.locator('.mu-pick-b [data-civ-art]')).toHaveCount(0);
-        await expect(page.locator('.civ-art-credit')).toHaveCount(1);
-
-        // 双方皆空态：0 图、0 署名、0 素描请求
-        const emptyArtReqs: string[] = [];
-        page.on('request', (req) => {
-          const { pathname } = new URL(req.url());
-          if (req.resourceType() === 'image' && pathname.includes('/assets/') && pathname.endsWith('.webp')) emptyArtReqs.push(pathname);
-        });
-        await page.goto('./#/matchup?pair=explicit');
-        await expect(page.locator('[data-civ-art]')).toHaveCount(0);
-        await expect(page.locator('.civ-art-credit')).toHaveCount(0);
-        expect(emptyArtReqs).toEqual([]);
         expect(errors).toEqual([]);
       });
 
@@ -354,7 +303,7 @@ test.describe('issue 1313 文明素描复用至文明对比、对局助手与单
     }
   });
 
-  test('900×800 桌面断点：#/matchup 非 ready 右侧与 #/duel、#/compare B 侧 CivPicker 均右对齐不右溢', async ({ page }) => {
+  test('900×800 桌面断点：#/duel 与 #/compare B 侧 CivPicker 均右对齐不右溢', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -380,23 +329,7 @@ test.describe('issue 1313 文明素描复用至文明对比、对局助手与单
       expect(metrics.scrollWidth, `${label} scrollWidth`).toBeLessThanOrEqual(metrics.innerWidth);
     };
 
-    // 1. #/matchup 从已选态清空对手文明，退回非 .mu-pair-ready 两列态后重开 #me
-    await page.goto('./#/matchup?me=Franks&opp=Armenians');
-    await expect(page.locator('.mu-pair-layout')).toHaveClass(/mu-pair-ready/);
-    await page.locator('#me').click();
-    await page.locator('.cp-panel [data-civ="__none"]').click();
-    await expect(page.locator('.mu-pair-layout')).not.toHaveClass(/mu-pair-ready/);
-    await expect(page.locator('.mu-pick-b')).toHaveClass(/is-empty/);
-
-    await page.locator('#me').click();
-    const muPanel = page.locator('.mu-pick-b .cp-panel');
-    await assertPanelInViewport(muPanel, '#/matchup #me');
-    const muClose = muPanel.locator('.cp-x');
-    await assertHitInside(page, muClose, '.cp-x');
-    await muClose.click();
-    await expect(muPanel).toHaveCount(0);
-
-    // 2. #/duel 单兵 B 侧
+    // 1. #/duel 单兵 B 侧
     await page.goto('./#/duel?a=359.Bohemians.4.f.&b=569.Teutons.4.f.');
     await expect(page.locator('#duel-b-civ')).toBeVisible();
     await page.locator('#duel-b-civ').click();

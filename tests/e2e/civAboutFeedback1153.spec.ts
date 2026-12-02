@@ -34,7 +34,7 @@ test('默认收起在工具与原分享之后，工具和顶部反馈保持可�
   expect(copied.searchParams.get('ref')).toBe('1153');
   await expect(page.getByTestId('civ-tool-production')).toHaveAttribute('href', '#/production?civ=Wei');
   await expect(page.getByTestId('civ-tool-train-total')).toHaveAttribute('href', '#/production?mode=train-total&civ=Wei');
-  await expect(page.getByTestId('civ-tool-matchup')).toHaveAttribute('href', '#/matchup?me=Wei');
+  await expect(page.getByTestId('civ-tool-matchup')).toHaveCount(0);
   await expect(page.getByTestId('civ-tool-compare')).toHaveAttribute('href', '#/compare?a=Wei');
   await expect(page.getByTestId('civ-more')).toContainText('阵容兵量、科技与成型总投入不会自动带入');
   await page.getByTestId('civ-tool-builds').click();

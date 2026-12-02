@@ -1,6 +1,5 @@
 {
   "360 /": [],
-  "360 /matchup": [],
   "360 /maps": [],
   "360 /unit/2586": [
     {
@@ -1350,8 +1349,6 @@
       "td": "table-cell"
     }
   ],
-  "360 /castle-defense": [],
-  "360 /scouting": [],
   "360 /unit/882": [
     {
       "cls": "stat",
@@ -2647,7 +2644,6 @@
   "360 /builds?bo=drush-fc": [],
   "360 /buildings": [],
   "360 /trade-income": [],
-  "360 /mixed-army": [],
   "360 /eco-payoff": [],
   "360 /unit/1699": [
     {
@@ -5310,7 +5306,6 @@
   ],
   "360 /builds?bo=hybrid-fish-18": [],
   "1280 /": [],
-  "1280 /matchup": [],
   "1280 /maps": [],
   "1280 /unit/2586": [
     {
@@ -6660,8 +6655,6 @@
       "td": "table-cell"
     }
   ],
-  "1280 /castle-defense": [],
-  "1280 /scouting": [],
   "1280 /unit/882": [
     {
       "cls": "stat",
@@ -7957,7 +7950,6 @@
   "1280 /builds?bo=drush-fc": [],
   "1280 /buildings": [],
   "1280 /trade-income": [],
-  "1280 /mixed-army": [],
   "1280 /eco-payoff": [],
   "1280 /unit/1699": [
     {

@@ -3,9 +3,9 @@ import { compareLocationIsCurrent } from '../../src/features/compare/compareLoca
 
 const snapshot = (pathname = '/compare', search = '', hash = '') => ({ pathname, search, hash });
 describe('#558 delayed Compare normalization owns only its current location snapshot', () => {
-  it('rejects the actual stale render that runs after browser navigation to Matchup', () => {
-    expect(compareLocationIsCurrent(snapshot(), '#/matchup')).toBe(false);
-    expect(compareLocationIsCurrent(snapshot('/matchup'), '#/matchup')).toBe(false);
+  it('rejects the actual stale render that runs after browser navigation to Duel', () => {
+    expect(compareLocationIsCurrent(snapshot(), '#/duel')).toBe(false);
+    expect(compareLocationIsCurrent(snapshot('/duel'), '#/duel')).toBe(false);
   });
   it.each([
     [snapshot(), '#/compare'],

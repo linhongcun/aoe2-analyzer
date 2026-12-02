@@ -15,7 +15,6 @@ import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { ListHead } from '../../../shared/ui/layout';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
-import { readDuelSourceState } from '../logic/duelContext';
 import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeMixed } from '../logic/duelSummary';
 import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, stripIneligibleMixedRelics } from '../logic/mixedDuel';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
@@ -53,7 +52,6 @@ export function MixedDuel({
 }) {
   const [params, setParams] = useMapTacticToolSearchParams(mapTacticReturn?.id);
   const location = useLocation();
-  const preservedSource = readDuelSourceState(location.state);
   const raw = params.toString();
   const pureEntry = isPureMixedDuelEntry(params);
   const decoded = useMemo(() => (pureEntry ? EMPTY_MIXED_DECODE : decodeMixedDuel(params)), [params, pureEntry]);
@@ -83,20 +81,19 @@ export function MixedDuel({
     const relicsChanged = rawRelicsDirty || nextA.relics !== input.a.relics || nextB.relics !== input.b.relics;
     if (!sanitized.positions.length && !relicsChanged) return;
     const nextState: Record<string, unknown> = {
-      ...(preservedSource ? { duelSource: preservedSource } : {}),
       ...(replacedPositions.length ? { duelMixedUnitReplaced: replacedPositions } : {}),
     };
     setParams(encodeMixedDuel({ ...input, a: nextA, b: nextB }), {
       replace: true,
       ...(Object.keys(nextState).length ? { state: nextState } : {}),
     });
-  }, [sanitized, input, rawRelicsDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, preservedSource, replacedPositions, pureEntry]);
+  }, [sanitized, input, rawRelicsDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
   useEffect(() => {
     if (!pureEntry || !core || !ctx || loadError) return;
     const nextParams = buildDefaultMixedDuelParams(ctx, core.unitById);
     if (!nextParams) return;
-    setParams(nextParams, { replace: true, ...(preservedSource ? { state: { duelSource: preservedSource } } : {}) });
-  }, [pureEntry, core, ctx, loadError, setParams, preservedSource]);
+    setParams(nextParams, { replace: true });
+  }, [pureEntry, core, ctx, loadError, setParams]);
   const view = useMemo(() => {
     if (!core || !ctx || pureEntry) return null;
     try {
@@ -205,7 +202,7 @@ export function MixedDuel({
     setAutoEligible(false);
     setManualOutcome(null);
     setPendingUserEditRaw(nextRaw);
-    setParams(nextParams, { replace: true, ...(preservedSource ? { state: { duelSource: preservedSource } } : {}) });
+    setParams(nextParams, { replace: true });
   };
   const focusField = (id: string) => {
     const element = document.getElementById(id);
@@ -242,7 +239,7 @@ export function MixedDuel({
       setManualOutcome(null);
       upgradeFocus.current = signature;
     }
-    setParams(nextParams, { replace: true, ...(preservedSource ? { state: { duelSource: preservedSource } } : {}) });
+    setParams(nextParams, { replace: true });
   };
   const exit = (mode: ExitMode, viaKeyboard = false) => {
     const a = input.a.rows[0],
@@ -266,7 +263,7 @@ export function MixedDuel({
     }
     if (pendingModeFocusRef) pendingModeFocusRef.current = viaKeyboard ? mode : null;
     pendingKeyboardExit.current = false;
-    setParams(buildExitSingleDuelParams(core, input, view, mode, preservedSource));
+    setParams(buildExitSingleDuelParams(core, input, view, mode));
   };
   const requestExit = (mode: ExitMode, trigger: HTMLElement, viaKeyboard = false) => {
     originFocus.current = trigger;

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COUNTER_EXTRA_GROUPS, COUNTER_UNITS, filterCounterUnits } from '../../src/domain/ratings';
 import { availableUnitAge, displayUnitAge, EARLY_UNIT_AGES, trainingUnitAge } from '../../src/domain/availabilityAge';
 import { buildingType, EXPLICIT_OTHER_BUILDINGS, TYPE_BY_EN } from '../../src/domain/buildings';
 
@@ -18,28 +17,11 @@ interface Building {
 
 const units = JSON.parse(readFileSync('data/game/units.json', 'utf8')) as Unit[];
 const buildings = JSON.parse(readFileSync('data/game/buildings.json', 'utf8')) as Building[];
-const unitIds = new Set(units.map((unit) => unit.id));
 
-describe('反制、提前解锁与建筑类型映射（issue 837）', () => {
-  it('反制表与补充组的所有 id 都能在 units.json 解析', () => {
-    for (const [type, list] of Object.entries(COUNTER_UNITS)) {
-      for (const id of list) expect(unitIds.has(id), `${type}: ${id}`).toBe(true);
-    }
-    for (const [group, list] of Object.entries(COUNTER_EXTRA_GROUPS)) {
-      for (const id of list) expect(unitIds.has(id), `${group}: ${id}`).toBe(true);
-    }
-  });
-
-  it('侦察骑兵按数据名显示为斥候骑兵，同名变体不作为规范项', () => {
+describe('提前解锁与建筑类型映射（issue 837）', () => {
+  it('侦察骑兵按数据名显示为斥候骑兵', () => {
     expect(units.find((unit) => unit.id === 448)?.zh).toBe('斥候骑兵');
     expect(units.some((unit) => unit.zh === '侦察骑兵')).toBe(false);
-    expect(filterCounterUnits('Britons', ['arch'], units).map((unit) => unit.nameZh)).toContain('斥候骑兵');
-    expect(filterCounterUnits('Britons', ['arch'], units).map((unit) => unit.id)).not.toContain(1786);
-    for (const list of Object.values(COUNTER_UNITS)) {
-      for (const variant of [1786, 1787, 1788]) expect(list).not.toContain(variant);
-    }
-    expect(COUNTER_EXTRA_GROUPS.cavalry).toContain(448);
-    expect(COUNTER_EXTRA_GROUPS.lightCavalry).toContain(1707);
   });
 
   it('提前解锁表覆盖全部条目，亚美尼亚长矛兵训练与驻军为黑暗时代', () => {

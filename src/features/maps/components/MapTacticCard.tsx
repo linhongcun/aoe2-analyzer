@@ -43,7 +43,6 @@ function toolIconFor(to: string): IconName {
   if (to.startsWith('/relic-income')) return 'sparkles';
   if (to.startsWith('/construction')) return 'building-2';
   if (to.startsWith('/duel')) return 'swords';
-  if (to.startsWith('/matchup/castle-defense')) return 'castle';
   if (to.startsWith('/builds')) return 'list-ordered';
   return 'link';
 }

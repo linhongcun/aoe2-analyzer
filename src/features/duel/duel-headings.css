@@ -459,18 +459,6 @@
   font-weight: 600;
   color: var(--color-warn);
 }
-#duel .ctx-bar {
-  margin: var(--space-1) 0;
-}
-#duel .ctx-bar .duel-practice-return {
-  white-space: normal;
-}
-#duel .duel-practice-return-detail {
-  display: block;
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  font-weight: normal;
-}
 #duel #duel-res {
   margin-top: var(--space-1);
   border-radius: var(--radius-lg);
@@ -554,11 +542,6 @@
   #duel #duel-b .cp-panel {
     left: auto;
     right: 0;
-  }
-}
-@media (max-width: 600px) {
-  #duel .duel-practice-return {
-    flex-basis: 100%;
   }
 }
 @media (max-width: 420px) {

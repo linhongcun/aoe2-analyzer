@@ -6,7 +6,7 @@
 
 ## 产品结构
 
-首页与导航的四个任务组由 [SECTION_GROUPS](../src/shared/nav/pageRegistry.ts) 定义：**开局与对局**、**战斗与属性**、**生产与经济**和**资料**。开局与对局组支持开局、侦察、搭配、团队协作和复盘；战斗与属性组比较单位、科技与攻城；生产与经济组比较资源、供给与投入收益；资料组提供文明、单位、科技和建筑目录及版本说明。
+首页与导航的四个任务组由 [SECTION_GROUPS](../src/shared/nav/pageRegistry.ts) 定义：**开局与对局**、**战斗与属性**、**生产与经济**和**资料**。开局与对局组支持开局、搭配、团队协作和复盘；战斗与属性组比较单位、科技与攻城；生产与经济组比较资源、供给与投入收益；资料组提供文明、单位、科技和建筑目录及版本说明。
 
 主要代码边界：应用与路由在 [src/app](../src/app/)；各页面在 [src/features](../src/features/)；共享组件与样式在 [src/shared](../src/shared/)；纯领域规则在 [src/domain](../src/domain/)；运行时数据适配器在 [src/data](../src/data/)，跟踪的数据载荷集中在 [data](DATA-LAYOUT.md)（只放 JSON；Markdown 只放 `docs/`，代码不读它的正文）；生成流程在 [scripts](../scripts/)。
 

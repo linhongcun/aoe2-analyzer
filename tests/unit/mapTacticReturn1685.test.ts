@@ -23,7 +23,7 @@ describe('Issue 1685 工具入口分类', () => {
   it('有效键规则覆盖空 key、空 value、重复 key、尾随问号与坏 URL', () => {
     expect(classifyMapTacticToolLink('/siege?unit=1258&n=1&bldg=117&bage=2')).toBe('prefill');
     expect(classifyMapTacticToolLink('/builds?bo=fast-castle-boom')).toBe('prefill');
-    for (const to of ['/duel', '/siege', '/construction', '/relic-income', '/production', '/eco-payoff', '/matchup/castle-defense', '/siege?', '/siege?x=', '/siege?=1', '/siege?x=1&x=2']) {
+    for (const to of ['/duel', '/siege', '/construction', '/relic-income', '/production', '/eco-payoff', '/siege?', '/siege?x=', '/siege?=1', '/siege?x=1&x=2']) {
       expect(classifyMapTacticToolLink(to), to).toBe('generic');
     }
     expect(classifyMapTacticToolLink('/siege?x=1&x=2&y=3')).toBe('prefill');

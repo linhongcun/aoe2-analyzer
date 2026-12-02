@@ -35,7 +35,7 @@ describe('首页方向 B #876', () => {
       expect(catalog).not.toContain(`href="${path}"`);
     }
     const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
-    expect(pages).toHaveLength(21); // Issue 1751 退役 5 页后 25，Issue 1752 再退役 2 页为 23，Issue 1753 再退役开一局与手填复盘 2 个带 lane 页面后为 21（团战分工原无 lane）
+    expect(pages).toHaveLength(20); // Issue 1752(-2)、Issue 1753(-2)、Issue 1754(-1) 后为 20
     for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
     expect(html).not.toContain('设计选例');
     expect(html).not.toContain('规划中');
@@ -94,9 +94,9 @@ describe('首页方向 B #876', () => {
     const hrefs = linkTags.map((match) => match[0].match(/href="([^"]+)"/)?.[1]);
     const labels = [...quickSection.matchAll(/<span class="home-quick-label nw">([^<]+)<\/span>/g)].map((match) => match[1]);
     expect(hrefs).toEqual(QUICK_TOOL_SECTIONS.map((section) => section.path));
-    expect(hrefs).toEqual(['/duel', '/matchup', '/production', '/simulator', '/compare']);
+    expect(hrefs).toEqual(['/duel', '/production', '/simulator', '/compare']);
     expect(labels).toEqual(QUICK_TOOL_SECTIONS.map((section) => section.label));
-    expect(labels).toEqual(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
+    expect(labels).toEqual(['单位 PK', '生产与费用', '科技模拟器', '文明对比']);
 
     const iconWrappers = [...quickSection.matchAll(/<span class="home-quick-icon" aria-hidden="true">/g)];
     expect(iconWrappers).toHaveLength(QUICK_TOOL_SECTIONS.length);

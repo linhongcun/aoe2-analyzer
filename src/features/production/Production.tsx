@@ -287,7 +287,6 @@ function ProductionBody({
     { to: '/market', label: '市场买卖预算' },
     { to: '/eco-payoff', label: '经济科技收益：固定村民对比研究投入与增量' },
     errors.length ? { label: '修正当前生产配置后可带入商路供给。' } : { to: tradeIncomeProductionHref(config), label: '按当前生产金耗规划商路供给' },
-    { to: '/matchup/mixed-army', label: '结合当前局面查看混兵条件' },
     { to: '/relic-income', label: '另查固定圣物收益' },
   ];
   return (

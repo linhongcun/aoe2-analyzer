@@ -21,8 +21,8 @@ async function tradeCards(rank: Locator) {
 }
 
 async function verifyUnitDestination(page: Page) {
-  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219,507\/\?me=Saxons&opp=Franks&tab=sim$/);
-  await expect(page.getByRole('link', { name: '回对局助手' })).toBeVisible();
+  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219,507\/\?tab=sim$/);
+  await expect(page.getByRole('link', { name: '回对局助手' })).toHaveCount(0);
   const sim = page.locator('#unit-sim');
   const checked = sim.locator('input[type="checkbox"]:checked').filter({ visible: true });
   await expect(checked).toHaveCount(4);
@@ -40,7 +40,7 @@ async function verifyUnitDestination(page: Page) {
   await expect(data('射程')).toHaveText('7');
   await expect(data('近战护甲')).toHaveText('5');
   await expect(data('穿刺护甲')).toHaveText('5');
-  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219\/\?me=Saxons&opp=Franks&tab=sim$/);
+  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219\/\?tab=sim$/);
 }
 
 for (const mode of ['light', 'dark'] as const) {

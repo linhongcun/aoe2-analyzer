@@ -11,9 +11,6 @@ const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/trade-income', title: '商路供给规划', top: 'crumbs' },
   { path: '/relic-income', title: '圣物收益', top: 'crumbs' },
   { path: '/garrison-healing', title: '驻军回血', top: 'crumbs' },
-  { path: '/matchup/scouting', title: '侦察情报辨析卡', top: 'crumbs' },
-  { path: '/matchup/mixed-army', title: '混兵情境卡', top: 'crumbs' },
-  { path: '/matchup/castle-defense', title: '城堡前置应对', top: 'crumbs' },
   { path: '/team-fit', title: '文明搭配', top: 'crumbs' },
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
@@ -93,14 +90,8 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(siegeHead.getByRole('link', { name: '首页', exact: true })).toBeVisible();
   await expect(page.getByText('工具 / 攻城拆建筑')).toHaveCount(0);
 
-  await open(page, '/matchup/scouting');
-  await expect(page.locator('nav.crumbs')).toContainText('对局助手');
-  await expect(page.locator('nav.crumbs')).toContainText('侦察情报辨析卡');
-  await expect(page.getByRole('link', { name: '返回对局助手', exact: true })).toHaveCount(0);
-
   const eyebrows: Record<string, string> = {
     '/team-fit': EYEBROWS[1]!,
-    '/matchup/scouting': EYEBROWS[7]!,
   };
   for (const [path, text] of Object.entries(eyebrows)) {
     await page.goto('./#' + path);
@@ -171,5 +162,4 @@ test('#961 持续生产只改页头且保留相关入口', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: '生产模式' })).toBeVisible();
   await expect(page.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
   await expect(page.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '结合当前局面查看混兵条件', exact: true })).toBeVisible();
 });

@@ -47,10 +47,6 @@
     "py": "famugonggongzuosudu",
     "pyi": "fmggzsd"
   },
-  "侦察辨析": {
-    "py": "zhenchabianxi",
-    "pyi": "zcbx"
-  },
   "修理工的工作速度 +25%": {
     "py": "xiuligongdegongzuosudu",
     "pyi": "xlgdgzsd"
@@ -319,10 +315,6 @@
     "py": "ditu",
     "pyi": "dt"
   },
-  "城堡前置应对": {
-    "py": "chengbaoqianzhiyingdui",
-    "pyi": "cbqzyd"
-  },
   "城堡在城堡/帝王时代的费用 -15/25%": {
     "py": "chengbaozaichengbaodiwangshidaidefeiyong",
     "pyi": "cbzcbdwsddfy"
@@ -386,10 +378,6 @@
   "天然黄金资源持续时间 +15%": {
     "py": "tianranhuangjinziyuanchixushijian",
     "pyi": "trhjzycxsj"
-  },
-  "对局助手": {
-    "py": "duijuzhushou",
-    "pyi": "djzs"
   },
   "巨型投石机攻击单位和小型目标的准确度提高": {
     "py": "juxingtoushijigongjidanweihexiaoxingmubiaodizhunquedutigao",
@@ -734,10 +722,6 @@
   "民兵系升级免费": {
     "py": "minbingxishengjimianfei",
     "pyi": "mbxsjmf"
-  },
-  "混兵情境": {
-    "py": "hunbingqingjing",
-    "pyi": "hbqj"
   },
   "渔夫和捕鱼船的携带资源量 +15": {
     "py": "yufuhebuyuchuandexiedaiziyuanliang",

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
@@ -43,61 +43,3 @@ for (const width of [360, 375, 390, 1280])
       await expect(home.getByRole('region', { name: '开局与对局', exact: true }).getByRole('link')).toHaveCount(PLANNING_COUNT);
       await page.screenshot({ path: info.outputPath(`learning259-${theme}-${width}.png`), fullPage: true });
     });
-
-for (const [route, id] of [['scouting', 'scouting-page']] as const)
-  test(`#259 静态入口保留损坏条件 ${route}`, async ({ page }) => {
-    await page.goto(`./${route}/?unrecognized=%ZZ`);
-    await expect(page.getByTestId(id).getByRole('alert').first()).toBeVisible();
-    expect(new URL(page.url()).hash).toContain('unrecognized=%ZZ');
-  });
-
-/** #269 起，观察的时间、范围与时效收进「补充…（可选）」折叠区，先展开再操作。 */
-async function openOptional(observation: Locator) {
-  const details = observation.locator('details');
-  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) await details.locator('summary').click();
-}
-
-test('#259 侦察卡复制出的完整静态链接恢复两组观察', async ({ page }) => {
-  await page.goto('./#/scouting');
-  const field = page.locator('[data-observation="military-building"]');
-  await field.getByRole('combobox').first().selectOption('seen');
-  await openOptional(field);
-  await field.getByRole('textbox').fill('12:30');
-  await field.getByRole('combobox').last().selectOption('enemy-front');
-  await page.getByRole('combobox', { name: '情境', exact: true }).selectOption('walled');
-  await page.getByRole('combobox', { name: '我的当前阶段', exact: true }).selectOption('castle');
-  const second = page.locator('[data-observation="new-town-center"]');
-  await second.getByRole('combobox').first().selectOption('seen');
-  await openOptional(second);
-  await second.getByRole('textbox').fill('25:00');
-  await second.getByRole('combobox').last().selectOption('enemy-edge');
-  await second.getByRole('checkbox').check();
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: async (value: string) => localStorage.setItem('integration-scouting-link', value) },
-    }),
-  );
-  await page.getByRole('button', { name: '复制情报链接', exact: true }).click();
-  const copied = await page.evaluate(() => localStorage.getItem('integration-scouting-link'));
-  expect(copied).toBeTruthy();
-  await page.goto(copied!);
-  await expect(page.getByTestId('scouting-page')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '情境', exact: true })).toHaveValue('walled');
-  await openOptional(second);
-  await expect(second.getByRole('textbox')).toHaveValue('25:00');
-  await expect(second.getByRole('checkbox')).toBeChecked();
-  await page.getByRole('combobox', { name: '情境', exact: true }).selectOption('early');
-  await expect(field.getByRole('combobox').first()).toHaveValue('seen');
-  await openOptional(field);
-  await expect(field.getByRole('textbox')).toHaveValue('12:30');
-  await expect(field.getByRole('combobox').last()).toHaveValue('enemy-front');
-});
-
-const contexts = [['/matchup', '先辨析侦察线索与缺失信息', 'scouting-page']] as const;
-for (const [route, label, id] of contexts)
-  test(`#259 上下文入口 ${label}`, async ({ page }) => {
-    await page.goto('./#' + route);
-    await page.getByRole('link', { name: label, exact: true }).click();
-    await expect(page.getByTestId(id)).toBeVisible();
-  });

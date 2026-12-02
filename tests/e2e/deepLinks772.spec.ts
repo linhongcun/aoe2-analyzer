@@ -3,7 +3,6 @@ import { expect, test, type Page } from '@playwright/test';
 const NOTE_COMPARE_INVALID = '链接中的文明无效，已整组回退为默认对比。';
 const NOTE_DUEL_INVALID = '链接中的单位或科技无效，已回退为默认对决；地址栏已写成实际使用的参数。';
 const NOTE_BUILDS_INVALID = '链接中的开局无效，已显示全部开局。';
-const SHARE_HINT = '可复制地址栏链接分享这对阵';
 
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
@@ -88,30 +87,9 @@ test('#772 builds 无效 bo 提示并 replace 清掉，合法 bo 不受影响', 
   await observeHealthy(page);
 });
 
-test('#772 matchup 地址栏没有参数时不承诺可复制分享，选齐文明后才出现', async ({ page }) => {
-  await page.goto('./#/matchup');
-  await expect(page.locator('#matchup')).toBeVisible();
-  await expect(page.getByText(SHARE_HINT, { exact: true })).toHaveCount(0);
-
-  await page.locator('#ma').click();
-  const meDialog = page.getByRole('dialog', { name: '我的文明', exact: true });
-  await meDialog.locator('[role="option"][data-civ="Mongols"]').click();
-  await expect.poll(() => hashQuery(page).get('me')).toBe('Mongols');
-  await page.locator('#me').click();
-  const oppDialog = page.getByRole('dialog', { name: '对手文明', exact: true });
-  await oppDialog.locator('[role="option"][data-civ="Chinese"]').click();
-  await expect.poll(() => [hashQuery(page).get('me'), hashQuery(page).get('opp')]).toEqual(['Mongols', 'Chinese']);
-  await expect(page.getByText(SHARE_HINT, { exact: true })).toBeVisible();
-  const url = page.url();
-  await page.goto(url);
-  await expect(page.locator('#ma')).toHaveAttribute('data-value', 'Mongols');
-  await expect(page.locator('#me')).toHaveAttribute('data-value', 'Chinese');
-  await observeHealthy(page);
-});
-
-test('#772 四页 360 宽坏链接无横向溢出、无 console error', async ({ page }) => {
+test('#772 三页 360 宽坏链接无横向溢出、无 console error', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
-  for (const route of ['/compare?a=Britons', '/duel?a=999999.Unknown.9.zzz.xxx&b=0&m=zzz&na=-5', '/builds?bo=nope', '/matchup']) {
+  for (const route of ['/compare?a=Britons', '/duel?a=999999.Unknown.9.zzz.xxx&b=0&m=zzz&na=-5', '/builds?bo=nope']) {
     await page.goto('./#' + route);
     await expect(page.locator('main')).not.toBeEmpty();
     await observeHealthy(page);

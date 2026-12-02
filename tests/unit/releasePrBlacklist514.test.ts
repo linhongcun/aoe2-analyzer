@@ -23,7 +23,7 @@ it('#659 global tour files stay on disk and outside unrelated narrow gates', () 
       data: false,
       features: ['civs', 'duel'],
       unit: [],
-      e2e: [...guards, spec('smoke'), spec('timeline'), spec('timeline45'), spec('timelineLabels472'), spec('build41'), spec('rush35'), spec('rushGeneric507')],
+      e2e: [...guards, spec('smoke'), spec('timeline'), spec('timeline45'), spec('timelineLabels472'), spec('build41')],
       paths: ['src/shared/nav/pageRegistry.ts', 'src/shared/styles/tokens.css', 'src/shared/styles/layout.css'],
     },
     pr,
@@ -88,25 +88,6 @@ it('#659 a feature keeps its own width/theme guard; unrelated civs and long tour
   const route = applyBrowserPolicy(planChanges([change('src/domain/simRoute.ts')]), pr);
   expect(route).toMatchObject({ full: true, browser: 'full' });
   expect(testCommand(route, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
-  expect(applyBrowserPolicy(planChanges([change('src/features/matchup/components/RushDefense.tsx')]), pr).e2e).toContain(spec('rush35'));
-  expect(applyBrowserPolicy(planChanges([change('src/features/matchup/rushGuides.ts'), change(spec('rushGeneric507'))]), pr).e2e).toEqual(
-    expect.arrayContaining([spec('rush35'), spec('rushGeneric507')]),
-  );
-  expect(applyBrowserPolicy(planChanges([change(spec('rushGeneric507'))]), pr).e2e).toEqual([spec('rushGeneric507'), spec('smoke')]);
-  expect(
-    applyBrowserPolicy(
-      {
-        scope: 'targeted',
-        full: false,
-        data: false,
-        features: ['matchup'],
-        unit: [],
-        e2e: [spec('rushGeneric507'), spec('smoke')],
-        paths: ['src/features/civs/CivDetail.tsx'],
-      },
-      pr,
-    ).e2e,
-  ).toEqual([spec('smoke')]);
 
   const tours = applyBrowserPolicy(planChanges([change(spec('timeline')), change(spec('timeline45')), change(spec('timelineLabels472'))]), pr);
   expect(tours.e2e).toEqual([spec('smoke'), spec('timeline'), spec('timeline45'), spec('timelineLabels472')]);

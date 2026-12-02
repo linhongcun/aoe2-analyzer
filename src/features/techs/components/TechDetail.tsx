@@ -34,8 +34,6 @@ export default function TechDetail() {
   const params = new URLSearchParams(location.search);
   const tab = params.get('tab');
   const contextCiv = civByEn(params.get('civ') ?? '');
-  const me = civByEn(params.get('me') ?? '');
-  const opp = civByEn(params.get('opp') ?? '');
   const core = useCore();
   const trees = useTrees();
   const tech = core?.techById[+id];
@@ -88,18 +86,11 @@ export default function TechDetail() {
     <section id="tech" className="pane td">
       <Breadcrumbs current={tech.zh} />
       <TreeSummaryReturn civ={contextCiv} kind="t" id={tech.id} />
-      {(contextCiv || (me && opp)) && (
+      {contextCiv && (
         <nav className="ctx-bar" aria-label="文明相关入口">
-          {contextCiv && (
-            <Link className="ctx-civ-link ulink" to={`/civ/${contextCiv.en}`}>
-              <CivIcon c={contextCiv} /> {contextCiv.zh}
-            </Link>
-          )}
-          {me && opp && (
-            <Link className="community-tool-entry" to={`/matchup?${new URLSearchParams({ me: me.en, opp: opp.en })}`}>
-              <Icon name="arrow-left" /> 回对局助手
-            </Link>
-          )}
+          <Link className="ctx-civ-link ulink" to={`/civ/${contextCiv.en}`}>
+            <CivIcon c={contextCiv} /> {contextCiv.zh}
+          </Link>
         </nav>
       )}
       <div className="td-id" data-t="tech-identity">

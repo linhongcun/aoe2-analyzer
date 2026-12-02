@@ -63,7 +63,6 @@ for (const [label, route, id] of entries) {
 }
 
 const contexts = [
-  ['/matchup', '按敌军组合查看混兵情境', 'mixed-army-page'],
   ['/team-bonuses', '按明确来源预览圣物收益', 'relic-income-page'],
   ['/building/104?tab=garrison', '按已生效数量预览圣物收益', 'relic-income-page'],
 ] as const;

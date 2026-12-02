@@ -27,10 +27,10 @@ test('#521 文明情境入口预填当前文明，单边对比和生产可刷新
     ['开局流程', '#/builds?civ=Jurchens'],
     ['持续生产', '#/production?civ=Jurchens'],
     ['训练总价', '#/production?mode=train-total&civ=Jurchens'],
-    ['对局助手', '#/matchup?me=Jurchens'],
     ['文明对比', '#/compare?a=Jurchens'],
   ])
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('href', href!);
+  await expect(nav.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
   await nav.getByRole('link', { name: '持续生产', exact: true }).click();
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Jurchens');
   await page.reload();
@@ -76,31 +76,27 @@ test('#521 文明目录整卡是真链接，键盘与新标签可打开', async 
   await expect(page.locator('#detail h1')).toContainText('女真');
 });
 
-test('#521 单位查询文明、模拟器改选、完整文明列表与对阵回链', async ({ page }) => {
+test('#521 单位查询文明、模拟器改选、完整文明列表且不显示回对局助手', async ({ page }) => {
   await page.goto('./#/unit/4?civ=Mongols&from=matchup&me=Mongols&opp=Chinese');
   const nav = page.locator('#unit').getByRole('navigation', { name: '文明相关入口', exact: true });
   await expect(nav.locator('a[href="#/civ/Mongols"]')).toContainText('蒙古');
-  await expect(nav.getByRole('link', { name: '回对局助手', exact: true })).toHaveAttribute('href', '#/matchup?me=Mongols&opp=Chinese');
+  await expect(page.locator('#unit').getByRole('link', { name: '回对局助手', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: '科技模拟器', exact: true }).click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Mongols');
   await page.locator('#simciv').click();
   await page.getByRole('dialog', { name: '文明', exact: true }).locator('[role="option"][data-civ="Chinese"]').click();
   await expect(nav.locator('a[href="#/civ/Chinese"]')).toContainText('中国');
-  expect(params(page).get('me')).toBe('Mongols');
-  expect(params(page).get('opp')).toBe('Chinese');
   await page.getByRole('tab', { name: '概览', exact: true }).click();
   const available = page.locator('#unit .sideblk').filter({ has: page.getByRole('heading', { name: /^可用文明/ }) });
   await expect(available.locator('a[href^="#/civ/"]').first()).toBeVisible();
-  await nav.getByRole('link', { name: '回对局助手', exact: true }).click();
-  await expect(page.locator('#ma')).toHaveAttribute('data-value', 'Mongols');
-  await expect(page.locator('#me')).toHaveAttribute('data-value', 'Chinese');
+  await expect(page.locator('#unit').getByRole('link', { name: '回对局助手', exact: true })).toHaveCount(0);
 });
 
-test('#521 科技文明上下文与概览文明列表可导航，非法文明不造链接', async ({ page }) => {
+test('#521 科技文明上下文与概览文明列表可导航，非法文明不造链接且不显示回对局助手', async ({ page }) => {
   await page.goto('./#/tech/996?civ=Jurchens&me=Mongols&opp=Chinese');
   const nav = page.locator('#tech').getByRole('navigation', { name: '文明相关入口', exact: true });
   await expect(nav.locator('a[href="#/civ/Jurchens"]')).toContainText('女真');
-  await expect(nav.getByRole('link', { name: '回对局助手', exact: true })).toHaveAttribute('href', '#/matchup?me=Mongols&opp=Chinese');
+  await expect(page.locator('#tech').getByRole('link', { name: '回对局助手', exact: true })).toHaveCount(0);
   expect(params(page).get('civ')).toBe('Jurchens');
   await expect(page.locator('#tech-civs a[href="#/civ/Jurchens"]')).toBeVisible();
   await nav.locator('a[href="#/civ/Jurchens"]').click();
@@ -133,7 +129,7 @@ for (const width of [360, 375, 390, 1280])
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await page.goto('./#/civ/Jurchens');
       const nav = page.locator('#detail').getByRole('navigation', { name: '相关工具', exact: true });
-      await expect(nav.getByRole('link')).toHaveCount(5);
+      await expect(nav.getByRole('link')).toHaveCount(4);
       await expect(nav.getByRole('link', { name: '职业选手视角', exact: true })).toHaveCount(0);
       await expect(page.locator('#detail a[href*="/players"], #detail a[href*="/events"]')).toHaveCount(0);
       for (const link of await nav.getByRole('link').all()) {

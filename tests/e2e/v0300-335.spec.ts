@@ -16,29 +16,6 @@ async function mainText(page: Page, route: string): Promise<string> {
   return (await page.locator('main').innerText()) ?? '';
 }
 
-// [路由, 该来源所在行能定位的文字, 旧日期（不应再出现）, 北京时间日期]
-const PAGES: [string, string, string, string][] = [['/mixed-army', '官方补丁', '发布 2026-09-22', '发布 2026-09-23']];
-test.describe('#335 页面上的来源日期按北京时间', () => {
-  for (const [route, anchor, oldDate, newDate] of PAGES)
-    test(`#${route}：「${anchor}」那一行显示 ${newDate}，不再显示 ${oldDate}`, async ({ page }) => {
-      const lines = (await mainText(page, route)).split('\n').filter((l) => l.includes(anchor));
-      expect(lines.length, `找到「${anchor}」那一行`).toBeGreaterThan(0);
-      expect(
-        lines.some((l) => l.includes(newDate)),
-        lines.join(' | '),
-      ).toBe(true);
-      expect(
-        lines.filter((l) => l.includes(oldDate)),
-        '同一行不再有旧日期',
-      ).toEqual([]);
-    });
-
-  test('对照 #/mixed-army：其他来源发布日期不变（2022-04-18、2023-02-22、2024-07-06、2024-09-30、2023-01-20）', async ({ page }) => {
-    const text = await mainText(page, '/mixed-army');
-    for (const d of ['2022-04-18', '2023-02-22', '2024-07-06', '2024-09-30', '2023-01-20']) expect(text).toContain(`发布 ${d}`);
-  });
-});
-
 // Steve 2026-10-22 确认：站内日期一律北京时间，185872 于 2026-09-23 01:17（北京时间）发布。
 // #486：当前元信息随固定来源更新；上方历史页面的日期断言继续验证当前站点。
 test('#/about-data：当前数据版本的日期与固定来源一致', async ({ page }) => {

@@ -15,19 +15,6 @@ test.afterEach(async ({ page }) => {
 });
 
 
-test('#244 对局助手的城堡入口与原四类防守分区独立', async ({ page }) => {
-  await page.goto('./#/matchup?rush=towers');
-  const early = page.getByRole('region', { name: '可按当前文明核对的练习', exact: true });
-  const rushGroup = early.getByRole('radiogroup', { name: '对手打法', exact: true });
-  await expect(rushGroup).toHaveCount(1);
-  await expect(rushGroup.getByRole('radio', { name: '塔爆', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(early).toContainText('不模拟打塔');
-  await page.getByRole('link', { name: '城堡前置：按当前局面查看应对' }).click();
-  await expect(page.getByTestId('castle-defense-page')).toBeVisible();
-  await page.goBack();
-  await expect(rushGroup.getByRole('radio', { name: '塔爆', exact: true })).toHaveAttribute('aria-checked', 'true');
-});
-
 test('#244 无效施工与回血配置给出告警且不计算', async ({ page }) => {
   await page.goto('./#/construction?broken=1');
   await expect(page.getByTestId('construction-page').getByRole('alert').first()).toBeVisible();

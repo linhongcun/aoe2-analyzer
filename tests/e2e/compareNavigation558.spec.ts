@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('#558 Compare晚到规范化不能夺回已发起的Matchup导航', async ({ page }, testInfo) => {
+test('#558 Compare晚到规范化不能夺回已发起的Production导航', async ({ page }, testInfo) => {
   const errors: string[] = [],
     navigations: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -11,7 +11,7 @@ test('#558 Compare晚到规范化不能夺回已发起的Matchup导航', async (
     if (frame === page.mainFrame() && navigations.length < 24) navigations.push(frame.url());
   });
   const cdp = await page.context().newCDPSession(page);
-  const target = /\/assets\/Matchup-[^/]+\.js$/;
+  const target = /\/assets\/Production-[^/]+\.js$/;
   let delayed = 0;
   await page.route(target, async (route) => {
     delayed++;
@@ -24,12 +24,10 @@ test('#558 Compare晚到规范化不能夺回已发起的Matchup导航', async (
     // waiting for Compare's canonical URL here would hide the stale-effect race.
     await page.goto('./#/compare');
     await expect(page.locator('#compare .ratehead')).toContainText('DE 188329 数据派生');
-    await page.goto('./#/matchup');
-    await expect(page).toHaveURL(/#\/matchup$/);
-    await expect(page.locator('#mres')).toContainText('通用类型反制');
-    await expect(page.locator('#mres .rating-foot')).toHaveCount(0);
-    await expect(page.locator('#mres')).not.toContainText('自动生成的建议');
-    await expect(page).toHaveURL(/#\/matchup$/);
+    await page.goto('./#/production');
+    await expect(page).toHaveURL(/#\/production$/);
+    await expect(page.getByTestId('production-page')).toBeVisible();
+    await expect(page).toHaveURL(/#\/production$/);
     expect(delayed).toBe(1);
     expect(errors).toEqual([]);
   } finally {

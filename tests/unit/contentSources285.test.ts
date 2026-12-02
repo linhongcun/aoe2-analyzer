@@ -4,14 +4,10 @@ import { validateDocument } from '../../scripts/content-schema.mjs';
 
 const directory = 'data/content/';
 const contentNames = [
-  'castle-defense',
   'map-tactics-arena',
   'map-tactics-arabia',
   'map-tactics-nomad',
   'map-tactics-black-forest',
-  'mixed-army-rules',
-  'mixed-army',
-  'scouting',
 ];
 
 /** Every mutation starts from the full real document, preserving unrelated fields. */
@@ -35,18 +31,15 @@ describe('#285 可见来源与隐藏证据具有明确边界', () => {
   });
 
   it.each([
-    { name: 'castle-defense', path: ['sources', 0, 'scope'], value: 'main @ 075ead2' },
     { name: 'map-tactics-arena', path: ['maps', 'arena', 'tactics', 0, 'sources', 0, 'label'], value: '参见 data/game/units.json' },
-    { name: 'mixed-army', path: ['sources', 0, 'note'], value: 'commit 0123456789abcdef' },
-    { name: 'scouting', path: ['sources', 0, 'note'], value: '提交号 0123456789abcdef0123456789abcdef01234567' },
   ])('$name 实际可见来源字段拒绝内部用语', ({ name, path, value }) => {
     expect(validateDocument(`${directory}${name}.json`, rewrite(name, path, value)).valid).toBe(false);
   });
 
-  it('混兵执行元数据只接受已实现的策略与字段', () => {
-    expect(validateDocument(`${directory}mixed-army-rules.json`, rewrite('mixed-army-rules', ['cards', 0, 'strategy'], 'automatic-best-army')).valid).toBe(
+  it('地图战术元数据只接受已实现的枚举与字段', () => {
+    expect(validateDocument(`${directory}map-tactics-arena.json`, rewrite('map-tactics-arena', ['maps', 'arena', 'tactics', 0, 'tier'], 'automatic-best-army')).valid).toBe(
       false,
     );
-    expect(validateDocument(`${directory}mixed-army-rules.json`, rewrite('mixed-army-rules', ['cards', 0, 'privateCsv'], 'internal')).valid).toBe(false);
+    expect(validateDocument(`${directory}map-tactics-arena.json`, rewrite('map-tactics-arena', ['maps', 'arena', 'tactics', 0, 'privateCsv'], 'internal')).valid).toBe(false);
   });
 });

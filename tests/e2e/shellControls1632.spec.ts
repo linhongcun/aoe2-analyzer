@@ -228,15 +228,6 @@ test('全站按钮与 4 组非 btn 图标间距统一且特例与打印隐藏无
   expect(removeMetrics.dx).toBeLessThanOrEqual(2);
   expect(removeMetrics.dy).toBeLessThanOrEqual(2);
 
-  await openAt(page, '/matchup?me=Franks&opp=Britons', { width: 1280, height: 900 }, 'light');
-  const muChip = page.locator('#matchup .mu-chip.community-tool-entry').first();
-  await expect(muChip).toBeVisible();
-  expect(await muChip.evaluate((el) => getComputedStyle(el).gap)).toBe('4px');
-  const practiceLink = page.locator('#matchup .mu-practice-links > a').first();
-  if ((await practiceLink.count()) > 0 && (await practiceLink.isVisible())) {
-    expect(await practiceLink.evaluate((el) => getComputedStyle(el).gap)).toBe('8px');
-  }
-
   await openAt(page, '/duel?m=mix', { width: 1280, height: 900 }, 'light');
   await expect(page.locator('.mixed-duel .mix-add button').first()).toBeVisible();
   const mixMetrics = await page.evaluate(() => {
@@ -262,16 +253,6 @@ test('全站按钮与 4 组非 btn 图标间距统一且特例与打印隐藏无
   const sd3Icon = page.locator('.sd3-body .note a > .ic').first();
   await expect(sd3Icon).toBeVisible();
   expect(await sd3Icon.evaluate((el) => getComputedStyle(el).marginRight)).toBe('4px');
-
-  for (const [route, selector] of [
-    ['/matchup/castle-defense', '.castle-defense-reset'],
-    ['/matchup/scouting', '.scouting-reset'],
-  ] as const) {
-    await openAt(page, route, { width: 1280, height: 900 }, 'light');
-    await page.emulateMedia({ media: 'print' });
-    await expect(page.locator(selector)).toBeHidden();
-    await page.emulateMedia({ media: 'screen' });
-  }
 });
 
 test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠不溢出', async ({ page }) => {
@@ -296,10 +277,7 @@ test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠
 
   for (const theme of ['light', 'dark'] as const) {
     const strokeToken = theme === 'light' ? '%23636366' : '%23a1a1a6';
-    for (const [route, selector] of [
-      ['/siege?unit=1258&n=4&bldg=82', '#siege-unit'],
-      ['/matchup/castle-defense', '.castle-defense-settings select'],
-    ] as const) {
+    for (const [route, selector] of [['/siege?unit=1258&n=4&bldg=82', '#siege-unit']] as const) {
       await openAt(page, route, desktop, theme);
       const st = await readSelect(selector);
       expect(st.appearance, `${route} ${theme}`).toBe('none');

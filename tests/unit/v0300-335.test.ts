@@ -207,15 +207,15 @@ const NORM_STAMPS = new Map<string, (typeof STAMPS)[keyof typeof STAMPS]>(
 );
 
 describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日期', () => {
-  it('防空转：扫到的带来源链接的发布/更新日期不少于 12 处（#1751/#1752/#1753/#1759 清理对应内容文件后真实集合为 12 处）', () => {
-    expect(ENTRIES.length).toBeGreaterThanOrEqual(12);
+  it('防空转：扫到的带来源链接的发布/更新日期不少于 2 处（#1751/#1752/#1753/#1754/#1759 退役对应内容后保留现役来源）', () => {
+    expect(ENTRIES.length).toBeGreaterThanOrEqual(2);
   });
   it('清单完整：每个带来源链接的发布/更新日期都在本表登记了来源时间戳（新加条目先登记再提交）', () => {
     expect(ENTRIES.filter((e) => !NORM_STAMPS.has(keyOf(e))).map((e) => `${e.file}${e.path} ${e.date} ${e.url}`)).toEqual([]);
   });
 
-  // #335 表格里要改的条目（f856c9e 上应为红）
-  const MUST_CHANGE: [string, string, string][] = [['data/content/mixed-army.json', '.sources[5].publishedAt', '2026-09-23']];
+  // #335 表格里要改的条目均已随历史内容文件退役，保留空列表与全量条目检查
+  const MUST_CHANGE: [string, string, string][] = [];
   for (const [file, path, want] of MUST_CHANGE)
     it(`要改：${file}${path} 是北京时间 ${want}`, () => {
       const e = ENTRIES.find((x) => x.file === file && x.path === path);
@@ -231,27 +231,10 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
     expect(bad).toEqual([]);
   });
 
-  // 对照：本来就对的条目，日期不能被顺手改动（f856c9e 上为绿）
-  const KEEP: [string, string, string][] = [
-    ['data/content/castle-defense.json', '.sources[2].date', '2024-09-30'],
-    ['data/content/castle-defense.json', '.sources[3].date', '2020-05-26'],
-    ['data/content/mixed-army.json', '.sources[0].publishedAt', '2022-04-18'],
-    ['data/content/mixed-army.json', '.sources[1].publishedAt', '2024-07-06'],
-    ['data/content/mixed-army.json', '.sources[2].publishedAt', '2023-02-22'],
-    ['data/content/mixed-army.json', '.sources[3].publishedAt', '2024-09-30'],
-    ['data/content/mixed-army.json', '.sources[4].publishedAt', '2023-01-20'],
-    ['data/content/scouting.json', '.sources[1].publishedAt', '2020-05-26'],
-    ['data/content/scouting.json', '.sources[2].publishedAt', '2026-08-15'],
-  ];
-  it('对照：已经是北京时间的 9 处日期不变', () => {
+  // 对照：原 KEEP 条目所属内容文件均已随 #1751/#1752/#1753/#1754 退役
+  const KEEP: [string, string, string][] = [];
+  it('对照：已经是北京时间的现存条目日期不变', () => {
     expect(KEEP.map(([f, p]) => ENTRIES.find((x) => x.file === f && x.path === p)?.date)).toEqual(KEEP.map(([, , d]) => d));
-  });
-
-  it('补丁 185872：补丁数据文件与引用官方补丁说明的地方用同一个日期', () => {
-    const OFFICIAL = 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-185872/';
-    const dates = ENTRIES.filter((e) => normUrl(e.url) === normUrl(OFFICIAL)).map((e) => `${e.file}${e.path}=${e.date}`);
-    expect(dates.length, 'mixed-army（patches 档案与 game-guide 均已移除）').toBeGreaterThanOrEqual(1);
-    expect(new Set(dates.map((d) => d.split('=')[1])).size).toBe(1);
   });
 
   // Steve 2026-10-22 确认：站内日期一律北京时间；185872 于 2026-09-23 01:17（北京时间）发布，数据版本日期也是 2026-09-23。
@@ -295,30 +278,7 @@ describe('#335 对照：不在范围的日期不变', () => {
   });
 });
 
-// 「数值和其他文字都不动」：改到的文件里，除 MUST_CHANGE 的日期外，全部叶子值（数字与文字）与 f856c9e 相同。
-// mixed-army.json 同版还会被 #271 改单位名和 Steam 链接，所以该文件只守数字和带数字的文字（如补丁 before/after、日期），不守纯文字；#271 合入后若 URL 里数字变化，按 #271 的验收重录本快照。
-const MASKED = new Set(MUST_CHANGE_KEYS());
-function MUST_CHANGE_KEYS(): string[] {
-  return ['data/content/mixed-army.json.sources[5].publishedAt'];
-}
-// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。#1751/#1752/#1753/#1759 退役对应内容文件后，日期掩码为这 1 处。
-describe('#335 对照：改到的文件里除这 1 处日期外，数值和文字都不变', () => {
-  for (const f of ['data/content/mixed-army.json'])
-    it(`${f}：除 #335 日期外的叶子值与 f856c9e 相同`, () => {
-      const onlyDigits = f.endsWith('mixed-army.json');
-      const leaves: string[] = [];
-      const walk = (o: unknown, p: string) => {
-        if (Array.isArray(o)) return o.forEach((v, i) => walk(v, `${p}[${i}]`));
-        if (o && typeof o === 'object') return Object.entries(o).forEach(([k, v]) => walk(v, `${p}.${k}`));
-        if (MASKED.has(`${f}${p}`)) return;
-        if (onlyDigits && !(typeof o === 'number' || (typeof o === 'string' && /\d/.test(o) && !/^https?:/.test(o)))) return;
-        leaves.push(`${p}=${JSON.stringify(o)}`);
-      };
-      walk(JSON.parse(readFileSync(f, 'utf8')), '');
-      expect(MASKED.size).toBe(1);
-      expect(leaves).toMatchSnapshot();
-    });
-});
+// 原 #335 改到的内容文件（game-guide/campaigns/glossary/patches/contentCatalog/team-plan/mixed-army）均已退役，此处不再对已删文件做叶子快照。
 
 // Steve 2026-10-22（PR #351 范围追加）：「关于数据」来源表的上游提交日期也按北京时间。
 // 时间戳为 GitHub API /repos/<repo>/commits/<sha> 的 commit.committer.date（data:update 的 latest() 取的就是 committer.date），

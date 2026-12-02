@@ -32,7 +32,6 @@ for (const [name, route, target] of [
   ['攻城未核实', '/siege?unit=280&n=1&bldg=82', 'siege-unverified-why'],
   ['跨文明对照', '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns', 'train-compare-results-title'],
   ['市场', '/market', 'market-compare-title'],
-  ['混兵情境', '/matchup/mixed-army', 'mixed-example-title'],
 ] as const)
   toolMatrix(name, { route, target, ready: `#${target}`, copy: 'enabled' });
 toolMatrix('攻城非法数量', {
@@ -202,14 +201,14 @@ test('Issue 1634 移动抽屉两步直达、左对齐、安全高、唯一当前
         await expect(nav).toBeVisible();
         await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveCount(0);
         const quickLinks = nav.locator('.drawer-quick a');
-        await expect(quickLinks).toHaveCount(5);
-        await expect(quickLinks).toHaveText(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
+        await expect(quickLinks).toHaveCount(4);
+        await expect(quickLinks).toHaveText(['单位 PK', '生产与费用', '科技模拟器', '文明对比']);
         await expect(nav.locator('.drawer-quick a[href="#/civs"]')).toHaveCount(0);
         await expect(nav.locator('a[href="#/civs"]')).toHaveCount(1);
         const quickTops = await quickLinks.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
         expect(quickTops[0]).toBe(quickTops[1]);
         expect(quickTops[2]).toBe(quickTops[3]);
-        expect(quickTops[4]).toBeGreaterThan(quickTops[2]!);
+        expect(quickTops[2]).toBeGreaterThan(quickTops[0]!);
         await page.keyboard.press('Escape');
         await expect(nav).toBeHidden();
       }

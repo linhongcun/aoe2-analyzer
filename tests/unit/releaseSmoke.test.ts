@@ -8,7 +8,7 @@ it('#431 footer cannot accept another version or an ancestor build', () => {
   assertFooter({ version: 'v0.34.1', build: '构建 aaaaaaa' }, { version: 'v0.34.1', commit });
   expect(() => assertFooter({ version: 'v0.34.0', build: 'aaaaaaa' }, { version: 'v0.34.1', commit })).toThrow();
   expect(() => assertFooter({ version: 'v0.34.1', build: 'bbbbbbb' }, { version: 'v0.34.1', commit })).toThrow();
-  expect(smokeFeatures(['patches', 'patches', 'matchup'])).toEqual(['matchup', 'patches']);
+  expect(smokeFeatures(['patches', 'patches', 'duel'])).toEqual(['duel', 'patches']);
   expect(smokeFeatures(['all'])).toEqual(['simulator', 'units']);
 });
 it('#197 core full and builds plans both run the Portuguese inventory and real-cost smoke', () => {

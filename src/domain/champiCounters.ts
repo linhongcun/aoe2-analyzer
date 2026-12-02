@@ -30,18 +30,6 @@ export type ChampiCandidate =
       pkPath: string;
     }
   | { state: 'unavailable' | 'unverified'; unitId: number; civ: string; reason: string };
-export interface ChampiAgeCard {
-  age: 2 | 3 | 4;
-  champiUnitId: number;
-  champiCiv: string;
-  candidates: ChampiCandidate[];
-  main: Extract<ChampiCandidate, { state: 'ok' }> | null;
-  reason?: string;
-}
-export type ChampiAnalysis =
-  | { state: 'hidden' }
-  | { state: 'unverified'; reason: string }
-  | { state: 'ready'; me: string; opp: string; champiSide: 'a' | 'b'; candidateSide: 'a' | 'b'; cards: ChampiAgeCard[] };
 
 const FORMS = [
   { id: 2550, age: 1, from: null },
@@ -49,13 +37,7 @@ const FORMS = [
   { id: 2552, age: 3, from: 2588 },
   { id: 2554, age: 4, from: 2552 },
 ] as const;
-const AGES = [
-  { age: 2, id: 2588, candidates: [75, 448, 4] },
-  { age: 3, id: 2552, candidates: [38, 77, 24] },
-  { age: 4, id: 2554, candidates: [567, 5, 546] },
-] as const;
 const UNVERIFIED = '当前资料尚未核对，暂不生成蔷琵时代对照。';
-const NO_CANDIDATE = '本卡三条候选中暂无本文明可用的已核对路线，不代表没有其他应对。';
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.length > 0);
 const tupleList = (v: unknown): v is [string, number][] =>
@@ -235,25 +217,6 @@ function compare(
     candidateOutcome: result.winner === 'draw' ? 'draw' : result.winner === candidateSide ? 'win' : 'loss',
     pkPath: '/duel?' + new URLSearchParams({ a: fmtSide(a.spec), b: fmtSide(b.spec), m: '1' }),
   };
-}
-
-export function analyzeChampi(ctx: ChampiContext, me: string, opp: string, build: unknown): ChampiAnalysis {
-  const reason = sourceReason(ctx, [me, opp], build);
-  if (reason) return { state: 'unverified', reason };
-  const hasLine = (civ: string) => FORMS.some((form) => unitAvailable(ctx, civ, form.id, form.age));
-  const champiSide = hasLine(opp) ? 'b' : hasLine(me) ? 'a' : null;
-  if (!champiSide) return { state: 'hidden' };
-  const candidateSide = champiSide === 'a' ? 'b' : 'a';
-  const champiCiv = champiSide === 'a' ? me : opp;
-  const candidateCiv = candidateSide === 'a' ? me : opp;
-  const sim = makeSimContext(ctx.core.techs, ctx.trees);
-  const cards: ChampiAgeCard[] = AGES.map(({ age, id, candidates: ids }) => {
-    const candidates = ids.map((unitId) => compare(ctx, sim, champiCiv, candidateCiv, id, unitId, age, candidateSide));
-    const ok = candidates.filter((row): row is Extract<ChampiCandidate, { state: 'ok' }> => row.state === 'ok');
-    const main = ok.find((row) => row.candidateOutcome === 'win') ?? ok[0] ?? null;
-    return { age, champiUnitId: id, champiCiv, candidates, main, ...(main ? {} : { reason: NO_CANDIDATE }) };
-  });
-  return { state: 'ready', me, opp, champiSide, candidateSide, cards };
 }
 
 export function champiPresets(ctx: ChampiContext, build: unknown): { key: 'feudal' | 'castle'; age: 2 | 3; result: ChampiCandidate }[] {

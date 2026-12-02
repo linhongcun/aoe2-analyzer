@@ -65,7 +65,7 @@ describe('#364 bounded Duel presentation plan', () => {
   it.each(['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx'])('%s covers all audited presentation consumers and their defaults', (path) => {
     const plan = planChanges([change(path), change('src/features/duel/components/Duel.tsx')]);
     expect(plan).toMatchObject({ features: ['buildings', 'duel', 'units'], full: false, data: false });
-    for (const name of ['duelHeading364', 'matchupSim424', 'v070-88', 'garrison218', 'garrison224', 'unitCards6', 'sidebar44'])
+    for (const name of ['duelHeading364', 'v070-88', 'garrison218', 'garrison224', 'unitCards6', 'sidebar44'])
       expect(plan.e2e).toContain(`tests/e2e/${name}.spec.ts`);
     expect(plan.unit).toEqual([...new Set(plan.unit)].sort());
     expect(plan.e2e).toEqual([...new Set(plan.e2e)].sort());

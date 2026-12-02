@@ -16,7 +16,6 @@ import { civStatus, simTechs, type SimContext } from '../../../domain/simulator'
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
-import type { DuelSourceParams } from './duelContext';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 
 export interface MixedFieldError {
@@ -287,7 +286,6 @@ export function buildExitSingleDuelParams(
   input: MixedDuelInput,
   view: { a: MixedSideView | null; b: MixedSideView | null } | null,
   mode: Exclude<Mode, 't'>,
-  preservedSource: DuelSourceParams | null,
 ): URLSearchParams {
   const requireQty = mode === 'n';
   const side = (key: 'a' | 'b') => {
@@ -326,8 +324,5 @@ export function buildExitSingleDuelParams(
   const rb = parseRelicCount(input.b.relics);
   if (ra > 0 && firstUnitA && unitRelicBonus(input.a.civ, firstUnitA)) next.set('ra', String(ra));
   if (rb > 0 && firstUnitB && unitRelicBonus(input.b.civ, firstUnitB)) next.set('rb', String(rb));
-  if (preservedSource?.me) next.set('me', preservedSource.me);
-  if (preservedSource?.opp) next.set('opp', preservedSource.opp);
-  if (preservedSource?.practice) next.set('practice', preservedSource.practice);
   return next;
 }

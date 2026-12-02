@@ -34,7 +34,6 @@ interface UnitCivRankTableProps {
   /** issue 1567：允许勾选进入单位 PK（默认 data.canDuel && data.rows.length >= 2；科技筛选命中 < 2 家时关闭以隐藏无效单选圈） */
   allowSelect?: boolean;
   initialExpansion?: RankExpansion | null;
-  preserveSearch: string;
   onSort: (col: RankSortCol) => void;
   onToggleSelect: (civ: string) => void;
 }
@@ -239,7 +238,6 @@ export function UnitCivRankTable({
   selected,
   allowSelect,
   initialExpansion,
-  preserveSearch,
   onSort,
   onToggleSelect,
 }: UnitCivRankTableProps) {
@@ -290,7 +288,7 @@ export function UnitCivRankTable({
               const slot = slotOf(row.civ);
               const expanded = active?.civ === row.civ;
               const id = panelId(row.civ);
-              const simHref = buildCivRankSimHref(data.unitId, row, data.age, preserveSearch);
+              const simHref = buildCivRankSimHref(data.unitId, row, data.age);
               return (
                 <Fragment key={row.civ}>
                   <tr className={slot ? 'ucr-row is-selected' : 'ucr-row'} data-civ={row.civ} data-rank-civ={row.civ}>
@@ -401,7 +399,7 @@ export function UnitCivRankTable({
         <tbody>
           {rows.map((row) => {
             const slot = slotOf(row.civ);
-            const simHref = buildCivRankSimHref(data.unitId, row, data.age, preserveSearch);
+            const simHref = buildCivRankSimHref(data.unitId, row, data.age);
             const triggers = unitRankTriggers(row);
             const activeKey = active?.civ === row.civ && active.kind === 'source' ? active.triggerKey : undefined;
             const openTrigger = triggers.find((trigger) => trigger.key === activeKey);

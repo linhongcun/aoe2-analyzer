@@ -201,7 +201,7 @@ describe('#902 科技详情按源码规则呈现', () => {
 
     const withCiv = markup('/tech/435?civ=Britons&me=Britons&opp=Franks');
     expect(withCiv).toContain('href="/civ/Britons"');
-    expect(withCiv).toContain('回对局助手');
+    expect(withCiv).not.toContain('回对局助手');
     expect(withCiv).toContain('data-value=""');
     expect(withCiv).toContain('150');
     expect(withCiv).toContain('100');

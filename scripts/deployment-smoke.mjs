@@ -616,20 +616,6 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await goto('/patches/185872');
         await check(page).toHaveURL(/#\/$/);
         await check(page.locator('#home')).toBeVisible();
-      } else if (feature === 'matchup') {
-        await goto('/matchup');
-        await check(page.locator('#mres')).toBeVisible();
-        for (const [id, civ] of [
-          ['ma', 'Franks'],
-          ['me', 'Britons'],
-        ]) {
-          await page.locator(`#${id}`).click();
-          await page.locator(`.cp-panel [data-civ="${civ}"]`).click();
-        }
-        await page.getByRole('link', { name: '骑士：用法兰克模拟', exact: true }).click();
-        await check(page.locator('#simciv')).toHaveAttribute('data-value', 'Franks');
-        await check(page.locator('#simage')).toHaveValue('4');
-        await check(page.locator('#sim input[type="checkbox"]:checked')).toHaveCount(0);
       } else if (feature === 'duel') {
         const expand = () => page.locator('#duel details').evaluateAll((details) => details.forEach((element) => (element.open = true)));
         const duelHeadings = async () => {

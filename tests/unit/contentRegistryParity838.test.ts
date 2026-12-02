@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SCOUTING_OBSERVATIONS, SCOUTING_SCENARIOS, SCOUTING_STAGES, SCOUTING_STATES } from '../../src/domain/scouting';
-import { MIXED_ARMY_ENEMIES, MIXED_ARMY_SCENARIOS } from '../../src/domain/mixedArmy';
 import { MAP_TACTIC_AGES, MAP_TACTIC_CATEGORIES, MAP_TACTIC_SOURCE_KINDS, MAP_TACTIC_TIERS } from '../../src/domain/mapTactics';
-import mixedContent from '../../data/content/mixed-army.json';
 
 type Schema = Record<string, unknown>;
 const schema = (name: string): Schema => JSON.parse(readFileSync(`data/schemas/${name}.json`, 'utf8')) as Schema;
@@ -12,30 +9,6 @@ const values = (value: unknown, path: string): unknown[] => at(value, path) as u
 const sorted = (values: readonly unknown[]) => [...values].sort();
 
 describe('content schema 与 domain 允许值一致（issue 838）', () => {
-  it('scouting：场景/观察完全相等，阶段与状态是 domain 子集', () => {
-    const s = schema('content-scouting');
-    expect(sorted(values(s, '$defs.scenario.properties.id.enum'))).toEqual(sorted(SCOUTING_SCENARIOS));
-    for (const path of [
-      'properties.observations.items.properties.id.enum',
-      '$defs.rule.properties.observation.enum',
-      '$defs.scenario.properties.observationIds.items.enum',
-    ]) {
-      expect(sorted(values(s, path)), path).toEqual(sorted(SCOUTING_OBSERVATIONS));
-    }
-    for (const value of values(s, '$defs.scenario.properties.stage.enum')) expect(SCOUTING_STAGES).toContain(value);
-    for (const value of values(s, '$defs.rule.properties.state.enum')) expect(SCOUTING_STATES).toContain(value);
-  });
-
-  it('mixedArmy：敌人枚举相等，卡片场景都存在于场景表', () => {
-    const s = schema('content-mixed-army');
-    expect(sorted(values(s, '$defs.scenario.properties.enemyCompositions.items.enum'))).toEqual(sorted(MIXED_ARMY_ENEMIES));
-    const cards = (mixedContent as { cards: { scenario: string }[] }).cards;
-    expect(cards.length).toBeGreaterThan(0);
-    for (const card of cards) {
-      expect(MIXED_ARMY_SCENARIOS, card.scenario).toContain(card.scenario);
-    }
-  });
-
   it('mapTactics：层级、时代、分类与来源口径枚举完全一致', () => {
     const s = schema('content-map-tactics');
     expect(sorted(values(s, '$defs.tactic.properties.tier.enum'))).toEqual(sorted(MAP_TACTIC_TIERS));

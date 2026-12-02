@@ -59,7 +59,7 @@ describe('#869 科技可用性例外必须点名', () => {
     expect(Object.keys(TECH_AVAILABILITY)).toEqual(ALL);
     expect(new Set(Object.values(TECH_AVAILABILITY).map((item) => item.asks)).size).toBe(4);
     expect(TECH_AVAILABILITY.civStatus.consumer).toBe('src/features/tree/logic/layout.ts');
-    expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('src/features/matchup/availability.ts');
+    expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
     expect(TECH_AVAILABILITY.productionTechs.consumer).toBe('src/features/production/Production.tsx');
     expect(TECH_AVAILABILITY.simTechs.consumer).toBe('src/shared/hooks/useSimState.ts');
     for (const phrase of ['不能拦一切任意新代码', '全科技', '不比较四套', '新建文件', '字面量']) expect(AVAILABILITY_CHECK_LIMITS).toContain(phrase);

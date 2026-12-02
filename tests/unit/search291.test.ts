@@ -17,13 +17,13 @@ const render = (open = true, initialQuery?: string) => renderToStaticMarkup(crea
 describe('#291 / Issue 1282 全局搜索语义与空态直达', () => {
   beforeEach(() => vi.mocked(search).mockReturnValue([]));
 
-  it('空输入时展示 6 项常用工具直达并选中首项；无匹配查询时清空活动后代', () => {
+  it('空输入时展示 5 项常用工具直达并选中首项；无匹配查询时清空活动后代', () => {
     const emptyHtml = render(true);
     expect(emptyHtml).toMatch(/role="dialog"[^>]*aria-modal="true"[^>]*aria-label="全局搜索"/);
     const listId = emptyHtml.match(/<ul[^>]*id="([^"]+)"[^>]*role="listbox"/)?.[1];
     expect(listId).toBeTruthy();
     const emptyOptions = [...emptyHtml.matchAll(/<li[^>]*role="option"[^>]*>/g)].map((match) => match[0]);
-    expect(emptyOptions).toHaveLength(6);
+    expect(emptyOptions).toHaveLength(5);
     expect(emptyOptions[0]).toContain('aria-selected="true"');
     const firstQuickId = emptyOptions[0]?.match(/id="([^"]+)"/)?.[1];
     const emptyInput = emptyHtml.match(/<input[^>]+>/)?.[0] ?? '';

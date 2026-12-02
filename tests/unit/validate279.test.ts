@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { decodeScouting, defaultScoutingConfig, encodeScouting, isScoutingTimeText, scoutingTimeError } from '../../src/domain/scouting';
 import { hasExactKeys, isClockText, isRecord, textCharacterProblem, textLength } from '../../src/domain/validate';
 
 describe('#279 共用校验原语', () => {
@@ -31,53 +30,5 @@ describe('#279 共用校验原语', () => {
     expect(isClockText('9999:59', { minuteDigits: 4, hourDigits: 3 })).toBe(true);
     expect(isClockText('9999:59', { minuteDigits: 3, hourDigits: 2 })).toBe(false);
     expect(isClockText('9:60', { minuteDigits: 4, hourDigits: 3 })).toBe(false);
-  });
-});
-
-describe('#279 保留侦察模块已有的输入边界', () => {
-  it('侦察按UTF-16计数', () => {
-    expect(isScoutingTimeText('😀'.repeat(16))).toBe(true);
-    expect(isScoutingTimeText('😀'.repeat(17))).toBe(false);
-  });
-
-  it.each(['\u061c', '\u200e', '\u200f'])('方向标记%j在侦察时间文本中允许', (value) => {
-    expect(isScoutingTimeText(value)).toBe(true);
-  });
-
-  it.each(['\ud800', '\udfff'])('不完整surrogate%j在侦察中被拒绝', (value) => {
-    expect(isScoutingTimeText(value)).toBe(false);
-  });
-
-  it.each(['\u0000', '\u001f', '\u007f', '\u0085', '\u009f', '\u202a', '\u202e', '\u2066', '\u2069'])('隐藏字符%j在侦察中拒绝', (value) => {
-    expect(isScoutingTimeText(value)).toBe(false);
-  });
-
-  it('侦察单行文本拒绝换行', () => {
-    expect(isScoutingTimeText('\n')).toBe(false);
-  });
-
-  it.each([
-    ['', true],
-    ['0:00', true],
-    ['999:59', true],
-    ['99:59:59', true],
-    ['9999:59', false],
-    ['999:59:59', false],
-    ['10000:00', false],
-    ['1000:00:00', false],
-    ['1:60', false],
-    ['1:00:60', false],
-    ['1:2', false],
-    [' 1:00', false],
-  ] as const)('时间%j的侦察位数限制保持独立', (value, scouting) => {
-    expect(scoutingTimeError(value) === null).toBe(scouting);
-  });
-
-  it('语义上错误的时间仍可完整恢复，格式问题不升级为结构损坏', () => {
-    const scouting = defaultScoutingConfig();
-    scouting.observations['military-building'].at = '稍后';
-    expect(isScoutingTimeText('稍后')).toBe(true);
-    expect(decodeScouting('?' + encodeScouting(scouting))).toEqual({ config: scouting, locked: false, errors: [] });
-    expect(scoutingTimeError('稍后')).not.toBeNull();
   });
 });

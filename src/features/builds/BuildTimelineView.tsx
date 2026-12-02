@@ -1,4 +1,4 @@
-import { buildsPath } from '../../domain/matchupRoute';
+import { buildsPath } from '../../domain/buildRoute';
 import { sharePageUrl } from '../../domain/sharePage';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';

@@ -37,7 +37,7 @@ describe('移除赛事公告与职业选手（#891）', () => {
       expect(groupPaths).not.toContain('/events');
       expect(groupPaths).not.toContain('/players');
     }
-    expect(PAGES.find((page) => page.key === 'matchup')?.component).toBe('Matchup');
+    expect(PAGES.find((page) => page.key === 'duel')?.component).toBe('Duel');
     expect(PAGES.find((page) => page.key === 'ladder')?.path).toBe('/ladder');
     expect(PAGES.find((page) => page.key === 'team-bonuses')?.path).toBe('/team-bonuses');
   });
@@ -68,7 +68,8 @@ describe('移除赛事公告与职业选手（#891）', () => {
       expect(existsSync(file), file).toBe(false);
     expect(schemaFileFor('data/content/events.json')).toBeNull();
     expect(schemaFileFor('data/content/players.json')).toBeNull();
-    expect(schemaFileFor('data/content/scouting.json')).toBe('content-scouting.json');
+    expect(schemaFileFor('data/content/map-tactics-arena.json')).toBe('content-map-tactics.json');
+    expect(schemaFileFor('data/content/scouting.json')).toBeNull();
     expect(schemaFileFor('data/content/team-plan.json')).toBeNull();
     expect(schemaFileFor('data/content/match-review.json')).toBeNull();
     expect(schemaFileFor('data/content/glossary.json')).toBeNull();

@@ -388,7 +388,7 @@ test('#954 科技树在文明详情里，旧地址转向，节点带文明', asy
   await expect(tools).toContainText('用这个文明继续：');
   await expect(tools.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/builds?civ=Franks');
   await expect(tools.getByTestId('civ-tool-production')).toHaveAttribute('href', '#/production?civ=Franks');
-  await expect(tools.getByTestId('civ-tool-matchup')).toHaveAttribute('href', '#/matchup?me=Franks');
+  await expect(tools.getByTestId('civ-tool-matchup')).toHaveCount(0);
   await expect(tools.getByTestId('civ-tool-compare')).toHaveAttribute('href', '#/compare?a=Franks');
   const linkBox = await tools.getByTestId('civ-tool-builds').boundingBox();
   expect(linkBox!.height).toBeGreaterThanOrEqual(44);

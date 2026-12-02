@@ -38,7 +38,6 @@ const ROUTES: [string, string][] = [
   ['#tree/Britons', '.tree .tcell'],
   ['#dlc', '#grid .card'],
   ['#compare', '#ctab tr'],
-  ['#matchup', '#matchup:has(#mres) h1'],
   ['#/duel', '#duel-res .duel-win'],
   ['#/bonuses', '#blist li'],
   ['#/civ/Franks/bonus/2', '#bonus h1'],
@@ -109,8 +108,8 @@ test('mobile nav opens and navigates', async ({ page }) => {
   await expect(page.locator('nav.mainnav')).toBeHidden();
   await page.getByRole('button', { name: '菜单' }).click();
   // Issue 1634 起手机抽屉直接露出「常用工具」，两步即可进入高频工具。
-  await page.locator('.drawer-quick a', { hasText: '对局助手' }).click();
-  await expect(page.locator('#matchup:has(#mres) h1')).toBeVisible();
+  await page.locator('.drawer-quick a', { hasText: '单位 PK' }).click();
+  await expect(page.locator('#duel-res .duel-win')).toBeVisible();
   await expect(page.locator('nav.mainnav')).toBeHidden();
 });
 
@@ -122,7 +121,6 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/buildings', '#bgrid .card'],
     ['#/techs', '#tgrid .tech-row'],
     ['#/compare', '#ctab tr'],
-    ['#/matchup', '#matchup:has(#mres) h1'],
     ['#/simulator', '#simhub .sim-row'],
     ['#/duel', '#duel-res .duel-win'],
     ['#/builds', '#builds [data-t="build-order"]'],
@@ -345,8 +343,8 @@ test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ 
 
 test('CivPicker opens as bottom sheet on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/matchup');
-  await page.locator('#me').click();
+  await page.goto('./#/compare');
+  await page.locator('#cb').click();
   const box = await page.locator('.cp-panel').boundingBox();
   expect(box!.width).toBeGreaterThan(380);
   expect(Math.round(box!.y + box!.height)).toBeGreaterThanOrEqual(843);
@@ -552,7 +550,7 @@ test('rating help on mobile: 44px target, popover spans the card width', async (
   expect(Math.abs(p!.width - h!.width)).toBeLessThan(1);
 });
 
-test('rating label stays on compare; matchup no longer shows score advice', async ({ page }) => {
+test('rating label stays on compare', async ({ page }) => {
   const pageErrors: string[] = [];
   const failedRequests: { url: string; error: string }[] = [];
   const recordError = (error: Error) => {
@@ -566,11 +564,6 @@ test('rating label stays on compare; matchup no longer shows score advice', asyn
   try {
     await page.goto('./#/compare');
     await expect(page.locator('#compare .ratehead')).toContainText('DE 188329 数据派生');
-    await page.goto('./#/matchup');
-    await expect(page.locator('#mres')).toContainText('通用类型反制');
-    await expect(page.locator('#mres .rating-foot')).toHaveCount(0);
-    await expect(page.locator('#mres')).not.toContainText('你的相对优势');
-    await expect(page.locator('#mres')).not.toContainText('自动生成的建议');
   } catch (error) {
     // Keep the original failure; a stalled renderer must not prevent a bounded log snapshot.
     try {
@@ -582,8 +575,6 @@ test('rating label stays on compare; matchup no longer shows score advice', asyn
             url: location.href.slice(0, 500),
             readyState: document.readyState,
             compare: !!document.querySelector('#compare'),
-            matchup: !!document.querySelector('#matchup'),
-            mres: !!document.querySelector('#mres'),
             mainText: (document.querySelector('main')?.innerText ?? '').slice(0, 1600),
           })),
           new Promise((resolve) => {

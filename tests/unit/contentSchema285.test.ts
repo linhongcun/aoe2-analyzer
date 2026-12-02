@@ -3,15 +3,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import scouting from '../../data/content/scouting.json';
+import arenaTactics from '../../data/content/map-tactics-arena.json';
 import formations from '../../data/content/civ-formations.json';
 import units from '../../data/game/units.json';
 import construction from '../../data/game/construction.json';
 import { checkDirectory, LEGACY_SOURCE_BASELINE, ratchetProblems, validateDocument } from '../../scripts/content-schema.mjs';
 
+const cloneArena = () => structuredClone(arenaTactics) as unknown as { maps: { arena: { tactics: { sources: { url?: string; label: string }[] }[] } } };
+
 describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
   it('覆盖完整数据目录且有效数据不被修改', () => {
-    const before = JSON.stringify(scouting);
+    const before = JSON.stringify(arenaTactics);
     const result = checkDirectory(process.cwd());
     const files = (directory: string): string[] =>
       readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -23,7 +25,7 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     const migration = ratchetProblems(result.problems);
     expect(migration.errors).toEqual([]);
     expect(migration.warnings).toHaveLength(LEGACY_SOURCE_BASELINE.length);
-    expect(JSON.stringify(scouting)).toBe(before);
+    expect(JSON.stringify(arenaTactics)).toBe(before);
   });
 
   it('文明阵容骨架 schema 拒绝坏 slug、未知字段与空 weakness', () => {
@@ -52,7 +54,7 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
   });
 
   it('固定对象未知字段和嵌套错误类型都会被拒绝', () => {
-    expect(validateDocument('data/content/scouting.json', { ...scouting, privateNote: 'internal' }).valid).toBe(false);
+    expect(validateDocument('data/content/map-tactics-arena.json', { ...arenaTactics, privateNote: 'internal' }).valid).toBe(false);
     expect(validateDocument('data/game/units.json', [{ ...units[0], hp: '100' }]).valid).toBe(false);
   });
 
@@ -66,21 +68,21 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     'http://[::ffff:127.0.0.1]/source',
     'http://0x7f000001/source',
   ])('玩家来源拒绝 %s', (url) => {
-    const bad = structuredClone(scouting);
-    bad.sources[0]!.url = url;
-    expect(validateDocument('data/content/scouting.json', bad).valid).toBe(false);
+    const bad = cloneArena();
+    bad.maps.arena.tactics[0]!.sources[0]!.url = url;
+    expect(validateDocument('data/content/map-tactics-arena.json', bad).valid).toBe(false);
   });
 
   it('合法公开 pin URL 不被误判成可见 SHA 泄露', () => {
-    const good = structuredClone(scouting);
-    good.sources[0]!.url = 'https://github.com/SiegeEngineers/aoe2techtree/blob/0123456789abcdef0123456789abcdef01234567/data/data.json';
-    expect(validateDocument('data/content/scouting.json', good).valid).toBe(true);
+    const good = cloneArena();
+    good.maps.arena.tactics[0]!.sources[0]!.url = 'https://github.com/SiegeEngineers/aoe2techtree/blob/0123456789abcdef0123456789abcdef01234567/data/data.json';
+    expect(validateDocument('data/content/map-tactics-arena.json', good).valid).toBe(true);
   });
 
   it('正常游戏版本与核对日期不会被短十六进制正则误杀', () => {
-    const good = structuredClone(scouting);
-    good.sources[0]!.title = 'DE185872 数据（2026-10-26 核对）';
-    expect(validateDocument('data/content/scouting.json', good).valid).toBe(true);
+    const good = cloneArena();
+    good.maps.arena.tactics[0]!.sources[0]!.label = 'DE185872 数据（2026-10-26 核对）';
+    expect(validateDocument('data/content/map-tactics-arena.json', good).valid).toBe(true);
   });
 
   it.each([
@@ -90,10 +92,10 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     'main @ 075ead2',
     '075ead2',
     '来源 075ead2',
-  ])('可见来源标题拒绝内部用语 %s', (title) => {
-    const bad = structuredClone(scouting);
-    bad.sources[0]!.title = title;
-    expect(validateDocument('data/content/scouting.json', bad).valid).toBe(false);
+  ])('可见来源标题拒绝内部用语 %s', (label) => {
+    const bad = cloneArena();
+    bad.maps.arena.tactics[0]!.sources[0]!.label = label;
+    expect(validateDocument('data/content/map-tactics-arena.json', bad).valid).toBe(false);
   });
 
   it('施工索引的范围与结构一同检查', () => {
@@ -114,16 +116,16 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     const root = mkdtempSync(join(tmpdir(), 'content-285-'));
     mkdirSync(join(root, 'data/content'), { recursive: true });
     writeFileSync(join(root, 'data/content/civ-formations.json'), JSON.stringify(formations));
-    writeFileSync(join(root, 'data/content/scouting.json'), JSON.stringify({ ...scouting, unknownField: 1 }));
+    writeFileSync(join(root, 'data/content/map-tactics-arena.json'), JSON.stringify({ ...arenaTactics, unknownField: 1 }));
     const run = (strict: boolean) =>
       spawnSync(process.execPath, [resolve('scripts/check-content.mjs'), '--root', root, ...(strict ? ['--strict'] : [])], { encoding: 'utf8' });
     try {
       const warning = run(false);
       expect(warning.status).toBe(0);
-      expect(warning.stdout + warning.stderr).toContain('data/content/scouting.json');
+      expect(warning.stdout + warning.stderr).toContain('data/content/map-tactics-arena.json');
       expect(warning.stdout + warning.stderr).toContain('unknownField');
       expect(run(true).status).toBe(1);
-      writeFileSync(join(root, 'data/content/scouting.json'), JSON.stringify(scouting));
+      writeFileSync(join(root, 'data/content/map-tactics-arena.json'), JSON.stringify(arenaTactics));
       expect(run(true).status).toBe(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -135,15 +137,15 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     mkdirSync(join(root, 'data/content'), { recursive: true });
     mkdirSync(join(root, 'data/game'), { recursive: true });
     writeFileSync(join(root, 'data/content/civ-formations.json'), JSON.stringify(formations));
-    writeFileSync(join(root, 'data/content/scouting.json'), JSON.stringify(scouting));
+    writeFileSync(join(root, 'data/content/map-tactics-arena.json'), JSON.stringify(arenaTactics));
     writeFileSync(join(root, 'data/content/not-registered.json'), '{}');
     writeFileSync(join(root, 'data/game/construction.json'), '{broken');
     try {
       const result = checkDirectory(root);
       expect(result.files).toEqual([
         'data/content/civ-formations.json',
+        'data/content/map-tactics-arena.json',
         'data/content/not-registered.json',
-        'data/content/scouting.json',
         'data/game/construction.json',
       ]);
       expect(result.problems.map((entry) => [entry.file, entry.code])).toEqual([
@@ -161,9 +163,9 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
 
   it('迁移清单清零后，新问题不能通过任意候选 baseline 放行', () => {
     expect(LEGACY_SOURCE_BASELINE).toEqual([]);
-    const bad = structuredClone(scouting);
-    bad.sources[0]!.title = 'commit abcdef12';
-    const fresh = validateDocument('data/content/scouting.json', bad).problems;
+    const bad = cloneArena();
+    bad.maps.arena.tactics[0]!.sources[0]!.label = 'commit abcdef12';
+    const fresh = validateDocument('data/content/map-tactics-arena.json', bad).problems;
     const issue = fresh.find((entry) => entry.keyword === 'format')!;
     const extra = { file: issue.file, path: issue.path, format: 'source-text', valueSha256: issue.valueSha256! };
     for (const candidate of [extra, { ...extra, valueSha256: '0'.repeat(64) }]) {
@@ -175,11 +177,11 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
   });
 
   it('任何新的结构或 URL 错误都必须是错误而非迁移告警', () => {
-    const badUrl = structuredClone(scouting);
-    badUrl.sources[0]!.url = 'file:///internal/source.json';
+    const badUrl = cloneArena();
+    badUrl.maps.arena.tactics[0]!.sources[0]!.url = 'file:///internal/source.json';
     const problems = [
-      ...validateDocument('data/content/scouting.json', { ...scouting, privateCsv: 'internal.csv' }).problems,
-      ...validateDocument('data/content/scouting.json', badUrl).problems,
+      ...validateDocument('data/content/map-tactics-arena.json', { ...arenaTactics, privateCsv: 'internal.csv' }).problems,
+      ...validateDocument('data/content/map-tactics-arena.json', badUrl).problems,
     ];
     expect(problems.length).toBeGreaterThan(0);
     expect(ratchetProblems(problems)).toEqual({ warnings: [], errors: problems });

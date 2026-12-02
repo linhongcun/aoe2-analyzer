@@ -6,10 +6,8 @@ const WIDTHS = [360, 375, 390, 1280];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 type Civ = { en: string; zh: string; ty: string[] };
-type Unit = { id: number; zh: string; pic: number };
 type Tech = { id: number; en: string; type: string; civs: string[]; age: number; bz: string };
 const CIVS = JSON.parse(readFileSync('data/game/civs.json', 'utf8')) as Civ[];
-const UNITS = JSON.parse(readFileSync('data/game/units.json', 'utf8')) as Unit[];
 const TECHS = JSON.parse(readFileSync('data/game/techs.json', 'utf8')) as Tech[];
 const TECH_RELEASES = (JSON.parse(readFileSync('data/game/catalog-introductions.json', 'utf8')) as { techs: Record<number, number | null> }).techs;
 const techDlc = ({ id }: { id: number }) => TECH_RELEASES[id] ?? null;
@@ -59,8 +57,9 @@ async function expectTechRelease(root: Locator, value: string) {
 
 test('#62 首页入口按用途分组，桌面每行四张卡片', async ({ page }) => {
   await page.goto('./#/');
-  const cards = page.locator('#home .home-group').first().locator('.hcard');
-  await expect(cards).toHaveCount(5);
+  await expect(page.locator('#home .home-group').first().locator('.hcard')).toHaveCount(4);
+  const cards = page.locator('#home section[aria-labelledby="home-economy"] .hcard');
+  await expect(cards).toHaveCount(6);
   const tops = await cards.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
   expect(new Set(tops.slice(0, 4)).size).toBe(1);
   expect(tops[4]).toBeGreaterThan(tops[0]!);
@@ -81,8 +80,9 @@ for (const width of WIDTHS)
 
       await ready(page, '', '#home .home-group .hcard');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      const cards = page.locator('#home .home-group').first().locator('.hcard');
-      await expect(cards).toHaveCount(5);
+      await expect(page.locator('#home .home-group').first().locator('.hcard')).toHaveCount(4);
+      const cards = page.locator('#home section[aria-labelledby="home-economy"] .hcard');
+      await expect(cards).toHaveCount(6);
       const boxes = await cards.evaluateAll((items) =>
         items.map((item) => {
           const rect = item.getBoundingClientRect();
@@ -214,20 +214,6 @@ for (const width of WIDTHS)
       }
       await noOverflow(page);
       await screenshot(page, info, 'timeline', width, theme);
-
-      await ready(page, 'matchup', '.matchup-counter-link');
-      const counterLinks = page.locator('.matchup-counter-list .matchup-counter-link');
-      expect(await counterLinks.count()).toBeGreaterThan(0);
-      for (const counter of await counterLinks.all()) {
-        const id = Number((await counter.getAttribute('href'))!.match(/\/unit\/(\d+)/)![1]);
-        const unit = UNITS.find((item) => item.id === id)!;
-        expect(unit).toBeDefined();
-        await expect(counter).toContainText(unit.zh);
-        await expect(counter.locator('img.uico')).toHaveAttribute('src', new RegExp(`/img/units/${unit.pic}\\.webp$`));
-      }
-      await screenshot(page, info, 'matchup', width, theme);
-      await counterLinks.first().click();
-      await expect(page.locator('#unit h1')).toBeVisible();
 
       await ready(page, `civ/${FIRST_CIV.en}`, '#same-dlc-civs');
       const sameDlc = page.locator('#same-dlc-civs');

@@ -160,36 +160,30 @@ it.each(['missing-build', 'null-patch', 'array-build', 'nonfinite-build', 'unkno
           ? { patch: null }
           : { patch: { build: kind === 'array-build' ? [188329] : kind === 'nonfinite-build' ? NaN : kind === 'unknown-build' ? 185872 : 188329 } };
     vi.doMock('../../src/shared/utils/dataInfo', () => ({ ...actual, DATA_SOURCES: sources }));
-    const [{ createElement: h }, { create, act }, { MemoryRouter }, data, { default: References }, { default: Ages }] = await Promise.all([
+    const [{ createElement: h }, { create, act }, { MemoryRouter }, data, { default: References }] = await Promise.all([
       import('react'),
       import('react-test-renderer'),
       import('react-router-dom'),
       import('../../src/data'),
       import('../../src/shared/ui/ChampiReferences'),
-      import('../../src/features/matchup/components/ChampiAges'),
     ]);
     const core = structuredClone(await data.loadCore()),
       trees = await data.loadTrees();
-    if (kind === 'bad-candidate-name') core.unitById[75]!.zh = {} as unknown as string;
+    if (kind === 'bad-candidate-name') core.unitById[4]!.zh = {} as unknown as string;
     if (kind === 'bad-form-name') core.unitById[2588]!.zh = {} as unknown as string;
     if (kind === 'empty-form-name') core.unitById[2552]!.en = ' ';
     let view!: import('react-test-renderer').ReactTestRenderer;
     try {
       await act(async () => {
         view = create(
-          h(
-            MemoryRouter,
-            { future: { v7_startTransition: true, v7_relativeSplatPath: true } },
-            h('div', null, h(References, { core, trees }), h(Ages, { core, trees, me: 'Franks', opp: 'Muisca' })),
-          ),
+          h(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, h('div', null, h(References, { core, trees }))),
         );
       });
       if (kind === 'bad-candidate-name') {
-        const blocked = view.root.findByProps({ 'data-champi-candidate': 75 });
+        const blocked = view.root.findByProps({ 'data-champi-preset': 'feudal' });
         const text = (node: import('react-test-renderer').ReactTestInstance | string): string =>
           typeof node === 'string' ? node : node.children.map(text).join('');
-        expect(text(blocked)).toContain('单位资料未核实');
-        expect(text(blocked)).toContain('暂不能计算');
+        expect(text(blocked)).toContain('单位关键属性或类别资料缺失，暂不能计算。');
         expect(blocked.findAllByType('a')).toHaveLength(0);
       } else {
         expect(view.root.findAllByType('a')).toHaveLength(0);

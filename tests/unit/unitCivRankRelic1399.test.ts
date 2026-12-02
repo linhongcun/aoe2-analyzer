@@ -81,7 +81,7 @@ describe('#1399 单位跨文明对照：条件圣物加攻数据驱动派生与�
         expect(lith.missingTechs).toEqual([]);
       }
 
-      const simHref = buildCivRankSimHref(c.uid, lith, c.age, '?relics=4');
+      const simHref = buildCivRankSimHref(c.uid, lith, c.age);
       expect(simHref).not.toContain('relics=');
 
       const duelHref = buildCivRankDuelHref(c.uid, lith, franks, c.age, res.combatKind);
@@ -142,7 +142,6 @@ describe('#1399 单位跨文明对照：条件圣物加攻数据驱动派生与�
           sortCol: 'dps',
           sortDir: 'desc',
           selected: [],
-          preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
         }),
