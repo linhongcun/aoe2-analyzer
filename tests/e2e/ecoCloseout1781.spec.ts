@@ -237,12 +237,52 @@ test('issue 1781 阶段 B: 全站 24 条在役路由 + 404 + 退役重定向双�
     }
   }
 
+  // 6 大经济与建造工具页 360x800（含市场 360x740）双主题专项零溢出与 >=12px 核验
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [route, height] of [
+      ['/production', 800],
+      ['/eco-payoff', 800],
+      ['/builds', 800],
+      ['/builds?bo=scouts-18&step=4', 800],
+      ['/construction', 800],
+      ['/relic-income', 740],
+      ['/market', 740],
+    ] as const) {
+      await openThemed(page, route, { width: 360, height }, theme);
+      await expect(page.locator('main')).not.toBeEmpty();
+      const narrow = await page.evaluate(() => {
+        const overflow = document.documentElement.scrollWidth > window.innerWidth;
+        const brokenImgs = [...document.querySelectorAll('img')].filter((img) => {
+          const r = img.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && img.complete && img.naturalWidth === 0;
+        }).length;
+        let minFont = 999;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const el = node.parentElement;
+          if (!el) continue;
+          const s = getComputedStyle(el);
+          if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const fs = parseFloat(s.fontSize);
+          if (fs < minFont) minFont = fs;
+        }
+        return { overflow, brokenImgs, minFont };
+      });
+      expect(narrow.overflow, `${theme}@360x${height} ${route} overflow`).toBe(false);
+      expect(narrow.brokenImgs, `${theme}@360x${height} ${route} brokenImgs`).toBe(0);
+      expect(narrow.minFont, `${theme}@360x${height} ${route} minFont`).toBeGreaterThanOrEqual(12);
+    }
+  }
+
   // 退役书签重定向正常
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const [from, expectHash] of [
     ['/trade-income', /#\/$/],
     ['/team-bonuses', /#\/$/],
-    ['/tree/Franks', /#\/civ\/Franks\?tab=techtree$/],
+    ['/tree/Franks', /#\/civ\/Franks(\?tab=techtree|#techtree)$/],
   ] as const) {
     await page.goto(`./#${from}`);
     await expect(page).toHaveURL(expectHash);
