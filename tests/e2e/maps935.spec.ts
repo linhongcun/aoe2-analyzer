@@ -1,6 +1,43 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
-test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async ({ page }, testInfo) => {
+async function contrastRatio(locator: Locator): Promise<number> {
+  return locator.evaluate((el) => {
+    const parse = (input: string): [number, number, number, number] => {
+      const parts = input.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 1];
+      return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+    };
+    const over = (top: [number, number, number, number], under: [number, number, number, number]): [number, number, number, number] => {
+      const alpha = top[3] + under[3] * (1 - top[3]);
+      const rgb = [0, 1, 2].map((i) => (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / alpha) as [number, number, number];
+      return [...rgb, alpha];
+    };
+    const luminance = ([r, g, b]: [number, number, number]) => {
+      const channel = (value: number) => {
+        const c = value / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const fg = parse(getComputedStyle(el).color);
+    const ownBg = parse(getComputedStyle(el).backgroundColor);
+    let ancestor = el.parentElement;
+    const layers: [number, number, number, number][] = [];
+    while (ancestor) {
+      const bg = parse(getComputedStyle(ancestor).backgroundColor);
+      if (bg[3] > 0) layers.push(bg);
+      if (bg[3] === 1) break;
+      ancestor = ancestor.parentElement;
+    }
+    let under: [number, number, number, number] = [255, 255, 255, 1];
+    for (let i = layers.length - 1; i >= 0; i -= 1) under = over(layers[i]!, under);
+    const composited = over(ownBg, under);
+    const l1 = luminance([fg[0], fg[1], fg[2]]);
+    const l2 = luminance([composited[0], composited[1], composited[2]]);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  });
+}
+
+test('#935/#1757 @1280 空地址、点选、统一 4 层客观详情、无效链接与筛选恢复', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -8,12 +45,16 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/maps');
+  await expect(page.getByRole('heading', { level: 1, name: '标准随机地图', exact: true })).toBeVisible();
+  await expect(page.locator('.map-source')).toContainText('收录 83 张标准随机地图，图像与官方说明来自 AoE2 Companion。');
   const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
   await expect(search).toBeVisible();
   await expect(page.locator('a.nitem[data-t="maps"]').first()).toBeVisible();
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
   expect(page.url()).not.toMatch(/[?&]map=/);
   await expect(page.getByText('推荐', { exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-testid="map-sd3"], [data-testid="map-tactics"], [data-testid="map-positions"]')).toHaveCount(0);
+  await expect(page.locator('.map-detail-jump, .map-tag-guide, .map-tag-topic')).toHaveCount(0);
   const searchBox = await search.boundingBox();
   expect((searchBox?.y ?? 999) + (searchBox?.height ?? 0)).toBeLessThan(900);
   await page.screenshot({ path: testInfo.outputPath('maps-1280-arabia.png') });
@@ -24,23 +65,28 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'black-forest');
-  const positions = page.getByTestId('map-positions');
-  await expect(positions).toContainText('路位推荐暂缺');
-  await expect(positions.getByRole('link', { name: '反馈数据缺口', exact: true })).toBeVisible();
-  await expect(positions).not.toContainText('编辑口径，非官方推荐');
-  await expect(positions).not.toContainText('适用：');
+  await expect(page.locator('#map-details .map-overview h4')).toHaveText(['地图特点', '地形与侦察', '开局参考']);
+  const provenance = page.locator('#map-details .map-detail-provenance');
+  await expect(provenance).not.toHaveAttribute('open');
+  await provenance.locator('summary').click();
+  await expect(provenance).toHaveAttribute('open');
+  await expect(provenance.locator('ul li a')).toHaveCount(3);
+  await expect(provenance).toContainText('© Microsoft');
   await page.screenshot({ path: testInfo.outputPath('maps-1280-black-forest.png') });
 
-  await page.goto('./#/maps?map=not-a-map');
-  await expect(page.getByRole('alert')).toHaveText('链接里的地图不存在');
-  await expect(page.locator('#map-details')).toHaveCount(0);
-  expect(page.url()).toContain('map=not-a-map');
-  await page.screenshot({ path: testInfo.outputPath('maps-1280-invalid.png') });
-  await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
-  await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  for (const invalidId of ['not-a-map', 'sd3-thin-ice']) {
+    await page.goto(`./#/maps?map=${invalidId}`);
+    await expect(page.getByRole('alert')).toHaveText('链接里的地图不存在');
+    await expect(page.locator('#map-details')).toHaveCount(0);
+    expect(page.url()).toContain(`map=${invalidId}`);
+    await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
+    await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+  }
 
   await page.getByRole('combobox', { name: '地图类型', exact: true }).selectOption('closed');
+  await expect(page.locator('.map-result-count')).toContainText('11 / 83 张');
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arena');
   await expect(page).toHaveURL(/#\/maps\?map=arena$/);
   await page.getByRole('button', { name: '清除筛选', exact: true }).click();
@@ -56,29 +102,16 @@ test('#935 @1280 空地址、点选、无效链接、筛选和缺路位', async 
   await page.screenshot({ path: testInfo.outputPath('maps-1280-empty.png') });
   await page.getByRole('button', { name: '清除筛选', exact: true }).click();
 
-  const topic = page.getByTestId('map-sd3');
-  await expect(topic).not.toHaveAttribute('open');
-  await expect(topic.locator('[data-kind="pending"]').first()).toBeHidden();
-  await topic.locator('summary').first().click();
-  await expect(page.getByTestId('sd3-collection').locator('.sd3-card')).toHaveCount(11);
-  await expect(page.getByTestId('sd3-collection').getByText('暂无预览', { exact: true })).toHaveCount(11);
-  await expect(page.getByTestId('sd3-mechanics').locator('[data-sd3-mechanic]')).toHaveCount(3);
-  await expect(topic.locator('[data-kind="pending"]').first()).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('maps-1280-sd3.png') });
-
   await page.goto('./#/maps?map=islands');
   const islands = page.locator('#map-details');
-  await expect(islands.getByRole('region', { name: '码头与渔船经济' })).toContainText('三艘渔船');
-  await expect(islands.getByRole('link', { name: '查看已核对的单码头速封流程（外部）' })).toBeVisible();
-  await expect(islands.getByRole('link', { name: /混合图速封/ })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('maps-1280-islands-top.png') });
-  await islands.getByTestId('map-positions').scrollIntoViewIfNeeded();
-  await expect(islands.getByTestId('map-positions')).toContainText('路位推荐暂缺');
-  await page.screenshot({ path: testInfo.outputPath('maps-1280-islands.png') });
+  await expect(islands).toHaveAttribute('data-map-id', 'islands');
+  await expect(islands.locator('.map-overview h4')).toHaveText(['地图特点', '地形与侦察', '开局参考']);
+  await expect(islands.getByRole('region', { name: '码头与渔船经济' })).toHaveCount(0);
+  await expect(islands.locator('a[href^="#/builds"], a[href^="#/civ/"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('#935 @1280 深色下点选仍只写 map', async ({ page }, testInfo) => {
+test('#935/#1757 @1280 深色下点选只写 map 且选中行英文名满足 AA/AAA 对比度', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -90,8 +123,194 @@ test('#935 @1280 深色下点选仍只写 map', async ({ page }, testInfo) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: '游牧 Nomad', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=nomad$/);
-  await expect(page.locator('#map-details')).toContainText('入门示例文明');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'nomad');
+  await expect(page.locator('#map-details')).not.toContainText('入门示例文明');
+  const selectedEn = page.locator('.map-catalog button[aria-pressed="true"] .map-row-en');
+  const ratio = await contrastRatio(selectedEn);
+  expect(ratio).toBeGreaterThanOrEqual(7.0);
   await page.screenshot({ path: testInfo.outputPath('maps-1280-dark.png') });
+  expect(errors).toEqual([]);
+});
+
+test('#1571/#1757 @1280 左侧粘性目录独立滚动与条件式切图回顶（紧凑详情高度适配）', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+
+  // 1) 在 1280×600 下展开来源区块使详情高于目录面板，实测目录 sticky 固定在 top=80px 且内部可独立滚动
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('./#/maps?map=arabia');
+  await page.locator('#map-details .map-detail-provenance > summary').click();
+  const stickyStyle = await page.locator('.map-list-pane').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return {
+      position: s.position,
+      top: s.top,
+      overflowY: s.overflowY,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    };
+  });
+  expect(stickyStyle.position).toBe('sticky');
+  expect(stickyStyle.top).toBe('80px');
+  expect(stickyStyle.overflowY).toBe('auto');
+  expect(stickyStyle.scrollHeight).toBeGreaterThan(stickyStyle.clientHeight);
+
+  const stickyMetrics = await page.evaluate(() => {
+    const workspace = document.querySelector('.map-workspace')!;
+    const listPane = document.querySelector('.map-list-pane')!;
+    const detailPane = document.querySelector('.map-detail-pane')!;
+    const workspaceTop = workspace.getBoundingClientRect().top + window.scrollY;
+    const listHeight = listPane.getBoundingClientRect().height;
+    const detailHeight = detailPane.getBoundingClientRect().height;
+    const maxStickyScroll = Math.max(0, detailHeight - listHeight);
+    const targetScroll = Math.round(workspaceTop - 80 + Math.min(40, maxStickyScroll / 2));
+    window.scrollTo(0, targetScroll);
+    return {
+      listHeight,
+      detailHeight,
+      scrollY: window.scrollY,
+      pinnedTop: Math.round(listPane.getBoundingClientRect().top),
+    };
+  });
+  expect(stickyMetrics.detailHeight).toBeGreaterThan(stickyMetrics.listHeight);
+  expect(stickyMetrics.pinnedTop).toBeGreaterThanOrEqual(78);
+  expect(stickyMetrics.pinnedTop).toBeLessThanOrEqual(82);
+
+  // 2) 在 1280×800 下：微滚（详情顶边仍在 80px 下方）切图不跳顶；深滚到底（详情顶边滚出 80px 之上）点击与 Enter 切图回滚对齐 80px
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/maps?map=arabia');
+  await page.evaluate(() => window.scrollTo(0, 40));
+  const beforeMinor = await page.evaluate(() => window.scrollY);
+  expect(beforeMinor).toBeGreaterThanOrEqual(35);
+  await page.getByRole('button', { name: '竞技场 Arena', exact: true }).click();
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arena');
+  const afterMinor = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(afterMinor - beforeMinor)).toBeLessThanOrEqual(2);
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const deepDetailTop = await page.locator('.map-detail-pane').evaluate((el) => el.getBoundingClientRect().top);
+  expect(deepDetailTop).toBeLessThan(80);
+  await page.getByRole('button', { name: '游牧 Nomad', exact: true }).click();
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'nomad');
+  const alignedAfterClick = await page.locator('.map-detail-pane').evaluate((el) => el.getBoundingClientRect().top);
+  expect(Math.abs(alignedAfterClick - 80)).toBeLessThanOrEqual(4);
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const blackForestBtn = page.getByRole('button', { name: '黑森林 Black Forest', exact: true });
+  await blackForestBtn.focus();
+  await blackForestBtn.press('Enter');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'black-forest');
+  await expect(page.locator('#map-details')).toBeFocused();
+  const alignedAfterEnter = await page.locator('.map-detail-pane').evaluate((el) => el.getBoundingClientRect().top);
+  expect(Math.abs(alignedAfterEnter - 80)).toBeLessThanOrEqual(4);
+  expect(errors).toEqual([]);
+});
+
+test('#1757 旧书签静默回退、同图重选清参聚焦、3 条 UX CSS 防错与跨页无残留', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+
+  // 1) 桌面端旧战术/天梯书签静默忽略，同图重选立即清参并聚焦详情，换图写洁净 ?map=
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./#/maps?map=arena&civ=Muisca&role=self&tier=framework&age=castle');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arena');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: '竞技场 Arena', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=arena$/);
+  await expect(page.locator('#map-details')).toBeFocused();
+
+  await page.goto('./#/maps?map=arabia&statsMode=1v1&statsElo=all&statsPeriod=90d');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.goto('./#/maps?civ=Khmer');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: '四片湖泊 Four Lakes', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=four-lakes$/);
+
+  // 2) UX CSS 防错条款 2 & 3：summary 原生 list-item + >=44px；390px 页头行内链接 inline 不撑高行距，来源列表链接仍 >=44px
+  const summaryCheck = await page.locator('#map-details .map-detail-provenance > summary').evaluate((el) => {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return { display: s.display, listStylePosition: s.listStylePosition, height: r.height };
+  });
+  expect(summaryCheck.display).toBe('list-item');
+  expect(summaryCheck.listStylePosition).toBe('inside');
+  expect(summaryCheck.height).toBeGreaterThanOrEqual(44);
+
+  await page.locator('#map-details .map-detail-provenance > summary').click();
+  const sourceLinkHeight = await page
+    .locator('#map-details .map-detail-provenance ul li a')
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(sourceLinkHeight).toBeGreaterThanOrEqual(44);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/maps');
+  await page.getByRole('button', { name: '返回目录', exact: true }).click();
+  const inlineLinkCheck = await page.locator('.map-source a').evaluate((el) => {
+    const s = getComputedStyle(el);
+    const lineHeights = Array.from(el.getClientRects()).map((rect) => rect.height);
+    return {
+      display: s.display,
+      minHeight: s.minHeight,
+      lineCount: lineHeights.length,
+      maxLineHeight: Math.max(...lineHeights),
+    };
+  });
+  expect(inlineLinkCheck.display).toBe('inline');
+  expect(inlineLinkCheck.minHeight).toBe('0px');
+  expect(inlineLinkCheck.lineCount).toBeGreaterThanOrEqual(1);
+  expect(inlineLinkCheck.maxLineHeight).toBeLessThan(28);
+
+  // 3) 13 国代表文明详情不含 civ-tool-map-* 入口
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const civ of ['Muisca', 'Vietnamese', 'Khmer']) {
+    await page.goto(`./#/civ/${civ}#more`);
+    await expect(page.locator('#more')).toBeVisible();
+    await expect(page.locator('[data-testid^="civ-tool-map-"]')).toHaveCount(0);
+    await expect(page.getByTestId('civ-tool-builds')).toBeVisible();
+  }
+
+  // 4) 预置遗留 sessionStorage aoe2.mapTacticReturn.v1 与 history state mapTacticReturnId，Duel/MixedDuel/Siege 均零返回条且正常计算
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'aoe2.mapTacticReturn.v1',
+      JSON.stringify([
+        {
+          id: 'legacy-1757',
+          mapId: 'arena',
+          mapNameZh: '竞技场',
+          tacticId: 'arena-forward-castle',
+          tacticTitle: '前堡',
+          returnTo: '/maps?map=arena',
+          createdAt: Date.now(),
+        },
+      ]),
+    );
+  });
+  await page.goto('./#/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1');
+  await page.evaluate(() => history.replaceState({ ...(history.state ?? {}), mapTacticReturnId: 'legacy-1757' }, ''));
+  await page.reload();
+  await expect(page.locator('#duel-res')).toBeVisible();
+  await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
+
+  await page.goto('./#/duel?m=mix');
+  await expect(page.getByTestId('mixed-duel')).toBeVisible();
+  await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
+
+  for (const siegeUrl of ['./#/siege?unit=1258&n=1&bldg=117&bage=2', './#/siege?unit=1258&n=1&bldg=109']) {
+    await page.goto(siegeUrl);
+    await expect(page.getByTestId('siege-result')).toBeVisible();
+    await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -135,17 +354,25 @@ test('#935/#1681 @390 裸地址首进详情、返回目录保持裸 URL、重选
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
   await expect(page.locator('#map-details')).toBeVisible();
 
-  // 显式详情返回目录后 URL 仍显式；目录持续可见且重选阿拉伯也写显式深链
+  // 显式详情返回目录后 URL 仍显式；同图重选与重选阿拉伯均写显式深链
   await page.getByRole('button', { name: '返回目录', exact: true }).click();
   await expect(search).toBeVisible();
   await expect(page.locator('#map-details')).toBeHidden();
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
+  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
+  await expect(page.locator('#map-details')).toBeVisible();
+  await page.goBack();
+  await expect(search).toBeVisible();
+  await expect(page.locator('#map-details')).toBeHidden();
+
   await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
 
-  await page.goto('./#/maps?map=islands');
+  await page.goto('./#/maps?map=four-lakes');
   await expect(page.locator('#map-details')).toBeVisible();
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'four-lakes');
   await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

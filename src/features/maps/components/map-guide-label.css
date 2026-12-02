@@ -1,8 +1,0 @@
-/* Issue 1681：指南标签浅色前景小 diff；暗色继续沿用 maps.css 的 accent 规则。 */
-:root:not([data-theme='dark']) .map-tag-guide {
-  color: var(--color-text-2);
-}
-
-:root:not([data-theme='dark']) .map-catalog button[aria-pressed='true'] .map-tag-guide {
-  color: var(--color-text);
-}

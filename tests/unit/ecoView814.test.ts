@@ -9,7 +9,6 @@ const FEATURE_FILES = [
   'src/features/builds/listMeta.ts',
   'src/features/builds/shareCard.ts',
   'src/features/buildings/repairCost.ts',
-  'src/features/maps/arenaCastleGold.ts',
 ] as const;
 
 const walk = (directory: string): string[] =>
@@ -33,11 +32,7 @@ describe('#814 features 走 eco 类型化入口', () => {
   });
 
   it('下沉的数值事实在 domain 内使用类型化 data/eco', () => {
-    for (const file of [
-      'src/domain/villagerGatherFacts.ts',
-      'src/domain/fishingGatherFacts.ts',
-      'src/domain/foodAmountFacts.ts',
-    ]) {
+    for (const file of ['src/domain/villagerGatherFacts.ts', 'src/domain/fishingGatherFacts.ts', 'src/domain/foodAmountFacts.ts']) {
       const source = readFileSync(file, 'utf8');
       expect(source, file).toContain("from '../data/eco'");
       expect(source, file).not.toContain('data/raw/eco');
@@ -49,7 +44,6 @@ describe('#814 features 走 eco 类型化入口', () => {
     expect(source).toContain("from '../data/eco'");
     expect(source).not.toContain('data/raw/eco');
   });
-
 
   it('ECO 是带 meta 的类型化视图，版本与 pin 一致', () => {
     expect(ECO.meta?.patch).toContain(`DE Update ${pins.patch.build}`);

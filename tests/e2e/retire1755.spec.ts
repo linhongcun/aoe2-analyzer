@@ -27,7 +27,8 @@ test('#1755 阿拉伯地图忽略旧天梯统计参数且不渲染天梯推荐',
   await page.goto('./#/maps?map=arabia&statsMode=1v1&statsElo=all&statsPeriod=90d');
   const article = page.getByRole('article', { name: /阿拉伯半岛 Arabia/ });
   await expect(article).toBeVisible();
-  await expect(page.locator('[data-testid="map-positions"]')).toBeVisible();
+  await expect(article.locator('.map-overview')).toBeVisible();
+  await expect(page.locator('[data-testid="map-positions"]')).toHaveCount(0);
   await expect(page.locator('[data-testid^="map-ladder"], [data-testid^="ladder"]')).toHaveCount(0);
   await expect(page.locator('a[href*="#/ladder"]')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('天梯数据');

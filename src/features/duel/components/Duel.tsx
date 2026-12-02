@@ -7,7 +7,6 @@ import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { isChampiUnit } from '../../../domain/champiCounters';
 import { damageByClass } from '../../../domain/duel';
 import { buildDuelBudgetErrorParts, isDuelExcludedUnit, replaceDuelUnitId, resolveSideBudgetCount } from '../../../domain/duelBudget';
-import type { MapTacticReturnSnapshot } from '../../../domain/mapTacticReturn';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import { resolveUnitOrForm, resolveUnitOrFormFromMap } from '../../../domain/unitForm';
 import '../duel-headings.css';
@@ -28,7 +27,6 @@ import { useDuelNumericState } from './useDuelNumericState';
 import { radioKeyboard } from './radioKeyboard';
 import { ListHead } from '../../../shared/ui/layout';
 import { Loading } from '../../../shared/ui/widgets';
-import { MapTacticReturnBar, mapTacticToolState, useMapTacticReturnSnapshot, useMapTacticToolSearchParams } from '../../../shared/ui/MapTacticReturnBar';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { isMixedDuelLink } from '../../../domain/mixedDuelParams';
 import { DuelLinkNotices } from './DuelContextBar';
@@ -57,7 +55,6 @@ export default function Duel() {
   const resources = useCoreTrees();
   const [params] = useSearchParams();
   const mixed = isMixedDuelLink(params);
-  const mapTacticReturn = useMapTacticReturnSnapshot();
   const pendingModeFocusRef = useRef<TopMode | null>(null);
   useEffect(() => () => void (pendingModeFocusRef.current = null), []);
   const specA = parseSide(params.get('a'), DEF_A);
@@ -68,9 +65,9 @@ export default function Duel() {
       <ChampiReferences core={resources.core.data} trees={resources.trees.data} collapsible defaultOpen={champiRelevant} />
     ) : null;
   return mixed ? (
-    <MixedDuel resources={resources} pendingModeFocusRef={pendingModeFocusRef} mapTacticReturn={mapTacticReturn} />
+    <MixedDuel resources={resources} pendingModeFocusRef={pendingModeFocusRef} />
   ) : (
-    <DuelCalculator resources={resources} pendingModeFocusRef={pendingModeFocusRef} after={champi} mapTacticReturn={mapTacticReturn} />
+    <DuelCalculator resources={resources} pendingModeFocusRef={pendingModeFocusRef} after={champi} />
   );
 }
 
@@ -78,14 +75,12 @@ type DuelCalcProps = {
   resources: CoreTreesResources;
   pendingModeFocusRef: MutableRefObject<TopMode | null>;
   after?: ReactNode;
-  mapTacticReturn: MapTacticReturnSnapshot | null;
 };
 
-function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn }: DuelCalcProps) {
+function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps) {
   const core = resources.core.data,
     trees = resources.trees.data;
-  const mapReturnId = mapTacticReturn?.id;
-  const [sp, setSp] = useMapTacticToolSearchParams(mapReturnId);
+  const [sp, setSp] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -170,9 +165,9 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
         : undefined;
     // setSearchParams 会丢掉 #duel-model。只在这个锚点上改用带 hash 的跳转，其它地址仍走原来的补齐。
     if (location.hash === '#duel-model')
-      navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: { ...nextState, ...mapTacticToolState(mapReturnId) } });
+      navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
     else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
-  }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mapReturnId]);
+  }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted]);
 
   useEffect(() => {
     if (location.hash !== '#duel-model') return;
@@ -217,13 +212,10 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
       ? buildDuelBudgetErrorParts({ side: 'A', unitName: A.u.zh, resolved: budgetA }, { side: 'B', unitName: B.u.zh, resolved: budgetB }, { bud, vils, mins })
       : null;
 
-  const contextBar = mapTacticReturn ? <MapTacticReturnBar snapshot={mapTacticReturn} /> : null;
-
   if (!core || !ctx || !A || !B)
     return (
       <section id="duel" className="pane">
         <ListHead level={1} title="单位 PK" desc="两个单位对战模拟" />
-        {contextBar}
         {resources.core.error || resources.trees.error ? (
           <p role="alert">
             对局资料加载失败，已选文明保留。
@@ -270,7 +262,6 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
       <section id="duel" className="pane">
         <ListHead level={1} title="单位 PK" desc="选择双方单位、文明与科技，计算每击伤害、击杀次数与用时；支持群战与等资源对比" />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
-        {contextBar}
         <DuelModeBar
           active={eq ? 'r' : mode}
           mixedDisabled={hasUnavail || hasNumericErrors}

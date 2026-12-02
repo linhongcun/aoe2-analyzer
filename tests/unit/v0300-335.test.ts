@@ -207,8 +207,8 @@ const NORM_STAMPS = new Map<string, (typeof STAMPS)[keyof typeof STAMPS]>(
 );
 
 describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日期', () => {
-  it('防空转：扫到的带来源链接的发布/更新日期不少于 2 处（#1751/#1752/#1753/#1754/#1759 退役对应内容后保留现役来源）', () => {
-    expect(ENTRIES.length).toBeGreaterThanOrEqual(2);
+  it('防空转：#1751/#1752/#1753/#1754/#1757/#1759 退役对应内容后，data/content/*.json 零待测发布/更新日期', () => {
+    expect(ENTRIES).toEqual([]);
   });
   it('清单完整：每个带来源链接的发布/更新日期都在本表登记了来源时间戳（新加条目先登记再提交）', () => {
     expect(ENTRIES.filter((e) => !NORM_STAMPS.has(keyOf(e))).map((e) => `${e.file}${e.path} ${e.date} ${e.url}`)).toEqual([]);

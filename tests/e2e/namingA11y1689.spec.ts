@@ -94,15 +94,15 @@ test('1689 三处浅色 AA 对比度、深色不低退、目标容器 Axe 与键
     await setTheme(page, theme);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/maps');
-    await expect(page.locator('.map-catalog .map-tag-guide').first()).toBeVisible();
-    const catalogGuide = page.locator('.map-catalog .map-tag-guide').first();
-    await expectAa(catalogGuide, `${theme} map catalog`);
-    await catalogGuide.hover();
-    await expectAa(catalogGuide, `${theme} map catalog hover`);
-    await catalogGuide.evaluate((el) => (el.closest('button') as HTMLButtonElement | null)?.focus());
-    await expectAa(catalogGuide, `${theme} map catalog focus`);
-    const selected = page.locator('.map-catalog button[aria-pressed="true"] .map-tag-guide').first();
-    if ((await selected.count()) > 0) await expectAa(selected, `${theme} map selected`);
+    await expect(page.locator('.map-catalog .map-tag').first()).toBeVisible();
+    const catalogTag = page.locator('.map-catalog .map-tag').first();
+    await expectAa(catalogTag, `${theme} map catalog tag`);
+    await catalogTag.hover();
+    await expectAa(catalogTag, `${theme} map catalog tag hover`);
+    await catalogTag.evaluate((el) => (el.closest('button') as HTMLButtonElement | null)?.focus());
+    await expectAa(catalogTag, `${theme} map catalog tag focus`);
+    const selectedEn = page.locator('.map-catalog button[aria-pressed="true"] .map-row-en').first();
+    await expectAa(selectedEn, `${theme} map selected row en`);
     await expect(page.locator('.map-catalog button[aria-pressed="true"]').first()).toBeVisible();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -131,8 +131,8 @@ test('1689 三处浅色 AA 对比度、深色不低退、目标容器 Axe 与键
     for (const width of [1280, 390, 360] as const) {
       await page.setViewportSize({ width, height: width === 1280 ? 800 : width === 390 ? 844 : 760 });
       await page.goto('./#/maps?map=arena');
-      await expect(page.locator('#map-details .map-tag-guide')).toBeVisible();
-      await expectAa(page.locator('#map-details .map-tag-guide'), `${theme} ${width} detail guide`);
+      await expect(page.locator('#map-details .map-tag')).toBeVisible();
+      await expectAa(page.locator('#map-details .map-tag'), `${theme} ${width} detail tag`);
       await page.goto('./#/unit/38');
       await expectAa(page.locator('.ud-reverse-source').first(), `${theme} ${width} reverse badge`);
       await expectAa(page.locator('.ud-sim-entry .ud-btn').first(), `${theme} ${width} simulator button`);

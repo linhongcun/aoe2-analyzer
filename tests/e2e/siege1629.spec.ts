@@ -168,7 +168,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     expect(errors).toEqual([]);
   });
 
-  test('竞技场战术库双深链直达：封建破墙（bage=2 1080 HP）与石墙围圣物（默认城堡 1800 HP）', async ({ page }) => {
+  test('攻城石墙双深链直达：封建破墙（bage=2 1080 HP）与默认城堡石墙（1800 HP），零战术返回条', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -176,26 +176,15 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     });
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('./#/maps?map=arena');
-    const tactics = page.getByTestId('map-tactics');
-    await expect(tactics).toBeVisible();
-
-    // 封建破墙深链 -> bage=2，9 击 / 40s / 23.5s
-    const feudalCard = tactics.locator('[data-tactic-id="arena-feudal-breach"]');
-    await feudalCard.getByRole('button', { name: /展开详情/ }).click();
-    await feudalCard.getByRole('link', { name: '用此示例计算 · 1 台攻城锤拆封建石墙', exact: true }).click();
+    await page.goto('./#/siege?unit=1258&n=1&bldg=117&bage=2');
     await expect(page).toHaveURL(/#\/siege\?unit=1258&n=1&bldg=117&bage=2$/);
+    await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
     await expectMetrics(page, '9', '40', '23.5');
     await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：封建时代 · 1080 HP');
 
-    // 石墙围圣物深链 -> 默认城堡，14 击 / 65s / 38.2s
-    await page.goto('./#/maps?map=arena');
-    const relicCard = page.getByTestId('map-tactics').locator('[data-tactic-id="arena-relic-wall"]');
-    await relicCard.getByRole('button', { name: /展开详情/ }).click();
-    await expect(relicCard.getByTestId('map-tactic-callout')).toHaveClass(/\bis-info\b/);
-    await expect(relicCard.getByTestId('map-tactic-callout')).toContainText('已默认按城堡 1800 HP 结算城堡攻城器拆石墙');
-    await relicCard.getByRole('link', { name: '用此示例计算 · 1 台攻城锤拆城堡石墙', exact: true }).click();
+    await page.goto('./#/siege?unit=1258&n=1&bldg=117');
     await expect(page).toHaveURL(/#\/siege\?unit=1258&n=1&bldg=117$/);
+    await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
     await expectMetrics(page, '14', '65', '38.2');
     await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：城堡时代 · 1800 HP');
 

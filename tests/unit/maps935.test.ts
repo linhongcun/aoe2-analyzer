@@ -78,10 +78,18 @@ describe('地图选择 #935', () => {
   });
 });
 
-describe('地图页标记 #935', () => {
-  it('登记表去掉 hideNav，资料顺序在科技之后', () => {
+describe('地图页标记 #935 / #1757', () => {
+  it('登记表去掉 hideNav，资料顺序在科技之后，文案已收口为标准随机地图', () => {
     const maps = PAGES.find((item) => item.key === 'maps');
-    expect(maps).toMatchObject({ path: '/maps', lane: 'wiki', group: 'reference', label: '地图' });
+    expect(maps).toMatchObject({
+      path: '/maps',
+      lane: 'wiki',
+      group: 'reference',
+      label: '地图',
+      desc: '83 张标准随机地图的预览、地形与特点',
+      metaTitle: '标准随机地图',
+      metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与开局参考。',
+    });
     expect(maps?.hideNav).toBeUndefined();
     const visible = PAGES.filter((item) => item.lane === 'wiki' && !item.hideNav).map((item) => item.key);
     expect(visible).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
@@ -97,48 +105,63 @@ describe('地图页标记 #935', () => {
     expect(readFileSync('src/features/search/hooks.ts', 'utf8')).not.toContain('mapCatalog');
   });
 
-  it('空地址渲染目录第一张，SD3 默认折叠', () => {
+  it('空地址渲染轻量标准随机地图目录与默认首图，彻底移除 SD3 与战术/路位噪声', () => {
     const html = page();
+    expect(html).toContain('<h1 class="page-heading">标准随机地图</h1>');
+    expect(html).toContain(`收录 <span class="num nw">${catalog.maps.length} 张</span>标准随机地图`);
     expect(html).toContain('data-map-id="arabia"');
     expect(html).toContain(`${catalog.maps.length} / ${catalog.maps.length}`);
-    expect(html).toContain('赛事地图专题（SD3，本届已结束）');
-    expect(html).not.toContain('链接里的地图不存在');
-    expect(html).not.toMatch(/<details class="map-sd3"[^>]*\sopen/);
     expect(html).toContain('黑森林、Black Forest、BF');
+    expect(html).toContain('<details class="map-detail-provenance">');
+    expect(html).not.toMatch(/<details class="map-detail-provenance"[^>]*\sopen/);
+    expect(html).not.toContain('链接里的地图不存在');
+    expect(html).not.toContain('赛事地图专题（SD3');
+    expect(html).not.toContain('map-sd3');
+    expect(html).not.toContain('map-tactics');
+    expect(html).not.toContain('map-positions');
+    expect(html).not.toContain('map-tag-guide');
+    expect(html).not.toContain('map-tag-topic');
+    expect(html).not.toContain('map-detail-jump');
   });
 
-  it('有效、无效和缺路位的首屏标记不同', () => {
-    const forest = page('?map=black-forest');
-    const article = forest.slice(forest.indexOf('id="map-details"'), forest.indexOf('data-testid="map-positions"'));
-    expect(forest).toContain('data-map-id="black-forest"');
-    expect(article).not.toContain('指南');
-    expect(forest).toContain('路位推荐暂缺');
-    expect(forest).toContain('反馈数据缺口');
-    expect(forest).not.toContain('编辑口径，非官方推荐');
-    expect(forest).not.toContain('边路推荐待补');
+  it('全部标准地图采用统一 4 层客观详情，旧战术/统计书签静默回退，无效 ID 告警', () => {
+    for (const id of ['arabia', 'arena', 'nomad', 'black-forest', 'islands', 'four-lakes']) {
+      const html = page(`?map=${id}`);
+      const overview = html.slice(html.indexOf('class="map-overview"'), html.indexOf('class="map-detail-provenance"'));
+      expect(html, id).toContain(`data-map-id="${id}"`);
+      expect(overview, id).toContain('<h4>地图特点</h4>');
+      expect(overview, id).toContain('<h4>地形与侦察</h4>');
+      expect(overview, id).toContain('<h4>开局参考</h4>');
+      expect(html, id).not.toContain('资源特点');
+      expect(html, id).not.toContain('码头与渔船经济');
+      expect(html, id).not.toContain('入门示例文明');
+      expect(html, id).not.toContain('推荐文明');
+      expect(html, id).not.toContain('路位推荐暂缺');
+      expect(html, id).not.toContain('边路推荐');
+      expect(html, id).not.toContain('/builds?bo=');
+      expect(html, id).not.toContain('/civ/Franks');
+    }
 
-    const arabia = page('?map=arabia');
-    expect(arabia).toContain('编辑口径，非官方推荐');
-    expect(arabia).toContain('适用：');
-    expect(arabia).toContain('边路推荐');
-    expect(arabia).toContain('中路推荐');
-    expect(arabia).toContain('/builds?bo=scouts-18');
-    expect(arabia).toContain('/civ/Franks');
+    const legacyArena = page('?map=arena&civ=Muisca&role=self&tier=framework&age=castle');
+    expect(legacyArena).toContain('data-map-id="arena"');
+    expect(legacyArena).not.toContain('链接里的地图不存在');
 
-    const missing = page('?map=not-a-map');
-    expect(missing).toContain('链接里的地图不存在');
-    expect(missing).not.toContain('data-map-id=');
-    expect(missing).not.toContain('aria-pressed="true"');
+    const legacyStats = page('?map=arabia&statsMode=1v1&statsElo=all&statsPeriod=90d');
+    expect(legacyStats).toContain('data-map-id="arabia"');
+    expect(legacyStats).not.toContain('链接里的地图不存在');
 
-    const islands = page('?map=islands');
-    expect(islands).toContain('码头与渔船经济');
-    expect(islands).toContain('https://aoebuddy.com/build-orders/18-fishing-ship-build');
-    expect(islands).toContain('查看已核对的单码头速封流程（外部）');
-    expect(islands).toContain('/builds?bo=hybrid-fish-18');
-    expect(islands).toContain('路位推荐暂缺');
+    const legacyCivOnly = page('?civ=Khmer');
+    expect(legacyCivOnly).toContain('data-map-id="arabia"');
+    expect(legacyCivOnly).not.toContain('链接里的地图不存在');
+
+    for (const badId of ['not-a-map', 'sd3-thin-ice']) {
+      const missing = page(`?map=${badId}`);
+      expect(missing, badId).toContain('链接里的地图不存在');
+      expect(missing, badId).not.toContain('data-map-id=');
+      expect(missing, badId).not.toContain('aria-pressed="true"');
+    }
   });
 });
-
 
 describe('地图目录/详情 history-state 状态机 #1681', () => {
   it('token/read/write/without 精确保留无关 history-state 键并拒绝异形状', () => {
@@ -189,11 +212,19 @@ describe('地图目录/详情 history-state 状态机 #1681', () => {
     );
     expect(bareList).toContain('map-guide is-list');
     const explicitList = renderToStaticMarkup(
-      createElement(MemoryRouter, { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arabia' } }] }, createElement(Maps)),
+      createElement(
+        MemoryRouter,
+        { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arabia' } }] },
+        createElement(Maps),
+      ),
     );
     expect(explicitList).toContain('map-guide is-list');
     const stale = renderToStaticMarkup(
-      createElement(MemoryRouter, { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arena' } }] }, createElement(Maps)),
+      createElement(
+        MemoryRouter,
+        { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { [MAPS_LIST_HOLD_KEY]: 'map:arena' } }] },
+        createElement(Maps),
+      ),
     );
     expect(stale).toContain('map-guide is-detail');
   });

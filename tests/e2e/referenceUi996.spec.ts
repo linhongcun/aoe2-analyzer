@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test('#996 地图手机筛选紧凑，返回目录恢复选中行或搜索焦点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('./#/maps');
+  await page.getByRole('button', { name: '返回目录', exact: true }).click();
   const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
   await expect(search).toBeVisible();
   const searchLabel = await page.locator('.map-search').boundingBox();
