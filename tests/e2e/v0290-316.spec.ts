@@ -10,7 +10,7 @@ guardPage();
 const menuButton = (page: Page) => page.getByRole('button', { name: '菜单', exact: true });
 const toolsButton = (page: Page) => page.getByRole('button', { name: '工具', exact: true });
 test.describe('#316 首页与导航', () => {
-  test('首页四组卡片的「打开」提示一致（全显示或全不显示），读屏名称不重复「打开」', async ({ page }) => {
+  test('首页三组卡片的「打开」提示一致（全显示或全不显示），读屏名称不重复「打开」', async ({ page }) => {
     await page.goto('./#/');
     const cards = page.locator('#home .home-group a');
     await expect(cards.first()).toBeVisible();
@@ -63,7 +63,7 @@ test.describe('#316 首页与导航', () => {
     });
 
   for (const width of [360, 390])
-    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且四组默认折叠`, async ({ page }) => {
+    test(`守卫 @${width}：在首页、百科页打开抽屉，无二级工具按钮、常用工具可见且三组默认折叠`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const route of ['/', '/civs', '/units']) {
         await page.goto('./#' + route);
@@ -73,8 +73,8 @@ test.describe('#316 首页与导航', () => {
         await expect(quickLinks, route).toHaveCount(4);
         await expect(quickLinks.first(), route).toBeVisible();
         const groups = page.locator('#tools-menu > details');
-        await expect(groups, route).toHaveCount(4);
-        for (let i = 0; i < 4; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
+        await expect(groups, route).toHaveCount(3);
+        for (let i = 0; i < 3; i++) await expect(groups.nth(i), `${route}[${i}]`).toHaveJSProperty('open', false);
         await page.keyboard.press('Escape');
       }
     });

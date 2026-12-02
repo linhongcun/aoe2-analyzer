@@ -47,7 +47,7 @@ function fixture(annotated = false, featureChanges = true) {
   else git('tag', 'v0.74.13');
   put('package.json', JSON.stringify({ version: '0.74.14' }));
   if (featureChanges) {
-    put('src/features/teamBonuses/TeamBonuses.tsx', 'new team bonuses');
+    put('src/features/siege/Siege.tsx', 'new siege');
     put('src/shared/nav/pageRegistry.ts', 'new route');
   }
   const pending = commit('unpublished .14 feature');
@@ -140,7 +140,7 @@ function expectClosed(f: ReturnType<typeof fixture>, manual = false) {
 }
 
 describe('#558 cumulative release feature smoke from a real formal baseline', () => {
-  it.each([false, true])('actual CLI peels the trusted tag and accumulates unpublished Team Bonuses plus Compare (annotated=%s)', (annotated) => {
+  it.each([false, true])('actual CLI peels the trusted tag and accumulates unpublished Siege plus Compare (annotated=%s)', (annotated) => {
     const f = fixture(annotated);
     const result = f.invoke();
     expect(result.status, result.stderr).toBe(0);
@@ -154,7 +154,7 @@ describe('#558 cumulative release feature smoke from a real formal baseline', ()
       head: f.head,
       source_ci_run_id: 777,
     });
-    expect(output.plan.features).toEqual(['all', 'compare', 'teamBonuses']);
+    expect(output.plan.features).toEqual(['all', 'compare', 'siege']);
     expect(JSON.parse(f.manifest).plan.features).toEqual(['compare']);
     expect(readFileSync(join(f.root, 'dist/build-evidence.json'), 'utf8')).toBe(f.manifest);
     expect(output.base_release.tag_object).toBe(f.git('rev-parse', 'refs/tags/v0.74.13'));

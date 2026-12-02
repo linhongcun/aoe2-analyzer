@@ -100,11 +100,6 @@ header.topbar.editorial-topbar .tools-subgroup {
 header.topbar.editorial-topbar .tools-col-stack {
   min-width: 0;
 }
-header.topbar.editorial-topbar .tools-group--stacked {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
-}
 header.topbar.editorial-topbar .tools-group .tools-group-title {
   margin: 0 0 6px;
   padding-inline: 12px;
@@ -380,24 +375,20 @@ footer.editorial-footer .footer-sources a {
 }
 @media (max-width: 1100px) and (min-width: 901px) {
   header.topbar.editorial-topbar .tools-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  header.topbar.editorial-topbar .tools-subgroups {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
   }
   header.topbar.editorial-topbar .tools-col-stack {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     padding-top: 12px;
     border-top: 1px solid var(--color-border);
   }
-  header.topbar.editorial-topbar .tools-group--stacked {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
+  header.topbar.editorial-topbar .tools-col-stack .tools-group-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
   }
   header.topbar.editorial-topbar {
     gap: 8px;

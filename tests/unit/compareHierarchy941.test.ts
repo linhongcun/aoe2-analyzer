@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import evalJson from '../../data/game/civ_evaluation.json';
 import { LAND_AXES, type CivEvaluationData } from '../../src/domain/civEvaluationTypes';
-import { defaultTeamBonusConfig, encodeTeamBonuses, updateTeamRoster } from '../../src/domain/teamBonuses';
 import Compare, { COMPARE_LEDE } from '../../src/features/compare/components/Compare';
 import { CompareRubric } from '../../src/features/compare/components/CompareRubric';
 
@@ -59,8 +58,10 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     expect(body).not.toMatch(/团战位置适配|主观团战参考|维护者主观参考|边位 Flank|口袋 Pocket/);
     for (const axis of LAND_AXES) expect(html).toContain(`data-axis="${axis.key}"`);
     expect(html).not.toContain('>海军<');
-    expect(html).toContain('href="/team-bonuses?');
-    expect(html).toContain(encodeTeamBonuses(updateTeamRoster(defaultTeamBonusConfig(), ['Franks', 'Britons'])).replace(/&/g, '&amp;'));
+    expect(html).not.toContain('/team-bonuses');
+    expect(html).not.toContain('compare-team-link');
+    expect(html).toContain('detail-copy');
+    expect(body).toContain('团队加成');
     expect(body).not.toContain('赢家');
     expect(body).not.toContain('总分');
   });
@@ -89,11 +90,10 @@ describe('#941 / Issue 1563 文明对比信息层级与陆战 7 维客观评估'
     expect(html).not.toMatch(/<h1(?:\s|>)/);
   });
 
-  it('同文明不加高亮，非法和缺侧沿用原提示，团队链接跟当前双方', () => {
+  it('同文明不加高亮，非法和缺侧沿用原提示', () => {
     expect(page('/compare?a=Franks&b=Franks')).not.toContain('compare-higher');
     expect(text(page('/compare?a=Nope&b=Britons'))).toContain('链接中的文明无效，已整组回退为默认对比。');
     expect(text(page('/compare?a=Britons'))).toContain('链接缺少对手文明，已自动选择「亚美尼亚」，请按实际补选。');
-    expect(page('/compare?a=Japanese&b=Mongols')).toContain('players=Japanese%2CMongols');
   });
 
   it('Issue 1471 / Issue 1563 主标题渲染唯一 h1「文明对比」，.lhead 不含 h2 且后续分区层级清晰', () => {

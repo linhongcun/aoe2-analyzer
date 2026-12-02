@@ -42,7 +42,6 @@ export const DATA_CHECKS = [
     'garrison',
     'garrison_general',
     'construction',
-    'team_bonuses',
     'garrison_healing',
     'relic_income',
     'generate_resource',

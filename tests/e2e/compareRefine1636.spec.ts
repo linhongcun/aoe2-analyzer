@@ -86,7 +86,7 @@ test.describe('Issue 1636 文明对比手机首屏压缩、选择交互与免责
         expect(overflow.scrollWidth, `${a}/${b} ${selector} (${overflow.text})`).toBeLessThanOrEqual(overflow.clientWidth);
       }
 
-      for (const selector of ['#ca', '#cb', '.compare-swap', '.detail-copy-button', '.compare-team-link']) {
+      for (const selector of ['#ca', '#cb', '.compare-swap', '.detail-copy-button']) {
         const box = (await page.locator(selector).boundingBox())!;
         expect(box.width, `${selector} 宽度`).toBeGreaterThanOrEqual(44);
         expect(box.height, `${selector} 高度`).toBeGreaterThanOrEqual(44);
@@ -104,7 +104,7 @@ test.describe('Issue 1636 文明对比手机首屏压缩、选择交互与免责
     }
   });
 
-  test('360×760 次要操作常规态、已复制态同行并排且剪贴板降级态整行无遮挡', async ({ page }) => {
+  test('360×760 复制链接常规态、已复制态与剪贴板降级态整行无遮挡', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 760 });
     await page.goto('./#/compare?a=Ethiopians&b=Britons');
     await expect(page.locator('#compare-facts')).toBeVisible();
@@ -113,11 +113,12 @@ test.describe('Issue 1636 文明对比手机首屏压缩、选择交互与免责
     const copyBtn = page.getByRole('button', { name: '复制链接', exact: true });
     const copyWrap = page.locator('#compare .compare-share .detail-copy');
     const teamLink = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
+    await expect(teamLink).toHaveCount(0);
 
     const normalCopy = (await copyBtn.boundingBox())!;
     const normalWrap = (await copyWrap.boundingBox())!;
-    const normalTeam = (await teamLink.boundingBox())!;
-    expect(Math.abs(normalCopy.y - normalTeam.y)).toBeLessThanOrEqual(2);
+    expect(normalCopy.width).toBeGreaterThanOrEqual(44);
+    expect(normalCopy.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(normalCopy.width - normalWrap.width)).toBeLessThan(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -125,8 +126,8 @@ test.describe('Issue 1636 文明对比手机首屏压缩、选择交互与免责
     await copyBtn.click();
     await expect(page.locator('#compare .detail-copy [role="status"]')).toHaveText('链接已复制');
     const copiedCopy = (await copyBtn.boundingBox())!;
-    const copiedTeam = (await teamLink.boundingBox())!;
-    expect(Math.abs(copiedCopy.y - copiedTeam.y)).toBeLessThanOrEqual(2);
+    expect(copiedCopy.width).toBeGreaterThanOrEqual(44);
+    expect(copiedCopy.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     await page.getByRole('button', { name: '互换 A、B 两个对比文明' }).click();
@@ -140,8 +141,7 @@ test.describe('Issue 1636 文明对比手机首屏压缩、选择交互与免责
     const inputBox = (await fallback.locator('input').boundingBox())!;
     expect(inputBox.height).toBeGreaterThanOrEqual(44);
     const fallbackBox = (await fallback.boundingBox())!;
-    const fallbackTeam = (await teamLink.boundingBox())!;
-    expect(fallbackTeam.y).toBeGreaterThanOrEqual(fallbackBox.y + fallbackBox.height - 1);
+    expect(fallbackBox.width).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 

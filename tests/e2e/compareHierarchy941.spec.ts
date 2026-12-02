@@ -168,14 +168,12 @@ test('#941 390 不隐藏摘要，深色下领先方仍用阵营语义色', async
   await expect(page.locator('#compare')).not.toContainText('总分');
 });
 
-test('#941 改选 push 可返回，非法 replace，团队加成带上当前名册', async ({ page }) => {
+test('#941 改选 push 可返回，非法 replace', async ({ page }) => {
   await page.goto('./#/civs');
   await page.goto('./#/compare?a=Franks&b=Britons');
   await choose(page, 'b', 'Japanese');
   await expect.poll(() => hashQuery(page).get('b')).toBe('Japanese');
-  const team = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
-  const teamQuery = new URLSearchParams(new URL((await team.getAttribute('href'))!, page.url()).hash.split('?')[1]);
-  expect(teamQuery.get('players')).toBe('Franks,Japanese');
+  await expect(page.locator('#compare a[href*="/team-bonuses"]')).toHaveCount(0);
   await page.goBack();
   await expect(page.locator('#cb')).toHaveAttribute('data-value', 'Britons');
   await expect.poll(() => hashQuery(page).get('b')).toBe('Britons');
@@ -199,9 +197,7 @@ test('#941 改选 push 可返回，非法 replace，团队加成带上当前名�
   const cavRow = page.locator('#ctab tr[data-axis="cavalry"]');
   await expect(cavRow.locator('.compare-score').nth(0)).toHaveText(evalData.civs.Japanese!.scores[0]!.toFixed(1));
   await expect(cavRow.locator('.compare-score').nth(1)).toHaveText(evalData.civs.Mongols!.scores[0]!.toFixed(1));
-  const other = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
-  const otherQuery = new URLSearchParams(new URL((await other.getAttribute('href'))!, page.url()).hash.split('?')[1]);
-  expect(otherQuery.get('players')).toBe('Japanese,Mongols');
+  await expect(page.locator('#compare a[href*="/team-bonuses"]')).toHaveCount(0);
   await expect(page.locator('#cpos')).toHaveCount(0);
 });
 

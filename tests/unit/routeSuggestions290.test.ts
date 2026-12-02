@@ -4,7 +4,6 @@ import { suggestRoutes } from '../../src/domain/routeSuggestions';
 const routes = [
   { path: '/trade-income', label: '商路供给' },
   { path: '/garrison-healing', label: '驻军回血' },
-  { path: '/team-bonuses', label: '团队加成' },
   { path: '/team-plan', label: '团战分工' },
   { path: '/match-review', label: '手填复盘' },
 ];
@@ -14,7 +13,7 @@ describe('#290 未知路由建议', () => {
     expect(suggestRoutes('/trade', routes)).toEqual([routes[0]]);
     expect(suggestRoutes('/income', routes)).toEqual([routes[0]]);
     expect(suggestRoutes('/garrison-general', routes)).toEqual([routes[1]]);
-    expect(suggestRoutes('/team', routes)).toEqual([routes[2], routes[3]]);
+    expect(suggestRoutes('/team', routes)).toEqual([routes[2]]);
   });
 
   it('忽略查询、hash 前缀、大小写和末尾斜线', () => {

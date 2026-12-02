@@ -36,10 +36,10 @@ for (const width of [360, 375, 390, 1280])
       await expect(page).toHaveTitle('帝国时代 II 分析器');
 
       // 很长的未知路径也应换行；建议必须能导航到实际页面。
-      await page.goto('./#/team-' + 'x'.repeat(200));
+      await page.goto('./#/bonuses-' + 'x'.repeat(200));
       await expect(page.getByRole('heading', { level: 1, name: '找不到该页' })).toBeVisible();
       const suggestions = page.locator('.not-found-suggestions a');
-      const expected = [{ label: '团队加成', path: '/team-bonuses', heading: '团队加成一屏汇总' }];
+      const expected = [{ label: '文明加成', path: '/bonuses', heading: '文明加成' }];
       await expect(suggestions).toHaveText(expected.map(({ label }) => label));
       expect(await suggestions.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(expected.map(({ path }) => '#' + path));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -52,6 +52,13 @@ for (const width of [360, 375, 390, 1280])
         await expect(page.getByRole('heading', { level: 1, name: '找不到该页' })).toBeVisible();
         await expect(suggestions).toHaveText(expected.map(({ label: text }) => text));
       }
+      for (const typo of ['team-bonuse', 'team-fitt']) {
+        await page.goto('./#/' + typo);
+        await expect(page.getByRole('heading', { level: 1, name: '找不到该页' })).toBeVisible();
+        await expect(page.locator('.not-found-suggestions a[href="#/team-bonuses"]')).toHaveCount(0);
+      }
+      await page.goto('./#/compar');
+      await expect(page.locator('.not-found-suggestions a[href="#/compare"]')).toBeVisible();
       expect(errors).toEqual([]);
     });
 

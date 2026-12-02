@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const entries = [
-  ['团队加成', 'team-bonuses', 'team-bonuses-page'],
   ['圣物收益', 'relic-income', 'relic-income-page'],
 ] as const;
 const messages = new WeakMap<Page, string[]>();
@@ -63,7 +62,6 @@ for (const [label, route, id] of entries) {
 }
 
 const contexts = [
-  ['/team-bonuses', '按明确来源预览圣物收益', 'relic-income-page'],
   ['/building/104?civ=Britons&tab=garrison', '按已生效数量预览圣物收益', 'relic-income-page'],
 ] as const;
 for (const [route, label, id] of contexts)

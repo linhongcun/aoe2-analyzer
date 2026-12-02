@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const PILLARS = ['战斗模拟', '经济与建造', '文明对比与团队', '资料目录'];
+const PILLARS = ['战斗模拟', '经济与建造', '资料与对比'];
 const failures = new WeakMap<Page, string[]>();
 
 test.beforeEach(({ page }) => {
@@ -32,9 +32,9 @@ async function openThemed(page: Page, route: string, viewport: { width: number; 
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-test('#1760 首页 4 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具面板与移动抽屉真 2 列零溢出', async ({ page }) => {
+test('#1760 首页 3 大支柱 17 项映射、桌面 3 列/窄桌面 2 列工具面板与移动抽屉真 2 列零溢出', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
-    // 1. 桌面 1280×800：4 资料卡 + 4 常用工具 + 14 目录项（经济与建造 3+3 分层），工具下拉 3 列 13 项零重复图标
+    // 1. 桌面 1280×800：4 资料卡 + 4 常用工具 + 13 目录项（经济与建造 3+3 分层），工具下拉 3 列 12 项零重复图标
     await openThemed(page, '/', { width: 1280, height: 800 }, theme);
     await expect(page.locator('#home .home-ref-card')).toHaveCount(4);
     await expect(page.locator('#home .home-quick-item')).toHaveCount(4);
@@ -56,14 +56,16 @@ test('#1760 首页 4 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-title')).toHaveText(PILLARS);
-    await expect(panel.getByRole('link')).toHaveCount(13);
+    await expect(panel.getByRole('link')).toHaveCount(12);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
 
-    // 窄桌面 960×800：2 列且 .tools-col-stack 跨满两列内部 2 列平排（零半行空洞）
+    // 窄桌面 960×800：上行 1fr/1.55fr，.tools-col-stack 通栏且其链接 2 列平排（零半行空洞）
     await page.setViewportSize({ width: 960, height: 800 });
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
     const stackCols = await panel.locator('.tools-col-stack').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(stackCols).toBe(2);
+    expect(stackCols).toBe(1);
+    const linkCols = await panel.locator('.tools-col-stack .tools-group-links').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect(linkCols).toBe(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -87,8 +89,8 @@ test('#1760 首页 4 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具
       const drawer = page.locator('nav.mainnav');
       await expect(drawer).toBeVisible();
       const details = drawer.locator('#tools-menu > details');
-      await expect(details).toHaveCount(4);
-      for (const idx of [0, 1, 2, 3]) await details.nth(idx).locator('summary').click();
+      await expect(details).toHaveCount(3);
+      for (const idx of [0, 1, 2]) await details.nth(idx).locator('summary').click();
 
       const econItems = await details
         .nth(1)
@@ -112,7 +114,7 @@ test('#1760 首页 4 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具
   }
 });
 
-test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/换资源/草药/团队加成）与零退役残留', async ({ page }) => {
+test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/换资源/草药）与零退役残留', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/');
   await page.getByTestId('home-search').click();
@@ -125,7 +127,6 @@ test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/换资源/草
     ['拍城堡', '多人施工'],
     ['换资源', '市场买卖'],
     ['草药', '驻军回血'],
-    ['团队加成', '团队加成'],
   ] as const) {
     await input.fill(query);
     await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: label }).first(), query).toBeVisible();
@@ -135,7 +136,7 @@ test('#1760 玩家检索词直达（含经济回本/jjhb/拍城堡/换资源/草
     await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: '商路供给' }), query).toHaveCount(0);
   }
   await input.fill('团队加成');
-  await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: '团队加成' })).toHaveCount(1);
+  await expect(dialog.locator('.cmdk-list [role="option"]', { hasText: '团队加成' })).toHaveCount(0);
 });
 
 test('#1760 建筑详情就地算驻军回血（正速率 5 代表直达有效态 / 零速率不展示 / hv=1 坏链锁定）与市场预算主推入口', async ({ page }) => {

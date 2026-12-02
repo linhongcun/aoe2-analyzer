@@ -207,11 +207,6 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
   await expect(civPreviewPlus3).toHaveCount(1);
   await expectSingleLine(civPreviewPlus3);
 
-  await page.goto('./#/team-bonuses?tv=1&players=Saracens%2CBritons&age=4&target=all&unit=&researched=');
-  const teamCard = page.getByTestId('team-bonus-Saracens-team');
-  await expect(teamCard).toContainText('+3');
-  await expectSingleLine(teamCard.locator('.num.nw', { hasText: /^\+3$/ }));
-
   // 单兵 PK（#/duel）步弓手配置中实见萨拉森 +3 团队开关
   await page.goto('./#/duel?a=4.Britons.4.f.&b=38.Franks.4.f.&m=1');
   await page.locator('#duel-a details > summary').click();

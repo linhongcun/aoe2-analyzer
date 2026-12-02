@@ -51,7 +51,7 @@ export default function Home() {
       return <Navigate to={nextSearch ? { pathname: '/', search: `?${nextSearch}` } : '/'} replace />;
     }
   }
-  // 顶栏百科里已有首页专用卡的四项不再进下方目录；地图和文明加成留在资料目录。
+  // 顶栏百科里已有首页专用卡的四项不再进下方目录；文明对比、地图和文明加成留在资料与对比。
   const featured = new Set(WIKI.filter((section) => !section.hideNav && section.key !== 'maps').map((section) => section.key));
   const catalog = HOME_GROUPS.map((group) => ({
     ...group,
@@ -179,7 +179,7 @@ export default function Home() {
                     ))}
                   </div>
                 ) : (
-                  renderToolList(group.sections, '2')
+                  renderToolList(group.sections, group.sections.length === 3 ? '3' : '2')
                 )}
               </section>
             );

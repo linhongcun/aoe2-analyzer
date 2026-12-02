@@ -76,7 +76,7 @@ test('Issue 1638 快捷直达条单源准确、4 项逐一可达与全局搜索�
   await expect(quick.locator('[title]')).toHaveCount(0);
   await expect(quick.locator('nav')).toHaveCount(0);
   await expect(quick.locator('.home-group')).toHaveCount(0);
-  await expect(page.locator('#home .home-group')).toHaveCount(4);
+  await expect(page.locator('#home .home-group')).toHaveCount(3);
   await expect(page.locator('#home a[data-k="civs"]')).toHaveCount(1);
 
   for (let i = 0; i < EXPECTED_TOOLS.length; i += 1) {

@@ -38,7 +38,7 @@ for (const width of [360, 375, 390, 1280])
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await page.goto('./#/');
       const home = page.locator('#home');
-      await expect(home.locator('.home-group')).toHaveCount(4);
+      await expect(home.locator('.home-group')).toHaveCount(3);
       await expect(home.getByRole('region', { name: '经济与建造', exact: true }).getByRole('link')).toHaveCount(ECONOMY_COUNT);
       await expect(home.getByRole('region', { name: '经济与建造', exact: true }).locator('a[href="#/builds"]')).toHaveCount(1);
       await page.screenshot({ path: info.outputPath(`learning259-${theme}-${width}.png`), fullPage: true });

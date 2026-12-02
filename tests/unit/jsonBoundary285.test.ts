@@ -4,7 +4,6 @@ import charge from '../../data/game/charge_attack.json';
 import construction from '../../data/game/construction.json';
 import healing from '../../data/game/garrison_healing.json';
 import pageMetadata from '../../data/game/page-metadata.json';
-import teamBonuses from '../../data/game/team_bonuses.json';
 import civEvaluation from '../../data/game/civ_evaluation.json';
 import civEvaluationA4None from '../../data/game/civ_evaluation_a4_none.json';
 import civEvaluationA3Full from '../../data/game/civ_evaluation_a3_full.json';
@@ -24,7 +23,6 @@ const modules = [
   '../../data/game/construction.json',
   '../../data/game/garrison_healing.json',
   '../../data/game/page-metadata.json',
-  '../../data/game/team_bonuses.json',
   '../../data/game/scripted_unmodeled_mechanisms.json',
 ];
 afterEach(() => {
@@ -42,7 +40,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('独立 Node ESM 与浏览器转换均可加载同一份 standalone 代码', () => {
     const source = `
       import { readFileSync } from 'node:fs';
-      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['page-metadata','data/game/page-metadata.json'],['team-bonuses','data/game/team_bonuses.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
+      const inputs = [['charge-attack','data/game/charge_attack.json'],['construction','data/game/construction.json'],['garrison-healing','data/game/garrison_healing.json'],['page-metadata','data/game/page-metadata.json'],['civ-evaluation','data/game/civ_evaluation.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a4.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a3.json'],['civ-evaluation-naval','data/game/civ_evaluation_naval_a2.json'],['scripted-unmodeled-mechanisms','data/game/scripted_unmodeled_mechanisms.json']];
       for (const [name, path] of inputs) {
         const { default: validate } = await import('./src/content/schema/compiled/' + name + '.mjs');
         if (!validate(JSON.parse(readFileSync(path, 'utf8')))) throw new Error(name + ' standalone failed');
@@ -68,11 +66,6 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
   it('分享元信息不能把标题当数字接收', async () => {
     vi.doMock('../../data/game/page-metadata.json', () => ({ default: { ...pageMetadata, '/': { title: 123, description: '说明' } } }));
     await expect(import('../../src/domain/sharePage')).rejects.toThrow(/数据.*校验/);
-  });
-
-  it('团队来源必须拒绝未登记的内部字段', async () => {
-    vi.doMock('../../data/game/team_bonuses.json', () => ({ default: { ...teamBonuses, privateCsv: 'internal.csv' } }));
-    await expect(import('../../src/domain/teamBonuses')).rejects.toThrow(/数据.*校验/);
   });
 
   it('文明能力评估预编译校验器接受全部 6 份切片并接受合法正 delta、拒绝越界分值/delta 或 defense.freeGoldTechs', () => {

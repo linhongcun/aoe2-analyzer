@@ -89,10 +89,13 @@ async function pair(page: Page, a: string, b: string) {
   }
   await expect(page.locator('#cpos')).toHaveCount(0);
   await expect(page.locator('#compare')).not.toContainText(/团战位置适配|主观团战参考|维护者主观参考/);
-  const team = page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true });
-  const teamUrl = new URL((await team.getAttribute('href'))!, page.url());
-  const teamQuery = new URLSearchParams(teamUrl.hash.split('?')[1]);
-  expect(teamQuery.get('players')).toBe(`${a},${b}`);
+  await expect(page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true })).toHaveCount(0);
+  await expect(page.locator('#compare a[href*="/team-bonuses"]')).toHaveCount(0);
+  await expect(copyButton(page)).toBeVisible();
+  const teamRow = page.locator('#compare-facts tr').filter({ has: page.locator('td').first().getByText('团队加成', { exact: true }) });
+  await expect(teamRow).toHaveCount(1);
+  await expect(teamRow.locator('td').nth(1)).not.toBeEmpty();
+  await expect(teamRow.locator('td').nth(2)).not.toBeEmpty();
 }
 async function choose(page: Page, side: 'a' | 'b', en: string, keyboard = false) {
   const trigger = page.locator(`#c${side}`);
@@ -271,11 +274,9 @@ test('#403 URL覆盖既有会话选择，裸入口恢复默认而历史恢复指
     location.hash = '/compare?a=Berbers&b=Berbers';
   });
   await pair(page, 'Berbers', 'Berbers');
-  await page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true }).click();
-  await expect(page.getByTestId('team-bonus-Berbers-team').getByRole('link', { name: '玩家 1 · 柏柏尔', exact: true })).toBeVisible();
-  await expect(page.getByTestId('team-bonus-Berbers-team').getByRole('link', { name: '玩家 2 · 柏柏尔', exact: true })).toBeVisible();
-  await page.goBack();
-  await pair(page, 'Berbers', 'Berbers');
+  await expect(page.locator('#compare a[href*="/team-bonuses"]')).toHaveCount(0);
+  await expect(copyButton(page)).toBeVisible();
+  await expect(page.locator('#compare-facts')).toContainText('团队加成');
   await page.evaluate(() => {
     location.hash = '/civs';
   });

@@ -19,7 +19,7 @@ test.describe('#965 文明加成按文明分组', () => {
     await expect(page.getByRole('radio', { name: '仅文本 83' })).toBeVisible();
     await expect(page.locator('#bcnt')).toHaveText('281 条 · 56 个文明');
     await expect(page.locator('#bonuses')).not.toContainText('.dat');
-    await expect(page.getByRole('link', { name: '按玩家阵容汇总团队加成' })).toHaveAttribute('href', /#\/team-bonuses$/);
+    await expect(page.getByRole('link', { name: '按玩家阵容汇总团队加成' })).toHaveCount(0);
   });
 
   test('英文可搜，列表不显示英文，详情页显示', async ({ page }) => {

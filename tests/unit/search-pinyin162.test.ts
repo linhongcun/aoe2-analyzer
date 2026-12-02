@@ -115,29 +115,30 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
     expect(search([bonus, page], 'ke', 30)).toEqual([page, bonus]);
   });
 
-  it('#1760 玩家检索词全部命中对应工具，团队加成严格唯一，search-py.json 零子组标题污染', () => {
+  it('#1760 玩家检索词全部命中对应工具，旧团队词不再命中退役页，search-py.json 零子组标题污染', () => {
     for (const [query, expectedHref] of [
       ['经济回本', '/eco-payoff'],
       ['jjhb', '/eco-payoff'],
       ['拍城堡', '/construction'],
       ['换资源', '/market'],
       ['草药', '/garrison-healing'],
-      ['团队加成', '/team-bonuses'],
     ] as const) {
       expect(
         search(items, query).some((item) => item.href === expectedHref),
         `${query} -> ${expectedHref}`,
       ).toBe(true);
     }
-
     for (const query of ['商车', '商船', '商路收益', '商路供给', '贸易', 'trade']) {
       expect(search(items, query).some((item) => item.kind === 'page' && item.href === '/trade-income'), `${query} 不应命中退役商路工具`).toBe(false);
     }
     expect(search(items, '贸易').some((item) => item.href === '/unit/17'), '贸易船单位仍保留').toBe(true);
     expect(search(items, '贸易').some((item) => item.href === '/unit/128'), '贸易车单位仍保留').toBe(true);
-    expect(items.filter((item) => item.kind === 'page' && item.href === '/team-bonuses')).toHaveLength(1);
+    for (const query of ['团队加成', '团队', '队伍加成']) {
+      expect(search(items, query).some((item) => item.href === '/team-bonuses'), query).toBe(false);
+    }
     const pyJson = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
     expect(pyJson['产能与开局']).toBeUndefined();
     expect(pyJson['建造与金流']).toBeUndefined();
+    expect(pyJson['团队加成']).toBeUndefined();
   });
 });

@@ -46,7 +46,7 @@ test('#876 390 顺读且目录标题不挤成多列', async ({ page }) => {
       return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
     }),
   );
-  expect(groupLines.length).toBe(4);
+  expect(groupLines.length).toBe(3);
   expect(groupLines.every((count) => count >= 1 && count <= 2)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator('header.topbar .searchbtn')).toHaveCount(0);

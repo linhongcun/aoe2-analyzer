@@ -47,12 +47,12 @@ describe('#1753 下线手填复盘、团战分工、开一局与开局跟练', (
     expect([...LAZY_COMPONENTS]).not.toContain('StartPage');
 
     const economyGroup = SECTION_GROUPS.find((group) => group.key === 'economy');
-    const compareGroup = SECTION_GROUPS.find((group) => group.key === 'compare');
+    const referenceGroup = SECTION_GROUPS.find((group) => group.key === 'reference');
     expect(economyGroup?.order).toContain('builds');
-    expect(compareGroup?.order).toContain('team-bonuses');
+    expect(referenceGroup?.order).toEqual(['compare', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
 
     const teamFit = PAGES.find((entry) => entry.key === 'team-fit');
-    expect(teamFit).toMatchObject({ kind: 'redirect', redirectTo: '/team-bonuses', entry: 'none' });
+    expect(teamFit).toMatchObject({ kind: 'redirect', redirectTo: '/', entry: 'none' });
     expect(teamFit?.lane).toBeUndefined();
     expect(teamFit?.metaTitle).toBeUndefined();
   });

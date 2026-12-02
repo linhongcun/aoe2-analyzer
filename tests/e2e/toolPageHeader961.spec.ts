@@ -6,7 +6,6 @@ guardPage();
 const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/construction', title: '多人施工', top: 'crumbs' },
   { path: '/market', title: '市场买卖预算', top: 'crumbs' },
-  { path: '/team-bonuses', title: '团队加成一屏汇总', top: 'crumbs' },
   { path: '/eco-payoff', title: '经济科技收益', top: 'crumbs' },
   { path: '/relic-income', title: '圣物收益', top: 'crumbs' },
   { path: '/garrison-healing', title: '驻军回血', top: 'crumbs' },
@@ -20,7 +19,7 @@ async function open(page: Page, path: string) {
   await expect(page.locator('header.tool-head h1')).toHaveText(PAGES.find((item) => item.path === path)!.title);
 }
 
-test('#961 工具页 h1 左对齐，并与面包屑或团队分段左缘对齐', async ({ page }) => {
+test('#961 工具页 h1 左对齐，并与面包屑左缘对齐', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   for (const item of PAGES) {
     await page.goto('./#' + item.path);
@@ -29,7 +28,7 @@ test('#961 工具页 h1 左对齐，并与面包屑或团队分段左缘对齐',
     await expect(h1).toHaveText(item.title);
     const box = await h1.evaluate((element) => {
       const heading = element.getBoundingClientRect();
-      const top = element.closest('header')?.querySelector('nav.crumbs, nav.team-sections')?.getBoundingClientRect();
+      const top = element.closest('header')?.querySelector('nav.crumbs')?.getBoundingClientRect();
       const style = getComputedStyle(element);
       const headerStyle = getComputedStyle(element.closest('header')!);
       return {
@@ -64,11 +63,6 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(page.getByRole('button', { name: '重置', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '持续生产', exact: true })).toHaveAttribute('href', '#/production');
   await expect(page.getByRole('link', { name: '经济科技收益', exact: true })).toHaveAttribute('href', '#/eco-payoff');
-
-  await open(page, '/team-bonuses');
-  await expect(page.getByRole('link', { name: '选文明前看搭配', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '约定团战分工与支援', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '按明确来源预览圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
 
   await open(page, '/siege');
   const siegeHead = page.locator('header.tool-head');
@@ -105,7 +99,7 @@ test('#961 宽屏按钮视觉 36px、热区 44px，窄屏不横向溢出', async
   expect((await related.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/construction', '/market', '/team-bonuses']) {
+  for (const path of ['/construction', '/market']) {
     await page.goto('./#' + path);
     await expect(page.locator('header.tool-head h1')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

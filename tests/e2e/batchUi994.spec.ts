@@ -52,7 +52,7 @@ for (const path of ['/', '/about-data', '/bonuses']) {
     const lastGroup = page.locator('#tools-menu details').last();
     const drawerDataLink = page.locator('nav.mainnav .drawer-data-link');
     const drawerRepoLink = page.locator('nav.mainnav .drawer-repo-link');
-    for (let index = 0; index < 4; index++) await tabTo(page, summaries.nth(index));
+    for (let index = 0; index < 3; index++) await tabTo(page, summaries.nth(index));
     // /bonuses 所在「资料」为末组，默认展开；其余路径末组默认收起（Issue 1282）。
     if (await lastGroup.evaluate((el) => (el as HTMLDetailsElement).open)) await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
