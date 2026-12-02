@@ -10,10 +10,11 @@
 .td h1 {
   margin: 0;
   color: var(--color-text);
-  font-size: 26px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-h1);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: var(--lh-tight);
 }
 .td h2 {
   margin: 0 0 8px;
@@ -41,52 +42,12 @@
 .td .num {
   font-variant-numeric: tabular-nums;
 }
-.td-id {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  gap: 20px;
-  margin: 8px 0 16px;
-  padding: 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+.td-en {
+  margin: 2px 0 0;
+  color: var(--color-accent);
+  font-size: 14px;
+  font-weight: 500;
 }
-.td-icon {
-  width: 80px;
-  height: 80px;
-  flex: 0 0 auto;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-1);
-  overflow: hidden;
-}
-.td-icon > img.uico.big {
-  display: block;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  object-fit: contain;
-}
-.td-id-main {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.td-id-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-.td-id-top h1 {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.td-en,
 .td-aka {
   margin: 2px 0 0;
   color: var(--color-muted);
@@ -120,22 +81,41 @@
   margin: 0;
   border: 0;
 }
-.td-research,
+/* issue 1779：#tech-research 作为非 sticky 拉伸文档流外框，内部 .td-research-card 吸顶，避免劫持章节高亮。 */
+.td-research {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.td-research-card {
+  display: block;
+}
+.td-research-card .ds-card-title {
+  margin-bottom: var(--space-2);
+}
 .td-section {
-  margin: 0 0 16px;
+  margin: 0;
   padding: 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
 }
 .td-research-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
   align-items: start;
 }
 .td-place {
+  grid-column: 1 / -1;
   min-width: 0;
+}
+.td-payoff-wrap {
+  margin: var(--space-2) 0 0;
 }
 .td-lab {
   margin: 0;
@@ -280,26 +260,12 @@
 }
 
 @media (max-width: 900px) {
-  .td-id {
-    gap: 12px;
-    padding: 16px;
-  }
-  .td-research,
+  .td-research-card,
   .td-section {
     padding: 16px;
   }
-  .td-research-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .td-place {
-    grid-column: 1 / -1;
-  }
   .td h1 {
     font-size: 22px;
-  }
-  .td-icon {
-    width: 56px;
-    height: 56px;
   }
 }
 
@@ -370,6 +336,22 @@
   border-top: 1px solid var(--color-border);
 }
 @media (max-width: 600px) {
+  .td .dh-hero {
+    margin: 4px 0 8px;
+    padding: 10px 12px;
+  }
+  .td .ds-shell > nav.detail-chapters + .ds-grid {
+    margin-top: var(--space-3);
+  }
+  .td .ds-grid {
+    gap: var(--space-3);
+  }
+  .td-research-card {
+    padding: 12px 14px;
+  }
+  .td-research-card .td-special-rule {
+    margin-top: var(--space-2);
+  }
   .td-special-summary {
     padding: 8px 10px;
     gap: 8px;
@@ -393,33 +375,6 @@
 @media (max-width: 430px) {
   .td {
     padding-inline: 0;
-  }
-  .td-id {
-    display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 4px var(--space-3);
-    padding: var(--space-4);
-  }
-  .td-id-main {
-    display: contents;
-  }
-  .td-icon {
-    grid-row: 1 / 3;
-    align-self: start;
-    width: 56px;
-    height: 56px;
-  }
-  .td-id-top {
-    grid-column: 2;
-  }
-  .td-en {
-    grid-column: 2;
-    margin: 0;
-  }
-  .td-aka,
-  .td-tags {
-    grid-column: 1 / -1;
-    margin-top: var(--space-1);
   }
 }
 .td .td-special-rule h3 {

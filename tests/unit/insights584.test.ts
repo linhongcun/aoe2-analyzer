@@ -65,9 +65,15 @@ describe('#585 战车真实单位页训练造价', () => {
     return content!;
   }
 
+  function asideRegion(html: string, label: string) {
+    const content = html.match(new RegExp(`<aside\\b[^>]*aria-label="${label}"[^>]*>([\\s\\S]*?)<\\/aside>`))?.[1];
+    expect(content, `真实页面应有${label}右栏`).toBeDefined();
+    return content!;
+  }
+
   it.each([1759, 1761])('单位 %i 在真实造价分区明确训练不消耗食物', (id) => {
     const html = renderDetail(id);
-    const cost = section(html, '目录基础属性与造价');
+    const cost = asideRegion(html, '权威造价与训练');
     expect(cost).toMatch(/alt="木材"[^>]*>60</);
     expect(cost).toMatch(/alt="黄金"[^>]*>60</);
     expect(cost).not.toContain('alt="食物"');
@@ -79,7 +85,7 @@ describe('#585 战车真实单位页训练造价', () => {
   });
 
   it.each([38, 1962, 39])('真实单位 %i 不按名字或全部无粮成本误显示提示', (id) => {
-    const cost = section(renderDetail(id), '目录基础属性与造价');
+    const cost = asideRegion(renderDetail(id), '权威造价与训练');
     expect(cost).not.toContain(trainingNote);
   });
 
@@ -87,7 +93,7 @@ describe('#585 战车真实单位页训练造价', () => {
     const original = fixedCore.unitById[id]!;
     const originalCost = JSON.stringify(original.cost);
     const replacement: Unit = { ...original, cost: { ...original.cost, Food: 1 } };
-    const cost = section(renderDetail(id, replacement), '目录基础属性与造价');
+    const cost = asideRegion(renderDetail(id, replacement), '权威造价与训练');
     expect(cost).toMatch(/alt="食物"[^>]*>1</);
     expect(cost).toMatch(/alt="木材"[^>]*>60</);
     expect(cost).toMatch(/alt="黄金"[^>]*>60</);

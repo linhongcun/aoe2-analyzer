@@ -20,7 +20,7 @@ test('#1218 目录将飞刀女兵出手前摇和攻击间隔分别显示在核�
   const losBox = (await stats.locator('[data-stat="los"]').boundingBox())!;
   expect(timingBox.y).toBeGreaterThanOrEqual(losBox.y + losBox.height);
   const left = await stats.locator('.ud-stats').boundingBox();
-  const right = await stats.locator('.ud-cost-col').boundingBox();
+  const right = await page.locator('#unit .ud-cost-col').boundingBox();
   expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
 });
 
@@ -29,7 +29,7 @@ test('#1218 深色窄屏按单位形态更新前摇，小数和单位不拆行',
   await page.addInitScript(() => localStorage.setItem('aoe2-theme', 'dark'));
   await page.goto('./#/unit/39?civ=Mongols');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const { stats, timing, delay, interval } = attackTiming(page);
+  const { timing, delay, interval } = attackTiming(page);
   await expect(delay.locator('.num.nw')).toHaveText('0.91 秒');
   await page.locator('#unit-obtain a[href="#/unit/474"]').click();
   await expect(page).toHaveURL(/#\/unit\/474/);
@@ -46,7 +46,7 @@ test('#1218 深色窄屏按单位形态更新前摇，小数和单位不拆行',
   const second = await interval.boundingBox();
   expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
   expect(await timing.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await expect(stats.getByRole('heading', { name: '目录造价' })).toBeVisible();
+  await expect(page.locator('#unit .ud-cost-col').getByRole('heading', { name: '权威造价与训练' })).toBeVisible();
 });
 
 test('#1218 显式零、无普通攻击和打包态有各自的显示口径', async ({ page }) => {

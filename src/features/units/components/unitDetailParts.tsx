@@ -193,8 +193,8 @@ export function CatalogCostColumn({
   const tc = unitTrainCount(u);
   const isPair = tc > 1;
   return (
-    <div className="ud-cost-col">
-      <h2>目录造价与训练</h2>
+    <div className="ud-cost-inner">
+      <h2 className="ds-card-title">权威造价与训练</h2>
       <p className="ud-kicker">目录造价，未计文明折扣。不含下方模拟器科技改价。</p>
       <div className="ud-cost" data-t="catalog-cost">
         <CostView c={u.cost} />

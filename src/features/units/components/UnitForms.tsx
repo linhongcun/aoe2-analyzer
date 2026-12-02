@@ -113,8 +113,8 @@ export function FormAccess({ owner, form, elite, href }: Pick<FormRelation, 'own
   const dismount = form.kind === 'dismount';
   const barrage = form.kind === 'barrage';
   return (
-    <div className="ud-cost-col">
-      <h2>获取方式与范围</h2>
+    <div className="ud-form-access">
+      <h2 className="ds-card-title">形态归属与获取</h2>
       <p>
         {dismount
           ? '非独立训练单位，无独立训练造价。由' + owner.zh + '被击倒后自动生成。'

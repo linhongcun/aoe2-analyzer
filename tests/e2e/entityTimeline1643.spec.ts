@@ -491,8 +491,14 @@ test('文明页去壳纯化：跨文明刷新重置、章节焦点环与历史�
   for (const [width, height] of VIEWPORTS) {
     await page.setViewportSize({ width, height });
     await page.goto('./#/civ/Chinese?civList=q%3DChinese');
-    await page.locator('nav.civ-chapters').getByRole('link', { name: '更新日志', exact: true }).click();
+    const patchLink = page.locator('nav.civ-chapters').getByRole('link', { name: '更新日志', exact: true });
+    await patchLink.click();
     await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=q%3DChinese#patches$/);
+    await expectAtPatches();
+    await expect.poll(() => page.locator('#patches-title').evaluate((el) => [document.activeElement === el, getComputedStyle(el).outlineStyle])).toEqual([true, 'none']);
+    await page.goto('./#/civ/Chinese?civList=q%3DChinese');
+    await patchLink.focus();
+    await page.keyboard.press('Enter');
     await expectAtPatches();
     await expect.poll(() => page.locator('#patches-title').evaluate((el) => [document.activeElement === el, getComputedStyle(el).outlineStyle])).toEqual([true, 'solid']);
   }

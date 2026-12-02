@@ -17,7 +17,7 @@ for (const width of [360, 1280]) {
 
     const gridBox = (await page.locator('#unit-core .ud-stat-grid').boundingBox())!;
     const cardBox = (await card.boundingBox())!;
-    const costBox = (await page.locator('#unit-core .ud-cost-col').boundingBox())!;
+    const costBox = (await page.locator('#unit .ud-cost-col').boundingBox())!;
     expect(cardBox.y).toBeGreaterThanOrEqual(gridBox.y + gridBox.height);
     if (width === 360) expect(costBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
     else expect(costBox.x).toBeGreaterThanOrEqual(cardBox.x + cardBox.width);

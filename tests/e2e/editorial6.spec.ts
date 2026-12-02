@@ -292,7 +292,7 @@ for (const width of WIDTHS)
       return items.filter((item) => Math.abs(item.getBoundingClientRect().top - firstTop) < 1).length;
     });
     expect(columns).toBe(width <= 600 ? 2 : 4);
-    await expect(stats).toContainText('目录造价与训练');
+    await expect(page.locator('#unit .ud-cost-col')).toContainText('权威造价与训练');
     const upgrade = page.locator('#ediff');
     for (const cost of Object.values(ELITE.up![0])) await expect(upgrade).toContainText(String(cost));
     await expect(upgrade).toContainText(String(ELITE.up![1]));

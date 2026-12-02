@@ -13,10 +13,10 @@ interface HeaderIconCase {
 }
 
 const CASES: readonly HeaderIconCase[] = [
-  { hash: '/building/1251', heading: '#building h1', box: '.bd-icon', desktopOuter: 80, desktopInner: 78, narrowOuter: 52, narrowInner: 50, natural: 128 },
-  { hash: '/unit/4', heading: '#unit h1', box: '.ud-icon', desktopOuter: 80, desktopInner: 78, narrowOuter: 56, narrowInner: 54, natural: 128 },
-  { hash: '/tech/875', heading: '#tech h1', box: '.td-icon', desktopOuter: 80, desktopInner: 78, narrowOuter: 56, narrowInner: 54, natural: 128 },
-  { hash: '/tech/34', heading: '#tech h1', box: '.td-icon', desktopOuter: 80, desktopInner: 78, narrowOuter: 56, narrowInner: 54, natural: 48 },
+  { hash: '/building/1251', heading: '#building h1', box: '.bd-icon', desktopOuter: 84, desktopInner: 82, narrowOuter: 60, narrowInner: 58, natural: 128 },
+  { hash: '/unit/4', heading: '#unit h1', box: '.ud-icon', desktopOuter: 84, desktopInner: 82, narrowOuter: 60, narrowInner: 58, natural: 128 },
+  { hash: '/tech/875', heading: '#tech h1', box: '.td-icon', desktopOuter: 84, desktopInner: 82, narrowOuter: 60, narrowInner: 58, natural: 128 },
+  { hash: '/tech/34', heading: '#tech h1', box: '.td-icon', desktopOuter: 84, desktopInner: 82, narrowOuter: 60, narrowInner: 58, natural: 48 },
 ];
 
 function collectErrors(page: Page): string[] {
