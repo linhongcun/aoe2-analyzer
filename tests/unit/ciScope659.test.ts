@@ -324,10 +324,9 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     }
   });
 
-  it('the affected home and ladder keep their exact important negative paths', () => {
+  it('the affected home keeps its exact important negative paths', () => {
     const home = browser([change('src/features/home/components/Home.tsx')]);
     for (const name of ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']) expect(home.e2e).toContain('tests/e2e/' + name + '.spec.ts');
-    expect(browser([change('src/domain/ladderQuery.ts')]).e2e).toContain('tests/e2e/ladder625.spec.ts');
   });
 
   it.each([
@@ -372,9 +371,6 @@ describe('#659 source-evidenced CSS ownership, not directory-name guessing', () 
     'src/features/civs/components/civ-regional-units.css',
     'src/features/civs/components/civ-regional-buildings.css',
     'src/features/civs/components/civ-unique-buildings.css',
-    'src/features/ladder/ladder.css',
-    'src/features/ladder/ladderMeta.css',
-    'src/features/ladder/stat-methods.css',
   ])('%s keeps only its actually audited local selector space', (path) => {
     const before = readFileSync(path, 'utf8');
     expect(planChanges([change(path, before, before + '\n/* unchanged declarations */')]).full).toBe(false);

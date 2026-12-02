@@ -78,7 +78,7 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
   const tokenNames = ['--color-selected', '--color-on-selected', '--color-surface-2', '--color-muted', '--color-link-soft'] as const;
 
   for (const theme of ['light', 'dark'] as const) {
-    for (const route of ['/production', '/team-fit'] as const) {
+    for (const route of ['/production'] as const) {
       await openAt(page, route, desktop, theme);
       const tokens = await resolveTokenColors(page, tokenNames);
       const nav = page.locator('nav.team-sections').first();
@@ -151,7 +151,7 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
   }
 
   // 非子导航 .community-tool-entry 悬停保留 --color-link-soft
-  await openAt(page, '/matchup', desktop, 'light');
+  await openAt(page, '/building/104', desktop, 'light');
   const chip = page.locator('main a.community-tool-entry:not(.team-sections *)').first();
   await expect(chip).toBeVisible();
   const lightTokens = await resolveTokenColors(page, tokenNames);
@@ -162,12 +162,11 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
 test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉高亮及 7 路由桌面高度收口', async ({ page }) => {
   const desktop = { width: 1280, height: 800 };
   const routes = [
-    { path: '/team-fit', crumbs: '首页 团队', teamSelfLink: false, topbarToolsOn: true },
-    { path: '/team-bonuses', crumbs: '首页 团队 团队加成', teamSelfLink: true, topbarToolsOn: true },
-    { path: '/production', crumbs: '首页 持续生产', teamSelfLink: false, topbarToolsOn: true },
+    { path: '/team-bonuses', crumbs: '首页 团队加成', teamSelfLink: false, topbarToolsOn: true },
+    { path: '/production', crumbs: '首页 生产与费用', teamSelfLink: false, topbarToolsOn: true },
     { path: '/production?mode=train-total', crumbs: '首页 训练总价', teamSelfLink: false, topbarToolsOn: true },
-    { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', crumbs: '首页 持续生产 跨文明训练对照', teamSelfLink: false, topbarToolsOn: true },
-    { path: '/production?mode=army-cost', crumbs: '首页 持续生产 阵容新增费用', teamSelfLink: false, topbarToolsOn: true },
+    { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', crumbs: '首页 生产与费用 跨文明训练对照', teamSelfLink: false, topbarToolsOn: true },
+    { path: '/production?mode=army-cost', crumbs: '首页 生产与费用 阵容新增费用', teamSelfLink: false, topbarToolsOn: true },
   ] as const;
 
   for (const item of routes) {
@@ -177,20 +176,15 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
     const crumbText = (await navCrumbs.innerText()).replace(/\s+/g, ' ').trim();
     expect(crumbText, item.path).toBe(item.crumbs);
 
-    if (item.path === '/team-fit') {
-      await expect(navCrumbs.locator('a[href="#/team-fit"]')).toHaveCount(0);
-    } else if (item.teamSelfLink) {
-      await expect(navCrumbs.getByRole('link', { name: '团队', exact: true })).toHaveAttribute('href', '#/team-fit');
-    }
-
     const metrics = await page.locator('header.tool-head').evaluate((header) => {
       const crumbs = header.querySelector('nav.crumbs')!.getBoundingClientRect();
       const h1 = header.querySelector('h1')!.getBoundingClientRect();
-      const subnav = header.querySelector('nav.team-sections')!.getBoundingClientRect();
-      return { crumbsHeight: crumbs.height, h1Bottom: h1.bottom, subnavTop: subnav.top };
+      const subnav = header.querySelector('nav.team-sections')?.getBoundingClientRect();
+      return { crumbsHeight: crumbs.height, h1Bottom: h1.bottom, subnavTop: subnav?.top };
     });
     expect(metrics.crumbsHeight, `${item.path} desktop crumbs height`).toBeLessThan(36);
-    expect(metrics.h1Bottom, `${item.path} h1 above subnav`).toBeLessThanOrEqual(metrics.subnavTop + 1);
+    if (item.path.startsWith('/production')) expect(metrics.h1Bottom, `${item.path} h1 above subnav`).toBeLessThanOrEqual(metrics.subnavTop! + 1);
+    else expect(metrics.subnavTop, `${item.path} no team sections`).toBeUndefined();
 
     if (item.topbarToolsOn) {
       await expect(page.locator('header.topbar button[aria-controls="tools-menu"]')).toHaveClass(/\bon\b/);
@@ -200,9 +194,7 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
   // 手机 360×760：团队两页签单行且抽屉自动展开开局与对局；army-cost 子导航自然流 flex
   await openAt(page, '/team-bonuses', { width: 360, height: 760 }, 'light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const teamYs = await page.locator('nav.team-sections a').evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().top)));
-  expect(teamYs).toHaveLength(2);
-  expect(new Set(teamYs).size).toBe(1);
+  await expect(page.locator('nav.team-sections')).toHaveCount(0);
 
   await page.locator('header.topbar button[aria-controls="main-navigation"]').click();
   const planningDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-match') });
@@ -408,7 +400,7 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
     '/production?mode=train-total',
     '/production?mode=army-cost',
     '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns',
-    '/team-fit',
+    '/team-bonuses',
   ] as const;
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of [

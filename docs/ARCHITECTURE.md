@@ -64,11 +64,9 @@ flowchart LR
 
 静态 import `CORE` 的模块会和目录数据落在同一条懒加载链上；随主包加载的代码用 `loadCore()` / `useCore()`。
 
-专题数据经类型化入口读取（#1031）：`src/data/garrisonHosts.ts` 的 `GARRISON_HOST_IDS: readonly number[]`、`ladder.ts` 的 `ARABIA_SNAPSHOT` 历史归档和 `BEGINNER_NOTES`、`mapCatalog.ts` 的 `MAP_CATALOG`（保留 JSON 推导类型），以及 `relicIncome.ts` 的 `RELIC_INCOME_RAW: unknown`（调用方继续用 `validRelicIncomeData` 校验）。原按需读地图与圣物的消费方动态 import TS 入口，保留加载失败与重试行为。
+专题数据经类型化入口读取（#1031）：`src/data/garrisonHosts.ts` 的 `GARRISON_HOST_IDS: readonly number[]`、`mapCatalog.ts` 的 `MAP_CATALOG`（保留 JSON 推导类型），以及 `relicIncome.ts` 的 `RELIC_INCOME_RAW: unknown`（调用方继续用 `validRelicIncomeData` 校验）。原按需读地图与圣物的消费方动态 import TS 入口，保留加载失败与重试行为。
 
-天梯和地图的滚动查询共用 `domain/ladderStats.ts` 的封闭条件与 `data/ladderStats.ts` 的静态读取。后者是旧全图快照的唯一固定字节入口：仅在条件和版本匹配时同源读取原资产，核对完整 SHA-256、明确口径、样本与统计字段后才缓存。不加载其他档来补缺；历史归档不参与，同源读取失败只重试同一资产。界面不直读游戏 JSON 或 CORE，不请求上游。
-
-地图的统计与战术查询经同一条目协调器串行写。天梯回程只认本次提交的条目、令牌和 URL；同文档原生 hash 导航的 `history.state === null` 不是冷启的 `idx: 0`，需要记录实际 PUSH 身份，不能按默认 key 推测历史。工具的原图、原卡回程仍由地图战术层负责，不由统计回程补写。
+地图的战术查询经条目协调器串行写。同文档原生 hash 导航的 `history.state === null` 不是冷启的 `idx: 0`，需要记录实际 PUSH 身份，不能按默认 key 推测历史。工具的原图、原卡回程由地图战术层负责。
 
 检查器 `ui-data-json` 禁止 `src/features/`、`src/shared/`、`src/app/` 直接 import `src/data/**/*.json` 或现位于 `data/game/**/*.json` 的载荷，静态、动态与 type import 同样计入。功能目录自带 JSON，以及迁出的 `data/content/`、`data/reference/` 内容不受该规则限制；domain 对非核心专题 JSON 的读取也不因此扩大限制。
 

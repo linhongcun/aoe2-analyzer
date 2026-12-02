@@ -130,13 +130,4 @@ test('R1 攻城标题替换后落在新节点，搭配清空后撤掉结果动�
   await jump.press('Enter');
   await expect(title).toBeFocused();
   expect((await geometry(title)).hitTarget).toBe(true);
-  const teamFit = './#/team-fit?v=1&mates=Britons&candidate=Franks';
-  await page.goto(teamFit);
-  await expect(jump).toBeVisible();
-  await page.getByRole('button', { name: '重置', exact: true }).click();
-  await expect(page.locator('#tf-forward-heading')).toHaveCount(0);
-  await expect(jump).toHaveCount(0);
-  await page.goto(teamFit);
-  await jump.click();
-  await expect(page.locator('#tf-forward-heading')).toBeFocused();
 });

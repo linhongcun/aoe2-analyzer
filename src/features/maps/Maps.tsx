@@ -4,7 +4,6 @@ import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { getMapCivMechanics, getMapCivMechanicsCount, getMapTacticsCount, hasMapCivContent, hasMapTactics } from '../../data/mapTacticsIndex';
-import { MAP_STATS_KEYS } from '../../domain/ladderQuery';
 import { DEFAULT_MAP_TACTICS_FILTERS, decodeMapTacticsQuery, encodeMapTacticsQuery } from '../../domain/mapTactics';
 import { resolveMapTacticReturnLanding } from '../../domain/mapTacticReturn';
 import { CivIcon } from '../../shared/ui/art';
@@ -12,7 +11,6 @@ import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import { readMapTacticReturnSnapshots } from '../../shared/utils/mapTacticReturnStorage';
 import { readReturnHistoryEntry } from '../../shared/utils/returnHistoryEntry';
-import { MapLadderRecommendations } from './components/MapLadderRecommendations';
 import { MapTacticsLoader } from './components/MapTacticsLoader';
 import { mapGuides } from './guides';
 import { mapMatchesQuery, selectMap } from './mapSelection';
@@ -23,7 +21,6 @@ import SuddenDessaster3 from './SuddenDessaster3';
 import SuddenDessasterMechanics from './SuddenDessasterMechanics';
 import SuddenDessasterWatch from './SuddenDessasterWatch';
 import { mapHref, useMapEntryWriter, type WriteMapTactics } from './useMapEntryWriter';
-import { useMapStatsNavigation } from './useMapStatsNavigation';
 import './maps.css';
 import './components/map-guide-label.css';
 
@@ -40,13 +37,6 @@ const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
 // 桌面顶栏实测 64px（<=900px 为 61px），统一取 80px 基准（含 16px/19px 净距），与 maps.css 对齐
 const STICKY_TOP_OFFSET = 80;
 const TACTICS_ANCHOR_ID = 'map-tactics';
-
-function clearStatsOrigin(state: unknown) {
-  if (!state || typeof state !== 'object') return state;
-  const next = { ...state } as Record<string, unknown>;
-  delete next.mapStatsOrigin;
-  return next;
-}
 
 function topicBadgesForMap(mapId: string): string[] {
   return getMapTopicBadges({ hasTactics: hasMapTactics(mapId), tacticsCount: getMapTacticsCount(mapId), mechanics: getMapCivMechanics(mapId) });
@@ -133,7 +123,6 @@ export default function Maps() {
           return {
             href: mapHref(next),
             replace: true,
-            canonicalTactics: canonical,
             state: migrateMapListHold(current.state, base, next),
             before: handleBeforeSyncMapParam,
           };
@@ -203,7 +192,7 @@ export default function Maps() {
         const sameMap = mapId === id;
         const next = sameMap ? new URLSearchParams(current.search) : new URLSearchParams();
         next.set('map', id);
-        const state = withoutMapListHold(sameMap ? current.state : clearStatsOrigin(current.state));
+        const state = withoutMapListHold(sameMap ? current.state : current.state);
         return {
           href: mapHref(next),
           state,
@@ -235,12 +224,11 @@ export default function Maps() {
         setGroup(nextGroup);
         if (next.kind === 'map' && next.replaceParam) {
           const nextParams = new URLSearchParams({ map: next.id });
-          return { href: mapHref(nextParams), replace: true, state: migrateMapListHold(clearStatsOrigin(current.state), base, nextParams) };
+          return { href: mapHref(nextParams), replace: true, state: migrateMapListHold(current.state, base, nextParams) };
         }
         if (next.kind === 'map' && mapId && next.id !== mapId) {
           const nextParams = encodeMapTacticsQuery(base, DEFAULT_MAP_TACTICS_FILTERS);
-          for (const key of MAP_STATS_KEYS) nextParams.delete(key);
-          if (nextParams.toString() !== base.toString()) return { href: mapHref(nextParams), replace: true, state: clearStatsOrigin(current.state) };
+          if (nextParams.toString() !== base.toString()) return { href: mapHref(nextParams), replace: true, state: current.state };
         }
       },
     });
@@ -264,7 +252,6 @@ export default function Maps() {
       },
     });
   };
-  const { changeStats, openStats } = useMapStatsNavigation(writer, selected?.id, detailPaneRef, handleBeforeSyncMapParam);
   const clearFilters = () => retarget('', 'all');
   useEffect(() => {
     const abandonJumpOutsideTactics = (event: Event) => {
@@ -451,7 +438,6 @@ export default function Maps() {
                     </button>
                   )}
                 </div>
-                {selected.id === 'arabia' && <MapLadderRecommendations params={params} onChange={changeStats} onOpen={openStats} />}
                 <div className="map-overview">
                   <figure>
                     <img

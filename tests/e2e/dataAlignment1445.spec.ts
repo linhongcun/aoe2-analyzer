@@ -212,11 +212,6 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
   await expect(teamCard).toContainText('+3');
   await expectSingleLine(teamCard.locator('.num.nw', { hasText: /^\+3$/ }));
 
-  await page.goto('./#/team-fit?v=1&mates=Britons&candidate=Saracens');
-  const fitCard = page.getByTestId('fit-source-p:Saracens-team');
-  await expect(fitCard).toContainText('+3');
-  await expectSingleLine(fitCard.locator('.num.nw', { hasText: /^\+3$/ }));
-
   // 单兵 PK（#/duel）步弓手配置中实见萨拉森 +3 团队开关
   await page.goto('./#/duel?a=4.Britons.4.f.&b=38.Franks.4.f.&m=1');
   await page.locator('#duel-a details > summary').click();
@@ -227,26 +222,13 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
   await expect(singleDuelPlus3).toHaveCount(1);
   await expectSingleLine(singleDuelPlus3);
 
-  // 窄屏 360px 验收：加成详情中英 +3、天梯展开法兰克/条顿 + 混编带萨拉森团队效果与训练总价提示
+  // 窄屏 360px 验收：加成详情中英 +3与混编带萨拉森团队效果与训练总价提示
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('./#/civ/Saracens/bonus/team');
   await expectSingleLine(page.locator('#bonus h1 > .num.nw', { hasText: /^\+3$/ }));
   await expectSingleLine(page.locator('#bonus h1 small .num.nw', { hasText: /^\+3$/ }));
   await expectCleanPage(page);
 
-  await page.goto('./#/ladder?mode=arabia1v1');
-  for (const [civEn, token] of [
-    ['Franks', '+20%'],
-    ['Teutons', '+1/+2'],
-  ] as const) {
-    const toggle = page.getByTestId(`ladder-expand-${civEn}`);
-    await toggle.click();
-    const reason = page.getByTestId(`ladder-reason-${civEn}`);
-    await expect(reason).toContainText('骑乘单位');
-    await expect(reason.locator('.num.nw').filter({ hasText: token }).first()).toBeVisible();
-    await expectSingleLine(reason.locator('.num.nw'));
-  }
-  await expectCleanPage(page);
 
   await page.goto(
     './#/duel?' +

@@ -21,7 +21,6 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   Market: lazy(() => import('../features/market/Market')),
   TradeIncome: lazy(() => import('../features/tradeIncome/TradeIncome')),
   Construction: lazy(() => import('../features/construction/Construction')),
-  TeamFit: lazy(() => import('../features/teamFit/TeamFit')),
   TeamBonuses: lazy(() => import('../features/teamBonuses/TeamBonuses')),
   GarrisonHealing: lazy(() => import('../features/garrisonHealing/GarrisonHealing')),
   RelicIncome: lazy(() => import('../features/relicIncome/RelicIncome')),
@@ -29,7 +28,6 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   SimulatorHub: lazy(() => import('../features/simulator/components/SimulatorHub')),
   BuildOrderList: lazy(() => import('../features/builds/BuildOrderList')),
   Maps: lazy(() => import('../features/maps/Maps')),
-  Ladder: lazy(() => import('../features/ladder/Ladder')),
 };
 
 export interface RegisteredPage extends PageDef {

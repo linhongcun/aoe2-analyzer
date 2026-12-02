@@ -290,22 +290,15 @@ if (RECORD_TABLES) assert.ok(!process.env.CI && !process.env.CI_BROWSER_MODE, 'G
 
 /** A heading shell is insufficient: capture real expanded citations on pages that still publish them. */
 async function openDetailsWithPlayerReadiness(page: Page, route: string) {
-  if (route === '/ladder') await expect(page.getByTestId('ladder-table')).toBeVisible();
-  if (route === '/team-fit') {
-    await expect(page.getByRole('heading', { name: '文明搭配', exact: true, level: 1 })).toBeVisible();
-    await expect(page.locator('main .tf-loading,main .tf-error')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '你的候选：选择候选文明', exact: true })).toBeEnabled();
-    await expect(page.getByTestId('team-fit-mates')).toContainText('0 / 3');
-    await expect(page.getByTestId('team-fit-results')).toHaveCount(0);
-  }
+  void route;
   await openAllDetails(page);
 }
 const SHARDS = 8;
 test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
   test.describe.configure({ mode: 'parallel' });
-  test('守卫：页面清单含市场与文物收入页，共 895 页以上', () => {
+  test('守卫：页面清单含市场与文物收入页，精确 855 页', () => {
     expect(PAGES).toEqual(expect.arrayContaining(['/market', '/relic-income']));
-    expect(PAGES.length).toBeGreaterThan(894);
+    expect(PAGES).toHaveLength(855);
   });
   // Manual recording keeps the original standalone hash selection; normal runs share the 1280 table visit.
   if (RECORD_TABLES)
@@ -330,45 +323,15 @@ test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
 // 录制（在 main ead4c34 或同等表格样式的构建上，单 worker；fixture 于 5c9326f 录制，#339→ead4c34 未改表格 CSS）：
 //   V0300_RECORD=1 BASE_URL=… npx playwright test tests/e2e/v0300-338.spec.ts -g '其他页面表格' --workers=1
 const TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables.json';
-const LADDER_TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables-ladder.json';
-const TEAM_FIT_TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables-team-fit.json';
 const TABLE_WIDTHS = [360, 1280] as const;
 const recordedTables: Record<string, TableStyle[]> = {};
 const recordedVisits = new Set<string>();
 const historicalTableGolden: Record<string, TableStyle[]> = existsSync(TABLES_FIXTURE)
   ? (JSON.parse(readFileSync(TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>)
   : {};
-// #33: #/ladder 从规划占位变成有表的页面。这两条宽度键从历史空基准挪到补充文件，历史文件里其它页面的表格样式不动。
-// #577: 无参数默认 4v4，表 class 为 ladder-table ladder-table-team。display / overflow 仍与旧基准相同。
-const ladderTableGolden = JSON.parse(readFileSync(LADDER_TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>;
-const ladderTableKeys = TABLE_WIDTHS.map((width) => `${width} /ladder`);
-assert.deepEqual(Object.keys(ladderTableGolden).sort(), [...ladderTableKeys].sort(), 'Ladder table fixture must contain exactly its two width keys');
-for (const key of ladderTableKeys) {
-  assert.ok(Array.isArray(ladderTableGolden[key]), `Missing explicit table expectation: ${key}`);
-  assert.ok(ladderTableGolden[key]?.length === 1, `Ladder table expectation must record the real table: ${key}`);
-  assert.ok(!Object.hasOwn(historicalTableGolden, key), `Ladder fixture cannot replace a historical table expectation: ${key}`);
-}
-// #558: only the newly registered page. Never replace an existing page's baseline.
-const teamFitTableGolden = JSON.parse(readFileSync(TEAM_FIT_TABLES_FIXTURE, 'utf8')) as Record<string, TableStyle[]>;
-const teamFitTableKeys = TABLE_WIDTHS.map((width) => `${width} /team-fit`);
-assert.deepEqual(Object.keys(teamFitTableGolden).sort(), [...teamFitTableKeys].sort(), 'Team Fit table fixture must contain exactly its two loaded width keys');
-for (const key of teamFitTableKeys) {
-  assert.ok(Array.isArray(teamFitTableGolden[key]), `Missing explicit table expectation: ${key}`);
-  for (const prior of [historicalTableGolden, ladderTableGolden])
-    assert.ok(!Object.hasOwn(prior, key), `Team Fit fixture cannot replace a previous table expectation: ${key}`);
-}
-const tableFixtureGroups = [
-  { file: TABLES_FIXTURE, keys: Object.keys(historicalTableGolden), golden: historicalTableGolden },
-  { file: LADDER_TABLES_FIXTURE, keys: ladderTableKeys, golden: ladderTableGolden },
-  { file: TEAM_FIT_TABLES_FIXTURE, keys: teamFitTableKeys, golden: teamFitTableGolden },
-];
+const tableFixtureGroups = [{ file: TABLES_FIXTURE, keys: Object.keys(historicalTableGolden), golden: historicalTableGolden }];
 const tableKeyOwners = explicitTableKeyOwners(tableFixtureGroups);
-assert.deepEqual(
-  [...tableKeyOwners.keys()].sort(),
-  TABLE_WIDTHS.flatMap((width) => PAGES.map((route) => `${width} ${route}`)).sort(),
-  'All three table fixture owners must partition exactly the static-page width keys; missing and extra keys are rejected',
-);
-const tableGolden = { ...historicalTableGolden, ...ladderTableGolden, ...teamFitTableGolden };
+const tableGolden = { ...historicalTableGolden };
 const recordTableFixtures = createTableFixtureWriter(tableFixtureGroups);
 
 test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main ead4c34 相同', () => {
@@ -386,39 +349,17 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
       recordTableFixtures(recordedTables);
     });
   }
-  test('守卫：记录时历史基准与全部补充基准保持分开，不覆盖彼此的键值', () => {
+  test('守卫：历史基准只写入主 fixture，退役页补充 fixture 已移除', () => {
     const written = new Map<string, Record<string, TableStyle[]>>();
     recordTableFixtures(tableGolden, (file, text) => written.set(file, JSON.parse(text) as Record<string, TableStyle[]>));
-    const out = [...written.keys()];
-    expect(out).toEqual([TABLES_FIXTURE, LADDER_TABLES_FIXTURE, TEAM_FIT_TABLES_FIXTURE]);
+    expect([...written.keys()]).toEqual([TABLES_FIXTURE]);
     expect(written.get(TABLES_FIXTURE)).toEqual(historicalTableGolden);
-    expect(written.get(LADDER_TABLES_FIXTURE)).toEqual(ladderTableGolden);
-    expect(written.get(TEAM_FIT_TABLES_FIXTURE)).toEqual(teamFitTableGolden);
-    expect(Object.keys(written.get(TEAM_FIT_TABLES_FIXTURE)!).sort()).toEqual([...teamFitTableKeys].sort());
-    const teamFitGroup = tableFixtureGroups.find((group) => group.file === TEAM_FIT_TABLES_FIXTURE)!;
-    const withoutTeamFit = tableFixtureGroups.filter((group) => group.file !== TEAM_FIT_TABLES_FIXTURE);
-    expect(() =>
-      explicitTableKeyOwners([...withoutTeamFit, { ...teamFitGroup, golden: { ...teamFitTableGolden, '360 /unassigned-team-fit-page': [] } }]),
-    ).toThrow(/explicit owners/);
-    const missingTeamFit = { ...teamFitTableGolden };
-    delete missingTeamFit[teamFitTableKeys[0]!];
-    expect(() => explicitTableKeyOwners([...withoutTeamFit, { ...teamFitGroup, golden: missingTeamFit }])).toThrow(/explicit owners/);
-    expect(() => explicitTableKeyOwners([...tableFixtureGroups, teamFitGroup])).toThrow(/ownership overlaps/);
-    const missingTeamFitRecord = { ...tableGolden };
-    delete missingTeamFitRecord[teamFitTableKeys[0]!];
-    expect(() => recordTableFixtures(missingTeamFitRecord, () => assert.fail('Missing record must fail before writing'))).toThrow(/explicit owners/);
-
+    expect(existsSync('data/fixtures/e2e/fixtures/v0300-338-tables-ladder.json')).toBe(false);
+    expect(existsSync('data/fixtures/e2e/fixtures/v0300-338-tables-team-fit.json')).toBe(false);
     const unexpected = { ...tableGolden, '360 /unassigned-new-page': [] };
     expect(() =>
       recordTableFixtures(unexpected, () => {
         throw new Error('Unassigned records must be rejected before any file is written');
-      }),
-    ).toThrow(/explicit owners/);
-    const missing = { ...tableGolden };
-    delete missing[ladderTableKeys[0]!];
-    expect(() =>
-      recordTableFixtures(missing, () => {
-        throw new Error('Missing records must be rejected before any file is written');
       }),
     ).toThrow(/explicit owners/);
   });
@@ -432,21 +373,6 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
     const withTables = Object.values(tableGolden).filter((ts) => ts.length > 0).length;
     expect(withTables, '防空转：录到表格的页面×宽度').toBeGreaterThan(20);
   });
-  for (const width of TABLE_WIDTHS)
-    test(`新增 #/team-fit @${width}：真实空配置已加载，表格与显式补充基准一致`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('./#/team-fit', { waitUntil: 'networkidle' });
-      await openDetailsWithPlayerReadiness(page, '/team-fit');
-      expect(await tableStyles(page)).toEqual(tableGolden[`${width} /team-fit`]);
-    });
-  for (const width of TABLE_WIDTHS)
-    test(`新增 #/ladder @${width}：天梯表已加载，表格与显式补充基准一致`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('./#/ladder', { waitUntil: 'networkidle' });
-      await expect(page.getByRole('heading', { level: 1, name: '天梯数据' })).toBeVisible();
-      await expect(page.getByTestId('ladder-table')).toBeVisible();
-      expect(await tableStyles(page)).toEqual(tableGolden[`${width} /ladder`]);
-    });
   for (const { width, group: shard, routes: mine, families } of staticSweepPlan(PAGES, SHARDS, RECORD_TABLES))
     test(`@${width} 全部静态页（第 ${shard + 1}/${SHARDS} 组）：main 里每张表格的 display、overflow-x 及首行 tr / td 的 display 不变`, async ({ page }) => {
       test.setTimeout(600_000);

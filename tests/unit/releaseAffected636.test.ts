@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error CI scripts are plain Node modules
 import { applyBrowserPolicy, planChanges, planRange } from '../../scripts/ci-scope.mjs';
@@ -28,8 +27,6 @@ describe('PR 专项浏览器覆盖 #636', () => {
 
   it.each([
     ['src/features/home/components/Home.tsx', 'home876'],
-    ['src/features/ladder/LadderFilters.tsx', 'ladder571'],
-    ['src/domain/ladderQuery.ts', 'ladder571'],
   ])('%s 有明确有界的功能验收', (path, spec) => {
     const plan = capped([path]);
     expect(plan).toMatchObject({ full: false, data: false, scope: 'targeted' });
@@ -37,24 +34,15 @@ describe('PR 专项浏览器覆盖 #636', () => {
     expect(selected).toContain(`tests/e2e/${spec}.spec.ts`);
     expect(selected).toContain('tests/e2e/smoke.spec.ts');
     expect(selected).not.toContain('tests/e2e/v0300-338.spec.ts');
-    const family = path.includes('ladder') ? 'ladder' : 'home';
-    const expected =
-      family === 'home'
-        ? ['smoke', 'editorial6', 'home876', 'homeQuickTools1638'].map((name) => `tests/e2e/${name}.spec.ts`)
-        : [
-            'tests/e2e/smoke.spec.ts',
-            ...readdirSync('tests/e2e')
-              .filter((name) => name.startsWith('ladder') && name.endsWith('.spec.ts'))
-              .map((name) => `tests/e2e/${name}`),
-          ];
+    const expected = ['smoke', 'editorial6', 'home876', 'homeQuickTools1638'].map((name) => `tests/e2e/${name}.spec.ts`);
     expect(selected).toEqual(expected.sort());
   });
 
-  it.each(['7591e7ae', '4b6d35a'])('真实提交 %s 的新增专项验收被选择', (short) => {
+  it.each(['7591e7ae'])('真实提交 %s 的新增专项验收被选择', (short) => {
     const rev = (ref: string) => execFileSync('git', ['rev-parse', ref], { encoding: 'utf8' }).trim();
     const plan = applyBrowserPolicy(planRange(rev(`${short}^`), rev(short)), pr);
     const selected = resolveTestFiles(plan.e2e, 'e2e');
-    expect(selected).toContain(`tests/e2e/${short === '7591e7ae' ? 'home876' : 'ladder571'}.spec.ts`);
+    expect(selected).toContain('tests/e2e/home876.spec.ts');
   });
 
   it('full 下也不把已删除的专项文件加入执行列表', () => {
@@ -63,11 +51,6 @@ describe('PR 专项浏览器覆盖 #636', () => {
     expect(testCommand(plan, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
   });
 
-  it('只映射已审计的天梯选择辅助文件，统计计算及未知 domain 仍完整验证', () => {
-    for (const path of ['src/domain/ladder.ts', 'src/domain/ladderStats.ts', 'src/domain/ladderQueryExtra.ts']) {
-      expect(capped([path])).toMatchObject({ full: true, scope: 'full' });
-    }
-  });
 
   it('#659 全局守卫自身与未知模块在 PR 保留完整浏览器验证', () => {
     const plan = capped(['src/domain/realCost.ts', 'tests/e2e/stepContrast.spec.ts', 'tests/e2e/v0300-338.spec.ts']);

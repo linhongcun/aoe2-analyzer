@@ -11,22 +11,11 @@ const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/trade-income', title: '商路供给规划', top: 'crumbs' },
   { path: '/relic-income', title: '圣物收益', top: 'crumbs' },
   { path: '/garrison-healing', title: '驻军回血', top: 'crumbs' },
-  { path: '/team-fit', title: '文明搭配', top: 'crumbs' },
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
   { path: '/siege', title: '攻城拆建筑', top: 'crumbs' },
 ];
 
-const EYEBROWS = [
-  '读懂攻略里的时间',
-  '选文明前',
-  '共同约定这局的分工',
-  '从看懂一局开始',
-  '先看想玩的内容',
-  '读懂社区建议',
-  '把观察变成一个可验证的练习重点',
-  '从信号找到下一步',
-];
 
 async function open(page: Page, path: string) {
   await page.goto('./#' + path);
@@ -90,9 +79,7 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(siegeHead.getByRole('link', { name: '首页', exact: true })).toBeVisible();
   await expect(page.getByText('工具 / 攻城拆建筑')).toHaveCount(0);
 
-  const eyebrows: Record<string, string> = {
-    '/team-fit': EYEBROWS[1]!,
-  };
+  const eyebrows: Record<string, string> = {};
   for (const [path, text] of Object.entries(eyebrows)) {
     await page.goto('./#' + path);
     await expect(page.getByText(text, { exact: true })).toHaveCount(0);

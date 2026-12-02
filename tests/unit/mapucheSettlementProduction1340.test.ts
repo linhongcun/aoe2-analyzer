@@ -17,7 +17,6 @@ import {
   type ProductionContext,
 } from '../../src/domain/production';
 import { productionToTrainTotal, trainTotalToProduction } from '../../src/domain/productionTransfer';
-import { fitShapes } from '../../src/domain/teamFit';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
 import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT, trainingAtBuilding, trainingSites } from '../../src/domain/unitTrainingSites';
 
@@ -360,8 +359,6 @@ describe('#1340 马普切聚落训练地点与分时代倍率（共享 unitTrain
     const toProd = trainTotalToProduction(ctx, { civ: MAPUCHE_CIV, age: 2, ageRaw: null, techs: [], rows: [{ unit: 93, qty: '2' }] });
     expect(toProd.config.rows).toEqual([{ unit: 93, building: 12, count: '1' }]);
 
-    const mapucheShapes = fitShapes(ctx.core, ctx.trees, [MAPUCHE_CIV]);
-    expect(mapucheShapes.find((s) => s.rawIds.includes(93))?.locations.map((l) => l.building)).toEqual([12, SETTLEMENT]);
   });
 
   it('页底汇总：正常数据返回三时代累计倍率与约×1标记，缺失/非法/跨单位不一致时 fail-closed 返回 null', () => {

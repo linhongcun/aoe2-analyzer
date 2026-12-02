@@ -2,7 +2,7 @@ import { unitCountLabel } from '../utils/unitCountLabel';
 import type { IconName } from '../ui/Icon';
 
 export const SECTION_GROUPS = [
-  { key: 'match', title: '开局与对局', desc: '规划开局与应对局面。', order: ['builds', 'team-fit'] },
+  { key: 'match', title: '开局与对局', desc: '规划开局与应对局面。', order: ['builds', 'team-bonuses'] },
   { key: 'combat', title: '战斗与属性', desc: '对比战力、拆建筑和回血。', order: ['duel', 'siege', 'simulator', 'garrison-healing'] },
   {
     key: 'economy',
@@ -13,8 +13,8 @@ export const SECTION_GROUPS = [
   {
     key: 'reference',
     title: '资料',
-    desc: '查文明、加成和天梯数据。',
-    order: ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'ladder', 'maps'],
+    desc: '查文明对比、加成和地图。',
+    order: ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'maps'],
   },
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
@@ -42,7 +42,6 @@ export const LAZY_COMPONENTS = [
   'Market',
   'TradeIncome',
   'Construction',
-  'TeamFit',
   'TeamBonuses',
   'GarrisonHealing',
   'RelicIncome',
@@ -50,7 +49,6 @@ export const LAZY_COMPONENTS = [
   'SimulatorHub',
   'BuildOrderList',
   'Maps',
-  'Ladder',
 ] as const;
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
 export type ComponentId = 'Home' | LazyComponentId;
@@ -497,34 +495,24 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'team-fit',
     path: '/team-fit',
-    kind: 'page',
-    lane: 'secondary',
-    group: 'match',
-    label: '团队',
-    en: 'Team',
-    searchPy: { py: 'tuandui', pyi: 'td' },
-    icon: 'users',
-    desc: '文明搭配与团队加成汇总',
-    match: /^\/team-(?:fit|bonuses)\/?$/,
-    searchAliases: ['文明搭配', 'team fit'],
-    component: 'TeamFit',
-    metaTitle: '团队',
-    metaDescription: '从一个入口查看文明搭配的来源关联与按名单汇总的团队加成。',
+    kind: 'redirect',
+    redirectTo: '/team-bonuses',
+    entry: 'none',
+    entryReason: '团队搭配已下线，旧地址转向团队加成',
   },
   {
     key: 'team-bonuses',
     path: '/team-bonuses',
     kind: 'page',
+    lane: 'secondary',
+    group: 'match',
     label: '团队加成',
     en: 'Team Bonuses',
     icon: 'crown',
-    desc: '团队 · 选择队员文明，汇总团队加成。',
+    desc: '按 1–4 名玩家文明汇总常驻团队加成与团队科技',
     match: /^\/team-bonuses\/?$/,
-    searchAliases: ['队伍加成', '四人队加成', 'team bonuses'],
-    searchEntry: true,
+    searchAliases: ['团队', '团队加成汇总', '队伍加成', '四人队加成', 'team bonuses'],
     component: 'TeamBonuses',
-    entry: 'none',
-    entryReason: '团队加成名单汇总，入口在团队',
     metaTitle: '团队加成',
     metaDescription: '按一至四名玩家的文明汇总团队加成来源，区分常驻效果与需要研究的团队科技。',
   },
@@ -576,17 +564,10 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'ladder',
     path: '/ladder',
-    kind: 'page',
-    lane: 'secondary',
-    group: 'reference',
-    label: '天梯数据',
-    en: 'Ladder Stats',
-    icon: 'trophy',
-    desc: '全图 4v4 旧快照的胜率、出场率与分布，另有独立历史',
-    match: /^\/ladder$/,
-    component: 'Ladder',
-    metaTitle: '天梯数据',
-    metaDescription: '查看全图 4v4 随机地图旧快照（Elo 1200–1400、固定 90 天）的文明胜率、出场率与分布，另有独立的阿拉伯 1v1 历史资料。',
+    kind: 'redirect',
+    redirectTo: '/',
+    entry: 'none',
+    entryReason: '天梯数据已下线，旧地址回到首页',
   },
   {
     key: 'home',
