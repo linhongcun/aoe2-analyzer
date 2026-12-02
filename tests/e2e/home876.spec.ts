@@ -58,11 +58,11 @@ test('#876 唯一搜索打开现有全局搜索', async ({ page }) => {
   await page.getByTestId('home-search').click();
   const dialog = page.getByRole('dialog', { name: '全局搜索' });
   await dialog.getByRole('combobox').fill('paladin');
-  await expect(dialog.locator('.cmdk-list li').first()).toContainText('Paladin');
+  await expect(dialog.locator('.cmdk-list [role="option"]').first()).toContainText('Paladin');
   await expect(dialog).not.toContainText('演示范围');
 });
 
-test('#876 记录浅色与深色的 1280 和 390 首屏', async ({ page }) => {
+test('#876 记录浅色与深色的 1280 和 390 首屏', async ({ page }, info) => {
   await openHome(page);
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate((value) => localStorage.setItem('aoe2-theme', value), theme);
@@ -74,7 +74,7 @@ test('#876 记录浅色与深色的 1280 和 390 首屏', async ({ page }) => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.screenshot({ path: `/opt/cursor/artifacts/home-${width}-${theme}.png` });
+      await page.screenshot({ path: info.outputPath(`home-${width}-${theme}.png`) });
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -82,14 +82,14 @@ test('#876 记录浅色与深色的 1280 和 390 首屏', async ({ page }) => {
   await page.reload();
   await page.getByTestId('home-search').click();
   await expect(page.getByRole('dialog', { name: '全局搜索' })).toBeVisible();
-  await page.screenshot({ path: '/opt/cursor/artifacts/home-1280-light-search.png' });
+  await page.screenshot({ path: info.outputPath('home-1280-light-search.png') });
   await page.keyboard.press('Escape');
   await page.goto('./#/');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('aoe2-theme', 'dark'));
   await page.reload();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.screenshot({ path: '/opt/cursor/artifacts/home-390-dark-catalog.png' });
+  await page.screenshot({ path: info.outputPath('home-390-dark-catalog.png') });
 });
 
 test('#876 浅色与深色都使用主题前景，不是固定深色字', async ({ page }) => {

@@ -12,6 +12,7 @@ import {
   healingLink,
   maxHealingHp,
   readHealingConfig,
+  resolveBuildingHealingHandoff,
   toggleHealingTech,
   writeHealingConfig,
   type HealingConfig,
@@ -236,6 +237,56 @@ describe('#229 strict share configuration', () => {
     expect(healingLink(ctx, { buildingId: 104, civ: 'Britons', age: 3, unitId: 125, entry: 'enter' })).toBeNull();
     expect(healingLink(ctx, { buildingId: 1806, civ: 'Britons', age: 3 })).toBeNull();
     expect(healingLink(ctx, { buildingId: 999999, civ: 'Britons', age: 3 })).toBeNull();
+  });
+
+  it('建筑详情 from=building 交接解析 13 座治疗建筑为未锁定有效态，且绝不放宽坏链或 hv=1 锁定（issue 1760）', () => {
+    const cases: [number, string, number?][] = [
+      [12, 'Britons'],
+      [12, 'Incas'],
+      [12, 'Mapuche'],
+      [12, 'Muisca'],
+      [12, 'Tupi'],
+      [79, 'Britons'],
+      [82, 'Britons'],
+      [87, 'Britons'],
+      [101, 'Franks'],
+      [104, 'Aztecs'],
+      [109, 'Britons'],
+      [234, 'Britons'],
+      [235, 'Britons'],
+      [236, 'Spanish', 4],
+      [1251, 'Bulgarians'],
+      [1665, 'Sicilians'],
+      [1806, 'Armenians'],
+    ];
+    for (const [b, civ, expectedMinAge] of cases) {
+      const q = `?from=building&b=${b}&civ=${civ}`;
+      const handoff = resolveBuildingHealingHandoff(q, ctx);
+      expect(handoff.kind, `${b}:${civ}`).toBe('resolved');
+      if (handoff.kind !== 'resolved') continue;
+      expect(handoff.config.buildingId).toBe(b);
+      expect(handoff.config.civ).toBe(civ);
+      if (expectedMinAge) expect(handoff.config.age).toBeGreaterThanOrEqual(expectedMinAge);
+      expect(readHealingConfig(handoff.canonicalParams, ctx, handoff.canonicalParams.toString()).errors).toEqual([]);
+      expect(calculateGarrisonHealing(ctx, handoff.config).status, `${b}:${civ}`).toBe('valid');
+    }
+    // 零速率宿主、不拥有文明、畸形参数与混合 hv=1 均不走交接，原样落入 readHealingConfig 严格锁定
+    for (const bad of [
+      '?from=building&b=84&civ=Britons',
+      '?from=building&b=45&civ=Britons',
+      '?from=building&b=49&civ=Britons',
+      '?from=building&b=1251&civ=Britons',
+      '?from=building&b=82&civ=NotACiv',
+      '?from=building&b=82&civ=Britons&extra=1',
+      '?from=building&b=82&b=109&civ=Britons',
+      '?from=building&hv=1&b=82&civ=Britons',
+      '?from=building&b=82&civ=%ZZ',
+      '?b=82&civ=Britons',
+    ]) {
+      expect(resolveBuildingHealingHandoff(bad, ctx), bad).toEqual({ kind: 'none' });
+      const raw = bad.slice(1);
+      expect(readHealingConfig(new URLSearchParams(raw), ctx, raw).errors.length, bad).toBeGreaterThan(0);
+    }
   });
   it('reports independent currentHp and targetHp fieldErrors with dynamic maxHp and boundary counterexamples (issue 1460)', () => {
     const badCurrent = calc({ currentHp: '-10' });

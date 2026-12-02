@@ -1,20 +1,40 @@
 import { unitCountLabel } from '../utils/unitCountLabel';
 import type { IconName } from '../ui/Icon';
 
+export interface SectionSubgroupDef {
+  readonly key: string;
+  readonly title: string;
+  readonly keys: readonly string[];
+}
+
 export const SECTION_GROUPS = [
-  { key: 'match', title: '开局与对局', desc: '规划开局与应对局面。', order: ['builds', 'team-bonuses'] },
-  { key: 'combat', title: '战斗与属性', desc: '对比战力、拆建筑和回血。', order: ['duel', 'siege', 'simulator', 'garrison-healing'] },
+  {
+    key: 'combat',
+    title: '战斗模拟',
+    desc: '单位对战、满科属性、拆建筑与驻军回血。',
+    order: ['duel', 'simulator', 'siege', 'garrison-healing'],
+  },
   {
     key: 'economy',
-    title: '生产与经济',
-    desc: '核算生产费用和经济收益。',
-    order: ['production', 'eco-payoff', 'market', 'relic-income', 'trade-income', 'construction'],
+    title: '经济与建造',
+    desc: '核算产能配比、科技回本、开局时点、施工与三类金流。',
+    order: ['production', 'eco-payoff', 'builds', 'construction', 'trade-income', 'relic-income', 'market'],
+    subgroups: [
+      { key: 'capacity', title: '产能与开局', keys: ['production', 'eco-payoff', 'builds'] },
+      { key: 'build-gold', title: '建造与金流', keys: ['construction', 'trade-income', 'relic-income', 'market'] },
+    ] as readonly SectionSubgroupDef[],
+  },
+  {
+    key: 'compare',
+    title: '文明对比与团队',
+    desc: '横向对照文明差异，汇总队伍团队加成与团队科技。',
+    order: ['compare', 'team-bonuses'],
   },
   {
     key: 'reference',
-    title: '资料',
-    desc: '查文明对比、加成和地图。',
-    order: ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'maps'],
+    title: '资料目录',
+    desc: '查文明、单位、建筑、科技、文明加成与标准随机地图。',
+    order: ['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
   },
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
@@ -53,11 +73,8 @@ export const LAZY_COMPONENTS = [
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
 export type ComponentId = 'Home' | LazyComponentId;
 
-/**
- * issue 272 已知缺口，先允许、不在本登记表里改导航。
- * market / eco-payoff 已在经济计算分组；about-data 仍没有首页或导航位置。
- */
-export const PLACEMENT_ALLOWLIST = ['market', 'eco-payoff', 'about-data'] as const;
+/** about-data 通过顶栏版本徽章与页脚进入，不进首页或工具目录（issue 272 / issue 1760）。 */
+export const PLACEMENT_ALLOWLIST = ['about-data'] as const;
 
 export type PageLane = 'wiki' | 'tool' | 'secondary' | 'future';
 
@@ -146,7 +163,7 @@ export const PAGES: readonly PageDef[] = [
     label: '文明',
     en: 'Civilizations',
     icon: 'shield',
-    desc: '56 个文明的定位、加成、特色单位与科技',
+    desc: `${__CATALOG_COUNTS__.civs} 个文明的定位、加成、特色单位与科技`,
     match: /^\/(civs|civ\/.*)$/,
     component: 'CivList',
     metaTitle: '文明百科',
@@ -176,7 +193,7 @@ export const PAGES: readonly PageDef[] = [
     label: '建筑',
     en: 'Buildings',
     icon: 'castle',
-    desc: '38 种建筑的属性、可生产单位与科技',
+    desc: `${__CATALOG_COUNTS__.buildings} 种建筑的属性、可生产单位与科技`,
     match: /^\/buildings?(\/.*)?$/,
     component: 'BuildingList',
     metaTitle: '建筑百科',
@@ -191,7 +208,7 @@ export const PAGES: readonly PageDef[] = [
     label: '科技',
     en: 'Technologies',
     icon: 'flask-conical',
-    desc: '199 项科技的效果、费用与前置',
+    desc: `${__CATALOG_COUNTS__.techs} 项科技的效果、费用与前置`,
     match: /^\/techs?(\/.*)?$/,
     component: 'TechList',
     metaTitle: '科技百科',
@@ -214,7 +231,7 @@ export const PAGES: readonly PageDef[] = [
     label: '地图',
     en: 'Maps',
     icon: 'map',
-    desc: '83 张标准随机地图的预览、地形与特点',
+    desc: `${__CATALOG_COUNTS__.maps} 张标准随机地图的预览、地形与特点`,
     match: /^\/maps$/,
     component: 'Maps',
     metaTitle: '标准随机地图',
@@ -257,7 +274,7 @@ export const PAGES: readonly PageDef[] = [
     path: '/builds',
     kind: 'page',
     lane: 'tool',
-    group: 'match',
+    group: 'economy',
     label: '开局流程',
     en: 'Build Orders',
     icon: 'list-ordered',
@@ -282,11 +299,11 @@ export const PAGES: readonly PageDef[] = [
     path: '/compare',
     kind: 'page',
     lane: 'tool',
-    group: 'reference',
+    group: 'compare',
     label: '文明对比',
     en: 'Compare',
     icon: 'scale',
-    desc: '对照文明差异、参考开局与陆战、海战能力。',
+    desc: '对照文明差异、参考开局与陆战、海战客观能力',
     match: /^\/compare$/,
     component: 'Compare',
     metaTitle: '文明对比',
@@ -430,7 +447,7 @@ export const PAGES: readonly PageDef[] = [
     label: '圣物收益',
     en: 'Relic Income',
     icon: 'sparkles',
-    desc: '按已生效数量、游戏时长与明确来源分开估算金币和食物',
+    desc: '固定收入：按已生效圣物数与时长，分开估算金币和食物',
     match: /^\/relic-income$/,
     searchAliases: ['圣物收入', '遗物收益', 'relic income'],
     component: 'RelicIncome',
@@ -470,9 +487,10 @@ export const PAGES: readonly PageDef[] = [
     label: '商路供给',
     en: 'Trade Income',
     icon: 'truck',
-    desc: '按实测交金周期估算贸易收入、目标车船数与投资',
+    desc: '持续补金：按实测交金周期估算贸易收入、目标车船数与投资',
     match: /^\/trade-income$/,
     aliases: ['tradeincome'],
+    searchAliases: ['商车', '贸易', '商船', '商路收益', 'trade'],
     component: 'TradeIncome',
     metaTitle: '商路供给',
     metaDescription: '按实际交金量与完整周期估算车船收入、目标数量和逐资源投资。',
@@ -488,6 +506,7 @@ export const PAGES: readonly PageDef[] = [
     icon: 'castle',
     desc: '比较施工人数、完工时间、村民工时与停采估算',
     match: /^\/construction$/,
+    searchAliases: ['建造', '拍城堡', '建造时间', '施工时间', '盖建筑', 'construction'],
     component: 'Construction',
     metaTitle: '多人施工',
     metaDescription: '比较建筑施工人数、理论完工时间、村民工时和显式采集条件下的停采估算。',
@@ -505,7 +524,7 @@ export const PAGES: readonly PageDef[] = [
     path: '/team-bonuses',
     kind: 'page',
     lane: 'secondary',
-    group: 'match',
+    group: 'compare',
     label: '团队加成',
     en: 'Team Bonuses',
     icon: 'crown',
@@ -527,6 +546,7 @@ export const PAGES: readonly PageDef[] = [
     icon: 'heart-pulse',
     desc: '核对治疗资格、草药效果与单目标理论恢复时间',
     match: /^\/garrison-healing$/,
+    searchAliases: ['回血', '治疗', '草药', '驻扎回血', '驻军治疗', 'garrison healing'],
     component: 'GarrisonHealing',
     metaTitle: '驻军回血',
     metaDescription: '核对驻留与治疗资格，按草药和单位生命科技估算单目标理论恢复时间。',
@@ -540,8 +560,9 @@ export const PAGES: readonly PageDef[] = [
     label: '经济科技收益',
     en: 'Economic Technology Payoff',
     icon: 'trending-up',
-    desc: '固定村民与距离，对比单项采集科技的研究投入和收益',
+    desc: '固定村民与距离，对比单项采集科技的研究投入与回本收益',
     match: /^\/eco-payoff$/,
+    searchAliases: ['经济回本', '科技回本', '采集回本', '伐木回本', '回本', 'jjhb', 'eco payoff'],
     component: 'EcoPayoff',
     metaTitle: '经济科技收益',
     metaDescription: '固定村民人数与采集条件，比较伐木、采矿科技的研究投入、增量收入和等采集时间收支平衡。',
@@ -555,8 +576,9 @@ export const PAGES: readonly PageDef[] = [
     label: '市场买卖',
     en: 'Market',
     icon: 'store',
-    desc: '逐笔估算市场买卖、库存预算与两份方案的收支',
+    desc: '即时换资源：逐笔估算市场买卖报价、库存预算与方案收支',
     match: /^\/market$/,
+    searchAliases: ['市场', '买卖', '换资源', '市场价格', '市场预算', 'market'],
     component: 'Market',
     metaTitle: '市场买卖预算',
     metaDescription: '按文明、库存、行情和交易顺序估算逐笔买卖报价，比较两份方案的资源收支。',

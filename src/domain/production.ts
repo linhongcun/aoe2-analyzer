@@ -11,7 +11,8 @@ import { isEconomicBonusText, mergeProductionEcoWarnings, resolveGatherBonusIdx 
 import { mapucheSettlementWarningLabel, resolveCivTrainingAppliedLabel } from './productionLabels';
 export { mergeProductionEcoWarnings, resolveGatherBonusIdx };
 import type { Cost, Tech, Trees, Unit } from './types';
-import { buildingAge, earlyEcoGatherTechAge, litTreeIds, militaryTechAge, trainingUnitAge } from './availabilityAge';
+import { buildingAge, litTreeIds, trainingUnitAge } from './availabilityAge';
+import { productionTechAge } from './productionTechAge';
 import { CUMAN_MERCENARY_KIPCHAK_ID, isAgeTech, NON_PRICING_RESOURCE_SET, TC_BY_AGE, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
 import { trainingCycle, type TrainingCycleOp } from './trainingCycle';
 import { formatProductionNumber, ratePerMinute } from './formatTime';
@@ -60,11 +61,7 @@ export function isCivEcoTech(id: number): boolean {
   return !!eco.civEcoTechs && Object.hasOwn(eco.civEcoTechs, String(id));
 }
 
-/** 勃艮第采集科技的提前时代只属于生产口径，军事科技提前（含波希米亚化学）共享 EARLY_MILITARY_TECH_AGES，均须在 techAvailability.ts 点名。 */
-export function productionTechAge(t: Tech, civ: string) {
-  if (eco.ecoTechs[t.id] && isGatherTech(t)) return earlyEcoGatherTechAge(t, civ, true);
-  return militaryTechAge(civ, t.id, t.age);
-}
+export { productionTechAge };
 function isGatherTech(t: Tech, civ?: string) {
   if (hasGatherAttrEffect(eco.ecoTechs[t.id]?.effects)) return true;
   const civTech = civ ? eco.civEcoTechs?.[t.id] : undefined;

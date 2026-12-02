@@ -50,7 +50,7 @@ test('#1753 导航、首页、搜索与 404 建议均零残留已下线 3 页', 
     await expect(page.locator('#home')).toBeVisible();
     await expect(page.locator('#home a[href="#/match-review"], #home a[href="#/team-plan"], #home a[href="#/start"]')).toHaveCount(0);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
-    await expect(page.locator('#home')).toContainText('规划开局与应对局面。');
+    await expect(page.locator('#home .home-group-title')).toHaveText(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
     await assertNoOverflowOrNumWrap(page);
 
     const toolsBtn = page.getByRole('button', { name: '工具', exact: true });

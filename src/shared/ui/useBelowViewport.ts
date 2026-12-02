@@ -11,7 +11,7 @@ export function isBelowViewport(target: HTMLElement | null, bottomBar: HTMLEleme
 
 function createBelowViewportStore(targetEl: HTMLElement | null, enabled: boolean, bottomBar: HTMLElement | null) {
   const active = Boolean(enabled && targetEl && typeof window !== 'undefined');
-  let below = false;
+  let below = active ? isBelowViewport(targetEl, bottomBar) : false;
   let raf = 0;
   const listeners = new Set<() => void>();
   const measure = () => {
@@ -44,6 +44,7 @@ function createBelowViewportStore(targetEl: HTMLElement | null, enabled: boolean
       const barResize = bottomBar && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(observeBounds) : null;
       if (bottomBar) barResize?.observe(bottomBar, { box: 'border-box' });
       observeBounds();
+      measure();
       window.addEventListener('scroll', schedule, { passive: true });
       window.addEventListener('resize', observeBounds, { passive: true });
       return () => {

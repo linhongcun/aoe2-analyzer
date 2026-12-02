@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -50,15 +51,33 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
   it('版本总览和版本档案不再进入全局搜索索引', () => {
     expect(items.some((item) => item.href === '/patches' || item.href.startsWith('/patches/'))).toBe(false);
     for (const query of ['更新历史', '版本补丁', '补丁', '版本档案', '版本更新', 'gengxin', 'buding', 'banben', '188329']) {
-      expect(search(items, query).some((item) => item.href.startsWith('/patches')), query).toBe(false);
+      expect(
+        search(items, query).some((item) => item.href.startsWith('/patches')),
+        query,
+      ).toBe(false);
     }
   });
 
   it('已下线对局助手与三子页不再进入全局搜索，混编仍命中混编对战', () => {
     const retired = new Set(['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense']);
     expect(items.some((item) => retired.has(item.href))).toBe(false);
-    for (const query of ['对局助手', '侦察辨析', '混兵情境', '城堡前置应对', 'zhencha', 'zcbx', 'zhenchabianxi', 'hunbing', 'hbqj', 'hunbingqingjing', 'cbqzyd']) {
-      expect(search(items, query).some((item) => retired.has(item.href)), query).toBe(false);
+    for (const query of [
+      '对局助手',
+      '侦察辨析',
+      '混兵情境',
+      '城堡前置应对',
+      'zhencha',
+      'zcbx',
+      'zhenchabianxi',
+      'hunbing',
+      'hbqj',
+      'hunbingqingjing',
+      'cbqzyd',
+    ]) {
+      expect(
+        search(items, query).some((item) => retired.has(item.href)),
+        query,
+      ).toBe(false);
     }
     expect(search(items, '混编').some((item) => item.href === '/duel?m=mix')).toBe(true);
   });
@@ -94,5 +113,26 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
       if (limit) expect(r[0]).toBe(exact);
     }
     expect(search([bonus, page], 'ke', 30)).toEqual([page, bonus]);
+  });
+
+  it('#1760 玩家检索词全部命中对应工具，团队加成严格唯一，search-py.json 零子组标题污染', () => {
+    for (const [query, expectedHref] of [
+      ['经济回本', '/eco-payoff'],
+      ['jjhb', '/eco-payoff'],
+      ['拍城堡', '/construction'],
+      ['商车', '/trade-income'],
+      ['换资源', '/market'],
+      ['草药', '/garrison-healing'],
+      ['团队加成', '/team-bonuses'],
+    ] as const) {
+      expect(
+        search(items, query).some((item) => item.href === expectedHref),
+        `${query} -> ${expectedHref}`,
+      ).toBe(true);
+    }
+    expect(items.filter((item) => item.kind === 'page' && item.href === '/team-bonuses')).toHaveLength(1);
+    const pyJson = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
+    expect(pyJson['产能与开局']).toBeUndefined();
+    expect(pyJson['建造与金流']).toBeUndefined();
   });
 });

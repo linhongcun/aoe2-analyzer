@@ -6,6 +6,7 @@ import { buildingMark } from './civBuildings';
 import { DEFAULT_CONSTRUCTION, encodeConstruction } from './construction';
 import type { AppliedLine } from './costDiscount';
 import { collapse, type Families, type FamilyEntry } from './family';
+import { hasGarrisonHealing } from './garrisonHealingData';
 import { norm, pyMatch } from './search';
 import { diffEntityCost, type CostDelta } from './simEffectiveCost';
 import type { Cost, Unit } from './types';
@@ -62,6 +63,15 @@ export function buildingIdentityMark(id: number): '独特建筑' | '区域建筑
 export function buildingConstructionEntry(buildingId: number, age: number, civ: string | null): string | null {
   if (!civ) return null;
   return '/construction?' + encodeConstruction({ ...DEFAULT_CONSTRUCTION, buildingId, civ, age, techs: [] });
+}
+
+/**
+ * 已选文明且建筑具备正驻军治疗速率时，给出直达驻军回血的交接入口。
+ * 不加载 trees.json，未选文明时不补默认文明（issue 1760）。
+ */
+export function buildingHealingEntry(buildingId: number, civ: string | null): string | null {
+  if (!civ || !hasGarrisonHealing(buildingId)) return null;
+  return `/garrison-healing?${new URLSearchParams({ from: 'building', b: String(buildingId), civ })}`;
 }
 
 /** 先合并同名单里的精锐，再按英文名去掉重复。 */

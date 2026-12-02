@@ -342,7 +342,7 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
       assert.equal(info.config.workers, 1, 'Golden recording requires one worker');
       assert.equal(info.config.shard, null, 'Golden recording cannot use Playwright shards');
       assert.ok(!process.env.CI_BROWSER_SHARD && !process.argv.some((arg) => /^--test-list(?:=|$)/.test(arg)), 'Golden recording cannot use case partitions');
-      assert.equal(info.config.repeatEach, 1, 'Golden recording cannot repeat cases');
+      assert.equal(info.project.repeatEach, 1, 'Golden recording cannot repeat cases');
     });
     test.afterAll(() => {
       assertCompleteRecord(recordedTables, recordedVisits, [...tableKeyOwners.keys()]);

@@ -28,7 +28,7 @@ for (const width of [360, 1280]) {
       await expect(input).toBeFocused();
       expect(requests.length).toBeGreaterThan(0);
       await page.keyboard.type('paladin');
-      await expect(page.locator('.cmdk-list li').first()).toContainText('Paladin');
+      await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('Paladin');
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/#\/unit\/569/);
       await expect(dialog).toHaveCount(0);
@@ -49,7 +49,7 @@ for (const width of [360, 1280]) {
       const input = page.getByRole('dialog', { name: '全局搜索', exact: true }).getByRole('combobox');
       await expect(input).toBeFocused();
       await expect(input).toHaveValue('paladin');
-      await expect(page.locator('.cmdk-list li').first()).toContainText('Paladin');
+      await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('Paladin');
       await page.keyboard.type(' ');
       await expect(input).toHaveValue('paladin ');
     });

@@ -140,8 +140,10 @@
   font-size: 13px;
 }
 .ud .eseg a.on {
-  background: var(--color-accent-soft);
+  /* 激活分段采用不透明 surface 底（浅色 5.13:1 / 暗色 8.22:1），避免半透明 accent-soft 叠 surface-2 跌破 AA（issue 1760）。 */
+  background: var(--color-surface);
   color: var(--color-accent);
+  box-shadow: var(--shadow-1);
   font-weight: 700;
 }
 .ud .cp-trigger {

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const GROUPS = ['开局与对局', '战斗与属性', '生产与经济', '资料'];
+const GROUPS = ['战斗模拟', '经济与建造', '文明对比与团队', '资料目录'];
 const TOPBAR_WIKI_HREFS = ['#/civs', '#/units', '#/buildings', '#/techs', '#/maps'];
 const EXTENDED_REF_HREFS = ['#/bonuses'];
 

@@ -69,7 +69,7 @@ header.topbar.editorial-topbar .tools-panel {
   left: 24px;
   right: 24px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
   min-width: 184px;
@@ -89,6 +89,22 @@ header.topbar.editorial-topbar .tools-panel[hidden] {
 header.topbar.editorial-topbar .tools-group {
   min-width: 0;
 }
+header.topbar.editorial-topbar .tools-subgroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+header.topbar.editorial-topbar .tools-subgroup {
+  min-width: 0;
+}
+header.topbar.editorial-topbar .tools-col-stack {
+  min-width: 0;
+}
+header.topbar.editorial-topbar .tools-group--stacked {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
 header.topbar.editorial-topbar .tools-group .tools-group-title {
   margin: 0 0 6px;
   padding-inline: 12px;
@@ -102,6 +118,14 @@ header.topbar.editorial-topbar .tools-group p {
   color: var(--color-muted);
   font-size: var(--fs-xs);
   line-height: 1.6;
+}
+header.topbar.editorial-topbar .tools-group .tools-sublabel {
+  margin: 2px 0 4px;
+  padding-inline: 12px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
 }
 header.topbar.editorial-topbar .tools-panel .nitem {
   border-radius: var(--radius-sm);
@@ -357,6 +381,23 @@ footer.editorial-footer .footer-sources a {
 @media (max-width: 1100px) and (min-width: 901px) {
   header.topbar.editorial-topbar .tools-panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  header.topbar.editorial-topbar .tools-subgroups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  header.topbar.editorial-topbar .tools-col-stack {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+  }
+  header.topbar.editorial-topbar .tools-group--stacked {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
   header.topbar.editorial-topbar {
     gap: 8px;
@@ -614,12 +655,31 @@ footer.editorial-footer .footer-sources a {
     transform: rotate(180deg);
   }
   header.topbar.editorial-topbar .tools-group[open] {
+    display: block;
+  }
+  header.topbar.editorial-topbar .tools-group-items {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px var(--space-2);
+    padding-top: 2px;
   }
-  header.topbar.editorial-topbar .tools-group[open] > summary.tools-group-title {
+  /* 兼顾 15px 经典滚动条（列宽 138px）零溢出与左侧 iconX/textX 1px 对齐（issue 1634 / issue 1760） */
+  header.topbar.editorial-topbar .tools-group-items .nitem {
+    min-width: 0;
+    padding: 8px 6px 8px 12px;
+    font-size: var(--fs-sm);
+  }
+  header.topbar.editorial-topbar .drawer-sublabel {
     grid-column: 1 / -1;
+    margin: 6px 0 2px;
+    padding-inline: 12px;
+    color: var(--color-muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  header.topbar.editorial-topbar .drawer-sublabel:first-child {
+    margin-top: 2px;
   }
   /* issue 774：外观段移到抽屉首屏（导航上方），≤900 隐藏页头主题按钮时不用滚到底部。 */
   header.topbar.editorial-topbar .drawer-appearance {

@@ -2,9 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-const patchBuild = (
-  JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as { patch: { build: number } }
-).patch.build;
+const patchBuild = (JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as { patch: { build: number } }).patch
+  .build;
 
 async function open(page: Page, hash: string) {
   await page.goto('./#' + hash);
@@ -103,7 +102,10 @@ test('施工入口、攻击组和官方区域标记', async ({ page }) => {
   await page.locator('#building-civ').click();
   await page.locator('.cp-panel .cp-q').fill('Franks');
   await page.locator('.cp-panel [data-civ="Franks"]').click();
-  await expect(page.locator('[data-t="construction-entry-block"] [data-t="construction-note"]')).toHaveText('预填目录时代，非解锁条件。');
+  await expect(page.locator('[data-t="construction-entry-block"] [data-t="construction-note"]')).toHaveText(
+    '施工预填目录时代，非解锁条件；回血以当前文明直达有效计算态。',
+  );
+  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', '#/garrison-healing?from=building&b=82&civ=Franks');
   const href = await page.locator('[data-t="construction-entry"]').getAttribute('href');
   expect(href).toContain('cv=1');
   expect(href).toContain('civ=Franks');
@@ -112,13 +114,30 @@ test('施工入口、攻击组和官方区域标记', async ({ page }) => {
   expect(href).toContain('builders=4');
   expect(href).not.toContain('civ=Armenians');
 
+  // 点击城堡就地「算驻军回血」直达有效未锁定计算态并规范化为 hv=1，单步后退直回建筑详情
+  await page.getByTestId('building-healing-entry').click();
+  await expect(page.getByTestId('garrison-healing-page')).toBeVisible();
+  await expect(page.getByTestId('healing-link-error')).toHaveCount(0);
+  await expect(page.getByTestId('healing-result')).toHaveAttribute('data-status', 'valid');
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#\/garrison-healing\?hv=1&b=82&civ=Franks&/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/building\/82\?civ=Franks$/);
+
   await open(page, '/building/84');
   await expect(page.locator('[data-stat="atk"]')).toHaveCount(0);
   await expect(page.locator('[data-stat="ma"]')).toContainText('1');
   await expect(page.locator('[data-stat="pa"]')).toContainText('8');
   await expect(page.locator('[data-t="market-fees"]')).toBeVisible();
   await expect(page.getByTestId('building-siege-entry')).toHaveCount(0);
+  await expect(page.getByTestId('building-healing-entry')).toHaveCount(0);
   await expect(page.locator('[data-t="building-mark"]')).toHaveCount(0);
+
+  // 零治疗速率驻军宿主（市场 84、船坞 45、攻城武器厂 49）选中文明后亦不显示「算驻军回血」
+  for (const zeroId of [84, 45, 49]) {
+    await open(page, `/building/${zeroId}?civ=Britons`);
+    await expect(page.getByTestId('building-healing-entry')).toHaveCount(0);
+    await expect(page.locator('[data-t="construction-note"]')).toHaveText('施工预填目录时代，非解锁条件。');
+  }
 
   await open(page, '/building/12');
   await expect(page.locator('[data-stat="atk"]')).toHaveCount(0);
@@ -427,9 +446,9 @@ for (const building of armourFixtures) {
 
       const table = page.getByRole('table', { name: '基础护甲类别' });
       await expect(table.locator('thead th')).toHaveText(['编号', '类别', '基础护甲']);
-      const rows = await table.locator('tbody tr').evaluateAll((tableRows) =>
-        tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')),
-      );
+      const rows = await table
+        .locator('tbody tr')
+        .evaluateAll((tableRows) => tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')));
       expect(rows).toEqual(building.rows);
       await expect(details).toContainText('数值为 0 表示有该类别；未列出的类别，原表没有记录。');
       await expect(details).toContainText(`DE ${patchBuild} · 未计文明与科技，不代表实际承伤。`);
@@ -445,13 +464,13 @@ test('#1718 同建筑 query 保留展开态，换建筑后回到收合', async (
   await open(page, '/building/82');
   const details = page.locator('#building-core .bd-armour-details');
   await details.locator('summary').click();
-  const rows = await details.locator('tbody tr').evaluateAll((tableRows) =>
-    tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')),
-  );
+  const rows = await details
+    .locator('tbody tr')
+    .evaluateAll((tableRows) => tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')));
   const expectRowsUnchanged = async () => {
-    const currentRows = await details.locator('tbody tr').evaluateAll((tableRows) =>
-      tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')),
-    );
+    const currentRows = await details
+      .locator('tbody tr')
+      .evaluateAll((tableRows) => tableRows.map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent?.trim() ?? '')));
     expect(currentRows).toEqual(rows);
   };
   await page.getByRole('button', { name: '打开科技模拟器', exact: true }).click();

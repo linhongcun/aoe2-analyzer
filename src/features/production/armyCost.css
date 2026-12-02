@@ -5,6 +5,9 @@
   font-size: 20px;
   margin: 0 0 var(--space-3);
 }
+.army-editor h2 {
+  scroll-margin-top: calc(var(--nav-h) + 12px);
+}
 .army-cost-page h3 {
   font-size: 16px;
   margin: var(--space-3) 0 var(--space-2);

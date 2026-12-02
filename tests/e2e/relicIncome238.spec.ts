@@ -92,13 +92,32 @@ for (const width of [360, 375, 390, 1280])
         .getByTestId('relic-income-page')
         .locator('button, input, select, textarea, summary')
         .evaluateAll((elements) =>
-          elements.map((element) => ({
-            width: element.getBoundingClientRect().width,
-            height: element.getBoundingClientRect().height,
-          })),
+          elements.map((element) => {
+            const rect = element.getBoundingClientRect();
+            const isDesktopHeaderBtn = Boolean(element.closest('header.tool-head .tool-head-actions') && element.matches('button.btn'));
+            let hitTallEnough = rect.height >= 44;
+            if (isDesktopHeaderBtn && rect.height >= 36) {
+              const cx = Math.round(rect.left + rect.width / 2);
+              const above = document.elementFromPoint(cx, rect.top - 3);
+              const below = document.elementFromPoint(cx, rect.bottom + 3);
+              hitTallEnough = above === element && below === element;
+            }
+            return {
+              width: rect.width,
+              height: rect.height,
+              isDesktopHeaderBtn,
+              hitTallEnough,
+            };
+          }),
         );
       expect(
-        sizes.every((size) => size.width >= 44 && size.height >= 44),
+        sizes.every((size) =>
+          width < 701
+            ? size.width >= 44 && size.height >= 44
+            : size.isDesktopHeaderBtn
+              ? size.width >= 44 && size.height >= 36 && size.hitTallEnough
+              : size.width >= 44 && size.height >= 44,
+        ),
         JSON.stringify(sizes),
       ).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -39,7 +39,10 @@ test.afterEach(async ({ page }) => {
 async function singleTitle(page: Page, route: string, expected: string, style: Record<string, string>, top: number) {
   await page.goto('./#' + route);
   if (route === '/maps' && (page.viewportSize()?.width ?? 1280) < 900) {
-    await page.getByRole('button', { name: '返回目录', exact: true }).click();
+    await expect(page.locator('h1'), `${route} 窄屏详情态应有唯一 h1`).toHaveCount(1);
+    const backToList = page.getByRole('button', { name: '返回目录', exact: true });
+    await expect(backToList).toBeVisible();
+    await backToList.click();
   }
   const h1 = page.locator('h1');
   await expect(h1, `${route} 应有且仅有一个 h1`).toHaveCount(1);
@@ -100,7 +103,7 @@ test('#770 @1280 开局时间线视图有且仅有一个 h1', async ({ page }) =
       visible: rect.width > 0 && rect.height > 0,
     };
   });
-  expect(box).toEqual({ fontSize: '40px', lineHeight: '46px', marginTop: '8px', top: 255, visible: true });
+  expect(box).toEqual({ fontSize: '40px', lineHeight: '46px', marginTop: '8px', top: 341, visible: true });
 });
 
 for (const width of [360, 375, 390, 1280])

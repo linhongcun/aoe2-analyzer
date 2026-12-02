@@ -44,9 +44,16 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
   const [doneSearch, setDoneSearch] = useState('');
   const [targetSearch, setTargetSearch] = useState('');
   const editRef = useRef<HTMLButtonElement>(null);
+  const restoreEditFocusRef = useRef(false);
   const editorTitle = useRef<HTMLHeadingElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const manualLinkRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!editing && restoreEditFocusRef.current) {
+      restoreEditFocusRef.current = false;
+      editRef.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
   const share = useShareLink({ stateKey: location.search });
   const result = useMemo(() => (context && config && !decoded.dataChanged ? evaluateArmyCost(context, config) : null), [context, config, decoded.dataChanged]);
   const supplyHref = config && result && !result.blocked.length ? armySupplyHref(config) : null;
@@ -289,8 +296,8 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                   className="btn"
                   type="button"
                   onClick={() => {
+                    restoreEditFocusRef.current = true;
                     setEditing(false);
-                    requestAnimationFrame(() => editRef.current?.focus());
                   }}
                 >
                   完成编辑

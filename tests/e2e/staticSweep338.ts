@@ -51,7 +51,9 @@ export async function coldStaticPage(page: Page, route: string, ready: (page: Pa
   await page.goto('about:blank');
   await page.goto(`./#${route}`, { waitUntil: 'networkidle' });
   await expect(page.locator('main')).not.toBeEmpty();
-  await expect(page.locator('main h1,main h2').first()).toBeVisible();
+  // #1757 窄屏 /maps 详情视图有意隐藏 .map-head h1 并呈现详情 h3.map-detail-title。
+  const heading = route === '/maps' ? page.locator('main h1, main h3.map-detail-title') : page.locator('main h1, main h2');
+  await expect(heading.locator('visible=true').first()).toBeVisible();
   if (route.startsWith('/builds?bo=') && !new URLSearchParams(route.split('?')[1]).has('view')) await expect(page.locator('main h1.tl-title')).toHaveText(/\S/);
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));

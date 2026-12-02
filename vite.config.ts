@@ -29,10 +29,12 @@ const notes = readdirSync('data/patch-notes')
 const units = JSON.parse(readFileSync('data/game/units.json', 'utf8')) as Unit[];
 const UNIT_COUNT = unitCount(units, buildFamilies(units, Object.fromEntries(units.map((u) => [u.id, u]))));
 const CATALOG_COUNTS = {
+  civs: (JSON.parse(readFileSync('data/game/civs.json', 'utf8')) as unknown[]).length,
   units: UNIT_COUNT,
   techs: (JSON.parse(readFileSync('data/game/techs.json', 'utf8')) as unknown[]).length,
   buildings: (JSON.parse(readFileSync('data/game/buildings.json', 'utf8')) as unknown[]).length,
   builds: readdirSync('data/game/build-orders').filter((f) => f.endsWith('.json')).length,
+  maps: (JSON.parse(readFileSync('data/game/mapCatalog.json', 'utf8')) as { maps: unknown[] }).maps.length,
 };
 
 // base './'：GitHub Pages 子路径 /aoe2-analyzer/ 与本地预览都可用（配合 HashRouter）

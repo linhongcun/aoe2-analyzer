@@ -191,14 +191,14 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
     }
   }
 
-  // 手机 360×760：团队两页签单行且抽屉自动展开开局与对局；army-cost 子导航自然流 flex
+  // 手机 360×760：团队两页签单行且抽屉自动展开文明对比与团队；army-cost 子导航自然流 flex
   await openAt(page, '/team-bonuses', { width: 360, height: 760 }, 'light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator('nav.team-sections')).toHaveCount(0);
 
   await page.locator('header.topbar button[aria-controls="main-navigation"]').click();
-  const planningDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-match') });
-  await expect(planningDetails).toHaveAttribute('open', '');
+  const compareDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-compare') });
+  await expect(compareDetails).toHaveAttribute('open', '');
 
   await openAt(page, '/production?mode=army-cost', { width: 360, height: 760 }, 'light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -355,7 +355,14 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `w=${width}`).toBe(true);
   }
 
-  // <=1023px 只在结果仍低于视口时显示看结果。
+  const isBelowVisible = (loc: ReturnType<Page['locator']>) =>
+    loc.evaluate((el) => {
+      const bar = document.querySelector<HTMLElement>('header.tool-head .tool-head-actions');
+      const bottom = bar && getComputedStyle(bar).position === 'fixed' ? Math.min(innerHeight, bar.getBoundingClientRect().top) : innerHeight;
+      return el.getBoundingClientRect().top >= bottom;
+    });
+
+  // <=1023px 只在结果仍低于可用视口底边（含吸底栏顶边）时显示看结果。
   for (const [width, height] of [
     [1023, 800],
     [900, 800],
@@ -365,8 +372,7 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    if (await page.locator('#army-result-title').evaluate((el) => el.getBoundingClientRect().top >= innerHeight))
-      await expect(jumpBtn, `w=${width}`).toBeVisible();
+    if (await isBelowVisible(page.locator('#army-result-title'))) await expect(jumpBtn, `w=${width}`).toBeVisible();
     else await expect(jumpBtn, `w=${width}`).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `w=${width}`).toBe(true);
   }
@@ -387,7 +393,7 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
   await page.getByRole('button', { name: '完成编辑', exact: true }).click();
   await expect(title).toBeVisible();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  if (await title.evaluate((el) => el.getBoundingClientRect().top >= innerHeight)) await expect(jumpBtn).toBeVisible();
+  if (await isBelowVisible(title)) await expect(jumpBtn).toBeVisible();
   else await expect(jumpBtn).toHaveCount(0);
 
   // 分享状态仅在 .calc-dock-note 出现一次

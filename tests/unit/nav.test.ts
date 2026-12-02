@@ -14,6 +14,7 @@ import {
   WIKI_NAV_KEYS,
   navPlacement,
   sectionOf,
+  splitGroupSubgroups,
 } from '../../src/shared/nav/sections';
 import { ToolsMenu } from '../../src/app/nav/ToolsMenu';
 import { NavItem } from '../../src/app/nav/NavItem';
@@ -68,12 +69,12 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
   it('四组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
     const html = home();
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
-      expect(groups.map((group) => group.title)).toEqual(['开局与对局', '战斗与属性', '生产与经济', '资料']);
+      expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
-        ['builds', 'team-bonuses'],
-        ['duel', 'siege', 'simulator', 'garrison-healing'],
-        ['production', 'eco-payoff', 'market', 'relic-income', 'trade-income', 'construction'],
-        ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'maps'],
+        ['duel', 'simulator', 'siege', 'garrison-healing'],
+        ['production', 'eco-payoff', 'builds', 'construction', 'trade-income', 'relic-income', 'market'],
+        ['compare', 'team-bonuses'],
+        ['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
       ]);
       for (const group of groups) {
         expect(group.desc.length).toBeGreaterThan(0);
@@ -87,6 +88,18 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       const keys = groups.flatMap((group) => group.sections.map((s) => s.key));
       expect(new Set(keys).size).toBe(keys.length);
     }
+
+    const economy = HOME_GROUPS.find((g) => g.key === 'economy')!;
+    expect(economy.subgroups?.map((sg) => [sg.key, sg.title, sg.sections.map((s) => s.key)])).toEqual([
+      ['capacity', '产能与开局', ['production', 'eco-payoff', 'builds']],
+      ['build-gold', '建造与金流', ['construction', 'trade-income', 'relic-income', 'market']],
+    ]);
+    const drawerEconomy = economy.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
+    expect(splitGroupSubgroups(economy, drawerEconomy)?.map((sg) => [sg.key, sg.sections.map((s) => s.key)])).toEqual([
+      ['capacity', ['eco-payoff', 'builds']],
+      ['build-gold', ['construction', 'trade-income', 'relic-income', 'market']],
+    ]);
+    expect(splitGroupSubgroups(HOME_GROUPS[0]!, HOME_GROUPS[0]!.sections)).toBeNull();
   });
 
   it('全局搜索空态 5 项直达列表从登记表单源派生且全部已上线', () => {
@@ -142,7 +155,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(economy.sections.map((s) => s.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
   });
 
-  it('团队加成独立归入开局与对局分组并自动展开抽屉，退役团队页不进入主导航与首页', () => {
+  it('团队加成独立归入文明对比与团队分组并自动展开抽屉，退役团队页不进入主导航与首页', () => {
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
     const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
@@ -152,7 +165,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(sectionOf('/team-plan')).toBeUndefined();
     const html = renderDrawer('/team-bonuses');
     expect(openDetailsCount(html), '/team-bonuses').toBe(1);
-    expect(html, '/team-bonuses').toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-match"/);
+    expect(html, '/team-bonuses').toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-compare"/);
     expect(ALL.some((s) => s.key === 'team-bonuses')).toBe(true);
     expect(ALL.some((s) => s.key === 'team-fit' || s.key === 'team-plan')).toBe(false);
     expect(HOME_GROUPS.flatMap((group) => group.sections).some((s) => s.key === 'team-fit' || s.key === 'team-plan')).toBe(false);
@@ -184,7 +197,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ['/matchup/ops1754-unknown', 'none', null],
       ['/bonuses', 'detail', 'reference'],
       ['/market', 'detail', 'economy'],
-      ['/team-bonuses', 'detail', 'match'],
+      ['/team-bonuses', 'detail', 'compare'],
     ] as const) {
       const placement = navPlacement(path);
       expect(placement.type, path).toBe(type);

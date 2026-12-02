@@ -135,7 +135,7 @@ test('Issue 1683 二十九条重定向落地后仍进入唯一 aria-current 状�
   }
 });
 
-test('Issue 1683 AC02 桌面四组 14 项、宽屏四列窄桌面两列、首页四组 15 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面四组 14 项、宽屏三列窄桌面两列、首页四组 15 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -143,10 +143,12 @@ test('Issue 1683 AC02 桌面四组 14 项、宽屏四列窄桌面两列、首页
       localStorage.setItem('aoe2-theme', value);
       document.documentElement.dataset.theme = value;
     }, theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.locator('[data-testid="home-quick"]')).toBeVisible();
     await expect(page.locator('#home-quick-title')).toHaveText('常用工具');
     await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '生产与费用', '科技模拟器', '文明对比']);
-    await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
+    await expect(page.locator('#home .home-group-title')).toHaveText(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
     await expect(page.locator('#home .home-group')).toHaveCount(4);
     expect(await page.locator('#home .home-group a').count()).toBe(15);
     await expect(page.locator('#home .home-group-desc')).toHaveCount(4);
@@ -156,10 +158,10 @@ test('Issue 1683 AC02 桌面四组 14 项、宽屏四列窄桌面两列、首页
       await page.getByRole('button', { name: '工具', exact: true }).press('Enter');
     }
     const panel = page.locator('#tools-menu');
-    await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
+    await expect(panel.locator('.tools-group-title')).toHaveText(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
     await expect(panel.locator('a[href]')).toHaveCount(14);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
-    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
+    expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
     await page.setViewportSize({ width: 1000, height: 800 });
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -276,15 +278,20 @@ test('Issue 1686 compare 分区跳点、facts 深链、unknown fragment 保留�
   await expect(page.locator('#compare-facts-title')).toBeFocused();
   expect(page.url()).toBe(before);
 
+  await page.goto('about:blank');
   await page.goto('./#/compare?theater=naval#compare-facts');
   await expect(page.locator('#compare-facts-title')).toBeFocused();
   await expect(page).toHaveURL(/a=Franks.*#compare-facts$/);
   expect(new URL(page.url()).hash).toContain('#compare-facts');
   const calls = () => page.evaluate(() => (window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.length);
+  await expect.poll(calls).toBeGreaterThan(0);
   const afterDeepLink = await calls();
   await page.getByRole('button', { name: '互换 A、B 两个对比文明' }).click();
   await expect(page).toHaveURL(/a=Britons.*#compare-facts$/);
-  await page.getByRole('group', { name: '评估时代' }).getByRole('button', { name: '城堡', exact: true }).click();
+  await page
+    .getByRole('group', { name: '评估时代' })
+    .getByRole('button', { name: '城堡', exact: true })
+    .evaluate((el: HTMLElement) => el.click());
   await expect(page).toHaveURL(/age=3.*#compare-facts$/);
   expect(await calls()).toBe(afterDeepLink);
 

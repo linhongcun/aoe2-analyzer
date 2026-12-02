@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { civs } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
@@ -10,6 +10,7 @@ import {
   getHealingBuildings,
   getHealingCandidates,
   readHealingConfig,
+  resolveBuildingHealingHandoff,
   toggleHealingTech,
   writeHealingConfig,
   type HealingConfig,
@@ -67,7 +68,18 @@ export default function GarrisonHealing() {
 function HealingBody({ ctx }: { ctx: HealingContext }) {
   const [, setParams] = useSearchParams();
   const source = useLocation().search;
-  const decoded = useMemo(() => readHealingConfig(new URLSearchParams(source), { core: ctx.core, trees: ctx.trees }, source), [source, ctx.core, ctx.trees]);
+  const handoff = useMemo(() => resolveBuildingHealingHandoff(source, { core: ctx.core, trees: ctx.trees }), [source, ctx.core, ctx.trees]);
+  const decoded = useMemo(
+    () =>
+      handoff.kind === 'resolved'
+        ? { config: handoff.config, errors: [] as string[] }
+        : readHealingConfig(new URLSearchParams(source), { core: ctx.core, trees: ctx.trees }, source),
+    [handoff, source, ctx.core, ctx.trees],
+  );
+  useEffect(() => {
+    if (handoff.kind !== 'resolved') return;
+    setParams(handoff.canonicalParams, { replace: true });
+  }, [handoff, setParams]);
   const [draft, setDraft] = useState({ source, config: decoded.config });
   const config = draft.source === source ? draft.config : decoded.config;
   const {

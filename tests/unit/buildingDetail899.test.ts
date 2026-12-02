@@ -9,6 +9,7 @@ import {
   buildingCiv,
   buildingConstructionEntry,
   buildingHasAttack,
+  buildingHealingEntry,
   buildingIdentityMark,
   buildingSurface,
   catalogGroup,
@@ -18,6 +19,8 @@ import {
   rowMembership,
 } from '../../src/domain/buildingDetailView';
 import { decodeConstruction } from '../../src/domain/construction';
+import { GENERAL_GARRISON_DATA } from '../../src/domain/garrisonGeneral';
+import { GARRISON_HEALING_DATA, hasGarrisonHealing } from '../../src/domain/garrisonHealingData';
 import { buildFamilies } from '../../src/domain/family';
 import { buildingArmourTable } from '../../src/features/buildings/buildingArmours';
 import { BuildingArmourDetails } from '../../src/features/buildings/components/BuildingArmourDetails';
@@ -151,6 +154,38 @@ describe('建筑详情视图（#899）', () => {
     expect(detail + simulator).not.toContain('暂未计算');
     expect(simulator).not.toContain('b.civs[0]');
   });
+
+  it('全量 38 座建筑治疗资格按 .dat 规则动态判定（13 正 / 7 零 / 18 非宿主），BuildingDetail 冷载零引入 trees/garrisonGeneral', () => {
+    const eligibleIds: number[] = [];
+    const zeroRateHostIds: number[] = [];
+    for (const b of buildings) {
+      const eraForms = GENERAL_GARRISON_DATA.buildings[String(b.id)]?.eraForms ?? [];
+      const formIds = eraForms.length ? eraForms : [b.id];
+      const anyPositiveEraHeal = formIds.some((formId) => (GARRISON_HEALING_DATA.units[String(formId)]?.healRate ?? 0) > 0);
+      const isHost = GARRISON_HEALING_DATA.hostIds.includes(b.id);
+      expect(hasGarrisonHealing(b.id), `building ${b.id} ${b.zh}`).toBe(isHost && anyPositiveEraHeal);
+      if (hasGarrisonHealing(b.id)) eligibleIds.push(b.id);
+      else if (isHost) zeroRateHostIds.push(b.id);
+    }
+    expect(eligibleIds.sort((a, b) => a - b)).toEqual([12, 79, 82, 87, 101, 104, 109, 234, 235, 236, 1251, 1665, 1806]);
+    expect(zeroRateHostIds.sort((a, b) => a - b)).toEqual([45, 49, 68, 70, 84, 1189, 2556]);
+
+    // 未选文明或零速率/非宿主建筑不生成驻军回血入口
+    expect(buildingHealingEntry(82, null)).toBeNull();
+    expect(buildingHealingEntry(84, 'Britons')).toBeNull();
+    expect(buildingHealingEntry(45, 'Britons')).toBeNull();
+    expect(buildingHealingEntry(49, 'Britons')).toBeNull();
+    expect(buildingHealingEntry(1808, 'Armenians')).toBeNull();
+    expect(buildingHealingEntry(82, 'Britons')).toBe('/garrison-healing?from=building&b=82&civ=Britons');
+
+    const detail = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
+    const detailView = readFileSync('src/domain/buildingDetailView.ts', 'utf8');
+    const healingData = readFileSync('src/domain/garrisonHealingData.ts', 'utf8');
+    for (const src of [detail, detailView, healingData]) {
+      const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+      expect(code).not.toMatch(/useTrees|loadTrees|trees\.json|garrisonGeneral|garrison_general\.json/);
+    }
+  });
 });
 
 describe('建筑提供人口锚点（#1751 自 housing743 迁移）', () => {
@@ -185,7 +220,10 @@ describe('建筑基础护甲类别（#1718）', () => {
       'invalid',
       [{ classId: 3 }],
       [{ classId: 3, amount: 1 }, { classId: 4 }],
-      [{ classId: 3, amount: 1 }, { classId: 3, amount: 2 }],
+      [
+        { classId: 3, amount: 1 },
+        { classId: 3, amount: 2 },
+      ],
       [{ classId: -1, amount: 1 }],
       [{ classId: 1.5, amount: 1 }],
       [{ classId: true, amount: 1 }],

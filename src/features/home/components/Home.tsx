@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { civs, civByEn } from '../../../data';
 import { searchShortcutLabel } from '../../../domain/platform';
 import { preloadGlobalSearch, requestGlobalSearch } from '../../../shared/search/globalSearch';
-import { HOME_GROUPS, QUICK_TOOL_SECTIONS, WIKI, type Section } from '../../../shared/nav/sections';
+import { HOME_GROUPS, QUICK_TOOL_SECTIONS, WIKI, splitGroupSubgroups, type Section } from '../../../shared/nav/sections';
 import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { HOME_AGE_PICS, HOME_BUILDING_PICS, HOME_EMBLEM_CIVS, HOME_REFERENCE_COPY, HOME_UNIT_PICS } from '../homeReference';
@@ -51,8 +51,8 @@ export default function Home() {
       return <Navigate to={nextSearch ? { pathname: '/', search: `?${nextSearch}` } : '/'} replace />;
     }
   }
-  // 顶栏百科里已有首页专用卡的五项不再进下方目录。地图和更新历史没有首页专用卡，仍留在资料目录。
-  const featured = new Set(WIKI.filter((section) => !section.hideNav && section.key !== 'maps' && section.key !== 'patches').map((section) => section.key));
+  // 顶栏百科里已有首页专用卡的四项不再进下方目录；地图和文明加成留在资料目录。
+  const featured = new Set(WIKI.filter((section) => !section.hideNav && section.key !== 'maps').map((section) => section.key));
   const catalog = HOME_GROUPS.map((group) => ({
     ...group,
     sections: group.sections.filter((section) => !featured.has(section.key)),
@@ -69,6 +69,22 @@ export default function Home() {
     { key: 'techs', count: __CATALOG_COUNTS__.techs, art: HOME_AGE_PICS.map((pic) => `techs/${pic}.webp`), size: 32 },
   ] as const;
 
+  const renderToolList = (sections: readonly Section[], cols: '2' | '3') => (
+    <ul className="home-tool-list" data-cols={cols}>
+      {sections.map((section) => (
+        <li key={section.key}>
+          <Link to={section.path}>
+            <span className="home-tool-name">
+              <Icon name={section.icon} className="ic home-tool-icon" />
+              <span>{section.label}</span>
+            </span>
+            <span className="home-tool-about">{withNums(section.desc)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <section id="home" className="pane home-page">
       <section className="home-mast" aria-labelledby="site-title">
@@ -79,7 +95,7 @@ export default function Home() {
         <div className="home-mast-content">
           <p className="home-kicker">资料与计算</p>
           <h1 id="site-title">帝国时代 II 分析器</h1>
-          <p className="home-lede">查阅文明、单位与科技，并使用计算工具。</p>
+          <p className="home-lede">查精准资料，算战斗模拟、经济建造与文明对比。</p>
           <button
             type="button"
             className="home-search"
@@ -91,7 +107,7 @@ export default function Home() {
             onFocus={() => preloadGlobalSearch()}
           >
             <Icon name="search" />
-            <span>搜索文明、单位、科技、开局…</span>
+            <span>搜索文明、单位、科技、经济回本…</span>
             <kbd>{searchShortcutLabel()}</kbd>
           </button>
         </div>
@@ -138,29 +154,36 @@ export default function Home() {
       <section className="home-catalog" data-testid="home-catalog" aria-labelledby="home-catalog-title">
         <h2 id="home-catalog-title">工具与资料</h2>
         <div className="home-catalog-grid">
-          {catalog.map((group) => (
-            <section key={group.key} className="home-group" aria-labelledby={`home-${group.key}`}>
-              <div className="home-group-head">
-                <h3 className="home-group-title" id={`home-${group.key}`}>
-                  {group.title}
-                </h3>
-                <p className="home-group-count">
-                  <span className="num nw">{group.sections.length}</span> 项
-                </p>
-                <p className="home-group-desc">{group.desc}</p>
-              </div>
-              <ul>
-                {group.sections.map((section) => (
-                  <li key={section.key}>
-                    <Link to={section.path}>
-                      <span className="home-tool-name">{section.label}</span>
-                      <span className="home-tool-about">{withNums(section.desc)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {catalog.map((group) => {
+            const subs = splitGroupSubgroups(group, group.sections);
+            return (
+              <section key={group.key} className="home-group" data-group={group.key} aria-labelledby={`home-${group.key}`}>
+                <div className="home-group-head">
+                  <h3 className="home-group-title" id={`home-${group.key}`}>
+                    {group.title}
+                  </h3>
+                  <p className="home-group-count">
+                    <span className="num nw">{group.sections.length}</span> 项
+                  </p>
+                  <p className="home-group-desc">{group.desc}</p>
+                </div>
+                {subs ? (
+                  <div className="home-subgroups">
+                    {subs.map((sg) => (
+                      <div key={sg.key} className="home-subgroup" data-count={sg.sections.length}>
+                        <h4 className="home-subgroup-title">
+                          {sg.title} <span className="num nw">{sg.sections.length} 项</span>
+                        </h4>
+                        {renderToolList(sg.sections, sg.sections.length === 3 ? '3' : '2')}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  renderToolList(group.sections, '2')
+                )}
+              </section>
+            );
+          })}
         </div>
       </section>
     </section>

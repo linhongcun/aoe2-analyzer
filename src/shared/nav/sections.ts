@@ -52,16 +52,59 @@ export const TOOLS: Section[] = PAGES.filter((page) => page.lane === 'tool').map
 export const SECONDARY_TOOLS: Section[] = PAGES.filter((page) => page.lane === 'secondary').map(toSection);
 export const FUTURE: Section[] = PAGES.filter((page) => page.lane === 'future').map(toSection);
 
+export interface SectionSubgroup {
+  readonly key: string;
+  readonly title: string;
+  readonly sections: readonly Section[];
+}
+
+export interface NavGroup {
+  readonly key: SectionGroup;
+  readonly title: string;
+  readonly desc: string;
+  readonly order: readonly string[];
+  readonly sections: readonly Section[];
+  readonly subgroups?: readonly SectionSubgroup[];
+}
+
 export const ALL = [...WIKI, ...TOOLS, ...SECONDARY_TOOLS, ...FUTURE];
 /** 两处入口都从模块的 group 派生，新增已上线模块自动进入对应分组。 */
-export const HOME_GROUPS = SECTION_GROUPS.map((group) => {
+export const HOME_GROUPS: readonly NavGroup[] = SECTION_GROUPS.map((group) => {
   const rank = new Map<string, number>(group.order.map((key, index) => [key, index] as const));
   const sections = ALL.filter((section) => section.status !== 'planned' && section.group === group.key).sort(
     (a, b) => (rank.get(a.key) ?? group.order.length) - (rank.get(b.key) ?? group.order.length) || a.key.localeCompare(b.key),
   );
-  return { ...group, sections };
+  const byKey = new Map(sections.map((section) => [section.key, section]));
+  const subgroups =
+    'subgroups' in group
+      ? group.subgroups
+          .map((sg) => ({
+            key: sg.key,
+            title: sg.title,
+            sections: sg.keys.flatMap((key) => {
+              const found = byKey.get(key);
+              return found ? [found] : [];
+            }),
+          }))
+          .filter((sg) => sg.sections.length > 0)
+      : undefined;
+  const base: NavGroup = { key: group.key, title: group.title, desc: group.desc, order: group.order, sections };
+  return subgroups ? { ...base, subgroups } : base;
 });
 export const TOOL_GROUPS = HOME_GROUPS;
+
+export function splitGroupSubgroups(group: Pick<NavGroup, 'subgroups'>, visible: readonly Section[]): readonly SectionSubgroup[] | null {
+  if (!group.subgroups?.length) return null;
+  const visibleKeys = new Set(visible.map((s) => s.key));
+  const buckets = group.subgroups
+    .map((sg) => ({
+      key: sg.key,
+      title: sg.title,
+      sections: sg.sections.filter((s) => visibleKeys.has(s.key)),
+    }))
+    .filter((sg) => sg.sections.length > 0);
+  return buckets.length > 0 ? buckets : null;
+}
 
 /** 顶栏与抽屉「百科」一级入口键集合（未隐藏的 wiki 项），供工具面板与常用工具去重。 */
 export const WIKI_NAV_KEYS: ReadonlySet<string> = new Set(WIKI.filter((s) => !s.hideNav).map((s) => s.key));

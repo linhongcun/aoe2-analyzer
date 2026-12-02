@@ -2,8 +2,8 @@
 import raw from '../../data/game/garrison_techs.json';
 import type { Core } from '../data';
 import type { Building, Trees } from './types';
-import { civStatus } from './simulator';
-import { productionTechAge } from './production';
+import { civStatus } from './civStatus';
+import { productionTechAge } from './productionTechAge';
 import { disabledTechSet, isCivTechEnabled } from './availabilityAge';
 
 export interface GarrisonTechData {

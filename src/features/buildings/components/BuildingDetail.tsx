@@ -8,6 +8,7 @@ import {
   buildingConstructionEntry,
   buildingDiscountView,
   buildingHasAttack,
+  buildingHealingEntry,
   buildingIdentityMark,
   buildingSurface,
   patchBuildingSearch,
@@ -142,6 +143,7 @@ export default function BuildingDetail() {
     view.surface === 'garrison' ? (garrisonDiscountAge?.key === discountScopeKey ? String(garrisonDiscountAge.age) : params.get('age')) : params.get('age');
   const discount = buildingDiscountView(b, civ, rawDiscountAge);
   const construction = buildingConstructionEntry(b.id, b.age, civ);
+  const healingHref = buildingHealingEntry(b.id, civ);
   const showSiege = siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID]);
   const attack = buildingHasAttack(b);
   const workspaceStatus = host
@@ -384,25 +386,32 @@ export default function BuildingDetail() {
             </div>
             <p className="bd-kicker">目录记录的面板工期，不是多人施工里的村民工时。</p>
           </div>
-          <div className="bd-tools">
-            {construction ? (
-              <div data-t="construction-entry-block">
-                <Link className="bd-btn" to={construction} data-t="construction-entry">
+          <div className="bd-tools-wrap" data-t={construction ? 'construction-entry-block' : undefined}>
+            <div className="bd-tools">
+              {construction ? (
+                <Link className="bd-btn" to={construction} data-t="construction-entry" data-testid="building-construction-entry">
                   比较多人施工
                 </Link>
-                <p className="bd-kicker" data-t="construction-note">
-                  预填目录时代，非解锁条件。
+              ) : (
+                <p className="bd-kicker" data-t="construction-needs-civ">
+                  先选择文明。
                 </p>
-              </div>
-            ) : (
-              <p className="bd-kicker" data-t="construction-needs-civ">
-                先选择文明。
+              )}
+              {showSiege && (
+                <Link className="bd-btn" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
+                  <Icon name="hammer" /> 算攻城拆这座
+                </Link>
+              )}
+              {healingHref && (
+                <Link className="bd-btn" to={healingHref} data-testid="building-healing-entry">
+                  <Icon name="heart-pulse" /> 算驻军回血
+                </Link>
+              )}
+            </div>
+            {construction && (
+              <p className="bd-kicker bd-tool-note" data-t="construction-note">
+                {healingHref ? '施工预填目录时代，非解锁条件；回血以当前文明直达有效计算态。' : '施工预填目录时代，非解锁条件。'}
               </p>
-            )}
-            {showSiege && (
-              <Link className="bd-btn" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
-                <Icon name="hammer" /> 算攻城拆这座
-              </Link>
             )}
           </div>
         </div>

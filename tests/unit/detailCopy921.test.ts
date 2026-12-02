@@ -53,10 +53,12 @@ describe('详情文案与整数生命（#921 #923）', () => {
 
   it('骡车选中亚美尼亚后，预填说明紧邻施工入口，工作区不再提示未指定', () => {
     const html = renderBuilding('/building/1808?civ=Armenians');
-    const block = html.match(/data-t="construction-entry-block"[\s\S]*?<\/div>/)?.[0] ?? '';
+    const blockStart = html.indexOf('data-t="construction-entry-block"');
+    const blockEnd = html.indexOf('id="building-workspace"', blockStart);
+    const block = blockStart >= 0 && blockEnd > blockStart ? html.slice(blockStart, blockEnd) : '';
     expect(block).toContain('data-t="construction-entry"');
     expect(block).toContain('比较多人施工');
-    expect(block).toContain('预填目录时代，非解锁条件。');
+    expect(block).toContain('施工预填目录时代，非解锁条件。');
     expect(block).toContain('civ=Armenians');
     const time = html.slice(html.indexOf('data-t="panel-time"'), html.indexOf('class="bd-tools"'));
     expect(time).not.toContain('预填目录时代');
