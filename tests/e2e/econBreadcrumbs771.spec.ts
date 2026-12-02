@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // 面包屑外观/高度以已在用的 /relic-income 为参照（同一组件、同一 CSS）。
 const PAGES = [
   ['/maps', '地图'],
-  ['/production', '持续生产'],
+  ['/production', '生产与费用'],
   ['/market', '市场买卖'],
   ['/construction', '多人施工'],
   ['/garrison-healing', '驻军回血'],

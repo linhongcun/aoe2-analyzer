@@ -375,15 +375,31 @@ test('Issue 1634 跨文明训练对照 CalcDock 360px 单行三按钮与 900/901
   await expect(page.locator('.calc-dock-jump')).toBeHidden();
 });
 
+test('Issue 1760 ArmyCost 编辑态隐藏看结果，完成编辑后同步恢复且不劫持滚屏', async ({ page }) => {
+  await openAt(page, '/production?mode=army-cost', { width: 360, height: 760 }, 'light');
+  await page.getByTestId('army-cost-example').click();
+  await expect(page.locator('.army-primary')).toContainText('2,200');
+
+  const jump = page.getByRole('button', { name: '看结果', exact: true });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(jump).toBeVisible();
+
+  await page.getByRole('button', { name: '编辑研究', exact: true }).click();
+  await expect(jump).toHaveCount(0);
+
+  await page.getByRole('button', { name: '完成编辑', exact: true }).click();
+  await expect(page.locator('#army-result-title')).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(jump).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(4);
+});
+
 test('Issue 1634 市场买卖 360px 吸底单行自然受益与三目标页双主题无障碍和零溢出', async ({ page }) => {
   await openAt(page, '/market', { width: 360, height: 760 }, 'light');
   await expectSingleRowDock(page, ['看结果', '复制两份方案链接', '重置']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  const routes = [
-    '/siege?unit=1258&n=4&bldg=82',
-    '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns',
-  ];
+  const routes = ['/siege?unit=1258&n=4&bldg=82', '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns'];
   for (const theme of ['light', 'dark'] as const) {
     for (const route of routes) {
       await openAt(page, route, { width: 360, height: 760 }, theme);

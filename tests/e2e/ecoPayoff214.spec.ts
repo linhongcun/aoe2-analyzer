@@ -136,23 +136,39 @@ test('#214 前置、文明修正、免费与不完整机制状态', async ({ pag
 });
 
 test('#214 生产页与科技详情入口，前后导航保持URL', async ({ page }) => {
-  await page.goto('./#/production');
-  await page.getByRole('link', { name: /经济科技收益：/ }).click();
+  await page.goto('./#/production?civ=Franks&age=3&walk=5&farm=0.5&techs=202&rows=38:101:2');
+  const ecoLink = page.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true });
+  await expect(ecoLink).toHaveAttribute('href', '#/eco-payoff?civ=Franks&age=3');
+  await expect(page.getByRole('navigation', { name: '相关工具' })).toContainText('沿用当前文明与时代（法兰克 · 城堡时代），不迁移科技与采集距离');
+  await ecoLink.click();
   await expect(page.getByRole('heading', { level: 1, name: '经济科技收益' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/eco-payoff\?civ=Franks&age=3$/);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
   await page.goto('./#/tech/203');
   await page.getByRole('link', { name: '查看经济科技收益与研究投入', exact: true }).click();
   await expect(page.getByRole('combobox', { name: '待研究科技', exact: true })).toHaveValue('203');
   await page.getByRole('checkbox', { name: '已有双刃斧', exact: true }).check();
   const url = page.url();
-  await page.getByRole('link', { name: '持续生产工具', exact: true }).click();
+  const prodLink = page.getByRole('link', { name: '持续生产工具', exact: true });
+  await expect(prodLink).toHaveAttribute('href', /^#\/production\?civ=[^&]+&age=3$/);
+  await prodLink.click();
   await expect(page.getByTestId('production-page')).toBeVisible();
+  await expect(page).toHaveURL(/#\/production\?civ=[^&]+&age=3$/);
   await page.goBack();
   await expect(page).toHaveURL(url);
   await expect(page.getByRole('checkbox', { name: '已有双刃斧', exact: true })).toBeChecked();
   await expect(page.locator('nav.crumbs')).toContainText('经济科技收益');
+
+  // 错误锁定态退回无参关联链接，不透传非法上下文
+  await page.goto('./#/eco-payoff?target=no&civ=Franks&age=3');
+  await expect(page.getByRole('link', { name: '持续生产工具', exact: true })).toHaveAttribute('href', '#/production');
+  await page.goto('./#/production?civ=Franks&age=3&rows=38:101:-1');
+  await expect(page.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute('href', '#/eco-payoff');
+
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: '全局搜索', exact: true }).fill('jingjikejishouyi');
-  await expect(page.locator('.cmdk-list li').first()).toContainText('经济科技收益');
+  await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('经济科技收益');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('eco-payoff-page')).toBeVisible();
 });

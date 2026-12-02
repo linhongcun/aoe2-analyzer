@@ -77,6 +77,9 @@ test('issue 745 市场页展示交易费与进贡税并链到三科技', async (
   await expect(note).not.toContainText('套利');
   await expect(note.locator('table')).toHaveCount(0);
 
+  const budgetEntry = note.getByTestId('market-fees-budget-entry');
+  await expect(budgetEntry).toHaveText('前往市场买卖预算');
+  await expect(budgetEntry).toHaveAttribute('href', '#/market');
   const guilds = note.getByRole('link', { name: '行会', exact: true });
   await expect(guilds).toHaveAttribute('href', /#\/tech\/15$/);
   await expect(note.getByRole('link', { name: '铸币术', exact: true })).toHaveAttribute('href', /#\/tech\/23$/);

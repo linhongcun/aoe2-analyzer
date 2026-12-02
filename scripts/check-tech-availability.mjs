@@ -19,6 +19,7 @@ const SCAN_FILES = [
   'src/domain/civStatus.ts',
   'src/domain/unitAvailability.ts',
   'src/domain/production.ts',
+  'src/domain/productionTechAge.ts',
   'src/domain/simulator.ts',
   'src/domain/availabilityAge.ts',
 ];

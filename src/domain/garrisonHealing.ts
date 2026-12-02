@@ -1,7 +1,5 @@
 /** Issue 229: one already-garrisoned unit, static building healing only. */
-import raw from '../../data/game/garrison_healing.json';
-import validateHealing from '../content/schema/compiled/garrison-healing.mjs';
-import { readValidatedJson } from '../data/validatedJson';
+import { GARRISON_HEALING_DATA, hasGarrisonHealing, type GarrisonHealingData } from './garrisonHealingData';
 import { DATA_PATCH_BUILD } from '../data/meta';
 import type { Building, Tech } from './types';
 import {
@@ -54,21 +52,7 @@ export interface HealingResult extends HealingComparison {
   beforeHerbal: HealingComparison;
   afterHerbal: HealingComparison;
 }
-interface HealingObject {
-  hp: number;
-  class: number;
-  type: number;
-  healRate: number | null;
-  repairRate: number | null;
-  eligibility: 'organic' | 'ineligible' | 'unverified';
-}
-export interface GarrisonHealingData {
-  meta: { patch: string; sha256: string; engineVerifiedInPinnedBuild: boolean };
-  units: Record<string, HealingObject>;
-  rateTechs: Record<string, { requires: number[]; count: number; effects: { units: number[]; op: 'set' | 'add' | 'mul'; value: number }[] }>;
-  hostIds: number[];
-}
-export const GARRISON_HEALING_DATA = readValidatedJson(raw, validateHealing, '驻军回血');
+export { GARRISON_HEALING_DATA, type GarrisonHealingData };
 export const DEFAULT_HEALING_CONFIG: HealingConfig = {
   buildingId: 109,
   civ: 'Britons',
@@ -372,8 +356,9 @@ export function healingLink(
     if (!candidate) return null;
     if (input.entry === undefined) c.entry = candidate.canEnter ? 'enter' : candidate.canCreate ? 'created' : 'deposit';
   } else {
-    const candidate =
-      candidates.find((u) => u.id === VILLAGER_UNIT_ID && u.canEnter) ?? candidates.find((u) => u.canEnter) ?? candidates.find((u) => u.canCreate);
+    const organic = candidates.filter((u) => GARRISON_HEALING_DATA.units[String(u.id)]?.eligibility === 'organic');
+    const pool = organic.length ? organic : candidates;
+    const candidate = pool.find((u) => u.id === VILLAGER_UNIT_ID && u.canEnter) ?? pool.find((u) => u.canEnter) ?? pool.find((u) => u.canCreate);
     if (!candidate) return null;
     c = { ...c, unitId: candidate.id, entry: candidate.canEnter ? 'enter' : 'created' };
     const applicable = new Set(availableHealingTechs(ctx, c).map((t) => t.id));
@@ -383,4 +368,42 @@ export function healingLink(
   const result = calculateGarrisonHealing(ctx, c);
   if (result.errors.length || (result.status === 'ineligible' && c.entry !== 'deposit')) return null;
   return '/garrison-healing?' + writeHealingConfig(c).toString();
+}
+
+type BuildingHealingHandoff = { kind: 'none' } | { kind: 'resolved'; config: HealingConfig; canonicalParams: URLSearchParams };
+
+/**
+ * 解析建筑详情就地入口（?from=building&b=<id>&civ=<civ>）为标准未锁定有效计算态。
+ * 不改动 readHealingConfig 对 hv=1 坏链或残缺分享链接的严格锁定校验（issue 1760）。
+ */
+export function resolveBuildingHealingHandoff(rawQuery: string, ctx: HealingContext): BuildingHealingHandoff {
+  const trimmed = rawQuery.startsWith('?') ? rawQuery.slice(1) : rawQuery;
+  if (!trimmed || trimmed.length > 512) return { kind: 'none' };
+  try {
+    if (/%(?![\da-f]{2})/i.test(trimmed)) return { kind: 'none' };
+    decodeURIComponent(trimmed.replace(/\+/g, ' '));
+  } catch {
+    return { kind: 'none' };
+  }
+  const params = new URLSearchParams(trimmed);
+  for (const [key, value] of params) if (key.includes('\uFFFD') || value.includes('\uFFFD')) return { kind: 'none' };
+  if (params.has('hv') || params.get('from') !== 'building') return { kind: 'none' };
+  const keys = [...params.keys()];
+  if (keys.length !== 3 || !keys.every((k) => k === 'from' || k === 'b' || k === 'civ')) return { kind: 'none' };
+  if (params.getAll('from').length !== 1 || params.getAll('b').length !== 1 || params.getAll('civ').length !== 1) return { kind: 'none' };
+  const bRaw = params.get('b') ?? '';
+  const civ = params.get('civ') ?? '';
+  if (!/^[1-9]\d*$/.test(bRaw)) return { kind: 'none' };
+  const buildingId = Number(bRaw);
+  const building = ctx.core.buildingById[buildingId];
+  if (!building || !hasGarrisonHealing(buildingId) || !building.civs.includes(civ)) return { kind: 'none' };
+  const minAge = getGarrisonBuildingAge(building, civ, ctx.trees);
+  const age = Math.max(minAge, 3);
+  const href = healingLink(ctx, { buildingId, civ, age });
+  if (!href) return { kind: 'none' };
+  const canonicalQuery = href.slice(href.indexOf('?') + 1);
+  const canonicalParams = new URLSearchParams(canonicalQuery);
+  const parsed = readHealingConfig(canonicalParams, ctx, canonicalQuery);
+  if (parsed.errors.length > 0) return { kind: 'none' };
+  return { kind: 'resolved', config: parsed.config, canonicalParams };
 }

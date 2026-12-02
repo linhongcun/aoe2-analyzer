@@ -305,9 +305,19 @@
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
+.bd-tools-wrap {
+  margin-top: 10px;
+}
+.bd-tools-wrap > .bd-tools {
+  margin-top: 0;
+}
+.bd-tool-note {
+  margin-top: 6px;
+}
 .bd-tools {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 10px;
 }

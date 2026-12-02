@@ -6,6 +6,7 @@ import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
+import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
 import { AGE_ZH, RES_ZH } from '../../domain/ratings';
 import {
   calculateEcoPayoff,
@@ -123,6 +124,7 @@ function EcoPayoffBody({
   };
   const minutesError = fieldError('minutes', '观察时长须');
   const distanceError = fieldError('distance', '单程距离须');
+  const relatedLinks = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, parseErrors.length === 0);
   return (
     <section className="pane eco-payoff" data-testid="eco-payoff-page">
       <ToolPageHeader
@@ -285,7 +287,7 @@ function EcoPayoffBody({
         </fieldset>
         <EcoPayoffResult result={result} errors={errors} />
       </ToolGrid>
-      <ToolFooter related={{ links: [{ to: '/production', label: '持续生产工具' }] }}>
+      <ToolFooter related={{ links: relatedLinks }}>
         <p>评估伐木、采金、采石通用科技及适用的文明采集独特科技的一次升级；不计算人口增长、资源耗尽、农田补种、TC 停产或军事风险。所有时长为游戏时间。</p>
       </ToolFooter>
     </section>

@@ -11,6 +11,7 @@ import {
   PAYOFF_TARGETS,
   type EcoPayoffConfig,
 } from '../../src/domain/ecoPayoff';
+import { civAgeRelatedItems } from '../../src/domain/civAgeHandoff';
 import { fmtClock, gatherModel } from '../../src/domain/realCost';
 import type { ProductionContext } from '../../src/domain/production';
 
@@ -392,5 +393,21 @@ describe('Issue 1473 亚美尼亚骡车科技 +40% 与波希米亚前置过滤',
     } finally {
       franksRows.pop();
     }
+  });
+
+  it('issue 1760：civAgeRelatedItems 仅在有效态透传 civ+age 并附说明，错误或非法参数退回无参链接', () => {
+    expect(civAgeRelatedItems('/eco-payoff', '经济科技收益：固定村民对比研究投入与增量', 'Franks', 3, true)).toEqual([
+      { to: '/eco-payoff?civ=Franks&age=3', label: '经济科技收益：固定村民对比研究投入与增量' },
+      { label: '沿用当前文明与时代（法兰克 · 城堡时代），不迁移科技与采集距离' },
+    ]);
+    expect(civAgeRelatedItems('/production', '持续生产工具', 'Britons', 2, true)).toEqual([
+      { to: '/production?civ=Britons&age=2', label: '持续生产工具' },
+      { label: '沿用当前文明与时代（不列颠 · 封建时代），不迁移科技与采集距离' },
+    ]);
+    expect(civAgeRelatedItems('/eco-payoff', '经济科技收益：固定村民对比研究投入与增量', 'Franks', 3, false)).toEqual([
+      { to: '/eco-payoff', label: '经济科技收益：固定村民对比研究投入与增量' },
+    ]);
+    expect(civAgeRelatedItems('/production', '持续生产工具', 'NoSuchCiv', 3, true)).toEqual([{ to: '/production', label: '持续生产工具' }]);
+    expect(civAgeRelatedItems('/production', '持续生产工具', 'Franks', 5, true)).toEqual([{ to: '/production', label: '持续生产工具' }]);
   });
 });

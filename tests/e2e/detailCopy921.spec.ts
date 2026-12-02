@@ -1,8 +1,5 @@
 // #921 #923 建筑/单位详情文案。只核骡车 1808 与民兵 74，不代替数值正确性。
-import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-
-const shots = '/opt/cursor/artifacts/detail-copy-921';
 
 async function open(page: Page, hash: string) {
   await page.goto('./#' + hash);
@@ -14,8 +11,7 @@ async function setTheme(page: Page, value: 'light' | 'dark') {
   await expect(page.locator('html')).toHaveAttribute('data-theme', value);
 }
 
-test('骡车 1280/390：文案层级、整数生命、未选短状态和修复来源', async ({ page }) => {
-  mkdirSync(shots, { recursive: true });
+test('骡车 1280/390：文案层级、整数生命、未选短状态和修复来源', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/building/1808');
   await setTheme(page, 'light');
@@ -45,14 +41,14 @@ test('骡车 1280/390：文案层级、整数生命、未选短状态和修复�
   await expect(source).toContainText('eco.json');
   await expect(source).toContainText('effects.json');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `${shots}/1808-1280-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-1280-light.png') });
   await repair.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${shots}/1808-repair-1280-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-repair-1280-light.png') });
 
   await setTheme(page, 'dark');
   await expect(page.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText('300');
   await expect(page.locator('[data-t="workspace-status"]')).toContainText('未指定文明时需先选择文明');
-  await page.screenshot({ path: `${shots}/1808-1280-dark.png` });
+  await page.screenshot({ path: info.outputPath('1808-1280-dark.png') });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await setTheme(page, 'light');
@@ -60,18 +56,17 @@ test('骡车 1280/390：文案层级、整数生命、未选短状态和修复�
   await expect(page.locator('#building')).not.toContainText('目录造价。');
   await expect(page.locator('[data-t="construction-note"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `${shots}/1808-390-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-390-light.png') });
   await page.locator('[data-t="construction-needs-civ"]').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${shots}/1808-390-status-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-390-status-light.png') });
   await repair.scrollIntoViewIfNeeded();
   await expect(main).toContainText('待确认');
   await expect(main).not.toContainText('eco.json');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `${shots}/1808-repair-390-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-repair-390-light.png') });
 });
 
-test('骡车切换亚美尼亚不打开工具，预填说明紧邻施工入口', async ({ page }) => {
-  mkdirSync(shots, { recursive: true });
+test('骡车切换亚美尼亚不打开工具，预填说明紧邻施工入口', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/building/1808');
   await expect(page.locator('#building h1')).toContainText('骡车');
@@ -87,20 +82,19 @@ test('骡车切换亚美尼亚不打开工具，预填说明紧邻施工入口',
   await expect(page.locator('[data-t="workspace-status"]')).toHaveText('查看科技效果。');
   const block = page.locator('[data-t="construction-entry-block"]');
   await expect(block.locator('[data-t="construction-entry"]')).toBeVisible();
-  await expect(block.locator('[data-t="construction-note"]')).toHaveText('预填目录时代，非解锁条件。');
+  await expect(block.locator('[data-t="construction-note"]')).toHaveText('施工预填目录时代，非解锁条件。');
   await expect(page.locator('[data-t="panel-time"]')).not.toContainText('预填目录时代');
-  await page.screenshot({ path: `${shots}/1808-armenians-1280-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-armenians-1280-light.png') });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(block.locator('[data-t="construction-note"]')).toHaveText('预填目录时代，非解锁条件。');
+  await expect(block.locator('[data-t="construction-note"]')).toHaveText('施工预填目录时代，非解锁条件。');
   await expect(page).not.toHaveURL(/tab=/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await block.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${shots}/1808-armenians-390-light.png` });
+  await page.screenshot({ path: info.outputPath('1808-armenians-390-light.png') });
 });
 
-test('民兵 1280/390：生命 40，基础口径一处，折扣说明保留', async ({ page }) => {
-  mkdirSync(shots, { recursive: true });
+test('民兵 1280/390：生命 40，基础口径一处，折扣说明保留', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/unit/74');
   await setTheme(page, 'light');
@@ -111,16 +105,16 @@ test('民兵 1280/390：生命 40，基础口径一处，折扣说明保留', as
   expect(light).toContain('目录造价，未计文明折扣。');
   expect(light).not.toContain('未指定文明时需先选择文明');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `${shots}/74-1280-light.png` });
+  await page.screenshot({ path: info.outputPath('74-1280-light.png') });
 
   await setTheme(page, 'dark');
   await expect(page.locator('[data-stat="hp"] .num')).toHaveText('40');
-  await page.screenshot({ path: `${shots}/74-1280-dark.png` });
+  await page.screenshot({ path: info.outputPath('74-1280-dark.png') });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await setTheme(page, 'light');
   await expect(page.locator('[data-stat="hp"] .num')).toHaveText('40');
   expect((await page.locator('#unit').innerText()).match(/未计文明加成/g)).toEqual(['未计文明加成']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `${shots}/74-390-light.png` });
+  await page.screenshot({ path: info.outputPath('74-390-light.png') });
 });

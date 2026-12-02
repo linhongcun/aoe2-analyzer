@@ -135,19 +135,23 @@ test('#963 相关工具保留原文和地址，商路入口带入当前方案', 
   const trade = related.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true });
   for (const path of ['/production', KNIGHTS]) {
     await open(page, path);
+    const currentCiv = await page.locator('#production-civ').getAttribute('data-value');
+    const currentAge = await page.getByLabel('生产时代', { exact: true }).inputValue();
     await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
-    await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute('href', '#/eco-payoff');
+    await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute(
+      'href',
+      `#/eco-payoff?civ=${encodeURIComponent(currentCiv!)}&age=${currentAge}`,
+    );
     await expect(related.getByRole('link', { name: '结合当前局面查看混兵条件', exact: true })).toHaveCount(0);
     await expect(related.getByRole('link', { name: '在团战计划中约定主副兵种', exact: true })).toHaveCount(0);
     await expect(related.getByRole('link', { name: '另查固定圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
     const source = new URLSearchParams((await trade.getAttribute('href'))!.split('?')[1]);
     expect(source.get('mode')).toBe('production');
-    const currentCiv = await page.locator('#production-civ').getAttribute('data-value');
     expect(source.get('civ')).toBe(currentCiv);
-    expect(source.get('age')).toBe(await page.getByLabel('生产时代', { exact: true }).inputValue());
+    expect(source.get('age')).toBe(currentAge);
     const plan = new URLSearchParams(source.get('source')!);
     expect(plan.get('civ')).toBe(currentCiv);
-    expect(plan.get('age')).toBe(await page.getByLabel('生产时代', { exact: true }).inputValue());
+    expect(plan.get('age')).toBe(currentAge);
     expect(plan.get('walk')).toBe(await page.getByLabel('木金石单程距离', { exact: true }).inputValue());
     expect(plan.get('farm')).toBe(await page.getByLabel('农田单程距离', { exact: true }).inputValue());
     const rows = await page.getByTestId('production-row').evaluateAll((nodes) =>

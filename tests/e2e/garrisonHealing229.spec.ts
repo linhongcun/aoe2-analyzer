@@ -481,4 +481,22 @@ test.describe('#1460 驻军回血字段级就近报错、窄屏双列并排与�
     await expect(page.locator('#healing-error-current-hp')).toHaveText('当前 HP 须为大于 0 的数字；0 生命不能复活。');
     await expect(target(page)).not.toHaveAttribute('aria-invalid');
   });
+
+  test('#1760 建筑详情 from=building 交接直达有效态并规范化为 hv=1，畸形交接仍严格锁定', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // 印加兵营（无民兵，自动选取有机单位蔷琵斥候）无错闪烁直达并规范化为 hv=1
+    await page.goto('./#/garrison-healing?from=building&b=12&civ=Incas');
+    await expect(result(page)).toHaveAttribute('data-status', 'valid');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page).toHaveURL(/#\/garrison-healing\?hv=1&.*b=12.*civ=Incas/);
+    await expect(copy(page)).toBeEnabled();
+
+    // 零治疗速率宿主（市场 84）与混入 hv=1 的 from=building 仍严格锁定
+    for (const brokenHandoff of ['./#/garrison-healing?from=building&b=84&civ=Britons', './#/garrison-healing?from=building&hv=1&b=82&civ=Britons']) {
+      await page.goto(brokenHandoff);
+      await expect(page.getByRole('alert')).toHaveCount(1);
+      await expect(copy(page)).toBeDisabled();
+    }
+  });
 });

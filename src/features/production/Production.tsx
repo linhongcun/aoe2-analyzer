@@ -8,6 +8,7 @@ import { CivPicker } from '../../shared/ui/CivPicker';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
+import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
 import { tradeIncomeProductionHref } from '../../domain/tradeIncome';
 import { AGE_ZH, RES_ZH } from '../../domain/ratings';
 import {
@@ -285,7 +286,7 @@ function ProductionBody({
     applyUpdate({ ...config, rows: config.rows.map((r, i) => (i === index ? { ...r, ...fields } : r)) }, forceKey);
   const related = [
     { to: '/market', label: '市场买卖预算' },
-    { to: '/eco-payoff', label: '经济科技收益：固定村民对比研究投入与增量' },
+    ...civAgeRelatedItems('/eco-payoff', '经济科技收益：固定村民对比研究投入与增量', config.civ, config.age, errors.length === 0),
     errors.length ? { label: '修正当前生产配置后可带入商路供给。' } : { to: tradeIncomeProductionHref(config), label: '按当前生产金耗规划商路供给' },
     { to: '/relic-income', label: '另查固定圣物收益' },
   ];

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { useCore } from '../../../data/hooks';
 import { DetailSection } from '../../../shared/ui/DetailBlocks';
+import { Icon } from '../../../shared/ui/Icon';
 import {
   BANKING_TECH_ID,
   COINAGE_TECH_ID,
@@ -138,6 +139,10 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
             )}
           </p>
           <div className="community-tool-row">
+            <Link className="community-tool-entry market-budget-primary" to="/market" data-testid="market-fees-budget-entry">
+              <Icon name="store" />
+              前往市场买卖预算
+            </Link>
             <Link className="community-tool-entry" to={`/tech/${GUILDS_TECH_ID}`}>
               <TechName id={GUILDS_TECH_ID} />
             </Link>

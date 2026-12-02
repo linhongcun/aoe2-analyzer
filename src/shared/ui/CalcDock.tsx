@@ -11,15 +11,31 @@ export type CalcDockAction = {
   icon?: IconName;
 };
 
-const subscribeOnCommit = () => () => {};
 /** 计算器页的复制、重置和结果跳转。窄屏固定在底部，宽屏留在页首。 */
 export function CalcDock({ actions, resultId, note }: { actions: CalcDockAction[]; resultId?: string; note?: string }) {
   const [bottomBar, setBottomBar] = useState<HTMLElement | null>(null);
   // In a narrow ToolPageHeader the nav is display:contents; its parent paints the bar.
   const bindBar = useCallback((nav: HTMLElement | null) => setBottomBar(nav?.closest<HTMLElement>('.tool-head-actions') ?? nav), []);
-  // React rechecks the snapshot after committing the page's result subtree.
+  // 监听 resultId 对应节点在 DOM 中的挂载/卸载，避免编辑态或异步结果区切换出现漏同步（issue 1760）。
+  const subscribeTarget = useCallback(
+    (onStoreChange: () => void) => {
+      if (!resultId || typeof document === 'undefined') return () => {};
+      let current = document.getElementById(resultId);
+      const check = () => {
+        const next = document.getElementById(resultId);
+        if (next !== current) {
+          current = next;
+          onStoreChange();
+        }
+      };
+      const observer = new MutationObserver(check);
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
+      return () => observer.disconnect();
+    },
+    [resultId],
+  );
   const targetEl = useSyncExternalStore(
-    subscribeOnCommit,
+    subscribeTarget,
     () => (resultId ? document.getElementById(resultId) : null),
     () => null,
   );

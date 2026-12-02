@@ -17,6 +17,18 @@
 .community-tool-entry:hover {
   background: var(--color-link-soft);
 }
+/* 市场预算主推入口悬停用 surface-2，避免浅色 accent 叠 accent-soft 对比度不足（issue 1760）。 */
+.community-tool-entry.market-budget-primary {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.community-tool-entry.market-budget-primary:hover {
+  background: var(--color-surface-2);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
 .team-sections a.community-tool-entry[aria-current='page'],
 .team-sections a.community-tool-entry[aria-current='page']:hover {
   background: var(--color-selected);

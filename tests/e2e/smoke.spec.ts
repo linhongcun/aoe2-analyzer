@@ -73,7 +73,7 @@ test('civ card click opens detail, unique unit link opens unit page', async ({ p
   await expect(page.getByRole('complementary', { name: '文明速览' })).toBeVisible();
   await page.getByRole('link', { name: '打开完整文明资料' }).click();
   await expect(page.locator('#detail h1')).toContainText('Armenians');
-  await page.locator('#detail .uchips a').first().click();
+  await page.locator('[data-testid="civ-unique-units"] a').first().click();
   await expect(page.locator('#unit h1')).toBeVisible();
 });
 
@@ -241,7 +241,9 @@ test('building simulator: Britons Castle full tech, URL state', async ({ page })
   await page.reload();
   await expect(page.locator('.simtab tr').nth(1).locator('td').nth(2)).toHaveText('7027.68');
   await pickCiv(page, 'simcmp', 'Byzantines');
-  await expect(page.locator('.simtab th').nth(3)).toContainText('拜占庭');
+  await expect(page.locator('#simcmp')).toContainText('拜占庭');
+  await expect(page.locator('.simtab th').nth(3)).toContainText('对照');
+  await expect(page.locator('.simtab tr').nth(1).locator('td').nth(3)).not.toHaveText('7027.68');
 });
 
 test('building simulator: prerequisite chain (Bracer selects Fletching + Bodkin)', async ({ page }) => {
@@ -280,10 +282,7 @@ test('tech affects tab: Bracer lists archers + Keep; civ filter narrows', async 
 
 test('elite dedup: civ chips, unit list, toggle keeps URL working', async ({ page }) => {
   await page.goto('./#/civ/Vikings');
-  const chips = page
-    .locator('.dside .sideblk')
-    .filter({ has: page.getByRole('heading', { name: '独特单位', exact: true }) })
-    .locator('.uchips a');
+  const chips = page.locator('[data-testid="civ-unique-units"] a');
   await expect(chips).toHaveCount(1);
   await expect(chips.first()).toContainText('精锐');
   await page.goto('./#/units');
@@ -398,21 +397,22 @@ test('unit duel: mobile layout stacks sides', async ({ page }) => {
   expect(a!.width).toBeLessThanOrEqual(390);
 });
 
-test('civ bonus rows expand inline and link to bonus detail', async ({ page }) => {
+test('civ bonus rows open evidence dialog and link to bonus detail', async ({ page }) => {
   await page.goto('./#/civ/Franks');
   const row = page.locator('.brow[data-bonus="2"]');
-  await row.locator('.brow-h').click();
-  await expect(row.locator('.brow-h')).toHaveAttribute('aria-expanded', 'true');
-  await expect(row.locator('.bextab')).toContainText('192');
-  await expect(row.locator('.brow-h .tag')).toHaveText('已计入');
-  await page.locator('.brow[data-bonus="1"] .brow-h').click();
-  // #358：法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。列表只显示档位，工具名在计入情况里。
-  await expect(page.locator('.brow[data-bonus="1"] .brow-h .tag')).toHaveText('已计入');
-  await expect(page.locator('.brow[data-bonus="1"] [data-usage="sim"]')).toContainText('开局模拟');
-  await page
-    .locator('.brow[data-bonus="1"]')
-    .getByRole('link', { name: /查看详情页/ })
-    .click();
+  await row.locator('.brow-action').click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.bextab')).toContainText('192');
+  await expect(dialog).toContainText('已计入');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.locator('.brow[data-bonus="1"] .brow-action').click();
+  // #358：法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('已计入');
+  await expect(dialog.locator('[data-usage="sim"]')).toContainText('开局模拟');
+  await dialog.getByRole('link', { name: /查看完整详情/ }).click();
   await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/1$/);
   await expect(page.locator('#bonus h1')).toContainText('磨坊科技免费');
 });
@@ -430,7 +430,7 @@ test('team bonus detail notes allies; bonus list filters; Ctrl+K finds bonuses',
   await expect(page.locator('#blist li').first().locator('.bg-lv')).toHaveText(/已计入|部分计入/);
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: '全局搜索', exact: true }).fill('磨坊科技免费');
-  await expect(page.locator('.cmdk-list li').first()).toContainText('加成');
+  await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('加成');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/1$/);
 });
@@ -621,11 +621,11 @@ test('#22 对建筑射程：主数字下方小字「对建筑 N」，无括号�
   await expect(pk).toHaveAttribute('title', '对建筑射程 12');
 });
 
-test('#27 火焰骆驼：攻击间隔「—」+ 原因小字；击杀用时「—」不为 0s', async ({ page }) => {
+test('#27 火焰骆驼：攻击间隔原因小字；击杀用时「—」不为 0s', async ({ page }) => {
   await page.goto('./#/unit/1263');
-  await expect(page.locator('#unit [data-stat="rof"] [data-t="stat-value"]')).toHaveText('—');
-  await expect(page.locator('#unit [data-t="rof-reason"]')).toHaveText('爆炸单位，无攻击间隔');
-  await expect(page.locator('#unit [data-t="rof-reason"]')).toHaveCSS('font-size', '12px');
+  const rofReason = page.locator('#unit [data-stat="rof"] .ud-stat-val [data-t="rof-reason"]');
+  await expect(rofReason).toHaveText('爆炸单位，无攻击间隔');
+  await expect(rofReason).toHaveCSS('font-size', '13px');
   await page.goto('./#/duel?a=1263.Tatars.4.f.');
   await expect(page.locator('#duel-a [data-t="rof-reason"]')).toHaveText('爆炸单位，无攻击间隔');
   await expect(page.locator('#duel-a .duel-stats')).not.toContainText('-爆炸');
