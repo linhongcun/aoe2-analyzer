@@ -35,7 +35,7 @@ export default function BonusDetail() {
             artMode="token"
             className="bon-hero dhead"
             media={
-              <div className="bon-hero-ic dhead-ic">
+              <div className="bon-hero-ic">
                 <CivIcon c={c} />
               </div>
             }
@@ -56,7 +56,7 @@ export default function BonusDetail() {
             tags={
               <div className="dhead-tags">
                 <span className={b.team ? 'tag bon-kind is-team' : 'tag bon-kind'}>{kindBadge}</span>
-                <BonusTags b={b} />
+                <BonusTags b={b} includeTeam={!b.team} />
               </div>
             }
             actions={<CopyPageLink />}

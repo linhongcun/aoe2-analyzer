@@ -14,12 +14,14 @@
   text-align: left;
 }
 
-.dh-hero:has(.cp-panel) {
+.dh-hero:has(.cp-panel),
+.dh-hero:has(.detail-copy-fallback) {
   z-index: 10;
 }
 
 @media (max-width: 899px) {
-  .dh-hero:has(.cp-panel) {
+  .dh-hero:has(.cp-panel),
+  .dh-hero:has(.detail-copy-fallback) {
     z-index: 60;
   }
 }
@@ -92,6 +94,19 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   min-width: 0;
+}
+
+/* issue 1779：让 CopyPageLink 回退框就近锚定按钮下方，抬高层叠后不被吸顶章节栏遮挡。 */
+.dh-hero .dh-actions .detail-copy {
+  position: relative;
+}
+
+.dh-hero .detail-copy-fallback {
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  width: min(300px, 70vw);
+  box-sizing: border-box;
 }
 
 .dh-kicker {
@@ -204,8 +219,20 @@
   }
 
   .dh-actions {
+    position: relative;
     grid-column: 1 / -1;
     justify-content: flex-start;
+  }
+
+  .dh-hero .dh-actions .detail-copy {
+    position: static;
+  }
+
+  .dh-hero .detail-copy-fallback {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
   }
 
   :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) {

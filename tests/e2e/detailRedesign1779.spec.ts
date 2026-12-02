@@ -68,9 +68,11 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     await page.keyboard.press('Escape');
 
     await assertNoOverflowAndNoNwWrap(page, '#detail');
+    await expect(page.locator('#formations .formation-action-primary').first()).toBeVisible();
     const axeLight = await new AxeBuilder({ page })
       .include('header.civ-identity')
       .include('[data-testid="civ-profile-card"]')
+      .include('#formations')
       .withRules(['color-contrast'])
       .analyze();
     expect(axeLight.violations, JSON.stringify(axeLight.violations)).toEqual([]);
@@ -78,24 +80,85 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     await openAt(page, '/civ/Britons', 'dark');
     await expect(page.locator('header.civ-identity')).toBeVisible();
     await expect(page.getByTestId('civ-profile-card')).toBeVisible();
+    await expect(page.locator('#formations .formation-action-primary').first()).toBeVisible();
     const axeDark = await new AxeBuilder({ page })
       .include('header.civ-identity')
       .include('[data-testid="civ-profile-card"]')
+      .include('#formations')
       .withRules(['color-contrast'])
       .analyze();
     expect(axeDark.violations, JSON.stringify(axeDark.violations)).toEqual([]);
   });
 
-  test('文明加成证据：保留 .dhead 与 1v1 团队胶囊、大小写归一与无效回退', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openAt(page, '/civ/britons/bonus/team', 'light');
-    await expect(page).toHaveURL(/#\/civ\/Britons\/bonus\/team$/);
-    await expect(page.locator('#bonus .dhead h1')).toBeVisible();
-    await expect(page.locator('#bonus .dhead .tag.bon-kind')).toContainText('团队加成 · 1v1 本方常驻');
-    await assertNoOverflowAndNoNwWrap(page, '#bonus');
+  test('文明加成证据：保留 .dhead 与唯一 1v1 团队胶囊、纹章 0 溢出、大小写归一与无效回退', async ({ page }) => {
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await openAt(page, '/civ/britons/bonus/team', 'light');
+      await expect(page).toHaveURL(/#\/civ\/Britons\/bonus\/team$/);
+      await expect(page.locator('#bonus .dhead h1')).toBeVisible();
+      await expect(page.locator('#bonus .dhead .tag.bon-kind')).toContainText('团队加成 · 1v1 本方常驻');
+      await expect(page.locator('#bonus .dhead .tag').filter({ hasText: '团队加成 · 1v1 本方常驻' })).toHaveCount(1);
+      const geom = await page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('.bon-hero-ic')?.getBoundingClientRect();
+        const img = document.querySelector<HTMLElement>('.bon-hero-ic .ico')?.getBoundingClientRect();
+        return box && img
+          ? {
+              boxW: Math.round(box.width),
+              boxH: Math.round(box.height),
+              imgW: Math.round(img.width),
+              imgH: Math.round(img.height),
+              inside: img.left >= box.left - 0.5 && img.top >= box.top - 0.5 && img.right <= box.right + 0.5 && img.bottom <= box.bottom + 0.5,
+            }
+          : null;
+      });
+      expect(geom).toEqual({ boxW: 56, boxH: 56, imgW: 48, imgH: 48, inside: true });
+      await assertNoOverflowAndNoNwWrap(page, '#bonus');
+    }
 
     await openAt(page, '/civ/Britons/bonus/999', 'light');
     await expect(page.locator('#bonuses')).toBeVisible();
+  });
+
+  test('共享头图 CopyPageLink 回退框不被吸顶章节栏遮挡且不溢屏', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) },
+      });
+    });
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const route of ['/unit/569', '/building/82', '/tech/15']) {
+        await openAt(page, route, 'light');
+        const copyBtn = page.locator('.dh-hero .detail-copy-button');
+        await expect(copyBtn).toBeVisible();
+        await copyBtn.click();
+        const fallback = page.locator('.dh-hero .detail-copy-fallback');
+        await expect(fallback).toBeVisible();
+        const hit = await page.evaluate(() => {
+          const box = document.querySelector<HTMLElement>('.dh-hero .detail-copy-fallback');
+          const input = box?.querySelector<HTMLInputElement>('input');
+          if (!box || !input) return null;
+          const br = box.getBoundingClientRect();
+          const ir = input.getBoundingClientRect();
+          const topBox = document.elementFromPoint(br.left + br.width / 2, br.top + 8);
+          const topInput = document.elementFromPoint(ir.left + ir.width / 2, ir.top + ir.height / 2);
+          return {
+            inViewport: br.left >= 0 && br.right <= window.innerWidth + 0.5,
+            boxHitInside: Boolean(topBox && box.contains(topBox)),
+            inputHitInside: Boolean(topInput && box.contains(topInput)),
+            coveredByNav: Boolean(topBox?.closest('nav.detail-chapters') || topInput?.closest('nav.detail-chapters')),
+          };
+        });
+        expect(hit, `${route} @${width}`).toEqual({ inViewport: true, boxHitInside: true, inputHitInside: true, coveredByNav: false });
+      }
+    }
   });
 
   test('单位详情：受限单源倍乘（1/5/10/20/200、「单位」不折行、trainTotalHref 分支）、不可训练与子形态自动隐藏', async ({ page }) => {
@@ -108,9 +171,16 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
 
     // 未选文明点击训练总价实算链接不回落默认不列颠
     await expect(page.locator('[data-t="unit-aside-train-total"]')).toHaveAttribute('href', '#/production?mode=train-total');
-    // 切换预设 10 个
+    // 切换预设 10 个，且支持 Backspace 清空后键入 25 不拼出 125
     await preview.getByRole('button', { name: '10 个' }).click();
     await expect(preview.locator('[data-t="unit-batch-summary"]')).toContainText('10 单位');
+    const countInput = preview.getByLabel('快速倍乘数量');
+    await countInput.click();
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('25');
+    await expect(countInput).toHaveValue('25');
+    await expect(preview.locator('[data-t="unit-batch-summary"]')).toContainText('25 单位');
     await assertNoOverflowAndNoNwWrap(page, '.ud-cost-col');
 
     // 选法兰克后，训练总价实算携带 civ=Franks 与 units=569:10
@@ -121,9 +191,9 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     expect(franksHref).toContain('civ=Franks');
     expect(franksHref).toContain('units=569%3A10');
 
-    // 成对单位（图皮 2579）传总产量 count * tc
+    // 成对单位（图皮 2579）快捷预设显示「N 批」，实算链接仍传总产量 count * tc
     await openAt(page, '/unit/2579?civ=Tupi', 'light');
-    await page.locator('[data-t="unit-batch-preview"]').getByRole('button', { name: '5 个' }).click();
+    await page.locator('[data-t="unit-batch-preview"]').getByRole('button', { name: '5 批' }).click();
     const pairHref = await page.locator('[data-t="unit-aside-train-total"]').getAttribute('href');
     expect(pairHref).toContain('units=2579%3A10');
 
@@ -134,9 +204,12 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     await expect(page.locator('[data-t="unit-batch-preview"]')).toHaveCount(0);
     await expect(page.locator('[data-t="unit-aside"]')).toContainText('形态归属与获取');
 
-    // 360px 窄屏：倍乘「单位」后缀与 #unit-civ-rank 均零溢出零折行
+    // 360px 窄屏：倍乘「单位」后缀、#unit-civ-rank 与 #/unit/542?tab=sim 均零溢出零折行
     await page.setViewportSize({ width: 360, height: 800 });
     await openAt(page, '/unit/569', 'dark');
+    await assertNoOverflowAndNoNwWrap(page, '#unit');
+    await openAt(page, '/unit/542?tab=sim', 'dark');
+    await expect(page.locator('#unit-core')).toBeVisible();
     await assertNoOverflowAndNoNwWrap(page, '#unit');
   });
 

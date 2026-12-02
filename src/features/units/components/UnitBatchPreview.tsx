@@ -1,5 +1,5 @@
-/* issue 1779：单位详情右栏受限单源快速倍乘预览控件（1-200 范围、1/5/10/20 个预设、单位后缀不折行）。 */
-import { useId } from 'react';
+/* issue 1779：单位详情右栏受限单源快速倍乘预览控件（1-200 范围、1/5/10/20 预设、局部编辑草稿、单位后缀不折行）。 */
+import { useId, useState } from 'react';
 import { UNIT_BATCH_MAX, UNIT_BATCH_MIN, UNIT_BATCH_PRESETS, clampUnitBatchCount, computeUnitBatchPreview } from '../../../domain/unitBatchPreview';
 import type { Cost } from '../../../domain/types';
 import { CostView } from '../../../shared/ui/art';
@@ -24,8 +24,15 @@ function formatBatchSeconds(seconds: number): string {
 
 export function UnitBatchPreview({ effectiveCost, trainSeconds, trainCount, count, onCountChange }: UnitBatchPreviewProps) {
   const inputId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
   const preview = computeUnitBatchPreview(effectiveCost, trainSeconds, count, trainCount);
   const unitSuffix = preview.isPair ? '批' : '单位';
+  const presetUnit = preview.isPair ? '批' : '个';
+
+  const commitCount = (next: number) => {
+    setDraft(null);
+    onCountChange(clampUnitBatchCount(next));
+  };
 
   return (
     <div className="ubp-box" data-t="unit-batch-preview">
@@ -36,7 +43,7 @@ export function UnitBatchPreview({ effectiveCost, trainSeconds, trainCount, coun
           className="ubp-step"
           aria-label="减少数量"
           disabled={preview.count <= UNIT_BATCH_MIN}
-          onClick={() => onCountChange(clampUnitBatchCount(preview.count - 1))}
+          onClick={() => commitCount(preview.count - 1)}
         >
           <Icon name="minus" />
         </button>
@@ -48,9 +55,24 @@ export function UnitBatchPreview({ effectiveCost, trainSeconds, trainCount, coun
             inputMode="numeric"
             min={UNIT_BATCH_MIN}
             max={UNIT_BATCH_MAX}
-            value={preview.count}
+            value={draft ?? String(preview.count)}
             aria-label="快速倍乘数量"
-            onChange={(event) => onCountChange(clampUnitBatchCount(event.target.value))}
+            onChange={(event) => {
+              const raw = event.target.value;
+              setDraft(raw);
+              if (raw.trim() !== '') {
+                const parsed = Number(raw);
+                if (Number.isFinite(parsed) && parsed >= UNIT_BATCH_MIN) {
+                  onCountChange(clampUnitBatchCount(parsed));
+                }
+              }
+            }}
+            onBlur={() => {
+              if (draft !== null && draft.trim() !== '') {
+                onCountChange(clampUnitBatchCount(draft));
+              }
+              setDraft(null);
+            }}
           />
           <span className="ubp-unit nw">{unitSuffix}</span>
         </label>
@@ -59,7 +81,7 @@ export function UnitBatchPreview({ effectiveCost, trainSeconds, trainCount, coun
           className="ubp-step"
           aria-label="增加数量"
           disabled={preview.count >= UNIT_BATCH_MAX}
-          onClick={() => onCountChange(clampUnitBatchCount(preview.count + 1))}
+          onClick={() => commitCount(preview.count + 1)}
         >
           <Icon name="plus" />
         </button>
@@ -71,9 +93,11 @@ export function UnitBatchPreview({ effectiveCost, trainSeconds, trainCount, coun
             type="button"
             className={preview.count === preset ? 'ubp-preset on' : 'ubp-preset'}
             aria-pressed={preview.count === preset}
-            onClick={() => onCountChange(preset)}
+            onClick={() => commitCount(preset)}
           >
-            <span className="num nw">{preset} 个</span>
+            <span className="num nw">
+              {preset} {presetUnit}
+            </span>
           </button>
         ))}
       </div>
