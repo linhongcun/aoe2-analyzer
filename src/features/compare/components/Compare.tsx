@@ -5,7 +5,6 @@ import type { CivEvaluationData, EvalAge, EvalTheater, GoldState, NavalEvaluatio
 import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../../domain/compare';
 import { parseCompareFact } from '../../../domain/compareFactFormat';
 import { TYPE_ZH } from '../../../domain/ratings';
-import { defaultTeamBonusConfig, encodeTeamBonuses, updateTeamRoster } from '../../../domain/teamBonuses';
 import type { Civ } from '../../../domain/types';
 import { PAGES } from '../../../shared/nav/pageRegistry';
 import { CivIcon } from '../../../shared/ui/art';
@@ -174,7 +173,6 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
     const nextSearch = selectCompareEvalSlice(query, next);
     if (nextSearch !== null) navigate({ pathname: '/compare', search: nextSearch, hash: location.hash });
   };
-  const teamSearch = encodeTeamBonuses(updateTeamRoster(defaultTeamBonusConfig(), [a.en, b.en]));
 
   return (
     <section id="compare" className="pane">
@@ -215,9 +213,6 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
         </div>
         <div className="compare-share">
           <CopyPageLink key={search} />
-          <Link className="compare-team-link" to={'/team-bonuses?' + teamSearch}>
-            查看这两个文明的团队加成来源
-          </Link>
         </div>
       </div>
       <nav className="compare-section-nav" aria-label="本页分区">

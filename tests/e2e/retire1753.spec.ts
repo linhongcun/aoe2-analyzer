@@ -50,7 +50,7 @@ test('#1753 导航、首页、搜索与 404 建议均零残留已下线 3 页', 
     await expect(page.locator('#home')).toBeVisible();
     await expect(page.locator('#home a[href="#/match-review"], #home a[href="#/team-plan"], #home a[href="#/start"]')).toHaveCount(0);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
-    await expect(page.locator('#home .home-group-title')).toHaveText(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
+    await expect(page.locator('#home .home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
     await assertNoOverflowOrNumWrap(page);
 
     const toolsBtn = page.getByRole('button', { name: '工具', exact: true });
@@ -244,17 +244,5 @@ test('#1753 跨页胶水清零与保留链路回归', async ({ page }) => {
   await expect(page.locator('.mu-related-tools')).toHaveCount(0);
   await expect(page.locator('main a[href="#/match-review"], main a[href="#/start"]')).toHaveCount(0);
 
-  // 团队加成：无团队分区页签与团战分工链接，旧 /team-fit 只重定向到洁净独立页
-  await page.goto('./#/team-fit?v=1&mates=Persians%2CMayans&candidate=Franks');
-  await expect.poll(() => new URL(page.url()).hash).toBe('#/team-bonuses');
-  await expect(page.locator('[data-testid="team-sections"]')).toHaveCount(0);
-  await expect(page.locator('.team-workflow-step')).toHaveCount(0);
-  await expect(page.locator('main a[href*="/team-plan"]')).toHaveCount(0);
-  await expect(page.locator('main')).not.toContainText('团战分工');
-
-  await page.goto('./#/compare?a=Franks&b=Britons');
-  const compareTeam = page.locator('main a[href*="/team-bonuses"]').first();
-  await expect(compareTeam).toBeVisible();
-  await compareTeam.click();
-  await expect(page).toHaveURL(/#\/team-bonuses\?.*Franks/);
+  // 团队加成汇总页已退役；其重定向验收集中由 retire1771 守护。
 });

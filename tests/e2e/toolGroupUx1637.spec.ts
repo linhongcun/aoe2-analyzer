@@ -159,10 +159,10 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
   expect(await chip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(lightTokens['--color-link-soft']);
 });
 
-test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉高亮及 7 路由桌面高度收口', async ({ page }) => {
+test('Issue 1637 AC-2: 资料页与生产页面包屑、统一 subnav、顶栏与抽屉高亮及 7 路由桌面高度收口', async ({ page }) => {
   const desktop = { width: 1280, height: 800 };
   const routes = [
-    { path: '/team-bonuses', crumbs: '首页 团队加成', teamSelfLink: false, topbarToolsOn: true },
+    { path: '/construction', crumbs: '首页 多人施工', teamSelfLink: false, topbarToolsOn: true },
     { path: '/production', crumbs: '首页 生产与费用', teamSelfLink: false, topbarToolsOn: true },
     { path: '/production?mode=train-total', crumbs: '首页 训练总价', teamSelfLink: false, topbarToolsOn: true },
     { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', crumbs: '首页 生产与费用 跨文明训练对照', teamSelfLink: false, topbarToolsOn: true },
@@ -191,13 +191,13 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
     }
   }
 
-  // 手机 360×760：团队两页签单行且抽屉自动展开文明对比与团队；army-cost 子导航自然流 flex
-  await openAt(page, '/team-bonuses', { width: 360, height: 760 }, 'light');
+  // 手机 360×760：资料页无团队页签且抽屉自动展开资料与对比；army-cost 子导航自然流 flex
+  await openAt(page, '/bonuses', { width: 360, height: 760 }, 'light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator('nav.team-sections')).toHaveCount(0);
 
   await page.locator('header.topbar button[aria-controls="main-navigation"]').click();
-  const compareDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-compare') });
+  const compareDetails = page.locator('#main-navigation details.tools-group', { has: page.locator('#tools-reference') });
   await expect(compareDetails).toHaveAttribute('open', '');
 
   await openAt(page, '/production?mode=army-cost', { width: 360, height: 760 }, 'light');
@@ -406,7 +406,7 @@ test('Issue 1637 AC-6/AC-7: ArmyCost CalcDock 断点/编辑态/分享去重及�
     '/production?mode=train-total',
     '/production?mode=army-cost',
     '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns',
-    '/team-bonuses',
+    '/bonuses',
   ] as const;
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of [

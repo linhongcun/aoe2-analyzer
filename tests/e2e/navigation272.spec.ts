@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const groups = ['战斗模拟', '经济与建造', '文明对比与团队', '资料目录'];
+const groups = ['战斗模拟', '经济与建造', '资料与对比'];
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

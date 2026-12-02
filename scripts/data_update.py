@@ -134,7 +134,7 @@ def main():
     run(sys.executable, 'scripts/dat_source.py', '--check')
     # 顺序保留依赖：garrison_healing 读取 general/hosts；各导出器保留自身来源门禁。
     for name in ('effects', 'eco', 'market', 'garrison', 'garrison_general',
-                 'construction', 'team_bonuses', 'garrison_healing', 'relic_income', 'generate_resource', 'charge_attack', 'army_research'):
+                 'construction', 'garrison_healing', 'relic_income', 'generate_resource', 'charge_attack', 'army_research'):
         run(sys.executable, 'scripts/%s_build.py' % name)
     run('npx', 'vite-node', 'scripts/army_cost_usage_build.ts')
     run('npx', 'vite-node', 'scripts/sim_research_prices_build.ts')

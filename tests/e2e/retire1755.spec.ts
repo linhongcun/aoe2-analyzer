@@ -18,9 +18,8 @@ test('#1755 旧天梯与团队搭配地址单次 replace 重定向并丢弃旧�
   expect(await page.evaluate(() => history.length)).toBeGreaterThan(0);
 
   await page.goto('./#/team-fit?v=1&mates=Britons&candidate=Franks');
-  await expect.poll(() => new URL(page.url()).hash).toBe('#/team-bonuses');
-  await expect(page.getByTestId('team-bonuses-page')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: '团队加成一屏汇总', exact: true })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/');
+  await expect(page.locator('#home')).toBeVisible();
 });
 
 test('#1755 阿拉伯地图忽略旧天梯统计参数且不渲染天梯推荐', async ({ page }) => {
@@ -40,7 +39,7 @@ test('#1755 阿拉伯地图忽略旧天梯统计参数且不渲染天梯推荐',
   expect(gap).toBe(12);
 });
 
-test('#1755 下线词不再进入搜索，保留别名仍直达团队加成', async ({ page }) => {
+test('#1755 下线词不再进入搜索，团队词也不复活汇总页', async ({ page }) => {
   await page.goto('./#/');
   await page.getByRole('button', { name: '全局搜索', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '全局搜索' });
@@ -50,8 +49,6 @@ test('#1755 下线词不再进入搜索，保留别名仍直达团队加成', as
   }
   for (const term of ['团队', '团队加成', '队伍加成']) {
     await dialog.getByRole('combobox').fill(term);
-    await expect(dialog.getByRole('option', { name: /团队加成/ }).first()).toBeVisible();
+    await expect(dialog.getByRole('option').filter({ hasText: '团队加成' })).toHaveCount(0);
   }
-  await dialog.getByRole('combobox').press('Enter');
-  await expect.poll(() => new URL(page.url()).hash.split('?')[0]).toBe('#/team-bonuses');
 });

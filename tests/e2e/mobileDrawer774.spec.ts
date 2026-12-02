@@ -44,13 +44,13 @@ test('#774 @360 抽屉变短、外观在首屏、工具只展开当前组', asyn
   await expect(quickLinks.first()).toBeInViewport();
   await expect(nav.locator('.drawer-quick a[href="#/civs"]')).toHaveCount(0);
 
-  // 只展开当前页所在组：/bonuses → 资料目录（第 4 组）。
+  // 只展开当前页所在组：/bonuses → 资料与对比（第 3 组）。
   const groups = toolsGroups(page);
-  await expect(groups).toHaveCount(4);
-  await expect(groups.nth(3)).toHaveJSProperty('open', true);
-  for (const index of [0, 1, 2]) await expect(groups.nth(index)).toHaveJSProperty('open', false);
-  await expect(groups.nth(3).locator('summary')).toContainText('资料目录');
-  await expect(groups.nth(3).locator('a[href="#/bonuses"]')).toBeVisible();
+  await expect(groups).toHaveCount(3);
+  await expect(groups.nth(2)).toHaveJSProperty('open', true);
+  for (const index of [0, 1]) await expect(groups.nth(index)).toHaveJSProperty('open', false);
+  await expect(groups.nth(2).locator('summary')).toContainText('资料与对比');
+  await expect(groups.nth(2).locator('a[href="#/bonuses"]')).toBeVisible();
 
   // 外观段在首屏内可见（不必滚动），并且能立即切换主题。
   const appearance = page.getByRole('radiogroup', { name: '外观', exact: true });
@@ -85,7 +85,7 @@ test('#774 @360 其余工具组可折叠、键盘可操作且展开为真 2 列'
   await page.keyboard.press('Space');
   await expect(combat).toHaveJSProperty('open', false);
   // 当前组不受影响。
-  await expect(groups.nth(3)).toHaveJSProperty('open', true);
+  await expect(groups.nth(2)).toHaveJSProperty('open', true);
 });
 
 test('#774 @360 /market 只默认展开经济与建造组', async ({ page }) => {
@@ -95,7 +95,7 @@ test('#774 @360 /market 只默认展开经济与建造组', async ({ page }) => 
   await expect(groups.nth(1)).toHaveJSProperty('open', true);
   await expect(groups.nth(1)).toContainText('经济与建造');
   await expect(groups.nth(1).getByRole('link', { name: '市场买卖', exact: true })).toHaveAttribute('aria-current', 'page');
-  for (const index of [0, 2, 3]) await expect(groups.nth(index)).toHaveJSProperty('open', false);
+  for (const index of [0, 2]) await expect(groups.nth(index)).toHaveJSProperty('open', false);
 });
 
 test('#774 @360 工具面板不再重复上方「百科」的 4 项', async ({ page }) => {
@@ -103,22 +103,22 @@ test('#774 @360 工具面板不再重复上方「百科」的 4 项', async ({ p
   await openDrawer(page, '/market');
   // 百科组里的 4 项仍在抽屉上方。
   for (const [label, href] of WIKI_NAV) await expect(page.locator('nav.mainnav a', { hasText: label }).first()).toHaveAttribute('href', href);
-  // 展开「资料目录」组后，工具面板内不应再出现这 4 项。
-  await toolsGroups(page).nth(3).locator('summary').click();
-  await expect(toolsGroups(page).nth(3)).toHaveJSProperty('open', true);
+  // 展开「资料与对比」组后，工具面板内不应再出现这 4 项。
+  await toolsGroups(page).nth(2).locator('summary').click();
+  await expect(toolsGroups(page).nth(2)).toHaveJSProperty('open', true);
   for (const [, href] of WIKI_NAV) await expect(page.locator(`#tools-menu a[href="${href}"]`), `${href} 不应在工具面板重复`).toHaveCount(0);
   await expect(page.locator('nav.mainnav a[href="#/civs"]')).toHaveCount(1);
 });
 
-test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 13 项、平铺无折叠、剔除顶栏 5 百科项）', async ({ page }) => {
+test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（3 组 12 项、平铺无折叠、剔除顶栏 5 百科项）', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/bonuses');
   await page.getByRole('button', { name: '工具', exact: true }).click();
   const panel = page.locator('#tools-menu');
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.tools-group-title')).toHaveText(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
+  await expect(panel.locator('.tools-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(13);
+  await expect(panel.getByRole('link')).toHaveCount(12);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(1);
   // 桌面不渲染抽屉里的外观段（外观仍在页头主题按钮）。

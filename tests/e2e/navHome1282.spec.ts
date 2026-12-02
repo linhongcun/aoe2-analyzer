@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const GROUPS = ['战斗模拟', '经济与建造', '文明对比与团队', '资料目录'];
+const GROUPS = ['战斗模拟', '经济与建造', '资料与对比'];
 const TOPBAR_WIKI_HREFS = ['#/civs', '#/units', '#/buildings', '#/techs', '#/maps'];
 const EXTENDED_REF_HREFS = ['#/bonuses'];
 
@@ -29,8 +29,8 @@ for (const width of [390, 1280])
       const titles = page.locator('#home .home-group-title');
       await expect(titles).toHaveText(GROUPS);
       const tops = await titles.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
-      expect(tops[0]!).toBeLessThan(tops[3]!);
-      expect(tops[1]!).toBeLessThan(tops[3]!);
+      expect(tops[0]!).toBeLessThan(tops[2]!);
+      expect(tops[1]!).toBeLessThan(tops[2]!);
       expect(
         await page.locator('#home .num').evaluateAll((items) =>
           items.every((item) => {
@@ -43,7 +43,7 @@ for (const width of [390, 1280])
     });
 
 for (const width of [1031, 1280])
-  test(`#1282 桌面「工具」下拉去重至 13 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
+  test(`#1282 桌面「工具」下拉去重至 12 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('./#/');
     const trigger = page.getByRole('button', { name: '工具', exact: true });
@@ -51,7 +51,7 @@ for (const width of [1031, 1280])
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-title')).toHaveText(GROUPS);
-    await expect(panel.getByRole('link')).toHaveCount(13);
+    await expect(panel.getByRole('link')).toHaveCount(12);
     for (const href of TOPBAR_WIKI_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 不应重复`).toHaveCount(0);
     for (const href of EXTENDED_REF_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 应保留`).toHaveCount(1);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);

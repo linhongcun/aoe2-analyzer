@@ -32,7 +32,6 @@ async function open(page: Page, path: string) {
 const FIRST_SCREEN: { path: string; input: string; result: string }[] = [
   { path: '/construction', input: '施工文明', result: '#construction-result-title' },
   { path: '/market', input: '文明', result: '#market-compare-title' },
-  { path: '/team-bonuses', input: '玩家 1 文明', result: '[data-testid="team-summary"]' },
   { path: '/eco-payoff', input: '收益文明', result: '#eco-result h2' },
   { path: '/relic-income', input: '圣物文明', result: '#relic-result-title' },
   { path: '/garrison-healing', input: '回血文明', result: '#healing-result-title' },
@@ -67,7 +66,7 @@ test('#962 1280 首屏里，条件和结果标题都在 844 以内，右栏不�
   test.info().annotations.push({ type: 'first-screen', description: measured.join('；') });
 });
 
-test('#962 ≤1023 单栏且条件在结果前；市场和团队加成版心与施工对齐', async ({ page }) => {
+test('#962 ≤1023 单栏且条件在结果前；市场版心与施工对齐', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 844 });
   const stacked = [
     { path: '/construction', result: '#construction-result-title' },
@@ -88,10 +87,7 @@ test('#962 ≤1023 单栏且条件在结果前；市场和团队加成版心与�
   const constructionX = await page.getByTestId('construction-page').evaluate((element) => Math.round(element.getBoundingClientRect().x));
   await open(page, '/market');
   const marketX = await page.getByTestId('market-page').evaluate((element) => Math.round(element.getBoundingClientRect().x));
-  await open(page, '/team-bonuses');
-  const teamX = await page.getByTestId('team-bonuses-page').evaluate((element) => Math.round(element.getBoundingClientRect().x));
   expect(Math.abs(marketX - constructionX)).toBeLessThan(2);
-  expect(Math.abs(teamX - constructionX)).toBeLessThan(2);
   expect(constructionX).toBeGreaterThanOrEqual(40);
   expect(constructionX).toBeLessThanOrEqual(42);
 });
@@ -112,13 +108,6 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
   await page.getByLabel('食物库存', { exact: true }).fill('-1');
   await expect(page.getByText('输入无效，暂停计算', { exact: true }).first()).toBeVisible();
 
-  await open(page, '/team-bonuses');
-  const teamFoot = page.locator('.tool-foot');
-  await expect(teamFoot).toContainText('包含本人，按效果来源汇总');
-  await expect(teamFoot).toContainText('研究状态只用于此页记录');
-  await expect(teamFoot.locator('details')).not.toHaveAttribute('open');
-  await expect(page.getByTestId('team-summary')).toBeVisible();
-
   await open(page, '/eco-payoff');
   await expect(page.locator('#eco-result [data-testid="eco-lead"]')).toBeVisible();
   await expect(page.locator('.tool-foot')).toContainText('评估伐木、采金、采石通用科技及适用的文明采集独特科技的一次升级');
@@ -133,7 +122,7 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
 
 test('#962 390 宽无横向溢出，底部操作条仍可点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/construction', '/market', '/team-bonuses']) {
+  for (const path of ['/construction', '/market', '/relic-income']) {
     await open(page, path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }

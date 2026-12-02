@@ -349,13 +349,6 @@
   border-radius: var(--radius-pill);
 }
 
-.compare-team-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 13px;
-}
-
 .compare-section-nav {
   display: flex;
   flex-wrap: nowrap;

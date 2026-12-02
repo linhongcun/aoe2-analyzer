@@ -17,6 +17,10 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const drawerGroups = TOOL_GROUPS.map((group) => ({
+    group,
+    sections: group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key)),
+  })).filter((entry) => entry.sections.length > 0);
   const on = toolsPath(path);
   const groupKey = currentGroupKey(path);
   const visibleItems = () =>
@@ -48,8 +52,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
     return (
       <div className="tools" ref={ref}>
         <div ref={panel} id="tools-menu" className="tools-panel" onKeyDown={move}>
-          {TOOL_GROUPS.map((group) => {
-            const sections = group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
+          {drawerGroups.map(({ group, sections }) => {
             const subs = splitGroupSubgroups(group, sections);
             return (
               <details key={group.key} className="tools-group" open={group.key === groupKey}>
@@ -79,7 +82,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
   const desktopGroups = TOOL_GROUPS.map((group) => ({
     group,
     sections: group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key)),
-  }));
+  })).filter((entry) => entry.sections.length > 0);
   const renderDesktopGroup = (entry: (typeof desktopGroups)[number], extraClass = '') => {
     const { group, sections } = entry;
     const subs = splitGroupSubgroups(group, sections);
@@ -105,7 +108,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
             ))}
           </div>
         ) : (
-          sections.map((s) => <NavItem key={s.key} s={s} path={path} />)
+          <div className="tools-group-links">{sections.map((s) => <NavItem key={s.key} s={s} path={path} />)}</div>
         )}
       </section>
     );
@@ -167,7 +170,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
       >
         {leading.map((entry) => renderDesktopGroup(entry))}
         {stacked.length > 0 && (
-          <div className="tools-col-stack">{stacked.map((entry, idx) => renderDesktopGroup(entry, idx > 0 ? 'tools-group--stacked' : ''))}</div>
+          <div className="tools-col-stack">{stacked.map((entry) => renderDesktopGroup(entry))}</div>
         )}
       </div>
     </div>

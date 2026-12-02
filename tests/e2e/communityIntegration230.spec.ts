@@ -35,16 +35,10 @@ async function touchTarget(link: Locator) {
   expect(box!.width).toBeGreaterThanOrEqual(44);
   expect(box!.height).toBeGreaterThanOrEqual(44);
 }
-async function compareCiv(page: Page, slot: 'A' | 'B', civ: string) {
-  await page.getByRole('button', { name: new RegExp(`^文明 ${slot}：`) }).click();
-  await page.locator(`[role="option"][data-civ="${civ}"]`).click();
-}
-
 test('#230 窄屏首页三个规划入口可键盘访问并进入真实页面', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   for (const [, path, pageId] of [
     ['多人施工', '/construction', 'construction-page'],
-    ['团队加成', '/team-bonuses', 'team-bonuses-page'],
     ['驻军回血', '/garrison-healing', 'garrison-healing-page'],
   ]) {
     await page.goto('./#/');
@@ -185,23 +179,4 @@ test('#230 非法驻军配置不生成回血迁移入口', async ({ page }) => {
   await expect(page.getByTestId('garrison-preview').getByRole('alert')).toBeVisible();
   await expect(page.getByRole('link', { name: '按此单位查看驻军回血', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '查看单目标回血，进入后选择对象', exact: true })).toHaveCount(0);
-});
-
-test('#230 文明对比携带两名玩家及重复文明顺序，队伍页来源保留两个提供者', async ({ page }) => {
-  await page.goto('./#/compare');
-  await compareCiv(page, 'A', 'Berbers');
-  await compareCiv(page, 'B', 'Berbers');
-  await page.getByRole('link', { name: '查看这两个文明的团队加成来源', exact: true }).click();
-  await expect(page.getByTestId('team-bonuses-page')).toBeVisible();
-  expect(Object.fromEntries(hashQuery(page))).toEqual({ tv: '1', players: 'Berbers,Berbers', age: '4', target: 'all', unit: '', researched: '' });
-  await expect(page.getByRole('button', { name: '玩家 1 文明：柏柏尔', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '玩家 2 文明：柏柏尔', exact: true })).toBeVisible();
-  const source = page.getByTestId('team-bonus-Berbers-team');
-  await expect(source).toHaveCount(1);
-  await expect(source.getByRole('link', { name: '玩家 1 · 柏柏尔', exact: true })).toBeVisible();
-  await expect(source.getByRole('link', { name: '玩家 2 · 柏柏尔', exact: true })).toBeVisible();
-  await expect(page.getByTestId('team-technology-578').getByRole('checkbox')).not.toBeChecked();
-  await page.goBack();
-  await expect(page.getByRole('button', { name: '文明 A：柏柏尔', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '文明 B：柏柏尔', exact: true })).toBeVisible();
 });

@@ -15,45 +15,39 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('#775 全站统一叫「团队加成」，旧叫法只保留为搜索别名', async ({ page }) => {
+test('#775 团队加成保留 1v1 语义且退役汇总页零复活', async ({ page }) => {
   // 工具菜单与入口文案
   await page.goto('./#/');
   await expect(page.locator('#home h1')).toBeVisible();
   await page.getByRole('button', { name: '工具', exact: true }).click();
   const tools = page.locator('#tools-menu');
-  await expect(tools.getByRole('link', { name: '团队加成', exact: true })).toHaveCount(1);
+  await expect(tools.getByRole('link', { name: '团队加成', exact: true })).toHaveCount(0);
   await expect(tools.getByRole('link', { name: '团队', exact: true })).toHaveCount(0);
   await expect(tools.getByRole('link', { name: '文明搭配', exact: true })).toHaveCount(0);
   expect(await tools.innerText()).not.toContain('队伍加成');
 
-  // #/bonuses 的说明与按钮
+  // #/bonuses 保留各文明 1v1 团队加成行，但不再外链汇总页
   await page.goto('./#/bonuses');
-  await expect(page.getByRole('link', { name: '按玩家阵容汇总团队加成', exact: true })).toBeVisible();
+  await expect(page.locator('#blist')).toBeVisible();
+  await expect(page.getByRole('link', { name: '按玩家阵容汇总团队加成', exact: true })).toHaveCount(0);
   const bonuses = await page.locator('main').innerText();
   expect(bonuses).toContain('团队加成');
   expect(bonuses).not.toContain('队伍加成');
 
-  // #/team-bonuses 页内三种层级与浏览器标题
+  // 旧汇总地址回首页，不再出现页内层级或专属标题
   await page.goto('./#/team-bonuses');
-  await expect(page.getByRole('heading', { level: 1, name: '团队加成一屏汇总', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: '常驻团队加成', exact: true })).toBeVisible();
-  const teamBonuses = await page.locator('main').innerText();
-  expect(teamBonuses).toContain('团队加成');
-  expect(teamBonuses).not.toContain('队伍加成');
-  await expect(page).toHaveTitle(`团队加成 | ${SITE}`);
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/');
+  await expect(page.getByRole('heading', { level: 1, name: '团队加成一屏汇总', exact: true })).toHaveCount(0);
+  await expect(page).toHaveTitle(SITE);
 
-  // 旧叫法仍能搜到同一页面（搜索别名兼容）
-  await page.goto('./#/');
-  await expect(page.locator('#home h1')).toBeVisible();
+  // 旧叫法与团队词均不再搜出退役汇总页
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
   const input = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
-  await input.fill('队伍加成');
-  const options = dialog.getByRole('listbox', { name: '搜索结果', exact: true }).getByRole('option');
-  const hit = options.filter({ hasText: '团队' }).first();
-  await expect(hit).toBeVisible();
-  await hit.click();
-  await expect(page).toHaveURL(/#\/team-bonuses$/);
+  for (const term of ['队伍加成', '团队加成']) {
+    await input.fill(term);
+    await expect(dialog.locator('.cmdk-list [role="option"]').filter({ hasText: '团队加成' })).toHaveCount(0);
+  }
 });
 
 test('#775 / Issue 1636 全站统一页脚不再重复输出对比评分免责', async ({ page }) => {

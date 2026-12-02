@@ -438,3 +438,19 @@ describe('#227 construction', () => {
     }
   });
 });
+
+describe('#273 第 4 组：多人施工按条件出现的提示', () => {
+  it.each(['Spanish', 'Romans'])('%s：建造速度加成提示', (civ) => {
+    const r = calc({ civ });
+    expect(r.warnings).toContain('本工具计入了这个文明的建造速度加成，结果可能和开局模拟不同。');
+    expect(r.warnings.join()).not.toMatch(/旧开局模型|原字段/);
+  });
+  it('城镇中心：150 秒提示', () => {
+    const r = calc({ buildingId: 109 });
+    expect(r.warnings).toContain('按游戏里实际建造城镇中心的 150 秒计算，和其他页面里的 100 秒不是同一个口径。');
+    expect(r.warnings.join()).not.toMatch(/施工附属物|基数|旧详情|开局模型/);
+  });
+  it('其他文明、其他建筑不出现这两条', () => {
+    expect(calc({ civ: 'Franks', buildingId: 70 }).warnings.join()).not.toMatch(/建造速度加成|150 秒/);
+  });
+});

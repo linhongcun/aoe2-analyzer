@@ -60,7 +60,7 @@ describe('#486 current DE188329 data', () => {
     },
   );
 
-  it('records the same reviewed DAT in effects and team-source exports', () => {
+  it('records the same reviewed DAT in effects', () => {
     const effects = JSON.parse(readFileSync('data/game/effects.json', 'utf8')) as {
       meta: { sources: { id: string; commit: string; sha256?: string; patch: string }[] };
     };
@@ -68,12 +68,6 @@ describe('#486 current DE188329 data', () => {
     expect(source?.commit).toBe('e293dc1');
     expect(source?.sha256).toBe(datSha);
     expect(source?.patch).toBe('DE Update 188329 (2026-10-28)');
-    const teams = JSON.parse(readFileSync('data/game/team_bonuses.json', 'utf8')) as {
-      meta: { patch: number; dat: { commit: string; sha256: string } };
-    };
-    expect(teams.meta.patch).toBe(188329);
-    expect(teams.meta.dat.commit).toBe(pins.sources.dat.commit);
-    expect(teams.meta.dat.sha256).toBe(datSha);
   });
 
   it('documents either the cold-cache placeholder or a zero hot diff', () => {

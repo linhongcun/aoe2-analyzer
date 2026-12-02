@@ -81,12 +81,6 @@
       "kind": "generator"
     },
     {
-      "script": "scripts/team_bonuses_build.py",
-      "args": [],
-      "when": "always",
-      "kind": "generator"
-    },
-    {
       "script": "scripts/garrison_healing_build.py",
       "args": [],
       "when": "always",

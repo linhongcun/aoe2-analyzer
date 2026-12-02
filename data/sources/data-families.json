@@ -194,14 +194,6 @@
       "auditStatus": "reproduced-by-check"
     },
     {
-      "file": "data/game/team_bonuses.json",
-      "generator": "scripts/team_bonuses_build.py",
-      "pin": "dat",
-      "check": ["python3 scripts/team_bonuses_build.py --check"],
-      "tests": ["tests/py/test_team_bonuses228.py", "tests/unit/teamBonuses228.test.ts"],
-      "auditStatus": "reproduced-by-check"
-    },
-    {
       "file": "data/game/garrison_hosts.json",
       "generator": null,
       "pin": "manual",

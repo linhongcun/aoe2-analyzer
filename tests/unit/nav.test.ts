@@ -44,7 +44,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
-  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 13 项', () => {
+  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 12 项', () => {
     const html = home();
     const menu = TOOL_GROUPS.flatMap((group) => group.sections);
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
@@ -62,19 +62,18 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(true);
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
-    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(13);
+    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(12);
     expect(menuHtml).not.toContain('tools-footer');
   });
 
-  it('四组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
+  it('三组按登记的显式顺序渲染，有标题与任务说明且去重后组内图标互不重复', () => {
     const html = home();
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
-      expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '文明对比与团队', '资料目录']);
+      expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '资料与对比']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
         ['duel', 'simulator', 'siege', 'garrison-healing'],
         ['production', 'eco-payoff', 'builds', 'construction', 'relic-income', 'market'],
-        ['compare', 'team-bonuses'],
-        ['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
+        ['compare', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
       ]);
       for (const group of groups) {
         expect(group.desc.length).toBeGreaterThan(0);
@@ -120,7 +119,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('ToolsMenu 抽屉态直展四组无二级按钮，首页与百科页及非工具页零展开，桌面平铺无折叠', () => {
+  it('ToolsMenu 抽屉态直展三组无二级按钮，首页与百科页及非工具页零展开，桌面平铺无折叠', () => {
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
     const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
@@ -128,7 +127,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     for (const path of ['/', '/civs', '/civ/Franks', '/about-data']) {
       const html = renderDrawer(path);
       expect(html, path).not.toContain('<button');
-      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(4);
+      expect(html.match(/<details\b/g) ?? [], path).toHaveLength(3);
       expect(openDetailsCount(html), `${path} 不应展开任何工具组`).toBe(0);
     }
 
@@ -146,7 +145,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     const desktopHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: false })));
     expect(desktopHtml).toContain('<button');
     expect(desktopHtml).not.toContain('<details');
-    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(4);
+    expect(desktopHtml.match(/<section\b/g) ?? []).toHaveLength(3);
     expect(desktopHtml).not.toContain('tools-footer');
   });
 
@@ -155,20 +154,12 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(economy.sections.map((s) => s.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
   });
 
-  it('团队加成独立归入文明对比与团队分组并自动展开抽屉，退役团队页不进入主导航与首页', () => {
-    const renderDrawer = (path: string) =>
-      renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
-    const openDetailsCount = (html: string) => (html.match(/<details\b[^>]*\bopen(?:=""|(?=\s|>))/g) ?? []).length;
-
-    expect(sectionOf('/team-bonuses')?.key).toBe('team-bonuses');
+  it('退役团队页不进入主导航与首页', () => {
+    expect(sectionOf('/team-bonuses')).toBeUndefined();
     expect(sectionOf('/team-fit')).toBeUndefined();
     expect(sectionOf('/team-plan')).toBeUndefined();
-    const html = renderDrawer('/team-bonuses');
-    expect(openDetailsCount(html), '/team-bonuses').toBe(1);
-    expect(html, '/team-bonuses').toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-compare"/);
-    expect(ALL.some((s) => s.key === 'team-bonuses')).toBe(true);
-    expect(ALL.some((s) => s.key === 'team-fit' || s.key === 'team-plan')).toBe(false);
-    expect(HOME_GROUPS.flatMap((group) => group.sections).some((s) => s.key === 'team-fit' || s.key === 'team-plan')).toBe(false);
+    expect(ALL.some((s) => s.key === 'team-bonuses' || s.key === 'team-fit' || s.key === 'team-plan')).toBe(false);
+    expect(HOME_GROUPS.flatMap((group) => group.sections).some((s) => s.key === 'team-bonuses' || s.key === 'team-fit' || s.key === 'team-plan')).toBe(false);
   });
 
   it('规划中模块不进入首页与工具菜单', () => {
@@ -197,7 +188,6 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ['/matchup/ops1754-unknown', 'none', null],
       ['/bonuses', 'detail', 'reference'],
       ['/market', 'detail', 'economy'],
-      ['/team-bonuses', 'detail', 'compare'],
     ] as const) {
       const placement = navPlacement(path);
       expect(placement.type, path).toBe(type);
@@ -205,11 +195,11 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('移动抽屉分组剔除 4 个常用工具后恰为 9 项且 href 不重复', () => {
+  it('移动抽屉分组剔除 4 个常用工具后恰为 8 项且 href 不重复', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
     const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(hrefs).toHaveLength(9);
-    expect(new Set(hrefs).size).toBe(9);
+    expect(hrefs).toHaveLength(8);
+    expect(new Set(hrefs).size).toBe(8);
     for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
   });
 });

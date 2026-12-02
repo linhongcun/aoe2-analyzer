@@ -13,7 +13,6 @@ const targets = [
   ['buildings', 'data-buildings.json', "import type { Building } from '../../../domain/types';", "Omit<Building, 'dlc' | 'type'>[]"],
   ['garrison-healing', 'data-garrison-healing.json', "import type { GarrisonHealingData } from '../../../domain/garrisonHealing';", 'GarrisonHealingData'],
   ['page-metadata', 'data-page-metadata.json', "import type { PageMeta } from '../../../domain/sharePage';", 'Record<string, PageMeta>'],
-  ['team-bonuses', 'data-team-bonuses.json', "import type { TeamBonusData } from '../../../domain/teamBonuses';", 'TeamBonusData'],
   ['civ-evaluation', 'data-civ-evaluation.json', "import type { CivEvaluationData } from '../../../domain/civEvaluationTypes';", 'CivEvaluationData'],
   [
     'civ-evaluation-naval',
