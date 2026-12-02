@@ -13,32 +13,25 @@ async function expectPublicBuildSource(page: Page, id: string) {
     await expect(sources).toContainText('MIT License');
     await expect(sources).toContainText('Mehmet Kaan Demir');
     await expect(sources.getByRole('link').first()).toHaveAttribute('href', /^https:\/\/aoe2guide\.com\/en\/builds\//);
+    await expect(sources.locator('.tl-source-url').first()).toContainText('https://aoe2guide.com/en/builds/');
     await expect(sources).toContainText('2026-10-11');
   }
 }
 
-test('#442 跟练来源去掉内部定位并保留归属', async ({ page }) => {
-  await page.goto('./#/builds?bo=scouts-18&view=practice');
-  await expectPublicBuildSource(page, 'scouts-18');
-});
+for (const id of BUILD_IDS) {
+  test(`#442 ${id} 时间线底部来源公开且完整`, async ({ page }) => {
+    await page.goto(`./#/builds?bo=${id}`);
+    await expectPublicBuildSource(page, id);
+  });
+}
 
-for (const id of BUILD_IDS)
-  for (const view of ['practice', 'print']) {
-    test(`#442 ${id} ${view} 来源公开且完整`, async ({ page }) => {
-      await page.goto(`./#/builds?bo=${id}&view=${view}`);
-      await expectPublicBuildSource(page, id);
-    });
-  }
-
-test('#442 展开开局列表也只显示公开来源', async ({ page }) => {
-  await page.goto('./#/builds');
-  const source = page.locator('[data-t="bo-source"]').filter({ hasText: '18pop-scouts' });
-  await source.evaluate((element) => element.closest('details')?.setAttribute('open', ''));
-  await expect(source).toBeVisible();
-  await expect(source).not.toContainText(internalText);
-  await expect(source).toContainText('MIT License');
-  await expect(source).toContainText('Mehmet Kaan Demir');
-});
+for (const view of ['practice', 'print'] as const) {
+  test(`#442 旧链接 view=${view} 清除 view 后仍展示完整公开来源`, async ({ page }) => {
+    await page.goto(`./#/builds?bo=scouts-18&view=${view}`);
+    await expect.poll(() => new URL(page.url()).hash).toBe('#/builds?bo=scouts-18');
+    await expectPublicBuildSource(page, 'scouts-18');
+  });
+}
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark']) {
@@ -50,14 +43,10 @@ for (const width of [360, 375, 390, 1280])
       });
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
-      for (const view of ['practice', 'print']) {
-        await page.goto(`./#/builds?bo=fast-castle-knights&view=${view}`);
-        await expectPublicBuildSource(page, 'fast-castle-knights');
-        if (view === 'print') await page.emulateMedia({ media: 'print' });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        await buildSources(page).screenshot({ path: info.outputPath(`build-source-${view}-${width}-${theme}.png`) });
-        await page.emulateMedia({ media: 'screen' });
-      }
+      await page.goto('./#/builds?bo=fast-castle-knights');
+      await expectPublicBuildSource(page, 'fast-castle-knights');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await buildSources(page).screenshot({ path: info.outputPath(`build-source-timeline-${width}-${theme}.png`) });
       expect(errors).toEqual([]);
     });
   }

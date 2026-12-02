@@ -239,10 +239,6 @@
     "py": "penhuochuanhedeluomengzhanjiandegongjisudu",
     "pyi": "phchdlmzjdgjsd"
   },
-  "团战分工": {
-    "py": "tuanzhanfengong",
-    "pyi": "tzfg"
-  },
   "团队加成": {
     "py": "tuanduijiacheng",
     "pyi": "tdjc"
@@ -502,10 +498,6 @@
   "所有单位的黄金费用 -20%": {
     "py": "suoyoudanweidehuangjinfeiyong",
     "pyi": "sydwdhjfy"
-  },
-  "手填复盘": {
-    "py": "shoutianfupan",
-    "pyi": "stfp"
   },
   "扳指、帕提亚战术免费": {
     "py": "banzhipatiyazhanshumianfei",

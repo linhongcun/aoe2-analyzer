@@ -113,9 +113,13 @@ for (const civ of special) {
     );
   }
 }
-const sourceFiles = execFileSync('git', ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src/domain', 'src/data', 'data/game', 'data/reference/domain'], {
-  encoding: 'utf8',
-})
+const sourceFiles = execFileSync(
+  'git',
+  ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src/domain', 'src/data', 'data/game'],
+  {
+    encoding: 'utf8',
+  },
+)
   .split('\0')
   .filter(Boolean)
   .sort();

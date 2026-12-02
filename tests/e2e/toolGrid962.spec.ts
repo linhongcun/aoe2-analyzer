@@ -157,12 +157,6 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
   const castleExampleY = await top(castleExample);
   expect(castleExampleY).toBeLessThan(castleResult);
 
-  await open(page, '/team-plan');
-  await expect(page.getByRole('button', { name: '载入开放陆地4v4范例', exact: true })).toBeVisible();
-  await expect(page.locator('.tool-foot')).toContainText('只核对固定数据与玩家明确确认的形态升级、解锁和生产建筑。');
-
-  await page.goto('./#/start');
-  await expect(page.locator('header.tool-head')).toHaveCount(0);
   await open(page, '/production');
   await expect(page.getByRole('navigation', { name: '生产模式' })).toBeVisible();
   await expect(page.locator('.tool-grid')).toBeVisible();

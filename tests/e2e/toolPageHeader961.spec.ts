@@ -15,10 +15,8 @@ const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/matchup/mixed-army', title: '混兵情境卡', top: 'crumbs' },
   { path: '/matchup/castle-defense', title: '城堡前置应对', top: 'crumbs' },
   { path: '/team-fit', title: '文明搭配', top: 'crumbs' },
-  { path: '/team-plan', title: '团战分工计划', top: 'crumbs' },
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
-  { path: '/match-review', title: '手填复盘与下局目标', top: 'crumbs' },
   { path: '/siege', title: '攻城拆建筑', top: 'crumbs' },
 ];
 
@@ -70,7 +68,7 @@ test('#961 工具页 h1 左对齐，并与面包屑或团队分段左缘对齐',
           return rect.width > 0 && rect.height > 0 && node.getAttribute('class')?.includes('calc-dock-jump') !== true;
         }).length,
     );
-    expect(visible, item.path).toBeLessThanOrEqual(item.path === '/match-review' || item.path === '/team-plan' ? 3 : 2);
+    expect(visible, item.path).toBeLessThanOrEqual(2);
   }
 });
 
@@ -88,7 +86,6 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(page.getByRole('link', { name: '约定团战分工与支援', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '按明确来源预览圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
 
-
   await open(page, '/siege');
   const siegeHead = page.locator('header.tool-head');
   await expect(siegeHead.getByRole('button', { name: '复制分享链接', exact: true })).toBeVisible();
@@ -103,8 +100,6 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
 
   const eyebrows: Record<string, string> = {
     '/team-fit': EYEBROWS[1]!,
-    '/team-plan': EYEBROWS[2]!,
-    '/match-review': EYEBROWS[6]!,
     '/matchup/scouting': EYEBROWS[7]!,
   };
   for (const [path, text] of Object.entries(eyebrows)) {
@@ -134,7 +129,7 @@ test('#961 宽屏按钮视觉 36px、热区 44px，窄屏不横向溢出', async
   expect((await related.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/construction', '/market', '/match-review', '/team-bonuses']) {
+  for (const path of ['/construction', '/market', '/team-bonuses']) {
     await page.goto('./#' + path);
     await expect(page.locator('header.tool-head h1')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -157,42 +152,6 @@ test('#961 ≥1024 隐藏看结果，更窄时显示，底部条可点', async (
   await expect(page.locator('#construction-result-title')).toBeFocused();
 });
 
-test('#961 更多菜单键盘循环，Esc 回到按钮，清空对话框关闭后焦点回到更多', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 844 });
-  await open(page, '/match-review');
-  const more = page.getByRole('button', { name: '更多', exact: true });
-  await expect(page.getByRole('button', { name: '求助摘要与打印', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '备份与恢复', exact: true })).toBeVisible();
-  await more.focus();
-  await page.keyboard.press('ArrowDown');
-  const retry = page.getByRole('menuitem', { name: '重试保存本页', exact: true });
-  const clear = page.getByRole('menuitem', { name: '清空本页内容', exact: true });
-  await expect(retry).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('ArrowDown');
-  await expect(clear).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(retry).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(clear).toBeFocused();
-  await page.keyboard.press('Home');
-  await expect(retry).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('menu', { name: '更多' })).toHaveCount(0);
-  await page.keyboard.press('Enter');
-  await expect(retry).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: '确认清空本页内容？', exact: true });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(dialog).not.toBeVisible();
-  await expect(more).toBeFocused();
-});
-
 test('#961 复制方案链接仍使用原来的 construction 分享地址', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
@@ -207,10 +166,7 @@ test('#961 复制方案链接仍使用原来的 construction 分享地址', asyn
   await expect(page.getByTestId('construction-seconds')).toHaveText(before);
 });
 
-test('#961 开一局不套工具页头，持续生产只改页头', async ({ page }) => {
-  await page.goto('./#/start');
-  await expect(page.locator('header.tool-head')).toHaveCount(0);
-  await expect(page.locator('#start-title')).toBeVisible();
+test('#961 持续生产只改页头且保留相关入口', async ({ page }) => {
   await open(page, '/production');
   await expect(page.getByRole('navigation', { name: '生产模式' })).toBeVisible();
   await expect(page.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');

@@ -89,20 +89,15 @@ for (const width of [360, 375, 390, 1280])
       expect(await wrappedNumericUnits(page)).toEqual([]);
       await overflow(page);
       await page.screenshot({ path: info.outputPath(`bengalis197-bonus0-${width}-${theme}.png`), fullPage: true });
-      for (const view of ['practice', 'print']) {
-        await page.goto(`./#/builds?bo=fast-castle-knights&civ=Bengalis&view=${view}`);
-        if (view === 'print') await page.emulateMedia({ media: 'print' });
-        await expect(page.locator('.bp-context')).toContainText(housingNote);
-        await expect(page.locator('.bp-context')).toContainText(knightNote);
-        await expect(page.locator('.bp-context .nw').filter({ hasText: /^2个村民$/ })).not.toHaveCount(0);
-        const sources = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
-        await expect(sources).toContainText('满住房');
-        await expect(sources.locator('a[href^="https://"]')).not.toHaveCount(0);
-        expect(await wrappedNumericUnits(page)).toEqual([]);
-        await overflow(page);
-        await page.screenshot({ path: info.outputPath(`bengalis197-${view}-${width}-${theme}.png`), fullPage: true });
-      }
-      await page.emulateMedia({ media: 'screen' });
+      await page.goto('./#/builds?bo=fast-castle-knights&civ=Bengalis');
+      await expect(page.locator('[data-t="civ-note"]')).toContainText(housingNote);
+      await expect(page.locator('[data-t="civ-note"]')).toContainText(knightNote);
+      await expect(page.locator('[data-t="civ-note"] .nw').filter({ hasText: /^2个村民$/ })).not.toHaveCount(0);
+      const sources = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
+      await expect(sources).toContainText('满住房');
+      await expect(sources.locator('a[href^="https://"]')).not.toHaveCount(0);
+      expect(await wrappedNumericUnits(page)).toEqual([]);
+      await overflow(page);
       expect(errors).toEqual([]);
     });
 

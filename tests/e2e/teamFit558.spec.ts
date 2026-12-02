@@ -45,7 +45,7 @@ async function recordSubject(page: Page, testInfo: TestInfo, name: string, fullP
   await testInfo.attach(`${name}.png`, { path: screenshotPath, contentType: 'image/png' });
 }
 
-test('#558 正控制：既有团队加成与团战分工保持可用', async ({ page }, testInfo) => {
+test('#558 正控制：既有团队加成保持可用', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./#/team-bonuses?tv=1&players=Franks%2CPersians%2CMayans&age=4&target=all&unit=&researched=');
@@ -55,12 +55,6 @@ test('#558 正控制：既有团队加成与团战分工保持可用', async ({ 
   await expect(page.getByTestId('team-bonus-Mayans-team')).toBeVisible();
   await ready(page);
   await recordSubject(page, testInfo, 'team-bonuses-positive-control');
-  await page.goto('./#/team-plan');
-  await expect(page.getByRole('heading', { level: 1, name: '团战分工计划', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'P1 主兵种', exact: true })).toHaveValue('');
-  await expect(page.getByTestId('p1-main-status')).toContainText('未指定兵种');
-  await ready(page);
-  await recordSubject(page, testInfo, 'team-plan-positive-control');
   expect(errors).toEqual([]);
 });
 
@@ -94,7 +88,8 @@ test('#558 已选阵容入口保留法兰克候选和波斯玛雅队友', async 
   expect(next.y + next.height).toBeLessThanOrEqual(sources.y);
   const mates = await panel.locator('.tf-mate').all();
   expect((await mates[0]!.boundingBox())!.y).toBe((await mates[1]!.boundingBox())!.y);
-  await expect(panel.locator('.tf-next').getByRole('link', { name: '带入团战分工', exact: true })).toBeVisible();
+  await expect(panel.locator('.tf-next').getByRole('link', { name: '查看完整团队加成', exact: true })).toBeVisible();
+  await expect(panel.locator('.tf-next').getByRole('link', { name: '带入团战分工', exact: true })).toHaveCount(0);
 });
 
 const fitUrl = (candidate = 'Franks', mates = 'Persians,Mayans') => './#/team-fit?' + new URLSearchParams({ v: '1', mates, candidate }).toString();
@@ -231,7 +226,7 @@ test('#558 分享失败保留完整链接、复制成功有反馈且旧异步反
   await expect(page.getByRole('status')).toHaveCount(0);
 });
 
-test('#558 两既有工具实际接收文明、研究与所有阶段约定为空', async ({ page }) => {
+test('#558 团队加成工具实际接收文明且研究为空', async ({ page }) => {
   await page.goto(fitUrl());
   await fitReady(page);
   await page.getByRole('link', { name: '查看完整团队加成', exact: true }).click();
@@ -243,12 +238,6 @@ test('#558 两既有工具实际接收文明、研究与所有阶段约定为空
   ] as const)
     await expect(page.getByRole('button', { name: `玩家 ${index} 文明：${civ}`, exact: true })).toBeVisible();
   await expect(page).toHaveURL(/researched=$/);
-  await page.goBack();
-  await fitReady(page);
-  await page.getByRole('link', { name: '带入团战分工', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '团战分工计划', level: 1, exact: true })).toBeVisible();
-  for (const player of ['P1', 'P2', 'P3']) await expect(page.getByRole('combobox', { name: player + ' 主兵种', exact: true })).toHaveValue('');
-  await expect(page.getByTestId('p1-main-status')).toContainText('未指定兵种');
 });
 
 test('#558 首次直达拒绝新模型chunk后仍可编辑、可见重载恢复 [expected chunk failure]', async ({ page }, testInfo) => {

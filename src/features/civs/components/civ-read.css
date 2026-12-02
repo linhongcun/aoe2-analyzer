@@ -856,16 +856,6 @@
   outline-offset: 3px;
 }
 
-.civ-start-return {
-  border-color: var(--civ-line);
-  background: var(--civ-lift);
-}
-
-.civ-start-return small {
-  color: var(--civ-ink-3);
-  font-size: 13px;
-}
-
 @media (max-width: 900px) {
   .civ-read header.civ-identity {
     grid-template-columns: auto minmax(0, 1fr);

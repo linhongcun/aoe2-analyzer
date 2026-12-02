@@ -47,9 +47,9 @@ it('full and feature plans launch chromium through the unit suite without using 
   expect(full.unit).toEqual([]);
   expect(unitLaunchesChromium(full)).toBe(true);
   expect(testCommand(full, 'unit').args).toEqual(['vitest', 'run']);
-  const home = applyBrowserPolicy(planChanges([change('src/domain/startGame.ts')]), pr);
-  expect(home.browser).toBe('capped');
-  expect(unitLaunchesChromium(home)).toBe(false);
+  const ladder = applyBrowserPolicy(planChanges([change('src/domain/ladderQuery.ts')]), pr);
+  expect(ladder.browser).toBe('capped');
+  expect(unitLaunchesChromium(ladder)).toBe(false);
 });
 
 it('#749 the scope CLI does not schedule unit chromium for an ordinary docs or unit-only change', () => {

@@ -58,9 +58,10 @@
   .build-applicability-panel > .build-applicability > .build-applicability-links {
     gap: var(--space-1);
   }
-  .build-applicability-panel + .tl > .bp-entry {
-    margin-block: 0;
+  .build-applicability-panel + .tl > .tl-back-nav {
+    margin-block: var(--space-2) var(--space-1);
     padding: 0;
+    justify-content: flex-start;
   }
   .build-applicability-panel + .tl > .tl-params {
     margin-block: var(--space-1);

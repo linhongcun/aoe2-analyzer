@@ -136,22 +136,6 @@ for (const width of [360, 375, 390, 1280])
       // One-note638-only basis is a different canvas path; inspect the real output in both themes.
       if (width === 1280) await savePNG(page, info.outputPath(`khmer-share-download-prereq-only-${theme}.png`));
       await card.getByRole('button', { name: '关闭', exact: true }).click();
-
-      if ((width === 360 && theme === 'light') || (width === 1280 && theme === 'dark')) {
-        for (const view of ['practice', 'print']) {
-          await page.goto(`./#/builds?bo=fast-castle-boom&civ=Khmer&view=${view}`);
-          if (view === 'print') await page.emulateMedia({ media: 'print' });
-          const practice = page.locator('[data-testid="build-practice"]');
-          await expect(practice).toHaveAttribute('data-mode', view);
-          await expect(practice).toContainText(PREREQ);
-          await expect(practice).toContainText(FARM);
-          await expect(practice).toContainText(DETAIL);
-          await overflow(page);
-          await nowrap(page);
-          await page.screenshot({ path: info.outputPath(`khmer-farm-${view}-${theme}-${width}.png`), fullPage: true });
-          if (view === 'print') await page.emulateMedia({ media: 'screen' });
-        }
-      }
       expect(errors).toEqual([]);
     });
 

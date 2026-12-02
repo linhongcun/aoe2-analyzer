@@ -18,7 +18,7 @@ export const sortCivs = (civs: string[], off: string[] = []) => [...civs.filter(
 
 const AGE = ['', '黑暗', '封建', '城堡', '帝王'];
 
-const RELATED = [['赛后整理事实与下局目标', '/match-review']] as const;
+const RELATED: readonly (readonly [string, string])[] = [];
 
 /** #/builds：开局目录。到达时间按通用默认参数现算，不读开局 JSON 里手写的预计时间。 */
 function useListMeta(): Record<string, ListMeta> | null {
@@ -42,15 +42,18 @@ export default function BuildOrderList() {
   // 地址栏被 replace 成干净地址后，提示靠 history state 保留一次；换到别的链接即清除。
   // 只删非法 bo，其它查询保留。不要改成地图页那种留下无效参数、持续提示的做法。
   const currentInvalid = !!bo && !buildOrders.some((b) => b.id === bo);
+  const staleView = sp.getAll('view').some((value) => value === 'practice' || value === 'print');
   const stateInvalidBo = (location.state as { buildsInvalidBo?: boolean } | null)?.buildsInvalidBo ?? false;
   const invalidBo = currentInvalid || stateInvalidBo;
   const focusId = readBuildsFocus(location.state);
   useEffect(() => {
-    if (!currentInvalid) return;
+    if (!currentInvalid && !staleView) return;
     const next = new URLSearchParams(sp);
-    next.delete('bo');
-    setSp(next, { replace: true, state: { buildsInvalidBo: true } });
-  }, [currentInvalid, sp, setSp]);
+    if (currentInvalid) next.delete('bo');
+    if (staleView) next.delete('view');
+    const nextState = currentInvalid ? { ...((location.state as Record<string, unknown> | null) ?? {}), buildsInvalidBo: true } : location.state;
+    setSp(next, { replace: true, state: nextState });
+  }, [currentInvalid, staleView, sp, setSp, location.state]);
   useEffect(() => {
     if (!focusId || currentInvalid || typeof document === 'undefined') return;
     if (!buildOrders.some((b) => b.id === focusId)) return;
@@ -63,12 +66,11 @@ export default function BuildOrderList() {
         <TimelineLoader />
       </>
     );
-  const orderPath = (id: string, practice = false) => {
+  const orderPath = (id: string) => {
     const next = new URLSearchParams(sp);
     next.set('bo', id);
     next.delete('step');
-    if (practice) next.set('view', 'practice');
-    else next.delete('view');
+    next.delete('view');
     return `/builds?${next}`;
   };
   const civName = (en: string) => civByEn(en)?.zh ?? en;
@@ -78,7 +80,7 @@ export default function BuildOrderList() {
       <Breadcrumbs />
       <header className="bo-catalog-head">
         <h1 className="page-heading bo-catalog-title">开局流程</h1>
-        <p className="bo-catalog-lede">比较并选择一套开局，再查看时间线或专注跟练。</p>
+        <p className="bo-catalog-lede">比较并选择一套开局，再查看时间线。</p>
         <p className="bo-catalog-meta">
           <span className="nw">
             <span className="num">{buildOrders.length}</span> 个主流开局
@@ -162,9 +164,6 @@ export default function BuildOrderList() {
               <div className="bo-catalog-actions">
                 <Link className="bo-catalog-go" to={orderPath(b.id)}>
                   查看时间线
-                </Link>
-                <Link className="bo-catalog-practice" to={orderPath(b.id, true)}>
-                  专注跟练
                 </Link>
               </div>
             </li>

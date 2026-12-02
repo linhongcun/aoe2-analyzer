@@ -91,19 +91,6 @@ for (const width of [360, 375, 390, 1280])
       await expect(picker.locator('[data-civ="Poles"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       if (mobile && (await settings.isVisible())) await settings.getByRole('button', { name: '完成', exact: true }).click();
-      if ((width === 360 && theme === 'light') || (width === 1280 && theme === 'dark'))
-        for (const view of ['practice', 'print']) {
-          await page.goto(`./#/builds?bo=fast-castle-knights&civ=Jurchens&view=${view}`);
-          if (view === 'print') await page.emulateMedia({ media: 'print' });
-          const panel = page.locator('[data-testid="build-practice"]');
-          await expect(panel).toHaveAttribute('data-mode', view);
-          await expect(panel).toContainText(NOTE);
-          await expect(panel).toContainText(KNIGHT);
-          await overflow(page);
-          await nowrap(page);
-          await page.screenshot({ path: info.outputPath(`jurchens-${view}-${theme}-${width}.png`), fullPage: true });
-          if (view === 'print') await page.emulateMedia({ media: 'screen' });
-        }
       expect(errors).toEqual([]);
     });
 test('#197 女真七套合法模板的统一边界、两加成未计入说明和末批文明支持', async ({ page }) => {

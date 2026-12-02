@@ -51,12 +51,12 @@ for (const width of [360, 375, 390, 1280])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       await page.goto('./#/builds');
-      const reference = page.getByRole('link', { name: '赛后整理事实与下局目标', exact: true });
-      await expect(reference).toHaveAttribute('href', '#/match-review');
-      await touchTarget(reference);
+      await expect(page.locator('.bo-related')).toHaveCount(0);
+      const action = page.locator('.bo-catalog-go').first();
+      await touchTarget(action);
       const referenceImage = info.outputPath(`reference-target-${width}-${theme}.png`);
       await page.screenshot({ path: referenceImage, fullPage: false });
-      await info.attach('相关参考链接热区', { path: referenceImage, contentType: 'image/png' });
+      await info.attach('开局目录操作热区', { path: referenceImage, contentType: 'image/png' });
       const footer = page.locator('footer.editorial-footer');
       await footer.locator('.footer-sources summary').click();
       await expect(footer.getByRole('link', { name: 'Lucide', exact: true })).toHaveAttribute('href', 'https://lucide.dev');

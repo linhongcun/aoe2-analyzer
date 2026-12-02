@@ -13,27 +13,27 @@ Markdown 只给人看，放在 `docs/`；代码、测试和 CI 要用的内容�
 - 仓库内 `.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`、`.svg`、`.avif`、`.ico` 文件（后缀不区分大小写）只允许放在 `public/img/`、`src/shared/assets/civ-backgrounds/` 和 `tests/e2e/__baselines__/`。
 - `npm run lint` 里的 [`scripts/check-docs-boundary.mjs`](../scripts/check-docs-boundary.mjs) 检查图片目录、Markdown 的位置、`data/` 的文件类型和代码里的 Markdown 读取，例外在该脚本里逐条登记。
 
-| 记录（机器读）                                | 排版（给人看）                                         | 生成器                                             |
-| --------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- |
-| `data/reports/effects-audit.json`             | [`reports/EFFECTS-AUDIT.md`](reports/EFFECTS-AUDIT.md) | `scripts/effects_audit.ts`                         |
-| `data/reports/eco-data.json`                  | [`reports/ECO-DATA.md`](reports/ECO-DATA.md)           | `scripts/eco_build.py`                             |
-| `data/patch-notes/<补丁号>.json`              | [`patch-notes/<补丁号>.md`](patch-notes/)              | `scripts/data_update.py`、`scripts/patch_notes.py` |
+| 记录（机器读）                    | 排版（给人看）                                         | 生成器                                             |
+| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------- |
+| `data/reports/effects-audit.json` | [`reports/EFFECTS-AUDIT.md`](reports/EFFECTS-AUDIT.md) | `scripts/effects_audit.ts`                         |
+| `data/reports/eco-data.json`      | [`reports/ECO-DATA.md`](reports/ECO-DATA.md)           | `scripts/eco_build.py`                             |
+| `data/patch-notes/<补丁号>.json`  | [`patch-notes/<补丁号>.md`](patch-notes/)              | `scripts/data_update.py`、`scripts/patch_notes.py` |
 
 ## 子目录
 
 文明、单位与建筑详情页的极简更新日志分片位于 `data/content/timelines/{civs,units,buildings}.json`，由 `scripts/entity_timelines_build.py` 根据 `data/sources/entity_timelines/` 离线构建与校验，统计结果记录在 `data/reports/entity-timelines-report.json`。
 
-| 目录           | 用途与边界                                                                                                                                                                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `game/`        | 游戏数据与生成目录。生成流程见 [数据更新](DATA-UPDATE.md)；`src/data/` 保留同步、惰性与异步读取适配器。                                                                                                                                                                    |
-| `content/`     | 可编辑的站点内容。结构校验由 [`scripts/content-schema.mjs`](../scripts/content-schema.mjs) 和 [`scripts/content-schema-catalog.mjs`](../scripts/content-schema-catalog.mjs) 登记。                                                                                         |
-| `schemas/`     | JSON Schema 输入。策略代码与编译后的校验器仍在 `src/content/schema/`；用 `npm run content:validators` 生成并用 `--check` 验证。                                                                                                                                            |
-| `reference/`   | 经审阅的参考资料。`src/domain/routeProfiles.ts`、`src/domain/castleScenarioProfile.ts`、`src/domain/positionScenarios.ts` 与 `src/shared/utils/civBackgrounds.ts` 读取对应 JSON，沿用现有领域与共享文明背景逻辑。                                                          |
-| `sources/`     | 固定上游输入、来源清单与生成器元数据，处理规则见 [数据更新](DATA-UPDATE.md)。`src/data/sources.ts` 会读取来源清单。`.dat` 与下载缓存 `scripts/.cache/` 不提交。 |
-| `evidence/`    | 冻结的来源快照与机器证据。大小、历史指纹和验证命令见 [来源证据流程](BUILD-SIM-SOURCES.md)。运行时不得导入或打包这些证据。                                                                                                                                                  |
-| `fixtures/`    | 仅供测试使用的 JSON fixture，不是产品输入，不得进入运行时 bundle。                                                                                                                                                                                                         |
-| `reports/`     | 审计与对账的结果记录，由对应脚本生成；测试和 CI 读这里的字段。                                                                                                                                                                                                             |
-| `patch-notes/` | 每次数据更新的差异记录，由 `scripts/data_update.py` 生成。构建时按这里的文件名列出「关于数据」页的补丁说明；不打包进运行时。                                                                                                                                               |
+| 目录           | 用途与边界                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `game/`        | 游戏数据与生成目录。生成流程见 [数据更新](DATA-UPDATE.md)；`src/data/` 保留同步、惰性与异步读取适配器。                                                                            |
+| `content/`     | 可编辑的站点内容。结构校验由 [`scripts/content-schema.mjs`](../scripts/content-schema.mjs) 和 [`scripts/content-schema-catalog.mjs`](../scripts/content-schema-catalog.mjs) 登记。 |
+| `schemas/`     | JSON Schema 输入。策略代码与编译后的校验器仍在 `src/content/schema/`；用 `npm run content:validators` 生成并用 `--check` 验证。                                                    |
+| `reference/`   | 经审阅的参考资料。`src/shared/utils/civBackgrounds.ts` 读取对应 JSON，沿用现有共享文明背景逻辑。                                                                                   |
+| `sources/`     | 固定上游输入、来源清单与生成器元数据，处理规则见 [数据更新](DATA-UPDATE.md)。`src/data/sources.ts` 会读取来源清单。`.dat` 与下载缓存 `scripts/.cache/` 不提交。                    |
+| `evidence/`    | 冻结的来源快照与机器证据。大小、历史指纹和验证命令见 [来源证据流程](BUILD-SIM-SOURCES.md)。运行时不得导入或打包这些证据。                                                          |
+| `fixtures/`    | 仅供测试使用的 JSON fixture，不是产品输入，不得进入运行时 bundle。                                                                                                                 |
+| `reports/`     | 审计与对账的结果记录，由对应脚本生成；测试和 CI 读这里的字段。                                                                                                                     |
+| `patch-notes/` | 每次数据更新的差异记录，由 `scripts/data_update.py` 生成。构建时按这里的文件名列出「关于数据」页的补丁说明；不打包进运行时。                                                       |
 
 内容校验器只扫描 `data/content/` 与 `data/game/`，不扫描 `reference/` 或 `sources/`。参考资料和来源清单中被现有适配器读取的部分继续保留既有行为，不因此扩展校验范围。`evidence/` 与 `fixtures/` 禁止进入运行时 bundle；`reports/` 和 `patch-notes/` 的记录也不是运行时输入。
 

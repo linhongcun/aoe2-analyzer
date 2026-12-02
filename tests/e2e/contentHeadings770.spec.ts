@@ -80,7 +80,7 @@ for (const [route, expected, tops, style] of PLAIN_HEADINGS)
     await singleTitle(page, route, expected, style, tops[360]);
   });
 
-test('#770 @1280 开局时间线与跟练两个视图各有且仅有一个 h1', async ({ page }) => {
+test('#770 @1280 开局时间线视图有且仅有一个 h1', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/builds?bo=feudal-drush-18');
   const timeline = page.locator('h1');
@@ -98,10 +98,6 @@ test('#770 @1280 开局时间线与跟练两个视图各有且仅有一个 h1', 
     };
   });
   expect(box).toEqual({ fontSize: '40px', lineHeight: '46px', marginTop: '8px', top: 255, visible: true });
-
-  await page.goto('./#/builds?bo=feudal-drush-18&view=practice');
-  await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('h1')).toContainText('18 人口封建民兵速攻');
 });
 
 for (const width of [360, 375, 390, 1280])
@@ -117,9 +113,7 @@ for (const width of [360, 375, 390, 1280])
     }
   });
 
-for (const [route, expected] of [
-  ['/no-such-page', '找不到该页'],
-] as const)
+for (const [route, expected] of [['/no-such-page', '找不到该页']] as const)
   test(`#770 既有 h1 页面不回退 ${route}`, async ({ page }) => {
     await page.goto('./#' + route);
     const h1 = page.locator('h1');

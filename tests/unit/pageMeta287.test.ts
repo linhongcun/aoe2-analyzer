@@ -22,11 +22,4 @@ describe('页面元信息跟随匹配到的路由 #287', () => {
     expect(canonicalMetaKey('/builds', '/BUILDS', '?bo=scouts-18')).toBe('/builds/scouts-18');
     expect(sharePageUrl('/CONSTRUCTION', '?civ=Franks', base, '/construction')).toBe(`${base}construction/?civ=Franks`);
   });
-
-  it('复盘和团战去掉查询后仍是该页，而不是首页', () => {
-    for (const pattern of ['/match-review', '/team-plan']) {
-      expect(canonicalMetaKey(pattern, pattern.toUpperCase(), '?notes=private')).toBe(pattern);
-      expect(sharePageUrl(pattern.toUpperCase(), '', base, pattern)).toBe(`${base}${pattern.slice(1)}/`);
-    }
-  });
 });

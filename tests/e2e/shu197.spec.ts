@@ -57,16 +57,12 @@ test('#197 蜀可选、刷新与深链保留，波兰也已支持', async ({ pag
   await expect(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
 });
 
-test('#197 蜀跟练/打印保留兼产与骑士限制，真实成本仍独立未计入', async ({ page }) => {
-  for (const view of ['practice', 'print']) {
-    await page.goto(`./#/builds?bo=fast-castle-knights&civ=Shu&view=${view}`);
-    if (view === 'print') await page.emulateMedia({ media: 'print' });
-    await expect(page.locator('.bp-context').getByText(knightNote, { exact: true })).toBeVisible();
-    await expect(page.locator('.bp-context').getByText('伐木兼产食物按连续收入估算', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText(knightNote);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-  await page.emulateMedia({ media: 'screen' });
+test('#197 蜀主时间线保留兼产与骑士限制及估算来源，真实成本仍独立未计入', async ({ page }) => {
+  await page.goto('./#/builds?bo=fast-castle-knights&civ=Shu');
+  await expect(page.locator('[data-t="civ-note"]')).toContainText(knightNote);
+  await expect(page.locator('[data-t="civ-note"]')).toContainText('伐木兼产食物按连续收入估算');
+  await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText(knightNote);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto('./#/duel?a=74.Shu.3.f.&b=74.Magyars.3.f.&m=t');
   await expect(page.locator('[data-t="rc-a"] [data-t="rc-unsupported"]')).toHaveText('未计入：蜀 伐木同时产食物（伐木兼产食物，未建模）');
 });

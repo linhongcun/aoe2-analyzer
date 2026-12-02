@@ -2,7 +2,7 @@ import { unitCountLabel } from '../utils/unitCountLabel';
 import type { IconName } from '../ui/Icon';
 
 export const SECTION_GROUPS = [
-  { key: 'match', title: '开局与对局', desc: '规划开局、应对局面和复盘。', order: ['start', 'builds', 'matchup', 'team-fit', 'match-review'] },
+  { key: 'match', title: '开局与对局', desc: '规划开局与应对局面。', order: ['builds', 'matchup', 'team-fit'] },
   { key: 'combat', title: '战斗与属性', desc: '对比战力、拆建筑和回血。', order: ['duel', 'siege', 'simulator', 'garrison-healing'] },
   {
     key: 'economy',
@@ -48,11 +48,8 @@ export const LAZY_COMPONENTS = [
   'GarrisonHealing',
   'CastleDefense',
   'MixedArmy',
-  'TeamPlan',
   'RelicIncome',
-  'MatchReview',
   'Scouting',
-  'StartPage',
   'AboutData',
   'SimulatorHub',
   'BuildOrderList',
@@ -106,8 +103,6 @@ export interface PageDef {
   redirectTo?: string;
   /** /tree/:civ 转到该文明详情的科技树章节 */
   redirectCivTree?: boolean;
-  /** 分享用的 og:url 不带查询（复盘、团战计划） */
-  omitShareSearch?: boolean;
   /** 旧地址跳到新分区时保留原查询，不把指南参数并进别的页面。 */
   redirectKeepSearch?: boolean;
   /** 不进首页也不进导航时必须写原因。缺省且无 lane 的页面只能出现在 PLACEMENT_ALLOWLIST。 */
@@ -283,18 +278,10 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'start',
     path: '/start',
-    kind: 'page',
-    lane: 'tool',
-    group: 'match',
-    label: '开一局',
-    en: 'Start Game',
-    icon: 'flag',
-    desc: '记下这局的模式、地图和文明，再转到相关工具',
-    match: /^\/start$/,
-    searchPy: { py: 'kaiyiju', pyi: 'kyj' },
-    component: 'StartPage',
-    metaTitle: '开一局',
-    metaDescription: '记下这局的模式、地图和文明，再转到对局助手、文明搭配和开局流程。这里不估算胜率。',
+    kind: 'redirect',
+    redirectTo: '/',
+    entry: 'none',
+    entryReason: '开一局中转页已下线，旧地址回到首页',
   },
   {
     key: 'compare',
@@ -403,19 +390,10 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'match-review',
     path: '/match-review',
-    kind: 'page',
-    lane: 'secondary',
-    group: 'match',
-    label: '手填复盘',
-    en: 'Match Review',
-    icon: 'book-open',
-    desc: '整理当时视野、回看事实和一个下局目标，保存备份与打印',
-    match: /^\/match-review\/?$/,
-    searchAliases: ['复盘', '赛后记录', '下局目标', '练习记录', 'match review'],
-    component: 'MatchReview',
-    omitShareSearch: true,
-    metaTitle: '手填复盘与下局目标',
-    metaDescription: '手动整理关键事件、当时视野、回看事实和一个下局目标，保存本机草稿、备份与打印。',
+    kind: 'redirect',
+    redirectTo: '/',
+    entry: 'none',
+    entryReason: '手填复盘已下线，旧地址回到首页',
   },
   {
     key: 'scouting',
@@ -462,20 +440,10 @@ export const PAGES: readonly PageDef[] = [
   {
     key: 'team-plan',
     path: '/team-plan',
-    kind: 'page',
-    label: '团战分工',
-    en: 'Team Plan',
-    icon: 'list-ordered',
-    desc: '团队 · 填写各时代的兵种、任务和支援。',
-    match: /^\/team-plan\/?$/,
-    searchAliases: ['团战计划', '队伍分工', 'team plan'],
-    searchEntry: true,
-    component: 'TeamPlan',
-    omitShareSearch: true,
+    kind: 'redirect',
+    redirectTo: '/',
     entry: 'none',
-    entryReason: '手填团战分工，入口在团队',
-    metaTitle: '团战分工',
-    metaDescription: '填写二至四名队友三个时代的主副兵种、任务与支援约定，完整分享与打印。',
+    entryReason: '团战分工计划已下线，旧地址回到首页',
   },
   {
     key: 'campaigns',
@@ -575,12 +543,12 @@ export const PAGES: readonly PageDef[] = [
     en: 'Team',
     searchPy: { py: 'tuandui', pyi: 'td' },
     icon: 'users',
-    desc: '文明搭配、团队加成汇总，以及手填团战分工的分享和打印',
-    match: /^\/team-(?:fit|bonuses|plan)\/?$/,
+    desc: '文明搭配与团队加成汇总',
+    match: /^\/team-(?:fit|bonuses)\/?$/,
     searchAliases: ['文明搭配', 'team fit'],
     component: 'TeamFit',
     metaTitle: '团队',
-    metaDescription: '从一个入口查看文明搭配的来源关联、按名单汇总的团队加成，以及手填团战分工的分享和打印。',
+    metaDescription: '从一个入口查看文明搭配的来源关联与按名单汇总的团队加成。',
   },
   {
     key: 'team-bonuses',

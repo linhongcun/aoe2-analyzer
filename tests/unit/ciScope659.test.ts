@@ -9,7 +9,22 @@ const main = { GITHUB_EVENT_NAME: 'push', CI_E2E_FULL: 'true' };
 const change = (path: string, before: string | null = '', after: string | null = 'changed') => ({ path, before, after });
 const browser = (changes: unknown, env = pr) => applyBrowserPolicy(planChanges(changes), env);
 
-const RETIRED_E2E = new Set(['tests/e2e/civ603.spec.ts']);
+const RETIRED_CASES = new Set(['home-negative-paths']);
+const RETIRED_UNIT = new Set([
+  'tests/unit/startGame592.test.ts',
+  'tests/unit/startGame632.test.ts',
+  'tests/unit/mechanism652.test.ts',
+  'tests/unit/ageRoutes652.test.ts',
+  'tests/unit/buildPractice216.test.ts',
+]);
+const RETIRED_E2E = new Set([
+  'tests/e2e/civ603.spec.ts',
+  'tests/e2e/startGame592.spec.ts',
+  'tests/e2e/startGame632.spec.ts',
+  'tests/e2e/mechanism652.spec.ts',
+  'tests/e2e/routes652.spec.ts',
+  'tests/e2e/practice216.spec.ts',
+]);
 
 describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
   it('BuildingDetail.tsx retains entity timeline regressions', () => {
@@ -28,7 +43,7 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     expect(baseline.cases.length).toBeGreaterThanOrEqual(10);
   });
 
-  it.each(baseline.cases)('$name: freezes the new risk/data contract for PR and main', (row) => {
+  it.each(baseline.cases.filter((row) => !RETIRED_CASES.has(row.name)))('$name: freezes the new risk/data contract for PR and main', (row) => {
     for (const env of [pr, main]) {
       const selected = browser(row.changes, env);
       expect(selected).toMatchObject(row.expected);
@@ -41,7 +56,7 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     for (const old of [row.old.pr, row.old.main]) {
       expect(selected.data).toBe(old.data);
       if (!selected.full) {
-        expect(selected.unit).toEqual(expect.arrayContaining(old.unit));
+        expect(selected.unit).toEqual(expect.arrayContaining(old.unit.filter((path) => !RETIRED_UNIT.has(path))));
         expect(selected.e2e).toEqual(expect.arrayContaining(old.e2e.filter((path) => !RETIRED_E2E.has(path) && !prCappedExcludes(path, selected.paths))));
       }
     }
@@ -300,10 +315,7 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     for (const env of [pr, main]) expect(browser([change(path)], env)).toMatchObject({ full: true, data: true, browser: 'full' });
   });
 
-
-  it.each([
-    'src/features/buildings/components/BuildingDetail.tsx',
-  ])('%s alone retains the housing population regression', (path) => {
+  it.each(['src/features/buildings/components/BuildingDetail.tsx'])('%s alone retains the housing population regression', (path) => {
     for (const env of [pr, main]) {
       const selected = browser([change(path)], env);
       expect(selected).toMatchObject({ full: false, data: false });
@@ -313,8 +325,8 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
   });
 
   it('the affected home and ladder keep their exact important negative paths', () => {
-    const home = browser([change('src/domain/startGame.ts')]);
-    for (const name of ['startGame592', 'startGame632', 'mechanism652', 'routes652']) expect(home.e2e).toContain('tests/e2e/' + name + '.spec.ts');
+    const home = browser([change('src/features/home/components/Home.tsx')]);
+    for (const name of ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']) expect(home.e2e).toContain('tests/e2e/' + name + '.spec.ts');
     expect(browser([change('src/domain/ladderQuery.ts')]).e2e).toContain('tests/e2e/ladder625.spec.ts');
   });
 
@@ -331,7 +343,7 @@ describe('#659 frozen coverage and actual v1 to v2 shadow comparison', () => {
     'data/game/effects.json',
     'data/content/game-guide.json',
     'data/schemas/content-game-guide.json',
-    'data/reference/domain/routeReview.json',
+    'data/reference/civ-formations-contract.json',
     'data/evidence/bengalis197-source.json',
     'data/sources/data_sources.json',
     'data/fixtures/unit/fixtures/ci-scope-659-baseline.json',
@@ -370,7 +382,7 @@ describe('#659 source-evidenced CSS ownership, not directory-name guessing', () 
     expect(planChanges([change(path, before + '\nbody { display: none; }', before)]).full).toBe(true);
   });
 
-  it.each(['src/features/civs/components/civOverview.css', 'src/features/home/home.css', 'src/features/home/start-game.css'])(
+  it.each(['src/features/civs/components/civOverview.css', 'src/features/home/home.css'])(
     '%s has outgrown its original local selector audit and stays conservative',
     (path) => {
       const source = readFileSync(path, 'utf8');
@@ -396,8 +408,8 @@ describe('#659 source-evidenced CSS ownership, not directory-name guessing', () 
 
   it('unknown feature CSS does not inherit a private-looking class namespace', () => {
     expect(planChanges([change('src/features/civs/components/not-audited.css', null, '.civ-detail-background { padding:1px }')])).toMatchObject({ full: true });
-    const practice = 'src/features/builds/practice.css';
-    const source = readFileSync(practice, 'utf8');
-    expect(planChanges([change(practice, source, source)])).toMatchObject({ full: true, data: false });
+    const timeline = 'src/features/builds/timeline.css';
+    const source = readFileSync(timeline, 'utf8');
+    expect(planChanges([change(timeline, source, source)])).toMatchObject({ full: true, data: false });
   });
 });

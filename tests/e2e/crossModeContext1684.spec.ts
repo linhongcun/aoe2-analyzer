@@ -5,7 +5,6 @@ import sources from '../../data/sources/data_sources.json' with { type: 'json' }
 const mode = (p: Page, name: string) => p.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name, exact: true });
 const team = (p: Page, name: string) => p.getByTestId('team-sections').getByRole('link', { name, exact: true });
 const banner = (p: Page) => p.getByTestId('production-transfer');
-const panel = (p: Page) => p.getByTestId('team-plan-import-confirm');
 const fit = (civs: string[]) => './#/team-fit?' + new URLSearchParams({ v: '1', mates: civs.slice(1).join(','), candidate: civs[0] || '' });
 const army =
   './#/production?' +
@@ -20,7 +19,6 @@ const army =
     actargets: '["t:68"]',
   });
 const compare = './#/production?mode=train-compare&v=1&unit=283&age=3&n=18&civs=Burgundians%2CFranks';
-const title = (p: Page) => p.getByRole('textbox', { name: '计划名称', exact: true });
 const runtime = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
   const errors: string[] = [];
@@ -34,124 +32,20 @@ test.afterEach(async ({ page }) => {
   expect(runtime.get(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
-async function pending(page: Page, incoming = ['Mayans', 'Chinese', 'Mayans']) {
-  await page.goto(fit(['Franks', 'Britons']));
-  await team(page, '团战分工').click();
-  await expect(page.getByText(/已从文明搭配带入/)).toBeVisible();
-  await title(page).fill('周五');
-  await page.goto(fit(incoming));
-  const top = team(page, '团战分工'),
-    cta = page.getByRole('link', { name: '带入团战分工', exact: true });
-  await expect(cta).toHaveAttribute('href', (await top.getAttribute('href'))!);
-  await cta.click();
-  await expect(panel(page).getByRole('heading', { level: 2 })).toBeFocused();
-}
-test('T1–T9: pending edits retain focus, import pushes, back restores exactly the edited plan', async ({ page }) => {
-  await pending(page);
-  await expect(page.getByTestId('team-current-roster')).toContainText('法兰克');
-  await expect(page.getByTestId('team-current-roster')).not.toContainText('玛雅');
-  await team(page, '团战分工').click();
-  await page.reload();
-  await expect(panel(page).getByRole('heading', { level: 2 })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: '使用这组文明' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: '取消 / 保留原草稿' })).toBeFocused();
-  await title(page).focus();
-  for (const ch of ['A', 'B', 'C']) {
-    await title(page).press('End');
-    await title(page).pressSequentially(ch);
-    await expect(title(page)).toBeFocused();
-    await expect(panel(page)).toContainText(await title(page).inputValue());
-  }
-  const original = page.url(),
-    originalTitle = await title(page).inputValue();
-  await panel(page).getByRole('button', { name: '使用这组文明' }).click();
-  await expect(page.getByRole('combobox', { name: 'P3 文明', exact: true })).toHaveValue('Mayans');
-  await expect(title(page)).toHaveValue(originalTitle);
-  await page.goBack();
-  await expect(page).toHaveURL(original);
-  await expect(page.getByText(/已恢复导入前的计划/)).toBeVisible();
-  await expect(panel(page)).toHaveCount(0);
-  await page.reload();
-  await expect(panel(page)).toHaveCount(0);
-  await title(page).fill('继续原计划');
-  await page.goForward();
-  await expect(page.getByText(/已使用这组文明/)).toBeVisible();
-  await expect(title(page)).toHaveValue(originalTitle);
-});
-test('cancel replaces only state, preserves edits and returns keyboard focus; equal roster resolves without import', async ({ page }) => {
-  await pending(page, ['Mayans', 'Chinese']);
-  await title(page).fill('保留当前修改');
-  const before = page.url();
-  await page.getByRole('button', { name: '取消 / 保留原草稿' }).press('Enter');
-  await expect(team(page, '团战分工')).toBeFocused();
-  await expect(page).toHaveURL(before);
-  await expect(page.getByText(/已保留原草稿/)).toContainText('保留当前修改');
-  expect(await page.evaluate(() => sessionStorage.getItem('aoe2-team-plan-entry-consumed-v1'))).toBeNull();
-  await page.goto(fit(['Mayans', 'Chinese']));
-  await team(page, '团战分工').click();
-  for (const [label, civ] of [
-    ['P1 文明', 'Mayans'],
-    ['P2 文明', 'Chinese'],
-  ])
-    await page.getByRole('combobox', { name: label, exact: true }).selectOption(civ);
-  await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByText('当前分工草稿已使用这组文明，已直接恢复原草稿。')).toBeVisible();
-});
-test('team 1–4/15–17: ordered repeated slots, shared destinations, and one-time same/return notices', async ({ page }) => {
+test('team 1–4: ordered repeated slots, shared destinations, and compare-to-team-bonuses transfer', async ({ page }) => {
   await page.goto(fit([]));
   await expect(page.getByTestId('team-current-roster')).toHaveText('尚未选择文明。');
-  await expect(page.locator('.team-workflow-step')).toHaveText(['选队友', '查加成', '定分工']);
+  await expect(page.locator('.team-workflow-step')).toHaveText(['选队友', '查加成']);
   const roster = ['Franks', 'Britons', 'Britons'];
   await page.goto(fit(roster));
   await expect(page.getByTestId('team-current-roster')).toHaveText('当前阵容：P1 法兰克 · P2 不列颠 · P3 不列颠');
   await expect(page.getByRole('link', { name: '查看完整团队加成' })).toHaveAttribute('href', (await team(page, '团队加成').getAttribute('href'))!);
-  await team(page, '团战分工').click();
-  await expect(page.getByText(/已从文明搭配带入/)).toBeVisible();
-  await title(page).fill('保留分工');
-  await expect(page.getByText(/已从文明搭配带入/)).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '查看团队加成来源' })).toHaveAttribute('href', (await team(page, '团队加成').getAttribute('href'))!);
-  for (const [players, text] of [
-    [roster, '当前分工草稿已使用这组文明，已直接恢复原草稿。'],
-    [[], '已恢复上次的分工草稿。'],
-  ] as const) {
-    await page.goto(fit([...players]));
-    await team(page, '团战分工').click();
-    await team(page, '团战分工').click();
-    await page.reload();
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
-    await title(page).fill('编辑' + text);
-    await expect(page.getByText(text, { exact: true })).toHaveCount(0);
-  }
-  await page.getByRole('combobox', { name: 'P1 文明', exact: true }).selectOption('');
-  await expect(team(page, '团队加成')).toHaveAttribute('href', '#/team-bonuses');
-  await expect(team(page, '文明搭配')).toHaveAttribute('href', /mates=Britons&candidate=Britons$/);
   await page.goto('./#/compare');
   await page.getByRole('link', { name: '查看这两个文明的团队加成来源' }).click();
   const players = new URLSearchParams(page.url().split('?')[1]).get('players')!.split(',');
   await team(page, '文明搭配').click();
   const params = new URLSearchParams(page.url().split('?')[1]);
   expect([params.get('candidate'), params.get('mates')]).toEqual(players);
-});
-test('team 7: shrinking removes only departing owners, preserves shared task notes and remaining claims on screen', async ({ page }) => {
-  await page.goto(fit(['Franks', 'Britons', 'Mayans']));
-  await team(page, '团战分工').click();
-  await expect(title(page)).toBeVisible();
-  const query = new URLSearchParams(page.url().split('?')[1]);
-  const plan = JSON.parse(Buffer.from(query.get('plan')!, 'base64url').toString('utf8'));
-  plan.phases[1].tasks = [{ kind: 'screen', owners: ['p2', 'p3'], intentionalGap: false, gapReason: '', note: '木线' }];
-  query.set('plan', Buffer.from(JSON.stringify(plan)).toString('base64url'));
-  await page.goto('./#/team-plan?' + query);
-  await expect(title(page)).toBeVisible();
-  await page.goto(fit(['Franks', 'Britons']));
-  await team(page, '团战分工').click();
-  await expect(panel(page)).toContainText('仍由 P2 承担');
-  await expect(panel(page)).toContainText('任务备注「木线」已保留');
-  await panel(page).getByRole('button', { name: '使用这组文明' }).click();
-  await expect(page.locator('.tp-entry-note')).toContainText('已移除 P3（玛雅）');
-  await expect(page.locator('.tp-entry-note')).toContainText('仍由 P2 承担');
-  await expect(page.locator('.tp-entry-note')).toContainText('木线');
 });
 test('non-roster edits, reload, reset and history never turn the Franks placeholder into a choice', async ({ page }) => {
   await page.goto('./#/team-bonuses');
@@ -168,64 +62,6 @@ test('non-roster edits, reload, reset and history never turn the Franks placehol
   await page.goto('./#/team-bonuses?tv=broken');
   await page.getByRole('button', { name: '重置队伍方案' }).click();
   await expect(team(page, '文明搭配')).toHaveAttribute('href', '#/team-fit');
-});
-test('T11–T14: examples and reset start new history items, broken or explicit links cannot overwrite the old plan', async ({ page, context }) => {
-  await pending(page);
-  const original = page.url();
-  await page.getByRole('button', { name: '载入开放陆地4v4范例' }).click();
-  await expect(panel(page)).toHaveCount(0);
-  const example = page.url();
-  await page.goBack();
-  await expect(panel(page)).toBeVisible();
-  await page.goto('./#/team-plan?version=0&plan=broken');
-  await expect(page.getByRole('heading', { name: '计划链接无法完整恢复' })).toBeVisible();
-  await expect(panel(page)).toHaveCount(0);
-  await page.goto(fit([]));
-  await expect(team(page, '团战分工')).toHaveAttribute('href', new URL(original).hash);
-  await page.goto(example);
-  await expect(panel(page)).toHaveCount(0);
-  await expect(page.getByTestId('team-plan-example-note')).toBeVisible();
-  const fresh = await context.newPage();
-  await fresh.goto(original);
-  await expect(title(fresh)).toHaveValue('周五');
-  await expect(panel(fresh)).toHaveCount(0);
-  await fresh.close();
-  await page.goto(fit(['Mayans', 'Mayans']));
-  await team(page, '团战分工').click();
-  await expect(panel(page)).toBeVisible();
-  await page.getByRole('button', { name: '更多', exact: true }).click();
-  await page.getByRole('menuitem', { name: '重置计划' }).click();
-  await expect(panel(page)).toHaveCount(0);
-  await team(page, '文明搭配').click();
-  await expect(team(page, '团战分工')).toHaveAttribute('href', '#/team-plan');
-});
-test('T4 failure and T15: unencodable import and dangling owner never consume or navigate', async ({ page }) => {
-  await pending(page);
-  const original = page.url();
-  await page.evaluate(() => {
-    const encode = TextEncoder.prototype.encode;
-    TextEncoder.prototype.encode = function () {
-      TextEncoder.prototype.encode = encode;
-      throw Error('导入结果无法完整编码。');
-    };
-  });
-  await panel(page).getByRole('button', { name: '使用这组文明' }).click();
-  await expect(page.getByRole('alert')).toContainText('无法完整编码');
-  await expect(page).toHaveURL(original);
-  expect(await page.evaluate(() => sessionStorage.getItem('aoe2-team-plan-entry-consumed-v1'))).toBeNull();
-  const query = new URLSearchParams(original.split('?')[1]);
-  const plan = JSON.parse(Buffer.from(query.get('plan')!, 'base64url').toString('utf8'));
-  plan.phases[1].tasks = [{ kind: 'screen', owners: ['p3'], intentionalGap: false, gapReason: '', note: '木线' }];
-  query.set('plan', Buffer.from(JSON.stringify(plan)).toString('base64url'));
-  await page.goto('./#/team-plan?' + query);
-  await expect(page.getByRole('alert', { name: '计划引用与确认问题' })).toContainText('已移除的负责人');
-  await page.goto(fit(['Mayans', 'Chinese', 'Mayans']));
-  await team(page, '团战分工').click();
-  const submit = panel(page).getByRole('button', { name: '使用这组文明' });
-  await expect(submit).toBeDisabled();
-  await expect(submit).toHaveAccessibleDescription(/城堡阶段「掩护」仍由已移除的 P3 认领/);
-  await page.keyboard.press('Tab');
-  await expect(panel(page).getByRole('button', { name: '取消 / 保留原草稿' })).toBeFocused();
 });
 test('P7/13/14/16: controlled age edit retains provenance, direct URL suppresses it, reset deletes both contexts', async ({ page }) => {
   await page.goto('./#/production?civ=Franks&age=3&rows=38:101:2&walk=4');
@@ -418,10 +254,10 @@ test('P21: army links restore matching slots only; no ledger fields ever become 
 });
 for (const width of [1280, 390, 360])
   for (const theme of ['light', 'dark'])
-    test(`pending and restored banner: ${width}px ${theme}, keyboard targets and AA`, async ({ page }) => {
+    test(`team tabs and restored banner: ${width}px ${theme}, keyboard targets and AA`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 360 ? 760 : width === 390 ? 844 : 800 });
       await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
-      await pending(page);
+      await page.goto(fit(['Franks', 'Britons']));
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const check = async (selector: string) => {
         const root = page.locator(selector);
@@ -434,11 +270,9 @@ for (const width of [1280, 390, 360])
         }
         expect((await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
       };
-      await check('.tp-import');
-      const tops = await page
-        .getByTestId('team-sections')
-        .getByRole('link')
-        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+      const teamLinks = page.getByTestId('team-sections').getByRole('link');
+      await expect(teamLinks).toHaveCount(2);
+      const tops = await teamLinks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
       expect(new Set(tops).size).toBe(1);
       await page.goto(army);
       await mode(page, '持续生产').click();

@@ -2,9 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees, type Core } from '../../src/data';
 import type { Trees } from '../../src/domain/types';
 import { decodeTeamFit, encodeTeamFit } from '../../src/domain/teamFitQuery';
-import { fitShapes, fitTeamPlan, fitToolLinks, fitUnitRoles, projectTeamFit } from '../../src/domain/teamFit';
+import { fitShapes, fitToolLinks, fitUnitRoles, projectTeamFit } from '../../src/domain/teamFit';
 import { decodeTeamBonuses } from '../../src/domain/teamBonuses';
-import { decodeTeamPlan, teamPlanErrors } from '../../src/domain/teamPlan';
 let core: Core, trees: Trees;
 beforeAll(async () => {
   [core, trees] = await Promise.all([loadCore(), loadTrees()]);
@@ -154,21 +153,11 @@ describe('#558 strict lightweight URL and blank cross-tool state', () => {
     '%Q',
     'a'.repeat(4097),
   ])('locks malformed state: %s', (query) => expect(decodeTeamFit(query).locked).toBe(true));
-  it('cross-tool links carry exact civs with no invented research, roles, tasks or completion', () => {
+  it('cross-tool links carry exact civs with no invented research', () => {
     const config = { candidate: 'Franks', mates: ['Persians', 'Mayans'] };
     const links = fitToolLinks(config)!;
     const bonuses = decodeTeamBonuses(links.bonuses.split('?')[1]!);
     expect(bonuses.locked).toBe(false);
     expect(bonuses.config).toEqual({ players: ['Franks', 'Persians', 'Mayans'], age: 4, target: 'all', unit: null, researched: [] });
-    const plan = decodeTeamPlan(links.plan!.split('?')[1]!).plan!;
-    expect(teamPlanErrors(plan, { core, trees })).toEqual([]);
-    expect(plan.players.map((p) => p.civ)).toEqual(['Franks', 'Persians', 'Mayans']);
-    for (const phase of plan.phases) {
-      expect(phase.tasks).toEqual([]);
-      expect([phase.supportTrigger, phase.rally, phase.retreat, phase.notApplicable]).toEqual(['', '', '', '']);
-      for (const p of phase.players)
-        expect(p).toMatchObject({ main: null, secondary: null, completedBuildings: [], completedForms: [], completedUnlockTechIds: [], supply: 'unchecked' });
-    }
-    expect(fitTeamPlan({ candidate: 'Franks', mates: [] })).toBeNull();
   });
 });

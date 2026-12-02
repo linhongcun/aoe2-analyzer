@@ -23,8 +23,8 @@ describe('#939 / #1284 对局助手主页信息层级与跨工具带参边界', 
     expect(page).toContain('选定双方文明后，会按对手登记类型取出通用对照表，再只列出我方能造的单位。这里不生成针对某个对手的专属分析。');
     expect(page).toContain('三个独立战术工具；不会自动带入上方文明，请在工具内填写本局观察。');
     expect(page).toContain('to="/matchup/scouting"');
-    expect(page).toContain('to="/match-review"');
-    expect(page).toContain('to="/team-plan"');
+    expect(page).not.toContain('to="/match-review"');
+    expect(page).not.toContain('to="/team-plan"');
   });
 
   it('练习资格与早期四稿仍调用现有函数，使用分段单选组与折叠箭头', () => {

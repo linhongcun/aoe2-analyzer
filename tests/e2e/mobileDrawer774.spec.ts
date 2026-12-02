@@ -100,7 +100,7 @@ test('#774 @360 工具面板不再重复上方「百科」的 4 项', async ({ p
   await expect(page.locator('nav.mainnav a[href="#/civs"]')).toHaveCount(1);
 });
 
-test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 18 项、平铺无折叠、剔除顶栏 5 百科项）', async ({ page }) => {
+test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 16 项、平铺无折叠、剔除顶栏 5 百科项）', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/bonuses');
   await page.getByRole('button', { name: '工具', exact: true }).click();
@@ -108,7 +108,7 @@ test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 18 项、�
   await expect(panel).toBeVisible();
   await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(18);
+  await expect(panel.getByRole('link')).toHaveCount(16);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(1);
   // 桌面不渲染抽屉里的外观段（外观仍在页头主题按钮）。

@@ -51,15 +51,11 @@ test('#197 马里可选、刷新与深链保留，波兰也已支持', async ({ 
   await expect(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
 });
 
-test('#197 马里跟练和打印保留交仓估算，真实成本仍独立未计入', async ({ page }) => {
-  for (const view of ['practice', 'print']) {
-    await page.goto(`./#/builds?bo=archers-19&civ=Malians&view=${view}`);
-    if (view === 'print') await page.emulateMedia({ media: 'print' });
-    await expect(page.locator('.bp-context').getByText(note, { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText('采金交仓额外黄金按有效采金收入的百分比连续计入');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-  await page.emulateMedia({ media: 'screen' });
+test('#197 马里时间轴保留交仓估算，真实成本仍独立未计入', async ({ page }) => {
+  await page.goto('./#/builds?bo=archers-19&civ=Malians');
+  await expect(page.locator('[data-t="civ-note"]')).toHaveText(note);
+  await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText('采金交仓额外黄金按有效采金收入的百分比连续计入');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto('./#/duel?a=74.Malians.3.f.&b=74.Magyars.3.f.&m=t');
   await expect(page.locator('[data-t="rc-a"] [data-t="rc-unsupported"]')).toHaveText('未计入：马里 采金加成（存放黄金加成，未建模）');
 });
