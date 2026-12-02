@@ -81,7 +81,9 @@ describe('#3 收尾：390 摘要 is-long（>14 个显示字符，按码点计）
 
 describe('#3 收尾：搜索提示带上常用检索词', () => {
   it('首页搜索框与命令面板占位文案符合现行入口', () => {
-    expect(readFileSync('src/features/home/components/Home.tsx', 'utf8')).toContain('搜索文明、单位、科技、经济回本…');
+    const homeSource = readFileSync('src/features/home/components/Home.tsx', 'utf8');
+    expect(homeSource).not.toContain('搜索文明、单位、科技、经济回本…');
+    expect(homeSource).not.toContain('home-search');
     expect(readFileSync('src/features/search/components/CommandPalette.tsx', 'utf8')).toContain('搜索文明、单位、科技、页面、开局');
   });
   it('开局搜索结果直达对应时间线', () => {

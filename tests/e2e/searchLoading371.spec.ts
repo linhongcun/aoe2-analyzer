@@ -76,7 +76,7 @@ for (const width of [360, 375, 390, 1280])
     });
 
     test('正式面板已挂载但单位索引未齐时，放行后等待单位别名结果', async ({ page }) => {
-      const gate = await holdChunk(page, /\/assets\/units-[^/]+\.js(?:\?.*)?$/);
+      const gate = await holdChunk(page, /\/assets\/core-[^/]+\.js(?:\?.*)?$/);
       try {
         await page.goto('./#/');
         await expect(page.locator('#home h1')).toBeVisible();

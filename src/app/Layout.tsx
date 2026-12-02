@@ -1,13 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { Icon } from '../shared/ui/Icon';
+import { MobileTheme, ThemeMenu } from './nav/ThemeControls';
+import { SiteFooter } from './SiteFooter';
 import { Loading } from '../shared/ui/widgets';
 import { QUICK_TOOL_SECTIONS, WIKI } from '../shared/nav/sections';
 import { NavItem } from './nav/NavItem';
 import { ToolsMenu } from './nav/ToolsMenu';
-import FeedbackLink from '../shared/ui/FeedbackLink';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
-import { FEEDBACK_NOTE, SiteVersionInfo, SourceUsageStatement } from '../shared/ui/SiteInfo';
 import { PAGES } from '../shared/nav/pageRegistry';
 import { civs } from '../data';
 import { catalogCivByRouteEn } from '../domain/civRoute';
@@ -15,7 +15,6 @@ import { searchShortcutLabel } from '../domain/platform';
 import CivAboutFeedback from '../features/civs/components/CivAboutFeedback';
 import { bindGlobalSearch } from '../shared/search/globalSearch';
 import { useTheme } from './theme/useTheme';
-import type { ThemePreference } from './theme/theme';
 import '../shared/styles/editorial-shell.css';
 import '../shared/styles/community-tools.css';
 
@@ -87,141 +86,6 @@ function returnFocusAfterClose(target: HTMLElement | null) {
     const dialogOpen = [...document.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open]')].some((dialog) => dialog.getClientRects().length > 0);
     if (!dialogOpen) target?.focus();
   });
-}
-
-const THEME_OPTIONS = [
-  { value: 'light', label: '浅色', icon: 'sun' },
-  { value: 'dark', label: '深色', icon: 'moon' },
-  { value: 'system', label: '跟随系统', icon: 'monitor' },
-] as const;
-
-function ThemeMenu({ preference, onSelect }: { preference: ThemePreference; onSelect: (value: ThemePreference) => void }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const current = THEME_OPTIONS.find((option) => option.value === preference)!;
-  useEffect(() => {
-    if (!open) return;
-    const close = () => {
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    const pointer = (event: PointerEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) {
-        setOpen(false);
-        const target = event.target instanceof Element ? event.target : null;
-        const interactive = target?.closest(
-          'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex], [contenteditable="true"]',
-        );
-        // 外部按钮/链接保留自身交互与焦点；空白区域关闭才归还触发按钮。
-        if (!interactive) returnFocusAfterClose(trigger.current);
-      }
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      }
-    };
-    panel.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
-    document.addEventListener('pointerdown', pointer);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', pointer);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = [...(panel.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    let next: number;
-    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
-    else if (event.key === 'ArrowUp') next = (index + items.length - 1) % items.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    else return;
-    event.preventDefault();
-    items[next]?.focus();
-  };
-  return (
-    <div
-      className="theme-control"
-      ref={wrap}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
-      }}
-    >
-      <button
-        ref={trigger}
-        type="button"
-        className="iconbtn theme-trigger"
-        aria-label={`主题：${current.label}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls="theme-menu"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <Icon name={current.icon} />
-      </button>
-      <div ref={panel} id="theme-menu" className="theme-menu" role="menu" aria-label="外观" hidden={!open} onKeyDown={move}>
-        {THEME_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="menuitemradio"
-            aria-checked={preference === option.value}
-            onClick={() => {
-              onSelect(option.value);
-              setOpen(false);
-              trigger.current?.focus();
-            }}
-          >
-            <Icon name={option.icon} />
-            <span>{option.label}</span>
-            {preference === option.value && <Icon name="check" />}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MobileTheme({ preference, onSelect }: { preference: ThemePreference; onSelect: (value: ThemePreference) => void }) {
-  const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const options = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-    const index = options.indexOf(document.activeElement as HTMLButtonElement);
-    let next: number;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % options.length;
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + options.length - 1) % options.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = options.length - 1;
-    else return;
-    event.preventDefault();
-    const option = THEME_OPTIONS[next];
-    if (option) onSelect(option.value);
-    options[next]?.focus();
-  };
-  return (
-    <section className="drawer-appearance">
-      <h2 id="appearance-label">外观</h2>
-      <div className="theme-segments" role="radiogroup" aria-labelledby="appearance-label" onKeyDown={move}>
-        {THEME_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            tabIndex={preference === option.value ? 0 : -1}
-            aria-checked={preference === option.value}
-            onClick={() => onSelect(option.value)}
-          >
-            <Icon name={option.icon} />
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </section>
-  );
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -347,19 +211,9 @@ export function Layout({ children }: { children: ReactNode }) {
         跳到主内容
       </a>
       <header className="topbar editorial-topbar">
-        <button
-          ref={burger}
-          type="button"
-          className="iconbtn burger"
-          aria-label="菜单"
-          aria-expanded={menu}
-          aria-controls="main-navigation"
-          onClick={() => setMenuAt(menu ? null : pathname)}
-        >
-          <Icon name={menu ? 'x' : 'menu'} />
-        </button>
-        <Link to="/" className="brand">
-          <Icon name="swords" className="ic hic" /> 帝国时代 II 分析器
+        <Link to="/" className="brand" aria-label="帝国时代 II 分析器">
+          <span className="brand-badge" aria-hidden="true"><Icon name="shield" className="ic hic" /></span>
+          <span className="brand-copy"><span className="brand-title">帝国时代 II</span><span className="brand-sub">ANALYZER | 分析器</span></span>
         </Link>
         {menu && <div className="nav-backdrop" aria-hidden="true" />}
         <nav
@@ -374,7 +228,7 @@ export function Layout({ children }: { children: ReactNode }) {
           }}
         >
           <div className="drawer-head">
-            <span>导航</span>
+            <span className="drawer-brand" aria-hidden="true"><span className="brand-badge"><Icon name="shield" /></span><span>帝国时代 II</span></span>
             <button type="button" className="iconbtn drawer-close" aria-label="关闭菜单" onClick={() => setMenuAt(null)}>
               <Icon name="x" />
             </button>
@@ -382,17 +236,17 @@ export function Layout({ children }: { children: ReactNode }) {
           {/* issue 774：外观段放到抽屉首屏（导航上方），≤900 页头主题按钮隐藏时不必滚到抽屉底部才能切主题。 */}
           {menu && <MobileTheme preference={preference} onSelect={select} />}
           <div className="ngroup">
+            <span className="nav-group-label">01 百科直达</span>
             <Link to="/" className={`nitem${pathname === '/' ? ' on' : ''}`} aria-current={pathname === '/' ? 'page' : undefined} data-t="home">
               <Icon name="home" />
               首页
             </Link>
-            <span className="nav-group-label">百科</span>
             {WIKI.filter((s) => !s.hideNav).map((s) => (
               <NavItem key={s.key} s={s} path={pathname} />
             ))}
             {menu && (
               <>
-                <span className="nav-group-label">常用工具</span>
+                <span className="nav-group-label">02 常用工具</span>
                 <div className="drawer-quick">
                   {QUICK_TOOL_SECTIONS.map((s) => (
                     <Link
@@ -406,7 +260,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     </Link>
                   ))}
                 </div>
-                <span className="nav-group-label">全部工具</span>
+                <span className="nav-group-label">03 全部工具</span>
               </>
             )}
             <ToolsMenu key={menu ? `drawer:${pathname}` : `bar:${pathname}`} path={pathname} drawerOpen={menu} />
@@ -429,6 +283,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           )}
         </nav>
+        <div className="topbar-controls">
         <Link
           to="/about-data"
           className="verbadge"
@@ -442,19 +297,17 @@ export function Layout({ children }: { children: ReactNode }) {
             数据
           </span>
         </Link>
-        {pathname !== '/' && (
-          <button
-            className="searchbtn"
-            onClick={openSearch}
-            onPointerEnter={() => void loadCommandPalette()}
-            onFocus={() => void loadCommandPalette()}
-            aria-label="全局搜索"
-          >
-            <Icon name="search" />
-            <span>搜索</span>
-            <kbd>{searchShortcutLabel()}</kbd>
-          </button>
-        )}
+        <button
+          className="searchbtn"
+          onClick={openSearch}
+          onPointerEnter={() => void loadCommandPalette()}
+          onFocus={() => void loadCommandPalette()}
+          aria-label="全局搜索"
+        >
+          <Icon name="search" />
+          <span>搜索</span>
+          <kbd>{searchShortcutLabel()}</kbd>
+        </button>
         <a
           href={REPO}
           className="iconbtn topbar-repo"
@@ -466,6 +319,18 @@ export function Layout({ children }: { children: ReactNode }) {
           <Icon name="github" />
         </a>
         <ThemeMenu preference={preference} onSelect={select} />
+        </div>
+        <button
+          ref={burger}
+          type="button"
+          className="iconbtn burger"
+          aria-label="菜单"
+          aria-expanded={menu}
+          aria-controls="main-navigation"
+          onClick={() => setMenuAt(menu ? null : pathname)}
+        >
+          <Icon name={menu ? 'x' : 'menu'} />
+        </button>
       </header>
       <main ref={main} id="main-content">
         <Suspense fallback={<Loading />}>{children}</Suspense>
@@ -478,15 +343,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {footerCiv ? (
         <CivAboutFeedback key={footerCiv.en} civ={footerCiv.en} />
       ) : (
-        <footer className="editorial-footer">
-          <p className="fbfoot">
-            <FeedbackLink /> <FeedbackLink kind="feature" /> {FEEDBACK_NOTE} <SiteVersionInfo />
-          </p>
-          <details className="footer-sources">
-            <summary>资料来源与使用声明</summary>
-            <SourceUsageStatement />
-          </details>
-        </footer>
+        <SiteFooter />
       )}
     </>
   );

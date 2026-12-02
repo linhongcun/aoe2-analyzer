@@ -65,8 +65,8 @@ for (const width of [360, 375, 390, 1280])
         const loading = dialog.getByRole('textbox', { name: '全局搜索', exact: true });
         await expect(loading).toBeFocused();
         const placeholder = await readablePlaceholder(loading);
-        await expect(dialog.locator('kbd')).toHaveText('Esc');
-        await expect(dialog.locator('kbd')).toBeInViewport();
+        await expect(dialog.locator('.cmdk-in kbd')).toHaveText('Esc');
+        await expect(dialog.locator('.cmdk-in kbd')).toBeInViewport();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         const loadingImage = info.outputPath(`search-loading-${width}-${theme}.png`);
         await page.screenshot({ path: loadingImage, fullPage: false });
@@ -80,7 +80,7 @@ for (const width of [360, 375, 390, 1280])
         await expect(ready).toBeFocused();
         await ready.fill('');
         expect(await readablePlaceholder(ready)).toBe(placeholder);
-        await expect(dialog.locator('kbd')).toBeInViewport();
+        await expect(dialog.locator('.cmdk-in kbd')).toBeInViewport();
         const readyImage = info.outputPath(`search-ready-${width}-${theme}.png`);
         await page.screenshot({ path: readyImage, fullPage: false });
         await info.attach('搜索正式占位', { path: readyImage, contentType: 'image/png' });

@@ -57,10 +57,10 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
             return (
               <details key={group.key} className="tools-group" open={group.key === groupKey}>
                 <summary className="tools-group-title" id={`tools-${group.key}`}>
-                  {group.title}
+                  <span><span className="tools-group-name">{group.title}</span><span className="tools-group-count">（余 {sections.length} 项）</span></span>
                   <Icon name="chevron-down" />
                 </summary>
-                <div className="tools-group-items">
+                <div className="tools-group-items drawer-details-body">
                   {subs
                     ? subs.map((sg) => (
                         <Fragment key={sg.key}>
@@ -93,7 +93,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
         aria-labelledby={`tools-${group.key}`}
       >
         <p className="tools-group-title" id={`tools-${group.key}`}>
-          {group.title}
+          <span className="tools-group-name">{group.title}</span>
         </p>
         <p>{group.desc}</p>
         {subs ? (

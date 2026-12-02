@@ -36,6 +36,9 @@ export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
 /** 全局搜索空态直达的高频页面（Issue 1282），名称与图标均从 PAGES 单源派生。 */
 export const SEARCH_QUICK_KEYS = ['duel', 'production', 'simulator', 'compare', 'civs'] as const;
 
+/** 首页核心入口 01-04 的 UX 选择顺序；路径、名称、图标和说明仍全部由 PAGES 单源派生（issue 1777）。 */
+export const HOME_CORE_KEYS = ['civs', 'units', 'production', 'compare'] as const;
+
 /** 懒加载页面组件 id。真正的 import() 在 src/app/pageRegistry.tsx（shared 不能引用 features）。 */
 export const LAZY_COMPONENTS = [
   'CivList',

@@ -205,10 +205,11 @@ kbd {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
 }
-a.hcard:hover {
-  border-color: var(--color-border);
-  transform: translateY(-1px);
+a.hcard:hover,
+.hcard:hover {
+  border-color: var(--color-accent-border);
   box-shadow: var(--shadow-2);
+  transform: none;
 }
 .hc-ic {
   width: 24px !important;
@@ -658,8 +659,4 @@ a.hcard:hover {
   flex: 0 0 auto;
   transform: rotate(45deg);
   background: var(--color-accent-graphic);
-}
-.hcard:hover {
-  border-color: var(--color-accent-border);
-  box-shadow: var(--shadow-2);
 }

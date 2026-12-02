@@ -65,30 +65,34 @@ test('#1754 未登记子路径与拼写错误落 404，面包屑收口首页、�
   expect(errors).toEqual([]);
 });
 
-test('#1754 首页常用工具 1280 四列单行、390 与 360 为 2x2 等宽且零横向溢出', async ({ page }) => {
+test('#1754 首页核心入口 1280 四列单行、390 为 2x2、360 单列且零横向溢出', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/');
-  const items = page.locator('.home-quick-item');
+  const items = page.locator('.home-core-card');
   await expect(items).toHaveCount(4);
-  await expect(items.locator('.home-quick-label')).toHaveText(['单位 PK', '生产与费用', '科技模拟器', '文明对比']);
+  await expect(items.locator('.home-core-title')).toHaveText(['文明', '单位', '生产与费用', '文明对比']);
   const desktopBoxes = await items.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
   expect(new Set(desktopBoxes.map((b) => Math.round(b.top))).size).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('./#/');
-    await expect(items).toHaveCount(4);
-    const boxes = await items.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
-    expect(Math.abs(boxes[0]!.top - boxes[1]!.top)).toBeLessThanOrEqual(2);
-    expect(Math.abs(boxes[2]!.top - boxes[3]!.top)).toBeLessThanOrEqual(2);
-    expect(boxes[2]!.top).toBeGreaterThan(boxes[0]!.bottom - 1);
-    expect(Math.abs(boxes[0]!.width - boxes[1]!.width)).toBeLessThanOrEqual(2);
-    expect(Math.abs(boxes[2]!.width - boxes[3]!.width)).toBeLessThanOrEqual(2);
-    expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThanOrEqual(2);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/');
+  await expect(items).toHaveCount(4);
+  const tabletBoxes = await items.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
+  expect(Math.abs(tabletBoxes[0]!.top - tabletBoxes[1]!.top)).toBeLessThanOrEqual(2);
+  expect(Math.abs(tabletBoxes[2]!.top - tabletBoxes[3]!.top)).toBeLessThanOrEqual(2);
+  expect(tabletBoxes[2]!.top).toBeGreaterThan(tabletBoxes[0]!.bottom - 1);
+  expect(Math.abs(tabletBoxes[0]!.width - tabletBoxes[1]!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(tabletBoxes[2]!.width - tabletBoxes[3]!.width)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto('./#/');
+  await expect(items).toHaveCount(4);
+  const mobileBoxes = await items.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
+  expect(new Set(mobileBoxes.map((b) => Math.round(b.left))).size).toBe(1);
+  for (let index = 1; index < mobileBoxes.length; index++) expect(mobileBoxes[index]!.top).toBeGreaterThan(mobileBoxes[index - 1]!.bottom - 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
 

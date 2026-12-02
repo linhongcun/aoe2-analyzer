@@ -82,7 +82,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
     await page.goto('./#/');
-    await page.getByTestId('home-search').click();
+    await page.locator('header.topbar .searchbtn').click();
     const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
     const input = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
     const options = dialog.getByRole('option');
@@ -91,7 +91,8 @@ for (const theme of ['light', 'dark'] as const)
     await expect(options.first()).toContainText('单位 PK');
     await expect(options.first()).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.locator('.cmdk-foot')).toContainText('输入中文、英文或拼音实时搜索全站');
-    await expect(dialog.locator('kbd')).toHaveCount(1);
+    await expect(dialog.locator('.cmdk-in kbd')).toHaveCount(1);
+    await expect(dialog.locator('.cmdk-foot kbd')).toHaveCount(2);
 
     const emptyAxe = await new AxeBuilder({ page }).include('.cmdk').withRules(['color-contrast']).analyze();
     expect(emptyAxe.violations).toEqual([]);
@@ -125,7 +126,7 @@ test('#1282 平台快捷键提示：Apple 显示 ⌘ K，非 Apple 显示 Ctrl K
     Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' });
   });
   await page.goto('./#/');
-  await expect(page.locator('.home-search kbd')).toHaveText('⌘ K');
+  await expect(page.locator('header.topbar .searchbtn kbd')).toHaveText('⌘ K');
   await page.goto('./#/market');
   await expect(page.locator('.searchbtn kbd')).toHaveText('⌘ K');
 
@@ -144,7 +145,7 @@ test('#1282 平台快捷键提示：Apple 显示 ⌘ K，非 Apple 显示 Ctrl K
       Object.defineProperty(navigator, 'platform', { configurable: true, value: 'Win32' });
     });
     await winPage.goto('./#/');
-    await expect(winPage.locator('.home-search kbd')).toHaveText('Ctrl K');
+    await expect(winPage.locator('header.topbar .searchbtn kbd')).toHaveText('Ctrl K');
     await winPage.goto('./#/market');
     await expect(winPage.locator('.searchbtn kbd')).toHaveText('Ctrl K');
   } finally {
@@ -159,7 +160,7 @@ test('#1282 顶栏数据徽章在 901–1280 双页合规不溢出，390/360 移
       await page.goto(`./#${route}`);
       await expect(page.locator('main')).not.toBeEmpty();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route}@${width}`).toBe(true);
-      const badge = page.locator('header.topbar > .verbadge');
+      const badge = page.locator('header.topbar .verbadge');
       await expect(badge).toBeVisible();
       const box = (await badge.boundingBox())!;
       expect(box.height, `${route}@${width} height`).toBeGreaterThanOrEqual(44);
@@ -179,7 +180,7 @@ test('#1282 顶栏数据徽章在 901–1280 双页合规不溢出，390/360 移
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`./#${route}`);
-      await expect(page.locator('header.topbar > .verbadge')).toBeHidden();
+      await expect(page.locator('header.topbar .verbadge')).toBeHidden();
       const smallHeaderControls = await page.locator('header.topbar > a, header.topbar > button').evaluateAll((els) =>
         els.flatMap((el) => {
           const r = el.getBoundingClientRect();
