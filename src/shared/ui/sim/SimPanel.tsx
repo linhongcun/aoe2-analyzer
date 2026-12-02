@@ -17,7 +17,7 @@ import { TechIcon } from '../art';
 import { Icon } from '../Icon';
 import { RelicCountSelector } from '../RelicCountSelector';
 import { NumWrappedText } from '../widgets';
-import { fmtStat } from '../../utils/simFormat';
+import { BONUS_EPS, fmtBonusDelta, fmtBonusNum, fmtStat, hasBonusDelta } from '../../utils/simFormat';
 import { DATA_SOURCES } from '../../utils/dataInfo';
 import { SimEffectiveCost } from './SimEffectiveCost';
 import { StatRows, type StatRow } from './SimPanelStats';
@@ -88,6 +88,7 @@ export function BonusTable({
   headingLevel,
   title,
   signedBase = false,
+  scrollLabel,
 }: {
   B: Record<string, number>;
   S?: Record<string, number>;
@@ -96,11 +97,12 @@ export function BonusTable({
   headingLevel?: 3 | 4;
   title?: string;
   signedBase?: boolean;
+  scrollLabel?: string;
 }) {
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   const cur = S ?? B;
   const ks = [...new Set([...Object.keys(B), ...Object.keys(cur), ...Object.keys(C ?? {})])].filter((k) => B[k] || cur[k] || C?.[k]);
-  const hasNegative = [B, S, C].some((column) => column && Object.values(column).some((value) => value < 0));
+  const hasNegative = [B, S, C].some((column) => column && Object.values(column).some((value) => value < -BONUS_EPS));
   return (
     <div className="bonusbox">
       <Heading className={headingLevel === undefined ? undefined : 'sim-bonus-title'}>
@@ -114,43 +116,44 @@ export function BonusTable({
         </p>
       )}
       {ks.length ? (
-        <table className="stat bonustab">
-          <tbody>
-            <tr>
-              <th>目标类别</th>
-              <th>基础</th>
-              {S && <th>当前</th>}
-              {C && <th>{cmpLabel}</th>}
-            </tr>
-            {ks.map((k) => {
-              const b = B[k] ?? 0,
-                s = cur[k] ?? 0;
-              return (
-                <tr key={k}>
-                  <td>对 {k}</td>
-                  <td>
-                    <span className="num nw">
-                      {signedBase && b > 0 ? '+' : ''}
-                      {b}
-                    </span>{' '}
-                    {S && s !== b && (
-                      <span className={`${s > b ? 'up' : 'dn'} num nw`}>
-                        {s > b ? '+' : ''}
-                        {s - b}
-                      </span>
-                    )}
-                  </td>
-                  {S && (
+        <div className="sim-table-scroll" tabIndex={0} role="region" aria-label={scrollLabel ?? title ?? '克制加成表'}>
+          <table className="stat bonustab">
+            <tbody>
+              <tr>
+                <th>目标类别</th>
+                <th>基础</th>
+                {S && <th>当前</th>}
+                {C && <th>{cmpLabel}</th>}
+              </tr>
+              {ks.map((k) => {
+                const b = B[k] ?? 0,
+                  s = cur[k] ?? 0;
+                const baseText = signedBase && b > BONUS_EPS ? `+${fmtBonusNum(b)}` : fmtBonusNum(b);
+                const deltaText = S && hasBonusDelta(s, b) ? fmtBonusDelta(s, b) : '';
+                return (
+                  <tr key={k}>
+                    <td>对 {k}</td>
                     <td>
-                      <b className="num nw">{s}</b>
+                      <span className="num nw">{baseText}</span>
+                      {deltaText && (
+                        <>
+                          {' '}
+                          <span className={`${s > b ? 'up' : 'dn'} num nw`}>{deltaText}</span>
+                        </>
+                      )}
                     </td>
-                  )}
-                  {C && <td className="num nw">{C[k] ?? 0}</td>}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    {S && (
+                      <td>
+                        <b className="num nw">{fmtBonusNum(s)}</b>
+                      </td>
+                    )}
+                    {C && <td className="num nw">{fmtBonusNum(C[k] ?? 0)}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="note">无</p>
       )}
@@ -178,11 +181,14 @@ export function ArmorClasses({ list, headingLevel }: { list: [string, number][];
       )}
       <div>
         {l.length
-          ? l.map(([n, v]) => (
-              <span key={n} className="tag nw" title={CLASS_AKA[n]} aria-label={CLASS_AKA[n] ? `${n} ${v}（${CLASS_AKA[n]}）` : undefined}>
-                {n} <span className="num nw">{v}</span>
-              </span>
-            ))
+          ? l.map(([n, v]) => {
+              const valText = fmtBonusNum(v);
+              return (
+                <span key={n} className="tag nw" title={CLASS_AKA[n]} aria-label={CLASS_AKA[n] ? `${n} ${valText}（${CLASS_AKA[n]}）` : undefined}>
+                  {n} <span className="num nw">{valText}</span>
+                </span>
+              );
+            })
           : '—'}
       </div>
     </div>
@@ -193,6 +199,7 @@ export default function SimPanel(p: SimPanelProps) {
   const Heading = p.headingLevel === 2 ? 'h2' : 'h3';
   const Subheading = p.headingLevel === 2 ? 'h3' : 'h4';
   const childLevel = p.headingLevel === undefined ? undefined : p.headingLevel === 2 ? 3 : 4;
+  const sidePrefix = p.embedded === 'duel-a' ? 'A 方' : p.embedded === 'duel-b' ? 'B 方' : '';
   const tot = summarizeSimResearch(p.avail, p.sel, p.civ, p.age, p.researchPrices);
   const thumbRof = (p.sel.has(437) ? p.avail.find((x) => x.t.id === 437)?.ef : null)?.filter((e) => e.s === 'rof') ?? [];
   const groups: Record<string, SimTech[]> = {};
@@ -234,6 +241,7 @@ export default function SimPanel(p: SimPanelProps) {
             时代{' '}
             <select
               id={p.embedded ? p.embedded + '-age' : 'simage'}
+              aria-label="时代"
               value={p.age}
               onChange={(e) => {
                 const a = +e.target.value;
@@ -372,17 +380,19 @@ export default function SimPanel(p: SimPanelProps) {
             headingLevel={p.headingLevel}
             researchCostNote={p.researchCostNote}
           />
-          <table className="stat simtab">
-            <tbody>
-              <tr>
-                <th>属性</th>
-                <th>{p.statHeadings?.base ?? '基础'}</th>
-                <th>{p.statHeadings?.current ?? '当前'}</th>
-                {p.cmpStats && <th>{p.statHeadings ? p.statHeadings.full(civByEn(p.cmp)?.zh ?? '') : `${civByEn(p.cmp)?.zh ?? ''} 满`}</th>}
-              </tr>
-              <StatRows rows={p.rows} B={p.base} S={p.cur} C={p.cmpStats} />
-            </tbody>
-          </table>
+          <div className="sim-table-scroll" tabIndex={0} role="region" aria-label={sidePrefix ? `${sidePrefix}属性对比表` : '属性对比表'}>
+            <table className="stat simtab">
+              <tbody>
+                <tr>
+                  <th>属性</th>
+                  <th>{p.statHeadings?.base ?? '基础'}</th>
+                  <th>{p.statHeadings?.current ?? '当前'}</th>
+                  {p.cmpStats && <th>{p.statHeadings ? p.statHeadings.full(civByEn(p.cmp)?.zh ?? '') : `${civByEn(p.cmp)?.zh ?? ''} 满`}</th>}
+                </tr>
+                <StatRows rows={p.rows} B={p.base} S={p.cur} C={p.cmpStats} />
+              </tbody>
+            </table>
+          </div>
           {thumbRof.length > 0 && p.base.rof > 0 && (
             <p className="note" data-t="thumb-ring-interval">
               扳指单项换算：Δ = 基间隔 × (1/(1+v) − 1)。
@@ -396,7 +406,14 @@ export default function SimPanel(p: SimPanelProps) {
               面板总差值还叠加文明与其他效果，不能全部归因于扳指。来源：effects.json / Thumb Ring / s:rof；DE {DATA_SOURCES.patch?.build ?? '待确认'}。
             </p>
           )}
-          <BonusTable B={p.base.bonus} S={p.cur.bonus} C={p.cmpStats?.bonus ?? null} cmpLabel={`${civByEn(p.cmp)?.zh ?? ''} 满`} headingLevel={childLevel} />
+          <BonusTable
+            B={p.base.bonus}
+            S={p.cur.bonus}
+            C={p.cmpStats?.bonus ?? null}
+            cmpLabel={`${civByEn(p.cmp)?.zh ?? ''} 满`}
+            headingLevel={childLevel}
+            scrollLabel={sidePrefix ? `${sidePrefix}克制加成表` : undefined}
+          />
           {p.armorClasses && <ArmorClasses list={p.armorClasses} headingLevel={childLevel} />}
           {p.compactApproxNote ? (
             <p className="note" data-t="sim-approx-note">

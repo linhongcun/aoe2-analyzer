@@ -28,13 +28,16 @@ const notes = readdirSync('data/patch-notes')
 // #14：首页单位数在构建时从数据算出（首页不加载 units.json），口径与列表页同一个函数
 const units = JSON.parse(readFileSync('data/game/units.json', 'utf8')) as Unit[];
 const UNIT_COUNT = unitCount(units, buildFamilies(units, Object.fromEntries(units.map((u) => [u.id, u]))));
+const civRows = JSON.parse(readFileSync('data/game/civs.json', 'utf8')) as { bon?: unknown[]; tb?: unknown }[];
 const CATALOG_COUNTS = {
-  civs: (JSON.parse(readFileSync('data/game/civs.json', 'utf8')) as unknown[]).length,
+  civs: civRows.length,
   units: UNIT_COUNT,
   techs: (JSON.parse(readFileSync('data/game/techs.json', 'utf8')) as unknown[]).length,
   buildings: (JSON.parse(readFileSync('data/game/buildings.json', 'utf8')) as unknown[]).length,
   builds: readdirSync('data/game/build-orders').filter((f) => f.endsWith('.json')).length,
   maps: (JSON.parse(readFileSync('data/game/mapCatalog.json', 'utf8')) as { maps: unknown[] }).maps.length,
+  // issue 1778：加成目录计数与运行时 allCivBonuses 同口径，团队加成存在时计 1 条。
+  bonuses: civRows.reduce((total, civ) => total + (civ.bon?.length ?? 0) + (civ.tb ? 1 : 0), 0),
 };
 
 // base './'：GitHub Pages 子路径 /aoe2-analyzer/ 与本地预览都可用（配合 HashRouter）

@@ -176,7 +176,7 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
 
   return (
     <section id="compare" className="pane">
-      <ListHead title={comparePage?.label ?? '文明对比'} desc={<NumWrappedText text={COMPARE_LEDE} />} level={1} />
+      <ListHead kicker="CIV COMPARISON" title={comparePage?.label ?? '文明对比'} desc={<NumWrappedText text={COMPARE_LEDE} />} level={1} />
       <div className="compare-toolbar">
         <div className="compare-pickers">
           <div className="compare-field compare-field-a civ-art-host">

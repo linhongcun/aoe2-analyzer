@@ -8,7 +8,7 @@ const mangudai = units.find((unit) => unit.id === 11)!;
 const elite = units.find((unit) => unit.id === 561)!;
 const trebuchet = units.find((unit) => unit.id === 331)!;
 const knight = units.find((unit) => unit.id === 38)!;
-const BASIS = '生命、攻击、近战护甲、远程护甲、射程和造价是目录基础值，不是满科技或折后结果。';
+const BASIS = '生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。';
 
 async function chooseCiv(page: Page, en: string) {
   await page.locator('#uciv').click();
@@ -36,8 +36,8 @@ test('#932 1280：护甲列、零值与目录口径', async ({ page }, info) => 
   await expect(page.locator('.unit-head svg')).toHaveCount(0);
   await expect(page.locator('.unit-head button')).toHaveCount(0);
   const heads = (await page.locator('.unit-head span').allTextContents()).map((text) => text.trim()).filter(Boolean);
-  expect(heads).toEqual(['单位', '生产 / 时代', '造价', '生命', '攻击', '近战护甲', '远程护甲', '射程']);
-  for (const label of ['近战护甲', '远程护甲']) {
+  expect(heads).toEqual(['单位', '生产 / 时代', '造价', '生命', '攻击', '近战护甲', '穿刺护甲', '射程']);
+  for (const label of ['近战护甲', '穿刺护甲']) {
     const span = page.locator('.unit-head').getByText(label, { exact: true });
     await expect(span).toBeVisible();
     expect(await span.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
@@ -146,7 +146,7 @@ test('#932 390：行内护甲标签自然换行', async ({ page }, info) => {
   await page.locator('#uq').fill('民兵');
   const row = page.locator('#ugrid .unit-row[data-unit-id="74"]');
   await expect(row).toBeVisible();
-  for (const label of ['生命', '攻击', '近战护甲', '远程护甲', '射程']) {
+  for (const label of ['生命', '攻击', '近战护甲', '穿刺护甲', '射程']) {
     const stat = row.locator('.stat-label', { hasText: label });
     await expect(stat).toBeVisible();
     await expect(stat).toHaveText(label);

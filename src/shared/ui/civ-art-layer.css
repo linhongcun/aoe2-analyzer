@@ -150,8 +150,8 @@
 }
 
 .civ-side-badge.is-a {
-  background: var(--color-warn-soft);
-  color: var(--color-warn);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 
 .civ-side-badge.is-b {
