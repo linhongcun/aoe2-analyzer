@@ -342,7 +342,7 @@ test('单位页有内容洞察共用外壳，空槽收敛为紧凑状态行', as
   await expectNoHScroll(page);
 });
 
-test('civ Saxons 与 Vietnamese：均统一 7 章节且无 #insights；撒克逊内联轻注、越南补游牧导流', async ({ page }) => {
+test('civ Saxons 与 Vietnamese：均统一 7 章节且无 #insights；撒克逊内联轻注、越南无游牧地图机制导流', async ({ page }) => {
   await openDetail(page, '/civ/Saxons', /撒克逊/);
   await expect(page.locator('#insights')).toHaveCount(0);
   await expect(slot(page)).toHaveCount(0);
@@ -358,8 +358,7 @@ test('civ Saxons 与 Vietnamese：均统一 7 章节且无 #insights；撒克逊
   await expect(page.getByTestId('nomad-reveal')).toHaveCount(0);
   await expect(page.getByTestId('civ-inline-note')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
-  await expect(page.getByTestId('civ-tool-map-nomad')).toHaveAttribute('href', '#/maps?map=nomad&civ=Vietnamese');
-  await expect(page.getByTestId('civ-tool-map-nomad')).toHaveText('游牧机制');
+  await expect(page.getByTestId('civ-tool-map-nomad')).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark']) {

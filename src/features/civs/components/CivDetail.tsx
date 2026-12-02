@@ -2,7 +2,6 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType } fr
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civEnCasePath } from '../../../domain/civRoute';
 import { civByEn, civs } from '../../../data';
-import { getCivMapMechanicLinks } from '../../../data/mapTacticsIndex';
 import { DLCS } from '../../../domain/dlc';
 import { civKitTechInsights, civKitUnitInsights } from '../../../domain/insights';
 import { civUniqueTechs, civUniqueUnitItems, relatedRegionalUnitItems, type KitUnitItem } from '../../../domain/civKit';
@@ -289,13 +288,11 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
   const regional = core ? relatedRegionalUnitItems(c, core.units, core.techs, core.fam) : [];
-  const mapLinks = getCivMapMechanicLinks(c.en);
   const tools: readonly (readonly [string, string, string])[] = [
     ['civ-tool-builds', `/builds?civ=${c.en}`, '开局流程'],
     ['civ-tool-production', `/production?civ=${c.en}`, '持续生产'],
     ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '训练总价'],
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比'],
-    ...mapLinks.map((item) => [item.id, item.to, item.label] as const),
   ];
   const chapterItems: DetailChapterItem[] = CHAPTERS.map(([id, label]) => ({
     kind: 'link',

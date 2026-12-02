@@ -140,18 +140,22 @@ test('#1754 保留页携带退役参数时保持核心复算/上下文，不显�
   await expect(page.locator('#duel-res')).toBeVisible();
   await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /回对局助手/ })).toHaveCount(0);
-  await expect.poll(() => {
-    const q = hashParams(page.url());
-    return { a: q.get('a'), b: q.get('b'), m: q.get('m'), me: q.has('me'), opp: q.has('opp') };
-  }).toEqual({ a: '4.Mongols.2..', b: '74.Chinese.2..', m: '1', me: false, opp: false });
+  await expect
+    .poll(() => {
+      const q = hashParams(page.url());
+      return { a: q.get('a'), b: q.get('b'), m: q.get('m'), me: q.has('me'), opp: q.has('opp') };
+    })
+    .toEqual({ a: '4.Mongols.2..', b: '74.Chinese.2..', m: '1', me: false, opp: false });
 
   await page.goto('./#/duel?a=93.Teutons.2..&b=448.Japanese.2..&m=n&na=2&nb=3&practice=Teutons.Japanese.scouts');
   await expect(page.locator('#duel-res')).toBeVisible();
   await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
-  await expect.poll(() => {
-    const q = hashParams(page.url());
-    return { a: q.get('a'), b: q.get('b'), m: q.get('m'), practice: q.has('practice') };
-  }).toEqual({ a: '93.Teutons.2..', b: '448.Japanese.2..', m: 'n', practice: false });
+  await expect
+    .poll(() => {
+      const q = hashParams(page.url());
+      return { a: q.get('a'), b: q.get('b'), m: q.get('m'), practice: q.has('practice') };
+    })
+    .toEqual({ a: '93.Teutons.2..', b: '448.Japanese.2..', m: 'n', practice: false });
 
   // 2. /builds 纯退役参数无空 nav；带 civ 或 bo 保留文明芯片与「查看全部开局」（承接原 siteLinking520）
   await page.goto('./#/builds?from=matchup');
@@ -197,7 +201,7 @@ test('#1754 保留页携带退役参数时保持核心复算/上下文，不显�
   expect(errors).toEqual([]);
 });
 
-test('#1754 蔷琵对照卡与竞技场/游牧地图战术卡核心链路完整保留', async ({ page }) => {
+test('#1754 蔷琵对照卡核心链路保留，且地图页不含战术卡与 /matchup/castle-defense 链接', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -209,17 +213,12 @@ test('#1754 蔷琵对照卡与竞技场/游牧地图战术卡核心链路完整�
   await expect(page.locator('#duel-res')).toBeVisible();
   await expect(page.locator('[data-champi-preset]').first()).toBeVisible();
 
-  // 竞技场前堡与游牧海战战术卡不含已删 /matchup/castle-defense，保留 /siege 与 /duel 跳转返回
-  await page.goto('./#/maps?map=arena');
-  const forwardCastle = page.locator('[data-tactic-id="arena-forward-castle"]');
-  await expect(forwardCastle).toBeVisible();
-  const fcToggle = forwardCastle.locator('.mt-toggle-btn');
-  if ((await fcToggle.getAttribute('aria-expanded')) !== 'true') await fcToggle.click();
-  await expect(forwardCastle.locator('a[href*="castle-defense"]')).toHaveCount(0);
-  await expect(forwardCastle).toContainText('强迫对手立刻暂停经济扩展、内撤农田或起防守城堡应对。');
-  await expect(forwardCastle.getByRole('link', { name: /攻城拆建筑/ })).toHaveAttribute('href', /#\/siege/);
-
-  await page.goto('./#/maps?map=nomad');
-  await expect(page.locator('a[href*="castle-defense"]')).toHaveCount(0);
+  // #1757 已下线手写地图战术库，竞技场与游牧均无战术卡与 /matchup/castle-defense 链接
+  for (const mapId of ['arena', 'nomad']) {
+    await page.goto(`./#/maps?map=${mapId}`);
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', mapId);
+    await expect(page.locator('[data-tactic-id]')).toHaveCount(0);
+    await expect(page.locator('a[href*="castle-defense"]')).toHaveCount(0);
+  }
   expect(errors).toEqual([]);
 });

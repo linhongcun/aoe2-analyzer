@@ -18,7 +18,7 @@ const LIST_STYLE = { fontSize: '28px', lineHeight: '37.8px', marginTop: '0px', m
 const PLAIN_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '18.675px', marginBottom: '18.675px' };
 const MAPS_STYLE = { fontSize: '22.5px', lineHeight: '30.375px', marginTop: '3.375px', marginBottom: '6.75px' };
 const PLAIN_HEADINGS = [
-  ['/maps', '地图与开局', { 1280: 131, 360: 114 }, MAPS_STYLE],
+  ['/maps', '标准随机地图', { 1280: 131, 360: 114 }, MAPS_STYLE],
   ['/about-data', '关于数据', { 1280: 115, 360: 96 }, PLAIN_STYLE],
 ] as const;
 
@@ -38,6 +38,9 @@ test.afterEach(async ({ page }) => {
 
 async function singleTitle(page: Page, route: string, expected: string, style: Record<string, string>, top: number) {
   await page.goto('./#' + route);
+  if (route === '/maps' && (page.viewportSize()?.width ?? 1280) < 900) {
+    await page.getByRole('button', { name: '返回目录', exact: true }).click();
+  }
   const h1 = page.locator('h1');
   await expect(h1, `${route} 应有且仅有一个 h1`).toHaveCount(1);
   await expect(h1).toContainText(expected);

@@ -21,7 +21,6 @@ const targets = [
     "import type { NavalEvaluationData } from '../../../domain/civEvaluationTypes';",
     'NavalEvaluationData',
   ],
-  ['map-tactics', 'content-map-tactics.json', "import type { MapTacticsCatalog } from '../../../domain/mapTactics';", 'MapTacticsCatalog'],
   [
     'scripted-unmodeled-mechanisms',
     'data-scripted-unmodeled-mechanisms.json',

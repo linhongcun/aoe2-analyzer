@@ -29,13 +29,7 @@ async function openAt(page: Page, route: string, viewport: { width: number; heig
 
 test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑页及打印隐藏', async ({ page }) => {
   const desktop = { width: 1280, height: 800 };
-  const routesWithCrumbs = [
-    '/siege?unit=1258&n=4&bldg=82',
-    '/production?mode=train-total',
-    '/buildings',
-    '/trade-income',
-    '/team-bonuses',
-  ];
+  const routesWithCrumbs = ['/siege?unit=1258&n=4&bldg=82', '/production?mode=train-total', '/buildings', '/trade-income', '/team-bonuses'];
 
   for (const theme of ['light', 'dark'] as const) {
     for (const route of routesWithCrumbs) {
@@ -245,12 +239,6 @@ test('全站按钮与 4 组非 btn 图标间距统一且特例与打印隐藏无
   expect(mixMetrics.cpGap).toBe('6px');
   expect(mixMetrics.cpJustify).not.toBe('center');
   expect(mixMetrics.swapGap).not.toBe('4px');
-
-  await openAt(page, '/maps', { width: 1280, height: 900 }, 'light');
-  await page.locator('[data-testid="map-sd3"] > summary').click();
-  const sd3Icon = page.locator('.sd3-body .note a > .ic').first();
-  await expect(sd3Icon).toBeVisible();
-  expect(await sd3Icon.evaluate((el) => getComputedStyle(el).marginRight)).toBe('4px');
 });
 
 test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠不溢出', async ({ page }) => {

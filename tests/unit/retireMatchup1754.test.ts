@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Route, Routes } from 'react-router-dom';
@@ -134,21 +134,9 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
     expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507/?tab=sim');
   });
 
-  it('竞技场与游牧地图战术卡不再引用 /matchup/castle-defense 且前堡机制文案已收口', () => {
-    const arenaRaw = readFileSync('data/content/map-tactics-arena.json', 'utf8');
-    const nomadRaw = readFileSync('data/content/map-tactics-nomad.json', 'utf8');
-    expect(arenaRaw).not.toContain('/matchup/castle-defense');
-    expect(nomadRaw).not.toContain('/matchup/castle-defense');
-    expect(arenaRaw).not.toContain('城堡前置应对');
-    expect(nomadRaw).not.toContain('城堡前置应对');
-
-    const arena = JSON.parse(arenaRaw) as {
-      maps: { arena: { tactics: { id: string; mechanics: string[]; tools: { to: string }[] }[] } };
-    };
-    const forwardCastle = arena.maps.arena.tactics.find((t) => t.id === 'arena-forward-castle');
-    expect(forwardCastle).toBeDefined();
-    expect(forwardCastle!.mechanics[1]).toBe('强迫对手立刻暂停经济扩展、内撤农田或起防守城堡应对。');
-    expect(forwardCastle!.tools.some((t) => t.to === '/siege')).toBe(true);
+  it('手写地图战术 JSON 已随 #1757 下线，不存在残留 /matchup/castle-defense 引用', () => {
+    expect(existsSync('data/content/map-tactics-arena.json')).toBe(false);
+    expect(existsSync('data/content/map-tactics-nomad.json')).toBe(false);
   });
 
   it('techAvailability 消费登记与派生数据键数精确收口（856 / 299）', () => {

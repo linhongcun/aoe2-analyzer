@@ -273,39 +273,4 @@ test.describe('Issue 1278：懒加载分包 404 自动恢复与顶层 ErrorBound
     expect(loadCount).toBe(2);
     await expect(page.getByRole('button', { name: '重试加载数据', exact: true })).toHaveCount(0);
   });
-
-  test('Issue 1669：跨版部署下竞技场地图战术分包 404 自动单次重载恢复', async ({ page }) => {
-    let docRequests = 0;
-    let loadCount = 0;
-    page.on('load', () => {
-      loadCount += 1;
-    });
-    await page.route('**/*', async (route) => {
-      const req = route.request();
-      const url = req.url();
-      const pathname = new URL(url).pathname;
-      if (req.resourceType() === 'document' && (pathname === '/' || pathname.endsWith('/index.html'))) {
-        docRequests += 1;
-        await route.continue();
-        return;
-      }
-      if (req.resourceType() === 'fetch' && (pathname === '/' || pathname.endsWith('/index.html')) && docRequests <= 1) {
-        const response = await route.fetch();
-        const html = await response.text();
-        const patched = html.replace(/(<script\b[^>]*type="module"[^>]*src=")([^"]+)(")/i, '$1./assets/index-NEW1669.js$3');
-        await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: patched });
-        return;
-      }
-      if (req.resourceType() === 'script' && /MapTacticsSection-[^/]+\.js/i.test(url) && docRequests <= 1) {
-        await route.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Page not found</title>' });
-        return;
-      }
-      await route.continue();
-    });
-
-    await page.goto('./#/maps?map=arena');
-    await expect(page.getByTestId('map-tactics')).toBeVisible({ timeout: 15000 });
-    await expect.poll(() => loadCount, { timeout: 15000 }).toBe(2);
-    await expect(page.getByTestId('map-tactics-error')).toHaveCount(0);
-  });
 });

@@ -22,12 +22,10 @@ import {
   toggleSiegeTech,
   type SiegeConfig,
 } from '../../domain/siege';
-import type { MapTacticReturnSnapshot } from '../../domain/mapTacticReturn';
 import type { Trees } from '../../domain/types';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
-import { MapTacticReturnBar, mapTacticToolState, useMapTacticReturnSnapshot } from '../../shared/ui/MapTacticReturnBar';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
@@ -54,9 +52,8 @@ const unverifiedBody = (reason: string) => (ONE_REASON.has(reason) ? reason : `$
 export default function Siege() {
   const core = useCore();
   const trees = useTrees();
-  const mapTacticReturn = useMapTacticReturnSnapshot();
   return core && trees ? (
-    <SiegeTool core={core} trees={trees} mapTacticReturn={mapTacticReturn} />
+    <SiegeTool core={core} trees={trees} />
   ) : (
     <section className="pane">
       <Loading />
@@ -64,8 +61,7 @@ export default function Siege() {
   );
 }
 
-function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees; mapTacticReturn: MapTacticReturnSnapshot | null }) {
-  const mapReturnId = mapTacticReturn?.id;
+function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -104,9 +100,9 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
   // 读地址栏而不是这次渲染的 location：下一次导航可能已经写进 hash，旧的 replace 不能把它盖回去。
   useEffect(() => {
     if (decideSiegeCanonical(window.location.hash, canonical).kind === 'replace') {
-      navigate({ pathname: '/siege', search: canonical }, { replace: true, state: mapTacticToolState(mapReturnId) });
+      navigate({ pathname: '/siege', search: canonical }, { replace: true });
     }
-  }, [canonical, location.search, mapReturnId, navigate]);
+  }, [canonical, location.search, navigate]);
   const [garrison, setGarrison] = useState(false);
   const share = useShareLink({ stateKey: JSON.stringify([canonical, activeDraft]) });
   const attackerTechs = useMemo(() => siegeAttackerTechs(u, config.civ, catalog), [u, config.civ, catalog]);
@@ -159,7 +155,7 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
     else if (trimNotice) setTrimNotice(null);
     if (next.bldg !== config.bldg) setGarrison(false);
     if (nextSearch !== location.search) {
-      navigate({ pathname: '/siege', search: nextSearch }, { replace: true, state: mapTacticToolState(mapReturnId) });
+      navigate({ pathname: '/siege', search: nextSearch }, { replace: true });
     }
   };
   const changeCount = (value: number) => update({ n: Math.max(1, Math.min(SIEGE_MAX_COUNT, value)) });
@@ -209,7 +205,6 @@ function SiegeTool({ core, trees, mapTacticReturn }: { core: Core; trees: Trees;
           />
         }
       />
-      {mapTacticReturn && <MapTacticReturnBar snapshot={mapTacticReturn} />}
       <div className="siege-grid">
         <div className="siege-inputs">
           <section className="siege-panel" aria-labelledby="siege-attacker-title">

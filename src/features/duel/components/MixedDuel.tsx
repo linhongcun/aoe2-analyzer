@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote, isDuelExcludedUnit, sanitizeMixedDuelUnits } from '../../../domain/duelBudget';
 import type { Mode } from '../../../domain/duelState';
 import { decodeMixedDuel, emptyMixedDuel, encodeMixedDuel, mixedDataVersion, mixedRawRelicsDirty, type MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { emptyMixedDuelDecode, isPureMixedDuelEntry } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
-import type { MapTacticReturnSnapshot } from '../../../domain/mapTacticReturn';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { makeSimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
@@ -20,7 +19,6 @@ import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, 
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { swapMixedDuelInput } from '../logic/duelSwap';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
-import { MapTacticReturnBar, useMapTacticToolSearchParams } from '../../../shared/ui/MapTacticReturnBar';
 import { DuelStickyResult } from './DuelStickyResult';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
@@ -41,16 +39,8 @@ function runMixedFight(a: Parameters<typeof mixedFight>[0], b: Parameters<typeof
   }
 }
 
-export function MixedDuel({
-  resources,
-  pendingModeFocusRef,
-  mapTacticReturn,
-}: {
-  resources: CoreTreesResources;
-  pendingModeFocusRef?: MutableRefObject<TopMode | null>;
-  mapTacticReturn: MapTacticReturnSnapshot | null;
-}) {
-  const [params, setParams] = useMapTacticToolSearchParams(mapTacticReturn?.id);
+export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreTreesResources; pendingModeFocusRef?: MutableRefObject<TopMode | null> }) {
+  const [params, setParams] = useSearchParams();
   const location = useLocation();
   const raw = params.toString();
   const pureEntry = isPureMixedDuelEntry(params);
@@ -334,7 +324,6 @@ export function MixedDuel({
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
       <ListHead level={1} title="混编对战" desc="按行序配置两支军队，比较占位和射程先手对战损的影响。" />
-      {mapTacticReturn && <MapTacticReturnBar snapshot={mapTacticReturn} />}
       {replacedPositions.length > 0 && (
         <p className="note" role="status" data-t="duel-unit-replaced">
           {formatMixedUnitReplacedNote(replacedPositions)}

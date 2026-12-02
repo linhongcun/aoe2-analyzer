@@ -27,6 +27,7 @@ for (const width of [360, 375, 390, 1280]) {
         return route.continue();
       });
       await page.goto('./#/maps');
+      if (width < 900) await page.getByRole('button', { name: '返回目录', exact: true }).click();
       const guide = page.locator('.map-guide');
       const nav = page.getByRole('navigation', { name: '选择地图' });
       const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
@@ -35,7 +36,8 @@ for (const width of [360, 375, 390, 1280]) {
         const size = await control.boundingBox();
         expect(size!.height).toBeGreaterThanOrEqual(44);
       }
-      for (const map of maps) {
+      for (const [index, map] of maps.entries()) {
+        if (width < 900 && index > 0) await page.getByRole('button', { name: '返回目录', exact: true }).click();
         await search.fill(map.en);
         const button = nav.getByRole('button', { name: `${map.name} ${map.en}`, exact: true });
         const buttonSize = await button.boundingBox();
@@ -63,6 +65,7 @@ for (const width of [360, 375, 390, 1280]) {
         await article.locator('summary').click();
       }
       await expect(page.locator('#map-details figcaption')).toContainText('岛屿 Islands');
+      if (width < 900) await page.getByRole('button', { name: '返回目录', exact: true }).click();
       await page.getByRole('button', { name: '清除筛选', exact: true }).click();
       await expect(nav.getByRole('button', { name: '岛屿 Islands', exact: true })).toHaveAttribute('aria-pressed', 'true');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

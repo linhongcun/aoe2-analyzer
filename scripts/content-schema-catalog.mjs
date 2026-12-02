@@ -4,10 +4,6 @@ export const SCHEMA_CATALOG = {
   'data/content/timelines/civs.json': 'content-entity-timelines.json',
   'data/content/timelines/units.json': 'content-entity-timelines.json',
   'data/content/timelines/buildings.json': 'content-entity-timelines.json',
-  'data/content/map-tactics-arena.json': 'content-map-tactics.json',
-  'data/content/map-tactics-arabia.json': 'content-map-tactics.json',
-  'data/content/map-tactics-nomad.json': 'content-map-tactics.json',
-  'data/content/map-tactics-black-forest.json': 'content-map-tactics.json',
   ...Object.fromEntries(
     [
       ['civs', 'civs'],
