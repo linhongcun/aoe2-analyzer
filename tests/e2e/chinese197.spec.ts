@@ -56,16 +56,6 @@ for (const width of [360, 375, 390, 1280])
       }
       await page.screenshot({ path: info.outputPath(`chinese-share-${width}-${theme}.png`), fullPage: true });
       await card.getByRole('button', { name: '关闭', exact: true }).click();
-      if (width === 360 && theme === 'light') {
-        for (const view of ['practice', 'print']) {
-          await page.goto(`./#/builds?bo=fast-castle-knights&civ=Chinese&view=${view}`);
-          if (view === 'print') await page.emulateMedia({ media: 'print' });
-          await expect(page.locator('.bp-context')).toContainText(NOTE);
-          await layout(page);
-          await page.screenshot({ path: info.outputPath(`chinese-${view}.png`), fullPage: true });
-          await page.emulateMedia({ media: 'screen' });
-        }
-      }
       expect(errors).toEqual([]);
     });
 

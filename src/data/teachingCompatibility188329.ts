@@ -1,9 +1,9 @@
-import type { DataSources } from './sources';
+/** A one-patch audit record for DE Update 188329 teaching/game-data compatibility (issue 486). */
+export const AUDITED_ECO_UNIT_IDS = [
+  74, 75, 77, 473, 567, 93, 358, 359, 751, 753, 752, 448, 546, 441, 38, 283, 569, 329, 330, 207, 4, 24, 492, 7, 6, 39, 474, 1258, 422, 548, 280, 550, 588, 279,
+  542, 125, 5, 36, 331,
+] as const;
 
-/** A one-patch review of the unchanged team-plan catalogue, never a migration of saved plans.
- * Exact original bytes are SHA-256 checked in teachingCompatibility486.test.ts.
- * The small runtime fingerprint also refuses accidental content edits; it is not a security hash.
- */
 export const TEACHING_COMPATIBILITY_188329 = {
   originalPatch: 185872,
   approvedPatch: 188329,
@@ -64,13 +64,6 @@ export const TEACHING_COMPATIBILITY_188329 = {
       evidence: 'data/evidence/farmfood1700-teaching-metadata.json',
     },
   ],
-  content: {
-    'team-plan': {
-      path: 'data/content/team-plan.json',
-      sha256: '21f4384b9c5bca40fcb0892d26b418557eb6798ed5b249f5d3ba8c6a3e4cdec7',
-      fingerprint: 'fc03a0be',
-    },
-  },
   sources: {
     dat: {
       repo: 'SiegeEngineers/auto-mods',
@@ -90,20 +83,3 @@ export const TEACHING_COMPATIBILITY_188329 = {
     },
   },
 } as const;
-
-type TeachingCatalog = keyof typeof TEACHING_COMPATIBILITY_188329.content;
-export function reviewedTeachingContent188329(catalog: TeachingCatalog, content: unknown, pins: DataSources): boolean {
-  const review = TEACHING_COMPATIBILITY_188329;
-  if (pins.patch.build !== review.approvedPatch) return false;
-  for (const name of ['dat', 'aoe2techtree', 'halfon'] as const) {
-    const expected = review.sources[name];
-    const actual = pins.sources[name];
-    if (actual.repo !== expected.repo || actual.commit !== expected.commit || actual.path !== expected.path) return false;
-  }
-  if (pins.sources.dat.sha256 !== review.sources.dat.sha256) return false;
-  const text = JSON.stringify(content);
-  if (text === undefined) return false;
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-  return (hash >>> 0).toString(16).padStart(8, '0') === review.content[catalog].fingerprint;
-}

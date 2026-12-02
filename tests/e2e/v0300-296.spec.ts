@@ -41,7 +41,7 @@ test.describe('#296 #/builds 与 #/duel 有且仅有一个 h1', () => {
 });
 
 test.describe('#296 对照：详情页与列表页的 h1 不冲突', () => {
-  const DETAILS = ['/builds?bo=archers-19', '/builds?bo=archers-19&view=practice', '/builds?bo=fast-castle-boom&view=practice'];
+  const DETAILS = ['/builds?bo=archers-19', '/builds?bo=fast-castle-boom'];
   for (const route of DETAILS)
     test(`#${route}：整页最多一个 h1（列表页的 h1 不与详情同时出现）`, async ({ page }) => {
       await go(page, route);
@@ -49,18 +49,12 @@ test.describe('#296 对照：详情页与列表页的 h1 不冲突', () => {
       expect(hs.length, JSON.stringify(hs)).toBeLessThanOrEqual(1);
       if (hs.length) expect(hs[0], '详情 h1 不是列表页标题').not.toBe(TITLE['/builds']!.title);
     });
-  test('跟练视图 h1 仍是开局名（f856c9e：BuildPracticeView 的 h1）', async ({ page }) => {
-    await go(page, '/builds?bo=archers-19&view=practice');
-    await expect(page.locator('main h1')).toHaveCount(1);
-    await expect(page.locator('main h1')).not.toHaveText(TITLE['/builds']!.title);
-  });
   test('从详情返回列表：恰好一个 h1（不残留详情的 h1）', async ({ page }) => {
-    await go(page, '/builds?bo=archers-19&view=practice');
+    await go(page, '/builds?bo=archers-19');
     await go(page, '/builds');
     expect(await h1s(page)).toHaveLength(1);
     await expect(page.locator('main h1')).not.toHaveText('');
   });
-  // 不含 #/team-plan：f856c9e 上该页有两个 h1（TeamPlan.tsx 109 与 670 行），不在 #296 范围
   for (const route of ['/', '/construction', '/market'])
     test(`其它工具页 #${route} 仍恰好一个 h1`, async ({ page }) => {
       await go(page, route);

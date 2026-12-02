@@ -47,7 +47,7 @@ describe('#937 开局目录', () => {
     expect(times).toEqual(buildOrders.map((order) => listMeta(order).time));
     const page = textOf(renderer.root);
     expect(page).toContain(`${buildOrders.length} 个主流开局`);
-    expect(page).toContain('比较并选择一套开局，再查看时间线或专注跟练。');
+    expect(page).toContain('比较并选择一套开局，再查看时间线。');
     expect(page).toContain('资料标注适用文明');
     expect(page).not.toContain('推荐文明');
     expect(page).not.toContain('选一个开局，看看你会卡在哪');
@@ -57,7 +57,7 @@ describe('#937 开局目录', () => {
     expect(page).toContain('阿拉伯半岛');
     expect(page).toContain('混合图 / 近岸安全渔场');
     const anchors = (className: string) => renderer.root.findAll((node) => node.type === 'a' && node.props.className === className);
-    expect(anchors('bo-catalog-practice')).toHaveLength(buildOrders.length);
+    expect(anchors('bo-catalog-practice')).toHaveLength(0);
     expect(renderer.root.findAllByProps({ className: 'bo-steps' })).toHaveLength(0);
     const listed = buildOrders.flatMap((order) => order.civs);
     expect(renderer.root.findAll((node) => node.type === 'a' && node.props['data-t'] === 'bo-civ')).toHaveLength(listed.length);
@@ -75,7 +75,7 @@ describe('#937 开局目录', () => {
     }
   });
 
-  it('非法 bo 只清掉自身并保留其它参数', async () => {
+  it('非法 bo 与旧 view=practice 同时清除并保留其它参数', async () => {
     const renderer = await renderAt('/builds?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&view=practice&ref=catalog');
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -89,9 +89,35 @@ describe('#937 开局目录', () => {
     expect(params.get('house')).toBe('0');
     expect(params.get('step')).toBe('3');
     expect(params.get('var')).toBe('aggr');
-    expect(params.get('view')).toBe('practice');
+    expect(params.has('view')).toBe(false);
     expect(params.get('ref')).toBe('catalog');
     expect(state).toContain('buildsInvalidBo');
     expect(textOf(renderer.root)).toContain('链接中的开局无效，已显示全部开局。');
+  });
+
+  it.each(['practice', 'print'])('有效 bo 带旧 view=%s 单次清理 view 并保留模拟参数', async (view) => {
+    const renderer = await renderAt(`/builds?bo=scouts-18&civ=Franks&dist=4&house=0&step=1&view=${view}`);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const [search] = textOf(renderer.root.findByProps({ 'data-t': 'loc' })).split('|');
+    const params = new URLSearchParams(search);
+    expect(params.get('bo')).toBe('scouts-18');
+    expect(params.get('civ')).toBe('Franks');
+    expect(params.get('dist')).toBe('4');
+    expect(params.get('house')).toBe('0');
+    expect(params.get('step')).toBe('1');
+    expect(params.has('view')).toBe(false);
+  });
+
+  it('未知 view=nope 不被误删', async () => {
+    const renderer = await renderAt('/builds?bo=scouts-18&view=nope');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const [search] = textOf(renderer.root.findByProps({ 'data-t': 'loc' })).split('|');
+    const params = new URLSearchParams(search);
+    expect(params.get('bo')).toBe('scouts-18');
+    expect(params.get('view')).toBe('nope');
   });
 });

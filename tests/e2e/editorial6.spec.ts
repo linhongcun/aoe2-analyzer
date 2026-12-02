@@ -228,11 +228,12 @@ test('#6 开局页固定分享条不会遮挡手机导航的外观按钮', async
 });
 
 for (const width of WIDTHS)
-  test(`#6 @${width}：首页仍可搜索，开一局在对局计划目录里`, async ({ page }, info) => {
+  test(`#6 @${width}：首页仍可搜索，已下线开一局不在目录中`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await ready(page, '', '#home [data-testid="home-catalog"]');
-    const planning = page.locator('section[aria-labelledby="home-planning"]');
-    await expect(planning.locator('a[href="#/start"]')).toHaveCount(1);
+    const matchGroup = page.locator('section[aria-labelledby="home-match"]');
+    await expect(matchGroup.locator('a[href="#/start"]')).toHaveCount(0);
+    await expect(matchGroup.locator('a[href="#/builds"]')).toHaveCount(1);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '配置本局', exact: true })).toHaveCount(0);
     const search = page.getByTestId('home-search');

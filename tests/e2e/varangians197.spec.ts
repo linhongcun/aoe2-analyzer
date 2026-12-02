@@ -51,15 +51,11 @@ test('#197 瓦兰吉人可选、刷新与深链保留，波兰也已支持', asy
   await expect(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
 });
 
-test('#197 瓦兰吉人跟练和打印保留兼产估算，真实成本仍按原农田口径', async ({ page }) => {
-  for (const view of ['practice', 'print']) {
-    await page.goto(`./#/builds?bo=archers-19&civ=Varangians&view=${view}`);
-    if (view === 'print') await page.emulateMedia({ media: 'print' });
-    await expect(page.locator('.bp-context').getByText(note, { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText('牧羊、狩猎和捕鱼兼产黄金按有效食物收入的比例连续计入');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-  await page.emulateMedia({ media: 'screen' });
+test('#197 瓦兰吉人主时间线保留兼产估算与来源，真实成本仍按原农田口径', async ({ page }) => {
+  await page.goto('./#/builds?bo=archers-19&civ=Varangians');
+  await expect(page.locator('[data-t="civ-note"]')).toContainText(note);
+  await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText('牧羊、狩猎和捕鱼兼产黄金按有效食物收入的比例连续计入');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // 独立真实成本按农田主率，不扩展为牧羊/狩猎/捕鱼模型。
   await page.goto('./#/duel?a=74.Varangians.3.f.&b=74.Magyars.3.f.&m=t');
   await expect(page.locator('[data-t="rc-a"]')).toBeVisible();

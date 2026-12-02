@@ -12,9 +12,9 @@ const capped = (paths: string[]) => applyBrowserPolicy(planChanges(paths.map(cha
 
 describe('PR 专项浏览器覆盖 #636', () => {
   it('full 保留明确变更的专项用例，重复套策略结果不变', () => {
-    const plan = capped(['src/domain/realCost.ts', 'tests/e2e/startGame592.spec.ts']);
+    const plan = capped(['src/domain/realCost.ts', 'tests/e2e/home876.spec.ts']);
     expect(plan).toMatchObject({ full: true, data: false, browser: 'full' });
-    expect(plan.e2e).toEqual(['tests/e2e/startGame592.spec.ts']);
+    expect(plan.e2e).toEqual(['tests/e2e/home876.spec.ts']);
     expect(testCommand(plan, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
     expect(applyBrowserPolicy(plan, pr)).toEqual(plan);
   });
@@ -27,8 +27,7 @@ describe('PR 专项浏览器覆盖 #636', () => {
   });
 
   it.each([
-    ['src/features/home/components/Home.tsx', 'startGame592'],
-    ['src/domain/startGame.ts', 'startGame592'],
+    ['src/features/home/components/Home.tsx', 'home876'],
     ['src/features/ladder/LadderFilters.tsx', 'ladder571'],
     ['src/domain/ladderQuery.ts', 'ladder571'],
   ])('%s 有明确有界的功能验收', (path, spec) => {
@@ -38,10 +37,10 @@ describe('PR 专项浏览器覆盖 #636', () => {
     expect(selected).toContain(`tests/e2e/${spec}.spec.ts`);
     expect(selected).toContain('tests/e2e/smoke.spec.ts');
     expect(selected).not.toContain('tests/e2e/v0300-338.spec.ts');
-    const family = path.includes('ladder') ? 'ladder' : 'startGame';
+    const family = path.includes('ladder') ? 'ladder' : 'home';
     const expected =
-      family === 'startGame'
-        ? ['smoke', 'editorial6', 'startGame592', 'startGame632', 'mechanism652', 'routes652'].map((name) => `tests/e2e/${name}.spec.ts`)
+      family === 'home'
+        ? ['smoke', 'editorial6', 'home876', 'homeQuickTools1638'].map((name) => `tests/e2e/${name}.spec.ts`)
         : [
             'tests/e2e/smoke.spec.ts',
             ...readdirSync('tests/e2e')
@@ -51,11 +50,11 @@ describe('PR 专项浏览器覆盖 #636', () => {
     expect(selected).toEqual(expected.sort());
   });
 
-  it.each(['0a47a49', '4b6d35a'])('真实提交 %s 的新增专项验收被选择', (short) => {
+  it.each(['7591e7ae', '4b6d35a'])('真实提交 %s 的新增专项验收被选择', (short) => {
     const rev = (ref: string) => execFileSync('git', ['rev-parse', ref], { encoding: 'utf8' }).trim();
     const plan = applyBrowserPolicy(planRange(rev(`${short}^`), rev(short)), pr);
     const selected = resolveTestFiles(plan.e2e, 'e2e');
-    expect(selected).toContain(`tests/e2e/${short === '0a47a49' ? 'startGame592' : 'ladder571'}.spec.ts`);
+    expect(selected).toContain(`tests/e2e/${short === '7591e7ae' ? 'home876' : 'ladder571'}.spec.ts`);
   });
 
   it('full 下也不把已删除的专项文件加入执行列表', () => {
@@ -76,7 +75,7 @@ describe('PR 专项浏览器覆盖 #636', () => {
     expect(testCommand(plan, 'e2e').args).toEqual(['playwright', 'test', '--reporter=line']);
     expect(capped(['src/features/unknown636/View.tsx'])).toMatchObject({ full: true, browser: 'full' });
     for (const event of ['push', 'schedule', 'workflow_dispatch']) {
-      const full = applyBrowserPolicy(planChanges([change('src/domain/realCost.ts'), change('tests/e2e/startGame592.spec.ts')]), {
+      const full = applyBrowserPolicy(planChanges([change('src/domain/realCost.ts'), change('tests/e2e/home876.spec.ts')]), {
         GITHUB_EVENT_NAME: event,
         CI_E2E_FULL: 'true',
       });

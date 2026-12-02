@@ -34,7 +34,6 @@ import { ToolFooter } from '../../shared/ui/ToolShell';
 import { Linked, Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { teamFitHrefFromRoster } from '../../domain/teamTransfer';
-import { useTeamPlanDestination } from '../../shared/utils/useTeamPlanDestination';
 import './teamBonuses.css';
 
 export default function TeamBonuses() {
@@ -61,11 +60,9 @@ export default function TeamBonuses() {
     location.state && typeof location.state === 'object' && !Array.isArray(location.state) ? (location.state as Record<string, unknown>) : null;
   const explicit = typeof stateRecord?.tbRosterExplicit === 'boolean' ? stateRecord.tbRosterExplicit : Boolean(location.search && !decoded.locked);
   const roster = valid && explicit ? config.players : [];
-  const planDestination = useTeamPlanDestination(roster, 'team-bonuses');
   const destinations = {
     fit: { to: teamFitHrefFromRoster(roster) },
     bonuses: { to: '/team-bonuses' + location.search },
-    plan: planDestination,
   };
   const rosterNote = !valid ? 'empty' : explicit ? 'normal' : 'default-placeholder';
   const update = (next: TeamBonusConfig, rosterEdited = false) => {

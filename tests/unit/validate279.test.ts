@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { emptyMatchReview, emptyReviewEvent, reviewTextLength, reviewTextProblem, reviewTimeProblem, validateMatchReview } from '../../src/domain/matchReview';
 import { hasExactKeys, isClockText, isRecord, textCharacterProblem, textLength } from '../../src/domain/validate';
 
 describe('#279 共用校验原语', () => {
@@ -32,64 +31,4 @@ describe('#279 共用校验原语', () => {
     expect(isClockText('9999:59', { minuteDigits: 3, hourDigits: 2 })).toBe(false);
     expect(isClockText('9:60', { minuteDigits: 4, hourDigits: 3 })).toBe(false);
   });
-});
-
-describe('#279 保留复盘模块的输入边界', () => {
-  it('复盘按code point计数', () => {
-    expect(reviewTextLength('😀')).toBe(1);
-    expect(reviewTextLength('e\u0301')).toBe(2);
-    for (const limit of [32, 120, 400]) {
-      expect(reviewTextProblem('😀'.repeat(limit), limit)).toBeNull();
-      expect(reviewTextProblem('😀'.repeat(limit + 1), limit)).toContain('最多 ' + limit);
-    }
-  });
-
-  it.each(['\u061c', '\u200e', '\u200f'])('方向标记%j在复盘中拒绝', (value) => {
-    expect(reviewTextProblem(value, 120)).toContain('隐藏控制字符');
-  });
-
-  it.each(['\ud800', '\udfff'])('不完整surrogate%j在复盘中拒绝', (value) => {
-    expect(reviewTextProblem(value, 120)).toBe('含不完整的 Unicode 字符，请修正。');
-  });
-
-  it.each(['\u0000', '\u001f', '\u007f', '\u0085', '\u009f', '\u202a', '\u202e', '\u2066', '\u2069'])('隐藏字符%j在复盘中拒绝', (value) => {
-    expect(reviewTextProblem(value, 120, true)).not.toBeNull();
-  });
-
-  it('复盘只有多行字段允许TAB/LF/CR，错误仍按长度及字符出现顺序返回', () => {
-    expect(reviewTextProblem('\t\n\r', 400, true)).toBeNull();
-    expect(reviewTextProblem('\t\n\r', 400)).toContain('隐藏控制字符');
-    expect(reviewTextProblem('\ud800\n', 120)).toContain('不完整的 Unicode');
-    expect(reviewTextProblem('\n\ud800', 120)).toContain('隐藏控制字符');
-    expect(reviewTextProblem('\ud800\n', 1)).toContain('最多 1');
-  });
-
-  it.each([
-    ['', true],
-    ['0:00', true],
-    ['999:59', true],
-    ['99:59:59', true],
-    ['9999:59', true],
-    ['999:59:59', true],
-    ['10000:00', false],
-    ['1000:00:00', false],
-    ['1:60', false],
-    ['1:00:60', false],
-    ['1:2', false],
-    [' 1:00', false],
-  ] as const)('时间%j的复盘位数限制保持不变', (value, review) => {
-    expect(reviewTimeProblem(value) === null).toBe(review);
-  });
-
-  it('语义上错误的时间仍可完整恢复，格式问题不升级为结构损坏', () => {
-    const draft = emptyMatchReview();
-    draft.events = [{ ...emptyReviewEvent('event-1'), gameTime: '稍后' }];
-    expect(validateMatchReview(draft)).toEqual({ ok: true, draft });
-    expect(reviewTimeProblem(draft.events[0]!.gameTime)).not.toBeNull();
-  });
-
-  it('复盘额外字段与非对象结构仍被拒绝', () => {
-    expect(validateMatchReview({ ...emptyMatchReview(), extra: true }).ok).toBe(false);
-  });
-
 });

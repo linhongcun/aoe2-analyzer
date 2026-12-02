@@ -9,16 +9,7 @@ const change = (path: string, before: string | null = '', after: string | null =
 const pr = { GITHUB_EVENT_NAME: 'pull_request', CI_E2E_FULL: 'false' };
 const mainPush = { GITHUB_EVENT_NAME: 'push', CI_E2E_FULL: 'true', GITHUB_REF: 'refs/heads/main' };
 const spec = (name: string) => `tests/e2e/${name}.spec.ts`;
-const HARD = [
-  'v0300-338',
-  'stepContrast',
-  'overflow64',
-  'cardWrap78',
-  'cardWrap78Paren',
-  'mobile361-359-366',
-  'touchTargets481',
-  'finalCivs197',
-];
+const HARD = ['v0300-338', 'stepContrast', 'overflow64', 'cardWrap78', 'cardWrap78Paren', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
 
 it('#659 global tour files stay on disk and outside unrelated narrow gates', () => {
   for (const name of HARD) expect(existsSync(spec(name)), name).toBe(true);
@@ -91,7 +82,7 @@ it('#659 a feature keeps its own width/theme guard; unrelated civs and long tour
   const presentation = planChanges([change('src/domain/sourcePresentation.mjs')]);
   expect(presentation.e2e).toContain(spec('build41'));
   expect(applyBrowserPolicy(presentation, pr).e2e).not.toContain(spec('build41'));
-  expect(applyBrowserPolicy(presentation, pr).e2e).toContain(spec('practice216'));
+  expect(applyBrowserPolicy(presentation, pr).e2e).toContain(spec('sourcePresentation442'));
   expect(applyBrowserPolicy(presentation, mainPush).e2e).not.toContain(spec('build41'));
 
   const route = applyBrowserPolicy(planChanges([change('src/domain/simRoute.ts')]), pr);

@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const PINS = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as typeof import('../../data/sources/data_sources.json');
+const PINS = JSON.parse(
+  readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
+) as typeof import('../../data/sources/data_sources.json');
 
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 
@@ -13,29 +15,6 @@ async function mainText(page: Page, route: string): Promise<string> {
   await page.evaluate(() => document.querySelectorAll('main details').forEach((d) => ((d as HTMLDetailsElement).open = true)));
   return (await page.locator('main').innerText()) ?? '';
 }
-
-// [路由, 该来源所在行能定位的文字, 旧日期（不应再出现）, 北京时间日期]
-const PAGES: [string, string, string, string][] = [['/team-plan', '官方赛事说明', '2021-03-30', '2021-03-31']];
-test.describe('#335 页面上的来源日期按北京时间', () => {
-  for (const [route, anchor, oldDate, newDate] of PAGES)
-    test(`#${route}：「${anchor}」那一行显示 ${newDate}，不再显示 ${oldDate}`, async ({ page }) => {
-      const lines = (await mainText(page, route)).split('\n').filter((l) => l.includes(anchor));
-      expect(lines.length, `找到「${anchor}」那一行`).toBeGreaterThan(0);
-      expect(
-        lines.some((l) => l.includes(newDate)),
-        lines.join(' | '),
-      ).toBe(true);
-      expect(
-        lines.filter((l) => l.includes(oldDate)),
-        '同一行不再有旧日期',
-      ).toEqual([]);
-    });
-
-
-  test('对照 #/team-plan：官方论坛讨论 2021-01-03 不变', async ({ page }) => {
-    expect(await mainText(page, '/team-plan')).toContain('2021-01-03 · 官方论坛社区讨论');
-  });
-});
 
 // Steve 2026-10-22 确认：站内日期一律北京时间，185872 于 2026-09-23 01:17（北京时间）发布。
 // #486：当前元信息随固定来源更新；上方历史页面的日期断言继续验证当前站点。

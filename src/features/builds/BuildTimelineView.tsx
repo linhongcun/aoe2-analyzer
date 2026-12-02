@@ -23,15 +23,17 @@ import { TimelineSteps } from './TimelineSteps';
 import { TimelineSummary } from './TimelineSummary';
 import { civSimNotes, noHouseCompare, simulateBuild, WALK } from '../../domain/buildSim';
 import { Breadcrumbs } from '../../shared/ui/layout';
+import { Icon } from '../../shared/ui/Icon';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { SHARE_DISABLED_NOTE, buildShareCard } from './shareCard';
 import { shareCardBlob } from './shareCardImage';
 import { NumUnitText } from './NumUnitText';
-import BuildPracticeView, { buildPracticeUrl } from './BuildPracticeView';
+import { publicBuildLicense } from '../../domain/sourcePresentation.mjs';
 import { buildView, rowTime, mmss, rangeLabel, summaryText, isLongBottleneck, noHouseCompareText } from './timelineModel';
 import { BuildApplicability } from './BuildApplicability';
 import { buildsFocusState } from './buildsFocus';
 import { UPS } from './upgrades';
+import './timeline.css';
 
 const UNIT_ZH = Object.fromEntries(CORE.units.map((u) => [String(u.id), u.zh]));
 /** #/builds?bo=…：开局时间线；布局与控件保留原状态和DOM。 */
@@ -81,7 +83,8 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   const cmp = genericTl ? noHouseCompare(tl, genericTl, eco, simCiv, (['', '', 'feudal', 'castle', 'imperial'] as const)[bo.target.age]!) : null;
   const cmpText = cmp ? noHouseCompareText(cmp, targetZh) : null;
   const changed = (q.civ ? 1 : 0) + (q.dist !== WALK.default ? 1 : 0) + (q.house ? 0 : 1);
-  const source = visibleSources(bo.sources)[0]?.title;
+  const sources = visibleSources(bo.sources);
+  const source = sources[0]?.title;
   const hint = sel && !hintOff ? followupHint(sel, noHouses) : null;
   const nodeLabel = (i: number) =>
     `第 ${i + 1} 步，约 ${mmss(rowTime(tl.steps[i]!))}${tl.steps[i]!.anomalies.length ? '，' + tl.steps[i]!.anomalies.map((a) => a.reasonZh).join('；') : ''}`;
@@ -205,21 +208,6 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
 
   const settings = <TimelineSettings q={q} unsupported={unsupported} noHouses={noHouses} noNeedZh={noNeedZh} set={set} />;
 
-  const mode = sp.get('view');
-  if (mode === 'practice' || mode === 'print')
-    return (
-      <BuildPracticeView
-        key={`${bo.id}:${q.civ}:${q.dist}:${q.house}`}
-        order={displayOrder}
-        timeline={tl}
-        query={q}
-        params={sp}
-        mode={mode}
-        onChange={patch}
-        civNotes={civNotes}
-      />
-    );
-
   const timeline = (
     <section className="pane tl" id="builds" data-t="timeline">
       <Breadcrumbs current={bo.name.zh} />
@@ -231,15 +219,10 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         </p>
       </div>
 
-      <nav className="bp-entry" aria-label="开局跟练与打印">
-        <Link className="bp-button" to={buildsPath(q.civ || undefined)} state={buildsFocusState(bo.id)}>
-          返回开局列表
-        </Link>
-        <Link className="bp-button" to={buildPracticeUrl(sp, 'practice')}>
-          专注跟练
-        </Link>
-        <Link className="bp-button" to={buildPracticeUrl(sp, 'print')}>
-          打印步骤单
+      <nav className="tl-back-nav" aria-label="开局列表返回">
+        <Link className="tl-back-btn" to={buildsPath(q.civ || undefined)} state={buildsFocusState(bo.id)}>
+          <Icon name="arrow-left" />
+          <span>返回开局列表</span>
         </Link>
       </nav>
 
@@ -255,21 +238,6 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           </Link>
           （沿用相同前半段）
         </p>
-      )}
-      {['hybrid-fish-18', 'fast-castle-knights'].includes(bo.id) && (
-        <details className="bo-sources">
-          <summary>开局来源</summary>
-          <ul>
-            {(bo.sources ?? []).map((s) => (
-              <li key={s.url}>
-                <a className="ulink" href={s.url} target="_blank" rel="noopener noreferrer">
-                  {s.title}
-                </a>
-                （核对：{s.accessed}）
-              </li>
-            ))}
-          </ul>
-        </details>
       )}
       {/* 开局：电脑为下拉，手机为横滑胶囊 + 「设置」 */}
       <div className="tl-params" role="group" aria-label="参数">
@@ -397,6 +365,38 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           返回开局列表
         </Link>
       </p>
+      {sources.length > 0 && (
+        <section className="tl-sources" aria-label="开局来源与估算限制">
+          <h2>来源与估算限制</h2>
+          <p className="note">
+            DE Update <span className="num nw">{__DATA_SOURCES__.patch.build}</span> · 模型 <span className="num nw">{tl.model.version}</span>
+            。以下来源用于开局编排；时间、人口和分配由本站模拟估算。
+          </p>
+          <ul className="tl-source-list">
+            {sources.map((item) => (
+              <li key={item.url}>
+                <a className="ulink" href={item.url} target="_blank" rel="noopener noreferrer">
+                  {item.title}
+                </a>
+                {' · '}
+                {item.author}
+                {' · 核对 '}
+                <span className="num nw">{item.accessed}</span>
+                <span className="tl-source-url">{item.url}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="note">{publicBuildLicense(bo.license, bo.sources)}</p>
+          <h3>完整估算假设</h3>
+          <ul className="note tl-assumptions">
+            {tl.model.assumptions.map((item) => (
+              <li key={item}>
+                <NumUnitText text={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="tl-share-sticky">
         <div className="tl-share-row">
           {copyBtn}

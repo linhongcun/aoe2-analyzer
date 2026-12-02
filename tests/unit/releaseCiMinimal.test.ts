@@ -4,11 +4,10 @@ import { applyBrowserPolicy, planChanges } from '../../scripts/ci-scope.mjs';
 const change = (path: string) => ({ path, before: '', after: 'changed' });
 const plan = (...paths: string[]) => planChanges(paths.map(change));
 describe('minimal CI optimization coverage', () => {
-  it('home-only changes retain existing entry checks and mechanism acceptance', () => {
-    const p = plan('src/features/home/components/ScenarioSuggestions.tsx');
-    expect(p.unit).toContain('tests/unit/mechanism652.test.ts');
-    expect(p.unit).toContain('tests/unit/ageRoutes652.test.ts');
-    for (const name of ['smoke', 'editorial6', 'startGame592', 'startGame632', 'mechanism652', 'routes652'])
+  it('home-only changes retain existing entry checks', () => {
+    const p = plan('src/features/home/components/Home.tsx');
+    expect(p.unit).toContain('tests/unit/home876.test.ts');
+    for (const name of ['smoke', 'editorial6', 'home876', 'homeQuickTools1638'])
       expect(applyBrowserPolicy(p, { GITHUB_EVENT_NAME: 'pull_request' }).e2e).toContain(`tests/e2e/${name}.spec.ts`);
   });
   it('only the audited runtime loader avoids regeneration, retaining full computation and main browser', () => {
@@ -27,7 +26,7 @@ describe('minimal CI optimization coverage', () => {
     'package-lock.json',
     '.npmrc',
   ])('mixed loader + %s still regenerates', (path) => expect(plan('src/data/index.ts', path)).toMatchObject({ full: true, data: true }));
-  it.each(['src/domain/positionScenarios.ts', 'src/shared/nav/pageRegistry.ts', 'src/shared/styles/tokens.css', 'unknown.config.ts'])(
+  it.each(['src/domain/buildSim.ts', 'src/shared/nav/pageRegistry.ts', 'src/shared/styles/tokens.css', 'unknown.config.ts'])(
     '%s keeps conservative full validation',
     (path) => expect(plan(path)).toMatchObject({ full: true }),
   );

@@ -8,7 +8,6 @@ import { GARRISON_TECH_DATA } from '../../src/domain/garrisonTechs';
 import { DEFAULT_PRODUCTION, productionBuildings, productionTechAge, type ProductionContext } from '../../src/domain/production';
 import { hasGatherAttrEffect } from '../../src/domain/realCost';
 import { civStatus } from '../../src/domain/simulator';
-import { defaultTeamPlan, teamPlanErrors } from '../../src/domain/teamPlan';
 import {
   buildingAge,
   disabledTechSet,
@@ -43,14 +42,6 @@ describe('#277 库曼攻城武器厂的时代在四个工具中一致', () => {
     expect(getGarrisonBuildingAge(workshop, civ, ctx.trees)).toBe(firstAge);
     const garrison = calculateGeneralGarrison(ctx, workshop, { civ, age, techs: [], rows: [] });
     expect(garrison.errors.includes('时代无效或早于此建筑。')).toBe(!available);
-
-    const plan = defaultTeamPlan();
-    plan.players[0]!.civ = civ;
-    plan.phases[0]!.age = age;
-    plan.phases[0]!.players[0]!.completedBuildings = [workshop.id];
-    const errors = teamPlanErrors(plan, ctx);
-    expect(errors).toHaveLength(available ? 0 : 1);
-    if (!available) expect(errors[0]).toContain(`${workshop.zh}建造确认与文明或时代不符。`);
   });
 
   it.each([

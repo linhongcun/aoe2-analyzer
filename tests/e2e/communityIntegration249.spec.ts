@@ -27,8 +27,7 @@ for (const width of [360, 375, 390, 1280])
       // #272 起首页按用途分组：五个社区新工具与旧规划入口都以分组卡片出现，每个只出现一次。
       const home = page.locator('#home');
       for (const [, route] of entries) await expect(home.locator(`a.hcard[href="#/${route}"]`)).toHaveCount(1);
-      for (const path of ['/trade-income', '/construction', '/garrison-healing'])
-        await expect(home.locator(`a.hcard[href="#${path}"]`)).toHaveCount(1);
+      for (const path of ['/trade-income', '/construction', '/garrison-healing']) await expect(home.locator(`a.hcard[href="#${path}"]`)).toHaveCount(1);
       await page.screenshot({ path: info.outputPath(`community249-${theme}-${width}.png`), fullPage: true });
       for (const [, route, id] of entries) {
         const link = home.locator(`a.hcard[href="#/${route}"]`);
@@ -64,8 +63,6 @@ for (const [label, route, id] of entries) {
 }
 
 const contexts = [
-  ['/builds', '赛后整理事实与下局目标', 'match-review-page'],
-  ['/production', '在团战计划中约定主副兵种', 'team-plan-page'],
   ['/team-bonuses', '按明确来源预览圣物收益', 'relic-income-page'],
   ['/building/104?tab=garrison', '按已生效数量预览圣物收益', 'relic-income-page'],
 ] as const;
@@ -74,16 +71,4 @@ for (const [route, label, id] of contexts)
     await page.goto('./#' + route);
     await page.getByRole('link', { name: label, exact: true }).click();
     await expect(page.getByTestId(id)).toBeVisible();
-  });
-
-
-for (const route of ['/team-plan', '/team-plan/'])
-  test(`#249 团战元信息不将长片段移入HTTP查询 ${route}`, async ({ page }) => {
-    await page.goto('./#' + route + '?version=1&plan=' + 'p'.repeat(12000));
-    await expect(page.getByTestId('team-plan-page')).toBeVisible();
-    const og = page.locator('meta[property="og:url"]');
-    await expect(og).toHaveAttribute('content', /\/team-plan\/$/);
-    expect(new URL((await og.getAttribute('content'))!).search).toBe('');
-    expect(new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!).search).toBe('');
-    expect(new URL(page.url()).hash).toContain('p'.repeat(12000));
   });

@@ -10,9 +10,6 @@ export const SCHEMA_CATALOG = {
   'data/content/map-tactics-nomad.json': 'content-map-tactics.json',
   'data/content/map-tactics-black-forest.json': 'content-map-tactics.json',
   ...Object.fromEntries(
-    ['match-review', 'team-plan'].map((name) => [`data/content/${name}.json`, `content-${name}.json`]),
-  ),
-  ...Object.fromEntries(
     [
       ['civs', 'civs'],
       ['units', 'units'],

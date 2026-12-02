@@ -7,15 +7,13 @@ import './productionTransfer.css';
 const SECTIONS = [
   ['fit', '/team-fit', '文明搭配'],
   ['bonuses', '/team-bonuses', '团队加成'],
-  ['plan', '/team-plan', '团战分工'],
 ] as const;
 const STEPS = [
   ['fit', '选队友'],
   ['bonuses', '查加成'],
-  ['plan', '定分工'],
 ] as const;
 
-/** 团队三套能力的分区。顶部链接与结果入口共用同一批目的地，当前历史项状态逐字透传。 */
+/** 团队两套能力的分区。顶部链接与结果入口共用同一批目的地，当前历史项状态逐字透传。 */
 export function TeamSections({
   destinations,
   roster = [],
@@ -25,10 +23,10 @@ export function TeamSections({
   destinations?: TeamSectionDestinations;
   roster?: string[];
   rosterNote?: 'empty' | 'default-placeholder' | 'normal';
-  step?: 'fit' | 'bonuses' | 'plan';
+  step?: 'fit' | 'bonuses';
 }) {
   const { pathname, search, state } = useLocation();
-  const inferred = pathname === '/team-bonuses' ? 'bonuses' : pathname === '/team-plan' ? 'plan' : 'fit';
+  const inferred = pathname === '/team-bonuses' ? 'bonuses' : 'fit';
   const active = step ?? inferred;
   return (
     <div className="team-sections-shell">

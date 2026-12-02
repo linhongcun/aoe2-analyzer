@@ -8,8 +8,6 @@ const contentNames = [
   'map-tactics-arabia',
   'map-tactics-nomad',
   'map-tactics-black-forest',
-  'match-review',
-  'team-plan',
 ];
 
 /** Every mutation starts from the full real document, preserving unrelated fields. */
@@ -34,8 +32,6 @@ describe('#285 可见来源与隐藏证据具有明确边界', () => {
 
   it.each([
     { name: 'map-tactics-arena', path: ['maps', 'arena', 'tactics', 0, 'sources', 0, 'label'], value: '参见 data/game/units.json' },
-    { name: 'match-review', path: ['sources', 0, 'note'], value: '0123456789abcdef'.repeat(4) },
-    { name: 'team-plan', path: ['sources', 0, 'claim'], value: '依据 tests/unit/example.test.ts' },
   ])('$name 实际可见来源字段拒绝内部用语', ({ name, path, value }) => {
     expect(validateDocument(`${directory}${name}.json`, rewrite(name, path, value)).valid).toBe(false);
   });

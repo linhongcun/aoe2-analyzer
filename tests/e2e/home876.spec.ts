@@ -6,10 +6,10 @@ async function openHome(page: Page, search = '') {
   await expect(page.locator('#home')).toBeVisible();
 }
 
-test('#876 1280 首屏能看到开一局标题和配置按钮', async ({ page }) => {
+test('#876 1280 首屏不展示已下线开一局入口且百科图标对齐', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHome(page);
-  await expect(page.locator('#home a[href="#/start"]')).toHaveCount(1);
+  await expect(page.locator('#home a[href="#/start"]')).toHaveCount(0);
   await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
   const unitIconsAligned = await page
     .locator('.home-ref-card[data-k="units"]')
@@ -62,32 +62,6 @@ test('#876 唯一搜索打开现有全局搜索', async ({ page }) => {
   await expect(dialog).not.toContainText('演示范围');
 });
 
-test('#876 已在大厅进入文明步，原链接可恢复', async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem('aoe2-start-game-v1'));
-  await page.goto('./#/start');
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'mode');
-  await page.getByTestId('start-lobby').click();
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'civ');
-  await expect(page.getByTestId('start-game')).toContainText('没有连上游戏大厅');
-  const saved = page.url();
-  await page.context().clearCookies();
-  await page.evaluate(() => localStorage.clear());
-  await page.goto('about:blank');
-  await page.goto(saved);
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'civ');
-  await expect(page.getByTestId('start-game')).toContainText('没有连上游戏大厅');
-});
-
-test('#876 配置本局后仍可跳过并返回', async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem('aoe2-start-game-v1'));
-  await page.goto('./#/start');
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'mode');
-  await page.getByTestId('start-skip').click();
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'map');
-  await page.getByTestId('start-back').click();
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'mode');
-});
-
 test('#876 记录浅色与深色的 1280 和 390 首屏', async ({ page }) => {
   await openHome(page);
   for (const theme of ['light', 'dark'] as const) {
@@ -110,9 +84,6 @@ test('#876 记录浅色与深色的 1280 和 390 首屏', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: '全局搜索' })).toBeVisible();
   await page.screenshot({ path: '/opt/cursor/artifacts/home-1280-light-search.png' });
   await page.keyboard.press('Escape');
-  await page.goto('./#/start');
-  await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'mode');
-  await page.screenshot({ path: '/opt/cursor/artifacts/home-1280-light-flow.png' });
   await page.goto('./#/');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('aoe2-theme', 'dark'));

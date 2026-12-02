@@ -15,8 +15,6 @@ const shellFiles = new Set(['src/app/Layout.tsx', 'src/shared/ui/Icon.tsx', 'src
 const displayFiles = new Map([
   // Short insight content is read only by the unit/civilization detail pages; no simulation consumers.
   ['src/domain/insights.ts', ['units', 'civs']],
-  // Homepage choice flow only; no combat, economic simulation or generated data.
-  ['src/domain/startGame.ts', ['home']],
   // Ladder-only URL/selection/source labels; snapshot values and statistical calculations are unchanged.
   ['src/domain/ladderQuery.ts', ['ladder']],
   ['src/shared/ui/ShareImage.tsx', ['share']],
@@ -54,10 +52,7 @@ const sourceChecks = [
 
 /** Page-local changes use the page's real existing regression coverage, including its helpers. */
 export const PROFILES = {
-  home: profile(
-    ['startGame592', 'startGame632', 'mechanism652', 'ageRoutes652'],
-    ['smoke', 'editorial6', 'startGame592', 'startGame632', 'mechanism652', 'routes652'],
-  ),
+  home: profile(['home876'], ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']),
   ladder: profile(
     ['ladder33', 'ladder569', 'ladder571', 'ladder577-query', 'ladder577-snapshot', 'ladder580', 'ladder633', 'ladder635', 'ladder625'],
     [
@@ -79,8 +74,8 @@ export const PROFILES = {
   ),
   shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation272', 'editorial6', 'skipLink294', 'searchLoading395', 'feedbackTap295']),
   builds: profile(
-    [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildPractice216', 'buildSim', 'build41', 'v0300-335'],
-    ['sourcePresentation442', 'practice216', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
+    [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41', 'v0300-335'],
+    ['sourcePresentation442', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
   ),
   civs: profile(
     [
@@ -615,7 +610,6 @@ export function duelCssOnly(before, after) {
 // New files, namespaces and global selectors do not inherit ownership from a feature directory.
 const ownedFeatureCss = new Map([
   ['src/features/home/home.css', /^(?:#home|\.home-group(?:-desc)?)(?=$|\s|[.:#>\[])/],
-  ['src/features/home/start-game.css', /^(?:\.|button\.)start-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/ladder/ladder.css', /^\.ladder-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/ladder/ladderMeta.css', /^\.ladder-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/ladder/stat-methods.css', /^\.ladder-stat-methods(?=$|\s|[.:#>\[])/],

@@ -36,7 +36,7 @@ function RegisteredRoute({ page }: { page: RegisteredPage }) {
     <>
       <Page />
       <Suspense fallback={null}>
-        <PageMeta pattern={page.path} omitShareSearch={page.omitShareSearch === true} />
+        <PageMeta pattern={page.path} />
         <ChunkRecoveryClearer />
       </Suspense>
     </>

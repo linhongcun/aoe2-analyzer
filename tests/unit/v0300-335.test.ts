@@ -207,17 +207,15 @@ const NORM_STAMPS = new Map<string, (typeof STAMPS)[keyof typeof STAMPS]>(
 );
 
 describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日期', () => {
-  it('防空转：扫到的带来源链接的发布/更新日期不少于 5 处（#1751/#1759/#1752/#1754 退役已下线内容后真实集合为 5 处）', () => {
-    expect(ENTRIES.length).toBeGreaterThanOrEqual(5);
+  it('防空转：扫到的带来源链接的发布/更新日期不少于 2 处（#1751/#1752/#1753/#1754/#1759 退役对应内容后保留现役来源）', () => {
+    expect(ENTRIES.length).toBeGreaterThanOrEqual(2);
   });
   it('清单完整：每个带来源链接的发布/更新日期都在本表登记了来源时间戳（新加条目先登记再提交）', () => {
     expect(ENTRIES.filter((e) => !NORM_STAMPS.has(keyOf(e))).map((e) => `${e.file}${e.path} ${e.date} ${e.url}`)).toEqual([]);
   });
 
-  // #335 表格里要改的条目（f856c9e 上应为红）
-  const MUST_CHANGE: [string, string, string][] = [
-    ['data/content/team-plan.json', '.sources[0].published', '2021-03-31'],
-  ];
+  // #335 表格里要改的条目均已随历史内容文件退役，保留空列表与全量条目检查
+  const MUST_CHANGE: [string, string, string][] = [];
   for (const [file, path, want] of MUST_CHANGE)
     it(`要改：${file}${path} 是北京时间 ${want}`, () => {
       const e = ENTRIES.find((x) => x.file === file && x.path === path);
@@ -233,12 +231,9 @@ describe('#335 来源日期 = 来源公开时间戳换算成北京时间的日�
     expect(bad).toEqual([]);
   });
 
-  // 对照：本来就对的条目，日期不能被顺手改动（f856c9e 上为绿）
-  const KEEP: [string, string, string][] = [
-    ['data/content/team-plan.json', '.sources[1].published', '2020-06-11'],
-    ['data/content/team-plan.json', '.sources[2].published', '2021-01-03'],
-  ];
-  it('对照：已经是北京时间的 2 处日期不变', () => {
+  // 对照：原 KEEP 条目所属内容文件均已随 #1751/#1752/#1753/#1754 退役
+  const KEEP: [string, string, string][] = [];
+  it('对照：已经是北京时间的现存条目日期不变', () => {
     expect(KEEP.map(([f, p]) => ENTRIES.find((x) => x.file === f && x.path === p)?.date)).toEqual(KEEP.map(([, , d]) => d));
   });
 
@@ -283,27 +278,7 @@ describe('#335 对照：不在范围的日期不变', () => {
   });
 });
 
-// 「数值和其他文字都不动」：改到的文件里，除 MUST_CHANGE 的日期外，全部叶子值（数字与文字）与 f856c9e 相同。
-const MASKED = new Set(MUST_CHANGE_KEYS());
-function MUST_CHANGE_KEYS(): string[] {
-  return ['data/content/team-plan.json.sources[0].published'];
-}
-// #955 更新了 185872 里 14 条已核实费用的叶子（资源名、官方原文、分节锚点）。#1751/#1759/#1752/#1754 移除已下线内容掩码后，日期掩码为这 1 处。
-describe('#335 对照：改到的文件里除这 1 处日期外，数值和文字都不变', () => {
-  for (const f of ['data/content/team-plan.json'])
-    it(`${f}：除 #335 日期外的叶子值与 f856c9e 相同`, () => {
-      const leaves: string[] = [];
-      const walk = (o: unknown, p: string) => {
-        if (Array.isArray(o)) return o.forEach((v, i) => walk(v, `${p}[${i}]`));
-        if (o && typeof o === 'object') return Object.entries(o).forEach(([k, v]) => walk(v, `${p}.${k}`));
-        if (MASKED.has(`${f}${p}`)) return;
-        leaves.push(`${p}=${JSON.stringify(o)}`);
-      };
-      walk(JSON.parse(readFileSync(f, 'utf8')), '');
-      expect(MASKED.size).toBe(1);
-      expect(leaves).toMatchSnapshot();
-    });
-});
+// 原 #335 改到的内容文件（game-guide/campaigns/glossary/patches/contentCatalog/team-plan/mixed-army）均已退役，此处不再对已删文件做叶子快照。
 
 // Steve 2026-10-22（PR #351 范围追加）：「关于数据」来源表的上游提交日期也按北京时间。
 // 时间戳为 GitHub API /repos/<repo>/commits/<sha> 的 commit.committer.date（data:update 的 latest() 取的就是 committer.date），

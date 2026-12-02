@@ -115,37 +115,6 @@ for (const width of [360, 375, 390, 1280])
       expect(await nowrap(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath(`georgians197-bonus0-${width}-${theme}.png`), fullPage: true });
 
-      await page.goto('./#/builds?bo=scouts-18&civ=Georgians&view=practice');
-      const practice = page.locator('[data-testid="build-practice"]');
-      await expect(practice).toContainText('开局已有1辆免费骡车，不占人口');
-      await expect(practice).toContainText('原营地动作仍逐次新增付费骡车');
-      await page.getByRole('button', { name: '完成这一步，继续', exact: true }).click();
-      await page.getByRole('button', { name: '完成这一步，继续', exact: true }).click();
-      const current = page.locator('[data-testid="practice-current"]');
-      await expect(current).toContainText('建造 1 辆骡车');
-      await expect(current).toContainText('80木、20食物');
-      await expect(
-        current
-          .locator('.nw')
-          .filter({ hasText: /^1\s*辆$/ })
-          .first(),
-      ).toBeVisible();
-      await overflow(page);
-      expect(await nowrap(page)).toEqual([]);
-      await page.screenshot({ path: info.outputPath(`georgians197-practice-${width}-${theme}.png`), fullPage: true });
-
-      await page.goto('./#/builds?bo=scouts-18&civ=Georgians&view=print');
-      await page.emulateMedia({ media: 'print' });
-      await expect(page.locator('[data-testid="practice-checklist"]')).toContainText('建造 1 辆骡车');
-      await expect(page.locator('[data-testid="practice-checklist"]')).not.toContainText('建造 1 座骡车');
-      await expect(practice).toContainText('开局已有1辆免费骡车，不占人口');
-      await expect(practice).toContainText('原营地动作仍逐次新增付费骡车');
-      await expect(practice).toContainText('移动和自动复用未模拟');
-      await overflow(page);
-      expect(await nowrap(page)).toEqual([]);
-      await page.screenshot({ path: info.outputPath(`georgians197-print-${width}-${theme}.png`), fullPage: true });
-      await page.emulateMedia({ media: 'screen' });
-
       await page.goto('./#/builds?bo=scouts-18&civ=Poles');
       await expect(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按波兰计');

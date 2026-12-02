@@ -652,7 +652,6 @@
   "360 /builds?bo=maa-archers-18": [],
   "360 /civs": [],
   "360 /simulator": [],
-  "360 /match-review": [],
   "360 /unit/761": [
     {
       "cls": "stat",
@@ -3299,7 +3298,6 @@
   "360 /builds?bo=fast-castle-boom": [],
   "360 /bonuses": [],
   "360 /construction": [],
-  "360 /team-plan": [],
   "360 /unit/759": [
     {
       "cls": "stat",
@@ -5960,7 +5958,6 @@
   "1280 /builds?bo=maa-archers-18": [],
   "1280 /civs": [],
   "1280 /simulator": [],
-  "1280 /match-review": [],
   "1280 /unit/761": [
     {
       "cls": "stat",
@@ -8607,7 +8604,6 @@
   "1280 /builds?bo=fast-castle-boom": [],
   "1280 /bonuses": [],
   "1280 /construction": [],
-  "1280 /team-plan": [],
   "1280 /unit/759": [
     {
       "cls": "stat",

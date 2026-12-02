@@ -15,15 +15,15 @@ import { QUICK_TOOL_SECTIONS } from '../../src/shared/nav/sections';
 const home = (search = '') => renderToStaticMarkup(createElement(StaticRouter, { location: { pathname: '/', search } }, createElement(Home)));
 
 describe('首页方向 B #876', () => {
-  it('首页不再嵌开一局，目录里只有一条普通入口', () => {
+  it('首页不再嵌开一局，目录里不再出现已下线的开一局入口', () => {
     const idle = home();
     expect(idle).not.toContain('data-testid="start-game"');
     expect(idle).not.toContain('data-testid="home-configure"');
     expect(idle).not.toContain('>已在大厅<');
     expect(idle).not.toContain('>配置本局<');
     const catalog = idle.slice(idle.indexOf('data-testid="home-catalog"'));
-    expect(catalog.match(/href="\/start"/g)).toEqual(['href="/start"']);
-    expect(catalog).toContain('>开一局<');
+    expect(catalog.match(/href="\/start"/g)).toBeNull();
+    expect(catalog).not.toContain('>开一局<');
     expect(catalog).toContain('>开局流程<');
   });
 
@@ -35,7 +35,7 @@ describe('首页方向 B #876', () => {
       expect(catalog).not.toContain(`href="${path}"`);
     }
     const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
-    expect(pages).toHaveLength(22); // Issue 1752 退役 dlc 与 content-guide、Issue 1754 退役 matchup 后为 22
+    expect(pages).toHaveLength(20); // Issue 1752(-2)、Issue 1753(-2)、Issue 1754(-1) 后为 20
     for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
     expect(html).not.toContain('设计选例');
     expect(html).not.toContain('规划中');

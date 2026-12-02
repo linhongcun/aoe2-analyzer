@@ -68,7 +68,7 @@ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWi
 2026-11-10：axe 不是每 PR 门禁。只有这次改动直接涉及对比度或可访问性时，才对受影响区域抽查，不扫全站。需要时跟同页已有用例：
 
 - 只查对比度：`.withRules(['color-contrast'])`。`editorial6.spec.ts` 扫整页；`garrisonHealing229.spec.ts` 先 `.include('[data-testid="garrison-healing-page"]')`。
-- 一组 WCAG tag：`.include(...).withTags(['wcag2a', 'wcag2aa'])`，见 `castleDefense242.spec.ts`。有的页再加 `wcag21aa`（如 `mixedArmy241.spec.ts`）；有的 `analyze()` 不加 tag、不加 rule（如 `teamPlan243.spec.ts`）。
+- 一组 WCAG tag：`.include(...).withTags(['wcag2a', 'wcag2aa'])`，见 `castleDefense242.spec.ts`。有的页再加 `wcag21aa`（如 `mixedArmy241.spec.ts`）；有的 `analyze()` 不加 tag、不加 rule（如 `buildsCatalog937.spec.ts`）。
 
 ```ts
 import AxeBuilder from '@axe-core/playwright';

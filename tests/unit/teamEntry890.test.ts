@@ -15,13 +15,13 @@ function SearchProbe() {
 }
 
 describe('团队单一入口（#890）', () => {
-  it('首页、导航和搜索只登记一个团队入口，另外两套仍可直达', () => {
+  it('首页、导航和搜索只登记一个团队入口，团队加成仍可直达，团战分工已退役回到首页', () => {
     const fit = PAGES.find((page) => page.key === 'team-fit');
     const bonuses = PAGES.find((page) => page.key === 'team-bonuses');
     const plan = PAGES.find((page) => page.key === 'team-plan');
     expect(fit).toMatchObject({ path: '/team-fit', lane: 'secondary', group: 'match', label: '团队', component: 'TeamFit' });
     expect(bonuses).toMatchObject({ path: '/team-bonuses', kind: 'page', component: 'TeamBonuses', entry: 'none' });
-    expect(plan).toMatchObject({ path: '/team-plan', kind: 'page', component: 'TeamPlan', entry: 'none', omitShareSearch: true });
+    expect(plan).toMatchObject({ path: '/team-plan', kind: 'redirect', redirectTo: '/', entry: 'none' });
     expect(bonuses?.lane).toBeUndefined();
     expect(plan?.lane).toBeUndefined();
     const paths = ALL.map((section) => section.path);
@@ -41,12 +41,12 @@ describe('团队单一入口（#890）', () => {
     expect(compare).toContain('/team-bonuses?');
   });
 
-  it('搜索别名进入团队入口，搭配仍关联加成与分工', async () => {
+  it('搜索别名进入团队入口，搭配仍关联团队加成且不再命中团战分工', async () => {
     await loadCore();
     const html = renderToStaticMarkup(createElement(SearchProbe));
     const items: SearchItem[] = JSON.parse(html.slice('<script>'.length, -'</script>'.length));
     const teamPages = items.filter((item) => item.kind === 'page' && ['/team-fit', '/team-bonuses', '/team-plan'].includes(item.href));
-    expect(teamPages.map((item) => item.href)).toEqual(['/team-fit', '/team-plan', '/team-bonuses']);
+    expect(teamPages.map((item) => item.href)).toEqual(['/team-fit', '/team-bonuses']);
     expect(teamPages[0]).toMatchObject({ zh: '团队', py: 'tuandui', pyi: 'td' });
     for (const query of ['团队', '文明搭配', 'td']) {
       expect(
@@ -55,11 +55,10 @@ describe('团队单一入口（#890）', () => {
       ).toBe(true);
     }
     expect(search(items, '团队加成')[0]?.href).toBe('/team-bonuses');
-    expect(search(items, '团战分工')[0]?.href).toBe('/team-plan');
+    expect(search(items, '团战分工')).toEqual([]);
     expect(search(items, '队伍加成')[0]?.href).toBe('/team-bonuses');
     const links = fitToolLinks({ candidate: 'Franks', mates: ['Britons'] });
     expect(links?.bonuses.startsWith('/team-bonuses?')).toBe(true);
-    expect(links?.plan?.startsWith('/team-plan?')).toBe(true);
     const suggestions = suggestRoutes('/team-' + 'x'.repeat(40), ALL);
     expect(suggestions.map((item) => item.label)).toEqual(['团队']);
     expect(suggestions.map((item) => item.path)).toEqual(['/team-fit']);

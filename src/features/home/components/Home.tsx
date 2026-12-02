@@ -7,7 +7,6 @@ import { HOME_GROUPS, QUICK_TOOL_SECTIONS, WIKI, type Section } from '../../../s
 import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { HOME_AGE_PICS, HOME_BUILDING_PICS, HOME_EMBLEM_CIVS, HOME_REFERENCE_COPY, HOME_UNIT_PICS } from '../homeReference';
-import { hasLegacyStartQuery } from '../legacyStartQuery';
 import '../home.css';
 
 // React 18.3.1 DOMProperty 尚未收录 fetchPriority，传小写属性兼顾类型严格、零开发态警告与原生高优先级抓取（升级 React 19 后可改回 fetchPriority="high"；issue 1314）。
@@ -43,7 +42,15 @@ function ExampleIcons({ paths, size }: { paths: readonly string[]; size: number 
 
 export default function Home() {
   const { search } = useLocation();
-  if (hasLegacyStartQuery(search)) return <Navigate to={{ pathname: '/start', search }} replace />;
+  if (search) {
+    const params = new URLSearchParams(search);
+    if (params.has('sgv') || params.has('sg')) {
+      params.delete('sgv');
+      params.delete('sg');
+      const nextSearch = params.toString();
+      return <Navigate to={nextSearch ? { pathname: '/', search: `?${nextSearch}` } : '/'} replace />;
+    }
+  }
   // 顶栏百科里已有首页专用卡的五项不再进下方目录。地图和更新历史没有首页专用卡，仍留在资料目录。
   const featured = new Set(WIKI.filter((section) => !section.hideNav && section.key !== 'maps' && section.key !== 'patches').map((section) => section.key));
   const catalog = HOME_GROUPS.map((group) => ({

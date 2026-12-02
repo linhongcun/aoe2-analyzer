@@ -49,22 +49,19 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
 
   it('分组顺序、文案、快捷入口与懒加载清单准确收口', () => {
     expect(SECTION_GROUPS[0].key).toBe('match');
-    expect(SECTION_GROUPS[0].desc).toBe('规划开局、应对局面和复盘。');
-    expect(SECTION_GROUPS[0].order).toEqual(['start', 'builds', 'team-fit', 'match-review']);
-    expect(HOME_GROUPS[0]!.sections.map((s) => s.key)).toEqual(['start', 'builds', 'team-fit', 'match-review']);
+    expect(SECTION_GROUPS[0].desc).toBe('规划开局与应对局面。');
+    expect(SECTION_GROUPS[0].order).toEqual(['builds', 'team-fit']);
+    expect(HOME_GROUPS[0]!.sections.map((s) => s.key)).toEqual(['builds', 'team-fit']);
 
     expect(SEARCH_QUICK_KEYS).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
     expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
     expect(QUICK_TOOL_KEYS).toEqual(['duel', 'production', 'simulator', 'compare']);
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare']);
 
-    expect(LAZY_COMPONENTS).toHaveLength(30);
+    expect(LAZY_COMPONENTS).toHaveLength(27);
     for (const retired of ['Matchup', 'Scouting', 'MixedArmy', 'CastleDefense']) {
       expect(LAZY_COMPONENTS as readonly string[]).not.toContain(retired);
     }
-
-    const startDef = PAGES.find((p) => p.key === 'start');
-    expect(startDef?.metaDescription).toBe('记下这局的模式、地图和文明，再转到文明搭配和开局流程。这里不估算胜率。');
   });
 
   it('buildsPath 仅编码有效文明参数并忽略空白', () => {
@@ -154,17 +151,17 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
     expect(forwardCastle!.tools.some((t) => t.to === '/siege')).toBe(true);
   });
 
-  it('techAvailability 消费登记与派生数据键数精确收口（861 / 302）', () => {
+  it('techAvailability 消费登记与派生数据键数精确收口（858 / 300）', () => {
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('src/domain/civFormations.ts');
 
     const pageMetadata = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(pageMetadata)).toHaveLength(861);
+    expect(Object.keys(pageMetadata)).toHaveLength(858);
     for (const path of RETIRED_PATHS) {
       expect(pageMetadata[path], path).toBeUndefined();
     }
 
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(searchPy)).toHaveLength(302);
+    expect(Object.keys(searchPy)).toHaveLength(300);
     for (const retiredLabel of ['对局助手', '侦察情报辨析卡', '混兵情境卡', '城堡前置应对']) {
       expect(searchPy[retiredLabel], retiredLabel).toBeUndefined();
     }

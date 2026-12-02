@@ -91,19 +91,14 @@ for (const width of [360, 375, 390, 1280])
       expect(await wrappedNumericUnits(page)).toEqual([]);
       await overflow(page);
       await page.screenshot({ path: info.outputPath(`wei197-bonus0-${width}-${theme}.png`), fullPage: true });
-      for (const view of ['practice', 'print']) {
-        await page.goto(`./#/builds?bo=fast-castle-knights&civ=Wei&view=${view}`);
-        if (view === 'print') await page.emulateMedia({ media: 'print' });
-        await expect(page.locator('.bp-context')).toContainText(housingNote);
-        await expect(page.locator('.bp-context')).toContainText(knightNote);
-        const source = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
-        await expect(source).toContainText('满住房');
-        await expect(source.locator('a[href^="https://"]')).not.toHaveCount(0);
-        expect(await wrappedNumericUnits(page)).toEqual([]);
-        await overflow(page);
-        await page.screenshot({ path: info.outputPath(`wei197-${view}-${width}-${theme}.png`), fullPage: true });
-      }
-      await page.emulateMedia({ media: 'screen' });
+      await page.goto('./#/builds?bo=fast-castle-knights&civ=Wei');
+      await expect(page.locator('[data-t="civ-note"]')).toContainText(housingNote);
+      await expect(page.locator('[data-t="civ-note"]')).toContainText(knightNote);
+      const source = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
+      await expect(source).toContainText('满住房');
+      await expect(source.locator('a[href^="https://"]')).not.toHaveCount(0);
+      expect(await wrappedNumericUnits(page)).toEqual([]);
+      await overflow(page);
       expect(errors).toEqual([]);
     });
 

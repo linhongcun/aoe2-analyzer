@@ -110,21 +110,6 @@ for (const width of [360, 375, 390, 1280])
       if (mobile && (await settings.isVisible())) await settings.getByRole('button', { name: '完成', exact: true }).click();
       await overflow(page);
       await nowrap(page);
-      // Check the shared practice/print consumers at the narrow and wide extremes in this same run.
-      if ((width === 360 && theme === 'light') || (width === 1280 && theme === 'dark')) {
-        for (const view of ['practice', 'print']) {
-          await page.goto(`./#/builds?bo=fast-castle-boom&civ=Slavs&view=${view}`);
-          if (view === 'print') await page.emulateMedia({ media: 'print' });
-          const practice = page.locator('[data-testid="build-practice"]');
-          await expect(practice).toHaveAttribute('data-mode', view);
-          await expect(practice).toContainText(FARM_NOTE);
-          await expect(practice).toContainText(FARM_DETAIL);
-          await overflow(page);
-          await nowrap(page);
-          await page.screenshot({ path: info.outputPath(`slavs-farm-${view}-${theme}-${width}.png`), fullPage: true });
-          if (view === 'print') await page.emulateMedia({ media: 'screen' });
-        }
-      }
       expect(errors).toEqual([]);
     });
 

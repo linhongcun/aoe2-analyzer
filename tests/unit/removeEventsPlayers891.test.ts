@@ -69,7 +69,9 @@ describe('移除赛事公告与职业选手（#891）', () => {
     expect(schemaFileFor('data/content/events.json')).toBeNull();
     expect(schemaFileFor('data/content/players.json')).toBeNull();
     expect(schemaFileFor('data/content/map-tactics-arena.json')).toBe('content-map-tactics.json');
-    expect(schemaFileFor('data/content/team-plan.json')).toBe('content-team-plan.json');
+    expect(schemaFileFor('data/content/scouting.json')).toBeNull();
+    expect(schemaFileFor('data/content/team-plan.json')).toBeNull();
+    expect(schemaFileFor('data/content/match-review.json')).toBeNull();
     expect(schemaFileFor('data/content/glossary.json')).toBeNull();
     expect(schemaFileFor('data/content/game-guide.json')).toBeNull();
   });

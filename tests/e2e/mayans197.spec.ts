@@ -124,18 +124,14 @@ for (const width of [360, 375, 390, 1280])
       expect(errors).toEqual([]);
     });
 
-test('#197 玛雅跟练和打印保留两套模板限制，真实成本保持原未计入口径', async ({ page }) => {
-  for (const bo of ['scouts-18', 'fast-castle-knights'])
-    for (const view of ['practice', 'print']) {
-      await page.goto(`./#/builds?bo=${bo}&civ=Mayans&view=${view}`);
-      if (view === 'print') await page.emulateMedia({ media: 'print' });
-      else await page.emulateMedia({ media: 'screen' });
-      await expect(page.locator('.bp-context').getByText(resourceNote, { exact: true })).toBeVisible();
-      await expect(page.locator('.bp-context').getByText(templateNote, { exact: true })).toBeVisible();
-      await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText('农田0.9315');
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    }
-  await page.emulateMedia({ media: 'screen' });
+test('#197 玛雅主时间线保留两套模板限制与估算来源，真实成本保持原未计入口径', async ({ page }) => {
+  for (const bo of ['scouts-18', 'fast-castle-knights']) {
+    await page.goto(`./#/builds?bo=${bo}&civ=Mayans`);
+    await expect(page.locator('[data-t="civ-note"]')).toContainText(resourceNote);
+    await expect(page.locator('[data-t="civ-note"]')).toContainText(templateNote);
+    await expect(page.getByRole('region', { name: '开局来源与估算限制', exact: true })).toContainText('农田0.9315');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
   await page.goto('./#/duel?a=4.Mayans.4.f.&b=4.Franks.4.f.&m=t');
   await expect(page.locator('[data-t="rc-a"]')).toBeVisible();
   const uncounted = page.locator('[data-t="rc-a"] [data-t="rc-unsupported"]');

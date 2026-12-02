@@ -15,13 +15,3 @@ export function selectOpeningBuilds(civ: Pick<Civ, 'en' | 'op'>, orders: readonl
   const ids = [...new Set(openingBuildIds(civ.op))];
   return { kind: 'generic' as const, builds: ids.flatMap((id) => unique.filter((order) => order.id === id)) };
 }
-
-/** 本局路位只从该文明的真实候选选择，不改变文明页完整候选。 */
-export function selectStartOpening(civ: Pick<Civ, 'en' | 'op'>, orders: readonly BuildOrder[], lane: 'flank' | 'pocket') {
-  const selection = selectOpeningBuilds(civ, orders);
-  const order =
-    lane === 'flank'
-      ? selection.builds.find((b) => b.style === 'archers')
-      : (selection.builds.find((b) => b.style === 'scouts') ?? selection.builds.find((b) => b.id === 'fast-castle-knights'));
-  return { kind: selection.kind, order };
-}

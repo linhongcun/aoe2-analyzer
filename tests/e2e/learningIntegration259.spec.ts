@@ -2,9 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const entries = [
-  ['手填复盘', 'match-review', 'match-review-page'],
-] as const;
 // 开局与对局组入口数从 pageRegistry 派生（与 pageBudget282 同样读 TS AST；口径同 sections.ts 的 HOME_GROUPS），新增工具不必改这里。
 const registry = ts.createSourceFile('pageRegistry.ts', readFileSync('src/shared/nav/pageRegistry.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 let PLANNING_COUNT = 0;
@@ -45,83 +42,4 @@ for (const width of [360, 375, 390, 1280])
       await expect(home.locator('.home-group')).toHaveCount(4);
       await expect(home.getByRole('region', { name: '开局与对局', exact: true }).getByRole('link')).toHaveCount(PLANNING_COUNT);
       await page.screenshot({ path: info.outputPath(`learning259-${theme}-${width}.png`), fullPage: true });
-      for (const [label, route, id] of entries) {
-        const link = home.getByRole('link', { name: new RegExp(label) });
-        expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-        await link.focus();
-        await expect(link).toBeFocused();
-        await page.keyboard.press('Enter');
-        await expect(page.getByTestId(id)).toBeVisible();
-        expect(new URL(page.url()).hash.split('?')[0]).toBe('#/' + route);
-        await page.goBack();
-      }
     });
-
-for (const [label, route, id] of entries) {
-  test(`#259 搜索进入${label}`, async ({ page }) => {
-    await page.goto('./#/');
-    await page.getByRole('button', { name: '全局搜索', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: '全局搜索' });
-    await dialog.getByRole('combobox').fill(label);
-    await expect(dialog.locator('.cmdk-t b', { hasText: label })).toBeVisible();
-    await dialog.getByRole('combobox').press('Enter');
-    await expect(page.getByTestId(id)).toBeVisible();
-  });
-
-  test(`#259 静态入口恢复${route}`, async ({ page }) => {
-    await page.goto(`./${route}/`);
-    await expect(page.getByTestId(id)).toBeVisible();
-    await expect(page).toHaveTitle(/帝国时代/);
-    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
-  });
-}
-
-const contexts = [['/builds', '赛后整理事实与下局目标', 'match-review-page']] as const;
-for (const [route, label, id] of contexts)
-  test(`#259 上下文入口 ${label}`, async ({ page }) => {
-    await page.goto('./#' + route);
-    await page.getByRole('link', { name: label, exact: true }).click();
-    await expect(page.getByTestId(id)).toBeVisible();
-  });
-
-for (const route of [
-  '/match-review',
-  '/match-review/',
-  '/match-review//',
-  '/match-review///',
-  '/MATCH-REVIEW',
-  '/Match-Review///',
-  '/%6datch-review',
-  '/match%2Dreview',
-])
-  test(`#259 复盘元信息不携带个人查询 ${route}`, async ({ page }) => {
-    const privateText = '仅本机个人记录'.repeat(200);
-    await page.goto('./#' + route + '?notes=' + encodeURIComponent(privateText));
-    await expect(page.getByTestId('match-review-page')).toBeVisible();
-    await expect(page).toHaveTitle(/手填复盘与下局目标/);
-    const og = await page.locator('meta[property="og:url"]').getAttribute('content');
-    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
-    expect(new URL(og!).pathname).toMatch(/\/match-review\/$/);
-    expect(new URL(canonical!).pathname).toMatch(/\/match-review\/$/);
-    expect(new URL(og!).search).toBe('');
-    expect(new URL(canonical!).search).toBe('');
-    expect(new URL(og!).hash).toBe('');
-    expect(new URL(canonical!).hash).toBe('');
-    expect(og).not.toContain(encodeURIComponent('仅本机'));
-  });
-
-for (const route of ['/TEAM-PLAN', '/%74eam-plan'])
-  test(`#259 团战元信息不携带个人查询 ${route}`, async ({ page }) => {
-    await page.goto('./#' + route + '?notes=' + encodeURIComponent('仅本机个人计划'.repeat(200)));
-    await expect(page.getByTestId('team-plan-page')).toBeVisible();
-    await expect(page).toHaveTitle(/团战分工/);
-    for (const [selector, attribute] of [
-      ['meta[property="og:url"]', 'content'],
-      ['link[rel="canonical"]', 'href'],
-    ] as const) {
-      const url = new URL((await page.locator(selector).getAttribute(attribute))!);
-      expect(url.pathname).toMatch(/\/team-plan\/$/);
-      expect(url.search).toBe('');
-      expect(url.hash).toBe('');
-    }
-  });
