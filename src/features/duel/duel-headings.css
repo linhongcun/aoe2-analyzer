@@ -93,14 +93,17 @@
   letter-spacing: normal;
 }
 
-/* issue 943 / issue 1279 紧凑壳与响应式布局 */
+/* issue 943 / issue 1279 / issue 1780 紧凑壳与响应式布局 */
 #duel .lhead {
+  padding-bottom: var(--space-2);
   margin-bottom: var(--space-2);
 }
 #duel .nw {
   white-space: nowrap;
 }
-#duel span.nw {
+#duel span.nw,
+#duel b.nw,
+#duel strong.nw {
   display: inline-block;
 }
 #duel .duel-mode-shell {
@@ -109,12 +112,19 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 #duel .duel-mode-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
 }
 #duel .duel-mode-group button {
   display: inline-flex;
@@ -137,6 +147,10 @@
   align-items: start;
   margin: var(--space-2) 0;
   gap: var(--space-3);
+}
+#duel .duel-sides > * {
+  min-width: 0;
+  max-width: 100%;
 }
 #duel .duel-swap {
   align-self: center;
@@ -162,7 +176,7 @@
   border-color: var(--color-accent);
 }
 #duel .duel-swap:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 #duel .duel-swap .ic {
@@ -173,8 +187,10 @@
 }
 #duel .duel-side {
   min-width: 0;
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
 }
 #duel .duel-side .bar {
   margin-bottom: var(--space-2);
@@ -352,9 +368,17 @@
 }
 #duel .duel-card-foot .duel-tech {
   min-width: 0;
+  max-width: 100%;
 }
 #duel .duel-card-foot .duel-tech[open] {
   flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#duel .simemb,
+#duel .bonusbox {
+  min-width: 0;
+  max-width: 100%;
 }
 #duel .duel-card-foot .duel-tech > summary {
   display: inline-flex;
@@ -461,7 +485,10 @@
 }
 #duel #duel-res {
   margin-top: var(--space-1);
+  border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
   scroll-margin-top: calc(64px + var(--space-3));
 }
 #duel .fbar button,
@@ -479,12 +506,12 @@
 #duel .eseg button.on,
 #duel .rc-seg .seg button.on {
   background: var(--color-accent-soft);
-  border: 1px solid var(--color-accent);
-  color: var(--color-text);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent);
   font-weight: 700;
 }
 #duel [role='radio']:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 #duel .duel-side .civpick {

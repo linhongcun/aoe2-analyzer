@@ -178,6 +178,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   return (
     <section className="pane siege-page" data-testid="siege-page">
       <ToolPageHeader
+        kicker="SIEGE CALCULATOR"
         title="攻城拆建筑"
         description={
           isTraction ? (

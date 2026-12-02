@@ -205,6 +205,10 @@ main {
   grid-template-columns: 1fr 1fr;
   gap: 18px;
 }
+.two > * {
+  min-width: 0;
+  max-width: 100%;
+}
 canvas {
   max-width: 100%;
   background: var(--c-bg-deep);
@@ -277,15 +281,17 @@ footer a {
   color: var(--c-muted);
 }
 .posbox {
-  background: var(--c-panel);
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  padding: 10px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
   margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 .posbox h4 {
   margin: 0 0 8px;
-  color: var(--c-gold-hi);
+  color: var(--color-text);
 }
 .prow {
   display: flex;
@@ -1046,20 +1052,21 @@ table.ediff td.dn {
   align-self: center;
   font-size: 22px;
   font-weight: bold;
-  color: var(--c-gold-hi);
+  color: var(--color-text);
 }
 .duel-side {
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   padding: 10px;
-  background: var(--c-panel);
+  background: var(--color-surface);
   min-width: 0;
+  max-width: 100%;
 }
 .side-a {
-  border-top: 3px solid var(--c-gold);
+  border-top: 3px solid var(--color-accent-graphic);
 }
 .side-b {
-  border-top: 3px solid var(--c-blue);
+  border-top: 3px solid var(--color-link);
 }
 .duel-head {
   display: flex;
@@ -1076,25 +1083,29 @@ table.ediff td.dn {
 }
 .duel-presets button.on,
 #duel .fbar button.on {
-  background: var(--c-gold-hi);
-  color: var(--color-surface);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
 }
 .duel-stats {
   width: 100%;
 }
 .duel-tech summary {
   cursor: pointer;
-  color: var(--c-gold-hi);
+  color: var(--color-text);
   margin: 6px 0;
+}
+.simemb {
+  min-width: 0;
+  max-width: 100%;
 }
 .simemb .two {
   grid-template-columns: 1fr;
 }
 .duel-win.w-a {
-  color: var(--c-gold-hi);
+  color: var(--color-accent);
 }
 .duel-win.w-b {
-  color: var(--c-blue);
+  color: var(--color-link);
 }
 .duel-tab {
   width: 100%;
@@ -1122,7 +1133,7 @@ table.ediff td.dn {
 .pk-unavail {
   margin: var(--space-2) 0;
   padding: var(--space-2);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-control);
 }
@@ -1155,8 +1166,8 @@ table.ediff td.dn {
   line-height: 30px;
 }
 .pk-act.pri {
-  background: var(--c-gold-hi);
-  color: var(--color-surface);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
 }
 /* 造不了的组合：标题、文明行和头像整体置灰，一眼看出无效 */
 .duel-side[data-unavailable] .duel-head h3,
@@ -1195,7 +1206,7 @@ table.ediff td.dn {
   position: relative;
   flex: 1;
   height: 18px;
-  background: var(--c-control);
+  background: var(--color-control);
   border-radius: 4px;
 }
 .tl-fill {
@@ -1205,10 +1216,10 @@ table.ediff td.dn {
   opacity: 0.35;
 }
 .tl-a .tl-fill {
-  background: var(--c-gold);
+  background: var(--color-accent-graphic);
 }
 .tl-b .tl-fill {
-  background: var(--c-blue);
+  background: var(--color-link);
 }
 .tl-hit {
   position: absolute;
@@ -1217,7 +1228,7 @@ table.ediff td.dn {
   height: 8px;
   margin-left: -4px;
   border-radius: 50%;
-  background: var(--c-text);
+  background: var(--color-text);
 }
 .tl-kill {
   position: absolute;
@@ -1225,19 +1236,19 @@ table.ediff td.dn {
   bottom: -3px;
   width: 3px;
   margin-left: -1px;
-  background: var(--c-bad);
+  background: var(--color-bad);
 }
 .tl-axis {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: var(--c-muted);
+  color: var(--color-muted);
   margin-left: 24px;
 }
 .duel-chart {
   width: 100%;
   height: 130px;
-  background: var(--c-control);
+  background: var(--color-control);
   border-radius: 6px;
 }
 .duel-chart path {
@@ -1246,10 +1257,10 @@ table.ediff td.dn {
   vector-effect: non-scaling-stroke;
 }
 .ln-a {
-  stroke: var(--c-gold);
+  stroke: var(--color-accent-graphic);
 }
 .ln-b {
-  stroke: var(--c-blue);
+  stroke: var(--color-link);
 }
 @media (max-width: 899px) {
   .duel-sides {
@@ -1263,13 +1274,13 @@ table.ediff td.dn {
   padding: 4px 14px;
   border: none;
   border-radius: 0;
-  color: var(--c-gold-hi);
-  background: var(--c-control);
+  color: var(--color-text);
+  background: var(--color-control);
   cursor: pointer;
 }
 .eseg button.on {
-  background: var(--c-gold-hi);
-  color: var(--color-surface);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
   font-weight: bold;
 }
 /* 文明加成 */

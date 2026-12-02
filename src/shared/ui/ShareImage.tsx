@@ -94,12 +94,12 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
     }
   };
   useEffect(() => {
-    if (busy || !generated || generated.signature === signature || generated.baseSignature !== baseSignature) return undefined;
+    if (busy || error || !generated || generated.signature === signature || generated.baseSignature !== baseSignature) return undefined;
     const redraw = window.setTimeout(() => void make(), 0);
     return () => window.clearTimeout(redraw);
     // make 读取最新签名与主题；只需由签名变化触发，避免把生成函数本身变成重复依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, generated, busy, baseSignature]);
+  }, [signature, generated, busy, error, baseSignature]);
 
   return (
     <section className="share-image" aria-label="分享此页">

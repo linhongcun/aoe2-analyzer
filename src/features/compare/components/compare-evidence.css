@@ -157,7 +157,7 @@
 }
 
 .compare-axis-btn:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
@@ -523,7 +523,7 @@
 }
 
 .compare-retry-btn:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -564,5 +564,4 @@
     width: 100%;
     justify-content: center;
   }
-
 }
