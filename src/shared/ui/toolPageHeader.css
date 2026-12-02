@@ -38,6 +38,11 @@ header.tool-head .tool-head-main {
   gap: var(--space-3) var(--space-4);
   min-width: 0;
 }
+/* issue 1780：仅在启用 kicker 且无 subnav 的工具页头下方加 1px 底分隔线，保持 header.tool-head 自身 border-bottom 为 0 且零影响 /production* 页 */
+header.tool-head .tool-head-main-ruled {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
 header.tool-head .tool-head-copy {
   min-width: 0;
   flex: 1 1 16rem;

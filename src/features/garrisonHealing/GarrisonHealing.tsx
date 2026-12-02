@@ -19,11 +19,21 @@ import {
 import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } from '../../domain/garrisonGeneral';
 import { AGE_ZH } from '../../domain/ratings';
 import { Loading } from '../../shared/ui/widgets';
+import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import './garrisonHealing.css';
+
+const HEALING_PILL: Record<string, string> = {
+  valid: '静态驻军治疗 · 可计算',
+  complete: '已达目标 HP · 0 秒',
+  'zero-rate': '零速率暂停 · 不可用 0 秒表示',
+  ineligible: '无治疗资格 · 已暂停',
+  unverified: '机制待核实 · 已暂停',
+  invalid: '输入无效 · 已暂停',
+};
 
 const num = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 const NUM_UNIT_RE = /(\d+(?:\.\d+)?(?:\s*(?:生命|HP))?)/g;
@@ -87,7 +97,6 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
     status: shareStatus,
     manualLink,
     reset: resetShare,
-    statusProps,
   } = useShareLink({
     stateKey: JSON.stringify([source, config]),
     successMessage: '链接已复制，包含当前全部设置。',
@@ -154,14 +163,22 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
     afterRate = result.afterHerbal.hpPerSecond;
   const multiplier = beforeRate !== null && beforeRate > 0 && afterRate !== null ? afterRate / beforeRate : null;
 
+  const displayStatus = locked ? 'invalid' : result.status;
+
   return (
     <section className="pane healing-page" data-testid="garrison-healing-page">
       <ToolPageHeader
+        kicker="GARRISON HEALING"
         title="驻军回血"
         description="查看一个单位在建筑内的静态治疗速率，以及草药前后的理论恢复时间。时间均为游戏时间。"
-        actions={[{ label: '复制回血方案', icon: 'copy', disabled: unshareable, onClick: () => void copy() }]}
+        dock={
+          <CalcDock
+            note={shareStatus}
+            resultId="healing-result-title"
+            actions={[{ label: '复制回血方案', icon: 'copy', disabled: unshareable, onClick: () => void copy() }]}
+          />
+        }
       />
-      {shareStatus && <p {...statusProps}>{shareStatus}</p>}
       {manualLink && (
         <label className="healing-manual">
           回血方案链接
@@ -338,13 +355,11 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
           </p>
         </section>
 
-        <section
-          className="healing-card healing-result"
-          aria-labelledby="healing-result-title"
-          data-testid="healing-result"
-          data-status={locked ? 'invalid' : result.status}
-        >
-          <h2 id="healing-result-title">{locked ? '链接无效，暂停计算' : STATUS_LABEL[result.status]}</h2>
+        <section className="healing-card healing-result" aria-labelledby="healing-result-title" data-testid="healing-result" data-status={displayStatus}>
+          <span className={`healing-status-pill is-${displayStatus}`}>{HEALING_PILL[displayStatus]}</span>
+          <h2 id="healing-result-title" className="calc-dock-target" tabIndex={-1}>
+            {locked ? '链接无效，暂停计算' : STATUS_LABEL[result.status]}
+          </h2>
           {blocked ? (
             <div role={locked ? undefined : 'alert'} className="healing-error">
               {!locked && (

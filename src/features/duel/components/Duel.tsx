@@ -215,7 +215,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
   if (!core || !ctx || !A || !B)
     return (
       <section id="duel" className="pane">
-        <ListHead level={1} title="单位 PK" desc="两个单位对战模拟" />
+        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="两个单位对战模拟" />
         {resources.core.error || resources.trees.error ? (
           <p role="alert">
             对局资料加载失败，已选文明保留。
@@ -260,7 +260,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after }: DuelCalcProps
   return (
     <>
       <section id="duel" className="pane">
-        <ListHead level={1} title="单位 PK" desc="选择双方单位、文明与科技，计算每击伤害、击杀次数与用时；支持群战与等资源对比" />
+        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，计算每击伤害、击杀次数与用时；支持群战与等资源对比" />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
         <DuelModeBar
           active={eq ? 'r' : mode}
