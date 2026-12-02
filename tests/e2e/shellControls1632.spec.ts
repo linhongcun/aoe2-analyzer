@@ -29,7 +29,7 @@ async function openAt(page: Page, route: string, viewport: { width: number; heig
 
 test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑页及打印隐藏', async ({ page }) => {
   const desktop = { width: 1280, height: 800 };
-  const routesWithCrumbs = ['/siege?unit=1258&n=4&bldg=82', '/production?mode=train-total', '/buildings', '/trade-income', '/team-bonuses'];
+  const routesWithCrumbs = ['/siege?unit=1258&n=4&bldg=82', '/production?mode=train-total', '/buildings', '/team-bonuses'];
 
   for (const theme of ['light', 'dark'] as const) {
     for (const route of routesWithCrumbs) {

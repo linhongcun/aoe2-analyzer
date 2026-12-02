@@ -11,7 +11,6 @@ const PAGES = [
 ] as const;
 const EXISTING = [
   ['/relic-income', '圣物收益'],
-  ['/trade-income', '商路供给'],
   ['/eco-payoff', '经济科技收益'],
 ] as const;
 
@@ -62,7 +61,7 @@ for (const width of [1280, 360])
     }
   });
 
-test('#771 既有三个经济页面包屑不回退', async ({ page }) => {
+test('#771 既有两个经济页面包屑不回退', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const [route, label] of EXISTING) {
     await expectBreadcrumb(page, route, label);

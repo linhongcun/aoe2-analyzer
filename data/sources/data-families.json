@@ -170,14 +170,6 @@
       "auditStatus": "reproduced-by-check"
     },
     {
-      "file": "data/game/trade_income.json",
-      "generator": "scripts/trade_income_build.py",
-      "pin": "dat",
-      "check": ["python3 scripts/trade_income_build.py --check"],
-      "tests": ["tests/py/test_trade_income226.py", "tests/unit/tradeIncome226.test.ts"],
-      "auditStatus": "reproduced-by-check"
-    },
-    {
       "file": "data/game/relic_income.json",
       "generator": "scripts/relic_income_build.py",
       "pin": "dat",

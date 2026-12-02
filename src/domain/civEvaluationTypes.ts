@@ -126,10 +126,6 @@ export interface GenerateResourceLite {
   units: Record<string, { resMul: number; resOut: number; value: number }>;
 }
 
-export interface TradeIncomeLite {
-  units: Record<string, { population: number }>;
-}
-
 export interface ArmyResearchModLite {
   A: number;
   B: number;
@@ -149,7 +145,6 @@ export interface CivEvalContext {
   eco: EcoDataView;
   relicIncome: RelicIncomeLite;
   generateResource: GenerateResourceLite;
-  tradeIncome: TradeIncomeLite;
   armyResearch: ArmyResearchLite;
   metaSource: {
     patch: string;

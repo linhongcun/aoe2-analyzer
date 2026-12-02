@@ -40,10 +40,9 @@ async function compareCiv(page: Page, slot: 'A' | 'B', civ: string) {
   await page.locator(`[role="option"][data-civ="${civ}"]`).click();
 }
 
-test('#230 窄屏首页四个规划入口可键盘访问并进入真实页面', async ({ page }) => {
+test('#230 窄屏首页三个规划入口可键盘访问并进入真实页面', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   for (const [, path, pageId] of [
-    ['商路供给', '/trade-income', 'trade-income-page'],
     ['多人施工', '/construction', 'construction-page'],
     ['团队加成', '/team-bonuses', 'team-bonuses-page'],
     ['驻军回血', '/garrison-healing', 'garrison-healing-page'],
@@ -61,40 +60,30 @@ test('#230 窄屏首页四个规划入口可键盘访问并进入真实页面', 
   }
 });
 
-test('#230 持续生产带入商路保留完整来源，回看原方案不丢科技、距离和两条需求', async ({ page }) => {
+test('#230 持续生产相关工具保留 3 条 1v1 入口且无商路残留', async ({ page }) => {
   await page.goto('./#/production?' + query(production));
-  const gold = page.getByTestId('production-resource-Gold');
-  await expect(gold).toBeVisible();
-  const spend = (await gold.innerText()).match(/开销\s*([\d,.]+)\s*\/\s*分钟/);
-  expect(spend).not.toBeNull();
-  const expectedGold = Number(spend![1]!.replace(/,/g, ''));
-  expect(expectedGold).toBeGreaterThan(0);
-  await page.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true }).click();
-  await expect(page.getByTestId('trade-income-page')).toBeVisible();
-  const params = hashQuery(page);
-  expect(params.get('mode')).toBe('production');
-  expect(params.get('civ')).toBe('Franks');
-  expect(params.get('age')).toBe('3');
-  expect(Object.fromEntries(new URLSearchParams(params.get('source')!))).toEqual(production);
-  const target = page.getByTestId('trade-target');
-  await expect(target).toBeVisible();
-  expect(Number((await target.innerText()).replace(/,/g, '').match(/[\d.]+/)![0])).toBeCloseTo(expectedGold, 2);
-  await page.getByRole('textbox', { name: '每次实际交金量', exact: true }).fill('75');
-  await page.getByRole('textbox', { name: '完整周期（游戏秒）', exact: true }).fill('90');
-  expect(Number((await target.innerText()).replace(/,/g, '').match(/[\d.]+/)![0])).toBeCloseTo(expectedGold, 2);
-  await page.getByRole('link', { name: '查看原生产方案', exact: true }).click();
-  await expect(page.getByTestId('production-page')).toBeVisible();
-  expect(Object.fromEntries(hashQuery(page))).toEqual(production);
-  await expect(page.getByRole('textbox', { name: '需求 1 建筑数量', exact: true })).toHaveValue('2');
-  await expect(page.getByRole('textbox', { name: '需求 2 建筑数量', exact: true })).toHaveValue('3');
-  await expect(page.getByRole('checkbox', { name: '双刃斧', exact: true })).toBeChecked();
+  const related = page.getByRole('navigation', { name: '相关工具' });
+  await expect(related.getByRole('link')).toHaveCount(3);
+  await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
+  await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute(
+    'href',
+    '#/eco-payoff?civ=Franks&age=3',
+  );
+  await expect(related.getByRole('link', { name: '另查固定圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
+  await expect(related.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true })).toHaveCount(0);
+  await expect(related).not.toContainText('修正当前生产配置后可带入商路供给');
 });
 
-test('#230 非法生产配置不生成可继续带入的商路入口', async ({ page }) => {
+test('#230 非法生产配置仍只保留 3 条 1v1 入口且无商路占位提示', async ({ page }) => {
   await page.goto('./#/production?' + query({ ...production, rows: '38:101:-1' }));
   await expect(page.getByTestId('production-page').getByRole('alert')).toBeVisible();
-  await expect(page.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true })).toHaveCount(0);
-  await expect(page.getByTestId('production-page')).toContainText('修正当前生产配置后可带入商路供给');
+  const related = page.getByRole('navigation', { name: '相关工具' });
+  await expect(related.getByRole('link')).toHaveCount(3);
+  await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
+  await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute('href', '#/eco-payoff');
+  await expect(related.getByRole('link', { name: '另查固定圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
+  await expect(related.getByRole('link', { name: '按当前生产金耗规划商路供给', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('production-page')).not.toContainText('修正当前生产配置后可带入商路供给');
 });
 
 test('#230 建筑模拟器进入施工时保留建筑、文明、时代与已选合法科技', async ({ page }) => {

@@ -50,7 +50,7 @@ describe('#486 current DE188329 data', () => {
     expect(side.S.hp).toBe(220);
   });
 
-  it.each(['eco', 'market', 'garrison', 'garrison_general', 'garrison_healing', 'trade_income', 'construction', 'relic_income', 'generate_resource'])(
+  it.each(['eco', 'market', 'garrison', 'garrison_general', 'garrison_healing', 'construction', 'relic_income', 'generate_resource'])(
     '%s export records the current DAT provenance',
     (name) => {
       const data = JSON.parse(readFileSync(`data/game/${name}.json`, 'utf8')) as { meta?: { patch?: string; datSha256?: string; sha256?: string } };

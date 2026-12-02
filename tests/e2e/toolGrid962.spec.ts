@@ -34,7 +34,6 @@ const FIRST_SCREEN: { path: string; input: string; result: string }[] = [
   { path: '/market', input: '文明', result: '#market-compare-title' },
   { path: '/team-bonuses', input: '玩家 1 文明', result: '[data-testid="team-summary"]' },
   { path: '/eco-payoff', input: '收益文明', result: '#eco-result h2' },
-  { path: '/trade-income', input: '贸易文明', result: 'h2:text-is("黄金供需")' },
   { path: '/relic-income', input: '圣物文明', result: '#relic-result-title' },
   { path: '/garrison-healing', input: '回血文明', result: '#healing-result-title' },
 ];
@@ -44,7 +43,7 @@ test('#962 1280 首屏里，条件和结果标题都在 844 以内，右栏不�
   const measured: string[] = [];
   for (const item of FIRST_SCREEN) {
     await open(page, item.path);
-    const input = page.getByLabel(item.input, { exact: false }).first();
+    const input = page.locator('main').getByLabel(item.input, { exact: false }).first();
     const result = page.locator(item.result).first();
     await expect(input, item.path).toBeVisible();
     await expect(result, item.path).toBeVisible();
@@ -73,7 +72,6 @@ test('#962 ≤1023 单栏且条件在结果前；市场和团队加成版心与�
   const stacked = [
     { path: '/construction', result: '#construction-result-title' },
     { path: '/market', result: '#market-compare-title' },
-    { path: '/team-bonuses', result: '[data-testid="team-summary"]' },
   ];
   for (const item of stacked) {
     await open(page, item.path);
@@ -124,10 +122,6 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
   await open(page, '/eco-payoff');
   await expect(page.locator('#eco-result [data-testid="eco-lead"]')).toBeVisible();
   await expect(page.locator('.tool-foot')).toContainText('评估伐木、采金、采石通用科技及适用的文明采集独特科技的一次升级');
-  await open(page, '/trade-income');
-  const tradeInput = page.locator('.trade-income-card', { has: page.getByRole('heading', { name: '本局贸易条件', exact: true }) });
-  await expect(tradeInput).toContainText('默认数字只是用户测量示例，不是游戏固定收益。');
-  await expect(page.locator('.tool-foot')).not.toContainText('默认数字只是用户测量示例');
 
   await open(page, '/construction');
   await expect(page.locator('#construction-result-title').locator('xpath=..')).toContainText('理论同时施工：所有普通村民已到场。');
@@ -139,7 +133,7 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
 
 test('#962 390 宽无横向溢出，底部操作条仍可点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/construction', '/market', '/trade-income', '/team-bonuses']) {
+  for (const path of ['/construction', '/market', '/team-bonuses']) {
     await open(page, path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }

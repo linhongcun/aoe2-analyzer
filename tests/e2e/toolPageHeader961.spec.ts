@@ -8,14 +8,12 @@ const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/market', title: '市场买卖预算', top: 'crumbs' },
   { path: '/team-bonuses', title: '团队加成一屏汇总', top: 'crumbs' },
   { path: '/eco-payoff', title: '经济科技收益', top: 'crumbs' },
-  { path: '/trade-income', title: '商路供给规划', top: 'crumbs' },
   { path: '/relic-income', title: '圣物收益', top: 'crumbs' },
   { path: '/garrison-healing', title: '驻军回血', top: 'crumbs' },
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
   { path: '/siege', title: '攻城拆建筑', top: 'crumbs' },
 ];
-
 
 async function open(page: Page, path: string) {
   await page.goto('./#' + path);

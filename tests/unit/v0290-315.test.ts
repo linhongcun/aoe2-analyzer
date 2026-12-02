@@ -13,16 +13,19 @@ describe('#315 404 页「你是不是要找」容错', () => {
   it.each([
     ['/buildorder', '/builds'],
     ['/build-orders', '/builds'],
-    ['/tradeincome', '/trade-income'],
   ])('%s 第 1 条建议是 %s', (input, want) => {
     expect(first(input)).toBe(want);
   });
   it('最多 3 条，且都是已登记入口', () => {
-    for (const input of ['/construct', '/buildorder', '/tradeincome', '/team']) {
+    for (const input of ['/construct', '/buildorder', '/team']) {
       const got = suggestRoutes(input, destinations);
       expect(got.length).toBeLessThanOrEqual(3);
       got.forEach((r) => expect(destinations.map((d) => d.path)).toContain(r.path));
     }
+  });
+  it('退役商路错拼不再给出建议', () => {
+    expect(suggestRoutes('/tradeincome', destinations)).toEqual([]);
+    expect(suggestRoutes('/trade-incom', destinations)).toEqual([]);
   });
   it('守卫：#/construct 到 施工，#/civ 到 文明 排第 1', () => {
     expect(first('/construct')).toBe('/construction');

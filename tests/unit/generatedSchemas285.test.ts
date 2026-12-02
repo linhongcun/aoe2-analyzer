@@ -53,7 +53,6 @@ const structureMutations: Mutation[] = [
   { file: 'garrison_hosts', path: [0], value: 109.5 },
   { file: 'market', path: ['engine', 'rounding'], value: 'ceil' },
   { file: 'relic_income', path: ['audit', 'monasteries', '1806', 'tasks', 0, 'work_value_1'], value: '1' },
-  { file: 'trade_income', path: ['units', '128', 'population'], value: 0 },
   { file: 'generate_resource', path: ['modifiers', 0, 'op'], value: 'add' },
   { file: 'catalog-introductions', path: ['techs', '3'], value: 'release-1' },
   { file: 'mapCatalog', path: ['maps', 0, 'preview', 'sourceUrl'], value: 'file:///cache/map.webp' },

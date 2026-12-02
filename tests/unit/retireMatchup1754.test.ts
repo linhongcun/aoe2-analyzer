@@ -57,7 +57,7 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
     expect(QUICK_TOOL_KEYS).toEqual(['duel', 'production', 'simulator', 'compare']);
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare']);
 
-    expect(LAZY_COMPONENTS).toHaveLength(25);
+    expect(LAZY_COMPONENTS).toHaveLength(24);
     for (const retired of ['Matchup', 'Scouting', 'MixedArmy', 'CastleDefense']) {
       expect(LAZY_COMPONENTS as readonly string[]).not.toContain(retired);
     }
@@ -138,17 +138,19 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
     expect(existsSync('data/content/map-tactics-nomad.json')).toBe(false);
   });
 
-  it('techAvailability 消费登记与派生数据键数精确收口（856 / 299）', () => {
+  it('techAvailability 消费登记与派生数据键数精确收口（855 / 298）', () => {
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
 
     const pageMetadata = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(pageMetadata)).toHaveLength(856);
+    expect(Object.keys(pageMetadata)).toHaveLength(855);
     for (const path of RETIRED_PATHS) {
       expect(pageMetadata[path], path).toBeUndefined();
     }
 
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(searchPy)).toHaveLength(299);
+    expect(Object.keys(searchPy)).toHaveLength(298);
+    expect(pageMetadata['/trade-income']).toBeUndefined();
+    expect(searchPy['商路供给']).toBeUndefined();
     for (const retiredLabel of ['对局助手', '侦察情报辨析卡', '混兵情境卡', '城堡前置应对']) {
       expect(searchPy[retiredLabel], retiredLabel).toBeUndefined();
     }

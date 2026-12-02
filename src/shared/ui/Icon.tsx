@@ -80,7 +80,6 @@ import {
   TrendingUp,
   TriangleAlert,
   Trophy,
-  Truck,
   Users,
   X,
   type LucideIcon,
@@ -180,7 +179,6 @@ const ICONS = {
   footprints: Footprints,
   sword: Sword,
   trophy: Trophy,
-  truck: Truck,
   users: Users,
   x: X,
 } satisfies Record<string, LucideIcon>;

@@ -19,7 +19,6 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   Production: lazy(() => import('../features/production/Production')),
   EcoPayoff: lazy(() => import('../features/ecoPayoff/EcoPayoff')),
   Market: lazy(() => import('../features/market/Market')),
-  TradeIncome: lazy(() => import('../features/tradeIncome/TradeIncome')),
   Construction: lazy(() => import('../features/construction/Construction')),
   TeamBonuses: lazy(() => import('../features/teamBonuses/TeamBonuses')),
   GarrisonHealing: lazy(() => import('../features/garrisonHealing/GarrisonHealing')),
