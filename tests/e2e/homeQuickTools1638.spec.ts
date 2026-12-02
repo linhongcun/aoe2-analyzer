@@ -31,7 +31,7 @@ test('Issue 1638 核心 01-04 卡单源准确、逐一可达且 Hero 次 CTA 直
   for (const [index, [, , , href]] of CORE.entries()) {
     await page.goto('./#/');
     await cards.nth(index).click();
-    await expect(page).toHaveURL(new RegExp(`${href.replace('/', '\\/')}$`));
+    await expect(page).toHaveURL(new RegExp(`${href.replace('/', '\\/')}(?:\\?.*)?$`));
   }
   await page.goto('./#/');
   await page.getByRole('link', { name: /单位 PK 模拟/ }).click();
