@@ -3,7 +3,8 @@
 }
 .eco-field-error {
   color: var(--color-bad);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
 }
 .eco-payoff input[aria-invalid='true'] {
   border-color: var(--color-bad);
@@ -24,6 +25,18 @@
   min-width: 0;
   color: var(--color-text);
   font-size: var(--fs-body);
+}
+.eco-result-card .eco-lead {
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font-weight: 600;
+}
+.eco-result-card .eco-lead .eco-number {
+  color: var(--color-accent);
+  font-size: var(--fs-h3);
+  font-weight: 700;
 }
 .eco-payoff button,
 .eco-payoff input,
@@ -50,12 +63,34 @@
   margin: 0;
   padding: 0;
 }
+.eco-payoff :is(button, input, select, summary, a):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
 .eco-card {
   min-width: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+.eco-result-card {
+  border-color: var(--color-accent-border);
+  border-top: 3px solid var(--color-accent);
+  box-shadow: var(--shadow-2);
+}
+.eco-result-card.is-good {
+  border-top-color: var(--color-good);
+}
+.eco-result-card.is-warn {
+  border-top-color: var(--color-warn);
+}
+.eco-card.eco-errors {
+  border-color: var(--color-bad);
+  border-top: 3px solid var(--color-bad);
+  box-shadow: var(--shadow-2);
 }
 .eco-card h2 {
   font-size: var(--fs-h3);
@@ -89,10 +124,10 @@
   max-width: 100%;
   box-sizing: border-box;
   font-size: var(--fs-body);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
 }
 .eco-payoff button {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .eco-tech-group {
   min-width: 0;

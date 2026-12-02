@@ -23,7 +23,9 @@
   min-width: 0;
 }
 .calc-dock .btn,
-.calc-dock .calc-dock-jump {
+.calc-dock .calc-dock-jump,
+.calc-dock .calc-dock-actions .btn,
+.calc-dock .calc-dock-actions .calc-dock-jump {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -44,7 +46,19 @@
   text-decoration: none;
   cursor: pointer;
 }
+.calc-dock .btn.btn-primary:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.calc-dock .btn.btn-primary:hover:not(:disabled) {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+}
 .calc-dock .btn:disabled {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
   color: var(--color-muted);
   cursor: not-allowed;
 }
@@ -83,6 +97,18 @@
     width: auto;
     min-width: 44px;
     white-space: nowrap;
+  }
+  .calc-dock .calc-dock-jump {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 600;
+  }
+  .calc-dock .calc-dock-actions:has(.calc-dock-jump) .btn.btn-primary:not(:disabled) {
+    border-color: var(--color-border);
+    background: var(--color-control);
+    color: var(--color-text);
+    font-weight: 400;
   }
   .calc-dock-target {
     scroll-margin-bottom: 180px;

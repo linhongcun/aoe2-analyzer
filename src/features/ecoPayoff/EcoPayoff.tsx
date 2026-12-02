@@ -128,6 +128,7 @@ function EcoPayoffBody({
   return (
     <section className="pane eco-payoff" data-testid="eco-payoff-page">
       <ToolPageHeader
+        kicker="ECO TECH PAYOFF"
         title="经济科技收益"
         description="固定人数与采集条件，对比现在研究一项科技带来的投入和增量。"
         dock={
@@ -135,7 +136,7 @@ function EcoPayoffBody({
             note={shared?.text}
             resultId="eco-result"
             actions={[
-              { label: '复制方案链接', icon: 'copy', disabled: parseErrors.length > 0, onClick: () => void copy() },
+              { label: '复制方案链接', icon: 'copy', primary: true, disabled: parseErrors.length > 0, onClick: () => void copy() },
               { label: '重置', icon: 'rotate-ccw', onClick: reset },
             ]}
           />

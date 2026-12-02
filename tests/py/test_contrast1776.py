@@ -54,8 +54,14 @@ BASE = '''/* comment with fake braces { :root { --color-bg: #000000; } } */
   --color-on-timeline-villager: #fcfcf8;
   --color-timeline-ageup: #755a1f;
   --color-on-timeline-ageup: #fcfcf8;
+  --color-timeline-band: #efe8d5;
   --color-timeline-bad: #b03025;
   --color-on-timeline-bad: #fcfcf8;
+  --res-food: #e08a4a;
+  --res-wood: #7a5a30;
+  --res-gold: #d4a72c;
+  --color-on-resource-light: #000000;
+  --color-on-resource-dark: #ffffff;
   --color-hero-surface: #f7f7f2;
   --color-hero-scrim-strong: #f7f7f2f5;
   --color-hero-scrim-mid: #f7f7f2d6;
@@ -80,12 +86,12 @@ class Contrast1776Test(unittest.TestCase):
             tmp.write(text)
         return Path(tmp.name)
 
-    def test_real_tokens_parse_and_matrix_has_204_checks(self):
+    def test_real_tokens_parse_and_matrix_has_212_checks(self):
         themes = contrast.parse_blocks((ROOT / 'src/shared/styles/tokens.css').read_text())
         self.assertEqual(themes['light']['bg'], '#f7f7f2')
         self.assertEqual(themes['dark']['bg'], '#101713')
-        self.assertEqual(len(contrast.checks_for_theme(themes['light'])), 102)
-        self.assertEqual(len(contrast.checks_for_theme(themes['dark'])), 102)
+        self.assertEqual(len(contrast.checks_for_theme(themes['light'])), 106)
+        self.assertEqual(len(contrast.checks_for_theme(themes['dark'])), 106)
         self.assertIn('font-serif', themes['light'])
         self.assertIn('res-food', themes['dark'])
 
@@ -119,7 +125,15 @@ class Contrast1776Test(unittest.TestCase):
     def test_cli_is_cwd_independent(self):
         result = subprocess.run([sys.executable, str(SCRIPT)], cwd='/tmp', text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout[-1000:])
-        self.assertIn('全部 204 组达标', result.stdout)
+        self.assertIn('全部 212 组达标', result.stdout)
+
+    def test_timeline_resource_violation_fails(self):
+        bad = BASE.replace('--color-on-resource-light: #000000;', '--color-on-resource-light: #edece2;', 1)
+        path = self.write_tmp(bad)
+        result = subprocess.run([sys.executable, str(SCRIPT), '--tokens', str(path)], text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('on-resource-light', result.stdout)
+        self.assertIn('FAIL', result.stdout)
 
     def test_cli_tokens_violation_fails_nonzero(self):
         bad = BASE.replace('--color-text: #242b23;', '--color-text: #f7f7f2;', 1)

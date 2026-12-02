@@ -765,12 +765,15 @@ a.tbld:hover span {
   font-weight: normal;
 }
 
-/* ===== #3 M3 开局时间线（浅色卡片、资源色块、琥珀只给升时代与估算带、卡点红区） ===== */
+/* issue 1781：开局时间线标题统一工具页头标尺与衬线字阶 */
 .tl-title {
   color: var(--color-text);
-  font-size: var(--fs-h1);
-  line-height: var(--lh-tight);
-  margin: var(--space-2) 0;
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: var(--space-1) 0 var(--space-2);
 }
 .tl-num {
   font-family: var(--font-num);
@@ -925,13 +928,15 @@ a.tbld:hover span {
   background: var(--color-warn);
 }
 
-/* 摘要：一张卡片，四格 + 竖线 + 黑色主按钮「复制链接」 */
+/* 摘要：一张结论卡片，四格 + 竖线 + 轨 A 主按钮「复制链接」 */
 .tl-summary-card {
   display: flex;
   align-items: stretch;
   background: var(--color-surface);
+  border: 1px solid var(--color-accent-border);
+  border-top: 3px solid var(--color-accent);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
   padding: var(--space-3);
   gap: var(--space-3);
 }
@@ -961,6 +966,9 @@ a.tbld:hover span {
   color: var(--color-text);
   font-size: var(--fs-num-xl);
   line-height: var(--lh-tight);
+}
+.tl-arrive {
+  background: var(--color-accent-soft);
 }
 .tl-arrive b {
   color: var(--color-accent);
@@ -1006,15 +1014,19 @@ a.tbld:hover span {
   gap: var(--space-1);
   min-height: 44px;
   padding: var(--space-2) var(--space-4);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-text);
-  color: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+}
+.tl-share:hover:not([aria-disabled='true']) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 .tl-share-sticky {
   display: none;
@@ -1064,7 +1076,7 @@ a.tbld:hover span {
   height: 20px;
   border-left: 1px solid var(--color-line);
 }
-/* 文字色按底色选，保证 AA：浅色块（食物/金子/村民灰）用正文黑，深色块用白 */
+/* issue 1781：色带与文字统一消费双主题语义令牌，固定资源色用固定前景防深色倒置 */
 .tl-bar {
   position: absolute;
   top: 0;
@@ -1080,7 +1092,10 @@ a.tbld:hover span {
   box-sizing: border-box;
 }
 .tl-bar.is-sel {
-  box-shadow: inset 0 0 0 2px var(--color-text);
+  box-shadow:
+    inset 0 0 0 2px var(--color-surface),
+    0 0 0 2px var(--color-focus);
+  z-index: 2;
 }
 .k-food {
   background: var(--res-food);
@@ -1091,20 +1106,26 @@ a.tbld:hover span {
 .k-gold {
   background: var(--res-gold);
 }
-.k-villager {
-  /* Jony #39：原村民灰上白字仅约 3.95:1，改用 --color-text-2（白字约 11:1） */
-  background: var(--color-text-2);
+.tl-bar.k-food,
+.tl-bar.k-gold {
+  color: var(--color-on-resource-light);
 }
-.tl-bar.k-wood,
-.tl-bar.k-ageup,
+.tl-bar.k-wood {
+  color: var(--color-on-resource-dark);
+}
+.k-villager {
+  background: var(--color-timeline-villager);
+}
 .tl-bar.k-villager {
-  color: var(--color-surface);
+  color: var(--color-on-timeline-villager);
 }
 .k-ageup {
-  background: var(--color-accent);
+  background: var(--color-timeline-ageup);
+}
+.tl-bar.k-ageup {
+  color: var(--color-on-timeline-ageup);
 }
 .k-military {
-  /* 村民条已用深灰实色，军事改为白底深灰描边，避免两者混淆；不占琥珀 */
   background: var(--color-surface);
   box-shadow: inset 0 0 0 1.5px var(--color-muted);
 }
@@ -1112,17 +1133,20 @@ a.tbld:hover span {
   color: var(--color-text);
 }
 .k-band {
-  background: var(--color-accent-soft);
+  background: var(--color-timeline-band);
+  box-shadow: inset 0 0 0 1px var(--color-accent-border);
 }
 .k-bad {
-  background: var(--color-bad);
+  background: var(--color-timeline-bad);
+  color: var(--color-on-timeline-bad);
 }
 .tl-band {
   position: absolute;
   top: 0;
   height: 20px;
   border-radius: 6px;
-  background: var(--color-accent-soft);
+  background: var(--color-timeline-band);
+  box-shadow: inset 0 0 0 1px var(--color-accent-border);
 }
 .tl-age {
   position: absolute;
@@ -1166,8 +1190,8 @@ a.tbld:hover span {
   top: -22px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--color-bad);
-  color: var(--color-surface);
+  background: var(--color-timeline-bad);
+  color: var(--color-on-timeline-bad);
   font-size: var(--fs-xs);
   padding: 1px var(--space-2);
   border-radius: var(--radius-sm);
@@ -1403,7 +1427,7 @@ a.tbld:hover span {
 .tl-sheet-foot button {
   flex: 1;
   min-height: 48px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -1414,9 +1438,43 @@ a.tbld:hover span {
   color: var(--color-text);
 }
 .tl-primary {
-  border: 0;
-  background: var(--color-text);
-  color: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.tl-primary:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+/* issue 1781：移动端（<=720px）甘特图重排并彻底清零最后两处 <12px 源规则 */
+@media (max-width: 720px) {
+  .tl-chart {
+    --lab: 64px;
+    padding-top: 22px;
+  }
+  .tl-row {
+    height: 28px;
+  }
+  .tl-track,
+  .tl-bar,
+  .tl-band,
+  .tl-age {
+    height: 22px;
+    line-height: 22px;
+  }
+  .tl-bar {
+    font-size: var(--fs-xs);
+    padding: 0 5px;
+    border-radius: 4px;
+  }
+  .tl-lab {
+    font-size: var(--fs-xs);
+  }
+  .tl-blocks {
+    top: 22px;
+  }
 }
 
 @media (max-width: 600px) {
@@ -1458,7 +1516,7 @@ a.tbld:hover span {
   }
   .tl-params {
     flex-wrap: nowrap;
-    margin: var(--space-2) 0 var(--space-3);
+    margin: var(--space-1) 0 var(--space-2);
     gap: var(--space-2);
   }
   .tl-chips {
@@ -1509,32 +1567,8 @@ a.tbld:hover span {
     min-height: 48px;
   }
   .tl-card {
-    padding: var(--space-3);
-    margin: var(--space-3) 0;
-  }
-  .tl-chart {
-    --lab: 56px;
-    padding-top: 18px;
-  }
-  .tl-row {
-    height: 20px;
-  }
-  .tl-track,
-  .tl-bar,
-  .tl-band,
-  .tl-age {
-    height: 14px;
-    line-height: 14px;
-  }
-  .tl-bar {
-    font-size: 10px;
-    padding: 0 3px;
-  }
-  .tl-lab {
-    font-size: 11px;
-  }
-  .tl-blocks {
-    top: 18px;
+    padding: var(--space-2) var(--space-3);
+    margin: var(--space-2) 0;
   }
   .tl-axis span.odd {
     display: none;
@@ -1544,8 +1578,11 @@ a.tbld:hover span {
     display: none;
   }
   .tl-legend {
-    margin-top: var(--space-2);
-    gap: var(--space-2);
+    margin-top: var(--space-1);
+    gap: var(--space-1) var(--space-2);
+  }
+  .tl-extra-controls {
+    margin: var(--space-1) 0;
   }
   .tl-steps {
     margin-top: var(--space-3);
@@ -1664,7 +1701,7 @@ a.tbld:hover span {
   gap: var(--space-1);
   min-height: 44px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -1758,8 +1795,12 @@ a.tbld:hover span {
 }
 .tl-share.is-ghost {
   border: 1px solid var(--color-border);
-  background: var(--color-tag);
+  background: var(--color-surface);
   color: var(--color-text);
+}
+.tl-share.is-ghost:hover:not([aria-disabled='true']) {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
 }
 .tl-share[aria-disabled='true'] {
   color: var(--color-muted);

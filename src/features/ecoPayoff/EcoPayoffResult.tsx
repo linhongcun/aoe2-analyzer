@@ -45,7 +45,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
         </section>
       ) : (
         <>
-          <section className="eco-card">
+          <section className={`eco-card eco-result-card${result.state !== 'ready' ? ' is-good' : !result.complete ? ' is-warn' : ''}`}>
             <p className="eco-lead" data-testid="eco-lead">
               {result.balance !== null && result.state === 'ready' && result.complete ? (
                 <>

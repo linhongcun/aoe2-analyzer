@@ -29,20 +29,41 @@
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
+/* issue 1781：生产页分段槽式子导航底座，保留非子导航 .community-tool-entry:hover 蓝色语义 */
+nav.team-sections {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  background: var(--color-control);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+}
+.team-sections .community-tool-entry {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-2);
+  border-radius: var(--radius-sm);
+}
 .team-sections a.community-tool-entry[aria-current='page'],
 .team-sections a.community-tool-entry[aria-current='page']:hover {
-  background: var(--color-selected);
-  border-color: var(--color-selected);
-  color: var(--color-on-selected);
-  font-weight: 700;
-}
-/* 中和全局 .community-tool-entry:hover(--color-link-soft)，防止触屏设备(hover: none)点按后产生粘滞蓝底 */
-.team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
   background: var(--color-surface);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+  font-weight: 700;
+  box-shadow: var(--shadow-1);
+}
+/* 中和全局 .community-tool-entry:hover(--color-link-soft)，防止触屏设备(hover: none)点按后产生粘滞蓝底或白底闪烁 */
+.team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
+  background: transparent;
 }
 @media (hover: hover) {
   .team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
     background: var(--color-surface-2);
+    color: var(--color-text);
   }
 }
 .team-sections .community-tool-entry[aria-disabled='true'],

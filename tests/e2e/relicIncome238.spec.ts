@@ -89,7 +89,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(page.getByTestId('relic-total-Gold')).toHaveText('330 金');
       const sizes = await page
         .getByTestId('relic-income-page')
-        .locator('button, input, select, textarea, summary')
+        .locator('button, input:not([type="checkbox"]), select, textarea, summary')
         .evaluateAll((elements) =>
           elements.map((element) => {
             const rect = element.getBoundingClientRect();
@@ -119,6 +119,28 @@ for (const width of [360, 375, 390, 1280])
         ),
         JSON.stringify(sizes),
       ).toBe(true);
+      const checkBoxes = await page
+        .getByTestId('relic-income-page')
+        .locator('label.relic-check')
+        .evaluateAll((labels) =>
+          labels.map((label) => {
+            const labelRect = label.getBoundingClientRect();
+            const inputRect = label.querySelector('input[type="checkbox"]')!.getBoundingClientRect();
+            return {
+              labelW: labelRect.width,
+              labelH: labelRect.height,
+              inputW: Math.round(inputRect.width),
+              inputH: Math.round(inputRect.height),
+            };
+          }),
+        );
+      expect(checkBoxes.length).toBeGreaterThan(0);
+      for (const box of checkBoxes) {
+        expect(box.labelW).toBeGreaterThanOrEqual(44);
+        expect(box.labelH).toBeGreaterThanOrEqual(44);
+        expect(box.inputW).toBe(20);
+        expect(box.inputH).toBe(20);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const axe = await new AxeBuilder({ page }).include('[data-testid="relic-income-page"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
       expect(

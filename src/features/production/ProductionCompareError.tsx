@@ -11,7 +11,12 @@ export function ProductionCompareError({ errors }: { errors: string[] }) {
   const [raw, setRaw] = useState(location.search);
   return (
     <section className="pane train-compare-page">
-      <ToolPageHeader title={PRODUCTION_MODE_LABELS.compare} top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} />} subnav={<ProductionModeNav />} />
+      <ToolPageHeader
+        kicker="PRODUCTION & COST"
+        title={PRODUCTION_MODE_LABELS.compare}
+        top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} />}
+        subnav={<ProductionModeNav />}
+      />
       <div role="alert">
         <p>对照链接无法完整恢复，未生成结果。</p>
         <ul>

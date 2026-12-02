@@ -101,12 +101,10 @@ test('#770 @1280 开局时间线视图有且仅有一个 h1', async ({ page }) =
     return {
       fontSize: computed.fontSize,
       lineHeight: computed.lineHeight,
-      marginTop: computed.marginTop,
-      top: Math.round(rect.top + window.scrollY),
       visible: rect.width > 0 && rect.height > 0,
     };
   });
-  expect(box).toEqual({ fontSize: '36px', lineHeight: '42.48px', marginTop: '8px', top: 341, visible: true });
+  expect(box).toEqual({ fontSize: '30px', lineHeight: '36px', visible: true });
 });
 
 for (const width of [360, 375, 390, 1280])

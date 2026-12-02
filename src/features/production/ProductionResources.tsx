@@ -8,7 +8,7 @@ export function ProductionResources({ resources }: { resources: ProductionResult
   return (
     <div className="production-resources">
       {resources.map((resource) => (
-        <div className="production-resource" key={resource.key} data-testid={'production-resource-' + resource.key}>
+        <div className={`production-resource res-${resource.key.toLowerCase()}`} key={resource.key} data-testid={'production-resource-' + resource.key}>
           <h3>{RES_ZH[resource.key]}</h3>
           <strong className="production-number">{resource.rounded} 人</strong>
           <span>

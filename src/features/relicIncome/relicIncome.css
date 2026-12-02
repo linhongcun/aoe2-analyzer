@@ -21,7 +21,7 @@
   gap: var(--space-3);
 }
 .relic-income button,
-.relic-income input,
+.relic-income input:not([type='checkbox']),
 .relic-income select,
 .relic-income textarea {
   min-height: 44px;
@@ -30,11 +30,12 @@
 }
 .relic-income button {
   white-space: normal;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .relic-income :is(button, input, select, textarea, summary, a):focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
+  box-shadow: var(--focus-ring);
 }
 .relic-columns {
   min-width: 0;
@@ -45,6 +46,56 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+.relic-result {
+  border-color: var(--color-accent-border);
+  border-top: 3px solid var(--color-accent);
+  box-shadow: var(--shadow-2);
+}
+.relic-result[data-status='paused'] {
+  border-top-color: var(--color-warn);
+}
+.relic-result[data-status='invalid'] {
+  border-color: var(--color-bad);
+  border-top-color: var(--color-bad);
+}
+.relic-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+.relic-result-head h2 {
+  margin: 0;
+}
+.relic-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.relic-status-pill.is-valid {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.relic-status-pill.is-paused {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+.relic-status-pill.is-invalid {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
 }
 .relic-card h2 {
   font-size: var(--fs-h3);
@@ -77,7 +128,7 @@
 .relic-income input[aria-invalid='true'] {
   border-color: var(--color-bad);
 }
-.relic-settings :is(input, select),
+.relic-settings :is(input:not([type='checkbox']), select),
 .relic-manual textarea {
   width: 100%;
   max-width: 100%;
@@ -94,7 +145,7 @@
   opacity: 0.65;
 }
 .relic-settings :is(input:not([type='checkbox']), select) {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
 }
 .relic-span {
   grid-column: 1 / -1;
@@ -102,12 +153,19 @@
 .relic-settings .relic-check {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
 }
-.relic-check input {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
+.relic-check input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
   accent-color: var(--color-accent);
+  border-radius: var(--radius-sm);
 }
 .relic-note {
   font-size: var(--fs-sm);
@@ -152,7 +210,20 @@
 }
 .relic-target {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: var(--space-3) 0;
+  padding: var(--space-2) 0 var(--space-3);
+}
+.relic-target > div {
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.relic-target > div:nth-child(2) {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+.relic-target > div:nth-child(2) dd {
+  color: var(--color-accent);
 }
 .relic-warning,
 .relic-error {
@@ -224,8 +295,22 @@
   overflow: hidden;
 }
 @media (max-width: 480px) {
+  /* issue 1781：保留 ToolPageHeader flush 的 margin-bottom: 0，收紧卡片与表单间距抵消 kicker + 底线增高，保 360x740 首屏 */
+  .relic-income {
+    gap: var(--space-3);
+  }
   .relic-card {
-    padding: var(--space-4);
+    padding: var(--space-3);
+  }
+  .relic-card h2 {
+    margin-bottom: var(--space-3);
+  }
+  .relic-error {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--fs-sm);
+  }
+  .relic-settings {
+    gap: var(--space-3);
   }
   .relic-settings,
   .relic-resources,

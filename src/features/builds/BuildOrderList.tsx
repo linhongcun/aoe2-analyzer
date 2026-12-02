@@ -79,6 +79,10 @@ export default function BuildOrderList() {
     <section className="pane" id="builds">
       <Breadcrumbs />
       <header className="bo-catalog-head">
+        <p className="ds-kicker">
+          <span className="ds-diamond" aria-hidden="true" />
+          <span>BUILD ORDERS</span>
+        </p>
         <h1 className="page-heading bo-catalog-title">开局流程</h1>
         <p className="bo-catalog-lede">比较并选择一套开局，再查看时间线。</p>
         <p className="bo-catalog-meta">

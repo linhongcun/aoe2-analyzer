@@ -379,13 +379,11 @@ a.hcard:hover {
 .eseg button.on,
 .catbar button.on,
 #bonuses .catbar button.on,
-.tl-share,
 .tl-chip[aria-checked='true'] {
   background: var(--color-selected);
   color: var(--color-on-selected);
 }
 .be-pri,
-.tl-primary,
 .tl-toast,
 .tl-villagers summary,
 .eseg a.on,
@@ -397,9 +395,6 @@ a.hcard:hover {
 .tl-badge {
   font-size: var(--fs-xs);
 }
-.tl-block-tag {
-  color: var(--color-on-bad);
-}
 .tl-badge {
   color: var(--color-on-warn);
 }
@@ -407,33 +402,6 @@ a.hcard:hover {
 .tl-seg button[aria-checked='true'] {
   background: var(--color-selected);
   color: var(--color-on-selected);
-}
-.tl-bar.k-food,
-.tl-bar.k-gold {
-  color: var(--color-on-resource-light);
-}
-.tl-bar.k-wood {
-  color: var(--color-on-resource-dark);
-}
-.k-villager {
-  background: var(--color-timeline-villager);
-}
-.tl-bar.k-villager {
-  color: var(--color-on-timeline-villager);
-}
-.k-ageup {
-  background: var(--color-timeline-ageup);
-}
-.tl-bar.k-ageup {
-  color: var(--color-on-timeline-ageup);
-}
-.tl-band,
-.k-band {
-  background: var(--color-timeline-band);
-}
-.k-bad {
-  background: var(--color-timeline-bad);
-  color: var(--color-on-timeline-bad);
 }
 :root[data-theme='dark'] .tl-step:is(:hover, :focus, :focus-visible, :active),
 :root[data-theme='dark'] .tl-steps li.is-sel .tl-step {
@@ -575,11 +543,6 @@ a.hcard:hover {
     box-sizing: border-box;
     padding-top: 20px;
     margin-top: -20px;
-  }
-  .tl-summary .s,
-  .tl-bar,
-  .tl-lab {
-    font-size: var(--fs-xs);
   }
   .tl-empty .tl-chip {
     max-width: 100%;

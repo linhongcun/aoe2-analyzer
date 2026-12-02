@@ -84,14 +84,14 @@
 }
 
 .up-civ-toggle:hover {
-  border-color: var(--color-link);
+  border-color: var(--color-accent-border);
   color: var(--color-text);
 }
 
 .up-civ-toggle.is-on {
-  background: var(--color-link-soft);
-  border-color: var(--color-link);
-  color: var(--color-link);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
 }
 
 .up-chips {
@@ -322,12 +322,15 @@
   min-height: 44px;
   margin-top: var(--space-1);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-link);
-  border-radius: var(--radius-pill);
-  background: var(--color-link-soft);
-  color: var(--color-link);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+.up-empty-reset:hover {
+  background: var(--color-surface-2);
 }
 
 .up-foot {

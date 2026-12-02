@@ -83,7 +83,7 @@ export default function Production() {
     <ProductionCompareError key={location.search} errors={errors} />
   ) : error ? (
     <section className="pane train-compare-page">
-      <ToolPageHeader title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+      <ToolPageHeader kicker="PRODUCTION & COST" title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
       <p role="alert">生产资料加载失败，请刷新页面重试。</p>
       <button className="btn" type="button" onClick={() => window.location.reload()}>
         刷新重试
@@ -91,7 +91,7 @@ export default function Production() {
     </section>
   ) : !context ? (
     <section className="pane train-compare-page">
-      <ToolPageHeader title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+      <ToolPageHeader kicker="PRODUCTION & COST" title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
       <Loading />
       <p className="note" role="status">
         正在加载文明、单位与生产资料。
@@ -291,6 +291,7 @@ function ProductionBody({
   return (
     <section className="pane production-page" data-testid="production-page">
       <ToolPageHeader
+        kicker="PRODUCTION & COST"
         title={PRODUCTION_MODE_LABELS.legacy}
         description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
         top={<ProductionCrumbs />}
@@ -299,7 +300,7 @@ function ProductionBody({
           <CalcDock
             note={dockNote}
             resultId="production-summary-title"
-            actions={[{ label: '复制方案链接', icon: 'copy', disabled: errors.length > 0, onClick: () => void share() }]}
+            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() }]}
           />
         }
       />
@@ -497,7 +498,10 @@ function ProductionBody({
             onToggle={(id) => applyUpdate({ ...config, techs: toggleProductionTech(ctx, config, id) })}
           />
         </div>
-        <section className="production-summary is-sticky" aria-labelledby="production-summary-title">
+        <section
+          className={`production-summary is-sticky${errors.length > 0 ? ' is-error' : result.warnings.length > 0 ? ' is-warn' : ''}`}
+          aria-labelledby="production-summary-title"
+        >
           <div className="production-section-title">
             <h2 id="production-summary-title" className="calc-dock-target" tabIndex={-1}>
               村民配置摘要

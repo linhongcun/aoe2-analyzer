@@ -63,6 +63,7 @@ export default function Market() {
   return (
     <section className="pane market-page" data-testid="market-page">
       <ToolPageHeader
+        kicker="MARKET BUDGET"
         title="市场买卖预算"
         description="按你的交易顺序，估算资源收支与下一笔报价。"
         dock={
@@ -73,6 +74,7 @@ export default function Market() {
               {
                 label: '复制两份方案链接',
                 icon: 'copy',
+                primary: true,
                 disabled: decoded.errors.length > 0 || config.plans.some((plan) => marketErrors(plan).length > 0),
                 onClick: () => void share(),
               },
@@ -128,39 +130,54 @@ export default function Market() {
               </h2>
               <p className="note">分别使用每份方案的初始库存和行情，不共用交易历史；不同资源分别列账。</p>
               <div className="market-comparison">
-                {results.map((result, index) => (
-                  <div className="market-summary" key={index} data-testid={`market-summary-${index}`}>
-                    <h3>方案 {index === 0 ? 'A' : 'B'}</h3>
-                    <p className="note">{civByEn(config.plans[index]!.civ)?.zh ?? '文明无效'}</p>
-                    {result.errors.length ? (
-                      <p className="market-invalid">输入无效，暂停计算</p>
-                    ) : (
-                      <>
-                        <p>{result.failure ? '预算仅覆盖部分交易，后续已停止' : result.trades.length ? '预计全部交易可执行' : '没有交易，库存不变'}</p>
-                        <p>
-                          手续费 <strong className="market-number">{number(result.fee * 100)}%</strong> · 预算可执行{' '}
-                          <span className="market-number">{result.trades.length} 笔</span>
-                        </p>
-                        <dl>
-                          {STOCK_RESOURCES.map((resource) => (
-                            <div key={resource}>
-                              <dt>{RES_ZH[resource]}净变化</dt>
-                              <dd>{signed(result.delta[resource])}</dd>
+                {results.map((result, index) => {
+                  const statusTone = result.errors.length ? 'bad' : result.failure ? 'warn' : result.trades.length ? 'good' : null;
+                  const statusLabel = statusTone === 'bad' ? '输入暂停' : statusTone === 'warn' ? '部分停止' : statusTone === 'good' ? '全部可执行' : null;
+                  return (
+                    <div
+                      className={`market-summary ${index === 0 ? 'is-plan-a' : 'is-plan-b'}${result.errors.length ? ' is-error' : ''}`}
+                      key={index}
+                      data-testid={`market-summary-${index}`}
+                    >
+                      <div className="market-summary-head">
+                        <h3>方案 {index === 0 ? 'A' : 'B'}</h3>
+                        {statusLabel && (
+                          <span className={`market-status-pill is-${statusTone}`} data-testid={`market-status-pill-${index}`}>
+                            {statusLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="note">{civByEn(config.plans[index]!.civ)?.zh ?? '文明无效'}</p>
+                      {result.errors.length ? (
+                        <p className="market-invalid">输入无效，暂停计算</p>
+                      ) : (
+                        <>
+                          <p>{result.failure ? '预算仅覆盖部分交易，后续已停止' : result.trades.length ? '预计全部交易可执行' : '没有交易，库存不变'}</p>
+                          <p>
+                            手续费 <strong className="market-number">{number(result.fee * 100)}%</strong> · 预算可执行{' '}
+                            <span className="market-number">{result.trades.length} 笔</span>
+                          </p>
+                          <dl>
+                            {STOCK_RESOURCES.map((resource) => (
+                              <div key={resource}>
+                                <dt>{RES_ZH[resource]}净变化</dt>
+                                <dd>{signed(result.delta[resource])}</dd>
+                              </div>
+                            ))}
+                            <div>
+                              <dt>累计花费黄金</dt>
+                              <dd>{number(result.spent)}</dd>
                             </div>
-                          ))}
-                          <div>
-                            <dt>累计花费黄金</dt>
-                            <dd>{number(result.spent)}</dd>
-                          </div>
-                          <div>
-                            <dt>累计获得黄金</dt>
-                            <dd>{number(result.received)}</dd>
-                          </div>
-                        </dl>
-                      </>
-                    )}
-                  </div>
-                ))}
+                            <div>
+                              <dt>累计获得黄金</dt>
+                              <dd>{number(result.received)}</dd>
+                            </div>
+                          </dl>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
             <p className="note">预算估算，游戏实际报价优先。</p>

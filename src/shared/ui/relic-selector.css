@@ -4,7 +4,7 @@
 .relic-block {
   margin: var(--space-2) 0 var(--space-3);
   padding: 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
   color: var(--color-text);
@@ -99,9 +99,14 @@
 .relic-seg button.is-on,
 .relic-seg button.is-on:hover:not(:disabled) {
   background: var(--color-accent-soft);
-  border-color: var(--color-accent);
+  border-color: var(--color-accent-border);
   color: var(--color-text);
   font-weight: 600;
+}
+
+.relic-seg button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .relic-seg button:disabled {
