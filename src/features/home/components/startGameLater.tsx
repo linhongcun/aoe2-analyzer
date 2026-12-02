@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
-import { buildsPath, explicitMatchupPath } from '../../../domain/matchupRoute';
+import { buildsPath } from '../../../domain/buildRoute';
 import { sceneSupported } from '../../../domain/startGameInputs';
 import { mapGuides } from '../../../domain/mapGuides';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
@@ -172,10 +172,6 @@ export function OpponentStep({ state, onChange }: { state: StartState; onChange:
         onChange={(en) => onChange((current) => pickOpponent(current, en || null))}
       />
       <Picked state={state} />
-      <Link className="start-link" to={explicitMatchupPath(state.choice.civ, state.choice.opponent)}>
-        对局助手
-      </Link>
-      <MatchupNotice />
       <Actions state={state} onChange={onChange} finish />
     </section>
   );
@@ -257,9 +253,6 @@ export function Summary({ state, onChange }: { state: StartState; onChange: Upda
         <Link className="start-link" to="/ladder">
           天梯数据
         </Link>
-        <Link className="start-link" to={explicitMatchupPath(state.choice.civ, state.choice.opponent)}>
-          对局助手
-        </Link>
         {!sceneSupported(state.choice) ? (
           <Link className="start-link" to={buildsPath(civ?.en)}>
             开局流程
@@ -268,7 +261,6 @@ export function Summary({ state, onChange }: { state: StartState; onChange: Upda
       </div>
       <details className="start-scene-details start-tool-notes">
         <summary>工具跳转范围与限制</summary>
-        <MatchupNotice />
         <p className="start-hint">
           开局流程：
           {sceneSupported(state.choice)
@@ -315,10 +307,6 @@ export function SummaryRow({
       </button>
     </div>
   );
-}
-
-function MatchupNotice() {
-  return <p className="start-hint">仅带入本局手动选择的文明；未选一方保持空白，补齐双方后查看分析。</p>;
 }
 
 function PlanLoader({ state }: { state: StartState }) {

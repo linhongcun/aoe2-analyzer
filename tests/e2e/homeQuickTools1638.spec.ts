@@ -5,7 +5,6 @@ const failures = new WeakMap<Page, string[]>();
 
 const EXPECTED_TOOLS = [
   { label: '单位 PK', href: '#/duel', urlRe: /#\/duel(?:\?|$)/, ready: '#duel-res' },
-  { label: '对局助手', href: '#/matchup', urlRe: /#\/matchup(?:\?|$)/, ready: '#mres' },
   { label: '生产与费用', href: '#/production', urlRe: /#\/production(?:\?|$)/, ready: '[data-testid="production-page"]' },
   { label: '科技模拟器', href: '#/simulator', urlRe: /#\/simulator(?:\?|$)/, ready: '#simhub' },
   { label: '文明对比', href: '#/compare', urlRe: /#\/compare(?:\?|$)/, ready: '#ctab' },
@@ -60,7 +59,7 @@ async function openHome(page: Page, viewport: { width: number; height: number },
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('Issue 1638 快捷直达条单源准确、5 项逐一可达与全局搜索零回归', async ({ page }) => {
+test('Issue 1638 快捷直达条单源准确、4 项逐一可达与全局搜索零回归', async ({ page }) => {
   await openHome(page, { width: 1280, height: 800 }, 'light');
 
   const quick = page.locator('[data-testid="home-quick"]');
@@ -93,7 +92,7 @@ test('Issue 1638 快捷直达条单源准确、5 项逐一可达与全局搜索�
   const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
   await expect(dialog).toBeVisible();
   const options = dialog.getByRole('option');
-  await expect(options).toHaveCount(6);
+  await expect(options).toHaveCount(5);
   await expect(options.first()).toContainText('单位 PK');
   await expect(options.last()).toContainText('文明');
   await page.keyboard.press('Escape');
@@ -176,7 +175,7 @@ test('Issue 1638 6+1 视口与双主题几何、首屏预算、热区、防折�
       const rowCounts = rows.map((row) => row.length);
 
       if (viewport.mode === 'desktop') {
-        expect(rowCounts, label).toEqual([5]);
+        expect(rowCounts, label).toEqual([4]);
         expect(metrics.quickBottom - metrics.refBottom, `${label} added height`).toBeLessThanOrEqual(96);
         for (const item of metrics.items) {
           expect(item.arrowDisplay, `${label} ${item.text} arrow`).not.toBe('none');
@@ -187,21 +186,24 @@ test('Issue 1638 6+1 视口与双主题几何、首屏预算、热区、防折�
           expect(metrics.firstCatalogLinkBottom, `${label} first catalog link`).toBeLessThanOrEqual(800);
         }
       } else if (viewport.mode === 'desktop-narrow') {
-        expect(rowCounts, label).toEqual([5]);
+        expect(rowCounts, label).toEqual([4]);
         for (const item of metrics.items) {
           expect(item.arrowDisplay, `${label} ${item.text} arrow`).not.toBe('none');
           expect(item.arrowWidth, `${label} ${item.text} arrow width`).toBeGreaterThan(0);
           expect(item.labelRight, `${label} ${item.text} arrow collision`).toBeLessThanOrEqual(item.arrowLeft + 0.5);
         }
       } else if (viewport.mode === 'tablet') {
-        expect(rowCounts, label).toEqual([5]);
+        expect(rowCounts, label).toEqual([4]);
         for (const item of metrics.items) {
           expect(item.arrowDisplay, `${label} ${item.text} arrow hidden`).toBe('none');
         }
         expect(metrics.quickBottom, `${label} quick above fold`).toBeLessThanOrEqual(viewport.height);
         expect(metrics.catalogTitleBottom, `${label} catalog title above fold`).toBeLessThanOrEqual(viewport.height);
       } else {
-        expect(rowCounts, label).toEqual([3, 2]);
+        expect(rowCounts, label).toEqual([2, 2]);
+        expect(Math.abs(metrics.items[0]!.width - metrics.items[1]!.width), `${label} row1 equal width`).toBeLessThanOrEqual(2);
+        expect(Math.abs(metrics.items[2]!.width - metrics.items[3]!.width), `${label} row2 equal width`).toBeLessThanOrEqual(2);
+        expect(Math.abs(metrics.items[0]!.width - metrics.items[2]!.width), `${label} rows equal width`).toBeLessThanOrEqual(2);
         for (const item of metrics.items) {
           expect(item.arrowDisplay, `${label} ${item.text} arrow hidden`).toBe('none');
         }

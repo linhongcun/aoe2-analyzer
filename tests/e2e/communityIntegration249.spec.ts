@@ -67,7 +67,6 @@ for (const [label, route, id] of entries) {
 const contexts = [
   ['/dlc', '查看当前内容与购买导航', 'content-guide-page'],
   ['/builds', '赛后整理事实与下局目标', 'match-review-page'],
-  ['/matchup', '按敌军组合查看混兵情境', 'mixed-army-page'],
   ['/production', '在团战计划中约定主副兵种', 'team-plan-page'],
   ['/team-bonuses', '按明确来源预览圣物收益', 'relic-income-page'],
   ['/building/104?tab=garrison', '按已生效数量预览圣物收益', 'relic-income-page'],

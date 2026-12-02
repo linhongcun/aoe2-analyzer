@@ -14,9 +14,8 @@ import {
   treeNodeEarliestAge,
   treeRowAge,
 } from '../../src/domain/availabilityAge';
-import { analyzeChampi } from '../../src/domain/champiCounters';
-import { duel } from '../../src/domain/duel';
-import { parseSide } from '../../src/domain/duelState';
+import { duel, fighterFrom } from '../../src/domain/duel';
+import { fmtSide, parseSide } from '../../src/domain/duelState';
 import {
   calculateProduction,
   decodeProduction,
@@ -27,7 +26,7 @@ import {
   type ProductionContext,
 } from '../../src/domain/production';
 import { gatherModel } from '../../src/domain/realCost';
-import { makeSimContext, presetUpTo, simTechs, type SimContext } from '../../src/domain/simulator';
+import { makeSimContext, presetUpTo, simTechs, simulate, type SimContext } from '../../src/domain/simulator';
 import { evaluateTrainTotal, type TrainTotalConfig } from '../../src/domain/trainTotal';
 import { techAvailable, unitAvailable } from '../../src/domain/unitAvailability';
 import { upgradePlan } from '../../src/domain/upgradeComparison';
@@ -421,31 +420,30 @@ describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ
     expect(per.S.pa).toBe(hun.S.pa + 2);
   });
 
-  it('P1-2：蔷琵对照在波希米亚城堡时代弩手（24）包含化学（47）且与 pkPath 解析结果一致', () => {
+  it('P1-2：波希米亚城堡时代弩手（24）按保留模拟链路包含化学（47）且与 PK 解析结果一致', () => {
+    const xbowUnit = ctx.core.unitById[24]!;
+    const champiUnit = ctx.core.unitById[2552]!;
     for (const opp of ['Muisca', 'Incas', 'Mapuche', 'Tupi']) {
-      const analysis = analyzeChampi(ctx, 'Bohemians', opp, 188329);
-      expect(analysis.state, opp).toBe('ready');
-      if (analysis.state !== 'ready') throw new Error(`Expected ready for Bohemians vs ${opp}`);
-      const castle = analysis.cards.find((card) => card.age === 3);
-      const xbow = castle?.candidates.find((row) => row.unitId === 24);
-      expect(xbow?.state, opp).toBe('ok');
-      if (!xbow || xbow.state !== 'ok') throw new Error(`Expected Crossbowman ok for Bohemians vs ${opp}`);
+      const aSel = presetUpTo(simTechs(sim, xbowUnit, 'Bohemians'), 3, 'Bohemians');
+      const bSel = presetUpTo(simTechs(sim, champiUnit, opp), 3, opp);
+      const aTechIds = [...aSel].sort((x, y) => x - y);
+      expect(aTechIds, opp).toContain(47);
 
-      expect(xbow.a.civ).toBe('Bohemians');
-      expect(xbow.a.techIds, opp).toContain(47);
+      const aStats = simulate(sim, xbowUnit, 'Bohemians', 3, aSel, new Set());
+      const bStats = simulate(sim, champiUnit, opp, 3, bSel, new Set());
+      const expectedDuel = duel(fighterFrom(xbowUnit, aStats), fighterFrom(champiUnit, bStats));
 
-      const query = new URLSearchParams(xbow.pkPath.split('?')[1]);
-      const aSpec = parseSide(query.get('a'), xbow.a.spec);
-      const bSpec = parseSide(query.get('b'), xbow.b.spec);
-      const aResolved = resolve(sim, ctx.core.unitById, aSpec, xbow.a.unit.id);
-      const bResolved = resolve(sim, ctx.core.unitById, bSpec, xbow.b.unit.id);
-      if (isUnavail(aResolved) || isUnavail(bResolved)) throw new Error('Expected pkPath sides available');
+      const aSpec = parseSide(fmtSide({ uid: 24, civ: 'Bohemians', age: 3, techs: 'c', team: [] }), { uid: 24, civ: 'Bohemians', age: 3, techs: 'c', team: [] });
+      const bSpec = parseSide(fmtSide({ uid: 2552, civ: opp, age: 3, techs: 'c', team: [] }), { uid: 2552, civ: opp, age: 3, techs: 'c', team: [] });
+      const aResolved = resolve(sim, ctx.core.unitById, aSpec, 24);
+      const bResolved = resolve(sim, ctx.core.unitById, bSpec, 2552);
+      if (isUnavail(aResolved) || isUnavail(bResolved)) throw new Error(`Expected resolved sides for Bohemians vs ${opp}`);
 
-      expect(xbow.a.stats, opp).toEqual(aResolved.S);
-      expect(xbow.b.stats, opp).toEqual(bResolved.S);
-      expect(xbow.result, opp).toEqual(duel(aResolved.F, bResolved.F));
+      expect(aStats, opp).toEqual(aResolved.S);
+      expect(bStats, opp).toEqual(bResolved.S);
+      expect(expectedDuel, opp).toEqual(duel(aResolved.F, bResolved.F));
       const aCombatSel = [...aResolved.sel].filter((id) => aResolved.avail.some((item) => item.t.id === id && item.ef)).sort((x, y) => x - y);
-      expect(xbow.a.techIds, opp).toEqual(aCombatSel);
+      expect(aTechIds, opp).toEqual(aCombatSel);
     }
   });
 

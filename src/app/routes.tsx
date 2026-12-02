@@ -43,7 +43,7 @@ function RegisteredRoute({ page }: { page: RegisteredPage }) {
   );
 }
 
-/** 兼容旧版所有 hash 路由：#civ/X #unit/id/... #tech/id #tree/X #dlc #units #techs #compare #matchup #list→#civs */
+/** 兼容旧版所有 hash 路由：#civ/X #unit/id/... #tech/id #tree/X #dlc #units #techs #compare #duel #list→#civs */
 export function AppRoutes() {
   return (
     <Routes>

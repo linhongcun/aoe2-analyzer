@@ -82,7 +82,6 @@ export const PROFILES = {
     [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildPractice216', 'buildSim', 'build41', 'v0300-335'],
     ['sourcePresentation442', 'practice216', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
   ),
-  matchup: profile(['matchup194', 'p0Batch', 'simRoute424', 'simulator'], ['matchup194', 'matchupSim424', 'rush35']),
   civs: profile(
     [
       'civRequirements206',
@@ -174,7 +173,7 @@ export const PROFILES = {
       'entityTimeline1643',
     ],
   ),
-  simulator: profile(['simulator', 'simRoute424', 'prereq', 'simulatorHub970'], ['layout62', 'matchupSim424', 'upgradeLine10', 'simulator970']),
+  simulator: profile(['simulator', 'simRoute424', 'prereq', 'simulatorHub970'], ['layout62', 'upgradeLine10', 'simulator970']),
   techs: profile(
     [
       'affects',
@@ -348,14 +347,14 @@ export function selectNarrowSmokeCases(cases) {
   }
   return selected;
 }
-/** Gate builds prove footer identity only. The 24-route matrix stays on the manual full plan. */
+/** Gate builds prove footer identity only. The 23-route matrix stays on the manual full plan. */
 export function selectBuildSmokeCases(cases, mode) {
   assert.ok(Array.isArray(cases), 'Missing build smoke collection');
   const identity = cases.filter((entry) => entry?.file === 'tests/e2e/ciBuild659.spec.ts' && entry.titlePath?.at(-1) === BUILD_IDENTITY_TITLE);
   assert.equal(identity.length, 1, 'Mandatory build identity smoke missing');
   if (mode === 'gate') return identity;
   const routes = cases.filter((entry) => entry?.file === 'tests/e2e/smoke.spec.ts' && String(entry.titlePath?.at(-1) ?? '').startsWith('route '));
-  assert.equal(routes.length, 24, 'Mandatory build smoke must retain 24 cold routes and exact build identity');
+  assert.equal(routes.length, 23, 'Mandatory build smoke must retain 23 cold routes and exact build identity');
   return [...routes, ...identity];
 }
 /** Full keeps four runners. The default gate never grows a matrix, even when many atomic units exist. */
@@ -407,14 +406,6 @@ const BUILD41_OWNERS = [
   /^src\/domain\/buildOrders/,
   /^tests\/unit\/build(?:41|Orders|Sim)\./,
 ];
-const RUSH35_OWNERS = [
-  /(?:^|\/)rush35\./,
-  /^src\/features\/matchup\/components\/RushDefense\./,
-  /^src\/features\/matchup\/components\/rushDefense\.css$/,
-  /^src\/features\/matchup\/rushGuides\.ts$/,
-  /^tests\/unit\/rush35\./,
-];
-const RUSH_GENERIC_OWNERS = [/rushGeneric/, /^src\/features\/matchup\/rushGuides\.ts$/, /^src\/features\/matchup\/components\/RushDefense\./];
 const TIMELINE_OWNERS = [
   /^tests\/(?:e2e|unit)\/timeline/i,
   /^src\/features\/builds\/.*[Tt]imeline/,
@@ -515,8 +506,6 @@ export function prCappedExcludes(specPath, paths = []) {
   const civ = /^([a-z]+)197$/.exec(base);
   if (civ) return !pathsMentionCiv(changed, civ[1]);
   if (base === 'build41') return !pathsMatch(changed, BUILD41_OWNERS);
-  if (base === 'rush35') return !pathsMatch(changed, RUSH35_OWNERS);
-  if (base === 'rushGeneric507') return !pathsMatch(changed, RUSH_GENERIC_OWNERS);
   if (base === 'timeline' || base.startsWith('timeline')) return !pathsMatch(changed, TIMELINE_OWNERS);
   return false;
 }
@@ -584,9 +573,7 @@ function cardsCssOnly(before, after) {
       });
       root.walkRules((rule) => {
         if (
-          rule.selectors.some(
-            (selector) => !/^(?:#matchup|\.matchup-counter-[a-z-]+|\.same-dlc-(?:civs|toggle))(?=$|\s|[.:#>\[])/.test(selector) || /[+~]/.test(selector),
-          )
+          rule.selectors.some((selector) => !/^\.same-dlc-(?:civs|toggle)(?=$|\s|[.:#>\[])/.test(selector) || /[+~]/.test(selector))
         )
           scoped = false;
       });
@@ -743,7 +730,6 @@ export function planChanges(changes) {
     } else if (path === 'src/shared/styles/issue62-cards.css') {
       if (cardsCssOnly(before, after)) {
         features.add('civs');
-        features.add('matchup');
       } else full = true;
     } else if (path === 'src/domain/chargeAttack.ts') {
       // 蓄力攻击模型已下沉 domain；仍由 techs profile 的 romanCharge710 覆盖。
@@ -772,7 +758,7 @@ export function planChanges(changes) {
     } else if (['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx'].includes(path)) {
       // Audited presentation consumers only; state, calculations and other shared files stay full.
       for (const feature of ['duel', 'units', 'buildings']) features.add(feature);
-      for (const name of ['matchupSim424', 'v070-88', 'garrison218', 'garrison224']) extraE2e.add(`tests/e2e/${name}.spec.ts`);
+      for (const name of ['v070-88', 'garrison218', 'garrison224']) extraE2e.add(`tests/e2e/${name}.spec.ts`);
     } else if (/^src\/features\/.*\.(?:css|pcss|postcss|less|sass|scss|styl|stylus|sss)$/i.test(path)) {
       // Vite also accepts pcss/postcss and preprocessor suffixes; unknown syntax stays full.
       if (path.startsWith('src/features/duel/') && path.endsWith('.css') && duelCssOnly(before, after)) features.add('duel');

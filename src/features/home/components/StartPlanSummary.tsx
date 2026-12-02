@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { civByEn, loadCore, loadTrees } from '../../../data';
 import type { BuildOrder } from '../../../domain/buildOrder';
 import { selectStartOpening } from '../../../domain/openingBuildChoices';
-import { buildsPath } from '../../../domain/matchupRoute';
+import { buildsPath } from '../../../domain/buildRoute';
 import { scenePlanOptions, scenarioProfile, scenarioRows, scenarioVersion, type SceneContext, type SceneRow } from '../../../domain/positionScenarios';
 import { ageRoutes } from '../../../domain/ageRoutes';
 import { sceneDefaults } from '../../../domain/startGameInputs';

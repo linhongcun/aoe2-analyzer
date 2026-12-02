@@ -114,16 +114,13 @@ test.describe('首页开一局 #592', () => {
     await page.getByRole('button', { name: /法兰克/ }).click();
     await expect(page.getByTestId('start-step')).toHaveAttribute('data-step', 'opponent');
     await expect(page.getByTestId('start-step')).toContainText('对手文明可选');
-    await expect(page.getByRole('link', { name: '对局助手', exact: true })).toHaveAttribute('href', /#\/matchup\?pair=explicit&me=Franks$/);
+    await expect(page.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '完成本局', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: '本局摘要', exact: true })).toBeVisible();
     await expect(page.getByTestId('start-summary').locator('.start-sumkey')).toHaveText(['模式', '地图', '文明', '对手']);
     await expect(page.getByTestId('start-summary').locator('.start-sumrow', { hasText: '对手' })).toContainText('未选择');
     await expect(page.getByTestId('start-summary')).toContainText('不是这一局的胜率');
-    await expect(page.getByTestId('start-summary').getByRole('link', { name: '对局助手', exact: true })).toHaveAttribute(
-      'href',
-      /#\/matchup\?pair=explicit&me=Franks$/,
-    );
+    await expect(page.getByTestId('start-summary').getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('start-summary').getByRole('link', { name: '天梯数据', exact: true })).toHaveAttribute('href', /#\/ladder$/);
     await expect(flowText(page)).not.toContainText('热门');
     await expect(flowText(page)).not.toContainText('常打');
@@ -567,16 +564,12 @@ for (const stage of ['empty', 'opponent', 'summary'] as const)
     expect(await page.evaluate(() => localStorage.getItem('aoe2-start-game-v1'))).toBe(raw);
     expect(await page.evaluate(() => (window as unknown as { menuWrites: number }).menuWrites)).toBe(0);
     expect(chunks.length).toBe(count);
-    for (const label of ['对局助手', '文明搭配', '开局流程']) {
+    for (const label of ['文明搭配', '开局流程']) {
       await menu.locator('summary').click();
       await menu.getByRole('link', { name: '打开' + label, exact: true }).click();
       const q = new URLSearchParams(new URL(page.url()).hash.split('?')[1]),
         filled = stage !== 'empty';
-      if (label === '对局助手') {
-        await expect(page.locator('#ma')).toHaveAttribute('data-value', filled ? 'Franks' : '');
-        await expect(page.locator('#me')).toHaveAttribute('data-value', filled ? 'Japanese' : '');
-        expect(q.get('pair')).toBe('explicit');
-      } else if (label === '文明搭配') {
+      if (label === '文明搭配') {
         await expect(page.getByTestId('team-fit-page')).toBeVisible();
         await expect(page.locator('#tf-candidate')).toHaveAttribute('data-value', filled ? 'Franks' : '');
         expect(q.get('mates')).toBe(filled ? 'Britons' : '');

@@ -62,6 +62,17 @@ describe('页面登记表 #283', () => {
     expect(legacyRoutes.every((page) => page.entry === 'none' && !page.lane)).toBe(true);
     expect(PAGE_META['/patches']).toBeUndefined();
     expect(Object.keys(PAGE_META).some((path) => path.startsWith('/patches/'))).toBe(false);
+    const retiredMatchup = ['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense', '/scouting', '/mixed-army', '/castle-defense'];
+    for (const path of retiredMatchup) {
+      const def = PAGES.find((page) => page.path === path);
+      expect(def, path).toMatchObject({ kind: 'redirect', redirectTo: '/', entry: 'none' });
+      expect(def?.entryReason?.trim(), path).toBeTruthy();
+      expect(def?.lane, path).toBeUndefined();
+      expect(def?.metaTitle, path).toBeUndefined();
+      expect(def?.metaDescription, path).toBeUndefined();
+      expect(def?.redirectKeepSearch, path).toBeUndefined();
+      expect(PAGE_META[path], path).toBeUndefined();
+    }
   });
 
   it('首页从分组派生，不再手写页面 key 数组', () => {

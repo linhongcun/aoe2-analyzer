@@ -2,7 +2,7 @@
 
 给接手本站体验巡检与玩家反馈核实的人。职责以 [CONTRIBUTING「角色」](../CONTRIBUTING.md#角色) 与 [Issue 生命周期](../CONTRIBUTING.md#issue-lifecycle) 为准：运营面向平台本身，回答信息能否找到、操作是否顺畅、结果能否看懂，并沉淀可复核 BRD；深度文明策略与 [game-strategy.md](game-strategy.md) 主维护归属独立于流水线之外的[游戏分析师](game-analyst.md)。
 
-站点主要由维护者使用，PC（约 1280）主路径走通、窄屏能读能点；运营观察用来提改进，不是上线门禁。玩法入口见 [`src/features/matchup/`](../src/features/matchup/)、[`src/features/mixedArmy/`](../src/features/mixedArmy/) 与 [内容购买目录来源](../docs/DATA-UPDATE.md#content-catalog)。
+站点主要由维护者使用，PC（约 1280）主路径走通、窄屏能读能点；运营观察用来提改进，不是上线门禁。玩法入口见 [`src/features/duel/`](../src/features/duel/) 与 [内容购买目录来源](../docs/DATA-UPDATE.md#content-catalog)。
 
 ## 谁处理什么
 

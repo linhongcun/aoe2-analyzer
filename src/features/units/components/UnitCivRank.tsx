@@ -414,7 +414,6 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
                 sortDir={sortDir}
                 selected={selected}
                 allowSelect={allowDuelSelect}
-                preserveSearch={loc.search}
                 onSort={handleSort}
                 onToggleSelect={handleToggleSelect}
               />

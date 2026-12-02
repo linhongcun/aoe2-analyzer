@@ -48,7 +48,6 @@ export const CORE_ISOLATED = Object.freeze([
   'src/domain/realCost.ts',
   'src/app/CivDetailPage.tsx',
   'src/features/civs/components/CivList.tsx',
-  'src/features/matchup/components/Matchup.tsx',
   'src/features/siege/Siege.tsx',
   'src/features/tree/components/CivTechTree.tsx',
   'src/domain/duelUnmodeledEco.ts',

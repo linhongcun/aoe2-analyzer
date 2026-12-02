@@ -7,7 +7,6 @@ import { unitCost } from '../../src/domain/unitCost';
 import { presetUpTo, simulate } from '../../src/domain/simulator';
 import * as unitCostModule from '../../src/domain/unitCost';
 import * as simulatorModule from '../../src/domain/simulator';
-import { contextSearchAfterCanon } from '../../src/features/duel/logic/duelContext';
 import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
 import { DUEL_COST_MODEL, trainingLines } from '../../src/features/duel/logic/trainingCostView';
 import type { Trees } from '../../src/domain/types';
@@ -198,12 +197,6 @@ describe('#943 单位 PK 训练价', () => {
     );
     expect(quote.price.cost).toEqual(direct.cost);
     expect(quote.price.appliedTechs.map((item) => item.id)).toEqual(direct.appliedTechs.map((item) => item.id));
-  });
-
-  it('规范化写回后语境链读已写入的查询串', () => {
-    expect(contextSearchAfterCanon('a=1', 'a=1', 'a=2')).toBe('a=2');
-    expect(contextSearchAfterCanon('a=2', 'a=2', 'a=2')).toBeNull();
-    expect(contextSearchAfterCanon('a=1', 'a=9', 'a=9')).toBe('a=9');
   });
 
   it('仅对真实合法的显式提前时代 Duel 输入保留单位价格档位', () => {

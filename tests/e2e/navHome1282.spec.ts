@@ -43,7 +43,7 @@ for (const width of [390, 1280])
     });
 
 for (const width of [1031, 1280])
-  test(`#1282 桌面「工具」下拉去重至 20 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
+  test(`#1282 桌面「工具」下拉去重至 19 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('./#/');
     const trigger = page.getByRole('button', { name: '工具', exact: true });
@@ -51,7 +51,7 @@ for (const width of [1031, 1280])
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-title')).toHaveText(GROUPS);
-    await expect(panel.getByRole('link')).toHaveCount(20);
+    await expect(panel.getByRole('link')).toHaveCount(19);
     for (const href of TOPBAR_WIKI_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 不应重复`).toHaveCount(0);
     for (const href of EXTENDED_REF_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 应保留`).toHaveCount(1);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
@@ -78,7 +78,7 @@ for (const width of [1031, 1280])
   });
 
 for (const theme of ['light', 'dark'] as const)
-  test(`#1282 全局搜索空态 6 项直达、纯空格保护、键盘跳转与对比度 ${theme}`, async ({ page }) => {
+  test(`#1282 全局搜索空态 5 项直达、纯空格保护、键盘跳转与对比度 ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
     await page.goto('./#/');
@@ -87,7 +87,7 @@ for (const theme of ['light', 'dark'] as const)
     const input = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
     const options = dialog.getByRole('option');
     await expect(dialog.locator('.cmdk-sec')).toHaveText('常用工具直达');
-    await expect(options).toHaveCount(6);
+    await expect(options).toHaveCount(5);
     await expect(options.first()).toContainText('单位 PK');
     await expect(options.first()).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.locator('.cmdk-foot')).toContainText('输入中文、英文或拼音实时搜索全站');
@@ -96,9 +96,9 @@ for (const theme of ['light', 'dark'] as const)
     const emptyAxe = await new AxeBuilder({ page }).include('.cmdk').withRules(['color-contrast']).analyze();
     expect(emptyAxe.violations).toEqual([]);
 
-    // 纯空格仍停留在空态 6 项直达，不出现「无匹配结果」。
+    // 纯空格仍停留在空态 5 项直达，不出现「无匹配结果」。
     await input.fill('   ');
-    await expect(options).toHaveCount(6);
+    await expect(options).toHaveCount(5);
     await expect(dialog).not.toContainText('无匹配结果');
 
     // 搜索重名单位（含 .civnote）验证选中行深浅主题对比度同样达 WCAG AA。
@@ -107,14 +107,14 @@ for (const theme of ['light', 'dark'] as const)
     const dupAxe = await new AxeBuilder({ page }).include('.cmdk').withRules(['color-contrast']).analyze();
     expect(dupAxe.violations).toEqual([]);
 
-    // 清空恢复 6 项直达，并用方向键 + Enter 直接进入「对局助手」。
+    // 清空恢复 5 项直达，并用方向键 + Enter 直接进入「生产与费用」。
     await input.fill('');
-    await expect(options).toHaveCount(6);
+    await expect(options).toHaveCount(5);
     await input.press('ArrowDown');
     await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(options.nth(1)).toContainText('对局助手');
+    await expect(options.nth(1)).toContainText('生产与费用');
     await input.press('Enter');
-    await expect(page).toHaveURL(/#\/matchup$/);
+    await expect(page).toHaveURL(/#\/production$/);
     await expect(dialog).toHaveCount(0);
   });
 

@@ -54,13 +54,13 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
     }
   });
 
-  it('父页既有别名不越权合并拼音，独立子页拼音直达保持首项', () => {
-    for (const query of ['zhencha', 'zcbx', 'zhenchabianxi']) {
-      expect(search(items, query)[0]?.href, query).toBe('/matchup/scouting');
+  it('已下线对局助手与三子页不再进入全局搜索，混编仍命中混编对战', () => {
+    const retired = new Set(['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense']);
+    expect(items.some((item) => retired.has(item.href))).toBe(false);
+    for (const query of ['对局助手', '侦察辨析', '混兵情境', '城堡前置应对', 'zhencha', 'zcbx', 'zhenchabianxi', 'hunbing', 'hbqj', 'hunbingqingjing', 'cbqzyd']) {
+      expect(search(items, query).some((item) => retired.has(item.href)), query).toBe(false);
     }
-    for (const query of ['hunbing', 'hbqj', 'hunbingqingjing']) {
-      expect(search(items, query)[0]?.href, query).toBe('/matchup/mixed-army');
-    }
+    expect(search(items, '混编').some((item) => item.href === '/duel?m=mix')).toBe(true);
   });
 
   it('开局不做拼音索引（v0.12.0 候选），中文名仍能命中', () => {

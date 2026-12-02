@@ -413,10 +413,6 @@
               "to": "/builds?bo=fast-castle-boom"
             },
             {
-              "label": "查看守城堡对局",
-              "to": "/matchup/castle-defense"
-            },
-            {
               "label": "打开单位 PK",
               "to": "/duel"
             }

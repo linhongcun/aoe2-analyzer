@@ -37,9 +37,6 @@ const FIRST_SCREEN: { path: string; input: string; result: string }[] = [
   { path: '/trade-income', input: '贸易文明', result: 'h2:text-is("黄金供需")' },
   { path: '/relic-income', input: '圣物文明', result: '#relic-result-title' },
   { path: '/garrison-healing', input: '回血文明', result: '#healing-result-title' },
-  { path: '/matchup/scouting', input: '情境', result: '#scouting-result-title' },
-  { path: '/matchup/mixed-army', input: '情境', result: '#mixed-example-title' },
-  { path: '/matchup/castle-defense', input: '观察状态', result: '#castle-defense-plan-title' },
 ];
 
 test('#962 1280 首屏里，条件和结果标题都在 844 以内，右栏不跟随滚动', async ({ page }) => {
@@ -134,28 +131,6 @@ test('#962 口径下沉、就近说明还在，示例块带标签且可按原逻
 
   await open(page, '/construction');
   await expect(page.locator('#construction-result-title').locator('xpath=..')).toContainText('理论同时施工：所有普通村民已到场。');
-
-  await open(page, '/matchup/scouting');
-  const scoutingExample = page.getByRole('complementary', { name: '示例', exact: true });
-  await expect(scoutingExample).toContainText('示例');
-  await expect(scoutingExample).toContainText('示例观察：已见军事生产建筑与实际军队，进军方向待查。');
-  await scoutingExample.getByRole('button', { name: '清空，填写我的观察', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: '示例', exact: true })).toHaveCount(0);
-
-  await open(page, '/matchup/mixed-army');
-  const mixedExample = page.getByRole('complementary', { name: '示例', exact: true });
-  await expect(mixedExample.getByRole('heading', { name: '示例结论', exact: true })).toBeVisible();
-  await expect(page.locator('.mixed-output').getByTestId('mixed-pending')).toBeVisible();
-  await page.getByLabel('实际敌军组合', { exact: true }).selectOption({ index: 1 });
-  await expect(page.getByRole('complementary', { name: '示例', exact: true })).toHaveCount(0);
-  await expect(page.locator('#mixed-result-heading')).toBeVisible();
-
-  await open(page, '/matchup/castle-defense');
-  const castleExample = page.getByRole('complementary', { name: '示例', exact: true });
-  await expect(castleExample).toContainText('例如：堡已经造好，但还没查过后方金矿？先把资源保留为“未知”，查清退路后再决定迁移或解围。');
-  const castleResult = await top(page.locator('#castle-defense-plan-title'));
-  const castleExampleY = await top(castleExample);
-  expect(castleExampleY).toBeLessThan(castleResult);
 
   await open(page, '/team-plan');
   await expect(page.getByRole('button', { name: '载入开放陆地4v4范例', exact: true })).toBeVisible();

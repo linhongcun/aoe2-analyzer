@@ -16,10 +16,6 @@ const WIKI = ['/civs', '/units', '/buildings', '/techs', '/maps', '/civ/Franks',
 const QUICK = [
   '/duel',
   '/duel?m=mix',
-  '/matchup',
-  '/matchup/mixed-army',
-  '/matchup/castle-defense',
-  '/matchup/scouting',
   '/simulator',
   '/production',
   '/production?mode=train-total',
@@ -53,9 +49,13 @@ const REDIRECTS = [
   ['/players/abc', '/'],
   ['/tree', '/civs'],
   ['/tree/Franks', '/civ/Franks'],
-  ['/scouting', '/matchup/scouting'],
-  ['/mixed-army', '/matchup/mixed-army'],
-  ['/castle-defense', '/matchup/castle-defense'],
+  ['/matchup', '/'],
+  ['/matchup/scouting', '/'],
+  ['/matchup/mixed-army', '/'],
+  ['/matchup/castle-defense', '/'],
+  ['/scouting', '/'],
+  ['/mixed-army', '/'],
+  ['/castle-defense', '/'],
   ['/list', '/civs'],
   ['/trade', '/trade-income'],
   ['/garrison', '/garrison-healing'],
@@ -82,9 +82,9 @@ async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dar
   return nav;
 }
 
-test('Issue 1683 AC01/AC03 38 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
-  expect(new Set(MATRIX).size).toBe(38);
-  expect(MATRIX).toHaveLength(38);
+test('Issue 1683 AC01/AC03 34 路径移动抽屉 aria-current 唯一且归属正确', async ({ page }) => {
+  expect(new Set(MATRIX).size).toBe(34);
+  expect(MATRIX).toHaveLength(34);
   for (const route of [...MATRIX, '/', '/about-data', '/missing-1683']) {
     const nav = await openMobileDrawer(page, route);
     const all = nav.locator('[aria-current="page"]');
@@ -123,7 +123,7 @@ test('Issue 1683 AC01/AC03 38 路径移动抽屉 aria-current 唯一且归属正
   }
 });
 
-test('Issue 1683 十八条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
+test('Issue 1683 二十二条重定向落地后仍进入唯一 aria-current 状态', async ({ page }) => {
   for (const [from, to] of REDIRECTS) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`./#${from}`);
@@ -135,7 +135,7 @@ test('Issue 1683 十八条重定向落地后仍进入唯一 aria-current 状态'
   }
 });
 
-test('Issue 1683 AC02 桌面四组 20 项、宽屏四列窄桌面两列、首页四组 21 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面四组 19 项、宽屏四列窄桌面两列、首页四组 20 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -145,10 +145,10 @@ test('Issue 1683 AC02 桌面四组 20 项、宽屏四列窄桌面两列、首页
     }, theme);
     await expect(page.locator('[data-testid="home-quick"]')).toBeVisible();
     await expect(page.locator('#home-quick-title')).toHaveText('常用工具');
-    await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '对局助手', '生产与费用', '科技模拟器', '文明对比']);
+    await expect(page.locator('.home-quick-item')).toHaveText(['单位 PK', '生产与费用', '科技模拟器', '文明对比']);
     await expect(page.locator('#home .home-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
     await expect(page.locator('#home .home-group')).toHaveCount(4);
-    expect(await page.locator('#home .home-group a').count()).toBe(21);
+    expect(await page.locator('#home .home-group a').count()).toBe(20);
     await expect(page.locator('#home .home-group-desc')).toHaveCount(4);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
@@ -157,7 +157,7 @@ test('Issue 1683 AC02 桌面四组 20 项、宽屏四列窄桌面两列、首页
     }
     const panel = page.locator('#tools-menu');
     await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
-    await expect(panel.locator('a[href]')).toHaveCount(20);
+    await expect(panel.locator('a[href]')).toHaveCount(19);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
     await page.setViewportSize({ width: 1000, height: 800 });
@@ -181,14 +181,11 @@ async function openSearch(page: Page, query = '') {
 
 test('Issue 1683 AC04-AC06 搜索空态、子页/子模式直达、分组徽标与无命中语义', async ({ page }) => {
   let { dialog, input } = await openSearch(page);
-  await expect(dialog.getByRole('option')).toHaveCount(6);
+  await expect(dialog.getByRole('option')).toHaveCount(5);
   await expect(dialog.getByRole('option').first()).toContainText('单位 PK');
   await expect(dialog.getByRole('option').last()).toContainText('文明');
 
   for (const [query, text, sub, href, badge] of [
-    ['混兵情境', '混兵情境', '对局助手 · 查看混兵情境卡与应对思路。', '/matchup/mixed-army', '子页'],
-    ['城堡前置应对', '城堡前置应对', '对局助手 · 按局势判断如何应对前置城堡。', '/matchup/castle-defense', '子页'],
-    ['侦察辨析', '侦察辨析', '对局助手 · 对照侦察信号，选择下一步补查。', '/matchup/scouting', '子页'],
     ['海战评估', '海战评估', '文明对比 · 定位两个文明的海战六维评估。', '/compare?theater=naval#compare-eval', '子模式'],
     ['混编对战', '混编对战', '单位 PK · 模拟两边混编部队的交战结果。', '/duel?m=mix', '子模式'],
   ] as const) {

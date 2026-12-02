@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { buildOrders } from '../../data/buildOrders';
-import { buildsPath } from '../../domain/matchupRoute';
+import { buildsPath } from '../../domain/buildRoute';
 import { buildsFocusState } from './buildsFocus';
 import { civByEn } from '../../data';
 import { useCore } from '../../data/hooks';

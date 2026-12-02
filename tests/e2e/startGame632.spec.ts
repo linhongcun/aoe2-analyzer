@@ -438,12 +438,7 @@ for (const width of [360, 375, 390, 1280]) {
     if (width === 375) await page.addInitScript(() => localStorage.setItem('aoe2-theme', 'light'));
     const errors: string[] = [];
     collectErrors(page, errors);
-    await page.goto('./#/matchup?me=Franks&opp=Japanese');
-    await expect(page.locator('#ma')).toHaveAttribute('data-value', 'Franks');
-    await expect(page.locator('#me')).toHaveAttribute('data-value', 'Japanese');
-    await page.evaluate(() => {
-      location.hash = '/';
-    });
+    await page.goto('./#/start');
     await page.getByRole('button', { name: /1v1 随机地图/ }).click();
     await page.getByRole('button', { name: /阿拉伯半岛/ }).click();
     await page.getByRole('searchbox').fill('Mongols');
@@ -456,14 +451,8 @@ for (const width of [360, 375, 390, 1280]) {
         build: await page.locator('[data-t="footer-build"]').innerText(),
       }),
     );
-    await opponent.locator('a', { hasText: /^对局助手$/ }).click();
-    await expect(page.locator('#ma')).toHaveAttribute('data-value', 'Mongols');
-    await expect(page.locator('#me')).toHaveAttribute('data-value', '');
-    await expect(page.locator('#mres')).toHaveCount(0);
-    expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('pair')).toBe('explicit');
-    await page.goBack();
+    await expect(opponent.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
     await expect(opponent).toContainText('对手文明可选');
-    await expect(opponent).toContainText('未选一方保持空白');
     await expect(opponent.getByTestId('start-empty')).toHaveCount(0);
     await noOverflow(page);
     await page
@@ -480,12 +469,7 @@ for (const width of [360, 375, 390, 1280]) {
     await expect(summary).toContainText('未按本局筛选');
     await expect(summary.getByRole('link', { name: '地图页', exact: true })).toHaveAttribute('href', /#\/maps$/);
     await expect(summary.getByRole('link', { name: '天梯数据', exact: true })).toHaveAttribute('href', /#\/ladder$/);
-    await summary.getByRole('link', { name: '对局助手', exact: true }).click();
-    await expect(page.locator('#ma')).toHaveAttribute('data-value', 'Mongols');
-    await expect(page.locator('#me')).toHaveAttribute('data-value', '');
-    await expect(page.locator('#mres')).toHaveCount(0);
-    expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('pair')).toBe('explicit');
-    await page.goBack();
+    await expect(summary.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
     await page.reload();
     await expect(opponentRow).toContainText('未选择');
     await noOverflow(page);
@@ -508,15 +492,14 @@ test('#671 @1280 未选文明与竞技场警告、跳过可刷新分享', async 
   await page.getByRole('button', { name: /竞技场/ }).click();
   await page.getByTestId('start-skip').click();
   const opponent = page.getByTestId('start-step');
-  await expect(opponent).toContainText('未选一方保持空白');
-  await expect(opponent.getByRole('link', { name: '对局助手', exact: true })).toHaveAttribute('href', /#\/matchup\?pair=explicit$/);
+  await expect(opponent.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
   await page.getByTestId('start-skip').click();
   const summary = page.getByTestId('start-summary');
   const row = summary.locator('.start-sumrow').filter({ has: page.locator('.start-sumkey', { hasText: /^对手$/ }) });
   await expect(row).toHaveText(/对手已跳过修改/);
   await expect(summary).toContainText('地图页不保证已选中竞技场');
   await expect(summary).toContainText('未带入本局文明，列表仍为全部开局');
-  await expect(summary.getByRole('link', { name: '对局助手', exact: true })).toHaveAttribute('href', /#\/matchup\?pair=explicit$/);
+  await expect(summary.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
   await expect(summary.getByRole('link', { name: '开局流程', exact: true })).toHaveAttribute('href', /#\/builds$/);
   await expect(summary.getByRole('link', { name: '地图页', exact: true })).toHaveAttribute('href', /#\/maps$/);
   await expect(summary.getByRole('link', { name: '天梯数据', exact: true })).toHaveAttribute('href', /#\/ladder$/);
@@ -558,7 +541,7 @@ for (const width of [360, 375, 390, 1280])
       await summary.focus();
       await page.keyboard.press('Enter');
       await expect(menu).toHaveAttribute('open', '');
-      await expect(menu.getByRole('link')).toHaveCount(3);
+      await expect(menu.getByRole('link')).toHaveCount(2);
       const disabled = menu.locator('button:disabled');
       await expect(disabled).toHaveCount(4);
       for (const button of await disabled.all()) {

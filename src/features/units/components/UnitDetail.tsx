@@ -87,8 +87,6 @@ export default function UnitDetail() {
   const queryCiv = civByEn(params.get('civ') ?? '');
   const { owner, alternate, rawTarget } = resolveUnitForm(core, rt?.id);
   const context = alternate ? undefined : pathToken ? pathCiv : queryCiv;
-  const me = civByEn(params.get('me') ?? '');
-  const opp = civByEn(params.get('opp') ?? '');
   const targetProjection = rawTarget ? projectUnitForDetail(rawTarget) : null;
   const u = targetProjection?.unit;
   const invalidCombatProjection = targetProjection?.invalidFields.some((field) => ['atks', 'armc', 'arms'].includes(field)) ?? false;
@@ -432,18 +430,11 @@ export default function UnitDetail() {
         closeSim={closeSim}
       />
 
-      {!alternate && ((u.id !== 1942 && siegeHref) || (me && opp)) && (
+      {!alternate && u.id !== 1942 && Boolean(siegeHref) && (
         <nav className="ud-tools" aria-label="本页相关工具">
-          {me && opp && (
-            <Link className="ud-btn" to={`/matchup?${new URLSearchParams({ me: me.en, opp: opp.en })}`}>
-              <Icon name="arrow-left" /> 回对局助手
-            </Link>
-          )}
-          {u.id !== 1942 && siegeHref && (
-            <Link className="ud-btn" to={siegeHref} data-testid="unit-siege-entry">
-              <Icon name="hammer" /> 算拆建筑
-            </Link>
-          )}
+          <Link className="ud-btn" to={siegeHref!} data-testid="unit-siege-entry">
+            <Icon name="hammer" /> 算拆建筑
+          </Link>
         </nav>
       )}
 

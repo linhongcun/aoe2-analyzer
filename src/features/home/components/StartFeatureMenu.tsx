@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom';
-import { buildsPath, explicitMatchupPath } from '../../../domain/matchupRoute';
+import { buildsPath } from '../../../domain/buildRoute';
 import { encodeTeamFit } from '../../../domain/teamFitQuery';
 import type { StartState } from '../../../domain/startGame';
 
 export default function StartFeatureMenu({ state }: { state: StartState }) {
-  const { civ, opponent, mates } = state.choice;
+  const { civ, mates } = state.choice;
   const tools = [
-    ['打开对局助手', explicitMatchupPath(civ, opponent), '带入我方与对手；未选的一方保留空白。'],
     ['打开文明搭配', '/team-fit?' + encodeTeamFit({ candidate: civ ?? '', mates }), '带入我方和手填队友；也可在工具内补选。'],
     ['打开开局流程', buildsPath(civ ?? undefined), '只带文明上下文；仍是全部开局，不按地图、路位筛选。'],
   ] as const;

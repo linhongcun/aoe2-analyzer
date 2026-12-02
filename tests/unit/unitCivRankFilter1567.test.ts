@@ -297,11 +297,13 @@ describe('#1567 单位满科技对照：按适用科技反查可用文明', () =
     const afterSimTab = withUnitTab('?rankTech=201,435,437', 'sim');
     expect(resolveUnitRankUrl(afterSimTab, r2700.filterTechs, ages2700)).toMatchObject({ validTechIds: [201, 435, 437], notice: null });
 
-    // buildCivRankSimHref 零泄漏 rankTech / rankAge
-    const simHref = buildCivRankSimHref(2700, r2700.rows[0]!, 4, '?rankTech=201,435,437&rankAge=3&me=Danes&opp=Saxons');
+    // buildCivRankSimHref 零泄漏 rankTech / rankAge / me / opp，仅输出纯净 ?tab=sim
+    const simHref = buildCivRankSimHref(2700, r2700.rows[0]!, 4);
     expect(simHref).not.toContain('rankTech');
     expect(simHref).not.toContain('rankAge');
-    expect(simHref).toContain('me=Danes&opp=Saxons&tab=sim');
+    expect(simHref).not.toContain('me=');
+    expect(simHref).not.toContain('opp=');
+    expect(simHref.endsWith('?tab=sim')).toBe(true);
   });
 
   it('SSR 冒烟：零差异隐藏芯片区但保留独立清洗/切时代提示；allowSelect={false} 隐藏单选圆圈列', () => {
@@ -352,7 +354,6 @@ describe('#1567 单位满科技对照：按适用科技反查可用文明', () =
           sortDir: 'desc',
           selected: [],
           allowSelect: false,
-          preserveSearch: '',
           onSort: () => {},
           onToggleSelect: () => {},
         }),

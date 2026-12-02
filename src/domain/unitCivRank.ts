@@ -495,16 +495,9 @@ export function filterUnitCivRankRows(
   return filterCivRankRows(rows, rawQuery, unit, age, '训练');
 }
 
-/** 构造单文明模拟器链接：省略冗余 ?civ= 与旧 relics，保留对局助手来源参数 me/opp。 */
-export function buildCivRankSimHref(unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'simTechIds'>, age: number, preserveSearch = ''): string {
-  const src = new URLSearchParams(preserveSearch.startsWith('?') ? preserveSearch.slice(1) : preserveSearch);
-  const next = new URLSearchParams();
-  for (const key of ['me', 'opp'] as const) {
-    const val = src.get(key);
-    if (val) next.set(key, val);
-  }
-  next.set('tab', 'sim');
-  return `${unitPath(unitId, row.civ, age, row.simTechIds, [])}?${next.toString()}`;
+/** 构造单文明模拟器链接：省略冗余 ?civ= 与旧 relics，输出纯净 ?tab=sim。 */
+export function buildCivRankSimHref(unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'simTechIds'>, age: number): string {
+  return `${unitPath(unitId, row.civ, age, row.simTechIds, [])}?tab=sim`;
 }
 
 function buildDuelSideSpec(unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'selTechIds' | 'activeUnmodeledTechIds'>, age: number): SideSpec {

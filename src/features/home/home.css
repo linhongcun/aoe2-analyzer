@@ -264,7 +264,7 @@
 
 .home-quick-list {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   list-style: none;
   margin: 0;
@@ -684,19 +684,11 @@
 @media (max-width: 640px) {
   .home-quick-list {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .home-quick-list > li {
     min-width: 0;
-  }
-
-  .home-quick-list > li:nth-child(-n + 3) {
-    grid-column: span 2;
-  }
-
-  .home-quick-list > li:nth-child(n + 4) {
-    grid-column: span 3;
   }
 
   .home-group ul {

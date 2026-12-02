@@ -1,25 +1,17 @@
 /** Imported by the continuously registered simulator.test.ts entry. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees } from '../../src/data';
-import { analyzeChampi, champiPresets, isChampiUnit, type ChampiCandidate, type ChampiContext } from '../../src/domain/champiCounters';
+import { champiPresets, isChampiUnit, type ChampiCandidate, type ChampiContext } from '../../src/domain/champiCounters';
 import { duel, fighterFrom } from '../../src/domain/duel';
 import { parseSide, type SideSpec } from '../../src/domain/duelState';
-import { duelCivs } from '../../src/domain/matchupRoute';
 import { makeSimContext, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import { unitAvailable, techAvailable } from '../../src/domain/unitAvailability';
-import { unitAvailable as oldUnitAvailable, techAvailable as oldTechAvailable } from '../../src/features/matchup/availability';
 
 let data: ChampiContext;
 beforeAll(async () => {
   data = { core: await loadCore(), trees: await loadTrees() };
 });
 const copy = () => structuredClone(data);
-const ready = (source = data, me = 'Franks', opp = 'Muisca') => {
-  const value = analyzeChampi(source, me, opp, 188329);
-  expect(value.state).toBe('ready');
-  if (value.state !== 'ready') throw new Error('Expected current-data comparison: ' + JSON.stringify(value));
-  return value;
-};
 const ok = (row: ChampiCandidate): Extract<ChampiCandidate, { state: 'ok' }> => {
   expect(row.state).toBe('ok');
   if (row.state !== 'ok') throw new Error(row.reason);
@@ -36,78 +28,6 @@ function engine(source: ChampiContext, civ: string, id: number, age: number) {
 const NO_SIDE: SideSpec = { uid: 0, civ: '', age: 4, techs: [], team: [] };
 
 describe('#657 蔷琵有限同代接触对照', () => {
-  it('真实三时代与有限候选固定，全部结果由原引擎独立重算', () => {
-    const analysis = ready();
-    expect(analysis.cards.map((card) => [card.age, card.champiUnitId, card.candidates.map((row) => row.unitId)])).toEqual([
-      [2, 2588, [75, 448, 4]],
-      [3, 2552, [38, 77, 24]],
-      [4, 2554, [567, 5, 546]],
-    ]);
-    for (const card of analysis.cards) {
-      for (const raw of card.candidates) {
-        const row = ok(raw);
-        const a = engine(data, 'Franks', row.unitId, card.age);
-        const b = engine(data, 'Muisca', card.champiUnitId, card.age);
-        expect(row.a.stats).toEqual(a.stats);
-        expect(row.b.stats).toEqual(b.stats);
-        expect(row.a.techIds).toEqual(a.selected);
-        expect(row.b.techIds).toEqual(b.selected);
-        expect(row.result).toEqual(duel(a.fighter, b.fighter));
-        expect(row.a.spec).toMatchObject({ uid: row.unitId, civ: 'Franks', age: card.age, techs: 'c', team: [] });
-        expect(row.b.spec).toMatchObject({ uid: card.champiUnitId, civ: 'Muisca', age: card.age, techs: 'c', team: [] });
-        expect(unitAvailable(data, row.a.civ, row.a.unit.id, card.age)).toBe(true);
-        expect(unitAvailable(data, row.b.civ, row.b.unit.id, card.age)).toBe(true);
-        for (const side of [row.a, row.b]) {
-          expect(side.techIds.every((id) => data.core.techById[id]!.age <= card.age)).toBe(true);
-          expect(side.techIds.every((id) => techAvailable(data, side.civ, id, card.age))).toBe(true);
-        }
-      }
-    }
-  });
-  it('主项取固定顺序首个真win，保留长剑draw与远程/轻骑loss', () => {
-    const cards = ready().cards;
-    expect(cards.map((card) => card.main?.unitId)).toEqual([75, 38, 567]);
-    expect(ok(cards[1]!.candidates[1]!).candidateOutcome).toBe('draw');
-    for (const row of [cards[0]!.candidates[2]!, cards[2]!.candidates[1]!, cards[2]!.candidates[2]!]) expect(ok(row).candidateOutcome).toBe('loss');
-    for (const card of cards) expect(card.main).toBe(card.candidates.find((row) => row.state === 'ok' && row.candidateOutcome === 'win'));
-  });
-  it('移除获胜候选后，使用首个可算项但不制造优势', () => {
-    const c = copy();
-    for (const id of [75, 448]) c.trees.t.Franks!.flatMap((block) => block[3]).find((cell) => cell[2] === 'u' && cell[3] === id)![4] = 0;
-    const feudal = ready(c).cards[0]!;
-    expect(feudal.candidates[0]).toMatchObject({ state: 'unavailable', unitId: 75, civ: 'Franks' });
-    expect(feudal.candidates[0]).not.toHaveProperty('pkPath');
-    expect(feudal.candidates[1]).toMatchObject({ state: 'unavailable', unitId: 448, civ: 'Franks' });
-    expect(feudal.main?.unitId).toBe(4);
-    expect(feudal.main?.candidateOutcome).toBe('loss');
-  });
-  it('实际文明没有帝王候选时保留卡与三个具体不可用项', () => {
-    const imperial = ready(data, 'Muisca', 'Muisca').cards[2]!;
-    expect(imperial.main).toBeNull();
-    expect(imperial.reason).toContain('不代表没有其他应对');
-    expect(imperial.candidates.map((row) => row.state)).toEqual(['unavailable', 'unavailable', 'unavailable']);
-    for (const row of imperial.candidates) expect(row).not.toHaveProperty('pkPath');
-  });
-  it.each([
-    ['Franks', 'Muisca', 'b', 'a'],
-    ['Muisca', 'Franks', 'a', 'b'],
-    ['Muisca', 'Incas', 'b', 'a'],
-  ] as const)('双方%s/%s动态链接永远A=me/B=opp，敌方含线优先', (me, opp, champiSide, candidateSide) => {
-    const analysis = ready(data, me, opp);
-    expect(analysis).toMatchObject({ me, opp, champiSide, candidateSide });
-    for (const card of analysis.cards) {
-      expect(card.champiCiv).toBe(champiSide === 'a' ? me : opp);
-      for (const raw of card.candidates) {
-        if (raw.state !== 'ok') continue;
-        const params = new URLSearchParams(raw.pkPath.split('?')[1]);
-        expect(duelCivs(params)).toEqual({ me, opp });
-        expect(parseSide(params.get('a'), NO_SIDE)).toMatchObject({ civ: me, age: card.age, techs: 'c', team: [] });
-        expect(parseSide(params.get('b'), NO_SIDE)).toMatchObject({ civ: opp, age: card.age, techs: 'c', team: [] });
-        expect(params.get('m')).toBe('1');
-        expect(raw.candidateOutcome).toBe(raw.result.winner === 'draw' ? 'draw' : raw.result.winner === candidateSide ? 'win' : 'loss');
-      }
-    }
-  });
   it('两条native参考保持Muisca/Franks身份、封建真实弓手和城堡同时击杀', () => {
     const presets = champiPresets(data, 188329);
     expect(presets.map(({ key, age }) => [key, age])).toEqual([
@@ -117,35 +37,37 @@ describe('#657 蔷琵有限同代接触对照', () => {
     for (const preset of presets) {
       const row = ok(preset.result);
       const params = new URLSearchParams(row.pkPath.split('?')[1]);
-      expect(duelCivs(params)).toEqual({ me: 'Muisca', opp: 'Franks' });
+      expect(parseSide(params.get('a'), NO_SIDE)).toMatchObject({ civ: 'Muisca', age: preset.age, techs: 'c', team: [] });
+      expect(parseSide(params.get('b'), NO_SIDE)).toMatchObject({ civ: 'Franks', age: preset.age, techs: 'c', team: [] });
+      expect(params.get('m')).toBe('1');
       const a = engine(data, row.a.civ, row.a.unit.id, preset.age);
       const b = engine(data, row.b.civ, row.b.unit.id, preset.age);
+      expect(row.a.stats).toEqual(a.stats);
+      expect(row.b.stats).toEqual(b.stats);
+      expect(row.a.techIds).toEqual(a.selected);
+      expect(row.b.techIds).toEqual(b.selected);
       expect(row.result).toEqual(duel(a.fighter, b.fighter));
       expect(row.a.spec.techs).toBe('c');
       expect(row.b.spec.team).toEqual([]);
+      expect(unitAvailable(data, row.a.civ, row.a.unit.id, preset.age)).toBe(true);
+      expect(unitAvailable(data, row.b.civ, row.b.unit.id, preset.age)).toBe(true);
+      for (const side of [row.a, row.b]) {
+        expect(side.techIds.every((id) => data.core.techById[id]!.age <= preset.age)).toBe(true);
+        expect(side.techIds.every((id) => techAvailable(data, side.civ, id, preset.age))).toBe(true);
+      }
     }
     expect(ok(presets[0]!.result).pkPath).toBe('/duel?a=2588.Muisca.2.c.&b=4.Franks.2.c.&m=1');
     expect(ok(presets[1]!.result).pkPath).toBe('/duel?a=2552.Muisca.3.c.&b=77.Franks.3.c.&m=1');
     expect(ok(presets[1]!.result).candidateOutcome).toBe('draw');
     expect(ok(presets[1]!.result).result.winner).toBe('draw');
   });
-  it('双方无蔷琵线隐藏；非法/未知双方不补默认文明', () => {
-    expect(analyzeChampi(data, 'Franks', 'Britons', 188329)).toEqual({ state: 'hidden' });
-    for (const [me, opp] of [
-      ['', 'Muisca'],
-      ['Franks', 'unknown'],
-      ['unknown', 'Muisca'],
-    ]) {
-      const result = analyzeChampi(data, me!, opp!, 188329);
-      expect(result.state).toBe('unverified');
-      expect(JSON.stringify(result)).not.toContain('/duel?');
-    }
+
+  it('蔷琵四形态识别准确', () => {
     expect([2550, 2588, 2552, 2554].every(isChampiUnit)).toBe(true);
     expect(isChampiUnit(492)).toBe(false);
   });
 
-  it.each([undefined, null, {}, 185872, 188330, '188329', NaN])('build=%s安全停止新结果与两个参考链接', (build) => {
-    expect(analyzeChampi(data, 'Franks', 'Muisca', build).state).toBe('unverified');
+  it.each([undefined, null, {}, 185872, 188330, '188329', NaN])('build=%s安全停止两个参考链接', (build) => {
     for (const preset of champiPresets(data, build)) {
       expect(preset.result.state).toBe('unverified');
       expect(preset.result).not.toHaveProperty('pkPath');
@@ -160,9 +82,9 @@ describe('#657 蔷琵有限同代接触对照', () => {
   ] as const)('四形态%s变形须整体unverified，不经旧PK自动升时代/fallback', (_name, change) => {
     const c = copy();
     change(c);
-    const result = analyzeChampi(c, 'Franks', 'Muisca', 188329);
-    expect(result.state).toBe('unverified');
-    expect(JSON.stringify(result)).not.toContain('/duel?');
+    const presets = champiPresets(c, 188329);
+    for (const preset of presets) expect(preset.result.state).toBe('unverified');
+    expect(JSON.stringify(presets)).not.toContain('/duel?');
   });
   it.each([
     ['atks缺失', (u: Record<string, unknown>): unknown => delete u.atks],
@@ -182,33 +104,29 @@ describe('#657 蔷琵有限同代接触对照', () => {
     ['id错误', (u: Record<string, unknown>): unknown => (u.id = 492)],
   ] as const)('候选%s只阻断该项，无假0/URL，其余项仍可计算', (_name, change) => {
     const c = copy();
-    change(c.core.unitById[75] as unknown as Record<string, unknown>);
-    const card = ready(c).cards[0]!;
-    expect(card.candidates[0]!.state).toBe('unverified');
-    expect(card.candidates[0]).not.toHaveProperty('pkPath');
-    expect(card.candidates[0]).not.toHaveProperty('result');
-    expect(card.candidates.slice(1).every((row) => row.state === 'ok')).toBe(true);
-    expect(card.main).not.toBeNull();
+    change(c.core.unitById[4] as unknown as Record<string, unknown>);
+    const presets = champiPresets(c, 188329);
+    expect(presets[0]!.result.state).toBe('unverified');
+    expect(presets[0]!.result).not.toHaveProperty('pkPath');
+    expect(presets[0]!.result).not.toHaveProperty('result');
+    expect(presets[1]!.result.state).toBe('ok');
   });
-  it('无普通攻击或无攻击间隔造成不可算时阻断，目录零准确度走按每击命中估算，合法负附加伤害仍能计算', () => {
+  it('无普通攻击或无攻击间隔造成不可算时阻断，目录零准确度走按每击命中估算', () => {
     const noAtk = copy();
     noAtk.core.unitById[4]!.atks = [];
-    const noAtkRow = ready(noAtk).cards[0]!.candidates[2]!;
+    const noAtkRow = champiPresets(noAtk, 188329)[0]!.result;
     expect(noAtkRow.state).toBe('unverified');
     expect(noAtkRow).not.toHaveProperty('pkPath');
 
     const zeroRof = copy();
     zeroRof.core.unitById[4]!.rof = 0;
-    const zeroRofRow = ready(zeroRof).cards[0]!.candidates[2]!;
+    const zeroRofRow = champiPresets(zeroRof, 188329)[0]!.result;
     expect(zeroRofRow.state).toBe('unverified');
     expect(zeroRofRow).not.toHaveProperty('pkPath');
 
     const zeroAcc = copy();
     zeroAcc.core.unitById[4]!.acc = 0;
-    expect(ready(zeroAcc).cards[0]!.candidates[2]!.state).toBe('ok');
-
-    expect(data.core.unitById[448]!.atks).toContainEqual(['骑乘减伤', -3]);
-    expect(ready().cards[0]!.candidates[1]!.state).toBe('ok');
+    expect(champiPresets(zeroAcc, 188329)[0]!.result.state).toBe('ok');
   });
   it.each([
     ['blocks', (c: ChampiContext): unknown => ((c.trees.t as unknown as Record<string, unknown>).Franks = null)],
@@ -220,45 +138,41 @@ describe('#657 蔷琵有限同代接触对照', () => {
   ] as const)('坏%s来源在读取数组和模拟前安全停止', (_name, change) => {
     const c = copy();
     change(c);
-    expect(analyzeChampi(c, 'Franks', 'Muisca', 188329).state).toBe('unverified');
+    for (const preset of champiPresets(c, 188329)) expect(preset.result.state).toBe('unverified');
   });
   it('有效同源生命/护甲/攻击周期变化真实重算，不固定观察数值或胜者', () => {
     const c = copy();
-    c.core.unitById[75]!.hp *= 2;
-    c.core.unitById[75]!.ma += 2;
-    c.core.unitById[75]!.rof *= 0.8;
-    const row = ok(ready(c).cards[0]!.candidates[0]!);
-    const a = engine(c, 'Franks', 75, 2);
-    const b = engine(c, 'Muisca', 2588, 2);
+    c.core.unitById[77]!.hp *= 2;
+    c.core.unitById[77]!.ma += 2;
+    c.core.unitById[77]!.rof *= 0.8;
+    const row = ok(champiPresets(c, 188329)[1]!.result);
+    const a = engine(c, 'Muisca', 2552, 3);
+    const b = engine(c, 'Franks', 77, 3);
     expect(row.result).toEqual(duel(a.fighter, b.fighter));
-    expect(row.result).not.toEqual(ok(ready().cards[0]!.candidates[0]!).result);
+    expect(row.result).not.toEqual(ok(champiPresets(data, 188329)[1]!.result).result);
   });
   it('移动速度传播到真实属性，但不宣称接触模型会因此追上', () => {
     const c = copy();
     c.core.unitById[2552]!.spd *= 2;
-    const changed = ok(ready(c).cards[1]!.candidates[0]!);
-    const base = ok(ready().cards[1]!.candidates[0]!);
-    expect(changed.b.stats.spd).toBeCloseTo(base.b.stats.spd * 2);
+    const changed = ok(champiPresets(c, 188329)[1]!.result);
+    const base = ok(champiPresets(data, 188329)[1]!.result);
+    expect(changed.a.stats.spd).toBeCloseTo(base.a.stats.spd * 2);
     expect(changed.result).toEqual(base.result);
   });
   it('调用纯净、重复输入确定；无关说明文字不改变计算', () => {
     const c = copy();
     const before = JSON.stringify(c);
-    const first = ready(c);
-    expect(ready(c)).toEqual(first);
+    const first = champiPresets(c, 188329);
+    expect(champiPresets(c, 188329)).toEqual(first);
     expect(JSON.stringify(c)).toBe(before);
     c.core.unitById[2552]!.desc = '无关说明变更';
-    const changed = ok(ready(c).cards[1]!.candidates[0]!);
-    expect(changed.result).toEqual(ok(first.cards[1]!.candidates[0]!).result);
-    expect(changed.b.stats).toEqual(ok(first.cards[1]!.candidates[0]!).b.stats);
+    const changed = ok(champiPresets(c, 188329)[1]!.result);
+    expect(changed.result).toEqual(ok(first[1]!.result).result);
+    expect(changed.a.stats).toEqual(ok(first[1]!.result).a.stats);
   });
 });
 
-describe('#657 中立可用性提取保持旧入口和EARLY规则', () => {
-  it('feature重导出同一函数，不改变原消费者调用位置', () => {
-    expect(oldUnitAvailable).toBe(unitAvailable);
-    expect(oldTechAvailable).toBe(techAvailable);
-  });
+describe('#657 中立可用性提取保持EARLY规则', () => {
   it.each([
     ['Armenians', 75, 1, false],
     ['Armenians', 75, 2, true],

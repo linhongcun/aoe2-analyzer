@@ -130,9 +130,7 @@ for (const [i, group] of batch(units, 7).entries()) {
           bump(counts, 'rows');
           const oldRow = old.rows[j]!;
           expect(stableUnitRow(row)).toEqual({ ...stableUnitRow(oldRow), hasQuote: !!row.rankQuote });
-          expect(buildCivRankSimHref(unit.id, row, age, '?me=Saxons&opp=Franks&rankTech=219')).toBe(
-            buildCivRankSimHref(unit.id, oldRow, age, '?me=Saxons&opp=Franks&rankTech=219'),
-          );
+          expect(buildCivRankSimHref(unit.id, row, age)).toBe(buildCivRankSimHref(unit.id, oldRow, age));
           if (j)
             expect(buildCivRankDuelHref(unit.id, row, full.rows[0]!, age, full.combatKind)).toBe(
               buildCivRankDuelHref(unit.id, oldRow, old.rows[0]!, age, old.combatKind),

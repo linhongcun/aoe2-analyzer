@@ -39,7 +39,7 @@ async function openDuel(page: Page, query = '') {
 }
 
 test('issue 1279 顶层 4 模式含混编、不可用单位禁用提示与跨模式键盘焦点接续', async ({ page }) => {
-  await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1&me=Mongols&opp=Chinese');
+  await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1');
   const mode = page.getByRole('radiogroup', { name: '模式', exact: true });
   await expect(mode.getByRole('radio')).toHaveCount(4);
   await expect(page.locator('.mix-mode')).toHaveCount(0);
@@ -93,9 +93,9 @@ test('issue 1279 顶层 4 模式含混编、不可用单位禁用提示与跨模
   await expect(unavailMode.getByRole('radio', { name: '等资源', exact: true })).toBeFocused();
 });
 
-test('issue 1279 A/B 互换覆盖四模式、保留 BreakEven stale 契约与不反转来源上下文', async ({ page }) => {
-  // 1v1 + me/opp 来源不反转 + 二次还原
-  await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.c.&m=1&me=Mongols&opp=Chinese');
+test('issue 1279 A/B 互换覆盖四模式、保留 BreakEven stale 契约', async ({ page }) => {
+  // 1v1 互换与二次还原
+  await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.c.&m=1');
   await expect(page.locator('#duel-res')).toBeVisible();
   const beforeUrl = page.url();
   const swap = page.getByRole('button', { name: '互换 A、B 双方', exact: true });
@@ -103,9 +103,7 @@ test('issue 1279 A/B 互换覆盖四模式、保留 BreakEven stale 契约与不
   const swappedParams = hashParams(page.url());
   expect(swappedParams.get('a')).toBe('359.Japanese.4.c.');
   expect(swappedParams.get('b')).toBe('569.Franks.4.f.');
-  expect(swappedParams.get('me')).toBe('Mongols');
-  expect(swappedParams.get('opp')).toBe('Chinese');
-  await expect(page.getByRole('link', { name: '回对局助手', exact: true })).toHaveAttribute('href', '#/matchup?me=Mongols&opp=Chinese');
+  await expect(page.getByRole('link', { name: '回对局助手', exact: true })).toHaveCount(0);
   await swap.click();
   expect(page.url()).toBe(beforeUrl);
 
@@ -338,10 +336,14 @@ test('issue 1279 火焰骆驼与黑暗时代长矛兵切入混编后可无锁死
   expect(hashParams(page.url()).get('m')).toBe('mix');
 });
 
-test('issue 1279 对局来源经混编编辑后切回单兵保留返回栏，外部直开混编不注入来源', async ({ page }) => {
-  // 1. 带 me/opp 进入单兵 → 切混编（URL 干净无 me/opp）→ 在混编内编辑数量 → 切回 1v1 保留 .ctx-bar
+test('issue 1279 旧对局来源参数自动清洗且不显示对阵入口，单兵与混编往返干净', async ({ page }) => {
+  // 1. 旧带 me/opp 进入单兵：不显示对阵相关入口、canon 清洗地址栏，单兵↔混编编辑往返均保持干净
   await openDuel(page, 'a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1&me=Mongols&opp=Chinese');
-  await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
+  await expect.poll(() => {
+    const q = hashParams(page.url());
+    return !q.has('me') && !q.has('opp');
+  }).toBe(true);
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   const mixedQuery = hashParams(page.url());
@@ -349,29 +351,28 @@ test('issue 1279 对局来源经混编编辑后切回单兵保留返回栏，外
   expect(mixedQuery.has('opp')).toBe(false);
   const externalMixedUrl = page.url();
 
-  // 混编内编辑（触发 replace update）仍透传 state
+  // 混编内编辑并切回 1v1 仍不注入退役来源参数
   await page.locator('#mix-a-qty-0').fill('12');
   await page.getByRole('radio', { name: '1v1', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toHaveCount(0);
   const restored = hashParams(page.url());
-  expect(restored.get('me')).toBe('Mongols');
-  expect(restored.get('opp')).toBe('Chinese');
-  await expect(page.getByRole('navigation', { name: '对阵相关入口' }).getByRole('link', { name: '回对局助手', exact: true })).toHaveAttribute(
-    'href',
-    '#/matchup?me=Mongols&opp=Chinese',
-  );
+  expect(restored.has('me')).toBe(false);
+  expect(restored.has('opp')).toBe(false);
+  await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
 
-  // 2. 带 practice 来源往返同样保留原对阵与打法返回条
+  // 2. 旧带 practice 来源同样清洗且不显示回对局助手
   await openDuel(page, 'a=93.Teutons.2..&b=448.Japanese.2..&m=n&na=2&nb=3&practice=Teutons.Japanese.scouts');
+  await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
+  await expect.poll(() => hashParams(page.url()).has('practice')).toBe(false);
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   expect(hashParams(page.url()).has('practice')).toBe(false);
   await page.getByRole('radio', { name: 'N vs M', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toHaveCount(0);
-  expect(hashParams(page.url()).get('practice')).toBe('Teutons.Japanese.scouts');
-  await expect(page.getByRole('navigation', { name: '对阵相关入口' }).getByRole('link', { name: /回对局助手/ })).toContainText('条顿 对 日本 · 肉马');
+  expect(hashParams(page.url()).has('practice')).toBe(false);
+  await expect(page.getByRole('navigation', { name: '对阵相关入口' })).toHaveCount(0);
 
-  // 3. 外部直接打开混编链接（无 history state）切回 1v1 不注入来源上下文
+  // 3. 外部直接打开混编链接切回 1v1 同样不注入来源上下文
   await page.goto(externalMixedUrl);
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   await page.getByRole('radio', { name: '1v1', exact: true }).click();

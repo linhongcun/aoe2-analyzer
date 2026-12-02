@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-const pages = ['/mixed-army', '/match-review', '/content-guide'] as const;
+const pages = ['/match-review', '/content-guide'] as const;
 
-test.describe('#270 三页只保留一处适用范围与来源', () => {
+test.describe('#270 两页只保留一处适用范围与来源', () => {
   for (const route of pages)
     test(`${route} 只有一个「适用范围与来源」，默认收起`, async ({ page }) => {
       await page.goto(`./#${route}`);
@@ -10,14 +10,6 @@ test.describe('#270 三页只保留一处适用范围与来源', () => {
       await expect(summary).toHaveCount(1);
       expect(await summary.evaluate((node) => (node.parentElement as HTMLDetailsElement).open)).toBe(false);
     });
-
-  test('混兵默认给出示例结论，尚未确认清单收起', async ({ page }) => {
-    await page.goto('./#/mixed-army');
-    await expect(page.getByTestId('mixed-example')).toContainText('不能解决后方掷矛手');
-    await expect(page.getByTestId('mixed-example')).not.toContainText('目前没有可按所填条件采用的路线');
-    expect(await page.getByTestId('mixed-pending').evaluate((node) => (node as HTMLDetailsElement).open)).toBe(false);
-    await expect(page.locator('[data-card]')).toHaveCount(0);
-  });
 
   test('手填复盘来源写成 Reddit 帖子发布日期', async ({ page }) => {
     await page.goto('./#/match-review');

@@ -70,24 +70,14 @@ test('#937 时间线返回保留 civ，清掉 bo/view，并把刚看的条目带
 });
 
 test('#937 非法 bo 只清自身；未知 view 留在时间线', async ({ page }) => {
-  await page.goto('./#/builds?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&from=matchup&me=Mongols&opp=Chinese');
+  await page.goto('./#/builds?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&ref=catalog');
   await expect(page.getByText('链接中的开局无效，已显示全部开局。', { exact: true })).toBeVisible();
   await expect
     .poll(() => {
       const query = hashQuery(page);
-      return [
-        query.get('bo'),
-        query.get('civ'),
-        query.get('dist'),
-        query.get('house'),
-        query.get('step'),
-        query.get('var'),
-        query.get('from'),
-        query.get('me'),
-        query.get('opp'),
-      ];
+      return [query.get('bo'), query.get('civ'), query.get('dist'), query.get('house'), query.get('step'), query.get('var'), query.get('ref')];
     })
-    .toEqual([null, 'Franks', '7', '0', '3', 'aggr', 'matchup', 'Mongols', 'Chinese']);
+    .toEqual([null, 'Franks', '7', '0', '3', 'aggr', 'catalog']);
   await page.goto('./#/builds?civ=Franks');
   await expect(page.getByText('链接中的开局无效，已显示全部开局。', { exact: true })).toHaveCount(0);
 
@@ -108,14 +98,6 @@ test('#937 跟练进度刷新不保存，未计入也不关掉跟练', async ({ 
   const practice = page.locator('.bo-catalog-practice');
   await expect(practice).toHaveCount(orders.length);
   for (const link of await practice.all()) await expect(link).not.toHaveAttribute('aria-disabled', 'true');
-});
-
-test('#937 回对局助手保留 from/me/opp', async ({ page }) => {
-  await page.goto('./#/builds?bo=scouts-18&civ=Mongols&from=matchup&opp=Chinese');
-  const back = page.getByRole('link', { name: '回对局助手', exact: true });
-  await expect(back).toHaveAttribute('href', '#/matchup?me=Mongols&opp=Chinese');
-  await back.click();
-  await expect.poll(() => [hashQuery(page).get('me'), hashQuery(page).get('opp')]).toEqual(['Mongols', 'Chinese']);
 });
 
 test('#937 390 深色下目录可点并可返回', async ({ page }) => {

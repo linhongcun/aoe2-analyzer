@@ -90,14 +90,12 @@ export const PAGES: PageCase[] = [
   { id: 'page:tools-menu', url: './#/', sel: '#tools-menu', prep: 'tools-menu' },
 ];
 
-// ---------- #281 要动到的其他页面（越层引用所在的页面：加成、科技、对局助手、圣物收益、单位、文明、开局列表） ----------
+// ---------- #281 要动到的其他页面（越层引用所在的页面：加成、科技、圣物收益、单位、文明、开局列表） ----------
 export const LAYER_PAGES: PageCase[] = [
   { id: 'layer:civ-franks', url: './#/civ/Franks', sel: 'main' },
   { id: 'layer:civ-bonus-franks-0', url: './#/civ/Franks/bonus/0', sel: 'main' },
   { id: 'layer:tech-forging', url: './#/tech/67', sel: 'main' },
   { id: 'layer:unit-knight', url: './#/unit/38', sel: 'main' },
-  { id: 'layer:matchup', url: './#/matchup', sel: 'main' },
-  { id: 'layer:matchup-rush-scouts', url: './#/matchup?rush=scouts', sel: 'main' },
   { id: 'layer:relic-income', url: './#/relic-income', sel: 'main' },
   { id: 'layer:builds-list', url: './#/builds', sel: 'main' },
 ];

@@ -146,7 +146,7 @@ test('#1120 无 hash 的实体返回、跨文明和现有工具入口', async ({
   await expect(section.getByRole('heading', { name: '暂无已整理阵容' })).toBeVisible();
   await expect(section.getByRole('link', { name: '查看科技树' })).toHaveAttribute('href', '#/civ/Vikings#techtree');
   await expect(page.getByTestId('civ-tool-train-total')).toHaveAttribute('href', '#/production?mode=train-total&civ=Vikings');
-  await expect(page.getByTestId('civ-tool-matchup')).toHaveAttribute('href', '#/matchup?me=Vikings');
+  await expect(page.getByTestId('civ-tool-matchup')).toHaveCount(0);
 });
 
 test('#1120 刷新实体详情后返回只按锚点定位', async ({ page }) => {

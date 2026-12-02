@@ -449,11 +449,7 @@ test('#672 @1280 对手可手选且完成前不自动推进', async ({ page }) =
     row = summary.locator('.start-sumrow').filter({ has: page.locator('.start-sumkey', { hasText: /^对手$/ }) });
   await expect(row).toContainText('日本');
   await expect(summary.getByTestId('start-own-civ')).toContainText('蒙古');
-  await summary.getByRole('link', { name: '对局助手', exact: true }).click();
-  await expect(page.locator('#ma')).toHaveAttribute('data-value', 'Mongols');
-  await expect(page.locator('#me')).toHaveAttribute('data-value', 'Japanese');
-  await expect(page.locator('#mres')).toBeVisible();
-  await page.goBack();
+  await expect(summary.getByRole('link', { name: '对局助手', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '修改对手', exact: true }).click();
   await player672(page, 'start-opponent', '');
   await page.getByRole('button', { name: '完成本局', exact: true }).click();

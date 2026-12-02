@@ -34,10 +34,7 @@ describe('团队单一入口（#890）', () => {
       expect(groupPaths).not.toContain('/team-bonuses');
       expect(groupPaths).not.toContain('/team-plan');
     }
-    expect(PAGES.find((page) => page.key === 'matchup')).toMatchObject({
-      label: '对局助手',
-      desc: '快攻指南、类型反制，以及侦察、混兵和城堡前置',
-    });
+    expect(PAGES.find((page) => page.key === 'matchup')).toMatchObject({ kind: 'redirect', redirectTo: '/' });
     expect(PAGES.find((page) => page.key === 'events')).toMatchObject({ kind: 'redirect', redirectTo: '/' });
     const compare = readFileSync('src/features/compare/components/Compare.tsx', 'utf8');
     expect(compare).toContain('查看这两个文明的团队加成来源');

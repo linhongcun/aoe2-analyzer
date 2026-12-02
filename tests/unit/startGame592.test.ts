@@ -499,13 +499,12 @@ describe('本局实际恢复hook #674', () => {
 describe('首页工具上下文与对手状态 #671', () => {
   const render = (state: ReturnType<typeof resetStart>, summary = false) =>
     renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(summary ? Summary : OpponentStep, { state, onChange: () => {} })));
-  it('带真实己方且缺方保持空白，开局仅带文明上下文', () => {
+  it('带真实己方，开局仅带文明上下文且不含对局助手死链', () => {
     const state = pickCiv(chooseMap(choose1v1(resetStart()), 'arabia'), 'Mongols');
     for (const summary of [false, true]) {
       const html = render(state, summary);
-      expect(html).toContain('href="/matchup?pair=explicit&amp;me=Mongols"');
-      expect(html).toContain('未选一方保持空白');
-      expect(html).not.toContain('opp=');
+      expect(html).not.toContain('/matchup');
+      expect(html).not.toContain('未选一方保持空白');
     }
     const html = render(finishFlow(state), true);
     expect(html).toContain('href="/builds?civ=Mongols"');
@@ -516,7 +515,7 @@ describe('首页工具上下文与对手状态 #671', () => {
   it('空局不伪造文明；只有真实跳过显示已跳过且历史标记保留', () => {
     const state = skipStep(skipStep(chooseMap(choose1v1(resetStart()), 'arena')));
     const html = render(state, true);
-    expect(html).toContain('href="/matchup?pair=explicit"');
+    expect(html).not.toContain('/matchup');
     expect(html).toContain('href="/builds"');
     expect(html).toContain('未带入本局文明');
     expect(html).toContain('已跳过');

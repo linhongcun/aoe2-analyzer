@@ -15,10 +15,7 @@ async function mainText(page: Page, route: string): Promise<string> {
 }
 
 // [路由, 该来源所在行能定位的文字, 旧日期（不应再出现）, 北京时间日期]
-const PAGES: [string, string, string, string][] = [
-  ['/team-plan', '官方赛事说明', '2021-03-30', '2021-03-31'],
-  ['/mixed-army', '官方补丁', '发布 2026-09-22', '发布 2026-09-23'],
-];
+const PAGES: [string, string, string, string][] = [['/team-plan', '官方赛事说明', '2021-03-30', '2021-03-31']];
 test.describe('#335 页面上的来源日期按北京时间', () => {
   for (const [route, anchor, oldDate, newDate] of PAGES)
     test(`#${route}：「${anchor}」那一行显示 ${newDate}，不再显示 ${oldDate}`, async ({ page }) => {
@@ -51,10 +48,6 @@ test.describe('#335 页面上的来源日期按北京时间', () => {
   });
   test('对照 #/team-plan：官方论坛讨论 2021-01-03 不变', async ({ page }) => {
     expect(await mainText(page, '/team-plan')).toContain('2021-01-03 · 官方论坛社区讨论');
-  });
-  test('对照 #/mixed-army：其他来源发布日期不变（2022-04-18、2023-02-22、2024-07-06、2024-09-30、2023-01-20）', async ({ page }) => {
-    const text = await mainText(page, '/mixed-army');
-    for (const d of ['2022-04-18', '2023-02-22', '2024-07-06', '2024-09-30', '2023-01-20']) expect(text).toContain(`发布 ${d}`);
   });
   test('对照 #/dlc：维京传奇发行日 2026-09-22 是产品发行日，不在 #335 范围，不变', async ({ page }) => {
     expect(await mainText(page, '/dlc')).toContain('维京传奇 2026-09-22');

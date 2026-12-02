@@ -25,7 +25,7 @@ export const TECH_AVAILABILITY: Record<TechAvailabilityId, TechAvailabilityQuest
     asks: '目录里有这个文明，且所选时代不低于科技最早可用时代（含已登记的军事科技提前，否则取目录时代与科技树行时代的较大值）。不看经济语义，也不使用勃艮第采集科技的生产口径提前。',
     definedIn: 'src/domain/unitAvailability.ts',
     exportName: 'techAvailable',
-    consumer: 'src/features/matchup/availability.ts',
+    consumer: 'src/domain/civFormations.ts',
   },
   productionTechs: {
     asks: '科技树格子点亮，时代走 productionTechAge，并且这条科技有经济或生产语义。勃艮第采集科技提前一级，军事科技提前（含波希米亚化学）共享 EARLY_MILITARY_TECH_AGES。',

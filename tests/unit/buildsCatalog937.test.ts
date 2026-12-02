@@ -76,7 +76,7 @@ describe('#937 开局目录', () => {
   });
 
   it('非法 bo 只清掉自身并保留其它参数', async () => {
-    const renderer = await renderAt('/builds?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&view=practice&from=matchup&me=Mongols&opp=Chinese');
+    const renderer = await renderAt('/builds?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&view=practice&ref=catalog');
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -90,9 +90,7 @@ describe('#937 开局目录', () => {
     expect(params.get('step')).toBe('3');
     expect(params.get('var')).toBe('aggr');
     expect(params.get('view')).toBe('practice');
-    expect(params.get('from')).toBe('matchup');
-    expect(params.get('me')).toBe('Mongols');
-    expect(params.get('opp')).toBe('Chinese');
+    expect(params.get('ref')).toBe('catalog');
     expect(state).toContain('buildsInvalidBo');
     expect(textOf(renderer.root)).toContain('链接中的开局无效，已显示全部开局。');
   });

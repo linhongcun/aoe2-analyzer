@@ -304,11 +304,11 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
     const shipSpd = shipDark.champions.find((c) => c.col === 'spd')!;
     expect(shipSpd.formattedValue).toBe(formatRankMetric('spd', shipDark.rows.find((r) => r.civ === 'Berbers')!.spd));
 
-    // 模拟器跳转保留对局助手 me/opp，不带入旧 civ 或 relics
-    const simKeep = buildCivRankSimHref(2701, buildUnitCivRank(ctx, uById(2701), 4).rows[0]!, 4, '?civ=Franks&relics=3&me=Saxons&opp=Poles');
+    // 模拟器跳转输出纯净 ?tab=sim，不带入旧 civ、relics 或退役 me/opp
+    const simKeep = buildCivRankSimHref(2701, buildUnitCivRank(ctx, uById(2701), 4).rows[0]!, 4);
     const simParams = new URLSearchParams(simKeep.split('?')[1]);
-    expect(simParams.get('me')).toBe('Saxons');
-    expect(simParams.get('opp')).toBe('Poles');
+    expect(simParams.get('me')).toBeNull();
+    expect(simParams.get('opp')).toBeNull();
     expect(simParams.get('tab')).toBe('sim');
     expect(simParams.get('civ')).toBeNull();
     expect(simParams.get('relics')).toBeNull();

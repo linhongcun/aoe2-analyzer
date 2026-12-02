@@ -229,7 +229,6 @@ describe('#281 分层边界检查脚本', () => {
       'src/domain/realCost.ts',
       'src/app/CivDetailPage.tsx',
       'src/features/civs/components/CivList.tsx',
-      'src/features/matchup/components/Matchup.tsx',
       'src/features/siege/Siege.tsx',
       'src/features/tree/components/CivTechTree.tsx',
       'src/domain/duelUnmodeledEco.ts',
@@ -310,7 +309,6 @@ describe('#281 分层边界检查脚本', () => {
     for (const affected of [
       'src/app/CivDetailPage.tsx',
       'src/features/civs/components/CivList.tsx',
-      'src/features/matchup/components/Matchup.tsx',
       'src/features/siege/Siege.tsx',
       'src/features/tree/components/CivTechTree.tsx',
       'src/domain/duelUnmodeledEco.ts',

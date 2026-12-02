@@ -1,8 +1,5 @@
-/** P0 批次回归：#15 #26 #27 #18 #22 #28（文案为 Jony 锁定稿，逐字断言） */
+/** P0 批次回归：#27 #18 #22 #28 #31（文案为 Jony 锁定稿，逐字断言） */
 import { describe, expect, it } from 'vitest';
-import civsRaw from '../../data/game/civs.json';
-import type { Civ } from '../../src/domain/types';
-import { EMPTY_COUNTERS_COPY, filterCounterUnits } from '../../src/domain/ratings';
 import { DPS_UNAVAILABLE_REASON, duel, fighterFrom, oneWay } from '../../src/domain/duel';
 import { simulate } from '../../src/domain/simulator';
 import { ctx, units } from './helpers';
@@ -11,50 +8,6 @@ import { TECH_AKA } from '../../src/features/search/hooks';
 import { CLASS_AKA } from '../../src/shared/ui/sim/SimPanel';
 import { techs } from './helpers';
 import { readFileSync } from 'node:fs';
-
-const civs = civsRaw as unknown as Civ[];
-const civ = (en: string) => civs.find((c) => c.en === en)!;
-
-describe('#888 取代 #15：对局助手不再展示评分强项与自动建议', () => {
-  it('页面不再引用空强项文案、评分门槛或自动建议脚注', () => {
-    const src = readFileSync('src/features/matchup/components/Matchup.tsx', 'utf8');
-    expect(src).not.toContain('EMPTY_STRENGTHS_COPY');
-    expect(src).not.toContain('empty-strengths');
-    expect(src).not.toContain('STRONG_THRESHOLD');
-    expect(src).not.toContain('自动生成的建议');
-    expect(src).not.toContain('前期主动骚扰');
-    expect(src).toContain('通用类型反制');
-    expect(src).toContain('当前我方暂无可用的类型对照单位');
-    const css = readFileSync('src/shared/styles/base.css', 'utf8');
-    expect(css).toMatch(/\.note \{\s*color: var\(--c-muted\)/);
-  });
-});
-
-describe('#26 反制按本方科技树过滤', () => {
-  it('法兰克 vs 不列颠 / 玛雅 vs 法兰克：不含骆驼', () => {
-    for (const [me, opp] of [
-      ['Franks', 'Britons'],
-      ['Mayans', 'Franks'],
-      ['Franks', 'Saracens'],
-    ] as const) {
-      const items = filterCounterUnits(me, civ(opp).ty, units);
-      expect(items.map((i) => i.nameZh).join('')).not.toMatch(/骆驼/);
-    }
-  });
-  it('所有组合：每一项本方都能造', () => {
-    for (const a of civs)
-      for (const e of civs) for (const u of filterCounterUnits(a.en, e.ty, units)) expect(units.find((x) => x.id === u.id)!.civs).toContain(a.en);
-  });
-  it('空态文案锁定', () => expect(EMPTY_COUNTERS_COPY).toBe('当前文明暂无可用反制推荐'));
-  it('无可造反制时返回空（不回退）', () => expect(filterCounterUnits('Nobody', ['cav'], units)).toEqual([]));
-  it('页面使用「通用类型反制」标题与空列表文案，不出现「需…」灰显', () => {
-    const src = readFileSync('src/features/matchup/components/Matchup.tsx', 'utf8');
-    expect(src).toContain('通用类型反制');
-    expect(src).toContain('当前我方暂无可用的类型对照单位');
-    expect(src).not.toContain('EMPTY_COUNTERS_COPY');
-    expect(src).not.toMatch(/需\{|「需/);
-  });
-});
 
 describe('#27 火焰骆驼 rof=0', () => {
   const F = (id: number) => {

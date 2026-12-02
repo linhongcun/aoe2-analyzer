@@ -17,9 +17,7 @@ import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
 import { canonDuelKite, canonDuelParams, canonDuelRelics, decodeDuelKite, decodeDuelParams, decodeDuelRelics } from '../../../domain/duelParams';
 import { unitRelicBonus } from '../../../domain/effects';
 import type { KiteOptions } from '../../../domain/contactKite';
-import '../../../shared/ui/contextLinks.css';
 import { fmtClock, realCostOf } from '../../../domain/realCost';
-import { extractDuelSourceParams, readDuelMatchupContext } from '../logic/duelContext';
 import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
 import { swapSingleDuelParams } from '../logic/duelSwap';
@@ -33,7 +31,7 @@ import { Loading } from '../../../shared/ui/widgets';
 import { MapTacticReturnBar, mapTacticToolState, useMapTacticReturnSnapshot, useMapTacticToolSearchParams } from '../../../shared/ui/MapTacticReturnBar';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { isMixedDuelLink } from '../../../domain/mixedDuelParams';
-import { DuelContextBar, DuelLinkNotices } from './DuelContextBar';
+import { DuelLinkNotices } from './DuelContextBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelModelNote } from './DuelModelNote';
 import { DuelStage } from './DuelStage';
@@ -133,6 +131,9 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
   );
   // issue 102：地址栏始终带完整的 a、b、m（等资源再带 bud，N vs M 再带 na/nb），反馈链接读地址栏即可复现当前对阵
   const canon = new URLSearchParams(sp);
+  canon.delete('me');
+  canon.delete('opp');
+  canon.delete('practice');
   const uiKiteEligible = resolveDuelKiteEligibility(mode, A, B);
   const canonKiteEligible = hasUpgrade ? undefined : uiKiteEligible;
   const relicBonusA = A && !isUnavail(A) ? unitRelicBonus(A.civ, A.u) : null;
@@ -156,7 +157,6 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
     canonSearch,
     linkStateAdjusted,
   });
-  const matchupContext = readDuelMatchupContext(sp);
 
   useEffect(() => {
     if (canonStr === incoming) return;
@@ -217,7 +217,7 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
       ? buildDuelBudgetErrorParts({ side: 'A', unitName: A.u.zh, resolved: budgetA }, { side: 'B', unitName: B.u.zh, resolved: budgetB }, { bud, vils, mins })
       : null;
 
-  const contextBar = matchupContext ? <DuelContextBar matchupContext={matchupContext} /> : mapTacticReturn ? <MapTacticReturnBar snapshot={mapTacticReturn} /> : null;
+  const contextBar = mapTacticReturn ? <MapTacticReturnBar snapshot={mapTacticReturn} /> : null;
 
   if (!core || !ctx || !A || !B)
     return (
@@ -256,9 +256,8 @@ function DuelCalculator({ resources, pendingModeFocusRef, after, mapTacticReturn
       pendingModeFocusRef.current = null;
       return;
     }
-    const source = extractDuelSourceParams(sp);
     pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
-    setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }), source ? { state: { duelSource: source } } : undefined);
+    setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }));
   };
   const sideCntA = hasNumericErrors ? null : cntA;
   const sideCntB = hasNumericErrors ? null : cntB;

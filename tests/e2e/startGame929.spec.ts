@@ -59,7 +59,7 @@ async function openMenu(page: Page) {
   await page.getByTestId('start-feature-menu').locator('summary').click();
 }
 
-test('#929 @1280 /start 可跳过回退、进入大厅，并带出三个既有工具', async ({ page }) => {
+test('#929 @1280 /start 可跳过回退、进入大厅，并带出两个既有工具', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await clearProgress(page);
   await page.goto('./#/start');
@@ -74,12 +74,12 @@ test('#929 @1280 /start 可跳过回退、进入大厅，并带出三个既有�
   await expect(page).toHaveURL(/#\/start\?sgv=1&sg=/);
   await openMenu(page);
   const menu = page.getByTestId('start-feature-menu');
-  await expect(menu.getByRole('link', { name: '打开对局助手', exact: true })).toHaveAttribute('href', /#\/matchup\?/);
+  await expect(menu.getByRole('link', { name: '打开对局助手', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('link', { name: '打开文明搭配', exact: true })).toHaveAttribute('href', /#\/team-fit\?/);
   await expect(menu.getByRole('link', { name: '打开开局流程', exact: true })).toHaveAttribute('href', /#\/builds/);
 });
 
-test('#929 @390 /start 已在大厅和三个工具链接可用', async ({ page }) => {
+test('#929 @390 /start 已在大厅和两个工具链接可用', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await clearProgress(page);
   await page.goto('./#/start');
@@ -88,7 +88,8 @@ test('#929 @390 /start 已在大厅和三个工具链接可用', async ({ page }
   await expect(page.getByTestId('start-game')).toContainText('没有连上游戏大厅');
   await openMenu(page);
   const menu = page.getByTestId('start-feature-menu');
-  for (const name of ['打开对局助手', '打开文明搭配', '打开开局流程']) {
+  await expect(menu.getByRole('link', { name: '打开对局助手', exact: true })).toHaveCount(0);
+  for (const name of ['打开文明搭配', '打开开局流程']) {
     const link = menu.getByRole('link', { name, exact: true });
     await expect(link).toBeVisible();
     const box = await link.boundingBox();
