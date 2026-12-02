@@ -5,7 +5,6 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import arenaTactics from '../../data/content/map-tactics-arena.json';
 import formations from '../../data/content/civ-formations.json';
-import formationsContract from '../../data/reference/civ-formations-contract.json';
 import units from '../../data/game/units.json';
 import construction from '../../data/game/construction.json';
 import { checkDirectory, LEGACY_SOURCE_BASELINE, ratchetProblems, validateDocument } from '../../scripts/content-schema.mjs';
@@ -21,7 +20,7 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
         const path = join(directory, entry.name);
         return entry.isDirectory() ? files(path) : path.endsWith('.json') ? [path] : [];
       });
-    expect(result.files.sort()).toEqual([...files('data/content'), ...files('data/game'), 'data/reference/civ-formations-contract.json'].sort());
+    expect(result.files.sort()).toEqual([...files('data/content'), ...files('data/game')].sort());
     expect(result.files.length).toBeGreaterThan(0);
     const migration = ratchetProblems(result.problems);
     expect(migration.errors).toEqual([]);
@@ -29,13 +28,25 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     expect(JSON.stringify(arenaTactics)).toBe(before);
   });
 
-  it('文明阵容路线与调整 ID 保持 slug 锚点约束', () => {
+  it('文明阵容骨架 schema 拒绝坏 slug、未知字段与空 weakness', () => {
     const copy = JSON.parse(JSON.stringify(formations)) as typeof formations;
     copy[2]!.routes[0]!.id = 'bad route id';
     expect(validateDocument('data/content/civ-formations.json', copy).valid).toBe(false);
-    const adjustmentCopy = JSON.parse(JSON.stringify(formations)) as typeof formations;
-    adjustmentCopy[2]!.routes[0]!.adjustments = [{ id: 'bad adjustment id', when: '有压力', text: '按需调整' }];
-    expect(validateDocument('data/content/civ-formations.json', adjustmentCopy).valid).toBe(false);
+    const unknownCopy = JSON.parse(JSON.stringify(formations)) as typeof formations;
+    Object.assign(unknownCopy[2]!.routes[0]!, { unexpected: true });
+    expect(validateDocument('data/content/civ-formations.json', unknownCopy).valid).toBe(false);
+    const emptyWeakness = JSON.parse(JSON.stringify(formations)) as typeof formations;
+    emptyWeakness[2]!.routes[0]!.weakness = '';
+    expect(validateDocument('data/content/civ-formations.json', emptyWeakness).valid).toBe(false);
+    const longWeakness = JSON.parse(JSON.stringify(formations)) as typeof formations;
+    longWeakness[2]!.routes[0]!.weakness = '长'.repeat(61);
+    expect(validateDocument('data/content/civ-formations.json', longWeakness).valid).toBe(false);
+    const emptyUnits = JSON.parse(JSON.stringify(formations)) as typeof formations;
+    emptyUnits[2]!.routes[0]!.units = { core: [] };
+    expect(validateDocument('data/content/civ-formations.json', emptyUnits).valid).toBe(false);
+    const oneChoice = JSON.parse(JSON.stringify(formations)) as typeof formations;
+    oneChoice[2]!.routes[0]!.units = { core: [], choices: [[4]] };
+    expect(validateDocument('data/content/civ-formations.json', oneChoice).valid).toBe(false);
   });
 
   it('新增未登记 JSON 不能被通用 object schema 放过', () => {
@@ -104,9 +115,7 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
   it('默认告警与 CI strict 模式的实际退出码不同', () => {
     const root = mkdtempSync(join(tmpdir(), 'content-285-'));
     mkdirSync(join(root, 'data/content'), { recursive: true });
-    mkdirSync(join(root, 'data/reference'), { recursive: true });
     writeFileSync(join(root, 'data/content/civ-formations.json'), JSON.stringify(formations));
-    writeFileSync(join(root, 'data/reference/civ-formations-contract.json'), JSON.stringify(formationsContract));
     writeFileSync(join(root, 'data/content/map-tactics-arena.json'), JSON.stringify({ ...arenaTactics, unknownField: 1 }));
     const run = (strict: boolean) =>
       spawnSync(process.execPath, [resolve('scripts/check-content.mjs'), '--root', root, ...(strict ? ['--strict'] : [])], { encoding: 'utf8' });
@@ -127,9 +136,7 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
     const root = mkdtempSync(join(tmpdir(), 'content-discovery-285-'));
     mkdirSync(join(root, 'data/content'), { recursive: true });
     mkdirSync(join(root, 'data/game'), { recursive: true });
-    mkdirSync(join(root, 'data/reference'), { recursive: true });
     writeFileSync(join(root, 'data/content/civ-formations.json'), JSON.stringify(formations));
-    writeFileSync(join(root, 'data/reference/civ-formations-contract.json'), JSON.stringify(formationsContract));
     writeFileSync(join(root, 'data/content/map-tactics-arena.json'), JSON.stringify(arenaTactics));
     writeFileSync(join(root, 'data/content/not-registered.json'), '{}');
     writeFileSync(join(root, 'data/game/construction.json'), '{broken');
@@ -140,7 +147,6 @@ describe('#285 每份内容和生成 JSON 都有可诊断的 schema', () => {
         'data/content/map-tactics-arena.json',
         'data/content/not-registered.json',
         'data/game/construction.json',
-        'data/reference/civ-formations-contract.json',
       ]);
       expect(result.problems.map((entry) => [entry.file, entry.code])).toEqual([
         ['data/content/not-registered.json', 'coverage'],

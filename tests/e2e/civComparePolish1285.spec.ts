@@ -92,46 +92,22 @@ test.describe('issue 1285 civ detail and compare polish', () => {
     }
   });
 
-  test('formations dedupes shared clauses on Franks in light/dark themes and hides shared box on Britons', async ({ page }) => {
+  test('formations render the minimal skeleton without legacy shared-clause box', async ({ page }) => {
     for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
       await page.goto('./#/civ/Franks#formations');
-
-      const shared = page.locator('.civ-formations-shared');
-      await expect(shared).toBeVisible();
-      await expect(shared.locator('li')).toHaveCount(2);
-      await expect(shared.locator('li').nth(0)).toContainText('免费磨坊科技只节省升级投入，不意味着无限补兵。');
-      await expect(shared.locator('li').nth(1)).toContainText('免费磨坊科技不意味着无限补兵。');
-
-      const tabs = page.locator('#formations [role="tab"]');
-      const tabCount = await tabs.count();
-      expect(tabCount).toBeGreaterThanOrEqual(3);
-      for (let i = 0; i < tabCount; i += 1) {
-        await tabs.nth(i).click();
-        const card = page.locator('#formations .formation-card');
-        await expect(card).toHaveCount(1);
-        const text = await card.innerText();
-        expect(text).not.toContain('免费磨坊科技只节省升级投入，不意味着无限补兵');
-        expect(text).not.toContain('免费磨坊科技不意味着无限补兵');
-      }
-
-      const contrast = await new AxeBuilder({ page }).include('.civ-formations-shared').withRules(['color-contrast']).analyze();
-      expect(contrast.violations).toEqual([]);
+      await expect(page.locator('.civ-formations-shared')).toHaveCount(0);
+      await expect(page.locator('#formations [role="tab"]')).toHaveCount(3);
+      await expect(page.locator('#formations .formation-card')).toHaveCount(1);
+      await expect(page.locator('#formations')).toContainText('核心短板');
+      await expect(page.locator('#formations')).toContainText('单位 PK 实算');
+      await expect(page.locator('#formations')).toContainText('持续生产测算');
     }
-
-    await page.goto('./#/civ/Poles#formations');
-    const polesShared = page.locator('.civ-formations-shared');
-    await expect(polesShared).toBeVisible();
-    const trampleItem = polesShared.locator('li').filter({ hasText: '列克提克遗产' });
-    await expect(trampleItem.locator('.civ-formations-shared-scope')).toBeVisible();
-    await expect(trampleItem.locator('.civ-formations-shared-scope')).not.toContainText('骑士');
-
     await page.goto('./#/civ/Britons#formations');
-    await expect(page.locator('#formations .formation-card').first()).toBeVisible();
     await expect(page.locator('.civ-formations-shared')).toHaveCount(0);
+    await expect(page.locator('#formations [role="tab"]')).toHaveCount(0);
   });
-
   test('390px civ detail keeps single-row horizontal chapters, clears fade at end, and separates feedback from crumbs', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('./#/civ/Franks');

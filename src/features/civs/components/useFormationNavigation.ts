@@ -1,7 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import type { FormationView } from '../../../domain/civFormations';
-import { resolveFormationRestoreTarget } from '../../../domain/formationScenarios';
 import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/utils/navigationEntry';
 import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin } from '../logic/browseReturnSnapshot';
 
@@ -22,15 +20,12 @@ function scrollToFormation(target: HTMLElement, center = false) {
 }
 
 export interface FormationReading {
+  civ: string;
   token: string;
   key: string;
   idx: number;
-  civ: string;
-  route: string;
   routeId: string;
-  scenarioId: string | null;
-  entity: string;
-  open: string[];
+  entity?: string;
   scrollY?: number;
 }
 
@@ -49,16 +44,11 @@ function readMemory(entry: HistoryEntry | null, civ: string): FormationReading |
     value.key === (entry?.key ?? 'default') &&
     typeof value.idx === 'number' &&
     value.idx === entry?.idx &&
-    typeof value.route === 'string' &&
-    typeof value.entity === 'string' &&
-    (value.scrollY === undefined || typeof value.scrollY === 'number') &&
-    Array.isArray(value.open) &&
-    value.open.every((id) => typeof id === 'string')
-  ) {
-    const routeId = typeof value.routeId === 'string' ? value.routeId : value.route.replace(/^formation-/, '');
-    const scenarioId = typeof value.scenarioId === 'string' ? value.scenarioId : null;
-    return { ...(value as FormationReading), routeId, scenarioId };
-  }
+    typeof value.routeId === 'string' &&
+    (value.entity === undefined || typeof value.entity === 'string') &&
+    (value.scrollY === undefined || typeof value.scrollY === 'number')
+  )
+    return value as FormationReading;
 }
 
 export function readFormationReturn(civ: string, previous: NavigationEntry | undefined) {
@@ -69,23 +59,14 @@ export function readFormationReturn(civ: string, previous: NavigationEntry | und
 
 interface UseFormationNavigationOptions {
   civ: string;
-  views: readonly FormationView[];
+  routeIds: readonly string[];
   blocked: boolean;
   suppressRestore: boolean;
   activeRouteId: string | null;
-  openScenarioId: string | null;
-  onRestoreTarget: (target: { routeId: string | null; scenarioId: string | null }) => void;
+  onRestoreRoute: (routeId: string | null) => void;
 }
 
-export function useFormationNavigation({
-  civ,
-  views,
-  blocked,
-  suppressRestore,
-  activeRouteId,
-  openScenarioId,
-  onRestoreTarget,
-}: UseFormationNavigationOptions) {
+export function useFormationNavigation({ civ, routeIds, blocked, suppressRestore, activeRouteId, onRestoreRoute }: UseFormationNavigationOptions) {
   const root = useRef<HTMLElement>(null);
   const { key, pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
@@ -116,11 +97,9 @@ export function useFormationNavigation({
       const entry = window.history.state as HistoryEntry | null;
       const memory = readMemory(entry, civ);
       if (!memory || memory.token !== token) return;
-      const target = resolveFormationRestoreTarget(memory, views);
-      const routeReady = target.fallbackToSection || activeRouteId === target.routeId;
-      const scenarioReady = target.fallbackToSection || openScenarioId === target.scenarioId;
-      if (!routeReady || !scenarioReady) {
-        onRestoreTarget({ routeId: target.routeId, scenarioId: target.scenarioId });
+      const routeId = routeIds.includes(memory.routeId) ? memory.routeId : null;
+      if (routeId && activeRouteId !== routeId) {
+        onRestoreRoute(routeId);
         return;
       }
       let restoreFrame = 0;
@@ -130,12 +109,8 @@ export function useFormationNavigation({
         const latest = window.history.state as HistoryEntry | null;
         const latestMem = readMemory(latest, civ);
         if (!latestMem || latestMem.token !== token) return;
-        for (const id of latestMem.open) {
-          const detail = find(id);
-          if (detail instanceof HTMLDetailsElement && detail.hasAttribute('data-formation-fold')) detail.open = true;
-        }
-        const entity = find(latestMem.entity);
-        const routeTitle = target.routeId ? find(formationAnchor(target.routeId)) : null;
+        const entity = latestMem.entity ? find(latestMem.entity) : null;
+        const routeTitle = routeId ? find(formationAnchor(routeId)) : null;
         const focusEl = entity ?? routeTitle ?? find('formations-title');
         focusEl?.focus({ preventScroll: true });
         restoreFrame = requestAnimationFrame(() => {
@@ -163,23 +138,25 @@ export function useFormationNavigation({
     if (completed.current === key && lastHandledHash.current === hashKey) return;
 
     const wantedId = formationIdFromHash(hash);
-    if (wantedId) {
-      const target = resolveFormationRestoreTarget({ route: hash.slice(1), routeId: wantedId, scenarioId: null }, views);
-      if (!target.fallbackToSection && target.routeId && activeRouteId !== target.routeId) {
-        onRestoreTarget({ routeId: target.routeId, scenarioId: null });
-        return;
-      }
+    const known = wantedId && routeIds.includes(wantedId) ? wantedId : null;
+    if (known && activeRouteId !== known) {
+      onRestoreRoute(known);
+      return;
+    }
+    if (!known && activeRouteId && activeRouteId !== routeIds[0]) {
+      onRestoreRoute(routeIds[0] ?? null);
+      return;
     }
 
     const frame = requestAnimationFrame(() => {
       completed.current = key;
       lastHandledHash.current = hashKey;
-      const title = find(hash === '#formations' ? 'formations-title' : hash.slice(1)) ?? find('formations-title');
-      if (focusAnchor) title?.focus({ preventScroll: true });
+      const title = find(hash === '#formations' || !known ? 'formations-title' : formationAnchor(known)) ?? find('formations-title');
+      if (focusAnchor || hash !== '#formations') title?.focus({ preventScroll: true });
       if (title) scrollToFormation(title);
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeRouteId, blocked, civ, focusAnchor, hash, key, onRestoreTarget, openScenarioId, previous, suppressRestore, suppressTabSwitchScroll, views]);
+  }, [activeRouteId, blocked, civ, focusAnchor, hash, key, onRestoreRoute, previous, routeIds, suppressRestore, suppressTabSwitchScroll]);
 
   function switchRouteHash(nextRouteId: string) {
     if (!hash.startsWith('#formation-')) return;
@@ -190,23 +167,19 @@ export function useFormationNavigation({
     navigate({ pathname, search, hash: nextHash }, { replace: true, state: { ...browse, formationTabSwitch: true } });
   }
 
-  function remember(event: MouseEvent<HTMLAnchorElement>, routeId: string, scenarioId: string | null, to: string) {
+  function remember(event: MouseEvent<HTMLAnchorElement>, routeId: string, to: string) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const open = Array.from(root.current?.querySelectorAll('details[data-formation-fold][open]') ?? [], (detail) => detail.id);
     const entry = window.history.state as HistoryEntry | null;
     if (typeof entry?.idx !== 'number') return;
     event.preventDefault();
     const token = `${documentToken}${key}:${++nextToken}`;
     const memory: FormationReading = {
       civ,
-      route: formationAnchor(routeId),
-      routeId,
-      scenarioId,
-      entity: event.currentTarget.id,
-      open,
       token,
       key,
       idx: entry.idx,
+      routeId,
+      entity: event.currentTarget.id,
       scrollY: window.scrollY,
     };
     window.history.replaceState({ ...entry, usr: { ...entry.usr, formationReading: memory } }, '');

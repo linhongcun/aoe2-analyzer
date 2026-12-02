@@ -152,7 +152,7 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
   });
 
   it('techAvailability 消费登记与派生数据键数精确收口（858 / 300）', () => {
-    expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('src/domain/civFormations.ts');
+    expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
 
     const pageMetadata = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     expect(Object.keys(pageMetadata)).toHaveLength(858);
