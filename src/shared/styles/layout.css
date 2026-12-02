@@ -215,7 +215,7 @@ a.hcard:hover {
 .hcard h3 {
   margin: 0 0 4px;
   color: var(--c-gold-hi);
-  font-size: 17px;
+  font-size: 16px;
 }
 .hcard p {
   margin: 0;
@@ -388,10 +388,10 @@ a.hcard:hover {
   padding-top: 10vh;
 }
 .cmdk {
-  width: min(640px, 94vw);
-  background: var(--c-panel);
-  border: 1px solid var(--c-bronze);
-  border-radius: 12px;
+  width: min(620px, calc(100% - 24px));
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-3);
   overflow: hidden;
 }
@@ -405,19 +405,14 @@ a.hcard:hover {
 .cmdk-in input {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: hidden;
   text-overflow: ellipsis;
   border: none;
   background: transparent;
-  font-size: 17px;
+  font-size: 16px;
   outline: none;
   padding: 6px;
-}
-/* issue 773：占位要列全可搜索范围，窄屏用 12px 保证仍能整句显示（issue 482 可读性）。 */
-@media (max-width: 420px) {
-  .cmdk-in input {
-    font-size: var(--fs-xs);
-  }
 }
 .cmdk-list {
   list-style: none;
@@ -435,7 +430,8 @@ a.hcard:hover {
   cursor: pointer;
 }
 .cmdk-list li.on {
-  background: var(--c-tag);
+  background: var(--color-route-current);
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 .cmdk-list img,
 .cmdk-ph {
@@ -1996,12 +1992,12 @@ a.tbld:hover span {
   white-space: nowrap;
 }
 /* 宽屏：取消 base.css `.stat td:first-child{width:40%}` 对本表「来源」列的占宽，链接不从中间断开 */
-@media (min-width: 481px) {
+@media (min-width: 721px) {
   #about-data .src-table td:first-child {
     width: auto;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   #about-data .src-table thead {
     position: absolute;
     width: 1px;

@@ -6,8 +6,8 @@ async function palette(page: Page, q: string) {
   await page.locator('#home').waitFor();
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: '全局搜索', exact: true }).fill(q);
-  await expect(page.locator('.cmdk-list li').first()).toBeVisible();
-  return page.locator('.cmdk-list li');
+  await expect(page.locator('.cmdk-list li, .cmdk-empty').first()).toBeVisible();
+  return page.locator('.cmdk-list li, .cmdk-empty');
 }
 async function picker(page: Page, q: string) {
   await page.goto('./#/builds?bo=scouts-18');

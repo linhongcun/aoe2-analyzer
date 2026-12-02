@@ -1,33 +1,18 @@
-.not-found-page {
-  min-width: 0;
-}
-.not-found-path {
-  overflow-wrap: anywhere;
-}
+.not-found-page { min-width: 0; }
+.not-found-card { max-width: 680px; margin: var(--space-8) auto 0; padding: var(--space-8); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-1); text-align: center; }
+.not-found-card .ds-kicker { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; color: var(--color-accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; }
+.not-found-card .ds-diamond { width: 6px; height: 6px; transform: rotate(45deg); background: var(--color-accent-graphic); }
+.not-found-card h1 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-h1); }
+.not-found-card > .note { display: block; margin: 10px 0 0; }
+.not-found-path { display: inline-block; max-width: 100%; margin: 20px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-surface-2); overflow-wrap: anywhere; }
 .not-found-actions,
-.not-found-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
+.not-found-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+.not-found-actions { margin-top: 20px; }
 .not-found-actions a,
-.not-found-actions button,
-.not-found-suggestions a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  min-width: 44px;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-body);
-}
-.not-found-actions a {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-.not-found-suggestions {
-  padding: 0;
-  list-style: none;
+.not-found-actions button { min-width: 44px; min-height: 46px; padding: 0 var(--space-4); border-radius: var(--radius-md); font-size: var(--fs-body); text-decoration: none; }
+.not-found-suggestions { padding: 0; list-style: none; }
+.not-found-suggestions a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-2); font-size: var(--fs-body); text-decoration: none; }
+@media (max-width: 600px) {
+  .not-found-card { margin-top: var(--space-4); padding: var(--space-5); }
+  .not-found-actions .btn { width: 100%; }
 }

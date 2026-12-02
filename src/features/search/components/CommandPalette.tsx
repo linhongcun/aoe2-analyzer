@@ -173,7 +173,7 @@ export default function CommandPalette({
           <span>输入中文、英文或拼音实时搜索全站</span>
           <span className="cmdk-foot-keys">
             <Icon name="arrow-up-down" />
-            选择 · Enter 打开 · Esc 关闭
+            选择 · <kbd>Enter</kbd> 打开 · <kbd>Esc</kbd> 关闭
           </span>
         </div>
       </div>
