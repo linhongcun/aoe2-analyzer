@@ -43,7 +43,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
-  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 19 项', () => {
+  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 17 项', () => {
     const html = home();
     const menu = TOOL_GROUPS.flatMap((group) => group.sections);
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
@@ -61,7 +61,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(true);
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
-    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(19);
+    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(17);
     expect(menuHtml).not.toContain('tools-footer');
   });
 
@@ -73,7 +73,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
         ['start', 'builds', 'team-fit', 'match-review'],
         ['duel', 'siege', 'simulator', 'garrison-healing'],
         ['production', 'eco-payoff', 'market', 'relic-income', 'trade-income', 'construction'],
-        ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'dlc', 'content-guide', 'ladder', 'maps'],
+        ['civs', 'units', 'buildings', 'techs', 'compare', 'bonuses', 'ladder', 'maps'],
       ]);
       for (const group of groups) {
         expect(group.desc.length).toBeGreaterThan(0);
@@ -186,7 +186,6 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ['/bonuses', 'detail', 'reference'],
       ['/market', 'detail', 'economy'],
       ['/team-bonuses', 'detail', 'match'],
-      ['/content-guide', 'detail', 'reference'],
     ] as const) {
       const placement = navPlacement(path);
       expect(placement.type, path).toBe(type);
@@ -194,11 +193,11 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('移动抽屉分组剔除 4 个常用工具后恰为 15 项且 href 不重复', () => {
+  it('移动抽屉分组剔除 4 个常用工具后恰为 13 项且 href 不重复', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
     const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(hrefs).toHaveLength(15);
-    expect(new Set(hrefs).size).toBe(15);
+    expect(hrefs).toHaveLength(13);
+    expect(new Set(hrefs).size).toBe(13);
     for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
   });
 });

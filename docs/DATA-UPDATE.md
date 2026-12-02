@@ -148,16 +148,6 @@ dat 或 aoe2techtree 有变更，或者传入 `--force` 时，先跑：
 
 目录身份样例和历史冲突说明仍可从现有 JSON 证据及不可变清理前记录查看：[单位/建筑首发审核记录](https://github.com/linhongcun/aoe2-analyzer/blob/80f856ae3924ebce9d9d3b44211d6accad74c9b2/docs/data/catalog-introductions-audit.md)、[科技首发审核记录](https://github.com/linhongcun/aoe2-analyzer/blob/80f856ae3924ebce9d9d3b44211d6accad74c9b2/docs/data/tech-introductions-audit.md)。可编辑来源仍是上述脚本 JSON；清理未改变其内容。
 
-<a id="content-catalog"></a>
-
-### 内容购买目录（`contentCatalog`）
-
-[`data/content/contentCatalog.json`](../data/content/contentCatalog.json) 是独立维护的 Steam 产品/内容快照，不是 `data/sources/catalog_introductions.json` 的别名，也不是 `.dat` 生成数据；其结构由 [`data/schemas/content-contentCatalog.json`](../data/schemas/content-contentCatalog.json) 约束。使用 `npm run content:validators -- --check` 检查预编译校验器，使用 `npm run content:check -- --strict` 做严格内容校验。
-
-`id` 与 `steamAppId` 标识产品和 Steam 应用。每个产品的 `acquisition.sourceIds`、`prerequisites.sourceIds` 及每项 `contents[].sourceIds` 都应对应该产品 `sources[].id`；来源记录保留官方 URL（如适用）、状态、说明和实际 `verifiedAt`。`verifiedAt` 是核验日期，不等同来源的 `publishedAt` 或商品 `releaseDate`；不得用版权年份代替。缺失、过期、冲突或 `unverified` 证据不能支撑确定的购买方式、前置条件或内容包含断言。
-
-`region` 与 `scope` 说明这份静态快照的范围，不代表特定账号的 entitlement、实时价格或地区覆盖完整性。运行时搜索和 URL 行为以代码与测试为准，不在此复制 UI 手册。
-
 ### 驻军与团队加成导出
 
 驻军数据由 [`scripts/garrison_general_build.py`](../scripts/garrison_general_build.py) 从 [`data/sources/data_sources.json`](../data/sources/data_sources.json) 固定的 `.dat` 读取，生成 [`data/game/garrison_general.json`](../data/game/garrison_general.json)、[`data/game/garrison_hosts.json`](../data/game/garrison_hosts.json) 与 [`data/game/garrison_techs.json`](../data/game/garrison_techs.json)；`python3 scripts/garrison_general_build.py --check` 比较可复现输出。入口轻量清单和完整计算数据是不同产物。当前驻军任务来自原始 `unit.bird.tasks`；不能按对象类别、结构标记或文案推断任务、目标或数值。未解释字段与未知目标保持未知；`produces` 表示站内科技树收录的生产关系，不保证任意文明/时代/前置下均可生产。固定 `.dat` 的导出元数据明确 `engineVerifiedInPinnedBuild: false`：可复现解析不等于游戏客户端实测。

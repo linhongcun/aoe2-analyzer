@@ -49,7 +49,7 @@ async function undersizedMobileControls(page: Page) {
     .locator(
       'button, select, summary, [role="tab"], ' +
         'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), ' +
-        '.civchip, a.dlcb, .fbbtn, .cp-trigger, .brow-h, .tag.tagl, .eseg a, ' +
+        '.civchip, .fbbtn, .cp-trigger, .brow-h, .tag.tagl, .eseg a, ' +
         'label:has(> input[type="checkbox"]), label:has(> input[type="radio"])',
     )
     .evaluateAll((controls) =>

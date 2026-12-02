@@ -35,7 +35,7 @@ describe('首页方向 B #876', () => {
       expect(catalog).not.toContain(`href="${path}"`);
     }
     const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
-    expect(pages).toHaveLength(24); // Issue 1754：对局助手退役后为 24
+    expect(pages).toHaveLength(22); // Issue 1752 退役 dlc 与 content-guide、Issue 1754 退役 matchup 后为 22
     for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
     expect(html).not.toContain('设计选例');
     expect(html).not.toContain('规划中');

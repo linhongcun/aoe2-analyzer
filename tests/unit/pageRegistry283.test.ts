@@ -23,6 +23,23 @@ describe('页面登记表 #283', () => {
     }
   });
 
+  it('退役的 /dlc 与 /content-guide 是无元数据的声明式重定向', () => {
+    const dlc = PAGES.find((page) => page.key === 'dlc')!;
+    expect(dlc).toMatchObject({ path: '/dlc', kind: 'redirect', redirectTo: '/civs', entry: 'none' });
+    const guide = PAGES.find((page) => page.key === 'content-guide')!;
+    expect(guide).toMatchObject({ path: '/content-guide', kind: 'redirect', redirectTo: '/', entry: 'none' });
+    for (const page of [dlc, guide]) {
+      expect(page.component).toBeUndefined();
+      expect(page.lane).toBeUndefined();
+      expect(page.metaTitle).toBeUndefined();
+      expect(page.redirectKeepSearch).toBeUndefined();
+      expect(page.aliases).toBeUndefined();
+      expect(page.searchAliases).toBeUndefined();
+    }
+    expect(LAZY_COMPONENTS).not.toContain('DlcView');
+    expect(LAZY_COMPONENTS).not.toContain('ContentGuide');
+  });
+
   it('懒加载组件和登记表里的 component 一一对应', () => {
     const binding = readFileSync('src/app/pageRegistry.tsx', 'utf8');
     const used = new Set(PAGES.flatMap((page) => (page.component && page.component !== 'Home' ? [page.component] : [])));

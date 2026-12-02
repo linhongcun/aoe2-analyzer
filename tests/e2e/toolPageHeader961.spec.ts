@@ -16,7 +16,6 @@ const PAGES: { path: string; title: string; top: 'crumbs' }[] = [
   { path: '/production', title: '持续生产', top: 'crumbs' },
   { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', title: '跨文明训练对照', top: 'crumbs' },
   { path: '/match-review', title: '手填复盘与下局目标', top: 'crumbs' },
-  { path: '/content-guide', title: '内容与购买导航', top: 'crumbs' },
   { path: '/siege', title: '攻城拆建筑', top: 'crumbs' },
 ];
 
@@ -87,9 +86,6 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   await expect(page.getByRole('link', { name: '按明确来源预览圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
 
 
-  await open(page, '/content-guide');
-  await expect(page.getByRole('link', { name: '查看文明历史首发列表', exact: true })).toHaveAttribute('href', '#/dlc');
-
   await open(page, '/siege');
   const siegeHead = page.locator('header.tool-head');
   await expect(siegeHead.getByRole('button', { name: '复制分享链接', exact: true })).toBeVisible();
@@ -100,7 +96,6 @@ test('#961 页头可见操作、相关工具地址、摘要行和眉题', async 
   const eyebrows: Record<string, string> = {
     '/team-fit': EYEBROWS[1]!,
     '/team-plan': EYEBROWS[2]!,
-    '/content-guide': EYEBROWS[4]!,
     '/match-review': EYEBROWS[6]!,
   };
   for (const [path, text] of Object.entries(eyebrows)) {

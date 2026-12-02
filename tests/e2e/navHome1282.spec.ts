@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const GROUPS = ['开局与对局', '战斗与属性', '生产与经济', '资料'];
 const TOPBAR_WIKI_HREFS = ['#/civs', '#/units', '#/buildings', '#/techs', '#/maps'];
-const EXTENDED_REF_HREFS = ['#/bonuses', '#/dlc', '#/content-guide', '#/ladder'];
+const EXTENDED_REF_HREFS = ['#/bonuses', '#/ladder'];
 
 const errorsByPage = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
@@ -43,7 +43,7 @@ for (const width of [390, 1280])
     });
 
 for (const width of [1031, 1280])
-  test(`#1282 桌面「工具」下拉去重至 19 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
+  test(`#1282 桌面「工具」下拉去重至 17 项、组内图标差异化且键盘可用 @${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('./#/');
     const trigger = page.getByRole('button', { name: '工具', exact: true });
@@ -51,7 +51,7 @@ for (const width of [1031, 1280])
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-title')).toHaveText(GROUPS);
-    await expect(panel.getByRole('link')).toHaveCount(19);
+    await expect(panel.getByRole('link')).toHaveCount(17);
     for (const href of TOPBAR_WIKI_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 不应重复`).toHaveCount(0);
     for (const href of EXTENDED_REF_HREFS) await expect(panel.locator(`a[href="${href}"]`), `${href} 应保留`).toHaveCount(1);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);

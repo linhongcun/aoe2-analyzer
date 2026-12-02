@@ -35,7 +35,7 @@ async function openDrawer(page: Page, route: string) {
 
 test('#774 @360 抽屉变短、外观在首屏、工具只展开当前组', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
-  await openDrawer(page, '/content-guide');
+  await openDrawer(page, '/bonuses');
   const nav = drawer(page);
   expect(await nav.evaluate((element) => element.scrollHeight), '抽屉 scrollHeight 应 < 1500').toBeLessThan(1500);
   await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveCount(0);
@@ -44,13 +44,13 @@ test('#774 @360 抽屉变短、外观在首屏、工具只展开当前组', asyn
   await expect(quickLinks.first()).toBeInViewport();
   await expect(nav.locator('.drawer-quick a[href="#/civs"]')).toHaveCount(0);
 
-  // 只展开当前页所在组：/content-guide → 资料（Issue 1751 后排在第 4 组）。
+  // 只展开当前页所在组：/bonuses → 资料（Issue 1751 后排在第 4 组）。
   const groups = toolsGroups(page);
   await expect(groups).toHaveCount(4);
   await expect(groups.nth(3)).toHaveJSProperty('open', true);
   for (const index of [0, 1, 2]) await expect(groups.nth(index)).toHaveJSProperty('open', false);
   await expect(groups.nth(3).locator('summary')).toContainText('资料');
-  await expect(groups.nth(3).locator('a[href="#/content-guide"]')).toBeVisible();
+  await expect(groups.nth(3).locator('a[href="#/bonuses"]')).toBeVisible();
 
   // 外观段在首屏内可见（不必滚动），并且能立即切换主题。
   const appearance = page.getByRole('radiogroup', { name: '外观', exact: true });
@@ -64,7 +64,7 @@ test('#774 @360 抽屉变短、外观在首屏、工具只展开当前组', asyn
 
 test('#774 @360 其余工具组可折叠、键盘可操作', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
-  await openDrawer(page, '/content-guide');
+  await openDrawer(page, '/bonuses');
   const groups = toolsGroups(page);
   const other = groups.nth(0);
   await expect(other).toHaveJSProperty('open', false);
@@ -100,15 +100,15 @@ test('#774 @360 工具面板不再重复上方「百科」的 4 项', async ({ p
   await expect(page.locator('nav.mainnav a[href="#/civs"]')).toHaveCount(1);
 });
 
-test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 19 项、平铺无折叠、剔除顶栏 5 百科项）', async ({ page }) => {
+test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 17 项、平铺无折叠、剔除顶栏 5 百科项）', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('./#/content-guide');
+  await page.goto('./#/bonuses');
   await page.getByRole('button', { name: '工具', exact: true }).click();
   const panel = page.locator('#tools-menu');
   await expect(panel).toBeVisible();
   await expect(panel.locator('.tools-group-title')).toHaveText(['开局与对局', '战斗与属性', '生产与经济', '资料']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(19);
+  await expect(panel.getByRole('link')).toHaveCount(17);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(1);
   // 桌面不渲染抽屉里的外观段（外观仍在页头主题按钮）。
@@ -118,7 +118,7 @@ test('#774 / Issue 1282 @1280 桌面工具下拉同步去重（4 组 19 项、�
 for (const width of DRAWER_WIDTHS)
   test(`#774 @${width} 抽屉变短、无横向滚动、关闭后焦点归还`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await openDrawer(page, '/content-guide');
+    await openDrawer(page, '/bonuses');
     expect(await drawer(page).evaluate((element) => element.scrollHeight)).toBeLessThan(1500);
     await expect(page.getByRole('radiogroup', { name: '外观', exact: true })).toBeInViewport();
     await page.keyboard.press('Escape');

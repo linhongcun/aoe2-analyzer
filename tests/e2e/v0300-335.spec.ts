@@ -31,26 +31,9 @@ test.describe('#335 页面上的来源日期按北京时间', () => {
       ).toEqual([]);
     });
 
-  test('#/content-guide：官方五周年公告 2024-11-15（共用依据只列 1 处，#270）、RoR 战役公告 2023-12-21、Chronicles 说明 2025-10-11（2 处）', async ({
-    page,
-  }) => {
-    const text = await mainText(page, '/content-guide');
-    const count = (d: string) => text.split(`发布日期：${d}`).length - 1;
-    expect([count('2024-11-15'), count('2023-12-21'), count('2025-10-11')]).toEqual([1, 1, 2]);
-    expect([count('2024-11-14'), count('2023-12-20'), count('2025-10-10')], '旧日期').toEqual([0, 0, 0]);
-  });
 
-  // 对照：本来就对的日期、以及不在范围的产品发行日不变
-  test('对照 #/content-guide：其他发布日期不变（2023-05-11、2024-11-05 ×2），产品发行日 2024-11-14（Battle for Greece）不变', async ({ page }) => {
-    const text = await mainText(page, '/content-guide');
-    const count = (s: string) => text.split(s).length - 1;
-    expect([count('发布日期：2023-05-11'), count('发布日期：2024-11-05'), count('商品发行日：2024-11-14')]).toEqual([1, 2, 1]);
-  });
   test('对照 #/team-plan：官方论坛讨论 2021-01-03 不变', async ({ page }) => {
     expect(await mainText(page, '/team-plan')).toContain('2021-01-03 · 官方论坛社区讨论');
-  });
-  test('对照 #/dlc：维京传奇发行日 2026-09-22 是产品发行日，不在 #335 范围，不变', async ({ page }) => {
-    expect(await mainText(page, '/dlc')).toContain('维京传奇 2026-09-22');
   });
 });
 

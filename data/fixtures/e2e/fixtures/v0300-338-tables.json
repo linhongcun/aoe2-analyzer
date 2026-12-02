@@ -2031,7 +2031,6 @@
       "td": "grid"
     }
   ],
-  "360 /content-guide": [],
   "360 /production": [],
   "360 /unit/1793": [
     {
@@ -3960,15 +3959,6 @@
   "360 /builds?bo=fast-castle-knights": [],
   "360 /builds": [],
   "360 /team-bonuses": [],
-  "360 /dlc": [
-    {
-      "cls": "dlct",
-      "display": "table",
-      "overflowX": "visible",
-      "tr": "table-row",
-      "td": "table-cell"
-    }
-  ],
   "360 /unit/1974": [
     {
       "cls": "stat",
@@ -7349,7 +7339,6 @@
       "td": "table-cell"
     }
   ],
-  "1280 /content-guide": [],
   "1280 /production": [],
   "1280 /unit/1793": [
     {
@@ -9278,15 +9267,6 @@
   "1280 /builds?bo=fast-castle-knights": [],
   "1280 /builds": [],
   "1280 /team-bonuses": [],
-  "1280 /dlc": [
-    {
-      "cls": "dlct",
-      "display": "table",
-      "overflowX": "visible",
-      "tr": "table-row",
-      "td": "table-cell"
-    }
-  ],
   "1280 /unit/1974": [
     {
       "cls": "stat",
