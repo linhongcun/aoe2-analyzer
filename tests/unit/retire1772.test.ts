@@ -48,13 +48,13 @@ describe('issue 1772 下线团战商路供给', () => {
 
   it('派生 page-metadata 与 search-py 净删退役页，合法贸易词条不受损', () => {
     const pageMetadata = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(pageMetadata)).toHaveLength(855);
+    expect(Object.keys(pageMetadata)).toHaveLength(854);
     expect(pageMetadata['/trade-income']).toBeUndefined();
     expect(pageMetadata['/market']).toBeDefined();
     expect(pageMetadata['/relic-income']).toBeDefined();
 
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(searchPy)).toHaveLength(298);
+    expect(Object.keys(searchPy)).toHaveLength(297);
     expect(searchPy['商路供给']).toBeUndefined();
     expect(searchPy['贸易单位产生的黄金 +25%']).toBeDefined();
     expect(searchPy['贸易单位不仅能产生黄金，还能额外产生 10% 的食物']).toBeDefined();

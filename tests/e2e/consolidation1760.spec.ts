@@ -39,7 +39,7 @@ test('#1760 首页 3 大支柱 17 项映射、桌面 3 列/窄桌面 2 列工具
     await expect(page.locator('#home .home-ref-card')).toHaveCount(4);
     await expect(page.locator('#home .home-quick-item')).toHaveCount(4);
     await expect(page.locator('#home .home-group-title')).toHaveText(PILLARS);
-    await expect(page.locator('#home .home-group a')).toHaveCount(14);
+    await expect(page.locator('#home .home-group a')).toHaveCount(13);
     await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 3 项', '建造与金流 3 项']);
     await expect(page.getByTestId('home-search')).toContainText('搜索文明、单位、科技、经济回本…');
 

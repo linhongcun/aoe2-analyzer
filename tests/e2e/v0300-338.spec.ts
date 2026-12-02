@@ -296,9 +296,9 @@ async function openDetailsWithPlayerReadiness(page: Page, route: string) {
 const SHARDS = 8;
 test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
   test.describe.configure({ mode: 'parallel' });
-  test('守卫：页面清单含市场与文物收入页，精确 854 页', () => {
+  test('守卫：页面清单含市场与文物收入页，精确 853 页', () => {
     expect(PAGES).toEqual(expect.arrayContaining(['/market', '/relic-income']));
-    expect(PAGES).toHaveLength(854);
+    expect(PAGES).toHaveLength(853);
   });
   // Manual recording keeps the original standalone hash selection; normal runs share the 1280 table visit.
   if (RECORD_TABLES)
