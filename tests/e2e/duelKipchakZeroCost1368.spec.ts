@@ -44,7 +44,7 @@ test('#1368 单兵种 1260 直达链接（m=r/t/1/n、与无效链接并存、�
   await expect(note).toBeVisible();
   await expect(note).toHaveAttribute('role', 'status');
   await expect(note).toHaveText(SINGLE_REPLACED_NOTE);
-  await expect.poll(() => hashQuery(page).get('a')).toBe('1233.Cumans.4.f.');
+  await expect.poll(() => hashQuery(page).get('a')).toBe('1233.Cumans.4.f');
 
   // 位于 ListHead 后、模式栏前
   const orderOk = await page.evaluate(() => {
@@ -72,17 +72,17 @@ test('#1368 单兵种 1260 直达链接（m=r/t/1/n、与无效链接并存、�
   // m=t / m=1 / m=n 及 b=1260 均正常替换且不报错
   await page.goto('./#/duel?a=1260.Cumans.4.f.&b=567.Japanese.4.f.&m=t');
   await expect(note).toHaveText(SINGLE_REPLACED_NOTE);
-  await expect.poll(() => hashQuery(page).get('a')).toBe('1233.Cumans.4.f.');
+  await expect.poll(() => hashQuery(page).get('a')).toBe('1233.Cumans.4.f');
   await expect(page.locator('#duel-res')).not.toHaveAttribute('role', 'alert');
 
   await page.goto('./#/duel?a=1260.Cumans.4.f.&b=567.Japanese.4.f.&m=1');
   await expect(note).toHaveText(SINGLE_REPLACED_NOTE);
-  await expect.poll(() => hashQuery(page).get('a')).toBe('1233.Cumans.4.f.');
+  await expect.poll(() => hashQuery(page).get('a')).toBe('1233.Cumans.4.f');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '精锐', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.goto('./#/duel?a=567.Japanese.4.f.&b=1260.Cumans.4.f.&m=n&na=10&nb=10');
   await expect(note).toHaveText(SINGLE_REPLACED_NOTE);
-  await expect.poll(() => hashQuery(page).get('b')).toBe('1233.Cumans.4.f.');
+  await expect.poll(() => hashQuery(page).get('b')).toBe('1233.Cumans.4.f');
   await expect(page.locator('#duel-res')).not.toHaveAttribute('role', 'alert');
 
   // 与旧回退提示同时出现时，换单位提示排在后面
@@ -102,12 +102,11 @@ test('#1368 单兵种 1260 直达链接（m=r/t/1/n、与无效链接并存、�
 
 test('#1368 混编 1260 直达链接自动替换、保留数量、按位置提示且改动后消失', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const ma = JSON.stringify({ civ: 'Cumans', age: '4', techs: [], team: [], rows: [{ uid: '1260', qty: '15' }] });
+  const ma = JSON.stringify({ civ: 'Cumans', age: '4', techs: [], rows: [{ uid: '1260', qty: '15' }] });
   const mb = JSON.stringify({
     civ: 'Cumans',
     age: '4',
     techs: [],
-    team: [],
     rows: [
       { uid: '1231', qty: '6' },
       { uid: '1260', qty: '8' },
@@ -137,13 +136,12 @@ test('#1368 混编 1260 直达链接自动替换、保留数量、按位置提�
     civ: 'Cumans',
     age: '4',
     techs: [],
-    team: [],
     rows: [
       { uid: '1260', qty: '15' },
       { uid: '1233', qty: '8' },
     ],
   });
-  const collideMb = JSON.stringify({ civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '567', qty: '10' }] });
+  const collideMb = JSON.stringify({ civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '567', qty: '10' }] });
   const collideQ = new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data: CURRENT_DATA, ma: collideMa, mb: collideMb });
   await page.goto(`./#/duel?${collideQ.toString()}`);
 
@@ -161,8 +159,8 @@ test('#1368 混编 1260 直达链接自动替换、保留数量、按位置提�
 
 test('#1368 选择器无 1260 且同名带后缀（混编近卫军/长矛兵/钦察 + 单兵种战车/钦察，1280/360 浅深色）', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const ma = JSON.stringify({ civ: 'Cumans', age: '4', techs: [], team: [], rows: [{ uid: '1233', qty: '10' }] });
-  const mb = JSON.stringify({ civ: 'Goths', age: '4', techs: [], team: [], rows: [{ uid: '759', qty: '10' }] });
+  const ma = JSON.stringify({ civ: 'Cumans', age: '4', techs: [], rows: [{ uid: '1233', qty: '10' }] });
+  const mb = JSON.stringify({ civ: 'Goths', age: '4', techs: [], rows: [{ uid: '759', qty: '10' }] });
   const q = new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data: CURRENT_DATA, ma, mb });
   await page.goto(`./#/duel?${q.toString()}`);
 

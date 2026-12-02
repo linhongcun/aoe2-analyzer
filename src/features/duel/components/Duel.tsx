@@ -41,8 +41,8 @@ import { UpgradeComparison } from './UpgradeComparison';
 import { Side } from './DuelSelection';
 import { canonicalizeDuelSide, resolve, isUnavail, type SideState } from '../logic/duelSide';
 
-const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] };
-const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] };
+const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
+const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
 const SIMPLE_DAMAGE = '伤害 = max(1, Σ max(0, 攻击类别 − 对应护甲类别))';
 const FULL_DAMAGE = '伤害 = max(1, Σ max(min(0, 攻击类别), 攻击类别 − 对应护甲类别))';
 

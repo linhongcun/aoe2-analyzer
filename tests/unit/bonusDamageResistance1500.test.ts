@@ -37,7 +37,7 @@ const byId = CORE.unitById;
 const bldById = CORE.buildingById;
 
 function resolveSide(uid: number, civ: string, age: number, techs: 'f' | 'c' | number[] = 'f'): Resolved {
-  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs, team: [] }, uid);
+  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs }, uid);
   if ('unavail' in res) throw new Error(`Unit ${uid} unavailable for ${civ}`);
   return res;
 }
@@ -277,7 +277,7 @@ describe('Issue 1500 单位 PK 额外伤害减免（a:24）结算、边界与全
     const be = breakEven(sicCav.F, jpnHalb.F, 10);
     expect(be.n).not.toBeNull();
     expect(be.capReached).toBe(false);
-    const ageRows = ageComparison(ctx, byId, { uid: 38, civ: 'Sicilians', team: [] }, { uid: 358, civ: 'Franks', team: [] });
+    const ageRows = ageComparison(ctx, byId, { uid: 38, civ: 'Sicilians' }, { uid: 358, civ: 'Franks' });
     const castleRow = ageRows.find((r) => r.age === 3);
     expect(castleRow?.result?.ba.dmg).toBeCloseTo(15.2, 6);
   });
@@ -309,7 +309,6 @@ describe('Issue 1500 单位 PK 额外伤害减免（a:24）结算、边界与全
           civ: 'Sicilians',
           age: 4,
           sel: sicCav.sel,
-          team: new Set<number>(),
           cmp: 'Franks',
           avail: sicCav.avail,
           techById: CORE.techById,
@@ -340,7 +339,6 @@ describe('Issue 1500 单位 PK 额外伤害减免（a:24）结算、边界与全
           civ: 'Spanish',
           age: 4,
           sel: spaPal.sel,
-          team: new Set<number>(),
           cmp: '',
           avail: spaPal.avail,
           techById: CORE.techById,

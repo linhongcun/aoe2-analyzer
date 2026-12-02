@@ -2,7 +2,7 @@ import { civByEn } from '../../../data';
 import { contactFight, contactFighterError, type ArmyRow, type ContactSummary } from '../../../domain/contactFight';
 import { isKiteEligible, type KiteSummary } from '../../../domain/contactKite';
 import { DUEL_NUMERIC_BOUNDS, type DuelKite } from '../../../domain/duelParams';
-import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
+import { unitRelicBonus } from '../../../domain/effects';
 import type { Mode, SideSpec } from '../../../domain/duelState';
 import { encodeMixedDuel, mixedDataVersion, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE } from '../../../domain/mixedFight';
@@ -42,7 +42,6 @@ export function buildEnterMixedParams(
     civ: s.civ,
     age: String(s.age),
     techs: [...s.sel].map(String),
-    team: [...new Set(s.spec.team.filter((id) => Boolean(TEAM_BONUSES[id]) && TEAM_BONUSES[id]![0] !== s.civ))].map(String),
     rows: [{ uid: String(s.u.id), qty }],
     ...(kOn ? { kite: true } : {}),
     ...(s.relics > 0 ? { relics: String(s.relics) } : {}),
@@ -56,8 +55,8 @@ export function buildEnterMixedParams(
   });
 }
 
-const DEFAULT_MIXED_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f', team: [] };
-const DEFAULT_MIXED_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f', team: [] };
+const DEFAULT_MIXED_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
+const DEFAULT_MIXED_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
 
 /** issue 1682：与默认 #/duel 点击「混编」Tab 完全同源地动态派生默认双方与帝王满科技混编参数。 */
 export function buildDefaultMixedDuelParams(ctx: SimContext, byId: Record<number, Unit>): URLSearchParams | null {

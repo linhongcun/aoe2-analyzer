@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { parsePath, resolvePath, useLocation, useNavigate } from 'react-router-dom';
 import { useCore, useTrees } from '../../data/hooks';
 import { EARLY_UNIT_AGES, militaryTechAge } from '../../domain/availabilityAge';
-import { TEAM_BONUSES, unitRelicBonus, type CivRelicBonus } from '../../domain/effects';
+import { unitRelicBonus, type CivRelicBonus } from '../../domain/effects';
 import { readQueryRelics, stripQueryRelics, withQueryRelics } from '../../domain/relicParams';
 import { decideSimCanonical, makeSimContext, simTechs, unitHashLocation, unitPath, type SimContext, type SimRoute, type SimTech } from '../../domain/simulator';
 import { applicableSimCostTechs, mergeSimCostTechs, type SimCostTech } from '../../domain/simEffectiveCost';
@@ -14,7 +14,6 @@ export interface SimState {
   civ: string;
   age: number;
   sel: Set<number>;
-  team: Set<number>;
   avail: SimTech[];
   costTechs: SimCostTech[];
   cmp: string;
@@ -50,7 +49,7 @@ function sameLocation(a: SimNavigationLocation, b: SimNavigationLocation): boole
   return a.pathname === b.pathname && a.search === b.search && a.hash === b.hash;
 }
 
-/** 模拟器状态以 URL 为唯一来源：#/unit/<id>/<civ>/<age>/<ids>/<team> */
+/** 模拟器状态以 URL 为唯一来源：#/unit/<id>/<civ>/<age>/<ids> */
 export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNavigationAdapter) {
   const core = useCore(),
     trees = useTrees(),
@@ -58,8 +57,7 @@ export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNaviga
     location = useLocation();
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const [cmp, setCmpState] = useState(() => (session.lastSim?.uid === u.id ? session.lastSim.cmp : ''));
-  const idsKey = rt.ids.join(),
-    teamKey = rt.team.join();
+  const idsKey = rt.ids.join();
   const state = useMemo<SimState | null>(() => {
     if (!ctx) return null;
     let civ =
@@ -75,8 +73,8 @@ export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNaviga
     const ok = new Set(avail.filter((x) => (x.ef || costTechIds.has(x.t.id)) && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id));
     const relicBonus = unitRelicBonus(civ, u);
     const relics = readQueryRelics(location.search, relicBonus?.maxRelics ?? 0).value;
-    return { ctx, civ, age, sel: new Set(rt.ids.filter((i) => ok.has(i))), team: new Set(rt.team), avail, costTechs, cmp, relics, relicBonus };
-  }, [ctx, u, rt.civ, rt.age, idsKey, teamKey, cmp, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+    return { ctx, civ, age, sel: new Set(rt.ids.filter((i) => ok.has(i))), avail, costTechs, cmp, relics, relicBonus };
+  }, [ctx, u, rt.civ, rt.age, idsKey, cmp, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const navigateSim = (pathname: string, search: string, civForAdapter: string, maxRelicsForAdapter: number) => {
     if (!navigationAdapter) {
       nav(pathname + search, { replace: true });
@@ -89,9 +87,8 @@ export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNaviga
     const result = navigationAdapter({ current, next, civ: civForAdapter, maxRelics: maxRelicsForAdapter });
     if (result.kind === 'navigate') nav(next, { replace: true, state: result.state });
   };
-  const go = (civ: string, age: number, sel: Iterable<number>, team: Iterable<number>) => {
-    const extraTeam = [...new Set(team)].filter((i) => TEAM_BONUSES[i]?.[0] !== civ);
-    const pathname = unitPath(u.id, civ, age, sel, extraTeam);
+  const go = (civ: string, age: number, sel: Iterable<number>) => {
+    const pathname = unitPath(u.id, civ, age, sel);
     const nextBonus = unitRelicBonus(civ, u);
     const rawSearch = navigationAdapter ? (currentHashLocation()?.search ?? location.search) : location.search;
     const nextSearch = nextBonus ? rawSearch : stripQueryRelics(rawSearch);
@@ -107,11 +104,11 @@ export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNaviga
     const rawSearch = currentHashLocation()?.search ?? location.search;
     const nextSearch = withQueryRelics(rawSearch, clamped);
     // 共享单位若仅靠会话记忆继承立陶宛，切正数圣物时一并写明文明路径，避免复制链接在新会话回退为其他文明而丢失圣物数。
-    const targetPath = clamped > 0 && !rt.civ && u.civs.length > 1 ? unitPath(u.id, state.civ, state.age, state.sel, state.team) : location.pathname;
+    const targetPath = clamped > 0 && !rt.civ && u.civs.length > 1 ? unitPath(u.id, state.civ, state.age, state.sel) : location.pathname;
     if (targetPath === location.pathname && nextSearch === rawSearch) return;
     navigateSim(targetPath, nextSearch, state.civ, state.relicBonus.maxRelics);
   };
-  const encodedSim = rt.age !== undefined || rt.ids.length > 0 || rt.team.length > 0;
+  const encodedSim = rt.age !== undefined || rt.ids.length > 0;
   useEffect(() => {
     if (!state) return;
     const liveSearch = currentHashLocation()?.search ?? location.search;
@@ -127,7 +124,7 @@ export function useSimState(u: Unit, rt: SimRoute, navigationAdapter?: SimNaviga
     }
     // 读地址栏而不是这次渲染里的 location：下一次导航可能已经写进 hash，旧的 replace 不能把它盖回去。
     const live = unitHashLocation(window.location.hash);
-    const decision = decideSimCanonical(live.pathname, rt, { civ: state.civ, age: state.age, ids: [...state.sel], team: [...state.team] });
+    const decision = decideSimCanonical(live.pathname, rt, { civ: state.civ, age: state.age, ids: [...state.sel] });
     if (decision.kind === 'ignore') return;
     session.lastSim = { uid: u.id, civ: state.civ, cmp };
     if (decision.kind === 'replace' || relicCheck.dirty) {

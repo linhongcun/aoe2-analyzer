@@ -160,7 +160,7 @@ test('#1325 回归：切文明过滤超时代显式科技不污染混编、帝�
   await expect(page.locator('#duel-a .duel-stats')).toContainText('4（穿刺）');
   await expect(page.locator('#duel-a details.duel-tech label', { hasText: '化学' }).locator('input[type="checkbox"]')).not.toBeChecked();
   const hashQuery = new URLSearchParams(page.url().slice(page.url().indexOf('?') + 1));
-  expect(hashQuery.get('a')).toBe('4.Britons.3..');
+  expect(hashQuery.get('a')).toBe('4.Britons.3.');
 
   await page.getByRole('radiogroup', { name: '模式', exact: true }).getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
@@ -187,7 +187,10 @@ test('#1325 回归：切文明过滤超时代显式科技不污染混编、帝�
   const castleSection = page.locator('[data-t="age-comparison"] section[aria-label="城堡时代对比"]');
   await expect(castleSection).toContainText('A · 重装骑射手');
   await expect(castleSection).toContainText('B · 冠军剑士');
-  await expect(castleSection.getByRole('link', { name: '打开城堡时代对阵' })).toHaveAttribute('href', /a=474\.Khitans\.3\.f\..*b=567\.Armenians\.3\.f\./);
+  await expect(castleSection.getByRole('link', { name: '打开城堡时代对阵' })).toHaveAttribute(
+    'href',
+    /a=474\.Khitans\.3\.f(?:&|$).*b=567\.Armenians\.3\.f(?:&|$)/,
+  );
 
   await castlePresetA.click();
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
@@ -217,21 +220,21 @@ test('#1325 回归：Side 与 UnavailSide 切文明按目标文明解析时代�
   await page.goto('./#/duel?a=39.Persians.3..&b=4.Britons.3..&m=1');
   await ensureDetailsOpen(page.locator('#duel-a details.duel-tech'));
   await page.locator('#duel-a details.duel-tech label', { hasText: '帕提亚战术' }).locator('input[type="checkbox"]').check();
-  expect(hashA()).toBe('39.Persians.3.436.');
+  expect(hashA()).toBe('39.Persians.3.436');
 
   await page.locator('#duel-a-unit').click();
   const unitDialogA = page.getByRole('dialog', { name: 'A 方单位', exact: true });
   await unitDialogA.getByRole('combobox').fill('Heavy Cavalry Archer');
   await unitDialogA.locator('[data-unit="474"]').click();
   await expect(page.locator('#duel-a .duel-age')).toHaveText('帝王时代');
-  expect(hashA()).toBe('474.Persians.3.436.');
+  expect(hashA()).toBe('474.Persians.3.436');
 
   await page.locator('#duel-a-civ').click();
   await page.getByRole('dialog', { name: 'A 方文明', exact: true }).locator('[data-civ="Khitans"]').click();
   await expect(page.locator('#duel-a')).toContainText('契丹');
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
   await expect(page.locator('#duel-a-age')).toHaveValue('3');
-  expect(hashA()).toBe('474.Khitans.3..');
+  expect(hashA()).toBe('474.Khitans.3.');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '无科技', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   const upgradePanel = page.locator('[data-t="upgrade-comparison"]');
@@ -247,20 +250,20 @@ test('#1325 回归：Side 与 UnavailSide 切文明按目标文明解析时代�
   await expect(page.locator('#duel-a .duel-age')).toHaveText('帝王时代');
   await ensureDetailsOpen(page.locator('#duel-a details.duel-tech'));
   await expect(page.locator('#duel-a details.duel-tech label', { hasText: '帕提亚战术' }).locator('input[type="checkbox"]')).not.toBeChecked();
-  expect(hashA()).toBe('474.Khitans.4..');
+  expect(hashA()).toBe('474.Khitans.4.');
 
   // 路径 B（UnavailSide 切文明）：城堡波希米亚步弓手（4）勾化学（47）→ 选波希米亚不可造的重装骑射手（474）→ 点「换个文明」切契丹
   await page.goto('./#/duel?a=4.Bohemians.3..&b=4.Britons.3..&m=1');
   await ensureDetailsOpen(page.locator('#duel-a details.duel-tech'));
   await page.locator('#duel-a details.duel-tech label', { hasText: '化学' }).locator('input[type="checkbox"]').check();
-  expect(hashA()).toBe('4.Bohemians.3.47.');
+  expect(hashA()).toBe('4.Bohemians.3.47');
 
   await page.locator('#duel-a-unit').click();
   const unitDialogB = page.getByRole('dialog', { name: 'A 方单位', exact: true });
   await unitDialogB.getByRole('combobox').fill('Heavy Cavalry Archer');
   await unitDialogB.locator('[data-unit="474"]').click();
   await expect(page.locator('#duel-a[data-unavailable="true"]')).toBeVisible();
-  expect(hashA()).toBe('474.Bohemians.3.47.');
+  expect(hashA()).toBe('474.Bohemians.3.47');
 
   await page.locator('#duel-a').getByRole('button', { name: '换个文明', exact: true }).click();
   await page.getByRole('dialog', { name: 'A 方文明', exact: true }).locator('[data-civ="Khitans"]').click();
@@ -268,7 +271,7 @@ test('#1325 回归：Side 与 UnavailSide 切文明按目标文明解析时代�
   await expect(page.locator('#duel-a')).toContainText('契丹');
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
   await expect(page.locator('#duel-a-age')).toHaveValue('3');
-  expect(hashA()).toBe('474.Khitans.3..');
+  expect(hashA()).toBe('474.Khitans.3.');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '无科技', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await ensureDetailsOpen(upgradePanel);

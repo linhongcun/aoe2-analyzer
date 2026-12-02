@@ -61,7 +61,7 @@ test('#1478 攻城战象与火枪手合并多建筑变体、标注训练建筑�
   const pikemanSummary = pikemanRow.getByRole('region', { name: '核对单位 PK' });
   await expect(pikemanSummary).toBeVisible();
   await expect(pikemanSummary.locator('.ud-reverse-pk-meta')).toHaveText('训练建筑：兵营 / 城楼');
-  await expect(pikemanSummary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=1746.Hindustanis.4..&b=358.Sicilians.4..&m=1');
+  await expect(pikemanSummary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=1746.Hindustanis.4.&b=358.Sicilians.4.&m=1');
 
   // 4. 窄屏 360 浅色：火枪手筛选哥特合并近卫军与精锐近卫军，PK 摘要文明名与训练建筑同享 muted 样式
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
@@ -82,7 +82,7 @@ test('#1478 攻城战象与火枪手合并多建筑变体、标注训练建筑�
   await eliteHuskarlRow.locator('[data-t="reverse-counter-pk"]').click();
   const huskarlSummary = eliteHuskarlRow.getByRole('region', { name: '核对单位 PK' });
   await expect(huskarlSummary.locator('.ud-reverse-pk-meta')).toHaveText('训练建筑：城堡 / 兵营');
-  await expect(huskarlSummary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=5.Hindustanis.4..&b=555.Goths.4..&m=1');
+  await expect(huskarlSummary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=5.Hindustanis.4.&b=555.Goths.4.&m=1');
   // 校验 .ud-reverse-pk-side > span 修正：新增第 4 子项后，文明名 span 与角色/建筑元信息保持同色同字号
   const sideSpans = await huskarlSummary
     .locator('.ud-reverse-pk-side')
@@ -146,7 +146,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   const serjeantSummary = serjeant1660.getByRole('region', { name: '核对单位 PK' });
   await expect(serjeantSummary.locator('a[id$="-counter-link"]')).toHaveAttribute('href', '#/unit/1660');
   await expect(serjeantSummary.locator('.ud-reverse-pk-meta')).toHaveText('训练建筑：城楼');
-  await expect(serjeantSummary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=751.Mayans.2..&b=1660.Sicilians.2..&m=1');
+  await expect(serjeantSummary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=751.Mayans.2.&b=1660.Sicilians.2.&m=1');
 
   // 3. 360 深色：神庙护卫（2586）筛选西西里，帝王合并 1658/1660 与 1659/1661（城堡 / 城楼），切封建仅留 1660（城楼）且因 2586 城堡单位禁用 PK
   await page.setViewportSize({ width: 360, height: 800 });

@@ -93,7 +93,6 @@ describe('#1329 软甲科技（875）中文说明译名修正与全读取方校�
           civ: 'Jurchens',
           age: 3,
           sel: new Set<number>(),
-          team: new Set<number>(),
           cmp: '',
           avail: [{ t: t875, ef: null }],
           techById: core.techById,

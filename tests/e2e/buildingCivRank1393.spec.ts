@@ -417,7 +417,7 @@ test('issue 1700 农田食物列桌面排序、时代切换、搜索与待核置
   await expect(page.locator('#building h1')).toContainText('农田');
   const section = page.locator('#building-civ-rank');
   await section.scrollIntoViewIfNeeded();
-  await expect(section).toContainText('满科技按所选时代和各文明的科技树计算，含本方常驻团队加成，无额外盟友。');
+  await expect(section).toContainText('满科技按所选时代和各文明的科技树计算，含本方常驻团队加成。');
   await expect(section).toContainText('单块新田可采食物（模型值） · 从建田到耗尽，每块田的食物量。');
   await expect(section.locator('thead th').filter({ hasText: '可采食物' })).toHaveCount(1);
   await section.getByRole('button', { name: /已知可采食物最多/ }).click();
@@ -430,7 +430,10 @@ test('issue 1700 农田食物列桌面排序、时代切换、搜索与待核置
   await expect(section.locator('tbody tr[data-civ]').last()).toHaveAttribute('data-civ', 'Mayans');
   await expect(section.locator('tr[data-civ="Sicilians"] .ucr-best')).toContainText('1018.75');
   // 切换为升序：已知值在前，玛雅待核仍置后。
-  await section.locator('thead').getByRole('button', { name: /可采食物/ }).click();
+  await section
+    .locator('thead')
+    .getByRole('button', { name: /可采食物/ })
+    .click();
   await expect(section.locator('tbody tr[data-civ]').last()).toHaveAttribute('data-civ', 'Mayans');
   await expect(section.locator('tbody tr[data-civ]').first()).not.toHaveAttribute('data-civ', 'Mayans');
   // 搜索英文片段 ma：玛雅可匹配但不因待核冒出到最前。
@@ -438,7 +441,10 @@ test('issue 1700 农田食物列桌面排序、时代切换、搜索与待核置
   await expect(section.locator('tr[data-civ="Mayans"]')).toBeVisible();
   await expect(section.locator('tbody tr[data-civ]').first()).not.toHaveAttribute('data-civ', 'Mayans');
   await section.locator('#bcr-search').fill('');
-  await section.locator('thead').getByRole('button', { name: /可采食物/ }).click();
+  await section
+    .locator('thead')
+    .getByRole('button', { name: /可采食物/ })
+    .click();
   // 黑暗时代：勃艮第提前马轭 250 居首；中国 192.5；西西里基础不放大为 175。
   await section.getByRole('radio', { name: '黑暗时代' }).click();
   await expect(section.locator('tbody tr[data-civ]').first()).toHaveAttribute('data-civ', 'Burgundians');
@@ -457,11 +463,11 @@ test('issue 1700 390px 农田展开中国/西西里/玛雅证据且零溢出', a
   await section.getByRole('button', { name: /显示其余 43 个文明/ }).click();
   await expect(section.locator('tr[data-civ="Sicilians"] .ucr-num-cell')).toContainText('1018.75');
   await section.getByRole('button', { name: '展开中国明细' }).click();
-  await expect(section.locator('tr[data-civ-detail="Chinese"]')).toContainText('马轭、重犁已生效；中国缺轮作。本方中国团队 +10%，只计一次。无额外盟友。');
+  await expect(section.locator('tr[data-civ-detail="Chinese"]')).toContainText('马轭、重犁已生效；中国缺轮作。本方中国团队 +10%，只计一次。');
   await section.getByRole('button', { name: '收起中国明细' }).click();
   await section.getByRole('button', { name: '展开西西里明细' }).click();
   await expect(section.locator('tr[data-civ-detail="Sicilians"]')).toContainText(
-    '马轭、重犁、轮作已生效；升级新增食物 ×2.25，基础 175 保持原值。含本方常驻团队加成。无额外盟友。',
+    '马轭、重犁、轮作已生效；升级新增食物 ×2.25，基础 175 保持原值。含本方常驻团队加成。',
   );
   await section.getByRole('button', { name: '收起西西里明细' }).click();
   await section.getByRole('button', { name: '展开玛雅明细' }).click();

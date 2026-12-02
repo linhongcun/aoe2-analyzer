@@ -138,8 +138,8 @@ describe('#1384 单位 PK 预算整对购买、报错逐字文案、交换比与
     );
 
     const simCtx = makeSimContext(core.techs, trees);
-    const sideA = resolve(simCtx, core.unitById, { uid: 2581, civ: 'Tupi', age: 4, techs: 'f', team: [] }, 2581);
-    const sideB = resolve(simCtx, core.unitById, { uid: 492, civ: 'Britons', age: 4, techs: 'f', team: [] }, 492);
+    const sideA = resolve(simCtx, core.unitById, { uid: 2581, civ: 'Tupi', age: 4, techs: 'f' }, 2581);
+    const sideB = resolve(simCtx, core.unitById, { uid: 492, civ: 'Britons', age: 4, techs: 'f' }, 492);
     if (isUnavail(sideA) || isUnavail(sideB)) throw new Error('expected available sides');
     const secA = realCostOf({ ...sideA.disc, cost: sideA.training.price.cost, exact: sideA.training.price.exact }, sideA.age, sideA.civ).rc.total;
     const secB = realCostOf({ ...sideB.disc, cost: sideB.training.price.cost, exact: sideB.training.price.exact }, sideB.age, sideB.civ).rc.total;
@@ -160,9 +160,9 @@ describe('#1384 单位 PK 预算整对购买、报错逐字文案、交换比与
 
   it('70 只精锐黑檀木对 42 不列颠劲弩反胜剩 8 只，拉扯对 42 日本冠军零损，交换比按单只折算', () => {
     const simCtx = makeSimContext(core.techs, trees);
-    const sideA = resolve(simCtx, core.unitById, { uid: 2581, civ: 'Tupi', age: 4, techs: 'f', team: [] }, 2581);
-    const sideB = resolve(simCtx, core.unitById, { uid: 492, civ: 'Britons', age: 4, techs: 'f', team: [] }, 492);
-    const sideChamp = resolve(simCtx, core.unitById, { uid: 567, civ: 'Japanese', age: 4, techs: 'f', team: [] }, 567);
+    const sideA = resolve(simCtx, core.unitById, { uid: 2581, civ: 'Tupi', age: 4, techs: 'f' }, 2581);
+    const sideB = resolve(simCtx, core.unitById, { uid: 492, civ: 'Britons', age: 4, techs: 'f' }, 492);
+    const sideChamp = resolve(simCtx, core.unitById, { uid: 567, civ: 'Japanese', age: 4, techs: 'f' }, 567);
     if (isUnavail(sideA) || isUnavail(sideB) || isUnavail(sideChamp)) throw new Error('expected available sides');
 
     const fightArb = groupFight(sideA.F, 70, sideB.F, 42);

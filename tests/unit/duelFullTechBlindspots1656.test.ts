@@ -126,7 +126,7 @@ describe('issue 1656: PK full-tech unmodeled preset & simulator purity', () => {
   });
 
   it('aligns mixedDuel full-tech option flags (numeric || unmodeled || cost || partial) with single duel', () => {
-    const view = resolveMixedSide(simCtx, CORE, { civ: 'Slavs', age: '4', techs: [], team: [], rows: [{ uid: '567', qty: '10' }] }, 'a');
+    const view = resolveMixedSide(simCtx, CORE, { civ: 'Slavs', age: '4', techs: [], rows: [{ uid: '567', qty: '10' }] }, 'a');
     const opt513 = view.techs.find((o) => o.t.id === 513);
     expect(opt513?.unmodeled).toBe(true);
     const mixedFull = view.techs
@@ -192,7 +192,7 @@ describe('issue 1656: Mapuche Butalmapu (1380) default inclusion, verbatim copy 
     expect(singleEval.incomplete).toBe(true);
     expect(singleEval.lines[0]?.cost).toEqual({ Food: 55, Gold: 34 });
 
-    const mixIn = { civ: 'Mapuche', age: '4', techs: ['1380'], team: [], rows: [{ uid: '2568', qty: '10' }] };
+    const mixIn = { civ: 'Mapuche', age: '4', techs: ['1380'], rows: [{ uid: '2568', qty: '10' }] };
     const mixView = resolveMixedSide(simCtx, CORE, mixIn, 'a');
     const mixPlan = mixedTrainingTransfer(prodCtx, mixIn, 'a', mixView);
     expect(mixPlan).toHaveProperty('to');

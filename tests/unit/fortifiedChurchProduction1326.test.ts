@@ -219,7 +219,7 @@ describe('#1326 强化教堂生产计算（共享 unitTrainingSites 单一事实
 
     // 混编 PK 训练费带入（城堡时代，不涉及 #1334 的帝王费雷特斯）
     const sim = makeSimContext(ctx.core.techs, ctx.trees);
-    const mixedInput = { civ: 'Armenians', age: '3', techs: [], team: [], rows: [{ uid: '1811', qty: '5' }] };
+    const mixedInput = { civ: 'Armenians', age: '3', techs: [], rows: [{ uid: '1811', qty: '5' }] };
     const transfer = mixedTrainingTransfer(ctx, mixedInput, 'a', resolveMixedSide(sim, ctx.core, mixedInput, 'a'));
     expect(transfer).toHaveProperty('to');
     if (!('to' in transfer)) throw new Error(JSON.stringify(transfer.errors));

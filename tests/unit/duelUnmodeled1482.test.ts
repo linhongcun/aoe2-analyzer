@@ -352,7 +352,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
 
   it('验收 4：URL 规范化、跨文明/跨单位裁剪（含 1948+997 保留）与外部升级比较严格拒收', () => {
     const sideData = { byId, techById, trees };
-    const fallback = { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' as const, team: [] };
+    const fallback = { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' as const };
 
     // 非法跨文明/跨单位显式 ID 自动裁剪，同时外部 upgradePlan 仍严格拒收
     for (const [uid, civ, badTid] of [
@@ -366,7 +366,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       [1948, 'Chinese', 997],
       [4, 'Romans', 884],
     ] as const) {
-      const rawSpec = { uid, civ, age: 4, ageSet: true, techs: [badTid] as number[], team: [] };
+      const rawSpec = { uid, civ, age: 4, ageSet: true, techs: [badTid] as number[] };
       const canon = canonicalizeDuelSide(CORE, rawSpec, fallback);
       expect(canon.techs, `canon ${uid}.${civ}.${badTid}`).toEqual([]);
       expect(upgradePlan(ctx, byId, canon).ok, `upgradePlan canon ${uid}.${civ}`).toBe(true);
@@ -395,7 +395,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       [1948, 'Jurchens', 997],
     ] as const) {
       const u = byId[uid]!;
-      const okSpec = { uid, civ, age: 4, ageSet: true, techs: [okTid] as number[], team: [] };
+      const okSpec = { uid, civ, age: 4, ageSet: true, techs: [okTid] as number[] };
       expect(canonicalizeDuelSide(CORE, okSpec, fallback).techs, `canon ok ${uid}.${civ}.${okTid}`).toEqual([okTid]);
       expect(keepsScopedUnmodeledTech(techById[okTid], civ, uid, u.chargeType ?? 0), `keeps ${uid}.${civ}.${okTid}`).toBe(true);
       const r = resolve(ctx, byId, okSpec, uid);
@@ -410,15 +410,15 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
     }
 
     // 切文明与切单位裁剪
-    const khiPike = { uid: 358, civ: 'Khitans', age: 4, ageSet: true, techs: [67, 1006] as number[], team: [] };
+    const khiPike = { uid: 358, civ: 'Khitans', age: 4, ageSet: true, techs: [67, 1006] as number[] };
     expect(switchSideCiv(sideData, khiPike, byId[358]!, 'Japanese').techs).toEqual([67]);
     expect(switchSideUnit(techById, khiPike, 1372, byId[1372]!.chargeType ?? 0).techs).toEqual([67]);
 
-    const byzFfs = { uid: 532, civ: 'Byzantines', age: 4, ageSet: true, techs: [909] as number[], team: [] };
+    const byzFfs = { uid: 532, civ: 'Byzantines', age: 4, ageSet: true, techs: [909] as number[] };
     expect(switchSideCiv(sideData, byzFfs, byId[532]!, 'Japanese').techs).toEqual([]);
     expect(switchSideUnit(techById, byzFfs, 539, byId[539]!.chargeType ?? 0).techs).toEqual([]);
 
-    const jurLou = { uid: 1948, civ: 'Jurchens', age: 4, ageSet: true, techs: [199, 997] as number[], team: [] };
+    const jurLou = { uid: 1948, civ: 'Jurchens', age: 4, ageSet: true, techs: [199, 997] as number[] };
     expect(switchSideUnit(techById, jurLou, 1948, byId[1948]!.chargeType ?? 0).techs).toEqual([199, 997]);
     expect(switchSideUnit(techById, jurLou, 539, byId[539]!.chargeType ?? 0).techs).toEqual([199]);
     expect(filterExplicitTechsForUnit([199, 997], techById, 1948, 'Jurchens', byId[1948]!.chargeType ?? 0)).toEqual([199, 997]);
@@ -429,7 +429,6 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       civ,
       age: '4',
       techs,
-      team: [] as string[],
       rows: uids.map((uid) => ({ uid, qty: '10' })),
     });
     // 1) 契丹 [1922, 1372] + 1006：仅 A1 命中札甲
@@ -482,7 +481,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
   });
 
   it('验收 6：单位满科技对照（358/6/283/532/529/1103/2704 及单文明 1922/1793/1302）、PK 跳转与零内部字段泄漏', () => {
-    // 1) 358 长枪兵 & 6 精锐掷矛手：契丹行含「近战伤害反弹 · 札甲」，1006 已纳入 f 预设，跳转保持 .f.
+    // 1) 358 长枪兵 & 6 精锐掷矛手：契丹行含「近战伤害反弹 · 札甲」，1006 已纳入 f 预设，跳转保持 .f
     for (const [uid, oppCiv] of [
       [358, 'Japanese'],
       [6, 'Britons'],
@@ -495,16 +494,16 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       expect(khiRow.activeUnmodeledTechIds).toContain(1006);
       const href = buildCivRankDuelHref(uid, khiRow, oppRow, 4, rank.combatKind);
       const aParam = new URLSearchParams(href.split('?')[1]).get('a')!;
-      expect(aParam).toBe(`${uid}.Khitans.4.f.`);
+      expect(aParam).toBe(`${uid}.Khitans.4.f`);
     }
 
-    // 2) 283 重装骑士：罗马行含「蓄力增伤攻击 · 野战军」，884 在 f 预设内故跳转保持 .f.
+    // 2) 283 重装骑士：罗马行含「蓄力增伤攻击 · 野战军」，884 在 f 预设内故跳转保持 .f
     const cavRank = buildUnitCivRank(ctx, byId[283]!, 4);
     const romRow = cavRank.rows.find((r) => r.civ === 'Romans')!;
     const frkRow = cavRank.rows.find((r) => r.civ === 'Franks')!;
     expect(romRow.unmodeledPills).toContain('蓄力增伤攻击 · 野战军');
     expect(romRow.selTechIds).toContain(884);
-    expect(new URLSearchParams(buildCivRankDuelHref(283, romRow, frkRow, 4, cavRank.combatKind).split('?')[1]).get('a')).toBe('283.Romans.4.f.');
+    expect(new URLSearchParams(buildCivRankDuelHref(283, romRow, frkRow, 4, cavRank.combatKind).split('?')[1]).get('a')).toBe('283.Romans.4.f');
 
     // 3) 532 快速喷火船（20/37）、529 喷火船（29/56）、1103 喷火箭船（29/56）：精确文明覆盖数与显式 909 跳转
     const rank532 = buildUnitCivRank(ctx, byId[532]!, 4);
@@ -516,7 +515,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
     expect(jpn532.unmodeledPills).not.toContain('充能远程攻击 · 虹吸管');
     const a532 = new URLSearchParams(buildCivRankDuelHref(532, byz532, jpn532, 4, rank532.combatKind).split('?')[1]).get('a')!;
     expect(byz532.selTechIds).toContain(909);
-    expect(a532).toBe('532.Byzantines.4.f.');
+    expect(a532).toBe('532.Byzantines.4.f');
 
     for (const uid of [529, 1103]) {
       const rank = buildUnitCivRank(ctx, byId[uid]!, 4);

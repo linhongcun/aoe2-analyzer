@@ -87,10 +87,10 @@ async function landed(page: Page, hash: string) {
   return before;
 }
 const CASES: [string, string, RegExp, string][] = [
-  ['A 空', '#/duel?a=39..3.f.&b=39.Magyars.3.f.&m=r&bud=3000', /a=39\.Armenians\.3\.f\./, 'b=39.Magyars.3.f.'],
-  ['A 未知', '#/duel?a=39.Foo.3.f.&b=39.Magyars.3.f.&m=r&bud=3000', /a=39\.Armenians\.3\.f\./, 'b=39.Magyars.3.f.'],
-  ['B 空', '#/duel?a=39.Magyars.3.f.&b=39..3.f.&m=r&bud=3000', /b=39\.Armenians\.3\.f\./, 'a=39.Magyars.3.f.'],
-  ['B 未知', '#/duel?a=39.Magyars.3.f.&b=39.Foo.3.f.&m=r&bud=3000', /b=39\.Armenians\.3\.f\./, 'a=39.Magyars.3.f.'],
+  ['A 空', '#/duel?a=39..3.f.&b=39.Magyars.3.f.&m=r&bud=3000', /a=39\.Armenians\.3\.f(?:&|$)/, 'b=39.Magyars.3.f'],
+  ['A 未知', '#/duel?a=39.Foo.3.f.&b=39.Magyars.3.f.&m=r&bud=3000', /a=39\.Armenians\.3\.f(?:&|$)/, 'b=39.Magyars.3.f'],
+  ['B 空', '#/duel?a=39.Magyars.3.f.&b=39..3.f.&m=r&bud=3000', /b=39\.Armenians\.3\.f(?:&|$)/, 'a=39.Magyars.3.f'],
+  ['B 未知', '#/duel?a=39.Magyars.3.f.&b=39.Foo.3.f.&m=r&bud=3000', /b=39\.Armenians\.3\.f(?:&|$)/, 'a=39.Magyars.3.f'],
 ];
 for (const [name, hash, want, other] of CASES)
   test(`D #141 ${name}文明：URL 用 replace 规范成页面实际文明`, async ({ page }) => {
@@ -108,7 +108,7 @@ for (const [name, hash, want, other] of CASES)
   });
 
 test('D #141 合法文明：URL 一字不改', async ({ page }) => {
-  const hash = '#/duel?a=39.Romans.3.f.&b=39.Magyars.3.f.&m=r&bud=3000';
+  const hash = '#/duel?a=39.Romans.3.f&b=39.Magyars.3.f&m=r&bud=3000';
   await landed(page, hash);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => location.hash)).toBe(hash);

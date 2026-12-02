@@ -12,10 +12,10 @@ test('#124「换个文明」打开文明选择器，选能造的文明后 URL �
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page).toHaveURL(/a=39\.Aztecs\./);
 });
-test('#124 B 方点「换成骑马弩兵」只改 b，保留时代/科技/团队字段', async ({ page }) => {
+test('#124 B 方点「换成骑马弩兵」只改 b，保留时代与科技并去除退役团队段', async ({ page }) => {
   await page.goto('#/duel?a=39.Magyars.3.f.&b=39.Franks.3.f.1-2&m=1');
   await page.locator('#duel-b').getByRole('button', { name: '换成骑马弩兵' }).click();
-  await expect(page).toHaveURL(/b=2700\.Franks\.3\.f\.1-2/);
+  await expect(page).toHaveURL(/b=2700\.Franks\.3\.f(?:&|$)/);
   await expect(page).toHaveURL(/a=39\.Magyars\./);
   await expect(page.locator('#duel-res')).toBeVisible();
 });

@@ -191,6 +191,6 @@ describe('文明详情套件装配', () => {
     expect(mongols.ty.length).toBeGreaterThan(0);
     expect(mongols.op.length).toBeGreaterThan(0);
     const detail = readFileSync('src/features/civs/components/CivDetail.tsx', 'utf8');
-    expect(detail).toContain('团战位置和开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。');
+    expect(detail).toContain('开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。');
   });
 });

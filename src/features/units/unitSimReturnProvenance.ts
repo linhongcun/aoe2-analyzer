@@ -25,14 +25,12 @@ function strictUnitRoute(pathname: string): SimRoute | null {
   const id = Number(match[1]);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const ids = (match[4] ?? '').split(',').filter(Boolean).map(Number);
-  const team = (match[5] ?? '').split(',').filter(Boolean).map(Number);
-  if ([...ids, ...team].some((value) => !Number.isSafeInteger(value))) return null;
+  if (ids.some((value) => !Number.isSafeInteger(value))) return null;
   return {
     id,
     civ: match[2] || undefined,
     age: match[3] ? Number(match[3]) : undefined,
     ids,
-    team,
   };
 }
 

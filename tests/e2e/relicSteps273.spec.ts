@@ -2,8 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const url = (q: Record<string, string>) =>
-  './#/relic-income?' +
-  new URLSearchParams({ v: '1', civ: 'Franks', count: '1', minutes: '10', target: '0', a1: '', a2: '', a3: '', gtr: '0', atheism: 'none', ...q }).toString();
+  './#/relic-income?' + new URLSearchParams({ v: '1', civ: 'Franks', count: '1', minutes: '10', target: '0', gtr: '0', atheism: 'none', ...q }).toString();
 const ZH: Record<string, string> = { Gold: '黄金', Food: '食物' };
 const UNIT: Record<string, string> = { Gold: '金', Food: '食物' };
 const n = (s: string) => Number(s.replace(/[^\d.+-]/g, ''));
@@ -24,7 +23,7 @@ const CASES: [string, Record<string, string>, Record<string, number>][] = [
   ['法兰克', {}, { Gold: 30 }],
   ['勃艮第（原来有「通用规则 · 食物 +0」）', { civ: 'Burgundians' }, { Gold: 30, Food: 20 }],
   ['阿兹特克', { civ: 'Aztecs' }, { Gold: 39.9 }],
-  ['法兰克 + 队友阿兹特克、勃艮第，2 件', { count: '2', a1: 'Aztecs', a2: 'Burgundians' }, { Gold: 79.8, Food: 40 }],
+  ['印度斯坦 + 大干道，2 件', { civ: 'Hindustanis', count: '2', gtr: '1' }, { Gold: 66 }],
 ];
 for (const [name, q, cards] of CASES)
   test(`#273 ${name}：没有 +0 的单步，各资源单步之和等于卡片数值`, async ({ page }) => {
@@ -42,8 +41,8 @@ for (const [name, q, cards] of CASES)
     }
   });
 
-test('#273 暂停计算的单步仍显示（多个无神论来源）', async ({ page }) => {
-  await page.goto(url({ atheism: 'multiple', a1: 'Aztecs', a2: 'Burgundians', count: '2', target: '100' }), { waitUntil: 'networkidle' });
+test('#273 暂停计算的单步仍显示（历史链接多个无神论来源）', async ({ page }) => {
+  await page.goto(url({ civ: 'Aztecs', atheism: 'multiple', count: '2', target: '100' }), { waitUntil: 'networkidle' });
   await expect(page.getByTestId('relic-result')).toHaveAttribute('data-status', 'paused');
   const rows = await steps(page);
   expect(rows.some((r) => r.text.includes('受影响贡献暂停计算'))).toBe(true);

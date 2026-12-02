@@ -363,7 +363,7 @@ test('unit duel: default Paladin vs Halberdier, URL state, modes', async ({ page
   await page.keyboard.press('Enter');
   await expect(page.locator('#duel-b .duel-side-title')).toContainText('冠军剑士');
   await page.locator('#duel-b').getByRole('radio', { name: '无科技', exact: true }).click();
-  await expect(page).toHaveURL(/b=\d+\.[A-Za-z]+\.\d\.\./);
+  await expect(page).toHaveURL(/b=\d+\.[A-Za-z]+\.\d\.(?:&|$)/);
   const url = page.url();
   await page.reload();
   expect(page.url()).toBe(url);
@@ -385,7 +385,7 @@ test('unit duel: elite toggle, civ picker, tech panel', async ({ page }) => {
   await page.locator('#duel-a summary').click();
   await expect(page.locator('#duel-a-sim .simtab')).toBeVisible();
   await page.locator('#duel-a-sim label.simt input').first().uncheck();
-  await expect(page).toHaveURL(/a=531\.Franks\.4\.[\d-]+\./);
+  await expect(page).toHaveURL(/a=531\.Franks\.4\.[\d-]+(?:&|$)/);
 });
 
 test('unit duel: mobile layout stacks sides', async ({ page }) => {
@@ -417,9 +417,9 @@ test('civ bonus rows open evidence dialog and link to bonus detail', async ({ pa
   await expect(page.locator('#bonus h1')).toContainText('磨坊科技免费');
 });
 
-test('team bonus detail notes allies; bonus list filters; Ctrl+K finds bonuses', async ({ page }) => {
+test('team bonus detail notes 1v1 standing; bonus list filters; Ctrl+K finds bonuses', async ({ page }) => {
   await page.goto('./#/civ/Franks/bonus/team');
-  await expect(page.locator('#bonus')).toContainText('作用于盟友');
+  await expect(page.locator('#bonus')).toContainText('1v1 本方常驻');
   await page.goto('./#/bonuses');
   await page.locator('#blist li').first().waitFor();
   const all = await page.locator('#blist li').count();

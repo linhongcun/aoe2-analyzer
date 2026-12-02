@@ -330,7 +330,6 @@ describe('#1496 科技模拟器同源研究费用计算', () => {
             civ: 'Italians',
             age: 4,
             sel,
-            team: new Set<number>(),
             cmp: '',
             avail,
             techById: CORE.techById,

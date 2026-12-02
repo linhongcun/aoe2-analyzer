@@ -1,6 +1,5 @@
 import { DAT, toEffects, type DatEco, type DatTech } from '../../../domain/datEffects';
 import { getProjectileGuidanceScope } from '../../../domain/duelUnmodeledEco';
-import { TEAM_BONUSES } from '../../../domain/effects';
 import { NON_PRICING_RESOURCE_SET } from '../../../domain/gameIds';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { PRODUCTION_UNLOCK_TECH_IDS, freeProductionTechs, productionBuildings, type ProductionContext } from '../../../domain/production';
@@ -180,21 +179,6 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
       omitted.push(`${tech.zh}（${combatOnly ? '仅影响战斗' : '不改变本方训练单价或解锁'}）`);
     } else {
       fail('techs', `${tech.zh}有尚未核实的训练条件。`);
-    }
-  }
-  for (const id of new Set(input.team.map(Number))) {
-    const [civ, name] = TEAM_BONUSES[id]!;
-    if (civ === input.civ) continue;
-    const data = DAT.civs[civ]?.team;
-    if (
-      !data?.combat ||
-      !data.rules.length ||
-      data.eco.length ||
-      data.rules.some((rule) => toEffects(rule.fx).length !== rule.fx.length || rule.fx.some((effect) => effect.s === 'bt'))
-    ) {
-      fail('team', `${name}的团队条件无法完整带入训练总价。`);
-    } else {
-      omitted.push(`${name}（仅影响战斗）`);
     }
   }
   if (errors.length) return { errors };

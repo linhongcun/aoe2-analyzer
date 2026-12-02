@@ -62,19 +62,18 @@ const constructionOut = (civ: string) =>
   );
 const RELIC = relicJson as unknown as RelicIncomeData;
 const RELIC_MOD: Record<string, 'aztecs' | 'burgundians'> = { Aztecs: 'aztecs', Burgundians: 'burgundians' };
-/** 圣物收益：本方是该文明、或队友 1 是该文明（本方法兰克），去掉该团队修正后收入是否变化；两种都变才算「本方与队友都计入」 */
-function relicChanges(civ: string): { own: boolean; ally: boolean } {
+/** 圣物收益：1v1 本方是该文明时，去掉该团队修正后收入是否变化 */
+function relicChanges(civ: string): { own: boolean } {
   const mod = RELIC_MOD[civ];
-  if (!mod) return { own: false, ally: false };
+  if (!mod) return { own: false };
   const without: RelicIncomeData = { ...RELIC, modifiers: { ...RELIC.modifiers, [mod]: { ...RELIC.modifiers[mod], civ: '__removed__' } } };
   const own = { ...newRelicIncomeConfig(), civ, count: '3' };
-  const ally = { ...newRelicIncomeConfig(), civ: 'Franks', count: '3', allies: [civ, '', ''] as [string, string, string] };
   const out = (c: typeof own, d: RelicIncomeData) => JSON.stringify(calculateRelicIncome(c, d).resources);
-  return { own: out(own, RELIC) !== out(own, without), ally: out(ally, RELIC) !== out(ally, without) };
+  return { own: out(own, RELIC) !== out(own, without) };
 }
 /** 工具的真实计算：去掉这条团队加成后结果是否变化 */
 function changes(b: CivBonusEnt, tool: string, name = ''): boolean {
-  if (tool === 'relic' || /圣物/.test(name)) return relicChanges(b.civ).own || relicChanges(b.civ).ally;
+  if (tool === 'relic' || /圣物/.test(name)) return relicChanges(b.civ).own;
   switch (tool) {
     case 'sim':
       return simSupport(b.civ) && simOut(b.civ) !== withoutTeam(b.civ, () => simOut(b.civ));
@@ -90,9 +89,9 @@ function changes(b: CivBonusEnt, tool: string, name = ''): boolean {
       throw new Error(`未知工具 ${tool}：bonusUsage 新增工具时请在本测试补上对照`);
   }
 }
-/** 「说明计入的是自己的团队加成，还是队友给的」 */
+/** 1v1 口径：诚实标明是否计入团队加成/本方常驻，且不再出现队友/盟友措辞 */
 const CONSTRUCTION_TEAM = new Set(['Bohemians', 'Britons', 'Bulgarians', 'Celts', 'Goths', 'Huns', 'Lithuanians', 'Malians']);
-const WHOSE = /本文明|自己|本方|队友|盟友/;
+const WHOSE = /团队加成|本方|未计入|已计入/;
 
 describe('#331 团队加成：清单', () => {
   it('团队加成共 56 条，其中 src = eco 的 22 条（f856c9e：dat 27 / eco 22 / text 7）', () => {
@@ -143,7 +142,8 @@ describe('#331 22 条团队加成都有「各工具计入情况」，写法和�
           '有施工工具一行',
         ).toContain('construction');
       for (const l of lines) {
-        expect(l.note, `${l.name}：写明自己的 / 队友给的`).toMatch(WHOSE);
+        expect(l.note, `${l.name}：诚实写明 1v1 计入情况`).toMatch(WHOSE);
+        expect(l.note, `${l.name}：不再残留队友/盟友措辞`).not.toMatch(/队友|盟友/);
         expect(l.on, `${l.name}：不能是「未逐条核对」，要下结论`).not.toBeNull();
         expect(l.on, `${l.name}：标签与去掉后重算的结果一致`).toBe(changes(b!, l.tool, l.name));
       }
@@ -227,23 +227,22 @@ describe('#331 正向对照：去掉团队加成后工具结果确实会变（�
       W.automatic.splice(0, W.automatic.length, ...saved);
     }
   });
-  it('圣物收益：阿兹特克、勃艮第团队加成在本方与队友两种情况下，去掉后收入都会变', () => {
-    expect(relicChanges('Aztecs')).toEqual({ own: true, ally: true });
-    expect(relicChanges('Burgundians')).toEqual({ own: true, ally: true });
+  it('圣物收益：阿兹特克、勃艮第团队加成在 1v1 本方选用时，去掉后收入都会变', () => {
+    expect(relicChanges('Aztecs')).toEqual({ own: true });
+    expect(relicChanges('Burgundians')).toEqual({ own: true });
   });
 });
 
-// [Steve 2026-10-22 确认] 「写清每条团队加成在哪些工具里计入」：圣物收益工具（#/relic-income）按「本方 + 最多三名队友」计入阿兹特克（圣物 +33% 黄金）
-// 与勃艮第（圣物额外产食物）的团队加成，但 bonusUsage.ts 的工具清单里没有圣物收益。严格读法：这两条的各工具计入情况也要列出圣物收益（已计入，本方与队友都算）。
+// [Steve 2026-10-22 确认] & #1773 1v1 收口：圣物收益工具按 1v1 本方文明计入阿兹特克（圣物 +33% 黄金）与勃艮第（圣物额外产食物）团队加成。
 describe('[Steve 2026-10-22 确认] 圣物收益工具计入的团队加成也写进各工具计入情况', () => {
   for (const id of ['Aztecs-team', 'Burgundians-team'])
-    it(`${id}：各工具计入情况里有圣物收益，已计入，并写明本方与队友都计入`, () => {
+    it(`${id}：各工具计入情况里有圣物收益，已计入，并写明 1v1 本方自动生效且不含队友措辞`, () => {
       const lines = bonusUsage(TEAM22.find((x) => x.id === id)!);
       const relic = lines.find((l) => /圣物/.test(l.name));
       expect(relic, '有圣物收益一行').toBeDefined();
       expect(relic!.on).toBe(true);
-      expect(relicChanges(id.split('-')[0]!)).toEqual({ own: true, ally: true });
-      expect(relic!.note).toMatch(/本方|自己|本文明/);
-      expect(relic!.note).toMatch(/队友/);
+      expect(relicChanges(id.split('-')[0]!)).toEqual({ own: true });
+      expect(relic!.note).toMatch(/本方/);
+      expect(relic!.note).not.toMatch(/队友|盟友/);
     });
 });

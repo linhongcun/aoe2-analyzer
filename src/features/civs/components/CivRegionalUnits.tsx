@@ -20,7 +20,7 @@ export function CivRegionalUnits({ civ, units }: { civ: string; units: readonly 
             const base = line[0]!;
             if (line.length === 1)
               return (
-                <Link key={base.id} className="civ-regional-single" to={unitPath(base.id, civ, base.age, [], [])}>
+                <Link key={base.id} className="civ-regional-single" to={unitPath(base.id, civ, base.age, [])}>
                   <UnitIcon u={base} />
                   {base.zh}
                 </Link>
@@ -36,7 +36,7 @@ export function CivRegionalUnits({ civ, units }: { civ: string; units: readonly 
                 <ol aria-label={`${base.zh}升级路线`}>
                   {line.map((u, index) => (
                     <li key={u.id}>
-                      <Link to={unitPath(u.id, civ, u.age, [], [])}>
+                      <Link to={unitPath(u.id, civ, u.age, [])}>
                         <span>{u.zh}</span>
                         <small aria-hidden="true">{index === 0 ? '基础' : '升级'}</small>
                       </Link>

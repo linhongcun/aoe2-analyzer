@@ -18,7 +18,6 @@ const props = (id = 24, civ = 'Chinese', selected: number[] = [437]): SimPanelPr
     civ,
     age: 4,
     sel,
-    team: new Set(),
     cmp: '',
     avail: simTechs(ctx, u, civ),
     techById,

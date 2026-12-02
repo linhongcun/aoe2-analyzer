@@ -65,9 +65,7 @@ test('issue 1700 PC1280 农田同源样例与养鱼场待核边界', async ({ pa
   ] as const)
     await expect(chinese.locator(`[data-step="${step}"] [data-field="total"]`)).toHaveText(value);
   await expect(chinese.locator('[data-step="4"]')).toContainText('缺轮作');
-  await expect(farm).toContainText(
-    '默认比较：含本方常驻团队加成，无额外盟友。中国自身的团队效果只计一次。另有中国盟友：仍按自己的科技树计算。拥有轮作的文明可计轮作。联机叠加值待核，不参与默认排序。',
-  );
+  await expect(farm).toContainText('默认比较按 1v1 口径计算，含本方常驻团队加成。中国自身的团队效果只计一次；拥有轮作的文明可计轮作。');
   await expect(farm.getByRole('link', { name: '轮作', exact: true })).toHaveCount(0);
 
   await farm.getByRole('radio', { name: '中国', exact: true }).focus();

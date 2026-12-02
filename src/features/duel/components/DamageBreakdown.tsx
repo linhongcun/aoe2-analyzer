@@ -14,7 +14,6 @@ interface Side {
   civ: string;
   age: number;
   sel: Set<number>;
-  spec: { team: number[] };
   F: Fighter;
   disc: CostDiscount;
   training: { price: { cost: CostDiscount['cost'] } };
@@ -52,7 +51,7 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
         ] as const
       ).map(([side, attacker, defender]) => {
         const d = damageBreakdown(attacker.F, defender.F);
-        const trace = damageSources(ctx, attacker.u, attacker.civ, attacker.age, attacker.sel, new Set(attacker.spec.team), attacker.relics ?? 0);
+        const trace = damageSources(ctx, attacker.u, attacker.civ, attacker.age, attacker.sel, new Set(), attacker.relics ?? 0);
         return (
           <section key={side} aria-label={`${side} 伤害拆解`}>
             <h3 className="damage-heading">

@@ -63,7 +63,7 @@ describe('#1707 source counterfactuals', () => {
     const extra: string[] = [];
     simulate(ctx, unit(5), 'Hindustanis', 4, selected, new Set([team]), undefined, 0, { onApplied: (origin) => extra.push(origin.key) });
     expect(extra).not.toContain('own-team:Turks');
-    expect(buildCivRankDuelHref(5, hindu, turk, 4, 'normal')).toContain('a=5.Hindustanis.4.f.&b=5.Turks.4.f.&m=r&bud=3000');
+    expect(buildCivRankDuelHref(5, hindu, turk, 4, 'normal')).toContain('a=5.Hindustanis.4.f&b=5.Turks.4.f&m=r&bud=3000');
   });
 
   it('omits all steps of one building life source, never projects attack/food/arrow effects, and reuses its base', () => {

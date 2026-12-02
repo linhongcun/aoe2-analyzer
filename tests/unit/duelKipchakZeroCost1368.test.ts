@@ -221,8 +221,8 @@ describe('#1368 零造价与不足 1 个统一口径', () => {
 
   it('等采集时间不足 1 个：卡片与战斗数量均为 0，单侧与双侧文案逐字一致', () => {
     const simCtx = makeSimContext(core.techs, trees);
-    const sideA = resolve(simCtx, core.unitById, { uid: 1233, civ: 'Cumans', age: 4, ageSet: true, techs: 'f', team: [] }, 1233);
-    const sideB = resolve(simCtx, core.unitById, { uid: 567, civ: 'Japanese', age: 4, ageSet: true, techs: 'f', team: [] }, 567);
+    const sideA = resolve(simCtx, core.unitById, { uid: 1233, civ: 'Cumans', age: 4, ageSet: true, techs: 'f' }, 1233);
+    const sideB = resolve(simCtx, core.unitById, { uid: 567, civ: 'Japanese', age: 4, ageSet: true, techs: 'f' }, 567);
     expect(isUnavail(sideA)).toBe(false);
     expect(isUnavail(sideB)).toBe(false);
     if (isUnavail(sideA) || isUnavail(sideB)) return;
@@ -261,8 +261,8 @@ describe('#1368 零造价与不足 1 个统一口径', () => {
 
   it('等资源 / 等采集时间不足 1 个或零造价切入混编时不虚增为 10，非预算模式保留默认 10', () => {
     const simCtx = makeSimContext(core.techs, trees);
-    const sideA = resolve(simCtx, core.unitById, { uid: 1236, civ: 'Lithuanians', age: 4, ageSet: true, techs: 'f', team: [] }, 1236);
-    const sideB = resolve(simCtx, core.unitById, { uid: 567, civ: 'Japanese', age: 4, ageSet: true, techs: 'f', team: [] }, 567);
+    const sideA = resolve(simCtx, core.unitById, { uid: 1236, civ: 'Lithuanians', age: 4, ageSet: true, techs: 'f' }, 1236);
+    const sideB = resolve(simCtx, core.unitById, { uid: 567, civ: 'Japanese', age: 4, ageSet: true, techs: 'f' }, 567);
     if (isUnavail(sideA) || isUnavail(sideB)) throw new Error('Expected available sides');
 
     const rParams = buildEnterMixedParams(sideA, sideB, 'r', { na: 10, nb: 10, cntA: 0, cntB: 1 }, { a: false, b: false });

@@ -25,7 +25,7 @@ function engine(source: ChampiContext, civ: string, id: number, age: number) {
   const stats = simulate(sim, unit, civ, age, selected, new Set());
   return { stats, selected: [...selected].sort((a, b) => a - b), fighter: fighterFrom(unit, stats) };
 }
-const NO_SIDE: SideSpec = { uid: 0, civ: '', age: 4, techs: [], team: [] };
+const NO_SIDE: SideSpec = { uid: 0, civ: '', age: 4, techs: [] };
 
 describe('#657 蔷琵有限同代接触对照', () => {
   it('两条native参考保持Muisca/Franks身份、封建真实弓手和城堡同时击杀', () => {
@@ -37,8 +37,8 @@ describe('#657 蔷琵有限同代接触对照', () => {
     for (const preset of presets) {
       const row = ok(preset.result);
       const params = new URLSearchParams(row.pkPath.split('?')[1]);
-      expect(parseSide(params.get('a'), NO_SIDE)).toMatchObject({ civ: 'Muisca', age: preset.age, techs: 'c', team: [] });
-      expect(parseSide(params.get('b'), NO_SIDE)).toMatchObject({ civ: 'Franks', age: preset.age, techs: 'c', team: [] });
+      expect(parseSide(params.get('a'), NO_SIDE)).toMatchObject({ civ: 'Muisca', age: preset.age, techs: 'c' });
+      expect(parseSide(params.get('b'), NO_SIDE)).toMatchObject({ civ: 'Franks', age: preset.age, techs: 'c' });
       expect(params.get('m')).toBe('1');
       const a = engine(data, row.a.civ, row.a.unit.id, preset.age);
       const b = engine(data, row.b.civ, row.b.unit.id, preset.age);
@@ -48,7 +48,6 @@ describe('#657 蔷琵有限同代接触对照', () => {
       expect(row.b.techIds).toEqual(b.selected);
       expect(row.result).toEqual(duel(a.fighter, b.fighter));
       expect(row.a.spec.techs).toBe('c');
-      expect(row.b.spec.team).toEqual([]);
       expect(unitAvailable(data, row.a.civ, row.a.unit.id, preset.age)).toBe(true);
       expect(unitAvailable(data, row.b.civ, row.b.unit.id, preset.age)).toBe(true);
       for (const side of [row.a, row.b]) {
@@ -56,8 +55,8 @@ describe('#657 蔷琵有限同代接触对照', () => {
         expect(side.techIds.every((id) => techAvailable(data, side.civ, id, preset.age))).toBe(true);
       }
     }
-    expect(ok(presets[0]!.result).pkPath).toBe('/duel?a=2588.Muisca.2.c.&b=4.Franks.2.c.&m=1');
-    expect(ok(presets[1]!.result).pkPath).toBe('/duel?a=2552.Muisca.3.c.&b=77.Franks.3.c.&m=1');
+    expect(ok(presets[0]!.result).pkPath).toBe('/duel?a=2588.Muisca.2.c&b=4.Franks.2.c&m=1');
+    expect(ok(presets[1]!.result).pkPath).toBe('/duel?a=2552.Muisca.3.c&b=77.Franks.3.c&m=1');
     expect(ok(presets[1]!.result).candidateOutcome).toBe('draw');
     expect(ok(presets[1]!.result).result.winner).toBe('draw');
   });

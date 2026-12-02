@@ -36,7 +36,7 @@ export function swapSingleDuelParams(sp: URLSearchParams, a: SideState, b: SideS
   return next;
 }
 
-/** issue 1279：混编对战一键互换 A / B 双方（文明、时代、科技、团队与全部兵种行）。 */
+/** issue 1279：混编对战一键互换 A / B 双方（文明、时代、科技与全部兵种行）。 */
 export function swapMixedDuelInput(input: MixedDuelInput): MixedDuelInput {
   return { ...input, a: input.b, b: input.a };
 }

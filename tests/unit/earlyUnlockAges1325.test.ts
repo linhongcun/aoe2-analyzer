@@ -203,14 +203,14 @@ describe('#1325 验收 1 & 2：3 处单位提前解锁修正（PK、持续生产
     expect(treeEarliestAge('Khitans', 'u', 474)).toBe(3);
 
     // 单位 PK：a=474.Khitans.3.. 保持城堡时代，不再静默跳至帝王
-    const duelCastle = resolve(sim, ctx.core.unitById, { uid: 474, civ: 'Khitans', age: 3, ageSet: true, techs: [], team: [] }, 474);
+    const duelCastle = resolve(sim, ctx.core.unitById, { uid: 474, civ: 'Khitans', age: 3, ageSet: true, techs: [] }, 474);
     expect(isUnavail(duelCastle)).toBe(false);
     if (isUnavail(duelCastle)) throw new Error('Expected Khitans HCA available in Castle Age');
     expect(duelCastle.age).toBe(3);
     expect(duelCastle.earlyAgeMarker).toEqual({ unitId: 474, civ: 'Khitans', age: 3 });
 
     // 封建时代仍不可用（PK 落回目录时代 4，持续生产拒绝）
-    const duelFeudal = resolve(sim, ctx.core.unitById, { uid: 474, civ: 'Khitans', age: 2, ageSet: true, techs: [], team: [] }, 474);
+    const duelFeudal = resolve(sim, ctx.core.unitById, { uid: 474, civ: 'Khitans', age: 2, ageSet: true, techs: [] }, 474);
     expect(isUnavail(duelFeudal)).toBe(false);
     if (!isUnavail(duelFeudal)) expect(duelFeudal.age).toBe(4);
     expect(productionBuildings(ctx, prodConfig({ civ: 'Khitans', age: 2 }), ctx.core.unitById[474]!)).toEqual([]);
@@ -232,10 +232,8 @@ describe('#1325 验收 1 & 2：3 处单位提前解锁修正（PK、持续生产
     expect(army.ledger.find((e) => e.id === 218)).toMatchObject({ status: 'planned', cost: { Food: 450, Gold: 250 } });
 
     // 混编 PK：城堡时代合法，封建时代拒绝
-    expect(resolveMixedSide(sim, ctx.core, { civ: 'Khitans', age: '3', techs: [], team: [], rows: [{ uid: '474', qty: '5' }] }, 'a').errors).toEqual([]);
-    expect(
-      resolveMixedSide(sim, ctx.core, { civ: 'Khitans', age: '2', techs: [], team: [], rows: [{ uid: '474', qty: '5' }] }, 'a').errors.length,
-    ).toBeGreaterThan(0);
+    expect(resolveMixedSide(sim, ctx.core, { civ: 'Khitans', age: '3', techs: [], rows: [{ uid: '474', qty: '5' }] }, 'a').errors).toEqual([]);
+    expect(resolveMixedSide(sim, ctx.core, { civ: 'Khitans', age: '2', techs: [], rows: [{ uid: '474', qty: '5' }] }, 'a').errors.length).toBeGreaterThan(0);
   });
 
   it('验收 1 & 2：亚美尼亚冠军剑士（567）城堡可用；武士（75）黑暗不可用、封建可用', () => {
@@ -250,7 +248,7 @@ describe('#1325 验收 1 & 2：3 处单位提前解锁修正（PK、持续生产
     expect(champProd.total).toBeGreaterThan(0);
     expect(productionBuildings(ctx, prodConfig({ civ: 'Armenians', age: 2 }), ctx.core.unitById[567]!)).toEqual([]);
 
-    const champDuel = resolve(sim, ctx.core.unitById, { uid: 567, civ: 'Armenians', age: 3, ageSet: true, techs: [], team: [] }, 567);
+    const champDuel = resolve(sim, ctx.core.unitById, { uid: 567, civ: 'Armenians', age: 3, ageSet: true, techs: [] }, 567);
     expect(isUnavail(champDuel)).toBe(false);
     if (!isUnavail(champDuel)) expect(champDuel.age).toBe(3);
 
@@ -301,22 +299,22 @@ describe('#1325 验收 3–5：3 项军事科技提前解锁（阵容费用、PK
 
   it('验收 4：单位 PK、混编 PK 与升级对比在城堡时代「当前时代科技」带上对应军事科技并体现数值效果', () => {
     // 1. 波希米亚远程单位（步弓手 4 / 弩手 24）：化学 +1 攻击；火枪手 5 无数值效果不进 presetUpTo
-    const bohArcherC = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Bohemians', age: 3, ageSet: true, techs: 'c', team: [] }, 4);
-    const britArcherC = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: 'c', team: [] }, 4);
+    const bohArcherC = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Bohemians', age: 3, ageSet: true, techs: 'c' }, 4);
+    const britArcherC = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: 'c' }, 4);
     if (isUnavail(bohArcherC) || isUnavail(britArcherC)) throw new Error('Expected archers available');
     expect(bohArcherC.sel.has(47)).toBe(true);
     expect(britArcherC.sel.has(47)).toBe(false);
     expect(bohArcherC.S.atk).toBe(britArcherC.S.atk + 1);
 
-    const bohXbowC = resolve(sim, ctx.core.unitById, { uid: 24, civ: 'Bohemians', age: 3, ageSet: true, techs: 'c', team: [] }, 24);
+    const bohXbowC = resolve(sim, ctx.core.unitById, { uid: 24, civ: 'Bohemians', age: 3, ageSet: true, techs: 'c' }, 24);
     if (isUnavail(bohXbowC)) throw new Error('Expected Bohemians Crossbowman available');
     expect(bohXbowC.sel.has(47)).toBe(true);
     expect(presetUpTo(simTechs(sim, ctx.core.unitById[5]!, 'Bohemians'), 3, 'Bohemians').has(47)).toBe(false);
 
     // 2. 女真攻城单位（火箭推车 1904 / 弩炮 279）：攻城技师 +1 射程、+1 视野、对建筑 ×1.2（女真另含本方常驻团队火药视野 +2，见 #1481）
-    const jurRocketC = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Jurchens', age: 3, ageSet: true, techs: 'c', team: [] }, 1904);
-    const jurRocketBase = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Jurchens', age: 3, ageSet: true, techs: [], team: [] }, 1904);
-    const khiRocketC = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Khitans', age: 3, ageSet: true, techs: 'c', team: [] }, 1904);
+    const jurRocketC = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Jurchens', age: 3, ageSet: true, techs: 'c' }, 1904);
+    const jurRocketBase = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Jurchens', age: 3, ageSet: true, techs: [] }, 1904);
+    const khiRocketC = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Khitans', age: 3, ageSet: true, techs: 'c' }, 1904);
     if (isUnavail(jurRocketC) || isUnavail(jurRocketBase) || isUnavail(khiRocketC)) throw new Error('Expected Rocket Carts available');
     expect(jurRocketC.sel.has(377)).toBe(true);
     expect(khiRocketC.sel.has(377)).toBe(false);
@@ -324,13 +322,13 @@ describe('#1325 验收 3–5：3 项军事科技提前解锁（阵容费用、PK
     expect(jurRocketC.S.los).toBe(jurRocketBase.S.los + 1);
     expect(jurRocketC.S.los).toBe(khiRocketC.S.los + 3);
 
-    const jurScorpC = resolve(sim, ctx.core.unitById, { uid: 279, civ: 'Jurchens', age: 3, ageSet: true, techs: 'c', team: [] }, 279);
+    const jurScorpC = resolve(sim, ctx.core.unitById, { uid: 279, civ: 'Jurchens', age: 3, ageSet: true, techs: 'c' }, 279);
     if (isUnavail(jurScorpC)) throw new Error('Expected Jurchens Scorpion available');
     expect(jurScorpC.sel.has(377)).toBe(true);
 
     // 3. 波斯骑射手（39）：帕提亚战术 +1 近防、+2 远防、对长矛兵 +2
-    const perCaC = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Persians', age: 3, ageSet: true, techs: 'c', team: [] }, 39);
-    const hunCaC = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Huns', age: 3, ageSet: true, techs: 'c', team: [] }, 39);
+    const perCaC = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Persians', age: 3, ageSet: true, techs: 'c' }, 39);
+    const hunCaC = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Huns', age: 3, ageSet: true, techs: 'c' }, 39);
     if (isUnavail(perCaC) || isUnavail(hunCaC)) throw new Error('Expected Cavalry Archers available');
     expect(perCaC.sel.has(436)).toBe(true);
     expect(hunCaC.sel.has(436)).toBe(false);
@@ -339,11 +337,11 @@ describe('#1325 验收 3–5：3 项军事科技提前解锁（阵容费用、PK
     expect(perCaC.S.bonus['长矛兵']).toBe((hunCaC.S.bonus['长矛兵'] ?? 0) + 2);
 
     // 混编 PK 与升级对比同步放行城堡期三项科技
-    expect(resolveMixedSide(sim, ctx.core, { civ: 'Bohemians', age: '3', techs: ['47'], team: [], rows: [{ uid: '24', qty: '10' }] }, 'a').errors).toEqual([]);
-    expect(resolveMixedSide(sim, ctx.core, { civ: 'Jurchens', age: '3', techs: ['377'], team: [], rows: [{ uid: '1904', qty: '4' }] }, 'a').errors).toEqual([]);
-    expect(resolveMixedSide(sim, ctx.core, { civ: 'Persians', age: '3', techs: ['436'], team: [], rows: [{ uid: '39', qty: '10' }] }, 'a').errors).toEqual([]);
+    expect(resolveMixedSide(sim, ctx.core, { civ: 'Bohemians', age: '3', techs: ['47'], rows: [{ uid: '24', qty: '10' }] }, 'a').errors).toEqual([]);
+    expect(resolveMixedSide(sim, ctx.core, { civ: 'Jurchens', age: '3', techs: ['377'], rows: [{ uid: '1904', qty: '4' }] }, 'a').errors).toEqual([]);
+    expect(resolveMixedSide(sim, ctx.core, { civ: 'Persians', age: '3', techs: ['436'], rows: [{ uid: '39', qty: '10' }] }, 'a').errors).toEqual([]);
 
-    const up = upgradePlan(sim, ctx.core.unitById, { uid: 39, civ: 'Persians', age: 3, techs: 'c', team: [] });
+    const up = upgradePlan(sim, ctx.core.unitById, { uid: 39, civ: 'Persians', age: 3, techs: 'c' });
     expect(up.ok).toBe(true);
     if (up.ok) expect(up.sel.has(436)).toBe(true);
   });
@@ -384,35 +382,34 @@ describe('#1325 验收 3–5：3 项军事科技提前解锁（阵容费用、PK
 describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ、各时代对比提前解锁单位', () => {
   it('P1-1：单兵 PK 显式携带超时代军事科技时按目标文明时代过滤，不泄露属性且切入混编无报错', () => {
     // 城堡波希米亚步弓手（4）显式选化学（47）合法；切到不列颠后过滤掉 47，不增加攻击，切入混编无错误
-    const boh = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Bohemians', age: 3, ageSet: true, techs: [47], team: [] }, 4);
-    const britWith47 = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: [47], team: [] }, 4);
-    const britBase = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: [], team: [] }, 4);
+    const boh = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Bohemians', age: 3, ageSet: true, techs: [47] }, 4);
+    const britWith47 = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: [47] }, 4);
+    const britBase = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: [] }, 4);
     if (isUnavail(boh) || isUnavail(britWith47) || isUnavail(britBase)) throw new Error('Expected archers available');
     expect(boh.sel.has(47)).toBe(true);
     expect(britWith47.sel.has(47)).toBe(false);
     expect(britWith47.S.atk).toBe(britBase.S.atk);
     expect(boh.S.atk).toBe(britBase.S.atk + 1);
     expect(
-      resolveMixedSide(sim, ctx.core, { civ: 'Britons', age: '3', techs: [...britWith47.sel].map(String), team: [], rows: [{ uid: '4', qty: '10' }] }, 'a')
-        .errors,
+      resolveMixedSide(sim, ctx.core, { civ: 'Britons', age: '3', techs: [...britWith47.sel].map(String), rows: [{ uid: '4', qty: '10' }] }, 'a').errors,
     ).toEqual([]);
 
     // 普通帝王科技（护腕 201）在城堡时代显式传入同样被拦截
-    const britBracer = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: [201], team: [] }, 4);
+    const britBracer = resolve(sim, ctx.core.unitById, { uid: 4, civ: 'Britons', age: 3, ageSet: true, techs: [201] }, 4);
     if (isUnavail(britBracer)) throw new Error('Expected Britons archer available');
     expect(britBracer.sel.has(201)).toBe(false);
     expect(britBracer.S.atk).toBe(britBase.S.atk);
 
     // 女真攻城技师（377）切契丹、波斯帕提亚战术（436）切匈人在城堡时代同样过滤
-    const jur = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Jurchens', age: 3, ageSet: true, techs: [377], team: [] }, 1904);
-    const khi = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Khitans', age: 3, ageSet: true, techs: [377], team: [] }, 1904);
+    const jur = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Jurchens', age: 3, ageSet: true, techs: [377] }, 1904);
+    const khi = resolve(sim, ctx.core.unitById, { uid: 1904, civ: 'Khitans', age: 3, ageSet: true, techs: [377] }, 1904);
     if (isUnavail(jur) || isUnavail(khi)) throw new Error('Expected Rocket Carts available');
     expect(jur.sel.has(377)).toBe(true);
     expect(khi.sel.has(377)).toBe(false);
     expect(jur.S.rng).toBe(khi.S.rng + 1);
 
-    const per = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Persians', age: 3, ageSet: true, techs: [436], team: [] }, 39);
-    const hun = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Huns', age: 3, ageSet: true, techs: [436], team: [] }, 39);
+    const per = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Persians', age: 3, ageSet: true, techs: [436] }, 39);
+    const hun = resolve(sim, ctx.core.unitById, { uid: 39, civ: 'Huns', age: 3, ageSet: true, techs: [436] }, 39);
     if (isUnavail(per) || isUnavail(hun)) throw new Error('Expected Cavalry Archers available');
     expect(per.sel.has(436)).toBe(true);
     expect(hun.sel.has(436)).toBe(false);
@@ -433,8 +430,8 @@ describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ
       const bStats = simulate(sim, champiUnit, opp, 3, bSel, new Set());
       const expectedDuel = duel(fighterFrom(xbowUnit, aStats), fighterFrom(champiUnit, bStats));
 
-      const aSpec = parseSide(fmtSide({ uid: 24, civ: 'Bohemians', age: 3, techs: 'c', team: [] }), { uid: 24, civ: 'Bohemians', age: 3, techs: 'c', team: [] });
-      const bSpec = parseSide(fmtSide({ uid: 2552, civ: opp, age: 3, techs: 'c', team: [] }), { uid: 2552, civ: opp, age: 3, techs: 'c', team: [] });
+      const aSpec = parseSide(fmtSide({ uid: 24, civ: 'Bohemians', age: 3, techs: 'c' }), { uid: 24, civ: 'Bohemians', age: 3, techs: 'c' });
+      const bSpec = parseSide(fmtSide({ uid: 2552, civ: opp, age: 3, techs: 'c' }), { uid: 2552, civ: opp, age: 3, techs: 'c' });
       const aResolved = resolve(sim, ctx.core.unitById, aSpec, 24);
       const bResolved = resolve(sim, ctx.core.unitById, bSpec, 2552);
       if (isUnavail(aResolved) || isUnavail(bResolved)) throw new Error(`Expected resolved sides for Bohemians vs ${opp}`);
@@ -468,7 +465,7 @@ describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ
       }
     }
 
-    const rows = ageComparison(sim, byId, { uid: 474, civ: 'Khitans', team: [] }, { uid: 567, civ: 'Armenians', team: [] });
+    const rows = ageComparison(sim, byId, { uid: 474, civ: 'Khitans' }, { uid: 567, civ: 'Armenians' });
     expect(rows.map((r) => [r.age, r.a?.u.id ?? null, r.b?.u.id ?? null])).toEqual([
       [1, null, 74],
       [2, null, 77],
@@ -476,12 +473,12 @@ describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ
       [4, 474, 567],
     ]);
     const castleRow = rows.find((r) => r.age === 3)!;
-    const khitanCastle = resolve(sim, byId, { uid: 474, civ: 'Khitans', age: 3, ageSet: true, techs: 'f', team: [] }, 474);
-    const armCastle = resolve(sim, byId, { uid: 567, civ: 'Armenians', age: 3, ageSet: true, techs: 'f', team: [] }, 567);
+    const khitanCastle = resolve(sim, byId, { uid: 474, civ: 'Khitans', age: 3, ageSet: true, techs: 'f' }, 474);
+    const armCastle = resolve(sim, byId, { uid: 567, civ: 'Armenians', age: 3, ageSet: true, techs: 'f' }, 567);
     if (isUnavail(khitanCastle) || isUnavail(armCastle)) throw new Error('Expected castle early units available');
     expect(castleRow.result).toEqual(duel(khitanCastle.F, armCastle.F));
 
-    const hcRows = ageComparison(sim, byId, { uid: 5, civ: 'Bohemians', team: [] }, { uid: 24, civ: 'Britons', team: [] });
+    const hcRows = ageComparison(sim, byId, { uid: 5, civ: 'Bohemians' }, { uid: 24, civ: 'Britons' });
     expect(hcRows.find((r) => r.age === 3)?.a?.u.id).toBe(5);
     expect(hcRows.find((r) => r.age === 3)?.result).not.toBeNull();
     expect(hcRows.find((r) => r.age === 2)?.a).toBeNull();
@@ -493,7 +490,7 @@ describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ
     const sideData = { byId, techById: ctx.core.techById, trees: ctx.trees };
 
     // 路径 A（Side.onCivChange）：城堡波斯 39 勾 436（与合法封建科技 199）→ 切 474（波斯 side.age 被抬高到 4，但 spec.age 仍为 3）→ 切契丹
-    const persianHcaSpec = { uid: 474, civ: 'Persians', age: 3, ageSet: true, techs: [199, 436], team: [] };
+    const persianHcaSpec = { uid: 474, civ: 'Persians', age: 3, ageSet: true, techs: [199, 436] };
     const persianResolved = resolve(sim, byId, persianHcaSpec, 474);
     expect(isUnavail(persianResolved)).toBe(false);
     if (!isUnavail(persianResolved)) expect(persianResolved.age).toBe(4);
@@ -522,7 +519,7 @@ describe('#1325 复核回归：显式科技时代过滤、蔷琵对照透传 civ
     expect(upgradePlan(sim, byId, khitanEmpty).ok).toBe(true);
 
     // 路径 B（UnavailSide 切文明）：城堡波希米亚 4 勾 47 → 切波希米亚不可造的 474（UnavailSide side.age=4, spec.age=3）→ 切契丹
-    const bohHcaSpec = { uid: 474, civ: 'Bohemians', age: 3, ageSet: true, techs: [47], team: [] };
+    const bohHcaSpec = { uid: 474, civ: 'Bohemians', age: 3, ageSet: true, techs: [47] };
     const bohUnavail = resolve(sim, byId, bohHcaSpec, 474);
     expect(isUnavail(bohUnavail)).toBe(true);
     if (isUnavail(bohUnavail)) expect(bohUnavail.age).toBe(4);

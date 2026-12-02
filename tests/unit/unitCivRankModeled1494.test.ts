@@ -160,7 +160,7 @@ describe('Issue 1494 单位各文明满科技对照：已建模护甲类与克�
     // 模拟器与 PK 链接协议不变
     const pers330 = rowOf(330, 4, 'Persians').row;
     expect(buildCivRankSimHref(330, eth330.row, 4)).toContain('/unit/330/Ethiopians/4/');
-    expect(buildCivRankDuelHref(330, eth330.row, pers330, 4, eth330.res.combatKind)).toContain('a=330.Ethiopians.4.f.');
+    expect(buildCivRankDuelHref(330, eth330.row, pers330, 4, eth330.res.combatKind)).toContain('a=330.Ethiopians.4.f');
 
     // 2. 乘法全覆盖与多时代实算
     expect(labelsOf(329, 3, 'Gurjaras')).toEqual(['克制伤害 +33.2%']);

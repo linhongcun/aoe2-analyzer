@@ -14,6 +14,22 @@ import { DUEL_URL } from './v0280-duel-url-cases';
 const URL_GOLDEN = duelUrl.pages as Record<string, Captured>;
 const PK_GOLDEN = golden.pages as Record<string, Captured>;
 
+function stripLegacyTeam(side: string): string {
+  const parts = side.split('.');
+  return parts.length === 5 ? parts.slice(0, 4).join('.') : side;
+}
+
+function to1v1DuelHash(hash: string): string {
+  const [path, query = ''] = hash.split('?');
+  if (!query) return hash;
+  const sp = new URLSearchParams(query);
+  for (const key of ['a', 'b', 'base', 'fixed'] as const) {
+    const val = sp.get(key);
+    if (val !== null) sp.set(key, stripLegacyTeam(val));
+  }
+  return `${path}?${sp.toString()}`;
+}
+
 test('#657 @1280 原生单位PK提供显著参考身份的蔷琵入口', async ({ page }, info) => {
   await page.goto('./#/duel?a=2552.Muisca.3.c.&b=77.Franks.3.c.&m=1');
   await expect(page.locator('#duel-res')).toBeVisible();
@@ -64,8 +80,9 @@ test.describe('历史 URL 边界：保留规范地址并复现当前结果', () 
   for (const c of DUEL_URL)
     test(c.id, async ({ page }) => {
       const want = URL_GOLDEN[c.id]!;
+      const wantHash = to1v1DuelHash(want.hash);
       const got = await capturePage(page, c);
-      expect(got.hash, `${c.id} 规范化后的地址`).toBe(want.hash);
+      expect(got.hash, `${c.id} 规范化后的地址`).toBe(wantHash);
       await expect(page.locator('#duel-res')).toBeVisible();
       const notice = page.locator('[data-t="duel-param-adjusted"]');
       const expectAdjusted = ADJUSTED_URL_CASES.has(c.id);
@@ -75,28 +92,29 @@ test.describe('历史 URL 边界：保留规范地址并复现当前结果', () 
       } else {
         await expect(notice).toHaveCount(0);
       }
-      const reopened = await capturePage(page, { ...c, url: './' + want.hash });
+      const reopened = await capturePage(page, { ...c, url: './' + wantHash });
       await expect(notice).toHaveCount(0);
       const comparable = expectAdjusted ? { ...got, lines: got.lines.filter((line) => !line.startsWith('链接中的数值参数无效或越界，已调整为 ')) } : got;
       expect(reopened, `${c.id} 再次打开规范化地址`).toEqual(comparable);
     });
 });
 
-test.describe('历史 PK 配置：规范化地址往返一致', () => {
+test.describe('历史 PK 配置：旧 5 段兼容规范化且 4 段往返一致', () => {
   for (const c of PK)
     test(c.id, async ({ page }) => {
       const want = PK_GOLDEN[c.id]!;
+      const wantHash = to1v1DuelHash(want.hash);
       const route = { ...c, url: './' + want.hash };
       const got = await capturePage(page, route);
-      expect(got.hash).toBe(want.hash);
+      expect(got.hash).toBe(wantHash);
       await expect(page.locator('#duel-res, #duel-pending')).toBeVisible();
-      expect(await capturePage(page, route)).toEqual(got);
+      expect(await capturePage(page, { ...c, url: './' + wantHash })).toEqual(got);
     });
 });
 
 const references657 = [
-  { key: 'feudal', age: 2, a: 2588, b: 4, query: 'a=2588.Muisca.2.c.&b=4.Franks.2.c.&m=1', ageZh: '封建时代' },
-  { key: 'castle', age: 3, a: 2552, b: 77, query: 'a=2552.Muisca.3.c.&b=77.Franks.3.c.&m=1', ageZh: '城堡时代' },
+  { key: 'feudal', age: 2, a: 2588, b: 4, query: 'a=2588.Muisca.2.c&b=4.Franks.2.c&m=1', ageZh: '封建时代' },
+  { key: 'castle', age: 3, a: 2552, b: 77, query: 'a=2552.Muisca.3.c&b=77.Franks.3.c&m=1', ageZh: '城堡时代' },
 ] as const;
 const reference657 = (page: Page, key: string) => page.getByTestId('champi-presets').locator(`[data-champi-preset="${key}"]`);
 async function configured657(page: Page, item: (typeof references657)[number]) {
@@ -196,15 +214,17 @@ test.describe('#657 current 蔷琵native参考和恢复', () => {
 
   test('@1280 两条参考显著标文明且点击前不改当前PK；点击后同代真实计算无升代', async ({ page }) => {
     const dirty = 'a=569.Franks.4.f.0-1&b=359.Japanese.4.f.2&m=n&na=11&nb=7';
+    const clean = 'a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=11&nb=7';
     await page.goto(`./#/duel?${dirty}`);
     await expect(page.locator('#duel-res')).toBeVisible();
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#/duel?${clean}`);
     const root = page.getByTestId('champi-presets');
     const fold = root.locator('details.duel-champi-fold');
     await expect(fold).not.toHaveAttribute('open', '');
     await fold.locator('summary').click();
     await expect(root.locator('.champi-reference-card')).toHaveCount(2);
     await expect(root.locator('.champi-reference-context')).toContainText('参考：穆伊斯卡对法兰克，不代表你当前的对手；当前时代满科技、无团队加成、接触 1v1');
-    expect(new URL(page.url()).hash).toBe(`#/duel?${dirty}`);
+    expect(new URL(page.url()).hash).toBe(`#/duel?${clean}`);
     for (const item of references657) {
       const card = reference657(page, item.key);
       await expect(card.locator('[data-side="a"]')).toContainText('穆伊斯卡');
@@ -224,7 +244,7 @@ test.describe('#657 current 蔷琵native参考和恢复', () => {
       const log = await transport657(page);
       let directContext: Awaited<ReturnType<typeof browser.newContext>> | undefined;
       try {
-        await page.goto('./#/duel?a=38.Franks.3..&b=38.Byzantines.3..&m=1');
+        await page.goto('./#/duel?a=38.Franks.3.&b=38.Byzantines.3.&m=1');
         await expect(page.locator('#duel-res')).toBeVisible();
         const before = page.url();
         await page.getByTestId('champi-presets').locator('summary').click();
@@ -268,7 +288,7 @@ test.describe('#657 current 蔷琵native参考和恢复', () => {
           },
         }),
       );
-      await page.goto('./#/duel?a=38.Franks.3..&b=38.Byzantines.3..&m=1');
+      await page.goto('./#/duel?a=38.Franks.3.&b=38.Byzantines.3.&m=1');
       await expect(page.locator('#duel-res')).toBeVisible();
       const before = page.url(),
         base = await page.evaluate(() => document.baseURI);
@@ -318,7 +338,7 @@ test.describe('#657 current 蔷琵native参考和恢复', () => {
         const page = await context.newPage();
         const log = await transport657(page);
         const pattern = new RegExp(`/assets/${chunk}-[^/]+\\.js(?:\\?.*)?$`);
-        const query = 'a=2552.Muisca.3.c.&b=77.Franks.3.c.&m=n&na=11&nb=7';
+        const query = 'a=2552.Muisca.3.c&b=77.Franks.3.c&m=n&na=11&nb=7';
         try {
           await page.addInitScript((theme) => localStorage.setItem('aoe2-theme', theme), width === 390 ? 'dark' : 'light');
           await page.route(pattern, async (route) => {

@@ -216,7 +216,7 @@ test('Issue 1482 单位满科技对照（358 / 283 / 532 / 2704）与阵容新�
   await rank283.locator('tr[data-civ="Romans"] .ucr-sel-btn').click();
   await rank283.locator('tr[data-civ="Franks"] .ucr-sel-btn').click();
   const href283 = await rank283.locator('[data-t="ucr-pk-go"]').getAttribute('href');
-  expect(href283).toContain('a=283.Romans.4.f.');
+  expect(href283).toContain('a=283.Romans.4.f');
 
   // 3) #/unit/532（1280 + 360）：精确 20 个文明含「未计入：充能远程攻击 · 虹吸管」，日本行不含；360 无溢出无中点落行首
   await openHash(page, '/unit/532', 360, 'light');

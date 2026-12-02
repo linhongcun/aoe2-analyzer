@@ -96,7 +96,7 @@ export function PkSummary({
       </div>
       <p className="ud-reverse-pk-era">
         双方时代：{age === null ? `${AGE_ZH[4]}（时代不限时用于核对）` : AGE_ZH[age]}
-        <span>自选科技：无 · 团队科技：无</span>
+        <span>自选科技：无</span>
       </p>
       {unavailableReason && (
         <p className="ud-reverse-pk-warning" role="status">

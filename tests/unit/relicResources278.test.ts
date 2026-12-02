@@ -14,10 +14,12 @@ describe('#278 圣物资源语义来自生成数据', () => {
     const remap = new Map(Object.values(resourceIds).map((id) => [id, id + 1000]));
     data.resourceIds = Object.fromEntries(Object.entries(resourceIds).map(([resource, id]) => [resource, remap.get(id)!])) as typeof resourceIds;
     for (const modifier of Object.values(data.modifiers)) modifier.resources = modifier.resources.map((id) => remap.get(id) ?? id);
-    const config = { ...newRelicIncomeConfig(), allies: ['Aztecs', 'Burgundians', ''] as [string, string, string] };
-    const expected = calculateRelicIncome(config, raw as unknown as RelicIncomeData);
-    expect(validRelicIncomeData(data)).toBe(true);
-    expect(calculateRelicIncome(config, data)).toEqual(expected);
+    for (const civ of ['Aztecs', 'Burgundians'] as const) {
+      const config = { ...newRelicIncomeConfig(), civ };
+      const expected = calculateRelicIncome(config, raw as unknown as RelicIncomeData);
+      expect(validRelicIncomeData(data)).toBe(true);
+      expect(calculateRelicIncome(config, data)).toEqual(expected);
+    }
   });
 
   it.each([

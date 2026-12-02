@@ -221,7 +221,6 @@ test('Issue 1509 单位模拟器正反例（5/283）、火枪手满科技对照�
       civ: 'Portuguese',
       age: '4',
       techs: ['573'],
-      team: [],
       rows: [
         { uid: '5', qty: '10' },
         { uid: '283', qty: '10' },
@@ -231,7 +230,6 @@ test('Issue 1509 单位模拟器正反例（5/283）、火枪手满科技对照�
       civ: 'Franks',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '569', qty: '10' }],
     },
   });
@@ -256,14 +254,12 @@ test('Issue 1509 单位模拟器正反例（5/283）、火枪手满科技对照�
       civ: 'Portuguese',
       age: '4',
       techs: ['573'],
-      team: [],
       rows: [{ uid: '283', qty: '10' }],
     },
     b: {
       civ: 'Franks',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '569', qty: '10' }],
     },
   });

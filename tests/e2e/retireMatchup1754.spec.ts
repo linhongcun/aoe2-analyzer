@@ -145,7 +145,7 @@ test('#1754 保留页携带退役参数时保持核心复算/上下文，不显�
       const q = hashParams(page.url());
       return { a: q.get('a'), b: q.get('b'), m: q.get('m'), me: q.has('me'), opp: q.has('opp') };
     })
-    .toEqual({ a: '4.Mongols.2..', b: '74.Chinese.2..', m: '1', me: false, opp: false });
+    .toEqual({ a: '4.Mongols.2.', b: '74.Chinese.2.', m: '1', me: false, opp: false });
 
   await page.goto('./#/duel?a=93.Teutons.2..&b=448.Japanese.2..&m=n&na=2&nb=3&practice=Teutons.Japanese.scouts');
   await expect(page.locator('#duel-res')).toBeVisible();
@@ -155,7 +155,7 @@ test('#1754 保留页携带退役参数时保持核心复算/上下文，不显�
       const q = hashParams(page.url());
       return { a: q.get('a'), b: q.get('b'), m: q.get('m'), practice: q.has('practice') };
     })
-    .toEqual({ a: '93.Teutons.2..', b: '448.Japanese.2..', m: 'n', practice: false });
+    .toEqual({ a: '93.Teutons.2.', b: '448.Japanese.2.', m: 'n', practice: false });
 
   // 2. /builds 纯退役参数无空 nav；带 civ 或 bo 保留文明芯片与「查看全部开局」（承接原 siteLinking520）
   await page.goto('./#/builds?from=matchup');

@@ -54,8 +54,8 @@ test('#1387 重装骑马弩兵 2701：桌面 1280 入口、各项第一、排序
   await expect(pkGo).toContainText('等资源 3000 对打');
   const href = await pkGo.getAttribute('href');
   expect(href).toContain('/duel?');
-  expect(href).toContain('a=2701.Saxons.4.f.');
-  expect(href).toContain('b=2701.Franks.4.f.');
+  expect(href).toContain('a=2701.Saxons.4.f');
+  expect(href).toContain('b=2701.Franks.4.f');
   expect(href).toContain('m=r');
   expect(href).toContain('bud=3000');
 

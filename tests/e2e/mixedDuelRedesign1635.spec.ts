@@ -49,8 +49,8 @@ function watchErrors(page: Page) {
 
 toolMatrix('混编计算错误', {
   route: mixUrl(
-    { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
-    { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+    { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
   ).slice(3),
   ready: '#mix-result-title',
   regions: ['.mix-error', '.mix-calculate', '.mix-footer'],
@@ -77,8 +77,8 @@ for (const state of ['result', 'ready', 'stale', 'invalid'] as const) {
   const route =
     state === 'ready'
       ? mixUrl(
-          { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
-          { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+          { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] },
+          { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
           { data: 'old-fixed-data' },
         ).slice(3)
       : state === 'invalid'
@@ -231,8 +231,8 @@ test('issue 1635 科技预设派生激活态 (.on + aria-pressed) 与空科技�
   // 切城堡（先换为骑士 38）点「当前时代科技」仅该钮高亮
   await page.goto(
     mixUrl(
-      { civ: 'Franks', age: '3', techs: [], team: [], rows: [{ uid: '38', qty: '10' }] },
-      { civ: 'Japanese', age: '3', techs: [], team: [], rows: [{ uid: '358', qty: '15' }] },
+      { civ: 'Franks', age: '3', techs: [], rows: [{ uid: '38', qty: '10' }] },
+      { civ: 'Japanese', age: '3', techs: [], rows: [{ uid: '358', qty: '15' }] },
     ),
   );
   await expect(noneBtn).toHaveAttribute('aria-pressed', 'true');
@@ -250,8 +250,8 @@ test('issue 1635 科技预设派生激活态 (.on + aria-pressed) 与空科技�
   // 黑暗时代零科技单位仅「无科技」高亮，绝不双高亮
   await page.goto(
     mixUrl(
-      { civ: 'Franks', age: '1', techs: [], team: [], rows: [{ uid: '74', qty: '10' }] },
-      { civ: 'Japanese', age: '1', techs: [], team: [], rows: [{ uid: '74', qty: '10' }] },
+      { civ: 'Franks', age: '1', techs: [], rows: [{ uid: '74', qty: '10' }] },
+      { civ: 'Japanese', age: '1', techs: [], rows: [{ uid: '74', qty: '10' }] },
     ),
   );
   await expect(noneBtn).toHaveClass(/\bon\b/);
@@ -330,8 +330,8 @@ for (const [width, height] of [
 
       // 旧 data 确认重校进入 ready 态（计算）
       const oldUrl = mixUrl(
-        { civ: 'Franks', age: '4', techs: [], team: [], rows: [{ uid: '569', qty: '10' }] },
-        { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '10' }] },
+        { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] },
+        { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
         { data: 'old-fixed-data' },
       );
       await page.goto(oldUrl);
@@ -364,7 +364,6 @@ test('issue 1635 去内部 ID 单源消歧与卡脚同源双形态禁带态双�
         civ: 'Goths',
         age: '4',
         techs: [],
-        team: [],
         rows: [
           { uid: '41', qty: '10' },
           { uid: '759', qty: '10' },
@@ -374,7 +373,6 @@ test('issue 1635 去内部 ID 单源消歧与卡脚同源双形态禁带态双�
         civ: 'Shu',
         age: '4',
         techs: [],
-        team: [],
         rows: [
           { uid: '1962', qty: '8' },
           { uid: '1948', qty: '4' },
@@ -411,13 +409,12 @@ test('issue 1635 去内部 ID 单源消歧与卡脚同源双形态禁带态双�
       civ: 'Bengalis',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '1740', qty: '10' },
         { uid: '1761', qty: '10' },
       ],
     },
-    { civ: 'Japanese', age: '4', techs: [], team: [], rows: [{ uid: '359', qty: '20' }] },
+    { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '20' }] },
   );
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto(dualFormUrl);

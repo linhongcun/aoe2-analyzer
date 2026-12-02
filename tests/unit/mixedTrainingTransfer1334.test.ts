@@ -26,7 +26,6 @@ function presetInput(civ: string, age: number, uid: number, scope: 'full' | 'cur
     civ,
     age: String(targetAge),
     techs: [],
-    team: [],
     rows: [{ uid: String(uid), qty }],
   };
   const view = resolveMixedSide(simulation, CORE, base, 'a');
@@ -179,16 +178,16 @@ describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧
     );
 
     // 达罗毗荼 / 冠军剑士（567）手动勾选乌兹钢（832，a=63 Combat Ability）
-    const wootzInput: MixedSideInput = { civ: 'Dravidians', age: '4', techs: ['832'], team: [], rows: [{ uid: '567', qty: '5' }] };
+    const wootzInput: MixedSideInput = { civ: 'Dravidians', age: '4', techs: ['832'], rows: [{ uid: '567', qty: '5' }] };
     assertMatchesManualTotal(wootzInput, ['乌兹钢（不改变本方训练单价或解锁）']);
 
     // 女真 / 楼船（1948）手动勾选霹雳炸弹（997，a=63 Combat Ability）
-    const thunderInput: MixedSideInput = { civ: 'Jurchens', age: '4', techs: ['997'], team: [], rows: [{ uid: '1948', qty: '3' }] };
+    const thunderInput: MixedSideInput = { civ: 'Jurchens', age: '4', techs: ['997'], rows: [{ uid: '1948', qty: '3' }] };
     assertMatchesManualTotal(thunderInput, ['霹雳炸弹（不改变本方训练单价或解锁）']);
 
     // 吴 / 牵引抛石机（1942）与楼船（1948）手动勾选卧虎（1081，a=63 + a=102/107）
     for (const uid of [1942, 1948]) {
-      const tigerInput: MixedSideInput = { civ: 'Wu', age: '4', techs: ['1081'], team: [], rows: [{ uid: String(uid), qty: '3' }] };
+      const tigerInput: MixedSideInput = { civ: 'Wu', age: '4', techs: ['1081'], rows: [{ uid: String(uid), qty: '3' }] };
       assertMatchesManualTotal(tigerInput, ['卧虎（不改变本方训练单价或解锁）']);
     }
   });
@@ -210,7 +209,7 @@ describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧
 
     // 端到端通过 mixedTrainingTransfer 断言未登记属性与未登记资源保持原提示文案
     const originalKata = DAT.techs.Kataparuto!;
-    const jpInput: MixedSideInput = { civ: 'Japanese', age: '4', techs: ['59'], team: [], rows: [{ uid: '331', qty: '2' }] };
+    const jpInput: MixedSideInput = { civ: 'Japanese', age: '4', techs: ['59'], rows: [{ uid: '331', qty: '2' }] };
     try {
       const unknownOnSelf: DatEco = { a: 999, op: 'add', v: 1, t: [331], cls: null, unit: 331 };
       DAT.techs.Kataparuto = { ...originalKata, eco: [unknownOnSelf] };
@@ -244,25 +243,25 @@ describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧
     }
 
     // 马普切布图马普（1380）按已解码部分费用估算放行（保留 incomplete=true）；真实未核实科技仍严格拦截（蒙古游牧 487、库曼雇佣兵 690、弗拉芒革命 755）
-    const mapuchePlan = runTransfer({ civ: 'Mapuche', age: '4', techs: ['1380'], team: [], rows: [{ uid: '2569', qty: '2' }] });
+    const mapuchePlan = runTransfer({ civ: 'Mapuche', age: '4', techs: ['1380'], rows: [{ uid: '2569', qty: '2' }] });
     expect(mapuchePlan).toHaveProperty('to');
     if ('to' in mapuchePlan) {
       expect(mapuchePlan.notice.pricing).toEqual(['布图马普']);
       const decoded = decodeTrainTotal(new URL(mapuchePlan.to, 'https://example.test').search);
       expect(evaluateTrainTotal(context, decoded.config).incomplete).toBe(true);
     }
-    expect(runTransfer({ civ: 'Mongols', age: '4', techs: ['487'], team: [], rows: [{ uid: '11', qty: '2' }] })).toMatchObject({
+    expect(runTransfer({ civ: 'Mongols', age: '4', techs: ['487'], rows: [{ uid: '11', qty: '2' }] })).toMatchObject({
       errors: [{ field: 'mix-a-techs', message: '游牧有尚未核实的训练条件。' }],
     });
-    expect(runTransfer({ civ: 'Cumans', age: '4', techs: ['690'], team: [], rows: [{ uid: '546', qty: '2' }] })).toMatchObject({
+    expect(runTransfer({ civ: 'Cumans', age: '4', techs: ['690'], rows: [{ uid: '546', qty: '2' }] })).toMatchObject({
       errors: [{ field: 'mix-a-techs', message: '库曼雇佣兵的条件无法完整换算为训练计价。' }],
     });
-    expect(runTransfer({ civ: 'Burgundians', age: '4', techs: ['755'], team: [], rows: [{ uid: '569', qty: '2' }] })).toMatchObject({
+    expect(runTransfer({ civ: 'Burgundians', age: '4', techs: ['755'], rows: [{ uid: '569', qty: '2' }] })).toMatchObject({
       errors: [{ field: 'mix-a-techs', message: '弗拉芒革命的条件无法完整换算为训练计价。' }],
     });
 
     // #1509：葡萄牙火枪手勾选火绳枪（573）按纯战斗投射物引导放行并归入未带入项（仅影响战斗；化学 47 由 #1468 自动补齐解锁）
-    assertMatchesManualTotal({ civ: 'Portuguese', age: '4', techs: ['573'], team: [], rows: [{ uid: '5', qty: '5' }] }, ['火绳枪（仅影响战斗）']);
+    assertMatchesManualTotal({ civ: 'Portuguese', age: '4', techs: ['573'], rows: [{ uid: '5', qty: '5' }] }, ['火绳枪（仅影响战斗）']);
   });
 
   it('验收 6：全量 56 文明扫描前后对比——科技分类拦截在帝王（2,291 组合）从 631 降至 0，城堡 391 降至 0，封建 56 降至 0，黑暗 0 降至 0', () => {
@@ -275,7 +274,7 @@ describe('#1334 混编 PK 训练费用带入对无关科技效果的拦截收紧
       for (const civ of civs) {
         for (const unit of CORE.units) {
           if (!unit.civs.includes(civ.en)) continue;
-          const base: MixedSideInput = { civ: civ.en, age: String(age), techs: [], team: [], rows: [{ uid: String(unit.id), qty: '5' }] };
+          const base: MixedSideInput = { civ: civ.en, age: String(age), techs: [], rows: [{ uid: String(unit.id), qty: '5' }] };
           const view = resolveMixedSide(simulation, CORE, base, 'a');
           if (!view.army) continue;
           valid++;
