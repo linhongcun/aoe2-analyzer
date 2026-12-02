@@ -24,7 +24,7 @@
 }
 .production-page .btn {
   min-height: 44px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .production-conditions {
   display: grid;
@@ -41,6 +41,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 .production-page label,
 .production-field {
@@ -62,7 +63,7 @@
   min-height: 44px;
   font-size: var(--fs-body);
   box-sizing: border-box;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
 }
 .production-page select[aria-invalid='true'] {
   border-color: var(--color-bad);
@@ -92,7 +93,7 @@
   width: 100%;
   min-height: 44px;
   justify-content: space-between;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   padding: 6px var(--space-3);
 }
 .production-page .cp-trigger .cp-name {
@@ -116,9 +117,28 @@
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 .production-summary {
   margin: 0;
+  border-color: var(--color-accent-border);
+  border-top: 3px solid var(--color-accent);
+  box-shadow: var(--shadow-2);
+}
+.production-summary.is-warn {
+  border-top-color: var(--color-warn);
+}
+.production-summary.is-error {
+  border-color: var(--color-bad);
+  border-top-color: var(--color-bad);
+}
+.production-summary [data-testid='production-total'] {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--fs-body);
 }
 .production-resources {
   display: grid;
@@ -131,13 +151,28 @@
   flex-direction: column;
   gap: var(--space-2);
   background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent-border);
   border-radius: var(--radius-md);
   padding: var(--space-3);
   min-width: 0;
   font-size: var(--fs-sm);
 }
+.production-resource.res-food {
+  border-left-color: var(--res-food);
+}
+.production-resource.res-wood {
+  border-left-color: var(--res-wood);
+}
+.production-resource.res-gold {
+  border-left-color: var(--res-gold);
+}
+.production-resource.res-stone {
+  border-left-color: var(--res-stone);
+}
 .production-resource > strong {
   font-size: var(--fs-num-xl);
+  color: var(--color-accent);
 }
 .production-resource small {
   font-size: var(--fs-xs);

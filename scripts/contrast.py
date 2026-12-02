@@ -207,6 +207,9 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'on-timeline-villager', ['timeline-villager'], TEXT, '时间轴村民')
     add(rows, scope, 'on-timeline-ageup', ['timeline-ageup'], TEXT, '时间轴升时代')
     add(rows, scope, 'on-timeline-bad', ['timeline-bad'], TEXT, '时间轴错误')
+    add(rows, scope, 'on-resource-light', ['res-food', 'res-gold'], TEXT, '时间轴食物/黄金资源条')
+    add(rows, scope, 'on-resource-dark', ['res-wood'], TEXT, '时间轴木材资源条')
+    add(rows, scope, 'text', ['timeline-band'], TEXT, '时间轴误差带文字')
 
     # Alpha composition checks: foreground is always the opaque text token; the
     # background is accent-soft composited over each real parent surface.
@@ -225,8 +228,8 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
         for fg in ('text', 'text-2', 'accent'):
             rows.append((fg, f'{scrim}/hero-surface', color(scope, fg), mixed, TEXT, 'Hero 遮罩合成'))
 
-    if len(rows) != 102:
-        raise AssertionError(f'contrast matrix drifted: expected 102 checks per theme, got {len(rows)}')
+    if len(rows) != 106:
+        raise AssertionError(f'contrast matrix drifted: expected 106 checks per theme, got {len(rows)}')
     return rows
 
 

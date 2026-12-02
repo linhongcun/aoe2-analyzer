@@ -104,6 +104,11 @@ export default function Construction() {
 
   const available = constructionTechs(ctx, config),
     buildings = constructionBuildings(ctx, config);
+  const trimmedBuilders = config.builders.trim();
+  const parsedBuilders = /^\d+$/.test(trimmedBuilders) ? Number(trimmedBuilders) : null;
+  const validBuilders = parsedBuilders !== null && parsedBuilders >= 1 && parsedBuilders <= 200 ? parsedBuilders : null;
+  const sliderValue = validBuilders !== null ? Math.min(12, validBuilders) : 1;
+  const quickBuilderCounts = [1, 2, 4, 6, 8] as const;
   const changeScope = (civ: string, age: number) => {
     const next = { ...config, civ, age, techs: [] };
     const list = constructionBuildings(ctx, next);
@@ -114,6 +119,7 @@ export default function Construction() {
     <section className="pane construction-page" data-testid="construction-page">
       <ToolPageHeader
         flush
+        kicker="MULTI-BUILDER"
         title="多人施工"
         description="比较提前完工的时间与村民工时。时间均为游戏时间。"
         dock={
@@ -121,7 +127,7 @@ export default function Construction() {
             note={status}
             resultId="construction-result-title"
             actions={[
-              { label: '复制方案链接', icon: 'copy', disabled: errors.length > 0, onClick: () => void share() },
+              { label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() },
               { label: '重置', icon: 'rotate-ccw', onClick: reset },
             ]}
           />
@@ -201,6 +207,37 @@ export default function Construction() {
                 />
                 {baselineError.hint}
               </label>
+              <div className="construction-quick-builders construction-wide">
+                <div className="construction-quick-head">
+                  <span>快捷调配施工村民（同步上方输入）</span>
+                  <span className="construction-quick-value num nw" data-testid="construction-quick-value">
+                    {validBuilders !== null ? `${validBuilders} 名村民` : '待修正输入'}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="construction-quick-slider"
+                  min={1}
+                  max={12}
+                  step={1}
+                  value={sliderValue}
+                  aria-label="快捷调配施工村民滑块"
+                  onChange={(e) => update({ ...config, builders: e.target.value })}
+                />
+                <div className="construction-quick-chips" role="group" aria-label="快捷施工人数">
+                  {quickBuilderCounts.map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      className={validBuilders === count ? 'construction-chip is-active' : 'construction-chip'}
+                      aria-pressed={validBuilders === count}
+                      onClick={() => update({ ...config, builders: String(count) })}
+                    >
+                      <span className="num nw">{count} 人</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             <label className="construction-check">
               <input type="checkbox" checked={config.hasTownCenter} onChange={(e) => update({ ...config, hasTownCenter: e.target.checked })} />
@@ -228,7 +265,10 @@ export default function Construction() {
             {!available.length && <p className="note">当前条件没有可选择的施工科技。</p>}
           </fieldset>
         </section>
-        <section className="construction-panel construction-summary" aria-labelledby="construction-result-title">
+        <section
+          className={`construction-panel construction-summary${errors.length > 0 ? ' is-error' : config.buildingId === 199 ? ' is-warn' : ''}`}
+          aria-labelledby="construction-result-title"
+        >
           <h2 id="construction-result-title" className="calc-dock-target" tabIndex={-1}>
             完工与工时
           </h2>
@@ -348,31 +388,40 @@ export default function Construction() {
         <section className="construction-panel" aria-labelledby="construction-table-title">
           <h2 id="construction-table-title">人数对照</h2>
           <div className="construction-comparison">
-            {result.rows.map((row) => (
-              <article key={row.builders} className={row.builders === Number(config.builders) ? 'construction-current' : ''}>
-                <h3>{row.builders} 人</h3>
-                <dl>
-                  <div>
-                    <dt>完工时间</dt>
-                    <dd>{num(row.seconds)} 秒</dd>
-                  </div>
-                  <div>
-                    <dt>总村民工时</dt>
-                    <dd>{num(row.villagerSeconds)} 村民秒</dd>
-                  </div>
-                  <div>
-                    <dt>较基准{row.saved < 0 ? '晚' : '早'}</dt>
-                    <dd>{num(Math.abs(row.saved))} 秒</dd>
-                  </div>
-                  {row.forgone !== null && (
+            {result.rows.map((row) => {
+              const efficiencyPct =
+                result.single !== null && row.villagerSeconds > 0 ? Math.round(Math.min(1, Math.max(0, result.single / row.villagerSeconds)) * 100) : null;
+              return (
+                <article key={row.builders} className={row.builders === Number(config.builders) ? 'construction-current' : ''}>
+                  <h3>{row.builders} 人</h3>
+                  <dl>
                     <div>
-                      <dt>总停采量</dt>
-                      <dd>{num(row.forgone)}</dd>
+                      <dt>完工时间</dt>
+                      <dd>{num(row.seconds)} 秒</dd>
+                    </div>
+                    <div>
+                      <dt>总村民工时</dt>
+                      <dd>{num(row.villagerSeconds)} 村民秒</dd>
+                    </div>
+                    <div>
+                      <dt>较基准{row.saved < 0 ? '晚' : '早'}</dt>
+                      <dd>{num(Math.abs(row.saved))} 秒</dd>
+                    </div>
+                    {row.forgone !== null && (
+                      <div>
+                        <dt>总停采量</dt>
+                        <dd>{num(row.forgone)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {efficiencyPct !== null && (
+                    <div className="construction-eff-bar" aria-hidden="true">
+                      <span style={{ width: `${efficiencyPct}%` }} />
                     </div>
                   )}
-                </dl>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

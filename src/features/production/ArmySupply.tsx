@@ -28,7 +28,7 @@ export default function ArmySupply({ context, loadingError }: { context: Product
   const returnTo = decoded.kind === 'valid' ? '/production?' + decoded.sourceQuery : decoded.returnTo;
   return (
     <section className="pane production-page" data-testid="army-supply-page">
-      <ToolPageHeader title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+      <ToolPageHeader kicker="PRODUCTION & COST" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
       {returnTo && <SupplyReturn to={returnTo} />}
       {decoded.kind === 'invalid' ? (
         <p role="alert">{decoded.reason}</p>
@@ -89,11 +89,14 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   return (
     <section className="pane production-page army-supply" data-testid="army-supply-page">
       <ToolPageHeader
+        kicker="PRODUCTION & COST"
         title={PRODUCTION_MODE_LABELS.legacy}
         top={<ProductionCrumbs />}
         subnav={<ProductionModeNav />}
         description="在原阵容的基础上确认科技口径、形态和专用生产建筑。"
-        dock={<CalcDock note={share.status} resultId="army-supply-result-title" actions={[{ label: '复制方案链接', icon: 'copy', onClick: copy }]} />}
+        dock={
+          <CalcDock note={share.status} resultId="army-supply-result-title" actions={[{ label: '复制方案链接', icon: 'copy', primary: true, onClick: copy }]} />
+        }
       />
       <div className="supply-source">
         <SupplyReturn to={'/production?' + sourceQuery} />

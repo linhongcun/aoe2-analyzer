@@ -27,7 +27,7 @@ header.tool-head .tool-head-subnav {
 }
 header.tool-head .tool-head-subnav nav.team-sections {
   justify-content: flex-start;
-  padding: 0;
+  padding: var(--space-1);
   margin: 0;
 }
 header.tool-head .tool-head-main {
@@ -100,6 +100,7 @@ header.tool-head .tool-head-actions .tool-more-trigger {
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
+  border-radius: var(--radius-sm);
 }
 
 @media (min-width: 701px) {
@@ -117,6 +118,16 @@ header.tool-head .tool-head-actions .tool-more-trigger {
     font-size: var(--fs-sm);
     line-height: 1.2;
     white-space: nowrap;
+  }
+  header.tool-head .tool-head-actions .btn.btn-primary:not(:disabled) {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 600;
+  }
+  header.tool-head .tool-head-actions .btn.btn-primary:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
   }
   header.tool-head .tool-head-actions .btn::after,
   header.tool-head .tool-head-actions .calc-dock-jump::after,
@@ -137,6 +148,8 @@ header.tool-head .tool-head-actions .tool-more-trigger {
 }
 header.tool-head .tool-head-actions .btn:disabled,
 header.tool-head .tool-head-actions .calc-dock-jump:disabled {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
   color: var(--color-muted);
   cursor: not-allowed;
 }
@@ -262,6 +275,18 @@ nav.tool-related.tool-related-flush {
     min-height: 44px;
     height: auto;
     white-space: nowrap;
+  }
+  header.tool-head .tool-head-actions .calc-dock-jump {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 600;
+  }
+  header.tool-head .tool-head-actions .calc-dock-actions:has(.calc-dock-jump) .btn.btn-primary:not(:disabled) {
+    background: var(--color-control);
+    border-color: var(--color-border);
+    color: var(--color-text);
+    font-weight: 400;
   }
   header.tool-head .tool-more {
     position: static;

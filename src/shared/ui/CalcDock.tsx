@@ -9,6 +9,7 @@ export type CalcDockAction = {
   onClick: () => void;
   disabled?: boolean;
   icon?: IconName;
+  primary?: boolean;
 };
 
 /** 计算器页的复制、重置和结果跳转。窄屏固定在底部，宽屏留在页首。 */
@@ -66,7 +67,13 @@ export function CalcDock({ actions, resultId, note }: { actions: CalcDockAction[
           </button>
         )}
         {actions.map((action) => (
-          <button key={action.label} type="button" className="btn" disabled={action.disabled} onClick={action.onClick}>
+          <button
+            key={action.label}
+            type="button"
+            className={action.primary ? 'btn btn-primary' : 'btn btn-secondary'}
+            disabled={action.disabled}
+            onClick={action.onClick}
+          >
             {action.icon && <Icon name={action.icon} />}
             {action.label}
           </button>

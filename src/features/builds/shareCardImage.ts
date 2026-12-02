@@ -42,9 +42,13 @@ export function drawShareCard(canvas: HTMLCanvasElement, m: ShareCardModel) {
     text2: tok('--color-text-2'),
     muted: tok('--color-muted'),
     accent: tok('--color-accent'),
+    accentBorder: tok('--color-accent-border'),
+    bad: tok('--color-bad'),
+    badSoft: tok('--color-bad-soft'),
     shadow: tok('--color-shadow'),
   };
   const sans = tok('--font-sans') || 'sans-serif';
+  const serif = tok('--font-serif') || sans;
   const PAD = 72;
   const BAR = 112;
   const LAB = 28;
@@ -89,8 +93,8 @@ export function drawShareCard(canvas: HTMLCanvasElement, m: ShareCardModel) {
 
   g.fillStyle = C.text;
   for (const t of lines) {
-    const s = fit(g, t, 700, h1, sans, inner);
-    g.font = `700 ${s}px ${sans}`;
+    const s = fit(g, t, 700, h1, serif, inner);
+    g.font = `700 ${s}px ${serif}`;
     g.fillText(t, PAD, y + h1);
     y += lh;
   }
@@ -98,13 +102,20 @@ export function drawShareCard(canvas: HTMLCanvasElement, m: ShareCardModel) {
 
   const cell = (i: 0 | 1 | 2, x: number, w: number, h: number, vSize: number) => {
     const c = m.cells[i];
+    const isBadCell = i === 1 && c.accent;
     g.save();
     g.shadowColor = C.shadow;
     g.shadowBlur = 16;
     g.shadowOffsetY = 4;
-    g.fillStyle = C.surface;
+    g.fillStyle = isBadCell ? C.badSoft : C.surface;
     rrect(g, x, y, w, h, 18);
     g.fill();
+    g.restore();
+    g.save();
+    rrect(g, x, y, w, h, 18);
+    g.strokeStyle = i === 0 && c.accent ? C.accentBorder : isBadCell ? C.bad : C.border;
+    g.lineWidth = 2;
+    g.stroke();
     g.restore();
     const px = x + 32;
     let cy = y + 28 + LAB;
@@ -113,7 +124,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, m: ShareCardModel) {
     g.fillText(c.label, px, cy);
     const s = fit(g, c.value, 700, vSize, sans, w - 64);
     g.font = `700 ${s}px ${sans}`;
-    g.fillStyle = c.accent ? C.accent : C.text;
+    g.fillStyle = isBadCell ? C.bad : c.accent ? C.accent : C.text;
     cy += 8 + vSize;
     g.fillText(c.value, px, cy);
     if (c.sub) {

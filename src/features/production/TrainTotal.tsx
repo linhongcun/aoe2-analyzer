@@ -36,6 +36,7 @@ export function TrainTotalLinkError({ errors }: { errors: string[] }) {
   return (
     <section className="pane train-total-page" data-testid="train-total-error">
       <ToolPageHeader
+        kicker="PRODUCTION & COST"
         title={TRAIN_TOTAL_TITLE}
         description={TRAIN_TOTAL_DESCRIPTION}
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}
@@ -169,6 +170,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
   return (
     <section className="pane train-total-page" data-testid="train-total-page">
       <ToolPageHeader
+        kicker="PRODUCTION & COST"
         title={TRAIN_TOTAL_TITLE}
         description={TRAIN_TOTAL_DESCRIPTION}
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}
@@ -177,7 +179,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           <CalcDock
             note={share.status}
             resultId={config.rows.length > 0 || blocked ? 'train-total-result-title' : undefined}
-            actions={[{ label: '复制方案链接', icon: 'copy', disabled: blocked, onClick: copyTrainTotalLink }]}
+            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: blocked, onClick: copyTrainTotalLink }]}
           />
         }
       />

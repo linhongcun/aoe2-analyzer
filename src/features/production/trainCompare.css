@@ -20,13 +20,16 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 .train-compare-conditions > h2,
 .train-compare-results > h2 {
   margin-top: 0;
 }
 .train-compare-results {
+  border-color: var(--color-accent-border);
   border-top: 3px solid var(--color-accent);
+  box-shadow: var(--shadow-2);
 }
 .train-compare-conditions .train-compare-settings {
   grid-template-columns: minmax(0, 1fr);
@@ -35,7 +38,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .train-compare-page :is(select, input[type='text']) {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
 }
 .train-compare-heading,
 .train-compare-actions {
@@ -81,8 +84,9 @@
   cursor: pointer;
 }
 .train-compare-page :is(button, a, input, select, textarea, summary):focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+  box-shadow: var(--focus-ring);
 }
 .train-compare-settings {
   display: grid;
@@ -237,6 +241,10 @@
   }
 }
 @media (max-width: 700px) {
+  /* issue 1781：小幅抵消 kicker 与分段槽子导航增高，使 390x844 首屏结果标题精准落在 [barTop, 844) 窗口 */
+  .train-compare-page header.tool-head {
+    margin-bottom: var(--space-4);
+  }
   .train-compare-settings {
     grid-template-columns: minmax(0, 1fr);
   }

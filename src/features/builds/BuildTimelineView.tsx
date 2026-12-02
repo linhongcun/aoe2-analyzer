@@ -134,6 +134,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   );
   const [cardOpen, setCardOpen] = useState(false);
   const [cardUrl, setCardUrl] = useState<string | null>(null);
+  const [themeTick, setThemeTick] = useState(0);
   const cardBlob = useRef<Blob | null>(null);
   const shareBtn = useRef<HTMLButtonElement | null>(null);
   const cardDlg = useRef<HTMLDivElement>(null);
@@ -148,25 +149,37 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   };
   useEffect(() => {
     if (!cardOpen) return;
-    let live = true;
-    let url: string | null = null;
-    void shareCardBlob(card).then((b) => {
-      if (!live || !b) return;
-      cardBlob.current = b;
-      url = URL.createObjectURL(b);
-      setCardUrl(url);
-    });
     cardDlg.current?.querySelector<HTMLElement>('button')?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeCard();
     window.addEventListener('keydown', onKey);
+    const observer = new MutationObserver(() => setThemeTick((n) => n + 1));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => {
-      live = false;
       window.removeEventListener('keydown', onKey);
-      if (url) URL.revokeObjectURL(url);
-      setCardUrl(null);
+      observer.disconnect();
+      setCardUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
       cardBlob.current = null;
     };
-  }, [cardOpen, card]);
+  }, [cardOpen]);
+  useEffect(() => {
+    if (!cardOpen) return;
+    let live = true;
+    void shareCardBlob(card).then((b) => {
+      if (!live || !b) return;
+      cardBlob.current = b;
+      const nextUrl = URL.createObjectURL(b);
+      setCardUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [cardOpen, card, themeTick]);
   const fileName = `aoe2-${bo.id}${q.civ ? `-${q.civ}` : ''}.png`;
   const sysShare = async () => {
     const b = cardBlob.current;
@@ -212,6 +225,10 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     <section className="pane tl" id="builds" data-t="timeline">
       <Breadcrumbs current={bo.name.zh} />
       <div className="tl-desk-only">
+        <p className="ds-kicker">
+          <span className="ds-diamond" aria-hidden="true" />
+          <span>BUILD ORDERS</span>
+        </p>
         <h1 className="tl-title">{bo.name.zh}</h1>
         <p className="note">
           <NumUnitText text={bo.summary} />

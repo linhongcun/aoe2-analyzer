@@ -7,7 +7,7 @@
   min-height: 44px;
   box-sizing: border-box;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   overflow: hidden;
 }
@@ -17,7 +17,8 @@
 }
 
 .qty-stepper:focus-within {
-  border-color: var(--color-link);
+  border-color: var(--color-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .qty-stepper > .qty-stepper-btn {
@@ -78,6 +79,6 @@
 /* 特异性高于 .train-total-page :focus-visible (0,2,0)，确保内缩焦点环不被 overflow: hidden 裁切 */
 .qty-stepper > .qty-stepper-btn:focus-visible,
 .qty-stepper > input.qty-stepper-input:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }

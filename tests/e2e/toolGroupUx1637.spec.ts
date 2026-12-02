@@ -75,7 +75,7 @@ async function assertNowrap(locator: Locator) {
 
 test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态与非子导航零波及', async ({ page, context }) => {
   const desktop = { width: 1280, height: 800 };
-  const tokenNames = ['--color-selected', '--color-on-selected', '--color-surface-2', '--color-muted', '--color-link-soft'] as const;
+  const tokenNames = ['--color-surface', '--color-accent', '--color-accent-border', '--color-surface-2', '--color-muted', '--color-link-soft'] as const;
 
   for (const theme of ['light', 'dark'] as const) {
     for (const route of ['/production'] as const) {
@@ -89,19 +89,21 @@ test('Issue 1637 AC-1: 子导航五态双主题特异度、延迟加载禁用态
 
       const activeBase = await active.evaluate((el) => {
         const s = getComputedStyle(el);
-        return { bg: s.backgroundColor, color: s.color, weight: s.fontWeight };
+        return { bg: s.backgroundColor, color: s.color, border: s.borderTopColor, weight: s.fontWeight };
       });
-      expect(activeBase.bg, `${route} ${theme} active bg`).toBe(tokens['--color-selected']);
-      expect(activeBase.color, `${route} ${theme} active color`).toBe(tokens['--color-on-selected']);
+      expect(activeBase.bg, `${route} ${theme} active bg`).toBe(tokens['--color-surface']);
+      expect(activeBase.color, `${route} ${theme} active color`).toBe(tokens['--color-accent']);
+      expect(activeBase.border, `${route} ${theme} active border`).toBe(tokens['--color-accent-border']);
       expect(activeBase.weight, `${route} ${theme} active weight`).toBe('700');
 
       await active.hover();
       const activeHover = await active.evaluate((el) => {
         const s = getComputedStyle(el);
-        return { bg: s.backgroundColor, color: s.color, weight: s.fontWeight };
+        return { bg: s.backgroundColor, color: s.color, border: s.borderTopColor, weight: s.fontWeight };
       });
-      expect(activeHover.bg, `${route} ${theme} active hover bg`).toBe(tokens['--color-selected']);
-      expect(activeHover.color, `${route} ${theme} active hover color`).toBe(tokens['--color-on-selected']);
+      expect(activeHover.bg, `${route} ${theme} active hover bg`).toBe(tokens['--color-surface']);
+      expect(activeHover.color, `${route} ${theme} active hover color`).toBe(tokens['--color-accent']);
+      expect(activeHover.border, `${route} ${theme} active hover border`).toBe(tokens['--color-accent-border']);
       expect(activeHover.weight, `${route} ${theme} active hover weight`).toBe('700');
 
       await inactive.hover();

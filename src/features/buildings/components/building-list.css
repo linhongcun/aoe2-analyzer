@@ -253,7 +253,7 @@
 #buildings #bdlc:focus-visible,
 #buildings .b-search input:focus-visible,
 #buildings .b-more > summary:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 #buildings .b-card .uico {

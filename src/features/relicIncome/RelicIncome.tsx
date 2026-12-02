@@ -141,6 +141,7 @@ export default function RelicIncome() {
     <section className="pane relic-income" data-testid="relic-income-page">
       <ToolPageHeader
         flush
+        kicker="RELIC INCOME"
         title="圣物收益"
         description="估算已存放且生效的固定圣物，在一段游戏时间内提供的分资源收入。"
         dock={
@@ -149,7 +150,7 @@ export default function RelicIncome() {
               note={status}
               resultId="relic-result-title"
               actions={[
-                { label: '复制方案链接', icon: 'copy', disabled: errors.length > 0, onClick: () => void copy() },
+                { label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void copy() },
                 { label: '重置', icon: 'rotate-ccw', onClick: () => write(newRelicIncomeConfig()) },
               ]}
             />
@@ -270,9 +271,14 @@ export default function RelicIncome() {
                 data-testid="relic-result"
                 data-status={locked ? 'invalid' : r.status}
               >
-                <h2 id="relic-result-title" className="calc-dock-target" tabIndex={-1}>
-                  {errors.length ? '输入无效，暂停计算' : r.status === 'paused' ? '部分资源未核实' : '分资源收入'}
-                </h2>
+                <div className="relic-result-head">
+                  <h2 id="relic-result-title" className="calc-dock-target" tabIndex={-1}>
+                    {errors.length ? '输入无效，暂停计算' : r.status === 'paused' ? '部分资源未核实' : '分资源收入'}
+                  </h2>
+                  <span className={`relic-status-pill is-${locked || errors.length ? 'invalid' : r.status}`} data-testid="relic-status-pill">
+                    {locked || errors.length ? '输入无效 · 已暂停' : r.status === 'paused' ? '部分资源未核实 · 已暂停' : '1v1 固定圣物 · 可计算'}
+                  </span>
+                </div>
                 {!errors.length && (
                   <>
                     {r.status === 'paused' && (

@@ -13,3 +13,8 @@
   margin: var(--space-1) 0 0;
   padding-left: var(--space-4);
 }
+@media (max-width: 720px) {
+  #builds .tl-wei-point {
+    height: 22px;
+  }
+}

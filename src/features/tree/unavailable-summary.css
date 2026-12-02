@@ -18,7 +18,7 @@
 }
 .tsum-toggle:focus-visible,
 .tsum :is(button, a, textarea, h3):focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .tsum button:disabled {

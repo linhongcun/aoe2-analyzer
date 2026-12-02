@@ -20,7 +20,7 @@
 ## 3. 字阶、字体与图标红线
 
 - 字体全部本地：`--font-serif` 用 Georgia 与系统中文宋体/衬线栈，`--font-sans` 与 `--font-num` 用本地 Inter/系统栈；禁止新增外部字体或图标 CDN。
-- 共享非甘特界面文字计算字号不得低于 12px；`--fs-xs` 就是 12px 下限。数字与「数字+单位」继续用 `.num` / `.nw` 防折行。
+- 全站所有界面（含开局甘特图与图表刻度）文字计算字号不得低于 12px；`--fs-xs` 就是 12px 下限，全仓 `src/` 源码已清零 `<12px` 规则。数字与「数字+单位」继续用 `.num` / `.nw` 防折行。
 - 标题可用衬线，正文、表单和 dense 工具界面保持无衬线；不要为了“古典感”牺牲可读性。
 - 图标只用 `Icon.tsx` 登记的 Lucide 或 `public/img` 游戏美术；零 emoji/Unicode 装饰符号。菱形微标用 `.ds-diamond` 的纯 CSS 几何并 `aria-hidden`。
 
@@ -32,10 +32,11 @@
 - 工具页：`ToolShell`、`ToolPageHeader`、`ToolGrid`、`ToolFooter`、`CalcDock`、`SearchInput`、`CivPicker`、`UnitPicker`。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
 - 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
+- 计算与经济工具页统一采用「紧凑工具页头（`.ds-diamond` + `.ds-kicker` + 衬线 `<h1>` + `CalcDock`）→ 双层配置卡 ↔ 顶边语义色带结论卡」四层范式；输入控件圆角统一 `--radius-sm`、内容区按钮统一 `--radius-md`（`CalcDock` 维持 6px/4px 契约）；字段报错走条件 `aria-describedby`、页级汇总保持唯一 `role="alert"`；时间轴色带消费 `--color-timeline-*` 与 `--color-on-resource-light/dark`，移动端（`≤720px`）保持 `--lab: 64px` / 行高 `28px` / 条高 `22px` / `12px` 字号。
 
 ## 5. 对比度、颜色门禁与 1v1 防线
 
-- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 204 组语义色对并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
+- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 212 组语义色对（含时间轴资源条与误差带）并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
 - `scripts/check-colors.mjs` 只允许 `tokens.css` 出现原始颜色值；源码注释不要写会被识别为颜色的 `#1776`，统一写 `issue 1776`。
 - 焦点色统一 `--color-focus`。不要为追求一致而移平已有 `outline-offset`，也不要把全局链接强行加 `box-shadow` 外晕。
 - 1v1/组队/商路等已退役入口不得借设计稿或旧截图回流；页面登记、导航和首页结构以 `pageRegistry` 与当前主干为准。
@@ -53,6 +54,6 @@
 
 ## 7. 系列消费契约与遗留登记
 
-- `#1777`–`#1781` 不得重复发明色板、字体、焦点或共享原语；如需扩展，先改令牌/原语并补门禁。
-- 本底座明确保留 `layout.css` 窄屏甘特图 `.tl-bar` 10px 与 `.tl-lab` 11px 两处源规则，留归 `#1781` 在重排甘特条时清零；其它共享非甘特 `<12px` 源规则不得回退。
+- 后续所有新页面与改版不得重复发明色板、字体、焦点或共享原语；如需扩展，先改令牌/原语并补门禁。
+- 原留归 `#1781` 的 `layout.css` 窄屏甘特图 `.tl-bar` 10px 与 `.tl-lab` 11px 两处 `<12px` 源码规则已彻底清零并归档，全站不再存在 `<12px` 豁免项。
 - `public/favicon.svg` 未随 issue 1776 改色；品牌 favicon 若调整需单独授权并同步精确快照测试。

@@ -110,6 +110,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
   return (
     <section className="pane train-compare-page" data-testid="train-compare-page">
       <ToolPageHeader
+        kicker="PRODUCTION & COST"
         title={PRODUCTION_MODE_LABELS.compare}
         description={
           <>
@@ -123,7 +124,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
             note={!invalidDraft ? status : ''}
             resultId="train-compare-results-title"
             actions={[
-              { label: '复制对照链接', icon: 'copy', disabled: invalidDraft || !!result.errors.length, onClick: share },
+              { label: '复制对照链接', icon: 'copy', primary: true, disabled: invalidDraft || !!result.errors.length, onClick: share },
               {
                 label: '重置',
                 icon: 'rotate-ccw',
