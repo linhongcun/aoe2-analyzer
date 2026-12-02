@@ -598,8 +598,23 @@ a.tbld:hover span {
   align-items: center;
   gap: 6px;
 }
+/* issue 1780：配合 editorial.css 的 .ds-kicker 与 .ds-diamond，提供横排对齐；不影响未传 kicker 的列表页 */
+.ds-kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  line-height: 1.3;
+}
+.ds-kicker + .lhead {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: var(--space-4);
+}
 .bonusbox {
-  margin: 10px 0;
+  margin: var(--space-3) 0;
+  min-width: 0;
+  max-width: 100%;
 }
 .bonusbox h4 {
   margin: 6px 0 2px;
@@ -607,7 +622,28 @@ a.tbld:hover span {
 .bonusbox .note {
   margin: 0 0 6px;
 }
+.sim-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.sim-table-scroll:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+/* issue 1780：解除首列 nowrap 防止 360/390 宽撑破；保留 min-width 96px 避免 4 列对比态中文类别名挤成单字竖排 */
 .bonustab td:first-child {
+  white-space: normal;
+  min-width: 96px;
+  overflow-wrap: break-word;
+}
+.bonustab th,
+.bonustab td.num,
+.simtab th,
+.simtab td.num {
   white-space: nowrap;
 }
 .affg {

@@ -15,7 +15,7 @@ import {
 } from '../../../domain/civRequirements';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { ListHead } from '../../../shared/ui/layout';
+import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
 import {
@@ -37,6 +37,8 @@ import {
   writeBrowseQuery,
   type BrowseFilters,
 } from '../logic/browse';
+import { useSticky } from '../../../shared/utils/sticky';
+import CivCatalogResults from './CivCatalogResults';
 import './civ-browse.css';
 import './civ-list-links.css';
 
@@ -54,6 +56,7 @@ export default function CivList() {
   const conditions = read.conditions;
   const context = core && trees ? { units: core.units, techs: core.techs, trees } : null;
   const result = browseCivs(civs, filters, conditions, context);
+  const [view, setView] = useSticky<'grid' | 'compact'>('civ.view', 'grid');
   const [optionQuery, setOptionQuery] = useState('');
   const [panel, setPanel] = useState<'filter' | 'detail' | null>(null);
   const [detailEn, setDetailEn] = useState<string | null>(null);
@@ -195,54 +198,66 @@ export default function CivList() {
 
   return (
     <section id="list" className="pane">
-      <div className="civ-head">
-        <div className="civ-title">
-          <ListHead level={1} title="文明" desc="直接查找，或按所需单位与科技缩小范围。" />
-        </div>
-        <div className="civ-search">
-          <label className="civ-sr" htmlFor="q">
-            搜索文明
-          </label>
-          <Icon name="search" />
-          <input
-            ref={searchRef}
-            id="q"
-            type="search"
-            value={filters.q}
-            placeholder="搜索文明，中英文或拼音"
-            autoComplete="off"
-            onChange={(event) => changeFilters({ q: event.target.value })}
-          />
-          <kbd aria-hidden="true">/</kbd>
-        </div>
-      </div>
-      <div className="civ-toolbar">
-        <p className="civ-result-title">
-          文明{' '}
-          <span id="cnt" className="num nw">
-            {result.loading ? '加载中' : result.blocked ? '条件无效' : `${result.civs.length} / ${civs.length}`}
-          </span>
-        </p>
-        <span className="civ-scope">{active ? '条件已生效' : '全部文明，未设置条件'}</span>
-        <div className="civ-toolbar-actions">
-          <button
-            ref={toggleRef}
-            type="button"
-            className="civ-filter-toggle"
-            aria-expanded={panel === 'filter'}
-            aria-controls="filter-panel"
-            onClick={() => (panel === 'filter' ? closePanel() : setPanel('filter'))}
-          >
-            <Icon name="filter" />
-            按条件筛选
-          </button>
-          {active && (
-            <button type="button" className="civ-reset" onClick={reset}>
-              清空筛选
-            </button>
-          )}
-        </div>
-      </div>
+      <CatalogShell
+        current="civs"
+        title="文明"
+        en="Civilizations"
+        metricUnit="个文明"
+        metricNote="基于静态游戏数据"
+        description="直接查找，或按所需单位与科技缩小范围。"
+        toolbar={
+          <>
+            <div className="civ-toolbar">
+              <div className="civ-search">
+                <label className="civ-sr" htmlFor="q">
+                  搜索文明
+                </label>
+                <Icon name="search" />
+                <input
+                  ref={searchRef}
+                  id="q"
+                  type="search"
+                  value={filters.q}
+                  placeholder="搜索文明，中英文或拼音"
+                  autoComplete="off"
+                  onChange={(event) => changeFilters({ q: event.target.value })}
+                />
+                <kbd aria-hidden="true">/</kbd>
+              </div>
+              <div className="civ-toolbar-primary">
+                <div className="civ-toolbar-actions">
+                  <button
+                    ref={toggleRef}
+                    type="button"
+                    className="civ-filter-toggle"
+                    aria-expanded={panel === 'filter'}
+                    aria-controls="filter-panel"
+                    onClick={() => (panel === 'filter' ? closePanel() : setPanel('filter'))}
+                  >
+                    <Icon name="filter" />
+                    按条件筛选
+                  </button>
+                  {active && (
+                    <button type="button" className="civ-reset" onClick={reset}>
+                      清空筛选
+                    </button>
+                  )}
+                  <CatalogViewToggle value={view} onChange={setView} />
+                </div>
+              </div>
+              <div className="civ-toolbar-results">
+                <p className="civ-result-title">
+                  文明{' '}
+                  <span id="cnt" className="num nw">
+                    {result.loading ? '加载中' : result.blocked ? '条件无效' : `${result.civs.length} / ${civs.length}`}
+                  </span>
+                </p>
+                <span className="civ-scope">{active ? '条件已生效' : '全部文明，未设置条件'}</span>
+              </div>
+            </div>
+          </>
+        }
+      />
       <div className="civ-summary" aria-label="当前生效条件">
         {filters.q.trim() && (
           <span className="civ-chip">
@@ -311,45 +326,19 @@ export default function CivList() {
             <p className="note" data-testid="requirements-loading" role="status">
               正在核对科技树可用性，请稍候。
             </p>
-          ) : result.blocked ? null : result.civs.length ? (
-            <div id="grid">
-              {result.civs.map((civ) => (
-                <button
-                  key={civ.en}
-                  type="button"
-                  className={`card${listReturnTargetEn === civ.en ? ' is-return-target' : ''}`}
-                  data-civ={civ.en}
-                  aria-pressed={detailOpen && detailEn === civ.en}
-                  onClick={() => {
-                    setDetailEn(civ.en);
-                    setPanel('detail');
-                  }}
-                >
-                  <span className="civ-card-head">
-                    <CivIcon c={civ} alt="" />
-                    <span className="civ-names">
-                      <span className="civ-zh">{civ.zh}</span>
-                      <small className="civ-en">{civ.en}</small>
-                    </span>
-                  </span>
-                  <span className="civ-type">{civ.desc}</span>
-                  <span className="civ-unique">
-                    <span className="civ-unique-label">独特单位</span>
-                    <span className="civ-uu" data-testid="civ-unique">
-                      {uniqueUnitLabel(civ.uu)}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="civ-empty" data-testid="civ-empty">
-              <strong>没有符合当前条件的文明</strong>
-              <p>试试其他名称，或清空筛选查看全部文明。</p>
-              <button type="button" className="civ-empty-reset" onClick={reset}>
-                清空筛选
-              </button>
-            </div>
+          ) : result.blocked ? null : (
+            <CivCatalogResults
+              civs={result.civs}
+              view={view}
+              detailOpen={detailOpen}
+              detailEn={detailEn}
+              listReturnTargetEn={listReturnTargetEn}
+              onOpen={(en) => {
+                setDetailEn(en);
+                setPanel('detail');
+              }}
+              onReset={reset}
+            />
           )}
           <p className="civ-hint">点选文明可就地查看类型、独特单位与加成，或进入完整资料。</p>
         </section>

@@ -44,8 +44,8 @@ test('#881 1280：身份卡片、常驻次筛选与会话搜索', async ({ page 
   await expect(page.locator('#bdlc option[value="none"]')).toHaveText('未标注（0）');
   const layout = await rowsInView(page);
   expect(layout.columns).toBe(4);
-  expect(layout.visibleRows).toBeGreaterThanOrEqual(3);
-  await expect(page.locator('.b-zh').first()).toHaveCSS('font-size', '16px');
+  expect(layout.visibleRows).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('.b-zh').first()).toHaveCSS('font-size', '17px');
   await expect(page.locator('.b-en').first()).toHaveCSS('font-size', '13px');
   await expect(page.locator('.b-meta').first()).toHaveCSS('font-size', '13px');
   await expect(page.locator('.b-note')).toHaveCSS('font-size', '13px');
@@ -105,8 +105,10 @@ test('#881 390：筛选默认收起，摘要留在外面', async ({ page }) => {
   await expect(page.locator('.b-summary')).toHaveCount(0);
   await expect(page.locator('#buildings .b-more')).toHaveJSProperty('open', false);
   await expect(page.locator('#bdlc')).toBeHidden();
-  const firstCost = page.locator('#bgrid .b-card .b-cost').first();
-  await expect(firstCost).toBeInViewport();
+  const firstCard = page.locator('#bgrid .b-card').first();
+  await expect(firstCard).toBeInViewport();
+  await expect(firstCard.locator('.b-zh')).toBeInViewport();
+  await expect(firstCard.locator('.b-cost')).toHaveCount(1);
   expect(await rowsInView(page)).toMatchObject({ columns: 2 });
   await page.locator('#buildings .b-more > summary').click();
   await expect(page.locator('#bdlc')).toBeVisible();

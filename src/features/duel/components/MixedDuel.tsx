@@ -332,7 +332,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   }, [canCompute, result, input, stale, resultEl, calcEl]);
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
-      <ListHead level={1} title="混编对战" desc="按行序配置两支军队，比较占位和射程先手对战损的影响。" />
+      <ListHead level={1} kicker="COMBAT DUEL" title="混编对战" desc="按行序配置两支军队，比较占位和射程先手对战损的影响。" />
       {replacedPositions.length > 0 && (
         <p className="note" role="status" data-t="duel-unit-replaced">
           {formatMixedUnitReplacedNote(replacedPositions)}

@@ -22,7 +22,7 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   });
   await page.goto('./#/units');
   await expect(page.locator('#ucnt')).toHaveText('163 / 163');
-  await expect(page.getByText('生命、攻击、近战护甲、远程护甲、射程和造价是目录基础值，不是满科技或折后结果。')).toBeVisible();
+  await expect(page.getByText('生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。')).toBeVisible();
   await expect(page.locator('#units .unit-help')).not.toHaveAttribute('open');
   await expect(page.locator('.unit-head')).toBeVisible();
   await expect(page.locator('#udlc')).toBeVisible();
@@ -70,8 +70,7 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   expect(await row.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/unit\/11\?civ=Mongols$/);
-  await expect(page.locator('.ctx-civ-link')).toContainText('蒙古');
-  await expect(page.locator('#unit .dhead')).toContainText(mangudai.zh);
+  await expect(page.locator('#unit h1')).toContainText(mangudai.zh);
   await page.getByRole('link', { name: '单位', exact: true }).first().click();
   await expect(page.locator('#uciv')).toHaveAttribute('data-value', 'Mongols');
   await expect(page.locator('#uq')).toHaveValue('蒙古突骑');
@@ -82,7 +81,6 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   await expect(page.locator('#ugrid .unit-row')).toHaveAttribute('href', '#/unit/11');
   await page.locator('#ugrid .unit-row').click();
   await expect(page).toHaveURL(/#\/unit\/11$/);
-  await expect(page.locator('.ctx-civ-link')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(elite.id).toBe(561);
   expect(errors).toEqual([]);

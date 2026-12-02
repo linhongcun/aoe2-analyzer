@@ -159,12 +159,18 @@ export const SideBlock = ({ title, children }: { title: string; children: ReactN
     {children}
   </div>
 );
-/** 列表页统一头部：面包屑 + 标题 + 说明。level=1 时标题用 h1 作页面主标题，外观与 h2 相同 */
-export const ListHead = ({ title, desc, level = 2 }: { title: string; desc: ReactNode; level?: 1 | 2 }) => {
+/** 列表页统一头部：面包屑 + 可选编辑风微标 + 标题 + 说明。level=1 时标题用 h1 作页面主标题，外观与 h2 相同 */
+export const ListHead = ({ title, desc, level = 2, kicker }: { title: string; desc: ReactNode; level?: 1 | 2; kicker?: string }) => {
   const H = level === 1 ? 'h1' : 'h2';
   return (
     <>
       <Breadcrumbs />
+      {kicker && (
+        <p className="ds-kicker">
+          <span className="ds-diamond" aria-hidden="true" />
+          {kicker}
+        </p>
+      )}
       <div className="lhead">
         <H>{title}</H>
         <span className="note">{desc}</span>
