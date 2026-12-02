@@ -14,7 +14,7 @@ function SearchProbe() {
 }
 
 describe('团队加成单一入口（#890/#1755）', () => {
-  it('团队加成晋升为开局与对局独立工具，团队搭配和天梯只保留无元数据重定向', () => {
+  it('团队加成归入文明对比与团队分组，团队搭配和天梯只保留无元数据重定向', () => {
     const fit = PAGES.find((page) => page.key === 'team-fit');
     const bonuses = PAGES.find((page) => page.key === 'team-bonuses');
     const ladder = PAGES.find((page) => page.key === 'ladder');
@@ -31,7 +31,7 @@ describe('团队加成单一入口（#890/#1755）', () => {
       path: '/team-bonuses',
       kind: 'page',
       lane: 'secondary',
-      group: 'match',
+      group: 'compare',
       label: '团队加成',
       icon: 'crown',
       component: 'TeamBonuses',
@@ -46,7 +46,7 @@ describe('团队加成单一入口（#890/#1755）', () => {
     expect(paths).not.toContain('/ladder');
     for (const group of HOME_GROUPS) {
       const groupPaths = group.sections.map((section) => section.path);
-      expect(groupPaths.filter((path) => path === '/team-bonuses').length).toBe(group.key === 'match' ? 1 : 0);
+      expect(groupPaths.filter((path) => path === '/team-bonuses').length).toBe(group.key === 'compare' ? 1 : 0);
       expect(groupPaths).not.toContain('/team-fit');
       expect(groupPaths).not.toContain('/team-plan');
       expect(groupPaths).not.toContain('/ladder');
@@ -66,7 +66,10 @@ describe('团队加成单一入口（#890/#1755）', () => {
       expect(search(items, query)[0]?.href, query).toBe('/team-bonuses');
     }
     for (const query of ['文明搭配', 'team fit', '天梯数据']) {
-      expect(search(items, query).some((item) => item.href === '/team-fit' || item.href === '/ladder'), query).toBe(false);
+      expect(
+        search(items, query).some((item) => item.href === '/team-fit' || item.href === '/ladder'),
+        query,
+      ).toBe(false);
     }
     const suggestions = suggestRoutes('/team-fitt', ALL);
     expect(suggestions.map((item) => item.label)).toEqual(['团队加成']);

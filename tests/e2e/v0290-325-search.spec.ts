@@ -77,7 +77,7 @@ test('Fast 3G @375：加载期间输入的「Romans」不丢，数据到达后�
   await expect(page.getByRole('dialog')).toContainText('加载中');
   await input.pressSequentially('Romans');
   await expect(input).toHaveValue('Romans');
-  const items = page.locator('.cmdk-list li');
+  const items = page.locator('.cmdk-list [role="option"]');
   await expect(items.first()).toBeVisible({ timeout: 30_000 });
   // 等核心数据加载完（加载中消失）再确认输入没丢、结果仍是罗马
   await expect(page.getByRole('dialog')).not.toContainText('加载中', { timeout: 30_000 });
@@ -92,5 +92,5 @@ test('守卫（正常网络）：第一次 Ctrl+K 打开后可搜索，结果正
   const input = page.getByPlaceholder(/搜索文明、单位、科技/);
   await expect(input).toBeFocused();
   await input.fill('Romans');
-  await expect(page.locator('.cmdk-list li').first()).toContainText(/罗马|Romans/);
+  await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText(/罗马|Romans/);
 });

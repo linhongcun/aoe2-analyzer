@@ -32,7 +32,7 @@ function FeedbackAnchor({ compact, kind, label, unitName }: { compact?: boolean;
     {
       pathname,
       search,
-      href: typeof location === 'undefined' ? pathname : location.href,
+      href: (typeof location !== 'undefined' && location.href) || pathname,
       ua: typeof navigator === 'undefined' ? '' : navigator.userAgent,
       unitName,
     },

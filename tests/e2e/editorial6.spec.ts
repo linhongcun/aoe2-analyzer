@@ -130,7 +130,7 @@ test('#6 外观菜单打开时进入全局搜索，焦点留在新搜索框并�
   await expect(search).toBeFocused();
   await page.keyboard.type('Paladin');
   await expect(search).toHaveValue('Paladin');
-  await expect(page.locator('.cmdk-list li').first()).toContainText('Paladin');
+  await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('Paladin');
 });
 
 test('#6 已在单位 PK 时再次选择同一工具入口也关闭菜单', async ({ page }) => {
@@ -231,9 +231,9 @@ for (const width of WIDTHS)
   test(`#6 @${width}：首页仍可搜索，已下线开一局不在目录中`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await ready(page, '', '#home [data-testid="home-catalog"]');
-    const matchGroup = page.locator('section[aria-labelledby="home-match"]');
-    await expect(matchGroup.locator('a[href="#/start"]')).toHaveCount(0);
-    await expect(matchGroup.locator('a[href="#/builds"]')).toHaveCount(1);
+    const economyGroup = page.locator('section[aria-labelledby="home-economy"]');
+    await expect(economyGroup.locator('a[href="#/start"]')).toHaveCount(0);
+    await expect(economyGroup.locator('a[href="#/builds"]')).toHaveCount(1);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '配置本局', exact: true })).toHaveCount(0);
     const search = page.getByTestId('home-search');

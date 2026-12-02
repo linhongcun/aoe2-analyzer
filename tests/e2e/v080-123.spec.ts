@@ -55,9 +55,10 @@ for (const w of [360, 1280]) {
       });
 
     test('全局搜索中文「匈奴」和英文「Huns」照旧', async ({ page }) => {
-      await expect((await palette(page, '匈奴')).first()).toContainText('匈奴');
+      await palette(page, '匈奴');
+      await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('匈奴');
       await page.getByRole('combobox', { name: '全局搜索', exact: true }).fill('Huns');
-      await expect(page.locator('.cmdk-list li').first()).toContainText('匈奴');
+      await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('匈奴');
     });
 
     test('全局搜索「nuzhen」（ü 输入 u）出现「女真」，「yinjiaqiangbingzhang」出现「印加枪兵长」', async ({ page }) => {

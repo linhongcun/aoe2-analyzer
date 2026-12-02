@@ -13,6 +13,6 @@ it('每类详情具备原始元数据和带含义的三项分享数字', () => {
     expect(PAGE_META[route]!.description.length).toBeGreaterThan(10);
     expect(PAGE_META[route]!.icon).toMatch(/^img\//);
   }
-  expect(PAGE_META['/civ/Franks']!.note).toContain('主观');
+  expect(PAGE_META['/civ/Franks']!.note).toContain('不代表胜率');
   expect(PAGE_META['/civ/Franks/bonus/team']!.title).toBe('法兰克团队加成');
 });

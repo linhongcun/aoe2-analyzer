@@ -64,7 +64,7 @@ for (const [label, route, id] of entries) {
 
 const contexts = [
   ['/team-bonuses', '按明确来源预览圣物收益', 'relic-income-page'],
-  ['/building/104?tab=garrison', '按已生效数量预览圣物收益', 'relic-income-page'],
+  ['/building/104?civ=Britons&tab=garrison', '按已生效数量预览圣物收益', 'relic-income-page'],
 ] as const;
 for (const [route, label, id] of contexts)
   test(`#249 上下文入口${label}`, async ({ page }) => {

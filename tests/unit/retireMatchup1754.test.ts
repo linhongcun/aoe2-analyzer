@@ -48,10 +48,9 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
   });
 
   it('分组顺序、文案、快捷入口与懒加载清单准确收口', () => {
-    expect(SECTION_GROUPS[0].key).toBe('match');
-    expect(SECTION_GROUPS[0].desc).toBe('规划开局与应对局面。');
-    expect(SECTION_GROUPS[0].order).toEqual(['builds', 'team-bonuses']);
-    expect(HOME_GROUPS[0]!.sections.map((s) => s.key)).toEqual(['builds', 'team-bonuses']);
+    expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'compare', 'reference']);
+    expect(HOME_GROUPS.find((g) => g.key === 'economy')!.sections.map((s) => s.key)).toContain('builds');
+    expect(HOME_GROUPS.find((g) => g.key === 'compare')!.sections.map((s) => s.key)).toEqual(['compare', 'team-bonuses']);
 
     expect(SEARCH_QUICK_KEYS).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
     expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);

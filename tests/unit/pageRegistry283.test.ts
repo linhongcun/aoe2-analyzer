@@ -49,7 +49,7 @@ describe('页面登记表 #283', () => {
   });
 
   it('每条要么有首页或导航位置，要么写明 entry: none 的原因；已知缺口在允许清单', () => {
-    expect([...PLACEMENT_ALLOWLIST]).toEqual(['market', 'eco-payoff', 'about-data']);
+    expect([...PLACEMENT_ALLOWLIST]).toEqual(['about-data']);
     for (const page of PAGES) {
       if (allow.has(page.key)) continue;
       expect(hasEntryPlacement(page), `${page.key} 缺少入口或 entry: 'none' 的原因`).toBe(true);

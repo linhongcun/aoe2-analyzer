@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
-import { QUICK_TOOL_KEYS, TOOL_GROUPS, WIKI_NAV_KEYS, navPlacement } from '../../shared/nav/sections';
+import { QUICK_TOOL_KEYS, TOOL_GROUPS, WIKI_NAV_KEYS, navPlacement, splitGroupSubgroups } from '../../shared/nav/sections';
 
 function currentGroupKey(path: string) {
   const placement = navPlacement(path);
@@ -50,15 +50,25 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
         <div ref={panel} id="tools-menu" className="tools-panel" onKeyDown={move}>
           {TOOL_GROUPS.map((group) => {
             const sections = group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
+            const subs = splitGroupSubgroups(group, sections);
             return (
               <details key={group.key} className="tools-group" open={group.key === groupKey}>
                 <summary className="tools-group-title" id={`tools-${group.key}`}>
                   {group.title}
                   <Icon name="chevron-down" />
                 </summary>
-                {sections.map((s) => (
-                  <NavItem key={s.key} s={s} path={path} />
-                ))}
+                <div className="tools-group-items">
+                  {subs
+                    ? subs.map((sg) => (
+                        <Fragment key={sg.key}>
+                          <p className="drawer-sublabel">{sg.title}</p>
+                          {sg.sections.map((s) => (
+                            <NavItem key={s.key} s={s} path={path} />
+                          ))}
+                        </Fragment>
+                      ))
+                    : sections.map((s) => <NavItem key={s.key} s={s} path={path} />)}
+                </div>
               </details>
             );
           })}
@@ -66,6 +76,42 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
       </div>
     );
   }
+  const desktopGroups = TOOL_GROUPS.map((group) => ({
+    group,
+    sections: group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key)),
+  }));
+  const renderDesktopGroup = (entry: (typeof desktopGroups)[number], extraClass = '') => {
+    const { group, sections } = entry;
+    const subs = splitGroupSubgroups(group, sections);
+    return (
+      <section
+        key={group.key}
+        className={`tools-group${subs ? ' tools-group--wide' : ''}${extraClass ? ` ${extraClass}` : ''}`}
+        aria-labelledby={`tools-${group.key}`}
+      >
+        <p className="tools-group-title" id={`tools-${group.key}`}>
+          {group.title}
+        </p>
+        <p>{group.desc}</p>
+        {subs ? (
+          <div className="tools-subgroups">
+            {subs.map((sg) => (
+              <div key={sg.key} className="tools-subgroup">
+                <p className="tools-sublabel">{sg.title}</p>
+                {sg.sections.map((s) => (
+                  <NavItem key={s.key} s={s} path={path} />
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          sections.map((s) => <NavItem key={s.key} s={s} path={path} />)
+        )}
+      </section>
+    );
+  };
+  const leading = desktopGroups.slice(0, 2);
+  const stacked = desktopGroups.slice(2);
   return (
     <div
       className="tools"
@@ -119,20 +165,10 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
           }
         }}
       >
-        {TOOL_GROUPS.map((group) => {
-          const sections = group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key));
-          return (
-            <section key={group.key} className="tools-group" aria-labelledby={`tools-${group.key}`}>
-              <p className="tools-group-title" id={`tools-${group.key}`}>
-                {group.title}
-              </p>
-              <p>{group.desc}</p>
-              {sections.map((s) => (
-                <NavItem key={s.key} s={s} path={path} />
-              ))}
-            </section>
-          );
-        })}
+        {leading.map((entry) => renderDesktopGroup(entry))}
+        {stacked.length > 0 && (
+          <div className="tools-col-stack">{stacked.map((entry, idx) => renderDesktopGroup(entry, idx > 0 ? 'tools-group--stacked' : ''))}</div>
+        )}
       </div>
     </div>
   );

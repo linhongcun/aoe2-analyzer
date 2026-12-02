@@ -597,7 +597,7 @@ test('rating label stays on compare', async ({ page }) => {
   }
 });
 
-test('#31 Ctrl+K 搜到开局流程与开局名；工具菜单首项为开局流程', async ({ page }) => {
+test('#31 Ctrl+K 搜到开局流程与开局名', async ({ page }) => {
   await page.goto('./#/');
   await expect(page.locator('#home a[href="#/builds"]')).toBeVisible();
   await page.keyboard.press('Control+k');
