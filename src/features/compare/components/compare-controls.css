@@ -82,7 +82,7 @@
 }
 
 .eval-seg-btn:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -355,7 +355,7 @@
 }
 
 .compare-reset-btn:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

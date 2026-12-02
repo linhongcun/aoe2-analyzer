@@ -63,7 +63,7 @@ export default function SimulatorHub() {
   }, [filtersOpen]);
   return (
     <section id="simhub" className="pane">
-      <ListHead level={1} title="科技模拟器" desc="选择一个单位，再选择文明与科技，查看属性变化与累计研究费用" />
+      <ListHead level={1} kicker="TECH SIMULATOR" title="科技模拟器" desc="选择一个单位，再选择文明与科技，查看属性变化与累计研究费用" />
       {!core ? (
         <Loading />
       ) : (
