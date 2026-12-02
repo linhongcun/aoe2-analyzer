@@ -154,7 +154,7 @@
 }
 #bonuses .bg-head a:focus-visible,
 #bonuses .bg-row a:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 #bonuses .bg-zh {

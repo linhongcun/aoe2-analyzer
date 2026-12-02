@@ -146,3 +146,107 @@ test('issue 1781: 6 大经济建造工具页 Kicker、施工滑块芯片、圣�
 
   expect(errors).toEqual([]);
 });
+
+test('issue 1781 阶段 B: 全站 24 条在役路由 + 404 + 退役重定向双主题视觉收口巡检', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  const externalReqs: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('request', (req) => {
+    const url = req.url();
+    if (/^https?:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url)) externalReqs.push(url);
+  });
+
+  const active24 = [
+    '/',
+    '/about-data',
+    '/civs',
+    '/units',
+    '/buildings',
+    '/techs',
+    '/maps',
+    '/bonuses',
+    '/civ/Franks',
+    '/civ/Franks/bonus/0',
+    '/unit/38',
+    '/tech/203',
+    '/building/84',
+    '/duel',
+    '/simulator',
+    '/siege',
+    '/garrison-healing',
+    '/compare',
+    '/production',
+    '/eco-payoff',
+    '/builds',
+    '/construction',
+    '/relic-income',
+    '/market',
+    '/no-such-page',
+  ] as const;
+
+  const expectedBg = { light: 'rgb(247, 247, 242)', dark: 'rgb(16, 23, 19)' } as const;
+  for (const theme of ['light', 'dark'] as const) {
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const route of active24) {
+        await page.goto(`./#${route}`);
+        await page.evaluate((value) => {
+          localStorage.setItem('aoe2-theme', value);
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('main')).not.toBeEmpty();
+        const audit = await page.evaluate(() => {
+          const bg = getComputedStyle(document.body).backgroundColor;
+          const overflow = document.documentElement.scrollWidth > window.innerWidth;
+          const brokenImgs = [...document.querySelectorAll('img')].filter((img) => {
+            const r = img.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && img.complete && img.naturalWidth === 0;
+          }).length;
+          const retiredLinks = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].filter((a) =>
+            /#\/(trade-income|team-bonuses)(\?|$)/.test(a.getAttribute('href') ?? ''),
+          ).length;
+          let minFont = 999;
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent?.trim()) continue;
+            const el = node.parentElement;
+            if (!el) continue;
+            const s = getComputedStyle(el);
+            if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            const fs = parseFloat(s.fontSize);
+            if (fs < minFont) minFont = fs;
+          }
+          return { bg, overflow, brokenImgs, retiredLinks, minFont };
+        });
+        expect(audit.bg, `${theme}@${viewport.width} ${route} bg`).toBe(expectedBg[theme]);
+        expect(audit.overflow, `${theme}@${viewport.width} ${route} overflow`).toBe(false);
+        expect(audit.brokenImgs, `${theme}@${viewport.width} ${route} brokenImgs`).toBe(0);
+        expect(audit.retiredLinks, `${theme}@${viewport.width} ${route} retiredLinks`).toBe(0);
+        expect(audit.minFont, `${theme}@${viewport.width} ${route} minFont`).toBeGreaterThanOrEqual(12);
+      }
+    }
+  }
+
+  // 退役书签重定向正常
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [from, expectHash] of [
+    ['/trade-income', /#\/$/],
+    ['/team-bonuses', /#\/$/],
+    ['/tree/Franks', /#\/civ\/Franks\?tab=techtree$/],
+  ] as const) {
+    await page.goto(`./#${from}`);
+    await expect(page).toHaveURL(expectHash);
+  }
+  expect(externalReqs).toEqual([]);
+  expect(errors).toEqual([]);
+});
