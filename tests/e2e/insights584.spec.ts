@@ -3,7 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const AMBER = 'rgb(166, 90, 20)';
+const AMBER = 'rgb(117, 90, 31)';
 const RANGE = `\u2192`;
 const RATHA_FOODLESS = '无粮骑兵 UU（对照骑士线）。';
 const RATHA_TRAINING_NOTE = '训练不消耗食物。';

@@ -149,7 +149,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(Math.abs(rowABox.y - rowBBox.y)).toBeLessThanOrEqual(2);
 
     // .mix-context select 完整保留 issue 1632 双主题自定义箭头与 36px 右留白
-    const strokeToken = theme === 'light' ? '%23636366' : '%23a1a1a6';
+    const strokeToken = theme === 'light' ? '%23586355' : '%239da999';
     const selStyle = await page.locator('#mix-a-age').evaluate((el) => {
       const s = getComputedStyle(el);
       return { appearance: s.appearance, bgImg: s.backgroundImage, padRight: s.paddingRight };

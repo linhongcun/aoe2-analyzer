@@ -112,6 +112,9 @@ export function Radar({
       const css = getComputedStyle(cv);
       const tok = (name: string) => css.getPropertyValue(name).trim();
       const COL = [tok('--color-accent'), tok('--color-link')];
+      const fontNum = tok('--font-num') || 'sans-serif';
+      const tickFont = `${tok('--fs-xs') || '12px'} ${fontNum}`;
+      const labelFont = `${tok('--fs-sm') || '13px'} ${fontNum}`;
       const hasLongLabel = axes.some((l) => Array.isArray(l) || l.length >= 5);
       const W = cv.width,
         H = cv.height,
@@ -130,12 +133,12 @@ export function Radar({
         x.strokeStyle = tok('--color-border');
         x.lineWidth = 1;
         x.stroke();
-        x.font = '11px sans-serif';
+        x.font = tickFont;
         x.fillStyle = tok('--color-muted');
         x.textAlign = 'left';
         x.fillText(String(r * 2), cx + 4, cy - (R * r) / 5 + 11);
       }
-      x.font = '13px sans-serif';
+      x.font = labelFont;
       axes.forEach((l, i) => {
         const a = ang(i);
         const cosA = Math.cos(a);

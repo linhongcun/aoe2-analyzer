@@ -70,7 +70,7 @@ nav.mainnav {
   background: var(--c-control);
 }
 .nitem:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 button.nitem {
@@ -97,7 +97,7 @@ button.nitem {
 }
 kbd {
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   border: 1px solid var(--c-border);
   border-radius: 4px;
   padding: 1px 5px;
@@ -1274,7 +1274,7 @@ a.tbld:hover span {
 /* 焦点态：所有新控件 */
 .tl :is(button, select, input, a):focus-visible,
 .tl-sheet :is(button, input):focus-visible {
-  outline: 2px solid var(--color-text);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -1302,7 +1302,7 @@ a.tbld:hover span {
   border-radius: var(--radius-pill);
   background: var(--color-warn);
   color: var(--color-surface);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 18px;
   text-align: center;
 }
@@ -1442,7 +1442,7 @@ a.tbld:hover span {
   /* 摘要标签 12px / 数值 17px 见上方 #3 2×2 规则 */
   /* 「按{文明}计」（.tl-civ）在 390 下也保持 12px（#39 规范），这里只缩误差带小字 */
   .tl-summary .s {
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
   /* 误差带：390 下也显示，放在「到达…」格时间下面，12px 灰色单行（Steve 定，Jony 规范） */
   .tl-summary .tl-range {
@@ -1588,7 +1588,7 @@ a.tbld:hover span {
   border-radius: var(--radius-sm);
 }
 .tl-civwarn button:focus-visible {
-  outline: 2px solid var(--color-text);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (max-width: 600px) {
@@ -1634,7 +1634,7 @@ a.tbld:hover span {
   cursor: pointer;
 }
 .tl-retry:focus-visible {
-  outline: 2px solid var(--color-text);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (max-width: 600px) {
@@ -1730,7 +1730,7 @@ a.tbld:hover span {
   cursor: not-allowed;
 }
 .tl-share:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .tl-share-note {

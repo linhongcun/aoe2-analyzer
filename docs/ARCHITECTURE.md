@@ -87,7 +87,7 @@ flowchart LR
 ## 扩展点
 
 - 新页面：更新 `PAGES` 与 [src/app/pageRegistry.tsx](../src/app/pageRegistry.tsx)；只有新增任务组时才扩展 `SECTION_GROUPS`。
-- 可复用界面：优先使用 [src/shared/ui](../src/shared/ui/)；样式令牌见 [tokens.css](../src/shared/styles/tokens.css)。
+- 可复用界面：优先使用 [src/shared/ui](../src/shared/ui/)；视觉令牌、古铜金双轨与新功能接入清单见 [DESIGN-SYSTEM](DESIGN-SYSTEM.md)，令牌值见 [tokens.css](../src/shared/styles/tokens.css)。
 - 新计算：在 `src/domain` 实现纯逻辑并补充针对正常、边界和错误输入的测试。
 - 数据变化：更新固定来源或生成器并复现产物，不手改生成结果。
 - 开局模拟：按 [src/domain/buildSimMechanisms.ts](../src/domain/buildSimMechanisms.ts)、[buildSimEffects.ts](../src/domain/buildSimEffects.ts) 和 [buildSimCoverage.ts](../src/domain/buildSimCoverage.ts) 的注册与来源门控扩展；未知或不完整来源继续拒绝应用。

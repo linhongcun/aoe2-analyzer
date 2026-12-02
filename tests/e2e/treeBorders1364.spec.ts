@@ -3,20 +3,20 @@ import { expect, test, type Page } from '@playwright/test';
 
 const PALETTE = {
   light: {
-    normal: 'rgb(229, 229, 234)',
-    unitUq: 'rgb(111, 45, 168)',
-    unitRg: 'rgb(59, 76, 202)',
-    techUq: 'rgb(166, 90, 20)',
+    normal: 'rgb(216, 221, 208)',
+    unitUq: 'rgb(120, 50, 104)',
+    unitRg: 'rgb(53, 73, 158)',
+    techUq: 'rgb(117, 90, 31)',
     techRg: 'rgb(11, 114, 133)',
-    control: 'rgb(236, 236, 240)',
+    control: 'rgb(233, 235, 226)',
   },
   dark: {
-    normal: 'rgb(56, 56, 58)',
-    unitUq: 'rgb(192, 124, 240)',
-    unitRg: 'rgb(131, 147, 248)',
-    techUq: 'rgb(240, 164, 84)',
+    normal: 'rgb(46, 62, 53)',
+    unitUq: 'rgb(216, 139, 201)',
+    unitRg: 'rgb(134, 156, 240)',
+    techUq: 'rgb(215, 188, 128)',
     techRg: 'rgb(79, 195, 217)',
-    control: 'rgb(44, 44, 46)',
+    control: 'rgb(33, 46, 39)',
   },
 } as const;
 

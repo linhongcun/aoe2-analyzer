@@ -1,0 +1,58 @@
+# 设计系统与扩展规范
+
+本文是 issue 1776 后站内 UI 的唯一设计系统入口，面向后续重构与新功能开发。产品需求、逐页完成态图和验收证据仍以原 Issue 为准；本文只沉淀可复用的工程规则。
+
+## 1. 设计基因与双主题架构
+
+- 浅色为暖羊皮纸，深色为深墨绿；两者是同一语义层级，不是两套页面结构。
+- 主题只有 `light` / `dark` / `system` 三种偏好，存 `localStorage` 的 `aoe2-theme`，由 `src/app/theme` 解析，绝不写入 URL。
+- 背景层级固定为 `bg → surface → surface-2/control/tag`；边框用 `border/line`，文字用 `text/text-2/muted`，不要为局部页面另造灰阶。
+- 首页 Hero 使用独立 `hero-surface` 与 `hero-scrim-*` 遮罩令牌；脚本检查只能给静态下限，图片上文字仍需实显复核。
+
+## 2. 语义令牌选用决策树
+
+1. 先选语义：正文、说明、链接、增益、减益、提醒、选中、当前路线、科技树身份、时间轴或资源色。
+2. 再选承载面：`bg`、`surface`、`surface-2`、`control`、`tag` 或对应 soft 底。
+3. 古铜金分双轨：轨 A `--color-accent` 可用于文字、关键数字、激活态和主按钮填充；轨 B `--color-accent-border` / `--color-accent-graphic` 只用于装饰描边、菱形、进度和图标，不写小字正文。
+4. `--c-*` 是兼容层，新代码必须直接消费 `--color-*`。既有键名会继续保留，未迁移页面不得因换值失去语义。
+5. 状态软底使用 `bad-soft/good-soft/warn-soft/link-soft` 与对应状态文字；半透明 `accent-soft` 应按父底色理解，不再手工混色。
+
+## 3. 字阶、字体与图标红线
+
+- 字体全部本地：`--font-serif` 用 Georgia 与系统中文宋体/衬线栈，`--font-sans` 与 `--font-num` 用本地 Inter/系统栈；禁止新增外部字体或图标 CDN。
+- 共享非甘特界面文字计算字号不得低于 12px；`--fs-xs` 就是 12px 下限。数字与「数字+单位」继续用 `.num` / `.nw` 防折行。
+- 标题可用衬线，正文、表单和 dense 工具界面保持无衬线；不要为了“古典感”牺牲可读性。
+- 图标只用 `Icon.tsx` 登记的 Lucide 或 `public/img` 游戏美术；零 emoji/Unicode 装饰符号。菱形微标用 `.ds-diamond` 的纯 CSS 几何并 `aria-hidden`。
+
+## 4. 共享原语与壳组件目录
+
+优先复用而不是新建平行组件：
+
+- 资料页：`ListHead`、`DetailPage`、`DetailChapterNav`、`DetailSection`、`DetailSource`、`CopyPageLink`、`StatTiles`。
+- 工具页：`ToolShell`、`ToolPageHeader`、`ToolGrid`、`ToolFooter`、`CalcDock`、`SearchInput`、`CivPicker`、`UnitPicker`。
+- 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
+- 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
+
+## 5. 对比度、颜色门禁与 1v1 防线
+
+- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 204 组语义色对并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
+- `scripts/check-colors.mjs` 只允许 `tokens.css` 出现原始颜色值；源码注释不要写会被识别为颜色的 `#1776`，统一写 `issue 1776`。
+- 焦点色统一 `--color-focus`。不要为追求一致而移平已有 `outline-offset`，也不要把全局链接强行加 `box-shadow` 外晕。
+- 1v1/组队/商路等已退役入口不得借设计稿或旧截图回流；页面登记、导航和首页结构以 `pageRegistry` 与当前主干为准。
+
+## 6. 新页面 / 新功能接入 8 步核对清单
+
+1. 颜色零硬编码，全部走语义令牌。
+2. 判断轨 A/轨 B、软底与状态色，必要时补 `contrast.py` 矩阵。
+3. 字号 ≥12px，数字/单位使用 `.num` / `.nw`。
+4. 优先复用共享原语；可点目标保持 44×44 或已有透明热区协议。
+5. 默认、悬停、激活、禁用、焦点五态齐全，焦点可见且不破坏回焦。
+6. 1280 与 390 宽、浅/深主题均无横向溢出。
+7. 无外部字体/图标 CDN、无 emoji/Unicode 图标、无破图。
+8. 跑 lint、typecheck、layers、contrast、build 与按风险的单测/E2E。
+
+## 7. 系列消费契约与遗留登记
+
+- `#1777`–`#1781` 不得重复发明色板、字体、焦点或共享原语；如需扩展，先改令牌/原语并补门禁。
+- 本底座明确保留 `layout.css` 窄屏甘特图 `.tl-bar` 10px 与 `.tl-lab` 11px 两处源规则，留归 `#1781` 在重排甘特条时清零；其它共享非甘特 `<12px` 源规则不得回退。
+- `public/favicon.svg` 未随 issue 1776 改色；品牌 favicon 若调整需单独授权并同步精确快照测试。

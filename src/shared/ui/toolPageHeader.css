@@ -44,6 +44,7 @@ header.tool-head .tool-head-copy {
 }
 header.tool-head .tool-head-copy h1 {
   display: block;
+  font-family: var(--font-serif);
   margin: 0;
   color: var(--color-text);
   font-size: var(--fs-h2);
@@ -135,7 +136,7 @@ header.tool-head .tool-head-actions .calc-dock-jump:disabled {
   cursor: not-allowed;
 }
 header.tool-head .tool-head-actions :focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

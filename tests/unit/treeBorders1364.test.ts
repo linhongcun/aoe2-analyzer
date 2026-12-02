@@ -226,6 +226,9 @@ describe('#1364 科技树去角标与五色身份边框', () => {
     const techUq = resolveColor(tokens, '--color-accent');
     const techRg = resolveColor(tokens, '--color-tree-tech-rg');
     const diffUp = resolveColor(tokens, '--c-up');
+    const diffDown = resolveColor(tokens, '--c-bad');
+    const unitUqBg = resolveColor(tokens, '--color-tree-unit-uq-bg');
+    const unitRgBg = resolveColor(tokens, '--color-tree-unit-rg-bg');
     const control = resolveColor(tokens, '--c-control');
     const bg = resolveColor(tokens, '--color-bg');
     const surface = resolveColor(tokens, '--color-surface');
@@ -239,7 +242,14 @@ describe('#1364 科技树去角标与五色身份边框', () => {
       expect(ciede2000(other, normal)).toBeGreaterThanOrEqual(40);
       expect(ciede2000(techRg, other)).toBeGreaterThanOrEqual(20);
     }
-    expect(ciede2000(techRg, diffUp)).toBeGreaterThanOrEqual(20);
+    const identities = [unitUq, unitRg, techUq, techRg];
+    for (let i = 0; i < identities.length; i++) {
+      for (let j = i + 1; j < identities.length; j++) expect(ciede2000(identities[i]!, identities[j]!)).toBeGreaterThanOrEqual(20);
+      expect(ciede2000(identities[i]!, diffUp)).toBeGreaterThanOrEqual(20);
+      expect(ciede2000(identities[i]!, diffDown)).toBeGreaterThanOrEqual(20);
+    }
+    expect(wcagContrast(unitUq, unitUqBg)).toBeGreaterThanOrEqual(4.5);
+    expect(wcagContrast(unitRg, unitRgBg)).toBeGreaterThanOrEqual(4.5);
 
     for (const backing of [control, bg, surface, surface2]) expect(wcagContrast(techRg, backing)).toBeGreaterThanOrEqual(3);
   });

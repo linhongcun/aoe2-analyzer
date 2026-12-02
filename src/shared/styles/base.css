@@ -58,6 +58,7 @@ body {
 }
 h1 {
   margin: 0;
+  font-family: var(--font-serif);
   color: var(--color-text);
   letter-spacing: -0.02em;
   line-height: var(--lh-tight);
@@ -118,6 +119,39 @@ button.on {
   justify-content: center;
   gap: var(--space-1);
 }
+.btn-primary {
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  color: var(--color-on-accent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn-secondary {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+.btn-secondary:active:not(:disabled) {
+  background: var(--color-control);
+}
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  opacity: 1;
+}
 main {
   max-width: 1150px;
   margin: auto;
@@ -146,7 +180,7 @@ main {
 }
 .card:hover {
   transform: translateY(-1px);
-  border-color: var(--color-border);
+  border-color: var(--color-accent-border);
   box-shadow: var(--shadow-2);
 }
 .card h3 {
@@ -531,7 +565,7 @@ a {
 }
 .dlcb {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   padding: 1px 6px;
   margin-top: 4px;
   border-radius: 4px;
@@ -722,7 +756,7 @@ h2 .dlcb {
   display: inline-block;
   margin-left: 4px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 16px;
   border-radius: 3px;
   color: var(--color-surface);
@@ -818,7 +852,7 @@ table.ediff td.dn {
 .cp-trigger small,
 .cp-opt small {
   color: var(--c-muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 .cp-noico {
   display: inline-block;
@@ -867,7 +901,7 @@ table.ediff td.dn {
 .cp-q:focus-visible {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-accent-ring);
+  box-shadow: var(--focus-ring);
 }
 .cp-x {
   background: none;

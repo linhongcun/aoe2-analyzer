@@ -262,7 +262,7 @@ test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠
       });
 
   for (const theme of ['light', 'dark'] as const) {
-    const strokeToken = theme === 'light' ? '%23636366' : '%23a1a1a6';
+    const strokeToken = theme === 'light' ? '%23586355' : '%239da999';
     for (const [route, selector] of [['/siege?unit=1258&n=4&bldg=82', '#siege-unit']] as const) {
       await openAt(page, route, desktop, theme);
       const st = await readSelect(selector);

@@ -49,7 +49,7 @@
   cursor: not-allowed;
 }
 .calc-dock :focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .calc-dock-target {
@@ -57,7 +57,7 @@
   scroll-margin-bottom: 24px;
 }
 .calc-dock-target:focus {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (max-width: 700px) {

@@ -15,7 +15,7 @@
 
 ### 层级与样式
 
-- 颜色与间距以 [tokens.css](../src/shared/styles/tokens.css) 为单一来源（浅色编辑风默认 + `:root[data-theme='dark']` 语义令牌，偏好存 `aoe2-theme` 不进 URL）；[check-colors.mjs](../scripts/check-colors.mjs) 禁源码硬编码色值，验收与设稿以 `tokens.css` 为准（[contrast.py](../scripts/contrast.py) 仅查脚本写死的色对，不兜底遮罩与半透明合成）。
+- 颜色与间距以 [tokens.css](../src/shared/styles/tokens.css) 为单一来源（暖羊皮纸浅色 + 深墨绿 `:root[data-theme='dark']` 语义令牌，偏好存 `aoe2-theme` 不进 URL）；双轨古铜金、共享原语和新功能接入以 [docs/DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md) 为准。[check-colors.mjs](../scripts/check-colors.mjs) 禁源码硬编码色值；[contrast.py](../scripts/contrast.py) 已单源解析 `tokens.css` 并检查 204 组色对，但仍不兜底图片遮罩与运行时最弱字形。
 - 优先复用 [ToolShell](../src/shared/ui/ToolShell.tsx)、[ToolPageHeader](../src/shared/ui/ToolPageHeader.tsx)、[CalcDock](../src/shared/ui/CalcDock.tsx) 等现有结构，重复任务明确时才下沉至 `src/shared/ui/`。
 - 数值与「数字+单位」用 `.num` / `.nw` 包住，防 360 宽折行（`base.css` 全局 `body` 已设 `tabular-nums`、`.nw` 设 `nowrap`）。
 

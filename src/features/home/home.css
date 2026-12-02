@@ -71,6 +71,7 @@
 }
 
 .home-mast h1 {
+  font-family: var(--font-serif);
   margin: 0 0 8px;
   color: var(--color-text);
   font-size: 36px;
@@ -140,6 +141,7 @@
 
 /* 四张卡自己带名称，区块标题只留给读屏和页面大纲。 */
 .home-ref > h2 {
+  font-family: var(--font-serif);
   position: absolute;
   width: 1px;
   height: 1px;

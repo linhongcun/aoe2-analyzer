@@ -1,8 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { sharePageUrl, SITE_NAME } from '../../domain/sharePage';
 import { Icon } from './Icon';
 import '../styles/share.css';
+
+function useDocumentTheme() {
+  const read = () => document.documentElement.dataset.theme || 'light';
+  const [theme, setTheme] = useState(read);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(read()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return theme;
+}
 
 export interface ShareImageProps {
   title: string;
@@ -13,14 +24,18 @@ export interface ShareImageProps {
 /** 与页面使用相同的文字/计算结果；只绘图，不重新推导战斗结论。 */
 export default function ShareImage({ title, stats, icon, note }: ShareImageProps) {
   const { pathname, search } = useLocation();
-  const [generated, setGenerated] = useState<{ signature: string; data: string }>();
+  const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
+  const theme = useDocumentTheme();
+  const reqIdRef = useRef(0);
   const url = sharePageUrl(pathname, search, document.baseURI);
-  const signature = JSON.stringify([title, stats, note, url]);
+  const baseSignature = JSON.stringify([title, stats, note, url]);
+  const signature = JSON.stringify([baseSignature, theme]);
   const preview = generated?.signature === signature ? generated.data : undefined;
   const make = async () => {
+    const req = ++reqIdRef.current;
     setBusy(true);
     setError('');
     try {
@@ -33,12 +48,14 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
       const style = getComputedStyle(document.documentElement);
       const color = (key: string) => style.getPropertyValue(key).trim();
       const font = style.getPropertyValue('--font-sans').trim() || 'sans-serif';
+      const serif = style.getPropertyValue('--font-serif').trim() || font;
+      const num = style.getPropertyValue('--font-num').trim() || font;
       g.fillStyle = color('--color-bg');
       g.fillRect(0, 0, 1200, 630);
-      const text = (value: string, x: number, y: number, size: number, max = 1080) => {
+      const text = (value: string, x: number, y: number, size: number, max = 1080, family = font) => {
         let s = size;
         do {
-          g.font = `600 ${s}px ${font}`;
+          g.font = `600 ${s}px ${family}`;
           if (g.measureText(value).width <= max) break;
           s -= 2;
         } while (s > 14);
@@ -53,27 +70,37 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
         await image.decode();
         g.drawImage(image, 60, 110, 90, 90);
       }
-      text(title, icon ? 180 : 60, 172, 52, icon ? 960 : 1080);
+      text(title, icon ? 180 : 60, 172, 52, icon ? 960 : 1080, serif);
       stats.slice(0, 3).forEach(([label, value], i) => {
         const x = 60 + i * 370;
         g.fillStyle = color('--color-surface');
         g.fillRect(x, 245, 340, 155);
+        g.strokeStyle = color('--color-border');
+        g.strokeRect(x + 0.5, 245.5, 339, 154);
         g.fillStyle = color('--color-muted');
         text(label, x + 20, 285, 23, 300);
         g.fillStyle = color('--color-text');
-        text(String(value), x + 20, 355, 46, 300);
+        text(String(value), x + 20, 355, 46, 300, num);
       });
       g.fillStyle = color('--color-muted');
       text(note, 60, 465, 22);
       text(`数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考`, 60, 515, 22);
       text(url, 60, 578, 20);
-      setGenerated({ signature, data: canvas.toDataURL('image/png') });
+      if (req === reqIdRef.current) setGenerated({ signature, baseSignature, data: canvas.toDataURL('image/png') });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '图片生成失败，请重试');
+      if (req === reqIdRef.current) setError(e instanceof Error ? e.message : '图片生成失败，请重试');
     } finally {
-      setBusy(false);
+      if (req === reqIdRef.current) setBusy(false);
     }
   };
+  useEffect(() => {
+    if (busy || !generated || generated.signature === signature || generated.baseSignature !== baseSignature) return undefined;
+    const redraw = window.setTimeout(() => void make(), 0);
+    return () => window.clearTimeout(redraw);
+    // make 读取最新签名与主题；只需由签名变化触发，避免把生成函数本身变成重复依赖。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature, generated, busy, baseSignature]);
+
   return (
     <section className="share-image" aria-label="分享此页">
       <div className="share-actions">

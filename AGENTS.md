@@ -124,7 +124,7 @@ CI full（每日/手动）不是普通 PR 的合并条件；默认窄冒烟失�
 - **数字不换行**：数值、「数字+单位」不能被折到两行（例如「1个村民」在 360 宽折行就是 bug）。
 - 图标只用 Lucide（在 `src/shared/ui/Icon.tsx` 登记后 `<Icon name="..." />`），禁止 emoji 和 Unicode 符号当图标（ESLint 会拦）；游戏美术图标除外。
 - 文字不小于 12px；可点区域不小于 44×44；颜色只用设计令牌，对比度满足 WCAG AA。
-- 当前体验设计原则与交接规范：[role/experience-design.md](role/experience-design.md)（机器证据与边界见 [docs/DATA-LAYOUT.md](docs/DATA-LAYOUT.md)）。具体需求、授权和完成态设计图留在原 Issue。
+- 当前体验设计原则与交接规范：[role/experience-design.md](role/experience-design.md)；新 UI 令牌、共享原语与新功能接入清单以 [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) 为准（机器证据与边界见 [docs/DATA-LAYOUT.md](docs/DATA-LAYOUT.md)）。具体需求、授权和完成态设计图留在原 Issue。
 
 ## 怎么读 issue
 

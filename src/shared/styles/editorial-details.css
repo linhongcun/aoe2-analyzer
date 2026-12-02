@@ -34,6 +34,7 @@
 }
 .detail .dhead h1 {
   color: var(--color-text);
+  font-family: var(--font-serif);
   font-size: var(--fs-h1);
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -123,7 +124,7 @@
 .detail .dtabs button {
   background: transparent;
   color: var(--color-text);
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
   min-height: 44px;
   padding: 8px 16px;
@@ -134,7 +135,8 @@
 }
 .detail .dtabs button.on {
   background: var(--color-surface);
-  color: var(--color-text);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
   font-weight: 600;
   box-shadow: var(--shadow-1);
 }
@@ -145,7 +147,7 @@
   min-width: 0;
 }
 .detail .dmain:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 4px;
 }
 .detail .detail-section {
@@ -157,6 +159,7 @@
   box-shadow: var(--shadow-1);
 }
 .detail-section > h2 {
+  font-family: var(--font-serif);
   color: var(--color-text);
   font-size: var(--fs-h3);
   margin: 0 0 16px;

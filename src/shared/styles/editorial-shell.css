@@ -240,7 +240,7 @@ header.topbar.editorial-topbar .nav-backdrop {
 }
 header.topbar.editorial-topbar :is(a, button):focus-visible,
 footer.editorial-footer :is(a, summary):focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
 footer.editorial-footer {
@@ -299,7 +299,7 @@ main .crumbs-row > a.fbbtn[href]:hover {
   text-decoration: none;
 }
 main .crumbs-row > a.fbbtn[href]:focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (max-width: 600px) {
@@ -635,7 +635,7 @@ footer.editorial-footer .footer-sources a {
     background: var(--color-surface-2);
   }
   header.topbar.editorial-topbar .tools-group > summary.tools-group-title:focus-visible {
-    outline: 2px solid var(--color-link);
+    outline: 2px solid var(--color-focus);
     outline-offset: 3px;
   }
   header.topbar.editorial-topbar .tools-group > summary.tools-group-title .ic {
@@ -774,7 +774,7 @@ footer.editorial-footer .footer-sources a {
 }
 .skip-link:focus {
   transform: none;
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 /* 跳过导航后焦点落在 main 上，不给整块正文画焦点框 */
