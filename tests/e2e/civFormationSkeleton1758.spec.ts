@@ -75,6 +75,11 @@ test('Issue 1758 路线锚点、未知锚点回退与单位详情返回恢复', 
   await expect(section.getByRole('tab', { selected: true })).toContainText(/骑马弩|重装/);
   await expect(page.locator('#formation-franks-heavy-mounted-crossbow-light-cav')).toBeVisible();
 
+  await section.getByRole('tab').nth(1).click();
+  await expect(section.getByRole('tab', { selected: true })).toContainText(/骑马弩|重装/);
+  await page.evaluate(() => { location.hash = '#/civ/Franks#formation-legacy-missing'; });
+  await expect(section.getByRole('tab', { selected: true })).toContainText(/游侠|骑兵/);
+
   await page.goto('./#/civ/Franks#formation-legacy-missing');
   await expect(section.getByRole('tab', { selected: true })).toHaveCount(1);
   await expect(section.getByRole('tab', { selected: true })).toContainText(/重装|游侠|骑兵/);

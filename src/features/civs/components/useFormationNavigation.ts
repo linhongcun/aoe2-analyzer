@@ -143,6 +143,10 @@ export function useFormationNavigation({ civ, routeIds, blocked, suppressRestore
       onRestoreRoute(known);
       return;
     }
+    if (!known && activeRouteId && activeRouteId !== routeIds[0]) {
+      onRestoreRoute(routeIds[0] ?? null);
+      return;
+    }
 
     const frame = requestAnimationFrame(() => {
       completed.current = key;

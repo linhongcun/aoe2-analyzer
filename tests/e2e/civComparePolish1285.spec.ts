@@ -98,7 +98,7 @@ test.describe('issue 1285 civ detail and compare polish', () => {
       await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
       await page.goto('./#/civ/Franks#formations');
       await expect(page.locator('.civ-formations-shared')).toHaveCount(0);
-      await expect(page.locator('#formations [role="tab"]')).toHaveCount(4);
+      await expect(page.locator('#formations [role="tab"]')).toHaveCount(3);
       await expect(page.locator('#formations .formation-card')).toHaveCount(1);
       await expect(page.locator('#formations')).toContainText('核心短板');
       await expect(page.locator('#formations')).toContainText('单位 PK 实算');
@@ -106,7 +106,7 @@ test.describe('issue 1285 civ detail and compare polish', () => {
     }
     await page.goto('./#/civ/Britons#formations');
     await expect(page.locator('.civ-formations-shared')).toHaveCount(0);
-    await expect(page.locator('#formations [role="tab"]')).toHaveCount(1);
+    await expect(page.locator('#formations [role="tab"]')).toHaveCount(0);
   });
   test('390px civ detail keeps single-row horizontal chapters, clears fade at end, and separates feedback from crumbs', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

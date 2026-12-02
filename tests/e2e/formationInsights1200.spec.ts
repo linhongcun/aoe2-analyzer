@@ -9,7 +9,7 @@ async function expectNoHScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 const slot = (page: Page) => page.locator('[data-testid="civ-inline-note"]');
-const RANGE = '[–—-]';
+const RANGE = String.fromCharCode(0x2192);
 
 test('Issue 1200 / 1649 波斯：城镇中心血量精准内联至对应加成行，且无独立洞察章节', async ({ page }) => {
   await openDetail(page, '/civ/Persians', /波斯/);
