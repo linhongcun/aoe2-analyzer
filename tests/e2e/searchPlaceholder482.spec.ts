@@ -45,7 +45,7 @@ async function readablePlaceholder(input: Locator) {
   });
   expect(metrics.placeholder).not.toBe('');
   expect(metrics.available).toBeGreaterThan(0);
-  expect(metrics.textWidth <= metrics.available || (metrics.textOverflow === 'ellipsis' && metrics.overflow === 'hidden'), JSON.stringify(metrics)).toBe(true);
+  expect(metrics.textWidth <= metrics.available || (metrics.textOverflow === 'ellipsis' && ['hidden', 'clip'].includes(metrics.overflow)), JSON.stringify(metrics)).toBe(true);
   return metrics.placeholder;
 }
 

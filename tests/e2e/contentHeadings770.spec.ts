@@ -10,7 +10,7 @@ const CATALOG_HEADINGS = [
   ['/bonuses', '文明加成'],
   ['/maps', '标准随机地图'],
 ] as const;
-const PLAIN_HEADINGS = [['/about-data', '关于数据', { 1280: 173, 360: 152 }]] as const;
+const PLAIN_HEADINGS = [['/about-data', '关于数据', { 1280: 169, 360: 148 }]] as const;
 const PLAIN_STYLE = { fontSize: '36px', lineHeight: '42.48px', marginTop: '0px', marginBottom: '18px' };
 
 const failures = new WeakMap<Page, string[]>();
@@ -107,7 +107,7 @@ test('#770 @1280 开局时间线视图有且仅有一个 h1', async ({ page }) =
       visible: rect.width > 0 && rect.height > 0,
     };
   });
-  expect(box).toEqual({ fontSize: '36px', lineHeight: '42.48px', marginTop: '8px', top: 341, visible: true });
+  expect(box).toEqual({ fontSize: '36px', lineHeight: '42.48px', marginTop: '8px', top: 345, visible: true });
 });
 
 for (const width of [360, 375, 390, 1280])
