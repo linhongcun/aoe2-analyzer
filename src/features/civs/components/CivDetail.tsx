@@ -469,7 +469,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       <DetailSource note="加成、单位与科技来自当前数据目录" />
       <EntityTimeline id="patches" testId="civ-patches" className="civ-patches" headingLevel={2} state={timeline} />
       <CivFormations key={c.en} civ={c.en} resources={resources} suppressRestore={suppressFormationRestore} />
-      <p className="note civ-reading-note">团战位置和开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。</p>
+      <p className="note civ-reading-note">开局短句不作为本页推荐依据；如需查看陆战 7 维客观能力与证据明细，可前往「文明对比」。</p>
       <section className="civ-more" id="more" data-testid="civ-more">
         <p className="civ-kicker">继续使用</p>
         <h2 id="civ-more-title" tabIndex={-1}>

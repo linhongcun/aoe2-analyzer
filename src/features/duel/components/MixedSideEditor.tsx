@@ -17,19 +17,12 @@ import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
 import { Icon } from '../../../shared/ui/Icon';
 import { RelicCountSelector } from '../../../shared/ui/RelicCountSelector';
 import { resolveSideArtCiv } from '../../../shared/utils/civBackgrounds';
-import {
-  filterMixedTeamOnCivChange,
-  mixedSideRelicMatchedUnits,
-  resolveActiveMixedPreset,
-  resolveMixedSide,
-  stripIneligibleMixedRelics,
-  type MixedSideView,
-} from '../logic/mixedDuel';
+import { mixedSideRelicMatchedUnits, resolveActiveMixedPreset, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedRowCard } from './MixedRowCard';
 import { MixedTrainingAction } from './MixedTrainingAction';
-import { computeMixedTeamState, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
+import { computeMixedOwnTeam, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
 import { RangedModeToggle } from './RangedModeToggle';
 import '../unmodeled-notes.css';
 
@@ -123,7 +116,7 @@ export function MixedSideEditor({
   };
   const civObj = civByEn(input.civ);
   const artCiv = resolveSideArtCiv([civObj?.en]);
-  const teamState = computeMixedTeamState(input.civ, view.rows, input.team);
+  const ownTeam = computeMixedOwnTeam(input.civ, view.rows);
   return (
     <section className={`mix-side side-${side} civ-art-host`} aria-labelledby={`${prefix}-title`}>
       <CivArtLayer civ={artCiv} side={side} variant="head-band" mirror={side === 'b'} />
@@ -151,13 +144,7 @@ export function MixedSideEditor({
             value={input.civ}
             emptyText="选择文明"
             compactTrigger
-            onChange={(civ) =>
-              emitChange({
-                ...input,
-                civ,
-                team: filterMixedTeamOnCivChange(input.civ, civ, input.team),
-              })
-            }
+            onChange={(civ) => emitChange({ ...input, civ })}
           />
           {fieldErrors('civ')}
         </div>
@@ -282,17 +269,15 @@ export function MixedSideEditor({
           onChange={(k) => onChange(k ? { ...input, kite: true } : { ...input, kite: undefined })}
         />
       )}
-      <MixedOwnTeamSummary side={side} own={teamState.own} />
+      <MixedOwnTeamSummary side={side} own={ownTeam} />
       <div className="mix-card-foot">
         <details className="mix-techs">
           <summary>
-            <span>自选科技与盟友加成</span>
-            <span className="num nw">
-              （数值科技 {numeric} 项{teamState.extraAllyCount > 0 ? ` · 额外盟友 ${teamState.extraAllyCount} 项` : ''}）
-            </span>
+            <span>自选科技</span>
+            <span className="num nw">（数值科技 {numeric} 项）</span>
             <Icon name="chevron-down" className="ic mix-techs-chevron" />
           </summary>
-          <p className="note mix-techs-intro">本方常驻团队加成已自动计入；下方仅按需勾选共用科技与额外盟友团队加成；修改上下文不会自动替换单位或删除科技。</p>
+          <p className="note mix-techs-intro">本方常驻团队加成已自动计入；下方仅按需勾选共用科技，修改上下文不会自动替换单位或删除科技。</p>
           <div id={`${prefix}-techs`} tabIndex={-1} className="mix-checklist" aria-label={`${label}共用科技`}>
             <h3>共用科技</h3>
             <p className="note">按本方各行适用科技取并集，效果只作用于匹配单位；选中自动补齐可选前置，取消级联移除后继。</p>
@@ -358,15 +343,7 @@ export function MixedSideEditor({
             })}
             {!view.techs.length && <p className="note">选择有效单位与文明后显示适用科技。</p>}
           </div>
-          <MixedTeamChecklist
-            prefix={prefix}
-            label={label}
-            input={input}
-            own={teamState.own}
-            ally={teamState.ally}
-            fieldErrors={fieldErrors('team')}
-            onChange={onChange}
-          />
+          <MixedTeamChecklist prefix={prefix} label={label} own={ownTeam} />
         </details>
         <MixedTrainingAction side={side} input={input} transfer={transfer} focusField={focusField} />
       </div>

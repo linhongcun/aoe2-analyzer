@@ -144,13 +144,13 @@ test.describe('civ bonus evidence dialog', () => {
     const dialog = await open(page, 'Berbers-team');
     await started;
     try {
-      await expect(dialog.locator('.civ-bonus-dialog-team-note')).toHaveText('团队加成对你和所有盟友生效（包括你自己）。');
+      await expect(dialog.locator('.civ-bonus-dialog-team-note')).toHaveText('团队加成在 1v1 中对本文明常驻生效。');
       await expect(dialog.locator('.civ-bonus-dialog-pending')).toBeVisible();
     } finally {
       releaseRenderer();
     }
     await expect(dialog.locator('.civ-bonus-dialog-error')).toContainText('读取失败');
-    await expect(dialog.locator('.civ-bonus-dialog-team-note')).toHaveText('团队加成对你和所有盟友生效（包括你自己）。');
+    await expect(dialog.locator('.civ-bonus-dialog-team-note')).toHaveText('团队加成在 1v1 中对本文明常驻生效。');
   });
 
   test('a committed details Link followed by POP restores the civ entry without reopening', async ({ page }) => {
@@ -346,7 +346,7 @@ async function setupCrossDeployBonusFixture(
 test.describe('Issue 1669 cross-deploy bonus dialog recovery', () => {
   for (const sample of [
     { id: 'Britons-0', original: '羊倌工作速度 +25%', expectedText: '暂无本条对应的原始数据记录' },
-    { id: 'Britons-team', original: '靶场工作速度 +10%', expectedText: '团队加成对你和所有盟友生效（包括你自己）。' },
+    { id: 'Britons-team', original: '靶场工作速度 +10%', expectedText: '团队加成在 1v1 中对本文明常驻生效。' },
   ] as const) {
     test(`cross-deploy 404 reloads once, reopens ${sample.id} and restores scroll/focus`, async ({ page }) => {
       const tracker = await setupCrossDeployBonusFixture(page, { failLoads: 1, staleEntryLoads: 1 });

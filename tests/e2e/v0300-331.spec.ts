@@ -35,7 +35,10 @@ test.describe('#331 团队加成详情页：各工具计入情况', () => {
       await expect(box).toContainText('各工具计入情况');
       const items = box.locator('li[data-usage]');
       expect(await items.count()).toBeGreaterThan(0);
-      for (const t of await items.allInnerTexts()) expect(t).toMatch(/本文明|自己|本方|队友|盟友/);
+      for (const t of await items.allInnerTexts()) {
+        expect(t).toMatch(/团队加成|本方|未计入|已计入/);
+        expect(t).not.toMatch(/队友|盟友/);
+      }
       expect(await page.locator('main [data-on="null"]').count(), '不留「未逐条核对」').toBe(0);
     });
 

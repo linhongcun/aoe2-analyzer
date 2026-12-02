@@ -21,7 +21,7 @@ async function tradeCards(rank: Locator) {
 }
 
 async function verifyUnitDestination(page: Page) {
-  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219,507\/\?tab=sim$/);
+  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219,507\?tab=sim$/);
   await expect(page.getByRole('link', { name: '回对局助手' })).toHaveCount(0);
   const sim = page.locator('#unit-sim');
   const checked = sim.locator('input[type="checkbox"]:checked').filter({ visible: true });
@@ -40,7 +40,7 @@ async function verifyUnitDestination(page: Page) {
   await expect(data('射程')).toHaveText('7');
   await expect(data('近战护甲')).toHaveText('5');
   await expect(data('穿刺护甲')).toHaveText('5');
-  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219\/\?tab=sim$/);
+  await expect(page).toHaveURL(/\/unit\/5\/Hindustanis\/4\/211,212,219\?tab=sim$/);
 }
 
 for (const mode of ['light', 'dark'] as const) {
@@ -208,7 +208,7 @@ test('the filtered gun rank opens a real equal-resource PK with both resolved si
   await search(rank, '土耳其');
   await row(rank, 'Turks').getByRole('button', { name: '选土耳其进单位 PK' }).click();
   await rank.locator('[data-t="ucr-pk-go"]').click();
-  await expect(page).toHaveURL(/a=5.Hindustanis.4.f.&b=5.Turks.4.f.&m=r&bud=3000/);
+  await expect(page).toHaveURL(/a=5\.Hindustanis\.4\.f&b=5\.Turks\.4\.f&m=r&bud=3000/);
   for (const [side, name, rng, armor] of [
     ['a', '印度斯坦', '9', '5 / 5'],
     ['b', '土耳其', '7', '4 / 4'],

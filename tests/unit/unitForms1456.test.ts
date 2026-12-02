@@ -26,7 +26,7 @@ function fullSim(u: Unit, civ: string, age = 4) {
 }
 
 function mustResolve(uid: number, civ: string, age = 4, techs: 'f' | 'c' | number[] = 'f'): Resolved {
-  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs, team: [] }, 38);
+  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs }, 38);
   if (isUnavail(res)) throw new Error(`Expected ${uid} available for ${civ}`);
   return res;
 }
@@ -175,7 +175,7 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
     expect(r1740.S).toMatchObject({ hp: 135, atk: 16, ma: 6, pa: 7 });
 
     // Unavail 文明：owner 归属 1761，substituteIn 基于 owner 查替代单位
-    const unavail = resolve(ctx, byId, { uid: 1740, civ: 'Franks', age: 4, ageSet: true, techs: 'f', team: [] }, 38);
+    const unavail = resolve(ctx, byId, { uid: 1740, civ: 'Franks', age: 4, ageSet: true, techs: 'f' }, 38);
     expect(isUnavail(unavail)).toBe(true);
     if (isUnavail(unavail)) {
       expect(unavail.owner.id).toBe(1761);
@@ -185,22 +185,22 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
     // canonicalizeDuelSide 接受合法子形态且空文明回落 owner.civs[0]
     const canon = canonicalizeDuelSide(
       CORE,
-      { uid: 1980, civ: '', age: 4, ageSet: true, techs: 'f', team: [] },
-      { uid: 38, civ: 'Franks', age: 4, ageSet: false, techs: 'f', team: [] },
+      { uid: 1980, civ: '', age: 4, ageSet: true, techs: 'f' },
+      { uid: 38, civ: 'Franks', age: 4, ageSet: false, techs: 'f' },
     );
     expect(canon.uid).toBe(1980);
     expect(canon.civ).toBe('Shu');
 
     // switchSideForm 自定义显式科技精确裁剪
-    const sw1740 = switchSideForm(ctx, byId, { uid: 1761, civ: 'Bengalis', age: 4, ageSet: true, techs: [67, 211, 47, 93, 833], team: [] }, 1740);
+    const sw1740 = switchSideForm(ctx, byId, { uid: 1761, civ: 'Bengalis', age: 4, ageSet: true, techs: [67, 211, 47, 93, 833] }, 1740);
     expect(sw1740.uid).toBe(1740);
     expect(sw1740.techs).toEqual([67, 211, 833]);
 
-    const sw1253 = switchSideForm(ctx, byId, { uid: 1227, civ: 'Bulgarians', age: 4, ageSet: true, techs: [67, 75, 435, 39, 81, 82, 80, 685], team: [] }, 1253);
+    const sw1253 = switchSideForm(ctx, byId, { uid: 1227, civ: 'Bulgarians', age: 4, ageSet: true, techs: [67, 75, 435, 39, 81, 82, 80, 685] }, 1253);
     expect(sw1253.uid).toBe(1253);
     expect(sw1253.techs).toEqual([67, 75]);
 
-    const sw1980 = switchSideForm(ctx, byId, { uid: 1962, civ: 'Shu', age: 4, ageSet: true, techs: [39, 81, 47, 93, 1069], team: [] }, 1980);
+    const sw1980 = switchSideForm(ctx, byId, { uid: 1962, civ: 'Shu', age: 4, ageSet: true, techs: [39, 81, 47, 93, 1069] }, 1980);
     expect(sw1980.techs).toEqual([39, 81, 47, 93, 1069]);
     const sw1962 = switchSideForm(ctx, byId, sw1980, 1962);
     expect(sw1962.techs).toEqual([39, 81, 47, 93, 1069]);
@@ -239,13 +239,13 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
     expect(unitAtAge(byId, 1980, 'Shu', 3, trees)?.id).toBe(1980);
     expect(unitAtAge(byId, 1980, 'Shu', 2, trees)).toBeNull();
 
-    const ageRows = ageComparison(ctx, byId, { uid: 1740, civ: 'Bengalis', team: [] }, { uid: 359, civ: 'Japanese', team: [] });
+    const ageRows = ageComparison(ctx, byId, { uid: 1740, civ: 'Bengalis' }, { uid: 359, civ: 'Japanese' });
     expect(ageRows[2]!.a?.u.id).toBe(1738);
     expect(ageRows[3]!.a?.u.id).toBe(1740);
 
-    const before = { uid: 1740, civ: 'Bengalis', age: 4, techs: [] as number[], team: [] };
-    const after = { uid: 1740, civ: 'Bengalis', age: 4, techs: [67, 68, 75, 833], team: [] };
-    const opp = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' as const, team: [] };
+    const before = { uid: 1740, civ: 'Bengalis', age: 4, techs: [] as number[] };
+    const after = { uid: 1740, civ: 'Bengalis', age: 4, techs: [67, 68, 75, 833] };
+    const opp = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' as const };
     const plan = upgradePlan(ctx, byId, after);
     expect(plan.ok).toBe(true);
     const cmp = upgradeComparison(ctx, byId, before, after, opp, opp);
@@ -263,7 +263,6 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
       civ: 'Bengalis',
       age: '4',
       techs: ['67', '833'],
-      team: [],
       rows: [{ uid: '1740', qty: '10' }],
     };
     expect(canRecoverSingleDuelSide(ctx, CORE, singleSubInput, false)).toBe(true);
@@ -285,7 +284,6 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
       civ: 'Bengalis',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '1740', qty: '10' },
         { uid: '1761', qty: '10' },
@@ -307,7 +305,6 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
       civ: 'Bulgarians',
       age: '3',
       techs: [],
-      team: [],
       rows: [
         { uid: '1254', qty: '5' },
         { uid: '1252', qty: '5' },

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import { militaryTechAge } from '../../src/domain/availabilityAge';
-import { TEAM_BONUSES } from '../../src/domain/effects';
 import type { MixedSideInput } from '../../src/domain/mixedDuelParams';
 import { makeSimContext } from '../../src/domain/simulator';
 import { evaluateTrainTotal, type TrainTotalConfig } from '../../src/domain/trainTotal';
@@ -18,7 +17,6 @@ const a: MixedSideInput = {
   civ: 'Gurjaras',
   age: '4',
   techs: ['835', '67'],
-  team: [],
   rows: [
     { uid: '330', qty: '12' },
     { uid: '1743', qty: '8' },
@@ -28,7 +26,6 @@ const b: MixedSideInput = {
   civ: 'Franks',
   age: '3',
   techs: [],
-  team: [],
   rows: [
     { uid: '38', qty: '10' },
     { uid: '281', qty: '6' },
@@ -108,7 +105,6 @@ describe('#1194 mixed duel training transfer', () => {
     const mapuche = {
       civ: 'Mapuche',
       age: '4',
-      team: [],
       techs: ['1380'],
       rows: [
         { uid: '2569', qty: '2' },
@@ -129,7 +125,6 @@ describe('#1194 mixed duel training transfer', () => {
     const cumans = {
       civ: 'Cumans',
       age: '4',
-      team: [],
       techs: ['690'],
       rows: [{ uid: '546', qty: '2' }],
     };
@@ -139,7 +134,6 @@ describe('#1194 mixed duel training transfer', () => {
     const burgundians = {
       civ: 'Burgundians',
       age: '4',
-      team: [],
       techs: ['755'],
       rows: [{ uid: '569', qty: '2' }],
     };
@@ -182,19 +176,11 @@ describe('#1194 mixed duel training transfer', () => {
     const explicit = transfer({ ...source, techs: ['47'] });
     expect(explicit).toMatchObject({ to: auto.to, notice: { unlocks: ['化学'], pricing: [] } });
   });
-
-  it('blocks a selected team bonus with fixed-data cost effects outside the target model', () => {
-    const sicilians = TEAM_BONUSES.findIndex(([civ]) => civ === 'Sicilians');
-    expect(sicilians).toBeGreaterThanOrEqual(0);
-    expect(transfer({ ...b, team: [String(sicilians)] }, 'b')).toMatchObject({
-      errors: [{ field: 'mix-b-team', message: expect.stringContaining('西西里') }],
-    });
-  });
 });
 
 function buildPreset(civ: string, age: number, rows: MixedSideInput['rows'], mode: 'full' | 'current' | 'none'): MixedSideInput {
   const targetAge = mode === 'full' ? 4 : age;
-  const base: MixedSideInput = { civ, age: String(targetAge), techs: [], team: [], rows };
+  const base: MixedSideInput = { civ, age: String(targetAge), techs: [], rows };
   if (mode === 'none') return base;
   const view = resolveMixedSide(simulation, CORE, base, 'a');
   const selected = view.techs
@@ -234,7 +220,6 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
         civ: 'Hindustanis',
         age: '4',
         techs: ['67', '81', '211', '435', '39', '68', '82', '212', '75', '80', '219', '377', '507'],
-        team: [],
         rows: [
           { uid: '1746', qty: '6' },
           { uid: '5', qty: '28' },
@@ -244,7 +229,6 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
         civ: 'Hindustanis',
         age: '4',
         techs: ['67', '81', '211', '435', '39', '68', '82', '212', '75', '80', '219', '507'],
-        team: [],
         rows: [
           { uid: '441', qty: '25' },
           { uid: '5', qty: '21' },
@@ -298,7 +282,6 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
         civ: 'Turks',
         age: '4',
         techs: ['47'],
-        team: [],
         rows: [
           { uid: '5', qty: '5' },
           { uid: '24', qty: '5' },
@@ -329,18 +312,14 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
         expectTransferMatchesManual(input, [item.techId], [item.techZh]);
       }
 
-      const manual = expectTransferMatchesManual(
-        { civ: item.civ, age: String(item.age), techs: [String(item.techId)], team: [], rows },
-        [item.techId],
-        [item.techZh],
-      );
+      const manual = expectTransferMatchesManual({ civ: item.civ, age: String(item.age), techs: [String(item.techId)], rows }, [item.techId], [item.techZh]);
       expect(manual.decoded.config.techs.filter((id) => id === item.techId)).toHaveLength(1);
     }
 
     // 城堡原生近卫军（41）与城堡答刺罕（755）无需无政府/掠夺者
-    const castleHuskarl = expectTransferMatchesManual({ civ: 'Goths', age: '3', techs: [], team: [], rows: [{ uid: '41', qty: '6' }] }, [], []);
+    const castleHuskarl = expectTransferMatchesManual({ civ: 'Goths', age: '3', techs: [], rows: [{ uid: '41', qty: '6' }] }, [], []);
     expect(castleHuskarl.decoded.config.techs).not.toContain(16);
-    const castleTarkan = expectTransferMatchesManual({ civ: 'Huns', age: '3', techs: [], team: [], rows: [{ uid: '755', qty: '6' }] }, [], []);
+    const castleTarkan = expectTransferMatchesManual({ civ: 'Huns', age: '3', techs: [], rows: [{ uid: '755', qty: '6' }] }, [], []);
     expect(castleTarkan.decoded.config.techs).not.toContain(483);
 
     // 同侧多解锁前置（哥特 5 火枪 + 759 兵营近卫军）同时补齐 16 与 47
@@ -349,7 +328,6 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
         civ: 'Goths',
         age: '4',
         techs: [],
-        team: [],
         rows: [
           { uid: '5', qty: '10' },
           { uid: '759', qty: '10' },
@@ -371,7 +349,7 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
       for (const age of [3, 4] as const) {
         for (const uid of gunpowderIds) {
           const rows = [{ uid: String(uid), qty: '5' }];
-          const noneInput: MixedSideInput = { civ: civ.en, age: String(age), techs: [], team: [], rows };
+          const noneInput: MixedSideInput = { civ: civ.en, age: String(age), techs: [], rows };
           const noneView = resolveMixedSide(simulation, CORE, noneInput, 'a');
           if (!noneView.army) continue;
           gunpowderCivs.add(civ.en);
@@ -451,7 +429,6 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
       civ: 'Hindustanis',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '5', qty: '10' }],
     };
     const view = resolveMixedSide(disabledSim, CORE, input, 'a');
@@ -470,7 +447,7 @@ describe('#1468 混编 PK 自动补齐可用非免费训练解锁前置', () => 
   });
 
   it('Issue 1539：无科技波希米亚帝王榴弹炮（1709）跳往训练总价自动补齐 techs=47 与化学提示', () => {
-    const input: MixedSideInput = { civ: 'Bohemians', age: '4', techs: [], team: [], rows: [{ uid: '1709', qty: '5' }] };
+    const input: MixedSideInput = { civ: 'Bohemians', age: '4', techs: [], rows: [{ uid: '1709', qty: '5' }] };
     const { plan, decoded, transferred } = expectTransferMatchesManual(input, [47], ['化学']);
     expect(plan.to).toContain('techs=47');
     expect(decoded.config.techs).toEqual([47]);

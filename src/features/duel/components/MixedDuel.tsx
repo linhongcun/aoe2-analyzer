@@ -2,7 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote, isDuelExcludedUnit, sanitizeMixedDuelUnits } from '../../../domain/duelBudget';
 import type { Mode } from '../../../domain/duelState';
-import { decodeMixedDuel, emptyMixedDuel, encodeMixedDuel, mixedDataVersion, mixedRawRelicsDirty, type MixedDuelInput } from '../../../domain/mixedDuelParams';
+import {
+  decodeMixedDuel,
+  emptyMixedDuel,
+  encodeMixedDuel,
+  mixedDataVersion,
+  mixedRawRelicsDirty,
+  mixedRawTeamDirty,
+  type MixedDuelInput,
+} from '../../../domain/mixedDuelParams';
 import { emptyMixedDuelDecode, isPureMixedDuelEntry } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
 import type { KiteOptions } from '../../../domain/contactKite';
@@ -47,6 +55,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const decoded = useMemo(() => (pureEntry ? EMPTY_MIXED_DECODE : decodeMixedDuel(params)), [params, pureEntry]);
   const { input: decodedInput, errors: protocolErrors, sharedErrors, sideErrors, legacy } = decoded;
   const rawRelicsDirty = useMemo(() => (pureEntry ? false : mixedRawRelicsDirty(params)), [params, pureEntry]);
+  const rawTeamDirty = useMemo(() => (pureEntry ? false : mixedRawTeamDirty(params)), [params, pureEntry]);
   const sanitized = useMemo(
     () => (pureEntry || protocolErrors.length ? { input: decodedInput, positions: [] as string[] } : sanitizeMixedDuelUnits(decodedInput)),
     [decodedInput, protocolErrors.length, pureEntry],
@@ -69,7 +78,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     const nextA = core ? stripIneligibleMixedRelics(core, input.a) : input.a;
     const nextB = core ? stripIneligibleMixedRelics(core, input.b) : input.b;
     const relicsChanged = rawRelicsDirty || nextA.relics !== input.a.relics || nextB.relics !== input.b.relics;
-    if (!sanitized.positions.length && !relicsChanged) return;
+    if (!sanitized.positions.length && !relicsChanged && !rawTeamDirty) return;
     const nextState: Record<string, unknown> = {
       ...(replacedPositions.length ? { duelMixedUnitReplaced: replacedPositions } : {}),
     };
@@ -77,7 +86,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       replace: true,
       ...(Object.keys(nextState).length ? { state: nextState } : {}),
     });
-  }, [sanitized, input, rawRelicsDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
+  }, [sanitized, input, rawRelicsDirty, rawTeamDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
   useEffect(() => {
     if (!pureEntry || !core || !ctx || loadError) return;
     const nextParams = buildDefaultMixedDuelParams(ctx, core.unitById);

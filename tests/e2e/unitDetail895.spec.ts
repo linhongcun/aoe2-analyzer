@@ -145,7 +145,7 @@ test('已编码时代和 tab=sim 打开工作区，tab=ov 留在概览且路径�
   await expect(page).toHaveURL(/\/unit\/38\/Franks\/4\/39\/\?tab=ov/);
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page.locator('#sim .simtab')).toBeVisible();
-  await expect(page).toHaveURL(/\/unit\/38\/Franks\/4\/39\/\?/);
+  await expect(page).toHaveURL(/\/unit\/38\/Franks\/4\/39\?/);
   await expect(page).toHaveURL(/tab=sim/);
   await page.getByRole('button', { name: '返回概览' }).click();
   await expect(page.locator('#sim')).toHaveCount(0);
@@ -227,7 +227,7 @@ test('尾部空科技与团队段在模拟器编辑和刷新后按原 pathname �
   const openedEntry = await readEntry();
   expect(openedEntry.location).toEqual(openedEntry.provenance?.expected);
   expect(openedEntry.location).toEqual({
-    pathname: '/unit/40/Byzantines/4//',
+    pathname: '/unit/40/Byzantines/4/',
     search: '?tab=sim&z=2&dup=1&dup=2',
     hash: '#unit-reverse-counters',
   });

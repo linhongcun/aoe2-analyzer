@@ -118,7 +118,7 @@ test('Issue 1403 图皮箭毒（1393）#/duel 勾选显隐、直达反例与切�
   await unitDialog.locator('[role="option"][data-unit="185"]').click();
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   const slingerParams = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
-  expect(slingerParams.get('a')).toBe('185.Tupi.4..');
+  expect(slingerParams.get('a')).toBe('185.Tupi.4.');
   const upgradePanel = page.locator('[data-t="upgrade-comparison"]');
   await upgradePanel.locator('summary').click();
   const saveBaseline = upgradePanel.getByRole('button', { name: '保存为升级前', exact: true });
@@ -126,25 +126,25 @@ test('Issue 1403 图皮箭毒（1393）#/duel 勾选显隐、直达反例与切�
   await saveBaseline.click();
   await expect(upgradePanel.locator('[data-metric="ab-hits"]')).toBeVisible();
 
-  // 2c) 外部直达比较链接携带非法箭毒（185.Tupi.4.1393.）：保留严格校验并拒收
+  // 2c) 外部直达比较链接携带非法箭毒（185.Tupi.4.1393）：保留严格校验并拒收
   const badCmpQuery = new URLSearchParams({
-    a: '185.Tupi.4.1393.',
-    b: '567.Japanese.4..',
+    a: '185.Tupi.4.1393',
+    b: '567.Japanese.4.',
     m: '1',
-    base: '185.Tupi.4..',
-    fixed: '567.Japanese.4..',
+    base: '185.Tupi.4.',
+    fixed: '567.Japanese.4.',
     basev: String(PINS.patch.build),
   }).toString();
   await openWithTheme(page, `/duel?${badCmpQuery}`, 'light');
   const badUpgrade = page.locator('[data-t="upgrade-comparison"]');
   await expect(badUpgrade.locator('[data-t="upgrade-status"]')).toContainText('箭毒');
   await expect(badUpgrade.locator('[data-metric]')).toHaveCount(0);
-  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('185.Tupi.4.1393.');
+  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('185.Tupi.4.1393');
 
   // 3) 直达普通反例 #/duel?a=6.Tupi.4.1393.：URL 规范化剥离 1393、精锐掷矛手保持仅文本不可勾选且无胶囊
   await openWithTheme(page, '/duel?a=6.Tupi.4.1393.&b=567.Japanese.4.f.&m=n&na=30&nb=20', 'light');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
-  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('6.Tupi.4..');
+  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('6.Tupi.4.');
   await ensureDuelTechOpen(page, 'a');
   const negCurare = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '箭毒', exact: true }) });
   await expect(negCurare.locator('input')).toHaveCount(0);

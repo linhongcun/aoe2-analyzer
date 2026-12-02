@@ -9,16 +9,16 @@ const byId = Object.fromEntries(units.map((u) => [u.id, u]));
 
 describe('单位详情视图（#895）', () => {
   it('只有文明时停在概览，已编码时代或显式 tab 才打开工作区', () => {
-    const plain = { age: undefined, ids: [], team: [] };
+    const plain = { age: undefined, ids: [] };
     expect(unitWorkspaceOpen(plain, '')).toBe(false);
     expect(unitWorkspaceOpen(plain, '?civ=Franks')).toBe(false);
     expect(unitWorkspaceOpen(plain, '?me=Franks&opp=Britons')).toBe(false);
-    expect(unitWorkspaceOpen({ age: 4, ids: [], team: [] }, '')).toBe(true);
-    expect(unitWorkspaceOpen({ age: 4, ids: [39], team: [] }, '?tab=ov')).toBe(false);
-    expect(unitWorkspaceOpen({ age: 4, ids: [39], team: [13] }, '?tab=rel')).toBe(false);
+    expect(unitWorkspaceOpen({ age: 4, ids: [] }, '')).toBe(true);
+    expect(unitWorkspaceOpen({ age: 4, ids: [39] }, '?tab=ov')).toBe(false);
+    expect(unitWorkspaceOpen({ age: 4, ids: [39] }, '?tab=rel')).toBe(false);
     expect(unitWorkspaceOpen(plain, '?tab=sim')).toBe(true);
-    expect(unitWorkspaceOpen({ age: 4, ids: [39], team: [] }, '?tab=sim')).toBe(true);
-    expect(unitWorkspaceOpen({ age: undefined, ids: [39], team: [] }, '')).toBe(true);
+    expect(unitWorkspaceOpen({ age: 4, ids: [39] }, '?tab=sim')).toBe(true);
+    expect(unitWorkspaceOpen({ age: undefined, ids: [39] }, '')).toBe(true);
   });
 
   it('换文明保留已有路径，清空文明时留下 tab 与对局参数', () => {

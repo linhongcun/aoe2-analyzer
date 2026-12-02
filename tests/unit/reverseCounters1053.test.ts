@@ -64,7 +64,7 @@ describe('单位详情反向类别加成（#1053）', () => {
     expect(
       mirror.groups.find((group) => group.category === '独特单位')?.rows.map(({ unit, attack, armor, damage }) => [unit.id, attack, armor, damage]),
     ).toEqual([[291, 10, 0, 10]]);
-    expect(reverseCounterDuelHref(samurai, samurai, core, trees, 'Japanese', 'Japanese', 3)).toBe('/duel?a=291.Japanese.3..&b=291.Japanese.3..&m=1');
+    expect(reverseCounterDuelHref(samurai, samurai, core, trees, 'Japanese', 'Japanese', 3)).toBe('/duel?a=291.Japanese.3.&b=291.Japanese.3.&m=1');
 
     const archer = core.unitById[4]!;
     expect(archer).toMatchObject({ en: 'Archer' });
@@ -223,11 +223,11 @@ describe('单位详情反向类别加成（#1053）', () => {
 
   it('仅双方同文明且同一真实可用时代时序列化 PK 参数', () => {
     const href = reverseCounterDuelHref(core.unitById[38]!, core.unitById[93]!, core, trees, 'Armenians', 'Armenians', 3);
-    expect(href).toBe('/duel?a=38.Armenians.3..&b=93.Armenians.3..&m=1');
+    expect(href).toBe('/duel?a=38.Armenians.3.&b=93.Armenians.3.&m=1');
     expect(reverseCounterDuelHref(core.unitById[38]!, core.unitById[93]!, core, trees, '', 'Armenians', 3)).toBeNull();
     expect(reverseCounterDuelHref(core.unitById[38]!, core.unitById[93]!, core, trees, 'Armenians', 'Armenians', 1)).toBeNull();
     expect(reverseCounterDuelHref(core.unitById[93]!, core.unitById[5]!, core, trees, 'Franks', 'Bohemians', 3)).toBe(
-      '/duel?a=93.Franks.3..&b=5.Bohemians.3..&m=1',
+      '/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1',
     );
     expect(reverseCounterDuelHref(core.unitById[93]!, core.unitById[5]!, core, trees, 'Franks', 'Bohemians', null)).toBeNull();
   });
@@ -364,7 +364,7 @@ describe('反向类别查询多建筑合并与同名区分（#1478）', () => {
     expect(reverseCounterBuildingsText(core, feu751Spear, meta)).toBe('兵营 / 城楼');
     expect(reverseCounterBuildingsText(core, feu751Serjeant, meta)).toBe('城楼');
     expect(reverseCounterDuelHref(core.unitById[751]!, feu751Serjeant.unit, core, trees, 'Mayans', 'Sicilians', 2)).toBe(
-      '/duel?a=751.Mayans.2..&b=1660.Sicilians.2..&m=1',
+      '/duel?a=751.Mayans.2.&b=1660.Sicilians.2.&m=1',
     );
 
     // 合并行 PK 成员自动解析：代表可用优先代表，不可用自动回退首个可用成员，全部不可用/缺信息回落代表

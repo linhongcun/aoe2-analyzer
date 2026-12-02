@@ -317,7 +317,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
 
   it('跨文明与跨单位显式投射物科技裁剪统一生效，同时保持外部升级比较严格拒收', () => {
     const sideData = { byId, techById, trees };
-    const fallback = { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' as const, team: [] };
+    const fallback = { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' as const };
 
     // 1) 普通 URL 规范化 + resolve：共享单位携带他国投射物科技（5.Turks.4.902 / 185.Incas.4.1379 / 492.Britons.4.1393）
     //    及同国不适用单位（492.Italians.4.902 / 359.Mapuche.4.1379）均自动裁剪，且不阻断 upgradePlan
@@ -328,7 +328,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
       [492, 'Italians', 902],
       [359, 'Mapuche', 1379],
     ] as const) {
-      const rawSpec = { uid, civ, age: 4, ageSet: true, techs: [badTid] as number[], team: [] };
+      const rawSpec = { uid, civ, age: 4, ageSet: true, techs: [badTid] as number[] };
       const canon = canonicalizeDuelSide(CORE, rawSpec, fallback);
       expect(canon.techs, `canon ${uid}.${civ}.${badTid}`).toEqual([]);
       expect(upgradePlan(ctx, byId, canon).ok, `upgradePlan after canon ${uid}.${civ}`).toBe(true);
@@ -353,7 +353,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
       [185, 'Mapuche', 1379],
       [492, 'Tupi', 1393],
     ] as const) {
-      const okSpec = { uid, civ, age: 4, ageSet: true, techs: [okTid] as number[], team: [] };
+      const okSpec = { uid, civ, age: 4, ageSet: true, techs: [okTid] as number[] };
       expect(canonicalizeDuelSide(CORE, okSpec, fallback).techs).toEqual([okTid]);
       const r = resolve(ctx, byId, okSpec, uid);
       expect(isUnavail(r)).toBe(false);
@@ -364,18 +364,18 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     }
 
     // 3) 切文明（switchSideCiv）立即裁剪他国投射物科技，切回时不复活，不阻断 upgradePlan
-    const itHc = { uid: 5, civ: 'Italians', age: 4, ageSet: true, techs: [211, 902] as number[], team: [] };
+    const itHc = { uid: 5, civ: 'Italians', age: 4, ageSet: true, techs: [211, 902] as number[] };
     const turkHc = switchSideCiv(sideData, itHc, byId[5]!, 'Turks');
     expect(turkHc.techs).toEqual([211]);
     expect(upgradePlan(ctx, byId, turkHc).ok).toBe(true);
     expect(switchSideCiv(sideData, turkHc, byId[5]!, 'Italians').techs).toEqual([211]);
 
-    const mapucheSlinger = { uid: 185, civ: 'Mapuche', age: 4, ageSet: true, techs: [1379] as number[], team: [] };
+    const mapucheSlinger = { uid: 185, civ: 'Mapuche', age: 4, ageSet: true, techs: [1379] as number[] };
     const incaSlinger = switchSideCiv(sideData, mapucheSlinger, byId[185]!, 'Incas');
     expect(incaSlinger.techs).toEqual([]);
     expect(upgradePlan(ctx, byId, incaSlinger).ok).toBe(true);
 
-    const tupiArb = { uid: 492, civ: 'Tupi', age: 4, ageSet: true, techs: [1393] as number[], team: [] };
+    const tupiArb = { uid: 492, civ: 'Tupi', age: 4, ageSet: true, techs: [1393] as number[] };
     const britArb = switchSideCiv(sideData, tupiArb, byId[492]!, 'Britons');
     expect(britArb.techs).toEqual([]);
     expect(upgradePlan(ctx, byId, britArb).ok).toBe(true);
@@ -397,7 +397,6 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
         civ: 'Italians',
         age: '4',
         techs: ['47', '902'],
-        team: [],
         rows: [
           { uid: '5', qty: '10' },
           { uid: '492', qty: '10' },
@@ -422,7 +421,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     expect(itUnm.map((e) => [e.badge, e.unit.id, e.mechanisms.map((m) => m.pill)])).toEqual([['A1', 5, ['直线穿透 · 烟火之术']]]);
 
     // 意大利纯 [492] 显式 902 报错拒收
-    const itNeg = resolveMixedSide(ctx, CORE, { civ: 'Italians', age: '4', techs: ['902'], team: [], rows: [{ uid: '492', qty: '10' }] }, 'a');
+    const itNeg = resolveMixedSide(ctx, CORE, { civ: 'Italians', age: '4', techs: ['902'], rows: [{ uid: '492', qty: '10' }] }, 'a');
     expect(itNeg.techs.some((o) => o.t.id === 902)).toBe(false);
     expect(itNeg.errors.some((e) => e.field === 'mix-a-techs')).toBe(true);
 
@@ -435,7 +434,6 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
           civ: 'Mapuche',
           age: '4',
           techs: ['1379'],
-          team: [],
           rows: [
             { uid: String(goodUid), qty: '10' },
             { uid: '359', qty: '10' },
@@ -461,7 +459,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     }
 
     // 马普切纯 [359] 显式 1379 报错拒收
-    const mapNeg = resolveMixedSide(ctx, CORE, { civ: 'Mapuche', age: '4', techs: ['1379'], team: [], rows: [{ uid: '359', qty: '10' }] }, 'a');
+    const mapNeg = resolveMixedSide(ctx, CORE, { civ: 'Mapuche', age: '4', techs: ['1379'], rows: [{ uid: '359', qty: '10' }] }, 'a');
     expect(mapNeg.techs.some((o) => o.t.id === 1379)).toBe(false);
     expect(mapNeg.errors.some((e) => e.field === 'mix-a-techs')).toBe(true);
   });
@@ -486,9 +484,9 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     expect(itHcRow.unmodeledPills).toEqual(['直线穿透 · 烟火之术']);
     expect(itHcRow.selTechIds).toContain(902);
     const hcHref = buildCivRankDuelHref(5, itHcRow, turkHcRow, 4, hcRank.combatKind);
-    expect(new URLSearchParams(hcHref.split('?')[1]).get('a')).toBe('5.Italians.4.f.');
+    expect(new URLSearchParams(hcHref.split('?')[1]).get('a')).toBe('5.Italians.4.f');
 
-    // 4) 投石手 185 与精锐掷矛手 6：马普切行出现「直线穿透 · 突袭」，且 1379 已进入 f 预设，PK 跳转链接保持 .f.
+    // 4) 投石手 185 与精锐掷矛手 6：马普切行出现「直线穿透 · 突袭」，且 1379 已进入 f 预设，PK 跳转链接保持 .f
     for (const [uid, oppCiv] of [
       [185, 'Incas'],
       [6, 'Britons'],
@@ -501,7 +499,7 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
       expect(mapRow.activeUnmodeledTechIds).toContain(1379);
       const href = buildCivRankDuelHref(uid, mapRow, oppRow, 4, rank.combatKind);
       const aParam = new URLSearchParams(href.split('?')[1]).get('a')!;
-      expect(aParam).toBe(`${uid}.Mapuche.4.f.`);
+      expect(aParam).toBe(`${uid}.Mapuche.4.f`);
     }
 
     // 5) 单文明单位（692/694/1966/2571）：UI 端按既有规则不渲染单文明对照表，领域层保留精确行内未计入标签（仅 rows.length >= 2 时上提 commonMechanisms）

@@ -204,7 +204,6 @@ test('#1383 单位 PK 单兵与混编：胜负翻转、双边独立、互换、�
       civ: 'Lithuanians',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '1236', qty: '15' },
         { uid: '569', qty: '10' },
@@ -212,7 +211,7 @@ test('#1383 单位 PK 单兵与混编：胜负翻转、双边独立、互换、�
       ],
       relics: '9',
     }),
-    mb: JSON.stringify({ civ: 'Britons', age: '4', techs: [], team: [], rows: [{ uid: '492', qty: '35' }] }),
+    mb: JSON.stringify({ civ: 'Britons', age: '4', techs: [], rows: [{ uid: '492', qty: '35' }] }),
   });
   await page.goto(`./#/duel?${qMix.toString()}`);
   await expect(page.locator('[aria-label="链接失效"]')).toHaveCount(0);
@@ -279,8 +278,8 @@ test('#1383 加成百科、文明弹窗与 360/375/390 浅深色零溢出/触控
         m: 'mix',
         rule: MIXED_RULE,
         data: CURRENT_DATA,
-        ma: JSON.stringify({ civ: 'Lithuanians', age: '4', techs: [], team: [], rows: [{ uid: '1236', qty: '15' }], relics: '2' }),
-        mb: JSON.stringify({ civ: 'Britons', age: '4', techs: [], team: [], rows: [{ uid: '492', qty: '35' }] }),
+        ma: JSON.stringify({ civ: 'Lithuanians', age: '4', techs: [], rows: [{ uid: '1236', qty: '15' }], relics: '2' }),
+        mb: JSON.stringify({ civ: 'Britons', age: '4', techs: [], rows: [{ uid: '492', qty: '35' }] }),
       }).toString()}`,
       group: '[data-t="relic-a-group"]',
     },

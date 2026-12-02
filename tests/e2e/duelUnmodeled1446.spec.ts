@@ -258,7 +258,7 @@ test('Issue 1446 意大利烟火之术（902）预设/取消与马普切突袭�
   await unitDialog.locator('.cp-q').fill('长戟兵');
   await unitDialog.locator('[role="option"][data-unit="359"]').click();
   await expect(card).toHaveCount(0);
-  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('359.Mapuche.4..');
+  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('359.Mapuche.4.');
 
   // 5) 零误报反例：丹麦 567、意大利 492、马普切 359、跨文明普通链接 5.Turks.4.902. 自动规范化
   for (const [query, label] of [
@@ -272,20 +272,20 @@ test('Issue 1446 意大利烟火之术（902）预设/取消与马普切突袭�
   }
   await openHash(page, '/duel?a=5.Turks.4.902.&b=567.Japanese.4.f.&m=1', 1280, 'light');
   await expect(card).toHaveCount(0);
-  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('5.Turks.4..');
+  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('5.Turks.4.');
 
-  // 6) 外部比较链接携带跨文明非法科技 5.Turks.4.902. 仍严格拒收
+  // 6) 外部比较链接携带跨文明非法科技 5.Turks.4.902 仍严格拒收
   const badCmp = new URLSearchParams({
-    a: '5.Turks.4.902.',
-    b: '567.Japanese.4..',
+    a: '5.Turks.4.902',
+    b: '567.Japanese.4.',
     m: '1',
-    base: '5.Turks.4..',
-    fixed: '567.Japanese.4..',
+    base: '5.Turks.4.',
+    fixed: '567.Japanese.4.',
     basev: String(DATA_SOURCES.patch.build),
   }).toString();
   await openHash(page, `/duel?${badCmp}`, 1280, 'light');
   await expect(page.locator('[data-t="upgrade-comparison"] [data-t="upgrade-status"]')).toContainText('烟火之术');
-  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('5.Turks.4.902.');
+  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('5.Turks.4.902');
 
   expect(errors).toEqual([]);
 });
@@ -301,7 +301,6 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
       civ: 'Italians',
       age: '4',
       techs: ['47', '902'],
-      team: [],
       rows: [
         { uid: '5', qty: '10' },
         { uid: '492', qty: '10' },
@@ -311,7 +310,6 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
       civ: 'Japanese',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '567', qty: '15' }],
     },
   }).toString();
@@ -333,14 +331,12 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
       civ: 'Italians',
       age: '4',
       techs: ['902'],
-      team: [],
       rows: [{ uid: '492', qty: '10' }],
     },
     b: {
       civ: 'Japanese',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '567', qty: '15' }],
     },
   }).toString();
@@ -356,7 +352,6 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
       civ: 'Mapuche',
       age: '4',
       techs: ['1379'],
-      team: [],
       rows: [
         { uid: '185', qty: '10' },
         { uid: '359', qty: '10' },
@@ -366,7 +361,6 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
       civ: 'Japanese',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '567', qty: '15' }],
     },
   }).toString();
@@ -386,14 +380,12 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
       civ: 'Mapuche',
       age: '4',
       techs: ['1379'],
-      team: [],
       rows: [{ uid: '359', qty: '10' }],
     },
     b: {
       civ: 'Japanese',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '567', qty: '15' }],
     },
   }).toString();
@@ -415,7 +407,7 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
   await hcRank.locator('tr[data-civ="Italians"] .ucr-sel-btn').click();
   await hcRank.locator('tr[data-civ="Turks"] .ucr-sel-btn').click();
   const hcHref = await hcRank.locator('[data-t="ucr-pk-go"]').getAttribute('href');
-  expect(hcHref).toContain('a=5.Italians.4.f.');
+  expect(hcHref).toContain('a=5.Italians.4.f');
 
   await openHash(page, '/unit/185', 1280, 'light');
   await expandUnitCivRank(page);
@@ -425,7 +417,7 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
   await slingerRank.locator('tr[data-civ="Incas"] .ucr-sel-btn').click();
   const slingerHref = await slingerRank.locator('[data-t="ucr-pk-go"]').getAttribute('href');
   expect(slingerHref).toContain('1379');
-  expect(slingerHref).not.toContain('a=185.Mapuche.4.f.');
+  expect(slingerHref).not.toContain('a=185.Mapuche.4.f');
 
   // 360px 窄屏：#/unit/5 与 #/unit/185 的 .ucr-tag.is-mech 语义分段不折断、间隔中点不落行首、零横向溢出
   for (const unitHash of ['/unit/5', '/unit/185']) {

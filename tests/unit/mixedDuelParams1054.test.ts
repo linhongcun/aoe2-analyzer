@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { decodeMixedDuel, emptyMixedDuel, emptyMixedDuelDecode, encodeMixedDuel, isMixedDuelLink, isPureMixedDuelEntry, mixedDataVersion } from '../../src/domain/mixedDuelParams';
+import {
+  decodeMixedDuel,
+  emptyMixedDuel,
+  emptyMixedDuelDecode,
+  encodeMixedDuel,
+  isMixedDuelLink,
+  isPureMixedDuelEntry,
+  mixedDataVersion,
+  mixedRawTeamDirty,
+} from '../../src/domain/mixedDuelParams';
 
 const sample = () => ({
   ...emptyMixedDuel('fixed-data'),
@@ -7,13 +16,12 @@ const sample = () => ({
     civ: 'Japanese',
     age: '4',
     techs: ['67', '68'],
-    team: ['0'],
     rows: [
       { uid: '359', qty: '20' },
       { uid: '567', qty: '15' },
     ],
   },
-  b: { civ: 'Franks', age: '3', techs: [], team: [], rows: [{ uid: '283', qty: '2' }] },
+  b: { civ: 'Franks', age: '3', techs: [], rows: [{ uid: '283', qty: '2' }] },
 });
 describe('#1054 strict mixed configuration protocol', () => {
   it('all context, row order, form IDs and quantities round-trip without local state', () => {
@@ -27,7 +35,32 @@ describe('#1054 strict mixed configuration protocol', () => {
       sideErrors: { a: [], b: [] },
     });
     expect(query.get('m')).toBe('mix');
+    expect(query.get('ma')).not.toContain('"team"');
+    expect(query.get('mb')).not.toContain('"team"');
+    expect(mixedRawTeamDirty(query)).toBe(false);
     expect(input.a.rows[0]?.uid).toBe('359');
+  });
+  it('silently ignores legacy team keys in ma/mb while flagging mixedRawTeamDirty for canonical cleanup', () => {
+    for (const legacyTeam of [['8'], [], ['15', '15'], ['invalid']]) {
+      const base = sample();
+      const q = encodeMixedDuel(base);
+      q.set('ma', JSON.stringify({ ...base.a, team: legacyTeam }));
+      expect(mixedRawTeamDirty(q)).toBe(true);
+      const decoded = decodeMixedDuel(q);
+      expect(decoded).toEqual({
+        input: base,
+        errors: [],
+        legacy: false,
+        sharedErrors: [],
+        sideErrors: { a: [], b: [] },
+      });
+      const reEncoded = encodeMixedDuel(decoded.input);
+      expect(mixedRawTeamDirty(reEncoded)).toBe(false);
+      expect(reEncoded.get('ma')).not.toContain('"team"');
+    }
+    const broken = encodeMixedDuel(sample());
+    broken.set('ma', '{');
+    expect(mixedRawTeamDirty(broken)).toBe(false);
   });
   it('invalid raw quantities, unknown identities and fourth row survive decode for field correction', () => {
     const input = sample();

@@ -322,7 +322,6 @@ test('审计回归：纯近战 URL 带 kite:true 不误显拉扯、混编首行�
       civ: 'Britons',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '280', qty: '5' },
         { uid: '530', qty: '1' },
@@ -330,7 +329,7 @@ test('审计回归：纯近战 URL 带 kite:true 不误显拉扯、混编首行�
       kite: true,
     }),
   );
-  rearSp.set('mb', JSON.stringify({ civ: 'Britons', age: '4', techs: [], team: [], rows: [{ uid: '542', qty: '5' }], kite: true }));
+  rearSp.set('mb', JSON.stringify({ civ: 'Britons', age: '4', techs: [], rows: [{ uid: '542', qty: '5' }], kite: true }));
   await page.goto('./#/duel?' + rearSp.toString());
   await page.getByRole('button', { name: '计算混编结果' }).click();
   await expect(mixedResult).toBeVisible();

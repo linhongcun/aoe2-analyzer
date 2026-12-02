@@ -239,7 +239,7 @@ export function MixedResult({
   );
   const standingDeltaVolleys = useMemo(() => standingOpeningDelta(a.army!, b.army!, result.contact), [a.army, b.army, result.contact]);
   const sideKey = (s: MixedDuelInput['a']) =>
-    `${s.civ}@${s.age}[${s.techs.join(',')}][${s.team.join(',')}][k=${s.kite ? 1 : 0}][r=${parseRelicCount(s.relics)}]:${s.rows.map((r) => `${r.uid}x${r.qty}`).join(',')}`;
+    `${s.civ}@${s.age}[${s.techs.join(',')}][k=${s.kite ? 1 : 0}][r=${parseRelicCount(s.relics)}]:${s.rows.map((r) => `${r.uid}x${r.qty}`).join(',')}`;
   const replayKey = `${sideKey(input.a)}|${sideKey(input.b)}|${result.duration}`;
   const isDisengaged = result.status === 'disengaged';
   const rangedInfo = (army: NonNullable<MixedSideView['army']>, side: 'a' | 'b') => {
@@ -344,14 +344,6 @@ export function MixedResult({
           const ownTeamLabels = TEAM_BONUSES.filter(([teamCiv, , applies]) => teamCiv === s.civ && view.rows.some((r) => r.unit && applies(r.unit))).map(
             ([, label]) => `${label}（已自动计入）`,
           );
-          const extraAllyLabels = [
-            ...new Set(
-              s.team
-                .filter((raw) => /^(0|[1-9]\d*)$/.test(raw) && Number.isSafeInteger(+raw))
-                .map(Number)
-                .filter((id) => Boolean(TEAM_BONUSES[id]) && TEAM_BONUSES[id]![0] !== s.civ),
-            ),
-          ].map((id) => TEAM_BONUSES[id]![1]);
           return (
             <p key={key}>
               {key.toUpperCase()}：{civByEn(s.civ)?.zh ?? s.civ} / {AGE_ZH[+s.age]} / 科技：
@@ -363,8 +355,6 @@ export function MixedResult({
                   <NumWrappedText text={ownTeamLabels.join('、')} />
                 </>
               )}
-              {' / 额外盟友团队加成：'}
-              <NumWrappedText text={extraAllyLabels.join('、') || '无'} />
               {showMode && <> / 作战模式：{s.kite === true ? '边走边射（拉扯）' : '站桩输出'}</>}
               {showRelics && (
                 <>

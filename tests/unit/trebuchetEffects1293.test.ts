@@ -43,7 +43,7 @@ describe('#1293 巨型投石机 331 在战狼号（461）与弹射器（59）中
     }
     const hunsSim = simulate(sim, trebuchet, 'Huns', 4, allNumeric(simTechs(sim, trebuchet, 'Huns')), new Set());
     expect(hunsSim.acc).toBe(92);
-    const hunsMixed = resolveMixedSide(sim, CORE, { civ: 'Huns', age: '4', techs: [], team: [], rows: [{ uid: '331', qty: '2' }] }, 'a');
+    const hunsMixed = resolveMixedSide(sim, CORE, { civ: 'Huns', age: '4', techs: [], rows: [{ uid: '331', qty: '2' }] }, 'a');
     expect(hunsMixed.errors).toEqual([]);
   });
 
@@ -125,7 +125,7 @@ describe('#1293 巨型投石机 331 在战狼号（461）与弹射器（59）中
     expect(armyResearchChoices(prodCtx, { ...emptyArmyCost('Japanese'), rows: [{ unit: 331, qty: '1' }] })).toContain(59);
 
     // #1334：弹射器（59）的 a=13 工作效率（拆装速度）与训练单价无关，放行入「未带入」且带入链接与不含 59 一致
-    const withKata = { civ: 'Japanese', age: '4', techs: ['47', '377', '59'], team: [], rows: [{ uid: '331', qty: '2' }] };
+    const withKata = { civ: 'Japanese', age: '4', techs: ['47', '377', '59'], rows: [{ uid: '331', qty: '2' }] };
     const allowedWithKata = mixedTrainingTransfer(prodCtx, withKata, 'a', resolveMixedSide(sim, CORE, withKata, 'a'));
     expect(allowedWithKata).toHaveProperty('to');
     if (!('to' in allowedWithKata)) throw new Error(JSON.stringify(allowedWithKata.errors));

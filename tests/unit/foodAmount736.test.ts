@@ -15,7 +15,11 @@ import type { Trees } from '../../src/domain/types';
 
 const trees = treesRaw as unknown as Trees;
 const ctx = { core: CORE, trees };
-const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const visible = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 const values = (civ: string) => [1, 2, 3, 4].map((age) => evaluateFarmFood(ctx, civ, age).value);
 const renderFood = (buildingId: number) =>
   renderToStaticMarkup(createElement(StaticRouter, { location: `/building/${buildingId}` }, createElement(FoodAmount, { buildingId })));
@@ -50,7 +54,12 @@ describe('issue 1700 农田统一食物模型', () => {
       fishTrapFoodResource88: 700,
       consistentNonGaiaCivs: 62,
     });
-    expect((ecoRaw as unknown as { resourceStorageEvidence: { fishTrap: Record<string, unknown>[] } }).resourceStorageEvidence.fishTrap[0]).toMatchObject({ unitId: 199, resourceType: 17, amount: 15, flag: 0 });
+    expect((ecoRaw as unknown as { resourceStorageEvidence: { fishTrap: Record<string, unknown>[] } }).resourceStorageEvidence.fishTrap[0]).toMatchObject({
+      unitId: 199,
+      resourceType: 17,
+      amount: 15,
+      flag: 0,
+    });
   });
 
   it('通用、中国、西西里与勃艮第四时代精确值符合固定模型', () => {
@@ -79,9 +88,20 @@ describe('issue 1700 农田统一食物模型', () => {
     expect(evaluateFarmFood({ core: CORE, trees: frozenTrees }, 'Franks', 4, validFacts).value).toBe(550);
     expect(validFacts).toEqual(frozenFacts);
     expect(frozenTrees).toEqual(trees);
-    expect(evaluateFarmFood(ctx, 'Franks', 4, { ...validFacts, valid: false, problem: '固定 DAT 农田基础资源缺失或不一致' })).toMatchObject({ status: 'pending', value: null });
-    expect(evaluateFarmFood(ctx, 'Chinese', 4, { ...validFacts, chinese: null })).toMatchObject({ status: 'pending', value: null, pendingReason: '中国团队农田链数据形状不符' });
-    expect(evaluateFarmFood(ctx, 'Sicilians', 4, { ...validFacts, sicilianUpgradeMultiplier: null })).toMatchObject({ status: 'pending', value: null, pendingReason: '西西里农田升级倍率缺失或形状不符' });
+    expect(evaluateFarmFood(ctx, 'Franks', 4, { ...validFacts, valid: false, problem: '固定 DAT 农田基础资源缺失或不一致' })).toMatchObject({
+      status: 'pending',
+      value: null,
+    });
+    expect(evaluateFarmFood(ctx, 'Chinese', 4, { ...validFacts, chinese: null })).toMatchObject({
+      status: 'pending',
+      value: null,
+      pendingReason: '中国团队农田链数据形状不符',
+    });
+    expect(evaluateFarmFood(ctx, 'Sicilians', 4, { ...validFacts, sicilianUpgradeMultiplier: null })).toMatchObject({
+      status: 'pending',
+      value: null,
+      pendingReason: '西西里农田升级倍率缺失或形状不符',
+    });
   });
 
   it('玛雅待核、契丹不出现、全量可建文明遍历不抛错且无浮点噪声', () => {
@@ -110,7 +130,7 @@ describe('issue 1700 农田统一食物模型', () => {
     expect(core?.buildingById[50]?.zh).toBe('农田');
     const farm = renderFood(50);
     expect(visible(farm)).toContain('客户端取整与末次交粮待核');
-    expect(visible(farm)).toContain('默认比较：含本方常驻团队加成，无额外盟友');
+    expect(visible(farm)).toContain('默认比较按 1v1 口径计算，含本方常驻团队加成');
     expect(visible(farm)).toContain('550');
     expect(visible(farm)).not.toContain('220');
     expect(visible(farm)).not.toContain('595');

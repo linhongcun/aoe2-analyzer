@@ -182,7 +182,6 @@ test('#1367 医疗部队手动勾选实时显隐且数值不变 + 混编模式�
       civ: 'Shu',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '1961', qty: '15' },
         { uid: '1962', qty: '10' },
@@ -192,7 +191,6 @@ test('#1367 医疗部队手动勾选实时显隐且数值不变 + 混编模式�
       civ: 'Mapuche',
       age: '4',
       techs: [],
-      team: [],
       rows: [{ uid: '2568', qty: '15' }],
     }),
   }).toString();

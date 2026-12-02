@@ -127,10 +127,10 @@ function foodEvidenceText(row: BuildingCivRankRow): string | null {
   const base = fact.evidence.baseResource36;
   const modifier =
     fact.modifiers.chineseTeam === 'self-once'
-      ? `。本方中国团队 +${fact.modifiers.chineseTeamMultiplier == null ? '待核' : Math.round((fact.modifiers.chineseTeamMultiplier - 1) * 1000) / 10}%，只计一次。无额外盟友。`
+      ? `。本方中国团队 +${fact.modifiers.chineseTeamMultiplier == null ? '待核' : Math.round((fact.modifiers.chineseTeamMultiplier - 1) * 1000) / 10}%，只计一次。`
       : fact.modifiers.sicilianUpgradeMultiplier != null
-        ? `；升级新增食物 ×${fact.modifiers.sicilianUpgradeMultiplier}，基础 ${base} 保持原值。含本方常驻团队加成。无额外盟友。`
-        : '。含本方常驻团队加成，无额外盟友。';
+        ? `；升级新增食物 ×${fact.modifiers.sicilianUpgradeMultiplier}，基础 ${base} 保持原值。含本方常驻团队加成。`
+        : '。含本方常驻团队加成。';
   return `${activeText}${missingCrop}${modifier}`;
 }
 

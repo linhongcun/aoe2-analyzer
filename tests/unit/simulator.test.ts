@@ -45,9 +45,11 @@ describe('simulator', () => {
     expect(time).toBeGreaterThan(0);
   });
   it('URL round-trip', () => {
-    const p = unitPath(569, 'Franks', 4, [1, 2], [0]);
-    expect(parseUnitPath(p)).toEqual({ id: 569, civ: 'Franks', age: 4, ids: [1, 2], team: [0] });
-    expect(parseUnitPath('unit/569')).toEqual({ id: 569, civ: undefined, age: undefined, ids: [], team: [] });
+    const p = unitPath(569, 'Franks', 4, [1, 2]);
+    expect(p).toBe('/unit/569/Franks/4/1,2');
+    expect(parseUnitPath(p)).toEqual({ id: 569, civ: 'Franks', age: 4, ids: [1, 2] });
+    expect(parseUnitPath('/unit/569/Franks/4/1,2/0')).toEqual({ id: 569, civ: 'Franks', age: 4, ids: [1, 2] });
+    expect(parseUnitPath('unit/569')).toEqual({ id: 569, civ: undefined, age: undefined, ids: [] });
   });
 });
 

@@ -100,12 +100,11 @@ test('#1366 混编说明行、规则条目与单位模拟器「无视护甲」�
     m: 'mix',
     rule: MIXED_RULE,
     data: CURRENT_DATA,
-    ma: JSON.stringify({ civ: 'Lithuanians', age: '4', techs: [], team: [], rows: [{ uid: '1236', qty: '15' }] }),
+    ma: JSON.stringify({ civ: 'Lithuanians', age: '4', techs: [], rows: [{ uid: '1236', qty: '15' }] }),
     mb: JSON.stringify({
       civ: 'Teutons',
       age: '4',
       techs: [],
-      team: [],
       rows: [
         { uid: '554', qty: '10' },
         { uid: '422', qty: '3' },
@@ -125,8 +124,8 @@ test('#1366 混编说明行、规则条目与单位模拟器「无视护甲」�
     m: 'mix',
     rule: MIXED_RULE,
     data: CURRENT_DATA,
-    ma: JSON.stringify({ civ: 'Lithuanians', age: '4', techs: [], team: [], rows: [{ uid: '1236', qty: '10' }] }),
-    mb: JSON.stringify({ civ: 'Koreans', age: '4', techs: [], team: [], rows: [{ uid: '832', qty: '5' }] }),
+    ma: JSON.stringify({ civ: 'Lithuanians', age: '4', techs: [], rows: [{ uid: '1236', qty: '10' }] }),
+    mb: JSON.stringify({ civ: 'Koreans', age: '4', techs: [], rows: [{ uid: '832', qty: '5' }] }),
   });
   await page.goto(`./#/duel?${q2.toString()}`);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();

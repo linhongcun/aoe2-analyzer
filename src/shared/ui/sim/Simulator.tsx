@@ -15,7 +15,7 @@ import { OrderedCost } from './SimEffectiveCost';
 import SimPanel, { type StatRow } from './SimPanel';
 import './sim-form.css';
 
-/** 单位科技模拟器（状态在路径中：#/unit/<id>/<civ>/<age>/<ids>/<team>） */
+/** 单位科技模拟器（状态在路径中：#/unit/<id>/<civ>/<age>/<ids>） */
 export default function Simulator({
   u,
   route,
@@ -37,7 +37,7 @@ export default function Simulator({
     );
   const origin = u.formOrigin;
   const rows: StatRow[] = SIM_ROWS.map(([k, n, ic]) => [k, n, ic === null ? (mainAttackType(u) === '穿刺' ? 'patk' : 'atk') : ic]);
-  const cur = simulate(S.ctx, u, S.civ, S.age, S.sel, S.team, undefined, S.relics);
+  const cur = simulate(S.ctx, u, S.civ, S.age, S.sel, new Set(), undefined, S.relics);
   const C = S.cmp ? simulate(S.ctx, u, S.cmp, 4, allNumeric(simTechs(S.ctx, u, S.cmp)), new Set()) : null;
   const cmpRelic = S.cmp && S.cmp !== S.civ ? unitRelicBonus(S.cmp, u) : null;
   const effectiveCost = origin ? undefined : buildSimEffectiveCost(u, 'unit', S.civ, S.age, S.sel, S.costTechs, cur.bt);
@@ -59,7 +59,6 @@ export default function Simulator({
         civ={S.civ}
         age={S.age}
         sel={S.sel}
-        team={new Set([...S.team].filter((i) => TEAM_BONUSES[i]?.[0] !== S.civ))}
         cmp={S.cmp}
         avail={S.avail}
         selectableWithoutEffect={new Set(S.costTechs.map((item) => item.tech.id))}

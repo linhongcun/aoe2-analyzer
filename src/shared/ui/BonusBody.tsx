@@ -45,7 +45,8 @@ function BonusWording() {
       </h5>
       <ul>
         <li>
-          <strong>速率与耗时：</strong>工作/训练速率提高按「原耗时 ÷ (1 + 增幅)」换算（例：速率 <span className="num nw">+25%</span> 约省时 <span className="num nw">20%</span>，并非直接减 <span className="num nw">25%</span>），实际效果以固定数据为准。
+          <strong>速率与耗时：</strong>工作/训练速率提高按「原耗时 ÷ (1 + 增幅)」换算（例：速率 <span className="num nw">+25%</span> 约省时{' '}
+          <span className="num nw">20%</span>，并非直接减 <span className="num nw">25%</span>），实际效果以固定数据为准。
         </li>
         <li>
           <strong>科技效果更强：</strong>指放大该科技本身提供的增量，而非直接乘在单位最终总属性上，适用范围以对应文明数据为准。
@@ -61,7 +62,7 @@ export function BonusTags({ b, includeTeam = true, includeFresh = true }: { b: C
   const src = SRC_TAG[b.src] && showEcoSourceTag(b) ? SRC_TAG[b.src] : undefined;
   return (
     <>
-      {includeTeam && b.team && <span className="tag team">团队加成 · 作用于盟友</span>}
+      {includeTeam && b.team && <span className="tag team">团队加成 · 1v1 本方常驻</span>}
       {b.cats.map((c) => (
         <span key={c} className="tag">
           {c}
@@ -131,7 +132,7 @@ export function BonusText({ b, linked = true }: { b: CivBonusEnt; linked?: boole
 function BonusUsageList({ b, usage }: { b: CivBonusEnt; usage: ReturnType<typeof bonusUsage> }) {
   return (
     <>
-      {b.team && usage.every((item) => item.on === false) && <p>各工具均未计入：本文明自己的和队友给的这条团队加成都不计，逐项如下。</p>}
+      {b.team && usage.every((item) => item.on === false) && <p>各工具均未计入本条团队加成，逐项如下。</p>}
       <ul>
         {usage.map((item) => (
           <li key={item.tool} data-usage={item.tool} data-on={String(item.on)}>
@@ -240,7 +241,7 @@ export function BonusBodyContent({
           </p>
         </>
       )}
-      {b.team && <p className="note">团队加成对你和所有盟友生效（包括你自己）。</p>}
+      {b.team && <p className="note">团队加成在 1v1 中对本文明常驻生效。</p>}
       {b.relicFx && <RelicConditionCallout relicFx={b.relicFx} />}
       {ex && <BonusExampleSection b={b} ex={ex} variant="default" />}
       {usage.length > 0 && (

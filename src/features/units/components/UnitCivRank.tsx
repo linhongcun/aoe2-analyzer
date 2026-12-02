@@ -451,7 +451,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
               </li>
             )}
             {data.hasEstimatedCost && <li>「估算」：含尚未完全解码的造价科技，总价按已解码部分计算。</li>}
-            <li>各文明数值与训练时间均已自动计入本方常驻团队加成，未计额外盟友团队加成，也未计征招及建筑工作效率加成（完整产兵周期见「持续生产」）。</li>
+            <li>各文明数值与训练时间均已自动计入本方常驻团队加成，未计征招及建筑工作效率加成（完整产兵周期见「持续生产」）。</li>
             <li>「缺」：本时代其他文明能研究、这个文明研究不了的通用科技。</li>
             {data.filterTechs.length > 0 && (
               <li data-t="ucr-tech-filter-note">

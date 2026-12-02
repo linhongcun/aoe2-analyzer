@@ -42,7 +42,7 @@ const NO_ATTACK_IDS = [13, 17, 125, 128, 545, 775, 1105] as const;
 const html = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, node));
 
 function resolveSide(uid: number, civ: string, age: number, techSpec: 'f' | 'c' | number[] = []): Resolved {
-  const s = resolve(ctx, CORE.unitById, { uid, civ, age, ageSet: true, techs: techSpec, team: [] }, uid);
+  const s = resolve(ctx, CORE.unitById, { uid, civ, age, ageSet: true, techs: techSpec }, uid);
   if (isUnavail(s)) throw new Error(`unavailable fixture: ${uid} ${civ} age=${age}`);
   return s;
 }
@@ -299,7 +299,7 @@ describe('#1322 单位 PK 零准确度特殊远程估算与无普通攻击单位
   });
 
   it('升级前后对比：单侧无普通攻击保持 combatAvailable 并保留精确胜负与时长，双无普攻与自爆仍隐藏', () => {
-    const mk = (uid: number, civ: string, age: number, techs: number[] = []): UpgradeSide => ({ uid, civ, age, techs, team: [] });
+    const mk = (uid: number, civ: string, age: number, techs: number[] = []): UpgradeSide => ({ uid, civ, age, techs });
     // 拜占庭僧侣（基准 30 HP -> 圣洁 231 后 45 HP）vs 拜占庭骑士（10 攻、1.8s 间隔）：3 击 3.6s -> 5 击 7.2s
     const monkSanctity = upgradeComparison(
       ctx,

@@ -342,7 +342,7 @@ describe('Issue 1499 人口空间属性（C=110）全链路数据、科技详情
     for (const ecoItem of [...DAT.techs.Mahayana!.eco, ...DAT.techs['Aznauri Cavalry']!.eco]) {
       expect(isUnclassifiedTransferEcoEffect(ecoItem, new Set([83, 125, 441, 1805]), core.unitById)).toBe(false);
     }
-    const benBase = { civ: 'Bengalis', age: '4', techs: [] as string[], team: [] as string[], rows: [{ uid: '83', qty: '5' }] };
+    const benBase = { civ: 'Bengalis', age: '4', techs: [] as string[], rows: [{ uid: '83', qty: '5' }] };
     const benView = resolveMixedSide(simCtx, core, benBase, 'a');
     expect(benView.errors).toEqual([]);
     const benTransfer = mixedTrainingTransfer(prodCtx, { ...benBase, techs: ['834'] }, 'a', benView);
@@ -352,7 +352,7 @@ describe('Issue 1499 人口空间属性（C=110）全链路数据、科技详情
       expect(benTransfer.notice.pricing).toEqual([]);
     }
 
-    const geoBase = { civ: 'Georgians', age: '4', techs: [] as string[], team: [] as string[], rows: [{ uid: '1805', qty: '15' }] };
+    const geoBase = { civ: 'Georgians', age: '4', techs: [] as string[], rows: [{ uid: '1805', qty: '15' }] };
     const geoView = resolveMixedSide(simCtx, core, geoBase, 'a');
     expect(geoView.errors).toEqual([]);
     const geoTransfer = mixedTrainingTransfer(prodCtx, { ...geoBase, techs: ['924'] }, 'a', geoView);

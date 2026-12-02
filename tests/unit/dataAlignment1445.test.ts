@@ -129,18 +129,17 @@ describe('#1445 数据与文案对齐回归', () => {
     expect(armorHtml).toContain('data-t="royal-heirs-armc"');
 
     const archer = unit('Archer');
-    const base = simulate(ctx, archer, 'Britons', 4, new Set(), new Set());
+    const base = simulate(ctx, archer, 'Saracens', 4, new Set(), new Set());
     const simHtml = renderToStaticMarkup(
       createElement(
         MemoryRouter,
         null,
         createElement(SimPanel, {
-          civs: ['Britons'],
+          civs: ['Saracens'],
           minAge: 2,
-          civ: 'Britons',
+          civ: 'Saracens',
           age: 4,
           sel: new Set<number>(),
-          team: new Set<number>(),
           cmp: '',
           avail: [],
           techById: CORE.techById,
@@ -149,7 +148,7 @@ describe('#1445 数据与文案对齐回归', () => {
           cur: base,
           cmpStats: null,
           civNotes: ['骑乘单位从封建时代开始生命值 +20%'],
-          teamBonuses: [{ label: '萨拉森：步弓手和掷矛手对建筑的攻击力 +3', ok: true }],
+          teamBonuses: [{ civ: 'Saracens', label: '萨拉森：步弓手和掷矛手对建筑的攻击力 +3', ok: true }],
           go: () => {},
           setCmp: () => {},
         }),

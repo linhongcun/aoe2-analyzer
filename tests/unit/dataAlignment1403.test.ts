@@ -88,7 +88,6 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
         civ: 'Muisca',
         age: '4',
         techs: [],
-        team: [],
         rows: [
           { uid: '6', qty: '10' },
           { uid: '185', qty: '10' },
@@ -131,7 +130,6 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
         civ: 'Britons',
         age: '4',
         techs: ['3'],
-        team: [],
         rows: [{ uid: '38', qty: '10' }],
       },
       'a',
@@ -190,7 +188,7 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
       const costs = applicableTrainingTechs(ctx, u, 'Tupi', 4);
       expect(selectTrainingIds([1393], avail, 4, costs, 'Tupi', uid).has(1393)).toBe(false);
       expect(filterExplicitTechsForUnit([47, 1393], techById, uid)).toEqual([47]);
-      const resolved = resolve(ctx, byId, { uid, civ: 'Tupi', age: 4, ageSet: true, techs: [1393], team: [] }, uid);
+      const resolved = resolve(ctx, byId, { uid, civ: 'Tupi', age: 4, ageSet: true, techs: [1393] }, uid);
       expect(isUnavail(resolved)).toBe(false);
       if (!isUnavail(resolved)) {
         expect(resolved.sel.has(1393)).toBe(false);
@@ -199,7 +197,7 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
     }
 
     // 2581（选 1393）→ 185 投石手 → 切回 2581：切换提交即移除 1393，不残留在链接、不复活且不阻断升级对比；直达比较链接仍严格拒收 1393
-    const archerWithCurare = { uid: 2581, civ: 'Tupi', age: 4, ageSet: true, techs: [1393] as number[], team: [] };
+    const archerWithCurare = { uid: 2581, civ: 'Tupi', age: 4, ageSet: true, techs: [1393] as number[] };
     const rStart = resolve(ctx, byId, archerWithCurare, 2581);
     expect(isUnavail(rStart)).toBe(false);
     if (!isUnavail(rStart)) expect([...rStart.sel]).toEqual([1393]);
@@ -219,10 +217,10 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
     expect(isUnavail(rBack)).toBe(false);
     if (!isUnavail(rBack)) expect([...rBack.sel]).toEqual([]);
     // 普通 PK 链接规范化同步剔除反例单位上的 1393，保留受益单位上的 1393
-    expect(canonicalizeDuelSide(CORE, { uid: 6, civ: 'Tupi', age: 4, ageSet: true, techs: [1393], team: [] }, archerWithCurare).techs).toEqual([]);
+    expect(canonicalizeDuelSide(CORE, { uid: 6, civ: 'Tupi', age: 4, ageSet: true, techs: [1393] }, archerWithCurare).techs).toEqual([]);
     expect(canonicalizeDuelSide(CORE, archerWithCurare, archerWithCurare).techs).toEqual([1393]);
     // 不影响医疗部队（831）等非投射物剧毒科技的既有切单位行为
-    expect(switchSideUnit(techById, { uid: 1744, civ: 'Dravidians', age: 4, ageSet: true, techs: [831], team: [] }, 567).techs).toEqual([831]);
+    expect(switchSideUnit(techById, { uid: 1744, civ: 'Dravidians', age: 4, ageSet: true, techs: [831] }, 567).techs).toEqual([831]);
 
     // 混编模式：纯反例不可勾选且显式 1393 拦截；步弓+投石同队仅步弓行适用与出胶囊
     const mixPureNeg = resolveMixedSide(
@@ -232,7 +230,6 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
         civ: 'Tupi',
         age: '4',
         techs: ['1393'],
-        team: [],
         rows: [
           { uid: '6', qty: '10' },
           { uid: '185', qty: '10' },
@@ -250,7 +247,6 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
         civ: 'Tupi',
         age: '4',
         techs: ['1393'],
-        team: [],
         rows: [
           { uid: '2581', qty: '10' },
           { uid: '185', qty: '10' },

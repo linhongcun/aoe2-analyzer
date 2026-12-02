@@ -146,14 +146,11 @@ describe('#1054 mixed strict production adapter', () => {
     expect(r.rows[0]?.resolved?.age).toBe(+age);
     expect(r.rows[0]?.resolved?.earlyAgeMarker).toMatchObject({ unitId: +uid, civ, age: +age });
   });
-  it('unknown tech, future catalog age, missing selectable prerequisite and unknown team block without silently deleting', () => {
+  it('unknown tech, future catalog age and missing selectable prerequisite block without silently deleting', () => {
     for (const input of [
       side({ techs: ['9999999'] }),
       side({ age: '2', rows: [{ uid: '93', qty: '1' }], techs: ['68'] }),
       side({ techs: ['68'] }),
-      side({ team: ['999'] }),
-      side({ team: ['-1'] }),
-      side({ team: ['0', '0'] }),
       side({ techs: ['67', '67'] }),
     ]) {
       const original = structuredClone(input),

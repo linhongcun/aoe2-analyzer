@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { duel, fighterFrom } from '../../src/domain/duel';
-import { TEAM_BONUSES } from '../../src/domain/effects';
 import { makeSimContext, presetUpTo, simTechs, simulate, type SimContext } from '../../src/domain/simulator';
 import { upgradeCombatAvailable, upgradeComparison, upgradePlan, type UpgradeSide } from '../../src/domain/upgradeComparison';
 import type { Tech, Unit } from '../../src/domain/types';
@@ -12,7 +11,6 @@ const side = (techs: UpgradeSide['techs'] = [], rest: Partial<UpgradeSide> = {})
   civ: 'Byzantines',
   age: 3,
   techs,
-  team: [],
   ...rest,
 });
 const comparison = (before: UpgradeSide, current: UpgradeSide, b = side([], { uid: 358 })) => upgradeComparison(ctx, byId, before, current, b, b);
@@ -187,10 +185,6 @@ describe('#205 科技闭包与基础费用', () => {
 });
 
 describe('#205 非法计划与上下文失效', () => {
-  const unsupportedTeam = TEAM_BONUSES.findIndex(([, , pred]) => !pred(byId[38]!));
-  const supportedTeam = TEAM_BONUSES.findIndex(([, , pred]) => pred(byId[38]!));
-  const supportedPikeTeam = TEAM_BONUSES.findIndex(([, , pred]) => pred(byId[358]!));
-
   it.each([
     ['未知单位', { uid: 999999 }],
     ['未知文明', { civ: 'MissingCiv' }],
@@ -204,29 +198,16 @@ describe('#205 非法计划与上下文失效', () => {
     ['文明不支持的科技', { techs: [tech('Blast Furnace').id] }],
     ['单位不支持的科技', { techs: [tech('Fletching').id] }],
     ['无效果文本科技', { techs: [tech('Conscription').id], age: 4 }],
-    ['无效团队索引', { team: [TEAM_BONUSES.length] }],
-    ['非整数团队索引', { team: [0.5] }],
-    ['负团队索引', { team: [-1] }],
-    ['单位不支持的团队加成', { team: [unsupportedTeam] }],
   ] satisfies [string, Partial<UpgradeSide>][])('拒绝%s且不静默回退', (_, changes) => {
     const result = upgradePlan(ctx, byId, side([], changes));
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).not.toBe('');
   });
 
-  it('团队加成去重排序并传入同一个模拟器', () => {
-    expect(supportedTeam).toBeGreaterThanOrEqual(0);
-    const supported = TEAM_BONUSES.flatMap(([, , pred], i) => (pred(byId[38]!) ? [i] : []));
-    const result = plan(side([], { team: [...supported].reverse().concat(supported) }));
-    expect(result.spec.team).toEqual(supported);
-    expect(result.S).toEqual(simulate(ctx, byId[38]!, 'Byzantines', 3, new Set(), new Set(supported)));
-  });
-
   it.each([
     ['A 单位', { uid: 358 }],
     ['A 文明', { civ: 'Franks' }],
     ['A 时代', { age: 4 }],
-    ['A 团队', { team: [supportedTeam] }],
   ] satisfies [string, Partial<UpgradeSide>][])('%s变化使比较失效', (_, changes) => {
     expect(comparison(side(), side([], changes)).ok).toBe(false);
   });
@@ -236,7 +217,6 @@ describe('#205 非法计划与上下文失效', () => {
     ['B 文明', { civ: 'Franks' }],
     ['B 时代', { age: 4 }],
     ['B 科技', { techs: [67] }],
-    ['B 团队', { team: [supportedPikeTeam] }],
   ] satisfies [string, Partial<UpgradeSide>][])('%s变化使比较失效', (_, changes) => {
     const fixed = side([], { uid: 358 });
     expect(upgradeComparison(ctx, byId, side(), side([67]), fixed, { ...fixed, ...changes }).ok).toBe(false);

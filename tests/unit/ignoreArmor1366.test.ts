@@ -23,7 +23,7 @@ import { ctx, trees, units } from './helpers';
 const byId = CORE.unitById;
 
 function resolveSide(uid: number, civ: string, age: number, techs: 'f' | 'c' | number[] = 'f'): Resolved {
-  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs, team: [] }, uid);
+  const res = resolve(ctx, byId, { uid, civ, age, ageSet: true, techs }, uid);
   if ('unavail' in res) throw new Error(`Unit ${uid} unavailable for ${civ}`);
   return res;
 }
@@ -214,7 +214,7 @@ describe('#1366 无视护甲（combatAbility bit 1 / bit 2）领域结算与边�
       expect(g3000.winner).toBe('b');
       expect(g3000.bAlive).toBeGreaterThan(0);
     }
-    const leitis2Relics = resolve(ctx, byId, { uid: 1236, civ: 'Lithuanians', age: 4, ageSet: true, techs: 'f', team: [] }, 1236, 2);
+    const leitis2Relics = resolve(ctx, byId, { uid: 1236, civ: 'Lithuanians', age: 4, ageSet: true, techs: 'f' }, 1236, 2);
     if ('unavail' in leitis2Relics) throw new Error('unexpected unavail');
     expect(leitis2Relics.S.atk).toBe(20);
     const g3000Relics = groupFight(leitis2Relics.F, 25, tk.F, 26);
@@ -317,7 +317,6 @@ describe('#1366 无视护甲（combatAbility bit 1 / bit 2）领域结算与边�
           civ: 'Dravidians',
           age: 4,
           sel: siegeEle.sel,
-          team: new Set<number>(),
           cmp: '',
           avail: siegeEle.avail,
           techById: CORE.techById,
@@ -367,7 +366,7 @@ describe('#1366 无视护甲（combatAbility bit 1 / bit 2）领域结算与边�
     expect(detectUnitUnmodeled({ unit: champ.u, civ: 'Dravidians', age: 4, selectedTechs: [CORE.techById[832]!] })).toEqual([]);
 
     // 混编「计算训练费用」放行达罗毗荼帝王满科技（含乌兹钢 832）
-    const mixInput = { civ: 'Dravidians', age: '4', techs: [...champ.sel].map(String), team: [], rows: [{ uid: '567', qty: '10' }] };
+    const mixInput = { civ: 'Dravidians', age: '4', techs: [...champ.sel].map(String), rows: [{ uid: '567', qty: '10' }] };
     const mixView = resolveMixedSide(ctx, CORE, mixInput, 'a');
     const transfer = mixedTrainingTransfer({ core: CORE, trees }, mixInput, 'a', mixView);
     expect('to' in transfer).toBe(true);

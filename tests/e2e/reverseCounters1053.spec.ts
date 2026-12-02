@@ -24,7 +24,7 @@ async function openBohemiansPk(page: import('@playwright/test').Page) {
   await row.locator('[data-t="reverse-counter-pk"]').click();
   const summary = row.getByRole('region', { name: '核对单位 PK' });
   await expect(summary).toBeVisible();
-  await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3..&b=5.Bohemians.3..&m=1');
+  await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   return { panel, row, summary };
 }
 
@@ -40,7 +40,7 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
   await row.locator('[data-t="reverse-counter-pk"]').click();
   const duel = row.locator('[data-t="reverse-counter-open-duel"]');
-  await expect(duel).toHaveAttribute('href', '#/duel?a=93.Franks.3..&b=5.Bohemians.3..&m=1');
+  await expect(duel).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   const focusId = await duel.getAttribute('id');
   const rowId = await row.getAttribute('id');
   await page.evaluate((id) => {
@@ -49,7 +49,7 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
   }, rowId);
   await expect.poll(() => row.evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(120);
   await duel.click();
-  await expect(page).toHaveURL(/#\/duel\?a=93\.Franks\.3\.\.&b=5\.Bohemians\.3\.\.&m=1$/);
+  await expect(page).toHaveURL(/#\/duel\?a=93\.Franks\.3\.&b=5\.Bohemians\.3\.&m=1$/);
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
   await expect(page.locator('#duel-b .duel-age')).toHaveText('城堡时代');
   await expect(page.locator('#duel-a-age')).toHaveValue('3');
@@ -320,7 +320,7 @@ test('40 的城堡时代 PK、83 基础空结果与 Britons 黑暗时代筛选�
 
   await page.locator('#reverse-counter-age').selectOption('3');
   await spearman.locator('[data-t="reverse-counter-pk"]').click();
-  await expect(spearman.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=40.Byzantines.3..&b=93.Franks.3..&m=1');
+  await expect(spearman.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=40.Byzantines.3.&b=93.Franks.3.&m=1');
 
   await page.goto('./#/unit/83');
   const villagerPanel = page.locator('#unit-reverse-counters');
@@ -411,7 +411,7 @@ test('真实科技树延迟期间恢复所选 PK 摘要，加载后只恢复原�
 
   releaseRequest();
   await reload;
-  await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3..&b=5.Bohemians.3..&m=1');
+  await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
   await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
   await expect(panel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(1);
@@ -541,7 +541,7 @@ test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明�
   await expect(summary.locator('a[data-t="reverse-counter-open-duel"]')).toHaveCount(0);
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   releaseRetry();
-  await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3..&b=5.Bohemians.3..&m=1');
+  await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   expect(requests).toBeGreaterThanOrEqual(2);
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
   await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');

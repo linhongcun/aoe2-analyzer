@@ -42,7 +42,7 @@ describe('#486 current DE188329 data', () => {
 
   it('resolves an unupgraded Dravidian Elephant Archer in Duel using the new HP and training price', () => {
     const byId = Object.fromEntries(units.map((entry) => [entry.id, entry]));
-    const side = resolve(ctx, byId, { uid: 873, civ: 'Dravidians', age: 3, techs: [], team: [] }, 569);
+    const side = resolve(ctx, byId, { uid: 873, civ: 'Dravidians', age: 3, techs: [] }, 569);
     expect(isUnavail(side)).toBe(false);
     if (isUnavail(side)) throw new Error('Dravidians must retain Elephant Archer availability');
     expect(side.F.hp).toBe(220);

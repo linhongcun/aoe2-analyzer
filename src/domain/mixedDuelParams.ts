@@ -8,7 +8,6 @@ export interface MixedSideInput {
   civ: string;
   age: string;
   techs: string[];
-  team: string[];
   rows: MixedRowInput[];
   kite?: boolean;
   relics?: string;
@@ -19,7 +18,7 @@ export interface MixedDuelInput {
   a: MixedSideInput;
   b: MixedSideInput;
 }
-export const emptyMixedSide = (): MixedSideInput => ({ civ: '', age: '4', techs: [], team: [], rows: [] });
+export const emptyMixedSide = (): MixedSideInput => ({ civ: '', age: '4', techs: [], rows: [] });
 export const emptyMixedDuel = (data: string): MixedDuelInput => ({ rule: MIXED_RULE, data, a: emptyMixedSide(), b: emptyMixedSide() });
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const scalar = (x: unknown) => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : '');
@@ -76,13 +75,13 @@ export function decodeMixedDuel(params: URLSearchParams): {
     if (Object.keys(obj).some((k) => !['civ', 'age', 'techs', 'team', 'rows', 'kite', 'relics'].includes(k))) fail('配置含未知字段');
     for (const k of ['civ', 'age']) if (typeof obj[k] !== 'string') fail(`${k} 字段格式无效`);
     if ('kite' in obj && typeof obj.kite !== 'boolean') fail('kite 字段须为布尔值');
-    const list = (key: 'techs' | 'team') => {
-      const value = obj[key];
+    const techsList = () => {
+      const value = obj.techs;
       if (!Array.isArray(value)) {
-        fail(`${key} 字段须为列表`);
+        fail('techs 字段须为列表');
         return [];
       }
-      if (value.some((x) => typeof x !== 'string')) fail(`${key} 列表项格式无效`);
+      if (value.some((x) => typeof x !== 'string')) fail('techs 列表项格式无效');
       return value.map(scalar);
     };
     if (!Array.isArray(obj.rows)) fail('单位行须为列表');
@@ -95,7 +94,7 @@ export function decodeMixedDuel(params: URLSearchParams): {
         fail(`第 ${i + 1} 行字段格式无效`);
       return { uid: scalar(row.uid), qty: scalar(row.qty) };
     });
-    const out: MixedSideInput = { civ: scalar(obj.civ), age: scalar(obj.age), techs: list('techs'), team: list('team'), rows };
+    const out: MixedSideInput = { civ: scalar(obj.civ), age: scalar(obj.age), techs: techsList(), rows };
     if (obj.kite === true) out.kite = true;
     if (typeof obj.relics === 'string' && /^[1-4]$/.test(obj.relics)) out.relics = obj.relics;
     return out;
@@ -125,12 +124,29 @@ export function mixedRawRelicsDirty(params: URLSearchParams): boolean {
   return false;
 }
 
+/** issue 1773：检测原始 ma/mb JSON 是否携带退役的历史 team 键，供有效链接单次 replace 清理。 */
+export function mixedRawTeamDirty(params: URLSearchParams): boolean {
+  for (const key of ['ma', 'mb'] as const) {
+    const raw = params.get(key);
+    if (!raw) continue;
+    try {
+      const obj: unknown = JSON.parse(raw);
+      if (record(obj) && 'team' in obj) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
 function serializeMixedSide(side: MixedSideInput): MixedSideInput {
-  const { kite, relics, ...rest } = side;
   return {
-    ...rest,
-    ...(kite === true ? { kite: true } : {}),
-    ...(typeof relics === 'string' && /^[1-4]$/.test(relics) ? { relics } : {}),
+    civ: side.civ,
+    age: side.age,
+    techs: side.techs,
+    rows: side.rows,
+    ...(side.kite === true ? { kite: true } : {}),
+    ...(typeof side.relics === 'string' && /^[1-4]$/.test(side.relics) ? { relics: side.relics } : {}),
   };
 }
 
