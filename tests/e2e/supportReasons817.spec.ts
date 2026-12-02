@@ -53,9 +53,6 @@ test('#817 强制不支持的文明显示具体原因', async ({ page }) => {
   const disabled = page.locator('[data-civ="Khmer"]');
   await expect(disabled).toContainText('测试构建：该文明被强制标记为不支持');
   await expect(disabled).toHaveAttribute('title', /测试构建：该文明被强制标记为不支持/);
-
-  await page.goto(`${BASE}#/builds?bo=scouts-18&civ=Khmer&view=practice`);
-  await expect(page.locator('[data-testid="practice-civ-warning"]')).toContainText('测试构建：该文明被强制标记为不支持');
 });
 
 for (const width of [360, 375, 390, 1280]) {

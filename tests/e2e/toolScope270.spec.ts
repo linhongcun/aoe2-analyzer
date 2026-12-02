@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-const pages = ['/mixed-army', '/match-review'] as const;
+const pages = ['/mixed-army'] as const;
 
-test.describe('#270 两页只保留一处适用范围与来源', () => {
+test.describe('#270 页面只保留一处适用范围与来源', () => {
   for (const route of pages)
     test(`${route} 只有一个「适用范围与来源」，默认收起`, async ({ page }) => {
       await page.goto(`./#${route}`);
@@ -18,14 +18,6 @@ test.describe('#270 两页只保留一处适用范围与来源', () => {
     expect(await page.getByTestId('mixed-pending').evaluate((node) => (node as HTMLDetailsElement).open)).toBe(false);
     await expect(page.locator('[data-card]')).toHaveCount(0);
   });
-
-  test('手填复盘来源写成 Reddit 帖子发布日期', async ({ page }) => {
-    await page.goto('./#/match-review');
-    await page.getByText('适用范围与来源', { exact: true }).click();
-    await expect(page.getByTestId('scope-sources')).toContainText('Reddit 帖子，发布于 2025-10-20');
-    await expect(page.getByTestId('match-review-page')).not.toContainText('页面日期导航');
-  });
-
 
   for (const width of [360, 375, 390, 1280])
     for (const theme of ['light', 'dark'] as const)

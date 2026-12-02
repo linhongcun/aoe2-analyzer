@@ -59,19 +59,6 @@ for (const width of [360, 375, 390, 1280])
       }
       await page.screenshot({ path: info.outputPath(`mapuche-share-${width}-${theme}.png`), fullPage: true });
       await card.getByRole('button', { name: '关闭', exact: true }).click();
-      if (width === 360 && theme === 'light') {
-        for (const view of ['practice', 'print']) {
-          await page.goto(`./#/builds?bo=archers-19&civ=Mapuche&view=${view}`);
-          if (view === 'print') await page.emulateMedia({ media: 'print' });
-          const panel = page.locator('[data-testid="build-practice"]');
-          await expect(panel).toContainText(NOTE);
-          await expect(panel).toContainText('聚落');
-          await expect(panel.getByTestId('practice-checklist')).not.toContainText('伐木场');
-          await layout(page);
-          await page.screenshot({ path: info.outputPath(`mapuche-${view}.png`), fullPage: true });
-          await page.emulateMedia({ media: 'screen' });
-        }
-      }
       expect(errors).toEqual([]);
     });
 

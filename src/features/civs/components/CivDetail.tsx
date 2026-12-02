@@ -1,7 +1,6 @@
 import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civEnCasePath } from '../../../domain/civRoute';
-import { startReturnPath } from '../../../domain/startGameReturn';
 import { civByEn, civs } from '../../../data';
 import { getCivMapMechanicLinks } from '../../../data/mapTacticsIndex';
 import { DLCS } from '../../../domain/dlc';
@@ -31,7 +30,6 @@ import { BonusRows } from './BonusRows';
 import { useCivBonusReturn } from './useCivBonusReturn';
 import { isFormationHash, readFormationReturn } from './useFormationNavigation';
 import './civ-read.css';
-import './civ-start-return.css';
 import './civ-detail-1285.css';
 
 const TAB_ANCHOR: Record<string, string> = {
@@ -160,7 +158,13 @@ export default function CivDetail({ techTree }: { techTree: TechTreeComponent })
   if (canonicalPath) {
     const targetCiv = canonicalPath.slice('/civ/'.length);
     const origin = readLiveCivBrowseOrigin(location.state, targetCiv);
-    return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} state={origin && makeCivBrowseRestoreState({ ...origin, targetCiv })} replace />;
+    return (
+      <Navigate
+        to={{ pathname: canonicalPath, search: location.search, hash: location.hash }}
+        state={origin && makeCivBrowseRestoreState({ ...origin, targetCiv })}
+        replace
+      />
+    );
   }
   if (!c) return <NotFound />;
   return <CivReading c={c} techTree={techTree} />;
@@ -171,7 +175,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const timeline = useEntityTimeline('civs', c.en);
   const navigate = useNavigate();
   const navigationType = useNavigationType();
-  const homeReturn = startReturnPath(location.search);
   const resources = useCoreTrees();
   const core = resources.core.data;
   const previous = usePreviousHistoryEntry();
@@ -196,7 +199,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const originId = browseOrigin?.originId;
   const sourceView = browseOrigin?.sourceView;
   const browseState = useMemo(
-    () => originId ? makeCivBrowseRestoreState({ originId, sourceView, targetCiv: c.en }) : undefined,
+    () => (originId ? makeCivBrowseRestoreState({ originId, sourceView, targetCiv: c.en }) : undefined),
     [c.en, originId, sourceView],
   );
   const tab = params.get('tab');
@@ -208,7 +211,10 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       const next = new URLSearchParams(location.search);
       next.delete('tab');
       const anchor = TAB_ANCHOR[tab] ?? '';
-      navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: anchor ? '#' + anchor : '' }, { replace: true, state: browseState });
+      navigate(
+        { pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: anchor ? '#' + anchor : '' },
+        { replace: true, state: browseState },
+      );
       return;
     }
     if (location.hash === '#history') {
@@ -241,7 +247,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     const isColdLoading = () =>
       Boolean(
         document.querySelector('#kit [role="status"], #patches .et-skeleton, #techtree p.civ-tt-skel') ||
-          document.querySelector('#techtree .civ-tt-skel[role="status"]')?.textContent?.includes('正在加载'),
+        document.querySelector('#techtree .civ-tt-skel[role="status"]')?.textContent?.includes('正在加载'),
       );
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(id);
@@ -317,12 +323,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   return (
     <CivBackground civ={c.en} className="civ-read">
       <Breadcrumbs current={c.zh} />
-      {homeReturn && (
-        <div className="civ-start-return">
-          <Link to={homeReturn}>回开一局</Link>
-          <small>返回文明步，保留原选择</small>
-        </div>
-      )}
       <header className="civ-identity" id="identity" data-testid="civ-identity">
         <div className="identity-art" aria-hidden="true" />
         <img className="civ-crest" src={img(`civs/${c.en.toLowerCase()}.webp`)} alt="" />
@@ -362,10 +362,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
               const preserved = new URLSearchParams();
               if ((listReturn.kind === 'filtered' || listReturn.kind === 'pending') && listReturn.listQuery) {
                 preserved.set('civList', listReturn.listQuery);
-              }
-              if (homeReturn) {
-                const rawReturn = params.get('returnTo');
-                if (rawReturn) preserved.set('returnTo', rawReturn);
               }
               const nextSearch = preserved.toString();
               if (browseOrigin) updateStoredCivBrowseReturnSnapshotCiv(browseOrigin.originId, nextEn);
@@ -413,7 +409,10 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           </h2>
           <p className="note">
             打开单位资料时保留{c.zh}文明。能造什么、缺什么见下方
-            <Link to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={browseState}>科技树</Link>。
+            <Link to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={browseState}>
+              科技树
+            </Link>
+            。
           </p>
           {resources.core.pending && <p role="status">正在加载兵种与科技…</p>}
           {resources.core.error && (

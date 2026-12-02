@@ -138,7 +138,7 @@ test('#963 相关工具保留原文和地址，商路入口带入当前方案', 
     await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
     await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute('href', '#/eco-payoff');
     await expect(related.getByRole('link', { name: '结合当前局面查看混兵条件', exact: true })).toHaveAttribute('href', '#/matchup/mixed-army');
-    await expect(related.getByRole('link', { name: '在团战计划中约定主副兵种', exact: true })).toHaveAttribute('href', '#/team-plan');
+    await expect(related.getByRole('link', { name: '在团战计划中约定主副兵种', exact: true })).toHaveCount(0);
     await expect(related.getByRole('link', { name: '另查固定圣物收益', exact: true })).toHaveAttribute('href', '#/relic-income');
     const source = new URLSearchParams((await trade.getAttribute('href'))!.split('?')[1]);
     expect(source.get('mode')).toBe('production');
@@ -204,7 +204,4 @@ test('#963 页头按钮视觉 36px、热区至少 44px，模式切换和相关�
   for (const link of await page.getByRole('navigation', { name: '相关工具' }).getByRole('link').all()) {
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-
-  await page.goto('./#/start');
-  await expect(page.locator('header.tool-head')).toHaveCount(0);
 });

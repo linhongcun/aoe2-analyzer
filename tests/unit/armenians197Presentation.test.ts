@@ -7,7 +7,6 @@ import { buildOrders } from '../../src/data/buildOrders';
 import { armenianBuildOrder } from '../../src/domain/armenianEconomy';
 import { bonusUsage } from '../../src/domain/bonusUsage';
 import { civBonuses } from '../../src/domain/civBonus';
-import { practiceAction } from '../../src/domain/buildPractice';
 import type { EcoData } from '../../src/domain/buildSim';
 import { NumUnitText } from '../../src/features/builds/NumUnitText';
 import { prereqDetail } from '../../src/features/builds/timelineModel';
@@ -26,11 +25,6 @@ describe('#197 亚美尼亚公开口径与原工具边界', () => {
       { tool: 'sim', name: '开局模拟', on: true, note: '伐木、采矿科技增强仅在对应研究完成后计入' },
       { tool: 'gather', name: '真实成本', on: true, note: '采集速度已计入（伐木 +14%、采金 +11%、采石 +5%）' },
     ]);
-  });
-
-  it('跟练的骡车使用辆；通用普通建筑量词保留座', () => {
-    expect(practiceAction({ type: 'build', building: 1808 }, () => '骡车')).toBe('建造 1 辆骡车');
-    expect(practiceAction({ type: 'build', building: 562 }, () => '伐木场')).toBe('建造 1 座伐木场');
   });
 
   it('骡车与通用数值走统一 NumUnitText 完整 nowrap', () => {

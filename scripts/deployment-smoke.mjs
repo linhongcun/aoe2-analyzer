@@ -592,10 +592,8 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       diagnostics.phase('feature-assertions', { feature });
       if (feature === 'builds') {
         const order = JSON.parse(readFileSync(new URL('../data/game/build-orders/scouts-18.json', import.meta.url), 'utf8'));
-        for (const view of ['practice', 'print']) {
-          await goto(`/builds?bo=scouts-18&view=${view}`);
+        const assertBuildSources = async () => {
           const sources = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
-          if (view === 'print') await page.emulateMedia({ media: 'print' });
           await check(sources).toBeVisible();
           await check(sources).not.toContainText(internalSourceText);
           await check(sources).toContainText('MIT License，© 2026 Mehmet Kaan Demir');
@@ -607,9 +605,13 @@ export async function checkSite({ site, version, commit, features = [], diagnost
             await check(sources).toContainText(source.author);
             await check(sources).toContainText(source.accessed);
           }
-          await page.emulateMedia({ media: 'screen' });
-        }
-        console.log('Verified public build sources: practice, print, public links, dates and complete MIT attribution');
+        };
+        await goto('/builds?bo=scouts-18');
+        await assertBuildSources();
+        await goto('/builds?bo=scouts-18&view=practice');
+        await check(page).toHaveURL(/#\/builds\?bo=scouts-18$/);
+        await assertBuildSources();
+        console.log('Verified public build sources: timeline attribution, legacy view cleanup, public links, dates and complete MIT attribution');
       } else if (feature === 'patches') {
         await goto('/patches/185872');
         await check(page).toHaveURL(/#\/$/);

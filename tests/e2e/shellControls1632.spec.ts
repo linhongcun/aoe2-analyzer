@@ -34,11 +34,9 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
     '/ladder',
     '/production?mode=train-total',
     '/buildings',
-    '/match-review',
     '/trade-income',
     '/team-fit',
     '/team-bonuses',
-    '/team-plan',
   ];
 
   for (const theme of ['light', 'dark'] as const) {
@@ -90,7 +88,7 @@ test('壳层移除 fbbar、crumbs-row 兄弟结构、9 页隔离、无面包屑�
   expect(narrowDesktop.overlap).toBe(false);
   expect(narrowDesktop.overflow).toBeLessThanOrEqual(0);
 
-  for (const route of ['/start', '/about-data']) {
+  for (const route of ['/about-data']) {
     await openAt(page, route, desktop, 'light');
     await expect(page.locator('.fbbar'), route).toHaveCount(0);
     await expect(page.locator('main .crumbs-row'), route).toHaveCount(0);
@@ -230,11 +228,6 @@ test('全站按钮与 4 组非 btn 图标间距统一且特例与打印隐藏无
   expect(removeMetrics.dx).toBeLessThanOrEqual(2);
   expect(removeMetrics.dy).toBeLessThanOrEqual(2);
 
-  await openAt(page, '/team-plan', { width: 390, height: 844 }, 'light');
-  const moreTrigger = page.locator('header.tool-head .tool-more-trigger');
-  await expect(moreTrigger).toBeVisible();
-  expect(await moreTrigger.evaluate((el) => getComputedStyle(el).gap)).toBe('4px');
-
   await openAt(page, '/matchup?me=Franks&opp=Britons', { width: 1280, height: 900 }, 'light');
   const muChip = page.locator('#matchup .mu-chip.community-tool-entry').first();
   await expect(muChip).toBeVisible();
@@ -331,7 +324,6 @@ test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠
     expect(invStyle.backgroundImage, `production invalid ${theme}`).toContain(strokeToken);
     expect(invStyle.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(invStyle.paddingRight).toBe('36px');
-
   }
 
   await openAt(page, '/builds?bo=scouts-18', desktop, 'light');

@@ -62,17 +62,6 @@ for (const width of [360, 375, 390, 1280])
         }
         await page.screenshot({ path: info.outputPath(`${civ.en}-share-${width}-${theme}.png`), fullPage: true });
         await card.getByRole('button', { name: '关闭', exact: true }).click();
-        if (width === 360 && theme === 'light') {
-          for (const view of ['practice', 'print']) {
-            await page.goto(`./#/builds?bo=fast-castle-boom&civ=${civ.en}&view=${view}`);
-            if (view === 'print') await page.emulateMedia({ media: 'print' });
-            await expect(page.locator('.bp-context')).toContainText(civ.note);
-            if (civ.en === 'Poles') await expect(page.locator('[data-testid="practice-checklist"]')).toContainText('大庄园');
-            await layout(page);
-            await page.screenshot({ path: info.outputPath(`${civ.en}-${view}.png`), fullPage: true });
-            await page.emulateMedia({ media: 'screen' });
-          }
-        }
       }
       expect(errors).toEqual([]);
     });

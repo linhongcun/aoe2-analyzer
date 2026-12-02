@@ -165,7 +165,7 @@ test.describe('#1454 开局流程（#/builds）数字与单位全文明防折行
       expect(drushFc.wrappedNw).toEqual([]);
       expect(drushFc.wrappedFragments).toEqual([]);
 
-      // 6. fast-castle-boom 时间轴（含前置等待详情 2 座）+ 打印步骤单
+      // 6. fast-castle-boom 时间轴（含前置等待详情 2 座）与底部估算假设
       await page.goto('./#/builds?bo=fast-castle-boom');
       await expect(page.locator('.tl-step .n').first()).toBeVisible();
       const boom = await inspectWrapping(page, '.tl-step .n');
@@ -184,25 +184,12 @@ test.describe('#1454 开局流程（#/builds）数字与单位全文明防折行
       expect(prereq.wrappedNw).toEqual([]);
       expect(prereq.wrappedFragments).toEqual([]);
 
-      await page.goto('./#/builds?bo=fast-castle-boom&view=print');
-      await expect(page.locator('.bp-print-heading')).toBeVisible();
-      const printView = await inspectWrapping(page, '[data-testid="build-practice"]');
-      expect(printView.overflow).toBe(false);
-      expect(printView.nwTexts).toContain('3 座');
-      expect(printView.nwTexts).toContain('1 名村民');
-      expect(await page.locator('.bp-anomalies .nw').count()).toBeGreaterThan(0);
-      expect(printView.wrappedNw).toEqual([]);
-      expect(printView.wrappedFragments).toEqual([]);
-
-      // 7. feudal-drush-18 专注跟练（通用文明）
-      await page.goto('./#/builds?bo=feudal-drush-18&view=practice');
-      await expect(page.locator('.bp-sources')).toBeVisible();
-      const practice = await inspectWrapping(page, '[data-testid="build-practice"]');
-      expect(practice.overflow).toBe(false);
-      expect(practice.nwTexts).toContain('1 名村民');
-      expect(practice.nwTexts).toContain('7 格');
-      expect(practice.wrappedNw).toEqual([]);
-      expect(practice.wrappedFragments).toEqual([]);
+      const sources = await inspectWrapping(page, '.tl-sources');
+      expect(sources.overflow).toBe(false);
+      expect(sources.nwTexts).toContain('1 名村民');
+      expect(sources.nwTexts).toContain('7 格');
+      expect(sources.wrappedNw).toEqual([]);
+      expect(sources.wrappedFragments).toEqual([]);
     });
   }
 

@@ -1,19 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const scene = {
-  choice: { mode: 'team', teamSize: '4v4', mapId: 'arabia', lane: 'pocket', civ: null, opponent: null, mates: [] },
-  sceneConfig: null,
-  routeConfig: null,
-  skipped: {},
-  prefilled: {},
-  teamArmed: true,
-  lobby: false,
-  laneOpen: false,
-  current: 'civ',
-};
-const sceneRoute = './#/?' + new URLSearchParams({ sgv: '1', sg: JSON.stringify(scene) });
-
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark']) {
     test(`任务优先 UI ${theme} @${width}：六页、首屏、键盘与可访问性`, async ({ page }, info) => {
@@ -31,7 +18,6 @@ for (const width of [360, 375, 390, 1280])
         ['civ', './#/civ/Franks', '[data-testid="civ-ratings"]'],
         ['unit', './#/unit/38', '.detail-stats'],
         ['tree', './#/civ/Franks#techtree', '.tcell'],
-        ['scene', sceneRoute, '.start-scene-card'],
       ]) {
         await page.goto(route!);
         await page.locator(ready!).first().waitFor();
@@ -70,14 +56,6 @@ for (const width of [360, 375, 390, 1280])
           await page.getByRole('tab', { name: '概览', exact: true }).focus();
           await page.keyboard.press('ArrowRight');
           await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toBeFocused();
-        }
-        if (name === 'scene') {
-          expect((await page.locator('.start-scene-card').first().boundingBox())!.y).toBeLessThan(width <= 600 ? 760 : 680);
-          const limits = page.getByText('范围、科技包与来源', { exact: true });
-          await limits.focus();
-          await page.keyboard.press('Enter');
-          await expect(page.getByText(/已升城堡，建筑和人口就绪，资源预先到位/)).toBeVisible();
-          await expect(page.getByText(/模型 .*配置/)).toBeVisible();
         }
         await page.screenshot({ path: info.outputPath(`${name}-${theme}-${width}.png`) });
       }

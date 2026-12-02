@@ -5,7 +5,6 @@ import eco from '../../data/game/eco.json';
 import { civs } from '../../src/data';
 import { bonusUsage } from '../../src/domain/bonusUsage';
 import { civBonuses } from '../../src/domain/civBonus';
-import { practiceAction } from '../../src/domain/buildPractice';
 import { civSimNotes, type EcoData } from '../../src/domain/buildSim';
 import { NumUnitText } from '../../src/features/builds/NumUnitText';
 import { buildShareCard, type ShareInput } from '../../src/features/builds/shareCard';
@@ -66,10 +65,5 @@ describe('#197 格鲁吉亚免费起始与付费模板公开口径', () => {
     expect(html).toContain('<span class="nw">80木</span>');
     expect(html).toContain('<span class="nw">20食物</span>');
     expect(renderToStaticMarkup(createElement(NumUnitText, { text: '3个村民、60木' }))).toBe('<span class="nw">3个村民</span>、<span class="nw">60木</span>');
-  });
-
-  it('跟练沿用真实辆量词，普通营地仍为座', () => {
-    expect(practiceAction({ type: 'build', building: 1808 }, () => '骡车')).toBe('建造 1 辆骡车');
-    expect(practiceAction({ type: 'build', building: 562 }, () => '伐木场')).toBe('建造 1 座伐木场');
   });
 });

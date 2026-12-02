@@ -75,7 +75,7 @@ test('#939 默认对阵分清跟文明走的入口、带参跳 PK/对比与通�
   await expect(page.locator('.matchup-counter-link').first()).toBeVisible();
   const guides = page.getByRole('navigation', { name: '对局助手有限指南' });
   await expect(guides.getByRole('link', { name: '先辨析侦察线索与缺失信息' })).toHaveAttribute('href', '#/matchup/scouting');
-  await expect(page.getByRole('link', { name: '记录本局疑问与下次练习重点' })).toHaveAttribute('href', '#/match-review');
+  await expect(page.locator('#matchup .mu-related-tools')).toHaveCount(0);
   await expect(page.locator('#matchup')).not.toContainText('推荐反制');
   await expect(page.locator('#matchup')).not.toContainText('你的相对优势');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

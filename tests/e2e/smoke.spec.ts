@@ -497,7 +497,7 @@ test('build orders read-only list renders all entries with sources', async ({ pa
   await expect(items).toHaveCount(8);
   await expect(page.locator('.bo-steps, .tl-empty')).toHaveCount(0);
   await expect(items.first()).not.toContainText('来源');
-  await page.goto('./#/builds?bo=scouts-18&view=print');
+  await page.goto('./#/builds?bo=scouts-18');
   await expect(page.getByRole('region', { name: '开局来源与估算限制' }).locator('a[href*="aoe2guide.com"]')).toHaveCount(1);
 });
 

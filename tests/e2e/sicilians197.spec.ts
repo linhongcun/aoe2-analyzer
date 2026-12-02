@@ -85,21 +85,17 @@ test('#197 西西里可选、深链刷新、仍禁用的波兰也受支持', asy
   await expect(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
 });
 
-test('#197 西西里跟练、打印保留储量边界和公开来源；独立真实成本原提示', async ({ page }) => {
-  for (const view of ['practice', 'print']) {
-    await page.goto(`./#/builds?bo=fast-castle-boom&civ=Sicilians&view=${view}`);
-    await page.emulateMedia({ media: view === 'print' ? 'print' : 'screen' });
-    await expect(page.locator('.bp-context').getByText(constructionNote, { exact: true })).toBeVisible();
-    await expect(page.locator('.bp-context').getByText(farmNote, { exact: true })).toBeVisible();
-    const source = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
-    await expect(source).toContainText('农田升级额外储量');
-    await expect(source).toContainText('MIT License，© 2026 Mehmet Kaan Demir');
-    await expect(source.getByRole('link', { name: 'AOE2 Guide — fast-castle-boom', exact: true })).toHaveAttribute(
-      'href',
-      'https://aoe2guide.com/en/builds/fast-castle-boom/',
-    );
-  }
-  await page.emulateMedia({ media: 'screen' });
+test('#197 西西里主时间线保留储量边界和公开来源；独立真实成本原提示', async ({ page }) => {
+  await page.goto('./#/builds?bo=fast-castle-boom&civ=Sicilians');
+  await expect(page.locator('[data-t="civ-note"]')).toContainText(constructionNote);
+  await expect(page.locator('[data-t="civ-note"]')).toContainText(farmNote);
+  const source = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
+  await expect(source).toContainText('农田升级额外储量');
+  await expect(source).toContainText('MIT License，© 2026 Mehmet Kaan Demir');
+  await expect(source.getByRole('link', { name: 'AOE2 Guide — fast-castle-boom', exact: true })).toHaveAttribute(
+    'href',
+    'https://aoe2guide.com/en/builds/fast-castle-boom/',
+  );
   await page.goto('./#/duel?a=74.Sicilians.3.f.&b=74.Magyars.3.f.&m=t');
   await expect(page.locator('[data-t="rc-a"] [data-t="rc-unsupported"]')).toHaveText('未计入：西西里 农田食物储量（农田升级，未建模）');
 });

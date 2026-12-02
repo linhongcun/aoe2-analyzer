@@ -5,7 +5,6 @@ import { litTreeIds } from '../../src/domain/availabilityAge';
 import { DAT, type DatFx } from '../../src/domain/datEffects';
 import { formatProductionNumber } from '../../src/domain/formatTime';
 import { gatherModel } from '../../src/domain/realCost';
-import { defaultTeamPlan, teamPlanErrors } from '../../src/domain/teamPlan';
 import { compareTraining } from '../../src/features/production/trainCompareModel';
 import {
   calculateProduction,
@@ -345,14 +344,9 @@ describe('#1504 持续生产费用科技目标实体校验（排除纯建筑造�
     expect(has('Slavs', 2, 202)).toBe(true);
   });
 
-  it('旧链接 techs=455 与团战计划均报既有不可用错误，训练对照排除 455 且计算口径不变', () => {
+  it('旧链接 techs=455 报既有不可用错误，训练对照排除 455 且计算口径不变', () => {
     const { config } = decodeProduction('?civ=Slavs&age=4&techs=455&rows=878:82:2');
     expect(calculateProduction(ctx, config).errors).toContain('方案含当前文明或时代不可用的科技，请清除不可用科技。');
-
-    const plan = defaultTeamPlan();
-    plan.players[0]!.civ = 'Slavs';
-    for (const phase of plan.phases.filter((p) => p.age >= 3)) phase.players[0]!.completedUnlockTechIds = [455];
-    expect(teamPlanErrors(plan, ctx).filter((s) => s.includes('罗斯堡垒研究确认与文明、时代或本工具范围不符'))).toHaveLength(2);
 
     const compare = compareTraining(ctx, { civs: ['Slavs'], unit: 38, n: 1, age: 3 });
     expect(compare.rows).toHaveLength(1);

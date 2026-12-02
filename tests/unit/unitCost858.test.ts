@@ -6,12 +6,8 @@ import { loadCore, loadTrees } from '../../src/data';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simSupport, simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { discountedCost } from '../../src/domain/costDiscount';
-import { castleScenarioProfile } from '../../src/domain/castleScenarioProfile';
 import { calculateProduction, DEFAULT_PRODUCTION, type ProductionContext } from '../../src/domain/production';
-import { SCENE_ECO, type SceneContext } from '../../src/domain/positionScenarios';
-import { FEUDAL_TECHS, routeProfile } from '../../src/domain/routeProfiles';
 import { roundHalfPrice } from '../../src/domain/roundHalfPrice';
-import { DEFAULT_SCENE } from '../../src/domain/startGameInputs';
 import { applyAggregatedResource, finalizeUnitPrice, unitCost, type UnitCostTech } from '../../src/domain/unitCost';
 
 const E = ecoRaw as unknown as EcoData;
@@ -106,12 +102,10 @@ describe('单位费用叠加（#858）', () => {
 
 describe('unitCost 与现有调用点（#858）', () => {
   let ctx: ProductionContext;
-  let scene: SceneContext;
   beforeAll(async () => {
     const core = await loadCore();
     const trees = await loadTrees();
     ctx = { core, trees };
-    scene = { core, trees, eco: structuredClone(SCENE_ECO) };
   });
 
   it('没有科技费用时显示价等于 discountedCost', () => {
@@ -142,26 +136,6 @@ describe('unitCost 与现有调用点（#858）', () => {
     expect(marked.lines[0]!.cost).toEqual({ Wood: 42.5, Gold: 47 });
     expect(marked.lines[0]!.applied).toContain('布图马普');
     expect(marked.warnings).toContain('布图马普：已按可解码生产或费用效果计入；另含未解码资源或条件效果，结果仅为估算。');
-  });
-
-  it('路线与城堡情景的现有科技包不改变折扣价', () => {
-    const route = routeProfile(scene, 'Britons', 4, 2, FEUDAL_TECHS.flank);
-    expect(route.ok, !route.ok ? route.reason : '').toBe(true);
-    if (route.ok) {
-      const priced = unitCost(route.value.unit, 'Britons', 2, route.value.techs, { techIds: new Set(route.value.techs.map((tech) => tech.id)) });
-      expect(route.value.cost).toEqual(priced.cost);
-      expect(priced.cost).toEqual(discountedCost(route.value.unit, 'Britons', 2).cost);
-      expect(priced.undecoded).toEqual([]);
-      expect(priced.appliedTechs).toEqual([]);
-    }
-    const castle = castleScenarioProfile(scene, scene.eco!, 'Franks', 'flank', { ...DEFAULT_SCENE, techPlan: 'common', husbandry: false });
-    expect(castle.ok, !castle.ok ? castle.reason : '').toBe(true);
-    if (castle.ok) {
-      const priced = unitCost(castle.value.unit, 'Franks', DEFAULT_SCENE.age, castle.value.techs);
-      expect(castle.value.cost).toEqual(priced.cost);
-      expect(priced.cost).toEqual(discountedCost(castle.value.unit, 'Franks', DEFAULT_SCENE.age).cost);
-      expect(priced.appliedTechs).toEqual([]);
-    }
   });
 
   it('支持文明的开局实付与 unitCost 使用同一套乘加和取整', () => {

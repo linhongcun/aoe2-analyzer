@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import trees from '../../data/game/trees.json';
-import planContent from '../../data/content/team-plan.json';
-import { TEACHING_COMPATIBILITY_188329 } from '../../src/data/teachingCompatibility188329';
+import { AUDITED_ECO_UNIT_IDS, TEACHING_COMPATIBILITY_188329 } from '../../src/data/teachingCompatibility188329';
 import { DAT } from '../../src/domain/datEffects';
 import type { DatEntry } from '../../src/domain/datEffects';
 import {
@@ -26,7 +25,6 @@ import { discountedCost } from '../../src/domain/costDiscount';
 import { gatherModel, gatherUnsupportedSources, realCostOf, type CivGatherSource } from '../../src/domain/realCost';
 import { calculateConstruction, DEFAULT_CONSTRUCTION, decodeConstruction } from '../../src/domain/construction';
 import { armySupplyResearch, projectArmySupply, type ArmySupplySettings } from '../../src/domain/armySupply';
-import { defaultTeamPlan, teamPlanErrors } from '../../src/domain/teamPlan';
 import { calculateTradeIncome, newTradeIncomeConfig } from '../../src/domain/tradeIncome';
 import { buildOrders } from '../../src/data/buildOrders';
 import type { BuildOrder } from '../../src/domain/buildOrder';
@@ -202,12 +200,6 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
     const supplyCalc = calculateProduction(ctx, projected.config!);
     expect(supplyCalc.resources.find((r) => r.key === 'Gold')!.rounded).toBe(10);
 
-    // 4. 团战计划 (#/team-plan) completedUnlockTechIds 仍拒绝纯采集独科 506
-    const plan = defaultTeamPlan();
-    plan.players[0]!.civ = 'Hindustanis';
-    plan.phases[1]!.players[0]!.completedUnlockTechIds = [506];
-    expect(teamPlanErrors(plan, ctx).some((e) => e.includes('大干道'))).toBe(true);
-
     // 5. 训练对照 (#/production?mode=train-compare) 使用让印度斯坦进入结果行的非空过夹具，断言结果行存在且 techs 排除 506
     const knight = CORE.unitById[38]!;
     const clonedKnight = { ...knight, civs: [...knight.civs, 'Hindustanis'] };
@@ -308,7 +300,7 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
       ecoTechs: unknown;
       civEco: unknown;
     };
-    const ids = [...planContent.unitIds, 83];
+    const ids = [...AUDITED_ECO_UNIT_IDS, 83];
     const ecoProjection = {
       units: ids.map((id) => [id, ecoJson.units[id]]),
       ageReq: ecoJson.ageReq,

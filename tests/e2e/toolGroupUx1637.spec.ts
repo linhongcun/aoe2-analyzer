@@ -164,7 +164,6 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
   const routes = [
     { path: '/team-fit', crumbs: '首页 团队', teamSelfLink: false, topbarToolsOn: true },
     { path: '/team-bonuses', crumbs: '首页 团队 团队加成', teamSelfLink: true, topbarToolsOn: true },
-    { path: '/team-plan', crumbs: '首页 团队 团战分工', teamSelfLink: true, topbarToolsOn: true },
     { path: '/production', crumbs: '首页 持续生产', teamSelfLink: false, topbarToolsOn: true },
     { path: '/production?mode=train-total', crumbs: '首页 训练总价', teamSelfLink: false, topbarToolsOn: true },
     { path: '/production?mode=train-compare&v=1&unit=38&age=3&n=10', crumbs: '首页 持续生产 跨文明训练对照', teamSelfLink: false, topbarToolsOn: true },
@@ -198,11 +197,11 @@ test('Issue 1637 AC-2: 团队 3 页面包屑、统一 subnav、顶栏与抽屉�
     }
   }
 
-  // 手机 360×760：team-plan 三模式单行且抽屉自动展开开局与对局；army-cost 子导航自然流 flex
-  await openAt(page, '/team-plan', { width: 360, height: 760 }, 'light');
+  // 手机 360×760：团队两页签单行且抽屉自动展开开局与对局；army-cost 子导航自然流 flex
+  await openAt(page, '/team-bonuses', { width: 360, height: 760 }, 'light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const teamYs = await page.locator('nav.team-sections a').evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().top)));
-  expect(teamYs).toHaveLength(3);
+  expect(teamYs).toHaveLength(2);
   expect(new Set(teamYs).size).toBe(1);
 
   await page.locator('header.topbar button[aria-controls="main-navigation"]').click();

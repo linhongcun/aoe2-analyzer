@@ -92,7 +92,7 @@ test('#994 开局操作热区与数据来源标题', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/builds');
   await expect(page.locator('.bo-catalog-go').first()).toBeVisible();
-  for (const action of await page.locator('.bo-catalog-go,.bo-catalog-practice').all()) {
+  for (const action of await page.locator('.bo-catalog-go').all()) {
     const box = await action.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
     expect(box!.width).toBeGreaterThanOrEqual(44);

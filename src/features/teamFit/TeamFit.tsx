@@ -12,7 +12,6 @@ import { useShareLink } from '../../shared/ui/useShareLink';
 import { handleDynamicImportError, reloadAfterManualReset } from '../../shared/utils/chunkRecoveryBrowser';
 import type { TeamFitResultsProps } from './TeamFitResults';
 import { rosterFromTeamFit, teamBonusesHrefFromRoster } from '../../domain/teamTransfer';
-import { useTeamPlanDestination } from '../../shared/utils/useTeamPlanDestination';
 import './teamFit.css';
 
 type Loaded = { props: Pick<TeamFitResultsProps, 'core' | 'trees'>; Results: ComponentType<TeamFitResultsProps> };
@@ -45,14 +44,12 @@ export default function TeamFit() {
   }, [location.key]);
   const config = decoded.config;
   const roster = useMemo(() => rosterFromTeamFit(config), [config]);
-  const planDestination = useTeamPlanDestination(roster, 'team-fit');
   const destinations = useMemo(
     () => ({
       fit: { to: '/team-fit' + location.search },
       bonuses: { to: teamBonusesHrefFromRoster(roster), state: roster.length ? { tbRosterExplicit: true } : undefined },
-      plan: planDestination,
     }),
-    [location.search, roster, planDestination],
+    [location.search, roster],
   );
   const update = (next: TeamFitConfig, replace = false, focusTarget = 'tf-candidate') => {
     pendingFocus.current = focusTarget;

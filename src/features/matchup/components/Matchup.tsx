@@ -227,16 +227,6 @@ export default function Matchup() {
             <span className="mu-tactic-description">按观察阶段，梳理当前行动与后续准备。</span>
           </Link>
         </nav>
-        <nav className="mu-related-tools" aria-label="情境与队伍规划">
-          <Link to="/match-review">
-            <Icon name="scroll" />
-            记录本局疑问与下次练习重点
-          </Link>
-          <Link to="/team-plan">
-            <Icon name="users" />
-            记录队友分工与支援约定
-          </Link>
-        </nav>
       </section>
       <section className="mu-region mu-region-ref" aria-labelledby="mu-ref-title">
         {both && a && e && core && data ? (

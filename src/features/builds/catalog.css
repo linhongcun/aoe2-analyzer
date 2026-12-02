@@ -125,8 +125,7 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line);
 }
-.bo-catalog-go,
-.bo-catalog-practice {
+.bo-catalog-go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -139,8 +138,6 @@
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
-}
-.bo-catalog-go {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
@@ -149,18 +146,7 @@
   color: var(--color-on-accent);
   text-decoration: none;
 }
-.bo-catalog-practice {
-  border-color: var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-}
-.bo-catalog-practice:hover {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  text-decoration: none;
-}
 .bo-catalog-go:focus-visible,
-.bo-catalog-practice:focus-visible,
 .bo-catalog-name a:focus-visible,
 .bo-catalog-civ:focus-visible,
 .bo-related a:focus-visible {
@@ -207,8 +193,7 @@
     width: 100%;
     justify-content: stretch;
   }
-  .bo-catalog-go,
-  .bo-catalog-practice {
+  .bo-catalog-go {
     flex: 1;
     min-height: 44px;
     font-size: var(--fs-body);
