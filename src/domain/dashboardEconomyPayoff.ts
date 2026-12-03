@@ -2,7 +2,7 @@
 import { civs } from '../data';
 import type { Trees } from './types';
 import type { Core } from '../data/core';
-import { calculateEcoPayoff, encodeEcoPayoff, payoffEntryHref, type EcoPayoffConfig } from './ecoPayoff';
+import { calculateEcoPayoff, encodeEcoPayoff, type EcoPayoffConfig } from './ecoPayoff';
 import { fmtClock } from './realCost';
 import { rankCompetition, type RankedRow } from './dashboardRank';
 import { collapseRankingForSummary, ECO_PAYOFF_BENCHMARK_META, type CollapsedRanking } from './dashboardEconomyTypes';
@@ -76,7 +76,7 @@ export function computeEcoPayoffTarget(ctx: EconomyContext, target: number): Eco
     const result = calculateEcoPayoff(ctx, cfg);
     const href = `/eco-payoff?${encodeEcoPayoff(cfg)}`;
     if (result.state === 'invalid') {
-      unavailableRows.push({ civ: civ.en, civZh: civ.zh, treeHref: `/tree/${civ.en}?focus=tech-${target}` });
+      unavailableRows.push({ civ: civ.en, civZh: civ.zh, treeHref: `/civ/${civ.en}?tab=techtree` });
     } else if (result.state === 'free') {
       freeRows.push({ civ: civ.en, civZh: civ.zh, href });
     } else if (result.state === 'ready' && result.complete && result.balance !== null) {
@@ -104,7 +104,16 @@ export function computeEcoPayoffTarget(ctx: EconomyContext, target: number): Eco
   };
 }
 
-/** 单文明大干道不进入排序，只提供正确工具入口。 */
-export function grandTrunkRoadHref(tech: { id: number; age: number }): string {
-  return payoffEntryHref(tech) ?? '/eco-payoff';
+/** 单文明大干道不进入排序；直达链接必须携带 10 名单程 3 格金农，避免落页回退为伐木工。 */
+export function grandTrunkRoadHref(tech: { id: number; age: number; civs?: readonly string[] }): string {
+  const cfg: EcoPayoffConfig = {
+    civ: tech.civs?.[0] ?? 'Hindustanis',
+    age: tech.age,
+    target: tech.id,
+    known: [],
+    workers: { Food: '0', Wood: '0', Gold: '10', Stone: '0' },
+    distance: '3',
+    minutes: '10',
+  };
+  return `/eco-payoff?${encodeEcoPayoff(cfg)}`;
 }

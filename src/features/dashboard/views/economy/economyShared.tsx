@@ -64,6 +64,7 @@ export function EconomyRankingList<T>({
   onToggle,
   renderRow,
   empty,
+  totalUnitLabel = '文明',
 }: {
   ranked: readonly RankedRow<T>[];
   collapsed: CollapsedRanking<T>;
@@ -71,6 +72,7 @@ export function EconomyRankingList<T>({
   onToggle: () => void;
   renderRow: (row: RankedRow<T>) => ReactNode;
   empty?: ReactNode;
+  totalUnitLabel?: string;
 }) {
   if (!ranked.length) return <p className="econ-empty">{empty ?? '当前口径没有可排序的文明。'}</p>;
   const rows = expanded ? ranked : collapsed.rows;
@@ -95,7 +97,7 @@ export function EconomyRankingList<T>({
       </ol>
       {ranked.length > rows.length || collapsed.baselineGroup ? (
         <button type="button" className="btn btn-secondary econ-expand" aria-expanded={expanded} onClick={onToggle}>
-          {expanded ? '收起并列组' : <>展开全部 <Num>{ranked.length} 文明</Num></>}
+          {expanded ? '收起并列组' : <>展开全部 <Num>{ranked.length} {totalUnitLabel}</Num></>}
         </button>
       ) : null}
     </div>

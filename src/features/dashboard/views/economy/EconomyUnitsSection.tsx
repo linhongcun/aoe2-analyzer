@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { civByEn } from '../../../../data';
 import { computeFoodFreeUnits, computeGoldFreeConversions, computeUnitCostDiscounts, type DiscountAgeFilter, type DiscountMetric, type EconomyContext } from '../../../../domain/dashboardEconomyUnits';
 import { DashboardSegmented } from '../../components/DashboardPrimitives';
 import { CivIcon, TechIcon, UnitIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
-import { EconomyCard, EconomyRankingList, EconomySection, CostParts, Num, fmtPct, fmt2 } from './economyShared';
+import { AGE_ZH } from '../../../../domain/ratings';
+import { EconomyCard, EconomyRankingList, EconomySection, CostParts, CivChipLink, Num, fmtPct, fmt2 } from './economyShared';
 
 export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
   const foodFree = useMemo(() => computeFoodFreeUnits(ctx), [ctx]);
@@ -30,7 +32,8 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
             <div className="econ-meter-row"><span>造价</span><CostParts cost={line.cost} /></div>
             <div className="econ-meter-row"><span>训练建筑</span><strong>{line.buildingName}</strong></div>
             <div className="econ-meter-row"><span>覆盖</span><strong className="econ-accent"><Num>{line.civCount} 文明</Num></strong></div>
-            {line.weaponFormIds.length > 0 && <p className="econ-inline-note">双形态近战形态：<Num>{line.weaponFormIds.join(' / ')}</Num></p>}
+            <div className="econ-chip-list">{line.civEns.map((en) => <CivChipLink key={en} en={en} zh={civByEn(en)?.zh ?? en} />)}</div>
+            {line.weaponFormIds.length > 0 && <p className="econ-inline-note">双形态兵种：默认远程形态，普通与精锐均可主动切换近战形态。</p>}
             <div className="econ-actions"><Link to={line.unitHref}>单位详情</Link><Link to={line.productionHref}>生产验算</Link><Link to={line.techTreeHref}>科技树</Link></div>
           </EconomyCard>
         ))}
@@ -69,16 +72,17 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
         collapsed={discounts.collapsed}
         expanded={expanded}
         onToggle={() => setExpanded((v) => !v)}
+        totalUnitLabel="组"
         renderRow={(ranked) => {
           const row = ranked.item;
           return (
             <div className="econ-discount-row">
               <span className="econ-civ-label"><CivIcon c={{ en: row.civ, zh: row.civZh } as never} />{row.civZh}</span>
-              <span className="econ-unit-label"><UnitIcon u={row.representativeUnit} />{row.representativeUnit.zh}<em><Num>{row.unitCount} 单位</Num></em></span>
+              <span className="econ-unit-label"><UnitIcon u={row.representativeUnit} />{row.representativeUnit.zh}<em>{AGE_ZH[row.age]}峰值 · <Num>{row.unitCount} 单位</Num></em></span>
               <strong className="econ-accent"><Num>{fmtPct(metric === 'total' ? row.totalPct : row.singlePct)}</Num></strong>
               <span className="econ-cost-delta"><CostParts cost={row.baseCost} strike /> <span aria-hidden="true">至</span> <CostParts cost={row.effectiveCost} /></span>
               <span className="econ-nominal">名义 {row.appliedPcts.map((pct) => `-${pct}%`).join(' + ')}；{row.nominalText}</span>
-              <Link to={row.productionHref}>生产验算</Link>
+              <span className="econ-row-actions"><Link to={row.productionHref}>生产验算</Link><Link to={row.unitHref}>单位详情</Link></span>
             </div>
           );
         }}

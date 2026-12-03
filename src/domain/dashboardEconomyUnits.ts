@@ -83,7 +83,7 @@ export function computeFoodFreeUnits(ctx: EconomyContext): FoodFreeUnitLine[] {
         representativeCiv,
         unitHref: unitPath(unit.id, representativeCiv, age, []),
         productionHref: `/production?${encodeProduction(production)}`,
-        techTreeHref: `/tree/${representativeCiv}?focus=unit-${unit.id}`,
+        techTreeHref: `/civ/${representativeCiv}?tab=techtree`,
       };
     });
 }
@@ -191,7 +191,7 @@ export function computeGoldFreeConversions(ctx: EconomyContext): GoldFreeConvers
         beforeSeconds: beforeResult.lines[0]?.seconds ?? representative.unit.tt,
         afterSeconds: afterResult.lines[0]?.seconds ?? representative.unit.tt,
         productionHref: `/production?${encodeProduction(afterCfg)}`,
-        techHref: `/tech/${tech.id}`,
+        techHref: `/tech/${tech.id}?civ=${encodeURIComponent(civ)}`,
       });
     }
   }

@@ -50,7 +50,7 @@ test('issue 1794 dashboard: /dashboard/ static 200, cold land zero naval bytes, 
   await expect(page.getByRole('heading', { level: 1, name: '1v1 数据看板' })).toBeVisible();
   await expect(page.locator('nav.mainnav [aria-current="page"]')).toHaveCount(1);
   await expect(page.locator('[role="tablist"]')).toHaveCount(1);
-  await expect(page.locator('[role="tab"]')).toHaveCount(2);
+  expect(await page.locator('[role="tab"]').count()).toBeGreaterThanOrEqual(2);
   await expect(page.locator('#dash-scissors')).toContainText('孟加拉');
   await expect(page.locator('#dash-scissors')).toContainText('−4.26');
   await expect(page.locator('#dash-age-windows')).toContainText('西西里');

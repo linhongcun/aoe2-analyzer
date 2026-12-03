@@ -136,7 +136,7 @@ export default function EconomyView() {
           id="dash-econ-relic"
           kicker="C3 · RELIC INCOME"
           title="1v1 圣物金流与立陶宛攻击档"
-          desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论敌对修正；本切片失败不影响其他经济杠杆。</>}
+          desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论未生效（atheism=none）；本切片失败不影响其他经济杠杆。</>}
         >
           <DashboardSliceError sliceLabel="1v1 圣物金流" onRetry={() => {
             setRelic((current) => ({ ...current, pending: true, error: false }));
@@ -148,7 +148,7 @@ export default function EconomyView() {
           id="dash-econ-relic"
           kicker="C3 · RELIC INCOME"
           title="1v1 圣物金流与立陶宛攻击档"
-          desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论敌对修正；本切片独立按需加载。</>}
+          desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论未生效（atheism=none）；本切片独立按需加载。</>}
         >
           <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">正在按需加载「1v1 圣物金流」数据切片…</div>
         </EconomySection>

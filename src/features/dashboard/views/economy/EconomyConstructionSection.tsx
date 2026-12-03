@@ -6,10 +6,14 @@ import { type ConstructionBenchmarkResult, type SicilianDonjonResult } from '../
 import { DashboardSliceError, DashboardSliceSkeleton } from '../../components/DashboardPrimitives';
 import { BuildingIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
-import { EconomyCard, EconomyRankingList, EconomySection, Num, fmt2 } from './economyShared';
+import { AGE_ZH } from '../../../../domain/ratings';
+import { EconomyCard, EconomyRankingList, EconomySection, Num, fmt2, fmtCompact } from './economyShared';
 
-function fmtCompact(value: number): string {
-  return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+function constructionHrefWithTc(href: string, tc: '0' | '1'): string {
+  const [path, query = ''] = href.split('?');
+  const params = new URLSearchParams(query);
+  params.set('tc', tc);
+  return `${path}?${params.toString()}`;
 }
 
 function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; result: ConstructionBenchmarkResult }) {
@@ -17,7 +21,7 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
   const benchmark = result.benchmark;
   const building = ctx.core.buildingById[benchmark.buildingId];
   return (
-    <EconomyCard title={<>{building && <BuildingIcon b={building} />} {benchmark.label}</>} note={<>固定 <Num>4 村民</Num> 同建；工期以 <Num>0.01 秒</Num>精度归并，消除 float32 伪差异。</>}>
+    <EconomyCard title={<>{building && <BuildingIcon b={building} />} {benchmark.label}</>} note={<>固定 <Num>4 村民</Num> 同建，且已建首座 TC（<Num>tc=1</Num>）；工期以 <Num>0.01 秒</Num>精度归并，消除 float32 伪差异。</>}>
       <EconomyRankingList
         ranked={result.ranked}
         collapsed={result.collapsed}
@@ -30,7 +34,10 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
               <strong>{row.civZh}</strong>
               <span className="econ-accent"><Num>{fmt2(row.displaySeconds)} 秒</Num></span>
               <span>单人 <Num>{fmt2(row.singleSeconds)} 秒</Num> · 村民秒 <Num>{fmt2(row.villagerSeconds)}</Num></span>
-              <Link to={row.href}>施工验算</Link>
+              <span className="econ-row-actions">
+                <Link to={row.href}>施工验算</Link>
+                {benchmark.key === 'castle' && row.civ === 'Sicilians' && <Link to={constructionHrefWithTc(row.href, '0')}>tc=0 对照</Link>}
+              </span>
             </div>
           );
         }}
@@ -63,7 +70,7 @@ export default function EconomyConstructionSection({
       title="前置施工工期、石料与耐久"
       desc="工期、石料、耐久三项物理量严格独立；工期分包失败时石料与耐久仍可继续使用。"
     >
-      <div className="econ-subhead"><h3><Icon name="hammer" /> 多人同建工期标杆</h3><p>统一 4 村民施工，城堡/箭塔/额外 TC 固定对照。</p></div>
+      <div className="econ-subhead"><h3><Icon name="hammer" /> 多人同建工期标杆</h3><p>统一 4 村民施工，且按已建首座 TC（tc=1）验算；城堡/箭塔/额外 TC 固定对照。</p></div>
       {constructionError ? (
         <DashboardSliceError sliceLabel="多人施工工期" onRetry={onRetryConstruction} />
       ) : constructionPending || !constructionResults ? (
@@ -80,13 +87,13 @@ export default function EconomyConstructionSection({
         </div>
       )}
       <div className="econ-building-grid">
-        <EconomyCard title="石料减免" note="建筑石料折扣独立展示；直达模拟器链接严格不含 team 参数。">
+        <EconomyCard title="石料减免" note={<>建筑石料折扣独立展示并标明达峰时代；西西里初始石料 <Num>+100 石</Num> 属开局资源，不在本榜混排；直达模拟器链接严格不含 team 参数。</>}>
           <div className="econ-mini-list">
             {stoneRows.map((row) => (
               <Link key={`${row.civ}-${row.buildingId}-${row.age}`} to={row.simHref} className="econ-mini-row">
                 <strong>{row.civZh} · {row.buildingZh}</strong>
                 <span><Num>{row.baseStone} 石</Num> 至 <Num>{fmtCompact(row.effectiveStone)} 石</Num></span>
-                <em>{row.nominalText}</em>
+                <em>{AGE_ZH[row.age]} · {row.nominalText}</em>
               </Link>
             ))}
           </div>

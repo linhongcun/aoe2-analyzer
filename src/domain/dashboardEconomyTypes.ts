@@ -62,7 +62,7 @@ export interface UnsupportedPayoffTargetMeta {
 
 /** 4 项仅作诚实边界展示的经济科技；严禁平行估算回本数字。 */
 export const UNSUPPORTED_PAYOFF_TARGETS: readonly UnsupportedPayoffTargetMeta[] = Object.freeze([
-  { id: 14, badge: '农田补种容量', reason: '收益取决于农田补种容量与实战胜率节奏，固定人口劳动量模型不支持作为目标。' },
+  { id: 14, badge: '农田补种容量', reason: '收益取决于农田补种容量与实战运营节奏，固定人口劳动量模型不支持作为目标。' },
   { id: 13, badge: '农田容量 + 携带量', reason: '同时触及农田容量与携带量，当前模型无法把补种机会成本并入同一回本。' },
   { id: 213, badge: '仅作已有前置条件', reason: '独轮推车改变城镇中心产农机会成本，只能在收益工具中作为已有前置参与测算。' },
   { id: 249, badge: '仅作已有前置条件', reason: '手推车同样改变城镇中心产农机会成本，只能在收益工具中作为已有前置参与测算。' },

@@ -4,17 +4,18 @@ import { loadCore, loadTrees } from '../../src/data';
 import type { Core } from '../../src/data/core';
 import type { Trees } from '../../src/domain/types';
 import { computeFoodFreeUnits, computeGoldFreeConversions, computeUnitCostDiscounts } from '../../src/domain/dashboardEconomyUnits';
-import { computeEcoPayoffTarget } from '../../src/domain/dashboardEconomyPayoff';
+import { computeEcoPayoffTarget, grandTrunkRoadHref } from '../../src/domain/dashboardEconomyPayoff';
 import { computeProductionBenchmark, computeRelicLeverage } from '../../src/domain/dashboardEconomyProduction';
 import { buildBuildingSimHref, computeBuildingDurability, computeBuildingStoneDiscounts } from '../../src/domain/dashboardEconomyBuildings';
 import { computeConstructionBenchmark, computeSicilianDonjon } from '../../src/domain/dashboardEconomyConstruction';
 import { CONSTRUCTION_BENCHMARKS, PRODUCTION_BENCHMARKS, UNSUPPORTED_PAYOFF_TARGETS, collapseRankingForSummary } from '../../src/domain/dashboardEconomyTypes';
-import { PAYOFF_TARGETS, decodeEcoPayoff } from '../../src/domain/ecoPayoff';
+import { PAYOFF_TARGETS, calculateEcoPayoff, decodeEcoPayoff } from '../../src/domain/ecoPayoff';
 import { decodeProduction } from '../../src/domain/production';
 import { decodeConstruction } from '../../src/domain/construction';
 import { decodeRelicIncome, validRelicIncomeData } from '../../src/domain/relicIncome';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { calculateConstruction } from '../../src/domain/construction';
+import { fmtClock } from '../../src/domain/realCost';
 
 let ctx: { core: Core; trees: Trees };
 beforeAll(async () => {
@@ -39,6 +40,7 @@ describe('issue 1796 economy dashboard domain derivations', () => {
       expect(row.cost.Gold).toBeGreaterThan(0);
       expect(row.productionHref).toContain('/production?');
       expect(row.unitHref).not.toContain('team=');
+      expect(row.techTreeHref).toMatch(/^\/civ\/[^?]+\?tab=techtree$/);
     }
   });
 
@@ -53,6 +55,7 @@ describe('issue 1796 economy dashboard domain derivations', () => {
       const query = row.productionHref.split('?')[1]!;
       expect([...new URLSearchParams(query).keys()]).toHaveLength(6);
       expect(decodeProduction(query).errors).toEqual([]);
+      expect(row.techHref).toContain(`?civ=${encodeURIComponent(row.civ)}`);
     }
     const persians = rows.find((row) => row.tech.id === 488)!;
     expect(persians.afterCost.Wood).toBe(50);
@@ -96,7 +99,7 @@ describe('issue 1796 economy dashboard domain derivations', () => {
         expect([...new URLSearchParams(query).keys()]).toHaveLength(10);
         expect(decodeEcoPayoff(query).errors).toEqual([]);
       }
-      expect(result.unavailableRows.every((row) => row.treeHref.includes('/tree/'))).toBe(true);
+      expect(result.unavailableRows.every((row) => row.treeHref.startsWith('/civ/') && row.treeHref.includes('tab=techtree'))).toBe(true);
     });
     const gold = computeEcoPayoffTarget(ctx, 55);
     expect(gold.slowestRanked[0]!.item.civ).toBe('Turks');
@@ -106,6 +109,22 @@ describe('issue 1796 economy dashboard domain derivations', () => {
     expect(wood.fastestRanked[0]!.item.civ).toBe('Vietnamese');
     expect(wood.fastestRanked[0]!.item.clock).toBe('2:19');
     expect(wood.slowestCollapsed.baselineGroup?.count).toBe(33);
+    const gtrTech = ctx.core.techById[506]!;
+    const gtrHref = grandTrunkRoadHref(gtrTech);
+    const gtrQuery = gtrHref.split('?')[1]!;
+    const gtrParams = new URLSearchParams(gtrQuery);
+    expect([...gtrParams.keys()]).toHaveLength(10);
+    expect(gtrParams.get('civ')).toBe('Hindustanis');
+    expect(gtrParams.get('target')).toBe('506');
+    expect(gtrParams.get('wood')).toBe('0');
+    expect(gtrParams.get('gold')).toBe('10');
+    expect(gtrParams.get('distance')).toBe('3');
+    const gtrDecoded = decodeEcoPayoff(gtrQuery);
+    expect(gtrDecoded.errors).toEqual([]);
+    const gtrResult = calculateEcoPayoff(ctx, gtrDecoded.config);
+    expect(gtrResult.state).toBe('ready');
+    expect(gtrResult.balance).toBeCloseTo(1530.19, 2);
+    expect(gtrResult.balance ? fmtClock(gtrResult.balance) : null).toBe('25:30');
   }, 30000);
 
   it('collapseRankingForSummary 折叠大并列组但保留小并列组', () => {

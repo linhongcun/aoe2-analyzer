@@ -15,7 +15,7 @@ export default function EconomyRelicSection({ data }: { data: RelicIncomeData })
       id="dash-econ-relic"
       kicker="C3 · RELIC INCOME"
       title="1v1 圣物金流与立陶宛攻击档"
-      desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论敌对修正；资源红利与立陶宛攻击档位严格分列。</>}
+      desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论未生效（atheism=none）；资源红利与立陶宛攻击档位严格分列。</>}
     >
       <div className="econ-relic-grid">
         <EconomyCard title="常规基线与资源红利" note={<>{result.baselineCount} 个文明为 <Num>60 金/分</Num>、<Num>10 分钟 600 金</Num> 常规基线。</>}>

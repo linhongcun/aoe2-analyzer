@@ -23,7 +23,7 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
       id="dash-econ-payoff"
       kicker="B · ECO PAYBACK"
       title="经济科技回本排行"
-      desc={<>统一假设科技解锁时代、对应资源恰好 <Num>10 人</Num>、往返 <Num>3 格</Num>、观察 <Num>10 分钟</Num>；四态互斥分桶覆盖全部 <Num>56 文明</Num>。</>}
+      desc={<>统一假设科技解锁时代、对应资源恰好 <Num>10 人</Num>、单程 <Num>3 格</Num>、观察 <Num>10 分钟</Num>；四态互斥分桶覆盖全部 <Num>56 文明</Num>。</>}
     >
       <div className="econ-payoff-controls">
         <DashboardSegmented<number>
@@ -95,7 +95,7 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
         })}
         {grandTrunk && (
           <EconomyCard title={<><TechIcon t={grandTrunk} /> {grandTrunk.zh}</>} note="单文明特殊科技，不进入 7 项通用榜。">
-            <p>仅印度斯坦可用，影响圣物与贸易金流口径；请单独测算，不用通用回本假设横比。</p>
+            <p>仅印度斯坦可用，影响村民采金与圣物等金流口径；按 <Num>10 名</Num>采金村民、单程 <Num>3 格</Num>单独测算，不用通用回本假设横比。</p>
             <Link to={grandTrunkRoadHref(grandTrunk)}>单独测算大干道</Link>
           </EconomyCard>
         )}

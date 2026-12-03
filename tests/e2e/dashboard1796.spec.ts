@@ -78,6 +78,17 @@ test('issue 1796 dashboard economy tab cold isolation, WAI-ARIA tabs, param clea
 test('issue 1796 economy deep links reproduce production, payoff, construction and relic tool values', async ({ page }) => {
   await openThemed(page, '/dashboard?tab=economy', { width: 1280, height: 800 }, 'light');
   await expect(page.locator('#dash-econ-resources')).toContainText('胡斯革新');
+  const resources = page.locator('#dash-econ-resources');
+  for (const text of ['孟加拉', '撒克逊', '中国', '女真', '契丹', '高丽', '越南', '主动切换近战形态', '帝王时代峰值']) await expect(resources).toContainText(text);
+  await expect(resources).not.toContainText('1738');
+  await expect(resources).not.toContainText('1740');
+  await expect(page.getByRole('button', { name: /展开全部 19 组/ })).toBeVisible();
+  await expect(page.locator('#dash-econ-payoff')).toContainText('单程 3 格');
+  await expect(page.locator('#dash-econ-payoff')).not.toContainText('往返 3 格');
+  await expect(page.locator('#dash-econ-construction')).toContainText('tc=1');
+  await expect(page.locator('#dash-econ-construction')).toContainText('西西里初始石料 +100 石');
+  await expect(page.locator('#dash-econ-relic')).toContainText('无神论未生效');
+  await expect(page.locator('#dash-econ-relic')).not.toContainText('无神论敌对修正');
 
   const persianCard = page.locator('.econ-a2-card').first();
   await expect(persianCard).toContainText('50 木材');
@@ -100,12 +111,41 @@ test('issue 1796 economy deep links reproduce production, payoff, construction a
   await expect(page.locator('main')).toContainText('2:19');
 
   await openThemed(page, '/dashboard?tab=economy', { width: 1280, height: 800 }, 'light');
+  const gtrLink = page.getByRole('link', { name: '单独测算大干道', exact: true });
+  const gtrHref = await gtrLink.getAttribute('href');
+  expect(gtrHref).toBeTruthy();
+  const gtrParams = new URLSearchParams(gtrHref!.split('?')[1]);
+  expect([...gtrParams.keys()]).toHaveLength(10);
+  expect(gtrParams.get('civ')).toBe('Hindustanis');
+  expect(gtrParams.get('target')).toBe('506');
+  expect(gtrParams.get('wood')).toBe('0');
+  expect(gtrParams.get('gold')).toBe('10');
+  expect(gtrParams.get('distance')).toBe('3');
+  await gtrLink.click();
+  await expect(page).toHaveURL(/#\/eco-payoff\?/);
+  await expect(page.locator('main')).toContainText('25:30');
+  await expect(page.locator('main')).not.toContainText('暂无有限的等采集平衡时间');
+
+  await openThemed(page, '/dashboard?tab=economy', { width: 1280, height: 800 }, 'light');
   const spainConstruction = page.locator('#dash-econ-construction .econ-card').first().locator('.econ-construction-row', { hasText: '西班牙' }).first();
   await expect(spainConstruction).toContainText('76.92 秒');
   const constructionHref = await spainConstruction.getByRole('link', { name: '施工验算', exact: true }).getAttribute('href');
   expect([...new URLSearchParams(constructionHref!.split('?')[1]).keys()]).toHaveLength(11);
   await gotoExtractedHref(page, constructionHref!);
   await expect(page.locator('main')).toContainText('76.92');
+
+  await openThemed(page, '/dashboard?tab=economy', { width: 1280, height: 800 }, 'light');
+  const sicilyCastleRow = page.locator('#dash-econ-construction .econ-card').first().locator('.econ-construction-row', { hasText: '西西里' }).first();
+  await expect(sicilyCastleRow).toContainText('66.67 秒');
+  const tc0Link = sicilyCastleRow.getByRole('link', { name: 'tc=0 对照', exact: true });
+  const tc0Href = await tc0Link.getAttribute('href');
+  expect(tc0Href).toBeTruthy();
+  const tc0Params = new URLSearchParams(tc0Href!.split('?')[1]);
+  expect([...tc0Params.keys()]).toHaveLength(11);
+  expect(tc0Params.get('tc')).toBe('0');
+  await tc0Link.click();
+  await expect(page).toHaveURL(/#\/construction\?/);
+  await expect(page.getByTestId('construction-seconds')).toHaveText('100 秒');
 
   await openThemed(page, '/dashboard?tab=economy', { width: 1280, height: 800 }, 'light');
   const persiansTc = page.locator('#dash-econ-construction .econ-mini-row', { hasText: '波斯 · 城镇中心' }).first();
