@@ -134,7 +134,7 @@ export default function Maps() {
         descriptionClassName="map-source"
         description={
           <>
-            收录 <span className="num nw">{catalog.maps.length} 张</span>标准随机地图，图像与官方说明来自{' '}
+            图像与官方说明来自{' '}
             <a href="https://app.aoe2companion.com/" target="_blank" rel="noopener noreferrer">
               AoE2 Companion
             </a>

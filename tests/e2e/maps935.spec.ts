@@ -46,7 +46,12 @@ test('#935/#1757 @1280 空地址、点选、统一 4 层客观详情、无效链
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/maps');
   await expect(page.getByRole('heading', { level: 1, name: '标准随机地图', exact: true })).toBeVisible();
-  await expect(page.locator('.map-source')).toContainText('收录 83 张标准随机地图，图像与官方说明来自 AoE2 Companion。');
+  await expect(page.locator('.cat-banner-metric')).toContainText('83');
+  await expect(page.locator('.cat-banner-metric')).toContainText('张标准随机地图');
+  await expect(page.locator('.map-source')).toContainText(
+    '图像与官方说明来自 AoE2 Companion。预览用于辨认地形，实际布局随版本和随机种子变化；这里不表示当前天梯地图池。',
+  );
+  await expect(page.locator('.map-source')).not.toContainText('收录 83 张标准随机地图');
   const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
   await expect(search).toBeVisible();
   await expect(page.locator('a.nitem[data-t="maps"]').first()).toBeVisible();

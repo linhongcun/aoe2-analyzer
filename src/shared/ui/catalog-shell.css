@@ -156,91 +156,97 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   font-size: var(--fs-xs);
   line-height: 1.3;
 }
-.catalog-shell nav.cat-tabs {
+/* 横幅右区：承载可选上下文互链与模块规模指标卡（issue 1809） */
+.cat-banner-side {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-  gap: 2px;
-  min-width: 0;
-  margin-top: var(--space-3);
-  padding: 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-  scrollbar-width: none;
+  gap: var(--space-3);
+  flex: 0 0 auto;
+  margin-left: auto;
 }
-.catalog-shell nav.cat-tabs::-webkit-scrollbar {
-  display: none;
+.cat-banner-side .cat-banner-metric {
+  margin-left: 0;
 }
-.catalog-shell nav.cat-tabs a {
-  position: relative;
+.cat-context-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  gap: 6px;
-  min-height: 48px;
+  gap: var(--space-2);
+  min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  color: var(--color-text-2);
-  font-size: 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: var(--shadow-1);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
-.catalog-shell nav.cat-tabs a:hover {
+.cat-context-link:hover {
+  border-color: var(--color-accent-border);
   background: var(--color-surface-2);
-  color: var(--color-text);
+  color: var(--color-accent);
   text-decoration: none;
 }
-.catalog-shell nav.cat-tabs a[aria-current='page'] {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-  box-shadow: inset 0 -2.5px 0 var(--color-accent-graphic);
-  color: var(--color-accent);
-  font-weight: 700;
+.cat-context-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
 }
-.catalog-shell nav.cat-tabs a:focus-visible,
+.cat-context-link .ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+/* 选择器特指度 (0,2,0) 且位于 .ic 之后，确保 15px 箭头尺寸不被 16px 覆盖 */
+.cat-context-link .cat-context-icon {
+  color: var(--color-accent);
+}
+.cat-context-link .cat-context-arrow {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  color: var(--color-muted);
+}
+.cat-context-link:hover .cat-context-arrow {
+  color: var(--color-accent);
+}
+.cat-context-count {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.cat-context-link:hover .cat-context-count {
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+/* 保留既有视图切换按钮焦点环 */
 .cat-view-toggle button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
   box-shadow: var(--focus-ring);
 }
-.catalog-shell nav.cat-tabs a .ic {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-}
-.cat-tab-count {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--color-control);
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.2;
-}
-.catalog-shell nav.cat-tabs a[aria-current='page'] .cat-tab-count {
-  background: var(--color-surface);
-  color: var(--color-accent);
-}
-.cat-tabs-note {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding-inline: var(--space-2);
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  line-height: 1.3;
-  white-space: nowrap;
+@media (prefers-reduced-motion: reduce) {
+  .cat-context-link,
+  .cat-context-count {
+    transition: none;
+  }
 }
 .cat-toolbar-slot {
   min-width: 0;
@@ -298,6 +304,17 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   flex: 0 0 auto;
 }
 
+/* 中宽平板保护（721–900px）：带上下文互链时剩余标题宽度不足则允许右区平滑换行，避免标题被压窄 */
+@media (max-width: 900px) and (min-width: 721px) {
+  .cat-banner-main {
+    flex-wrap: wrap;
+  }
+  .cat-banner .lhead.cat-title-copy {
+    flex: 1 1 240px;
+  }
+}
+
+/* 窄屏（<=720px）：图标与标题并排顶对齐，指标条在上、全宽 44px 互链条在下（箭头贴右） */
 @media (max-width: 720px) {
   .cat-banner-content {
     padding: var(--space-2) var(--space-3) var(--space-4);
@@ -313,6 +330,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   }
   .cat-banner-main {
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: var(--space-3);
   }
   .cat-icon {
@@ -324,13 +342,25 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     width: 20px;
     height: 20px;
   }
+  .cat-banner .lhead.cat-title-copy {
+    flex: 1 1 0%;
+  }
   .cat-banner .lhead h1 {
     font-size: 24px;
   }
   .cat-en {
     font-size: 14px;
   }
+  .cat-banner-side {
+    flex-direction: column;
+    align-items: stretch;
+    flex: 0 0 100%;
+    width: 100%;
+    margin-left: 0;
+    gap: var(--space-2);
+  }
   .cat-banner-metric {
+    order: 1;
     flex-direction: row;
     align-items: baseline;
     justify-content: flex-start;
@@ -347,12 +377,10 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   .cat-banner-metric small {
     margin: 0 0 0 var(--space-2);
   }
-  .catalog-shell nav.cat-tabs a {
-    min-height: 44px;
-    padding-inline: 10px;
-  }
-  .cat-tabs-note {
-    display: none;
+  .cat-context-link {
+    order: 2;
+    display: flex;
+    width: 100%;
   }
   .cat-view-toggle button {
     min-height: 44px;
@@ -364,6 +392,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   }
 }
 
+/* 地图页窄屏详情态（<=899px）：置于 <=720px 之后且特指度 (0,2,0)，确保在 390/360 下稳定隐藏右区 */
 @media (max-width: 899px) {
   .catalog-shell--mobile-detail .cat-banner {
     border: 0;
@@ -375,8 +404,8 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   }
   .catalog-shell--mobile-detail .cat-banner-art,
   .catalog-shell--mobile-detail .cat-banner-main,
+  .catalog-shell--mobile-detail .cat-banner-side,
   .catalog-shell--mobile-detail .cat-banner-metric,
-  .catalog-shell.catalog-shell--mobile-detail nav.cat-tabs,
   .catalog-shell--mobile-detail .cat-toolbar-slot {
     display: none;
   }

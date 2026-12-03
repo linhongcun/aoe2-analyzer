@@ -206,6 +206,12 @@ export default function CivList() {
         metricUnit="个文明"
         metricNote="基于静态游戏数据"
         description="直接查找，或按所需单位与科技缩小范围。"
+        contextLink={{
+          to: '/bonuses',
+          icon: 'crown',
+          label: '按文明加成反查',
+          count: `${__CATALOG_COUNTS__.bonuses} 条`,
+        }}
         toolbar={
           <>
             <div className="civ-toolbar">
