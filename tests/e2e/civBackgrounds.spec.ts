@@ -40,7 +40,7 @@ for (const theme of ['light', 'dark']) {
         });
         expect(mask.image).toContain('.webp');
         expect(mask.size).toBe(width <= 600 ? 'contain' : 'cover');
-        expect(mask.opacity).toBe(width <= 600 ? '0.65' : '0.3');
+        expect(mask.opacity).toBe(width <= 600 ? '0.65' : theme === 'dark' ? '0.54' : '0.48');
         expect(mask.display).not.toBe('none');
         expect(mask.width).toBeGreaterThan(0);
         expect(mask.height).toBeGreaterThan(0);

@@ -1,8 +1,8 @@
 /* 建筑详情：目录在主区，模拟和驻军是单独工作区。颜色只用语义令牌。 */
 .bd {
-  width: min(1120px, 100%);
-  margin-inline: auto;
-  padding: 4px 8px 48px;
+  width: 100%;
+  margin-inline: 0;
+  padding: 0 0 48px;
   font-size: 16px;
   line-height: 1.5;
   color: var(--color-text);

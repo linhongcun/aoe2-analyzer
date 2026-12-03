@@ -18,8 +18,8 @@
   --civ-btn-edge: var(--color-accent);
   --civ-focus: var(--color-focus);
   /* 底边不外扩，否则会盖住页面下方的分享按钮。 */
-  margin: calc(var(--space-8) * -1) calc(var(--space-10) * -1) 0;
-  padding: 20px 28px 40px;
+  margin: 0;
+  padding: 0 0 40px;
   background: var(--civ-bg);
   color: var(--civ-ink);
   font-size: 16px;
@@ -32,7 +32,6 @@
 }
 
 /* 身份、加成、兵种、科技树、其他资料各是一张卡。 */
-.civ-read header.civ-identity,
 .civ-read .ds-main > section,
 .civ-techtree,
 .civ-patches,
@@ -85,11 +84,6 @@
   border-radius: 2px;
 }
 
-.civ-read header.civ-identity {
-  padding: 20px 24px;
-  text-align: left;
-}
-
 .civ-read .civ-identity > .dh-hero-body {
   align-items: center;
 }
@@ -98,16 +92,16 @@
   position: absolute;
   top: 0;
   right: 0;
-  width: min(46%, 440px);
+  width: min(52%, 600px);
   height: 100%;
   background-image: var(--civ-art);
   background-repeat: no-repeat;
   background-position: right center;
   background-size: cover;
-  opacity: 0.3;
+  opacity: 0.48;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, var(--color-text) 70%);
-  mask-image: linear-gradient(90deg, transparent, var(--color-text) 70%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
 }
 
 .civ-crest {
@@ -613,11 +607,10 @@
 
 @media (max-width: 600px) {
   .civ-read {
-    margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) 0;
-    padding: 12px 16px 24px;
+    margin: 0;
+    padding: 0 0 24px;
   }
 
-  .civ-read header.civ-identity,
   .civ-read .ds-main > section,
   .civ-techtree,
   .civ-more,
@@ -673,6 +666,7 @@
 
   /* ≤600：标题卡保留插画。完整容纳，文字一侧淡出；不增加卡高，也不接收点击。 */
   .civ-read .identity-art {
+    width: min(46%, 440px);
     background-size: contain;
     opacity: 0.65;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-text) 25%, transparent) 35%, var(--color-text) 65%);
@@ -682,6 +676,12 @@
 
 /* 插画是深色线稿，深色主题下反相并屏幕混合柔和呈现（issue 1779）。 */
 :root[data-theme='dark'] .civ-read .identity-art {
-  filter: invert(1) contrast(1.08);
+  filter: invert(1) contrast(1.14) brightness(1.08);
   mix-blend-mode: screen;
+}
+
+@media (min-width: 601px) {
+  :root[data-theme='dark'] .civ-read .identity-art {
+    opacity: 0.54;
+  }
 }

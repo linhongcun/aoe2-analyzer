@@ -23,7 +23,7 @@ import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../doma
 import type { Tech, Unit } from '../../../domain/types';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { GARRISON_HOST_IDS as garrisonHosts } from '../../../data/garrisonHosts';
-import { AgeImg, BuildingIcon, CivChip, DlcBadgeL, RK, StatIcon } from '../../../shared/ui/art';
+import { AgeImg, BuildingIcon, CivChip, DlcBadgeL, img, RK, StatIcon } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
@@ -34,6 +34,7 @@ import { Breadcrumbs } from '../../../shared/ui/layout';
 import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
+import { buildingAtmosphereArt } from '../../../shared/utils/atmosphereArt';
 import { Linked, Loading } from '../../../shared/ui/widgets';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingArmourDetails } from './BuildingArmourDetails';
@@ -215,6 +216,7 @@ export default function BuildingDetail() {
     { kind: 'button', id: 'building-history', label: '更新日志', onClick: openHistory },
   ];
 
+  const atmosphere = buildingAtmosphereArt(b);
   const heroCostEntries = (['Food', 'Wood', 'Gold', 'Stone'] as const)
     .map((key) => [key, b.cost[key]] as const)
     .filter((entry): entry is readonly [(typeof entry)[0], number] => typeof entry[1] === 'number' && entry[1] > 0);
@@ -222,10 +224,11 @@ export default function BuildingDetail() {
   return (
     <section id="building" className="pane bd" data-view={view.surface}>
       <DetailShell
-        topBar={<Breadcrumbs current={b.zh} />}
         hero={
           <DetailHero
-            artMode="token"
+            artMode="atmosphere"
+            atmosphereArt={{ src: img(`atmosphere/${atmosphere.file}`), width: atmosphere.width, height: atmosphere.height }}
+            topRow={<Breadcrumbs current={b.zh} />}
             className="bd-id"
             dataT="building-identity"
             media={

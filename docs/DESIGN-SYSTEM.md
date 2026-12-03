@@ -28,7 +28,7 @@
 
 优先复用而不是新建平行组件：
 
-- 资料页：`ListHead`、`DetailPage`、`DetailChapterNav`、`DetailSection`、`DetailSource`、`CopyPageLink`、`StatTiles`。
+- 资料页：`ListHead`、`DetailHero` / `DetailShell`、`DetailChapterNav`、`DetailSection`、`DetailSource`、`CopyPageLink`、`StatTiles`。
 - 工具页：`ToolShell`、`ToolPageHeader`、`ToolGrid`、`ToolFooter`、`CalcDock`、`SearchInput`、`CivPicker`、`UnitPicker`。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
 - 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
@@ -36,9 +36,12 @@
 
 ## 5. 对比度、颜色门禁与 1v1 防线
 
-- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 212 组语义色对（含时间轴资源条与误差带）并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
+- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 256 组语义色对（含时间轴资源条与误差带）并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
 - `scripts/check-colors.mjs` 只允许 `tokens.css` 出现原始颜色值；源码注释不要写会被识别为颜色的 `#1776`，统一写 `issue 1776`。
 - 焦点色统一 `--color-focus`。不要为追求一致而移平已有 `outline-offset`，也不要把全局链接强行加 `box-shadow` 外晕。
+- 首页与五类百科详情 Hero 采用 `:has()` 主容器解耦的全幅通栏几何，禁止 `100vw` 负外边距；内部内容按 `--page-gutter` 与 `--content-max` 单源居中。
+- 首页深幕只消费独立 `--color-home-hero-*` 令牌，禁止覆写详情/目录共用的 `--color-hero-scrim-*`；对比度矩阵保持 256 组全绿。
+- 详情氛围图必须有同等高度的 pattern/scrim 回退，加载失败卸载 `<img>` 后不得塌陷、破图或产生页面错误。
 - 1v1/组队/商路等已退役入口不得借设计稿或旧截图回流；页面登记、导航和首页结构以 `pageRegistry` 与当前主干为准。
 
 ## 6. 新页面 / 新功能接入 8 步核对清单

@@ -66,6 +66,22 @@ BASE = '''/* comment with fake braces { :root { --color-bg: #000000; } } */
   --color-hero-scrim-strong: #f7f7f2f5;
   --color-hero-scrim-mid: #f7f7f2d6;
   --color-hero-scrim-edge: #f7f7f229;
+  --color-home-hero-surface: #0f1712;
+  --color-home-hero-scrim-strong: #0f1712f2;
+  --color-home-hero-scrim-mid: #0f1712d4;
+  --color-home-hero-scrim-edge: #0f171238;
+  --color-home-hero-stats-bg: #0f1712e6;
+  --color-home-hero-line: #334539;
+  --color-home-hero-text: #f1efe6;
+  --color-home-hero-text-2: #d4dad0;
+  --color-home-hero-muted: #b2bfb0;
+  --color-home-hero-accent: #e0c37f;
+  --color-home-hero-accent-hover: #ecd396;
+  --color-home-hero-on-accent: #121b15;
+  --color-home-hero-btn-bg: #17231ceb;
+  --color-home-hero-btn-bg-hover: #213228f5;
+  --color-home-hero-btn-border: #6a806f;
+  --color-home-hero-focus: #ecd396;
   --c-gold: var(--color-accent);
 }
 :root[data-theme='dark'] {
@@ -86,12 +102,12 @@ class Contrast1776Test(unittest.TestCase):
             tmp.write(text)
         return Path(tmp.name)
 
-    def test_real_tokens_parse_and_matrix_has_212_checks(self):
+    def test_real_tokens_parse_and_matrix_has_256_checks(self):
         themes = contrast.parse_blocks((ROOT / 'src/shared/styles/tokens.css').read_text())
         self.assertEqual(themes['light']['bg'], '#f7f7f2')
         self.assertEqual(themes['dark']['bg'], '#101713')
-        self.assertEqual(len(contrast.checks_for_theme(themes['light'])), 106)
-        self.assertEqual(len(contrast.checks_for_theme(themes['dark'])), 106)
+        self.assertEqual(len(contrast.checks_for_theme(themes['light'])), 128)
+        self.assertEqual(len(contrast.checks_for_theme(themes['dark'])), 128)
         self.assertIn('font-serif', themes['light'])
         self.assertIn('res-food', themes['dark'])
 
@@ -125,7 +141,7 @@ class Contrast1776Test(unittest.TestCase):
     def test_cli_is_cwd_independent(self):
         result = subprocess.run([sys.executable, str(SCRIPT)], cwd='/tmp', text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout[-1000:])
-        self.assertIn('全部 212 组达标', result.stdout)
+        self.assertIn('全部 256 组达标', result.stdout)
 
     def test_timeline_resource_violation_fails(self):
         bad = BASE.replace('--color-on-resource-light: #000000;', '--color-on-resource-light: #edece2;', 1)
@@ -161,6 +177,10 @@ class Contrast1776Test(unittest.TestCase):
             'bad': {'bg', 'surface', 'surface-2'},
             'warn': {'bg', 'surface', 'surface-2'},
             'tree-tech-rg': {'bg', 'surface', 'surface-2', 'control'},
+            'home-hero-text': {'home-hero-surface', 'home-hero-scrim-strong/white', 'home-hero-stats-bg/white', 'home-hero-btn-bg/white'},
+            'home-hero-on-accent': {'home-hero-accent', 'home-hero-accent-hover'},
+            'home-hero-btn-border': {'home-hero-surface'},
+            'home-hero-focus': {'home-hero-surface', 'home-hero-stats-bg/white'},
         }.items():
             for bg in bgs:
                 self.assertIn((fg, bg), pairs)

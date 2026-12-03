@@ -4,7 +4,6 @@ import './detail-shell.css';
 
 export interface DetailShellProps {
   readonly className?: string;
-  readonly topBar?: ReactNode;
   readonly hero: ReactNode;
   readonly belowHero?: ReactNode;
   /** 必须直接挂载在 .ds-shell 下，保证 DetailChapterNav 写入的 --detail-nav-top 与 --detail-chapter-bar-h 覆盖全树。 */
@@ -22,7 +21,6 @@ export interface DetailShellProps {
 
 export function DetailShell({
   className,
-  topBar,
   hero,
   belowHero,
   chapterNav,
@@ -43,7 +41,6 @@ export function DetailShell({
 
   return (
     <div className={shellClasses}>
-      {topBar}
       {hero}
       {belowHero}
       {chapterNav}

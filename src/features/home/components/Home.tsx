@@ -43,6 +43,8 @@ function ToolList({ sections, cols }: { sections: readonly Section[]; cols: '2' 
 
 function HomeContent() {
   const [tab, setTab] = useState<'all' | SectionGroup>('all');
+  const [heroArtFailed, setHeroArtFailed] = useState(false);
+  const heroArtSrc = img('atmosphere/home-hero.webp');
   const counts: HeroCountInput = { civs: civs.length, units: __CATALOG_COUNTS__.units, techs: __CATALOG_COUNTS__.techs, buildings: __CATALOG_COUNTS__.buildings };
   const stats = heroStats(counts);
   const total = HOME_GROUPS.reduce((sum, group) => sum + group.sections.length, 0);
@@ -53,12 +55,14 @@ function HomeContent() {
     <section id="home" className="pane home-page">
       <section className="home-mast" aria-labelledby="site-title">
         <div className="home-mast-bg" aria-hidden="true">
-          <img className="home-mast-art" src={img('atmosphere/home-hero.webp')} alt="" width={1376} height={768} decoding="async" {...HERO_ART_PRIORITY} />
+          {!heroArtFailed && (
+            <img className="home-mast-art" src={heroArtSrc} alt="" width={1376} height={768} decoding="async" onError={() => setHeroArtFailed(true)} {...HERO_ART_PRIORITY} />
+          )}
           <div className="home-mast-scrim" />
         </div>
         <div className="home-mast-content">
           <p className="home-kicker"><span className="ds-diamond" aria-hidden="true" />1V1 资料与计算 · AGE OF EMPIRES II: DE</p>
-          <h1 id="site-title">帝国时代 II 分析器</h1>
+          <h1 id="site-title">帝国时代 II <span className="home-title-accent">分析器</span></h1>
           <p className="home-lede">基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。</p>
           <div className="home-cta">
             <Link to="/civs" className="btn btn-primary"><Icon name="shield" />探索文明百科<Icon name="arrow-right" /></Link>
