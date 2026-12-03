@@ -567,14 +567,20 @@ test('Issue 1678：过滤后空态收敛、188329 校准徽标与分组计数', 
   const bldText = await bld.innerText();
   for (const bad of ['【待补充】', '维京传奇', '哨站建造时间从15秒上调到20秒']) expect(bldText).not.toContain(bad);
 
-  await page.goto('./#/civ/Dravidians');
-  const drav = page.getByTestId('civ-patches');
-  await expect(drav).toContainText('141935版本更新后，印度剑客攻击力从8/10上调到9/11');
-  expect(await drav.innerText()).not.toContain('【待补充】');
-  await page.goto('./#/unit/1735?tab=history');
-  const idr = page.locator('#unit-history');
-  await expect(idr).toContainText('141935版本更新后，印度剑客攻击力从8/10上调到9/11');
-  expect(await idr.innerText()).not.toContain('【待补充】');
+  for (const [url, sel] of [
+    ['./#/civ/Dravidians', '[data-testid="civ-patches"]'],
+    ['./#/unit/1735?tab=history', '#unit-history'],
+  ] as const) {
+    await page.goto(url);
+    const sec = page.locator(sel);
+    const row = sec.locator('.et-entry', { hasText: '印度剑客攻击力从8/10上调到9/11' });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.et-ver')).toHaveText('141935');
+    await expect(row.locator('.et-text')).toContainText('印度剑客攻击力从8/10上调到9/11');
+    const text = await sec.innerText();
+    expect(text).not.toContain('141935版本更新后，');
+    expect(text).not.toContain('【待补充】');
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/civ/Varangians');
