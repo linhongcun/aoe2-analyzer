@@ -53,6 +53,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
   const clearFallbackNotice = () => setFallbackState((current) => ({ ...current, dismissed: current.value }));
   const activeFallback = fallbackState.value && fallbackState.value !== fallbackState.dismissed ? fallbackState.value : null;
   const tabRefs = useRef<Partial<Record<DashboardViewKey, HTMLButtonElement | null>>>({});
+  const previousActiveTabKey = useRef(activeView.key);
   const share = useShareLink({ stateKey: resolved.search, successMessage: '已复制链接', failureMessage: '自动复制失败，请手动复制下方完整链接。' });
 
   useEffect(() => {
@@ -60,6 +61,12 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     if (!resolved.needsReplace && location.pathname === '/dashboard') return;
     navigate({ pathname: '/dashboard', search: resolved.search }, { replace: true, state: undefined });
   }, [location, navigate, resolved.needsReplace, resolved.search]);
+
+  useEffect(() => {
+    if (previousActiveTabKey.current === activeView.key) return;
+    previousActiveTabKey.current = activeView.key;
+    tabRefs.current[activeView.key]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeView.key]);
 
   const activateView = (key: DashboardViewKey) => {
     if (key === activeView.key) return;
@@ -103,10 +110,10 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
           </p>
           <h1 id="dashboard-title">1v1 数据看板</h1>
           <p className="dash-head-desc">
-            {activeView.headDesc?.(patch) ?? (
+            {activeView.headerDesc ?? (
               <>
-                从全游 <span className="num nw">56 国</span>确定性评估切片中提炼时代权力窗口、无金残局剪刀差与极化特征，辅助 <span className="num nw">1v1</span>{' '}
-                备战筛选与交叉验算。
+                从全游 <span className="num nw">56 国</span>确定性评估切片中提炼时代权力窗口、无金残局剪刀差与极化特征，辅助{' '}
+                <span className="num nw">1v1</span> 备战筛选与交叉验算。
               </>
             )}
           </p>
@@ -129,16 +136,19 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
       </header>
 
       <div className="dash-scope-banner">
-        <Icon name="database" />
+        <Icon name={activeView.scopeBanner?.icon ?? 'database'} />
         <div>
           <h2>
-            DE <span className="num nw">{patch}</span> 确定性派生 · 仅 <span className="num nw">1v1</span> 单排口径
+            {activeView.scopeBanner?.title ?? (
+              <>
+                DE <span className="num nw">{patch}</span> 确定性派生 · 仅 <span className="num nw">1v1</span> 单排口径
+              </>
+            )}
           </h2>
           <p>
-            {activeView.scopeNote?.(patch) ?? (
+            {activeView.scopeBanner?.renderBody(patch) ?? activeView.scopeBody ?? (
               <>
-                本页 <span className="num nw">0–10</span> 分值与榜单均由现网 <span className="num nw">9</span>{' '}
-                份文明评估切片自动计算，零手写评语；指数反映面板与体系覆盖度，不是胜率或实战定论，不包含团战、商路或单机内容。
+                本页 <span className="num nw">0–10</span> 分值与榜单均由现网 <span className="num nw">9</span> 份文明评估切片自动计算，零手写评语；指数反映面板与体系覆盖度，不是胜率或实战定论，不包含团战、商路或单机内容。
               </>
             )}
           </p>
@@ -192,7 +202,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
         </Suspense>
       </div>
 
-      <ToolFooter related={{ links: RELATED_LINKS }} />
+      <ToolFooter related={{ links: [...(activeView.relatedLinks ?? RELATED_LINKS)] }} />
     </section>
   );
 }

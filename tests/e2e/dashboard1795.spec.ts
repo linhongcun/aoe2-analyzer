@@ -51,12 +51,12 @@ test('issue 1795 ceilings cold chunk isolation, tab protocol, URL normalization 
   page.on('request', (request) => urls.push(request.url()));
   await page.goto('./#/dashboard');
   await expect(page.locator('[role="tablist"]')).toHaveCount(1);
-  await expect(page.locator('[role="tab"]')).toHaveCount(2);
+  await expect(page.locator('[role="tab"]')).toHaveCount(4);
   await expect(page.locator('#dash-scissors')).toBeVisible();
   expect(assetCounts(urls)).toEqual({ trees: 0, core: 0, ceilings: 0 });
 
   await page.locator('[role="tab"]').first().focus();
-  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/#\/dashboard\?tab=ceilings$/);
   await expect(page.locator('[role="tab"][aria-selected="true"]')).toContainText('破阈值天花板与早一时代解锁');
   await expect(page.locator('.ceil-range-row').first()).toBeVisible({ timeout: 15000 });
