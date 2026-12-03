@@ -182,6 +182,18 @@ test('issue 1797 combat dashboard mobile cards, anchor jump and theme toggle rem
   await expect(page.locator('[data-testid="combat-team-bonuses"]')).toBeInViewport();
   await expect(page.locator('[data-testid="combat-team-bonuses"] [data-team-civ]')).toHaveCount(12);
   await expect(page.locator('.combat-breakpoint-card').first().getByRole('link', { name: 'PK 1v1', exact: true })).toBeVisible();
+  const combatActions = page.locator('[data-testid="dashboard-combat-view"] .combat-action');
+  const actionCount = await combatActions.count();
+  expect(actionCount).toBeGreaterThan(0);
+  let visibleActionCount = 0;
+  for (let index = 0; index < actionCount; index += 1) {
+    const box = await combatActions.nth(index).boundingBox();
+    if (!box) continue;
+    visibleActionCount += 1;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(visibleActionCount).toBeGreaterThan(0);
 });
 
 test('issue 1797 combat dashboard four widths, both themes, contrast and numeric nowrap audit', async ({ page }) => {

@@ -590,14 +590,11 @@
   .combat-redline {
     padding: var(--space-3);
   }
-  .combat-action {
-    flex: 1 1 auto;
-  }
-  .combat-action {
-    min-height: 44px;
-  }
+  .combat-action,
   .combat-action.compact {
     flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
