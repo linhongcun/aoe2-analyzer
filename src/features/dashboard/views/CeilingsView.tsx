@@ -195,8 +195,9 @@ export default function CeilingsView() {
           <span className="ceil-anchor-copy">
             <strong>满科 #1 霸主榜</strong>
             <span>
-              <span className="num nw">{dominance.items.length}</span> 项折叠 / <span className="num nw">{dominance.totalCount}</span> 项全量 ·{' '}
-              <span className="num nw">{dominance.summaries.length}</span> 国上榜
+              <span className="num nw">{dominance.items.length}</span> 项{dominanceShowLower ? '展开' : '折叠'} /{' '}
+              <span className="num nw">{dominance.totalCount}</span> 项全量 · <span className="num nw">{dominance.summaries.length}</span> 国上榜
+              {selectedCiv ? ' · 已筛选文明' : ''}
             </span>
           </span>
           <Icon name="arrow-right" />

@@ -126,9 +126,11 @@ export default function CeilingsDominanceSection({
   onShowLowerFormsChange: (value: boolean) => void;
   onResetFilters: () => void;
 }) {
-  const filterKey = `${age}|${category}|${metricCol}|${selectedCiv ?? ''}|${showLowerForms ? 1 : 0}`;
-  const [progression, setProgression] = useState({ key: filterKey, expandedCivs: false, visibleCount: 20 });
-  if (progression.key !== filterKey) setProgression({ key: filterKey, expandedCivs: false, visibleCount: 20 });
+  const summaryKey = `${age}|${category}|${metricCol}`;
+  const detailKey = `${summaryKey}|${selectedCiv ?? ''}|${showLowerForms ? 1 : 0}`;
+  const [progression, setProgression] = useState({ summaryKey, detailKey, expandedCivs: false, visibleCount: 20 });
+  if (progression.summaryKey !== summaryKey) setProgression({ summaryKey, detailKey, expandedCivs: false, visibleCount: 20 });
+  else if (progression.detailKey !== detailKey) setProgression({ ...progression, detailKey, visibleCount: 20 });
   const expandedCivs = progression.expandedCivs;
   const visibleCount = progression.visibleCount;
   const setExpandedCivs = (update: (value: boolean) => boolean) => setProgression((current) => ({ ...current, expandedCivs: update(current.expandedCivs) }));
@@ -256,8 +258,9 @@ export default function CeilingsDominanceSection({
       <div className="ceil-subhead detail">
         <h3>冠军明细</h3>
         <p>
-          当前显示 <span className="num nw">{visibleItems.length}</span> / <span className="num nw">{view.items.length}</span> 项（折叠口径），全量未折叠{' '}
-          <span className="num nw">{view.totalCount}</span> 项。
+          当前显示 <span className="num nw">{visibleItems.length}</span> / <span className="num nw">{view.items.length}</span> 项（
+          {showLowerForms ? '展开口径' : '折叠口径'}
+          {selectedZh ? `，已按 ${selectedZh} 筛选` : ''}），全量未折叠 <span className="num nw">{view.totalCount}</span> 项。
         </p>
       </div>
       {view.items.length > 0 ? (

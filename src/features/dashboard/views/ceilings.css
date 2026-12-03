@@ -152,6 +152,9 @@
   .ceil-civ-grid { grid-template-columns: 1fr }
   .ceil-filter-status { align-items: stretch; flex-direction: column }
   .ceil-filter-status .btn { align-self: flex-start }
+  .ceil-action,
+  .ceil-civ-more,
+  .ceil-civ-detail { min-height: 44px }
 }
 @media (max-width: 390px) {
   .ceil-topic-titlerow h2 { font-size: 23px }

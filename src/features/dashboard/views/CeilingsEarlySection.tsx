@@ -68,7 +68,8 @@ function EarlyCard({ item }: { item: EarlyUnlockItem }) {
         </div>
       </dl>
       <p className="ceil-early-note">
-        目录标准时代为{AGE_SHORT_ZH[item.catalogAge as keyof typeof AGE_SHORT_ZH] ?? item.catalogAge}；科技树节点与建筑可用时代经全文明严格唯一众数自动判定。
+        目录基础时代为{AGE_SHORT_ZH[item.catalogAge as keyof typeof AGE_SHORT_ZH] ?? item.catalogAge}；
+        {item.kind === 'tech' ? '科技详情页头展示通用目录时代，具体提前时代请于文明科技树核验。' : '科技树节点与建筑可用时代经全文明严格唯一众数自动判定。'}
       </p>
       <CeilingsActionBar actions={itemActions(item)} />
     </li>

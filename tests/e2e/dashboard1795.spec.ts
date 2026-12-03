@@ -144,6 +144,12 @@ test('issue 1795 dominance overview, metric reset, civilization filter, folding 
 
   await section.getByRole('button', { name: /展开全部 54 国/ }).click();
   await expect(section.locator('.ceil-civ-card')).toHaveCount(54);
+  const ninthCardButton = section.locator('.ceil-civ-card').nth(8).locator('.ceil-civ-select');
+  await ninthCardButton.click();
+  await expect(section.locator('.ceil-civ-card')).toHaveCount(54);
+  await expect(ninthCardButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(ninthCardButton).toBeFocused();
+  await section.getByRole('button', { name: '清除文明筛选', exact: true }).click();
   await section.getByRole('button', { name: /收起至 Top 8/ }).click();
   await expect(section.locator('.ceil-civ-card')).toHaveCount(8);
   const more = section.getByRole('button', { name: /显示更多/ });
