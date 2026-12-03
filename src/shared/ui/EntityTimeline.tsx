@@ -3,6 +3,7 @@ import { safeTimelineSourceUrl } from '../../data/entityTimelines';
 import {
   orderTimelineGroups,
   splitDefaultTimelineGroups,
+  stripRedundantTimelineVersionPrefix,
   timelineReleaseDlcIndex,
   tokenizeTimelineText,
   type InlineAtom,
@@ -148,7 +149,7 @@ function TimelineGroupsView({
                     </span>
                   )}
                   <span className="et-text">
-                    <TimelineText text={entry.text} />
+                    <TimelineText text={stripRedundantTimelineVersionPrefix(entry.versions, entry.text)} />
                   </span>
                 </li>
               ))}

@@ -186,6 +186,51 @@ describe('resolveTimelineTarget 与 EntityTimeline 四态及 8 组 no-log 共享
   });
 });
 
+describe('EntityTimeline 展示层重复版本前缀精简渲染（Issue 1806）', () => {
+  it('SSR 端到端输出去重正文、文明冒号、资源/对比胶囊、多版本与句中反例及空正文兜底', () => {
+    const record: TimelineRecord = {
+      sourceUrl: 'https://seicing.com/html/aoe2/unit/test',
+      status: 'ok',
+      groups: [
+        {
+          release: 12,
+          label: '三国',
+          entries: [
+            { versions: ['185872'], text: '185872版本补丁后，战车训练时间从20秒上调到24秒' },
+            { versions: ['141935'], text: '罗马：141935版本更新后，失去纵火' },
+            { versions: ['81058'], text: '81058版本后，供给研发时间从35秒下调到20秒，成本从150食物100黄金下调到75食物75黄金' },
+            { versions: ['39284', '42848'], text: '葡萄牙：39284版本后，黄金成本减少20%，42848版本后，受益的科技研究速度+30%' },
+            { versions: ['4.8'], text: '无法建造爆破筏，4.8版本后可以建造' },
+            { versions: ['99999'], text: '99999版本补丁后，  ' },
+          ],
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      createElement(EntityTimeline, {
+        id: 'unit-history',
+        headingLevel: 2,
+        state: { kind: 'units', entityKey: 'test', status: 'ready', record, isSharedPage: false, retry: () => {} },
+      }),
+    );
+    const visible = html.replace(/<[^>]+>/g, '');
+
+    expect(html.match(/class="et-ver num nw"/g)).toHaveLength(7);
+    expect(html.match(/class="et-res nw"/g)).toHaveLength(4);
+    expect(html).toContain('class="et-old"');
+    expect(html).toContain('class="et-new"');
+    expect(visible).toContain('战车训练时间从20秒上调到24秒');
+    expect(visible).toContain('罗马：失去纵火');
+    expect(visible).toContain('供给研发时间从35秒下调到20秒，成本从150食物100黄金下调到75食物75黄金');
+    expect(visible).toContain('葡萄牙：39284版本后，黄金成本减少20%，42848版本后，受益的科技研究速度+30%');
+    expect(visible).toContain('无法建造爆破筏，4.8版本后可以建造');
+    expect(visible).toContain('99999版本补丁后，');
+    expect(visible).not.toContain('185872版本补丁后，战车训练时间');
+    expect(visible).not.toContain('罗马：141935版本更新后');
+    expect(visible).not.toContain('81058版本后，供给研发时间');
+  });
+});
+
 describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（issue 1670）', () => {
   const makeState = (groups: TimelineRecord['groups'], status: TimelineRecord['status'] = 'ok'): EntityTimelineState => ({
     kind: 'units',

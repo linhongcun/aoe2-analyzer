@@ -87,6 +87,41 @@ export function splitDefaultTimelineGroups(ordered: readonly OrderedTimelineGrou
   };
 }
 
+// 单文明冒号前置：限定 1–12 个非空白/非分隔符字符加全角或半角冒号，排除多文明顿号/逗号枚举。
+const TIMELINE_CIV_PREFIX_RE = /^([^：:，,、\s]{1,12}[：:])\s*/u;
+// 重复版本前缀的 9 种同义后缀（最长优先）加显式逗号及后续空白（含全角空格）。
+const TIMELINE_REDUNDANT_SUFFIX_RE = /^(?:版本更新后|版本补丁后|版本后|补丁后|更新后|版本中|补丁中|更新中|版本)[，,]\s*/u;
+
+function stripVersionPrefixAtStart(version: string, body: string): string | null {
+  if (!body.startsWith(version)) return null;
+  const afterVersion = body.slice(version.length);
+  const suffixMatch = TIMELINE_REDUNDANT_SUFFIX_RE.exec(afterVersion);
+  if (!suffixMatch) return null;
+  const stripped = afterVersion.slice(suffixMatch[0].length);
+  return stripped.trim().length > 0 ? stripped : null;
+}
+
+/**
+ * 展示层精简：当条目仅有一个版本标签且正文句首（或单文明冒号后）重复该版本号与显式逗号后缀时，
+ * 去掉重复前缀并保留可选的「文明：」限定词；其余情形与空正文兜底一律原样返回（Issue 1806）。
+ */
+export function stripRedundantTimelineVersionPrefix(versions: readonly string[], text: string): string {
+  if (versions.length !== 1) return text;
+  const version = versions[0];
+  if (!version) return text;
+
+  const direct = stripVersionPrefixAtStart(version, text);
+  if (direct !== null) return direct;
+
+  const civMatch = TIMELINE_CIV_PREFIX_RE.exec(text);
+  if (!civMatch) return text;
+  const civPrefix = civMatch[1]!;
+  const afterCiv = text.slice(civMatch[0].length);
+  const afterCivStripped = stripVersionPrefixAtStart(version, afterCiv);
+  if (afterCivStripped === null) return text;
+  return `${civPrefix}${afterCivStripped}`;
+}
+
 // 单字资源词的负向后缀：防止把「50%木墙」「金矿」等复合名词拆开。
 const RES_NEG_LOOKAHEAD = '(?![墙门塔矿质护工匠冠车手机箭场法盾甲兵艇船舟栅步卫骑战币])';
 // 数值段：(?![\d.]) 防止连续数字被劈开回溯；每段可带百分号。
