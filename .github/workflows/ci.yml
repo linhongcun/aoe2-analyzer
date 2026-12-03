@@ -71,7 +71,8 @@ jobs:
         if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
         env:
           PR_BASE_SHA: '${{ github.event.pull_request.base.sha }}'
-        run: node scripts/release-notes.mjs --check-pr
+          PR_HEAD_SHA: '${{ github.event.pull_request.head.sha }}'
+        run: node scripts/release-notes.mjs --check-pr --head "$PR_HEAD_SHA"
       - name: Documentation boundary
         if: steps.scope.outputs.docs_only == 'true'
         run: node scripts/check-docs-boundary.mjs
