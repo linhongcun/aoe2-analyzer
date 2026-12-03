@@ -1,12 +1,12 @@
 /**
- * Issue 1628: Age-gated qualitative no-gold economy resilience scoring, water-building exclusion,
- * extra objective economy bonus scorers, and transparent unmodeled disclosure helpers.
+ * Issue 1628 / Issue 1803: Age-gated qualitative no-gold economy resilience scoring, water-building exclusion,
+ * extra objective economy bonus scorers, villager population-space detection, and transparent unmodeled disclosure helpers.
  * Intentionally named civEvaluationEcoResilience.ts (NOT *Economy.ts) per data_update_coverage.py rule.
  * Pure domain module: zero React/UI imports, zero hardcoded civ whitelist scoring.
  */
 import { buildingAge, trainingUnitAge } from './availabilityAge';
 import { ALL_MIL_BRANCHES } from './civEvaluationPool';
-import type { CivEvalContext, EvalAge } from './civEvaluationTypes';
+import type { CivEvalContext, EvalAge, GoldState } from './civEvaluationTypes';
 import { DAT } from './datEffects';
 import type { CivEcoRow } from './ecoTypes';
 import { MARKET_DATA, marketHasGuilds } from './market';
@@ -15,8 +15,17 @@ import type { Civ } from './types';
 export type EcoEffectLike = Omit<CivEcoRow['effects'][number], 'res'> & { res?: number | string };
 export type EcoRowLike = { age: number; source?: string; label?: string; name?: string; effects: readonly EcoEffectLike[] };
 
+export interface VillagerPopTechInfo {
+  techId: number;
+  zh: string;
+  reductionPct: number;
+  costText: string;
+}
+
 /** Water-only buildings (Dock 45, Fish Trap 199, Harbor 1189) excluded from Land Economy F5 cost discounts. */
 const WATER_BUILDING_IDS: ReadonlySet<number> = new Set([45, 199, 1189]);
+const MULE_CART_ID = 1808;
+const VILLAGER_ID = 83;
 
 const MAYAN_LONGEVITY_RES = new Set([47, 79, 189, 190, 216, 219, 268, 296]);
 
@@ -28,8 +37,39 @@ function tierAtAge(tiers: Readonly<Record<string, number | undefined>>, age: Eva
   return 1;
 }
 
-/** F5: Land unit & building cost discounts (age-tiered, excluding Villager 83, Dock ships b===45, and water buildings 45/199/1189). */
-export function scoreLandCostDiscounts(ctx: CivEvalContext, civ: Civ, age: EvalAge, activeEcoRows: readonly EcoRowLike[], addF: (s: string) => void): number {
+/** Data-driven villager population-space reduction detector (attribute 110 on unit 83 or villager class 4). */
+export function findVillagerPopReductionTech(
+  ctx: CivEvalContext,
+  civEn: string,
+  age: EvalAge,
+  status: Readonly<Record<string, number>>,
+): VillagerPopTechInfo | null {
+  for (const t of ctx.core.techs) {
+    if (t.age > age || !t.civs.includes(civEn) || status['t' + t.id] !== 1) continue;
+    const ecoEffects = DAT.techs[t.en]?.eco ?? [];
+    const hit = ecoEffects.find(
+      (e) => e.a === 110 && e.op === 'set' && typeof e.v === 'number' && e.v < 0 && e.v > -1 && ((e.t?.includes(VILLAGER_ID) ?? false) || e.cls === 4),
+    );
+    if (!hit) continue;
+    const parts: string[] = [];
+    if (t.cost.Food) parts.push(`${t.cost.Food}食`);
+    if (t.cost.Wood) parts.push(`${t.cost.Wood}木`);
+    if (t.cost.Gold) parts.push(`${t.cost.Gold}金`);
+    if (t.cost.Stone) parts.push(`${t.cost.Stone}石`);
+    return { techId: t.id, zh: t.zh, reductionPct: Math.round((1 - Math.abs(hit.v)) * 100), costText: parts.join('') };
+  }
+  return null;
+}
+
+/** F5: Land unit & building cost discounts (age-tiered, excluding Villager 83, mule carts, Dock ships, and water buildings). */
+export function scoreLandCostDiscounts(
+  ctx: CivEvalContext,
+  civ: Civ,
+  age: EvalAge,
+  activeEcoRows: readonly EcoRowLike[],
+  addF: (s: string) => void,
+  goldState: GoldState = 'full',
+): number {
   let f5 = 0;
   for (const d of DAT.costDiscounts[civ.en] ?? []) {
     const landUnits = new Set<number>();
@@ -37,10 +77,12 @@ export function scoreLandCostDiscounts(ctx: CivEvalContext, civ: Civ, age: EvalA
     let isGoldOnly = false;
     let isWoodOrFoodOnly = false;
     for (const g of d.groups) {
+      const groupGoldOnly = g.res.length === 1 && g.res[0] === 'Gold';
+      if (goldState === 'none' && groupGoldOnly) continue;
       const drop = Math.max(0, 1 - tierAtAge(g.tiers, age));
       if (drop > bestDrop) bestDrop = drop;
       for (const uid of g.units) {
-        if (uid === 83 || WATER_BUILDING_IDS.has(uid)) continue;
+        if (uid === VILLAGER_ID || uid === MULE_CART_ID || WATER_BUILDING_IDS.has(uid)) continue;
         const u = ctx.core.unitById[uid];
         const b = ctx.core.buildingById[uid];
         if (uid === 50 || uid === 109) {
@@ -51,7 +93,7 @@ export function scoreLandCostDiscounts(ctx: CivEvalContext, civ: Civ, age: EvalA
           landUnits.add(uid);
         }
       }
-      if (g.res.length === 1 && g.res[0] === 'Gold') isGoldOnly = true;
+      if (groupGoldOnly) isGoldOnly = true;
       if (g.res.length === 1 && (g.res[0] === 'Wood' || g.res[0] === 'Food')) isWoodOrFoodOnly = true;
     }
     if (!landUnits.size || bestDrop <= 0.01) continue;
@@ -70,7 +112,8 @@ export function scoreLandCostDiscounts(ctx: CivEvalContext, civ: Civ, age: EvalA
     f5 += Math.min(0.8, 0.3 + Math.min(5, bldgFlat.length) * 0.1);
     addF('建筑木材固定折价');
   }
-  if (civ.en === 'Poles') {
+  const hasStoneToGold = activeEcoRows.some((r) => r.effects.some((e) => e.kind === 'res' && e.res === 241));
+  if (goldState === 'full' && hasStoneToGold) {
     f5 += 0.65;
     addF('采石额外返还黄金');
   }
@@ -78,7 +121,13 @@ export function scoreLandCostDiscounts(ctx: CivEvalContext, civ: Civ, age: EvalA
 }
 
 /** Extra objective F2 gather/yield bonuses derived strictly from eco.json resource/row triggers. */
-export function scoreExtraF2Bonuses(activeEcoRows: readonly EcoRowLike[], resIds: ReadonlySet<number>, age: EvalAge, addF: (s: string) => void): number {
+export function scoreExtraF2Bonuses(
+  activeEcoRows: readonly EcoRowLike[],
+  resIds: ReadonlySet<number>,
+  age: EvalAge,
+  addF: (s: string) => void,
+  goldState: GoldState = 'full',
+): number {
   let gain = 0;
   if (resIds.has(254)) {
     gain += 0.85;
@@ -92,7 +141,7 @@ export function scoreExtraF2Bonuses(activeEcoRows: readonly EcoRowLike[], resIds
     gain += 0.65;
     addF('伐木同步附带食物副产');
   }
-  if (resIds.has(298)) {
+  if (goldState === 'full' && resIds.has(298)) {
     gain += 0.55;
     addF('牧羊/狩猎/捕鱼同步附带黄金');
   }
@@ -145,6 +194,7 @@ export function collectEcoUnmodeled(
   age: EvalAge,
   resIds: ReadonlySet<number>,
   hasFcEcoAura: boolean,
+  popTech?: VillagerPopTechInfo | null,
 ): string[] {
   const unmodeled: string[] = [];
   const addUnm = (s: string) => {
@@ -173,24 +223,26 @@ export function collectEcoUnmodeled(
   if (bon.some((line) => /磨坊、木料和采矿场建成后/.test(line))) addUnm('磨坊/木料/采矿场建成返还食物与石头的建造节奏未压入单标量');
   if (bon.some((line) => /军事生产建筑和码头建成后/.test(line))) addUnm('军事建筑与码头建成获得 +55 食物的爆兵节奏未压入单标量');
   if (hasFcEcoAura) addUnm('强化教堂范围采集光环覆盖率取决于基地布局，未压入单标量');
+  if (popTech) {
+    addUnm(`${popTech.zh}（村民/僧侣人口占用 −${popTech.reductionPct}%）按 200 人口满编估算，未实测客户端小数人口取整与实战兵农配比`);
+  }
   return unmodeled.slice(0, 3);
 }
 
 /**
- * Qualitative age-gated delta added to full-gold economy score under goldState='none'.
- * Transparently rewards market fees, relic bonuses, combat gold units, and infinite/event passive gold streams.
- * Explicitly awards +0.0 to Spanish res:269 (+20 gold per tech researched), which has a finite one-time cap.
+ * Independent raw-score component for market fees, relic bonuses, combat gold units, and passive gold streams
+ * under goldState='none'. Spanish res:269 is a finite one-time cap and intentionally contributes zero.
  */
-export function computeEcoNoGoldResilienceDelta(ctx: CivEvalContext, civEn: string, age: EvalAge, activeEcoRows: readonly EcoRowLike[]): number {
-  let delta = age === 4 ? -0.7 : age === 3 ? -0.5 : -0.3;
+export function scoreEcoNoGoldResilience(ctx: CivEvalContext, civEn: string, age: EvalAge, activeEcoRows: readonly EcoRowLike[]): number {
+  let gain = 0;
 
   const uniqueMarket = MARKET_DATA.uniqueFees[civEn];
   if (MARKET_DATA.civFees[civEn]) {
-    delta += 1.0;
+    gain += 1.45;
   } else if (uniqueMarket && (ctx.core.techById[uniqueMarket.tech]?.age ?? 99) <= age) {
-    delta += 0.6;
+    gain += 0.75;
   } else if (marketHasGuilds(civEn) && (ctx.core.techById[MARKET_DATA.guilds.tech]?.age ?? 99) <= age) {
-    delta += 0.3;
+    gain += 0.2;
   }
 
   if (age >= 3) {
@@ -200,15 +252,15 @@ export function computeEcoNoGoldResilienceDelta(ctx: CivEvalContext, civEn: stri
       if (tid !== null && tid !== undefined) {
         const t = ctx.core.techById[tid];
         if (!t || t.age > age) continue;
-        if (tid === 506) delta += 0.15;
-        else if (tid === 21) delta += 0.1;
+        if (tid === 506) gain += 0.25;
+        else if (tid === 21) gain += 0.12;
         continue;
       }
-      if (mod.operation === 'mul') delta += 0.4;
-      else if (mod.operation === 'set') delta += 0.3;
+      if (mod.operation === 'mul') gain += 0.65;
+      else if (mod.operation === 'set') gain += 0.45;
     }
     const hasFreeRelic = activeEcoRows.some((r) => /free relic/i.test(r.label ?? r.name ?? '') && r.effects.some((e) => e.kind === 'res' && e.res === 234));
-    if (hasFreeRelic) delta += 0.3;
+    if (hasFreeRelic) gain += 0.25;
   }
 
   let combatGoldBonus = 0;
@@ -218,21 +270,22 @@ export function computeEcoNoGoldResilienceDelta(ctx: CivEvalContext, civEn: stri
     if (!u || !u.civs.includes(civEn)) continue;
     if (trainingUnitAge(civEn, u.id, u.age) > age) continue;
     const autoMul = ctx.generateResource.resources?.[String(entry.resMul)]?.autoMul?.[civEn];
-    const bonus = autoMul && autoMul > 1.01 ? 0.35 : 0.25;
+    const bonus = autoMul && autoMul > 1.01 ? 0.4 : 0.28;
     if (bonus > combatGoldBonus) combatGoldBonus = bonus;
   }
-  delta += combatGoldBonus;
+  gain += combatGoldBonus;
 
   const hasRes = (resId: number, val?: number) =>
     activeEcoRows.some((r) => r.effects.some((e) => e.kind === 'res' && e.res === resId && (val === undefined || e.v === val)));
   const b1021 = ctx.core.buildingById[1021];
-  if (b1021 && b1021.civs.includes(civEn) && buildingAge(b1021, civEn, ctx.trees) <= age) delta += 1.1;
+  if (b1021 && b1021.civs.includes(civEn) && buildingAge(b1021, civEn, ctx.trees) <= age) gain += 2.35;
   const t754 = ctx.core.techById[754];
-  if (t754 && t754.age <= age && t754.civs.includes(civEn)) delta += 0.9;
+  if (t754 && t754.age <= age && t754.civs.includes(civEn)) gain += 1.25;
   const t629 = ctx.core.techById[629];
-  if (t629 && t629.age <= age && t629.civs.includes(civEn)) delta += 0.8;
-  if (hasRes(241)) delta += 0.6;
-  if (hasRes(298)) delta += 0.3;
+  if (t629 && t629.age <= age && t629.civs.includes(civEn)) gain += 1.2;
+
+  if (hasRes(241)) gain += 0.5;
+  if (hasRes(298)) gain += 0.35;
 
   const hasMountedInAge = ALL_MIL_BRANCHES.cavalry.some((b) =>
     b.unitIds.some((uid) => {
@@ -240,8 +293,8 @@ export function computeEcoNoGoldResilienceDelta(ctx: CivEvalContext, civEn: stri
       return !!u && u.civs.includes(civEn) && trainingUnitAge(civEn, u.id, u.age) <= age;
     }),
   );
-  if (hasRes(33, 26) && hasMountedInAge) delta += 0.15;
-  if (hasRes(291)) delta += 0.15;
+  if (hasRes(33, 26) && hasMountedInAge) gain += 0.2;
+  if (hasRes(291)) gain += 0.2;
 
-  return delta;
+  return gain;
 }

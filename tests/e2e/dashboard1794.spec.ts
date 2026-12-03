@@ -56,7 +56,7 @@ test('issue 1794 dashboard: /dashboard/ static 200, cold land zero naval bytes, 
   await expect(page.getByRole('tab', { name: '资源与经济杠杆', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '战斗断点与团队红利', exact: true })).toBeVisible();
   await expect(page.locator('#dash-scissors')).toContainText('孟加拉');
-  await expect(page.locator('#dash-scissors')).toContainText('−4.26');
+  await expect(page.locator('#dash-scissors')).toContainText('−4.21');
   await expect(page.locator('#dash-age-windows')).toContainText('西西里');
   await expect(page.locator('#dash-polarization')).toContainText('葡萄牙');
   await expect.poll(() => evalRequests(page).filter((url) => url.includes('naval')).length).toBe(0);
@@ -66,7 +66,7 @@ test('issue 1794 dashboard: /dashboard/ static 200, cold land zero naval bytes, 
   expect(evalRequests(page).some((url) => url.includes('a3_none') || url.includes('a2_none'))).toBe(false);
 
   await page.locator('#dash-scissors .dash-segmented').first().getByRole('button', { name: '城堡', exact: true }).click();
-  await expect(page.locator('#dash-scissors')).toContainText('−4.13');
+  await expect(page.locator('#dash-scissors')).toContainText('−4.10');
   await expect.poll(() => evalRequests(page).some((url) => /civ_evaluation_a3_none-[^/]*\.json/.test(url))).toBe(true);
   await page.locator('#dash-scissors .dash-segmented').first().getByRole('button', { name: '封建', exact: true }).click();
   await page.locator('#dash-scissors .dash-segmented').nth(1).getByRole('button', { name: '缺金主战 4 轴峰值', exact: true }).click();
@@ -142,7 +142,7 @@ test('issue 1794 dashboard isolated slice failure retries only the failed slice 
 
   await page.unroute(/civ_evaluation_a3_none-[^/]*\.json$/, abortA3None);
   await errorCard.getByRole('button', { name: '重新加载当前切片', exact: true }).click();
-  await expect(page.locator('#dash-scissors')).toContainText('−4.13');
+  await expect(page.locator('#dash-scissors')).toContainText('−4.10');
   await expect(page.locator('#dash-scissors .dash-error')).toHaveCount(0);
   await expect(page.locator('#dash-age-windows')).toContainText('西班牙');
   errors.get(page)?.splice(0);

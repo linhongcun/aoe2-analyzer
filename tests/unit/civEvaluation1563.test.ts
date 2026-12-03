@@ -176,11 +176,11 @@ describe('Issue 1563: 陆战 7 维客观评估引擎与数据复现', () => {
     }
 
     const ecoDirect = evaluateEconomyAxis(ctx, 4);
-    expect(ecoDirect.Khmer!.score).toBe(7.0);
+    expect(ecoDirect.Khmer!.score).toBe(7.2);
     expect(ecoDirect.Khmer!.factors.join(' ')).toContain('免交付农田结构设施');
     expect(ecoDirect.Khmer!.unmodeled.join(' ')).toContain('房屋可驻扎 5 名村民');
     expect(ecoDirect.Mayans!.unmodeled.join(' ')).toContain('资源持续时间 +15%');
-    expect(ecoDirect.Persians!.score).toBe(8.8);
+    expect(ecoDirect.Persians!.score).toBe(8.9);
   });
 
   it('全 56 文明 × 7 轴反塌缩硬指标均远低于 80%，土耳其长短板与无骑兵文明归零准确', () => {
