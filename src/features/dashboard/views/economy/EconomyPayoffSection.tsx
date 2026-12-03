@@ -7,7 +7,9 @@ import { RES_ZH } from '../../../../domain/ratings';
 import { DashboardSegmented } from '../../components/DashboardPrimitives';
 import { TechIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
-import { CivChipLink, EconomyCard, EconomyRankingList, EconomySection, Num } from './economyShared';
+import { CivChipLink, EconomyCard, EconomyRankingList, EconomySection, Num,
+  joinWarnings,
+} from './economyShared';
 
 export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
   const [target, setTarget] = useState<number>(202);
@@ -23,7 +25,7 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
       id="dash-econ-payoff"
       kicker="B · ECO PAYBACK"
       title="经济科技回本排行"
-      desc={<>统一假设科技解锁时代、对应资源恰好 <Num>10 人</Num>、单程 <Num>3 格</Num>、观察 <Num>10 分钟</Num>；四态互斥分桶覆盖全部 <Num>56 文明</Num>。</>}
+      desc={<>统一按科技解锁时代、<Num>10 名</Num>村民采集对应资源、单程 <Num>3 格</Num>、观察 <Num>10 分钟</Num>测算；全部 <Num>56 国</Num>按四类状态分开列清。</>}
     >
       <div className="econ-payoff-controls">
         <DashboardSegmented<number>
@@ -33,20 +35,20 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
           options={PAYOFF_TARGETS.map((id) => ({ value: id, label: ctx.core.techById[id]?.zh ?? String(id) }))}
           className="econ-tech-segmented"
         />
-        <DashboardSegmented<'fast' | 'slow'> label="榜单方向" value={direction} onChange={(v) => { setDirection(v); setExpanded(false); }} options={[{ value: 'fast', label: '回本最快' }, { value: 'slow', label: '回本最慢' }]} />
+        <DashboardSegmented<'fast' | 'slow'> label="排序" value={direction} onChange={(v) => { setDirection(v); setExpanded(false); }} options={[{ value: 'fast', label: '回本最快' }, { value: 'slow', label: '回本最慢' }]} />
       </div>
       <div className="econ-payoff-summary">
         <EconomyCard title={<><TechIcon t={tech} /> {result.techZh}</>} note={<>{RES_ZH[result.resource]}经济 · 前置 {result.prereqs.length ? result.prereqs.map((id) => ctx.core.techById[id]?.zh).join(' + ') : '无'}</>}>
           <div className="econ-bucket-counts">
-            <span>免费已获 <Num>{result.freeRows.length}</Num></span>
-            <span>有限值可比 <Num>{result.finiteRows.length}</Num></span>
-            <span>未完整计入 <Num>{result.incompleteRows.length}</Num></span>
-            <span>本文明不可用 <Num>{result.unavailableRows.length}</Num></span>
+            <span>免费获得 <Num>{result.freeRows.length}</Num></span>
+            <span>可算回本 <Num>{result.finiteRows.length}</Num></span>
+            <span>收益未算全 <Num>{result.incompleteRows.length}</Num></span>
+            <span>不能研究 <Num>{result.unavailableRows.length}</Num></span>
           </div>
         </EconomyCard>
       </div>
       <div className="econ-payoff-layout">
-        <EconomyCard title={direction === 'fast' ? '回本最快' : '回本最慢'} note="大常规并列基线默认折叠为一条摘要行，展开后保留焦点并列出全部文明。">
+        <EconomyCard title={direction === 'fast' ? '回本最快' : '回本最慢'} note="大量常规并列文明默认折叠为 1 行，展开可查看全部。">
           <EconomyRankingList
             ranked={ranked}
             collapsed={collapsed}
@@ -66,23 +68,23 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
           />
         </EconomyCard>
         <div className="econ-bucket-column">
-          <EconomyCard className="econ-good-card" title="免费已获" note={result.freeRows.length ? '文明加成或科技树直接获得，不产生回本。' : '当前科技没有免费已获文明。'}>
+          <EconomyCard className="econ-good-card" title="免费获得" note={result.freeRows.length ? '文明加成或科技树直接获得，不需要计算回本。' : '当前科技没有免费获得文明。'}>
             {result.freeRows.length > 0 && <div className="econ-chip-list">{result.freeRows.map((row) => <Link key={row.civ} className="econ-civ-chip" to={row.href}>{row.civZh}</Link>)}</div>}
           </EconomyCard>
-          <EconomyCard className="econ-warning-card" title="未完整计入" note="保留原收益工具告警，绝不为了排序补齐缺失模型。">
+          <EconomyCard className="econ-warning-card" title="收益未算全" note="保留收益工具的原始提醒，不为了排序补造缺失数据。">
             {result.incompleteRows.length ? result.incompleteRows.map((row) => (
               <div key={row.civ} className="econ-warning-item">
                 <Link to={row.href}>{row.civZh}</Link>
-                <p>{row.warnings.join('；')}</p>
+                <p>{joinWarnings(row.warnings)}</p>
               </div>
-            )) : <p className="econ-empty">当前科技没有未完整计入文明。</p>}
+            )) : <p className="econ-empty">当前科技没有收益未算全文明。</p>}
           </EconomyCard>
-          <EconomyCard title="本文明不可用" note="不可用文明只链科技树，绝不生成回本目标链接。">
+          <EconomyCard title="不能研究" note="不能研究的文明只提供科技树链接，不生成回本链接。">
             {result.unavailableRows.length ? <div className="econ-chip-list">{result.unavailableRows.map((row) => <Link key={row.civ} className="econ-civ-chip muted" to={row.treeHref}>{row.civZh}</Link>)}</div> : <p className="econ-empty">全部 <Num>56 文明</Num>均可研究本科技。</p>}
           </EconomyCard>
         </div>
       </div>
-      <div className="econ-subhead"><h3><Icon name="info" /> 诚实边界：不做平行估算</h3></div>
+      <div className="econ-subhead"><h3><Icon name="info" /> 以下科技不参与通用回本排序</h3></div>
       <div className="econ-boundary-grid">
         {UNSUPPORTED_PAYOFF_TARGETS.map((item) => {
           const boundaryTech = ctx.core.techById[item.id]!;

@@ -1,15 +1,25 @@
 /** issue 1794: pure URL protocol for the extensible 1v1 dashboard shell. */
 import type { EvalAge, EvalTheater, GoldState } from './civEvaluationTypes';
 
-export const DASHBOARD_VIEW_KEYS = ['windows', 'ceilings', 'economy', 'combat'] as const;
+export const DASHBOARD_VIEW_KEYS = ['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat'] as const;
 export type DashboardViewKey = (typeof DASHBOARD_VIEW_KEYS)[number];
 export const DEFAULT_DASHBOARD_VIEW: DashboardViewKey = 'windows';
 
 export const DASHBOARD_RESERVED_LABELS: Readonly<Record<DashboardViewKey, string>> = Object.freeze({
-  windows: '时代窗口与无金剪刀差',
-  ceilings: '破阈值与早一时代',
-  economy: '资源与经济杠杆',
-  combat: '战斗断点与团队红利',
+  windows: '各时代强势',
+  nogold: '后期缺金榜',
+  ceilings: '满科之最',
+  early: '提前解锁',
+  economy: '经济与爆兵',
+  combat: '实战冷知识',
+});
+
+/** 历史迁出小节锚点单点静默重定向表（仅当未指定冲突的其他有效 tab 时生效）。 */
+export const DASHBOARD_LEGACY_ANCHOR_REDIRECTS: Readonly<
+  Record<string, { readonly target: DashboardViewKey; readonly sourceTab: DashboardViewKey }>
+> = Object.freeze({
+  '#dash-scissors': { target: 'nogold', sourceTab: 'windows' },
+  '#thresholds-early': { target: 'early', sourceTab: 'ceilings' },
 });
 
 export interface DashboardViewMeta {
@@ -49,14 +59,35 @@ function validSingleValue(values: readonly string[], accepted: readonly string[]
  * Resolve and canonicalize /dashboard query parameters. Unknown or offline tabs fall back to
  * windows with no view parameters; registered non-default views retain only their ownedParams.
  */
-export function resolveDashboardQuery(input: string | URLSearchParams, registeredViews: readonly DashboardViewMeta[]): DashboardQuery {
+export function resolveDashboardQuery(
+  input: string | URLSearchParams,
+  registeredViews: readonly DashboardViewMeta[],
+  hash = '',
+): DashboardQuery {
   const params = asParams(input);
   const original = originalSearch(input);
+  const rawHash = hash.trim();
+  const normalizedHash = rawHash.toLowerCase();
   const tabValues = params.getAll('tab');
   const invalidTab = firstNonEmpty(tabValues.filter((value) => !registeredViews.some((view) => view.key === value)));
   const validValues = tabValues.filter((value) => registeredViews.some((view) => view.key === value));
-  const requestedTab = invalidTab ? DEFAULT_DASHBOARD_VIEW : ((validValues[0] ?? DEFAULT_DASHBOARD_VIEW) as DashboardViewKey);
-  const activeView = registeredViews.find((view) => view.key === requestedTab) ?? registeredViews.find((view) => view.key === DEFAULT_DASHBOARD_VIEW);
+  let requestedTab = invalidTab ? DEFAULT_DASHBOARD_VIEW : ((validValues[0] ?? DEFAULT_DASHBOARD_VIEW) as DashboardViewKey);
+
+  // 迁出小节历史锚点单点重定向：仅在无非法 tab、目标视图已注册，且未显式指定其他无关 tab 时生效。
+  if (!invalidTab && normalizedHash) {
+    const legacy = DASHBOARD_LEGACY_ANCHOR_REDIRECTS[normalizedHash];
+    if (
+      legacy &&
+      registeredViews.some((view) => view.key === legacy.target) &&
+      (validValues.length === 0 || requestedTab === legacy.sourceTab || requestedTab === legacy.target)
+    ) {
+      requestedTab = legacy.target;
+    }
+  }
+
+  const activeView =
+    registeredViews.find((view) => view.key === requestedTab) ??
+    registeredViews.find((view) => view.key === DEFAULT_DASHBOARD_VIEW);
   if (!activeView) throw new Error('1v1 数据看板缺少默认 windows 视图注册。');
 
   const canonical = new URLSearchParams();
@@ -83,7 +114,7 @@ export function resolveDashboardQuery(input: string | URLSearchParams, registere
     tab: activeView.key,
     theater,
     search,
-    needsReplace: original !== search,
+    needsReplace: original !== search || rawHash.length > 0,
     ...(invalidTab ? { fallbackTab: invalidTab } : {}),
   };
 }

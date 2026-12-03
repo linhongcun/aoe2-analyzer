@@ -73,7 +73,7 @@ describe('issue 1796 economy dashboard shell and slice isolation components', ()
     await flush();
     await flush();
     const text = textOf(view);
-    for (const item of ['资源结构异类', '经济回本', '爆兵与前置施工', '圣物收益', '无粮兵线', '无金转化科技', '多人同建工期标杆', '1v1 圣物金流']) expect(text).toContain(item);
+    for (const item of ['省钱与免金', '科技回本', '双建筑爆兵', '圣物收益', '不花食物的兵线', '免金转化科技', '4 村民同建耗时对比', '1v1 圣物收益']) expect(text).toContain(item);
     expect(hostSections(view, 'dash-econ-resources')).toHaveLength(1);
     expect(hostSections(view, 'dash-econ-payoff')).toHaveLength(1);
     expect(hostSections(view, 'dash-econ-production')).toHaveLength(1);
@@ -95,9 +95,9 @@ describe('issue 1796 economy dashboard shell and slice isolation components', ()
       onRetryConstruction: retry,
     }));
     const text = textOf(view);
-    expect(text).toContain('切片数据加载失败');
+    expect(text).toContain('数据加载失败');
     expect(text).toContain('石料减免');
-    expect(text).toContain('建筑耐久');
+    expect(text).toContain('建筑血量排行');
     expect(text).toContain('拜占庭');
     expect(view.root.findAllByProps({ role: 'alert' })).toHaveLength(1);
     const button = view.root.findAllByType('button').find((node) => String(node.children.map((child) => (typeof child === 'string' ? child : '')).join('')).includes('重新加载') || textOf(view).includes('重新加载'));
@@ -115,8 +115,8 @@ describe('issue 1796 economy dashboard shell and slice isolation components', ()
     await flush();
     await flush();
     const text = textOf(view);
-    expect(text).toContain('切片数据加载失败');
-    expect(text).toContain('1v1 圣物金流');
+    expect(text).toContain('数据加载失败');
+    expect(text).toContain('1v1 圣物收益');
     expect(text).toContain('胡斯革新');
     expect(text).toContain('石料减免');
     expect(view.root.findAllByProps({ role: 'alert' }).length).toBeGreaterThanOrEqual(1);

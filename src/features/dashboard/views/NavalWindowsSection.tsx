@@ -31,7 +31,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
   const result = computed.result;
   let body;
   if (state.error || computed.computeError) {
-    body = <DashboardSliceError sliceLabel={`${EVAL_AGE_SHORT_ZH[age]}海战`} onRetry={state.retry} secondaryAction={{ label: '返回陆战视图', onClick: onReturnLand }} />;
+    body = <DashboardSliceError sliceLabel={`${EVAL_AGE_SHORT_ZH[age]}海战`} onRetry={state.retry} secondaryAction={{ label: '返回陆战', onClick: onReturnLand }} />;
   } else if (!result) {
     body = <DashboardSliceSkeleton label={`${EVAL_AGE_SHORT_ZH[age]}海战`} />;
   } else {
@@ -60,7 +60,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
         </div>
         <div className="dash-table-wrap">
           <table className="dash-table dash-naval-table">
-            <thead><tr><th>排名</th><th>文明</th><th>6 维综合</th><th>最高单轴</th><th>状态标注</th><th className="actions">验证动作</th></tr></thead>
+            <thead><tr><th>排名</th><th>文明</th><th>6 项均分</th><th>最高单项</th><th>缺线说明</th><th className="actions">核对</th></tr></thead>
             <tbody>
               {shown.map(({ rank, tied, item: row }) => {
                 const href = buildCompareEvalHref({ a: row.en, theater: 'naval', age });
@@ -83,7 +83,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
               return (
                 <li key={row.en}>
                   <div className="dash-mobile-head"><DashboardRankBadge rank={rank} tied={tied} /><DashboardCivName en={row.en} /></div>
-                  <dl><div><dt>6 维综合</dt><dd className="num nw">{formatAvgFromSum10(row.sum10, 6)}</dd></div><div><dt>最高单轴</dt><dd className="num nw">{formatTenth(row.max10)}</dd></div></dl>
+                  <dl><div><dt>6 项均分</dt><dd className="num nw">{formatAvgFromSum10(row.sum10, 6)}</dd></div><div><dt>最高单项</dt><dd className="num nw">{formatTenth(row.max10)}</dd></div></dl>
                   <DashboardCivActions en={row.en} compareHref={href} naval />
                 </li>
               );
@@ -98,13 +98,13 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
     <section id="dash-naval" className="dash-topic" aria-labelledby="dash-naval-title">
       <div className="dash-topic-head">
         <div>
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /> 04</p>
-          <h2 id="dash-naval-title">海战 6 维时代窗口与单项领跑（{EVAL_AGE_SHORT_ZH[age]}时代）</h2>
+          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /> 01</p>
+          <h2 id="dash-naval-title">海战各时代强弱与船线领跑（{EVAL_AGE_SHORT_ZH[age]}时代）</h2>
         </div>
         {result && <DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, theater: 'naval', age })} a={result.representative.a} b={result.representative.b} />}
       </div>
       <div className="dash-info-strip">
-        <p>海战全部战斗舰船均消耗黄金，固定按黄金充足口径评估（不设无金切换）；封建与城堡时代全 <span className="num nw">56 国</span>攻城舰船线未解锁（计 <span className="num nw">0</span>），全时代有 <span className="num nw">6</span> 个文明缺少爆破船线（计 <span className="num nw">0</span>），<span className="num nw">6</span> 轴均分保留全分母。</p>
+        <p>海战主力战船都消耗黄金，本榜固定按有金状态评估（无缺金切换）；封建与城堡全 <span className="num nw">56 国</span>尚未解锁攻城战船（计 <span className="num nw">0</span>），全时代有 <span className="num nw">6 国</span>缺少爆破船线（计 <span className="num nw">0</span>），<span className="num nw">6</span> 项均分保留完整分母。</p>
       </div>
       {body}
     </section>

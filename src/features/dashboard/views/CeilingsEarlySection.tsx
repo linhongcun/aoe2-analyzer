@@ -13,7 +13,7 @@ const KIND_LABEL: Record<EarlyKind, string> = { building: '建筑', unit: '单�
 function itemActions(item: EarlyUnlockItem): CeilingsAction[] {
   if (item.kind === 'tech') {
     return [
-      ...(item.techTreeHref ? [{ href: item.techTreeHref, label: '文明科技树验证', primary: true }] : []),
+      ...(item.techTreeHref ? [{ href: item.techTreeHref, label: '看文明科技树', primary: true }] : []),
       ...(item.techHref ? [{ href: item.techHref, label: '科技详情' }] : []),
     ];
   }
@@ -57,19 +57,19 @@ function EarlyCard({ item }: { item: EarlyUnlockItem }) {
           <dd className="num nw">{AGE_SHORT_ZH[item.earlyAge as keyof typeof AGE_SHORT_ZH]}</dd>
         </div>
         <div>
-          <dt>标准时代</dt>
+          <dt>多数文明解锁</dt>
           <dd className="num nw">{AGE_SHORT_ZH[item.modeAge as keyof typeof AGE_SHORT_ZH]}</dd>
         </div>
         <div>
-          <dt>众数占比</dt>
+          <dt>常规文明占比</dt>
           <dd className="num nw">
             {item.modeCount} / {item.totalCivs}
           </dd>
         </div>
       </dl>
       <p className="ceil-early-note">
-        目录基础时代为{AGE_SHORT_ZH[item.catalogAge as keyof typeof AGE_SHORT_ZH] ?? item.catalogAge}；
-        {item.kind === 'tech' ? '科技详情页头展示通用目录时代，具体提前时代请于文明科技树核验。' : '科技树节点与建筑可用时代经全文明严格唯一众数自动判定。'}
+        通用图鉴时代为{AGE_SHORT_ZH[item.catalogAge as keyof typeof AGE_SHORT_ZH] ?? item.catalogAge}；
+        {item.kind === 'tech' ? '点「看文明科技树」可核对提前解锁位置。' : '按全部可用文明中多数派的解锁时代判定。'}
       </p>
       <CeilingsActionBar actions={itemActions(item)} />
     </li>
@@ -99,12 +99,12 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
         </p>
         <div className="ceil-topic-titlerow">
           <h2 id="ceil-early-title">早一时代解锁清单</h2>
-          <p>从全文明科技树点亮节点与建筑可用时代自动检出，不设硬编码名单。</p>
+          <p>直接对比全 56 国科技树与建筑解锁时代自动检出，看看哪些文明能抢先出兵、起楼或升科技。</p>
         </div>
       </header>
       <div className="ceil-controls">
         <DashboardSegmented<AgeFilter>
-          label="提前时代"
+          label="解锁时代"
           value={ageFilter}
           options={[
             {
@@ -143,7 +143,7 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
           onChange={setAgeFilter}
         />
         <DashboardSegmented<KindFilter>
-          label="类别"
+          label="类型"
           value={kindFilter}
           options={[
             {
@@ -184,7 +184,7 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
       </div>
       <p className="ceil-list-note">
         共 <span className="num nw">{items.length}</span> 项：<span className="num nw">{kindCount('building')}</span> 建筑 /{' '}
-        <span className="num nw">{kindCount('unit')}</span> 单位 / <span className="num nw">{kindCount('tech')}</span> 科技。科技详情链接不携带时代参数。
+        <span className="num nw">{kindCount('unit')}</span> 单位 / <span className="num nw">{kindCount('tech')}</span> 科技。点科技详情仅查看通用词条，具体提前时代以文明科技树为准。
       </p>
       {filtered.length > 0 ? (
         <ul className="ceil-early-grid">
@@ -195,14 +195,14 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
       ) : (
         <CeilingsEmptyState
           icon="filter"
-          title="当前组合暂无早解锁条目"
+          title="当前筛选暂无提前解锁条目"
           actions={
             <button type="button" className="btn btn-secondary" onClick={reset}>
               重置筛选
             </button>
           }
         >
-          请切换提前时代或类别查看其他确定性结果。
+          请切换解锁时代或类型查看其他结果。
         </CeilingsEmptyState>
       )}
     </section>

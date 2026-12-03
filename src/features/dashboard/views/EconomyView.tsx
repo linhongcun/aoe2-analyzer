@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { validRelicIncomeData, type RelicIncomeData } from '../../../domain/relicIncome';
 import { CONSTRUCTION_BENCHMARKS } from '../../../domain/dashboardEconomyTypes';
-import { DashboardSliceError } from '../components/DashboardPrimitives';
+import { DashboardSliceError, readDashboardFocusSection } from '../components/DashboardPrimitives';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { Icon } from '../../../shared/ui/Icon';
@@ -24,7 +25,7 @@ function EconomyLoading() {
     <div className="econ-loading" role="status" aria-live="polite" aria-busy="true">
       <span className="dash-skeleton-bar" />
       <span className="dash-skeleton-bar short" />
-      <p>正在按需加载经济、施工与圣物数据模块，请稍候…</p>
+      <p>正在加载经济与爆兵数据…</p>
     </div>
   );
 }
@@ -34,7 +35,7 @@ function EconomyFatalError({ onRetry }: { onRetry: () => void }) {
     <div className="econ-fatal" role="alert">
       <div>
         <h2><Icon name="triangle-alert" /> 数据加载失败</h2>
-        <p>数据加载失败：经济科技或多人施工数据模块加载失败，请检查网络连接后重试；其他已加载的看板视图缓存不受影响。</p>
+        <p>经济或施工数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
       </div>
       <button type="button" className="btn btn-primary" onClick={onRetry}><Icon name="rotate-ccw" /> 重新加载</button>
     </div>
@@ -42,6 +43,9 @@ function EconomyFatalError({ onRetry }: { onRetry: () => void }) {
 }
 
 export default function EconomyView() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const focusSection = readDashboardFocusSection(location.state);
   const coreTrees = useCoreTrees();
   const core = coreTrees.core.data;
   const trees = coreTrees.trees.data;
@@ -99,24 +103,27 @@ export default function EconomyView() {
   );
   const donjon = useMemo(() => (ctx && construction.mod ? construction.mod.computeSicilianDonjon(ctx) : null), [ctx, construction.mod]);
 
+  useEffect(() => {
+    if (focusSection !== 'dash-econ-a2') return;
+    if (!coreTrees.core.data || !coreTrees.trees.data) return;
+    const target = document.getElementById('dash-econ-a2');
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    navigate({ pathname: '/dashboard', search: location.search }, { replace: true, state: null });
+  }, [focusSection, coreTrees.core.data, coreTrees.trees.data, navigate, location.search]);
+
   if (coreError) return <EconomyFatalError onRetry={coreTrees.retry} />;
   if (corePending || !ctx) return <EconomyLoading />;
 
   return (
     <div className="econ-view">
-      <nav className="econ-anchor-nav" aria-label="经济杠杆板块快跳">
-        <button type="button" onClick={() => jumpTo('dash-econ-resources')}><span>01</span>资源结构异类</button>
-        <button type="button" onClick={() => jumpTo('dash-econ-payoff')}><span>02</span>经济回本</button>
-        <button type="button" onClick={() => jumpTo('dash-econ-production')}><span>03</span>爆兵与前置施工</button>
-        <button type="button" onClick={() => jumpTo('dash-econ-relic')}><span>04</span>圣物收益</button>
+      <nav className="econ-anchor-nav" aria-label="经济与爆兵板块快跳">
+        <button type="button" onClick={() => jumpTo('dash-econ-resources')}><span>01</span> 省钱与免金</button>
+        <button type="button" onClick={() => jumpTo('dash-econ-payoff')}><span>02</span> 科技回本</button>
+        <button type="button" onClick={() => jumpTo('dash-econ-production')}><span>03</span> 双建筑爆兵</button>
+        <button type="button" onClick={() => jumpTo('dash-econ-construction')}><span>04</span> 建城与血量</button>
+        <button type="button" onClick={() => jumpTo('dash-econ-relic')}><span>05</span> 圣物收益</button>
       </nav>
-      <div className="econ-overview">
-        <div><strong>3 条</strong><span>无粮兵线</span></div>
-        <div><strong>4 项</strong><span>无金转化科技</span></div>
-        <div><strong>7 项</strong><span>通用经济科技回本</span></div>
-        <div><strong>4 组</strong><span>固定双建筑爆兵标杆</span></div>
-        <div><strong>3 类</strong><span>独立施工物理量</span></div>
-      </div>
       <EconomyUnitsSection ctx={ctx} />
       <EconomyPayoffSection ctx={ctx} />
       <EconomyProductionSection ctx={ctx} />
@@ -135,10 +142,10 @@ export default function EconomyView() {
         <EconomySection
           id="dash-econ-relic"
           kicker="C3 · RELIC INCOME"
-          title="1v1 圣物金流与立陶宛攻击档"
-          desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论未生效（atheism=none）；本切片失败不影响其他经济杠杆。</>}
+          title="1v1 圣物收益与立陶宛加攻"
+          desc={<>统一按存放 <Num>2 件</Num>圣物、观察 <Num>10 分钟</Num>、假设敌方未研究无神论测算；这一部分加载失败，不影响其他经济小节。</>}
         >
-          <DashboardSliceError sliceLabel="1v1 圣物金流" onRetry={() => {
+          <DashboardSliceError sliceLabel="1v1 圣物收益" onRetry={() => {
             setRelic((current) => ({ ...current, pending: true, error: false }));
             setRelicAttempt((value) => value + 1);
           }} />
@@ -147,10 +154,10 @@ export default function EconomyView() {
         <EconomySection
           id="dash-econ-relic"
           kicker="C3 · RELIC INCOME"
-          title="1v1 圣物金流与立陶宛攻击档"
-          desc={<>统一 <Num>2 件</Num>、<Num>10 分钟</Num>、目标 <Num>100 金</Num>、无神论未生效（atheism=none）；本切片独立按需加载。</>}
+          title="1v1 圣物收益与立陶宛加攻"
+          desc={<>统一按存放 <Num>2 件</Num>圣物、观察 <Num>10 分钟</Num>、假设敌方未研究无神论测算；资源产出与立陶宛骑兵加攻分开展示。</>}
         >
-          <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">正在按需加载「1v1 圣物金流」数据切片…</div>
+          <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">正在加载「1v1 圣物收益」数据…</div>
         </EconomySection>
       ) : (
         <EconomyRelicSection data={relic.data} />

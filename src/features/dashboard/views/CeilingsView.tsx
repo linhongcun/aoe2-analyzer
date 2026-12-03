@@ -1,4 +1,4 @@
-/** issue 1795：破阈值天花板与早一时代解锁视图编排；核心目录与领域引擎全部按需加载。 */
+/** issue 1795：满科数据视图编排；核心目录与领域引擎全部按需加载。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
@@ -7,7 +7,6 @@ import type { DominanceCategoryFilter, DominanceMetricFilter, RangeCategoryFilte
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
 import CeilingsRangeSection from './CeilingsRangeSection';
 import CeilingsDominanceSection, { dominanceMetricColsForCategory } from './CeilingsDominanceSection';
-import CeilingsEarlySection from './CeilingsEarlySection';
 import './ceilings.css';
 
 type CeilingsEngineModule = typeof import('../../../domain/dashboardCeilings');
@@ -93,7 +92,7 @@ function CeilingsLoading() {
     <div className="dash-skeleton ceil-skeleton" role="status" aria-live="polite" aria-busy="true">
       <span className="dash-skeleton-bar" />
       <span className="dash-skeleton-bar short" />
-      <p>正在加载游戏目录与科技树数据，请稍候…</p>
+      <p>正在加载「满科之最」数据…</p>
     </div>
   );
 }
@@ -105,7 +104,7 @@ function CeilingsError({ onRetry }: { onRetry: () => void }) {
         <h3>
           <Icon name="triangle-alert" /> 数据加载失败
         </h3>
-        <p>数据加载失败：核心目录或科技树数据加载失败，请检查网络连接后重试；已加载的其他看板视图缓存不受影响。</p>
+        <p>核心目录或科技树数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
       </div>
       <div className="dash-error-actions">
         <button type="button" className="btn btn-primary" onClick={onRetry}>
@@ -132,7 +131,6 @@ export default function CeilingsView() {
   const core = coreTrees.core.data;
   const trees = coreTrees.trees.data;
   const pool = useMemo(() => (engine && core && trees ? engine.getCeilingsPool(core, trees) : null), [engine, core, trees]);
-  const earlyItems = useMemo(() => (engine && pool ? engine.computeEarlyUnlocks(pool) : null), [engine, pool]);
   const range = useMemo(() => (engine && pool ? engine.computeRangeBreakers(pool, rangeAge) : null), [engine, pool, rangeAge]);
   const includeOtherBuildings = dominanceCategory === 'building' || dominanceCategory === 'all';
   const dominanceDataset = useMemo(
@@ -171,21 +169,18 @@ export default function CeilingsView() {
   const pending = coreTrees.core.pending || coreTrees.trees.pending || engineRes.pending;
   const error = coreTrees.core.error || coreTrees.trees.error || engineRes.error;
   if (error) return <CeilingsError onRetry={retry} />;
-  if (pending || !range || !dominance || !earlyItems) return <CeilingsLoading />;
+  if (pending || !range || !dominance) return <CeilingsLoading />;
 
-  const earlyUnits = earlyItems.filter((item) => item.kind === 'unit').length;
-  const earlyTechs = earlyItems.filter((item) => item.kind === 'tech').length;
-  const earlyBuildings = earlyItems.length - earlyUnits - earlyTechs;
 
   return (
     <div className="ceil-view">
-      <div className="ceil-anchor-grid" aria-label="破阈值专题速览">
+      <div className="ceil-anchor-grid" aria-label="满科专题速览">
         <button type="button" className="ceil-anchor-card" onClick={() => jumpTo('thresholds-range')}>
           <span className="ceil-anchor-index num nw">01</span>
           <span className="ceil-anchor-copy">
-            <strong>射程破线榜</strong>
-            <span>
-              {AGE_LABEL[rangeAge]}当前 <span className="num nw">{range.folded.length}</span> 条按线去重
+            <strong>谁射程最远</strong>
+            <span className="ceil-anchor-sub">
+              {AGE_LABEL[rangeAge]}当前 <span className="num nw">{range.folded.length}</span> 条按兵线合并
             </span>
           </span>
           <Icon name="arrow-right" />
@@ -193,22 +188,11 @@ export default function CeilingsView() {
         <button type="button" className="ceil-anchor-card" onClick={() => jumpTo('thresholds-dominance')}>
           <span className="ceil-anchor-index num nw">02</span>
           <span className="ceil-anchor-copy">
-            <strong>满科 #1 霸主榜</strong>
-            <span>
+            <strong>各兵种满科第一</strong>
+            <span className="ceil-anchor-sub">
               <span className="num nw">{dominance.items.length}</span> 项{dominanceShowLower ? '展开' : '折叠'} /{' '}
               <span className="num nw">{dominance.totalCount}</span> 项全量 · <span className="num nw">{dominance.summaries.length}</span> 国上榜
               {selectedCiv ? ' · 已筛选文明' : ''}
-            </span>
-          </span>
-          <Icon name="arrow-right" />
-        </button>
-        <button type="button" className="ceil-anchor-card" onClick={() => jumpTo('thresholds-early')}>
-          <span className="ceil-anchor-index num nw">03</span>
-          <span className="ceil-anchor-copy">
-            <strong>早一时代解锁清单</strong>
-            <span>
-              <span className="num nw">{earlyItems.length}</span> 项（<span className="num nw">{earlyBuildings}</span> 建筑 /{' '}
-              <span className="num nw">{earlyUnits}</span> 单位 / <span className="num nw">{earlyTechs}</span> 科技）
             </span>
           </span>
           <Icon name="arrow-right" />
@@ -238,7 +222,6 @@ export default function CeilingsView() {
         onShowLowerFormsChange={setDominanceShowLower}
         onResetFilters={resetDominanceFilters}
       />
-      <CeilingsEarlySection items={earlyItems} />
     </div>
   );
 }

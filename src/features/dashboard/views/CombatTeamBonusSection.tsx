@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   filterTeamBonusHighlights,
@@ -58,22 +58,35 @@ export function CombatTeamBonusSection({ catalog }: { catalog: TeamBonusCatalog 
       <header className="dash-topic-head">
         <div>
           <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />03 TEAM BONUS</p>
-          <h2 id="combat-team-title">1v1 本方常驻团队加成红利</h2>
+          <h2 id="combat-team-title">1v1 自己也生效的团队加成</h2>
           <p>
-            在单排 1v1 中，本方团队加成仍然常驻生效。目录保留 <span className="num nw">{catalog.totalKept}/{catalog.totalCivs}</span> 国；建模标签只表示站内工具是否计入，不代表游戏内是否生效，也不代表强弱排名。
+            单排 1v1 时本方团队加成同样一直生效。收录 <span className="num nw">{catalog.totalKept}/{catalog.totalCivs}</span> 国；「已计入 / 部分计入 / 仅文本」只说明站内工具算了多少，不代表游戏内是否生效，也不是强弱排行。
           </p>
         </div>
       </header>
       <div className="combat-redline soft" role="note">
         <Icon name="info" />
         <p>
-          已排除纯贸易团队加成：{catalog.excluded.map((row, index) => <span key={row.civEn}>{index > 0 ? '、' : ''}<Link to={row.civHref}>{row.civZh}</Link></span>)}。这些加成在 1v1 无盟友贸易对象，不进入下方目录。
+          已排除纯贸易团队加成：<span className="dash-civ-list">
+            {catalog.excluded.map((row, index) => {
+              const hasNext = index < catalog.excluded.length - 1;
+              return (
+                <Fragment key={row.civEn}>
+                  <span className="dash-civ-item nw">
+                    <Link to={row.civHref}>{row.civZh}</Link>
+                    {hasNext ? '、' : ''}
+                  </span>
+                  {hasNext ? <wbr /> : null}
+                </Fragment>
+              );
+            })}
+          </span>。这两项在 1v1 没有队友可贸易，不进入下方列表。
         </p>
       </div>
       <div className="combat-filter-panel team" aria-label="团队加成筛选">
-        <DashboardSegmented<CategoryFilter> label="主类" value={category} options={categoryOptions} onChange={setCategory} />
+        <DashboardSegmented<CategoryFilter> label="用途" value={category} options={categoryOptions} onChange={setCategory} />
         <label className="combat-search">
-          <span className="dash-control-label">搜索文明 / 加成 / 标签</span>
+          <span className="dash-control-label">搜索文明、加成或标签</span>
           <span className="combat-searchbox">
             <Icon name="search" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="例如：视野、波斯、水图" />
@@ -81,11 +94,15 @@ export function CombatTeamBonusSection({ catalog }: { catalog: TeamBonusCatalog 
         </label>
         <div className="combat-checks">
           <label><input type="checkbox" checked={waterOnly} onChange={(event) => setWaterOnly(event.target.checked)} />只看水图 <span className="num nw">({catalog.waterCount})</span></label>
-          <label><input type="checkbox" checked={ageOnly} onChange={(event) => setAgeOnly(event.target.checked)} />只看时代前提 <span className="num nw">({catalog.agePrereqCount})</span></label>
+          <label><input type="checkbox" checked={ageOnly} onChange={(event) => setAgeOnly(event.target.checked)} />只看有时代限制 <span className="num nw">({catalog.agePrereqCount})</span></label>
         </div>
       </div>
       <div className="combat-team-summary" role="status">
-        显示 <span className="num nw">{visible.length} / {filtered.length}</span> 条；已计入 <span className="num nw">{catalog.countsByLevel.all}</span>、部分计入 <span className="num nw">{catalog.countsByLevel.part}</span>、仅文本 <span className="num nw">{catalog.countsByLevel.none}</span>
+        当前显示 <span className="num nw">{visible.length} / {filtered.length}</span> 条；<span className="num nw">工具已计入 {catalog.countsByLevel.all}、</span>
+        <wbr />
+        <span className="num nw">部分计入 {catalog.countsByLevel.part}、</span>
+        <wbr />
+        <span className="num nw">仅文字说明 {catalog.countsByLevel.none}</span>
       </div>
       {visible.length ? (
         <div className="combat-card-grid combat-team-grid">

@@ -6,7 +6,7 @@ import type { InsightPart } from '../../../domain/insights';
 import { formatCombatNumber } from '../../../domain/dashboardCombatBreakpoints';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitIcon } from '../../../shared/ui/art';
-import { DashboardCivName } from '../components/DashboardPrimitives';
+import { DashboardCivName, DashboardCivNames } from '../components/DashboardPrimitives';
 
 function ratioText(value: number): string {
   return `${value.toFixed(2).replace(/(\.\d)0$/, '$1')}×`;
@@ -53,7 +53,7 @@ function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }) {
     <div className="combat-subsection" id="dash-combat-counters">
       <div className="combat-subhead">
         <div>
-          <h3>2A 高倍类别克制</h3>
+          <h3>2A 高倍克制排行</h3>
           <p>
             非建筑、树木、船只与掠食动物类别中，类别加伤达到基础攻击 <span className="num nw">2.0×</span> 及以上的规范化条目；默认合并升级线，展开后逐形态核对。
           </p>
@@ -66,7 +66,7 @@ function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }) {
         <table className="combat-table">
           <caption className="sr-only">高倍类别克制清单</caption>
           <thead>
-            <tr><th>攻击形态</th><th>克制类别</th><th>加伤 / 基础</th><th>倍率</th><th>代表目标</th><th>复核</th></tr>
+            <tr><th>攻击单位</th><th>克制对象</th><th>额外伤 / 基础攻</th><th>额外倍数</th><th>对照目标</th><th>核对</th></tr>
           </thead>
           <tbody><CounterTableRows entries={rows} /></tbody>
         </table>
@@ -76,12 +76,12 @@ function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }) {
           <article key={entry.key} className="combat-mini-card">
             <div className="combat-mini-title"><UnitIcon u={entry.unit} /><strong>{entry.unit.zh}</strong><span className="num nw">{ratioText(entry.ratio)}</span></div>
             <p>克制 {entry.category}：<span className="num nw">+{entry.bonus} / {entry.baseAtk}</span>{entry.lineMemberCount > 1 && <span className="combat-muted"> · 同线 <span className="num nw">{entry.lineMemberCount} 形态</span></span>}</p>
-            <p>代表目标：{entry.targetUnit.zh} · <DashboardCivName en={entry.targetCiv} icon={false} /></p>
+            <p>对照目标：{entry.targetUnit.zh} · <DashboardCivName en={entry.targetCiv} icon={false} /></p>
             <CounterLinks entry={entry} />
           </article>
         ))}
       </div>
-      <p className="combat-footnote">代表目标优先选择对应类别护甲不超过 0 的中性单位；战象代表目标自动避开带额外伤害减免的文明。</p>
+      <p className="combat-footnote">对照目标优先选择对应类别护甲不超过 0 的中性单位；战象对照目标自动避开带额外伤害减免的文明。</p>
     </div>
   );
 }
@@ -92,7 +92,7 @@ function NegativeArmorExplorer({ catalog }: { catalog: NegativeArmorCatalog }) {
     <div className="combat-subsection" id="dash-combat-negative-armor">
       <div className="combat-subhead">
         <div>
-          <h3>2B 负护甲单位</h3>
+          <h3>2B 自带负护甲的单位</h3>
           <p>负护甲让对应类别加伤或近战主攻击产生「咬伤」。提供严格近战口径与全类别口径双切。</p>
         </div>
         <div className="dash-segmented" role="group" aria-label="负护甲口径">
@@ -160,13 +160,13 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
     <div className="combat-subsection" id="dash-combat-special">
       <div className="combat-subhead">
         <div>
-          <h3>2C 特殊机制与未完整建模边界</h3>
-          <p>左栏是 PK 已按共享伤害核心建模的机制，右栏是仍需人工注意的未完整建模边界。</p>
+          <h3>2C 特殊战斗机制与工具边界</h3>
+          <p>左栏是 PK 已按共享伤害核心建模的机制，右栏是仍需人工注意的工具尚未完全模拟的边界。</p>
         </div>
       </div>
       <div className="combat-special-grid">
         <section className="combat-special-pane" aria-labelledby="combat-modeled-title">
-          <h4 id="combat-modeled-title">PK 已建模</h4>
+          <h4 id="combat-modeled-title">单挑工具已算入</h4>
           <div className="combat-mini-stack">
             {catalog.bonusDamageReductions.map((item) => (
               <article key={item.civEn} className="combat-mini-card">
@@ -181,9 +181,9 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
             ))}
             {catalog.ignoreArmorLines.map((line) => (
               <article key={line.rootId} className="combat-mini-card">
-                <div className="combat-mini-title"><strong>{line.lineName}线无视护甲</strong><span className="combat-result-pill crossed">bit {line.ignoreBit}</span></div>
-                <p>{line.units.map((unit) => unit.zh).join(' / ')} · {line.civEns.map((en, i) => <span key={en}>{i > 0 ? '、' : ''}<DashboardCivName en={en} icon={false} /></span>)}</p>
-                {line.alsoResistsIgnoreArmor && <p className="combat-inline-note">同线单位也带 bit 2，可抵抗敌方的无视护甲。</p>}
+                <div className="combat-mini-title"><strong>{line.lineName}线无视护甲</strong><span className="combat-result-pill crossed">自带穿甲</span></div>
+                <p>{line.units.map((unit) => unit.zh).join(' / ')} · <DashboardCivNames ens={line.civEns} /></p>
+                {line.alsoResistsIgnoreArmor && <p className="combat-inline-note">同线单位也能抵挡敌方的「无视护甲」攻击。</p>}
                 <div className="combat-actions compact-row">
                   {line.duelHref && <Link className="combat-action compact primary" to={line.duelHref}>PK 验证</Link>}
                   <Link className="combat-action compact" to={line.unitHref}>单位详情</Link>
@@ -193,7 +193,7 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
             {catalog.ignoreArmorTechs.map((tech) => (
               <article key={tech.techId} className="combat-mini-card">
                 <div className="combat-mini-title"><strong>{tech.civZh}{tech.techZh}</strong><span className="combat-result-pill crossed">科技赋予</span></div>
-                <p>为 <span className="num nw">{tech.affectedUnitCount}</span> 个目录目标附加 bit 1 无视护甲；结算与普通攻击类别同时检查。</p>
+                <p>研发后让 <span className="num nw">{tech.affectedUnitCount}</span> 个单位获得「无视护甲」效果，结算时与常规护甲一起判定。</p>
                 <div className="combat-actions compact-row">
                   {tech.duelHref && <Link className="combat-action compact primary" to={tech.duelHref}>PK 验证</Link>}
                   <Link className="combat-action compact" to={`/civ/${tech.civEn}`}>文明详情</Link>
@@ -201,8 +201,8 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
               </article>
             ))}
             <article className="combat-mini-card">
-              <div className="combat-mini-title"><strong>bit 2 抵抗边界</strong><span className="num nw">{catalog.resistIgnoreArmorCount} 个单位</span></div>
-              <p>攻城武器、部分舰船与特定单位带抵抗位；即使攻击方无视近战/穿刺护甲，这些单位仍保留护甲结算。</p>
+              <div className="combat-mini-title"><strong>能挡住「无视护甲」的单位</strong><span className="num nw">{catalog.resistIgnoreArmorCount} 个单位</span></div>
+              <p>攻城武器、部分舰船与特定单位即使受到「无视护甲」攻击，仍会保留原本的护甲结算。</p>
               <div className="combat-actions compact-row">
                 <Link className="combat-action compact primary" to="/duel?a=1802.Armenians.4.f&b=548.Celts.4.f&m=1">复合弓打冲车</Link>
               </div>
@@ -210,7 +210,7 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
           </div>
         </section>
         <section className="combat-special-pane" aria-labelledby="combat-unmodeled-title">
-          <h4 id="combat-unmodeled-title">未完整建模</h4>
+          <h4 id="combat-unmodeled-title">工具尚未完全模拟</h4>
           <div className="combat-mini-stack">
             <article className="combat-mini-card combat-warning-card">
               <div className="combat-mini-title"><strong>精锐诸葛弩 vs 重型冲车</strong><span className="num nw">主箭 {formatCombatNumber(chu.mainArrowDamage)} 伤</span></div>
@@ -241,8 +241,8 @@ export function CombatMechanismsSection({ highCounters, negativeArmor, specialMe
       <header className="dash-topic-head">
         <div>
           <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />02 MECHANISMS</p>
-          <h2 id="combat-mechanisms-title">反直觉战斗机制</h2>
-          <p>系统扫描护甲类别、攻击类别、属性 24 与 combatAbility，把只看基础攻防就会误判的条目集中成可复核目录。</p>
+          <h2 id="combat-mechanisms-title">高倍克制、负护甲与特殊机制</h2>
+          <p>整理只看面板攻防容易看走眼的实战机制：高倍克制加伤、负护甲易伤、无视护甲与特殊减伤，并标明单挑工具已算与未算全的边界。</p>
         </div>
       </header>
       <HighCounterExplorer catalog={highCounters} />
