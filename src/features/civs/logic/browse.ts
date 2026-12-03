@@ -50,6 +50,35 @@ export function uniqueUnitLabel(uu: string): string {
   return zh || uu.trim();
 }
 
+export interface UniqueUnitEntry {
+  readonly name: string;
+  readonly space: string;
+  readonly type: string;
+  readonly sep: string;
+  readonly raw: string;
+  readonly plain: boolean;
+}
+
+/** 两级软换行的纯文本拆分；异常输入保持原文普通流，绝不改写可见文本。 */
+export function splitUniqueUnitLabel(label: string): UniqueUnitEntry[] {
+  const parts = label.split(/([、，])/u);
+  const entries: UniqueUnitEntry[] = [];
+  for (let index = 0; index < parts.length; index += 2) {
+    const body = parts[index] ?? '';
+    const sep = parts[index + 1] ?? '';
+    if (!body && !sep) continue;
+    const raw = `${body}${sep}`;
+    const match = body.match(/^(.+?)(\s*)(\([^)]+\))$/u);
+    if (!match) {
+      entries.push({ name: raw, space: '', type: '', sep: '', raw, plain: true });
+      continue;
+    }
+    const [, name = '', space = '', type = ''] = match;
+    entries.push({ name, space, type, sep, raw, plain: false });
+  }
+  return entries;
+}
+
 /**
  * 名称、类型、首发版本与必备单位/科技取交集。
  * 位置参数不读取。条件未加载完或含无效项时不放宽为全体。

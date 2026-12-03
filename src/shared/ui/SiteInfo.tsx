@@ -11,7 +11,7 @@ export function SiteVersionInfo() {
         {appVersion()}
       </span>
       {' · '}
-      <Link className="fitem" to="/about-data" data-t="footer-version">
+      <Link className="fitem" to="/about-data" data-t="footer-version" aria-label={`数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}>
         数据版本：{versionLabel(DATA_SOURCES)}
       </Link>
       {' · '}

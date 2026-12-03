@@ -107,12 +107,23 @@
 .td-research-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 16px;
-  align-items: start;
+  gap: 0;
+  align-items: stretch;
+  border-top: 1px solid var(--color-line);
 }
-.td-place {
+.td-research-grid > div {
+  min-width: 0;
+  padding: 14px 14px 14px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.td-research-grid > [data-t='catalog-time'] {
+  padding: 14px 0 14px 14px;
+  border-left: 1px solid var(--color-line);
+}
+.td-research-grid > .td-place {
   grid-column: 1 / -1;
   min-width: 0;
+  padding: 12px 0;
 }
 .td-payoff-wrap {
   margin: var(--space-2) 0 0;
@@ -131,7 +142,11 @@
   gap: 4px;
   margin-right: 8px;
   color: var(--color-text);
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -141,7 +156,11 @@
   gap: 6px;
   margin: 4px 0 0;
   color: var(--color-text);
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
 }
 .td-time svg {
   width: 16px;
@@ -149,6 +168,22 @@
   flex: 0 0 auto;
   color: var(--color-text-2);
 }
+@media (max-width: 430px) {
+  .td-research-grid > div {
+    padding: 10px 10px 10px 0;
+  }
+  .td-research-grid > [data-t='catalog-time'] {
+    padding: 10px 0 10px 10px;
+  }
+  .td-research-grid > .td-place {
+    padding: 8px 0;
+  }
+  .td-cost .res,
+  .td-time {
+    font-size: 22px;
+  }
+}
+
 .td-place-link {
   display: inline-flex;
   align-items: center;
@@ -256,7 +291,7 @@
   border-color: var(--color-border);
 }
 .td .detail-copy-button {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 
 @media (max-width: 900px) {
@@ -572,7 +607,7 @@
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--color-link);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-link);
   font-size: 14px;

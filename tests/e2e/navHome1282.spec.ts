@@ -160,19 +160,15 @@ test('#1282 顶栏数据徽章在 901–1280 双页合规不溢出，390/360 移
       await page.goto(`./#${route}`);
       await expect(page.locator('main')).not.toBeEmpty();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route}@${width}`).toBe(true);
-      const badge = page.locator('header.topbar .verbadge');
-      await expect(badge).toBeVisible();
-      const box = (await badge.boundingBox())!;
-      expect(box.height, `${route}@${width} height`).toBeGreaterThanOrEqual(44);
-      if (width < 1200) {
-        await expect(badge.locator('.verbadge-short')).toBeVisible();
-        await expect(badge.locator('.verbadge-full')).toBeHidden();
-        expect(box.width, `${route}@${width} width`).toBeGreaterThanOrEqual(68);
-      } else {
-        await expect(badge.locator('.verbadge-full')).toBeVisible();
-        await expect(badge.locator('.verbadge-short')).toBeHidden();
-      }
-      await expect(badge).toHaveAccessibleName(/数据版本.*来源/);
+      await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
+      const desktopControls = await page.locator('header.topbar a, header.topbar button').evaluateAll((els) =>
+        els.flatMap((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return [];
+          return r.width >= 44 && r.height >= 44 ? [] : [{ label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: r.width, h: r.height }];
+        }),
+      );
+      expect(desktopControls, `${route}@${width} 桌面顶栏可见控件应 >=44×44`).toEqual([]);
       const headerHeight = await page.locator('header.topbar').evaluate((el) => el.getBoundingClientRect().height);
       expect(headerHeight, `${route}@${width} 顶栏应单行不折行`).toBeLessThanOrEqual(72);
     }
@@ -180,7 +176,7 @@ test('#1282 顶栏数据徽章在 901–1280 双页合规不溢出，390/360 移
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`./#${route}`);
-      await expect(page.locator('header.topbar .verbadge')).toBeHidden();
+      await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
       const smallHeaderControls = await page.locator('header.topbar > a, header.topbar > button').evaluateAll((els) =>
         els.flatMap((el) => {
           const r = el.getBoundingClientRect();

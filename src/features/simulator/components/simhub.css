@@ -28,7 +28,7 @@
   width: 100%;
   max-width: none;
   box-sizing: border-box;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 #simhub .civpick,
 #simhub #srole {
@@ -56,7 +56,7 @@
 #simhub .sim-chips button,
 #simhub .sim-reset,
 #simhub .sim-empty button {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 #simhub .cp-trigger {
   display: flex;

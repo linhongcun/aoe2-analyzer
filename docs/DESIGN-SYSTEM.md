@@ -32,7 +32,7 @@
 - 工具页：`ToolShell`、`ToolPageHeader`、`ToolGrid`、`ToolFooter`、`CalcDock`、`SearchInput`、`CivPicker`、`UnitPicker`。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
 - 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
-- 计算与经济工具页统一采用「紧凑工具页头（`.ds-diamond` + `.ds-kicker` + 衬线 `<h1>` + `CalcDock`）→ 双层配置卡 ↔ 顶边语义色带结论卡」四层范式；输入控件圆角统一 `--radius-sm`、内容区按钮统一 `--radius-md`（`CalcDock` 维持 6px/4px 契约）；字段报错走条件 `aria-describedby`、页级汇总保持唯一 `role="alert"`；时间轴色带消费 `--color-timeline-*` 与 `--color-on-resource-light/dark`，移动端（`≤720px`）保持 `--lab: 64px` / 行高 `28px` / 条高 `22px` / `12px` 字号。
+- 计算与经济工具页统一采用「紧凑工具页头（`.ds-diamond` + `.ds-kicker` + 衬线 `<h1>` + `CalcDock`）→ 双层配置卡 ↔ 顶边语义色带结论卡」四层范式；圆角令牌阶梯为 `--radius-sm/md/lg/xl = 3/4/6/8px`，`--radius-pill` 仅留身份、分类、状态微标与细指示条。输入控件圆角统一 `--radius-sm`、内容区按钮统一 `--radius-md`；`CalcDock` 维持 `6px/4px` 独立契约，由 `calcDock.css` 与 `toolPageHeader.css` 共守 `var(--radius-lg)`。详情核心属性网格采用 `--color-surface` + `1px solid var(--color-line)` 细线分隔与 `--font-serif` 400 字重数值，长说明回退无衬线正文字阶；字段报错走条件 `aria-describedby`、页级汇总保持唯一 `role="alert"`；时间轴色带消费 `--color-timeline-*` 与 `--color-on-resource-light/dark`，移动端（`≤720px`）保持 `--lab: 64px` / 行高 `28px` / 条高 `22px` / `12px` 字号。
 
 ## 5. 对比度、颜色门禁与 1v1 防线
 

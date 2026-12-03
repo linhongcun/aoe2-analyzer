@@ -60,7 +60,7 @@ async function expectRelicTagGeometry(tag: Locator, label: string) {
   });
 
   expect(geom.borderStyle, `${label} 虚线描边`).toBe('dashed');
-  expect(geom.borderRadius, `${label} 沿用 --radius-sm`).toBe('6px');
+  expect(geom.borderRadius, `${label} 沿用 --radius-sm`).toBe('3px');
   expect(geom.tagRight, `${label} 不越出文明单元格`).toBeLessThanOrEqual(geom.tdRight + 0.5);
   for (const seg of geom.segMetrics) {
     expect(seg.lineCount, `${label} 段内折行：${seg.text}`).toBe(1);

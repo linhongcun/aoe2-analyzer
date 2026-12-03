@@ -38,6 +38,7 @@ import {
   type BrowseFilters,
 } from '../logic/browse';
 import { useSticky } from '../../../shared/utils/sticky';
+import { UniqueUnitText } from './uniqueUnitText';
 import CivCatalogResults from './CivCatalogResults';
 import './civ-browse.css';
 import './civ-list-links.css';
@@ -448,7 +449,9 @@ export default function CivList() {
                 <NumWrappedText text={detail.tb} />
               </p>
               <h4>独特单位</h4>
-              <p className="civ-uu">{uniqueUnitLabel(detail.uu)}</p>
+              <p className="civ-uu">
+                <UniqueUnitText label={uniqueUnitLabel(detail.uu)} />
+              </p>
               <Link className="civ-open-detail" to={browseDetailPath(detail.en, filters, conditions)} onClick={(event) => openListDetail(detail.en, event)}>
                 打开完整文明资料
                 <Icon name="arrow-right" />

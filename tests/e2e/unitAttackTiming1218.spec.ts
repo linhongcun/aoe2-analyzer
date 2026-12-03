@@ -101,7 +101,7 @@ test('#1231 铁浮屠的目录间隔与显示字段整宽对照，僧侣保留�
     const grid = (await timing.boundingBox())!;
     const strip = (await note.boundingBox())!;
     expect(strip.width).toBe(grid.width);
-    expect(strip.y - grid.y - grid.height).toBeCloseTo(8, 0);
+    expect(strip.y - grid.y - grid.height).toBeCloseTo(12, 0);
     expect(
       await note.locator('.num.nw').evaluateAll((nodes) => nodes.every((node) => new Set(Array.from(node.getClientRects(), (rect) => rect.top)).size === 1)),
     ).toBe(true);

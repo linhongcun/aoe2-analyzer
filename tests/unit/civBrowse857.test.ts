@@ -9,6 +9,7 @@ import {
   browseDetailPath,
   readBrowseReturn,
   suggestedRequirements,
+  splitUniqueUnitLabel,
   uniqueUnitLabel,
   writeBrowseQuery,
   type BrowseFilters,
@@ -59,6 +60,27 @@ describe('#857 文明列表筛选', () => {
   it('独特单位标签去掉英文对照', () => {
     const armenians = civs.find((civ) => civ.en === 'Armenians');
     expect(uniqueUnitLabel(armenians?.uu ?? '')).toBe('复合弓箭手 (步弓手)，牧师战士 (步兵)');
+  });
+
+  it('独特单位两级软换行拆分保持 56 文明原文逐字节一致', () => {
+    let entryCount = 0;
+    for (const civ of civs) {
+      const label = uniqueUnitLabel(civ.uu);
+      const entries = splitUniqueUnitLabel(label);
+      entryCount += entries.length;
+      expect(entries.map((entry) => entry.raw).join(''), civ.en).toBe(label);
+      for (const entry of entries.filter((item) => !item.plain)) {
+        expect(entry.type).toMatch(/^\([^)]+\)$/u);
+        expect(entry.raw).toBe(`${entry.name}${entry.space}${entry.type}${entry.sep}`);
+      }
+    }
+    expect(civs).toHaveLength(56);
+    expect(entryCount).toBe(86);
+    const armenians = splitUniqueUnitLabel('复合弓箭手 (步弓手)，牧师战士 (步兵)');
+    expect(armenians).toHaveLength(2);
+    expect(armenians[0]).toMatchObject({ name: '复合弓箭手', space: ' ', type: '(步弓手)', sep: '，', plain: false });
+    expect(splitUniqueUnitLabel('胡斯派战车 (攻城火药单位)、')[0]).toMatchObject({ name: '胡斯派战车', type: '(攻城火药单位)', sep: '、' });
+    expect(splitUniqueUnitLabel('无括号异常文本')[0]).toMatchObject({ raw: '无括号异常文本', plain: true });
   });
 
   it('重置写入会清掉位置与历史视图参数，并保留真正无关查询', () => {

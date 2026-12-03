@@ -201,7 +201,7 @@
 .civ-read .detail-copy-button,
 .civ-read .civ-list-link {
   border: 1px solid var(--civ-line-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--civ-ink-2);
 }

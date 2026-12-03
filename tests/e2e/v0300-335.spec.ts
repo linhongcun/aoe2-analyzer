@@ -23,12 +23,13 @@ test('#/about-data：当前数据版本的日期与固定来源一致', async ({
   expect(text).toContain(DATA_VERSION);
   expect(text).not.toContain('DE 185872（2026-09-22）');
 });
-test('顶栏徽章与页脚的数据版本与固定来源一致', async ({ page }) => {
-  await page.goto('./#/market', { waitUntil: 'networkidle' });
-  for (const loc of [page.locator('.verbadge'), page.locator('footer a[href$="#/about-data"]')]) {
-    await expect(loc.first()).toHaveAttribute('href', /#\/about-data$/);
-    expect(await loc.first().textContent()).toContain(DATA_VERSION);
-  }
+test('首页数据注记与页脚的数据版本与固定来源一致', async ({ page }) => {
+  await page.goto('./#/', { waitUntil: 'networkidle' });
+  await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
+  expect(await page.locator('.home-data-note').textContent()).toContain(DATA_VERSION);
+  const footerLink = page.locator('footer a[href$="#/about-data"]').first();
+  await expect(footerLink).toHaveAttribute('href', /#\/about-data$/);
+  expect(await footerLink.textContent()).toContain(DATA_VERSION);
 });
 
 // Steve 2026-10-22（PR #351 范围追加）：「关于数据」来源表的提交日期按北京时间。

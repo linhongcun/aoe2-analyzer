@@ -69,7 +69,7 @@
     min-height: 44px;
     padding: 0 var(--space-3);
     border: 1px solid var(--color-accent);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-md);
     background: var(--color-accent);
     color: var(--color-on-accent);
     font-size: var(--fs-sm);

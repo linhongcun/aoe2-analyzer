@@ -475,3 +475,63 @@ test('Issue 1750 桌面工具区右对齐 0px，窄屏两行布局且零横向�
   expect(mobile.hit.every((item) => item.width >= 44 && item.height >= 44)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('issue 1791 全部 56 文明独特单位 448 实例零断行零溢出且文本不变', async ({ page }) => {
+  const expected = Object.fromEntries(civs.map((civ) => [civ.en, (civ.uu.split('（')[0] ?? civ.uu).trim()]));
+  let instances = 0;
+  const failures: string[] = [];
+  for (const width of [1440, 1280, 390, 360]) {
+    for (const theme of ['light', 'dark']) {
+      await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
+      await page.setViewportSize({ width, height: width > 500 ? 900 : 844 });
+      await page.goto('./#/civs', { waitUntil: 'networkidle' });
+      await expect(page.locator('#grid .card')).toHaveCount(civs.length);
+      await page.evaluate(() => document.fonts.ready);
+      const result = await page.locator('#grid .card').evaluateAll((cards, expectedText) => {
+        const problems: string[] = [];
+        let count = 0;
+        for (const card of cards) {
+          const en = card.getAttribute('data-civ') ?? '?';
+          const uu = card.querySelector<HTMLElement>('[data-testid="civ-unique"]');
+          if (!uu) {
+            problems.push(`${en}:missing-uu`);
+            continue;
+          }
+          count += 1;
+          if ((uu.textContent ?? '') !== expectedText[en]) problems.push(`${en}:text`);
+          if (uu.scrollWidth > uu.clientWidth + 1) problems.push(`${en}:uu-overflow:${uu.scrollWidth - uu.clientWidth}`);
+          for (const entry of Array.from(uu.querySelectorAll<HTMLElement>('.civ-uu-entry'))) {
+            const er = entry.getBoundingClientRect();
+            const ur = uu.getBoundingClientRect();
+            if (er.width > ur.width + 1 || er.right > ur.right + 1) problems.push(`${en}:entry-overflow`);
+            for (const part of Array.from(entry.querySelectorAll<HTMLElement>('.civ-uu-name,.civ-uu-type'))) {
+              const rows = new Set(Array.from(part.getClientRects(), (rect) => Math.round(rect.top)));
+              if (rows.size !== 1) problems.push(`${en}:part-split:${part.textContent ?? ''}`);
+            }
+            const type = entry.querySelector<HTMLElement>('.civ-uu-type');
+            if (type && /^[、，]/u.test(type.textContent ?? '')) problems.push(`${en}:line-start-punctuation`);
+          }
+        }
+        return { count, problems };
+      }, expected);
+      instances += result.count;
+      failures.push(...result.problems.map((problem) => `${width}/${theme}/${problem}`));
+    }
+  }
+  expect(instances).toBe(448);
+  expect(failures).toEqual([]);
+});
+
+test('issue 1791 600px 紧凑态多单位文明右对齐无溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto('./#/civs', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await page.evaluate(() => document.fonts.ready);
+  for (const en of ['Wei', 'Wu', 'Shu', 'Bohemians']) {
+    const card = page.locator(`#grid .card[data-civ="${en}"]`);
+    await expect(card).toBeVisible();
+    const uu = card.locator('.civ-uu');
+    expect(await uu.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), en).toBe(true);
+    expect(await uu.evaluate((el) => getComputedStyle(el).textAlign), en).toBe('right');
+  }
+});
