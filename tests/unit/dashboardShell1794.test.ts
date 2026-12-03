@@ -49,6 +49,7 @@ describe('issue 1794 dashboard shell injected multi-view protocol', () => {
     });
     expect(registered.root.findAllByProps({ role: 'tablist' })).toHaveLength(1);
     expect(registered.root.findAllByProps({ role: 'tab' })).toHaveLength(DASHBOARD_VIEWS.length);
+    expect(DASHBOARD_VIEWS.map((view) => view.key)).toEqual(['windows', 'ceilings', 'economy', 'combat']);
     registered.unmount();
   });
 

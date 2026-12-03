@@ -1,0 +1,121 @@
+/** issue 1795：破阈值视图静态共享展示原语；本文件不得静态触碰核心目录分包。 */
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { civByEn } from '../../../data';
+import { CivIcon, img } from '../../../shared/ui/art';
+import { Icon } from '../../../shared/ui/Icon';
+import type { EarlyKind } from '../../../domain/dashboardCeilings';
+
+export function CeilingsEntityIcon({ kind, pic, zh }: { kind: EarlyKind; pic: number | string; zh: string }) {
+  const folder = kind === 'unit' ? 'units' : kind === 'building' ? 'buildings' : 'techs';
+  return (
+    <span className="ceil-entity-icon" aria-hidden="true">
+      <img src={img(`${folder}/${pic}.webp`)} alt="" loading="lazy" decoding="async" />
+      <span className="ceil-icon-alt">{zh}</span>
+    </span>
+  );
+}
+
+export function CeilingsCivChip({ en }: { en: string }) {
+  const civ = civByEn(en);
+  return (
+    <span className="ceil-civ-chip">
+      {civ && <CivIcon c={civ} alt="" />}
+      <span>{civ?.zh ?? en}</span>
+    </span>
+  );
+}
+
+/** 并列文明三枚直显，其余原地展开；按钮节点稳定以保留焦点。 */
+export function CeilingsCivChips({ civs }: { civs: readonly string[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? civs : civs.slice(0, 3);
+  const hidden = Math.max(0, civs.length - visible.length);
+  return (
+    <span className="ceil-civ-chips">
+      {visible.map((en) => (
+        <CeilingsCivChip key={en} en={en} />
+      ))}
+      {civs.length > 3 && (
+        <button type="button" className="ceil-civ-more" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+          {expanded ? (
+            '收起'
+          ) : (
+            <>
+              +<span className="num nw">{hidden}</span> 文明
+            </>
+          )}
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function CeilingsLeaderMeta({ leaders, totalCivs }: { leaders: readonly string[]; totalCivs: number }) {
+  const solo = leaders.length === 1;
+  return (
+    <span className="ceil-leader-meta">
+      <span className={solo ? 'ceil-badge solo' : 'ceil-badge tied'}>{solo ? '独占' : `${leaders.length} 国并列`}</span>
+      <span className="ceil-leader-count num nw">
+        {leaders.length} / {totalCivs}
+      </span>
+    </span>
+  );
+}
+
+export interface CeilingsAction {
+  href: string;
+  label: string;
+  title?: string;
+  primary?: boolean;
+  icon?: 'swords' | 'arrow-right';
+}
+
+export function CeilingsActionBar({ actions, className = '' }: { actions: readonly CeilingsAction[]; className?: string }) {
+  return (
+    <div className={`ceil-actions ${className}`.trim()}>
+      {actions.map((action) => (
+        <Link
+          key={`${action.href}:${action.label}`}
+          className={action.primary ? 'ceil-action primary' : 'ceil-action'}
+          to={action.href}
+          title={action.title}
+          aria-label={action.title}
+        >
+          {action.icon && <Icon name={action.icon} />}
+          <span>{action.label}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function CeilingsEmptyState({
+  icon,
+  title,
+  children,
+  actions,
+}: {
+  icon: 'crosshair' | 'filter' | 'database';
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="ceil-empty" role="status">
+      <Icon name={icon} />
+      <h3>{title}</h3>
+      <p>{children}</p>
+      {actions && <div className="ceil-empty-actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function CeilingsValue({ value, unit }: { value: ReactNode; unit?: string | null }) {
+  return (
+    <span className="ceil-value num nw">
+      {value}
+      {unit && <span className="ceil-value-unit">{unit}</span>}
+    </span>
+  );
+}

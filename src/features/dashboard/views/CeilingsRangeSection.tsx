@@ -1,0 +1,234 @@
+/** issue 1795：区块一射程破线榜（静态分包安全）。 */
+import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { Icon } from '../../../shared/ui/Icon';
+import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
+import type { RangeBreakerItem, RangeBreakersResult, RangeCategoryFilter } from '../../../domain/dashboardCeilings';
+import { DashboardSegmented } from '../components/DashboardPrimitives';
+import {
+  CeilingsActionBar,
+  CeilingsCivChips,
+  CeilingsEmptyState,
+  CeilingsEntityIcon,
+  CeilingsLeaderMeta,
+  CeilingsValue,
+  type CeilingsAction,
+} from './CeilingsShared';
+
+const CATEGORY_LABEL: Record<Exclude<RangeCategoryFilter, 'all'>, string> = { land: '陆战单位', naval: '海军单位', building: '防御建筑' };
+const fmtPlus = (value: number) => `+${String(Math.round(value * 100) / 100)}`;
+
+function itemActions(item: RangeBreakerItem): CeilingsAction[] {
+  const entityLabel = item.entityKind === 'unit' ? '单位' : '建筑';
+  const actions: CeilingsAction[] = [
+    {
+      href: item.simHref,
+      label: item.entityKind === 'unit' ? '满科模拟' : '建筑满科模拟',
+      title: `${item.entityKind === 'unit' ? '满科模拟' : '建筑满科模拟'}（${item.primaryCivZh}）`,
+      primary: true,
+    },
+    { href: item.detailHref, label: `${entityLabel}详情` },
+  ];
+  if (item.duelHref && item.opponentCivZh) {
+    actions.push({
+      href: item.duelHref,
+      label: `1v1 单挑 PK（vs ${item.opponentCivZh}）`,
+      title: `1v1 单挑 PK（${item.primaryCivZh} 对 ${item.opponentCivZh}）`,
+      icon: 'swords',
+    });
+  }
+  return actions;
+}
+
+function RangeRow({ item }: { item: RangeBreakerItem }) {
+  return (
+    <li className="ceil-range-row" data-entity={item.entityKind}>
+      <div className="ceil-row-main">
+        <CeilingsEntityIcon kind={item.entityKind} pic={item.pic} zh={item.zh} />
+        <div className="ceil-row-copy">
+          <div className="ceil-row-titleline">
+            <h3>{item.zh}</h3>
+            <span className={`ceil-kind-badge ${item.category}`}>{CATEGORY_LABEL[item.category]}</span>
+            {item.isMonkConversionRange && (
+              <span className="ceil-warn-badge">
+                <Icon name="triangle-alert" /> 招降射程
+              </span>
+            )}
+          </div>
+          <div className="ceil-leaders-line">
+            <CeilingsCivChips civs={item.leaders} />
+            <CeilingsLeaderMeta leaders={item.leaders} totalCivs={item.totalCivs} />
+          </div>
+        </div>
+      </div>
+      <div className="ceil-range-figure">
+        <CeilingsValue value={item.maxRng} unit="射程" />
+        <div className="ceil-range-diffs">
+          <span>
+            相对众数 <strong className="num nw">{fmtPlus(item.diffMode)}</strong>
+          </span>
+          <span>
+            相对基础值 <strong className="num nw">{fmtPlus(item.diffBase)}</strong>
+          </span>
+        </div>
+        <p className="ceil-range-base">
+          同代众数 <span className="num nw">{item.modeRng}</span> · 基础值 <span className="num nw">{item.baseRng}</span>
+        </p>
+      </div>
+      <CeilingsActionBar actions={itemActions(item)} />
+    </li>
+  );
+}
+
+export default function CeilingsRangeSection({
+  result,
+  age,
+  category,
+  showLowerForms,
+  cachedCounts,
+  onAgeChange,
+  onCategoryChange,
+  onShowLowerFormsChange,
+}: {
+  result: RangeBreakersResult;
+  age: CeilingsAge;
+  category: RangeCategoryFilter;
+  showLowerForms: boolean;
+  cachedCounts: Partial<Record<CeilingsAge, number>>;
+  onAgeChange: (age: CeilingsAge) => void;
+  onCategoryChange: (category: RangeCategoryFilter) => void;
+  onShowLowerFormsChange: (value: boolean) => void;
+}) {
+  const source = showLowerForms ? result.unfolded : result.folded;
+  const items = category === 'all' ? source : source.filter((item) => item.category === category);
+  const countOf = (key: RangeCategoryFilter) => (key === 'all' ? source.length : source.filter((item) => item.category === key).length);
+  const resetCategory = () => onCategoryChange('all');
+  const ageLabel = (value: CeilingsAge) => AGE_SHORT_ZH[value];
+  const imperialCount = cachedCounts[4];
+  const castleCount = cachedCounts[3];
+
+  return (
+    <section id="thresholds-range" className="dash-topic ceil-topic" aria-labelledby="ceil-range-title">
+      <header className="ceil-topic-head">
+        <p className="ds-kicker">
+          <Icon name="crosshair" />
+          RANGE BREAKERS
+        </p>
+        <div className="ceil-topic-titlerow">
+          <h2 id="ceil-range-title">射程破线榜</h2>
+          <p>同代满科射程严格高于全游众数，且领先文明足够稀缺的实体线。</p>
+        </div>
+      </header>
+      <div className="ceil-controls">
+        <DashboardSegmented<CeilingsAge>
+          label="时代"
+          value={age}
+          options={[4, 3, 2].map((value) => ({ value: value as CeilingsAge, label: ageLabel(value as CeilingsAge) }))}
+          onChange={onAgeChange}
+        />
+        <DashboardSegmented<RangeCategoryFilter>
+          label="类别"
+          value={category}
+          options={[
+            {
+              value: 'all',
+              label: (
+                <>
+                  全部 <span className="num nw">{countOf('all')}</span>
+                </>
+              ),
+            },
+            {
+              value: 'land',
+              label: (
+                <>
+                  陆战 <span className="num nw">{countOf('land')}</span>
+                </>
+              ),
+            },
+            {
+              value: 'naval',
+              label: (
+                <>
+                  海军 <span className="num nw">{countOf('naval')}</span>
+                </>
+              ),
+            },
+            {
+              value: 'building',
+              label: (
+                <>
+                  建筑 <span className="num nw">{countOf('building')}</span>
+                </>
+              ),
+            },
+          ]}
+          onChange={onCategoryChange}
+        />
+        <label className="ceil-check">
+          <input type="checkbox" checked={showLowerForms} onChange={(event) => onShowLowerFormsChange(event.currentTarget.checked)} />
+          <span>显示各线低阶破线形态</span>
+        </label>
+      </div>
+      <p className="ceil-list-note">
+        当前 {showLowerForms ? '展开' : '按线去重'} <span className="num nw">{items.length}</span> 条；入选条件为最大射程严格大于众数、领先文明少于一半且不超过{' '}
+        <span className="num nw">6</span> 国。
+      </p>
+      {items.length > 0 ? (
+        <ul className="ceil-range-list">
+          {items.map((item) => (
+            <RangeRow key={`${showLowerForms ? 'all' : 'top'}:${item.key}`} item={item} />
+          ))}
+        </ul>
+      ) : age === 2 ? (
+        <CeilingsEmptyState
+          icon="crosshair"
+          title="封建时代暂无破线射程条目"
+          actions={
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                aria-label={imperialCount !== undefined ? `切回帝王时代（${imperialCount} 条）` : '切回帝王时代'}
+                onClick={() => onAgeChange(4)}
+              >
+                切回帝王时代
+                {imperialCount !== undefined && (
+                  <>
+                    （<span className="num nw">{imperialCount}</span> 条）
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-label={castleCount !== undefined ? `查看城堡时代（${castleCount} 条）` : '查看城堡时代'}
+                onClick={() => onAgeChange(3)}
+              >
+                查看城堡时代
+                {castleCount !== undefined && (
+                  <>
+                    （<span className="num nw">{castleCount}</span> 条）
+                  </>
+                )}
+              </button>
+            </>
+          }
+        >
+          封建时代没有任何单位或防御建筑的满科射程严格突破同代众数；这是数据精确空结果，不是加载失败。
+        </CeilingsEmptyState>
+      ) : (
+        <CeilingsEmptyState
+          icon="filter"
+          title="当前类别暂无破线条目"
+          actions={
+            <button type="button" className="btn btn-secondary" onClick={resetCategory}>
+              重置类别筛选
+            </button>
+          }
+        >
+          请切换类别或时代查看其他确定性切片。
+        </CeilingsEmptyState>
+      )}
+    </section>
+  );
+}

@@ -27,6 +27,7 @@ export interface DashboardViewDef extends DashboardViewMeta {
 }
 
 const LazyWindowsView = lazy(() => import('./views/WindowsView'));
+const LazyCeilingsView = lazy(() => import('./views/CeilingsView'));
 const LazyEconomyView = lazy(() => import('./views/EconomyView'));
 const LazyCombatView = lazy(() => import('./views/CombatView'));
 const nw = (text: string) => createElement('span', { className: 'num nw' }, text);
@@ -56,6 +57,28 @@ const ECONOMY_SCOPE_BANNER: DashboardScopeBanner = {
     ),
 };
 
+const patchBuild = DATA_SOURCES.patch?.build ?? 188329;
+const ceilingsHeaderDesc = createElement(
+  'span',
+  null,
+  '由 DE ',
+  nw(String(patchBuild)),
+  ' 固定数据 ',
+  nw('100%'),
+  ' 确定性派生，聚合 ',
+  nw('1v1'),
+  ' 排位策略突出点与站内带参验算闭环。',
+);
+const ceilingsScopeBody = createElement(
+  'span',
+  null,
+  nw('1v1'),
+  ' 口径声明：基于 DE ',
+  nw(String(patchBuild)),
+  ' 确定性派生，满科含本方常驻团队加成且不含他方盟友加成；仅 ',
+  nw('1v1'),
+  ' 单排口径（排除贸易船、贸易车、商队旅馆与单文明专属实体），建筑不含异步驻军箭数；所有数值仅供策略对照，不代表实战胜率。',
+);
 const combatHeaderDesc = createElement(
   'span',
   null,
@@ -80,8 +103,7 @@ const combatRelatedLinks: readonly ToolRelatedLink[] = Object.freeze([
 ]);
 
 /**
- * Declarative dashboard view registry. The launch issue registers only windows;
- * later views append entries here without changing the shell or URL coordinator.
+ * Declarative dashboard view registry. Views append entries here without changing the shell or URL coordinator.
  */
 export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
@@ -90,6 +112,15 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
     shortDesc: '跨时代权力窗口、有金至缺金剪刀差、7 维极化度与海战 6 维窗口',
     ownedParams: ['theater'],
     component: LazyWindowsView,
+  },
+  {
+    key: 'ceilings',
+    label: '破阈值天花板与早一时代解锁',
+    shortDesc: '全游射程破线榜、满科 #1 霸主汇总与 56 国早一时代解锁清单',
+    ownedParams: [],
+    component: LazyCeilingsView,
+    headerDesc: ceilingsHeaderDesc,
+    scopeBody: ceilingsScopeBody,
   },
   {
     key: 'economy',

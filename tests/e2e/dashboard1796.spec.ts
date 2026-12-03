@@ -52,7 +52,7 @@ test('issue 1796 dashboard economy tab cold isolation, WAI-ARIA tabs, param clea
   await expect(page.locator('#dash-scissors')).toContainText('孟加拉');
   expect(assetRequests(page).filter((url) => /EconomyView|CombatView|relicIncome|construction/.test(url))).toEqual([]);
   await expect(page.locator('[role="tablist"]')).toHaveCount(1);
-  await expect(page.locator('[role="tab"]')).toHaveCount(3);
+  await expect(page.locator('[role="tab"]')).toHaveCount(4);
 
   await page.goto('./#/dashboard?theater=naval');
   await expect(page).toHaveURL(/#\/dashboard\?theater=naval$/);

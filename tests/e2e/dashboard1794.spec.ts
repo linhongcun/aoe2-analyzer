@@ -50,8 +50,9 @@ test('issue 1794 dashboard: /dashboard/ static 200, cold land zero naval bytes, 
   await expect(page.getByRole('heading', { level: 1, name: '1v1 数据看板' })).toBeVisible();
   await expect(page.locator('nav.mainnav [aria-current="page"]')).toHaveCount(1);
   await expect(page.locator('[role="tablist"]')).toHaveCount(1);
-  await expect(page.locator('[role="tab"]')).toHaveCount(3);
+  await expect(page.locator('[role="tab"]')).toHaveCount(4);
   await expect(page.getByRole('tab', { name: '时代窗口与无金剪刀差', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: '破阈值天花板与早一时代解锁', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '资源与经济杠杆', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '战斗断点与团队红利', exact: true })).toBeVisible();
   await expect(page.locator('#dash-scissors')).toContainText('孟加拉');
