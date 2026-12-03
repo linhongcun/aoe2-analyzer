@@ -59,7 +59,7 @@ async function assertUnifiedChapterBar(page: Page, selector: string, expectedTop
   expect(metrics.rows).toBe(1);
   expect(metrics.justify).toBe('flex-start');
   expect(metrics.flexWrap).toBe('nowrap');
-  const expectedGutter = Math.max(innerWidth <= 430 ? 14 : innerWidth <= 900 ? 16 : innerWidth <= 1100 ? 24 : 40, (innerWidth - 1200) / 2);
+  const expectedGutter = Math.max(page.viewportSize()!.width <= 430 ? 14 : page.viewportSize()!.width <= 900 ? 16 : page.viewportSize()!.width <= 1100 ? 24 : 40, (page.viewportSize()!.width - 1200) / 2);
   expect(Math.abs(metrics.paddingLeft - expectedGutter)).toBeLessThanOrEqual(1);
   expect(metrics.navHeight).toBeGreaterThanOrEqual(44);
   expect(metrics.navHeight).toBeLessThanOrEqual(47);
