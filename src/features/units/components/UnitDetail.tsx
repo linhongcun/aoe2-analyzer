@@ -6,7 +6,6 @@ import { civNote, dupPeers } from '../../../domain/dupNames';
 import { baseUnit } from '../../../domain/family';
 import { isChampiUnit } from '../../../domain/champiCounters';
 import { discountedCost, priceAge } from '../../../domain/costDiscount';
-import { confusablesOf } from '../../../data/confusables';
 import { unitInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
 import { stripQueryRelics } from '../../../domain/relicParams';
@@ -15,6 +14,7 @@ import { civStatus, makeSimContext, parseUnitPath, routeWithQueryCiv } from '../
 import { upgradeLine } from '../../../domain/units';
 import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountView, replaceUnitCiv } from '../../../domain/unitDetailView';
 import { supportsUnitCivRank } from '../../../domain/unitCivRank';
+import { resolveUnitPeers } from '../../../domain/unitPeers';
 import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
 import { trainingSites } from '../../../domain/unitTrainingSites';
 import { AgeImg, DlcBadgeL, img, UnitIcon } from '../../../shared/ui/art';
@@ -57,6 +57,7 @@ import { FormBar, FormDifference } from './UnitForms';
 import { UnitCivRank } from './UnitCivRank';
 import { UnitObtainSection } from './UnitObtainSection';
 import { UnitRelatedSection } from './UnitRelatedSection';
+import { UnitPeersSection } from './UnitPeersSection';
 import { UnitSimSection } from './UnitSimSection';
 import { TractionSiegeEntry } from './TractionSiegeEntry';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
@@ -71,6 +72,7 @@ const JUMPS = [
   ['unit-notes', '说明'],
   ['unit-reverse-counters', '反向查询'],
   ['unit-related', '相关'],
+  ['unit-peers', '同类对照'],
   ['unit-civ-rank', '各文明对照'],
   ['unit-sim', '科技模拟器'],
   ['unit-history', '更新日志'],
@@ -94,6 +96,8 @@ export default function UnitDetail() {
   const u = targetProjection?.unit;
   const invalidCombatProjection = targetProjection?.invalidFields.some((field) => ['atks', 'armc', 'arms'].includes(field)) ?? false;
   const showCivRank = supportsUnitCivRank(u, !!alternate, invalidCombatProjection);
+  const peerComparison = core && u ? resolveUnitPeers(u, core.units, { unitById: core.unitById, fam: core.fam }) : null;
+  const showPeers = Boolean(peerComparison);
   const timeline = useEntityTimeline('units', u ? String(u.id) : undefined);
   const savedReverseSession = readReverseCounterSession(reverseCounterSessionKey(rt?.id ?? null, context?.en ?? '', loc), loc);
   const hasSavedReverseReaderLocation = !!(savedReverseSession?.anchor || savedReverseSession?.fallbackAnchor);
@@ -110,6 +114,7 @@ export default function UnitDetail() {
     workspace,
     hasSavedReverseReaderLocation,
     showCivRank,
+    showPeers,
     treesReady: Boolean(trees),
     treesPending: resources.treesPending,
     treesError: resources.treesError,
@@ -157,12 +162,6 @@ export default function UnitDetail() {
   const notes = trees && !alternate ? upgradeNotes(line, core.units, avail) : [];
   const rel = trees ? unitRelatedTechs(makeSimContext(core.techs, trees), u, context?.en) : null;
   const peers = alternate ? [] : dupPeers(base, core.units);
-  const conf =
-    alternate || peers.length
-      ? []
-      : confusablesOf(base.id)
-          .map((c) => ({ u: core.unitById[c.other], reason: c.reason }))
-          .filter((c) => c.u);
   const insights = unitInsights(u.id);
   const training = alternate ? null : trainingSites(u, context?.en);
   const site = training?.kind === 'available' ? training.primary : null;
@@ -226,7 +225,8 @@ export default function UnitDetail() {
 
   const chapterItems: DetailChapterItem[] = JUMPS.filter(
     ([id]) =>
-      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) && (id !== 'unit-garrison' || !workspace) && (id !== 'unit-civ-rank' || showCivRank),
+      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) && (id !== 'unit-garrison' || !workspace) && (id !== 'unit-civ-rank' || showCivRank) &&
+      (id !== 'unit-peers' || showPeers),
   ).map(([id, label]) => ({
     kind: 'button',
     id,
@@ -267,7 +267,7 @@ export default function UnitDetail() {
             title={
               <h1>
                 {u.zh}
-                {(relation || peers.length > 0 || conf.length > 0) && <span className="civnote">{civNote(u, cz)}</span>}
+                {(relation || peers.length > 0 || Boolean(peerComparison?.confusableNotice)) && <span className="civnote">{civNote(u, cz)}</span>}
               </h1>
             }
             subtitle={<p className="ud-en">{u.en}</p>}
@@ -448,7 +448,6 @@ export default function UnitDetail() {
               u={u}
               alternate={alternate}
               peers={peers}
-              conf={conf}
               rel={rel}
               contextCiv={context?.en}
               showCivRank={showCivRank}
@@ -459,6 +458,7 @@ export default function UnitDetail() {
         }
         fullWidth={
           <>
+            {peerComparison && <UnitPeersSection key={`peers-${u.id}`} data={peerComparison} unitById={core.unitById} contextCiv={context?.en} cz={cz} />}
             {showCivRank && <UnitCivRank key={u.id} unit={u} core={core} trees={trees} treeWaiting={treeWaiting} onRankQuerySync={markRankQuerySync} />}
             <UnitSimSection
               u={u}

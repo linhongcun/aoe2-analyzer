@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { search, score, TIER, type SearchItem } from '../../src/domain/search';
 import { PENDING_UNIT_ALIASES, UNIT_ALIAS_ROWS, UNIT_ALIASES } from '../../src/data/aliases';
-import { CONFUSABLES, confusablesOf } from '../../src/data/confusables';
+import { resolveUnitPeers } from '../../src/domain/unitPeers';
 import { civNote, dupIdsIn, dupNameGroups, dupPeers, nameKey } from '../../src/domain/dupNames';
 import { buildFamilies, collapse } from '../../src/domain/family';
 import { filterUnitFamilies, type UnitFilters } from '../../src/domain/unitFilters';
@@ -139,16 +139,15 @@ describe('#44 完全重名（自动识别）', () => {
   });
 });
 
-describe('#44 易混淆对照表 v1', () => {
-  it('只有一条：翼骑兵 441 与 波兰翼骑兵 1707，原因逐字', () => {
-    expect(CONFUSABLES).toHaveLength(1);
+describe('#44 翼骑兵辨名承接至同类对照', () => {
+  it('翼骑兵 441 与 波兰翼骑兵 1707 双向提示，原因逐字', () => {
     expect(U(441).zh).toBe('翼骑兵');
     expect(U(1707).zh).toBe('波兰翼骑兵');
-    const r = '通用单位 Hussar 的官方名就叫「翼骑兵」，和波兰翼骑兵只差两个字';
-    expect(confusablesOf(441)).toEqual([{ other: 1707, reason: r }]);
-    expect(confusablesOf(1707)).toEqual([{ other: 441, reason: r }]);
+    const reason = '通用单位 Hussar 的官方名就叫「翼骑兵」，和波兰翼骑兵只差两个字';
+    expect(resolveUnitPeers(U(441), units, { unitById: byId, fam })?.confusableNotice).toMatchObject({ otherId: 1707, reason, ctaLabel: '查看波兰翼骑兵详情' });
+    expect(resolveUnitPeers(U(1707), units, { unitById: byId, fam })?.confusableNotice).toMatchObject({ otherId: 441, reason, ctaLabel: '查看翼骑兵详情' });
   });
-  it('战象 / 象兵 不出现混淆提示；重名单位不进对照表', () => {
-    for (const id of [239, 1132, 1750, 1948, 1759, 1962]) expect(confusablesOf(id)).toEqual([]);
+  it('战象 / 象兵 不出现混淆提示；重名单位不进辨名提示', () => {
+    for (const id of [239, 1132, 1750, 1948, 1759, 1962]) expect(resolveUnitPeers(U(id), units, { unitById: byId, fam })?.confusableNotice).toBeNull();
   });
 });

@@ -17,6 +17,7 @@ interface UnitDetailScrollOptions {
   workspace: boolean;
   hasSavedReverseReaderLocation: boolean;
   showCivRank: boolean;
+  showPeers: boolean;
   treesReady: boolean;
   treesPending: boolean;
   treesError: boolean;
@@ -29,7 +30,7 @@ interface UnitDetailScrollOptions {
  * - 冷开带 rankTech 链接在 trees 首次就绪时单次对齐 #unit-civ-rank，同页 hash 锚点按 key:hash 去重。
  */
 export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScrollOptions) {
-  const { unitId, workspace, hasSavedReverseReaderLocation, showCivRank, treesReady } = opts;
+  const { unitId, workspace, hasSavedReverseReaderLocation, showCivRank, showPeers, treesReady } = opts;
   const { key: locationKey, search, hash } = loc;
   const navigationType = useNavigationType();
   const tab = new URLSearchParams(search).get('tab');
@@ -127,12 +128,19 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     } else if (showCivRank && hasRankTechParam) {
       document.getElementById('unit-civ-rank')?.scrollIntoView({ block: 'start' });
       pendingTreesAlignRef.current = !treesReady && unitId !== undefined ? { unitId, locationKey, targetId: 'unit-civ-rank' } : null;
+    } else if (showPeers && hash === '#unit-peers') {
+      pendingTreesAlignRef.current = null;
+      const anchorKey = `${locationKey}:${hash}`;
+      if (lastAnchorRef.current !== anchorKey) {
+        lastAnchorRef.current = anchorKey;
+        document.getElementById('unit-peers')?.scrollIntoView({ block: 'start' });
+      }
     } else {
       pendingTreesAlignRef.current = null;
       scrollTo(0, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, hasRankTechParam, navigationType]);
+  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, showPeers, hasRankTechParam, navigationType]);
 
   useEffect(() => {
     const pending = pendingTreesAlignRef.current;

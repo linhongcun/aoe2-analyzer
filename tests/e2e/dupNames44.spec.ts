@@ -34,12 +34,17 @@ for (const [id, other, name] of [
 ] as const)
   test(`#44 易混淆 ${id}：「别和 ${name} 混淆」+ 原因行`, async ({ page }) => {
     await page.goto(`./#unit/${id}`);
-    const link = rel(page).locator('[data-t="conf-link"]');
-    await expect(link).toHaveCount(1);
-    await expect(link).toContainText(`别和 ${name} 混淆`);
-    await expect(link.locator('.rel-reason')).toHaveText(REASON);
-    await expect(link.locator('svg.lucide-info')).toHaveCount(1);
+    const notice = page.locator('#unit-peers [data-t="peers-confusable"]');
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toContainText(`别和 ${name}`);
+    await expect(notice).toContainText('混淆');
+    await expect(notice).toContainText(REASON);
+    await expect(notice.locator('svg.lucide-info')).toHaveCount(1);
+    await expect(page.locator('#unit-related [data-t="conf-link"]')).toHaveCount(0);
     await expect(rel(page).locator('[data-t="dup-link"]')).toHaveCount(0);
+    const link = notice.locator('[data-t="peers-confusable-link"]');
+    const box = await link.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`unit/${other}`));
   });
@@ -47,7 +52,7 @@ for (const [id, other, name] of [
 for (const id of [239, 1132, 569])
   test(`#44 ${id} 没有「相关」第一项（无重名、不在对照表）`, async ({ page }) => {
     await page.goto(`./#unit/${id}`);
-    await expect(page.locator('#unit .dtabs')).toBeVisible();
+    await expect(page.locator('#unit h1')).toBeVisible();
     await expect(rel(page)).toHaveCount(0);
     await expect(page.locator('#unit h1 .civnote')).toHaveCount(0);
   });
@@ -55,7 +60,7 @@ for (const id of [239, 1132, 569])
 test('#44 390 宽：原因行可折行，页面不横向滚动', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#unit/441');
-  await expect(rel(page)).toBeVisible();
+  await expect(page.locator('#unit-peers [data-t="peers-confusable"]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 

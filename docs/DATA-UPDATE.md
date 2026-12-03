@@ -86,7 +86,7 @@ dat 或 aoe2techtree 有变更，或者传入 `--force` 时，先跑：
 | ------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | 文明类型/参考开局 | `data/sources/civ_meta.json` | 维护者。只保留文明类型 `ty` 与参考开局 `op`；生成器校验 56 文明完整、类型合法且不重复、开局短句非空 |
 | 搜索别名     | `src/data/aliases.ts`                     | Reid 整理、Steve 审                                                                                                      |
-| 易混淆对照   | `src/data/confusables.ts`                 | Reid 维护、Steve 签字                                                                                                    |
+| 单位同类对照归桶表 | `src/domain/unitPeersCatalog.ts`       | 游戏分析师实算闭合、维护者签字                                                                                          |
 | 拼音多音字   | `scripts/pinyin_build.mjs` 的 `FIX`       | Steve。生成器在编排里，人工只改这张表                                                                                    |
 | 文本关联     | `data/sources/effects_links.json`         | 无单独具名负责人。只改归属，不改数值                                                                                     |
 | 图鉴首发     | `data/sources/catalog_introductions.json` | 无单独具名负责人。编译器是 `scripts/catalog_introductions.mjs`                                                           |
