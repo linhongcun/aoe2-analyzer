@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import DashboardPage from '../../src/features/dashboard/DashboardPage';
-import type { DashboardViewDef } from '../../src/features/dashboard/dashboardRegistry';
+import { DASHBOARD_VIEWS, type DashboardViewDef } from '../../src/features/dashboard/dashboardRegistry';
 
 function textOf(root: ReactTestRenderer): string {
   const walk = (node: unknown): string => {
@@ -21,14 +21,13 @@ const injectedViews: readonly DashboardViewDef[] = [
   { key: 'windows', label: '时代窗口与无金剪刀差', shortDesc: '窗口', ownedParams: ['theater'], component: () => h(Probe, { label: 'windows-probe' }) },
   { key: 'ceilings', label: '破阈值与早一时代', shortDesc: '阈值', ownedParams: [], component: () => h(Probe, { label: 'ceilings-probe' }) },
 ];
-
-const windowsOnlyView: readonly DashboardViewDef[] = [injectedViews[0]!];
+const singleView: readonly DashboardViewDef[] = injectedViews.slice(0, 1);
 
 describe('issue 1794 dashboard shell injected multi-view protocol', () => {
   it('首发单视图不渲染 tablist，多视图注入渲染完整 WAI-ARIA tab 协议', async () => {
     let single!: ReactTestRenderer;
     await act(async () => {
-      single = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage, { views: windowsOnlyView })));
+      single = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage, { views: singleView })));
     });
     expect(single.root.findAllByProps({ role: 'tablist' })).toHaveLength(0);
     single.unmount();
@@ -43,6 +42,14 @@ describe('issue 1794 dashboard shell injected multi-view protocol', () => {
     expect(textOf(multi)).toContain('windows-probe');
     expect(multi.root.findAllByProps({ 'aria-current': 'page' })).toHaveLength(0);
     multi.unmount();
+
+    let registered!: ReactTestRenderer;
+    await act(async () => {
+      registered = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage)));
+    });
+    expect(registered.root.findAllByProps({ role: 'tablist' })).toHaveLength(1);
+    expect(registered.root.findAllByProps({ role: 'tab' })).toHaveLength(DASHBOARD_VIEWS.length);
+    registered.unmount();
   });
 
 

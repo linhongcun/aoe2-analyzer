@@ -43,16 +43,16 @@ test.beforeEach(({ page }) => {
   const requests: string[] = [];
   (page as unknown as { __assetRequests?: string[] }).__assetRequests = requests;
   page.on('request', (request) => {
-    if (/assets\/.*(?:EconomyView|relicIncome|construction)-[^/]*\.js/.test(request.url())) requests.push(request.url());
+    if (/assets\/.*(?:EconomyView|CombatView|relicIncome|construction)-[^/]*\.js/.test(request.url())) requests.push(request.url());
   });
 });
 
 test('issue 1796 dashboard economy tab cold isolation, WAI-ARIA tabs, param cleanup and copy link', async ({ page }) => {
   await openThemed(page, '/dashboard', { width: 1280, height: 800 }, 'light');
   await expect(page.locator('#dash-scissors')).toContainText('孟加拉');
-  expect(assetRequests(page).filter((url) => /EconomyView|relicIncome|construction/.test(url))).toEqual([]);
+  expect(assetRequests(page).filter((url) => /EconomyView|CombatView|relicIncome|construction/.test(url))).toEqual([]);
   await expect(page.locator('[role="tablist"]')).toHaveCount(1);
-  await expect(page.locator('[role="tab"]')).toHaveCount(2);
+  await expect(page.locator('[role="tab"]')).toHaveCount(3);
 
   await page.goto('./#/dashboard?theater=naval');
   await expect(page).toHaveURL(/#\/dashboard\?theater=naval$/);
