@@ -235,7 +235,7 @@
 .map-filters input,
 .map-filters select {
   width: 100%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .map-search-wrap input {
   padding-left: 36px;

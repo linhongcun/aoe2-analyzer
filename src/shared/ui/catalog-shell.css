@@ -44,7 +44,7 @@
 main .cat-banner .crumbs-row > a.fbbtn[href] {
   padding: 2px 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-2);
 }
@@ -246,7 +246,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-control);
 }
 .cat-view-toggle button {
@@ -260,7 +260,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-2);
   font-size: 13px;

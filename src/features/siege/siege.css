@@ -43,7 +43,7 @@
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 13px;
@@ -135,7 +135,7 @@
   gap: 6px;
 }
 .siege-chips button {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .siege-chips button[aria-pressed='true'] {
   background: var(--color-accent-soft);

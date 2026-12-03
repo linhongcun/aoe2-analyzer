@@ -3,6 +3,7 @@ import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { typeLabel, uniqueUnitLabel } from '../logic/browse';
+import { UniqueUnitText } from './uniqueUnitText';
 
 interface CivCatalogResultsProps {
   civs: Civ[];
@@ -66,7 +67,7 @@ export default function CivCatalogResults({ civs, view, detailOpen, detailEn, li
               独特单位
             </span>
             <span className="civ-uu" data-testid="civ-unique">
-              {uniqueUnitLabel(civ.uu)}
+              {<UniqueUnitText label={uniqueUnitLabel(civ.uu)} />}
             </span>
           </span>
           <Icon name="chevron-right" className="civ-go" />

@@ -474,13 +474,13 @@ test('feedback link: footer + detail page button prefill GitHub issue', async ({
   await expect(page.locator('main .crumbs-row a[data-t="feedback"]')).toHaveAttribute('href', /title=.*duel/);
 });
 
-test('data version badge links to about-data page with pins and patch notes', async ({ page }) => {
+test('footer data version links to about-data page with pins and patch notes', async ({ page }) => {
   await page.goto('./#/units');
-  const badge = page.locator('[data-t="version-badge"]');
-  await expect(badge).toContainText(`数据版本：${DATA_VERSION}`);
-  await expect(page.locator('[data-t="footer-version"]')).toContainText(`DE ${PINS.patch.build}`);
+  await expect(page.locator('header.topbar [data-t="version-badge"], header.topbar .verbadge')).toHaveCount(0);
+  const footerVersion = page.locator('[data-t="footer-version"]');
+  await expect(footerVersion).toContainText(`数据版本：DE ${PINS.patch.build}`);
   await expect(page.locator('footer a[data-t="feature"]')).toHaveAttribute('href', /[?&]labels=feature(&|$)/);
-  await badge.click();
+  await footerVersion.click();
   await expect(page).toHaveURL(/#\/about-data$/);
   await expect(page.locator('[data-t="data-version"]')).toHaveText(DATA_VERSION);
   await expect(page.locator('[data-t="src-dat"]')).toContainText(`${PINS.sources.dat.repo}@${PINS.sources.dat.commit.slice(0, 7)}`);
