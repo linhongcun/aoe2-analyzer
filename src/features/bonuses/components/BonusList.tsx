@@ -164,12 +164,13 @@ export default function BonusList() {
             <span className="num nw">{civs.length}</span> 个文明 · 1v1 口径
           </>
         }
-        description={
-          <>
-            <span className="num nw">{civs.length}</span> 个文明的 <span className="num nw">{ALL.length} 条</span>文明与团队加成，按文明分组；1v1
-            下团队加成对本方常驻生效。
-          </>
-        }
+        description="按文明分组浏览全部文明与团队加成；1v1 下团队加成对本方常驻生效。"
+        contextLink={{
+          to: '/civs',
+          icon: 'shield',
+          label: '浏览全部文明',
+          count: `${__CATALOG_COUNTS__.civs} 个`,
+        }}
       />
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : { role: 'search' as const, 'aria-label': '筛选文明加成' })}>
         <div className="bon-filter-main" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>

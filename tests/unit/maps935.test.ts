@@ -108,7 +108,9 @@ describe('地图页标记 #935 / #1757', () => {
   it('空地址渲染轻量标准随机地图目录与默认首图，彻底移除 SD3 与战术/路位噪声', () => {
     const html = page();
     expect(html).toContain('<h1>标准随机地图</h1>');
-    expect(html).toContain(`收录 <span class="num nw">${catalog.maps.length} 张</span>标准随机地图`);
+    expect(html).toContain(`<strong class="num nw">${catalog.maps.length}</strong><span>张标准随机地图</span>`);
+    expect(html).toContain('图像与官方说明来自 <a href="https://app.aoe2companion.com/"');
+    expect(html).not.toContain('收录 <span class="num nw">');
     expect(html).toContain('data-map-id="arabia"');
     expect(html).toContain(`${catalog.maps.length} / ${catalog.maps.length}`);
     expect(html).toContain('黑森林、Black Forest、BF');

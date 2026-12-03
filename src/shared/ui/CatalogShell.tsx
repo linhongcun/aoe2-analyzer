@@ -1,11 +1,18 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { WIKI, type Section } from '../nav/sections';
-import { Icon } from './Icon';
+import { WIKI } from '../nav/sections';
+import { Icon, type IconName } from './Icon';
 import { Breadcrumbs } from './layout';
 import './catalog-shell.css';
 
 type CatalogKey = 'civs' | 'units' | 'buildings' | 'techs' | 'maps' | 'bonuses';
+
+interface CatalogContextLink {
+  to: string;
+  icon: IconName;
+  label: string;
+  count: string;
+}
 
 interface CatalogShellProps {
   current: CatalogKey;
@@ -17,15 +24,13 @@ interface CatalogShellProps {
   descriptionClassName?: string;
   metricUnit: string;
   metricNote: ReactNode;
+  /** 仅文明与文明加成目录传入，渲染于横幅右区指标卡旁（移动端排于指标条下方）。 */
+  contextLink?: CatalogContextLink;
   /** 适用页把既有搜索/筛选/命中计数/清空/视图切换组合成插槽传入（bonuses 例外）；shell 只排版，不读取其数据。 */
   toolbar?: ReactNode;
   /** 仅 maps 窄屏详情面：保留 DOM，但 CSS 收成面包屑行。 */
   mobileDetailCrumbs?: boolean;
 }
-
-const CATALOG_KEYS = ['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'] as const;
-const CATALOG_KEY_SET: ReadonlySet<string> = new Set(CATALOG_KEYS);
-const catalogSections = WIKI.filter((section): section is Section & { key: CatalogKey } => CATALOG_KEY_SET.has(section.key));
 
 export function CatalogShell({
   current,
@@ -36,23 +41,14 @@ export function CatalogShell({
   descriptionClassName,
   metricUnit,
   metricNote,
+  contextLink,
   toolbar,
   mobileDetailCrumbs = false,
 }: CatalogShellProps) {
-  const tabsRef = useRef<HTMLElement>(null);
-  const currentSection = catalogSections.find((section) => section.key === current);
+  const currentSection = WIKI.find((section) => section.key === current);
   if (!currentSection) throw new Error(`未知百科目录：${current}`);
   const metricValue = __CATALOG_COUNTS__[current];
   const shellClass = `catalog-shell${mobileDetailCrumbs ? ' catalog-shell--mobile-detail' : ''}`;
-
-  useEffect(() => {
-    const nav = tabsRef.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !active) return;
-    const targetLeft = active.offsetLeft - (nav.clientWidth - active.clientWidth) / 2;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    nav.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
-  }, [current]);
 
   return (
     <div className={shellClass}>
@@ -81,24 +77,23 @@ export function CatalogShell({
               </div>
               <p className={descriptionClassName ? `note ${descriptionClassName}` : 'note'}>{description}</p>
             </div>
-            <div className="cat-banner-metric">
-              <strong className="num nw">{metricValue}</strong>
-              <span>{metricUnit}</span>
-              <small>{metricNote}</small>
+            <div className="cat-banner-side">
+              {contextLink && (
+                <Link className="cat-context-link" to={contextLink.to}>
+                  <Icon name={contextLink.icon} className="ic cat-context-icon" />
+                  <span className="cat-context-label">{contextLink.label}</span> <span className="cat-context-count num nw">{contextLink.count}</span>
+                  <Icon name="arrow-right" className="ic cat-context-arrow" />
+                </Link>
+              )}
+              <div className="cat-banner-metric">
+                <strong className="num nw">{metricValue}</strong>
+                <span>{metricUnit}</span>
+                <small>{metricNote}</small>
+              </div>
             </div>
           </div>
         </div>
       </section>
-      <nav className="cat-tabs" aria-label="百科目录" ref={tabsRef}>
-        {catalogSections.map((section) => (
-          <Link key={section.key} to={section.path} aria-current={section.key === current ? 'page' : undefined}>
-            <Icon name={section.icon} />
-            <span className="cat-tab-label">{section.label}</span>
-            <span className="cat-tab-count num nw">{__CATALOG_COUNTS__[section.key]}</span>
-          </Link>
-        ))}
-        <span className="cat-tabs-note">目录数据快照</span>
-      </nav>
       {toolbar && <div className="cat-toolbar-slot">{toolbar}</div>}
     </div>
   );

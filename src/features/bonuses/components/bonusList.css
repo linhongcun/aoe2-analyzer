@@ -3,6 +3,9 @@
   --bon-stick: 64px;
   --bon-filter-h: 0px;
 }
+#bonuses .catalog-shell {
+  margin-bottom: var(--space-2);
+}
 #bonuses .bon-filter-main {
   display: flex;
   align-items: center;
