@@ -229,11 +229,11 @@
       "touch": "搜索别名。新增走 issue，不在别的模块另加别名表。"
     },
     {
-      "id": "confusables",
-      "path": "src/data/confusables.ts",
-      "owner": "Reid 维护、Steve 签字",
-      "ownerEvidence": "新增条目由 Reid 维护、Steve 签字后再加。",
-      "touch": "易混淆对照。和别名表分开。"
+      "id": "unit-peers-catalog",
+      "path": "src/domain/unitPeersCatalog.ts",
+      "owner": "游戏分析师实算闭合、维护者签字",
+      "ownerEvidence": "单位同类对照归桶表由游戏分析师实算闭合、维护者签字后更新。",
+      "touch": "单位同类对照归桶表。新增或重排单位先实算闭合，再更新 116 条根映射、显式规则与池。"
     },
     {
       "id": "pinyin-fix",

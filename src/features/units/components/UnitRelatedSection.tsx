@@ -14,7 +14,6 @@ export function UnitRelatedSection({
   u,
   alternate,
   peers,
-  conf,
   rel,
   contextCiv,
   showCivRank,
@@ -24,7 +23,6 @@ export function UnitRelatedSection({
   u: Unit;
   alternate: UnitForm | undefined;
   peers: Unit[];
-  conf: { u: Unit | undefined; reason: string }[];
   rel: ReturnType<typeof unitRelatedTechs> | null;
   contextCiv?: string;
   showCivRank: boolean;
@@ -34,7 +32,7 @@ export function UnitRelatedSection({
   return (
     <section className="ud-section" id="unit-related" aria-label="相关">
       <h2>相关</h2>
-      {(peers.length > 0 || conf.length > 0) && (
+      {peers.length > 0 && (
         <div data-t="rel-first">
           {peers.map((p) => (
             <Link key={p.id} className="ud-rel" to={`/unit/${p.id}`} data-t="dup-link">
@@ -42,15 +40,6 @@ export function UnitRelatedSection({
               <span>
                 同名单位：{p.zh}
                 <span className="civnote">{civNote(p, cz)}</span>
-              </span>
-            </Link>
-          ))}
-          {conf.map(({ u: other, reason }) => (
-            <Link key={other!.id} className="ud-rel" to={`/unit/${other!.id}`} data-t="conf-link">
-              <Icon name="info" />
-              <span>
-                别和 {other!.zh} 混淆
-                {reason && <span className="ud-kicker">{reason}</span>}
               </span>
             </Link>
           ))}
