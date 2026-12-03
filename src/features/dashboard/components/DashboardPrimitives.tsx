@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { LandAxisKey, NavalAxisKey } from '../../../domain/civEvaluationTypes';
@@ -6,12 +6,18 @@ import { LAND_AXES, NAVAL_AXES } from '../../../domain/civEvaluationTypes';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 
+export function readDashboardFocusSection(state: unknown): string | null {
+  if (!state || typeof state !== 'object') return null;
+  const value = (state as { focusSection?: unknown }).focusSection;
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
 export function DashboardSliceSkeleton({ label }: { label: string }) {
   return (
     <div className="dash-skeleton" role="status" aria-live="polite">
       <span className="dash-skeleton-bar" />
       <span className="dash-skeleton-bar short" />
-      <p>正在按需加载「{label}」切片…</p>
+      <p>正在加载「{label}」数据…</p>
     </div>
   );
 }
@@ -29,13 +35,13 @@ export function DashboardSliceError({
     <div className="dash-error" role="alert">
       <div className="dash-error-copy">
         <h3>
-          <Icon name="circle-alert" /> 切片数据加载失败
+          <Icon name="circle-alert" /> 数据加载失败
         </h3>
-        <p>「{sliceLabel}」切片未能加载或校验失败，不会输出残缺榜单。请检查网络后重试，或切回已缓存的其他切片。</p>
+        <p>「{sliceLabel}」数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
       </div>
       <div className="dash-error-actions">
         <button type="button" className="btn btn-primary" onClick={onRetry}>
-          <Icon name="rotate-ccw" /> 重新加载当前切片
+          <Icon name="rotate-ccw" /> 重新加载
         </button>
         {secondaryAction && (
           <button type="button" className="btn btn-secondary" onClick={secondaryAction.onClick}>
@@ -66,14 +72,20 @@ export function DashboardCivName({ en, icon = true }: { en: string; icon?: boole
   );
 }
 
-
 export function DashboardCivNames({ ens }: { ens: readonly string[] }) {
   return (
-    <>
-      {ens.map((en, index) => (
-        <span key={en}>{index > 0 ? '、' : ''}<DashboardCivName en={en} icon={false} /></span>
-      ))}
-    </>
+    <span className="dash-civ-list">
+      {ens.map((en, index) => {
+        const label = civByEn(en)?.zh ?? en;
+        const hasNext = index < ens.length - 1;
+        return (
+          <Fragment key={en}>
+            <span className="dash-civ-item nw">{hasNext ? `${label}、` : label}</span>
+            {hasNext ? <wbr /> : null}
+          </Fragment>
+        );
+      })}
+    </span>
   );
 }
 
@@ -84,8 +96,8 @@ export function DashboardCivActions({ en, compareHref, naval = false }: { en: st
         文明详情
       </Link>
       <Link className="dash-action primary" to={compareHref}>
-        <span className="dash-action-full">{naval ? '在对比页验证海战切片' : '在对比页验证此切片'}</span>
-        <span className="dash-action-short">对比验证</span>
+        <span className="dash-action-full">{naval ? '去对比页看海战详情' : '去对比页看详情'}</span>
+        <span className="dash-action-short">去对比</span>
       </Link>
     </span>
   );
@@ -146,7 +158,7 @@ export function DashboardSegmented<T extends string | number>({
 export function DashboardRepresentativeLink({ href, a, b }: { href: string; a: string; b: string }) {
   return (
     <Link className="dash-rep-link" to={href}>
-      <span className="dash-rep-label">代表对照</span>
+      <span className="dash-rep-label">典型对比</span>
       <span className="dash-rep-civs">
         <DashboardCivName en={a} icon={false} /> × <DashboardCivName en={b} icon={false} />
       </span>

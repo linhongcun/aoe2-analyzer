@@ -5,6 +5,19 @@ import type { CollapsedRanking } from '../../../../domain/dashboardEconomyTypes'
 import type { RankedRow } from '../../../../domain/dashboardRank';
 import { RES_ZH } from '../../../../domain/ratings';
 
+
+/** 合并多条告警说明：前句已带句末标点时直接拼接，否则以分号连接，杜绝反向连续标点。 */
+export function joinWarnings(warnings: readonly string[]): string {
+  let out = '';
+  for (const raw of warnings) {
+    const part = raw.trim();
+    if (!part) continue;
+    if (!out) out = part;
+    else out += /[。！？；]$/.test(out) ? part : `；${part}`;
+  }
+  return out;
+}
+
 export function Num({ children }: { children: ReactNode }) {
   return <span className="num nw">{children}</span>;
 }

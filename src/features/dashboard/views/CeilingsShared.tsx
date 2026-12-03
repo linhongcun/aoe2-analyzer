@@ -1,4 +1,4 @@
-/** issue 1795：破阈值视图静态共享展示原语；本文件不得静态触碰核心目录分包。 */
+/** issue 1795：满科视图静态共享展示原语；本文件不得静态触碰核心目录分包。 */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';

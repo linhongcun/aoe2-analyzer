@@ -5,15 +5,6 @@
 .combat-view-controls {
   align-items: center;
 }
-.combat-view-note {
-  max-width: 560px;
-}
-.combat-view-note p {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-}
 .combat-topic {
   overflow: clip;
 }

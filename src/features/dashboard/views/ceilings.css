@@ -1,9 +1,9 @@
-/* issue 1795：破阈值视图；全部颜色、字号、圆角与阴影消费既有设计令牌。 */
+/* issue 1795：满科视图；全部颜色、字号、圆角与阴影消费既有设计令牌。 */
 .ceil-view { display: grid; gap: var(--space-6) }
 .ceil-view .num,
 .ceil-view .nw { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap }
-.ceil-anchor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3) }
-.ceil-anchor-card { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 72px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); overflow: hidden; background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-1); font: inherit; text-align: left }
+.ceil-anchor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) }
+.ceil-anchor-card { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); overflow: hidden; background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-1); font: inherit; text-align: left }
 .ceil-anchor-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--color-accent-graphic) }
 .ceil-anchor-card:hover { border-color: var(--color-accent-border); background: var(--color-surface-2) }
 .ceil-anchor-card:focus-visible,
@@ -134,11 +134,13 @@
   .ceil-dom-row .ceil-actions { grid-column: 1 / -1; justify-content: flex-start }
 }
 @media (max-width: 960px) {
-  .ceil-anchor-grid { grid-template-columns: 1fr }
   .ceil-topic-titlerow,
   .ceil-subhead { display: grid; justify-items: start; gap: var(--space-2) }
   .ceil-civ-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .ceil-early-grid { grid-template-columns: 1fr }
+}
+@media (max-width: 760px) {
+  .ceil-anchor-sub { display: none }
 }
 @media (max-width: 600px) {
   .ceil-topic { padding: var(--space-4) var(--space-3) }

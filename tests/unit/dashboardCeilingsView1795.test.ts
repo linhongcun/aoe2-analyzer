@@ -1,7 +1,7 @@
 import { createElement as h } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DominanceItem, DominanceView, RangeBreakersResult } from '../../src/domain/dashboardCeilings';
 import CeilingsView from '../../src/features/dashboard/views/CeilingsView';
 import CeilingsRangeSection from '../../src/features/dashboard/views/CeilingsRangeSection';
@@ -54,7 +54,7 @@ describe('issue 1795 CeilingsView 加载与错误状态', () => {
       view = create(h(MemoryRouter, null, h(CeilingsView)));
     });
     expect(view.root.findByProps({ role: 'status' }).props['aria-busy']).toBe('true');
-    expect(textOf(view)).toContain('正在加载游戏目录与科技树数据，请稍候…');
+    expect(textOf(view)).toContain('正在加载「满科之最」数据…');
     expect(textOf(view)).not.toContain('射程破线榜');
     view.unmount();
   });
@@ -67,7 +67,7 @@ describe('issue 1795 CeilingsView 加载与错误状态', () => {
       view = create(h(MemoryRouter, null, h(CeilingsView)));
     });
     expect(view.root.findByProps({ role: 'alert' })).toBeTruthy();
-    expect(textOf(view)).toContain('数据加载失败：核心目录或科技树数据加载失败');
+    expect(textOf(view)).toContain('核心目录或科技树数据未能加载');
     const button = view.root.findAllByType('button').find((x) => instanceText(x).includes('重新加载'))!;
     await act(async () => {
       button.props.onClick();
@@ -100,7 +100,7 @@ describe('issue 1795 静态子组件交互契约', () => {
         ),
       );
     });
-    expect(textOf(view)).toContain('封建时代暂无破线射程条目');
+    expect(textOf(view)).toContain('封建时代暂无射程领先条目');
     expect(textOf(view)).toContain('切回帝王时代（23 条）');
     expect(textOf(view)).toContain('查看城堡时代');
     const buttons = view.root.findAllByType('button');
@@ -202,6 +202,55 @@ describe('issue 1795 静态子组件交互契约', () => {
     expect(bt?.children.join('')).toBe('训练 / 工期');
     expect(textOf(view)).toContain('1v1 单挑 PK（vs 凯尔特）');
     expect(textOf(view)).toContain('+1 文明');
+    view.unmount();
+  });
+});
+
+
+describe('issue 1807 EarlyView module isolation', () => {
+  afterEach(() => {
+    vi.doUnmock('../../src/shared/utils/useCoreTrees');
+    vi.doUnmock('../../src/domain/dashboardCeilingsPool');
+    vi.doUnmock('../../src/domain/dashboardCeilingsEarly');
+    vi.doUnmock('../../src/domain/dashboardCeilings');
+    vi.resetModules();
+  });
+
+  it('冷开只消费 pool 与 early 模块并保留 ceil-view 样式容器', async () => {
+    vi.resetModules();
+    vi.doMock('../../src/shared/utils/useCoreTrees', () => ({
+      useCoreTrees: () => ({
+        core: { data: { marker: 'core' }, pending: false, error: false, retry: vi.fn() },
+        trees: { data: { marker: 'trees' }, pending: false, error: false, retry: vi.fn() },
+        retry: vi.fn(),
+      }),
+    }));
+    vi.doMock('../../src/domain/dashboardCeilingsPool', () => ({ getCeilingsPool: vi.fn(() => ({ marker: 'pool' })) }));
+    vi.doMock('../../src/domain/dashboardCeilingsEarly', () => ({
+      computeEarlyUnlocks: vi.fn(() => [
+        {
+          key: 'unit:93:Armenians', kind: 'unit', id: 93, zh: '长矛兵', pic: 93, civ: 'Armenians', civZh: '亚美尼亚',
+          earlyAge: 1, modeAge: 2, modeCount: 50, totalCivs: 55, catalogAge: 2, canDuel: false,
+          opponentCiv: null, opponentCivZh: null, simHref: '/unit/93/Armenians/1/?tab=sim', detailHref: '/unit/93',
+          techTreeHref: '/civ/Armenians?tab=techtree', techHref: null, duelHref: null,
+        },
+      ]),
+    }));
+    vi.doMock('../../src/domain/dashboardCeilings', () => {
+      throw new Error('full ceilings engine must stay cold');
+    });
+    const { default: IsolatedEarlyView } = await import('../../src/features/dashboard/views/EarlyView');
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(h(MemoryRouter, null, h(IsolatedEarlyView)));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(view.root.findAllByProps({ className: 'ceil-view' })).toHaveLength(1);
+    expect(textOf(view)).toContain('早一时代解锁清单');
+    expect(textOf(view)).toContain('多数文明解锁');
+    expect(view.root.findAllByProps({ className: 'ceil-early-grid' })).toHaveLength(1);
     view.unmount();
   });
 });

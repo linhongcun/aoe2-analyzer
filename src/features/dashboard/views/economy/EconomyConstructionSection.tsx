@@ -21,7 +21,7 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
   const benchmark = result.benchmark;
   const building = ctx.core.buildingById[benchmark.buildingId];
   return (
-    <EconomyCard title={<>{building && <BuildingIcon b={building} />} {benchmark.label}</>} note={<>固定 <Num>4 村民</Num> 同建，且已建首座 TC（<Num>tc=1</Num>）；工期以 <Num>0.01 秒</Num>精度归并，消除 float32 伪差异。</>}>
+    <EconomyCard title={<>{building && <BuildingIcon b={building} />} {benchmark.label}</>} note={<>固定 <Num>4 村民</Num>同建（已有首座城镇中心）；耗时精确到 <Num>0.01 秒</Num>合并并列，避免细微浮点误差造成假排名。</>}>
       <EconomyRankingList
         ranked={result.ranked}
         collapsed={result.collapsed}
@@ -36,7 +36,7 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
               <span>单人 <Num>{fmt2(row.singleSeconds)} 秒</Num> · 村民秒 <Num>{fmt2(row.villagerSeconds)}</Num></span>
               <span className="econ-row-actions">
                 <Link to={row.href}>施工验算</Link>
-                {benchmark.key === 'castle' && row.civ === 'Sicilians' && <Link to={constructionHrefWithTc(row.href, '0')}>tc=0 对照</Link>}
+                {benchmark.key === 'castle' && row.civ === 'Sicilians' && <Link to={constructionHrefWithTc(row.href, '0')}>首座起造对照</Link>}
               </span>
             </div>
           );
@@ -67,10 +67,10 @@ export default function EconomyConstructionSection({
     <EconomySection
       id="dash-econ-construction"
       kicker="C2 · CONSTRUCTION"
-      title="前置施工工期、石料与耐久"
-      desc="工期、石料、耐久三项物理量严格独立；工期分包失败时石料与耐久仍可继续使用。"
+      title="建城速度、省石与建筑血量"
+      desc="建造耗时、省石料和建筑生命值三项分开对比；就算施工工期数据未加载，省石与血量表仍可正常查看。"
     >
-      <div className="econ-subhead"><h3><Icon name="hammer" /> 多人同建工期标杆</h3><p>统一 4 村民施工，且按已建首座 TC（tc=1）验算；城堡/箭塔/额外 TC 固定对照。</p></div>
+      <div className="econ-subhead"><h3><Icon name="hammer" /> 4 村民同建耗时对比</h3><p>前提：已有首座城镇中心，统一 4 名村民一起造城堡、瞭望箭塔或额外城镇中心。</p></div>
       {constructionError ? (
         <DashboardSliceError sliceLabel="多人施工工期" onRetry={onRetryConstruction} />
       ) : constructionPending || !constructionResults ? (
@@ -87,7 +87,7 @@ export default function EconomyConstructionSection({
         </div>
       )}
       <div className="econ-building-grid">
-        <EconomyCard title="石料减免" note={<>建筑石料折扣独立展示并标明达峰时代；西西里初始石料 <Num>+100 石</Num> 属开局资源，不在本榜混排；直达模拟器链接严格不含 team 参数。</>}>
+        <EconomyCard title="石料减免" note={<>建筑石料折扣独立展示并标明达峰时代；西西里初始石料 <Num>+100 石</Num> 属开局资源，不在本榜混排；模拟器链接均按 1v1 不含队友加成。</>}>
           <div className="econ-mini-list">
             {stoneRows.map((row) => (
               <Link key={`${row.civ}-${row.buildingId}-${row.age}`} to={row.simHref} className="econ-mini-row">
@@ -98,7 +98,7 @@ export default function EconomyConstructionSection({
             ))}
           </div>
         </EconomyCard>
-        <EconomyCard title="建筑耐久" note="城堡期空科技，完整复用建筑模拟器生命值格式；拜占庭为名义 +30% 按时代累乘。">
+        <EconomyCard title="建筑血量排行" note="城堡期空科技，完整复用建筑模拟器生命值格式；拜占庭为名义 +30% 按时代累乘。">
           <div className="econ-mini-list">
             {durabilityRows.map((row) => (
               <Link key={`${row.civ}-${row.buildingId}`} to={row.simHref} className="econ-mini-row">

@@ -6,7 +6,6 @@ import { makeSimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { DashboardSliceSkeleton } from '../components/DashboardPrimitives';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { CombatBreakpointsSection } from './CombatBreakpointsSection';
 import { CombatMechanismsSection } from './CombatMechanismsSection';
@@ -32,14 +31,14 @@ function CombatLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="dash-error combat-load-error" role="alert">
       <div className="dash-error-copy">
-        <h3><Icon name="circle-alert" /> 战斗目录数据加载失败</h3>
-        <p>战斗断点、机制目录或团队加成建模标签未能完整加载。为避免输出残缺结论，本视图已停止渲染；请检查网络后重试。</p>
+        <h3><Icon name="circle-alert" /> 数据加载失败</h3>
+        <p>实战冷知识数据未能加载，暂时不显示残缺内容。请检查网络后重试，或切回其他专题。</p>
       </div>
       <div className="dash-error-actions">
         <button type="button" className="btn btn-primary" onClick={onRetry}>
-          <Icon name="rotate-ccw" /> 重新加载当前视图
+          <Icon name="rotate-ccw" /> 重新加载
         </button>
-        <Link className="btn btn-secondary" to="/dashboard">返回默认看板</Link>
+        <Link className="btn btn-secondary" to="/dashboard">返回各时代强势</Link>
       </div>
     </div>
   );
@@ -108,19 +107,15 @@ export default function CombatView() {
   };
 
   if (resourceError) return <CombatLoadError onRetry={retry} />;
-  if (pending || !computed.data) return <DashboardSliceSkeleton label="战斗断点与团队红利" />;
+  if (pending || !computed.data) return <DashboardSliceSkeleton label="实战冷知识" />;
 
   return (
     <div className="dash-combat" data-testid="dashboard-combat-view">
       <div className="dash-view-controls combat-view-controls">
-        <div className="combat-view-note">
-          <span className="dash-control-label">确定性战斗目录</span>
-          <p>三块目录独立筛选；所有数值均来自 DE <span className="num nw">{DATA_SOURCES.patch?.build ?? 188329}</span> 固定数据与站内共享伤害核心。</p>
-        </div>
         <nav className="dash-anchor-nav" aria-label="战斗专题快跳">
-          <button type="button" onClick={() => jumpTo('dash-combat-breakpoints')}>01 击杀阈值</button>
-          <button type="button" onClick={() => jumpTo('dash-combat-mechanisms')}>02 反直觉机制</button>
-          <button type="button" onClick={() => jumpTo('dash-combat-team-bonuses')}>03 团队红利</button>
+          <button type="button" onClick={() => jumpTo('dash-combat-breakpoints')}>01 升级少打几下</button>
+          <button type="button" onClick={() => jumpTo('dash-combat-mechanisms')}>02 克制与特殊机制</button>
+          <button type="button" onClick={() => jumpTo('dash-combat-team-bonuses')}>03 1v1 团队加成</button>
         </nav>
       </div>
       <CombatBreakpointsSection cards={computed.data.breakpoints} />

@@ -13,8 +13,8 @@ function ProductionBenchmarkCard({ ctx, benchmark }: { ctx: EconomyContext; benc
   const ranked = view === 'speed' ? result.speedRanked : result.villagerRanked;
   const collapsed = view === 'speed' ? result.speedCollapsed : result.villagerCollapsed;
   return (
-    <EconomyCard title={benchmark.label} note={<><Num>{result.rows.length} 文明</Num> 可按固定 <Num>2 座</Num>生产建筑训练；训练速度与最低村民门槛分列。</>}>
-      <DashboardSegmented<'speed' | 'villagers'> label="观察口径" value={view} onChange={(v) => { setView(v); setExpanded(false); }} options={[{ value: 'speed', label: '训练提速' }, { value: 'villagers', label: '最低村民门槛' }]} />
+    <EconomyCard title={benchmark.label} note={<><Num>{result.rows.length} 文明</Num> 可按固定 <Num>2 座</Num>生产建筑训练；出兵速度与不停产村民数分列。</>}>
+      <DashboardSegmented<'speed' | 'villagers'> label="视角" value={view} onChange={(v) => { setView(v); setExpanded(false); }} options={[{ value: 'speed', label: '出兵速度' }, { value: 'villagers', label: '不停产最少村民' }]} />
       <EconomyRankingList
         ranked={ranked}
         collapsed={collapsed}
@@ -41,10 +41,10 @@ export default function EconomyProductionSection({ ctx }: { ctx: EconomyContext 
     <EconomySection
       id="dash-econ-production"
       kicker="C1 · PRODUCTION"
-      title="固定双建筑爆兵标杆"
-      desc="以固定 2 座生产建筑分离训练提速与最低村民门槛，直达持续生产工具复现。"
+      title="双建筑不停产爆兵对比"
+      desc="固定 2 座生产建筑，分别看谁出兵最快、谁用最少村民就能供得起不停产，点链接可去生产计算器复算。"
     >
-      <div className="econ-subhead"><h3><Icon name="factory" /> 4 组训练容量标杆</h3><p>所有深链固定精确 6 键生产参数。</p></div>
+      <div className="econ-subhead"><h3><Icon name="factory" /> 4 组常见双建筑出兵对比</h3><p>点击每行可直接带入相同时代与科技条件复算。</p></div>
       <div className="econ-production-grid">
         {PRODUCTION_BENCHMARKS.map((benchmark) => <ProductionBenchmarkCard key={benchmark.key} ctx={ctx} benchmark={benchmark} />)}
       </div>
