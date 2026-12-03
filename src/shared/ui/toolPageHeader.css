@@ -100,7 +100,7 @@ header.tool-head .tool-head-actions .tool-more-trigger {
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 @media (min-width: 701px) {

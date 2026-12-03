@@ -284,19 +284,6 @@ export function Layout({ children }: { children: ReactNode }) {
           )}
         </nav>
         <div className="topbar-controls">
-        <Link
-          to="/about-data"
-          className="verbadge"
-          data-t="version-badge"
-          title="关于数据：来源、固定版本与补丁说明"
-          aria-label={`数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
-        >
-          <Icon name="database" />
-          <span className="verbadge-full">数据版本：{versionLabel(DATA_SOURCES)}</span>
-          <span className="verbadge-short" aria-hidden="true">
-            数据
-          </span>
-        </Link>
         <button
           className="searchbtn"
           onClick={openSearch}

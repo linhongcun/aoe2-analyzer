@@ -23,7 +23,7 @@
 #techs .tech-field select,
 #techs .catalog-filter-toggle {
   min-height: 44px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 #techs .tech-filters .sw input {
   background: var(--color-surface-2);
@@ -35,7 +35,7 @@
   min-width: 0;
 }
 #techs .tech-chips button {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   min-width: 44px;
   min-height: 44px;
 }

@@ -316,11 +316,11 @@
   min-width: 0;
 }
 .mix-context .cp-trigger {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .mix-context select {
   margin-top: var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background-color: var(--color-control);
   font-size: var(--fs-sm);
 }
@@ -331,7 +331,7 @@
 #duel .mix-presets button {
   min-height: 44px;
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   font-size: var(--fs-sm);
 }
 #duel .mix-presets button.on,
@@ -406,7 +406,7 @@
 }
 .mix-row-actions button {
   padding: var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   font-size: var(--fs-xs);
 }
 .mix-row-inputs {
@@ -423,7 +423,7 @@
 .mix-unit-control .cp-trigger {
   width: 100%;
   min-width: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .mix-unit-control .cp-trigger .cp-name {
   overflow: hidden;
@@ -490,7 +490,7 @@
   padding-top: var(--space-3);
 }
 .mix-add button {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .mix-add .note {
   flex: 1;

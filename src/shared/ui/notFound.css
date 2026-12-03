@@ -11,7 +11,7 @@
 .not-found-actions a,
 .not-found-actions button { min-width: 44px; min-height: 46px; padding: 0 var(--space-4); border-radius: var(--radius-md); font-size: var(--fs-body); text-decoration: none; }
 .not-found-suggestions { padding: 0; list-style: none; }
-.not-found-suggestions a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-2); font-size: var(--fs-body); text-decoration: none; }
+.not-found-suggestions a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--fs-body); text-decoration: none; }
 @media (max-width: 600px) {
   .not-found-card { margin-top: var(--space-4); padding: var(--space-5); }
   .not-found-actions .btn { width: 100%; }

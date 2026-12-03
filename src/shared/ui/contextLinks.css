@@ -22,7 +22,7 @@
 }
 
 .ctx-chips .community-tool-entry {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 
 .ctx-chips [aria-disabled='true'] {

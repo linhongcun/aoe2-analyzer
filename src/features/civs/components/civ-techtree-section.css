@@ -226,7 +226,7 @@
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--civ-line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   color: var(--civ-ink);
   text-decoration: none;
 }

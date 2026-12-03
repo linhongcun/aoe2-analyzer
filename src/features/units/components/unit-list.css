@@ -35,7 +35,7 @@
   height: 48px;
   padding: 0 var(--space-4) 0 46px;
   border-color: transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface-2);
   font-size: 16px;
 }
@@ -100,7 +100,7 @@
   min-width: 44px;
   min-height: 48px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background-color: var(--color-surface);
 }
 #units #urole,
@@ -138,7 +138,7 @@
 #units .catalog-filter-toggle {
   min-height: 48px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
 }
 #units .unit-filters-secondary {
@@ -176,7 +176,7 @@
   min-height: 44px;
   min-width: 44px;
   padding: 0 14px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-2);
 }
@@ -274,7 +274,7 @@
 #units .unit-filter-empty button {
   min-height: 44px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   color: var(--color-link);
   background: transparent;
   border-color: transparent;

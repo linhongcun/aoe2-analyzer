@@ -83,9 +83,10 @@ const look = (loc: Locator) =>
 
 test.describe('#294 / Issue 1282 数据版本入口有 accessible name（不靠 title）', () => {
   for (const w of [1031, 1280])
-    test(`@${w}：去掉 title 后顶栏 .verbadge 的 accessible name 仍说明数据版本 / 来源，不含 emoji`, async ({ page }) => {
+    test(`@${w}：去掉 title 后页脚数据版本入口的 accessible name 仍说明数据版本 / 来源，不含 emoji`, async ({ page }) => {
       await go(page, '/market', w);
-      const b = page.locator('header.topbar .verbadge');
+      await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
+      const b = page.locator('[data-t="footer-version"]');
       await expect(b).toBeVisible();
       await b.evaluate((el) => el.removeAttribute('title'));
       await expect(b).toHaveAccessibleName(/数据版本|来源|关于数据/);
@@ -95,7 +96,7 @@ test.describe('#294 / Issue 1282 数据版本入口有 accessible name（不靠 
   for (const w of NARROW)
     test(`@${w}：窄屏隐藏顶栏孤立图标，抽屉底部数据入口的 accessible name 说明数据版本 / 来源，不含 emoji`, async ({ page }) => {
       await go(page, '/market', w);
-      await expect(page.locator('header.topbar .verbadge')).toBeHidden();
+      await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
       await page.getByRole('button', { name: '菜单', exact: true }).click();
       const b = page.locator('nav.mainnav .drawer-data-link');
       await expect(b).toBeVisible();
@@ -186,16 +187,17 @@ test.describe('#294 跳到主内容链接', () => {
 });
 
 test.describe('#294 / Issue 1282 对照：中窄屏控件热区', () => {
-  test('@1031：中屏数据版本胶囊热区 ≥68×44', async ({ page }) => {
+  test('@1031：页脚数据版本入口热区 ≥68×44', async ({ page }) => {
     await go(page, '/market', 1031);
-    const b = (await page.locator('header.topbar .verbadge').boundingBox())!;
+    await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
+    const b = (await page.locator('[data-t="footer-version"]').boundingBox())!;
     expect(b.width).toBeGreaterThanOrEqual(68);
     expect(b.height).toBeGreaterThanOrEqual(44);
   });
   for (const w of NARROW)
     test(`@${w}：菜单按钮与抽屉底部数据入口热区 ≥44×44 [Steve 2026-10-22 确认]`, async ({ page }) => {
       await go(page, '/market', w);
-      await expect(page.locator('header.topbar .verbadge')).toBeHidden();
+      await expect(page.locator('header.topbar .verbadge')).toHaveCount(0);
       const menuBtn = page.getByRole('button', { name: '菜单', exact: true });
       const mb = (await menuBtn.boundingBox())!;
       expect(Math.min(mb.width, mb.height)).toBeGreaterThanOrEqual(44);

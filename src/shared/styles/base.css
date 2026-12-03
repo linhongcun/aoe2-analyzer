@@ -488,7 +488,7 @@ a {
   width: 44px;
   height: 44px;
   border: 2px solid var(--c-border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--c-control);
   box-sizing: border-box;
   z-index: 1;
@@ -651,6 +651,9 @@ h2 .dlcb {
   vertical-align: -4px;
   margin-right: 4px;
 }
+img.si {
+  object-fit: contain;
+}
 .res {
   white-space: nowrap;
   margin-right: 6px;
@@ -799,7 +802,7 @@ h2 .dlcb {
 .eseg {
   display: inline-flex;
   border: 1px solid var(--c-border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   margin: 0 0 10px;
 }
