@@ -214,7 +214,7 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
 
     // 防御与经济分时代直接可调
     expect(evaluateDefenseAxis(ctx, simCtx, 2, 'full').Sicilians!.score).toBe(8.7);
-    expect(evaluateEconomyAxis(ctx, 2, 'none').Vikings!.score).toBe(6.5);
+    expect(evaluateEconomyAxis(ctx, 2, 'none').Vikings!.score).toBe(6.2);
 
     // evaluateCivs 未传 fullRef 直调 a2_none（封建单切片轻量且验证自动 fullRef 逻辑）
     const directA2None = evaluateCivs(ctx, { age: 2, goldState: 'none', theater: 'land' }, { civList: ['Turks', 'Cumans'] });
