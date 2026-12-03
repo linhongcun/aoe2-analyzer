@@ -22,11 +22,13 @@ const injectedViews: readonly DashboardViewDef[] = [
   { key: 'ceilings', label: '破阈值与早一时代', shortDesc: '阈值', ownedParams: [], component: () => h(Probe, { label: 'ceilings-probe' }) },
 ];
 
+const windowsOnlyView: readonly DashboardViewDef[] = [injectedViews[0]!];
+
 describe('issue 1794 dashboard shell injected multi-view protocol', () => {
   it('首发单视图不渲染 tablist，多视图注入渲染完整 WAI-ARIA tab 协议', async () => {
     let single!: ReactTestRenderer;
     await act(async () => {
-      single = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage)));
+      single = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage, { views: windowsOnlyView })));
     });
     expect(single.root.findAllByProps({ role: 'tablist' })).toHaveLength(0);
     single.unmount();

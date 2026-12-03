@@ -8,7 +8,7 @@ export const DEFAULT_DASHBOARD_VIEW: DashboardViewKey = 'windows';
 export const DASHBOARD_RESERVED_LABELS: Readonly<Record<DashboardViewKey, string>> = Object.freeze({
   windows: '时代窗口与无金剪刀差',
   ceilings: '破阈值与早一时代',
-  economy: '经济与施工杠杆',
+  economy: '资源与经济杠杆',
   combat: '战斗断点与团队红利',
 });
 

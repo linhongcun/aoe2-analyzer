@@ -1,0 +1,107 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { DashboardRankBadge } from '../../components/DashboardPrimitives';
+import type { CollapsedRanking } from '../../../../domain/dashboardEconomyTypes';
+import type { RankedRow } from '../../../../domain/dashboardRank';
+import { RES_ZH } from '../../../../domain/ratings';
+
+export function Num({ children }: { children: ReactNode }) {
+  return <span className="num nw">{children}</span>;
+}
+
+export function fmt2(value: number): string {
+  return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function fmtCompact(value: number): string {
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+
+export function fmtPct(value: number): string {
+  return `-${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}
+
+export function EconomySection({ id, kicker, title, desc, children }: { id: string; kicker: string; title: string; desc: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id} className="econ-section" aria-labelledby={`${id}-title`}>
+      <header className="econ-section-head">
+        <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />{kicker}</p>
+        <h2 id={`${id}-title`}>{title}</h2>
+        <p>{desc}</p>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function EconomyCard({ title, note, children, className = '' }: { title: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <article className={`econ-card ${className}`.trim()}>
+      <h3>{title}</h3>
+      {note && <p className="econ-card-note">{note}</p>}
+      {children}
+    </article>
+  );
+}
+
+export function CostParts({ cost, strike = false, zeroKeys = [] }: { cost: Readonly<Record<string, number>>; strike?: boolean; zeroKeys?: readonly string[] }) {
+  const entries = ['Food', 'Wood', 'Gold', 'Stone'].filter((key) => Number(cost[key] ?? 0) !== 0 || zeroKeys.includes(key));
+  return (
+    <span className="econ-cost">
+      {entries.map((key) => (
+        <span key={key} className={`econ-res-item${strike ? ' strike' : ''}`}>
+          <Num>{cost[key]} {RES_ZH[key] ?? key}</Num>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function EconomyRankingList<T>({
+  ranked,
+  collapsed,
+  expanded,
+  onToggle,
+  renderRow,
+  empty,
+}: {
+  ranked: readonly RankedRow<T>[];
+  collapsed: CollapsedRanking<T>;
+  expanded: boolean;
+  onToggle: () => void;
+  renderRow: (row: RankedRow<T>) => ReactNode;
+  empty?: ReactNode;
+}) {
+  if (!ranked.length) return <p className="econ-empty">{empty ?? '当前口径没有可排序的文明。'}</p>;
+  const rows = expanded ? ranked : collapsed.rows;
+  return (
+    <div className="econ-ranking">
+      <ol className="econ-ranking-list">
+        {rows.map((row, index) => (
+          <li key={`${row.rank}-${index}`} className="econ-rank-row">
+            <DashboardRankBadge rank={row.rank} tied={row.tied} />
+            <div className="econ-rank-main">{renderRow(row)}</div>
+          </li>
+        ))}
+        {!expanded && collapsed.baselineGroup && (
+          <li className="econ-rank-row econ-baseline-row">
+            <DashboardRankBadge rank={collapsed.baselineGroup.rank} tied />
+            <div className="econ-rank-main">
+              <span className="econ-baseline-count"><Num>{collapsed.baselineGroup.count} 文明</Num> 并列常规基线</span>
+              {renderRow(collapsed.baselineGroup.representative)}
+            </div>
+          </li>
+        )}
+      </ol>
+      {ranked.length > rows.length || collapsed.baselineGroup ? (
+        <button type="button" className="btn btn-secondary econ-expand" aria-expanded={expanded} onClick={onToggle}>
+          {expanded ? '收起并列组' : <>展开全部 <Num>{ranked.length} 文明</Num></>}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function CivChipLink({ en, zh }: { en: string; zh: string }) {
+  return <Link className="econ-civ-chip" to={`/civ/${en}`}>{zh}</Link>;
+}
