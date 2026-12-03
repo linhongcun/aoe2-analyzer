@@ -21,19 +21,18 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
     <div className="dash-windows">
       <div className="dash-view-controls">
         <DashboardSegmented<EvalTheater>
-          label="战场口径"
+          label="战场"
           value={theater}
           options={[
-            { value: 'land', label: '陆战 7 维' },
-            { value: 'naval', label: '海战 6 维' },
+            { value: 'land', label: '陆战 7 项' },
+            { value: 'naval', label: '海战 6 项' },
           ]}
           onChange={selectTheater}
         />
         {theater === 'land' ? (
           <nav className="dash-anchor-nav" aria-label="陆战专题快跳">
-            <button type="button" onClick={() => jumpTo('dash-scissors')}>01 无金剪刀差</button>
-            <button type="button" onClick={() => jumpTo('dash-age-windows')}>02 跨时代窗口</button>
-            <button type="button" onClick={() => jumpTo('dash-polarization')}>03 7 维极化度</button>
+            <button type="button" onClick={() => jumpTo('dash-age-windows')}>01 各时代强弱走势</button>
+            <button type="button" onClick={() => jumpTo('dash-polarization')}>02 帝王全能与偏科</button>
           </nav>
         ) : (
           <DashboardSegmented<EvalAge>
@@ -52,7 +51,7 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
       {theater === 'land' ? (
         <LandWindowsContent />
       ) : (
-        <Suspense fallback={<div className="dash-skeleton" role="status">正在按需加载「海战 6 维」切片…</div>}>
+        <Suspense fallback={<div className="dash-skeleton" role="status">正在加载「海战」数据…</div>}>
           <LazyNavalWindowsSection age={navalAge} onReturnLand={() => selectTheater('land')} />
         </Suspense>
       )}

@@ -14,7 +14,7 @@ import { Icon } from '../../shared/ui/Icon';
 import { BreadcrumbsRow } from '../../shared/ui/layout';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
-import { DashboardSliceSkeleton } from './components/DashboardPrimitives';
+import { DashboardSliceSkeleton, readDashboardFocusSection } from './components/DashboardPrimitives';
 import { DASHBOARD_VIEWS, type DashboardViewDef } from './dashboardRegistry';
 import './dashboard-shell.css';
 
@@ -43,7 +43,7 @@ function DashboardBreadcrumbs() {
 export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: readonly DashboardViewDef[] }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const resolved = resolveDashboardQuery(location.search, views);
+  const resolved = resolveDashboardQuery(location.search, views, location.hash);
   const activeView = views.find((view) => view.key === resolved.tab) ?? views[0]!;
   const [fallbackState, setFallbackState] = useState<{ value: string | null; dismissed: string | null }>({ value: null, dismissed: null });
   // Same-mount render adjustment keeps the notice after replace; refresh remounts and clears it.
@@ -51,22 +51,28 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     setFallbackState({ value: resolved.fallbackTab, dismissed: null });
   }
   const clearFallbackNotice = () => setFallbackState((current) => ({ ...current, dismissed: current.value }));
+  const closeFallbackNotice = () => {
+    clearFallbackNotice();
+    tabRefs.current[activeView.key]?.focus();
+  };
   const activeFallback = fallbackState.value && fallbackState.value !== fallbackState.dismissed ? fallbackState.value : null;
   const tabRefs = useRef<Partial<Record<DashboardViewKey, HTMLButtonElement | null>>>({});
   const previousActiveTabKey = useRef(activeView.key);
   const share = useShareLink({ stateKey: resolved.search, successMessage: '已复制链接', failureMessage: '自动复制失败，请手动复制下方完整链接。' });
+  const hasFocusSection = Boolean(readDashboardFocusSection(location.state));
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !dashboardLocationIsCurrent(location, window.location.hash)) return;
     if (!resolved.needsReplace && location.pathname === '/dashboard') return;
-    navigate({ pathname: '/dashboard', search: resolved.search }, { replace: true, state: undefined });
+    navigate({ pathname: '/dashboard', search: resolved.search, hash: '' }, { replace: true, state: undefined });
   }, [location, navigate, resolved.needsReplace, resolved.search]);
 
   useEffect(() => {
     if (previousActiveTabKey.current === activeView.key) return;
     previousActiveTabKey.current = activeView.key;
+    if (hasFocusSection) return;
     tabRefs.current[activeView.key]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [activeView.key]);
+  }, [activeView.key, hasFocusSection]);
 
   const activateView = (key: DashboardViewKey) => {
     if (key === activeView.key) return;
@@ -94,8 +100,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     const search = updateDashboardViewSearch(activeView, resolved.search, params);
     navigate({ pathname: '/dashboard', search }, { replace: options?.replace === true });
   };
-  const copyCurrent = () =>
-    void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI));
+  const copyCurrent = () => void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI));
   const ActiveComponent = activeView.component;
   const patch = DATA_SOURCES.patch?.build ?? 188329;
 
@@ -109,19 +114,12 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
             1V1 STRATEGY DASHBOARD
           </p>
           <h1 id="dashboard-title">1v1 数据看板</h1>
-          <p className="dash-head-desc">
-            {activeView.headerDesc ?? (
-              <>
-                从全游 <span className="num nw">56 国</span>确定性评估切片中提炼时代权力窗口、无金残局剪刀差与极化特征，辅助{' '}
-                <span className="num nw">1v1</span> 备战筛选与交叉验算。
-              </>
-            )}
-          </p>
+          <p className="dash-head-desc">{activeView.headerDesc}</p>
         </div>
         <div className="dash-head-util">
           <button type="button" className="btn btn-secondary dash-copy-btn" onClick={copyCurrent}>
             <Icon name={share.copied ? 'check' : 'copy'} />
-            {share.copied ? '已复制链接' : '复制当前视图链接'}
+            {share.copied ? '已复制链接' : '复制当前链接'}
           </button>
           <span {...share.statusProps} className="dash-copy-status">
             {share.status}
@@ -135,31 +133,30 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
         </div>
       </header>
 
-      <div className="dash-scope-banner">
-        <Icon name={activeView.scopeBanner?.icon ?? 'database'} />
-        <div>
-          <h2>
-            {activeView.scopeBanner?.title ?? (
-              <>
-                DE <span className="num nw">{patch}</span> 确定性派生 · 仅 <span className="num nw">1v1</span> 单排口径
-              </>
-            )}
-          </h2>
-          <p>
-            {activeView.scopeBanner?.renderBody(patch) ?? activeView.scopeBody ?? (
-              <>
-                本页 <span className="num nw">0–10</span> 分值与榜单均由现网 <span className="num nw">9</span> 份文明评估切片自动计算，零手写评语；指数反映面板与体系覆盖度，不是胜率或实战定论，不包含团战、商路或单机内容。
-              </>
-            )}
-          </p>
+      <details className="dash-scope-bar">
+        <summary className="dash-scope-summary">
+          <span className="dash-scope-brief">
+            <Icon name="database" />
+            <span>
+              DE <span className="num nw">{patch}</span> · 仅 <span className="num nw">1v1</span> 单排（无团战/商路）· 供备战参考，不等于实战胜率
+            </span>
+          </span>
+          <span className="dash-scope-toggle">
+            <span className="dash-scope-more">口径说明</span>
+            <span className="dash-scope-less">收起说明</span>
+            <Icon name="chevron-down" className="ic dash-scope-caret" />
+          </span>
+        </summary>
+        <div className="dash-scope-body">
+          <p>{activeView.renderScopeDetail(patch)}</p>
         </div>
-      </div>
+      </details>
 
       {activeFallback && (
         <div className="dash-fallback-banner" role="status" aria-live="polite">
           <Icon name="info" />
-          <p>未找到「{activeFallback}」看板视图（或尚未上线），已为你切回默认视图「{DASHBOARD_RESERVED_LABELS.windows}」。</p>
-          <button type="button" aria-label="关闭提示" onClick={clearFallbackNotice}>
+          <p>未找到「{activeFallback}」专题，已为你切回默认专题「{DASHBOARD_RESERVED_LABELS.windows}」。</p>
+          <button type="button" aria-label="关闭提示" onClick={closeFallbackNotice}>
             <Icon name="x" />
           </button>
         </div>

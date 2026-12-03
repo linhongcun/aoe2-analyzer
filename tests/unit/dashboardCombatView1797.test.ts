@@ -53,12 +53,12 @@ describe('issue 1797 combat dashboard section components', () => {
       view = create(h(MemoryRouter, null, h(CombatBreakpointsSection, { cards: data.breakpoints })));
     });
     const text = textOf(view);
-    expect(text).toContain('单挑击杀次数只是单体/单轮命中阈值');
-    expect(text).toContain('单发命中阈值（100% 命中）');
-    expect(text).toContain('PK 期望攻击次数（含命中率）');
+    expect(text).toContain('单挑次数只看一对一打死对手要几下');
+    expect(text).toContain('满命中击杀次数');
+    expect(text).toContain('含命中率平均次数');
     expect(text).toContain('近战必中，两口径一致。');
     expect(text).toContain('23.2 点');
-    expect(text).toContain('未跨档');
+    expect(text).toContain('次数不变');
     expect(view.root.findAllByProps({ 'data-breakpoint-id': 'knight-forge' })).toHaveLength(1);
     expect(view.root.findAll((node) => node.type === 'a' && node.props.href === '/duel?a=38.Huns.3.67&b=38.Persians.3.&m=1')).toHaveLength(1);
 
@@ -81,7 +81,7 @@ describe('issue 1797 combat dashboard section components', () => {
         })),
       );
     });
-    expect(textOf(view)).toContain('非建筑、树木、船只与掠食动物类别');
+    expect(textOf(view)).toContain('整理只看面板攻防容易看走眼的实战机制');
     expect(textOf(view)).toContain('20.0×');
     expect(textOf(view)).not.toContain('20.0x');
     expect(view.root.findAllByType('tr')).toHaveLength(15);
@@ -98,11 +98,11 @@ describe('issue 1797 combat dashboard section components', () => {
     expect(textOf(view)).toContain('骑乘减伤 (12)');
     expect(textOf(view)).toContain('骑射手 (4)');
 
-    expect(textOf(view)).toContain('先扣对应类别护甲，再按比例减免');
+    expect(textOf(view)).toContain('先扣对应类别护甲');
     expect(textOf(view)).toContain('同线 3 形态');
     expect(textOf(view)).toContain('西西里额外伤害减免');
     expect(textOf(view)).toContain('孟加拉额外伤害减免');
-    expect(textOf(view)).toContain('bit 2 抵抗边界');
+    expect(textOf(view)).toContain('能挡住「无视护甲」的单位');
     expect(view.root.findAll((node) => node.type === 'a' && node.props.href === '/duel?a=1802.Armenians.4.f&b=548.Celts.4.f&m=1')).toHaveLength(1);
     expect(textOf(view)).toContain('主箭 1 伤');
     expect(textOf(view)).toContain('7 个锚点组');
@@ -118,9 +118,9 @@ describe('issue 1797 combat dashboard section components', () => {
     const text = textOf(view);
     expect(text).toContain('54/56');
     expect(text).toContain('已排除纯贸易团队加成：孟加拉、西班牙');
-    expect(text).toContain('已计入 27');
+    expect(text).toContain('工具已计入 27');
     expect(text).toContain('部分计入 2');
-    expect(text).toContain('仅文本 25');
+    expect(text).toContain('仅文字说明 25');
     expect(view.root.findAllByProps({ 'data-team-civ': 'Gurjaras' })).toHaveLength(1);
     expect(view.root.findAll((node) => typeof node.props['data-team-civ'] === 'string')).toHaveLength(12);
 

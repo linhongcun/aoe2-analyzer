@@ -36,6 +36,7 @@ export function dominanceMetricColsForCategory(category: DominanceCategoryFilter
 }
 
 function metricLabel(col: DominanceMetricCol, category: DominanceCategoryFilter): string {
+  if (col === 'dps') return '面板每秒伤害';
   if (category === 'all' && col === 'bt') return '训练 / 工期';
   return (
     RANK_COL_META_BY_KEY[col as keyof typeof RANK_COL_META_BY_KEY]?.shortLabel ??
@@ -76,7 +77,7 @@ function DominanceRow({ item }: { item: DominanceItem }) {
             <span className={`ceil-kind-badge ${item.category}`}>{CATEGORY_LABEL[item.category]}</span>
           </div>
           <p className="ceil-line-meta">
-            {item.rootZh}线 · 形态 <span className="num nw">{item.tier + 1}</span>
+            {item.rootZh}线 · 第 <span className="num nw">{item.tier + 1}</span> 阶
           </p>
           <div className="ceil-leaders-line">
             <CeilingsCivChips civs={item.leaders} />
@@ -85,7 +86,7 @@ function DominanceRow({ item }: { item: DominanceItem }) {
         </div>
       </div>
       <div className="ceil-dom-metric">
-        <span className="ceil-metric-label">{item.colLabel}</span>
+        <span className="ceil-metric-label">{item.col === 'dps' ? '面板每秒伤害最高' : item.colLabel}</span>
         <CeilingsValue value={item.formattedValue} unit={item.unitLabel} />
       </div>
       <CeilingsActionBar actions={itemActions(item)} />
@@ -150,8 +151,8 @@ export default function CeilingsDominanceSection({
           FULL-TECH NUMBER ONE
         </p>
         <div className="ceil-topic-titlerow">
-          <h2 id="ceil-dom-title">满科 #1 霸主榜</h2>
-          <p>逐项复用单位与建筑详情的满科冠军引擎，汇总各文明在同代同口径下的第一指标。</p>
+          <h2 id="ceil-dom-title">各兵种/建筑满科第一</h2>
+          <p>汇总同代满科技下，每个通用兵种和建筑在生命、射程、攻速、面板每秒伤害（不扣对手护甲）、训练速度或省金上的第一名。</p>
         </div>
       </header>
       <div className="ceil-controls">
@@ -182,12 +183,12 @@ export default function CeilingsDominanceSection({
         </label>
         <label className="ceil-check">
           <input type="checkbox" checked={showLowerForms} onChange={(event) => onShowLowerFormsChange(event.currentTarget.checked)} />
-          <span>显示同线低阶形态</span>
+          <span>显示同兵线低阶形态</span>
         </label>
       </div>
 
       <div className="ceil-subhead">
-        <h3>文明霸主总览</h3>
+        <h3>各文明第一数量总览</h3>
         <p>
           按独立{noun}数排序；并列计入每个领先文明。当前 <span className="num nw">{view.summaries.length}</span> 国上榜。
         </p>
@@ -256,7 +257,7 @@ export default function CeilingsDominanceSection({
       )}
 
       <div className="ceil-subhead detail">
-        <h3>冠军明细</h3>
+        <h3>单项第一明细</h3>
         <p>
           当前显示 <span className="num nw">{visibleItems.length}</span> / <span className="num nw">{view.items.length}</span> 项（
           {showLowerForms ? '展开口径' : '折叠口径'}
@@ -284,14 +285,14 @@ export default function CeilingsDominanceSection({
       ) : (
         <CeilingsEmptyState
           icon="filter"
-          title="当前筛选暂无冠军条目"
+          title="当前筛选暂无单项第一"
           actions={
             <button type="button" className="btn btn-secondary" onClick={onResetFilters}>
               重置筛选
             </button>
           }
         >
-          请清除文明筛选、恢复全部指标，或切换时代与类别查看其他切片。
+          请清除文明筛选、恢复全部指标，或切换时代与类别查看。
         </CeilingsEmptyState>
       )}
     </section>

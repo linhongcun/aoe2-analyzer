@@ -23,26 +23,26 @@ function metricText(kind: PolarKind, row: PolarizationRow) {
   if (kind === 'noShortage') {
     return (
       <>
-        <span className="num nw">最低 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）</span>
-        <span className="num nw">极差 {formatTenth(row.spread10)}</span>
-        <span className="num nw">均分 {formatAvgFromSum10(row.sum10, 7)}</span>
+        <span className="num nw">最弱 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）</span>
+        <span className="num nw">高低分差 {formatTenth(row.spread10)}</span>
+        <span className="num nw">7 项均分 {formatAvgFromSum10(row.sum10, 7)}</span>
       </>
     );
   }
   if (kind === 'balanced') {
     return (
       <>
-        <span className="num nw">极差 {formatTenth(row.spread10)}</span>
-        <span className="num nw">最低 {formatTenth(row.min10)}</span>
-        <span className="num nw">均分 {formatAvgFromSum10(row.sum10, 7)}</span>
+        <span className="num nw">高低分差 {formatTenth(row.spread10)}</span>
+        <span className="num nw">最弱 {formatTenth(row.min10)}</span>
+        <span className="num nw">7 项均分 {formatAvgFromSum10(row.sum10, 7)}</span>
       </>
     );
   }
   return (
     <>
-      <span className="num nw">极差 {formatTenth(row.spread10)}</span>
-      <span className="num nw">最高 {formatTenth(row.max10)}（{row.maxAxes.map(landAxisZh).join('、')}）</span>
-      <span className="num nw">最低 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）</span>
+      <span className="num nw">高低分差 {formatTenth(row.spread10)}</span>
+      <span className="num nw">最强 {formatTenth(row.max10)}（{row.maxAxes.map(landAxisZh).join('、')}）</span>
+      <span className="num nw">最弱 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）</span>
     </>
   );
 }
@@ -98,23 +98,23 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
   }, [state.data]);
   const result = computed.result;
   let body;
-  if (state.error || computed.computeError) body = <DashboardSliceError sliceLabel="帝王陆战满金" onRetry={state.retry} />;
-  else if (!result) body = <DashboardSliceSkeleton label="帝王陆战满金" />;
+  if (state.error || computed.computeError) body = <DashboardSliceError sliceLabel="帝王陆战" onRetry={state.retry} />;
+  else if (!result) body = <DashboardSliceSkeleton label="帝王陆战" />;
   else {
     const toggle = (kind: PolarKind) => setExpanded((current) => ({ ...current, [kind]: !current[kind] }));
     const polarized = sample === 'allOk' ? result.polarizedAllOk : result.polarizedAll;
     body = (
       <div className="dash-subcard-grid">
-        <PolarCard kind="noShortage" title="最无短板（最低轴最高）" caption="最低轴越高越不易出现明显破口；不等于综合强度最高。" ranked={result.noShortage} expanded={expanded.noShortage} onToggle={() => toggle('noShortage')} />
-        <PolarCard kind="balanced" title="最均衡（极差最小）" caption="同行并列展示 7 维均分：极差小不等于综合强度高。" ranked={result.balanced} expanded={expanded.balanced} onToggle={() => toggle('balanced')} />
+        <PolarCard kind="noShortage" title="最没短板（最弱项最高）" caption="最弱的一项依然拿高分，最难被针对；不代表综合均分第一。" ranked={result.noShortage} expanded={expanded.noShortage} onToggle={() => toggle('noShortage')} />
+        <PolarCard kind="balanced" title="最均衡（各项最接近）" caption="同列展示 7 项均分：分数接近也可能整体偏低。" ranked={result.balanced} expanded={expanded.balanced} onToggle={() => toggle('balanced')} />
         <article className="dash-subcard dash-polarized-card">
-          <header className="dash-subcard-head"><h3>极致偏科单核（极差最大）</h3><span className="dash-count-pill num nw">{polarized.length} 国</span></header>
+          <header className="dash-subcard-head"><h3>最偏科（强弱差距最大）</h3><span className="dash-count-pill num nw">{polarized.length} 国</span></header>
           <DashboardSegmented<Sample>
-            label="样本口径"
+            label="范围"
             value={sample}
             options={[
-              { value: 'allOk', label: <>7 轴全有效 (<span className="num nw">{result.allOkCount}</span>)</> },
-              { value: 'all', label: <>含缺轴全 <span className="num nw">{result.totalCount}</span> 国</> },
+              { value: 'allOk', label: <>7 项齐全 (<span className="num nw">{result.allOkCount}</span>)</> },
+              { value: 'all', label: <>含无骑兵全 <span className="num nw">{result.totalCount}</span> 国</> },
             ]}
             onChange={(next) => {
               setExpanded((current) => ({ ...current, polarized: false }));
@@ -122,7 +122,7 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
             }}
           />
           <p className="dash-subcard-caption">
-            {sample === 'allOk' ? '默认排除 5 个无骑兵线美洲文明，避免缺轴掩盖传统单核。' : '缺轴行显式贴出中性状态胶囊，不隐藏真实缺轴数据。'}
+            {sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 (0.0)」，不隐藏缺线事实。'}
           </p>
           <ol className="dash-mini-ranking">
             {(expanded.polarized ? polarized : sliceTopWithTies(polarized)).map(({ rank, tied, item: row }) => (
@@ -147,9 +147,9 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
     <section id="dash-polarization" className="dash-topic" aria-labelledby="dash-polarization-title">
       <div className="dash-topic-head">
         <div>
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /> 03</p>
-          <h2 id="dash-polarization-title">7 维极化度矩阵（帝王满金）</h2>
-          <p>强制拆清最低轴、极差与偏科口径：极差小不等于综合强度高。</p>
+          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /> 02</p>
+          <h2 id="dash-polarization-title">帝王全能与偏科排行（有金）</h2>
+          <p>分开看最没短板、各项最接近与强弱最悬殊的文明：各项分数接近不代表综合一定强。</p>
         </div>
         {representative && <DashboardRepresentativeLink href={buildCompareEvalHref({ a: representative.a, b: representative.b })} a={representative.a} b={representative.b} />}
       </div>

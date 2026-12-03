@@ -12,9 +12,9 @@ type EraFilter = 0 | 2 | 3 | 4;
 type ResultFilter = 'all' | 'crossed' | 'unchanged';
 
 function conclusion(card: BreakpointCard): { key: 'crossed' | 'raised' | 'unchanged'; label: string } {
-  if (card.after.hitThreshold < card.before.hitThreshold) return { key: 'crossed', label: '攻击跨档' };
-  if (card.after.hitThreshold > card.before.hitThreshold) return { key: 'raised', label: card.kind === 'bdr' ? '减伤抬档' : '防守抬档' };
-  return { key: 'unchanged', label: '未跨档' };
+  if (card.after.hitThreshold < card.before.hitThreshold) return { key: 'crossed', label: '攻击少打' };
+  if (card.after.hitThreshold > card.before.hitThreshold) return { key: 'raised', label: card.kind === 'bdr' ? '防守更耐打' : '防守更耐打' };
+  return { key: 'unchanged', label: '次数不变' };
 }
 
 function hitWord(card: BreakpointCard): string {
@@ -75,10 +75,10 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       </div>
 
       <div className="combat-metrics-grid">
-        <BreakpointMetric label={`单发命中阈值（100% 命中）`} before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
-        <BreakpointMetric label="PK 期望攻击次数（含命中率）" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
-        <BreakpointMetric label="单发伤害" before={card.before.damagePerHit} after={card.after.damagePerHit} unit=" 点" />
-        <BreakpointMetric label="期望单发伤害" before={card.before.expectedDamage} after={card.after.expectedDamage} unit=" 点" />
+        <BreakpointMetric label={`满命中击杀次数`} before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
+        <BreakpointMetric label="含命中率平均次数" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
+        <BreakpointMetric label="每次伤害" before={card.before.damagePerHit} after={card.after.damagePerHit} unit=" 点" />
+        <BreakpointMetric label="含命中率平均伤害" before={card.before.expectedDamage} after={card.after.expectedDamage} unit=" 点" />
       </div>
 
       {card.meleeSureHit && <p className="combat-inline-note">近战必中，两口径一致。</p>}
@@ -90,10 +90,10 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       <p className="combat-change-summary">{card.changeSummary}</p>
 
       <dl className="combat-mini-stats">
-        <div><dt>防守生命</dt><dd className="num nw">{formatCombatNumber(defender.hp)}</dd></div>
+        <div><dt>防守血量</dt><dd className="num nw">{formatCombatNumber(defender.hp)}</dd></div>
         <div><dt>近防 / 远防</dt><dd className="num nw">{defender.ma} / {defender.pa}</dd></div>
         <div><dt>命中率</dt><dd className="num nw">{attacker.accPercent}%</dd></div>
-        <div><dt>预填侧</dt><dd><TechNames card={card} /></dd></div>
+        <div><dt>对比侧科技</dt><dd><TechNames card={card} /></dd></div>
       </dl>
 
       <div className="combat-actions" aria-label={`${card.title} 复核入口`}>
@@ -125,16 +125,16 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
       <header className="dash-topic-head">
         <div>
           <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />01 BREAKPOINTS</p>
-          <h2 id="combat-breakpoints-title">关键击杀阈值断点</h2>
+          <h2 id="combat-breakpoints-title">关键升级少打几下</h2>
           <p>
-            固定其余条件，只切换一项科技、团队加成或防御状态，比较 100% 命中阈值与 PK 期望攻击次数。<strong>这些数字不外推成群胜负。</strong>
+            只改一项科技、团队加成或防守条件，对比「全命中少打几下」与「算上命中率平均要打几次」。<strong>单挑次数不能直接推演成群胜负。</strong>
           </p>
         </div>
       </header>
       <div className="combat-redline" role="note">
         <Icon name="triangle-alert" />
         <p>
-          单挑击杀次数只是单体/单轮命中阈值；兵种速度、射程、走位、数量与资源效率都可能改变实战结论。请用每张卡片的 5v5 与资源预算入口复测。
+          单挑次数只看一对一打死对手要几下；实战里移速、射程、拉扯、数量与造价都会改变结果，建议点卡片下方 5v5 或 1000 资源 PK 复测。
         </p>
       </div>
       <div className="combat-filter-panel" aria-label="断点筛选">
@@ -150,23 +150,23 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
           onChange={setEra}
         />
         <DashboardSegmented<ResultFilter>
-          label="结论"
+          label="效果"
           value={result}
           options={[
             { value: 'all', label: `全部 ${cards.length}` },
-            { value: 'crossed', label: '只看跨档' },
-            { value: 'unchanged', label: '未降阈值/防守抬档' },
+            { value: 'crossed', label: '少打至少 1 下' },
+            { value: 'unchanged', label: '没少打 / 防守更耐打' },
           ]}
           onChange={setResult}
         />
-        <span className="combat-count" role="status">显示 <span className="num nw">{filtered.length} / {cards.length}</span> 张断点卡</span>
+        <span className="combat-count" role="status">显示 <span className="num nw">{filtered.length} / {cards.length}</span> 张对比卡</span>
       </div>
       {filtered.length ? (
         <div className="combat-card-grid combat-breakpoint-grid">
           {filtered.map((card) => <BreakpointCardView key={card.id} card={card} />)}
         </div>
       ) : (
-        <p className="combat-empty" role="status">当前筛选没有断点卡片。</p>
+        <p className="combat-empty" role="status">当前筛选没有对比卡片。</p>
       )}
     </section>
   );

@@ -18,8 +18,8 @@ function textOf(root: ReactTestRenderer): string {
 
 const Probe = ({ label }: { label: string }) => h('div', null, label);
 const injectedViews: readonly DashboardViewDef[] = [
-  { key: 'windows', label: '时代窗口与无金剪刀差', shortDesc: '窗口', ownedParams: ['theater'], component: () => h(Probe, { label: 'windows-probe' }) },
-  { key: 'ceilings', label: '破阈值与早一时代', shortDesc: '阈值', ownedParams: [], component: () => h(Probe, { label: 'ceilings-probe' }) },
+  { key: 'windows', label: '各时代强势', shortDesc: '窗口', ownedParams: ['theater'], component: () => h(Probe, { label: 'windows-probe' }), headerDesc: 'windows-desc', renderScopeDetail: () => 'windows-scope' },
+  { key: 'ceilings', label: '满科之最', shortDesc: '阈值', ownedParams: [], component: () => h(Probe, { label: 'ceilings-probe' }), headerDesc: 'ceilings-desc', renderScopeDetail: () => 'ceilings-scope' },
 ];
 const singleView: readonly DashboardViewDef[] = injectedViews.slice(0, 1);
 
@@ -49,7 +49,7 @@ describe('issue 1794 dashboard shell injected multi-view protocol', () => {
     });
     expect(registered.root.findAllByProps({ role: 'tablist' })).toHaveLength(1);
     expect(registered.root.findAllByProps({ role: 'tab' })).toHaveLength(DASHBOARD_VIEWS.length);
-    expect(DASHBOARD_VIEWS.map((view) => view.key)).toEqual(['windows', 'ceilings', 'economy', 'combat']);
+    expect(DASHBOARD_VIEWS.map((view) => view.key)).toEqual(['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat']);
     registered.unmount();
   });
 
@@ -63,12 +63,12 @@ describe('issue 1794 dashboard shell injected multi-view protocol', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(textOf(view)).toContain('未找到「nope」看板视图');
+    expect(textOf(view)).toContain('未找到「nope」专题');
     const close = view.root.findByProps({ 'aria-label': '关闭提示' });
     await act(async () => {
       close.props.onClick();
     });
-    expect(textOf(view)).not.toContain('未找到「nope」看板视图');
+    expect(textOf(view)).not.toContain('未找到「nope」专题');
     view.unmount();
   });
 

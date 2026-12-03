@@ -22,15 +22,7 @@
       "td": "table-cell"
     }
   ],
-  "360 /dashboard": [
-    {
-      "cls": "dash-table dash-scissors-table",
-      "display": "none",
-      "overflowX": "visible",
-      "tr": "table-row",
-      "td": "table-cell"
-    }
-  ],
+  "360 /dashboard": [],
   "360 /simulator": [],
   "360 /duel": [
     {
@@ -4800,15 +4792,7 @@
       "td": "table-cell"
     }
   ],
-  "1280 /dashboard": [
-    {
-      "cls": "dash-table dash-scissors-table",
-      "display": "table",
-      "overflowX": "visible",
-      "tr": "table-row",
-      "td": "table-cell"
-    }
-  ],
+  "1280 /dashboard": [],
   "1280 /simulator": [],
   "1280 /duel": [
     {

@@ -6,7 +6,7 @@ import { DashboardSegmented } from '../../components/DashboardPrimitives';
 import { CivIcon, TechIcon, UnitIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { AGE_ZH } from '../../../../domain/ratings';
-import { EconomyCard, EconomyRankingList, EconomySection, CostParts, CivChipLink, Num, fmtPct, fmt2 } from './economyShared';
+import { EconomyCard, EconomyRankingList, EconomySection, CostParts, CivChipLink, Num, fmtPct } from './economyShared';
 
 export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
   const foodFree = useMemo(() => computeFoodFreeUnits(ctx), [ctx]);
@@ -19,12 +19,12 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
     <EconomySection
       id="dash-econ-resources"
       kicker="A · RESOURCE COST"
-      title="资源结构异类与造价折扣"
-      desc={<>无粮兵、无金转化与高幅造价折扣均由 <Num>DE 188329</Num> 数据扫描得出；折扣排序采用未四舍五入精确价，展示价与游戏内一致。</>}
+      title="无粮兵、免金科技与造价折扣"
+      desc={<>汇总不花食物的兵种、能让金兵变免金的科技，以及省钱最多的单位折扣；折扣按精确折后价排序，展示价与游戏内取整一致。</>}
     >
       <div className="econ-subhead">
-        <h3><Icon name="sword" /> A1 三条无粮兵线</h3>
-        <p>食物为 <Num>0</Num> 且保留木材与黄金成本，排除舰船、攻城厂、贸易与攻城武器护甲。</p>
+        <h3><Icon name="sword" /> A1 3 条不花食物的兵线</h3>
+        <p>造价为 <Num>0</Num> 食物，仍需木材与黄金（不含舰船、攻城武器与贸易单位）。</p>
       </div>
       <div className="econ-a1-grid">
         {foodFree.map((line) => (
@@ -39,9 +39,9 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
         ))}
       </div>
 
-      <div className="econ-subhead">
-        <h3><Icon name="sparkles" /> A2 四项无金转化科技</h3>
-        <p>研究费与有效训练价严格分列；直达生产页复现持续训练村民门槛。</p>
+      <div id="dash-econ-a2" className="econ-subhead">
+        <h3><Icon name="sparkles" /> A2 4 项免金转化科技</h3>
+        <p>研究费与转化后的训练价分开标明，点击可去生产计算器查持续出兵所需村民数。</p>
       </div>
       <div className="econ-a2-grid">
         {conversions.map((entry) => (
@@ -59,12 +59,12 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
 
       <div className="econ-subhead econ-subhead-controls">
         <div>
-          <h3><Icon name="filter" /> A3 高幅单位造价折扣</h3>
-          <p><Num>{discounts.totalGroups} 组</Num> 文明加成；研究费折扣单独提示，绝不混入单位造价榜。</p>
+          <h3><Icon name="filter" /> A3 造价省最多的单位</h3>
+          <p><Num>{discounts.totalGroups} 组</Num> 文明加成；研究费折扣单独提示，不混入单位造价榜。</p>
         </div>
         <div className="econ-controls">
-          <DashboardSegmented<DiscountAgeFilter> label="时代" value={age} onChange={(v) => { setAge(v); setExpanded(false); }} options={[{ value: 'all', label: '全时代峰值' }, { value: 2, label: '封建' }, { value: 3, label: '城堡' }, { value: 4, label: '帝王' }]} />
-          <DashboardSegmented<DiscountMetric> label="排序口径" value={metric} onChange={(v) => { setMetric(v); setExpanded(false); }} options={[{ value: 'total', label: '总资源等效' }, { value: 'single', label: '单资源最高' }]} />
+          <DashboardSegmented<DiscountAgeFilter> label="时代" value={age} onChange={(v) => { setAge(v); setExpanded(false); }} options={[{ value: 'all', label: '全时代最高' }, { value: 2, label: '封建' }, { value: 3, label: '城堡' }, { value: 4, label: '帝王' }]} />
+          <DashboardSegmented<DiscountMetric> label="算法" value={metric} onChange={(v) => { setMetric(v); setExpanded(false); }} options={[{ value: 'total', label: '总资源最省' }, { value: 'single', label: '单项资源最省' }]} />
         </div>
       </div>
       <EconomyRankingList
@@ -87,7 +87,7 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
           );
         }}
       />
-      <p className="econ-footnote">科研费用减免单列说明：西班牙「铁匠铺升级不消耗黄金」、中国「科技费用按时代递减」、勃艮第「经济科技食物费用降低」等属于科研费用折扣而非单位训练造价折扣，不在本榜混排；经济科技科研折扣已于下方板块 B 劳动量回本计算中自动计入。精确折扣率基于 .dat 多时代原始累乘倍率排序，可能显示 <Num>{fmt2(29.96)}%</Num>、<Num>{fmt2(29.99)}%</Num>、<Num>{fmt2(30.43)}%</Num>、<Num>{fmt2(20.28)}%</Num> 等与名义整数略差的值；折后价按站内 roundHalfPrice 显示。</p>
+      <p className="econ-footnote">研究费减免不混入单位造价榜：例如西班牙铁匠铺升级免金、中国科技费用递减、勃艮第经济科技省食物，均属于研究费优惠；经济科技的研究优惠已在下方回本计算中计入。单位折扣按精确折后价排序，展示价与游戏内取整一致。</p>
     </EconomySection>
   );
 }

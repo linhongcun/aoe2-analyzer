@@ -6,7 +6,6 @@ import { makeSimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { DashboardSliceSkeleton } from '../components/DashboardPrimitives';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { CombatBreakpointsSection } from './CombatBreakpointsSection';
 import { CombatMechanismsSection } from './CombatMechanismsSection';
@@ -108,19 +107,15 @@ export default function CombatView() {
   };
 
   if (resourceError) return <CombatLoadError onRetry={retry} />;
-  if (pending || !computed.data) return <DashboardSliceSkeleton label="战斗断点与团队红利" />;
+  if (pending || !computed.data) return <DashboardSliceSkeleton label="实战冷知识" />;
 
   return (
     <div className="dash-combat" data-testid="dashboard-combat-view">
       <div className="dash-view-controls combat-view-controls">
-        <div className="combat-view-note">
-          <span className="dash-control-label">确定性战斗目录</span>
-          <p>三块目录独立筛选；所有数值均来自 DE <span className="num nw">{DATA_SOURCES.patch?.build ?? 188329}</span> 固定数据与站内共享伤害核心。</p>
-        </div>
         <nav className="dash-anchor-nav" aria-label="战斗专题快跳">
-          <button type="button" onClick={() => jumpTo('dash-combat-breakpoints')}>01 击杀阈值</button>
-          <button type="button" onClick={() => jumpTo('dash-combat-mechanisms')}>02 反直觉机制</button>
-          <button type="button" onClick={() => jumpTo('dash-combat-team-bonuses')}>03 团队红利</button>
+          <button type="button" onClick={() => jumpTo('dash-combat-breakpoints')}>01 升级少打几下</button>
+          <button type="button" onClick={() => jumpTo('dash-combat-mechanisms')}>02 克制与特殊机制</button>
+          <button type="button" onClick={() => jumpTo('dash-combat-team-bonuses')}>03 1v1 团队加成</button>
         </nav>
       </div>
       <CombatBreakpointsSection cards={computed.data.breakpoints} />

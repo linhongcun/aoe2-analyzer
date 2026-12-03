@@ -123,6 +123,18 @@
   font-size: var(--fs-sm);
   line-height: 1.55;
 }
+.dash-scope-bar { margin: 0 0 14px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); overflow: hidden; }
+.dash-scope-summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; cursor: pointer; list-style: none; color: var(--color-text-2); }
+.dash-scope-summary::-webkit-details-marker { display: none; }
+.dash-scope-brief { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-sm); }
+.dash-scope-toggle { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: var(--fs-sm); color: var(--color-accent); }
+.dash-scope-less, .dash-scope-bar[open] .dash-scope-more { display: none; }
+.dash-scope-bar[open] .dash-scope-less { display: inline; }
+.dash-scope-caret { transition: transform .16s ease; }
+.dash-scope-bar[open] .dash-scope-caret { transform: rotate(180deg); }
+.dash-scope-body { border-top: 1px solid var(--color-border); padding: 10px 12px; color: var(--color-text-2); font-size: var(--fs-sm); }
+.dash-scope-body p { margin: 0; }
+
 .dash-fallback-banner {
   align-items: center;
   background: var(--color-link-soft);
@@ -142,24 +154,8 @@
   background: var(--color-surface);
   color: var(--color-text);
 }
-.dash-tabs {
-  display: flex;
-  gap: var(--space-1);
-  overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-4);
-}
-.dash-tabs [role='tab'] {
-  border: 0;
-  border-bottom: 2px solid transparent;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-4);
-  background: transparent;
-  color: var(--color-text-2);
-  font: inherit;
-  font-weight: 700;
-  white-space: nowrap;
-}
+.dash-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+.dash-tabs [role='tab'] { min-height: 44px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text-2); padding: 7px 8px; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .dash-tabs [role='tab'][aria-selected='true'] {
   border-bottom-color: var(--color-accent);
   color: var(--color-accent);
@@ -283,8 +279,8 @@
   padding: var(--space-4);
   background: var(--color-surface-2);
 }
-.dash-kpi span,
-.dash-kpi small {
+.dash-kpi > span,
+.dash-kpi > small {
   display: block;
   color: var(--color-muted);
   font-size: var(--fs-xs);
@@ -686,4 +682,33 @@
   .dash-action-short {
     display: none;
   }
+}
+
+@media (max-width: 760px) {
+  .dash-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .dash-tabs [role='tab'] { min-height: 44px; padding: 6px 4px; font-size: var(--fs-xs); }
+  .dash-scope-summary { align-items: flex-start; }
+}
+
+.dash-cross-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); }
+.dash-cross-link p { margin: 0; color: var(--color-text-2); }
+.dash-mobile-rep { display: none; }
+.dash-cross-link-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent); font-weight: 700; }
+@media (max-width: 760px) { .dash-cross-link { display: block; } .dash-mobile-rep { display: none; }
+.dash-cross-link-btn { padding: 0; } }
+
+
+@media (max-width: 760px) {
+  #dash-scissors { display: flex; flex-direction: column; }
+  #dash-scissors .dash-topic-head { order: 0; }
+  #dash-scissors .dash-filter-row { order: 1; }
+  #dash-scissors .dash-kpi-grid { order: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #dash-scissors .dash-kpi-grid .dash-kpi:last-child { grid-column: 1 / -1; }
+  #dash-scissors .dash-table-wrap { order: 3; }
+  #dash-scissors .dash-table-footer { order: 4; }
+  #dash-scissors .dash-cross-link { order: 5; }
+  #dash-scissors .dash-mobile-rep { order: 6; display: flex; margin-top: 10px; }
+  #dash-scissors .dash-list-note { order: 7; }
+  #dash-scissors .dash-scissors-desc,
+  #dash-scissors .dash-topic-head .dash-rep-link { display: none; }
 }
