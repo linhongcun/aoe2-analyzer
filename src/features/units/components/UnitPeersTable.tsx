@@ -12,13 +12,22 @@ function typeShort(type: PeerColumn['unit']['type']): string {
   return '通用';
 }
 
-function civSummary(column: PeerColumn, cz: (en: string) => string | undefined): string {
+function CivSummary({ column, cz }: { column: PeerColumn; cz: (en: string) => string | undefined }) {
   const unit = column.unit;
   const names = unit.civs.map((en) => cz(en) ?? en);
   const kind = typeShort(unit.type);
-  if (names.length === 1) return `${kind} · ${names[0]}`;
-  if (names.length <= 3) return `${kind} · ${names.join('、')}（${names.length} 文明）`;
-  return `${kind} · ${names.length} 文明`;
+  return (
+    <span className="upeers-civs">
+      {kind} · {names.length === 1 ? names[0] : names.length <= 3 ? names.join('、') : null}
+      {names.length > 1 && (
+        <>
+          {names.length <= 3 ? '（' : ''}
+          <span className="num nw">{names.length} 文明</span>
+          {names.length <= 3 ? '）' : ''}
+        </>
+      )}
+    </span>
+  );
 }
 
 function PartView({ part }: { part: PeerMetricTextPart }) {
@@ -57,11 +66,18 @@ function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => st
   const inner = (
     <span className="upeers-head-inner">
       <span className="upeers-head-topline">
-        <span className={column.role === 'current' ? 'upeers-current-badge' : 'upeers-role-badge'}>{column.roleLabel}</span>
-        {column.crossAgeWarning && (
+        {column.crossAgeWarning && column.role === 'anchor' ? (
           <span className="upeers-cross-badge">
             <Icon name="triangle-alert" />
             跨代标杆
+          </span>
+        ) : (
+          <span className={column.role === 'current' ? 'upeers-current-badge' : 'upeers-role-badge'}>{column.roleLabel}</span>
+        )}
+        {column.crossAgeWarning && column.role !== 'anchor' && (
+          <span className="upeers-cross-badge">
+            <Icon name="triangle-alert" />
+            跨代
           </span>
         )}
       </span>
@@ -73,11 +89,11 @@ function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => st
         </span>
       </span>
       <span className="upeers-head-meta">
-        <span className="upeers-age num nw">
+        <span className={`upeers-age num nw${column.crossAgeWarning ? ' is-cross-age' : ''}`}>
           <AgeImg age={column.displayAge} />
           {AGE_SHORT_ZH[column.displayAge as 1 | 2 | 3 | 4]}时代
         </span>
-        <span className="upeers-civs nw">{civSummary(column, cz)}</span>
+        <CivSummary column={column} cz={cz} />
       </span>
     </span>
   );
@@ -97,7 +113,7 @@ function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => st
 export function UnitPeersTable({ data, cz }: { data: PeerComparisonResult; cz: (en: string) => string | undefined }) {
   return (
     <div className="upeers-table-wrap" role="region" tabIndex={0} aria-label="同类对照属性表" data-t="peers-table-wrap">
-      <table className="upeers-table" data-t="peers-table">
+      <table className={`upeers-table upeers-table-cols-${data.columns.length}`} data-t="peers-table">
         <colgroup>
           <col className="upeers-col-metric" />
           {data.columns.map((column) => (

@@ -13,6 +13,36 @@ async function expectNoPageOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 }
 
+async function expectPeerHeadersContained(page: Page) {
+  const result = await page.locator('#unit-peers').evaluate((root) => {
+    const wrap = root.querySelector<HTMLElement>('.upeers-table-wrap');
+    const violations: string[] = [];
+    const overlapViolations: string[] = [];
+    const heads = Array.from(root.querySelectorAll<HTMLElement>('th.upeers-unit-head'));
+    heads.forEach((head, columnIndex) => {
+      const headRect = head.getBoundingClientRect();
+      const nextRect = heads[columnIndex + 1]?.getBoundingClientRect();
+      head.querySelectorAll<HTMLElement>('.upeers-head-meta, .upeers-civs').forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        if (rect.left < headRect.left - 1 || rect.right > headRect.right + 1) {
+          violations.push(`${columnIndex}:${element.className}:${Math.round(rect.right - headRect.right)}`);
+        }
+        if (nextRect && rect.right > nextRect.left + 1) {
+          overlapViolations.push(`${columnIndex}:${element.className}:${Math.round(rect.right - nextRect.left)}`);
+        }
+      });
+    });
+    return {
+      wrapContained: wrap ? wrap.scrollWidth <= wrap.clientWidth + 1 : false,
+      violations,
+      overlapViolations,
+    };
+  });
+  expect(result.wrapContained).toBe(true);
+  expect(result.violations).toEqual([]);
+  expect(result.overlapViolations).toEqual([]);
+}
+
 async function expectReadableMetrics(page: Page) {
   const result = await page.locator('#unit-peers').evaluate((root) => {
     const interactive = Array.from(root.querySelectorAll<HTMLElement>('a, button'));
@@ -78,6 +108,7 @@ test('Issue 1811 多形态变化格、姊妹回指与子形态 PK', async ({ pag
   await expect(page.locator('#unit-peers .upeers-unit-head').nth(1)).toContainText('保加利亚骑兵');
   await expect(page.locator('[data-t="peers-duel-cta"]')).toHaveAttribute('href', '#/duel?a=1252.Bulgarians.3.c&b=1225.Bulgarians.3.c&m=r&bud=3000');
   await expect(page.locator('#unit-peers [data-metric="cost"]')).toContainText('归属原单位');
+  await expect(page.locator('[data-t="peers-dismount-note"]')).toContainText('阵亡单向生成，不可重新上马；训练建筑与造价归属骑乘原单位。');
 });
 
 test('Issue 1811 翼骑兵辨名双向承接且相关区无旧链接', async ({ page }) => {
@@ -122,14 +153,36 @@ test('Issue 1811 免费召唤替算提示与排除项零渲染', async ({ page }
 
 test('Issue 1811 跨代标杆、通用单文明表头与巨型投石机脚注', async ({ page }) => {
   await openUnit(page, 46);
-  await expect(page.locator('#unit-peers .upeers-unit-head').nth(1)).toContainText('跨代标杆');
-  await expect(page.locator('#unit-peers .upeers-cross-badge').first()).toBeVisible();
+  const anchorHead = page.locator('#unit-peers .upeers-unit-head').nth(1);
+  await expect(anchorHead).toContainText('跨代标杆');
+  await expect(anchorHead.locator('.upeers-role-badge')).toHaveCount(0);
+  await expect(anchorHead.locator('.upeers-cross-badge')).toHaveCount(1);
+  await expect(anchorHead.locator('.upeers-cross-badge')).toContainText('跨代标杆');
+  await expect(anchorHead.locator('.upeers-age')).toHaveClass(/is-cross-age/);
+
+  await openUnit(page, 440);
+  const peerCrossHead = page.locator('#unit-peers .upeers-unit-head').filter({ has: page.locator('.upeers-cross-badge') });
+  await expect(peerCrossHead).toHaveCount(1);
+  await expect(peerCrossHead.locator('.upeers-role-badge')).toHaveText('同类竞品');
+  await expect(peerCrossHead.locator('.upeers-cross-badge')).toHaveCount(1);
+  await expect(peerCrossHead.locator('.upeers-cross-badge')).toContainText('跨代');
+  await expect(peerCrossHead.locator('.upeers-cross-badge')).not.toContainText('标杆');
+  await expect(peerCrossHead.locator('.upeers-age')).toHaveClass(/is-cross-age/);
 
   await openUnit(page, 1786);
   await expect(page.locator('#unit-peers .upeers-unit-head').nth(0)).toContainText('通用 · 西西里');
 
   await openUnit(page, 331);
   await expect(page.locator('#unit-peers .upeers-footnotes')).toContainText('巨型投石机目录护甲与移速为打包态记录，攻击与射程为展开态记录。');
+});
+
+test('Issue 1811 R1 960：区域文明摘要列内换行且桌面无裁切横滚', async ({ page }) => {
+  for (const id of [873, 1759]) {
+    await openUnit(page, id, 960);
+    await page.setViewportSize({ width: 960, height: 800 });
+    await expectNoPageOverflow(page);
+    await expectPeerHeadersContained(page);
+  }
 });
 
 for (const width of [1280, 960, 390, 360] as const)

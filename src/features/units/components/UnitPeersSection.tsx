@@ -51,6 +51,12 @@ export function UnitPeersSection({
           含「变化」微标的格表示另一形态与原单位目录值不同；造价始终归属原单位。
         </p>
       )}
+      {data.isDismountSubform && (
+        <p className="upeers-form-note" data-t="peers-dismount-note">
+          <Icon name="info" />
+          阵亡单向生成，不可重新上马；训练建筑与造价归属骑乘原单位。
+        </p>
+      )}
       <p className="upeers-scroll-hint">
         <Icon name="move-horizontal" />
         属性较多，可横向滑动查看全部对照单位
