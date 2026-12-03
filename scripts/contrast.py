@@ -228,8 +228,32 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
         for fg in ('text', 'text-2', 'accent'):
             rows.append((fg, f'{scrim}/hero-surface', color(scope, fg), mixed, TEXT, 'Hero 遮罩合成'))
 
-    if len(rows) != 106:
-        raise AssertionError(f'contrast matrix drifted: expected 106 checks per theme, got {len(rows)}')
+    white = (255, 255, 255, 1.0)
+    home_surface = color(scope, 'home-hero-surface')
+    home_fg4 = ('home-hero-text', 'home-hero-text-2', 'home-hero-muted', 'home-hero-accent')
+
+    def home_alpha_bg(token: str) -> tuple[int, int, int, float]:
+        return composite(color(scope, token), white) + (1.0,)
+
+    for fg in home_fg4:
+        rows.append((fg, 'home-hero-surface', color(scope, fg), home_surface, TEXT, '首页深幕底面'))
+    for layer in ('home-hero-scrim-strong', 'home-hero-scrim-mid'):
+        mixed = home_alpha_bg(layer)
+        for fg in home_fg4:
+            rows.append((fg, f'{layer}/white', color(scope, fg), mixed, TEXT, '首页深幕亮图压力'))
+    stats_bg = home_alpha_bg('home-hero-stats-bg')
+    for fg in ('home-hero-text', 'home-hero-muted', 'home-hero-accent'):
+        rows.append((fg, 'home-hero-stats-bg/white', color(scope, fg), stats_bg, TEXT, '首页深幕统计条'))
+    for bg in ('home-hero-accent', 'home-hero-accent-hover'):
+        rows.append(('home-hero-on-accent', bg, color(scope, 'home-hero-on-accent'), color(scope, bg), TEXT, '首页深幕主按钮'))
+    for layer in ('home-hero-btn-bg', 'home-hero-btn-bg-hover'):
+        rows.append(('home-hero-text', f'{layer}/white', color(scope, 'home-hero-text'), home_alpha_bg(layer), TEXT, '首页深幕次按钮'))
+    rows.append(('home-hero-btn-border', 'home-hero-surface', color(scope, 'home-hero-btn-border'), home_surface, UI, '首页深幕次按钮边框'))
+    for bg_name, bg_color in [('home-hero-surface', home_surface), ('home-hero-stats-bg/white', stats_bg)]:
+        rows.append(('home-hero-focus', bg_name, color(scope, 'home-hero-focus'), bg_color, UI, '首页深幕焦点'))
+
+    if len(rows) != 128:
+        raise AssertionError(f'contrast matrix drifted: expected 128 checks per theme, got {len(rows)}')
     return rows
 
 

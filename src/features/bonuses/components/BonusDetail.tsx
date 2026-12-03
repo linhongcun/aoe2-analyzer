@@ -5,6 +5,7 @@ import { civBonuses } from '../../../domain/civBonus';
 import { civEnCasePath } from '../../../domain/civRoute';
 import { CivIcon } from '../../../shared/ui/art';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
+import { civBackground } from '../../../shared/utils/civBackgrounds';
 import { DetailHero } from '../../../shared/ui/DetailHero';
 import { DetailShell } from '../../../shared/ui/DetailShell';
 import { Breadcrumbs, SideBlock } from '../../../shared/ui/layout';
@@ -26,13 +27,15 @@ export default function BonusDetail() {
   if (!c || !b) return <BonusList />;
   const kind = b.team ? `${c.zh} · 团队加成` : `${c.zh} · 文明加成 ${+b.idx + 1}`;
   const kindBadge = b.team ? '团队加成 · 1v1 本方常驻' : kind;
+  const background = civBackground(c.en);
   return (
     <section id="bonus" className="pane detail" key={b.id}>
       <DetailShell
-        topBar={<Breadcrumbs current={kind} />}
         hero={
           <DetailHero
-            artMode="token"
+            artMode={background ? 'atmosphere' : 'token'}
+            atmosphereArt={background ? { src: background.image, width: background.width, height: background.height } : undefined}
+            topRow={<Breadcrumbs current={kind} />}
             className="bon-hero dhead"
             media={
               <div className="bon-hero-ic">

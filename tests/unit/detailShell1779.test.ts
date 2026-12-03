@@ -26,7 +26,7 @@ function staticClosure(entries: readonly string[]): Set<string> {
 }
 
 describe('#1779 纯插槽共享详情骨架 SSR 与分层隔离守卫', () => {
-  it('DetailHero 支持 civ / token 双模式、独立 .dh-hero-bg 裁剪层与无图回退', () => {
+  it('DetailHero 支持 civ / atmosphere / token 三模式、独立 .dh-hero-bg 裁剪层与无图回退', () => {
     const civHtml = renderToStaticMarkup(
       createElement(DetailHero, {
         as: 'header',
@@ -51,6 +51,20 @@ describe('#1779 纯插槽共享详情骨架 SSR 与分层隔离守卫', () => {
     );
     expect(tokenHtml).toContain('class="dh-hero dh-hero-token no-media no-actions bon-hero dhead"');
     expect(tokenHtml).toContain('class="dh-hero-pattern"');
+
+    const atmosphereHtml = renderToStaticMarkup(
+      createElement(DetailHero, {
+        artMode: 'atmosphere',
+        atmosphereArt: { src: '/img/atmosphere/unit-archer.webp', width: 1280, height: 720 },
+        title: createElement('h1', null, '步弓手'),
+      }),
+    );
+    expect(atmosphereHtml).toContain('class="dh-hero dh-hero-atmosphere no-media no-actions"');
+    expect(atmosphereHtml).toContain('class="dh-hero-pattern"');
+    expect(atmosphereHtml).toContain('class="dh-hero-art"');
+    expect(atmosphereHtml).toContain('src="/img/atmosphere/unit-archer.webp"');
+    expect(atmosphereHtml).toContain('width="1280"');
+    expect(atmosphereHtml).toContain('height="720"');
   });
 
   it('DetailShell 直挂 DetailChapterNav、支持三段流与科技非 sticky 右栏模式', () => {

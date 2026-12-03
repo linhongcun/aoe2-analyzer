@@ -4,10 +4,6 @@
   overflow: visible;
 }
 
-.civ-read .identity-art {
-  border-radius: 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0;
-}
-
 .civ-read .civ-identity:has(.cp-panel) {
   z-index: 10;
 }
@@ -129,11 +125,4 @@
 
 .civ-techtree .civ-tt-frame:not(.can-scroll-x)::after {
   display: none;
-}
-
-@media (max-width: 600px) {
-  .civ-read {
-    margin: 8px calc(var(--space-4) * -1) 0;
-    padding: 16px 16px 24px;
-  }
 }

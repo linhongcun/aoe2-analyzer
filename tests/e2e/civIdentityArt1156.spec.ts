@@ -112,8 +112,8 @@ test.describe('#1156 窄屏标题卡恢复本文明插画', () => {
       const art = await shownArt(page);
       expect(art.display).not.toBe('none');
       expect(art.size).toBe('cover');
-      expect(art.opacity).toBe('0.3');
-      expect(art.mask).toContain('70%');
+      expect(art.opacity).toBe(theme === 'dark' ? '0.54' : '0.48');
+      expect(art.mask).toContain('48%');
       expect(art.mask).not.toContain('35%');
       expect(art.image).toContain('britons');
       expect(art.width).toBeGreaterThan(0);

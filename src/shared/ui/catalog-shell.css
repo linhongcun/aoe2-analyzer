@@ -30,7 +30,13 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-mid) 58%, var(--color-hero-scrim-edge) 100%);
+  background: linear-gradient(
+    90deg,
+    var(--color-hero-scrim-strong) 0%,
+    var(--color-hero-scrim-strong) 48%,
+    var(--color-hero-scrim-mid) 74%,
+    var(--color-hero-scrim-edge) 100%
+  );
 }
 .cat-banner-content {
   position: relative;
@@ -106,6 +112,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   text-transform: uppercase;
 }
 .cat-banner .lhead .note {
+  max-width: 62ch;
   display: block;
   margin: 4px 0 0;
   color: var(--color-text-2);
@@ -296,7 +303,13 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     padding: var(--space-2) var(--space-3) var(--space-4);
   }
   .cat-banner-art::after {
-    background: linear-gradient(180deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-mid) 62%, var(--color-hero-scrim-edge) 100%);
+    background: linear-gradient(
+      180deg,
+      var(--color-hero-scrim-strong) 0%,
+      var(--color-hero-scrim-strong) 58%,
+      var(--color-hero-scrim-mid) 82%,
+      var(--color-hero-scrim-edge) 100%
+    );
   }
   .cat-banner-main {
     flex-wrap: wrap;

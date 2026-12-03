@@ -74,6 +74,24 @@
   --color-hero-scrim-mid: #f7f7f2d6;
   --color-hero-scrim-edge: #f7f7f229;
 
+  /* 首页独立深幕语义令牌（issue 1790）；详情/目录 Hero 继续消费上方共享浅色表面。 */
+  --color-home-hero-surface: #0f1712;
+  --color-home-hero-scrim-strong: #0f1712f2;
+  --color-home-hero-scrim-mid: #0f1712d4;
+  --color-home-hero-scrim-edge: #0f171238;
+  --color-home-hero-stats-bg: #0f1712e6;
+  --color-home-hero-line: #334539;
+  --color-home-hero-text: #f1efe6;
+  --color-home-hero-text-2: #d4dad0;
+  --color-home-hero-muted: #b2bfb0;
+  --color-home-hero-accent: #e0c37f;
+  --color-home-hero-accent-hover: #ecd396;
+  --color-home-hero-on-accent: #121b15;
+  --color-home-hero-btn-bg: #17231ceb;
+  --color-home-hero-btn-bg-hover: #213228f5;
+  --color-home-hero-btn-border: #6a806f;
+  --color-home-hero-focus: #ecd396;
+
   /* —— 字体 —— */
   --font-serif: 'Georgia', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif;
   --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;

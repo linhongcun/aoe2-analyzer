@@ -40,7 +40,13 @@ async function expectHeroImage(page: Page, heroResponses: Response[]) {
   await expect(art).toHaveAttribute('decoding', 'async');
   await expect(art).toHaveAttribute('fetchpriority', 'high');
   await expect
-    .poll(async () => art.evaluate((el) => ({ complete: (el as HTMLImageElement).complete, naturalWidth: (el as HTMLImageElement).naturalWidth, naturalHeight: (el as HTMLImageElement).naturalHeight })))
+    .poll(async () =>
+      art.evaluate((el) => ({
+        complete: (el as HTMLImageElement).complete,
+        naturalWidth: (el as HTMLImageElement).naturalWidth,
+        naturalHeight: (el as HTMLImageElement).naturalHeight,
+      })),
+    )
     .toEqual({ complete: true, naturalWidth: 1376, naturalHeight: 768 });
   if (heroResponses.length > 0) {
     expect(heroResponses.some((response) => response.status() === 200)).toBe(true);
@@ -55,7 +61,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expectHeroImage(page, heroResponses);
     await expect(page.locator('.home-kicker')).toHaveText('1V1 资料与计算 · AGE OF EMPIRES II: DE');
     await expect(page.locator('#site-title')).toHaveText('帝国时代 II 分析器');
-    await expect(page.locator('.home-lede')).toHaveText('基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。');
+    await expect(page.locator('.home-lede')).toHaveText(
+      '基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。',
+    );
     await expect(page.getByRole('link', { name: /探索文明百科/ })).toHaveAttribute('href', '#/civs');
     await expect(page.getByRole('link', { name: /单位 PK 模拟/ })).toHaveAttribute('href', '#/duel');
     await expect(page.locator('.home-data-note')).toContainText('当前数据版本：DE ');
@@ -81,13 +89,15 @@ for (const width of [360, 390] as const) {
       await expectHeroImage(page, []);
       const objectPosition = await page.locator('.home-mast-art').evaluate((el) => getComputedStyle(el).objectPosition);
       expect(parseFloat(objectPosition)).toBeGreaterThan(50);
-      expect(await page.locator('#home .num').evaluateAll((items) =>
-        items.every((item) => {
-          const range = document.createRange();
-          range.selectNodeContents(item);
-          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size <= 1;
-        }),
-      )).toBe(true);
+      expect(
+        await page.locator('#home .num').evaluateAll((items) =>
+          items.every((item) => {
+            const range = document.createRange();
+            range.selectNodeContents(item);
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size <= 1;
+          }),
+        ),
+      ).toBe(true);
       const tooSmall = await page.locator('#home').evaluate((root) =>
         [...root.querySelectorAll('*')].flatMap((el) => {
           const style = getComputedStyle(el);
@@ -111,6 +121,7 @@ test('#1314 图片加载失败降级：无运行时错误、Hero 高度不塌陷
   await expect(page.locator('.home-mast')).toBeVisible();
   const height = await page.locator('.home-mast').evaluate((el) => el.getBoundingClientRect().height);
   expect(height).toBeGreaterThanOrEqual(400);
+  await expect.poll(async () => page.locator('.home-mast-art').count()).toBe(0);
   await page.getByRole('link', { name: /单位 PK 模拟/ }).click();
   await expect(page).toHaveURL(/#\/duel/);
   expect(errors).toEqual([]);

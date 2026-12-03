@@ -34,7 +34,7 @@ describe('文明关于与反馈的共享内容', () => {
       'ISC 许可',
       'CC BY-SA',
       '未获 Microsoft 认可或赞助',
-      '首页氛围插画为本项目自制（AI 辅助生成）的装饰视觉，不属于 Microsoft 原版游戏素材。',
+      '首页与百科详情页氛围插画为本项目自制（AI 辅助生成）的装饰视觉，不属于 Microsoft 原版游戏素材。',
     ])
       expect(html).toContain(value);
     for (const removed of ['Three.js', 'NASA', 'Visible Earth', 'Natural Earth', '3D 地球']) expect(html).not.toContain(removed);

@@ -5,12 +5,12 @@
 .dh-hero {
   position: relative;
   overflow: visible;
-  margin: var(--space-3) 0 var(--space-4);
-  padding: var(--space-5) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-hero-surface);
+  box-shadow: none;
   text-align: left;
 }
 
@@ -32,7 +32,7 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  border-radius: inherit;
+  border-radius: 0;
   pointer-events: none;
 }
 
@@ -54,14 +54,32 @@
   opacity: 0.45;
 }
 
+.dh-hero-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(72%, 1040px);
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% 24%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 28%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 28%);
+}
+
 .dh-hero-top,
 .dh-hero-body {
   position: relative;
   z-index: 1;
+  margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+}
+
+.dh-hero-top {
+  padding-top: var(--space-3);
 }
 
 .dh-hero-body {
   display: grid;
+  padding: var(--space-5) 0 var(--space-6);
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-3) var(--space-5);
   align-items: start;
@@ -204,14 +222,27 @@
 }
 
 @media (max-width: 900px) {
-  .dh-hero {
-    margin: var(--space-2) 0 var(--space-3);
-    padding: 14px var(--space-4);
-  }
-
   .dh-hero-body {
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0 var(--space-4);
+  }
+
+  .dh-hero-art {
+    width: 100%;
+    object-position: 72% 26%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .dh-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      var(--color-hero-scrim-strong) 0%,
+      var(--color-hero-scrim-strong) 56%,
+      var(--color-hero-scrim-mid) 86%,
+      var(--color-hero-scrim-edge) 100%
+    );
   }
 
   .dh-hero.no-media > .dh-hero-body {
@@ -247,16 +278,16 @@
   }
 }
 
-@media (max-width: 430px) {
-  .dh-hero {
-    padding: var(--space-3) 14px;
-  }
-}
-
 /* —— 2. 共享详情外壳（DetailShell：960px 两栏吸顶 + 三段流 + 全宽跳出） —— */
 .ds-shell {
+  --ds-content-max: var(--content-max);
+  --ds-gutter: var(--page-gutter, 40px);
   display: block;
   min-width: 0;
+}
+
+.ds-shell > :is(.ds-context-bar, .ds-grid, .ds-full, .detail-source) {
+  margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
 }
 
 /* 统一锚点避让：严格对齐 DetailChapterNav 的 nav.bottom + 12px 边界判定 */
@@ -442,5 +473,52 @@
 @media (max-width: 600px) {
   .ds-card {
     padding: var(--space-4);
+  }
+}
+
+/* Hero 内反馈胶囊与操作控件在氛围图上保持不透明可读衬底。 */
+main .dh-hero .crumbs-row > a.fbbtn[href] {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+main .dh-hero .crumbs-row > a.fbbtn[href]:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.dh-actions :is(.detail-copy-button, .cp-trigger, .civ-list-link) {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.bon-hero {
+  border-bottom: 1px solid var(--color-border);
+}
+.bon-hero + .ds-grid {
+  margin-top: 20px;
+}
+.bon-hero .dh-hero-art {
+  width: min(52%, 600px);
+  object-fit: contain;
+  object-position: right center;
+  opacity: 0.48;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
+}
+:root[data-theme='dark'] .bon-hero .dh-hero-art {
+  filter: invert(1) contrast(1.14) brightness(1.08);
+  mix-blend-mode: screen;
+}
+@media (min-width: 601px) {
+  :root[data-theme='dark'] .bon-hero .dh-hero-art {
+    opacity: 0.54;
+  }
+}
+@media (max-width: 600px) {
+  .bon-hero .dh-hero-art {
+    width: min(46%, 440px);
+    object-fit: contain;
+    object-position: right center;
+    opacity: 0.65;
   }
 }

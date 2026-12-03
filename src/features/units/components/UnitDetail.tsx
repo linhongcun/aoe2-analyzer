@@ -17,7 +17,7 @@ import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountVi
 import { supportsUnitCivRank } from '../../../domain/unitCivRank';
 import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
 import { trainingSites } from '../../../domain/unitTrainingSites';
-import { AgeImg, DlcBadgeL, UnitIcon } from '../../../shared/ui/art';
+import { AgeImg, DlcBadgeL, img, UnitIcon } from '../../../shared/ui/art';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
@@ -30,6 +30,7 @@ import { Breadcrumbs } from '../../../shared/ui/layout';
 import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
+import { unitAtmosphereArt } from '../../../shared/utils/atmosphereArt';
 import { Loading } from '../../../shared/ui/widgets';
 import { unitDisplayAge } from '../displayAge';
 import { unitSiegeHref } from '../siegeEntry';
@@ -240,19 +241,21 @@ export default function UnitDetail() {
   }));
 
   const simTabHref = loc.pathname + withUnitTab(loc.search, 'sim') + (loc.hash || '');
+  const atmosphere = unitAtmosphereArt(u);
 
   return (
     <section id="unit" className="pane ud" data-view={workspace ? 'simulator' : 'overview'}>
       <DetailShell
-        topBar={
-          <>
-            <Breadcrumbs current={u.zh} />
-            <TreeSummaryReturn civ={context} kind="u" id={u.id} />
-          </>
-        }
         hero={
           <DetailHero
-            artMode="token"
+            artMode="atmosphere"
+            atmosphereArt={{ src: img(`atmosphere/${atmosphere.file}`), width: atmosphere.width, height: atmosphere.height }}
+            topRow={
+              <>
+                <Breadcrumbs current={u.zh} />
+                <TreeSummaryReturn civ={context} kind="u" id={u.id} />
+              </>
+            }
             className="ud-id"
             dataT="unit-identity"
             media={

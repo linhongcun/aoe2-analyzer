@@ -7,13 +7,14 @@ import { payoffEntryHref } from '../../../domain/ecoPayoff';
 import { buildTechCostChangeView, buildTechPopulationChangeView, classifyTechDataConsumption } from '../../../domain/techDetailCost';
 import { techEffectEntries, techTypeMark } from '../../../domain/techDetailView';
 import { TECH_AKA } from '../../../data/aliases';
-import { AgeImg, BuildingIcon, CivChip, CivIcon, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
+import { AgeImg, BuildingIcon, CivChip, CivIcon, img, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { DetailHero } from '../../../shared/ui/DetailHero';
 import { DetailShell } from '../../../shared/ui/DetailShell';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { Breadcrumbs } from '../../../shared/ui/layout';
+import { techAtmosphereArt } from '../../../shared/utils/atmosphereArt';
 import NotFound from '../../../shared/ui/NotFound';
 import { Join, Linked, Loading } from '../../../shared/ui/widgets';
 import { AgeBuildingRequirements } from './AgeBuildingRequirements';
@@ -83,25 +84,28 @@ export default function TechDetail() {
     ...(previous || next.length > 0 ? [{ kind: 'button' as const, id: 'tech-links', label: '目录关联', onClick: () => jump('tech-links') }] : []),
   ];
 
+  const atmosphere = techAtmosphereArt();
+
   return (
     <section id="tech" className="pane td">
       <DetailShell
-        topBar={
-          <>
-            <Breadcrumbs current={tech.zh} />
-            <TreeSummaryReturn civ={contextCiv} kind="t" id={tech.id} />
-            {contextCiv && (
-              <nav className="ctx-bar" aria-label="文明相关入口">
-                <Link className="ctx-civ-link ulink" to={`/civ/${contextCiv.en}`}>
-                  <CivIcon c={contextCiv} /> {contextCiv.zh}
-                </Link>
-              </nav>
-            )}
-          </>
-        }
         hero={
           <DetailHero
-            artMode="token"
+            artMode="atmosphere"
+            atmosphereArt={{ src: img(`atmosphere/${atmosphere.file}`), width: atmosphere.width, height: atmosphere.height }}
+            topRow={
+              <>
+                <Breadcrumbs current={tech.zh} />
+                <TreeSummaryReturn civ={contextCiv} kind="t" id={tech.id} />
+                {contextCiv && (
+                  <nav className="ctx-bar" aria-label="文明相关入口">
+                    <Link className="ctx-civ-link ulink" to={`/civ/${contextCiv.en}`}>
+                      <CivIcon c={contextCiv} /> {contextCiv.zh}
+                    </Link>
+                  </nav>
+                )}
+              </>
+            }
             className="td-id"
             dataT="tech-identity"
             media={

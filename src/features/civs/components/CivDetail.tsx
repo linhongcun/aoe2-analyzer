@@ -255,9 +255,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   return (
     <CivBackground civ={c.en} className="civ-read">
       <DetailShell
-        topBar={<Breadcrumbs current={c.zh} />}
         hero={
           <DetailHero
+            topRow={<Breadcrumbs current={c.zh} />}
             as="header"
             artMode="civ"
             id="identity"

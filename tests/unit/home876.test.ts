@@ -27,9 +27,20 @@ describe('首页门面 #876 / issue 1777', () => {
     try {
       const html = home();
       expect(errorSpy).not.toHaveBeenCalled();
-      for (const text of ['1V1 资料与计算 · AGE OF EMPIRES II: DE', '帝国时代 II 分析器', '基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。', '探索文明百科', '单位 PK 模拟', '决定版文明', '作战单位家族', '可研科技项', '游戏建筑', '免费开源 · 静态数据离线可用']) {
+      for (const text of [
+        '1V1 资料与计算 · AGE OF EMPIRES II: DE',
+        '基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。',
+        '探索文明百科',
+        '单位 PK 模拟',
+        '决定版文明',
+        '作战单位家族',
+        '可研科技项',
+        '游戏建筑',
+        '免费开源 · 静态数据离线可用',
+      ]) {
         expect(html).toContain(text);
       }
+      expect(html).toContain('<h1 id="site-title">帝国时代 II <span class="home-title-accent">分析器</span></h1>');
       expect(html).toContain('img/atmosphere/home-hero.webp');
       expect(html).toContain('alt=""');
       expect(html).toContain('width="1376"');
