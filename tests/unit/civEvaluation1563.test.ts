@@ -431,7 +431,9 @@ describe('Issue 1627: 全 7 维陆战加成正则清洗与军事短板官方译�
     }
 
     // 代表文明精确防回归：原 39 处冲突去重与 u546 官方名轻型骑兵对齐
-    expect(allLandPinned.a4_none.civs.Goths!.axes.infantry.gaps).toEqual(['缺步兵钢甲', '缺纵火']);
+    expect(allLandPinned.a4_none.civs.Goths!.axes.infantry.gaps).toEqual(['缺步兵钢甲']);
+    expect(allLandPinned.a4_none.civs.Romans!.axes.infantry.gaps.join(' ')).not.toContain('缺纵火');
+    expect(allLandPinned.a4_none.civs.Muisca!.axes.infantry.gaps.join(' ')).not.toContain('缺纵火');
     expect(allLandPinned.a4_none.civs.Poles!.axes.cavalry.gaps).toEqual(['缺骑兵钢甲']);
     expect(allLandPinned.a4_none.civs.Burmese!.axes.ranged.gaps).toEqual(['缺射手锁甲', '缺射手皮甲', '缺扳指']);
     expect(allLandPinned.a4_none.civs.Muisca!.axes.ranged.gaps).toEqual(['缺射手锁甲']);

@@ -9,7 +9,8 @@ import { Fragment, lazy, Suspense, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useCivEvaluation } from '../../../data/civEvaluation';
 import { useNavalEvaluation } from '../../../data/useNavalEvaluation';
-import { buildLandRubric, buildNavalRubric, EVAL_AGE_ZH, EVAL_GOLD_ZH, formatEvalDelta } from '../../../domain/civEvaluationMeta';
+import { buildLandRubric, buildNavalRubric, EVAL_AGE_ZH, formatEvalDelta } from '../../../domain/civEvaluationMeta';
+import { buildLandRadarModel } from '../../../domain/compareRadar';
 import type {
   AxisStatus,
   CivEvaluationData,
@@ -143,6 +144,8 @@ export function CompareEvaluationBoard({
 
   const { age, goldState } = data.meta.slice;
   const isNoneGold = goldState === 'none';
+  const radarModel = buildLandRadarModel({ a, b, data });
+  const hasSingleEmpty = radarModel.singleEmptyA.length > 0 || radarModel.singleEmptyB.length > 0;
 
   return (
     <div className="compare-board">
@@ -214,16 +217,15 @@ export function CompareEvaluationBoard({
       </section>
       <div className="compare-radar">
         <h3 className="compare-radar-title">
-          陆战 <span className="num nw">7</span> 轴雷达
+          陆战 <span className="num nw">{radarModel.axisCount}</span> 轴{radarModel.isDynamic && !radarModel.isFallback7 ? '有效' : ''}雷达
         </h3>
         <Radar
           id="crd"
-          axes={data.axes.map((axis) => axis.zh)}
-          series={[
-            { label: a.zh, values: entryA.scores },
-            { label: b.zh, values: entryB.scores },
-          ]}
-          label={`${EVAL_AGE_ZH[age]} · ${EVAL_GOLD_ZH[goldState]} 陆战 7 轴客观能力模型指数雷达，不是胜率或精确战力`}
+          axes={radarModel.axes}
+          series={radarModel.series}
+          label={radarModel.ariaLabel}
+          showVertexDots={radarModel.showVertexDots}
+          emptySideBadges={radarModel.emptySideBadges}
         />
         <p className="compare-legend" data-testid="compare-legend">
           <span>
@@ -234,18 +236,72 @@ export function CompareEvaluationBoard({
             <span className="compare-swatch compare-swatch-b" aria-hidden="true" />
             蓝色 = 文明 B「{b.zh}」
           </span>
+          {radarModel.hasEmptyLegend && (
+            <span className="compare-legend-empty">
+              <span className="compare-swatch-empty" aria-hidden="true" />
+              空心环 / 跨轴虚线 = 无免金单位（非 <span className="num nw">0.0</span> 分）
+            </span>
+          )}
         </p>
-        <p className="compare-radar-note">
+        <p className="compare-radar-note" data-testid="compare-radar-note">
           {isNoneGold ? (
-            <>
-              {EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）· 陆战 <span className="num nw">7</span> 维（空轴归 <span className="num nw">0</span>）
-            </>
+            radarModel.isFallback7 ? (
+              <>
+                {EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）· 有效轴不足 <span className="num nw">3 维</span>，已回退固定 <span className="num nw">7 轴</span>
+                （模型指数 <span className="num nw">0–10</span>）
+              </>
+            ) : (
+              <>
+                {EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）· 仅绘双方任一有效的 <span className="num nw">{radarModel.axisCount} 轴</span>（模型指数{' '}
+                <span className="num nw">0–10</span>）
+              </>
+            )
           ) : (
             <>
               {EVAL_AGE_ZH[age]} · 黄金充足 · 陆战 <span className="num nw">7</span> 维（模型指数 <span className="num nw">0–10</span>）
             </>
           )}
         </p>
+        {isNoneGold && (radarModel.hiddenAxes.length > 0 || hasSingleEmpty || radarModel.isFallback7) && (
+          <div className="compare-radar-hidden-note" data-testid="compare-radar-hidden-note">
+            <Icon name="info" className="ic" />
+            <div className="compare-radar-hidden-copy">
+              {radarModel.hiddenAxes.length > 0 && (
+                <p>
+                  已暂隐{radarModel.hiddenHasLocked ? '双方均未解锁或无免金单位的' : '双方均无免金单位的'}{' '}
+                  <span className="num nw">{radarModel.hiddenAxes.length} 轴</span>：{radarModel.hiddenAxes.map((axis) => axis.zh).join('、')}；完整{' '}
+                  <span className="num nw">7 维</span>空态与原因请展开
+                  <span className="compare-radar-dir-desktop">左侧对照表</span>
+                  <span className="compare-radar-dir-mobile">上方对照表</span>查看。
+                </p>
+              )}
+              {hasSingleEmpty && (
+                <p>
+                  单边空态：
+                  {radarModel.singleEmptyA.length > 0 && (
+                    <>
+                      {a.zh}「{radarModel.singleEmptyA.join('、')}」
+                    </>
+                  )}
+                  {radarModel.singleEmptyA.length > 0 && radarModel.singleEmptyB.length > 0 && '、'}
+                  {radarModel.singleEmptyB.length > 0 && (
+                    <>
+                      {b.zh}「{radarModel.singleEmptyB.join('、')}」
+                    </>
+                  )}
+                  无免金单位（跨轴虚线跳过，非 <span className="num nw">0.0</span> 分）。
+                </p>
+              )}
+              {radarModel.isFallback7 && (
+                <p>
+                  无免金单位轴以空心环标示（非 <span className="num nw">0.0</span> 分）；完整 <span className="num nw">7 维</span>空态与原因请展开
+                  <span className="compare-radar-dir-desktop">左侧对照表</span>
+                  <span className="compare-radar-dir-mobile">上方对照表</span>查看。
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

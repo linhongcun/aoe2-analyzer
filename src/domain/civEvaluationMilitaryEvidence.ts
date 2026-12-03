@@ -3,8 +3,9 @@
  * and dynamic free-gold conversion UT prerequisite builder (488 / 514 / 625 / 785).
  */
 import { SIM_RESEARCH_PRICES } from '../data/simResearchPrices';
-import { militaryTechAge, trainingUnitAge } from './availabilityAge';
-import { AXIS_BONUS_RE } from './civEvaluationPool';
+import { EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES, militaryTechAge, trainingUnitAge } from './availabilityAge';
+import { isNonFieldCombatTech } from './civEvaluationMilitaryMath';
+import { ALL_MIL_BRANCHES, AXIS_BONUS_RE } from './civEvaluationPool';
 import type { CivEvalContext, EvalAge, EvalEvidenceLine, FreeGoldTechPrereq, GoldState, MilAxisKey } from './civEvaluationTypes';
 import type { Civ, Cost, Unit } from './types';
 import type { UnitCivRankResult, UnitCivRankRow } from './unitCivRank';
@@ -18,7 +19,9 @@ export interface EvalUnitRow {
   effectiveMissingCount: number;
   bloodlinesCompensated: boolean;
   unmodeledPills: string[];
+  bonus: Readonly<Record<string, number>>;
   power: number;
+  origPower?: number;
 }
 
 export interface CivBranchEval {
@@ -254,6 +257,7 @@ export function buildMilitaryGaps(
 
   for (const b of topBranches.slice(0, 2)) {
     for (const mt of b.bestUnit.row.missingTechs) {
+      if (isNonFieldCombatTech(mt.id, axis, b.bestUnit.unit, catalog.techById)) continue;
       if (mt.id === 435 && b.bestUnit.bloodlinesCompensated) continue;
       if (gaps.length < 5) {
         if (mt.id === 435 && anyBloodlinesComp) {
@@ -267,9 +271,65 @@ export function buildMilitaryGaps(
   return gaps.slice(0, 5);
 }
 
+const EARLY_UNLOCK_BONUS_RE = /提前一个时代|在(?:封建|城堡)时代(?:可用|可使用|可升级)|可在(?:封建|城堡)时代升级/;
+
+const AXIS_UNIT_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
+  cavalry: new Set(ALL_MIL_BRANCHES.cavalry.flatMap((b) => b.unitIds)),
+  ranged: new Set(ALL_MIL_BRANCHES.ranged.flatMap((b) => b.unitIds)),
+  infantry: new Set(ALL_MIL_BRANCHES.infantry.flatMap((b) => b.unitIds)),
+  siege: new Set(ALL_MIL_BRANCHES.siege.flatMap((b) => b.unitIds)),
+};
+
+/** Tech IDs registered in EARLY_MILITARY_TECH_AGES mapped to their military axis. */
+const AXIS_EARLY_TECH_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
+  cavalry: new Set(),
+  ranged: new Set([47, 436]),
+  infantry: new Set(),
+  siege: new Set([377]),
+};
+
+/**
+ * Issue 1804: Filters early-unlock / early-upgrade military civ bonus lines against
+ * availabilityAge.ts (EARLY_UNIT_AGES / EARLY_MILITARY_TECH_AGES).
+ * An early-unlock advantage for entity E is active at slice `age` iff `earlyAge <= age && age < stdAge`.
+ * Permanent bonuses ("从封建/城堡时代开始...") never match EARLY_UNLOCK_BONUS_RE and are always kept.
+ */
+export function isEarlyMilitaryBonusActiveAtAge(
+  civEn: string,
+  axis: MilAxisKey,
+  line: string,
+  age: EvalAge,
+  catalog: Pick<CivEvalContext['core'], 'unitById' | 'techById'>,
+): boolean {
+  if (!EARLY_UNLOCK_BONUS_RE.test(line)) return true;
+  const earlyUnits = Object.hasOwn(EARLY_UNIT_AGES, civEn) ? EARLY_UNIT_AGES[civEn] : undefined;
+  const earlyTechs = Object.hasOwn(EARLY_MILITARY_TECH_AGES, civEn) ? EARLY_MILITARY_TECH_AGES[civEn] : undefined;
+  let hasRelevantEntry = false;
+  if (earlyUnits) {
+    for (const [idStr, earlyAge] of Object.entries(earlyUnits)) {
+      const uid = Number(idStr);
+      if (!AXIS_UNIT_IDS[axis].has(uid)) continue;
+      hasRelevantEntry = true;
+      const stdAge = catalog.unitById[uid]?.age ?? 4;
+      if (earlyAge <= age && age < stdAge) return true;
+    }
+  }
+  if (earlyTechs) {
+    for (const [idStr, earlyAge] of Object.entries(earlyTechs)) {
+      const tid = Number(idStr);
+      if (!AXIS_EARLY_TECH_IDS[axis].has(tid)) continue;
+      hasRelevantEntry = true;
+      const stdAge = catalog.techById[tid]?.age ?? 4;
+      if (earlyAge <= age && age < stdAge) return true;
+    }
+  }
+  return !hasRelevantEntry;
+}
+
 export function buildMilitaryBonusesAndUnmodeled(
   ctx: CivEvalContext,
   axis: MilAxisKey,
+  age: EvalAge,
   civ: Civ,
   hasSE: boolean,
   topBranches: readonly CivBranchEval[],
@@ -279,7 +339,7 @@ export function buildMilitaryBonusesAndUnmodeled(
     if (s && !bonuses.includes(s)) bonuses.push(s);
   };
   for (const line of civ.bon) {
-    if (AXIS_BONUS_RE[axis].test(line) && bonuses.length < 3) addBonus(line);
+    if (AXIS_BONUS_RE[axis].test(line) && isEarlyMilitaryBonusActiveAtAge(civ.en, axis, line, age, ctx.core) && bonuses.length < 3) addBonus(line);
   }
   const seenUt = new Set<number>();
   for (const b of topBranches) {

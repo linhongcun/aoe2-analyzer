@@ -17,14 +17,14 @@ test('Issue 1628 波斯 vs 马来缺金三态正变化、独立双胶囊、表�
 
   await expect(page.locator('.compare-scores-hint-desktop')).toContainText('括号内为较同年代黄金充足态变化（+ 抬升 / − 回落 / 0.0 持平）');
 
-  // 表格正变化 .compare-delta.is-pos（波斯远程 +3.1、马来步兵 +4.4）
-  const rngPos = page.locator('#ctab tr[data-axis="ranged"] .compare-delta.is-pos').first();
-  await expect(rngPos).toContainText('+3.1');
-  await expect(rngPos).toHaveAttribute('aria-label', '较同年代黄金充足态变化 +3.1');
+  // 表格正变化 .compare-delta.is-pos（波斯远程 +4.5、马来步兵 +5.7）
+  const rngPos = page.locator('#ctab tr[data-axis="ranged"] td').nth(1).locator('.compare-delta.is-pos');
+  await expect(rngPos).toContainText('+4.5');
+  await expect(rngPos).toHaveAttribute('aria-label', '较同年代黄金充足态变化 +4.5');
 
-  const infPos = page.locator('#ctab tr[data-axis="infantry"] .compare-delta.is-pos').first();
-  await expect(infPos).toContainText('+4.4');
-  await expect(infPos).toHaveAttribute('aria-label', '较同年代黄金充足态变化 +4.4');
+  const infPos = page.locator('#ctab tr[data-axis="infantry"] td').nth(2).locator('.compare-delta.is-pos');
+  await expect(infPos).toContainText('+5.7');
+  await expect(infPos).toHaveAttribute('aria-label', '较同年代黄金充足态变化 +5.7');
 
   // 展开远程、步兵与防御，核对独立双胶囊（pos / neg / zero 三态齐全）
   await page.locator('#ctab tr[data-axis="ranged"] .compare-axis-btn').click();
@@ -32,12 +32,12 @@ test('Issue 1628 波斯 vs 马来缺金三态正变化、独立双胶囊、表�
   await page.locator('#ctab tr[data-axis="defense"] .compare-axis-btn').click();
 
   const rngCardA = page.getByTestId('compare-ev-card-ranged-a');
-  await expect(rngCardA.locator('.ev-card-score-group .ev-card-delta.is-pos')).toHaveText('+3.1');
+  await expect(rngCardA.locator('.ev-card-score-group .ev-card-delta.is-pos')).toHaveText('+4.5');
   const rngCardB = page.getByTestId('compare-ev-card-ranged-b');
   await expect(rngCardB.locator('.ev-card-score-group .ev-card-delta.is-neg')).toBeVisible();
 
   const infCardB = page.getByTestId('compare-ev-card-infantry-b');
-  await expect(infCardB.locator('.ev-card-score-group .ev-card-delta.is-pos')).toHaveText('+4.4');
+  await expect(infCardB.locator('.ev-card-score-group .ev-card-delta.is-pos')).toHaveText('+5.7');
 
   const defCardA = page.getByTestId('compare-ev-card-defense-a');
   await expect(defCardA.locator('.ev-card-score-group .ev-card-delta.is-zero')).toHaveText('0.0');
