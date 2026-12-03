@@ -17,11 +17,15 @@ import {
 import {
   computeCoreRatio,
   computeEffectiveMissing,
+  computeNoneCoverage,
+  computeNoneUnitPower,
   computeUnitPower,
+  isNonFieldCombatTech,
   sameUnitIdSet,
   scoreMilitaryFullBranch,
   scoreMilitaryNoneBranch,
   selectBranchBest,
+  tierFactor,
 } from './civEvaluationMilitaryMath';
 import { ALL_MIL_BRANCHES, EXCLUDED_MIL_UNIT_IDS, NON_COMBAT_BONUS_CLASSES, ROCKET_CART_IDS, type MilBranchDef } from './civEvaluationPool';
 import {
@@ -42,7 +46,7 @@ import { civStatus, simulate, type SimContext } from './simulator';
 import type { Civ, Unit } from './types';
 import { buildUnitCivRank, type UnitCivRankResult } from './unitCivRank';
 
-export { ALL_MIL_BRANCHES, computeEffectiveMissing, computeUnitPower, EXCLUDED_MIL_UNIT_IDS, NON_COMBAT_BONUS_CLASSES };
+export { ALL_MIL_BRANCHES, computeEffectiveMissing, computeUnitPower, EXCLUDED_MIL_UNIT_IDS, isNonFieldCombatTech, NON_COMBAT_BONUS_CLASSES, tierFactor };
 
 function civEverHasAxis(ctx: CivEvalContext, civEn: string, axis: MilAxisKey): boolean {
   return ALL_MIL_BRANCHES[axis].some((b) => b.unitIds.some((uid) => ctx.core.unitById[uid]?.civs.includes(civEn)));
@@ -172,7 +176,7 @@ function computeFullAxisPass(
         ? evalRound1(2.2 + (0.6 * evalRankPercentile(entry.raw, siegeVals) + 0.4 * ((entry.raw - minS) / Math.max(0.1, maxS - minS))) * 7.4)
         : evalRound1(entry.raw);
     const topLines = entry.branches.slice(0, 4);
-    const { bonuses, unmodeled } = buildMilitaryBonusesAndUnmodeled(ctx, axis, entry.civ, entry.hasSE, topLines);
+    const { bonuses, unmodeled } = buildMilitaryBonusesAndUnmodeled(ctx, axis, age, entry.civ, entry.hasSE, topLines);
     evidence[en] = {
       score,
       status: 'ok',
@@ -226,7 +230,7 @@ export function evaluateMilitaryAxes(
           const S = simulate(simCtx, u, row.civ, age, new Set(row.selTechIds), new Set(), undefined, 0);
           const selTechs = row.selTechIds.map((id) => ctx.core.techById[id]!).filter(Boolean);
           const unm = detectUnitUnmodeled({ unit: u, civ: row.civ, age, selectedTechs: selTechs });
-          const eff = computeEffectiveMissing(res, row);
+          const eff = computeEffectiveMissing(res, row, { axis, unit: u, techById: ctx.core.techById });
           fullUnitMap.get(row.civ)?.set(uid, {
             unit: u,
             row,
@@ -235,6 +239,7 @@ export function evaluateMilitaryAxes(
             effectiveMissingCount: eff.count,
             bloodlinesCompensated: eff.bloodlinesCompensated,
             unmodeledPills: [...new Set(unm.map((x) => x.pill))],
+            bonus: S.bonus,
             power: computeUnitPower(axis, row, S.bonus, S.acc, S.ca),
           });
         }
@@ -252,7 +257,9 @@ export function evaluateMilitaryAxes(
     for (const c of ctx.civs) {
       const filtered = new Map<number, EvalUnitRow>();
       for (const [uid, ev] of fullUnitMap.get(c.en)!) {
-        if (ev.row.gold === 0) filtered.set(uid, ev);
+        if (ev.row.gold !== 0) continue;
+        const nonePower = computeNoneUnitPower(axis, ev.power, ev.row, ev.bonus);
+        filtered.set(uid, { ...ev, power: nonePower, origPower: ev.power });
       }
       noneUnitMap.set(c.en, filtered);
     }
@@ -273,7 +280,7 @@ export function evaluateMilitaryAxes(
     const p50None = evalQuantile(noneTopPowers, 0.5);
     const p95None = evalQuantile(noneTopPowers, 0.95);
     const p95Full = evalQuantile(fullPass.topPowers, 0.95);
-    const noneCoreBranches = fullPass.coreBranches;
+    const universalNoneCore = branches.filter((b) => b.core && (noneBranchBest.get(b.id)?.size ?? 0) >= Math.ceil(ctx.civs.length * 0.5));
 
     for (const c of ctx.civs) {
       const fullEntry = fullPass.evidence[c.en]!;
@@ -283,10 +290,11 @@ export function evaluateMilitaryAxes(
       for (const b of branches) {
         const ev = noneBranchBest.get(b.id)!.get(c.en);
         if (!ev) continue;
-        const comp = Math.max(0.2, 1 - 0.15 * ev.effectiveMissingCount);
+        const noneComp = Math.max(0.55, 1 - 0.09 * ev.effectiveMissingCount);
         const bScore = scoreMilitaryNoneBranch({
           power: ev.power,
-          comp,
+          origPower: ev.origPower ?? ev.power,
+          comp: noneComp,
           p95Full,
           p05None,
           p50None,
@@ -294,7 +302,7 @@ export function evaluateMilitaryAxes(
           noneTopPowers,
           fullTopPowers: fullPass.topPowers,
         });
-        civBranches.push({ branchId: b.id, branchZh: b.zh, core: b.core, bestUnit: ev, branchScore: bScore, upgradeCompleteness: comp });
+        civBranches.push({ branchId: b.id, branchZh: b.zh, core: b.core, bestUnit: ev, branchScore: bScore, upgradeCompleteness: noneComp });
       }
 
       if (civBranches.length === 0) {
@@ -314,9 +322,7 @@ export function evaluateMilitaryAxes(
 
       civBranches.sort((a, b) => b.branchScore - a.branchScore || a.branchId.localeCompare(b.branchId));
       const peak1 = civBranches[0]!.branchScore;
-      const peak2 = civBranches[1]?.branchScore ?? 0;
-      const coreRatio = computeCoreRatio(axis, age, noneCoreBranches, civBranches);
-      const cov = evalClamp(coreRatio * 4.5 + (peak2 / 10) * 3.5 + civBranches[0]!.upgradeCompleteness * 2.0, 0, 10);
+      const cov = computeNoneCoverage(axis, age, universalNoneCore, civBranches);
 
       let score: number;
       if (sameUnitIdSet(noneUnitMap.get(c.en)!, fullUnitMap.get(c.en)!)) {
@@ -329,7 +335,7 @@ export function evaluateMilitaryAxes(
       }
 
       const topLines = civBranches.slice(0, 4);
-      const { bonuses, unmodeled } = buildMilitaryBonusesAndUnmodeled(ctx, axis, c, hasSE, topLines);
+      const { bonuses, unmodeled } = buildMilitaryBonusesAndUnmodeled(ctx, axis, age, c, hasSE, topLines);
       const freeGoldTechs = buildFreeGoldTechPrereqs(ctx, c.en, age, axis, st);
       result[axis][c.en] = {
         score,

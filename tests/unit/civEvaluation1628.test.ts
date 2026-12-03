@@ -18,7 +18,15 @@ import { isGsEcoRow } from '../../src/domain/civEvaluationEco';
 import { buildLandRubric, buildSliceSummary, formatEvalDelta } from '../../src/domain/civEvaluationMeta';
 import { ALL_MIL_BRANCHES, computeEffectiveMissing, computeUnitPower } from '../../src/domain/civEvaluationMilitary';
 import { buildNonTradeGoldProfile } from '../../src/domain/civEvaluationNonTradeGold';
-import { ALL_LAND_SLICES, LAND_AXES, landSliceKey, type CivEvaluationData, type EvalAge, type LandEvalSliceKey, type MilAxisKey } from '../../src/domain/civEvaluationTypes';
+import {
+  ALL_LAND_SLICES,
+  LAND_AXES,
+  landSliceKey,
+  type CivEvaluationData,
+  type EvalAge,
+  type LandEvalSliceKey,
+  type MilAxisKey,
+} from '../../src/domain/civEvaluationTypes';
 import { hasIgnoreArmor } from '../../src/domain/damageCore';
 import { makeSimContext, simulate } from '../../src/domain/simulator';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
@@ -416,8 +424,8 @@ describe('Issue 1802: 陆战三轴无视护甲数据驱动建模、时代门控�
     expect(armenianA4.lines[0]!.id).toBe(1802);
     expect(armenianA4.lines.map((line) => line.id)).toEqual([1802, 492, 39, 6]);
     expect(armenianA4.unmodeled).toEqual([]);
-    expect(pinned.a4_none.civs.Armenians!.axes.ranged.score).toBe(2.6);
-    expect(pinned.a4_none.civs.Armenians!.deltas![1]).toBe(-1.3);
+    expect(pinned.a4_none.civs.Armenians!.axes.ranged.score).toBe(3.9);
+    expect(pinned.a4_none.civs.Armenians!.deltas![1]).toBe(0);
     expect(pinned.a4_none.civs.Armenians!.axes.ranged.lines.some((line) => line.id === 1802)).toBe(false);
     const armenianA3 = pinned.a3_full.civs.Armenians!.axes.ranged;
     expect(armenianA3.score).toBe(6.1);
@@ -444,9 +452,9 @@ describe('Issue 1802: 陆战三轴无视护甲数据驱动建模、时代门控�
 
     const dravNone = pinned.a4_none.civs.Dravidians!;
     expect(dravNone.axes.cavalry.score).toBe(2.2);
-    expect(dravNone.axes.infantry.score).toBe(6.0);
+    expect(dravNone.axes.infantry.score).toBe(8.3);
     expect(dravNone.deltas![0]).toBe(0);
-    expect(dravNone.deltas![2]).toBe(-2.0);
+    expect(dravNone.deltas![2]).toBe(0.3);
     expect(dravNone.axes.cavalry.lines.map((line) => line.id)).toEqual([546]);
     expect(dravNone.axes.infantry.lines.map((line) => line.id)).toEqual([359]);
     expect(dravNone.axes.cavalry.bonuses).toContain('独特科技「乌兹钢」');
