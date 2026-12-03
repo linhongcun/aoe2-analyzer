@@ -4,6 +4,7 @@
  * branch-best selection, cavalry core-slot deduplication, and full/no-gold branch scoring formulas.
  */
 import { militaryTechAge } from './availabilityAge';
+import { hasIgnoreArmor } from './damageCore';
 import type { CivBranchEval, EvalUnitRow } from './civEvaluationMilitaryEvidence';
 import { NON_COMBAT_BONUS_CLASSES, SIEGE_MID_TIER_IDS, SIEGE_TOP_TIER_IDS, TREB_BOOST_UT_IDS, type MilBranchDef } from './civEvaluationPool';
 import { evalClamp, evalRankPercentile, type CivEvalContext, type EvalAge, type MilAxisKey } from './civEvaluationTypes';
@@ -34,13 +35,14 @@ export function computeEffectiveMissing(res: UnitCivRankResult, row: UnitCivRank
 }
 
 /** Deterministic full-tech combat power scalar per military axis (zero Castle-vs-Stable bt bias). */
-export function computeUnitPower(axis: MilAxisKey, row: UnitCivRankRow, bonus: Record<string, number>, acc: number): number {
+export function computeUnitPower(axis: MilAxisKey, row: UnitCivRankRow, bonus: Record<string, number>, acc: number, combatAbility?: number): number {
   const bdr = row.bonusDamageReduction ?? 0;
   const durMult = 1 / Math.max(0.5, 1 - 0.5 * bdr);
   const cost = Math.max(30, row.totalCost);
   const atk = row.atk ?? 0;
   const rof = Math.max(0.5, row.rof ?? 2);
   const rawDps = row.dps ?? 0;
+  const ignoreArmor = hasIgnoreArmor(combatAbility) && Number.isFinite(atk) && atk > 0;
   const maxCombatBonus = Math.max(
     0,
     ...Object.entries(bonus)
@@ -50,7 +52,7 @@ export function computeUnitPower(axis: MilAxisKey, row: UnitCivRankRow, bonus: R
   const bldgBonus = Math.max(0, bonus['标准建筑'] ?? 0, bonus['所有建筑'] ?? 0, bonus['石质防御'] ?? 0, bonus['城堡'] ?? 0);
 
   if (axis === 'cavalry') {
-    const effDps = 0.5 * rawDps + (0.5 * Math.max(1, atk - 5)) / rof;
+    const effDps = ignoreArmor ? rawDps : 0.5 * rawDps + (0.5 * Math.max(1, atk - 5)) / rof;
     const maxMainCombatBonus = Math.max(
       0,
       ...Object.entries(bonus)
@@ -65,7 +67,7 @@ export function computeUnitPower(axis: MilAxisKey, row: UnitCivRankRow, bonus: R
     return Math.pow(Math.max(1, D), 0.34) * Math.pow(Math.max(0.1, O), 0.38) * Math.pow(Math.max(0.5, M), 0.5) * C;
   }
   if (axis === 'ranged') {
-    const effDps = 0.4 * rawDps + (0.6 * Math.max(1, atk - 6)) / rof;
+    const effDps = ignoreArmor ? rawDps : 0.4 * rawDps + (0.6 * Math.max(1, atk - 6)) / rof;
     const accFactor = 0.78 + 0.22 * (Math.min(100, Math.max(45, acc)) / 100);
     const D = row.hp * (1 + 0.05 * row.ma + 0.09 * row.pa) * durMult;
     const O = effDps * accFactor * (1 + 0.015 * Math.min(25, maxCombatBonus));
@@ -74,7 +76,7 @@ export function computeUnitPower(axis: MilAxisKey, row: UnitCivRankRow, bonus: R
     return Math.pow(Math.max(1, D), 0.16) * Math.pow(Math.max(0.1, O), 0.4) * Math.pow(R, 0.4) * Math.pow(Math.max(0.5, row.spd), 0.14) * C;
   }
   if (axis === 'infantry') {
-    const effDps = 0.5 * rawDps + (0.5 * Math.max(1, atk - 4)) / rof;
+    const effDps = ignoreArmor ? rawDps : 0.5 * rawDps + (0.5 * Math.max(1, atk - 4)) / rof;
     const D = row.hp * (1 + 0.08 * row.ma + 0.11 * row.pa) * durMult;
     const O = effDps * (1 + 0.014 * Math.min(35, maxCombatBonus));
     const M = row.spd * (1 + 0.09 * Math.min(5, row.rng));

@@ -41,7 +41,7 @@ function cloneCtx(): CivEvalContext {
 
 describe('Issue 1803 economy calibration: F2 same-age full-tech baseline', () => {
   it('帝王满金/缺金证据卡仅列活跃资源的同代满科技净正速率差，缺科文明零反向误标', () => {
-    const armeniansFull = factorText(pinned.a4_full.civs.Armennians?.axes.economy ?? pinned.a4_full.civs.Armenians!.axes.economy);
+    const armeniansFull = factorText(pinned.a4_full.civs.Armenians?.axes.economy ?? pinned.a4_full.civs.Armenians!.axes.economy);
     expect(armeniansFull).toContain('同代满科技净采集速率：伐木 +2.8%、采金 +9.1%');
     expect(armeniansFull).not.toMatch(/\+14%|\+11%|\+5%|采石 \+/);
 
