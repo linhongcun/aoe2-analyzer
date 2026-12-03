@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { LandAxisKey, NavalAxisKey } from '../../../domain/civEvaluationTypes';
 import { LAND_AXES, NAVAL_AXES } from '../../../domain/civEvaluationTypes';
-import type { RankedRow } from '../../../domain/dashboardRank';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 
@@ -162,10 +161,6 @@ export function landAxisZh(key: LandAxisKey): string {
 
 export function navalAxisZh(key: NavalAxisKey): string {
   return NAVAL_AXES.find((axis) => axis.key === key)?.zh ?? key;
-}
-
-export function visibleRanked<T>(ranked: readonly RankedRow<T>[], shown: readonly RankedRow<T>[], expanded: boolean): readonly RankedRow<T>[] {
-  return expanded ? ranked : shown;
 }
 
 export function DashboardListNote({ children }: { children: ReactNode }) {

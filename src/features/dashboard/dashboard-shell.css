@@ -397,7 +397,7 @@
 .dash-action.primary {
   background: var(--color-link-soft);
 }
-.dash-action-short {
+.dash-action-full {
   display: none;
 }
 .dash-delta-pill {
@@ -681,9 +681,9 @@
     min-height: 44px;
   }
   .dash-action-full {
-    display: none;
+    display: inline;
   }
   .dash-action-short {
-    display: inline;
+    display: none;
   }
 }

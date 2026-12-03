@@ -88,9 +88,10 @@ test('issue 1794 dashboard URL normalization, one-time unknown tab notice, expan
   await page.getByRole('button', { name: '关闭提示', exact: true }).click();
   await expect(page.locator('.dash-fallback-banner')).toHaveCount(0);
   await page.goto('about:blank');
-  await page.goto('about:blank');
   await page.goto('./#/dashboard?tab=nope');
   await expect(page.locator('.dash-fallback-banner')).toContainText('未找到「nope」看板视图');
+  await page.reload();
+  await expect(page.locator('.dash-fallback-banner')).toHaveCount(0);
 
   await page.goto('./#/dashboard');
   const balanced = page.locator('#dash-polarization .dash-subcard').nth(1);
@@ -109,6 +110,37 @@ test('issue 1794 dashboard URL normalization, one-time unknown tab notice, expan
   await expect(page.locator('#dash-naval')).toContainText('马来');
   await expect(page.locator('#dash-naval')).toContainText('波斯');
   await expect(page.locator('.dash-rep-link').first()).toHaveAttribute('href', '#/compare?a=Malay&b=Persians&theater=naval&age=2#compare-eval');
+  await expect(page.locator('nav.mainnav [aria-current="page"]')).toHaveCount(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  const panel = page.locator('#tools-menu');
+  const dashboardLink = panel.getByRole('link', { name: /1v1 数据看板/ });
+  await expect(dashboardLink).toBeVisible();
+  await expect(dashboardLink).toHaveAttribute('aria-current', 'page');
+  expect(await dashboardLink.evaluate((el) => el.closest('details')?.open)).toBe(true);
+});
+
+
+test('issue 1794 dashboard isolated slice failure retries only the failed slice while loaded topics stay usable', async ({ page }) => {
+  const abortA3None = (route: import('@playwright/test').Route) => route.abort();
+  await page.route(/civ_evaluation_a3_none-[^/]*\.json$/, abortA3None);
+  await openThemed(page, '/dashboard', { width: 1280, height: 800 }, 'light');
+  await expect(page.locator('#dash-age-windows')).toContainText('西西里');
+  await expect(page.locator('#dash-polarization')).toContainText('葡萄牙');
+  await page.locator('#dash-scissors .dash-segmented').first().getByRole('button', { name: '城堡', exact: true }).click();
+  const errorCard = page.locator('#dash-scissors .dash-error');
+  await expect(errorCard).toContainText('切片数据加载失败');
+  await expect(errorCard).toContainText('城堡陆战缺金');
+  await expect(page.locator('#dash-age-windows')).toContainText('瞿折罗');
+  await expect(page.locator('#dash-scissors .dash-table')).toHaveCount(0);
+
+  await page.unroute(/civ_evaluation_a3_none-[^/]*\.json$/, abortA3None);
+  await errorCard.getByRole('button', { name: '重新加载当前切片', exact: true }).click();
+  await expect(page.locator('#dash-scissors')).toContainText('−4.13');
+  await expect(page.locator('#dash-scissors .dash-error')).toHaveCount(0);
+  await expect(page.locator('#dash-age-windows')).toContainText('西班牙');
+  errors.get(page)?.splice(0);
 });
 
 test('issue 1794 dashboard copy link, four widths, both themes, contrast and numeric nowrap audit', async ({ browser, baseURL }, info) => {

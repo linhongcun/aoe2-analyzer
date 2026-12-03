@@ -12,7 +12,7 @@ test('#876 首页保留全部在役入口、零退役入口且无横向溢出', 
   await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
   await expect(page.locator('#home .home-core-card')).toHaveCount(4);
   await expect(page.locator('#home .home-group')).toHaveCount(3);
-  await expect(page.locator('#home .home-card')).toHaveCount(17);
+  await expect(page.locator('#home .home-card')).toHaveCount(18);
   for (const retired of ['matchup', 'team-bonuses', 'trade-income', 'team-fit', 'team-plan', 'ladder', 'match-review', 'campaigns']) {
     await expect(page.locator(`#home a[href="#/${retired}"]`)).toHaveCount(0);
   }

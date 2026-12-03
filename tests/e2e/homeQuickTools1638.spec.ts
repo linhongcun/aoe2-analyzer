@@ -84,8 +84,7 @@ test('Issue 1638 键盘焦点环、hover 态与 prefers-reduced-motion', async (
   expect(focused.outline !== '0px' || focused.shadow !== 'none').toBe(true);
   const before = await first.evaluate((el) => getComputedStyle(el).borderColor);
   await first.hover();
-  const after = await first.evaluate((el) => getComputedStyle(el).borderColor);
-  expect(after).not.toBe(before);
+  await expect.poll(async () => first.evaluate((el) => getComputedStyle(el).borderColor)).not.toBe(before);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
