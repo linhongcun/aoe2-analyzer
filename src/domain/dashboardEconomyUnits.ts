@@ -54,7 +54,6 @@ export function computeFoodFreeUnits(ctx: EconomyContext): FoodFreeUnitLine[] {
   const raw = ctx.core.units.filter((unit) => {
     if ((unit.cost.Food ?? 0) !== 0 || (unit.cost.Wood ?? 0) <= 0 || (unit.cost.Gold ?? 0) <= 0) return false;
     if (unit.b === 45 || unit.b === 49 || unit.b === 84) return false;
-    if (unit.id === 17 || unit.id === 128) return false;
     if (unit.cls.includes(20)) return false;
     return unit.rng === 0 || (unit.form?.kind === 'weapon' && unit.form.rng === 0);
   });
