@@ -26,7 +26,9 @@ const combatHeaderDesc = createElement(
   null,
   '基于 DE ',
   createElement('span', { className: 'num nw' }, DATA_SOURCES.patch?.build ?? 188329),
-  ' 现网域层与原始目录数据，聚焦 1v1 关键击杀阈值断点、高倍类别克制与负甲机制、以及 ',
+  ' 现网域层与原始目录数据，聚焦 ',
+  createElement('span', { className: 'num nw' }, '1v1'),
+  ' 关键击杀阈值断点、高倍类别克制与负甲机制、以及 ',
   createElement('span', { className: 'num nw' }, '54/56 国'),
   ' 原生生效的本方常驻团队加成红利。',
 );

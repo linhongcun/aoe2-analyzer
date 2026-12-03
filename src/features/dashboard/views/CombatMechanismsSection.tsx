@@ -28,6 +28,7 @@ function CounterTableRows({ entries }: { entries: readonly HighCounterEntry[] })
         <tr key={entry.key}>
           <td>
             <span className="combat-unit-cell"><UnitIcon u={entry.unit} />{entry.unit.zh}</span>
+            {entry.lineMemberCount > 1 && <span className="combat-muted block">同线 <span className="num nw">{entry.lineMemberCount} 形态</span></span>}
           </td>
           <td>{entry.category}</td>
           <td className="num nw">+{entry.bonus} / {entry.baseAtk}</td>
@@ -47,7 +48,7 @@ function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }) {
   const [expanded, setExpanded] = useState(false);
   const peakRows = catalog.groups.map((group) => group.peak);
   const rows = expanded ? catalog.groups.flatMap((group) => group.members) : peakRows;
-  const mobileRows = expanded ? peakRows : peakRows.slice(0, 8);
+  const mobileRows = expanded ? rows : peakRows.slice(0, 8);
   return (
     <div className="combat-subsection" id="dash-combat-counters">
       <div className="combat-subhead">
@@ -58,7 +59,7 @@ function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }) {
           </p>
         </div>
         <button type="button" className="btn btn-secondary dash-expand-btn" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
-          {expanded ? <>收起为 <span className="num nw">{catalog.groupCount} 组</span><Icon name="chevron-up" /></> : <>展开全部 <span className="num nw">{catalog.entryCount} 条</span><Icon name="chevron-down" /></>}
+          {expanded ? <>收起至默认视图<Icon name="chevron-up" /></> : <>展开全部 <span className="num nw">{catalog.entryCount} 条</span><Icon name="chevron-down" /></>}
         </button>
       </div>
       <div className="combat-table-wrap">
@@ -74,7 +75,7 @@ function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }) {
         {mobileRows.map((entry) => (
           <article key={entry.key} className="combat-mini-card">
             <div className="combat-mini-title"><UnitIcon u={entry.unit} /><strong>{entry.unit.zh}</strong><span className="num nw">{ratioText(entry.ratio)}</span></div>
-            <p>克制 {entry.category}：<span className="num nw">+{entry.bonus} / {entry.baseAtk}</span></p>
+            <p>克制 {entry.category}：<span className="num nw">+{entry.bonus} / {entry.baseAtk}</span>{entry.lineMemberCount > 1 && <span className="combat-muted"> · 同线 <span className="num nw">{entry.lineMemberCount} 形态</span></span>}</p>
             <p>代表目标：{entry.targetUnit.zh} · <DashboardCivName en={entry.targetCiv} icon={false} /></p>
             <CounterLinks entry={entry} />
           </article>
@@ -170,7 +171,7 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
             {catalog.bonusDamageReductions.map((item) => (
               <article key={item.civEn} className="combat-mini-card">
                 <div className="combat-mini-title"><strong>{item.civZh}额外伤害减免</strong><span className="num nw">-{item.reductionLabel}</span></div>
-                <p>{item.scopeLabel}共 <span className="num nw">{item.targetCount}</span> 个目录目标命中；非基础类别加伤先乘减再扣护甲。</p>
+                <p>{item.scopeLabel}共 <span className="num nw">{item.targetCount}</span> 个目录目标命中；非基础类别加伤先扣对应类别护甲，再按比例减免。</p>
                 <div className="combat-actions compact-row">
                   {item.duelHref && <Link className="combat-action compact primary" to={item.duelHref}>PK 验证</Link>}
                   <Link className="combat-action compact" to={item.civHref}>文明详情</Link>
@@ -203,7 +204,7 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
               <div className="combat-mini-title"><strong>bit 2 抵抗边界</strong><span className="num nw">{catalog.resistIgnoreArmorCount} 个单位</span></div>
               <p>攻城武器、部分舰船与特定单位带抵抗位；即使攻击方无视近战/穿刺护甲，这些单位仍保留护甲结算。</p>
               <div className="combat-actions compact-row">
-                <Link className="combat-action compact primary" to="/duel?a=1236.Lithuanians.4.f&b=548.Celts.4.f&m=1">烈堤司打冲车</Link>
+                <Link className="combat-action compact primary" to="/duel?a=1802.Armenians.4.f&b=548.Celts.4.f&m=1">复合弓打冲车</Link>
               </div>
             </article>
           </div>

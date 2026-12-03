@@ -50,6 +50,7 @@ export interface HighCounterEntry {
   readonly age: number;
   readonly attackerCiv: string;
   readonly targetUnit: Unit;
+  readonly lineMemberCount: number;
   readonly targetCiv: string;
   readonly duelHref: string;
   readonly unitHref: string;
@@ -151,6 +152,7 @@ export function computeHighMultiplierCounters(input: HighCounterCombatInput): Hi
         age,
         attackerCiv: attackerPick.civ,
         targetUnit,
+        lineMemberCount: 1,
         targetCiv: targetPick.civ,
         duelHref: buildDuelHref(a, b, '1'),
         unitHref: `/unit/${unit.id}`,
@@ -166,8 +168,9 @@ export function computeHighMultiplierCounters(input: HighCounterCombatInput): Hi
   }
   const groups = [...byGroup.entries()].map(([key, items]) => {
     items.sort((a, b) => b.ratio - a.ratio || b.bonus - a.bonus || a.unit.id - b.unit.id);
-    const peak = items[0]!;
-    return { key, rootId: peak.rootId, rootZh: peak.rootZh, category: peak.category, peak, members: items, ratio: peak.ratio };
+    const members = items.map((item) => ({ ...item, lineMemberCount: items.length }));
+    const peak = members[0]!;
+    return { key, rootId: peak.rootId, rootZh: peak.rootZh, category: peak.category, peak, members, ratio: peak.ratio };
   });
   groups.sort((a, b) => b.ratio - a.ratio || b.peak.bonus - a.peak.bonus || a.rootId - b.rootId || a.category.localeCompare(b.category, 'zh-Hans-CN'));
   return { entryCount: entries.length, groupCount: groups.length, groups };

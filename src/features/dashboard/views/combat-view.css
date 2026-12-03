@@ -593,9 +593,11 @@
   .combat-action {
     flex: 1 1 auto;
   }
+  .combat-action {
+    min-height: 44px;
+  }
   .combat-action.compact {
     flex: 1 1 auto;
-    min-height: 44px;
   }
 }
 

@@ -50,6 +50,8 @@ describe('issue 1797 combat dashboard pure domain derivations', () => {
       ['sicilians-bdr-cavalier', 3, 7, 3, 7, 36, 23.2],
     ]);
     expect(data.breakpoints.find((card) => card.id === 'knight-crossbow-no-cross')!.crossed).toBe(false);
+    expect(data.breakpoints.map((card) => card.changeSummary).join('\n')).not.toContain('匈牙利');
+    expect(data.breakpoints.find((card) => card.id === 'knight-forge')!.changeSummary).toContain('匈奴骑士');
     expect(data.breakpoints.find((card) => card.id === 'sicilians-bdr-cavalier')!.after.bdr.netPositive).toBe(true);
     expect(formatCombatNumber(2.4000000000000004)).toBe('2.4');
   });

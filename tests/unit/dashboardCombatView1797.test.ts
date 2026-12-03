@@ -98,9 +98,12 @@ describe('issue 1797 combat dashboard section components', () => {
     expect(textOf(view)).toContain('骑乘减伤 (12)');
     expect(textOf(view)).toContain('骑射手 (4)');
 
+    expect(textOf(view)).toContain('先扣对应类别护甲，再按比例减免');
+    expect(textOf(view)).toContain('同线 3 形态');
     expect(textOf(view)).toContain('西西里额外伤害减免');
     expect(textOf(view)).toContain('孟加拉额外伤害减免');
     expect(textOf(view)).toContain('bit 2 抵抗边界');
+    expect(view.root.findAll((node) => node.type === 'a' && node.props.href === '/duel?a=1802.Armenians.4.f&b=548.Celts.4.f&m=1')).toHaveLength(1);
     expect(textOf(view)).toContain('主箭 1 伤');
     expect(textOf(view)).toContain('7 个锚点组');
     expect(textOf(view)).toContain('10 条去重短句');

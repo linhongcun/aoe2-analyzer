@@ -175,8 +175,8 @@ test('issue 1797 combat dashboard mobile cards, anchor jump and theme toggle rem
   await expect(page.locator('.combat-table-wrap')).toBeHidden();
   await expect(page.locator('#dash-combat-counters .combat-mobile-list .combat-mini-card')).toHaveCount(8);
   await page.getByRole('button', { name: /展开全部 25 条/ }).click();
-  await expect(page.locator('#dash-combat-counters .combat-mobile-list .combat-mini-card')).toHaveCount(14);
-  await page.getByRole('button', { name: /收起为 14 组/ }).click();
+  await expect(page.locator('#dash-combat-counters .combat-mobile-list .combat-mini-card')).toHaveCount(25);
+  await page.getByRole('button', { name: /收起至默认视图/ }).click();
   await expect(page.locator('#dash-combat-counters .combat-mobile-list .combat-mini-card')).toHaveCount(8);
   await page.getByRole('button', { name: '03 团队红利', exact: true }).click();
   await expect(page.locator('[data-testid="combat-team-bonuses"]')).toBeInViewport();

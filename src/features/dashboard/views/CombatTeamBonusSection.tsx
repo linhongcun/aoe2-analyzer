@@ -60,7 +60,7 @@ export function CombatTeamBonusSection({ catalog }: { catalog: TeamBonusCatalog 
           <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />03 TEAM BONUS</p>
           <h2 id="combat-team-title">1v1 本方常驻团队加成红利</h2>
           <p>
-            在单排 1v1 中，本方团队加成仍然常驻生效。目录保留 <span className="num nw">{catalog.totalKept}/{catalog.totalCivs}</span> 国；建模标签只表示站内工具是否计入，不代表强弱排名。
+            在单排 1v1 中，本方团队加成仍然常驻生效。目录保留 <span className="num nw">{catalog.totalKept}/{catalog.totalCivs}</span> 国；建模标签只表示站内工具是否计入，不代表游戏内是否生效，也不代表强弱排名。
           </p>
         </div>
       </header>
