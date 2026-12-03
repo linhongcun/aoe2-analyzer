@@ -42,7 +42,7 @@ test('issue 1772 错拼商路地址 404 空建议，构造错拼仍推荐多人�
   await expect(page.locator('.not-found-suggestions a').first()).toHaveText('多人施工');
 });
 
-test('issue 1772 三端导航收口：首页 6/3 角标、桌面 12 项、移动抽屉经济 5 项', async ({ page }) => {
+test('issue 1772 三端导航收口：首页 6/3 角标、桌面 13 项、移动抽屉经济 5 项', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -54,7 +54,7 @@ test('issue 1772 三端导航收口：首页 6/3 角标、桌面 12 项、移动
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
     const panel = page.locator('#tools-menu');
-    await expect(panel.getByRole('link')).toHaveCount(12);
+    await expect(panel.getByRole('link')).toHaveCount(13);
     await expect(panel.locator('a[href="#/trade-income"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
 

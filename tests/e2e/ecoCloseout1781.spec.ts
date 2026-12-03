@@ -147,7 +147,7 @@ test('issue 1781: 6 大经济建造工具页 Kicker、施工滑块芯片、圣�
   expect(errors).toEqual([]);
 });
 
-test('issue 1781 阶段 B: 全站 24 条在役路由 + 404 + 退役重定向双主题视觉收口巡检', async ({ page }) => {
+test('issue 1781 阶段 B: 全站 25 条在役路由 + 404 + 退役重定向双主题视觉收口巡检', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   const externalReqs: string[] = [];
@@ -160,7 +160,7 @@ test('issue 1781 阶段 B: 全站 24 条在役路由 + 404 + 退役重定向双�
     if (/^https?:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url)) externalReqs.push(url);
   });
 
-  const active24 = [
+  const active25 = [
     '/',
     '/about-data',
     '/civs',
@@ -179,6 +179,7 @@ test('issue 1781 阶段 B: 全站 24 条在役路由 + 404 + 退役重定向双�
     '/siege',
     '/garrison-healing',
     '/compare',
+    '/dashboard',
     '/production',
     '/eco-payoff',
     '/builds',
@@ -195,7 +196,7 @@ test('issue 1781 阶段 B: 全站 24 条在役路由 + 404 + 退役重定向双�
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(viewport);
-      for (const route of active24) {
+      for (const route of active25) {
         await page.goto(`./#${route}`);
         await page.evaluate((value) => {
           localStorage.setItem('aoe2-theme', value);

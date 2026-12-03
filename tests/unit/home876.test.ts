@@ -10,10 +10,10 @@ import { HOME_CORE_SECTIONS, HOME_GROUPS } from '../../src/shared/nav/sections';
 const home = (search = '') => renderToStaticMarkup(createElement(StaticRouter, { location: { pathname: '/', search } }, createElement(Home)));
 
 describe('首页门面 #876 / issue 1777', () => {
-  it('目录保留全部 17 个在役入口且零退役入口', () => {
+  it('目录保留全部 18 个在役入口且零退役入口', () => {
     const html = home();
     const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
-    expect(pages).toHaveLength(17);
+    expect(pages).toHaveLength(18);
     for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
     for (const retired of ['/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review', '/campaigns']) {
       expect(html).not.toContain(`href="${retired}"`);

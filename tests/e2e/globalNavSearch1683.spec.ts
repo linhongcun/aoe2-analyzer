@@ -125,7 +125,7 @@ test('Issue 1683 三十条重定向落地后仍进入唯一 aria-current 状态'
   }
 });
 
-test('Issue 1683 AC02 桌面三组 12 项、宽屏三列窄桌面两列、首页三组 17 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面三组 13 项、宽屏三列窄桌面两列、首页三组 18 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -137,7 +137,7 @@ test('Issue 1683 AC02 桌面三组 12 项、宽屏三列窄桌面两列、首页
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.locator('#home .home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
     await expect(page.locator('#home .home-group')).toHaveCount(3);
-    expect(await page.locator('#home .home-group a').count()).toBe(17);
+    expect(await page.locator('#home .home-group a').count()).toBe(18);
     await expect(page.locator('#home .home-group-desc')).toHaveCount(3);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
@@ -146,7 +146,7 @@ test('Issue 1683 AC02 桌面三组 12 项、宽屏三列窄桌面两列、首页
     }
     const panel = page.locator('#tools-menu');
     await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
-    await expect(panel.locator('a[href]')).toHaveCount(12);
+    await expect(panel.locator('a[href]')).toHaveCount(13);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
     await page.setViewportSize({ width: 1000, height: 800 });
