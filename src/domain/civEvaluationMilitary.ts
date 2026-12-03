@@ -235,7 +235,7 @@ export function evaluateMilitaryAxes(
             effectiveMissingCount: eff.count,
             bloodlinesCompensated: eff.bloodlinesCompensated,
             unmodeledPills: [...new Set(unm.map((x) => x.pill))],
-            power: computeUnitPower(axis, row, S.bonus, S.acc),
+            power: computeUnitPower(axis, row, S.bonus, S.acc, S.ca),
           });
         }
       }
