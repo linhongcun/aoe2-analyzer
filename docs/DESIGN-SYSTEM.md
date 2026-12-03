@@ -7,7 +7,7 @@
 - 浅色为暖羊皮纸，深色为深墨绿；两者是同一语义层级，不是两套页面结构。
 - 主题只有 `light` / `dark` / `system` 三种偏好，存 `localStorage` 的 `aoe2-theme`，由 `src/app/theme` 解析，绝不写入 URL。
 - 背景层级固定为 `bg → surface → surface-2/control/tag`；边框用 `border/line`，文字用 `text/text-2/muted`，不要为局部页面另造灰阶。
-- 首页 Hero 使用独立 `hero-surface` 与 `hero-scrim-*` 遮罩令牌；脚本检查只能给静态下限，图片上文字仍需实显复核。
+- 首页深幕 Hero 使用独立 `--color-home-hero-*` 令牌，详情与目录 Hero 共用 `--color-hero-surface` / `--color-hero-scrim-*`；脚本检查只能给静态下限，图片上文字仍需实显复核。
 
 ## 2. 语义令牌选用决策树
 

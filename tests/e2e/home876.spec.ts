@@ -62,6 +62,7 @@ test('#876 浅色与深色首页 Hero 都使用独立深幕浅字且满足 AA', 
       text: getComputedStyle(node).color,
       mast: getComputedStyle(document.querySelector('.home-mast')!).backgroundColor,
       body: getComputedStyle(document.body).backgroundColor,
+      coreTitle: getComputedStyle(document.querySelector('#home-core-title')!).color,
     }));
     expect(colors.text).toBe('rgb(241, 239, 230)');
     expect(colors.mast).toBe('rgb(15, 23, 18)');
@@ -77,5 +78,11 @@ test('#876 浅色与深色首页 Hero 都使用独立深幕浅字且满足 AA', 
     };
     const ratio = (lum(tr!, tg!, tb!) + 0.05) / (lum(br!, bg!, bb!) + 0.05);
     expect(ratio).toBeGreaterThanOrEqual(4.5);
+    const [cr, cg, cb] = colors.coreTitle.match(/\d+/g)!.map(Number);
+    const [pbr, pbg, pbb] = colors.body.match(/\d+/g)!.map(Number);
+    const bodyLum = lum(pbr!, pbg!, pbb!);
+    const coreLum = lum(cr!, cg!, cb!);
+    if (theme === 'light') expect(coreLum).toBeLessThan(bodyLum);
+    else expect(coreLum).toBeGreaterThan(bodyLum);
   }
 });

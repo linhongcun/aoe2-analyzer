@@ -280,6 +280,11 @@ test('issue 1790 五类详情 Hero 全幅通栏、氛围图实载、章节条无
         await page.setViewportSize({ width, height });
         await openAt(page, route, theme);
         await expect(page.locator('.dh-hero').first()).toBeVisible();
+        if (route !== '/civ/Britons') {
+          await expect
+            .poll(async () => page.locator('.dh-hero-art').evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0), `${route} art loaded`)
+            .toBe(true);
+        }
         const geometry = await page.evaluate(() => {
           const hero = document.querySelector<HTMLElement>('.dh-hero')!;
           const topbar = document.querySelector<HTMLElement>('header.topbar');
@@ -308,7 +313,30 @@ test('issue 1790 五类详情 Hero 全幅通栏、氛围图实载、章节条无
           expect(geometry.art?.naturalWidth, `${route} art naturalWidth`).toBeGreaterThan(0);
         }
         if (geometry.navGap != null) expect(Math.abs(geometry.navGap), `${route} nav seamless`).toBeLessThanOrEqual(1);
+        if (route === '/civ/Britons/bonus/team' && theme === 'dark') {
+          const blend = await page.locator('.bon-hero .dh-hero-art').evaluate((el) => getComputedStyle(el).mixBlendMode);
+          expect(blend).toBe('screen');
+        }
       }
     }
   }
+});
+
+test('issue 1790 详情氛围图断网回退不塌陷且无破图', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const route of ['/unit/8', '/building/82', '/tech/15']) {
+    await openAt(page, route, 'light');
+    await expect(page.locator('.dh-hero-art')).toBeVisible();
+    const normalHeight = await page.locator('.dh-hero').evaluate((el) => el.getBoundingClientRect().height);
+    await page.route('**/img/atmosphere/*.webp', (request) => request.abort());
+    await openAt(page, route, 'light');
+    await expect(page.locator('.dh-hero')).toBeVisible();
+    await expect.poll(async () => page.locator('.dh-hero-art').count()).toBe(0);
+    const fallbackHeight = await page.locator('.dh-hero').evaluate((el) => el.getBoundingClientRect().height);
+    expect(Math.abs(fallbackHeight - normalHeight), `${route} fallback height`).toBeLessThanOrEqual(1);
+    await page.unroute('**/img/atmosphere/*.webp');
+  }
+  expect(errors).toEqual([]);
 });

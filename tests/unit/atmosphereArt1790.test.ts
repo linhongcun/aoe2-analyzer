@@ -72,8 +72,9 @@ describe('issue 1790 atmosphere art deterministic catalog mapping', () => {
     const unit = (id: number) => units.find((u) => u.id === id)!;
     const building = (id: number) => buildings.find((b) => b.id === id)!;
     expect(unitAtmosphereArt(unit(8)).file).toBe('unit-archer.webp');
-    expect(unitAtmosphereArt(unit(1252) ?? unit(1225)).file).toBeTruthy();
-    expect(unitAtmosphereArt(unit(1225)).file).toBe('unit-cavalry.webp');
+    const dismount = unit(1225);
+    expect(dismount.form!.id).toBe(1252);
+    expect(unitAtmosphereArt(dismount).file).toBe('unit-cavalry.webp');
     expect(buildingAtmosphereArt(building(82)).file).toBe('building-fortress.webp');
     expect(buildingAtmosphereArt(building(84)).file).toBe('building-economy.webp');
     const source = readFileSync('src/shared/utils/atmosphereArt.ts', 'utf8');
