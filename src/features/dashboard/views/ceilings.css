@@ -1,0 +1,167 @@
+/* issue 1795：破阈值视图；全部颜色、字号、圆角与阴影消费既有设计令牌。 */
+.ceil-view { display: grid; gap: var(--space-6) }
+.ceil-view .num,
+.ceil-view .nw { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap }
+.ceil-anchor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3) }
+.ceil-anchor-card { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 72px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); overflow: hidden; background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-1); font: inherit; text-align: left }
+.ceil-anchor-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--color-accent-graphic) }
+.ceil-anchor-card:hover { border-color: var(--color-accent-border); background: var(--color-surface-2) }
+.ceil-anchor-card:focus-visible,
+.ceil-civ-select:focus-visible,
+.ceil-civ-more:focus-visible,
+.ceil-action:focus-visible,
+.ceil-empty-actions button:focus-visible,
+.ceil-more-actions button:focus-visible,
+.ceil-expand-civs:focus-visible { outline: none; box-shadow: var(--focus-ring) }
+.ceil-anchor-index { flex: 0 0 auto; color: var(--color-accent); font-family: var(--font-serif); font-size: var(--fs-h3); font-weight: 700 }
+.ceil-anchor-copy { min-width: 0; flex: 1; display: grid; gap: var(--space-1) }
+.ceil-anchor-copy strong { font-size: var(--fs-body) }
+.ceil-anchor-copy span { color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.45 }
+.ceil-anchor-card > .ic { flex: 0 0 auto; width: 18px; height: 18px; color: var(--color-chevron) }
+.ceil-topic { border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: var(--space-5); background: var(--color-surface); box-shadow: var(--shadow-1) }
+.ceil-topic-head { display: grid; gap: var(--space-2); margin-bottom: var(--space-4) }
+.ceil-topic-head .ds-kicker { margin: 0 }
+.ceil-topic-head .ds-kicker .ic { width: 16px; height: 16px }
+.ceil-topic-titlerow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4) }
+.ceil-topic-titlerow h2 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-h2); line-height: var(--lh-tight) }
+.ceil-topic-titlerow p { max-width: 620px; margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.55 }
+.ceil-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-3); background: var(--color-surface-2) }
+.ceil-controls .dash-segmented-wrap { min-width: 0 }
+.ceil-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; color: var(--color-text-2); font-size: var(--fs-sm) }
+.ceil-check input { width: 18px; height: 18px; accent-color: var(--color-accent) }
+.ceil-select-label { display: grid; gap: var(--space-1) }
+.ceil-select-label .dash-control-label { display: inline-flex; align-items: center; gap: var(--space-1) }
+.ceil-select-label .ic { width: 14px; height: 14px }
+.ceil-select { min-height: 44px; min-width: 150px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 0 var(--space-8) 0 var(--space-3); appearance: none; background-color: var(--color-control); background-image: var(--select-chevron); background-position: right var(--space-2) center; background-repeat: no-repeat; background-size: 16px; color: var(--color-text); font: inherit; font-size: var(--fs-sm) }
+.ceil-select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: var(--focus-ring) }
+.ceil-list-note { margin: 0 0 var(--space-4); color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.55 }
+.ceil-range-list,
+.ceil-dom-list,
+.ceil-early-grid { display: grid; gap: var(--space-3); padding: 0; margin: 0; list-style: none }
+.ceil-range-row,
+.ceil-dom-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(150px, 0.55fr) minmax(250px, 0.95fr); align-items: center; gap: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--color-surface) }
+.ceil-range-row:hover,
+.ceil-dom-row:hover,
+.ceil-early-card:hover { border-color: var(--color-accent-border) }
+.ceil-row-main { min-width: 0; display: flex; align-items: center; gap: var(--space-3) }
+.ceil-entity-icon { position: relative; flex: 0 0 42px; width: 42px; height: 42px; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface-2) }
+.ceil-entity-icon img { width: 100%; height: 100%; display: block; object-fit: cover }
+.ceil-icon-alt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.ceil-row-copy { min-width: 0; display: grid; gap: var(--space-1) }
+.ceil-row-titleline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) }
+.ceil-row-titleline h3 { margin: 0; font-size: var(--fs-body); line-height: 1.35 }
+.ceil-kind-badge,
+.ceil-badge { display: inline-flex; align-items: center; min-height: 22px; border-radius: var(--radius-sm); padding: 1px var(--space-2); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap }
+.ceil-kind-badge { background: var(--color-tag); color: var(--color-text-2) }
+.ceil-kind-badge.land,
+.ceil-kind-badge.unit { color: var(--color-link); background: var(--color-link-soft) }
+.ceil-kind-badge.naval { color: var(--color-link); background: var(--color-link-soft) }
+.ceil-kind-badge.building,
+.ceil-kind-badge.tech { color: var(--color-accent); background: var(--color-accent-soft) }
+.ceil-badge.solo { color: var(--color-good); background: var(--color-good-soft) }
+.ceil-badge.tied { color: var(--color-warn); background: var(--color-warn-soft) }
+.ceil-warn-badge { display: inline-flex; align-items: center; gap: var(--space-1); border-radius: var(--radius-sm); padding: 1px var(--space-2); color: var(--color-warn); background: var(--color-warn-soft); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap }
+.ceil-warn-badge .ic { width: 13px; height: 13px }
+.ceil-leaders-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) }
+.ceil-civ-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) }
+.ceil-civ-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; border-radius: var(--radius-sm); padding: 1px var(--space-1); background: var(--color-tag); color: var(--color-text); font-size: var(--fs-xs); white-space: nowrap }
+.ceil-civ-chip .ico { width: 18px; height: 18px; border-radius: var(--radius-sm) }
+.ceil-civ-more { min-height: 36px; border: 0; border-radius: var(--radius-sm); padding: 0 var(--space-2); background: transparent; color: var(--color-link); font: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap }
+.ceil-leader-meta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-muted); font-size: var(--fs-xs) }
+.ceil-leader-count { color: var(--color-muted) }
+.ceil-range-figure,
+.ceil-dom-metric { display: grid; justify-items: start; gap: var(--space-1); min-width: 0 }
+.ceil-value { color: var(--color-accent); font-family: var(--font-serif); font-size: 24px; font-weight: 700; line-height: 1.1 }
+.ceil-value-unit { margin-left: var(--space-1); color: var(--color-muted); font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 500 }
+.ceil-range-diffs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--color-text-2); font-size: var(--fs-xs) }
+.ceil-range-diffs strong { color: var(--color-good); font-weight: 700 }
+.ceil-range-base,
+.ceil-line-meta { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.45 }
+.ceil-metric-label { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700 }
+.ceil-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) }
+.ceil-action { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 36px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 0 var(--space-2); background: var(--color-surface); color: var(--color-link); font-size: var(--fs-xs); font-weight: 700; text-decoration: none; white-space: nowrap }
+.ceil-action.primary { border-color: var(--color-accent-border); color: var(--color-accent) }
+.ceil-action:hover { border-color: var(--color-accent); background: var(--color-surface-2) }
+.ceil-action .ic { width: 14px; height: 14px }
+.ceil-empty { display: grid; justify-items: center; gap: var(--space-2); border: 1px dashed var(--color-border); border-radius: var(--radius-lg); padding: var(--space-8) var(--space-4); background: var(--color-surface-2); text-align: center }
+.ceil-empty > .ic { width: 28px; height: 28px; color: var(--color-decorative) }
+.ceil-empty h3 { margin: 0; font-size: var(--fs-h3) }
+.ceil-empty p { max-width: 620px; margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.55 }
+.ceil-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2) }
+.ceil-empty-actions .btn,
+.ceil-more-actions .btn,
+.ceil-expand-civs { min-height: 44px }
+.ceil-subhead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); border-top: 1px solid var(--color-line); padding-top: var(--space-4); margin: var(--space-4) 0 var(--space-3) }
+.ceil-subhead h3 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-h3) }
+.ceil-subhead p { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.5 }
+.ceil-subhead.detail { margin-top: var(--space-5) }
+.ceil-civ-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) }
+.ceil-civ-card { position: relative; display: grid; gap: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--color-surface) }
+.ceil-civ-card.top::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--color-accent-graphic) }
+.ceil-civ-card.active { border-color: var(--color-accent); background: var(--color-accent-soft) }
+.ceil-civ-card-top { display: flex; align-items: center; gap: var(--space-2) }
+.ceil-civ-card-top > .ic { width: 16px; height: 16px; color: var(--color-accent-graphic) }
+.ceil-civ-rank { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 700 }
+.ceil-civ-select { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 0 var(--space-2); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 700 }
+.ceil-civ-select[aria-pressed='true'] { border-color: var(--color-accent); color: var(--color-accent); background: var(--color-control) }
+.ceil-civ-select .ico { width: 22px; height: 22px; border-radius: var(--radius-sm) }
+.ceil-civ-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 }
+.ceil-civ-stats div { border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); background: var(--color-surface-2) }
+.ceil-civ-stats dt { color: var(--color-muted); font-size: var(--fs-xs) }
+.ceil-civ-stats dd { margin: 0; color: var(--color-text); font-size: var(--fs-body); font-weight: 700 }
+.ceil-civ-detail { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; color: var(--color-link); font-size: var(--fs-xs); font-weight: 700; text-decoration: none }
+.ceil-civ-detail .ic { width: 14px; height: 14px }
+.ceil-expand-civs { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-3) }
+.ceil-expand-civs .ic { width: 16px; height: 16px }
+.ceil-filter-status { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin-top: var(--space-4); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--fs-sm) }
+.ceil-more-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4) }
+.ceil-early-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch }
+.ceil-early-card { display: grid; grid-template-rows: auto auto 1fr auto; gap: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--color-surface) }
+.ceil-early-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0 }
+.ceil-early-ages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 }
+.ceil-early-ages div { border-radius: var(--radius-sm); padding: var(--space-2); background: var(--color-surface-2) }
+.ceil-early-ages dt { color: var(--color-muted); font-size: var(--fs-xs) }
+.ceil-early-ages dd { margin: 0; color: var(--color-text); font-size: var(--fs-sm); font-weight: 700 }
+.ceil-early-note { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.55 }
+.ceil-early-card .ceil-actions { justify-content: flex-start }
+.ceil-skeleton,
+.ceil-error { margin-top: var(--space-4) }
+@media (max-width: 1100px) {
+  .ceil-civ-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .ceil-range-row,
+  .ceil-dom-row { grid-template-columns: minmax(0, 1.4fr) minmax(140px, 0.5fr) }
+  .ceil-range-row .ceil-actions,
+  .ceil-dom-row .ceil-actions { grid-column: 1 / -1; justify-content: flex-start }
+}
+@media (max-width: 960px) {
+  .ceil-anchor-grid { grid-template-columns: 1fr }
+  .ceil-topic-titlerow,
+  .ceil-subhead { display: grid; justify-items: start; gap: var(--space-2) }
+  .ceil-civ-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .ceil-early-grid { grid-template-columns: 1fr }
+}
+@media (max-width: 600px) {
+  .ceil-topic { padding: var(--space-4) var(--space-3) }
+  .ceil-controls { align-items: stretch }
+  .ceil-select-label,
+  .ceil-select { width: 100% }
+  .ceil-range-row,
+  .ceil-dom-row { grid-template-columns: 1fr; align-items: start }
+  .ceil-range-figure,
+  .ceil-dom-metric { padding-left: 54px }
+  .ceil-civ-grid { grid-template-columns: 1fr }
+  .ceil-filter-status { align-items: stretch; flex-direction: column }
+  .ceil-filter-status .btn { align-self: flex-start }
+}
+@media (max-width: 390px) {
+  .ceil-topic-titlerow h2 { font-size: 23px }
+  .ceil-row-main,
+  .ceil-early-head { align-items: flex-start }
+  .ceil-entity-icon { flex-basis: 38px; width: 38px; height: 38px }
+  .ceil-range-figure,
+  .ceil-dom-metric { padding-left: 0 }
+  .ceil-action { flex: 1 1 auto }
+  .ceil-early-ages { grid-template-columns: 1fr }
+  .ceil-empty-actions { width: 100% }
+  .ceil-empty-actions .btn { width: 100% }
+}

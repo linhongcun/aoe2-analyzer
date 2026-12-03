@@ -26,10 +26,18 @@ describe('issue 1794 dashboard shell injected multi-view protocol', () => {
   it('首发单视图不渲染 tablist，多视图注入渲染完整 WAI-ARIA tab 协议', async () => {
     let single!: ReactTestRenderer;
     await act(async () => {
-      single = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage)));
+      single = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage, { views: injectedViews.slice(0, 1) })));
     });
     expect(single.root.findAllByProps({ role: 'tablist' })).toHaveLength(0);
     single.unmount();
+
+    let defaults!: ReactTestRenderer;
+    await act(async () => {
+      defaults = create(h(MemoryRouter, { initialEntries: ['/dashboard'] }, h(DashboardPage)));
+    });
+    expect(defaults.root.findAllByProps({ role: 'tablist' })).toHaveLength(1);
+    expect(defaults.root.findAllByProps({ role: 'tab' }).length).toBeGreaterThanOrEqual(2);
+    defaults.unmount();
 
     let multi!: ReactTestRenderer;
     await act(async () => {
