@@ -1,0 +1,189 @@
+import { Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  DASHBOARD_RESERVED_LABELS,
+  dashboardLocationIsCurrent,
+  dashboardTabSearch,
+  resolveDashboardQuery,
+  updateDashboardViewSearch,
+  type DashboardViewKey,
+} from '../../domain/dashboardUrl';
+import { sharePageUrl } from '../../domain/sharePage';
+import { ToolFooter } from '../../shared/ui/ToolShell';
+import { Icon } from '../../shared/ui/Icon';
+import { BreadcrumbsRow } from '../../shared/ui/layout';
+import { useShareLink } from '../../shared/ui/useShareLink';
+import { DATA_SOURCES } from '../../shared/utils/dataInfo';
+import { DashboardSliceSkeleton } from './components/DashboardPrimitives';
+import { DASHBOARD_VIEWS, type DashboardViewDef } from './dashboardRegistry';
+import './dashboard-shell.css';
+
+const RELATED_LINKS = [
+  { to: '/duel', label: '进一步验算具体兵种对拼：单位 PK' },
+  { to: '/compare', label: '双文明雷达与证据对照：文明对比' },
+  { to: '/civs', label: '查阅全 56 国科技树与加成：文明百科' },
+];
+
+function DashboardBreadcrumbs() {
+  return (
+    <BreadcrumbsRow>
+      <nav className="crumbs" aria-label="面包屑">
+        <Link to="/">
+          <Icon name="home" /> 首页
+        </Link>
+        <Icon name="chevron-right" />
+        <span>资料与对比</span>
+        <Icon name="chevron-right" />
+        <span>1v1 数据看板</span>
+      </nav>
+    </BreadcrumbsRow>
+  );
+}
+
+export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: readonly DashboardViewDef[] }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const resolved = resolveDashboardQuery(location.search, views);
+  const activeView = views.find((view) => view.key === resolved.tab) ?? views[0]!;
+  const [fallbackState, setFallbackState] = useState<{ value: string | null; dismissed: string | null }>({ value: null, dismissed: null });
+  // Same-mount render adjustment keeps the notice after replace; refresh remounts and clears it.
+  if (resolved.fallbackTab && fallbackState.value !== resolved.fallbackTab) {
+    setFallbackState({ value: resolved.fallbackTab, dismissed: null });
+  }
+  const clearFallbackNotice = () => setFallbackState((current) => ({ ...current, dismissed: current.value }));
+  const activeFallback = fallbackState.value && fallbackState.value !== fallbackState.dismissed ? fallbackState.value : null;
+  const tabRefs = useRef<Partial<Record<DashboardViewKey, HTMLButtonElement | null>>>({});
+  const share = useShareLink({ stateKey: resolved.search, successMessage: '已复制链接', failureMessage: '自动复制失败，请手动复制下方完整链接。' });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !dashboardLocationIsCurrent(location, window.location.hash)) return;
+    if (!resolved.needsReplace && location.pathname === '/dashboard') return;
+    navigate({ pathname: '/dashboard', search: resolved.search }, { replace: true, state: undefined });
+  }, [location, navigate, resolved.needsReplace, resolved.search]);
+
+  const activateView = (key: DashboardViewKey) => {
+    if (key === activeView.key) return;
+    clearFallbackNotice();
+    navigate({ pathname: '/dashboard', search: dashboardTabSearch(key) });
+  };
+  const focusAndActivate = (index: number) => {
+    const target = views[index];
+    if (!target) return;
+    activateView(target.key);
+    tabRefs.current[target.key]?.focus();
+  };
+  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % views.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + views.length) % views.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = views.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    focusAndActivate(next);
+  };
+  const updateViewParams = (params: Record<string, string | undefined>, options?: { replace?: boolean }) => {
+    clearFallbackNotice();
+    const search = updateDashboardViewSearch(activeView, resolved.search, params);
+    navigate({ pathname: '/dashboard', search }, { replace: options?.replace === true });
+  };
+  const copyCurrent = () =>
+    void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI));
+  const ActiveComponent = activeView.component;
+  const patch = DATA_SOURCES.patch?.build ?? 188329;
+
+  return (
+    <section id="dashboard" className="pane dash-page" aria-labelledby="dashboard-title">
+      <DashboardBreadcrumbs />
+      <header className="dash-head">
+        <div className="dash-head-copy">
+          <p className="ds-kicker">
+            <span className="ds-diamond" aria-hidden="true" />
+            1V1 STRATEGY DASHBOARD
+          </p>
+          <h1 id="dashboard-title">1v1 数据看板</h1>
+          <p className="dash-head-desc">
+            从全游 <span className="num nw">56 国</span>确定性评估切片中提炼时代权力窗口、无金残局剪刀差与极化特征，辅助{' '}
+            <span className="num nw">1v1</span> 备战筛选与交叉验算。
+          </p>
+        </div>
+        <div className="dash-head-util">
+          <button type="button" className="btn btn-secondary dash-copy-btn" onClick={copyCurrent}>
+            <Icon name={share.copied ? 'check' : 'copy'} />
+            {share.copied ? '已复制链接' : '复制当前视图链接'}
+          </button>
+          <span {...share.statusProps} className="dash-copy-status">
+            {share.status}
+          </span>
+          {share.manualLink && (
+            <label className="dash-copy-fallback">
+              完整链接
+              <textarea readOnly value={share.manualLink} onFocus={(event) => event.currentTarget.select()} />
+            </label>
+          )}
+        </div>
+      </header>
+
+      <div className="dash-scope-banner">
+        <Icon name="database" />
+        <div>
+          <h2>
+            DE <span className="num nw">{patch}</span> 确定性派生 · 仅 <span className="num nw">1v1</span> 单排口径
+          </h2>
+          <p>
+            本页 <span className="num nw">0–10</span> 分值与榜单均由现网 <span className="num nw">9</span> 份文明评估切片自动计算，零手写评语；指数反映面板与体系覆盖度，不是胜率或实战定论，不包含团战、商路或单机内容。
+          </p>
+        </div>
+      </div>
+
+      {activeFallback && (
+        <div className="dash-fallback-banner" role="status" aria-live="polite">
+          <Icon name="info" />
+          <p>未找到「{activeFallback}」看板视图（或尚未上线），已为你切回默认视图「{DASHBOARD_RESERVED_LABELS.windows}」。</p>
+          <button type="button" aria-label="关闭提示" onClick={clearFallbackNotice}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
+
+      {views.length >= 2 && (
+        <div className="dash-tabs" role="tablist" aria-label="1v1 数据看板专题视图">
+          {views.map((view, index) => {
+            const active = view.key === activeView.key;
+            return (
+              <button
+                key={view.key}
+                ref={(node) => {
+                  tabRefs.current[view.key] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`dash-tab-${view.key}`}
+                aria-selected={active}
+                aria-controls={`dash-panel-${view.key}`}
+                tabIndex={active ? 0 : -1}
+                title={view.shortDesc}
+                onClick={() => activateView(view.key)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
+              >
+                {view.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div
+        className="dash-view-body"
+        data-dashboard-view={activeView.key}
+        {...(views.length >= 2 ? { role: 'tabpanel', id: `dash-panel-${activeView.key}`, 'aria-labelledby': `dash-tab-${activeView.key}` } : {})}
+      >
+        <Suspense fallback={<DashboardSliceSkeleton label={activeView.label} />}>
+          <ActiveComponent search={resolved.search} onViewParamsChange={updateViewParams} />
+        </Suspense>
+      </div>
+
+      <ToolFooter related={{ links: RELATED_LINKS }} />
+    </section>
+  );
+}

@@ -1,4 +1,8 @@
 {
+  "1v1 数据看板": {
+    "py": "shujukanban",
+    "pyi": "sjkb"
+  },
   "不需要建筑即可升级到下一时代或者解锁其他建筑": {
     "py": "buxuyaojianzhujikeshengjidaoxiayishidaihuozhejiesuoqitajianzhu",
     "pyi": "bxyjzjksjdxysdhzjsqtjz"

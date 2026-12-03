@@ -50,14 +50,14 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
   it('分组顺序、文案、快捷入口与懒加载清单准确收口', () => {
     expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'reference']);
     expect(HOME_GROUPS.find((g) => g.key === 'economy')!.sections.map((s) => s.key)).toContain('builds');
-    expect(HOME_GROUPS.find((g) => g.key === 'reference')!.sections.map((s) => s.key)).toEqual(['compare', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
+    expect(HOME_GROUPS.find((g) => g.key === 'reference')!.sections.map((s) => s.key)).toEqual(['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
 
     expect(SEARCH_QUICK_KEYS).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
     expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
     expect(QUICK_TOOL_KEYS).toEqual(['duel', 'production', 'simulator', 'compare']);
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare']);
 
-    expect(LAZY_COMPONENTS).toHaveLength(23);
+    expect(LAZY_COMPONENTS).toHaveLength(24);
     for (const retired of ['Matchup', 'Scouting', 'MixedArmy', 'CastleDefense']) {
       expect(LAZY_COMPONENTS as readonly string[]).not.toContain(retired);
     }
@@ -138,17 +138,17 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
     expect(existsSync('data/content/map-tactics-nomad.json')).toBe(false);
   });
 
-  it('techAvailability 消费登记与派生数据键数精确收口（854 / 297）', () => {
+  it('techAvailability 消费登记与派生数据键数精确收口（855 / 298）', () => {
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
 
     const pageMetadata = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(pageMetadata)).toHaveLength(854);
+    expect(Object.keys(pageMetadata)).toHaveLength(855);
     for (const path of RETIRED_PATHS) {
       expect(pageMetadata[path], path).toBeUndefined();
     }
 
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(searchPy)).toHaveLength(297);
+    expect(Object.keys(searchPy)).toHaveLength(298);
     expect(pageMetadata['/trade-income']).toBeUndefined();
     expect(searchPy['商路供给']).toBeUndefined();
     expect(pageMetadata['/team-bonuses']).toBeUndefined();

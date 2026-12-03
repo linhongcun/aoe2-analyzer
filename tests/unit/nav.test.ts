@@ -44,7 +44,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
-  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 12 项', () => {
+  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 13 项', () => {
     const html = home();
     const menu = TOOL_GROUPS.flatMap((group) => group.sections);
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
@@ -62,7 +62,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(true);
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
-    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(12);
+    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(13);
     expect(menuHtml).not.toContain('tools-footer');
   });
 
@@ -73,7 +73,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
         ['duel', 'simulator', 'siege', 'garrison-healing'],
         ['production', 'eco-payoff', 'builds', 'construction', 'relic-income', 'market'],
-        ['compare', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
+        ['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
       ]);
       for (const group of groups) {
         expect(group.desc.length).toBeGreaterThan(0);
@@ -195,11 +195,11 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('移动抽屉分组剔除 4 个常用工具后恰为 8 项且 href 不重复', () => {
+  it('移动抽屉分组剔除 4 个常用工具后恰为 9 项且 href 不重复', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
     const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(hrefs).toHaveLength(8);
-    expect(new Set(hrefs).size).toBe(8);
+    expect(hrefs).toHaveLength(9);
+    expect(new Set(hrefs).size).toBe(9);
     for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
   });
 });

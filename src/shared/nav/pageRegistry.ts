@@ -28,7 +28,7 @@ export const SECTION_GROUPS = [
     key: 'reference',
     title: '资料与对比',
     desc: '对照文明差异与能力评估，查文明、单位、建筑、科技、加成与地图。',
-    order: ['compare', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
+    order: ['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
   },
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
@@ -50,6 +50,7 @@ export const LAZY_COMPONENTS = [
   'TechList',
   'TechDetail',
   'Compare',
+  'Dashboard',
   'BuildingList',
   'BuildingDetail',
   'Duel',
@@ -304,6 +305,36 @@ export const PAGES: readonly PageDef[] = [
     metaTitle: '文明对比',
     metaDescription:
       '对照两个文明的资料差异、特色兵种、科技、团队加成、参考开局与基于游戏数据派生的陆战 7 维与海战 6 维客观能力及证据明细。各项指数不是胜率或精确战力。',
+  },
+  {
+    key: 'dashboard',
+    path: '/dashboard',
+    kind: 'page',
+    lane: 'tool',
+    group: 'reference',
+    label: '1v1 数据看板',
+    en: '1v1 Dashboard',
+    icon: 'chart-scatter',
+    desc: '跨切片发现时代权力窗口、无金残局剪刀差与 7 维极化特征',
+    match: /^\/dashboard\/?$/,
+    aliases: ['insights', 'highlights', 'strategy-dashboard'],
+    searchAliases: [
+      '策略数据看板',
+      '策略看板',
+      '数据看板',
+      '时代窗口',
+      '无金残局',
+      '剪刀差',
+      '极化度',
+      '数据洞察',
+      'insights',
+      'highlights',
+      'dashboard',
+    ],
+    component: 'Dashboard',
+    metaTitle: '1v1 数据看板',
+    metaDescription:
+      '从全游 56 国确定性评估切片中提炼时代权力窗口、无金残局剪刀差、7 维极化度与海战 6 维窗口，辅助 1v1 备战筛选与交叉验算。各项指数不是胜率。',
   },
   {
     key: 'matchup',
