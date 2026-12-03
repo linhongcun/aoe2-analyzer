@@ -302,7 +302,6 @@ export function buildMilitaryBonusesAndUnmodeled(
     const ev = b.bestUnit;
     if (ev.unmodeledPills.length > 0) addUnm(`${ev.unit.zh}：${ev.unmodeledPills.join('、')}`);
     if (ev.row.relicBonus) addUnm(`${ev.unit.zh}：圣物加攻（每枚 +${ev.row.relicBonus.perRelicAtk}，最高 +${ev.row.relicBonus.maxAtk}）`);
-    if (ev.row.ignoreArmorTech) addUnm(`${ev.unit.zh}：无视近甲（${ev.row.ignoreArmorTech}）`);
     if (ev.unit.form) addUnm(`${ev.unit.zh}：具备可切换/二阶段形态「${ev.unit.form.zh}」`);
   }
   return { bonuses: bonuses.slice(0, 5), unmodeled: unmodeled.slice(0, 4) };
