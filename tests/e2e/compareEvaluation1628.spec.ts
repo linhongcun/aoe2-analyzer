@@ -61,8 +61,8 @@ test('Issue 1628 缺金经济绿标胶囊、西班牙一次性上限、阿兹特
   // 葡萄牙 vs 西班牙（缺金经济）
   await page.goto('./#/compare?a=Portuguese&b=Spanish&gold=none');
   await expect(page.locator('#ctab')).toBeVisible();
-  await expect(page.locator('#ctab tr[data-axis="economy"] .compare-delta.is-pos').first()).toContainText('+0.7');
-  await expect(page.locator('#ctab tr[data-axis="economy"] .compare-delta.is-neg').first()).toContainText('−0.4');
+  await expect(page.locator('#ctab tr[data-axis="economy"] .compare-delta.is-pos').first()).toContainText('+0.9');
+  await expect(page.locator('#ctab tr[data-axis="economy"] .compare-delta.is-neg').first()).toContainText('−3.0');
   await page.locator('#ctab tr[data-axis="economy"] .compare-axis-btn').click();
 
   const ecoA = page.getByTestId('compare-ev-card-economy-a');

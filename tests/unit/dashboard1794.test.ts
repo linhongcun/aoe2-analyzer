@@ -51,70 +51,71 @@ describe('issue 1794 dashboard domain deterministic aggregations', () => {
   it('帝王/城堡/封建剪刀差回归基线与代表对照正确', () => {
     const imperial = computeScissorsRanking(a4Full, a4None, civs);
     expect(imperial.rankings.drop[0]!.item.en).toBe('Teutons');
-    expect(formatAvgFromSum10(imperial.rankings.drop[0]!.item.fullSum10, 7)).toBe('7.10');
-    expect(formatAvgFromSum10(imperial.rankings.drop[0]!.item.noneSum10, 7)).toBe('3.29');
-    expect(formatSignedAvgDelta(imperial.rankings.drop[0]!.item.diffSum10, 7)).toBe('−3.81');
+    expect(formatAvgFromSum10(imperial.rankings.drop[0]!.item.fullSum10, 7)).toBe('7.13');
+    expect(formatAvgFromSum10(imperial.rankings.drop[0]!.item.noneSum10, 7)).toBe('3.30');
+    expect(formatSignedAvgDelta(imperial.rankings.drop[0]!.item.diffSum10, 7)).toBe('−3.83');
     expect(imperial.rankings.drop.slice(0, 6).map((row) => [row.item.en, formatSignedAvgDelta(row.item.diffSum10, 7)])).toEqual([
-      ['Teutons', '−3.81'],
-      ['Saracens', '−3.67'],
-      ['Bengalis', '−3.66'],
-      ['Turks', '−3.39'],
-      ['Hindustanis', '−3.19'],
-      ['Spanish', '−3.09'],
+      ['Teutons', '−3.83'],
+      ['Turks', '−3.73'],
+      ['Saracens', '−3.63'],
+      ['Bengalis', '−3.53'],
+      ['Hindustanis', '−3.47'],
+      ['Spanish', '−3.46'],
     ]);
-    expect(imperial.rankings.noneAvg[0]!.item.en).toBe('Bohemians');
-    expect(formatAvgFromSum10(imperial.rankings.noneAvg[0]!.item.noneSum10, 7)).toBe('5.17');
+    expect(imperial.rankings.noneAvg[0]!.item.en).toBe('Byzantines');
+    expect(formatAvgFromSum10(imperial.rankings.noneAvg[0]!.item.noneSum10, 7)).toBe('4.89');
     expect(imperial.rankings.noneMilPeak[0]!.item.en).toBe('Magyars');
     expect(imperial.rankings.noneMilPeak[0]!.item.noneMilPeak10).toBe(96);
     expect(imperial.kpis.largestMilPeakDrop.ens).toEqual(['Armenians', 'Danes', 'Vikings']);
-    expect(imperial.representative).toEqual({ a: 'Teutons', b: 'Bohemians' });
+    expect(imperial.representative).toEqual({ a: 'Teutons', b: 'Byzantines' });
 
     const castle = computeScissorsRanking(a3Full, a3None, civs);
-    expect(formatSignedAvgDelta(castle.rankings.drop[0]!.item.diffSum10, 7)).toBe('−3.74');
+    expect(formatSignedAvgDelta(castle.rankings.drop[0]!.item.diffSum10, 7)).toBe('−3.71');
     expect(castle.rankings.drop[0]!.item.en).toBe('Bengalis');
-    expect(castle.rankings.noneAvg[0]!.item.en).toBe('Koreans');
+    expect(castle.rankings.noneAvg[0]!.item.en).toBe('Persians');
     expect(castle.rankings.noneMilPeak[0]!.item.en).toBe('Magyars');
     expect(castle.rankings.noneMilPeak[1]!.item.en).toBe('Byzantines');
     expect(castle.kpis.largestMilPeakDrop.ens).toEqual(['Shu']);
 
     const feudal = computeScissorsRanking(a2Full, a2None, civs);
-    expect(feudal.rankings.drop[0]!.item.en).toBe('Cumans');
+    expect(feudal.rankings.drop[0]!.item.en).toBe('Portuguese');
     expect(feudal.rankings.noneAvg[0]!.item.en).toBe('Sicilians');
     expect(feudal.rankings.noneMilPeak[0]!.item.en).toBe('Jurchens');
     expect(feudal.kpis.largestMilPeakDrop.ens).toEqual(['Ethiopians']);
   });
 
-  it('跨时代权力窗口 24/29/3 分组、精确并列与行时代字段正确', () => {
+  it('跨时代权力窗口 21/35/0 分组、精确并列与行时代字段正确', () => {
     const result = computeAgeWindows(a2Full, a3Full, a4Full, civs);
     expect(result.feudal.slice(0, 6).map((row) => [row.item.en, row.item.a2Sum10])).toEqual([
       ['Sicilians', 402],
-      ['Cumans', 392],
+      ['Cumans', 391],
       ['Portuguese', 341],
-      ['Armenians', 340],
       ['Poles', 321],
       ['Persians', 321],
+      ['Armenians', 319],
     ]);
-    expect(result.feudal[4]!.rank).toBe(5);
-    expect(result.feudal[5]!.rank).toBe(5);
+    expect(result.feudal[3]!.rank).toBe(4);
+    expect(result.feudal[4]!.rank).toBe(4);
+    expect(result.feudal[5]!.rank).toBe(6);
     expect(result.feudal[6]!.rank).toBe(7);
     expect(result.feudal.find((row) => row.item.en === 'Cumans')!.item.a2LockedCount).toBe(1);
     expect(result.feudal.find((row) => row.item.en === 'Mapuche')!.item.a2LockedCount).toBe(3);
     expect(result.rows.filter((row) => row.a2LockedCount === 2)).toHaveLength(54);
-    expect(result.castlePeak).toHaveLength(24);
-    expect(result.lateBloom).toHaveLength(30);
-    expect(result.flatCount).toBe(2);
+    expect(result.castlePeak).toHaveLength(21);
+    expect(result.lateBloom).toHaveLength(35);
+    expect(result.flatCount).toBe(0);
     expect(result.castlePeak.slice(0, 5).map((row) => [row.item.en, formatSignedAvgDelta(row.item.delta34Sum10, 7)])).toEqual([
-      ['Gurjaras', '−1.49'],
-      ['Khitans', '−1.13'],
-      ['Armenians', '−0.83'],
-      ['Cumans', '−0.79'],
-      ['Persians', '−0.63'],
+      ['Gurjaras', '−1.46'],
+      ['Armenians', '−1.17'],
+      ['Khitans', '−1.11'],
+      ['Cumans', '−0.80'],
+      ['Romans', '−0.64'],
     ]);
     expect(result.lateBloom.slice(0, 4).map((row) => [row.item.en, formatSignedAvgDelta(row.item.delta34Sum10, 7)])).toEqual([
       ['Burgundians', '+1.04'],
-      ['Saracens', '+1.01'],
-      ['Spanish', '+1.01'],
-      ['Turks', '+0.96'],
+      ['Saracens', '+1.03'],
+      ['Spanish', '+1.03'],
+      ['Turks', '+1.00'],
     ]);
     expect(result.representative).toEqual({ a: 'Gurjaras', b: 'Burgundians' });
   });
@@ -125,8 +126,8 @@ describe('issue 1794 dashboard domain deterministic aggregations', () => {
     expect(result.totalCount).toBe(56);
     expect(result.noShortage.slice(0, 3).map((row) => [row.item.en, row.item.min10])).toEqual([
       ['Portuguese', 56],
+      ['Spanish', 50],
       ['Chinese', 49],
-      ['Spanish', 48],
     ]);
     expect(result.balanced.slice(0, 3).map((row) => [row.item.en, row.item.spread10])).toEqual([
       ['Khitans', 25],

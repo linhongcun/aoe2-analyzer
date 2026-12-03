@@ -248,11 +248,16 @@ describe('Issue 1628: 5 项评估模型校准与 6 条验收标准', () => {
 
     // 缺金经济韧性分层：持续金流/低税率显著优于 30% 无行会组，西班牙与常规 15% 行会组完全同档
     const noGuildDelta = a4None.Magyars!.deltas![6]!;
-    for (const resilientCiv of ['Portuguese', 'Burgundians', 'Vietnamese', 'Saracens', 'Poles']) {
+    for (const resilientCiv of ['Portuguese', 'Burgundians', 'Vietnamese', 'Saracens']) {
       expect(a4None[resilientCiv]!.deltas![6]!, resilientCiv).toBeGreaterThan(noGuildDelta + 0.4);
     }
-    expect(a4None.Spanish!.deltas![6]).toBe(a4None.Britons!.deltas![6]);
-    expect(a4None.Spanish!.deltas![6]).toBe(-0.4);
+    expect(a4None.Poles!.axes.economy.score).toBe(5.5);
+    expect(a4None.Poles!.axes.economy.score).toBeGreaterThan(a4None.Magyars!.axes.economy.score);
+    expect(a4None.Poles!.axes.economy.nonTradeGold?.passiveGold).toContain('有限金流（依赖地图残存石矿');
+    expect(a4None.Spanish!.deltas![6]).toBe(-3.0);
+    expect(a4None.Britons!.deltas![6]).toBe(-1.3);
+    expect(a4None.Spanish!.axes.economy.factors.join(' ')).not.toContain('研究科技返还一次性黄金');
+    expect(a4None.Spanish!.axes.economy.nonTradeGold?.passiveGold).toContain('一次性上限');
   });
 
   it('议题 5：非贸易金流西班牙一次性上限（直调需传真实 activeEcoRows）与阿兹特克 39.9 / 印度斯坦 33 精度', () => {

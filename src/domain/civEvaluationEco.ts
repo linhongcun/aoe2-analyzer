@@ -1,17 +1,19 @@
 /**
- * Issue 1563 / Issue 1564 / Issue 1628: Multi-factor deduplicated Economy objective evaluation engine (F1-F6 + Khmer X1).
+ * Issue 1563 / Issue 1564 / Issue 1628 / Issue 1803: Multi-factor deduplicated Economy objective evaluation engine (F1-F6 + Khmer X1).
  * Intentionally named civEvaluationEco.ts (NOT *Economy.ts) per data_update_coverage.py rule.
  * Pure domain module: zero React/UI or direct core JSON imports.
  */
 import { buildingAge, earlyEcoGatherTechAge, militaryTechAge, trainingUnitAge } from './availabilityAge';
 import {
   collectEcoUnmodeled,
-  computeEcoNoGoldResilienceDelta,
+  findVillagerPopReductionTech,
+  scoreEcoNoGoldResilience,
   scoreExtraF2Bonuses,
   scoreExtraF4Bonuses,
   scoreLandCostDiscounts,
   type EcoEffectLike,
   type EcoRowLike,
+  type VillagerPopTechInfo,
 } from './civEvaluationEcoResilience';
 import { buildNonTradeGoldProfile } from './civEvaluationNonTradeGold';
 import {
@@ -24,14 +26,19 @@ import {
   type EvalAge,
   type GoldState,
 } from './civEvaluationTypes';
+import { DAT } from './datEffects';
 import { GARRISON_TECH_DATA } from './garrisonTechs';
 import { MARKET_DATA, marketHasGuilds } from './market';
 import { defaultGatherEcoTechIds, gatherModel } from './realCost';
 import { civStatus } from './simulator';
 
 export const GENERIC_GATHER_11: readonly number[] = [13, 14, 55, 182, 202, 203, 213, 221, 249, 278, 279];
+export const MINING_GATHER_TECH_IDS: ReadonlySet<number> = new Set([55, 182, 278, 279]);
+export const GENERIC_GATHER_NO_GOLD_7: readonly number[] = [13, 14, 202, 203, 213, 221, 249];
 const FARM_TECH_IDS = new Set([13, 14]);
 const AUX_ECO_TECH_IDS = [12, 15, 17, 48] as const;
+const AUX_ECO_TECH_IDS_NO_GOLD = [12] as const;
+const MULE_CART_ID = 1808;
 
 /** Word-boundary regex preserves Bohemians/Malians "buildings" rows while filtering Game-Start rows. */
 export function isGsEcoRow(r: Pick<EcoRowLike, 'label' | 'name'>): boolean {
@@ -59,13 +66,20 @@ interface CivEcoScoreDetail {
 }
 
 export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState: GoldState = 'full'): Record<string, EconomyAxisEvidence> {
+  const isNone = goldState === 'none';
+  const gatherPool: readonly number[] = isNone ? GENERIC_GATHER_NO_GOLD_7 : GENERIC_GATHER_11;
+  const auxPool: readonly number[] = isNone ? AUX_ECO_TECH_IDS_NO_GOLD : AUX_ECO_TECH_IDS;
+  const genericBase = gatherModel(age, '');
+  const activeTasks: readonly (readonly ['farm' | 'wood' | 'gold' | 'stone', string, number])[] = isNone
+    ? ([['farm', '农田', 9.5], ['wood', '伐木', 9.0]] as const)
+    : ([['farm', '农田', 9.5], ['wood', '伐木', 9.0], ['gold', '采金', 5.2], ['stone', '采石', 3.5]] as const);
+
   const details = new Map<string, CivEcoScoreDetail>();
   const civEcoTechs =
     (ctx.eco as unknown as { civEcoTechs?: Record<string, { civ: string; age: number; en?: string; effects?: readonly EcoEffectLike[] }> }).civEcoTechs ?? {};
-  const ageAuxTechs = AUX_ECO_TECH_IDS.filter((id) => (ctx.core.techById[id]?.age ?? 99) <= age);
+  const ageAuxTechs = auxPool.filter((id) => (ctx.core.techById[id]?.age ?? 99) <= age);
   const ageUpThreshold = Math.min(2, age - 1);
   const ageUpTechIds = age === 2 ? [101] : age === 3 ? [101, 102] : [101, 102, 103];
-
   for (const c of ctx.civs) {
     const st = civStatus(ctx.trees, c.en);
     const ecoRows = ((ctx.eco.civEco[c.en] ?? []) as EcoRowLike[]).filter((r) => !isGsEcoRow(r));
@@ -79,7 +93,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     const bPasture = ctx.core.buildingById[1889];
     const hasPasture = !!bPasture && bPasture.civs.includes(c.en) && buildingAge(bPasture, c.en, ctx.trees) <= age;
     const owned11 = defaultGatherEcoTechIds(age, c.en);
-    const applicableGather = GENERIC_GATHER_11.filter((id) => {
+    const applicableGather = gatherPool.filter((id) => {
       if (hasPasture && FARM_TECH_IDS.has(id)) return false;
       const t = ctx.core.techById[id];
       return !!t && earlyEcoGatherTechAge(t, c.en, true) <= age;
@@ -100,15 +114,19 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
           : `通用采集科技持有 ${ownedCount}/${applicableGather.length}`,
     );
 
-    // F2: Gather rates, carry, speed, and data-weighted civEcoTechs (e.g. Hindustanis 506 Grand Trunk Road)
+    // F2: Net rates against the same-age generic full-tech model, plus carry, speed, and data-weighted civEcoTechs
     const gModel = gatherModel(age, c.en);
-    const base = gatherModel(age, '', { techIds: owned11 });
-    let f2 =
-      Math.max(0, gModel.rate.farm / base.rate.farm - 1) * 9.5 +
-      Math.max(0, gModel.rate.wood / base.rate.wood - 1) * 9.0 +
-      Math.max(0, gModel.rate.gold / base.rate.gold - 1) * 5.2 +
-      Math.max(0, gModel.rate.stone / base.rate.stone - 1) * 3.5;
-    for (const item of gModel.applied) addF(`已核源采集加成：${item.label}`);
+    let f2 = 0;
+    const netRateParts: string[] = [];
+    for (const [task, zh, weight] of activeTasks) {
+      const netRatio = gModel.rate[task] / genericBase.rate[task] - 1;
+      if (netRatio > 0.0005) {
+        f2 += netRatio * weight;
+        netRateParts.push(`${zh} +${(netRatio * 100).toFixed(1)}%`);
+      }
+    }
+    if (netRateParts.length > 0) addF(`同代满科技净采集速率：${netRateParts.join('、')}`);
+
     for (const [tid, t] of Object.entries(civEcoTechs)) {
       if (t.civ === c.en && t.age <= age) {
         let techRateGain = 0;
@@ -117,11 +135,13 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
           const pctGain = (e.v ?? 1) - 1;
           if (e.target === 'task:farm') techRateGain += pctGain * 9.5;
           else if (e.target === 'task:wood') techRateGain += pctGain * 9.0;
-          else if (e.target === 'task:gold') techRateGain += pctGain * 5.2;
-          else if (e.target === 'task:stone') techRateGain += pctGain * 3.5;
+          else if (!isNone && e.target === 'task:gold') techRateGain += pctGain * 5.2;
+          else if (!isNone && e.target === 'task:stone') techRateGain += pctGain * 3.5;
         }
-        f2 += techRateGain > 0 ? techRateGain : 0.45;
-        addF(`文明采集独科「${ctx.core.techById[Number(tid)]?.zh ?? t.en ?? tid}」`);
+        if (techRateGain > 0) {
+          f2 += techRateGain;
+          addF(`文明采集独科「${ctx.core.techById[Number(tid)]?.zh ?? t.en ?? tid}」`);
+        }
       }
     }
     let addedCarry = false;
@@ -170,7 +190,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       f2 += 0.55;
       addF('食物采集额外收益');
     }
-    if (resIds.has(276)) {
+    if (!isNone && resIds.has(276)) {
       f2 += 0.65;
       const goldDropPct = activeEcoRows.flatMap((r) => r.effects).find((e) => e.kind === 'res' && e.res === 276 && typeof e.v === 'number')?.v ?? 10;
       addF(`村民存放黄金额外 +${Math.round(goldDropPct)}%`);
@@ -179,20 +199,20 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       f2 += 0.5;
       addF('采果额外存放食物加成');
     }
-    f2 += scoreExtraF2Bonuses(activeEcoRows, resIds, age, addF);
+    f2 += scoreExtraF2Bonuses(activeEcoRows, resIds, age, addF, goldState);
     f2 = evalClamp(f2, 0, 2.6);
 
     // F3: Free, early, and discounted techs (deduplicates freeIds from techCost, strictly age-gated)
     let f3 = 0;
-    const freeIds = new Set<number>(
-      (GARRISON_TECH_DATA.civs[c.en]?.free ?? []).filter((id) => {
-        const t = ctx.core.techById[id];
-        return !!t && militaryTechAge(c.en, id, t.age) <= age;
-      }),
-    );
-    const freeEco = [...freeIds].filter((id) => GENERIC_GATHER_11.includes(id) || [12, 15, 48].includes(id));
+    const freeIds = new Set<number>((GARRISON_TECH_DATA.civs[c.en]?.free ?? []).filter((id) => {
+      const t = ctx.core.techById[id];
+      return !!t && militaryTechAge(c.en, id, t.age) <= age;
+    }));
+    const freeEco = [...freeIds].filter((id) => gatherPool.includes(id) || (isNone ? id === 12 : [12, 15, 48].includes(id)));
     const freeUtil = [...freeIds].filter((id) => [8, 280, 315].includes(id));
-    const freeMil = [...freeIds].filter((id) => !freeEco.includes(id) && !freeUtil.includes(id));
+    const freeMil = [...freeIds].filter(
+      (id) => !freeEco.includes(id) && !freeUtil.includes(id) && !(isNone && (MINING_GATHER_TECH_IDS.has(id) || id === 15 || id === 17 || id === 48)),
+    );
     if (freeEco.length) {
       if (freeEco.includes(213) && freeEco.includes(249)) f3 += 2.45;
       else if (freeEco.includes(202) && freeEco.includes(203)) f3 += 1.55;
@@ -213,7 +233,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     if (freeUtil.length) f3 += Math.min(0.45, freeUtil.length * 0.2);
     if (freeMil.length) f3 += Math.min(0.5, freeMil.length * 0.14);
     if (
-      GENERIC_GATHER_11.some((id) => {
+      gatherPool.some((id) => {
         const t = ctx.core.techById[id];
         return t && owned11.has(id) && earlyEcoGatherTechAge(t, c.en, true) < t.age;
       })
@@ -230,14 +250,15 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     for (const r of activeEcoRows) {
       for (const e of r.effects) {
         if (e.kind === 'techCost' && e.tech !== undefined && ![101, 102, 103].includes(e.tech) && !freeIds.has(e.tech)) {
+          if (isNone && (MINING_GATHER_TECH_IDS.has(e.tech) || e.tech === 15 || e.tech === 17 || e.tech === 48)) continue;
           const tt = ctx.core.techById[e.tech];
-          const isStdGather = GENERIC_GATHER_11.includes(e.tech);
+          const isStdGather = gatherPool.includes(e.tech);
           if (tt) {
             const effTechAge = isStdGather ? earlyEcoGatherTechAge(tt, c.en, true) : militaryTechAge(c.en, tt.id, tt.age);
             if (effTechAge > age) continue;
           }
           if ((e.op === 'set' && (e.v ?? 1) === 0) || (e.op === 'mul' && (e.v ?? 1) < 0.99)) {
-            if (isStdGather || [12, 15, 48].includes(e.tech)) discEco.add(e.tech);
+            if (isStdGather || (isNone ? e.tech === 12 : [12, 15, 48].includes(e.tech))) discEco.add(e.tech);
             else discOther.add(e.tech);
           }
         }
@@ -248,7 +269,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       addF(`经济科技费用折扣（${discEco.size} 项）`);
     }
     if (discOther.size >= 3) f3 += Math.min(0.45, discOther.size * 0.04);
-    if (resIds.has(269)) {
+    if (!isNone && resIds.has(269)) {
       f3 += age === 2 ? 0.3 : age === 3 ? 0.45 : 0.55;
       addF('研究科技返还一次性黄金');
     }
@@ -335,7 +356,6 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       f4 += 0.45;
       addF('建筑建造速度加成');
     }
-    if (c.en === 'Bengalis') f4 += 0.3;
     if (c.en === 'Khmer') {
       f4 += 1.05;
       addF('升时代与解锁建筑免前置建筑要求');
@@ -343,36 +363,54 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     f4 += scoreExtraF4Bonuses(c.bon, age, addF);
     f4 = evalClamp(f4, 0, 2.6);
 
-    // F5: Land unit & building cost discounts (age-tiered, excluding Villager 83, Dock ships, and water buildings)
-    const f5 = evalClamp(scoreLandCostDiscounts(ctx, c, age, activeEcoRows, addF), 0, 1.8);
+    const popTech: VillagerPopTechInfo | null = findVillagerPopReductionTech(ctx, c.en, age, st);
+    let popSpaceBonus = 0;
+    if (popTech) {
+      popSpaceBonus = isNone ? 1.25 : 0.6;
+      addF(`${popTech.zh}：村民与僧侣人口占用 −${popTech.reductionPct}%（帝王已研前提 ${popTech.costText}，200 人口约释放 11–13 人口空间）`);
+    }
+
+    // F5: Land unit & building cost discounts (age-tiered, excluding Villager 83, mule carts, Dock ships, and water buildings)
+    const f5 = evalClamp(scoreLandCostDiscounts(ctx, c, age, activeEcoRows, addF, goldState), 0, 1.8);
 
     // F6: Market fee, relics, unique eco infrastructure, Khmer X1 farm structure, resource-generating units
     let f6 = 0;
-    const uniqueMarket = MARKET_DATA.uniqueFees[c.en];
-    if (MARKET_DATA.civFees[c.en]) {
-      f6 += 0.9;
-      addF('市场特惠手续费（5%）');
-    } else if (uniqueMarket && (ctx.core.techById[uniqueMarket.tech]?.age ?? 99) <= age) {
-      f6 += 0.3;
-      addF('独特科技降低市场手续费');
-    } else if (marketHasGuilds(c.en) && (ctx.core.techById[MARKET_DATA.guilds.tech]?.age ?? 99) <= age) {
-      f6 += 0.15;
-    }
-    if (age >= 3) {
-      if (c.en === 'Aztecs' || c.en === 'Burgundians') {
-        f6 += 0.5;
-        addF('圣物额外金流/食物收益');
-      } else if (c.en === 'Armenians') {
-        f6 += 0.45;
-        addF('首座强化教堂免费赠送圣物');
-      } else if (c.en === 'Hindustanis' && (ctx.core.techById[506]?.age ?? 99) <= age) {
-        f6 += 0.12;
-      }
-    }
     const hasEcoBuilding = (bid: number): boolean => {
       const b = ctx.core.buildingById[bid];
       return !!b && b.civs.includes(c.en) && buildingAge(b, c.en, ctx.trees) <= age;
     };
+    if (!isNone) {
+      const uniqueMarket = MARKET_DATA.uniqueFees[c.en];
+      if (MARKET_DATA.civFees[c.en]) {
+        f6 += 0.9;
+        addF('市场特惠手续费（5%）');
+      } else if (uniqueMarket && (ctx.core.techById[uniqueMarket.tech]?.age ?? 99) <= age) {
+        f6 += 0.3;
+        addF('独特科技降低市场手续费');
+      } else if (marketHasGuilds(c.en) && (ctx.core.techById[MARKET_DATA.guilds.tech]?.age ?? 99) <= age) {
+        f6 += 0.15;
+      }
+      if (age >= 3) {
+        const hasFreeRelic = activeEcoRows.some((r) => /free relic/i.test(r.label ?? r.name ?? '') && r.effects.some((e) => e.kind === 'res' && e.res === 234));
+        if (c.en === 'Aztecs' || c.en === 'Burgundians') {
+          f6 += 0.5;
+          addF('圣物额外金流/食物收益');
+        } else if (hasFreeRelic) {
+          f6 += 0.25;
+          addF('首座强化教堂免费赠送圣物');
+        } else if (c.en === 'Hindustanis' && (ctx.core.techById[506]?.age ?? 99) <= age) {
+          f6 += 0.12;
+        }
+      }
+      if (hasEcoBuilding(1021)) {
+        f6 += 0.9;
+        addF('特色经济建筑「大商站」');
+      }
+      if (hasEcoBuilding(1754)) {
+        f6 += 0.3;
+        addF('特色建筑「商队旅馆」');
+      }
+    }
     if (hasEcoBuilding(1734)) {
       f6 += 1.45;
       addF('特色经济建筑「大庄园」');
@@ -381,17 +419,17 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       f6 += 1.45;
       addF('特色经济建筑「牧场」');
     }
-    if (hasEcoBuilding(1021)) {
-      f6 += 0.9;
-      addF('特色经济建筑「大商站」');
-    }
-    if (hasEcoBuilding(1754)) {
-      f6 += 0.3;
-      addF('特色建筑「商队旅馆」');
-    }
-    if (hasEcoBuilding(1808)) {
-      f6 += 0.5;
-      addF('特色经济建筑「骡车」');
+    if (hasEcoBuilding(MULE_CART_ID)) {
+      const hasMuleDisc = (DAT.costDiscounts[c.en] ?? []).some((d) => d.groups.some((g) => g.units.includes(MULE_CART_ID)));
+      const hasStartMule = activeEcoRows.some((r) => /mule cart/i.test(r.label ?? r.name ?? '') && r.effects.some((e) => e.kind === 'res' && e.res === 234));
+      f6 += isNone ? 0.3 : 0.35;
+      addF(
+        hasMuleDisc
+          ? '特色经济建筑「骡车」（移动资源点，造价 −25%）'
+          : hasStartMule
+            ? '特色经济建筑「骡车」（移动资源点，开局获赠骡车）'
+            : '特色经济建筑「骡车」',
+      );
     }
     const hasFcEcoAura = hasEcoBuilding(1806) && activeEcoRows.some((r) => r.effects.some((e) => e.kind === 'res' && e.res === 33 && e.v === 9));
     if (hasFcEcoAura) {
@@ -399,32 +437,31 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       addF('强化教堂周围村民采集效率光环');
     }
     if (c.en === 'Khmer') {
-      f6 += 1.4;
+      f6 += isNone ? 1.65 : 1.4;
       addF('免交付农田结构设施（农民无需回磨坊/TC 交粮）');
     }
-    if (
-      Object.keys(ctx.generateResource.units).some((uid) => {
-        const u = ctx.core.unitById[Number(uid)];
-        return !!u && u.civs.includes(c.en) && trainingUnitAge(c.en, u.id, u.age) <= age;
-      })
-    ) {
+    const hasGenUnit = Object.entries(ctx.generateResource.units).some(([uid, entry]) => {
+      if (isNone && entry.resOut === 3) return false;
+      const u = ctx.core.unitById[Number(uid)];
+      return !!u && u.civs.includes(c.en) && trainingUnitAge(c.en, u.id, u.age) <= age;
+    });
+    if (hasGenUnit) {
       f6 += 0.25;
       addF('战斗/特色单位具备产资源机制');
     }
     f6 = evalClamp(f6, 0, 2.0);
 
+    const noGoldResilience = isNone ? scoreEcoNoGoldResilience(ctx, c.en, age, activeEcoRows) : 0;
     const gaps = missingGatherIds.length
-      ? [
-          `缺${missingGatherIds.map((id) => ctx.core.techById[id]?.zh ?? String(id)).join('、')}（${applicableGather.length} 项通用采集科技缺 ${missingGatherIds.length} 项）`,
-        ]
+      ? [`缺${missingGatherIds.map((id) => ctx.core.techById[id]?.zh ?? String(id)).join('、')}（${applicableGather.length} 项通用采集科技缺 ${missingGatherIds.length} 项）`]
       : [];
 
     details.set(c.en, {
-      raw: f1 + f2 + f3 + f4 + f5 + f6,
+      raw: f1 + f2 + f3 + f4 + popSpaceBonus + f5 + f6 + noGoldResilience,
       gatherTotal: applicableGather.length,
       factors: factors.slice(0, 6),
       gaps,
-      unmodeled: collectEcoUnmodeled(ctx, c.en, c.bon, age, resIds, hasFcEcoAura),
+      unmodeled: collectEcoUnmodeled(ctx, c.en, c.bon, age, resIds, hasFcEcoAura, popTech),
       activeEcoRows,
     });
   }
@@ -436,10 +473,19 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
   for (const c of ctx.civs) {
     const d = details.get(c.en)!;
     const pct = evalRankPercentile(d.raw, raws);
-    const qRatio = p95 > p05 ? evalClamp((d.raw - p05) / (p95 - p05), 0, 1.08) : 0.5;
-    const fullScore = evalRound1(2.2 + (0.4 * pct + 0.6 * qRatio) * 7.0);
-    const score =
-      goldState === 'none' ? evalRound1(evalClamp(fullScore + computeEcoNoGoldResilienceDelta(ctx, c.en, age, d.activeEcoRows), 1.0, 10.0)) : fullScore;
+    const score = isNone
+      ? (() => {
+          const baseFloor = age === 4 ? 1.35 : age === 3 ? 1.5 : 1.75;
+          const qLo = Math.max(p05, age === 4 ? 2.25 : age === 3 ? 1.95 : 1.75);
+          const qHi = Math.max(p95, qLo + 2.2);
+          const rawNorm = (d.raw - qLo) / (qHi - qLo);
+          const qRatio = rawNorm <= 0 ? 0 : rawNorm <= 1 ? rawNorm : 1 + Math.min(0.22, (rawNorm - 1) * 0.42);
+          return evalRound1(evalClamp(baseFloor + (0.35 * pct + 0.65 * qRatio) * 7.2, 1.0, 10.0));
+        })()
+      : (() => {
+          const qRatio = p95 > p05 ? evalClamp((d.raw - p05) / (p95 - p05), 0, 1.08) : 0.5;
+          return evalRound1(2.2 + (0.4 * pct + 0.6 * qRatio) * 7.0);
+        })();
     out[c.en] = {
       score,
       status: 'ok',
@@ -447,7 +493,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       factors: d.factors,
       gaps: d.gaps,
       unmodeled: d.unmodeled,
-      ...(goldState === 'none' ? { nonTradeGold: buildNonTradeGoldProfile(ctx, c.en, age, d.activeEcoRows) } : {}),
+      ...(isNone ? { nonTradeGold: buildNonTradeGoldProfile(ctx, c.en, age, d.activeEcoRows) } : {}),
     };
   }
   return out;

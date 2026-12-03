@@ -118,7 +118,7 @@ function buildPassiveGoldNote(ctx: CivEvalContext, civEn: string, age: EvalAge, 
   }
 
   if (hasRes(241)) {
-    items.push('采石换金（石矿工采石同步产金）：已按定性档位计入缺金经济，不推算精确每分钟产金量');
+    items.push('采石换金（石矿工采石同步产金）：有限金流（依赖地图残存石矿，石矿耗尽后归零），已按低于无限金流的定性档位计入缺金经济，不推算精确每分钟产金量');
   }
 
   if (hasRes(298)) {
