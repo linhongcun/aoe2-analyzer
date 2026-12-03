@@ -169,6 +169,7 @@ describe('issue 1795 ceilings 静态分包边界', () => {
   it('视图及静态子组件零静态传递导入核心目录', () => {
     const entries = [
       'src/features/dashboard/views/CeilingsView.tsx',
+      'src/features/dashboard/views/EarlyView.tsx',
       'src/features/dashboard/views/CeilingsShared.tsx',
       'src/features/dashboard/views/CeilingsRangeSection.tsx',
       'src/features/dashboard/views/CeilingsDominanceSection.tsx',

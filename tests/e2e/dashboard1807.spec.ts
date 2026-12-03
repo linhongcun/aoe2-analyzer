@@ -151,6 +151,24 @@ test('nogold 跨专题指路冷加载、刷新不重复滚动、后退热缓存�
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
 });
 
+test('1280×900 经济专题 5 枚快跳单行且 A2 卡片为 2×2', async ({ page }) => {
+  await openDashboard(page, '/dashboard?tab=economy', { width: 1280, height: 900 });
+  const buttons = page.locator('.econ-anchor-nav button');
+  await expect(buttons).toHaveCount(5);
+  const buttonTops = await buttons.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+  expect(new Set(buttonTops).size).toBe(1);
+
+  const cards = page.locator('.econ-a2-card');
+  await expect(cards).toHaveCount(4);
+  const cardTops = await cards.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+  const rows = new Map<number, number>();
+  for (const top of cardTops) {
+    const rowTop = [...rows.keys()].find((known) => Math.abs(known - top) <= 2) ?? top;
+    rows.set(rowTop, (rows.get(rowTop) ?? 0) + 1);
+  }
+  expect([...rows.values()].sort((a, b) => a - b)).toEqual([2, 2]);
+});
+
 test('并列文明名后置顿号在 4 处容器内没有行首孤立顿号', async ({ page }) => {
   const lineText = async (selector: string) => page.locator(selector).evaluate((root) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -184,26 +202,34 @@ test('并列文明名后置顿号在 4 处容器内没有行首孤立顿号', as
   }
 });
 
-test('四宽双主题看板无 color-contrast 违规、无横向溢出且正文不小于 12px', async ({ page }) => {
+test('四宽双主题六专题看板无 color-contrast 违规、无横向溢出且正文不小于 12px', async ({ page }) => {
+  test.setTimeout(240000);
   const widths = [
     { width: 1280, height: 900 }, { width: 960, height: 800 }, { width: 390, height: 844 }, { width: 360, height: 760 },
   ];
-  for (const theme of ['light', 'dark'] as const) {
-    for (const [index, viewport] of widths.entries()) {
-      await openDashboard(page, ROUTES[index % ROUTES.length], viewport, theme);
+  for (const viewport of widths) {
+    for (const route of ROUTES) {
+      await openDashboard(page, route, viewport, 'light');
       await page.waitForTimeout(500);
-      const result = await new AxeBuilder({ page }).include('#dashboard').withRules(['color-contrast']).analyze();
-      expect(result.violations, `${theme} ${viewport.width}`).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      const tooSmall = await page.locator('#dashboard').evaluate((root) => {
-        const bad: string[] = [];
-        for (const element of root.querySelectorAll('*')) {
-          const text = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()).map((node) => node.textContent?.trim()).join(' ');
-          if (text && parseFloat(getComputedStyle(element).fontSize) < 12) bad.push(`${element.tagName}.${String((element as HTMLElement).className)}:${text.slice(0, 30)}`);
-        }
-        return bad.slice(0, 5);
-      });
-      expect(tooSmall, `${theme} ${viewport.width}`).toEqual([]);
+      for (const theme of ['light', 'dark'] as const) {
+        await page.evaluate((value) => {
+          localStorage.setItem('aoe2-theme', value);
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        const label = `${theme} ${viewport.width} ${route}`;
+        const result = await new AxeBuilder({ page }).include('#dashboard').withRules(['color-contrast']).analyze();
+        expect(result.violations, label).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        const tooSmall = await page.locator('#dashboard').evaluate((root) => {
+          const bad: string[] = [];
+          for (const element of root.querySelectorAll('*')) {
+            const text = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()).map((node) => node.textContent?.trim()).join(' ');
+            if (text && parseFloat(getComputedStyle(element).fontSize) < 12) bad.push(`${element.tagName}.${String((element as HTMLElement).className)}:${text.slice(0, 30)}`);
+          }
+          return bad.slice(0, 5);
+        });
+        expect(tooSmall, label).toEqual([]);
+      }
     }
   }
 });

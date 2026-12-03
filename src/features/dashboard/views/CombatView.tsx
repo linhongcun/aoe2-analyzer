@@ -31,14 +31,14 @@ function CombatLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="dash-error combat-load-error" role="alert">
       <div className="dash-error-copy">
-        <h3><Icon name="circle-alert" /> 战斗目录数据加载失败</h3>
-        <p>战斗断点、机制目录或团队加成建模标签未能完整加载。为避免输出残缺结论，本视图已停止渲染；请检查网络后重试。</p>
+        <h3><Icon name="circle-alert" /> 数据加载失败</h3>
+        <p>实战冷知识数据未能加载，暂时不显示残缺内容。请检查网络后重试，或切回其他专题。</p>
       </div>
       <div className="dash-error-actions">
         <button type="button" className="btn btn-primary" onClick={onRetry}>
-          <Icon name="rotate-ccw" /> 重新加载当前视图
+          <Icon name="rotate-ccw" /> 重新加载
         </button>
-        <Link className="btn btn-secondary" to="/dashboard">返回默认看板</Link>
+        <Link className="btn btn-secondary" to="/dashboard">返回各时代强势</Link>
       </div>
     </div>
   );

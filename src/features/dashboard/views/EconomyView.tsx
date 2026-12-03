@@ -25,7 +25,7 @@ function EconomyLoading() {
     <div className="econ-loading" role="status" aria-live="polite" aria-busy="true">
       <span className="dash-skeleton-bar" />
       <span className="dash-skeleton-bar short" />
-      <p>正在按需加载经济、施工与圣物数据模块，请稍候…</p>
+      <p>正在加载经济与爆兵数据…</p>
     </div>
   );
 }
@@ -35,7 +35,7 @@ function EconomyFatalError({ onRetry }: { onRetry: () => void }) {
     <div className="econ-fatal" role="alert">
       <div>
         <h2><Icon name="triangle-alert" /> 数据加载失败</h2>
-        <p>数据加载失败：经济或施工数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
+        <p>经济或施工数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
       </div>
       <button type="button" className="btn btn-primary" onClick={onRetry}><Icon name="rotate-ccw" /> 重新加载</button>
     </div>
@@ -155,7 +155,7 @@ export default function EconomyView() {
           id="dash-econ-relic"
           kicker="C3 · RELIC INCOME"
           title="1v1 圣物收益与立陶宛加攻"
-          desc={<>统一按存放 <Num>2 件</Num>圣物、观察 <Num>10 分钟</Num>、假设敌方未研究无神论测算；本切片独立按需加载。</>}
+          desc={<>统一按存放 <Num>2 件</Num>圣物、观察 <Num>10 分钟</Num>、假设敌方未研究无神论测算；资源产出与立陶宛骑兵加攻分开展示。</>}
         >
           <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">正在加载「1v1 圣物收益」数据…</div>
         </EconomySection>

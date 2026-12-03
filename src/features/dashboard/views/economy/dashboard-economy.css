@@ -1,6 +1,6 @@
 /* issue 1796 economy dashboard view; semantic tokens only. */
 .econ-view { display: grid; gap: 28px; }
-.econ-anchor-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.econ-anchor-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .econ-anchor-nav button { min-height: 48px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .econ-anchor-nav button span { color: var(--color-accent); font-weight: 700; font-size: var(--fs-xs); }
 .econ-anchor-nav button:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
@@ -21,7 +21,7 @@
 .econ-card a, .econ-actions a, .econ-rank-row a { color: var(--color-link); text-decoration: none; font-weight: 650; }
 .econ-card a:hover, .econ-actions a:hover, .econ-rank-row a:hover { text-decoration: underline; }
 .econ-a1-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.econ-a2-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.econ-a2-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .econ-meter-row { display: grid; grid-template-columns: minmax(76px, auto) minmax(0, 1fr); gap: 10px; align-items: start; font-size: var(--fs-sm); }
 .econ-meter-row > span:first-child { color: var(--color-muted); font-size: var(--fs-xs); }
 .econ-meter-row strong { font-weight: 650; }
