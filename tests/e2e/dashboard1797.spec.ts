@@ -38,6 +38,7 @@ test('issue 1797 combat dashboard lazy chunk gate: default windows keeps combat 
   await openThemed(page, '/dashboard', { width: 1280, height: 800 }, 'light');
   await expect(page.locator('#dash-scissors')).toContainText('孟加拉');
   expect(jsRequests.some((url) => url.includes('CombatView'))).toBe(false);
+  expect(jsRequests.some((url) => url.includes('EconomyView'))).toBe(false);
   expect(jsRequests.some((url) => url.includes('core-'))).toBe(false);
   expect(jsRequests.some((url) => url.includes('trees-'))).toBe(false);
   expect(jsRequests.some((url) => url.includes('bonusUsage'))).toBe(false);

@@ -136,13 +136,17 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
       </header>
 
       <div className="dash-scope-banner">
-        <Icon name="database" />
+        <Icon name={activeView.scopeBanner?.icon ?? 'database'} />
         <div>
           <h2>
-            DE <span className="num nw">{patch}</span> 确定性派生 · 仅 <span className="num nw">1v1</span> 单排口径
+            {activeView.scopeBanner?.title ?? (
+              <>
+                DE <span className="num nw">{patch}</span> 确定性派生 · 仅 <span className="num nw">1v1</span> 单排口径
+              </>
+            )}
           </h2>
           <p>
-            {activeView.scopeBody ?? (
+            {activeView.scopeBanner?.renderBody(patch) ?? activeView.scopeBody ?? (
               <>
                 本页 <span className="num nw">0–10</span> 分值与榜单均由现网 <span className="num nw">9</span> 份文明评估切片自动计算，零手写评语；指数反映面板与体系覆盖度，不是胜率或实战定论，不包含团战、商路或单机内容。
               </>
