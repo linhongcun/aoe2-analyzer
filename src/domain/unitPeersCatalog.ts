@@ -262,18 +262,24 @@ export const EXPLICIT_PEERS: Readonly<Record<number, readonly (readonly [number,
 };
 
 export interface MultiformPeerSpec {
+  readonly archetype: UnitPeerArchetype;
   readonly siblingFormId: number;
   readonly anchorId: number;
   readonly peerId: number;
 }
 
-/** 多形态单位固定四列：姊妹形态、同龄通用标杆、本桶同龄首选竞品。 */
+/** 多形态单位按当前形态规范 ID 独立登记的固定四列：生态位、另一形态、同龄通用标杆、同龄同类竞品。 */
 export const MULTIFORM_PEERS: Readonly<Record<number, MultiformPeerSpec>> = {
-  1759: { siblingFormId: 1738, anchorId: 39, peerId: 873 },
-  1761: { siblingFormId: 1740, anchorId: 474, peerId: 875 },
-  1225: { siblingFormId: 1252, anchorId: 38, peerId: 1234 },
-  1227: { siblingFormId: 1253, anchorId: 569, peerId: 1236 },
-  1962: { siblingFormId: 1980, anchorId: 279, peerId: 1704 },
+  1759: { archetype: 'rng_tank_mounted', siblingFormId: 1738, anchorId: 39, peerId: 873 },
+  1738: { archetype: 'cav_heavy_main', siblingFormId: 1759, anchorId: 38, peerId: 1944 },
+  1761: { archetype: 'rng_tank_mounted', siblingFormId: 1740, anchorId: 474, peerId: 875 },
+  1740: { archetype: 'cav_heavy_main', siblingFormId: 1761, anchorId: 569, peerId: 1946 },
+  1225: { archetype: 'cav_heavy_main', siblingFormId: 1252, anchorId: 38, peerId: 1234 },
+  1252: { archetype: 'inf_swordsman', siblingFormId: 1225, anchorId: 77, peerId: 1701 },
+  1227: { archetype: 'cav_heavy_main', siblingFormId: 1253, anchorId: 569, peerId: 1236 },
+  1253: { archetype: 'inf_swordsman', siblingFormId: 1227, anchorId: 567, peerId: 1793 },
+  1962: { archetype: 'sg_anti_mass', siblingFormId: 1980, anchorId: 279, peerId: 1704 },
+  1980: { archetype: 'sg_anti_mass', siblingFormId: 1962, anchorId: 279, peerId: 1704 },
 };
 
 export interface UnitPeerArchetypePool {

@@ -46,19 +46,74 @@ async function expectPeerHeadersContained(page: Page) {
 async function expectReadableMetrics(page: Page) {
   const result = await page.locator('#unit-peers').evaluate((root) => {
     const interactive = Array.from(root.querySelectorAll<HTMLElement>('a, button'));
-    const minTouch = Math.min(...interactive.map((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height)));
+    const sizes = interactive.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    });
     const texts = Array.from(root.querySelectorAll<HTMLElement>('*')).filter((el) => (el.textContent ?? '').trim() && el.children.length === 0);
     const minFont = Math.min(...texts.map((el) => parseFloat(getComputedStyle(el).fontSize)));
     const nowrapBad = Array.from(root.querySelectorAll<HTMLElement>('.num, .nw')).filter((el) => {
       const style = getComputedStyle(el);
       return el.getBoundingClientRect().height > parseFloat(style.lineHeight) * 1.8 + 2;
     }).length;
-    return { interactive: interactive.length, minTouch, minFont, nowrapBad };
+    return {
+      interactive: interactive.length,
+      minWidth: Math.min(...sizes.map((item) => item.width)),
+      minHeight: Math.min(...sizes.map((item) => item.height)),
+      minFont,
+      nowrapBad,
+    };
   });
   expect(result.interactive).toBeGreaterThan(0);
-  expect(result.minTouch).toBeGreaterThanOrEqual(43.5);
+  expect(result.minWidth).toBeGreaterThanOrEqual(44);
+  expect(result.minHeight).toBeGreaterThanOrEqual(44);
   expect(result.minFont).toBeGreaterThanOrEqual(12);
   expect(result.nowrapBad).toBe(0);
+}
+
+async function expectPeerHeads(page: Page, names: readonly string[]) {
+  const heads = page.locator('#unit-peers .upeers-unit-head');
+  await expect(heads).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) await expect(heads.nth(index)).toContainText(name);
+}
+
+async function expectRowValues(page: Page, key: string, label: string, values: readonly string[]) {
+  const row = page.locator(`#unit-peers [data-metric="${key}"]`);
+  await expect(row.locator('th')).toHaveText(label);
+  const cellValues = row.locator('td .upeers-value');
+  await expect(cellValues).toHaveCount(values.length);
+  for (const [index, value] of values.entries()) await expect(cellValues.nth(index)).toHaveText(value);
+}
+
+async function expectPkState(page: Page, selectedIndex: number, opponent: string, href: string, summary?: string) {
+  const radios = page.locator('#unit-peers .upeers-opponent');
+  await expect(radios.nth(selectedIndex)).toHaveAttribute('aria-checked', 'true');
+  await expect(radios.nth(selectedIndex)).toHaveClass(/is-selected/);
+  const states = await radios.evaluateAll((els) =>
+    els.map((el) => ({ checked: el.getAttribute('aria-checked'), tabIndex: (el as HTMLElement).tabIndex })),
+  );
+  expect(states.length).toBeGreaterThan(0);
+  expect(states).toEqual(states.map((_, index) => ({ checked: index === selectedIndex ? 'true' : 'false', tabIndex: index === selectedIndex ? 0 : -1 })));
+  const cta = page.locator('[data-t="peers-duel-cta"]');
+  await expect(cta).toHaveAttribute('href', href);
+  await expect(cta).toContainText(`与${opponent}进单位 PK`);
+  if (summary) await expect(page.locator('#unit-peers .upeers-pk-summary')).toHaveText(summary);
+}
+
+async function expectDarkSelectedBorder(page: Page) {
+  const probe = await page.locator('#unit-peers .upeers-opponent.is-selected').evaluate((el) => {
+    const tokenProbe = document.createElement('span');
+    tokenProbe.style.color = 'var(--color-accent-border)';
+    tokenProbe.style.position = 'absolute';
+    tokenProbe.style.visibility = 'hidden';
+    document.body.appendChild(tokenProbe);
+    const tokenColor = getComputedStyle(tokenProbe).color;
+    tokenProbe.remove();
+    const style = getComputedStyle(el);
+    return { borderColor: style.borderColor, tokenColor, borderWidth: style.borderTopWidth };
+  });
+  expect(probe.borderColor).toBe(probe.tokenColor);
+  expect(probe.borderWidth).toBe('1px');
 }
 
 test('Issue 1811 长弓兵四列内容、一键 PK 与对手切换闭环', async ({ page }) => {
@@ -94,21 +149,147 @@ test('Issue 1811 长弓兵四列内容、一键 PK 与对手切换闭环', async
   await expectReadableMetrics(page);
 });
 
-test('Issue 1811 多形态变化格、姊妹回指与子形态 PK', async ({ page }) => {
-  await openUnit(page, 1759);
-  const section = page.locator('#unit-peers');
-  await expect(section.locator('.upeers-form-note')).toContainText('变化');
-  await expect(section.locator('[data-changed="true"]')).toHaveCount(3);
-  await expect(section.locator('[data-metric="attack"]')).toContainText('近战 10');
-  await expect(section.locator('[data-metric="range"]')).toContainText('近战接触攻击');
-  await expect(page.locator('[data-t="peers-duel-cta"]')).toHaveAttribute('href', '#/duel?a=1759.Bengalis.3.c&b=1738.Bengalis.3.c&m=r&bud=3000');
+test('Issue 1811 近战多形态混合攻击行、机制变化与默认标杆闭环', async ({ page }) => {
+  const cases = [
+    {
+      id: 1738,
+      heads: ['战车（近战）', '战车', '骑士', '黑光铠骑兵'],
+      attack: ['近战 10', '穿刺 5', '近战 10', '近战 11'],
+      sub: '射程 4 · 命中 80%',
+      interval: ['2 秒', '2 秒', '1.8 秒', '1.8 秒'],
+      bonus: '对长矛兵 +1',
+      opponent: '骑士',
+      summary: '孟加拉 战车（近战） 对 亚美尼亚 骑士 · 城堡满科技 · 等资源 3000',
+      href: '#/duel?a=1738.Bengalis.3.c&b=38.Armenians.3.c&m=r&bud=3000',
+    },
+    {
+      id: 1740,
+      heads: ['精锐战车（近战）', '精锐战车', '游侠', '重装黑光铠骑兵'],
+      attack: ['近战 12', '穿刺 6', '近战 14', '近战 12'],
+      sub: '射程 4 · 命中 90%',
+      interval: ['2 秒', '2 秒', '1.9 秒', '1.8 秒'],
+      bonus: '对长矛兵 +2',
+      opponent: '游侠',
+      summary: '孟加拉 精锐战车（近战） 对 勃艮第 游侠 · 帝王满科技 · 等资源 3000',
+      href: '#/duel?a=1740.Bengalis.4.f&b=569.Burgundians.4.f&m=r&bud=3000',
+    },
+  ] as const;
+  for (const item of cases) {
+    await openUnit(page, item.id);
+    const section = page.locator('#unit-peers');
+    await expect(section.locator('.upeers-subtitle')).toHaveText('主力重骑兵 · 目录基础值并排比较');
+    await expectPeerHeads(page, item.heads);
+    await expectRowValues(page, 'attack', '攻击力', item.attack);
+    const attackRow = section.locator('[data-metric="attack"]');
+    await expect(attackRow.locator('td').nth(1)).toHaveAttribute('data-changed', 'true');
+    await expect(attackRow.locator('td').nth(1).locator('.upeers-subvalue')).toHaveText(item.sub);
+    await expect(attackRow.locator('td').nth(1).locator('.upeers-changed-label')).toHaveText('变化');
+    await expect(section.locator('[data-metric="range"]')).toHaveCount(0);
+    await expect(section.locator('[data-metric="accuracy"]')).toHaveCount(0);
+    await expectRowValues(page, 'interval', '攻击间隔', item.interval);
+    await expectRowValues(page, 'mechanics', '加成与机制', ['溅射 0.5', item.bonus, '—', item.id === 1738 ? '—' : '对步兵 +1']);
+    const mechanicsRow = section.locator('[data-metric="mechanics"]');
+    await expect(mechanicsRow.locator('td').nth(1)).toHaveAttribute('data-changed', 'true');
+    await expectPkState(page, 1, item.opponent, item.href, item.summary);
+  }
+});
 
-  await openUnit(page, 1252);
-  await expect(page.locator('#unit-peers .upeers-current-badge')).toHaveText('当前形态');
-  await expect(page.locator('#unit-peers .upeers-unit-head').nth(1)).toContainText('保加利亚骑兵');
-  await expect(page.locator('[data-t="peers-duel-cta"]')).toHaveAttribute('href', '#/duel?a=1252.Bulgarians.3.c&b=1225.Bulgarians.3.c&m=r&bud=3000');
-  await expect(page.locator('#unit-peers [data-metric="cost"]')).toContainText('归属原单位');
-  await expect(page.locator('[data-t="peers-dismount-note"]')).toContainText('阵亡单向生成，不可重新上马；训练建筑与造价归属骑乘原单位。');
+test('Issue 1811 保加利亚下马步兵纯近战零误伤、造价归属与默认标杆', async ({ page }) => {
+  const cases = [
+    {
+      id: 1252,
+      heads: ['保加利亚骑兵（下马）', '保加利亚骑兵', '长剑士', '奥布奇战锤兵'],
+      attack: ['12', '12', '9', '8'],
+      changed: 3,
+      opponent: '长剑士',
+      summary: '保加利亚 保加利亚骑兵（下马） 对 保加利亚 长剑士 · 城堡满科技 · 等资源 3000',
+      href: '#/duel?a=1252.Bulgarians.3.c&b=77.Bulgarians.3.c&m=r&bud=3000',
+    },
+    {
+      id: 1253,
+      heads: ['精锐保加利亚骑兵（下马）', '精锐保加利亚骑兵', '冠军剑士', '罗马军'],
+      attack: ['13', '14', '14', '12'],
+      changed: 4,
+      opponent: '冠军剑士',
+      summary: '保加利亚 精锐保加利亚骑兵（下马） 对 亚美尼亚 冠军剑士 · 帝王满科技 · 等资源 3000',
+      href: '#/duel?a=1253.Bulgarians.4.f&b=567.Armenians.4.f&m=r&bud=3000',
+    },
+  ] as const;
+  for (const item of cases) {
+    await openUnit(page, item.id);
+    const section = page.locator('#unit-peers');
+    await expect(section.locator('.upeers-subtitle')).toHaveText('常规剑士线 · 目录基础值并排比较');
+    await expectPeerHeads(page, item.heads);
+    await expectRowValues(page, 'attack', '近战攻击', item.attack);
+    await expect(section.locator('[data-changed="true"]')).toHaveCount(item.changed);
+    await expect(section.locator('[data-metric="cost"] td').nth(0).locator('.upeers-subvalue')).toHaveText('归属原单位');
+    await expect(section.locator('[data-t="peers-dismount-note"]')).toHaveText('阵亡单向生成，不可重新上马；训练建筑与造价归属骑乘原单位。');
+    await expectPkState(page, 1, item.opponent, item.href, item.summary);
+  }
+});
+
+test('Issue 1811 蜀战车掩护形态表格保持攻城模板且默认弩炮', async ({ page }) => {
+  await openUnit(page, 1980);
+  const section = page.locator('#unit-peers');
+  await expect(section.locator('.upeers-subtitle')).toHaveText('弩炮与反群移动炮台 · 目录基础值并排比较');
+  await expectPeerHeads(page, ['战车（掩护）', '战车', '弩炮', '胡斯派战车']);
+  await expectRowValues(page, 'attack', '攻击力', ['穿刺 8 ×9', '穿刺 8 ×5', '穿刺 11', '穿刺 10']);
+  await expect(section.locator('[data-metric="attack"] td').nth(0).locator('.upeers-subvalue')).toHaveText('掩护散射');
+  await expect(section.locator('[data-metric="attack"] td').nth(1)).toHaveAttribute('data-changed', 'true');
+  await expect(section.locator('[data-changed="true"]')).toHaveCount(1);
+  await expectPkState(
+    page,
+    1,
+    '弩炮',
+    '#/duel?a=1980.Shu.3.c&b=279.Armenians.3.c&m=r&bud=3000',
+    '蜀 战车（掩护） 对 亚美尼亚 弩炮 · 城堡满科技 · 等资源 3000',
+  );
+});
+
+test('Issue 1811 roving tabindex、键盘回切另一形态与路由切换重置默认标杆', async ({ page }) => {
+  await openUnit(page, 1738);
+  const radios = page.locator('#unit-peers .upeers-opponent');
+  await expect(radios).toHaveCount(3);
+  expect(await radios.evaluateAll((els) => els.map((el) => el.getAttribute('tabindex')))).toEqual(['-1', '0', '-1']);
+  await expectPkState(
+    page,
+    1,
+    '骑士',
+    '#/duel?a=1738.Bengalis.3.c&b=38.Armenians.3.c&m=r&bud=3000',
+    '孟加拉 战车（近战） 对 亚美尼亚 骑士 · 城堡满科技 · 等资源 3000',
+  );
+
+  await page.locator('#unit-peers .upeers-head-link').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(radios.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(radios.nth(0)).toBeFocused();
+  expect(await radios.evaluateAll((els) => els.map((el) => el.getAttribute('tabindex')))).toEqual(['0', '-1', '-1']);
+  await expectPkState(
+    page,
+    0,
+    '战车',
+    '#/duel?a=1738.Bengalis.3.c&b=1759.Bengalis.3.c&m=r&bud=3000',
+    '孟加拉 战车（近战） 对 孟加拉 战车 · 城堡满科技 · 等资源 3000',
+  );
+
+  await page.locator('#unit-peers .upeers-head-link').first().click();
+  await expect(page).toHaveURL(/#\/unit\/1759/);
+  await expectPkState(
+    page,
+    1,
+    '骑射手',
+    '#/duel?a=1759.Bengalis.3.c&b=39.Armenians.3.c&m=r&bud=3000',
+    '孟加拉 战车 对 亚美尼亚 骑射手 · 城堡满科技 · 等资源 3000',
+  );
+});
+
+test('Issue 1811 萨瓦尔与爆破兵非多形态默认首项零回归', async ({ page }) => {
+  await openUnit(page, 1813);
+  await expectPkState(page, 0, '游侠', '#/duel?a=1813.Persians.4.f&b=569.Burgundians.4.f&m=r&bud=3000');
+
+  await openUnit(page, 440);
+  await expectPkState(page, 0, '火焰骆驼', '#/duel?a=440.Armenians.4.f&b=1263.Tatars.4.f&m=1');
 });
 
 test('Issue 1811 翼骑兵辨名双向承接且相关区无旧链接', async ({ page }) => {
@@ -187,12 +368,15 @@ test('Issue 1811 R1 960：区域文明摘要列内换行且桌面无裁切横滚
 
 for (const width of [1280, 960, 390, 360] as const)
   for (const theme of ['light', 'dark'] as const)
-    test(`Issue 1811 ${width} ${theme}：对比度、整页溢出、字号、触控与数字折行`, async ({ page }) => {
-      await openUnit(page, 1759, width, theme);
-      await expectNoPageOverflow(page);
-      await expectReadableMetrics(page);
-      const axe = await new AxeBuilder({ page }).include('#unit-peers').withRules(['color-contrast']).analyze();
-      expect(axe.violations, JSON.stringify(axe.violations)).toEqual([]);
+    test(`Issue 1811 ${width} ${theme}：1738/1252/1759 顺序覆查对比度、溢出、字号、触控、折行与暗色描边`, async ({ page }) => {
+      for (const id of [1738, 1252, 1759] as const) {
+        await openUnit(page, id, width, theme);
+        await expectNoPageOverflow(page);
+        await expectReadableMetrics(page);
+        if (theme === 'dark') await expectDarkSelectedBorder(page);
+        const axe = await new AxeBuilder({ page }).include('#unit-peers').withTags(['wcag2a', 'wcag2aa']).analyze();
+        expect(axe.violations, JSON.stringify(axe.violations)).toEqual([]);
+      }
     });
 
 for (const width of [390, 360] as const)

@@ -2,7 +2,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
-import { buildPeerDuelSpec, buildPeerManualDuelHref, type PeerColumn, type PeerComparisonResult } from '../../../domain/unitPeers';
+import {
+  buildPeerDuelSpec,
+  buildPeerManualDuelHref,
+  resolveDefaultPeerPkCandidate,
+  type PeerColumn,
+  type PeerComparisonResult,
+} from '../../../domain/unitPeers';
 import { unitHasNormalAttack } from '../../../domain/duelFighter';
 import { safeAtks } from '../../../domain/unitPeersMetrics';
 import type { Unit } from '../../../domain/types';
@@ -33,8 +39,10 @@ export function UnitPeersPkBar({
         .filter((column) => unitHasNormalAttack({ atks: safeAtks(column.unit) }) && buildPeerDuelSpec(current, column, unitById, contextCiv)),
     [contextCiv, current, data.columns, unitById],
   );
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = candidates.find((column) => column.id === selectedId) ?? candidates[0];
+  const [selection, setSelection] = useState<{ unitId: number; opponentId: number } | null>(null);
+  const manualId = selection?.unitId === current.id ? selection.opponentId : null;
+  const selected =
+    (manualId !== null ? candidates.find((column) => column.id === manualId) : undefined) ?? resolveDefaultPeerPkCandidate(candidates, data.isMultiform);
   const spec = selected ? buildPeerDuelSpec(current, selected, unitById, contextCiv) : null;
 
   if (!spec || !selected) {
@@ -71,9 +79,10 @@ export function UnitPeersPkBar({
                   key={column.id}
                   type="button"
                   role="radio"
+                  tabIndex={checked ? 0 : -1}
                   aria-checked={checked}
                   className={`upeers-opponent${checked ? ' is-selected' : ''}`}
-                  onClick={() => setSelectedId(column.id)}
+                  onClick={() => setSelection({ unitId: current.id, opponentId: column.id })}
                 >
                   <span className="upeers-opponent-check" aria-hidden="true">
                     {checked && <Icon name="check" />}
