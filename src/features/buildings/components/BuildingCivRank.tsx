@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { buildingAge } from '../../../domain/availabilityAge';
 import {
@@ -80,33 +79,6 @@ function computeGarrisonArrowsByCiv(
     }
   }
   return out;
-}
-
-export function BuildingCivsHeader({ count, showRankLink }: { count: number; showRankLink: boolean }) {
-  const loc = useLocation();
-  const href = `#${loc.pathname}${loc.search}`;
-  return (
-    <div className="bcr-civs-head">
-      <p className="bd-kicker">
-        拥有这座建筑的文明 <span className="num nw">{count}</span>
-      </p>
-      {showRankLink && (
-        <a
-          href={href}
-          className="bcr-jump-inline"
-          onClick={(event) => {
-            if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-              event.preventDefault();
-              document.getElementById('building-civ-rank')?.scrollIntoView({ block: 'start' });
-            }
-          }}
-        >
-          <span>看各文明满科技对照</span>
-          <Icon name="arrow-right" />
-        </a>
-      )}
-    </div>
-  );
 }
 
 export interface BuildingCivRankStability {

@@ -555,11 +555,6 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
 }
-.ud-civs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .ud-rel {
   display: flex;
   align-items: center;

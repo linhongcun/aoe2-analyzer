@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { civByEn, civs } from '../../../data';
+import { civByEn } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
 import { AGE_ZH } from '../../../domain/ratings';
 import { payoffEntryHref } from '../../../domain/ecoPayoff';
 import { buildTechCostChangeView, buildTechPopulationChangeView, classifyTechDataConsumption } from '../../../domain/techDetailCost';
 import { techEffectEntries, techTypeMark } from '../../../domain/techDetailView';
 import { TECH_AKA } from '../../../data/aliases';
-import { AgeImg, BuildingIcon, CivChip, CivIcon, img, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
+import { AgeImg, BuildingIcon, CivIcon, img, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
+import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { DetailHero } from '../../../shared/ui/DetailHero';
@@ -59,6 +60,7 @@ export default function TechDetail() {
   if (!tech) return <NotFound />;
 
   const mark = techTypeMark(tech.type);
+  const civsTitle = mark.kind === 'unique' ? '所属文明' : '可研究文明';
   const building = core.buildingById[tech.b];
   const ageName = AGE_ZH[tech.age] ?? String(tech.age);
   const aliases = TECH_AKA[tech.id]?.filter((name) => name.toLowerCase() !== tech.en.toLowerCase() && name !== tech.zh);
@@ -68,7 +70,6 @@ export default function TechDetail() {
   const consumption = classifyTechDataConsumption(tech, entries.length > 0, { unitById: core.unitById, buildingById: core.buildingById });
   const previous = tech.pre != null ? core.techById[tech.pre] : undefined;
   const next = core.techs.filter((item) => item.pre === tech.id);
-  const unavailable = civs.filter((civ) => !tech.civs.includes(civ.en));
   const affectsParams = new URLSearchParams(params);
   affectsParams.set('tab', 'affects');
   const ageTech = tech.id === 101 || tech.id === 102 || tech.id === 103 ? tech.id : null;
@@ -176,29 +177,15 @@ export default function TechDetail() {
             {tech.id === 93 && <BallisticsBoundaryNote techs={core.techs} />}
             {ageTech !== null && <AgeBuildingRequirements techId={ageTech} buildings={core.buildings} />}
             {tech.id === 884 && <ChargeAttack710 />}
-            <section className="td-section" id="tech-civs" aria-label={mark.kind === 'unique' ? '所属文明' : '可研究文明'}>
-              <h2>{mark.kind === 'unique' ? '所属文明' : '可研究文明'}</h2>
-              <p className="td-kicker">
-                <span className="num nw">
-                  {tech.civs.length}/{civs.length}
-                </span>
-              </p>
-              <div className="td-civs">
-                {tech.civs.map((en) => {
-                  const civ = civByEn(en);
-                  return civ ? <CivChip key={en} c={civ} /> : <span key={en}>{en}</span>;
-                })}
-              </div>
-              {mark.kind !== 'unique' && unavailable.length > 0 && (
-                <>
-                  <h3>无法研究</h3>
-                  <div className="td-civs">
-                    {unavailable.map((civ) => (
-                      <CivChip key={civ.en} c={civ} />
-                    ))}
-                  </div>
-                </>
-              )}
+            <section className="td-section" id="tech-civs" aria-label={civsTitle}>
+              <CivAvailability
+                entityKey={`tech-${tech.id}`}
+                entityKind="tech"
+                title={civsTitle}
+                headingLevel={2}
+                civs={tech.civs}
+                contextCiv={contextCiv?.en}
+              />
             </section>
             {(previous || next.length > 0) && (
               <section className="td-section td-links" id="tech-links" aria-label="目录关联">

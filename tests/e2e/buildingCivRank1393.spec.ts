@@ -497,9 +497,15 @@ test('农田四个聚落文明选择、相关列表、对照与契丹负例双�
     await expect(page.locator('#building h1')).toContainText('农田');
 
     const related = page.locator('#building-civs');
-    await expect(related.locator('.bd-kicker')).toContainText('拥有这座建筑的文明 55');
-    await expect(related.locator('.bd-civs a.civchip')).toHaveCount(55);
-    for (const [en, zh] of targetCivs) await expect(related.locator(`.bd-civs a.civchip[href$="/civ/${en}"]`)).toContainText(zh);
+    await expect(related).toContainText('可建造文明');
+    await expect(related.locator('.ca-ratio')).toHaveText('55/56');
+    await expect(related).toContainText('以下 1 个文明不可建造，其余 55 个可用');
+    await expect(related.locator('.ca-grid a.civchip[href$="/civ/Khitans"]')).toHaveCount(1);
+    await related.getByRole('radio', { name: '可用 (55)' }).click();
+    await expect(related.locator('.ca-grid a.civchip')).toHaveCount(12);
+    await related.getByRole('button', { name: /展开其余 43 个/ }).click();
+    await expect(related.locator('.ca-grid a.civchip')).toHaveCount(55);
+    for (const [en, zh] of targetCivs) await expect(related.locator(`.ca-grid a.civchip[href$="/civ/${en}"]`)).toContainText(zh);
 
     await page.locator('#building-civ').click();
     await expect(page.locator('.cp-panel [role="option"]:not([data-civ="__none"])')).toHaveCount(55);
