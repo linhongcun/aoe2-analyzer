@@ -286,7 +286,7 @@ test('nogold 跨专题指路冷加载、刷新不重复滚动、后退热缓存�
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
 });
 
-test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与契丹双轴桌面端正确', async ({ page }) => {
+test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与蜀双轴桌面端正确', async ({ page }) => {
   await openDashboard(page, '/dashboard?tab=nogold', { width: 1280, height: 900 });
   await waitScissorsReady(page);
   const cards = page.locator('#dash-scissors .dash-kpi');
@@ -310,7 +310,7 @@ test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与契丹
   await expect(rows.filter({ hasText: '波兰' }).first().locator('.dash-peak-unit')).toHaveText('波兰翼骑兵');
 
   const bohemians = rows.filter({ hasText: '波希米亚' }).first();
-  await expect(bohemians.locator('.dash-rank-badge')).toContainText('第 7');
+  await expect(bohemians.locator('.dash-rank-badge')).toContainText('第 5');
   await expect(bohemians.locator('.dash-peak-score')).toHaveText('8.8');
   await expect(bohemians.locator('.dash-peak-unit')).toHaveText('僧侣');
   await expect(bohemians.locator('.dash-peak-axis')).toHaveCount(0);
@@ -336,14 +336,14 @@ test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与契丹
   await expect(cards.nth(2)).toContainText('马扎尔');
   await expect(cards.nth(2)).toContainText('马扎尔骠骑');
   await page.locator('#dash-scissors .dash-expand-btn').click();
-  const khitans = rows.filter({ hasText: '契丹' }).first();
-  await expect(khitans.locator('.dash-rank-badge')).toContainText('第 32');
-  await expect(khitans.locator('.dash-peak-score')).toHaveText('5.9');
-  expect(await khitans.locator('.dash-peak-item').evaluateAll((nodes) => nodes.map((node) => node.textContent))).toEqual([
-    '轻型骑兵（骑兵）、',
+  const shu = rows.filter({ hasText: '蜀' }).first();
+  await expect(shu.locator('.dash-rank-badge')).toContainText('第 55');
+  await expect(shu.locator('.dash-peak-score')).toHaveText('4.1');
+  expect(await shu.locator('.dash-peak-item').evaluateAll((nodes) => nodes.map((node) => node.textContent))).toEqual([
+    '精锐掷矛手（远程）、',
     '长枪兵（步兵）',
   ]);
-  expect(await khitans.locator('wbr').count()).toBe(1);
+  expect(await shu.locator('wbr').count()).toBe(1);
 
   await clickScissorsOption(page, '时代', '封建');
   await expect(cards.nth(2)).toContainText('9.3');
@@ -361,7 +361,7 @@ test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与契丹
   await expect(page.locator('#compare-eval')).toBeVisible();
 });
 
-test('issue 1818 nogold 390 手机卡片僧侣去重、契丹双轴与触控结构正确', async ({ page }) => {
+test('issue 1818 nogold 390 手机卡片僧侣去重、蜀双轴与触控结构正确', async ({ page }) => {
   await openDashboard(page, '/dashboard?tab=nogold', { width: 390, height: 844 });
   await waitScissorsReady(page);
   await selectNoneMilPeak(page);
@@ -380,10 +380,10 @@ test('issue 1818 nogold 390 手机卡片僧侣去重、契丹双轴与触控结�
 
   await clickScissorsOption(page, '时代', '城堡');
   await page.locator('#dash-scissors .dash-expand-btn').click();
-  const khitans = cards.filter({ hasText: '契丹' }).first();
-  await expect(khitans.locator('.dash-peak-score')).toHaveText('5.9');
-  expect(await khitans.locator('.dash-peak-item').evaluateAll((nodes) => nodes.map((node) => node.textContent))).toEqual([
-    '轻型骑兵（骑兵）、',
+  const shu = cards.filter({ hasText: '蜀' }).first();
+  await expect(shu.locator('.dash-peak-score')).toHaveText('4.1');
+  expect(await shu.locator('.dash-peak-item').evaluateAll((nodes) => nodes.map((node) => node.textContent))).toEqual([
+    '精锐掷矛手（远程）、',
     '长枪兵（步兵）',
   ]);
   expect(await scissorsTouchViolations(page)).toEqual([]);
@@ -408,7 +408,7 @@ test('1280×900 经济专题 5 枚快跳单行且 A2 卡片为 2×2', async ({ p
   expect([...rows.values()].sort((a, b) => a - b)).toEqual([2, 2]);
 });
 
-test('并列文明名与契丹双轴后置顿号在 5 处容器内没有行首孤立顿号', async ({ page }) => {
+test('并列文明名与蜀双轴后置顿号在 5 处容器内没有行首孤立顿号', async ({ page }) => {
   await openDashboard(page, '/dashboard?tab=nogold', { width: 360, height: 760 });
   await waitScissorsReady(page);
   await selectNoneMilPeak(page);
@@ -418,7 +418,7 @@ test('并列文明名与契丹双轴后置顿号在 5 处容器内没有行首�
 
   await clickScissorsOption(page, '时代', '城堡');
   await page.locator('#dash-scissors .dash-expand-btn').click();
-  await expect(page.locator('#dash-scissors .dash-mobile-list > li', { hasText: '契丹' })).toBeVisible();
+  await expect(page.locator('#dash-scissors .dash-mobile-list > li', { hasText: '蜀' })).toBeVisible();
   for (const selector of ['#dash-scissors .dash-kpi-grid', '#dash-scissors .dash-mobile-list', '#dash-scissors .dash-scissors-table']) {
     expect(await linesStartingWithComma(page, selector), `castle ${selector}`).toEqual([]);
   }

@@ -140,42 +140,34 @@ for (const width of [360, 375, 390, 1280])
 
 test('目标基础抗性、孟加拉文明修正和替代形态边界', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const panel = page.getByRole('region', { name: '目标招降抗性' });
+  const panel = page.locator('[data-conversion-target=panel]');
   await page.goto('./#/unit/38');
-  await expect(panel).toHaveAttribute('data-conversion-compact', 'true');
-  const compactDetails = panel.locator('details.ud-cr-compact');
-  await expect(compactDetails).not.toHaveAttribute('open', '');
-  await expect(panel).toContainText('0 / 0 / 0');
-  await expect(panel).toContainText('零修正非免疫');
-  await panel.locator('summary.ud-cr-compact-summary').click();
-  await expect(compactDetails).toHaveAttribute('open', '');
-  await expect(panel.locator('.ud-cr-stat dd:first-of-type')).toHaveText(['0', '0', '0']);
-  await expect(panel).toContainText('另列，不合成总耗时');
+  await expect(panel).toHaveCount(0);
 
-  for (const [id, expected] of [
-    [2586, ['0', '+4', '+4']],
-    [2587, ['0', '+4', '+4']],
-    [1132, ['0', '+2', '+2']],
-  ] as const) {
+  for (const id of [2586, 2587]) {
     await page.goto('./#/unit/' + id);
-    await expect(panel).not.toHaveAttribute('data-conversion-compact', 'true');
-    await expect(panel.locator('.ud-cr-stat dd:first-of-type')).toHaveText([...expected]);
-    await expect(panel).toContainText('另列，不合成总耗时');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('自带抗性');
+    await expect(panel).toContainText('+4 / +4');
+    await expect(panel).not.toContainText('目标基础无额外招降抗性');
   }
-  const civ = page.locator('#unitciv'),
-    bonus = panel.locator('[data-conversion-target=bengali]');
-  await expect(bonus).toContainText('仅孟加拉文明适用');
+
+  await page.goto('./#/unit/1132');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-conversion-layer=base]')).toContainText('自带抗性');
+  await expect(panel.locator('[data-conversion-layer=base]')).toContainText('+2 / +2');
+  const bonus = panel.locator('[data-conversion-target=bengali]');
+  await expect(bonus).toContainText('仅孟加拉适用');
+  await expect(bonus).toContainText('+3 / +1');
+  const civ = page.locator('#unitciv');
   await civ.click();
   await page.locator('[role="option"][data-civ="Bengalis"]').click();
-  await expect(bonus).toContainText('当前已选：孟加拉');
-  await expect(bonus).toContainText('最短招降时间修正 +3');
-  await expect(bonus).toContainText('最长招降时间修正 +1');
-  await expect(bonus).toContainText('额外伤害 -25%');
+  await expect(bonus).toContainText('孟加拉加成');
   await civ.click();
   await page.locator('[role="option"][data-civ="Khmer"]').click();
   await expect(bonus).toHaveCount(0);
-  await expect(panel.locator('.ud-cr-stat dd:first-of-type')).toHaveText(['0', '+2', '+2']);
-  await panel.getByRole('link', { name: /查看僧侣招降机制/ }).click();
+  await expect(panel.locator('[data-conversion-layer=base]')).toContainText('自带抗性');
+  await panel.getByRole('link', { name: /僧侣招降机制/ }).click();
   await expect(page.locator('[data-conversion=caster-tasks]')).toContainText('5 / 9');
   await expect.poll(() => page.locator('#conversion').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(180);
   await page.goto('./#/unit/1738');

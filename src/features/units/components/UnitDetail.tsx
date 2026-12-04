@@ -40,7 +40,6 @@ import { AgeCounterBonuses } from './AgeCounterBonuses';
 import { ConversionMechanics } from './ConversionMechanics';
 import { FishingGather } from './FishingGather';
 import { UnitAgeChanges } from './UnitAgeChanges';
-import { SplashMechanics } from './SplashMechanics';
 import { TrebuchetStates } from './TrebuchetStates';
 import UnitList from './UnitList';
 import { VillagerGather } from './VillagerGather';
@@ -416,7 +415,7 @@ export default function UnitDetail() {
                 retryTrees={resources.retryTrees}
               />
             )}
-            <UnitNotes civ={context?.en} u={u} catalog={core.units} relation={relation} techs={core.techs} invalid={!!targetProjection?.invalidFields.length} />
+            <UnitNotes civ={context?.en} u={u} relation={relation} techs={core.techs} invalid={!!targetProjection?.invalidFields.length} />
             <ReverseCounters
               key={reverseCounterSessionKey(u.id, context?.en ?? '', loc) ?? `${u.id}:${context?.en ?? ''}`}
               target={u}
@@ -439,7 +438,6 @@ export default function UnitDetail() {
             <UnitAgeChanges unit={u} civ={context?.en} />
             <AgeCounterBonuses unitId={u.id} unitById={core.unitById} />
             <ConversionMechanics unitId={u.id} units={core.unitById} techs={core.techs} />
-            <SplashMechanics unit={u} />
             <VillagerGather unitId={u.id} />
             <FishingGather unitId={u.id} />
             {insights.length > 0 && <InsightSlot items={insights} />}

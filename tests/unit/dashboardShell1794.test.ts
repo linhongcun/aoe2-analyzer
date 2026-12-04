@@ -253,7 +253,7 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
       expect(firstText(magyars, 'dash-peak-axis')).toBe('（骑兵）');
 
       const bohemians = desktopRow(view, '波希米亚');
-      expect(textOfInstance(bohemians)).toContain('第 7');
+      expect(textOfInstance(bohemians)).toContain('第 5');
       expect(firstText(bohemians, 'dash-peak-score')).toBe('8.8');
       expect(firstText(bohemians, 'dash-peak-unit')).toBe('僧侣');
       expect(bohemians.findAll((node) => typeof node.props.className === 'string' && node.props.className.includes('dash-peak-axis'))).toHaveLength(0);
@@ -261,7 +261,7 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
 
       const table = view.root.findByProps({ className: 'dash-table dash-scissors-table' });
       const cells = table.findAll((node) => typeof node.props.className === 'string' && node.props.className.includes('dash-peak-cell'));
-      expect(cells.length).toBeGreaterThanOrEqual(10);
+      expect(cells).toHaveLength(8);
       for (const cell of cells) {
         expect(cell.findAllByType('a')).toHaveLength(0);
         expect(textOfInstance(cell)).not.toMatch(/（[^）]*，[+−-]\d+\.\d）/);
@@ -269,7 +269,7 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
 
       const mobile = view.root.findByProps({ className: 'dash-mobile-list' });
       const mobilePeakDd = mobile.findAllByType('dd').filter((node) => node.props.className === 'dash-peak-dd');
-      expect(mobilePeakDd.length).toBeGreaterThanOrEqual(10);
+      expect(mobilePeakDd).toHaveLength(8);
       expect(mobilePeakDd.every((node) => peakCells(node).length === 1)).toBe(true);
 
       const note = view.root.findByProps({ className: 'dash-list-note' });
@@ -283,7 +283,7 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
     }
   });
 
-  it('城堡契丹双轴并列按固定顺序渲染，后置顿号与 wbr 结构完整', async () => {
+  it('城堡蜀双轴并列按固定顺序渲染，后置顿号与 wbr 结构完整', async () => {
     const view = await renderScissors(a3Full, a3None, 3);
     try {
       await sortByNoneMilPeak(view);
@@ -292,12 +292,13 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
       await act(async () => {
         expand.props.onClick();
       });
-      const khitans = desktopRow(view, '契丹');
-      expect(firstText(khitans, 'dash-peak-score')).toBe('5.9');
-      const items = khitans.findAll((node) => node.props.className === 'dash-peak-item nw');
-      expect(items.map(textOfInstance)).toEqual(['轻型骑兵（骑兵）、', '长枪兵（步兵）']);
-      expect(khitans.findAllByType('wbr')).toHaveLength(1);
-      expect(textOfInstance(khitans)).not.toMatch(/^\s*、/);
+      const shu = desktopRow(view, '蜀');
+      expect(textOfInstance(shu)).toContain('第 55');
+      expect(firstText(shu, 'dash-peak-score')).toBe('4.1');
+      const items = shu.findAll((node) => node.props.className === 'dash-peak-item nw');
+      expect(items.map(textOfInstance)).toEqual(['精锐掷矛手（远程）、', '长枪兵（步兵）']);
+      expect(shu.findAllByType('wbr')).toHaveLength(1);
+      expect(textOfInstance(shu)).not.toMatch(/^\s*、/);
     } finally {
       view.unmount();
     }

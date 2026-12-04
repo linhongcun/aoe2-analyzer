@@ -52,7 +52,7 @@ test('Issue 1456 单位详情子形态解锁模拟器、满科技数值、切档
   await expect(page.locator('#unit h1')).toContainText('精锐战车（近战）');
   await expect(page.locator('#unit [data-t="unit-aside"]')).toContainText('训练造价');
   await expect(page.locator('#unit [data-t="unit-aside"]')).toContainText('归属原单位，不单独进入持续生产');
-  await expect(page.getByRole('region', { name: '范围攻击与友方误伤' })).toBeVisible();
+  await expect(page.locator('[data-trait="blast"]')).toBeVisible();
   await expect(page.locator('#unit-related a[href="#/tech/833"]')).toHaveText('派');
   await expect(page.locator('#unit-related')).toContainText('以上仅列作用于当前形态的已编码数值科技');
 
@@ -84,7 +84,7 @@ test('Issue 1456 单位详情子形态解锁模拟器、满科技数值、切档
 
   // 2) 1980 蜀战车（掩护）：AccuracyBoundaryNote + 模拟器满科技
   await page.goto('./#/unit/1980?tab=sim');
-  await expect(page.locator('[data-accuracy="boundary"]')).toBeVisible();
+  await expect(page.locator('[data-accuracy="panel"]')).toBeVisible();
   await expect(page.locator('[data-t="sim-form-banner"]')).toContainText('主动切换 · 掩护模式');
   await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
   await expect(page.locator('#sim .simtab')).toContainText('65');

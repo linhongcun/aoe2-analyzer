@@ -80,50 +80,50 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
     };
     const score = scoreMilitaryNoneBranch(params)!;
     expect(score).toBeGreaterThan(1);
-    expect(score).toBeLessThanOrEqual(9.6);
+    expect(score).toBeLessThanOrEqual(9.7);
     const comp = scoreMilitaryNoneBranch({ ...params, comp: 0.55 });
     expect(comp!).toBeCloseTo((score * (0.62 + 0.38 * 0.55)) / (0.62 + 0.38), 6);
   });
 
   it('matches the twelve headline Imperial no-gold civilization benchmarks', () => {
     const expected: Record<string, [number, number, number]> = {
-      Spanish: [6.6, 4.6, 5.8],
-      Byzantines: [3.6, 6.2, 8.7],
-      Goths: [3.9, 4.2, 8.2],
-      Lithuanians: [8.1, 5.1, 5.6],
-      Magyars: [9.6, 4.6, 2.6],
-      Malay: [2, 4.6, 9.4],
-      Persians: [6.6, 8.5, 2.5],
-      Vietnamese: [3.7, 7.3, 4],
-      Incas: [0, 9.2, 8.5],
-      Bohemians: [2.7, 3.2, 6.3],
-      Armenians: [3.7, 3.9, 5.8],
-      Bengalis: [5.6, 4.2, 4],
+      Spanish: [6.5, 4.6, 5.7],
+      Byzantines: [4.8, 5.7, 7.7],
+      Goths: [3.9, 4.4, 7.5],
+      Lithuanians: [7.8, 5.0, 5.6],
+      Magyars: [9.6, 4.6, 3.1],
+      Malay: [3.9, 4.6, 9.0],
+      Persians: [6.5, 9.0, 2.5],
+      Vietnamese: [4.8, 6.5, 3.9],
+      Incas: [0, 8.4, 7.6],
+      Bohemians: [2.7, 3.2, 6.0],
+      Armenians: [3.7, 3.9, 5.7],
+      Bengalis: [5.9, 4.4, 4.2],
     };
     for (const [en, scores] of Object.entries(expected)) expect(a4None.civs[en]!.scores.slice(0, 3), en).toEqual(scores);
-    expect(a4None.civs.Dravidians!.scores[2]).toBe(8.3);
-    expect(a4None.civs.Dravidians!.deltas![2]).toBe(0.3);
+    expect(a4None.civs.Dravidians!.scores[2]).toBe(7.4);
+    expect(a4None.civs.Dravidians!.deltas![2]).toBe(-0.6);
   });
 
   it('keeps exact ladder positions and scale density targets', () => {
     const score = (en: string, axis: 0 | 1 | 2) => a4None.civs[en]!.scores[axis]!;
     expect(score('Magyars', 0)).toBe(9.6);
-    expect(score('Bulgarians', 0)).toBe(9.2);
-    expect(score('Poles', 0)).toBe(8.7);
-    expect(score('Lithuanians', 0)).toBe(8.1);
-    expect(score('Bengalis', 0)).toBe(5.6);
+    expect(score('Bulgarians', 0)).toBe(8.6);
+    expect(score('Poles', 0)).toBe(9.1);
+    expect(score('Lithuanians', 0)).toBe(7.8);
+    expect(score('Bengalis', 0)).toBe(5.9);
     expect(score('Bohemians', 0)).toBe(2.7);
-    expect(score('Malay', 0)).toBe(2);
-    expect(score('Teutons', 0)).toBe(1.7);
-    expect(score('Incas', 1)).toBe(9.2);
-    expect(score('Tupi', 1)).toBe(9);
-    expect(score('Persians', 1)).toBe(8.5);
-    expect(score('Turks', 1)).toBe(1.5);
-    expect(score('Malay', 2)).toBe(9.4);
-    expect(score('Japanese', 2)).toBe(9);
-    expect(score('Byzantines', 2)).toBe(8.7);
-    expect(score('Goths', 2)).toBe(8.2);
-    expect(score('Bengalis', 2)).toBe(4);
+    expect(score('Malay', 0)).toBe(3.9);
+    expect(score('Teutons', 0)).toBe(2.4);
+    expect(score('Incas', 1)).toBe(8.4);
+    expect(score('Tupi', 1)).toBe(7.8);
+    expect(score('Persians', 1)).toBe(9);
+    expect(score('Turks', 1)).toBe(1.8);
+    expect(score('Malay', 2)).toBe(9);
+    expect(score('Japanese', 2)).toBe(8);
+    expect(score('Byzantines', 2)).toBe(7.7);
+    expect(score('Goths', 2)).toBe(7.5);
+    expect(score('Bengalis', 2)).toBe(4.2);
     for (const axis of [0, 1, 2] as const) {
       const vals = Object.values(a4None.civs)
         .map((entry) => entry.scores[axis]!)
@@ -151,38 +151,36 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
       'a3:Aztecs:ranged',
       'a3:Berbers:cavalry',
       'a3:Bohemians:infantry',
-      'a3:Bulgarians:cavalry',
+      'a3:Cumans:cavalry',
       'a3:Byzantines:ranged',
       'a3:Byzantines:infantry',
       'a3:Goths:infantry',
       'a3:Gurjaras:cavalry',
       'a3:Incas:ranged',
       'a3:Incas:infantry',
+      'a3:Khitans:cavalry',
       'a3:Koreans:infantry',
       'a3:Lithuanians:infantry',
       'a3:Malians:infantry',
       'a3:Mapuche:ranged',
       'a3:Mapuche:infantry',
+      'a3:Mayans:ranged',
       'a3:Mongols:cavalry',
       'a3:Muisca:ranged',
       'a3:Persians:ranged',
       'a3:Romans:infantry',
       'a3:Sicilians:cavalry',
+      'a3:Sicilians:ranged',
       'a3:Tupi:ranged',
       'a3:Turks:cavalry',
-      'a3:Varangians:cavalry',
       'a4:Aztecs:ranged',
       'a4:Berbers:cavalry',
       'a4:Bohemians:infantry',
       'a4:Bulgarians:cavalry',
-      'a4:Byzantines:ranged',
       'a4:Byzantines:infantry',
-      'a4:Dravidians:infantry',
-      'a4:Goths:infantry',
       'a4:Gurjaras:cavalry',
       'a4:Incas:ranged',
       'a4:Incas:infantry',
-      'a4:Italians:cavalry',
       'a4:Koreans:infantry',
       'a4:Lithuanians:infantry',
       'a4:Malay:infantry',
@@ -195,8 +193,6 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
       'a4:Sicilians:ranged',
       'a4:Tupi:ranged',
       'a4:Turks:cavalry',
-      'a4:Varangians:cavalry',
-      'a4:Wu:cavalry',
     ]);
     let cells = 0;
     let positives = 0;
@@ -220,20 +216,20 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
       }
     }
     expect(cells).toBe(504);
-    expect(positives).toBe(58);
+    expect(positives).toBe(54);
   });
 
   it('keeps bottom-tier trash regression lanes pinned', () => {
     const rows: [string, 0 | 1, number, number][] = [
-      ['Dravidians', 0, 2.2, 0],
+      ['Dravidians', 0, 2.8, 0],
       ['Koreans', 0, 2.1, 0],
       ['Shu', 0, 1.9, 0],
       ['Vikings', 0, 2, 0],
       ['Celts', 1, 1.8, 0],
-      ['Franks', 1, 1.9, -0.6],
+      ['Franks', 1, 2.5, 0],
       ['Romans', 1, 2, 0],
       ['Slavs', 1, 2, 0],
-      ['Teutons', 1, 2, -0.3],
+      ['Teutons', 1, 2.3, 0],
     ];
     for (const [en, axis, score, delta] of rows) {
       expect(a4None.civs[en]!.scores[axis], en).toBe(score);

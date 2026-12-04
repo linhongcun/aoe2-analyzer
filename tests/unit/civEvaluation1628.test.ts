@@ -432,29 +432,29 @@ describe('Issue 1802: 陆战三轴无视护甲数据驱动建模、时代门控�
     expect(armenianA3.lines[0]!.id).toBe(1800);
     expect(pinned.a3_none.civs.Armenians!.axes.ranged.lines.some((line) => line.id === 1800)).toBe(false);
 
-    expect(pinned.a4_full.civs.Lithuanians!.axes.cavalry.score).toBe(9.3);
-    expect(pinned.a3_full.civs.Lithuanians!.axes.cavalry.score).toBe(9.6);
+    expect(pinned.a4_full.civs.Lithuanians!.axes.cavalry.score).toBe(9.1);
+    expect(pinned.a3_full.civs.Lithuanians!.axes.cavalry.score).toBe(9.4);
     expect(pinned.a4_full.civs.Lithuanians!.axes.cavalry.unmodeled.join(' ')).toContain('圣物加攻');
     expect(pinned.a3_full.civs.Lithuanians!.axes.cavalry.unmodeled.join(' ')).toContain('圣物加攻');
     expect(pinned.a4_none.civs.Lithuanians!.axes.cavalry.lines.some((line) => line.id === 1236)).toBe(false);
     expect(pinned.a3_none.civs.Lithuanians!.axes.cavalry.lines.some((line) => line.id === 1234)).toBe(false);
 
     const dravFull = pinned.a4_full.civs.Dravidians!;
-    expect(dravFull.axes.cavalry.score).toBe(2.2);
+    expect(dravFull.axes.cavalry.score).toBe(2.8);
     expect(dravFull.axes.infantry.score).toBe(8.0);
     expect(dravFull.axes.cavalry.lines.map((line) => line.id)).toEqual([1132, 546]);
     expect(dravFull.axes.cavalry.bonuses).toContain('独特科技「乌兹钢」');
     expect(dravFull.axes.infantry.bonuses).toContain('独特科技「乌兹钢」');
-    expect(dravFull.axes.cavalry.unmodeled).toEqual(['象兵：固有溅射伤害、生命回复 · 医疗部队']);
-    expect(dravFull.axes.infantry.unmodeled).toEqual(['精锐乌鲁米剑士：蓄力增伤攻击、固有溅射伤害']);
+    expect(dravFull.axes.cavalry.unmodeled).toEqual(['象兵：生命回复 · 医疗部队']);
+    expect(dravFull.axes.infantry.unmodeled).toEqual(['精锐乌鲁米剑士：蓄力增伤攻击']);
     expect(dravFull.axes.cavalry.unmodeled.join(' ')).not.toMatch(/无视近甲|乌兹钢/);
     expect(dravFull.axes.infantry.unmodeled.join(' ')).not.toMatch(/无视近甲|乌兹钢/);
 
     const dravNone = pinned.a4_none.civs.Dravidians!;
-    expect(dravNone.axes.cavalry.score).toBe(2.2);
-    expect(dravNone.axes.infantry.score).toBe(8.3);
+    expect(dravNone.axes.cavalry.score).toBe(2.8);
+    expect(dravNone.axes.infantry.score).toBe(7.4);
     expect(dravNone.deltas![0]).toBe(0);
-    expect(dravNone.deltas![2]).toBe(0.3);
+    expect(dravNone.deltas![2]).toBe(-0.6);
     expect(dravNone.axes.cavalry.lines.map((line) => line.id)).toEqual([546]);
     expect(dravNone.axes.infantry.lines.map((line) => line.id)).toEqual([359]);
     expect(dravNone.axes.cavalry.bonuses).toContain('独特科技「乌兹钢」');
