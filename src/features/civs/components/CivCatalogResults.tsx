@@ -4,7 +4,7 @@ import type { Civ } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
-import { typeLabel, uniqueUnitLabel } from '../logic/browse';
+import { supplementalCivTypes, typeLabel, uniqueUnitLabel } from '../logic/browse';
 import { UniqueUnitText } from './uniqueUnitText';
 
 interface CivCatalogResultsProps {
@@ -80,26 +80,36 @@ export default function CivCatalogResults({
           </span>
         );
 
+        const supplementalTypes = view === 'grid' ? supplementalCivTypes(civ) : [];
+
         return (
           <article key={civ.en} className={cardClass} data-civ={civ.en}>
             {view === 'grid' ? (
               <>
-                <div className="civ-card-top">
-                  {detailLink}
-                  {previewButton}
+                <div className="civ-card-identity">
+                  <div className="civ-card-top">
+                    {detailLink}
+                    {previewButton}
+                  </div>
+                  <div className="civ-identity-meta">
+                    <span className="civ-type">{civ.desc}</span>
+                    {supplementalTypes.length > 0 && (
+                      <span className="civ-type-badges">
+                        {supplementalTypes.map((type) => (
+                          <span className="civ-type-badge" key={type}>
+                            {typeLabel(type)}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <span className="civ-type-badges">
-                  {civ.ty.slice(0, 2).map((type) => (
-                    <span className="civ-type-badge" key={type}>
-                      {typeLabel(type)}
-                    </span>
-                  ))}
-                </span>
-                <span className="civ-type">{civ.desc}</span>
-                <span className="civ-bonus-preview">
-                  <NumWrappedText text={civ.bon[0] ?? ''} />
-                </span>
-                {uniqueBlock}
+                <div className="civ-card-playstyle">
+                  <span className="civ-bonus-preview">
+                    <NumWrappedText text={civ.bon[0] ?? ''} />
+                  </span>
+                  {uniqueBlock}
+                </div>
               </>
             ) : (
               <>

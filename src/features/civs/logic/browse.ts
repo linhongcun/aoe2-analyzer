@@ -187,6 +187,45 @@ export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<Re
 
 export const typeLabel = (ty: string) => (ty in TYPE_ZH ? TYPE_ZH[ty as CivType] : ty);
 
+const DESC_COVERED_TYPE_MAP: ReadonlyMap<string, CivType> = new Map([
+  ['骑兵', 'cav'],
+  ['弓手', 'arch'],
+  ['弓兵', 'arch'],
+  ['步弓手', 'arch'],
+  ['步兵', 'inf'],
+  ['海军', 'naval'],
+  ['僧侣', 'monk'],
+  ['攻城', 'siege'],
+  ['攻城武器', 'siege'],
+  ['防御', 'def'],
+  ['经济', 'eco'],
+]);
+
+/**
+ * 解析游戏原生中文定位已涵盖的可筛选文明类型。
+ * 去掉首尾空白与末尾「文明」，按「和 / 与」拆分后查确定性词典；
+ * 显式不折叠「象兵 / 大象 / 骆驼 / 骑射手 / 火药 / 反制单位」等专有或跨类词。
+ */
+export function coveredCivTypesFromDesc(desc: string): ReadonlySet<CivType> {
+  const core = desc.trim().replace(/文明$/u, '').trim();
+  const covered = new Set<CivType>();
+  if (!core) return covered;
+  for (const part of core.split(/[和与]/u)) {
+    const mapped = DESC_COVERED_TYPE_MAP.get(part.trim());
+    if (mapped) covered.add(mapped);
+  }
+  return covered;
+}
+
+/**
+ * 计算默认网格卡的补充类型标签（完整类型减去定位已涵盖集合，保留原序）。
+ * 取消旧两枚盲截断；返回空数组时视图层不渲染补充标签容器。
+ */
+export function supplementalCivTypes(civ: Pick<Civ, 'desc' | 'ty'>): CivType[] {
+  const covered = coveredCivTypesFromDesc(civ.desc);
+  return civ.ty.filter((type) => !covered.has(type));
+}
+
 export function requirementKindLabel(kind: RequirementRef['kind']) {
   return kind === 'unit' ? '单位' : '科技';
 }
