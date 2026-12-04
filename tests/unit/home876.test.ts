@@ -2,12 +2,23 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { civs } from '../../src/data';
 import Home from '../../src/features/home/components/Home';
 import { heroStats } from '../../src/features/home/heroStats';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 import { HOME_CORE_SECTIONS, HOME_GROUPS } from '../../src/shared/nav/sections';
+import { unitCountLabel } from '../../src/shared/utils/unitCountLabel';
 
 const home = (search = '') => renderToStaticMarkup(createElement(StaticRouter, { location: { pathname: '/', search } }, createElement(Home)));
+const coreHtml = (html: string) => html.match(/<section class="home-core"[\s\S]*?<\/section>/)?.[0] ?? '';
+const coreCardHtml = (html: string, key: string) => html.match(new RegExp(`<a class="home-core-card"[^>]*data-k="${key}"[\\s\\S]*?<\\/a>`))?.[0] ?? '';
+const stripTags = (html: string) => html.replace(/<[^>]+>/g, '');
+const HOME_CORE_DESC = {
+  civs: '查文明加成、特色单位和科技',
+  units: '查属性、克制和升级路线',
+  production: '算持续生产开销和训练总价',
+  compare: '对照文明差异、开局与陆海能力',
+} as const;
 
 describe('首页门面 #876 / issue 1777', () => {
   it('目录保留全部 18 个在役入口且零退役入口', () => {
@@ -56,10 +67,63 @@ describe('首页门面 #876 / issue 1777', () => {
 
   it('核心 01-04 卡与 HOME_CORE_SECTIONS 单源一致并保留 data-k', () => {
     const html = home();
+    const core = coreHtml(html);
+    expect(core).not.toBe('');
     expect(HOME_CORE_SECTIONS.map((section) => section.key)).toEqual(['civs', 'units', 'production', 'compare']);
     for (const section of HOME_CORE_SECTIONS) expect(html).toContain(`data-k="${section.key}"`);
     for (const action of ['浏览文明', '查阅单位', '开始核算', '开始对比']) expect(html).toContain(action);
-    expect(html).toContain('核心资料与常用枢纽');
+    expect(core).toContain('QUICK TOOLS &amp; ENCYCLOPEDIA');
+    expect(core).toContain('<h2 id="home-core-title">常用工具与百科</h2>');
+    expect(core).toContain('1v1 常用入口：查文明与单位、算生产费用或对照文明。');
+    expect(html).not.toContain('核心资料与常用枢纽');
+    expect(html).not.toContain('CORE ESSENTIALS');
+    expect(html).not.toContain('组单位');
+  });
+
+  it('issue 1830 四卡使用专属短文案且计数只在徽标展示一次', () => {
+    const html = home();
+    const core = coreHtml(html);
+    expect(HOME_CORE_SECTIONS).toHaveLength(4);
+    for (const section of HOME_CORE_SECTIONS) {
+      const expected = HOME_CORE_DESC[section.key as keyof typeof HOME_CORE_DESC];
+      expect(section.homeCoreDesc).toBe(expected);
+      expect([...expected].length).toBeLessThanOrEqual(15);
+      expect(expected).not.toMatch(/\d/);
+      expect(expected).not.toContain('精锐版并入');
+      expect(expected).not.toContain('战力');
+      expect(expected).not.toContain('胜率');
+
+      const card = coreCardHtml(core, section.key);
+      expect(card).not.toBe('');
+      const countBadges = card.match(/class="home-core-count num nw"/g) ?? [];
+      const desc = stripTags(card.match(/<span class="home-core-desc">([\s\S]*?)<\/span>/)?.[1] ?? '');
+      expect(desc).toBe(expected);
+      expect(desc).not.toMatch(/\d/);
+      if (section.key === 'civs') {
+        expect(countBadges).toHaveLength(1);
+        expect(card).toContain(`${civs.length} 个文明`);
+      } else if (section.key === 'units') {
+        expect(countBadges).toHaveLength(1);
+        expect(card).toContain(`${__CATALOG_COUNTS__.units} 个单位系列`);
+      } else {
+        expect(countBadges).toHaveLength(0);
+      }
+    }
+  });
+
+  it('issue 1830 顶部专属短文案不改下方目录与共享搜索说明', () => {
+    const html = home();
+    const start = html.indexOf('data-testid="home-catalog"');
+    const end = html.indexOf('<section class="home-community"');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const catalog = stripTags(html.slice(start, end));
+    expect(catalog).toContain(`${unitCountLabel(__CATALOG_COUNTS__.units)}的属性、克制与升级路线`);
+    expect(catalog).toContain(`${civs.length} 个文明的定位、加成、特色单位与科技`);
+    expect(catalog).toContain('计算持续生产、训练总价、跨文明训练对照与阵容新增费用');
+    expect(catalog).toContain('对照文明差异、参考开局与陆战、海战客观能力');
+    for (const desc of Object.values(HOME_CORE_DESC)) expect(catalog).not.toContain(desc);
+    expect(PAGES.find((page) => page.key === 'production')?.searchSub).toBe('查看生产供给、训练费用和跨文明训练对照。');
   });
 
   it('默认全部 Tab 渲染三组分组语义与经济子组终稿计数', () => {

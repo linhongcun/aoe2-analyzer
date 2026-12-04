@@ -25,6 +25,8 @@ export interface Section {
   searchAliases?: readonly string[];
   /** 全局搜索里的短用途；缺省用 desc */
   searchSub?: string;
+  /** 首页顶部核心入口卡专属短用途；缺省用 desc */
+  homeCoreDesc?: string;
 }
 
 function toSection(page: PageDef): Section {
@@ -43,6 +45,7 @@ function toSection(page: PageDef): Section {
     aliases: page.aliases,
     searchAliases: page.searchAliases,
     searchSub: page.searchSub,
+    homeCoreDesc: page.homeCoreDesc,
   };
 }
 
