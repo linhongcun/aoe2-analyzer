@@ -380,10 +380,5 @@ export default function BuildOrderList() {
         <TimelineLoader />
       </>
     );
-  return (
-    <>
-      <BuildContext params={sp} />
-      <BuildCatalog sp={sp} setSp={setSp} invalidBo={invalidBo} focusId={focusId} currentInvalid={currentInvalid} />
-    </>
-  );
+  return <BuildCatalog sp={sp} setSp={setSp} invalidBo={invalidBo} focusId={focusId} currentInvalid={currentInvalid} />;
 }

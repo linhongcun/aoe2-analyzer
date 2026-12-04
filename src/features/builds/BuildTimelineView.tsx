@@ -1,6 +1,6 @@
 import { buildsPath } from '../../domain/buildRoute';
 import { sharePageUrl } from '../../domain/sharePage';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, TriangleAlert as Warn, Link2, Share2, X } from 'lucide-react';
 import { ECO as eco } from '../../data/eco';
@@ -151,10 +151,10 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     shareBtn.current = e.currentTarget;
     setCardOpen(true);
   };
-  const closeCard = () => {
+  const closeCard = useCallback(() => {
     setCardOpen(false);
     shareBtn.current?.focus();
-  };
+  }, []);
   const copyBtn = (
     <button type="button" className="tl-share" onClick={copy} aria-label="复制链接">
       <Link2 size={16} aria-hidden />
@@ -181,7 +181,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       </span>
     );
 
-  const settings = <TimelineSettings q={q} civ={q.civ} unsupported={unsupported} noHouses={noHouses} set={set} patch={patch} />;
+  const settings = <TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} />;
 
   const timeline = (
     <section className="pane tl" id="builds" data-t="timeline">

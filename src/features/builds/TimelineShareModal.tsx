@@ -24,6 +24,10 @@ export function TimelineShareModal({
   const [cardUrl, setCardUrl] = useState<string | null>(null);
   const [themeTick, setThemeTick] = useState(0);
   const cardBlob = useRef<Blob | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
   const cardDlg = useRef<HTMLDivElement>(null);
   const fileName = `aoe2-${boId}${civ ? `-${civ}` : ''}.png`;
   const canSysShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function';
@@ -31,7 +35,7 @@ export function TimelineShareModal({
   useEffect(() => {
     if (!open) return;
     cardDlg.current?.querySelector<HTMLElement>('button')?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
     window.addEventListener('keydown', onKey);
     const observer = new MutationObserver(() => setThemeTick((n) => n + 1));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -44,7 +48,7 @@ export function TimelineShareModal({
       });
       cardBlob.current = null;
     };
-  }, [open, onClose]);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     let live = true;

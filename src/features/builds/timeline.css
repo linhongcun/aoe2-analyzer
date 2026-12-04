@@ -102,7 +102,13 @@
 .tl-branch .ulink {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
+  padding-inline: var(--space-1);
+  border-bottom: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 .tl-branch-warn {
   display: inline-flex;
@@ -127,7 +133,7 @@
   gap: var(--space-2);
   min-height: 44px;
   min-width: 220px;
-  padding: 2px 4px 2px var(--space-3);
+  padding: 0 4px 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -145,7 +151,7 @@
 }
 .tl-ctl-civ .cp-trigger {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   padding: 3px 6px;
@@ -174,12 +180,13 @@
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-bad);
+  border-left: 3px solid var(--color-bad);
   border-radius: var(--radius-md);
   background: var(--color-bad-soft);
   color: var(--color-text);
   font-size: var(--fs-sm);
 }
-.tl-infeasible-warning > .icon {
+.tl-infeasible-warning > .ic {
   width: 18px;
   height: 18px;
   flex: none;
@@ -201,7 +208,7 @@
   font-weight: 600;
   text-decoration: none;
 }
-.tl-infeasible-link .icon {
+.tl-infeasible-link .ic {
   width: 14px;
   height: 14px;
 }
@@ -212,14 +219,14 @@
     padding-bottom: 0;
   }
   .tl > .tl-back-nav {
-    margin-block: var(--space-1) 0;
+    margin-block: 0;
     padding: 0;
     justify-content: flex-start;
   }
   .tl > .tl-params {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    margin-block: var(--space-1) 0;
+    margin-block: 0;
     gap: var(--space-1);
   }
   .tl > .tl-params > .tl-ctl-civ {
@@ -281,7 +288,9 @@
     padding: var(--space-2);
   }
 }
-.tl-summary-card > [role='region'] {
-  flex: 1;
-  min-width: 0;
+
+/* 移动端抽屉内预设按钮满足 44px 触控盒 */
+.tl-sheet .tl-seg button {
+  min-width: 44px;
+  min-height: 44px;
 }

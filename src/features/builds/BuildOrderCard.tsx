@@ -65,9 +65,9 @@ export function BuildOrderCard({
             <Icon name="x" />
             <span>缺少：</span>
             {missingUnits.map((unit, index) => (
-              <span key={unit.id}>
-                {index > 0 && '、'}
-                <span className="nw">{unit.zh}</span>
+              <span className="nw" key={unit.id}>
+                {unit.zh}
+                {index < missingUnits.length - 1 ? '、' : ''}
               </span>
             ))}
           </p>

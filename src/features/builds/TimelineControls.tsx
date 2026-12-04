@@ -4,18 +4,19 @@ import type { BuildOrder } from '../../domain/buildOrder';
 import type { MissingCoreUnit } from '../../domain/buildFeasibility';
 import { buildsPath } from '../../domain/buildRoute';
 import { simSupport, simSupportNote, simSupportTitle } from '../../domain/simSupport';
+import { Settings2 } from 'lucide-react';
 import { Icon } from '../../shared/ui/Icon';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { settingsChangedCount } from './TimelineSettings';
 import type { TimelineQuery } from './useTimelineSettings';
 
 function missingSuffix(missing: readonly MissingCoreUnit[]) {
-  return missing.length ? `（缺${missing.map((unit) => unit.zh).join('、')}）` : '';
+  return missing.length ? `（不适用：缺${missing.map((unit) => unit.zh).join('、')}）` : '';
 }
 
 function MissingInline({ missing }: { missing: readonly MissingCoreUnit[] }) {
   if (!missing.length) return null;
-  return <span className="tl-missing-inline">（缺{missing.map((unit) => unit.zh).join('、')}）</span>;
+  return <span className="tl-missing-inline">(缺{missing[0]!.zh})</span>;
 }
 
 /** 时间线控制区：文明 → 开局 → 次级参数；另含城堡分支与不可执行深链提示。 */
@@ -85,12 +86,13 @@ export function TimelineControls({
             label="文明"
             none="通用"
             emptyText="搜索文明"
-            disabledNote="加成未计入"
+            disabledGroup="暂不支持 · 文明加成尚未计入"
+            disabledNote="文明加成尚未计入"
             disabledNoteFor={(en) => simSupportNote(en)}
             disabledTitleFor={(en) => simSupportTitle(en)}
             value={unsupported ? '' : q.civ}
             isEnabled={simSupport}
-            onChange={(v) => set('civ', v)}
+            onChange={(en) => set('civ', en || null)}
           />
         </div>
         <button
@@ -101,6 +103,7 @@ export function TimelineControls({
           aria-haspopup="dialog"
           aria-label={`设置${changed ? `（${changed} 项已改）` : ''}`}
         >
+          <Settings2 size={16} aria-hidden />
           设置
           {changed > 0 && (
             <span className="tl-badge" data-t="settings-badge">
@@ -119,7 +122,7 @@ export function TimelineControls({
             ))}
           </select>
         </label>
-        <div className="tl-chips tl-mob-only" role="group" aria-label="开局">
+        <div className="tl-chips tl-mob-only" role="radiogroup" aria-label="开局">
           {orders.map((order) => {
             const missing = missingById[order.id] ?? [];
             return (
@@ -145,7 +148,7 @@ export function TimelineControls({
           <Icon name="triangle-alert" />
           <div>
             <b>
-              {civZh}缺少
+              {civZh}无法执行此开局：缺少核心兵种
               {currentMissing.map((unit, index) => (
                 <span className="nw" key={unit.id}>
                   {index === 0 ? '「' : ''}
@@ -153,9 +156,8 @@ export function TimelineControls({
                   {index < currentMissing.length - 1 ? '、' : '」'}
                 </span>
               ))}
-              ，无法按原战术执行该开局
             </b>
-            <p className="note">当前时间线按通用步骤估算，仅作参考。</p>
+            <p className="note">下方时间线仅作经济流程参考，建议返回挑选{civZh}可用开局。</p>
             <Link className="tl-infeasible-link" to={buildsPath(q.civ)}>
               查看{civZh}可用开局
               <Icon name="arrow-right" />

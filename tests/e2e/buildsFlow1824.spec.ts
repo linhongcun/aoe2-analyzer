@@ -40,6 +40,7 @@ test('#1824 AC1 通用目录两步式，选择法兰克后置顶适配并按法�
 
   await pickCiv(page, '#bociv', 'Franks', '法兰克');
   await expect.poll(() => hashQuery(page).get('civ')).toBe('Franks');
+  await expect(page.locator('nav.ctx-bar')).toHaveCount(0);
   await expect(page.locator('.bo-overview')).toContainText('8 套可用（2 套资料标注适用已置顶）· 到达时间已按法兰克实算');
   await expect(page.getByText('法兰克 · 8 套可用')).toBeVisible();
   await expect(page.locator('[data-t="bo-rec"]')).toHaveCount(2);
@@ -126,6 +127,12 @@ test('#1824 AC3 桌面与手机都只有单实例常显 tlciv，设置只保留�
   await expect(settings.getByRole('switch', { name: /自动造房/ })).toBeVisible();
   await settings.getByRole('button', { name: '恢复默认' }).click();
   await expect(page).toHaveURL(/civ=Franks/);
+  await settings.getByRole('button', { name: '完成', exact: true }).click();
+
+  await page.locator('#tlciv').click();
+  await page.getByRole('dialog', { name: '文明' }).locator('[data-civ="__none"]').click();
+  await expect.poll(() => page.url()).not.toContain('civ=');
+  await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按通用计');
 });
 
 test('#1824 AC3/AC4 城堡分支保留 civ、无骑士徽标与深链非阻断警示', async ({ page }) => {
@@ -136,8 +143,8 @@ test('#1824 AC3/AC4 城堡分支保留 civ、无骑士徽标与深链非阻断�
   await expect(knights).toHaveAttribute('href', /bo=fast-castle-knights/);
   await expect(knights).toHaveAttribute('href', /civ=Aztecs/);
   await knights.click();
-  await expect(page.locator('[data-t="infeasible-warn"]')).toContainText('阿兹特克缺少「骑士」，无法按原战术执行该开局');
-  await expect(page.locator('[data-t="infeasible-warn"]')).toContainText('当前时间线按通用步骤估算，仅作参考。');
+  await expect(page.locator('[data-t="infeasible-warn"]')).toContainText('阿兹特克无法执行此开局：缺少核心兵种「骑士」');
+  await expect(page.locator('[data-t="infeasible-warn"]')).toContainText('下方时间线仅作经济流程参考，建议返回挑选阿兹特克可用开局。');
   await page.getByRole('link', { name: '查看阿兹特克可用开局' }).click();
   await expect(page.locator('#bo-step2-title')).toBeVisible();
   await expect.poll(() => [hashQuery(page).get('civ'), hashQuery(page).get('bo')]).toEqual(['Aztecs', null]);

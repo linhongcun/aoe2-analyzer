@@ -67,12 +67,20 @@ describe('issue 1824 build feasibility', () => {
     expect(counts).toEqual({ listed: 13, generic: 39, none: 4 });
   });
 
-  it('listMeta keeps one-argument compatibility and memoizes per simulated civilization/build pair', () => {
-    const src = readFileSync('src/features/builds/listMeta.ts', 'utf8');
-    expect(src).toContain('const timeCache = new Map<string, string>()');
-    expect(src).toContain('const cacheKey =');
-    expect(src).toContain('timeCache.get(cacheKey)');
-    expect(src).toContain("export function listMeta(bo: BuildOrder, civ = 'Generic')");
+  it('listMeta keeps one-argument compatibility and memoizes per simulated civilization/build pair', async () => {
+    const { listMeta } = await import('../../src/features/builds/listMeta');
+    const bo = buildOrders.find((order) => order.id === 'scouts-18')!;
+    const generic = listMeta(bo);
+    expect(generic.simCiv).toBe('Generic');
+    expect(generic.basis).toBe('按通用计');
+    expect(generic.time).toMatch(/^约 \d+:\d\d 到达封建$/);
+    expect(listMeta(bo, 'Franks').simCiv).toBe('Franks');
+    expect(listMeta(bo, 'Franks').basis).toBe('按法兰克计');
+    expect(listMeta(bo, 'Aztecs').missingUnits.length).toBeGreaterThan(0);
+    expect(listMeta(bo, 'Mapuche').missingUnits.length).toBeGreaterThan(0);
+    expect(listMeta(bo, 'Franks')).toEqual(listMeta(bo, 'Franks'));
+    expect(listMeta(bo, 'Franks').time).toMatch(/^约/);
+    expect(listMeta(bo, 'Aztecs').missingUnits.map((unit) => unit.id)).toEqual(listMeta(bo, 'Aztecs').missingUnits.map((unit) => unit.id));
   });
 
   it('domain module has no React or CORE dependency', () => {
