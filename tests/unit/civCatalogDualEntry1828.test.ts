@@ -61,12 +61,52 @@ describe('issue 1828 文明目录双入口', () => {
         expect(hostTypes(button)).not.toContain('a');
         expect(article.findAll((node) => node.props.className === 'civ-go')).toHaveLength(0);
         if (mode === 'grid') {
-          for (const className of ['civ-type-badges', 'civ-type', 'civ-bonus-preview', 'civ-unique']) {
+          for (const className of ['civ-card-identity', 'civ-identity-meta', 'civ-type', 'civ-card-playstyle', 'civ-bonus-preview', 'civ-unique']) {
             expect(article.findAll((node) => node.props.className === className)).toHaveLength(1);
           }
+          expect(article.findAll((node) => node.props.className === 'civ-type-badges')).toHaveLength(0);
         }
         await act(async () => view?.unmount());
       }
+    } finally {
+      await act(async () => view?.unmount());
+    }
+  });
+
+  it('波希米亚网格卡渲染 2 枚补充标签且保持双入口零嵌套', async () => {
+    const civ = civs.find((item) => item.en === 'Bohemians')!;
+    let view: ReactTestRenderer | undefined;
+    try {
+      await act(async () => {
+        view = create(
+          createElement(
+            MemoryRouter,
+            null,
+            createElement(CivCatalogResults, {
+              civs: [civ],
+              view: 'grid',
+              detailOpen: false,
+              detailEn: null,
+              listReturnTargetEn: null,
+              detailPath: (en: string) => `/civ/${en}`,
+              onOpenDetail: () => {},
+              onPreview: () => {},
+              onReset: () => {},
+            }),
+          ),
+        );
+      });
+      const article = view!.root.find((node) => node.type === 'article');
+      const link = article.find((node) => node.type === 'a' && node.props.className === 'civ-card-link');
+      const button = article.find((node) => node.type === 'button' && node.props.className === 'civ-preview-btn');
+      expect(article.props.tabIndex).toBeUndefined();
+      expect(article.props.onClick).toBeUndefined();
+      expect(hostTypes(link)).not.toContain('button');
+      expect(hostTypes(button)).not.toContain('a');
+      expect(article.findAll((node) => node.props.className === 'civ-go')).toHaveLength(0);
+      expect(article.findAll((node) => node.props.className === 'civ-type-badges')).toHaveLength(1);
+      const badges = article.findAll((node) => node.props.className === 'civ-type-badge');
+      expect(badges.map((badge) => textOf(badge))).toEqual(['步兵', '攻城']);
     } finally {
       await act(async () => view?.unmount());
     }

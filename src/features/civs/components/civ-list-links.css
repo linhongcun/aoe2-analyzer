@@ -10,7 +10,6 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 0;
-  margin-bottom: var(--space-3);
 }
 
 #list #grid > .card .civ-card-link {
@@ -92,6 +91,82 @@
   box-shadow: var(--focus-ring);
 }
 
+/* issue 1831：默认网格卡身份区与玩法区二段式编排、补充标签与桌面等高内聚 */
+#list #grid > .card .civ-card-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+#list #grid > .card .civ-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 22px;
+  gap: 6px var(--space-2);
+  min-width: 0;
+}
+
+#list #grid > .card .civ-identity-meta .civ-type {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+#list #grid > .card .civ-identity-meta .civ-type-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+#list #grid > .card .civ-identity-meta .civ-type-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+#list #grid > .card .civ-card-playstyle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+#list #grid > .card .civ-card-playstyle .civ-bonus-preview {
+  display: block;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#list #grid > .card .civ-card-playstyle .civ-unique {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+#list #grid > .card .civ-card-playstyle .civ-unique-label {
+  border: 1px solid transparent;
+}
+
 /* 回程持久边线态先声明，速览激活态后声明：同卡预览时激活态优先，关闭后回显回程边线 */
 #list #grid > .card.is-return-target {
   border-color: var(--color-link);
@@ -105,7 +180,9 @@
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
-#list #grid > .card.is-previewing .civ-unique-label {
+#list #grid > .card.is-previewing .civ-identity-meta .civ-type-badge,
+#list #grid > .card.is-previewing .civ-card-playstyle .civ-unique-label {
+  border-color: var(--color-border);
   background: var(--color-surface);
 }
 

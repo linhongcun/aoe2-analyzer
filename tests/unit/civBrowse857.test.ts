@@ -7,9 +7,11 @@ import { filterCivs } from '../../src/features/civs/logic/filter';
 import {
   browseCivs,
   browseDetailPath,
+  coveredCivTypesFromDesc,
   readBrowseReturn,
   suggestedRequirements,
   splitUniqueUnitLabel,
+  supplementalCivTypes,
   uniqueUnitLabel,
   writeBrowseQuery,
   type BrowseFilters,
@@ -87,6 +89,122 @@ describe('#857 文明列表筛选', () => {
     const next = writeBrowseQuery(new URLSearchParams('q=法兰克&ty=cav&pos=pk&dlc=6&req=u:38&view=compact&foo=bar'), empty, []);
     expect(next.toString()).toBe('foo=bar');
     expect(writeBrowseQuery(new URLSearchParams('view=globe&q=法兰克'), empty, []).toString()).toBe('');
+  });
+});
+
+describe('issue 1831 56 国定位去重与 104 项类型闭环', () => {
+  const byEn = new Map(civs.map((civ) => [civ.en, civ] as const));
+
+  it('全 56 国补充标签分布精确为 32/18/6/0 且保留原序', () => {
+    const buckets: Record<0 | 1 | 2 | 3, string[]> = { 0: [], 1: [], 2: [], 3: [] };
+    for (const civ of civs) {
+      const count = Math.min(supplementalCivTypes(civ).length, 3) as 0 | 1 | 2 | 3;
+      buckets[count].push(civ.en);
+    }
+    expect(civs).toHaveLength(56);
+    expect(buckets[0]).toHaveLength(32);
+    expect(buckets[1]).toHaveLength(18);
+    expect(buckets[2]).toHaveLength(6);
+    expect(buckets[3]).toHaveLength(0);
+    expect(buckets[0]).toEqual(expect.arrayContaining(['Armenians', 'Aztecs', 'Bulgarians', 'Celts', 'Vietnamese', 'Britons', 'Gurjaras', 'Mapuche']));
+    for (const [en, expected] of [
+      ['Poles', ['eco']],
+      ['Chinese', ['naval']],
+      ['Burmese', ['monk']],
+      ['Dravidians', ['arch']],
+      ['Koreans', ['arch']],
+      ['Mongols', ['cav']],
+      ['Bengalis', ['cav']],
+      ['Khmer', ['cav']],
+    ] as const) {
+      expect(supplementalCivTypes(byEn.get(en)!), en).toEqual([...expected]);
+    }
+    for (const [en, expected] of [
+      ['Bohemians', ['inf', 'siege']],
+      ['Byzantines', ['arch', 'naval']],
+      ['Hindustanis', ['cav', 'arch']],
+      ['Saracens', ['arch', 'cav']],
+      ['Tatars', ['cav', 'arch']],
+      ['Turks', ['siege', 'cav']],
+    ] as const) {
+      expect(supplementalCivTypes(byEn.get(en)!), en).toEqual([...expected]);
+    }
+    expect(civs.every((civ) => supplementalCivTypes(civ).length <= 2)).toBe(true);
+  });
+
+  it('104 项原始类型逐项满足定位涵盖与补充标签互斥闭环', () => {
+    let total = 0;
+    for (const civ of civs) {
+      const covered = coveredCivTypesFromDesc(civ.desc);
+      const supplemental = supplementalCivTypes(civ);
+      for (const type of civ.ty) {
+        total += 1;
+        expect(covered.has(type) !== supplemental.includes(type), `${civ.en}:${type}`).toBe(true);
+      }
+    }
+    expect(total).toBe(104);
+  });
+
+  it('5 个第三类型在主定位或补充标签中闭环可见', () => {
+    expect(byEn.get('Burmese')?.desc).toContain('骑兵');
+    expect(supplementalCivTypes(byEn.get('Burmese')!)).toEqual(['monk']);
+    expect(byEn.get('Dravidians')?.desc).toContain('海军');
+    expect(supplementalCivTypes(byEn.get('Dravidians')!)).toEqual(['arch']);
+    expect(byEn.get('Koreans')?.desc).toContain('海军');
+    expect(supplementalCivTypes(byEn.get('Koreans')!)).toEqual(['arch']);
+    expect(supplementalCivTypes(byEn.get('Bohemians')!)).toContain('siege');
+    expect(supplementalCivTypes(byEn.get('Byzantines')!)).toContain('naval');
+  });
+
+  it('14 个专有词文明共 15 处词项、2 个步弓手文明原文保留且不误折叠', () => {
+    const specialWords = ['火药', '骆驼', '骑射手', '象兵', '大象', '反制单位'] as const;
+    const specialCivs = civs.filter((civ) => specialWords.some((word) => civ.desc.includes(word)));
+    const stepArcherCivs = civs.filter((civ) => civ.desc.includes('步弓手'));
+    expect(specialCivs.map((civ) => civ.en).sort()).toEqual(
+      [
+        'Bengalis',
+        'Bohemians',
+        'Chinese',
+        'Gurjaras',
+        'Hindustanis',
+        'Jurchens',
+        'Khmer',
+        'Mapuche',
+        'Mongols',
+        'Portuguese',
+        'Saracens',
+        'Spanish',
+        'Tatars',
+        'Turks',
+      ].sort(),
+    );
+    expect(specialCivs.reduce((sum, civ) => sum + specialWords.filter((word) => civ.desc.includes(word)).length, 0)).toBe(15);
+    expect(stepArcherCivs.map((civ) => civ.en).sort()).toEqual(['Britons', 'Chinese']);
+    expect(new Set([...specialCivs, ...stepArcherCivs].map((civ) => civ.en)).size).toBe(15);
+    expect(byEn.get('Hindustanis')?.desc).toBe('骆驼和火药文明');
+    expect(byEn.get('Mapuche')?.desc).toBe('骑兵与反制单位文明');
+    expect(byEn.get('Mongols')?.desc).toBe('骑射手文明');
+    expect(byEn.get('Britons')?.desc).toBe('步弓手文明');
+    expect(byEn.get('Chinese')?.desc).toBe('步弓手和火药文明');
+    expect(new Set(coveredCivTypesFromDesc('骑射手文明'))).toEqual(new Set());
+    expect(new Set(coveredCivTypesFromDesc('骆驼和火药文明'))).toEqual(new Set());
+    expect(new Set(coveredCivTypesFromDesc('象兵和海军文明'))).toEqual(new Set(['naval']));
+    expect(new Set(coveredCivTypesFromDesc('攻城武器和大象文明'))).toEqual(new Set(['siege']));
+    expect(new Set(coveredCivTypesFromDesc('步弓手文明'))).toEqual(new Set(['arch']));
+    expect(new Set(coveredCivTypesFromDesc('步弓手和火药文明'))).toEqual(new Set(['arch']));
+  });
+
+  it('边界输入、原型键与 8 类筛选计数零退化', () => {
+    expect(new Set(coveredCivTypesFromDesc(''))).toEqual(new Set());
+    expect(new Set(coveredCivTypesFromDesc('   '))).toEqual(new Set());
+    expect(new Set(coveredCivTypesFromDesc(' 步兵与海军文明 '))).toEqual(new Set(['inf', 'naval']));
+    expect(new Set(coveredCivTypesFromDesc('骑兵和弓兵'))).toEqual(new Set(['cav', 'arch']));
+    expect(new Set(coveredCivTypesFromDesc('constructor文明'))).toEqual(new Set());
+    expect(new Set(coveredCivTypesFromDesc('toString与prototype文明'))).toEqual(new Set());
+    const counts = { cav: 28, inf: 23, arch: 17, monk: 7, naval: 14, siege: 9, eco: 1, def: 5 };
+    for (const [ty, count] of Object.entries(counts)) {
+      expect(filterCivs(civs, { q: '', ty, dlc: '' }), ty).toHaveLength(count);
+    }
   });
 });
 
