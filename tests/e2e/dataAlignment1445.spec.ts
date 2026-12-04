@@ -204,7 +204,7 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
   await expectSingleLine(comparePlus3);
 
   await page.goto('./#/civs');
-  await page.locator('#grid button[data-civ="Saracens"]').click();
+  await page.locator('#grid .card[data-civ="Saracens"] .civ-preview-btn').click();
   const civPreview = page.locator('#civ-preview');
   await expect(civPreview).toBeVisible();
   const civPreviewTeam = civPreview.locator('h4:has-text("团队加成") + p');

@@ -19,13 +19,17 @@ test.afterEach(async ({ page }) => {
   expect(errors.get(page)).toEqual([]);
 });
 
-async function expectCivs(page: Page, names: string[]) {
+async function expectCivs(page: Page, names: string[], filtered: boolean) {
   await expect(page.locator('#grid .card')).toHaveCount(names.length);
   await expect(page.locator('#grid .card .cdl, #grid .card .dlcb, #grid .card img[src*="/img/dlc/"]')).toHaveCount(0);
   await expect
     .poll(() => page.locator('#grid .card').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-civ')).sort()))
     .toEqual([...names].sort());
-  await expect(page.locator('#cnt')).toHaveText(`${names.length} / ${civs.length}`);
+  if (filtered) await expect(page.locator('#cnt')).toHaveText(`${names.length} / ${civs.length}`);
+  else {
+    await expect(page.locator('#cnt')).toHaveCount(0);
+    await expect(page.locator('.cat-banner-metric strong')).toHaveText(String(civs.length));
+  }
 }
 
 test('所属版本下拉按文明首发筛选，不表示账号拥有', async ({ page }) => {
@@ -33,6 +37,7 @@ test('所属版本下拉按文明首发筛选，不表示账号拥有', async ({
   await expectCivs(
     page,
     civs.map((civ) => civ.en),
+    false,
   );
   await page.getByRole('button', { name: '按条件筛选', exact: true }).click();
   const dlc = page.locator('#dlc');
@@ -41,13 +46,14 @@ test('所属版本下拉按文明首发筛选，不表示账号拥有', async ({
   for (const [index, item] of DLCS.entries()) {
     await dlc.selectOption(String(index));
     await expect(page.getByRole('button', { name: `移除 DLC ${item.zh}`, exact: true })).toBeVisible();
-    await expectCivs(page, releaseCivs(index));
+    await expectCivs(page, releaseCivs(index), true);
   }
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(dlc).toHaveValue('');
   await expectCivs(
     page,
     civs.map((civ) => civ.en),
+    false,
   );
 });
 

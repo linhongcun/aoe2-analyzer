@@ -1,3 +1,5 @@
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { Civ } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -11,11 +13,23 @@ interface CivCatalogResultsProps {
   detailOpen: boolean;
   detailEn: string | null;
   listReturnTargetEn: string | null;
-  onOpen: (en: string) => void;
+  detailPath: (en: string) => string;
+  onOpenDetail: (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => void;
+  onPreview: (en: string) => void;
   onReset: () => void;
 }
 
-export default function CivCatalogResults({ civs, view, detailOpen, detailEn, listReturnTargetEn, onOpen, onReset }: CivCatalogResultsProps) {
+export default function CivCatalogResults({
+  civs,
+  view,
+  detailOpen,
+  detailEn,
+  listReturnTargetEn,
+  detailPath,
+  onOpenDetail,
+  onPreview,
+  onReset,
+}: CivCatalogResultsProps) {
   if (!civs.length) {
     return (
       <div className="civ-empty" data-testid="civ-empty">
@@ -27,52 +41,76 @@ export default function CivCatalogResults({ civs, view, detailOpen, detailEn, li
       </div>
     );
   }
+
   return (
     <div id="grid" data-view={view}>
-      {civs.map((civ) => (
-        <button
-          key={civ.en}
-          type="button"
-          className={`card${listReturnTargetEn === civ.en ? ' is-return-target' : ''}`}
-          data-civ={civ.en}
-          aria-label={`${civ.zh} ${civ.en}`}
-          aria-pressed={detailOpen && detailEn === civ.en}
-          onClick={() => onOpen(civ.en)}
-        >
-          <span className="civ-card-head">
+      {civs.map((civ) => {
+        const previewing = detailOpen && detailEn === civ.en;
+        const cardClass = `card${listReturnTargetEn === civ.en ? ' is-return-target' : ''}${previewing ? ' is-previewing' : ''}`;
+        const detailLink = (
+          <Link className="civ-card-link" to={detailPath(civ.en)} onClick={(event) => onOpenDetail(civ.en, event)}>
             <CivIcon c={civ} alt="" />
             <span className="civ-names">
-              <span className="civ-zh">{civ.zh}</span>
-              <small className="civ-en">{civ.en}</small>
+              <span className="civ-zh">{civ.zh}</span> <small className="civ-en">{civ.en}</small>
             </span>
-          </span>
-          {view === 'grid' && (
-            <>
-              <span className="civ-type-badges">
-                {civ.ty.slice(0, 2).map((type) => (
-                  <span className="civ-type-badge" key={type}>
-                    {typeLabel(type)}
-                  </span>
-                ))}
-              </span>
-              <span className="civ-type">{civ.desc}</span>
-              <span className="civ-bonus-preview">
-                <NumWrappedText text={civ.bon[0] ?? ''} />
-              </span>
-            </>
-          )}
+          </Link>
+        );
+        const previewButton = (
+          <button
+            type="button"
+            className="civ-preview-btn"
+            aria-label={`速览 ${civ.zh} ${civ.en}`}
+            aria-controls="civ-preview"
+            aria-pressed={previewing}
+            onClick={() => onPreview(civ.en)}
+          >
+            <Icon name="eye" />
+            <span>速览</span>
+          </button>
+        );
+        const uniqueBlock = (
           <span className="civ-unique">
             <span className="civ-unique-label">
               <Icon name="swords" />
               独特单位
             </span>
             <span className="civ-uu" data-testid="civ-unique">
-              {<UniqueUnitText label={uniqueUnitLabel(civ.uu)} />}
+              <UniqueUnitText label={uniqueUnitLabel(civ.uu)} />
             </span>
           </span>
-          <Icon name="chevron-right" className="civ-go" />
-        </button>
-      ))}
+        );
+
+        return (
+          <article key={civ.en} className={cardClass} data-civ={civ.en}>
+            {view === 'grid' ? (
+              <>
+                <div className="civ-card-top">
+                  {detailLink}
+                  {previewButton}
+                </div>
+                <span className="civ-type-badges">
+                  {civ.ty.slice(0, 2).map((type) => (
+                    <span className="civ-type-badge" key={type}>
+                      {typeLabel(type)}
+                    </span>
+                  ))}
+                </span>
+                <span className="civ-type">{civ.desc}</span>
+                <span className="civ-bonus-preview">
+                  <NumWrappedText text={civ.bon[0] ?? ''} />
+                </span>
+                {uniqueBlock}
+              </>
+            ) : (
+              <>
+                {detailLink}
+                {uniqueBlock}
+                {previewButton}
+              </>
+            )}
+          </article>
+        );
+      })}
     </div>
   );
 }

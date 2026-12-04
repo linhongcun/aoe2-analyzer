@@ -40,7 +40,8 @@ async function addRequirement(page: Page, kind: '单位' | '科技', name: strin
 
 test('#206 搜索单位科技、单项移除和重置', async ({ page }) => {
   await page.goto('./#/civs');
-  await expect(page.locator('#cnt')).toHaveText('56 / 56');
+  await expect(page.locator('#cnt')).toHaveCount(0);
+  await expect(page.locator('.cat-banner-metric strong')).toHaveText('56');
   await openFilters(page);
   await page.locator('#option-search').fill('游侠');
   await expect(page.getByRole('checkbox', { name: '添加科技 游侠', exact: true })).toHaveCount(0);
@@ -59,7 +60,8 @@ test('#206 搜索单位科技、单项移除和重置', async ({ page }) => {
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.getByTestId('requirement-chip')).toHaveCount(0);
   await expect(page.locator('#option-search')).toHaveValue('');
-  await expect(page.locator('#cnt')).toHaveText('56 / 56');
+  await expect(page.locator('#cnt')).toHaveCount(0);
+  await expect(page.locator('#grid .card')).toHaveCount(56);
 });
 
 test('#206 名称类型版本和必备条件写入地址栏，刷新后仍在', async ({ page }) => {
@@ -95,7 +97,8 @@ test('#206 裸地址不恢复上一次筛选，地址栏参数会覆盖', async 
   expect(new URL(page.url()).hash).toContain('q=Huns');
   await page.goto('./#/civs');
   await expect(page.locator('#q')).toHaveValue('');
-  await expect(page.locator('#cnt')).toHaveText('56 / 56');
+  await expect(page.locator('#cnt')).toHaveCount(0);
+  await expect(page.locator('#grid .card')).toHaveCount(56);
   await page.goto('./#/civs?q=Huns&ty=cav&pos=pk&dlc=1');
   await expect(page.locator('#q')).toHaveValue('Huns');
   await expect(page.locator('#ty')).toHaveValue('cav');

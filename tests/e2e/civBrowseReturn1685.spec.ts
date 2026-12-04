@@ -27,7 +27,7 @@ async function openFranksDetailFromList(page: Page) {
   await page.goto('./#/civs?q=%E5%85%B0');
   const card = page.locator('#grid .card[data-civ="Franks"]');
   await expect(card).toBeVisible();
-  await card.click();
+  await card.locator('.civ-preview-btn').click();
   await expect(page.locator('#civ-preview')).toBeVisible();
   await page.getByRole('link', { name: '打开完整文明资料', exact: true }).click();
   await expect(page).toHaveURL(/#\/civ\/Franks\?civList=/);
@@ -47,17 +47,17 @@ test('Issue 1685 列表详情返回链复选目标卡、不打开速览且持久
   await page.goto('./#/civs?q=%E4%B8%8D%E5%88%97%E9%A2%A0');
   const card = page.locator('#grid .card[data-civ="Britons"]');
   await expect(card).toBeVisible();
-  await card.click();
+  await card.locator('.civ-preview-btn').click();
   await expect(page.locator('#civ-preview')).toBeVisible();
   await page.getByRole('link', { name: '打开完整文明资料', exact: true }).click();
   await expect(page).toHaveURL(/#\/civ\/Britons\?civList=/);
   await page.getByTestId('civ-identity').getByRole('link', { name: '返回筛选结果', exact: true }).click();
-  await expect(card).toBeFocused();
+  await expect(card.locator('.civ-card-link')).toBeFocused();
   await expect(card).toHaveClass(/\bis-return-target\b/);
   await expect(page.locator('#civ-preview')).toBeHidden();
   expect((await latestSnapshot(page))?.consumed).toBe(true);
   await page.keyboard.press('Tab');
-  await expect(card).not.toBeFocused();
+  await expect(card.locator('.civ-preview-btn')).toBeFocused();
   await expect(card).toHaveClass(/\bis-return-target\b/);
 });
 
@@ -66,7 +66,7 @@ test('R3 列表经阵容章节返回仍回焦；重复访问已消费来源不�
   await page.locator('.civ-chapters a[href$="#formations"]').click();
   await expect(page.locator('#formations-title')).toBeFocused();
   await page.getByTestId('civ-identity').getByRole('link', { name: '返回筛选结果', exact: true }).click();
-  await expect(card).toBeFocused();
+  await expect(card.locator('.civ-card-link')).toBeFocused();
   await expect(card).toBeInViewport();
   await expect(page.locator('#civ-preview')).toBeHidden();
   expect((await latestSnapshot(page))?.consumed).toBe(true);
@@ -75,7 +75,7 @@ test('R3 列表经阵容章节返回仍回焦；重复访问已消费来源不�
   await page.goForward();
   await expect(card).toBeVisible();
   await expect(card).not.toHaveClass(/\bis-return-target\b/);
-  await expect(card).not.toBeFocused();
+  await expect(card.locator('.civ-card-link')).not.toBeFocused();
 });
 
 test('Issue 1685 CivPicker 切到仍在集合内文明后返回列表：复选新文明', async ({ page }) => {
@@ -86,7 +86,7 @@ test('Issue 1685 CivPicker 切到仍在集合内文明后返回列表：复选�
   await expect(page).toHaveURL(/#\/civs\?q=/);
   await expect(page.locator('#grid .card[data-civ="Franks"]')).not.toHaveClass(/\bis-return-target\b/);
   const poles = page.locator('#grid .card[data-civ="Poles"]');
-  await expect(poles).toBeFocused();
+  await expect(poles.locator('.civ-card-link')).toBeFocused();
   await expect(poles).toHaveClass(/\bis-return-target\b/);
   await expect(page.locator('#civ-preview')).toBeHidden();
 });
@@ -94,7 +94,7 @@ test('Issue 1685 CivPicker 切到仍在集合内文明后返回列表：复选�
 test('Issue 1685 CivPicker 切到集合外文明后返回列表：静默放弃失配复选', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./#/civs?q=%E4%B8%8D%E5%88%97%E9%A2%A0');
-  await page.locator('#grid .card[data-civ="Britons"]').click();
+  await page.locator('#grid .card[data-civ="Britons"] .civ-preview-btn').click();
   await page.getByRole('link', { name: '打开完整文明资料', exact: true }).click();
   await switchDetailCiv(page, '法兰克', 'Franks');
   await page.getByTestId('civ-identity').getByRole('link', { name: '返回筛选结果', exact: true }).click();
@@ -117,7 +117,7 @@ test('旧 sessionStorage 地球快照静默丢弃，不破坏同 key 正常 list
   }, live);
   await page.goBack();
   const franks = page.locator('#grid .card[data-civ="Franks"]');
-  await expect(franks).toBeFocused();
+  await expect(franks.locator('.civ-card-link')).toBeFocused();
   await expect(franks).toHaveClass(/\bis-return-target\b/);
   const stored = await page.evaluate(
     () => JSON.parse(sessionStorage.getItem('aoe2.civBrowseReturn.v1') ?? '[]') as { id?: string; view?: string; consumed?: boolean }[],

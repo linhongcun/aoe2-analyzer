@@ -108,7 +108,8 @@ for (const width of WIDTHS)
       const civToggle = civRoot.getByRole('button', { name: '按条件筛选', exact: true });
       const civPanel = civRoot.locator('#filter-panel');
       await expect(civRoot.locator('#q')).toBeVisible();
-      await expect(civRoot.locator('#cnt')).toHaveText(`${CIVS.length} / ${CIVS.length}`);
+      await expect(civRoot.locator('#cnt')).toHaveCount(0);
+      await expect(civRoot.locator('.cat-banner-metric strong')).toHaveText(String(CIVS.length));
       await expect(civPanel).toBeHidden();
       await screenshot(page, info, 'civs', width, theme);
       await civToggle.click();
@@ -136,13 +137,15 @@ for (const width of WIDTHS)
       await page.evaluate(() => (location.hash = '#/'));
       await expect(page.locator('#home .hcard').first()).toBeVisible();
       await page.evaluate(() => (location.hash = '#/civs'));
-      await expect(civRoot.locator('#cnt')).toHaveText(`${CIVS.length} / ${CIVS.length}`);
+      await expect(civRoot.locator('#cnt')).toHaveCount(0);
+      await expect(civRoot.locator('#grid .card')).toHaveCount(CIVS.length);
       await page.evaluate((hash) => (location.hash = hash), kept);
       await expect(civRoot.locator('#cnt')).toHaveText(`${filteredCivs.length} / ${CIVS.length}`);
       await civRoot.getByRole('button', { name: '清空筛选', exact: true }).click();
       await expect(civRoot.locator('#ty')).toHaveValue('');
       await expect(civRoot.locator('#dlc')).toHaveValue('');
-      await expect(civRoot.locator('#cnt')).toHaveText(`${CIVS.length} / ${CIVS.length}`);
+      await expect(civRoot.locator('#cnt')).toHaveCount(0);
+      await expect(civRoot.locator('#grid .card')).toHaveCount(CIVS.length);
       await civToggle.click();
       await civRoot.locator('#dlc').selectOption(String(LARGE_DLC));
       await page.reload();
