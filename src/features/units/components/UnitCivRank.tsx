@@ -41,33 +41,6 @@ import './unit-civ-rank.css';
 
 const COLLAPSE_LIMIT = 12;
 
-export function AvailableCivsHeader({ count, total, showRankLink }: { count: number; total: number; showRankLink: boolean }) {
-  const loc = useLocation();
-  const href = `#${loc.pathname}${loc.search}`;
-  return (
-    <div className="ucr-avail-head">
-      <h3>
-        可用文明（<span className="num nw">{count}</span>/<span className="num nw">{total}</span>）
-      </h3>
-      {showRankLink && (
-        <a
-          href={href}
-          className="ucr-jump-btn"
-          onClick={(event) => {
-            if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-              event.preventDefault();
-              document.getElementById('unit-civ-rank')?.scrollIntoView({ block: 'start' });
-            }
-          }}
-        >
-          <span>看各文明满科技对照</span>
-          <Icon name="arrow-right" />
-        </a>
-      )}
-    </div>
-  );
-}
-
 interface UnitCivRankProps {
   unit: Unit;
   core: { techs: Tech[] };

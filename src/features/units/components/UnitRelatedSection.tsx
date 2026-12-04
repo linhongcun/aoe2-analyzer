@@ -1,13 +1,11 @@
 /** 单位详情「相关」区块（Issue 1456 从 UnitDetail 抽离，控制文件行数并保持零直引 SimPanel）。 */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { civByEn, civs } from '../../../data';
 import { civNote } from '../../../domain/dupNames';
 import type { unitRelatedTechs } from '../../../domain/relatedTechs';
 import type { Unit, UnitForm } from '../../../domain/types';
-import { CivChip } from '../../../shared/ui/art';
+import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { Icon } from '../../../shared/ui/Icon';
-import { AvailableCivsHeader } from './UnitCivRank';
 import { RelatedTechs } from './unitDetailParts';
 
 export function UnitRelatedSection({
@@ -48,13 +46,15 @@ export function UnitRelatedSection({
       <h3>相关科技</h3>
       {rel ? <RelatedTechs items={rel} civ={contextCiv} /> : treeWaiting}
       {alternate && <p className="ud-kicker">以上仅列作用于当前形态的已编码数值科技；如需对照主形态科技，请切换至原单位。</p>}
-      <AvailableCivsHeader count={u.civs.length} total={civs.length} showRankLink={showCivRank} />
-      <div className="ud-civs">
-        {u.civs.map((name) => {
-          const c = civByEn(name);
-          return c ? <CivChip key={c.en} c={c} /> : <span key={name}>{name}</span>;
-        })}
-      </div>
+      <CivAvailability
+        entityKey={`unit-${u.id}`}
+        entityKind="unit"
+        headingLevel={3}
+        civs={u.civs}
+        contextCiv={contextCiv}
+        rankTargetId={showCivRank ? 'unit-civ-rank' : undefined}
+        className="ca-spaced"
+      />
     </section>
   );
 }

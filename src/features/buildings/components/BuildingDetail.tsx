@@ -23,7 +23,8 @@ import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../doma
 import type { Tech, Unit } from '../../../domain/types';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { GARRISON_HOST_IDS as garrisonHosts } from '../../../data/garrisonHosts';
-import { AgeImg, BuildingIcon, CivChip, DlcBadgeL, img, RK, StatIcon } from '../../../shared/ui/art';
+import { AgeImg, BuildingIcon, DlcBadgeL, img, RK, StatIcon } from '../../../shared/ui/art';
+import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
@@ -39,7 +40,7 @@ import { Linked, Loading } from '../../../shared/ui/widgets';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingArmourDetails } from './BuildingArmourDetails';
 import { BuildingCatalog } from './BuildingCatalog';
-import { BuildingCivRank, BuildingCivsHeader } from './BuildingCivRank';
+import { BuildingCivRank } from './BuildingCivRank';
 import { BuildingCostSidebarCard } from './BuildingCostSidebarCard';
 import { useBuildingHistoryScroll } from './useBuildingHistoryScroll';
 import { useBuildingRankStability } from './useBuildingRankStability';
@@ -407,13 +408,14 @@ export default function BuildingDetail() {
                 </section>
                 <section className="bd-section" id="building-civs" aria-label="相关">
                   <h2>相关</h2>
-                  <BuildingCivsHeader count={b.civs.length} showRankLink={showCivRank} />
-                  <div className="bd-civs">
-                    {b.civs.map((name) => {
-                      const owner = civByEn(name);
-                      return owner ? <CivChip key={owner.en} c={owner} /> : <span key={name}>{name}</span>;
-                    })}
-                  </div>
+                  <CivAvailability
+                    entityKey={`building-${b.id}`}
+                    entityKind="building"
+                    headingLevel={3}
+                    civs={b.civs}
+                    contextCiv={requestedCiv?.en ?? civ ?? undefined}
+                    rankTargetId={showCivRank ? 'building-civ-rank' : undefined}
+                  />
                 </section>
               </>
             )}

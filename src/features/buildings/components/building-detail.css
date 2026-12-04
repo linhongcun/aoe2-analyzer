@@ -457,11 +457,6 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
-.bd-civs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .bd-history {
   padding: var(--space-5);
   border: 1px solid var(--color-border);
@@ -549,15 +544,6 @@
 .bd-time {
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
-}
-.bd-civs {
-  margin-top: var(--space-3);
-}
-.bd-civs .civchip {
-  min-height: 44px;
-  padding: 4px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
 }
 /* 建筑文明被动折后造价卡（issue 1297） */
 .bd-discount-card {
