@@ -60,7 +60,7 @@ test('flag 打开：按匈奴计、造房片段划掉并标「匈奴不需要」
   await expect(page.locator('[data-step="0"] [data-t="house-skip"]')).toContainText('匈奴不需要');
   await expect(page.locator('[data-step="1"] [data-t="house-skip"] s')).toHaveText('盖房的');
   await expect(page.locator('ol.tl-steps > li')).toHaveCount(13);
-  await expect(page.locator('[data-step="4"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-step="4"]')).toHaveAttribute('data-selected', 'true');
   const sw = page.locator('[data-t="auto-house"]').first();
   await expect(sw).toBeDisabled();
   await expect(sw).toHaveAttribute('aria-disabled', 'true');

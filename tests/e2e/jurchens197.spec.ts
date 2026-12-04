@@ -80,17 +80,11 @@ for (const width of [360, 375, 390, 1280])
         if (width === 360) await savePNG(page, info.outputPath(`jurchens-share-download-${knights ? 'knights' : 'ordinary'}-${theme}.png`));
         await card.getByRole('button', { name: '关闭', exact: true }).click();
       }
-      const mobile = !(await page.locator('#tlciv').isVisible());
-      const settings = page.getByRole('dialog', { name: '设置', exact: true });
-      if (mobile) {
-        await page.getByRole('button', { name: /^设置/ }).click();
-        await settings.locator('#tlciv').click();
-      } else await page.locator('#tlciv').click();
+      await page.locator('#tlciv').click();
       const picker = page.getByRole('dialog', { name: '文明', exact: true });
       await expect(picker.locator('[data-civ="Jurchens"]')).not.toHaveAttribute('aria-disabled', 'true');
       await expect(picker.locator('[data-civ="Poles"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
-      if (mobile && (await settings.isVisible())) await settings.getByRole('button', { name: '完成', exact: true }).click();
       expect(errors).toEqual([]);
     });
 test('#197 女真七套合法模板的统一边界、两加成未计入说明和末批文明支持', async ({ page }) => {

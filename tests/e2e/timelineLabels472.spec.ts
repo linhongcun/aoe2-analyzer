@@ -122,7 +122,7 @@ test('#472 宽度与当前文明、开局、步骤变化后重新匹配', async 
   await assertLabelsFit(page);
   await assertDetailsMatch(page, true);
   expect(await segmentSnapshot(page)).not.toEqual(narrow);
-  await expect(page.locator('.tl-steps [data-step="3"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.tl-steps [data-step="3"]')).toHaveAttribute('data-selected', 'true');
 });
 
 test.describe('#472 触屏', () => {

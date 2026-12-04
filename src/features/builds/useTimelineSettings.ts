@@ -4,6 +4,8 @@ import { civs } from '../../data';
 import type { BuildOrder } from '../../domain/buildOrder';
 import { parseQuery } from './timelineModel';
 
+export type TimelineQuery = ReturnType<typeof parseQuery>;
+
 /** 开局设置的URL、会话提示和手机抽屉；模拟与坐标计算由调用方负责。 */
 export function useTimelineSettings(orders: BuildOrder[]) {
   const [sp, setSp] = useSearchParams();

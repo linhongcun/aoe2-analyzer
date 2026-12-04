@@ -1,42 +1,360 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { civByEn } from '../../data';
-import type { ListMeta } from './listMeta';
-import { Ban } from 'lucide-react';
+import { civByEn, civs } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
+import type { BuildOrder } from '../../domain/buildOrder';
 import { Breadcrumbs } from '../../shared/ui/layout';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
+import { Icon } from '../../shared/ui/Icon';
 import TimelineLoader from './TimelineLoader';
 import { BuildContext } from './BuildContext';
-import { displayBuildMap } from './buildMapLabel';
+import { BuildOrderCard } from './BuildOrderCard';
 import { readBuildsFocus } from './buildsFocus';
-import { NumUnitText } from './NumUnitText';
+import type { ListMeta } from './listMeta';
 import './catalog.css';
 
-/** 资料标注适用文明：加成已计入的排前面，未计入的沉底（各自保持原顺序） */
-export const sortCivs = (civs: string[], off: string[] = []) => [...civs.filter((c) => !off.includes(c)), ...civs.filter((c) => off.includes(c))];
+type ListMetaModule = typeof import('./listMeta');
+type MetaState = { civ: string; map: Record<string, ListMeta> };
 
-const AGE = ['', '黑暗', '封建', '城堡', '帝王'];
+let cachedListMetaMod: ListMetaModule | null = null;
+let pendingListMetaMod: Promise<ListMetaModule> | null = null;
 
-const RELATED: readonly (readonly [string, string])[] = [];
+function loadListMeta(): Promise<ListMetaModule> {
+  if (cachedListMetaMod) return Promise.resolve(cachedListMetaMod);
+  pendingListMetaMod ??= import('./listMeta')
+    .then((mod) => {
+      cachedListMetaMod = mod;
+      return mod;
+    })
+    .catch((error: unknown) => {
+      pendingListMetaMod = null;
+      throw error;
+    });
+  return pendingListMetaMod;
+}
 
-/** #/builds：开局目录。到达时间按通用默认参数现算，不读开局 JSON 里手写的预计时间。 */
-function useListMeta(): Record<string, ListMeta> | null {
-  const [meta, setMeta] = useState<Record<string, ListMeta> | null>(null);
+function CountText({ n, suffix }: { n: number; suffix: string }) {
+  return (
+    <span className="num nw">
+      {n} {suffix}
+    </span>
+  );
+}
+
+function BuildCatalog({
+  sp,
+  setSp,
+  invalidBo,
+  focusId,
+  currentInvalid,
+}: {
+  sp: URLSearchParams;
+  setSp: ReturnType<typeof useSearchParams>[1];
+  invalidBo: boolean;
+  focusId: string | null;
+  currentInvalid: boolean;
+}) {
+  const activeCiv = civByEn(sp.get('civ') ?? '');
+  const targetCiv = activeCiv?.en ?? 'Generic';
+  const [listMetaMod, setListMetaMod] = useState<ListMetaModule | null>(cachedListMetaMod);
+  const [listMetaError, setListMetaError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [metaState, setMetaState] = useState<MetaState | null>(null);
+  const [expandedInfeasibleCiv, setExpandedInfeasibleCiv] = useState<string | null>(null);
+
   useEffect(() => {
+    if (listMetaMod) return;
     let live = true;
-    import('./listMeta').then((m) => live && setMeta(Object.fromEntries(buildOrders.map((b) => [b.id, m.listMeta(b)])))).catch(() => undefined);
+    loadListMeta()
+      .then((mod) => {
+        if (live) setListMetaMod(mod);
+      })
+      .catch(() => {
+        if (live) setListMetaError(true);
+      });
     return () => {
       live = false;
     };
-  }, []);
-  return meta;
+  }, [attempt, listMetaMod]);
+
+  const groups = useMemo(() => (activeCiv && listMetaMod ? listMetaMod.classifyCatalogForCiv(activeCiv, buildOrders) : null), [activeCiv, listMetaMod]);
+
+  useEffect(() => {
+    if (!listMetaMod || listMetaError) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      const map = listMetaMod.buildCatalogMeta(buildOrders, targetCiv);
+      if (live) setMetaState({ civ: targetCiv, map });
+    }, 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [listMetaMod, listMetaError, targetCiv]);
+
+  useEffect(() => {
+    if (!focusId || currentInvalid || typeof document === 'undefined') return;
+    if (!buildOrders.some((b) => b.id === focusId)) return;
+    document.getElementById(`bo-${focusId}`)?.scrollIntoView({ block: 'start' });
+  }, [focusId, currentInvalid, groups, metaState]);
+
+  const orderPath = (id: string) => {
+    const next = new URLSearchParams(sp);
+    next.set('bo', id);
+    next.delete('step');
+    next.delete('view');
+    return `/builds?${next}`;
+  };
+  const selectCiv = (en: string) => {
+    const next = new URLSearchParams(sp);
+    if (en) next.set('civ', en);
+    else next.delete('civ');
+    setSp(next, { replace: true });
+  };
+  const retry = () => {
+    setListMetaError(false);
+    setAttempt((n) => n + 1);
+  };
+
+  const metaMap = metaState?.civ === targetCiv ? metaState.map : undefined;
+  const showInfeasible = expandedInfeasibleCiv === targetCiv && !!activeCiv;
+  const loadingSelected = !!activeCiv && !listMetaMod && !listMetaError;
+  const recCount = groups?.recommended.length ?? 0;
+  const recLabel = groups?.recommendKind === 'listed' ? '资料标注适用' : '常见开局参考';
+  const simSupported = activeCiv && listMetaMod ? listMetaMod.civSimSupported(activeCiv.en) : true;
+
+  const overview = (() => {
+    if (!activeCiv)
+      return (
+        <p className="bo-overview is-info">
+          <Icon name="info" />
+          <span>选定文明后，下方自动按该文明重算到达时间、置顶适配战术，并收起缺少核心兵种的开局。</span>
+        </p>
+      );
+    if (loadingSelected)
+      return (
+        <p className="bo-overview is-info" role="status">
+          <Icon name="info" />
+          <span>正在按{activeCiv.zh}整理开局与到达时间…</span>
+        </p>
+      );
+    if (listMetaError) return null;
+    if (!groups) return null;
+    if (!simSupported)
+      return (
+        <p className="bo-overview is-warn">
+          <Icon name="triangle-alert" />
+          <span>{activeCiv.zh}经济加成暂未计入模拟，到达时间暂按通用估算</span>
+        </p>
+      );
+    return (
+      <p className="bo-overview is-good">
+        <Icon name="check" />
+        <span>
+          <CountText n={groups.feasible.length} suffix="套可用" />
+          {recCount > 0 && (
+            <>
+              （<CountText n={recCount} suffix={`套${recLabel}已置顶`} />）
+            </>
+          )}
+          {groups.infeasible.length > 0 && (
+            <>
+              ，<CountText n={groups.infeasible.length} suffix="套因缺核心兵种已折叠" />
+            </>
+          )}
+          {groups.infeasible.length > 0 || recCount === 0 ? ' · ' : '· '}到达时间已按{activeCiv.zh}实算
+        </span>
+      </p>
+    );
+  })();
+
+  const cardFor = (
+    order: BuildOrder,
+    options: {
+      recommendation?: 'listed' | 'generic' | null;
+      feasible?: boolean;
+      missingUnits?: readonly import('../../domain/buildFeasibility').MissingCoreUnit[];
+      degraded?: boolean;
+    } = {},
+  ) => {
+    const feasible = options.feasible ?? true;
+    const meta = metaMap?.[order.id];
+    return (
+      <BuildOrderCard
+        key={order.id}
+        order={order}
+        to={orderPath(order.id)}
+        meta={meta}
+        timePending={!meta?.time}
+        feasible={feasible}
+        missingUnits={options.missingUnits ?? []}
+        recommendation={options.recommendation ?? null}
+        degraded={options.degraded ?? false}
+      />
+    );
+  };
+  const renderGrid = (orders: readonly BuildOrder[], recommendation: 'listed' | 'generic' | null = null) => (
+    <ul className="bo-catalog-list">{orders.map((order) => cardFor(order, { recommendation }))}</ul>
+  );
+
+  const statusPill = !activeCiv ? (
+    <>
+      通用预览 · <CountText n={buildOrders.length} suffix="套" />
+    </>
+  ) : loadingSelected ? (
+    `${activeCiv.zh} · 正在加载…`
+  ) : listMetaError ? (
+    `${activeCiv.zh} · 通用步骤预览`
+  ) : groups ? (
+    <>
+      {activeCiv.zh} · <CountText n={groups.feasible.length} suffix="套可用" />
+    </>
+  ) : (
+    `${activeCiv.zh} · 正在加载…`
+  );
+
+  return (
+    <section className="pane" id="builds">
+      <Breadcrumbs />
+      <header className="bo-catalog-head">
+        <p className="ds-kicker">
+          <span className="ds-diamond" aria-hidden="true" />
+          <span>BUILD ORDERS</span>
+        </p>
+        <h1 className="page-heading bo-catalog-title">开局流程</h1>
+        <p className="bo-catalog-lede">先选择文明，再挑选适合该文明的开局战术。</p>
+      </header>
+      {invalidBo && (
+        <p className="note" role="status">
+          链接中的开局无效，已显示全部开局。
+        </p>
+      )}
+
+      <section className="bo-step bo-step1" aria-labelledby="bo-step1-title">
+        <div className="bo-step-head">
+          <span className="bo-step-no is-active">01</span>
+          <h2 id="bo-step1-title">选择文明</h2>
+          {!activeCiv && (
+            <span className="bo-step-side">
+              <span className="num nw">{civs.length} 个</span>文明均支持实时经济模拟
+            </span>
+          )}
+        </div>
+        <div className="bo-civ-row">
+          <div className="bo-civ-picker">
+            <CivPicker
+              id="bociv"
+              label="选择文明"
+              none="不指定（按通用预览）"
+              emptyText={`搜索或选择文明（全部 ${civs.length} 个）`}
+              value={activeCiv?.en ?? ''}
+              onChange={selectCiv}
+            />
+          </div>
+          {activeCiv && (
+            <div className="bo-civ-actions">
+              <Link className="bo-civ-action" to={`/civ/${encodeURIComponent(activeCiv.en)}`}>
+                查看{activeCiv.zh}详情
+                <Icon name="arrow-right" />
+              </Link>
+              <button type="button" className="bo-civ-action is-ghost" aria-label="清除当前文明，恢复通用预览" onClick={() => selectCiv('')}>
+                <Icon name="x" />
+                清除文明
+              </button>
+            </div>
+          )}
+        </div>
+        {overview}
+      </section>
+
+      {listMetaError && (
+        <div className="bo-load-error" role="alert">
+          <Icon name="triangle-alert" />
+          <span>开局数据加载失败，暂显示全部通用步骤。</span>
+          <button type="button" onClick={retry}>
+            重试
+          </button>
+        </div>
+      )}
+
+      <section className="bo-step bo-step2" aria-labelledby="bo-step2-title">
+        <div className="bo-step-head">
+          <span className={`bo-step-no${activeCiv ? ' is-active' : ''}`}>02</span>
+          <h2 id="bo-step2-title">选择开局战术</h2>
+          <span className="bo-step-pill">{statusPill}</span>
+        </div>
+
+        {loadingSelected ? (
+          <p className="note bo-catalog-loading" role="status" data-t="catalog-loading">
+            正在按{activeCiv.zh}整理可用开局与到达时间…
+          </p>
+        ) : listMetaError ? (
+          <ul className="bo-catalog-list">{buildOrders.map((order) => cardFor(order, { degraded: true }))}</ul>
+        ) : !activeCiv ? (
+          renderGrid(buildOrders)
+        ) : groups ? (
+          <>
+            {groups.recommended.length > 0 && (
+              <>
+                <div className="bo-group-head">
+                  <span>{groups.recommendKind === 'listed' ? '适配推荐' : '常见开局参考'}</span>
+                  <CountText n={groups.recommended.length} suffix="套" />
+                </div>
+                {renderGrid(groups.recommended, groups.recommendKind === 'listed' ? 'listed' : 'generic')}
+              </>
+            )}
+            {groups.otherFeasible.length > 0 && (
+              <>
+                {groups.recommended.length > 0 && (
+                  <div className="bo-group-head">
+                    <span>其余可执行开局</span>
+                    <CountText n={groups.otherFeasible.length} suffix="套" />
+                  </div>
+                )}
+                {renderGrid(groups.otherFeasible)}
+              </>
+            )}
+            {groups.infeasible.length > 0 && (
+              <div className="bo-infeasible">
+                <button
+                  type="button"
+                  className="bo-infeasible-toggle"
+                  aria-expanded={showInfeasible}
+                  aria-controls="bo-infeasible-list"
+                  onClick={() => setExpandedInfeasibleCiv(showInfeasible ? null : targetCiv)}
+                >
+                  <Icon name="circle-alert" />
+                  <span className="bo-infeasible-title">
+                    不适用{activeCiv.zh}（<CountText n={groups.infeasible.length} suffix="套" />）
+                  </span>
+                  <span className="bo-infeasible-sub">缺少核心兵种</span>
+                  <span className="bo-infeasible-action">
+                    {showInfeasible ? '收起' : '展开查看'}
+                    <Icon name={showInfeasible ? 'chevron-up' : 'chevron-down'} />
+                  </span>
+                </button>
+                {showInfeasible && (
+                  <ul className="bo-catalog-list bo-infeasible-list" id="bo-infeasible-list">
+                    {groups.infeasible.map((entry) => cardFor(entry.order, { feasible: false, missingUnits: entry.missingUnits }))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        ) : null}
+      </section>
+      <p className="bo-feedback-empty">
+        <FeedbackLink kind="data" />
+      </p>
+    </section>
+  );
 }
 
+/** #/builds：外层只负责链接清理与时间线分流，目录懒加载在 BuildCatalog 内发生。 */
 export default function BuildOrderList() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
-  const meta = useListMeta();
   const bo = sp.get('bo');
   // issue 772：非法 bo 静默退回列表时给出提示并清掉坏参数，避免再次分享还是坏链接。
   // 地址栏被 replace 成干净地址后，提示靠 history state 保留一次；换到别的链接即清除。
@@ -54,141 +372,18 @@ export default function BuildOrderList() {
     const nextState = currentInvalid ? { ...((location.state as Record<string, unknown> | null) ?? {}), buildsInvalidBo: true } : location.state;
     setSp(next, { replace: true, state: nextState });
   }, [currentInvalid, staleView, sp, setSp, location.state]);
-  useEffect(() => {
-    if (!focusId || currentInvalid || typeof document === 'undefined') return;
-    if (!buildOrders.some((b) => b.id === focusId)) return;
-    document.getElementById(`bo-${focusId}`)?.scrollIntoView({ block: 'start' });
-  }, [focusId, meta, currentInvalid]);
-  if (bo && buildOrders.some((b) => b.id === bo))
+  const isTimeline = !!bo && buildOrders.some((b) => b.id === bo);
+  if (isTimeline)
     return (
       <>
         <BuildContext params={sp} />
         <TimelineLoader />
       </>
     );
-  const orderPath = (id: string) => {
-    const next = new URLSearchParams(sp);
-    next.set('bo', id);
-    next.delete('step');
-    next.delete('view');
-    return `/builds?${next}`;
-  };
-  const civName = (en: string) => civByEn(en)?.zh ?? en;
-  const scale = (id: string, vils: number, age: number) => `${vils} ${id === 'hybrid-fish-18' ? '村民' : '人口'}${AGE[age] ?? ''}`;
   return (
-    <section className="pane" id="builds">
-      <Breadcrumbs />
-      <header className="bo-catalog-head">
-        <p className="ds-kicker">
-          <span className="ds-diamond" aria-hidden="true" />
-          <span>BUILD ORDERS</span>
-        </p>
-        <h1 className="page-heading bo-catalog-title">开局流程</h1>
-        <p className="bo-catalog-lede">比较并选择一套开局，再查看时间线。</p>
-        <p className="bo-catalog-meta">
-          <span className="nw">
-            <span className="num">{buildOrders.length}</span> 个主流开局
-          </span>
-        </p>
-      </header>
-      {invalidBo && (
-        <p className="note" role="status">
-          链接中的开局无效，已显示全部开局。
-        </p>
-      )}
+    <>
       <BuildContext params={sp} />
-      <ul className="bo-catalog-list">
-        {buildOrders.map((b) => {
-          const time = meta?.[b.id]?.time;
-          const civs = sortCivs(b.civs, meta?.[b.id]?.unsupported);
-          return (
-            <li key={b.id} id={`bo-${b.id}`} className="bo-catalog-item" data-t="build-order">
-              <div>
-                <h2 className="bo-catalog-name">
-                  <Link to={orderPath(b.id)}>{b.name.zh}</Link>
-                </h2>
-                <p className="bo-catalog-facts">
-                  <span className="bo-catalog-en">{b.name.en}</span>
-                  <span className="bo-catalog-dot" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="num nw">{scale(b.id, b.target.vils, b.target.age)}</span>
-                  <span className="bo-catalog-dot" aria-hidden="true">
-                    ·
-                  </span>
-                  <span>{displayBuildMap(b.map)}</span>
-                  {time && (
-                    <>
-                      <span className="bo-catalog-dot" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="num nw bo-catalog-time" data-t="bo-time">
-                        {time}
-                      </span>
-                      <span className="bo-catalog-basis">
-                        ，<span data-t="bo-basis">按通用计</span>
-                      </span>
-                    </>
-                  )}
-                </p>
-                <p className="bo-catalog-summary">
-                  <NumUnitText text={b.summary} />
-                </p>
-                <p className="bo-catalog-civs">
-                  <span className="bo-catalog-caption">资料标注适用文明</span>
-                  {civs.length
-                    ? civs.map((c, i) => {
-                        const off = meta?.[b.id]?.unsupported?.includes(c);
-                        return (
-                          <span key={c}>
-                            {i > 0 && (
-                              <span className="bo-catalog-sep" aria-hidden="true">
-                                ·
-                              </span>
-                            )}
-                            <Link
-                              className={off ? 'bo-catalog-civ is-off' : 'bo-catalog-civ'}
-                              to={`/civ/${encodeURIComponent(c)}`}
-                              data-t="bo-civ"
-                              data-off={off ? '' : undefined}
-                            >
-                              {civName(c)}
-                              {off && (
-                                <small className="tl-civ">
-                                  <Ban size={12} aria-hidden /> 加成未计入
-                                </small>
-                              )}
-                            </Link>
-                          </span>
-                        );
-                      })
-                    : '通用'}
-                </p>
-              </div>
-              <div className="bo-catalog-actions">
-                <Link className="bo-catalog-go" to={orderPath(b.id)}>
-                  查看时间线
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {RELATED.length > 0 && (
-        <section className="bo-related" aria-labelledby="builds-related">
-          <h2 id="builds-related">相关参考</h2>
-          <ul>
-            {RELATED.map(([label, href]) => (
-              <li key={href}>
-                <Link to={href}>{label}</Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <p className={RELATED.length ? undefined : 'bo-feedback-empty'}>
-        <FeedbackLink kind="data" />
-      </p>
-    </section>
+      <BuildCatalog sp={sp} setSp={setSp} invalidBo={invalidBo} focusId={focusId} currentInvalid={currentInvalid} />
+    </>
   );
 }

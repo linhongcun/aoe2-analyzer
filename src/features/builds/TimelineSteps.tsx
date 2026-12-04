@@ -101,7 +101,7 @@ export function TimelineSteps({
               data-start-at={s.startAt}
               data-row-at={rowTime(s)}
               className={`${bad.has(i) ? 'is-bad' : ''}${open ? ' is-sel' : ''}`}
-              aria-selected={open}
+              data-selected={open ? 'true' : undefined}
             >
               <button
                 type="button"

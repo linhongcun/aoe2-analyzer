@@ -46,7 +46,7 @@ for (const scheme of ['light', 'dark'] as const)
     const row = page.locator('.tl-steps > li').nth(8);
     const btn = row.locator('.tl-step');
     await btn.tap().catch(() => btn.click());
-    await expect(row).toHaveAttribute('aria-selected', 'true');
+    await expect(row).toHaveAttribute('data-selected', 'true');
     await btn.focus();
     await btn.hover();
     const segs = row.locator('[data-t="row-seg"]');

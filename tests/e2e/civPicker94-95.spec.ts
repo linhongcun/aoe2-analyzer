@@ -28,11 +28,7 @@ const fg = (page: Page, sel: string) =>
 
 async function open(page: Page) {
   await page.goto('./#/builds?bo=scouts-18');
-  const set = page.getByRole('button', { name: /^设置/ });
-  if ((page.viewportSize()?.width ?? 1280) < 900) {
-    await set.click();
-    await page.getByRole('dialog', { name: '设置' }).locator('#tlciv').click();
-  } else await page.locator('#tlciv').click();
+  await page.locator('#tlciv').click();
   await expect(page.locator('.cp-q')).toBeFocused();
 }
 

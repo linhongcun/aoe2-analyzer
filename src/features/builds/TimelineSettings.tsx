@@ -1,90 +1,95 @@
 import { WALK } from '../../domain/buildSim';
-import { simSupport, simSupportNote, simSupportTitle } from '../../domain/simSupport';
-import { CivPicker } from '../../shared/ui/CivPicker';
-import type { TimelineQuery } from './timelineModel';
+import type { TimelineQuery } from './useTimelineSettings';
 
-const PRESETS = [
-  ['近', WALK.presets.near],
-  ['中', WALK.presets.mid],
-  ['远', WALK.presets.far],
-] as const;
-
+/** 时间线经济设置：走路距离与自动造房。文明是页面主流程控件，不进抽屉。 */
 export function TimelineSettings({
   q,
-  unsupported,
-  noHouses,
-  noNeedZh,
+  noHouses = false,
   set,
+  patch,
+  showReset = false,
 }: {
   q: TimelineQuery;
-  unsupported: boolean;
-  noHouses: boolean;
-  noNeedZh: string;
+  civ: string;
+  unsupported?: boolean;
+  noHouses?: boolean;
   set: (key: string, value: string | null) => void;
+  patch: (kv: Record<string, string | null>) => void;
+  showReset?: boolean;
 }) {
-  const dot = (on: boolean) => on && <span className="tl-dot" aria-label="非默认" />;
+  const changed = (q.dist !== WALK.default ? 1 : 0) + (q.house ? 0 : 1);
   return (
-    <>
-      <span className="tl-ctl">
-        文明{' '}
-        <CivPicker
-          id="tlciv"
-          label="文明"
-          none="通用"
-          isEnabled={simSupport}
-          disabledGroup="暂不支持 · 文明加成尚未计入"
-          disabledNote="文明加成尚未计入"
-          disabledNoteFor={simSupportNote}
-          disabledTitleFor={simSupportTitle}
-          value={unsupported ? '' : q.civ}
-          onChange={(en) => set('civ', en || null)}
-        />
-        {dot(q.civ !== '')}
-      </span>
-      <div className="tl-settings-economy">
-        <div className="tl-seg" role="radiogroup" aria-label="走路距离预设">
-          {PRESETS.map(([zh, d]) => (
-            <button key={d} type="button" role="radio" aria-checked={q.dist === d} aria-label={zh} onClick={() => set('dist', String(d))}>
-              {zh} {d}
+    <div className="tl-settings-economy">
+      <label className="tl-ctl tl-ctl-dist">
+        <span className="tl-ctl-label">走路距离</span>
+        <span className="tl-seg" role="radiogroup" aria-label="走路距离预设">
+          {(
+            [
+              ['近', 2],
+              ['中', 4],
+              ['远', 7],
+            ] as const
+          ).map(([label, d]) => (
+            <button
+              key={d}
+              type="button"
+              role="radio"
+              aria-checked={q.dist === d}
+              aria-label={label}
+              className={q.dist === d ? 'act' : ''}
+              onClick={() => set('dist', String(d))}
+            >
+              {label}
             </button>
           ))}
-        </div>
-        <label className="tl-ctl">
-          走路距离
-          <input
-            type="range"
-            min={WALK.min}
-            max={WALK.max}
-            value={q.dist}
-            aria-label="走路距离"
-            aria-valuemin={WALK.min}
-            aria-valuemax={WALK.max}
-            aria-valuenow={q.dist}
-            onChange={(e) => set('dist', e.target.value)}
-          />
-          <span className="tl-num">{q.dist} 格</span>
-          {dot(q.dist !== WALK.default)}
-        </label>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={noHouses ? false : q.house}
-          aria-disabled={noHouses || undefined}
-          disabled={noHouses}
-          className="tl-switch"
-          data-t="auto-house"
-          onClick={() => set('house', q.house ? '0' : '1')}
-        >
-          自动造房 <span className="tl-knob" aria-hidden />
-          {!noHouses && dot(!q.house)}
-        </button>
-        {noHouses && (
-          <span className="tl-no-need" data-t="no-need">
-            {noNeedZh}
-          </span>
-        )}
-        <span className="note">羊和浆果按近距离计{!q.house && ' · 关掉可以看到不造房会卡在哪'}</span>
-      </div>
-    </>
+        </span>
+        <input
+          className="tl-range"
+          type="range"
+          min={WALK.min}
+          max={WALK.max}
+          step={1}
+          value={q.dist}
+          aria-label="走路距离"
+          aria-valuemin={WALK.min}
+          aria-valuemax={WALK.max}
+          aria-valuenow={q.dist}
+          aria-valuetext={`${q.dist} 格`}
+          onChange={(e) => set('dist', e.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={q.house}
+        className="tl-switch"
+        data-t="auto-house"
+        disabled={noHouses}
+        aria-disabled={noHouses || undefined}
+        onClick={() => set('house', q.house ? '0' : null)}
+      >
+        <span className="tl-switch-track" aria-hidden>
+          <span className="tl-switch-thumb" />
+        </span>
+        自动造房
+      </button>
+      <p className="note tl-setnote">羊和浆果按近距离计，其他资源按所选距离计；自动造房默认开，关掉可以看到不造房会卡在哪。</p>
+      {showReset && (
+        <>
+          <div className="tl-setfoot">
+            {changed > 0 && (
+              <button type="button" className="tl-reset" onClick={() => patch({ dist: null, house: null })}>
+                恢复默认
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
+}
+
+/** 移动端「设置」按钮上的徽标：只统计经济参数非默认项数，不含文明。 */
+export function settingsChangedCount(q: TimelineQuery): number {
+  return (q.dist !== WALK.default ? 1 : 0) + (q.house ? 0 : 1);
 }
