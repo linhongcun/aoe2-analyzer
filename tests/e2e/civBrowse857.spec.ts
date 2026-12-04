@@ -297,7 +297,7 @@ test('默认和无效来源可回全部文明，窄屏键盘返回保持可用',
     await expect(listLink).toHaveAttribute('href', '#/civs');
     await expect(listLink).toHaveAccessibleDescription(note);
   }
-  await identity.getByRole('button', { name: '复制链接' }).focus();
+  await identity.locator('#civ-head-switch').focus();
   await page.keyboard.press('Tab');
   await expect(listLink).toBeFocused();
   expect((await listLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);

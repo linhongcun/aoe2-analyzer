@@ -79,12 +79,13 @@ export function DetailSource({ note = '基础数值，未含文明加成与科�
   );
 }
 
-export function CopyPageLink() {
+export function CopyPageLink({ variant = 'default' }: { variant?: 'default' | 'icon' } = {}) {
   const loc = useLocation();
   const [state, setState] = useState<'idle' | 'copied' | 'fallback'>('idle');
   const [fallbackUrl, setFallbackUrl] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
+  const isIcon = variant === 'icon';
   const copy = async () => {
     clearTimeout(timer.current);
     let url = window.location.href;
@@ -100,11 +101,34 @@ export function CopyPageLink() {
     }
   };
   return (
-    <div className="detail-copy">
-      <button type="button" className="detail-copy-button" aria-label="复制链接" onClick={copy}>
+    <div className={isIcon ? 'detail-copy is-icon-only' : 'detail-copy'}>
+      <button
+        type="button"
+        className={isIcon ? (state === 'copied' ? 'detail-copy-button is-icon-only is-copied' : 'detail-copy-button is-icon-only') : 'detail-copy-button'}
+        aria-label="复制链接"
+        title={isIcon ? '复制链接' : undefined}
+        onClick={copy}
+      >
         <Icon name={state === 'copied' ? 'check' : 'copy'} />
-        <span role="status">{state === 'copied' ? '链接已复制' : '复制链接'}</span>
+        {isIcon ? (
+          <span className="detail-copy-sr" role="status">
+            {state === 'copied' ? '链接已复制' : ''}
+          </span>
+        ) : (
+          <span role="status">{state === 'copied' ? '链接已复制' : '复制链接'}</span>
+        )}
       </button>
+      {isIcon && state === 'idle' && (
+        <span className="detail-copy-tip" aria-hidden="true">
+          复制链接
+        </span>
+      )}
+      {isIcon && state === 'copied' && (
+        <span className="detail-copy-toast" aria-hidden="true">
+          <Icon name="check" />
+          <span>链接已复制</span>
+        </span>
+      )}
       {state === 'fallback' && (
         <label className="detail-copy-fallback">
           请复制页面链接

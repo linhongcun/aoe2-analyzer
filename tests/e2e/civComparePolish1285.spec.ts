@@ -11,7 +11,8 @@ test.describe('issue 1285 civ detail and compare polish', () => {
       await page.goto('./#/civ/Franks');
       const actions = page.locator('.civ-identity-actions');
       const firstInteractive = actions.locator('button, a').first();
-      await expect(firstInteractive).toHaveAttribute('id', 'civ-head-switch');
+      await expect(firstInteractive).toHaveAttribute('data-testid', 'civ-head-techtree');
+      await expect(firstInteractive).toContainText('查看科技树');
 
       const trigger = page.locator('#civ-head-switch');
       const box = await trigger.boundingBox();
