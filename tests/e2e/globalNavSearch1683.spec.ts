@@ -138,7 +138,7 @@ test('Issue 1683 AC02 桌面三组 13 项、宽屏三列窄桌面两列、首页
     await expect(page.locator('#home .home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
     await expect(page.locator('#home .home-group')).toHaveCount(3);
     expect(await page.locator('#home .home-group a').count()).toBe(18);
-    await expect(page.locator('#home .home-group-desc')).toHaveCount(3);
+    await expect(page.locator('#home .home-group-desc')).toHaveCount(0);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
     if ((await page.getByRole('button', { name: '工具', exact: true }).getAttribute('aria-expanded')) !== 'true') {

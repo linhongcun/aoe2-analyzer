@@ -1,6 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { StaticRouter } from 'react-router-dom/server';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { civs } from '../../src/data';
 import Home from '../../src/features/home/components/Home';
@@ -13,6 +15,22 @@ const home = (search = '') => renderToStaticMarkup(createElement(StaticRouter, {
 const coreHtml = (html: string) => html.match(/<section class="home-core"[\s\S]*?<\/section>/)?.[0] ?? '';
 const coreCardHtml = (html: string, key: string) => html.match(new RegExp(`<a class="home-core-card"[^>]*data-k="${key}"[\\s\\S]*?<\\/a>`))?.[0] ?? '';
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, '');
+
+function textOfInstance(instance: ReactTestInstance): string {
+  const walk = (node: unknown): string => {
+    if (typeof node === 'string') return node;
+    if (!node || typeof node !== 'object') return '';
+    if (Array.isArray(node)) return node.map(walk).join('');
+    const children = (node as { children?: unknown }).children;
+    return Array.isArray(children) ? children.map(walk).join('') : '';
+  };
+  return walk(instance);
+}
+
+function hostByClass(view: ReactTestRenderer, type: string, className: string): ReactTestInstance[] {
+  return view.root.findAll((node) => node.type === type && typeof node.props.className === 'string' && node.props.className.split(/\s+/).includes(className));
+}
+
 const HOME_CORE_DESC = {
   civs: '查文明加成、特色单位和科技',
   units: '查属性、克制和升级路线',
@@ -126,15 +144,66 @@ describe('首页门面 #876 / issue 1777', () => {
     expect(PAGES.find((page) => page.key === 'production')?.searchSub).toBe('查看生产供给、训练费用和跨文明训练对照。');
   });
 
-  it('默认全部 Tab 渲染三组分组语义与经济子组终稿计数', () => {
+  it('默认全部 Tab 渲染三组分组语义与经济子组终稿计数且不渲染整组用途句', () => {
     const html = home();
+    expect(html).not.toContain('home-group-desc');
     for (const group of HOME_GROUPS) {
       expect(html).toContain(`data-group="${group.key}"`);
       expect(html).toContain(`aria-labelledby="home-${group.key}"`);
-      expect(html).toContain(group.desc);
+      expect(html).toContain(`<h3 class="home-group-title" id="home-${group.key}">${group.title}</h3>`);
+      expect(html).toContain(`<span class="num nw">${group.sections.length} 项</span>`);
+      expect(html).not.toContain(group.desc);
     }
     expect(html).toContain('产能与开局 · <span class="num nw">3 项</span>');
     expect(html).toContain('建造与金流 · <span class="num nw">3 项</span>');
+  });
+
+  it('点击单分类 Tab 后使用视觉隐藏三级标题且切回全部恢复 18 项', async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(MemoryRouter, { initialEntries: ['/'] }, createElement(Home)));
+    });
+
+    try {
+      for (const group of HOME_GROUPS) expect(group.desc.length).toBeGreaterThan(0);
+      for (const item of [
+        { key: 'combat', cards: 4 },
+        { key: 'economy', cards: 6 },
+        { key: 'reference', cards: 8 },
+      ] as const) {
+        const group = HOME_GROUPS.find((entry) => entry.key === item.key);
+        expect(group).toBeDefined();
+        const tab = view.root.findByProps({ id: `home-tab-${item.key}` });
+        await act(async () => {
+          tab.props.onClick();
+        });
+
+        expect(hostByClass(view, 'div', 'home-group-head')).toHaveLength(0);
+        expect(hostByClass(view, 'p', 'home-group-count')).toHaveLength(0);
+        expect(hostByClass(view, 'a', 'home-card')).toHaveLength(item.cards);
+        const hiddenTitles = hostByClass(view, 'h3', 'sr-only');
+        expect(hiddenTitles).toHaveLength(1);
+        expect(hiddenTitles[0]!.props.id).toBe(`home-${item.key}`);
+        expect(textOfInstance(hiddenTitles[0]!)).toBe(group!.title);
+        const subgroupTitles = hostByClass(view, 'h4', 'home-subgroup-title');
+        if (item.key === 'economy') {
+          expect(subgroupTitles.map(textOfInstance)).toEqual(['产能与开局 · 3 项', '建造与金流 · 3 项']);
+        } else {
+          expect(subgroupTitles).toHaveLength(0);
+        }
+      }
+
+      const allTab = view.root.findByProps({ id: 'home-tab-all' });
+      await act(async () => {
+        allTab.props.onClick();
+      });
+      expect(hostByClass(view, 'div', 'home-group-head')).toHaveLength(3);
+      expect(hostByClass(view, 'h3', 'sr-only')).toHaveLength(0);
+      expect(hostByClass(view, 'a', 'home-card')).toHaveLength(18);
+      expect(hostByClass(view, 'p', 'home-group-count').map(textOfInstance)).toEqual(['4 项', '6 项', '8 项']);
+    } finally {
+      act(() => view.unmount());
+    }
   });
 
   it('heroStats 纯函数输出随注入数据联动', () => {
