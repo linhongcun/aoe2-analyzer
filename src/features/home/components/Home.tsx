@@ -150,11 +150,14 @@ function HomeContent() {
             const subs = splitGroupSubgroups(group, group.sections);
             return (
               <section key={group.key} className="home-group" data-group={group.key} aria-labelledby={`home-${group.key}`}>
-                <div className="home-group-head">
-                  <h3 className="home-group-title" id={`home-${group.key}`}>{group.title}</h3>
-                  <p className="home-group-count"><span className="num nw">{group.sections.length}</span> 项</p>
-                  <p className="home-group-desc">{group.desc}</p>
-                </div>
+                {tab === 'all' ? (
+                  <div className="home-group-head">
+                    <h3 className="home-group-title" id={`home-${group.key}`}>{group.title}</h3>
+                    <p className="home-group-count"><span className="num nw">{group.sections.length} 项</span></p>
+                  </div>
+                ) : (
+                  <h3 className="sr-only" id={`home-${group.key}`}>{group.title}</h3>
+                )}
                 {subs ? (
                   <div className="home-subgroups">
                     {subs.map((sg) => (
