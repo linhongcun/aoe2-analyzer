@@ -306,7 +306,7 @@ test('#1322 升级前后对比：单侧无普攻展示胜负与时长且无普�
   expect(errors).toEqual([]);
 });
 
-test('#1322 图 4 & 验收 7：单位详情准确度与落点散布在 360 深色保留 0% 并改写 PK 口径，常规远程不变', async ({ page }) => {
+test('#1322 图 4 & 验收 7：单位详情 0% 白话澄清与常规远程紧凑行', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -319,18 +319,22 @@ test('#1322 图 4 & 验收 7：单位详情准确度与落点散布在 360 深�
   ] as const) {
     await openWithTheme(page, `./#/unit/${id}`, 360, 'dark');
     await expect(page.locator('#unit h1')).toContainText(name);
-    const panel = page.locator('[data-accuracy="boundary"]');
+    const panel = page.locator('[data-accuracy="panel"]');
     await expect(panel.locator('[data-accuracy="percent"]')).toHaveText('0%');
-    await expect(panel).toContainText('目录准确度 0% 不表示打不中。单位 PK 把每次主弹都算作命中主目标，这是主弹对单个目标的输出上限。');
+    await expect(panel).toContainText('目录 0% 不表示打不中，主弹照常命中主目标。');
     await expect(panel).not.toContainText('进入单位 PK 的期望命中');
+    await expect(panel).not.toContainText('落点散布');
     await checkLayoutAndNumbers(page, '[data-accuracy="panel"]', 360);
     const axe = await new AxeBuilder({ page }).include('[data-accuracy="panel"]').withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(axe.violations, `unit ${id} axe`).toEqual([]);
   }
 
-  // 常规远程步弓手保持原文
   await page.goto('./#/unit/4');
-  await expect(page.locator('[data-accuracy="boundary"]')).toContainText('目录百分比读数；进入单位 PK 的期望命中。');
+  const normal = page.locator('[data-accuracy="panel"]');
+  await expect(normal.locator('[data-accuracy="percent"]')).toHaveText('80%');
+  await expect(normal).toContainText('受弹道学影响');
+  await expect(normal).not.toContainText('落点散布');
+  await expect(normal).not.toContainText('进入单位 PK 的期望命中');
 
   expect(errors).toEqual([]);
 });

@@ -64,7 +64,7 @@ test('#1283 首屏属性置顶、前摇两位小数、右栏训练摘要与深�
         .include('#unit-core')
         .include('.ud-cost-col')
         .include('.ud-garrison-empty')
-        .include('.ud-cr-compact-wrap')
+        .include('#unit-notes')
         .withRules(['color-contrast'])
         .analyze();
       expect(axe.violations, JSON.stringify(axe.violations)).toEqual([]);
@@ -184,36 +184,34 @@ test('#1283 驻军空态就地 CivPicker 不溢屏、仅列可训练文明并同
   }
 });
 
-test('#1283 目标招降抗性压缩态与完整态边界覆盖', async ({ page }) => {
+test('#1283 目标招降抗性按需紧凑态边界覆盖', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const panel = page.getByRole('region', { name: '目标招降抗性' });
+  const panel = page.locator('[data-conversion-target=panel]');
 
   await page.goto('./#/unit/569');
-  await expect(panel).toHaveAttribute('data-conversion-compact', 'true');
-  await expect(panel.locator('details.ud-cr-compact')).not.toHaveAttribute('open', '');
-  await panel.locator('summary.ud-cr-compact-summary').click();
-  await expect(panel.locator('details.ud-cr-compact')).toHaveAttribute('open', '');
-  await expect(panel.locator('.ud-cr-compact-toggle')).toContainText('收起详情');
-  await expect(panel.locator('.ud-cr-stat dd:first-of-type')).toHaveText(['0', '0', '0']);
+  await expect(panel).toHaveCount(0);
 
   await page.goto('./#/unit/448');
-  await expect(panel).not.toHaveAttribute('data-conversion-compact', 'true');
-  await expect(panel.locator('.ud-cr-stat dd:first-of-type')).toHaveText(['2', '+3', '+1']);
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('自带抗性');
+  await expect(panel).toContainText('机会修正 2');
+  await expect(panel).toContainText('+3 / +1');
+  await expect(panel.getByRole('link', { name: /虔诚/ })).toBeVisible();
+  await expect(panel.getByRole('link', { name: /信念/ })).toBeVisible();
+  await expect(panel.getByRole('link', { name: /僧侣招降机制/ })).toBeVisible();
 
   await page.goto('./#/unit/873');
-  await expect(panel).not.toHaveAttribute('data-conversion-compact', 'true');
-  await expect(panel.locator('[data-conversion-target="bengali"]')).toBeVisible();
+  await expect(panel.locator('[data-conversion-target="bengali"]')).toContainText('仅孟加拉适用');
+  await expect(panel).not.toContainText('自带抗性');
 
   await page.goto('./#/unit/873?civ=Bengalis');
-  await expect(panel).not.toHaveAttribute('data-conversion-compact', 'true');
-  await expect(panel.locator('[data-conversion-target="bengali"]')).toContainText('当前已选：孟加拉');
+  await expect(panel.locator('[data-conversion-target="bengali"]')).toContainText('孟加拉加成');
 
   await page.goto('./#/unit/873?civ=Gurjaras');
-  await expect(panel).toHaveAttribute('data-conversion-compact', 'true');
-  await expect(panel.locator('details.ud-cr-compact')).not.toHaveAttribute('open', '');
+  await expect(panel).toHaveCount(0);
 
   await page.goto('./#/unit/125');
-  await expect(panel).toHaveAttribute('data-conversion-compact', 'true');
+  await expect(panel).toHaveCount(0);
   await expect(page.locator('#conversion')).toBeVisible();
 });
 

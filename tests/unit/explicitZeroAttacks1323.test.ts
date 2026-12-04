@@ -281,16 +281,16 @@ describe('#1323 显式零值攻击类别与负护甲伤害结算', () => {
   it('验收 4：UnitNotes 过滤零值加成，4 个全零加成单位不出现空表，代表单位不显示 +0', () => {
     const renderNotes = (u: Unit) =>
       renderToStaticMarkup(
-        createElement(StaticRouter, { location: `/unit/${u.id}` }, createElement(UnitNotes, { u, catalog: units, relation: null, techs, invalid: false })),
+        createElement(StaticRouter, { location: `/unit/${u.id}` }, createElement(UnitNotes, { u, relation: null, techs, invalid: false })),
       );
 
     for (const id of [74, 1811, 2703, 2704]) {
       const html = renderNotes(byId[id]!);
-      expect(html, `unit ${id} should not render empty BonusTable`).not.toContain('本单位对其他单位的攻击加成');
+      expect(html, `unit ${id} should not render empty BonusTable`).not.toContain('攻击加成');
     }
 
     const skHtml = renderNotes(byId[7]!);
-    expect(skHtml).toContain('本单位对其他单位的攻击加成');
+    expect(skHtml).toContain('攻击加成');
     expect(skHtml).toContain('弓手');
     expect(skHtml).toContain('长矛兵');
     expect(skHtml).not.toContain('骑射手');

@@ -540,19 +540,6 @@
   color: var(--color-muted);
   font-size: 13px;
 }
-.ud-arms {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ud-arms li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--color-line);
-  font-size: 14px;
-}
 .ud-desc {
   margin: 0;
   color: var(--color-text-2);

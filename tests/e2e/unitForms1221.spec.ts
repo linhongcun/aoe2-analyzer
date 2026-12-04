@@ -63,11 +63,11 @@ test('每个目标直链的属性、边界与窄屏版式', async ({ page }) => 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (id === 1980) {
       await expect(page.locator('.ud-form-warn')).toHaveCount(0);
-      await expect(page.locator('[data-accuracy="boundary"]')).toBeVisible();
-      await expect(page.locator('[data-accuracy="boundary"]')).toContainText('不表示打不中');
+      await expect(page.locator('[data-accuracy="panel"]')).toBeVisible();
+      await expect(page.locator('[data-accuracy="panel"]')).toContainText('不表示打不中');
     }
     if (id === 1252 || id === 1253) {
-      await expect(page.getByRole('radio')).toHaveCount(0);
+      await expect(page.locator('[role="radiogroup"][aria-label="普通或精锐"]')).toHaveCount(0);
       const bar = page.getByRole('region', { name: '形态关系' });
       await expect(bar.getByRole('link', { name: '返回骑乘原资料' })).toHaveAttribute('href', '#/unit/' + (id === 1252 ? 1225 : 1227));
       await expect(page.locator('.ud-armor')).toContainText('步兵 0');
@@ -75,7 +75,7 @@ test('每个目标直链的属性、边界与窄屏版式', async ({ page }) => 
     }
   }
   await page.goto('./#/unit/1226');
-  await expect(page.getByText(/当前目录和历史档案均未找到此项/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: '找不到该页', exact: true })).toBeVisible();
 });
 
 test('城堡与营垒保加利亚骑兵均可直达同档下马资料，形态往返保留文明', async ({ page }) => {
