@@ -11,8 +11,8 @@ import { reverseCounters } from '../../src/domain/reverseCounters';
 import { calculateSiege, SIEGE_DEFAULT_BUILDING_ID, SIEGE_DEFAULT_UNIT_ID } from '../../src/domain/siege';
 import { baseStats } from '../../src/domain/simulator';
 import type { Unit } from '../../src/domain/types';
-import { UnitNotes } from '../../src/features/units/components/UnitNotes';
-import { ctx, techs, units } from './helpers';
+import { CounterCombatBasis } from '../../src/features/units/components/CounterCombatBasis';
+import { ctx, units } from './helpers';
 
 const byId = Object.fromEntries(units.map((u) => [u.id, u])) as Record<number, Unit>;
 const strippedUnits: Unit[] = units.map((u) => ({
@@ -278,11 +278,9 @@ describe('#1323 显式零值攻击类别与负护甲伤害结算', () => {
     expect(noBaseResult).toMatchObject({ verified: true, damage: 10 });
   });
 
-  it('验收 4：UnitNotes 过滤零值加成，4 个全零加成单位不出现空表，代表单位不显示 +0', () => {
+  it('验收 4：CounterCombatBasis 过滤零值加成，4 个全零加成单位不出现空表，代表单位不显示 +0', () => {
     const renderNotes = (u: Unit) =>
-      renderToStaticMarkup(
-        createElement(StaticRouter, { location: `/unit/${u.id}` }, createElement(UnitNotes, { u, relation: null, techs, invalid: false })),
-      );
+      renderToStaticMarkup(createElement(StaticRouter, { location: `/unit/${u.id}` }, createElement(CounterCombatBasis, { u, invalid: false })));
 
     for (const id of [74, 1811, 2703, 2704]) {
       const html = renderNotes(byId[id]!);

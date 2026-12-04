@@ -5,6 +5,7 @@ import { useAnchorActivation, useSettledAnchorScroll } from '../../shared/ui/use
 import { CONVERSION_ANCHOR, MONK_ID } from './conversion';
 
 const UNIT_NOTES_ANCHOR = 'unit-notes';
+const UNIT_COUNTER_ANCHOR = 'unit-reverse-counters';
 
 interface UnitDetailLocation {
   key: string;
@@ -35,7 +36,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const navigationType = useNavigationType();
   const tab = new URLSearchParams(search).get('tab');
   const hasRankTechParam = hasUnitRankTechParam(search);
-  const explicitUnitNotesNavigation = hash === `#${UNIT_NOTES_ANCHOR}` && navigationType !== 'POP';
+  const explicitSectionNavigation = (hash === `#${UNIT_NOTES_ANCHOR}` || hash === `#${UNIT_COUNTER_ANCHOR}`) && navigationType !== 'POP';
 
   const pendingInPlaceSearchRef = useRef<string | null>(null);
   const prevRouteRef = useRef<{ unitId: number | undefined; workspace: boolean; tab: string | null; hash: string } | null>(null);
@@ -44,7 +45,11 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; targetId: 'unit-civ-rank' } | null>(null);
 
   const historyEnabled = tab === 'history' && !workspace && !hasSavedReverseReaderLocation;
-  const { activation: historyActivation, activate: activateHistory, clear: clearHistoryActivation } = useAnchorActivation({
+  const {
+    activation: historyActivation,
+    activate: activateHistory,
+    clear: clearHistoryActivation,
+  } = useAnchorActivation({
     entityId: unitId,
     enabled: historyEnabled,
     locationKey,
@@ -87,7 +92,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       }
     }
 
-    if (hasSavedReverseReaderLocation && !explicitUnitNotesNavigation) {
+    if (hasSavedReverseReaderLocation && !explicitSectionNavigation) {
       pendingTreesAlignRef.current = null;
       return;
     }
@@ -110,6 +115,13 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       if (lastAnchorRef.current !== anchorKey) {
         lastAnchorRef.current = anchorKey;
         document.getElementById(UNIT_NOTES_ANCHOR)?.scrollIntoView({ block: 'start' });
+      }
+    } else if (hash === `#${UNIT_COUNTER_ANCHOR}`) {
+      pendingTreesAlignRef.current = null;
+      const anchorKey = `${locationKey}:${hash}`;
+      if (lastAnchorRef.current !== anchorKey) {
+        lastAnchorRef.current = anchorKey;
+        document.getElementById(UNIT_COUNTER_ANCHOR)?.scrollIntoView({ block: 'start' });
       }
     } else if (unitId === MONK_ID && hash === '#' + CONVERSION_ANCHOR) {
       pendingTreesAlignRef.current = null;

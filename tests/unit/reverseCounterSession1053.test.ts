@@ -26,6 +26,7 @@ const session: ReverseCounterSession = {
   fallbackAnchor: 'group:骑兵',
   offset: 84.5,
   focus: 'pk:骑兵:93',
+  detailsExpanded: true,
 };
 
 let realCore: Core;
@@ -365,6 +366,8 @@ describe('反向查询会话阅读状态（#1053）', () => {
       await flushFrames();
     };
     const setFilter = async (view: ReactTestRenderer, civ: string, age: number) => {
+      const detailsToggle = view.root.findAllByProps({ 'data-t': 'counter-details-toggle' })[0];
+      if (detailsToggle?.props['aria-expanded'] === false) await act(async () => detailsToggle.props.onClick());
       const picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
       await act(async () => picker.props.onChange(civ));
       const ageInput = view.root.findByProps({ id: 'reverse-counter-age' });
@@ -549,6 +552,11 @@ describe('反向查询会话阅读状态（#1053）', () => {
         else view = create(makeTree(options));
       });
       await act(async () => new Promise((resolve) => setTimeout(resolve, 1)));
+      const detailsToggle = view.root.findAllByProps({ 'data-t': 'counter-details-toggle' })[0];
+      if (detailsToggle?.props['aria-expanded'] === false) {
+        await act(async () => detailsToggle.props.onClick());
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 1)));
+      }
       if (!mountedViews.includes(view)) mountedViews.push(view);
     };
 

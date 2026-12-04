@@ -1,23 +1,28 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useNavigationType } from 'react-router-dom';
-import { CounterGroup, rowId, pkButtonId } from './CounterGroup';
-import { KnightResponseCase } from './KnightResponseCase';
+import { pkButtonId } from './CounterGroup';
+import { CounterSummaryCards } from './CounterSummaryCards';
+import { COUNTER_BONUS_HEADING_ID } from './CounterCombatBasis';
+import { ReverseCounterDetails } from './ReverseCounterDetails';
 import { civs, type Core } from '../../../data';
 import {
   buildReverseCounterCatalogMeta,
   hasValidCombatPairs,
-  reverseCounterBuildingsText,
   reverseCounterUnitLabel,
   reverseCounters,
   type ReverseCounterFilter,
 } from '../../../domain/reverseCounters';
+import { summarizePositiveBonuses, summarizeReverseThreats } from '../../../domain/unitCounterSummary';
 import type { Trees, Unit } from '../../../domain/types';
-import { CivPicker } from '../../../shared/ui/CivPicker';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
-import { useReverseCounterSession, writeReverseCounterSession, type ReverseCounterLocation, type ReverseCounterSession } from '../reverseCounterSession';
-import { AGE_ZH } from './ReverseCounterAvailability';
-import { ReverseCounterEmptyState } from './ReverseCounterEmptyState';
-import { getPkUnavailableReason, RetainedPkSummary, selectPkSummaryMode } from './ReverseCounterPkSummary';
+import { Icon } from '../../../shared/ui/Icon';
+import {
+  sessionWarrantsDetailsOpen,
+  useReverseCounterSession,
+  writeReverseCounterSession,
+  type ReverseCounterLocation,
+  type ReverseCounterSession,
+} from '../reverseCounterSession';
+import { getPkUnavailableReason, selectPkSummaryMode } from './ReverseCounterPkSummary';
 import * as restoreNoteHelpers from './reverseCounterRestoreNote';
 import './reverse-counters.css';
 
@@ -38,6 +43,8 @@ interface Props {
   location: ReverseCounterLocation;
 }
 
+type DetailsFocusTarget = 'bonus' | 'knight-case';
+
 const civNames = civs.map((civ) => civ.en);
 export function ReverseCounters({
   target,
@@ -57,7 +64,7 @@ export function ReverseCounters({
 }: Props) {
   const detailOnly = !core.unitById[target.id];
   const navigationType = useNavigationType();
-  const skipReaderLocationRestore = location.hash === '#unit-notes' && navigationType !== 'POP';
+  const explicitSectionNavigation = (location.hash === '#unit-notes' || location.hash === '#unit-reverse-counters') && navigationType !== 'POP';
   const currentSession = useReverseCounterSession(target.id, targetCiv, location);
   const currentSessionIdentity = currentSession.identity;
   const {
@@ -67,32 +74,41 @@ export function ReverseCounters({
     sessionIdentityRef: currentSessionIdentityRef,
   } = restoreNoteHelpers.useRestoreNoteState(currentSessionIdentity);
   const stored = currentSession.record;
+  const hasRestorableSession = sessionWarrantsDetailsOpen(stored);
+  const restorable = hasRestorableSession ? stored : null;
   const { markRestored } = currentSession;
-  const storedFilter = stored?.filters;
+  const storedFilter = restorable?.filters;
   const initialFilters: ReverseCounterFilter = {
     civ: storedFilter?.civ && civNames.includes(storedFilter.civ) ? storedFilter.civ : '',
     age: storedFilter?.age ?? null,
   };
   const [filter, setFilter] = useState<ReverseCounterFilter>(initialFilters);
-  const [collapsed, setCollapsed] = useState<string[]>(stored?.collapsed ?? []);
-  const [expandedRows, setExpandedRows] = useState<string[]>(stored?.expandedRows ?? []);
-  const [openPk, setOpenPk] = useState<{ category: string; id: number } | null>(detailOnly ? null : (stored?.openPk ?? null));
+  const [collapsed, setCollapsed] = useState<string[]>(restorable?.collapsed ?? []);
+  const [expandedRows, setExpandedRows] = useState<string[]>(restorable?.expandedRows ?? []);
+  const [openPk, setOpenPk] = useState<{ category: string; id: number } | null>(detailOnly ? null : (restorable?.openPk ?? null));
+  const [detailsOpen, setDetailsOpen] = useState(!!restorable);
+  const [anomalyDismissed, setAnomalyDismissed] = useState(false);
+  const [detailsFocusJump, setDetailsFocusJump] = useState<{ target: DetailsFocusTarget; seq: number } | null>(null);
   const [originButton, setOriginButton] = useState('');
-  const [defaultGroupsReady, setDefaultGroupsReady] = useState(!!stored);
+  const [defaultGroupsReady, setDefaultGroupsReady] = useState(!!restorable);
   const [activeSessionIdentity, setActiveSessionIdentity] = useState(currentSession.identity);
   const sessionStateReady = activeSessionIdentity === currentSession.identity;
   if (!sessionStateReady) {
     const next = currentSession.record;
+    const nextRestorable = sessionWarrantsDetailsOpen(next) ? next : null;
     restoreNoteHelpers.clearRestoreNote(currentSessionIdentity, setRestoreNoteState);
     setFilter({
-      civ: next?.filters.civ && civNames.includes(next.filters.civ) ? next.filters.civ : '',
-      age: next?.filters.age ?? null,
+      civ: nextRestorable?.filters.civ && civNames.includes(nextRestorable.filters.civ) ? nextRestorable.filters.civ : '',
+      age: nextRestorable?.filters.age ?? null,
     });
-    setCollapsed(next?.collapsed ?? []);
-    setExpandedRows(next?.expandedRows ?? []);
-    setOpenPk(detailOnly ? null : (next?.openPk ?? null));
+    setCollapsed(nextRestorable?.collapsed ?? []);
+    setExpandedRows(nextRestorable?.expandedRows ?? []);
+    setOpenPk(detailOnly ? null : (nextRestorable?.openPk ?? null));
+    setDetailsOpen(!!nextRestorable);
+    setAnomalyDismissed(false);
+    setDetailsFocusJump(null);
     setOriginButton('');
-    setDefaultGroupsReady(!!next);
+    setDefaultGroupsReady(!!nextRestorable);
     setActiveSessionIdentity(currentSession.identity);
   }
   const queryTrees = treesError || treesPending ? null : trees;
@@ -100,6 +116,8 @@ export function ReverseCounters({
   const targetLabel = useMemo(() => reverseCounterUnitLabel(core, target, catalogMeta), [core, target, catalogMeta]);
   const rawResult = useMemo(() => reverseCounters(rawTarget, core.units, core, civNames, queryTrees, filter), [rawTarget, core, queryTrees, filter]);
   const baseResult = useMemo(() => reverseCounters(rawTarget, core.units, core, civNames, null, { civ: '', age: null }), [rawTarget, core]);
+  const positiveSummary = useMemo(() => summarizePositiveBonuses(target), [target]);
+  const threatSummary = useMemo(() => summarizeReverseThreats(rawTarget, baseResult, core, catalogMeta), [rawTarget, baseResult, core, catalogMeta]);
   const knightSpearRow =
     target.id === 38
       ? baseResult.groups.find((group) => group.category === '骑兵')?.rows.find((row) => row.members.some((member) => member.id === 93))
@@ -111,9 +129,9 @@ export function ReverseCounters({
     return rawResult;
   }, [rawResult, targetIssues, corePending, coreError]);
   const targetDataWarning = targetIssues.some((field) => ['atks', 'armc', 'arms'].includes(field));
-  const filterActive = !!filter.civ || filter.age !== null;
-  const queryCount = result.groups.reduce((sum, group) => sum + group.rows.length, 0);
-  const treeAvailabilityUnresolved = result.state === 'availability-unknown';
+  const hasDataAnomaly = corePending || coreError || treesError || targetIssues.length > 0 || result.state !== 'ready';
+  const anomalyAutoOpen = hasDataAnomaly && !anomalyDismissed;
+  const effectiveDetailsOpen = detailsOpen || anomalyAutoOpen;
   const basePkRow = useMemo(() => {
     if (
       !sessionStateReady ||
@@ -143,6 +161,7 @@ export function ReverseCounters({
   const pkSummaryMode = selectPkSummaryMode(sessionStateReady && !!openPk, result.state, !!filteredPkRow, !!basePkRow);
   const pkAllowed = result.state === 'ready' && targetIssues.length === 0 && !corePending && !coreError;
   const pkUnavailableReason = getPkUnavailableReason(targetLabel, targetDataWarning, corePending, coreError, result.state);
+  const treeAvailabilityUnresolved = result.state === 'availability-unknown';
   const resolvePkButtonId = useCallback(
     (category: string, id: number) => {
       const group = result.groups.find((item) => item.category === category);
@@ -167,42 +186,48 @@ export function ReverseCounters({
   const saveSession = useCallback(
     (anchor?: string, fallbackAnchor?: string, top?: number, focus?: string | null) => {
       const root = document.getElementById('unit-reverse-counters');
-      const viewportRows = [...document.querySelectorAll<HTMLElement>('[data-reverse-row]')];
+      const viewportRows = effectiveDetailsOpen ? [...document.querySelectorAll<HTMLElement>('[data-reverse-row]')] : [];
       const visible = viewportRows.find((row) => {
         const rect = row.getBoundingClientRect();
         return rect.bottom > 0 && rect.top < window.innerHeight;
       });
       const rootRect = root?.getBoundingClientRect();
       const rootVisible = !!rootRect && rootRect.bottom > 0 && rootRect.top < window.innerHeight;
-      const anchorElement = (anchor && document.getElementById(anchor)) || visible || (rootVisible ? root : null);
-      const fallbackElement = (fallbackAnchor && document.getElementById(fallbackAnchor)) || anchorElement?.closest('[data-reverse-group]') || null;
+      const anchorElement = effectiveDetailsOpen ? (anchor && document.getElementById(anchor)) || visible || (rootVisible ? root : null) : null;
+      const fallbackElement = effectiveDetailsOpen
+        ? (fallbackAnchor && document.getElementById(fallbackAnchor)) || anchorElement?.closest('[data-reverse-group]') || null
+        : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
       const value: ReverseCounterSession = {
         version: 1,
         location: { pathname: location.pathname, search: location.search, hash: location.hash },
-        filters: filter,
+        filters: effectiveDetailsOpen ? filter : { civ: '', age: null },
         collapsed,
         expandedRows,
-        openPk,
+        openPk: effectiveDetailsOpen ? openPk : null,
         anchor: anchorElement?.id || null,
         fallbackAnchor: anchorElement ? fallbackElement?.id || root?.id || null : null,
         offset: top ?? anchorElement?.getBoundingClientRect().top ?? 0,
-        focus: focus === undefined ? (anchorElement ? active || null : null) : focus,
+        focus: effectiveDetailsOpen ? (focus === undefined ? (anchorElement ? active || null : null) : focus) : null,
+        detailsExpanded: effectiveDetailsOpen,
       };
       writeReverseCounterSession(currentSession.key, value);
     },
-    [currentSession.key, location, filter, collapsed, expandedRows, openPk],
+    [currentSession.key, location, filter, collapsed, expandedRows, openPk, effectiveDetailsOpen],
   );
+  const waitingRestore = currentSession.restorePending && hasRestorableSession;
 
   useEffect(() => {
-    const save = () => saveSession();
+    const save = () => {
+      if (!waitingRestore) saveSession();
+    };
     window.addEventListener('pagehide', save);
     return () => window.removeEventListener('pagehide', save);
-  }, [saveSession]);
+  }, [saveSession, waitingRestore]);
 
   restoreNoteHelpers.useRestoreNoteEffect({
-    currentSession,
-    skipReaderLocationRestore,
+    currentSession: { ...currentSession, record: restorable },
+    skipReaderLocationRestore: explicitSectionNavigation,
     sessionIdentityRef: currentSessionIdentityRef,
     sessionStateReady,
     treesPending,
@@ -216,11 +241,48 @@ export function ReverseCounters({
   });
 
   useEffect(() => {
-    if (sessionStateReady && !currentSession.restorePending) saveSession();
-  }, [sessionStateReady, currentSession.restorePending, saveSession]);
+    if (sessionStateReady && !waitingRestore) saveSession();
+  }, [sessionStateReady, waitingRestore, saveSession]);
 
+  useEffect(() => {
+    if (!detailsFocusJump || !effectiveDetailsOpen) return;
+    const jump = detailsFocusJump;
+    const frame = requestAnimationFrame(() => {
+      const targetId = jump.target === 'bonus' ? COUNTER_BONUS_HEADING_ID : 'ud-reverse-case-title';
+      const element = document.getElementById(targetId);
+      if (element) {
+        const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        element.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+        element.focus({ preventScroll: true });
+      }
+      setDetailsFocusJump((current) => (current?.seq === jump.seq ? null : current));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detailsFocusJump, effectiveDetailsOpen]);
+
+  const requestDetailsFocus = (focusTarget: DetailsFocusTarget) => {
+    markRestored();
+    setAnomalyDismissed(false);
+    setDetailsOpen(true);
+    setDetailsFocusJump((current) => ({ target: focusTarget, seq: (current?.seq ?? 0) + 1 }));
+  };
+  const toggleDetails = () => {
+    markRestored();
+    if (effectiveDetailsOpen) {
+      setDetailsOpen(false);
+      if (hasDataAnomaly) setAnomalyDismissed(true);
+    } else {
+      setAnomalyDismissed(false);
+      setDetailsOpen(true);
+    }
+  };
   const toggleGroup = (category: string) => {
+    markRestored();
     setCollapsed((current) => (current.includes(category) ? current.filter((item) => item !== category) : [...current, category]));
+  };
+  const expandRows = (category: string) => {
+    markRestored();
+    setExpandedRows((current) => (current.includes(category) ? current.filter((item) => item !== category) : [...current, category]));
   };
   const changeFilter = (next: ReverseCounterFilter) => {
     restoreNoteHelpers.clearRestoreNote(currentSessionIdentity, setRestoreNoteState);
@@ -249,6 +311,7 @@ export function ReverseCounters({
     }
   };
   const openPkForRow = (category: string, id: number, buttonId: string) => {
+    markRestored();
     setOpenPk({ category, id });
     setOriginButton(buttonId);
     requestAnimationFrame(() => document.getElementById(`reverse-counter-pk-title-${id}`)?.focus());
@@ -256,18 +319,13 @@ export function ReverseCounters({
   const captureNavigation = (event: MouseEvent<HTMLElement>) => {
     const link = event.target instanceof Element ? event.target.closest('a') : null;
     if (!link) return;
+    markRestored();
     const row = link.closest<HTMLElement>('[data-reverse-row]');
     const group = link.closest<HTMLElement>('[data-reverse-group]');
     const rowOffset = row?.getBoundingClientRect().top;
     const focus = link.id || (document.activeElement instanceof HTMLElement ? document.activeElement.id || null : null);
     saveSession(row?.id ?? group?.id, group?.id, rowOffset, focus);
   };
-
-  const dataIsResolved = !corePending && !coreError && !treesPending && !treesError;
-  const readyResults = result.state === 'ready' && dataIsResolved && targetIssues.length === 0;
-  const emptyPanelKind = queryCount === 0 && readyResults ? (filterActive ? 'filtered' : 'base') : null;
-  const partialEmpty = queryCount === 0 && result.state === 'partial' && dataIsResolved;
-  const visibleGroups = emptyPanelKind || (queryCount === 0 && !readyResults) ? [] : result.groups;
 
   return (
     <section
@@ -281,183 +339,85 @@ export function ReverseCounters({
     >
       <div className="ud-reverse-heading">
         <h2 id="unit-reverse-title" tabIndex={-1}>
-          对本单位有类别加成的单位
+          <Icon name="swords" /> 克制与被克制
         </h2>
-        <span className="ud-reverse-source">基础目录</span>
+        <span className="ud-reverse-source">基础目录 · 非胜率</span>
       </div>
-      <p className="ud-reverse-intro">按本单位的护甲类别查找，只列扣除该类护甲后贡献为正的形态。</p>
-      <p className="ud-reverse-model">基础目录参考 · 文明仅筛可用性，数值未套文明、团队或自选科技加成。</p>
-      <p className="ud-reverse-boundary">未评估射程、穿透／范围伤害、走位及特殊能力。没列出不代表不能应对；类别贡献不等于单次总伤害或胜负。</p>
-      {target.id === 38 ? <KnightResponseCase target={rawTarget} spearmanRow={knightSpearRow} monk={knightMonk} /> : null}
-      <p className="ud-reverse-summary" role="status" aria-live="polite" aria-atomic="true" data-t="reverse-counter-summary">
-        {corePending ? (
-          '正在重新核验目录资料。'
-        ) : coreError ? (
-          '目录资料核验失败；当前结果不完整。'
-        ) : treesPending ? (
-          '正在核对可用性筛选。'
-        ) : result.state === 'availability-unknown' ? (
-          '可用性尚未核实；当前结果不是零匹配。'
-        ) : result.state === 'unreadable' ? (
-          '类别资料无法解析；当前结果不是零匹配。'
-        ) : result.state === 'partial' ? (
-          <>
-            当前保留 <span className="num nw">{queryCount} 项类别贡献</span>；部分资料无法解析。
-          </>
-        ) : (
-          <>
-            {filterActive ? '当前筛选' : '基础目录'}：<span className="num nw">{queryCount} 项类别贡献</span>。
-          </>
-        )}
-      </p>
-      {target.id === 331 && (
-        <p className="ud-reverse-special" role="note">
-          此形态使用目录打包护甲；进攻资料使用展开攻击。反向列表仅针对目录打包护甲，不代表展开态。
-        </p>
-      )}
-
-      <div className="ud-reverse-controls">
-        <div>
-          <label>敌方文明</label>
-          <CivPicker
-            id="reverse-counter-civ"
-            label="筛选敌方文明"
-            value={filter.civ}
-            allowed={civNames}
-            none="不限"
-            onChange={(civ) => changeFilter({ ...filter, civ })}
+      <CounterSummaryCards
+        targetId={target.id}
+        positive={positiveSummary}
+        threats={threatSummary}
+        core={core}
+        detailsOpen={effectiveDetailsOpen}
+        onJumpToBonusBasis={() => requestDetailsFocus('bonus')}
+        onJumpToKnightCase={() => requestDetailsFocus('knight-case')}
+      />
+      <button
+        type="button"
+        className="ud-counter-details-toggle"
+        data-t="counter-details-toggle"
+        aria-expanded={effectiveDetailsOpen}
+        aria-controls="unit-counter-details"
+        onClick={toggleDetails}
+      >
+        <span>
+          {effectiveDetailsOpen ? (
+            '收起完整类别依据与筛选'
+          ) : threatSummary.totalContributions > 0 ? (
+            <>
+              展开完整类别依据与筛选
+              <span className="nw">
+                （共 <span className="num nw">{threatSummary.totalContributions} 项</span>反向贡献）
+              </span>
+            </>
+          ) : (
+            '展开护甲类别与筛选依据'
+          )}
+        </span>
+        <Icon name={effectiveDetailsOpen ? 'chevron-up' : 'chevron-down'} />
+      </button>
+      {effectiveDetailsOpen && (
+        <div id="unit-counter-details" className="ud-counter-details">
+          <ReverseCounterDetails
+            target={target}
+            rawTarget={rawTarget}
+            targetIssues={targetIssues}
+            targetDataWarning={targetDataWarning}
+            targetLabel={targetLabel}
+            targetCiv={targetCiv}
+            result={result}
+            catalogMeta={catalogMeta}
+            filter={filter}
+            core={core}
+            corePending={corePending}
+            coreError={coreError}
+            retryCore={retryCore}
+            trees={trees}
+            rawTrees={rawTrees}
+            treesPending={treesPending}
+            treesError={treesError}
+            retryTrees={retryTrees}
+            restoreNote={restoreNote}
+            collapsed={collapsed}
+            expandedRows={expandedRows}
+            openPk={openPk}
+            basePkRow={basePkRow}
+            pkSummaryMode={pkSummaryMode}
+            pkAllowed={pkAllowed}
+            pkUnavailableReason={pkUnavailableReason}
+            treeAvailabilityUnresolved={treeAvailabilityUnresolved}
+            knightSpearRow={knightSpearRow}
+            knightMonk={knightMonk}
+            civNames={civNames}
+            onFilterChange={changeFilter}
+            onToggleGroup={toggleGroup}
+            onExpandRows={expandRows}
+            onOpenPk={openPkForRow}
+            onClosePk={closePk}
+            resolvePkButtonId={resolvePkButtonId}
           />
         </div>
-        <div>
-          <label htmlFor="reverse-counter-age">敌方时代</label>
-          <select
-            id="reverse-counter-age"
-            value={filter.age ?? ''}
-            onChange={(event) => changeFilter({ ...filter, age: event.target.value ? Number(event.target.value) : null })}
-          >
-            <option value="">不限</option>
-            {[1, 2, 3, 4].map((age) => (
-              <option key={age} value={age}>
-                {AGE_ZH[age]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="button" className="ud-btn" onClick={() => changeFilter({ civ: '', age: null })}>
-          清除筛选
-        </button>
-      </div>
-      <p className="ud-reverse-age-note">时代表示截至该时代可用的形态，包含早期形态；不代表已研究科技。</p>
-      {restoreNote && (
-        <p className="ud-reverse-restore" role="status">
-          {restoreNote}
-        </p>
       )}
-      {treesError && (
-        <p className="ud-reverse-warning" role="alert">
-          {treesPending
-            ? '正在重试科技树资料；目录基础资料仍可查看。'
-            : rawTrees
-              ? '科技树结构无法解析，暂时不能判断筛选结果。'
-              : '可用性资料加载失败，暂时不能判断筛选结果。'}
-          <button type="button" className="ud-btn" onClick={retryTrees} disabled={treesPending}>
-            {treesPending ? '正在重试…' : '重试目录资料'}
-          </button>
-        </p>
-      )}
-      {(result.state === 'partial' || result.state === 'unreadable' || corePending || coreError) && (
-        <p className="ud-reverse-warning" role={coreError ? 'alert' : 'status'}>
-          {corePending
-            ? '正在重试目录资料；当前结果尚未重新核实。'
-            : coreError
-              ? '目录资料重试失败；当前结果不能视为完整。'
-              : '查询数据部分或全部无法解析，可能是缓存结构异常；可重新读取并核验目录资料。'}
-          <button type="button" className="ud-btn" onClick={retryCore} disabled={corePending}>
-            {corePending ? '正在重试…' : '重试目录资料'}
-          </button>
-        </p>
-      )}
-      {targetDataWarning && (
-        <p className="ud-reverse-warning" role="status">
-          本单位攻击或护甲类别资料部分无法解析；异常值未补成 0，PK 核对已停用。
-        </p>
-      )}
-      {result.state === 'availability-unknown' && !treesError && (
-        <p className="ud-reverse-warning" role="status">
-          {treesPending ? '正在核对可用性资料；目录基础资料仍可阅读。' : '科技树资料尚不可用，当前不能把筛选结果当作零匹配。'}
-          {!treesPending && (
-            <button type="button" className="ud-btn" onClick={retryTrees}>
-              重试目录资料
-            </button>
-          )}
-        </p>
-      )}
-      {result.problems.length > 0 && result.state !== 'availability-unknown' && (
-        <div className="ud-reverse-warning" role={result.state === 'unreadable' ? 'alert' : 'status'}>
-          {result.problems.map((problem) => (
-            <p key={problem}>{problem}</p>
-          ))}
-        </div>
-      )}
-      {emptyPanelKind === 'base' ? <ReverseCounterEmptyState kind="base" /> : null}
-      {emptyPanelKind === 'filtered' ? (
-        <ReverseCounterEmptyState kind="filtered" targetName={target.zh} onClear={() => changeFilter({ civ: '', age: null })} />
-      ) : null}
-      {!emptyPanelKind && partialEmpty ? <ReverseCounterEmptyState kind="partial" /> : null}
-      {visibleGroups.map((group) => (
-        <CounterGroup
-          key={group.category}
-          group={group}
-          catalogMeta={catalogMeta}
-          collapsed={collapsed.includes(group.category)}
-          expanded={expandedRows.includes(group.category)}
-          onToggle={() => toggleGroup(group.category)}
-          onExpandRows={() =>
-            setExpandedRows((current) => (current.includes(group.category) ? current.filter((item) => item !== group.category) : [...current, group.category]))
-          }
-          onOpenPk={(id, buttonId) => openPkForRow(group.category, id, buttonId)}
-          openPk={pkSummaryMode === 'filtered' && openPk?.category === group.category ? openPk.id : null}
-          target={target}
-          targetLabel={targetLabel}
-          targetCiv={targetCiv}
-          enemyCiv={filter.civ}
-          age={filter.age}
-          core={core}
-          trees={trees}
-          treesPending={treesPending}
-          treesError={treesError}
-          retryTrees={retryTrees}
-          pkAllowed={pkAllowed}
-          pkUnavailableReason={pkUnavailableReason}
-          filterActive={filterActive}
-          showNoRows={readyResults}
-          returnFocus={closePk}
-        />
-      ))}
-      {pkSummaryMode === 'retained' && openPk && basePkRow && (
-        <RetainedPkSummary
-          id={rowId(openPk.category, openPk.id)}
-          row={basePkRow}
-          buttonId={resolvePkButtonId(openPk.category, openPk.id)}
-          target={target}
-          targetLabel={targetLabel}
-          counterLabel={reverseCounterUnitLabel(core, basePkRow.unit, catalogMeta)}
-          buildingsText={reverseCounterBuildingsText(core, basePkRow, catalogMeta)}
-          targetCiv={targetCiv}
-          enemyCiv={filter.civ}
-          age={filter.age}
-          core={core}
-          trees={trees}
-          treesPending={treesPending}
-          treesError={treesError}
-          retryTrees={retryTrees}
-          unresolved={treeAvailabilityUnresolved}
-          returnFocus={closePk}
-        />
-      )}
-      <p className="ud-reverse-footer">
-        基础目录来源：DE <span className="num nw">{DATA_SOURCES.patch?.build ?? '待确认'}</span>
-      </p>
     </section>
   );
 }

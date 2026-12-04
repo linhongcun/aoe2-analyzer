@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 
 const bonusBox = (page: Page, context: 'unit' | 'sim' = 'unit') =>
   page.locator(context === 'sim' ? '#sim .bonusbox' : '.bonusbox').filter({
@@ -29,6 +30,7 @@ test('#707 PC1280 骑士与轻型投石车的负攻击加成都有同屏解释',
     [280, '僧侣', -1],
   ] as const) {
     await page.goto(`./#/unit/${id}`);
+    await openCounterDetails(page);
     await note(page);
     await expect(
       bonusBox(page)
@@ -77,6 +79,7 @@ for (const width of [360, 375, 390, 1280]) {
         const route = context === 'unit' ? 'unit/38' : context === 'sim' ? 'unit/38/Franks/3/?tab=sim' : 'duel?a=280.Franks.3..&b=125.Franks.3..&m=1';
         await page.goto(`./#/${route}`);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (context === 'unit') await openCounterDetails(page);
         if (context === 'pk') await expect(formula(page)).toHaveText(full);
         else await note(page, context);
         const target = context === 'pk' ? page.locator('.duel-note') : bonusBox(page, context);

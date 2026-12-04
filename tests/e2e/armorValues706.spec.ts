@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 import { readFileSync } from 'node:fs';
 
 const units = JSON.parse(readFileSync(new URL('../../data/game/units.json', import.meta.url), 'utf8')) as {
@@ -24,6 +25,7 @@ async function values(box: Locator, id: number) {
 test('#706 PC1280 四个单位资料都显示各类别护甲值', async ({ page }) => {
   for (const id of [38, 8, 280, 331]) {
     await page.goto(`./#/unit/${id}`);
+    await openCounterDetails(page);
     await values(armorBox(page, page, true), id);
     await expect(page.getByRole('contentinfo')).toContainText('DE 188329');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -45,6 +47,7 @@ for (const width of [360, 375, 390, 1280]) {
         const route = context === 'unit' ? 'unit/827' : context === 'sim' ? 'unit/751/Aztecs/2/?tab=sim' : 'duel?a=38.Franks.3..&b=8.Britons.3..&m=1';
         await page.goto(`./#/${route}`);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (context === 'unit') await openCounterDetails(page);
         if (context === 'pk') {
           await expect(page.locator('#duel-res')).toBeVisible();
           await expect(page.locator('#duel-a .duel-tech')).not.toHaveAttribute('open');

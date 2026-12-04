@@ -17,10 +17,10 @@ export function KnightResponseCase({ target, spearmanRow, monk }: { target: Unit
   ] as const;
 
   return (
-    <section className="ud-reverse-case" aria-labelledby="ud-reverse-case-title" data-t="knight-response-case">
+    <section id="ud-reverse-case" className="ud-reverse-case" aria-labelledby="ud-reverse-case-title" data-t="knight-response-case">
       <div className="ud-reverse-case-heading">
         <div>
-          <h3 id="ud-reverse-case-title">
+          <h3 id="ud-reverse-case-title" tabIndex={-1}>
             <span className="ud-reverse-case-unit-icon" data-case-unit="knight" aria-hidden="true">
               <UnitIcon u={target} />
             </span>
@@ -51,7 +51,7 @@ export function KnightResponseCase({ target, spearmanRow, monk }: { target: Unit
           <p>长矛兵的骑兵类攻击，减去普通骑士对应的骑兵类护甲，得到目录类别贡献。</p>
           <p className="ud-reverse-case-note">不是单次总伤害，也不代表胜负。</p>
           <p className="ud-reverse-case-availability">按己方文明与时代核对是否能训练长矛兵。</p>
-          <Link className="ud-reverse-case-link" to="/unit/93#unit-notes">
+          <Link id="ud-reverse-case-spear-link" className="ud-reverse-case-link" to="/unit/93#unit-reverse-counters">
             查看长矛兵详情中的攻击加成
           </Link>
         </article>
@@ -83,7 +83,7 @@ export function KnightResponseCase({ target, spearmanRow, monk }: { target: Unit
           </p>
           <p className="ud-reverse-case-note">零修正只表示不自带额外抗性；不等于免疫、零概率或必成。</p>
           <p className="ud-reverse-case-availability">按己方文明与时代核对僧侣；目标方抗性及已研究的虔诚、信念另查。</p>
-          <Link className="ud-reverse-case-link" to="/unit/125#conversion">
+          <Link id="ud-reverse-case-monk-link" className="ud-reverse-case-link" to="/unit/125#conversion">
             查看僧侣招降机制
           </Link>
         </article>
