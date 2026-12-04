@@ -389,14 +389,16 @@ describe('#1322 单位 PK 零准确度特殊远程估算与无普通攻击单位
       expect(catalogAccuracyAssumesHit(byId[id]!)).toBe(true);
       const rendered = html(createElement(AccuracyBoundaryNote, { unit: byId[id]!, techs: catalogTechs }));
       expect(rendered, `unit ${id}`).toContain('data-accuracy="percent">0%</span>');
-      expect(rendered, `unit ${id}`).toContain('不表示打不中。单位 PK 把每次主弹都算作命中主目标，这是主弹对单个目标的输出上限。');
+      expect(rendered, `unit ${id}`).toContain('不表示打不中，主弹照常命中主目标。');
       expect(rendered, `unit ${id}`).not.toContain('进入单位 PK 的期望命中');
+      expect(rendered, `unit ${id}`).not.toContain('落点散布');
     }
     // 常规远程维持原文
     for (const id of [4, 539, 46, 331]) {
       expect(catalogAccuracyAssumesHit(byId[id]!)).toBe(false);
       const rendered = html(createElement(AccuracyBoundaryNote, { unit: byId[id]!, techs: catalogTechs }));
-      expect(rendered, `unit ${id}`).toContain('进入单位 PK 的期望命中');
+      expect(rendered, `unit ${id}`).not.toContain('目录 0% 不表示打不中');
+      expect(rendered, `unit ${id}`).not.toContain('进入单位 PK 的期望命中');
     }
 
     // 图 1 独立态：火艨艟 vs 箭船只渲染蓝色按每击命中估算卡，无未计入机制告警

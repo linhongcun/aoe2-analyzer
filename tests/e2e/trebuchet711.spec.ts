@@ -51,22 +51,22 @@ test('#711 PC1280目录属性逐项归态，模拟器保留模型边界', async 
     ['ma', '近战护甲（打包态）'],
     ['pa', '穿刺护甲（打包态）'],
   ])
-    await expect(page.locator(`[data-stat="${key}"] dt`)).toContainText(title!);
-  const other = page.getByRole('region', { name: '其他属性', exact: true });
-  await expect(other).toContainText('92%');
-  await expect(other).toContainText('目录打包记录的准确度，不代表展开命中率');
+    await expect(page.locator(`[data-stat="${key}"] .ud-stat-lab`)).toContainText(title!);
+  const notes = page.locator('#unit-notes');
+  await expect(notes.locator('[data-accuracy=percent]')).toHaveText('92%');
+  await expect(notes.locator('[data-accuracy=panel]')).toContainText('（打包记录）');
   await expect(page.locator('[data-t="trebuchet-armor"]')).toContainText('目录打包记录的护甲类别');
-  await expect(page.getByRole('region', { name: '造价与生产', exact: true })).toContainText('50s');
-  await expect(page.locator('#unit .desc')).toContainText('打包后可移动，展开后可攻击');
-  await expect(page.locator('#unit .desc')).not.toContainText('组装后才能移动');
-  await page.getByRole('tab', { name: '科技模拟器', exact: true }).click();
+  await expect(page.locator('[data-t="catalog-training"]')).toContainText('50 秒');
+  await expect(page.locator('#unit-notes .ud-desc')).toContainText('打包后可移动，展开后可攻击');
+  await expect(page.locator('#unit-notes .ud-desc')).not.toContainText('组装后才能移动');
+  await page.getByRole('link', { name: '打开科技模拟器', exact: true }).first().click();
   await expect(page.locator('#sim')).toBeVisible();
-  await expect(page.locator('[data-t="trebuchet-model"]')).toContainText('不模拟两态切换');
-  await expect(page.locator('[data-t="trebuchet-model"]')).toContainText('护甲和准确度不代表展开态');
+  await expect(page.locator('#unit')).toContainText('科技模拟器不切换这两态');
+  await expect(page.locator('#unit')).toContainText('目录护甲、准确度和移动是打包记录；攻击、射程和攻击间隔是展开记录');
   await page.goto('./#/unit/1258');
   await expect(page.getByRole('heading', { level: 1, name: /攻城锤/ })).toBeVisible();
   await expect(state).toHaveCount(0);
-  await expect(page.locator('[data-t="trebuchet-model"]')).toHaveCount(0);
+  await expect(page.locator('#unit')).not.toContainText('科技模拟器不切换这两态');
 });
 
 test('#711 拆城堡20游戏秒不计切换，改选其它单位没有巨投专用说明', async ({ page }) => {
@@ -94,7 +94,7 @@ for (const width of [360, 375, 390, 1280])
       for (const context of ['unit', 'siege'] as const) {
         await page.goto(context === 'unit' ? './#/unit/331' : './#/siege?unit=331&n=4&bldg=82');
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        const target = context === 'unit' ? page.locator('#unit .dmain') : page.locator('.siege-output');
+        const target = context === 'unit' ? page.locator('#unit') : page.locator('.siege-output');
         const state = page.getByRole('region', { name: '打包与展开', exact: true });
         if (context === 'unit') {
           await expect(state).toContainText('展开／打包耗时：待确认');

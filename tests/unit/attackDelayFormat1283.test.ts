@@ -37,50 +37,52 @@ describe('#1283 formatAttackDelaySeconds', () => {
   });
 });
 
-describe('#1283 ConversionTarget 压缩态与完整态分流', () => {
-  it('零抗性且无孟加拉加成时默认渲染紧凑收起态 details', () => {
+describe('#1283 ConversionTarget 按需紧凑态分流', () => {
+  it('零抗性且无孟加拉加成时完全不渲染', () => {
     const paladin = core.unitById[569]!;
-    const markup = renderConversion(paladin);
-    expect(markup).toContain('data-conversion-target="panel"');
-    expect(markup).toContain('data-conversion-compact="true"');
-    expect(markup).toContain('<details class="ud-cr-compact"');
-    expect(markup).not.toContain('<details class="ud-cr-compact" open');
-    expect(markup).toContain('目标基础无额外招降抗性');
-    expect(markup).toContain('0 / 0 / 0');
-    expect(markup).toContain('展开详情');
+    expect(renderConversion(paladin)).toBe('');
   });
 
-  it('存在非零目标基础抗性时保持完整展开态卡片', () => {
-    const scout = core.unitById[448]!;
-    const markup = renderConversion(scout);
-    expect(markup).toContain('class="ud-cr-box"');
-    expect(markup).not.toContain('data-conversion-compact="true"');
-    expect(markup).toContain('含目标基础抗性');
-    expect(markup).toContain('+3');
-    expect(markup).toContain('+1');
+  it('存在非零目标基础抗性时紧凑展示非零项与科技链接', () => {
+    const scout = renderConversion(core.unitById[448]!);
+    expect(scout).toContain('data-conversion-target="panel"');
+    expect(scout).toContain('data-conversion-layer="base"');
+    expect(scout).toContain('自带抗性');
+    expect(scout).toContain('机会修正 <strong class="num nw">2</strong>');
+    expect(scout).toContain('+3 / +1');
+    expect(scout).toContain('href="/tech/46"');
+    expect(scout).toContain('href="/tech/45"');
+    expect(scout).toContain('href="/unit/125#conversion"');
+    expect(scout).not.toContain('目标基础无额外招降抗性');
   });
 
-  it('零基础抗性象兵在无文明或孟加拉时保持完整态，切到非孟加拉文明时回落紧凑态', () => {
+  it('零基础抗性象兵在无文明或孟加拉时显示文明层，切到非孟加拉文明时不渲染', () => {
     const elephantArcher = core.unitById[873]!;
-    for (const civ of [undefined, 'Bengalis'] as const) {
-      const expanded = renderConversion(elephantArcher, civ);
-      expect(expanded).toContain('class="ud-cr-box"');
-      expect(expanded).not.toContain('data-conversion-compact="true"');
-      expect(expanded).toContain('data-conversion-target="bengali"');
-      expect(expanded).toContain('目标基础无额外抗性');
-    }
-    const gurjaras = renderConversion(elephantArcher, 'Gurjaras');
-    expect(gurjaras).toContain('data-conversion-compact="true"');
-    expect(gurjaras).toContain('<details class="ud-cr-compact"');
-    expect(gurjaras).not.toContain('data-conversion-target="bengali"');
+    const none = renderConversion(elephantArcher);
+    expect(none).toContain('data-conversion-target="bengali"');
+    expect(none).toContain('仅孟加拉适用');
+    expect(none).not.toContain('自带抗性');
+    const bengalis = renderConversion(elephantArcher, 'Bengalis');
+    expect(bengalis).toContain('data-conversion-target="bengali"');
+    expect(bengalis).toContain('孟加拉加成');
+    expect(renderConversion(elephantArcher, 'Gurjaras')).toBe('');
   });
 
-  it('部分字段缺失时保持完整态并提示缺失，不误归为紧凑态', () => {
+  it('同时具备自带抗性与孟加拉加成时双层分列', () => {
+    const battleElephant = renderConversion(core.unitById[1132]!);
+    expect(battleElephant).toContain('data-conversion-layer="base"');
+    expect(battleElephant).toContain('自带抗性');
+    expect(battleElephant).toContain('data-conversion-target="bengali"');
+    expect(battleElephant).toContain('仅孟加拉适用');
+    expect(battleElephant).toContain('ud-trait-extra');
+  });
+
+  it('部分字段缺失时保留防御态并提示缺失，不补 0', () => {
     const partialUnit: Unit = { ...core.unitById[569]!, conversionResistance: { chanceMod: 0, minTimeMod: 0 } };
     const markup = renderConversion(partialUnit);
-    expect(markup).toContain('class="ud-cr-box"');
-    expect(markup).not.toContain('data-conversion-compact="true"');
-    expect(markup).toContain('部分抗性字段缺失');
+    expect(markup).toContain('data-conversion-layer="partial"');
+    expect(markup).toContain('部分抗性数据缺失');
+    expect(markup).toContain('缺失项不补');
     expect(markup).toContain('暂无数据');
   });
 });

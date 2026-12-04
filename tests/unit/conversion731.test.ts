@@ -111,7 +111,8 @@ it('招降抗性的缺失格与真实零值分别展示', () => {
   const markup = renderToStaticMarkup(
     createElement(StaticRouter, { location: '/unit/38' }, createElement(ConversionTarget, { unit, techs: rawTechs as Tech[] })),
   );
-  expect(markup).toContain('部分抗性字段缺失');
+  expect(markup).toContain('部分抗性数据缺失');
+  expect(markup).toContain('缺失项不补');
   expect(markup).toContain('暂无数据');
   expect(markup).toContain('+2');
   expect(markup).not.toContain('目标基础无额外抗性');

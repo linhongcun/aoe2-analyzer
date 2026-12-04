@@ -6,8 +6,8 @@ const units = JSON.parse(readFileSync(new URL('../../data/game/units.json', impo
   id: number;
   armc: [string, number][];
 }[];
-const armorBox = (page: Page, scope: Page | Locator = page) =>
-  scope.locator('.bonusbox').filter({ has: page.getByRole('heading', { name: '护甲类别（防御）', exact: true }) });
+const armorBox = (page: Page, scope: Page | Locator = page, unitContext = false) =>
+  scope.locator('.bonusbox').filter({ has: page.getByRole('heading', { name: unitContext ? '护甲类别' : '护甲类别（防御）', exact: true }) });
 
 async function values(box: Locator, id: number) {
   await expect(box).toHaveCount(1);
@@ -24,8 +24,8 @@ async function values(box: Locator, id: number) {
 test('#706 PC1280 四个单位资料都显示各类别护甲值', async ({ page }) => {
   for (const id of [38, 8, 280, 331]) {
     await page.goto(`./#/unit/${id}`);
-    await values(armorBox(page), id);
-    await expect(page.locator('footer')).toContainText('DE 188329');
+    await values(armorBox(page, page, true), id);
+    await expect(page.getByRole('contentinfo')).toContainText('DE 188329');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
@@ -50,7 +50,7 @@ for (const width of [360, 375, 390, 1280]) {
           await expect(page.locator('#duel-a .duel-tech')).not.toHaveAttribute('open');
           await page.locator('#duel-a .duel-tech > summary').click();
         }
-        const box = armorBox(page, context === 'pk' ? page.locator('#duel-a') : page);
+        const box = armorBox(page, context === 'pk' ? page.locator('#duel-a') : page, context === 'unit');
         await values(box, context === 'unit' ? 827 : context === 'sim' ? 751 : 38);
         if (context === 'sim') await expect(box.locator('[aria-label="冲击步兵 0（旧称：鹰战士类）"]')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

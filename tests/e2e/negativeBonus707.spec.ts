@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const bonusBox = (page: Page, context: 'unit' | 'sim' = 'unit') =>
   page.locator(context === 'sim' ? '#sim .bonusbox' : '.bonusbox').filter({
     has: page.getByRole('heading', {
-      name: context === 'sim' ? '克制加成 / Bonus damage' : '本单位对其他单位的攻击加成',
+      name: context === 'sim' ? '克制加成 / Bonus damage' : '攻击加成',
       exact: true,
     }),
   });
@@ -37,7 +37,7 @@ test('#707 PC1280 骑士与轻型投石车的负攻击加成都有同屏解释',
         .locator('td')
         .last(),
     ).toHaveText(String(value));
-    await expect(page.locator('footer')).toContainText('DE 188329');
+    await expect(page.getByRole('contentinfo')).toContainText('DE 188329');
   }
 });
 
