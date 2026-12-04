@@ -96,18 +96,12 @@ for (const width of [360, 375, 390, 1280])
       await expect(page.locator('[data-t="civ-note"]')).toHaveCount(0);
       await assumptions(page, false);
       // Follow the existing real mobile entry instead of clicking the hidden desktop control.
-      const mobile = !(await page.locator('#tlciv').isVisible());
-      const settings = page.getByRole('dialog', { name: '设置', exact: true });
-      if (mobile) {
-        await page.getByRole('button', { name: /^设置/ }).click();
-        await settings.locator('#tlciv').click();
-      } else await page.locator('#tlciv').click();
+      await page.locator('#tlciv').click();
       const picker = page.getByRole('dialog', { name: '文明', exact: true });
       await expect(picker.locator('[data-civ="Slavs"]')).not.toHaveAttribute('aria-disabled', 'true');
       await expect(picker.locator('[data-civ="Poles"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(picker).toHaveCount(0);
-      if (mobile && (await settings.isVisible())) await settings.getByRole('button', { name: '完成', exact: true }).click();
       await overflow(page);
       await nowrap(page);
       expect(errors).toEqual([]);
@@ -129,10 +123,7 @@ test('#197 斯拉夫无farm六模板、推荐与末批文明支持', async ({ pa
   await page.goto('./#/builds');
   const order = page.locator('#bo-fast-castle-knights');
   await expect(order.locator('[data-t="bo-time"]')).toBeVisible(); // wait for real async metadata
-  const recommended = order.locator('[data-t="bo-civ"]').filter({ hasText: '斯拉夫' });
-  await expect(recommended).not.toHaveAttribute('aria-disabled', 'true');
-  await expect(recommended).not.toHaveClass(/bo-civ-off/);
-  await expect(recommended.locator('.tl-civ')).toHaveCount(0);
+  await expect(order.locator('[data-t="bo-civ"]')).toHaveCount(0);
   for (const id of NO_FARM_BOS) {
     await page.goto(`./#/builds?bo=${id}&civ=Slavs`);
     await supported(page);

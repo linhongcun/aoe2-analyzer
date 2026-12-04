@@ -11,10 +11,7 @@ async function palette(page: Page, q: string) {
 }
 async function picker(page: Page, q: string) {
   await page.goto('./#/builds?bo=scouts-18');
-  if ((page.viewportSize()?.width ?? 1280) < 900) {
-    await page.getByRole('button', { name: /^设置/ }).click();
-    await page.getByRole('dialog', { name: '设置' }).locator('#tlciv').click();
-  } else await page.locator('#tlciv').click();
+  await page.locator('#tlciv').click();
   await expect(page.locator('.cp-q')).toBeFocused();
   await page.locator('.cp-q').fill(q);
 }

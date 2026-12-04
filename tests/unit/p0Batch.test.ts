@@ -90,8 +90,8 @@ describe('#28 开局页头', () => {
     const src = readFileSync('src/features/builds/BuildOrderList.tsx', 'utf8');
     expect(src).not.toMatch(/草稿|待内容审核/);
     expect(src).toContain('{buildOrders.length}');
-    expect(src).toContain('个主流开局');
-    expect(src).toContain('比较并选择一套开局，再查看时间线。');
+    expect(src).toContain('选择文明');
+    expect(src).toContain('先选择文明，再挑选适合该文明的开局战术。');
     expect(src).not.toContain('点开看每一步卡在哪');
     expect(src).not.toContain('target.time');
   });

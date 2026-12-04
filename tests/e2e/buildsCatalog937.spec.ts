@@ -14,9 +14,10 @@ test('#937 目录比较开局，时间动态，不展开步骤', async ({ page }
   await page.goto('./#/builds');
   await expect(page.locator('header.topbar')).toBeVisible();
   await expect(page.getByRole('heading', { name: '开局流程', exact: true })).toBeVisible();
-  await expect(page.getByText('比较并选择一套开局，再查看时间线。')).toBeVisible();
-  await expect(page.getByText(`${orders.length} 个主流开局`)).toBeVisible();
+  await expect(page.getByText('先选择文明，再挑选适合该文明的开局战术。')).toBeVisible();
+  await expect(page.getByText(`通用预览 · ${orders.length} 套`)).toBeVisible();
   await expect(page.getByText('选一个开局，看看你会卡在哪')).toHaveCount(0);
+  await expect(page.locator('[data-t="bo-civ"]')).toHaveCount(0);
   await expect(page.locator('.tl-empty, .bo-steps')).toHaveCount(0);
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(orders.length);
   const firstCard = await page.locator('[data-t="build-order"]').nth(0).boundingBox();
@@ -45,7 +46,7 @@ test('#937 目录比较开局，时间动态，不展开步骤', async ({ page }
     await expect(item).toContainText(order.summary);
     await expect(item.locator('[data-t="bo-time"]')).toHaveText(/^约 \d+:\d\d/);
     await expect(item.locator('[data-t="bo-basis"]')).toHaveText('按通用计');
-    await expect(item).toContainText(`${await item.locator('[data-t="bo-time"]').innerText()}，按通用计`);
+    await expect(item).toContainText('按通用计');
   }
   expect(page.url()).not.toContain('bo=');
 });

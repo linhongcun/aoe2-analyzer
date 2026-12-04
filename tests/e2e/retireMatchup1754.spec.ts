@@ -168,9 +168,10 @@ test('#1754 保留页携带退役参数时保持核心复算/上下文，不显�
 
   await page.goto('./#/builds?civ=Mongols&from=matchup&opp=Chinese');
   const buildNav = page.locator('main nav[aria-label="对阵相关入口"]');
-  await expect(buildNav).toHaveCount(1);
-  await expect(buildNav.getByRole('link', { name: '蒙古', exact: true })).toHaveAttribute('href', '#/civ/Mongols');
-  await expect(buildNav.getByRole('link', { name: /回对局助手/ })).toHaveCount(0);
+  await expect(buildNav).toHaveCount(0);
+  await expect(page.locator('nav.ctx-bar')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '查看蒙古详情' })).toHaveAttribute('href', '#/civ/Mongols');
+  await expect(page.getByRole('link', { name: /回对局助手/ })).toHaveCount(0);
 
   await page.goto('./#/builds?bo=scouts-18&civ=Mongols');
   await expect(buildNav).toHaveCount(1);

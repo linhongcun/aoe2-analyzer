@@ -108,12 +108,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(first).toContainText(/人口\s+4\/5/);
       await expect(page.locator('[data-t="house-skip"]')).toHaveCount(0);
       await assumptions(page, false);
-      const mobile = !(await page.locator('#tlciv').isVisible());
-      const settings = page.getByRole('dialog', { name: '设置', exact: true });
-      if (mobile) {
-        await page.getByRole('button', { name: /^设置/ }).click();
-        await settings.locator('#tlciv').click();
-      } else await page.locator('#tlciv').click();
+      await page.locator('#tlciv').click();
       const picker = page.getByRole('dialog', { name: '文明', exact: true });
       const khmer = picker.locator('[data-civ="Khmer"]');
       await expect(khmer).not.toHaveAttribute('aria-disabled', 'true');
@@ -121,7 +116,6 @@ for (const width of [360, 375, 390, 1280])
       await expect(picker.locator('[data-civ="Poles"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(picker).toHaveCount(0);
-      if (mobile && (await settings.isVisible())) await settings.getByRole('button', { name: '完成', exact: true }).click();
       await page.locator('[data-t="share-card-btn"]:visible').first().click();
       const card = page.getByRole('dialog', { name: '分享卡', exact: true });
       await expect(card.locator('[data-t="card-basis"]')).toContainText(PREREQ);

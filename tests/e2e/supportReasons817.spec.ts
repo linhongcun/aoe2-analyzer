@@ -12,9 +12,7 @@ let BASE = 'http://localhost:4200/';
 let srv: ChildProcess | undefined;
 let outDir: string | undefined;
 const openCivPicker = async (page: Page) => {
-  if (await page.locator('button.tl-setbtn').isVisible()) await page.locator('button.tl-setbtn').click();
-  const trigger = page.locator('#tlciv');
-  await trigger.nth((await trigger.count()) - 1).click();
+  await page.locator('#tlciv').click();
 };
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });

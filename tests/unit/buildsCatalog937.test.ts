@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { buildOrders } from '../../src/data/buildOrders';
 import { displayBuildMap } from '../../src/features/builds/buildMapLabel';
-import BuildOrderList, { sortCivs } from '../../src/features/builds/BuildOrderList';
+import BuildOrderList from '../../src/features/builds/BuildOrderList';
 import { listMeta } from '../../src/features/builds/listMeta';
 
 function textOf(node: { children: unknown[] }): string {
@@ -31,12 +31,7 @@ describe('#937 开局目录', () => {
     expect(displayBuildMap('混合图 / 近岸安全渔场')).toBe('混合图 / 近岸安全渔场');
   });
 
-  it('未计入文明沉底，其余保持原顺序', () => {
-    expect(sortCivs(['A', 'B', 'C', 'D'], ['B', 'D'])).toEqual(['A', 'C', 'B', 'D']);
-    expect(sortCivs(['A', 'B'], [])).toEqual(['A', 'B']);
-  });
-
-  it('目录时间按 listMeta 现算，人口口径和适用文明不截断', async () => {
+  it('通用预览使用两步式目录，时间按 listMeta 现算且不渲染文明墙', async () => {
     const renderer = await renderAt('/builds');
     for (let i = 0; i < 40 && renderer.root.findAllByProps({ 'data-t': 'bo-time' }).length < buildOrders.length; i++) {
       await act(async () => {
@@ -45,34 +40,46 @@ describe('#937 开局目录', () => {
     }
     const times = renderer.root.findAllByProps({ 'data-t': 'bo-time' }).map((node) => textOf(node));
     expect(times).toEqual(buildOrders.map((order) => listMeta(order).time));
+    expect(renderer.root.findAllByProps({ 'data-t': 'bo-basis' }).map((node) => textOf(node))).toEqual(buildOrders.map(() => '按通用计'));
     const page = textOf(renderer.root);
-    expect(page).toContain(`${buildOrders.length} 个主流开局`);
-    expect(page).toContain('比较并选择一套开局，再查看时间线。');
-    expect(page).toContain('资料标注适用文明');
-    expect(page).not.toContain('推荐文明');
+    expect(page).toContain('BUILD ORDERS');
+    expect(page).toContain('开局流程');
+    expect(page).toContain('先选择文明，再挑选适合该文明的开局战术。');
+    expect(page).toContain('选择文明');
+    expect(page).toContain('选择开局战术');
+    expect(page).toContain(`通用预览 · ${buildOrders.length} 套`);
+    expect(page).not.toContain('比较并选择一套开局，再查看时间线。');
+    expect(page).not.toContain('资料标注适用文明');
     expect(page).not.toContain('选一个开局，看看你会卡在哪');
     expect(page).not.toMatch(/难度|风格|beginner|intermediate|advanced/);
     const hybrid = buildOrders.find((order) => order.id === 'hybrid-fish-18')!;
     expect(page).toContain(`${hybrid.target.vils} 村民封建`);
     expect(page).toContain('阿拉伯半岛');
     expect(page).toContain('混合图 / 近岸安全渔场');
-    const anchors = (className: string) => renderer.root.findAll((node) => node.type === 'a' && node.props.className === className);
-    expect(anchors('bo-catalog-practice')).toHaveLength(0);
+    expect(renderer.root.findAll((node) => node.props['data-t'] === 'bo-civ')).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ 'data-t': 'build-order' })).toHaveLength(buildOrders.length);
     expect(renderer.root.findAllByProps({ className: 'bo-steps' })).toHaveLength(0);
-    const listed = buildOrders.flatMap((order) => order.civs);
-    expect(renderer.root.findAll((node) => node.type === 'a' && node.props['data-t'] === 'bo-civ')).toHaveLength(listed.length);
-    for (const order of buildOrders) {
-      const off = listMeta(order).unsupported;
-      const names = renderer.root
-        .findByProps({ id: `bo-${order.id}` })
-        .findAll((node) => node.type === 'a' && node.props['data-t'] === 'bo-civ')
-        .map((node) => ({ off: node.props['data-off'] === '', text: textOf(node) }));
-      const supported = order.civs.filter((civ) => !off.includes(civ));
-      expect(names.filter((item) => item.off).map((item) => item.text)).toEqual(
-        off.length ? expect.arrayContaining([expect.stringContaining('加成未计入')]) : [],
-      );
-      expect(names.map((item) => item.off)).toEqual([...supported.map(() => false), ...off.map(() => true)]);
+  });
+
+  it('法兰克置顶两套资料标注适用并按法兰克重算，链接保留 civ', async () => {
+    const renderer = await renderAt('/builds?civ=Franks');
+    for (let i = 0; i < 40 && renderer.root.findAllByProps({ 'data-t': 'bo-time' }).length < buildOrders.length; i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
     }
+    const page = textOf(renderer.root);
+    expect(page).toContain('8 套可用（2 套资料标注适用已置顶）· 到达时间已按法兰克实算');
+    expect(renderer.root.findAllByProps({ 'data-t': 'bo-rec' }).map((node) => textOf(node))).toEqual(['资料标注适用', '资料标注适用']);
+    expect(renderer.root.findAllByProps({ 'data-t': 'bo-basis' }).map((node) => textOf(node))).toEqual(buildOrders.map(() => '按法兰克计'));
+    const firstCards = renderer.root
+      .findAllByProps({ 'data-t': 'build-order' })
+      .slice(0, 2)
+      .map((node) => node.props.id);
+    expect(firstCards).toEqual(['bo-scouts-18', 'bo-fast-castle-knights']);
+    const links = renderer.root.findAll((node) => node.type === 'a' && String(node.props.href ?? node.props.to ?? '').includes('bo='));
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(String(link.props.href ?? link.props.to)).toContain('civ=Franks');
   });
 
   it('非法 bo 与旧 view=practice 同时清除并保留其它参数', async () => {

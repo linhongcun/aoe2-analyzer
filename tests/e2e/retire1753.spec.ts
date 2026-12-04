@@ -129,7 +129,7 @@ for (const width of [1280, 390] as const) {
       await page.goto('./#/builds');
       await applyTheme(page, theme);
 
-      await expect(page.locator('.bo-catalog-lede')).toHaveText('比较并选择一套开局，再查看时间线。');
+      await expect(page.locator('.bo-catalog-lede')).toHaveText('先选择文明，再挑选适合该文明的开局战术。');
       await expect(page.locator('.bo-catalog-practice')).toHaveCount(0);
       await expect(page.locator('main a[href="#/match-review"]')).toHaveCount(0);
       await expect(page.locator('main')).not.toContainText('跟练');

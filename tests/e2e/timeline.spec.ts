@@ -109,7 +109,7 @@ test.describe('#3 开局时间线', () => {
     await cell.getByRole('button').click();
     await expect(page).toHaveURL(/[?&]step=13(&|$)/);
     const row = page.locator('[data-step="12"]');
-    await expect(row).toHaveAttribute('aria-selected', 'true');
+    await expect(row).toHaveAttribute('data-selected', 'true');
     await expect(row).toBeInViewport();
     await expect(row.getByRole('region', { name: /步骤详情/ })).toBeVisible();
   });
@@ -203,20 +203,21 @@ test.describe('#3 开局时间线', () => {
     expect(box.y + box.height).toBeGreaterThan(780);
   });
 
-  test('13c. 手机「设置」抽屉：文明/走路/自动造房移入；徽标=非默认项数；恢复默认清零；Esc 关闭回焦', async ({ page }) => {
+  test('13c. 手机「设置」抽屉：走路/自动造房移入；徽标只计经济参数；恢复默认保留文明；Esc 关闭回焦', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openBuild(page, 'bo=scouts-18&civ=Franks&house=0');
     await expect(page.getByRole('slider', { name: /走路距离/ })).toBeHidden();
     const btn = page.getByRole('button', { name: /^设置/ });
-    await expect(btn.locator('[data-t="settings-badge"]')).toHaveText('2');
+    await expect(btn.locator('[data-t="settings-badge"]')).toHaveText('1');
     await btn.click();
     const dlg = page.getByRole('dialog', { name: '设置' });
     await expect(dlg.getByRole('slider', { name: /走路距离/ })).toBeVisible();
     await expect(dlg.getByRole('switch', { name: /自动造房/ })).toBeVisible();
     await expect(dlg.getByText(/羊和浆果按近距离计/)).toBeVisible();
     await dlg.getByRole('button', { name: '恢复默认' }).click();
-    await expect(page).not.toHaveURL(/[?&](civ|dist|house)=/);
-    await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按通用计');
+    await expect(page).not.toHaveURL(/[?&](dist|house)=/);
+    await expect(page).toHaveURL(/[?&]civ=Franks/);
+    await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按法兰克计');
     await page.keyboard.press('Escape');
     await expect(dlg).toHaveCount(0);
     await expect(btn).toBeFocused();
@@ -371,11 +372,11 @@ test.describe('#3 开局时间线', () => {
     await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按波兰计');
   });
 
-  test('20b. 手机「设置」里的文明选择器同样支持波兰', async ({ page }) => {
+  test('20b. 手机常显文明选择器同样支持波兰', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openBuild(page, 'bo=scouts-18');
-    await page.getByRole('button', { name: /^设置/ }).click();
-    await page.getByRole('dialog', { name: '设置' }).locator('#tlciv').click();
+    await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0);
+    await page.locator('#tlciv').click();
     const dlg = page.getByRole('dialog', { name: '文明' });
     await expect(dlg.getByText('暂不支持 · 文明加成尚未计入')).toHaveCount(0);
     await expect(dlg.locator('[data-civ="Poles"]')).not.toHaveAttribute('aria-disabled', 'true');
@@ -416,7 +417,7 @@ test.describe('#3 开局时间线', () => {
     expect(m).not.toBeNull();
     const n = Number(m![1]);
     await openBuild(page, `bo=scouts-18&civ=Franks&house=0&step=${n}`);
-    const sel = page.locator('.tl-steps li[aria-selected="true"]');
+    const sel = page.locator('.tl-steps li[data-selected="true"]');
     await expect(sel).toHaveCount(1);
     await expect(sel.locator('.tl-num.i')).toHaveText(String(n));
     await expect(sel.getByRole('region', { name: /步骤详情/ })).toBeVisible();
@@ -435,30 +436,15 @@ test.describe('#3 开局时间线', () => {
 });
 
 test.describe('#3 收尾', () => {
-  test('列表页：时间由模拟器算并标按通用计；斯拉夫推荐文明已支持', async ({ page }) => {
+  test('列表页：时间由模拟器算并标按通用计，不再渲染适用文明墙', async ({ page }) => {
     await page.goto('./#/builds');
     const scouts = page.locator('[data-t="build-order"]', { hasText: '18 人口侦察骑兵' });
     await expect(scouts.locator('[data-t="bo-time"]')).toHaveText(/^约 \d+:\d\d 到达封建$/);
     const tag = scouts.locator('[data-t="bo-basis"]');
     await expect(tag).toHaveText('按通用计');
     expect(await tag.evaluate((el) => getComputedStyle(el).fontSize)).toBe('12px');
-    const archers = page.locator('[data-t="build-order"]', { hasText: '19 人口单靶场弓手' });
-    await expect(archers.locator('[data-t="bo-civ"]', { hasText: '玛雅' })).not.toContainText('加成未计入');
-    const knights = page.locator('[data-t="build-order"]', { hasText: '直城后转骑士' });
-    const slavs = knights.locator('[data-t="bo-civ"]', { hasText: '斯拉夫' });
-    await expect(slavs).toBeVisible();
-    await expect(slavs).not.toContainText('加成未计入');
-    await expect(slavs).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(knights.locator('[data-t="bo-civ"][data-off]', { hasText: '斯拉夫' })).toHaveCount(0);
-    await expect(slavs.locator('small.tl-civ')).toHaveCount(0);
-    await expect(slavs.locator('svg.lucide-ban')).toHaveCount(0);
-    await expect(scouts.locator('[data-t="bo-civ"]', { hasText: '匈奴' })).not.toContainText('加成未计入');
-    await expect(scouts.locator('[data-t="bo-civ"]', { hasText: '法兰克' })).not.toContainText('加成未计入');
-    await expect(scouts.locator('[data-t="bo-civ"]', { hasText: '马里' })).not.toContainText('加成未计入');
-    // 已计入的排前面：data-off 的都在最后
-    const offs = await knights.locator('[data-t="bo-civ"]').evaluateAll((els) => els.map((e) => e.hasAttribute('data-off')));
-    expect(offs).toEqual([...offs].sort((a, b) => Number(a) - Number(b)));
-    expect(offs).toEqual([false, false, false, false]);
+    await expect(page.locator('[data-t="bo-civ"]')).toHaveCount(0);
+    await expect(page.locator('#bo-fast-castle-knights')).toBeVisible();
   });
   test('390 宽：摘要 2 列，到达时间与主要卡点同在第一行', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

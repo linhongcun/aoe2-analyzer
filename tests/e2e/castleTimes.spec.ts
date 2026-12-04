@@ -24,7 +24,7 @@ for (const c of CASES) {
     const url = page.url();
     await page.goto('about:blank');
     await page.goto(url);
-    const sel = page.locator('.tl-steps > li[aria-selected="true"]');
+    const sel = page.locator('.tl-steps > li[data-selected="true"]');
     await expect(sel).toContainText(`约 ${c.click}`);
     await expect(sel.locator('[data-t="prereq-detail"]')).toBeVisible();
   });
@@ -62,36 +62,15 @@ test('列表页时间 = 时间线页模拟时间（8 个开局），没有旧的
 });
 
 for (const width of [1280, 390])
-  test(`列表页 @${width}：斯拉夫推荐文明已支持且不置灰；「按通用计」单独一行 12px`, async ({ page }) => {
+  test(`列表页 @${width}：不再渲染文明墙；「按通用计」12px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('#/builds');
     const archers = page.locator('[data-t="build-order"]', { hasText: '19 人口单靶场弓手' });
-    const mayans = archers.locator('[data-t="bo-civ"]', { hasText: '玛雅' });
-    await expect(mayans).toBeVisible();
-    await expect(mayans).not.toHaveAttribute('aria-disabled', 'true');
-    const knights = page.locator('[data-t="build-order"]', { hasText: '直城后转骑士' });
-    const slavs = knights.locator('[data-t="bo-civ"]', { hasText: '斯拉夫' });
-    await expect(slavs).toBeVisible();
-    await expect(slavs).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(knights.locator('[data-t="bo-civ"][data-off]', { hasText: '斯拉夫' })).toHaveCount(0);
-    const muted = await page.evaluate(() => {
-      const d = document.createElement('span');
-      d.style.color = 'var(--color-muted)';
-      document.body.append(d);
-      const c = getComputedStyle(d).color;
-      d.remove();
-      return c;
-    });
-    expect(await slavs.evaluate((el) => getComputedStyle(el).color)).not.toBe(muted);
-    const on = archers.locator('[data-t="bo-civ"]:not([data-off])').first();
-    await expect(on).not.toHaveAttribute('aria-disabled', 'true');
-    expect(await on.evaluate((el) => getComputedStyle(el).color)).not.toBe(muted);
+    await expect(archers.locator('[data-t="bo-time"]')).toBeVisible();
+    await expect(page.locator('[data-t="bo-civ"]')).toHaveCount(0);
     const basis = archers.locator('[data-t="bo-basis"]');
-    expect(await basis.evaluate((el) => getComputedStyle(el).display)).toBe('block');
+    await expect(basis).toHaveText('按通用计');
     expect(await basis.evaluate((el) => getComputedStyle(el).fontSize)).toBe('12px');
-    const t = (await archers.locator('[data-t="bo-time"]').boundingBox())!;
-    const b = (await basis.boundingBox())!;
-    expect(b.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
   });
 
 test('390 宽：时间线摘要「按{文明}计」12px（#39 规范）', async ({ page }) => {
