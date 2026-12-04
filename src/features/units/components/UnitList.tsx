@@ -158,6 +158,12 @@ export default function UnitList() {
             <Icon name="filter" /> 筛选{secondaryCount > 0 ? `（${secondaryCount}）` : ''}
           </button>
         </div>
+        {civ && (
+          <p className="unit-civ-note">
+            <Icon name="info" />
+            <span>文明可用性按当前版本科技树，不计队友解锁。</span>
+          </p>
+        )}
         <div ref={panel} id={panelId} className="catalog-filter-panel unit-filters-secondary" data-open={filtersOpen ? 'true' : 'false'}>
           <div className="unit-filter-row">
             <div className="unit-filter-label">时代</div>
@@ -210,32 +216,48 @@ export default function UnitList() {
             </div>
           </div>
         </div>
-        <div className="unit-filter-meta">
-          <p className="unit-filter-note">文明可用性按当前版本科技树，不计队友解锁。</p>
-          <details className="unit-help">
-            <summary>
-              <Icon name="circle-help" /> 兵种交叉说明 <Icon name="chevron-down" />
-            </summary>
-            <p>兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。</p>
-          </details>
-        </div>
       </div>
       <div className="unit-result-bar">
-        <div className="unit-result-meta">
-          <p className="unit-count">
-            <span id="ucnt">{`${r.length} / ${fams.length}`}</span> <span>个系列</span>
-          </p>
-          {!dirty && (
-            <p className="unit-order-note">
-              默认顺序：通用单位优先（按建筑与时代）
-              <Icon name="arrow-right" />
-              区域单位
-              <Icon name="arrow-right" />
-              独特单位
-            </p>
-          )}
-          {summary && <p className="catalog-filter-active">已选：{summary}</p>}
-          {dirty && (
+        <p className="unit-count">
+          <span id="ucnt" className="num nw">{`${r.length} / ${fams.length}`}</span> <span>个系列</span>
+        </p>
+        <details className="unit-help">
+          <summary>
+            <Icon name="circle-help" />
+            <span>目录说明</span>
+            <Icon name="chevron-down" />
+          </summary>
+          <dl className="unit-help-list">
+            <div>
+              <dt>属性口径</dt>
+              <dd>生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。</dd>
+            </div>
+            <div>
+              <dt>排序规则</dt>
+              <dd>
+                默认顺序：通用单位优先（按建筑与时代）
+                <Icon name="arrow-right" />
+                区域单位
+                <Icon name="arrow-right" />
+                独特单位；选中文明时该文明独特单位排在最前。
+              </dd>
+            </div>
+            <div>
+              <dt>兵种分类</dt>
+              <dd>兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。</dd>
+            </div>
+            <div>
+              <dt>文明范围</dt>
+              <dd>文明可用性按当前版本科技树，不计队友解锁。</dd>
+            </div>
+          </dl>
+        </details>
+        <div className="unit-result-actions">
+          <CatalogViewToggle value={view} onChange={setView} />
+        </div>
+        {dirty && (
+          <div className="unit-active-bar">
+            {summary && <p className="catalog-filter-active">已选：{summary}</p>}
             <button
               type="button"
               className="unit-reset"
@@ -246,12 +268,8 @@ export default function UnitList() {
             >
               清空筛选
             </button>
-          )}
-        </div>
-        <p className="unit-basis">生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。</p>
-        <div className="unit-result-actions">
-          <CatalogViewToggle value={view} onChange={setView} />
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

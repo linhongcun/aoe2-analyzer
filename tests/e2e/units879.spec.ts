@@ -22,8 +22,27 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   });
   await page.goto('./#/units');
   await expect(page.locator('#ucnt')).toHaveText('163 / 163');
-  await expect(page.getByText('生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。')).toBeVisible();
-  await expect(page.locator('#units .unit-help')).not.toHaveAttribute('open');
+  const basis = '生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。';
+  const help = page.locator('#units .unit-help');
+  await expect(help).not.toHaveAttribute('open');
+  await expect(page.locator('#units .unit-basis')).toHaveCount(0);
+  await expect(page.locator('#units .unit-civ-note')).toHaveCount(0);
+  await expect(page.getByText(basis, { exact: true })).toBeHidden();
+  await page.locator('#units .unit-help > summary').click();
+  const helpList = page.locator('#units .unit-help-list');
+  await expect(helpList.getByText('属性口径', { exact: true })).toBeVisible();
+  await expect(helpList.getByText(basis, { exact: true })).toBeVisible();
+  await expect(helpList.getByText('排序规则', { exact: true })).toBeVisible();
+  await expect(helpList).toContainText('默认顺序：通用单位优先（按建筑与时代）');
+  await expect(helpList.getByText('兵种分类', { exact: true })).toBeVisible();
+  await expect(helpList).toContainText('兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。');
+  await expect(helpList.getByText('文明范围', { exact: true })).toBeVisible();
+  await expect(helpList).toContainText('文明可用性按当前版本科技树，不计队友解锁。');
+  await expect(helpList).toContainText('近战护甲');
+  await expect(helpList).toContainText('穿刺护甲');
+  await expect(helpList).not.toContainText('远程护甲');
+  await page.locator('#units .unit-help > summary').click();
+  await expect(help).not.toHaveAttribute('open');
   await expect(page.locator('.unit-head')).toBeVisible();
   await expect(page.locator('#udlc')).toBeVisible();
   await expect(page.locator('#udlc option', { hasText: '国王时代' })).toHaveCount(1);
@@ -57,6 +76,9 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   await expect(page.locator('#ucnt')).toHaveText('163 / 163');
 
   await chooseCiv(page, 'Mongols');
+  const civNote = page.locator('#units .unit-civ-note');
+  await expect(civNote).toBeVisible();
+  await expect(civNote).toContainText('文明可用性按当前版本科技树，不计队友解锁。');
   await page.locator('#uq').fill('蒙古突骑');
   const row = page.locator('#ugrid .unit-row');
   await expect(row).toHaveAttribute('href', '#/unit/11?civ=Mongols');
@@ -75,8 +97,10 @@ test('#879 1280：搜索、系列、文明上下文与目录基础值', async ({
   await expect(page.locator('#uciv')).toHaveAttribute('data-value', 'Mongols');
   await expect(page.locator('#uq')).toHaveValue('蒙古突骑');
   await expect(page.locator('#ugrid .unit-row')).toHaveAttribute('data-unit-id', '11');
+  await expect(civNote).toBeVisible();
 
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
+  await expect(civNote).toHaveCount(0);
   await page.locator('#uq').fill('蒙古突骑');
   await expect(page.locator('#ugrid .unit-row')).toHaveAttribute('href', '#/unit/11');
   await page.locator('#ugrid .unit-row').click();
@@ -97,6 +121,7 @@ test('#879 390：行内标签、资料片单选与收起的兵种说明', async 
   await expect(page.locator('.unit-head')).toBeHidden();
   await expect(page.locator('#udlc')).toBeHidden();
   await expect(page.locator('#units .unit-help')).not.toHaveAttribute('open');
+  await expect(page.locator('#units .unit-help > summary')).toBeVisible();
   await page.locator('.catalog-filter-toggle').click();
   await expect(page.locator('#udlc')).toBeVisible();
   await expect(page.locator('#udlc')).toHaveJSProperty('tagName', 'SELECT');
@@ -104,6 +129,15 @@ test('#879 390：行内标签、资料片单选与收起的兵种说明', async 
   await expect(page.locator('#units .unit-help')).not.toHaveAttribute('open');
   await page.locator('#units .unit-help summary').click();
   await expect(page.locator('#units .unit-help')).toHaveAttribute('open', '');
+  const mobileHelpList = page.locator('#units .unit-help-list');
+  await expect(mobileHelpList.getByText('属性口径', { exact: true })).toBeVisible();
+  await expect(mobileHelpList.getByText('排序规则', { exact: true })).toBeVisible();
+  await expect(mobileHelpList.getByText('兵种分类', { exact: true })).toBeVisible();
+  await expect(mobileHelpList.getByText('文明范围', { exact: true })).toBeVisible();
+  await expect(mobileHelpList).toContainText('骑射');
+  await expect(mobileHelpList).toContainText('战车、骆驼投石机');
+  await expect(mobileHelpList).toContainText('近战护甲');
+  await expect(mobileHelpList).toContainText('穿刺护甲');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

@@ -31,7 +31,16 @@ test('#932 1280：护甲列、零值与目录口径', async ({ page }, info) => 
   });
   await page.goto('./#/units');
   await expect(page.locator('#ugrid .unit-row').first()).toBeVisible();
-  await expect(page.getByText(BASIS)).toBeVisible();
+  await expect(page.locator('#units .unit-basis')).toHaveCount(0);
+  const help = page.locator('#units .unit-help');
+  await expect(help).not.toHaveAttribute('open');
+  await expect(page.getByText(BASIS, { exact: true })).toBeHidden();
+  await page.locator('#units .unit-help > summary').click();
+  const helpList = page.locator('#units .unit-help-list');
+  await expect(helpList.getByText(BASIS, { exact: true })).toBeVisible();
+  await expect(helpList).not.toContainText('远程护甲');
+  await page.locator('#units .unit-help > summary').click();
+  await expect(help).not.toHaveAttribute('open');
   await expect(page.locator('.unit-head')).toBeVisible();
   await expect(page.locator('.unit-head svg')).toHaveCount(0);
   await expect(page.locator('.unit-head button')).toHaveCount(0);

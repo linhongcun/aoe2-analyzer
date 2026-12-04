@@ -118,6 +118,13 @@ describe('Issue 1080 局部属性图形与术语', () => {
   it('列表说明、表头和响应式标签同词，不给属性列添加图标', () => {
     const html = at('/units', createElement(UnitList));
     expect(html).toContain('生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。');
+    expect(html).toContain('<details class="unit-help"><summary>');
+    expect(html).toContain('目录说明');
+    expect(html).toContain('class="unit-help-list"');
+    expect(html).not.toContain('unit-filter-meta');
+    expect(html).not.toContain('unit-order-note');
+    expect(html).not.toContain('unit-basis');
+    expect(html).not.toContain('unit-civ-note');
     expect(html).toContain('<span class="unit-head-stat">穿刺护甲</span>');
     expect(html).toContain('<dt class="stat-label">穿刺护甲</dt>');
     expect(html).not.toContain('远程护甲');
