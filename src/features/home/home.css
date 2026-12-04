@@ -50,7 +50,7 @@
 .home-core-en { color: var(--color-muted); font-size: var(--fs-xs); letter-spacing: .06em; text-transform: uppercase; }
 .home-core-title { font-family: var(--font-serif); font-size: 21px; font-weight: 700; }
 .home-core-count { align-self: flex-start; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); font-size: var(--fs-xs); }
-.home-core-desc { color: var(--color-muted); font-size: var(--fs-sm); line-height: 1.55; }
+.home-core-desc { color: var(--color-muted); font-size: var(--fs-sm); line-height: 1.55; text-wrap: pretty; }
 .home-core-action { display: flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--color-line); color: var(--color-accent); font-size: var(--fs-sm); font-weight: 700; }
 .home-core-action .ic { width: 15px; height: 15px; }
 .home-catalog-wrap .home-catalog-head { display: flex; margin-bottom: var(--space-5); align-items: end; justify-content: space-between; gap: 24px; }

@@ -82,9 +82,9 @@ function HomeContent() {
 
       <section className="home-core" aria-labelledby="home-core-title">
         <div className="ds-section-head">
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />CORE ESSENTIALS</p>
-          <h2 id="home-core-title">核心资料与常用枢纽</h2>
-          <p>从 1v1 对局最高频的四大入口开始，直达文明、单位、生产费用与文明对比。</p>
+          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />QUICK TOOLS & ENCYCLOPEDIA</p>
+          <h2 id="home-core-title">常用工具与百科</h2>
+          <p>1v1 常用入口：查文明与单位、算生产费用或对照文明。</p>
         </div>
         <div className="home-core-grid">
           {HOME_CORE_SECTIONS.map((section, index) => (
@@ -94,9 +94,9 @@ function HomeContent() {
               <span className="home-core-en">{section.en}</span>
               <span className="home-core-title">{section.label}</span>
               {(section.key === 'civs' || section.key === 'units') && (
-                <span className="home-core-count num nw">{section.key === 'civs' ? `${counts.civs} 个文明` : `${counts.units} 组单位`}</span>
+                <span className="home-core-count num nw">{section.key === 'civs' ? `${counts.civs} 个文明` : `${counts.units} 个单位系列`}</span>
               )}
-              <span className="home-core-desc">{section.desc}</span>
+              <span className="home-core-desc">{section.homeCoreDesc ?? section.desc}</span>
               <span className="home-core-action">{coreActions[index]}<Icon name="arrow-right" /></span>
             </Link>
           ))}

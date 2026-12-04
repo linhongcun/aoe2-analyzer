@@ -98,6 +98,8 @@ export interface PageDef {
   searchEntry?: true;
   /** 全局搜索里的短用途；缺省用 desc */
   searchSub?: string;
+  /** 首页顶部核心入口卡专属短用途；缺省用 desc */
+  homeCoreDesc?: string;
   /** 404「你是不是要找」的常见写法 / 旧路径 */
   aliases?: readonly string[];
   /** 全局搜索俗称 */
@@ -160,6 +162,7 @@ export const PAGES: readonly PageDef[] = [
     en: 'Civilizations',
     icon: 'shield',
     desc: `${__CATALOG_COUNTS__.civs} 个文明的定位、加成、特色单位与科技`,
+    homeCoreDesc: '查文明加成、特色单位和科技',
     match: /^\/(civs|civ\/.*)$/,
     component: 'CivList',
     metaTitle: '文明百科',
@@ -175,6 +178,7 @@ export const PAGES: readonly PageDef[] = [
     en: 'Units',
     icon: 'users',
     desc: `${unitCountLabel(__UNIT_COUNT__)}的属性、克制与升级路线`,
+    homeCoreDesc: '查属性、克制和升级路线',
     match: /^\/units?(\/.*)?$/,
     component: 'UnitList',
     metaTitle: '单位百科',
@@ -300,6 +304,7 @@ export const PAGES: readonly PageDef[] = [
     en: 'Compare',
     icon: 'scale',
     desc: '对照文明差异、参考开局与陆战、海战客观能力',
+    homeCoreDesc: '对照文明差异、开局与陆海能力',
     match: /^\/compare$/,
     component: 'Compare',
     metaTitle: '文明对比',
@@ -420,6 +425,7 @@ export const PAGES: readonly PageDef[] = [
     icon: 'factory',
     desc: '计算持续生产、训练总价、跨文明训练对照与阵容新增费用',
     searchSub: '查看生产供给、训练费用和跨文明训练对照。',
+    homeCoreDesc: '算持续生产开销和训练总价',
     match: /^\/production$/,
     component: 'Production',
     metaTitle: '生产与费用',
