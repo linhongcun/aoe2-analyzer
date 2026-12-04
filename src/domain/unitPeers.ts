@@ -125,7 +125,8 @@ export function unitPeerArchetypeOf(unit: Unit, allUnits: readonly Unit[], optio
   const fam = options?.fam ?? buildFamilies(allUnits, byId);
   const resolved = resolveUnitOrForm(allUnits, byId, unit.id);
   if (!resolved || EXCLUDED_PEER_UNIT_IDS.has(resolved.owner.id)) return null;
-  return archetypeOfOwner(resolved.owner, byId, fam);
+  const canonUnitId = canonicalId(resolved.unit.id);
+  return MULTIFORM_PEERS[canonUnitId]?.archetype ?? archetypeOfOwner(resolved.owner, byId, fam);
 }
 
 function roleLabel(role: PeerColumnRole, crossAge: boolean, current: boolean, isSubform: boolean): string {
@@ -139,16 +140,16 @@ function roleLabel(role: PeerColumnRole, crossAge: boolean, current: boolean, is
 }
 
 function resolveReferenceSelection(
+  canonUnitId: number,
   canonOwnerId: number,
-  isSubform: boolean,
   archetype: UnitPeerArchetype,
   byId: Readonly<Record<number, Unit>>,
   fam: Families,
 ): readonly (readonly [number, PeerColumnRole])[] {
-  const multiform = MULTIFORM_PEERS[canonOwnerId];
+  const multiform = MULTIFORM_PEERS[canonUnitId];
   if (multiform) {
     return [
-      [isSubform ? canonOwnerId : multiform.siblingFormId, 'form'],
+      [multiform.siblingFormId, 'form'],
       [multiform.anchorId, 'anchor'],
       [multiform.peerId, 'peer'],
     ] as const;
@@ -193,10 +194,12 @@ export function resolveUnitPeers(unit: Unit, allUnits: readonly Unit[], options?
   const resolved = resolveUnitOrForm(allUnits, byId, unit.id);
   if (!resolved || EXCLUDED_PEER_UNIT_IDS.has(resolved.owner.id)) return null;
   const { owner, isSubform } = resolved;
+  const canonUnitId = canonicalId(resolved.unit.id);
   const canonOwnerId = canonicalId(owner.id);
-  const archetype = archetypeOfOwner(owner, byId, fam);
+  const multiform = MULTIFORM_PEERS[canonUnitId];
+  const archetype = multiform?.archetype ?? archetypeOfOwner(owner, byId, fam);
   if (!archetype) return null;
-  const referenceIds = resolveReferenceSelection(canonOwnerId, isSubform, archetype, byId, fam);
+  const referenceIds = resolveReferenceSelection(canonUnitId, canonOwnerId, archetype, byId, fam);
   if (referenceIds.length < 2) return null;
 
   const currentDisplayAge = displayUnitAge(unit.id, unit.age);
@@ -236,8 +239,8 @@ export function resolveUnitPeers(unit: Unit, allUnits: readonly Unit[], options?
   }
   if (columns.length < 3 || columns.length > 4) return null;
 
-  const template = resolvePeerMetricTemplate(canonOwnerId, archetype);
-  const isMultiform = Object.hasOwn(MULTIFORM_PEERS, canonOwnerId);
+  const template = resolvePeerMetricTemplate(canonUnitId, archetype);
+  const isMultiform = Boolean(multiform);
   const rows = buildPeerMetricRows(archetype, template, columns, isMultiform);
   return {
     archetype,
@@ -255,6 +258,12 @@ export function resolveUnitPeers(unit: Unit, allUnits: readonly Unit[], options?
 
 function duelMinAge(owner: Pick<Unit, 'id' | 'age'>, civ: string): number {
   return owner.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(owner.age, 2) : owner.age;
+}
+
+/** 解析一键 PK 栏默认参照对手：多形态优先选中同龄标杆（其次任意非姊妹形态），非多形态保持首项零回归。 */
+export function resolveDefaultPeerPkCandidate(candidates: readonly PeerColumn[], isMultiform: boolean): PeerColumn | undefined {
+  if (!isMultiform) return candidates[0];
+  return candidates.find((column) => column.role === 'anchor') ?? candidates.find((column) => column.role !== 'form') ?? candidates[0];
 }
 
 /** 构造同类对照一键带入单位 PK 的规范 URL 与摘要参数。 */

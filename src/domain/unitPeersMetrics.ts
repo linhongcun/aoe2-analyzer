@@ -44,11 +44,11 @@ export function safeAtks(u: Pick<Unit, 'atks'>): [string, number][] {
   );
 }
 
-export function resolvePeerMetricTemplate(ownerId: number, archetype: UnitPeerArchetype): PeerMetricTemplate {
+export function resolvePeerMetricTemplate(unitId: number, archetype: UnitPeerArchetype): PeerMetricTemplate {
   if (archetype === 'religious') return 'religious';
   if (archetype.startsWith('sg_')) return 'siege';
   if (archetype.startsWith('nv_')) return 'naval';
-  if (archetype === 'inf_ranged_melee' || archetype.startsWith('rng_') || [282, 556, 2708, 2709].includes(ownerId)) return 'ranged';
+  if (archetype === 'inf_ranged_melee' || archetype.startsWith('rng_') || [282, 556, 2708, 2709].includes(unitId)) return 'ranged';
   return 'melee';
 }
 
@@ -133,6 +133,40 @@ function attackCell({ unit }: PeerMetricColumnInput): PeerMetricCell {
 
 const meleeAttackCell = ({ unit }: PeerMetricColumnInput) =>
   unitHasNormalAttack({ atks: safeAtks(unit) }) ? cell([num(fmt(unit.atk))], undefined, `atk:${unit.atk}`) : emptyCell();
+
+function hasMixedDamage(template: PeerMetricTemplate, columns: readonly PeerMetricColumnInput[]): boolean {
+  if (template !== 'melee') return false;
+  return columns.some(({ unit }) => {
+    const atks = safeAtks(unit);
+    return unitHasNormalAttack({ atks }) && mainAttackType({ atks, rng: unit.rng }) !== '近战';
+  });
+}
+
+function mixedMeleeAttackCell({ unit }: PeerMetricColumnInput): PeerMetricCell {
+  const atks = safeAtks(unit);
+  if (!unitHasNormalAttack({ atks })) return emptyCell();
+  const type = mainAttackType({ atks, rng: unit.rng });
+  const parts: PeerMetricTextPart[] = [num(`${type} ${fmt(unit.atk)}`)];
+  if ((unit.totalProjectiles ?? 1) > 1 && !unit.hasSecondaryProjectile) {
+    parts.push(text(' '), num(`×${unit.totalProjectiles}`));
+  }
+  const subParts: PeerMetricTextPart[] = [];
+  if (unit.rng > 1) {
+    subParts.push(num(`射程 ${fmt(unit.rng)} ·`), text(' '), num(`命中 ${fmt(unit.acc)}%`));
+  }
+  if ((unit.totalProjectiles ?? 1) > 1 && unit.hasSecondaryProjectile) {
+    if (subParts.length) subParts.push(text('；'));
+    subParts.push(nw('含副弹丸，共 '), num(`${unit.totalProjectiles} 支`));
+  }
+  if (unit.formOrigin?.kind === 'barrage' && (unit.accuracyDispersion ?? 0) > 0) {
+    if (subParts.length) subParts.push(text('；'));
+    subParts.push(nw('掩护散射'));
+  }
+  const tp = unit.totalProjectiles ?? 1;
+  const sec = unit.hasSecondaryProjectile ? 1 : 0;
+  const rngSig = unit.rng > 1 ? `r${unit.rng}:a${unit.acc}` : 'r0';
+  return cell(parts, subParts, `mixed:${type}:${unit.atk}|tp${tp}|sec${sec}|${rngSig}|${joinParts(subParts)}`);
+}
 
 function rangeCell({ unit }: PeerMetricColumnInput): PeerMetricCell {
   if (unit.rng <= 0) return cell([num('0')], [nw('近战接触攻击')], `range:${unit.rng}|melee`);
@@ -314,10 +348,16 @@ export function buildPeerMetricRows(
       { key: 'ship-building-bonus', label: '对船 / 对建筑加成', kind: 'optional', build: navalBonusCell },
     ]);
   } else {
+    const mixed = hasMixedDamage(template, columns);
     rows = makeRows(columns, [
       commonCost,
       hp,
-      { key: 'attack', label: '近战攻击', kind: 'required', build: meleeAttackCell },
+      {
+        key: 'attack',
+        label: mixed ? '攻击力' : '近战攻击',
+        kind: 'required',
+        build: mixed ? mixedMeleeAttackCell : meleeAttackCell,
+      },
       armor,
       speed,
       { key: 'interval', label: '攻击间隔', kind: 'required', build: intervalCell },

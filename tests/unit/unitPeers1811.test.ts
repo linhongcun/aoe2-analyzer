@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { buildFamilies } from '../../src/domain/family';
+import { unitHasNormalAttack } from '../../src/domain/duelFighter';
 import { resolveUnitOrForm } from '../../src/domain/unitForm';
 import {
   buildPeerDuelSpec,
   buildPeerManualDuelHref,
   isExcludedPeerUnit,
+  resolveDefaultPeerPkCandidate,
   resolveUnitPeers,
   unitPeerArchetypeOf,
+  type PeerColumn,
   type PeerComparisonResult,
 } from '../../src/domain/unitPeers';
-import { safeAtks } from '../../src/domain/unitPeersMetrics';
+import { DUPLICATE_TO_CANONICAL, SERIES_BASE_ARCHETYPE } from '../../src/domain/unitPeersCatalog';
+import { buildPeerMetricRows, safeAtks } from '../../src/domain/unitPeersMetrics';
 import type { Unit } from '../../src/domain/types';
 import { units } from './helpers';
 
@@ -26,6 +30,48 @@ function peers(id: number): PeerComparisonResult {
   expect(result, `unit ${id}`).not.toBeNull();
   return result!;
 }
+function routableEntities() {
+  const entities = [...units];
+  const seenForms = new Set<number>();
+  for (const owner of units) {
+    if (owner.form && !seenForms.has(owner.form.id)) {
+      seenForms.add(owner.form.id);
+      entities.push(entity(owner.form.id));
+    }
+  }
+  return { entities, seenForms };
+}
+function legacySeriesRootId(unitId: number): number {
+  const initial = byId[DUPLICATE_TO_CANONICAL[unitId] ?? unitId] ?? byId[unitId];
+  if (!initial) return unitId;
+  let current: Unit = initial;
+  for (let step = 0; step < 10; step++) {
+    let nextId: number | null = null;
+    if (current.from_ !== null && byId[current.from_]) nextId = DUPLICATE_TO_CANONICAL[current.from_] ?? current.from_;
+    else if (fam.baseOf[current.id]) nextId = DUPLICATE_TO_CANONICAL[fam.baseOf[current.id]!.id] ?? fam.baseOf[current.id]!.id;
+    if (nextId === null || nextId === current.id) break;
+    const nextUnit: Unit | undefined = byId[nextId];
+    if (!nextUnit) break;
+    current = nextUnit;
+  }
+  return current.id;
+}
+function legacyOwnerArchetype(unit: Unit) {
+  const resolved = resolveUnitOrForm(units, byId, unit.id);
+  if (!resolved || isExcludedPeerUnit(resolved.owner.id)) return null;
+  return SERIES_BASE_ARCHETYPE[legacySeriesRootId(resolved.owner.id)] ?? null;
+}
+function defaultPk(id: number) {
+  const result = peers(id);
+  const candidates = result.columns
+    .slice(1)
+    .filter((column) => unitHasNormalAttack({ atks: safeAtks(column.unit) }) && buildPeerDuelSpec(result.columns[0]!, column, byId));
+  const selected = resolveDefaultPeerPkCandidate(candidates, result.isMultiform);
+  expect(selected, `default opponent ${id}`).toBeDefined();
+  const spec = buildPeerDuelSpec(result.columns[0]!, selected!, byId);
+  expect(spec, `default duel spec ${id}`).not.toBeNull();
+  return { result, candidates, selected: selected!, spec: spec! };
+}
 const idsOf = (result: PeerComparisonResult) => result.columns.map((column) => column.id);
 const row = (result: PeerComparisonResult, key: string) => {
   const found = result.rows.find((item) => item.key === key);
@@ -40,14 +86,7 @@ const changedKeys = (result: PeerComparisonResult) => result.rows.filter((item) 
 
 describe('Issue 1811 同类对照全库闭合', () => {
   it('253 个可路由实体中 247 个入围，226 个四列、21 个三列，6 个显式排除', () => {
-    const entities = [...units];
-    const seenForms = new Set<number>();
-    for (const owner of units) {
-      if (owner.form && !seenForms.has(owner.form.id)) {
-        seenForms.add(owner.form.id);
-        entities.push(entity(owner.form.id));
-      }
-    }
+    const { entities, seenForms } = routableEntities();
     expect(entities).toHaveLength(253);
     expect([...seenForms].sort((a, b) => a - b)).toEqual(formIds);
     const included: PeerComparisonResult[] = [];
@@ -75,6 +114,21 @@ describe('Issue 1811 同类对照全库闭合', () => {
       expect(ids.slice(1), `self reference ${ids}`).not.toContain(ids[0]);
       for (const column of result.columns.slice(1)) expect(resolveUnitOrForm(units, byId, column.id), `missing ${column.id}`).toBeDefined();
     }
+  });
+
+  it('unitPeerArchetypeOf 全 253 实体仅四个跨兵种子形态脱离父桶', () => {
+    const { entities } = routableEntities();
+    expect(entities).toHaveLength(253);
+    const changed = entities
+      .filter((unit) => unitPeerArchetypeOf(unit, units, options) !== legacyOwnerArchetype(unit))
+      .map((unit) => unit.id)
+      .sort((a, b) => a - b);
+    expect(changed).toEqual([1252, 1253, 1738, 1740]);
+    expect(unitPeerArchetypeOf(entity(1738), units, options)).toBe('cav_heavy_main');
+    expect(unitPeerArchetypeOf(entity(1740), units, options)).toBe('cav_heavy_main');
+    expect(unitPeerArchetypeOf(entity(1252), units, options)).toBe('inf_swordsman');
+    expect(unitPeerArchetypeOf(entity(1253), units, options)).toBe('inf_swordsman');
+    expect(unitPeerArchetypeOf(entity(1980), units, options)).toBe('sg_anti_mass');
   });
 
   it('代表桶锁定精确列与跨代标杆，黑暗民兵天然三列且不跨桶', () => {
@@ -131,32 +185,98 @@ describe('Issue 1811 同类对照全库闭合', () => {
 });
 
 describe('Issue 1811 多形态与指标行', () => {
-  it('五组子形态固定列与姊妹回指全部正确', () => {
-    expect(idsOf(peers(1759))).toEqual([1759, 1738, 39, 873]);
-    expect(idsOf(peers(1738))).toEqual([1738, 1759, 39, 873]);
-    expect(idsOf(peers(1761))).toEqual([1761, 1740, 474, 875]);
-    expect(idsOf(peers(1225))).toEqual([1225, 1252, 38, 1234]);
-    expect(idsOf(peers(1254))).toEqual([1254, 1252, 38, 1234]);
-    expect(idsOf(peers(1252))).toEqual([1252, 1225, 38, 1234]);
-    expect(idsOf(peers(1227))).toEqual([1227, 1253, 569, 1236]);
-    expect(idsOf(peers(1253))).toEqual([1253, 1227, 569, 1236]);
-    expect(idsOf(peers(1962))).toEqual([1962, 1980, 279, 1704]);
-    expect(idsOf(peers(1980))).toEqual([1980, 1962, 279, 1704]);
-  });
-
-  it('变化格精确锁定，造价归属原单位但不高亮', () => {
-    expect(changedKeys(peers(1759))).toEqual(['attack', 'range', 'accuracy']);
-    expect(changedKeys(peers(1761))).toEqual(['attack', 'range', 'accuracy']);
-    expect(changedKeys(peers(1225))).toEqual(['hp', 'speed', 'mechanics']);
-    expect(changedKeys(peers(1227))).toEqual(['hp', 'attack', 'speed', 'mechanics']);
-    expect(changedKeys(peers(1962))).toEqual(['attack']);
-    for (const id of [1759, 1761, 1225, 1227, 1962]) {
-      expect(row(peers(id), 'cost').cells[1]?.changed).toBe(false);
-      expect(row(peers(id), 'cost').cells[1]?.sub).toBe('归属原单位');
+  it('五组 12 路由固定四列、生态位、模板与变化格全部精确锁定', () => {
+    const matrix = [
+      [1738, 'cav_heavy_main', 'melee', [1738, 1759, 38, 1944], ['attack', 'mechanics']],
+      [1740, 'cav_heavy_main', 'melee', [1740, 1761, 569, 1946], ['attack', 'mechanics']],
+      [1252, 'inf_swordsman', 'melee', [1252, 1225, 77, 1701], ['hp', 'speed', 'mechanics']],
+      [1253, 'inf_swordsman', 'melee', [1253, 1227, 567, 1793], ['hp', 'attack', 'speed', 'mechanics']],
+      [1980, 'sg_anti_mass', 'siege', [1980, 1962, 279, 1704], ['attack']],
+      [1759, 'rng_tank_mounted', 'ranged', [1759, 1738, 39, 873], ['attack', 'range', 'accuracy']],
+      [1761, 'rng_tank_mounted', 'ranged', [1761, 1740, 474, 875], ['attack', 'range', 'accuracy']],
+      [1225, 'cav_heavy_main', 'melee', [1225, 1252, 38, 1234], ['hp', 'speed', 'mechanics']],
+      [1254, 'cav_heavy_main', 'melee', [1254, 1252, 38, 1234], ['hp', 'speed', 'mechanics']],
+      [1227, 'cav_heavy_main', 'melee', [1227, 1253, 569, 1236], ['hp', 'attack', 'speed', 'mechanics']],
+      [1255, 'cav_heavy_main', 'melee', [1255, 1253, 569, 1236], ['hp', 'attack', 'speed', 'mechanics']],
+      [1962, 'sg_anti_mass', 'siege', [1962, 1980, 279, 1704], ['attack']],
+    ] as const;
+    for (const [id, archetype, template, ids, keys] of matrix) {
+      const result = peers(id);
+      expect(result.archetype, `${id} archetype`).toBe(archetype);
+      expect(result.template, `${id} template`).toBe(template);
+      expect(idsOf(result), `${id} columns`).toEqual(ids);
+      expect(result.columns.map((column) => column.role), `${id} roles`).toEqual(['current', 'form', 'anchor', 'peer']);
+      expect(changedKeys(result), `${id} changed`).toEqual(keys);
+      expect(row(result, 'cost').cells[1]?.changed, `${id} cost changed`).toBe(false);
     }
-    expect(cellText(peers(1759), 'attack', 1)).toBe('近战 10');
+    for (const id of [1759, 1761, 1225, 1227, 1962]) expect(row(peers(id), 'cost').cells[1]?.sub).toBe('归属原单位');
+    for (const id of [1738, 1740, 1252, 1253, 1980]) expect(row(peers(id), 'cost').cells[0]?.sub).toBe('归属原单位');
     expect(cellText(peers(1225), 'mechanics', 1)).toBe('对标准建筑 +4');
     expect(cellText(peers(1962), 'attack', 1)).toBe('穿刺 8 ×9/掩护散射');
+  });
+
+  it('1738 与 1740 混合攻击行完整表达类型、远程副注、机制变化且无空射程行', () => {
+    const expected = [
+      [1738, ['近战 10', '穿刺 5', '近战 10', '近战 11'], '射程 4 · 命中 80%', '对长矛兵 +1'],
+      [1740, ['近战 12', '穿刺 6', '近战 14', '近战 12'], '射程 4 · 命中 90%', '对长矛兵 +2'],
+    ] as const;
+    for (const [id, values, sub, bonus] of expected) {
+      const result = peers(id);
+      const attack = row(result, 'attack');
+      expect(attack.label, `${id} attack label`).toBe('攻击力');
+      expect(attack.cells.map((cell) => cell.text), `${id} attack values`).toEqual(values);
+      expect(attack.cells[1]?.sub, `${id} ranged sub`).toBe(sub);
+      expect(attack.cells[1]?.changed, `${id} ranged changed`).toBe(true);
+      expect(attack.cells[1]?.parts[0], `${id} ranged first part`).toMatchObject({ text: values[1], num: true, nowrap: true });
+      for (const cell of attack.cells) expect(cell.text, `${id} typed attack`).toMatch(/^(近战|穿刺) \d/);
+      expect(result.rows.some((item) => item.key === 'range' || item.key === 'accuracy'), `${id} empty rows`).toBe(false);
+      expect(row(result, 'mechanics').cells[0]?.text, `${id} blast`).toBe('溅射 0.5');
+      expect(row(result, 'mechanics').cells[1]?.text, `${id} bonus`).toBe(bonus);
+      expect(row(result, 'mechanics').cells[1]?.changed, `${id} bonus changed`).toBe(true);
+    }
+  });
+
+  it('同攻击数值不同伤害类型的差异签名仍然区分并触发变化', () => {
+    const melee = { ...entity(1738), atk: 8 };
+    const ranged = { ...entity(1759), atk: 8 };
+    const rows = buildPeerMetricRows(
+      'cav_heavy_main',
+      'melee',
+      [
+        { unit: melee, owner: melee, isSubform: false },
+        { unit: ranged, owner: ranged, isSubform: false },
+      ],
+      true,
+    );
+    const attack = rows.find((item) => item.key === 'attack');
+    expect(attack?.cells.map((cell) => cell.text)).toEqual(['近战 8', '穿刺 8']);
+    expect(attack?.cells[0]?.diffSignature).not.toBe(attack?.cells[1]?.diffSignature);
+    expect(attack?.cells[1]?.diffSignature).toContain('穿刺');
+    expect(attack?.cells[1]?.diffSignature).toContain('r4:a80');
+    expect(attack?.cells[1]?.changed).toBe(true);
+  });
+
+  it('纯近战表与骆驼线零误伤，攻击行保持裸数字无副注', () => {
+    const expected = [
+      [38, ['10', '12', '11', '13']],
+      [77, ['9', '12', '4', '10']],
+      [1225, ['12', '12', '10', '13']],
+      [1227, ['14', '13', '14', '16']],
+      [1252, ['12', '12', '9', '8']],
+      [1253, ['13', '14', '14', '12']],
+      [329, ['6', '10', '7', '8']],
+      [330, ['7', '12', '8', '10']],
+      [207, ['8', '14', '7', '10']],
+    ] as const;
+    for (const [id, values] of expected) {
+      const attack = row(peers(id), 'attack');
+      expect(attack.label, `${id} label`).toBe('近战攻击');
+      expect(attack.cells.map((cell) => cell.text), `${id} values`).toEqual(values);
+      for (const cell of attack.cells) {
+        expect(cell.sub, `${id} sub`).toBeUndefined();
+        expect(cell.text, `${id} bare`).toMatch(/^\d+(?:\.\d+)?$/);
+      }
+    }
   });
 
   it('8 个主副弹丸与 14 个等伤多弹丸严格区分', () => {
@@ -188,7 +308,6 @@ describe('Issue 1811 多形态与指标行', () => {
     expect(cellText(peers(125), 'ability')).toBe('步行招降、治疗、可收集圣物');
     expect(cellText(peers(775), 'ability')).toBe('骑乘招降、治疗、可收集圣物；高移速短射程');
     expect(cellText(peers(1811), 'ability')).toBe('近战步兵、治疗、可收集圣物；不可招降');
-    expect(cellText(peers(1738), 'range')).toBe('0/近战接触攻击');
     expect(cellText(peers(1911), 'accuracy')).toBe('0%/散射/溅射');
     expect(peers(331).trebuchetFootnote).toBe(true);
     expect(cellText(peers(1258), 'special')).toContain('驻军 6');
@@ -209,6 +328,58 @@ describe('Issue 1811 单位 PK 带入规格', () => {
     const result = peers(id);
     return buildPeerDuelSpec(result.columns[0]!, result.columns[column]!, byId, civ);
   };
+  it('12 个多形态路由默认选中同龄标杆并精确生成 URL', () => {
+    const expected = [
+      [1738, 38, '/duel?a=1738.Bengalis.3.c&b=38.Armenians.3.c&m=r&bud=3000'],
+      [1740, 569, '/duel?a=1740.Bengalis.4.f&b=569.Burgundians.4.f&m=r&bud=3000'],
+      [1252, 77, '/duel?a=1252.Bulgarians.3.c&b=77.Bulgarians.3.c&m=r&bud=3000'],
+      [1253, 567, '/duel?a=1253.Bulgarians.4.f&b=567.Armenians.4.f&m=r&bud=3000'],
+      [1980, 279, '/duel?a=1980.Shu.3.c&b=279.Armenians.3.c&m=r&bud=3000'],
+      [1759, 39, '/duel?a=1759.Bengalis.3.c&b=39.Armenians.3.c&m=r&bud=3000'],
+      [1761, 474, '/duel?a=1761.Bengalis.4.f&b=474.Berbers.4.f&m=r&bud=3000'],
+      [1225, 38, '/duel?a=1225.Bulgarians.3.c&b=38.Bulgarians.3.c&m=r&bud=3000'],
+      [1254, 38, '/duel?a=1254.Bulgarians.3.c&b=38.Bulgarians.3.c&m=r&bud=3000'],
+      [1227, 569, '/duel?a=1227.Bulgarians.4.f&b=569.Burgundians.4.f&m=r&bud=3000'],
+      [1255, 569, '/duel?a=1255.Bulgarians.4.f&b=569.Burgundians.4.f&m=r&bud=3000'],
+      [1962, 279, '/duel?a=1962.Shu.3.c&b=279.Armenians.3.c&m=r&bud=3000'],
+    ] as const;
+    for (const [id, anchorId, href] of expected) {
+      const { result, candidates, selected, spec } = defaultPk(id);
+      expect(result.isMultiform, `${id} multiform`).toBe(true);
+      expect(candidates.map((column) => column.role), `${id} roles`).toEqual(['form', 'anchor', 'peer']);
+      expect(selected.id, `${id} selected`).toBe(anchorId);
+      expect(selected.role, `${id} selected role`).toBe('anchor');
+      expect(spec.href, `${id} href`).toBe(href);
+    }
+  });
+
+  it('10 个非多形态 anchor 非首项单位保持首项默认零回归，缺标杆时回退非姊妹', () => {
+    const expected = [
+      [751, 2588],
+      [2588, 751],
+      [753, 2552],
+      [2552, 753],
+      [752, 2554],
+      [2554, 752],
+      [1813, 569],
+      [1946, 283],
+      [440, 1263],
+      [1750, 832],
+    ] as const;
+    for (const [id, firstId] of expected) {
+      const { result, candidates, selected } = defaultPk(id);
+      expect(result.isMultiform, `${id} multiform`).toBe(false);
+      expect(candidates[0]?.role, `${id} first role`).not.toBe('anchor');
+      expect(candidates.some((column) => column.role === 'anchor'), `${id} anchor exists`).toBe(true);
+      expect(selected.id, `${id} selected`).toBe(firstId);
+      expect(selected.id, `${id} first`).toBe(candidates[0]?.id);
+    }
+    const formOnly = { id: 1, role: 'form' } as PeerColumn;
+    const peerOnly = { id: 2, role: 'peer' } as PeerColumn;
+    expect(resolveDefaultPeerPkCandidate([formOnly, peerOnly], true)?.id).toBe(2);
+    expect(resolveDefaultPeerPkCandidate([formOnly, peerOnly], false)?.id).toBe(1);
+  });
+
   it('验收 URL 精确生成', () => {
     expect(specOf(8, 1, 'Britons')?.href).toBe('/duel?a=8.Britons.3.c&b=24.Britons.3.c&m=r&bud=3000');
     expect(specOf(530, 1, 'Britons')?.href).toBe('/duel?a=530.Britons.4.f&b=492.Britons.4.f&m=r&bud=3000');
