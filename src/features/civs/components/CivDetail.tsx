@@ -36,6 +36,7 @@ import { isFormationHash, readFormationReturn } from './useFormationNavigation';
 import './civ-techtree-section.css';
 import './civ-read.css';
 import './civ-detail-1285.css';
+import './civ-hierarchy.css';
 
 const TAB_ANCHOR: Record<string, string> = {
   ov: 'identity',

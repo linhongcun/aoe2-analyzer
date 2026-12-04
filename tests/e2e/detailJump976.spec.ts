@@ -59,10 +59,26 @@ async function assertUnifiedChapterBar(page: Page, selector: string, expectedTop
   expect(metrics.rows).toBe(1);
   expect(metrics.justify).toBe('flex-start');
   expect(metrics.flexWrap).toBe('nowrap');
-  const expectedGutter = Math.max(
-    page.viewportSize()!.width <= 430 ? 14 : page.viewportSize()!.width <= 900 ? 16 : page.viewportSize()!.width <= 1100 ? 24 : 40,
-    (page.viewportSize()!.width - 1200) / 2,
-  );
+  const width = page.viewportSize()!.width;
+  const baseGutter =
+    selector === 'nav.civ-chapters'
+      ? width <= 374
+        ? 16
+        : width <= 600
+          ? 20
+          : width <= 1023
+            ? 24
+            : width <= 1199
+              ? 32
+              : 56
+      : width <= 430
+        ? 14
+        : width <= 900
+          ? 16
+          : width <= 1100
+            ? 24
+            : 40;
+  const expectedGutter = Math.max(baseGutter, (width - 1200) / 2);
   expect(Math.abs(metrics.paddingLeft - expectedGutter)).toBeLessThanOrEqual(1);
   expect(metrics.navHeight).toBeGreaterThanOrEqual(44);
   expect(metrics.navHeight).toBeLessThanOrEqual(47);

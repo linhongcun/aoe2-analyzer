@@ -343,7 +343,7 @@ for (const theme of ['light', 'dark'] as const) {
           card: [scs.borderTopWidth, scs.borderRightWidth, scs.borderBottomWidth, scs.borderLeftWidth, Number.parseFloat(scs.borderTopLeftRadius) > 0, scs.paddingTop],
         };
       });
-      expect(civCard).toEqual({ okNum: true, retired: [0, false], heading: ['H2', -1, '22px', '0px', '0px'], counts: [1, 3, 0], card: ['1px', '1px', '1px', '1px', true, width <= 600 ? '16px' : '20px'] });
+      expect(civCard).toEqual({ okNum: true, retired: [0, false], heading: ['H2', -1, '22px', '0px', '0px'], counts: [1, 3, 0], card: ['1px', '1px', '1px', '1px', true, width <= 600 ? '20px' : '24px'] });
 
       await assertTimelineAlignment(page, '[data-testid="civ-patches"]', 11, [13, 12, 11, 10, 9, 7, 6, 5, 2, 1, 0]);
       const iconOk = await civPatches.evaluate((section) => {

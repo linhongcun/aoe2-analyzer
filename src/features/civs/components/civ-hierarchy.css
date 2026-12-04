@@ -1,0 +1,275 @@
+/* issue 1833：文明详情字号层级、身份成组、章节下距、专属两侧留白与三层阅读节奏（严格收敛于 .civ-read，全语义令牌）。 */
+
+.civ-read .ds-shell {
+  --ds-gutter: 56px;
+}
+
+.civ-read .civ-identity > .dh-hero-body {
+  padding: var(--space-6) 0 var(--space-8);
+  column-gap: var(--space-6);
+  row-gap: var(--space-4);
+  align-items: center;
+}
+
+.civ-read .civ-crest {
+  width: 84px;
+  height: 84px;
+}
+
+.civ-read .civ-identity .dh-kicker {
+  margin: 0 0 2px;
+}
+
+.civ-read .civ-identity .dh-kicker:has(+ h1) {
+  margin-bottom: var(--space-3);
+}
+
+.civ-read .civ-dlc {
+  margin: 0 0 var(--space-3);
+}
+
+.civ-read .civ-identity h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  font-size: 44px;
+  line-height: 1.14;
+  letter-spacing: 0.02em;
+}
+
+.civ-read .civ-identity h1 span {
+  margin-left: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: 0.05em;
+}
+
+.civ-read .civ-official {
+  margin: var(--space-2) 0 0;
+  line-height: 1.45;
+}
+
+.civ-read .civ-tags {
+  margin-top: var(--space-4);
+  gap: var(--space-2);
+}
+
+.civ-read .ds-shell > nav.detail-chapters + .ds-grid {
+  margin-top: 36px;
+}
+
+.civ-read .ds-main {
+  gap: 28px;
+}
+
+.civ-read .ds-full {
+  margin-top: var(--space-8);
+  gap: 28px;
+}
+
+.civ-read .ds-main > section,
+.civ-read .civ-more,
+.civ-read .civ-patches {
+  padding: var(--space-6) 28px 28px;
+}
+
+.civ-read .ds-main > section > h2,
+.civ-read .civ-more > h2 {
+  margin: 0 0 var(--space-4);
+  font-size: 24px;
+  line-height: 1.28;
+}
+
+.civ-read .ds-main > section > h2:has(+ .note),
+.civ-read .civ-more > h2:has(+ .note) {
+  margin-bottom: var(--space-2);
+}
+
+.civ-read .ds-main > section > .note {
+  margin: 0 0 var(--space-5);
+}
+
+.civ-read .civ-team {
+  margin: var(--space-6) 0 0;
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border: 1px solid var(--color-line);
+}
+
+.civ-read .civ-team .civ-bonus-team {
+  margin: 0 var(--space-2) var(--space-1);
+}
+
+.civ-read .civ-team-note {
+  margin: 0 var(--space-2) var(--space-3);
+}
+
+.civ-read .civ-kit-group:not(:last-child) {
+  margin-bottom: 28px;
+}
+
+.civ-read .civ-group-title {
+  margin: 0 0 var(--space-3);
+}
+
+.civ-read .brow,
+.civ-read .kit-row {
+  border-top-color: var(--color-line);
+}
+
+.civ-read .blrows {
+  box-shadow: 0 1px 0 var(--color-line);
+}
+
+.civ-read .civ-team .blrows {
+  box-shadow: none;
+}
+
+.civ-read .brow-content,
+.civ-read .kit-row {
+  padding: var(--space-3) var(--space-2);
+}
+
+.civ-read .brow-t {
+  line-height: 1.65;
+}
+
+@media (max-width: 1199px) {
+  .civ-read .ds-shell {
+    --ds-gutter: var(--space-8);
+  }
+}
+
+@media (max-width: 1023px) {
+  .civ-read .ds-shell {
+    --ds-gutter: var(--space-6);
+  }
+}
+
+@media (max-width: 959px) {
+  .civ-read .ds-shell > nav.detail-chapters + .ds-grid {
+    margin-top: var(--space-8);
+  }
+}
+
+@media (max-width: 900px) {
+  .civ-read .civ-identity > .dh-hero-body {
+    padding: var(--space-5) 0 var(--space-6);
+    column-gap: var(--space-4);
+    align-items: start;
+  }
+
+  .civ-read .civ-identity h1 {
+    font-size: 40px;
+  }
+}
+
+@media (max-width: 600px) {
+  .civ-read .ds-shell {
+    --ds-gutter: var(--space-5);
+  }
+
+  .civ-read .civ-identity > .dh-hero-body {
+    padding: var(--space-4) 0 var(--space-5);
+    column-gap: var(--space-3);
+    row-gap: var(--space-4);
+    align-items: start;
+  }
+
+  .civ-read .civ-crest {
+    width: 64px;
+    height: 64px;
+    margin-top: 2px;
+  }
+
+  .civ-read .civ-identity .dh-kicker:has(+ h1) {
+    margin-bottom: var(--space-2);
+  }
+
+  .civ-read .civ-dlc {
+    margin-bottom: var(--space-2);
+  }
+
+  .civ-read .civ-identity h1 {
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+    font-size: var(--fs-h1);
+    line-height: 1.15;
+  }
+
+  .civ-read .civ-identity h1 span {
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+
+  .civ-read .civ-official {
+    margin: 6px 0 0;
+    font-size: var(--fs-body);
+  }
+
+  .civ-read .civ-official em {
+    font-size: 16px;
+  }
+
+  .civ-read .civ-tags {
+    margin-top: var(--space-3);
+  }
+
+  .civ-read .ds-shell > nav.detail-chapters + .ds-grid {
+    margin-top: 28px;
+  }
+
+  .civ-read .ds-main {
+    gap: var(--space-6);
+  }
+
+  .civ-read .ds-full {
+    margin-top: var(--space-6);
+    gap: var(--space-6);
+  }
+
+  .civ-read .ds-main > section,
+  .civ-read .civ-more,
+  .civ-read .civ-patches {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .civ-read .ds-main > section > h2,
+  .civ-read .civ-more > h2 {
+    margin-bottom: 14px;
+    font-size: 20px;
+  }
+
+  .civ-read .ds-main > section > h2:has(+ .note),
+  .civ-read .civ-more > h2:has(+ .note) {
+    margin-bottom: 6px;
+  }
+
+  .civ-read .ds-main > section > .note {
+    margin-bottom: var(--space-4);
+  }
+
+  .civ-read .civ-team {
+    margin: var(--space-5) 0 0;
+    padding: 14px var(--space-3) 6px;
+  }
+
+  .civ-read .civ-kit-group:not(:last-child) {
+    margin-bottom: var(--space-6);
+  }
+
+  .civ-read .brow-content {
+    padding: var(--space-3) var(--space-1);
+  }
+
+  .civ-read .kit-row {
+    padding: var(--space-3) 0;
+  }
+}
+
+@media (max-width: 374px) {
+  .civ-read .ds-shell {
+    --ds-gutter: var(--space-4);
+  }
+}
