@@ -107,7 +107,8 @@ describe('Issue 1563: 陆战 7 维客观评估引擎与数据复现', () => {
     expect(evaluated.civs.Franks!.axes.cavalry.score).toBeGreaterThanOrEqual(8.5);
     expect(evaluated.civs.Koreans!.axes.siege.score).toBeGreaterThanOrEqual(8.5);
     expect(evaluated.civs.Koreans!.axes.siege.lines[0]?.regional).toBe(true);
-    expect(evaluated.civs.Koreans!.axes.siege.unmodeled.join(' ')).toContain('多弹丸 / 副弹丸');
+    expect(evaluated.civs.Koreans!.axes.siege.unmodeled.join(' ')).toContain('弩炮：直线穿透');
+    expect(evaluated.civs.Koreans!.axes.siege.unmodeled.join(' ')).not.toContain('多弹丸 / 副弹丸');
   });
 
   it('单文明特色防御建筑 1665 城楼与 1251 营垒走 simulateBuilding + 驻军科技过滤，西西里自动吸收 Issue 1583 12 攻', () => {
