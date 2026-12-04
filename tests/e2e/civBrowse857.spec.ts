@@ -49,11 +49,13 @@ test('名称、版本和骑士一起筛选，速览使用真实加成', async ({
 
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#option-search')).toHaveValue('');
-  await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
+  await expect(page.locator('#cnt')).toHaveCount(0);
+  await expect(page.locator('#grid .card')).toHaveCount(civs.length);
+  await expect(page.locator('.cat-banner-metric strong')).toHaveText(String(civs.length));
   await expect(page.getByTestId('requirement-chip')).toHaveCount(0);
 
   const franks = civs.find((civ) => civ.en === 'Franks');
-  await page.locator('#grid .card[data-civ="Franks"]').click();
+  await page.locator('#grid .card[data-civ="Franks"] .civ-preview-btn').click();
   const preview = page.getByRole('complementary', { name: '文明速览' });
   await expect(preview).toContainText(franks?.bon[0] ?? '');
   await expect(preview).not.toContainText('边位');
@@ -108,13 +110,13 @@ test('#1118 手机连续身份行满足八行密度，搜索及长名称完整',
     await search.fill(query);
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toHaveAttribute('data-civ', 'Armenians');
-    await expect(rows.first()).toHaveAccessibleName('亚美尼亚 Armenians');
+    await expect(rows.first().locator('.civ-card-link')).toHaveAccessibleName('亚美尼亚 Armenians');
   }
   for (const name of ['Ethiopians', 'Burgundians', 'Hindustanis', 'Lithuanians']) {
     const civ = civs.find((item) => item.en === name)!;
     await search.fill(name);
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toHaveAccessibleName(`${civ.zh} ${civ.en}`);
+    await expect(rows.first().locator('.civ-card-link')).toHaveAccessibleName(`${civ.zh} ${civ.en}`);
     expect(await rows.first().evaluate((row) => [...row.querySelectorAll('.civ-zh, .civ-en')].every((text) => text.scrollWidth <= text.clientWidth))).toBe(
       true,
     );
@@ -127,7 +129,8 @@ test('#1118 手机连续身份行满足八行密度，搜索及长名称完整',
   await expect(search).toHaveValue('');
   await expect(empty).toBeHidden();
   await expect(rows).toHaveCount(civs.length);
-  await rows.first().click({ position: { x: 3, y: 32 } });
+  await expect(rows.first().locator('.civ-card-link')).toHaveAttribute('href', '#/civ/Armenians');
+  await rows.first().locator('.civ-preview-btn').click();
   await expect(page.locator('#civ-preview .civ-en')).toHaveText('Armenians');
 });
 
@@ -135,29 +138,32 @@ test('#1118 键盘速览、关闭与筛选均回焦且不跳动，触发行消�
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/civs');
   const row = page.locator('#grid .card[data-civ="Hindustanis"]');
+  const previewBtn = row.locator('.civ-preview-btn');
   await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-  await row.focus();
+  await previewBtn.focus();
   const before = await page.evaluate(() => scrollY);
   const close = page.locator('#civ-preview').getByRole('button', { name: '关闭', exact: true });
   for (const key of ['Enter', 'Space']) {
-    await row.press(key);
+    await previewBtn.press(key);
     await expect(close).toBeFocused();
     const closeBox = await close.boundingBox();
     expect(closeBox?.width).toBeGreaterThanOrEqual(44);
     expect(closeBox?.height).toBeGreaterThanOrEqual(44);
-    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await expect(previewBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(row).toHaveClass(/\bis-previewing\b/);
     await expect(page.locator('#civ-preview .civ-type')).toBeVisible();
     await expect(page.locator('#civ-preview .civ-uu')).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0);
     if (key === 'Enter') await page.keyboard.press('Escape');
     else await close.press('Enter');
-    await expect(row).toBeFocused();
-    await expect(row).toHaveAttribute('aria-pressed', 'false');
+    await expect(previewBtn).toBeFocused();
+    await expect(previewBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(row).not.toHaveClass(/\bis-previewing\b/);
     expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0);
   }
 
   for (const method of ['Escape', 'close']) {
-    await row.press('Enter');
+    await previewBtn.press('Enter');
     await page.evaluate(() => (location.hash = '#/civs?q=Armenians'));
     await expect(page.locator('#grid .card')).toHaveCount(1);
     if (method === 'Escape') await page.keyboard.press('Escape');
@@ -201,13 +207,13 @@ test('#1118 600px 边界、桌面卡片、速览切换和完整资料返回', as
   expect(await fontSize(page, '#grid .civ-zh')).toBe(20);
   expect(await fontSize(page, '#grid .civ-uu')).toBe(14);
   for (const name of ['Armenians', 'Aztecs']) {
-    await page.locator(`#grid .card[data-civ="${name}"]`).click();
+    await page.locator(`#grid .card[data-civ="${name}"] .civ-preview-btn`).click();
     await expect(page.locator('#civ-preview').getByRole('button', { name: '关闭', exact: true })).toBeFocused();
     await expect(page.locator('#civ-preview .civ-en')).toHaveText(name);
   }
   await page.keyboard.press('Escape');
   await page.locator('#q').fill('Armenians');
-  await row.click();
+  await row.locator('.civ-preview-btn').click();
   await page.getByRole('link', { name: '打开完整文明资料', exact: true }).click();
   await expect(page).toHaveURL(/#\/civ\/Armenians\?civList=q%3DArmenians$/);
   await page.goBack();
@@ -232,7 +238,7 @@ test('文明详情返回原筛选结果，刷新、复制到新标签及浏览�
   expect(footer.join(' ')).toMatch(/v\d+\.\d+\.\d+.*DE.*构建 [0-9a-f]{7}/);
 
   const openDetail = async () => {
-    await aztecs.click();
+    await aztecs.locator('.civ-preview-btn').click();
     await page.getByRole('link', { name: '打开完整文明资料', exact: true }).click();
     expect(new URL(page.url()).hash).toBe(detailHash);
   };
@@ -283,7 +289,7 @@ test('默认和无效来源可回全部文明，窄屏键盘返回保持可用',
   const identity = page.getByTestId('civ-identity');
   const listLink = identity.getByRole('link', { name: '文明列表' });
   await page.goto('./#/civs');
-  await page.locator('#grid .card[data-civ="Aztecs"]').click();
+  await page.locator('#grid .card[data-civ="Aztecs"] .civ-preview-btn').click();
   await page.getByRole('link', { name: '打开完整文明资料' }).click();
   expect(new URL(page.url()).hash).toBe('#/civ/Aztecs');
   await expect(identity.getByText(note)).toHaveCount(0);
@@ -315,13 +321,13 @@ test('#1118 已滚动速览切换文明后关闭焦点可见，且外层列表�
   const row = page.locator('#grid .card[data-civ="Aztecs"]');
   for (const method of ['Escape', 'close']) {
     await page.goto('./#/civs');
-    await page.locator('#grid .card[data-civ="Armenians"]').click();
+    await page.locator('#grid .card[data-civ="Armenians"] .civ-preview-btn').click();
     await expect(close).toBeFocused();
     await preview.evaluate((panel) => (panel.scrollTop = panel.scrollHeight));
     expect(await preview.evaluate((panel) => panel.scrollHeight > panel.clientHeight && panel.scrollTop > 0)).toBe(true);
     expect(await close.evaluate((button) => button.getBoundingClientRect().bottom < button.closest('.civ-panel')!.getBoundingClientRect().top)).toBe(true);
     await row.scrollIntoViewIfNeeded();
-    await row.evaluate((element) => element.focus({ preventScroll: true }));
+    await row.locator('.civ-preview-btn').evaluate((element) => element.focus({ preventScroll: true }));
     const before = await row.evaluate((element) => ({ scroll: scrollY, top: element.getBoundingClientRect().top }));
     await row.press('Enter');
     await expect(preview.locator('.civ-en')).toHaveText('Aztecs');
@@ -338,7 +344,7 @@ test('#1118 已滚动速览切换文明后关闭焦点可见，且外层列表�
     expect(await row.evaluate((element) => ({ scroll: scrollY, top: element.getBoundingClientRect().top }))).toEqual(before);
     if (method === 'Escape') await page.keyboard.press('Escape');
     else await close.press('Enter');
-    await expect(row).toBeFocused();
+    await expect(row.locator('.civ-preview-btn')).toBeFocused();
     expect(await row.evaluate((element) => ({ scroll: scrollY, top: element.getBoundingClientRect().top }))).toEqual(before);
   }
 });
@@ -347,16 +353,17 @@ test('#1118 明暗主题均显示当前及键盘焦点，放大名称不裁切',
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/civs');
   const row = page.locator('#grid .card').first();
+  const previewBtn = row.locator('.civ-preview-btn');
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), theme);
-    await row.focus();
-    await row.press('Enter');
+    await previewBtn.focus();
+    await previewBtn.press('Enter');
     const selected = await row.evaluate((element) => ({ background: getComputedStyle(element).backgroundColor, shadow: getComputedStyle(element).boxShadow }));
     expect(selected.shadow).toContain('inset');
     await page.keyboard.press('Escape');
-    await expect(row).toBeFocused();
-    expect(await row.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe('2px');
-    await row.press('Enter');
+    await expect(previewBtn).toBeFocused();
+    expect(await previewBtn.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe('2px');
+    await previewBtn.press('Enter');
     expect(await row.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(selected.background);
     await page.keyboard.press('Escape');
   }
@@ -404,7 +411,7 @@ test('#1118 条件无效与真实空结果分别反馈，移除名称不清其�
   const empty = page.getByTestId('civ-empty');
   await expect(empty.getByText('没有符合当前条件的文明', { exact: true })).toBeVisible();
   await page.locator('.civ-toolbar-actions').getByRole('button', { name: '清空筛选', exact: true }).click();
-  await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
+  await expect(page.locator('#cnt')).toHaveCount(0);
   await expect(page.locator('#q')).toHaveValue('');
   await expect(page.getByTestId('requirement-chip')).toHaveCount(0);
   await expect(page.locator('#grid .card')).toHaveCount(civs.length);

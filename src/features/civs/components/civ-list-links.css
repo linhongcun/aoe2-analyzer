@@ -1,4 +1,126 @@
+/* issue 1828：文明目录双入口（直达链接 + 独立速览按钮）与五态视觉，仅消费语义令牌 */
 #list #grid > .card {
   color: inherit;
   text-decoration: none;
+}
+
+#list #grid > .card .civ-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-bottom: var(--space-3);
+}
+
+#list #grid > .card .civ-card-link {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 14px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+#list #grid > .card .civ-card-link:hover .civ-zh {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+#list #grid > .card .civ-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 5px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+#list #grid > .card .civ-preview-btn .ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--color-muted);
+}
+
+#list #grid > .card .civ-preview-btn:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+
+#list #grid > .card .civ-preview-btn:hover .ic {
+  color: var(--color-accent);
+}
+
+#list #grid > .card .civ-preview-btn[aria-pressed='true'],
+#list #grid > .card .civ-preview-btn[aria-pressed='true']:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+#list #grid > .card .civ-preview-btn[aria-pressed='true'] .ic,
+#list #grid > .card .civ-preview-btn[aria-pressed='true']:hover .ic {
+  color: var(--color-on-accent);
+}
+
+#list #grid > .card .civ-card-link:focus-visible,
+#list #grid > .card .civ-preview-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* 回程持久边线态先声明，速览激活态后声明：同卡预览时激活态优先，关闭后回显回程边线 */
+#list #grid > .card.is-return-target {
+  border-color: var(--color-link);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-link);
+}
+
+#list #grid > .card.is-previewing {
+  border-color: var(--color-accent);
+  background: var(--color-surface-2);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+#list #grid > .card.is-previewing .civ-unique-label {
+  background: var(--color-surface);
+}
+
+@media (max-width: 600px) {
+  #list #grid > .card .civ-card-link {
+    gap: var(--space-3);
+  }
+
+  #list #grid > .card .civ-preview-btn {
+    padding: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #list #grid > .card .civ-preview-btn {
+    transition: none;
+  }
 }

@@ -88,6 +88,7 @@ export default function CivList() {
   }, [location.search, location.state, setParams]);
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
+  const showResultsBar = active || result.loading || result.blocked;
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selected = new Set(conditions.map((item) => item.token));
   const detail = detailEn ? civByEn(detailEn) : undefined;
@@ -137,7 +138,7 @@ export default function CivList() {
 
   const consumedListRestoreKeysRef = useRef(new Set<string>());
 
-  // 列表回程只恢复目标卡焦点/定位边线，不打开速览抽屉。
+  // 列表回程只恢复目标卡定位边线并将焦点落到文明直达链接，不打开速览抽屉。
   useEffect(() => {
     if (!restoreRequest || result.loading || result.blocked) return;
     if (consumedListRestoreKeysRef.current.has(restoreRequest.key)) return;
@@ -150,14 +151,16 @@ export default function CivList() {
       finishConsume();
       return;
     }
-    finishConsume();
     const frame = window.requestAnimationFrame(() => {
-      const card = document.querySelector<HTMLButtonElement>(`#grid .card[data-civ="${CSS.escape(targetCiv)}"]`);
-      if (!card) return;
+      if (consumedListRestoreKeysRef.current.has(restoreRequest.key)) return;
+      const card = document.querySelector<HTMLElement>(`#grid .card[data-civ="${CSS.escape(targetCiv)}"]`);
+      const link = card?.querySelector<HTMLAnchorElement>('.civ-card-link');
+      if (!card || !link) return;
+      finishConsume();
       const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       card.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
       setListReturnTargetEn(targetCiv);
-      card.focus({ preventScroll: true });
+      link.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [restoreRequest, result.loading, result.blocked, result.civs]);
@@ -166,7 +169,7 @@ export default function CivList() {
     const restore = detailOpen ? detailEn : null;
     setPanel(null);
     requestAnimationFrame(() => {
-      const target = restore ? document.querySelector<HTMLButtonElement>(`#grid .card[data-civ="${CSS.escape(restore)}"]`) : toggleRef.current;
+      const target = restore ? document.querySelector<HTMLButtonElement>(`#grid .card[data-civ="${CSS.escape(restore)}"] .civ-preview-btn`) : toggleRef.current;
       (target ?? searchRef.current)?.focus({ preventScroll: true });
     });
   }, [detailOpen, detailEn]);
@@ -213,8 +216,8 @@ export default function CivList() {
           count: `${__CATALOG_COUNTS__.bonuses} 条`,
         }}
         toolbar={
-          <>
-            <div className="civ-toolbar">
+          <div className="civ-toolbar">
+            <div className="civ-toolbar-main">
               <div className="civ-search">
                 <label className="civ-sr" htmlFor="q">
                   搜索文明
@@ -252,6 +255,8 @@ export default function CivList() {
                   <CatalogViewToggle value={view} onChange={setView} />
                 </div>
               </div>
+            </div>
+            {showResultsBar && (
               <div className="civ-toolbar-results">
                 <p className="civ-result-title">
                   文明{' '}
@@ -259,10 +264,10 @@ export default function CivList() {
                     {result.loading ? '加载中' : result.blocked ? '条件无效' : `${result.civs.length} / ${civs.length}`}
                   </span>
                 </p>
-                <span className="civ-scope">{active ? '条件已生效' : '全部文明，未设置条件'}</span>
+                <span className="civ-scope">{result.loading ? '正在核对科技树可用性' : result.blocked ? '存在无效条件' : '条件已生效'}</span>
               </div>
-            </div>
-          </>
+            )}
+          </div>
         }
       />
       <div className="civ-summary" aria-label="当前生效条件">
@@ -340,14 +345,16 @@ export default function CivList() {
               detailOpen={detailOpen}
               detailEn={detailEn}
               listReturnTargetEn={listReturnTargetEn}
-              onOpen={(en) => {
+              detailPath={(en) => browseDetailPath(en, filters, conditions)}
+              onOpenDetail={openListDetail}
+              onPreview={(en) => {
                 setDetailEn(en);
                 setPanel('detail');
               }}
               onReset={reset}
             />
           )}
-          <p className="civ-hint">点选文明可就地查看类型、独特单位与加成，或进入完整资料。</p>
+          <p className="civ-hint">点击文明名称直达完整资料，点击「速览」在当前页查看定位、独特单位与加成。</p>
         </section>
         <aside id="filter-panel" className="civ-panel" hidden={panel !== 'filter'} aria-label="筛选文明">
           <div className="civ-panel-head">
