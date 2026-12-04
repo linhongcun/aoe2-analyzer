@@ -300,6 +300,7 @@ test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与蜀双
   expect(await cards.nth(2).locator('small strong').count()).toBe(0);
 
   await selectNoneMilPeak(page);
+  await page.locator('#dash-scissors .dash-expand-btn').click();
   const rows = page.locator('#dash-scissors .dash-scissors-table tbody tr');
   const magyars = rows.filter({ hasText: '马扎尔' }).first();
   await expect(magyars.locator('.dash-peak-score')).toHaveText('9.6');
