@@ -89,6 +89,84 @@
   background: var(--color-control);
   color: var(--color-text);
 }
+.detail-copy.is-icon-only {
+  position: relative;
+  width: auto;
+  flex: 0 0 auto;
+}
+.detail-copy-button.is-icon-only {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  gap: 0;
+  box-sizing: border-box;
+}
+.detail-copy.is-icon-only .detail-copy-button.is-copied,
+.detail-copy.is-icon-only .detail-copy-button.is-copied:hover {
+  border-color: var(--color-good);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.detail-copy-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.detail-copy-tip {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-text);
+  color: var(--color-bg);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+}
+.detail-copy-button.is-icon-only:is(:hover, :focus-visible) + .detail-copy-tip {
+  opacity: 1;
+  visibility: visible;
+}
+.detail-copy-toast {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 8px);
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-good);
+  border-radius: var(--radius-md);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.detail-copy-toast .ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
 .detail-copy-fallback {
   position: absolute;
   z-index: 5;
@@ -429,6 +507,15 @@
   }
   .detail .dtabs button {
     padding-inline: 12px;
+  }
+  .detail .detail-copy.is-icon-only,
+  .detail-copy.is-icon-only {
+    width: auto;
+  }
+  .detail-copy-button.is-icon-only {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
   }
 }
 

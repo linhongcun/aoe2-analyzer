@@ -44,14 +44,6 @@
   }
 }
 
-@media (min-width: 901px) and (max-width: 1080px) {
-  .civ-identity-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 280px;
-  }
-}
-
 .civ-tt-scrollbar {
   display: flex;
   align-items: center;

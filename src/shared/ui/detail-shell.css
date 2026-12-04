@@ -15,13 +15,17 @@
 }
 
 .dh-hero:has(.cp-panel),
-.dh-hero:has(.detail-copy-fallback) {
+.dh-hero:has(.detail-copy-fallback),
+.dh-hero:has(.detail-copy-toast),
+.dh-hero:has(.detail-copy-button.is-icon-only:is(:hover, :focus-visible)) {
   z-index: 10;
 }
 
 @media (max-width: 899px) {
   .dh-hero:has(.cp-panel),
-  .dh-hero:has(.detail-copy-fallback) {
+  .dh-hero:has(.detail-copy-fallback),
+  .dh-hero:has(.detail-copy-toast),
+  .dh-hero:has(.detail-copy-button.is-icon-only:is(:hover, :focus-visible)) {
     z-index: 60;
   }
 }
@@ -255,7 +259,8 @@
     justify-content: flex-start;
   }
 
-  .dh-hero .dh-actions .detail-copy {
+  .dh-hero .dh-actions .detail-copy:not(.is-icon-only),
+  .dh-hero .dh-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) {
     position: static;
   }
 
@@ -275,6 +280,12 @@
 @media (max-width: 600px) {
   .dh-pill-sep {
     display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .dh-hero .dh-actions .detail-copy.is-icon-only {
+    position: static;
   }
 }
 

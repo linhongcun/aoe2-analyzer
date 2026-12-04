@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType } from 'react';
+import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType, type MouseEventHandler } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civEnCasePath } from '../../../domain/civRoute';
 import { civByEn, civs } from '../../../data';
@@ -11,6 +11,7 @@ import { DlcImg, img, TechIcon } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
+import { Icon } from '../../../shared/ui/Icon';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { DetailHero } from '../../../shared/ui/DetailHero';
 import { DetailShell } from '../../../shared/ui/DetailShell';
@@ -230,13 +231,11 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '训练总价'],
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比'],
   ];
-  const chapterItems: DetailChapterItem[] = CHAPTERS.map(([id, label]) => ({
-    kind: 'link',
-    id,
-    label,
-    to: { pathname: location.pathname, search: location.search, hash: `#${id}` },
-    state: id === 'formations' ? { ...browseState, focusFormation: true } : location.hash === '#' + id ? browseState : { ...browseState, civChapterFocus: id },
-    onClick: (event) => {
+  const chapterState = (id: string) =>
+    id === 'formations' ? { ...browseState, focusFormation: true } : location.hash === '#' + id ? browseState : { ...browseState, civChapterFocus: id };
+  const handleChapterClick =
+    (id: string): MouseEventHandler<HTMLAnchorElement> =>
+    (event) => {
       if (
         id === 'formations' ||
         location.hash !== '#' + id ||
@@ -250,7 +249,14 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         return;
       document.getElementById(id)?.scrollIntoView({ block: 'start' });
       chapterFocusTarget(id)?.focus({ preventScroll: true });
-    },
+    };
+  const chapterItems: DetailChapterItem[] = CHAPTERS.map(([id, label]) => ({
+    kind: 'link',
+    id,
+    label,
+    to: { pathname: location.pathname, search: location.search, hash: `#${id}` },
+    state: chapterState(id),
+    onClick: handleChapterClick(id),
   }));
   return (
     <CivBackground civ={c.en} className="civ-read">
@@ -301,35 +307,47 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             actionsClassName="civ-identity-actions"
             actions={
               <>
-                <CivPicker
-                  id="civ-head-switch"
-                  label="切换文明"
-                  value={c.en}
-                  selectedPrefix="切换文明"
-                  compactTrigger
-                  onChange={(nextEn) => {
-                    if (!nextEn || nextEn === c.en) return;
-                    const preserved = new URLSearchParams();
-                    if ((listReturn.kind === 'filtered' || listReturn.kind === 'pending') && listReturn.listQuery) {
-                      preserved.set('civList', listReturn.listQuery);
-                    }
-                    const nextSearch = preserved.toString();
-                    if (browseOrigin) updateStoredCivBrowseReturnSnapshotCiv(browseOrigin.originId, nextEn);
-                    const nextState = browseOrigin && makeCivBrowseRestoreState({ ...browseOrigin, targetCiv: nextEn });
-                    navigate({ pathname: `/civ/${nextEn}`, search: nextSearch ? `?${nextSearch}` : '' }, { state: nextState });
-                  }}
-                />
-                <CopyPageLink />
-                {listReturn.kind !== 'pending' && (
-                  <Link
-                    className="civ-list-link"
-                    to={listReturn.kind === 'filtered' ? listReturn.to : '/civs'}
-                    state={browseState}
-                    aria-describedby={listReturn.kind === 'invalid' ? 'civ-list-return-note' : undefined}
-                  >
-                    {listReturn.kind === 'filtered' ? '返回筛选结果' : '文明列表'}
-                  </Link>
-                )}
+                <Link
+                  className="ds-cta-primary civ-techtree-cta"
+                  data-testid="civ-head-techtree"
+                  to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }}
+                  state={chapterState('techtree')}
+                  onClick={handleChapterClick('techtree')}
+                >
+                  <Icon name="git-branch" />
+                  <span>查看科技树</span>
+                </Link>
+                <div className="civ-identity-secondary">
+                  <CivPicker
+                    id="civ-head-switch"
+                    label="切换文明"
+                    value={c.en}
+                    selectedPrefix="切换文明"
+                    compactTrigger
+                    onChange={(nextEn) => {
+                      if (!nextEn || nextEn === c.en) return;
+                      const preserved = new URLSearchParams();
+                      if ((listReturn.kind === 'filtered' || listReturn.kind === 'pending') && listReturn.listQuery) {
+                        preserved.set('civList', listReturn.listQuery);
+                      }
+                      const nextSearch = preserved.toString();
+                      if (browseOrigin) updateStoredCivBrowseReturnSnapshotCiv(browseOrigin.originId, nextEn);
+                      const nextState = browseOrigin && makeCivBrowseRestoreState({ ...browseOrigin, targetCiv: nextEn });
+                      navigate({ pathname: `/civ/${nextEn}`, search: nextSearch ? `?${nextSearch}` : '' }, { state: nextState });
+                    }}
+                  />
+                  {listReturn.kind !== 'pending' && (
+                    <Link
+                      className="civ-list-link"
+                      to={listReturn.kind === 'filtered' ? listReturn.to : '/civs'}
+                      state={browseState}
+                      aria-describedby={listReturn.kind === 'invalid' ? 'civ-list-return-note' : undefined}
+                    >
+                      {listReturn.kind === 'filtered' ? '返回筛选结果' : '文明列表'}
+                    </Link>
+                  )}
+                  <CopyPageLink key={c.en} variant="icon" />
+                </div>
                 {listReturn.kind === 'invalid' && (
                   <p className="civ-list-return-note" id="civ-list-return-note">
                     原筛选条件无法恢复，将打开全部文明。
@@ -418,7 +436,13 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           </>
         }
         aside={
-          <CivProfileCard civ={c} uniqueUnitCount={uniqueUnits.length} uniqueTechCount={uniqueTechs.length} kitPending={resources.core.pending && !core} />
+          <CivProfileCard
+            civ={c}
+            uniqueUnitNames={uniqueUnits.map((item) => item.u.zh)}
+            uniqueTechNames={uniqueTechs.map((tech) => tech.zh)}
+            kitPending={resources.core.pending && !core}
+            kitError={Boolean(resources.core.error) && !core}
+          />
         }
         asideLabel="文明档案"
         fullWidth={
