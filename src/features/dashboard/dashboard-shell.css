@@ -324,6 +324,36 @@
   color: var(--color-muted);
   font-size: var(--fs-xs);
 }
+/* issue 1818: no-gold peak unit column & KPI card 3 leaders */
+.dash-kpi-unit {
+  font-weight: 400;
+}
+.dash-kpi-entry {
+  display: inline;
+}
+.dash-peak-cell {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.dash-peak-score {
+  min-width: 2.2em;
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.dash-peak-units {
+  min-width: 0;
+  color: var(--color-text);
+}
+.dash-peak-item {
+  display: inline;
+}
+.dash-peak-axis,
+.dash-peak-empty {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
 .dash-rank-badge {
   display: inline-flex;
   align-items: center;
@@ -658,10 +688,13 @@
   }
   .dash-mobile-list dl div {
     display: flex;
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
   }
   .dash-mobile-list dt {
+    flex: 0 0 auto;
+    white-space: nowrap;
     color: var(--color-muted);
     font-size: var(--fs-xs);
   }
@@ -669,6 +702,16 @@
     margin: 0;
     text-align: right;
     font-size: var(--fs-sm);
+  }
+  .dash-peak-dd {
+    min-width: 0;
+  }
+  .dash-peak-dd .dash-peak-cell {
+    display: inline;
+  }
+  .dash-peak-dd .dash-peak-score {
+    min-width: 0;
+    margin-right: var(--space-1);
   }
   .dash-mobile-list .dash-row-actions {
     display: grid;

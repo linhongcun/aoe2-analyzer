@@ -3,6 +3,7 @@ import {
   LAND_AXES,
   NAVAL_AXES,
   type AxisStatus,
+  type CivEvalEntry,
   type CivEvaluationData,
   type EvalAge,
   type LandAxisKey,
@@ -36,21 +37,66 @@ export function assertCompleteNavalSlice(slice: NavalEvaluationData, civs: CivCa
 }
 
 const enCompare = (a: string, b: string) => a.localeCompare(b, 'en');
-const milPeak = (scores: readonly number[]) => Math.max(...scores.slice(0, 4).map(toTenth));
-const peakAxes = (scores: readonly number[], peak10: number): LandAxisKey[] =>
-  LAND_AXES.slice(0, 4)
-    .filter((_, index) => toTenth(scores[index] ?? 0) === peak10)
-    .map((axis) => axis.key);
+
+// issue 1818: 前 5 个野战/作战单位轴（骑兵、远程、步兵、攻城、僧侣），严格排除 defense/economy。
+type FieldMilAxisKey = 'cavalry' | 'ranged' | 'infantry' | 'siege' | 'monk';
+const FIELD_MIL_AXIS_KEYS: readonly FieldMilAxisKey[] = ['cavalry', 'ranged', 'infantry', 'siege', 'monk'];
+
+export interface ScissorsPeakUnit {
+  readonly axis: LandAxisKey;
+  readonly unitId: number | null;
+  readonly unitZh: string | null;
+}
+
+export interface ScissorsPeakLeader {
+  readonly en: string;
+  readonly peaks: readonly ScissorsPeakUnit[];
+}
+
+interface FieldMilPeak {
+  readonly peak10: number;
+  readonly peaks: readonly ScissorsPeakUnit[];
+}
+
+interface ScissorsPeakKpi extends ScissorsKpi {
+  readonly leaders: readonly ScissorsPeakLeader[];
+}
+
+function extractFieldMilPeak(entry: CivEvalEntry): FieldMilPeak {
+  const candidates: Array<ScissorsPeakUnit & { readonly score10: number }> = [];
+  for (let index = 0; index < FIELD_MIL_AXIS_KEYS.length; index += 1) {
+    const axis = FIELD_MIL_AXIS_KEYS[index]!;
+    const evidence = entry.axes[axis];
+    if (evidence.status !== 'ok') continue;
+    const score10 = toTenth(entry.scores[index] ?? 0);
+    const firstLine = evidence.lines[0];
+    const rawZh = firstLine?.zh.trim() ?? '';
+    const unitZh = rawZh.length > 0 ? rawZh : null;
+    const unitId = unitZh !== null && firstLine && Number.isFinite(firstLine.id) ? firstLine.id : null;
+    candidates.push({
+      axis,
+      score10,
+      unitId,
+      unitZh,
+    });
+  }
+  if (!candidates.length) {
+    return { peak10: 0, peaks: [] };
+  }
+  const peak10 = Math.max(...candidates.map((candidate) => candidate.score10));
+  const peaks: ScissorsPeakUnit[] = candidates
+    .filter((candidate) => candidate.score10 === peak10)
+    .map(({ axis, unitId, unitZh }) => ({ axis, unitId, unitZh }));
+  return { peak10, peaks };
+}
 
 export interface ScissorsRow {
   readonly en: string;
   readonly fullSum10: number;
   readonly noneSum10: number;
   readonly diffSum10: number;
-  readonly fullMilPeak10: number;
   readonly noneMilPeak10: number;
-  readonly noneMilPeakAxes: readonly LandAxisKey[];
-  readonly milPeakDiff10: number;
+  readonly noneMilPeakAxes: readonly ScissorsPeakUnit[];
 }
 
 export type ScissorsSortKey = 'drop' | 'noneAvg' | 'noneMilPeak';
@@ -67,7 +113,7 @@ export interface ScissorsResult {
   readonly kpis: {
     readonly largestDrop: ScissorsKpi;
     readonly bestNoneAvg: ScissorsKpi;
-    readonly largestMilPeakDrop: ScissorsKpi;
+    readonly bestNoneMilPeak: ScissorsPeakKpi;
   };
   readonly representative: { readonly a: string; readonly b: string };
 }
@@ -78,17 +124,14 @@ function scissorsRows(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData
     const none = noneSlice.civs[civ.en]!;
     const fullSum10 = sumTenths(full.scores);
     const noneSum10 = sumTenths(none.scores);
-    const fullMilPeak10 = milPeak(full.scores);
-    const noneMilPeak10 = milPeak(none.scores);
+    const { peak10: noneMilPeak10, peaks: noneMilPeakAxes } = extractFieldMilPeak(none);
     return {
       en: civ.en,
       fullSum10,
       noneSum10,
       diffSum10: noneSum10 - fullSum10,
-      fullMilPeak10,
       noneMilPeak10,
-      noneMilPeakAxes: peakAxes(none.scores, noneMilPeak10),
-      milPeakDiff10: noneMilPeak10 - fullMilPeak10,
+      noneMilPeakAxes,
     };
   });
 }
@@ -97,6 +140,16 @@ function kpi(rows: readonly ScissorsRow[], value: (row: ScissorsRow) => number, 
   const values = rows.map(value);
   const target = pick === 'min' ? Math.min(...values) : Math.max(...values);
   return { value10: target, ens: rows.filter((row) => value(row) === target).map((row) => row.en).sort(enCompare) };
+}
+
+function peakKpi(rows: readonly ScissorsRow[]): ScissorsPeakKpi {
+  if (!rows.length) return { value10: 0, ens: [], leaders: [] };
+  const value10 = Math.max(...rows.map((row) => row.noneMilPeak10));
+  const leaders: ScissorsPeakLeader[] = rows
+    .filter((row) => row.noneMilPeak10 === value10)
+    .sort((a, b) => enCompare(a.en, b.en))
+    .map((row) => ({ en: row.en, peaks: row.noneMilPeakAxes }));
+  return { value10, ens: leaders.map((leader) => leader.en), leaders };
 }
 
 export function computeScissorsRanking(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData, civs: CivCatalog): ScissorsResult {
@@ -128,7 +181,7 @@ export function computeScissorsRanking(fullSlice: CivEvaluationData, noneSlice: 
     kpis: {
       largestDrop: kpi(rows, (row) => row.diffSum10, 'min'),
       bestNoneAvg: kpi(rows, (row) => row.noneSum10, 'max'),
-      largestMilPeakDrop: kpi(rows, (row) => row.milPeakDiff10, 'min'),
+      bestNoneMilPeak: peakKpi(rows),
     },
     representative: { a: a!, b: b! },
   };
@@ -169,7 +222,7 @@ export function computeAgeWindows(a2: CivEvaluationData, a3: CivEvaluationData, 
       a3Sum10,
       a4Sum10,
       delta34Sum10: a4Sum10 - a3Sum10,
-      a2MilPeak10: milPeak(e2.scores),
+      a2MilPeak10: extractFieldMilPeak(e2).peak10,
       a2Eco10: toTenth(e2.scores[6] ?? 0),
       // 54 国封建攻城+僧侣为 2，库曼有冲车为 1，马普切缺斥候为 3。
       a2LockedCount: LAND_AXES.filter((axis) => e2.axes[axis.key].status === 'locked').length,

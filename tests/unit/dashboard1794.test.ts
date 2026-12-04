@@ -12,7 +12,7 @@ import {
   updateDashboardViewSearch,
   type DashboardViewMeta,
 } from '../../src/domain/dashboardUrl';
-import type { CivEvaluationData, NavalEvaluationData } from '../../src/domain/civEvaluationTypes';
+import type { CivEvalEntry, CivEvaluationData, LandAxisKey, NavalEvaluationData } from '../../src/domain/civEvaluationTypes';
 
 const loadLand = (file: string) => JSON.parse(readFileSync(`data/game/${file}`, 'utf8')) as CivEvaluationData;
 const loadNaval = (file: string) => JSON.parse(readFileSync(`data/game/${file}`, 'utf8')) as NavalEvaluationData;
@@ -25,6 +25,26 @@ const a2None = loadLand('civ_evaluation_a2_none.json');
 const naval4 = loadNaval('civ_evaluation_naval_a4.json');
 const naval3 = loadNaval('civ_evaluation_naval_a3.json');
 const naval2 = loadNaval('civ_evaluation_naval_a2.json');
+
+const fieldMilAxisKeys = ['cavalry', 'ranged', 'infantry', 'siege', 'monk'] as const;
+type FieldMilAxisKey = (typeof fieldMilAxisKeys)[number];
+const isFieldMilAxis = (axis: LandAxisKey): axis is FieldMilAxisKey => (fieldMilAxisKeys as readonly LandAxisKey[]).includes(axis);
+
+function setSyntheticPeak(entry: CivEvalEntry, axis: FieldMilAxisKey, score: number, unitId: number, unitZh: string): void {
+  const index = fieldMilAxisKeys.indexOf(axis);
+  entry.scores[index] = score;
+  const evidence = entry.axes[axis];
+  evidence.score = score;
+  evidence.status = 'ok';
+  evidence.lines = [{ id: unitId, zh: unitZh, summary: `${unitZh} 合成证据` }];
+}
+
+function disableFieldMilAxes(entry: CivEvalEntry): void {
+  for (const axis of fieldMilAxisKeys) {
+    entry.axes[axis].status = axis === 'monk' ? 'no-free-unit' : 'locked';
+  }
+  for (let index = 0; index < entry.scores.length; index += 1) entry.scores[index] = 9.5;
+}
 
 const views: readonly DashboardViewMeta[] = [
   { key: 'windows', label: DASHBOARD_RESERVED_LABELS.windows, shortDesc: '', ownedParams: ['theater'] },
@@ -66,7 +86,21 @@ describe('issue 1794 dashboard domain deterministic aggregations', () => {
     expect(formatAvgFromSum10(imperial.rankings.noneAvg[0]!.item.noneSum10, 7)).toBe('4.84');
     expect(imperial.rankings.noneMilPeak[0]!.item.en).toBe('Magyars');
     expect(imperial.rankings.noneMilPeak[0]!.item.noneMilPeak10).toBe(96);
-    expect(imperial.kpis.largestMilPeakDrop.ens).toEqual(['Vikings']);
+    expect(sliceTopWithTies(imperial.rankings.noneMilPeak).map((row) => [row.rank, row.item.en, row.item.noneMilPeak10])).toEqual([
+      [1, 'Magyars', 96],
+      [2, 'Poles', 91],
+      [3, 'Persians', 90],
+      [3, 'Malay', 90],
+      [5, 'Bohemians', 88],
+      [6, 'Bulgarians', 86],
+      [7, 'Incas', 84],
+      [8, 'Jurchens', 81],
+    ]);
+    expect(imperial.kpis.bestNoneMilPeak).toEqual({
+      value10: 96,
+      ens: ['Magyars'],
+      leaders: [{ en: 'Magyars', peaks: [{ axis: 'cavalry', unitId: 871, unitZh: '精锐马扎尔骠骑' }] }],
+    });
     expect(imperial.representative).toEqual({ a: 'Hindustanis', b: 'Byzantines' });
 
     const castle = computeScissorsRanking(a3Full, a3None, civs);
@@ -75,13 +109,168 @@ describe('issue 1794 dashboard domain deterministic aggregations', () => {
     expect(castle.rankings.noneAvg[0]!.item.en).toBe('Persians');
     expect(castle.rankings.noneMilPeak[0]!.item.en).toBe('Magyars');
     expect(castle.rankings.noneMilPeak[1]!.item.en).toBe('Persians');
-    expect(castle.kpis.largestMilPeakDrop.ens).toEqual(['Spanish']);
+    expect(sliceTopWithTies(castle.rankings.noneMilPeak).map((row) => [row.rank, row.item.en, row.item.noneMilPeak10])).toEqual([
+      [1, 'Magyars', 96],
+      [2, 'Persians', 94],
+      [3, 'Bulgarians', 86],
+      [3, 'Gurjaras', 86],
+      [5, 'Incas', 84],
+      [6, 'Tupi', 83],
+      [7, 'Byzantines', 81],
+      [8, 'Jurchens', 80],
+      [8, 'Goths', 80],
+    ]);
+    expect(castle.kpis.bestNoneMilPeak).toEqual({
+      value10: 96,
+      ens: ['Magyars'],
+      leaders: [{ en: 'Magyars', peaks: [{ axis: 'cavalry', unitId: 869, unitZh: '马扎尔骠骑' }] }],
+    });
 
     const feudal = computeScissorsRanking(a2Full, a2None, civs);
     expect(feudal.rankings.drop[0]!.item.en).toBe('Portuguese');
     expect(feudal.rankings.noneAvg[0]!.item.en).toBe('Sicilians');
     expect(feudal.rankings.noneMilPeak[0]!.item.en).toBe('Jurchens');
-    expect(feudal.kpis.largestMilPeakDrop.ens).toEqual(['Ethiopians']);
+    expect(sliceTopWithTies(feudal.rankings.noneMilPeak).map((row) => [row.rank, row.item.en, row.item.noneMilPeak10])).toEqual([
+      [1, 'Jurchens', 93],
+      [2, 'Sicilians', 92],
+      [3, 'Magyars', 91],
+      [4, 'Armenians', 90],
+      [4, 'Varangians', 90],
+      [6, 'Turks', 88],
+      [7, 'Cumans', 87],
+      [8, 'Koreans', 86],
+      [8, 'Dravidians', 86],
+    ]);
+    expect(feudal.kpis.bestNoneMilPeak).toEqual({
+      value10: 93,
+      ens: ['Jurchens'],
+      leaders: [{ en: 'Jurchens', peaks: [{ axis: 'cavalry', unitId: 448, unitZh: '斥候骑兵' }] }],
+    });
+  });
+
+  it('前 5 轴严格按 ok 过滤：帝王波希米亚僧侣单列第 5，城堡与封建零污染，旧字段彻底移除', () => {
+    const imperial = computeScissorsRanking(a4Full, a4None, civs);
+    const bohemians = imperial.rankings.noneMilPeak.find((row) => row.item.en === 'Bohemians');
+    expect(bohemians).toMatchObject({
+      rank: 5,
+      tied: false,
+      item: {
+        noneMilPeak10: 88,
+        noneMilPeakAxes: [{ axis: 'monk', unitId: 125, unitZh: '僧侣' }],
+      },
+    });
+    expect(imperial.rows.filter((row) => row.noneMilPeakAxes.some((peak) => peak.axis === 'monk')).map((row) => row.en)).toEqual(['Bohemians']);
+
+    const castle = computeScissorsRanking(a3Full, a3None, civs);
+    const feudal = computeScissorsRanking(a2Full, a2None, civs);
+    for (const result of [castle, feudal]) {
+      expect(result.rows.some((row) => row.noneMilPeakAxes.some((peak) => peak.axis === 'monk'))).toBe(false);
+      expect(result.rows).toHaveLength(56);
+    }
+
+    expect(imperial.rows[0]).not.toHaveProperty('milPeakDiff10');
+    expect(imperial.rows[0]).not.toHaveProperty('fullMilPeak10');
+    expect(imperial.kpis).not.toHaveProperty('largestMilPeakDrop');
+  });
+
+  it('三时代 168 行代表兵种与 lines[0] 一致，新切片全部多轴并列按固定陆战轴顺序完整保留', () => {
+    const cases = [
+      { full: a4Full, none: a4None },
+      { full: a3Full, none: a3None },
+      { full: a2Full, none: a2None },
+    ] as const;
+    for (const { full, none } of cases) {
+      const result = computeScissorsRanking(full, none, civs);
+      expect(result.rows).toHaveLength(56);
+      for (const row of result.rows) {
+        for (const peak of row.noneMilPeakAxes) {
+          if (!isFieldMilAxis(peak.axis)) throw new Error(`非前 5 轴进入峰值：${peak.axis}`);
+          const evidence = none.civs[row.en]!.axes[peak.axis];
+          expect(evidence.status).toBe('ok');
+          const firstLine = evidence.lines[0];
+          expect(peak.unitId).toBe(firstLine?.id ?? null);
+          expect(peak.unitZh).toBe(firstLine?.zh ?? null);
+        }
+      }
+    }
+
+    const imperial = computeScissorsRanking(a4Full, a4None, civs);
+    expect(Object.fromEntries(imperial.rows.filter((row) => row.noneMilPeakAxes.length > 1).map((row) => [row.en, row.noneMilPeakAxes]))).toEqual({
+      Mayans: [
+        { axis: 'ranged', unitId: 6, unitZh: '精锐掷矛手' },
+        { axis: 'infantry', unitId: 359, unitZh: '长戟兵' },
+      ],
+      Vikings: [
+        { axis: 'ranged', unitId: 6, unitZh: '精锐掷矛手' },
+        { axis: 'infantry', unitId: 358, unitZh: '长枪兵' },
+      ],
+    });
+
+    const castle = computeScissorsRanking(a3Full, a3None, civs);
+    expect(Object.fromEntries(castle.rows.filter((row) => row.noneMilPeakAxes.length > 1).map((row) => [row.en, row.noneMilPeakAxes]))).toEqual({
+      Shu: [
+        { axis: 'ranged', unitId: 6, unitZh: '精锐掷矛手' },
+        { axis: 'infantry', unitId: 358, unitZh: '长枪兵' },
+      ],
+    });
+    const khitans = castle.rows.find((row) => row.en === 'Khitans');
+    expect(khitans?.noneMilPeak10).toBe(63);
+    expect(khitans?.noneMilPeakAxes).toEqual([{ axis: 'cavalry', unitId: 546, unitZh: '轻型骑兵' }]);
+
+    const feudal = computeScissorsRanking(a2Full, a2None, civs);
+    expect(feudal.rows.some((row) => row.noneMilPeakAxes.length > 1)).toBe(false);
+  });
+
+  it('computeAgeWindows 封建 56 国 a2MilPeak10 与旧前 4 轴峰值逐国零回归', () => {
+    const result = computeAgeWindows(a2Full, a3Full, a4Full, civs);
+    expect(result.rows).toHaveLength(56);
+    for (const row of result.rows) {
+      const legacyPeak = Math.max(...a2Full.civs[row.en]!.scores.slice(0, 4).map(toTenth));
+      expect(row.a2MilPeak10).toBe(legacyPeak);
+    }
+  });
+
+  it('单轴空 lines 与空白 zh 均安全回退为无代表兵种且不暴露孤立 unitId', () => {
+    const emptyLinesNone = structuredClone(a4None);
+    emptyLinesNone.civs.Magyars!.axes.cavalry.lines = [];
+    const emptyLines = computeScissorsRanking(a4Full, emptyLinesNone, civs).rows.find((row) => row.en === 'Magyars');
+    expect(emptyLines?.noneMilPeak10).toBe(96);
+    expect(emptyLines?.noneMilPeakAxes).toEqual([{ axis: 'cavalry', unitId: null, unitZh: null }]);
+
+    const blankZhNone = structuredClone(a4None);
+    blankZhNone.civs.Magyars!.axes.cavalry.lines[0]!.zh = '   ';
+    const blankZh = computeScissorsRanking(a4Full, blankZhNone, civs).rows.find((row) => row.en === 'Magyars');
+    expect(blankZh?.noneMilPeakAxes).toEqual([{ axis: 'cavalry', unitId: null, unitZh: null }]);
+  });
+
+  it('全 5 轴非 ok 且防御/经济高分时安全返回 0 与空数组', () => {
+    const none = structuredClone(a4None);
+    disableFieldMilAxes(none.civs.Magyars!);
+    const row = computeScissorsRanking(a4Full, none, civs).rows.find((item) => item.en === 'Magyars');
+    expect(row?.noneMilPeak10).toBe(0);
+    expect(row?.noneMilPeakAxes).toEqual([]);
+  });
+
+  it('多国并列 bestNoneMilPeak 完整保留全部文明、双轴并列与英文 deterministic 次序', () => {
+    const none = structuredClone(a4None);
+    setSyntheticPeak(none.civs.Bengalis!, 'cavalry', 9.9, 9101, '合成骠骑');
+    setSyntheticPeak(none.civs.Aztecs!, 'cavalry', 9.9, 9102, '合成步骑');
+    setSyntheticPeak(none.civs.Celts!, 'cavalry', 9.9, 9103, '合成骑士');
+    setSyntheticPeak(none.civs.Celts!, 'infantry', 9.9, 9104, '合成剑士');
+    const result = computeScissorsRanking(a4Full, none, civs);
+    expect(result.kpis.bestNoneMilPeak.value10).toBe(99);
+    expect(result.kpis.bestNoneMilPeak.ens).toEqual(['Aztecs', 'Bengalis', 'Celts']);
+    expect(result.kpis.bestNoneMilPeak.leaders).toEqual([
+      { en: 'Aztecs', peaks: [{ axis: 'cavalry', unitId: 9102, unitZh: '合成步骑' }] },
+      { en: 'Bengalis', peaks: [{ axis: 'cavalry', unitId: 9101, unitZh: '合成骠骑' }] },
+      {
+        en: 'Celts',
+        peaks: [
+          { axis: 'cavalry', unitId: 9103, unitZh: '合成骑士' },
+          { axis: 'infantry', unitId: 9104, unitZh: '合成剑士' },
+        ],
+      },
+    ]);
   });
 
   it('跨时代权力窗口 21/35/0 分组、精确并列与行时代字段正确', () => {
