@@ -1,12 +1,19 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { civs } from '../../../data';
+import { civByEn, civs } from '../../../data';
 import type { CivEvaluationState } from '../../../data/civEvaluation';
 import { EVAL_AGE_SHORT_ZH } from '../../../domain/civEvaluationMeta';
 import type { EvalAge } from '../../../domain/civEvaluationTypes';
-import { formatAvgFromSum10, formatSignedAvgDelta, formatSignedTenth, formatTenth, sliceTopWithTies } from '../../../domain/dashboardRank';
+import { formatAvgFromSum10, formatSignedAvgDelta, formatTenth, sliceTopWithTies } from '../../../domain/dashboardRank';
 import { buildCompareEvalHref } from '../../../domain/dashboardUrl';
-import { computeScissorsRanking, type ScissorsResult, type ScissorsRow, type ScissorsSortKey } from '../../../domain/dashboardWindows';
+import {
+  computeScissorsRanking,
+  type ScissorsPeakLeader,
+  type ScissorsPeakUnit,
+  type ScissorsResult,
+  type ScissorsRow,
+  type ScissorsSortKey,
+} from '../../../domain/dashboardWindows';
 import { Icon } from '../../../shared/ui/Icon';
 import {
   DashboardCivActions,
@@ -23,6 +30,67 @@ import {
 } from '../components/DashboardPrimitives';
 
 const sliceLabel = (age: EvalAge) => `${EVAL_AGE_SHORT_ZH[age]}陆战缺金`;
+
+function peakUnitLabel(peak: ScissorsPeakUnit): string {
+  return peak.unitZh ?? landAxisZh(peak.axis);
+}
+
+function ScissorsPeakLeaders({ leaders }: { leaders: readonly ScissorsPeakLeader[] }) {
+  return (
+    <span className="dash-civ-list">
+      {leaders.map((leader, index) => {
+        const civZh = civByEn(leader.en)?.zh ?? leader.en;
+        const unitText = leader.peaks.map(peakUnitLabel).join('、');
+        const hasNext = index < leaders.length - 1;
+        return (
+          <Fragment key={leader.en}>
+            <span className="dash-kpi-entry nw">
+              <span className="dash-civ-item">{civZh}</span>
+              {unitText ? <span className="dash-kpi-unit">（{unitText}）</span> : null}
+              {hasNext ? '、' : null}
+            </span>
+            {hasNext ? <wbr /> : null}
+          </Fragment>
+        );
+      })}
+    </span>
+  );
+}
+
+function ScissorsPeakCell({ score10, peaks }: { score10: number; peaks: readonly ScissorsPeakUnit[] }) {
+  return (
+    <span className="dash-peak-cell">
+      <span className="dash-peak-score num nw">{formatTenth(score10)}</span>
+      <span className="dash-peak-units">
+        {peaks.length === 0 ? (
+          <span className="dash-peak-empty">暂无免金主力</span>
+        ) : (
+          peaks.map((peak, index) => {
+            const axisZh = landAxisZh(peak.axis);
+            const hasNext = index < peaks.length - 1;
+            const showAxis = peak.unitZh !== axisZh;
+            return (
+              <Fragment key={peak.axis}>
+                <span className="dash-peak-item nw">
+                  {peak.unitZh ? (
+                    <>
+                      <span className="dash-peak-unit">{peak.unitZh}</span>
+                      {showAxis ? <span className="dash-peak-axis">（{axisZh}）</span> : null}
+                    </>
+                  ) : (
+                    <span className="dash-peak-axis">{axisZh}</span>
+                  )}
+                  {hasNext ? '、' : null}
+                </span>
+                {hasNext ? <wbr /> : null}
+              </Fragment>
+            );
+          })
+        )}
+      </span>
+    </span>
+  );
+}
 
 export default function ScissorsSection({
   full,
@@ -79,9 +147,9 @@ export default function ScissorsSection({
             <small><DashboardCivNames ens={result.kpis.bestNoneAvg.ens} /></small>
           </div>
           <div className="dash-kpi">
-            <span>断金后主力最高分掉最多</span>
-            <strong className="num nw">{formatSignedTenth(result.kpis.largestMilPeakDrop.value10)}</strong>
-            <small><DashboardCivNames ens={result.kpis.largestMilPeakDrop.ens} /></small>
+            <span>没金时主力最高分</span>
+            <strong className="num nw">{formatTenth(result.kpis.bestNoneMilPeak.value10)}</strong>
+            <small><ScissorsPeakLeaders leaders={result.kpis.bestNoneMilPeak.leaders} /></small>
           </div>
         </div>
         <div className="dash-cross-link">
@@ -103,7 +171,7 @@ export default function ScissorsSection({
                   <td><span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)}</span></td>
                   <td><span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)}</span></td>
                   <td><span className="dash-delta-pill"><span className="num nw">{formatSignedAvgDelta(row.diffSum10, 7)}</span><span className="dash-bar-track"><span className="dash-bar-fill" style={{ width: widthFor(row) }} /></span></span></td>
-                  <td><span className="num nw">{formatTenth(row.noneMilPeak10)}</span><small>（{row.noneMilPeakAxes.map(landAxisZh).join('、')}，{formatSignedTenth(row.milPeakDiff10)}）</small></td>
+                  <td><ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} /></td>
                   <td className="actions"><DashboardCivActions en={row.en} compareHref={compareHref} /></td>
                 </tr>
               ))}
@@ -115,7 +183,7 @@ export default function ScissorsSection({
                 <div className="dash-mobile-head"><DashboardRankBadge rank={rank} tied={tied} /><DashboardCivName en={row.en} /></div>
                 <dl>
                   <div><dt>有金至缺金均分</dt><dd className="num nw">{formatAvgFromSum10(row.fullSum10, 7)} 至 {formatAvgFromSum10(row.noneSum10, 7)}（{formatSignedAvgDelta(row.diffSum10, 7)}）</dd></div>
-                  <div><dt>无金最强主力</dt><dd className="num nw">{formatTenth(row.noneMilPeak10)}（{row.noneMilPeakAxes.map(landAxisZh).join('、')}，{formatSignedTenth(row.milPeakDiff10)}）</dd></div>
+                  <div><dt>无金最强主力</dt><dd className="dash-peak-dd"><ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} /></dd></div>
                 </dl>
                 <DashboardCivActions en={row.en} compareHref={compareHref} />
               </li>
@@ -123,7 +191,7 @@ export default function ScissorsSection({
           </ol>
         </div>
         <div className="dash-table-footer"><DashboardExpandButton expanded={expanded} total={ranked.length} onToggle={() => setExpanded((value) => !value)} /></div>
-        <DashboardListNote>点「去对比」会直接带入缺金状态；进入文明对比页后可在顶部评估栏查看相对有金的分差变化，对侧文明自动补齐。</DashboardListNote>
+        <DashboardListNote>主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。</DashboardListNote>
         <div className="dash-mobile-rep"><DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age, gold: 'none' })} a={result.representative.a} b={result.representative.b} /></div>
       </>
     );
