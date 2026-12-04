@@ -197,10 +197,30 @@ test('#1280 #/units 默认前排通用单位、轻说明显隐、.unit-zh 宽度
   const firstZh = (await page.locator('#ugrid .unit-row').first().locator('.unit-zh').boundingBox())!;
   expect(firstZh.width).toBeGreaterThan(48);
 
-  // 无筛选时展示轻说明，输入搜索后隐藏
-  const orderNote = page.locator('#units .unit-order-note');
-  await expect(orderNote).toBeVisible();
-  await expect(orderNote).toContainText('默认顺序：通用单位优先（按建筑与时代）');
+  // 无筛选时排序口径收进唯一默认收起的目录说明，输入搜索后结果栏改呈已选摘要
+  for (const selector of ['.unit-order-note', '.unit-filter-meta', '.unit-basis', '.unit-civ-note']) {
+    await expect(page.locator(`#units ${selector}`)).toHaveCount(0);
+  }
+  const help = page.locator('#units .unit-help');
+  await expect(help).toHaveCount(1);
+  await expect(help).not.toHaveAttribute('open');
+  await page.locator('#units .unit-help > summary').click();
+  const helpList = page.locator('#units .unit-help-list');
+  await expect(helpList).toBeVisible();
+  await expect(helpList).toContainText('排序规则');
+  await expect(helpList).toContainText('默认顺序：通用单位优先（按建筑与时代）');
+  await expect(helpList).toContainText('区域单位');
+  await expect(helpList).toContainText('独特单位；选中文明时该文明独特单位排在最前。');
+  await expect(helpList.locator('div').nth(1).locator('svg.lucide-arrow-right')).toHaveCount(2);
+  await page.locator('#units .unit-help > summary').click();
+  await expect(help).not.toHaveAttribute('open');
+  expect(await page.locator('#ugrid .unit-row').evaluateAll((els) => els.slice(0, 5).map((el) => el.getAttribute('data-unit-id')))).toEqual([
+    '83',
+    '74',
+    '93',
+    '75',
+    '77',
+  ]);
 
   // 单位图标与行内时代图标均带 loading="lazy" decoding="async"
   const firstRow = page.locator('#ugrid .unit-row').first();
@@ -210,7 +230,12 @@ test('#1280 #/units 默认前排通用单位、轻说明显隐、.unit-zh 宽度
   await expect(firstRow.locator('.unit-age img')).toHaveAttribute('decoding', 'async');
 
   await page.locator('#uq').fill('游侠');
-  await expect(orderNote).toHaveCount(0);
+  await expect(page.locator('#units .unit-order-note')).toHaveCount(0);
+  await expect(page.locator('#units .unit-active-bar')).toBeVisible();
+  await expect(page.locator('#units .unit-active-bar')).toContainText('已选：搜索“游侠”');
+  await expect(page.locator('#units .unit-active-bar')).toContainText('清空筛选');
+  await expect(help).toHaveCount(1);
+  await expect(help).not.toHaveAttribute('open');
   await expect(page.locator('#ugrid .unit-row')).toHaveCount(1);
 });
 
