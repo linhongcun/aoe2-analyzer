@@ -17,10 +17,13 @@ import {
 import {
   computeCoreRatio,
   computeEffectiveMissing,
+  computeGenericModePower,
   computeNoneCoverage,
   computeNoneUnitPower,
   computeUnitPower,
   isNonFieldCombatTech,
+  isStatModeledMissingTech,
+  resolveUnitAoeProfile,
   sameUnitIdSet,
   scoreMilitaryFullBranch,
   scoreMilitaryNoneBranch,
@@ -46,7 +49,18 @@ import { civStatus, simulate, type SimContext } from './simulator';
 import type { Civ, Unit } from './types';
 import { buildUnitCivRank, type UnitCivRankResult } from './unitCivRank';
 
-export { ALL_MIL_BRANCHES, computeEffectiveMissing, computeUnitPower, EXCLUDED_MIL_UNIT_IDS, isNonFieldCombatTech, NON_COMBAT_BONUS_CLASSES, tierFactor };
+export {
+  ALL_MIL_BRANCHES,
+  computeEffectiveMissing,
+  computeGenericModePower,
+  computeUnitPower,
+  EXCLUDED_MIL_UNIT_IDS,
+  isNonFieldCombatTech,
+  isStatModeledMissingTech,
+  NON_COMBAT_BONUS_CLASSES,
+  resolveUnitAoeProfile,
+  tierFactor,
+};
 
 function civEverHasAxis(ctx: CivEvalContext, civEn: string, axis: MilAxisKey): boolean {
   return ALL_MIL_BRANCHES[axis].some((b) => b.unitIds.some((uid) => ctx.core.unitById[uid]?.civs.includes(civEn)));
@@ -216,7 +230,11 @@ export function evaluateMilitaryAxes(
   for (const axis of ['cavalry', 'ranged', 'infantry', 'siege'] as const) {
     const branches = ALL_MIL_BRANCHES[axis];
     const fullUnitMap = new Map<string, Map<number, EvalUnitRow>>();
-    for (const c of ctx.civs) fullUnitMap.set(c.en, new Map());
+    const noneMissingMap = new Map<string, Map<number, number>>();
+    for (const c of ctx.civs) {
+      fullUnitMap.set(c.en, new Map());
+      noneMissingMap.set(c.en, new Map());
+    }
 
     for (const b of branches) {
       for (const uid of b.unitIds) {
@@ -229,8 +247,16 @@ export function evaluateMilitaryAxes(
           if (trainingUnitAge(row.civ, u.id, u.age) > age) continue;
           const S = simulate(simCtx, u, row.civ, age, new Set(row.selTechIds), new Set(), undefined, 0);
           const selTechs = row.selTechIds.map((id) => ctx.core.techById[id]!).filter(Boolean);
+          const aoe = resolveUnitAoeProfile(u, row.civ, age, selTechs);
+          const splashModeled = aoe.effBlast > 0 && aoe.blastDamage !== 0;
+          const multiProjModeled = aoe.effProj > 1;
           const unm = detectUnitUnmodeled({ unit: u, civ: row.civ, age, selectedTechs: selTechs });
+          const filteredPills = [
+            ...new Set(unm.filter((x) => !(splashModeled && x.kind === 'splash') && !(multiProjModeled && x.kind === 'multi-projectile')).map((x) => x.pill)),
+          ];
           const eff = computeEffectiveMissing(res, row, { axis, unit: u, techById: ctx.core.techById });
+          const noneEff = computeEffectiveMissing(res, row, { axis, unit: u, techById: ctx.core.techById, goldState: 'none' });
+          noneMissingMap.get(row.civ)?.set(uid, noneEff.count);
           fullUnitMap.get(row.civ)?.set(uid, {
             unit: u,
             row,
@@ -238,9 +264,9 @@ export function evaluateMilitaryAxes(
             acc: S.acc,
             effectiveMissingCount: eff.count,
             bloodlinesCompensated: eff.bloodlinesCompensated,
-            unmodeledPills: [...new Set(unm.map((x) => x.pill))],
+            unmodeledPills: filteredPills,
             bonus: S.bonus,
-            power: computeUnitPower(axis, row, S.bonus, S.acc, S.ca),
+            power: computeUnitPower(axis, row, S.bonus, S.acc, S.ca, aoe),
           });
         }
       }
@@ -258,8 +284,9 @@ export function evaluateMilitaryAxes(
       const filtered = new Map<number, EvalUnitRow>();
       for (const [uid, ev] of fullUnitMap.get(c.en)!) {
         if (ev.row.gold !== 0) continue;
-        const nonePower = computeNoneUnitPower(axis, ev.power, ev.row, ev.bonus);
-        filtered.set(uid, { ...ev, power: nonePower, origPower: ev.power });
+        // Issue 1817: use catalog minimum-range classification for the cross-axis physical anchor.
+        const nonePower = computeNoneUnitPower(axis, ev.power, ev.row, ev.bonus, ev.unit.minr);
+        filtered.set(uid, { ...ev, power: nonePower, origPower: axis === 'ranged' ? nonePower : ev.power });
       }
       noneUnitMap.set(c.en, filtered);
     }
@@ -280,6 +307,7 @@ export function evaluateMilitaryAxes(
     const p50None = evalQuantile(noneTopPowers, 0.5);
     const p95None = evalQuantile(noneTopPowers, 0.95);
     const p95Full = evalQuantile(fullPass.topPowers, 0.95);
+    const edgeBaseline = Math.max(p50None, computeGenericModePower(noneTopPowers, 5));
     const universalNoneCore = branches.filter((b) => b.core && (noneBranchBest.get(b.id)?.size ?? 0) >= Math.ceil(ctx.civs.length * 0.5));
 
     for (const c of ctx.civs) {
@@ -290,7 +318,8 @@ export function evaluateMilitaryAxes(
       for (const b of branches) {
         const ev = noneBranchBest.get(b.id)!.get(c.en);
         if (!ev) continue;
-        const noneComp = Math.max(0.55, 1 - 0.09 * ev.effectiveMissingCount);
+        const noneMissingCount = noneMissingMap.get(c.en)?.get(ev.unit.id) ?? ev.effectiveMissingCount;
+        const noneComp = Math.max(0.55, 1 - 0.09 * noneMissingCount);
         const bScore = scoreMilitaryNoneBranch({
           power: ev.power,
           origPower: ev.origPower ?? ev.power,
@@ -301,6 +330,7 @@ export function evaluateMilitaryAxes(
           p95None,
           noneTopPowers,
           fullTopPowers: fullPass.topPowers,
+          tierFactor: tierFactor(axis, age, ev.unit, 'none'),
         });
         civBranches.push({ branchId: b.id, branchZh: b.zh, core: b.core, bestUnit: ev, branchScore: bScore, upgradeCompleteness: noneComp });
       }
@@ -330,7 +360,7 @@ export function evaluateMilitaryAxes(
       } else {
         const uncapped = evalRound1(0.8 * peak1 + 0.2 * cov);
         const bestNoneP = civBranches[0]!.bestUnit.power;
-        const hasNoGoldEdge = bestNoneP > p50None + 1e-6 || civBranches.length >= 2;
+        const hasNoGoldEdge = bestNoneP > edgeBaseline + 1e-6 || civBranches.length >= 2;
         score = hasNoGoldEdge ? uncapped : Math.min(fullEntry.score, uncapped);
       }
 

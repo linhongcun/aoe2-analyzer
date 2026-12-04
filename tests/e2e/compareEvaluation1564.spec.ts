@@ -33,9 +33,9 @@ test('Issue 1564 默认冷加载 0 额外切片拉取 + 景 01-02 后期缺金�
 
   // 核对土耳其远程/步兵大幅负落差与攻城/僧侣同空不高亮
   const rngRow = page.locator('#ctab tr[data-axis="ranged"]');
-  await expect(rngRow.locator('.compare-delta').first()).toContainText('−7.1');
+  await expect(rngRow.locator('.compare-delta').first()).toContainText('−6.8');
   const infRow = page.locator('#ctab tr[data-axis="infantry"]');
-  await expect(infRow.locator('.compare-delta').first()).toContainText('−3.7');
+  await expect(infRow.locator('.compare-delta').first()).toContainText('−3.2');
   for (const ax of ['siege', 'monk'] as const) {
     const row = page.locator(`#ctab tr[data-axis="${ax}"]`);
     await expect(row).toContainText('—（无免金单位）');
