@@ -19,9 +19,7 @@ async function expectHistoryChapterActive(page: Page, navSelector: string) {
 
 async function expectAligned(page: Page, target: string) {
   await expect(page.locator(target)).toBeVisible();
-  await expect
-    .poll(async () => page.locator(target).evaluate((el) => el.getBoundingClientRect().top), { timeout: 8000 })
-    .toBeLessThan(150);
+  await expect.poll(async () => page.locator(target).evaluate((el) => el.getBoundingClientRect().top), { timeout: 8000 }).toBeLessThan(150);
   const top = await page.locator(target).evaluate((el) => el.getBoundingClientRect().top);
   expect(top).toBeGreaterThan(70);
 }
@@ -33,7 +31,7 @@ test('1689 无可用文明排行单位在 trees 慢分片下仍落到更新日�
   await expectAligned(page, '#unit-history');
   await expectHistoryChapterActive(page, '.ud-jump');
   expect(hits()).toBeGreaterThan(0);
-  await expect(page.locator('[data-t="reverse-counter-summary"]')).toContainText('类别贡献');
+  await expect(page.locator('#unit-reverse-counters')).toHaveAttribute('aria-busy', 'false');
   expect(await page.locator('#unit-history').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(150);
 });
 
@@ -56,7 +54,7 @@ test('1689 trees 晚到时用户上滚取消保持锁存，章节再次点击才
   for (let i = 0; i < 3; i += 1) await page.mouse.wheel(0, -520);
   await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeLessThan(beforeWheel - 80);
   release();
-  await expect(page.locator('[data-t="reverse-counter-summary"]')).toContainText('类别贡献');
+  await expect(page.locator('#unit-reverse-counters')).toHaveAttribute('aria-busy', 'false');
   expect(await page.locator('#unit-history').evaluate((el) => el.getBoundingClientRect().top), 'late trees 不得抢回用户滚动').toBeGreaterThan(200);
   expect(hits).toBeGreaterThan(0);
 
@@ -85,7 +83,7 @@ test('1689 焦点在普通按钮上按 PageUp 滚动后 late trees 不抢回锚�
   await page.keyboard.press('PageUp');
   await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeLessThan(beforeKeyScroll - 80);
   release();
-  await expect(page.locator('[data-t="reverse-counter-summary"]')).toContainText('类别贡献');
+  await expect(page.locator('#unit-reverse-counters')).toHaveAttribute('aria-busy', 'false');
   expect(await page.locator('#unit-history').evaluate((el) => el.getBoundingClientRect().top), '按钮焦点 PageUp 后 late trees 不得抢回').toBeGreaterThan(200);
   expect(hits).toBeGreaterThan(0);
 });
@@ -111,7 +109,7 @@ test('1689 焦点在普通链接上按 PageDown 滚动后 late trees 不抢回�
   await page.keyboard.press('PageDown');
   await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(beforeKeyScroll + 40);
   release();
-  await expect(page.locator('[data-t="reverse-counter-summary"]')).toContainText('类别贡献');
+  await expect(page.locator('#unit-reverse-counters')).toHaveAttribute('aria-busy', 'false');
   expect(await page.evaluate(() => window.scrollY), '链接焦点 PageDown 后 late trees 不得抢回').toBeGreaterThan(beforeKeyScroll + 40);
   expect(hits).toBeGreaterThan(0);
 });

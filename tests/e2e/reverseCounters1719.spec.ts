@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey } from '../../src/features/units/reverseCounterSession';
 
 async function selectCiv(page: Page, civ: string) {
@@ -24,6 +25,7 @@ async function expectKnightCategoryValues(card: Locator) {
 test('#1719 普通骑士案例区分类别加伤与招降并保持响应式布局', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/unit/38');
+  await openCounterDetails(page);
 
   const panel = page.locator('#unit-reverse-counters');
   const example = panel.getByRole('region', { name: '普通骑士的两种应对', exact: true });
@@ -59,7 +61,7 @@ test('#1719 普通骑士案例区分类别加伤与招降并保持响应式布�
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
-  await expect(spearLink).toHaveAttribute('href', '#/unit/93#unit-notes');
+  await expect(spearLink).toHaveAttribute('href', '#/unit/93#unit-reverse-counters');
   await expect(monkLink).toHaveAttribute('href', '#/unit/125#conversion');
 
   await page.locator('#reverse-counter-civ').focus();
@@ -96,8 +98,8 @@ test('#1719 普通骑士案例区分类别加伤与招降并保持响应式布�
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await spearLink.click();
-  await expect(page).toHaveURL(/#\/unit\/93#unit-notes$/);
-  const notes = page.locator('#unit-notes');
+  await expect(page).toHaveURL(/#\/unit\/93#unit-reverse-counters$/);
+  const notes = page.locator('#unit-reverse-counters');
   await expect(notes).toBeVisible();
   await expect.poll(() => notes.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
   await expect.poll(() => notes.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(180);
@@ -119,9 +121,9 @@ test('#1719 普通骑士案例区分类别加伤与招降并保持响应式布�
   await expect(categoryCard).toBeInViewport();
 });
 
-test('#1719 显式说明锚点优先于已保存反查位置并返回案例卡片', async ({ page }) => {
+test('#1719 显式克制锚点优先于已保存反查位置并返回案例卡片', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const savedLocation = { pathname: '/unit/93', search: '', hash: '#unit-notes' };
+  const savedLocation = { pathname: '/unit/93', search: '', hash: '#unit-reverse-counters' };
   const sessionKey = reverseCounterSessionKey(93, '', savedLocation)!;
   await page.addInitScript(
     ({ key, location }) => {
@@ -134,22 +136,24 @@ test('#1719 显式说明锚点优先于已保存反查位置并返回案例卡�
           collapsed: [],
           expandedRows: [],
           openPk: null,
-          anchor: 'unit-reverse-counters',
-          fallbackAnchor: 'unit-reverse-counters',
+          anchor: 'reverse-counter-group-%E9%AA%91%E5%85%B5',
+          fallbackAnchor: 'reverse-counter-group-%E9%AA%91%E5%85%B5',
           offset: 0,
           focus: null,
+          detailsExpanded: true,
         }),
       );
     },
     { key: sessionKey, location: savedLocation },
   );
   await page.goto('./#/unit/38');
+  await openCounterDetails(page);
 
   const example = page.locator('[data-t="knight-response-case"]');
   const categoryCard = example.locator('[data-case-kind="category-bonus"]');
   await example.getByRole('link', { name: '查看长矛兵详情中的攻击加成', exact: true }).click();
-  await expect(page).toHaveURL(/#\/unit\/93#unit-notes$/);
-  const notes = page.locator('#unit-notes');
+  await expect(page).toHaveURL(/#\/unit\/93#unit-reverse-counters$/);
+  const notes = page.locator('#unit-reverse-counters');
   await expect.poll(() => notes.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
   await expect.poll(() => notes.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(180);
 
@@ -158,7 +162,7 @@ test('#1719 显式说明锚点优先于已保存反查位置并返回案例卡�
   await expect(categoryCard).toBeInViewport();
 
   await page.goForward();
-  await expect(page).toHaveURL(/#\/unit\/93#unit-notes$/);
+  await expect(page).toHaveURL(/#\/unit\/93#unit-reverse-counters$/);
   const reverseCounters = page.locator('#unit-reverse-counters');
   await expect.poll(() => reverseCounters.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(-5);
   await expect.poll(() => reverseCounters.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(180);
@@ -166,6 +170,7 @@ test('#1719 显式说明锚点优先于已保存反查位置并返回案例卡�
 
 test('#1719 敌方筛选仅改变类别贡献列表，不改变固定案例', async ({ page }) => {
   await page.goto('./#/unit/38');
+  await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   const example = panel.getByRole('region', { name: '普通骑士的两种应对', exact: true });
   const categoryCard = example.locator('[data-case-kind="category-bonus"]');
@@ -197,6 +202,7 @@ test('#1719 敌方筛选仅改变类别贡献列表，不改变固定案例', as
 
 test('#1719 不在其他单位详情显示固定骑士案例', async ({ page }) => {
   await page.goto('./#/unit/283');
+  await openCounterDetails(page);
   await expect(page.locator('#unit-reverse-counters')).toBeVisible();
   await expect(page.locator('[data-t="knight-response-case"]')).toHaveCount(0);
 });

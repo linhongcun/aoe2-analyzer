@@ -101,7 +101,12 @@ describe('准确度与弹道学 #746 / #1507', () => {
     const filled = ballisticsSentence(ballisticsBoundary(techs, file));
     expect(filled).toContain('不换算预判公式');
     expect(filled).not.toContain('15');
-    const missing = ballisticsSentence(ballisticsBoundary(techs.filter((row) => row.id !== 93), { ...file, techs: {} }));
+    const missing = ballisticsSentence(
+      ballisticsBoundary(
+        techs.filter((row) => row.id !== 93),
+        { ...file, techs: {} },
+      ),
+    );
     expect(missing).toContain('游戏说明待确认');
     expect(DAT).toEqual(before);
   });
@@ -139,7 +144,7 @@ describe('准确度与弹道学 #746 / #1507', () => {
   });
 
   it('UnitNotes 隐藏无普攻与常规近战准确度，仅对近战非 100 防御性回退', () => {
-    const renderNotes = (u: Unit) => html(createElement(UnitNotes, { u, relation: null, techs: fullTechs, invalid: false }));
+    const renderNotes = (u: Unit) => html(createElement(UnitNotes, { u, relation: null, techs: fullTechs }));
     for (const u of units.filter((row) => !unitHasNormalAttack(row))) {
       const rendered = renderNotes(u);
       expect(rendered, `no-normal ${u.id}`).not.toContain('data-accuracy="panel"');

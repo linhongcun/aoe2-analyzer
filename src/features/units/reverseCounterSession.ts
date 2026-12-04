@@ -17,6 +17,7 @@ export interface ReverseCounterSession {
   fallbackAnchor: string | null;
   offset: number;
   focus: string | null;
+  detailsExpanded?: boolean;
 }
 
 type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -51,6 +52,7 @@ export function decodeReverseCounterSession(raw: string | null, location: Revers
     if (typeof filters.civ !== 'string' || filters.civ.length > 80) return null;
     if (filters.age !== null && ![1, 2, 3, 4].includes(filters.age as number)) return null;
     if (!isStringList(record.collapsed) || !isStringList(record.expandedRows)) return null;
+    if (record.detailsExpanded !== undefined && typeof record.detailsExpanded !== 'boolean') return null;
     if (typeof record.offset !== 'number' || !Number.isFinite(record.offset) || Math.abs(record.offset) > 10_000) return null;
     const safeOptional = (item: unknown): string | null => (typeof item === 'string' && item.length <= 160 ? item : null);
     const savedPk = record.openPk && typeof record.openPk === 'object' && !Array.isArray(record.openPk) ? (record.openPk as Record<string, unknown>) : null;
@@ -74,10 +76,27 @@ export function decodeReverseCounterSession(raw: string | null, location: Revers
       fallbackAnchor: safeOptional(record.fallbackAnchor),
       offset: record.offset,
       focus: safeOptional(record.focus),
+      ...(typeof record.detailsExpanded === 'boolean' ? { detailsExpanded: record.detailsExpanded } : {}),
     };
   } catch {
     return null;
   }
+}
+
+export function sessionWarrantsDetailsOpen(record: ReverseCounterSession | null): boolean {
+  if (!record) return false;
+  if (record.detailsExpanded === true) return true;
+  if (record.detailsExpanded === false) return false;
+  return Boolean(
+    record.filters.civ ||
+    record.filters.age !== null ||
+    record.openPk ||
+    record.expandedRows.length > 0 ||
+    record.collapsed.length > 0 ||
+    record.anchor ||
+    record.fallbackAnchor ||
+    record.focus,
+  );
 }
 
 function sessionStorageOrNull(): SessionStorageLike | null {

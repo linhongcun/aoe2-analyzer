@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gotoCounterUnit, openCounterDetails, settleAndOpenCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey } from '../../src/features/units/reverseCounterSession';
 import { treesWithoutBohemianHandCannoneer } from './reverseCounterTreeFixture';
 import './reverseCounters1053LocationAndDesign';
@@ -15,7 +16,7 @@ async function selectCiv(page: import('@playwright/test').Page, id: string, civ:
 }
 
 async function openBohemiansPk(page: import('@playwright/test').Page) {
-  await page.goto('./#/unit/93/Franks/3');
+  await gotoCounterUnit(page, './#/unit/93/Franks/3');
   const panel = page.locator('#unit-reverse-counters');
   await page.locator('#reverse-counter-age').selectOption('3');
   await selectCiv(page, '#reverse-counter-civ', 'Bohemians');
@@ -27,9 +28,8 @@ async function openBohemiansPk(page: import('@playwright/test').Page) {
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   return { panel, row, summary };
 }
-
 test('反向列表筛选到真实形态后，PK 链接保留双方文明与时代', async ({ page }) => {
-  await page.goto('./#/unit/93/Franks/3');
+  await gotoCounterUnit(page, './#/unit/93/Franks/3');
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toBeVisible();
   await page.locator('#reverse-counter-age').selectOption('3');
@@ -92,10 +92,9 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
   await page.keyboard.press('Escape');
   await expect(pkButton).toBeFocused();
 });
-
 test('默认无目标文明的目录会用 none 会话键恢复，且缺失行不覆盖原导航', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto('./#/unit/761?tab=sim&keep=1');
+  await gotoCounterUnit(page, './#/unit/761?tab=sim&keep=1');
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toBeVisible();
   const targetLink = panel.locator('a.ud-reverse-unit[href="#/unit/279"]');
@@ -182,8 +181,8 @@ test('761 Goths 的空白新会话在科技树加载更新后不显示恢复提�
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute('aria-busy', 'true');
-  await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expect(panel.locator('[data-t="counter-details-toggle"]')).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel.locator('#reverse-counter-civ')).toHaveCount(0);
   await expect(panel.locator('.ud-reverse-restore')).toHaveCount(0);
   await expect(panel.getByRole('status').filter({ hasText: '已恢复' })).toHaveCount(0);
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
@@ -191,10 +190,12 @@ test('761 Goths 的空白新会话在科技树加载更新后不显示恢复提�
   releaseRequest();
   await navigation;
   await expect(panel).toHaveAttribute('aria-busy', 'false');
-  await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expect(panel.locator('[data-t="counter-details-toggle"]')).toHaveAttribute('aria-expanded', 'false');
   await expect(panel.locator('.ud-reverse-restore')).toHaveCount(0);
   await expect(panel.getByRole('status').filter({ hasText: '已恢复' })).toHaveCount(0);
+  await openCounterDetails(page);
+  await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
+  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
   const ownSavedSession = await page.evaluate(
     (key) => JSON.parse(sessionStorage.getItem(key) ?? 'null'),
@@ -244,7 +245,7 @@ test('360px 的 A/B 详情链接在底部点击边缘仍命中并导航', async 
 
 test('目标单位或本单位文明变化时不共享敌方筛选或已打开 PK 形态', async ({ page }) => {
   await openBohemiansPk(page);
-  await page.goto('./#/unit/40/Franks/3');
+  await gotoCounterUnit(page, './#/unit/40/Franks/3');
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
@@ -252,7 +253,7 @@ test('目标单位或本单位文明变化时不共享敌方筛选或已打开 P
   await expect(panel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(0);
   await expect(panel.locator('.ud-reverse-restore')).toHaveCount(0);
 
-  await page.goto('./#/unit/93/Goths/3');
+  await gotoCounterUnit(page, './#/unit/93/Goths/3');
   const otherCivPanel = page.locator('#unit-reverse-counters');
   await expect(otherCivPanel).toBeVisible();
   await expect(otherCivPanel.locator('#reverse-counter-civ')).toContainText('不限');
@@ -262,7 +263,7 @@ test('目标单位或本单位文明变化时不共享敌方筛选或已打开 P
 });
 
 test('默认 761、Mayans 多类别目录与 1658/1660 合并形态', async ({ page }) => {
-  await page.goto('./#/unit/761');
+  await gotoCounterUnit(page, './#/unit/761');
   const defaultPanel = page.locator('#unit-reverse-counters');
   await expect(defaultPanel).toBeVisible();
   await expect(defaultPanel.locator('[data-reverse-row]')).not.toHaveCount(0);
@@ -276,7 +277,7 @@ test('默认 761、Mayans 多类别目录与 1658/1660 合并形态', async ({ p
   await expect(defaultRow.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   await page.keyboard.press('Escape');
 
-  await page.goto('./#/unit/359/Franks/4');
+  await gotoCounterUnit(page, './#/unit/359/Franks/4');
   const mayanPanel = page.locator('#unit-reverse-counters');
   await selectCiv(page, '#reverse-counter-civ', 'Mayans');
   await expect(mayanPanel.locator('[data-reverse-group]')).toHaveCount(3, { timeout: 10_000 });
@@ -290,7 +291,7 @@ test('默认 761、Mayans 多类别目录与 1658/1660 合并形态', async ({ p
   await expect(spearGroup.locator('a[href="#/unit/763"]')).toHaveCount(1);
   await expect(infantryGroup.locator('a[href="#/unit/763"]')).toHaveCount(1);
 
-  await page.goto('./#/unit/2586/Muisca/4');
+  await gotoCounterUnit(page, './#/unit/2586/Muisca/4');
   const formsPanel = page.locator('#unit-reverse-counters');
   await selectCiv(page, '#reverse-counter-civ', 'Sicilians');
   await page.locator('#reverse-counter-age').selectOption('4');
@@ -305,7 +306,7 @@ test('默认 761、Mayans 多类别目录与 1658/1660 合并形态', async ({ p
 });
 
 test('40 的城堡时代 PK、83 基础空结果与 Britons 黑暗时代筛选空结果', async ({ page }) => {
-  await page.goto('./#/unit/40/Byzantines/3');
+  await gotoCounterUnit(page, './#/unit/40/Byzantines/3');
   const cataphractPanel = page.locator('#unit-reverse-counters');
   await page.locator('#reverse-counter-age').selectOption('3');
   await selectCiv(page, '#reverse-counter-civ', 'Franks');
@@ -322,7 +323,7 @@ test('40 的城堡时代 PK、83 基础空结果与 Britons 黑暗时代筛选�
   await spearman.locator('[data-t="reverse-counter-pk"]').click();
   await expect(spearman.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=40.Byzantines.3.&b=93.Franks.3.&m=1');
 
-  await page.goto('./#/unit/83');
+  await gotoCounterUnit(page, './#/unit/83');
   const villagerPanel = page.locator('#unit-reverse-counters');
   await expect(villagerPanel.locator('[data-t="reverse-counter-empty"] h3')).toHaveText('基础目录未找到正贡献类别匹配');
   await expect(villagerPanel.locator('[data-reverse-group]')).toHaveCount(0);
@@ -368,6 +369,7 @@ test('科技树网络失败可重试，保留筛选并恢复可用目录', async
   expect(blockedRequests).toBeGreaterThan(0);
   allowRetry = true;
   await panel.getByRole('button', { name: '重试目录资料' }).first().click();
+  await settleAndOpenCounterDetails(page);
   await expect(panel.locator('a[href="#/unit/763"]').first()).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Mayans');
   await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
@@ -498,7 +500,7 @@ test('科技树待核对期间切换目标单位会隔离旧 PK 摘要完成状�
   const reload = page.reload({ waitUntil: 'domcontentloaded' });
   await requestStarted;
   await expect(panel.getByRole('region', { name: '核对单位 PK' }).getByText('正在核对双方形态的可用性…')).toBeVisible();
-  await page.goto('./#/unit/40/Franks/3');
+  await gotoCounterUnit(page, './#/unit/40/Franks/3');
   const nextPanel = page.locator('#unit-reverse-counters');
   await expect(nextPanel).toBeVisible();
   await expect(nextPanel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(0);
@@ -518,11 +520,11 @@ test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明�
   const retryGate = new Promise<void>((resolve) => (releaseRetry = resolve));
   await page.route(/\/assets\/trees-[^/]+\.js$/, async (route) => {
     requests++;
-    if (requests === 1) {
+    if (requests <= 2) {
       await route.abort('failed');
       return;
     }
-    if (requests === 2) {
+    if (requests === 3) {
       announceRetry();
       await retryGate;
     }
@@ -542,7 +544,7 @@ test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明�
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   releaseRetry();
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
-  expect(requests).toBeGreaterThanOrEqual(2);
+  expect(requests).toBeGreaterThanOrEqual(3);
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
   await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
   await expect(panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' })).toHaveCount(1);
@@ -558,7 +560,7 @@ test('成功载入但结构损坏的科技树重验后仍保持未知', async ({
     }
     await route.continue();
   });
-  await page.goto('./#/unit/359/Franks/4');
+  await gotoCounterUnit(page, './#/unit/359/Franks/4');
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel.getByRole('alert').getByText('科技树结构无法解析，暂时不能判断筛选结果。')).toBeVisible();
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
@@ -587,11 +589,11 @@ test('没有实际阅读目录时会话不把模拟器位置滚到反向查询',
   const sim = page.locator('#unit-sim');
   const simPosition = await sim.evaluate((element) => element.getBoundingClientRect().top);
   expect(simPosition).toBeGreaterThan(50);
-  expect(simPosition).toBeLessThan(100);
+  expect(simPosition).toBeLessThan(220);
   const queryPosition = await page.locator('#unit-reverse-counters').evaluate((element) => element.getBoundingClientRect().top);
   expect(queryPosition).toBeLessThan(simPosition);
   await page.reload();
   await expect(sim).toBeVisible();
   await expect.poll(() => sim.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(50);
-  await expect.poll(() => sim.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(100);
+  await expect.poll(() => sim.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(220);
 });

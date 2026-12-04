@@ -6,7 +6,7 @@ const CIV_LABELS = ['身份', '加成', '套件', '科技树', '更新日志', '
 const TECH_3_LABELS = ['研究', '作用对象', '说明', '文明'];
 const TECH_34_LABELS = ['研究', '说明', '文明', '目录关联'];
 const BUILDING_12_LABELS = ['属性', '生产', '研究', '说明', '相关', '各文明对照', '更新日志'];
-const UNIT_1699_LABELS = ['属性', '如何获得', '驻军', '说明', '反向查询', '相关', '同类对照', '科技模拟器', '更新日志'];
+const UNIT_1699_LABELS = ['属性', '如何获得', '驻军', '克制', '说明', '相关', '同类对照', '科技模拟器', '更新日志'];
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -59,7 +59,10 @@ async function assertUnifiedChapterBar(page: Page, selector: string, expectedTop
   expect(metrics.rows).toBe(1);
   expect(metrics.justify).toBe('flex-start');
   expect(metrics.flexWrap).toBe('nowrap');
-  const expectedGutter = Math.max(page.viewportSize()!.width <= 430 ? 14 : page.viewportSize()!.width <= 900 ? 16 : page.viewportSize()!.width <= 1100 ? 24 : 40, (page.viewportSize()!.width - 1200) / 2);
+  const expectedGutter = Math.max(
+    page.viewportSize()!.width <= 430 ? 14 : page.viewportSize()!.width <= 900 ? 16 : page.viewportSize()!.width <= 1100 ? 24 : 40,
+    (page.viewportSize()!.width - 1200) / 2,
+  );
   expect(Math.abs(metrics.paddingLeft - expectedGutter)).toBeLessThanOrEqual(1);
   expect(metrics.navHeight).toBeGreaterThanOrEqual(44);
   expect(metrics.navHeight).toBeLessThanOrEqual(47);
@@ -166,7 +169,7 @@ test('四类详情页滚动高亮、建筑非概览态清高亮与跨视图横�
   await expect(unitActive).toHaveText('属性');
   for (const [label, targetId] of [
     ['如何获得', 'unit-obtain'],
-    ['反向查询', 'unit-reverse-counters'],
+    ['克制', 'unit-reverse-counters'],
   ] as const) {
     await unitNav.getByRole('button', { name: label, exact: true }).click();
     await expect(unitActive).toHaveText(label);

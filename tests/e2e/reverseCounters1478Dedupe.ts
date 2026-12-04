@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 
 async function selectCiv(page: Page, civ: string) {
   await page.locator('#reverse-counter-civ').click();
@@ -33,6 +34,7 @@ test('#1478 攻城战象与火枪手合并多建筑变体、标注训练建筑�
   // 1. 桌面 1280 浅色：攻城战象战象组由 5 项合为 3 项
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/unit/1746?civ=Hindustanis');
+  await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   const elephantGroup = panel.locator('[data-reverse-group]').filter({ hasText: /^战象/ });
@@ -67,6 +69,7 @@ test('#1478 攻城战象与火枪手合并多建筑变体、标注训练建筑�
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/unit/5?civ=Hindustanis');
+  await openCounterDetails(page);
   const hcPanel = page.locator('#unit-reverse-counters');
   await expect(hcPanel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Goths');
@@ -108,6 +111,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   // 1. 窄屏 360：长戟兵筛选库曼，1233 与 1260 保留独立行并清晰区分名称，不叠加建筑胶囊
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/unit/359?civ=Franks');
+  await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Cumans');
@@ -130,6 +134,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   // 2. 桌面 1280：鹰斥候（751）筛选西西里封建，长矛兵保留「兵营 / 城楼」，萨金特卫兵收窄为 1660「城楼」且封建 PK 可用
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/unit/751/Mayans/2');
+  await openCounterDetails(page);
   const eaglePanel = page.locator('#unit-reverse-counters');
   await expect(eaglePanel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Sicilians');
@@ -152,6 +157,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   await page.setViewportSize({ width: 360, height: 800 });
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   await page.goto('./#/unit/2586/Muisca/4');
+  await openCounterDetails(page);
   const templePanel = page.locator('#unit-reverse-counters');
   await expect(templePanel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Sicilians');

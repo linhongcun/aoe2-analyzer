@@ -49,7 +49,7 @@ import { BuildingTag, CatalogStats, GatherLine } from './unitDetailParts';
 import { UnitCostSidebarCard } from './UnitCostSidebarCard';
 import { ReverseCounters } from './ReverseCounters';
 import { projectUnitForDetail, useUnitDetailResources } from '../unitDetailSafety';
-import { readReverseCounterSession, reverseCounterSessionKey } from '../reverseCounterSession';
+import { readReverseCounterSession, reverseCounterSessionKey, sessionWarrantsDetailsOpen } from '../reverseCounterSession';
 import { advanceUnitSimReturnState, createUnitSimReturnState, readUnitSimReturnSource, sameUnitSimLocation } from '../unitSimReturnProvenance';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
 import { FormBar, FormDifference } from './UnitForms';
@@ -68,8 +68,8 @@ const JUMPS = [
   ['unit-core', '属性'],
   ['unit-obtain', '如何获得'],
   ['unit-garrison', '驻军'],
+  ['unit-reverse-counters', '克制'],
   ['unit-notes', '说明'],
-  ['unit-reverse-counters', '反向查询'],
   ['unit-related', '相关'],
   ['unit-peers', '同类对照'],
   ['unit-civ-rank', '各文明对照'],
@@ -99,7 +99,8 @@ export default function UnitDetail() {
   const showPeers = Boolean(peerComparison);
   const timeline = useEntityTimeline('units', u ? String(u.id) : undefined);
   const savedReverseSession = readReverseCounterSession(reverseCounterSessionKey(rt?.id ?? null, context?.en ?? '', loc), loc);
-  const hasSavedReverseReaderLocation = !!(savedReverseSession?.anchor || savedReverseSession?.fallbackAnchor);
+  const hasSavedReverseReaderLocation =
+    sessionWarrantsDetailsOpen(savedReverseSession) && !!(savedReverseSession?.anchor || savedReverseSession?.fallbackAnchor);
   const workspace = rt ? unitWorkspaceOpen(rt, loc.search) : false;
   const openHistory = () => {
     const next = new URLSearchParams(loc.search);
@@ -224,7 +225,9 @@ export default function UnitDetail() {
 
   const chapterItems: DetailChapterItem[] = JUMPS.filter(
     ([id]) =>
-      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) && (id !== 'unit-garrison' || !workspace) && (id !== 'unit-civ-rank' || showCivRank) &&
+      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
+      (id !== 'unit-garrison' || !workspace) &&
+      (id !== 'unit-civ-rank' || showCivRank) &&
       (id !== 'unit-peers' || showPeers),
   ).map(([id, label]) => ({
     kind: 'button',
@@ -415,7 +418,6 @@ export default function UnitDetail() {
                 retryTrees={resources.retryTrees}
               />
             )}
-            <UnitNotes civ={context?.en} u={u} relation={relation} techs={core.techs} invalid={!!targetProjection?.invalidFields.length} />
             <ReverseCounters
               key={reverseCounterSessionKey(u.id, context?.en ?? '', loc) ?? `${u.id}:${context?.en ?? ''}`}
               target={u}
@@ -433,6 +435,7 @@ export default function UnitDetail() {
               targetCiv={context?.en ?? ''}
               location={loc}
             />
+            <UnitNotes civ={context?.en} u={u} relation={relation} techs={core.techs} />
             {trees && isChampiUnit(u.id) ? <ChampiReferences core={core} trees={trees} variant="unit" /> : null}
             <TrebuchetStates unit={u} />
             <UnitAgeChanges unit={u} civ={context?.en} />

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 
 async function stableNumbers(scope: Locator) {
   const tokens = await scope.evaluate((root) => {
@@ -22,6 +23,7 @@ async function stableNumbers(scope: Locator) {
 
 test('#711 PC1280目录属性逐项归态，模拟器保留模型边界', async ({ page }) => {
   await page.goto('./#/unit/331');
+  await openCounterDetails(page);
   const state = page.getByRole('region', { name: '打包与展开', exact: true });
   await expect(state).toContainText('可移动，不能攻击');
   await expect(state).toContainText('可攻击，固定位置');
@@ -64,6 +66,7 @@ test('#711 PC1280目录属性逐项归态，模拟器保留模型边界', async 
   await expect(page.locator('#unit')).toContainText('科技模拟器不切换这两态');
   await expect(page.locator('#unit')).toContainText('目录护甲、准确度和移动是打包记录；攻击、射程和攻击间隔是展开记录');
   await page.goto('./#/unit/1258');
+  await openCounterDetails(page);
   await expect(page.getByRole('heading', { level: 1, name: /攻城锤/ })).toBeVisible();
   await expect(state).toHaveCount(0);
   await expect(page.locator('#unit')).not.toContainText('科技模拟器不切换这两态');
@@ -93,6 +96,7 @@ for (const width of [360, 375, 390, 1280])
       });
       for (const context of ['unit', 'siege'] as const) {
         await page.goto(context === 'unit' ? './#/unit/331' : './#/siege?unit=331&n=4&bldg=82');
+        if (context === 'unit') await openCounterDetails(page);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         const target = context === 'unit' ? page.locator('#unit') : page.locator('.siege-output');
         const state = page.getByRole('region', { name: '打包与展开', exact: true });
@@ -114,6 +118,7 @@ for (const width of [360, 375, 390, 1280])
           await expect(page).toHaveURL(/#\/about-data$/);
           await expect(page.getByRole('heading', { level: 1, name: '关于数据', exact: true })).toBeVisible();
           await page.goto('./#/unit/331');
+          await openCounterDetails(page);
           await expect(state).toContainText('展开／打包耗时：待确认');
         } else {
           await expect(page.getByTestId('siege-game-seconds')).toHaveText('20');

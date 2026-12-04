@@ -90,6 +90,8 @@ export function BonusTable({
   signedBase = false,
   scrollLabel,
   compact = false,
+  headingId,
+  headingTabIndex,
 }: {
   B: Record<string, number>;
   S?: Record<string, number>;
@@ -101,6 +103,8 @@ export function BonusTable({
   scrollLabel?: string;
   /** Issue 1816：仅单位详情说明区隐藏通用长副标题；默认调用保持原样。 */
   compact?: boolean;
+  headingId?: string;
+  headingTabIndex?: number;
 }) {
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   const cur = S ?? B;
@@ -108,7 +112,7 @@ export function BonusTable({
   const hasNegative = [B, S, C].some((column) => column && Object.values(column).some((value) => value < -BONUS_EPS));
   return (
     <div className={compact ? 'bonusbox is-compact' : 'bonusbox'}>
-      <Heading className={headingLevel === undefined ? undefined : 'sim-bonus-title'}>
+      <Heading id={headingId} tabIndex={headingTabIndex} className={headingLevel === undefined ? undefined : 'sim-bonus-title'}>
         <Icon name="crosshair" /> {title ?? (compact ? '攻击加成' : '克制加成 / Bonus damage')}
       </Heading>
       {!compact && <p className="note">{BONUS_NOTE}</p>}

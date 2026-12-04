@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey, type ReverseCounterSession } from '../../src/features/units/reverseCounterSession';
 
 type Location = { pathname: string; search: string; hash: string };
@@ -118,6 +119,7 @@ test('40 Byzantines 的概览与模拟器分别恢复完整 URL 会话及阅读�
   const overview: Location = { pathname: '/unit/40', search: '?civ=Byzantines&tab=ov', hash: '' };
   const simulator: Location = { pathname: '/unit/40', search: '?civ=Byzantines&tab=sim', hash: '' };
   await page.goto(`./#${overview.pathname}${overview.search}`);
+  await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Franks');
@@ -148,6 +150,7 @@ test('40 Byzantines 的概览与模拟器分别恢复完整 URL 会话及阅读�
 
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page).toHaveURL(/#\/unit\/40\?civ=Byzantines&tab=sim$/);
+  await openCounterDetails(page);
   const simulatorPanel = page.locator('#unit-reverse-counters');
   await expect(simulatorPanel).toHaveAttribute('aria-busy', 'false');
   await simulatorPanel.scrollIntoViewIfNeeded();
@@ -215,6 +218,7 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   await expect(listRow).toBeVisible();
   await listRow.click();
   await expect(page).toHaveURL(/#\/unit\/40\?civ=Byzantines$/);
+  await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   await panel.locator('#reverse-counter-age').selectOption('3');
@@ -243,6 +247,7 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
 
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page).toHaveURL(/#\/unit\/40\?civ=Byzantines&tab=sim$/);
+  await openCounterDetails(page);
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   const keyB = sessionKey(simulator);
   await expect.poll(async () => (await readSession(page, keyB))?.location).toEqual(simulator);
@@ -340,6 +345,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
     await page.goto('./#/unit/93/Franks/3');
+    await openCounterDetails(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const panel = page.locator('#unit-reverse-counters');
     await expect(panel).toHaveAttribute('aria-busy', 'false');
@@ -377,6 +383,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await summary.locator('.ud-reverse-pk-note').evaluate((element) => getComputedStyle(element).color)).toBe(surfaces.muted);
 
     await page.goto('./#/unit/761?tab=sim&keep=1');
+    await openCounterDetails(page);
     const noCivPanel = page.locator('#unit-reverse-counters');
     await expect(noCivPanel).toHaveAttribute('aria-busy', 'false');
     const noCivRow = noCivPanel.locator('[data-reverse-row]:has(a[href="#/unit/279"])').first();
@@ -397,6 +404,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('360px 基础与筛选空结果使用独立面板，清除筛选回到基础目录', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/unit/83');
+  await openCounterDetails(page);
   let panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   let empty = panel.locator('[data-t="reverse-counter-empty"]');
@@ -424,6 +432,7 @@ test('360px 基础与筛选空结果使用独立面板，清除筛选回到基�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
   await page.goto('./#/unit/761');
+  await openCounterDetails(page);
   panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   const firstGroup = panel.locator('[data-reverse-group]').first();

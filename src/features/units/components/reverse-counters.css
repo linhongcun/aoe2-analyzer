@@ -19,6 +19,18 @@
   margin: 0;
 }
 
+.ud-reverse-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-serif);
+  font-size: 20px;
+}
+
+.ud-reverse-heading h2 .ic {
+  color: var(--color-accent-graphic);
+}
+
 .ud-reverse-source,
 .ud-reverse-model,
 .ud-reverse-boundary,
@@ -41,12 +53,8 @@
 .ud-reverse-source {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
-  color: var(--color-text-2);
-  background: var(--color-accent-soft);
-}
-
-:root[data-theme='dark'] .ud-reverse-source {
-  color: var(--color-accent);
+  color: var(--color-muted);
+  background: var(--color-surface-2);
 }
 
 .ud-reverse-model {
@@ -576,5 +584,11 @@
 
   .ud-reverse-pk-sides {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .ud-reverse-heading h2 {
+    font-size: 18px;
   }
 }

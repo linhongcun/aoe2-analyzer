@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 
 async function selectCiv(page: import('@playwright/test').Page, id: string, civ: string) {
   await page.locator(id).click();
@@ -8,6 +9,7 @@ async function selectCiv(page: import('@playwright/test').Page, id: string, civ:
 
 async function openBohemiansPk(page: import('@playwright/test').Page) {
   await page.goto('./#/unit/93/Franks/3');
+  await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   await page.locator('#reverse-counter-age').selectOption('3');
   await selectCiv(page, '#reverse-counter-civ', 'Bohemians');

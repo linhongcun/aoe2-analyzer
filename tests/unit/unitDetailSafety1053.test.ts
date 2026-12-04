@@ -86,7 +86,7 @@ describe('#1051 C3 驻军章节入口与目标', () => {
     const navigation = html.match(/<nav[^>]*aria-label="本页章节"[^>]*>[\s\S]*?<\/nav>/u)![0];
     expect(navigation.includes('>驻军</button>')).toBe(expected);
     expect(html.includes('id="unit-garrison"')).toBe(expected);
-    for (const label of ['属性', '如何获得', '说明', '相关', '同类对照', '各文明对照', '科技模拟器', '更新日志', '反向查询']) {
+    for (const label of ['属性', '如何获得', '说明', '相关', '同类对照', '各文明对照', '科技模拟器', '更新日志', '克制']) {
       expect(navigation).toContain(`>${label}</button>`);
     }
     expect(navigation.match(/<button\b/gu)).toHaveLength(expected ? 10 : 9);
@@ -140,6 +140,8 @@ function buttonByText(view: ReactTestRenderer, text: string) {
 }
 
 async function setReverseFilter(view: ReactTestRenderer) {
+  const detailsToggle = view.root.findAllByProps({ 'data-t': 'counter-details-toggle' })[0];
+  if (detailsToggle?.props['aria-expanded'] === false) await act(async () => detailsToggle.props.onClick());
   const picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
   await act(async () => picker.props.onChange('Mayans'));
   const age = view.root.findByProps({ id: 'reverse-counter-age' });
@@ -147,8 +149,13 @@ async function setReverseFilter(view: ReactTestRenderer) {
 }
 
 function expectReverseFilter(view: ReactTestRenderer, civ: string, age: string | number) {
-  const picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
-  expect(picker.props.value).toBe(civ);
+  let picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0];
+  if (!picker) {
+    const detailsToggle = view.root.findAllByProps({ 'data-t': 'counter-details-toggle' })[0];
+    if (detailsToggle?.props['aria-expanded'] === false) act(() => detailsToggle.props.onClick());
+    picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0];
+  }
+  expect(picker?.props.value).toBe(civ);
   expect(view.root.findByProps({ id: 'reverse-counter-age' }).props.value).toBe(age);
 }
 

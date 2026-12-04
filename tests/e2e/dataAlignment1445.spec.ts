@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 import { encodeMixedDuel, mixedDataVersion } from '../../src/domain/mixedDuelParams';
 
 const DATA_SOURCE = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as Parameters<
@@ -53,6 +54,7 @@ for (const [width, theme] of [
 
     // #/unit/569 游侠（攻方带骑乘减伤 -3，无护甲类 39 不显示说明）
     await page.goto('./#/unit/569');
+    await openCounterDetails(page);
     await expect(page.locator('.bonustab')).toContainText('对 骑乘减伤');
     await expect(page.locator('[data-t="royal-heirs-armc"]')).toHaveCount(0);
     await expectSingleLine(page.locator('.bonustab .num.nw'));
@@ -60,6 +62,7 @@ for (const [width, theme] of [
 
     // #/unit/330 重装骆驼兵（攻防双向均为骑乘减伤，含说明与反向类别分组）
     await page.goto('./#/unit/330');
+    await openCounterDetails(page);
     await expect(page.locator('.bonustab')).toContainText('对 骑乘减伤');
     await expect(page.locator('[data-t="royal-heirs-armc"]')).toHaveText(ARMC_NOTE);
     await expect(page.locator('#unit')).toContainText('骑乘减伤');
@@ -68,6 +71,7 @@ for (const [width, theme] of [
 
     // #/unit/83 村民反例
     await page.goto('./#/unit/83');
+    await openCounterDetails(page);
     await expect(page.locator('#unit h1')).toContainText('村民');
     await expect(page.locator('[data-t="royal-heirs-armc"]')).toHaveCount(0);
     await expect(page.locator('.bonustab')).not.toContainText('骑乘减伤');
@@ -75,6 +79,7 @@ for (const [width, theme] of [
 
     // #/unit/1018/Ethiopians/3/574?tab=sim 模拟器勾选龙脉后芯片为 骑乘减伤 0
     await page.goto('./#/unit/1018/Ethiopians/3/574?tab=sim');
+    await openCounterDetails(page);
     const chip = page.locator('#sim .tag.nw').filter({ hasText: '骑乘减伤' });
     await expect(chip).toHaveText('骑乘减伤 0');
     await expectSingleLine(chip);
@@ -183,6 +188,7 @@ test('#1445 瓦兰吉 1488 归属、萨拉森 +3 全消费点与 6 国骑乘单�
 
   // 萨拉森 +3 全消费点：模拟器、对比、文明速览、团队加成、团队搭配、单兵 PK、混编 PK 及带入训练总价
   await page.goto('./#/unit/4/Saracens/4/?tab=sim');
+  await openCounterDetails(page);
   const simSaracen = page.locator('[data-t="sim-team-own"]').filter({ hasText: '萨拉森' });
   await expect(simSaracen).toContainText('+3');
   await expectSingleLine(simSaracen.locator('.num.nw', { hasText: /^\+3$/ }));

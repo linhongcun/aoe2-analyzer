@@ -12,14 +12,15 @@ import { AccuracyBoundaryNote } from '../../src/features/units/components/Accura
 import { ConversionTarget } from '../../src/features/units/components/ConversionTarget';
 import { UnitBlast } from '../../src/features/units/components/UnitBlast';
 import type { FormRelation } from '../../src/features/units/components/UnitForms';
+import { CounterCombatBasis } from '../../src/features/units/components/CounterCombatBasis';
 import { UnitNotes } from '../../src/features/units/components/UnitNotes';
 import { ArmorClasses, BonusTable } from '../../src/shared/ui/sim/SimPanel';
 
 const formIds = [1252, 1253, 1738, 1740, 1980] as const;
 const html = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, node));
 const count = (text: string, needle: string) => text.split(needle).length - 1;
-const renderNotes = (u: Unit, relation: FormRelation | null = null, civ?: string) =>
-  html(createElement(UnitNotes, { u, civ, relation, techs: CORE.techs, invalid: false }));
+const renderNotes = (u: Unit, relation: FormRelation | null = null, civ?: string) => html(createElement(UnitNotes, { u, civ, relation, techs: CORE.techs }));
+const renderBasis = (u: Unit) => html(createElement(CounterCombatBasis, { u, invalid: false }));
 
 function formCase(id: (typeof formIds)[number]) {
   const resolved = resolveUnitOrForm(CORE.units, CORE.unitById, id)!;
@@ -51,7 +52,10 @@ describe('Issue 1816 单位说明模块全目录瘦身', () => {
       expect(markup, `zero conversion placeholder ${u.id}`).not.toContain('目标基础无额外招降抗性');
       expect(markup, `undecoded level ${u.id}`).not.toContain('层级未解码');
       expect(markup, `pk boundary ${u.id}`).not.toContain('查看单位 PK 模型边界');
-      expect(markup, `section title ${u.id}`).toContain('克制、特性与说明');
+      expect(markup, `section title ${u.id}`).toContain('特性与说明');
+      expect(markup, `moved bonus table ${u.id}`).not.toContain('攻击加成');
+      expect(markup, `moved armor classes ${u.id}`).not.toContain('护甲类别');
+      expect(markup, `removed reverse jump ${u.id}`).not.toContain('查看克制它的单位');
       expect(markup, `source ${u.id}`).toContain('detail-source');
     }
   });
@@ -62,14 +66,14 @@ describe('Issue 1816 单位说明模块全目录瘦身', () => {
       1750, 1263, 1923, 40, 282, 827, 1007, 1016, 1120, 553, 556, 829, 1009, 1018, 1122, 1012, 1755, 207, 1744, 422, 548, 1746, 873, 875, 329, 330,
     ]);
     for (const u of nonzero) {
-      const markup = rendered.get(u.id)!;
+      const markup = renderBasis(u);
       for (const [name, value] of u.armc.filter(([armorName, armorValue]) => !/^类别\d+$/.test(armorName) && armorValue !== 0)) {
         expect(markup, `${u.id} ${name}`).toContain(`>${name} <span class="num nw">${value}</span>`);
       }
     }
-    expect(rendered.get(329)!).toContain('骑乘减伤');
-    expect(rendered.get(329)!).toContain('data-t="royal-heirs-armc"');
-    expect(rendered.get(40)!).toContain('>骑兵 <span class="num nw">12</span>');
+    expect(renderBasis(CORE.unitById[329]!)).toContain('骑乘减伤');
+    expect(renderBasis(CORE.unitById[329]!)).toContain('data-t="royal-heirs-armc"');
+    expect(renderBasis(CORE.unitById[40]!)).toContain('>骑兵 <span class="num nw">12</span>');
   });
 
   it('准确度、弹道学、溅射、招降与零占位按 248+5 精确分流', () => {

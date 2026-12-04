@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openCounterDetails } from './reverseCounterDetails';
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -23,7 +24,7 @@ async function expectNoWrap(page: Page) {
 }
 
 async function expectHotspots(page: Page) {
-  for (const selector of ['.ud-reverse-jump-inline', '.ud-trait-link', '.ud-trait-links a', '.detail-source a']) {
+  for (const selector of ['.ud-trait-link', '.ud-trait-links a', '.detail-source a']) {
     const boxes = await page.locator('#unit-notes ' + selector).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
     for (const box of boxes) {
       expect(box.width, selector).toBeGreaterThanOrEqual(44);
@@ -41,13 +42,12 @@ test('#1816 诸葛弩 390px 纵高压缩、反查跳转与弹道学链接', asyn
   await expect(notes).toBeVisible();
   const box = await notes.boundingBox();
   expect(box!.height).toBeLessThan(771);
-  await expect(notes.getByRole('heading', { name: '克制、特性与说明', exact: true })).toBeVisible();
+  await expect(notes.getByRole('heading', { name: '特性与说明', exact: true })).toBeVisible();
   await expect(notes).not.toContainText('落点散布');
   await expect(notes.locator('.ud-arms')).toHaveCount(0);
 
-  await notes.locator('.ud-reverse-jump-inline').click();
-  await expect(page.locator('#unit-reverse-counters')).toBeInViewport();
-  await page.goto('./#/unit/73');
+  await expect(notes.locator('.ud-reverse-jump-inline')).toHaveCount(0);
+  await expect(page.locator('#unit-reverse-counters')).toBeVisible();
   await notes.locator('.ud-trait-link').click();
   await expect(page).toHaveURL(/#\/tech\/93$/);
   expect(errors).toEqual([]);
@@ -78,7 +78,7 @@ test('#1816 代表场景：零占位、招降分层、溅射、特殊护甲与�
 
   await page.goto('./#/unit/38');
   await expect(page.locator('#unit-notes [data-t="unit-traits-section"]')).toHaveCount(0);
-  await expect(page.locator('#unit-notes')).toContainText('护甲类别');
+  await expect(page.locator('#unit-notes')).not.toContainText('护甲类别');
 
   await page.goto('./#/unit/125');
   await expect(page.locator('#unit-notes [data-t="unit-traits-section"]')).toHaveCount(0);
@@ -123,11 +123,14 @@ test('#1816 代表场景：零占位、招降分层、溅射、特殊护甲与�
   await expect(page.locator('[data-trait="friendly-fire"]')).toContainText('受友军溅射 ×0.5');
 
   await page.goto('./#/unit/329');
+  await openCounterDetails(page);
   await expect(page.locator('[data-t="royal-heirs-armc"]')).toBeVisible();
-  await expect(page.locator('#unit-notes .tag', { hasText: '骑乘减伤' })).toContainText('骑乘减伤 -3');
+  await expect(page.locator('#unit-counter-details .tag', { hasText: '骑乘减伤' })).toContainText('骑乘减伤 -3');
   await page.goto('./#/unit/40');
-  await expect(page.locator('#unit-notes')).toContainText('骑兵 12');
+  await openCounterDetails(page);
+  await expect(page.locator('#unit-counter-details')).toContainText('骑兵 12');
   await page.goto('./#/unit/331');
+  await openCounterDetails(page);
   await expect(page.locator('[data-accuracy="panel"]')).toContainText('92%（打包记录）');
   await expect(page.locator('[data-t="trebuchet-armor"]')).toContainText('目录打包记录的护甲类别');
   await expectHotspots(page);
