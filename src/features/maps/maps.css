@@ -93,6 +93,53 @@
   line-height: 1.4;
   white-space: nowrap;
 }
+/* issue 1867：已建模地图标题栏身份微标与复制分析链接控件 */
+.map-tag-model {
+  background: var(--color-route-current);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent-border);
+  font-weight: 600;
+}
+.map-detail-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.map-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.map-share-btn .ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+.map-share-manual label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+.map-share-manual input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  font-size: var(--fs-xs);
+}
+.map-wb-fallback {
+  margin: var(--space-4) 0;
+}
 .map-detail-head {
   display: flex;
   flex-wrap: wrap;

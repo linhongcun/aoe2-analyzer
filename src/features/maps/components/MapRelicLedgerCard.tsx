@@ -1,0 +1,213 @@
+/**
+ * 板块三子组件：③ 中场 5 圣物争夺时间账（issue 1867）。
+ * 100% 动态读取僧侣与探路移速（禁写死 0.70），支持渐进加载、失败重试与 7 键规范深链。
+ */
+import { Link } from 'react-router-dom';
+import type { MapAnalysisContext, RelicControlLedgerResult, TravelTimeResult } from '../../../domain/mapAnalysis';
+import type { MapPhysicalModel } from '../../../domain/mapModel';
+import { UnitIcon } from '../../../shared/ui/art';
+import { Icon } from '../../../shared/ui/Icon';
+import type { MapAnalysisState, MapRelicLoadStatus, MapRelicMinutes, MapWorkbenchActions } from '../mapWorkbenchContract';
+import { buildSafeRelicLink, formatNumber, formatSeedLabel } from '../mapWorkbenchViewModel';
+
+export interface MapRelicLedgerCardProps {
+  readonly model: MapPhysicalModel;
+  readonly analysisCtx: Readonly<Required<MapAnalysisContext>>;
+  readonly state: MapAnalysisState;
+  readonly relicStatus: MapRelicLoadStatus;
+  readonly relicControl: RelicControlLedgerResult | null;
+  readonly relicEscortNearest: TravelTimeResult | null;
+  readonly relicEscortFarthest: TravelTimeResult | null;
+  readonly actions: MapWorkbenchActions;
+}
+
+const RELIC_COUNTS = [1, 2, 3, 4, 5] as const;
+const RELIC_MINUTES: readonly MapRelicMinutes[] = [10, 20];
+
+export function MapRelicLedgerCard({
+  model,
+  analysisCtx,
+  state,
+  relicStatus,
+  relicControl,
+  relicEscortNearest,
+  relicEscortFarthest,
+  actions,
+}: MapRelicLedgerCardProps) {
+  const { core } = analysisCtx;
+  const seedLabel = formatSeedLabel(state.seed);
+  const relicLink = buildSafeRelicLink(relicControl);
+  const escortId = relicControl?.collection.escortUnit.unitId ?? null;
+  const escortUnit = escortId !== null ? core.unitById[escortId] : undefined;
+  const monkUnit = core.unitById[125];
+  const medianDist = model.distances.ownGateToRelicMedianTiles.status === 'known' ? model.distances.ownGateToRelicMedianTiles.range[state.seed] : null;
+
+  const goldTotal = relicControl?.income.resources.Gold.total ?? null;
+  const foodTotal = relicControl?.income.resources.Food.total ?? null;
+  const monkSpeed = relicControl?.collection.monkRoundTrip.outbound.effectiveSpeed ?? null;
+  const monkRoundSec = relicControl?.collection.monkRoundTrip.gameSeconds?.[state.seed] ?? null;
+  const escortMedSec = relicControl?.collection.escortTravel?.gameSeconds?.[state.seed] ?? null;
+  const escortNearSec = relicEscortNearest?.gameSeconds?.[state.seed] ?? null;
+  const escortFarSec = relicEscortFarthest?.gameSeconds?.[state.seed] ?? null;
+
+  return (
+    <section className="map-wb-card map-ledger-card" aria-labelledby="map-ledger-relic-head" data-testid="map-ledger-relic">
+      <div className="map-wb-card-head">
+        <h5 id="map-ledger-relic-head" className="map-wb-card-title">
+          <Icon name="sparkles" className="ic map-wb-head-ic" />
+          中场 <span className="num nw">{model.zones.center.relicCount}</span> 圣物争夺时间账
+        </h5>
+        <span className="map-wb-pill map-wb-pill-good nw">.dat 实算</span>
+      </div>
+
+      <div className="map-relic-controls">
+        <div className="map-relic-control-row">
+          <span className="map-wb-label">控圣物</span>
+          <div className="map-wb-chip-group" role="group" aria-label="控圣物数量">
+            {RELIC_COUNTS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={state.relics === n ? 'on' : undefined}
+                aria-pressed={state.relics === n}
+                onClick={() => actions.patchState({ relics: n })}
+              >
+                <span className="num nw">{n} 件</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="map-relic-control-row">
+          <span className="map-wb-label">统计窗口</span>
+          <div className="map-wb-chip-group" role="group" aria-label="圣物统计窗口">
+            {RELIC_MINUTES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={state.rmin === m ? 'on' : undefined}
+                aria-pressed={state.rmin === m}
+                onClick={() => actions.patchState({ rmin: m })}
+              >
+                <span className="num nw">{m} 分钟</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {relicStatus === 'loading' && (
+        <p className="note map-wb-loading" role="status">
+          正在加载固定圣物数据…
+        </p>
+      )}
+      {relicStatus === 'error' && (
+        <div className="map-wb-warn-box" role="alert">
+          <p>固定圣物数据加载失败，暂无法计算圣物产出。</p>
+          <button type="button" className="map-wb-action-btn" onClick={actions.retryRelic}>
+            重试加载数据
+          </button>
+        </div>
+      )}
+
+      {relicControl && (
+        <>
+          <div className="map-ledger-split">
+            <div className="map-ledger-subbox">
+              <div className="map-ledger-sublabel">
+                {escortUnit && <UnitIcon u={escortUnit} />}
+                <span>{escortUnit?.zh ?? '探路单位'}探路</span>
+              </div>
+              <div className="map-ledger-subval num nw">{escortMedSec !== null ? `${formatNumber(escortMedSec, 1)} 秒` : '待补'}</div>
+              <div className="map-ledger-submeta">
+                {escortNearSec !== null && escortFarSec !== null ? (
+                  <>
+                    {seedLabel}中位 · 近/远{' '}
+                    <span className="num nw">
+                      {formatNumber(escortNearSec, 1)} / {formatNumber(escortFarSec, 1)} 秒
+                    </span>
+                  </>
+                ) : (
+                  '距离待补'
+                )}
+              </div>
+              {relicControl.collection.escortUnit.note && <div className="map-ledger-submeta">{relicControl.collection.escortUnit.note}</div>}
+            </div>
+
+            <div className="map-ledger-subbox">
+              <div className="map-ledger-sublabel">
+                {monkUnit && <UnitIcon u={monkUnit} />}
+                <span>僧侣单件往返</span>
+              </div>
+              {relicControl.collection.monkAvailableAtAge ? (
+                <>
+                  <div className="map-ledger-subval num nw">{monkRoundSec !== null ? `${formatNumber(monkRoundSec, 1)} 秒` : '待补'}</div>
+                  <div className="map-ledger-submeta">
+                    中位 <span className="num nw">{medianDist !== null ? `${formatNumber(medianDist, 0)} 格` : '待补'}</span>
+                    往返（
+                    <span className="num nw">{monkSpeed !== null ? `${formatNumber(monkSpeed, 2)} 格/秒` : '—'}</span>）
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="map-ledger-subval">城堡解锁</div>
+                  <div className="map-ledger-submeta">封建期不可训练僧侣，仅示探路与预设收益</div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="map-ledger-total-bar" data-testid="map-relic-income-total">
+            <div>
+              <div className="map-ledger-total-title">
+                已存放 <span className="num nw">{state.rmin} 分钟</span>累计产出
+              </div>
+              <div className="map-ledger-submeta">
+                <span className="num nw">{state.relics} 件</span>存放 <span className="num nw">{state.rmin} 分钟</span>
+              </div>
+            </div>
+            <div className="map-ledger-total-val">
+              <span className="num nw">{goldTotal !== null ? `${formatNumber(goldTotal, 0)} 黄金` : '—'}</span>
+              {foodTotal !== null && foodTotal > 0 && (
+                <>
+                  {' / '}
+                  <span className="num nw">{formatNumber(foodTotal, 0)} 食物</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {relicControl.civHighlights.opponentHunsAtheismWarning && (
+            <div className="map-wb-warn-box map-wb-inline-notice" data-testid="map-relic-huns-warning">
+              <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+              <span>{relicControl.civHighlights.opponentHunsAtheismWarning}（深链默认 atheism=none，可在工具内勾选核对。）</span>
+            </div>
+          )}
+
+          {relicControl.civHighlights.lithuanianAttackBonus && (
+            <p className="note map-relic-note">
+              立陶宛圣物加攻：当前 <span className="num nw">+{relicControl.civHighlights.lithuanianAttackBonus.bonus}</span>（上限{' '}
+              <span className="num nw">+{relicControl.civHighlights.lithuanianAttackBonus.cap}</span>
+              ，仅限骑士线与烈堤司，不含翼骑兵）。
+            </p>
+          )}
+          {relicControl.civHighlights.burmeseRelicsVisibleAtStart && <p className="note map-relic-note">缅甸特例：开局即显示全图圣物位置。</p>}
+          {relicControl.civHighlights.armenianFreeRelicNote && <p className="note map-relic-note">{relicControl.civHighlights.armenianFreeRelicNote}</p>}
+          {state.civ === 'Hindustanis' && state.age === 4 && (
+            <p className="note map-relic-note">印度斯坦帝王可于圣物工具内勾选「大干道」（+10% 产金，深链默认 gtr=0）。</p>
+          )}
+          <p className="note map-relic-note">{relicControl.collection.depositStartRuleNote}</p>
+
+          <div className="map-ledger-footer">
+            <span className="note">原工具仅复算已存放后的持续产出</span>
+            {relicLink && (
+              <Link className="map-wb-deeplink" to={relicLink}>
+                在圣物收益计算器复算
+                <Icon name="external-link" className="ic map-wb-link-ic" />
+              </Link>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

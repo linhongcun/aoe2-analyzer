@@ -1,0 +1,371 @@
+/* 板块一：2D 比例拓扑图 SVG 与射程覆盖检视面板样式（issue 1867，从 map-workbench.css 按职责拆出）。 */
+
+.map-wb-spatial-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.map-topo-frame {
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+}
+.map-topo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+.map-topo-forest-bg {
+  fill: var(--color-good-soft);
+  stroke: var(--color-good);
+  stroke-width: 1.2;
+}
+.map-topo-canopy {
+  fill: var(--color-good-soft);
+  stroke: var(--color-good);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.65;
+}
+.map-topo-clearing {
+  fill: var(--color-surface-2);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.map-topo-wall {
+  fill: none;
+  stroke: var(--color-text-2);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-topo-gate {
+  fill: var(--color-accent);
+  stroke: var(--color-text);
+  stroke-width: 1.2;
+}
+.map-topo-res-gold {
+  fill: var(--res-gold);
+  stroke: var(--color-text);
+  stroke-width: 0.9;
+}
+.map-topo-res-stone {
+  fill: var(--res-stone);
+  stroke: var(--color-text);
+  stroke-width: 0.9;
+}
+.map-topo-res-food {
+  fill: var(--res-food);
+  stroke: var(--color-surface);
+  stroke-width: 0.8;
+}
+.map-topo-workshop {
+  fill: var(--color-surface);
+  stroke: var(--color-text-2);
+  stroke-width: 1.4;
+  stroke-dasharray: 2 1.5;
+}
+.map-topo-relic {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.2;
+}
+.map-topo-tc-own {
+  fill: var(--color-link);
+  stroke: var(--color-surface);
+  stroke-width: 1.4;
+}
+.map-topo-tc-own-text {
+  fill: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-num);
+}
+.map-topo-tc-enemy {
+  fill: var(--color-bad);
+  stroke: var(--color-surface);
+  stroke-width: 1.4;
+}
+.map-topo-tc-enemy-text {
+  fill: var(--color-on-bad);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-num);
+}
+.map-topo-range-circle {
+  fill: var(--color-accent-soft);
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+.map-topo-anchor-dot {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.6;
+}
+.map-topo-ruler-line {
+  stroke: var(--color-link);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+.map-topo-scale-line {
+  stroke: var(--color-text-2);
+  stroke-width: 1.5;
+}
+.map-topo-scale-text {
+  fill: var(--color-text-2);
+  font-size: 12px;
+  font-family: var(--font-sans);
+}
+.map-topo-leader {
+  stroke: var(--color-accent);
+  stroke-width: 1.3;
+  stroke-dasharray: 3 2;
+}
+.map-topo-pill {
+  stroke-width: 1;
+}
+.map-topo-pill-surface {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+}
+.map-topo-pill-link {
+  fill: var(--color-link-soft);
+  stroke: var(--color-link);
+}
+.map-topo-pill-accent {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+.map-topo-pill-text {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+.map-topo-pill-text-surface {
+  fill: var(--color-text);
+}
+.map-topo-pill-text-link {
+  fill: var(--color-link);
+}
+.map-topo-pill-text-accent {
+  fill: var(--color-on-accent);
+}
+.map-topo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+.map-topo-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-topo-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--color-border);
+}
+.map-topo-swatch-forest {
+  background: var(--color-good-soft);
+  border-color: var(--color-good);
+}
+.map-topo-swatch-wall {
+  background: var(--color-text-2);
+}
+.map-topo-swatch-gold {
+  background: var(--res-gold);
+}
+.map-topo-swatch-stone {
+  background: var(--res-stone);
+}
+.map-topo-swatch-food {
+  background: var(--res-food);
+}
+.map-topo-swatch-relic {
+  background: var(--color-accent);
+  transform: rotate(45deg);
+}
+.map-topo-swatch-range {
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  border: 1.5px dashed var(--color-accent);
+}
+
+/* 射程覆盖面板 */
+.map-range-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-range-building-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.map-range-bldg-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  text-align: left;
+}
+.map-range-bldg-btn.is-active {
+  background: var(--color-route-current);
+  border-color: var(--color-accent-border);
+}
+.map-range-bldg-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.map-range-bldg-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+.map-range-bldg-ic .uico {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.map-range-bldg-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.map-range-bldg-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.map-range-bldg-sub {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.3;
+}
+.map-range-techs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.map-range-tech-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.map-range-tech-btn .uico {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.map-range-tech-btn.on {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  border-color: var(--color-selected);
+}
+.map-range-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.map-range-summary-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.map-range-summary-sub {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+.map-range-summary-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.map-range-target-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.map-range-target-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.map-range-row-top,
+.map-range-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.map-range-row-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.map-range-dist,
+.map-range-reason {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+.map-range-margin {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.map-range-margin.is-good {
+  color: var(--color-good);
+}
+.map-range-margin.is-warn {
+  color: var(--color-warn);
+}
+.map-range-margin.is-bad {
+  color: var(--color-bad);
+}
+
+@media (max-width: 379px) {
+  .map-range-building-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1080px) {
+  .map-wb-spatial-grid {
+    grid-template-columns: 1.06fr 0.94fr;
+  }
+}
