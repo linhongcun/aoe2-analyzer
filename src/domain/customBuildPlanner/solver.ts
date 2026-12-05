@@ -1,0 +1,274 @@
+/** Step C：确定性生成、buildSim 闭环校验与阻尼纠偏求解器。 */
+import { checkSemantics, checkShape, type BuildOrder } from '../buildOrder';
+import { ECO } from '../../data/eco';
+import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
+import { simSupport } from '../buildSimCoverage';
+import { constructionTownCenterBuildTime } from '../buildTimeFacts';
+import type {
+  CustomBuildGoal,
+  CustomBuildPlannerContext,
+  CustomBuildPlanResult,
+  IterationTraceRow,
+  PlanAttemptSummary,
+  PlanParams,
+  PlannerRunOptions,
+} from './types';
+import { validateCustomBuildGoal } from './validateGoal';
+import { computeSteadyState, farmCapacityModel, naturalFoodBudget } from './steadyState';
+import { makeCustomSimOptions, startVillagersFor } from './planHelpers';
+import { generateCandidatePlan } from './planGenerator';
+import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
+
+const stockClone = (x: Stock): Stock => ({ ...x });
+
+function buildRefData(ctx: CustomBuildPlannerContext) {
+  return {
+    units: Object.fromEntries(ctx.core.units.map((u) => [u.id, { age: u.age, up: u.up }])),
+    buildings: Object.fromEntries(ctx.core.buildings.map((b) => [b.id, { age: b.age }])),
+    techs: Object.fromEntries(ctx.core.techs.map((t) => [t.id, { age: t.age }])),
+    civs: new Set<string>([...Object.keys(ctx.trees.t), 'Generic']),
+  };
+}
+
+function buildUpgradeData(ctx: CustomBuildPlannerContext): UpgradeData {
+  return (ctx.upgrades ?? Object.fromEntries(ctx.core.units.filter((u) => u.up).map((u) => [u.id, u.up]))) as UpgradeData;
+}
+
+export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: CustomBuildGoal, options: PlannerRunOptions = {}): CustomBuildPlanResult {
+  const eco = (ctx.eco ?? ECO) as typeof ECO;
+  const validation = validateCustomBuildGoal({ ...ctx, eco }, rawGoal);
+  const maxIterations = validation.ok ? validation.normalized.maxIterations : (rawGoal.maxIterations ?? 24);
+  if (!validation.ok) {
+    return {
+      schemaVersion: 1,
+      status: 'invalid_goal',
+      goal: rawGoal,
+      errors: validation.errors,
+      order: null,
+      timeline: null,
+      trace: null,
+      milestones: null,
+      steadyState: null,
+      foodBudget: null,
+      civSupport: null,
+      blockers: [],
+      feasibilityNotes: [],
+      iterations: 0,
+      maxIterations,
+      bestAttempt: null,
+      assumptions: [],
+    };
+  }
+  const goal = validation.normalized;
+  const steady = computeSteadyState({ ...ctx, eco }, goal, eco);
+  const farm = farmCapacityModel({ ...ctx, eco }, goal);
+  const baseBudget = naturalFoodBudget(eco, goal, farm);
+  const { params, conflict } = initialParams(goal, steady, eco, farm.baseCapacity, baseBudget.totalNetFood);
+
+  if (conflict) {
+    return {
+      schemaVersion: 1,
+      status: 'infeasible',
+      goal,
+      errors: [],
+      order: null,
+      timeline: null,
+      trace: null,
+      milestones: null,
+      steadyState: steady,
+      foodBudget: baseBudget,
+      civSupport: { supported: true, degradedToGenericEco: false, simulatedEcoCiv: goal.civ, reasons: [], stillValidNotes: [] },
+      blockers: [conflict],
+      feasibilityNotes: [...goal.notes, ...steady.warnings],
+      iterations: 0,
+      maxIterations,
+      ...(options.recordIterationTrace === false ? {} : { iterationTrace: [] }),
+      bestAttempt: { params: { ...params, landing: stockClone(params.landing) }, penaltyScore: 1000, blockers: [conflict], iterations: 0, order: null },
+      assumptions: ['用户阶段分配覆写超过可用村民数，已按硬锁原则原样保留并报告冲突。'],
+    };
+  }
+
+  if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += options.initialSeedOffset?.stoneStartVilDelay ?? 0;
+  if (goal.overrides.goldStartVil === undefined) params.goldStartVil += options.initialSeedOffset?.goldStartVilDelay ?? 0;
+
+  const ref = buildRefData(ctx);
+  const upgrades = buildUpgradeData(ctx);
+  const constructionTcTime = constructionTownCenterBuildTime() ?? 150;
+  const buildingPop = Object.fromEntries(
+    ctx.core.buildings.filter((b) => ![70, 109, 1734, 2556].includes(b.id) && (b.pop ?? 0) > 0).map((b) => [b.id, b.pop ?? 0]),
+  );
+  const buildingAge = Object.fromEntries(ctx.core.buildings.map((b) => [b.id, b.age]));
+  const startVils = startVillagersFor(goal.civ);
+  const notes = [...goal.notes, ...steady.warnings];
+
+  let best: PlanAttemptSummary | null = null;
+  let bestPlan: ReturnType<typeof generateCandidatePlan> | null = null;
+  let bestParams: PlanParams | null = null;
+  let bestSupport: { supported: boolean; reasons: string[] } | null = null;
+  let finalEval: ReturnType<typeof evaluatePlan> | null = null;
+  let iterations = 0;
+  const iterationTrace: IterationTraceRow[] = [];
+  const visited = new Set<string>();
+  const localSupportCache = new Map<string, { supported: boolean; reasons: string[] }>();
+  const checkSupport = (order: BuildOrder) => {
+    const ids = new Set<string>();
+    for (const st of order.steps) {
+      for (const a of st.actions) {
+        if (a.type === 'build') ids.add(`b:${a.building}`);
+        else if (a.type === 'research') ids.add(`r:${a.tech}`);
+        else if (a.type === 'train') ids.add(`u:${a.unit}`);
+      }
+    }
+    const k = [...ids].sort().join(',');
+    let hit = localSupportCache.get(k);
+    if (!hit) {
+      hit = simSupport(eco, goal.civ, [order]);
+      localSupportCache.set(k, hit);
+    }
+    return hit;
+  };
+
+  for (let iteration = 1; iteration <= maxIterations; iteration++) {
+    iterations = iteration;
+    const plan = generateCandidatePlan(goal, steady, params, eco, buildingAge);
+    const support = checkSupport(plan.order);
+    const degraded = goal.civ !== 'Generic' && !support.supported;
+    const simCiv = degraded ? 'Generic' : goal.civ;
+    const shape = checkShape(plan.order);
+    const semantic = shape.length ? [] : checkSemantics(plan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
+    const errors = [...shape, ...semantic];
+    const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, buildingPop, farm, plan.builderPlans);
+    custom.skipErrorBand = true;
+    const timeline = errors.length ? null : simulateBuild(plan.order, simCiv, eco, upgrades, goal.simParams, custom);
+    const evaluation = timeline
+      ? evaluatePlan(goal, steady, errors, timeline)
+      : {
+          blockers: [makeBlocker('shape_invalid', `生成方案未通过结构校验：${errors[0] ?? '未知错误'}`, '调整生成方案。')],
+          penalty: 2000,
+          feasible: false,
+          actualSteady: steady,
+        };
+    iterationTrace.push({
+      iteration,
+      stoneStartVil: params.stoneStartVil,
+      goldStartVil: params.goldStartVil,
+      feudalClickVils: params.feudalClickVils,
+      feudalAddedVils: params.feudalAddedVils,
+      penaltyScore: evaluation.penalty,
+      blockers: evaluation.blockers,
+    });
+    if (!best || evaluation.penalty < best.penaltyScore) {
+      best = {
+        params: { ...params, landing: stockClone(params.landing) },
+        penaltyScore: evaluation.penalty,
+        blockers: evaluation.blockers,
+        iterations: iteration,
+        order: plan.order,
+      };
+      bestPlan = plan;
+      bestParams = { ...params, landing: stockClone(params.landing) };
+      bestSupport = support;
+      finalEval = evaluation;
+    }
+    if (evaluation.feasible) break;
+    const stateKey = JSON.stringify([
+      params.feudalClickVils,
+      params.feudalAddedVils,
+      params.landing,
+      params.transitionFarms,
+      params.stoneStartVil,
+      params.goldStartVil,
+      params.heavyBuilders,
+      params.extraDarkHouses ?? 0,
+    ]);
+    const seenBefore = visited.has(stateKey);
+    visited.add(stateKey);
+    const prevRow = iterationTrace.length >= 2 ? iterationTrace[iterationTrace.length - 2] : undefined;
+    const stalled =
+      seenBefore || (prevRow !== undefined && prevRow.penaltyScore === evaluation.penalty && prevRow.blockers.length === evaluation.blockers.length);
+    if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
+  }
+
+  // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放
+  const chosenPlan = bestPlan!;
+  const chosenParams = bestParams!;
+  const support = bestSupport ?? simSupport(eco, goal.civ, [chosenPlan.order]);
+  const degraded = goal.civ !== 'Generic' && !support.supported;
+  const simCiv = degraded ? 'Generic' : goal.civ;
+  const finalCustom = makeCustomSimOptions(goal, steady, chosenParams, eco, constructionTcTime, buildingPop, farm, chosenPlan.builderPlans);
+  finalCustom.skipErrorBand = false;
+  const finalShape = checkShape(chosenPlan.order);
+  const finalSemantic = finalShape.length ? [] : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
+  const finalErrors = [...finalShape, ...finalSemantic];
+  const finalTimeline = finalErrors.length ? null : simulateBuild(chosenPlan.order, simCiv, eco, upgrades, goal.simParams, finalCustom);
+  const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
+  const feasible = evaluated?.feasible ?? false;
+  const finalSteady = evaluated?.actualSteady ?? steady;
+
+  const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
+  const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
+  const targetEvents = (finalTimeline?.customTrace?.buildingEvents ?? []).filter((e) => targetBIds.has(e.building));
+  const targetReachedAt = finalTimeline?.ageUps.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'))?.reachAt ?? null;
+  const hasMilitaryProd = goal.steadyProduction.some((x) => x.unitId !== 83);
+  const completedBatches = (finalTimeline?.customTrace?.productionBatches ?? []).filter((b) => b.doneAt !== null);
+  const firstUnitBatches = hasMilitaryProd
+    ? completedBatches.filter((b) => b.unitId !== 83)
+    : completedBatches.filter((b) => targetReachedAt !== null && b.startedAt + 1e-9 >= targetReachedAt);
+  const firstUnitDoneAt = firstUnitBatches.length ? Math.min(...firstUnitBatches.map((b) => b.doneAt!)) : null;
+
+  const milestones = finalTimeline
+    ? {
+        startingMilitary: 1 as const,
+        feudalClick: milestonePop(finalTimeline, 'feudal', 'clickAt', startVils),
+        feudalReach: milestonePop(finalTimeline, 'feudal', 'reachAt', startVils),
+        castleClick: milestonePop(finalTimeline, 'castle', 'clickAt', startVils),
+        castleReach: milestonePop(finalTimeline, 'castle', 'reachAt', startVils),
+        targetAgeReachedAt: targetReachedAt,
+        milestonesStartedAt: targetEvents.length ? Math.min(...targetEvents.map((e) => e.startedAt)) : null,
+        milestonesCompletedAt: targetEvents.length ? Math.max(...targetEvents.map((e) => e.doneAt)) : null,
+        firstUnitDoneAt,
+        steadyWindowVerified: (finalTimeline.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9),
+        landingVillagers: finalSteady.landingVillagers,
+      }
+    : null;
+
+  const civSupport = {
+    supported: support.supported,
+    degradedToGenericEco: degraded,
+    simulatedEcoCiv: degraded ? 'Generic' : goal.civ,
+    reasons: [...new Set(support.reasons)],
+    stillValidNotes: degraded
+      ? [
+          '原始文明的科技树单位、建筑与科技准入仍在目标校验阶段严格执行。',
+          '单位与建筑基础造价、训练周期与重型施工工期仍按固定数据口径计算。',
+          '有限自然食物池、腐损率与实建/续种农田规则在降级仿真中保持不变。',
+          '重型建筑多人锁定施工、完工归队与人口上限规则仍完整生效。',
+        ]
+      : [],
+  };
+
+  return {
+    schemaVersion: 1,
+    status: feasible ? 'feasible' : 'infeasible',
+    goal,
+    errors: [],
+    order: chosenPlan.order,
+    timeline: finalTimeline,
+    trace: finalTimeline?.customTrace ?? null,
+    milestones,
+    steadyState: finalSteady,
+    foodBudget,
+    civSupport,
+    blockers: evaluated?.blockers ?? [],
+    feasibilityNotes: notes,
+    iterations,
+    maxIterations,
+    ...(options.recordIterationTrace === false ? {} : { iterationTrace }),
+    bestAttempt: feasible ? null : best,
+    assumptions: [
+      '本模型是战略开局规划辅助，不构成竞技胜率或最优性保证。',
+      '赶鹿、引猪与客户端微操按确定性理想模型处理，真实对局会因操作与地图随机性波动。',
+      '多人重型建筑按同时到场锁定施工计算；迭代搜索使用 skipErrorBand 加速，终态完整重放近 2 格 / 远 7 格误差带。',
+    ],
+  };
+}
