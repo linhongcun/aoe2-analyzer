@@ -125,7 +125,6 @@ export interface DatProjectileGuidanceScope extends DatProjectileScope {
   tracking: boolean;
   speed: boolean;
 }
-export type DatProjectilePoison = DatProjectileScope;
 export interface DatFile {
   costDiscounts: Record<string, DatCostDiscount[]>;
   meta: { newIds: number[]; sources: { id: string; repo: string; commit: string; file: string; patch: string; use: string }[] };
