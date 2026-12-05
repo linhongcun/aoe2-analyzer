@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
+import { getMapPhysicalModel } from '../../data/mapModels';
 import { Icon } from '../../shared/ui/Icon';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
+import { useShareLink } from '../../shared/ui/useShareLink';
+import { buildMapAnalysisShareUrl, buildMapShareUrlFromSearch, parseMapAnalysisParams } from './mapAnalysisParams';
 import { migrateMapListHold, resolveMapSurface, tokenForRaw, withMapListHold, withoutMapListHold } from './mapListHold';
 import { mapMatchesQuery, selectMap } from './mapSelection';
 import './maps.css';
+
+const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbench'));
 
 const GROUPS: Record<string, string> = {
   open: '开放陆图',
@@ -38,10 +43,40 @@ export default function Maps() {
   const filtered = catalog.maps.filter((map) => (group === 'all' || map.group === group) && mapMatchesQuery(map, query));
   const selection = selectMap({ raw, filteredIds: filtered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
+  const physicalModel = selected ? getMapPhysicalModel(selected.id) : undefined;
   const missing = selection.kind === 'missing';
   const surface = resolveMapSurface({ raw, state: location.state, hasDetailTarget: Boolean(selected || missing) });
   const showDetail = surface === 'detail';
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
+  const shareSearchRef = useRef<string | null>(null);
+  const share = useShareLink({
+    stateKey: `${selected?.id ?? ''}?${params.toString()}`,
+    successMessage: '已复制分析链接。',
+    failureMessage: '自动复制失败，请手动复制下方完整分析链接。',
+  });
+
+  useEffect(() => {
+    shareSearchRef.current = null;
+  }, [selected?.id]);
+
+  const handleWorkbenchParams = useCallback(
+    (nextParams: URLSearchParams) => {
+      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
+    },
+    [location.state, params, setParams],
+  );
+
+  const handleCopyAnalysisLink = () => {
+    if (!selected || !physicalModel) return;
+    void share.copy(() => {
+      const baseHref = typeof document !== 'undefined' ? document.baseURI : window.location.href;
+      if (shareSearchRef.current) {
+        return buildMapShareUrlFromSearch(baseHref, shareSearchRef.current);
+      }
+      const parsed = parseMapAnalysisParams(params);
+      return buildMapAnalysisShareUrl(baseHref, selected.id, parsed.state, params);
+    });
+  };
 
   useEffect(() => {
     const pane = listRef.current;
@@ -236,8 +271,32 @@ export default function Maps() {
                   <h3 className="map-detail-title">
                     {selected.name} <span className="map-english">{selected.en}</span>
                     <span className="map-tag">{GROUPS[selected.group] ?? GROUPS.other}</span>
+                    {physicalModel && <span className="map-tag map-tag-model nw">1v1 物理模型</span>}
                   </h3>
+                  {physicalModel && (
+                    <div className="map-detail-actions">
+                      <button type="button" className="map-share-btn" onClick={handleCopyAnalysisLink}>
+                        <Icon name={share.copied ? 'check' : 'link'} className="ic" />
+                        <span>{share.copied ? '已复制分析链接' : '复制分析链接'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {physicalModel && (
+                  <>
+                    <span className="share-link-status" {...share.statusProps}>
+                      {share.status}
+                    </span>
+                    {share.manualLink && (
+                      <div className="share-link-manual map-share-manual">
+                        <label>
+                          <span>{share.status}</span>
+                          <input type="text" readOnly value={share.manualLink} aria-label="完整分析链接" onFocus={(e) => e.currentTarget.select()} />
+                        </label>
+                      </div>
+                    )}
+                  </>
+                )}
                 <div className="map-overview">
                   <figure>
                     <img
@@ -257,6 +316,24 @@ export default function Maps() {
                     <p>{selected.opening}</p>
                   </div>
                 </div>
+                {physicalModel && (
+                  <Suspense
+                    fallback={
+                      <p className="note map-wb-fallback" role="status">
+                        正在加载 1v1 物理空间与时间账工作台…
+                      </p>
+                    }
+                  >
+                    <LazyMapPhysicalWorkbench
+                      key={selected.id}
+                      mapId={selected.id}
+                      model={physicalModel}
+                      params={params}
+                      onUpdateParams={handleWorkbenchParams}
+                      shareSearchRef={shareSearchRef}
+                    />
+                  </Suspense>
+                )}
                 <details className="map-detail-provenance">
                   <summary>来源与核对日期</summary>
                   <ul>

@@ -1,0 +1,256 @@
+/**
+ * 射程覆盖隔墙检视面板（issue 1867）。
+ * 支持 4 选 1 叠加建筑、2 选 1 锚点、动态过滤射程科技开关与四态覆盖判定，严格消费 marginByDistanceTier[seed]。
+ */
+import type { Core } from '../../../data';
+import type { RangeCoverageStatus } from '../../../domain/mapAnalysis';
+import type { Trees } from '../../../domain/types';
+import { BuildingIcon, TechIcon } from '../../../shared/ui/art';
+import { Icon } from '../../../shared/ui/Icon';
+import { defaultOverlayFor } from '../mapAnalysisParams';
+import type { MapAnalysisState, MapOverlayBuilding, MapOverlayPosition, MapRangeTargetRow, MapWorkbenchActions } from '../mapWorkbenchContract';
+import { formatNumber, formatSeedLabel, formatSignedTiles, isBuildingAvailableAt, type RangeTechOption } from '../mapWorkbenchViewModel';
+
+export interface MapRangeOverlayPanelProps {
+  readonly core: Core;
+  readonly trees: Trees;
+  readonly state: MapAnalysisState;
+  readonly activeOverlayRange: number | null;
+  readonly legalRangeTechs: readonly RangeTechOption[];
+  readonly rangeTargets: readonly MapRangeTargetRow[];
+  readonly actions: MapWorkbenchActions;
+  readonly onToggleTech: (techId: number) => void;
+}
+
+const STATUS_BADGE: Readonly<Record<RangeCoverageStatus, { readonly text: string; readonly cls: string }>> = {
+  covered: { text: '全档可覆盖', cls: 'map-wb-pill-good' },
+  seedDependent: { text: '随图位波动', cls: 'map-wb-pill-warn' },
+  outOfRange: { text: '射程不足', cls: 'map-wb-pill-bad' },
+  unknown: { text: '数据待补，暂不判定', cls: 'map-wb-pill-neutral' },
+  unavailable: { text: '当前不可用', cls: 'map-wb-pill-neutral' },
+};
+
+function buildingSubLabel(id: '82' | '79' | '1665', available: boolean, civ: string, age: number): string {
+  if (id === '82') return available ? '基础 8 格' : age < 3 ? '城堡时代解锁' : '当前不可建';
+  if (id === '79') return available ? '基础 8 格' : civ === 'Sicilians' ? '西西里不可建' : '当前不可建';
+  return available ? '封建自动 8 格' : '仅西西里可用';
+}
+
+export function MapRangeOverlayPanel({
+  core,
+  trees,
+  state,
+  activeOverlayRange,
+  legalRangeTechs,
+  rangeTargets,
+  actions,
+  onToggleTech,
+}: MapRangeOverlayPanelProps) {
+  const seedLabel = formatSeedLabel(state.seed);
+  const b82Avail = isBuildingAvailableAt(core, trees, 82, state.civ, state.age);
+  const b79Avail = isBuildingAvailableAt(core, trees, 79, state.civ, state.age);
+  const b1665Avail = isBuildingAvailableAt(core, trees, 1665, state.civ, state.age);
+
+  const overlayOptions: readonly {
+    readonly id: MapOverlayBuilding;
+    readonly title: string;
+    readonly sub: string;
+    readonly disabled: boolean;
+    readonly buildingId?: 82 | 79 | 1665;
+  }[] = [
+    { id: 'none', title: '关闭叠加', sub: '仅看空间拓扑', disabled: false },
+    { id: '82', title: core.buildingById[82]?.zh ?? '城堡', sub: buildingSubLabel('82', b82Avail, state.civ, state.age), disabled: !b82Avail, buildingId: 82 },
+    {
+      id: '79',
+      title: core.buildingById[79]?.zh ?? '瞭望箭塔',
+      sub: buildingSubLabel('79', b79Avail, state.civ, state.age),
+      disabled: !b79Avail,
+      buildingId: 79,
+    },
+    {
+      id: '1665',
+      title: core.buildingById[1665]?.zh ?? '城楼',
+      sub: buildingSubLabel('1665', b1665Avail, state.civ, state.age),
+      disabled: !b1665Avail,
+      buildingId: 1665,
+    },
+  ];
+
+  const activeBuilding = state.overlay !== 'none' ? core.buildingById[Number(state.overlay)] : undefined;
+  const appliedTechs = legalRangeTechs.filter((item) => state.rtech.includes(item.tech.id));
+  const defaultBuildingId = defaultOverlayFor(state.civ, state.age);
+  const defaultBuildingZh = core.buildingById[Number(defaultBuildingId)]?.zh ?? defaultBuildingId;
+
+  const renderRangeDetail = (row: MapRangeTargetRow) => {
+    const res = row.result;
+    if (res.status === 'unknown') {
+      return (
+        <div className="map-range-row-meta">
+          <span className="map-range-reason">{res.reason ?? '上游距离待采样，不回退 0 格。'}</span>
+          <span className="map-range-margin nw">暂不判定</span>
+        </div>
+      );
+    }
+    if (res.status === 'unavailable' || !res.marginByDistanceTier || !res.effectiveShotDistance) {
+      return (
+        <div className="map-range-row-meta">
+          <span className="map-range-reason">{res.reason ?? '当前条件下不可判定。'}</span>
+          <span className="map-range-margin nw">暂不可用</span>
+        </div>
+      );
+    }
+    const shot = res.effectiveShotDistance;
+    const currentMargin = res.marginByDistanceTier[state.seed];
+    let marginSuffix = '';
+    if (res.status === 'covered') {
+      marginSuffix = '（全档有余）';
+    } else if (res.status === 'seedDependent') {
+      marginSuffix =
+        currentMargin >= 0 ? `（偏远 ${formatSignedTiles(res.marginByDistanceTier.max)}）` : `（偏近 ${formatSignedTiles(res.marginByDistanceTier.min)}）`;
+    }
+    const marginTone = res.status === 'covered' ? 'is-good' : res.status === 'seedDependent' ? 'is-warn' : 'is-bad';
+    return (
+      <div className="map-range-row-meta">
+        <span className="map-range-dist">
+          {row.crossesWall ? '隔 1 格石墙净距' : '墙内净距（无隔墙）'} · {seedLabel} <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
+          {' · 区间 '}
+          <span className="num nw">
+            {formatNumber(shot.min, 1)}–{formatNumber(shot.max, 1)} 格
+          </span>
+        </span>
+        <span className={`map-range-margin ${marginTone}`}>
+          当前 <span className="num nw">{formatSignedTiles(currentMargin)}</span>
+          {marginSuffix && <span className="nw">{marginSuffix}</span>}
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <section className="map-wb-card map-range-card" aria-labelledby="map-range-head">
+      <div className="map-wb-card-head">
+        <h5 id="map-range-head" className="map-wb-card-title">
+          <Icon name="crosshair" className="ic map-wb-head-ic" />
+          射程覆盖隔墙检视
+        </h5>
+        <span className="map-wb-pill map-wb-pill-good nw">.dat 实算</span>
+      </div>
+
+      <div className="map-range-block">
+        <span className="map-wb-label">叠加建筑</span>
+        <div className="map-range-building-grid" role="group" aria-label="叠加建筑">
+          {overlayOptions.map((opt) => {
+            const building = opt.buildingId ? core.buildingById[opt.buildingId] : undefined;
+            const active = state.overlay === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                className={`map-range-bldg-btn${active ? ' is-active' : ''}`}
+                aria-pressed={active}
+                disabled={opt.disabled}
+                onClick={() => actions.switchOverlay(opt.id)}
+              >
+                <span className="map-range-bldg-ic" aria-hidden="true">
+                  {building ? <BuildingIcon b={building} /> : <Icon name="x" className="ic" />}
+                </span>
+                <span className="map-range-bldg-copy">
+                  <span className="map-range-bldg-name">{opt.title}</span>
+                  <span className="map-range-bldg-sub">{opt.sub}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="map-range-block">
+        <span className="map-wb-label">放置锚点</span>
+        <div className="map-wb-seg" role="group" aria-label="放置锚点">
+          {(
+            [
+              ['offense', '敌墙外贴墙位'],
+              ['defense', '我方防守位'],
+            ] as readonly (readonly [MapOverlayPosition, string])[]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={state.pos === id ? 'on' : undefined}
+              aria-pressed={state.pos === id}
+              onClick={() => actions.patchState({ pos: id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {state.overlay === 'none' ? (
+        <div className="map-wb-empty-box" data-testid="map-range-off-notice">
+          <p>当前已关闭射程圈叠加。选择城堡、瞭望箭塔或城楼以检视隔墙覆盖范围。</p>
+          <button type="button" className="map-wb-action-btn" onClick={() => actions.switchOverlay(defaultBuildingId)}>
+            启用{defaultBuildingZh}射程检视
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="map-range-block">
+            <span className="map-wb-label">生效射程科技（随文明与时代过滤）</span>
+            <div className="map-range-techs" role="group" aria-label="射程科技">
+              {legalRangeTechs.length ? (
+                legalRangeTechs.map((opt) => {
+                  const selected = state.rtech.includes(opt.tech.id);
+                  return (
+                    <button
+                      key={opt.tech.id}
+                      type="button"
+                      className={`map-range-tech-btn${selected ? ' on' : ''}`}
+                      aria-pressed={selected}
+                      onClick={() => onToggleTech(opt.tech.id)}
+                    >
+                      <TechIcon t={opt.tech} />
+                      <span>{opt.tech.zh}</span>
+                      {opt.rangeDelta > 0 && <span className="num nw">+{formatNumber(opt.rangeDelta, 1)}</span>}
+                    </button>
+                  );
+                })
+              ) : (
+                <span className="note">当前文明与时代无可用射程加成科技。</span>
+              )}
+            </div>
+          </div>
+
+          <div className="map-range-summary" data-testid="map-range-effective-summary">
+            <div>
+              <div className="map-range-summary-title">{activeBuilding?.zh ?? '建筑'}生效射程</div>
+              <div className="map-range-summary-sub">
+                {appliedTechs.length
+                  ? `基础 + ${appliedTechs.map((x) => `${x.tech.zh} +${formatNumber(x.rangeDelta, 1)}`).join(' + ')}`
+                  : state.pos === 'defense'
+                    ? '未勾选射程科技（我方前墙内侧防线锚点）'
+                    : '未勾选射程科技（敌墙外贴墙锚点）'}
+              </div>
+            </div>
+            <div className="map-range-summary-val num nw">{activeOverlayRange !== null ? `${formatNumber(activeOverlayRange, 1)} 格` : '—'}</div>
+          </div>
+
+          <ul className="map-range-target-list" data-testid="map-range-target-list">
+            {rangeTargets.map((row) => {
+              const badge = STATUS_BADGE[row.result.status];
+              return (
+                <li key={row.id} className="map-range-target-row" data-target-id={row.id}>
+                  <div className="map-range-row-top">
+                    <span className="map-range-row-name">{row.label}</span>
+                    <span className={`map-wb-pill ${badge.cls} nw`}>{badge.text}</span>
+                  </div>
+                  {renderRangeDetail(row)}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
