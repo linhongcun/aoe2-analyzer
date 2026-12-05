@@ -64,17 +64,20 @@ describe('issue 1848 relics and dual-mode benchmarks', () => {
     expect(relics.supply?.entities).toEqual({ villagers: 21, fishingShips: 0, relics: 4, facilities: [] });
     expect(relics.supply?.population).toEqual({ villagers: 21, villagerUnitPop: 1, fishingShips: 0, relics: 0, facilities: [], total: 21 });
     expect(relics.supply?.savedVillagers).toBe(9);
+    expect(relics.supply?.savedPopulation).toBe(9);
     expect(relics.supply?.resources.map((r) => r.key)).toEqual(['Food', 'Wood', 'Gold', 'Stone']);
 
     const atheism = run({ civ: 'Burgundians', rows, supply: supply({ relics: '4', atheism: true }) });
     expect(atheism.total).toBe(26);
     expect(atheism.supply?.savedVillagers).toBe(4);
+    expect(atheism.supply?.savedPopulation).toBe(4);
 
     const fishing = run({ civ: 'Burgundians', rows, supply: supply({ relics: '4', ships: '8', fishTechs: [65, 906] }) });
     expect(fishing.total).toBe(14);
     expect(fishing.supply?.entities).toEqual({ villagers: 14, fishingShips: 8, relics: 4, facilities: [] });
     expect(fishing.supply?.population).toEqual({ villagers: 14, villagerUnitPop: 1, fishingShips: 8, relics: 0, facilities: [], total: 22 });
     expect(fishing.supply?.savedVillagers).toBe(16);
+    expect(fishing.supply?.savedPopulation).toBe(8);
     expect(fishing.supply?.pureShips?.ships).toBe(11);
     expect(fishing.supply?.pureShips?.hasOtherFoodExternal).toBe(true);
   });
@@ -104,6 +107,7 @@ describe('issue 1848 relics and dual-mode benchmarks', () => {
     const extRes = calculateProduction(ctx, extCfg, { relicData });
     expect(extRes.total).toBe(24);
     expect(extRes.supply?.savedVillagers).toBe(10);
+    expect(extRes.supply?.savedPopulation).toBe(10);
   });
 
   it('applies Aztec and Hindustani 506 relic modifiers symmetrically and degrades cleanly when relicData is null', () => {
@@ -205,7 +209,7 @@ describe('issue 1848 villager gather fixes, byproduct DAG, Mahayana, and warning
   it('matches fixed villager gather rates across tasks and civs without cross-task leakage', () => {
     const foodCases: [string, ProductionSupplyConfig['foodTask'], number][] = [
       ['Danes', 'farm', 29.4863],
-      ['Khmer', 'farm', 24.0],
+      ['Khmer', 'farm', 30.21],
       ['Mapuche', 'farm', 28.0795],
       ['Franks', 'sheep', 18.291],
       ['Britons', 'sheep', 22.4363],
@@ -225,8 +229,8 @@ describe('issue 1848 villager gather fixes, byproduct DAG, Mahayana, and warning
       expect(r.resources.find((item) => item.key === 'Food')?.income, `${civ}:${foodTask}`).toBeCloseTo(expected, 4);
     }
 
-    // Khmer farm ignores farm walk distance
-    expect(run({ civ: 'Khmer', farm: 10, supply: supply({ foodTask: 'farm' }) }).resources.find((r) => r.key === 'Food')?.income).toBeCloseTo(24, 4);
+    // Khmer farm ignores farm walk distance and keeps fixed .dat 0.53 * 0.95 * 60 = 30.21
+    expect(run({ civ: 'Khmer', farm: 10, supply: supply({ foodTask: 'farm' }) }).resources.find((r) => r.key === 'Food')?.income).toBeCloseTo(30.21, 4);
 
     // Aztecs +3 carry helps at walk=3 and equals generic at walk=0
     expect(run({ civ: 'Aztecs', walk: 3, supply: supply() }).resources.find((r) => r.key === 'Gold')?.income).toBeCloseTo(18.7003, 4);
@@ -281,6 +285,7 @@ describe('issue 1848 villager gather fixes, byproduct DAG, Mahayana, and warning
     const shuExt = run({ civ: 'Shu', rows: shuRows, supply: supply() });
     expect(shuExt.total).toBe(23);
     expect(shuExt.supply?.savedVillagers).toBe(1);
+    expect(shuExt.supply?.savedPopulation).toBe(1);
     expect(shuExt.warnings).toEqual([]);
 
     // Portuguese berries F=60, W=50 -> 20 wood byproduct -> 4 foragers + 2 lumberjacks
@@ -330,6 +335,7 @@ describe('issue 1848 villager gather fixes, byproduct DAG, Mahayana, and warning
     expect(r.supply?.entities).toEqual({ villagers: 16, fishingShips: 8, relics: 0, facilities: [] });
     expect(r.supply?.population).toEqual({ villagers: 14.4, villagerUnitPop: 0.9, fishingShips: 8, relics: 0, facilities: [], total: 22.4 });
     expect(r.supply?.savedVillagers).toBe(8);
+    expect(r.supply?.savedPopulation).toBe(1.6);
     expect(r.supply?.pureShips?.ships).toBe(14);
   });
 
@@ -462,5 +468,89 @@ describe('issue 1848 codecs, P2 guardrails, army sync, and zero-regression senti
     expect(groups[0]!.villagerRanked[0]!.item.villagers).toBe(23);
     expect(groups[0]!.rows.find((r) => r.civ === 'Malians')?.villagers).toBe(26);
     expect(groups[0]!.rows.find((r) => r.civ === 'Khmer')?.villagers).toBe(26);
+  });
+});
+
+describe('steady-state supply Khmer farm & Hindustani gtr=1 codec regressions', () => {
+  it('keeps Khmer farm at 30.21 across distances, beats generic at farm>=1, isolates other tasks, and keeps Mayan 28.19', () => {
+    const pikemen = [{ unit: 93, building: 12, count: '3' }];
+    const impTechs = [13, 14, 213, 249];
+    for (const farm of [0, 0.5, 1, 2, 3, 5, 10]) {
+      const khmer = run({ civ: 'Khmer', age: 4, walk: 3, farm, techs: impTechs, rows: pikemen, supply: supply({ foodTask: 'farm' }) });
+      expect(khmer.errors).toEqual([]);
+      expect(khmer.resources.find((r) => r.key === 'Food')?.income, `khmer@${farm}`).toBeCloseTo(30.21, 4);
+      expect(khmer.resources.find((r) => r.key === 'Food')?.rounded, `khmer-vils@${farm}`).toBe(10);
+    }
+    for (const [farm, expectedRate, expectedVils] of [
+      [1, 30.15, 10],
+      [3, 27.32, 11],
+      [5, 24.98, 12],
+      [10, 20.56, 14],
+    ] as const) {
+      const khmer = run({ civ: 'Khmer', age: 4, walk: 3, farm, techs: impTechs, rows: pikemen, supply: supply({ foodTask: 'farm' }) });
+      const italians = run({ civ: 'Italians', age: 4, walk: 3, farm, techs: impTechs, rows: pikemen, supply: supply({ foodTask: 'farm' }) });
+      expect(italians.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(expectedRate, 2);
+      expect(italians.resources.find((r) => r.key === 'Food')?.rounded).toBe(expectedVils);
+      expect(khmer.resources.find((r) => r.key === 'Food')!.income).toBeGreaterThan(italians.resources.find((r) => r.key === 'Food')!.income);
+    }
+    const italiansZero = run({ civ: 'Italians', age: 4, walk: 3, farm: 0, techs: impTechs, rows: pikemen, supply: supply({ foodTask: 'farm' }) });
+    expect(italiansZero.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(31.8, 4);
+    for (const [farm, genericRate] of [
+      [1, 28.08],
+      [3, 22.75],
+      [5, 19.13],
+    ] as const) {
+      const khmer = run({ civ: 'Khmer', age: 3, farm, supply: supply({ foodTask: 'farm' }) });
+      const italians = run({ civ: 'Italians', age: 3, farm, supply: supply({ foodTask: 'farm' }) });
+      expect(italians.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(genericRate, 2);
+      expect(khmer.resources.find((r) => r.key === 'Food')!.income).toBeGreaterThan(italians.resources.find((r) => r.key === 'Food')!.income);
+    }
+    for (const foodTask of ['berries', 'sheep', 'hunt', 'fish'] as const) {
+      const khmer = run({ civ: 'Khmer', age: 3, walk: 3, farm: 3, supply: supply({ foodTask }) });
+      const italians = run({ civ: 'Italians', age: 3, walk: 3, farm: 3, supply: supply({ foodTask }) });
+      expect(khmer.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(italians.resources.find((r) => r.key === 'Food')!.income, 6);
+    }
+    const mayanBase = run({ civ: 'Mayans', age: 4, walk: 3, farm: 1, techs: impTechs, rows: pikemen });
+    const mayanSup = run({ civ: 'Mayans', age: 4, walk: 3, farm: 1, techs: impTechs, rows: pikemen, supply: supply({ foodTask: 'farm' }) });
+    expect(mayanBase.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(30.15, 2);
+    expect(mayanBase.resources.find((r) => r.key === 'Food')!.rounded).toBe(10);
+    expect(mayanSup.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(28.19, 2);
+    expect(mayanSup.resources.find((r) => r.key === 'Food')!.rounded).toBe(11);
+  });
+
+  it('round-trips Hindustani gtr=1, preserves techs=506 links cleanly, and enforces invalid/cross-civ guards', () => {
+    const camelRows = [{ unit: 207, building: 101, count: '1' }];
+    const baseTechs = [13, 14, 47, 55, 182, 213, 249, 315];
+    const flagCfg = plan({ civ: 'Hindustanis', age: 4, techs: baseTechs, rows: camelRows, supply: supply({ relics: '3', grandTrunkRoad: true }) });
+    const encoded = encodeProduction(flagCfg);
+    expect(encoded).toContain('gtr=1');
+    expect(encoded).not.toContain('506');
+    const decoded = decodeProduction('?' + encoded);
+    expect(decoded.errors).toEqual([]);
+    expect(decoded.config.supply?.grandTrunkRoad).toBe(true);
+    for (const res of [calculateProduction(ctx, flagCfg, { relicData }), calculateProduction(ctx, decoded.config, { relicData })]) {
+      expect(res.errors).toEqual([]);
+      expect(res.supply?.relicPerItem.Gold).toBeCloseTo(33, 4);
+      expect(res.resources.find((r) => r.key === 'Gold')?.income).toBeCloseTo(28.11, 2);
+      expect(res.resources.find((r) => r.key === 'Gold')?.rounded).toBe(5);
+    }
+    const legacyQs = encodeProduction(plan({ civ: 'Hindustanis', age: 4, techs: [...baseTechs, 506], rows: camelRows, supply: supply({ relics: '3' }) }));
+    expect(legacyQs).not.toContain('gtr=1');
+    const legacyRes = calculateProduction(ctx, decodeProduction('?' + legacyQs).config, { relicData });
+    expect(legacyRes.supply?.relicPerItem.Gold).toBeCloseTo(33, 4);
+    expect(legacyRes.resources.find((r) => r.key === 'Gold')?.income).toBeCloseTo(28.11, 2);
+    expect(legacyRes.resources.find((r) => r.key === 'Gold')?.rounded).toBe(5);
+    for (const badQs of ['?civ=Hindustanis&age=4&sup=1&gtr=0', '?civ=Hindustanis&age=4&sup=1&gtr=bad', '?civ=Hindustanis&age=4&sup=1&gtr=']) {
+      const bad = decodeProduction(badQs);
+      expect(bad.errors).toContain('链接中的供给选项格式无效，已使用默认值。');
+      expect(bad.config.supply?.grandTrunkRoad).toBeUndefined();
+    }
+    for (const badQs of ['?civ=Franks&age=4&sup=1&gtr=1', '?civ=Hindustanis&age=2&sup=1&gtr=1']) {
+      const bad = decodeProduction(badQs);
+      expect(calculateProduction(ctx, bad.config, { relicData }).errors).toContain('大干道仅适用于印度斯坦城堡时代及以后。');
+      const normalized = normalizeProductionSupplyForContext(ctx, bad.config);
+      expect(normalized.config.supply?.grandTrunkRoad).toBeUndefined();
+      expect(normalized.supplyNotices).toEqual([SUPPLY_URL_NOTICE]);
+    }
   });
 });

@@ -2,8 +2,24 @@ import { Fragment, type ReactNode } from 'react';
 
 const EXTRA_DETAIL_RE = /(（该加成另含[^）]+）)/g;
 const EXTRA_PREFIX = '（该加成另含';
+const NUM_UNIT_RE =
+  /(\d+(?:\.\d+)?(?:\s*[×=]\s*\d+(?:\.\d+)?)+(?:\s*(?:木|食物|食|金|石|格|人|艘|座|件|人口|倍率|%))?|[+−-]?\d+(?:\.\d+)?\s*(?:木|食物|食|金|石|格|人|艘|座|件|人口|倍率|%))/g;
 
-/** 持续生产告警中的「（该加成另含…）」逐项整体套 .num.nw，避免窄屏将带空格的数值标签拆行。 */
+function renderDefaultPlain(segment: string): ReactNode {
+  const parts = segment.split(NUM_UNIT_RE);
+  if (parts.length === 1) return segment;
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span className="num nw" key={idx}>
+        {part}
+      </span>
+    ) : (
+      <Fragment key={idx}>{part}</Fragment>
+    ),
+  );
+}
+
+/** 持续生产告警中的「（该加成另含…）」与数值单位分段套 .num.nw，避免窄屏拆行。 */
 export function ProductionWarningText({ text, renderPlain }: { text: string; renderPlain?: (segment: string) => ReactNode }) {
   const parts = text.split(EXTRA_DETAIL_RE);
   return (
@@ -24,7 +40,7 @@ export function ProductionWarningText({ text, renderPlain }: { text: string; ren
             </Fragment>
           );
         }
-        return <Fragment key={idx}>{renderPlain ? renderPlain(part) : part}</Fragment>;
+        return <Fragment key={idx}>{renderPlain ? renderPlain(part) : renderDefaultPlain(part)}</Fragment>;
       })}
     </>
   );

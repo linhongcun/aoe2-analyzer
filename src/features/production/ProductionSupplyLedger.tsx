@@ -96,6 +96,8 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
   const churchAura = result.civMeta?.churchAura ?? [];
   const churchMul = (result.civMeta?.churchMultiplier ?? 1.1).toFixed(2);
   const khitanPasture = Boolean(result.civMeta?.khitanPasture && supply.foodTask === 'farm');
+  const savedPop = result.savedPopulation;
+  const savedPopClass = savedPop > 0 ? 'is-positive' : savedPop < 0 ? 'is-warn' : '';
 
   return (
     <div className="supply-ledger" data-testid="production-supply-ledger">
@@ -139,11 +141,28 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
             {result.population.villagerUnitPop !== 1 ? '（大乘佛教）' : result.population.fishingShips > 0 && !feitoriaEntity ? '（各 1 人口）' : ''}
           </small>
         </section>
-        <section data-testid="supply-saved" className={result.savedVillagers > 0 ? 'is-positive' : ''}>
-          <span>较纯村民节省</span>
-          <strong className="num nw">省 {num(result.savedVillagers)} 民</strong>
-          <small>
-            同口径纯村民基线 <span className="num nw">{num(result.sameRateBaselineVillagers)} 名</span>
+        <section data-testid="supply-saved" className={savedPopClass}>
+          <span>供给净人口变化</span>
+          <strong className="num nw">
+            {savedPop > 0 ? `净省 ${num(savedPop)} 人口` : savedPop < 0 ? `净增 +${num(Math.abs(savedPop))} 人口` : '人口持平'}
+          </strong>
+          <small className="supply-saved-meta">
+            <span>
+              {result.savedVillagers > 0 ? (
+                <>
+                  少派 <span className="num nw">{num(result.savedVillagers)} 名</span>村民
+                </>
+              ) : result.savedVillagers < 0 ? (
+                <>
+                  多派 <span className="num nw">{num(Math.abs(result.savedVillagers))} 名</span>村民
+                </>
+              ) : (
+                '村民数不变'
+              )}
+            </span>
+            <span>
+              纯村民基线 <span className="num nw">{num(result.sameRateBaselineVillagers)} 人口</span>
+            </span>
           </small>
         </section>
       </div>

@@ -268,6 +268,16 @@ function ProductionBody({
           ? '请先修正多元供给设置中的错误，再复制方案。'
           : shareStatus;
   const selected = effectiveProductionTechs(ctx, config);
+  const gtrSyncedOnly =
+    config.civ === 'Hindustanis' && config.age >= 3 && config.supply?.enabled === true && config.supply.grandTrunkRoad === true && !selected.has(506);
+  const techSelected = gtrSyncedOnly ? new Set([...selected, 506]) : selected;
+  const syncedSupplyTechs = gtrSyncedOnly ? new Set([506]) : undefined;
+  const stripSupplyGtr = (supply: ProductionConfig['supply'] | undefined): ProductionConfig['supply'] | undefined => {
+    if (!supply || supply.grandTrunkRoad === undefined) return supply;
+    const next = { ...supply };
+    delete next.grandTrunkRoad;
+    return next;
+  };
   const editRow = (index: number, fields: Partial<ProductionRow>, forceKey?: string) =>
     applyUpdate({ ...config, rows: config.rows.map((r, i) => (i === index ? { ...r, ...fields } : r)) }, forceKey);
   const updateSupply = (supply: ProductionConfig['supply'] | undefined) => {
@@ -281,10 +291,15 @@ function ProductionBody({
     applyUpdate(normalizeProductionSupplyForContext(ctx, merged).config);
   };
   const toggleTechWithSupply = (id: number) => {
+    if (id === 506 && gtrSyncedOnly) {
+      updateSupply(stripSupplyGtr(config.supply));
+      return;
+    }
     const nextTechs = toggleProductionTech(ctx, config, id);
     const turnedOnCiv = isCivSupplyTech(id, config.civ) && nextTechs.includes(id);
     const baseSupply = turnedOnCiv ? { ...(config.supply ?? DEFAULT_PRODUCTION_SUPPLY), enabled: true } : config.supply;
-    const pruned = pruneCivSupplyForContext(config.civ, config.age, nextTechs, baseSupply).supply;
+    const cleanedSupply = id === 506 ? stripSupplyGtr(baseSupply) : baseSupply;
+    const pruned = pruneCivSupplyForContext(config.civ, config.age, nextTechs, cleanedSupply).supply;
     const next: ProductionConfig = { ...config, techs: nextTechs };
     if (pruned?.enabled) next.supply = pruned;
     else delete next.supply;
@@ -387,9 +402,15 @@ function ProductionBody({
           <ProductionTechs
             available={available}
             free={free}
-            selected={selected}
-            onSelectEco={(techs) => normalizeContextUpdate({ techs })}
-            onClear={() => normalizeContextUpdate({ techs: [] })}
+            selected={techSelected}
+            syncedSupplyTechs={syncedSupplyTechs}
+            onSelectEco={(techs) =>
+              normalizeContextUpdate({
+                techs,
+                ...(config.supply && techs.includes(506) ? { supply: stripSupplyGtr(config.supply) } : {}),
+              })
+            }
+            onClear={() => normalizeContextUpdate({ techs: [], ...(config.supply ? { supply: stripSupplyGtr(config.supply) } : {}) })}
             onToggle={toggleTechWithSupply}
           />
         </div>

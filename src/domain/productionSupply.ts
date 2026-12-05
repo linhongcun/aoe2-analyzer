@@ -202,6 +202,8 @@ export function solveProductionSupply(
     const baseIncome = gather.baseRatesPerMinute[resource];
     return sum + (spend[resource] > 0 && baseIncome > 0 ? ceilCount(spend[resource] / baseIncome) : 0);
   }, 0);
+  const rawSavedPopulation = round6(sameRateBaselineVillagers - populationTotal);
+  const savedPopulation = rawSavedPopulation === 0 ? 0 : rawSavedPopulation;
   const otherFoodExternal = external.Food - fishFoodTotal;
   const foodGapAfterOtherExternal = Math.max(0, spend.Food - otherFoodExternal);
 
@@ -222,6 +224,7 @@ export function solveProductionSupply(
       },
       sameRateBaselineVillagers,
       savedVillagers: sameRateBaselineVillagers - villagerCount,
+      savedPopulation,
       pureShips:
         spend.Food > 0 && gather.fishing.foodPerShipPerMin > 0 && foodGapAfterOtherExternal > 0
           ? {

@@ -218,15 +218,14 @@ function rateForTask(mods: Mods, task: VillagerTask, config: ProductionConfig, e
   const workRate = base.workRate * (mods.work[task] ?? 1) * (mods.work.villager ?? 1) * (mods.productivity[task] ?? 1) * extraWorkMul;
   const carry = base.carry * (mods.carryMul[task] ?? 1) * (mods.carryMul.villager ?? 1) + (mods.carryAdd[task] ?? 0) + (mods.carryAdd.villager ?? 0);
   const walkTiles = task === 'farm' || task === 'berries' || task === 'sheep' ? config.farm : config.walk;
-  const khmerFarm = config.civ === 'Khmer' && task === 'farm' && eco.khmerFarm?.farms?.[0]?.workRate;
+  const khmerFarm = config.civ === 'Khmer' && task === 'farm' && Boolean(eco.khmerFarm?.farms?.[0]?.workRate);
   const average = effectiveGatherRate({
     workRate,
     carry,
     speed: eco.villager.speed * mods.speed,
     walkTiles,
-    noReturnWalk: Boolean(khmerFarm),
+    noReturnWalk: khmerFarm,
   });
-  const capped = khmerFarm ? Math.min(average, khmerFarm) : average;
   const deposit =
     task === 'gold'
       ? (mods.deposit.gold ?? 0)
@@ -235,7 +234,7 @@ function rateForTask(mods: Mods, task: VillagerTask, config: ProductionConfig, e
         : (SUPPLY_FOOD_TASKS as readonly string[]).includes(task)
           ? (mods.deposit.food ?? 0)
           : 0;
-  return { ratePerSecond: capped * (1 + deposit), workRate };
+  return { ratePerSecond: average * (1 + deposit), workRate };
 }
 
 export function fishingTechEarliestAge(ctx: ProductionContext, civ: string, id: number): number {
