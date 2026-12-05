@@ -45,12 +45,6 @@ export const TechLink = ({ t }: { t: Tech }) => (
     {t.zh}
   </Link>
 );
-export const CivChip = ({ c, title }: { c: Civ; title?: string }) => (
-  <Link className="civchip" to={`/civ/${c.en}`} title={title}>
-    <CivIcon c={c} />
-    {c.zh}
-  </Link>
-);
 
 /** 属性图标；k 为空时输出占位（多页共享，不加全局 loading="lazy"） */
 export const StatIcon = ({ k, t }: { k: string; t?: string }) =>
