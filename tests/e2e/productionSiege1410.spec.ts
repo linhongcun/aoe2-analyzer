@@ -135,7 +135,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
 
     const unitSelect = page.getByLabel('攻城单位', { exact: true });
     const optionValues = await unitSelect.locator('option').evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
-    expect(optionValues).toEqual(['1258', '422', '548', '1744', '1746', '331', '1942', '280', '550', '588', '36']);
+    expect(optionValues).toEqual(['1258', '422', '548', '1744', '1746', '331', '1942', '280', '550', '588', '36', '1709']);
 
     // 切到装甲战象 + 瞿折罗
     await unitSelect.selectOption('1744');
@@ -148,7 +148,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
     await expect(page.getByRole('button', { name: '增加一头', exact: true })).toBeVisible();
     await expect(page.locator('.siege-compare table')).toHaveAttribute('aria-label', '同组合对照：4 头装甲战象');
     await expect(page.locator('.siege-compare .siege-compare-title')).toHaveText('同组合对照 · 4 头装甲战象');
-    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：瞿折罗；无攻方科技（基础值）；目标：城堡时代');
+    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：瞿折罗；无攻方科技（基础值）；守方：通用 · 城堡时代');
 
     // 切到攻城战象 + 孟加拉：不报错且数值准确
     await unitSelect.selectOption('1746');
@@ -158,10 +158,11 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
     await expect(page.getByTestId('siege-game-seconds')).toHaveText('36');
     await expect(page.getByTestId('siege-real-seconds')).toHaveText('21.2');
 
-    // 切到非南亚法兰克：走未核实卡
+    // 切到非南亚法兰克：走不可训练停算卡
     await page.getByLabel('攻方文明', { exact: true }).selectOption('Franks');
     await expect(page.getByTestId('siege-unverified')).toBeVisible();
-    await expect(page.getByTestId('siege-unverified').getByRole('link', { name: '反馈数据缺口', exact: true })).toBeVisible();
+    await expect(page.getByTestId('siege-unverified')).toHaveAttribute('data-state', 'untrainable');
+    await expect(page.getByTestId('siege-unverified')).toContainText('该文明不可训练');
 
     // 切回攻城锤 + 不限文明：恢复「台」
     await unitSelect.selectOption('1258');

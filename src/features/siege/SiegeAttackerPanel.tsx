@@ -1,0 +1,218 @@
+/** issue 1873：攻城拆建筑「攻方」输入面板（单位、数量、攻方文明、独立攻方时代 aage、攻方攻城科技含造价标与裁剪提示）。 */
+import { civs } from '../../data';
+import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
+import {
+  defaultSiegeAttackerAge,
+  isSiegeCostOnlyTech,
+  SIEGE_AGE_LABELS,
+  SIEGE_MAX_COUNT,
+  SIEGE_UNIT_IDS,
+  toggleSiegeTech,
+  type DecodedSiegeConfig,
+  type SiegeTargetAge,
+} from '../../domain/siege';
+import type { Tech, Unit } from '../../domain/types';
+import { Icon } from '../../shared/ui/Icon';
+import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
+
+const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
+const CASTLE_ATTACKER_AGES: readonly SiegeTargetAge[] = [3, 4];
+
+interface SiegeAttackerPanelProps {
+  unit: Unit;
+  unitById: Record<number, Unit>;
+  techById: Record<number, Tech>;
+  config: DecodedSiegeConfig;
+  counter: '头' | '台';
+  countInputValue: string;
+  isCountInvalid: boolean;
+  civNote: string;
+  attackerTechs: readonly Tech[];
+  attackTechNames: readonly string[];
+  techsHint: string | null;
+  trimmedTechIds?: readonly number[];
+  onUnitChange: (unit: number) => void;
+  onCountInputChange: (raw: string) => void;
+  onCountChange: (value: number) => void;
+  onCivChange: (civ: string) => void;
+  onAttackerAgeChange: (aage: SiegeTargetAge) => void;
+  onTechsChange: (techs: number[]) => void;
+}
+
+export function SiegeAttackerPanel({
+  unit,
+  unitById,
+  techById,
+  config,
+  counter,
+  countInputValue,
+  isCountInvalid,
+  civNote,
+  attackerTechs,
+  attackTechNames,
+  techsHint,
+  trimmedTechIds,
+  onUnitChange,
+  onCountInputChange,
+  onCountChange,
+  onCivChange,
+  onAttackerAgeChange,
+  onTechsChange,
+}: SiegeAttackerPanelProps) {
+  const canDecrement = canStepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS);
+  const canIncrement = canStepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS);
+  const allTechsSelected = attackerTechs.length > 0 && config.techs.length === attackerTechs.length;
+  const minAttackerAge = defaultSiegeAttackerAge(unit);
+  const attackerAgeNote = siegeAttackerAgeNote(unit, config.aage);
+  const costTechNote = siegeCostTechNote(unit, attackerTechs);
+
+  return (
+    <section className="siege-panel" aria-labelledby="siege-attacker-title">
+      <h2 id="siege-attacker-title">攻方</h2>
+      <div className="siege-field">
+        <label htmlFor="siege-unit">攻城单位</label>
+        <select id="siege-unit" value={config.unit} onChange={(e) => onUnitChange(Number(e.target.value))}>
+          {SIEGE_UNIT_IDS.flatMap((id) =>
+            unitById[id]
+              ? [
+                  <option key={id} value={id}>
+                    {unitById[id]!.zh}
+                  </option>,
+                ]
+              : [],
+          )}
+        </select>
+      </div>
+      <div className="siege-field">
+        <label htmlFor="siege-count">数量</label>
+        <div className="siege-quantity">
+          <div className={isCountInvalid ? 'siege-stepper is-invalid' : 'siege-stepper'}>
+            <button
+              type="button"
+              aria-label={`减少一${counter}`}
+              disabled={!canDecrement}
+              onClick={() => onCountChange(Number(stepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS)))}
+            >
+              <Icon name="minus" />
+            </button>
+            <input
+              id="siege-count"
+              className="num"
+              type="text"
+              inputMode="numeric"
+              value={countInputValue}
+              aria-invalid={isCountInvalid ? true : undefined}
+              aria-describedby={isCountInvalid ? 'siege-count-error' : undefined}
+              onChange={(e) => onCountInputChange(e.target.value)}
+            />
+            <button
+              type="button"
+              aria-label={`增加一${counter}`}
+              disabled={!canIncrement}
+              onClick={() => onCountChange(Number(stepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS)))}
+            >
+              <Icon name="plus" />
+            </button>
+          </div>
+          <div className="siege-chips" role="group" aria-label="常用数量">
+            {[1, 4, 6].map((n) => (
+              <button type="button" className="num" key={n} aria-pressed={!isCountInvalid && config.n === n} onClick={() => onCountChange(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        {isCountInvalid && (
+          <p id="siege-count-error" className="siege-field-error">
+            <Icon name="triangle-alert" />
+            <span>
+              数量须为 <span className="num nw">1–{SIEGE_MAX_COUNT}</span> 的整数。
+            </span>
+          </p>
+        )}
+      </div>
+      <div className="siege-field">
+        <label htmlFor="siege-civ">攻方文明</label>
+        <select id="siege-civ" value={config.civ} onChange={(e) => onCivChange(e.target.value)}>
+          <option value="">不限文明（无文明加成）</option>
+          {civs.map((c) => (
+            <option key={c.en} value={c.en}>
+              {c.zh}
+            </option>
+          ))}
+        </select>
+        <p className="siege-note siege-civ-note">{civNote}</p>
+      </div>
+      <fieldset className="siege-field siege-age" data-testid="siege-attacker-age">
+        <legend>攻方时代</legend>
+        {minAttackerAge < 4 ? (
+          <div className="siege-age-group siege-age-group-2">
+            {CASTLE_ATTACKER_AGES.map((age) => (
+              <button key={age} type="button" className="siege-age-btn" aria-pressed={config.aage === age} onClick={() => onAttackerAgeChange(age)}>
+                {SIEGE_AGE_LABELS[age]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div>
+            <span className="siege-age-lock" data-testid="siege-attacker-age-lock">
+              <Icon name="crown" />
+              <span>仅限帝王时代</span>
+            </span>
+          </div>
+        )}
+        <p className="siege-note siege-age-note" data-testid="siege-attacker-age-note">
+          {attackerAgeNote}
+        </p>
+      </fieldset>
+      <fieldset className="siege-field siege-techs" data-testid="siege-attacker-techs">
+        <legend>攻方攻城科技</legend>
+        {attackerTechs.length > 0 ? (
+          <>
+            <div className="siege-techs-bar">
+              <button type="button" disabled={allTechsSelected} onClick={() => onTechsChange(attackerTechs.map((t) => t.id))}>
+                攻方满科技
+              </button>
+              <button type="button" disabled={config.techs.length === 0} onClick={() => onTechsChange([])}>
+                清空
+              </button>
+              <span className="siege-techs-count nw">
+                已选{' '}
+                <span className="num nw">
+                  {config.techs.length}/{attackerTechs.length}
+                </span>
+              </span>
+            </div>
+            <div className="siege-toggles">
+              {attackerTechs.map((t) => {
+                const checked = config.techs.includes(t.id);
+                const costOnly = isSiegeCostOnlyTech(unit, t);
+                return (
+                  <label className={checked ? 'siege-check siege-check-active' : 'siege-check'} key={t.id}>
+                    <input type="checkbox" checked={checked} onChange={() => onTechsChange(toggleSiegeTech(t.id, config.techs, attackerTechs, techById))} />
+                    <span>{t.zh}</span>
+                    {t.type === 'UniqueTech' && <span className="siege-tech-tag nw">独科</span>}
+                    {costOnly && <span className="siege-tech-tag siege-tech-tag-cost nw">造价</span>}
+                  </label>
+                );
+              })}
+            </div>
+            {costTechNote && (
+              <p className="siege-note siege-techs-hint" data-testid="siege-cost-tech-note">
+                {costTechNote}
+              </p>
+            )}
+            {techsHint && <p className="siege-note siege-techs-hint">{techsHint}</p>}
+          </>
+        ) : (
+          <p className="siege-note siege-techs-empty">{siegeTechsEmptyNote(unit, config.civ)}</p>
+        )}
+        {trimmedTechIds && trimmedTechIds.length > 0 && (
+          <p className="siege-note siege-techs-trimmed" data-testid="siege-techs-trimmed" role="status">
+            已自动移出当前攻方时代或文明不适用的科技。实际计入：{attackTechNames.length ? attackTechNames.join('、') : '无'}。
+          </p>
+        )}
+      </fieldset>
+    </section>
+  );
+}

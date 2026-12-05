@@ -7,6 +7,7 @@ import {
   decideSiegeCanonical,
   decodeSiege,
   encodeSiege,
+  isEvidenceSiegeUnit,
   isRegularSiegeUnit,
   normalizeSiegeTechs,
   siegeArmorTechs,
@@ -16,6 +17,7 @@ import {
   SIEGE_UNIT_IDS,
   toggleSiegeTech,
 } from '../../src/domain/siege';
+import { isUnitCostAttribute } from '../../src/domain/unitCostAttrs';
 import { makeSimContext, simulate } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
 import { siegeCivNote, siegeConditionSummary, siegeTechsEmptyNote, siegeTechsHint } from '../../src/features/siege/siegeDisplay';
@@ -39,8 +41,8 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     const tc = core.buildingById[109]!;
     const ctx = catalog();
 
-    // 瞿折罗：仅 67, 68（缺 75 鼓风炉、377 攻城技师）
-    expect(siegeAttackerTechs(siegeElephant, 'Gurjaras', ctx).map((t) => t.id)).toEqual([67, 68]);
+    // 瞿折罗：67, 68 + 独科造价科技 835 刹帝利（缺 75 鼓风炉、377 攻城技师）
+    expect(siegeAttackerTechs(siegeElephant, 'Gurjaras', ctx).map((t) => t.id)).toEqual([67, 68, 835]);
     const gurjaras = calculateSiege(siegeElephant, castle, 4, 'Gurjaras', [], [67, 68], ctx);
     expect(gurjaras.verified).toBe(true);
     if (gurjaras.verified) {
@@ -148,7 +150,7 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     expect(calculateSiege(batteringRam, castle, 4, 'Danes', [], [377, 1483], ctx)).toMatchObject({ verified: true, damage: 244, hits: 5, gameSeconds: 20 });
   });
 
-  it('验收 3：遍历全部 56 文明 × 11 攻城单位，精确覆盖 9 项科技且零误命中，手推炮/投石车与不限文明口径严格成立', () => {
+  it('验收 3：遍历全部 56 文明 × 12 攻城单位，精确覆盖 10 项科技（含 835 刹帝利）且零误命中，火药/投石车与不限文明口径严格成立', () => {
     const ctx = catalog();
     const castle = core.buildingById[82]!;
     const observedTechIds = new Set<number>();
@@ -158,7 +160,7 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
       for (const uid of SIEGE_UNIT_IDS) {
         const u = core.unitById[uid]!;
         const list = siegeAttackerTechs(u, civ.en, ctx);
-        if (!isRegularSiegeUnit(uid) && uid !== SIEGE_EVIDENCE_UNIT_ID) {
+        if (!isRegularSiegeUnit(uid) && !isEvidenceSiegeUnit(uid)) {
           expect(list, `${civ.en} unit ${uid} 应无攻方科技`).toEqual([]);
           continue;
         }
@@ -171,11 +173,9 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
           expect(tech.civs.includes(civ.en), `${civ.en} tech ${tech.id} 必须在 tech.civs 中`).toBe(true);
           expect(Boolean(tree['t' + tech.id]), `${civ.en} tech ${tech.id} 必须在科技树点亮`).toBe(true);
           const datEntry = DAT.techs[tech.en];
-          expect(datEntry?.combat, `${tech.en} 必须已编码`).toBe(true);
-          expect(
-            datEntry!.rules.some((r) => !r.b && r.t.includes(uid) && r.fx.some((f) => ATTACKER_STATS.has(f.s))),
-            `${tech.en} 必须命中 ${uid} 的 atk/bonus/rof`,
-          ).toBe(true);
+          const hitsCombat = Boolean(datEntry?.combat && datEntry.rules.some((r) => !r.b && r.t.includes(uid) && r.fx.some((f) => ATTACKER_STATS.has(f.s))));
+          const hitsCost = Boolean(datEntry?.eco.some((e) => isUnitCostAttribute(e.a) && e.t?.includes(uid)));
+          expect(hitsCombat || hitsCost, `${tech.en} 必须命中 ${uid} 的 atk/bonus/rof 或单位造价`).toBe(true);
         }
         // 反例：不可训练战象的马里/缅甸/保加利亚独科绝不泄漏
         for (const badId of [577, 627, 685]) {
@@ -187,8 +187,8 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
       }
     }
 
-    // DE 188329 下数据驱动全集精确为 9 项攻方科技
-    expect([...observedTechIds].sort((a, b) => a - b)).toEqual([47, 59, 67, 68, 75, 377, 454, 833, 1483]);
+    // DE 188329 下数据驱动全集精确为 10 项攻方科技（含 835 刹帝利）
+    expect([...observedTechIds].sort((a, b) => a - b)).toEqual([47, 59, 67, 68, 75, 377, 454, 833, 835, 1483]);
 
     // 显式反例：马里/缅甸/保加利亚/契丹选战象均为空，且直调 calculateSiege fail-closed
     for (const [civEn, badTech] of [
@@ -222,6 +222,7 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
       550: [],
       588: [],
       36: [377],
+      1709: [377],
     };
     for (const uid of SIEGE_UNIT_IDS) {
       const u = core.unitById[uid]!;
@@ -252,7 +253,18 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
 
     // URL 解码与往返：缺前置补全、升序去重、无 techs 时不输出
     const decoded = decodeSiege('?unit=1746&n=4&bldg=82&civ=Bengalis&techs=833,75,377,75,999', ctx);
-    expect(decoded).toEqual({ unit: 1746, n: 4, bldg: 82, civ: 'Bengalis', armor: [], techs: [67, 68, 75, 377, 833], bage: 4 });
+    expect(decoded).toEqual({
+      unit: 1746,
+      n: 4,
+      bldg: 82,
+      civ: 'Bengalis',
+      dciv: '',
+      armor: [],
+      techs: [67, 68, 75, 377, 833],
+      aage: 4,
+      bage: 4,
+      budget: 1600,
+    });
     const encoded = encodeSiege(decoded);
     expect(encoded).toBe('unit=1746&n=4&bldg=82&civ=Bengalis&techs=67%2C68%2C75%2C377%2C833');
     expect(decodeSiege('?' + encoded, ctx)).toEqual(decoded);
@@ -309,17 +321,17 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     // 攻方文明说明（含手推炮统一口径）
     expect(siegeCivNote(ele1746, '', noCivTechs, [])).toBe('未选文明：不计入文明被动加成与独特科技；当前未勾选攻方科技（基础值），可在下方勾选通用攻方科技。');
     expect(siegeCivNote(ele1746, '', noCivTechs, [377])).toBe('未选文明：不计入文明被动加成与独特科技；已计入下方勾选的通用攻方科技。');
-    expect(siegeCivNote(ele1746, 'Bengalis', bengTechs, [])).toBe('文明被动加成按单位所处时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。');
-    expect(siegeCivNote(ram548, 'Huns', [], [])).toBe('文明被动加成按单位所处时代计入；团队加成与未编码机制未计入。');
+    expect(siegeCivNote(ele1746, 'Bengalis', bengTechs, [])).toBe('文明被动加成按所选攻方时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。');
+    expect(siegeCivNote(ram548, 'Huns', [], [])).toBe('文明被动加成按所选攻方时代计入；团队加成与未编码机制未计入。');
     expect(siegeCivNote(ele1746, 'Franks', [], [])).toBe('所选文明无法训练当前单位，暂不计算。');
     expect(siegeCivNote(cannon, '', siegeAttackerTechs(cannon, '', ctx), [])).toBe(
       '未选文明：不计入文明被动加成与独特科技；当前未勾选攻方科技（基础值），可在下方勾选通用攻方科技。',
     );
     expect(siegeCivNote(cannon, '', siegeAttackerTechs(cannon, '', ctx), [377])).toBe('未选文明：不计入文明被动加成与独特科技；已计入下方勾选的通用攻方科技。');
     expect(siegeCivNote(cannon, 'Portuguese', siegeAttackerTechs(cannon, 'Portuguese', ctx), [])).toBe(
-      '文明被动加成按单位所处时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。',
+      '文明被动加成按所选攻方时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。',
     );
-    expect(siegeCivNote(cannon, 'Turks', [], [])).toBe('文明被动加成按单位所处时代计入；团队加成与未编码机制未计入。');
+    expect(siegeCivNote(cannon, 'Turks', [], [])).toBe('文明被动加成按所选攻方时代计入；团队加成与未编码机制未计入。');
     expect(siegeCivNote(cannon, 'Britons', [], [])).toBe('所选文明无法训练当前单位，暂不计算。');
     expect(siegeCivNote(mangonel, '', [], [])).toBe('未选文明：投石车系主弹与副弹结算尚未对齐，暂不参与计算。');
     expect(siegeCivNote(mangonel, 'Celts', [], [])).toBe('投石车系主弹与副弹结算尚未对齐，文明加成暂不参与计算。');
@@ -342,34 +354,36 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     expect(siegeTechsHint(ram1258, daneRam1258, core.techById)).toBe('可勾选帝王攻方科技（模拟帝王未升级形态场景）。');
     expect(siegeTechsHint(ram548, siegeAttackerTechs(ram548, 'Danes', ctx), core.techById)).toBeNull();
 
-    // 结果卡与对照表条件摘要（含目标时代与段序锁定：目标严格位于守方之前）
+    // 结果卡与对照表条件摘要（含守方时代与段序锁定）
     expect(siegeConditionSummary(ele1746, 'Bengalis', bengTechs, [67, 68, 75, 377, 833], castleArmor, [], core.techById)).toEqual({
       civText: '攻方：孟加拉',
+      attackerAgeCustom: false,
       techText: '含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派',
       techActive: true,
-      targetAgeText: '目标：帝王时代',
+      targetAgeText: '守方：通用 · 帝王时代',
       targetAgeCustom: false,
       armorText: null,
-      compareSegments: ['攻方：孟加拉；', '含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派；', '目标：帝王时代'],
-      compareLine: '攻方：孟加拉；含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派；目标：帝王时代',
+      compareSegments: ['攻方：孟加拉；', '含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派；', '守方：通用 · 帝王时代'],
+      compareLine: '攻方：孟加拉；含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派；守方：通用 · 帝王时代',
     });
     expect(
       siegeConditionSummary(ele1746, 'Hindustanis', siegeAttackerTechs(ele1746, 'Hindustanis', ctx), [67, 68, 75, 377], castleArmor, [50, 51], core.techById),
     ).toEqual({
       civText: '攻方：印度斯坦',
+      attackerAgeCustom: false,
       techText: '含攻方科技：锻造、铸铁、鼓风炉、攻城技师',
       techActive: true,
-      targetAgeText: '目标：帝王时代',
+      targetAgeText: '守方：通用 · 帝王时代',
       targetAgeCustom: false,
-      armorText: '守方：石工术、建筑学',
-      compareSegments: ['攻方：印度斯坦；', '含攻方科技：锻造、铸铁、鼓风炉、攻城技师；', '目标：帝王时代；', '守方：石工术、建筑学'],
-      compareLine: '攻方：印度斯坦；含攻方科技：锻造、铸铁、鼓风炉、攻城技师；目标：帝王时代；守方：石工术、建筑学',
+      armorText: '守方科技：石工术、建筑学',
+      compareSegments: ['攻方：印度斯坦；', '含攻方科技：锻造、铸铁、鼓风炉、攻城技师；', '守方：通用 · 帝王时代；', '守方科技：石工术、建筑学'],
+      compareLine: '攻方：印度斯坦；含攻方科技：锻造、铸铁、鼓风炉、攻城技师；守方：通用 · 帝王时代；守方科技：石工术、建筑学',
     });
     expect(siegeConditionSummary(ele1746, '', noCivTechs, [67, 68, 75, 377], castleArmor, [], core.techById)).toMatchObject({
       civText: '攻方：不限文明',
       techText: '含通用攻方科技：锻造、铸铁、鼓风炉、攻城技师',
       techActive: true,
-      targetAgeText: '目标：帝王时代',
+      targetAgeText: '守方：通用 · 帝王时代',
       targetAgeCustom: false,
     });
     expect(siegeConditionSummary(ele1746, '', noCivTechs, [], castleArmor, [], core.techById)).toMatchObject({
@@ -383,7 +397,7 @@ describe('Issue 1469: 攻城拆建筑攻方核心攻城科技引擎与展示', (
     expect(siegeConditionSummary(cannon, 'Turks', [], [], castleArmor, [], core.techById)).toMatchObject({
       techText: '无适用攻方科技（基础值）',
       techActive: false,
-      targetAgeText: '目标：帝王时代',
+      targetAgeText: '守方：通用 · 帝王时代',
       targetAgeCustom: false,
     });
   });

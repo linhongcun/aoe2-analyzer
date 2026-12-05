@@ -432,15 +432,15 @@ describe('Issue 1410 / Issue 1521 / Issue 1532: 八国同源经济告警去重�
 
 describe('Issue 1410: 攻城拆建筑接入南亚装甲战象 (1744) 与攻城战象 (1746)', () => {
   it('单位顺序、量词函数、URL 编解码与单位详情入口正确', () => {
-    expect(SIEGE_UNIT_IDS).toEqual([1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36]);
+    expect(SIEGE_UNIT_IDS).toEqual([1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36, 1709]);
     expect(siegeUnitCounter(1744)).toBe('头');
     expect(siegeUnitCounter(1746)).toBe('头');
-    for (const id of [1258, 422, 548, 331, 1942, 280, 550, 588, 36]) {
+    for (const id of [1258, 422, 548, 331, 1942, 280, 550, 588, 36, 1709]) {
       expect(siegeUnitCounter(id)).toBe('台');
     }
 
     const decoded = decodeSiege('?unit=1744&n=4&bldg=82&civ=Gurjaras', CORE);
-    expect(decoded).toEqual({ unit: 1744, n: 4, bldg: 82, civ: 'Gurjaras', armor: [], techs: [], bage: 3 });
+    expect(decoded).toEqual({ unit: 1744, n: 4, bldg: 82, civ: 'Gurjaras', dciv: '', armor: [], techs: [], aage: 3, bage: 3, budget: 1600 });
     expect(encodeSiege(decoded)).toBe('unit=1744&n=4&bldg=82&civ=Gurjaras');
 
     expect(siegeUnitEntryVerified(armoredElephant, castle)).toBe(true);

@@ -1,57 +1,61 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { civByEn, civs, type Core } from '../../data';
+import { civByEn, type Core } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
-import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
   calculateSiege,
   decideSiegeCanonical,
   decodeSiegeWithTrim,
+  defaultSiegeAttackerAge,
   defaultSiegeTargetAge,
   encodeSiege,
+  normalizeSiegeConfig,
+  parseSiegeBudgetInput,
   parseSiegeCountInput,
   siegeArmorTechs,
   siegeAttackerTechs,
   siegeUnitCounter,
-  SIEGE_MANGONEL_IDS,
-  SIEGE_MANGONEL_REASON,
-  SIEGE_MAX_COUNT,
   SIEGE_AGE_LABELS,
-  SIEGE_STONE_DEFENSE_REASON,
-  SIEGE_UNIT_IDS,
-  toggleSiegeTech,
+  SIEGE_MAX_COUNT,
   type SiegeConfig,
+  type SiegeTargetAge,
 } from '../../domain/siege';
+import type { SiegeBudgetBreakableRow, SiegeBudgetUnbreakableRow } from '../../domain/siegeBudgetCompare';
 import type { Trees } from '../../domain/types';
-import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { Loading } from '../../shared/ui/widgets';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { Loading } from '../../shared/ui/widgets';
+import { SiegeAttackerPanel } from './SiegeAttackerPanel';
 import { SiegeCompareTable } from './SiegeCompareTable';
-import { TractionSiegeResult } from './TractionSiegeResult';
+import { SiegeResultCard } from './SiegeResultCard';
 import { SiegeTargetPanel } from './SiegeTargetPanel';
-import {
-  formatSiegeRealSeconds,
-  formatSiegeSeconds,
-  siegeArmorEmptyNote,
-  siegeCivNote,
-  siegeConditionSummary,
-  siegeTargetAgeNote,
-  siegeTechsEmptyNote,
-  siegeTechsHint,
-  tractionSiegeTechHint,
-} from './siegeDisplay';
+import { TractionSiegeResult } from './TractionSiegeResult';
+import { siegeArmorEmptyNote, siegeCivNote, siegeConditionSummary, siegeTargetAgeNote, siegeTechsHint, tractionSiegeTechHint } from './siegeDisplay';
 import './siege.css';
 
-const ONE_REASON = new Set([SIEGE_MANGONEL_REASON, SIEGE_STONE_DEFENSE_REASON]);
-const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
-const unverifiedBody = (reason: string) => (ONE_REASON.has(reason) ? reason : `${reason} 核实前不显示击数与用时，避免给出错误数字。`);
+interface DraftState {
+  search: string;
+  fromSearch?: string;
+  value: string;
+}
+
+interface TrimNoticeState {
+  search: string;
+  techIds: number[];
+  armorIds: number[];
+}
+
+const loadBudgetCompare = () => import('./SiegeBudgetCompare').then((m) => ({ default: m.SiegeBudgetCompare }));
+const LazySiegeBudgetCompare = lazy(loadBudgetCompare);
 
 export default function Siege() {
   const core = useCore();
   const trees = useTrees();
+  useEffect(() => {
+    void loadBudgetCompare();
+  }, []);
   return core && trees ? (
     <SiegeTool core={core} trees={trees} />
   ) : (
@@ -71,31 +75,48 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const u = core.unitById[config.unit]!;
   const b = core.buildingById[config.bldg]!;
   const defaultBage = defaultSiegeTargetAge(u);
-  const canonical = '?' + encodeSiege(config, defaultBage);
+  const defaultAage = defaultSiegeAttackerAge(u);
+  const canonical = '?' + encodeSiege(config, defaultBage, defaultAage);
+
   const [observed, setObserved] = useState({ key: location.key, search: location.search });
-  const [countDraft, setCountDraft] = useState<{ search: string; fromSearch?: string; value: string } | null>(null);
-  const [trimNotice, setTrimNotice] = useState<{ search: string; ids: number[] } | null>(null);
+  const [countDraft, setCountDraft] = useState<DraftState | null>(null);
+  const [budgetDraft, setBudgetDraft] = useState<DraftState | null>(null);
+  const [trimNotice, setTrimNotice] = useState<TrimNoticeState | null>(null);
+
   const locationChanged = observed.key !== location.key || observed.search !== location.search;
   const syncedDraft = locationChanged
     ? navigationType === 'REPLACE' && countDraft?.search === location.search
       ? { search: location.search, value: countDraft.value }
       : null
     : countDraft;
+  const syncedBudgetDraft = locationChanged
+    ? navigationType === 'REPLACE' && budgetDraft?.search === location.search
+      ? { search: location.search, value: budgetDraft.value }
+      : null
+    : budgetDraft;
   const syncedTrimNotice = locationChanged ? (navigationType === 'REPLACE' && trimNotice?.search === location.search ? trimNotice : null) : trimNotice;
+
   if (locationChanged) {
     setObserved({ key: location.key, search: location.search });
     if (syncedDraft !== countDraft) setCountDraft(syncedDraft);
+    if (syncedBudgetDraft !== budgetDraft) setBudgetDraft(syncedBudgetDraft);
     if (syncedTrimNotice !== trimNotice) setTrimNotice(syncedTrimNotice);
   }
   // 原始脏串在规范 replace 前解码出的裁剪事实只随这次过渡保留；干净刷新/POP 不会重播。
-  if (!locationChanged && decoded.trimmedTechs.length && canonical !== location.search && trimNotice?.search !== canonical) {
-    setTrimNotice({ search: canonical, ids: decoded.trimmedTechs });
+  const hasUrlTrim = decoded.trimmedTechs.length > 0 || decoded.trimmedArmor.length > 0;
+  if (!locationChanged && hasUrlTrim && canonical !== location.search && trimNotice?.search !== canonical) {
+    setTrimNotice({ search: canonical, techIds: decoded.trimmedTechs, armorIds: decoded.trimmedArmor });
   }
+
   const activeDraft = syncedDraft && (syncedDraft.search === location.search || syncedDraft.fromSearch === location.search) ? syncedDraft.value : null;
   const isCountInvalid = activeDraft !== null;
   const countInputValue = activeDraft ?? String(config.n);
-  const canDecrement = canStepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS);
-  const canIncrement = canStepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS);
+
+  const activeBudgetDraft =
+    syncedBudgetDraft && (syncedBudgetDraft.search === location.search || syncedBudgetDraft.fromSearch === location.search) ? syncedBudgetDraft.value : null;
+  const isBudgetInvalid = activeBudgetDraft !== null;
+  const budgetInputValue = activeBudgetDraft ?? String(config.budget);
+
   // HashRouter 的 replace 导航调用 history.replaceState，保持分享状态且不堆积编辑历史。
   // 读地址栏而不是这次渲染的 location：下一次导航可能已经写进 hash，旧的 replace 不能把它盖回去。
   useEffect(() => {
@@ -103,69 +124,125 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       navigate({ pathname: '/siege', search: canonical }, { replace: true });
     }
   }, [canonical, location.search, navigate]);
+
   const [garrison, setGarrison] = useState(false);
-  const share = useShareLink({ stateKey: JSON.stringify([canonical, activeDraft]) });
-  const attackerTechs = useMemo(() => siegeAttackerTechs(u, config.civ, catalog), [u, config.civ, catalog]);
-  const result = isCountInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog, config.bage);
-  const armorTechs = siegeArmorTechs(b);
+  const share = useShareLink({ stateKey: JSON.stringify([canonical, activeDraft, activeBudgetDraft]) });
+
+  const attackerTechs = useMemo(() => siegeAttackerTechs(u, config.civ, catalog, config.aage), [u, config.civ, catalog, config.aage]);
+  const armorTechs = useMemo(() => siegeArmorTechs(b, config.dciv, catalog), [b, config.dciv, catalog]);
+  const result = isCountInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog, config.bage, config.aage, config.dciv);
+
   const counter = siegeUnitCounter(u.id);
   const isTraction = u.id === 1942;
   const civNote = siegeCivNote(u, config.civ, attackerTechs, config.techs);
   const techsHint = isTraction ? tractionSiegeTechHint(attackerTechs, config.techs) : siegeTechsHint(u, attackerTechs, core.techById);
   const targetAgeNote = useMemo(() => siegeTargetAgeNote(b), [b]);
-  const conditions = siegeConditionSummary(u, config.civ, attackerTechs, config.techs, armorTechs, config.armor, core.techById, config.bage);
-  const allTechsSelected = attackerTechs.length > 0 && config.techs.length === attackerTechs.length;
+  const conditions = siegeConditionSummary(
+    u,
+    config.civ,
+    attackerTechs,
+    config.techs,
+    armorTechs,
+    config.armor,
+    core.techById,
+    config.bage,
+    config.aage,
+    config.dciv,
+  );
   const attackTechNames = attackerTechs.filter((t) => config.techs.includes(t.id)).map((t) => t.zh);
   const armorTechNames = armorTechs.filter((t) => config.armor.includes(t.id)).map((t) => core.techById[t.id]!.zh);
-  const trimmedTechIds = syncedTrimNotice?.search === location.search ? syncedTrimNotice.ids : undefined;
+  const trimmedTechIds = syncedTrimNotice?.search === location.search ? syncedTrimNotice.techIds : undefined;
+  const trimmedArmorIds = syncedTrimNotice?.search === location.search ? syncedTrimNotice.armorIds : undefined;
+
   const zhCiv = config.civ ? (civByEn(config.civ)?.zh ?? config.civ) : '不限文明';
+  const zhDefender = config.dciv ? (civByEn(config.dciv)?.zh ?? config.dciv) : '通用';
   const tractionCompareSegments = [
     `攻方：${zhCiv}；`,
     `攻方科技：${attackTechNames.length ? attackTechNames.join('、') : '无'}；`,
-    `目标：${SIEGE_AGE_LABELS[config.bage]}时代；`,
+    `守方：${zhDefender} · ${SIEGE_AGE_LABELS[config.bage]}时代；`,
     `守方科技：${armorTechNames.length ? armorTechNames.join('、') : '无'}`,
   ];
   const canonicalShareUrl = () => `${window.location.href.split('#')[0]}#/siege${canonical}`;
-  const title = (
-    <>
-      <span className="num nw">
-        {config.n} {counter}
-      </span>
-      {u.zh} 拆 {b.zh}
-    </>
-  );
+
   const update = (patch: Partial<SiegeConfig>) => {
-    const clearsDraft = patch.n !== undefined;
+    const clearsCountDraft = patch.n !== undefined;
+    const clearsBudgetDraft = patch.budget !== undefined;
     const nextUnitId = patch.unit ?? config.unit;
     const nextUnit = core.unitById[nextUnitId] ?? u;
     const nextDefaultBage = defaultSiegeTargetAge(nextUnit);
+    const nextDefaultAage = defaultSiegeAttackerAge(nextUnit);
     const nextBage = patch.bage ?? (patch.unit !== undefined && patch.unit !== config.unit && config.bage === defaultBage ? nextDefaultBage : config.bage);
-    const merged: SiegeConfig = { ...config, ...patch, bage: nextBage };
-    const nextDecoded = decodeSiegeWithTrim('?' + encodeSiege(merged, nextDefaultBage), catalog);
+    const nextAage =
+      patch.aage !== undefined
+        ? (Math.max(nextDefaultAage, patch.aage) as SiegeTargetAge)
+        : patch.unit !== undefined && patch.unit !== config.unit && config.aage === defaultAage
+          ? nextDefaultAage
+          : (Math.max(nextDefaultAage, config.aage) as SiegeTargetAge);
+
+    const merged: SiegeConfig = { ...config, ...patch, aage: nextAage, bage: nextBage };
+    const nextDecoded = normalizeSiegeConfig(merged, catalog);
     const next = nextDecoded.config;
-    const nextSearch = '?' + encodeSiege(next, defaultSiegeTargetAge(core.unitById[next.unit] ?? nextUnit));
-    if (clearsDraft) {
+    const resolvedNextUnit = core.unitById[next.unit] ?? nextUnit;
+    const nextSearch = '?' + encodeSiege(next, defaultSiegeTargetAge(resolvedNextUnit), defaultSiegeAttackerAge(resolvedNextUnit));
+
+    if (clearsCountDraft) {
       setCountDraft(null);
     } else if (activeDraft !== null) {
       setCountDraft(
         nextSearch !== location.search ? { search: nextSearch, fromSearch: location.search, value: activeDraft } : { search: nextSearch, value: activeDraft },
       );
     }
-    if (nextDecoded.trimmedTechs.length) setTrimNotice({ search: nextSearch, ids: nextDecoded.trimmedTechs });
-    else if (trimNotice) setTrimNotice(null);
+    if (clearsBudgetDraft) {
+      setBudgetDraft(null);
+    } else if (activeBudgetDraft !== null) {
+      setBudgetDraft(
+        nextSearch !== location.search
+          ? { search: nextSearch, fromSearch: location.search, value: activeBudgetDraft }
+          : { search: nextSearch, value: activeBudgetDraft },
+      );
+    }
+
+    if (nextDecoded.trimmedTechs.length > 0 || nextDecoded.trimmedArmor.length > 0) {
+      setTrimNotice({ search: nextSearch, techIds: nextDecoded.trimmedTechs, armorIds: nextDecoded.trimmedArmor });
+    } else if (trimNotice) {
+      setTrimNotice(null);
+    }
     if (next.bldg !== config.bldg) setGarrison(false);
     if (nextSearch !== location.search) {
       navigate({ pathname: '/siege', search: nextSearch }, { replace: true });
     }
   };
+
   const changeCount = (value: number) => update({ n: Math.max(1, Math.min(SIEGE_MAX_COUNT, value)) });
   const onCountChange = (raw: string) => {
     const parsed = parseSiegeCountInput(raw);
     if (parsed === null) {
       setCountDraft(canonical !== location.search ? { search: canonical, fromSearch: location.search, value: raw } : { search: canonical, value: raw });
-    } else update({ n: parsed });
+    } else {
+      update({ n: parsed });
+    }
   };
+  const onBudgetChange = (raw: string) => {
+    const parsed = parseSiegeBudgetInput(raw);
+    if (parsed === null) {
+      setBudgetDraft(canonical !== location.search ? { search: canonical, fromSearch: location.search, value: raw } : { search: canonical, value: raw });
+    } else {
+      update({ budget: parsed });
+    }
+  };
+  const handleApplyBudgetRow = (row: SiegeBudgetBreakableRow | SiegeBudgetUnbreakableRow) => {
+    update({
+      unit: row.unitId,
+      n: row.count,
+      civ: row.repCiv,
+      aage: row.attackerAge,
+      techs: [...row.techIds],
+      bage: config.bage,
+    });
+  };
+
   const resultId = isCountInvalid ? 'siege-invalid-title' : result?.verified ? 'siege-result-title' : result ? 'siege-unverified-why' : undefined;
+  const showCompareTable = !isCountInvalid && Boolean(result?.verified || result?.code === 'unbuildable' || result?.code === 'unbreakable');
   const shareControls = share.manualLink ? (
     <div className="siege-share">
       <label className="siege-field">
@@ -185,7 +262,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
             '按数量和目标建筑，估算主弹理想命中时的齐射轮数与用时。'
           ) : (
             <>
-              几台攻城单位拆掉一座建筑要多久：击数、游戏秒、<span className="num">1.7</span> 倍速度下的现实秒。
+              按攻守配置估算拆掉一座建筑所需的击数、游戏秒与 <span className="num">1.7</span> 倍速下的现实秒。
             </>
           )
         }
@@ -208,139 +285,41 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       />
       <div className="siege-grid">
         <div className="siege-inputs">
-          <section className="siege-panel" aria-labelledby="siege-attacker-title">
-            <h2 id="siege-attacker-title">攻方</h2>
-            <div className="siege-field">
-              <label htmlFor="siege-unit">攻城单位</label>
-              <select id="siege-unit" value={config.unit} onChange={(e) => update({ unit: Number(e.target.value) })}>
-                {SIEGE_UNIT_IDS.flatMap((id) =>
-                  core.unitById[id]
-                    ? [
-                        <option key={id} value={id}>
-                          {core.unitById[id]!.zh}
-                        </option>,
-                      ]
-                    : [],
-                )}
-              </select>
-            </div>
-            <div className="siege-field">
-              <label htmlFor="siege-count">数量</label>
-              <div className="siege-quantity">
-                <div className={isCountInvalid ? 'siege-stepper is-invalid' : 'siege-stepper'}>
-                  <button
-                    type="button"
-                    aria-label={`减少一${counter}`}
-                    disabled={!canDecrement}
-                    onClick={() => changeCount(Number(stepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS)))}
-                  >
-                    <Icon name="minus" />
-                  </button>
-                  <input
-                    id="siege-count"
-                    className="num"
-                    type="text"
-                    inputMode="numeric"
-                    value={countInputValue}
-                    aria-invalid={isCountInvalid ? true : undefined}
-                    aria-describedby={isCountInvalid ? 'siege-count-error' : undefined}
-                    onChange={(e) => onCountChange(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`增加一${counter}`}
-                    disabled={!canIncrement}
-                    onClick={() => changeCount(Number(stepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS)))}
-                  >
-                    <Icon name="plus" />
-                  </button>
-                </div>
-                <div className="siege-chips" role="group" aria-label="常用数量">
-                  {[1, 4, 6].map((n) => (
-                    <button type="button" className="num" key={n} aria-pressed={!isCountInvalid && config.n === n} onClick={() => changeCount(n)}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {isCountInvalid && (
-                <p id="siege-count-error" className="siege-field-error">
-                  <Icon name="triangle-alert" />
-                  <span>
-                    数量须为 <span className="num nw">1–{SIEGE_MAX_COUNT}</span> 的整数。
-                  </span>
-                </p>
-              )}
-            </div>
-            <div className="siege-field">
-              <label htmlFor="siege-civ">攻方文明</label>
-              <select id="siege-civ" value={config.civ} onChange={(e) => update({ civ: e.target.value })}>
-                <option value="">不限文明（无文明加成）</option>
-                {civs.map((c) => (
-                  <option key={c.en} value={c.en}>
-                    {c.zh}
-                  </option>
-                ))}
-              </select>
-              <p className="siege-note siege-civ-note">{civNote}</p>
-            </div>
-            <fieldset className="siege-field siege-techs" data-testid="siege-attacker-techs">
-              <legend>攻方攻城科技</legend>
-              {attackerTechs.length > 0 ? (
-                <>
-                  <div className="siege-techs-bar">
-                    <button type="button" disabled={allTechsSelected} onClick={() => update({ techs: attackerTechs.map((t) => t.id) })}>
-                      攻方满科技
-                    </button>
-                    <button type="button" disabled={config.techs.length === 0} onClick={() => update({ techs: [] })}>
-                      清空
-                    </button>
-                    <span className="siege-techs-count nw">
-                      已选{' '}
-                      <span className="num nw">
-                        {config.techs.length}/{attackerTechs.length}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="siege-toggles">
-                    {attackerTechs.map((t) => {
-                      const checked = config.techs.includes(t.id);
-                      return (
-                        <label className={checked ? 'siege-check siege-check-active' : 'siege-check'} key={t.id}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => update({ techs: toggleSiegeTech(t.id, config.techs, attackerTechs, core.techById) })}
-                          />
-                          <span>{t.zh}</span>
-                          {t.type === 'UniqueTech' && <span className="siege-tech-tag nw">独科</span>}
-                        </label>
-                      );
-                    })}
-                  </div>
-                  {techsHint && <p className="siege-note siege-techs-hint">{techsHint}</p>}
-                  {trimmedTechIds && trimmedTechIds.length > 0 && (
-                    <p className="siege-note siege-techs-trimmed" data-testid="siege-techs-trimmed" role="status">
-                      未计入此配置不适用的科技。实际计入：{attackTechNames.length ? attackTechNames.join('、') : '无'}。
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="siege-note siege-techs-empty">{siegeTechsEmptyNote(u, config.civ)}</p>
-              )}
-            </fieldset>
-          </section>
+          <SiegeAttackerPanel
+            unit={u}
+            unitById={core.unitById}
+            techById={core.techById}
+            config={config}
+            counter={counter}
+            countInputValue={countInputValue}
+            isCountInvalid={isCountInvalid}
+            civNote={civNote}
+            attackerTechs={attackerTechs}
+            attackTechNames={attackTechNames}
+            techsHint={techsHint}
+            trimmedTechIds={trimmedTechIds}
+            onUnitChange={(unit) => update({ unit })}
+            onCountInputChange={onCountChange}
+            onCountChange={changeCount}
+            onCivChange={(civ) => update({ civ })}
+            onAttackerAgeChange={(aage) => update({ aage })}
+            onTechsChange={(techs) => update({ techs })}
+          />
           <SiegeTargetPanel
             buildings={core.buildings}
             selectedBuilding={b}
+            defenderCiv={config.dciv}
             targetAge={config.bage}
             targetAgeNote={targetAgeNote}
-            emptyArmorNote={siegeArmorEmptyNote(u, b)}
+            emptyArmorNote={siegeArmorEmptyNote(u, b, config.dciv)}
             armorTechs={armorTechs}
             selectedArmor={config.armor}
+            armorTechNames={armorTechNames}
+            trimmedArmorIds={trimmedArmorIds}
             techById={core.techById}
             garrison={garrison}
             onBuildingChange={(bldg) => update({ bldg })}
+            onDefenderCivChange={(dciv) => update({ dciv })}
             onTargetAgeChange={(bage) => update({ bage })}
             onArmorChange={(armor) => update({ armor })}
             onGarrisonChange={setGarrison}
@@ -368,85 +347,24 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
             </section>
           ) : (
             <div aria-live="polite" aria-atomic="true">
-              {isTraction && result ? (
-                <TractionSiegeResult
-                  u={u}
-                  b={b}
-                  config={config}
-                  counter={counter}
-                  result={result}
-                  attackTechNames={attackTechNames}
-                  armorTechNames={armorTechNames}
-                />
-              ) : result?.verified ? (
-                <section className="siege-result" data-testid="siege-result" aria-labelledby="siege-result-title">
-                  <h2 id="siege-result-title" className="calc-dock-target" tabIndex={-1}>
-                    {title}
-                  </h2>
-                  <div className="siege-conds" data-testid="siege-conditions">
-                    <span className="siege-cond nw">{conditions.civText}</span>
-                    <span className={conditions.techActive ? 'siege-cond siege-cond-active' : 'siege-cond siege-cond-muted'}>
-                      {conditions.techActive && <Icon name="flask-conical" />}
-                      <span>{conditions.techText}</span>
-                    </span>
-                    <span
-                      className={conditions.targetAgeCustom ? 'siege-cond siege-cond-active siege-cond-target' : 'siege-cond siege-cond-target'}
-                      data-testid="siege-cond-target"
-                    >
-                      <span className="nw">{conditions.targetAgeText}</span>
-                      <span aria-hidden="true"> · </span>
-                      <span className="num nw">{result.targetHp} HP</span>
-                    </span>
-                    {conditions.armorText && <span className="siege-cond">{conditions.armorText}</span>}
-                  </div>
-                  <dl className="siege-metrics">
-                    <div>
-                      <dt>击数</dt>
-                      <dd className="num" data-testid="siege-hits">
-                        {result.hits}
-                      </dd>
-                    </div>
-                    <div className="siege-primary">
-                      <dt>游戏秒</dt>
-                      <dd className="num" data-testid="siege-game-seconds">
-                        {formatSiegeSeconds(result.gameSeconds)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>现实秒</dt>
-                      <dd className="num" data-testid="siege-real-seconds">
-                        {formatSiegeRealSeconds(result.realSeconds)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="siege-result-foot">
-                    <span>
-                      现实秒 = 游戏秒 ÷ <span className="num">1.7</span>（标准速度）
-                    </span>
-                    <span className="siege-data">
-                      <Icon name="database" />
-                      <span className="num">DE {__DATA_SOURCES__.patch.build}</span>
-                    </span>
-                  </div>
-                </section>
-              ) : (
-                result && (
-                  <section className="siege-unverified" data-testid="siege-unverified" role="status" aria-labelledby="siege-unverified-why">
-                    <h2 id="siege-unverified-why" className="calc-dock-target" tabIndex={-1}>
-                      <Icon name="circle-alert" />
-                      {SIEGE_MANGONEL_IDS.includes(u.id) ? '规则未核实' : '数据未核实'}，暂不计算
-                    </h2>
-                    <p data-testid="siege-unverified-reason">{unverifiedBody(result.reason)}</p>
-                    <div className="siege-gap-feedback">
-                      <FeedbackLink kind="data" label="反馈数据缺口" />
-                    </div>
-                  </section>
-                )
-              )}
+              {result &&
+                (isTraction ? (
+                  <TractionSiegeResult
+                    u={u}
+                    b={b}
+                    config={config}
+                    counter={counter}
+                    result={result}
+                    attackTechNames={attackTechNames}
+                    armorTechNames={armorTechNames}
+                  />
+                ) : (
+                  <SiegeResultCard u={u} b={b} config={config} counter={counter} result={result} conditions={conditions} />
+                ))}
             </div>
           )}
           {shareControls}
-          {!isCountInvalid && result?.verified && (
+          {showCompareTable && (
             <SiegeCompareTable
               unit={u}
               counter={counter}
@@ -467,6 +385,26 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           )}
         </div>
       </div>
+      <Suspense
+        fallback={
+          <section className="sbg-section" aria-label="同预算拆当前建筑横向对照">
+            <Loading />
+          </section>
+        }
+      >
+        <LazySiegeBudgetCompare
+          config={config}
+          targetBuilding={b}
+          targetHpFallback={result?.verified ? result.targetHp : result?.unbreakable ? result.unbreakable.targetHp : null}
+          armorTechNames={armorTechNames}
+          catalog={catalog}
+          budgetInputValue={budgetInputValue}
+          isBudgetInvalid={isBudgetInvalid}
+          onBudgetChange={onBudgetChange}
+          onBudgetChip={(budget) => update({ budget })}
+          onApplyRow={handleApplyBudgetRow}
+        />
+      </Suspense>
     </section>
   );
 }

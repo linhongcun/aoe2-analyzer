@@ -34,7 +34,7 @@ for (const [width, theme] of [
 
     // 同组合对照表全部 5 行均给出有效击数与用时，零「暂不计算 · 数据待补」
     const comparison = page.getByTestId('siege-compare');
-    await expect(comparison.getByText('暂不计算 · 数据待补', { exact: true })).toHaveCount(0);
+    await expect(comparison.getByText('暂不计算 · 数据未核实', { exact: true })).toHaveCount(0);
     await expect(comparison.getByRole('row', { name: /城镇中心/ })).toContainText('13');
     await expect(comparison.getByRole('row', { name: /城堡/ })).toContainText('32.5');
     await expect(comparison.getByRole('row', { name: /瞭望箭塔/ })).toContainText('0.0');
@@ -59,7 +59,7 @@ for (const [width, theme] of [
     await page.getByRole('checkbox', { name: '石工术', exact: true }).uncheck();
     await page.getByRole('checkbox', { name: '建筑学', exact: true }).uncheck();
     await metrics(page, 6, '27.63', '16.3');
-    await expect(comparison.getByText('暂不计算 · 数据待补', { exact: true })).toHaveCount(0);
+    await expect(comparison.getByText('暂不计算 · 数据未核实', { exact: true })).toHaveCount(0);
     await expect(comparison.getByRole('row', { name: /城镇中心/ })).toContainText('11.05');
 
     // 分享链接与视口布局：零横向溢出，全部 .num/.nw 单行不折行
@@ -81,21 +81,22 @@ for (const [width, theme] of [
       }
     }
 
-    // 真实未覆盖反例 1：不可训练手推炮文明（Britons）→ 拒算且反馈链接含完整 URL 与手推炮
+    // 真实反例 1：不可训练手推炮文明（Britons）→ 琥珀不可训练停算卡
     await page.getByLabel('攻方文明', { exact: true }).selectOption('Britons');
-    await expect(page.getByTestId('siege-unverified')).toContainText('数据未核实，暂不计算');
+    await expect(page.getByTestId('siege-unverified')).toHaveAttribute('data-state', 'untrainable');
+    await expect(page.getByTestId('siege-unverified')).toContainText('该文明不可训练');
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
     await expect(page.getByTestId('siege-compare')).toHaveCount(0);
-    const feedback = page.getByTestId('siege-unverified').getByRole('link', { name: '反馈数据缺口' });
-    const issue = new URL((await feedback.getAttribute('href'))!);
-    expect(issue.searchParams.get('body')).toContain(page.url());
-    expect(issue.searchParams.get('title') + issue.searchParams.get('body')).toContain('手推炮');
 
-    // 真实未覆盖反例 2：未收录建筑（12 兵营）→ 拒算；切回大型箭塔（235）恢复计算
+    // 真实未覆盖反例 2：未收录建筑（12 兵营）→ 拒算且反馈链接含完整 URL 与手推炮；切回大型箭塔（235）恢复计算
     await page.getByLabel('攻方文明', { exact: true }).selectOption('Turks');
     await page.getByLabel('目标建筑', { exact: true }).selectOption('12');
     await expect(page.getByTestId('siege-unverified')).toContainText('数据未核实，暂不计算');
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
+    const feedback = page.getByTestId('siege-unverified').getByRole('link', { name: '反馈数据缺口' });
+    const issue = new URL((await feedback.getAttribute('href'))!);
+    expect(issue.searchParams.get('body')).toContain(page.url());
+    expect(issue.searchParams.get('title') + issue.searchParams.get('body')).toContain('手推炮');
     await page.getByLabel('目标建筑', { exact: true }).selectOption('235');
     await metrics(page, 3, '13', '7.6');
 

@@ -10,7 +10,7 @@ const castle = CORE.buildingById[82]!;
 const keep = CORE.buildingById[235]!;
 const tc = CORE.buildingById[109]!;
 const barracks = CORE.buildingById[12]!;
-const attacker = SIEGE_EVIDENCE.attacker;
+const attacker = SIEGE_EVIDENCE.attackers['36']!;
 const defender = SIEGE_EVIDENCE.buildings['82']!;
 
 const CANNON_CIVS = [
@@ -309,6 +309,7 @@ describe('Issue 1064 / 1489 / 1629 pinned direct cannon hit', () => {
     const stoneWall = CORE.buildingById[117]!;
     expect(verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 4, { ...SIEGE_EVIDENCE, coverage: [] })).toBeUndefined();
     expect(verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 4, { ...SIEGE_EVIDENCE, schemaVersion: 2 })).toBeUndefined();
+    expect(verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 4, { ...SIEGE_EVIDENCE, schemaVersion: 3 })).toBeUndefined();
     expect(verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 4, { ...SIEGE_EVIDENCE, schemaVersion: 99 })).toBeUndefined();
     expect(verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 0)).toBeUndefined();
     expect(verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 5)).toBeUndefined();
@@ -372,16 +373,16 @@ describe('Issue 1064 / 1489 / 1629 pinned direct cannon hit', () => {
 
   it('keeps valid selected techs/civs in URLs while independently refusing unsupported results', () => {
     const unsupported = decodeSiege('?unit=36&n=2&bldg=82&civ=Britons&armor=50', CORE);
-    expect(unsupported).toEqual({ unit: 36, n: 2, bldg: 82, civ: 'Britons', armor: [50], techs: [], bage: 4 });
+    expect(unsupported).toEqual({ unit: 36, n: 2, bldg: 82, civ: 'Britons', dciv: '', armor: [50], techs: [], aage: 4, bage: 4, budget: 1600 });
     expect(decodeSiege('?' + encodeSiege(unsupported), CORE)).toEqual(unsupported);
     expect(calculateSiege(cannon, castle, unsupported.n, unsupported.civ, unsupported.armor).verified).toBe(false);
 
     const uncoveredBldg = decodeSiege('?unit=36&n=4&bldg=12&civ=Ethiopians', CORE);
-    expect(uncoveredBldg).toEqual({ unit: 36, n: 4, bldg: 12, civ: 'Ethiopians', armor: [], techs: [], bage: 4 });
+    expect(uncoveredBldg).toEqual({ unit: 36, n: 4, bldg: 12, civ: 'Ethiopians', dciv: '', armor: [], techs: [], aage: 4, bage: 4, budget: 1600 });
     expect(calculateSiege(cannon, barracks, uncoveredBldg.n, uncoveredBldg.civ, uncoveredBldg.armor).verified).toBe(false);
 
     const supported = decodeSiege('?unit=36&n=4&bldg=82&civ=Ethiopians&armor=51,50', CORE);
-    expect(supported).toEqual({ unit: 36, n: 4, bldg: 82, civ: 'Ethiopians', armor: [50, 51], techs: [], bage: 4 });
+    expect(supported).toEqual({ unit: 36, n: 4, bldg: 82, civ: 'Ethiopians', dciv: '', armor: [50, 51], techs: [], aage: 4, bage: 4, budget: 1600 });
     expect(decodeSiege('?' + encodeSiege(supported), CORE)).toEqual(supported);
     expect(calculateSiege(cannon, castle, supported.n, supported.civ, supported.armor)).toMatchObject({
       verified: true,

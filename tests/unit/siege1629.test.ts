@@ -219,7 +219,7 @@ describe('Issue 1629: 手推炮攻城技师（377）与目标建筑四时代自�
     const castle = core.buildingById[82]!;
 
     const feudalWall = decodeSiege('?unit=1258&n=1&bldg=117&bage=2', ctx);
-    expect(feudalWall).toEqual({ unit: 1258, n: 1, bldg: 117, civ: '', armor: [], techs: [], bage: 2 });
+    expect(feudalWall).toEqual({ unit: 1258, n: 1, bldg: 117, civ: '', dciv: '', armor: [], techs: [], aage: 3, bage: 2, budget: 1600 });
     const encodedFeudal = encodeSiege(feudalWall, defaultSiegeTargetAge(ram));
     expect(encodedFeudal).toBe('unit=1258&n=1&bldg=117&bage=2');
     expect(decodeSiege('?' + encodedFeudal, ctx)).toEqual(feudalWall);
@@ -254,7 +254,7 @@ describe('Issue 1629: 手推炮攻城技师（377）与目标建筑四时代自�
       1665: '城楼基础生命随时代成长：黑暗 625 HP，封建 1250 HP，城堡 1500 HP，帝王 2250 HP（近/远甲随时代提升）。',
       49: '攻城武器厂基础生命随时代成长：黑暗至城堡 1500 HP，帝王 1750 HP（帝王近/远甲 +1/+1）。',
     };
-    const nonGrowingNote = '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑与下方对照表。';
+    const nonGrowingNote = '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑、守方文明跨时代加成与下方对照表。';
 
     let nonGrowingCount = 0;
     for (const b of core.buildings) {
@@ -283,13 +283,14 @@ describe('Issue 1629: 手推炮攻城技师（377）与目标建筑四时代自�
     );
     expect(summary).toEqual({
       civText: '攻方：葡萄牙',
+      attackerAgeCustom: false,
       techText: '含攻方科技：攻城技师',
       techActive: true,
-      targetAgeText: '目标：封建时代',
+      targetAgeText: '守方：通用 · 封建时代',
       targetAgeCustom: true,
-      armorText: '守方：石工术、建筑学',
-      compareSegments: ['攻方：葡萄牙；', '含攻方科技：攻城技师；', '目标：封建时代；', '守方：石工术、建筑学'],
-      compareLine: '攻方：葡萄牙；含攻方科技：攻城技师；目标：封建时代；守方：石工术、建筑学',
+      armorText: '守方科技：石工术、建筑学',
+      compareSegments: ['攻方：葡萄牙；', '含攻方科技：攻城技师；', '守方：通用 · 封建时代；', '守方科技：石工术、建筑学'],
+      compareLine: '攻方：葡萄牙；含攻方科技：攻城技师；守方：通用 · 封建时代；守方科技：石工术、建筑学',
     });
   });
 

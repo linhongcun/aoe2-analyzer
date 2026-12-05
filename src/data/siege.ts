@@ -53,12 +53,13 @@ export interface SiegeCoverageEntry {
 export interface SiegeEvidence {
   readonly schemaVersion: number;
   readonly classes: Readonly<Record<string, string>>;
-  readonly attacker: SiegeCombatEvidence & { readonly id: number };
+  readonly attackers: Readonly<Record<string, SiegeCombatEvidence & { readonly id: number }>>;
   readonly buildings: Readonly<Record<string, SiegeCombatEvidence>>;
   readonly civModifiers: Readonly<Record<string, SiegeCivModifier>>;
   readonly armorTechs: Readonly<Record<string, SiegeArmorTechEvidence>>;
   readonly attackerTechs: Readonly<Record<string, SiegeAttackerTechEvidence>>;
   readonly ageAutoBuildings: Readonly<Record<string, SiegeAgeAutoBuildingEvidence>>;
+  readonly defenderClass13Invariant: boolean;
   readonly coverage: readonly SiegeCoverageEntry[];
 }
 

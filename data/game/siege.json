@@ -67,78 +67,6 @@
       "verified": true
     }
   },
-  "attacker": {
-    "armors": [
-      [
-        4,
-        2
-      ],
-      [
-        3,
-        5
-      ],
-      [
-        20,
-        0
-      ],
-      [
-        23,
-        0
-      ],
-      [
-        31,
-        0
-      ]
-    ],
-    "armorsComplete": true,
-    "attacks": [
-      [
-        11,
-        200
-      ],
-      [
-        16,
-        40
-      ],
-      [
-        4,
-        40
-      ],
-      [
-        20,
-        20
-      ],
-      [
-        13,
-        40
-      ],
-      [
-        37,
-        40
-      ]
-    ],
-    "attacksComplete": true,
-    "baseArmor": 10000,
-    "class": 13,
-    "hp": 80,
-    "id": 36,
-    "modifiers": {
-      "accuracy": 100,
-      "blastDamage": 1.0,
-      "bonusResistance": 0.0,
-      "chargeEvent": 0,
-      "chargeType": 0,
-      "flank": 1.0,
-      "maxProjectiles": 1,
-      "projectiles": 1.0,
-      "rear": 0.0,
-      "reflection": 0.0,
-      "secondaryProjectile": -1,
-      "specialAbility": 0
-    },
-    "modifiersVerified": true,
-    "reload": 6.5
-  },
   "attackerTechs": {
     "377": {
       "attackMul": [
@@ -163,6 +91,152 @@
         ]
       ],
       "verified": true
+    }
+  },
+  "attackers": {
+    "1709": {
+      "armors": [
+        [
+          4,
+          2
+        ],
+        [
+          3,
+          6
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          23,
+          0
+        ],
+        [
+          31,
+          0
+        ]
+      ],
+      "armorsComplete": true,
+      "attacks": [
+        [
+          11,
+          250
+        ],
+        [
+          16,
+          50
+        ],
+        [
+          4,
+          50
+        ],
+        [
+          20,
+          20
+        ],
+        [
+          13,
+          50
+        ],
+        [
+          37,
+          50
+        ]
+      ],
+      "attacksComplete": true,
+      "baseArmor": 10000,
+      "class": 13,
+      "hp": 90,
+      "id": 1709,
+      "modifiers": {
+        "accuracy": 100,
+        "blastDamage": 1.0,
+        "bonusResistance": 0.0,
+        "chargeEvent": 0,
+        "chargeType": 0,
+        "flank": 1.0,
+        "maxProjectiles": 1,
+        "projectiles": 1.0,
+        "rear": 0.0,
+        "reflection": 0.0,
+        "secondaryProjectile": -1,
+        "specialAbility": 0
+      },
+      "modifiersVerified": true,
+      "reload": 6.5
+    },
+    "36": {
+      "armors": [
+        [
+          4,
+          2
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          23,
+          0
+        ],
+        [
+          31,
+          0
+        ]
+      ],
+      "armorsComplete": true,
+      "attacks": [
+        [
+          11,
+          200
+        ],
+        [
+          16,
+          40
+        ],
+        [
+          4,
+          40
+        ],
+        [
+          20,
+          20
+        ],
+        [
+          13,
+          40
+        ],
+        [
+          37,
+          40
+        ]
+      ],
+      "attacksComplete": true,
+      "baseArmor": 10000,
+      "class": 13,
+      "hp": 80,
+      "id": 36,
+      "modifiers": {
+        "accuracy": 100,
+        "blastDamage": 1.0,
+        "bonusResistance": 0.0,
+        "chargeEvent": 0,
+        "chargeType": 0,
+        "flank": 1.0,
+        "maxProjectiles": 1,
+        "projectiles": 1.0,
+        "rear": 0.0,
+        "reflection": 0.0,
+        "secondaryProjectile": -1,
+        "specialAbility": 0
+      },
+      "modifiersVerified": true,
+      "reload": 6.5
     }
   },
   "audit": {
@@ -774,6 +848,131 @@
         "relevantAutoTechs": [],
         "relevantTeamCommands": [],
         "relevantTreeCommands": []
+      }
+    },
+    "defenderClass13": {
+      "auditedDefenderCivCount": 63,
+      "auditedDefenderCivs": [
+        "Gaia",
+        "British",
+        "French",
+        "Goths",
+        "Teutons",
+        "Japanese",
+        "Chinese",
+        "Byzantine",
+        "Persians",
+        "Saracens",
+        "Turks",
+        "Vikings",
+        "Mongols",
+        "Celts",
+        "Spanish",
+        "Aztecs",
+        "Mayan",
+        "Huns",
+        "Koreans",
+        "Italians",
+        "Hindustanis",
+        "Incas",
+        "Magyars",
+        "Slavs",
+        "Portuguese",
+        "Ethiopians",
+        "Malians",
+        "Berbers",
+        "Khmer",
+        "Malay",
+        "Burmese",
+        "Vietnamese",
+        "Bulgarians",
+        "Tatars",
+        "Cumans",
+        "Lithuanians",
+        "Burgundians",
+        "Sicilians",
+        "Poles",
+        "Bohemians",
+        "Dravidians",
+        "Bengalis",
+        "Gurjaras",
+        "Romans",
+        "Armenians",
+        "Georgians",
+        "Achaemenids",
+        "Athenians",
+        "Spartans",
+        "Shu",
+        "Wu",
+        "Wei",
+        "Jurchens",
+        "Khitans",
+        "Macedonians",
+        "Thracians",
+        "Puru",
+        "Muisca",
+        "Mapuche",
+        "Tupi",
+        "Saxons",
+        "Varangians",
+        "Danes"
+      ],
+      "effectHits": 0,
+      "playableDefenderCivCount": 56,
+      "rawBuildingsEqual": true
+    },
+    "howitzer": {
+      "chemistryRelevantCommands": [],
+      "civId": 39,
+      "civs": [
+        "Bohemians"
+      ],
+      "commandsSha256": "b637363b3b62cb55e3411cf56c87a8941b29792bd57f95b15dbe0cd5a33b1704",
+      "datName": "Bohemians",
+      "relevantAutoTechs": [],
+      "relevantTeamCommands": [],
+      "relevantTreeCommands": [],
+      "siegeEngineersVerified": true,
+      "uniqueTech": {
+        "commandsSha256": "11c453bf67d833852a035d9d1960312b2556df7f00ef48c23d24b3d7c5e1e287",
+        "effect": 811,
+        "location": 82,
+        "name": "Wagenburg Tactics",
+        "relevantCommands": [
+          {
+            "A": 1709,
+            "B": -1,
+            "C": 5,
+            "D": 1.100000023841858,
+            "Type": 5
+          }
+        ],
+        "requires": [
+          102,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "tech": 784
+      },
+      "unit": 1709,
+      "upgradeTech": {
+        "commandsSha256": "f47bbf155429e757541fbcc5244fa99e319316b099e712b2b075cb32063c1094",
+        "effect": 814,
+        "location": 49,
+        "name": "Houfnice",
+        "relevantAttrCommands": [],
+        "requires": [
+          103,
+          188,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "tech": 787
       }
     },
     "rawCivsCompared": [
@@ -2038,8 +2237,231 @@
       ],
       "status": "verified",
       "unit": 36
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 82,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 235,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 109,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 79,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 234,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        [],
+        [
+          50
+        ],
+        [
+          51
+        ],
+        [
+          50,
+          51
+        ]
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 236,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 117,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 155,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
+    },
+    {
+      "armors": [
+        []
+      ],
+      "attackerTechs": [
+        [],
+        [
+          377
+        ]
+      ],
+      "building": 487,
+      "civs": [
+        "",
+        "Bohemians"
+      ],
+      "status": "verified",
+      "unit": 1709
     }
   ],
+  "defenderClass13Invariant": true,
   "meta": {
     "dat": {
       "commit": "e293dc106b0f3b0ceac2db98409fbcc5c921190b",
@@ -2061,11 +2483,12 @@
     },
     "engineVerifiedInPinnedBuild": false,
     "fields": [
-      "Civs[Gaia/British + 25 cannon civs].Units[36/82/235/109/79/234/236/117/155/487].hit_points",
+      "Civs[Gaia/British + 25 cannon civs].Units[36/1709/82/235/109/79/234/236/117/155/487].hit_points",
+      "Civs[all 63 non-RoR civs].Units[82/235/109/79/234/236/117/155/487] (class 13 & baseArmor invariance)",
       "Unit.type_50.attacks/armours/base_armor/reload_time",
       "Unit.type_50.bonus_damage_resistance/damage_reflection/blast_damage/accuracy_percent",
       "Unit.creatable.total_projectiles/max_total_projectiles/secondary_projectile_unit/special_ability/charge_type/charge_event/rear_attack_modifier/flank_attack_modifier",
-      "Techs[25 cannon civs automatic/47/50/51/71/101/102/103/377], Effects[25 cannon civs tech_tree_id/team_bonus_id]"
+      "Techs[25 cannon civs automatic/47/50/51/71/101/102/103/377/784/787], Effects[all effects class-13/baseArmor scan + 25 cannon civs tech_tree_id/team_bonus_id]"
     ],
     "generatedBy": "scripts/siege_build.py",
     "mechanics": {
@@ -2074,7 +2497,7 @@
       "sha256": "8d03cb7b4f3de5e3bdc64acb5b110f376fc2f86b833c8b44db58a6ec8c63e7c8",
       "url": "https://raw.githubusercontent.com/Divy1211/AoE2DE_UGC_Guide/5d8cdd0e269b20c7084bfff8793c35b50a4b5d6f/docs/general/damage_calculation.md"
     },
-    "model": "flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses, optional attacker Siege Engineers (377), building age-auto HP rules (Tech 71/102), and defender Masonry/Architecture only; no other optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack",
+    "model": "flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses for 36/1709, optional attacker Siege Engineers (377), building age-auto HP rules (Tech 71/102), defender Masonry/Architecture and audited class-13/baseArmor invariance across all 63 non-RoR civs for buildingSim-sourced defender hp/ma/pa/barm/bdr/regenPerMin; no other optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack",
     "patch": "DE Update 188329 (2026-10-28)",
     "techtree": {
       "commit": "e56728e76b7d08301fba7b18d5f16bc8554c109a",
@@ -2084,5 +2507,5 @@
       "sha256": "e21b3d22d5101257a62fc6298377314852f929c12b0c997a9e986919658fd460"
     }
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

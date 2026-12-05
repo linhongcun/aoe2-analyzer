@@ -1,11 +1,20 @@
-/** issue 1469 / 1629：攻城拆建筑页面的攻方口径说明、空态文案、前置链提示、跨时代成长说明与结果条件摘要纯函数。 */
+/** issue 1469 / 1629 / 1873：攻城拆建筑页面的攻守口径说明、空态文案、前置链提示、跨时代成长说明与结果摘要纯函数。 */
 import { civByEn } from '../../data';
 import { buildingBase } from '../../domain/buildingSim';
 import { ageAutoGenericFx } from '../../domain/genericEffects';
 import { prereqChain } from '../../domain/prereq';
-import { defaultSiegeTargetAge, SIEGE_AGE_LABELS, SIEGE_MANGONEL_IDS, SIEGE_TARGET_AGES, type SiegeTargetAge } from '../../domain/siege';
+import {
+  defaultSiegeAttackerAge,
+  defaultSiegeTargetAge,
+  isSiegeCostOnlyTech,
+  SIEGE_AGE_LABELS,
+  SIEGE_MANGONEL_IDS,
+  SIEGE_TARGET_AGES,
+  type SiegeDefenderTech,
+  type SiegeTargetAge,
+} from '../../domain/siege';
 import { applyEffects } from '../../domain/simulator';
-import type { Building, Tech, Unit } from '../../domain/types';
+import type { Building, Cost, Tech, Unit } from '../../domain/types';
 
 // 用 codePoint 构造右箭头分隔符，规避 ESLint iconRestrictions 对字面量箭头字符的拦截。
 const CHAIN_SEP = ` ${String.fromCodePoint(0x2192)} `;
@@ -13,9 +22,29 @@ const CHAIN_SEP = ` ${String.fromCodePoint(0x2192)} `;
 export const formatSiegeSeconds = (n: number) => String(Number(n.toFixed(2)));
 // 现实秒按稿保留 1 位小数（75 -> 44.1）。
 export const formatSiegeRealSeconds = (n: number) => n.toFixed(1);
+export const formatSiegeDamage = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1))));
+export const formatRegenAmount = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
+export const formatBudgetNumber = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1))));
+
+const COST_LABELS: readonly [keyof Cost, string][] = [
+  ['Food', '食'],
+  ['Wood', '木'],
+  ['Gold', '金'],
+  ['Stone', '石'],
+];
+
+export function costEntries(cost: Cost): { unit: string; value: number }[] {
+  const out: { unit: string; value: number }[] = [];
+  for (const [key, unit] of COST_LABELS) {
+    const v = cost[key];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) out.push({ unit, value: v });
+  }
+  return out;
+}
 
 export interface SiegeConditionSummary {
   civText: string;
+  attackerAgeCustom: boolean;
   techText: string;
   techActive: boolean;
   targetAgeText: string;
@@ -42,9 +71,31 @@ export function siegeCivNote(u: Unit, civ: string, availableTechs: readonly Tech
       : '未选文明：不计入文明被动加成与独特科技；当前未勾选攻方科技（基础值），可在下方勾选通用攻方科技。';
   }
   if (!u.civs.includes(civ)) return '所选文明无法训练当前单位，暂不计算。';
+  if (u.id === 1709 && civ === 'Bohemians') {
+    return '榴弹炮为波希米亚独有帝王升级；已按固定 .dat 完整护甲类别与攻城技师审计核算。';
+  }
   return availableTechs.length > 0
-    ? '文明被动加成按单位所处时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。'
-    : '文明被动加成按单位所处时代计入；团队加成与未编码机制未计入。';
+    ? '文明被动加成按所选攻方时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。'
+    : '文明被动加成按所选攻方时代计入；团队加成与未编码机制未计入。';
+}
+
+/** 攻方时代说明文案。 */
+export function siegeAttackerAgeNote(u: Unit, attackerAge: SiegeTargetAge): string {
+  if (defaultSiegeAttackerAge(u) >= 4) {
+    return '该单位仅在帝王时代解锁，攻方时代固定为帝王。';
+  }
+  if (attackerAge >= 4) {
+    return '已切至攻方帝王时代（保留未升级兵形），同步计入帝王文明被动与可用帝王攻方科技。';
+  }
+  return '当前按城堡攻方计算；切至帝王可模拟「帝王保留未升级兵形」并启用帝王攻方科技与帝王文明被动。';
+}
+
+/** 守方文明下拉框下方说明文案。 */
+export function siegeDefenderCivNote(b: Building, dciv: string): string {
+  if (!dciv) return '未选守方文明：仅按通用建筑基础值、目标时代成长与通用防御科技结算。';
+  const zh = civByEn(dciv)?.zh ?? dciv;
+  if (!b.civs.includes(dciv)) return `${zh}无法建造${b.zh}，暂不计算。`;
+  return `已按${zh}的建筑文明加成与可用防御科技结算（与建筑模拟器同源）。`;
 }
 
 /** 无适用攻方科技时的空态说明。 */
@@ -54,14 +105,52 @@ export function siegeTechsEmptyNote(u: Unit, civ: string): string {
   return '当前文明对该单位没有已编码的攻方攻城科技。';
 }
 
-export function siegeArmorEmptyNote(u: Unit, b: Building): string | undefined {
-  if (u.id === 1942 && b.id === 117) return '石墙不支持石工术、建筑学，未提供守方科技选项。';
-  return undefined;
+/** 无适用守方防御科技时的空态说明（显式隔离石墙 117 与城堡科技围墙 379）。 */
+export function siegeArmorEmptyNote(_u: Unit, b: Building, dciv = ''): string {
+  if (dciv && !b.civs.includes(dciv)) return '所选守方文明无法建造当前建筑，未提供守方防御科技选项。';
+  if (b.id === 117) return '石墙不适用石工术、建筑学，且「围墙」为城堡／城楼生命科技，不作用于石墙建筑。';
+  return '当前建筑没有可核实的守方防御科技，未提供选项。';
+}
+
+/** 守方防御科技按需提示：围墙防混淆附注与已选独科说明。 */
+export function siegeDefenderTechNotes(
+  armorTechs: readonly SiegeDefenderTech[],
+  selectedArmor: readonly number[],
+): { hoardingsNote: string | null; selectedUniqueNotes: readonly string[] } {
+  const hoardingsNote = armorTechs.some((t) => t.id === 379) ? '「围墙」为帝王城堡生命科技（增加生命），不作用于石墙建筑。' : null;
+  const selectedUniqueNotes: string[] = [];
+  if (selectedArmor.includes(7)) selectedUniqueNotes.push('堡垒：仅折减额外伤害 25%，基础近战与穿刺伤害全额保留。');
+  if (selectedArmor.includes(996)) selectedUniqueNotes.push('强化堡垒：每游戏分钟回复 500 HP（约 8.33 HP/秒），上限不超过满血。');
+  if (selectedArmor.includes(462)) selectedUniqueNotes.push('长城：城墙与箭塔生命 +30%。');
+  return { hoardingsNote, selectedUniqueNotes };
+}
+
+/** 纯造价攻方科技的条件提示（如瞿折罗刹帝利）。 */
+export function siegeCostTechNote(u: Unit, availableTechs: readonly Tech[]): string | null {
+  const costOnly = availableTechs.filter((t) => isSiegeCostOnlyTech(u, t));
+  if (!costOnly.length) return null;
+  return `${costOnly.map((t) => t.zh).join('、')}仅降低单兵训练价与提升同预算可造数，不改变单发伤害。`;
+}
+
+/** 不可训练停算文案。 */
+export function siegeUntrainableReason(u: Unit, civ: string): string {
+  const zh = civByEn(civ)?.zh ?? civ;
+  if (u.id === 1942) return `${zh}无法训练牵引抛石机。可换为魏、蜀或吴，也可更换攻城单位。`;
+  if (u.civs.length <= 6) {
+    const names = u.civs.map((c) => civByEn(c)?.zh ?? c).join('、');
+    return `${zh}无法训练${u.zh}。${u.zh}仅限${names}训练，可切换攻方文明或更换攻城单位。`;
+  }
+  return `${zh}无法训练${u.zh}。${u.zh}仅限可训练该单位的 ${u.civs.length} 个文明训练，可切换攻方文明或更换攻城单位。`;
+}
+
+/** 不可建造停算文案。 */
+export function siegeUnbuildableReason(b: Building, dciv: string): string {
+  const zh = civByEn(dciv)?.zh ?? dciv;
+  return `${zh}无法建造${b.zh}。可切换守方文明或更换目标建筑。`;
 }
 
 /** 目标建筑跨时代自动成长说明：由通用时代自动规则实时派生，零硬编码建筑名单或血量常量。 */
 export function siegeTargetAgeNote(b: Building): string | null {
-  // 缺生命或生命被写成 null 时，时代/守方科技乘加会把 null 误算成 0；输入侧解释和结果一样必须停住，不显示 NaN/假 HP。
   if (!Number.isFinite(b.hp) || b.hp <= 0 || !Number.isFinite(b.ma) || !Number.isFinite(b.pa)) return null;
   const state = buildingBase(b);
   const snaps: { age: SiegeTargetAge; hp: number; ma: number; pa: number }[] = [];
@@ -72,7 +161,7 @@ export function siegeTargetAgeNote(b: Building): string | null {
   const first = snaps[0]!;
   const last = snaps[snaps.length - 1]!;
   if (snaps.every((s) => s.hp === first.hp && s.ma === first.ma && s.pa === first.pa)) {
-    return '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑与下方对照表。';
+    return '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑、守方文明跨时代加成与下方对照表。';
   }
   const runs: { start: SiegeTargetAge; end: SiegeTargetAge; hp: number }[] = [];
   for (const s of snaps) {
@@ -146,8 +235,12 @@ export function siegeConditionSummary(
   selectedArmor: readonly number[],
   techById: Record<number, Tech>,
   targetAge: SiegeTargetAge = defaultSiegeTargetAge(u),
+  attackerAge: SiegeTargetAge = defaultSiegeAttackerAge(u),
+  defenderCiv = '',
 ): SiegeConditionSummary {
-  const civText = civ ? `攻方：${civByEn(civ)?.zh ?? civ}` : '攻方：不限文明';
+  const civZh = civ ? (civByEn(civ)?.zh ?? civ) : '不限文明';
+  const attackerAgeCustom = attackerAge > defaultSiegeAttackerAge(u);
+  const civText = attackerAgeCustom ? `攻方：${civZh} · ${SIEGE_AGE_LABELS[attackerAge]}（城堡兵形）` : `攻方：${civZh}`;
   const selectedSet = new Set(selectedTechs);
   const selectedNames = availableTechs.filter((t) => selectedSet.has(t.id)).map((t) => t.zh);
   let techText: string;
@@ -160,14 +253,16 @@ export function siegeConditionSummary(
   } else {
     techText = '无攻方科技（基础值）';
   }
-  const targetAgeText = `目标：${SIEGE_AGE_LABELS[targetAge]}时代`;
-  const targetAgeCustom = targetAge !== defaultSiegeTargetAge(u);
+  const dcivZh = defenderCiv ? (civByEn(defenderCiv)?.zh ?? defenderCiv) : '通用';
+  const targetAgeText = `守方：${dcivZh} · ${SIEGE_AGE_LABELS[targetAge]}时代`;
+  const targetAgeCustom = targetAge !== defaultSiegeTargetAge(u) || defenderCiv !== '';
   const armorNames = armorTechs.filter((t) => selectedArmor.includes(t.id)).map((t) => techById[t.id]!.zh);
-  const armorText = armorNames.length > 0 ? `守方：${armorNames.join('、')}` : null;
+  const armorText = armorNames.length > 0 ? `守方科技：${armorNames.join('、')}` : null;
   const parts = [civText, techText, targetAgeText, ...(armorText ? [armorText] : [])];
   const compareSegments = parts.map((part, index) => (index < parts.length - 1 ? `${part}；` : part));
   return {
     civText,
+    attackerAgeCustom,
     techText,
     techActive,
     targetAgeText,

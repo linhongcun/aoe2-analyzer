@@ -29,30 +29,53 @@ class Siege1064(unittest.TestCase):
         # Small reconstruction from committed evidence, independent of the
         # ignored local extraction cache. Production --check re-reads .dat.
         saved = json.loads((ROOT / 'data/game/siege.json').read_text())
-        combat = {'36': saved['attacker'], **saved['buildings']}
+        all_playable_civs = [c['en'] for c in json.loads((ROOT / 'data/game/civs.json').read_text())]
+        combat = {
+            '36': saved['attackers']['36'],
+            '1709': saved['attackers']['1709'],
+            **saved['buildings'],
+        }
         base = {uid: {k: v for k, v in obj.items() if k not in
                       ['id', 'attacksComplete', 'armorsComplete', 'modifiersVerified']}
                 for uid, obj in combat.items()}
-        self.raw = {name: copy.deepcopy(base) for name in siege.RAW_CIVS}
+        bldg_base = {str(bid): base[str(bid)] for bid in siege.BUILDING_IDS}
+
+        audited_def_civs = saved['audit']['defenderClass13']['auditedDefenderCivs']
+        self.raw = {}
+        for name in audited_def_civs:
+            self.raw[name] = copy.deepcopy(base if name in siege.RAW_CIVS else bldg_base)
 
         self.tt = {
             'civs': {
-                **{civ: {'Unit': [36], 'Tech': [377] if civ in siege.CANNON_SE_CIVS else []} for civ in siege.CANNON_CIVS},
-                'Britons': {'Unit': [4], 'Tech': [377]},
+                civ: {
+                    'Unit': ([36] if civ in siege.CANNON_CIVS else []) + ([1709] if civ == siege.HOWITZER_CIV else []),
+                    'Tech': [377] if civ in siege.CANNON_SE_CIVS else [],
+                }
+                for civ in all_playable_civs
             },
             'data': {'Unit': {}, 'Building': {}},
         }
         for uid, obj in base.items():
-            self.tt['data']['Unit' if uid == '36' else 'Building'][uid] = {
+            self.tt['data']['Unit' if uid in ('36', '1709') else 'Building'][uid] = {
                 'HP': obj['hp'], 'ReloadTime': obj['reload'],
                 'Attacks': [{'Class': c, 'Amount': n} for c, n in obj['attacks']],
                 'Armours': [{'Class': c, 'Amount': n} for c, n in obj['armors']]}
 
         civ_audits = saved['audit']['civs']
-        max_cid = max(entry['id'] for entry in civ_audits.values())
-        civs = [{'Name': 'other', 'TechTreeID': 0, 'TeamBonusID': 0} for _ in range(max_cid + 1)]
-        civs[0] = {'Name': 'Gaia', 'TechTreeID': 0, 'TeamBonusID': 0}
-        civs[1] = {'Name': 'British', 'TechTreeID': 0, 'TeamBonusID': 0}
+        used_cids = {0: 'Gaia', 1: 'British'}
+        for entry in civ_audits.values():
+            used_cids[entry['id']] = entry['datName']
+        remaining_names = [n for n in audited_def_civs if n not in used_cids.values()]
+        max_cid = max(max(used_cids.keys()), len(audited_def_civs) - 1)
+        civs = [None] * (max_cid + 1)
+        for cid, dname in used_cids.items():
+            civs[cid] = {'Name': dname, 'TechTreeID': 0, 'TeamBonusID': 0}
+        rem_iter = iter(remaining_names)
+        for idx in range(len(civs)):
+            if civs[idx] is None:
+                civs[idx] = {'Name': next(rem_iter), 'TechTreeID': 0, 'TeamBonusID': 0}
+        for extra in rem_iter:
+            civs.append({'Name': extra, 'TechTreeID': 0, 'TeamBonusID': 0})
 
         techs = [{'Civ': -1, 'Name': '', 'RequiredTechs': [-1] * 6, 'ResearchLocation': -1, 'EffectID': -1} for _ in range(1200)]
         effects = [{'Name': '', 'EffectCommands': []} for _ in range(1500)]
@@ -76,6 +99,20 @@ class Siege1064(unittest.TestCase):
                 }
                 if rec['effect'] >= 0:
                     effects[rec['effect']] = {'Name': rec['name'], 'EffectCommands': copy.deepcopy(rec['commands'])}
+
+        how = saved['audit']['howitzer']
+        up = how['upgradeTech']
+        techs[up['tech']] = {
+            'Civ': how['civId'], 'Name': up['name'], 'RequiredTechs': copy.deepcopy(up['requires']),
+            'ResearchLocation': up['location'], 'EffectID': up['effect'],
+        }
+        effects[up['effect']] = {'Name': up['name'], 'EffectCommands': [{'Type': 3, 'A': 36, 'B': 1709, 'C': -1, 'D': 0.0}]}
+        ut = how['uniqueTech']
+        techs[ut['tech']] = {
+            'Civ': how['civId'], 'Name': ut['name'], 'RequiredTechs': copy.deepcopy(ut['requires']),
+            'ResearchLocation': ut['location'], 'EffectID': ut['effect'],
+        }
+        effects[ut['effect']] = {'Name': ut['name'], 'EffectCommands': copy.deepcopy(ut['relevantCommands'])}
 
         chem = saved['audit']['chemistry']
         techs[chem['tech']] = {
@@ -150,8 +187,14 @@ class Siege1064(unittest.TestCase):
 
     def test_exact_coverage_and_zero_vs_absence_survive_generation(self):
         result = self.generate()
-        self.assertEqual(result['schemaVersion'], 3)
-        self.assertEqual(len(result['coverage']), 18)
+        self.assertEqual(result['schemaVersion'], 4)
+        self.assertEqual(set(result['attackers'].keys()), {'36', '1709'})
+        self.assertTrue(result['defenderClass13Invariant'])
+        self.assertEqual(result['audit']['defenderClass13']['auditedDefenderCivCount'], 63)
+        self.assertEqual(result['audit']['defenderClass13']['playableDefenderCivCount'], 56)
+        self.assertEqual(result['audit']['defenderClass13']['effectHits'], 0)
+        self.assertTrue(result['audit']['defenderClass13']['rawBuildingsEqual'])
+        self.assertEqual(len(result['coverage']), 27)
         expanded = {
             (entry['unit'], entry['building'], civ, tuple(armor), tuple(at))
             for entry in result['coverage']
@@ -160,15 +203,24 @@ class Siege1064(unittest.TestCase):
             for at in entry['attackerTechs']
         }
         se_civs = {'', *siege.CANNON_SE_CIVS}
-        expected = {
+        expected_36 = {
             (36, bid, civ, armor, at)
             for civ in ('', *siege.CANNON_CIVS)
             for bid in siege.BUILDING_IDS
             for armor in (((), (50,), (51,), (50, 51)) if bid in siege.ARMOR_TECH_BUILDING_IDS else ((),))
             for at in (((), (377,)) if civ in se_civs else ((),))
         }
-        self.assertEqual(len(expanded), 1107)
-        self.assertEqual(expanded, expected)
+        expected_1709 = {
+            (1709, bid, civ, armor, at)
+            for civ in ('', siege.HOWITZER_CIV)
+            for bid in siege.BUILDING_IDS
+            for armor in (((), (50,), (51,), (50, 51)) if bid in siege.ARMOR_TECH_BUILDING_IDS else ((),))
+            for at in ((), (377,))
+        }
+        self.assertEqual(len(expected_36), 1107)
+        self.assertEqual(len(expected_1709), 108)
+        self.assertEqual(len(expanded), 1215)
+        self.assertEqual(expanded, expected_36 | expected_1709)
         for bid in ('82', '109'):
             self.assertNotIn(13, dict(result['buildings'][bid]['armors']))
             self.assertEqual(result['buildings'][bid]['baseArmor'], 10000)
@@ -214,13 +266,13 @@ class Siege1064(unittest.TestCase):
             self.generate()
 
     def test_new_class_or_modifier_requires_audit(self):
-        for c in self.raw.values():
-            c['36']['attacks'].append([999, 100])
+        for name in siege.RAW_CIVS:
+            self.raw[name]['36']['attacks'].append([999, 100])
         with self.assertRaisesRegex(ValueError, 'Unknown attack class'):
             self.generate()
         self.setUp()
-        for c in self.raw.values():
-            c['36']['modifiers']['projectiles'] = 2
+        for name in siege.RAW_CIVS:
+            self.raw[name]['36']['modifiers']['projectiles'] = 2
         with self.assertRaisesRegex(ValueError, 'modifier'):
             self.generate()
         self.setUp()
@@ -229,14 +281,90 @@ class Siege1064(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'resistance/reflection'):
             self.generate()
 
+    def test_howitzer_1709_tampering_requires_audit(self):
+        # Trainable civ set drift
+        self.tt['civs']['Franks']['Unit'].append(1709)
+        with self.assertRaisesRegex(ValueError, 'Trainable howitzer civ set mismatch'):
+            self.generate()
+
+        # Raw 1709 modifier drift
+        self.setUp()
+        for name in siege.RAW_CIVS:
+            self.raw[name]['1709']['modifiers']['blastDamage'] = 2
+        with self.assertRaisesRegex(ValueError, 'howitzer modifier'):
+            self.generate()
+
+        # Bohemians tech tree gaining 1709 reload command
+        self.setUp()
+        boh_cid = self.civ_audits['Bohemians']['id']
+        boh_tree = self.d['Civs'][boh_cid]['TechTreeID']
+        self.d['Effects'][boh_tree]['EffectCommands'].append({'Type': 5, 'A': 1709, 'B': -1, 'C': 10, 'D': 0.9})
+        with self.assertRaisesRegex(ValueError, 'Bohemians tree howitzer effect'):
+            self.generate()
+
+        # Houfnice upgrade tech (787) adding attribute command on 1709
+        self.setUp()
+        eff787 = self.d['Techs'][787]['EffectID']
+        self.d['Effects'][eff787]['EffectCommands'].append({'Type': 4, 'A': 1709, 'B': -1, 'C': 9, 'D': float((11 << 8) | 10)})
+        with self.assertRaisesRegex(ValueError, 'Houfnice \\(787\\)'):
+            self.generate()
+
+        # Wagenburg Tactics (784) adding damage command on 1709
+        self.setUp()
+        eff784 = self.d['Techs'][784]['EffectID']
+        self.d['Effects'][eff784]['EffectCommands'].append({'Type': 4, 'A': 1709, 'B': -1, 'C': 9, 'D': float((4 << 8) | 5)})
+        with self.assertRaisesRegex(ValueError, 'Wagenburg Tactics \\(784\\)'):
+            self.generate()
+
+        # Chemistry (47) hitting 1709
+        self.setUp()
+        chem_eff = self.d['Techs'][47]['EffectID']
+        self.d['Effects'][chem_eff]['EffectCommands'].append({'Type': 4, 'A': 1709, 'B': -1, 'C': 9, 'D': float((4 << 8) | 1)})
+        with self.assertRaisesRegex(ValueError, 'Chemistry affects howitzer combat'):
+            self.generate()
+
+    def test_defender_class13_invariant_tampering_requires_audit(self):
+        # Non-cannon playable civ (Chinese) altering raw building 82 baseArmor
+        self.raw['Chinese']['82']['baseArmor'] = 500
+        with self.assertRaisesRegex(ValueError, 'Defender raw building combat override.*Chinese'):
+            self.generate()
+
+        # Non-cannon playable civ (Chinese) adding class 13 armor on building 82
+        self.setUp()
+        self.raw['Chinese']['82']['armors'].append([13, 0])
+        with self.assertRaisesRegex(ValueError, 'Defender raw building combat override.*Chinese'):
+            self.generate()
+
+        # Missing non-cannon playable civ from raw extraction
+        self.setUp()
+        del self.raw['Chinese']
+        with self.assertRaisesRegex(ValueError, 'Missing raw defender building extraction'):
+            self.generate()
+
+        # Effect modifying baseArmor (C=7) on audited building 82
+        self.setUp()
+        self.d['Effects'][900]['EffectCommands'].append({'Type': 0, 'A': 82, 'B': -1, 'C': 7, 'D': 0.0})
+        with self.assertRaisesRegex(ValueError, 'baseArmor \\(C=7\\)'):
+            self.generate()
+
+        # Effect modifying class 13 armor (C=8) on wall class 27
+        self.setUp()
+        self.d['Effects'][901]['EffectCommands'].append({'Type': 4, 'A': -1, 'B': 27, 'C': 8, 'D': float((13 << 8) | 5)})
+        with self.assertRaisesRegex(ValueError, 'class 13 armor'):
+            self.generate()
+
+        # Effect modifying class 13 armor (C=8) via wildcard (-1, -1)
+        self.setUp()
+        self.d['Effects'][902]['EffectCommands'].append({'Type': 4, 'A': -1, 'B': -1, 'C': 8, 'D': float((13 << 8) | 2)})
+        with self.assertRaisesRegex(ValueError, 'class 13 armor'):
+            self.generate()
+
     def test_civ_and_chemistry_command_tampering_requires_audit(self):
-        # Turks auto tech adding reload change
         turks_eff = self.civ_audits['Turks']['relevantAutoTechs'][0]['effect']
         self.d['Effects'][turks_eff]['EffectCommands'].append({'Type': 5, 'A': 36, 'B': -1, 'C': 10, 'D': 0.8})
         with self.assertRaisesRegex(ValueError, 'Turks automatic cannon effect'):
             self.generate()
 
-        # Turks team adding attack change
         self.setUp()
         turks_cid = self.civ_audits['Turks']['id']
         turks_team_id = self.d['Civs'][turks_cid]['TeamBonusID']
@@ -244,7 +372,6 @@ class Siege1064(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Turks team damage/reload'):
             self.generate()
 
-        # Neutral civ (Ethiopians) gaining wildcard or tree command
         self.setUp()
         eth_cid = self.civ_audits['Ethiopians']['id']
         eth_tree_id = self.d['Civs'][eth_cid]['TechTreeID']
@@ -252,14 +379,12 @@ class Siege1064(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Ethiopians tree cannon effect'):
             self.generate()
 
-        # Burgundians altering multiplier percentage
         self.setUp()
         burg_eff = self.civ_audits['Burgundians']['relevantAutoTechs'][0]['effect']
         self.d['Effects'][burg_eff]['EffectCommands'][0]['D'] = float((11 << 8) | 130)
         with self.assertRaisesRegex(ValueError, 'Burgundians attack multiplier'):
             self.generate()
 
-        # Spanish altering reload multiplier
         self.setUp()
         spa_cid = self.civ_audits['Spanish']['id']
         spa_tree_id = self.d['Civs'][spa_cid]['TechTreeID']
@@ -267,7 +392,6 @@ class Siege1064(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Spanish tree cannon effect'):
             self.generate()
 
-        # Chemistry adding a real unit 36 command or an unknown wildcard command
         self.setUp()
         chem_eff = self.d['Techs'][47]['EffectID']
         self.d['Effects'][chem_eff]['EffectCommands'].append({'Type': 4, 'A': 36, 'B': -1, 'C': 9, 'D': 1025.0})
@@ -281,60 +405,50 @@ class Siege1064(unittest.TestCase):
             self.generate()
 
     def test_armor_tech_tampering_requires_audit(self):
-        # Altered HP multiplier on Masonry
         self.d['Effects'][50]['EffectCommands'][0]['D'] = 1.2
         with self.assertRaisesRegex(ValueError, 'HP multiplier'):
             self.generate()
 
-        # Armor tech unexpectedly targeting stone walls (class 27)
         self.setUp()
         self.d['Effects'][50]['EffectCommands'].append({'Type': 5, 'A': -1, 'B': 27, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'wall/gate class'):
             self.generate()
 
-        # Armor tech adding stone defense (class 13) armor delta on class 52
         self.setUp()
         self.d['Effects'][51]['EffectCommands'].append({'Type': 4, 'A': -1, 'B': 52, 'C': 8, 'D': float((13 << 8) | 1)})
         with self.assertRaisesRegex(ValueError, 'command set'):
             self.generate()
 
-        # Armor tech adding direct non-variant HP multiply on Castle 82
         self.setUp()
         self.d['Effects'][50]['EffectCommands'].append({'Type': 5, 'A': 82, 'B': -1, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'non-variant direct command'):
             self.generate()
 
-        # Armor tech adding an unreviewed wildcard command
         self.setUp()
         self.d['Effects'][50]['EffectCommands'].append({'Type': 5, 'A': -1, 'B': -1, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'wildcard command'):
             self.generate()
 
     def test_attacker_tech_377_tampering_requires_audit(self):
-        # Altered building attack multiplier 120 -> 125
         self.d['Effects'][375]['EffectCommands'][0]['D'] = float((11 << 8) | 125)
         with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
             self.generate()
 
-        # Extra attack command on class 13
         self.setUp()
         self.d['Effects'][375]['EffectCommands'].append({'Type': 5, 'A': -1, 'B': 13, 'C': 9, 'D': float((13 << 8) | 120)})
         with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
             self.generate()
 
-        # Missing Search Radius (C=23) command
         self.setUp()
         self.d['Effects'][375]['EffectCommands'] = [c for c in self.d['Effects'][375]['EffectCommands'] if c['C'] != 23]
         with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
             self.generate()
 
-        # Wildcard attribute command (including Type 202)
         self.setUp()
         self.d['Effects'][375]['EffectCommands'].append({'Type': 202, 'A': -1, 'B': -1, 'C': 9, 'D': float((11 << 8) | 110)})
         with self.assertRaisesRegex(ValueError, 'Siege Engineers'):
             self.generate()
 
-        # Tech tree drift: Turks gaining 377 or Portuguese losing 377
         self.setUp()
         self.tt['civs']['Turks']['Tech'].append(377)
         with self.assertRaisesRegex(ValueError, 'Siege Engineers civ set mismatch'):
@@ -346,43 +460,36 @@ class Siege1064(unittest.TestCase):
             self.generate()
 
     def test_age_auto_building_tampering_requires_audit(self):
-        # Tech 71 multiplier drift 5/3 -> 1.5
         self.d['Effects'][292]['EffectCommands'][0]['D'] = 1.5
         with self.assertRaisesRegex(ValueError, 'Tech 71'):
             self.generate()
 
-        # Tech 71 adding Fortified Wall (155)
         self.setUp()
         self.d['Effects'][292]['EffectCommands'].append({'Type': 5, 'A': 155, 'B': -1, 'C': 0, 'D': 1.6666666269302368})
         with self.assertRaisesRegex(ValueError, 'Tech 71'):
             self.generate()
 
-        # Tech 102 Watch Tower (79) multiplier drift 1.2 -> 1.3
         self.setUp()
         self.d['Effects'][102]['EffectCommands'][0]['D'] = 1.3
         with self.assertRaisesRegex(ValueError, 'Tech 102'):
             self.generate()
 
-        # Tech 102 adding attribute command on Town Center (109)
         self.setUp()
         self.d['Effects'][102]['EffectCommands'].append({'Type': 5, 'A': 109, 'B': -1, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'Tech 102'):
             self.generate()
 
-        # Tech 103 adding HP multiplier on Castle (82)
         self.setUp()
         self.d['Effects'][103]['EffectCommands'].append({'Type': 5, 'A': 82, 'B': -1, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'Tech 103'):
             self.generate()
 
-        # Other universal automatic age tech (req 104) adding bonusResistance (C=24) on Castle (82)
         self.setUp()
         self.d['Techs'][800] = {'Civ': -1, 'Name': 'Future Age Auto', 'RequiredTechs': [104, -1, -1, -1, -1, -1], 'ResearchLocation': -1, 'EffectID': 800}
         self.d['Effects'][800] = {'Name': 'Future Age Auto', 'EffectCommands': [{'Type': 4, 'A': 82, 'B': -1, 'C': 24, 'D': 0.25}]}
         with self.assertRaisesRegex(ValueError, 'automatic age tech 800'):
             self.generate()
 
-        # Tech 707 adding extra attribute command on Castle (82)
         self.setUp()
         self.d['Effects'][707]['EffectCommands'].append({'Type': 5, 'A': 82, 'B': -1, 'C': 0, 'D': 1.1})
         with self.assertRaisesRegex(ValueError, 'Tech 707'):

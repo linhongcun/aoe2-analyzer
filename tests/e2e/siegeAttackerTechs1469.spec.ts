@@ -40,7 +40,7 @@ test.describe('Issue 1469: 攻城拆建筑攻方核心攻城科技开关', () =>
     await expectMetrics(page, '13', '36', '21.2');
     await expect(page.getByTestId('siege-conditions')).toContainText('攻方：孟加拉');
     await expect(page.getByTestId('siege-conditions')).toContainText('无攻方科技（基础值）');
-    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：孟加拉；无攻方科技（基础值）；目标：帝王时代');
+    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：孟加拉；无攻方科技（基础值）；守方：通用 · 帝王时代');
 
     const techsBox = page.getByTestId('siege-attacker-techs');
     const fullBtn = techsBox.getByRole('button', { name: '攻方满科技', exact: true });
@@ -70,7 +70,7 @@ test.describe('Issue 1469: 攻城拆建筑攻方核心攻城科技开关', () =>
     await expect(techsBox).toContainText('已选 5/5');
     await expectMetrics(page, '11', '25', '14.7');
     await expect(page.getByTestId('siege-conditions')).toContainText('含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派');
-    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：孟加拉；含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派；目标：帝王时代');
+    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：孟加拉；含攻方科技：锻造、铸铁、鼓风炉、攻城技师、派；守方：通用 · 帝王时代');
     // 同组合对照表同步重算：城镇中心 5 击 / 10s / 5.9s
     const tcRow = page.getByTestId('siege-compare').getByRole('row', { name: /城镇中心/ });
     await expect(tcRow).toContainText('5');
@@ -93,7 +93,7 @@ test.describe('Issue 1469: 攻城拆建筑攻方核心攻城科技开关', () =>
     await page.getByRole('checkbox', { name: '建筑学', exact: true }).check();
     await expectMetrics(page, '13', '36', '21.2');
     await expect(page.getByTestId('siege-compare-conditions')).toHaveText(
-      '攻方：印度斯坦；含攻方科技：锻造、铸铁、鼓风炉、攻城技师；目标：帝王时代；守方：石工术、建筑学',
+      '攻方：印度斯坦；含攻方科技：锻造、铸铁、鼓风炉、攻城技师；守方：通用 · 帝王时代；守方科技：石工术、建筑学',
     );
 
     // 切回不限文明保留通用科技并标「含通用攻方科技」
