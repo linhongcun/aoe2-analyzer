@@ -22,12 +22,13 @@ function appendProductionSupplyParams(p: URLSearchParams, supply: ProductionSupp
   if (fishTechs.length) p.set('ftech', fishTechs.join(','));
   if (supply.foodTask !== DEFAULT_PRODUCTION_SUPPLY.foodTask) p.set('ftask', supply.foodTask);
   if (supply.mahayana) p.set('maha', '1');
+  if (supply.grandTrunkRoad === true) p.set('gtr', '1');
   appendCivSupplyParams(p, supply.civSpecific);
 }
 
 function parseProductionSupplyParams(p: URLSearchParams): { supply?: ProductionSupplyConfig; errors: string[] } {
   const errors: string[] = [];
-  const extensionKeys = ['relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha'] as const;
+  const extensionKeys = ['relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha', 'gtr'] as const;
   const sup = p.get('sup');
   const civParsed = parseCivSupplyParams(p);
   const anyExtension = extensionKeys.some((key) => p.get(key) !== null) || civParsed.hasAny;
@@ -49,6 +50,7 @@ function parseProductionSupplyParams(p: URLSearchParams): { supply?: ProductionS
   for (const [key, target] of [
     ['ath', 'atheism'],
     ['maha', 'mahayana'],
+    ['gtr', 'grandTrunkRoad'],
   ] as const) {
     const raw = p.get(key);
     if (raw === null) continue;

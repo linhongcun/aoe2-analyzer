@@ -125,9 +125,13 @@ export function villagerCivNotes(config: ProductionConfig, supply: ProductionSup
   const notes: string[] = [];
   if (config.civ === 'Aztecs') notes.push('阿兹特克村民携带量 +3 已计入，正走距下减少往返折损。');
   if (config.civ === 'Danes') notes.push('丹麦村民食物存放加成（×1.0501）已计入，不作用于圣物食物。');
-  if (config.civ === 'Khmer' && supply.foodTask === 'farm') notes.push('高棉农田免回仓按连续估算计入，单村民上限 24 食/分。');
+  if (config.civ === 'Khmer' && supply.foodTask === 'farm')
+    notes.push('高棉农田免回仓按固定数据工作率连续估算（不受田距与推车影响，固定数据已含 0.95 倍率）。');
   if (config.civ === 'Malians') notes.push('马里采金工存放黄金 +10% 已计入，不作用于圣物黄金。');
-  if (config.civ === 'Mayans') notes.push('玛雅资源产量与工作率按配对净效率估算，储量与耗尽未模拟。');
+  if (config.civ === 'Mayans')
+    notes.push(
+      '玛雅启用多元供给后，农田等采集按固定数据工作率与资源产量配对净效率（0.81 × 1.15 = 0.9315）估算，单农略慢于未启用多元供给时的基础基线；储量多持续 15% 与补田未模拟。',
+    );
   if (config.civ === 'Poles') notes.push('波兰石矿工副产黄金（+33.33%）已按净采石流量计入；大庄园机制仍未模拟。');
   if (config.civ === 'Portuguese')
     notes.push(supply.foodTask === 'berries' ? '葡萄牙采果副产木材（+33.33%）已计入。' : '葡萄牙采果副产木材仅在村民食物来源为浆果丛时计入。');
@@ -150,7 +154,7 @@ export function villagerCivNotes(config: ProductionConfig, supply: ProductionSup
 
 export function foodTaskOptionText(config: ProductionConfig, task: FoodGatherTask, compact = false): string {
   const near = task === 'farm' || task === 'berries' || task === 'sheep';
-  if (task === 'farm' && config.civ === 'Khmer') return '农田（高棉免回仓 · 上限 24 食/分）';
+  if (task === 'farm' && config.civ === 'Khmer') return '农田（高棉免回仓）';
   const distance = near ? `${compact ? '近点' : '沿用近点'} ${config.farm} 格` : `${compact ? '远点' : '沿用远点'} ${config.walk} 格`;
   return `${FOOD_TASK_LABELS[task]}（${task === 'farm' ? '默认 · ' : ''}${distance}）`;
 }

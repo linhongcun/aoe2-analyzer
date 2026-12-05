@@ -137,6 +137,7 @@ export interface ProductionSupplyLedger {
   };
   sameRateBaselineVillagers: number;
   savedVillagers: number;
+  savedPopulation: number;
   pureShips: {
     ships: number;
     foodGapAfterOtherExternal: number;
@@ -171,6 +172,7 @@ export const emptySupplyLedger = (): ProductionSupplyLedger => ({
   population: { villagers: 0, villagerUnitPop: 1, fishingShips: 0, relics: 0, facilities: [], total: 0 },
   sameRateBaselineVillagers: 0,
   savedVillagers: 0,
+  savedPopulation: 0,
   pureShips: null,
   fishing: { foodPerShipPerMin: 0, goldPerShipPerMin: 0, foodTotalPerMin: 0, goldTotalPerMin: 0, ratioGold: 0 },
   relicPerItem: {},

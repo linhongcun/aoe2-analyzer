@@ -459,6 +459,13 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       ? applySupplyToResources(resources, spendTotals, supplyGather, config, effectiveSupplyConfig, errors, options, sel, applied)
       : undefined;
   if (sel.has(14) || sel.has(13) || sel.has(12)) warnings.push('磨坊科技的农田食物容量收益未计入；本模型不计农田补种，重犁携带量效果仍按数据计入。');
+  if (effectiveSupplyConfig && errors.length === 0 && supplyLedger && supplyLedger.entities.fishingShips > 0 && effectiveSupplyConfig.fishSource === 'trap') {
+    warnings.push(
+      config.civ === 'Malay'
+        ? '养鱼场的建造与续建木材消耗未计入（马来享有约三分之一造价减免与 2130 食物容量加成，实际扣木取整待客户端核实；本模型不计补建伐木工）。'
+        : '养鱼场的建造与续建木材消耗未计入（通用单座基础造价 100 木，本模型不计补建伐木工，实际需额外预留木材）。',
+    );
+  }
   return {
     lines,
     errors,

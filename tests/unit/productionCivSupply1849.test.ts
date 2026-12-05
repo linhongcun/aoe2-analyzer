@@ -1,5 +1,8 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { civs, loadCore, loadTrees } from '../../src/data';
+import { ProductionWarningText } from '../../src/shared/ui/ProductionWarningText';
 import { ECO } from '../../src/data/eco';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
@@ -86,6 +89,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(two.supply?.population.total).toBe(57);
     expect(two.supply?.population.facilities).toEqual([{ kind: 'feitoria', label: '大商站', count: 2, unitPop: 20, population: 40 }]);
     expect(two.supply?.savedVillagers).toBe(18);
+    expect(two.supply?.savedPopulation).toBe(-22);
     expect(two.supply?.resources.map((r) => [r.key, r.rounded])).toEqual([
       ['Food', 4],
       ['Wood', 5],
@@ -111,6 +115,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(withVineyards.errors).toEqual([]);
     expect(withVineyards.total).toBe(20);
     expect(withVineyards.supply?.savedVillagers).toBe(10);
+    expect(withVineyards.supply?.savedPopulation).toBe(10);
     const edge = withVineyards.supply!.byproductItems.find((b) => b.kind === 'vineyards')!;
     expect(edge.amount).toBeCloseTo(10.566, 3);
     expect(edge.perWorkerPerMin).toBeCloseTo(1.0596, 3);
@@ -157,6 +162,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(ext.errors).toEqual([]);
     expect(ext.total).toBe(59);
     expect(ext.supply?.savedVillagers).toBe(2);
+    expect(ext.supply?.savedPopulation).toBe(2);
     const pm = ext.supply!.byproductItems.find((b) => b.kind === 'paper-money')!;
     expect(pm.amount).toBeCloseTo(23.9103, 2);
     expect(pm.perWorkerPerMin).toBeCloseTo(0.97, 1);
@@ -187,6 +193,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(normal.total).toBe(28);
     expect(normal.supply?.sameRateBaselineVillagers).toBe(30);
     expect(normal.supply?.savedVillagers).toBe(2);
+    expect(normal.supply?.savedPopulation).toBe(2);
     const f = normal.supply!.resources.find((r) => r.key === 'Food')!;
     const g = normal.supply!.resources.find((r) => r.key === 'Gold')!;
     const w = normal.supply!.resources.find((r) => r.key === 'Wood')!;
@@ -222,6 +229,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(armyRes.total).toBe(28);
     expect(armyRes.supply?.sameRateBaselineVillagers).toBe(34);
     expect(armyRes.supply?.savedVillagers).toBe(6);
+    expect(armyRes.supply?.savedPopulation).toBe(6);
     expect(armyRes.supply?.externalItems.find((i) => i.sourceKind === 'relic')?.amount).toBeCloseTo(60, 6);
     expect(armyRes.supply?.resources.find((r) => r.key === 'Wood')?.income).toBeCloseTo(18.103, 2);
 
@@ -249,6 +257,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(ext.errors).toEqual([]);
     expect(ext.total).toBe(30);
     expect(ext.supply?.savedVillagers).toBe(1);
+    expect(ext.supply?.savedPopulation).toBe(1);
     expect(ext.supply?.population.total).toBe(30);
     expect(ext.supply?.entities.facilities).toEqual([{ kind: 'gurjara-mill', label: '只驻扎牲畜', count: 12, population: 0, minMills: 2 }]);
   });
@@ -280,6 +289,7 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(active.errors).toEqual([]);
     expect(active.total).toBe(29);
     expect(active.supply?.savedVillagers).toBe(2);
+    expect(active.supply?.savedPopulation).toBe(2);
     expect(active.supply?.population.total).toBe(29);
     expect(active.supply?.externalItems.find((i) => i.sourceKind === 'facility')?.amount).toBeCloseTo(54, 6);
   });
@@ -293,6 +303,8 @@ describe('issue 1849 seven civilization-specific steady-state supply benchmarks'
     expect(base.total).toBe(5);
     expect(ext.total).toBe(5);
     expect(ext.supply?.savedVillagers).toBe(0);
+    expect(ext.supply?.savedPopulation).toBe(0);
+    expect(Object.is(ext.supply?.savedPopulation, 0)).toBe(true);
     expect(ext.supply?.civMeta?.khitanPasture).toBe(true);
     expect(ext.resources.find((r) => r.key === 'Food')?.income).toBeCloseTo(28.0795, 3);
     expect(ext.warnings.some((w) => w.includes('牧场'))).toBe(true);
@@ -426,5 +438,136 @@ describe('issue 1849 dual-mode codecs, pruning, cross-tool isolation, and 1v1 bo
       'vineyards',
     ]);
     expect(civs.length).toBe(56);
+  });
+
+  it('computes three-state savedPopulation without -0 across net-increase, net-saving, and neutral scenarios', () => {
+    const portTechs = [13, 14, 47, 55, 202, 203, 213, 221, 249, 278, 279, 315];
+    const portTwoRows = run({
+      civ: 'Portuguese',
+      age: 4,
+      techs: portTechs,
+      rows: [
+        { unit: 1003, building: 82, count: '1' },
+        { unit: 359, building: 12, count: '2' },
+      ],
+      supply: supply({ relics: '3' }, { feitoria: '2' }),
+    });
+    expect(portTwoRows.supply?.sameRateBaselineVillagers).toBe(35);
+    expect(portTwoRows.supply?.population.total).toBe(58);
+    expect(portTwoRows.supply?.savedVillagers).toBe(17);
+    expect(portTwoRows.supply?.savedPopulation).toBe(-23);
+
+    const portOneCastle = run({
+      civ: 'Portuguese',
+      age: 4,
+      techs: portTechs,
+      rows: [{ unit: 1003, building: 82, count: '1' }],
+      supply: supply({ relics: '3' }, { feitoria: '2' }),
+    });
+    expect(portOneCastle.supply?.sameRateBaselineVillagers).toBe(20);
+    expect(portOneCastle.supply?.population.total).toBe(49);
+    expect(portOneCastle.supply?.savedVillagers).toBe(11);
+    expect(portOneCastle.supply?.savedPopulation).toBe(-29);
+
+    const varangianTrap = run({
+      civ: 'Varangians',
+      age: 4,
+      techs: [13, 14, 55, 202, 203, 213, 221, 249, 278, 279, 315],
+      rows: [
+        { unit: 2709, building: 82, count: '1' },
+        { unit: 441, building: 101, count: '2' },
+      ],
+      supply: supply({ relics: '3', ships: '41', fishSource: 'trap', fishWalk: 1, fishTechs: [65, 906] }),
+    });
+    expect(varangianTrap.supply?.sameRateBaselineVillagers).toBe(32);
+    expect(varangianTrap.supply?.population.total).toBe(41);
+    expect(varangianTrap.supply?.savedVillagers).toBe(32);
+    expect(varangianTrap.supply?.savedPopulation).toBe(-9);
+
+    const jpShips = run({ civ: 'Japanese', age: 3, rows: [{ unit: 38, building: 101, count: '2' }], supply: supply({ ships: '8', fishTechs: [65, 906] }) });
+    expect(jpShips.supply?.savedVillagers).toBe(9);
+    expect(jpShips.supply?.savedPopulation).toBe(1);
+
+    const neutral = run({ civ: 'Franks', age: 3, supply: supply() });
+    expect(neutral.supply?.savedPopulation).toBe(0);
+    expect(Object.is(neutral.supply?.savedPopulation, 0)).toBe(true);
+  });
+
+  it('emits fish-trap rebuild wood warnings across 56 civs, blocks 5 negatives, covers army mode, and wraps .num.nw', () => {
+    const GENERIC_WARN = '养鱼场的建造与续建木材消耗未计入（通用单座基础造价 100 木，本模型不计补建伐木工，实际需额外预留木材）。';
+    const MALAY_WARN = '养鱼场的建造与续建木材消耗未计入（马来享有约三分之一造价减免与 2130 食物容量加成，实际扣木取整待客户端核实；本模型不计补建伐木工）。';
+    const varangian = run({
+      civ: 'Varangians',
+      age: 4,
+      techs: [13, 14, 55, 202, 203, 213, 221, 249, 278, 279, 315],
+      rows: [
+        { unit: 2709, building: 82, count: '1' },
+        { unit: 441, building: 101, count: '2' },
+      ],
+      supply: supply({ relics: '3', ships: '41', fishSource: 'trap', fishWalk: 1, fishTechs: [65, 906] }),
+    });
+    expect(varangian.warnings).toContain(GENERIC_WARN);
+    const malay = run({ civ: 'Malay', age: 4, supply: supply({ ships: '8', fishSource: 'trap', fishWalk: 1, fishTechs: [65, 906] }) });
+    expect(malay.warnings).toContain(MALAY_WARN);
+    expect(malay.warnings).not.toContain(GENERIC_WARN);
+    for (const w of [...varangian.warnings, ...malay.warnings]) {
+      expect(w).not.toContain('710');
+      expect(w).not.toContain('66.5');
+    }
+
+    const vSource: ArmyCostConfig = {
+      civ: 'Varangians',
+      age: '4',
+      rows: [
+        { unit: 2709, qty: '10' },
+        { unit: 441, qty: '10' },
+      ],
+      done: [],
+      targets: [],
+    };
+    const armyTrapCfg = projectArmySupply(ctx, vSource, {
+      ...emptyArmySupply(vSource),
+      stance: 'current',
+      rows: [
+        { building: 82, count: '1', confirmed: true },
+        { building: 101, count: '2', confirmed: true },
+      ],
+      supply: supply({ relics: '3', ships: '41', fishSource: 'trap', fishWalk: 1, fishTechs: [65, 906] }),
+    }).config!;
+    expect(calculateProduction(ctx, armyTrapCfg, { relicData }).warnings).toContain(GENERIC_WARN);
+
+    for (const neg of [
+      run({ civ: 'Varangians', age: 4 }),
+      run({ civ: 'Varangians', age: 4, supply: supply({ ships: '0', fishSource: 'trap' }) }),
+      run({ civ: 'Varangians', age: 4, supply: supply({ ships: '120', fishSource: 'trap' }) }),
+      run({ civ: 'Varangians', age: 4, supply: supply({ ships: '', fishSource: 'trap' }) }),
+      run({ civ: 'Varangians', age: 4, supply: supply({ ships: '41', fishSource: 'deep' }) }),
+      run({ civ: 'Varangians', age: 4, supply: supply({ ships: '41', fishSource: 'shore' }) }),
+    ]) {
+      expect(neg.warnings.some((w) => w.includes('养鱼场的建造与续建木材消耗未计入'))).toBe(false);
+    }
+
+    const latin = /[A-Za-z]/;
+    for (const c of civs) {
+      const res = run({ civ: c.en, age: 4, supply: supply({ ships: '8', fishSource: 'trap', fishWalk: 1, fishTechs: [65, 906] }) });
+      expect(res.errors, c.en).toEqual([]);
+      expect(res.warnings, c.en).toContain(c.en === 'Malay' ? MALAY_WARN : GENERIC_WARN);
+      for (const text of [...res.applied, ...res.warnings]) expect(latin.test(text), `${c.en}: ${text}`).toBe(false);
+    }
+
+    expect(renderToStaticMarkup(createElement(ProductionWarningText, { text: GENERIC_WARN }))).toContain('<span class="num nw">100 木</span>');
+    expect(renderToStaticMarkup(createElement(ProductionWarningText, { text: MALAY_WARN }))).toContain('<span class="num nw">2130 食物</span>');
+    expect(
+      renderToStaticMarkup(
+        createElement(ProductionWarningText, { text: '高棉农田免回仓按固定数据工作率连续估算（不受田距与推车影响，固定数据已含 0.95 倍率）。' }),
+      ),
+    ).toContain('<span class="num nw">0.95 倍率</span>');
+    const mayanHtml = renderToStaticMarkup(
+      createElement(ProductionWarningText, {
+        text: '玛雅启用多元供给后，农田等采集按固定数据工作率与资源产量配对净效率（0.81 × 1.15 = 0.9315）估算，单农略慢于未启用多元供给时的基础基线；储量多持续 15% 与补田未模拟。',
+      }),
+    );
+    expect(mayanHtml).toContain('<span class="num nw">0.81 × 1.15 = 0.9315</span>');
+    expect(mayanHtml).toContain('<span class="num nw">15%</span>');
   });
 });

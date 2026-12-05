@@ -333,7 +333,7 @@
 .supply-ledger {
   display: grid;
   gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
 }
 .supply-kpi-strip {
   display: grid;
@@ -373,6 +373,17 @@
 .supply-resource .supply-surplus dd,
 .supply-resource-head .production-number.is-covered {
   color: var(--color-good);
+}
+.supply-kpi-strip > section.is-warn {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+}
+.supply-kpi-strip .is-warn strong {
+  color: var(--color-warn);
+}
+.supply-saved-meta {
+  display: grid;
+  gap: 2px;
 }
 .supply-resource {
   display: grid;

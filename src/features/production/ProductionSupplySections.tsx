@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Icon } from '../../shared/ui/Icon';
+import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { TechIcon, UnitIcon } from '../../shared/ui/art';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
@@ -318,7 +319,9 @@ export function ProductionSupplySections({
         {vilNotes.length > 0 && (
           <ul className="supply-note-list">
             {vilNotes.map((note) => (
-              <li key={note}>{note}</li>
+              <li key={note}>
+                <ProductionWarningText text={note} />
+              </li>
             ))}
           </ul>
         )}

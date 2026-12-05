@@ -8,6 +8,7 @@ export function ProductionTechs({
   available,
   free,
   selected,
+  syncedSupplyTechs,
   onSelectEco,
   onClear,
   onToggle,
@@ -15,6 +16,7 @@ export function ProductionTechs({
   available: Tech[];
   free: Set<number>;
   selected: Set<number>;
+  syncedSupplyTechs?: ReadonlySet<number>;
   onSelectEco: (ids: number[]) => void;
   onClear: () => void;
   onToggle: (id: number) => void;
@@ -47,6 +49,7 @@ export function ProductionTechs({
                     {t.zh}
                     {free.has(t.id) && <small>免费，已计入</small>}
                     {!free.has(t.id) && isCivSupplyTech(t.id) && <small>不进全研究</small>}
+                    {!free.has(t.id) && syncedSupplyTechs?.has(t.id) && <small>由供给链接同步</small>}
                   </span>
                 </label>
               ))}

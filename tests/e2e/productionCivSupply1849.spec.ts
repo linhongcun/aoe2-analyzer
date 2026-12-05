@@ -2,6 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const PORTUGUESE = './#/production?civ=Portuguese&age=4&walk=3&farm=1&techs=47&rows=83%3A109%3A1%2C5%3A87%3A2%2C1001%3A82%3A1';
+const PORTUGUESE_RELICS =
+  './#/production?civ=Portuguese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=1003%3A82%3A1%2C359%3A12%3A2&sup=1&relics=3&feit=2';
+const PORTUGUESE_ONE_CASTLE =
+  './#/production?civ=Portuguese&age=4&walk=3&farm=1&techs=13%2C14%2C47%2C55%2C202%2C203%2C213%2C221%2C249%2C278%2C279%2C315&rows=1003%3A82%3A1&sup=1&relics=3&feit=2';
 const BURGUNDIANS = './#/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=83%3A109%3A1%2C38%3A101%3A2';
 const VIETNAMESE = './#/production?civ=Vietnamese&age=4&walk=3&farm=1&techs=202%2C203%2C221&rows=83%3A109%3A1%2C492%3A87%3A3%2C442%3A45%3A2';
 const GEORGIANS = './#/production?civ=Georgians&age=3&walk=3&farm=1&techs=&rows=83%3A109%3A1%2C38%3A101%3A2';
@@ -45,7 +49,11 @@ test('issue 1849 Portuguese Feitoria 0/1/2, stone surplus, age/civ cleanup, and 
   await expect(page.getByTestId('production-total')).toHaveText('合计 17 人');
   await expect(page.getByTestId('supply-entities')).toContainText('17 名村民 · 2 座大商站');
   await expect(page.getByTestId('supply-population')).toContainText('57 人口');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 18 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净增 +22 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 18 名村民');
+  await expect(page.getByTestId('supply-saved')).toContainText('纯村民基线 35 人口');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-warn/);
+  await expect(page.getByTestId('supply-saved')).not.toHaveClass(/is-positive/);
   await expect(page.getByTestId('production-resource-Stone')).toContainText('0 人');
   await expect(page.getByTestId('production-resource-Stone')).toContainText('+36 / 分钟');
 
@@ -65,6 +73,21 @@ test('issue 1849 Portuguese Feitoria 0/1/2, stone surplus, age/civ cleanup, and 
   await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('3');
   await expect(page.getByTestId('supply-civ-section')).toHaveCount(0);
   expect(page.url()).not.toContain('feit=');
+
+  // Portuguese 2 Feitorias + 3 relics (35->58, +23) and 1 Castle only (20->49, +29) show is-warn without is-positive
+  await page.goto(PORTUGUESE_RELICS);
+  await expect(page.getByTestId('supply-saved')).toContainText('净增 +23 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 17 名村民');
+  await expect(page.getByTestId('supply-saved')).toContainText('纯村民基线 35 人口');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-warn/);
+  await expect(page.getByTestId('supply-saved')).not.toHaveClass(/is-positive/);
+
+  await page.goto(PORTUGUESE_ONE_CASTLE);
+  await expect(page.getByTestId('supply-saved')).toContainText('净增 +29 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 11 名村民');
+  await expect(page.getByTestId('supply-saved')).toContainText('纯村民基线 20 人口');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-warn/);
+  await expect(page.getByTestId('supply-saved')).not.toHaveClass(/is-positive/);
 });
 
 test('issue 1849 Burgundian Vineyards and Vietnamese Paper Money DAG offsets and tech isolation', async ({ page }) => {
@@ -81,7 +104,9 @@ test('issue 1849 Burgundian Vineyards and Vietnamese Paper Money DAG offsets and
   // Checking Vineyards from tech group syncs and drops 21 -> 20
   await page.getByRole('checkbox', { name: '勃艮第葡萄园', exact: true }).check();
   await expect(page.getByTestId('production-total')).toHaveText('合计 20 人');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 10 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净省 10 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 10 名村民');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-positive/);
   await expect(page.getByTestId('production-resource-Gold')).toContainText('勃艮第葡萄园副产');
 
   // Switching food task to berries zeroes vineyards contribution
@@ -95,7 +120,9 @@ test('issue 1849 Burgundian Vineyards and Vietnamese Paper Money DAG offsets and
   await expect(page.locator('.papermoney-tier.is-current')).toContainText('2.376');
   await page.getByRole('checkbox', { name: '纸币', exact: true }).check();
   await expect(page.getByTestId('production-total')).toHaveText('合计 59 人');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 2 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净省 2 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 2 名村民');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-positive/);
   await expect(page.getByTestId('production-resource-Gold')).toContainText('纸币副产');
 });
 
@@ -107,7 +134,9 @@ test('issue 1849 Georgian Church Aura (legacy + army-supply), Armenian dirty URL
   await page.getByRole('checkbox', { name: /食物村民/ }).check();
   await page.getByRole('checkbox', { name: /黄金村民/ }).check();
   await expect(page.getByTestId('production-total')).toHaveText('合计 28 人');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 2 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净省 2 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 2 名村民');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-positive/);
   await expect(page.getByTestId('production-resource-Food')).toContainText('教堂光环 ×1.10');
   await expect(page.getByTestId('production-resource-Food')).toContainText('原 28.08');
 
@@ -151,7 +180,9 @@ test('issue 1849 Georgian Church Aura (legacy + army-supply), Armenian dirty URL
   await page.getByRole('checkbox', { name: /食物村民/ }).check();
   await page.getByRole('checkbox', { name: /黄金村民/ }).check();
   await expect(page.getByTestId('production-total')).toHaveText('合计 28 人');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 6 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净省 6 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 6 名村民');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-positive/);
 
   // Armenians dirty URL -> zero church controls + dismissible notice writing back clean URL
   await page.goto('./#/production?civ=Armenians&age=3&walk=3&farm=1&techs=&rows=83%3A109%3A1%2C38%3A101%3A2&sup=1&fc=food,gold&feit=2');
@@ -179,7 +210,9 @@ test('issue 1849 Gurjaras Mill, Wei Tuntian progressive disclosure/focus, and Kh
   await expect(page.getByTestId('supply-civ-badge')).toContainText('+31.19 食/分');
   await expect(page.getByTestId('supply-gurjara-cap-hint')).toContainText('2 座磨坊');
   await expect(page.getByTestId('production-total')).toHaveText('合计 30 人');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 1 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净省 1 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 1 名村民');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-positive/);
 
   await page.goto(WEI);
   await expect(page.getByTestId('production-total')).toHaveText('合计 31 人');
@@ -193,7 +226,9 @@ test('issue 1849 Gurjaras Mill, Wei Tuntian progressive disclosure/focus, and Kh
   await page.locator('#production-supply-tuntian-soldiers').fill('30');
   await expect(page.getByTestId('production-total')).toHaveText('合计 29 人');
   await expect(page.getByTestId('supply-population')).toContainText('29 人口');
-  await expect(page.getByTestId('supply-saved')).toContainText('省 2 民');
+  await expect(page.getByTestId('supply-saved')).toContainText('净省 2 人口');
+  await expect(page.getByTestId('supply-saved')).toContainText('少派 2 名村民');
+  await expect(page.getByTestId('supply-saved')).toHaveClass(/is-positive/);
 
   // Unchecking Tuntian collapses input, zeroes contribution, and keeps focus on the checkbox
   await tuntianToggle.uncheck();
@@ -206,7 +241,9 @@ test('issue 1849 Gurjaras Mill, Wei Tuntian progressive disclosure/focus, and Kh
   await page.locator('#production-supply-toggle').click();
   await page.getByRole('checkbox', { name: '启用多元供给与文明采集修正' }).check();
   await expect(page.getByTestId('production-total')).toHaveText('合计 5 人');
-  await expect(page.getByTestId('supply-saved')).not.toHaveClass(/is-positive/);
+  await expect(page.getByTestId('supply-saved')).toContainText('人口持平');
+  await expect(page.getByTestId('supply-saved')).toContainText('村民数不变');
+  await expect(page.getByTestId('supply-saved')).not.toHaveClass(/is-positive|is-warn/);
   await expect(page.getByTestId('supply-pasture-facts')).toContainText('110 木');
   await expect(page.getByTestId('supply-pasture-facts')).toContainText('0.4759 / 秒');
 });
@@ -222,6 +259,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     const cases = [
       [1280, 800, PORTUGUESE + '&sup=1&feit=2'],
+      [1280, 800, PORTUGUESE_RELICS],
+      [360, 800, PORTUGUESE_RELICS],
       [360, 800, GEORGIANS + '&sup=1&fc=food,gold'],
       [360, 800, WEI + '&techs=1061&sup=1&tunt=30'],
       [390, 844, KHITANS + '&sup=1'],
