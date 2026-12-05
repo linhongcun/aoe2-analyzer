@@ -1,10 +1,5 @@
 /** 自定义开局 URL 编解码 3 期扩展：ft= 封建军事过渡与 mkt= 市场买卖批次（issue 1846）。 */
-import type {
-  CustomMarketGoal,
-  CustomMarketOrder,
-  FeudalTransitionGoal,
-  MarketTradeTiming,
-} from '../../../domain/customBuildPlanner';
+import type { CustomMarketGoal, CustomMarketOrder, FeudalTransitionGoal, MarketTradeTiming } from '../../../domain/customBuildPlanner';
 
 import type { CustomBuildPreset } from './customBuildCatalog';
 
@@ -116,9 +111,7 @@ export function checkCustomMarketLimits(market: CustomMarketGoal): MarketDraftLi
     totalLots,
     alertTitle: overLots ? '交易总手数超出上限' : '交易批次项数超出上限',
     alertBody: '全方案合计上限 10 手（最多 4 项），请减少批次手数后再生成。',
-    inlineError: overLots
-      ? `当前累计 ${totalLots} 手，请至少减少 ${totalLots - 10} 手。`
-      : `当前已配 ${itemCount} 项，最多仅支持 4 项交易批次。`,
+    inlineError: overLots ? `当前累计 ${totalLots} 手，请至少减少 ${totalLots - 10} 手。` : `当前已配 ${itemCount} 项，最多仅支持 4 项交易批次。`,
   };
 }
 
@@ -192,14 +185,18 @@ export function decodeMarketParam(raw: string | null, notices: string[]): Custom
     const sellRaw = parts[0] ? Number(parts[0]) : 2;
     const buyRaw = parts[1] ? Number(parts[1]) : 0;
     const sellStoneLots = Math.max(1, Math.min(2, Number.isInteger(sellRaw) ? sellRaw : 2)) as 1 | 2;
-    const buyFoodLots = Math.max(0, Math.min(2, Number.isInteger(buyRaw) ? buyRaw : 0)) as 0 | 1 | 2;
+    const buyFoodLots = Math.max(0, Math.min(1, Number.isInteger(buyRaw) ? buyRaw : 0)) as 0 | 1;
     if ((parts[0] && sellStoneLots !== sellRaw) || (parts[1] && buyFoodLots !== buyRaw)) {
       notices.push('卖初始石手数越界，已自动下夹。');
     }
     return { strategy: 'sell-stone-fast-castle', sellStoneLots, ...(buyFoodLots > 0 ? { buyFoodLots } : {}) };
   }
   if (text.startsWith('c:')) {
-    const rawRows = text.slice(2).split(',').map((s) => s.trim()).filter(Boolean);
+    const rawRows = text
+      .slice(2)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const orders: CustomMarketOrder[] = [];
     let totalLots = 0;
     let truncated = false;

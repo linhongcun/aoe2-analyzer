@@ -2,12 +2,7 @@
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { resolveSimMarketFee } from '../../../domain/buildSimMarket';
-import type {
-  CustomMarketGoal,
-  CustomMarketOrder,
-  MarketStrategy,
-  MarketTradeTiming,
-} from '../../../domain/customBuildPlanner';
+import type { CustomMarketGoal, CustomMarketOrder, MarketStrategy, MarketTradeTiming } from '../../../domain/customBuildPlanner';
 import type { MarketDraftLimitCheck } from './customBuildCodecAdvanced';
 
 const TIMINGS: { id: MarketTradeTiming; zh: string }[] = [
@@ -127,9 +122,8 @@ export function MarketStrategyCard({
         <span className="cbo-pill num nw">{feeText}</span>
       </div>
       <p className="note">
-        与市场预算页同源逐笔报价（食 <span className="num nw">115</span> / 木 <span className="num nw">100</span> / 石{' '}
-        <span className="num nw">130</span>，每手 <span className="num nw">100</span>，买 <span className="num nw">+2</span> / 卖{' '}
-        <span className="num nw">-2</span>）。
+        与市场预算页同源逐笔报价（食 <span className="num nw">115</span> / 木 <span className="num nw">100</span> / 石 <span className="num nw">130</span>，每手{' '}
+        <span className="num nw">100</span>，买 <span className="num nw">+2</span> / 卖 <span className="num nw">-2</span>）。
       </p>
 
       <div className="cbo-mkt-grid" role="radiogroup" aria-label="市场策略" onKeyDown={radioKeyboard}>
@@ -155,8 +149,8 @@ export function MarketStrategyCard({
           <div>
             <strong>已自动补建市场并锁定成交前置</strong>
             <p>
-              已自动安排建造市场（<span className="num nw">175 木</span>，萨拉森 <span className="num nw">75 木</span> /{' '}
-              <span className="num nw">60 秒</span>，共用升城建筑前置）。交易须在市场完工后执行；遇市场在建自动等待前置，余额不足则当手即停。
+              已自动安排建造市场（<span className="num nw">175 木</span>，萨拉森 <span className="num nw">75 木</span> / <span className="num nw">60 秒</span>
+              ，共用升城建筑前置）。交易须在市场完工后执行；遇市场在建自动等待前置，余额不足则当手即停。
             </p>
           </div>
         </div>
@@ -218,7 +212,7 @@ export function MarketStrategyCard({
                 type="button"
                 aria-label="补买食物手数减少"
                 disabled={(market.buyFoodLots ?? 0) <= 0}
-                onClick={() => onChange({ ...market, buyFoodLots: Math.max(0, (market.buyFoodLots ?? 0) - 1) as 0 | 1 | 2 })}
+                onClick={() => onChange({ ...market, buyFoodLots: 0 })}
               >
                 <Icon name="minus" />
               </button>
@@ -226,8 +220,8 @@ export function MarketStrategyCard({
               <button
                 type="button"
                 aria-label="补买食物手数增加"
-                disabled={(market.buyFoodLots ?? 0) >= 2}
-                onClick={() => onChange({ ...market, buyFoodLots: Math.min(2, (market.buyFoodLots ?? 0) + 1) as 0 | 1 | 2 })}
+                disabled={(market.buyFoodLots ?? 0) >= 1}
+                onClick={() => onChange({ ...market, buyFoodLots: 1 })}
               >
                 <Icon name="plus" />
               </button>
@@ -299,12 +293,7 @@ export function MarketStrategyCard({
                   <Icon name="plus" />
                 </button>
               </span>
-              <button
-                type="button"
-                className="cbo-icon-btn"
-                aria-label={`删除交易批次 ${idx + 1}`}
-                onClick={() => removeOrder(idx)}
-              >
+              <button type="button" className="cbo-icon-btn" aria-label={`删除交易批次 ${idx + 1}`} onClick={() => removeOrder(idx)}>
                 <Icon name="x" />
               </button>
             </div>
@@ -318,12 +307,7 @@ export function MarketStrategyCard({
             <span className="cbo-pill num nw">
               已配 {limitCheck.itemCount}/4 项 · 合计 {limitCheck.totalLots}/10 手
             </span>
-            <button
-              type="button"
-              className="cbo-add"
-              disabled={limitCheck.itemCount >= 4 || limitCheck.totalLots >= 10}
-              onClick={addOrder}
-            >
+            <button type="button" className="cbo-add" disabled={limitCheck.itemCount >= 4 || limitCheck.totalLots >= 10} onClick={addOrder}>
               <Icon name="plus" /> 添加交易批次
             </button>
           </div>

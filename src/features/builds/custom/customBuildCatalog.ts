@@ -215,7 +215,12 @@ export function feudalTransitionOptions(ctx: CustomPlannerDataContext, civ: stri
 }
 
 export function createCustomBuildCatalog(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CustomBuildCatalog {
-  return { buildings: buildingOptions(ctx, civ, age), techs: techOptions(ctx, civ, age), units: unitOptions(ctx, civ, age), feudalTransitionUnits: feudalTransitionOptions(ctx, civ) };
+  return {
+    buildings: buildingOptions(ctx, civ, age),
+    techs: techOptions(ctx, civ, age),
+    units: unitOptions(ctx, civ, age),
+    feudalTransitionUnits: feudalTransitionOptions(ctx, civ),
+  };
 }
 
 export function isProductionAllowed(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, unitId: number, buildingId: number): boolean {
@@ -240,10 +245,7 @@ const zhUnit = (ctx: CustomPlannerDataContext, id: number) => ctx.core.unitById[
 const zhTech = (ctx: CustomPlannerDataContext, id: number) => ctx.core.techById[id]?.zh ?? `科技 ${id}`;
 
 /** 文明或时代变化后的草稿协调；返回新草稿与面向玩家的移除说明。 */
-export function reconcileDraftForCivAge(
-  ctx: CustomPlannerDataContext,
-  input: CustomBuildDraft,
-): { draft: CustomBuildDraft; notices: string[] } {
+export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: CustomBuildDraft): { draft: CustomBuildDraft; notices: string[] } {
   const draft = cloneCustomBuildDraft(input);
   const notices: string[] = [];
   const mark = (text: string) => {
@@ -322,7 +324,9 @@ export function reconcileDraftForCivAge(
     if (draft.targetAge !== 3) {
       draft.feudalTransition = null;
       mark('仅城堡时代目标支持封建军事过渡，已自动关闭。');
-    } else if (!feudalTransitionOptions(ctx, draft.civ).some((x) => x.unitId === draft.feudalTransition!.unitId && x.buildingId === draft.feudalTransition!.buildingId)) {
+    } else if (
+      !feudalTransitionOptions(ctx, draft.civ).some((x) => x.unitId === draft.feudalTransition!.unitId && x.buildingId === draft.feudalTransition!.buildingId)
+    ) {
       draft.feudalTransition = null;
       mark('当前文明在封建时代无法训练该过渡兵种，已自动关闭封建过渡。');
     }
@@ -336,6 +340,9 @@ export function reconcileDraftForCivAge(
   } else if (draft.market.strategy === 'sell-stone-fast-castle' && (draft.targetAge < 3 || hasCastleGoal)) {
     draft.market = { strategy: 'none' };
     mark('当前目标不满足卖初始石抢升城条件，已切换为不使用市场。');
+  } else if (draft.targetAge === 2 && draft.market.strategy === 'custom' && draft.market.orders?.some((o) => o.timing !== 'feudal-market')) {
+    draft.market = { strategy: 'custom', orders: draft.market.orders.map((o) => ({ ...o, timing: 'feudal-market' })) };
+    mark('已切换至封建时代，自定义市场批次时机已自动归并为封建市场建成后。');
   }
   return { draft, notices };
 }
@@ -449,7 +456,9 @@ export function resolvePresetDraft(ctx: CustomPlannerDataContext, preset: Custom
     militaryProduction: preset.production.map((x) => ({ ...x })),
     tcVillagers: 1,
     overrides: {},
-    market: preset.market ? { ...preset.market, ...(preset.market.orders ? { orders: preset.market.orders.map((o) => ({ ...o })) } : {}) } : { strategy: 'none' },
+    market: preset.market
+      ? { ...preset.market, ...(preset.market.orders ? { orders: preset.market.orders.map((o) => ({ ...o })) } : {}) }
+      : { strategy: 'none' },
     feudalTransition: preset.feudalTransition ? { ...preset.feudalTransition } : null,
   });
   return reconcileDraftForCivAge(ctx, draft).draft;

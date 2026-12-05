@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
-import { MODEL_VERSION } from '../../src/domain/buildSim';
-import type { CustomBuildGoal } from '../../src/domain/customBuildPlanner';
+import { buildOrders } from '../../src/data/buildOrders';
+import { MODEL_VERSION, simulateBuild } from '../../src/domain/buildSim';
+import { validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import {
   cloneCustomBuildDraft,
   decodeCustomBuildQuery,
   DEFAULT_CUSTOM_BUILD_DRAFT,
   encodeCustomBuildQuery,
 } from '../../src/features/builds/custom/customBuildCodec';
-import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
 import { compareBuilds, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
-import { planDraft } from '../../src/features/builds/custom/plannerAdapter';
+import { goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import {
   createSavedBuildsStore,
   isSavedBuildVersionMismatch,
@@ -195,6 +196,41 @@ describe('issue 1846 本地收藏持久化、双方案 7 组对照与 URL 扩展
     // 社区模板使用 includeAgeClickPop 后必须获得精确点城堡人口
     expect(slotB.clickPops.castle?.villagers).toBeGreaterThan(20);
 
+    // P1-1 回归：第 6 组库存与第 7 组模板分民必须取到达时代步骤（startAt >= reachAt），绝不误取 ageUp 点时代前步骤
+    const customCastleReach = sarResult.timeline!.ageUps.find((x) => x.age === 'castle')!.reachAt;
+    const customStepIdx = slotA.stockAtTarget!.stepNumber - 1;
+    expect(sarResult.timeline!.steps[customStepIdx]!.startAt).toBeGreaterThanOrEqual(customCastleReach - 1e-6);
+    expect(sarResult.timeline!.steps[customStepIdx]!.action).not.toBe('ageUp');
+
+    const tplBo = buildOrders.find((b) => b.id === 'fast-castle-knights')!;
+    const tplTl = simulateBuild(tplBo, 'Saracens', ECO, {}, { walkTiles: 4, autoHouses: true }, { includeAgeClickPop: true });
+    const tplCastleReach = tplTl.ageUps.find((x) => x.age === 'castle')!.reachAt;
+    const tplStepIdx = slotB.stockAtTarget!.stepNumber - 1;
+    expect(tplTl.steps[tplStepIdx]!.startAt).toBeGreaterThanOrEqual(tplCastleReach - 1e-6);
+    expect(tplTl.steps[tplStepIdx]!.action).not.toBe('ageUp');
+    expect(slotB.stockAtTarget!.stepNumber).toBe(13);
+    expect(slotB.villagers.split).toEqual({
+      food: tplTl.steps[tplStepIdx]!.villagers.food,
+      wood: tplTl.steps[tplStepIdx]!.villagers.wood,
+      gold: tplTl.steps[tplStepIdx]!.villagers.gold,
+      stone: tplTl.steps[tplStepIdx]!.villagers.stone,
+    });
+
+    // P2-4 回归：双模板对照第 7 组标明「双模板实际分民」且同时交代 A/B 步数，不误称「同口径稳态对比」
+    const slotTpl2 = resolveCompareSlot({
+      ctx,
+      source: { kind: 'template', boId: 'scouts-18', civ: 'Franks' },
+      currentResult: null,
+      savedItems: [],
+    })!;
+    const tplVsTpl = compareBuilds(slotB, slotTpl2);
+    const tplVilGroup = tplVsTpl.groups.find((g) => g.id === 'villagers')!;
+    expect(tplVilGroup.basisMismatch).toBe(false);
+    expect(tplVilGroup.summaryDiff).toBe('双模板实际分民');
+    expect(tplVilGroup.basisNote).toContain('A 取值：');
+    expect(tplVilGroup.basisNote).toContain('B 取值：');
+    expect(tplVilGroup.rows[0]!.label).toContain('实际分民');
+
     const report = compareBuilds(slotA, slotB);
     expect(report.groups.length).toBe(7);
     expect(report.hasConditionDiff).toBe(true);
@@ -247,12 +283,39 @@ describe('issue 1846 本地收藏持久化、双方案 7 组对照与 URL 扩展
     expect(encodeCustomBuildQuery(back.draft, { generated: true })).toBe(q);
 
     // 直帝 + cav + sp:imperial + 自定义市场超 10 手截断
-    const impQuery = 'mode=custom&v=1&civ=Turks&age=4&bld=87:1,49:1&prod=83:109:1,5:87:1,36:49:1&mkt=c:fm.s.s.5,cr.b.f.4,ca.b.w.3&ov=cav:6,sp:imperial.10-16-20-0';
+    const impQuery =
+      'mode=custom&v=1&civ=Turks&age=4&bld=87:1,49:1&prod=83:109:1,5:87:1,36:49:1&mkt=c:fm.s.s.5,cr.b.f.4,ca.b.w.3&ov=cav:6,sp:imperial.10-16-20-0';
     const impDecoded = decodeCustomBuildQuery(new URLSearchParams(impQuery), rules);
     expect(impDecoded.draft.targetAge).toBe(4);
     expect(impDecoded.draft.overrides.castleAddedVils).toBe(6);
     expect(impDecoded.draft.overrides.phaseSplits?.imperial).toEqual({ food: 10, wood: 16, gold: 20, stone: 0 });
     expect(impDecoded.draft.market.orders?.reduce((s, o) => s + o.lots, 0)).toBe(10);
     expect(impDecoded.notices.join(' ')).toContain('截断');
+
+    // P1-2 回归：?mkt=sell-stone:2:2 安全下夹 buyFoodLots 至 1 且通过领域校验并可解
+    const sellOver = decodeCustomBuildQuery(new URLSearchParams('mode=custom&v=1&civ=Saracens&bld=101:2&prod=83:109:1,38:101:2&mkt=sell-stone:2:2'), rules);
+    expect(sellOver.draft.market).toEqual({ strategy: 'sell-stone-fast-castle', sellStoneLots: 2, buyFoodLots: 1 });
+    expect(sellOver.notices.join(' ')).toContain('下夹');
+    expect(validateCustomBuildGoal(ctx, goalFromDraft(sellOver.draft)).ok).toBe(true);
+    expect(planDraft(ctx, sellOver.draft).status).toBe('feasible');
+
+    // P1-3 回归：城堡目标自定义市场批次切至封建时代自动将 timing 归并为 feudal-market 并保持可校验/可解
+    const customMkt = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
+    customMkt.civ = 'Saracens';
+    customMkt.targetAge = 2;
+    customMkt.buildings = [{ buildingId: 101, count: 1 }];
+    customMkt.militaryProduction = [{ unitId: 448, buildingId: 101, count: 1 }];
+    customMkt.market = {
+      strategy: 'custom',
+      orders: [
+        { timing: 'castle-research', resource: 'Stone', direction: 'sell', lots: 1 },
+        { timing: 'castle-arrival', resource: 'Food', direction: 'buy', lots: 1 },
+      ],
+    };
+    const reconciled = reconcileDraftForCivAge(ctx, customMkt);
+    expect(reconciled.draft.market.orders?.every((o) => o.timing === 'feudal-market')).toBe(true);
+    expect(reconciled.notices.join(' ')).toContain('封建市场建成后');
+    expect(validateCustomBuildGoal(ctx, goalFromDraft(reconciled.draft)).ok).toBe(true);
+    expect(planDraft(ctx, reconciled.draft).status).toBe('feasible');
   });
 });

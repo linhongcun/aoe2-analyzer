@@ -25,6 +25,17 @@ test('issue 1846 市场策略（买石拍堡 / 卖石抢城 / 自定义超 10 �
   await expect(page.locator('.cbo-mkt-ledger')).toContainText('市场交易：卖出');
   await expect(page.locator('.cbo-mkt-ledger')).toContainText('费率 5%');
   await expect.poll(() => hashQuery(page).get('mkt')).toBe('sell-stone:2:1');
+  // P1-2 回归：卖石抢城「补买食物」步进器上限为 1 手，到 1 手即禁用增加按钮
+  await expect(page.getByRole('button', { name: '补买食物手数增加' })).toBeDisabled();
+
+  // P1-3 回归：自定义市场选「升城途中」后切回封建时代，自动归并为「封建市场建成后」且稳态卡不报错
+  await page.getByRole('radio', { name: /自定义买卖批次/ }).click();
+  await page.getByLabel('交易批次 1 时机').selectOption('castle-research');
+  await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: /封建/ }).click();
+  await expect(page.locator('.cbo-status-line')).toContainText('封建市场建成后');
+  await expect(page.getByLabel('交易批次 1 时机')).toHaveValue('feudal-market');
+  await expect(page.locator('.cbo-steady .cbo-inline-error')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /重新生成方案|生成开局方案/ })).toBeEnabled();
 
   // 孟加拉买石拍堡
   await page.goto('./#/builds?mode=custom&v=1&civ=Bengalis&bld=82:1&prod=83:109:1,1759:82:1&mkt=buy-stone:2');

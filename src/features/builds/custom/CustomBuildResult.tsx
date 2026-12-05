@@ -206,16 +206,11 @@ export function CustomBuildResult({
           <Icon name="circle-alert" />
           <div>
             <strong>
-              {result.status === 'invalid_goal'
-                ? '当前目标配置存在冲突，无法求解'
-                : `当前约束下无法生成可行开局（已尝试 ${result.iterations} 轮收敛）`}
+              {result.status === 'invalid_goal' ? '当前目标配置存在冲突，无法求解' : `当前约束下无法生成可行开局（已尝试 ${result.iterations} 轮收敛）`}
             </strong>
             <p>用户微调锁定的参数不会被静默覆盖；请放宽约束或恢复引擎推荐值。</p>
             <ul>
-              {(result.errors.length
-                ? result.errors.map((x) => x.messageZh)
-                : result.blockers.map((x) => `${x.reasonZh} ${x.suggestionZh}`)
-              )
+              {(result.errors.length ? result.errors.map((x) => x.messageZh) : result.blockers.map((x) => `${x.reasonZh} ${x.suggestionZh}`))
                 .slice(0, 5)
                 .map((x) => (
                   <li key={x}>{x}</li>
@@ -251,7 +246,16 @@ export function CustomBuildResult({
                 点{targetZh} <span className="num nw">{timing.clickPop?.villagers ?? '?'} 村民</span>
               </span>
               <span>
-                总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>（含 <span className="num nw">1 斥候</span>）
+                总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>
+                {timing.clickPop && timing.clickPop.military > 1 ? (
+                  <>
+                    （含 <span className="num nw">{timing.clickPop.military} 军事</span>，含 <span className="num nw">1 斥候</span>）
+                  </>
+                ) : (
+                  <>
+                    （含 <span className="num nw">1 斥候</span>）
+                  </>
+                )}
               </span>
             </section>
             <section>
@@ -346,7 +350,8 @@ export function CustomBuildResult({
             set={(key, value) => key === 'step' && setStep(value === null ? null : Number(value) - 1)}
           />
           <p className="cbo-provenance">
-            目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 含自然食物腐损与多人施工模型假设。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
+            目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> ·
+            含自然食物腐损与多人施工模型假设。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>
           <div className="cbo-mobile-actions">
             <button type="button" onClick={onEdit}>

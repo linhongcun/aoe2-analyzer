@@ -1,4 +1,5 @@
 /** 双方案 7 组指标并排对照面板：桌面语义表 + 600px 以下 7 张移动对照小卡（issue 1846）。 */
+import type { ReactNode } from 'react';
 import { civs } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { Icon } from '../../../shared/ui/Icon';
@@ -18,6 +19,23 @@ function decodeSlotValue(raw: string, fallbackCiv: string): CompareSlotSource {
 }
 
 const toneClass = (tone: CompareTone) => (tone === 'good' ? 'is-good' : tone === 'warn' ? 'is-warn' : 'is-neutral');
+
+const NUM_UNIT_TOKEN_RE = /(约\s*\d+:\d{2}|第\s*\d+\s*步|费率\s*\d+%|[+-]?\d+\s*(?:食|木|金|石|手|民|人口|人|处|格|羊|猪|浆果|鹿|座|个|套|%))/g;
+
+/** 为所有「数字+单位 / 时刻 / 费率 / 步号」词元包上 .num.nw，确保 360px 窄屏仅在分隔符处换行、数字与单位绝不跨行拆断。 */
+function renderNumUnitText(text: string): ReactNode {
+  const parts = text.split(NUM_UNIT_TOKEN_RE);
+  if (parts.length <= 1) return text;
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span key={idx} className="num nw">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 export function BuildComparePanel({
   hasCurrent,
@@ -42,22 +60,12 @@ export function BuildComparePanel({
   onChangeSlotB: (next: CompareSlotSource) => void;
   onSwap: () => void;
 }) {
-  const renderSlotSelect = (
-    id: string,
-    label: string,
-    value: CompareSlotSource,
-    onChange: (next: CompareSlotSource) => void,
-    fallbackCiv: string,
-  ) => (
+  const renderSlotSelect = (id: string, label: string, value: CompareSlotSource, onChange: (next: CompareSlotSource) => void, fallbackCiv: string) => (
     <div className="cbo-cmp-slot">
       <label htmlFor={id} className="cbo-label">
         {label}
       </label>
-      <select
-        id={id}
-        value={encodeSlotValue(value)}
-        onChange={(e) => onChange(decodeSlotValue(e.target.value, fallbackCiv))}
-      >
+      <select id={id} value={encodeSlotValue(value)} onChange={(e) => onChange(decodeSlotValue(e.target.value, fallbackCiv))}>
         {hasCurrent && <option value="current">{currentLabel}</option>}
         {savedItems.length > 0 && (
           <optgroup label="本地收藏方案">
@@ -81,11 +89,7 @@ export function BuildComparePanel({
           <label htmlFor={`${id}-civ`} className="cbo-label">
             模板文明
           </label>
-          <select
-            id={`${id}-civ`}
-            value={value.civ}
-            onChange={(e) => onChange({ kind: 'template', boId: value.boId, civ: e.target.value })}
-          >
+          <select id={`${id}-civ`} value={value.civ} onChange={(e) => onChange({ kind: 'template', boId: value.boId, civ: e.target.value })}>
             <option value="Generic">通用文明</option>
             {civs.map((c) => (
               <option key={c.en} value={c.en}>
@@ -111,13 +115,7 @@ export function BuildComparePanel({
         <button type="button" className="cbo-cmp-swap" onClick={onSwap}>
           <Icon name="arrow-left-right" /> 交换 A/B
         </button>
-        {renderSlotSelect(
-          'cbo-cmp-slot-b',
-          'B 对照方案',
-          slotB,
-          onChangeSlotB,
-          report?.slotA.conditions.civ ?? defaultCivForTemplate,
-        )}
+        {renderSlotSelect('cbo-cmp-slot-b', 'B 对照方案', slotB, onChangeSlotB, report?.slotA.conditions.civ ?? defaultCivForTemplate)}
       </div>
 
       {!report ? (
@@ -130,15 +128,15 @@ export function BuildComparePanel({
               <strong>{report.hasConditionDiff ? '可比条件摘要（存在策略差异）' : '可比条件摘要'}</strong>
               <p>
                 A：{report.slotA.conditions.civZh} · 走距 <span className="num nw">{report.slotA.conditions.walkTiles} 格</span> ·{' '}
-                {report.slotA.conditions.naturalFood} · 自动补房{report.slotA.conditions.autoHouses ? '开' : '关'} ·{' '}
+                {renderNumUnitText(report.slotA.conditions.naturalFood)} · 自动补房{report.slotA.conditions.autoHouses ? '开' : '关'} ·{' '}
                 {report.slotA.conditions.marketStrategy}
               </p>
               <p>
                 B：{report.slotB.conditions.civZh} · 走距 <span className="num nw">{report.slotB.conditions.walkTiles} 格</span> ·{' '}
-                {report.slotB.conditions.naturalFood} · 自动补房{report.slotB.conditions.autoHouses ? '开' : '关'} ·{' '}
+                {renderNumUnitText(report.slotB.conditions.naturalFood)} · 自动补房{report.slotB.conditions.autoHouses ? '开' : '关'} ·{' '}
                 {report.slotB.conditions.marketStrategy}
               </p>
-              {report.hasConditionDiff && <p className="cbo-cmp-cond-diff">差异项：{report.conditionDiffs.join('；')}。</p>}
+              {report.hasConditionDiff && <p className="cbo-cmp-cond-diff">差异项：{renderNumUnitText(report.conditionDiffs.join('；'))}。</p>}
             </div>
           </div>
 
@@ -157,7 +155,7 @@ export function BuildComparePanel({
                   <tr className="cbo-cmp-grp-row">
                     <th colSpan={3} scope="colgroup">
                       {grp.title}
-                      {grp.basisNote && <span className="cbo-cmp-basis-note">{grp.basisNote}</span>}
+                      {grp.basisNote && <span className="cbo-cmp-basis-note">{renderNumUnitText(grp.basisNote)}</span>}
                     </th>
                     <td>
                       <span className={`cbo-pill num nw ${toneClass(grp.summaryTone)}`}>{grp.summaryDiff}</span>
@@ -165,9 +163,9 @@ export function BuildComparePanel({
                   </tr>
                   {grp.rows.map((row) => (
                     <tr key={row.id}>
-                      <th scope="row">{row.label}</th>
-                      <td className="num">{row.valueA}</td>
-                      <td className="num">{row.valueB}</td>
+                      <th scope="row">{renderNumUnitText(row.label)}</th>
+                      <td className="num">{renderNumUnitText(row.valueA)}</td>
+                      <td className="num">{renderNumUnitText(row.valueB)}</td>
                       <td>
                         <span className={`cbo-cmp-diff num nw ${toneClass(row.tone)}`}>{row.diff}</span>
                       </td>
@@ -185,21 +183,21 @@ export function BuildComparePanel({
                   <h4>{grp.title}</h4>
                   <span className={`cbo-pill num nw ${toneClass(grp.summaryTone)}`}>{grp.summaryDiff}</span>
                 </header>
-                {grp.basisNote && <p className="note cbo-cmp-card-note">{grp.basisNote}</p>}
+                {grp.basisNote && <p className="note cbo-cmp-card-note">{renderNumUnitText(grp.basisNote)}</p>}
                 <dl className="cbo-cmp-card-rows">
                   {grp.rows.map((row) => (
                     <div className="cbo-cmp-card-row" key={row.id}>
                       <dt>
-                        <span>{row.label}</span>
+                        <span>{renderNumUnitText(row.label)}</span>
                         <span className={`cbo-cmp-diff num nw ${toneClass(row.tone)}`}>{row.diff}</span>
                       </dt>
                       <dd>
                         <div className="cbo-cmp-ab">
                           <span>
-                            <small>A</small> <strong className="num">{row.valueA}</strong>
+                            <small>A</small> <strong className="num">{renderNumUnitText(row.valueA)}</strong>
                           </span>
                           <span>
-                            <small>B</small> <strong className="num">{row.valueB}</strong>
+                            <small>B</small> <strong className="num">{renderNumUnitText(row.valueB)}</strong>
                           </span>
                         </div>
                       </dd>

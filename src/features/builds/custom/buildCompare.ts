@@ -14,10 +14,7 @@ import { mmss } from '../timelineModel';
 import type { PlannerContext } from './plannerAdapter';
 import { currentDataPatchLabel, isSavedBuildVersionMismatch, type SavedCustomBuild } from './savedBuildsStore';
 
-export type CompareSlotSource =
-  | { kind: 'current' }
-  | { kind: 'saved'; id: string }
-  | { kind: 'template'; boId: string; civ: string };
+export type CompareSlotSource = { kind: 'current' } | { kind: 'saved'; id: string } | { kind: 'template'; boId: string; civ: string };
 
 export interface ComparableConditions {
   civ: string;
@@ -43,7 +40,7 @@ export interface CompareSlotSnapshot {
   tcIdleSec: number;
   bottleneckCount: number;
   market: { enabled: boolean; executedLots: number; fee: number | null; netDelta: Stock };
-  stockAtTarget: { pointLabel: string; values: Stock } | null;
+  stockAtTarget: { stepNumber: number; pointLabel: string; values: Stock } | null;
   villagers: { basis: 'steady' | 'template-step'; basisLabel: string; split: Record<Res, number> };
 }
 
@@ -121,7 +118,7 @@ function stockAtAge(tl: BuildTimeline, targetAge: 2 | 3 | 4): { stepIndex: numbe
   const key = AGE_KEY[targetAge];
   const ageRow = tl.ageUps.find((x) => x.age === key);
   if (!ageRow) return null;
-  let idx = tl.steps.findIndex((s) => s.doneAt >= ageRow.reachAt - 1e-6);
+  let idx = tl.steps.findIndex((s) => s.startAt >= ageRow.reachAt - 1e-6);
   if (idx < 0) idx = tl.steps.length - 1;
   const st = tl.steps[idx];
   if (!st) return null;
@@ -163,7 +160,7 @@ function snapshotFromCustom(
       civ: goal.civ,
       civZh: civZhOf(goal.civ),
       walkTiles: goal.simParams?.walkTiles ?? 4,
-      naturalFood: `8羊 2猪 6浆果 + ${goal.mapFood?.deerCount ?? 0}鹿`,
+      naturalFood: `${goal.mapFood?.sheep ?? 8}羊 ${goal.mapFood?.boar ?? 2}猪 ${goal.mapFood?.berries ?? 6}浆果 + ${goal.mapFood?.deerCount ?? 0}鹿`,
       autoHouses: goal.simParams?.autoHouses ?? true,
       marketStrategy: MARKET_STRATEGY_ZH[marketStrategy],
     },
@@ -177,8 +174,15 @@ function snapshotFromCustom(
     },
     tcIdleSec: tl?.tcIdleTotal ?? 0,
     bottleneckCount: bottlenecks,
-    market: { enabled: marketStrategy !== 'none' || (mkt?.executedLots ?? 0) > 0, executedLots: mkt?.executedLots ?? 0, fee: mkt?.fee ?? null, netDelta: mkt?.netDelta ?? { food: 0, wood: 0, gold: 0, stone: 0 } },
-    stockAtTarget: targetSnap ? { pointLabel: `到${AGE_LABEL[targetAge]}约 ${mmss(targetSnap.at)}`, values: targetSnap.stock } : null,
+    market: {
+      enabled: marketStrategy !== 'none' || (mkt?.executedLots ?? 0) > 0,
+      executedLots: mkt?.executedLots ?? 0,
+      fee: mkt?.fee ?? null,
+      netDelta: mkt?.netDelta ?? { food: 0, wood: 0, gold: 0, stone: 0 },
+    },
+    stockAtTarget: targetSnap
+      ? { stepNumber: targetSnap.stepIndex + 1, pointLabel: `到${AGE_LABEL[targetAge]}约 ${mmss(targetSnap.at)}`, values: targetSnap.stock }
+      : null,
     villagers: { basis: 'steady', basisLabel: '自定义稳态目标分民', split: { ...landing } },
   };
 }
@@ -219,8 +223,12 @@ function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string): C
     tcIdleSec: tl.tcIdleTotal,
     bottleneckCount: bottlenecks,
     market: { enabled: false, executedLots: 0, fee: null, netDelta: { food: 0, wood: 0, gold: 0, stone: 0 } },
-    stockAtTarget: snap ? { pointLabel: `第 ${stepNum} 步约 ${mmss(stepAt)}`, values: snap.stock } : null,
-    villagers: { basis: 'template-step', basisLabel: `社区模板第 ${stepNum} 步（约 ${mmss(stepAt)}）实际分民`, split: { food: split.food, wood: split.wood, gold: split.gold, stone: split.stone } },
+    stockAtTarget: snap ? { stepNumber: stepNum, pointLabel: `第 ${stepNum} 步约 ${mmss(stepAt)}`, values: snap.stock } : null,
+    villagers: {
+      basis: 'template-step',
+      basisLabel: `社区模板第 ${stepNum} 步（约 ${mmss(stepAt)}）实际分民`,
+      split: { food: split.food, wood: split.wood, gold: split.gold, stone: split.stone },
+    },
   };
 }
 
@@ -309,6 +317,7 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
   const stockPointNote = `A 取值：${slotA.stockAtTarget?.pointLabel ?? '未达到'}；B 取值：${slotB.stockAtTarget?.pointLabel ?? '未达到'}`;
 
   const basisMismatch = slotA.villagers.basis !== slotB.villagers.basis;
+  const bothTemplates = slotA.villagers.basis === 'template-step' && slotB.villagers.basis === 'template-step';
   const vilRows: CompareMetricRow[] = basisMismatch
     ? [
         {
@@ -332,13 +341,22 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
         const d = slotB.villagers.split[r] - slotA.villagers.split[r];
         return {
           id: `vil-${r}`,
-          label: `${RES_ZH[r]}稳态分民`,
+          label: `${RES_ZH[r]}${bothTemplates ? '实际分民' : '稳态分民'}`,
           valueA: `${slotA.villagers.split[r]} 人`,
           valueB: `${slotB.villagers.split[r]} 人`,
           diff: d === 0 ? '持平' : `B ${d > 0 ? `+${d}` : d} 人`,
           tone: 'neutral',
         };
       });
+
+  const mkRow = (id: string, label: string, valueA: string, valueB: string, d: { text: string; tone: CompareTone }): CompareMetricRow => ({
+    id,
+    label,
+    valueA,
+    valueB,
+    diff: d.text,
+    tone: d.tone,
+  });
 
   const groups: CompareMetricGroup[] = [
     {
@@ -347,9 +365,9 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
       summaryDiff: primaryAgeDiff.text,
       summaryTone: primaryAgeDiff.tone,
       rows: [
-        { id: 'age-2', label: '到达封建', valueA: fmtTime(slotA.ages.feudal), valueB: fmtTime(slotB.ages.feudal), diff: fDiff.text, tone: fDiff.tone },
-        { id: 'age-3', label: '到达城堡', valueA: fmtTime(slotA.ages.castle), valueB: fmtTime(slotB.ages.castle), diff: cDiff.text, tone: cDiff.tone },
-        { id: 'age-4', label: '到达帝王', valueA: fmtTime(slotA.ages.imperial), valueB: fmtTime(slotB.ages.imperial), diff: iDiff.text, tone: iDiff.tone },
+        mkRow('age-2', '到达封建', fmtTime(slotA.ages.feudal), fmtTime(slotB.ages.feudal), fDiff),
+        mkRow('age-3', '到达城堡', fmtTime(slotA.ages.castle), fmtTime(slotB.ages.castle), cDiff),
+        mkRow('age-4', '到达帝王', fmtTime(slotA.ages.imperial), fmtTime(slotB.ages.imperial), iDiff),
       ],
     },
     {
@@ -358,9 +376,9 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
       summaryDiff: primaryPopDiff.text,
       summaryTone: 'neutral',
       rows: [
-        { id: 'pop-2', label: '点封建人口', valueA: fmtPop(slotA.clickPops.feudal), valueB: fmtPop(slotB.clickPops.feudal), diff: fPopDiff.text, tone: 'neutral' },
-        { id: 'pop-3', label: '点城堡人口', valueA: fmtPop(slotA.clickPops.castle), valueB: fmtPop(slotB.clickPops.castle), diff: cPopDiff.text, tone: 'neutral' },
-        { id: 'pop-4', label: '点帝王人口', valueA: fmtPop(slotA.clickPops.imperial), valueB: fmtPop(slotB.clickPops.imperial), diff: iPopDiff.text, tone: 'neutral' },
+        mkRow('pop-2', '点封建人口', fmtPop(slotA.clickPops.feudal), fmtPop(slotB.clickPops.feudal), { text: fPopDiff.text, tone: 'neutral' }),
+        mkRow('pop-3', '点城堡人口', fmtPop(slotA.clickPops.castle), fmtPop(slotB.clickPops.castle), { text: cPopDiff.text, tone: 'neutral' }),
+        mkRow('pop-4', '点帝王人口', fmtPop(slotA.clickPops.imperial), fmtPop(slotB.clickPops.imperial), { text: iPopDiff.text, tone: 'neutral' }),
       ],
     },
     {
@@ -369,10 +387,22 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
       summaryDiff: primaryMileDiff.text,
       summaryTone: primaryMileDiff.tone,
       rows: [
-        { id: 'm-start', label: '目标建筑开工', valueA: fmtTime(slotA.milestones.buildingStartAt, '不适用'), valueB: fmtTime(slotB.milestones.buildingStartAt, '不适用'), diff: bStartDiff.text, tone: bStartDiff.tone },
-        { id: 'm-done', label: '目标建筑完工', valueA: fmtTime(slotA.milestones.buildingDoneAt, '不适用'), valueB: fmtTime(slotB.milestones.buildingDoneAt, '不适用'), diff: bDoneDiff.text, tone: bDoneDiff.tone },
-        { id: 'm-ft', label: '封建末兵出营', valueA: fmtTime(slotA.milestones.feudalLastUnitDoneAt, '不适用'), valueB: fmtTime(slotB.milestones.feudalLastUnitDoneAt, '不适用'), diff: ftDiff.text, tone: ftDiff.tone },
-        { id: 'm-imp', label: '直帝首兵出营', valueA: fmtTime(slotA.milestones.imperialFirstUnitDoneAt, '不适用'), valueB: fmtTime(slotB.milestones.imperialFirstUnitDoneAt, '不适用'), diff: impUnitDiff.text, tone: impUnitDiff.tone },
+        mkRow('m-start', '目标建筑开工', fmtTime(slotA.milestones.buildingStartAt, '不适用'), fmtTime(slotB.milestones.buildingStartAt, '不适用'), bStartDiff),
+        mkRow('m-done', '目标建筑完工', fmtTime(slotA.milestones.buildingDoneAt, '不适用'), fmtTime(slotB.milestones.buildingDoneAt, '不适用'), bDoneDiff),
+        mkRow(
+          'm-ft',
+          '封建末兵出营',
+          fmtTime(slotA.milestones.feudalLastUnitDoneAt, '不适用'),
+          fmtTime(slotB.milestones.feudalLastUnitDoneAt, '不适用'),
+          ftDiff,
+        ),
+        mkRow(
+          'm-imp',
+          '直帝首兵出营',
+          fmtTime(slotA.milestones.imperialFirstUnitDoneAt, '不适用'),
+          fmtTime(slotB.milestones.imperialFirstUnitDoneAt, '不适用'),
+          impUnitDiff,
+        ),
       ],
     },
     {
@@ -381,8 +411,8 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
       summaryDiff: idleDiff.text,
       summaryTone: idleDiff.tone,
       rows: [
-        { id: 'idle-sec', label: '城镇中心总闲置', valueA: `约 ${mmss(slotA.tcIdleSec)}`, valueB: `约 ${mmss(slotB.tcIdleSec)}`, diff: idleDiff.text, tone: idleDiff.tone },
-        { id: 'idle-cnt', label: '流程卡点数', valueA: `${slotA.bottleneckCount} 处`, valueB: `${slotB.bottleneckCount} 处`, diff: bottleneckDiff.text, tone: bottleneckDiff.tone },
+        mkRow('idle-sec', '城镇中心总闲置', `约 ${mmss(slotA.tcIdleSec)}`, `约 ${mmss(slotB.tcIdleSec)}`, idleDiff),
+        mkRow('idle-cnt', '流程卡点数', `${slotA.bottleneckCount} 处`, `${slotB.bottleneckCount} 处`, bottleneckDiff),
       ],
     },
     {
@@ -390,9 +420,7 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
       title: '5. 市场交易摘要',
       summaryDiff: mktLotsDiff.text,
       summaryTone: 'neutral',
-      rows: [
-        { id: 'mkt-sum', label: '已成交与净变动', valueA: marketSummaryText(slotA.market), valueB: marketSummaryText(slotB.market), diff: mktGoldDiff, tone: 'neutral' },
-      ],
+      rows: [mkRow('mkt-sum', '已成交与净变动', marketSummaryText(slotA.market), marketSummaryText(slotB.market), { text: mktGoldDiff, tone: 'neutral' })],
     },
     {
       id: 'stock',
@@ -401,26 +429,27 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
       summaryTone: 'neutral',
       basisNote: stockPointNote,
       rows: [
-        {
-          id: 'stock-summary',
-          label: '总览',
-          valueA: slotA.stockAtTarget ? `${slotA.stockAtTarget.pointLabel} · ${fmtStock(slotA.stockAtTarget.values)}` : '未达到',
-          valueB: slotB.stockAtTarget ? `${slotB.stockAtTarget.pointLabel} · ${fmtStock(slotB.stockAtTarget.values)}` : '未达到',
-          diff: '客观数值差见下',
-          tone: 'neutral',
-        },
+        mkRow(
+          'stock-summary',
+          '总览',
+          slotA.stockAtTarget ? `${slotA.stockAtTarget.pointLabel} · ${fmtStock(slotA.stockAtTarget.values)}` : '未达到',
+          slotB.stockAtTarget ? `${slotB.stockAtTarget.pointLabel} · ${fmtStock(slotB.stockAtTarget.values)}` : '未达到',
+          { text: '客观数值差见下', tone: 'neutral' },
+        ),
         ...stockRows,
       ],
     },
     {
       id: 'villagers',
       title: '7. 落地分民配比',
-      summaryDiff: basisMismatch ? '口径不同不硬减' : '同口径稳态对比',
+      summaryDiff: basisMismatch ? '口径不同不硬减' : bothTemplates ? '双模板实际分民' : '同口径稳态对比',
       summaryTone: 'neutral',
       basisMismatch,
       basisNote: basisMismatch
         ? '自定义方案展示稳态目标分民，社区模板展示到达目标时代对应步骤的实际分民，两口径独立分列不硬减。'
-        : `两套方案均为${slotA.villagers.basisLabel}（食/木/金/石）。`,
+        : bothTemplates
+          ? `A 取值：${slotA.villagers.basisLabel}；B 取值：${slotB.villagers.basisLabel}（食/木/金/石）。`
+          : `两套方案均为${slotA.villagers.basisLabel}（食/木/金/石）。`,
       rows: vilRows,
     },
   ];

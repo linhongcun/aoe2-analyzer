@@ -141,8 +141,11 @@ export function CustomBuildForm({
         <div className="cbo-seg cbo-age-seg" role="radiogroup" aria-label="目标时代" onKeyDown={radioKeyboard}>
           {([2, 3, 4] as const).map((age) => (
             <button key={age} type="button" role="radio" aria-checked={draft.targetAge === age} onClick={() => updateDraft((d) => ({ ...d, targetAge: age }))}>
-              <AgeImg age={age} /> {AGE_BASE[age]}
-              <span className="cbo-age-suffix">时代</span>
+              <AgeImg age={age} />
+              <span>
+                {AGE_BASE[age]}
+                <span className="cbo-age-suffix">时代</span>
+              </span>
             </button>
           ))}
         </div>
@@ -152,7 +155,9 @@ export function CustomBuildForm({
         <div className="cbo-card-head">
           <Icon name="hammer" />
           <h3 id="cbo-buildings-title">落地一次性建筑</h3>
-          <span className="cbo-pill num nw">已选 {totalBuildings}/{CUSTOM_MILESTONE_LIMIT} 座</span>
+          <span className="cbo-pill num nw">
+            已选 {totalBuildings}/{CUSTOM_MILESTONE_LIMIT} 座
+          </span>
         </div>
         <p className="note">
           {draft.civ === 'Khmer'
@@ -184,37 +189,39 @@ export function CustomBuildForm({
           </div>
         </div>
         <div className="cbo-techs">
-          {catalog.techs.filter((x) => !x.hidden).map((opt) => {
-            const checked = draft.ecoTechs.includes(opt.techId);
-            return (
-              <button
-                key={opt.techId}
-                type="button"
-                className={`cbo-chip${checked ? ' is-on' : ''}`}
-                disabled={!opt.available}
-                aria-pressed={checked}
-                onClick={() =>
-                  updateDraft((d) => {
-                    let techs = checked ? d.ecoTechs.filter((id) => id !== opt.techId) : [...d.ecoTechs, opt.techId];
-                    if (!checked) {
-                      for (const pre of TECH_PREREQS[opt.techId] ?? []) if (!techs.includes(pre)) techs.push(pre);
-                    } else {
-                      const deps = new Set(TECH_DEPENDENTS[opt.techId] ?? []);
-                      techs = techs.filter((id) => !deps.has(id));
-                    }
-                    return { ...d, ecoTechs: [...new Set(techs)].sort((a, b) => a - b) };
-                  })
-                }
-              >
-                <TechIcon t={opt.tech} />
-                {opt.zh}
-                {checked && <Icon name="check" />}
-                {opt.free && <span className="cbo-free">文明免费</span>}
-                {!opt.free && opt.available && TECH_HINT[opt.techId] && <span className="cbo-tech-hint">{TECH_HINT[opt.techId]}</span>}
-                {!opt.available && <span className="cbo-unavailable">不可用</span>}
-              </button>
-            );
-          })}
+          {catalog.techs
+            .filter((x) => !x.hidden)
+            .map((opt) => {
+              const checked = draft.ecoTechs.includes(opt.techId);
+              return (
+                <button
+                  key={opt.techId}
+                  type="button"
+                  className={`cbo-chip${checked ? ' is-on' : ''}`}
+                  disabled={!opt.available}
+                  aria-pressed={checked}
+                  onClick={() =>
+                    updateDraft((d) => {
+                      let techs = checked ? d.ecoTechs.filter((id) => id !== opt.techId) : [...d.ecoTechs, opt.techId];
+                      if (!checked) {
+                        for (const pre of TECH_PREREQS[opt.techId] ?? []) if (!techs.includes(pre)) techs.push(pre);
+                      } else {
+                        const deps = new Set(TECH_DEPENDENTS[opt.techId] ?? []);
+                        techs = techs.filter((id) => !deps.has(id));
+                      }
+                      return { ...d, ecoTechs: [...new Set(techs)].sort((a, b) => a - b) };
+                    })
+                  }
+                >
+                  <TechIcon t={opt.tech} />
+                  {opt.zh}
+                  {checked && <Icon name="check" />}
+                  {opt.free && <span className="cbo-free">文明免费</span>}
+                  {!opt.free && opt.available && TECH_HINT[opt.techId] && <span className="cbo-tech-hint">{TECH_HINT[opt.techId]}</span>}
+                  {!opt.available && <span className="cbo-unavailable">不可用</span>}
+                </button>
+              );
+            })}
         </div>
       </section>
 
@@ -267,21 +274,28 @@ export function CustomBuildForm({
           return (
             <div className="cbo-fill" key={x.buildingId}>
               <span>
-                持续训练需 <span className="num nw">{x.needed} 座{name}</span>，当前落地建筑不足（同一座建筑仅计一次建造费）。
+                持续训练需{' '}
+                <span className="num nw">
+                  {x.needed} 座{name}
+                </span>
+                ，当前落地建筑不足（同一座建筑仅计一次建造费）。
               </span>
-              <button
-                type="button"
-                disabled={!fill.draft}
-                title={fill.error ?? undefined}
-                onClick={() => fill.draft && updateDraft(() => fill.draft!)}
-              >
-                一键补足至 <span className="num nw">{x.needed} 座{name}</span>
+              <button type="button" disabled={!fill.draft} title={fill.error ?? undefined} onClick={() => fill.draft && updateDraft(() => fill.draft!)}>
+                一键补足至{' '}
+                <span className="num nw">
+                  {x.needed} 座{name}
+                </span>
               </button>
               {fill.error && <span className="cbo-inline-error">{fill.error}</span>}
             </div>
           );
         })}
-        <button type="button" className="cbo-add" disabled={draft.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT || catalog.units.length === 0} onClick={addRow}>
+        <button
+          type="button"
+          className="cbo-add"
+          disabled={draft.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT || catalog.units.length === 0}
+          onClick={addRow}
+        >
           <Icon name="plus" /> 添加产兵目标（<span className="num nw">{draft.militaryProduction.length}/3</span>）
         </button>
         <button
@@ -315,7 +329,12 @@ export function CustomBuildForm({
           <summary>
             走距 <span className="num nw">{walkLabel}</span> · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
           </summary>
-          <TimelineSettings q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }} noHouses={noHouses} noNeedZh="匈奴不需要" set={setTimelineSetting} />
+          <TimelineSettings
+            q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
+            noHouses={noHouses}
+            noNeedZh="匈奴不需要"
+            set={setTimelineSetting}
+          />
         </details>
       </section>
 

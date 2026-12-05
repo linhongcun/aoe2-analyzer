@@ -99,13 +99,49 @@ test('issue 1846 Tab 3 收藏对照与 360px 市场超限报错焦点环无裁�
       await page.waitForTimeout(80);
       await assertLayoutAndTargets(page, '.bo-mode-bar');
       await assertLayoutAndTargets(page, '#bo-panel-compare');
-      // 600px 以下应切为 7 张移动对照小卡、隐藏宽表
+      // 600px 以下应切为 7 张移动对照小卡、隐藏宽表；检查第 5/6/7 组所有数字+单位词元均包 .nw 且单行不折行（P1-4）
       if (vp.width <= 600) {
         await expect(page.locator('.cbo-cmp-card')).toHaveCount(7);
         await expect(page.locator('.cbo-cmp-table-wrap')).toBeHidden();
+        const cmpTokenAudit = await page.evaluate(() => {
+          const cards = [...document.querySelectorAll('.cbo-cmp-card')];
+          const unwrapped: string[] = [];
+          const wrapped: string[] = [];
+          const re = /[+-]?\d+\s*(?:食|木|金|石|手|民|人口|人|处|格|%)|约\s*\d+:\d{2}|第\s*\d+\s*步/;
+          for (const card of cards) {
+            for (const nw of card.querySelectorAll('.nw')) {
+              const rects = [...nw.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+              const tops = new Set(rects.map((r) => Math.round(r.top)));
+              if (tops.size > 1) wrapped.push((nw.textContent ?? '').trim());
+            }
+            const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+            let node = walker.nextNode();
+            while (node) {
+              const parent = node.parentElement;
+              const txt = (node.textContent ?? '').trim();
+              if (txt && parent && !parent.closest('.nw') && re.test(txt)) {
+                unwrapped.push(txt.slice(0, 32));
+              }
+              node = walker.nextNode();
+            }
+          }
+          return { unwrapped, wrapped, nwCount: document.querySelectorAll('.cbo-cmp-card .nw').length };
+        });
+        expect(cmpTokenAudit.nwCount).toBeGreaterThan(20);
+        expect(cmpTokenAudit.unwrapped, `unwrapped num+unit ${theme} ${vp.name}`).toEqual([]);
+        expect(cmpTokenAudit.wrapped, `wrapped num+unit ${theme} ${vp.name}`).toEqual([]);
       } else {
         await expect(page.locator('.cbo-cmp-table')).toBeVisible();
       }
+      // P2-2 回归：收藏卡「载入」主按钮保持主色高亮
+      const loadBtnColors = await page
+        .locator('.cbo-saved-card .cbo-primary-sm')
+        .first()
+        .evaluate((el) => ({
+          bg: getComputedStyle(el).backgroundColor,
+          siblingBg: getComputedStyle(el.nextElementSibling as HTMLElement).backgroundColor,
+        }));
+      expect(loadBtnColors.bg).not.toBe(loadBtnColors.siblingBg);
       const axe = await new AxeBuilder({ page })
         .include('.bo-mode-bar')
         .include('#bo-panel-compare')
@@ -115,10 +151,12 @@ test('issue 1846 Tab 3 收藏对照与 360px 市场超限报错焦点环无裁�
     }
   }
 
-  // 360px 市场超限报错与 <select> 焦点环无裁切
+  // 360px 市场超限报错与 <select> 焦点环无裁切，且底部 .cbo-mobile-actions 单行不退化两行（P2-1）
   await page.setViewportSize({ width: 360, height: 800 });
   await setTheme(page, 'dark');
   await page.getByRole('tab', { name: /自定义规划/ }).click();
+  const mobileBarHeight = await page.locator('.cbo-mobile-actions').evaluate((el) => el.getBoundingClientRect().height);
+  expect(mobileBarHeight).toBeLessThanOrEqual(72);
   await page.getByRole('radio', { name: /自定义买卖批次/ }).click();
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: '交易批次 1 手数增加' }).click();
   await page.getByRole('button', { name: '添加交易批次' }).click();
