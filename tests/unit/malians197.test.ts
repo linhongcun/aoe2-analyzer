@@ -39,7 +39,13 @@ const probe = (task: Task = 'gold'): BuildOrder => ({
     { vils: 4, actions: [] },
   ],
 });
-const run = (bo: BuildOrder, e = E, civ = 'Malians', tiles = 2) => simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles: tiles, walkTiles: tiles });
+const run = (bo: BuildOrder, e = E, civ = 'Malians', tiles = 2) =>
+  simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles: tiles, walkTiles: tiles, siteDistances: { gold: tiles } });
+const longEco = (base = E, trainTime = 160) => {
+  const e = structuredClone(base);
+  e.villager.trainTime = trainTime;
+  return e;
+};
 const funded = (e: EcoData) => ({
   ...e,
   civEco: {
@@ -92,11 +98,13 @@ describe('#197 马里交仓黄金与建筑木费', () => {
       expect((E.buildings[id] as { class?: number }).class, String(id)).toBe(source.trackedUnits[id]!.classId);
   });
   it.each([1, 3, 7])('距离%s：实际黄金库存为有效采金收入加百分数，主率/携带量不变', (tiles) => {
-    const m = run(probe(), E, 'Malians', tiles).steps[1]!;
-    const g = run(probe(), E, 'Generic', tiles).steps[1]!;
+    const e = longEco();
+    const m = run(probe(), e, 'Malians', tiles).steps[1]!;
+    const g = run(probe(), e, 'Generic', tiles).steps[1]!;
     expect(m.startAt).toBe(g.startAt);
-    const primary = 3 * baseRate(E, 'gold', tiles) * m.startAt;
-    expect(m.stock.gold).toBe(Math.floor(100 + primary * (1 + percent / 100)));
+    const mined = g.stock.gold - 100;
+    expect(mined).toBeGreaterThan(0);
+    expect(m.stock.gold).toBe(Math.floor(100 + mined * (1 + percent / 100)));
     expect(m.stock.gold).toBeGreaterThan(g.stock.gold);
     expect(m.stock.food).toBe(g.stock.food);
     expect(m.stock.wood).toBe(g.stock.wood);
@@ -106,10 +114,13 @@ describe('#197 马里交仓黄金与建筑木费', () => {
     expect(rate.extraIncome).toEqual({ gold: rate.rate * (percent / 100) });
   });
   it('采金携带量变化只改变同一次往返效率，不另设交仓距离', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     e.villager.tasks.gold!.carry *= 2;
     const m = run(probe(), e).steps[1]!;
-    expect(m.stock.gold).toBe(Math.floor(100 + 3 * baseRate(e, 'gold', 2) * m.startAt * 1.1));
+    const g = run(probe(), e, 'Generic').steps[1]!;
+    const mined = g.stock.gold - 100;
+    expect(mined).toBeGreaterThan(0);
+    expect(m.stock.gold).toBe(Math.floor(100 + mined * 1.1));
     expect(gatherRate(e, 'Malians', 'gold').extraIncome).toEqual({ gold: baseRate(e, 'gold', 2) * 0.1 });
   });
   it.each(['sheep', 'boar', 'deer', 'hunt', 'berries', 'farm', 'fish', 'wood', 'stone'] as Task[])('%s不产生黄金交仓加成', (task) => {
@@ -117,30 +128,33 @@ describe('#197 马里交仓黄金与建筑木费', () => {
     expect(gatherRate(E, 'Malians', task === 'boar' || task === 'deer' ? 'hunt' : task).extraIncome).toEqual({});
   });
   it('黄金支出和开局额外黄金不增加交仓基数', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     e.techs[22] = { ...e.techs[22]!, at: 109, cost: { Gold: 50 }, researchTime: 0 };
     e.civEco.Malians!.push({ source: 'bonus', age: 1, effects: [{ kind: 'res', res: 94, op: 'add', v: 200 }] });
     const bo = probe();
     bo.steps[0]!.actions.push({ type: 'research', tech: 22 });
     const m = run(bo, e).steps[1]!;
-    expect(m.stock.gold).toBe(Math.floor(250 + 3 * baseRate(e, 'gold', 2) * m.startAt * 1.1));
+    const gEco = longEco();
+    gEco.techs[22] = { ...gEco.techs[22]!, at: 109, cost: { Gold: 50 }, researchTime: 0 };
+    const mined = run(bo, gEco, 'Generic').steps[1]!.stock.gold - 50;
+    expect(mined).toBeGreaterThan(0);
+    expect(m.stock.gold).toBe(Math.floor(250 + mined * 1.1));
   });
   it('采金科技改变同一主率，额外交仓收入只乘一次', () => {
-    const e = structuredClone(E);
+    const e = longEco(E, 240);
     e.techs[55] = { ...e.techs[55]!, at: 109, cost: {}, researchTime: 0 };
     const bo = probe();
     bo.steps[0]!.actions.push({ type: 'research', tech: 55 });
     const m = run(bo, e).steps[1]!;
-    const factor = E.ecoTechs[55]!.effects.find((effect) => effect.attr === 'workRate' && effect.target === 'task:gold')!.v!;
-    const b = E.villager.tasks.gold!;
-    const upgraded = b.carry / (b.carry / (b.workRate * factor) + 4 / E.villager.speed);
-    const primary = 3 * (baseRate(E, 'gold', 2) * 0.1 + upgraded * (m.startAt - 0.1));
-    expect(m.stock.gold).toBe(Math.floor(100 + primary * 1.1));
+    const g = run(bo, e, 'Generic').steps[1]!;
+    const mined = g.stock.gold - 100;
+    expect(mined).toBeGreaterThan(run(probe(), longEco(E, 240), 'Generic').steps[1]!.stock.gold - 100);
+    expect(m.stock.gold).toBe(Math.floor(100 + mined * 1.1));
   });
   it('升级时代不重复应用采金加成', () => {
     const e = structuredClone(E);
     e.ageReq = undefined;
-    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 10 };
+    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 100 };
     const bo = probe();
     bo.target = { age: 3, vils: 3 };
     bo.steps = [
@@ -159,7 +173,12 @@ describe('#197 马里交仓黄金与建筑木费', () => {
       { vils: 3, phase: 'castle', actions: [] },
     ];
     const m = run(bo, funded(e));
-    for (const step of m.steps.slice(1)) expect(step.stock.gold).toBe(Math.floor(100 + 3 * baseRate(e, 'gold', 2) * step.startAt * 1.1));
+    const g = run(bo, e, 'Generic');
+    for (const i of [1, 2]) {
+      const mined = g.steps[i]!.stock.gold - 100;
+      expect(mined).toBeGreaterThan(0);
+      expect(m.steps[i]!.stock.gold).toBe(Math.floor(100 + mined * 1.1));
+    }
   });
   it('升级时代不重复应用建筑折扣', () => {
     const e = structuredClone(E);

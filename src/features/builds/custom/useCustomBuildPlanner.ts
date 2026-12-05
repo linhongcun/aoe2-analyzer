@@ -15,7 +15,7 @@ import {
 import { checkCustomMarketLimits } from './customBuildCodecAdvanced';
 import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
 import { draftFromSavedBuild, planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
-import { currentDataPatchLabel, isSavedBuildVersionMismatch, type SavedCustomBuild } from './savedBuildsStore';
+import { currentDataPatchLabel, isSavedBuildVersionMismatch, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
 
 interface PlannerResultBundle {
   draft: CustomBuildDraft;
@@ -50,7 +50,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const [unknown, setUnknown] = useState(initial.unknown);
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
-  const [recalcNotice, setRecalcNotice] = useState<string | null>(null);
+  const [recalcNotice, setRecalcNotice] = useState<RecalcNoticeMeta | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const [invalidSplits, setInvalidSplits] = useState<Record<string, string>>({});
   const activeModeRef = useRef(activeMode);
@@ -311,7 +311,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       const restored = reconcileDraftForCivAge(ctx, draftFromSavedBuild(saved));
       const patch = currentDataPatchLabel();
       const stale = isSavedBuildVersionMismatch(saved, MODEL_VERSION, patch);
-      setRecalcNotice(stale ? `「${saved.name}」保存于较早版本，已按当前数据（${patch}）与模拟口径实时重算。` : null);
+      setRecalcNotice(stale ? { name: saved.name, patch, modelVersion: MODEL_VERSION } : null);
       setNotices(restored.notices);
       setInvalidSplits({});
       draftRef.current = restored.draft;

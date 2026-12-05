@@ -223,7 +223,10 @@ describe('#197 西西里真实施工与农田储量边界', () => {
     expect(step.villagers.wood).toBe(3);
     expect(step.startAt).toBe(base.startAt);
     expect(step.stock.wood).toBeGreaterThan(base.stock.wood);
-    expect(Math.abs(step.stock.wood - base.stock.wood - saved * gatherRate(E, 'Generic', 'wood', 4).rate)).toBeLessThanOrEqual(1);
+    // 离散装包 + 施工返岗走动下，多出木材为整包交仓量化值，与连续估值之差不超过单人满包（10 木）
+    expect(Math.abs(step.stock.wood - base.stock.wood - saved * gatherRate(E, 'Generic', 'wood', 4).rate)).toBeLessThanOrEqual(
+      E.villager.tasks.wood!.carry,
+    );
     expect(result.steps[0]!.cost).toEqual(control.steps[0]!.cost);
   });
 

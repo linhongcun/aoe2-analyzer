@@ -213,14 +213,15 @@ export function createPlanWriter(civ: string) {
     }
     return out;
   };
-  const addGradualFarms = (count: number, batchSize: number, note: string, minWood = 4, limitAlloc?: Alloc, isTransition = false) => {
+  const addGradualFarms = (count: number, batchSize: number, note: string, minWood = 4, limitAlloc?: Alloc, isTransition = false, preserveBerries = false) => {
     let left = Math.max(0, count);
+    const srcs: readonly Task[] = preserveBerries ? ['wood', 'hunt'] : ['hunt', 'wood', 'berries'];
     while (left > 0) {
       const batch = Math.min(batchSize, left);
       const acts: Action[] = [];
       let toMove = batch;
       const cur = limitAlloc ? { ...limitAlloc } : { ...alloc };
-      for (const src of ['hunt', 'wood', 'berries'] as Task[]) {
+      for (const src of srcs) {
         if (toMove <= 0) break;
         const rawAvail = src === 'hunt' ? meatSum(cur) : cur[src];
         const avail = src === 'wood' ? Math.max(0, rawAvail - minWood) : rawAvail;

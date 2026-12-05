@@ -29,7 +29,7 @@ function plannedFinalVils(
   const ov = goal.overrides;
   if (goal.targetAge === 2) {
     if (ov.feudalAddedVils !== undefined) return click + ov.feudalAddedVils;
-    return click + postTargetBuildVils(goal, heavyBuilders, eco);
+    return click + Math.max(postTargetBuildVils(goal, heavyBuilders, eco), added);
   }
   if (goal.targetAge === 4) {
     const freeCastle = goal.civ === 'Bengalis' ? 2 : 0;
@@ -62,9 +62,10 @@ export function initialParams(
     added = ov.feudalAddedVils ?? 0;
   } else {
     const needCastleClick = Math.max(23, totalSteady - postVils);
+    const netStoneSeed = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
     if (goal.civ === 'Bengalis') {
       click = Math.max(24, Math.min(25, needCastleClick - 4));
-      added = Math.max(4, needCastleClick - click);
+      added = Math.max(netStoneSeed >= 450 ? 7 : 4, needCastleClick - click);
     } else {
       const minClick = Math.max(25, startVils + 22);
       click = Math.max(minClick, Math.min(27, needCastleClick - 2));
@@ -72,7 +73,7 @@ export function initialParams(
     }
   }
   const netStoneBase = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
-  let defaultStoneStart = netStoneBase > 0 ? Math.max(16, Math.min(click - 2, netStoneBase >= 600 ? 17 : 20)) : 60;
+  let defaultStoneStart = netStoneBase > 0 ? Math.max(14, Math.min(click - 2, netStoneBase >= 600 ? 15 : 19)) : 60;
   let defaultGoldStart = goal.targetAge >= 3 ? Math.max(15, Math.min(click - 1, 20)) : steady.landingVillagers.gold > 0 ? click + 1 : 60;
   let extraPreFood = 0;
   if (goal.targetAge === 4 || goal.feudalTransition || goal.market.strategy !== 'none') {
@@ -83,6 +84,8 @@ export function initialParams(
   if (ov.feudalAddedVils !== undefined) added = ov.feudalAddedVils;
   else if (goal.targetAge === 3 && click + added + postVils < totalSteady) added = Math.min(15, Math.max(added, totalSteady - click - postVils));
   else if (goal.targetAge === 2 && ov.feudalClickVils === undefined && click + postVils < totalSteady) click = Math.min(40, totalSteady - postVils);
+  else if (goal.targetAge === 2 && ov.feudalClickVils !== undefined && click + postVils < totalSteady)
+    added = Math.min(15, Math.max(postVils, totalSteady - click));
   if (ov.castleAddedVils !== undefined) castleAdded = ov.castleAddedVils;
   else if (goal.targetAge === 4 && click + added + castleAdded + postVils < totalSteady)
     castleAdded = Math.min(15, Math.max(castleAdded, totalSteady - click - added - postVils));
@@ -105,7 +108,7 @@ export function initialParams(
 
   const preTargetFoodNeed =
     (goal.targetAge === 2 ? Math.max(2520, (click - startVils) * 50 + 500 + 1150) : Math.max(2700, (castleClick - startVils) * 50 + 500 + 800 + 450)) + extraPreFood;
-  const estTransition = Math.max(1, Math.min(7, Math.ceil(Math.max(0, preTargetFoodNeed - netNaturalFood) / Math.max(1, farmBaseCap))));
+  const estTransition = Math.max(1, Math.min(8, Math.ceil(Math.max(0, preTargetFoodNeed - netNaturalFood) / Math.max(1, farmBaseCap))));
 
   return {
     params: {
@@ -324,6 +327,14 @@ export function applyFeedback(
       params.feudalAddedVils += 1;
       return syncLandingTotal(to);
     }
+    if (goal.targetAge === 2 && ov.feudalClickVils !== undefined && ov.feudalAddedVils === undefined && !allLocked(feudalLock)) {
+      const basePost = postTargetBuildVils(goal, params.heavyBuilders, eco);
+      const nextAdded = Math.max(params.feudalAddedVils, basePost) + 1;
+      if (nextAdded <= 15) {
+        params.feudalAddedVils = nextAdded;
+        return syncLandingTotal(to);
+      }
+    }
     if (ov.feudalClickVils === undefined && !allLocked(darkLock) && !(goal.targetAge >= 3 && allLocked(feudalLock)) && params.feudalClickVils < 40) {
       params.feudalClickVils += 1;
       return syncLandingTotal(to);
@@ -385,6 +396,18 @@ export function applyFeedback(
     shiftOrAdd('wood');
     return true;
   }
+  if (goal.targetAge === 4 && blockers.some((b) => b.code === 'tc_idle')) {
+    const castleReachAt = timeline?.ageUps.find((x) => x.age === 'castle')?.reachAt;
+    const preCastleFoodShort =
+      castleReachAt !== undefined && blockers.some((b) => b.resource === 'food' && b.at !== null && b.at < castleReachAt);
+    if (preCastleFoodShort && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 12) {
+      params.feudalAddedVils += 1;
+      if (params.transitionFarms < 5) params.transitionFarms += 1;
+      return syncLandingTotal('food');
+    }
+  }
+  const foodGapOnly = blockers.some((b) => b.code === 'steady_gap' && b.resource === 'food') && !blockers.some((b) => b.code === 'farm_fallow' || (b.code === 'steady_gap' && b.resource === 'wood'));
+  if (foodGapOnly && addTotalVil('food')) return true;
   if (blockers.some((b) => b.code === 'farm_fallow' || (b.resource === 'wood' && (b.code === 'steady_gap' || b.at === null || (targetAt !== undefined && b.at >= targetAt))))) {
     if (shiftOrAdd('wood')) return true;
   }
@@ -395,12 +418,12 @@ export function applyFeedback(
       goal.targetAge === 4 &&
       castleReachAt !== undefined &&
       blockers.some((b) => b.resource === 'food' && b.at !== null && b.at < castleReachAt);
-    if (preCastleFoodShort && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 8) {
+    if (preCastleFoodShort && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 12) {
       params.feudalAddedVils += 1;
-      if (params.transitionFarms < 6) params.transitionFarms += 1;
+      if (params.transitionFarms < 5) params.transitionFarms += 1;
       return syncLandingTotal('food');
     }
-    if (tr && tr.naturalFood.sheep.depletedAt !== null && tr.naturalFood.boar.depletedAt !== null && params.transitionFarms < 6) {
+    if (tr && tr.naturalFood.sheep.depletedAt !== null && tr.naturalFood.boar.depletedAt !== null && params.transitionFarms < 8) {
       params.transitionFarms += 1;
       return true;
     }
@@ -417,7 +440,7 @@ export function applyFeedback(
           (steady.totalSpendPerMin[a] - params.landing[a] * steady.incomePerVilPerMin[a]) / steady.totalSpendPerMin[a],
       )[0] ?? 'food';
   if (shiftOrAdd(primary.resource ?? worstRes)) return true;
-  if (params.transitionFarms < 7) {
+  if (params.transitionFarms < 9) {
     params.transitionFarms += 1;
     return true;
   }

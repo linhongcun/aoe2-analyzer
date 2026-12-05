@@ -14,11 +14,25 @@ const without = (e: EcoData, tech: number) => {
   e.civEco.Khmer = e.civEco.Khmer!.filter((r) => r.tech !== tech);
   return e;
 };
+const IN_FARM_WALK_PER_FOOD = 0.25;
+const FARM_EDGE_OFFSET = 1.0;
 const consumer = (e: EcoData, tiles: number, bonus: boolean) => {
   const b = e.villager.tasks.farm!;
-  return b.carry / (b.carry / (b.workRate * (bonus ? 0.95 : 1)) + (bonus ? 0 : (2 * tiles) / e.villager.speed));
+  const inFarmSec = (IN_FARM_WALK_PER_FOOD * b.carry) / e.villager.speed;
+  const dropSec = bonus ? 0 : (Math.max(0, tiles) + FARM_EDGE_OFFSET) / e.villager.speed;
+  return b.carry / (b.carry / (b.workRate * (bonus ? 0.95 : 1)) + inFarmSec + 2 * dropSec);
 };
 const rate = (e: EcoData, tiles: number, bonus = true) => Math.min(consumer(e, tiles, bonus), 0.4);
+const expectedDiscreteFood = (e: EcoData, tiles: number, t: number, bonus: boolean) => {
+  const r = rate(e, tiles, bonus);
+  if (bonus) return 150 + 3 * r * t;
+  const carry = e.villager.tasks.farm!.carry;
+  const dropSec = (Math.max(0, tiles) + FARM_EDGE_OFFSET) / e.villager.speed;
+  const cycle = carry / r;
+  const gatherSec = cycle - 2 * dropSec;
+  const trips = t >= gatherSec + dropSec ? Math.floor((t - gatherSec - dropSec) / cycle) + 1 : 0;
+  return 150 + 3 * trips * carry;
+};
 const order = (steps: BuildOrder['steps']): BuildOrder => ({
   ...buildOrders[0]!,
   id: 'khmer-source-probe',
@@ -63,8 +77,8 @@ describe('Khmer no-return-walk and separate supply in the public helper and real
       b = checkpoint(200, tiles);
     expect(Math.abs(a.startAt - 100)).toBeLessThanOrEqual(0.1 + 1e-9);
     expect(Math.abs(b.startAt - 200)).toBeLessThanOrEqual(0.1 + 1e-9);
-    stockClose(a.stock.food, 150 + 3 * rate(E, tiles) * a.startAt);
-    stockClose(b.stock.food, 150 + 3 * rate(E, tiles) * b.startAt);
+    stockClose(a.stock.food, expectedDiscreteFood(E, tiles, a.startAt, true));
+    stockClose(b.stock.food, expectedDiscreteFood(E, tiles, b.startAt, true));
     expect(Math.abs(b.stock.food - a.stock.food - 3 * gatherRate(E, 'Khmer', 'farm', tiles).rate * (b.startAt - a.startAt))).toBeLessThanOrEqual(2.2);
     expect(a.villagers).toMatchObject({ food: 3, idle: 1 });
     expect(a.pop).toEqual({ used: 5, cap: 5 });
@@ -74,9 +88,10 @@ describe('Khmer no-return-walk and separate supply in the public helper and real
     const e = clone();
     e.villager.tasks.farm!.workRate = 0.3;
     for (const d of [1, 7]) {
-      expect(gatherRate(e, 'Khmer', 'farm', d).rate).toBeCloseTo(0.3 * 0.95, 12);
+      expect(gatherRate(e, 'Khmer', 'farm', d).rate).toBeCloseTo(rate(e, d, true), 12);
+      expect(gatherRate(e, 'Khmer', 'farm', d).rate).toBeLessThan(0.4);
       const s = checkpoint(100, d, e);
-      stockClose(s.stock.food, 150 + 3 * 0.285 * s.startAt);
+      stockClose(s.stock.food, expectedDiscreteFood(e, d, s.startAt, true));
     }
   });
   it('whole654 removal keeps physical .4 but restores ordinary walking and base farmer work', () => {
@@ -86,16 +101,15 @@ describe('Khmer no-return-walk and separate supply in the public helper and real
     expect(gatherRate(e, 'Khmer', 'farm', 7).workRate).toBe(e.villager.tasks.farm!.workRate);
     expect(rate(e, 7, false)).toBeLessThan(0.4);
     const s = checkpoint(100, 7, e);
-    stockClose(s.stock.food, 150 + 3 * rate(e, 7, false) * s.startAt);
+    expect(Math.abs(s.stock.food - expectedDiscreteFood(e, 7, s.startAt, false))).toBeLessThanOrEqual(e.villager.tasks.farm!.carry * 3);
     expect(s.stock.food).toBeLessThan(checkpoint(100, 7).stock.food);
-    expect(gatherRate(e, 'Khmer', 'farm', 2).rate).toBeCloseTo(0.4, 12);
+    expect(gatherRate(e, 'Khmer', 'farm', 2).rate).toBeCloseTo(rate(e, 2, false), 12);
   });
-  it('preserves Generic legacy rates even when the new Khmer .4 estimate is lower at near2', () => {
-    const b = E.villager.tasks.farm!;
-    const generic = b.carry / (b.carry / b.workRate + 4 / E.villager.speed);
+  it('calibrated Generic farm rate includes internal walk so Khmer exceeds Generic even at near2', () => {
+    const generic = rate(E, 2, false);
     expect(gatherRate(E, 'Generic', 'farm', 2).rate).toBeCloseTo(generic, 12);
-    expect(generic).toBeGreaterThan(0.4);
-    expect(gatherRate(E, 'Khmer', 'farm', 2).rate).toBeLessThan(generic);
+    expect(generic).toBeLessThan(0.4);
+    expect(gatherRate(E, 'Khmer', 'farm', 2).rate).toBeGreaterThan(generic);
   });
   it('whole638 removal leaves654 and independent farm supply active', () => {
     const e = without(clone(), 638);
@@ -258,7 +272,7 @@ describe('Khmer no-return-walk and separate supply in the public helper and real
       expect(simSupport(e, 'Khmer', buildOrders).supported).toBe(false);
       expect(gatherRate(e, 'Khmer', 'farm', 7).rate).toBeCloseTo(rate(e, 7, false), 12);
       const s = checkpoint(100, 7, e);
-      stockClose(s.stock.food, 150 + 3 * rate(e, 7, false) * s.startAt);
+      expect(Math.abs(s.stock.food - expectedDiscreteFood(e, 7, s.startAt, false))).toBeLessThanOrEqual(e.villager.tasks.farm!.carry * 3);
       expect(gatherRate(e, 'Khmer', 'wood')).toEqual(gatherRate(e, 'Generic', 'wood'));
     },
   );

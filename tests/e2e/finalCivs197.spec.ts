@@ -41,7 +41,7 @@ for (const width of [360, 375, 390, 1280])
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await supported(page, civ);
         if (civ.en === 'Poles') await expect(page.locator('.tl-steps')).toContainText('大庄园');
-        else await expect(page.locator('[data-t="civ-note"]')).toContainText('农田按供给上限连续估算');
+        else await expect(page.locator('[data-t="civ-note"]')).toContainText('农田按田内走动折损与罗马供给上限校准计入');
         await layout(page);
         await page.screenshot({ path: info.outputPath(`${civ.en}-timeline-${width}-${theme}.png`), fullPage: true });
         await page.locator('[data-t="share-card-btn"]:visible').first().click();
@@ -81,7 +81,7 @@ test('#197 全部56文明可选；最后两文明八模板、刷新和用途说�
     for (const bo of BOS) {
       await page.goto(`./#/builds?bo=${bo}&civ=${civ.en}`);
       await supported(page, civ);
-      if (civ.en === 'Romans' && !bo.startsWith('fast-castle')) await expect(page.locator('[data-t="civ-note"]')).not.toContainText('农田按供给上限');
+      if (civ.en === 'Romans' && !bo.startsWith('fast-castle')) await expect(page.locator('[data-t="civ-note"]')).not.toContainText('农田按田内走动折损');
     }
     await page.goto(`./#/civ/${civ.en}/bonus/0`);
     const usage = page.locator('#bonus .bonusbody [data-usage="sim"]');

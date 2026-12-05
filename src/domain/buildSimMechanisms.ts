@@ -27,6 +27,7 @@ import type { EcoData, EffectRow, SimParams } from './buildSim';
 import type { simScope } from './buildSimCoverage';
 import type { Mods, RowApplication } from './buildSimEffects';
 import { TC_BY_AGE } from './buildSimEffects';
+import { FARM_PHYSICS } from './buildSimPhysics';
 import { CONSTRUCTION_DATA } from '../data/construction';
 import * as rules from './buildSimCivRules';
 import { weiRewardFamily, WEI_SPAWN_ASSUMPTION, WEI_KNIGHT_TEMPLATE_NOTE } from './weiEconomy';
@@ -108,7 +109,7 @@ interface CivMechanism {
   prepare?: (order: BuildOrder, civ: string, eco: EcoData) => BuildOrder;
   deferAgeTechs?: readonly number[];
   farmNoWalk?: (scope: Scope) => boolean;
-  farmRate?: (scope: Scope, average: number) => number;
+  farmRate?: (scope: Scope, average: number) => number | undefined;
   buildingTime?: (scope: Scope, eco: EcoData, mods: Mods, id: number, age: number, fallback: number) => number | undefined;
   buildingReady?: (scope: Scope, id: number, age: number, built: ReadonlyMap<number, number>) => boolean;
   researchSites?: (eco: EcoData, tech: number, scope: Scope) => readonly number[];
@@ -122,7 +123,7 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     source: CURRENT_MODEL_SOURCE,
     context: (eco) => ({ romans: romanContext(eco) }),
     atomicGather: true,
-    farmRate: (scope, average) => romanFarmRate(scope.romans, average),
+    farmRate: (scope, average) => (scope.romans?.physical ? romanFarmRate(scope.romans, average) : undefined),
     builderMultiplier: (scope) => romanBuilderMultiplier(scope.romans),
     assumptions: ({ eco, bo }) => romanNotes(eco, bo),
   },
@@ -235,7 +236,7 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     source: MODEL_SOURCE_BY_CIV.Slavs!,
     context: (eco) => ({ slavs: slavicContext(eco) }),
     atomicGather: true,
-    farmRate: (scope, average) => slavicFarmRate(scope.slavs, average),
+    farmRate: (scope, average) => (scope.slavs?.physical ? slavicFarmRate(scope.slavs, average) : undefined),
     assumptions: ({ eco, bo, params }) => [
       ...(slavicContext(eco).physical && slavicHasFarmAssignment(bo) ? [SLAVIC_FARM_NOTE, SLAVIC_FARM_DETAIL] : []),
       ...(params.team ? [SLAVIC_TEAM_NOTE] : []),
@@ -248,7 +249,7 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     context: (eco) => ({ khmer: khmerContext(eco) }),
     atomicGather: true,
     farmNoWalk: (scope) => !!scope.khmer?.bonus,
-    farmRate: (scope, average) => khmerFarmRate(scope.khmer, average),
+    farmRate: (scope, average) => (scope.khmer?.physical ? khmerFarmRate(scope.khmer, average) : undefined),
     buildingReady: (scope, id, age, built) => khmerBuildingReady(scope.khmer, id, age, built),
     researchSites: (eco, tech) => {
       const sites: Record<string, readonly number[]> = {
@@ -275,7 +276,7 @@ export const mechanismAssumptions = (civ: string, input: Assumptions): string[] 
   return model.assumptions?.({ ...input, ctx }) ?? [];
 };
 export const mechanismFarmRate = (scope: Scope, task: string, average: number): number =>
-  task === 'farm' ? (civMechanism(scope.civ).farmRate?.(scope, average) ?? average) : average;
+  task === 'farm' ? (civMechanism(scope.civ).farmRate?.(scope, average) ?? Math.min(average, FARM_PHYSICS.baseSupplyCap)) : average;
 
 interface ApplicationRule {
   flag: keyof RowApplication;

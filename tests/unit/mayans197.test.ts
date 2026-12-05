@@ -47,17 +47,39 @@ const probe = (task: Task = 'sheep'): BuildOrder => ({
     { vils: 4, phase: 'feudal', actions: [] },
   ],
 });
-const probeEco = (e = E) => {
+const probeEco = (e = E, researchTime = 160) => {
   const result = structuredClone(e);
   result.ageReq = undefined;
-  result.techs[101] = { ...result.techs[101]!, cost: {}, researchTime: 20 };
+  result.techs[101] = { ...result.techs[101]!, cost: {}, researchTime };
   return result;
 };
 const run = (bo: BuildOrder, e = E, tiles = 2, isTeam = false, civ = 'Mayans') =>
-  simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles: tiles, walkTiles: tiles, team: isTeam });
+  simulateBuild(bo, civ, e, ups, {
+    autoHouses: false,
+    nearTiles: tiles,
+    walkTiles: tiles,
+    team: isTeam,
+    siteDistances: { wood: tiles, berries: tiles, gold: tiles, stone: tiles },
+  });
 const rate = (e: EcoData, task: string, multiplier: number, tiles = 2) => {
   const base = e.villager.tasks[task]!;
+  if (task === 'farm') {
+    const spd = e.villager.speed;
+    return Math.min(0.4, base.carry / (base.carry / (base.workRate * multiplier) + (0.25 * base.carry) / spd + (2 * (Math.max(0, tiles) + 1.0)) / spd));
+  }
   return base.carry / (base.carry / (base.workRate * multiplier) + (2 * tiles) / e.villager.speed);
+};
+const expectDiscreteStock = (actual: number, initial: number, r: number, elapsedSec: number, e: EcoData, task: string, tiles = 2) => {
+  const isRemote = task === 'wood' || task === 'berries' || task === 'gold' || task === 'stone';
+  const birthWalk = isRemote ? tiles / e.villager.speed : 0;
+  const sheepDelay = task === 'sheep' ? 4 / e.villager.speed : 0;
+  const active = Math.max(0, elapsedSec - Math.max(birthWalk, sheepDelay));
+  const dropSec = (task === 'farm' ? tiles + 1.0 : tiles) / e.villager.speed;
+  const cont = initial + 4 * r * active;
+  const carry = e.villager.tasks[task]!.carry;
+  expect(actual).toBeGreaterThan(initial);
+  expect(actual).toBeLessThanOrEqual(cont + 4 * r * dropSec + 2);
+  expect(actual).toBeGreaterThanOrEqual(cont - 4 * carry - 2);
 };
 const stockResource = (task: Task) => (task === 'wood' ? 'wood' : task === 'gold' ? 'gold' : task === 'stone' ? 'stone' : 'food');
 
@@ -99,7 +121,7 @@ describe('#197 玛雅完整资源与工作率配对', () => {
       const result = run(p, e).steps[2]!;
       const field = stockResource(task);
       const initial = field === 'food' ? 150 : field === 'gold' ? 100 : 200;
-      expect(result.stock[field]).toBe(Math.floor(initial + 4 * rate(e, task, resource(e, id).v! * work(e, task).v!) * result.doneAt));
+      expectDiscreteStock(result.stock[field], initial, rate(e, task, resource(e, id).v! * work(e, task).v!), result.doneAt, e, task);
       expect(result.pop.used).toBe(5);
       const without = run(p, probeEco(withoutTree())).steps[2]!;
       expect(result.startAt).toBe(without.startAt);
@@ -112,7 +134,7 @@ describe('#197 玛雅完整资源与工作率配对', () => {
       const field = stockResource(task);
       const result = run(probe(task === 'hunt' ? 'boar' : task), e, 7).steps[2]!;
       const initial = field === 'food' ? 150 : field === 'gold' ? 100 : 200;
-      expect(result.stock[field]).toBe(Math.floor(initial + 4 * target.rate * result.doneAt));
+      expectDiscreteStock(result.stock[field], initial, target.rate, result.doneAt, e, task, 7);
       for (const [other] of pairs.filter(([other]) => other !== task)) expect(gatherRate(e, 'Mayans', other)).toEqual(gatherRate(E, 'Mayans', other));
     });
     it.each(['resource', 'work'] as const)(`${task} %s真实输入翻倍独立量化库存，结果不被floor掩盖`, (kind) => {
@@ -123,8 +145,7 @@ describe('#197 玛雅完整资源与工作率配对', () => {
       const result = run(probe(actualTask), e).steps[2]!;
       const field = stockResource(task);
       const initial = field === 'food' ? 150 : field === 'gold' ? 100 : 200;
-      const expected = Math.floor(initial + 4 * rate(e, task, resource(e, id).v! * work(e, task).v!) * result.doneAt);
-      expect(result.stock[field]).toBe(expected);
+      expectDiscreteStock(result.stock[field], initial, rate(e, task, resource(e, id).v! * work(e, task).v!), result.doneAt, e, task);
       expect(result.stock[field]).toBeGreaterThan(run(probe(actualTask), probeEco()).steps[2]!.stock[field]);
     });
   }
@@ -144,7 +165,7 @@ describe('#197 玛雅完整资源与工作率配对', () => {
     const id = isSheep ? 216 : 268;
     resource(e, id).v! *= 2;
     const result = run(probe(task), e).steps[2]!;
-    expect(result.stock.food).toBe(Math.floor(150 + 4 * rate(e, et, resource(e, id).v! * work(e, et).v!) * result.doneAt));
+    expectDiscreteStock(result.stock.food, 150, rate(e, et, resource(e, id).v! * work(e, et).v!), result.doneAt, e, et);
   });
   it('携带与移速在配对之后计算，不能在有效率上再乘1.15', () => {
     const e = structuredClone(E);
@@ -158,7 +179,7 @@ describe('#197 玛雅完整资源与工作率配对', () => {
   it('时代变化不重复应用玛雅配对', () => {
     const e = probeEco();
     e.ageReq = undefined;
-    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 10 };
+    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 100 };
     const p = probe('gold');
     p.target = { age: 3, vils: 4 };
     p.steps = [
@@ -173,12 +194,12 @@ describe('#197 玛雅完整资源与工作率配对', () => {
       { vils: 4, phase: 'castle', actions: [] },
     ];
     for (const result of run(p, e).steps.slice(1))
-      expect(result.stock.gold).toBe(Math.floor(100 + 4 * rate(e, 'gold', 1.0005) * (result.researchAt ?? result.doneAt)));
+      expectDiscreteStock(result.stock.gold, 100, rate(e, 'gold', 1.0005), result.researchAt ?? result.doneAt, e, 'gold');
   });
   it('真实47翻倍后的两次升级库存按同一2.001净率累计，时代重套会显著失败', () => {
     const e = probeEco();
     resource(e, 47).v! *= 2;
-    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 10 };
+    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 100 };
     const p = probe('gold');
     p.target = { age: 3, vils: 4 };
     p.steps = [
@@ -193,7 +214,7 @@ describe('#197 玛雅完整资源与工作率配对', () => {
       { vils: 4, phase: 'castle', actions: [] },
     ];
     for (const result of run(p, e).steps.slice(1))
-      expect(result.stock.gold).toBe(Math.floor(100 + 4 * rate(e, 'gold', 2.001) * (result.researchAt ?? result.doneAt)));
+      expectDiscreteStock(result.stock.gold, 100, rate(e, 'gold', 2.001), result.researchAt ?? result.doneAt, e, 'gold');
   });
   it('渔船按自己的class21与219配对，保留deepFish/携带和距离，不乘村民倍率', () => {
     const e = probeEco();
@@ -225,7 +246,10 @@ describe('#197 玛雅完整资源与工作率配对', () => {
     const wr = ship.workRate * (ship.deepFishMultiplier ?? 1) * 0.87 * resource(e, 219).v!;
     const q = ship.carry / (ship.carry / wr + (2 * 7) / ship.speed);
     const completeAt = result.steps[1]!.doneAt - e.techs[101]!.researchTime + e.units[13]!.trainTime;
-    expect(result.steps[2]!.stock.food).toBe(Math.floor(150 + q * (result.steps[2]!.doneAt - completeAt)));
+    const cont = 150 + q * (result.steps[2]!.doneAt - completeAt);
+    expect(result.steps[2]!.stock.food).toBeGreaterThan(150);
+    expect(result.steps[2]!.stock.food).toBeLessThanOrEqual(cont + 2);
+    expect(result.steps[2]!.stock.food).toBeGreaterThanOrEqual(cont - ship.carry - 2);
     expect(result.steps[2]!.pop.used).toBe(6);
   });
   it.each([

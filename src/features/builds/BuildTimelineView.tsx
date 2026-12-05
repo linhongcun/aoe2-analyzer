@@ -307,7 +307,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       />
       <p className="note">
         {source && <span className="tl-mob-only">来源 {source} · </span>}
-        时间为模拟估算（{tl.model.version}）。
+        时间为模拟估算（<span className="num nw">{tl.model.version}</span>）。
         <Link to={buildsPath(q.civ || undefined)} state={buildsFocusState(bo.id)}>
           返回开局列表
         </Link>

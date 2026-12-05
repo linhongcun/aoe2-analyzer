@@ -65,7 +65,7 @@ export function SteadyStateCard({
           <dl className="cbo-steady-lines">
             <div>
               <dt>
-                纯训练基准（<span className="num nw">{draft.dist} 格</span> / <span className="num nw">田 2 格</span>）
+                纯训练基准（<span className="num nw">{draft.dist} 格</span> / 校准农田 <span className="num nw">2 格</span>）
               </dt>
               <dd className="num nw">
                 {(['food', 'wood', 'gold', 'stone'] as Res[]).map((r) => `${pureVils[r]}${RES_SHORT[r]}`).join(' ')}
@@ -84,7 +84,7 @@ export function SteadyStateCard({
                     )}
                   </>
                 ) : (
-                  '已关闭维护估算，与持续生产页同参一致'
+                  '已关闭维护估算（木/金/石同持续生产页，农田按本页校准计）'
                 )}
               </dd>
             </div>
@@ -104,7 +104,10 @@ export function SteadyStateCard({
               </dd>
             </div>
           </dl>
-          <p className="note">稳态不含一次性拍建筑资源；关闭维护开关时与持续生产页同参口径一致。</p>
+          <p className="note">
+            稳态不含一次性拍建筑资源；本页农田计入实战田内走动折损（通用暗农约 <span className="num nw">6 人</span>供 <span className="num nw">1 座</span>
+            城镇中心），持续生产页与总览保持原有独立基准；关闭维护时木/金/石与训练费口径与持续生产页一致。
+          </p>
         </>
       )}
       {dirty && (

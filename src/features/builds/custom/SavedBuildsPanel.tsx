@@ -4,7 +4,7 @@ import { civByEn } from '../../../data';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { SAVED_BUILD_NAME_MAX, SAVED_BUILDS_MAX, type SavedCustomBuild } from './savedBuildsStore';
+import { SAVED_BUILD_NAME_MAX, SAVED_BUILDS_MAX, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
 
 function buildQuickSummary(item: SavedCustomBuild): string {
   const civZh = item.goal.civ === 'Generic' ? '通用' : (civByEn(item.goal.civ)?.zh ?? item.goal.civ);
@@ -31,7 +31,7 @@ export function SavedBuildsPanel({
   items: readonly SavedCustomBuild[];
   corruptedCount: number;
   memoryFallback: boolean;
-  recalcNotice: string | null;
+  recalcNotice: RecalcNoticeMeta | null;
   selectedAId: string | null;
   selectedBId: string | null;
   onLoad: (item: SavedCustomBuild) => void;
@@ -109,7 +109,9 @@ export function SavedBuildsPanel({
         <div className="cbo-banner is-link" role="status">
           <Icon name="info" />
           <span>
-            <strong>已按当前版本重新计算较早收藏</strong> — {recalcNotice}
+            <strong>已按当前版本重新计算较早收藏</strong> — 「{recalcNotice.name}」保存于较早版本，已按当前数据（
+            <span className="num nw">{recalcNotice.patch}</span>）与模拟模型（
+            <span className="num nw">{recalcNotice.modelVersion}</span>）实时重算。
           </span>
         </div>
       )}

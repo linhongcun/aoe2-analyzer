@@ -151,7 +151,7 @@ test('issue 1846 本地收藏持久化、同名冲突二选一、坏条目隔离
   await expect(customTab(page)).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: /萨拉森 · 城堡自定义开局/ })).toBeVisible({ timeout: 20000 });
 
-  // 7. 注入 1 条损坏本地记录 + 1 条旧版本记录 -> 隔离坏记录并显示重算提示
+  // 7. 注入 1 条损坏本地记录 + 1 条旧数据补丁记录 -> 隔离坏记录并显示重算提示
   await page.evaluate(() => {
     const raw = JSON.parse(localStorage.getItem('aoe2-custom-builds-v1') || '{"v":1,"items":[]}');
     raw.items[0].savedDataPatch = 'DE 170000';
@@ -162,6 +162,19 @@ test('issue 1846 本地收藏持久化、同名冲突二选一、坏条目隔离
   await compareTab(page).click();
   await expect(page.locator('.cbo-saved-panel')).toContainText('已跳过 1 条损坏的本地收藏');
   await expect(page.locator('.cbo-saved-panel')).toContainText('已按当前版本重新计算较早收藏');
+
+  // 7b. 同补丁仅模型版本从 m2-0.1 升至 m2-0.2：同样触发重算横幅并呈现 m2-0.2
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('aoe2-custom-builds-v1') || '{"v":1,"items":[]}');
+    raw.items = raw.items.filter((x: { id?: string }) => x && x.id !== 'broken-row');
+    raw.items[0].savedDataPatch = 'DE 188329';
+    raw.items[0].savedModelVersion = 'm2-0.1';
+    localStorage.setItem('aoe2-custom-builds-v1', JSON.stringify(raw));
+  });
+  await page.reload();
+  await compareTab(page).click();
+  await expect(page.locator('.cbo-saved-panel')).toContainText('已按当前版本重新计算较早收藏');
+  await expect(page.locator('.cbo-saved-panel')).toContainText('m2-0.2');
 
   // 8. 零回归抽验：模板目录 8 套 + ?bo= + #/market
   await templateTab(page).click();

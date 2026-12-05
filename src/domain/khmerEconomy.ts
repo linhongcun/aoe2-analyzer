@@ -1,6 +1,7 @@
 /** Evidence pinned DE185872; runtime DE188329 Khmer source gates and bounded continuous no-return farm estimate. */
 import type { BuildOrder } from './buildOrder';
 import type { EcoData } from './buildSim';
+import { FARM_PHYSICS } from './buildSimPhysics';
 import { KHMER_FIXED_SOURCE } from './khmerSource';
 import { KHMER_FIXED_PREREQUISITES } from './khmerPrerequisiteSource';
 import type { CivModel } from './civModel';
@@ -49,8 +50,8 @@ export interface KhmerContext {
   reasons: string[];
 }
 export const KHMER_PREREQUISITE_NOTE = '当前开局免建筑前置已计入，显式建筑照常付费建造';
-export const KHMER_FARM_NOTE = '农田按免回仓与供给上限连续估算，结果可能低于原通用估算，不代表游戏内加成减益';
-export const KHMER_FARM_DETAIL = '取消的是回仓往返，田内走点、食物池启动和瞬态、耗尽与续种未模拟；不绑定完成田块与农民人数。';
+export const KHMER_FARM_NOTE = '农田按免回仓、田内走动折损与供给上限校准计入';
+export const KHMER_FARM_DETAIL = '高棉农田免去回仓往返并直入库存，但仍计入田内走动折损与农田供给上限；经典模板不模拟食物池启动、耗尽与续种。';
 export const KHMER_SOURCE_REASON = '高棉农田或免前置缺少完整已核来源，未计入';
 const FIXED = { ...KHMER_FIXED_SOURCE, khmerPrerequisites: KHMER_FIXED_PREREQUISITES };
 const DECODED: Record<number, Row['effects']> = {
@@ -152,7 +153,7 @@ export function khmerRowClass(row: Row, civ: string | undefined, context: KhmerC
   return { kind: 'irrelevant' as const, reason: id === 657 ? '房屋驻扎不作为住房或资源加成' : '当前开局不训练战象，移动速度不影响时间线' };
 }
 export const khmerFarmRate = (context: KhmerContext | undefined, consumer: number) =>
-  context?.physical ? Math.min(consumer, context.physical.farms[0]!.workRate) : consumer;
+  context?.physical ? Math.min(consumer, context.physical.farms[0]!.workRate) : Math.min(consumer, FARM_PHYSICS.baseSupplyCap);
 const MILL = [68, 129, 130, 131, 1711, 1720, 1734];
 const BARRACKS = [12, 20, 132, 498];
 /** Only the current Khmer farm/Range/Stable/Market paths; preserve every explicit paid action. */

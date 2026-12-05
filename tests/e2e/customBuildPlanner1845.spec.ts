@@ -65,7 +65,7 @@ test('issue 1845 孟加拉标杆全路径、稳态口径对齐、条件石料轨
   await expect.poll(() => hashQuery(page).get('v')).toBeNull();
   await expect(page.locator('.cbo-result')).toHaveCount(0);
 
-  // 配 1 城堡 + 1 堡战车 + 1 TC 村民，确认关双刃斧且关维护与持续生产页同参一致（5食 9木 10金 0石）
+  // 配 1 城堡 + 1 堡战车 + 1 TC 村民，确认关双刃斧且关维护与本页农田校准口径一致（6食 9木 10金 0石）
   await page.getByRole('button', { name: '城堡数量增加' }).click();
   await page.getByRole('button', { name: /添加产兵目标/ }).click();
   const select = page.getByLabel('产兵目标 1', { exact: true });
@@ -75,8 +75,8 @@ test('issue 1845 孟加拉标杆全路径、稳态口径对齐、条件石料轨
 
   await page.getByRole('button', { name: /双刃斧/ }).click();
   await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();
-  await expect(page.locator('.cbo-steady-lines')).toContainText('5食 9木 10金 0石');
-  await expect(page.locator('.cbo-steady-lines')).toContainText('已关闭维护估算，与持续生产页同参一致');
+  await expect(page.locator('.cbo-steady-lines')).toContainText('6食 9木 10金 0石');
+  await expect(page.locator('.cbo-steady-lines')).toContainText('已关闭维护估算（木/金/石同持续生产页，农田按本页校准计）');
 
   // 重新开启双刃斧与维护并生成；同时校验维护开关滑块在开关两态下的背景色与位移变化（P1-3）
   await page.getByRole('button', { name: /双刃斧/ }).click();

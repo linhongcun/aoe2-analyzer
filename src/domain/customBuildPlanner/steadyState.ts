@@ -1,6 +1,7 @@
 /** Step A：稳态训练、房屋与续田维护开销及有限自然食物预算。 */
 import { evaluateFarmFood } from '../foodAmountFacts';
 import { effectiveGatherRate } from '../gatherRate';
+import { calibratedFarmTrip } from '../buildSimPhysics';
 import { calculateProduction, productionTechs, type ProductionConfig } from '../production';
 import { applyEffects, baseMods } from '../buildSimEffects';
 import { civMechanism, mechanismFarmRate, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from '../buildSimMechanisms';
@@ -99,8 +100,12 @@ function buildSimSteadyRates(eco: EcoData, goal: NormalizedCustomBuildGoal, allT
     const base = eco.villager.tasks[et]!;
     const wr = base.workRate * (m.rate[et] ?? 1) * (m.rate.villager ?? 1) * (m.mayanProductivity[et] ?? 1);
     const carry = base.carry * (m.carry[et] ?? 1) * (m.carry.villager ?? 1) + (m.carry['add:' + et] ?? 0) + (m.carry['add:villager'] ?? 0);
-    const d = et === 'farm' && m.farmNoWalk ? 0 : et === 'farm' ? goal.simParams.nearTiles : goal.simParams.walkTiles;
-    const avg = effectiveGatherRate({ workRate: wr, carry, speed: eco.villager.speed * m.speed, walkTiles: d });
+    const speed = eco.villager.speed * m.speed;
+    const avg =
+      et === 'farm'
+        ? calibratedFarmTrip({ workRate: wr, carry, speed, nearTiles: goal.simParams.nearTiles, farmNoWalk: m.farmNoWalk, supplyCap: Number.POSITIVE_INFINITY })
+            .rawRate
+        : effectiveGatherRate({ workRate: wr, carry, speed, walkTiles: goal.simParams.walkTiles });
     const perSec = mechanismFarmRate(scope, et, avg);
     const depRes: Res = et === 'farm' ? 'food' : et;
     return perSec * (1 + (m.depositBonus[depRes] ?? 0)) * 60;

@@ -74,7 +74,9 @@ export default function CustomBuildPlanner({
         <div className="cbo-banner is-link" role="status">
           <Icon name="info" />
           <span>
-            <strong>已按当前版本重新计算较早收藏</strong> — {planner.recalcNotice}
+            <strong>已按当前版本重新计算较早收藏</strong> — 「{planner.recalcNotice.name}」保存于较早版本，已按当前数据（
+            <span className="num nw">{planner.recalcNotice.patch}</span>）与模拟模型（
+            <span className="num nw">{planner.recalcNotice.modelVersion}</span>）实时重算。
           </span>
         </div>
       )}

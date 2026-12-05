@@ -50,12 +50,12 @@ describe('同一个时间全站一致', () => {
     expect(parts.every((p) => p.length > 0)).toBe(true);
   });
 
-  it('archers-19 已知用例：摘要 9:44 与第 8 步一致', () => {
+  it('archers-19 已知用例：摘要 10:01 与第 8 步一致', () => {
     const bo = buildOrders.find((b) => b.id === 'archers-19')!;
     const tl = simulateBuild(bo, 'Generic', ECO, UPS);
     const feudal = tl.ageUps.find((a) => a.age === 'feudal')!;
-    expect(formatClock(feudal.reachAt)).toBe('9:44');
-    expect(formatClock(rowTime(tl.steps[7]!))).toBe('9:44');
+    expect(formatClock(feudal.reachAt)).toBe('10:01');
+    expect(formatClock(rowTime(tl.steps[7]!))).toBe('10:01');
     expect(bottleneckLabel({ type: 'idle_tc', from: 0, to: 24.8, step: 0 } as never)).toBe('城镇中心闲置 · 约 0:24');
   });
 });

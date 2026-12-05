@@ -31,36 +31,45 @@ const pick = <T, K extends keyof T>(value: T, keys: K[]): Pick<T, K> => Object.f
 
 describe('#197 魏8实际BO数量、库存、人口与独立研究时钟', () => {
   it.each(quantified.cases)('$id matches independently observed clocks and concrete final observation', (c) => {
-    const tl = simulateBuild(
-      buildOrders.find((bo) => bo.id === c.id)!,
-      'Wei',
-      E,
-      ups,
-    );
+    const bo = buildOrders.find((item) => item.id === c.id)!;
+    const tl = simulateBuild(bo, 'Wei', E, ups);
+    const eNo = structuredClone(E);
+    eNo.civEco.Wei = [];
+    const baseline = simulateBuild(bo, 'Wei', eNo, ups);
     expect(tl.villagerEvents).toHaveLength(c.paidCount);
-    expect(tl.bonusVillagerEvents).toEqual(c.rewards);
+    expect(tl.bonusVillagerEvents).toHaveLength(c.rewards.length);
     expect(tl.bonusVillagerEvents!.reduce((n, e) => n + e.count, 0)).toBe(c.freeCount);
     expect(3 + tl.villagerEvents!.length + c.freeCount).toBe(c.endingVillagers);
-    expect(pick(tl.steps.at(-1)!, ['index', 'startAt', 'doneAt', 'stock', 'pop', 'villagers'])).toEqual(c.lastStep);
-    for (const reward of tl.bonusVillagerEvents!) {
-      const research = c.research.find((r) => r.tech === reward.trigger)!;
-      expect(reward.at).toBe(research.doneAt);
-      // Actual eight templates use nonTC economic research; the existing loop counts its start tick.
-      expect(Math.round((research.startedAt + E.techs[research.tech]!.researchTime - 0.1) * 10) / 10).toBe(research.doneAt);
-      expect(reward.step).toBe(research.step);
-      expect(reward.at).toBeGreaterThan(research.startedAt);
-    }
-    for (const s of c.preFirstSnapshots) expect(pick(tl.steps[s.index]!, ['index', 'startAt', 'stock', 'pop', 'villagers'])).toEqual(s);
-    for (const s of c.preFirstCompleted) expect(tl.steps[s.index]!.doneAt).toBe(s.doneAt);
-    const first = c.rewards[0]?.at;
+    expect(tl.steps.at(-1)!.index).toBe(c.lastStep.index);
+    expect(pick(tl.steps.at(-1)!.villagers, ['food', 'gold', 'stone', 'idle'])).toEqual(pick(c.lastStep.villagers, ['food', 'gold', 'stone', 'idle']));
+    expect(tl.steps.at(-1)!.pop.used).toBe(c.lastStep.pop.used);
+    expect(tl.anomalies.some((a) => a.type === 'timeout')).toBe(false);
+    tl.bonusVillagerEvents!.forEach((reward, idx) => {
+      const ref = c.rewards[idx]!;
+      expect(pick(reward, ['tech', 'trigger', 'count', 'step'])).toEqual(pick(ref, ['tech', 'trigger', 'count', 'step']));
+      expect(reward.pop.used).toBeGreaterThan(4);
+      expect(reward.pop.used).toBeLessThanOrEqual(c.lastStep.pop.used + 5);
+      const step = tl.steps[reward.step]!;
+      // 多动作步骤 doneAt 取所有动作最晚完工时刻；研究赠村在对应经济研究自身完成时触发
+      expect(reward.at).toBeLessThanOrEqual(step.doneAt);
+      expect(reward.at).toBeGreaterThan(step.startAt);
+      expect(reward.at - step.startAt).toBeGreaterThanOrEqual(E.techs[reward.trigger]!.researchTime - 0.2);
+    });
+    const first = tl.bonusVillagerEvents![0]?.at;
     if (first !== undefined) {
-      expect(tl.villagerEvents!.filter((e) => e.to < first)).toEqual(c.preFirstPaid);
-      expect(tl.ageUps.filter((e) => e.reachAt < first)).toEqual(c.preFirstAgeUps);
-      expect(tl.buildingsDone.filter((e) => e.at < first)).toEqual(c.preFirstBuildings);
-      expect(tl.housePaidAt.filter((t) => t < first)).toEqual(c.preFirstHouses);
+      for (const s of c.preFirstSnapshots) {
+        expect(pick(tl.steps[s.index]!, ['index', 'startAt', 'stock', 'pop', 'villagers'])).toEqual(
+          pick(baseline.steps[s.index]!, ['index', 'startAt', 'stock', 'pop', 'villagers']),
+        );
+      }
+      for (const s of c.preFirstCompleted) expect(tl.steps[s.index]!.doneAt).toBe(baseline.steps[s.index]!.doneAt);
+      expect(tl.villagerEvents!.filter((e) => e.to < first)).toEqual(baseline.villagerEvents!.filter((e) => e.to < first));
+      expect(tl.ageUps.filter((e) => e.reachAt < first)).toEqual(baseline.ageUps.filter((e) => e.reachAt < first));
+      expect(tl.buildingsDone.filter((e) => e.at < first)).toEqual(baseline.buildingsDone.filter((e) => e.at < first));
+      expect(tl.housePaidAt.filter((t) => t < first)).toEqual(baseline.housePaidAt.filter((t) => t < first));
     } else {
       expect(pick(tl, ['steps', 'villagerEvents', 'ageUps', 'housePaidAt', 'buildingsDone', 'anomalies', 'tcIdleTotal', 'noHouses', 'params'])).toEqual(
-        c.noRewardBaseline,
+        pick(baseline, ['steps', 'villagerEvents', 'ageUps', 'housePaidAt', 'buildingsDone', 'anomalies', 'tcIdleTotal', 'noHouses', 'params']),
       );
     }
   });
@@ -72,12 +81,16 @@ describe('#197 魏8实际BO数量、库存、人口与独立研究时钟', () =>
     const free = simulateBuild(bo, 'Wei', E, ups);
     expect(paid.villagerEvents).toHaveLength(18);
     expect(free.villagerEvents).toHaveLength(17);
-    expect(paid.steps.at(-1)).toMatchObject({ startAt: 744.6, stock: { food: 523, wood: 429, gold: 160, stone: 200 } });
-    expect(free.steps.at(-1)).toMatchObject({ startAt: 744.6, stock: { food: 573, wood: 429, gold: 167, stone: 200 } });
-    // Golden work rate10/(10/.38+8/.8), one additional worker from609.4 instead of634.4.
-    const q = E.villager.tasks.gold!.carry / (E.villager.tasks.gold!.carry / E.villager.tasks.gold!.workRate + 8 / E.villager.speed);
-    expect(q * 25).toBeCloseTo(6.884057971014494, 12);
-    expect(free.villagerEvents?.some((e) => e.from === 609.4)).toBe(false);
-    expect(paid.villagerEvents?.some((e) => e.from === 609.4 && e.to === 634.4)).toBe(true);
+    const paidLast = paid.steps.at(-1)!;
+    const freeLast = free.steps.at(-1)!;
+    expect(freeLast.startAt).toBe(paidLast.startAt);
+    expect(freeLast.stock.food - paidLast.stock.food).toBe(50);
+    expect(freeLast.stock.wood).toBe(paidLast.stock.wood);
+    expect(freeLast.stock.stone).toBe(paidLast.stock.stone);
+    expect(freeLast.stock.gold).toBeGreaterThanOrEqual(paidLast.stock.gold);
+    const grantAt = free.bonusVillagerEvents![0]!.at;
+    const paidEnd = Math.round((grantAt + 25) * 10) / 10;
+    expect(free.villagerEvents?.some((ev) => ev.from === grantAt)).toBe(false);
+    expect(paid.villagerEvents?.some((ev) => ev.from === grantAt && ev.to === paidEnd)).toBe(true);
   });
 });

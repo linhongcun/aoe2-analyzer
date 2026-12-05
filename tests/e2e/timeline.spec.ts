@@ -139,7 +139,7 @@ test.describe('#3 开局时间线', () => {
     await expect(slider).toHaveAttribute('aria-valuemin', '1');
     await expect(slider).toHaveAttribute('aria-valuemax', '10');
     await expect(slider).toHaveAttribute('aria-valuenow', '4');
-    await expect(page.getByText(/羊和浆果按近距离计/)).toBeVisible();
+    await expect(page.getByText(/同步联动各资源点与回仓距离/)).toBeVisible();
     const feudal: number[] = [];
     for (const [name, d] of [
       ['近', 2],
@@ -213,7 +213,7 @@ test.describe('#3 开局时间线', () => {
     const dlg = page.getByRole('dialog', { name: '设置' });
     await expect(dlg.getByRole('slider', { name: /走路距离/ })).toBeVisible();
     await expect(dlg.getByRole('switch', { name: /自动造房/ })).toBeVisible();
-    await expect(dlg.getByText(/羊和浆果按近距离计/)).toBeVisible();
+    await expect(dlg.getByText(/同步联动各资源点与回仓距离/)).toBeVisible();
     await dlg.getByRole('button', { name: '恢复默认' }).click();
     await expect(page).not.toHaveURL(/[?&](dist|house)=/);
     await expect(page).toHaveURL(/[?&]civ=Franks/);

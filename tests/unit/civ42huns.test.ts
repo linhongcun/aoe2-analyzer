@@ -82,9 +82,9 @@ describe('#42 匈奴：模拟', () => {
     expect(c.housesSaved).toBe(g.housePaidAt.filter((t) => t <= gReach).length);
     expect(c.woodNet).toBe(c.housesSaved * 25 - 100);
   });
-  it('feudal-drush-18：封建早 20.8s、通用到封建前付 4 座房子 时 木材净省 0（防回归）', () => {
+  it('feudal-drush-18：封建早 26.0s、通用到封建前付 4 座房子 时 木材净省 0（防回归）', () => {
     const c = noHouseCompare(run('feudal-drush-18', 'Huns'), run('feudal-drush-18', 'Generic'), E, 'Huns', 'feudal')!;
-    expect(c.earlierSec).toBeCloseTo(20.8, 1);
+    expect(c.earlierSec).toBeCloseTo(26.0, 1);
     expect(c.housesSaved).toBe(4);
     expect(c.woodNet).toBe(0);
   });

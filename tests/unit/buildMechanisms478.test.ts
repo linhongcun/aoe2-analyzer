@@ -42,7 +42,7 @@ describe('#478 existing source atomicity boundaries', () => {
     expect(simSupport(changed, 'Khmer', buildOrders).supported).toBe(false);
     const assumptions = simulateBuild(boom, 'Khmer', changed, upgrades).model.assumptions;
     expect(assumptions).not.toContain('当前开局免建筑前置已计入，显式建筑照常付费建造');
-    expect(assumptions).not.toContain('农田按免回仓与供给上限连续估算，结果可能低于原通用估算，不代表游戏内加成减益');
+    expect(assumptions).not.toContain('农田按免回仓、田内走动折损与供给上限校准计入');
   });
 });
 

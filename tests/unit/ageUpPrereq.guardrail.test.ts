@@ -93,10 +93,10 @@ describe('研究类步骤行时间 = 实际开始研究时刻（Steve #3）', ()
       ups,
       p,
     );
-  it('maa-archers-18 点封建行时间 7:21（不是步骤开始 6:20）', () => {
+  it('maa-archers-18 点封建行时间 7:28（不是步骤开始 6:20）', () => {
     const tl = run('maa-archers-18');
     const s = tl.steps.find((x) => x.action === 'ageup')!;
-    expect(Math.round(s.researchAt!)).toBe(441);
+    expect(Math.round(s.researchAt!)).toBe(448);
     expect(s.researchAt).toBe(tl.ageUps[0]!.clickAt);
   });
   it('升时代步骤 researchAt 等于 ageUps.clickAt', () => {

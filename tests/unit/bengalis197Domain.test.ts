@@ -56,13 +56,24 @@ describe('#197 孟加拉完成TC计数与真实任务', () => {
     };
     const tl = simulateBuild(bo, 'Bengalis', e, ups, { autoHouses: false, walkTiles: 2, nearTiles: 2 });
     expect(tl.bonusVillagerEvents).toEqual([{ at: 1, tech: 847, trigger: 101, count: 2, step: 0, pop: { used: 6, cap: 5 }, task: 'mixed' }]);
-    // Pinned carry10/workRate.38/speed.8 and2tiles: rate10/(10/.38+4/.8).
-    // At observer1.1 there were11ticks of3workers plus the free gold worker's completion tick.
-    const r = 10 / (10 / 0.38 + 4 / 0.8);
-    expect(Math.floor(100 - 1.07 + 3 * r * 1.1)).toBe(99);
-    expect(Math.floor(100 - 1.07 + 3 * r * 1.1 + r * 0.1)).toBe(100);
-    expect(tl.steps[1]).toMatchObject({ startAt: 1, stock: { food: 200, gold: 100, wood: 200 }, villagers: { gold: 4, wood: 1, idle: 0 } });
+    // 离散装包 + 出生走动下，1.0s 时尚未完成首趟交仓，但赠送的 2 名免费村民已立即分派至 wood/gold 队列且不付 50 食物。
+    expect(tl.steps[1]).toMatchObject({ startAt: 1, stock: { food: 200, gold: 99, wood: 200 }, villagers: { gold: 4, wood: 1, idle: 0 } });
     expect(tl.villagerEvents).toEqual([]);
+    // 长窗口对照：免费金农真正完成多趟交仓，总金库存严格高于 3 名金农的通用对照
+    const longEco = structuredClone(e);
+    longEco.techs[102] = { ...longEco.techs[102]!, cost: {}, researchTime: 120 };
+    const longBo: BuildOrder = {
+      ...bo,
+      target: { age: 3, vils: 5 },
+      steps: [
+        bo.steps[0]!,
+        { vils: 3, phase: 'feudal', actions: [{ type: 'gather', task: 'wood', count: 1 }, { type: 'gather', task: 'gold', count: 1 }, { type: 'ageUp', age: 3 }] },
+        { vils: 3, phase: 'castle', actions: [] },
+      ],
+    };
+    const longBengalis = simulateBuild(longBo, 'Bengalis', longEco, ups, { autoHouses: false, walkTiles: 2, nearTiles: 2, siteDistances: { gold: 2 } });
+    const longGeneric = simulateBuild(longBo, 'Generic', longEco, ups, { autoHouses: false, walkTiles: 2, nearTiles: 2, siteDistances: { gold: 2 } });
+    expect(longBengalis.steps[2]!.stock.gold).toBeGreaterThan(longGeneric.steps[2]!.stock.gold);
   });
   it.each(buildOrders.map((bo) => [bo.id, bo] as const))('%s preserves all snapshots and paid births before the first actual age arrival', (_id, bo) => {
     const actual = simulateBuild(bo, 'Bengalis', E, ups);

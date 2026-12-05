@@ -6,7 +6,13 @@ export const SAVED_BUILDS_STORAGE_KEY = 'aoe2-custom-builds-v1';
 export const SAVED_BUILDS_VERSION = 1;
 export const SAVED_BUILDS_MAX = 20;
 export const SAVED_BUILD_NAME_MAX = 40;
-export const SAVED_BUILD_MODEL_VERSION = 'm2-0.1';
+export const SAVED_BUILD_MODEL_VERSION = 'm2-0.2';
+
+export interface RecalcNoticeMeta {
+  name: string;
+  patch: string;
+  modelVersion: string;
+}
 
 export interface SavedCustomBuild {
   id: string;
