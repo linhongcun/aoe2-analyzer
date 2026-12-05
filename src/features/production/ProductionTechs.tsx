@@ -1,3 +1,4 @@
+import { isCivSupplyTech } from '../../domain/productionCivSupply';
 import type { Tech } from '../../domain/types';
 
 // 仅用于预设分组；实际效果仍全部读取固定数据，并由领域层校验文明和时代。
@@ -45,6 +46,7 @@ export function ProductionTechs({
                   <span>
                     {t.zh}
                     {free.has(t.id) && <small>免费，已计入</small>}
+                    {!free.has(t.id) && isCivSupplyTech(t.id) && <small>不进全研究</small>}
                   </span>
                 </label>
               ))}

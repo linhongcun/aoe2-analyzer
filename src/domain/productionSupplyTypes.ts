@@ -5,6 +5,17 @@ export type FoodGatherTask = 'farm' | 'berries' | 'sheep' | 'hunt' | 'fish';
 export type FishingSource = 'deep' | 'trap' | 'shore';
 export type SupplyExternalSourceKind = 'relic' | 'fishing-ship' | 'facility';
 
+export interface ProductionCivSupplyConfig {
+  feitoria?: string;
+  churchAura?: GatherRes[];
+  millSheep?: string;
+  millCows?: string;
+  tuntianSoldiers?: string;
+  vineyards?: boolean;
+  paperMoney?: boolean;
+  tuntian?: boolean;
+}
+
 export interface ProductionSupplyConfig {
   enabled: boolean;
   relics: string;
@@ -16,8 +27,8 @@ export interface ProductionSupplyConfig {
   foodTask: FoodGatherTask;
   mahayana: boolean;
   grandTrunkRoad?: boolean;
-  /** issue 1849 预留槽位；本期只允许缺省或空对象。 */
-  civSpecific?: Readonly<Record<string, never>>;
+  /** issue 1849 文明专属供给状态；缺省或全默认值时等价零配置。 */
+  civSpecific?: ProductionCivSupplyConfig;
 }
 
 export interface ProductionCalculateOptions {
@@ -39,6 +50,9 @@ export const DEFAULT_PRODUCTION_SUPPLY: ProductionSupplyConfig = {
 
 export const SUPPLY_RELIC_MAX = 20;
 export const SUPPLY_SHIP_MAX = 100;
+export const SUPPLY_FEITORIA_MAX = 10;
+export const SUPPLY_LIVESTOCK_MAX = 30;
+export const SUPPLY_TUNTIAN_MAX = 200;
 export const SUPPLY_FISH_WALKS = [0, 1, 2, 3, 4, 5, 7, 10] as const;
 export const SUPPLY_FISH_TECH_IDS = [906, 65] as const;
 export const SUPPLY_FOOD_TASKS = ['farm', 'berries', 'sheep', 'hunt', 'fish'] as const satisfies readonly FoodGatherTask[];
@@ -60,6 +74,9 @@ export interface SupplyByproductItem {
   ratio: number;
   amount: number;
   label: string;
+  detail?: string;
+  perWorkerPerMin?: number;
+  kind?: 'vineyards' | 'paper-money';
 }
 
 export interface SupplyResourceLedger {
@@ -70,22 +87,34 @@ export interface SupplyResourceLedger {
   netGap: number;
   surplus: number;
   income: number;
+  baseIncome: number;
   villagers: number;
   rounded: number;
 }
 
+type SupplyFacilityKind = 'feitoria' | 'gurjara-mill' | 'tuntian';
+
 export interface SupplyFacilityEntity {
-  kind: string;
+  kind: SupplyFacilityKind;
   label?: string;
   count: number;
   population: number;
+  minMills?: number;
 }
 
 export interface SupplyFacilityPop {
-  kind: string;
+  kind: SupplyFacilityKind;
   label?: string;
   count: number;
+  unitPop?: number;
   population: number;
+}
+
+export interface CivSupplyLedgerMeta {
+  churchAura: readonly GatherRes[];
+  churchMultiplier: number;
+  gurjaraMinMills: number;
+  khitanPasture: boolean;
 }
 
 export interface ProductionSupplyLedger {
@@ -122,11 +151,16 @@ export interface ProductionSupplyLedger {
     ratioGold: number;
   };
   relicPerItem: Partial<Record<GatherRes, number>>;
+  civMeta?: CivSupplyLedgerMeta;
 }
 
 export interface SupplyFieldErrors {
   relics?: string;
   ships?: string;
+  feitoria?: string;
+  millSheep?: string;
+  millCows?: string;
+  tuntianSoldiers?: string;
 }
 
 export const emptySupplyLedger = (): ProductionSupplyLedger => ({

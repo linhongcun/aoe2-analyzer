@@ -61,6 +61,20 @@
   border-color: var(--color-good);
   color: var(--color-good);
 }
+.supply-badge.is-active,
+.supply-mini-badge.is-aura {
+  border-color: var(--color-accent-border);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+.supply-inline-arrow {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 2px;
+  flex-shrink: 0;
+}
 .supply-panel-body {
   display: grid;
   gap: var(--space-5);
@@ -138,10 +152,143 @@
 .supply-tech input,
 .supply-mahayana input,
 .supply-grand-trunk input,
+.supply-civ-tech input,
 .supply-master-row input {
   width: 20px;
   height: 20px;
   flex: 0 0 auto;
+}
+.supply-civ-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.supply-civ-note-box {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+}
+.supply-civ-note-box .note {
+  margin: 0;
+}
+.feitoria-rates-grid,
+.papermoney-tiers,
+.pasture-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.supply-fact-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.supply-fact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+.supply-fact-label .si {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.supply-fact-card strong {
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+.papermoney-tier.is-current {
+  border-color: var(--color-accent-border);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+.papermoney-tier.is-current .supply-fact-label,
+.papermoney-tier.is-current strong {
+  color: var(--color-on-route-current);
+}
+.church-aura-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.supply-panel-body .church-aura-tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.supply-panel-body .church-aura-tile.is-checked {
+  border-color: var(--color-accent-border);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+.supply-panel-body .church-aura-tile input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--color-accent);
+}
+.supply-panel-body .church-aura-tile .si {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.church-aura-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.church-aura-tile-body strong {
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+.church-aura-tile-body small {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.3;
+}
+.supply-panel-body .church-aura-tile.is-checked .church-aura-tile-body small {
+  color: var(--color-on-route-current);
+}
+.supply-civ-banner {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.supply-civ-banner.is-good {
+  border-left: 3px solid var(--color-good);
+  background: var(--color-good-soft);
+}
+.supply-civ-banner.is-warn {
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+}
+.supply-civ-banner.is-info {
+  border-left: 3px solid var(--color-link);
+  background: var(--color-link-soft);
 }
 .supply-tech small {
   display: block;
@@ -301,6 +448,9 @@
 .supply-url-notice p {
   margin: 0;
 }
+.supply-url-notice p + p {
+  margin-top: var(--space-1);
+}
 @media (max-width: 620px) {
   .supply-kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -313,6 +463,11 @@
   .supply-grid-2,
   .production-resources.is-ledger {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .feitoria-rates-grid,
+  .papermoney-tiers,
+  .pasture-facts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 520px) {
@@ -327,5 +482,17 @@
     grid-column: 1 / -1;
     justify-self: start;
     white-space: normal;
+  }
+}
+@media (max-width: 440px) {
+  .church-aura-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .church-aura-tile-body {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex: 1;
+    gap: var(--space-2);
   }
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Loading } from '../../shared/ui/widgets';
 import { Icon } from '../../shared/ui/Icon';
@@ -33,6 +33,7 @@ import { ProductionTechs } from './ProductionTechs';
 import { ProductionTrainCompare } from './ProductionTrainCompare';
 import { ProductionFooter, ProductionRowCard, ProductionSettingsCard, type ProductionRowState } from './ProductionRowCard';
 import { ProductionSupplyLedger } from './ProductionSupplyLedger';
+import { ProductionCivSupplySection } from './ProductionCivSupplySection';
 import { ProductionSupplyPanel, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { useRelicIncomeData } from './useRelicIncomeData';
 import { TrainTotal, TrainTotalLinkError } from './TrainTotal';
@@ -50,10 +51,12 @@ import { useProductionMigration } from './useProductionMigration';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
+import { isCivSupplyTech } from '../../domain/productionCivSupply';
+import { pruneCivSupplyForContext } from '../../domain/productionCivSupplyCodec';
 import { normalizeProductionSupplyForContext } from '../../domain/productionSupplyCodec';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
-import { captureVisibleFieldIds, revealVisibleFieldErrors, type FieldErrorTarget } from './revealFieldError';
+import { useProductionFieldReveal } from './useProductionFieldReveal';
 import './production.css';
 import './productionSupply.css';
 import './trainCompare.css';
@@ -251,43 +254,7 @@ function ProductionBody({
       }),
     [ctx, config, units],
   );
-  const prevInvalidRef = useRef<Set<string> | null>(null);
-  const pendingInteractionRef = useRef<{ visibleBefore: Set<string>; forceKey?: string } | null>(null);
-  const applyUpdate = (next: ProductionConfig, forceKey?: string) => {
-    const fieldIds = [
-      ...config.rows.flatMap((_, i) => [`production-unit-${i}`, `production-building-${i}`, `production-count-${i}`]),
-      'production-supply-relics',
-      'production-supply-ships',
-    ];
-    pendingInteractionRef.current = { visibleBefore: captureVisibleFieldIds(fieldIds), forceKey };
-    update(next);
-  };
-  useLayoutEffect(() => {
-    const currentTargets: FieldErrorTarget[] = [];
-    for (const s of rowStates) {
-      if (s.unitInvalid) currentTargets.push({ key: `unit:${s.index}`, fieldId: `production-unit-${s.index}`, errorId: `production-unit-error-${s.index}` });
-      if (s.buildingInvalid)
-        currentTargets.push({ key: `building:${s.index}`, fieldId: `production-building-${s.index}`, errorId: `production-building-error-${s.index}` });
-      if (s.countInvalid)
-        currentTargets.push({ key: `count:${s.index}`, fieldId: `production-count-${s.index}`, errorId: `production-count-error-${s.index}` });
-    }
-    if (supplyValidation.fieldErrors.relics)
-      currentTargets.push({ key: 'supply:relics', fieldId: 'production-supply-relics', errorId: 'production-supply-relics-error' });
-    if (supplyValidation.fieldErrors.ships)
-      currentTargets.push({ key: 'supply:ships', fieldId: 'production-supply-ships', errorId: 'production-supply-ships-error' });
-    const prev = prevInvalidRef.current;
-    const interaction = pendingInteractionRef.current;
-    pendingInteractionRef.current = null;
-    prevInvalidRef.current = new Set(currentTargets.map((t) => t.key));
-    if (!prev || !interaction) return;
-    revealVisibleFieldErrors(
-      currentTargets.filter((t) => !prev.has(t.key) || interaction.forceKey === t.key),
-      interaction.visibleBefore,
-    );
-  }, [config, rowStates, supplyValidation.fieldErrors.relics, supplyValidation.fieldErrors.ships]);
-  useLayoutEffect(() => {
-    pendingInteractionRef.current = null;
-  });
+  const applyUpdate = useProductionFieldReveal(config, rowStates, supplyValidation.fieldErrors, update);
   const available = productionTechs(ctx, config),
     free = freeProductionTechs(ctx, config);
   const errors = [...linkErrors, ...result.errors];
@@ -312,6 +279,16 @@ function ProductionBody({
   const normalizeContextUpdate = (part: Partial<ProductionConfig>) => {
     const merged = { ...config, ...part };
     applyUpdate(normalizeProductionSupplyForContext(ctx, merged).config);
+  };
+  const toggleTechWithSupply = (id: number) => {
+    const nextTechs = toggleProductionTech(ctx, config, id);
+    const turnedOnCiv = isCivSupplyTech(id, config.civ) && nextTechs.includes(id);
+    const baseSupply = turnedOnCiv ? { ...(config.supply ?? DEFAULT_PRODUCTION_SUPPLY), enabled: true } : config.supply;
+    const pruned = pruneCivSupplyForContext(config.civ, config.age, nextTechs, baseSupply).supply;
+    const next: ProductionConfig = { ...config, techs: nextTechs };
+    if (pruned?.enabled) next.supply = pruned;
+    else delete next.supply;
+    applyUpdate(next);
   };
   const related = [
     { to: '/market', label: '市场买卖预算' },
@@ -343,6 +320,7 @@ function ProductionBody({
       )}
       {supplyNotices.length > 0 && !noticeCleared && (
         <SupplyUrlNotice
+          notices={supplyNotices}
           onClear={() => {
             setNoticeClear({ search: location.search, cleared: true });
             update(config);
@@ -394,14 +372,25 @@ function ProductionBody({
             onExpandedChange={setSupplyExpanded}
             onSupply={updateSupply}
             mode="legacy"
+            extraSection={
+              <ProductionCivSupplySection
+                ctx={ctx}
+                config={config}
+                selected={selected}
+                ledger={errors.length === 0 ? result.supply : undefined}
+                onSupply={updateSupply}
+                onToggleCivTech={(id) => toggleTechWithSupply(id)}
+                mode="legacy"
+              />
+            }
           />
           <ProductionTechs
             available={available}
             free={free}
             selected={selected}
-            onSelectEco={(techs) => applyUpdate({ ...config, techs })}
-            onClear={() => applyUpdate({ ...config, techs: [] })}
-            onToggle={(id) => applyUpdate({ ...config, techs: toggleProductionTech(ctx, config, id) })}
+            onSelectEco={(techs) => normalizeContextUpdate({ techs })}
+            onClear={() => normalizeContextUpdate({ techs: [] })}
+            onToggle={toggleTechWithSupply}
           />
         </div>
         <section
@@ -430,7 +419,11 @@ function ProductionBody({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => update({ ...config, techs: config.techs.filter((id) => available.some((t) => t.id === id)) })}
+                  onClick={() =>
+                    update(
+                      normalizeProductionSupplyForContext(ctx, { ...config, techs: config.techs.filter((id) => available.some((t) => t.id === id)) }).config,
+                    )
+                  }
                 >
                   清除无效链接与不可用科技
                 </button>

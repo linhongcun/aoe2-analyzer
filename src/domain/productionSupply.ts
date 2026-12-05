@@ -2,6 +2,7 @@ import { DAT } from './datEffects';
 import type { GatherRes } from './realCost';
 import type { RelicIncomeData } from './relicIncome';
 import type { ProductionConfig, ProductionContext } from './production';
+import { solveCivSupplyFacilities, validateCivSupplyConfig } from './productionCivSupply';
 import { fishingTechEarliestAge, type ProductionSupplyGatherModel } from './productionSupplyGather';
 import {
   LEDGER_RESOURCE_ORDER,
@@ -56,7 +57,11 @@ export function validateProductionSupply(
   if (typeof supply.mahayana !== 'boolean') errors.push('大乘佛教状态无效，请重新选择。');
   if (supply.mahayana && (config.civ !== 'Bengalis' || config.age < 4)) errors.push('大乘佛教仅适用于孟加拉帝王时代。');
   if (supply.grandTrunkRoad === true && (config.civ !== 'Hindustanis' || config.age < 3)) errors.push('大干道仅适用于印度斯坦城堡时代及以后。');
-  if (supply.civSpecific !== undefined && Object.keys(supply.civSpecific).length > 0) errors.push('当前版本暂不支持该文明专属供给参数。');
+  if (supply.civSpecific !== undefined) {
+    const civRes = validateCivSupplyConfig(config.civ, config.age, new Set(config.techs), supply.civSpecific);
+    errors.push(...civRes.errors);
+    Object.assign(fieldErrors, civRes.fieldErrors);
+  }
   const invalidFishTech = supply.fishTechs.some((id) => !(SUPPLY_FISH_TECH_IDS as readonly number[]).includes(id));
   if (invalidFishTech || new Set(supply.fishTechs).size !== supply.fishTechs.length) errors.push('捕鱼科技参数无效，请调整。');
   else {
@@ -132,21 +137,24 @@ export function solveProductionSupply(
   config: ProductionConfig,
   supply: ProductionSupplyConfig,
   options?: ProductionCalculateOptions,
-): { ledger: ProductionSupplyLedger; error?: string } {
+  selected: ReadonlySet<number> = new Set(config.techs),
+): { ledger: ProductionSupplyLedger; appliedLabels: string[]; error?: string } {
   const order = topoSortByproductEdges(gather.byproductEdges);
-  if (!order) return { ledger: emptySupplyLedger(), error: '副产联动规则出现循环依赖，已暂停计算。' };
+  if (!order) return { ledger: emptySupplyLedger(), appliedLabels: [], error: '副产联动规则出现循环依赖，已暂停计算。' };
 
   const relicCount = parseSupplyCount(supply.relics) ?? 0;
   const shipCount = parseSupplyCount(supply.ships) ?? 0;
   const relic = relicExternal(config, supply, relicCount, options);
   const fishFoodTotal = gather.fishing.foodPerShipPerMin * shipCount;
   const fishGoldTotal = gather.fishing.goldPerShipPerMin * shipCount;
+  const civFacilities = solveCivSupplyFacilities(config, supply, selected);
 
   const externalItems: SupplyExternalItem[] = [];
   if (relic.gold > 0) externalItems.push({ sourceKind: 'relic', resource: 'Gold', amount: relic.gold, count: relicCount, label: '圣物黄金' });
   if (relic.food > 0) externalItems.push({ sourceKind: 'relic', resource: 'Food', amount: relic.food, count: relicCount, label: '圣物食物' });
   if (fishFoodTotal > 0) externalItems.push({ sourceKind: 'fishing-ship', resource: 'Food', amount: fishFoodTotal, count: shipCount, label: '渔船食物' });
   if (fishGoldTotal > 0) externalItems.push({ sourceKind: 'fishing-ship', resource: 'Gold', amount: fishGoldTotal, count: shipCount, label: '瓦兰吉渔船黄金' });
+  externalItems.push(...civFacilities.externalItems);
 
   const external = Object.fromEntries(LEDGER_RESOURCE_ORDER.map((resource) => [resource, 0])) as Record<GatherRes, number>;
   for (const item of externalItems) external[item.resource] += item.amount;
@@ -159,6 +167,7 @@ export function solveProductionSupply(
     const netGap = Math.max(0, balance);
     const surplus = Math.max(0, -balance);
     const income = gather.ratesPerMinute[resource];
+    const baseIncome = gather.baseRatesPerMinute[resource];
     const villagers = netGap > 0 && income > 0 ? netGap / income : 0;
     const rounded = netGap > 0 ? ceilCount(villagers) : 0;
     resources.set(resource, {
@@ -169,6 +178,7 @@ export function solveProductionSupply(
       netGap,
       surplus,
       income,
+      baseIncome,
       villagers,
       rounded,
     });
@@ -186,26 +196,28 @@ export function solveProductionSupply(
   const villagerCount = orderedResources.reduce((sum, item) => sum + item.rounded, 0);
   const villagerUnitPop = mahayanaVillagerPop(Boolean(supply.mahayana));
   const populationVillagers = round6(villagerCount * villagerUnitPop);
-  const populationTotal = round6(populationVillagers + shipCount);
+  const facilityPopTotal = civFacilities.popFacilities.reduce((sum, item) => sum + item.population, 0);
+  const populationTotal = round6(populationVillagers + shipCount + facilityPopTotal);
   const sameRateBaselineVillagers = LEDGER_RESOURCE_ORDER.reduce((sum, resource) => {
-    const income = gather.ratesPerMinute[resource];
-    return sum + (spend[resource] > 0 && income > 0 ? ceilCount(spend[resource] / income) : 0);
+    const baseIncome = gather.baseRatesPerMinute[resource];
+    return sum + (spend[resource] > 0 && baseIncome > 0 ? ceilCount(spend[resource] / baseIncome) : 0);
   }, 0);
   const otherFoodExternal = external.Food - fishFoodTotal;
   const foodGapAfterOtherExternal = Math.max(0, spend.Food - otherFoodExternal);
 
   return {
+    appliedLabels: civFacilities.appliedLabels,
     ledger: {
       resources: orderedResources,
       externalItems,
       byproductItems,
-      entities: { villagers: villagerCount, fishingShips: shipCount, relics: relicCount, facilities: [] },
+      entities: { villagers: villagerCount, fishingShips: shipCount, relics: relicCount, facilities: civFacilities.entities },
       population: {
         villagers: populationVillagers,
         villagerUnitPop,
         fishingShips: shipCount,
         relics: 0,
-        facilities: [],
+        facilities: civFacilities.popFacilities,
         total: populationTotal,
       },
       sameRateBaselineVillagers,
@@ -227,6 +239,7 @@ export function solveProductionSupply(
         ratioGold: gather.fishing.ratioGold,
       },
       relicPerItem: relic.perItem,
+      civMeta: civFacilities.civMeta,
     },
   };
 }
@@ -239,9 +252,11 @@ export function applySupplyToResources(
   supply: ProductionSupplyConfig,
   errors: string[],
   options?: ProductionCalculateOptions,
+  selected?: ReadonlySet<number>,
+  applied?: string[],
 ): ProductionSupplyLedger {
   if (errors.length) return emptySupplyLedger();
-  const solved = solveProductionSupply(spendTotals, gather, config, supply, options);
+  const solved = solveProductionSupply(spendTotals, gather, config, supply, options, selected);
   if (solved.error) {
     errors.push(solved.error);
     for (const row of resources) {
@@ -251,6 +266,7 @@ export function applySupplyToResources(
     }
     return emptySupplyLedger();
   }
+  if (applied) applied.push(...solved.appliedLabels);
   for (const row of resources) {
     const ledger = solved.ledger.resources.find((item) => item.key === row.key);
     if (!ledger) continue;

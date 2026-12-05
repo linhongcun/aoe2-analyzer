@@ -195,6 +195,401 @@ def _fishing_task_multiplier(tasks, predicate, label):
     return round(float(v), 6)
 
 
+def _require_pos_num(v, label):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+        raise ValueError('%s 必须为有限正数：%r' % (label, v))
+    return float(v)
+
+
+def _require_pos_int(v, label):
+    num = _require_pos_num(v, label)
+    if abs(num - round(num)) >= 1e-6:
+        raise ValueError('%s 必须为正整数：%r' % (label, v))
+    return int(round(num))
+
+
+def _unique_cmd(cmds, predicate, label):
+    matches = [c for c in cmds if predicate(c)]
+    if len(matches) != 1:
+        raise ValueError('%s 期望唯一匹配 1 条命令，实际 %d 条' % (label, len(matches)))
+    return matches[0]
+
+
+def build_civ_supply(d, civ_en, dat_civ, age_of):
+    """从固定 .dat 确定性提取 7 项文明专属供给元数据（仅写入顶层 civSupply，不触碰既有键）。"""
+    U = d['Civs'][1]['Units']
+    G = d['Civs'][0]['Units']
+    T = d['Techs']
+
+    # 1. 葡萄牙大商站（1021）：严格 fail-closed，绝不读取隐藏单位 1654
+    port_id = dat_civ.get('Portuguese')
+    if port_id is None:
+        raise ValueError('未找到葡萄牙文明 ID')
+    t570 = T[570]
+    if t570['Civ'] != port_id or age_of(570) != 4:
+        raise ValueError('Tech 570 大商站归属或时代校验失败：%r' % (t570,))
+    e600_id = t570['EffectID']
+    _unique_cmd(eff(d, e600_id), lambda c: c['Type'] == 2 and c['A'] == 1021 and c['B'] == 1, '大商站启用命令(Tech 570)')
+    tasks_1021 = d.get('Tasks', {}).get('1021')
+    if not isinstance(tasks_1021, list):
+        raise ValueError('缺少单位 1021（大商站）任务投影')
+    passive_tasks = [t for t in tasks_1021 if t.get('Action') == 151]
+    if len(passive_tasks) != 4:
+        raise ValueError('大商站 1021 期望 4 条 action 151 任务，实际 %d 条' % len(passive_tasks))
+    port_res = d['Civs'][port_id]['Resources']
+    feitoria_order = (('Food', 0), ('Wood', 1), ('Gold', 3), ('Stone', 2))
+    feitoria_rates = {}
+    feitoria_sources = []
+    for res_name, res_out in feitoria_order:
+        matched = [t for t in passive_tasks if t.get('ResOut') == res_out]
+        if len(matched) != 1:
+            raise ValueError('大商站 1021 资源 %s（ResOut=%d）期望唯一 1 条任务，实际 %d 条' % (res_name, res_out, len(matched)))
+        task = matched[0]
+        work_val = _require_pos_num(task.get('Value'), '大商站 %s Value' % res_name)
+        res_mul = task.get('ResMul')
+        if isinstance(res_mul, bool) or not isinstance(res_mul, int) or not (0 <= res_mul < len(port_res)):
+            raise ValueError('大商站 %s ResMul 索引无效：%r' % (res_name, res_mul))
+        civ_mul = _require_pos_num(port_res[res_mul], '大商站 %s 文明倍率 res:%d' % (res_name, res_mul))
+        feitoria_rates[res_name] = round(work_val * civ_mul, 6)
+        feitoria_sources.append({
+            'resource': res_name,
+            'resOut': res_out,
+            'resMul': res_mul,
+            'workValue': round(work_val, 6),
+            'civMultiplier': round(civ_mul, 6),
+        })
+    pop_space = U[1021].get('PopSpace')
+    if isinstance(pop_space, bool) or not isinstance(pop_space, (int, float)) or not math.isfinite(pop_space) or pop_space >= 0:
+        raise ValueError('大商站 1021 PopSpace 无效：%r' % (pop_space,))
+    feitoria_pop = _require_pos_int(abs(pop_space), '大商站 1021 人口占用')
+    feitoria = {
+        'civ': 'Portuguese',
+        'building': 1021,
+        'enableTech': 570,
+        'enableEffectId': e600_id,
+        'age': 4,
+        'population': feitoria_pop,
+        'ratesPerSecond': feitoria_rates,
+        'taskSources': feitoria_sources,
+    }
+
+    # 2. 勃艮第葡萄园（754）：匹配 Type=1, A=236, B=-1, C=-1
+    burg_id = dat_civ.get('Burgundians')
+    if burg_id is None:
+        raise ValueError('未找到勃艮第文明 ID')
+    t754 = T[754]
+    if t754['Civ'] != burg_id or age_of(754) != 3 or 82 not in [loc for loc, _ in t754['ResearchAt']]:
+        raise ValueError('Tech 754 勃艮第葡萄园元数据校验失败：%r' % (t754,))
+    e790_cmds = eff(d, t754['EffectID'])
+    v_res236 = _require_pos_num(
+        _unique_cmd(e790_cmds, lambda c: c['Type'] == 1 and c['A'] == 236 and c['B'] == -1 and c['C'] == -1, '葡萄园 res:236')['D'],
+        '葡萄园 res:236',
+    )
+    v_fn = _require_pos_int(
+        _unique_cmd(e790_cmds, lambda c: c['Type'] == 1 and c['A'] == 33 and c['B'] == 0 and c['C'] == -1, '葡萄园 effectFunction')['D'],
+        '葡萄园 effectFunction',
+    )
+    vineyards = {
+        'civ': 'Burgundians',
+        'tech': 754,
+        'effectId': t754['EffectID'],
+        'age': 3,
+        'researchBuilding': 82,
+        'res236': round(v_res236, 6),
+        'effectFunction': v_fn,
+    }
+
+    # 3. 越南纸币（629）及 3 档自动伐木联动科技（867/868/869）
+    viet_id = dat_civ.get('Vietnamese')
+    if viet_id is None:
+        raise ValueError('未找到越南文明 ID')
+    t629 = T[629]
+    if t629['Civ'] != viet_id or age_of(629) != 4 or 82 not in [loc for loc, _ in t629['ResearchAt']]:
+        raise ValueError('Tech 629 纸币元数据校验失败：%r' % (t629,))
+    e669_cmds = eff(d, t629['EffectID'])
+    pm_base = _require_pos_num(
+        _unique_cmd(e669_cmds, lambda c: c['Type'] == 1 and c['A'] == 266 and c['B'] == -1 and c['C'] == -1, '纸币 res:266')['D'],
+        '纸币 res:266',
+    )
+    pm_fn = _require_pos_int(
+        _unique_cmd(e669_cmds, lambda c: c['Type'] == 1 and c['A'] == 33 and c['B'] == 0 and c['C'] == -1, '纸币 effectFunction')['D'],
+        '纸币 effectFunction',
+    )
+    pm_auto = []
+    for tid, tech in enumerate(T):
+        if tech['Civ'] != viet_id or tech['ResearchLocation'] > 0 or 629 not in tech['RequiredTechs']:
+            continue
+        mul_cmds = [c for c in eff(d, tech['EffectID']) if c['Type'] == 6 and c['A'] == 266]
+        if mul_cmds:
+            pm_auto.append((tid, tech, mul_cmds))
+    expected_lumber = (202, 203, 221)
+    if len(pm_auto) != len(expected_lumber):
+        raise ValueError('越南纸币伐木联动自动科技期望 3 项，实际 %d 项' % len(pm_auto))
+    lumber_tiers = []
+    for lumber_tid in expected_lumber:
+        matched = [(tid, mul_cmds) for tid, tech, mul_cmds in pm_auto if lumber_tid in tech['RequiredTechs']]
+        if len(matched) != 1:
+            raise ValueError('纸币联动伐木科技 %d 期望唯一 1 项，实际 %d 项' % (lumber_tid, len(matched)))
+        tid, mul_cmds = matched[0]
+        if len(mul_cmds) != 1:
+            raise ValueError('纸币联动科技 %d res:266 乘法命令期望 1 条，实际 %d 条' % (tid, len(mul_cmds)))
+        lumber_tiers.append({
+            'tech': tid,
+            'requiresLumberTech': lumber_tid,
+            'mul': round(_require_pos_num(mul_cmds[0]['D'], '纸币联动科技 %d mul' % tid), 6),
+        })
+    paper_money = {
+        'civ': 'Vietnamese',
+        'tech': 629,
+        'effectId': t629['EffectID'],
+        'age': 4,
+        'researchBuilding': 82,
+        'baseRes266': round(pm_base, 6),
+        'effectFunction': pm_fn,
+        'lumberTiers': lumber_tiers,
+    }
+
+    # 4. 格鲁吉亚强化教堂（1806）：经 Tech 930(Type=3 104->1806) + Tech 210(age_of=3) 推导；
+    # Tech 934 / Effect 939 容忍 test_georgians197.py 的 Type=999 追加或合成篡改，严禁触碰 2275 或扩散亚美尼亚。
+    geo_id = dat_civ.get('Georgians')
+    if geo_id is None:
+        raise ValueError('未找到格鲁吉亚文明 ID')
+    t930 = T[930]
+    if t930['Civ'] != geo_id:
+        raise ValueError('Tech 930 强化教堂归属校验失败：%r' % (t930,))
+    e941_id = t930['EffectID']
+    _unique_cmd(eff(d, e941_id), lambda c: c['Type'] == 3 and c['A'] == 104 and c['B'] == 1806, '强化教堂升级命令(Tech 930)')
+    t210 = T[210]
+    _unique_cmd(eff(d, t210['EffectID']), lambda c: c['Type'] == 2 and c['A'] == 104 and c['B'] == 1, '修道院启用命令(Tech 210)')
+    church_age = age_of(210)
+    if church_age != 3:
+        raise ValueError('修道院启用时代期望 3，实际 %r' % (church_age,))
+    if not (0 <= 1806 < len(U) and U[1806]):
+        raise ValueError('单位 1806（强化教堂）缺失')
+    t934 = T[934]
+    aura_eid = t934['EffectID']
+    aura_matches = [c for c in eff(d, aura_eid) if c['Type'] == 1 and c['A'] == 33 and c['B'] == 0 and c['C'] == -1]
+    aura_fn = None
+    if len(aura_matches) == 1:
+        dv = aura_matches[0]['D']
+        if not isinstance(dv, bool) and isinstance(dv, (int, float)) and math.isfinite(dv) and dv > 0 and abs(dv - round(dv)) < 1e-6:
+            aura_fn = int(round(dv))
+    fortified_church = {
+        'civ': civ_en.get(t934['Civ']),
+        'building': 1806,
+        'upgradeTech': 930,
+        'upgradeEffectId': e941_id,
+        'baseBuilding': 104,
+        'baseEnableTech': 210,
+        'age': church_age,
+        'auraTech': 934,
+        'auraEffectId': aura_eid,
+        'effectFunction': aura_fn,
+        'radiusTiles': 9,
+        'workRateMultiplier': 1.1,
+        'stacks': False,
+        'appliesTo': 'landVillagers',
+        'engineSemanticsNote': 'Tech 934 res:33=9 触发引擎 EffectFunction9；9 格范围、陆上村民工作率 ×1.10 且多座不叠加依据官方格鲁吉亚文明说明',
+    }
+
+    # 5. 瞿折罗磨坊驻扎牲畜（Tech 856）：容忍 test_gurjaras197.py 合成篡改；家畜储量直读 Gaia 594/705
+    t856 = T[856]
+    e871_id = t856['EffectID']
+    e871_cmds = eff(d, e871_id)
+    cap_cmds = [c for c in e871_cmds if c['Type'] == 0 and c['C'] == 2]
+    mill_units = []
+    cap_per_mill = None
+    if cap_cmds:
+        caps = {round(float(c['D']), 6) for c in cap_cmds if not isinstance(c['D'], bool) and isinstance(c['D'], (int, float)) and math.isfinite(c['D']) and c['D'] > 0}
+        if len(caps) == 1 and len(cap_cmds) == sum(1 for c in cap_cmds if not isinstance(c['D'], bool) and isinstance(c['D'], (int, float)) and math.isfinite(c['D']) and c['D'] > 0):
+            only_cap = next(iter(caps))
+            if abs(only_cap - round(only_cap)) < 1e-6:
+                mill_units = [c['A'] for c in cap_cmds]
+                cap_per_mill = int(round(only_cap))
+    res254_cmds = [c for c in e871_cmds if c['Type'] == 1 and c['A'] == 254 and c['B'] == 0 and c['C'] == -1]
+    res254 = None
+    if len(res254_cmds) == 1:
+        dv = res254_cmds[0]['D']
+        if not isinstance(dv, bool) and isinstance(dv, (int, float)) and math.isfinite(dv) and dv > 0:
+            res254 = round(float(dv), 6)
+    sheep_food = _require_pos_num(G[594]['Food'], 'Gaia 594 绵羊食物储量')
+    cow_food = _require_pos_num(G[705]['Food'], 'Gaia 705 奶牛食物储量')
+    gurjara_mill = {
+        'civ': civ_en.get(t856['Civ']),
+        'tech': 856,
+        'effectId': e871_id,
+        'age': age_of(856),
+        'millUnits': mill_units,
+        'capacityPerMill': cap_per_mill,
+        'res254': res254,
+        'formulaDivisor': 200,
+        'globalDiminishing': True,
+        'livestock': {
+            'sheep': {'unit': 594, 'food': round(sheep_food, 6)},
+            'cow': {'unit': 705, 'food': round(cow_food, 6)},
+        },
+    }
+
+    # 6. 魏屯田（Tech 1061）：仅读 Tech 1061 / Effect 1061，绝不触碰 d['Tasks'] 或穆伊斯卡 2562/2564
+    wei_id = dat_civ.get('Wei')
+    if wei_id is None:
+        raise ValueError('未找到魏文明 ID')
+    t1061 = T[1061]
+    if t1061['Civ'] != wei_id or age_of(1061) != 3 or 82 not in [loc for loc, _ in t1061['ResearchAt']]:
+        raise ValueError('Tech 1061 屯田元数据校验失败：%r' % (t1061,))
+    e1061_cmds = eff(d, t1061['EffectID'])
+    t_res287 = _require_pos_num(
+        _unique_cmd(e1061_cmds, lambda c: c['Type'] == 1 and c['A'] == 287 and c['B'] == -1 and c['C'] == -1, '屯田 res:287')['D'],
+        '屯田 res:287',
+    )
+    t_fn = _require_pos_int(
+        _unique_cmd(e1061_cmds, lambda c: c['Type'] == 1 and c['A'] == 33 and c['B'] == 0 and c['C'] == -1, '屯田 effectFunction')['D'],
+        '屯田 effectFunction',
+    )
+    tuntian = {
+        'civ': 'Wei',
+        'tech': 1061,
+        'effectId': t1061['EffectID'],
+        'age': 3,
+        'researchBuilding': 82,
+        'res287': round(t_res287, 6),
+        'effectFunction': t_fn,
+        'periodSeconds': 100,
+    }
+
+    # 7. 契丹牧场（1889/1897/1891/1892）：仅导出可核实原始元数据，steadyRateClosed 恒为 False
+    khi_id = dat_civ.get('Khitans')
+    if khi_id is None:
+        raise ValueError('未找到契丹文明 ID')
+    t1008 = T[1008]
+    if t1008['Civ'] != khi_id:
+        raise ValueError('Tech 1008 牧场启用科技归属校验失败：%r' % (t1008,))
+    _unique_cmd(eff(d, t1008['EffectID']), lambda c: c['Type'] == 2 and c['A'] == 1889 and c['B'] == 1, '牧场启用命令(Tech 1008)')
+    for uid in (1889, 1897, 1891, 1892):
+        if not (0 <= uid < len(U) and U[uid]):
+            raise ValueError('契丹牧场相关单位 %d 缺失' % uid)
+    for uid in (1891, 1892):
+        htasks = d.get('Tasks', {}).get(str(uid))
+        if not isinstance(htasks, list):
+            raise ValueError('缺少契丹牧工 %d 任务投影' % uid)
+        has_pasture_gather = any(t.get('Action') == 5 and t.get('Unit') == 1897 for t in htasks)
+        has_animals = all(any(t.get('Action') == 110 and t.get('Unit') == aid for t in htasks) for aid in (1899, 1900))
+        if not (has_pasture_gather and has_animals):
+            raise ValueError('契丹牧工 %d 缺少对牧场 1897(action 5) 或专用动物 1899/1900(action 110) 的任务' % uid)
+    upgrade_techs = [1014, 1013, 1012]
+    for tid in upgrade_techs:
+        if T[tid]['Civ'] != khi_id:
+            raise ValueError('契丹牧场升级科技 %d 归属校验失败：%r' % (tid, T[tid]))
+    pasture_cost = cost(U[1889]['Cost'])
+    if not pasture_cost:
+        raise ValueError('契丹牧场 1889 造价为空')
+    build_time = _require_pos_int(U[1889]['TrainTime'], '契丹牧场 1889 建造时间')
+    # 固定 .dat 中 U[1897]['Garrison'] 为 0，单牧场最多 2 人同时工作来自官方牧场建筑说明
+    garrison_cap = U[1897].get('Garrison') or 0
+    max_workers = int(garrison_cap) if garrison_cap > 0 else 2
+    def herder_rec(uid):
+        u = U[uid]
+        return {
+            'unit': uid,
+            'workRate': round(_require_pos_num(u['WorkRate'], '牧工 %d workRate' % uid), 4),
+            'carry': _require_pos_int(u['Capacity'], '牧工 %d carry' % uid),
+            'speed': round(_require_pos_num(u['Speed'], '牧工 %d speed' % uid), 4),
+        }
+    khitan_pasture = {
+        'civ': 'Khitans',
+        'building': 1889,
+        'completedUnit': 1897,
+        'enableTech': 1008,
+        'cost': pasture_cost,
+        'buildTime': build_time,
+        'maxWorkers': max_workers,
+        'herders': {'female': herder_rec(1891), 'male': herder_rec(1892)},
+        'upgradeTechs': upgrade_techs,
+        'steadyRateClosed': False,
+    }
+
+    return {
+        'feitoria': feitoria,
+        'vineyards': vineyards,
+        'paperMoney': paper_money,
+        'fortifiedChurch': fortified_church,
+        'gurjaraMill': gurjara_mill,
+        'tuntian': tuntian,
+        'khitanPasture': khitan_pasture,
+    }
+
+
+def validate_civ_supply(block):
+    """CLI 与单测入口的严格 fail-closed 校验，绝不在 eco_build.main() 内部调用以兼容 #197 合成篡改测试。"""
+    expected_keys = {'feitoria', 'vineyards', 'paperMoney', 'fortifiedChurch', 'gurjaraMill', 'tuntian', 'khitanPasture'}
+    if not isinstance(block, dict) or set(block.keys()) != expected_keys:
+        raise ValueError('civSupply 顶层键集合不符：%r' % (list(block.keys()) if isinstance(block, dict) else block,))
+    f = block['feitoria']
+    if f.get('civ') != 'Portuguese' or f.get('building') != 1021 or f.get('enableTech') != 570 or f.get('age') != 4:
+        raise ValueError('civSupply.feitoria 元数据非法：%r' % (f,))
+    _require_pos_int(f.get('population'), 'civSupply.feitoria.population')
+    rates = f.get('ratesPerSecond') or {}
+    if set(rates.keys()) != {'Food', 'Wood', 'Gold', 'Stone'}:
+        raise ValueError('civSupply.feitoria.ratesPerSecond 键不完整：%r' % (rates,))
+    for k, v in rates.items():
+        _require_pos_num(v, 'civSupply.feitoria.ratesPerSecond.%s' % k)
+    v = block['vineyards']
+    if v.get('civ') != 'Burgundians' or v.get('tech') != 754 or v.get('age') != 3 or v.get('effectFunction') != 14:
+        raise ValueError('civSupply.vineyards 非法：%r' % (v,))
+    _require_pos_num(v.get('res236'), 'civSupply.vineyards.res236')
+    pm = block['paperMoney']
+    if pm.get('civ') != 'Vietnamese' or pm.get('tech') != 629 or pm.get('age') != 4 or pm.get('effectFunction') != 15:
+        raise ValueError('civSupply.paperMoney 非法：%r' % (pm,))
+    _require_pos_num(pm.get('baseRes266'), 'civSupply.paperMoney.baseRes266')
+    tiers = pm.get('lumberTiers') or []
+    if [t.get('requiresLumberTech') for t in tiers] != [202, 203, 221]:
+        raise ValueError('civSupply.paperMoney.lumberTiers 非法：%r' % (tiers,))
+    for t in tiers:
+        _require_pos_num(t.get('mul'), 'civSupply.paperMoney.lumberTiers.mul')
+    fc = block['fortifiedChurch']
+    if (
+        fc.get('civ') != 'Georgians'
+        or fc.get('building') != 1806
+        or fc.get('upgradeTech') != 930
+        or fc.get('baseBuilding') != 104
+        or fc.get('baseEnableTech') != 210
+        or fc.get('age') != 3
+        or fc.get('auraTech') != 934
+        or fc.get('effectFunction') != 9
+        or fc.get('stacks') is not False
+        or fc.get('appliesTo') != 'landVillagers'
+    ):
+        raise ValueError('civSupply.fortifiedChurch 非法：%r' % (fc,))
+    _require_pos_num(fc.get('workRateMultiplier'), 'civSupply.fortifiedChurch.workRateMultiplier')
+    gm = block['gurjaraMill']
+    if (
+        gm.get('civ') != 'Gurjaras'
+        or gm.get('tech') != 856
+        or gm.get('age') != 1
+        or gm.get('millUnits') != [68, 129, 130, 131]
+        or gm.get('capacityPerMill') != 10
+        or gm.get('globalDiminishing') is not True
+    ):
+        raise ValueError('civSupply.gurjaraMill 非法：%r' % (gm,))
+    _require_pos_num(gm.get('res254'), 'civSupply.gurjaraMill.res254')
+    _require_pos_num(gm.get('formulaDivisor'), 'civSupply.gurjaraMill.formulaDivisor')
+    for animal in ('sheep', 'cow'):
+        _require_pos_num((gm.get('livestock') or {}).get(animal, {}).get('food'), 'civSupply.gurjaraMill.livestock.%s.food' % animal)
+    tt = block['tuntian']
+    if tt.get('civ') != 'Wei' or tt.get('tech') != 1061 or tt.get('age') != 3 or tt.get('effectFunction') != 4:
+        raise ValueError('civSupply.tuntian 非法：%r' % (tt,))
+    _require_pos_num(tt.get('res287'), 'civSupply.tuntian.res287')
+    _require_pos_int(tt.get('periodSeconds'), 'civSupply.tuntian.periodSeconds')
+    kp = block['khitanPasture']
+    if kp.get('civ') != 'Khitans' or kp.get('building') != 1889 or kp.get('completedUnit') != 1897 or kp.get('steadyRateClosed') is not False:
+        raise ValueError('civSupply.khitanPasture 非法：%r' % (kp,))
+    for sex in ('female', 'male'):
+        h = (kp.get('herders') or {}).get(sex) or {}
+        _require_pos_num(h.get('workRate'), 'civSupply.khitanPasture.herders.%s.workRate' % sex)
+        _require_pos_int(h.get('carry'), 'civSupply.khitanPasture.herders.%s.carry' % sex)
+        _require_pos_num(h.get('speed'), 'civSupply.khitanPasture.herders.%s.speed' % sex)
+
+
 def report_view(out, report):
     """把 eco.json 的村民原始值和对账记录（data/reports/eco-data.json）排成给人看的 Markdown。"""
     md = ['# 经济/开局数据导出与对账', '', '由 `scripts/eco_build.py` 从 %s（%s）生成 `data/game/eco.json`；对账记录在 `%s`，本页是它的排版。' % (report['source'], report['patch'], REPORT), '',
@@ -457,6 +852,7 @@ def main():
     for i, a in ((101, 2), (102, 3), (103, 4)):
         pre = [r for r in T[i]['RequiredTechs'] if r >= 0 and r not in (101, 102, 103, 104)]
         out['ageReq'][str(a)] = {'tech': i, 'req': req(pre[0]) if pre else None}
+    out['civSupply'] = build_civ_supply(d, civ_en, dat_civ, age_of)
     # 键序排序：与 units.json 的排序解耦，输出确定
     (ROOT / 'data/game/eco.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), sort_keys=True))
 
@@ -472,7 +868,8 @@ def main():
     (ROOT / REPORT_VIEW).write_text(report_view(out, report))
     print('eco.json units %d buildings %d techs %d ecoTechs %d civs %d；对账差异 %d' % (len(out['units']), len(out['buildings']), len(out['techs']), len(out['ecoTechs']), len(out['civEco']), len(real)))
     for x in real: print('  diff', x)
+    return out
 
 
 if __name__ == '__main__':
-    main()
+    validate_civ_supply(main()['civSupply'])

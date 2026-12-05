@@ -288,7 +288,7 @@ export function ProductionSupplySections({
             <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask })}>
               {(Object.keys(FOOD_TASK_LABELS) as FoodGatherTask[]).map((task) => (
                 <option key={task} value={task}>
-                  {foodTaskOptionText(config, task)}
+                  {foodTaskOptionText(config, task, hasExtraFoodControl)}
                 </option>
               ))}
             </select>

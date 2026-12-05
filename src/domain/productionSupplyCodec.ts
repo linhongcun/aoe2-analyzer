@@ -1,3 +1,4 @@
+import { appendCivSupplyParams, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
 import { fishingTechEarliestAge } from './productionSupplyGather';
 import type { ProductionConfig, ProductionContext } from './production';
 import type { FishingSource, FoodGatherTask, ProductionSupplyConfig } from './productionSupplyTypes';
@@ -21,16 +22,20 @@ function appendProductionSupplyParams(p: URLSearchParams, supply: ProductionSupp
   if (fishTechs.length) p.set('ftech', fishTechs.join(','));
   if (supply.foodTask !== DEFAULT_PRODUCTION_SUPPLY.foodTask) p.set('ftask', supply.foodTask);
   if (supply.mahayana) p.set('maha', '1');
+  appendCivSupplyParams(p, supply.civSpecific);
 }
 
 function parseProductionSupplyParams(p: URLSearchParams): { supply?: ProductionSupplyConfig; errors: string[] } {
   const errors: string[] = [];
   const extensionKeys = ['relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha'] as const;
   const sup = p.get('sup');
-  const anyExtension = extensionKeys.some((key) => p.get(key) !== null);
+  const civParsed = parseCivSupplyParams(p);
+  const anyExtension = extensionKeys.some((key) => p.get(key) !== null) || civParsed.hasAny;
   if (sup !== null && sup !== '1') errors.push('链接中的供给开关格式无效，已使用默认设置。');
   if ((sup !== '1' && !anyExtension) || (sup === null && !anyExtension)) return { errors };
   const supply: ProductionSupplyConfig = { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, fishTechs: [] };
+  errors.push(...civParsed.errors);
+  if (civParsed.civSpecific) supply.civSpecific = civParsed.civSpecific;
   const relics = p.get('relics');
   if (relics !== null) {
     if (relics.length <= 8) supply.relics = relics;
@@ -98,8 +103,13 @@ export function normalizeProductionSupplyForContext(ctx: ProductionContext, conf
     next.fishTechs = usable;
     changed = true;
   }
-  if (!changed) return { config, supplyNotices: [] };
-  return { config: { ...config, supply: next }, supplyNotices: [SUPPLY_URL_NOTICE] };
+  const pruned = pruneCivSupplyForContext(config.civ, config.age, config.techs, next);
+  const finalSupply = pruned.supply ?? next;
+  if (!changed && pruned.ignoredLabels.length === 0 && finalSupply === next) return { config, supplyNotices: [] };
+  const supplyNotices: string[] = [];
+  if (pruned.ignoredLabels.length > 0) supplyNotices.push(formatCivSupplyUrlNotice(pruned.ignoredLabels));
+  if (changed) supplyNotices.push(SUPPLY_URL_NOTICE);
+  return { config: { ...config, supply: finalSupply }, supplyNotices };
 }
 
 export function encodeProductionBase(config: ProductionConfig): string {

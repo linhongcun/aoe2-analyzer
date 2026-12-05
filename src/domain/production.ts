@@ -21,6 +21,7 @@ import { unitTrainCount } from './trainBatch';
 import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT, trainingAtBuilding } from './unitTrainingSites';
 import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET, TRAINING_UNLOCK_TECH_IDS } from './trainingUnlocks';
 import { productionSupplyGather } from './productionSupplyGather';
+import { isCivSupplyTech } from './productionCivSupply';
 import { applySupplyToResources, validateProductionSupply } from './productionSupply';
 import { decodeProductionBase, encodeProductionBase } from './productionSupplyCodec';
 import type { ProductionCalculateOptions, ProductionSupplyConfig, ProductionSupplyLedger } from './productionSupplyTypes';
@@ -79,6 +80,7 @@ export function productionTechs(ctx: ProductionContext, config: Pick<ProductionC
     const d = DAT.techs[t.en];
     return (
       isGatherTech(t, config.civ) ||
+      isCivSupplyTech(t.id, config.civ) ||
       TRAINING_UNLOCK_TECH_ID_SET.has(t.id) ||
       (!!d &&
         (d.eco.some(
@@ -174,7 +176,7 @@ function buildingTarget(building: number, age: number) {
   return building;
 }
 function selectedTechEffects(ctx: ProductionContext, sel: Set<number>, civ: string) {
-  return [...sel].map((id) => ctx.core.techById[id]).filter((t): t is Tech => !!t && !isGatherTech(t, civ));
+  return [...sel].map((id) => ctx.core.techById[id]).filter((t): t is Tech => !!t && !isGatherTech(t, civ) && !isCivSupplyTech(t.id, civ));
 }
 const VALID_PRODUCTION_OPS = new Set(['set', 'mul', 'add']);
 
@@ -454,7 +456,7 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
   });
   const supplyLedger =
     effectiveSupplyConfig && supplyGather
-      ? applySupplyToResources(resources, spendTotals, supplyGather, config, effectiveSupplyConfig, errors, options)
+      ? applySupplyToResources(resources, spendTotals, supplyGather, config, effectiveSupplyConfig, errors, options, sel, applied)
       : undefined;
   if (sel.has(14) || sel.has(13) || sel.has(12)) warnings.push('磨坊科技的农田食物容量收益未计入；本模型不计农田补种，重犁携带量效果仍按数据计入。');
   return {

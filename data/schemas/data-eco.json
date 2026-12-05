@@ -751,6 +751,9 @@
       },
       "required": ["farm", "fishTrap"],
       "additionalProperties": false
+    },
+    "civSupply": {
+      "$ref": "#/$defs/civSupply"
     }
   },
   "required": [
@@ -767,7 +770,8 @@
     "civEco",
     "ageReq",
     "resourceBaseline",
-    "resourceStorageEvidence"
+    "resourceStorageEvidence",
+    "civSupply"
   ],
   "additionalProperties": false,
   "$defs": {
@@ -2122,6 +2126,230 @@
         "startingScout",
         "baseTrain93"
       ],
+      "additionalProperties": false
+    },
+    "civSupplyHerder": {
+      "type": "object",
+      "properties": {
+        "unit": { "type": "integer", "minimum": 1 },
+        "workRate": { "type": "number", "exclusiveMinimum": 0 },
+        "carry": { "type": "integer", "minimum": 1 },
+        "speed": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["unit", "workRate", "carry", "speed"],
+      "additionalProperties": false
+    },
+    "civSupplyLivestock": {
+      "type": "object",
+      "properties": {
+        "unit": { "type": "integer", "minimum": 1 },
+        "food": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["unit", "food"],
+      "additionalProperties": false
+    },
+    "civSupply": {
+      "type": "object",
+      "properties": {
+        "feitoria": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Portuguese" },
+            "building": { "const": 1021 },
+            "enableTech": { "const": 570 },
+            "enableEffectId": { "type": "integer", "minimum": 0 },
+            "age": { "const": 4 },
+            "population": { "type": "integer", "minimum": 1 },
+            "ratesPerSecond": {
+              "type": "object",
+              "properties": {
+                "Food": { "type": "number", "exclusiveMinimum": 0 },
+                "Wood": { "type": "number", "exclusiveMinimum": 0 },
+                "Gold": { "type": "number", "exclusiveMinimum": 0 },
+                "Stone": { "type": "number", "exclusiveMinimum": 0 }
+              },
+              "required": ["Food", "Wood", "Gold", "Stone"],
+              "additionalProperties": false
+            },
+            "taskSources": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "resource": { "enum": ["Food", "Wood", "Gold", "Stone"] },
+                  "resOut": { "type": "integer", "minimum": 0 },
+                  "resMul": { "type": "integer", "minimum": 0 },
+                  "workValue": { "type": "number", "exclusiveMinimum": 0 },
+                  "civMultiplier": { "type": "number", "exclusiveMinimum": 0 }
+                },
+                "required": ["resource", "resOut", "resMul", "workValue", "civMultiplier"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["civ", "building", "enableTech", "enableEffectId", "age", "population", "ratesPerSecond", "taskSources"],
+          "additionalProperties": false
+        },
+        "vineyards": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Burgundians" },
+            "tech": { "const": 754 },
+            "effectId": { "type": "integer", "minimum": 0 },
+            "age": { "const": 3 },
+            "researchBuilding": { "const": 82 },
+            "res236": { "type": "number", "exclusiveMinimum": 0 },
+            "effectFunction": { "const": 14 }
+          },
+          "required": ["civ", "tech", "effectId", "age", "researchBuilding", "res236", "effectFunction"],
+          "additionalProperties": false
+        },
+        "paperMoney": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Vietnamese" },
+            "tech": { "const": 629 },
+            "effectId": { "type": "integer", "minimum": 0 },
+            "age": { "const": 4 },
+            "researchBuilding": { "const": 82 },
+            "baseRes266": { "type": "number", "exclusiveMinimum": 0 },
+            "effectFunction": { "const": 15 },
+            "lumberTiers": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tech": { "type": "integer", "minimum": 1 },
+                  "requiresLumberTech": { "enum": [202, 203, 221] },
+                  "mul": { "type": "number", "exclusiveMinimum": 0 }
+                },
+                "required": ["tech", "requiresLumberTech", "mul"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["civ", "tech", "effectId", "age", "researchBuilding", "baseRes266", "effectFunction", "lumberTiers"],
+          "additionalProperties": false
+        },
+        "fortifiedChurch": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Georgians" },
+            "building": { "const": 1806 },
+            "upgradeTech": { "const": 930 },
+            "upgradeEffectId": { "type": "integer", "minimum": 0 },
+            "baseBuilding": { "const": 104 },
+            "baseEnableTech": { "const": 210 },
+            "age": { "const": 3 },
+            "auraTech": { "const": 934 },
+            "auraEffectId": { "type": "integer", "minimum": 0 },
+            "effectFunction": { "const": 9 },
+            "radiusTiles": { "type": "integer", "minimum": 1 },
+            "workRateMultiplier": { "type": "number", "exclusiveMinimum": 1 },
+            "stacks": { "const": false },
+            "appliesTo": { "const": "landVillagers" },
+            "engineSemanticsNote": { "type": "string", "minLength": 1 }
+          },
+          "required": [
+            "civ",
+            "building",
+            "upgradeTech",
+            "upgradeEffectId",
+            "baseBuilding",
+            "baseEnableTech",
+            "age",
+            "auraTech",
+            "auraEffectId",
+            "effectFunction",
+            "radiusTiles",
+            "workRateMultiplier",
+            "stacks",
+            "appliesTo",
+            "engineSemanticsNote"
+          ],
+          "additionalProperties": false
+        },
+        "gurjaraMill": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Gurjaras" },
+            "tech": { "const": 856 },
+            "effectId": { "type": "integer", "minimum": 0 },
+            "age": { "const": 1 },
+            "millUnits": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": { "type": "integer", "minimum": 1 }
+            },
+            "capacityPerMill": { "type": "integer", "minimum": 1 },
+            "res254": { "type": "number", "exclusiveMinimum": 0 },
+            "formulaDivisor": { "type": "number", "exclusiveMinimum": 0 },
+            "globalDiminishing": { "const": true },
+            "livestock": {
+              "type": "object",
+              "properties": {
+                "sheep": { "$ref": "#/$defs/civSupplyLivestock" },
+                "cow": { "$ref": "#/$defs/civSupplyLivestock" }
+              },
+              "required": ["sheep", "cow"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["civ", "tech", "effectId", "age", "millUnits", "capacityPerMill", "res254", "formulaDivisor", "globalDiminishing", "livestock"],
+          "additionalProperties": false
+        },
+        "tuntian": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Wei" },
+            "tech": { "const": 1061 },
+            "effectId": { "type": "integer", "minimum": 0 },
+            "age": { "const": 3 },
+            "researchBuilding": { "const": 82 },
+            "res287": { "type": "number", "exclusiveMinimum": 0 },
+            "effectFunction": { "const": 4 },
+            "periodSeconds": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["civ", "tech", "effectId", "age", "researchBuilding", "res287", "effectFunction", "periodSeconds"],
+          "additionalProperties": false
+        },
+        "khitanPasture": {
+          "type": "object",
+          "properties": {
+            "civ": { "const": "Khitans" },
+            "building": { "const": 1889 },
+            "completedUnit": { "const": 1897 },
+            "enableTech": { "const": 1008 },
+            "cost": { "$ref": "common.defs.json#/$defs/cost" },
+            "buildTime": { "type": "integer", "minimum": 1 },
+            "maxWorkers": { "type": "integer", "minimum": 1 },
+            "herders": {
+              "type": "object",
+              "properties": {
+                "female": { "$ref": "#/$defs/civSupplyHerder" },
+                "male": { "$ref": "#/$defs/civSupplyHerder" }
+              },
+              "required": ["female", "male"],
+              "additionalProperties": false
+            },
+            "upgradeTechs": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": { "type": "integer", "minimum": 1 }
+            },
+            "steadyRateClosed": { "const": false }
+          },
+          "required": ["civ", "building", "completedUnit", "enableTech", "cost", "buildTime", "maxWorkers", "herders", "upgradeTechs", "steadyRateClosed"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["feitoria", "vineyards", "paperMoney", "fortifiedChurch", "gurjaraMill", "tuntian", "khitanPasture"],
       "additionalProperties": false
     }
   }

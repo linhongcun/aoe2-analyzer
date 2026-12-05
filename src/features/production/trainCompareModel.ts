@@ -9,6 +9,7 @@ import {
   type ProductionContext,
   type ProductionLine,
 } from '../../domain/production';
+import { isCivSupplyTech } from '../../domain/productionCivSupply';
 import { orderedCivs, trainCompareErrors, type TrainCompareConfig } from './trainCompareCodec';
 
 export interface TrainCompareRow {
@@ -31,7 +32,7 @@ function fullConfig(ctx: ProductionContext, civ: string, unit: number): Producti
     walk: 3,
     farm: 1,
     techs: productionTechs(ctx, { civ, age: 3 })
-      .filter((tech) => !isCivEcoTech(tech.id))
+      .filter((tech) => !isCivEcoTech(tech.id) && !isCivSupplyTech(tech.id))
       .map((tech) => tech.id),
     rows: [{ unit, building: 101, count: '1' }],
   };
