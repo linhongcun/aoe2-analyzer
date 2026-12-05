@@ -158,7 +158,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     }
     expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(7);
     expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(10);
-    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(12);
+    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(13);
     expect(routes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
   });
