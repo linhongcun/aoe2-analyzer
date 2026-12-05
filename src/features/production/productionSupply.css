@@ -70,7 +70,7 @@
   min-height: 44px;
   align-items: center;
 }
-.supply-panel-body .production-checkbox > span {
+.supply-panel-body .production-checkbox span {
   display: inline;
   line-height: 1.45;
 }
@@ -120,6 +120,9 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+}
+.supply-grid-2.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 .supply-field-error {
   grid-column: 1 / -1;
@@ -315,6 +318,10 @@
 @media (max-width: 520px) {
   .supply-accordion-head {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .supply-accordion-head > .ic {
+    grid-row: 1;
+    grid-column: 2;
   }
   .supply-head-badge {
     grid-column: 1 / -1;

@@ -159,6 +159,8 @@ test('issue 1848 Bengalis 22.4 pop, P2-2 age cleanup, Varangians double surplus,
   await expect(page.getByTestId('supply-population')).toContainText('22.4 人口');
   await expect(page.getByTestId('supply-saved')).toContainText('省 8 民');
   await expect(page.getByTestId('production-resource-Food')).toContainText('14 艘');
+  // P1-2 at desktop width too: nested .num.nw inside Mahayana checkbox must remain inline
+  expect(await page.locator('.supply-mahayana .num.nw').evaluate((el) => getComputedStyle(el).display)).not.toBe('flex');
 
   // P2-2: lowering age from Imperial to Castle clears Mahayana automatically
   await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('3');
@@ -196,16 +198,22 @@ test('issue 1848 relic chunk retry focus, empty/out-of-range field errors, and U
 
   await page.goto(BURGUNDY + '&sup=1&relics=4&ships=8&ftech=65%2C906');
   await expect(page.getByTestId('supply-relic-error')).toBeVisible();
+  // P1-3: loading failure must NOT show contradictory hardcoded offset hints
+  const relicSection = page.locator('[aria-labelledby="supply-relic-title"]');
+  await expect(relicSection).not.toContainText('共抵扣');
+  await expect(relicSection).not.toContainText('已自动套用勃艮第');
   // Fishing ships still offset Food while relics degraded to 0
   await expect(page.getByTestId('production-resource-Food')).toContainText('222.41 / 分钟');
 
   const retryBtn = page.getByRole('button', { name: '重新加载圣物数据', exact: true });
   await retryBtn.click();
   await expect(page.getByTestId('supply-relic-error')).toBeVisible();
+  await expect(relicSection).not.toContainText('共抵扣');
   await expect(retryBtn).toBeFocused();
 
   await retryBtn.click();
   await expect(page.getByTestId('supply-relic-error')).toHaveCount(0);
+  await expect(relicSection).toContainText('共抵扣');
   await expect(page.locator('#production-supply-relics')).toBeFocused();
   await expect(page.getByTestId('production-total')).toHaveText('合计 14 人');
   await page.unrouteAll({ behavior: 'wait' });
@@ -254,6 +262,32 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('production-supply-ledger')).toBeVisible();
       await assertNoOverflow(page);
       await assertNowrap(page.locator('main .num, main .nw, main .production-number'));
+
+      // P1-1: narrow accordion chevron stays on row 1 to the right of title
+      if (width <= 520) {
+        const titleBox = (await page.locator('.supply-accordion-title').boundingBox())!;
+        const chevronBox = (await page.locator('.supply-accordion-head > .ic').boundingBox())!;
+        expect(Math.abs(chevronBox.y - titleBox.y), `${theme}@${width} chevron row`).toBeLessThan(titleBox.height);
+        expect(chevronBox.x, `${theme}@${width} chevron right`).toBeGreaterThanOrEqual(titleBox.x + titleBox.width - 2);
+      }
+
+      // P1-2: nested .num.nw inside checkbox is inline (not flex) and leaves no orphan closing paren line
+      if (url === BENGALIS) {
+        const inner = page.locator('.supply-mahayana .num.nw');
+        expect(await inner.evaluate((el) => getComputedStyle(el).display), `${theme}@${width}`).not.toBe('flex');
+        const lineWidths = await page.locator('.supply-mahayana > span').evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const byTop = new Map<number, number>();
+          for (const rect of range.getClientRects()) {
+            if (rect.width <= 0 || rect.height <= 0) continue;
+            const top = Math.round(rect.top);
+            byTop.set(top, (byTop.get(top) ?? 0) + rect.width);
+          }
+          return [...byTop.values()];
+        });
+        expect(Math.min(...lineWidths), `${theme}@${width} mahayana orphan wrap`).toBeGreaterThan(24);
+      }
 
       const controls = page.locator('.production-supply-panel button, .production-supply-panel select, .production-supply-panel .production-checkbox');
       const boxes = await controls.evaluateAll((nodes) =>

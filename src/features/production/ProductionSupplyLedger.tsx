@@ -77,7 +77,14 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
           <span>供给总人口</span>
           <strong className="num nw">{popText(result.population.total)}</strong>
           <small>
-            {popParts.join(' + ') || '无供给实体'}
+            {popParts.length
+              ? popParts.map((part, index) => (
+                  <span key={part}>
+                    {index > 0 && ' + '}
+                    <span className="num nw">{part}</span>
+                  </span>
+                ))
+              : '无供给实体'}
             {result.population.villagerUnitPop !== 1 ? '（大乘佛教）' : result.population.fishingShips > 0 ? '（各 1 人口）' : ''}
           </small>
         </section>

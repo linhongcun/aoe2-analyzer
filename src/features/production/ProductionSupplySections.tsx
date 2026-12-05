@@ -83,9 +83,10 @@ export function ProductionSupplySections({
   const villagerUnit = ctx.core.unitById[83];
   const mahayanaTech = ctx.core.techById[834];
   const gtrTech = ctx.core.techById[506];
-  const relicHints = relicCivHints(config, supply, relic.data);
+  const relicHints = relic.data && !relic.error ? relicCivHints(config, supply, relic.data) : [];
   const fishHints = fishingCivHints(config, shipRates.ratioGold);
   const vilNotes = villagerCivNotes(config, supply);
+  const hasExtraFoodControl = (config.civ === 'Bengalis' && config.age >= 4) || (mode === 'army' && config.civ === 'Hindustanis' && config.age >= 3);
   const shipCount = parseSupplyCount(supply.ships) ?? 0;
   const foodRow = ledger?.resources.find((item) => item.key === 'Food');
 
@@ -281,7 +282,7 @@ export function ProductionSupplySections({
             村民食物来源与采集修正
           </h3>
         </div>
-        <div className="supply-grid-2">
+        <div className={`supply-grid-2${hasExtraFoodControl ? '' : ' is-single'}`}>
           <label className="production-field">
             村民食物采集方式
             <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask })}>

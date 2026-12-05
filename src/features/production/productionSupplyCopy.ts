@@ -61,26 +61,25 @@ export function fishingBadgeText(shipsInvalid: boolean, foodPerShip: number, gol
 }
 
 export function relicCivHints(config: ProductionConfig, supply: ProductionSupplyConfig, data: RelicIncomeData | null): string[] {
+  if (!data) return [];
   const hints: string[] = [];
   const count = parseSupplyCount(supply.relics) ?? 0;
   const gtr = config.civ === 'Hindustanis' && config.age >= 3 && (supply.grandTrunkRoad === true || config.techs.includes(506));
-  const rates = data ? productionRelicRates(config.civ, gtr, supply.atheism, data) : {};
-  if (config.civ === 'Burgundians') {
-    const perFood = rates.Food ?? (supply.atheism ? 10 : 20);
-    const perGold = rates.Gold ?? (supply.atheism ? 15 : 30);
+  const rates = productionRelicRates(config.civ, gtr, supply.atheism, data);
+  if (config.civ === 'Burgundians' && rates.Food !== undefined && rates.Gold !== undefined) {
     hints.push(
       count > 0
-        ? `已自动套用勃艮第团队加成：每件圣物额外产出 +${num(perFood)} 食物/分（${count} 件共抵扣 +${num(perGold * count)} 金/分、+${num(perFood * count)} 食/分）。`
-        : `已自动套用勃艮第团队加成：每件圣物额外产出 +${num(perFood)} 食物/分。`,
+        ? `已自动套用勃艮第团队加成：每件圣物额外产出 +${num(rates.Food)} 食物/分（${count} 件共抵扣 +${num(rates.Gold * count)} 金/分、+${num(rates.Food * count)} 食/分）。`
+        : `已自动套用勃艮第团队加成：每件圣物额外产出 +${num(rates.Food)} 食物/分。`,
     );
   }
-  if (config.civ === 'Aztecs') {
-    const perGold = rates.Gold ?? (supply.atheism ? 19.95 : 39.9);
-    hints.push(`已自动套用阿兹特克团队加成：圣物产金 ×1.33（约 ${num(perGold)} 金/分/件）。`);
+  if (config.civ === 'Aztecs' && rates.Gold !== undefined) {
+    const mul = data.modifiers.aztecs.displayValue.toFixed(2);
+    hints.push(`已自动套用阿兹特克团队加成：圣物产金 ×${mul}（约 ${num(rates.Gold)} 金/分/件）。`);
   }
-  if (config.civ === 'Hindustanis' && config.age >= 3) {
-    const perGold = rates.Gold ?? (supply.atheism ? 16.5 : 33);
-    hints.push(gtr ? `已计入大干道：圣物产金 ×1.10（${num(perGold)} 金/分/件）。` : '勾选「大干道」后圣物产金 ×1.10。');
+  if (config.civ === 'Hindustanis' && config.age >= 3 && rates.Gold !== undefined) {
+    const mul = data.modifiers.grandTrunkRoad.displayValue.toFixed(2);
+    hints.push(gtr ? `已计入大干道：圣物产金 ×${mul}（${num(rates.Gold)} 金/分/件）。` : `勾选「大干道」后圣物产金 ×${mul}。`);
   }
   if (config.civ === 'Armenians' && count > 0) {
     hints.push('亚美尼亚免费圣物如已存放，请直接计入上方数量，系统不另加 1 件。');
