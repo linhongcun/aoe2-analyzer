@@ -1,12 +1,21 @@
 /** 自定义开局目标校验与文明替代建筑规范化。 */
 import { civByEn } from '../../data';
 import { ECO } from '../../data/eco';
+import { getMapPhysicalModel } from '../../data/mapModels';
 import { buildingAge, litTreeIds } from '../availabilityAge';
+import { FISHING_SHIP_UNIT_ID, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
 import { productionBuildings, productionTechAge, type ProductionConfig } from '../production';
 import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData, SimParams } from '../buildSim';
 import { validateSiteDistances } from '../buildSimPhysics';
-import type { CustomBuildPlannerContext, GoalValidationError, MilestoneBuildingGoal, NormalizedCustomBuildGoal, ValidationResult } from './types';
+import type {
+  CustomBuildMapContext,
+  CustomBuildPlannerContext,
+  GoalValidationError,
+  MilestoneBuildingGoal,
+  NormalizedCustomBuildGoal,
+  ValidationResult,
+} from './types';
 import { checkGunpowderUnlock, isHindustaniGrandTrunk, validateFeudalTransition, validateMarketGoal } from './validateAdvanced';
 
 const err = (code: GoalValidationError['code'], field: string, messageZh: string): GoalValidationError => ({ code, field, messageZh });
@@ -71,6 +80,28 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   if (![2, 3, 4].includes(goal.targetAge)) errors.push(err('unsupported_target_age', 'targetAge', '目标时代只支持封建 2、城堡 3 或帝王 4。'));
   const targetAge = ([2, 3, 4].includes(goal.targetAge) ? goal.targetAge : 2) as 2 | 3 | 4;
 
+  let mapContext: CustomBuildMapContext | null = null;
+  if (goal.mapContext !== undefined) {
+    const rawMapId = typeof goal.mapContext.mapId === 'string' ? goal.mapContext.mapId.trim() : '';
+    const model = rawMapId ? getMapPhysicalModel(rawMapId) : undefined;
+    if (!model) {
+      errors.push(err('invalid_sim_params', 'mapContext.mapId', `地图环境「${rawMapId || '空'}」暂未建立物理模型。`));
+    } else {
+      const parsedTier = parseDistanceTier(goal.mapContext.tier);
+      if (parsedTier.invalid) {
+        errors.push(err('invalid_sim_params', 'mapContext.tier', `地图布局档位「${String(goal.mapContext.tier)}」无效。`));
+      }
+      const derivedCaps = mapNominalMineCaps(model) ?? { gold: null, stone: null };
+      mapContext = {
+        mapId: model.mapId,
+        tier: parsedTier.tier,
+        hasWater: goal.mapContext.hasWater ?? model.topology.hasWater,
+        mineCaps: goal.mapContext.mineCaps ?? derivedCaps,
+      };
+    }
+  }
+  const effectiveHasWater = mapContext?.hasWater ?? (goal.mapContext?.hasWater ?? true);
+
   const milestones: MilestoneBuildingGoal[] = [];
   const seen = new Set<number>();
   for (const [i, row] of (goal.milestoneBuildings ?? []).entries()) {
@@ -83,6 +114,10 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     if (row.buildingId === 109 && targetAge === 2 && goal.civ === 'Cumans' && row.count > 1)
       errors.push(err('invalid_building', field, '库曼文明封建时代最多只能新增 1 座城镇中心。'));
     const normalizedId = normalizeCivBuilding(goal.civ, row.buildingId).building;
+    if (!effectiveHasWater && WATER_BUILDING_IDS.has(normalizedId)) {
+      errors.push(err('unavailable_building', field, '当前地图不含可建船坞水体，不能规划船坞或海港。'));
+      continue;
+    }
     if (seen.has(normalizedId)) errors.push(err('invalid_building', field, '里程碑建筑重复。'));
     seen.add(normalizedId);
     const checked = checkBuilding(ctx, goal.civ, row.buildingId, targetAge, field, errors);
@@ -157,6 +192,10 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       continue;
     }
     const normalizedSite = normalizeCivBuilding(goal.civ, row.buildingId);
+    if (!effectiveHasWater && (WATER_BUILDING_IDS.has(normalizedSite.building) || row.unitId === FISHING_SHIP_UNIT_ID)) {
+      errors.push(err('unavailable_unit', field, '当前地图不含可建船坞水体，无法持续训练船坞/海港单位或渔船。'));
+      continue;
+    }
     if (normalizedSite.note) notes.push(normalizedSite.note);
     const key = `${row.unitId}@${normalizedSite.building}`;
     if (prodSeen.has(key)) errors.push(err('invalid_production', field, '持续生产单位与产地组合重复。'));
@@ -266,6 +305,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       techs: normalizedBase.techs,
       mapFood,
       simParams,
+      mapContext,
       overrides: { ...ov },
       market,
       feudalTransition,

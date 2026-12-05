@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { MODEL_VERSION } from '../../../domain/buildSim';
+import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import type { CustomBuildOverrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import {
   cloneCustomBuildDraft,
@@ -26,11 +27,13 @@ interface PlannerResultBundle {
 
 const copyDraft = (draft: CustomBuildDraft) => cloneCustomBuildDraft(draft);
 
-function onlyCivDiffers(a: string, b: string): boolean {
+function onlyTopBarDiffers(a: string, b: string): boolean {
   const pa = new URLSearchParams(a);
   const pb = new URLSearchParams(b);
-  pa.delete('civ');
-  pb.delete('civ');
+  for (const key of ['civ', 'map', 'tier']) {
+    pa.delete(key);
+    pb.delete(key);
+  }
   return pa.toString() === pb.toString();
 }
 
@@ -159,30 +162,57 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     return () => cancelAnimationFrame(frame);
   }, [initial, executeSolve]);
 
-  /** 外部 URL 变更（步骤 01 切换文明或浏览器前进/后退）异步同步。 */
+  /** 外部 URL 变更（步骤 01 切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
     const current = sp.toString();
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
     lastUrl.current = current;
     if (activeModeRef.current === 'compare') {
-      if (onlyCivDiffers(prev, current)) {
+      if (onlyTopBarDiffers(prev, current)) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-        const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
+        const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+        const reconciled = reconcileDraftForCivAge(ctx, {
+          ...copyDraft(draftRef.current),
+          civ: nextCiv,
+          mapId: nextMap.mapId,
+          tier: nextMap.tier,
+        });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
+        if (bundleRef.current && encodeCustomBuildQuery(bundleRef.current.draft) !== encodeCustomBuildQuery(reconciled.draft)) {
+          bundleRef.current = null;
+          setBundle(null);
+        }
       }
       return;
+    }
+    if (onlyTopBarDiffers(prev, current)) {
+      const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
+      const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+      if (nextCiv === draftRef.current.civ && nextMap.mapId === draftRef.current.mapId && nextMap.tier === draftRef.current.tier) {
+        return;
+      }
     }
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current) return;
-      if (onlyCivDiffers(prev, current)) {
+      if (onlyTopBarDiffers(prev, current)) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-        const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
+        const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+        const reconciled = reconcileDraftForCivAge(ctx, {
+          ...copyDraft(draftRef.current),
+          civ: nextCiv,
+          mapId: nextMap.mapId,
+          tier: nextMap.tier,
+        });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
+        if (bundleRef.current && !checkCustomMarketLimits(reconciled.draft.market).invalid) {
+          didInitialSolve.current = true;
+          executeSolve(reconciled.draft, { focus: false, replace: true });
+        }
         return;
       }
       const decoded = parse(current);
@@ -230,7 +260,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const applyPreset = useCallback(
     (preset: CustomBuildPreset) => {
       const prevCiv = draftRef.current.civ;
-      const next = resolvePresetDraft(ctx, preset, prevCiv);
+      const next = resolvePresetDraft(ctx, preset, prevCiv, {
+        mapId: draftRef.current.mapId,
+        tier: draftRef.current.tier,
+      });
       const civZh = civByEn(next.civ)?.zh ?? '通用文明';
       setInvalidSplits({});
       commitDraft(next, { generated: true });

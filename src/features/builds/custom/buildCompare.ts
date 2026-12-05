@@ -2,6 +2,9 @@
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { ECO } from '../../../data/eco';
+import { getMapPhysicalModel } from '../../../data/mapModels';
+import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
+import { evaluateBuildMineDepletion, type BuildMineDepletionReport, type MineResourceEvaluation } from '../../../domain/buildMineDepletion';
 import { MODEL_VERSION, simulateBuild, type BuildTimeline, type Res, type Stock, type UpgradeData } from '../../../domain/buildSim';
 import {
   planCustomBuild,
@@ -19,6 +22,8 @@ export type CompareSlotSource = { kind: 'current' } | { kind: 'saved'; id: strin
 export interface ComparableConditions {
   civ: string;
   civZh: string;
+  mapId: string | null;
+  mapLabel: string;
   walkTiles: number;
   naturalFood: string;
   autoHouses: boolean;
@@ -34,6 +39,7 @@ export interface CompareSlotSnapshot {
   versionMismatch: boolean;
   savedDataPatch?: string;
   conditions: ComparableConditions;
+  mineReport: BuildMineDepletionReport | null;
   ages: { feudal: number | null; castle: number | null; imperial: number | null };
   clickPops: { feudal: PopSnapshot | null; castle: PopSnapshot | null; imperial: PopSnapshot | null };
   milestones: { buildingStartAt: number | null; buildingDoneAt: number | null; feudalLastUnitDoneAt: number | null; imperialFirstUnitDoneAt: number | null };
@@ -57,7 +63,7 @@ export interface CompareMetricRow {
 }
 
 export interface CompareMetricGroup {
-  id: 'ages' | 'clickPop' | 'milestones' | 'idle' | 'market' | 'stock' | 'villagers';
+  id: 'mineCap' | 'ages' | 'clickPop' | 'milestones' | 'idle' | 'market' | 'stock' | 'villagers';
   title: string;
   summaryDiff: string;
   summaryTone: CompareTone;
@@ -147,6 +153,21 @@ function snapshotFromCustom(
   const mkt = m?.marketSummary;
   const landing = m?.landingVillagers ?? res.steadyState?.landingVillagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
   const marketStrategy = goal.market?.strategy ?? 'none';
+  const mapId = goal.mapContext?.mapId ?? null;
+  const mapLabel = formatMapEnvLabel(mapId, goal.mapContext?.tier ?? 'typical');
+  const mapModel = mapId ? getMapPhysicalModel(mapId) : null;
+  const mineReport =
+    mapModel && tl?.mineralExtraction
+      ? evaluateBuildMineDepletion({
+          mapId: mapModel.mapId,
+          mapName: mapModel.name,
+          extraction: tl.mineralExtraction,
+          allowExtrapolation: true,
+          observationEndAt: res.trace?.observationEndAt ?? tl.steps.at(-1)?.doneAt ?? 0,
+          landingMiners: landing,
+          grossDrainPerVilPerMin: res.steadyState?.mineGrossDrainPerVilPerMin,
+        })
+      : null;
 
   return {
     source,
@@ -159,11 +180,14 @@ function snapshotFromCustom(
     conditions: {
       civ: goal.civ,
       civZh: civZhOf(goal.civ),
+      mapId,
+      mapLabel,
       walkTiles: goal.simParams?.walkTiles ?? 4,
       naturalFood: `${goal.mapFood?.sheep ?? 8}羊 ${goal.mapFood?.boar ?? 2}猪 ${goal.mapFood?.berries ?? 6}浆果 + ${goal.mapFood?.deerCount ?? 0}鹿`,
       autoHouses: goal.simParams?.autoHouses ?? true,
       marketStrategy: MARKET_STRATEGY_ZH[marketStrategy],
     },
+    mineReport,
     ages: { feudal: m?.feudalReach?.at ?? null, castle: m?.castleReach?.at ?? null, imperial: m?.imperialReach?.at ?? null },
     clickPops: { feudal: m?.feudalClick?.pop ?? null, castle: m?.castleClick?.pop ?? null, imperial: m?.imperialClick?.pop ?? null },
     milestones: {
@@ -216,7 +240,17 @@ function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string): C
     targetAge,
     feasible: !tl.anomalies.some((a) => a.type === 'timeout'),
     versionMismatch: false,
-    conditions: { civ, civZh: civZhOf(civ), walkTiles: 4, naturalFood: '社区模板默认流程', autoHouses: true, marketStrategy: '不使用市场' },
+    conditions: {
+      civ,
+      civZh: civZhOf(civ),
+      mapId: null,
+      mapLabel: '通用标准陆图',
+      walkTiles: 4,
+      naturalFood: '社区模板默认流程',
+      autoHouses: true,
+      marketStrategy: '不使用市场',
+    },
+    mineReport: null,
     ages: { feudal: ageOf('feudal')?.reachAt ?? null, castle: ageOf('castle')?.reachAt ?? null, imperial: ageOf('imperial')?.reachAt ?? null },
     clickPops: { feudal: popOf('feudal'), castle: popOf('castle'), imperial: popOf('imperial') },
     milestones: { buildingStartAt: null, buildingDoneAt: null, feudalLastUnitDoneAt: null, imperialFirstUnitDoneAt: null },
@@ -247,7 +281,11 @@ export function resolveCompareSlot(input: {
   if (source.kind === 'saved') {
     const item = savedItems.find((x) => x.id === source.id);
     if (!item) return null;
-    const result = planCustomBuild({ core: ctx.core, trees: ctx.trees, eco: ctx.eco ?? ECO }, item.goal);
+    const goal =
+      !item.goal.mapContext && item.mapEnv
+        ? { ...item.goal, mapContext: { mapId: item.mapEnv.mapId, tier: item.mapEnv.tier } }
+        : item.goal;
+    const result = planCustomBuild({ core: ctx.core, trees: ctx.trees, eco: ctx.eco ?? ECO }, goal);
     const mismatch = isSavedBuildVersionMismatch(item, MODEL_VERSION, currentDataPatchLabel());
     return snapshotFromCustom(source, 'saved', item.name, result, mismatch, item.savedDataPatch);
   }
@@ -263,8 +301,26 @@ function marketSummaryText(m: CompareSlotSnapshot['market']): string {
   return [`${m.executedLots} 手`, feeText, deltas].filter(Boolean).join(' · ');
 }
 
+const fmtMineCell = (ev: MineResourceEvaluation | undefined, unit: '金' | '石'): string => {
+  if (!ev) return '不适用（无墙内上限）';
+  if (ev.status === 'insufficient_evidence' || ev.cap === null || ev.ratio === null) return '证据不足';
+  return `${Math.round(ev.minedGross).toLocaleString('en-US')} / ${Math.round(ev.cap).toLocaleString('en-US')} ${unit}（${(ev.ratio * 100).toFixed(1)}%）`;
+};
+const fmtMineInflection = (report: BuildMineDepletionReport | null): string => {
+  if (!report) return '不适用（无墙内上限）';
+  const parts: string[] = [];
+  for (const [label, ev] of [['金', report.gold], ['石', report.stone]] as const) {
+    if (ev.status === 'depleted') parts.push(`${label}矿${ev.depletedAt !== null ? `约 ${mmss(ev.depletedAt)} ` : ''}触顶`);
+    else if (ev.extrapolation?.kind === 'depletes_within_60m') parts.push(`${label}矿约 ${mmss(ev.extrapolation.estimatedDepletedAt)} 外推耗尽`);
+    else if (ev.status === 'approaching') parts.push(`${label}矿接近上限`);
+  }
+  return parts.length ? parts.join(' · ') : '60 分钟内未触顶';
+};
+
 export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnapshot): BuildComparisonReport {
   const conditionDiffs: string[] = [];
+  if (slotA.conditions.mapLabel !== slotB.conditions.mapLabel)
+    conditionDiffs.push(`地图环境（${slotA.conditions.mapLabel} vs ${slotB.conditions.mapLabel}）`);
   if (slotA.conditions.civ !== slotB.conditions.civ) conditionDiffs.push(`文明不同（${slotA.conditions.civZh} / ${slotB.conditions.civZh}）`);
   if (slotA.conditions.walkTiles !== slotB.conditions.walkTiles)
     conditionDiffs.push(`走距不同（${slotA.conditions.walkTiles} 格 / ${slotB.conditions.walkTiles} 格）`);
@@ -358,7 +414,32 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
     tone: d.tone,
   });
 
+  const mineCapGroup: CompareMetricGroup | null =
+    slotA.conditions.mapId !== null || slotB.conditions.mapId !== null
+      ? {
+          id: 'mineCap',
+          title: '墙内安全矿上限核对',
+          summaryDiff: slotA.mineReport && slotB.mineReport ? '双侧均含墙内上限' : '单侧无墙内上限',
+          summaryTone:
+            slotA.mineReport?.gold.status === 'depleted' ||
+            slotA.mineReport?.stone.status === 'depleted' ||
+            slotB.mineReport?.gold.status === 'depleted' ||
+            slotB.mineReport?.stone.status === 'depleted'
+              ? 'warn'
+              : 'neutral',
+          basisNote: '按 RMS 名义毛量估算，仅统计村民矿源毛实采，不含初始库存/市场/副产金/赠资。',
+          rows: [
+            mkRow('mine-gold', '墙内黄金实采', fmtMineCell(slotA.mineReport?.gold, '金'), fmtMineCell(slotB.mineReport?.gold, '金'),
+              slotA.mineReport && slotB.mineReport ? formatCountDiff(slotA.mineReport.gold.minedGross, slotB.mineReport.gold.minedGross, '金') : { text: '单侧无上限', tone: 'neutral' }),
+            mkRow('mine-stone', '墙内石料实采', fmtMineCell(slotA.mineReport?.stone, '石'), fmtMineCell(slotB.mineReport?.stone, '石'),
+              slotA.mineReport && slotB.mineReport ? formatCountDiff(slotA.mineReport.stone.minedGross, slotB.mineReport.stone.minedGross, '石') : { text: '单侧无上限', tone: 'neutral' }),
+            mkRow('mine-turn', '触顶与外推拐点', fmtMineInflection(slotA.mineReport), fmtMineInflection(slotB.mineReport), { text: '按各图上限独立判定', tone: 'neutral' }),
+          ],
+        }
+      : null;
+
   const groups: CompareMetricGroup[] = [
+    ...(mineCapGroup ? [mineCapGroup] : []),
     {
       id: 'ages',
       title: '1. 各时代到达时间',

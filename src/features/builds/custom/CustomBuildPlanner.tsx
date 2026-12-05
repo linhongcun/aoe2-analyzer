@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
+import { mapHasWater } from '../../../domain/buildMapEnv';
 import { Icon } from '../../../shared/ui/Icon';
 import { createCustomBuildCatalog } from './customBuildCatalog';
+import { encodeCustomBuildQuery } from './customBuildCodec';
 import { ADVANCED_CUSTOM_PRESETS } from './customBuildCodecAdvanced';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
@@ -31,8 +33,15 @@ export default function CustomBuildPlanner({
   const planner = useCustomBuildPlanner(core, trees, activeMode);
   const { draft, bundle } = planner;
   const [savedRevision, setSavedRevision] = useState(0);
-  const catalog = useMemo(() => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge), [core, trees, draft.civ, draft.targetAge]);
+  const catalog = useMemo(
+    () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId) }),
+    [core, trees, draft.civ, draft.targetAge, draft.mapId],
+  );
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
+  const currentResultForCompare = useMemo(
+    () => (bundle && encodeCustomBuildQuery(bundle.draft) === encodeCustomBuildQuery(draft) ? bundle.result : null),
+    [bundle, draft],
+  );
 
   const edit = () => {
     document.getElementById('bo-tab-custom')?.scrollIntoView({ block: 'start' });
@@ -51,7 +60,7 @@ export default function CustomBuildPlanner({
           key={savedRevision}
           ctx={ctx}
           draft={draft}
-          currentResult={bundle?.result ?? null}
+          currentResult={currentResultForCompare}
           onSavedCountChange={(n) => onSavedCountChange?.(n)}
           onLoadSaved={handleLoadSaved}
         />

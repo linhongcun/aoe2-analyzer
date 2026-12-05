@@ -90,8 +90,10 @@ import {
 import { MARKET_DATA } from './market';
 import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import { trainingUnitAge } from './availabilityAge';
+import { createMineExtractionTracker, type BuildMineralExtraction, type MineCapsInput } from './buildMineDepletion';
 export type { BuildMarketFailureEvent, BuildMarketTradeEvent };
-export type SimulateBuildCustom = CustomSimOptions | { includeAgeClickPop: true };
+export type { BuildMineralExtraction, MineCapsInput };
+export type SimulateBuildCustom = CustomSimOptions | { includeAgeClickPop?: true; mineCaps?: MineCapsInput };
 
 export type Res = 'food' | 'wood' | 'gold' | 'stone';
 export type Stock = Record<Res, number>;
@@ -299,6 +301,8 @@ export interface BuildTimeline {
   marketTrades?: BuildMarketTradeEvent[];
   /** 开局市场未成交/余额不足记录；无失败时不写入该键。 */
   marketFailures?: BuildMarketFailureEvent[];
+  /** 地图墙内安全矿累计毛实采追踪；未传入 mineCaps 时不写入该键。 */
+  mineralExtraction?: BuildMineralExtraction;
   model: { version: string; assumptions: string[] };
 }
 
@@ -420,7 +424,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const mechanism = civMechanism(civ);
   const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
   const customRuntime = fullCustom === undefined ? undefined : createCustomSimRuntime(fullCustom);
-  const includeAgeClickPop = custom !== undefined;
+  const includeAgeClickPop = Boolean(fullCustom || (custom && 'includeAgeClickPop' in custom && custom.includeAgeClickPop));
+  const mineCaps = custom && 'mineCaps' in custom ? custom.mineCaps : undefined;
   const doneTechs = new Set<number>(fullCustom?.initialCompletedTechs ?? []);
   const marketState = createSimMarketState();
   const builderMultiplier = mechanism.builderMultiplier?.(scope) ?? 1;
@@ -474,6 +479,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   );
   for (const r of Object.keys(m.grant) as Res[]) if (!startRes.has(r)) m.start[r] += m.grant[r];
   m.grant = { food: 0, wood: 0, gold: 0, stone: 0 };
+  const mineTracker =
+    mineCaps !== undefined
+      ? createMineExtractionTracker(mineCaps, bo.steps.length, { gold: m.start.gold - 100, stone: m.start.stone - 200 })
+      : null;
   // 自动免费科技在 eco 里只留名称（研究时间设为 0 的条目收成 freeTech），效果在到达所需时代时自动生效一次。
   // 只免单项资源的科技保留为 techCost，由普通研究动作收费并应用效果（issue 393）。
   const freeNames = new Set(rows.flatMap((r) => r.effects.filter((e) => e.kind === 'freeTech').map((e) => (e.techName ?? '').toLowerCase())));
@@ -560,6 +569,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const nSteps = bo.steps.length;
   const startAt: (number | null)[] = Array(nSteps).fill(null);
   const doneAt: (number | null)[] = Array(nSteps).fill(null);
+  let completedStepsCount = 0;
+  const markStepDone = (s: number, at: number) => {
+    if (doneAt[s] === null) {
+      doneAt[s] = r1(at);
+      completedStepsCount++;
+    }
+  };
+  let tickNow = 0;
   const snap: (Omit<TimelineStep, 'errSec' | 'anomalies' | 'index' | 'vils' | 'action' | 'entity' | 'startAt' | 'doneAt'> | null)[] = Array(nSteps).fill(null);
   const stepAnoms: Anomaly[][] = bo.steps.map(() => []);
   const stepPending: Pending[][] = bo.steps.map(() => []);
@@ -726,12 +743,27 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     return { fillRate: wr, carryCap: carry, dropSec, directDeposit: false };
   };
   const depositResource = (task: Task, res: Res, amount: number) => {
-    stock[res] += amount * (1 + (m.depositBonus[res] ?? 0));
+    const netAmount = amount * (1 + (m.depositBonus[res] ?? 0));
+    stock[res] += netAmount;
+    if (mineTracker && (task === 'gold' || task === 'stone') && task === res) {
+      const mayanMul = m.mayanProductivity[res] ?? 1;
+      const grossDelta = mayanMul > 1e-9 ? amount / mayanMul : amount;
+      const allStepsDone = nextStep >= nSteps && completedStepsCount === nSteps;
+      const inSteadyTail = Boolean(customRuntime && allStepsDone);
+      mineTracker.record(res, grossDelta, netAmount, tickNow, inSteadyTail ? null : activeStep(), inSteadyTail);
+    }
     if (m.foragerWood !== 0 || m.foragerFood !== 0 || m.lumberFood !== 0 || m.varangianGold !== 0 || scope.poles) {
       for (let si = 0; si < SPECIAL_INCOME.length; si++) {
-        const extra = SPECIAL_INCOME[si]!.income?.(m, ECO_TASK[task], amount, scope);
+        const rule = SPECIAL_INCOME[si]!;
+        const extra = rule.income?.(m, ECO_TASK[task], amount, scope);
         if (!extra) continue;
-        for (const [extraRes, value] of Object.entries(extra) as [SpecialRes, number][]) stock[extraRes] += value;
+        for (const [extraRes, value] of Object.entries(extra) as [SpecialRes, number][]) {
+          stock[extraRes] += value;
+          if (mineTracker && extraRes === 'gold' && value > 0) {
+            if (task === 'stone' && !rule.flag) mineTracker.addPolishStoneGold(value);
+            else if (rule.flag === 'varangianGold') mineTracker.addVarangianGold(value);
+          }
+        }
       }
     }
   };
@@ -756,7 +788,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const finish = (p: Pending, t: number) => {
     p.done = true;
     const s = p.step;
-    if (stepPending[s]!.every((x) => x.done) && startAt[s] !== null && doneAt[s] === null) doneAt[s] = r1(t);
+    if (stepPending[s]!.every((x) => x.done) && startAt[s] !== null && doneAt[s] === null) markStepDone(s, t);
   };
   const startStep = (i: number, t: number) => {
     const st = bo.steps[i]!;
@@ -801,7 +833,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         idle: idleVils,
       },
     };
-    if (stepPending[i]!.length === 0) doneAt[i] = r1(t);
+    mineTracker?.snapshotStep(i);
+    if (stepPending[i]!.length === 0) markStepDone(i, t);
   };
 
   const steadySlotDriver = customRuntime
@@ -840,7 +873,6 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const clickVilsByAge: Record<number, number | undefined> = { 2: clickVils(2), 3: clickVils(3), 4: clickVils(4) };
   let tickSheepYieldMul = 1;
   let tickHuntYieldMul = 1;
-  let tickNow = 0;
   const workerFoodDraw: WorkerFoodDraw | undefined = customRuntime
     ? {
         drawNatural: (task, want) =>
@@ -868,12 +900,16 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const depositFishingShip = (amount: number) => {
     stock.food += amount * (1 + (m.depositBonus.food ?? 0));
     const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', amount, scope)?.gold ?? 0;
-    if (shipGold) stock.gold += shipGold;
+    if (shipGold) {
+      stock.gold += shipGold;
+      if (mineTracker && shipGold > 0) mineTracker.addVarangianGold(shipGold);
+    }
   };
   let t: number;
   let timedOut = false;
   for (let tick = 0; ; tick++) {
     t = tick * TICK;
+    tickNow = t;
     // 1) 步骤推进
     while (nextStep < nSteps) {
       const st = bo.steps[nextStep]!;
@@ -1289,6 +1325,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       } else if (c.p) {
         if (c.building > -100000 && c.p.a.type === 'research') completeResearch(c.p, t);
         stock.gold += m.techReward; // 西班牙：科技/单位升级完成时返金
+        if (mineTracker && m.techReward > 0) mineTracker.addSpanishTechGold(m.techReward);
         finish(c.p, t);
       }
     }
@@ -1362,6 +1399,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             // 西班牙：升级时代完成也返 20 金，由 323/324/326 的 res 3 −20（已在 grant 里）抵消，净 0
             stock.gold += m.techReward;
             for (const r of Object.keys(stock) as Res[]) stock[r] += m.grant[r];
+            if (mineTracker) {
+              const netAgeGold = m.techReward + m.grant.gold;
+              if (netAgeGold > 0) mineTracker.addAgeUpGold(netAgeGold);
+            }
             m.grant = { food: 0, wood: 0, gold: 0, stone: 0 };
             for (const id of freeIds) {
               const ta = (eco.ecoTechs[id] as { age?: number } | undefined)?.age ?? 1;
@@ -1386,6 +1427,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           } else if (a.type === 'research') {
             completeResearch(tcState.p, t);
             stock.gold += m.techReward;
+            if (mineTracker && m.techReward > 0) mineTracker.addSpanishTechGold(m.techReward);
           }
           finish(tcState.p, t);
         }
@@ -1535,6 +1577,16 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     gold: alloc.gold,
     stone: alloc.stone,
   });
+  if (mineTracker) {
+    let marketGoldNet = 0;
+    let marketStoneNet = 0;
+    for (const tr of marketState.trades) {
+      marketGoldNet += tr.goldDelta;
+      if (tr.resource === 'Stone') marketStoneNet += tr.resourceDelta;
+    }
+    mineTracker.setMarketNet(marketGoldNet, marketStoneNet);
+  }
+  const mineralExtraction = mineTracker?.finish();
   return {
     villagerEvents,
     ...(mechanism.bonusVillagerEvents ? { bonusVillagerEvents } : {}),
@@ -1553,6 +1605,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     ...(customTrace ? { customTrace } : {}),
     ...(marketState.trades.length ? { marketTrades: marketState.trades } : {}),
     ...(marketState.failures.length ? { marketFailures: marketState.failures } : {}),
+    ...(mineralExtraction ? { mineralExtraction } : {}),
   };
 }
 
@@ -1595,9 +1648,17 @@ export function simulateBuild(
   }
   const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
   const skipErrorBand = !!fullCustom?.skipErrorBand;
+  const errCustom: SimulateBuildCustom | undefined =
+    custom && 'mineCaps' in custom
+      ? fullCustom
+        ? { ...fullCustom, mineCaps: undefined }
+        : 'includeAgeClickPop' in custom && custom.includeAgeClickPop
+          ? { includeAgeClickPop: true }
+          : undefined
+      : custom;
   const R = runOnce(bo, civ, eco, ups, P, custom);
-  const near = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, custom);
-  const far = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, custom);
+  const near = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, errCustom);
+  const far = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, errCustom);
   const band = (x: number | null, n: number | null, f: number | null): ErrBand => ({
     early: x === null || n === null ? 0 : r1(Math.max(0, x - n)),
     late: x === null || f === null ? 0 : r1(Math.max(0, f - x)),
@@ -1652,6 +1713,7 @@ export function simulateBuild(
     ...(R.customTrace ? { customTrace: R.customTrace } : {}),
     ...(R.marketTrades ? { marketTrades: R.marketTrades } : {}),
     ...(R.marketFailures ? { marketFailures: R.marketFailures } : {}),
+    ...(R.mineralExtraction ? { mineralExtraction: R.mineralExtraction } : {}),
     model: {
       version: MODEL_VERSION,
       assumptions: [

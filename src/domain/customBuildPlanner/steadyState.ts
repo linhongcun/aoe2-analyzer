@@ -110,6 +110,19 @@ function buildSimSteadyRates(eco: EcoData, goal: NormalizedCustomBuildGoal, allT
     const depRes: Res = et === 'farm' ? 'food' : et;
     return perSec * (1 + (m.depositBonus[depRes] ?? 0)) * 60;
   };
+  const grossDrainMin = (et: 'gold' | 'stone'): number => {
+    const base = eco.villager.tasks[et]!;
+    const mayanMul = m.mayanProductivity[et] ?? 1;
+    const wr = base.workRate * (m.rate[et] ?? 1) * (m.rate.villager ?? 1) * mayanMul;
+    const carry = base.carry * (m.carry[et] ?? 1) * (m.carry.villager ?? 1) + (m.carry['add:' + et] ?? 0) + (m.carry['add:villager'] ?? 0);
+    const speed = eco.villager.speed * m.speed;
+    const avg = effectiveGatherRate({ workRate: wr, carry, speed, walkTiles: goal.simParams.walkTiles });
+    return (mayanMul > 1e-9 ? avg / mayanMul : avg) * 60;
+  };
+  const mineGrossDrainPerVilPerMin = {
+    gold: grossDrainMin('gold'),
+    stone: grossDrainMin('stone'),
+  };
   const incomes: Record<Res, number> = {
     food: rateMin('farm'),
     wood: rateMin('wood'),
@@ -122,7 +135,7 @@ function buildSimSteadyRates(eco: EcoData, goal: NormalizedCustomBuildGoal, allT
   const baseFarmWood = stockOf(eco.buildings[50]?.cost as Record<string, number>).wood || 60;
   const farmClassMul = m.buildingWoodCost[eco.buildings[50]?.class ?? -1] ?? 1;
   const farmWood = Math.round(baseFarmWood * (m.costMul['unit:50']?.all ?? 1) * (m.costMul['unit:50']?.wood ?? 1) * farmClassMul);
-  return { incomes, houseWood: Math.max(1, houseWood), farmWood: Math.max(1, farmWood) };
+  return { incomes, mineGrossDrainPerVilPerMin, houseWood: Math.max(1, houseWood), farmWood: Math.max(1, farmWood) };
 }
 
 function productionLines(ctx: CustomBuildPlannerContext, goal: NormalizedCustomBuildGoal, eco: EcoData, allTechs: number[]) {
@@ -194,7 +207,7 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
   const autoFree = freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team);
   const allTechs = [...new Set([...goal.techs.effectiveEcoTechs, ...goal.techs.requiredUnlockTechs, ...autoFree])];
   const { lines, warnings } = productionLines(ctx, goal, eco, allTechs);
-  const { incomes, houseWood, farmWood } = buildSimSteadyRates(eco, goal, allTechs);
+  const { incomes, mineGrossDrainPerVilPerMin, houseWood, farmWood } = buildSimSteadyRates(eco, goal, allTechs);
   const training = zero();
   for (const line of lines) addStock(training, line.spendPerMin);
   const house = zero();
@@ -242,6 +255,7 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
     farmReseedMaintenancePerMin: farm,
     totalSpendPerMin: total,
     incomePerVilPerMin: incomes,
+    mineGrossDrainPerVilPerMin,
     requiredVillagersExact: exact,
     requiredVillagersCeil: ceil,
     requiredTotalVillagers: totalVillagers,

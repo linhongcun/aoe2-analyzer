@@ -20,7 +20,8 @@ function decodeSlotValue(raw: string, fallbackCiv: string): CompareSlotSource {
 
 const toneClass = (tone: CompareTone) => (tone === 'good' ? 'is-good' : tone === 'warn' ? 'is-warn' : 'is-neutral');
 
-const NUM_UNIT_TOKEN_RE = /(约\s*\d+:\d{2}|第\s*\d+\s*步|费率\s*\d+%|[+-]?\d+\s*(?:食|木|金|石|手|民|人口|人|处|格|羊|猪|浆果|鹿|座|个|套|%))/g;
+const NUM_UNIT_TOKEN_RE =
+  /(约\s*\d+:\d{2}|第\s*\d+\s*步|费率\s*\d+%|[+-]?[\d,]+(?:\.\d+)?\s*(?:食|木|金|石|手|民|人口|人|处|格|羊|猪|浆果|鹿|座|个|套|分钟|%))/g;
 
 /** 为所有「数字+单位 / 时刻 / 费率 / 步号」词元包上 .num.nw，确保 360px 窄屏仅在分隔符处换行、数字与单位绝不跨行拆断。 */
 function renderNumUnitText(text: string): ReactNode {
@@ -127,14 +128,14 @@ export function BuildComparePanel({
             <div>
               <strong>{report.hasConditionDiff ? '可比条件摘要（存在策略差异）' : '可比条件摘要'}</strong>
               <p>
-                A：{report.slotA.conditions.civZh} · 走距 <span className="num nw">{report.slotA.conditions.walkTiles} 格</span> ·{' '}
-                {renderNumUnitText(report.slotA.conditions.naturalFood)} · 自动补房{report.slotA.conditions.autoHouses ? '开' : '关'} ·{' '}
-                {report.slotA.conditions.marketStrategy}
+                A：{report.slotA.conditions.civZh} · {report.slotA.conditions.mapLabel} · 走距{' '}
+                <span className="num nw">{report.slotA.conditions.walkTiles} 格</span> · {renderNumUnitText(report.slotA.conditions.naturalFood)} ·
+                自动补房{report.slotA.conditions.autoHouses ? '开' : '关'} · {report.slotA.conditions.marketStrategy}
               </p>
               <p>
-                B：{report.slotB.conditions.civZh} · 走距 <span className="num nw">{report.slotB.conditions.walkTiles} 格</span> ·{' '}
-                {renderNumUnitText(report.slotB.conditions.naturalFood)} · 自动补房{report.slotB.conditions.autoHouses ? '开' : '关'} ·{' '}
-                {report.slotB.conditions.marketStrategy}
+                B：{report.slotB.conditions.civZh} · {report.slotB.conditions.mapLabel} · 走距{' '}
+                <span className="num nw">{report.slotB.conditions.walkTiles} 格</span> · {renderNumUnitText(report.slotB.conditions.naturalFood)} ·
+                自动补房{report.slotB.conditions.autoHouses ? '开' : '关'} · {report.slotB.conditions.marketStrategy}
               </p>
               {report.hasConditionDiff && <p className="cbo-cmp-cond-diff">差异项：{renderNumUnitText(report.conditionDiffs.join('；'))}。</p>}
             </div>
@@ -176,7 +177,7 @@ export function BuildComparePanel({
             </table>
           </div>
 
-          <div className="cbo-cmp-cards" aria-label="双方案 7 组移动对照卡片">
+          <div className="cbo-cmp-cards" aria-label={`双方案 ${report.groups.length} 组移动对照卡片`}>
             {report.groups.map((grp) => (
               <article className="cbo-cmp-card" key={grp.id}>
                 <header className="cbo-cmp-card-head">

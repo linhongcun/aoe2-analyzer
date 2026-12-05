@@ -61,7 +61,7 @@ function formatCompactStart(assets: MapStartingAssetSummary, scoutZh: string): s
 export default function MapPhysicalWorkbench({ mapId, model, params, onUpdateParams, shareSearchRef, renderAfterLedgers }: MapPhysicalWorkbenchProps) {
   const { core, trees, retry: retryCoreTrees } = useCoreTrees();
   const relic = useMapRelicData();
-  const [interactionNotice, setInteractionNotice] = useState('');
+  const [interactionNotice, setInteractionNotice] = useState<{ search: string; text: string } | null>(null);
 
   const parsed = useMemo(() => parseMapAnalysisParams(params), [params]);
   const ready = Boolean(core.data && trees.data);
@@ -102,14 +102,16 @@ export default function MapPhysicalWorkbench({ mapId, model, params, onUpdatePar
     (patch: Partial<MapAnalysisState>, explicitNotice?: string) => {
       const candidate: MapAnalysisState = { ...activeState, ...patch };
       if (!analysisCtx) {
-        onUpdateParams(serializeMapAnalysisParams(mapId, candidate, params));
-        if (explicitNotice !== undefined) setInteractionNotice(explicitNotice);
+        const nextParams = serializeMapAnalysisParams(mapId, candidate, params);
+        setInteractionNotice(explicitNotice ? { search: nextParams.toString(), text: explicitNotice } : null);
+        onUpdateParams(nextParams);
         return;
       }
       const nextNorm = normalizeStateWithCore(candidate, analysisCtx.core, analysisCtx.trees, analysisCtx.simCtx);
       const notice = [explicitNotice, nextNorm.statusNotice].filter(Boolean).join('；');
-      setInteractionNotice(notice);
-      onUpdateParams(serializeMapAnalysisParams(mapId, nextNorm.state, params));
+      const nextParams = serializeMapAnalysisParams(mapId, nextNorm.state, params);
+      setInteractionNotice(notice ? { search: nextParams.toString(), text: notice } : null);
+      onUpdateParams(nextParams);
     },
     [activeState, analysisCtx, mapId, onUpdateParams, params],
   );
@@ -183,7 +185,8 @@ export default function MapPhysicalWorkbench({ mapId, model, params, onUpdatePar
     };
   }, [analysisCtx, derived, mapId, model, activeState, relic.data, relic.status, actions]);
 
-  const liveNotice = interactionNotice || normalized?.statusNotice || parsed.notices.join('；');
+  const activeInteractionNotice = interactionNotice && interactionNotice.search === params.toString() ? interactionNotice.text : '';
+  const liveNotice = activeInteractionNotice || normalized?.statusNotice || parsed.notices.join('；');
 
   return (
     <section className="map-wb" aria-labelledby="map-wb-title" data-testid="map-physical-workbench">

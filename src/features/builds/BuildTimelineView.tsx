@@ -1,7 +1,16 @@
 import { buildsPath } from '../../domain/buildRoute';
+import {
+  BUILD_MAP_TIER_LABELS,
+  detectWaterDependencies,
+  extractMapSiteDistances,
+  mapNominalMineCaps,
+  resolveBuildMapEnv,
+} from '../../domain/buildMapEnv';
+import { evaluateBuildMineDepletion } from '../../domain/buildMineDepletion';
+import type { DistanceTier } from '../../domain/mapModelTypes';
 import { sharePageUrl } from '../../domain/sharePage';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Check, TriangleAlert as Warn, Link2, Share2, X } from 'lucide-react';
 import { ECO as eco } from '../../data/eco';
 import { CORE } from '../../data/core';
@@ -24,6 +33,8 @@ import { TimelineShareModal } from './TimelineShareModal';
 import { TimelineChart } from './TimelineChart';
 import { TimelineSteps } from './TimelineSteps';
 import { TimelineSummary } from './TimelineSummary';
+import { BuildMapConflictCard } from './BuildMapConflictCard';
+import { BuildMineDepletionCard } from './BuildMineDepletionCard';
 import { civSimNotes, noHouseCompare, simulateBuild, WALK } from '../../domain/buildSim';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import { Icon } from '../../shared/ui/Icon';
@@ -42,6 +53,16 @@ const UNIT_ZH = Object.fromEntries(CORE.units.map((u) => [String(u.id), u.zh]));
 export default function BuildTimelineView({ orders = buildOrders }: { orders?: BuildOrder[] }) {
   const { sp, q, bo, patch, set, warnOff, hideWarning, hintOff, hideHint, showAssume, setShowAssume, drawer, setDrawer, setBtn, sheet, close } =
     useTimelineSettings(orders);
+  const routeLoc = useLocation();
+  const mapEnv = useMemo(() => resolveBuildMapEnv(sp.get('map'), sp.get('tier')), [sp]);
+  const cleanedMapNotice = (routeLoc.state as { buildsInvalidMapNotice?: string } | null)?.buildsInvalidMapNotice ?? null;
+  const mapEnvRouteRef = mapEnv.mapId ? { mapId: mapEnv.mapId, tier: mapEnv.tier } : null;
+  const waterCheck = useMemo(() => detectWaterDependencies(bo), [bo]);
+  const hasWaterConflict = Boolean(mapEnv.model && !mapEnv.model.topology.hasWater && waterCheck.dependent);
+  const siteDistances = useMemo(() => extractMapSiteDistances(mapEnv.model, mapEnv.tier), [mapEnv.model, mapEnv.tier]);
+  const mineCaps = useMemo(() => mapNominalMineCaps(mapEnv.model), [mapEnv.model]);
+  const onSelectMap = (mapId: string | null) => patch(mapId ? { map: mapId } : { map: null, tier: null });
+  const onSelectTier = (tier: DistanceTier) => patch({ tier: tier === 'typical' ? null : tier });
 
   // #42：链接里的文明加成还没计入 → 保留 URL 里的 civ，按通用计算并提示
   const unsupported = !!q.civ && !simSupport(q.civ);
@@ -50,14 +71,33 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     () => polishBuildOrder(mapucheBuildOrder(georgianBuildOrder(armenianBuildOrder(bo, simCiv, eco), simCiv, eco), simCiv, eco), simCiv, eco),
     [bo, simCiv],
   );
-  const tl = useMemo(() => simulateBuild(bo, simCiv, eco, UPS, { walkTiles: q.dist, autoHouses: q.house }), [bo, simCiv, q.dist, q.house]);
+  const simParams = useMemo(
+    () => (siteDistances ? { walkTiles: q.dist, autoHouses: q.house, siteDistances } : { walkTiles: q.dist, autoHouses: q.house }),
+    [q.dist, q.house, siteDistances],
+  );
+  const tl = useMemo(
+    () => simulateBuild(bo, simCiv, eco, UPS, simParams, mineCaps ? { mineCaps } : undefined),
+    [bo, simCiv, simParams, mineCaps],
+  );
+  const mineReport = useMemo(
+    () =>
+      mapEnv.model && tl.mineralExtraction
+        ? evaluateBuildMineDepletion({
+            mapId: mapEnv.model.mapId,
+            mapName: mapEnv.model.name,
+            extraction: tl.mineralExtraction,
+            allowExtrapolation: false,
+          })
+        : null,
+    [mapEnv.model, tl.mineralExtraction],
+  );
   const v = useMemo(() => buildView(tl, (id) => UNIT_ZH[id] ?? id), [tl]);
   // #42 匈奴（huns-flag-* 稿）：只有文明被支持、按它计算且它不需要房子时才出现；置灰时 simCiv 是 Generic，这里恒为 false
   const noHouses = tl.noHouses;
   const noNeedZh = `${civByEn(simCiv)?.zh ?? simCiv}不需要`;
   const genericTl = useMemo(
-    () => (noHouses ? simulateBuild(bo, 'Generic', eco, UPS, { walkTiles: q.dist, autoHouses: q.house }) : null),
-    [noHouses, bo, q.dist, q.house],
+    () => (noHouses ? simulateBuild(bo, 'Generic', eco, UPS, simParams) : null),
+    [noHouses, bo, simParams],
   );
   const {
     copy: copyLink,
@@ -123,8 +163,8 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
 
   const copy = () => copyLink(() => sharePageUrl('/builds', sp.toString(), document.baseURI));
 
-  // #19 分享卡：置灰文明（simSupport=false）不生成卡，避免通用数字配上该文明的名字传出去（Steve 定）
-  const canCard = !unsupported;
+  // #19 分享卡：置灰文明（simSupport=false）或无水体冲突时不生成卡
+  const canCard = !unsupported && !hasWaterConflict;
   const card = useMemo(
     () =>
       buildShareCard({
@@ -181,7 +221,30 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       </span>
     );
 
-  const settings = <TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} />;
+  const settings = <TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} mapEnv={mapEnv} />;
+  const mobileSettings = (
+    <TimelineSettings
+      q={q}
+      noHouses={noHouses}
+      noNeedZh={noNeedZh}
+      set={set}
+      mapEnv={mapEnv}
+      showMapControls
+      onSelectMap={onSelectMap}
+      onSelectTier={onSelectTier}
+    />
+  );
+  const mapAssumptions =
+    mapEnv.model
+      ? [
+          `${mapEnv.model.name} 1v1（${BUILD_MAP_TIER_LABELS[mapEnv.tier]}档位）：墙内封闭免早期木栅栏围家，金/石站点距离已由地图模型单次注入（不重复扣行军）。`,
+          '墙内名义安全矿量取自 Arena.rms 簇大小估算（8,800 金 / 1,750 石），未计极端随机种子矿点刷到墙外或被树阻挡。',
+        ]
+      : [];
+  const fullAssumptions = [...tl.model.assumptions, ...mapAssumptions];
+  const depletedSteps = mineReport
+    ? { goldStep: mineReport.gold.depletedStep, stoneStep: mineReport.stone.depletedStep }
+    : undefined;
 
   const timeline = (
     <section className="pane tl" id="builds" data-t="timeline">
@@ -199,7 +262,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       </div>
 
       <nav className="tl-back-nav" aria-label="开局列表返回">
-        <Link className="tl-back-btn" to={buildsPath(q.civ || undefined)} state={buildsFocusState(bo.id)}>
+        <Link className="tl-back-btn" to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}>
           <Icon name="arrow-left" />
           <span>返回开局列表</span>
         </Link>
@@ -219,7 +282,23 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         civZh={civZh}
         noKnights={noKnights}
         branchPath={branchPath}
+        mapEnv={mapEnv}
+        onSelectMap={onSelectMap}
+        onSelectTier={onSelectTier}
       />
+
+      {(mapEnv.notice || cleanedMapNotice) && (
+        <div className="bo-map-status" role="status" data-testid="timeline-map-status">
+          <Icon name="info" />
+          <span>{mapEnv.notice ?? cleanedMapNotice}</span>
+          {mapEnv.unmodeledCatalogMap && (
+            <Link className="bo-map-status-link nw" to={`/maps?map=${encodeURIComponent(mapEnv.unmodeledCatalogMap.id)}`}>
+              查看{mapEnv.unmodeledCatalogMap.name}简介
+              <Icon name="arrow-right" />
+            </Link>
+          )}
+        </div>
+      )}
 
       {unsupported && !warnOff && (
         <div className="tl-civwarn" role="status" data-t="civ-warn">
@@ -230,7 +309,17 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           </button>
         </div>
       )}
-      <div className="tl-summary-card">
+      {hasWaterConflict && mapEnv.model ? (
+        <BuildMapConflictCard
+          orderNameZh={bo.name.zh}
+          mapName={mapEnv.model.name}
+          waterCheck={waterCheck}
+          onSwitchToGeneric={() => patch({ map: null, tier: null })}
+          onSwitchToFastCastle={() => patch({ bo: 'fast-castle-boom', step: null })}
+        />
+      ) : (
+        <>
+          <div className="tl-summary-card">
         <TimelineSummary extra={cmpText}>
           <div role="region" aria-label="摘要">
             <ul className="tl-summary">
@@ -289,29 +378,34 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         </div>
       </div>
 
-      <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} />
+          {mineReport && <BuildMineDepletionCard report={mineReport} tier={mapEnv.tier} allowExtrapolation={false} />}
 
-      <TimelineSteps
-        bo={displayOrder}
-        tl={tl}
-        v={v}
-        q={q}
-        noHouses={noHouses}
-        noNeedZh={noNeedZh}
-        hint={hint}
-        hideHint={hideHint}
-        nodeLabel={nodeLabel}
-        roam={roam}
-        jump={jump}
-        set={set}
-      />
-      <p className="note">
-        {source && <span className="tl-mob-only">来源 {source} · </span>}
-        时间为模拟估算（<span className="num nw">{tl.model.version}</span>）。
-        <Link to={buildsPath(q.civ || undefined)} state={buildsFocusState(bo.id)}>
-          返回开局列表
-        </Link>
-      </p>
+          <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} />
+
+          <TimelineSteps
+            bo={displayOrder}
+            tl={tl}
+            v={v}
+            q={q}
+            noHouses={noHouses}
+            noNeedZh={noNeedZh}
+            hint={hint}
+            hideHint={hideHint}
+            nodeLabel={nodeLabel}
+            roam={roam}
+            jump={jump}
+            set={set}
+            depletedSteps={depletedSteps}
+          />
+          <p className="note">
+            {source && <span className="tl-mob-only">来源 {source} · </span>}
+            时间为模拟估算（<span className="num nw">{tl.model.version}</span>）。
+            <Link to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}>
+              返回开局列表
+            </Link>
+          </p>
+        </>
+      )}
       <section className="build-applicability-panel" aria-label="开局适用文明">
         <BuildApplicability order={bo} requestedCiv={q.civ} heading />
       </section>
@@ -339,7 +433,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           <p className="note">{publicBuildLicense(bo.license, bo.sources)}</p>
           <h3>完整估算假设</h3>
           <ul className="note tl-assumptions">
-            {tl.model.assumptions.map((item) => (
+            {fullAssumptions.map((item) => (
               <li key={item}>
                 <NumUnitText text={item} />
               </li>
@@ -347,13 +441,15 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           </ul>
         </section>
       )}
-      <div className="tl-share-sticky">
-        <div className="tl-share-row">
-          {copyBtn}
-          {shareCardBtn('mob')}
+      {!hasWaterConflict && (
+        <div className="tl-share-sticky">
+          <div className="tl-share-row">
+            {copyBtn}
+            {shareCardBtn('mob')}
+          </div>
+          {shareNote('mob')}
         </div>
-        {shareNote('mob')}
-      </div>
+      )}
       {copied && (
         <div className="tl-toast" {...statusProps} data-t="toast-copied">
           <Check size={16} strokeWidth={2} aria-hidden />
@@ -383,9 +479,9 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
                 <X size={18} aria-hidden />
               </button>
             </div>
-            <div className="tl-sheet-body">{settings}</div>
+            <div className="tl-sheet-body">{mobileSettings}</div>
             <div className="tl-sheet-foot">
-              <button type="button" className="tl-ghost" onClick={() => patch({ dist: null, house: null })}>
+              <button type="button" className="tl-ghost" onClick={() => patch({ dist: null, house: null, map: null, tier: null })}>
                 恢复默认
               </button>
               <button type="button" className="tl-primary" onClick={close}>
