@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import { fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
+import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { civBonusNotes } from '../../../domain/simulator';
 import { batchesForQty, unitTrainCount } from '../../../domain/trainBatch';
@@ -62,6 +63,9 @@ export function MixedRowCard({
   const owner = state?.owner ?? u;
   const r = state?.resolved;
   const numericIds = new Set(r?.avail.filter((o) => o.ef).map((o) => o.t.id));
+  const trampleIds = new Set(r ? r.avail.filter((o) => isModeledMeleeTrampleTech(r.u, o.t)).map((o) => o.t.id) : []);
+  const battleIds = new Set([...numericIds, ...trampleIds]);
+  const hasSelectedTrample = r ? [...r.sel].some((id) => trampleIds.has(id)) : false;
   const tc = owner ? unitTrainCount(owner) : 1;
   return (
     <div className="mix-row" data-testid={`${prefix}-row-${index}`}>
@@ -221,16 +225,16 @@ export function MixedRowCard({
             ))}
             <p className="note">以上类别直接用于逐击伤害；负类别攻击按原公式抵扣，零类别护甲不代表忽略该类攻击。</p>
             <p className="note">
-              本行数值科技：
+              {hasSelectedTrample ? '本行数值与践踏科技：' : '本行数值科技：'}
               {[...r.sel]
-                .filter((id) => numericIds.has(id))
+                .filter((id) => battleIds.has(id))
                 .map((id) => core.techById[id]?.zh)
                 .join('、') || '无'}
             </p>
             <p className="note">
               本行文本 / 费用记录（不影响混编战果）：
               {[...r.sel]
-                .filter((id) => !numericIds.has(id))
+                .filter((id) => !battleIds.has(id))
                 .map((id) => core.techById[id]?.zh)
                 .join('、') || '无'}
             </p>

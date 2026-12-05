@@ -350,15 +350,18 @@ describe('Issue 1403 数据管线与未建模提示卡全站对齐', () => {
     expect(byzMarkup).not.toContain('相关加成是否计入');
     expect(byzMarkup).not.toContain('后勤学');
 
-    // 勾选 61 后由 DuelUnmodeledNotes 统一提示且只出现一次
+    // 勾选 61 后：后勤学近战践踏已在单位 PK 建模，DuelUnmodeledNotes 收敛掉践踏黄卡并保留默认产金；默认 detectUnitUnmodeled 仍保留单兵未计入标签
     const withLogMarkup = html(
       createElement(DuelUnmodeledNotes, {
         entries: [{ side: 'a', badge: 'A', unit: byId[2704]!, civ: 'Byzantines', age: 4, selectedTechs: [techById[61]!] }],
         vgSides: [{ rowKey: 'a', k: 'a', unitId: 2704, civ: 'Byzantines', age: 4, rof: 2.0, seconds: 10 }],
       }),
     );
-    expect(withLogMarkup).toContain('践踏 / 溅射伤害 · 后勤学');
+    expect(withLogMarkup).not.toContain('践踏 / 溅射伤害 · 后勤学');
     expect(withLogMarkup).toContain('本场产生黄金');
+    expect(detectUnitUnmodeled({ unit: byId[2704]!, civ: 'Byzantines', age: 4, selectedTechs: [techById[61]!] }).map((m) => m.pill)).toContain(
+      '践踏 / 溅射伤害 · 后勤学',
+    );
 
     // 瓦兰吉人 2704 默认仅保留攻速 + 产金两行，不含 vg-gothikon
     expect(varangianPkNotes(2704, 'Varangians', 4, 1.6).map((n) => n.id)).toEqual(['vg-rof', 'vg-gold']);

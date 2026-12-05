@@ -45,3 +45,46 @@
   line-height: 1.35;
   white-space: nowrap;
 }
+.contact-trample {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+.contact-trample-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.contact-trample-detail {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+.contact-trample-sub {
+  margin: var(--space-1) 0 var(--space-2);
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-good);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+.contact-trample-sub.is-neutral {
+  border-left-color: var(--color-border);
+}
+#duel .contact-summary .contact-trample-badge,
+.contact-summary .contact-trample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+#duel .contact-summary .contact-trample-badge.is-neutral,
+.contact-summary .contact-trample-badge.is-neutral {
+  background: var(--color-tag);
+  color: var(--color-muted);
+}

@@ -86,12 +86,13 @@ test('Issue 1500 单位 PK 核心对阵胜负反转、告警隐藏、共存容�
   test.setTimeout(60000);
   const errors = attachErrorGuard(page);
 
-  // 1) 1280 浅色：孟加拉 1134 vs 印度斯坦 207（3000 预算）胜负反转为 A 胜 1/17，仅留固有溅射告警
+  // 1) 1280 浅色：孟加拉 1134 vs 印度斯坦 207（3000 预算）计入 0.4 格 25% 象兵近战践踏后 A 胜 3/17，未建模黄卡收敛隐藏
   await openHash(page, '/duel?a=1134.Bengalis.4.f.&b=207.Hindustanis.4.f.&m=r&bud=3000', 1280, 'light');
   await expect(page.locator('#duel-res h2.duel-win')).toContainText('A · 精锐象兵 获胜');
-  await expect(page.locator('#duel-res h2.duel-win')).toContainText('剩余 1 个单位');
+  await expect(page.locator('#duel-res h2.duel-win')).toContainText('剩余 3 个单位');
   await expect(page.locator('[data-t="bdr-note-a"]')).toHaveText('A · 精锐象兵额外伤害减免 -25%：受帝王骆驼兵的骑兵额外伤害由 18 降至 13.5。');
-  await expect(page.locator('[data-t="pk-unmodeled"] .pk-unm-pill')).toHaveText(['固有溅射伤害']);
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('25%');
   await expect(page.locator('[data-t="counter-summary"]')).toContainText('B · 帝王骆驼兵对骑兵 +13.5（已减 25%）');
   await checkOverflowNwAndContrast(page, '#duel-res', 1280);
 
@@ -174,8 +175,8 @@ test('Issue 1500 混编共存、科技模拟器、各文明满科技对照与文
   await expect(page.locator('[data-t="mixed-bdr-note"]')).toHaveText(
     '额外伤害减免：A1 精锐象兵（-25%）、A2 精锐骑象射手（-25%）受 B1 长戟兵 克制时额外伤害已折减。',
   );
-  await expect(page.locator('[data-t="pk-unmodeled"] [data-t="pk-unmodeled-item"]')).toHaveCount(1);
-  await expect(page.locator('[data-t="pk-unmodeled"] .pk-unm-pill')).toHaveText(['固有溅射伤害']);
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="mixed-trample-note"][data-side="a"][data-row="0"]')).toContainText('A1 精锐象兵');
   await openDetails(page, 'aside.mix-rules details');
   await expect(page.locator('aside.mix-rules')).toContainText('目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按比例折减后再合计。');
 

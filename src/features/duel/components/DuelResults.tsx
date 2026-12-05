@@ -15,7 +15,6 @@ import type { DuelBudgetPart } from '../../../domain/duelBudget';
 import { formatHp } from '../../../domain/hpFormat';
 import { buildGroupReplay, buildOneVOneReplay } from '../../../domain/battleReplay';
 import { Icon } from '../../../shared/ui/Icon';
-import type { Tech } from '../../../domain/types';
 import { CounterSummary } from './CounterSummary';
 import { BattleReplay } from './BattleReplay';
 import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
@@ -25,26 +24,8 @@ import { OneTimeline, GroupTimeline } from './DuelTimeline';
 import { GroupContact } from './ContactSummary';
 import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 import { hasAnyKiteEnabled, standingOpeningDelta } from '../logic/duelKiteView';
-import { r1, type Resolved } from '../logic/duelSide';
+import { r1, selectedTechsOf, type Resolved } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne } from '../logic/duelSummary';
-
-function selectedTechsOf(side: Resolved): Tech[] {
-  const seen = new Set<number>();
-  const list: Tech[] = [];
-  for (const { t } of side.avail) {
-    if (side.sel.has(t.id) && !seen.has(t.id)) {
-      seen.add(t.id);
-      list.push(t);
-    }
-  }
-  for (const { tech } of side.training.costs) {
-    if (side.sel.has(tech.id) && !seen.has(tech.id)) {
-      seen.add(tech.id);
-      list.push(tech);
-    }
-  }
-  return list;
-}
 
 export function OneVOne({
   A,
@@ -385,7 +366,7 @@ export function Group({
           )}
         </small>
       </h2>
-      <DuelMechNotes a={A} b={B} />
+      <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
       {isDisengaged && g.contact.kite && (
         <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={g.contact.kite.disengagedAt ?? g.duration} />
       )}
@@ -403,8 +384,8 @@ export function Group({
       <GroupContact
         value={g.contact}
         status={g.status}
-        a={{ fighter: A.F, count: na, ...g.contact.a[0]! }}
-        b={{ fighter: B.F, count: nb, ...g.contact.b[0]! }}
+        a={{ fighter: A.F, count: na, trample: A.trample, ...g.contact.a[0]! }}
+        b={{ fighter: B.F, count: nb, trample: B.trample, ...g.contact.b[0]! }}
         standingDeltaVolleys={standingDeltaVolleys}
       />
       <BattleReplay model={groupModel} unitById={unitById} />

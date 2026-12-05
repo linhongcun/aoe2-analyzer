@@ -1,10 +1,20 @@
-import type { Fighter } from './duelFighter';
+import type { Fighter, FighterTrample } from './duelFighter';
 
 export const FIGHT_CAP = 200;
 export const FIGHT_TIME = 600;
 export const EVENT_CAP = 20_000;
 export const ATTACK_CAP = 1_000_000;
 const EPS = 1e-9;
+const TRAMPLE_GEOM_EPS = 1e-6;
+const MAX_TRAMPLE_EXTRA_TARGETS = 6;
+const DEFAULT_COLLISION_RADIUS = 0.25;
+
+export function activeMeleeTrample(fighter: Pick<Fighter, 'ranged' | 'trample'>): FighterTrample | null {
+  if (fighter.ranged || !fighter.trample) return null;
+  const { radius, damage } = fighter.trample;
+  if (!Number.isFinite(radius) || !Number.isFinite(damage) || radius <= EPS || Math.abs(damage) <= EPS) return null;
+  return fighter.trample;
+}
 
 export interface ArmyRow {
   uid: number;
@@ -41,6 +51,9 @@ export function contactFighterError(f: Fighter): string | null {
     firstHitDelay < 0
   )
     return '战斗属性无效';
+  if (f.trample !== undefined && (!Number.isFinite(f.trample.radius) || f.trample.radius < 0 || !Number.isFinite(f.trample.damage))) {
+    return '战斗属性无效';
+  }
   return null;
 }
 
@@ -72,13 +85,56 @@ export function validateContactInputs(a: readonly ArmyRow[], b: readonly ArmyRow
   return null;
 }
 
-export function summarizeArmy(rows: readonly { uid: number; count: number; alive: number; headHp: number; fighter: Fighter }[]): ArmyResult {
+function safeCollisionRadius(r?: number): number {
+  return typeof r === 'number' && Number.isFinite(r) && r > EPS ? r : DEFAULT_COLLISION_RADIUS;
+}
+
+/** 确定性单刀最大副目标数上限（一维前向半平面覆盖面积 / 目标碰撞包围盒，上限为等圆接吻数 6）。 */
+export function trampleExtraTargetCap(radius: number, targetRadiusX?: number, targetRadiusY?: number): number {
+  if (!Number.isFinite(radius) || radius <= EPS) return 0;
+  const rx = safeCollisionRadius(targetRadiusX);
+  const ry = safeCollisionRadius(targetRadiusY);
+  const raw = Math.floor((Math.PI / 8) * ((radius * radius) / (rx * ry)) + TRAMPLE_GEOM_EPS);
+  return Math.min(MAX_TRAMPLE_EXTRA_TARGETS, Math.max(1, raw));
+}
+
+/** 单兵群战单刀估算波及副目标数（敌方 <= 1 严格为 0）。 */
+export function estimateTrampleExtraTargets(radius: number, targetRadiusX: number | undefined, targetRadiusY: number | undefined, enemyCount: number): number {
+  if (!Number.isFinite(enemyCount) || enemyCount <= 1) return 0;
+  return Math.min(Math.floor(enemyCount) - 1, trampleExtraTargetCap(radius, targetRadiusX, targetRadiusY));
+}
+
+/** 混编对战单刀估算波及副目标数峰值（空行数组或敌方总数 <= 1 严格为 0）。 */
+export function estimateMixedTrampleExtraTargets(radius: number, enemyRows: readonly { rx?: number; ry?: number }[], enemyTotal: number): number {
+  if (!Number.isFinite(enemyTotal) || enemyTotal <= 1 || !enemyRows.length) return 0;
+  let best = 0;
+  for (const row of enemyRows) {
+    const cap = trampleExtraTargetCap(radius, row.rx, row.ry);
+    if (cap > best) best = cap;
+  }
+  return Math.min(Math.floor(enemyTotal) - 1, best);
+}
+
+/** 统一行生命汇总：供 summarizeArmy 与回放逐帧/末帧共用，杜绝副伤血线还原失真。 */
+export function rowTotalHp(row: { alive: number; headHp: number; unitHps?: readonly number[] | null; fighter: Pick<Fighter, 'hp'> }): number {
+  if (row.alive <= 0) return 0;
+  if (row.unitHps) {
+    let sum = 0;
+    for (let i = 0; i < row.unitHps.length; i++) sum += row.unitHps[i]!;
+    return sum;
+  }
+  return row.headHp + (row.alive - 1) * row.fighter.hp;
+}
+
+export function summarizeArmy(
+  rows: readonly { uid: number; count: number; alive: number; headHp: number; unitHps?: readonly number[] | null; fighter: Fighter }[],
+): ArmyResult {
   const values = rows.map((r) => ({
     uid: r.uid,
     initial: r.count,
     lost: r.count - r.alive,
     alive: r.alive,
-    hp: r.alive ? r.headHp + (r.alive - 1) * r.fighter.hp : 0,
+    hp: rowTotalHp(r),
   }));
   return {
     rows: values,
@@ -95,7 +151,34 @@ export function meleeAcross(row: { radiusY: number }, target: { alive: number; r
   return Math.max(1, Math.floor((Math.sqrt(target.alive) * target.radiusY) / row.radiusY + EPS));
 }
 
-export function applyVolleyAttacks<R extends { alive: number; headHp: number; minRange: number; fighter: Fighter }>(
+function removeDeadUnits(row: { alive: number; headHp: number; unitHps: number[] | null; fighter: Pick<Fighter, 'hp'> }): void {
+  const hps = row.unitHps;
+  if (!hps) return;
+  let write = 0;
+  for (let i = 0; i < hps.length; i++) {
+    const hp = hps[i]!;
+    if (hp > EPS) {
+      if (write !== i) hps[write] = hp;
+      write++;
+    }
+  }
+  if (write !== hps.length) hps.length = write;
+  row.alive = hps.length;
+  row.headHp = hps.length > 0 ? hps[0]! : row.fighter.hp;
+}
+
+export function applyVolleyAttacks<
+  R extends {
+    alive: number;
+    headHp: number;
+    unitHps: number[] | null;
+    splashCursor: number;
+    radiusX: number;
+    radiusY: number;
+    minRange: number;
+    fighter: Fighter;
+  },
+>(
   shots: readonly (readonly { count: number; distance: number; minDist: number }[])[],
   sourceRows: readonly R[],
   targetRows: readonly R[],
@@ -105,6 +188,7 @@ export function applyVolleyAttacks<R extends { alive: number; headHp: number; mi
   let to = 0;
   attackRows: for (const [from, ranks] of shots.entries()) {
     const attacker = sourceRows[from]!;
+    const trample = activeMeleeTrample(attacker.fighter);
     for (const { count, distance, minDist } of ranks) {
       for (let n = 0; n < count; n++) {
         while (targetRows[to] && !targetRows[to]!.alive) to++;
@@ -115,11 +199,62 @@ export function applyVolleyAttacks<R extends { alive: number; headHp: number; mi
         if (targetDistance - attacker.fighter.rng > EPS || targetMinDistance + EPS < attacker.minRange) continue attackRows;
         const hit = damage[from]![to]!;
         if (!hit) continue attackRows;
-        row.headHp -= hit;
-        if (row.headHp <= EPS) {
-          row.alive--;
-          row.headHp = row.fighter.hp;
+        if (!row.unitHps) {
+          row.headHp -= hit;
+          if (row.headHp <= EPS) {
+            row.alive--;
+            row.headHp = row.fighter.hp;
+          }
+          continue;
         }
+        const hps = row.unitHps;
+        hps[0]! -= hit;
+        if (!trample) {
+          removeDeadUnits(row);
+          continue;
+        }
+        const primaryCap = trampleExtraTargetCap(trample.radius, row.radiusX, row.radiusY);
+        let remainingSlots = primaryCap;
+        const sameRowOthers = hps.length - 1;
+        if (remainingSlots > 0 && sameRowOthers > 0) {
+          const take = Math.min(remainingSlots, sameRowOthers);
+          const windowSize = Math.min(sameRowOthers, Math.max(primaryCap, count * primaryCap));
+          const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : hit * trample.damage;
+          const start = row.splashCursor % windowSize;
+          for (let j = 0; j < take; j++) {
+            const slot = 1 + ((start + j) % windowSize);
+            hps[slot]! -= secDmg;
+          }
+          row.splashCursor = (start + take) % windowSize;
+          remainingSlots -= take;
+        }
+        const touchedBackRows: R[] = [];
+        if (remainingSlots > 0) {
+          const primarySetback = targetSetback[to]!;
+          for (let r = to + 1; r < targetRows.length && remainingSlots > 0; r++) {
+            const backRow = targetRows[r]!;
+            if (!backRow.alive || !backRow.unitHps?.length) continue;
+            const relDepth = targetSetback[r]! - primarySetback;
+            if (relDepth > trample.radius + TRAMPLE_GEOM_EPS) break;
+            const backHps = backRow.unitHps;
+            const backCap = trampleExtraTargetCap(trample.radius, backRow.radiusX, backRow.radiusY);
+            const take = Math.min(remainingSlots, backCap, backHps.length);
+            if (take <= 0) continue;
+            const backHit = damage[from]![r]!;
+            const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : backHit * trample.damage;
+            const windowSize = Math.min(backHps.length, Math.max(backCap, count * backCap));
+            const start = backRow.splashCursor % windowSize;
+            for (let j = 0; j < take; j++) {
+              const slot = (start + j) % windowSize;
+              backHps[slot]! -= secDmg;
+            }
+            backRow.splashCursor = (start + take) % windowSize;
+            remainingSlots -= take;
+            touchedBackRows.push(backRow);
+          }
+        }
+        removeDeadUnits(row);
+        for (const backRow of touchedBackRows) removeDeadUnits(backRow);
       }
     }
   }

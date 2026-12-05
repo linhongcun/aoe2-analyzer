@@ -127,10 +127,11 @@ test('Issue 1446 / 1500 a:24 已接入移除未建模告警与单位固有生命
     await checkLayoutPillsNwAndAxe(page, '#duel-res', width);
   }
 
-  // 2) 孟加拉精锐象兵 1134（群战 m=n，1280 深色）：移除额外伤害减免告警后仅保留固有溅射伤害
+  // 2) 孟加拉精锐象兵 1134（群战 m=n，1280 深色）：额外伤害减免与近战践踏均已入模，未建模黄卡隐藏，双机制说明共存
   await openHash(page, '/duel?a=1134.Bengalis.4.f.&b=359.Franks.4.f.&m=n&na=10&nb=20', 1280, 'dark');
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['固有溅射伤害']);
-  await expect(card.locator('.pk-unm-desc')).toHaveCount(1);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="bdr-note-a"]')).toBeVisible();
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('25%');
   await checkLayoutPillsNwAndAxe(page, '#duel-res', 1280);
 
   // 3) 西西里重装骑士 283（等资源 m=r，360 浅色）与精锐萨金特 1659（单兵 m=1，1280 浅色）：已建模，警告卡隐藏

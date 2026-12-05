@@ -23,6 +23,7 @@ import {
   type TechChargeGrant,
 } from './duelUnmodeledEco';
 import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
+import { resolveMeleeTrample } from './meleeTrample';
 import type { SimTech } from './simulator';
 import type { Tech, Unit } from './types';
 
@@ -235,8 +236,9 @@ export function detectUnitUnmodeled(input: {
   selectedTechs: readonly Tech[];
   allies?: readonly Unit[];
   opponents?: readonly Unit[];
+  omitModeledMeleeTrample?: boolean;
 }): UnmodeledMechanism[] {
-  const { unit, civ, age, selectedTechs, allies, opponents } = input;
+  const { unit, civ, age, selectedTechs, allies, opponents, omitModeledMeleeTrample = false } = input;
   const out: UnmodeledMechanism[] = [];
   const ranged = unit.rng > 1;
   const selectedEn = new Set(selectedTechs.map((t) => t.en));
@@ -288,64 +290,39 @@ export function detectUnitUnmodeled(input: {
     });
   }
 
-  // 3. 践踏 / 溅射伤害（严格仅 blast > 0 或文明/已选科技净正 a:22；绝不因 blast=0 且 blastDamage=-5 触发）
-  const intrinsicSplash = unit.blast > 0;
-  const civSplash = activeCivBonuses.some((entry) => hasPositiveSplash(entry.eco, unit.id));
-  if (intrinsicSplash || civSplash) {
-    out.push({
-      kind: 'splash',
-      pill: '固有溅射伤害',
-      detail: '当前按单体逐击结算，未计入范围践踏/溅射伤害；群战表现可能明显强于此处估算。',
-    });
-  }
-  for (const tech of selectedTechs) {
-    if (!hasPositiveSplash(DAT.techs[tech.en]?.eco, unit.id)) continue;
-    out.push({
-      kind: 'splash',
-      pill: `践踏 / 溅射伤害 · ${tech.zh}`,
-      detail: `当前按单体逐击结算，未计入范围践踏/溅射伤害（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；群战表现可能明显强于此处估算。`,
-      techId: tech.id,
-      techEn: tech.en,
-    });
+  // 3. 践踏 / 溅射伤害（仅 blast > 0 或文明/已选科技净正 a:22；单位 PK 上下文可显式收敛已建模常规近战圆形践踏）
+  const omitSplash = omitModeledMeleeTrample && resolveMeleeTrample(unit, civ, age, selectedTechs) !== null;
+  if (!omitSplash) {
+    const intrinsicSplash = unit.blast > 0;
+    const civSplash = activeCivBonuses.some((entry) => hasPositiveSplash(entry.eco, unit.id));
+    if (intrinsicSplash || civSplash) {
+      out.push(mech('splash', '固有溅射伤害', '当前按单体逐击结算，未计入范围践踏/溅射伤害；群战表现可能明显强于此处估算。'));
+    }
+    for (const tech of selectedTechs) {
+      if (!hasPositiveSplash(DAT.techs[tech.en]?.eco, unit.id)) continue;
+      out.push({
+        kind: 'splash',
+        pill: `践踏 / 溅射伤害 · ${tech.zh}`,
+        detail: `当前按单体逐击结算，未计入范围践踏/溅射伤害（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；群战表现可能明显强于此处估算。`,
+        techId: tech.id,
+        techEn: tech.en,
+      });
+    }
   }
 
-  // 4. 下马二阶段（form.kind === 'dismount'，覆盖城堡版 1225/1227 与营垒版 1254/1255）
+  // 4. 下马二阶段与 5. 可切换形态 / 子形态单形态提示
   if (unit.form?.kind === 'dismount') {
-    out.push({
-      kind: 'dismount',
-      pill: '阵亡下马步兵阶段',
-      detail: '骑乘单位阵亡后的下马步兵二阶段未计入本场结算；实际总承伤与续战输出高于此处估算。',
-    });
+    out.push(mech('dismount', '阵亡下马步兵阶段', '骑乘单位阵亡后的下马步兵二阶段未计入本场结算；实际总承伤与续战输出高于此处估算。'));
   }
-
-  // 5. 未切换形态（form.kind === 'barrage' | 'weapon'）
   if (unit.form?.kind === 'barrage' || unit.form?.kind === 'weapon') {
-    out.push({
-      kind: 'form-switch',
-      pill: '可切换形态',
-      detail: '仅按当前所选形态结算，未计入战斗中切换形态的效果。',
-    });
+    out.push(mech('form-switch', '可切换形态', '仅按当前所选形态结算，未计入战斗中切换形态的效果。'));
   }
-
-  // Issue 1456：子形态独立参战时的单形态边界提示（按 formOrigin.kind 数据驱动，零硬编码单位 ID）
   if (unit.formOrigin?.kind === 'dismount') {
-    out.push({
-      kind: 'dismount',
-      pill: '单形态下马阶段',
-      detail: '当前仅按阵亡后的下马步兵形态独立结算，未计入阵亡前的骑乘阶段承伤与输出。',
-    });
+    out.push(mech('dismount', '单形态下马阶段', '当前仅按阵亡后的下马步兵形态独立结算，未计入阵亡前的骑乘阶段承伤与输出。'));
   } else if (unit.formOrigin?.kind === 'weapon') {
-    out.push({
-      kind: 'form-switch',
-      pill: '可切换形态',
-      detail: '当前仅按近战模式持续交战结算，未计入战斗中切换为远程模式的效果。',
-    });
+    out.push(mech('form-switch', '可切换形态', '当前仅按近战模式持续交战结算，未计入战斗中切换为远程模式的效果。'));
   } else if (unit.formOrigin?.kind === 'barrage') {
-    out.push({
-      kind: 'form-switch',
-      pill: '可切换形态',
-      detail: '当前仅按掩护模式持续交战结算，未计入战斗中切换为集中射击的效果。',
-    });
+    out.push(mech('form-switch', '可切换形态', '当前仅按掩护模式持续交战结算，未计入战斗中切换为集中射击的效果。'));
   }
 
   // 6–8. combatAbility 位驱动未建模机制（复用 issue 1366 完整位掩码与 a:63 算术叠加；排除 bit 1/2/8/16）
@@ -481,7 +458,7 @@ export function detectUnitUnmodeled(input: {
 /**
  * 汇总整场对战双方所有命中的未建模机制，按 (side, unit.id) 去重，常规无机制单位不产出条目。
  */
-export function collectDuelUnmodeled(entries: readonly DuelUnmodeledInput[]): DuelUnmodeledEntry[] {
+export function collectDuelUnmodeled(entries: readonly DuelUnmodeledInput[], options: { omitModeledMeleeTrample?: boolean } = {}): DuelUnmodeledEntry[] {
   const seen = new Set<string>();
   const out: DuelUnmodeledEntry[] = [];
   for (let i = 0; i < entries.length; i++) {
@@ -491,7 +468,7 @@ export function collectDuelUnmodeled(entries: readonly DuelUnmodeledInput[]): Du
     seen.add(key);
     const allies = entries.filter((e, idx) => idx !== i && e.side === entry.side && e.unit.id !== entry.unit.id).map((e) => e.unit);
     const opponents = entries.filter((e) => e.side !== entry.side).map((e) => e.unit);
-    const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents });
+    const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents, omitModeledMeleeTrample: options.omitModeledMeleeTrample });
     if (!mechanisms.length) continue;
     out.push({ side: entry.side, badge: entry.badge, unit: entry.unit, civ: entry.civ, mechanisms });
   }
