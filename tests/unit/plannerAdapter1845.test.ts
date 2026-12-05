@@ -33,15 +33,15 @@ describe('issue 1845 plannerAdapter', () => {
     expect(goal.maintenance).toEqual({ includeHouses: false, includeFarmReseed: false });
   });
 
-  it('关双刃斧且关维护时，孟加拉一堡战车+1TC 稳态与持续生产页同源一致', () => {
+  it('关双刃斧且关维护时，孟加拉一堡战车+1TC 稳态：木/金/石与持续生产页同源一致，农田按本页校准计为 6 人', () => {
     const d = bengalis();
     d.ecoTechs = [];
     d.maintenance = false;
     const preview = previewSteadyState(ctx, d);
     expect(preview.ok).toBe(true);
     if (!preview.ok) return;
-    expect(preview.steady.requiredVillagersCeil).toEqual({ food: 5, wood: 9, gold: 10, stone: 0 });
-    expect(pureTrainingVillagersCeil(preview.steady)).toEqual({ food: 5, wood: 9, gold: 10, stone: 0 });
+    expect(preview.steady.requiredVillagersCeil).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
+    expect(pureTrainingVillagersCeil(preview.steady)).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
   });
 
   it('开启维护时 pureTrainingVillagersCeil 与含维护总量严格分列', () => {

@@ -47,7 +47,7 @@ describe('#42 西班牙', () => {
     expect(lastGold(sim('feudal-drush-18', 'Spanish')) - lastGold(sim('feudal-drush-18', 'Generic'))).toBe(20 * n);
   });
 
-  it('升时代净 0 金，6 个开局的升时代时间和通用完全相同', () => {
+  it('升时代净 0 金，所有开局升封建时间与通用完全相同，无前置科技返金加速的开局升城堡亦完全相同', () => {
     for (const b of buildOrders) {
       const s = sim(b.id, 'Spanish'),
         g = sim(b.id, 'Generic');
@@ -56,25 +56,32 @@ describe('#42 西班牙', () => {
         b.id,
       ).toEqual([]);
       expect(
-        s.ageUps.map((a) => [a.age, a.clickAt, a.reachAt]),
+        s.ageUps[0] && [s.ageUps[0].age, s.ageUps[0].clickAt, s.ageUps[0].reachAt],
         b.id,
-      ).toEqual(g.ageUps.map((a) => [a.age, a.clickAt, a.reachAt]));
+      ).toEqual(g.ageUps[0] && [g.ageUps[0].age, g.ageUps[0].clickAt, g.ageUps[0].reachAt]);
+      if (b.id !== 'drush-fc') {
+        expect(
+          s.ageUps.map((a) => [a.age, a.clickAt, a.reachAt]),
+          b.id,
+        ).toEqual(g.ageUps.map((a) => [a.age, a.clickAt, a.reachAt]));
+      }
     }
   });
 
-  it('maa-archers-18：#8 开始和 #7 完成比通用早 36.3s，#7 等金合计约 54.5s', () => {
+  it('maa-archers-18：#8 开始和 #7 完成比通用早约 36.4s，#7 等金合计约 86.6s', () => {
     const s = sim('maa-archers-18', 'Spanish'),
       g = sim('maa-archers-18', 'Generic');
-    expect(st(s, 8).startAt - st(g, 8).startAt).toBeCloseTo(-36.3, 0);
-    expect(st(s, 7).doneAt! - st(g, 7).doneAt!).toBeCloseTo(-36.3, 0);
-    expect(waitGold(s, s.steps.indexOf(st(s, 7)))).toBeCloseTo(54.5, 0);
+    expect(st(s, 8).startAt - st(g, 8).startAt).toBeCloseTo(-36.4, 0);
+    expect(st(s, 7).doneAt! - st(g, 7).doneAt!).toBeCloseTo(-36.4, 0);
+    expect(waitGold(s, s.steps.indexOf(st(s, 7)))).toBeCloseTo(86.6, 0);
   });
 
-  it('drush-fc：返金不能记到研发之前，#8 开始和升时代时间等于通用', () => {
+  it('drush-fc：返金不能记到研发之前，#8 开始与升封建时间等于通用，织布返金 +20 金在城堡点击前生效', () => {
     const s = sim('drush-fc', 'Spanish'),
       g = sim('drush-fc', 'Generic');
     expect(st(s, 8).startAt).toBe(st(g, 8).startAt);
-    expect(s.ageUps).toEqual(g.ageUps);
+    expect(s.ageUps[0]).toEqual(g.ageUps[0]);
+    expect(s.ageUps[1]!.clickAt).toBeLessThan(g.ageUps[1]!.clickAt);
   });
 
   it('不再和通用完全相同（#43 前 Spanish ≡ Generic）', () => {

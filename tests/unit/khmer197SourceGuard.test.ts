@@ -58,7 +58,9 @@ const fixture = (): Data => {
 const row = (e: Data, tech: number) => e.civEco.Khmer!.find((r) => r.tech === tech) as Row;
 const ordinaryRate = (e: Data) => {
   const f = e.villager.tasks.farm!;
-  return Math.min(0.4, f.carry / (f.carry / f.workRate + 14 / e.villager.speed));
+  const inFarmSec = (0.25 * f.carry) / e.villager.speed;
+  const dropSec = (7 + 1.0) / e.villager.speed;
+  return Math.min(0.4, f.carry / (f.carry / f.workRate + inFarmSec + 2 * dropSec));
 };
 const assertRejectedBonus = (e: Data) => {
   expect(simSupport(e, 'Khmer', buildOrders).supported).toBe(false);

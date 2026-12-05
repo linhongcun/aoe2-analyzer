@@ -29,10 +29,12 @@ const withoutBonus = () => {
 };
 // Independent consumer/supplier oracle: farmer .53 * 1.05 * 1.038095,
 // supplier .4 * 1.05. Farm-unit multipliers never enter the consumer trip.
+// Issue 1869 farm calibration adds 0.25*carry/speed in-plot walk and 1.0-tile edge offset.
 const farmOracle = (e: EcoData, tiles: number, boosted = true) => {
   const task = e.villager.tasks.farm!;
   const work = task.workRate * (boosted ? 1.05 * 1.038095 : 1);
-  const average = task.carry / (task.carry / work + (2 * tiles) / e.villager.speed);
+  const spd = e.villager.speed;
+  const average = task.carry / (task.carry / work + (0.25 * task.carry) / spd + (2 * (Math.max(0, tiles) + 1.0)) / spd);
   return Math.min(average, boosted ? 0.42 : 0.4);
 };
 const probe = (actions: BuildOrder['steps'][number]['actions'], nextVils = 3): BuildOrder => ({
@@ -264,12 +266,15 @@ describe('#197 Roman public economy and construction paths', () => {
       expect(timeline.steps[0]!.stock).toEqual({ food: 200, wood: 200, gold: 100, stone: 200 });
       return timeline.steps[1]!;
     });
+    const carry = E.villager.tasks.farm!.carry;
     for (const point of checkpoints) {
       expect(point.villagers).toMatchObject({ food: 3, idle: 1 });
-      expect(Math.abs(point.stock.food - (150 + 3 * farmOracle(E, 2) * point.startAt))).toBeLessThanOrEqual(1.2);
+      const expected = 150 + 3 * farmOracle(E, 2) * point.startAt;
+      expect(point.stock.food).toBeLessThanOrEqual(expected + 2);
+      expect(point.stock.food).toBeGreaterThanOrEqual(expected - 3 * carry - 2);
     }
     const [a, b] = checkpoints;
-    expect(Math.abs(b!.stock.food - a!.stock.food - 3 * farmOracle(E, 2) * (b!.startAt - a!.startAt))).toBeLessThanOrEqual(2.2);
+    expect(Math.abs(b!.stock.food - a!.stock.food - 3 * farmOracle(E, 2) * (b!.startAt - a!.startAt))).toBeLessThanOrEqual(3 * carry);
   });
   it.each([1, 3])('%s explicit builders receive one 5% progress multiplier', (builders) => {
     const bo = probe([

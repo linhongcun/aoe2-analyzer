@@ -6,8 +6,8 @@ import { capturePage } from './v0280-golden-cases';
 
 // Declared before any execution: these multi-route cases use the existing editorial 60s budget.
 const CASE_BUDGET_MS = 60_000;
-const FARM_NOTE = '农田按供给上限连续估算，近距离可能低于原通用估算，不代表游戏内加成减益';
-const FARM_DETAIL = '斯拉夫农田先按携带与往返计算采集均速，再与独立供给上限取较小值；食物池启动、田块完成与人数绑定、耗尽和续种未模拟。';
+const FARM_NOTE = '农田按田内走动折损与斯拉夫供给上限校准计入';
+const FARM_DETAIL = '斯拉夫农田计入田内走动、边缘回仓与供给上限（+15%）；经典模板不模拟食物池启动、耗尽与续种。';
 const FARM_BOS = ['fast-castle-boom', 'fast-castle-knights'] as const;
 const NO_FARM_BOS = ['archers-19', 'drush-fc', 'feudal-drush-18', 'hybrid-fish-18', 'maa-archers-18', 'scouts-18'] as const;
 const overflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

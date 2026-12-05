@@ -31,6 +31,18 @@ const probe = (task: Task = 'sheep'): BuildOrder => ({
   ],
 });
 const run = (bo: BuildOrder, e = E, civ = 'Tatars', tiles = 2) => simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles: tiles, walkTiles: tiles });
+const longEco = (base = E, trainTime = 160) => {
+  const e = structuredClone(base);
+  e.villager.trainTime = trainTime;
+  return e;
+};
+const expectDiscreteFood = (actual: number, baseFood: number, ratePerSec: number, elapsedSec: number, carry: number, speed: number) => {
+  const active = Math.max(0, elapsedSec - 4 / speed);
+  const cont = baseFood + 3 * ratePerSec * active;
+  expect(actual).toBeGreaterThan(baseFood);
+  expect(actual).toBeLessThanOrEqual(cont + 2);
+  expect(actual).toBeGreaterThanOrEqual(cont - 3 * carry - 2);
+};
 const expectedRate = (e: EcoData, multiplier: number, tiles = 2) => {
   const sheep = e.villager.tasks.sheep!;
   return sheep.carry / (sheep.carry / (sheep.workRate * multiplier) + (2 * tiles) / e.villager.speed);
@@ -56,28 +68,29 @@ describe('#197 鞑靼牧羊产量与工作率配对', () => {
     expect(rate.extraIncome).toEqual({});
   });
   it.each(['sheep', 'hunt'] as Task[])('%s实际Food按同一既有牧羊代理配对，不重复套1891/1892', (task) => {
-    const result = run(probe(task)).steps[1]!;
-    const generic = run(probe(task), E, 'Generic').steps[1]!;
+    const e = longEco();
+    const result = run(probe(task), e).steps[1]!;
+    const generic = run(probe(task), e, 'Generic').steps[1]!;
     expect(result.startAt).toBe(generic.startAt);
-    expect(result.stock.food).toBe(Math.floor(150 + 3 * expectedRate(E, product) * result.startAt));
+    expectDiscreteFood(result.stock.food, 150, expectedRate(e, product), result.startAt, e.villager.tasks.sheep!.carry, e.villager.speed);
     expect(result.stock.wood).toBe(generic.stock.wood);
     expect(result.stock.gold).toBe(generic.stock.gold);
     expect(result.pop).toEqual(generic.pop);
   });
   it.each(['sheep', 'hunt'] as Task[])('%s真实216输入翻倍会量化改变实际Food，不硬写50%或归一1', (task) => {
-    const e = structuredClone(E);
+    const e = longEco();
     productivityOf(e).v! *= 2;
     const result = run(probe(task), e).steps[1]!;
     const generic = run(probe(task), e, 'Generic').steps[1]!;
     expect(result.startAt).toBe(generic.startAt);
-    expect(result.stock.food).toBe(Math.floor(150 + 3 * expectedRate(e, product * 2) * result.startAt));
+    expectDiscreteFood(result.stock.food, 150, expectedRate(e, product * 2), result.startAt, e.villager.tasks.sheep!.carry, e.villager.speed);
     expect(result.stock.food).toBeGreaterThan(generic.stock.food);
   });
   it('真实task:sheep工作率输入改变也能量化生效，额外牧羊变体不重复应用', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     workOf(e).v! *= 2;
     const result = run(probe(), e).steps[1]!;
-    expect(result.stock.food).toBe(Math.floor(150 + 3 * expectedRate(e, product * 2) * result.startAt));
+    expectDiscreteFood(result.stock.food, 150, expectedRate(e, product * 2), result.startAt, e.villager.tasks.sheep!.carry, e.villager.speed);
     expect(gatherRate(e, 'Tatars', 'sheep').workRate).toBeCloseTo(e.villager.tasks.sheep!.workRate * product * 2, 12);
   });
   it('不能在已算完往返的收入上再乘216，系数在主工作率阶段配对', () => {
@@ -99,16 +112,16 @@ describe('#197 鞑靼牧羊产量与工作率配对', () => {
     },
   );
   it.each(['carry', 'speed'] as const)('%s真实参数仍改变同一次主食物携带/往返', (kind) => {
-    const e = structuredClone(E);
+    const e = longEco();
     if (kind === 'carry') e.villager.tasks.sheep!.carry *= 2;
     else e.villager.speed *= 2;
     productivityOf(e).v! *= 2;
     const result = run(probe(), e).steps[1]!;
-    expect(result.stock.food).toBe(Math.floor(150 + 3 * expectedRate(e, product * 2) * result.startAt));
+    expectDiscreteFood(result.stock.food, 150, expectedRate(e, product * 2), result.startAt, e.villager.tasks.sheep!.carry, e.villager.speed);
     expect(gatherRate(e, 'Tatars', 'sheep').rate).toBeCloseTo(expectedRate(e, product * 2), 12);
   });
   it('手推车改变携带/移速后配对只应用一次', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     e.techs[213] = { ...e.techs[213]!, cost: {}, researchTime: 0 };
     productivityOf(e).v! *= 2;
     const bo = probe();
@@ -117,15 +130,16 @@ describe('#197 鞑靼牧羊产量与工作率配对', () => {
     const mul = (attr: string) => e.ecoTechs[213]!.effects.find((effect) => effect.attr === attr && effect.target === 'class:4')!.v!;
     const sheep = e.villager.tasks.sheep!;
     const carry = sheep.carry * mul('carry');
-    const upgraded = carry / (carry / (sheep.workRate * product * 2) + 4 / (e.villager.speed * mul('speed')));
-    const primary = 3 * (expectedRate(e, product * 2) * 0.1 + upgraded * (result.startAt - 0.1));
-    expect(result.stock.food).toBe(Math.floor(150 + primary));
+    const spd = e.villager.speed * mul('speed');
+    const upgraded = carry / (carry / (sheep.workRate * product * 2) + 4 / spd);
+    expectDiscreteFood(result.stock.food, 150, upgraded, result.startAt, carry, spd);
+    expect(result.stock.food).toBeGreaterThan(run(probe(), longEco(), 'Generic').steps[1]!.stock.food);
   });
   it('时代变化不重复应用704的产量或工作率', () => {
     const e = structuredClone(E);
     e.ageReq = undefined;
     productivityOf(e).v! *= 2;
-    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 10 };
+    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 100 };
     const bo = probe();
     bo.target = { age: 3, vils: 3 };
     bo.steps = [
@@ -140,9 +154,8 @@ describe('#197 鞑靼牧羊产量与工作率配对', () => {
       { vils: 3, phase: 'castle', actions: [] },
     ];
     for (const result of run(bo, e).steps.slice(1)) {
-      // 既有界面startAt夹到上时代reachAt；库存快照在下一tick启动研究/完成空分配时取得。
       const snapshotAt = result.researchAt ?? result.doneAt;
-      expect(result.stock.food).toBe(Math.floor(200 + 3 * expectedRate(e, product * 2) * snapshotAt));
+      expectDiscreteFood(result.stock.food, 200, expectedRate(e, product * 2), snapshotAt, e.villager.tasks.sheep!.carry, e.villager.speed);
     }
   });
   it('移除完整704时回到通用主率和实际库存', () => {

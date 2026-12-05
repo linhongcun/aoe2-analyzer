@@ -224,7 +224,9 @@ export function TimelineChart({
               </li>
             ))}
           </ul>
-          <span className="note">模型版本 {tl.model.version}</span>
+          <span className="note">
+            模型版本 <span className="num nw">{tl.model.version}</span>
+          </span>
         </div>
       )}
     </div>

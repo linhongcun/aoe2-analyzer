@@ -2,12 +2,13 @@
 import { useMemo, useState } from 'react';
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
+import { MODEL_VERSION } from '../../../domain/buildSim';
 import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { compareBuilds, resolveCompareSlot, type CompareSlotSource } from './buildCompare';
 import { BuildComparePanel } from './BuildComparePanel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { planDraft, type PlannerContext } from './plannerAdapter';
-import { currentDataPatchLabel, savedBuildsStore, type SavedCustomBuild } from './savedBuildsStore';
+import { currentDataPatchLabel, savedBuildsStore, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
 import { SavedBuildsPanel } from './SavedBuildsPanel';
 
 function pickInitialSlots(hasCurrent: boolean, items: readonly SavedCustomBuild[], defaultCiv: string): [CompareSlotSource, CompareSlotSource] {
@@ -83,10 +84,10 @@ export function SavedCompareView({
   );
   const report = useMemo(() => (resolvedA && resolvedB ? compareBuilds(resolvedA, resolvedB) : null), [resolvedA, resolvedB]);
 
-  const recalcNotice = useMemo(() => {
+  const recalcNotice = useMemo<RecalcNoticeMeta | null>(() => {
     const stale = [resolvedA, resolvedB].find((s) => s?.versionMismatch);
     if (!stale) return null;
-    return `「${stale.label}」保存于较早版本，已按当前数据（${currentDataPatchLabel()}）与模拟口径实时重算。`;
+    return { name: stale.label, patch: currentDataPatchLabel(), modelVersion: MODEL_VERSION };
   }, [resolvedA, resolvedB]);
 
   const syncAfterWrite = (items: SavedCustomBuild[], memoryFallback: boolean, message: string) => {

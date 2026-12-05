@@ -169,11 +169,19 @@ const run = (e: Data, civ = 'Slavs') => {
 };
 const rateWithoutBonus = (e: Data) => {
   const b = e.villager.tasks.farm!;
-  return Math.min(b.carry / (b.carry / b.workRate + 4 / e.villager.speed), 0.4);
+  const spd = e.villager.speed;
+  return Math.min(b.carry / (b.carry / b.workRate + (0.25 * b.carry) / spd + (2 * (2 + 1.0)) / spd), 0.4);
+};
+const rateWithBonus = (e: Data, tiles = 2) => {
+  const b = e.villager.tasks.farm!;
+  const spd = e.villager.speed;
+  return Math.min(b.carry / (b.carry / (b.workRate * 1.23) + (0.25 * b.carry) / spd + (2 * (Math.max(0, tiles) + 1.0)) / spd), 0.46);
 };
 const assertPhysicalStockWithoutBonus = (e: Data) => {
   const s = run(e).steps[1]!;
-  expect(Math.abs(s.stock.food - (150 + 3 * rateWithoutBonus(e) * s.startAt))).toBeLessThanOrEqual(1.2);
+  const expected = 150 + 3 * rateWithoutBonus(e) * s.startAt;
+  expect(s.stock.food).toBeLessThanOrEqual(expected + 2);
+  expect(s.stock.food).toBeGreaterThanOrEqual(expected - 3 * e.villager.tasks.farm!.carry - 2);
   expect(s.stock).toMatchObject({ wood: 200, gold: 100, stone: 200 });
 };
 
@@ -181,7 +189,8 @@ describe('#197 斯拉夫独立physical与可移除bonus完整来源', () => {
   it('完整fixture可用且当前真实supplier=.46，不能一律拒绝', () => {
     const e = fixture();
     expect(simSupport(e, 'Slavs', buildOrders)).toEqual({ supported: true, reasons: [] });
-    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(0.46, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 0).rate).toBeCloseTo(0.46, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(rateWithBonus(e, 2), 12);
     expect(techRow(e, 721)).toMatchObject({ source: 'team', effects: [], slavicTech: TECHS[721] });
   });
   it.each<[string, (e: Data) => void]>([
@@ -362,7 +371,7 @@ describe('#197 斯拉夫独立physical与可移除bonus完整来源', () => {
     const bonus = farmRow(e);
     e.civEco.Slavs = e.civEco.Slavs!.filter((r) => r !== bonus);
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(true);
-    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(0.4, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(rateWithoutBonus(e), 12);
     assertPhysicalStockWithoutBonus(e);
     delete e.slavicFarm;
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(false);
@@ -372,7 +381,7 @@ describe('#197 斯拉夫独立physical与可移除bonus完整来源', () => {
     const e = fixture();
     delete techRow(e, id).slavicTech;
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(false);
-    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(0.46, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(rateWithBonus(e, 2), 12);
   });
   it.each([510, 511, 721])('raw规范tech%s的unknown-only仍被拒，farm独立组不丢失', (id) => {
     const e = fixture();
@@ -380,7 +389,7 @@ describe('#197 斯拉夫独立physical与可移除bonus完整来源', () => {
     r.slavicTech!.commands = [{ Type: 999, A: -1, B: -1, C: -1, D: 1 }];
     r.effects = [];
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(false);
-    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(0.46, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(rateWithBonus(e, 2), 12);
   });
   it.each([510, 511, 721])('raw规范tech%s的wrongciv/site拒绝，不能扩大源族', (id) => {
     const e = fixture();
@@ -388,7 +397,7 @@ describe('#197 斯拉夫独立physical与可移除bonus完整来源', () => {
     r.slavicTech!.civ = 22;
     r.slavicTech!.researchLocation = 109;
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(false);
-    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(0.46, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(rateWithBonus(e, 2), 12);
   });
   it('721不能伪装成普通bonus或把Type10当普通人口赠送', () => {
     const e = fixture();

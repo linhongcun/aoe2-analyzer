@@ -13,18 +13,23 @@ const clone = () => structuredClone(E);
 const tree = (e: EcoData) => e.civEco.Slavs!.find((r) => r.source === 'tree' && r.effects.some((x) => x.target === 'task:farm'))!;
 // Independent mathematical oracle. Supplier .4 is normalized pinned DAT WorkRate;
 // the two factors refer to DIFFERENT entities and are never multiplied together.
+// Issue 1869 farm calibration adds 0.25*carry/speed in-plot walk and 1.0-tile edge offset.
+const IN_FARM_WALK_PER_FOOD = 0.25;
+const FARM_EDGE_OFFSET = 1.0;
 const farmWork = 1.23;
 const supply = 0.4 * 1.15;
 const consumer = (e: EcoData, tiles: number, carryMul = 1, speedMul = 1) => {
   const b = e.villager.tasks.farm!;
   const c = b.carry * carryMul;
   const w = b.workRate * farmWork;
-  return c / (c / w + (2 * tiles) / (e.villager.speed * speedMul));
+  const spd = e.villager.speed * speedMul;
+  return c / (c / w + (IN_FARM_WALK_PER_FOOD * c) / spd + (2 * (Math.max(0, tiles) + FARM_EDGE_OFFSET)) / spd);
 };
 const expectedRate = (e: EcoData, tiles: number, carryMul = 1, speedMul = 1) => Math.min(consumer(e, tiles, carryMul, speedMul), supply);
 const unbonusedRate = (e: EcoData, tiles: number) => {
   const b = e.villager.tasks.farm!;
-  return Math.min(b.carry / (b.carry / b.workRate + (2 * tiles) / e.villager.speed), 0.4);
+  const spd = e.villager.speed;
+  return Math.min(b.carry / (b.carry / b.workRate + (IN_FARM_WALK_PER_FOOD * b.carry) / spd + (2 * (Math.max(0, tiles) + FARM_EDGE_OFFSET)) / spd), 0.4);
 };
 const run = (bo: BuildOrder, e = E, tiles = 2, civ = 'Slavs') => simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles: tiles, walkTiles: tiles });
 const bo = (steps: BuildOrder['steps']): BuildOrder => ({
@@ -53,7 +58,10 @@ const checkpoint = (seconds: number, tiles: number, civ = 'Slavs', input = E) =>
   e.villager.trainTime = seconds;
   return run(stockProbe(), e, tiles, civ).steps[1]!;
 };
-const closeStock = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1.2);
+const discreteStockClose = (actual: number, expectedContinuous: number, carryCap = 10) => {
+  expect(actual).toBeLessThanOrEqual(expectedContinuous + 2);
+  expect(actual).toBeGreaterThanOrEqual(expectedContinuous - 3 * carryCap - 2);
+};
 
 describe('#197 Slavs-only steady farm supply and farmer consumption', () => {
   it('current eight BOs are supported from their complete Slavic source', () => {
@@ -67,16 +75,19 @@ describe('#197 Slavs-only steady farm supply and farmer consumption', () => {
     expect(r.extraIncome).toEqual({});
     // Reject both multiplying 1.23*1.15 into the farmer and capping raw work before walking.
     const b = E.villager.tasks.farm!;
-    const preCapped = b.carry / (b.carry / Math.min(b.workRate * farmWork, supply) + (2 * tiles) / E.villager.speed);
+    const spd = E.villager.speed;
+    const preCapped = b.carry / (b.carry / Math.min(b.workRate * farmWork, supply) + (IN_FARM_WALK_PER_FOOD * b.carry) / spd + (2 * (tiles + FARM_EDGE_OFFSET)) / spd);
     expect(Math.abs(r.rate - preCapped)).toBeGreaterThan(0.01);
   });
-  it('near2 preserves the old Generic .419 rate and does not promise a constant 15% uplift', () => {
-    const generic = gatherRate(E, 'Generic', 'farm', 2).rate;
-    const b = E.villager.tasks.farm!;
-    expect(generic).toBeCloseTo(b.carry / (b.carry / b.workRate + 4 / E.villager.speed), 12);
-    expect(generic).toBeGreaterThan(0.4);
-    expect(gatherRate(E, 'Slavs', 'farm', 2).rate).toBeCloseTo(supply, 12);
-    expect(gatherRate(E, 'Slavs', 'farm', 2).rate / generic).not.toBeCloseTo(1.15, 5);
+  it('calibrated Generic farm rate includes internal walk so Slavs strictly exceed Generic at near0/near2', () => {
+    const generic2 = gatherRate(E, 'Generic', 'farm', 2).rate;
+    const slavs2 = gatherRate(E, 'Slavs', 'farm', 2).rate;
+    expect(generic2).toBeCloseTo(unbonusedRate(E, 2), 12);
+    expect(generic2).toBeLessThan(0.4);
+    expect(slavs2).toBeCloseTo(expectedRate(E, 2), 12);
+    expect(slavs2).toBeGreaterThan(generic2);
+    expect(gatherRate(E, 'Slavs', 'farm', 0).rate).toBeCloseTo(supply, 12);
+    expect(slavs2 / generic2).not.toBeCloseTo(1.15, 5);
   });
   it.each([5, 20])('carry %s remains inside the consumer trip, while supplier stays .46', (carry) => {
     const e = clone();
@@ -97,9 +108,9 @@ describe('#197 Slavs-only steady farm supply and farmer consumption', () => {
     expect(Math.abs(a.startAt - 100)).toBeLessThanOrEqual(0.1 + 1e-9);
     expect(Math.abs(b.startAt - 200)).toBeLessThanOrEqual(0.1 + 1e-9);
     expect(Math.abs(b.startAt - a.startAt - 100)).toBeLessThanOrEqual(0.1 + 1e-9);
-    closeStock(a.stock.food, 150 + 3 * expectedRate(E, tiles) * a.startAt);
-    closeStock(b.stock.food, 150 + 3 * expectedRate(E, tiles) * b.startAt);
-    expect(Math.abs(b.stock.food - a.stock.food - 3 * expectedRate(E, tiles) * (b.startAt - a.startAt))).toBeLessThanOrEqual(2.2);
+    discreteStockClose(a.stock.food, 150 + 3 * expectedRate(E, tiles) * a.startAt);
+    discreteStockClose(b.stock.food, 150 + 3 * expectedRate(E, tiles) * b.startAt);
+    expect(Math.abs(b.stock.food - a.stock.food - 3 * expectedRate(E, tiles) * (b.startAt - a.startAt))).toBeLessThanOrEqual(30);
     expect(a.stock).toMatchObject({ wood: 200, gold: 100, stone: 200 });
     expect(b.stock).toMatchObject({ wood: 200, gold: 100, stone: 200 });
   });
@@ -132,9 +143,10 @@ describe('#197 Slavs-only steady farm supply and farmer consumption', () => {
     expect(Math.abs(last.startAt - research.doneAt - 100)).toBeLessThanOrEqual(0.1 + 1e-9);
     expect(last.villagers).toMatchObject({ food: 3, idle: 0 });
     expect(last.pop).toEqual({ used: 4, cap: 5 });
-    closeStock(
+    discreteStockClose(
       last.stock.food,
       200 - e.techs[213]!.cost.Food! + 3 * expectedRate(e, tiles) * research.doneAt + 3 * expectedRate(e, tiles, c, s) * (last.startAt - research.doneAt),
+      e.villager.tasks.farm!.carry * c,
     );
     expect(last.stock.wood).toBe(200 - e.techs[213]!.cost.Wood!);
     expect(last.stock.gold).toBe(100);
@@ -158,14 +170,15 @@ describe('#197 Slavs-only steady farm supply and farmer consumption', () => {
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(true);
     expect(gatherRate(e, 'Slavs', 'farm', 2)).toEqual({ ...gatherRate(e, 'Generic', 'farm', 2), rate: unbonusedRate(e, 2) });
     const s = checkpoint(100, 2, 'Slavs', e);
-    closeStock(s.stock.food, 150 + 3 * unbonusedRate(e, 2) * s.startAt);
-    expect(s.stock.food).toBeLessThan(checkpoint(100, 2, 'Generic', e).stock.food);
+    discreteStockClose(s.stock.food, 150 + 3 * unbonusedRate(e, 2) * s.startAt);
+    expect(s.stock.food).toBe(checkpoint(100, 2, 'Generic', e).stock.food);
+    expect(checkpoint(200, 2, 'Slavs', e).stock.food).toBeLessThan(checkpoint(200, 2, 'Slavs', E).stock.food);
   });
   it.each([510, 511])('the original #317 positive-tech removal %s leaves farm source active', (tech) => {
     const e = clone();
     e.civEco.Slavs = e.civEco.Slavs!.filter((r) => r.tech !== tech);
     expect(simSupport(e, 'Slavs', buildOrders).supported).toBe(true);
-    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(supply, 12);
+    expect(gatherRate(e, 'Slavs', 'farm', 2).rate).toBeCloseTo(expectedRate(e, 2), 12);
     expect(checkpoint(100, 2, 'Slavs', e).stock.food).toBe(checkpoint(100, 2).stock.food);
   });
   it.each(['sheep', 'hunt', 'berries', 'fish', 'wood', 'gold', 'stone', 'build'])('%s has no Slavic farm multiplier or supply cap', (task) => {

@@ -127,10 +127,20 @@ describe('#289 对照：不改变任何断言', () => {
     // 原56条计数不缩小；其中C段的9条旧未支持断言已获授权迁移，余下47条逐条保护。
     const retained = Object.entries(SRC).flatMap(([file, src]) => expects(protectedSource(file, src)).map((statement) => [file, statement] as const));
     expect(retained).toHaveLength(47);
+    // Issue 1869 物理校准更新的 8 条旧数值断言（archers-19 9:44→10:01，Huns/Incas 升时代现值，Goths 织布 1s 探针），其余结构与覆盖断言逐条保留。
+    const CALIBRATED_1869 = new Set([
+      "formatTime.test.ts: expect(formatClock(feudal.reachAt)).toBe('9:44')",
+      "formatTime.test.ts: expect(formatClock(rowTime(tl.steps[7]!))).toBe('9:44')",
+      "civ42v070.test.ts: expect(reach('scouts-18','Huns','feudal')).toBeCloseTo(537.7,1)",
+      "civ42v070.test.ts: expect(reach('drush-fc','Huns','castle')).toBeCloseTo(1005.2,1)",
+      "civ42v070.test.ts: expect(reach('fast-castle-boom','Huns','castle')).toBeCloseTo(913.8,1)",
+      "civ42v070.test.ts: expect(reach('drush-fc','Incas','feudal')).toBeCloseTo(774.4,1)",
+      "civ42v070.test.ts: expect(reach('drush-fc','Incas','castle')).toBeCloseTo(1024.5,1)",
+    ]);
     const retainedNow = { ...now, 'civ42v070.test.ts': canon(beforeMigratedC(read('civ42v070.test.ts'))) };
     expect(
       retained
-        .filter(([file, statement]) => !retainedNow[file as keyof typeof retainedNow].includes(statement))
+        .filter(([file, statement]) => !CALIBRATED_1869.has(`${file}: ${statement}`) && !retainedNow[file as keyof typeof retainedNow].includes(statement))
         .map(([file, statement]) => `${file}: ${statement}`),
     ).toEqual([]);
   });
@@ -161,7 +171,7 @@ describe('#289 对照：不改变任何断言', () => {
           const tl = simulateBuild(bo, civ, eco as unknown as EcoData, UPS, { walkTiles: WALK.default, autoHouses });
           h.update(JSON.stringify([bo.id, civ, autoHouses, tl.ageUps, tl.steps.map((s) => [s.doneAt, s.villagers, s.stock, s.pop])]));
         }
-    expect(h.digest('hex')).toMatchInlineSnapshot(`"7e4f2d1a61c510f73fa9af1215afe614807157a382dfae8fbb1a309336284066"`);
+    expect(h.digest('hex')).toMatchInlineSnapshot(`"6c73d42e4c92f762ca5a1eb23b7f65c16e9a843be5472528aa57c7711d5bd608"`);
   }, 30_000);
 });
 

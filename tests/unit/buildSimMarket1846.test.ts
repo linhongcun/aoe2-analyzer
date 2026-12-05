@@ -144,16 +144,16 @@ describe('issue 1846 开局内市场买卖同源结算与前置门控', () => {
     const badChem = makeBo(
       [
         { vils: 3, actions: [{ type: 'gather', task: 'hunt', count: 2 }, { type: 'gather', task: 'wood', count: 1 }, { type: 'build', building: 70 }], note: '盖房', houseText: ['盖房'] },
-        { vils: 8, actions: [{ type: 'gather', task: 'hunt', count: 2 }, { type: 'gather', task: 'wood', count: 2 }, { type: 'gather', task: 'gold', count: 1 }, { type: 'build', building: 68 }, { type: 'build', building: 562 }], note: '双建筑' },
-        { vils: 8, phase: 'feudal-click', actions: [{ type: 'ageUp', age: 2 }], note: '点封' },
-        { vils: 8, phase: 'feudal', actions: [{ type: 'build', building: 12 }, { type: 'build', building: 87 }, { type: 'build', building: 103 }], note: '封建建筑' },
-        { vils: 8, phase: 'castle-click', actions: [{ type: 'ageUp', age: 3 }], note: '点城' },
-        { vils: 8, phase: 'castle', actions: [{ type: 'build', building: 104 }, { type: 'build', building: 49 }], note: '升帝前置不含大学' },
-        { vils: 8, phase: 'imperial-click', actions: [{ type: 'ageUp', age: 4 }], note: '点帝' },
-        { vils: 8, phase: 'imperial', actions: [{ type: 'research', tech: 47 }, { type: 'train', unit: 5, count: 1 }], note: '无大学研化学并训火枪' },
+        { vils: 10, actions: [{ type: 'gather', task: 'hunt', count: 3 }, { type: 'gather', task: 'wood', count: 2 }, { type: 'gather', task: 'gold', count: 2 }, { type: 'build', building: 68 }, { type: 'build', building: 562 }, { type: 'build', building: 584 }], note: '三营地' },
+        { vils: 10, phase: 'feudal-click', actions: [{ type: 'ageUp', age: 2 }], note: '点封' },
+        { vils: 10, phase: 'feudal', actions: [{ type: 'build', building: 12 }, { type: 'build', building: 87 }, { type: 'build', building: 103 }], note: '封建建筑' },
+        { vils: 10, phase: 'castle-click', actions: [{ type: 'ageUp', age: 3 }], note: '点城' },
+        { vils: 10, phase: 'castle', actions: [{ type: 'build', building: 104 }, { type: 'build', building: 49 }], note: '升帝前置不含大学' },
+        { vils: 10, phase: 'imperial-click', actions: [{ type: 'ageUp', age: 4 }], note: '点帝' },
+        { vils: 10, phase: 'imperial', actions: [{ type: 'research', tech: 47 }, { type: 'train', unit: 5, count: 1 }], note: '无大学研化学并训火枪' },
       ],
       4,
-      8,
+      10,
     );
     const tlBad = simulateBuild(badChem, 'Franks', eco, {}, { walkTiles: 4, autoHouses: true });
     expect(tlBad.anomalies.some((a) => a.type === 'timeout')).toBe(false);
@@ -164,16 +164,16 @@ describe('issue 1846 开局内市场买卖同源结算与前置门控', () => {
     const muiscaBo = makeBo(
       [
         { vils: 3, actions: [{ type: 'gather', task: 'hunt', count: 2 }, { type: 'gather', task: 'wood', count: 1 }, { type: 'build', building: 70 }], note: '盖房', houseText: ['盖房'] },
-        { vils: 8, actions: [{ type: 'gather', task: 'hunt', count: 2 }, { type: 'gather', task: 'wood', count: 2 }, { type: 'gather', task: 'gold', count: 1 }, { type: 'build', building: 68 }, { type: 'build', building: 562 }], note: '黑暗' },
-        { vils: 8, phase: 'feudal-click', actions: [{ type: 'ageUp', age: 2 }], note: '点封' },
-        { vils: 8, phase: 'feudal', actions: [{ type: 'build', building: 84 }, { type: 'build', building: 103 }], note: '市场铁匠' },
-        { vils: 8, phase: 'castle-click', actions: [{ type: 'ageUp', age: 3 }], note: '点城' },
-        { vils: 8, phase: 'castle', actions: [{ type: 'build', building: 209 }, { type: 'build', building: 104 }], note: '大学修道院' },
-        { vils: 8, phase: 'imperial-click', actions: [{ type: 'ageUp', age: 4 }], note: '点帝' },
-        { vils: 8, phase: 'imperial', actions: [{ type: 'marketTrade', resource: 'Stone', direction: 'sell', lots: 1 }], note: '到帝免费行会卖石' },
+        { vils: 10, actions: [{ type: 'gather', task: 'hunt', count: 3 }, { type: 'gather', task: 'wood', count: 2 }, { type: 'gather', task: 'gold', count: 2 }, { type: 'build', building: 68 }, { type: 'build', building: 562 }, { type: 'build', building: 584 }], note: '黑暗' },
+        { vils: 10, phase: 'feudal-click', actions: [{ type: 'ageUp', age: 2 }], note: '点封' },
+        { vils: 10, phase: 'feudal', actions: [{ type: 'build', building: 84 }, { type: 'build', building: 103 }], note: '市场铁匠' },
+        { vils: 10, phase: 'castle-click', actions: [{ type: 'ageUp', age: 3 }], note: '点城' },
+        { vils: 10, phase: 'castle', actions: [{ type: 'build', building: 209 }, { type: 'build', building: 104 }], note: '大学修道院' },
+        { vils: 10, phase: 'imperial-click', actions: [{ type: 'ageUp', age: 4 }], note: '点帝' },
+        { vils: 10, phase: 'imperial', actions: [{ type: 'marketTrade', resource: 'Stone', direction: 'sell', lots: 1 }], note: '到帝免费行会卖石' },
       ],
       4,
-      8,
+      10,
     );
     const tlMuisca = simulateBuild(muiscaBo, 'Muisca', eco, {}, { walkTiles: 4, autoHouses: true });
     expect(tlMuisca.marketTrades?.length).toBe(1);

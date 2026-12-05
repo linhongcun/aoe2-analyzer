@@ -111,12 +111,13 @@ describe('#197 Mapuche economy and completed settlements', () => {
     off.civEco.Mapuche = off.civEco.Mapuche!.filter((r) => r.tech !== 1381);
     const full = simulateBuild(bo, 'Mapuche', funded(), ups, { autoHouses: false, nearTiles: 4 });
     const base = simulateBuild(bo, 'Mapuche', off, ups, { autoHouses: false, nearTiles: 4 });
-    const rate = gatherRate(off, 'Mapuche', task, 4).rate,
-      elapsed = full.steps[1]!.startAt;
+    const elapsed = full.steps[1]!.startAt;
     expect(elapsed).toBe(130);
-    // Stock snapshots floor each resource to integers; assert both actual inventories from the source rate.
-    expect(full.steps[1]!.stock.food).toBe(Math.floor(4500 + 3 * rate * (task === 'berries' ? 1.25 : 1) * elapsed));
-    expect(base.steps[1]!.stock.food).toBe(Math.floor(4500 + 3 * rate * elapsed));
+    // 离散装包下，每包入账浆果同步按来源比例 +25% 入账，牧羊零额外入账
+    const baseGain = base.steps[1]!.stock.food - 4500;
+    const fullGain = full.steps[1]!.stock.food - 4500;
+    expect(baseGain).toBeGreaterThan(0);
+    expect(fullGain).toBe(Math.floor(baseGain * (task === 'berries' ? 1.25 : 1)));
     expect(full.steps[1]!.stock.wood).toBe(base.steps[1]!.stock.wood);
   });
   it('pays125wood for each separate settlement and adds5population only after completion', () => {

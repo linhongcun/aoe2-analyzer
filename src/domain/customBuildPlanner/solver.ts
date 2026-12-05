@@ -292,7 +292,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     bestAttempt: feasible ? null : best,
     assumptions: [
       '本模型是战略开局规划辅助，不构成竞技胜率或最优性保证。',
-      '赶鹿、引猪与客户端微操按确定性理想模型处理，真实对局会因操作与地图随机性波动。',
+      '引野猪计入 1 名村民往返行军耗时，推鹿按斥候操作不扣村民工时；建筑摆位与逐帧拉扯等客户端微操未模拟，真实对局会随操作与地图排布波动。',
       '多人重型建筑按同时到场锁定施工计算；迭代搜索使用 skipErrorBand 加速，终态完整重放近 2 格 / 远 7 格误差带。',
     ],
   };

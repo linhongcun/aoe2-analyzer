@@ -153,7 +153,10 @@ export function emitFeudalTransitionLoop(input: {
   const slots = Math.max(1, addedTotal - startOffset);
   let remainingUnits = ft.count;
   const minWoodForFtFarms = unitWoodCost > 0 ? Math.max(feudalSplit.wood, 7) : Math.max(5, Math.min(feudalSplit.wood, 6));
-  const feudalFarmCap = Math.max(transitionFarms + 4, Math.min(Math.max(landingFood, 10), 14));
+  const feudalFarmCap =
+    unitWoodCost > 0
+      ? Math.max(transitionFarms + 2, Math.min(Math.max(landingFood + 2, 8), 10))
+      : Math.max(transitionFarms + 4, Math.min(Math.max(landingFood, 10), 14));
 
   for (let stepIdx = 0; stepIdx < addedTotal; stepIdx++) {
     const nextVil = state.assigned + 1;
@@ -168,9 +171,11 @@ export function emitFeudalTransitionLoop(input: {
       extra = campOnce('mining');
     } else if (now.wood < feudalSplit.wood) {
       task = 'wood';
-    } else {
+    } else if (state.farmsPlanned < feudalFarmCap) {
       task = 'farm';
       if (alloc.farm >= state.farmsPlanned) extra = [{ type: 'build', building: 50, count: 1 }];
+    } else {
+      task = 'wood';
     }
 
     if (stepIdx >= startOffset && remainingUnits > 0) {
@@ -331,11 +336,12 @@ export function appendFeudalLanding(input: {
   params: PlanParams;
   writer: ReturnType<typeof createPlanWriter>;
   feudalHeavy: { buildingId: number; count: number }[];
+  deferredFeudalBuilds?: { buildingId: number; count: number }[];
   feudalResearchWood: number;
   finalVils: number;
   builderPlans: BuilderPlan[];
 }) {
-  const { goal, params, writer, feudalHeavy, feudalResearchWood, finalVils, builderPlans } = input;
+  const { goal, params, writer, feudalHeavy, deferredFeudalBuilds = [], feudalResearchWood, finalVils, builderPlans } = input;
   const { alloc, state, addQueue, addSame, safeTransfer, addGradualFarms } = writer;
   emitMarketTrades(addSame, goal.market, 'feudal-market');
   if (feudalHeavy.length) {
@@ -345,17 +351,36 @@ export function appendFeudalLanding(input: {
     if (farmsStill > 0) addGradualFarms(farmsStill, 1, '渐进补齐封建稳态农田。', 4, simAfterLock, false);
     for (const task of queuedFuture) addQueue(1, task, '封建期补充稳态村民。');
   } else {
-    const keepWood = Math.max(params.landing.wood + 1, Math.min(feudalResearchWood, params.landing.wood + 2));
+    const foodHeavyFeudal = params.landing.gold === 0 && params.landing.food >= 12;
+    const keepWood = foodHeavyFeudal
+      ? Math.max(7, Math.min(feudalResearchWood, params.landing.wood + 1))
+      : Math.max(params.landing.wood + 1, Math.min(feudalResearchWood, params.landing.wood + 2));
     const remTrans = Math.max(0, params.transitionFarms - state.transitionFarmsPlanned);
-    if (remTrans > 0) addGradualFarms(remTrans, 1, '到达封建后补建过渡农田。', keepWood, undefined, true);
+    if (remTrans > 0) addGradualFarms(remTrans, 1, '到达封建后补建过渡农田。', keepWood, undefined, true, foodHeavyFeudal);
     const farmsStill = Math.max(0, params.landing.food - state.farmsPlanned);
-    const firstWave = Math.min(farmsStill, Math.max(1, Math.min(2, Math.floor(farmsStill * 0.5))));
-    if (firstWave > 0) addGradualFarms(firstWave, 1, '渐进铺设封建稳态农田。', keepWood);
+    const firstWave = Math.min(farmsStill, Math.max(2, Math.floor(farmsStill * (foodHeavyFeudal ? 0.5 : 0.6))));
+    if (firstWave > 0) addGradualFarms(firstWave, 1, '渐进铺设封建稳态农田。', keepWood, undefined, false, foodHeavyFeudal);
+    if (deferredFeudalBuilds.length) {
+      addSame(
+        '农田基底成形后建造封建军事产地建筑。',
+        deferredFeudalBuilds.map((b) => ({ type: 'build' as const, building: b.buildingId, count: b.count })),
+      );
+    }
     while (state.assigned < finalVils) {
       const now = resOf(alloc);
-      const task: Task =
-        now.wood < params.landing.wood ? 'wood' : now.gold < params.landing.gold ? 'gold' : now.stone < params.landing.stone ? 'stone' : 'farm';
-      addQueue(1, task, '封建期继续补齐稳态村民。');
+      const task: Task = foodHeavyFeudal
+        ? now.food < params.landing.food
+          ? 'farm'
+          : 'wood'
+        : now.wood < params.landing.wood
+          ? 'wood'
+          : now.gold < params.landing.gold
+            ? 'gold'
+            : now.stone < params.landing.stone
+              ? 'stone'
+              : 'farm';
+      const extra: Action[] = task === 'farm' && alloc.farm >= state.farmsPlanned ? [{ type: 'build', building: 50, count: 1 }] : [];
+      addQueue(1, task, '封建期继续补齐稳态村民。', extra);
     }
     const moreFarms = Math.max(0, params.landing.food - state.farmsPlanned);
     if (moreFarms > 0) addGradualFarms(moreFarms, 1, '继续补齐全部稳态农田。', Math.max(params.landing.wood, 6));

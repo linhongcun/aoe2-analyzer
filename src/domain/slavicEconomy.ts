@@ -1,6 +1,7 @@
 /** Evidence pinned DE185872; runtime DE188329 Slavic farm supply and independently removable tree bonus. */
 import type { BuildOrder } from './buildOrder';
 import type { EcoData } from './buildSim';
+import { FARM_PHYSICS } from './buildSimPhysics';
 
 export interface SlavicCommand {
   Type: number;
@@ -37,8 +38,8 @@ export interface SlavicContext {
   supplyMultiplier: number;
   reasons: string[];
 }
-export const SLAVIC_FARM_NOTE = '农田按供给上限连续估算，近距离可能低于原通用估算，不代表游戏内加成减益';
-export const SLAVIC_FARM_DETAIL = '斯拉夫农田先按携带与往返计算采集均速，再与独立供给上限取较小值；食物池启动、田块完成与人数绑定、耗尽和续种未模拟。';
+export const SLAVIC_FARM_NOTE = '农田按田内走动折损与斯拉夫供给上限校准计入';
+export const SLAVIC_FARM_DETAIL = '斯拉夫农田计入田内走动、边缘回仓与供给上限（+15%）；经典模板不模拟食物池启动、耗尽与续种。';
 export const SLAVIC_TEAM_NOTE = '团队军事建筑提供人口未模拟';
 export const SLAVIC_SOURCE_REASON = '斯拉夫农田或加成缺少完整已核来源，未计入';
 const PHYSICAL: SlavicFarm = {
@@ -259,6 +260,8 @@ export function slavicRowClass(row: Row, civ: string | undefined, context: Slavi
 }
 /** Supply replenishes independently of walking; cap AFTER the inherited average trip. */
 export function slavicFarmRate(context: SlavicContext | undefined, consumer: number): number {
-  return context?.physical ? Math.min(consumer, context.physical.farms[0]!.workRate * context.supplyMultiplier) : consumer;
+  return context?.physical
+    ? Math.min(consumer, context.physical.farms[0]!.workRate * context.supplyMultiplier)
+    : Math.min(consumer, FARM_PHYSICS.baseSupplyCap);
 }
 export const slavicHasFarmAssignment = (bo: BuildOrder): boolean => bo.steps.some((s) => s.actions.some((a) => a.type === 'gather' && a.task === 'farm'));

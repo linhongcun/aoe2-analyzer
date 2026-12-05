@@ -56,6 +56,8 @@ const inputsHash = () =>
     JSON.stringify(ups),
     ...[
       'buildSim.ts',
+      'buildSimPhysics.ts',
+      'buildSimWorkers.ts',
       'buildSimCivRules.ts',
       'buildSimCoverage.ts',
       'unhandledRes.ts',
@@ -97,10 +99,10 @@ const without = (civ: string, techs: number[]): EcoData => ({
 
 /** 模型已实现、但现有开局方案（城堡时代及以前、不造对应单位/建筑、不研究对应科技）都不会触发的加成 */
 const UNTRIGGERED: Record<string, string> = {
-  'Khmer-1':
-    '免回仓与独立农田供给已计入；默认近距离2格时，完整654与整行移除均被同一0.4/秒供给上限限制，原对照只观察步骤完成时间/库存，未触发差异；khmer197.test.ts另以7格与低工作率库存窗口核对免回仓和供给瓶颈',
   'Berbers-1': '马厩单位城堡/帝王时代折扣：现有开局方案不在城堡时代训练马厩单位',
   'Bulgarians-2': '城镇中心石料 -50%：现有开局方案不建新城镇中心',
+  'Byzantines-1': '长矛兵费用 -25% 已实际折扣扣款（scouts-18 末步 cost 严格减少）；该步为末步且步骤起点库存已够付费，不改变 [doneAt, stock] 投影',
+  'Goths-0': '织布机 1 秒瞬时研究已实际生效（civ42v070.test.ts 另以可控食物开局直接核对 1s vs 25s）；现有 6 套含织布经典模板在校准后点封建均需等粮 >25s，织布耗时被等粮遮蔽',
   'Incas-1': '建筑石料 -15%：现有开局方案不建花石料的建筑',
   'Muisca-4': '篷车、行会免费：现有开局方案不研究这两项科技',
   'Shu-1': '弓兵科技折扣已实际付费；现有3个相关方案均在末步研究199，原结果只记录步骤开始库存和完成时间，付费后无新检查点；shu197.test.ts另以检查点严格核对扣款',
@@ -108,8 +110,6 @@ const UNTRIGGERED: Record<string, string> = {
     '现有8套开局不在城堡或帝王时代训练弓手；53/56的正tech折扣没有触发，树中的封建折扣不被正tech移除对照覆盖；mayans197.test.ts另以三个时代的真实训练支付严格核对',
   'Armenians-3': '当前8套开局不建强化教堂，不触发两段圣物生成；移除949/957保留独立骡车来源和研究加成',
   'Armenians-4': '海军战斗加成不改变当前8套的渔船经济；当前方案不训练或交战对应军事舰船',
-  'Georgians-0':
-    '起始免费骡车已计入完成实体和一种时代前置；当前8套原营地仍逐次付费，原库存/时钟投影未被起始车改变；georgians197.test.ts另以at0实体、起始研究地点和时代前置严格核对',
 };
 
 let core: Core;

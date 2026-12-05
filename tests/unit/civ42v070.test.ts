@@ -85,9 +85,9 @@ describe('A 匈奴', () => {
     // #289：单独跑约 1 秒，但全量负载下到过 5.2 秒，超过默认 5 秒；只给这一条放宽，不动全局超时
   }, 20_000);
   it('A6 模型现值守护', () => {
-    expect(reach('scouts-18', 'Huns', 'feudal')).toBeCloseTo(537.7, 1);
-    expect(reach('drush-fc', 'Huns', 'castle')).toBeCloseTo(1005.2, 1);
-    expect(reach('fast-castle-boom', 'Huns', 'castle')).toBeCloseTo(913.8, 1);
+    expect(reach('scouts-18', 'Huns', 'feudal')).toBeCloseTo(556.2, 1);
+    expect(reach('drush-fc', 'Huns', 'castle')).toBeCloseTo(1055.0, 1);
+    expect(reach('fast-castle-boom', 'Huns', 'castle')).toBeCloseTo(946.6, 1);
   });
 });
 
@@ -111,9 +111,23 @@ describe('B 哥特', () => {
     }
     expect(civSimNotes(E, 'Goths').join('')).toContain('未核实');
   });
-  it('B3 织布机 1 秒（守护）：drush-fc 去掉 tech 343 后点封建晚 24 s（25 − 1）', () => {
+  it('B3 织布机 1 秒（守护）：去掉 tech 343 后织布接点封建严格晚 24 s（25 − 1）', () => {
     const noLoom = { ...E, civEco: { ...E.civEco, Goths: E.civEco.Goths!.filter((r) => (r as { tech?: number }).tech !== 343) } } as EcoData;
-    const c = (e: EcoData) => simulateBuild(bo('drush-fc'), 'Goths', e, ups).ageUps.find((a) => a.age === 'feudal')!.clickAt;
+    const bonusFood = { source: 'bonus' as const, age: 1 as const, effects: [{ kind: 'res' as const, op: 'add' as const, res: 91, v: 500 }] };
+    const probeEco = (base: EcoData): EcoData => ({
+      ...base,
+      ageReq: undefined,
+      civEco: { ...base.civEco, Goths: [...(base.civEco.Goths ?? []), bonusFood] },
+    });
+    const probe = {
+      ...bo('drush-fc'),
+      id: 'goths-loom-age-probe',
+      target: { age: 2 as const, vils: 3 },
+      steps: [
+        { vils: 3, phase: 'feudal-click' as const, actions: [{ type: 'gather' as const, task: 'sheep' as const, count: 3 }, { type: 'research' as const, tech: 22 }, { type: 'ageUp' as const, age: 2 as const }], note: 'loom+age' },
+      ],
+    };
+    const c = (e: EcoData) => simulateBuild(probe, 'Goths', probeEco(e), ups, { autoHouses: false }).ageUps.find((a) => a.age === 'feudal')!.clickAt;
     expect(c(noLoom) - c(E)).toBeCloseTo(24, 1);
   });
   it('B4 黑暗时代民兵 食 42.5（不取整）、金 17', () => {
@@ -131,9 +145,9 @@ describe('B 哥特', () => {
 });
 
 describe('D 按类别打折带出的其他文明（Steve 口径 PR 评论 6195034241）', () => {
-  it('印加 drush-fc：升封建 774.4（原 780.7）、升城堡 1024.5（原 1030.8）', () => {
-    expect(reach('drush-fc', 'Incas', 'feudal')).toBeCloseTo(774.4, 1);
-    expect(reach('drush-fc', 'Incas', 'castle')).toBeCloseTo(1024.5, 1);
+  it('印加 drush-fc：升封建 781.4、升城堡 1070.1（Issue 1869 物理校准口径）', () => {
+    expect(reach('drush-fc', 'Incas', 'feudal')).toBeCloseTo(781.4, 1);
+    expect(reach('drush-fc', 'Incas', 'castle')).toBeCloseTo(1070.1, 1);
   });
 });
 

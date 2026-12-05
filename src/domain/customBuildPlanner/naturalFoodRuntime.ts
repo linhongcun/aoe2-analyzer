@@ -1,6 +1,7 @@
 // 自定义模式有限自然食物池与实建/续种农田运行时；零外部运行时依赖。
 import type { Task } from '../buildOrder';
 import type { Stock } from '../buildSim';
+import { DROP_OFF_BERRIES } from '../buildSimPhysics';
 import type { CustomFarmConfig, NaturalFoodConfig } from './types';
 
 export type BuiltMap = ReadonlyMap<number, number>;
@@ -22,12 +23,13 @@ interface FarmPlot {
   capacity: number;
   active: boolean;
   reseedLeft: number;
+  ownerWorkerId: number | null;
 }
 
 const EPS = 1e-9;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
-const MILL_IDS = [68, 1734, 1711, 1720, 2556];
+const MILL_IDS: readonly number[] = DROP_OFF_BERRIES;
 
 const MEAT_ORDER: Record<'sheep' | 'boar' | 'deer' | 'hunt', readonly ('sheep' | 'boar' | 'deer')[]> = {
   sheep: ['sheep', 'boar', 'deer'],
@@ -111,6 +113,26 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     return actual;
   }
 
+  function drawNaturalSingle(
+    task: Task,
+    want: number,
+    yieldMul: number,
+    sheepYieldMul: number,
+    huntYieldMul: number,
+    born: number,
+    built: BuiltMap,
+    at: number,
+  ): { gained: number; depleted: boolean } {
+    if (want <= EPS) return { gained: 0, depleted: false };
+    if (task === 'berries') {
+      if (!berriesUnlocked(built)) return { gained: 0, depleted: false };
+      const gained = drawPool('berries', want / Math.max(yieldMul, EPS), yieldMul, pools.berries.count, at);
+      return { gained, depleted: pools.berries.remaining <= EPS };
+    }
+    const gained = collectNatural(task, want, yieldMul, sheepYieldMul, huntYieldMul, born, built, at);
+    return { gained, depleted: gained + EPS < want };
+  }
+
   function tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, completedTechs: ReadonlySet<number>) {
     let activeCount = 0;
     let reseedingCount = 0;
@@ -123,6 +145,7 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
           plot.remainingFood = plot.capacity;
           plot.active = true;
           plot.reseedLeft = 0;
+          plot.ownerWorkerId = null;
           reseedCount++;
         }
       }
@@ -142,6 +165,40 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
       need--;
     }
     if (fallow > 0) fallowVillagerSeconds += fallow * tick;
+  }
+
+  function drawFarmSingle(workerId: number, want: number): { gained: number; depleted: boolean } {
+    if (want <= EPS || farmPlots.length === 0) return { gained: 0, depleted: false };
+    let owned: FarmPlot | undefined;
+    let free: FarmPlot | undefined;
+    for (let i = 0; i < farmPlots.length; i++) {
+      const plot = farmPlots[i]!;
+      if (!plot.active || plot.remainingFood <= EPS) continue;
+      if (plot.ownerWorkerId === workerId) {
+        owned = plot;
+        break;
+      }
+      if (!free && plot.ownerWorkerId === null) free = plot;
+    }
+    const target = owned ?? free;
+    if (!target) return { gained: 0, depleted: false };
+    target.ownerWorkerId = workerId;
+    const drawn = Math.min(target.remainingFood, want);
+    target.remainingFood -= drawn;
+    if (target.remainingFood <= EPS) {
+      target.remainingFood = 0;
+      target.active = false;
+      target.ownerWorkerId = null;
+      return { gained: drawn, depleted: true };
+    }
+    return { gained: drawn, depleted: false };
+  }
+
+  function releaseFarmPlot(workerId: number) {
+    for (let i = 0; i < farmPlots.length; i++) {
+      const plot = farmPlots[i]!;
+      if (plot.ownerWorkerId === workerId) plot.ownerWorkerId = null;
+    }
   }
 
   function collectFarm(count: number, ratePerSec: number, tick: number): number {
@@ -176,12 +233,15 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     },
     addFarmPlot(completedTechs: ReadonlySet<number>, at: number) {
       const capacity = farmCapacity(completedTechs);
-      farmPlots.push({ remainingFood: capacity, capacity, active: true, reseedLeft: 0 });
+      farmPlots.push({ remainingFood: capacity, capacity, active: true, reseedLeft: 0, ownerWorkerId: null });
       firstFarmCompletedAt ??= r1(at);
     },
     collectNatural,
+    drawNaturalSingle,
     tickFarms,
     collectFarm,
+    drawFarmSingle,
+    releaseFarmPlot,
     naturalFoodState: () => pools,
     farmState: () => ({ plots: farmPlots, reseedCount, fallowVillagerSeconds, firstFarmPaidAt, firstFarmCompletedAt }),
     farmTrace() {

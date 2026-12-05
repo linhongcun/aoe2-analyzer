@@ -10,7 +10,6 @@ import {
   polishResearchSites,
   polishBuildingReady,
   polishBuildingPopulation,
-  polishStoneGold,
   polishNotes,
   POLISH_FARM_NOTE,
 } from '../../src/domain/polishEconomy';
@@ -257,11 +256,13 @@ describe('#197 Poles continuous stone co-production', () => {
       offEco = funded();
     offEco.civEco.Poles = offEco.civEco.Poles!.filter((r) => r.tech !== 805);
     const off = run(steps, offEco),
-      rate = gatherRate(E, 'Poles', 'stone', 4).rate,
-      elapsed = on.steps[1]!.startAt;
+      elapsed = on.steps[1]!.startAt,
+      percentage = row(E, 805).effects.find((effect) => effect.res === 241)!.v!;
     expect(elapsed).toBe(130);
-    expect(on.steps[1]!.stock.stone).toBe(Math.floor(200 + 3 * rate * elapsed));
-    expect(on.steps[1]!.stock.gold).toBe(Math.floor(100 + 3 * polishStoneGold(polishContext(E), 'stone', rate) * elapsed));
+    // 离散装包 + 未建采矿营地回 TC 远距下，每包入账石头同步按来源比例产出额外黄金，且不扣石头
+    const minedStone = on.steps[1]!.stock.stone - 200;
+    expect(minedStone).toBeGreaterThan(0);
+    expect(on.steps[1]!.stock.gold).toBe(Math.floor(100 + (minedStone * percentage) / 100));
     expect(off.steps[1]!.stock.gold).toBe(100);
     expect(on.steps[1]!.stock.stone).toBe(off.steps[1]!.stock.stone);
   });

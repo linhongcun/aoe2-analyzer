@@ -230,6 +230,9 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     isLockedConstruction(construction: object) {
       return locked.has(construction);
     },
+    lockedOriginsOf(construction: object): Partial<Record<Task, number>> | undefined {
+      return locked.get(construction)?.origins;
+    },
     progressLocked(construction: object, tick: number, builderMultiplier: number) {
       const meta = locked.get(construction);
       const c = construction as { progress: number; bt: number };
@@ -237,7 +240,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       c.progress += c.bt > 0 ? (tick * (meta.total + 2) * builderMultiplier) / (3 * c.bt) : 1;
       meta.villagerSeconds += meta.total * tick;
     },
-    completeConstruction(construction: object, at: number, alloc: Alloc) {
+    completeConstruction(construction: object, at: number, alloc: Alloc): Partial<Record<Task, number>> | null {
       const c = construction as { building: number; p?: object };
       if (c.building > 0) noteBuildingDone(c.building, at);
       const meta = locked.get(construction);
@@ -254,15 +257,45 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         });
         locked.delete(construction);
         lockedList.delete(construction);
+        return returned;
       } else if (c.building > 0 && paid) {
         buildingEvents.push({ building: c.building, startedAt: r1(paid.at), doneAt: r1(at), builders: 1, villagerSeconds: 0, returned: {} });
       }
+      return null;
     },
     extraPopulation(building: number) {
       return buildingPop[building] ?? 0;
     },
     tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number) {
       food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs);
+    },
+    drawWorkerNaturalFood(input: {
+      task: Task;
+      want: number;
+      yieldMul: number;
+      sheepYieldMul: number;
+      huntYieldMul: number;
+      born: number;
+      built: BuiltMap;
+      at: number;
+    }): { gained: number; depleted: boolean } {
+      if (!NATURAL_TASKS.has(input.task)) return { gained: input.want, depleted: false };
+      return food.drawNaturalSingle(
+        input.task,
+        input.want,
+        input.yieldMul,
+        input.sheepYieldMul,
+        input.huntYieldMul,
+        input.born,
+        input.built,
+        input.at,
+      );
+    },
+    drawWorkerFarmFood(workerId: number, want: number): { gained: number; depleted: boolean } {
+      return food.drawFarmSingle(workerId, want);
+    },
+    releaseFarmPlot(workerId: number) {
+      food.releaseFarmPlot(workerId);
     },
     collectPrimary(input: {
       task: Task;

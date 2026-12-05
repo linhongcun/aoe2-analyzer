@@ -11,6 +11,25 @@ import {
   mechanismTeamRowAllowed,
   mechanismGatherMarkerAllowed,
 } from './buildSimMechanisms';
+import {
+  ALL_DROP_OFF_BUILDING_IDS,
+  calibratedFarmTrip,
+  dropOffWalkTiles,
+  normalizeSiteDistanceOverrides,
+  resolveSiteDistances,
+  type SiteDistances,
+} from './buildSimPhysics';
+import { createWorkerPool, type TaskPhysicsEntry, type WorkerAgent, type WorkerFoodDraw } from './buildSimWorkers';
+export {
+  SITE_DISTANCE_KEYS,
+  SITE_DISTANCE_BOUNDS,
+  SITE_DISTANCE_PRESETS,
+  resolveSiteDistances,
+  validateSiteDistances,
+  calibratedFarmRate,
+  type SiteDistanceKey,
+  type SiteDistances,
+} from './buildSimPhysics';
 import { applyMod, baseMods, RES_START, RES_HUNT_FOOD, applyEffects } from './buildSimEffects';
 import { trainingCycle } from './trainingCycle';
 import { hasUniqueMayanTree } from './buildSimCivRules';
@@ -176,9 +195,9 @@ export function ageReqMain(node: AgeReqNode | null | undefined): { n: number; le
 export type UpgradeData = Record<number, [Cost, number]>;
 
 export interface SimParams {
-  /** 木/金/石到投放点的格数（1–10），默认 4 */
+  /** 已完工营地与采集点的单程回仓格数（1–10），默认 4；同时驱动未覆写 siteDistances 的单调派生 */
   walkTiles: number;
-  /** 羊、野猪/鹿、浆果、农田按「近」计算的格数，默认 2 */
+  /** 城镇中心周边近距回仓格数（羊、猪/鹿、农田与已建磨坊后的经典浆果），默认 2 */
   nearTiles: number;
   /** TC 闲置超过多少秒计为卡点，默认 2（严格大于） */
   idleThreshold: number;
@@ -186,6 +205,8 @@ export interface SimParams {
   team: boolean;
   /** 人口余量 ≤ 2 时自动补房子（社区开局通常写「按需盖房」）；默认开 */
   autoHouses: boolean;
+  /** 可选分资源 TC 到站点单程可走格数（tiles，[0, 60] 有限数）；显式覆写键在主跑与误差带重跑均锁定 */
+  siteDistances?: Partial<SiteDistances>;
 }
 export const WALK = { min: 1, max: 10, presets: { near: 2, mid: 4, far: 7 }, default: 4 } as const;
 export const DEFAULT_PARAMS: SimParams = { walkTiles: WALK.default, nearTiles: WALK.presets.near, idleThreshold: 2, team: false, autoHouses: true };
@@ -281,16 +302,18 @@ export interface BuildTimeline {
   model: { version: string; assumptions: string[] };
 }
 
-export const MODEL_VERSION = 'm2-0.1';
+export const MODEL_VERSION = 'm2-0.2';
 export const ASSUMPTIONS = [
-  '采集收入 = 携带量 ÷（携带量 ÷ 采集速率 + 往返走路时间），走路时间 = 2 × 格数 ÷ 村民移速；资源视为连续流入，不按整趟结算。',
-  '羊、野猪/鹿、浆果、农田按「近」距离计；木、金、石按所选走路距离计。',
-  '资源点不会耗尽；不计引猪、推鹿、找羊、放置建筑的微操时间；「hunt」（城镇中心下的肉类）按牧羊速率计。',
+  '离散搬运与强交：采集民采满单趟携带量并走回投放点后整趟入库，不按连续滴灌提前入账；仅城镇中心周边食物（羊、野猪、鹿、农田）在点时代或造村民缺食物时允许强交，远端木、金、石、浆果与渔船严禁强交。',
+  '农田实战校准：农田计入标准 3×3 田内走动、翻地换位与边缘回仓折损，并受农田建筑供给上限约束（通用无独轮约 6 人种田供 1 座城镇中心不断产）；按固定游戏数据规律近似，非客户端逐帧录屏统计。',
+  '行军与引猪：新村民赴远端资源区、跨资源区转岗（按正交路径估算）与开局找羊均计真实移动耗时，在途零产出且跨资源转岗不结算未交仓余量；引野猪扣 1 名村民往返工时，推鹿默认由斥候完成、不扣村民工时。',
+  '营地完工门控与距离：近/中/远预设与滑块同步缩放林、果、金、石、猪到城镇中心距离及营地回仓距离；伐木场、采矿营地、磨坊、大庄园、骡车（不含采果）与聚落完工前，对应采集民按回城镇中心远距交仓，完工后切回营地近距；未建多矿簇二维坐标与骡车完工后搬迁。',
+  '资源边界与微操：经典模板默认资源点不耗尽（自定义规划器另计有限自然食物池与腐损），城镇中心下泛称肉类按牧羊速率计；不计建筑摆位与逐帧拉扯等微操耗时。',
   '建造时间：n 个村民同建一座建筑用时 = 建造时间 × 3 ÷ (n + 2)；没有指定建造者时借 1 名村民建造，建完回原任务。',
   '自动补房：人口余量 ≤ 2 且没有在建房子时，借 1 名村民（优先伐木者）盖房，木材够 25 才盖（开局文字只写「按需盖房」的部分）。',
   '升级时代须先建完前置建筑（.dat 时代科技前置：封建/城堡/帝王各需前一时代任两种建筑，或城堡/营垒），没建完就等待并记为卡点；第二、三座城镇中心建成后不额外产村民。',
   '文明加成只计采集速率、携带量、移速、费用、训练/研究/建造时间、起始资源、免费科技；团队加成默认不计。',
-  '误差带：同一开局分别用近（2 格）和远（7 格）走路距离再跑两次，取早晚差值，前后不对称。',
+  '误差带：同一开局分别用近（2 格）和远（7 格）预设同步缩放未覆写资源点与营地回仓距离再跑两次，取早晚差值，前后不对称。',
 ];
 
 const TICK = 0.1;
@@ -326,7 +349,6 @@ const ECO_TASK: Record<Task, string> = {
   stone: 'stone',
   build: 'build',
 };
-const NEAR: Task[] = ['sheep', 'boar', 'deer', 'hunt', 'berries', 'farm', 'fish'];
 const TC = TC_BY_AGE[0]!;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
@@ -361,7 +383,7 @@ interface Construction {
   building: number;
   progress: number;
   bt: number;
-  borrowed?: Task;
+  borrowed?: WorkerAgent;
   step: number;
   p?: Pending;
   auto?: boolean;
@@ -418,11 +440,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   );
   const freeByAge: Record<number, string[]> = {};
   let age = 1;
-  const rateCache: Partial<Record<Task, number>> = {};
   let cachedFarmWood = -1;
   let cachedHouseBt = -1;
+  let workerPool: ReturnType<typeof createWorkerPool> | null = null;
   const resetRateCache = () => {
-    for (const k of ALLOC_KEYS) delete rateCache[k];
+    workerPool?.invalidateCache();
     cachedFarmWood = -1;
     cachedHouseBt = -1;
   };
@@ -479,16 +501,20 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     customRuntime?.onResearchComplete(id, at);
   };
   const stock: Stock = { ...m.start };
-  const alloc = Object.fromEntries((Object.keys(RES_TASK) as Task[]).map((t) => [t, 0])) as Record<Task, number>;
+  const alloc = Object.fromEntries(ALLOC_KEYS.map((t) => [t, 0])) as Record<Task, number>;
+  const sd = resolveSiteDistances(P.walkTiles, P.siteDistances);
+  const villagerSpeed = () => eco.villager.speed * m.speed;
+  const pool = createWorkerPool(alloc, sd, villagerSpeed());
+  workerPool = pool;
   let idleVils = 0;
   // 新村民任务队列
   const queue: Task[] = [];
   for (const st of bo.steps) for (const a of st.actions) if (a.type === 'gather' && !a.from) for (let i = 0; i < a.count; i++) queue.push(a.task);
   let born = 0;
   let steadyObserverVils = 0;
-  const assign = () => {
+  const assign = (at = 0) => {
     const t = queue.shift();
-    if (t) alloc[t]++;
+    if (t) pool.spawn(t, at, villagerSpeed());
     else idleVils++;
     born++;
     return t ?? null;
@@ -498,7 +524,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     steadyObserverVils++;
   };
   const startVils = mechanism.startingVillagers?.(scope) ?? 3;
-  for (let i = 0; i < startVils; i++) assign();
+  for (let i = 0; i < startVils; i++) assign(0);
   const tcPopulation = mechanism.townCenterPopulation?.(scope) ?? 5;
   let popCap = Math.min(200, tcPopulation + m.popBonus);
   let fishingShips = 0;
@@ -634,7 +660,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (!weiFamily) return;
     completedResearch.add(p.a.tech);
     for (const reward of weiRewardsForCompletedResearch(weiFamily, completedResearch, age, built.get(TC) ?? 0, rewardedWei)) {
-      const tasks = Array.from({ length: reward.count }, assign);
+      const tasks = Array.from({ length: reward.count }, () => assign(t));
       rewardedWei.add(reward.tech);
       bonusVillagerEvents.push({
         at: r1(t),
@@ -653,7 +679,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const completeBengaliAge = (p: Pending, t: number) => {
     if (p.a.type !== 'ageUp') return;
     for (const reward of bengaliRewardsForReachedAge(bengaliFamily ?? null, p.a.age, built.get(TC) ?? 0, rewardedBengalis)) {
-      const tasks = Array.from({ length: reward.count }, assign);
+      const tasks = Array.from({ length: reward.count }, () => assign(t));
       rewardedBengalis.add(reward.tech);
       bonusVillagerEvents.push({
         at: r1(t),
@@ -667,10 +693,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
   };
 
-  const rate = (t: Task): number => {
-    const hit = rateCache[t];
-    if (hit !== undefined) return hit;
-    const et = ECO_TASK[t];
+  const computeTaskPhysics = (task: Task): TaskPhysicsEntry => {
+    const et = ECO_TASK[task];
     const base = eco.villager.tasks[et]!;
     // 猎物倍率（res 268）只作用于狩猎：每次采集动作入账 ×倍率，等效于 workRate ×倍率
     const wr =
@@ -681,11 +705,41 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       (et === 'sheep' ? m.sheepFoodMul : 1) *
       (m.mayanProductivity[et] ?? 1);
     const carry = base.carry * (m.carry[et] ?? 1) * (m.carry.villager ?? 1) + (m.carry['add:' + et] ?? 0) + (m.carry['add:villager'] ?? 0);
-    const d = t === 'farm' && m.farmNoWalk ? 0 : NEAR.includes(t) ? P.nearTiles : P.walkTiles;
-    const average = effectiveGatherRate({ workRate: wr, carry, speed: eco.villager.speed * m.speed, walkTiles: d });
-    const val = mechanismFarmRate(scope, et, average);
-    rateCache[t] = val;
-    return val;
+    const spd = villagerSpeed();
+    if (task === 'farm') {
+      const rawTrip = calibratedFarmTrip({
+        workRate: wr,
+        carry,
+        speed: spd,
+        nearTiles: P.nearTiles,
+        farmNoWalk: m.farmNoWalk,
+        supplyCap: Number.POSITIVE_INFINITY,
+      });
+      const effRate = mechanismFarmRate(scope, 'farm', rawTrip.rawRate);
+      const cycleSec = effRate > 1e-9 ? carry / effRate : 0;
+      const gatherSec = Math.max(1e-9, cycleSec - 2 * rawTrip.dropSec);
+      const fillRate = effRate > 1e-9 ? (m.farmNoWalk ? effRate : carry / gatherSec) : 0;
+      return { fillRate, carryCap: carry, dropSec: rawTrip.dropSec, directDeposit: m.farmNoWalk };
+    }
+    const dTiles = dropOffWalkTiles(task, built, P.walkTiles, P.nearTiles, sd, m.farmNoWalk);
+    const dropSec = spd > 1e-9 ? dTiles / spd : 0;
+    return { fillRate: wr, carryCap: carry, dropSec, directDeposit: false };
+  };
+  const depositResource = (task: Task, res: Res, amount: number) => {
+    stock[res] += amount * (1 + (m.depositBonus[res] ?? 0));
+    if (m.foragerWood !== 0 || m.foragerFood !== 0 || m.lumberFood !== 0 || m.varangianGold !== 0 || scope.poles) {
+      for (let si = 0; si < SPECIAL_INCOME.length; si++) {
+        const extra = SPECIAL_INCOME[si]!.income?.(m, ECO_TASK[task], amount, scope);
+        if (!extra) continue;
+        for (const [extraRes, value] of Object.entries(extra) as [SpecialRes, number][]) stock[extraRes] += value;
+      }
+    }
+  };
+  const canPayWithForceDrop = (c: Stock, allowForceDrop: boolean): boolean => {
+    if (afford(c)) return true;
+    if (!allowForceDrop || !(c.food > 0)) return false;
+    pool.ensureCache(computeTaskPhysics);
+    return pool.tryForceDropFood(c, stock, m.depositBonus.food ?? 0, depositResource);
   };
   const actionCost = (a: Action): Stock => {
     if (a.type === 'build') {
@@ -710,21 +764,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     // 否则摘要「9:44 到达」和紧接的步骤行「9:45」会对不上（Reid/Steve #53）。只改记录值，不改模拟进程。
     const reached = ageUps.find((x) => x.reachAt > 0 && t - x.reachAt > 1e-9 && t - x.reachAt <= TICK + 1e-9);
     startAt[i] = reached ? reached.reachAt : r1(t);
+    pool.ensureCache(computeTaskPhysics);
     for (const a of st.actions) {
       if (a.type === 'gather') {
         if (a.from) {
-          const pool: Task[] = a.from === 'hunt' ? ['hunt', 'sheep', 'boar', 'deer'] : [a.from];
-          let left = a.count;
-          for (const k of pool) {
-            const n = Math.min(left, alloc[k]);
-            alloc[k] -= n;
-            left -= n;
-          }
-          alloc[a.task] += a.count - left;
+          const fromPool: Task[] = a.from === 'hunt' ? ['hunt', 'sheep', 'boar', 'deer'] : [a.from];
+          pool.transfer(fromPool, a.task, a.count, t, villagerSpeed(), customRuntime?.releaseFarmPlot);
         }
         continue;
       }
-      if (a.type === 'lure') continue;
+      if (a.type === 'lure') {
+        if (a.target === 'boar') pool.startLureBoar(villagerSpeed());
+        continue;
+      }
       if (a.type === 'train') {
         for (let k = 0; k < (a.count ?? 1); k++) {
           const p: Pending = { step: i, a: { ...a, count: 1 } };
@@ -766,7 +818,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             if (tcState?.kind === 'vil') pendingVils++;
             for (const x of unitBusy.values()) if (x.job.unit === VILLAGER_UNIT_ID) pendingVils++;
           }
-          if (popUsed() + pendingVils + 1 > popCap || !afford(c)) return null;
+          if (popUsed() + pendingVils + 1 > popCap || !canPayWithForceDrop(c, unit === VILLAGER_UNIT_ID)) return null;
           pay(c);
           if (unit !== VILLAGER_UNIT_ID) military++;
           const u = eco.units[unit]!;
@@ -786,19 +838,37 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     : null;
 
   const clickVilsByAge: Record<number, number | undefined> = { 2: clickVils(2), 3: clickVils(3), 4: clickVils(4) };
-  const collectArgs = {
-    task: 'hunt' as Task,
-    count: 0,
-    ratePerSec: 0,
-    tick: TICK,
-    yieldMul: 1,
-    born: 0,
-    built,
-    stock,
-    farmWoodCost: 60,
-    sheepYieldMul: 1,
-    huntYieldMul: 1,
-    at: 0,
+  let tickSheepYieldMul = 1;
+  let tickHuntYieldMul = 1;
+  let tickNow = 0;
+  const workerFoodDraw: WorkerFoodDraw | undefined = customRuntime
+    ? {
+        drawNatural: (task, want) =>
+          customRuntime.drawWorkerNaturalFood({
+            task,
+            want,
+            yieldMul:
+              task === 'sheep' || task === 'hunt'
+                ? tickSheepYieldMul
+                : task === 'boar' || task === 'deer'
+                  ? tickHuntYieldMul
+                  : task === 'berries'
+                    ? (m.mayanProductivity.berries ?? 1)
+                    : 1,
+            sheepYieldMul: tickSheepYieldMul,
+            huntYieldMul: tickHuntYieldMul,
+            born,
+            built,
+            at: tickNow,
+          }),
+        drawFarm: (workerId, want) => customRuntime.drawWorkerFarmFood(workerId, want),
+        releaseFarmPlot: (workerId) => customRuntime.releaseFarmPlot(workerId),
+      }
+    : undefined;
+  const depositFishingShip = (amount: number) => {
+    stock.food += amount * (1 + (m.depositBonus.food ?? 0));
+    const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', amount, scope)?.gold ?? 0;
+    if (shipGold) stock.gold += shipGold;
   };
   let t: number;
   let timedOut = false;
@@ -1092,7 +1162,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         p.blockedSince = undefined;
       }
       const c = actionCost(a);
-      if (!afford(c)) {
+      if (!canPayWithForceDrop(c, a.type === 'ageUp')) {
         if (p.blockedSince === undefined) {
           p.blockedSince = t;
           p.short = (Object.keys(c) as Res[]).filter((r) => stock[r] < c[r]).map((r) => ({ res: r, amount: Math.ceil(c[r] - stock[r]) }));
@@ -1124,8 +1194,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const bt = buildingTime(a.building);
         customRuntime?.noteBuildPaid(a.building, t, p);
         const locked = customRuntime?.startBuild({ pending: p, building: a.building, count: n, bt, alloc, at: t }) as Construction[] | null | undefined;
-        if (locked) constructions.push(...locked);
-        else for (let k = 0; k < n; k++) constructions.push({ building: a.building, progress: 0, bt, step: p.step, p });
+        if (locked) {
+          for (const item of locked) {
+            const origins = customRuntime!.lockedOriginsOf(item);
+            if (origins) pool.lockForConstruction(item, origins, customRuntime!.releaseFarmPlot);
+          }
+          constructions.push(...locked);
+        } else for (let k = 0; k < n; k++) constructions.push({ building: a.building, progress: 0, bt, step: p.step, p });
         if (a.building === HOUSE_ID) for (let k = 0; k < n; k++) housePaidAt.push(r1(t));
       } else if (a.type === 'train') {
         military++;
@@ -1187,13 +1262,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (!c.borrowed) {
             const st = c.step >= 0 ? bo.steps[c.step]! : undefined;
             const g = (c.auto ? { task: 'wood' as Task } : st?.actions.find((x) => x.type === 'gather' && !x.from)) as { task: Task } | undefined;
-            const cand = (
-              g && alloc[g.task] > 0 ? g.task : (Object.keys(alloc) as Task[]).filter((k) => k !== 'build').sort((a, b) => alloc[b] - alloc[a])[0]
-            )!;
-            if (alloc[cand] > 0) {
-              alloc[cand]--;
-              c.borrowed = cand;
-            } else continue;
+            const borrowed = pool.borrow(g?.task, customRuntime?.releaseFarmPlot);
+            if (borrowed) c.borrowed = borrowed;
+            else continue;
           }
           c.progress += c.bt > 0 ? (TICK * 3 * builderMultiplier) / (3 * c.bt) : 1;
         }
@@ -1203,10 +1274,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const c = constructions[i]!;
       if (c.progress < 1 - 1e-9) continue;
       constructions.splice(i, 1);
-      if (c.borrowed) alloc[c.borrowed]++;
+      if (c.borrowed) pool.releaseBorrowed(c.borrowed, t);
       if (c.building > 0) {
-        customRuntime?.completeConstruction(c, t, alloc);
+        const returned = customRuntime?.completeConstruction(c, t, alloc);
+        if (returned) pool.releaseLocked(c, returned, t, villagerSpeed());
         built.set(c.building, (built.get(c.building) ?? 0) + 1);
+        if (ALL_DROP_OFF_BUILDING_IDS.has(c.building)) pool.invalidateCache();
         if (!c.auto) buildingsDone.push({ building: c.building, at: r1(t) });
         if (c.building === HOUSE_ID) popCap = Math.min(200, popCap + 5);
         if (c.building === TC) popCap = Math.min(200, popCap + tcPopulation);
@@ -1253,10 +1326,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             unitBusy.delete(key);
             if (active.job.transitionIndex !== undefined) customRuntime?.noteTransitionFinished(active.job.transitionIndex, t);
             else customRuntime?.slotFinished(b, slot, active.job.unit, t);
-            if (active.job.unit === eco.fishingShip?.unit) fishingShips++;
+            if (active.job.unit === eco.fishingShip?.unit) {
+              fishingShips++;
+              pool.addFishingShip();
+            }
             if (!active.job.p && active.job.unit === VILLAGER_UNIT_ID && customRuntime) {
               if (customRuntime.isSteadyObserving() && born >= finalVils) assignObserver();
-              else assign();
+              else assign(t);
             }
             if (active.job.p) finish(active.job.p, t);
           }
@@ -1275,7 +1351,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           villagerEvents.push({ from: villagerStartedAt, to: r1(t), step: activeStep() });
           customRuntime?.slotFinished(109, 0, VILLAGER_UNIT_ID, t);
           if (customRuntime?.isSteadyObserving() && born >= finalVils) assignObserver();
-          else assign();
+          else assign(t);
         } else if (tcState.p) {
           const a = tcState.p.a;
           if (a.type === 'ageUp') {
@@ -1356,7 +1432,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (born < limit) {
           const c = costOf('unit', VILLAGER_UNIT_ID);
           if (popUsed() + 1 > popCap) cause = 'pop';
-          else if (!afford(c)) cause = 'food';
+          else if (!canPayWithForceDrop(c, true)) cause = 'food';
           else {
             pay(c);
             const villagerT = m.timeMul[`unit:${VILLAGER_UNIT_ID}`] ?? 1;
@@ -1385,48 +1461,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       tcIdleTotal += t - tcIdleFrom;
       tcIdleFrom = null;
     }
-    // 6) 采集（本 tick 结束时入账）
-    const sheepYieldMul = m.sheepFoodMul * (m.mayanProductivity[ECO_TASK.sheep] ?? 1);
-    const huntYieldMul = m.huntFoodMul * (m.mayanProductivity.hunt ?? 1);
+    // 6) 离散采集与在途推进（Issue 1869）
+    pool.ensureCache(computeTaskPhysics);
+    tickSheepYieldMul = m.sheepFoodMul * (m.mayanProductivity[ECO_TASK.sheep] ?? 1);
+    tickHuntYieldMul = m.huntFoodMul * (m.mayanProductivity.hunt ?? 1);
+    tickNow = t;
     if (customRuntime && cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
-    for (let ai = 0; ai < ALLOC_KEYS.length; ai++) {
-      const k = ALLOC_KEYS[ai]!;
-      const r = RES_TASK[k];
-      const cnt = alloc[k];
-      if (r && cnt > 0) {
-        const q = rate(k);
-        const rawGain = cnt * q * TICK;
-        let gained = rawGain;
-        if (customRuntime && r === 'food' && k !== 'fish') {
-          collectArgs.task = k;
-          collectArgs.count = cnt;
-          collectArgs.ratePerSec = q;
-          collectArgs.yieldMul =
-            k === 'sheep' || k === 'hunt'
-              ? sheepYieldMul
-              : k === 'boar' || k === 'deer'
-                ? huntYieldMul
-                : k === 'berries'
-                  ? (m.mayanProductivity.berries ?? 1)
-                  : 1;
-          collectArgs.born = born;
-          collectArgs.farmWoodCost = cachedFarmWood;
-          collectArgs.sheepYieldMul = sheepYieldMul;
-          collectArgs.huntYieldMul = huntYieldMul;
-          collectArgs.at = t;
-          gained = customRuntime.collectPrimary(collectArgs);
-        }
-        const specialScale = customRuntime && r === 'food' && k !== 'fish' && rawGain > 1e-9 ? Math.min(1, gained / rawGain) : 1;
-        stock[r] += gained * (1 + (m.depositBonus[r] ?? 0));
-        if (m.foragerWood !== 0 || m.foragerFood !== 0 || m.lumberFood !== 0 || m.varangianGold !== 0 || scope.poles) {
-          for (let si = 0; si < SPECIAL_INCOME.length; si++) {
-            const extra = SPECIAL_INCOME[si]!.income?.(m, ECO_TASK[k], q, scope);
-            if (!extra) continue;
-            for (const [res, value] of Object.entries(extra) as [SpecialRes, number][]) stock[res] += cnt * value * TICK * specialScale;
-          }
-        }
-      }
-    }
+    pool.tickWorkers(TICK, depositResource, workerFoodDraw);
     if (fishingShips && eco.fishingShip) {
       const fish = eco.fishingShip;
       const key = 'unit:' + fish.unit,
@@ -1435,10 +1476,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const carry = fish.carry * (m.carry[key] ?? 1) * (m.carry[cls] ?? 1) + (m.carry['add:' + key] ?? 0) + (m.carry['add:' + cls] ?? 0);
       const speed = fish.speed * (m.unitSpeed[key] ?? 1) * (m.unitSpeed[cls] ?? 1);
       if (wr > 0 && carry > 0 && speed > 0) {
-        const q = effectiveGatherRate({ workRate: wr, carry, speed, walkTiles: P.walkTiles, units: fishingShips });
-        stock.food += q * TICK;
-        const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', q, scope)?.gold ?? 0;
-        if (shipGold) stock.gold += shipGold * TICK;
+        pool.tickFishingShips(TICK, { fillRate: wr, carryCap: carry, dropSec: P.walkTiles / speed }, depositFishingShip);
       }
     }
     if (
@@ -1542,7 +1580,10 @@ export function simulateBuild(
   params: Partial<SimParams> = {},
   custom?: SimulateBuildCustom,
 ): BuildTimeline {
+  const siteDistances = normalizeSiteDistanceOverrides(params.siteDistances);
   const P: SimParams = { ...DEFAULT_PARAMS, ...params };
+  if (siteDistances) P.siteDistances = siteDistances;
+  else delete P.siteDistances;
   P.walkTiles = Math.min(WALK.max, Math.max(WALK.min, Math.round(P.walkTiles)));
   // #42 匈奴：人口不受房子限制 → 开局里的造房动作不执行、不扣木，自动补房也关掉；步骤数与编号不变
   const noHouses = civNoHouses(eco, civ);
@@ -1602,7 +1643,7 @@ export function simulateBuild(
     housePaidAt: R.housePaidAt,
     skippedHouseSteps: noHouses ? input.steps.flatMap((st, i) => (st.actions.some(isHouse) ? [i] : [])) : [],
     variant: null,
-    params: { ...P, carryModel: 'continuous-trip' },
+    params: { ...P, carryModel: 'discrete-trip' },
     ageUps,
     steps,
     buildingsDone: R.buildingsDone,
@@ -1738,13 +1779,17 @@ export function gatherRate(
     (ecoTask === 'sheep' ? m.sheepFoodMul : 1) *
     (m.mayanProductivity[ecoTask] ?? 1);
   const carry = base.carry * (m.carry[ecoTask] ?? 1) * (m.carry.villager ?? 1) + (m.carry['add:' + ecoTask] ?? 0) + (m.carry['add:villager'] ?? 0);
-  const average = effectiveGatherRate({
-    workRate,
-    carry,
-    speed: eco.villager.speed * m.speed,
-    walkTiles: tiles,
-    noReturnWalk: ecoTask === 'farm' && m.farmNoWalk,
-  });
+  const speed = eco.villager.speed * m.speed;
+  const average =
+    ecoTask === 'farm'
+      ? calibratedFarmTrip({ workRate, carry, speed, nearTiles: tiles, farmNoWalk: m.farmNoWalk, supplyCap: Number.POSITIVE_INFINITY }).rawRate
+      : effectiveGatherRate({
+          workRate,
+          carry,
+          speed,
+          walkTiles: tiles,
+          noReturnWalk: false,
+        });
   const rate = mechanismFarmRate(scope, ecoTask, average);
   let wood = 0;
   let food = 0;

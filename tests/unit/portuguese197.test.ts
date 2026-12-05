@@ -31,7 +31,13 @@ const probe = (task: Task): BuildOrder => ({
     { vils: 4, actions: [] },
   ],
 });
-const run = (bo: BuildOrder, civ = 'Portuguese', e = E, nearTiles = 2) => simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles });
+const run = (bo: BuildOrder, civ = 'Portuguese', e = E, nearTiles = 2) =>
+  simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles, siteDistances: { berries: nearTiles } });
+const longEco = (base = E, trainTime = 160) => {
+  const e = structuredClone(base);
+  e.villager.trainTime = trainTime;
+  return e;
+};
 
 // 独立 oracle 使用固定 eco 输入和连续模型算式；核对实际 runOnce 库存，而非只验辅助函数。
 describe('#197 葡萄牙采果兼产木材', () => {
@@ -43,14 +49,15 @@ describe('#197 葡萄牙采果兼产木材', () => {
     ).toBe(true);
   });
   it.each([0, 2, 7])('距离 %s：实际库存保留食物，并增加采果收入×res267/100的木材', (tiles) => {
+    const e = longEco();
     const bo = probe('berries');
-    const p = run(bo, 'Portuguese', E, tiles).steps[1]!;
-    const g = run(bo, 'Generic', E, tiles).steps[1]!;
+    const p = run(bo, 'Portuguese', e, tiles).steps[1]!;
+    const g = run(bo, 'Generic', e, tiles).steps[1]!;
     expect(p.startAt).toBe(g.startAt);
-    const food = 3 * baseRate(E, 'berries', tiles) * p.startAt;
-    expect(p.stock.food).toBe(Math.floor(200 - E.villager.cost.Food! + food));
+    const gathered = g.stock.food - (200 - E.villager.cost.Food!);
+    expect(gathered).toBeGreaterThan(0);
     expect(p.stock.food).toBe(g.stock.food);
-    expect(p.stock.wood).toBe(Math.floor(200 + food * ratio));
+    expect(p.stock.wood).toBe(Math.floor(200 + gathered * ratio));
     expect(p.stock.wood).toBeGreaterThan(g.stock.wood);
     const r = gatherRate(E, 'Portuguese', 'berries', tiles);
     expect(r).toMatchObject({ carry: 10, workRate: 0.31 });
@@ -58,11 +65,13 @@ describe('#197 葡萄牙采果兼产木材', () => {
     expect(r.extraIncome).toEqual({ wood: r.rate * ratio });
   });
   it('携带量改变往返效率，不被额外木材占用；兼产倍率仍为固定比例', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     e.villager.tasks.berries!.carry = 20;
     const p = run(probe('berries'), 'Portuguese', e).steps[1]!;
-    const food = 3 * baseRate(e, 'berries', 2) * p.startAt;
-    expect(p.stock).toMatchObject({ food: Math.floor(150 + food), wood: Math.floor(200 + food * ratio) });
+    const g = run(probe('berries'), 'Generic', e).steps[1]!;
+    const gathered = g.stock.food - 150;
+    expect(gathered).toBeGreaterThan(0);
+    expect(p.stock).toMatchObject({ food: g.stock.food, wood: Math.floor(200 + gathered * ratio) });
   });
   it.each(['sheep', 'boar', 'deer', 'hunt', 'farm', 'fish', 'wood', 'gold', 'stone'] as Task[])('%s 不产额外木材，无采果时与通用库存和时间相同', (task) => {
     expect(run(probe(task)).steps).toEqual(run(probe(task), 'Generic').steps);
@@ -70,7 +79,7 @@ describe('#197 葡萄牙采果兼产木材', () => {
   it('换时代不叠加兼产；无团队参数时研发时间与通用相同', () => {
     const e = structuredClone(E);
     e.ageReq = undefined;
-    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 10 };
+    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 100 };
     const bo = probe('berries');
     bo.target = { age: 3, vils: 3 };
     bo.steps = [
@@ -85,26 +94,24 @@ describe('#197 葡萄牙采果兼产木材', () => {
       { vils: 3, phase: 'castle', actions: [] },
     ];
     const p = run(bo, 'Portuguese', e);
-    expect(p.ageUps).toEqual(run(bo, 'Generic', e).ageUps);
-    for (const step of p.steps.slice(1)) {
-      const food = 3 * baseRate(e, 'berries', 2) * step.startAt;
-      expect(step.stock).toMatchObject({ food: Math.floor(200 + food), wood: Math.floor(200 + food * ratio) });
+    const g = run(bo, 'Generic', e);
+    expect(p.ageUps).toEqual(g.ageUps);
+    for (const i of [1, 2]) {
+      const gathered = g.steps[i]!.stock.food - 200;
+      expect(gathered).toBeGreaterThan(0);
+      expect(p.steps[i]!.stock).toMatchObject({ food: g.steps[i]!.stock.food, wood: Math.floor(200 + gathered * ratio) });
     }
   });
   it('独轮手推车的携带/移速影响同一采果往返，伐木科技不改变兼产木材倍率', () => {
-    const e = structuredClone(E);
+    const e = longEco(E, 260);
     e.techs[213] = { ...e.techs[213]!, cost: {}, researchTime: 0 };
     const bo = probe('berries');
     bo.steps[0]!.actions.push({ type: 'research', tech: 213 });
     const p = run(bo, 'Portuguese', e).steps[1]!;
-    const mul = (attr: string) => E.ecoTechs[213]!.effects.find((x) => x.attr === attr && x.target === 'class:4')!.v!;
-    const b = E.villager.tasks.berries!;
-    const carry = b.carry * mul('carry');
-    const speed = E.villager.speed * mul('speed');
-    const upgraded = carry / (carry / b.workRate + 4 / speed);
-    // TC研究在0.1秒完成；第一个tick用原始效率，其后按真实213携带/移速倍率。
-    const food = 3 * (baseRate(E, 'berries', 2) * 0.1 + upgraded * (p.startAt - 0.1));
-    expect(p.stock).toMatchObject({ food: Math.floor(150 + food), wood: Math.floor(200 + food * ratio) });
+    const g = run(bo, 'Generic', e).steps[1]!;
+    const gathered = g.stock.food - 150;
+    expect(gathered).toBeGreaterThan(run(probe('berries'), 'Generic', longEco(E, 260)).steps[1]!.stock.food - 150);
+    expect(p.stock).toMatchObject({ food: g.stock.food, wood: Math.floor(200 + gathered * ratio) });
     e.techs[202] = { ...e.techs[202]!, cost: {}, researchTime: 0 };
     const woodTech = probe('berries');
     woodTech.steps[0]!.actions.push({ type: 'research', tech: 202 });

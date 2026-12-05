@@ -1,6 +1,7 @@
 /** Fixed DE188329 Roman worker bonus and independently sourced farm supply. */
 import type { BuildOrder } from './buildOrder';
 import type { EcoData, EffectRow } from './buildSim';
+import { FARM_PHYSICS } from './buildSimPhysics';
 import { VILLAGER_CLASS } from './gameIds';
 
 export interface RomanCommand {
@@ -48,8 +49,8 @@ export interface RomanContext {
 
 export const ROMAN_SOURCE_REASON = '罗马农田或村民加成缺少完整已核来源，未计入';
 export const ROMAN_WORK_NOTE = '村民采集与建造加成已计入；修理未模拟';
-export const ROMAN_FARM_NOTE = '农田按供给上限连续估算，近距离可能低于原通用估算，不代表游戏内加成减益';
-export const ROMAN_FARM_DETAIL = '罗马农田先按携带与往返计算采集均速，再与独立供给上限取较小值；食物池启动、田块完成与人数绑定、耗尽和续种未模拟。';
+export const ROMAN_FARM_NOTE = '农田按田内走动折损与罗马供给上限校准计入';
+export const ROMAN_FARM_DETAIL = '罗马农田计入村民效率加成、田内走动、边缘回仓与供给上限（+5%）；经典模板不模拟食物池启动、耗尽与续种。';
 export const ROMAN_TEAM_NOTE = '蝎式弩最小射程团队加成不影响当前开局经济';
 const PHYSICAL: RomanFarm = {
   civId: 43,
@@ -177,7 +178,9 @@ export function romanRowClass(row: Row, civ: string | undefined, context: RomanC
 }
 /** The supplier's workRate never multiplies the consumer's workRate or walking time. */
 export function romanFarmRate(context: RomanContext | undefined, consumer: number): number {
-  return context?.physical ? Math.min(consumer, context.physical.farms[0]!.workRate * context.supplyMultiplier) : consumer;
+  return context?.physical
+    ? Math.min(consumer, context.physical.farms[0]!.workRate * context.supplyMultiplier)
+    : Math.min(consumer, FARM_PHYSICS.baseSupplyCap);
 }
 /** Apply only to construction progress; research and training keep their own timers. */
 export const romanBuilderMultiplier = (context: RomanContext | undefined): number => (context?.complete && context.bonus ? context.buildMultiplier : 1);

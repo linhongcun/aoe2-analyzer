@@ -151,9 +151,9 @@ export function computeAdvancedSeeds(input: {
     const freeFeudal = goal.civ === 'Bengalis' ? 2 : 0;
     const freeCastle = goal.civ === 'Bengalis' ? 2 : 0;
     const minClick = Math.max(25, startVils + 22);
-    click = Math.max(minClick, 26);
-    added = 2 + freeFeudal;
-    const minCastleAdded = freeCastle + 4;
+    click = Math.max(minClick, 27);
+    added = 8 + freeFeudal;
+    const minCastleAdded = freeCastle + 6;
     const needImpClick = Math.max(click + added + minCastleAdded, totalSteady - postVils);
     castleAdded = Math.max(minCastleAdded, Math.min(15, needImpClick - click - added));
     // 高消耗直帝（如火枪+手推炮需 46~50 村）先适度提高黑暗/封建人口，首轮即接近稳态总需求

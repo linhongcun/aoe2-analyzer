@@ -86,10 +86,10 @@ describe('TC idle threshold (strictly > 2 s)', () => {
 
 describe('hand-computed resource shortfall', () => {
   // 3 个开局村民全部吃羊（近 = 2 格），不再造村民，立即点封建（500 食物）。
-  // 起始食物 200 -> 缺口 300。
-  // 单人收入 = 10 ÷ (10 ÷ 0.33 + 2x2 ÷ 0.8) = 10 ÷ 35.3030 = 0.283262/秒；3 人 = 0.849785/秒。
-  // 每 0.1 秒入账 0.0849785，需 ⌈300 ÷ 0.0849785⌉ = 3531 个步长 -> 第 353.1 秒付清，等待 353.1 秒；
-  // 研究 130 秒 -> 483.1 秒到达封建。
+  // 起始食物 200 -> 缺口 300；开局找羊 4.0 ÷ 0.8 = 5.0 秒。
+  // 单趟填包 10 ÷ 0.33 = 30.303s（304 ticks = 30.4s），单程回仓 2 ÷ 0.8 = 2.5s，完整一趟 35.4s。
+  // 前 9 趟 3 人共入库 270 食（耗时 5.0 + 9×35.4 = 323.6s），第 10 趟在 30.4s 采满 10×3 = 30 食后由点时代强交立即凑齐 500 食 -> 第 354.0 秒付清；
+  // 研究 130 秒 -> 484.0 秒到达封建。
   const bo: BuildOrder = {
     id: 'hand-case',
     name: { zh: '手算', en: 'hand' },
@@ -113,12 +113,12 @@ describe('hand-computed resource shortfall', () => {
       },
     ],
   };
-  it('food short 300, waits 353.1 s, Feudal at 483.1 s', () => {
+  it('food short 300, waits 354.0 s, Feudal at 484.0 s', () => {
     // 无文明加成、不自动补房；手算用例只验资源等待，去掉前置建筑条件（前置另有护栏用例）
     const r = simulateBuild(bo, 'Generic', { ...E, ageReq: undefined }, ups, { autoHouses: false });
     const a = r.steps[0]!.anomalies.find((x) => x.type === 'resource_short')!;
-    expect(a).toMatchObject({ resource: 'food', shortfall: 300, from: 0, waitSec: 353.1, reasonZh: '食物差 300（等待 约 353.1 秒）' });
-    expect(r.ageUps[0]).toMatchObject({ age: 'feudal', clickAt: 353.1, reachAt: 483.1 });
+    expect(a).toMatchObject({ resource: 'food', shortfall: 300, from: 0, waitSec: 354, reasonZh: '食物差 300（等待 约 354 秒）' });
+    expect(r.ageUps[0]).toMatchObject({ age: 'feudal', clickAt: 354, reachAt: 484 });
     expect(r.steps[0]!.anomalies.some((x) => x.type === 'idle_tc')).toBe(false);
   });
 });
@@ -188,7 +188,7 @@ describe('end-to-end idle_tc', () => {
     const idle = sim(bo).anomalies.filter((a) => a.type === 'idle_tc');
     expect(idle.length).toBeGreaterThan(0);
     expect(idle[0]!.waitSec).toBeGreaterThan(2);
-    expect(sim(bo, 'Britons', { idleThreshold: 50 }).anomalies.some((a) => a.type === 'idle_tc')).toBe(false);
+    expect(sim(bo, 'Britons', { idleThreshold: 120 }).anomalies.some((a) => a.type === 'idle_tc')).toBe(false);
   });
 });
 
@@ -201,7 +201,7 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
     e.civEco[civ] = e.civEco[civ]!.filter((r) => (r as { tech?: number }).tech !== tech);
     return e;
   };
-  it('丹麦人交食物 +5%（1494 / res 299）：到封建早于现状 673.5 秒', () => expect(feudal('Danes')).toBeLessThan(673.5));
+  it('丹麦人交食物 +5%（1494 / res 299）：到封建早于通用 726.5 秒', () => expect(feudal('Danes')).toBeLessThan(feudal('Generic')));
   it('去掉 1494 后到封建应更慢（加成确实生效）', () => expect(feudal('Danes', without('Danes', 1494))).toBeGreaterThan(feudal('Danes')));
   it('马来升级时代时间 ×0.6（634）：到封建早于不列颠', () => expect(feudal('Malay')).toBeLessThan(feudal('Britons')));
   it('意大利升级时代 −15%、穆伊斯卡进城堡黄金 −50%：到城堡时库存比通用多', () => {
@@ -236,7 +236,7 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
     expect(simulateBuild(fcb, 'Tatars', e, ups, { walkTiles: 4 }).ageUps).toEqual(
       simulateBuild(fcb, 'Tatars', without('Tatars', 704), ups, { walkTiles: 4 }).ageUps,
     );
-    expect(feudal('Tatars')).toBeLessThan(700);
+    expect(feudal('Tatars')).toBeLessThan(750);
   });
   it('按 tech 整条判定：混入一条未实现效果，整条 tech 都不生效', () => {
     const e = structuredClone(E);

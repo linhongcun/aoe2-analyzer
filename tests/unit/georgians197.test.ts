@@ -195,12 +195,15 @@ describe('#197 格鲁吉亚起始免费骡车与显式付费骡车', () => {
       { vils: 3, phase: 'castle', actions: [] },
     ]);
     const data = fastAge();
-    data.techs[102]!.researchTime = 80;
+    data.techs[102]!.researchTime = 160;
     const noStandardEffect = structuredClone(data);
     noStandardEffect.ecoTechs[202]!.effects = [];
-    const actual = run(order, data);
-    const standard = run(order, data, 'Generic');
-    const unresearchedRate = run(order, noStandardEffect, 'Generic');
+    // 格鲁吉亚开局自带免费骡车（1808，天然是合法伐木投放建筑），用 siteDistances.wood=4 消除无伐木场距离差，纯隔离 202 研究倍率。
+    const simEq = (civ: string, ecoData: EcoData) =>
+      simulateBuild(order, civ, ecoData, ups, { autoHouses: false, siteDistances: { wood: 4 } });
+    const actual = simEq('Georgians', data);
+    const standard = simEq('Generic', data);
+    const unresearchedRate = simEq('Generic', noStandardEffect);
     for (const timeline of [actual, standard, unresearchedRate]) {
       expect(timeline.anomalies.filter((anomaly) => anomaly.type === 'timeout')).toEqual([]);
       expect(timeline.steps[3]!.startAt).toBeGreaterThan(timeline.steps[1]!.doneAt + E.villager.trainTime);

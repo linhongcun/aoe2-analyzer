@@ -23,8 +23,8 @@ describe('#197 孟加拉真实人口与公开说明', () => {
   it.each([
     ['scouts-18', 'feudal', 20, 21, 25],
     ['archers-19', 'feudal', 21, 22, 25],
-    ['fast-castle-knights', 'castle', 27, 28, 30],
-    ['fast-castle-boom', 'castle', 27, 28, 30],
+    ['fast-castle-knights', 'castle', 27, 28, 35],
+    ['fast-castle-boom', 'castle', 27, 28, 35],
   ] as const)('%s actual%s summary includes the arrival gift once', (id, age, vils, used, cap) => {
     const bo = buildOrders.find((bo) => bo.id === id)!;
     const tl = simulateBuild(bo, 'Bengalis', eco as unknown as EcoData, ups);

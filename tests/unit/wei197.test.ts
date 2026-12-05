@@ -4,7 +4,7 @@ import eco from '../../data/game/eco.json';
 import units from '../../data/game/units.json';
 import { buildOrders } from '../../src/data/buildOrders';
 import type { BuildOrder, Step } from '../../src/domain/buildOrder';
-import { civSimNotes, gatherRate, simSupport, simulateBuild, type BuildTimeline, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { civSimNotes, simSupport, simulateBuild, type BuildTimeline, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { gatherModel } from '../../src/domain/realCost';
 import { validateDocument } from '../../scripts/content-schema.mjs';
 
@@ -142,14 +142,14 @@ describe('#197 魏真实研究完成赠村民', () => {
     expect(events(run(researchProbe(), e, false, 'Bengalis'))).toEqual([]);
   });
   it.each([
-    ['feudal-drush-18', 1, 602.1],
+    ['feudal-drush-18', 1, 623.7],
     ['hybrid-fish-18', 0, null],
-    ['maa-archers-18', 1, 686.5],
-    ['scouts-18', 2, 667.2],
-    ['archers-19', 1, 609.4],
-    ['fast-castle-boom', 3, 761.3],
-    ['fast-castle-knights', 2, 761.3],
-    ['drush-fc', 2, 1050.8],
+    ['maa-archers-18', 1, 726.3],
+    ['scouts-18', 2, 701.8],
+    ['archers-19', 1, 626.9],
+    ['fast-castle-boom', 3, 811.8],
+    ['fast-castle-knights', 2, 811.8],
+    ['drush-fc', 2, 1090.1],
   ] as const)('actual %s yields%s free events and preserves first completion%s', (id, count, firstAt) => {
     const tl = simulateBuild(
       buildOrders.find((bo) => bo.id === id)!,
@@ -178,20 +178,35 @@ describe('#197 魏真实研究完成赠村民', () => {
   it('free worker follows remaining task and gathers in same completion tick, no50food charge', () => {
     const e = setup();
     const tl = run(researchProbe([202], 4, 2), e);
-    const r = gatherRate(e, 'Generic', 'gold', 2).rate;
-    expect(tl.steps[2]).toMatchObject({ startAt: 1.2, stock: { food: 150, gold: Math.floor(100 + r * (3 * 1.2 + 0.1)) }, villagers: { gold: 4, idle: 0 } });
+    // 离散装包 + 出生走动下，1.2s 尚未完成首趟交仓，但免费村民已零食费加入 gold 队列
+    expect(tl.steps[2]).toMatchObject({ startAt: 1.2, stock: { food: 150, gold: 100 }, villagers: { gold: 4, idle: 0 } });
     expect(events(tl)[0]!.task).toBe('gold');
     expect(tl.villagerEvents).toHaveLength(1);
+    // 长窗口对照：免费金农真正完成多趟交仓，同检查点时刻金库存严格高于无赠送对照
+    const longEco = setup([202], 1);
+    longEco.techs[102] = { ...longEco.techs[102]!, cost: {}, researchTime: 120 };
+    const longBo = probe(
+      [
+        { vils: 3, actions: [{ type: 'gather', task: 'gold', count: 3 }, { type: 'ageUp', age: 2 }] },
+        { vils: 3, phase: 'feudal', actions: [{ type: 'research', tech: 202 }, { type: 'gather', task: 'gold', count: 1 }, { type: 'ageUp', age: 3 }] },
+        { vils: 3, phase: 'castle', actions: [] },
+      ],
+      4,
+    );
+    const longWei = simulateBuild(longBo, 'Wei', longEco, ups, { autoHouses: false, walkTiles: 2, nearTiles: 2, siteDistances: { gold: 2 } });
+    const longCtrl = simulateBuild(longBo, 'Wei', noRewards(longEco), ups, { autoHouses: false, walkTiles: 2, nearTiles: 2, siteDistances: { gold: 2 } });
+    expect(longWei.steps[2]!.startAt).toBe(longCtrl.steps[2]!.startAt);
+    expect(longWei.steps[2]!.stock.gold).toBeGreaterThan(longCtrl.steps[2]!.stock.gold);
   });
-  it('before/after observer pins stock50 and gold131 independently of whole research step', () => {
+  it('before/after observer pins stock50 and gold100 before first discrete deposit independently of whole research step', () => {
     const e = setup();
     e.techs[202]!.cost = structuredClone(E.techs[202]!.cost);
     const bo = researchProbe([202], 5);
     bo.steps.splice(2, 0, { vils: 3, actions: [] }, { vils: 4, actions: [{ type: 'gather', task: 'gold', count: 1 }] });
     const tl = run(bo, e);
     expect(tl.steps[2]).toMatchObject({ startAt: 0.3, pop: { used: 4 }, stock: { food: 50 } });
-    expect(tl.steps[3]).toMatchObject({ startAt: 1.2, pop: { used: 5 }, stock: { food: 50, gold: 101 }, villagers: { gold: 4 } });
-    expect(tl.steps[4]).toMatchObject({ startAt: 25.2, pop: { used: 6, cap: 5 }, stock: { food: 50, gold: 131 }, villagers: { gold: 4, idle: 1 } });
+    expect(tl.steps[3]).toMatchObject({ startAt: 1.2, pop: { used: 5 }, stock: { food: 50, gold: 100 }, villagers: { gold: 4 } });
+    expect(tl.steps[4]).toMatchObject({ startAt: 25.2, pop: { used: 6, cap: 5 }, stock: { food: 50, gold: 100 }, villagers: { gold: 4, idle: 1 } });
     expect(tl.villagerEvents).toEqual([{ from: 0.1, to: 25.1, step: 3 }]);
   });
   it('zero food at completion does not block or charge the free villager', () => {

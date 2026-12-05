@@ -51,8 +51,18 @@ describe('#42 放开：升时代/经济科技时间与费用', () => {
     const r = buildOrders.map((b) => [JSON.stringify(sim.simulateBuild(b, 'Vietnamese', E, ups, { walkTiles: 4 }).steps.map((s) => s.doneAt)), JSON.stringify(sim.simulateBuild(b, 'Vietnamese', noTree('Vietnamese'), ups, { walkTiles: 4 }).steps.map((s) => s.doneAt))]);
     expect(r.some(([a, b]) => a !== b)).toBe(true);
   });
-  it('哥特 343 织布机瞬间完成：drush-fc 去掉 343 后时间线必须不同', () => {
-    expect(JSON.stringify(run('drush-fc', 'Goths').steps.map((s) => s.doneAt))).not.toBe(JSON.stringify(run('drush-fc', 'Goths', without('Goths', 343)).steps.map((s) => s.doneAt)));
+  it('哥特 343 织布机瞬间完成：可控食物开局去掉 343 后织布机完成时间严格晚 24 秒', () => {
+    const probe = {
+      ...bo('scouts-18'),
+      id: 'goths-loom-probe',
+      target: { age: 2 as const, vils: 3 },
+      steps: [
+        { vils: 3, actions: [{ type: 'gather' as const, task: 'sheep' as const, count: 3 }, { type: 'research' as const, tech: 22 }], note: 'loom' },
+      ],
+    };
+    const fast = sim.simulateBuild(probe, 'Goths', E, ups, { walkTiles: 4 }).steps[0]!.doneAt!;
+    const slow = sim.simulateBuild(probe, 'Goths', without('Goths', 343), ups, { walkTiles: 4 }).steps[0]!.doneAt!;
+    expect(slow - fast).toBeCloseTo(24, 1);
   });
 });
 

@@ -49,25 +49,40 @@ describe('#19 分享卡 buildShareCard', () => {
     expect(c.cells[1]).toEqual({ label: '主要卡点', value: sum.main, accent: true, sub: sum.sub, valueParts: [expect.any(String), expect.any(String)] });
     expect(c.cells[1]!.valueParts!.join(' ')).toBe(sum.main);
     expect(c.cells[2]).toEqual({ label: '城镇中心闲置', value: `约 ${formatClock(view.tcIdleTotal)}`, accent: false, sub: null });
-    // Jony 验收要点 1（SPEC）
-    expect(c.title).toBe('法兰克·速升城堡暴经济，约 15:32 到城堡，卡在木材');
+    // Jony 验收要点 1（SPEC；Issue 1869 物理校准后口径）
+    expect(c.title).toBe('法兰克·速升城堡暴经济，约 16:30 到城堡，卡在木材');
     expect(c.cells.map((x) => [x.value, x.sub])).toEqual([
-      ['约 15:32', '误差 14:32–17:09'],
-      ['卡在木材 约 5:04', '第 5 步'],
-      ['约 0:43', null],
+      ['约 16:30', '误差 15:04–17:50'],
+      ['卡在木材 约 6:30', '第 5 步'],
+      ['约 1:36', null],
     ]);
     expect(c.basis).toBe(`按法兰克计 · 走路 4 格 · 游戏版本 ${__DATA_SOURCES__.patch.build}`);
     expect(c.url).toBe('linhongcun.github.io/aoe2-analyzer/builds/fast-castle-boom/?civ=Franks');
   });
 
-  it('卡人口：显示开始时间；无范围时误差行为 null（整行不渲染）（scouts-18 · 法兰克 · 关自动建房）', () => {
-    const { c } = card('scouts-18', 'Franks', '法兰克', false);
-    expect(c.title).toBe('法兰克·18 人口侦察骑兵速攻，约 9:13 到封建，卡人口');
-    expect(c.cells[0].sub).toBeNull();
-    expect(c.cells.map((x) => x.value)).toEqual(['约 9:13', '卡人口 约 10:38 起', '约 0:00']);
+  it('卡人口：显示开始时间；非零误差带随距离呈现，无范围时误差行为 null（scouts-18 · 法兰克 · 关自动建房）', () => {
+    const { c, view, target, targetZh } = card('scouts-18', 'Franks', '法兰克', false);
+    expect(c.title).toBe('法兰克·18 人口侦察骑兵速攻，约 9:32 到封建，卡人口');
+    expect(c.cells[0].sub).toBe('误差 9:31–9:34');
+    expect(c.cells.map((x) => x.value)).toEqual(['约 9:32', '卡人口 约 11:25 起', '约 0:05']);
     expect(c.cells[1].sub).toBe('第 13 步');
     expect(c.basis).toContain('关自动建房');
     expect(c.url).toMatch(/&house=0$/);
+    const zeroBand = buildShareCard({
+      view,
+      target: { ...target!, errSec: { early: 0, late: 0 } },
+      boId: 'scouts-18',
+      boNameZh: buildOrders.find((b) => b.id === 'scouts-18')!.name.zh,
+      civEn: 'Franks',
+      civZh: '法兰克',
+      targetZh,
+      dist: WALK.default,
+      defaultDist: WALK.default,
+      house: false,
+      patchBuild: __DATA_SOURCES__.patch.build,
+      siteRoot: 'linhongcun.github.io/aoe2-analyzer/',
+    });
+    expect(zeroBand.cells[0].sub).toBeNull();
   });
 
   it('琥珀最多 2 处', () => {

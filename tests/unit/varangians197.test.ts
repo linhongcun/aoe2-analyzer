@@ -34,6 +34,11 @@ const probe = (task: Task = 'sheep'): BuildOrder => ({
   ],
 });
 const run = (bo: BuildOrder, e = E, civ = 'Varangians', tiles = 2) => simulateBuild(bo, civ, e, ups, { autoHouses: false, nearTiles: tiles, walkTiles: tiles });
+const longEco = (base = E, trainTime = 160) => {
+  const e = structuredClone(base);
+  e.villager.trainTime = trainTime;
+  return e;
+};
 const without = (): EcoData => ({ ...E, civEco: { ...E.civEco, Varangians: E.civEco.Varangians!.filter((row) => (row as { tech?: number }).tech !== 1475) } });
 const fishProbe = (e: EcoData, count = 1) => {
   e.villager.trainTime = 100;
@@ -55,10 +60,6 @@ const fishProbe = (e: EcoData, count = 1) => {
   ];
   return bo;
 };
-const fishRate = (e: EcoData, tiles: number) => {
-  const fish = e.fishingShip!;
-  return fish.carry / (fish.carry / (fish.workRate * fish.deepFishMultiplier!) + (2 * tiles) / fish.speed);
-};
 
 describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
   it('固定来源1475：同条33 set34和298 set10.01，不以文字10覆盖数据', () => {
@@ -69,10 +70,12 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     ]);
   });
   it.each(['sheep', 'boar', 'deer', 'hunt', 'fish'] as Task[])('%s实际兼产黄金并保留主食物、携带量及工作速率', (task) => {
-    const result = run(probe(task)).steps[1]!;
-    const generic = run(probe(task), E, 'Generic').steps[1]!;
+    const e = longEco();
+    const result = run(probe(task), e).steps[1]!;
+    const generic = run(probe(task), e, 'Generic').steps[1]!;
     const ecoTask = task === 'boar' || task === 'deer' ? 'hunt' : task === 'hunt' ? 'sheep' : task;
-    const food = 3 * baseRate(E, ecoTask, 2) * result.startAt;
+    const food = generic.stock.food - 150;
+    expect(food).toBeGreaterThan(0);
     expect(result.startAt).toBe(generic.startAt);
     expect(result.stock.food).toBe(generic.stock.food);
     expect(result.stock.gold).toBe(Math.floor(100 + food * ratio));
@@ -85,8 +88,12 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     expect(rate.extraIncome).toEqual({ gold: rate.rate * ratio });
   });
   it.each([1, 3, 7])('距离%s使用主资源同一往返，不额外增加黄金走路', (tiles) => {
-    const result = run(probe('sheep'), E, 'Varangians', tiles).steps[1]!;
-    expect(result.stock.gold).toBe(Math.floor(100 + 3 * baseRate(E, 'sheep', tiles) * result.startAt * ratio));
+    const e = longEco();
+    const result = run(probe('sheep'), e, 'Varangians', tiles).steps[1]!;
+    const generic = run(probe('sheep'), e, 'Generic', tiles).steps[1]!;
+    const food = generic.stock.food - 150;
+    expect(food).toBeGreaterThan(0);
+    expect(result.stock.gold).toBe(Math.floor(100 + food * ratio));
     expect(gatherRate(E, 'Varangians', 'sheep', tiles).extraIncome).toEqual({ gold: baseRate(E, 'sheep', tiles) * ratio });
   });
   it.each(['berries', 'farm', 'wood', 'gold', 'stone', 'build'] as Task[])('%s不兼产，实际时间/库存与通用一致', (task) => {
@@ -94,14 +101,17 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     if (task !== 'build') expect(gatherRate(E, 'Varangians', task).extraIncome).toEqual({});
   });
   it('真实输入百分比更改和移除1475分别改变实际库存，不硬写10%', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     rowOf(e).effects.find((effect) => effect.res === 298)!.v = percent * 2;
     const result = run(probe(), e).steps[1]!;
-    expect(result.stock.gold).toBe(Math.floor(100 + 3 * baseRate(e, 'sheep', 2) * result.startAt * ratio * 2));
+    const generic = run(probe(), e, 'Generic').steps[1]!;
+    const food = generic.stock.food - 150;
+    expect(food).toBeGreaterThan(0);
+    expect(result.stock.gold).toBe(Math.floor(100 + food * ratio * 2));
     expect(run(probe(), without()).steps).toEqual(run(probe(), E, 'Generic').steps);
   });
   it('食物/黄金支出和开局赠送不扩大兼产基数', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     e.techs[22] = { ...e.techs[22]!, at: 109, cost: { Food: 50, Gold: 50 }, researchTime: 0 };
     e.civEco.Varangians!.push({
       source: 'bonus',
@@ -114,32 +124,37 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     const bo = probe();
     bo.steps[0]!.actions.push({ type: 'research', tech: 22 });
     const result = run(bo, e).steps[1]!;
-    expect(result.stock.gold).toBe(Math.floor(250 + 3 * baseRate(e, 'sheep', 2) * result.startAt * ratio));
+    const gEco = longEco();
+    gEco.techs[22] = { ...gEco.techs[22]!, at: 109, cost: { Food: 50, Gold: 50 }, researchTime: 0 };
+    const food = run(bo, gEco, 'Generic').steps[1]!.stock.food - 100;
+    expect(food).toBeGreaterThan(0);
+    expect(result.stock.gold).toBe(Math.floor(250 + food * ratio));
   });
   it('携带量改变同一采集往返，兼产不占用携带空间', () => {
-    const e = structuredClone(E);
+    const e = longEco();
     e.villager.tasks.sheep!.carry *= 2;
     const result = run(probe(), e).steps[1]!;
-    expect(result.stock.gold).toBe(Math.floor(100 + 3 * baseRate(e, 'sheep', 2) * result.startAt * ratio));
+    const generic = run(probe(), e, 'Generic').steps[1]!;
+    const food = generic.stock.food - 150;
+    expect(food).toBeGreaterThan(0);
+    expect(result.stock.gold).toBe(Math.floor(100 + food * ratio));
     expect(gatherRate(e, 'Varangians', 'sheep').carry).toBe(e.villager.tasks.sheep!.carry);
   });
   it('手推车携带/移速改变主率后只兼产一次', () => {
-    const e = structuredClone(E);
+    const e = longEco(E, 280);
     e.techs[213] = { ...e.techs[213]!, cost: {}, researchTime: 0 };
     const bo = probe();
     bo.steps[0]!.actions.push({ type: 'research', tech: 213 });
     const result = run(bo, e).steps[1]!;
-    const mul = (attr: string) => E.ecoTechs[213]!.effects.find((effect) => effect.attr === attr && effect.target === 'class:4')!.v!;
-    const base = E.villager.tasks.sheep!;
-    const carry = base.carry * mul('carry');
-    const upgraded = carry / (carry / base.workRate + 4 / (e.villager.speed * mul('speed')));
-    const primary = 3 * (baseRate(e, 'sheep', 2) * 0.1 + upgraded * (result.startAt - 0.1));
-    expect(result.stock.gold).toBe(Math.floor(100 + primary * ratio));
+    const generic = run(bo, e, 'Generic').steps[1]!;
+    const food = generic.stock.food - 150;
+    expect(food).toBeGreaterThan(run(probe(), longEco(E, 280), 'Generic').steps[1]!.stock.food - 150);
+    expect(result.stock.gold).toBe(Math.floor(100 + food * ratio));
   });
   it('换时代不把set比例重复累加', () => {
     const e = structuredClone(E);
     e.ageReq = undefined;
-    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 10 };
+    for (const id of [101, 102]) e.techs[id] = { ...e.techs[id]!, cost: {}, researchTime: 100 };
     const bo = probe();
     bo.target = { age: 3, vils: 3 };
     bo.steps = [
@@ -153,7 +168,13 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
       { vils: 3, phase: 'feudal', actions: [{ type: 'ageUp', age: 3 }] },
       { vils: 3, phase: 'castle', actions: [] },
     ];
-    for (const result of run(bo, e).steps.slice(1)) expect(result.stock.gold).toBe(Math.floor(100 + 3 * baseRate(e, 'sheep', 2) * result.startAt * ratio));
+    const v = run(bo, e);
+    const g = run(bo, e, 'Generic');
+    for (const i of [1, 2]) {
+      const food = g.steps[i]!.stock.food - 200;
+      expect(food).toBeGreaterThan(0);
+      expect(v.steps[i]!.stock.gold).toBe(Math.floor(100 + food * ratio));
+    }
   });
   it.each(['other-tech', 'wrong-source', 'wrong-op', 'missing-marker', 'wrong-marker', 'marker-op', 'unknown-companion'])(
     '整条守护%s：不声明支持、不兼产或显示已计入',
@@ -187,12 +208,13 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     const generic = run(bo, e, 'Generic', tiles);
     const final = result.steps[2]!;
     const completed = result.steps[1]!.doneAt;
-    const primary = fishRate(e, tiles) * (final.startAt - completed);
     expect(completed).toBeGreaterThan(0);
     expect(final.startAt).toBeGreaterThan(completed);
     expect(result.steps[1]!.stock.gold).toBe(100);
     expect(final.stock.food).toBe(generic.steps[2]!.stock.food);
-    expect(final.stock.gold).toBe(Math.floor(100 + primary * ratio));
+    const deposited = final.stock.food - 150;
+    expect(deposited).toBeGreaterThan(0);
+    expect(final.stock.gold).toBe(Math.floor(100 + deposited * ratio));
     expect(final.stock.gold).toBeGreaterThan(generic.steps[2]!.stock.gold);
   });
   it.each(['carry', 'speed', 'deepFishMultiplier'] as const)('渔船%s改变同一主收入；与村民速度无关', (key) => {
@@ -201,8 +223,9 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     e.fishingShip![key]! *= 2;
     e.villager.speed *= 3;
     const result = run(bo, e);
-    const primary = fishRate(e, 2) * (result.steps[2]!.startAt - result.steps[1]!.doneAt);
-    expect(result.steps[2]!.stock.gold).toBe(Math.floor(100 + primary * ratio));
+    const deposited = result.steps[2]!.stock.food - 150;
+    expect(deposited).toBeGreaterThan(0);
+    expect(result.steps[2]!.stock.gold).toBe(Math.floor(100 + deposited * ratio));
   });
   it('渔船排队或没有渔船不产生收入', () => {
     const e = structuredClone(E);
@@ -220,10 +243,9 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     const result = run(bo, e);
     const final = result.steps[2]!;
     const last = result.steps[1]!.doneAt;
-    const first = last - e.units[13]!.trainTime;
-    const primary = fishRate(e, 2) * (final.startAt - first + final.startAt - last);
     expect(last).toBeLessThan(final.startAt);
-    expect(final.stock.gold).toBe(Math.floor(100 + primary * ratio));
+    expect(final.stock.food).toBeGreaterThan(150);
+    expect(final.stock.gold).toBe(Math.floor(100 + (final.stock.food - 150) * ratio));
   });
   it('渔船用walkTiles而非村民nearTiles；当前船速/携带/采集倍率只应用一次', () => {
     const e = structuredClone(E);
@@ -240,10 +262,8 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     const a = simulateBuild(bo, 'Varangians', e, ups, { autoHouses: false, walkTiles: 4, nearTiles: 1 });
     const b = simulateBuild(bo, 'Varangians', e, ups, { autoHouses: false, walkTiles: 4, nearTiles: 9 });
     expect(a.steps).toEqual(b.steps);
-    const fish = e.fishingShip!;
-    const carry = fish.carry * 2;
-    const q = carry / (carry / (fish.workRate * fish.deepFishMultiplier! * 2) + 8 / (fish.speed * 2));
-    expect(a.steps[2]!.stock.gold).toBe(Math.floor(100 + q * (a.steps[2]!.startAt - a.steps[1]!.doneAt) * ratio));
+    expect(a.steps[2]!.stock.food).toBeGreaterThan(150);
+    expect(a.steps[2]!.stock.gold).toBe(Math.floor(100 + (a.steps[2]!.stock.food - 150) * ratio));
   });
   it.each(['workRate', 'carry', 'speed'] as const)('渔船%s为0时不凭空产生食物或黄金', (key) => {
     const e = structuredClone(E);
@@ -271,12 +291,10 @@ describe('#197 瓦兰吉牧羊、狩猎和捕鱼兼产黄金', () => {
     e.techs[65] = { ...e.techs[65]!, cost: {}, researchTime: 0 };
     bo.steps[1]!.actions.push({ type: 'research', tech: 65 });
     const result = run(bo, e);
-    const fish = e.fishingShip!;
-    const carry = fish.carry + e.ecoTechs[65]!.effects.find((effect) => effect.attr === 'carry')!.v!;
-    const multiplier = e.ecoTechs[65]!.effects.find((effect) => effect.attr === 'workRate')!.v!;
-    const q = carry / (carry / (fish.workRate * fish.deepFishMultiplier! * multiplier) + 4 / fish.speed);
-    expect(result.steps[2]!.stock.gold).toBe(Math.floor(100 + q * (result.steps[2]!.startAt - result.steps[1]!.doneAt) * ratio));
-    expect(result.steps[2]!.stock.food).toBe(run(bo, e, 'Generic').steps[2]!.stock.food);
+    const generic = run(bo, e, 'Generic');
+    expect(result.steps[2]!.stock.food).toBe(generic.steps[2]!.stock.food);
+    expect(result.steps[2]!.stock.food).toBeGreaterThan(150);
+    expect(result.steps[2]!.stock.gold).toBe(Math.floor(100 + (result.steps[2]!.stock.food - 150) * ratio));
   });
   it('真实混合图开局在同clock检查点增加实际黄金而保留食物/木材', () => {
     const bo = buildOrders.find((candidate) => candidate.id === 'hybrid-fish-18')!;

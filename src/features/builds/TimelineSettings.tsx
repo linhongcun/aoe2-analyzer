@@ -66,7 +66,9 @@ export function TimelineSettings({
           {noNeedZh}
         </span>
       )}
-      <span className="note tl-setnote">羊和浆果按近距离计，其他资源按所选距离计{!q.house && ' · 关掉可以看到不造房会卡在哪'}</span>
+      <span className="note tl-setnote">
+        近/中/远及滑块同步联动各资源点与回仓距离；城镇中心旁羊与农田按近距计{!q.house && ' · 关掉可以看到不造房会卡在哪'}
+      </span>
     </div>
   );
 }

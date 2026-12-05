@@ -31,9 +31,9 @@ function withHorseCost(e: EcoData, food: number, wood: number): EcoData {
 
 /** issue 对照：按原价扣马轭 → 免费之后。第三个是去掉这条加成后应回到的时间。 */
 const OPENINGS = [
-  ['scouts-18', 686.0, 715.7],
-  ['fast-castle-boom', 1034.7, 1060.8],
-  ['fast-castle-knights', 1012.6, 1047.7],
+  ['scouts-18', 718.8, 744.9],
+  ['fast-castle-boom', 1090.7, 1113.9],
+  ['fast-castle-knights', 1070.7, 1088.6],
 ] as const;
 
 describe('#358 法兰克磨坊科技免费计入开局模拟', () => {

@@ -4,7 +4,8 @@ import { ECO } from '../../data/eco';
 import { buildingAge, litTreeIds } from '../availabilityAge';
 import { productionBuildings, productionTechAge, type ProductionConfig } from '../production';
 import { trainingAtBuilding } from '../unitTrainingSites';
-import type { EcoData } from '../buildSim';
+import type { EcoData, SimParams } from '../buildSim';
+import { validateSiteDistances } from '../buildSimPhysics';
 import type { CustomBuildPlannerContext, GoalValidationError, MilestoneBuildingGoal, NormalizedCustomBuildGoal, ValidationResult } from './types';
 import { checkGunpowderUnlock, isHindustaniGrandTrunk, validateFeudalTransition, validateMarketGoal } from './validateAdvanced';
 
@@ -198,12 +199,19 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   if (!int(mapFood.sheep, 0, 16) || !int(mapFood.boar, 0, 4) || !int(mapFood.berries, 0, 12) || ![0, 1, 2, 3].includes(mapFood.deerCount))
     errors.push(err('invalid_map_food', 'mapFood', '自然食物数量越界。'));
   const sp = goal.simParams ?? {};
-  const simParams = {
+  const siteCheck = validateSiteDistances(sp.siteDistances);
+  if (!siteCheck.ok) {
+    errors.push(
+      err('invalid_sim_params', siteCheck.key ? `simParams.siteDistances.${siteCheck.key}` : 'simParams.siteDistances', siteCheck.reasonZh),
+    );
+  }
+  const simParams: SimParams = {
     walkTiles: sp.walkTiles ?? 4,
     nearTiles: sp.nearTiles ?? 2,
     idleThreshold: sp.idleThreshold ?? 2,
     team: sp.team ?? false,
     autoHouses: goal.civ === 'Huns' ? false : (sp.autoHouses ?? true),
+    ...(siteCheck.ok && siteCheck.value ? { siteDistances: siteCheck.value } : {}),
   };
   if (!int(simParams.walkTiles, 1, 10) || !int(simParams.nearTiles, 0, 10) || !(simParams.idleThreshold >= 0 && simParams.idleThreshold <= 30))
     errors.push(err('invalid_sim_params', 'simParams', '模拟距离或闲置阈值越界。'));
