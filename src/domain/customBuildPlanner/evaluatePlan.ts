@@ -110,13 +110,27 @@ export function initialParams(
   const feudalLock = ov.phaseSplits?.feudal ?? {};
   const castleLock = ov.phaseSplits?.castle ?? {};
   const sumLock = (m: Partial<Record<Res, number>>) => RES.reduce((s, r) => s + (m[r] ?? 0), 0);
+  const allLocked = (m: Partial<Record<Res, number>>) => RES.every((r) => m[r] !== undefined);
+  const feudalAvail = goal.targetAge === 3 ? castleClick : finalVils;
   let conflict: PlanBlocker | null = null;
-  if (sumLock(darkLock) > click)
-    conflict = makeBlocker('override_conflict', `黑暗阶段覆写分配之和 ${sumLock(darkLock)} 超过点封村民数 ${click}。`, '调低黑暗分配或提高点封村民数。');
-  else if (sumLock(feudalLock) > (goal.targetAge === 3 ? castleClick : finalVils))
-    conflict = makeBlocker('override_conflict', `封建阶段覆写分配之和 ${sumLock(feudalLock)} 超过封建可用村民数。`, '调低封建分配或增加封建村民数。');
-  else if (sumLock(castleLock) > finalVils)
-    conflict = makeBlocker('override_conflict', `城堡阶段覆写分配之和 ${sumLock(castleLock)} 超过落地总村民数 ${finalVils}。`, '调低城堡分配或放宽村民上限。');
+  if (sumLock(darkLock) > click || (allLocked(darkLock) && sumLock(darkLock) !== click))
+    conflict = makeBlocker(
+      'override_conflict',
+      `黑暗阶段覆写分配之和 ${sumLock(darkLock)} 与点封村民数 ${click} 冲突。`,
+      '调低或放开至少一项黑暗分配，或调整点封村民数。',
+    );
+  else if (sumLock(feudalLock) > feudalAvail || (allLocked(feudalLock) && sumLock(feudalLock) !== feudalAvail))
+    conflict = makeBlocker(
+      'override_conflict',
+      `封建阶段覆写分配之和 ${sumLock(feudalLock)} 与封建可用村民数 ${feudalAvail} 冲突。`,
+      '调低或放开至少一项封建分配，或调整封建村民数。',
+    );
+  else if (sumLock(castleLock) > finalVils || (allLocked(castleLock) && sumLock(castleLock) !== finalVils))
+    conflict = makeBlocker(
+      'override_conflict',
+      `城堡阶段覆写分配之和 ${sumLock(castleLock)} 与落地总村民数 ${finalVils} 冲突。`,
+      '放开至少一项城堡资源覆写或使四项之和匹配落地村民数。',
+    );
 
   const landingLock = goal.targetAge === 3 ? castleLock : feudalLock;
   const landing = allocateLanding(finalVils, steady.requiredVillagersExact, landingLock);
@@ -297,12 +311,16 @@ export function applyFeedback(
   escalate: boolean,
 ): boolean {
   const ov = goal.overrides;
-  const landingLock = goal.targetAge === 3 ? (ov.phaseSplits?.castle ?? {}) : (ov.phaseSplits?.feudal ?? {});
-  const syncLandingTotal = (prefer: Res) => {
+  const darkLock = ov.phaseSplits?.dark ?? {};
+  const feudalLock = ov.phaseSplits?.feudal ?? {};
+  const landingLock = goal.targetAge === 3 ? (ov.phaseSplits?.castle ?? {}) : feudalLock;
+  const allLocked = (m: Partial<Record<Res, number>>) => RES.every((r) => m[r] !== undefined);
+  const syncLandingTotal = (prefer: Res): boolean => {
     const wantTotal = plannedFinalVils(goal, params.feudalClickVils, params.feudalAddedVils, params.heavyBuilders, eco);
     let diff = wantTotal - stockSum(params.landing);
     while (diff > 0) {
-      const target = landingLock[prefer] === undefined ? prefer : (RES.find((r) => landingLock[r] === undefined) ?? prefer);
+      const target = landingLock[prefer] === undefined ? prefer : RES.find((r) => landingLock[r] === undefined);
+      if (!target) return false;
       params.landing[target] += 1;
       diff -= 1;
     }
@@ -310,21 +328,21 @@ export function applyFeedback(
       const donor = [...RES]
         .filter((r) => landingLock[r] === undefined && params.landing[r] > 0)
         .sort((a, b) => params.landing[b] - steady.requiredVillagersExact[b] - (params.landing[a] - steady.requiredVillagersExact[a]))[0];
-      if (!donor) break;
+      if (!donor) return false;
       params.landing[donor] -= 1;
       diff += 1;
     }
+    return true;
   };
   const addTotalVil = (to: Res): boolean => {
-    if (goal.targetAge === 3 && ov.feudalAddedVils === undefined && params.feudalAddedVils < 15) {
+    if (allLocked(landingLock)) return false;
+    if (goal.targetAge === 3 && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 15) {
       params.feudalAddedVils += 1;
-      syncLandingTotal(to);
-      return true;
+      return syncLandingTotal(to);
     }
-    if (ov.feudalClickVils === undefined && params.feudalClickVils < 40) {
+    if (ov.feudalClickVils === undefined && !allLocked(darkLock) && !(goal.targetAge === 3 && allLocked(feudalLock)) && params.feudalClickVils < 40) {
       params.feudalClickVils += 1;
-      syncLandingTotal(to);
-      return true;
+      return syncLandingTotal(to);
     }
     return false;
   };

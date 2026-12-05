@@ -161,9 +161,12 @@ export function generateCandidatePlan(
     );
   }
 
-  // --- 2) 点击封建（绝不在 ageUp 前压入农田） ---
+  // --- 2) 点击封建（绝不在 ageUp 前压入农田；先落调人步骤再写检查点确保 step.split 与动作后 alloc 一致） ---
+  if (Object.keys(params.phaseSplits.dark ?? {}).length) {
+    const darkMove = safeTransfer(darkSplit, 'hunt');
+    if (darkMove.length) addSame('按黑暗覆写分配调整点封前村民岗位。', darkMove);
+  }
   const clickActions: Action[] = [];
-  if (Object.keys(params.phaseSplits.dark ?? {}).length) clickActions.push(...safeTransfer(darkSplit, 'hunt'));
   if (goal.techs.loom === 'dark' && !loomAtOpening) clickActions.push({ type: 'research', tech: 22 });
   clickActions.push({ type: 'ageUp', age: 2 });
   addSame('达到点封人口后立即点击封建时代。', clickActions, 'feudal-click', { split: splitOfAlloc(alloc) });
@@ -311,10 +314,11 @@ export function generateCandidatePlan(
         state.transitionFarmsPlanned < params.transitionFarms,
       );
     }
-    const castleClickActs: Action[] = [];
-    if (Object.keys(params.phaseSplits.feudal ?? {}).length) castleClickActs.push(...safeTransfer(feudalSplit, state.farmsPlanned > 0 ? 'farm' : 'hunt'));
-    castleClickActs.push({ type: 'ageUp', age: 3 });
-    addSame('备足资源与前置后点击城堡时代。', castleClickActs, 'castle-click', { split: splitOfAlloc(alloc) });
+    if (Object.keys(params.phaseSplits.feudal ?? {}).length) {
+      const feudalMove = safeTransfer(feudalSplit, state.farmsPlanned > 0 ? 'farm' : 'hunt');
+      if (feudalMove.length) addSame('按封建覆写分配调整点城前村民岗位。', feudalMove);
+    }
+    addSame('备足资源与前置后点击城堡时代。', [{ type: 'ageUp', age: 3 }], 'castle-click', { split: splitOfAlloc(alloc) });
 
     // --- 城堡研究 160s 黄金窗口 ---
     const castleHeavy = goal.requiredBuildings.filter((x) => HEAVY_IDS.has(x.buildingId));

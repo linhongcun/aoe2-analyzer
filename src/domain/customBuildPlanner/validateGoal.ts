@@ -78,6 +78,8 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       continue;
     }
     if ([82, 109].includes(row.buildingId) && row.count > 2) errors.push(err('invalid_building', field, '城堡与额外城镇中心单类最多 2 座。'));
+    if (row.buildingId === 109 && targetAge === 2 && goal.civ === 'Cumans' && row.count > 1)
+      errors.push(err('invalid_building', field, '库曼文明封建时代最多只能新增 1 座城镇中心。'));
     const normalizedId = normalizeCivBuilding(goal.civ, row.buildingId).building;
     if (seen.has(normalizedId)) errors.push(err('invalid_building', field, '里程碑建筑重复。'));
     seen.add(normalizedId);
@@ -149,6 +151,16 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     if (!unit || !eco.units[row.unitId]) {
       errors.push(err('unavailable_unit', field, `单位 ${row.unitId} 不存在或不可单独训练。`));
       continue;
+    }
+    if (normalizedSite.building === 109 && row.count > 1 && targetAge === 2) {
+      if (goal.civ !== 'Cumans') {
+        errors.push(err('unavailable_building', field, '非库曼文明封建时代不能新增城镇中心。'));
+        continue;
+      }
+      if (row.count > 2) {
+        errors.push(err('invalid_production', field, '库曼文明封建时代最多允许 2 座城镇中心（初始 1 座加额外 1 座）。'));
+        continue;
+      }
     }
     const ok =
       goal.civ === 'Generic'

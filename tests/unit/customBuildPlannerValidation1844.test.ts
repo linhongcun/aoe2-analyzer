@@ -307,4 +307,13 @@ describe('custom build planner validation', () => {
     expect(checkSemantics(makeMin(6, true), ref, { startVils: 6 }).errors).toEqual([]);
     expect(checkSemantics(makeMin(4, true), ref, { startVils: 4 }).errors).toEqual([]);
   });
+
+  it('blocks feudal extra TC via steadyProduction for non-Cumans and caps Cumans feudal TCs at 2 total', () => {
+    expect(codes(base({ civ: 'Franks', targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 2 }] }))).toContain('unavailable_building');
+    expect(codes(base({ civ: 'Generic', targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 2 }] }))).toContain('unavailable_building');
+    const cumansOk = validateCustomBuildGoal(ctx, base({ civ: 'Cumans', targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 2 }] }));
+    expect(cumansOk.ok).toBe(true);
+    expect(codes(base({ civ: 'Cumans', targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 3 }] }))).toContain('invalid_production');
+    expect(codes(base({ civ: 'Cumans', targetAge: 2, milestoneBuildings: [{ buildingId: 109, count: 2 }] }))).toContain('invalid_building');
+  });
 });

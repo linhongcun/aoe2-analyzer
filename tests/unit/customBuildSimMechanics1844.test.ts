@@ -337,4 +337,73 @@ describe('custom build simulator mechanics', () => {
     expect(singleOverride.status).toBe('feasible');
     expect(singleOverride.iterations).toBeGreaterThan(1);
   });
+
+  it('evaluates non-trivial dark/feudal phaseSplits without shape_invalid and never rewrites 4-resource locked splits', () => {
+    const darkFull = planCustomBuild(ctx, {
+      schemaVersion: 1,
+      civ: 'Franks',
+      targetAge: 2,
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 448, buildingId: 101, count: 1 },
+      ],
+      overrides: { feudalClickVils: 18, phaseSplits: { dark: { food: 12, wood: 6 } } },
+    });
+    expect(darkFull.timeline).not.toBeNull();
+    expect(darkFull.blockers.some((x) => x.code === 'shape_invalid')).toBe(false);
+
+    const darkPartial = planCustomBuild(ctx, {
+      schemaVersion: 1,
+      civ: 'Franks',
+      targetAge: 2,
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 448, buildingId: 101, count: 1 },
+      ],
+      overrides: { feudalClickVils: 18, phaseSplits: { dark: { wood: 5 } } },
+    });
+    expect(darkPartial.timeline).not.toBeNull();
+    expect(darkPartial.blockers.some((x) => x.code === 'shape_invalid')).toBe(false);
+
+    const feudalSplit = planCustomBuild(ctx, {
+      schemaVersion: 1,
+      civ: 'Franks',
+      targetAge: 3,
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 38, buildingId: 101, count: 1 },
+      ],
+      overrides: { phaseSplits: { feudal: { wood: 8, gold: 4 } } },
+    });
+    expect(feudalSplit.timeline).not.toBeNull();
+    expect(feudalSplit.blockers.some((x) => x.code === 'shape_invalid')).toBe(false);
+
+    const lockedCastle = planCustomBuild(ctx, {
+      schemaVersion: 1,
+      civ: 'Franks',
+      targetAge: 3,
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 38, buildingId: 101, count: 1 },
+      ],
+      overrides: { phaseSplits: { castle: { food: 8, wood: 6, gold: 6, stone: 0 } } },
+    });
+    expect(lockedCastle.status).toBe('infeasible');
+    expect(lockedCastle.blockers.some((x) => x.code === 'override_conflict')).toBe(true);
+    expect(lockedCastle.bestAttempt?.params.landing).toEqual({ food: 8, wood: 6, gold: 6, stone: 0 });
+
+    // 四项全锁且初始之和恰等于落地总人数时进入仿真，纠偏循环仍绝不改写锁定分民
+    const lockedExact = planCustomBuild(ctx, {
+      schemaVersion: 1,
+      civ: 'Franks',
+      targetAge: 3,
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 38, buildingId: 101, count: 1 },
+      ],
+      overrides: { feudalClickVils: 25, feudalAddedVils: 2, phaseSplits: { castle: { food: 2, wood: 2, gold: 23, stone: 0 } } },
+    });
+    expect(lockedExact.status).toBe('infeasible');
+    expect(lockedExact.bestAttempt?.params.landing).toEqual({ food: 2, wood: 2, gold: 23, stone: 0 });
+  });
 });
