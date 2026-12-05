@@ -6,7 +6,7 @@
 
 ## 谁处理什么
 
-运营在 `阶段:产品运营` 受理玩家与游戏分析师提交的平台反馈，在同一 Issue 正文记录可复核场景、实际卡点、观察/复现证据、未核实项、业务目标与怎样判断做成，交 `阶段:产品经理`。范围与优先级由产品定，运营不代裁范围、不定级、不另开阶段 Issue、不做每 PR 全站验收。
+运营在 `阶段:产品运营` 受理玩家与游戏分析师提交的平台反馈，在同一 Issue 正文记录可复核场景、实际卡点、观察/复现证据、未核实项、业务目标与怎样判断做成，交 `阶段:产品经理`。范围与优先级由产品定，运营不代裁范围、不定级、不另开阶段 Issue、不做每 PR 全站/四宽双主题验收（交付验收按 [CONTRIBUTING 2026-12-05 提速规范](../CONTRIBUTING.md#pipeline-speedup-2026-12-05) 执行：纯领域零 UI 底座单合入 `main` 且远端 CI 绿灯即达交付标准、免等线上浏览器验收；同批多单统一发 1 版并做 1 次单 SPA 全量线上验收；PR 复核审图聚焦 4–6 张代表图）。
 
 ## 从实际问题走一遍
 
@@ -58,8 +58,8 @@
 - **单点数据缺陷顺手全量同源扫描**：遇单条缺漏即对全量文明/科技/单位做只读扫描，把精确分母与完整命中写入 BRD，防漏修或盲扩范围（[#1293](https://github.com/linhongcun/aoe2-analyzer/issues/1293) 全 56 国仅战狼号 `461` 与弹射器 `59` 命中为 0；[#1297](https://github.com/linhongcun/aoe2-analyzer/issues/1297) 全 196 科技仅布图马普 `1380` 同时含费用与 `res`）。
 - **线上取证核规范化 URL、就绪态与容器实测尺寸**：核对跳转后最终 URL（如 `#/duel` 非法 `m=2` 回落 `1v1` [#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296)/[#1298](https://github.com/linhongcun/aoe2-analyzer/issues/1298)）、SPA 切换目标页就绪（[#1313](https://github.com/linhongcun/aoe2-analyzer/issues/1313)）与页脚三行；版式/氛围单实量 1280 与 390 关键容器像素宽高支撑后续红线（[#1314](https://github.com/linhongcun/aoe2-analyzer/issues/1314)）。
 - **文档与视觉资产先分「活动引用 vs 历史留痕」并核静态门禁**：按最新 `origin/main` 核准行号，分清须改引用与不可改冻结证据/SHA，顺手查 `check-layers`、`check-colors`、`check-docs-boundary` 及素材共图反例写入 BRD（[#1290](https://github.com/linhongcun/aoe2-analyzer/issues/1290)、[#1304](https://github.com/linhongcun/aoe2-analyzer/issues/1304)、[#1313](https://github.com/linhongcun/aoe2-analyzer/issues/1313)、[#1314](https://github.com/linhongcun/aoe2-analyzer/issues/1314)）。
-- **交接固定附「并行重叠单」与「待产品经理拍板清单」**：交接前扫描开放 Issue/PR 标出同文件或同路由重叠（如 [#1302](https://github.com/linhongcun/aoe2-analyzer/issues/1302)/[#1290](https://github.com/linhongcun/aoe2-analyzer/issues/1290)/[#1304](https://github.com/linhongcun/aoe2-analyzer/issues/1304)、[#1294](https://github.com/linhongcun/aoe2-analyzer/issues/1294)–[#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296)）；维护者高优意向原样转述不越权贴 `P0/P1`，未决裁决整理成编号清单交给产品拍板。
+- **交接固定附「并行重叠单」与「待产品经理拍板清单」**：交接前扫描开放 Issue/PR 标出同文件或同路由重叠（如 [#1302](https://github.com/linhongcun/aoe2-analyzer/issues/1302)/[#1290](https://github.com/linhongcun/aoe2-analyzer/issues/1290)/[#1304](https://github.com/linhongcun/aoe2-analyzer/issues/1304)、[#1294](https://github.com/linhongcun/aoe2-analyzer/issues/1294)–[#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296)），并标注同主题连续精修小单、领域/UI 潜在父子依赖或零 UI 纯逻辑性质，便于下游准确适用 2026-12-05 提速规范（TRD 分级、契约冻结并行、纯底座豁免与同批合发）；维护者高优意向原样转述不越权贴 `P0/P1`，未决裁决整理成编号清单交给产品拍板。
 
 ## 单据状态与策略归属
 
-所有阶段产物、设计图与交接均留在同一 Issue 正文单向流转，以 [CONTRIBUTING「Issue 生命周期」](../CONTRIBUTING.md#issue-lifecycle) 为唯一现行规范（不另建实施单；进入软件开发即获既定范围开发授权；运营仅处理 `阶段:产品运营`）。文明阵容案例、三段格式与玩法分析方法统一归属[游戏分析师](game-analyst.md)维护在 [game-strategy.md](game-strategy.md)，本指南不重复维护。
+所有阶段产物、设计图与交接均留在同一 Issue 正文单向流转，以 [CONTRIBUTING「Issue 生命周期」](../CONTRIBUTING.md#issue-lifecycle) 及 [2026-12-05 提速规范](../CONTRIBUTING.md#pipeline-speedup-2026-12-05) 为唯一现行规范（不另建实施单；进入软件开发即获既定范围开发授权；运营仅处理 `阶段:产品运营`，线上核验只看页脚真实构建 SHA，不将纯底座免线上浏览器验收或同批多单合发视为遗漏）。文明阵容案例、三段格式与玩法分析方法统一归属[游戏分析师](game-analyst.md)维护在 [game-strategy.md](game-strategy.md)，本指南不重复维护。
