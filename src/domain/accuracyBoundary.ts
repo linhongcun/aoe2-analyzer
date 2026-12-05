@@ -12,9 +12,6 @@ export const BALLISTICS_TECH_ID = 93;
 export const DUEL_MODEL_PATH = '/duel#duel-model';
 export const PK_UNSIMULATED = '单位 PK 未模拟弹道和走位。';
 export const CATALOG_DISTINCT = '目录准确度是单位页上的百分比，进入单位 PK 的期望命中；与弹道学不是同一件事。';
-export const BALLISTICS_NOT_APPLICABLE_TITLE = '本单位不适用大学科技「弹道学」';
-export const BALLISTICS_NOT_APPLICABLE_DETAIL =
-  '固定游戏数据中该科技的弹丸跟踪效果未涵盖本单位，同页科技模拟器亦不列入（仅指大学科技「弹道学」，不涵盖其他独特科技）。';
 
 export interface CatalogTech {
   id: number;
