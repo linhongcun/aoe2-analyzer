@@ -1,75 +1,27 @@
 /** Step C：确定性生成、buildSim 闭环校验与阻尼纠偏求解器。 */
 import { checkSemantics, checkShape, type BuildOrder } from '../buildOrder';
 import { ECO } from '../../data/eco';
-import { simulateBuild, type BuildTimeline, type Res, type Stock, type UpgradeData } from '../buildSim';
+import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
 import { simSupport } from '../buildSimCoverage';
+import { constructionTownCenterBuildTime } from '../buildTimeFacts';
 import type {
+  CustomBuildGoal,
   CustomBuildPlannerContext,
   CustomBuildPlanResult,
   IterationTraceRow,
-  NormalizedCustomBuildGoal,
   PlanAttemptSummary,
-  PlanBlocker,
   PlanParams,
   PlannerRunOptions,
-  PopSnapshot,
 } from './types';
 import { validateCustomBuildGoal } from './validateGoal';
 import { computeSteadyState, farmCapacityModel, naturalFoodBudget } from './steadyState';
-import { generateCandidateOrder, makeCustomSimOptions } from './planGenerator';
+import { makeCustomSimOptions, startVillagersFor } from './planHelpers';
+import { generateCandidatePlan } from './planGenerator';
+import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
 
-const RES: Res[] = ['food', 'wood', 'gold', 'stone'];
-const sumPop = (villagers: number, military: number): PopSnapshot => ({ villagers, military, totalPop: villagers + military });
 const stockClone = (x: Stock): Stock => ({ ...x });
-const blocker = (
-  code: PlanBlocker['code'],
-  reasonZh: string,
-  suggestionZh: string,
-  resource: Res | null = null,
-  stepIndex: number | null = null,
-  at: number | null = null,
-  shortfall = 0,
-): PlanBlocker => ({ code, reasonZh, suggestionZh, resource, stepIndex, at, shortfall });
 
-function initialParams(goal: NormalizedCustomBuildGoal, steady: ReturnType<typeof computeSteadyState>): PlanParams {
-  const total = Math.max(1, steady.requiredTotalVillagers);
-  let click: number;
-  let added = 0;
-  if (goal.targetAge === 2) click = Math.max(18, Math.min(28, total));
-  else {
-    click = goal.civ === 'Bengalis' ? Math.max(20, Math.min(24, total - 4)) : Math.max(24, Math.min(28, total - 6));
-    added = Math.max(0, Math.min(12, total - click));
-  }
-  const ov = goal.overrides;
-  click = ov.feudalClickVils ?? click;
-  added = ov.feudalAddedVils ?? added;
-  if (goal.targetAge === 2) added = 0;
-  const landing = { ...steady.requiredVillagersCeil };
-  landing.food += goal.civ === 'Bengalis' ? 5 : 3;
-  if (landing.wood > 1) landing.wood -= goal.civ === 'Bengalis' ? 2 : 1;
-  const finalVils = click + added;
-  const landingTotal = RES.reduce((s, r) => s + landing[r], 0);
-  if (landingTotal < finalVils) landing.food += finalVils - landingTotal;
-  if (landingTotal > finalVils) {
-    for (const r of ['stone', 'gold', 'wood', 'food'] as Res[]) {
-      const cut = Math.min(landing[r], landingTotal - finalVils);
-      landing[r] -= cut;
-      if (RES.reduce((s, x) => s + landing[x], 0) <= finalVils) break;
-    }
-  }
-  return {
-    feudalClickVils: click,
-    feudalAddedVils: added,
-    stoneStartVil: ov.stoneStartVil ?? 14,
-    goldStartVil: ov.goldStartVil ?? 16,
-    heavyBuilders: ov.heavyBuilders ?? 4,
-    transitionFarms: Math.max(2, Math.ceil(landing.food * 0.35)),
-    landing,
-    phaseSplits: ov.phaseSplits ?? {},
-  };
-}
-
-function refData(ctx: CustomBuildPlannerContext) {
+function buildRefData(ctx: CustomBuildPlannerContext) {
   return {
     units: Object.fromEntries(ctx.core.units.map((u) => [u.id, { age: u.age, up: u.up }])),
     buildings: Object.fromEntries(ctx.core.buildings.map((b) => [b.id, { age: b.age }])),
@@ -78,91 +30,14 @@ function refData(ctx: CustomBuildPlannerContext) {
   };
 }
 
-function upgradeData(ctx: CustomBuildPlannerContext): UpgradeData {
+function buildUpgradeData(ctx: CustomBuildPlannerContext): UpgradeData {
   return (ctx.upgrades ?? Object.fromEntries(ctx.core.units.filter((u) => u.up).map((u) => [u.id, u.up]))) as UpgradeData;
 }
 
-function snapshot(order: BuildOrder, timeline: BuildTimeline, phase: 'feudal-click' | 'feudal' | 'castle-click' | 'castle') {
-  const index = order.steps.findIndex((x) => x.phase === phase);
-  const row = index >= 0 ? timeline.steps[index] : undefined;
-  if (!row) return null;
-  return { at: row.doneAt, pop: sumPop(row.vils, Math.max(0, row.pop.used - row.vils)) };
-}
-
-function evaluate(
-  goal: NormalizedCustomBuildGoal,
-  steady: ReturnType<typeof computeSteadyState>,
-  orderErrors: string[],
-  timeline: BuildTimeline,
-): { blockers: PlanBlocker[]; penalty: number; feasible: boolean } {
-  const out: PlanBlocker[] = [];
-  const trace = timeline.customTrace;
-  if (orderErrors.length) out.push(blocker('shape_invalid', `生成方案未通过语义校验：${orderErrors[0]}`, '调整生成顺序或初始分配。'));
-  const timedOut = timeline.anomalies.some((x) => x.type === 'timeout');
-  if (timedOut && !(timeline.customTrace?.slotVerifications.every((x) => x.batches >= 3) ?? false))
-    out.push(blocker('timeout', '模拟在时限内未完成。', '降低初始人口目标或优化资源配比。'));
-  const steadyVerified = trace?.slotVerifications.every((x) => x.batches >= 3) ?? false;
-  if (timeline.tcIdleTotal > 15 && !steadyVerified)
-    out.push(blocker('tc_idle', `城镇中心累计闲置 ${timeline.tcIdleTotal.toFixed(1)} 秒。`, '增加前期食物或降低点击人口。', 'food'));
-  if ((trace?.darkMaxSingleTcIdleSec ?? 0) > 5 && !steadyVerified)
-    out.push(blocker('tc_idle', `黑暗时代单次城镇中心闲置 ${trace!.darkMaxSingleTcIdleSec.toFixed(1)} 秒。`, '前置更多食物村民。', 'food'));
-  if ((trace?.preTargetAgePopBlockSec ?? 0) > 2)
-    out.push(blocker('pop_block', `目标时代前卡房 ${trace!.preTargetAgePopBlockSec.toFixed(1)} 秒。`, '提前房屋建造或减少无效村民移动。'));
-  if (!timeline.ageUps.some((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle')))
-    out.push(blocker('resource_short', '未到达目标时代。', '增加关键资源采集或降低目标人口。'));
-  for (const need of goal.requiredBuildings) {
-    const builtCount = need.buildingId === 109 ? (timeline.customTrace?.activeTcCount ?? 1) : 0;
-    if (need.buildingId === 109 && builtCount < need.count + 1) out.push(blocker('missing_building', '额外城镇中心未完工。', '提前采石/伐木或增加施工村民。'));
-    if (need.buildingId !== 109 && !timeline.customTrace?.buildingEvents.some((x) => x.building === need.buildingId))
-      out.push(blocker('missing_building', `建筑 ${need.buildingId} 未完工。`, '提前准备建筑成本并确保村民施工。'));
-  }
-  if (trace) {
-    for (const slot of trace.slotVerifications) {
-      if (slot.batches < 3)
-        out.push(blocker('steady_gap', `产地 ${slot.buildingId} 槽位 ${slot.slot} 只有 ${slot.batches} 个完成批次。`, '延长观测或补足持续训练资源。'));
-    }
-  }
-  if (!steady.coversSteadySpend) {
-    const worst = RES.find((r) => steady.effectiveIncomePerMin[r] < steady.totalSpendPerMin[r] * 0.98) ?? 'food';
-    out.push(blocker('resource_short', `落地分民不能覆盖稳态开销，缺口主要在${worst}。`, '增加对应资源村民或调整生产结构。', worst));
-  }
-  const unique = new Map(out.map((x) => [`${x.code}:${x.reasonZh}`, x]));
-  const blockers = [...unique.values()];
-  let penalty = orderErrors.length * 1000;
-  for (const b of blockers)
-    penalty += b.code === 'timeout' || b.code === 'missing_building' ? 500 : b.code === 'steady_gap' || b.code === 'resource_short' ? 200 : 80;
-  return { blockers, penalty, feasible: blockers.length === 0 };
-}
-
-function mergeFoodBudget(base: ReturnType<typeof naturalFoodBudget>, timeline: BuildTimeline, transitionFarms: number) {
-  const tr = timeline.customTrace;
-  if (!tr) return base;
-  for (const key of ['sheep', 'boar', 'berries', 'deer'] as const) {
-    base[key].gatheredFood = tr.naturalFood[key].gathered;
-    base[key].depletedAt = tr.naturalFood[key].depletedAt;
-  }
-  base.firstFarmPaidAt = tr.farms.firstPaidAt;
-  base.firstFarmCompletedAt = tr.farms.firstCompletedAt;
-  base.transitionFarmsBuilt = transitionFarms;
-  base.reseedCount = tr.farms.reseedCount;
-  base.fallowVillagerSeconds = tr.farms.fallowVillagerSeconds;
-  return base;
-}
-
-const solveCache = new Map<string, CustomBuildPlanResult>();
-
-export function solveCustomBuildPlan(
-  ctx: CustomBuildPlannerContext,
-  rawGoal: import('./types').CustomBuildGoal,
-  options: PlannerRunOptions = {},
-): CustomBuildPlanResult {
-  const cacheKey = JSON.stringify([rawGoal, options.recordIterationTrace === false, ctx.core.units.length]);
-  const cached = solveCache.get(cacheKey);
-  if (cached) return JSON.parse(JSON.stringify(cached)) as CustomBuildPlanResult;
+export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: CustomBuildGoal, options: PlannerRunOptions = {}): CustomBuildPlanResult {
   const eco = (ctx.eco ?? ECO) as typeof ECO;
   const validation = validateCustomBuildGoal({ ...ctx, eco }, rawGoal);
   const maxIterations = validation.ok ? validation.normalized.maxIterations : (rawGoal.maxIterations ?? 24);
-  const emptyMilestones = null;
   if (!validation.ok) {
     return {
       schemaVersion: 1,
@@ -172,7 +47,7 @@ export function solveCustomBuildPlan(
       order: null,
       timeline: null,
       trace: null,
-      milestones: emptyMilestones,
+      milestones: null,
       steadyState: null,
       foodBudget: null,
       civSupport: null,
@@ -186,45 +61,94 @@ export function solveCustomBuildPlan(
   }
   const goal = validation.normalized;
   const steady = computeSteadyState({ ...ctx, eco }, goal, eco);
-  const params = initialParams(goal, steady);
   const farm = farmCapacityModel({ ...ctx, eco }, goal);
+  const baseBudget = naturalFoodBudget(eco, goal, farm);
+  const { params, conflict } = initialParams(goal, steady, eco, farm.baseCapacity, baseBudget.totalNetFood);
+
+  if (conflict) {
+    return {
+      schemaVersion: 1,
+      status: 'infeasible',
+      goal,
+      errors: [],
+      order: null,
+      timeline: null,
+      trace: null,
+      milestones: null,
+      steadyState: steady,
+      foodBudget: baseBudget,
+      civSupport: { supported: true, degradedToGenericEco: false, simulatedEcoCiv: goal.civ, reasons: [], stillValidNotes: [] },
+      blockers: [conflict],
+      feasibilityNotes: [...goal.notes, ...steady.warnings],
+      iterations: 0,
+      maxIterations,
+      ...(options.recordIterationTrace === false ? {} : { iterationTrace: [] }),
+      bestAttempt: { params: { ...params, landing: stockClone(params.landing) }, penaltyScore: 1000, blockers: [conflict], iterations: 0, order: null },
+      assumptions: ['用户阶段分配覆写超过可用村民数，已按硬锁原则原样保留并报告冲突。'],
+    };
+  }
+
+  if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += options.initialSeedOffset?.stoneStartVilDelay ?? 0;
+  if (goal.overrides.goldStartVil === undefined) params.goldStartVil += options.initialSeedOffset?.goldStartVilDelay ?? 0;
+
+  const ref = buildRefData(ctx);
+  const upgrades = buildUpgradeData(ctx);
+  const constructionTcTime = constructionTownCenterBuildTime() ?? 150;
+  const buildingPop = Object.fromEntries(
+    ctx.core.buildings.filter((b) => ![70, 109, 1734, 2556].includes(b.id) && (b.pop ?? 0) > 0).map((b) => [b.id, b.pop ?? 0]),
+  );
+  const buildingAge = Object.fromEntries(ctx.core.buildings.map((b) => [b.id, b.age]));
+  const startVils = startVillagersFor(goal.civ);
   const notes = [...goal.notes, ...steady.warnings];
+
   let best: PlanAttemptSummary | null = null;
-  let finalEval: { blockers: PlanBlocker[]; penalty: number; feasible: boolean } | null = null;
-  let finalOrder: BuildOrder | null = null;
-  let finalTimeline: BuildTimeline | null = null;
-  let finalSkipErrorBand = true;
+  let bestPlan: ReturnType<typeof generateCandidatePlan> | null = null;
+  let bestParams: PlanParams | null = null;
+  let bestSupport: { supported: boolean; reasons: string[] } | null = null;
+  let finalEval: ReturnType<typeof evaluatePlan> | null = null;
   let iterations = 0;
   const iterationTrace: IterationTraceRow[] = [];
   const visited = new Set<string>();
-  const supportSeeds: BuildOrder[] = [];
+  const localSupportCache = new Map<string, { supported: boolean; reasons: string[] }>();
+  const checkSupport = (order: BuildOrder) => {
+    const ids = new Set<string>();
+    for (const st of order.steps) {
+      for (const a of st.actions) {
+        if (a.type === 'build') ids.add(`b:${a.building}`);
+        else if (a.type === 'research') ids.add(`r:${a.tech}`);
+        else if (a.type === 'train') ids.add(`u:${a.unit}`);
+      }
+    }
+    const k = [...ids].sort().join(',');
+    let hit = localSupportCache.get(k);
+    if (!hit) {
+      hit = simSupport(eco, goal.civ, [order]);
+      localSupportCache.set(k, hit);
+    }
+    return hit;
+  };
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     iterations = iteration;
-    const order = generateCandidateOrder(goal, steady, params, eco);
-    if (!supportSeeds.length) supportSeeds.push(order);
-    const support = simSupport(eco, goal.civ, supportSeeds);
+    const plan = generateCandidatePlan(goal, steady, params, eco, buildingAge);
+    const support = checkSupport(plan.order);
     const degraded = goal.civ !== 'Generic' && !support.supported;
     const simCiv = degraded ? 'Generic' : goal.civ;
-    const shape = checkShape(order);
-    const semantic = shape.length
-      ? []
-      : checkSemantics(order, refData(ctx), { allowNoHouses: goal.civ === 'Huns', startVils: goal.civ === 'Chinese' ? 6 : goal.civ === 'Mayans' ? 4 : 3 })
-          .errors;
+    const shape = checkShape(plan.order);
+    const semantic = shape.length ? [] : checkSemantics(plan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
     const errors = [...shape, ...semantic];
-    const constructionTcTime = goal.civ === 'Cumans' && goal.targetAge === 2 ? 270 : 150;
-    const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, { 82: 20, 109: 5 }, farm);
-    custom.initialCompletedTechs = [];
-    custom.skipErrorBand = iteration > 1;
-    const timeline = errors.length ? null : simulateBuild(order, simCiv, eco, upgradeData(ctx), goal.simParams, custom);
+    const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, buildingPop, farm, plan.builderPlans);
+    custom.skipErrorBand = true;
+    const timeline = errors.length ? null : simulateBuild(plan.order, simCiv, eco, upgrades, goal.simParams, custom);
     const evaluation = timeline
-      ? evaluate(goal, steady, errors, timeline)
-      : { blockers: [blocker('shape_invalid', `生成方案未通过结构校验：${errors[0] ?? '未知错误'}`, '调整生成方案。')], penalty: 1000, feasible: false };
-    finalEval = evaluation;
-    finalOrder = order;
-    finalTimeline = timeline;
-    finalSkipErrorBand = custom.skipErrorBand === true;
-    const row = {
+      ? evaluatePlan(goal, steady, errors, timeline)
+      : {
+          blockers: [makeBlocker('shape_invalid', `生成方案未通过结构校验：${errors[0] ?? '未知错误'}`, '调整生成方案。')],
+          penalty: 2000,
+          feasible: false,
+          actualSteady: steady,
+        };
+    iterationTrace.push({
       iteration,
       stoneStartVil: params.stoneStartVil,
       goldStartVil: params.goldStartVil,
@@ -232,101 +156,110 @@ export function solveCustomBuildPlan(
       feudalAddedVils: params.feudalAddedVils,
       penaltyScore: evaluation.penalty,
       blockers: evaluation.blockers,
-    };
-    iterationTrace.push(row);
-    if (!best || evaluation.penalty < best.penaltyScore)
+    });
+    if (!best || evaluation.penalty < best.penaltyScore) {
       best = {
         params: { ...params, landing: stockClone(params.landing) },
         penaltyScore: evaluation.penalty,
         blockers: evaluation.blockers,
         iterations: iteration,
-        order,
+        order: plan.order,
       };
+      bestPlan = plan;
+      bestParams = { ...params, landing: stockClone(params.landing) };
+      bestSupport = support;
+      finalEval = evaluation;
+    }
     if (evaluation.feasible) break;
-    const key = JSON.stringify([params.feudalClickVils, params.feudalAddedVils, params.landing, params.transitionFarms]);
-    if (visited.has(key)) break;
-    visited.add(key);
-    const explicitHard = ['feudalClickVils', 'feudalAddedVils', 'stoneStartVil', 'goldStartVil', 'heavyBuilders'].some(
-      (k) => rawGoal.overrides?.[k as keyof NonNullable<typeof rawGoal.overrides>] !== undefined,
-    );
-    if (explicitHard) break;
-    const primary = evaluation.blockers[0];
-    if (!primary) break;
-    if (primary.code === 'pop_block') params.landing.wood += 1;
-    else if (primary.resource === 'wood') {
-      params.landing.wood += 1;
-      if (params.landing.food > 1) params.landing.food -= 1;
-    } else if (primary.resource === 'gold') {
-      params.landing.gold += 1;
-      if (params.landing.food > 1) params.landing.food -= 1;
-    } else if (primary.resource === 'stone') params.landing.stone += 1;
-    else if (primary.code === 'timeout' || primary.resource === 'food') {
-      if (params.landing.wood > 1) {
-        params.landing.wood -= 1;
-        params.landing.food += 1;
-      }
-    } else params.transitionFarms += 1;
+    const stateKey = JSON.stringify([
+      params.feudalClickVils,
+      params.feudalAddedVils,
+      params.landing,
+      params.transitionFarms,
+      params.stoneStartVil,
+      params.goldStartVil,
+      params.heavyBuilders,
+      params.extraDarkHouses ?? 0,
+    ]);
+    const seenBefore = visited.has(stateKey);
+    visited.add(stateKey);
+    const prevRow = iterationTrace.length >= 2 ? iterationTrace[iterationTrace.length - 2] : undefined;
+    const stalled =
+      seenBefore || (prevRow !== undefined && prevRow.penaltyScore === evaluation.penalty && prevRow.blockers.length === evaluation.blockers.length);
+    if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
   }
 
-  if (finalOrder && finalTimeline && finalSkipErrorBand) {
-    const constructionTcTime = goal.civ === 'Cumans' && goal.targetAge === 2 ? 270 : 150;
-    const finalCustom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, { 82: 20, 109: 5 }, farm);
-    finalCustom.initialCompletedTechs = [];
-    finalCustom.skipErrorBand = false;
-    const supportNow = simSupport(eco, goal.civ, supportSeeds);
-    const simCiv = goal.civ !== 'Generic' && !supportNow.supported ? 'Generic' : goal.civ;
-    finalTimeline = simulateBuild(finalOrder, simCiv, eco, upgradeData(ctx), goal.simParams, finalCustom);
-    finalEval = evaluate(goal, steady, [], finalTimeline);
-  }
-
-  const support = simSupport(eco, goal.civ, supportSeeds);
+  // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放
+  const chosenPlan = bestPlan!;
+  const chosenParams = bestParams!;
+  const support = bestSupport ?? simSupport(eco, goal.civ, [chosenPlan.order]);
   const degraded = goal.civ !== 'Generic' && !support.supported;
-  const feasible = finalEval?.feasible ?? false;
-  const timeline = finalTimeline;
-  const foodBudget = timeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), timeline, params.transitionFarms) : null;
-  if (foodBudget) {
-    foodBudget.farmCapacityModel = {
-      baseCapacity: farm.baseCapacity,
-      techAdds: farm.techAdds,
-      upgradeMultiplier: farm.upgradeMultiplier,
-      pendingReason: farm.pendingReason,
-    };
-  }
-  const milestones = timeline
+  const simCiv = degraded ? 'Generic' : goal.civ;
+  const finalCustom = makeCustomSimOptions(goal, steady, chosenParams, eco, constructionTcTime, buildingPop, farm, chosenPlan.builderPlans);
+  finalCustom.skipErrorBand = false;
+  const finalShape = checkShape(chosenPlan.order);
+  const finalSemantic = finalShape.length ? [] : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
+  const finalErrors = [...finalShape, ...finalSemantic];
+  const finalTimeline = finalErrors.length ? null : simulateBuild(chosenPlan.order, simCiv, eco, upgrades, goal.simParams, finalCustom);
+  const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
+  const feasible = evaluated?.feasible ?? false;
+  const finalSteady = evaluated?.actualSteady ?? steady;
+
+  const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
+  const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
+  const targetEvents = (finalTimeline?.customTrace?.buildingEvents ?? []).filter((e) => targetBIds.has(e.building));
+  const targetReachedAt = finalTimeline?.ageUps.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'))?.reachAt ?? null;
+  const hasMilitaryProd = goal.steadyProduction.some((x) => x.unitId !== 83);
+  const completedBatches = (finalTimeline?.customTrace?.productionBatches ?? []).filter((b) => b.doneAt !== null);
+  const firstUnitBatches = hasMilitaryProd
+    ? completedBatches.filter((b) => b.unitId !== 83)
+    : completedBatches.filter((b) => targetReachedAt !== null && b.startedAt + 1e-9 >= targetReachedAt);
+  const firstUnitDoneAt = firstUnitBatches.length ? Math.min(...firstUnitBatches.map((b) => b.doneAt!)) : null;
+
+  const milestones = finalTimeline
     ? {
         startingMilitary: 1 as const,
-        feudalClick: snapshot(finalOrder!, timeline, 'feudal-click'),
-        feudalReach: snapshot(finalOrder!, timeline, 'feudal'),
-        castleClick: snapshot(finalOrder!, timeline, 'castle-click'),
-        castleReach: snapshot(finalOrder!, timeline, 'castle'),
-        targetAgeReachedAt: timeline.ageUps.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'))?.reachAt ?? null,
-        milestonesStartedAt: timeline.customTrace?.buildingEvents[0]?.startedAt ?? null,
-        milestonesCompletedAt: timeline.customTrace?.buildingEvents.at(-1)?.doneAt ?? null,
-        firstUnitDoneAt: timeline.customTrace?.productionBatches.find((x: { doneAt: number | null }) => x.doneAt !== null)?.doneAt ?? null,
-        steadyWindowVerified: (timeline.customTrace?.slotVerifications ?? []).every((x) => x.batches >= 3),
-        landingVillagers: params.landing,
+        feudalClick: milestonePop(finalTimeline, 'feudal', 'clickAt', startVils),
+        feudalReach: milestonePop(finalTimeline, 'feudal', 'reachAt', startVils),
+        castleClick: milestonePop(finalTimeline, 'castle', 'clickAt', startVils),
+        castleReach: milestonePop(finalTimeline, 'castle', 'reachAt', startVils),
+        targetAgeReachedAt: targetReachedAt,
+        milestonesStartedAt: targetEvents.length ? Math.min(...targetEvents.map((e) => e.startedAt)) : null,
+        milestonesCompletedAt: targetEvents.length ? Math.max(...targetEvents.map((e) => e.doneAt)) : null,
+        firstUnitDoneAt,
+        steadyWindowVerified: (finalTimeline.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9),
+        landingVillagers: finalSteady.landingVillagers,
       }
     : null;
+
   const civSupport = {
     supported: support.supported,
     degradedToGenericEco: degraded,
     simulatedEcoCiv: degraded ? 'Generic' : goal.civ,
-    reasons: support.reasons,
-    stillValidNotes: degraded ? ['经济模拟降级为 Generic；原始文明科技树与兵种准入仍在目标校验阶段严格执行。'] : [],
+    reasons: [...new Set(support.reasons)],
+    stillValidNotes: degraded
+      ? [
+          '原始文明的科技树单位、建筑与科技准入仍在目标校验阶段严格执行。',
+          '单位与建筑基础造价、训练周期与重型施工工期仍按固定数据口径计算。',
+          '有限自然食物池、腐损率与实建/续种农田规则在降级仿真中保持不变。',
+          '重型建筑多人锁定施工、完工归队与人口上限规则仍完整生效。',
+        ]
+      : [],
   };
-  const result: CustomBuildPlanResult = {
+
+  return {
     schemaVersion: 1,
     status: feasible ? 'feasible' : 'infeasible',
     goal,
     errors: [],
-    order: finalOrder,
-    timeline,
-    trace: timeline?.customTrace ?? null,
+    order: chosenPlan.order,
+    timeline: finalTimeline,
+    trace: finalTimeline?.customTrace ?? null,
     milestones,
-    steadyState: steady,
+    steadyState: finalSteady,
     foodBudget,
     civSupport,
-    blockers: finalEval?.blockers ?? [],
+    blockers: evaluated?.blockers ?? [],
     feasibilityNotes: notes,
     iterations,
     maxIterations,
@@ -335,9 +268,7 @@ export function solveCustomBuildPlan(
     assumptions: [
       '本模型是战略开局规划辅助，不构成竞技胜率或最优性保证。',
       '赶鹿、引猪与客户端微操按确定性理想模型处理，真实对局会因操作与地图随机性波动。',
-      '循环引用观察窗误差带按最终参数重放；单次求解使用 skipErrorBand 加速迭代。',
+      '多人重型建筑按同时到场锁定施工计算；迭代搜索使用 skipErrorBand 加速，终态完整重放近 2 格 / 远 7 格误差带。',
     ],
   };
-  solveCache.set(cacheKey, JSON.parse(JSON.stringify(result)) as CustomBuildPlanResult);
-  return result;
 }

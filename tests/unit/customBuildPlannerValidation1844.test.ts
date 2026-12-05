@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees } from '../../src/data';
 import ecoRaw from '../../data/game/eco.json';
+import { checkSemantics, type BuildOrder } from '../../src/domain/buildOrder';
+import type { EcoData } from '../../src/domain/buildSim';
 import {
   CUSTOM_BUILD_SCHEMA_VERSION,
   FORAGE_BUSH_FOOD,
@@ -10,21 +13,22 @@ import {
   makeCustomSimOptions,
   naturalFoodBudget,
   normalizeCivBuilding,
+  planCustomBuild,
   solveCustomBuildPlan,
   validateCustomBuildGoal,
   type BuilderPlan,
+  type CustomBuildGoal,
   type CustomBuildOverrides,
-  type CustomFarmConfig,
-  type CustomPhase,
-  type CustomPhaseSplits,
   type CustomBuildPlanResult,
   type CustomBuildPlannerContext,
-  type CustomBuildGoal,
   type CustomCivSupport,
+  type CustomFarmConfig,
   type CustomMilestones,
+  type CustomPhase,
+  type CustomPhaseSplits,
   type CustomSimOptions,
-  type CustomTimelineTrace,
   type CustomSteadyProductionSlot,
+  type CustomTimelineTrace,
   type FarmCapacityModel,
   type FoodBudgetReport,
   type GoalValidationError,
@@ -43,8 +47,6 @@ import {
   type SteadyStateSummary,
   type ValidationResult,
 } from '../../src/domain/customBuildPlanner';
-import type { EcoData } from '../../src/domain/buildSim';
-import { readFileSync } from 'node:fs';
 
 let ctx: CustomBuildPlannerContext;
 const eco = ecoRaw as unknown as EcoData;
@@ -83,6 +85,7 @@ type FacadeTypes = {
 beforeAll(async () => {
   ctx = { core: await loadCore(), trees: await loadTrees(), eco };
 });
+
 const base = (patch: Partial<CustomBuildGoal> = {}): CustomBuildGoal => ({
   schemaVersion: 1,
   civ: 'Franks',
@@ -91,29 +94,52 @@ const base = (patch: Partial<CustomBuildGoal> = {}): CustomBuildGoal => ({
   steadyProduction: [{ unitId: 448, buildingId: 101, count: 1 }],
   ...patch,
 });
-const codes = (goal: CustomBuildGoal) => {
-  const out = validateCustomBuildGoal(ctx, goal);
+
+const codes = (goal: CustomBuildGoal, customCtx = ctx) => {
+  const out = validateCustomBuildGoal(customCtx, goal);
   return out.ok ? [] : out.errors.map((x) => x.code);
 };
 
 describe('custom build planner validation', () => {
-  it('exposes a consumable deterministic facade surface', () => {
+  it('exposes the frozen planCustomBuild facade and deterministic contract', () => {
     const facadeTypes: FacadeTypes = {};
     expect(facadeTypes).toEqual({});
     expect(FORAGE_BUSH_FOOD).toBe(125);
-    for (const fn of [computeSteadyState, farmCapacityModel, generateCandidateOrder, makeCustomSimOptions, naturalFoodBudget])
+    expect(planCustomBuild).toBe(solveCustomBuildPlan);
+    for (const fn of [planCustomBuild, computeSteadyState, farmCapacityModel, generateCandidateOrder, makeCustomSimOptions, naturalFoodBudget]) {
       expect(typeof fn).toBe('function');
+    }
+    const g = base({ civ: 'Huns', overrides: { feudalClickVils: 18 } });
+    const a = JSON.stringify(planCustomBuild(ctx, g, { recordIterationTrace: false }));
+    const b = JSON.stringify(planCustomBuild(ctx, g, { recordIterationTrace: false }));
+    expect(a).toBe(b);
   });
-  it('keeps the domain isolated from raw core JSON loaders', () => {
-    for (const file of ['types.ts', 'validateGoal.ts', 'steadyState.ts', 'customSimState.ts', 'planGenerator.ts', 'solver.ts']) {
-      const source = readFileSync(`src/domain/customBuildPlanner/${file}`, 'utf8');
+
+  it('keeps planner modules isolated from React, UI, and direct core/trees loaders', () => {
+    const files = [
+      'src/domain/customBuildPlanner.ts',
+      'src/domain/customBuildPlanner/types.ts',
+      'src/domain/customBuildPlanner/validateGoal.ts',
+      'src/domain/customBuildPlanner/steadyState.ts',
+      'src/domain/customBuildPlanner/naturalFoodRuntime.ts',
+      'src/domain/customBuildPlanner/customSimState.ts',
+      'src/domain/customBuildPlanner/planHelpers.ts',
+      'src/domain/customBuildPlanner/planGenerator.ts',
+      'src/domain/customBuildPlanner/evaluatePlan.ts',
+      'src/domain/customBuildPlanner/solver.ts',
+    ];
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8');
       expect(source).not.toContain('../data/core');
       expect(source).not.toContain('trees.json');
+      expect(source).not.toMatch(/from ['"]react['"]/);
+      expect(source).not.toContain('src/features/');
     }
   });
 
-  it('accepts a normalized minimal goal and exposes schema contract fields', () => {
-    const out = validateCustomBuildGoal(ctx, base());
+  it('accepts omitted ctx.eco by falling back to ECO and normalizes defaults', () => {
+    const ctxNoEco: CustomBuildPlannerContext = { core: ctx.core, trees: ctx.trees };
+    const out = validateCustomBuildGoal(ctxNoEco, base());
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.normalized.schemaVersion).toBe(CUSTOM_BUILD_SCHEMA_VERSION);
@@ -121,50 +147,68 @@ describe('custom build planner validation', () => {
     expect(out.normalized.mapFood).toEqual({ sheep: 8, boar: 2, berries: 6, deerCount: 0 });
     expect(out.normalized.maintenance).toEqual({ includeHouses: true, includeFarmReseed: true });
     expect(out.normalized.requiredBuildings).toEqual([{ buildingId: 101, count: 1 }]);
-    const solved = solveCustomBuildPlan(ctx, base({ maxIterations: 1 }), { recordIterationTrace: false });
+    const solved = planCustomBuild(ctxNoEco, base({ maxIterations: 2 }), { recordIterationTrace: false });
     expect(solved.schemaVersion).toBe(1);
-    expect(['feasible', 'infeasible']).toContain(solved.status);
-    if (solved.milestones) {
-      expect(solved.milestones.startingMilitary).toBe(1);
-      expect(solved.milestones.feudalClick?.pop).toHaveProperty('villagers');
-      expect(solved.milestones.feudalClick?.pop).toHaveProperty('military');
-      expect(solved.milestones.feudalClick?.pop).toHaveProperty('totalPop');
-    }
+    expect(solved.milestones?.startingMilitary).toBe(1);
+    expect(solved.milestones?.feudalClick?.pop).toHaveProperty('totalPop');
   });
 
   it.each([
     ['unknown civ', base({ civ: 'Atlantis' }), 'unknown_civ'],
-    ['unsupported age', base({ targetAge: 4 }), 'unsupported_target_age'],
-    ['bad schema', base({ schemaVersion: 2 }), 'invalid_schema_version'],
+    ['dark age target', base({ targetAge: 1 as unknown as 2 }), 'unsupported_target_age'],
+    ['imperial age target', base({ targetAge: 4 }), 'unsupported_target_age'],
+    ['bad schema version', base({ schemaVersion: 2 }), 'invalid_schema_version'],
     ['bad sheep count', base({ mapFood: { sheep: 17 } }), 'invalid_map_food'],
+    ['bad deer count', base({ mapFood: { deerCount: 4 as unknown as 0 } }), 'invalid_map_food'],
     ['bad iteration cap', base({ maxIterations: 41 }), 'invalid_max_iterations'],
-    ['bad override', base({ overrides: { heavyBuilders: 13 } }), 'invalid_overrides'],
+    ['bad heavyBuilders override', base({ overrides: { heavyBuilders: 13 } }), 'invalid_overrides'],
+    ['bad feudalClickVils override', base({ overrides: { feudalClickVils: 10 } }), 'invalid_overrides'],
+    ['Huns requesting house 70', base({ civ: 'Huns', milestoneBuildings: [{ buildingId: 70, count: 1 }] }), 'unavailable_building'],
+    ['Franks Feudal extra TC 109', base({ civ: 'Franks', targetAge: 2, milestoneBuildings: [{ buildingId: 109, count: 1 }] }), 'unavailable_building'],
   ])('rejects %s', (_name, goal, code) => {
     expect(codes(goal)).toContain(code);
   });
 
-  it('rejects unavailable or non-independent production units', () => {
+  it('rejects unavailable or mismatched production sites', () => {
     expect(codes(base({ civ: 'Bengalis', targetAge: 3, steadyProduction: [{ unitId: 38, buildingId: 101, count: 1 }] }))).toContain('unavailable_unit');
     expect(codes(base({ civ: 'Bengalis', targetAge: 3, steadyProduction: [{ unitId: 1738, buildingId: 82, count: 1 }] }))).toContain('unavailable_unit');
     expect(codes(base({ civ: 'Khmer', targetAge: 3, steadyProduction: [{ unitId: 1120, buildingId: 101, count: 1 }] }))).toContain('unavailable_unit');
     expect(codes(base({ civ: 'Khmer', targetAge: 3, steadyProduction: [{ unitId: 1132, buildingId: 82, count: 1 }] }))).toContain('unavailable_unit');
   });
 
-  it('rejects invalid economic techs and auto-adds available prerequisites', () => {
+  it('validates ecoTechs age/prerequisites and applies Franks free mill techs and Teutons farm discount', () => {
     expect(codes(base({ techs: { ecoTechs: [9999] } }))).toContain('invalid_tech');
-    const out = validateCustomBuildGoal(ctx, base({ targetAge: 3, techs: { ecoTechs: [13] } }));
-    expect(out.ok).toBe(true);
-    if (out.ok) {
-      expect(out.normalized.techs.effectiveEcoTechs).toContain(14);
-      expect(out.normalized.techs.effectiveEcoTechs).toContain(13);
-      expect(out.normalized.techs.addedPrereqs).toContain(14);
+    expect(codes(base({ civ: 'Franks', targetAge: 2, techs: { ecoTechs: [203] } }))).toContain('unavailable_tech');
+    expect(codes(base({ civ: 'Generic', targetAge: 2, techs: { ecoTechs: [203] } }))).toContain('unavailable_tech');
+
+    const britons = validateCustomBuildGoal(ctx, base({ civ: 'Britons', targetAge: 3, techs: { ecoTechs: [13] } }));
+    expect(britons.ok).toBe(true);
+    if (britons.ok) {
+      expect(britons.normalized.techs.effectiveEcoTechs).toEqual([14, 13]);
+      expect(britons.normalized.techs.addedPrereqs).toEqual([14]);
+    }
+    const britonsBase = validateCustomBuildGoal(ctx, base({ civ: 'Britons', targetAge: 3, steadyProduction: [{ unitId: 38, buildingId: 101, count: 1 }] }));
+    const franksBase = validateCustomBuildGoal(ctx, base({ civ: 'Franks', targetAge: 3, steadyProduction: [{ unitId: 38, buildingId: 101, count: 1 }] }));
+    expect(britonsBase.ok && franksBase.ok).toBe(true);
+    if (britonsBase.ok && franksBase.ok) {
+      expect(computeSteadyState(ctx, franksBase.normalized, eco).farmReseedMaintenancePerMin.wood).toBeLessThan(
+        computeSteadyState(ctx, britonsBase.normalized, eco).farmReseedMaintenancePerMin.wood,
+      );
+    }
+    const teutons = validateCustomBuildGoal(ctx, base({ civ: 'Teutons', targetAge: 3, steadyProduction: [{ unitId: 38, buildingId: 101, count: 1 }] }));
+    const generic = validateCustomBuildGoal(ctx, base({ civ: 'Generic', targetAge: 3, steadyProduction: [{ unitId: 38, buildingId: 101, count: 1 }] }));
+    expect(teutons.ok && generic.ok).toBe(true);
+    if (teutons.ok && generic.ok) {
+      expect(computeSteadyState(ctx, teutons.normalized, eco).farmReseedMaintenancePerMin.wood).toBeLessThan(
+        computeSteadyState(ctx, generic.normalized, eco).farmReseedMaintenancePerMin.wood,
+      );
     }
   });
 
-  it('normalizes Armenian substitute buildings without relaxing unit availability', () => {
+  it('normalizes Armenian 104->1806 and catches duplicate 104+1806 without relaxing unavailable units', () => {
     expect(normalizeCivBuilding('Armenians', 104).building).toBe(1806);
     expect(normalizeCivBuilding('Armenians', 562).building).toBe(1808);
-    const out = validateCustomBuildGoal(
+    const single = validateCustomBuildGoal(
       ctx,
       base({
         civ: 'Armenians',
@@ -173,28 +217,94 @@ describe('custom build planner validation', () => {
         steadyProduction: [{ unitId: 125, buildingId: 104, count: 1 }],
       }),
     );
-    expect(out.ok).toBe(true);
-    if (out.ok) {
-      expect(out.normalized.milestoneBuildings[0]).toEqual({ buildingId: 1806, count: 1 });
-      expect(out.normalized.steadyProduction[0]?.buildingId).toBe(1806);
+    expect(single.ok).toBe(true);
+    if (single.ok) {
+      expect(single.normalized.milestoneBuildings).toEqual([{ buildingId: 1806, count: 1 }]);
+      expect(single.normalized.steadyProduction).toEqual([{ unitId: 125, buildingId: 1806, count: 1 }]);
     }
-    expect(codes(base({ civ: 'Armenians', targetAge: 3, steadyProduction: [{ unitId: 1120, buildingId: 101, count: 1 }] }))).toContain('unavailable_unit');
+    expect(
+      codes(
+        base({
+          civ: 'Armenians',
+          targetAge: 3,
+          milestoneBuildings: [
+            { buildingId: 104, count: 1 },
+            { buildingId: 1806, count: 1 },
+          ],
+          steadyProduction: [{ unitId: 125, buildingId: 1806, count: 1 }],
+        }),
+      ),
+    ).toContain('invalid_building');
+    expect(
+      codes(
+        base({
+          civ: 'Armenians',
+          targetAge: 3,
+          steadyProduction: [
+            { unitId: 125, buildingId: 104, count: 1 },
+            { unitId: 125, buildingId: 1806, count: 1 },
+          ],
+        }),
+      ),
+    ).toContain('invalid_production');
+    expect(codes(base({ civ: 'Armenians', targetAge: 3, steadyProduction: [{ unitId: 329, buildingId: 101, count: 1 }] }))).toContain('unavailable_unit');
+    expect(codes(base({ civ: 'Armenians', targetAge: 3, steadyProduction: [{ unitId: 1132, buildingId: 101, count: 1 }] }))).toContain('unavailable_unit');
   });
 
-  it('accepts Generic only for broad common-unit production and uses empty civ list downstream', () => {
-    const valid = validateCustomBuildGoal(ctx, base({ civ: 'Generic' }));
-    expect(valid.ok).toBe(true);
+  it('supports Generic ecoTechs in steadyState and reports phaseSplits override_conflict', () => {
+    const g1 = validateCustomBuildGoal(ctx, base({ civ: 'Generic', targetAge: 2, techs: { ecoTechs: [] } }));
+    const g2 = validateCustomBuildGoal(ctx, base({ civ: 'Generic', targetAge: 2, techs: { ecoTechs: [202] } }));
+    expect(g1.ok && g2.ok).toBe(true);
+    if (g1.ok && g2.ok) {
+      expect(computeSteadyState(ctx, g2.normalized, eco).incomePerVilPerMin.wood).toBeGreaterThan(
+        computeSteadyState(ctx, g1.normalized, eco).incomePerVilPerMin.wood,
+      );
+    }
     expect(codes(base({ civ: 'Generic', steadyProduction: [{ unitId: 1759, buildingId: 82, count: 1 }] }))).toContain('unavailable_unit');
-    const solved = solveCustomBuildPlan(ctx, base({ civ: 'Generic', maxIterations: 1 }), { recordIterationTrace: false });
-    expect(solved.order?.civs).toEqual([]);
-    expect(solved.order?.sources[0]?.url).toMatch(/^https:\/\//);
+    const conflict = planCustomBuild(
+      ctx,
+      base({
+        civ: 'Franks',
+        targetAge: 2,
+        overrides: { feudalClickVils: 19, phaseSplits: { dark: { food: 15, wood: 10 } } },
+      }),
+    );
+    expect(conflict.status).toBe('infeasible');
+    expect(conflict.blockers.some((b) => b.code === 'override_conflict')).toBe(true);
   });
 
-  it('exposes a consumable deterministic facade surface', () => {
-    const facadeTypes: FacadeTypes = {};
-    expect(facadeTypes).toEqual({});
-    expect(FORAGE_BUSH_FOOD).toBe(125);
-    for (const fn of [computeSteadyState, farmCapacityModel, generateCandidateOrder, makeCustomSimOptions, naturalFoodBudget])
-      expect(typeof fn).toBe('function');
+  it('checkSemantics enforces default opening house while supporting Huns/Chinese/Mayans options', () => {
+    const ref = {
+      units: Object.fromEntries(ctx.core.units.map((u) => [u.id, { age: u.age, up: u.up }])),
+      buildings: Object.fromEntries(ctx.core.buildings.map((b) => [b.id, { age: b.age }])),
+      techs: Object.fromEntries(ctx.core.techs.map((t) => [t.id, { age: t.age }])),
+      civs: new Set<string>([...Object.keys(ctx.trees.t), 'Generic']),
+    };
+    const makeMin = (startVils: number, withHouse: boolean): BuildOrder => ({
+      id: 't',
+      name: { zh: 't', en: 't' },
+      style: 'scouts',
+      civs: [],
+      map: 'm',
+      difficulty: 'beginner',
+      target: { age: 2, vils: startVils },
+      summary: 's',
+      sources: [{ title: 't', url: 'https://example.com', author: 'a', accessed: '2026-12-05' }],
+      license: 'MIT',
+      review: { status: 'draft' },
+      steps: [
+        {
+          vils: startVils,
+          actions: [{ type: 'gather', task: 'hunt', count: startVils }, ...(withHouse ? [{ type: 'build' as const, building: 70 }] : [])],
+          note: '开局',
+        },
+        { vils: startVils, phase: 'feudal-click', actions: [{ type: 'ageUp', age: 2 }], note: '点封' },
+        { vils: startVils, phase: 'feudal', actions: [{ type: 'lure', target: 'deer' }], note: '到封' },
+      ],
+    });
+    expect(checkSemantics(makeMin(3, false), ref).errors.length).toBeGreaterThan(0);
+    expect(checkSemantics(makeMin(3, false), ref, { allowNoHouses: true }).errors).toEqual([]);
+    expect(checkSemantics(makeMin(6, true), ref, { startVils: 6 }).errors).toEqual([]);
+    expect(checkSemantics(makeMin(4, true), ref, { startVils: 4 }).errors).toEqual([]);
   });
 });

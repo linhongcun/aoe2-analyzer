@@ -208,6 +208,7 @@ export interface PlanParams {
   transitionFarms: number;
   landing: Record<Res, number>;
   phaseSplits: CustomPhaseSplits;
+  extraDarkHouses?: number;
 }
 
 export interface PlanAttemptSummary {
@@ -286,13 +287,13 @@ export interface BuilderPlan {
 export interface CustomSimOptions {
   targetAge: 2 | 3;
   skipErrorBand?: boolean;
+  maxTimeSec?: number;
   useConstructionTcTime?: boolean;
   constructionTcBuildTime?: number;
   buildingPop: Record<number, number>;
   naturalFood: NaturalFoodConfig;
   farm: CustomFarmConfig;
   steadyProduction: CustomSteadyProductionSlot[];
-  steadyObserverAllocation?: Partial<Record<Res, number>>;
   trainingSites: Record<number, number[]>;
   builderPlans: BuilderPlan[];
   initialCompletedTechs?: number[];
@@ -349,4 +350,5 @@ export interface CustomTimelineTrace {
   darkMaxSingleTcIdleSec: number;
   steadyObserverVils: number;
   observationEndAt: number;
+  landingVillagers?: Record<Res, number>;
 }

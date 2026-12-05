@@ -1,23 +1,10 @@
 // buildSim 自定义模式运行时；游戏数值全部由 CustomSimOptions 传入。
 import type { Task } from '../buildOrder';
-import type { Stock } from '../buildSim';
+import type { Res, Stock } from '../buildSim';
+import { createNaturalFoodRuntime, type BuiltMap } from './naturalFoodRuntime';
 import type { BuildingWorkEvent, CustomSimOptions, CustomTimelineTrace, ProductionBatch, SlotVerification } from './types';
 
 type Alloc = Record<Task, number>;
-type BuiltMap = ReadonlyMap<number, number>;
-type FoodKind = 'sheep' | 'boar' | 'berries' | 'deer';
-
-type Pool = {
-  total: number;
-  remaining: number;
-  drawnGross: number;
-  gathered: number;
-  unitFood: number;
-  decayedUnitFood: number;
-  count: number;
-  depletedAt: number | null;
-};
-type FarmPlot = { remainingFood: number; capacity: number; active: boolean; reseedLeft: number };
 type LockedMeta = { total: number; origins: Partial<Record<Task, number>>; startedAt: number; villagerSeconds: number; building: number };
 interface DesiredSlot {
   unitId: number;
@@ -25,15 +12,14 @@ interface DesiredSlot {
   slot: number;
   trainSeconds: number;
   batches: ProductionBatch[];
+  readyDoneCount: number;
 }
-
 type PaidBuild = { building: number; at: number };
 interface IdleMetric {
   from: number;
   to: number;
   cause: 'pop' | 'food' | 'other';
 }
-
 interface AnomalyMetric {
   type: string;
   waitSec?: number;
@@ -41,14 +27,10 @@ interface AnomalyMetric {
   to: number;
 }
 
-const eps = 1e-9;
+const EPS = 1e-9;
+const NATURAL_TASKS = new Set<Task>(['sheep', 'boar', 'deer', 'hunt', 'berries']);
 const r1 = (x: number) => Math.round(x * 10) / 10;
-
-function makePool(count: number, unitFood: number, decay: number): Pool {
-  const decayedUnitFood = unitFood * Math.max(0, 1 - decay);
-  const total = count * decayedUnitFood;
-  return { total, remaining: total, drawnGross: 0, gathered: 0, unitFood, decayedUnitFood, count, depletedAt: null };
-}
+const FALLBACK_TASKS: readonly Task[] = ['stone', 'wood', 'gold', 'farm', 'berries', 'hunt', 'sheep', 'boar', 'deer', 'build'];
 
 function takeFrom(alloc: Alloc, task: Task, want: number): number {
   const n = Math.max(0, Math.min(want, alloc[task]));
@@ -57,145 +39,48 @@ function takeFrom(alloc: Alloc, task: Task, want: number): number {
 }
 
 export function createCustomSimRuntime(custom: CustomSimOptions) {
-  const pools: Record<FoodKind, Pool> = {
-    sheep: makePool(custom.naturalFood.sheep, custom.naturalFood.animalFood.sheep, custom.naturalFood.decay.sheep),
-    boar: makePool(custom.naturalFood.boar, custom.naturalFood.animalFood.boar, custom.naturalFood.decay.boar),
-    berries: makePool(custom.naturalFood.berries, custom.naturalFood.forageBushFood, custom.naturalFood.decay.berries),
-    deer: makePool(custom.naturalFood.deerCount, custom.naturalFood.animalFood.deer, custom.naturalFood.decay.deer),
-  };
+  const food = createNaturalFoodRuntime(custom.naturalFood, custom.farm);
   const completedTechs = new Set<number>(custom.initialCompletedTechs ?? []);
-  const farmPlots: FarmPlot[] = [];
   const locked = new WeakMap<object, LockedMeta>();
   const lockedList = new Set<object>();
   const paidBuilds = new WeakMap<object, PaidBuild>();
   const buildingEvents: BuildingWorkEvent[] = [];
   const completionTimes = new Map<number, number[]>([[109, [0]]]);
   const desired: DesiredSlot[] = custom.steadyProduction.flatMap((line) =>
-    Array.from({ length: line.count }, (_, slot) => ({ unitId: line.unitId, buildingId: line.buildingId, slot, trainSeconds: line.trainSeconds, batches: [] })),
+    Array.from({ length: line.count }, (_, slot) => ({
+      unitId: line.unitId,
+      buildingId: line.buildingId,
+      slot,
+      trainSeconds: line.trainSeconds,
+      batches: [],
+      readyDoneCount: 0,
+    })),
   );
   const buildingPop = custom.buildingPop;
+  const maxCycleSec = desired.reduce((mx, slot) => Math.max(mx, slot.trainSeconds), 1);
+  const steadyPopPerMin = custom.steadyProduction.reduce((s, line) => s + line.popPerMinute, 0);
   let steadyStartAt: number | null = null;
-  let firstFarmPaidAt: number | null = null;
-  let firstFarmCompletedAt: number | null = null;
-  let reseedCount = 0;
-  let fallowVillagerSeconds = 0;
   let preTargetAgePopBlockSec = 0;
   let darkMaxSingleTcIdleSec = 0;
   let feudalReachAt: number | null = null;
   let targetAgeReachedAt: number | null = null;
-  const observerPlan = custom.steadyObserverAllocation;
-  const observerTasks = observerPlan
-    ? (['food', 'wood', 'gold', 'stone'] as const).flatMap((res) =>
-        Array.from({ length: Math.max(0, Math.round(observerPlan[res] ?? 0)) }, () => (res === 'food' ? 'farm' : res) as Task),
-      )
-    : [];
-  let observerCursor = 0;
-
-  const farmCapacity = () => {
-    let capacity = custom.farm.baseCapacity;
-    for (const [id, add] of Object.entries(custom.farm.techAdds)) if (completedTechs.has(Number(id))) capacity += add * custom.farm.upgradeMultiplier;
-    return Number.isFinite(capacity) ? capacity : custom.farm.baseCapacity;
-  };
-
-  const boarUnlocked = (born: number) => (born >= 8 ? Math.min(pools.boar.count, 1 + Math.floor((born - 8) / 3)) : 0);
-  const deerUnlocked = (born: number) => (born >= 10 ? Math.min(pools.deer.count, 1 + Math.floor((born - 10) / 2)) : 0);
-  const berriesUnlocked = (built: BuiltMap) => [68, 1734, 2556].some((id) => (built.get(id) ?? 0) > 0);
-
-  function drawPool(kind: FoodKind, wantGross: number, yieldMul: number, unlockedCount: number, at: number): number {
-    const pool = pools[kind];
-    if (wantGross <= 0 || pool.remaining <= eps || unlockedCount <= 0) return 0;
-    const unlockedCap = unlockedCount * pool.decayedUnitFood;
-    const reachable = Math.max(0, Math.min(pool.remaining, unlockedCap - pool.drawnGross));
-    const drawn = Math.min(wantGross, reachable);
-    if (drawn <= eps) return 0;
-    pool.remaining = Math.max(0, pool.remaining - drawn);
-    pool.drawnGross += drawn;
-    const actual = drawn * yieldMul;
-    pool.gathered += actual;
-    if (pool.remaining <= eps && pool.depletedAt === null) pool.depletedAt = r1(at);
-    return actual;
-  }
-
-  function naturalFood(task: Task, gained: number, yieldMul: number, born: number, built: BuiltMap, at: number): number {
-    if (gained <= 0) return 0;
-    const wantGross = gained / Math.max(yieldMul, eps);
-    if (task === 'berries') return berriesUnlocked(built) ? drawPool('berries', wantGross, yieldMul, pools.berries.count, at) : 0;
-    if (task === 'sheep') return drawPool('sheep', wantGross, yieldMul, pools.sheep.count, at);
-    if (task === 'boar') return drawPool('boar', wantGross, yieldMul, boarUnlocked(born), at);
-    if (task === 'deer') return drawPool('deer', wantGross, yieldMul, deerUnlocked(born), at);
-    if (task !== 'hunt') return gained;
-    let left = wantGross;
-    let actual = drawPool('sheep', left, yieldMul, pools.sheep.count, at);
-    left = Math.max(0, left - actual / Math.max(yieldMul, eps));
-    if (left > eps) {
-      const more = drawPool('boar', left, yieldMul, boarUnlocked(born), at);
-      actual += more;
-      left = Math.max(0, left - more / Math.max(yieldMul, eps));
-    }
-    if (left > eps) actual += drawPool('deer', left, yieldMul, deerUnlocked(born), at);
-    return actual;
-  }
-
-  function tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number) {
-    for (const plot of farmPlots) {
-      if (plot.reseedLeft > 0) {
-        plot.reseedLeft = Math.max(0, plot.reseedLeft - tick);
-        if (plot.reseedLeft <= eps) {
-          plot.capacity = farmCapacity();
-          plot.remainingFood = plot.capacity;
-          plot.active = true;
-          reseedCount++;
-        }
-      }
-    }
-    const activeCount = farmPlots.filter((p) => p.active).length;
-    const waiting = farmPlots.filter((p) => !p.active && p.reseedLeft <= 0);
-    if (!waiting.length || allocFarm <= activeCount) return;
-    const missing = allocFarm - activeCount;
-    if (stock.wood + eps >= woodCost) {
-      stock.wood -= woodCost;
-      waiting[0]!.reseedLeft = custom.farm.buildTime;
-    } else fallowVillagerSeconds += missing * tick;
-  }
-
-  function collectFarm(count: number, ratePerSec: number, tick: number): number {
-    const ready = farmPlots.filter((p) => p.active && p.remainingFood > eps);
-    const workers = Math.min(count, ready.length);
-    if (workers <= 0) return 0;
-    const potential = workers * ratePerSec * tick;
-    const share = potential / workers;
-    let actual = 0;
-    for (const plot of ready.slice(0, workers)) {
-      const drawn = Math.min(plot.remainingFood, share);
-      plot.remainingFood -= drawn;
-      actual += drawn;
-      if (plot.remainingFood <= eps) {
-        plot.remainingFood = 0;
-        plot.active = false;
-      }
-    }
-    return actual;
-  }
 
   const builderPlanFor = (building: number) => custom.builderPlans.find((x) => x.buildingId === building);
   const completionAt = (building: number, slot: number) => completionTimes.get(building)?.[slot];
   const slotReadyAt = (slot: DesiredSlot) => Math.max(steadyStartAt ?? 0, completionAt(slot.buildingId, slot.slot) ?? steadyStartAt ?? 0);
   const openBatch = (slot: DesiredSlot) => slot.batches.find((b) => b.doneAt === null);
-  const doneBatches = (slot: DesiredSlot) => slot.batches.filter((b): b is ProductionBatch & { doneAt: number } => b.doneAt !== null);
 
   function verification(slot: DesiredSlot): SlotVerification {
     const readyAt = slotReadyAt(slot);
-    const done = doneBatches(slot)
-      .filter((b) => b.startedAt + eps >= readyAt)
+    const done = slot.batches
+      .filter((b): b is ProductionBatch & { doneAt: number } => b.doneAt !== null && b.startedAt + EPS >= readyAt)
       .sort((a, b) => a.doneAt - b.doneAt);
     let maxGap = 0;
-    let steadyGap = 0;
     if (done.length) {
       maxGap = Math.max(0, done[0]!.startedAt - readyAt);
       for (let i = 1; i < done.length; i++) {
-        const gap = done[i]!.startedAt - done[i - 1]!.doneAt;
-        maxGap = Math.max(maxGap, gap);
-        steadyGap = Math.max(steadyGap, gap);
+        const gap = Math.max(0, done[i]!.startedAt - done[i - 1]!.doneAt);
+        if (gap > maxGap) maxGap = gap;
       }
     }
     return {
@@ -205,19 +90,15 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       slotReadyAt: r1(readyAt),
       batches: done.length,
       maxGapSec: r1(maxGap),
-      continuous: done.length >= 3 && steadyGap <= 2 + 1e-9,
+      continuous: done.length >= 3 && maxGap <= 2 + EPS,
     };
   }
 
   function noteBuildingDone(building: number, at: number) {
     const list = completionTimes.get(building) ?? [];
-    list.push(at);
+    list.push(r1(at));
     completionTimes.set(building, list);
-    if (building === 50) {
-      const capacity = farmCapacity();
-      farmPlots.push({ remainingFood: capacity, capacity, active: true, reseedLeft: 0 });
-      firstFarmCompletedAt ??= r1(at);
-    }
+    if (building === 50) food.addFarmPlot(completedTechs, at);
   }
 
   function releaseLocked(meta: LockedMeta, alloc: Alloc): Partial<Record<Task, number>> {
@@ -258,31 +139,47 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     },
     noteBuildPaid(building: number, at: number, pending?: object) {
       if (pending) paidBuilds.set(pending, { building, at });
-      if (building === 50) firstFarmPaidAt ??= r1(at);
+      if (building === 50) food.noteFarmPaid(at);
     },
     startBuild(input: { pending: object; building: number; count: number; bt: number; alloc: Alloc; at: number }): Record<string, unknown>[] | null {
       const plan = builderPlanFor(input.building);
       if (!plan) return null;
       const out: Record<string, unknown>[] = [];
+      const taken: [Task, number][] = [];
+      const take = (task: Task, want: number) => {
+        const n = takeFrom(input.alloc, task, want);
+        if (n) taken.push([task, n]);
+        return n;
+      };
+      const rollback = () => {
+        for (const [task, n] of taken) input.alloc[task] += n;
+        for (const construction of out) {
+          locked.delete(construction);
+          lockedList.delete(construction);
+        }
+        return null;
+      };
+      const wantBuilders = Math.max(1, plan.builders);
       for (let i = 0; i < input.count; i++) {
         const origins: Partial<Record<Task, number>> = {};
-        let need = Math.max(1, plan.builders);
+        let need = wantBuilders;
         for (const task of plan.fromPriority) {
           if (need <= 0) break;
-          const n = takeFrom(input.alloc, task, need);
+          const n = take(task, need);
           if (n) origins[task] = (origins[task] ?? 0) + n;
           need -= n;
         }
-        for (const task of ['stone', 'wood', 'gold', 'farm', 'berries', 'hunt', 'sheep', 'boar', 'deer', 'build'] as Task[]) {
+        for (const task of FALLBACK_TASKS) {
           if (need <= 0) break;
           if (plan.fromPriority.includes(task)) continue;
-          const n = takeFrom(input.alloc, task, need);
+          const n = take(task, need);
           if (n) origins[task] = (origins[task] ?? 0) + n;
           need -= n;
         }
-        const total = Object.values(origins).reduce((s, n) => s + n, 0);
-        if (total <= 0) return null;
-        const construction = { building: input.building, progress: 0, bt: input.bt, step: 0, p: input.pending };
+        const total = Object.values(origins).reduce((sum, n) => sum + n, 0);
+        if (total < wantBuilders) return rollback();
+        const step = (input.pending as { step?: number }).step ?? 0;
+        const construction = { building: input.building, progress: 0, bt: input.bt, step, p: input.pending };
         locked.set(construction, { total, origins, startedAt: input.at, villagerSeconds: 0, building: input.building });
         lockedList.add(construction);
         out.push(construction);
@@ -323,12 +220,17 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     extraPopulation(building: number) {
       return buildingPop[building] ?? 0;
     },
+    tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number) {
+      food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs);
+    },
     collectPrimary(input: {
       task: Task;
       count: number;
       ratePerSec: number;
       tick: number;
       yieldMul: number;
+      sheepYieldMul?: number;
+      huntYieldMul?: number;
       born: number;
       built: BuiltMap;
       stock: Stock;
@@ -336,12 +238,18 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       at: number;
     }): number {
       const gained = input.count * input.ratePerSec * input.tick;
-      if (input.task === 'farm') {
-        tickFarms(input.count, input.farmWoodCost, input.stock, input.tick);
-        return collectFarm(input.count, input.ratePerSec, input.tick);
-      }
-      if (!['sheep', 'boar', 'deer', 'hunt', 'berries'].includes(input.task)) return gained;
-      return naturalFood(input.task, gained, input.yieldMul, input.born, input.built, input.at);
+      if (input.task === 'farm') return food.collectFarm(input.count, input.ratePerSec, input.tick);
+      if (!NATURAL_TASKS.has(input.task)) return gained;
+      return food.collectNatural(
+        input.task,
+        gained,
+        input.yieldMul,
+        input.sheepYieldMul ?? input.yieldMul,
+        input.huntYieldMul ?? input.yieldMul,
+        input.born,
+        input.built,
+        input.at,
+      );
     },
     noteAgeReached(age: number, at: number) {
       if (age === 2) feudalReachAt = r1(at);
@@ -350,10 +258,6 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         steadyStartAt ??= r1(at);
       }
     },
-    observerTask() {
-      if (!observerTasks.length) return null;
-      return observerTasks[observerCursor++ % observerTasks.length] ?? null;
-    },
     shouldKeepTcVillagers() {
       return steadyStartAt !== null && desired.some((slot) => slot.unitId === 83 && slot.buildingId === 109);
     },
@@ -361,8 +265,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       return steadyStartAt !== null;
     },
     autoHouseMargin(houseBuildTime: number) {
-      const popPerMinute = custom.steadyProduction.reduce((s, line) => s + line.popPerMinute, 0);
-      return Math.max(2, Math.ceil(popPerMinute * (houseBuildTime / 60)) + 1);
+      if (steadyStartAt === null) return 2;
+      return Math.max(2, Math.ceil(steadyPopPerMin * (houseBuildTime / 60)) + 1);
     },
     slotStarted(building: number, slotIndex: number, unit: number, at: number, source: 'explicit' | 'steady') {
       const slot = desired.find((x) => x.buildingId === building && x.slot === slotIndex && x.unitId === unit);
@@ -372,7 +276,9 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     slotFinished(building: number, slotIndex: number, unit: number, at: number) {
       const slot = desired.find((x) => x.buildingId === building && x.slot === slotIndex && x.unitId === unit);
       const batch = slot ? openBatch(slot) : undefined;
-      if (batch) batch.doneAt = r1(at);
+      if (!slot || !batch) return;
+      batch.doneAt = r1(at);
+      if (steadyStartAt !== null && batch.startedAt + EPS >= slotReadyAt(slot)) slot.readyDoneCount++;
     },
     fillSteadySlots(input: {
       at: number;
@@ -383,26 +289,30 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       start: (unit: number, building: number, slot: number) => number | null;
     }) {
       if (steadyStartAt === null) return;
-      for (const slot of desired) {
+      for (let i = 0; i < desired.length; i++) {
+        const slot = desired[i]!;
         if (slot.unitId === 83 && slot.buildingId === 109 && slot.slot === 0) continue;
         if ((input.built.get(slot.buildingId) ?? 0) <= slot.slot) continue;
-        if (input.at + eps < slotReadyAt(slot) || openBatch(slot) || input.busy(slot.buildingId, slot.slot)) continue;
+        if (input.at + EPS < slotReadyAt(slot) || openBatch(slot) || input.busy(slot.buildingId, slot.slot)) continue;
         if (input.queued(slot.buildingId, slot.unitId) || input.paying(slot.unitId)) continue;
         const seconds = input.start(slot.unitId, slot.buildingId, slot.slot);
         if (seconds !== null)
           slot.batches.push({ unitId: slot.unitId, buildingId: slot.buildingId, slot: slot.slot, startedAt: r1(input.at), doneAt: null, source: 'steady' });
       }
     },
-    slotVerifications(): SlotVerification[] {
-      return desired.map(verification);
-    },
     steadyWindowFinished(at: number) {
       if (!desired.length) return true;
-      const vers = desired.map(verification);
-      if (vers.every((v) => v.batches >= 3)) return true;
-      const latestReady = Math.max(...desired.map((slot) => slotReadyAt(slot)));
-      const maxCycle = Math.max(...desired.map((slot) => slot.trainSeconds), 1);
-      return at >= latestReady + Math.max(180, 4 * maxCycle + 60);
+      if (steadyStartAt === null) return false;
+      let allDone = true;
+      let latestReady = steadyStartAt;
+      for (let i = 0; i < desired.length; i++) {
+        const slot = desired[i]!;
+        if (slot.readyDoneCount < 3) allDone = false;
+        const ready = slotReadyAt(slot);
+        if (ready > latestReady) latestReady = ready;
+      }
+      if (allDone) return true;
+      return at >= latestReady + Math.max(180, 4 * maxCycleSec + 60);
     },
     noteMetrics(idle: IdleMetric[], anomalies: AnomalyMetric[]) {
       const targetAt = targetAgeReachedAt ?? Number.POSITIVE_INFINITY;
@@ -412,36 +322,21 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       const darkEnd = feudalReachAt ?? targetAt;
       darkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, x.to - x.from), 0);
     },
-    naturalFoodState() {
-      return pools;
-    },
-    farmState() {
-      return { plots: farmPlots, reseedCount, fallowVillagerSeconds, firstFarmPaidAt, firstFarmCompletedAt };
-    },
-    finish(at: number, steadyObserverVils: number): CustomTimelineTrace {
-      const poolTrace = (pool: Pool) => ({
-        remaining: Math.max(0, Math.round(pool.remaining * 1000) / 1000),
-        depletedAt: pool.depletedAt,
-        gathered: Math.round(pool.gathered * 1000) / 1000,
-      });
+    naturalFoodState: food.naturalFoodState,
+    farmState: food.farmState,
+    finish(at: number, steadyObserverVils: number, landingVillagers: Record<Res, number>): CustomTimelineTrace {
       return {
         buildingEvents,
         productionBatches: desired.flatMap((slot) => slot.batches),
         slotVerifications: desired.map(verification),
-        farms: {
-          built: farmPlots.length,
-          reseedCount,
-          fallowVillagerSeconds: r1(fallowVillagerSeconds),
-          activeAtEnd: farmPlots.filter((p) => p.active).length,
-          firstPaidAt: firstFarmPaidAt,
-          firstCompletedAt: firstFarmCompletedAt,
-        },
-        naturalFood: { sheep: poolTrace(pools.sheep), boar: poolTrace(pools.boar), berries: poolTrace(pools.berries), deer: poolTrace(pools.deer) },
+        farms: food.farmTrace(),
+        naturalFood: food.naturalFoodTrace(),
         activeTcCount: Math.max(1, completionTimes.get(109)?.length ?? 1),
         preTargetAgePopBlockSec: r1(preTargetAgePopBlockSec),
         darkMaxSingleTcIdleSec: r1(darkMaxSingleTcIdleSec),
         steadyObserverVils,
         observationEndAt: r1(at),
+        landingVillagers,
       };
     },
   };
