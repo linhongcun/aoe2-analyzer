@@ -235,11 +235,6 @@
   font-weight: 600;
   color: var(--color-text);
 }
-.sbg-td-budget,
-.sbg-td-time,
-.sbg-prereq {
-  display: table-cell;
-}
 .sbg-td-budget > span,
 .sbg-td-time > span {
   display: block;
@@ -292,7 +287,7 @@
   color: var(--color-text);
 }
 .sbg-cards {
-  display: none;
+  display: grid;
   gap: 12px;
 }
 .sbg-card {
@@ -416,12 +411,6 @@
   color: var(--color-text-2);
 }
 @media (max-width: 720px) {
-  .sbg-table-wrap {
-    display: none;
-  }
-  .sbg-cards {
-    display: grid;
-  }
   .sbg-card-mid {
     grid-template-columns: 1fr;
   }

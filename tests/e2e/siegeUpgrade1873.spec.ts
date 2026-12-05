@@ -264,4 +264,80 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
       expect(errors).toEqual([]);
     });
   }
+
+  test('R2 回归（P1-1）：740px 过渡宽正常显示非空 6 列表、720px 无缝切换非空单列卡片，无空白断层', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+
+    await page.setViewportSize({ width: 740, height: 900 });
+    await page.goto('./#/siege?unit=36&n=4&bldg=82&armor=50%2C51');
+    await expect(page.getByTestId('siege-budget-compare')).toBeVisible();
+    const table = page.getByTestId('sbg-table');
+    await expect(table).toBeVisible();
+    await expect(table.locator('[data-testid="sbg-row"]')).toHaveCount(27);
+    await expect(page.getByTestId('sbg-cards')).toHaveCount(0);
+    const tableBox = await table.boundingBox();
+    expect(tableBox?.height ?? 0).toBeGreaterThan(200);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // 缩至 720px：立即切换为非空单列卡片，无空白断层
+    await page.setViewportSize({ width: 720, height: 900 });
+    const cards = page.getByTestId('sbg-cards');
+    await expect(cards).toBeVisible();
+    await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(27);
+    await expect(page.getByTestId('sbg-table')).toHaveCount(0);
+    const cardsBox = await cards.boundingBox();
+    expect(cardsBox?.height ?? 0).toBeGreaterThan(200);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('R2 回归（P1-2 & P2-3）：360px 下女真 500 HP/分、8.33 HP/秒、波斯 25% 与石墙 1800 HP 严格单行不折行', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+
+    const expectStrictSingleLineToken = async (locator: Locator, label: string) => {
+      await expect(locator, label).toBeVisible();
+      const rectCount = await locator.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).length;
+      });
+      expect(rectCount, `${label} clientRects`).toBe(1);
+      await expectSingleLine(locator, label);
+    };
+
+    await page.setViewportSize({ width: 360, height: 900 });
+
+    // 女真强化堡垒 996：预算目标胶囊 500 HP/分 + 守方独科说明 500 HP 与 8.33 HP/秒
+    await page.goto('./#/siege?unit=1942&n=1&bldg=82&civ=Wei&dciv=Jurchens&armor=50%2C51%2C379%2C996&techs=47');
+    await expect(page.getByTestId('siege-budget-compare')).toBeVisible();
+    await expectStrictSingleLineToken(page.getByTestId('sbg-target-pill').locator('.num.nw', { hasText: '500 HP/分' }), 'sbg-target-pill 500 HP/分');
+    await expectStrictSingleLineToken(page.getByTestId('siege-defender-techs').locator('.num.nw', { hasText: '500 HP' }).first(), 'defender-techs 500 HP');
+    await expectStrictSingleLineToken(page.getByTestId('siege-defender-techs').locator('.num.nw', { hasText: '8.33 HP/秒' }), 'defender-techs 8.33 HP/秒');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const violations = (await new AxeBuilder({ page }).include('[data-testid="siege-page"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations;
+    expect(violations).toEqual([]);
+
+    // 波斯堡垒 7：预算目标胶囊与守方独科说明 25%
+    await page.goto('./#/siege?unit=1709&n=1&bldg=82&civ=Bohemians&dciv=Persians&armor=50%2C51%2C379%2C7&techs=377');
+    await expect(page.getByTestId('siege-budget-compare')).toBeVisible();
+    await expectStrictSingleLineToken(page.getByTestId('sbg-target-pill').locator('.num.nw', { hasText: '25%' }), 'sbg-target-pill 25%');
+    await expectStrictSingleLineToken(page.getByTestId('siege-defender-techs').locator('.num.nw', { hasText: '25%' }), 'defender-techs 25%');
+
+    // 中国长城 462 + 石墙 117：+30% 与跨时代说明 1080 HP / 1800 HP
+    await page.goto('./#/siege?unit=1258&n=1&bldg=117&dciv=Chinese&armor=462');
+    await expectStrictSingleLineToken(page.getByTestId('siege-defender-techs').locator('.num.nw', { hasText: '+30%' }), 'defender-techs +30%');
+    await expectStrictSingleLineToken(page.getByTestId('siege-target-age-note').locator('.num.nw', { hasText: '1080 HP' }), 'target-age-note 1080 HP');
+    await expectStrictSingleLineToken(page.getByTestId('siege-target-age-note').locator('.num.nw', { hasText: '1800 HP' }), 'target-age-note 1800 HP');
+
+    expect(errors).toEqual([]);
+  });
 });

@@ -1,9 +1,24 @@
 /** issue 1629 / 1873：攻城拆建筑「目标」输入面板（目标建筑、守方文明 dciv、目标建筑时代 4 档、守方防御科技与驻军）。 */
+import { Fragment, type ReactNode } from 'react';
 import { civs } from '../../data';
 import { SIEGE_AGE_LABELS, SIEGE_TARGET_AGES, type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
 import type { Building, Tech } from '../../domain/types';
 import { Icon } from '../../shared/ui/Icon';
 import { siegeDefenderCivNote, siegeDefenderTechNotes } from './siegeDisplay';
+
+const METRIC_TOKEN_RE = /(\+\d+\/\+\d+|\+?\d+(?:\.\d+)?(?:\s*HP(?:\/(?:游戏)?[分秒])?|%))/g;
+
+function renderMetricNote(text: string): ReactNode {
+  return text.split(METRIC_TOKEN_RE).map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span className="num nw" key={idx}>
+        {part}
+      </span>
+    ) : (
+      <Fragment key={idx}>{part}</Fragment>
+    ),
+  );
+}
 
 interface SiegeTargetPanelProps {
   buildings: readonly Building[];
@@ -85,7 +100,7 @@ export function SiegeTargetPanel({
         </div>
         {targetAgeNote && (
           <p className="siege-note siege-age-note" data-testid="siege-target-age-note">
-            {targetAgeNote}
+            {renderMetricNote(targetAgeNote)}
           </p>
         )}
       </fieldset>
@@ -117,7 +132,7 @@ export function SiegeTargetPanel({
             )}
             {selectedUniqueNotes.map((note) => (
               <p className="siege-note siege-techs-hint" key={note}>
-                {note}
+                {renderMetricNote(note)}
               </p>
             ))}
           </>

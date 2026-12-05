@@ -1,5 +1,5 @@
 /** issue 1873：下半区全宽「同预算拆建筑横向对照」（桌面 6 列表 / 窄屏单列卡片 / 五态分区 / 并列名次 / 点行原子联动）。 */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { civByEn } from '../../data';
 import { formatBdrPercent } from '../../domain/damageCore';
 import { SIEGE_AGE_LABELS, SIEGE_BUDGET_CHIPS, SIEGE_BUDGET_MAX, SIEGE_BUDGET_MIN, SIEGE_MAX_COUNT, type DecodedSiegeConfig } from '../../domain/siege';
@@ -25,11 +25,11 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
 
 function useIsNarrowBudget(): boolean {
   const [narrow, setNarrow] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 767px)').matches : false,
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 720px)').matches : false,
   );
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 767px)');
+    const mq = window.matchMedia('(max-width: 720px)');
     const onChange = () => setNarrow(mq.matches);
     onChange();
     mq.addEventListener('change', onChange);
@@ -113,10 +113,22 @@ export function SiegeBudgetCompare({
   };
 
   const pillHp = compare?.status === 'ok' ? (compare.targetHp ?? targetHpFallback) : targetHpFallback;
-  const pillExtra: string[] = [];
-  if (armorTechNames.length) pillExtra.push(armorTechNames.join('、'));
-  if (compare?.status === 'ok' && compare.bdrRate > 0) pillExtra.push(`额外伤减免 ${formatBdrPercent(compare.bdrRate)}`);
-  if (compare?.status === 'ok' && compare.regenPerMin > 0) pillExtra.push(`自愈 ${compare.regenPerMin} HP/分`);
+  const pillExtra: ReactNode[] = [];
+  if (armorTechNames.length) pillExtra.push(<span key="armor">{armorTechNames.join('、')}</span>);
+  if (compare?.status === 'ok' && compare.bdrRate > 0) {
+    pillExtra.push(
+      <span key="bdr">
+        额外伤减免 <span className="num nw">{formatBdrPercent(compare.bdrRate)}</span>
+      </span>,
+    );
+  }
+  if (compare?.status === 'ok' && compare.regenPerMin > 0) {
+    pillExtra.push(
+      <span key="regen">
+        自愈 <span className="num nw">{`${compare.regenPerMin} HP/分`}</span>
+      </span>,
+    );
+  }
 
   return (
     <section className="siege-panel sbg-section" data-testid="siege-budget-compare" aria-labelledby="sbg-title">
@@ -132,8 +144,11 @@ export function SiegeBudgetCompare({
             {targetBuilding.zh}
             {pillHp !== null && (
               <>
-                （<span className="num nw">{pillHp} HP</span>
-                {pillExtra.length > 0 && ` · ${pillExtra.join(' · ')}`}）
+                （<span className="num nw">{`${pillHp} HP`}</span>
+                {pillExtra.map((item, idx) => (
+                  <Fragment key={idx}> · {item}</Fragment>
+                ))}
+                ）
               </>
             )}
           </span>
