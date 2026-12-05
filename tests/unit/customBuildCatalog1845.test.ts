@@ -103,6 +103,24 @@ describe('issue 1845 自定义开局目录与条件石料轨', () => {
     ];
     const armReconciled = reconcileDraftForCivAge(ctx, arm);
     expect(armReconciled.draft.buildings).toEqual([{ buildingId: 1806, count: 2 }]);
+
+    // P2-2 防回归：城堡切封建时清理仅城堡有效的 feudalAddedVils 与 phaseSplits.castle
+    const castleOv = draft();
+    castleOv.targetAge = 2;
+    castleOv.overrides = {
+      feudalClickVils: 22,
+      feudalAddedVils: 6,
+      phaseSplits: {
+        dark: { food: 12, wood: 8, gold: 2, stone: 0 },
+        castle: { food: 14, wood: 14, gold: 8, stone: 0 },
+      },
+    };
+    const cleared = reconcileDraftForCivAge(ctx, castleOv);
+    expect(cleared.draft.overrides.feudalClickVils).toBe(22);
+    expect(cleared.draft.overrides.feudalAddedVils).toBeUndefined();
+    expect(cleared.draft.overrides.phaseSplits?.dark).toEqual({ food: 12, wood: 8, gold: 2, stone: 0 });
+    expect(cleared.draft.overrides.phaseSplits?.castle).toBeUndefined();
+    expect(cleared.notices.join(' ')).toContain('已清理仅城堡时代有效的微调项');
   });
 
   it('防漏配按 buildingId 聚合求和，一键补足受单类上限与总建筑 6 座双约束', () => {

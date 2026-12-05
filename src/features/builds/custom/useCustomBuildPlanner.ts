@@ -37,7 +37,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
   const parse = useCallback((text: string) => decodeCustomBuildQuery(new URLSearchParams(text), rulesFor), [rulesFor]);
-  const [initial] = useState(() => parse(sp.toString()));
+  const [initial] = useState(() => {
+    const decoded = parse(sp.toString());
+    const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
+    return { ...decoded, draft: reconciled.draft, notices: [...decoded.notices, ...reconciled.notices] };
+  });
   const [draft, setDraft] = useState(initial.draft);
   const [notices, setNotices] = useState(initial.notices);
   const [unknown, setUnknown] = useState(initial.unknown);
@@ -94,6 +98,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       };
       bundleRef.current = nextBundle;
       setBundle(nextBundle);
+      setInvalidSplits({});
       setIsSolving(false);
       writeUrl(input, true, options.replace ?? true);
       if (options.message) setStatusMessage(options.message);
@@ -185,6 +190,14 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       options: { autosolve?: boolean; message?: string; debounceMs?: number } = {},
     ) => {
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
+      if (reconciled.draft.targetAge === 2) {
+        setInvalidSplits((old) => {
+          if (!('castle' in old)) return old;
+          const next = { ...old };
+          delete next.castle;
+          return next;
+        });
+      }
       commitDraft(reconciled.draft);
       const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
       if (message) setStatusMessage(message);

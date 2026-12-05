@@ -25,7 +25,9 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
       {planner.notices.length > 0 && (
         <div className="cbo-banner is-link" role="status">
           <Icon name="info" />
-          <span>分享链接已自动容错修正：{planner.notices.join('；')}</span>
+          <span>
+            分享链接已自动容错修正：{planner.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。
+          </span>
         </div>
       )}
       {planner.statusMessage && (

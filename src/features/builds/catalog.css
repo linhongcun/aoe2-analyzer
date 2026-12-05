@@ -438,8 +438,10 @@
   border: 1px solid var(--c-border);
   border-radius: var(--radius-md);
   background: var(--c-control);
+  scroll-margin-top: calc(var(--nav-h) + var(--space-3));
 }
 .bo-mode-tab {
+  scroll-margin-top: calc(var(--nav-h) + var(--space-3));
   flex: 1;
   min-height: 44px;
   display: inline-flex;

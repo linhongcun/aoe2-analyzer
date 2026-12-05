@@ -238,7 +238,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     uniqNotice(notices, '织布机时机无效，已回落为黑暗末期。');
   }
 
-  const extraTc = buildings.get(109) ?? 0;
+  const extraTc = buildingRows.find((x) => x.buildingId === 109)?.count ?? 0;
   const tcCap = Math.min(3, 1 + extraTc);
   let tcVillagers: number | null = null;
   const military: ProductionGoalRow[] = [];

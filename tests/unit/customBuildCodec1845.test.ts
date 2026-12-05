@@ -131,6 +131,12 @@ describe('issue 1845 自定义开局 URL 编解码', () => {
     const dup = decode('mode=custom&v=1&bld=82:2,82:2');
     expect(dup.draft.buildings).toEqual([{ buildingId: 82, count: 2 }]);
     expect(dup.notices.join(' ')).toContain('超出单类上限');
+
+    // P2-1 防回归：6 座截断移除 109 后，tcCap 必须按截断后的 buildingRows 计算为 1
+    const truncTc = decode('mode=custom&v=1&civ=Generic&bld=12:2,49:2,82:2,109:2&prod=83:109:3');
+    expect(truncTc.draft.buildings.some((x) => x.buildingId === 109)).toBe(false);
+    expect(truncTc.draft.tcVillagers).toBe(1);
+    expect(truncTc.notices.join(' ')).toContain('城镇中心产民数量超过当前额外城镇中心上限');
   });
 
   it('亚美尼亚修道院兼容规范化为 1806，全部产兵非法时回落 TC', () => {

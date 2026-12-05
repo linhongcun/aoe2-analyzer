@@ -146,17 +146,22 @@ export function CustomBuildOverrides({
   }, [ov.phaseSplits, activeSplits, phases]);
 
   const splitKey = useMemo(() => JSON.stringify(initialSplits), [initialSplits]);
-  const [splitState, setSplitState] = useState<{ key: string; values: Record<CustomPhase, Record<Res, number>> }>(() => ({
+  const [splitState, setSplitState] = useState<{
+    key: string;
+    resultRef: CustomBuildPlanResult;
+    values: Record<CustomPhase, Record<Res, number>>;
+  }>(() => ({
     key: splitKey,
+    resultRef: result,
     values: initialSplits,
   }));
-  const splitInputs = splitState.key === splitKey ? splitState.values : initialSplits;
+  const splitInputs = splitState.key === splitKey && splitState.resultRef === result ? splitState.values : initialSplits;
   const heavyRows = resolveHeavyBuildDuration(ctx, draft.buildings, ov.heavyBuilders ?? recommendations.heavyBuilders);
 
   const commitSplit = (phase: CustomPhase, res: Res, raw: string) => {
     const n = Math.max(0, Math.min(80, Number.parseInt(raw || '0', 10) || 0));
     const next = { ...splitInputs, [phase]: { ...splitInputs[phase], [res]: n } };
-    setSplitState({ key: splitKey, values: next });
+    setSplitState({ key: splitKey, resultRef: result, values: next });
     const expected = splitSum(activeSplits[phase]);
     const actual = splitSum(next[phase]);
     if (actual !== expected) {

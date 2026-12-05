@@ -78,10 +78,35 @@ test('issue 1845 孟加拉标杆全路径、稳态口径对齐、条件石料轨
   await expect(page.locator('.cbo-steady-lines')).toContainText('5食 9木 10金 0石');
   await expect(page.locator('.cbo-steady-lines')).toContainText('已关闭维护估算，与持续生产页同参一致');
 
-  // 重新开启双刃斧与维护并生成
+  // 重新开启双刃斧与维护并生成；同时校验维护开关滑块在开关两态下的背景色与位移变化（P1-3）
   await page.getByRole('button', { name: /双刃斧/ }).click();
-  await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();
+  const maintSwitch = page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ });
+  const offKnob = await maintSwitch.locator('.tl-knob').evaluate((el) => ({
+    bg: getComputedStyle(el).backgroundColor,
+    afterLeft: getComputedStyle(el, '::after').left,
+  }));
+  await maintSwitch.click();
+  await expect(maintSwitch).toHaveAttribute('aria-checked', 'true');
+  await page.waitForTimeout(200);
+  const onKnob = await maintSwitch.locator('.tl-knob').evaluate((el) => ({
+    bg: getComputedStyle(el).backgroundColor,
+    afterLeft: getComputedStyle(el, '::after').left,
+  }));
+  expect(onKnob.bg).not.toBe(offKnob.bg);
+  expect(offKnob.afterLeft).toBe('2px');
+  expect(onKnob.afterLeft).toBe('14px');
   await expect(page.locator('.cbo-steady-lines')).toContainText('木材 +');
+
+  // 1280×800 滚动配置区时，桌面吸顶稳态卡顶边不被顶栏 .topbar 遮挡（P1-2）
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await page.waitForTimeout(80);
+  const stickyMetrics = await page.evaluate(() => {
+    const topbar = document.querySelector('header.topbar')?.getBoundingClientRect();
+    const steady = document.querySelector('.cbo-steady')?.getBoundingClientRect();
+    return { topbarBottom: topbar?.bottom ?? 0, steadyTop: steady?.top ?? 0 };
+  });
+  expect(stickyMetrics.steadyTop).toBeGreaterThanOrEqual(stickyMetrics.topbarBottom);
 
   await page.getByRole('button', { name: '生成开局方案' }).click();
   await expect(page.getByRole('heading', { name: /孟加拉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20000 });
@@ -130,6 +155,14 @@ test('issue 1845 手动微调、阶段分民守恒校验、阻断禁复制与亚
   expect(await page.getByRole('alert').count()).toBeLessThanOrEqual(1);
   await expect(page.getByRole('button', { name: '复制链接' }).first()).toBeDisabled();
   await expect(page.locator('#cbo-share-disabled-note')).toHaveCount(1);
+
+  // P1-1 防回归：不守恒状态下改为切换推鹿并重新生成可行方案 -> 复制链接立即可用、无阻断红提示
+  await page.getByRole('radio', { name: '2 鹿' }).click();
+  await page.getByRole('button', { name: '重新生成方案' }).click();
+  await expect.poll(() => hashQuery(page).get('deer')).toBe('2');
+  await expect(page.getByRole('button', { name: '复制链接' }).first()).toBeEnabled();
+  await expect(page.locator('#cbo-share-disabled-note')).toHaveCount(0);
+  await expect(page.locator('.cbo-split.is-bad')).toHaveCount(0);
 
   // 一键恢复引擎推荐值
   await page.getByRole('button', { name: '恢复引擎推荐值' }).click();

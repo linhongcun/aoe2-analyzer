@@ -275,6 +275,18 @@ export function reconcileDraftForCivAge(
     draft.tcVillagers = 1;
     mark('未添加额外产兵目标时至少保留 1 座城镇中心产民。');
   }
+  if (draft.targetAge === 2) {
+    let clearedCastleOv = false;
+    if (draft.overrides.feudalAddedVils !== undefined) {
+      delete draft.overrides.feudalAddedVils;
+      clearedCastleOv = true;
+    }
+    if (draft.overrides.phaseSplits?.castle !== undefined) {
+      delete draft.overrides.phaseSplits.castle;
+      clearedCastleOv = true;
+    }
+    if (clearedCastleOv) mark('已切换至封建时代，已清理仅城堡时代有效的微调项。');
+  }
   return { draft, notices };
 }
 
