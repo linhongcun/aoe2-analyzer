@@ -7,17 +7,18 @@
     "schemaVersion",
     "meta",
     "classes",
-    "attacker",
+    "attackers",
     "buildings",
     "civModifiers",
     "armorTechs",
     "attackerTechs",
     "ageAutoBuildings",
+    "defenderClass13Invariant",
     "coverage",
     "audit"
   ],
   "properties": {
-    "schemaVersion": { "const": 3 },
+    "schemaVersion": { "const": 4 },
     "meta": {
       "type": "object",
       "additionalProperties": false,
@@ -91,7 +92,15 @@
         "37": { "const": "重型攻城武器" }
       }
     },
-    "attacker": { "$ref": "#/$defs/attackerCombat" },
+    "attackers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["36", "1709"],
+      "properties": {
+        "36": { "$ref": "#/$defs/cannonCombat" },
+        "1709": { "$ref": "#/$defs/howitzerCombat" }
+      }
+    },
     "buildings": {
       "type": "object",
       "additionalProperties": false,
@@ -144,10 +153,11 @@
         "487": { "$ref": "#/$defs/ageAutoBuilding" }
       }
     },
+    "defenderClass13Invariant": { "const": true },
     "coverage": {
       "type": "array",
-      "minItems": 18,
-      "maxItems": 18,
+      "minItems": 27,
+      "maxItems": 27,
       "uniqueItems": true,
       "items": {
         "oneOf": [
@@ -202,6 +212,32 @@
               "attackerTechs": { "$ref": "#/$defs/emptyAttackerTechCombos" },
               "status": { "const": "verified" }
             }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
+            "properties": {
+              "unit": { "const": 1709 },
+              "building": { "enum": [79, 82, 109, 234, 235, 236] },
+              "civs": { "const": ["", "Bohemians"] },
+              "armors": { "$ref": "#/$defs/armorTechCombos" },
+              "attackerTechs": { "$ref": "#/$defs/seAttackerTechCombos" },
+              "status": { "const": "verified" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
+            "properties": {
+              "unit": { "const": 1709 },
+              "building": { "enum": [117, 155, 487] },
+              "civs": { "const": ["", "Bohemians"] },
+              "armors": { "$ref": "#/$defs/emptyArmorCombos" },
+              "attackerTechs": { "$ref": "#/$defs/seAttackerTechCombos" },
+              "status": { "const": "verified" }
+            }
           }
         ]
       }
@@ -213,6 +249,8 @@
         "rawCivsCompared",
         "rawCombatEqual",
         "civs",
+        "howitzer",
+        "defenderClass13",
         "chemistry",
         "armorTechs",
         "armorTechCoverage",
@@ -312,6 +350,8 @@
             "Vietnamese": { "$ref": "#/$defs/civAudit" }
           }
         },
+        "howitzer": { "$ref": "#/$defs/howitzerAudit" },
+        "defenderClass13": { "$ref": "#/$defs/defenderClass13Audit" },
         "chemistry": {
           "type": "object",
           "additionalProperties": false,
@@ -450,12 +490,30 @@
         "flank": { "type": "number" }
       }
     },
-    "attackerCombat": {
+    "cannonCombat": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers", "modifiersVerified", "attacksComplete", "armorsComplete"],
       "properties": {
         "id": { "const": 36 },
+        "class": { "type": "integer", "minimum": 0 },
+        "hp": { "type": "number", "exclusiveMinimum": 0 },
+        "reload": { "type": "number", "exclusiveMinimum": 0 },
+        "baseArmor": { "type": "number", "minimum": 0 },
+        "attacks": { "$ref": "#/$defs/classes" },
+        "armors": { "$ref": "#/$defs/classes" },
+        "attacksComplete": { "const": true },
+        "armorsComplete": { "const": true },
+        "modifiersVerified": { "const": true },
+        "modifiers": { "$ref": "#/$defs/modifiers" }
+      }
+    },
+    "howitzerCombat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers", "modifiersVerified", "attacksComplete", "armorsComplete"],
+      "properties": {
+        "id": { "const": 1709 },
         "class": { "type": "integer", "minimum": 0 },
         "hp": { "type": "number", "exclusiveMinimum": 0 },
         "reload": { "type": "number", "exclusiveMinimum": 0 },
@@ -635,6 +693,81 @@
         "hpMul": { "type": "number", "exclusiveMinimum": 0 },
         "ignoredUpgradeCommands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
         "commandsSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "howitzerAudit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "civs",
+        "civId",
+        "datName",
+        "relevantAutoTechs",
+        "relevantTreeCommands",
+        "relevantTeamCommands",
+        "upgradeTech",
+        "uniqueTech",
+        "chemistryRelevantCommands",
+        "siegeEngineersVerified",
+        "commandsSha256"
+      ],
+      "properties": {
+        "unit": { "const": 1709 },
+        "civs": { "const": ["Bohemians"] },
+        "civId": { "type": "integer", "minimum": 1 },
+        "datName": { "const": "Bohemians" },
+        "relevantAutoTechs": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/tech" } },
+        "relevantTreeCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
+        "relevantTeamCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
+        "upgradeTech": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tech", "effect", "name", "requires", "location", "relevantAttrCommands", "commandsSha256"],
+          "properties": {
+            "tech": { "const": 787 },
+            "effect": { "type": "integer" },
+            "name": { "const": "Houfnice" },
+            "requires": { "type": "array", "items": { "type": "integer" } },
+            "location": { "type": "integer" },
+            "relevantAttrCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
+            "commandsSha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "uniqueTech": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tech", "effect", "name", "requires", "location", "relevantCommands", "commandsSha256"],
+          "properties": {
+            "tech": { "const": 784 },
+            "effect": { "type": "integer" },
+            "name": { "const": "Wagenburg Tactics" },
+            "requires": { "type": "array", "items": { "type": "integer" } },
+            "location": { "type": "integer" },
+            "relevantCommands": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/command" } },
+            "commandsSha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "chemistryRelevantCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
+        "siegeEngineersVerified": { "const": true },
+        "commandsSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "defenderClass13Audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auditedDefenderCivs", "auditedDefenderCivCount", "playableDefenderCivCount", "effectHits", "rawBuildingsEqual"],
+      "properties": {
+        "auditedDefenderCivs": {
+          "type": "array",
+          "minItems": 63,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "auditedDefenderCivCount": { "type": "integer", "minimum": 63 },
+        "playableDefenderCivCount": { "const": 56 },
+        "effectHits": { "const": 0 },
+        "rawBuildingsEqual": { "const": true }
       }
     }
   }

@@ -1,296 +1,245 @@
-/** issue 308 / 1469 / 1629：固定生成数据驱动的理想齐射模型，不估计未收录的护甲类别。 */
+/** issue 308 / 1469 / 1629 / 1873：固定生成数据驱动的理想齐射模型，不估计未收录的护甲类别。 */
 import { SIEGE_EVIDENCE } from '../data/siege';
+import { militaryTechAge } from './availabilityAge';
+import { BUILDING_EFFECTS, buildingBase, simulateBuilding } from './buildingSim';
+import { damageRows, evaluateBonusDamageReduction, hitCount, totalDamage } from './damageCore';
 import { DAT, toEffects } from './datEffects';
-import { MOUNTED_REDUCTION_CLASS } from './affects';
-import { civStatus } from './civStatus';
-import { ageAutoGenericFx } from './genericEffects';
-import { prereqChain, toggleSelected } from './prereq';
-import { applyEffects, baseStats } from './simulator';
-import { damageRows, hitCount, totalDamage } from './damageCore';
 import { mainAttackType } from './duelFighter';
-import { buildingBase } from './buildingSim';
-import type { Building, Tech, Trees, Unit } from './types';
-import { verifiedSiegeInputs } from './siegeEvidence';
+import { ageAutoGenericFx } from './genericEffects';
+import { prereqChain } from './prereq';
+import { verifiedSiegeInputs, type SiegeBdrBreakdown } from './siegeEvidence';
+import { buildTechById, DEFENDER_SURVIVAL_STATS, normalizeSiegeTechs, siegeArmorTechs, siegeAttackerTechs } from './siegeTechs';
+import {
+  defaultSiegeAttackerAge,
+  defaultSiegeTargetAge,
+  isEvidenceSiegeUnit,
+  isRegularSiegeUnit,
+  parseSiegeBudgetInput,
+  SIEGE_BUDGET_MAX,
+  SIEGE_BUDGET_MIN,
+  SIEGE_COMPARE_IDS,
+  SIEGE_DEFAULT_BUDGET,
+  SIEGE_DEFAULT_BUILDING_ID,
+  SIEGE_DEFAULT_N,
+  SIEGE_DEFAULT_UNIT_ID,
+  SIEGE_IRRELEVANT_ATTACK_CLASSES,
+  SIEGE_MANGONEL_IDS,
+  SIEGE_MANGONEL_REASON,
+  SIEGE_MAX_COUNT,
+  SIEGE_SPEED,
+  SIEGE_STONE_DEFENSE_REASON,
+  SIEGE_UNIT_DEFAULT_AGE,
+  SIEGE_UNIT_IDS,
+  type DecodedSiegeConfig,
+  type SiegeCanonical,
+  type SiegeCatalog,
+  type SiegeConfig,
+  type SiegeDecodeWithTrim,
+  type SiegeFailureCode,
+  type SiegeRegenInfo,
+  type SiegeResult,
+  type SiegeTargetAge,
+  type SiegeTechContext,
+  type SiegeUnbreakableInfo,
+} from './siegeTypes';
+import { applyEffects, baseStats, makeSimContext } from './simulator';
+import type { Building, StatSet, Unit } from './types';
 
-// 有界的小规模理想齐射工具；避免把任意大军数量误读成包含碰撞/寻路的模拟。
-export const SIEGE_MAX_COUNT = 40;
-export const SIEGE_SPEED = 1.7;
-export const SIEGE_DEFAULT_UNIT_ID = 1258;
-export const SIEGE_DEFAULT_N = 4;
-export const SIEGE_DEFAULT_BUILDING_ID = 82;
-export const SIEGE_UNIT_IDS: readonly number[] = [1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36];
-export const SIEGE_MANGONEL_IDS: readonly number[] = [280, 550, 588];
-export const SIEGE_EVIDENCE_UNIT_ID = 36;
-const SIEGE_ATTACKER_STATS = new Set(['atk', 'bonus', 'rof']);
+export * from './siegeTypes';
+export { isSiegeCostOnlyTech, normalizeSiegeTechs, siegeArmorTechs, siegeAttackerTechs, toggleSiegeTech } from './siegeTechs';
 
-export type SiegeTargetAge = 1 | 2 | 3 | 4;
-export const SIEGE_TARGET_AGES: readonly SiegeTargetAge[] = [1, 2, 3, 4];
-export const SIEGE_AGE_LABELS: Readonly<Record<SiegeTargetAge, string>> = {
-  1: '黑暗',
-  2: '封建',
-  3: '城堡',
-  4: '帝王',
-};
-const SIEGE_UNIT_DEFAULT_AGE: Readonly<Record<number, SiegeTargetAge>> = {
-  1258: 3,
-  422: 4,
-  548: 4,
-  1744: 3,
-  1746: 4,
-  331: 4,
-  1942: 4,
-  280: 3,
-  550: 4,
-  588: 4,
-  36: 4,
-};
-
-export function defaultSiegeTargetAge(u: Pick<Unit, 'age'>): SiegeTargetAge {
-  if (u.age === 1 || u.age === 2 || u.age === 3 || u.age === 4) return u.age;
-  return 4;
-}
-
-export function isRegularSiegeUnit(unitId: number): boolean {
-  return SIEGE_UNIT_IDS.includes(unitId) && unitId !== SIEGE_EVIDENCE_UNIT_ID && !SIEGE_MANGONEL_IDS.includes(unitId);
-}
-
-export function siegeUnitCounter(unitId: number): '头' | '台' {
-  return unitId === 1744 || unitId === 1746 ? '头' : '台';
-}
-
-/** 仅接受严格十进制正整数且落在 [1, SIEGE_MAX_COUNT]（拒绝空串、前导零、正负号、空白、小数、科学计数法与非数字）。 */
-export function parseSiegeCountInput(raw: string): number | null {
-  if (!/^[1-9]\d*$/.test(raw)) return null;
-  const n = Number(raw);
-  return Number.isSafeInteger(n) && n >= 1 && n <= SIEGE_MAX_COUNT ? n : null;
-}
-export const SIEGE_COMPARE_IDS: readonly number[] = [109, 82, 79, 117, 487];
 /** 石墙、城门不从建筑页进入攻城工具。对照表仍按既有攻城页显示。 */
 const SIEGE_BUILDING_ENTRY_EXCLUDED = new Set([117, 487]);
-export const SIEGE_MANGONEL_REASON = '主弹与副弹的伤害结算尚未对齐，不推算击数与用时。';
-export const SIEGE_STONE_DEFENSE_REASON = '建筑的「石质防御」护甲数据尚未对齐，不推算击数与用时。';
 
-export interface SiegeConfig {
-  unit: number;
-  n: number;
-  bldg: number;
-  civ: string;
-  armor: number[];
-  techs: number[];
-  bage: SiegeTargetAge;
-}
-
-export interface SiegeDecodeWithTrim {
-  config: SiegeConfig;
-  trimmedTechs: number[];
-}
-
-export interface SiegeTechContext {
-  techs: readonly Tech[];
-  trees?: Trees;
-}
-
-export interface SiegeCatalog {
-  units: readonly Unit[];
-  buildings: readonly Building[];
-  techs?: readonly Tech[];
-  trees?: Trees;
-}
-
-export type SiegeFailureCode = 'untrainable' | 'missing-target-hp' | 'missing-target-armor';
-export type SiegeResult =
-  | { verified: true; damage: number; hits: number; gameSeconds: number; realSeconds: number; targetHp: number }
-  | { verified: false; reason: string; code?: SiegeFailureCode; missingCategory?: string };
-const unknown = (reason: string, code?: SiegeFailureCode, missingCategory?: string): SiegeResult => ({
+const unknown = (reason: string, code?: SiegeFailureCode, missingCategory?: string, unbreakable?: SiegeUnbreakableInfo): SiegeResult => ({
   verified: false,
   reason,
   ...(code ? { code } : {}),
   ...(missingCategory ? { missingCategory } : {}),
+  ...(unbreakable ? { unbreakable } : {}),
 });
 
-function buildTechById(techs: readonly Tech[]): Record<number, Tech> {
-  const byId: Record<number, Tech> = {};
-  for (const tech of techs) byId[tech.id] = tech;
-  return byId;
-}
-
-function timedResult(hp: number, damage: number, interval: number, n: number): SiegeResult {
+/** 确定性三态齐射求解（含无自愈、首轮 0 秒击毁、乘 60 整数化有限轮与持续打不掉）。 */
+export function solveSiegeVolleys(hp: number, damage: number, interval: number, n: number, regenPerMin = 0, bdr?: SiegeBdrBreakdown): SiegeResult {
   const volleyDamage = n * damage;
-  if (![hp, damage, interval, volleyDamage].every((value) => Number.isFinite(value) && value > 0)) return unknown('生命值、伤害或攻击间隔数据待补。');
+  if (![hp, damage, interval, volleyDamage].every((v) => Number.isFinite(v) && v > 0) || !Number.isFinite(regenPerMin) || regenPerMin < 0) {
+    return unknown('生命值、伤害或攻击间隔数据待补。');
+  }
   const targetHp = Math.round(hp);
-  const hits = hitCount(hp, volleyDamage, { roundHp: true, epsilon: 0 });
+  if (!Number.isSafeInteger(targetHp) || targetHp < 1) return unknown('生命值、伤害或攻击间隔数据待补。');
+
+  if (regenPerMin === 0) {
+    const hits = hitCount(hp, volleyDamage, { roundHp: true, epsilon: 0 });
+    const gameSeconds = (hits - 1) * interval;
+    const realSeconds = gameSeconds / SIEGE_SPEED;
+    if (!Number.isSafeInteger(hits) || hits < 1 || !Number.isFinite(gameSeconds) || !Number.isFinite(realSeconds)) {
+      return unknown('伤害或用时数据待补。');
+    }
+    return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp, ...(bdr ? { bdr } : {}) };
+  }
+
+  const regenPerInterval = (regenPerMin * interval) / 60;
+  const withoutRegenHits = hitCount(hp, volleyDamage, { roundHp: true, epsilon: 0 });
+  const withoutRegenGameSeconds = (withoutRegenHits - 1) * interval;
+  if (!Number.isFinite(regenPerInterval) || !Number.isSafeInteger(withoutRegenHits) || withoutRegenHits < 1 || !Number.isFinite(withoutRegenGameSeconds)) {
+    return unknown('伤害或用时数据待补。');
+  }
+  const regen: SiegeRegenInfo = { regenPerMin, regenPerInterval, interval, withoutRegenHits, withoutRegenGameSeconds };
+
+  if (volleyDamage >= targetHp) {
+    return { verified: true, damage, hits: 1, gameSeconds: 0, realSeconds: 0, targetHp, ...(bdr ? { bdr } : {}), regen };
+  }
+  const net60 = 60 * volleyDamage - regenPerMin * interval;
+  if (!(net60 > 1e-9)) {
+    return unknown('单轮未击毁且轮间回复已抵消伤害，持续打不掉。', 'unbreakable', undefined, {
+      damage,
+      volleyDamage,
+      regenPerMin,
+      regenPerInterval,
+      interval,
+      targetHp,
+      ...(bdr ? { bdr } : {}),
+    });
+  }
+  const extraHits = Math.ceil((60 * (targetHp - volleyDamage)) / net60 - 1e-9);
+  const hits = 1 + extraHits;
   const gameSeconds = (hits - 1) * interval;
   const realSeconds = gameSeconds / SIEGE_SPEED;
-  if (
-    !Number.isSafeInteger(targetHp) ||
-    targetHp < 1 ||
-    !Number.isSafeInteger(hits) ||
-    hits < 1 ||
-    !Number.isFinite(gameSeconds) ||
-    !Number.isFinite(realSeconds)
-  )
+  if (!Number.isSafeInteger(hits) || hits < 1 || !Number.isFinite(gameSeconds) || !Number.isFinite(realSeconds)) {
     return unknown('伤害或用时数据待补。');
-  return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp };
-}
-
-/** 只提供 .dat 中对当前目标有明确建筑效果的护甲科技。 */
-export function siegeArmorTechs(building: Building) {
-  return ['Masonry', 'Architecture'].flatMap((en) => {
-    const entry = DAT.techs[en];
-    return entry?.rules.some((r) => r.b && r.t.includes(building.id)) ? [{ id: entry.id, en }] : [];
-  });
-}
-
-/**
- * 数据驱动提取攻城单位适用的已编码攻方攻城科技（atk / bonus / rof），零硬编码白名单。
- * 手推炮（36）额外与 SIEGE_EVIDENCE.attackerTechs 及已审计覆盖取交集，杜绝展示未审计开关。
- * 返回界面展示顺序（通用科技在前，文明独科在后，同组按时代升序、id 升序）；
- * 实际计算叠加在 calculateSiege 内严格按 DAT.techs（effects.json）键序执行。
- */
-export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext): Tech[] {
-  const isEvidence = u.id === SIEGE_EVIDENCE_UNIT_ID;
-  if (!isRegularSiegeUnit(u.id) && !isEvidence) return [];
-  if (civ && (!DAT.civs[civ]?.dat || !u.civs.includes(civ) || !ctx.trees)) return [];
-  const techById = buildTechById(ctx.techs);
-  const selectedTree = civ && ctx.trees ? civStatus(ctx.trees, civ) : null;
-  const treeCache = new Map<string, Record<string, number>>();
-  const civHasInTree = (civEn: string, techId: number): boolean => {
-    if (!ctx.trees) return true;
-    let status = treeCache.get(civEn);
-    if (!status) {
-      status = civStatus(ctx.trees, civEn);
-      treeCache.set(civEn, status);
-    }
-    return Boolean(status['t' + techId]);
-  };
-  const found: Tech[] = [];
-  for (const [en, entry] of Object.entries(DAT.techs)) {
-    if (!entry.combat) continue;
-    const hits = entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => SIEGE_ATTACKER_STATS.has(f.s)));
-    if (!hits) continue;
-    const tech = techById[entry.id];
-    if (!tech || tech.en !== en) continue;
-    if (isEvidence) {
-      const key = String(tech.id);
-      if (!Object.hasOwn(SIEGE_EVIDENCE.attackerTechs, key) || SIEGE_EVIDENCE.attackerTechs[key]?.verified !== true) continue;
-      if (
-        !SIEGE_EVIDENCE.coverage.some(
-          (c) => c.status === 'verified' && c.unit === u.id && c.civs.includes(civ) && c.attackerTechs.some((ids) => ids.length === 1 && ids[0] === tech.id),
-        )
-      )
-        continue;
-    }
-    if (civ) {
-      if (!tech.civs.includes(civ) || !selectedTree?.['t' + tech.id]) continue;
-    } else {
-      if (tech.type === 'UniqueTech') continue;
-      if (!u.civs.some((c) => tech.civs.includes(c) && civHasInTree(c, tech.id))) continue;
-    }
-    found.push(tech);
   }
-  return found.sort((a, b) => {
-    const aUnique = a.type === 'UniqueTech' ? 1 : 0;
-    const bUnique = b.type === 'UniqueTech' ? 1 : 0;
-    return aUnique - bUnique || a.age - b.age || a.id - b.id;
-  });
+  return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp, ...(bdr ? { bdr } : {}), regen };
 }
 
-/** 过滤不在当前可用集中的攻方科技，并沿 prereqChain 自动补齐合法前置，升序去重返回。 */
-export function normalizeSiegeTechs(rawIds: readonly number[], available: readonly Tech[], techById: Record<number, Tech>): number[] {
-  const availSet = new Set(available.map((t) => t.id));
-  const out = new Set<number>();
-  for (const id of rawIds) {
-    if (!availSet.has(id)) continue;
-    out.add(id);
-    const tech = techById[id];
-    if (!tech) continue;
-    for (const pre of prereqChain(tech, techById)) {
-      if (availSet.has(pre.id)) out.add(pre.id);
-    }
-  }
-  return [...out].sort((a, b) => a - b);
+interface RawSiegeInputs {
+  unit: number;
+  n: number;
+  bldg: number;
+  civ: string;
+  dciv: string;
+  rawArmor: readonly number[];
+  rawTechs: readonly number[];
+  bage: number | null;
+  aage: number | null;
+  budget: number | null;
 }
 
-/** 复用 prereq.ts 切换单项攻方科技：选中补前置，取消级联移除后继，升序返回。 */
-export function toggleSiegeTech(id: number, selected: readonly number[], available: readonly Tech[], techById: Record<number, Tech>): number[] {
-  const availSet = new Set(available.map((t) => t.id));
-  const next = toggleSelected(id, new Set(selected), techById, {
-    available: availSet,
-    cascadeChain: true,
-    crossUnavailable: true,
-    sort: true,
-  });
-  return [...next].filter((tid) => availSet.has(tid)).sort((a, b) => a - b);
-}
-
-export function decodeSiegeWithTrim(search: string, catalog: SiegeCatalog): SiegeDecodeWithTrim {
-  const params = new URLSearchParams(search);
-  const unit = Number(params.get('unit'));
-  const bldg = Number(params.get('bldg'));
-  const n = params.get('n') ?? '';
-  const target = catalog.buildings.find((b) => b.id === bldg) ?? catalog.buildings.find((b) => b.id === SIEGE_DEFAULT_BUILDING_ID)!;
-  const civRaw = params.get('civ') ?? '';
-  const civ = DAT.civs[civRaw]?.dat ? civRaw : '';
-  const resolvedUnitId = SIEGE_UNIT_IDS.includes(unit) && catalog.units.some((u) => u.id === unit) ? unit : SIEGE_DEFAULT_UNIT_ID;
+function normalizeSiegeInputs(raw: RawSiegeInputs, catalog: SiegeCatalog, options: { explicitAage: boolean }): SiegeDecodeWithTrim {
+  const target = catalog.buildings.find((b) => b.id === raw.bldg) ?? catalog.buildings.find((b) => b.id === SIEGE_DEFAULT_BUILDING_ID)!;
+  const civ = DAT.civs[raw.civ]?.dat ? raw.civ : '';
+  const dciv = DAT.civs[raw.dciv]?.dat ? raw.dciv : '';
+  const resolvedUnitId = SIEGE_UNIT_IDS.includes(raw.unit) && catalog.units.some((u) => u.id === raw.unit) ? raw.unit : SIEGE_DEFAULT_UNIT_ID;
   const resolvedUnit = catalog.units.find((u) => u.id === resolvedUnitId);
-  const allowed = siegeArmorTechs(target).map((t) => t.id);
-  const armor = [
-    ...new Set(
-      (params.get('armor') ?? '')
-        .split(',')
-        .map(Number)
-        .filter((id) => allowed.includes(id)),
-    ),
-  ].sort((a, b) => a - b);
-  const rawTechs = (params.get('techs') ?? '')
+  const defaultAage: SiegeTargetAge = resolvedUnit ? defaultSiegeAttackerAge(resolvedUnit) : 3;
+  const defaultBage: SiegeTargetAge = resolvedUnit ? defaultSiegeTargetAge(resolvedUnit) : 3;
+  const bage: SiegeTargetAge = raw.bage !== null && Number.isInteger(raw.bage) && raw.bage >= 1 && raw.bage <= 4 ? (raw.bage as SiegeTargetAge) : defaultBage;
+  const budget =
+    raw.budget !== null && Number.isSafeInteger(raw.budget) && raw.budget >= SIEGE_BUDGET_MIN && raw.budget <= SIEGE_BUDGET_MAX
+      ? raw.budget
+      : SIEGE_DEFAULT_BUDGET;
+
+  const techCtx = catalog.techs ? { techs: catalog.techs, trees: catalog.trees } : undefined;
+  const techById = catalog.techs ? buildTechById(catalog.techs) : null;
+  let aage: SiegeTargetAge;
+  if (options.explicitAage) {
+    aage = raw.aage !== null && Number.isInteger(raw.aage) && raw.aage >= defaultAage && raw.aage <= 4 ? (raw.aage as SiegeTargetAge) : defaultAage;
+  } else if (resolvedUnit && techCtx && techById) {
+    const validAnyAge = normalizeSiegeTechs(raw.rawTechs, siegeAttackerTechs(resolvedUnit, civ, techCtx), techById);
+    const inferred = validAnyAge.reduce((maxAge, id) => Math.max(maxAge, militaryTechAge(civ, id, techById[id]!.age)), defaultAage);
+    aage = Math.max(defaultAage, Math.min(4, inferred)) as SiegeTargetAge;
+  } else {
+    aage = defaultAage;
+  }
+
+  let techs: number[] = [];
+  if (resolvedUnit && techCtx && techById) {
+    techs = normalizeSiegeTechs(raw.rawTechs, siegeAttackerTechs(resolvedUnit, civ, techCtx, aage), techById);
+  }
+  const keptTechs = new Set(techs);
+  const trimmedTechs = [...new Set(raw.rawTechs.filter((id) => !keptTechs.has(id)))].sort((a, b) => a - b);
+
+  const allowedArmor = siegeArmorTechs(target, dciv, techCtx).map((t) => t.id);
+  const armor = [...new Set(raw.rawArmor.filter((id) => allowedArmor.includes(id)))].sort((a, b) => a - b);
+  const keptArmor = new Set(armor);
+  const trimmedArmor = [...new Set(raw.rawArmor.filter((id) => !keptArmor.has(id)))].sort((a, b) => a - b);
+
+  const resolvedN = Number.isInteger(raw.n) && raw.n > 0 ? Math.min(SIEGE_MAX_COUNT, raw.n) : SIEGE_DEFAULT_N;
+  return {
+    config: { unit: resolvedUnitId, n: resolvedN, bldg: target.id, civ, dciv, armor, techs, aage, bage, budget },
+    trimmedTechs,
+    trimmedArmor,
+  };
+}
+
+/** 内存规范化：保留调用方显式指定的 aage，彻底避免 aage=4 切回 aage=3 时经 URL 反推回弹。 */
+export function normalizeSiegeConfig(config: SiegeConfig, catalog: SiegeCatalog): SiegeDecodeWithTrim {
+  return normalizeSiegeInputs(
+    {
+      unit: config.unit,
+      n: config.n,
+      bldg: config.bldg,
+      civ: config.civ,
+      dciv: config.dciv ?? '',
+      rawArmor: config.armor,
+      rawTechs: config.techs,
+      bage: config.bage,
+      aage: config.aage ?? null,
+      budget: config.budget ?? SIEGE_DEFAULT_BUDGET,
+    },
+    catalog,
+    { explicitAage: config.aage !== undefined },
+  );
+}
+
+const parseIdList = (raw: string | null) =>
+  (raw ?? '')
     .split(',')
     .map((part) => part.trim())
     .filter((part) => /^\d+$/.test(part))
     .map(Number);
-  let techs: number[] = [];
-  if (resolvedUnit && catalog.techs) {
-    const available = siegeAttackerTechs(resolvedUnit, civ, { techs: catalog.techs, trees: catalog.trees });
-    techs = normalizeSiegeTechs(rawTechs, available, buildTechById(catalog.techs));
-  }
-  const defaultBage: SiegeTargetAge = resolvedUnit ? defaultSiegeTargetAge(resolvedUnit) : 3;
+
+export function decodeSiegeWithTrim(search: string, catalog: SiegeCatalog): SiegeDecodeWithTrim {
+  const params = new URLSearchParams(search);
+  const nRaw = params.get('n') ?? '';
+  const n = /^\d+$/.test(nRaw) && Number(nRaw) > 0 ? Math.min(SIEGE_MAX_COUNT, Number(nRaw)) : SIEGE_DEFAULT_N;
   const bageRaw = params.get('bage') ?? '';
-  const bage: SiegeTargetAge = /^[1-4]$/.test(bageRaw) ? (Number(bageRaw) as SiegeTargetAge) : defaultBage;
-  const keptTechs = new Set(techs);
-  const trimmedTechs = [...new Set(rawTechs.filter((id) => !keptTechs.has(id)))].sort((a, b) => a - b);
-  return {
-    config: {
-      unit: resolvedUnitId,
-      n: /^\d+$/.test(n) && Number(n) > 0 ? Math.min(SIEGE_MAX_COUNT, Number(n)) : SIEGE_DEFAULT_N,
-      bldg: target.id,
-      civ,
-      armor,
-      techs,
-      bage,
+  const aageRaw = params.get('aage') ?? '';
+  return normalizeSiegeInputs(
+    {
+      unit: Number(params.get('unit')),
+      n,
+      bldg: Number(params.get('bldg')),
+      civ: params.get('civ') ?? '',
+      dciv: params.get('dciv') ?? '',
+      rawArmor: parseIdList(params.get('armor')),
+      rawTechs: parseIdList(params.get('techs')),
+      bage: /^[1-4]$/.test(bageRaw) ? Number(bageRaw) : null,
+      aage: /^[1-4]$/.test(aageRaw) ? Number(aageRaw) : null,
+      budget: parseSiegeBudgetInput(params.get('budget') ?? ''),
     },
-    trimmedTechs,
-  };
+    catalog,
+    { explicitAage: params.has('aage') },
+  );
 }
 
-export function decodeSiege(search: string, catalog: SiegeCatalog): SiegeConfig {
+export function decodeSiege(search: string, catalog: SiegeCatalog): DecodedSiegeConfig {
   return decodeSiegeWithTrim(search, catalog).config;
 }
 
-export function encodeSiege(config: SiegeConfig, defaultBage?: SiegeTargetAge): string {
+export function encodeSiege(config: SiegeConfig, defaultBage?: SiegeTargetAge, defaultAage?: SiegeTargetAge): string {
   const params = new URLSearchParams({ unit: String(config.unit), n: String(config.n), bldg: String(config.bldg) });
   if (config.civ) params.set('civ', config.civ);
+  if (config.dciv) params.set('dciv', config.dciv);
   if (config.armor.length) params.set('armor', [...new Set(config.armor)].sort((a, b) => a - b).join(','));
   if (config.techs.length) params.set('techs', [...new Set(config.techs)].sort((a, b) => a - b).join(','));
-  const baseAge = defaultBage ?? SIEGE_UNIT_DEFAULT_AGE[config.unit];
-  if (config.bage !== baseAge) params.set('bage', String(config.bage));
+  const baseAage = defaultAage ?? SIEGE_UNIT_DEFAULT_AGE[config.unit];
+  if (config.aage !== undefined && config.aage !== baseAage) params.set('aage', String(config.aage));
+  const baseBage = defaultBage ?? SIEGE_UNIT_DEFAULT_AGE[config.unit];
+  if (config.bage !== baseBage) params.set('bage', String(config.bage));
+  if (config.budget !== undefined && config.budget !== SIEGE_DEFAULT_BUDGET) params.set('budget', String(config.budget));
   return params.toString();
 }
 
-export type SiegeCanonical = { kind: 'ignore' } | { kind: 'keep' } | { kind: 'replace' };
-
-/**
- * 地址栏已经离开攻城页时，不要用这次渲染里的默认参数 replace 回去。
- * 路径尾斜杠不单独触发 replace；仅对路径做 decodeURIComponent，查询串保留原始编码以精确匹配 URLSearchParams（如 %2C）。
- */
 export function decideSiegeCanonical(liveHash: string, canonicalSearch: string): SiegeCanonical {
   const raw = liveHash.startsWith('#') ? liveHash.slice(1) : liveHash;
   const q = raw.indexOf('?');
@@ -304,8 +253,7 @@ export function decideSiegeCanonical(liveHash: string, canonicalSearch: string):
   }
   const path = decodedPath.replace(/\/+$/, '') || '/';
   if (path !== '/siege') return { kind: 'ignore' };
-  if (rawSearch === canonicalSearch) return { kind: 'keep' };
-  return { kind: 'replace' };
+  return rawSearch === canonicalSearch ? { kind: 'keep' } : { kind: 'replace' };
 }
 
 /** 单位详情「算拆建筑」：对城堡、缺省数量、无文明、无护甲已核实才显示。 */
@@ -320,6 +268,31 @@ export function siegeBuildingEntryVerified(building: Building, ram: Unit | undef
   return calculateSiege(ram, building, SIEGE_DEFAULT_N, '', []).verified;
 }
 
+function resolveDefenderStats(b: Building, dciv: string, bage: SiegeTargetAge, armor: readonly number[], techCtx?: SiegeTechContext): StatSet | null {
+  if (dciv) {
+    if (!techCtx?.trees || !techCtx?.techs) return null;
+    return simulateBuilding(makeSimContext([...techCtx.techs], techCtx.trees), b, dciv, bage, new Set(armor));
+  }
+  const defender = buildingBase(b);
+  for (let a = 1; a <= bage; a++) {
+    const autoFx = ageAutoGenericFx(b, true, a);
+    if (autoFx.length) applyEffects(defender, autoFx);
+  }
+  if (armor.length > 0) {
+    const sel = new Set(armor);
+    for (const [en, rules] of Object.entries(BUILDING_EFFECTS)) {
+      const entry = DAT.techs[en];
+      if (!entry || !sel.has(entry.id)) continue;
+      const fx = rules
+        .filter(([pred]) => pred(b))
+        .flatMap(([, e]) => e)
+        .filter((e) => DEFENDER_SURVIVAL_STATS.has(e.s));
+      if (fx.length) applyEffects(defender, fx);
+    }
+  }
+  return defender;
+}
+
 export function calculateSiege(
   u: Unit,
   b: Building,
@@ -329,30 +302,67 @@ export function calculateSiege(
   attackerTechs: readonly number[] = [],
   techCtx?: SiegeTechContext,
   targetAge?: SiegeTargetAge,
+  attackerAge?: SiegeTargetAge,
+  defenderCiv = '',
 ): SiegeResult {
   if (SIEGE_MANGONEL_IDS.includes(u.id)) return unknown(SIEGE_MANGONEL_REASON);
   if (!Number.isInteger(n) || n < 1 || n > SIEGE_MAX_COUNT) return unknown('数量须在允许范围内。');
   const resolvedAge = targetAge ?? defaultSiegeTargetAge(u);
   if (!Number.isInteger(resolvedAge) || resolvedAge < 1 || resolvedAge > 4) return unknown('目标建筑时代无效。');
-  if (civ && (!DAT.civs[civ]?.dat || !u.civs.includes(civ)))
-    return unknown('当前文明的单位可用性或效果数据未核实。', u.id === 1942 && DAT.civs[civ]?.dat ? 'untrainable' : undefined);
-  if (u.id === SIEGE_EVIDENCE_UNIT_ID) {
+  const minAttackerAge = defaultSiegeAttackerAge(u);
+  if (attackerAge !== undefined && (!Number.isInteger(attackerAge) || attackerAge < minAttackerAge || attackerAge > 4)) {
+    return unknown('攻方时代无效。');
+  }
+  if (civ) {
+    if (!DAT.civs[civ]?.dat) return unknown('当前文明的单位可用性或效果数据未核实。');
+    if (!u.civs.includes(civ)) return unknown('所选文明无法训练当前单位，暂不计算。', 'untrainable');
+  }
+  if (defenderCiv) {
+    if (!DAT.civs[defenderCiv]?.dat) return unknown('当前守方文明的建筑效果数据未核实。');
+    if (!b.civs.includes(defenderCiv)) return unknown('所选守方文明无法建造当前建筑，暂不计算。', 'unbuildable');
+    if (!techCtx?.trees || !techCtx?.techs) return unknown('缺少科技目录或科技树数据，暂不计算守方文明。');
+  }
+
+  if (!Array.isArray(armor) || !armor.every((id) => Number.isInteger(id)) || new Set(armor).size !== armor.length) {
+    return unknown('目标建筑缺少该护甲科技的可核实效果。');
+  }
+  const availableArmor = siegeArmorTechs(b, defenderCiv, techCtx);
+  if (armor.some((id) => !availableArmor.some((t) => t.id === id))) {
+    return unknown('目标建筑缺少该护甲科技的可核实效果。');
+  }
+
+  if (isEvidenceSiegeUnit(u.id)) {
+    if (!Number.isFinite(b.hp) || b.hp <= 0) return unknown('目标建筑缺少生命数据。', 'missing-target-hp');
     if (attackerTechs.length > 0 && techCtx !== undefined) {
       if (civ && !techCtx.trees) return unknown('缺少科技目录或科技树数据，暂不计算攻方科技。');
-      const availIds = new Set(siegeAttackerTechs(u, civ, techCtx).map((t) => t.id));
+      const availIds = new Set(siegeAttackerTechs(u, civ, techCtx, attackerAge).map((t) => t.id));
       for (const id of attackerTechs) {
         if (!Number.isInteger(id) || !availIds.has(id)) return unknown('当前攻方配置缺少该攻方科技的可核实效果。');
       }
     }
-    const inputs = verifiedSiegeInputs(u, b, civ, armor, attackerTechs, resolvedAge);
-    return inputs ? timedResult(inputs.hp, inputs.damage, inputs.interval, n) : unknown('当前手推炮配置的攻击、护甲或修正数据尚未核实。');
+    const defender = resolveDefenderStats(b, defenderCiv, resolvedAge, armor, techCtx);
+    if (!defender || !Number.isFinite(defender.hp) || defender.hp <= 0) return unknown('目标建筑缺少生命数据。', 'missing-target-hp');
+    const inputs = verifiedSiegeInputs(u, b, civ, armor, attackerTechs, resolvedAge, SIEGE_EVIDENCE, {
+      hp: defender.hp,
+      ma: defender.ma,
+      pa: defender.pa,
+      barm: defender.barm,
+      bdr: defender.bdr,
+      regenPerMin: defender.regenPerMin,
+      dciv: defenderCiv,
+    });
+    if (!inputs) {
+      return unknown(u.id === 1709 ? '当前榴弹炮配置的攻击、护甲或修正数据尚未核实。' : '当前手推炮配置的攻击、护甲或修正数据尚未核实。');
+    }
+    return solveSiegeVolleys(inputs.hp, inputs.damage, inputs.interval, n, inputs.regenPerMin ?? 0, inputs.bdr);
   }
+
   const selectedTechIds = new Set<number>();
+  let resolvedAttackerAge: SiegeTargetAge = attackerAge ?? minAttackerAge;
   if (attackerTechs.length > 0) {
     if (!isRegularSiegeUnit(u.id)) return unknown('当前单位暂不支持攻方科技计算。');
     if (!techCtx || (civ && !techCtx.trees)) return unknown('缺少科技目录或科技树数据，暂不计算攻方科技。');
-    const availableTechs = siegeAttackerTechs(u, civ, techCtx);
-    const availIds = new Set(availableTechs.map((t) => t.id));
+    const availIds = new Set(siegeAttackerTechs(u, civ, techCtx, attackerAge).map((t) => t.id));
     for (const id of attackerTechs) {
       if (!Number.isInteger(id) || !availIds.has(id)) return unknown('当前攻方配置缺少该攻方科技的可核实效果。');
       selectedTechIds.add(id);
@@ -365,17 +375,20 @@ export function calculateSiege(
         return unknown('所选攻方科技缺少必需的前置科技。');
       }
     }
+    if (attackerAge === undefined) {
+      const inferred = [...selectedTechIds].reduce((maxAge, id) => Math.max(maxAge, militaryTechAge(civ, id, techById[id]!.age)), minAttackerAge);
+      resolvedAttackerAge = Math.max(minAttackerAge, Math.min(4, inferred)) as SiegeTargetAge;
+    }
   }
+
   const attacker = baseStats(u);
-  // 按所选单位的时代计入无科技前置的文明属性效果；不加入手工回退或盟友效果。
   for (const entry of DAT.civs[civ]?.bonus ?? []) {
-    if (entry.age > u.age || entry.req.length) continue;
+    if (entry.age > resolvedAttackerAge || entry.req.length) continue;
     for (const rule of entry.rules) {
       if (!rule.b && rule.t.includes(u.id)) applyEffects(attacker, toEffects(rule.fx));
     }
   }
   if (selectedTechIds.size > 0) {
-    // 严格按 effects.json（DAT.techs）键序叠加，与 simulator.ts（TECH_EFFECTS）完全同序，不受入参数组顺序影响。
     for (const entry of Object.values(DAT.techs)) {
       if (!entry.combat || !selectedTechIds.has(entry.id)) continue;
       for (const rule of entry.rules) {
@@ -388,37 +401,40 @@ export function calculateSiege(
   for (const [category, amount] of u.atks) {
     if (category === '近战' || category === '穿刺') attacks[category] = category === main ? attacker.atk : amount;
   }
-  // 旧 ram/331/南亚攻城象简表路径保持既有模型；手推炮使用上方独立的完整类别证据。
-  const irrelevant = new Set(['攻城武器', '重型攻城武器', '船只', '僧侣', MOUNTED_REDUCTION_CLASS, '掷矛手']);
   const armorKinds: Record<string, 'ma' | 'pa' | 'barm'> = { 近战: 'ma', 穿刺: 'pa', 所有建筑: 'barm' };
-  const filteredAttackEntries = Object.entries(attacks).filter(([category, amount]) => !irrelevant.has(category) && (category in armorKinds || amount !== 0));
-  // 先做原始必需字段检查：缺字段/ null 不得经时代或守方科技乘加被误当成零；显式零与负护甲仍是有效目录值。
+  const filteredAttackEntries = Object.entries(attacks).filter(
+    ([category, amount]) => !SIEGE_IRRELEVANT_ATTACK_CLASSES.has(category) && (category in armorKinds || amount !== 0),
+  );
   if (!Number.isFinite(b.hp) || b.hp <= 0) return unknown('目标建筑缺少生命数据。', 'missing-target-hp');
   for (const [category] of filteredAttackEntries) {
     const key = armorKinds[category];
     if (key && !Number.isFinite(b[key])) return unknown(`目标建筑缺少「${category}」类别的护甲数据。`, 'missing-target-armor', category);
   }
-  const defender = buildingBase(b);
-  // 与建筑模拟器（Issue 1518）同源：按所选目标时代依次应用通用时代自动规则（无守方文明限定）。
-  for (let a = 1; a <= resolvedAge; a++) {
-    applyEffects(defender, ageAutoGenericFx(b, true, a));
-  }
-  const available = siegeArmorTechs(b);
-  if (armor.some((id) => !available.some((t) => t.id === id))) return unknown('目标建筑缺少该护甲科技的可核实效果。');
-  for (const tech of available) {
-    if (!armor.includes(tech.id)) continue;
-    for (const rule of DAT.techs[tech.en]!.rules) {
-      if (rule.b && rule.t.includes(b.id)) applyEffects(defender, toEffects(rule.fx));
-    }
-  }
+  const defender = resolveDefenderStats(b, defenderCiv, resolvedAge, armor, techCtx);
+  if (!defender || !Number.isFinite(defender.hp) || defender.hp <= 0) return unknown('目标建筑缺少生命数据。', 'missing-target-hp');
+
   const armors: Record<string, number> = { 近战: defender.ma, 穿刺: defender.pa, 所有建筑: defender.barm };
-  const filtered = Object.fromEntries(filteredAttackEntries);
-  const applied = damageRows(filtered, armors, { negativeAttack: false, missingArmor: 'error' });
+  const applied = damageRows(Object.fromEntries(filteredAttackEntries), armors, {
+    negativeAttack: false,
+    missingArmor: 'error',
+    bonusDamageResistance: defender.bdr,
+  });
   const bad = applied.problems[0];
   if (bad !== undefined) return unknown(bad === '石质防御' ? SIEGE_STONE_DEFENSE_REASON : `建筑缺少「${bad}」护甲的可核实数据。`);
   const damage = totalDamage(applied.rows);
   const interval = attacker.rof / attacker.rofx;
-  if (!u.atks.length || !Number.isFinite(defender.hp) || defender.hp <= 0 || !Number.isFinite(interval) || interval <= 0)
+  if (!u.atks.length || !Number.isFinite(defender.hp) || defender.hp <= 0 || !Number.isFinite(interval) || interval <= 0) {
     return unknown('生命值或攻击间隔数据待补。');
-  return timedResult(defender.hp, damage, interval, n);
+  }
+  const bdrEval = evaluateBonusDamageReduction(applied.rows);
+  const bdr: SiegeBdrBreakdown | undefined =
+    bdrEval.active && bdrEval.netPositive
+      ? {
+          rate: bdrEval.rate,
+          baseDamage: applied.rows.filter((r) => r.category === '近战' || r.category === '穿刺').reduce((sum, r) => sum + r.damage, 0),
+          rawBonusDamage: bdrEval.rawBonusSum,
+          reducedBonusDamage: bdrEval.reducedBonusSum,
+        }
+      : undefined;
+  return solveSiegeVolleys(defender.hp, damage, interval, n, defender.regenPerMin, bdr);
 }

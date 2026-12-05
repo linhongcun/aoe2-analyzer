@@ -36,9 +36,11 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('./#/siege?unit=36&n=1&bldg=82&civ=Portuguese');
     await expectMetrics(page, '22', '136.5', '80.3');
-    await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：帝王时代 · 4800 HP');
+    await expect(page.getByTestId('siege-cond-target')).toHaveText('守方：通用 · 帝王时代 · 4800 HP');
     await expect(page.getByTestId('siege-target-age').getByRole('button', { name: '帝王', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('siege-target-age-note')).toHaveText('当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑与下方对照表。');
+    await expect(page.getByTestId('siege-target-age-note')).toHaveText(
+      '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑、守方文明跨时代加成与下方对照表。',
+    );
 
     const techsBox = page.getByTestId('siege-attacker-techs');
     const fullBtn = techsBox.getByRole('button', { name: '攻方满科技', exact: true });
@@ -55,7 +57,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await expectMetrics(page, '19', '117', '68.8');
     expect(hashParams(page.url()).get('techs')).toBe('377');
     await expect(page.getByTestId('siege-conditions')).toContainText('含攻方科技：攻城技师');
-    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：葡萄牙；含攻方科技：攻城技师；目标：帝王时代');
+    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：葡萄牙；含攻方科技：攻城技师；守方：通用 · 帝王时代');
 
     // 对照表同步：石墙 7/39/22.9、城门 10/58.5/34.4
     const compare = page.getByTestId('siege-compare');
@@ -78,9 +80,11 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await page.getByRole('checkbox', { name: '石工术', exact: true }).check();
     await page.getByRole('checkbox', { name: '建筑学', exact: true }).check();
     await expectMetrics(page, '4', '19.5', '11.5');
-    await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：帝王时代 · 1234 HP');
+    await expect(page.getByTestId('siege-cond-target')).toHaveText('守方：通用 · 帝王时代 · 1234 HP');
     await expect(page.getByTestId('siege-target-age-note')).toHaveText('瞭望箭塔基础生命随时代成长：黑暗/封建 850 HP，城堡/帝王 1020 HP。');
-    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：葡萄牙；含攻方科技：攻城技师；目标：帝王时代；守方：石工术、建筑学');
+    await expect(page.getByTestId('siege-compare-conditions')).toHaveText(
+      '攻方：葡萄牙；含攻方科技：攻城技师；守方：通用 · 帝王时代；守方科技：石工术、建筑学',
+    );
 
     // 清空回到无科技状态
     await clearBtn.click();
@@ -120,7 +124,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await expectMetrics(page, '14', '65', '38.2');
     expect(hashParams(page.url()).get('bage')).toBeNull();
     await expect(ageGroup.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(targetChip).toHaveText('目标：城堡时代 · 1800 HP');
+    await expect(targetChip).toHaveText('守方：通用 · 城堡时代 · 1800 HP');
     await expect(targetChip).not.toHaveClass(/\bsiege-cond-active\b/);
     await expect(page.getByTestId('siege-target-age-note')).toHaveText('石墙基础生命随时代成长：黑暗/封建 1080 HP，城堡/帝王 1800 HP。');
 
@@ -140,24 +144,24 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await ageGroup.getByRole('button', { name: '封建', exact: true }).click();
     expect(hashParams(page.url()).get('bage')).toBe('2');
     await expectMetrics(page, '9', '40', '23.5');
-    await expect(targetChip).toHaveText('目标：封建时代 · 1080 HP');
+    await expect(targetChip).toHaveText('守方：通用 · 封建时代 · 1080 HP');
     await expect(targetChip).toHaveClass(/\bsiege-cond-active\b/);
-    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：库曼；无适用攻方科技（基础值）；目标：封建时代');
+    await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：库曼；无适用攻方科技（基础值）；守方：通用 · 封建时代');
 
     // 显式非默认态下切换数量与建筑保持 bage=2，刷新后完整复现
     await page.getByLabel('数量', { exact: true }).fill('4');
     await page.getByLabel('目标建筑', { exact: true }).selectOption('487');
     expect(hashParams(page.url()).get('bage')).toBe('2');
-    await expect(targetChip).toHaveText('目标：封建时代 · 1650 HP');
+    await expect(targetChip).toHaveText('守方：通用 · 封建时代 · 1650 HP');
     await page.reload();
     expect(hashParams(page.url()).get('bage')).toBe('2');
     await expect(ageGroup.getByRole('button', { name: '封建', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(targetChip).toHaveText('目标：封建时代 · 1650 HP');
+    await expect(targetChip).toHaveText('守方：通用 · 封建时代 · 1650 HP');
 
     // 点回默认「城堡」-> URL 省略 bage，恢复默认非高亮芯片
     await ageGroup.getByRole('button', { name: '城堡', exact: true }).click();
     expect(hashParams(page.url()).get('bage')).toBeNull();
-    await expect(targetChip).toHaveText('目标：城堡时代 · 2750 HP');
+    await expect(targetChip).toHaveText('守方：通用 · 城堡时代 · 2750 HP');
     await expect(targetChip).not.toHaveClass(/\bsiege-cond-active\b/);
 
     // 非法 bage=9 静默回落默认时代
@@ -180,13 +184,13 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await expect(page).toHaveURL(/#\/siege\?unit=1258&n=1&bldg=117&bage=2$/);
     await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
     await expectMetrics(page, '9', '40', '23.5');
-    await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：封建时代 · 1080 HP');
+    await expect(page.getByTestId('siege-cond-target')).toHaveText('守方：通用 · 封建时代 · 1080 HP');
 
     await page.goto('./#/siege?unit=1258&n=1&bldg=117');
     await expect(page).toHaveURL(/#\/siege\?unit=1258&n=1&bldg=117$/);
     await expect(page.getByTestId('map-tactic-return-bar')).toHaveCount(0);
     await expectMetrics(page, '14', '65', '38.2');
-    await expect(page.getByTestId('siege-cond-target')).toHaveText('目标：城堡时代 · 1800 HP');
+    await expect(page.getByTestId('siege-cond-target')).toHaveText('守方：通用 · 城堡时代 · 1800 HP');
 
     expect(errors).toEqual([]);
   });

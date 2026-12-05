@@ -30,11 +30,11 @@ const castle = () => core.buildingById[82]!;
 
 describe('Issue 1699: 三国牵引抛石机攻城拆建筑', () => {
   it('登记顺序、默认时代、量词、裸链接规范化与单位入口正确', () => {
-    expect(SIEGE_UNIT_IDS).toEqual([1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36]);
+    expect(SIEGE_UNIT_IDS).toEqual([1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36, 1709]);
     expect(defaultSiegeTargetAge(traction())).toBe(4);
     expect(siegeUnitCounter(1942)).toBe('台');
     const decoded = decodeSiege('?unit=1942', catalog());
-    expect(decoded).toEqual({ unit: 1942, n: 4, bldg: 82, civ: '', armor: [], techs: [], bage: 4 });
+    expect(decoded).toEqual({ unit: 1942, n: 4, bldg: 82, civ: '', dciv: '', armor: [], techs: [], aage: 4, bage: 4, budget: 1600 });
     expect(encodeSiege(decoded)).toBe('unit=1942&n=4&bldg=82');
     expect(unitSiegeHref(traction(), castle())).toBe('/siege?unit=1942');
     expect(siegeUnitEntryVerified(traction(), castle())).toBe(true);
@@ -90,7 +90,7 @@ describe('Issue 1699: 三国牵引抛石机攻城拆建筑', () => {
   it('脏攻方参数只裁不适用项，守方石工术、数量、目标与时代独立保留；全无效则省略 techs', () => {
     const ctx = catalog();
     const dirty = decodeSiegeWithTrim('?unit=1942&n=6&bldg=79&civ=Wu&armor=50&techs=47%2C377%2C1081%2C99999&bage=3', ctx);
-    expect(dirty.config).toEqual({ unit: 1942, n: 6, bldg: 79, civ: 'Wu', armor: [50], techs: [47], bage: 3 });
+    expect(dirty.config).toEqual({ unit: 1942, n: 6, bldg: 79, civ: 'Wu', dciv: '', armor: [50], techs: [47], aage: 4, bage: 3, budget: 1600 });
     expect(dirty.trimmedTechs).toEqual([377, 1081, 99999]);
     expect(encodeSiege(dirty.config)).toBe('unit=1942&n=6&bldg=79&civ=Wu&armor=50&techs=47&bage=3');
 
@@ -144,9 +144,11 @@ describe('Issue 1699: 三国牵引抛石机攻城拆建筑', () => {
     expect(tractionSiegeTechHint(techs, [])).toBeNull();
     expect(siegeArmorTechs(core.buildingById[117]!)).toEqual([]);
     expect(core.techById[50]!.zh).toBe('石工术');
-    expect(siegeArmorEmptyNote(traction(), core.buildingById[117]!)).toBe('石墙不支持石工术、建筑学，未提供守方科技选项。');
-    expect(siegeArmorEmptyNote(traction(), core.buildingById[50]!)).toBeUndefined();
-    expect(siegeArmorEmptyNote(traction(), core.buildingById[487]!)).toBeUndefined();
-    expect(siegeArmorEmptyNote(core.unitById[331]!, core.buildingById[117]!)).toBeUndefined();
+    expect(siegeArmorEmptyNote(traction(), core.buildingById[117]!)).toBe('石墙不适用石工术、建筑学，且「围墙」为城堡／城楼生命科技，不作用于石墙建筑。');
+    expect(siegeArmorEmptyNote(traction(), core.buildingById[50]!)).toBe('当前建筑没有可核实的守方防御科技，未提供选项。');
+    expect(siegeArmorEmptyNote(traction(), core.buildingById[487]!)).toBe('当前建筑没有可核实的守方防御科技，未提供选项。');
+    expect(siegeArmorEmptyNote(core.unitById[331]!, core.buildingById[117]!)).toBe(
+      '石墙不适用石工术、建筑学，且「围墙」为城堡／城楼生命科技，不作用于石墙建筑。',
+    );
   });
 });

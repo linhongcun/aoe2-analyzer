@@ -1,25 +1,31 @@
 import { civByEn } from '../../data';
-import type { SiegeConfig, SiegeResult } from '../../domain/siege';
+import { formatBdrPercent } from '../../domain/damageCore';
+import { SIEGE_AGE_LABELS, type DecodedSiegeConfig, type SiegeResult } from '../../domain/siege';
 import type { Building, Unit } from '../../domain/types';
 import { UnitIcon } from '../../shared/ui/art';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
-import { formatSiegeRealSeconds, formatSiegeSeconds } from './siegeDisplay';
+import { SiegeBdrCallout, SiegeRegenCallout } from './SiegeResultCard';
+import { formatRegenAmount, formatSiegeDamage, formatSiegeRealSeconds, formatSiegeSeconds, siegeUnbuildableReason } from './siegeDisplay';
 
 function zhCiv(en: string): string {
   return en ? (civByEn(en)?.zh ?? en) : '不限文明';
 }
 
-function conditionItems(config: SiegeConfig, attackTechNames: readonly string[], armorTechNames: readonly string[]) {
+function zhDefender(en: string): string {
+  return en ? (civByEn(en)?.zh ?? en) : '通用';
+}
+
+function conditionItems(config: DecodedSiegeConfig, attackTechNames: readonly string[], armorTechNames: readonly string[]) {
   return [
     `攻方：${zhCiv(config.civ)}`,
     `攻方科技：${attackTechNames.length ? attackTechNames.join('、') : '无'}`,
-    `目标：${config.bage === 1 ? '黑暗' : config.bage === 2 ? '封建' : config.bage === 3 ? '城堡' : '帝王'}时代`,
+    `守方：${zhDefender(config.dciv)} · ${SIEGE_AGE_LABELS[config.bage]}时代`,
     `守方科技：${armorTechNames.length ? armorTechNames.join('、') : '无'}`,
   ];
 }
 
-function TractionHeader({ u, b, config, counter }: { u: Unit; b: Building; config: SiegeConfig; counter: '头' | '台' }) {
+function TractionHeader({ u, b, config, counter }: { u: Unit; b: Building; config: DecodedSiegeConfig; counter: '头' | '台' }) {
   return (
     <div className="siege-traction-head">
       <UnitIcon u={u} />
@@ -33,19 +39,7 @@ function TractionHeader({ u, b, config, counter }: { u: Unit; b: Building; confi
   );
 }
 
-function TractionConditions({ items }: { items: readonly string[] }) {
-  return (
-    <div className="siege-conds" data-testid="siege-conditions">
-      {items.map((item) => (
-        <span className="siege-cond" key={item}>
-          {item}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** 1942 牵引抛石机的专用结果与两种诚实停算卡；旧攻城单位仍走原通用结果卡。 */
+/** 1942 牵引抛石机的专用结果与诚实停算/打不掉/自愈态卡片。 */
 export function TractionSiegeResult({
   u,
   b,
@@ -57,7 +51,7 @@ export function TractionSiegeResult({
 }: {
   u: Unit;
   b: Building;
-  config: SiegeConfig;
+  config: DecodedSiegeConfig;
   counter: '头' | '台';
   result: SiegeResult;
   attackTechNames: readonly string[];
@@ -65,16 +59,62 @@ export function TractionSiegeResult({
 }) {
   const items = conditionItems(config, attackTechNames, armorTechNames);
   if (!result.verified) {
+    if (result.code === 'unbreakable' && result.unbreakable) {
+      const ub = result.unbreakable;
+      return (
+        <section className="siege-unbreakable" data-testid="siege-unbreakable" role="status" aria-labelledby="siege-unverified-why">
+          <p className="siege-overline">理想齐射</p>
+          <div className="siege-traction-head">
+            <UnitIcon u={u} />
+            <div className="siege-traction-titleline">
+              <span className="num nw">
+                {config.n} {counter}
+              </span>
+              {u.zh}拆{b.zh}
+            </div>
+          </div>
+          <div className="siege-conds" data-testid="siege-conditions">
+            {items.map((item) => (
+              <span className="siege-cond" key={item}>
+                {item}
+              </span>
+            ))}
+          </div>
+          <div className="siege-unbreakable-banner">
+            <h2 id="siege-unverified-why" className="calc-dock-target" tabIndex={-1}>
+              <Icon name="triangle-alert" />
+              <span>持续打不掉（净伤 ≤ 0）</span>
+            </h2>
+          </div>
+          <p className="siege-unbreakable-lead">单轮齐射未击毁目标，且两轮间隔回复已完全抵消本轮伤害，不输出无限耗时。</p>
+          <dl className="siege-breakdown" data-testid="siege-breakdown">
+            <div>
+              <dt>每轮总伤害</dt>
+              <dd className="num">{formatSiegeDamage(ub.volleyDamage)}</dd>
+            </div>
+            <div>
+              <dt>轮间自愈上限</dt>
+              <dd className="num nw">+{formatRegenAmount(ub.regenPerInterval)} HP</dd>
+            </div>
+            <div>
+              <dt>目标满血</dt>
+              <dd className="num nw">{ub.targetHp} HP</dd>
+            </div>
+          </dl>
+          {ub.bdr && <SiegeBdrCallout bdr={ub.bdr} />}
+          <SiegeRegenCallout regen={{ regenPerMin: ub.regenPerMin }} showWithoutRegen={false} />
+          <p className="siege-note siege-unbreakable-guide">可增加攻方数量、勾选攻方科技，或更换更高单轮爆发的攻城单位。</p>
+        </section>
+      );
+    }
+
     const untrainable = result.code === 'untrainable';
+    const unbuildable = result.code === 'unbuildable';
     const missingHp = result.code === 'missing-target-hp';
     const category = result.missingCategory ?? '所有建筑';
+    const stateAttr = untrainable ? 'untrainable' : unbuildable ? 'unbuildable' : 'missing-data';
     return (
-      <section
-        className="siege-result siege-traction-state"
-        data-testid="siege-unverified"
-        data-state={untrainable ? 'untrainable' : 'missing-data'}
-        aria-labelledby="siege-unverified-why"
-      >
+      <section className="siege-result siege-traction-state" data-testid="siege-unverified" data-state={stateAttr} aria-labelledby="siege-unverified-why">
         <p className="siege-overline">当前配置</p>
         <div className="siege-traction-head">
           <UnitIcon u={u} />
@@ -85,18 +125,26 @@ export function TractionSiegeResult({
             {u.zh}拆{b.zh}
           </div>
         </div>
-        <TractionConditions items={items} />
+        <div className="siege-conds" data-testid="siege-conditions">
+          {items.map((item) => (
+            <span className="siege-cond" key={item}>
+              {item}
+            </span>
+          ))}
+        </div>
         <h2 id="siege-unverified-why" className="calc-dock-target" tabIndex={-1}>
-          {untrainable ? '该文明不可训练' : '目标数据不全，暂不计算'}
+          {untrainable ? '该文明不可训练' : unbuildable ? '该守方文明无法建造此建筑' : '目标数据不全，暂不计算'}
         </h2>
         <p data-testid="siege-unverified-reason">
           {untrainable
             ? `${zhCiv(config.civ)}无法训练牵引抛石机。可换为魏、蜀或吴，也可更换攻城单位。`
-            : missingHp
-              ? `${b.zh}缺少目标生命数据，无法核对齐射轮数。可更换目标建筑。`
-              : `${b.zh}缺少「${category}」类别的护甲数据，无法核对单发伤害。可更换目标建筑。`}
+            : unbuildable
+              ? siegeUnbuildableReason(b, config.dciv)
+              : missingHp
+                ? `${b.zh}缺少目标生命数据，无法核对齐射轮数。可更换目标建筑。`
+                : `${b.zh}缺少「${category}」类别的护甲数据，无法核对单发伤害。可更换目标建筑。`}
         </p>
-        {!untrainable && (
+        {!untrainable && !unbuildable && (
           <div className="siege-gap-feedback">
             <FeedbackLink kind="data" label="反馈数据缺口" />
           </div>
@@ -110,7 +158,29 @@ export function TractionSiegeResult({
     <section className="siege-result siege-traction-result" data-testid="siege-result" aria-labelledby="siege-result-title">
       <p className="siege-overline">理想齐射</p>
       <TractionHeader u={u} b={b} config={config} counter={counter} />
-      <TractionConditions items={items} />
+      <div className="siege-conds" data-testid="siege-conditions">
+        {items.map((item) => (
+          <span className="siege-cond" key={item}>
+            {item}
+          </span>
+        ))}
+        {result.bdr && (
+          <span className="siege-cond siege-cond-bdr" data-testid="siege-cond-bdr">
+            <Icon name="shield-half" />
+            <span>
+              额外伤减免 <span className="num nw">{formatBdrPercent(result.bdr.rate)}</span>（基础伤全额）
+            </span>
+          </span>
+        )}
+        {result.regen && (
+          <span className="siege-cond siege-cond-regen" data-testid="siege-cond-regen">
+            <Icon name="heart-pulse" />
+            <span>
+              自愈 <span className="num nw">{result.regen.regenPerMin} HP/分</span>
+            </span>
+          </span>
+        )}
+      </div>
       <dl className="siege-metrics">
         <div>
           <dt>齐射轮数</dt>
@@ -123,6 +193,11 @@ export function TractionSiegeResult({
           <dd className="num" data-testid="siege-game-seconds">
             {formatSiegeSeconds(result.gameSeconds)}
           </dd>
+          {result.hits === 1 && (
+            <span className="siege-first-kill nw" data-testid="siege-first-kill">
+              首轮击毁 · <span className="num nw">0 秒</span>
+            </span>
+          )}
         </div>
         <div>
           <dt>现实秒</dt>
@@ -135,15 +210,24 @@ export function TractionSiegeResult({
         <div>
           <dt>单发主弹伤害</dt>
           <dd className="num" data-testid="siege-shot-damage">
-            {result.damage}
+            {formatSiegeDamage(result.damage)}
           </dd>
         </div>
-        <div>
-          <dt>每轮总伤害</dt>
-          <dd className="num" data-testid="siege-volley-damage">
-            {volley}
-          </dd>
-        </div>
+        {result.regen ? (
+          <div>
+            <dt>轮间自愈上限</dt>
+            <dd className="num nw" data-testid="siege-regen-interval">
+              +{formatRegenAmount(result.regen.regenPerInterval)} HP
+            </dd>
+          </div>
+        ) : (
+          <div>
+            <dt>每轮总伤害</dt>
+            <dd className="num" data-testid="siege-volley-damage">
+              {formatSiegeDamage(volley)}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>目标生命</dt>
           <dd className="num nw" data-testid="siege-target-hp">
@@ -151,6 +235,8 @@ export function TractionSiegeResult({
           </dd>
         </div>
       </dl>
+      {result.bdr && <SiegeBdrCallout bdr={result.bdr} />}
+      {result.regen && <SiegeRegenCallout regen={result.regen} showWithoutRegen={result.hits > 1} />}
       <div className="siege-how" data-testid="siege-how">
         <h3>怎么算的</h3>
         {config.civ === 'Wu' && <p className="siege-wu-note">仅算主弹，卧虎的额外弹丸未计入。</p>}

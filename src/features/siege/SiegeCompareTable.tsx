@@ -1,5 +1,5 @@
-/** Issue 1629：攻城拆建筑「同组合对照」表（逐段 .nw 防孤字断行且防 360px 窄屏超长科技列表溢出）。 */
-import { calculateSiege, SIEGE_COMPARE_IDS, type SiegeConfig, type SiegeTechContext } from '../../domain/siege';
+/** issue 1629 / 1873：攻城拆建筑「同组合对照」表（透传 aage/dciv，逐行过滤守方防御科技，支持不可建造/打不掉/未核实）。 */
+import { calculateSiege, siegeArmorTechs, SIEGE_COMPARE_IDS, type DecodedSiegeConfig, type SiegeTechContext } from '../../domain/siege';
 import type { Building, Unit } from '../../domain/types';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { formatSiegeRealSeconds, formatSiegeSeconds } from './siegeDisplay';
@@ -15,7 +15,7 @@ function splitCompareTokens(segment: string): string[] {
 interface SiegeCompareTableProps {
   unit: Unit;
   counter: '头' | '台';
-  config: SiegeConfig;
+  config: DecodedSiegeConfig;
   buildingById: Record<number, Building>;
   catalog: SiegeTechContext;
   compareSegments: readonly string[];
@@ -68,7 +68,9 @@ export function SiegeCompareTable({
           <tbody>
             {SIEGE_COMPARE_IDS.map((id) => {
               const target = buildingById[id]!;
-              const row = calculateSiege(unit, target, config.n, config.civ, config.armor, config.techs, catalog, config.bage);
+              const allowed = new Set(siegeArmorTechs(target, config.dciv, catalog).map((t) => t.id));
+              const rowArmor = config.armor.filter((aid) => allowed.has(aid));
+              const row = calculateSiege(unit, target, config.n, config.civ, rowArmor, config.techs, catalog, config.bage, config.aage, config.dciv);
               return (
                 <tr key={id} aria-current={config.bldg === id ? 'true' : undefined}>
                   <th scope="row">
@@ -85,7 +87,7 @@ export function SiegeCompareTable({
                     </>
                   ) : (
                     <td colSpan={3} className="siege-note">
-                      暂不计算 · 数据待补
+                      {row.code === 'unbuildable' ? '该守方不可建造' : row.code === 'unbreakable' ? '持续打不掉' : '暂不计算 · 数据未核实'}
                     </td>
                   )}
                 </tr>

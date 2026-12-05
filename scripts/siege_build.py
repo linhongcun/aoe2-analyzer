@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Issue 1064 / 1489 / 1629: bounded direct-hit evidence, not a general combat simulator.
+"""Issue 1064 / 1489 / 1629 / 1873: bounded direct-hit evidence, not a general combat simulator.
 
 Only the audited file can grant coverage. Complete absent classes use the
 target's *actual* base armour; an uncollected table never grants coverage.
@@ -22,6 +22,11 @@ GUIDE_URL = ('https://raw.githubusercontent.com/Divy1211/AoE2DE_UGC_Guide/'
              + GUIDE_COMMIT + '/docs/general/damage_calculation.md')
 
 UNIT_ID = 36
+HOWITZER_UNIT_ID = 1709
+HOWITZER_CIV = 'Bohemians'
+HOWITZER_CIVS = (HOWITZER_CIV,)
+HOWITZER_UPGRADE_TECH_ID = 787
+HOWITZER_UNIQUE_TECH_ID = 784
 ATTACKER_TECH_ID = 377
 ARMOR_TECH_BUILDING_IDS = (82, 235, 109, 79, 234, 236)
 WALL_GATE_BUILDING_IDS = (117, 155, 487)
@@ -50,8 +55,19 @@ CANNON_NO_SE_CIVS = (
     'Italians', 'Lithuanians', 'Malians', 'Persians', 'Spanish',
     'Turks',
 )
-DAT_CIV_NAMES = {'Byzantines': 'Byzantine', 'Franks': 'French'}
+ROR_CIVS = frozenset({
+    'Assyrians', 'Babylonians', 'Carthaginians', 'Choson', 'Egyptians',
+    'Greeks', 'Hittites', 'Minoans', 'Palmyrans', 'Phoenicians',
+    'Shang', 'Sumerians', 'Yamato', 'Lac Viet',
+})
+DAT_CIV_NAMES = {'Britons': 'British', 'Byzantines': 'Byzantine', 'Franks': 'French', 'Mayans': 'Mayan'}
 RAW_CIVS = ('Gaia', 'British', *(DAT_CIV_NAMES.get(c, c) for c in CANNON_CIVS))
+NEUTRAL_ATTACKER_MODIFIERS = {
+    'bonusResistance': 0, 'reflection': 0, 'blastDamage': 1,
+    'accuracy': 100, 'projectiles': 1, 'maxProjectiles': 1,
+    'secondaryProjectile': -1, 'specialAbility': 0, 'chargeType': 0,
+    'chargeEvent': 0, 'rear': 0, 'flank': 1,
+}
 
 CLASSES = {3: '穿刺', 4: '近战', 11: '所有建筑', 13: '石质防御',
            16: '船只', 20: '攻城武器', 37: '重型攻城武器'}
@@ -74,14 +90,17 @@ EXPECTED_TEAM_COMMANDS = {
     'Turks': [(5, 36, -1, 101, 0.8, 1e-6)],
 }
 
-# A dedicated extraction preserves raw Units for Gaia, British and all 25 cannon civs
-# (shared dat_source only retains Gaia/Britons). Cache identity includes this program and file hash.
+# A dedicated extraction preserves raw Units for Gaia, British, all 25 cannon civs
+# (36/1709 + 9 buildings) and all remaining non-RoR civs (9 buildings for defender class-13 audit).
+# Cache identity includes this program, RAW_CIVS, ROR_CIVS and file hash.
 DUMP = r'''
 import json,sys
 from genieutils.datfile import DatFile
 d=DatFile.parse(sys.argv[1])
-ids=[36,82,235,109,79,234,236,117,155,487]
+full_ids=[36,1709,82,235,109,79,234,236,117,155,487]
+bldg_ids=[82,235,109,79,234,236,117,155,487]
 want=set(json.loads(sys.argv[3]))
+ror=set(json.loads(sys.argv[4]))
 def rec(u):
     t=u.type_50; c=u.creatable
     return {'hp':u.hit_points,'class':u.class_,
@@ -96,8 +115,13 @@ def rec(u):
                          'specialAbility':c.special_ability,'chargeType':c.charge_type,
                          'chargeEvent':c.charge_event,'rear':c.rear_attack_modifier,
                          'flank':c.flank_attack_modifier}}
-json.dump({c.name:{str(i):rec(c.units[i]) for i in ids}
-           for n,c in enumerate(d.civs) if n in [0,1] or c.name in want},open(sys.argv[2],'w'))
+out={}
+for n,c in enumerate(d.civs):
+    if n in [0,1] or c.name in want:
+        out[c.name]={str(i):rec(c.units[i]) for i in full_ids}
+    elif c.name not in ror:
+        out[c.name]={str(i):rec(c.units[i]) for i in bldg_ids}
+json.dump(out,open(sys.argv[2],'w'))
 '''
 
 
@@ -124,10 +148,11 @@ def raw_data(path):
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
     require(sha == AUDITED_DAT, 'A different .dat requires a new coverage audit')
     civ_arg = json.dumps(list(RAW_CIVS))
-    prog_sig = hashlib.sha256((DUMP + civ_arg).encode()).hexdigest()[:12]
+    ror_arg = json.dumps(sorted(ROR_CIVS))
+    prog_sig = hashlib.sha256((DUMP + civ_arg + ror_arg).encode()).hexdigest()[:12]
     dest = CACHE / ('siege.%s.%s.json' % (sha[:12], prog_sig))
     if not dest.exists():
-        subprocess.check_call([str(_venv_python()), '-c', DUMP, str(path), str(dest), civ_arg])
+        subprocess.check_call([str(_venv_python()), '-c', DUMP, str(path), str(dest), civ_arg, ror_arg])
     return json.loads(dest.read_text())
 
 
@@ -457,6 +482,136 @@ def audit_civs(d, attacker):
     return civ_modifiers, civ_audits
 
 
+def audit_howitzer(d, base, tt, chemistry):
+    tt_civs = tuple(sorted(c for c, entry in tt['civs'].items() if HOWITZER_UNIT_ID in entry.get('Unit', [])))
+    require(tt_civs == HOWITZER_CIVS, 'Trainable howitzer civ set mismatch with aoe2techtree')
+    require(ATTACKER_TECH_ID in tt['civs'][HOWITZER_CIV].get('Tech', []), 'Bohemians must have Siege Engineers (377)')
+
+    key = str(HOWITZER_UNIT_ID)
+    require(key in base, 'Missing raw howitzer (1709) record')
+    howitzer = base[key]
+    require(howitzer['class'] == 13, 'Unexpected howitzer unit class')
+    require(set(c for c, _ in howitzer['attacks']) <= CLASSES.keys(), 'Unknown howitzer attack class')
+    require(howitzer['modifiers'] == NEUTRAL_ATTACKER_MODIFIERS, 'Unreviewed howitzer modifier')
+
+    other = tt['data']['Unit'][key]
+    require(howitzer['hp'] == other['HP'] and howitzer['reload'] == other['ReloadTime'], 'Howitzer tech tree scalar mismatch')
+    for field, tt_key in [('attacks', 'Attacks'), ('armors', 'Armours')]:
+        require(howitzer[field] == [[v['Class'], v['Amount']] for v in other[tt_key]], 'Howitzer tech tree class mismatch')
+    require(len(howitzer['armors']) > 0 and howitzer['baseArmor'] == 10000, 'Missing raw howitzer armor table or unexpected baseArmor')
+
+    dat_civ_by_name = {c['Name']: (i, c) for i, c in enumerate(d['Civs'])}
+    dname = DAT_CIV_NAMES.get(HOWITZER_CIV, HOWITZER_CIV)
+    require(dname in dat_civ_by_name, 'Missing .dat civ: ' + dname)
+    cid, civ = dat_civ_by_name[dname]
+    autos = [effect_record(d, i) for i, t in enumerate(d['Techs'])
+             if t['Civ'] == cid and t['ResearchLocation'] in (-1, 0)]
+    tree = d['Effects'][civ['TechTreeID']]
+    team = d['Effects'][civ['TeamBonusID']]
+
+    rel_auto_techs = []
+    for t in autos:
+        rel = [c for c in t['commands'] if applicable_or_wildcard(c, HOWITZER_UNIT_ID, howitzer['class'])]
+        if rel:
+            rel_auto_techs.append({**t, 'commands': rel})
+    rel_tree = [c for c in tree['EffectCommands'] if applicable_or_wildcard(c, HOWITZER_UNIT_ID, howitzer['class'])]
+    rel_team = [c for c in team['EffectCommands'] if applicable_or_wildcard(c, HOWITZER_UNIT_ID, howitzer['class'])]
+    require(not rel_auto_techs, 'Unreviewed Bohemians automatic howitzer effect')
+    require(not rel_tree, 'Unreviewed Bohemians tree howitzer effect')
+    require(not rel_team, 'Unreviewed Bohemians team howitzer effect')
+
+    rec_up = effect_record(d, HOWITZER_UPGRADE_TECH_ID)
+    require(rec_up['name'] == 'Houfnice' and rec_up['effect'] >= 0, 'Unexpected Houfnice upgrade tech metadata')
+    up_attr_rel = [c for c in rec_up['commands']
+                   if c['Type'] in ATTR_CMD_TYPES and applicable_or_attr_wildcard(c, HOWITZER_UNIT_ID, howitzer['class'])]
+    require(not up_attr_rel, 'Unreviewed Houfnice (787) attribute command on unit 1709 / class 13')
+
+    rec_ut = effect_record(d, HOWITZER_UNIQUE_TECH_ID)
+    require(rec_ut['name'] == 'Wagenburg Tactics' and rec_ut['effect'] >= 0, 'Unexpected Wagenburg Tactics metadata')
+    ut_rel = [c for c in rec_ut['commands'] if applicable_or_attr_wildcard(c, HOWITZER_UNIT_ID, howitzer['class'])]
+    require(match_command_set(ut_rel, [(5, HOWITZER_UNIT_ID, -1, 5, 1.1, 1e-6)]),
+            'Unreviewed Wagenburg Tactics (784) command set for unit 1709 / class 13')
+
+    require(not any(applicable(c, HOWITZER_UNIT_ID, howitzer['class']) for c in chemistry['commands']),
+            'Chemistry affects howitzer combat')
+
+    rec_se = effect_record(d, ATTACKER_TECH_ID)
+    se_rel = [c for c in rec_se['commands'] if applicable_or_attr_wildcard(c, HOWITZER_UNIT_ID, howitzer['class'])]
+    expected_se = [
+        (5, -1, howitzer['class'], 9, float((11 << 8) | 120), 1e-9),
+        (4, -1, howitzer['class'], 12, 1.0, 1e-9),
+        (4, -1, howitzer['class'], 23, 1.0, 1e-9),
+        (4, -1, howitzer['class'], 1, 1.0, 1e-9),
+    ]
+    require(match_command_set(se_rel, expected_se), 'Unreviewed Siege Engineers (377) command set for unit 1709 / class 13')
+
+    return howitzer, {
+        'unit': HOWITZER_UNIT_ID,
+        'civs': list(HOWITZER_CIVS),
+        'civId': cid,
+        'datName': dname,
+        'relevantAutoTechs': rel_auto_techs,
+        'relevantTreeCommands': rel_tree,
+        'relevantTeamCommands': rel_team,
+        'upgradeTech': {
+            'tech': rec_up['tech'],
+            'effect': rec_up['effect'],
+            'name': rec_up['name'],
+            'requires': rec_up['requires'],
+            'location': rec_up['location'],
+            'relevantAttrCommands': [],
+            'commandsSha256': sha256_json(rec_up['commands']),
+        },
+        'uniqueTech': {
+            'tech': rec_ut['tech'],
+            'effect': rec_ut['effect'],
+            'name': rec_ut['name'],
+            'requires': rec_ut['requires'],
+            'location': rec_ut['location'],
+            'relevantCommands': ut_rel,
+            'commandsSha256': sha256_json(rec_ut['commands']),
+        },
+        'chemistryRelevantCommands': [],
+        'siegeEngineersVerified': True,
+        'commandsSha256': sha256_json({'autos': autos, 'tree': tree, 'team': team}),
+    }
+
+
+def audit_defender_class13_invariant(d, raw, tt, base):
+    non_ror_civs = [c['Name'] for c in d['Civs'] if c['Name'] not in ROR_CIVS]
+    require(len(non_ror_civs) == len(set(non_ror_civs)), 'Duplicate non-RoR civ name in .dat')
+    require('Gaia' in non_ror_civs and 'British' in non_ror_civs, 'Missing Gaia or British in non-RoR .dat civs')
+    playable_dat_civs = sorted({DAT_CIV_NAMES.get(c, c) for c in tt['civs'].keys()})
+    require(len(playable_dat_civs) == len(tt['civs']) and len(playable_dat_civs) == 56,
+            'Playable defender civ count mismatch with aoe2techtree')
+    require(set(playable_dat_civs) <= set(non_ror_civs), 'Playable defender civ missing from .dat')
+    require(set(non_ror_civs) <= set(raw.keys()), 'Missing raw defender building extraction')
+
+    for dname in non_ror_civs:
+        for bid in BUILDING_IDS:
+            bkey = str(bid)
+            require(bkey in raw[dname], 'Missing raw building %s for defender civ %s' % (bid, dname))
+            require(raw[dname][bkey] == base[bkey],
+                    'Defender raw building combat override requires review: %s building %s' % (dname, bid))
+
+    for eff_id, eff in enumerate(d['Effects']):
+        for cmd in eff['EffectCommands']:
+            if cmd['Type'] not in ATTR_CMD_TYPES or not hits_audited_building(cmd):
+                continue
+            require(cmd['C'] != 7, 'Effect %s modifies audited building baseArmor (C=7)' % eff_id)
+            if cmd['C'] == 8:
+                cls, _ = decode_class_value(cmd['D'])
+                require(cls != 13, 'Effect %s modifies audited building class 13 armor' % eff_id)
+
+    return {
+        'auditedDefenderCivs': non_ror_civs,
+        'auditedDefenderCivCount': len(non_ror_civs),
+        'playableDefenderCivCount': len(playable_dat_civs),
+        'effectHits': 0,
+        'rawBuildingsEqual': True,
+    }
+
+
 def generate(d, raw, tt, actual_sha, guide_sha):
     require(actual_sha == AUDITED_DAT and guide_sha == GUIDE_SHA, 'Unaudited sources')
     require(d['Version'] == 'VER 8.9', 'Unreviewed .dat format')
@@ -474,10 +629,7 @@ def generate(d, raw, tt, actual_sha, guide_sha):
     attacker = base[str(UNIT_ID)]
     require(set(c for c, _ in attacker['attacks']) <= CLASSES.keys(), 'Unknown attack class')
     mods = attacker['modifiers']
-    require(mods == {'bonusResistance': 0, 'reflection': 0, 'blastDamage': 1,
-                     'accuracy': 100, 'projectiles': 1, 'maxProjectiles': 1,
-                     'secondaryProjectile': -1, 'specialAbility': 0, 'chargeType': 0,
-                     'chargeEvent': 0, 'rear': 0, 'flank': 1}, 'Unreviewed cannon modifier')
+    require(mods == NEUTRAL_ATTACKER_MODIFIERS, 'Unreviewed cannon modifier')
 
     for uid in (UNIT_ID, *BUILDING_IDS):
         obj = base[str(uid)]
@@ -502,6 +654,8 @@ def generate(d, raw, tt, actual_sha, guide_sha):
     armor_techs, armor_audit = audit_armor_techs(d, base)
     attacker_techs, attacker_audit = audit_attacker_techs(d, attacker, tt)
     age_auto_buildings, age_auto_audit = audit_age_auto_buildings(d)
+    howitzer, howitzer_audit = audit_howitzer(d, base, tt, chemistry)
+    defender_class13_audit = audit_defender_class13_invariant(d, raw, tt, base)
 
     civs_with_se = ['', *CANNON_SE_CIVS]
     civs_without_se = list(CANNON_NO_SE_CIVS)
@@ -525,9 +679,19 @@ def generate(d, raw, tt, actual_sha, guide_sha):
             'attackerTechs': [[]],
             'status': 'verified',
         })
+    for bid in BUILDING_IDS:
+        armors = armor_combos if bid in ARMOR_TECH_BUILDING_IDS else [[]]
+        coverage.append({
+            'unit': HOWITZER_UNIT_ID,
+            'building': bid,
+            'civs': ['', HOWITZER_CIV],
+            'armors': [list(a) for a in armors],
+            'attackerTechs': [[], [ATTACKER_TECH_ID]],
+            'status': 'verified',
+        })
 
     return {
-        'schemaVersion': 3,
+        'schemaVersion': 4,
         'meta': {'generatedBy': 'scripts/siege_build.py', 'patch': DAT['patch'],
                  'dat': {'repo': DAT['repo'], 'commit': DAT['commit'], 'path': DAT['path'],
                          'sha256': actual_sha, 'version': d['Version'], 'markers': markers_of(d), 'parser': GENIEUTILS},
@@ -536,25 +700,32 @@ def generate(d, raw, tt, actual_sha, guide_sha):
                  'mechanics': {'url': GUIDE_URL, 'sha256': guide_sha,
                                'section': '3.3 steps 2-4: explicit armor or target base armor; sum; minimum 1',
                                'limitation': 'Guide warns it omits modern modifiers. Only its class/base-armor rule is used; neutral direct-hit modifiers are audited separately.'},
-                 'model': 'flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses, optional attacker Siege Engineers (377), building age-auto HP rules (Tech 71/102), and defender Masonry/Architecture only; no other optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack',
+                 'model': 'flat terrain; full-health ordinary building; direct intended hit; one projectile; first volley t=0; audited passive civ bonuses for 36/1709, optional attacker Siege Engineers (377), building age-auto HP rules (Tech 71/102), defender Masonry/Architecture and audited class-13/baseArmor invariance across all 63 non-RoR civs for buildingSim-sourced defender hp/ma/pa/barm/bdr/regenPerMin; no other optional attacker techs, team bonuses, garrison, movement, flight, repairs or counterattack',
                  'engineVerifiedInPinnedBuild': False,
-                 'fields': ['Civs[Gaia/British + 25 cannon civs].Units[36/82/235/109/79/234/236/117/155/487].hit_points',
+                 'fields': ['Civs[Gaia/British + 25 cannon civs].Units[36/1709/82/235/109/79/234/236/117/155/487].hit_points',
+                            'Civs[all 63 non-RoR civs].Units[82/235/109/79/234/236/117/155/487] (class 13 & baseArmor invariance)',
                             'Unit.type_50.attacks/armours/base_armor/reload_time',
                             'Unit.type_50.bonus_damage_resistance/damage_reflection/blast_damage/accuracy_percent',
                             'Unit.creatable.total_projectiles/max_total_projectiles/secondary_projectile_unit/special_ability/charge_type/charge_event/rear_attack_modifier/flank_attack_modifier',
-                            'Techs[25 cannon civs automatic/47/50/51/71/101/102/103/377], Effects[25 cannon civs tech_tree_id/team_bonus_id]']},
+                            'Techs[25 cannon civs automatic/47/50/51/71/101/102/103/377/784/787], Effects[all effects class-13/baseArmor scan + 25 cannon civs tech_tree_id/team_bonus_id]']},
         'classes': {str(k): v for k, v in CLASSES.items()},
-        'attacker': {**attacker, 'id': UNIT_ID, 'attacksComplete': True, 'armorsComplete': True, 'modifiersVerified': True},
+        'attackers': {
+            str(UNIT_ID): {**attacker, 'id': UNIT_ID, 'attacksComplete': True, 'armorsComplete': True, 'modifiersVerified': True},
+            str(HOWITZER_UNIT_ID): {**howitzer, 'id': HOWITZER_UNIT_ID, 'attacksComplete': True, 'armorsComplete': True, 'modifiersVerified': True},
+        },
         'buildings': {str(uid): {**base[str(uid)], 'attacksComplete': True, 'armorsComplete': True, 'modifiersVerified': True} for uid in BUILDING_IDS},
         'civModifiers': civ_modifiers,
         'armorTechs': armor_techs,
         'attackerTechs': attacker_techs,
         'ageAutoBuildings': age_auto_buildings,
+        'defenderClass13Invariant': True,
         'coverage': coverage,
         'audit': {
             'rawCivsCompared': list(RAW_CIVS),
             'rawCombatEqual': True,
             'civs': civ_audits,
+            'howitzer': howitzer_audit,
+            'defenderClass13': defender_class13_audit,
             'chemistry': {
                 'tech': chemistry['tech'],
                 'effect': chemistry['effect'],

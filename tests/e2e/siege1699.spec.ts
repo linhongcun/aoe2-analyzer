@@ -175,7 +175,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     expect(hashParams(page.url()).get('techs')).toBe('47');
     expect(hashParams(page.url()).get('armor')).toBe('50');
     expect(hashParams(page.url()).get('bage')).toBe('3');
-    await expect(page.getByTestId('siege-techs-trimmed')).toHaveText('未计入此配置不适用的科技。实际计入：化学。');
+    await expect(page.getByTestId('siege-techs-trimmed')).toHaveText('已自动移出当前攻方时代或文明不适用的科技。实际计入：化学。');
     await expect(page.getByTestId('siege-how')).toContainText('仅算主弹，卧虎的额外弹丸未计入。');
     await expectTractionMetrics(page, '1', '0', '0');
 
@@ -209,15 +209,15 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await expect(page.getByTestId('siege-volley-damage')).toHaveText('1542');
     await expect(page.getByTestId('siege-target-hp')).toHaveText('1080 HP');
     await expect(page.getByTestId('siege-attacker-techs')).toContainText('已选 1/1');
-    await expect(page.locator('.siege-armor')).toContainText('石墙不支持石工术、建筑学，未提供守方科技选项。');
+    await expect(page.locator('.siege-armor')).toContainText('石墙不适用石工术、建筑学，且「围墙」为城堡／城楼生命科技，不作用于石墙建筑。');
     await expect(page.locator('.siege-armor')).not.toContainText('砌石');
     await page.getByLabel('目标建筑', { exact: true }).selectOption('50');
-    await expect(page.locator('.siege-armor')).not.toContainText('石墙不支持石工术');
-    await expect(page.locator('.siege-armor')).toContainText('当前建筑没有可核实的砌石、建筑学效果，未提供选项。');
+    await expect(page.locator('.siege-armor')).not.toContainText('石墙不适用石工术');
+    await expect(page.locator('.siege-armor')).toContainText('当前建筑没有可核实的守方防御科技，未提供选项。');
     await expect(page.getByTestId('siege-result')).toBeVisible();
     await expect(page.getByTestId('siege-target-hp')).toHaveText('480 HP');
     await page.getByLabel('目标建筑', { exact: true }).selectOption('117');
-    await expect(page.locator('.siege-armor')).toContainText('石墙不支持石工术、建筑学，未提供守方科技选项。');
+    await expect(page.locator('.siege-armor')).toContainText('石墙不适用石工术、建筑学，且「围墙」为城堡／城楼生命科技，不作用于石墙建筑。');
     await expect(page.getByTestId('siege-target-hp')).toHaveText('1080 HP');
     await page.getByTestId('siege-target-age').getByRole('button', { name: '城堡', exact: true }).click();
     await expectTractionMetrics(page, '2', '11', '6.5');

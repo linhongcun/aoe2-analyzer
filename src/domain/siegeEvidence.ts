@@ -7,10 +7,35 @@ import {
   type SiegeCombatEvidence,
   type SiegeEvidence,
 } from '../data/siege';
-import { damageRows, totalDamage } from './damageCore';
+import { damageRows, evaluateBonusDamageReduction, totalDamage } from './damageCore';
 import type { Building, Unit } from './types';
 
-export const SIEGE_EVIDENCE_SCHEMA_VERSION = 3;
+export const SIEGE_EVIDENCE_SCHEMA_VERSION = 4;
+
+export interface SiegeBdrBreakdown {
+  readonly rate: number;
+  readonly baseDamage: number;
+  readonly rawBonusDamage: number;
+  readonly reducedBonusDamage: number;
+}
+
+export interface SiegeEvidenceDefenderOverride {
+  readonly hp: number;
+  readonly ma: number;
+  readonly pa: number;
+  readonly barm: number;
+  readonly bdr: number;
+  readonly regenPerMin: number;
+  readonly dciv: string;
+}
+
+export interface SiegeEvidenceInputs {
+  readonly damage: number;
+  readonly hp: number;
+  readonly interval: number;
+  readonly bdr?: SiegeBdrBreakdown;
+  readonly regenPerMin?: number;
+}
 
 const validClasses = (rows: readonly (readonly number[])[]) =>
   Array.isArray(rows) &&
@@ -37,11 +62,39 @@ const validModifiers = (modifiers: Readonly<Record<string, number>>) =>
 
 const sameNumberArray = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-/** Full tables may omit a class: use the recorded base armour, never a guessed 0. */
-export function siegeEvidenceDamage(attacker: SiegeCombatEvidence, defender: SiegeCombatEvidence): number | undefined {
+function validDefenderOverride(override: SiegeEvidenceDefenderOverride): boolean {
+  return (
+    !!override &&
+    typeof override === 'object' &&
+    Number.isFinite(override.hp) &&
+    override.hp > 0 &&
+    Number.isFinite(override.ma) &&
+    Number.isFinite(override.pa) &&
+    Number.isFinite(override.barm) &&
+    Number.isFinite(override.bdr) &&
+    override.bdr >= 0 &&
+    override.bdr <= 1 &&
+    Number.isFinite(override.regenPerMin) &&
+    override.regenPerMin >= 0 &&
+    typeof override.dciv === 'string'
+  );
+}
+
+function siegeEvidenceBreakdown(
+  attacker: SiegeCombatEvidence,
+  defender: SiegeCombatEvidence,
+  classes: Readonly<Record<string, string>> = SIEGE_EVIDENCE.classes,
+  bonusDamageResistance = 0,
+): { damage: number; bdr?: SiegeBdrBreakdown } | undefined {
   if (
     !attacker ||
     !defender ||
+    !classes ||
+    typeof classes !== 'object' ||
+    Array.isArray(classes) ||
+    !Number.isFinite(bonusDamageResistance) ||
+    bonusDamageResistance < 0 ||
+    bonusDamageResistance > 1 ||
     !validModifiers(attacker.modifiers) ||
     !validModifiers(defender.modifiers) ||
     attacker.attacksComplete !== true ||
@@ -67,13 +120,45 @@ export function siegeEvidenceDamage(attacker: SiegeCombatEvidence, defender: Sie
     defender.modifiers.reflection !== 0
   )
     return undefined;
-  const attacks = Object.fromEntries(attacker.attacks.map(([id, amount]) => [String(id), amount!]));
+  const names = attacker.attacks.map(([id]) => (Object.hasOwn(classes, String(id)) ? classes[String(id)] : undefined));
+  if (names.some((name) => !name) || new Set(names).size !== names.length) return undefined;
   const explicit = new Map(defender.armors.map(([id, amount]) => [id!, amount!]));
-  const armors = Object.fromEntries(attacker.attacks.map(([id]) => [String(id), explicit.get(id!) ?? defender.baseArmor]));
-  const rows = damageRows(attacks, armors, { negativeAttack: false, missingArmor: 'error' });
+  const attacks: Record<string, number> = {};
+  const armors: Record<string, number> = {};
+  for (let i = 0; i < attacker.attacks.length; i++) {
+    const [id, amount] = attacker.attacks[i]!;
+    const name = names[i]!;
+    attacks[name] = amount!;
+    armors[name] = explicit.get(id!) ?? defender.baseArmor;
+  }
+  const rows = damageRows(attacks, armors, { negativeAttack: false, missingArmor: 'error', bonusDamageResistance });
   if (rows.problems.length) return undefined;
   const damage = totalDamage(rows.rows);
-  return Number.isFinite(damage) && damage > 0 ? damage : undefined;
+  if (!Number.isFinite(damage) || damage <= 0) return undefined;
+  const bdrEval = evaluateBonusDamageReduction(rows.rows);
+  if (bdrEval.active && bdrEval.netPositive) {
+    const baseDamage = rows.rows.filter((r) => r.category === '近战' || r.category === '穿刺').reduce((sum, r) => sum + r.damage, 0);
+    return {
+      damage,
+      bdr: {
+        rate: bdrEval.rate,
+        baseDamage,
+        rawBonusDamage: bdrEval.rawBonusSum,
+        reducedBonusDamage: bdrEval.reducedBonusSum,
+      },
+    };
+  }
+  return { damage };
+}
+
+/** Full tables may omit a class: use the recorded base armour, never a guessed 0. */
+export function siegeEvidenceDamage(
+  attacker: SiegeCombatEvidence,
+  defender: SiegeCombatEvidence,
+  classes: Readonly<Record<string, string>> = SIEGE_EVIDENCE.classes,
+  bonusDamageResistance = 0,
+): number | undefined {
+  return siegeEvidenceBreakdown(attacker, defender, classes, bonusDamageResistance)?.damage;
 }
 
 function applyCivModifier(
@@ -197,7 +282,8 @@ export function verifiedSiegeInputs(
   attackerTechs: readonly number[] = [],
   targetAge = 4,
   evidence: SiegeEvidence = SIEGE_EVIDENCE,
-) {
+  defenderOverride?: SiegeEvidenceDefenderOverride,
+): SiegeEvidenceInputs | undefined {
   if (evidence.schemaVersion !== SIEGE_EVIDENCE_SCHEMA_VERSION) return undefined;
   if (!Number.isInteger(targetAge) || targetAge < 1 || targetAge > 4) return undefined;
   if (!Array.isArray(armor) || !armor.every((id) => Number.isInteger(id)) || new Set(armor).size !== armor.length) return undefined;
@@ -205,6 +291,9 @@ export function verifiedSiegeInputs(
     return undefined;
   const sortedArmor = [...armor].sort((x, y) => x - y);
   const sortedAttackerTechs = [...attackerTechs].sort((x, y) => x - y);
+  const hasOverride = defenderOverride !== undefined;
+  if (hasOverride && (evidence.defenderClass13Invariant !== true || !validDefenderOverride(defenderOverride))) return undefined;
+
   if (
     !Array.isArray(evidence.coverage) ||
     !evidence.coverage.some(
@@ -214,19 +303,24 @@ export function verifiedSiegeInputs(
         c.building === b.id &&
         Array.isArray(c.civs) &&
         c.civs.includes(civ) &&
-        Array.isArray(c.armors) &&
-        c.armors.some((allowed: readonly number[]) => Array.isArray(allowed) && sameNumberArray(allowed, sortedArmor)) &&
+        (hasOverride ||
+          (Array.isArray(c.armors) && c.armors.some((allowed: readonly number[]) => Array.isArray(allowed) && sameNumberArray(allowed, sortedArmor)))) &&
         Array.isArray(c.attackerTechs) &&
         c.attackerTechs.some((allowed: readonly number[]) => Array.isArray(allowed) && sameNumberArray(allowed, sortedAttackerTechs)),
     )
   )
     return undefined;
-  const a = evidence.attacker;
+
+  const aKey = String(u.id);
+  const a = evidence.attackers && Object.hasOwn(evidence.attackers, aKey) ? evidence.attackers[aKey] : undefined;
   const bKey = String(b.id);
   const d = evidence.buildings && Object.hasOwn(evidence.buildings, bKey) ? evidence.buildings[bKey] : undefined;
   if (!d || !a || a.id !== u.id) return undefined;
   if (!validClasses(a.attacks) || !validClasses(d.armors)) return undefined;
   const names = a.attacks.map(([id]) => (evidence.classes && Object.hasOwn(evidence.classes, String(id)) ? evidence.classes[String(id)] : undefined));
+  const dMa = d.armors.find(([id]) => id === 4)?.[1];
+  const dPa = d.armors.find(([id]) => id === 3)?.[1];
+  const dBarm = d.armors.find(([id]) => id === 11)?.[1];
   if (
     names.some((name) => !name) ||
     new Set(names).size !== names.length ||
@@ -236,9 +330,12 @@ export function verifiedSiegeInputs(
     u.hp !== a.hp ||
     u.rof !== a.reload ||
     b.hp !== d.hp ||
-    b.ma !== d.armors.find(([id]) => id === 4)?.[1] ||
-    b.pa !== d.armors.find(([id]) => id === 3)?.[1] ||
-    b.barm !== d.armors.find(([id]) => id === 11)?.[1]
+    dMa === undefined ||
+    dPa === undefined ||
+    dBarm === undefined ||
+    b.ma !== dMa ||
+    b.pa !== dPa ||
+    b.barm !== dBarm
   )
     return undefined;
   const civMod = evidence.civModifiers && Object.hasOwn(evidence.civModifiers, civ) ? evidence.civModifiers[civ] : undefined;
@@ -246,11 +343,49 @@ export function verifiedSiegeInputs(
   if (!modifiedAttacker) return undefined;
   const techAttacker = applyAttackerTechs(modifiedAttacker.attacker, sortedAttackerTechs, evidence.attackerTechs);
   if (!techAttacker) return undefined;
-  const agedDefender = applyAgeAutoBuilding(d, bKey, targetAge, evidence.ageAutoBuildings);
-  if (!agedDefender) return undefined;
-  const modifiedDefender = applyArmorTechs(agedDefender, sortedArmor, evidence.armorTechs);
-  if (!modifiedDefender) return undefined;
-  const damage = siegeEvidenceDamage(techAttacker, modifiedDefender);
-  if (damage === undefined) return undefined;
-  return { damage, hp: modifiedDefender.hp, interval: modifiedAttacker.interval };
+
+  if (!hasOverride) {
+    const agedDefender = applyAgeAutoBuilding(d, bKey, targetAge, evidence.ageAutoBuildings);
+    if (!agedDefender) return undefined;
+    const modifiedDefender = applyArmorTechs(agedDefender, sortedArmor, evidence.armorTechs);
+    if (!modifiedDefender) return undefined;
+    const breakdown = siegeEvidenceBreakdown(techAttacker, modifiedDefender, evidence.classes, 0);
+    if (!breakdown) return undefined;
+    return { damage: breakdown.damage, hp: modifiedDefender.hp, interval: modifiedAttacker.interval };
+  }
+
+  // 当使用通用守方且护甲科技为 {50, 51} 子集时，交叉核验审计表 ageAutoBuildings / armorTechs，保留对证据表篡改的 fail-closed 护栏。
+  if (defenderOverride.dciv === '' && sortedArmor.every((id) => id === 50 || id === 51)) {
+    const aged = applyAgeAutoBuilding(d, bKey, targetAge, evidence.ageAutoBuildings);
+    if (!aged) return undefined;
+    const checked = applyArmorTechs(aged, sortedArmor, evidence.armorTechs);
+    if (!checked) return undefined;
+    const checkedMa = checked.armors.find(([id]) => id === 4)?.[1];
+    const checkedPa = checked.armors.find(([id]) => id === 3)?.[1];
+    const checkedBarm = checked.armors.find(([id]) => id === 11)?.[1];
+    if (
+      Math.round(checked.hp) !== Math.round(defenderOverride.hp) ||
+      checkedMa !== defenderOverride.ma ||
+      checkedPa !== defenderOverride.pa ||
+      checkedBarm !== defenderOverride.barm
+    )
+      return undefined;
+  }
+
+  const effectiveArmors = d.armors.map(([id, amount]) => {
+    if (id === 4) return [4, defenderOverride.ma];
+    if (id === 3) return [3, defenderOverride.pa];
+    if (id === 11) return [11, defenderOverride.barm];
+    return [id!, amount!];
+  });
+  const effectiveDefender: SiegeCombatEvidence = { ...d, hp: defenderOverride.hp, armors: effectiveArmors };
+  const breakdown = siegeEvidenceBreakdown(techAttacker, effectiveDefender, evidence.classes, defenderOverride.bdr);
+  if (!breakdown) return undefined;
+  return {
+    damage: breakdown.damage,
+    hp: effectiveDefender.hp,
+    interval: modifiedAttacker.interval,
+    ...(breakdown.bdr ? { bdr: breakdown.bdr } : {}),
+    regenPerMin: defenderOverride.regenPerMin,
+  };
 }
