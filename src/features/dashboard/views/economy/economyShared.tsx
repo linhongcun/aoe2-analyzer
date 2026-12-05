@@ -22,6 +22,28 @@ export function Num({ children }: { children: ReactNode }) {
   return <span className="num nw">{children}</span>;
 }
 
+const NUM_UNIT_TOKEN_RE =
+  /(1v1|[+−]?\d+(?:\.\d+)?(?:\s*(?:金\/(?:人口|船|伐木工|农夫)\/分|木\/千食|食\/船\/分|人口\/村|金\/分|木\/分|食\/分|石\/分|食\/场|木\/场|供给人口|个单位|座攻城工坊|座马厩|座靶场|座兵营|座|艘|船|名|件|格|国|城|马厩|圣物|人口|分钟|金|木|食|石|分|%|×))?)/g;
+
+/** 自动将短说明中的数值与「数字+单位」包裹进 .num.nw，避免 360px 窄屏折行。 */
+export function NumText({ text }: { text: string }) {
+  const parts = text.split(NUM_UNIT_TOKEN_RE);
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (!part) return null;
+        return index % 2 === 1 ? (
+          <span key={index} className="num nw">
+            {part}
+          </span>
+        ) : (
+          part
+        );
+      })}
+    </>
+  );
+}
+
 export function fmt2(value: number): string {
   return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

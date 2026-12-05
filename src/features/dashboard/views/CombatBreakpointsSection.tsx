@@ -75,13 +75,23 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       </div>
 
       <div className="combat-metrics-grid">
-        <BreakpointMetric label={`满命中击杀次数`} before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
-        <BreakpointMetric label="含命中率平均次数" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
+        <BreakpointMetric label="满命中理论次数（100% 命中）" before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
+        <BreakpointMetric label="含命中率期望出手（对齐 PK 结果表）" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
         <BreakpointMetric label="每次伤害" before={card.before.damagePerHit} after={card.after.damagePerHit} unit=" 点" />
         <BreakpointMetric label="含命中率平均伤害" before={card.before.expectedDamage} after={card.after.expectedDamage} unit=" 点" />
       </div>
 
       {card.meleeSureHit && <p className="combat-inline-note">近战必中，两口径一致。</p>}
+      {!card.meleeSureHit && attacker.accPercent < 100 && (
+        <p className="combat-acc-align">
+          <Icon name="info" />
+          <span>
+            攻击方命中率 <span className="num nw">{attacker.accPercent}%</span>；「含命中率期望出手」与单位 PK 结果表的「击杀所需次数」完全一致（本例{' '}
+            <span className="num nw">{formatCombatNumber(card.before.expectedHits)}</span> 至{' '}
+            <span className="num nw">{formatCombatNumber(card.after.expectedHits)} 次</span>）。
+          </span>
+        </p>
+      )}
       {card.after.bdr.netPositive && (
         <p className="combat-inline-note combat-bdr-note">
           额外伤害减免 <span className="num nw">{formatBdrPercent(card.after.bdr.rate)}</span> 已作用于非基础类别加伤。
@@ -97,7 +107,8 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       </dl>
 
       <div className="combat-actions" aria-label={`${card.title} 复核入口`}>
-        <Link className="combat-action primary" to={card.duel1v1Href}>PK 1v1</Link>
+        <Link className="combat-action" to={card.duelBefore1v1Href}>变化前 PK 1v1</Link>
+        <Link className="combat-action primary" to={card.duel1v1Href}>变化后 PK 1v1</Link>
         <Link className="combat-action" to={card.duel5v5Href}>5v5</Link>
         <Link className="combat-action" to={card.duelBudgetHref}>资源 1000</Link>
         <Link className="combat-action" to={card.simHref}>属性模拟器</Link>

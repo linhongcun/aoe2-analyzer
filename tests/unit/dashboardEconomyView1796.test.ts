@@ -73,12 +73,25 @@ describe('issue 1796 economy dashboard shell and slice isolation components', ()
     await flush();
     await flush();
     const text = textOf(view);
-    for (const item of ['省钱与免金', '科技回本', '双建筑爆兵', '圣物收益', '不花食物的兵线', '免金转化科技', '4 村民同建耗时对比', '1v1 圣物收益']) expect(text).toContain(item);
+    for (const item of [
+      '省钱与免金',
+      '科技回本',
+      '双建筑爆兵',
+      '产金与圣物',
+      '人口与混合图',
+      '不花食物的兵线',
+      '免金转化科技',
+      '4 村民同建耗时对比',
+      '非金矿产金与圣物杠杆',
+      '200 人口空间效率与混合图食物木耗',
+    ])
+      expect(text).toContain(item);
     expect(hostSections(view, 'dash-econ-resources')).toHaveLength(1);
     expect(hostSections(view, 'dash-econ-payoff')).toHaveLength(1);
     expect(hostSections(view, 'dash-econ-production')).toHaveLength(1);
     expect(hostSections(view, 'dash-econ-construction')).toHaveLength(1);
     expect(hostSections(view, 'dash-econ-relic')).toHaveLength(1);
+    expect(hostSections(view, 'dash-econ-pop-hybrid')).toHaveLength(1);
     expect(view.root.findAllByProps({ role: 'alert' })).toHaveLength(0);
   }, 30000);
 
@@ -117,9 +130,11 @@ describe('issue 1796 economy dashboard shell and slice isolation components', ()
     const text = textOf(view);
     expect(text).toContain('数据加载失败');
     expect(text).toContain('1v1 圣物收益');
+    expect(text).toContain('按经济人口持续产金榜');
+    expect(text).toContain('200 人口空间效率与混合图食物木耗');
     expect(text).toContain('胡斯革新');
     expect(text).toContain('石料减免');
-    expect(view.root.findAllByProps({ role: 'alert' }).length).toBeGreaterThanOrEqual(1);
+    expect(view.root.findAllByProps({ role: 'alert' })).toHaveLength(1);
     expect(text).not.toContain('贸易收入');
   }, 30000);
 });

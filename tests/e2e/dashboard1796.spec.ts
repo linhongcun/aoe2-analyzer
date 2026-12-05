@@ -26,17 +26,25 @@ async function openEconomy(page: Page, viewport = { width: 1280, height: 900 }) 
   await expect(page.locator('#dash-econ-resources')).toBeVisible();
 }
 
-test('issue 1796 economy: five plain-language quick jumps and all five sections render without overview duplication', async ({ page }) => {
+test('issue 1796 economy: six plain-language quick jumps and all six sections render without overview duplication', async ({ page }) => {
   await openEconomy(page);
   await expect(page.getByRole('tab', { name: '经济与爆兵' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.econ-overview')).toHaveCount(0);
-  await expect(page.locator('.econ-anchor-nav button')).toHaveText(['01 省钱与免金', '02 科技回本', '03 双建筑爆兵', '04 建城与血量', '05 圣物收益']);
+  await expect(page.locator('.econ-anchor-nav button')).toHaveText([
+    '01 省钱与免金',
+    '02 科技回本',
+    '03 双建筑爆兵',
+    '04 建城与血量',
+    '05 产金与圣物',
+    '06 人口与混合图',
+  ]);
   await expect(page.locator('#dash-econ-resources')).toContainText('无粮兵、免金科技与造价折扣');
   await expect(page.locator('#dash-econ-a2')).toContainText('4 项免金转化科技');
   await expect(page.locator('#dash-econ-payoff')).toContainText('经济科技回本排行');
   await expect(page.locator('#dash-econ-production')).toContainText('双建筑不停产爆兵对比');
   await expect(page.locator('#dash-econ-construction')).toContainText('建城速度、省石与建筑血量');
-  await expect(page.locator('#dash-econ-relic')).toContainText('1v1 圣物收益与立陶宛加攻');
+  await expect(page.locator('#dash-econ-relic')).toContainText('非金矿产金与圣物杠杆');
+  await expect(page.locator('#dash-econ-pop-hybrid')).toContainText('200 人口空间效率与混合图食物木耗');
 });
 
 test('issue 1796 economy: resource filters, expansions and calculator links remain parameterized', async ({ page }) => {
@@ -80,7 +88,7 @@ test('issue 1796 economy: construction independent channel and relic plain-langu
   await expect(construction.getByRole('link', { name: '施工验算' }).first()).toHaveAttribute('href', /construction\?/);
 
   const relic = page.locator('#dash-econ-relic');
-  await expect(relic).toContainText('常规产金与特殊文明');
+  await expect(relic).toContainText('常规圣物与特殊文明（占 0 人口）');
   await expect(relic).toContainText('立陶宛圣物加攻档位');
   await expect(relic).not.toContainText('atheism=none');
   await expect(relic).not.toContainText('。；');

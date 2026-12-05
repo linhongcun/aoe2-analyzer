@@ -103,17 +103,37 @@ export function DashboardCivActions({ en, compareHref, naval = false }: { en: st
   );
 }
 
-export function DashboardExpandButton({ expanded, total, onToggle }: { expanded: boolean; total: number; onToggle: () => void }) {
+export function DashboardExpandButton({
+  expanded,
+  total,
+  onToggle,
+  collapseLabel,
+  expandLabel,
+}: {
+  expanded: boolean;
+  total: number;
+  onToggle: () => void;
+  collapseLabel?: ReactNode;
+  expandLabel?: ReactNode;
+}) {
   return (
     <button type="button" className="btn btn-secondary dash-expand-btn" aria-expanded={expanded} onClick={onToggle}>
       {expanded ? (
         <>
-          收起至 <span className="num nw">Top 8</span>
+          {collapseLabel ?? (
+            <>
+              收起至 <span className="num nw">Top 8</span>
+            </>
+          )}
           <Icon name="chevron-up" />
         </>
       ) : (
         <>
-          展开全部 <span className="num nw">{total} 国</span>
+          {expandLabel ?? (
+            <>
+              展开全部 <span className="num nw">{total} 国</span>
+            </>
+          )}
           <Icon name="chevron-down" />
         </>
       )}

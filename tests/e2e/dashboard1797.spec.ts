@@ -40,11 +40,11 @@ test('issue 1797 combat: breakpoint filters and four verification links remain a
   await openCombat(page);
   const breakpoints = page.locator('#dash-combat-breakpoints');
   await expect(breakpoints).toContainText('骑士');
-  await expect(breakpoints).toContainText('满命中击杀次数');
-  await expect(breakpoints).toContainText('含命中率平均次数');
+  await expect(breakpoints).toContainText('满命中理论次数（100% 命中）');
+  await expect(breakpoints).toContainText('含命中率期望出手（对齐 PK 结果表）');
   await breakpoints.getByRole('button', { name: '帝王', exact: true }).click();
   await breakpoints.getByRole('button', { name: '少打至少 1 下', exact: true }).click();
-  await expect(breakpoints).toContainText('当前筛选没有对比卡片。');
+  await expect(breakpoints).toContainText('契丹队加 +2 对弓 · 精锐火矛打重骑射');
   await breakpoints.getByRole('button', { name: '全部', exact: true }).first().click();
   await expect(breakpoints).toContainText('骑士');
   await expect(breakpoints.getByRole('link', { name: /5v5/ }).first()).toHaveAttribute('href', /duel\?/);

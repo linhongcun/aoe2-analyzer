@@ -11,7 +11,7 @@ import {
   type NavalAxisStatus,
   type NavalEvaluationData,
 } from './civEvaluationTypes';
-import { rankCompetition, sumTenths, toTenth, type RankedRow } from './dashboardRank';
+import { rankCompetition, sliceTopWithTies, sumTenths, toTenth, type RankedRow } from './dashboardRank';
 import type { Civ } from './types';
 
 type CivCatalog = readonly Pick<Civ, 'en'>[];
@@ -404,4 +404,69 @@ export function computeNavalWindow(slice: NavalEvaluationData, civs: CivCatalog)
     overall,
     representative: { a: overall[0]?.item.en ?? rows[0]?.en ?? '', b: overall[1]?.item.en ?? rows[1]?.en ?? '' },
   };
+}
+
+// issue 1872: 满金跨时代经济轴断崖（windows）与同代缺金经济轴变化（nogold），严禁跨维度混排。
+export type EcoCliffSpan = '34' | '24';
+
+export interface LandEcoCliffRow {
+  readonly en: string;
+  readonly from10: number;
+  readonly to10: number;
+  readonly delta10: number;
+}
+
+export interface LandEcoCliffResult {
+  readonly span: EcoCliffSpan;
+  readonly fromAge: 2 | 3;
+  readonly toAge: 4;
+  readonly ranked: readonly RankedRow<LandEcoCliffRow>[];
+  readonly topWithTies: readonly RankedRow<LandEcoCliffRow>[];
+  readonly maxAbsDrop10: number;
+}
+
+export function computeLandEcoCliff(fromSlice: CivEvaluationData, toSlice: CivEvaluationData, span: EcoCliffSpan, civs: CivCatalog): LandEcoCliffResult {
+  assertCompleteLandSlice(fromSlice, civs);
+  assertCompleteLandSlice(toSlice, civs);
+  const fromAge: 2 | 3 = span === '24' ? 2 : 3;
+  const rows: LandEcoCliffRow[] = civs.map((civ) => {
+    const from10 = toTenth(fromSlice.civs[civ.en]!.scores[6] ?? 0);
+    const to10 = toTenth(toSlice.civs[civ.en]!.scores[6] ?? 0);
+    return { en: civ.en, from10, to10, delta10: to10 - from10 };
+  });
+  const ranked = rankCompetition(rows, (row) => row.delta10, (a, b) => a.delta10 - b.delta10 || b.from10 - a.from10 || enCompare(a.en, b.en));
+  const maxAbsDrop10 = Math.max(1, ...rows.map((row) => (row.delta10 < 0 ? Math.abs(row.delta10) : 0)));
+  return { span, fromAge, toAge: 4, ranked, topWithTies: sliceTopWithTies(ranked, 5), maxAbsDrop10 };
+}
+
+export interface NoGoldEcoShiftRow {
+  readonly en: string;
+  readonly full10: number;
+  readonly none10: number;
+  readonly delta10: number;
+}
+
+export interface NoGoldEcoShiftResult {
+  readonly age: EvalAge;
+  readonly gains: readonly RankedRow<NoGoldEcoShiftRow>[];
+  readonly topGains: readonly RankedRow<NoGoldEcoShiftRow>[];
+  readonly drops: readonly RankedRow<NoGoldEcoShiftRow>[];
+  readonly topDrops: readonly RankedRow<NoGoldEcoShiftRow>[];
+  readonly allRanked: readonly RankedRow<NoGoldEcoShiftRow>[];
+  readonly maxAbsDelta10: number;
+}
+
+export function computeNoGoldEcoShift(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData, civs: CivCatalog): NoGoldEcoShiftResult {
+  assertCompleteLandSlice(fullSlice, civs);
+  assertCompleteLandSlice(noneSlice, civs);
+  const rows: NoGoldEcoShiftRow[] = civs.map((civ) => {
+    const full10 = toTenth(fullSlice.civs[civ.en]!.scores[6] ?? 0);
+    const none10 = toTenth(noneSlice.civs[civ.en]!.scores[6] ?? 0);
+    return { en: civ.en, full10, none10, delta10: none10 - full10 };
+  });
+  const gains = rankCompetition(rows.filter((r) => r.delta10 > 0), (r) => r.delta10, (a, b) => b.delta10 - a.delta10 || b.none10 - a.none10 || enCompare(a.en, b.en));
+  const drops = rankCompetition(rows.filter((r) => r.delta10 < 0), (r) => r.delta10, (a, b) => a.delta10 - b.delta10 || b.full10 - a.full10 || enCompare(a.en, b.en));
+  const allRanked = rankCompetition(rows, (r) => r.delta10, (a, b) => b.delta10 - a.delta10 || b.none10 - a.none10 || enCompare(a.en, b.en));
+  const maxAbsDelta10 = Math.max(1, ...rows.map((row) => Math.abs(row.delta10)));
+  return { age: fullSlice.meta.slice.age, gains, topGains: sliceTopWithTies(gains, 5), drops, topDrops: sliceTopWithTies(drops, 5), allRanked, maxAbsDelta10 };
 }
