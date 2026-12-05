@@ -144,10 +144,14 @@ describe('#1517 方案 B1：逐时代自动升级先于同代常驻文明加成�
     expect(noHusbandryNonCuman.sort()).toEqual(['Teutons', 'Vikings']);
   });
 
-  it('反例 1（防方案 A 逆年代序）：萨拉森运输船（545）城堡/帝王 S.gar 保持 5 / 15，不畸变为 10 / 30', () => {
+  it('反例 1（防方案 A 逆年代序）：萨拉森运输船（545）黑暗/城堡/帝王 S.gar 保持 40 / 45 / 55，不畸变为 50 / 70', () => {
     const transport = unitById(545);
-    expect(simulate(ctx, transport, 'Saracens', 3, new Set(), new Set()).gar).toBe(5);
-    expect(simulate(ctx, transport, 'Saracens', 4, new Set(), new Set()).gar).toBe(15);
+    expect(simulate(ctx, transport, 'Saracens', 1, new Set(), new Set()).gar).toBe(40);
+    expect(simulate(ctx, transport, 'Saracens', 3, new Set(), new Set()).gar).toBe(45);
+    expect(simulate(ctx, transport, 'Saracens', 4, new Set(), new Set()).gar).toBe(55);
+    expect(simulate(ctx, transport, 'Britons', 1, new Set(), new Set()).gar).toBe(20);
+    expect(simulate(ctx, transport, 'Britons', 3, new Set(), new Set()).gar).toBe(25);
+    expect(simulate(ctx, transport, 'Britons', 4, new Set(), new Set()).gar).toBe(35);
   });
 
   it('反例 2（防方案 C 混入 simTechs）：蒙古 5 单位与魏 3 单位帝王满科技血量不变，萨拉森/法兰克/维京血统叠加不变', () => {

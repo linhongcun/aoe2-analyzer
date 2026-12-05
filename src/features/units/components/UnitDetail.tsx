@@ -10,7 +10,7 @@ import { unitInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
 import { stripQueryRelics } from '../../../domain/relicParams';
 import { unitRelatedTechs } from '../../../domain/relatedTechs';
-import { civStatus, makeSimContext, parseUnitPath, routeWithQueryCiv } from '../../../domain/simulator';
+import { civStatus, makeSimContext, parseUnitPath, routeWithQueryCiv, unitPath } from '../../../domain/simulator';
 import { upgradeLine } from '../../../domain/units';
 import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountView, replaceUnitCiv } from '../../../domain/unitDetailView';
 import { supportsUnitCivRank } from '../../../domain/unitCivRank';
@@ -43,16 +43,15 @@ import { UnitAgeChanges } from './UnitAgeChanges';
 import { TrebuchetStates } from './TrebuchetStates';
 import UnitList from './UnitList';
 import { VillagerGather } from './VillagerGather';
-import { UnitCharge } from './UnitCharge';
-import { UnitTransportCapacity } from './UnitTransportCapacity';
-import { BuildingTag, CatalogStats, GatherLine } from './unitDetailParts';
+import { BuildingTag, GatherLine } from './unitDetailParts';
 import { UnitCostSidebarCard } from './UnitCostSidebarCard';
 import { ReverseCounters } from './ReverseCounters';
 import { projectUnitForDetail, useUnitDetailResources } from '../unitDetailSafety';
 import { readReverseCounterSession, reverseCounterSessionKey, sessionWarrantsDetailsOpen } from '../reverseCounterSession';
 import { advanceUnitSimReturnState, createUnitSimReturnState, readUnitSimReturnSource, sameUnitSimLocation } from '../unitSimReturnProvenance';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
-import { FormBar, FormDifference } from './UnitForms';
+import { FormBar } from './UnitForms';
+import { UnitCorePanel } from './UnitCorePanel';
 import { UnitCivRank } from './UnitCivRank';
 import { UnitObtainSection } from './UnitObtainSection';
 import { UnitRelatedSection } from './UnitRelatedSection';
@@ -200,6 +199,17 @@ export default function UnitDetail() {
     const state = createUnitSimReturnState(source, destination, u.id, u.civs, context?.en);
     // Bypass useNavigate's resolveTo normalization to preserve valid empty pathname segments.
     navigator.push(destination, state);
+  };
+  const openSimWithPreset = (civ: string, age: number, techIds: readonly number[]) => {
+    const next = new URLSearchParams(loc.search);
+    next.delete('civ');
+    next.delete('relics');
+    next.set('tab', 'sim');
+    const search = `?${next.toString()}`;
+    const cur = parseUnitPath(loc.pathname);
+    const same = cur?.id === u.id && cur.civ === civ && cur.age === age && loc.search === search && cur.ids.join(',') === techIds.join(',');
+    if (!same) nav({ pathname: unitPath(u.id, civ, age, [...techIds]), search });
+    requestAnimationFrame(() => document.getElementById('unit-sim')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
   const closeSim = () => {
     const current = { pathname: loc.pathname, search: loc.search, hash: loc.hash };
@@ -358,18 +368,20 @@ export default function UnitDetail() {
         main={
           <>
             <section className="ud-core" id="unit-core" aria-label={alternate ? '目录基础属性与获取方式' : '目录基础属性与造价'}>
-              <div className="ud-stats">
-                <h2>目录基础属性</h2>
-                <CatalogStats u={u} base={base} elite={isE && !alternate} meleeForm={!!alternate && alternate.kind !== 'barrage'} />
-                {alternate ? (
-                  <FormDifference owner={owner} form={alternate} />
-                ) : (
-                  <>
-                    <UnitTransportCapacity unit={u} civ={context} />
-                    <UnitCharge unit={u} base={isE ? base : undefined} />
-                  </>
-                )}
-              </div>
+              <UnitCorePanel
+                u={u}
+                owner={owner}
+                base={base}
+                alternate={alternate ?? null}
+                isE={isE}
+                context={context}
+                canTrain={canTrain}
+                invalidCombatProjection={invalidCombatProjection}
+                techs={core.techs}
+                resources={resources}
+                setCiv={setCiv}
+                openSimWithPreset={openSimWithPreset}
+              />
             </section>
             {u.id === 331 && <p className="ud-kicker">目录护甲、准确度和移动是打包记录；攻击、射程和攻击间隔是展开记录。科技模拟器不切换这两态。</p>}
           </>
