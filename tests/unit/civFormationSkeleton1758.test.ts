@@ -10,6 +10,7 @@ import { parseSide, type SideSpec } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { mixedFighterError } from '../../src/domain/mixedFight';
 import { decodeProduction, productionBuildings } from '../../src/domain/production';
+import { calculateGeneralGarrison, readGeneralGarrison } from '../../src/domain/garrisonGeneral';
 import { makeSimContext } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
 import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
@@ -47,6 +48,7 @@ const ROUTE_IDS = [
   'jurchens-fire-lancer-tower',
   'saxons-mounted-crossbow-field',
   'saxons-retainer-tower',
+  'saxons-arbalester-tower',
   'teutons-paladin-skirmisher',
   'teutons-halberdier-handcannon',
   'teutons-elite-knight-skirmisher',
@@ -82,6 +84,7 @@ const ROUTE_IDS = [
   'tupi-champi-slinger',
   'japanese-samurai-light-cavalry',
   'japanese-halberdier-hca-trebuchet',
+  'japanese-arbalester-tower',
   'wei-heavy-cavalry-heavy-scorpion',
   'wei-heavy-cavalry-elite-skirmisher',
   'wei-hussar-elite-skirmisher',
@@ -143,9 +146,9 @@ const routes = civFormationContent.flatMap((entry) => entry.routes.map((route) =
 const clone = <T>(value: T): T => structuredClone(value);
 
 describe('Issue 1758 minimal civ formation skeleton', () => {
-  it('keeps exact 56 civ and 118 route manifest, ordering, taxonomy, weakness and byte budget', () => {
+  it('keeps exact 56 civ and 120 route manifest, ordering, taxonomy, weakness and byte budget', () => {
     expect(civFormationContent).toHaveLength(56);
-    expect(routes).toHaveLength(118);
+    expect(routes).toHaveLength(120);
     expect(routes.map(([, route]) => route.id)).toEqual(ROUTE_IDS);
     for (const entry of civFormationContent) expect(new Set(entry.routes.map((route) => route.id)).size).toBe(entry.routes.length);
     for (const [, route] of routes) {
@@ -154,7 +157,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     }
     expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(7);
     expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(10);
-    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(8);
+    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(11);
     expect(routes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
   });
@@ -199,7 +202,191 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     ).toBe(false);
   });
 
-  it('projects and validates all 118 runtime duel and production links', async () => {
+  it('locks #1858 Japanese, Saxons and Shu route skeletons without villager production pollution', async () => {
+    const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
+    const japanese = byCiv.get('Japanese')!;
+    const saxons = byCiv.get('Saxons')!;
+    const shu = byCiv.get('Shu')!;
+
+    expect(japanese.routes.slice(0, 2)).toEqual([
+      {
+        id: 'japanese-samurai-light-cavalry',
+        title: '精锐日本武士＋轻型骑兵＋巨投',
+        age: 4,
+        units: { core: [560, 546, 331] },
+        weakness: '缺轮作使后期食物线偏弱，轻骑封顶且精锐武士与巨投争城堡队列',
+      },
+      {
+        id: 'japanese-halberdier-hca-trebuchet',
+        title: '长戟兵＋重装骑射手＋弹射器巨型投石机',
+        age: 4,
+        units: { core: [359, 474, 331] },
+        weakness: '纯野战研究费高达8815，成型速度明显慢于武士＋轻骑',
+      },
+    ]);
+    expect(saxons.routes.slice(0, 2)).toEqual([
+      {
+        id: 'saxons-mounted-crossbow-field',
+        title: '满配重装骑马弩兵／精锐瓦兰吉卫队或劲弩手',
+        age: 4,
+        units: { core: [], choices: [[2701], [2704], [492]] },
+        weakness: '撒克逊无手推炮，缺鼓风炉与骑兵钢甲',
+      },
+      {
+        id: 'saxons-retainer-tower',
+        title: '前线箭塔（后期大型箭塔）＋精锐扈从＋巨投',
+        age: 4,
+        units: { core: [2706, 331] },
+        buildings: [235],
+        weakness: '前线箭塔投入受石料、安全施工窗口和城堡产能限制',
+      },
+    ]);
+    expect(japanese.routes[2]).toEqual({
+      id: 'japanese-arbalester-tower',
+      title: '射箭孔大型箭塔＋劲弩手＋轻型骑兵',
+      age: 4,
+      units: { core: [492, 546] },
+      buildings: [235],
+      techs: [484],
+      weakness: '缺建筑学、加热射击与轮作；轻骑封顶，重骑射不可驻塔，枪兵封侧路时难清攻城器，拆防须另配巨投',
+    });
+    expect(saxons.routes[2]).toEqual({
+      id: 'saxons-arbalester-tower',
+      title: '大型箭塔＋劲弩手＋翼骑兵',
+      age: 4,
+      units: { core: [492, 441] },
+      buildings: [235],
+      weakness: '无手推炮，缺鼓风炉与骑兵钢甲；枪兵封侧路时翼骑难切入，拆防仍须预留城堡队列出巨投',
+    });
+    expect(shu.routes).toEqual([
+      {
+        id: 'shu-crossbow-arbalester',
+        title: '已有步弓转劲弩（可配警戒箭塔＋轻型骑兵）',
+        age: 4,
+        units: { core: [492, 546] },
+        buildings: [234],
+        techs: [1069],
+        weakness: '无现成步弓不强转；最高仅警戒箭塔，缺铸铁、鼓风炉与血统，弩箭匣占城堡科研且不享弓科折扣，轻骑封顶',
+      },
+    ]);
+
+    const touched = [japanese.routes[2]!, saxons.routes[2]!, shu.routes[0]!];
+    const bareNumberWithUnit = /\d\s*(?:食|木|金|名|个|条|箭|村民|劲弩|骑兵|精锐扈从)/u;
+    for (const route of touched) {
+      expect(route.title.length).toBeGreaterThan(0);
+      expect(route.title.length).toBeLessThanOrEqual(60);
+      expect(route.weakness.length).toBeGreaterThan(0);
+      expect(route.weakness.length).toBeLessThanOrEqual(60);
+      expect(route.title).not.toMatch(bareNumberWithUnit);
+      expect(route.weakness).not.toMatch(bareNumberWithUnit);
+    }
+    expect(japanese.routes[2]!.units.core).not.toContain(83);
+
+    const projections = [
+      {
+        entry: japanese,
+        routeId: 'japanese-arbalester-tower',
+        core: [492, 546],
+        support: [
+          { kind: 'building', id: 235, href: '/building/235?civ=Japanese' },
+          { kind: 'tech', id: 484, href: '/tech/484?civ=Japanese' },
+        ],
+      },
+      {
+        entry: saxons,
+        routeId: 'saxons-arbalester-tower',
+        core: [492, 441],
+        support: [{ kind: 'building', id: 235, href: '/building/235?civ=Saxons' }],
+      },
+      {
+        entry: shu,
+        routeId: 'shu-crossbow-arbalester',
+        core: [492, 546],
+        support: [
+          { kind: 'building', id: 234, href: '/building/234?civ=Shu' },
+          { kind: 'tech', id: 1069, href: '/tech/1069?civ=Shu' },
+        ],
+      },
+    ] as const;
+    for (const item of projections) {
+      const route = item.entry.routes.find((candidate) => candidate.id === item.routeId)!;
+      const view = (await projectFormationRoutes(item.entry.civ, [route], catalog))[0]!;
+      expect(view.unavailable).toBe(false);
+      expect(view.coreUnits.map((unit) => unit.id)).toEqual(item.core);
+      expect(view.supportEntities.map(({ kind, id, href }) => ({ kind, id, href }))).toEqual(item.support);
+      expect(view.duelHref).toBeTruthy();
+      expect(view.productionHref).toBeTruthy();
+
+      const duelUrl = new URL(`https://test.local${view.duelHref}`);
+      expect(duelUrl.searchParams.get('m')).toBe('mix');
+      const decoded = decodeMixedDuel(duelUrl.searchParams);
+      expect(decoded.errors).toEqual([]);
+      expect(decoded.input.a.civ).toBe(item.entry.civ);
+      expect(decoded.input.a.rows.map((row) => Number(row.uid))).toEqual(item.core);
+      expect(decoded.input.a.rows.map((row) => Number(row.uid))).not.toContain(83);
+
+      const productionUrl = new URL(`https://test.local${view.productionHref}`);
+      const production = decodeProduction(productionUrl.search);
+      expect(production.errors).toEqual([]);
+      expect(production.config.rows.map((row) => row.unit)).toEqual(item.core);
+      expect(production.config.rows.map((row) => row.unit)).not.toContain(83);
+      for (const row of production.config.rows) {
+        const unit = CORE.unitById[row.unit]!;
+        expect(productionBuildings(catalog, production.config, unit)).toContain(row.building);
+      }
+    }
+  });
+
+  it('locks #1858 real garrison thresholds, less-one boundaries, counterexample and cavalry exclusion', () => {
+    const calcFromQuery = (buildingId: number, query: string) => {
+      const building = CORE.buildingById[buildingId]!;
+      const parsed = readGeneralGarrison(new URLSearchParams(query), building);
+      expect(parsed.errors).toEqual([]);
+      const result = calculateGeneralGarrison({ core: CORE, trees }, building, parsed.config);
+      expect(result.errors).toEqual([]);
+      return result;
+    };
+    const japaneseTechs = '484,437,199,200,201,47,608';
+    const saxonsTechs = '437,199,200,201,47,608';
+    const shuBaseTechs = '437,199,200,201,47,608';
+    const cases = [
+      ['日本 4 劲弩', 235, `gv=2&civ=Japanese&age=4&gtechs=${japaneseTechs}&army=492:4:e`, 6, 7, 3],
+      ['日本 3 劲弩少一人', 235, `gv=2&civ=Japanese&age=4&gtechs=${japaneseTechs}&army=492:3:e`, 5, 7, 3],
+      ['日本 5 劲弩上限不增', 235, `gv=2&civ=Japanese&age=4&gtechs=${japaneseTechs}&army=492:5:e`, 6, 7, 3],
+      ['日本 5 村民', 235, `gv=2&civ=Japanese&age=4&gtechs=${japaneseTechs}&army=83:5:e`, 6, 7, 3],
+      ['日本 4 村民少一人', 235, `gv=2&civ=Japanese&age=4&gtechs=${japaneseTechs}&army=83:4:e`, 5, 7, 3],
+      ['撒克逊 4 劲弩', 235, `gv=2&civ=Saxons&age=4&gtechs=${saxonsTechs}&army=492:4:e`, 5, 6, 2],
+      ['撒克逊 3 劲弩少一人', 235, `gv=2&civ=Saxons&age=4&gtechs=${saxonsTechs}&army=492:3:e`, 4, 6, 2],
+      ['撒克逊 5 劲弩上限不增', 235, `gv=2&civ=Saxons&age=4&gtechs=${saxonsTechs}&army=492:5:e`, 5, 6, 2],
+      ['撒克逊 5 精锐扈从', 235, `gv=2&civ=Saxons&age=4&gtechs=${saxonsTechs}&army=2706:5:e`, 4, 6, 2],
+      ['撒克逊 4 精锐扈从少一人', 235, `gv=2&civ=Saxons&age=4&gtechs=${saxonsTechs}&army=2706:4:e`, 3, 6, 2],
+      ['蜀 3 劲弩含弩箭匣', 234, `gv=2&civ=Shu&age=4&gtechs=1069,${shuBaseTechs}&army=492:3:e`, 5, 5, 1],
+      ['蜀 2 劲弩少一人含弩箭匣', 234, `gv=2&civ=Shu&age=4&gtechs=1069,${shuBaseTechs}&army=492:2:e`, 3, 5, 1],
+      ['蜀取消弩箭匣 3 劲弩反例', 234, `gv=2&civ=Shu&age=4&gtechs=${shuBaseTechs}&army=492:3:e`, 3, 5, 1],
+    ] as const;
+    for (const [label, buildingId, query, totalProjectiles, maxProjectiles, baseProjectiles] of cases) {
+      const result = calcFromQuery(buildingId, query);
+      expect(result, label).toMatchObject({ totalProjectiles, maxProjectiles, baseProjectiles });
+      expect(result.rows[0]?.canEnter, label).toBe(true);
+    }
+
+    const forbidden = [
+      [235, 'Japanese', 546, japaneseTechs],
+      [235, 'Japanese', 474, japaneseTechs],
+      [235, 'Saxons', 441, saxonsTechs],
+      [234, 'Shu', 546, `1069,${shuBaseTechs}`],
+    ] as const;
+    for (const [buildingId, civ, unitId, techs] of forbidden) {
+      const building = CORE.buildingById[buildingId]!;
+      const parsed = readGeneralGarrison(new URLSearchParams(`gv=2&civ=${civ}&age=4&gtechs=${techs}&army=${unitId}:1:e`), building);
+      expect(parsed.errors).toEqual([]);
+      const result = calculateGeneralGarrison({ core: CORE, trees }, building, parsed.config);
+      expect(result.rows[0]?.canEnter).toBe(false);
+      expect(result.errors.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('projects and validates all 120 runtime duel and production links', async () => {
     const forbidden = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const originallyUnlinked = new Set([
       'monaspa-towers',
@@ -253,7 +440,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
         expect(view.productionHref).not.toContain('1260');
       }
     }
-    expect({ single, mixed }).toEqual({ single: 19, mixed: 99 });
+    expect({ single, mixed }).toEqual({ single: 18, mixed: 102 });
     for (const id of originallyUnlinked) expect(ROUTE_IDS).toContain(id);
   }, 30000);
 });
