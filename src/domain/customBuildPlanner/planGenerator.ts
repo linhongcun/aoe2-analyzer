@@ -4,6 +4,20 @@ import { civNoHouses, type EcoData } from '../buildSim';
 import type { BuilderPlan, NormalizedCustomBuildGoal, PlanParams, SteadyStateSummary } from './types';
 import { freeEcoTechIds } from './steadyState';
 import {
+  appendCastleLanding,
+  appendFeudalLanding,
+  castleWindowWoodNeed,
+  emitFeudalTransitionLoop,
+  emitMarketTrades,
+  feudalTransitionBudget,
+  makeGeneratedBuildOrder,
+  marketOrdersForTiming,
+  marketPreTargetDelta,
+  marketStonePlan,
+  needsMarketBuilding,
+} from './planAdvanced';
+import { appendImperialStages, imperialPrereqIds } from './planImperial';
+import {
   castlePrereqIds,
   castleResearchSplit,
   createPlanWriter,
@@ -11,20 +25,11 @@ import {
   fitSplit,
   HEAVY_IDS,
   meatSum,
-  planHeavyReturn,
   RES4,
   resOf,
   splitOfAlloc,
   startVillagersFor,
-  totalBuildingStoneNeed,
 } from './planHelpers';
-
-const SOURCE = {
-  title: 'AoE2 Analyzer custom planner model',
-  url: 'https://github.com/linhongcun/aoe2-analyzer',
-  author: 'aoe2-analyzer',
-  accessed: '2026-12-05',
-};
 
 interface GeneratedPlan {
   order: BuildOrder;
@@ -42,14 +47,21 @@ export function generateCandidatePlan(
   const noHouses = civNoHouses(eco, goal.civ);
   const startVils = startVillagersFor(goal.civ);
   const click = params.feudalClickVils;
-  const castleClick = goal.targetAge === 3 ? click + params.feudalAddedVils : click;
-  const freeAtCastle = goal.targetAge === 3 && goal.civ === 'Bengalis' ? 2 : 0;
+  const castleClick = goal.targetAge >= 3 ? click + params.feudalAddedVils : click;
+  const freeAtCastle = goal.targetAge >= 3 && goal.civ === 'Bengalis' ? 2 : 0;
+  const castleAdded = goal.targetAge === 4 ? Math.max(freeAtCastle, params.castleAddedVils ?? 4) : 0;
+  const imperialClick = goal.targetAge === 4 ? castleClick + castleAdded : castleClick;
+  const freeAtImperial = goal.targetAge === 4 && goal.civ === 'Bengalis' ? 2 : 0;
   const landingTotal = RES4.reduce((s, r) => s + params.landing[r], 0);
-  const finalVils = Math.max(castleClick + freeAtCastle, landingTotal);
-  const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = createPlanWriter(goal.civ);
+  const finalVils = goal.targetAge === 4 ? Math.max(imperialClick + freeAtImperial, landingTotal) : Math.max(castleClick + freeAtCastle, landingTotal);
+  const writer = createPlanWriter(goal.civ);
+  const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = writer;
   const autoFreeTechs = new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
   const explicitTechSet = new Set(goal.techs.ecoTechs);
   const needResearchTech = (id: number) => !autoFreeTechs.has(id) || explicitTechSet.has(id);
+  const ftBudget = feudalTransitionBudget(goal.feudalTransition, eco, goal.civ);
+  const mktDelta = marketPreTargetDelta(goal);
+  const extraMktGoldVils = mktDelta.extraGoldNeeded > 0 ? Math.min(4, Math.ceil(mktDelta.extraGoldNeeded / 140)) : 0;
 
   // --- 1) 黑暗开局 ---
   const loomAtOpening = !noHouses && (goal.civ === 'Chinese' || goal.civ === 'Mayans') && goal.techs.loom === 'dark';
@@ -79,16 +91,17 @@ export function generateCandidatePlan(
     openingBuilders ? '盖房村民归队吃肉，新村民继续吃羊。' : '新村民继续吃羊。',
     openingBuilders ? safeMove('build', 'hunt', openingBuilders) : [],
   );
-  const earlyWood = noHouses && goal.targetAge === 2 ? 2 : 3;
+  const earlyWood = noHouses && goal.targetAge === 2 ? 2 : click >= 28 ? 4 : 3;
   addQueue(Math.min(earlyWood, room()), 'wood', '新村民去伐木并建伐木场。', campOnce('lumber'));
   if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
   const berryTask: Task = goal.mapFood.berries > 0 ? 'berries' : 'hunt';
   const needBarracks =
     goal.requiredBuildings.some((x) => x.buildingId === 12) ||
-    (goal.civ !== 'Khmer' && goal.requiredBuildings.some((x) => x.buildingId === 101 || x.buildingId === 87));
-  const netStoneNeed = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
+    (goal.civ !== 'Khmer' && goal.requiredBuildings.some((x) => x.buildingId === 101 || x.buildingId === 87)) ||
+    !!ftBudget?.needsBarracks;
+  const { netStoneNeed } = marketStonePlan(goal, eco);
   const wantStonePre = netStoneNeed > 0 || params.landing.stone > 0;
-  const wantGoldPre = goal.targetAge === 3 || params.landing.gold > 0;
+  const wantGoldPre = goal.targetAge >= 3 || params.landing.gold > 0 || mktDelta.extraGoldNeeded > 0 || (ftBudget?.gold ?? 0) > 0;
   const availStoneSec =
     params.stoneStartVil <= castleClick
       ? Math.max(
@@ -96,7 +109,7 @@ export function generateCandidatePlan(
           Math.max(0, click - params.stoneStartVil) * 25 +
             130 +
             Math.max(0, castleClick - Math.max(click, params.stoneStartVil)) * 25 +
-            (goal.targetAge === 3 ? 160 : 0),
+            (goal.targetAge >= 3 ? 160 : 0),
         )
       : 0;
   const stoneMinersTotal =
@@ -105,8 +118,13 @@ export function generateCandidatePlan(
     wantStonePre && params.stoneStartVil <= click
       ? Math.min(4, Math.max(2, Math.min(click - params.stoneStartVil + 1, Math.ceil(stoneMinersTotal * 0.5) + (params.stoneStartVil <= 15 ? 1 : 0))))
       : 0;
-  const darkGoldTarget = wantGoldPre && params.goldStartVil <= click ? (goal.targetAge === 3 ? 2 : Math.min(3, Math.max(1, params.landing.gold))) : 0;
-  const darkWoodTarget = goal.targetAge === 3 ? Math.min(7, Math.max(5, click - 15)) : noHouses ? 2 : 4;
+  const darkGoldTarget =
+    wantGoldPre && params.goldStartVil <= click
+      ? goal.targetAge >= 3
+        ? Math.min(4, 2 + (mktDelta.extraGoldNeeded >= 250 ? 1 : 0))
+        : Math.min(3, Math.max(1, params.landing.gold))
+      : 0;
+  const darkWoodTarget = goal.targetAge >= 3 ? Math.min(7, Math.max(5, click - 15)) : noHouses ? 2 : 4;
   const darkSplit = fitSplit(click, { wood: darkWoodTarget, gold: darkGoldTarget, stone: darkStoneTarget }, params.phaseSplits.dark ?? {});
 
   const lureActsForDark = () => {
@@ -115,7 +133,7 @@ export function generateCandidatePlan(
     if (goal.mapFood.deerCount > 0) lureActs.push({ type: 'lure', target: 'deer', count: goal.mapFood.deerCount });
     return lureActs;
   };
-  if (goal.targetAge === 3) {
+  if (goal.targetAge >= 3) {
     if (isChinese && (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0))
       addQueue(Math.min(2, room()), 'hunt', '中国低起始木先补吃肉村民再建磨坊。', lureActsForDark());
     addQueue(Math.min(1, room()), berryTask, '建磨坊并开始采浆果。', campOnce('mill'));
@@ -130,10 +148,10 @@ export function generateCandidatePlan(
   }
 
   let darkFarmsBuilt = 0;
-  const maxDarkFarms = goal.targetAge === 3 ? (wantStonePre && click <= 23 ? 1 : Math.min(2, Math.max(0, params.transitionFarms - 1))) : 0;
+  const maxDarkFarms = goal.targetAge >= 3 ? (wantStonePre && click <= 23 ? 1 : Math.min(2, Math.max(0, params.transitionFarms - 1))) : 0;
   while (state.assigned < click) {
     const nextVil = state.assigned + 1;
-    if (goal.targetAge === 3 && darkFarmsBuilt < maxDarkFarms && alloc.wood >= 4) {
+    if (goal.targetAge >= 3 && darkFarmsBuilt < maxDarkFarms && alloc.wood >= 4) {
       if ((darkFarmsBuilt === 0 && state.assigned >= 19) || (darkFarmsBuilt === 1 && state.assigned >= 21)) {
         addGradualFarms(1, 1, '自然食物消耗过半后间隔铺设 1 块过渡农田。', 4, undefined, true);
         darkFarmsBuilt += 1;
@@ -145,7 +163,7 @@ export function generateCandidatePlan(
     const now = resOf(alloc);
     let task: Task = 'hunt';
     let extra: Action[] = [];
-    if (goal.targetAge === 3 && now.wood < Math.min(4, darkSplit.wood) && state.assigned >= 16) task = 'wood';
+    if (goal.targetAge >= 3 && now.wood < Math.min(4, darkSplit.wood) && state.assigned >= 16) task = 'wood';
     else if (wantStonePre && nextVil >= params.stoneStartVil && now.stone < darkSplit.stone) {
       task = 'stone';
       extra = campOnce('mining');
@@ -203,7 +221,7 @@ export function generateCandidatePlan(
   if (goal.targetAge === 2 && remTransition >= 1) {
     const preFeudalCap = params.landing.gold > 0 ? Math.min(remTransition, 2) : remTransition;
     if (preFeudalCap > 0) addGradualFarms(preFeudalCap, 1, '兵营开工后渐进补建过渡农田衔接自然粮。', Math.max(params.landing.wood + 1, 7), undefined, true);
-  } else if (goal.targetAge === 3 && remTransition >= 1) {
+  } else if (goal.targetAge >= 3 && remTransition >= 1) {
     addGradualFarms(Math.min(remTransition, 2), 1, '升封途中补建过渡农田衔接自然粮。', 8, undefined, true);
   }
 
@@ -243,65 +261,76 @@ export function generateCandidatePlan(
         }
       }
     }
+    if (goal.feudalTransition) {
+      const ftB = goal.feudalTransition.buildingId;
+      const alreadyPlanned = feudalStepActs.filter((a) => a.type === 'build' && a.building === ftB).reduce((s, a) => s + (a.type === 'build' ? (a.count ?? 1) : 0), 0);
+      const have = (builtCounts.get(ftB) ?? 0) + alreadyPlanned;
+      const need = Math.max(0, goal.feudalTransition.buildingCount - have);
+      if (need > 0) feudalStepActs.push({ type: 'build', building: ftB, count: need });
+    }
+  }
+  if (needsMarketBuilding(goal) && (builtCounts.get(84) ?? 0) === 0 && !feudalStepActs.some((a) => a.type === 'build' && a.building === 84)) {
+    feudalStepActs.push({ type: 'build', building: 84, count: 1 });
   }
   for (const t of goal.techs.effectiveEcoTechs) {
     if (((eco.ecoTechs[t] as { age?: number } | undefined)?.age ?? 1) === 2 && needResearchTech(t)) feudalStepActs.push({ type: 'research', tech: t });
   }
   addSame('到达封建时代，建造核心建筑并推进封建经济。', feudalStepActs.length ? feudalStepActs : [{ type: 'lure', target: 'deer' }], 'feudal');
 
-  // --- 5) 目标封建 vs 目标城堡收尾 ---
+  // --- 5) 目标封建 vs 目标城堡/帝王收尾 ---
   const builderPlans: BuilderPlan[] = [];
   if (goal.targetAge === 2) {
-    if (feudalHeavy.length) {
-      const { queuedFuture, nonLockedTransfer, simAfterLock } = planHeavyReturn(feudalHeavy, alloc, state.assigned, finalVils, 0, params, builderPlans);
-      if (nonLockedTransfer.length) addSame('调整非锁定村民岗位。', nonLockedTransfer);
-      const farmsStill = Math.max(0, params.landing.food - state.farmsPlanned);
-      if (farmsStill > 0) addGradualFarms(farmsStill, 1, '渐进补齐封建稳态农田。', 4, simAfterLock, false);
-      for (const task of queuedFuture) addQueue(1, task, '封建期补充稳态村民。');
-    } else {
-      const keepWood = Math.max(params.landing.wood + 1, Math.min(feudalResearchWood, params.landing.wood + 2));
-      const remTrans = Math.max(0, params.transitionFarms - state.transitionFarmsPlanned);
-      if (remTrans > 0) addGradualFarms(remTrans, 1, '到达封建后补建过渡农田。', keepWood, undefined, true);
-      const farmsStill = Math.max(0, params.landing.food - state.farmsPlanned);
-      const firstWave = Math.min(farmsStill, Math.max(1, Math.min(2, Math.floor(farmsStill * 0.5))));
-      if (firstWave > 0) addGradualFarms(firstWave, 1, '渐进铺设封建稳态农田。', keepWood);
-      while (state.assigned < finalVils) {
-        const now = resOf(alloc);
-        const task: Task =
-          now.wood < params.landing.wood ? 'wood' : now.gold < params.landing.gold ? 'gold' : now.stone < params.landing.stone ? 'stone' : 'farm';
-        addQueue(1, task, '封建期继续补齐稳态村民。');
-      }
-      const moreFarms = Math.max(0, params.landing.food - state.farmsPlanned);
-      if (moreFarms > 0) addGradualFarms(moreFarms, 1, '继续补齐全部稳态农田。', Math.max(params.landing.wood, 6));
-      const finalMove = safeTransfer(params.landing, 'farm');
-      if (finalMove.length) addSame('调整至封建稳态分配。', finalMove);
-    }
-    const trainActs: Action[] = goal.steadyProduction.filter((r) => r.unitId !== 83).map((r) => ({ type: 'train', unit: r.unitId, count: r.count }));
-    if (trainActs.length) addSame('产地就绪后启动首轮稳态军事训练。', trainActs);
+    appendFeudalLanding({ goal, params, writer, feudalHeavy, feudalResearchWood, finalVils, builderPlans });
   } else {
-    const feudalGoldTarget =
-      wantGoldPre && params.goldStartVil <= castleClick ? Math.min(Math.max(2, Math.ceil(params.landing.gold * 0.45)), Math.max(2, castleClick - 16)) : 0;
+    const baseGoldTarget =
+      wantGoldPre && params.goldStartVil <= castleClick
+        ? Math.min(Math.max(2 + extraMktGoldVils, Math.ceil(params.landing.gold * 0.45)), Math.max(2, castleClick - 16))
+        : 0;
+    const feudalGoldTarget = ftBudget ? Math.max(baseGoldTarget, ftBudget.feudalGoldTarget) : baseGoldTarget;
     const feudalStoneTarget =
       wantStonePre && params.stoneStartVil <= castleClick ? Math.min(5, Math.max(feudalResearchStone, Math.ceil(stoneMinersTotal * 0.6))) : 0;
-    const feudalWoodTarget = Math.min(8, Math.max(6, castleClick - 16 - feudalGoldTarget - feudalStoneTarget));
+    const feudalWoodTarget = Math.min(9, Math.max(6 + (ftBudget?.feudalWoodBonus ?? 0), castleClick - 16 - feudalGoldTarget - feudalStoneTarget));
     const feudalSplit = fitSplit(castleClick, { wood: feudalWoodTarget, gold: feudalGoldTarget, stone: feudalStoneTarget }, params.phaseSplits.feudal ?? {});
-    while (state.assigned < castleClick) {
-      const nextVil = state.assigned + 1;
-      const now = resOf(alloc);
-      let task: Task;
-      let extra: Action[] = [];
-      if (wantStonePre && nextVil >= params.stoneStartVil && now.stone < feudalSplit.stone) {
-        task = 'stone';
-        extra = campOnce('mining');
-      } else if (wantGoldPre && nextVil >= params.goldStartVil && now.gold < feudalSplit.gold) {
-        task = 'gold';
-        extra = campOnce('mining');
-      } else if (now.wood < feudalSplit.wood) task = 'wood';
-      else {
-        task = state.farmsPlanned < Math.max(params.transitionFarms, Math.min(params.landing.food, 8)) ? 'farm' : 'hunt';
-        if (task === 'farm' && alloc.farm >= state.farmsPlanned) extra = [{ type: 'build', building: 50, count: 1 }];
+    if (goal.feudalTransition) {
+      emitFeudalTransitionLoop({
+        ft: goal.feudalTransition,
+        castleClick,
+        feudalSplit,
+        wantStonePre,
+        wantGoldPre,
+        stoneStartVil: params.stoneStartVil,
+        goldStartVil: params.goldStartVil,
+        transitionFarms: params.transitionFarms,
+        landingFood: params.landing.food,
+        unitWoodCost: eco.units[goal.feudalTransition.unitId]?.cost.Wood ?? 0,
+        alloc,
+        state,
+        campOnce,
+        addQueue,
+        addSame,
+        addGradualFarms,
+      });
+    } else {
+      while (state.assigned < castleClick) {
+        const nextVil = state.assigned + 1;
+        const now = resOf(alloc);
+        const instantFreeFeudal = goal.civ === 'Bengalis' && nextVil <= click + 2;
+        let task: Task;
+        let extra: Action[] = [];
+        if (wantStonePre && nextVil >= params.stoneStartVil && now.stone < feudalSplit.stone) {
+          task = 'stone';
+          extra = campOnce('mining');
+        } else if (wantGoldPre && nextVil >= params.goldStartVil && now.gold < feudalSplit.gold) {
+          task = 'gold';
+          extra = campOnce('mining');
+        } else if (now.wood < feudalSplit.wood) task = 'wood';
+        else if (instantFreeFeudal) task = goal.mapFood.berries > 0 && alloc.berries < 4 ? 'berries' : 'hunt';
+        else {
+          task = state.farmsPlanned < Math.max(params.transitionFarms, Math.min(params.landing.food, 8)) ? 'farm' : 'hunt';
+          if (task === 'farm' && alloc.farm >= state.farmsPlanned) extra = [{ type: 'build', building: 50, count: 1 }];
+        }
+        addQueue(1, task, '封建期按城堡配比补充村民。', extra);
       }
-      addQueue(1, task, '封建期按城堡配比补充村民。', extra);
     }
     const feudalFarmGoal = Math.min(params.landing.food, Math.max(params.transitionFarms, Math.floor(params.landing.food * 0.55)));
     if (state.farmsPlanned < feudalFarmGoal && goal.overrides.feudalAddedVils !== 0 && params.feudalAddedVils >= 5) {
@@ -318,17 +347,21 @@ export function generateCandidatePlan(
       const feudalMove = safeTransfer(feudalSplit, state.farmsPlanned > 0 ? 'farm' : 'hunt');
       if (feudalMove.length) addSame('按封建覆写分配调整点城前村民岗位。', feudalMove);
     }
+    emitMarketTrades(addSame, goal.market, 'feudal-market');
     addSame('备足资源与前置后点击城堡时代。', [{ type: 'ageUp', age: 3 }], 'castle-click', { split: splitOfAlloc(alloc) });
 
     // --- 城堡研究 160s 黄金窗口 ---
     const castleHeavy = goal.requiredBuildings.filter((x) => HEAVY_IDS.has(x.buildingId));
-    const castleWoodNeed =
-      castleHeavy.filter((x) => x.buildingId === 109).reduce((s, x) => s + 275 * x.count, 0) +
-      deferredFeudalBuilds.reduce((s, x) => s + (eco.buildings[x.buildingId]?.cost.Wood ?? 175) * x.count, 0) +
-      goal.requiredBuildings
-        .filter((x) => !HEAVY_IDS.has(x.buildingId) && ![70, 50].includes(x.buildingId))
-        .reduce((s, x) => s + Math.max(0, x.count - (builtCounts.get(x.buildingId) ?? 0)) * (eco.buildings[x.buildingId]?.cost.Wood ?? 175), 0);
-    const { wood: castleResearchWood, split: researchTarget } = castleResearchSplit(params, {
+    const castleWoodNeed = castleWindowWoodNeed({
+      goal,
+      eco,
+      castleHeavy,
+      deferredFeudalBuilds,
+      builtCounts,
+      impPrereqIds: goal.targetAge === 4 ? imperialPrereqIds(goal, eco) : [],
+      needResearchTech,
+    });
+    const { wood: castleResearchWood, split: rawResearchTarget } = castleResearchSplit(params, {
       click,
       castleClick,
       wantStonePre,
@@ -340,6 +373,14 @@ export function generateCandidatePlan(
       castleWoodNeed,
       farmsPlanned: state.farmsPlanned,
     });
+    const researchTarget =
+      extraMktGoldVils > 0 || goal.targetAge === 4
+        ? fitSplit(castleClick, {
+            wood: castleResearchWood,
+            stone: rawResearchTarget.stone,
+            gold: Math.min(castleClick - castleResearchWood - rawResearchTarget.stone - 4, Math.max(rawResearchTarget.gold, goal.targetAge === 4 ? 6 : 2 + extraMktGoldVils * 2)),
+          })
+        : rawResearchTarget;
     const researchMoveActs = safeTransfer(researchTarget, state.farmsPlanned > 0 ? 'farm' : 'hunt');
     if ((researchTarget.gold > 0 || researchTarget.stone > 0) && campOnce('mining').length) researchMoveActs.push(...campOnce('mining'));
     for (const def of deferredFeudalBuilds) {
@@ -347,80 +388,63 @@ export function generateCandidatePlan(
       if (missing > 0) researchMoveActs.push({ type: 'build', building: def.buildingId, count: missing });
     }
     addSame('升城途中调配木金石并补全封建产地建筑。', researchMoveActs);
+    const castleResearchOrders = marketOrdersForTiming(goal.market, 'castle-research');
+    const castleResearchSells = castleResearchOrders.filter((o) => o.direction === 'sell');
+    const castleResearchBuys = castleResearchOrders.filter((o) => o.direction === 'buy');
+    if (castleResearchSells.length) {
+      addSame(
+        '升城途中经市场卖出换金。',
+        castleResearchSells.map((o) => ({ type: 'marketTrade' as const, resource: o.resource, direction: o.direction, lots: o.lots })),
+      );
+    }
 
     const reserveFarmsForPostCastle = castleWoodNeed >= 250 ? Math.min(4, Math.max(0, params.landing.food - state.farmsPlanned)) : 0;
     const woodBudgetFarms = Math.max(1, Math.floor(Math.max(0, castleResearchWood * 50 - castleWoodNeed - 80) / 60));
     const castleWindowFarms = Math.min(woodBudgetFarms, Math.max(0, params.landing.food - state.farmsPlanned - reserveFarmsForPostCastle));
     if (castleWindowFarms > 0) addGradualFarms(castleWindowFarms, 1, '升城途中渐进铺设城堡稳态农田。', Math.max(7, castleResearchWood));
 
-    const castleActs: Action[] = [];
-    for (const h of castleHeavy) castleActs.push({ type: 'build', building: h.buildingId, count: h.count });
-    for (const b of goal.requiredBuildings) {
-      if (HEAVY_IDS.has(b.buildingId) || [70, 50].includes(b.buildingId)) continue;
-      const missing = Math.max(0, b.count - (builtCounts.get(b.buildingId) ?? 0));
-      if (missing > 0) castleActs.push({ type: 'build', building: b.buildingId, count: missing });
-    }
-    for (const t of goal.techs.effectiveEcoTechs) {
-      if (((eco.ecoTechs[t] as { age?: number } | undefined)?.age ?? 1) === 3 && needResearchTech(t)) castleActs.push({ type: 'research', tech: t });
-    }
-    if (wantStonePre && params.stoneStartVil > castleClick) {
-      const moveSt = safeMove('wood', 'stone', 2).length ? safeMove('wood', 'stone', 2) : safeMove('hunt', 'stone', 2);
-      if (moveSt.length) addSame('采石起点延后，升城前夕紧急调人采石。', moveSt);
-    }
-    if (wantGoldPre && params.goldStartVil > castleClick) {
-      const moveG = safeMove('wood', 'gold', 2).length ? safeMove('wood', 'gold', 2) : safeMove('hunt', 'gold', 2);
-      if (moveG.length) addSame('采金起点延后，升城前夕紧急调人采金。', moveG);
-    }
-    addSame('到达城堡时代，立即开工重型与城堡目标建筑。', castleActs.length ? castleActs : [{ type: 'lure', target: 'deer' }], 'castle');
-
-    if (castleHeavy.length) {
-      const { queuedFuture, nonLockedTransfer, simAfterLock } = planHeavyReturn(
-        castleHeavy,
-        alloc,
-        state.assigned,
+    if (goal.targetAge === 4) {
+      if (castleResearchBuys.length) {
+        addSame(
+          '升城完成前夕经市场买入补足资源。',
+          castleResearchBuys.map((o) => ({ type: 'marketTrade' as const, resource: o.resource, direction: o.direction, lots: o.lots })),
+        );
+      }
+      appendImperialStages({
+        goal,
+        params,
+        eco,
+        writer,
+        castleClick,
+        imperialClick,
         finalVils,
         freeAtCastle,
-        params,
+        freeAtImperial,
+        needResearchTech,
         builderPlans,
-      );
-      if (nonLockedTransfer.length) addSame('重型建筑已锁定施工，其余村民调整至稳态岗位。', nonLockedTransfer);
-      const tailFarms = Math.max(0, params.landing.food - state.farmsPlanned);
-      if (tailFarms > 0) addGradualFarms(tailFarms, 1, '重型建筑开工后补齐剩余稳态农田。', Math.max(6, params.landing.wood + 1), simAfterLock);
-      for (const task of queuedFuture) addQueue(1, task, '城堡施工与过渡期继续补充稳态村民。');
+        deferredFeudalBuilds,
+      });
     } else {
-      const tailFarms = Math.max(0, params.landing.food - state.farmsPlanned);
-      if (tailFarms > 0) addGradualFarms(tailFarms, 1, '到达城堡后补齐剩余稳态农田。', Math.max(6, params.landing.wood + 1));
-      while (state.assigned < finalVils) {
-        const now = resOf(alloc);
-        const task: Task =
-          now.gold < params.landing.gold ? 'gold' : now.wood < params.landing.wood ? 'wood' : now.stone < params.landing.stone ? 'stone' : 'farm';
-        addQueue(1, task, '升城后补齐稳态村民。');
-      }
-      const finalMove = safeTransfer(params.landing, 'farm');
-      if (finalMove.length) addSame('调整至城堡稳态村民分配。', finalMove);
+      appendCastleLanding({
+        goal,
+        params,
+        eco,
+        writer,
+        castleClick,
+        finalVils,
+        freeAtCastle,
+        wantStonePre,
+        wantGoldPre,
+        needResearchTech,
+        castleHeavy,
+        castleResearchBuys,
+        builderPlans,
+      });
     }
-    const trainActs: Action[] = goal.steadyProduction.filter((r) => r.unitId !== 83).map((r) => ({ type: 'train', unit: r.unitId, count: r.count }));
-    if (trainActs.length) addSame('产地就绪后启动首轮稳态军事训练。', trainActs);
   }
 
-  return {
-    order: {
-      id: `custom-${goal.civ.toLowerCase()}-${goal.targetAge}`,
-      name: { zh: `${goal.civ} 自定义目标开局`, en: `${goal.civ} custom build` },
-      style: goal.steadyProduction.some((x) => x.unitId === 448) ? 'scouts' : 'fast-castle',
-      civs: goal.civ === 'Generic' ? [] : [goal.civ],
-      map: '自定义陆图',
-      difficulty: 'advanced',
-      target: { age: goal.targetAge, vils: goal.targetAge === 2 ? click : castleClick },
-      summary: '由目标导向求解器生成的自定义开局。',
-      sources: [SOURCE],
-      license: 'MIT；模型生成方案，可按同一输入确定性复现。',
-      review: { status: 'draft', notes: '自定义求解器输出' },
-      steps,
-    },
-    builderPlans,
-    transitionFarmsPlanned: state.transitionFarmsPlanned,
-  };
+  const targetVils = goal.targetAge === 2 ? click : goal.targetAge === 3 ? castleClick : imperialClick;
+  return { order: makeGeneratedBuildOrder(goal, targetVils, steps), builderPlans, transitionFarmsPlanned: state.transitionFarmsPlanned };
 }
 
 export function generateCandidateOrder(

@@ -29,7 +29,7 @@ test('#1824 AC1 通用目录两步式，选择法兰克后置顶适配并按法�
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/builds');
   await expect(page.getByRole('heading', { name: '开局流程', exact: true })).toBeVisible();
-  await expect(page.getByText('先选择文明，再挑选经典模板或按目标生成自定义开局。')).toBeVisible();
+  await expect(page.getByText('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。')).toBeVisible();
   await expect(page.locator('#bo-step1-title')).toHaveText('选择文明');
   await expect(page.locator('#bo-step2-title')).toHaveText('选择开局战术');
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(8);

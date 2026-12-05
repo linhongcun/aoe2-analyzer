@@ -100,7 +100,12 @@ export function bottleneckLabel(a: Anomaly, tOut = Infinity): string {
   if (a.type === 'pop_block' && a.to >= tOut - 1e-6) return `卡人口 · 约 ${mmss(a.from)} 起`;
   if (a.type === 'idle_tc') return `城镇中心闲置 · 约 ${d}`;
   if (a.type === 'pop_block') return `卡人口 · 约 ${d}`;
-  if (a.type === 'prereq_wait') return `等前置建筑 · 约 ${d}`;
+  if (a.type === 'prereq_wait') {
+    if (!a.researchSite && a.age === undefined && a.need === undefined && a.reasonZh) {
+      return dur(a) > 1e-9 ? `等${a.missing?.[0] ?? '前置'} · 约 ${d}` : a.reasonZh;
+    }
+    return `等前置建筑 · 约 ${d}`;
+  }
   if (a.type === 'tc_busy') return `${TC_BUSY_ZH[a.busy ?? 'vil']} · 约 ${d}`;
   if (a.type === 'resource_short') return `${a.resource ? RES_ZH[a.resource] : '资源'}差 ${a.shortfall ?? '?'} · 约 ${d}`;
   return '60 分钟内到不了';
@@ -108,8 +113,9 @@ export function bottleneckLabel(a: Anomaly, tOut = Infinity): string {
 
 const AGE_N_ZH: Record<number, string> = { 1: '黑暗', 2: '封建', 3: '城堡', 4: '帝王' };
 /** 等前置建筑的详情灰字：升城堡需先建完 2 座封建建筑（还差：市场） */
-export function prereqDetail(a: Pick<Anomaly, 'age' | 'need' | 'missing' | 'researchSite'>): string {
+export function prereqDetail(a: Pick<Anomaly, 'age' | 'need' | 'missing' | 'researchSite'> & { reasonZh?: string }): string {
   if (a.researchSite) return `研究前需等${a.researchSite}建成`;
+  if (a.age === undefined && a.need === undefined && a.reasonZh) return a.reasonZh;
   const age = a.age ?? 3;
   const miss = a.missing?.length ? `（还差：${a.missing.join('、')}）` : '';
   return `升${AGE_N_ZH[age]}需先建完 ${a.need ?? 2} 座${AGE_N_ZH[age - 1]}建筑${miss}`;

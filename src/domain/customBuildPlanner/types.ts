@@ -6,6 +6,28 @@ import type { Core } from '../../data';
 import type { BuildOrder, Task } from '../buildOrder';
 import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
 import type { Trees } from '../types';
+import type {
+  CustomMarketGoal,
+  FastImperialMilestones,
+  FeudalTransitionGoal,
+  FeudalTransitionMilestones,
+  MarketTimelineSummary,
+  NormalizedMarketGoal,
+  TransitionBatch,
+} from './typesAdvanced';
+
+export type {
+  CustomMarketGoal,
+  CustomMarketOrder,
+  FastImperialMilestones,
+  FeudalTransitionGoal,
+  FeudalTransitionMilestones,
+  MarketStrategy,
+  MarketTimelineSummary,
+  MarketTradeTiming,
+  NormalizedMarketGoal,
+  TransitionBatch,
+} from './typesAdvanced';
 
 export const CUSTOM_BUILD_SCHEMA_VERSION = 1 as const;
 
@@ -29,12 +51,13 @@ export interface SteadyProductionGoal {
   count: number;
 }
 
-export type CustomPhase = 'dark' | 'feudal' | 'castle';
+export type CustomPhase = 'dark' | 'feudal' | 'castle' | 'imperial';
 export type CustomPhaseSplits = Partial<Record<CustomPhase, Partial<Record<Res, number>>>>;
 
 export interface CustomBuildOverrides {
   feudalClickVils?: number;
   feudalAddedVils?: number;
+  castleAddedVils?: number;
   stoneStartVil?: number;
   goldStartVil?: number;
   phaseSplits?: CustomPhaseSplits;
@@ -52,20 +75,24 @@ export interface CustomBuildGoal {
   mapFood?: { sheep?: number; boar?: number; berries?: number; deerCount?: number };
   simParams?: Partial<SimParams>;
   overrides?: CustomBuildOverrides;
+  market?: CustomMarketGoal;
+  feudalTransition?: FeudalTransitionGoal | null;
   maxIterations?: number;
 }
 
 export interface NormalizedCustomBuildGoal {
   schemaVersion: typeof CUSTOM_BUILD_SCHEMA_VERSION;
   civ: string;
-  targetAge: 2 | 3;
+  targetAge: 2 | 3 | 4;
   milestoneBuildings: MilestoneBuildingGoal[];
   steadyProduction: SteadyProductionGoal[];
   maintenance: { includeHouses: boolean; includeFarmReseed: boolean };
-  techs: { loom: 'none' | 'dark' | 'feudal'; ecoTechs: number[]; effectiveEcoTechs: number[]; addedPrereqs: number[] };
+  techs: { loom: 'none' | 'dark' | 'feudal'; ecoTechs: number[]; effectiveEcoTechs: number[]; addedPrereqs: number[]; requiredUnlockTechs: number[] };
   mapFood: { sheep: number; boar: number; berries: number; deerCount: 0 | 1 | 2 | 3 };
   simParams: SimParams;
   overrides: CustomBuildOverrides;
+  market: NormalizedMarketGoal;
+  feudalTransition: FeudalTransitionGoal | null;
   maxIterations: number;
   requiredBuildings: MilestoneBuildingGoal[];
   notes: string[];
@@ -86,7 +113,9 @@ export interface GoalValidationError {
     | 'invalid_sim_params'
     | 'invalid_overrides'
     | 'invalid_max_iterations'
-    | 'override_conflict';
+    | 'override_conflict'
+    | 'invalid_market'
+    | 'invalid_feudal_transition';
   field: string;
   messageZh: string;
 }
@@ -112,12 +141,17 @@ export interface CustomMilestones {
   feudalReach: { at: number; pop: PopSnapshot } | null;
   castleClick: { at: number; pop: PopSnapshot } | null;
   castleReach: { at: number; pop: PopSnapshot } | null;
+  imperialClick?: { at: number; pop: PopSnapshot } | null;
+  imperialReach?: { at: number; pop: PopSnapshot } | null;
   targetAgeReachedAt: number | null;
   milestonesStartedAt: number | null;
   milestonesCompletedAt: number | null;
   firstUnitDoneAt: number | null;
   steadyWindowVerified: boolean;
   landingVillagers: Record<Res, number>;
+  feudalTransition?: FeudalTransitionMilestones | null;
+  fastImperial?: FastImperialMilestones | null;
+  marketSummary?: MarketTimelineSummary | null;
 }
 
 export interface SteadyProductionLineSummary {
@@ -190,7 +224,17 @@ export interface CustomCivSupport {
 }
 
 export interface PlanBlocker {
-  code: 'resource_short' | 'pop_block' | 'tc_idle' | 'steady_gap' | 'missing_building' | 'farm_fallow' | 'timeout' | 'override_conflict' | 'shape_invalid';
+  code:
+    | 'resource_short'
+    | 'pop_block'
+    | 'tc_idle'
+    | 'steady_gap'
+    | 'missing_building'
+    | 'farm_fallow'
+    | 'timeout'
+    | 'override_conflict'
+    | 'shape_invalid'
+    | 'market_shortfall';
   stepIndex: number | null;
   at: number | null;
   resource: Res | null;
@@ -202,6 +246,7 @@ export interface PlanBlocker {
 export interface PlanParams {
   feudalClickVils: number;
   feudalAddedVils: number;
+  castleAddedVils?: number;
   stoneStartVil: number;
   goldStartVil: number;
   heavyBuilders: number;
@@ -285,7 +330,7 @@ export interface BuilderPlan {
 }
 
 export interface CustomSimOptions {
-  targetAge: 2 | 3;
+  targetAge: 2 | 3 | 4;
   skipErrorBand?: boolean;
   maxTimeSec?: number;
   useConstructionTcTime?: boolean;
@@ -297,6 +342,7 @@ export interface CustomSimOptions {
   trainingSites: Record<number, number[]>;
   builderPlans: BuilderPlan[];
   initialCompletedTechs?: number[];
+  feudalTransition?: { unitId: number; buildingId: number; count: number } | null;
 }
 
 export interface BuildingWorkEvent {
@@ -351,4 +397,6 @@ export interface CustomTimelineTrace {
   steadyObserverVils: number;
   observationEndAt: number;
   landingVillagers?: Record<Res, number>;
+  transitionBatches?: TransitionBatch[];
+  techDoneAt?: Record<number, number>;
 }

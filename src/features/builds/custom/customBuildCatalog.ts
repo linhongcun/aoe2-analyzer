@@ -1,8 +1,9 @@
 /** 自定义开局配置目录：按固定科技树与持续生产同源规则过滤可选项。 */
 import type { Core } from '../../../data';
 import { ECO } from '../../../data/eco';
-import { buildingAge, litTreeIds } from '../../../domain/availabilityAge';
+import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availabilityAge';
 import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
+import { requiredTrainingUnlockTech } from '../../../domain/trainingUnlocks';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import type { Building, Tech, Trees, Unit } from '../../../domain/types';
 import {
@@ -11,9 +12,11 @@ import {
   type CustomBuildCodecRules,
   type CustomBuildDraft,
   type CustomBuildRulesFor,
+  type CustomTargetAge,
   type MilestoneGoalRow,
   type ProductionGoalRow,
 } from './customBuildCodec';
+import { FEUDAL_TRANSITION_BUILDING_IDS, FEUDAL_TRANSITION_DEFAULT_COUNT, FEUDAL_TRANSITION_UNIT_IDS } from './customBuildCodecAdvanced';
 
 export interface CustomPlannerDataContext {
   core: Core;
@@ -43,16 +46,26 @@ interface CatalogUnitOption {
   defaultBuildingId: number;
   siteOptions: { buildingId: number; label: string }[];
 }
+export interface FeudalTransitionOption {
+  unitId: number;
+  buildingId: 12 | 87 | 101;
+  zh: string;
+  buildingZh: string;
+  defaultCount: number;
+  unit: Unit;
+}
 export interface CustomBuildCatalog {
   buildings: CatalogBuildingOption[];
   techs: CatalogTechOption[];
   units: CatalogUnitOption[];
+  feudalTransitionUnits: FeudalTransitionOption[];
 }
 
 const CHURCH_CIVS = new Set(['Armenians', 'Georgians']);
 const CASTLE_ONLY = new Set([82, 1251, 109, 49, 104, 1806, 209]);
 const MILESTONE_IDS = [82, 1251, 109, 49, 104, 1806, 209, 12, 87, 101, 103, 84];
-const ECO_TECH_IDS = [202, 14, 55, 278, 213, 203];
+const ECO_TECH_IDS = [202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506];
+const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 export const CUSTOM_MILESTONE_LIMIT = 6;
 export const CUSTOM_EXTRA_PRODUCTION_LIMIT = 3;
 
@@ -69,42 +82,48 @@ function normalizeCatalogBuilding(civ: string, buildingId: number): number {
   return CHURCH_CIVS.has(civ) && [104, 1806].includes(buildingId) ? 1806 : buildingId;
 }
 
-const productionConfig = (civ: string, age: 2 | 3): ProductionConfig => ({ civ, age, techs: [], walk: 4, farm: 2, rows: [] });
+const productionConfig = (civ: string, age: CustomTargetAge, techs: number[] = []): ProductionConfig => ({ civ, age, techs, walk: 4, farm: 2, rows: [] });
 const genericBuildingAllowed = (building: Building) => building.civs.length >= 40 && building.age <= 4;
 
-function isMilestoneAvailable(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, rawId: number): boolean {
+function chemUnlockTechs(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): number[] {
+  if (civ === 'Generic') return age >= 4 ? [47] : [];
+  if (militaryTechAge(civ, 47, 4) <= age && litTreeIds(ctx.trees, civ, 't').has(47)) return [47];
+  return [];
+}
+
+function isMilestoneAvailable(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, rawId: number): boolean {
   const id = normalizeCatalogBuilding(civ, rawId);
   if (!MILESTONE_IDS.includes(id)) return false;
-  if (CASTLE_ONLY.has(id) && age !== 3) return false;
+  if (CASTLE_ONLY.has(id) && age < 3) return false;
   const building = ctx.core.buildingById[id];
   if (!building) return false;
   if (civ === 'Generic') return genericBuildingAllowed(building);
   return building.civs.includes(civ) && buildingAge(building, civ, ctx.trees) <= age;
 }
 
-function buildingOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): CatalogBuildingOption[] {
+function buildingOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CatalogBuildingOption[] {
   const out: CatalogBuildingOption[] = [];
   for (const rawId of MILESTONE_IDS) {
     const id = normalizeCatalogBuilding(civ, rawId);
-    if (rawId === 104 && id === 1806) continue;
-    if (!isMilestoneAvailable(ctx, civ, age, id) || out.some((x) => x.buildingId === id)) continue;
+    if ((rawId === 104 && id === 1806) || !isMilestoneAvailable(ctx, civ, age, id) || out.some((x) => x.buildingId === id)) continue;
     const building = ctx.core.buildingById[id]!;
     out.push({ buildingId: id, zh: building.zh, building, max: milestoneBuildingMax(id), group: CASTLE_ONLY.has(id) ? 'castle' : 'common' });
   }
   return out;
 }
 
-function isEcoTechAvailable(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, techId: number): boolean {
+function isEcoTechAvailable(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, techId: number): boolean {
   if (!ECO_TECH_IDS.includes(techId)) return false;
-  if (techId === 203 && age !== 3) return false;
   const tech = ctx.core.techById[techId];
-  if (!tech || !ECO.ecoTechs[techId]) return false;
+  if (!tech) return false;
+  if (techId === 506) return civ === 'Hindustanis' && age >= 3;
+  if (!ECO.ecoTechs[techId]) return false;
   if (civ !== 'Generic' && (ECO.ecoTechDisabledCivs?.[String(techId)] ?? []).includes(civ)) return false;
-  if (civ === 'Generic') return tech.civs.length >= 40 && tech.age <= age;
+  if (civ === 'Generic') return tech.age <= age;
   return tech.civs.includes(civ) && litTreeIds(ctx.trees, civ, 't').has(techId) && productionTechAge(tech, civ) <= age;
 }
 
-function techOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): CatalogTechOption[] {
+function techOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CatalogTechOption[] {
   let free = new Set<number>();
   if (civ !== 'Generic') {
     try {
@@ -112,24 +131,18 @@ function techOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): Ca
     } catch {
       free = new Set();
     }
+    if (civ === 'Muisca' && age >= 4) free.add(15);
   }
   return ECO_TECH_IDS.map((id) => {
     const tech = ctx.core.techById[id]!;
-    const hidden = id === 203 && age !== 3;
+    const techAge = civ === 'Generic' ? tech.age : productionTechAge(tech, civ);
+    const hidden = (id === 506 && civ !== 'Hindustanis') || techAge > age;
     const available = !hidden && isEcoTechAvailable(ctx, civ, age, id);
-    return {
-      techId: id,
-      zh: tech.zh,
-      tech,
-      available,
-      free: available && free.has(id),
-      hidden,
-      reason: available ? null : '当前文明或目标时代不可用',
-    };
+    return { techId: id, zh: tech.zh, tech, available, free: available && free.has(id), hidden, reason: available ? null : '当前文明或目标时代不可用' };
   });
 }
 
-function genericSites(ctx: CustomPlannerDataContext, unit: Unit, age: 2 | 3): number[] {
+function genericSites(ctx: CustomPlannerDataContext, unit: Unit, age: CustomTargetAge): number[] {
   const data = ECO.units[unit.id];
   if (!data || unit.civs.length < 40 || unit.age > age) return [];
   const ids = new Set<number>();
@@ -137,29 +150,31 @@ function genericSites(ctx: CustomPlannerDataContext, unit: Unit, age: 2 | 3): nu
     const site = trainingAtBuilding(unit, id);
     const building = ctx.core.buildingById[id];
     if (site && site.civs.length === 0) continue;
+    const unlock = requiredTrainingUnlockTech(unit.id, id);
+    if (unlock !== undefined && !(unlock === 47 && age >= 4)) continue;
     if (building && genericBuildingAllowed(building) && building.age <= age) ids.add(id);
   }
   return [...ids].sort((a, b) => a - b);
 }
 
-function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, unitId: number): number[] {
+function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, unitId: number): number[] {
   const unit = ctx.core.unitById[unitId];
   if (!unit) return [];
   if (civ === 'Generic') return genericSites(ctx, unit, age);
   if (!unit.civs.includes(civ)) return [];
   try {
-    return productionBuildings(ctx, productionConfig(civ, age), unit).map((id) => normalizeCatalogBuilding(civ, id));
+    return productionBuildings(ctx, productionConfig(civ, age, chemUnlockTechs(ctx, civ, age)), unit).map((id) => normalizeCatalogBuilding(civ, id));
   } catch {
     return [];
   }
 }
 
-function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): CatalogUnitOption[] {
+function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CatalogUnitOption[] {
   let units: Unit[];
   if (civ === 'Generic') units = ctx.core.units.filter((unit) => unit.id !== 83 && genericSites(ctx, unit, age).length > 0);
   else {
     try {
-      units = productionUnits(ctx, productionConfig(civ, age)).filter((unit) => unit.id !== 83);
+      units = productionUnits(ctx, productionConfig(civ, age, chemUnlockTechs(ctx, civ, age))).filter((unit) => unit.id !== 83);
     } catch {
       units = [];
     }
@@ -168,27 +183,47 @@ function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): Ca
   for (const unit of units) {
     const sites = productionSitesForUnit(ctx, civ, age, unit.id);
     if (!sites.length) continue;
-    const siteOptions = sites.map((id) => {
-      const buildingZh = ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`;
-      return { buildingId: id, label: sites.length > 1 ? `${unit.zh}（${buildingZh}）` : unit.zh };
-    });
-    out.push({
-      unitId: unit.id,
-      zh: unit.zh,
-      unit,
-      sites,
-      defaultBuildingId: sites[0]!,
-      siteOptions,
-    });
+    const siteOptions = sites.map((id) => ({
+      buildingId: id,
+      label: sites.length > 1 ? `${unit.zh}（${ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`}）` : unit.zh,
+    }));
+    out.push({ unitId: unit.id, zh: unit.zh, unit, sites, defaultBuildingId: sites[0]!, siteOptions });
   }
   return out.sort((a, b) => a.unit.age - b.unit.age || a.unitId - b.unitId);
 }
 
-export function createCustomBuildCatalog(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): CustomBuildCatalog {
-  return { buildings: buildingOptions(ctx, civ, age), techs: techOptions(ctx, civ, age), units: unitOptions(ctx, civ, age) };
+export function feudalTransitionOptions(ctx: CustomPlannerDataContext, civ: string): FeudalTransitionOption[] {
+  const out: FeudalTransitionOption[] = [];
+  for (const unitId of FEUDAL_TRANSITION_UNIT_IDS) {
+    const unit = ctx.core.unitById[unitId];
+    if (!unit) continue;
+    const sites = (civ === 'Generic' ? genericSites(ctx, unit, 2) : productionSitesForUnit(ctx, civ, 2, unitId)).filter((b) =>
+      FEUDAL_TRANSITION_BUILDING_IDS.has(b),
+    );
+    const buildingId = sites[0];
+    if (buildingId !== 12 && buildingId !== 87 && buildingId !== 101) continue;
+    out.push({
+      unitId,
+      buildingId,
+      zh: unit.zh,
+      buildingZh: ctx.core.buildingById[buildingId]?.zh ?? `建筑 ${buildingId}`,
+      defaultCount: FEUDAL_TRANSITION_DEFAULT_COUNT[unitId] ?? 3,
+      unit,
+    });
+  }
+  return out;
 }
 
-export function isProductionAllowed(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, unitId: number, buildingId: number): boolean {
+export function createCustomBuildCatalog(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CustomBuildCatalog {
+  return {
+    buildings: buildingOptions(ctx, civ, age),
+    techs: techOptions(ctx, civ, age),
+    units: unitOptions(ctx, civ, age),
+    feudalTransitionUnits: feudalTransitionOptions(ctx, civ),
+  };
+}
+
+export function isProductionAllowed(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, unitId: number, buildingId: number): boolean {
   return productionSitesForUnit(ctx, civ, age, unitId).includes(normalizeCatalogBuilding(civ, buildingId));
 }
 
@@ -201,6 +236,7 @@ export function rulesForCustomBuild(ctx: CustomPlannerDataContext): CustomBuildR
     isTechAllowed: (c, a, id) => isEcoTechAvailable(ctx, c, a, id),
     isProductionAllowed: (c, a, unit, building) => isProductionAllowed(ctx, c, a, unit, building),
     productionMax: productionBuildingMax,
+    isFeudalTransitionAllowed: (c, unit, building) => feudalTransitionOptions(ctx, c).some((x) => x.unitId === unit && x.buildingId === building),
   });
 }
 
@@ -209,18 +245,11 @@ const zhUnit = (ctx: CustomPlannerDataContext, id: number) => ctx.core.unitById[
 const zhTech = (ctx: CustomPlannerDataContext, id: number) => ctx.core.techById[id]?.zh ?? `科技 ${id}`;
 
 /** 文明或时代变化后的草稿协调；返回新草稿与面向玩家的移除说明。 */
-export function reconcileDraftForCivAge(
-  ctx: CustomPlannerDataContext,
-  input: CustomBuildDraft,
-): { draft: CustomBuildDraft; notices: string[] } {
+export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: CustomBuildDraft): { draft: CustomBuildDraft; notices: string[] } {
   const draft = cloneCustomBuildDraft(input);
   const notices: string[] = [];
-  const removed = new Set<string>();
   const mark = (text: string) => {
-    if (!removed.has(text)) {
-      removed.add(text);
-      notices.push(text);
-    }
+    if (!notices.includes(text)) notices.push(text);
   };
 
   const merged = new Map<number, number>();
@@ -249,7 +278,11 @@ export function reconcileDraftForCivAge(
     if (!ok) mark(`${zhTech(ctx, id)}在当前文明或目标时代不可用，已从过程经济科技移除。`);
     return ok;
   });
-  if (draft.ecoTechs.includes(203) && !draft.ecoTechs.includes(202) && isEcoTechAvailable(ctx, draft.civ, draft.targetAge, 202)) draft.ecoTechs.push(202);
+  for (const id of [...draft.ecoTechs]) {
+    for (const pre of TECH_PREREQS[id] ?? []) {
+      if (!draft.ecoTechs.includes(pre) && isEcoTechAvailable(ctx, draft.civ, draft.targetAge, pre)) draft.ecoTechs.push(pre);
+    }
+  }
   draft.ecoTechs = [...new Set(draft.ecoTechs)].sort((a, b) => a - b);
 
   const military: ProductionGoalRow[] = [];
@@ -276,16 +309,40 @@ export function reconcileDraftForCivAge(
     mark('未添加额外产兵目标时至少保留 1 座城镇中心产民。');
   }
   if (draft.targetAge === 2) {
-    let clearedCastleOv = false;
-    if (draft.overrides.feudalAddedVils !== undefined) {
-      delete draft.overrides.feudalAddedVils;
-      clearedCastleOv = true;
+    const hadCastle = draft.overrides.feudalAddedVils !== undefined || draft.overrides.phaseSplits?.castle !== undefined;
+    delete draft.overrides.feudalAddedVils;
+    if (draft.overrides.phaseSplits) delete draft.overrides.phaseSplits.castle;
+    if (hadCastle) mark('已切换至封建时代，已清理仅城堡时代有效的微调项。');
+  }
+  if (draft.targetAge < 4) {
+    const hadImp = draft.overrides.castleAddedVils !== undefined || draft.overrides.phaseSplits?.imperial !== undefined;
+    delete draft.overrides.castleAddedVils;
+    if (draft.overrides.phaseSplits) delete draft.overrides.phaseSplits.imperial;
+    if (hadImp) mark('已切换至非帝王目标，已清理仅帝王时代有效的微调项。');
+  }
+  if (draft.feudalTransition) {
+    if (draft.targetAge !== 3) {
+      draft.feudalTransition = null;
+      mark('仅城堡时代目标支持封建军事过渡，已自动关闭。');
+    } else if (
+      !feudalTransitionOptions(ctx, draft.civ).some((x) => x.unitId === draft.feudalTransition!.unitId && x.buildingId === draft.feudalTransition!.buildingId)
+    ) {
+      draft.feudalTransition = null;
+      mark('当前文明在封建时代无法训练该过渡兵种，已自动关闭封建过渡。');
     }
-    if (draft.overrides.phaseSplits?.castle !== undefined) {
-      delete draft.overrides.phaseSplits.castle;
-      clearedCastleOv = true;
-    }
-    if (clearedCastleOv) mark('已切换至封建时代，已清理仅城堡时代有效的微调项。');
+  }
+  const hasCastleGoal =
+    draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) ||
+    draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
+  if (draft.market.strategy === 'buy-stone-castle' && !hasCastleGoal) {
+    draft.market = { strategy: 'none' };
+    mark('当前目标不含城堡或营垒，已关闭用金买石拍堡策略。');
+  } else if (draft.market.strategy === 'sell-stone-fast-castle' && (draft.targetAge < 3 || hasCastleGoal)) {
+    draft.market = { strategy: 'none' };
+    mark('当前目标不满足卖初始石抢升城条件，已切换为不使用市场。');
+  } else if (draft.targetAge === 2 && draft.market.strategy === 'custom' && draft.market.orders?.some((o) => o.timing !== 'feudal-market')) {
+    draft.market = { strategy: 'custom', orders: draft.market.orders.map((o) => ({ ...o, timing: 'feudal-market' })) };
+    mark('已切换至封建时代，自定义市场批次时机已自动归并为封建市场建成后。');
   }
   return { draft, notices };
 }
@@ -303,8 +360,7 @@ interface BuildingShortfall {
   missing: number;
 }
 export function buildingShortfalls(draft: CustomBuildDraft): BuildingShortfall[] {
-  const needs = productionNeedsByBuilding(draft.militaryProduction);
-  return [...needs.entries()]
+  return [...productionNeedsByBuilding(draft.militaryProduction).entries()]
     .map(([buildingId, needed]) => {
       const selected = draft.buildings.find((x) => x.buildingId === buildingId)?.count ?? 0;
       return { buildingId, needed, selected, missing: Math.max(0, needed - selected) };
@@ -338,10 +394,12 @@ export interface CustomBuildPreset {
   title: string;
   sub: string;
   civ: string | null;
-  age: 2 | 3;
+  age: CustomTargetAge;
   buildings: MilestoneGoalRow[];
   production: ProductionGoalRow[];
   ecoTechs: number[];
+  market?: CustomBuildDraft['market'];
+  feudalTransition?: CustomBuildDraft['feudalTransition'];
 }
 export const CUSTOM_BUILD_PRESETS: CustomBuildPreset[] = [
   {
@@ -390,12 +448,18 @@ export function resolvePresetDraft(ctx: CustomPlannerDataContext, preset: Custom
   let civ = preset.civ ?? currentCiv;
   if (preset.id === 'fc-knights' && !isProductionAllowed(ctx, civ, preset.age, 38, 101)) civ = 'Generic';
   const draft = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
-  draft.civ = civ;
-  draft.targetAge = preset.age;
-  draft.buildings = preset.buildings.map((x) => ({ ...x }));
-  draft.ecoTechs = [...preset.ecoTechs];
-  draft.militaryProduction = preset.production.map((x) => ({ ...x }));
-  draft.tcVillagers = 1;
-  draft.overrides = {};
+  Object.assign(draft, {
+    civ,
+    targetAge: preset.age,
+    buildings: preset.buildings.map((x) => ({ ...x })),
+    ecoTechs: [...preset.ecoTechs],
+    militaryProduction: preset.production.map((x) => ({ ...x })),
+    tcVillagers: 1,
+    overrides: {},
+    market: preset.market
+      ? { ...preset.market, ...(preset.market.orders ? { orders: preset.market.orders.map((o) => ({ ...o })) } : {}) }
+      : { strategy: 'none' },
+    feudalTransition: preset.feudalTransition ? { ...preset.feudalTransition } : null,
+  });
   return reconcileDraftForCivAge(ctx, draft).draft;
 }

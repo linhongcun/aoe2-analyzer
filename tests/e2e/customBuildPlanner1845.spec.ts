@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
-const customTab = (page: Page) => page.getByRole('tab', { name: /自定义目标规划/ });
-const templateTab = (page: Page) => page.getByRole('tab', { name: /社区经典模板/ });
+const customTab = (page: Page) => page.getByRole('tab', { name: /自定义规划/ });
+const templateTab = (page: Page) => page.getByRole('tab', { name: /经典模板/ });
 
 async function pickCiv(page: Page, en: string, zh: string) {
   await page.locator('#bociv').click();
@@ -199,7 +199,7 @@ test('issue 1845 URL 分享、剪贴板失败回退与损坏参数容错', async
   expect(sharedUrl).toContain('#/builds?mode=custom&v=1&civ=Bengalis');
 
   // 损坏/未来版本/越界参数容错并保留未知第三方参数
-  await page.goto('./#/builds?mode=custom&v=2&civ=NoSuch&age=4&bld=999:9&prod=38:101:2,999:999:9&ov=fv:99&x-unrelated=keep');
+  await page.goto('./#/builds?mode=custom&v=2&civ=NoSuch&age=5&bld=999:9&prod=38:101:2,999:999:9&ov=fv:99&x-unrelated=keep');
   await expect(page.getByText(/分享链接已自动容错修正/)).toBeVisible({ timeout: 20000 });
   await expect.poll(() => hashQuery(page).get('x-unrelated')).toBe('keep');
 });

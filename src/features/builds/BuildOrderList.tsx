@@ -11,6 +11,7 @@ import TimelineLoader from './TimelineLoader';
 import { BuildModeBar, type BuildMode } from './BuildModeBar';
 import CustomBuildLoader from './custom/CustomBuildLoader';
 import { customCivSummary } from './custom/customCivSummary';
+import { countSavedBuilds } from './custom/savedBuildsStore';
 import { BuildContext } from './BuildContext';
 import { BuildOrderCard } from './BuildOrderCard';
 import { readBuildsFocus } from './buildsFocus';
@@ -19,7 +20,7 @@ import './catalog.css';
 
 type ListMetaModule = typeof import('./listMeta');
 type MetaState = { civ: string; map: Record<string, ListMeta> };
-const CUSTOM_PARAM_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'maint', 'deer', 'ov', 'dist', 'house', 'step'];
+const CUSTOM_PARAM_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step'];
 
 let cachedListMetaMod: ListMetaModule | null = null;
 let pendingListMetaMod: Promise<ListMetaModule> | null = null;
@@ -63,6 +64,10 @@ function BuildCatalog({
 }) {
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const targetCiv = activeCiv?.en ?? 'Generic';
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [savedCount, setSavedCount] = useState(() => countSavedBuilds());
+  const activeMode: BuildMode = compareOpen ? 'compare' : isCustomMode ? 'custom' : 'templates';
+  const isPlannerWorkspace = activeMode !== 'templates';
   const [listMetaMod, setListMetaMod] = useState<ListMetaModule | null>(cachedListMetaMod);
   const [listMetaError, setListMetaError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -70,7 +75,7 @@ function BuildCatalog({
   const [expandedInfeasibleCiv, setExpandedInfeasibleCiv] = useState<string | null>(null);
 
   useEffect(() => {
-    if (listMetaMod || isCustomMode) return;
+    if (listMetaMod || isPlannerWorkspace) return;
     let live = true;
     loadListMeta()
       .then((mod) => {
@@ -82,15 +87,15 @@ function BuildCatalog({
     return () => {
       live = false;
     };
-  }, [attempt, listMetaMod, isCustomMode]);
+  }, [attempt, listMetaMod, isPlannerWorkspace]);
 
   const groups = useMemo(
-    () => (!isCustomMode && activeCiv && listMetaMod ? listMetaMod.classifyCatalogForCiv(activeCiv, buildOrders) : null),
-    [activeCiv, listMetaMod, isCustomMode],
+    () => (!isPlannerWorkspace && activeCiv && listMetaMod ? listMetaMod.classifyCatalogForCiv(activeCiv, buildOrders) : null),
+    [activeCiv, listMetaMod, isPlannerWorkspace],
   );
 
   useEffect(() => {
-    if (!listMetaMod || listMetaError || isCustomMode) return;
+    if (!listMetaMod || listMetaError || isPlannerWorkspace) return;
     let live = true;
     const timer = setTimeout(() => {
       const map = listMetaMod.buildCatalogMeta(buildOrders, targetCiv);
@@ -100,7 +105,7 @@ function BuildCatalog({
       live = false;
       clearTimeout(timer);
     };
-  }, [listMetaMod, listMetaError, targetCiv, isCustomMode]);
+  }, [listMetaMod, listMetaError, targetCiv, isPlannerWorkspace]);
 
   useEffect(() => {
     if (!focusId || currentInvalid || typeof document === 'undefined') return;
@@ -136,7 +141,7 @@ function BuildCatalog({
   const simSupported = activeCiv && listMetaMod ? listMetaMod.civSimSupported(activeCiv.en) : true;
 
   const overview = (() => {
-    if (isCustomMode)
+    if (isPlannerWorkspace)
       return (
         <div className="bo-civ-summary">
           {customCivSummary(activeCiv).map((line) => (
@@ -217,25 +222,36 @@ function BuildCatalog({
     <ul className="bo-catalog-list">{orders.map((order) => cardFor(order, { recommendation }))}</ul>
   );
 
-  const statusPill = isCustomMode ? (
-    '自定义目标规划'
-  ) : !activeCiv ? (
-    <>
-      通用预览 · <CountText n={buildOrders.length} suffix="套" />
-    </>
-  ) : loadingSelected ? (
-    `${activeCiv.zh} · 正在加载…`
-  ) : listMetaError ? (
-    `${activeCiv.zh} · 通用步骤预览`
-  ) : groups ? (
-    <>
-      {activeCiv.zh} · <CountText n={groups.feasible.length} suffix="套可用" />
-    </>
-  ) : (
-    `${activeCiv.zh} · 正在加载…`
-  );
+  const statusPill =
+    activeMode === 'compare' ? (
+      <>
+        收藏对照 · <CountText n={savedCount} suffix="套" />
+      </>
+    ) : activeMode === 'custom' ? (
+      '自定义目标规划'
+    ) : !activeCiv ? (
+      <>
+        通用预览 · <CountText n={buildOrders.length} suffix="套" />
+      </>
+    ) : loadingSelected ? (
+      `${activeCiv.zh} · 正在加载…`
+    ) : listMetaError ? (
+      `${activeCiv.zh} · 通用步骤预览`
+    ) : groups ? (
+      <>
+        {activeCiv.zh} · <CountText n={groups.feasible.length} suffix="套可用" />
+      </>
+    ) : (
+      `${activeCiv.zh} · 正在加载…`
+    );
 
   const setMode = (mode: BuildMode) => {
+    if (mode === 'compare') {
+      setCompareOpen(true);
+      setSavedCount(countSavedBuilds());
+      return;
+    }
+    setCompareOpen(false);
     const next = new URLSearchParams(sp);
     if (mode === 'custom') {
       next.set('mode', 'custom');
@@ -258,7 +274,7 @@ function BuildCatalog({
           <span>BUILD ORDERS</span>
         </p>
         <h1 className="page-heading bo-catalog-title">开局流程</h1>
-        <p className="bo-catalog-lede">先选择文明，再挑选经典模板或按目标生成自定义开局。</p>
+        <p className="bo-catalog-lede">先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。</p>
       </header>
       {invalidBo && (
         <p className="note" role="status">
@@ -303,7 +319,7 @@ function BuildCatalog({
         {overview}
       </section>
 
-      {!isCustomMode && listMetaError && (
+      {!isPlannerWorkspace && listMetaError && (
         <div className="bo-load-error" role="alert">
           <Icon name="triangle-alert" />
           <span>开局数据加载失败，暂显示全部通用步骤。</span>
@@ -320,10 +336,14 @@ function BuildCatalog({
           <span className="bo-step-pill">{statusPill}</span>
         </div>
 
-        <BuildModeBar mode={isCustomMode ? 'custom' : 'templates'} templateCount={buildOrders.length} onChange={setMode} />
-        {isCustomMode ? (
-          <div id="bo-panel-custom" role="tabpanel" aria-labelledby="bo-tab-custom">
-            <CustomBuildLoader />
+        <BuildModeBar mode={activeMode} templateCount={buildOrders.length} savedCount={savedCount} onChange={setMode} />
+        {isPlannerWorkspace ? (
+          <div id={`bo-panel-${activeMode}`} role="tabpanel" aria-labelledby={`bo-tab-${activeMode}`}>
+            <CustomBuildLoader
+              activeMode={activeMode === 'compare' ? 'compare' : 'custom'}
+              onSwitchToCustom={() => setCompareOpen(false)}
+              onSavedCountChange={setSavedCount}
+            />
           </div>
         ) : (
           <div id="bo-panel-templates" role="tabpanel" aria-labelledby="bo-tab-templates">

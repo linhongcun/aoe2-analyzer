@@ -1,6 +1,8 @@
 /** Step C：确定性生成、buildSim 闭环校验与阻尼纠偏求解器。 */
 import { checkSemantics, checkShape, type BuildOrder } from '../buildOrder';
 import { ECO } from '../../data/eco';
+import { buildingAge, trainingUnitAge } from '../availabilityAge';
+import { productionTechAge } from '../productionTechAge';
 import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
 import { simSupport } from '../buildSimCoverage';
 import { constructionTownCenterBuildTime } from '../buildTimeFacts';
@@ -18,14 +20,16 @@ import { computeSteadyState, farmCapacityModel, naturalFoodBudget } from './stea
 import { makeCustomSimOptions, startVillagersFor } from './planHelpers';
 import { generateCandidatePlan } from './planGenerator';
 import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
+import { extractFastImperialMilestones, extractFeudalTransitionMilestones, extractMarketSummary, targetAgeKey } from './evaluateAdvanced';
 
 const stockClone = (x: Stock): Stock => ({ ...x });
 
-function buildRefData(ctx: CustomBuildPlannerContext) {
+function buildRefData(ctx: CustomBuildPlannerContext, civ: string) {
+  const generic = civ === 'Generic';
   return {
-    units: Object.fromEntries(ctx.core.units.map((u) => [u.id, { age: u.age, up: u.up }])),
-    buildings: Object.fromEntries(ctx.core.buildings.map((b) => [b.id, { age: b.age }])),
-    techs: Object.fromEntries(ctx.core.techs.map((t) => [t.id, { age: t.age }])),
+    units: Object.fromEntries(ctx.core.units.map((u) => [u.id, { age: generic ? u.age : trainingUnitAge(civ, u.id, u.age), up: u.up }])),
+    buildings: Object.fromEntries(ctx.core.buildings.map((b) => [b.id, { age: generic ? b.age : buildingAge(b, civ, ctx.trees) }])),
+    techs: Object.fromEntries(ctx.core.techs.map((t) => [t.id, { age: generic ? t.age : productionTechAge(t, civ) }])),
     civs: new Set<string>([...Object.keys(ctx.trees.t), 'Generic']),
   };
 }
@@ -91,13 +95,15 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += options.initialSeedOffset?.stoneStartVilDelay ?? 0;
   if (goal.overrides.goldStartVil === undefined) params.goldStartVil += options.initialSeedOffset?.goldStartVilDelay ?? 0;
 
-  const ref = buildRefData(ctx);
+  const ref = buildRefData(ctx, goal.civ);
   const upgrades = buildUpgradeData(ctx);
   const constructionTcTime = constructionTownCenterBuildTime() ?? 150;
   const buildingPop = Object.fromEntries(
     ctx.core.buildings.filter((b) => ![70, 109, 1734, 2556].includes(b.id) && (b.pop ?? 0) > 0).map((b) => [b.id, b.pop ?? 0]),
   );
-  const buildingAge = Object.fromEntries(ctx.core.buildings.map((b) => [b.id, b.age]));
+  const buildingAgeMap = Object.fromEntries(
+    ctx.core.buildings.map((b) => [b.id, goal.civ === 'Generic' ? b.age : buildingAge(b, goal.civ, ctx.trees)]),
+  );
   const startVils = startVillagersFor(goal.civ);
   const notes = [...goal.notes, ...steady.warnings];
 
@@ -128,9 +134,10 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     return hit;
   };
 
+  let noImproveStreak = 0;
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     iterations = iteration;
-    const plan = generateCandidatePlan(goal, steady, params, eco, buildingAge);
+    const plan = generateCandidatePlan(goal, steady, params, eco, buildingAgeMap);
     const support = checkSupport(plan.order);
     const degraded = goal.civ !== 'Generic' && !support.supported;
     const simCiv = degraded ? 'Generic' : goal.civ;
@@ -169,11 +176,15 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
       bestParams = { ...params, landing: stockClone(params.landing) };
       bestSupport = support;
       finalEval = evaluation;
+      noImproveStreak = 0;
+    } else {
+      noImproveStreak++;
     }
     if (evaluation.feasible) break;
     const stateKey = JSON.stringify([
       params.feudalClickVils,
       params.feudalAddedVils,
+      params.castleAddedVils ?? 0,
       params.landing,
       params.transitionFarms,
       params.stoneStartVil,
@@ -186,6 +197,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     const prevRow = iterationTrace.length >= 2 ? iterationTrace[iterationTrace.length - 2] : undefined;
     const stalled =
       seenBefore || (prevRow !== undefined && prevRow.penaltyScore === evaluation.penalty && prevRow.blockers.length === evaluation.blockers.length);
+    if (goal.targetAge === 4 && noImproveStreak >= 3 && seenBefore) break;
     if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
   }
 
@@ -208,13 +220,17 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
   const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
   const targetEvents = (finalTimeline?.customTrace?.buildingEvents ?? []).filter((e) => targetBIds.has(e.building));
-  const targetReachedAt = finalTimeline?.ageUps.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'))?.reachAt ?? null;
+  const targetReachedAt = finalTimeline?.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge))?.reachAt ?? null;
   const hasMilitaryProd = goal.steadyProduction.some((x) => x.unitId !== 83);
   const completedBatches = (finalTimeline?.customTrace?.productionBatches ?? []).filter((b) => b.doneAt !== null);
   const firstUnitBatches = hasMilitaryProd
     ? completedBatches.filter((b) => b.unitId !== 83)
     : completedBatches.filter((b) => targetReachedAt !== null && b.startedAt + 1e-9 >= targetReachedAt);
   const firstUnitDoneAt = firstUnitBatches.length ? Math.min(...firstUnitBatches.map((b) => b.doneAt!)) : null;
+
+  const feudalTransition = finalTimeline ? extractFeudalTransitionMilestones(goal, finalTimeline, startVils, milestonePop) : null;
+  const fastImperial = finalTimeline ? extractFastImperialMilestones(goal, finalTimeline, eco, startVils, milestonePop, firstUnitDoneAt) : null;
+  const marketSummary = finalTimeline ? extractMarketSummary(goal, finalTimeline) : null;
 
   const milestones = finalTimeline
     ? {
@@ -223,12 +239,21 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
         feudalReach: milestonePop(finalTimeline, 'feudal', 'reachAt', startVils),
         castleClick: milestonePop(finalTimeline, 'castle', 'clickAt', startVils),
         castleReach: milestonePop(finalTimeline, 'castle', 'reachAt', startVils),
+        ...(goal.targetAge === 4
+          ? {
+              imperialClick: milestonePop(finalTimeline, 'imperial', 'clickAt', startVils),
+              imperialReach: milestonePop(finalTimeline, 'imperial', 'reachAt', startVils),
+            }
+          : {}),
         targetAgeReachedAt: targetReachedAt,
         milestonesStartedAt: targetEvents.length ? Math.min(...targetEvents.map((e) => e.startedAt)) : null,
         milestonesCompletedAt: targetEvents.length ? Math.max(...targetEvents.map((e) => e.doneAt)) : null,
         firstUnitDoneAt,
         steadyWindowVerified: (finalTimeline.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9),
         landingVillagers: finalSteady.landingVillagers,
+        ...(feudalTransition ? { feudalTransition } : {}),
+        ...(fastImperial ? { fastImperial } : {}),
+        ...(marketSummary ? { marketSummary } : {}),
       }
     : null;
 

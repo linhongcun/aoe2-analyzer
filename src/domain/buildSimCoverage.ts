@@ -51,9 +51,8 @@ export type EffectClass = { kind: 'handled' } | { kind: 'irrelevant'; reason: st
 
 /** res 属性：不影响开局（模型层面）的，写明原因 */
 export const IRRELEVANT_RES: Record<number, string> = {
-  32: '帝王时代人口 +10（哥特），开局只到城堡',
+  32: '帝王时代人口上限 +10（哥特 tech 406），直帝开局人口远低于 200 上限，不影响开局',
   33: '文明加成标记值，不影响经济（高棉的 50 = 农民无需回仓，已处理）',
-  78: '市场交易手续费（萨拉森），开局不交易',
   86: '团队加成，默认不计团队',
   88: '马来非经济属性',
   89: '团队加成（拜占庭僧侣）',
@@ -70,7 +69,7 @@ export const IRRELEVANT_RES: Record<number, string> = {
   218: '封建时代可建城镇中心（库曼），开局不多建城镇中心',
   225: '团队加成（勃艮第）',
   251: '团队加成（孟加拉）',
-  266: '帝王时代加成（越南）',
+  266: '越南帝王特色科技纸币（tech 629）伐木兼产金相关乘数，未入开局模型，不影响直帝开局主线',
   271: '团队加成（格鲁吉亚）',
   272: '格鲁吉亚修理/建筑属性',
   273: '格鲁吉亚修理/建筑属性',
@@ -107,7 +106,8 @@ const PENDING_TECH: Record<number, string> = {};
 const FARM_UNITS = new Set([50, 1187]);
 /** 各时代的城镇中心单位：黑暗 109、封建 71、城堡 141、帝王 142；升时代即换成下一个，村民训练与升时代研究都按当前这一个计工作速度 */
 
-const HANDLED_RES = (res: number, op?: string) => ((RES_START[res] || RES_STOCK[res] || RES_DEPOSIT[res] || res === 4) && op === 'add') || false;
+const HANDLED_RES = (res: number, op?: string) =>
+  ((RES_START[res] || RES_STOCK[res] || RES_DEPOSIT[res] || res === 4) && op === 'add') || (res === 78 && op === 'set');
 const HANDLED_ATTR = new Set(['workRate', 'carry', 'trainTime', ...Object.keys(COST_ATTR)]);
 
 /** 开局涉及的对象：村民、城镇中心（含升级后形态）、房子、时代升级、经济科技 + 所有开局里出现的单位/建筑/科技 */

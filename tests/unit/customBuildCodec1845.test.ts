@@ -99,9 +99,9 @@ describe('issue 1845 自定义开局 URL 编解码', () => {
     expect(customBuildConfigKey(back.draft)).toBe(cleanKey);
   });
 
-  it('非法兵种、TC 上限、城堡与营垒数量上限、age=4 与损坏微调逐项容错', () => {
+  it('非法兵种、TC 上限、城堡与营垒数量上限、age=5 与损坏微调逐项容错', () => {
     const r = decode(
-      'mode=custom&v=99&civ=Bengalis&age=4&bld=82:3&tech=999,203&loom=bad&prod=38:101:2,1759:82:3,83:109:3&maint=x&deer=9&dist=99&step=x&ov=fv:99,bad,st:17,sp:dark.1-2-3',
+      'mode=custom&v=99&civ=Bengalis&age=5&bld=82:3&tech=999,203&loom=bad&prod=38:101:2,1759:82:3,83:109:3&maint=x&deer=9&dist=99&step=x&ov=fv:99,bad,st:17,sp:dark.1-2-3',
     );
     expect(r.versionFallback).toBe(true);
     expect(r.draft.targetAge).toBe(3);
@@ -112,7 +112,7 @@ describe('issue 1845 自定义开局 URL 编解码', () => {
     expect(r.draft.militaryProduction).toEqual([{ unitId: 1759, buildingId: 82, count: 2 }]);
     expect(r.draft.overrides).toEqual({ stoneStartVil: 17 });
     expect(r.notices.join(' ')).toContain('分享链接版本');
-    expect(r.notices.join(' ')).toContain('当前版本支持封建时代与城堡时代');
+    expect(r.notices.join(' ')).toContain('当前版本支持封建、城堡与帝王时代');
     expect(r.notices.join(' ')).toContain('城镇中心产民数量超过当前额外城镇中心上限');
     expect(r.notices.join(' ')).toContain('产兵');
     expect(r.notices.join(' ')).toContain('微调项');

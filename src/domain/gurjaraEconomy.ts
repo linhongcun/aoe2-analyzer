@@ -13,7 +13,7 @@ export const GURJARA_GARRISON_NOTE = '当前8套模板未驻畜，未计算驻�
 export const GURJARA_MODEL_NOTE =
   '普通起始为3名村民和1名骆驼斥候，人口4/5，库存不变。沿用本站资源不耗尽与固定距离模型；没有自动驻畜、被动食物或额外果丛库存收益，未模拟家畜实体、逐笔收入或客户端逐帧行为。';
 const IDS = [856, 857];
-const ACTIONS = new Set(['gather', 'build', 'train', 'research', 'upgrade', 'ageUp', 'lure']);
+const ACTIONS = new Set(['gather', 'build', 'train', 'research', 'upgrade', 'ageUp', 'lure', 'marketTrade']);
 const MILLS = [68, 129, 130, 131];
 const command = (Type: number, A: number, B: number, C: number, D: number) => ({ Type, A, B, C, D });
 const canonical = (value: unknown): unknown =>

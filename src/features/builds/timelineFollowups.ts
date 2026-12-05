@@ -30,6 +30,7 @@ export function stepEntities(step: Step) {
     else if (action.type === 'train' || action.type === 'upgrade') refs.push({ kind: 'unit', id: action.unit });
     else if (action.type === 'ageUp') refs.push({ kind: 'tech', id: 99 + action.age });
     else if (action.type === 'gather') refs.push({ kind: 'unit', id: 83 });
+    else if (action.type === 'marketTrade') refs.push({ kind: 'building', id: 84 });
   }
   return refs.filter((r, i) => refs.findIndex((x) => x.kind === r.kind && x.id === r.id) === i);
 }

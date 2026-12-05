@@ -20,8 +20,16 @@ class PlannerBoundary extends Component<{ onError: () => void; children: ReactNo
   }
 }
 
-/** 自定义规划器冷载边界：只有进入 custom 模式才并行下载目录、科技树与规划器分包。 */
-export default function CustomBuildLoader() {
+/** 自定义规划与收藏对照冷载边界：同一分包承载两 Tab 工作区并保持跨 Tab 状态。 */
+export default function CustomBuildLoader({
+  activeMode = 'custom',
+  onSwitchToCustom,
+  onSavedCountChange,
+}: {
+  activeMode?: 'custom' | 'compare';
+  onSwitchToCustom?: () => void;
+  onSavedCountChange?: (n: number) => void;
+}) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -60,13 +68,19 @@ export default function CustomBuildLoader() {
   if (!loaded)
     return (
       <p className="note" role="status">
-        正在加载自定义目标规划器…
+        {activeMode === 'compare' ? '正在加载本地方案收藏与对照…' : '正在加载自定义目标规划器…'}
       </p>
     );
   const Planner = loaded.mod.default;
   return (
     <PlannerBoundary key={attempt} onError={() => setFailed(true)}>
-      <Planner core={loaded.core} trees={loaded.trees} />
+      <Planner
+        core={loaded.core}
+        trees={loaded.trees}
+        activeMode={activeMode}
+        onSwitchToCustom={onSwitchToCustom}
+        onSavedCountChange={onSavedCountChange}
+      />
     </PlannerBoundary>
   );
 }

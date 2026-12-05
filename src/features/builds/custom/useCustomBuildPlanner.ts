@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
+import { MODEL_VERSION } from '../../../domain/buildSim';
 import type { CustomBuildOverrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import {
   cloneCustomBuildDraft,
@@ -11,8 +12,10 @@ import {
   hasCustomOverrides,
   type CustomBuildDraft,
 } from './customBuildCodec';
+import { checkCustomMarketLimits } from './customBuildCodecAdvanced';
 import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
-import { planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
+import { draftFromSavedBuild, planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
+import { currentDataPatchLabel, isSavedBuildVersionMismatch, type SavedCustomBuild } from './savedBuildsStore';
 
 interface PlannerResultBundle {
   draft: CustomBuildDraft;
@@ -31,8 +34,8 @@ function onlyCivDiffers(a: string, b: string): boolean {
   return pa.toString() === pb.toString();
 }
 
-/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算。 */
-export function useCustomBuildPlanner(core: Core, trees: Trees) {
+/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，跨收藏对照保活。 */
+export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'custom' | 'compare' = 'custom') {
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
@@ -47,8 +50,13 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [unknown, setUnknown] = useState(initial.unknown);
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [recalcNotice, setRecalcNotice] = useState<string | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const [invalidSplits, setInvalidSplits] = useState<Record<string, string>>({});
+  const activeModeRef = useRef(activeMode);
+  useEffect(() => {
+    activeModeRef.current = activeMode;
+  }, [activeMode]);
   const draftRef = useRef(draft);
   const unknownRef = useRef(unknown);
   const bundleRef = useRef(bundle);
@@ -63,7 +71,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     setSpRef.current = setSp;
   }, [setSp]);
 
-  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, replace = true) => {
+  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, replace = true, forceModeCustom = false) => {
+    if (!forceModeCustom && activeModeRef.current !== 'custom') return;
     const query = encodeCustomBuildQuery(nextDraft, { generated, unknown: unknownRef.current });
     lastUrl.current = query;
     setSpRef.current(query, { replace });
@@ -80,7 +89,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   );
 
   const executeSolve = useCallback(
-    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean } = {}) => {
+    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; forceModeCustom?: boolean } = {}) => {
       const result = planDraft(ctx, input);
       const baseDraft = stripDraftOverrides(input);
       const baseKey = customBuildConfigKey(baseDraft);
@@ -100,7 +109,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       setBundle(nextBundle);
       setInvalidSplits({});
       setIsSolving(false);
-      writeUrl(input, true, options.replace ?? true);
+      writeUrl(input, true, options.replace ?? true, options.forceModeCustom);
       if (options.message) setStatusMessage(options.message);
       if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
     },
@@ -156,6 +165,15 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
     lastUrl.current = current;
+    if (activeModeRef.current === 'compare') {
+      if (onlyCivDiffers(prev, current)) {
+        const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
+        const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
+        draftRef.current = reconciled.draft;
+        setDraft(reconciled.draft);
+      }
+      return;
+    }
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current) return;
@@ -190,11 +208,14 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       options: { autosolve?: boolean; message?: string; debounceMs?: number } = {},
     ) => {
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
-      if (reconciled.draft.targetAge === 2) {
+      if (reconciled.draft.targetAge < 4) {
         setInvalidSplits((old) => {
-          if (!('castle' in old)) return old;
+          const dropCastle = reconciled.draft.targetAge === 2 && 'castle' in old;
+          const dropImp = 'imperial' in old;
+          if (!dropCastle && !dropImp) return old;
           const next = { ...old };
-          delete next.castle;
+          if (dropCastle) delete next.castle;
+          if (dropImp) delete next.imperial;
           return next;
         });
       }
@@ -285,6 +306,27 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     });
   }, []);
 
+  const loadSavedBuild = useCallback(
+    (saved: SavedCustomBuild) => {
+      const restored = reconcileDraftForCivAge(ctx, draftFromSavedBuild(saved));
+      const patch = currentDataPatchLabel();
+      const stale = isSavedBuildVersionMismatch(saved, MODEL_VERSION, patch);
+      setRecalcNotice(stale ? `「${saved.name}」保存于较早版本，已按当前数据（${patch}）与模拟口径实时重算。` : null);
+      setNotices(restored.notices);
+      setInvalidSplits({});
+      draftRef.current = restored.draft;
+      setDraft(restored.draft);
+      executeSolve(restored.draft, {
+        focus: true,
+        replace: false,
+        forceModeCustom: true,
+        message: `已载入本地收藏「${saved.name}」并按当前数据实时重算。`,
+      });
+    },
+    [ctx, executeSolve],
+  );
+
+  const marketLimit = useMemo(() => checkCustomMarketLimits(draft.market), [draft.market]);
   const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
   const shareQuery = useMemo(() => encodeCustomBuildQuery(draft, { generated: true, unknown }), [draft, unknown]);
@@ -292,15 +334,18 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     draft,
     notices,
     statusMessage,
+    recalcNotice,
     isSolving,
     bundle,
     preview,
+    marketLimit,
     isDirty,
     shareQuery,
     markSplitInvalid,
     updateDraft,
     applyPreset,
     generate,
+    loadSavedBuild,
     updateOverrides,
     resetOverrides,
     setStep,
