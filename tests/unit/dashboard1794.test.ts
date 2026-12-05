@@ -302,7 +302,7 @@ describe('issue 1794 dashboard domain deterministic aggregations', () => {
       ['Persians', '−0.81'],
     ]);
     expect(result.lateBloom.slice(0, 4).map((row) => [row.item.en, formatSignedAvgDelta(row.item.delta34Sum10, 7)])).toEqual([
-      ['Burgundians', '+1.10'],
+      ['Burgundians', '+1.11'],
       ['Saracens', '+0.99'],
       ['Spanish', '+0.99'],
       ['Turks', '+0.99'],

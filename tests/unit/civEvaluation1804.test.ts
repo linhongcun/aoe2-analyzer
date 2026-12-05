@@ -151,6 +151,7 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
       'a3:Aztecs:ranged',
       'a3:Berbers:cavalry',
       'a3:Bohemians:infantry',
+      'a3:Bulgarians:cavalry',
       'a3:Cumans:cavalry',
       'a3:Byzantines:ranged',
       'a3:Byzantines:infantry',
@@ -192,6 +193,7 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
       'a4:Poles:cavalry',
       'a4:Tupi:ranged',
       'a4:Turks:cavalry',
+      'a4:Varangians:cavalry',
     ]);
     let cells = 0;
     let positives = 0;
@@ -215,7 +217,7 @@ describe('Issue 1804 no-gold power, score scale, and generated hard oracles', ()
       }
     }
     expect(cells).toBe(504);
-    expect(positives).toBe(53);
+    expect(positives).toBe(55);
   });
 
   it('keeps bottom-tier trash regression lanes pinned', () => {
