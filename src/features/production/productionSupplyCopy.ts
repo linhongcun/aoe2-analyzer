@@ -1,5 +1,6 @@
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionConfig } from '../../domain/production';
+import { activeChurchAura, isCivSupplyTechActive } from '../../domain/productionCivSupply';
 import { parseSupplyCount, productionRelicRates } from '../../domain/productionSupply';
 import { SUPPLY_URL_NOTICE } from '../../domain/productionSupplyCodec';
 import type { FoodGatherTask, ProductionSupplyConfig, SupplyFieldErrors } from '../../domain/productionSupplyTypes';
@@ -12,6 +13,10 @@ export const SUPPLY_NOTICE = SUPPLY_URL_NOTICE;
 export const SUPPLY_COUNT_ERRORS = {
   relics: '圣物数量须为 0–20 的整数。',
   ships: '捕鱼船数量须为 0–100 的整数。',
+  feitoria: '大商站座数须为 0–10 的整数。',
+  millSheep: '绵羊类数量须为 0–30 的整数。',
+  millCows: '牛类数量须为 0–30 的整数。',
+  tuntianSoldiers: '合资格陆军存量须为 0–200 的整数。',
 } as const;
 export const FOOD_TASK_LABELS: Record<FoodGatherTask, string> = {
   farm: '农田',
@@ -25,7 +30,7 @@ export const FISH_SOURCE_LABELS = {
   trap: '养鱼场（×1.45）',
   shore: '岸鱼（×1.0）',
 } as const;
-export const ARMY_SUPPLY_TECH_NOTE = '军团模式供给科技（钓线、刺网、大干道、大乘佛教）仅按显式勾选生效，不将文明可研自动当作已研。';
+export const ARMY_SUPPLY_TECH_NOTE = '军团模式供给科技（钓线、刺网、大干道、大乘佛教及文明专属供给科技）仅按显式勾选生效，不将文明可研自动当作已研。';
 
 export function supplyHeadBadge(config: ProductionConfig, supply: ProductionSupplyConfig, fieldErrors: SupplyFieldErrors, totalErrorCount: number): string {
   if (!supply.enabled) return '未启用 · 基础基线';
@@ -34,11 +39,28 @@ export function supplyHeadBadge(config: ProductionConfig, supply: ProductionSupp
   const parts: string[] = [];
   const relics = parseSupplyCount(supply.relics) ?? 0;
   const ships = parseSupplyCount(supply.ships) ?? 0;
+  const selected = new Set(config.techs);
+  const cs = supply.civSpecific;
   if (relics > 0) parts.push(`${relics} 圣物`);
   if (ships > 0) parts.push(`${ships} 渔船`);
   if (supply.foodTask !== 'farm') parts.push(FOOD_TASK_LABELS[supply.foodTask]);
   if (supply.mahayana && config.civ === 'Bengalis' && config.age >= 4) parts.push('0.9 人口');
   if (ships > 0 && config.civ === 'Varangians') parts.push('副产金');
+  const feitoria = config.civ === 'Portuguese' && config.age === 4 ? (parseSupplyCount(cs?.feitoria ?? '0') ?? 0) : 0;
+  if (feitoria > 0) parts.push(`${feitoria} 大商站`);
+  if (isCivSupplyTechActive('vineyards', config.civ, config.age, selected, cs)) parts.push('葡萄园');
+  if (isCivSupplyTechActive('paperMoney', config.civ, config.age, selected, cs)) parts.push('纸币');
+  const aura = activeChurchAura(config.civ, config.age, cs);
+  if (aura.length > 0) parts.push(`教堂光环 ${aura.length} 项`);
+  if (config.civ === 'Gurjaras') {
+    const livestock = (parseSupplyCount(cs?.millSheep ?? '0') ?? 0) + (parseSupplyCount(cs?.millCows ?? '0') ?? 0);
+    if (livestock > 0) parts.push(`${livestock} 只牲畜`);
+  }
+  if (isCivSupplyTechActive('tuntian', config.civ, config.age, selected, cs)) {
+    const soldiers = parseSupplyCount(cs?.tuntianSoldiers ?? '0') ?? 0;
+    parts.push(soldiers > 0 ? `屯田 ${soldiers} 兵` : '屯田');
+  }
+  if (config.civ === 'Khitans' && supply.foodTask === 'farm') parts.push('牧场按农田估算');
   if (!parts.length) return '已启用 · 仅采集修正';
   return `已启用 · ${parts.join(' · ')}`;
 }
@@ -126,9 +148,9 @@ export function villagerCivNotes(config: ProductionConfig, supply: ProductionSup
   return notes;
 }
 
-export function foodTaskOptionText(config: ProductionConfig, task: FoodGatherTask): string {
+export function foodTaskOptionText(config: ProductionConfig, task: FoodGatherTask, compact = false): string {
   const near = task === 'farm' || task === 'berries' || task === 'sheep';
   if (task === 'farm' && config.civ === 'Khmer') return '农田（高棉免回仓 · 上限 24 食/分）';
-  const distance = near ? `沿用近点 ${config.farm} 格` : `沿用远点 ${config.walk} 格`;
+  const distance = near ? `${compact ? '近点' : '沿用近点'} ${config.farm} 格` : `${compact ? '远点' : '沿用远点'} ${config.walk} 格`;
   return `${FOOD_TASK_LABELS[task]}（${task === 'farm' ? '默认 · ' : ''}${distance}）`;
 }

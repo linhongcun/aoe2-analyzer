@@ -107,10 +107,15 @@ export function ProductionSupplyPanel({
   );
 }
 
-export function SupplyUrlNotice({ onClear }: { onClear: () => void }) {
+export function SupplyUrlNotice({ notices, onClear }: { notices?: readonly string[]; onClear: () => void }) {
+  const list = notices?.length ? notices : [SUPPLY_NOTICE];
   return (
     <div className="supply-url-notice" role="status" data-testid="supply-url-notice">
-      <p>{SUPPLY_NOTICE}</p>
+      <div>
+        {list.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+      </div>
       <button type="button" className="btn" onClick={onClear}>
         清除提示
       </button>

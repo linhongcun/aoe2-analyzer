@@ -5,6 +5,7 @@ import { effectiveGatherRate } from './gatherRate';
 import { AGE_BY_TECH, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
 import type { GatherRes } from './realCost';
 import type { ProductionConfig, ProductionContext } from './production';
+import { churchAuraMultiplier, civSupplyByproductEdges } from './productionCivSupply';
 import { SUPPLY_FOOD_TASKS, type FoodGatherTask, type ProductionSupplyConfig, type SupplyByproductItem } from './productionSupplyTypes';
 
 type VillagerTask = 'farm' | 'wood' | 'gold' | 'stone' | FoodGatherTask;
@@ -211,10 +212,10 @@ function collectByproductEdges(config: ProductionConfig, supply: ProductionSuppl
   return edges;
 }
 
-function rateForTask(mods: Mods, task: VillagerTask, config: ProductionConfig): number {
+function rateForTask(mods: Mods, task: VillagerTask, config: ProductionConfig, extraWorkMul = 1): { ratePerSecond: number; workRate: number } {
   const base = eco.villager.tasks[task];
-  if (!base) return 0;
-  const workRate = base.workRate * (mods.work[task] ?? 1) * (mods.work.villager ?? 1) * (mods.productivity[task] ?? 1);
+  if (!base) return { ratePerSecond: 0, workRate: 0 };
+  const workRate = base.workRate * (mods.work[task] ?? 1) * (mods.work.villager ?? 1) * (mods.productivity[task] ?? 1) * extraWorkMul;
   const carry = base.carry * (mods.carryMul[task] ?? 1) * (mods.carryMul.villager ?? 1) + (mods.carryAdd[task] ?? 0) + (mods.carryAdd.villager ?? 0);
   const walkTiles = task === 'farm' || task === 'berries' || task === 'sheep' ? config.farm : config.walk;
   const khmerFarm = config.civ === 'Khmer' && task === 'farm' && eco.khmerFarm?.farms?.[0]?.workRate;
@@ -234,7 +235,7 @@ function rateForTask(mods: Mods, task: VillagerTask, config: ProductionConfig): 
         : (SUPPLY_FOOD_TASKS as readonly string[]).includes(task)
           ? (mods.deposit.food ?? 0)
           : 0;
-  return capped * (1 + deposit);
+  return { ratePerSecond: capped * (1 + deposit), workRate };
 }
 
 export function fishingTechEarliestAge(ctx: ProductionContext, civ: string, id: number): number {
@@ -250,6 +251,8 @@ export function normalizedFishTechs(ids: readonly number[]): number[] {
 export interface ProductionSupplyGatherModel {
   ratesPerSecond: Record<GatherRes, number>;
   ratesPerMinute: Record<GatherRes, number>;
+  baseRatesPerMinute: Record<GatherRes, number>;
+  workRates: Record<GatherRes, number>;
   fishing: {
     foodPerShipPerMin: number;
     goldPerShipPerMin: number;
@@ -274,12 +277,18 @@ export function productionSupplyGather(
   const effectiveSelected = extraGtr ? new Set([...selected, 506]) : selected;
   const mods = collectMods(config, effectiveSelected);
   const foodTask = (SUPPLY_FOOD_TASKS as readonly string[]).includes(supply.foodTask) ? supply.foodTask : 'farm';
-  const ratesPerSecond: Record<GatherRes, number> = {
-    Food: rateForTask(mods, foodTask, config),
-    Wood: rateForTask(mods, 'wood', config),
-    Gold: rateForTask(mods, 'gold', config),
-    Stone: rateForTask(mods, 'stone', config),
-  };
+  const taskMap: Record<GatherRes, VillagerTask> = { Food: foodTask, Wood: 'wood', Gold: 'gold', Stone: 'stone' };
+  const ratesPerSecond = {} as Record<GatherRes, number>;
+  const baseRatesPerMinute = {} as Record<GatherRes, number>;
+  const workRates = {} as Record<GatherRes, number>;
+  for (const res of ['Food', 'Wood', 'Gold', 'Stone'] as const) {
+    const base = rateForTask(mods, taskMap[res], config, 1);
+    const auraMul = churchAuraMultiplier(config.civ, config.age, res, supply.civSpecific);
+    const actual = auraMul !== 1 ? rateForTask(mods, taskMap[res], config, auraMul) : base;
+    ratesPerSecond[res] = actual.ratePerSecond;
+    baseRatesPerMinute[res] = base.ratePerSecond * 60;
+    workRates[res] = actual.workRate;
+  }
   const fishing = fishingShipUnitRates(config.civ, config.age, supply);
   const handledUnsupportedKeys = new Set<string>();
   const handledBonusTexts = new Set<string>();
@@ -314,6 +323,8 @@ export function productionSupplyGather(
   if (config.civ === 'Tatars' && supply.foodTask === 'sheep') appliedLabels.push('鞑靼牧羊产量与工作率配对估算已计入，储量未模拟');
   if (config.civ === 'Varangians' && (['sheep', 'hunt', 'fish'].includes(supply.foodTask) || Number(supply.ships) > 0))
     appliedLabels.push('瓦兰吉牧羊、狩猎与捕鱼副产黄金已计入');
+  const civEdges = civSupplyByproductEdges(config, supply, effectiveSelected, ratesPerSecond, workRates);
+  appliedLabels.push(...civEdges.appliedLabels);
   return {
     ratesPerSecond,
     ratesPerMinute: {
@@ -322,8 +333,10 @@ export function productionSupplyGather(
       Gold: ratesPerSecond.Gold * 60,
       Stone: ratesPerSecond.Stone * 60,
     },
+    baseRatesPerMinute,
+    workRates,
     fishing,
-    byproductEdges: collectByproductEdges(config, supply),
+    byproductEdges: [...collectByproductEdges(config, supply), ...civEdges.edges],
     handledUnsupportedKeys,
     handledBonusTexts,
     appliedLabels,

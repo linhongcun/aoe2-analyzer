@@ -3,6 +3,7 @@ import { CORE } from '../data/core';
 import type { ArmyCostConfig } from './armyCostConfig';
 import { productionBuildings, type ProductionConfig, type ProductionContext } from './production';
 import { normalizeProductionSupplyForContext } from './productionSupplyCodec';
+import { SUPPLY_FEITORIA_MAX, SUPPLY_LIVESTOCK_MAX, SUPPLY_TUNTIAN_MAX, type ProductionCivSupplyConfig } from './productionSupplyTypes';
 import type { TrainTotalConfig } from './trainTotal';
 
 export type ProductionContextKey = `${string}:${number}`;
@@ -54,11 +55,22 @@ export function sanitizeProductionForDraft(config: ProductionConfig): Production
     rows: config.rows.map((row) => ({ ...row, count: integerText(row.count, 0, 100) })),
   };
   if (config.supply) {
+    const cs = config.supply.civSpecific;
+    let nextCs: ProductionCivSupplyConfig | undefined;
+    if (cs) {
+      nextCs = { ...cs };
+      if (cs.feitoria !== undefined) nextCs.feitoria = integerText(cs.feitoria, 0, SUPPLY_FEITORIA_MAX) || '0';
+      if (cs.millSheep !== undefined) nextCs.millSheep = integerText(cs.millSheep, 0, SUPPLY_LIVESTOCK_MAX) || '0';
+      if (cs.millCows !== undefined) nextCs.millCows = integerText(cs.millCows, 0, SUPPLY_LIVESTOCK_MAX) || '0';
+      if (cs.tuntianSoldiers !== undefined) nextCs.tuntianSoldiers = integerText(cs.tuntianSoldiers, 0, SUPPLY_TUNTIAN_MAX) || '0';
+      if (cs.churchAura) nextCs.churchAura = [...cs.churchAura];
+    }
     next.supply = {
       ...config.supply,
       relics: integerText(config.supply.relics, 0, 20) || '0',
       ships: integerText(config.supply.ships, 0, 100) || '0',
       fishTechs: [...config.supply.fishTechs],
+      ...(nextCs ? { civSpecific: nextCs } : {}),
     };
   }
   return next;

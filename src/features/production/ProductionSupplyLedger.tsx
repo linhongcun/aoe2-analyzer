@@ -1,10 +1,13 @@
+import { Icon } from '../../shared/ui/Icon';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionResult } from '../../domain/production';
 import { RES_ZH } from '../../domain/ratings';
-import type { ProductionSupplyConfig, SupplyExternalItem } from '../../domain/productionSupplyTypes';
+import type { GatherRes } from '../../domain/realCost';
+import type { ProductionSupplyConfig, SupplyByproductItem, SupplyExternalItem } from '../../domain/productionSupplyTypes';
 import { FOOD_TASK_LABELS } from './productionSupplyCopy';
 
 const popText = (value: number) => `${num(value)} 人口`;
+const WORKER_ZH: Record<GatherRes, string> = { Food: '农夫', Wood: '伐木工', Gold: '金矿工', Stone: '石工' };
 
 function externalItemLabel(item: SupplyExternalItem, supply: ProductionSupplyConfig, ratioGold: number) {
   if (item.sourceKind === 'relic') {
@@ -38,6 +41,31 @@ function externalItemLabel(item: SupplyExternalItem, supply: ProductionSupplyCon
   return item.label;
 }
 
+function byproductItemLabel(item: SupplyByproductItem) {
+  if (item.kind === 'vineyards') {
+    return (
+      <>
+        勃艮第葡萄园副产（食
+        <Icon name="arrow-right" className="ic supply-inline-arrow" />
+        金）
+      </>
+    );
+  }
+  if (item.kind === 'paper-money') {
+    return (
+      <>
+        纸币副产（木
+        <Icon name="arrow-right" className="ic supply-inline-arrow" />金{item.detail ? ` · ${item.detail}` : ''}）
+      </>
+    );
+  }
+  return (
+    <>
+      {item.label}（<span className="num nw">+{num(item.ratio * 100)}%</span>）
+    </>
+  );
+}
+
 export function ProductionSupplyLedger({ result, supply }: { result: NonNullable<ProductionResult['supply']>; supply: ProductionSupplyConfig }) {
   const entityParts = [
     `${result.entities.villagers} 名村民`,
@@ -55,8 +83,19 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
         ? `${num(result.population.fishingShips)} 船 × 1`
         : `渔船 ${num(result.population.fishingShips)}`
       : '',
-    ...result.population.facilities.filter((f) => f.population > 0).map((f) => `${f.label ?? f.kind} ${num(f.population)}`),
+    ...result.population.facilities
+      .filter((f) => f.population > 0)
+      .map((f) =>
+        f.unitPop ? `${f.label ?? f.kind} ${num(f.population)}（${num(f.count)} 座 × ${num(f.unitPop)} 人口）` : `${f.label ?? f.kind} ${num(f.population)}`,
+      ),
   ].filter(Boolean);
+
+  const feitoriaEntity = result.entities.facilities.find((f) => f.kind === 'feitoria' && f.count > 0);
+  const millEntity = result.entities.facilities.find((f) => f.kind === 'gurjara-mill' && f.count > 0);
+  const tuntianEntity = result.entities.facilities.find((f) => f.kind === 'tuntian' && f.count > 0);
+  const churchAura = result.civMeta?.churchAura ?? [];
+  const churchMul = (result.civMeta?.churchMultiplier ?? 1.1).toFixed(2);
+  const khitanPasture = Boolean(result.civMeta?.khitanPasture && supply.foodTask === 'farm');
 
   return (
     <div className="supply-ledger" data-testid="production-supply-ledger">
@@ -71,7 +110,19 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
               </span>
             ))}
           </strong>
-          <small>实体分列计数；圣物不占供给人口</small>
+          <small>
+            {feitoriaEntity ? (
+              '实体分列计数；大商站人口单列，不并入村民数'
+            ) : millEntity?.minMills ? (
+              <>
+                磨坊牲畜不占供给人口；当前需至少 <span className="num nw">{millEntity.minMills} 座</span>磨坊
+              </>
+            ) : tuntianEntity ? (
+              '已有陆军存量与训练行解耦，不重复计入新增后勤供给人口'
+            ) : (
+              '实体分列计数；圣物不占供给人口'
+            )}
+          </small>
         </section>
         <section data-testid="supply-population">
           <span>供给总人口</span>
@@ -85,7 +136,7 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
                   </span>
                 ))
               : '无供给实体'}
-            {result.population.villagerUnitPop !== 1 ? '（大乘佛教）' : result.population.fishingShips > 0 ? '（各 1 人口）' : ''}
+            {result.population.villagerUnitPop !== 1 ? '（大乘佛教）' : result.population.fishingShips > 0 && !feitoriaEntity ? '（各 1 人口）' : ''}
           </small>
         </section>
         <section data-testid="supply-saved" className={result.savedVillagers > 0 ? 'is-positive' : ''}>
@@ -100,8 +151,13 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
         {result.resources.map((resource) => {
           const external = result.externalItems.filter((item) => item.resource === resource.key && item.amount > 0);
           const byproduct = result.byproductItems.filter((item) => item.target === resource.key && item.amount > 0);
+          const triggered = result.byproductItems.filter(
+            (item) => item.source === resource.key && item.amount > 0 && (item.kind === 'vineyards' || item.kind === 'paper-money'),
+          );
           const inactive = resource.spend <= 0 && external.length === 0 && byproduct.length === 0;
           const covered = !inactive && resource.rounded === 0 && (resource.spend > 0 || resource.surplus > 0);
+          const hasAura = churchAura.includes(resource.key);
+          const zeroSpendSurplus = resource.spend <= 0 && resource.rounded === 0 && resource.surplus > 0;
           return (
             <article
               className={`production-resource supply-resource res-${resource.key.toLowerCase()}${inactive ? ' is-compact' : ''}`}
@@ -111,7 +167,8 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
               <div className="supply-resource-head">
                 <h3>
                   {RES_ZH[resource.key]}
-                  {resource.key === 'Food' && <span className="supply-mini-badge">{FOOD_TASK_LABELS[supply.foodTask]}</span>}
+                  {resource.key === 'Food' && <span className="supply-mini-badge">{khitanPasture ? '农田估算' : FOOD_TASK_LABELS[supply.foodTask]}</span>}
+                  {hasAura && <span className="supply-mini-badge is-aura num nw">教堂光环 ×{churchMul}</span>}
                 </h3>
                 <div className="supply-resource-count">
                   {covered && <span className="supply-covered-badge">外部已覆盖</span>}
@@ -134,10 +191,8 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
                       </div>
                     ))}
                     {byproduct.map((item) => (
-                      <div key={`${item.source}-${item.target}`}>
-                        <dt>
-                          {item.label}（<span className="num nw">+{num(item.ratio * 100)}%</span>）
-                        </dt>
+                      <div key={`${item.source}-${item.target}-${item.label}`}>
+                        <dt>{byproductItemLabel(item)}</dt>
                         <dd className="num nw">−{num(item.amount)} / 分钟</dd>
                       </div>
                     ))}
@@ -153,13 +208,37 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
                       </div>
                     )}
                   </dl>
-                  <small>
-                    理论 <span className="production-number">{num(resource.villagers)} 人</span> · 每村民{' '}
-                    <span className="production-number">{num(resource.income)} / 分钟</span>
-                  </small>
+                  {zeroSpendSurplus ? (
+                    <small>
+                      所需{WORKER_ZH[resource.key]} <span className="num nw">0 人</span> · 盈余单列不折算为村民
+                    </small>
+                  ) : (
+                    <small>
+                      理论 <span className="production-number">{num(resource.villagers)} 人</span> · 每村民{' '}
+                      <span className="production-number">{num(resource.income)} / 分钟</span>
+                      {hasAura ? (
+                        <>
+                          （原 <span className="num nw">{num(resource.baseIncome)}</span>）
+                        </>
+                      ) : churchAura.length > 0 ? (
+                        '（未覆盖光环）'
+                      ) : resource.key === 'Food' && khitanPasture ? (
+                        '（牧场未定量替代）'
+                      ) : null}
+                    </small>
+                  )}
+                  {triggered.map((item) => (
+                    <small className="supply-pure-ships" key={item.kind}>
+                      {item.kind === 'vineyards' ? '触发葡萄园副产金' : '触发纸币副产金'}
+                    </small>
+                  ))}
                   {resource.key === 'Food' && result.pureShips && (
                     <small className="supply-pure-ships">
-                      {result.pureShips.hasOtherFoodExternal ? '扣除圣物后纯船需 ' : '纯靠当前规格渔船需 '}
+                      {result.pureShips.hasOtherFoodExternal
+                        ? external.some((item) => item.sourceKind === 'facility')
+                          ? '扣除圣物等其他外供后纯船需 '
+                          : '扣除圣物后纯船需 '
+                        : '纯靠当前规格渔船需 '}
                       <span className="num nw">{result.pureShips.ships} 艘</span>
                     </small>
                   )}

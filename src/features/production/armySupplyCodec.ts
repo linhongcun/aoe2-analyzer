@@ -2,8 +2,10 @@ import { civByEn } from '../../data';
 import { ARMY_COST_DATA, type ArmyCostConfig } from '../../domain/armyCostConfig';
 import type { ArmySupplyRow, ArmySupplySettings } from '../../domain/armySupply';
 import { DEFAULT_PRODUCTION } from '../../domain/production';
-import type { ProductionSupplyConfig } from '../../domain/productionSupplyTypes';
-import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS } from '../../domain/productionSupplyTypes';
+import { cleanCivSpecific } from '../../domain/productionCivSupplyCodec';
+import type { ProductionCivSupplyConfig, ProductionSupplyConfig } from '../../domain/productionSupplyTypes';
+import { DEFAULT_PRODUCTION_SUPPLY, LEDGER_RESOURCE_ORDER, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS } from '../../domain/productionSupplyTypes';
+import type { GatherRes } from '../../domain/realCost';
 import { decodeArmyCost, encodeArmyCost } from './armyCostCodec';
 
 const SUPPLY_VERSION = '1';
@@ -14,6 +16,7 @@ export const SUPPLY_FARM_DISTANCES = [0, 0.5, 1, 2, 3, 5, 10];
 export const SUPPLY_COUNT_INPUT_LIMIT = 8;
 
 function canonicalSupply(supply: ProductionSupplyConfig): ProductionSupplyConfig {
+  const civSpecific = cleanCivSpecific(supply.civSpecific);
   return {
     enabled: true,
     relics: supply.relics,
@@ -25,6 +28,7 @@ function canonicalSupply(supply: ProductionSupplyConfig): ProductionSupplyConfig
     foodTask: supply.foodTask,
     mahayana: supply.mahayana,
     ...(supply.grandTrunkRoad === true ? { grandTrunkRoad: true } : {}),
+    ...(civSpecific ? { civSpecific } : {}),
   };
 }
 
@@ -90,6 +94,34 @@ const SUPPLY_PLAN_KEYS = new Set([
   'civSpecific',
 ]);
 
+const CIV_SPECIFIC_KEYS = new Set(['feitoria', 'churchAura', 'millSheep', 'millCows', 'tuntianSoldiers', 'vineyards', 'paperMoney', 'tuntian']);
+
+function validCivSpecific(value: unknown): ProductionCivSupplyConfig | null {
+  if (!object(value) || Object.keys(value).some((key) => !CIV_SPECIFIC_KEYS.has(key))) return null;
+  const out: ProductionCivSupplyConfig = {};
+  for (const key of ['feitoria', 'millSheep', 'millCows', 'tuntianSoldiers'] as const) {
+    if (value[key] === undefined) continue;
+    if (typeof value[key] !== 'string' || value[key].length > SUPPLY_COUNT_INPUT_LIMIT) return null;
+    out[key] = value[key];
+  }
+  if (value.churchAura !== undefined) {
+    if (
+      !Array.isArray(value.churchAura) ||
+      value.churchAura.length > 4 ||
+      value.churchAura.some((r) => typeof r !== 'string' || !(LEDGER_RESOURCE_ORDER as readonly string[]).includes(r)) ||
+      new Set(value.churchAura).size !== value.churchAura.length
+    )
+      return null;
+    out.churchAura = LEDGER_RESOURCE_ORDER.filter((r) => (value.churchAura as GatherRes[]).includes(r));
+  }
+  for (const key of ['vineyards', 'paperMoney', 'tuntian'] as const) {
+    if (value[key] === undefined) continue;
+    if (typeof value[key] !== 'boolean') return null;
+    out[key] = value[key];
+  }
+  return out;
+}
+
 function validPlanSupply(value: unknown): ProductionSupplyConfig | null {
   if (!object(value) || value.enabled !== true || Object.keys(value).some((key) => !SUPPLY_PLAN_KEYS.has(key))) return null;
   if (value.relics !== undefined && (typeof value.relics !== 'string' || value.relics.length > SUPPLY_COUNT_INPUT_LIMIT)) return null;
@@ -108,7 +140,12 @@ function validPlanSupply(value: unknown): ProductionSupplyConfig | null {
       new Set(value.fishTechs).size !== value.fishTechs.length)
   )
     return null;
-  if (value.civSpecific !== undefined && (!object(value.civSpecific) || Object.keys(value.civSpecific).length !== 0)) return null;
+  let parsedCivSpecific: ProductionCivSupplyConfig | undefined;
+  if (value.civSpecific !== undefined) {
+    const validated = validCivSpecific(value.civSpecific);
+    if (!validated) return null;
+    if (Object.keys(validated).length > 0) parsedCivSpecific = validated;
+  }
   return {
     ...DEFAULT_PRODUCTION_SUPPLY,
     enabled: true,
@@ -121,7 +158,7 @@ function validPlanSupply(value: unknown): ProductionSupplyConfig | null {
     ...(typeof value.foodTask === 'string' ? { foodTask: value.foodTask as ProductionSupplyConfig['foodTask'] } : {}),
     ...(typeof value.mahayana === 'boolean' ? { mahayana: value.mahayana } : {}),
     ...(typeof value.grandTrunkRoad === 'boolean' ? { grandTrunkRoad: value.grandTrunkRoad } : {}),
-    ...(object(value.civSpecific) ? { civSpecific: {} } : {}),
+    ...(parsedCivSpecific ? { civSpecific: parsedCivSpecific } : {}),
   };
 }
 
