@@ -570,4 +570,23 @@ describe('issue 1849 dual-mode codecs, pruning, cross-tool isolation, and 1v1 bo
     expect(mayanHtml).toContain('<span class="num nw">0.81 × 1.15 = 0.9315</span>');
     expect(mayanHtml).toContain('<span class="num nw">15%</span>');
   });
+
+  it('Issue 1894: ProductionWarningText 在普通数值与乘等式两分支均优先完整包裹「人口」并保留「人」与既有单位', () => {
+    const plainHtml = renderToStaticMarkup(createElement(ProductionWarningText, { text: '占用 12 人口，单位折算 0.9 人口，另含 12 人与 25 食。' }));
+    expect(plainHtml).toBe(
+      '占用 <span class="num nw">12 人口</span>，单位折算 <span class="num nw">0.9 人口</span>，另含 <span class="num nw">12 人</span>与 <span class="num nw">25 食</span>。',
+    );
+
+    const exprHtml = renderToStaticMarkup(createElement(ProductionWarningText, { text: '每波 3 × 4 = 12 人口，编组 3 × 4 = 12 人。' }));
+    expect(exprHtml).toBe('每波 <span class="num nw">3 × 4 = 12 人口</span>，编组 <span class="num nw">3 × 4 = 12 人</span>。');
+
+    const mixedHtml = renderToStaticMarkup(
+      createElement(ProductionWarningText, {
+        text: '测试（该加成另含农田采集 −5%、伐木 +10%）：需 100 木、2130 食物、25 食、0.95 倍率、15% 与 12 人口。',
+      }),
+    );
+    expect(mixedHtml).toBe(
+      '测试（该加成另含<span class="num nw">农田采集 −5%</span>、<span class="num nw">伐木 +10%</span>）：需 <span class="num nw">100 木</span>、<span class="num nw">2130 食物</span>、<span class="num nw">25 食</span>、<span class="num nw">0.95 倍率</span>、<span class="num nw">15%</span> 与 <span class="num nw">12 人口</span>。',
+    );
+  });
 });

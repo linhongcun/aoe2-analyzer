@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 const EXTRA_DETAIL_RE = /(（该加成另含[^）]+）)/g;
 const EXTRA_PREFIX = '（该加成另含';
 const NUM_UNIT_RE =
-  /(\d+(?:\.\d+)?(?:\s*[×=]\s*\d+(?:\.\d+)?)+(?:\s*(?:木|食物|食|金|石|格|人|艘|座|件|人口|倍率|%))?|[+−-]?\d+(?:\.\d+)?\s*(?:木|食物|食|金|石|格|人|艘|座|件|人口|倍率|%))/g;
+  /(\d+(?:\.\d+)?(?:\s*[×=]\s*\d+(?:\.\d+)?)+(?:\s*(?:木|食物|食|金|石|格|人口|人|艘|座|件|倍率|%))?|[+−-]?\d+(?:\.\d+)?\s*(?:木|食物|食|金|石|格|人口|人|艘|座|件|倍率|%))/g;
 
 function renderDefaultPlain(segment: string): ReactNode {
   const parts = segment.split(NUM_UNIT_RE);
