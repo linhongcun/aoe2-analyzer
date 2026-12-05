@@ -53,6 +53,7 @@ const ROUTE_IDS = [
   'teutons-paladin-skirmisher',
   'teutons-halberdier-handcannon',
   'teutons-elite-knight-skirmisher',
+  'teutons-handcannon-tower-heavy-cavalry',
   'franks-paladin-skirmisher',
   'franks-heavy-mounted-crossbow-light-cav',
   'franks-throwing-axeman-light-cav',
@@ -147,9 +148,9 @@ const routes = civFormationContent.flatMap((entry) => entry.routes.map((route) =
 const clone = <T>(value: T): T => structuredClone(value);
 
 describe('Issue 1758 minimal civ formation skeleton', () => {
-  it('keeps exact 56 civ and 121 route manifest, ordering, taxonomy, weakness and byte budget', () => {
+  it('keeps exact 56 civ and 122 route manifest, ordering, taxonomy, weakness and byte budget', () => {
     expect(civFormationContent).toHaveLength(56);
-    expect(routes).toHaveLength(121);
+    expect(routes).toHaveLength(122);
     expect(routes.map(([, route]) => route.id)).toEqual(ROUTE_IDS);
     for (const entry of civFormationContent) expect(new Set(entry.routes.map((route) => route.id)).size).toBe(entry.routes.length);
     for (const [, route] of routes) {
@@ -157,8 +158,8 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
       expect(route.weakness.length).toBeLessThanOrEqual(60);
     }
     expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(7);
-    expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(10);
-    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(13);
+    expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(11);
+    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(14);
     expect(routes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
   });
@@ -474,7 +475,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     expect(lightCavalry.errors.length).toBeGreaterThan(0);
   });
 
-  it('projects and validates all 121 runtime duel and production links', async () => {
+  it('projects and validates all 122 runtime duel and production links', async () => {
     const forbidden = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const originallyUnlinked = new Set([
       'monaspa-towers',
@@ -528,7 +529,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
         expect(view.productionHref).not.toContain('1260');
       }
     }
-    expect({ single, mixed }).toEqual({ single: 18, mixed: 103 });
+    expect({ single, mixed }).toEqual({ single: 18, mixed: 104 });
     for (const id of originallyUnlinked) expect(ROUTE_IDS).toContain(id);
   }, 30000);
 });

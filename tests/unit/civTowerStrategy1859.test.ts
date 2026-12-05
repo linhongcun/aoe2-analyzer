@@ -112,9 +112,10 @@ describe('Issue 1859 China and Jurchens tower rotation strategy', () => {
   });
 
   it('keeps every other civilization and non-target route byte-for-byte equivalent under canonical serialization', () => {
+    const knownTowerRoutes = new Set(['china-chu-ko-nu', 'jurchens-fire-lancer-tower', 'teutons-handcannon-tower-heavy-cavalry']);
     const stripped = civFormationContent.map((entry) => ({
       ...entry,
-      routes: entry.routes.filter((route) => route.id !== 'china-chu-ko-nu' && route.id !== 'jurchens-fire-lancer-tower'),
+      routes: entry.routes.filter((route) => !knownTowerRoutes.has(route.id)),
     }));
     const canonical = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(canonical);

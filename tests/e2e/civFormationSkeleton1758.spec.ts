@@ -206,3 +206,49 @@ test('Issue 1857 西西里驻军与含征招双线深链可复开', async ({ pag
   await expect(rows.nth(1)).toContainText('木材 73.89/分钟；黄金 133/分钟');
   await expectNoErrors(page, errors);
 });
+
+test('Issue 1860 条顿四路线页签、新旧锚点与 360px 无溢出', async ({ page }) => {
+  const errors = watch(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/civ/Teutons#formations');
+  const section = page.locator('#formations');
+  await expect(section.getByRole('tab')).toHaveCount(4);
+
+  await section.getByRole('tab').nth(3).click();
+  await expect(section.getByRole('tab', { selected: true })).toContainText('火枪驻塔');
+  await expect(section).toContainText('必配主力');
+  await expect(section).toContainText('火枪手');
+  await expect(section).toContainText('择一搭档');
+  await expect(section).toContainText('方案 1');
+  await expect(section).toContainText('重装骑士');
+  await expect(section).toContainText('方案 2');
+  await expect(section).toContainText('游侠');
+  await expect(section).toContainText('关键支点');
+  await expect(section).toContainText('大型箭塔');
+  await expect(section).toContainText('核心短板');
+  await expect(section).toContainText('无轻骑且缺畜牧');
+  await expect(section.locator('.formation-action')).toHaveCount(2);
+  const keep = section.locator('#formation-teutons-handcannon-tower-heavy-cavalry-building-235');
+  await expect(keep).toBeVisible();
+  expect(await keep.getAttribute('href')).toContain('/building/235?civ=Teutons');
+
+  const anchors = [
+    ['teutons-paladin-skirmisher', '游侠＋精锐掷矛手'],
+    ['teutons-halberdier-handcannon', '长戟兵＋火枪手'],
+    ['teutons-elite-knight-skirmisher', '精锐条顿骑士＋精锐掷矛手'],
+    ['teutons-handcannon-tower-heavy-cavalry', '火枪驻塔＋已有重骑'],
+  ] as const;
+  for (const [id, title] of anchors) {
+    await page.goto(`./#/civ/Teutons#formation-${id}`);
+    await expect(section.getByRole('tab', { selected: true })).toContainText(title);
+    await expect(page.locator(`#formation-${id}`)).toBeVisible();
+  }
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('./#/civ/Teutons#formation-teutons-handcannon-tower-heavy-cavalry');
+  await expect(section.getByRole('tab')).toHaveCount(4);
+  await expect(section.getByRole('tab', { selected: true })).toContainText('火枪驻塔');
+  await expect(section).toContainText('大型箭塔');
+  await expect(section.locator('.formation-action')).toHaveCount(2);
+  await expectNoErrors(page, errors);
+});
