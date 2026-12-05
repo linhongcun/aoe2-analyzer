@@ -1,15 +1,14 @@
-/* issue 1779：单位详情右栏吸顶权威造价、快速倍乘与实算入口卡片（零导入 RealCost / SimPanel，守住 headingScope364）。 */
-import { useState } from 'react';
+/* issue 1881：单位详情右栏吸顶权威造价、单建筑持续出兵所需村民与持续生产直达卡片（零导入 RealCost / SimPanel，守住 headingScope364）。 */
 import { Link } from 'react-router-dom';
-import { encodeTrainTotal } from '../../../domain/trainTotal';
-import { unitTrainCount } from '../../../domain/trainBatch';
-import type { Civ, Unit, UnitForm } from '../../../domain/types';
-import { canPreviewUnitBatch } from '../../../domain/unitBatchPreview';
+import type { Core } from '../../../data';
+import type { Civ, Trees, Unit, UnitForm } from '../../../domain/types';
 import type { discountView } from '../../../domain/unitDetailView';
+import { computeUnitSustainedPreview } from '../../../domain/unitSustainedPreview';
 import { Icon } from '../../../shared/ui/Icon';
 import { CatalogCostColumn } from './unitDetailParts';
-import { UnitBatchPreview } from './UnitBatchPreview';
 import { FormAccess } from './UnitForms';
+import { UnitSustainedPreview } from './UnitSustainedPreview';
+import './unit-sustained-preview.css';
 
 interface UnitCostSidebarCardProps {
   readonly u: Unit;
@@ -23,6 +22,9 @@ interface UnitCostSidebarCardProps {
   readonly buildingLabel: string;
   readonly context: Civ | undefined;
   readonly canTrain: boolean;
+  readonly core: Core;
+  readonly trees: Trees | null;
+  readonly treesPending: boolean;
   readonly workspace: boolean;
   readonly simTabHref: string;
   readonly openSim: () => void;
@@ -41,31 +43,26 @@ export function UnitCostSidebarCard({
   buildingLabel,
   context,
   canTrain,
+  core,
+  trees,
+  treesPending,
   workspace,
   simTabHref,
   openSim,
   siegeHref,
 }: UnitCostSidebarCardProps) {
-  const [countState, setCountState] = useState<{ unitId: number; count: number }>({ unitId: u.id, count: 1 });
-  const count = countState.unitId === u.id ? countState.count : 1;
-  const setCount = (next: number) => setCountState({ unitId: u.id, count: next });
+  const sustainedPreview = computeUnitSustainedPreview({
+    u,
+    core,
+    trees,
+    treesPending,
+    context,
+    canTrain,
+    isAlternateForm: Boolean(alternate),
+    routeAge,
+  });
 
-  const tc = unitTrainCount(u);
-  const effectiveCost = discount.kind === 'price' ? discount.cost : u.cost;
-  const cannotTrainForCiv = Boolean(context && !canTrain);
-  const showBatch = canPreviewUnitBatch({ isAlternateForm: Boolean(alternate), cannotTrainForCiv, effectiveCost });
-
-  const trainTotalHref =
-    context && canTrain
-      ? '/production?' +
-        encodeTrainTotal({
-          civ: context.en,
-          age: Math.max(displayAge, routeAge ?? displayAge),
-          ageRaw: null,
-          techs: [],
-          rows: [{ unit: u.id, qty: String(count * tc) }],
-        })
-      : '/production?mode=train-total';
+  const productionHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.productionHref : '/production';
 
   const simCta = (
     <Link
@@ -95,11 +92,11 @@ export function UnitCostSidebarCard({
   return (
     <div className="ud-cost-col ds-card" data-t="unit-aside">
       <CatalogCostColumn u={u} discount={discount} displayAge={displayAge} buildingLabel={buildingLabel} />
-      {showBatch && <UnitBatchPreview effectiveCost={effectiveCost} trainSeconds={u.tt} trainCount={tc} count={count} onCountChange={setCount} />}
+      {sustainedPreview && <UnitSustainedPreview preview={sustainedPreview} />}
       <div className="ud-aside-ctas">
         {simCta}
-        <Link className="ds-cta-secondary" data-t="unit-aside-train-total" to={trainTotalHref}>
-          训练总价实算
+        <Link className="ds-cta-secondary" data-t="unit-aside-production" to={productionHref}>
+          持续生产计算
         </Link>
         {u.id !== 1942 && Boolean(siegeHref) && (
           <nav className="ud-tools" aria-label="本页相关工具">
