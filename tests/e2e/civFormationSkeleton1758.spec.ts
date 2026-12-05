@@ -133,3 +133,76 @@ test('Issue 1758 390px 单列紧凑布局与单行双按钮', async ({ page }) =
   expect(Math.round(first!.y)).toBe(Math.round(second!.y));
   await expectNoErrors(page, errors);
 });
+
+test('Issue 1857 西西里双路线页签、城楼支点与旧新锚点（1280 & 360）', async ({ page }) => {
+  const errors = watch(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/civ/Sicilians#formations');
+  const section = page.locator('#formations');
+  await expect(section.getByRole('tab')).toHaveCount(2);
+  await expect(section.getByRole('tab', { selected: true })).toContainText('精锐萨金特卫兵');
+  await expect(section).toContainText('轻型骑兵');
+
+  await section.getByRole('tab').nth(1).click();
+  await expect(section.getByRole('tab', { selected: true })).toContainText('前线城楼＋劲弩手＋轻型骑兵');
+  await expect(section).toContainText('主力兵种');
+  await expect(section).toContainText('劲弩手');
+  await expect(section).toContainText('轻型骑兵');
+  await expect(section).toContainText('关键支点');
+  await expect(section).toContainText('城楼');
+  await expect(section).toContainText('核心短板');
+  await expect(section.locator('.formation-action')).toHaveCount(2);
+  const donjon = section.locator('#formation-sicilians-donjon-arbalester-light-cavalry-building-1665');
+  await expect(donjon).toBeVisible();
+  expect(await donjon.getAttribute('href')).toContain('/building/1665?civ=Sicilians');
+
+  await page.goto('./#/civ/Sicilians#formation-sicilians-donjon-arbalester-light-cavalry');
+  await expect(section.getByRole('tab', { selected: true })).toContainText('前线城楼＋劲弩手＋轻型骑兵');
+  await expect(page.locator('#formation-sicilians-donjon-arbalester-light-cavalry')).toBeVisible();
+
+  await page.goto('./#/civ/Sicilians#formation-sicilians-serjeant-light-cavalry');
+  await expect(section.getByRole('tab', { selected: true })).toContainText('精锐萨金特卫兵');
+  await expect(page.locator('#formation-sicilians-serjeant-light-cavalry')).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('./#/civ/Sicilians#formations');
+  await expect(section.getByRole('tab')).toHaveCount(2);
+  await section.getByRole('tab').nth(1).click();
+  await expect(section.getByRole('tab', { selected: true })).toContainText('前线城楼＋劲弩手＋轻型骑兵');
+  await expect(section).toContainText('城楼');
+  await expectNoErrors(page, errors);
+});
+
+test('Issue 1857 西西里驻军与含征招双线深链可复开', async ({ page }) => {
+  const errors = watch(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const garrisonBase = './#/building/1665?tab=garrison&gv=2&civ=Sicilians&age=4&gtechs=199,200,201,47,608&army=';
+  const cases = [
+    { army: '', total: '3', extra: '0', used: '0' },
+    { army: '492:10:e', total: '11', extra: '8', used: '10' },
+    { army: '492:6:e,83:4:e', total: '11', extra: '8', used: '10' },
+    { army: '492:5:e,83:5:e', total: '10', extra: '7', used: '10' },
+  ];
+  for (const item of cases) {
+    await page.goto(`${garrisonBase}${item.army}`);
+    await expect(page.getByTestId('garrison-preview')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('参数无效');
+    await expect(page.getByTestId('garrison-base')).toHaveText('3');
+    await expect(page.getByTestId('garrison-extra')).toHaveText(item.extra);
+    await expect(page.getByTestId('garrison-total')).toHaveText(item.total);
+    await expect(page.getByTestId('garrison-used')).toHaveText(item.used);
+    await expect(page.getByTestId('garrison-preview')).toContainText('12 箭');
+  }
+
+  await page.goto('./#/production?civ=Sicilians&age=4&walk=3&farm=1&techs=13,14,47,55,182,202,203,213,249,278,279,315,373&rows=546:101:1,492:87:1');
+  await expect(page.getByTestId('production-page')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('参数无效');
+  await expect(page.locator('.production-errors')).toHaveCount(0);
+  const rows = page.getByTestId('production-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('轻型骑兵');
+  await expect(rows.nth(0)).toContainText('食物 212.8/分钟');
+  await expect(rows.nth(1)).toContainText('劲弩手');
+  await expect(rows.nth(1)).toContainText('木材 73.89/分钟；黄金 133/分钟');
+  await expectNoErrors(page, errors);
+});
