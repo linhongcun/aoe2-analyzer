@@ -450,7 +450,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (observer) {
       born++;
       steadyObserverVils++;
-      return null;
+      const t = customRuntime?.observerTask() ?? null;
+      if (t) alloc[t]++;
+      else idleVils++;
+      return t;
     }
     const t = queue.shift();
     if (t) alloc[t]++;

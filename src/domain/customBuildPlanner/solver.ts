@@ -37,7 +37,7 @@ function initialParams(goal: NormalizedCustomBuildGoal, steady: ReturnType<typeo
   let added = 0;
   if (goal.targetAge === 2) click = Math.max(18, Math.min(28, total));
   else {
-    click = goal.civ === 'Bengalis' ? Math.max(20, Math.min(24, total - 6)) : Math.max(24, Math.min(28, total - 6));
+    click = goal.civ === 'Bengalis' ? Math.max(20, Math.min(24, total - 4)) : Math.max(24, Math.min(28, total - 6));
     added = Math.max(0, Math.min(12, total - click));
   }
   const ov = goal.overrides;
@@ -263,6 +263,17 @@ export function solveCustomBuildPlan(
         params.landing.food += 1;
       }
     } else params.transitionFarms += 1;
+  }
+
+  if (finalOrder && finalTimeline) {
+    const constructionTcTime = goal.civ === 'Cumans' && goal.targetAge === 2 ? 270 : 150;
+    const finalCustom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, { 82: 20, 109: 5 }, farm);
+    finalCustom.initialCompletedTechs = [];
+    finalCustom.skipErrorBand = false;
+    const supportNow = simSupport(eco, goal.civ, supportSeeds);
+    const simCiv = goal.civ !== 'Generic' && !supportNow.supported ? 'Generic' : goal.civ;
+    finalTimeline = simulateBuild(finalOrder, simCiv, eco, upgradeData(ctx), goal.simParams, finalCustom);
+    finalEval = evaluate(goal, steady, [], finalTimeline);
   }
 
   const support = simSupport(eco, goal.civ, supportSeeds);

@@ -83,6 +83,13 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
   let darkMaxSingleTcIdleSec = 0;
   let feudalReachAt: number | null = null;
   let targetAgeReachedAt: number | null = null;
+  const observerPlan = custom.steadyObserverAllocation;
+  const observerTasks = observerPlan
+    ? (['food', 'wood', 'gold', 'stone'] as const).flatMap((res) =>
+        Array.from({ length: Math.max(0, Math.round(observerPlan[res] ?? 0)) }, () => (res === 'food' ? 'farm' : res) as Task),
+      )
+    : [];
+  let observerCursor = 0;
 
   const farmCapacity = () => {
     let capacity = custom.farm.baseCapacity;
@@ -342,6 +349,10 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         targetAgeReachedAt = r1(at);
         steadyStartAt ??= r1(at);
       }
+    },
+    observerTask() {
+      if (!observerTasks.length) return null;
+      return observerTasks[observerCursor++ % observerTasks.length] ?? null;
     },
     shouldKeepTcVillagers() {
       return steadyStartAt !== null && desired.some((slot) => slot.unitId === 83 && slot.buildingId === 109);

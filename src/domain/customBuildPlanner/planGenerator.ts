@@ -217,14 +217,13 @@ export function generateCandidateOrder(goal: NormalizedCustomBuildGoal, _steady:
     const cstep = steps.at(-1)!;
     cstep.phase = 'castle-click';
     const preTarget = { ...params.landing };
-    if (goal.requiredBuildings.some((x) => x.buildingId === 82)) preTarget.stone = Math.max(preTarget.stone, 12);
-    else if (goal.requiredBuildings.some((x) => x.buildingId === 109)) preTarget.stone = Math.max(preTarget.stone, 5);
+    if (goal.requiredBuildings.some((x) => x.buildingId === 82)) preTarget.stone = Math.max(preTarget.stone, 8);
+    else if (goal.requiredBuildings.some((x) => x.buildingId === 109)) preTarget.stone = Math.max(preTarget.stone, 3);
     const finalVils = castleClick;
     const reserveStone = preTarget.stone;
-    const baseTotal = Math.max(1, params.landing.food + params.landing.wood + params.landing.gold);
     const rest = Math.max(1, finalVils - reserveStone);
-    preTarget.food = Math.max(1, Math.floor((params.landing.food / baseTotal) * rest));
-    preTarget.wood = Math.max(1, Math.floor((params.landing.wood / baseTotal) * rest));
+    preTarget.food = Math.max(1, Math.ceil(rest * 0.65));
+    preTarget.wood = Math.max(1, Math.ceil(rest * 0.15));
     preTarget.gold = Math.max(0, rest - preTarget.food - preTarget.wood);
     const initialDarkFarms = Math.min(1, params.transitionFarms);
     const preCastleFarms = Math.max(0, params.landing.food - initialDarkFarms);
@@ -295,6 +294,7 @@ export function makeCustomSimOptions(
       upgradeMultiplier: farm.upgradeMultiplier,
       pendingReason: farm.pendingReason,
     },
+    steadyObserverAllocation: params.landing,
     steadyProduction: steady.productionLines.map((line: SteadyStateSummary['productionLines'][number]) => ({
       unitId: line.unitId,
       buildingId: line.buildingId,

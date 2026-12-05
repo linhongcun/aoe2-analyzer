@@ -292,6 +292,7 @@ export interface CustomSimOptions {
   naturalFood: NaturalFoodConfig;
   farm: CustomFarmConfig;
   steadyProduction: CustomSteadyProductionSlot[];
+  steadyObserverAllocation?: Partial<Record<Res, number>>;
   trainingSites: Record<number, number[]>;
   builderPlans: BuilderPlan[];
   initialCompletedTechs?: number[];
