@@ -10,6 +10,7 @@ export { marketStonePlan } from './customBuildPlanner/planAdvanced';
 export type {
   BuilderPlan,
   CustomBuildGoal,
+  CustomBuildMapContext,
   CustomBuildOverrides,
   CustomFarmConfig,
   CustomMarketGoal,

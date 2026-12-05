@@ -2,13 +2,17 @@ import type { ReactNode, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type { BuildOrder } from '../../domain/buildOrder';
 import type { MissingCoreUnit } from '../../domain/buildFeasibility';
+import { BUILD_MAP_TIER_LABELS, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import { buildsPath } from '../../domain/buildRoute';
+import type { DistanceTier } from '../../domain/mapModelTypes';
 import { simSupport, simSupportNote, simSupportTitle } from '../../domain/simSupport';
 import { Settings2 } from 'lucide-react';
 import { Icon } from '../../shared/ui/Icon';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { settingsChangedCount } from './TimelineSettings';
 import type { TimelineQuery } from './useTimelineSettings';
+
+const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
 
 function missingSuffix(missing: readonly MissingCoreUnit[]) {
   return missing.length ? `（不适用：缺${missing.map((unit) => unit.zh).join('、')}）` : '';
@@ -34,6 +38,9 @@ export function TimelineControls({
   civZh,
   noKnights,
   branchPath,
+  mapEnv,
+  onSelectMap,
+  onSelectTier,
 }: {
   orders: readonly BuildOrder[];
   bo: BuildOrder;
@@ -48,8 +55,11 @@ export function TimelineControls({
   civZh: string;
   noKnights: boolean;
   branchPath: (id: string) => string;
+  mapEnv?: ResolvedBuildMapEnv;
+  onSelectMap?: (mapId: string | null) => void;
+  onSelectTier?: (tier: DistanceTier) => void;
 }) {
-  const changed = settingsChangedCount(q);
+  const changed = settingsChangedCount(q, mapEnv);
   const isBranch = bo.id === 'fast-castle-boom' || bo.id === 'fast-castle-knights';
   const boom = orders.find((order) => order.id === 'fast-castle-boom');
   const knights = orders.find((order) => order.id === 'fast-castle-knights');
@@ -122,6 +132,36 @@ export function TimelineControls({
             ))}
           </select>
         </label>
+        {mapEnv && onSelectMap && onSelectTier && (
+          <div className="tl-map-ctl tl-desk-only">
+            <label className="tl-ctl">
+              <span className="tl-ctl-label">地图环境</span>
+              <select aria-label="地图环境" value={mapEnv.mapId ?? ''} onChange={(e) => onSelectMap(e.target.value || null)}>
+                <option value="">通用标准陆图</option>
+                {MODELED_BUILD_MAPS.map((m) => (
+                  <option key={m.mapId} value={m.mapId}>
+                    {m.name} 1v1
+                  </option>
+                ))}
+              </select>
+            </label>
+            {mapEnv.mapId && (
+              <div className="tl-seg" role="radiogroup" aria-label="布局档位">
+                {TIERS.map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    role="radio"
+                    aria-checked={mapEnv.tier === tier}
+                    onClick={() => onSelectTier(tier)}
+                  >
+                    {BUILD_MAP_TIER_LABELS[tier]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <div className="tl-chips tl-mob-only" role="radiogroup" aria-label="开局">
           {orders.map((order) => {
             const missing = missingById[order.id] ?? [];
@@ -158,7 +198,7 @@ export function TimelineControls({
               ))}
             </b>
             <p className="note">下方时间线仅作经济流程参考，建议返回挑选{civZh}可用开局。</p>
-            <Link className="tl-infeasible-link" to={buildsPath(q.civ)}>
+            <Link className="tl-infeasible-link" to={buildsPath(q.civ, mapEnv?.mapId ? { mapId: mapEnv.mapId, tier: mapEnv.tier } : null)}>
               查看{civZh}可用开局
               <Icon name="arrow-right" />
             </Link>

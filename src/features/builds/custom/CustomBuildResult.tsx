@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { civByEn, type Core } from '../../../data';
+import { getMapPhysicalModel } from '../../../data/mapModels';
+import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
+import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
 import { TimelineChart } from '../TimelineChart';
 import { TimelineSteps } from '../TimelineSteps';
 import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineModel';
@@ -86,6 +90,27 @@ export function CustomBuildResult({
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
   const hasOverrides = hasCustomOverrides(draft.overrides);
+  const mapModel = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
+  const mineReport = useMemo(() => {
+    if (!mapModel || !timeline?.mineralExtraction) return null;
+    const observationEndAt = result.trace?.observationEndAt ?? timeline.steps.at(-1)?.doneAt ?? 0;
+    const landingMiners = result.milestones?.landingVillagers ?? result.steadyState?.landingVillagers;
+    return evaluateBuildMineDepletion({
+      mapId: mapModel.mapId,
+      mapName: mapModel.name,
+      extraction: timeline.mineralExtraction,
+      allowExtrapolation: true,
+      observationEndAt,
+      landingMiners,
+      grossDrainPerVilPerMin: result.steadyState?.mineGrossDrainPerVilPerMin,
+    });
+  }, [mapModel, timeline, result]);
+  const depletedSteps = useMemo(() => {
+    if (!mineReport) return undefined;
+    const goldStep = mineReport.gold.status === 'depleted' ? mineReport.gold.depletedStep : null;
+    const stoneStep = mineReport.stone.status === 'depleted' ? mineReport.stone.depletedStep : null;
+    return goldStep !== null || stoneStep !== null ? { goldStep, stoneStep } : undefined;
+  }, [mineReport]);
   const buildingCostSummary = useMemo(() => {
     const totals = { food: 0, wood: 0, gold: 0, stone: 0 };
     for (const row of draft.buildings) {
@@ -136,6 +161,11 @@ export function CustomBuildResult({
             {civ?.zh ?? '通用'} · {targetZh}自定义开局
           </h3>
           <p className="note">
+            {mapModel && (
+              <>
+                {mapModel.name} 1v1 · {BUILD_MAP_TIER_LABELS[draft.tier]} ·{' '}
+              </>
+            )}
             数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距 <span className="num nw">{walkLabel}</span> ·{' '}
             <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
           </p>
@@ -315,6 +345,7 @@ export function CustomBuildResult({
               </span>
             </section>
           </div>
+          {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && (
             <ol className="cbo-turning">
@@ -348,6 +379,7 @@ export function CustomBuildResult({
             roam={roam}
             jump={jump}
             set={(key, value) => key === 'step' && setStep(value === null ? null : Number(value) - 1)}
+            depletedSteps={depletedSteps}
           />
           <p className="cbo-provenance">
             目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> ·

@@ -10,7 +10,7 @@ import { migrateMapListHold, resolveMapSurface, tokenForRaw, withMapListHold, wi
 import { mapMatchesQuery, selectMap } from './mapSelection';
 import './maps.css';
 
-const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbench'));
+const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbenchHost'));
 
 const GROUPS: Record<string, string> = {
   open: '开放陆图',
@@ -56,8 +56,8 @@ export default function Maps() {
   });
 
   useEffect(() => {
-    shareSearchRef.current = null;
-  }, [selected?.id]);
+    if (!physicalModel) shareSearchRef.current = null;
+  }, [physicalModel]);
 
   const handleWorkbenchParams = useCallback(
     (nextParams: URLSearchParams) => {

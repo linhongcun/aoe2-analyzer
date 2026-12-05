@@ -1,6 +1,9 @@
 /** 本地多方案收藏存储（issue 1846）：自建 localSlot，零 CORE 依赖，不改 sessionSlot.ts。 */
 import type { SimParams } from '../../../domain/buildSim';
 import type { CustomBuildGoal } from '../../../domain/customBuildPlanner';
+import { getMapPhysicalModel } from '../../../data/mapModels';
+import type { DistanceTier } from '../../../domain/mapModel';
+import { parseDistanceTier } from '../../../domain/buildMapEnv';
 
 export const SAVED_BUILDS_STORAGE_KEY = 'aoe2-custom-builds-v1';
 export const SAVED_BUILDS_VERSION = 1;
@@ -14,11 +17,17 @@ export interface RecalcNoticeMeta {
   modelVersion: string;
 }
 
+export interface SavedBuildMapEnv {
+  mapId: string;
+  tier: DistanceTier;
+}
+
 export interface SavedCustomBuild {
   id: string;
   name: string;
   goal: CustomBuildGoal;
   simParams: Partial<SimParams>;
+  mapEnv?: SavedBuildMapEnv;
   savedAt: number;
   updatedAt: number;
   savedModelVersion: string;
@@ -129,11 +138,20 @@ function parseSavedItem(raw: unknown): SavedCustomBuild | null {
   const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : savedAt;
   const savedModelVersion = typeof obj.savedModelVersion === 'string' && obj.savedModelVersion ? obj.savedModelVersion : 'unknown';
   const savedDataPatch = typeof obj.savedDataPatch === 'string' && obj.savedDataPatch ? obj.savedDataPatch : 'unknown';
+  let mapEnv: SavedBuildMapEnv | undefined;
+  if (obj.mapEnv && typeof obj.mapEnv === 'object' && !Array.isArray(obj.mapEnv)) {
+    const me = obj.mapEnv as Record<string, unknown>;
+    if (typeof me.mapId === 'string' && getMapPhysicalModel(me.mapId)) {
+      const parsedTier = parseDistanceTier(typeof me.tier === 'string' ? me.tier : null);
+      mapEnv = { mapId: me.mapId, tier: parsedTier.tier };
+    }
+  }
   return {
     id: obj.id,
     name: trimmedName,
     goal: deepClone(obj.goal),
     simParams: deepClone(simParams),
+    ...(mapEnv ? { mapEnv } : {}),
     savedAt,
     updatedAt,
     savedModelVersion,
@@ -216,6 +234,7 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
       name: string;
       goal: CustomBuildGoal;
       simParams?: Partial<SimParams>;
+      mapEnv?: SavedBuildMapEnv;
       modelVersion?: string;
       dataPatch?: string;
     },
@@ -231,6 +250,10 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
     const now = options.now ?? Date.now();
     const modelVersion = input.modelVersion ?? SAVED_BUILD_MODEL_VERSION;
     const dataPatch = input.dataPatch ?? currentDataPatchLabel();
+    const cleanMapEnv: SavedBuildMapEnv | undefined =
+      input.mapEnv && getMapPhysicalModel(input.mapEnv.mapId)
+        ? { mapId: input.mapEnv.mapId, tier: parseDistanceTier(input.mapEnv.tier).tier }
+        : undefined;
 
     if (existing) {
       const strategy = options.onDuplicate ?? 'ask';
@@ -246,10 +269,13 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
         };
       }
       if (strategy === 'overwrite') {
+        const { mapEnv: _prevMapEnv, ...existingRest } = existing;
+        void _prevMapEnv;
         const updated: SavedCustomBuild = {
-          ...existing,
+          ...existingRest,
           goal: deepClone(input.goal),
           simParams: deepClone(input.simParams ?? input.goal.simParams ?? {}),
+          ...(cleanMapEnv ? { mapEnv: cleanMapEnv } : {}),
           updatedAt: now,
           savedModelVersion: modelVersion,
           savedDataPatch: dataPatch,
@@ -266,6 +292,7 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
         name: suggestedName,
         goal: deepClone(input.goal),
         simParams: deepClone(input.simParams ?? input.goal.simParams ?? {}),
+        ...(cleanMapEnv ? { mapEnv: cleanMapEnv } : {}),
         savedAt: now,
         updatedAt: now,
         savedModelVersion: modelVersion,
@@ -284,6 +311,7 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
       name: trimmed,
       goal: deepClone(input.goal),
       simParams: deepClone(input.simParams ?? input.goal.simParams ?? {}),
+      ...(cleanMapEnv ? { mapEnv: cleanMapEnv } : {}),
       savedAt: now,
       updatedAt: now,
       savedModelVersion: modelVersion,

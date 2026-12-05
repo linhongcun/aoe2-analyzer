@@ -209,6 +209,9 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const simCiv = degraded ? 'Generic' : goal.civ;
   const finalCustom = makeCustomSimOptions(goal, steady, chosenParams, eco, constructionTcTime, buildingPop, farm, chosenPlan.builderPlans);
   finalCustom.skipErrorBand = false;
+  if (goal.mapContext?.mineCaps) {
+    finalCustom.mineCaps = goal.mapContext.mineCaps;
+  }
   const finalShape = checkShape(chosenPlan.order);
   const finalSemantic = finalShape.length ? [] : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
   const finalErrors = [...finalShape, ...finalSemantic];

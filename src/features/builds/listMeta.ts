@@ -3,13 +3,21 @@
 import { civByEn } from '../../data';
 import { CORE } from '../../data/core';
 import { ECO as eco } from '../../data/eco';
+import { getMapPhysicalModel } from '../../data/mapModels';
+import { extractMapSiteDistances, isWaterDependentBuildOrder } from '../../domain/buildMapEnv';
 import { simulateBuild } from '../../domain/buildSim';
 import type { BuildOrder } from '../../domain/buildOrder';
 import { classifyCivBuilds, missingCoreUnits, type CivBuildCatalog, type MissingCoreUnit } from '../../domain/buildFeasibility';
+import type { DistanceTier } from '../../domain/mapModelTypes';
 import { simSupport } from '../../domain/simSupport';
 import type { Civ } from '../../domain/types';
 import { AGE_ZH, mmss } from './timelineModel';
 import { UPS } from './upgrades';
+
+export interface CatalogMapEnv {
+  readonly mapId: string | null;
+  readonly tier: DistanceTier;
+}
 
 const AGE_KEY = ['', '', 'feudal', 'castle', 'imperial'] as const;
 
@@ -46,13 +54,18 @@ const simulationCiv = (civ: string) => {
 /** 供懒加载目录判断文明加成是否已完整计入模拟。 */
 export const civSimSupported = (civ: string): boolean => simSupport(civ);
 
-export function listMeta(bo: BuildOrder, civ = 'Generic'): ListMeta {
+export function listMeta(bo: BuildOrder, civ = 'Generic', mapEnv?: CatalogMapEnv): ListMeta {
   const valid = validCiv(civ);
   const simCiv = simulationCiv(civ);
-  const cacheKey = `${simCiv}\0${bo.id}`;
+  const model = mapEnv?.mapId ? (getMapPhysicalModel(mapEnv.mapId) ?? null) : null;
+  const tier = model ? (mapEnv?.tier ?? 'typical') : 'typical';
+  const envKey = model ? `${model.mapId}:${tier}` : 'generic';
+  const cacheKey = `${simCiv}\0${envKey}\0${bo.id}`;
   let time = timeCache.get(cacheKey);
   if (time === undefined) {
-    time = timeText(simulateBuild(bo, simCiv, eco, UPS).ageUps, bo.target.age);
+    const siteDistances = extractMapSiteDistances(model, tier);
+    const simParams = siteDistances ? { siteDistances } : undefined;
+    time = timeText(simulateBuild(bo, simCiv, eco, UPS, simParams).ageUps, bo.target.age);
     timeCache.set(cacheKey, time);
   }
   return {
@@ -69,13 +82,15 @@ export function classifyCatalogForCiv(civ: Pick<Civ, 'en' | 'op'>, orders: reado
   return classifyCivBuilds(civ, orders, CORE.unitById);
 }
 
-/** 目录批算：不可执行开局只补元信息，不花费完整三轮模拟。 */
-export function buildCatalogMeta(orders: readonly BuildOrder[], civEn = 'Generic'): Record<string, ListMeta> {
+/** 目录批算：不可执行或无水体冲突开局只补元信息，不花费完整三轮模拟。 */
+export function buildCatalogMeta(orders: readonly BuildOrder[], civEn = 'Generic', mapEnv?: CatalogMapEnv): Record<string, ListMeta> {
   const valid = validCiv(civEn);
+  const model = mapEnv?.mapId ? (getMapPhysicalModel(mapEnv.mapId) ?? null) : null;
+  const noWater = Boolean(model && !model.topology.hasWater);
   return Object.fromEntries(
     orders.map((bo) => {
       const missing = valid ? missingCoreUnits(bo, valid, CORE.unitById) : [];
-      if (missing.length > 0) {
+      if (missing.length > 0 || (noWater && isWaterDependentBuildOrder(bo))) {
         const simCiv = simulationCiv(civEn);
         return [
           bo.id,
@@ -89,7 +104,7 @@ export function buildCatalogMeta(orders: readonly BuildOrder[], civEn = 'Generic
           },
         ];
       }
-      return [bo.id, listMeta(bo, civEn)];
+      return [bo.id, listMeta(bo, civEn, mapEnv)];
     }),
   );
 }

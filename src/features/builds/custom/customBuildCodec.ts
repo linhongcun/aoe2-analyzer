@@ -7,6 +7,8 @@ import type {
   FeudalTransitionGoal,
 } from '../../../domain/customBuildPlanner';
 import type { Res } from '../../../domain/buildSim';
+import type { DistanceTier } from '../../../domain/mapModel';
+import { FISHING_SHIP_UNIT_ID, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
 import {
   cloneFeudalTransition,
   cloneMarketGoal,
@@ -30,6 +32,8 @@ export interface ProductionGoalRow {
 }
 export interface CustomBuildDraft {
   civ: string;
+  mapId: string | null;
+  tier: DistanceTier;
   targetAge: CustomTargetAge;
   buildings: MilestoneGoalRow[];
   ecoTechs: number[];
@@ -68,7 +72,7 @@ interface CustomBuildDecodeResult {
 
 const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov'] as const;
 const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov']);
-const RESERVED = new Set(['mode', 'civ', 'bo', ...CUSTOM_BUILD_KEYS]);
+const RESERVED = new Set(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const PHASES: CustomPhase[] = ['dark', 'feudal', 'castle', 'imperial'];
@@ -76,6 +80,8 @@ const RES4: Res[] = ['food', 'wood', 'gold', 'stone'];
 
 export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   civ: 'Generic',
+  mapId: null,
+  tier: 'typical',
   targetAge: 3,
   buildings: [],
   ecoTechs: [202],
@@ -187,6 +193,11 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     else notices.push('当前版本支持封建、城堡与帝王时代，链接中的目标时代已回落为城堡时代。');
   }
   const rules = rulesFor(civ, targetAge);
+  const mapEnv = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+  const mapId = mapEnv.mapId;
+  const tier = mapEnv.tier;
+  const hasWater = mapHasWater(mapId);
+  let removedWaterGoals = false;
 
   const buildings = new Map<number, number>();
   const rawBuildings = sp.get('bld');
@@ -200,6 +211,10 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       const rawId = Number(match[1]);
       const count = Number(match[2]);
       const id = rules.normalizeBuilding(civ, rawId);
+      if (!hasWater && WATER_BUILDING_IDS.has(id)) {
+        removedWaterGoals = true;
+        continue;
+      }
       if (!rules.isMilestoneAllowed(civ, targetAge, id)) {
         uniqNotice(notices, `落地建筑 ${rawId} 在当前文明或目标时代不可用，已移除。`);
         continue;
@@ -280,6 +295,10 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
         tcVillagers = Math.max(0, Math.min(tcCap, count));
         continue;
       }
+      if (!hasWater && (WATER_BUILDING_IDS.has(buildingId) || unitId === FISHING_SHIP_UNIT_ID)) {
+        removedWaterGoals = true;
+        continue;
+      }
       if (military.length >= 3) {
         removedProduction += 1;
         continue;
@@ -303,8 +322,9 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     }
     if (removedProduction > 0) uniqNotice(notices, '分享链接中不可训练、产地错配或超出 3 条的产兵项已自动移除。');
   }
+  if (removedWaterGoals) uniqNotice(notices, '当前地图不含可建船坞水体，已自动移除船坞/海军产兵目标。');
   if (tcVillagers === null && military.length === 0) {
-    if (rawProd !== null) uniqNotice(notices, '持续生产项全部无效，已回落为 1 座城镇中心训练村民。');
+    if (rawProd !== null && !removedWaterGoals) uniqNotice(notices, '持续生产项全部无效，已回落为 1 座城镇中心训练村民。');
     tcVillagers = 1;
   }
   const finalTc = tcVillagers ?? 0;
@@ -339,6 +359,8 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
   return {
     draft: {
       civ,
+      mapId,
+      tier,
       targetAge,
       buildings: buildingRows,
       ecoTechs: ecoTechs ?? [202],
@@ -389,6 +411,10 @@ export function encodeCustomBuildQuery(
   if (options.includeMode !== false) sp.set('mode', 'custom');
   if (options.generated) sp.set('v', '1');
   if (draft.civ !== 'Generic') sp.set('civ', draft.civ);
+  if (draft.mapId !== null) {
+    sp.set('map', draft.mapId);
+    if (draft.tier !== 'typical') sp.set('tier', draft.tier);
+  }
   if (draft.targetAge !== 3) sp.set('age', String(draft.targetAge));
   const buildings = sortedBuildings(draft.buildings).filter((x) => x.count > 0);
   if (buildings.length) sp.set('bld', buildings.map((x) => `${x.buildingId}:${x.count}`).join(','));
