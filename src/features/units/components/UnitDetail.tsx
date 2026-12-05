@@ -399,6 +399,9 @@ export default function UnitDetail() {
             buildingLabel={trainingBuildingLabel}
             context={context}
             canTrain={canTrain}
+            core={core}
+            trees={trees}
+            treesPending={resources.treesPending}
             workspace={workspace}
             simTabHref={simTabHref}
             openSim={openSim}

@@ -161,56 +161,104 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     }
   });
 
-  test('单位详情：受限单源倍乘（1/5/10/20/200、「单位」不折行、trainTotalHref 分支）、不可训练与子形态自动隐藏', async ({ page }) => {
+  test('单位详情：移除旧倍乘、单建筑持续出兵所需村民同源闭环与边界隐藏', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await openAt(page, '/unit/569', 'light');
-    const preview = page.locator('[data-t="unit-batch-preview"]');
-    await expect(preview).toBeVisible();
-    await expect(preview).toContainText('按当前页造价快速倍乘');
-    await expect(preview).toContainText('估算仅乘上方当前页单源造价，不含科技改价、建筑投入与住房上限。');
 
-    // 未选文明点击训练总价实算链接不回落默认不列颠
-    await expect(page.locator('[data-t="unit-aside-train-total"]')).toHaveAttribute('href', '#/production?mode=train-total');
-    // 切换预设 10 个，且支持 Backspace 清空后键入 25 不拼出 125
-    await preview.getByRole('button', { name: '10 个' }).click();
-    await expect(preview.locator('[data-t="unit-batch-summary"]')).toContainText('10 单位');
-    const countInput = preview.getByLabel('快速倍乘数量');
-    await countInput.click();
-    await page.keyboard.press('Backspace');
-    await page.keyboard.press('Backspace');
-    await page.keyboard.type('25');
-    await expect(countInput).toHaveValue('25');
-    await expect(preview.locator('[data-t="unit-batch-summary"]')).toContainText('25 单位');
+    // 1. 旧控件彻底下线 & 2. 单文明自动锁定 + 同源闭环（弗拉芒民兵 1699）
+    await openAt(page, '/unit/1699', 'light');
+    await expect(page.locator('[data-t="unit-batch-preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-aside-train-total"]')).toHaveCount(0);
+    await expect(page.locator('#unit')).not.toContainText('按当前页造价快速倍乘');
+    await expect(page.locator('#unit')).not.toContainText('训练总价实算');
+
+    const flemishPreview = page.locator('[data-t="unit-sustained-preview"]');
+    await expect(flemishPreview).toBeVisible();
+    await expect(flemishPreview).toContainText('1 座兵营不停出兵');
+    await expect(flemishPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 11 名村民');
+    await expect(flemishPreview.locator('[data-t="usp-res-food"]')).toContainText('农田 5 人');
+    await expect(flemishPreview.locator('[data-t="usp-res-gold"]')).toContainText('采金 6 人');
+    await expect(flemishPreview.locator('[data-t="usp-basis"]')).toContainText('勃艮第 · 封建时代');
+
+    const prodCta = page.locator('[data-t="unit-aside-production"]');
+    await expect(prodCta).toHaveText('持续生产计算');
+    const flemishHref = await prodCta.getAttribute('href');
+    expect(flemishHref).toContain('civ=Burgundians');
+    expect(flemishHref).toContain('age=2');
+    expect(flemishHref).toContain('rows=1699%3A12%3A1');
     await assertNoOverflowAndNoNwWrap(page, '.ud-cost-col');
 
-    // 选法兰克后，训练总价实算携带 civ=Franks 与 units=569:10
-    await openAt(page, '/unit/569?civ=Franks', 'light');
-    await page.locator('[data-t="unit-batch-preview"]').getByRole('button', { name: '10 个' }).click();
-    const franksHref = await page.locator('[data-t="unit-aside-train-total"]').getAttribute('href');
-    expect(franksHref).toContain('mode=train-total');
-    expect(franksHref).toContain('civ=Franks');
-    expect(franksHref).toContain('units=569%3A10');
+    await prodCta.click();
+    await expect(page).toHaveURL(/#\/production\?/);
+    await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    await expect(page.getByTestId('production-resource-Food')).toContainText('5 人');
+    await expect(page.getByTestId('production-resource-Gold')).toContainText('6 人');
 
-    // 成对单位（图皮 2579）快捷预设显示「N 批」，实算链接仍传总产量 count * tc
+    // 3. 火药必需前置门控（土耳其火枪手 5）
+    await openAt(page, '/unit/5?civ=Turks', 'light');
+    const turksPreview = page.locator('[data-t="unit-sustained-preview"]');
+    await expect(turksPreview).toBeVisible();
+    await expect(turksPreview).toContainText('1 座靶场不停出兵');
+    await expect(turksPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 10 名村民');
+    await expect(turksPreview.locator('[data-t="usp-basis"]')).toContainText('含前置：化学');
+    const turksHref = await page.locator('[data-t="unit-aside-production"]').getAttribute('href');
+    expect(turksHref).toContain('civ=Turks');
+    expect(turksHref).toContain('techs=47');
+    expect(turksHref).toContain('rows=5%3A87%3A1');
+
+    await page.locator('[data-t="unit-aside-production"]').click();
+    await expect(page).toHaveURL(/#\/production\?/);
+    await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    await expect(page.getByTestId('production-resource-Food')).toContainText('4 人');
+    await expect(page.getByTestId('production-resource-Gold')).toContainText('6 人');
+
+    // 4. 有文明未计入经济告警短提示（法兰克骑士 38）
+    await openAt(page, '/unit/38?civ=Franks', 'light');
+    const franksPreview = page.locator('[data-t="unit-sustained-preview"]');
+    await expect(franksPreview).toBeVisible();
+    await expect(franksPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 14 名村民');
+    await expect(franksPreview.locator('[data-t="usp-warn"]')).toContainText('部分经济机制未计入，详见持续生产。');
+
+    // 5. 未选文明通用基准（不伪造默认文明）：骑士 38 与游侠 569
+    for (const route of ['/unit/38', '/unit/569']) {
+      await openAt(page, route, 'light');
+      await expect(page.locator('[data-t="unit-batch-preview"]')).toHaveCount(0);
+      await expect(page.locator('[data-t="unit-aside-train-total"]')).toHaveCount(0);
+      const genericPreview = page.locator('[data-t="unit-sustained-preview"]');
+      await expect(genericPreview).toBeVisible();
+      await expect(genericPreview.locator('[data-t="usp-basis"]')).toContainText('通用基准（未选文明）');
+      await expect(genericPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 14 名村民');
+      await expect(page.locator('[data-t="unit-aside-production"]')).toHaveAttribute('href', '#/production');
+    }
+
+    // 6. 成对训练单位（图皮黑檀木步弓手 2579）
     await openAt(page, '/unit/2579?civ=Tupi', 'light');
-    await page.locator('[data-t="unit-batch-preview"]').getByRole('button', { name: '5 批' }).click();
-    const pairHref = await page.locator('[data-t="unit-aside-train-total"]').getAttribute('href');
-    expect(pairHref).toContain('units=2579%3A10');
+    const tupiPreview = page.locator('[data-t="unit-sustained-preview"]');
+    await expect(tupiPreview).toBeVisible();
+    await expect(tupiPreview).toContainText('1 座城堡不停出兵');
+    await expect(tupiPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 17 名村民');
+    await expect(tupiPreview.locator('[data-t="usp-res-wood"]')).toContainText('伐木 8 人');
+    await expect(tupiPreview.locator('[data-t="usp-res-gold"]')).toContainText('采金 9 人');
+    await expect(tupiPreview.locator('[data-t="usp-pair-note"]')).toContainText('每次 2 只');
 
-    // 不可训练与子形态自动隐藏倍乘预览
+    // 7. 边界隐藏：不可训练（阿兹特克骑士）、子形态（下马保加利亚骑兵 1252）与库曼雇佣精锐钦察（1260）
     await openAt(page, '/unit/38?civ=Aztecs', 'light');
-    await expect(page.locator('[data-t="unit-batch-preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-sustained-preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-aside-production"]')).toHaveAttribute('href', '#/production');
+
     await openAt(page, '/unit/1252', 'light');
-    await expect(page.locator('[data-t="unit-batch-preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-sustained-preview"]')).toHaveCount(0);
     await expect(page.locator('[data-t="unit-aside"]')).toContainText('形态归属与获取');
 
-    // 360px 窄屏：倍乘「单位」后缀、#unit-civ-rank 与 #/unit/542?tab=sim 均零溢出零折行
+    await openAt(page, '/unit/1260?civ=Cumans', 'light');
+    await expect(page.locator('[data-t="unit-sustained-preview"]')).toHaveCount(0);
+
+    // 8. 360px 窄屏与暗色守卫
     await page.setViewportSize({ width: 360, height: 800 });
-    await openAt(page, '/unit/569', 'dark');
-    await assertNoOverflowAndNoNwWrap(page, '#unit');
-    await openAt(page, '/unit/542?tab=sim', 'dark');
-    await expect(page.locator('#unit-core')).toBeVisible();
-    await assertNoOverflowAndNoNwWrap(page, '#unit');
+    for (const route of ['/unit/1699', '/unit/2579?civ=Tupi', '/unit/542?tab=sim']) {
+      await openAt(page, route, 'dark');
+      await expect(page.locator('#unit-core')).toBeVisible();
+      await assertNoOverflowAndNoNwWrap(page, '#unit');
+    }
   });
 
   test('建筑详情：头图造价与面板工期胶囊不折行、折后原价划线生效、无施工公式、市场 #market-fees 精准避让', async ({ page }) => {
@@ -282,7 +330,10 @@ test('issue 1790 五类详情 Hero 全幅通栏、氛围图实载、章节条无
         await expect(page.locator('.dh-hero').first()).toBeVisible();
         if (route !== '/civ/Britons') {
           await expect
-            .poll(async () => page.locator('.dh-hero-art').evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0), `${route} art loaded`)
+            .poll(
+              async () => page.locator('.dh-hero-art').evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0),
+              `${route} art loaded`,
+            )
             .toBe(true);
         }
         const geometry = await page.evaluate(() => {
