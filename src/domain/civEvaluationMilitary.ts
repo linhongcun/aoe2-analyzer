@@ -15,6 +15,7 @@ import {
   type EvalUnitRow,
 } from './civEvaluationMilitaryEvidence';
 import {
+  bdrExposureShare,
   computeCoreRatio,
   computeEffectiveMissing,
   computeGenericModePower,
@@ -51,6 +52,7 @@ import { buildUnitCivRank, type UnitCivRankResult } from './unitCivRank';
 
 export {
   ALL_MIL_BRANCHES,
+  bdrExposureShare,
   computeEffectiveMissing,
   computeGenericModePower,
   computeUnitPower,
@@ -266,7 +268,7 @@ export function evaluateMilitaryAxes(
             bloodlinesCompensated: eff.bloodlinesCompensated,
             unmodeledPills: filteredPills,
             bonus: S.bonus,
-            power: computeUnitPower(axis, row, S.bonus, S.acc, S.ca, aoe),
+            power: computeUnitPower(axis, row, S.bonus, S.acc, S.ca, aoe, age, u.armc),
           });
         }
       }

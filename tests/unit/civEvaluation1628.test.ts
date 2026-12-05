@@ -441,7 +441,7 @@ describe('Issue 1802: 陆战三轴无视护甲数据驱动建模、时代门控�
 
     const dravFull = pinned.a4_full.civs.Dravidians!;
     expect(dravFull.axes.cavalry.score).toBe(2.8);
-    expect(dravFull.axes.infantry.score).toBe(8.0);
+    expect(dravFull.axes.infantry.score).toBe(8.1);
     expect(dravFull.axes.cavalry.lines.map((line) => line.id)).toEqual([1132, 546]);
     expect(dravFull.axes.cavalry.bonuses).toContain('独特科技「乌兹钢」');
     expect(dravFull.axes.infantry.bonuses).toContain('独特科技「乌兹钢」');
@@ -454,7 +454,7 @@ describe('Issue 1802: 陆战三轴无视护甲数据驱动建模、时代门控�
     expect(dravNone.axes.cavalry.score).toBe(2.8);
     expect(dravNone.axes.infantry.score).toBe(7.4);
     expect(dravNone.deltas![0]).toBe(0);
-    expect(dravNone.deltas![2]).toBe(-0.6);
+    expect(dravNone.deltas![2]).toBe(-0.7);
     expect(dravNone.axes.cavalry.lines.map((line) => line.id)).toEqual([546]);
     expect(dravNone.axes.infantry.lines.map((line) => line.id)).toEqual([359]);
     expect(dravNone.axes.cavalry.bonuses).toContain('独特科技「乌兹钢」');

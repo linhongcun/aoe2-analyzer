@@ -14,13 +14,13 @@
     "text": 37
   },
   "encodedTechs": {
-    "total": 106,
-    "dat": 106
+    "total": 107,
+    "dat": 107
   },
   "genericHiddenTechs": 24,
   "manualMismatches": {
     "techGroups": 58,
-    "civBonuses": 15,
+    "civBonuses": 16,
     "teamBonuses": 10
   },
   "textMismatches": 2,

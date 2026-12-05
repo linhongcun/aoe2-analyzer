@@ -117,6 +117,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
   const bShip = Math.max(0, bonus['船只'] ?? 0, bonus['远程战船'] ?? 0, bonus['喷火船'] ?? 0, bonus['重型战舰'] ?? 0, bonus['渔船'] ?? 0);
   const bBldg = Math.max(0, bonus['标准建筑'] ?? 0, bonus['所有建筑'] ?? 0, bonus['石质防御'] ?? 0, bonus['城堡'] ?? 0);
   const proj = axis === 'galley' || axis === 'hulk' ? modeledFullProjectiles(u) : 1;
+  const rng = row.rng ?? 0;
 
   if (axis === 'galley') {
     const D = row.hp * (1 + 0.04 * row.ma + 0.11 * row.pa);
@@ -124,7 +125,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
     return (
       Math.pow(Math.max(1, D), 0.32) *
       Math.pow(Math.max(0.1, oEff), 0.42) *
-      Math.pow(Math.max(4, row.rng), 0.36) *
+      Math.pow(Math.max(4, rng), 0.36) *
       Math.pow(Math.max(0.5, row.spd), 0.24) *
       Math.pow(120 / cost, 0.3) *
       Math.pow(30 / gold, 0.14) *
@@ -137,7 +138,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
     return (
       Math.pow(Math.max(1, D), 0.36) *
       Math.pow(Math.max(0.1, O), 0.4) *
-      Math.pow(Math.max(1.5, row.rng), 0.24) *
+      Math.pow(Math.max(1.5, rng), 0.24) *
       Math.pow(Math.max(0.5, row.spd), 0.28) *
       Math.pow(120 / cost, 0.28) *
       Math.pow(45 / gold, 0.12) *
@@ -147,7 +148,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
   if (axis === 'hulk') {
     const D = row.hp * (1 + 0.09 * row.ma + 0.1 * row.pa);
     const O = (dps + (0.2 * bShip) / rof) * proj;
-    const R = 1 + 0.22 * Math.max(0, row.rng - 1);
+    const R = 1 + 0.22 * Math.max(0, rng - 1);
     return (
       Math.pow(Math.max(1, D), 0.42) *
       Math.pow(Math.max(0.1, O), 0.38) *
@@ -176,7 +177,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
   return (
     Math.pow(Math.max(1, D), 0.26) *
     Math.pow(Math.max(0.1, O), 0.34) *
-    Math.pow(Math.max(8, row.rng), 0.55) *
+    Math.pow(Math.max(8, rng), 0.55) *
     Math.pow(Math.max(0.5, row.spd), 0.18) *
     Math.pow(310 / cost, 0.24) *
     Math.pow(150 / gold, 0.1) *

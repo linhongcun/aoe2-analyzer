@@ -29,7 +29,7 @@
 | 数值编码（进模拟器/对比/作用对象）        | 66（51 条文明加成 + 15 条团队加成） | 97（84 + 手工回退 13）               | **103**（.dat 103 + 手工回退 0） |
 | 仅经济/费用类 .dat 结构化效果（文本展示） | 0                                   | 117                                  | 141                              |
 | 仅文本                                    | 215                                 | 67                                   | 37                               |
-| 数值编码的科技                            | 32                                  | 98                                   | **106**（.dat 106 + 手工 0）     |
+| 数值编码的科技                            | 32                                  | 98                                   | **107**（.dat 107 + 手工 0）     |
 | 通用隐藏科技（时代自动/组合触发）         | 0                                   | 16                                   | 24                               |
 
 （手工 CivBonus 条目 45 个，按加成文本序号去重后 51 条。）
@@ -156,7 +156,7 @@
 
 ### 由 .dat 新增数值编码的科技（之前仅文本或未编码）
 
-Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsveigar、Caciques、Caravan、Careening、Carvel Hull、Chatras、Chieftains、Cilician Fleet、Circumnavigation、Citadels、Clerical Recruitment、Clinker Construction、Comitatenses、Counterweights、Cranequins、Crenellations、Drill、Dry Dock、Eupseong、Fabric Shields、Farimba、Fereters、Fervor、Frontier Guards、Furor Celtica、Garland Wars、Great Wall、Greek Fire、Hand Cart、Hauberk、Herbalism、Hill Forts、Holcans、Howdah、Huaracas、Inquisition、Ironclad、Kataparuto、Loom、Manipur Cavalry、Ming-Kuang Armor、Northmen's Fury、Paiks、Pirotechnia、Recurve Bow、Rocketry、Royal Heirs、Sanctity、Sappers、Shatagni、Shinkichon、Shipwright、Siege Engineers、Silk Armor、Sipahi、Steppe Husbandry、Stirrups、Stronghold、Supremacy、Svan Towers、Timurid Siegecraft、Tower Shields、Tusk Swords、Wagenburg Tactics、Warwolf、Wheelbarrow、Wootz Steel、Yeomen
+Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsveigar、Caciques、Caravan、Careening、Carvel Hull、Chatras、Chieftains、Cilician Fleet、Circumnavigation、Citadels、Clerical Recruitment、Clinker Construction、Comitatenses、Counterweights、Cranequins、Crenellations、Drill、Dry Dock、Eupseong、Fabric Shields、Farimba、Fereters、Fervor、Fortified Bastions、Frontier Guards、Furor Celtica、Garland Wars、Great Wall、Greek Fire、Hand Cart、Hauberk、Herbalism、Hill Forts、Holcans、Howdah、Huaracas、Inquisition、Ironclad、Kataparuto、Loom、Manipur Cavalry、Ming-Kuang Armor、Northmen's Fury、Paiks、Pirotechnia、Recurve Bow、Rocketry、Royal Heirs、Sanctity、Sappers、Shatagni、Shinkichon、Shipwright、Siege Engineers、Silk Armor、Sipahi、Steppe Husbandry、Stirrups、Stronghold、Supremacy、Svan Towers、Timurid Siegecraft、Tower Shields、Tusk Swords、Wagenburg Tactics、Warwolf、Wheelbarrow、Wootz Steel、Yeomen
 
 ## 二、文明加成：手工规则 vs .dat
 
@@ -255,6 +255,14 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 - 时代3: 手工 `hp +18` / .dat `hp +18.29`；时代4: 手工 `hp +24` / .dat `hp +24.57`：喷火船(Fire Ship)、炮舰(Cannon Galleon)
 - 时代3: 手工 `hp +23.25` / .dat `hp +23.62`；时代4: 手工 `hp +31` / .dat `hp +31.74`：大型战舰(Galleon)
 - 时代3: 手工 `hp +20.25` / .dat `hp +20.57`；时代4: 手工 `hp +27` / .dat `hp +27.64`：大帆船(Carrack)
+
+### 萨拉森（Saracens）#3：运输船生命值 +100%，运载量 +20
+
+- 英文原文：Transport Ships +100% HP, +20 carry capacity
+- .dat 条目：337 `C-Bonus, Spr Xport Ship`（时代 1）
+- 文本一致性：吻合（.dat 累计 [[50,100]]；文本数字 [20,100]）
+- 采用：**dat**
+- 时代1: 手工 `hp +70` / .dat `hp +70, gar +20`；时代2: 手工 `hp +70` / .dat `hp +70, gar +20`；时代3: 手工 `hp +70` / .dat `hp +70, gar +20`；时代4: 手工 `hp +70` / .dat `hp +70, gar +20`：运输船(Transport Ship)
 
 ### 西西里（Sicilians）#4：防御工事建造速度 +50%，城镇中心建造速度 +100%
 
@@ -396,4 +404,4 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 
 ---
 
-差异小计：科技 58 组、文明加成 15 条、团队加成 10 条。
+差异小计：科技 58 组、文明加成 16 条、团队加成 10 条。

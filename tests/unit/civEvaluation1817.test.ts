@@ -242,18 +242,18 @@ describe('Issue 1817 AC-4 cross-axis no-gold scale and hard civilization oracles
     const score = (en: string, axis: 0 | 1 | 2) => a4None.civs[en]!.scores[axis]!;
     const expected: Record<string, [number, number, number]> = {
       Magyars: [9.6, 4.6, 3.1],
-      Poles: [9.1, 4.0, 3.2],
+      Poles: [9.1, 4.1, 3.2],
       Malay: [3.9, 4.6, 9.0],
-      Persians: [6.5, 9.0, 2.5],
+      Persians: [6.6, 9.0, 2.5],
       Bulgarians: [8.6, 4.2, 5.7],
       Incas: [0, 8.4, 7.6],
       Jurchens: [8.1, 4.4, 4.2],
       Berbers: [8.0, 6.8, 3.2],
       Japanese: [3.7, 4.6, 8.0],
-      Lithuanians: [7.8, 5.0, 5.6],
+      Lithuanians: [7.9, 5.0, 5.6],
       Tupi: [0, 7.8, 4.1],
       Byzantines: [4.8, 5.7, 7.7],
-      Slavs: [6.5, 2.0, 7.6],
+      Slavs: [6.6, 2.0, 7.6],
       Goths: [3.9, 4.4, 7.5],
       Muisca: [0, 7.2, 2.5],
       Vietnamese: [4.8, 6.5, 3.9],
@@ -309,18 +309,18 @@ describe('Issue 1817 AC-4 cross-axis no-gold scale and hard civilization oracles
         if (delta >= 1) largePositive++;
       }
     }
-    expect(positive).toBe(20);
-    expect(largePositive).toBe(12);
+    expect(positive).toBe(19);
+    expect(largePositive).toBe(13);
   });
 });
 
 describe('Issue 1817 AC-5 slice invariants, rubric, and byte-stable boundaries', () => {
   it('locks zero NaN, all 1176 delta identities, non-military hashes, and byte-stable naval payloads', () => {
     const nonMilHashes: Record<(typeof landFiles)[number], string> = {
-      'civ_evaluation.json': 'c7e11a40708237696c74d90bc2a07601e642c26b31c6a19a667500a99a84c84f',
-      'civ_evaluation_a4_none.json': '58c6085a9c53e58de41e9e807c0c3f2523282d8e5892148f2bd7834ecc48b34d',
-      'civ_evaluation_a3_full.json': '93e022cc6d33c6cd8d3be7176832efe4dae9e3938013126f8db871c122b68b56',
-      'civ_evaluation_a3_none.json': '00df614b76124f63472b5da5770d2f27e7b5cb9f8f758d7aec848012eb6a7ca9',
+      'civ_evaluation.json': 'a67b1f7df083627ca49ef5eaab21a943670d35b385ee2f20fd5fde0988acad85',
+      'civ_evaluation_a4_none.json': '21b8ed97ca48236b7124113c3f9e4ba8740fcd839f4978bae0ba412fa3859ccd',
+      'civ_evaluation_a3_full.json': '9ffc357569ee4cecd511262bb1efe4b1eea56688160cc38b5d94fe7f6fcc2d63',
+      'civ_evaluation_a3_none.json': '6251c1eac2ed636fc6c02820f355c900afb3a3a658bc0da31b5ce4c0f6765995',
       'civ_evaluation_a2_full.json': '162a2dcc7ae85a68fddc276a55748b35fa7bbb78e323c61901f328b7ece814e9',
       'civ_evaluation_a2_none.json': 'f8d3950c639739975647f6b7527dac9c63d21b64bf3e2deee3ed7da2a54009c4',
     };
@@ -375,7 +375,7 @@ describe('Issue 1817 AC-5 slice invariants, rubric, and byte-stable boundaries',
       '4. 空轴标注与非贸易金流边界',
     ]);
     const body = rubric.cards[2]!.body;
-    expect(body).toContain('纳入溅射范围与常规多发弹丸群战估算');
+    expect(body).toContain('纳入溅射范围与常规多发弹丸估算（攻城轴同步计入反单位与拆建筑项');
     expect(body).toContain('不再对已在面板折算的常规攻防缺科二次扣分');
     expect(body).toContain('融合本轴无金生态与满金物理跨轴锚定');
     expect(body).toContain('表格与证据卡以 + / − / 0.0 标出较同年代黄金充足态的相对变化');

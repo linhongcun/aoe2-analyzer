@@ -63,10 +63,11 @@ export function formatNavalUnitLine(axis: NavalCombatAxisKey, ev: NavalEvalUnitR
 
   if (axis === 'demo' && unit.blast > 0) {
     parts.push(`${fmtStat(unit.blast)} 格溅射`);
-  } else if (row.rng > 1) {
-    const rngVals = rankResult.rows.map((r) => r.rng);
-    const rngTag = isChampionRank(rngVals, row.rng, 'desc') ? ` 全站 #1/${total}` : '';
-    parts.push(`${fmtStat(row.rng)} 射程${rngTag}`);
+  } else if ((row.rng ?? 0) > 1) {
+    const rng = row.rng ?? 0;
+    const rngVals = rankResult.rows.map((r) => r.rng ?? 0);
+    const rngTag = isChampionRank(rngVals, rng, 'desc') ? ` 全站 #1/${total}` : '';
+    parts.push(`${fmtStat(rng)} 射程${rngTag}`);
   }
 
   parts.push(`${Math.round(row.ma)}/${Math.round(row.pa)} 甲`);

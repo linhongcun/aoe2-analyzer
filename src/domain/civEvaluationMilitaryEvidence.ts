@@ -111,11 +111,12 @@ export function formatUnitLine(ev: EvalUnitRow): EvalEvidenceLine {
   const { unit, row, rankResult } = ev;
   const parts: string[] = [];
   const total = rankResult.rows.length;
+  const rng = row.rng ?? 0;
   const hpRank = total >= 2 ? rankResult.rows.filter((x) => x.hp > row.hp + 1e-6).length + 1 : 0;
-  const rngRank = total >= 2 && row.rng > 1 ? rankResult.rows.filter((x) => x.rng > row.rng + 1e-6).length + 1 : 0;
+  const rngRank = total >= 2 && rng > 1 ? rankResult.rows.filter((x) => (x.rng ?? 0) > rng + 1e-6).length + 1 : 0;
   parts.push(hpRank > 0 ? `${Math.round(row.hp)} HP 全站 #${hpRank}/${total}` : `${Math.round(row.hp)} HP`);
   if (row.atk !== null) parts.push(`${fmtStat(row.atk)} 攻`);
-  if (row.rng > 1) parts.push(rngRank === 1 && hpRank > 1 ? `${fmtStat(row.rng)} 射程 全站 #1/${total}` : `${fmtStat(row.rng)} 射程`);
+  if (rng > 1) parts.push(rngRank === 1 && hpRank > 1 ? `${fmtStat(rng)} 射程 全站 #1/${total}` : `${fmtStat(rng)} 射程`);
   parts.push(`${Math.round(row.ma)}/${Math.round(row.pa)} 甲`);
   let tail = '满科技';
   if (row.missingTechs.length > 0) {

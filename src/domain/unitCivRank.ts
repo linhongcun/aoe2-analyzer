@@ -8,7 +8,7 @@ import { cmpNum, filterCivRankRows, finiteOr, RANK_EPS, type SortDir } from './c
 import { civStatus } from './civStatus';
 import type { VisibleDiscount } from './costDiscount';
 import { clampBonusDamageResistance } from './damageCore';
-import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack } from './duel';
+import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack, unitIsNonAttackingCaster } from './duel';
 import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker } from './duelTrainingCost';
 import { applicableUnmodeledTechIds, detectUnitUnmodeled } from './duelUnmodeled';
@@ -60,7 +60,7 @@ export interface UnitCivRankRow {
   dps: number | null;
   ma: number;
   pa: number;
-  rng: number;
+  rng: number | null;
   spd: number;
   totalCost: number;
   gold: number;
@@ -139,6 +139,11 @@ export function unitRankCombatKind(u: Pick<Unit, 'atks' | 'rof'>): RankCombatKin
   return Number.isFinite(u.rof) && u.rof > 0 ? 'normal' : 'suicide';
 }
 
+/** 纯数据判定单位是否具备可横向排行的有效射程（普通攻击单位或无攻僧侣类施法单位，排除无攻非施法载具）。 */
+export function unitHasApplicableRange(u: Pick<Unit, 'atks' | 'armc'>): boolean {
+  return unitHasNormalAttack(u) || unitIsNonAttackingCaster(u);
+}
+
 export function unitRankAgeBounds(u: Pick<Unit, 'id' | 'age' | 'civs'>): { minAge: number; standardAge: number; availableAges: number[] } {
   const trainAges = u.civs.map((c) => trainingUnitAge(c, u.id, u.age));
   const minAge = trainAges.length ? Math.min(...trainAges) : Math.max(1, Math.min(4, u.age));
@@ -187,9 +192,11 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
   const { minAge, standardAge, availableAges } = unitRankAgeBounds(u);
   const age = Math.max(minAge, Math.min(4, Math.floor(Number.isFinite(requestedAge) ? requestedAge : 4)));
   const combatKind = unitRankCombatKind(u);
+  const hasRange = unitHasApplicableRange(u);
   const canDuel = combatKind !== 'non-attacking';
   const defaultSortCol: RankMetricCol = combatKind === 'normal' ? 'dps' : combatKind === 'suicide' ? 'atk' : 'hp';
   const applicableCols: RankMetricCol[] = RANK_METRIC_COLS.map((m) => m.col).filter((col) => {
+    if (col === 'rng' && !hasRange) return false;
     if (combatKind === 'non-attacking') return col !== 'atk' && col !== 'rof' && col !== 'dps';
     if (combatKind === 'suicide') return col !== 'rof' && col !== 'dps';
     return true;
@@ -225,7 +232,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
     const autoSources = sources?.candidates().flatMap(({ origin, fx }) => {
       explain?.onEvent?.('omit', civ, origin.key);
       const before = simulate(ctx, u, civ, age, sel, team, undefined, 0, { omit: origin.key });
-      const diffs = unitAutoDifferences(before, S, combatKind, fx);
+      const diffs = unitAutoDifferences(before, S, combatKind, fx, hasRange);
       return diffs.length ? [describeUnitAutoGroup(origin, fx, diffs, age, u.zh, civInfo?.tb)] : [];
     });
 
@@ -295,6 +302,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
     const atk = combatKind === 'non-attacking' ? null : finiteOr(S.atk);
     const rof = combatKind === 'normal' && Number.isFinite(S.rof) && S.rof > 0 ? S.rof : null;
     const dps = combatKind === 'normal' && atk !== null && rof !== null ? atk / rof : null;
+    const rng = hasRange ? finiteOr(S.rng) : null;
     const rawRelicBonus = unitRelicBonus(civ, u);
     const relicBonus: UnitCivRankRelicBonus | undefined =
       rawRelicBonus && age >= rawRelicBonus.minAge
@@ -313,6 +321,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
       civ,
       age,
       combatKind,
+      hasRange,
       avail,
       costs,
       sel,
@@ -327,7 +336,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
         dps,
         ma: finiteOr(S.ma),
         pa: finiteOr(S.pa),
-        rng: finiteOr(S.rng),
+        rng,
         spd: finiteOr(S.spd),
         totalCost,
         gold,
@@ -347,7 +356,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
         dps,
         ma: finiteOr(S.ma),
         pa: finiteOr(S.pa),
-        rng: finiteOr(S.rng),
+        rng,
         spd: finiteOr(S.spd),
         totalCost,
         gold,

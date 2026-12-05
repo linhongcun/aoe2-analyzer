@@ -88,7 +88,7 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
           if (row.dps !== null && row.atk !== null && row.rof !== null) expect(row.dps).toBeCloseTo(row.atk / row.rof, 6);
           expect(row.ma).toBeCloseTo(side.S.ma, 6);
           expect(row.pa).toBeCloseTo(side.S.pa, 6);
-          expect(row.rng).toBeCloseTo(side.S.rng, 6);
+          if (row.rng !== null) expect(row.rng).toBeCloseTo(side.S.rng, 6);
           expect(row.spd).toBeCloseTo(side.S.spd, 6);
           expect(row.totalCost).toBeCloseTo(costSum(side.training.price.cost), 6);
           expect(row.gold).toBeCloseTo(side.training.price.cost.Gold ?? 0, 6);

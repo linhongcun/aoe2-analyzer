@@ -60,6 +60,7 @@ export function buildingBase(b: Building): StatSet {
     armc: {},
     ca: 0,
     bdr: 0,
+    regenPerMin: 0,
     rofx: 1,
   };
 }

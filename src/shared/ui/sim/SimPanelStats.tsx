@@ -47,6 +47,38 @@ export function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: St
       {C && <td className="num nw">{formatBdrSigned(cBdr)}</td>}
     </tr>
   ) : null;
+  const normalizeRegen = (value: number | undefined): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
+  const fmtRegenNum = (value: number) => String(Number(value.toFixed(1)));
+  const fmtRegen = (value: number) => `${fmtRegenNum(value)} HP/分`;
+  const bRegen = normalizeRegen(B.regenPerMin);
+  const sRegen = normalizeRegen(S.regenPerMin);
+  const cRegen = C ? normalizeRegen(C.regenPerMin) : 0;
+  const showRegen = bRegen > 0 || sRegen > 0 || (C !== null && cRegen > 0);
+  const regenDelta = sRegen - bRegen;
+  const regenRow = showRegen ? (
+    <tr key="regen" data-t="sim-regen" title="每游戏分钟生命回复量">
+      <td>
+        <StatIcon k="" t="每游戏分钟生命回复量" />
+        生命回复
+      </td>
+      <td className="num nw">
+        {fmtRegen(bRegen)}
+        {Math.abs(regenDelta) > 1e-9 && (
+          <>
+            {' '}
+            <span className={`${regenDelta > 0 ? 'up' : 'dn'} num nw`}>
+              {regenDelta > 0 ? '+' : '−'}
+              {fmtRegenNum(Math.abs(regenDelta))}
+            </span>
+          </>
+        )}
+      </td>
+      <td className="num nw">
+        <b>{fmtRegen(sRegen)}</b>
+      </td>
+      {C && <td className="num nw">{fmtRegen(cRegen)}</td>}
+    </tr>
+  ) : null;
   const hasAccRow = rows.some(([k]) => k === 'acc');
   return (
     <>
@@ -78,6 +110,7 @@ export function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: St
               <>
                 {ignoreArmorRow}
                 {bdrRow}
+                {regenRow}
               </>
             )}
           </Fragment>
@@ -87,6 +120,7 @@ export function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: St
         <>
           {ignoreArmorRow}
           {bdrRow}
+          {regenRow}
         </>
       )}
     </>

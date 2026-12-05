@@ -115,6 +115,24 @@ function UnmodeledBox({ items, title }: { items: readonly string[]; title: strin
   );
 }
 
+const DEFENSE_MECH_PHRASE_RE = /(额外伤\s*−\d+(?:\.\d+)?%|自愈\s*\d+(?:\.\d+)?\s*HP\/分)/g;
+
+function EvidenceSummaryText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(DEFENSE_MECH_PHRASE_RE).map((part, index) =>
+        index % 2 === 1 ? (
+          <span className="num nw" key={index}>
+            {part}
+          </span>
+        ) : (
+          <NumWrappedText key={index} text={part} />
+        ),
+      )}
+    </>
+  );
+}
+
 function MilitaryOrDefenseBody({ axis, goldState, data }: { axis: EvalAxisMeta; goldState: GoldState; data: MilitaryAxisEvidence | DefenseAxisEvidence }) {
   if (data.status === 'locked' || data.status === 'no-free-unit') {
     const fallback = data.status === 'locked' ? '当前时代尚未解锁本维可用支线。' : '当前无持续训练零黄金的本维单位，缺金态本轴不计分。';
@@ -137,7 +155,7 @@ function MilitaryOrDefenseBody({ axis, goldState, data }: { axis: EvalAxisMeta; 
               <strong>{line.zh}</strong>
               {line.regional && <span className="ev-regional-tag">区域兵种</span>}
               {'：'}
-              <NumWrappedText text={line.summary} />
+              <EvidenceSummaryText text={line.summary} />
             </li>
           ))}
         </ul>
@@ -192,7 +210,7 @@ function MonkBody({ data }: { data: MonkAxisEvidence }) {
             <li key={`${line.id}-${line.zh}`}>
               <strong>{line.zh}</strong>
               {'：'}
-              <NumWrappedText text={line.summary} />
+              <EvidenceSummaryText text={line.summary} />
             </li>
           ))}
         </ul>

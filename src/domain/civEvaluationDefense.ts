@@ -6,6 +6,7 @@
 import { buildingAge, militaryTechAge } from './availabilityAge';
 import { buildBuildingCivRank, type BuildingCivRankRow, type BuildingGarrisonArrowEntry } from './buildingCivRank';
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
+import { fmtTrim } from './civRankShared';
 import {
   evalClamp,
   evalRankPercentile,
@@ -16,6 +17,7 @@ import {
   type EvalEvidenceLine,
   type GoldState,
 } from './civEvaluationTypes';
+import { clampBonusDamageResistance } from './damageCore';
 import { calculateGeneralGarrison, getFreeGarrisonTechs, getGarrisonTechs } from './garrisonGeneral';
 import { civStatus, type SimContext } from './simulator';
 import type { Building, Trees } from './types';
@@ -35,8 +37,30 @@ export interface UniqueDefSimResult {
   rng: number;
   ma: number;
   pa: number;
+  bdr: number;
+  regenPerMin: number;
   baseProj: number;
   maxProj: number;
+}
+
+const BLDG_BDR_EXPOSURE = 0.8;
+const BLDG_REGEN_REF_PER_MIN = 3600;
+
+/** Issue 1871: Effective siege-resistant building HP folding bonus-damage resistance (s_bldg=0.80) and HP/game-min regen (D_ref=60 HP/s). */
+export function effectiveDefenseHp(hp: number, bdr = 0, regenPerMin = 0): number {
+  const safeBdr = clampBonusDamageResistance(bdr);
+  const safeRegen = Number.isFinite(regenPerMin) && regenPerMin > 0 ? regenPerMin : 0;
+  const bdrMult = 1 / Math.max(0.5, 1 - BLDG_BDR_EXPOSURE * safeBdr);
+  const regenMult = 1 / Math.max(0.65, 1 - safeRegen / BLDG_REGEN_REF_PER_MIN);
+  return hp * bdrMult * regenMult;
+}
+
+function defenseMechSuffix(bdr = 0, regenPerMin = 0): string {
+  const parts: string[] = [];
+  const safeBdr = clampBonusDamageResistance(bdr);
+  if (safeBdr > 0) parts.push(`额外伤 −${Number((safeBdr * 100).toFixed(1))}%`);
+  if (Number.isFinite(regenPerMin) && regenPerMin > 0) parts.push(`自愈 ${fmtTrim(regenPerMin, 1)} HP/分`);
+  return parts.length ? ` / ${parts.join(' / ')}` : '';
 }
 
 /** Avoids trees.json row=0 misclassifying Sicilian Donjon (1665) as Dark Age; strictly gates 1251/1806 at age 3. */
@@ -75,6 +99,8 @@ export function simulateUniqueDefBuilding(ctx: CivEvalContext, simCtx: SimContex
     rng: S.rng,
     ma: S.ma,
     pa: S.pa,
+    bdr: clampBonusDamageResistance(S.bdr),
+    regenPerMin: Number.isFinite(S.regenPerMin) && S.regenPerMin > 0 ? S.regenPerMin : 0,
     baseProj: arrows?.baseProjectiles ?? 0,
     maxProj: arrows?.maxProjectiles ?? 0,
   };
@@ -133,7 +159,7 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
     if (cr) {
       castleP.set(
         c.en,
-        (cr.hp / 4800) * 0.3 +
+        (effectiveDefenseHp(cr.hp, cr.bdr, cr.regenPerMin) / 4800) * 0.3 +
           ((cr.atk ?? 0) / 11) * 0.22 +
           ((cr.rng ?? 0) / 11) * 0.22 +
           (((cr.baseProj ?? 5) + 0.5 * (cr.maxProj ?? 21)) / 15.5) * 0.16 +
@@ -144,12 +170,21 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
     if (tr) {
       towerP.set(
         c.en,
-        (tr.hp / 2250) * 0.28 + ((tr.atk ?? 0) / 11) * 0.26 + ((tr.rng ?? 0) / 11) * 0.22 + (((tr.baseProj ?? 1) + 0.5 * (tr.maxProj ?? 5)) / 3.5) * 0.24,
+        (effectiveDefenseHp(tr.hp, tr.bdr, tr.regenPerMin) / 2250) * 0.28 +
+          ((tr.atk ?? 0) / 11) * 0.26 +
+          ((tr.rng ?? 0) / 11) * 0.22 +
+          (((tr.baseProj ?? 1) + 0.5 * (tr.maxProj ?? 5)) / 3.5) * 0.24,
       );
     } else if (bDonjon.civs.includes(c.en) && effectiveBuildingAge(bDonjon, c.en, ctx.trees) <= age) {
       const dr = simulateUniqueDefBuilding(ctx, simCtx, bDonjon, c.en, age);
       uniqueSimByCiv.set(c.en, { b: bDonjon, sim: dr });
-      towerP.set(c.en, (dr.hp / 2250) * 0.28 + (dr.atk / 11) * 0.26 + (dr.rng / 11) * 0.22 + ((dr.baseProj + 0.5 * dr.maxProj) / 3.5) * 0.24);
+      towerP.set(
+        c.en,
+        (effectiveDefenseHp(dr.hp, dr.bdr, dr.regenPerMin) / 2250) * 0.28 +
+          (dr.atk / 11) * 0.26 +
+          (dr.rng / 11) * 0.22 +
+          ((dr.baseProj + 0.5 * dr.maxProj) / 3.5) * 0.24,
+      );
     }
     if (bKrepost.civs.includes(c.en) && effectiveBuildingAge(bKrepost, c.en, ctx.trees) <= age) {
       uniqueSimByCiv.set(c.en, { b: bKrepost, sim: simulateUniqueDefBuilding(ctx, simCtx, bKrepost, c.en, age) });
@@ -157,12 +192,18 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
       uniqueSimByCiv.set(c.en, { b: bFChurch, sim: simulateUniqueDefBuilding(ctx, simCtx, bFChurch, c.en, age) });
     }
     const br = mBBT.get(c.en);
-    if (br) bbtP.set(c.en, (br.hp / 2220) * 0.35 + ((br.rng ?? 8) / 11) * 0.45 + ((br.atk ?? 120) / 120) * 0.2);
+    if (br) bbtP.set(c.en, (effectiveDefenseHp(br.hp, br.bdr, br.regenPerMin) / 2220) * 0.35 + ((br.rng ?? 8) / 11) * 0.45 + ((br.atk ?? 120) / 120) * 0.2);
     const wr = mFWall.get(c.en) ?? mSWall.get(c.en);
-    if (wr) wallP.set(c.en, (wr.hp / 3000) * 0.7 + ((wr.ma + wr.pa) / 24) * 0.3);
+    if (wr) wallP.set(c.en, (effectiveDefenseHp(wr.hp, wr.bdr, wr.regenPerMin) / 3000) * 0.7 + ((wr.ma + wr.pa) / 24) * 0.3);
     const tcr = mTC.get(c.en);
     if (tcr) {
-      tcP.set(c.en, (tcr.hp / 2400) * 0.4 + ((tcr.rng ?? 6) / 6) * 0.25 + ((tcr.gar ?? 15) / 15) * 0.15 + ((tcr.maxProj ?? 10) / 10) * 0.2);
+      tcP.set(
+        c.en,
+        (effectiveDefenseHp(tcr.hp, tcr.bdr, tcr.regenPerMin) / 2400) * 0.4 +
+          ((tcr.rng ?? 6) / 6) * 0.25 +
+          ((tcr.gar ?? 15) / 15) * 0.15 +
+          ((tcr.maxProj ?? 10) / 10) * 0.2,
+      );
     }
   }
 
@@ -213,7 +254,7 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
       lines.push({
         id: 82,
         zh: bCastle.zh,
-        summary: `${Math.round(cr.hp)} HP 全站 #${crHpRank}/${rCastleRows.length} / ${cr.atk ?? 0} 攻 / ${cr.rng ?? 0} 射程 / 基础 ${cr.baseProj ?? 0} 箭（最大 ${cr.maxProj ?? 0} 箭）`,
+        summary: `${Math.round(cr.hp)} HP 全站 #${crHpRank}/${rCastleRows.length} / ${cr.atk ?? 0} 攻 / ${cr.rng ?? 0} 射程 / 基础 ${cr.baseProj ?? 0} 箭（最大 ${cr.maxProj ?? 0} 箭）${defenseMechSuffix(cr.bdr, cr.regenPerMin)}`,
       });
     }
     const udef = uniqueSimByCiv.get(c.en);
@@ -221,7 +262,7 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
       lines.push({
         id: udef.b.id,
         zh: udef.b.zh,
-        summary: `${Math.round(udef.sim.hp)} HP / ${udef.sim.atk} 攻 / ${udef.sim.rng} 射程 / 基础 ${udef.sim.baseProj} 箭（最大 ${udef.sim.maxProj} 箭）`,
+        summary: `${Math.round(udef.sim.hp)} HP / ${udef.sim.atk} 攻 / ${udef.sim.rng} 射程 / 基础 ${udef.sim.baseProj} 箭（最大 ${udef.sim.maxProj} 箭）${defenseMechSuffix(udef.sim.bdr, udef.sim.regenPerMin)}`,
       });
     }
     const towerPair: [Building, BuildingCivRankRow] | null = mKeep.has(c.en)
@@ -236,22 +277,32 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
       lines.push({
         id: tb.id,
         zh: tb.zh,
-        summary: `${Math.round(tr.hp)} HP / ${tr.atk ?? 0} 攻 / ${tr.rng ?? 0} 射程 / 基础 ${tr.baseProj ?? 0} 箭（最大 ${tr.maxProj ?? 0} 箭）`,
+        summary: `${Math.round(tr.hp)} HP / ${tr.atk ?? 0} 攻 / ${tr.rng ?? 0} 射程 / 基础 ${tr.baseProj ?? 0} 箭（最大 ${tr.maxProj ?? 0} 箭）${defenseMechSuffix(tr.bdr, tr.regenPerMin)}`,
       });
     }
     const br = mBBT.get(c.en);
-    if (br) lines.push({ id: bBBT.id, zh: bBBT.zh, summary: `${Math.round(br.hp)} HP / ${br.atk ?? 0} 攻 / ${br.rng ?? 0} 射程` });
+    if (br) {
+      lines.push({
+        id: bBBT.id,
+        zh: bBBT.zh,
+        summary: `${Math.round(br.hp)} HP / ${br.atk ?? 0} 攻 / ${br.rng ?? 0} 射程${defenseMechSuffix(br.bdr, br.regenPerMin)}`,
+      });
+    }
     const wr = mFWall.get(c.en) ?? mSWall.get(c.en);
     if (wr) {
       const wb = mFWall.has(c.en) ? bFWall : bSWall;
-      lines.push({ id: wb.id, zh: wb.zh, summary: `${Math.round(wr.hp)} HP / ${Math.round(wr.ma)}/${Math.round(wr.pa)} 甲` });
+      lines.push({
+        id: wb.id,
+        zh: wb.zh,
+        summary: `${Math.round(wr.hp)} HP / ${Math.round(wr.ma)}/${Math.round(wr.pa)} 甲${defenseMechSuffix(wr.bdr, wr.regenPerMin)}`,
+      });
     }
     const tcr = mTC.get(c.en);
     if (age === 2 && tcr) {
       lines.push({
         id: bTC.id,
         zh: bTC.zh,
-        summary: `${Math.round(tcr.hp)} HP / ${tcr.atk ?? 0} 攻 / ${tcr.rng ?? 0} 射程 / 最大 ${tcr.maxProj ?? 0} 箭`,
+        summary: `${Math.round(tcr.hp)} HP / ${tcr.atk ?? 0} 攻 / ${tcr.rng ?? 0} 射程 / 最大 ${tcr.maxProj ?? 0} 箭${defenseMechSuffix(tcr.bdr, tcr.regenPerMin)}`,
       });
     }
 
@@ -287,14 +338,16 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
       if (st['t201'] !== 1) gaps.push('缺护腕');
     }
 
-    const trTags = towerPair ? towerPair[1].tags : [];
-    const unmodeled = [
-      ...new Set(
-        [...(cr?.tags ?? []), ...(br?.tags ?? []), ...trTags, ...(tcr?.tags ?? [])]
-          .filter((t) => t.startsWith('未计入：'))
-          .map((t) => t.replace(/^未计入：/, '')),
-      ),
-    ];
+    const rowUnmodeled = (row: BuildingCivRankRow | undefined): string[] =>
+      (row?.tags ?? [])
+        .filter((t) => t.startsWith('未计入：'))
+        .map((t) => t.replace(/^未计入：/, ''))
+        .filter((label) => {
+          if (row && row.bdr > 0 && label.startsWith('受额外伤害减少 · ')) return false;
+          if (row && row.regenPerMin > 0 && /^每分钟回复\s+[\d.]+\s+生命\s*·\s*/.test(label)) return false;
+          return true;
+        });
+    const unmodeled = [...new Set([...rowUnmodeled(cr), ...rowUnmodeled(br), ...rowUnmodeled(towerPair?.[1]), ...rowUnmodeled(tcr)])];
     out[c.en] = { score, status: 'ok', lines: lines.slice(0, 4), bonuses, gaps: gaps.slice(0, 5), unmodeled: unmodeled.slice(0, 3) };
   }
   return out;
