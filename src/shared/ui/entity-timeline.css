@@ -1,5 +1,5 @@
-/* 文明、单位与建筑详情页极简纵向更新日志时间线（Issue 1643；issue 1670 升级对齐与 DLC 图标节点） */
-:is(.et-section, .et-root, .et-entry, .et-text) {
+/* 文明、单位与建筑详情页极简纵向更新日志时间线（Issue 1643；issue 1670 升级对齐与 DLC 图标节点；issue 1876 语义徽章与分类筛选） */
+:is(.et-section, .et-root, .et-entry, .et-text, .et-filter-status > span) {
   min-width: 0;
 }
 :is(.et-head, .et-group-head) {
@@ -39,13 +39,13 @@
 :is(.et-count, .et-group-count, .et-empty, .et-status-text, .et-source, .et-inline-ic, .et-arrow) {
   color: var(--color-muted);
 }
-:is(.et-count, .et-status-text, .et-shared-note, .et-toggle, .et-retry) {
+:is(.et-count, .et-status-text, .et-shared-note, .et-filter-status, .et-toggle, .et-retry) {
   font-size: var(--fs-sm);
 }
-:is(.et-group-count, .et-ver, .et-source) {
+:is(.et-group-count, .et-ver, .et-impact, .et-source) {
   font-size: var(--fs-xs);
 }
-:is(.et-shared-note, .et-empty, .et-error-text) {
+:is(.et-shared-note, .et-filter-status, .et-empty, .et-error-text) {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
@@ -55,6 +55,102 @@
   margin-bottom: var(--space-4);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+.et-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.et-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font: 600 var(--fs-sm) / 1.3 var(--font-sans);
+  cursor: pointer;
+}
+.et-section .et-filter-btn:hover {
+  border-color: var(--color-muted);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+/* 防穿透守卫：(0,3,0) 覆写 .civ-read :where(button):focus-visible，避免双焦点环（issue 1876） */
+.et-section .et-filter-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+/* 防穿透守卫：(0,4,0) 锁定各分类激活态及悬停态，防 base.css button:hover 洗掉激活色（issue 1876） */
+.et-section .et-filter-btn.is-all[aria-pressed='true'],
+.et-section .et-filter-btn.is-all[aria-pressed='true']:hover {
+  border-color: var(--color-selected);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
+:root[data-theme='dark'] .et-section .et-filter-btn.is-all[aria-pressed='true'],
+:root[data-theme='dark'] .et-section .et-filter-btn.is-all[aria-pressed='true']:hover {
+  border-color: var(--color-accent-border);
+}
+.et-section .et-filter-btn.is-buff[aria-pressed='true'],
+.et-section .et-filter-btn.is-buff[aria-pressed='true']:hover {
+  border-color: var(--color-good);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.et-section .et-filter-btn.is-nerf[aria-pressed='true'],
+.et-section .et-filter-btn.is-nerf[aria-pressed='true']:hover {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+.et-section .et-filter-btn.is-rework[aria-pressed='true'],
+.et-section .et-filter-btn.is-rework[aria-pressed='true']:hover {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+.et-section .et-filter-btn.is-other[aria-pressed='true'],
+.et-section .et-filter-btn.is-other[aria-pressed='true']:hover {
+  border-color: var(--color-text-2);
+  background: var(--color-tag);
+  color: var(--color-text);
+}
+.et-filter-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+.et-filter-dot.is-buff {
+  background: var(--color-good);
+}
+.et-filter-dot.is-nerf {
+  background: var(--color-bad);
+}
+.et-filter-dot.is-rework {
+  background: var(--color-warn);
+}
+.et-filter-dot.is-other {
+  background: var(--color-muted);
+}
+.et-filter-status {
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-accent-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
   color: var(--color-text-2);
@@ -135,6 +231,9 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+.et-entries {
+  gap: var(--space-3);
+}
 :is(.et-entry, .et-empty, .et-error-text) {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
@@ -145,6 +244,40 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
   color: var(--color-text);
+}
+.et-entry-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+.et-impact {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.et-impact.is-buff {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.et-impact.is-nerf {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+.et-impact.is-rework {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+.et-impact.is-other {
+  border-color: var(--color-border);
+  background: var(--color-tag);
+  color: var(--color-muted);
+  font-weight: 500;
 }
 .et-vers {
   display: inline-flex;
@@ -221,6 +354,15 @@
 }
 .et-section .et-root .et-ver.num {
   color: var(--color-text-2);
+  font-weight: 600;
+}
+/* 防穿透守卫：(0,4,0)/(0,5,0) 锁定筛选胶囊计数色，隔离 .civ-read .num 琥珀色且禁用 opacity 降对比度（issue 1876） */
+.et-section .et-root .et-filter-count.num {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.et-section .et-filter-btn[aria-pressed='true'] .et-filter-count.num {
+  color: inherit;
   font-weight: 600;
 }
 .et-actions {
@@ -312,6 +454,9 @@
   text-decoration: underline;
 }
 @media (max-width: 600px) {
+  .et-filter-btn {
+    padding: 8px 12px;
+  }
   .et-group {
     padding-left: 38px;
   }

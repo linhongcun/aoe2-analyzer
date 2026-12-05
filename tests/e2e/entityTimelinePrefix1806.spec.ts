@@ -36,10 +36,10 @@ async function openThemed(page: Page, hash: string, viewport: { width: number; h
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-async function expectExpandedLayout(section: Locator) {
+async function expectExpandedLayout(section: Locator, viewportWidth: number) {
   await expandTimeline(section);
   await expect(section.locator('.et-entry').first()).toBeVisible();
-  return section.evaluate((root) => {
+  return section.evaluate((root, width) => {
     let wrapped = 0;
     for (const el of root.querySelectorAll('.num.nw, .et-res.nw')) {
       const range = document.createRange();
@@ -50,15 +50,20 @@ async function expectExpandedLayout(section: Locator) {
     const misaligned: string[] = [];
     for (const entry of root.querySelectorAll<HTMLElement>('.et-entry')) {
       if (entry.querySelectorAll('.et-ver').length !== 1) continue;
+      const impact = entry.querySelector<HTMLElement>('.et-impact')?.getBoundingClientRect();
       const vers = entry.querySelector<HTMLElement>('.et-vers')?.getBoundingClientRect();
       const text = entry.querySelector<HTMLElement>('.et-text')?.getBoundingClientRect();
-      if (!vers || !text) continue;
-      if (!(text.top < vers.bottom - 1 && text.left >= vers.right - 1)) {
+      if (!impact || !vers || !text) continue;
+      const metaSameLine = vers.top < impact.bottom - 1 && vers.left >= impact.right - 1;
+      const textSameLine = text.top < vers.bottom - 1 && text.left >= vers.right - 1;
+      // issue 1876：>600px 徽章+版本+正文同行；<=600px 首行徽章+版本、次行全宽正文（或短条目同行）。
+      const textNextFullLine = text.top >= vers.bottom - 1 && Math.abs(text.left - impact.left) <= 2;
+      if (!metaSameLine || (width > 600 ? !textSameLine : !(textSameLine || textNextFullLine))) {
         misaligned.push(`${entry.textContent?.slice(0, 60) ?? 'entry'} vers=${vers.top}-${vers.bottom}/${vers.right} text=${text.top}/${text.left}`);
       }
     }
     return { overflow: document.documentElement.scrollWidth > innerWidth, wrapped, misaligned };
-  });
+  }, viewportWidth);
 }
 
 test('战车核心复现页默认折叠与展开后 5 时代 7 条逐行精简且保留三条 111772 独立标签', async ({ page }) => {
@@ -139,7 +144,7 @@ test('文明、建筑与单位三类入口代表项去重，句中、多版本�
   expect(errors).toEqual([]);
 });
 
-test('1280/390 双宽与浅暗双主题展开态无横向溢出、数值不折行且单版本标签与正文同行', async ({ page }) => {
+test('1280/390 双宽与浅暗双主题展开态无横向溢出、数值不折行且徽章/版本与正文按断点对齐', async ({ page }) => {
   const errors = watchErrors(page);
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of [
@@ -151,7 +156,7 @@ test('1280/390 双宽与浅暗双主题展开态无横向溢出、数值不折�
         ['/building/12', '#building-history'],
       ] as const) {
         await openThemed(page, hash, viewport, theme);
-        const metrics = await expectExpandedLayout(page.locator(selector));
+        const metrics = await expectExpandedLayout(page.locator(selector), viewport.width);
         expect(metrics, `${theme} ${viewport.width} ${hash}`).toEqual({ overflow: false, wrapped: 0, misaligned: [] });
       }
     }

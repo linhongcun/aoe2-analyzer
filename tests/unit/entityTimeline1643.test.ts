@@ -426,3 +426,66 @@ describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（is
     }
   });
 });
+
+describe('EntityTimeline 语义徽章与单分类/零记录 SSR 边界（issue 1876）', () => {
+  const ready = (kind: EntityTimelineState['kind'], entityKey: string, record: TimelineRecord, isSharedPage = false): EntityTimelineState => ({
+    kind,
+    entityKey,
+    status: 'ready',
+    record,
+    isSharedPage,
+    retry: () => {},
+  });
+
+  it('单分类（骡车）与 19 个零记录页隐藏筛选栏，多分类兵营输出全部 4 档徽章与 5 枚胶囊', () => {
+    const muleHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, { id: 'building-history', headingLevel: 2, state: ready('buildings', '1808', buildingsShard.entities['1808']!) }),
+    );
+    expect(muleHtml).toContain('class="et-count"');
+    expect(muleHtml).toContain('class="et-impact is-buff nw" data-impact="buff">增强<');
+    expect(muleHtml).not.toContain('data-testid="et-filters"');
+
+    const emptyRecords: readonly (readonly [EntityTimelineState['kind'], string, TimelineRecord, boolean])[] = [
+      ...Object.entries(civsShard.entities)
+        .filter(([, r]) => r.status === 'no-log' || r.groups.length === 0)
+        .map(([k, r]) => ['civs', k, r, false] as const),
+      ...Object.entries(unitsShard.pages)
+        .filter(([, r]) => r.status === 'no-log' || r.groups.length === 0)
+        .map(([k, r]) => ['units', k, r, true] as const),
+      ...Object.entries(buildingsShard.entities)
+        .filter(([, r]) => r.status === 'no-log' || r.groups.length === 0)
+        .map(([k, r]) => ['buildings', k, r, false] as const),
+    ];
+    expect(emptyRecords).toHaveLength(19);
+    for (const [kind, key, rec, shared] of emptyRecords) {
+      const html = renderToStaticMarkup(createElement(EntityTimeline, { id: 'empty-history', headingLevel: 2, state: ready(kind, key, rec, shared) }));
+      expect(html, `${kind}/${key}`).toContain('data-testid="et-empty"');
+      expect(html, `${kind}/${key}`).not.toContain('class="et-count"');
+      expect(html, `${kind}/${key}`).not.toContain('data-testid="et-filters"');
+      expect(html, `${kind}/${key}`).not.toContain('et-impact');
+    }
+
+    const barracksHtml = renderToStaticMarkup(
+      createElement(EntityTimeline, { id: 'building-history', headingLevel: 2, state: ready('buildings', '12', buildingsShard.entities['12']!) }),
+    );
+    expect(barracksHtml).toContain('data-testid="et-filters"');
+    for (const [filter, count] of [
+      ['all', '34'],
+      ['buff', '12'],
+      ['nerf', '4'],
+      ['rework', '4'],
+      ['other', '14'],
+    ] as const) {
+      expect(barracksHtml).toContain(`data-filter="${filter}"`);
+      expect(barracksHtml).toContain(`class="et-filter-count num nw">${count}<`);
+    }
+    for (const [impact, label] of [
+      ['buff', '增强'],
+      ['nerf', '削弱'],
+      ['rework', '调整'],
+      ['other', '其他'],
+    ] as const) {
+      expect(barracksHtml).toContain(`class="et-impact is-${impact} nw" data-impact="${impact}">${label}<`);
+    }
+  });
+});

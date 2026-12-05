@@ -1,4 +1,4 @@
-import type { TimelineEntry, TimelineGroup } from '../data/entityTimelines';
+import { TIMELINE_IMPACTS, type TimelineEntry, type TimelineGroup, type TimelineImpact } from '../data/entityTimelines';
 
 type TimelineResource = 'food' | 'wood' | 'gold' | 'stone';
 
@@ -85,6 +85,36 @@ export function splitDefaultTimelineGroups(ordered: readonly OrderedTimelineGrou
     hiddenEntryCount: totalEntries - entryCount,
     hasMore: hiddenGroups.length > 0,
   };
+}
+
+/** 更新日志四档语义展示与筛选顺序，直接复用上游契约常量（issue 1876）。 */
+export const TIMELINE_IMPACT_ORDER: readonly TimelineImpact[] = TIMELINE_IMPACTS;
+
+/** 统计跨全部时代组的四档语义条数，四档之和严格等于总条数（issue 1876）。 */
+export function countTimelineImpacts(ordered: readonly OrderedTimelineGroup[]): Record<TimelineImpact, number> {
+  const counts: Record<TimelineImpact, number> = { buff: 0, nerf: 0, rework: 0, other: 0 };
+  for (const group of ordered) {
+    for (const entry of group.entries) {
+      counts[entry.impact] += 1;
+    }
+  }
+  return counts;
+}
+
+/** 跨全部时代组筛选指定语义分类的条目，省略 0 命中时代组，保持时代倒序与组内版本倒序（issue 1876）。 */
+export function filterTimelineGroupsByImpact(ordered: readonly OrderedTimelineGroup[], impact: TimelineImpact): OrderedTimelineGroup[] {
+  const filtered: OrderedTimelineGroup[] = [];
+  for (const group of ordered) {
+    const entries = group.entries.filter((entry) => entry.impact === impact);
+    if (entries.length > 0) {
+      filtered.push({
+        release: group.release,
+        label: group.label,
+        entries,
+      });
+    }
+  }
+  return filtered;
 }
 
 // 单文明冒号前置：限定 1–12 个非空白/非分隔符字符加全角或半角冒号，排除多文明顿号/逗号枚举。
