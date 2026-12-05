@@ -26,6 +26,7 @@ const targets = [
     "import type { ScriptedUnmodeledData } from '../../../domain/scriptedUnmodeled';",
     'ScriptedUnmodeledData',
   ],
+  ['map-models', 'data-map-models.json', "import type { MapModelsData } from '../../../domain/mapModelTypes';", 'MapModelsData'],
 ];
 
 // Ajv's standalone output uses require for a few tiny string/equality helpers.

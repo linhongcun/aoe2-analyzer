@@ -38,6 +38,7 @@ export const SCHEMA_CATALOG = {
       ['generate_resource', 'generate-resource'],
       ['catalog-introductions', 'catalog-introductions'],
       ['mapCatalog', 'map-catalog'],
+      ['mapModels', 'map-models'],
       ['mapPreviews', 'map-previews'],
       ['search-py', 'search-py'],
       ['page-metadata', 'page-metadata'],
