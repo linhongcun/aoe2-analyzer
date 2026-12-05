@@ -41,6 +41,7 @@ const ROUTE_IDS = [
   'malay-battle-elephant-progression',
   'malay-two-handed-swordsman-sustain',
   'sicilians-serjeant-light-cavalry',
+  'sicilians-donjon-arbalester-light-cavalry',
   'goths-huskarl-halberdier',
   'koreans-war-wagon-halberdier',
   'koreans-fire-lancer-garrison',
@@ -146,9 +147,9 @@ const routes = civFormationContent.flatMap((entry) => entry.routes.map((route) =
 const clone = <T>(value: T): T => structuredClone(value);
 
 describe('Issue 1758 minimal civ formation skeleton', () => {
-  it('keeps exact 56 civ and 120 route manifest, ordering, taxonomy, weakness and byte budget', () => {
+  it('keeps exact 56 civ and 121 route manifest, ordering, taxonomy, weakness and byte budget', () => {
     expect(civFormationContent).toHaveLength(56);
-    expect(routes).toHaveLength(120);
+    expect(routes).toHaveLength(121);
     expect(routes.map(([, route]) => route.id)).toEqual(ROUTE_IDS);
     for (const entry of civFormationContent) expect(new Set(entry.routes.map((route) => route.id)).size).toBe(entry.routes.length);
     for (const [, route] of routes) {
@@ -157,7 +158,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     }
     expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(7);
     expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(10);
-    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(11);
+    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(12);
     expect(routes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
   });
@@ -337,6 +338,62 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     }
   });
 
+  it('locks #1857 Sicilians donjon route skeleton, support link and mixed projections', async () => {
+    const sicilians = civFormationContent.find((entry) => entry.civ === 'Sicilians')!;
+    expect(sicilians.routes).toHaveLength(2);
+    expect(sicilians.routes[0]).toEqual({
+      id: 'sicilians-serjeant-light-cavalry',
+      title: '精锐萨金特卫兵＋轻骑兵＋巨投',
+      age: 4,
+      units: { core: [1659, 546, 331] },
+      weakness: '精锐萨金特卫兵与巨型投石机共用城堡生产队列，推进前须统筹城堡产能',
+    });
+    expect(sicilians.routes[1]).toEqual({
+      id: 'sicilians-donjon-arbalester-light-cavalry',
+      title: '前线城楼＋劲弩手＋轻型骑兵',
+      age: 4,
+      units: { core: [492, 546] },
+      buildings: [1665],
+      weakness: '持续前推须有石源，村民久留塔内会损工时；遇长戟严密护炮或墙后巨投时轻骑难直切，且西西里止于轻型骑兵',
+    });
+
+    const route = sicilians.routes[1]!;
+    expect(route).not.toHaveProperty('techs');
+    expect(route).not.toHaveProperty('candidate');
+    expect(route.units.core).not.toContain(83);
+    expect(route.units.core).not.toContain(1659);
+    expect(route.units.core).not.toContain(331);
+    expect(route.title.length).toBeLessThanOrEqual(60);
+    expect(route.weakness).toHaveLength(49);
+    const bareNumberWithUnit = /\d\s*(?:食|木|金|名|个|条|箭|村民|劲弩|骑兵)/u;
+    expect(route.title).not.toMatch(bareNumberWithUnit);
+    expect(route.weakness).not.toMatch(bareNumberWithUnit);
+
+    const view = (await projectFormationRoutes('Sicilians', [route], catalog))[0]!;
+    expect(view.unavailable).toBe(false);
+    expect(view.coreUnits.map((unit) => unit.id)).toEqual([492, 546]);
+    expect(view.supportEntities.map(({ kind, id, href }) => ({ kind, id, href }))).toEqual([
+      { kind: 'building', id: 1665, href: '/building/1665?civ=Sicilians' },
+    ]);
+
+    const duelUrl = new URL(`https://test.local${view.duelHref}`);
+    expect(duelUrl.searchParams.get('m')).toBe('mix');
+    const decoded = decodeMixedDuel(duelUrl.searchParams);
+    expect(decoded.errors).toEqual([]);
+    expect(decoded.input.a.civ).toBe('Sicilians');
+    expect(decoded.input.a.rows.map((row) => Number(row.uid))).toEqual([492, 546]);
+    expect(decoded.input.a.rows.map((row) => Number(row.uid))).not.toContain(83);
+
+    const productionUrl = new URL(`https://test.local${view.productionHref}`);
+    const production = decodeProduction(productionUrl.search);
+    expect(production.errors).toEqual([]);
+    expect(production.config.rows).toEqual([
+      { unit: 492, building: 87, count: '1' },
+      { unit: 546, building: 101, count: '1' },
+    ]);
+    expect(production.config.rows.map((row) => row.unit)).not.toContain(83);
+  });
+
   it('locks #1858 real garrison thresholds, less-one boundaries, counterexample and cavalry exclusion', () => {
     const calcFromQuery = (buildingId: number, query: string) => {
       const building = CORE.buildingById[buildingId]!;
@@ -386,7 +443,38 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     }
   });
 
-  it('projects and validates all 120 runtime duel and production links', async () => {
+  it('locks #1857 Sicilians donjon mixed garrison thresholds and entry boundaries', () => {
+    const calcFromQuery = (query: string) => {
+      const building = CORE.buildingById[1665]!;
+      const parsed = readGeneralGarrison(new URLSearchParams(query), building);
+      expect(parsed.errors).toEqual([]);
+      return calculateGeneralGarrison({ core: CORE, trees }, building, parsed.config);
+    };
+    const techs = '199,200,201,47,608';
+    const cases = [
+      ['空城楼', 'army=', 3, 12, 3, 0, 0],
+      ['10 劲弩', 'army=492:10:e', 11, 12, 3, 8, 50],
+      ['6 劲弩＋4 村民', 'army=492:6:e,83:4:e', 11, 12, 3, 8, 48],
+      ['5 劲弩＋5 村民', 'army=492:5:e,83:5:e', 10, 12, 3, 7, 47.5],
+    ] as const;
+    for (const [label, army, totalProjectiles, maxProjectiles, baseProjectiles, extraProjectiles, garrisonPower] of cases) {
+      const result = calcFromQuery(`gv=2&civ=Sicilians&age=4&gtechs=${techs}&${army}`);
+      expect(result.errors, label).toEqual([]);
+      expect(result, label).toMatchObject({ totalProjectiles, maxProjectiles, baseProjectiles, extraProjectiles, garrisonPower });
+      for (const row of result.rows) expect(row.canEnter, label).toBe(true);
+    }
+
+    const serjeant = calcFromQuery(`gv=2&civ=Sicilians&age=4&gtechs=${techs}&army=1659:10:e`);
+    expect(serjeant.errors).toEqual([]);
+    expect(serjeant).toMatchObject({ totalProjectiles: 3, maxProjectiles: 12, baseProjectiles: 3, extraProjectiles: 0, garrisonPower: 0 });
+    expect(serjeant.rows[0]).toMatchObject({ unitId: 1659, canEnter: true, powerEach: 0, powerTotal: 0 });
+
+    const lightCavalry = calcFromQuery(`gv=2&civ=Sicilians&age=4&gtechs=${techs}&army=546:1:e`);
+    expect(lightCavalry.rows[0]?.canEnter).toBe(false);
+    expect(lightCavalry.errors.length).toBeGreaterThan(0);
+  });
+
+  it('projects and validates all 121 runtime duel and production links', async () => {
     const forbidden = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const originallyUnlinked = new Set([
       'monaspa-towers',
@@ -440,7 +528,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
         expect(view.productionHref).not.toContain('1260');
       }
     }
-    expect({ single, mixed }).toEqual({ single: 18, mixed: 102 });
+    expect({ single, mixed }).toEqual({ single: 18, mixed: 103 });
     for (const id of originallyUnlinked) expect(ROUTE_IDS).toContain(id);
   }, 30000);
 });
