@@ -147,6 +147,7 @@ export function isDefaultProduction(config: ProductionConfig): boolean {
     config.walk === defaults.walk &&
     config.farm === defaults.farm &&
     techs(config.techs) === techs(defaults.techs) &&
+    !config.supply?.enabled &&
     config.rows.length === defaults.rows.length &&
     config.rows.every((row, index) => {
       const expected = defaults.rows[index]!;

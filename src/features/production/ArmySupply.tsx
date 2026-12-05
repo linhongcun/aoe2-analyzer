@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
-import { armySupplyResearch, projectArmySupply, type ArmySupplyRow, type ArmySupplySettings } from '../../domain/armySupply';
-import { BUILDING_LIMIT, calculateProduction, type ProductionContext, type ProductionLine } from '../../domain/production';
+import { armySupplyResearch, projectArmySupply, syncedArmySupplyTechs, type ArmySupplyRow, type ArmySupplySettings } from '../../domain/armySupply';
+import { BUILDING_LIMIT, calculateProduction, type ProductionConfig, type ProductionContext, type ProductionLine } from '../../domain/production';
 import { AGE_ZH } from '../../domain/ratings';
 import { PRODUCTION_MODE_LABELS } from '../../domain/productionMode';
 import { UnitIcon } from '../../shared/ui/art';
@@ -17,7 +17,15 @@ import { decodeArmyCost } from './armyCostCodec';
 import { decodeArmySupply, encodeArmySupply, SUPPLY_COUNT_INPUT_LIMIT, SUPPLY_FARM_DISTANCES, SUPPLY_WALK_DISTANCES } from './armySupplyCodec';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
+import { normalizeProductionSupplyForContext } from '../../domain/productionSupplyCodec';
+import { validateProductionSupply } from '../../domain/productionSupply';
+import { normalizedFishTechs } from '../../domain/productionSupplyGather';
+import { DEFAULT_PRODUCTION_SUPPLY, type ProductionSupplyConfig } from '../../domain/productionSupplyTypes';
+import { ProductionSupplyLedger } from './ProductionSupplyLedger';
+import { ProductionSupplyPanel, SupplyDistanceFields, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
+import { useRelicIncomeData } from './useRelicIncomeData';
 import './armySupply.css';
+import './productionSupply.css';
 
 type SupplyProjection = ReturnType<typeof projectArmySupply>;
 
@@ -57,20 +65,70 @@ function SupplyReturn({ to }: { to: string }) {
   );
 }
 
+function mergeSyncedSupply(supply: ProductionSupplyConfig, auto: readonly number[]): ProductionSupplyConfig {
+  return {
+    ...supply,
+    fishTechs: normalizedFishTechs([...supply.fishTechs, ...auto]),
+    mahayana: supply.mahayana || auto.includes(834),
+    ...(supply.grandTrunkRoad === true || auto.includes(506) ? { grandTrunkRoad: true } : {}),
+  };
+}
+
 function SupplyPlanner({ context, sourceQuery, settings }: { context: ProductionContext; sourceQuery: string; settings: ArmySupplySettings }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const source = useMemo(() => decodeArmyCost(sourceQuery).config!, [sourceQuery]);
   const research = useMemo(() => armySupplyResearch(context, source), [context, source]);
-  const projected = projectArmySupply(context, source, settings, research);
-  const result = projected.config && calculateProduction(context, projected.config);
+  const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
+  const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
+  const rawSupplyContext = useMemo<ProductionConfig>(
+    () => ({
+      civ: source.civ,
+      age: Number(source.age),
+      techs: [],
+      walk: settings.walk,
+      farm: settings.farm,
+      rows: [],
+      ...(settings.supply ? { supply: settings.supply } : {}),
+    }),
+    [source.civ, source.age, settings.walk, settings.farm, settings.supply],
+  );
+  const normalizedSupply = useMemo(() => normalizeProductionSupplyForContext(context, rawSupplyContext), [context, rawSupplyContext]);
+  const normalizedSettings = useMemo(
+    () => (normalizedSupply.config.supply === settings.supply ? settings : { ...settings, supply: normalizedSupply.config.supply }),
+    [settings, normalizedSupply.config.supply],
+  );
+  const supplyContext = normalizedSupply.config;
+  const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(normalizedSettings.supply?.enabled === true, location.search, navigationType);
+  const relic = useRelicIncomeData(supplyExpanded || normalizedSettings.supply?.enabled === true);
+  const projected = projectArmySupply(context, source, normalizedSettings, research);
+  const result = projected.config && calculateProduction(context, projected.config, { relicData: relic.data, relicLoadError: relic.error });
+  const supplyValidation = normalizedSettings.supply?.enabled
+    ? validateProductionSupply(context, supplyContext, normalizedSettings.supply)
+    : { errors: [], fieldErrors: {} };
+  const supplyErrors = result ? result.errors.filter((error) => supplyValidation.errors.includes(error)) : supplyValidation.errors;
+  const nonSupplyErrors = result ? result.errors.filter((error) => !supplyErrors.includes(error)) : [];
   const complete = result && !result.errors.length;
   const share = useShareLink({ stateKey: location.search });
   const update = (next: ArmySupplySettings) => navigate({ pathname: '/production', search: '?' + encodeArmySupply(source, next) }, { replace: true });
+  const synced = syncedArmySupplyTechs(context, source, normalizedSettings, research);
+  const syncedSet = new Set(synced.automatic);
+  const updateSupply = (supply: ProductionConfig['supply'] | undefined) => {
+    if (!supply?.enabled) {
+      const next = { ...normalizedSettings };
+      delete next.supply;
+      update(next);
+      return;
+    }
+    const firstEnable = normalizedSettings.supply?.enabled !== true;
+    update({ ...normalizedSettings, supply: firstEnable ? mergeSyncedSupply(supply, synced.automatic) : supply });
+  };
   const editRow = (index: number, patch: Partial<ArmySupplyRow>) =>
-    update({ ...settings, rows: settings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
-  const editResearch = (stance: ArmySupplySettings['stance'], planned = settings.planned) => {
-    const next = { ...settings, stance, planned };
+    update({ ...normalizedSettings, rows: normalizedSettings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
+  const editResearch = (stance: ArmySupplySettings['stance'], planned = normalizedSettings.planned) => {
+    const next = { ...normalizedSettings, stance, planned };
+    if (next.supply?.enabled) next.supply = mergeSyncedSupply(next.supply, syncedArmySupplyTechs(context, source, next, research).automatic);
     const checked = projectArmySupply(context, source, next, research);
     update({
       ...next,
@@ -82,7 +140,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   };
   const copy = () => {
     const url = new URL(window.location.href);
-    url.hash = '/production?' + encodeArmySupply(source, settings);
+    url.hash = '/production?' + encodeArmySupply(source, normalizedSettings);
     void share.copy(url.href);
   };
   const civ = civByEn(source.civ)!;
@@ -95,7 +153,11 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
         subnav={<ProductionModeNav />}
         description="在原阵容的基础上确认科技口径、形态和专用生产建筑。"
         dock={
-          <CalcDock note={share.status} resultId="army-supply-result-title" actions={[{ label: '复制方案链接', icon: 'copy', primary: true, onClick: copy }]} />
+          <CalcDock
+            note={supplyErrors.length ? '请先修正多元供给设置中的错误，再复制方案。' : share.status}
+            resultId="army-supply-result-title"
+            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: supplyErrors.length > 0, onClick: copy }]}
+          />
         }
       />
       <div className="supply-source">
@@ -109,6 +171,15 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           方案链接
           <input readOnly value={share.manualLink} onFocus={(event) => event.currentTarget.select()} />
         </label>
+      )}
+      {normalizedSupply.supplyNotices.length > 0 && !noticeCleared && (
+        <SupplyUrlNotice
+          onClear={() => {
+            setNoticeClear({ search: location.search, cleared: true });
+            update(normalizedSettings);
+            requestAnimationFrame(() => document.getElementById('production-supply-toggle')?.focus());
+          }}
+        />
       )}
       <ToolGrid>
         <section className="production-demands" aria-labelledby="army-supply-rows-title">
@@ -130,8 +201,22 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           ))}
         </section>
         <div className="production-conditions">
-          <ResearchScope projected={projected} settings={settings} editResearch={editResearch} />
-          <section className="production-summary" aria-labelledby="army-supply-result-title">
+          <ResearchScope projected={projected} settings={normalizedSettings} editResearch={editResearch} />
+          <ProductionSupplyPanel
+            ctx={context}
+            config={projected.config ?? supplyContext}
+            ledger={complete ? result.supply : undefined}
+            relic={relic}
+            expanded={supplyExpanded}
+            onExpandedChange={setSupplyExpanded}
+            onSupply={updateSupply}
+            mode="army"
+            syncedTechs={syncedSet}
+          />
+          <section
+            className={`production-summary${supplyErrors.length > 0 || nonSupplyErrors.length > 0 ? ' is-error' : complete && result.warnings.length > 0 ? ' is-warn' : ''}`}
+            aria-labelledby="army-supply-result-title"
+          >
             <div className="production-section-title">
               <h2 id="army-supply-result-title" className="calc-dock-target" tabIndex={-1}>
                 持续供给估算
@@ -142,32 +227,25 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 </strong>
               )}
             </div>
-            <div className="production-settings supply-distances">
-              <label>
-                木金石单程距离
-                <select value={settings.walk} onChange={(event) => update({ ...settings, walk: Number(event.target.value) })}>
-                  {SUPPLY_WALK_DISTANCES.map((distance) => (
-                    <option key={distance} value={distance}>
-                      {distance} 格
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                农田单程距离
-                <select value={settings.farm} onChange={(event) => update({ ...settings, farm: Number(event.target.value) })}>
-                  {SUPPLY_FARM_DISTANCES.map((distance) => (
-                    <option key={distance} value={distance}>
-                      {distance} 格
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <SupplyDistanceFields
+              className="production-settings supply-distances"
+              walk={normalizedSettings.walk}
+              farm={normalizedSettings.farm}
+              walkOptions={SUPPLY_WALK_DISTANCES}
+              farmOptions={SUPPLY_FARM_DISTANCES}
+              onWalk={(walk) => update({ ...normalizedSettings, walk })}
+              onFarm={(farm) => update({ ...normalizedSettings, farm })}
+            />
             {complete ? (
               <>
-                <p className="supply-result-scope">{settings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}</p>
-                <ProductionResources resources={result.resources} />
+                <p className="supply-result-scope">
+                  {normalizedSettings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}
+                </p>
+                {result.supply && normalizedSettings.supply ? (
+                  <ProductionSupplyLedger result={result.supply} supply={normalizedSettings.supply} />
+                ) : (
+                  <ProductionResources resources={result.resources} />
+                )}
                 {result.warnings.length > 0 && (
                   <ul className="production-warnings">
                     {result.warnings.map((warning) => (
@@ -181,9 +259,24 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
             ) : (
               <>
                 <p role="status">暂不显示完整供给。请核对科技口径与每行生产条件。</p>
-                {result && (
+                {supplyErrors.length > 0 && (
+                  <div className="production-errors" role="alert">
+                    <p>当前方案无法计算，请先修正以下项目：</p>
+                    <ul>
+                      {supplyErrors.map((error) => (
+                        <li key={error}>{error}</li>
+                      ))}
+                    </ul>
+                    <div className="production-actions">
+                      <button type="button" className="btn" onClick={() => updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}>
+                        恢复供给默认值
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {nonSupplyErrors.length > 0 && (
                   <ul className="production-errors">
-                    {result.errors.map((error) => (
+                    {nonSupplyErrors.map((error) => (
                       <li key={error}>{error}</li>
                     ))}
                   </ul>
