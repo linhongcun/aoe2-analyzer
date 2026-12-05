@@ -298,7 +298,7 @@ describe('Issue 1817 AC-4 cross-axis no-gold scale and hard civilization oracles
     }
     expect(a4None.civs.Italians!.deltas![0]).toBe(0);
     expect(a4None.civs.Wu!.deltas![0]).toBe(0);
-    expect(a4None.civs.Varangians!.deltas![0]).toBe(-0.4);
+    expect(a4None.civs.Varangians!.deltas![0]).toBe(0.1);
     expect(a4None.civs.Magyars!.deltas![0]).toBe(-0.2);
     let positive = 0;
     let largePositive = 0;
@@ -309,7 +309,7 @@ describe('Issue 1817 AC-4 cross-axis no-gold scale and hard civilization oracles
         if (delta >= 1) largePositive++;
       }
     }
-    expect(positive).toBe(19);
+    expect(positive).toBe(20);
     expect(largePositive).toBe(13);
   });
 });

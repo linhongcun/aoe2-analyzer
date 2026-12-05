@@ -22,7 +22,7 @@ const CAV_NON_MONK_ANTI_CLASSES: ReadonlySet<string> = new Set(['僧侣', ...NON
 const DAT_TECH_EN_BY_ID: ReadonlyMap<number, string> = new Map(Object.entries(DAT.techs).map(([en, t]) => [t.id, en]));
 const FIELD_ECO_ATTR_IDS: ReadonlySet<number> = new Set([24, 61, 63, 100, 103, 104, 105, 106]);
 const PANEL_MODELED_STATS: ReadonlySet<string> = new Set(['hp', 'atk', 'ma', 'pa', 'rng', 'spd', 'rof', 'acc', 'bonus', 'bdr', 'ca', 'los']);
-const MODELED_ECO_ATTR_IDS: ReadonlySet<number> = new Set([22, 24, 100, 102, 103, 104, 105, 106]);
+const MODELED_ECO_ATTR_IDS: ReadonlySet<number> = new Set([22, 24, 100, 102, 103, 104, 105, 106, 115]);
 
 /**
  * Issue 1817: Pure data-driven predicate identifying generic missing techs whose effects on `unit`
