@@ -39,26 +39,26 @@ describe('timelineText 分组排序与默认折叠切分', () => {
         release: 0,
         label: '帝国时代II',
         entries: [
-          { versions: [], text: '首发条目' },
-          { versions: ['1.0b'], text: '旧补丁 b' },
-          { versions: ['1.0c'], text: '旧补丁 c' },
+          { versions: [], text: '首发条目', impact: 'other' },
+          { versions: ['1.0b'], text: '旧补丁 b', impact: 'other' },
+          { versions: ['1.0c'], text: '旧补丁 c', impact: 'other' },
         ],
       },
       {
         release: 11,
         label: '成王败寇',
         entries: [
-          { versions: ['111772'], text: '早期 DE 条目' },
-          { versions: ['125283'], text: '同版第一条' },
-          { versions: ['125283'], text: '同版第二条' },
-          { versions: ['107882', '141935'], text: '多版本跨度条目' },
-          { versions: [], text: '成王败寇首发条目' },
+          { versions: ['111772'], text: '早期 DE 条目', impact: 'other' },
+          { versions: ['125283'], text: '同版第一条', impact: 'buff' },
+          { versions: ['125283'], text: '同版第二条', impact: 'nerf' },
+          { versions: ['107882', '141935'], text: '多版本跨度条目', impact: 'rework' },
+          { versions: [], text: '成王败寇首发条目', impact: 'other' },
         ],
       },
       {
         release: 14,
         label: '维京传奇',
-        entries: [{ versions: ['188329'], text: '最新条目' }],
+        entries: [{ versions: ['188329'], text: '最新条目', impact: 'buff' }],
       },
     ];
 
@@ -82,7 +82,7 @@ describe('timelineText 分组排序与默认折叠切分', () => {
       hasMore: false,
     });
 
-    const single = orderTimelineGroups([{ release: 14, label: '维京传奇', entries: [{ versions: ['188329'], text: '仅一条' }] }]);
+    const single = orderTimelineGroups([{ release: 14, label: '维京传奇', entries: [{ versions: ['188329'], text: '仅一条', impact: 'other' }] }]);
     expect(splitDefaultTimelineGroups(single)).toMatchObject({
       totalGroups: 1,
       totalEntries: 1,

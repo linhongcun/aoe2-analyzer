@@ -388,17 +388,972 @@
   ],
   "shardSizes": {
     "civs": {
-      "rawBytes": 137107,
-      "sha256": "7238aee2eabb659960d57718560aae146673e753a9648755a5cdfcb0ad137317"
+      "rawBytes": 155463,
+      "gzipBytes": 28453,
+      "sha256": "943100f0747193525f9cbf138fdb13f3389c57afbd4f779c3a83e32a8b07d48d"
     },
     "units": {
-      "rawBytes": 247968,
-      "sha256": "64bd651db7a4604d4ab0d4915a8199654ba7e62441490f51a12aa2cd369c76e9"
+      "rawBytes": 279522,
+      "gzipBytes": 39114,
+      "sha256": "5ee052dba55f9a7bf8833c13a894f3dfa3cac2ad3ca91272f92eaf2fac93b4fb"
     },
     "buildings": {
-      "rawBytes": 56079,
-      "sha256": "79a8a30dfdae3953697ba2d19ceb8f0a702391a591e28ca0950d68b8ef1449d6"
+      "rawBytes": 64127,
+      "gzipBytes": 10526,
+      "sha256": "4ca0b53df1ac2a355683f94b662f5e1a995c7ad17882612fbcd5bb6ac030ee78"
     },
-    "totalRawBytes": 441154
+    "totalRawBytes": 499112,
+    "totalGzipBytes": 78093,
+    "maxTotalGzipBytes": 153600
+  },
+  "semanticClassification": {
+    "impacts": [
+      "buff",
+      "nerf",
+      "rework",
+      "other"
+    ],
+    "distribution": {
+      "total": {
+        "total": 3473,
+        "buff": 988,
+        "nerf": 572,
+        "rework": 477,
+        "other": 1436
+      },
+      "civs": {
+        "total": 1105,
+        "buff": 335,
+        "nerf": 260,
+        "rework": 166,
+        "other": 344
+      },
+      "units": {
+        "total": 1888,
+        "buff": 564,
+        "nerf": 235,
+        "rework": 257,
+        "other": 832
+      },
+      "buildings": {
+        "total": 480,
+        "buff": 89,
+        "nerf": 77,
+        "rework": 54,
+        "other": 260
+      }
+    },
+    "sourceBreakdown": {
+      "override": {
+        "count": 12,
+        "ratio": 0.0035
+      },
+      "rule": {
+        "count": 2661,
+        "ratio": 0.7662
+      },
+      "fallback_rework": {
+        "count": 17,
+        "ratio": 0.0049
+      },
+      "fallback_other": {
+        "count": 783,
+        "ratio": 0.2255
+      }
+    },
+    "crossEntityConsistency": {
+      "duplicateReleaseTextGroups": 517,
+      "duplicateEntriesCovered": 1568,
+      "crossShardGroups": 230,
+      "crossShardEntriesCovered": 594,
+      "declaredDivergentOverrides": 0,
+      "undeclaredConflicts": 0
+    },
+    "overridesApplied": [
+      {
+        "entityType": "buildings",
+        "recordKey": "1189",
+        "sourceUrl": "https://seicing.com/html/aoe2/buildings/巨港.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "巨港的最小射程提高到1，需要近射孔删除最小射程",
+        "impact": "nerf",
+        "reason": "巨港原无最小射程，调整后产生 1 格最小射程并须额外研究近射孔才能消除，为纯削弱"
+      },
+      {
+        "entityType": "buildings",
+        "recordKey": "12",
+        "sourceUrl": "https://seicing.com/html/aoe2/buildings/兵营.html",
+        "release": 12,
+        "releaseLabel": "三国",
+        "text": "141935版本更新后，供给科技删除",
+        "impact": "rework",
+        "reason": "141935 同补丁将民兵系基础食物从 60 直降至 50（全文明免费内化供给效果），属跨条目机制整合而非单纯削弱"
+      },
+      {
+        "entityType": "buildings",
+        "recordKey": "87",
+        "sourceUrl": "https://seicing.com/html/aoe2/buildings/靶场.html",
+        "release": 1,
+        "releaseLabel": "征服者",
+        "text": "手炮科技删除",
+        "impact": "rework",
+        "reason": "征服者版本删除独立手炮前置科技并入化学（同版本火枪手条目明确“研究了化学就可以生成”），属跨条目免费内化整合"
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Goths",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/哥特.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "42848版本后，可以马上研究织布机，但是需要50金费用",
+        "impact": "nerf",
+        "reason": "36906 曾改为免费织布机，42848 恢复 50 黄金费用仅保留瞬时研究，属直接削弱"
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Italians",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/意大利.html",
+        "release": 12,
+        "releaseLabel": "三国",
+        "text": "141935版本更新后，大盾科技被删除",
+        "impact": "rework",
+        "reason": "141935 同补丁将大盾 +1/+1 护甲内化为意大利文明加成并将丝绸之路移至银冠、新增金冠烟火之术，属跨条目机制整合"
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Malay",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/马来.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "巨港最小射程由0修改为1，接受近射孔科技的影响",
+        "impact": "nerf",
+        "reason": "巨港原无最小射程，调整后产生 1 格最小射程并须额外研究近射孔才能消除，为纯削弱"
+      },
+      {
+        "entityType": "civs",
+        "recordKey": "Saracens",
+        "sourceUrl": "https://seicing.com/html/aoe2/2/萨拉森.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "戟兵对马穆鲁克的攻击-5",
+        "impact": "buff",
+        "reason": "本条位于萨拉森文明页，敌方戟兵对萨拉森独特单位马穆鲁克的额外伤害减少 5，对萨拉森主体为纯正向增益"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "战象",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/战象.html",
+        "release": 10,
+        "releaseLabel": "皇家山脉",
+        "text": "95810版本后，象夫科技删除",
+        "impact": "rework",
+        "reason": "95810 同补丁将象夫移速加成直接并入战象基础移速（0.6→0.8）并替换为城堡金冠“堡垒”，属跨条目机制整合"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "掷斧兵",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/掷斧兵.html",
+        "release": 14,
+        "releaseLabel": "维京传奇",
+        "text": "185872版本补丁后，芒刺斧科技删除",
+        "impact": "rework",
+        "reason": "185872 同补丁将芒刺斧射程加成直接内化入掷斧兵基础射程（3/4→5/6）并替换为王家敕令骑兵，属跨条目机制整合"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "马穆鲁克",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/马穆鲁克.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "长戟兵对马穆鲁克护甲攻击-5(+16减少到+11)",
+        "impact": "buff",
+        "reason": "本条位于马穆鲁克页，敌方长戟兵对马穆鲁克护甲加成从 +16 降至 +11，对马穆鲁克主体为纯正向增益"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "高丽战车",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/高丽战车.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "木材成本降低到94，39284版本后，木材成本提高到115木材，然后接受高丽的文明加成便宜20%(实际92)",
+        "impact": "buff",
+        "reason": "39284 调整后叠加高丽 -20% 折扣实际木材成本从 94 降至 92，净方向为轻微降本增强"
+      },
+      {
+        "entityType": "units",
+        "recordKey": "龟甲船",
+        "sourceUrl": "https://seicing.com/html/aoe2/unit/龟甲船.html",
+        "release": 5,
+        "releaseLabel": "最后的可汗",
+        "text": "42848版本后，精锐龟甲船移动速度是1.035，板屋船科技删除",
+        "impact": "rework",
+        "reason": "42848 同补丁将板屋船 +15% 移速加成内化入精锐龟甲船基础移速（0.9→1.035）并替换为邑城科技，属跨条目机制整合"
+      }
+    ],
+    "ruleTrace": [
+      {
+        "layer": "rule",
+        "ruleId": "clause_all_favorable",
+        "impact": "buff",
+        "count": 886,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "日本：可以研发血统"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 3,
+            "text": "意大利：可以升级到翼骑兵"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 5,
+            "text": "葡萄牙：39284版本后，部队生产的黄金成本-20%"
+          }
+        ]
+      },
+      {
+        "layer": "fallback_other",
+        "ruleId": "fallback_static_statement",
+        "impact": "other",
+        "count": 783,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 1,
+            "text": "美洲马厩使用中欧外观，不能在完全科技模式下训练队伍"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "匈奴：引入掠夺者"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "法兰克：引入骑士精神"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "clause_all_unfavorable",
+        "impact": "nerf",
+        "count": 479,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 1,
+            "text": "日本：不能研发血统"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "封建时代马厩HP降低"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "1021",
+            "release": 7,
+            "text": "54480版本后，生命值从5200降低到2700"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "r0_initial_aok",
+        "impact": "other",
+        "count": 259,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "103",
+            "release": 0,
+            "text": "HP在任何时代都是2100"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "104",
+            "release": 0,
+            "text": "中国：可以研究救赎，无法研究雕版印刷术"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "109",
+            "release": 0,
+            "text": "城镇中心花费275木材"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "structural_rework",
+        "impact": "rework",
+        "count": 182,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "104",
+            "release": 10,
+            "text": "99311版本后，修道院引入虔诚科技，作为信念的前置科技，信念科技成本从750肉1000金下调到550肉750金"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "109",
+            "release": 8,
+            "text": "立陶宛：81058版本后，开局+150食物加成修改成每个城镇中心提供100食物"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "1189",
+            "release": 13,
+            "text": "169123版本更新后，修船厂、干船坞、造船匠科技移动到大学"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "general_dlc_introduction",
+        "impact": "other",
+        "count": 157,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 1,
+            "text": "引入血统"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 5,
+            "text": "引入索洛托骑兵"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 5,
+            "text": "引入草原枪兵"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "clause_rework",
+        "impact": "rework",
+        "count": 115,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "109",
+            "release": 2,
+            "text": "条顿：城镇中心可以驻扎25个单位，而不是增加攻击力和视野"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "109",
+            "release": 8,
+            "text": "西西里：81058版本后，第一次十字军东征生产量从7下调到了5"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "12",
+            "release": 5,
+            "text": "哥特：36202版本后，无法研发纵火，步兵在黑暗时代/封建时代/城堡时代/帝王时代军营单位便宜20%/25%/30%/35%，而不是封建时代之后便宜35%"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "clause_bidirectional_tradeoff",
+        "impact": "rework",
+        "count": 114,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 5,
+            "text": "库曼：引入大草原畜牧，仅影响斥候骑兵，36202补丁后也可以影响草原枪兵了，34055版本无法再研究畜牧"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "1021",
+            "release": 8,
+            "text": "61321版本后，大商站每分钟生产的木材从60下调到42，生产的黄金从42上调到60"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "104",
+            "release": 5,
+            "text": "中国：34699版本后，可以研究雕版印刷术，36202版本后，无法研究救赎"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "civ_prefixed_debut_initial",
+        "impact": "other",
+        "count": 91,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "印度斯坦：引入帝王骆驼兵"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "意大利：无法升级到翼骑兵"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 2,
+            "text": "马扎尔：斥候骑兵线便宜10%"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_negative_numeric",
+        "impact": "nerf",
+        "count": 89,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 3,
+            "text": "柏柏尔：城堡时代开始马厩部队便宜20%，4.8补丁后在城堡时代/帝王时代马厩单位便宜15%/20%"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 4,
+            "text": "引入象兵，升级到精锐象兵需要800食物和500黄金和80秒时间，5.7补丁后需要1200食物900黄金和100秒时间"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 5,
+            "text": "保加利亚：可以升级到游侠，36906版本后无法升级到游侠"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "civ_page_debut_initial",
+        "impact": "other",
+        "count": 79,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Aztecs",
+            "release": 1,
+            "text": "开局拥有鹰勇士"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Aztecs",
+            "release": 1,
+            "text": "无法建造爆破船"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Aztecs",
+            "release": 1,
+            "text": "村民携带量多5"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_positive_numeric",
+        "impact": "buff",
+        "count": 60,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "103",
+            "release": 5,
+            "text": "保加利亚：铁匠铺工作效率+50%，42848更新后工作效率+80%，科技的食物成本-50%"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "1251",
+            "release": 5,
+            "text": "体积是4×4，可以招降，如果营垒被非保加利亚文明招降了，无法训练保加利亚骑兵，34055版本后，体积下调到3×3，不可以招降"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "1665",
+            "release": 6,
+            "text": "城楼需要200石头，47820版本后，城楼消耗175石头"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "pure_cosmetic_or_rename",
+        "impact": "other",
+        "count": 43,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "101",
+            "release": 5,
+            "text": "Camel更名为Camel Rider"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "1734",
+            "release": 7,
+            "text": "54480版本后，“农场”被更名为“大庄园”"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "276",
+            "release": 1,
+            "text": "世界奇观在小地图标记为白色斑点"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "free_internalization",
+        "impact": "rework",
+        "count": 29,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "12",
+            "release": 5,
+            "text": "追踪技术删除，封建时代后自动获得其效果"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "84",
+            "release": 4,
+            "text": "5.7补丁后，制图学删除，升级封建时代可以自动获得"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Portuguese",
+            "release": 4,
+            "text": "5.7版本，制图学被移除，但是葡萄牙的团队奖励依旧可以在黑暗时代共享视野，其他文明需要建造市场才能共享视野"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_discount_deepened",
+        "impact": "buff",
+        "count": 21,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "12",
+            "release": 5,
+            "text": "高丽：长枪兵系木材消耗-15%，39284版本后，木材消耗-20%"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "87",
+            "release": 5,
+            "text": "高丽：靶场部队木材消耗-15%，39284版本后，木材消耗-20%"
+          },
+          {
+            "entityType": "units",
+            "recordKey": "劲弩手",
+            "release": 5,
+            "text": "高丽：木材消耗-15%，39284版本后，木材消耗-20%"
+          }
+        ]
+      },
+      {
+        "layer": "fallback_rework",
+        "ruleId": "fallback_change_verb",
+        "impact": "rework",
+        "count": 17,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Ethiopians",
+            "release": 3,
+            "text": "弯刀勇士有2点(精锐是3点)对标准建筑的伤害加成，4.8版本后更变为0点(1点)伤害加成"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Japanese",
+            "release": 3,
+            "text": "4.8补丁中，射箭孔更变为为箭塔提供额外2支箭"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Mongols",
+            "release": 3,
+            "text": "4.8补丁后，蒙古突骑对攻城武器有3点额外伤害，精锐是5，即回调到最初版"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bug_fix_or_known_bug",
+        "impact": "other",
+        "count": 15,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "1189",
+            "release": 4,
+            "text": "在研发海上霸权后，研究化学、近射孔、预热射击的话会因为bug让这些科技失效"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "487",
+            "release": 5,
+            "text": "修复了斜向城门的侧面部分在施工过程可以行走的问题"
+          },
+          {
+            "entityType": "buildings",
+            "recordKey": "70",
+            "release": 2,
+            "text": "蒙古：引入游牧，因为bug，在房屋建造完成之前删除，也会提供5人口"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_mixed_numeric",
+        "impact": "rework",
+        "count": 12,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "1021",
+            "release": 3,
+            "text": "成本是250木材250黄金，4.8版本后价格为250黄金250石头"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Berbers",
+            "release": 3,
+            "text": "非精锐标枪骑兵有4点攻击和3点射程，4.8版本后他们拥有3点攻击和4点射程"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Cumans",
+            "release": 5,
+            "text": "骑兵在封建时代开始移速+10%，34055版本后封建/城堡/帝王时代提升骑兵5%/10%/15%移动速度"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_after_clause_all_favorable",
+        "impact": "buff",
+        "count": 11,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "劲弩手",
+            "release": 3,
+            "text": "玛雅：黑曜石之箭对标准建筑+6攻击力，4.8版本更新后，对石头防御建筑+6攻击力"
+          },
+          {
+            "entityType": "units",
+            "recordKey": "劲弩手",
+            "release": 4,
+            "text": "越南：在封建时代/城堡时代/帝王时代提升10%/15%/20%生命值，5.8版本后，统一+20%生命值"
+          },
+          {
+            "entityType": "units",
+            "recordKey": "弩手",
+            "release": 3,
+            "text": "玛雅：黑曜石之箭对标准建筑+6攻击力，4.8版本更新后，对石头防御建筑+6攻击力"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "dlc_civ_debut_announcement",
+        "impact": "other",
+        "count": 8,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Bengalis",
+            "release": 8,
+            "text": "作为印度王朝版本的三个新文明登场"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Bohemians",
+            "release": 7,
+            "text": "在公爵的崛起版本推出了波希米亚"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Burgundians",
+            "release": 6,
+            "text": "在决定版发售一年多后的2021年1月26日的DLC“西方霸主”里正式登场"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_unlock_after_patch",
+        "impact": "buff",
+        "count": 7,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Aztecs",
+            "release": 3,
+            "text": "无法建造爆破筏，4.8版本后可以建造"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Berbers",
+            "release": 3,
+            "text": "无法研发射手环甲，4.8版本后可以研发"
+          },
+          {
+            "entityType": "civs",
+            "recordKey": "Khmer",
+            "release": 4,
+            "text": "无法训练弩兵，在5.8版本后才可以训练"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_after_clause_rework",
+        "impact": "rework",
+        "count": 2,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "精锐草原枪兵",
+            "release": 5,
+            "text": "最初精锐草原枪兵的碰撞体积很小，可以让他们叠加在一起，34055版本后他们碰撞体积增加了一倍"
+          },
+          {
+            "entityType": "units",
+            "recordKey": "草原枪兵",
+            "release": 5,
+            "text": "最初草原枪兵的碰撞体积很小，可以让他们叠加在一起，34055版本后他们碰撞体积增加了一倍"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_1",
+        "impact": "rework",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "12",
+            "release": 12,
+            "text": "141935版本更新后，供给科技删除"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_10",
+        "impact": "nerf",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "1189",
+            "release": 5,
+            "text": "巨港的最小射程提高到1，需要近射孔删除最小射程"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_11",
+        "impact": "nerf",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Malay",
+            "release": 5,
+            "text": "巨港最小射程由0修改为1，接受近射孔科技的影响"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_12",
+        "impact": "nerf",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Goths",
+            "release": 5,
+            "text": "42848版本后，可以马上研究织布机，但是需要50金费用"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_2",
+        "impact": "rework",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "87",
+            "release": 1,
+            "text": "手炮科技删除"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_3",
+        "impact": "rework",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "战象",
+            "release": 10,
+            "text": "95810版本后，象夫科技删除"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_4",
+        "impact": "rework",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Italians",
+            "release": 12,
+            "text": "141935版本更新后，大盾科技被删除"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_5",
+        "impact": "rework",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "掷斧兵",
+            "release": 14,
+            "text": "185872版本补丁后，芒刺斧科技删除"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_6",
+        "impact": "rework",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "龟甲船",
+            "release": 5,
+            "text": "42848版本后，精锐龟甲船移动速度是1.035，板屋船科技删除"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_7",
+        "impact": "buff",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "马穆鲁克",
+            "release": 5,
+            "text": "长戟兵对马穆鲁克护甲攻击-5(+16减少到+11)"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_8",
+        "impact": "buff",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Saracens",
+            "release": 5,
+            "text": "戟兵对马穆鲁克的攻击-5"
+          }
+        ]
+      },
+      {
+        "layer": "override",
+        "ruleId": "override_9",
+        "impact": "buff",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "units",
+            "recordKey": "高丽战车",
+            "release": 5,
+            "text": "木材成本降低到94，39284版本后，木材成本提高到115木材，然后接受高丽的文明加成便宜20%(实际92)"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_bugfix_behavior",
+        "impact": "other",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "civs",
+            "recordKey": "Bulgarians",
+            "release": 5,
+            "text": "下马龙骑兵不会被日本武士的特殊部队伤害加成，34055版本后这个加成可以正常工作了"
+          }
+        ]
+      },
+      {
+        "layer": "rule",
+        "ruleId": "bipartite_remove_after_patch",
+        "impact": "nerf",
+        "count": 1,
+        "examples": [
+          {
+            "entityType": "buildings",
+            "recordKey": "45",
+            "release": 5,
+            "text": "波斯：黑暗时代船坞工作效率+5%，36906版本后恢复正常"
+          }
+        ]
+      }
+    ]
   }
 }

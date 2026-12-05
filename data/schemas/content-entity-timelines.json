@@ -36,9 +36,12 @@
         },
         "text": {
           "$ref": "common.defs.json#/$defs/nonEmptyString"
+        },
+        "impact": {
+          "enum": ["buff", "nerf", "rework", "other"]
         }
       },
-      "required": ["versions", "text"],
+      "required": ["versions", "text", "impact"],
       "additionalProperties": false
     },
     "timelineGroup": {

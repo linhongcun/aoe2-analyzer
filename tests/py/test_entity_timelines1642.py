@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import ast
+import gzip
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,9 +54,32 @@ class TestOfflineIsolation(unittest.TestCase):
             for prefix in forbidden_prefixes:
                 self.assertFalse(mod.startswith(prefix), f'Forbidden network import in build script: {mod}')
 
+    def test_classifier_script_has_zero_network_imports(self) -> None:
+        source = (ROOT / 'scripts/entity_timelines_classifier.py').read_text(encoding='utf-8')
+        tree = ast.parse(source)
+        forbidden_exact = {'urllib', 'urllib.parse', 'urllib.request', 'urllib.error', 'http', 'socket', 'ssl', 'requests', 'httpx'}
+        forbidden_prefixes = ('urllib.', 'http.', 'socket.', 'ssl.', 'requests.', 'httpx.')
+
+        imported_modules: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    imported_modules.add(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ''
+                imported_modules.add(mod)
+                for alias in node.names:
+                    imported_modules.add(f'{mod}.{alias.name}' if mod else alias.name)
+
+        for mod in imported_modules:
+            self.assertNotIn(mod, forbidden_exact, f'Forbidden network import in classifier: {mod}')
+            for prefix in forbidden_prefixes:
+                self.assertFalse(mod.startswith(prefix), f'Forbidden network import in classifier: {mod}')
+
     def test_zero_legacy_history_reference_across_scripts_and_manifest(self) -> None:
         targets = [
             ROOT / 'scripts/entity_timelines_build.py',
+            ROOT / 'scripts/entity_timelines_classifier.py',
             ROOT / 'scripts/entity_timelines_sync.py',
             ROOT / 'data/sources/entity_timelines/manifest.json',
         ]
@@ -512,6 +538,454 @@ class TestReleaseBoundaryPublication(unittest.TestCase):
         self.assertEqual(civs['entities']['Varangians']['groups'], [])
         self.assertEqual(units['pages']['首领']['status'], 'no-log')
         self.assertEqual(units['pages']['首领']['groups'], [])
+
+
+class TestSemanticClassification(unittest.TestCase):
+    outputs: dict[str, bytes]
+    report: dict
+    entry_index: dict[tuple[str, str, int, str], dict]
+    all_entries: list[tuple[str, str, int, dict]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.outputs, cls.report = builder.build_artifacts(ROOT)
+        cls.entry_index = {}
+        cls.all_entries = []
+        for kind in ('civs', 'units', 'buildings'):
+            doc = json.loads(cls.outputs[f'data/content/timelines/{kind}.json'].decode('utf-8'))
+            records = doc['pages'] if kind == 'units' else doc['entities']
+            for key, rec in records.items():
+                for group in rec['groups']:
+                    for entry in group['entries']:
+                        cls.entry_index[(kind, key, group['release'], entry['text'])] = entry
+                        cls.all_entries.append((kind, key, group['release'], entry))
+
+    def test_36_golden_samples_and_global_invariants(self) -> None:
+        golden_samples = [
+            ('buildings', '12', 5, '追踪技术删除，封建时代后自动获得其效果', 'rework'),
+            ('buildings', '12', 12, '141935版本更新后，供给科技删除', 'rework'),
+            ('buildings', '12', 12, '罗马：141935版本更新后，失去纵火', 'nerf'),
+            ('buildings', '12', 8, '81058版本后，供给研发时间从35秒下调到20秒', 'buff'),
+            ('buildings', '12', 7, '54480版本后，升级到长剑士的食物消耗量从200下调为150', 'buff'),
+            ('buildings', '12', 5, '高丽：长枪兵系木材消耗-15%，39284版本后，木材消耗-20%', 'buff'),
+            (
+                'buildings',
+                '12',
+                5,
+                '哥特：36202版本后，无法研发纵火，步兵在黑暗时代/封建时代/城堡时代/帝王时代军营单位便宜20%/25%/30%/35%，而不是封建时代之后便宜35%',
+                'rework',
+            ),
+            ('buildings', '12', 0, '封建时代可以研发追踪', 'other'),
+            ('buildings', '12', 1, '引入长戟兵', 'other'),
+            ('buildings', '12', 5, '鞑靼：35584版本后可以研发长戟兵', 'buff'),
+            ('buildings', '12', 8, '孟加拉：81058版本后，获得供给', 'buff'),
+            ('buildings', '12', 8, '印加：81058版本后，失去供给', 'nerf'),
+            ('buildings', '12', 8, '西班牙：81058版本后，获得每研究一个科技获得20金的加成', 'buff'),
+            ('buildings', '12', 4, '埃塞俄比亚：不再免费升级到长戟兵', 'nerf'),
+            ('buildings', '12', 3, '埃塞俄比亚：免费升级到长戟兵', 'other'),
+            ('buildings', '12', 4, '马来：引入强制征兵，消除了民兵线的黄金成本', 'other'),
+            ('buildings', '12', 5, '保加利亚：民兵系升级免费', 'other'),
+            ('buildings', '12', 8, '81058版本后，引入软甲科技', 'other'),
+            ('civs', 'Gurjaras', 12, '151401版本更新后，骆驼斥候训练时间从48秒下调到22秒，到达封建时代时攻击力从4上调到5', 'buff'),
+            ('units', '骆驼斥候', 12, '151401版本更新后，骆驼斥候训练时间从48秒下调到22秒，到达封建时代时攻击力从4上调到5', 'buff'),
+            ('civs', 'Bohemians', 10, '99311版本后，胡斯派战车生命值从180下调到160，主弹伤害从11下调到10，训练时间从21秒上调到26秒', 'nerf'),
+            ('units', '胡斯派战车', 10, '99311版本后，胡斯派战车生命值从180下调到160，主弹伤害从11下调到10，训练时间从21秒上调到26秒', 'nerf'),
+            (
+                'civs',
+                'Aztecs',
+                12,
+                '141935版本更新后，豹勇士/精锐豹勇士攻击力从10/12上调到15/19，对步兵额外伤害从10/11下调到5/6，获得晋升功能，击败军事单位+1攻击力，最大4',
+                'rework',
+            ),
+            (
+                'units',
+                '豹勇士',
+                12,
+                '141935版本更新后，豹勇士/精锐豹勇士攻击力从10/12上调到15/19，对步兵额外伤害从10/11下调到5/6，获得晋升功能，击败军事单位+1攻击力，最大4',
+                'rework',
+            ),
+            ('civs', 'Jurchens', 12, '147949版本后，铁浮屠格挡冷却时间从60/50秒下调到40/30秒', 'buff'),
+            ('units', '铁浮屠', 12, '147949版本后，铁浮屠格挡冷却时间从60/50秒下调到40/30秒', 'buff'),
+            ('civs', 'Burmese', 8, '曼尼普尔马更名为曼尼普尔骑兵，成本从650食物400黄金下调到400食物400黄金', 'buff'),
+            ('civs', 'Vikings', 14, '185872版本补丁后，龙头战舰从维京独特部队修改为北欧区域单位，名字从龙头战舰(Longboat)更变为维京长船(Longship)', 'rework'),
+            ('units', '维京长船', 14, '185872版本补丁后，龙头战舰从维京独特部队修改为北欧区域单位，名字从龙头战舰(Longboat)更变为维京长船(Longship)', 'rework'),
+            (
+                'units',
+                '战舰',
+                13,
+                '169123版本更新后，战舰、大型战舰升级更名为中型战舰、重型战舰升级，影响并取代战舰、喷火船和趸船系的全部升级，不再影响爆破船系升级，中型战舰成本从230肉100金调整为150木100金，重型战舰成本从315肉400木调整为400木315金',
+                'rework',
+            ),
+            ('civs', 'Bulgarians', 8, '81058版本后，独特部队“龙骑兵”更名为“保加利亚骑兵”', 'other'),
+            ('units', '保加利亚骑兵', 8, '81058版本后，独特部队“龙骑兵”更名为“保加利亚骑兵”', 'other'),
+            ('civs', 'Byzantines', 5, '建筑风格由中东修改为地中海', 'other'),
+            ('civs', 'Hindustanis', 5, '42848版本后，修复了苏丹王获得黄金速度比预期更高的bug', 'other'),
+            ('buildings', '70', 5, '修复了房屋在特定场合下可以攻击的bug', 'other'),
+            ('buildings', '70', 5, '蒙古：修复了游牧的bug，在房屋建造完成之前删除不会提供5人口了', 'other'),
+        ]
+        self.assertEqual(len(golden_samples), 36)
+        for kind, key, release, text, expected in golden_samples:
+            with self.subTest(kind=kind, key=key, release=release, text=text[:30]):
+                entry = self.entry_index.get((kind, key, release, text))
+                self.assertIsNotNone(entry, f'Missing golden entry: {kind}/{key} r={release}')
+                assert entry is not None
+                self.assertEqual(entry['impact'], expected)
+
+        r0_entries = [entry for _, _, rel, entry in self.all_entries if rel == 0]
+        self.assertEqual(len(r0_entries), 259)
+        self.assertTrue(all(e['impact'] == 'other' for e in r0_entries))
+
+        tracking_entries = [
+            entry for _, _, rel, entry in self.all_entries if rel > 0 and re.search(r'(?:追踪|跟踪)', entry['text'])
+        ]
+        self.assertEqual(len(tracking_entries), 25)
+        self.assertTrue(all(e['impact'] == 'rework' for e in tracking_entries))
+
+        barracks_counts = Counter(
+            entry['impact'] for kind, key, _, entry in self.all_entries if kind == 'buildings' and key == '12'
+        )
+        self.assertEqual(barracks_counts, Counter({'buff': 12, 'nerf': 4, 'rework': 4, 'other': 14}))
+
+    def test_polarity_regression_samples_and_non_regression_guards(self) -> None:
+        regression_cases = [
+            # 双重否定免消耗/免前置
+            ('civs', 'Magyars', 4, '5.5版本后，锻冶、铸铁、鼓风炉科技免费，而且不再需要铁匠铺', 'buff'),
+            ('civs', 'Vietnamese', 5, '35584版本后，研发经济科技不再需要木头', 'buff'),
+            ('buildings', '50', 5, '越南：35584版本后磨坊科技不再需要木材消耗', 'buff'),
+            ('buildings', '50', 5, '高棉：34699版本后农民不再需要把收成的食物递交给磨坊了', 'buff'),
+            (
+                'units',
+                '村民',
+                5,
+                '高棉：34699版本后，农民不再需要交递食物，而是直接增加玩家库存，这个奖励适用于完全科技游戏，35584版本后，不再适用于完全科技游戏，36906版本后，农民工作效率-3%，42848版本后，农民工作效率-5%',
+                'rework',
+            ),
+            # 限缩与否定削弱
+            ('civs', 'Chinese', 6, '44725更新之前，中国人的额外村民适用于每个城镇中心，更新后变为仅适用于一个城镇中心', 'nerf'),
+            ('civs', 'Incas', 6, '44725更新之前，印加人的额外羊驼适用于每个城镇中心，更新后变为仅适用于一个城镇中心', 'nerf'),
+            ('civs', 'Mayans', 6, '44725更新之前，玛雅人的额外村民适用于每个城镇中心，更新后变为仅适用于一个城镇中心', 'nerf'),
+            ('civs', 'Vietnamese', 14, '185872版本补丁后，“靶场部队和火矛兵的生命值+20%”加成现在只适用于步弓手和掷矛手', 'nerf'),
+            ('civs', 'Berbers', 3, '土堡不仅可以增加25%队友的城堡工作效率，自身也会增加25%效率(总计56.25%)，4.8版本后只会生效一次', 'nerf'),
+            ('civs', 'Celts', 2, '凯尔特狂暴现在只增加攻城武器40%的HP', 'other'),
+            ('civs', 'Ethiopians', 8, '61321版本后，从封建时代之后的时代开始游戏不会获得文明加成的额外资源', 'nerf'),
+            ('units', '掷矛手', 3, '埃塞俄比亚：射击速度+15%，4.8版本后这个加成不再生效', 'nerf'),
+            ('units', '精锐掷矛手', 3, '埃塞俄比亚：射击速度+15%，4.8版本后这个加成不再生效', 'nerf'),
+            ('units', '村民', 5, '印度斯坦：36906版本后，渔夫工作效率+10%，不再携带额外15食物', 'rework'),
+            ('civs', 'Burgundians', 7, '54480版本后，勃艮第葡萄园不再将一半食物转化为黄金，农民从耕作中获得黄金的机能保留', 'nerf'),
+            ('buildings', '45', 5, '波斯：黑暗时代船坞工作效率+5%，36906版本后恢复正常', 'nerf'),
+            # 负号折扣 / 动态公式 / 跨量纲 / 引号加成改写
+            ('civs', 'Chinese', 9, '87863版本后，科技减价效率从-10%/-15%/-20%下调到-5%/-10%/-15%', 'nerf'),
+            ('buildings', '209', 13, '169123版本更新后，干船坞科技效果从+15%船只移动速度更变为船只+1远程护甲', 'rework'),
+            ('civs', 'Burgundians', 8, '81058版本后，弗拉芒革命的价格从1200肉650金调整为200肉+村民数*10肉+150金+村民数*5金', 'rework'),
+            ('civs', 'Koreans', 9, '87863版本后，文明奖励的“除攻城器外所有军事部队便宜20%木”修改为“射手和步兵木材费用-50%，战舰木材费用-20%”', 'rework'),
+            ('civs', 'Celts', 12, '141935版本更新后，文明加成“封建时代开始，步兵移动快15%”修改为“步兵移动速度在各时代+5%/+10%/+15%/+20%”', 'rework'),
+            ('civs', 'Wei', 12, '151401版本后，“每完成一项磨坊、伐木营地、采矿营地科技，获得1个村民”加成更变为“每完成一项经济科技，获得1个村民”', 'rework'),
+            # 攻击间隔、外观配音、分摊/置换与恢复速度边界
+            ('civs', 'Cumans', 5, '钦察骑射手有1.8攻击间隔时间，34055版本后他们拥有2.2攻击间隔时间', 'nerf'),
+            ('units', '保加利亚骑兵', 5, '下马龙骑兵拥有1.9攻击间隔时间，34055版本后拥有2.4攻击间隔时间', 'nerf'),
+            ('civs', 'Bulgarians', 5, '下马龙骑兵有1.9攻击间隔，34055版本上调到了2.4', 'nerf'),
+            ('civs', 'Byzantines', 14, '185872版本补丁后，配音从中世纪拉丁语更改为中世纪希腊语', 'other'),
+            (
+                'civs',
+                'Burmese',
+                4,
+                '曼尼普尔马提供6点对建筑的伤害，5.3版本后这个加成会分摊到建筑属性和标准建筑属性上，也就是说建筑学提供的建筑护甲不能很好地抵消这个额外伤害',
+                'rework',
+            ),
+            ('units', '渔船', 3, '意大利：4.8补丁后，渔船不再+2视野，而是造价便宜33%', 'rework'),
+            ('units', '传教士', 1, '传教士恢复速度是僧侣一半', 'other'),
+            ('units', '僧侣', 1, '拜占庭：僧侣恢复速度+50%', 'other'),
+            # 4 条关键防回归护栏
+            ('civs', 'Saracens', 10, '95810版本后，文明加成的骆驼部队生命值加成从+10上调到+25%', 'buff'),
+            ('civs', 'Tatars', 5, '42848版本后，丝甲增加1近战护甲和1远程护甲，此前只增加1远程护甲', 'buff'),
+            ('civs', 'Huns', 14, '185872版本补丁后，无神论现在只对敌方、中立玩家生效，效果现在可以叠加，圣物减少效果也适用于中立玩家', 'buff'),
+            ('units', '炮舰', 6, '47820版本后，炮舰不再需要研发专属的科技才可以建造，只需要研发了化学就可以建造炮舰', 'buff'),
+        ]
+        for kind, key, release, text, expected in regression_cases:
+            with self.subTest(kind=kind, key=key, release=release, text=text[:30]):
+                entry = self.entry_index.get((kind, key, release, text))
+                self.assertIsNotNone(entry, f'Missing regression entry: {kind}/{key} r={release}')
+                assert entry is not None
+                self.assertEqual(entry['impact'], expected)
+
+    def test_override_boundaries_index_validation_and_exactly_once_guards(self) -> None:
+        civs_data = json.loads((ROOT / 'data/game/civs.json').read_text(encoding='utf-8'))
+        civ_zh_debut = builder.build_civ_zh_debut_map(civs_data, len(builder.TIMELINE_RELEASES))
+        override_index = builder.build_impact_override_index(builder.IMPACT_OVERRIDES, release_count=len(builder.TIMELINE_RELEASES))
+
+        # 同页命中目标条目 vs 同页异条不误命中
+        hits = [0] * len(builder.IMPACT_OVERRIDES)
+        hit_res = builder.classify_timeline_entry(
+            entity_type='buildings',
+            record_key='12',
+            source_url='https://seicing.com/html/aoe2/buildings/兵营.html',
+            release=12,
+            versions=['141935'],
+            text='141935版本更新后，供给科技删除',
+            civ_zh_debut=civ_zh_debut,
+            override_index=override_index,
+            override_hits=hits,
+        )
+        self.assertEqual(hit_res, ('rework', 'override', 'override_1'))
+        self.assertEqual(hits[0], 1)
+
+        sibling_res = builder.classify_timeline_entry(
+            entity_type='buildings',
+            record_key='12',
+            source_url='https://seicing.com/html/aoe2/buildings/兵营.html',
+            release=12,
+            versions=['141935'],
+            text='罗马：141935版本更新后，失去纵火',
+            civ_zh_debut=civ_zh_debut,
+            override_index=override_index,
+            override_hits=hits,
+        )
+        self.assertEqual(sibling_res[0], 'nerf')
+        self.assertEqual(sibling_res[1], 'rule')
+        self.assertEqual(hits[0], 1)
+
+        # 错页不命中、跨资料片不命中
+        wrong_page = builder.classify_timeline_entry(
+            entity_type='buildings',
+            record_key='87',
+            source_url='https://seicing.com/html/aoe2/buildings/靶场.html',
+            release=12,
+            versions=['141935'],
+            text='141935版本更新后，供给科技删除',
+            civ_zh_debut=civ_zh_debut,
+            override_index=override_index,
+            override_hits=hits,
+        )
+        self.assertNotEqual(wrong_page[1], 'override')
+
+        wrong_release = builder.classify_timeline_entry(
+            entity_type='buildings',
+            record_key='12',
+            source_url='https://seicing.com/html/aoe2/buildings/兵营.html',
+            release=13,
+            versions=['141935'],
+            text='141935版本更新后，供给科技删除',
+            civ_zh_debut=civ_zh_debut,
+            override_index=override_index,
+            override_hits=hits,
+        )
+        self.assertNotEqual(wrong_release[1], 'override')
+        self.assertEqual(hits[0], 1)
+
+        # 0 命中、多命中、长度不符均阻断
+        with self.assertRaisesRegex(ValueError, 'exactly once'):
+            builder.verify_impact_overrides([0] * len(builder.IMPACT_OVERRIDES))
+        with self.assertRaisesRegex(ValueError, 'exactly once'):
+            builder.verify_impact_overrides([2, *([1] * (len(builder.IMPACT_OVERRIDES) - 1))])
+        with self.assertRaisesRegex(ValueError, 'length mismatch'):
+            builder.verify_impact_overrides([1])
+        builder.verify_impact_overrides([1] * len(builder.IMPACT_OVERRIDES))
+
+        # 索引初始化校验：重复主键 / 非法 impact / 空 reason / 越界 release
+        base_rule = {
+            'sourceUrl': 'https://seicing.com/html/aoe2/2/中国.html',
+            'release': 5,
+            'text': '测试条目',
+            'impact': 'rework',
+            'reason': '测试理由',
+        }
+        with self.assertRaisesRegex(ValueError, 'Duplicate override key'):
+            builder.build_impact_override_index((base_rule, base_rule))
+        with self.assertRaisesRegex(ValueError, 'invalid impact'):
+            builder.build_impact_override_index(({**base_rule, 'impact': 'invalid'},))
+        with self.assertRaisesRegex(ValueError, 'non-empty reason'):
+            builder.build_impact_override_index(({**base_rule, 'reason': '   '},))
+        with self.assertRaisesRegex(ValueError, 'release out of range'):
+            builder.build_impact_override_index(({**base_rule, 'release': 99},))
+
+        # 文明首发映射表与 data/game/civs.json 1:1 校验
+        with self.assertRaisesRegex(ValueError, 'mismatch'):
+            builder.build_civ_zh_debut_map(civs_data[:-1], len(builder.TIMELINE_RELEASES))
+
+    def test_low_confidence_fallback_never_outputs_buff_or_nerf(self) -> None:
+        civs_data = json.loads((ROOT / 'data/game/civs.json').read_text(encoding='utf-8'))
+        civ_zh_debut = builder.build_civ_zh_debut_map(civs_data, len(builder.TIMELINE_RELEASES))
+        override_index = builder.build_impact_override_index(builder.IMPACT_OVERRIDES, release_count=len(builder.TIMELINE_RELEASES))
+        hits = [0] * len(builder.IMPACT_OVERRIDES)
+
+        rework_samples = [
+            '199999版本更新后，未知新单位的机制调整为动态触发',
+            '199999版本更新后，某兵种行为同步到新框架',
+        ]
+        for text in rework_samples:
+            impact, layer, rule_id = builder.classify_timeline_entry(
+                entity_type='units',
+                record_key='未知单位',
+                source_url='https://seicing.com/html/aoe2/unit/未知单位.html',
+                release=14,
+                versions=['199999'],
+                text=text,
+                civ_zh_debut=civ_zh_debut,
+                override_index=override_index,
+                override_hits=hits,
+            )
+            self.assertEqual((impact, layer, rule_id), ('rework', 'fallback_rework', 'fallback_change_verb'))
+            self.assertNotIn(impact, ('buff', 'nerf'))
+
+        other_samples = [
+            '199999版本更新后，未知新单位的基础参数为42',
+            '未知新单位在常规对局中保持既定定位',
+        ]
+        for text in other_samples:
+            impact, layer, rule_id = builder.classify_timeline_entry(
+                entity_type='units',
+                record_key='未知单位',
+                source_url='https://seicing.com/html/aoe2/unit/未知单位.html',
+                release=14,
+                versions=['199999'],
+                text=text,
+                civ_zh_debut=civ_zh_debut,
+                override_index=override_index,
+                override_hits=hits,
+            )
+            self.assertEqual((impact, layer, rule_id), ('other', 'fallback_other', 'fallback_static_statement'))
+            self.assertNotIn(impact, ('buff', 'nerf'))
+
+    def test_cross_entity_consistency_and_conflict_rejection(self) -> None:
+        consistency = self.report['semanticClassification']['crossEntityConsistency']
+        self.assertEqual(
+            consistency,
+            {
+                'duplicateReleaseTextGroups': 517,
+                'duplicateEntriesCovered': 1568,
+                'crossShardGroups': 230,
+                'crossShardEntriesCovered': 594,
+                'declaredDivergentOverrides': 0,
+                'undeclaredConflicts': 0,
+            },
+        )
+
+        # 未声明异类冲突必须阻断构建
+        synthetic_conflict = [
+            {
+                'entityType': 'civs',
+                'recordKey': 'Chinese',
+                'sourceUrl': 'https://seicing.com/html/aoe2/2/中国.html',
+                'release': 10,
+                'text': '95810版本后，合成冲突条目',
+                'impact': 'buff',
+            },
+            {
+                'entityType': 'units',
+                'recordKey': '诸葛弩',
+                'sourceUrl': 'https://seicing.com/html/aoe2/unit/诸葛弩.html',
+                'release': 10,
+                'text': '95810版本后，合成冲突条目',
+                'impact': 'nerf',
+            },
+        ]
+        with self.assertRaisesRegex(ValueError, 'Cross-entity'):
+            builder.verify_cross_entity_impact_consistency(synthetic_conflict, {}, ())
+
+        # 显式声明 allowCrossEntityDivergence: True 时允许记录异类
+        declared_overrides = (
+            {
+                'sourceUrl': 'https://seicing.com/html/aoe2/2/中国.html',
+                'release': 10,
+                'text': '95810版本后，合成冲突条目',
+                'impact': 'buff',
+                'reason': '视角甲',
+                'allowCrossEntityDivergence': True,
+            },
+            {
+                'sourceUrl': 'https://seicing.com/html/aoe2/unit/诸葛弩.html',
+                'release': 10,
+                'text': '95810版本后，合成冲突条目',
+                'impact': 'nerf',
+                'reason': '视角乙',
+                'allowCrossEntityDivergence': True,
+            },
+        )
+        declared_idx = builder.build_impact_override_index(declared_overrides)
+        declared_res = builder.verify_cross_entity_impact_consistency(synthetic_conflict, declared_idx, declared_overrides)
+        self.assertEqual(declared_res['declaredDivergentOverrides'], 1)
+        self.assertEqual(declared_res['undeclaredConflicts'], 0)
+
+    def test_determinism_fidelity_gzip_budget_and_report_checksums(self) -> None:
+        outputs2, _ = builder.build_artifacts(ROOT)
+        self.assertEqual(set(self.outputs.keys()), set(outputs2.keys()))
+        for rel in self.outputs:
+            self.assertEqual(self.outputs[rel], outputs2[rel], f'Non-deterministic output: {rel}')
+
+        # 校验全部 3,473 条键集合与 impact 枚举合法性，并核验剥离 impact 后与源快照解析+校准结果 100% 逐字保真
+        self.assertEqual(len(self.all_entries), 3473)
+        for kind, key, release, entry in self.all_entries:
+            self.assertEqual(set(entry.keys()), {'versions', 'text', 'impact'}, f'Bad keys at {kind}/{key} r={release}')
+            self.assertIn(entry['impact'], builder.VALID_IMPACTS)
+
+        manifest = json.loads((ROOT / 'data/sources/entity_timelines/manifest.json').read_text(encoding='utf-8'))
+        data_sources = json.loads((ROOT / 'data/sources/data_sources.json').read_text(encoding='utf-8'))
+        patch_build = data_sources['patch']['build']
+        cal_index = {(r['sourceUrl'], r['matchText']): idx for idx, r in enumerate(builder.ENTRY_VERSION_CALIBRATIONS)}
+        cal_hits = [0] * len(builder.ENTRY_VERSION_CALIBRATIONS)
+        dummy_audit: dict = {'filteredEntries': [], 'emptiedGroupsRemoved': [], 'noLogConverged': [], 'calibrations': []}
+        for kind in ('civs', 'units', 'buildings'):
+            snap = json.loads((ROOT / f'data/sources/entity_timelines/{kind}.json').read_text(encoding='utf-8'))
+            shard = json.loads(self.outputs[f'data/content/timelines/{kind}.json'].decode('utf-8'))
+            records = shard['pages'] if kind == 'units' else shard['entities']
+            for key, rec in records.items():
+                parsed = builder.parse_change_section(
+                    snap['pages'][key]['sectionHtml'],
+                    snap['pages'][key]['sourceUrl'],
+                    manifest['ayanamiSnippets'],
+                )['record']
+                parsed = builder.apply_release_publication_rules(
+                    parsed, entity_type=kind, record_key=key, patch_build=patch_build, audit=dummy_audit
+                )
+                parsed = builder.apply_entry_version_calibrations(
+                    parsed,
+                    entity_type=kind,
+                    record_key=key,
+                    calibration_index=cal_index,
+                    calibration_hits=cal_hits,
+                    audit=dummy_audit,
+                )
+                stripped = {
+                    'sourceUrl': rec['sourceUrl'],
+                    'status': rec['status'],
+                    'groups': [
+                        {
+                            'release': g['release'],
+                            'label': g['label'],
+                            'entries': [{'versions': e['versions'], 'text': e['text']} for e in g['entries']],
+                        }
+                        for g in rec['groups']
+                    ],
+                }
+                self.assertEqual(stripped, parsed, f'Strip-impact fidelity mismatch at {kind}/{key}')
+
+        # 校验 gzip 红线与报告 shardSizes 对齐
+        sizes = self.report['shardSizes']
+        total_gz = 0
+        for kind in ('civs', 'units', 'buildings'):
+            gz = len(gzip.compress(self.outputs[f'data/content/timelines/{kind}.json'], compresslevel=9, mtime=0))
+            self.assertEqual(sizes[kind]['gzipBytes'], gz)
+            total_gz += gz
+        self.assertEqual(sizes['totalGzipBytes'], total_gz)
+        self.assertEqual(sizes['maxTotalGzipBytes'], builder.MAX_TOTAL_GZIP_BYTES)
+        self.assertLessEqual(total_gz, builder.MAX_TOTAL_GZIP_BYTES)
+
+        # 校验报告 semanticClassification 分布、来源分层、覆盖清单与规则追踪全部校验和
+        sc = self.report['semanticClassification']
+        self.assertEqual(sc['impacts'], list(builder.VALID_IMPACTS))
+        dist = sc['distribution']
+        self.assertEqual(dist['civs'], {'total': 1105, 'buff': 335, 'nerf': 260, 'rework': 166, 'other': 344})
+        self.assertEqual(dist['units'], {'total': 1888, 'buff': 564, 'nerf': 235, 'rework': 257, 'other': 832})
+        self.assertEqual(dist['buildings'], {'total': 480, 'buff': 89, 'nerf': 77, 'rework': 54, 'other': 260})
+        self.assertEqual(dist['total'], {'total': 3473, 'buff': 988, 'nerf': 572, 'rework': 477, 'other': 1436})
+        for scope in ('civs', 'units', 'buildings', 'total'):
+            row = dist[scope]
+            self.assertEqual(row['total'], row['buff'] + row['nerf'] + row['rework'] + row['other'])
+
+        sb = sc['sourceBreakdown']
+        self.assertEqual(sum(sb[layer]['count'] for layer in ('override', 'rule', 'fallback_rework', 'fallback_other')), 3473)
+        self.assertEqual(len(sc['overridesApplied']), len(builder.IMPACT_OVERRIDES))
+        self.assertEqual(sum(item['count'] for item in sc['ruleTrace']), 3473)
 
 
 class TestOfflineCheckDeterminismAndTamper(unittest.TestCase):

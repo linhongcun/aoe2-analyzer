@@ -3,47 +3,23 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { validateDocument } from '../../scripts/content-schema.mjs';
+import {
+  TIMELINE_IMPACTS,
+  isTimelineImpact,
+  type EntitiesTimelineShard,
+  type TimelineEntry,
+  type TimelineImpact,
+  type TimelineRecord,
+  type UnitsTimelineShard,
+} from '../../src/data/entityTimelines';
 
-interface TimelineEntry {
-  versions: string[];
-  text: string;
-}
+type DeepMutable<T> = T extends readonly (infer U)[] ? DeepMutable<U>[] : T extends object ? { -readonly [K in keyof T]: DeepMutable<T[K]> } : T;
 
-interface TimelineGroup {
-  release: number;
-  label: string;
-  entries: TimelineEntry[];
-}
-
-interface TimelineRecord {
-  sourceUrl: string;
-  status: 'ok' | 'no-log';
-  groups: TimelineGroup[];
-}
-
-interface ShardMeta {
-  schemaVersion: number;
-  entityType: 'civs' | 'units' | 'buildings';
-  source: string;
-  indexUrl: string;
-  syncedAt: string;
-  releases: string[];
-}
-
-interface EntitiesShard {
-  meta: ShardMeta;
-  entities: Record<string, TimelineRecord>;
-}
-
-interface UnitsShard {
-  meta: ShardMeta;
-  idToPage: Record<string, string>;
-  pages: Record<string, TimelineRecord>;
-}
+type ImpactDistribution = Record<TimelineImpact | 'total', number>;
 
 const MAX_TOTAL_GZIP_BYTES = 150 * 1024;
 const LEGACY_HISTORY_DIR = ['civ', 'history'].join('_');
-const FORBIDDEN_HEAVY_KEYS = ['claims', 'effects', 'verification', 'legacyBefore', 'legacyAfter', 'sourceEntryIds', 'processing'];
+const FORBIDDEN_HEAVY_KEYS = ['claims', 'effects', 'verification', 'legacyBefore', 'legacyAfter', 'sourceEntryIds', 'processing', 'layer', 'ruleId', 'reason'];
 
 const readRaw = (path: string) => readFileSync(path);
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
@@ -59,9 +35,9 @@ const civsRaw = readRaw('data/content/timelines/civs.json');
 const unitsRaw = readRaw('data/content/timelines/units.json');
 const buildingsRaw = readRaw('data/content/timelines/buildings.json');
 
-const civsShard = JSON.parse(civsRaw.toString('utf8')) as EntitiesShard;
-const unitsShard = JSON.parse(unitsRaw.toString('utf8')) as UnitsShard;
-const buildingsShard = JSON.parse(buildingsRaw.toString('utf8')) as EntitiesShard;
+const civsShard = JSON.parse(civsRaw.toString('utf8')) as EntitiesTimelineShard;
+const unitsShard = JSON.parse(unitsRaw.toString('utf8')) as UnitsTimelineShard;
+const buildingsShard = JSON.parse(buildingsRaw.toString('utf8')) as EntitiesTimelineShard;
 const report = readJson<{
   summary: {
     civs: {
@@ -130,10 +106,47 @@ const report = readJson<{
   };
   excludedUnlistedPages: Array<{ entityType: string; pageKey: string; url: string; reason: string }>;
   shardSizes: {
-    civs: { rawBytes: number; sha256: string };
-    units: { rawBytes: number; sha256: string };
-    buildings: { rawBytes: number; sha256: string };
+    civs: { rawBytes: number; gzipBytes: number; sha256: string };
+    units: { rawBytes: number; gzipBytes: number; sha256: string };
+    buildings: { rawBytes: number; gzipBytes: number; sha256: string };
     totalRawBytes: number;
+    totalGzipBytes: number;
+    maxTotalGzipBytes: number;
+  };
+  semanticClassification: {
+    impacts: TimelineImpact[];
+    distribution: {
+      total: ImpactDistribution;
+      civs: ImpactDistribution;
+      units: ImpactDistribution;
+      buildings: ImpactDistribution;
+    };
+    sourceBreakdown: Record<'override' | 'rule' | 'fallback_rework' | 'fallback_other', { count: number; ratio: number }>;
+    crossEntityConsistency: {
+      duplicateReleaseTextGroups: number;
+      duplicateEntriesCovered: number;
+      crossShardGroups: number;
+      crossShardEntriesCovered: number;
+      declaredDivergentOverrides: number;
+      undeclaredConflicts: number;
+    };
+    overridesApplied: Array<{
+      entityType: string;
+      recordKey: string;
+      sourceUrl: string;
+      release: number;
+      releaseLabel: string;
+      text: string;
+      impact: TimelineImpact;
+      reason: string;
+    }>;
+    ruleTrace: Array<{
+      layer: string;
+      ruleId: string;
+      impact: TimelineImpact;
+      count: number;
+      examples: Array<{ entityType: string; recordKey: string; release: number; text: string }>;
+    }>;
   };
 }>('data/reports/entity-timelines-report.json');
 
@@ -189,35 +202,51 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
     badExtra.unexpectedField = true;
     expect(validateDocument('data/content/timelines/civs.json', badExtra).valid).toBe(false);
 
-    const badNoLogWithGroups = structuredClone(civsShard);
-    badNoLogWithGroups.entities.Danes!.groups = [{ release: 14, label: '维京传奇', entries: [{ versions: [], text: '异常' }] }];
+    const badNoLogWithGroups = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
+    badNoLogWithGroups.entities.Danes!.groups = [{ release: 14, label: '维京传奇', entries: [{ versions: [], text: '异常', impact: 'other' }] }];
     expect(validateDocument('data/content/timelines/civs.json', badNoLogWithGroups).valid).toBe(false);
 
-    const badOkEmptyGroups = structuredClone(civsShard);
+    const badOkEmptyGroups = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
     badOkEmptyGroups.entities.Chinese!.groups = [];
     expect(validateDocument('data/content/timelines/civs.json', badOkEmptyGroups).valid).toBe(false);
 
-    const badCrossPrefix = structuredClone(civsShard);
+    const badCrossPrefix = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
     badCrossPrefix.entities.Chinese!.sourceUrl = 'https://seicing.com/html/aoe2/unit/步弓手.html';
     expect(validateDocument('data/content/timelines/civs.json', badCrossPrefix).valid).toBe(false);
 
-    const badIndexUrl = structuredClone(buildingsShard);
+    const badIndexUrl = structuredClone(buildingsShard) as DeepMutable<EntitiesTimelineShard>;
     badIndexUrl.meta.indexUrl = 'https://seicing.com/html/aoe2/index-aoe2.html';
     expect(validateDocument('data/content/timelines/buildings.json', badIndexUrl).valid).toBe(false);
 
-    const badReleasesOrder = structuredClone(unitsShard);
+    const badReleasesOrder = structuredClone(unitsShard) as DeepMutable<UnitsTimelineShard>;
     const reordered = [...badReleasesOrder.meta.releases];
     [reordered[11], reordered[12]] = [reordered[12]!, reordered[11]!];
     badReleasesOrder.meta.releases = reordered;
     expect(validateDocument('data/content/timelines/units.json', badReleasesOrder).valid).toBe(false);
 
-    const badVersionFormat = structuredClone(civsShard);
+    const badVersionFormat = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
     badVersionFormat.entities.Chinese!.groups[0]!.entries[0]!.versions = ['bad-version'];
     expect(validateDocument('data/content/timelines/civs.json', badVersionFormat).valid).toBe(false);
+
+    const badMissingImpact = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
+    delete (badMissingImpact.entities.Chinese!.groups[0]!.entries[0] as unknown as Record<string, unknown>).impact;
+    expect(validateDocument('data/content/timelines/civs.json', badMissingImpact).valid).toBe(false);
+
+    for (const invalidImpact of ['unknown', '', null, 123]) {
+      const badImpactValue = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
+      (badImpactValue.entities.Chinese!.groups[0]!.entries[0] as unknown as Record<string, unknown>).impact = invalidImpact;
+      expect(validateDocument('data/content/timelines/civs.json', badImpactValue).valid).toBe(false);
+    }
+
+    for (const auditField of ['layer', 'ruleId', 'reason']) {
+      const badAuditLeak = structuredClone(civsShard) as DeepMutable<EntitiesTimelineShard>;
+      (badAuditLeak.entities.Chinese!.groups[0]!.entries[0] as unknown as Record<string, unknown>)[auditField] = 'leak';
+      expect(validateDocument('data/content/timelines/civs.json', badAuditLeak).valid).toBe(false);
+    }
   });
 
   it('资料片顺序、分组升序、无重型旧字段、无残缺断句与关键保真项全部成立', () => {
-    const shards: Array<{ meta: ShardMeta; records: Record<string, TimelineRecord> }> = [
+    const shards: Array<{ meta: EntitiesTimelineShard['meta'] | UnitsTimelineShard['meta']; records: Readonly<Record<string, TimelineRecord>> }> = [
       { meta: civsShard.meta, records: civsShard.entities },
       { meta: unitsShard.meta, records: unitsShard.pages },
       { meta: buildingsShard.meta, records: buildingsShard.entities },
@@ -333,7 +362,7 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
 
     const allEntries: TimelineEntry[] = [];
     let totalGroups = 0;
-    const collectEntries = (records: Record<string, TimelineRecord>) => {
+    const collectEntries = (records: Readonly<Record<string, TimelineRecord>>) => {
       for (const record of Object.values(records)) {
         for (const group of record.groups) {
           totalGroups += 1;
@@ -380,6 +409,58 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
     expect(scoutRel14!.entries[0]!.text.endsWith('188329版本补丁后，蔷琵斥候对骑兵和骆驼兵的额外伤害从+1上调到+2')).toBe(true);
   });
 
+  it('全量 3,473 条 impact 合法、零审计字段泄漏且离线报告校验和精确成立', () => {
+    const tally = (records: Readonly<Record<string, TimelineRecord>>): ImpactDistribution => {
+      const counts: ImpactDistribution = { total: 0, buff: 0, nerf: 0, rework: 0, other: 0 };
+      for (const record of Object.values(records)) {
+        for (const group of record.groups) {
+          for (const entry of group.entries) {
+            expect(isTimelineImpact(entry.impact)).toBe(true);
+            expect(Object.keys(entry).sort()).toEqual(['impact', 'text', 'versions']);
+            counts.total += 1;
+            counts[entry.impact] += 1;
+          }
+        }
+      }
+      return counts;
+    };
+
+    const civsDist = tally(civsShard.entities);
+    const unitsDist = tally(unitsShard.pages);
+    const buildingsDist = tally(buildingsShard.entities);
+    const totalDist: ImpactDistribution = {
+      total: civsDist.total + unitsDist.total + buildingsDist.total,
+      buff: civsDist.buff + unitsDist.buff + buildingsDist.buff,
+      nerf: civsDist.nerf + unitsDist.nerf + buildingsDist.nerf,
+      rework: civsDist.rework + unitsDist.rework + buildingsDist.rework,
+      other: civsDist.other + unitsDist.other + buildingsDist.other,
+    };
+
+    expect(civsDist.total).toBe(1105);
+    expect(unitsDist.total).toBe(1888);
+    expect(buildingsDist.total).toBe(480);
+    expect(totalDist.total).toBe(3473);
+
+    const sc = report.semanticClassification;
+    expect(sc.impacts).toEqual([...TIMELINE_IMPACTS]);
+    expect(sc.distribution.civs).toEqual(civsDist);
+    expect(sc.distribution.units).toEqual(unitsDist);
+    expect(sc.distribution.buildings).toEqual(buildingsDist);
+    expect(sc.distribution.total).toEqual(totalDist);
+
+    const layerTotal =
+      sc.sourceBreakdown.override.count + sc.sourceBreakdown.rule.count + sc.sourceBreakdown.fallback_rework.count + sc.sourceBreakdown.fallback_other.count;
+    expect(layerTotal).toBe(3473);
+    expect(sc.crossEntityConsistency.undeclaredConflicts).toBe(0);
+    expect(sc.overridesApplied).toHaveLength(sc.sourceBreakdown.override.count);
+    for (const ov of sc.overridesApplied) {
+      expect(isTimelineImpact(ov.impact)).toBe(true);
+      expect(ov.reason.trim().length).toBeGreaterThan(0);
+    }
+    const ruleTraceSum = sc.ruleTrace.reduce((acc, item) => acc + item.count, 0);
+    expect(ruleTraceSum).toBe(3473);
+  });
+
   it('总 gzip 体积严控在 150 KiB 以内、报告哈希精确一致且零外部耦合', () => {
     const totalGzip = gzipSync(civsRaw, { level: 9 }).length + gzipSync(unitsRaw, { level: 9 }).length + gzipSync(buildingsRaw, { level: 9 }).length;
     expect(totalGzip).toBeLessThanOrEqual(MAX_TOTAL_GZIP_BYTES);
@@ -391,6 +472,9 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
     expect(report.shardSizes.buildings.rawBytes).toBe(buildingsRaw.length);
     expect(report.shardSizes.buildings.sha256).toBe(sha256(buildingsRaw));
     expect(report.shardSizes.totalRawBytes).toBe(civsRaw.length + unitsRaw.length + buildingsRaw.length);
+    expect(report.shardSizes.maxTotalGzipBytes).toBe(MAX_TOTAL_GZIP_BYTES);
+    expect(report.shardSizes.totalGzipBytes).toBe(report.shardSizes.civs.gzipBytes + report.shardSizes.units.gzipBytes + report.shardSizes.buildings.gzipBytes);
+    expect(report.shardSizes.totalGzipBytes).toBeLessThanOrEqual(MAX_TOTAL_GZIP_BYTES);
 
     expect(report.summary.civs.indexPageCount).toBe(56);
     expect(report.summary.civs.indexPageCount).toBe(report.summary.civs.mappedUniquePageCount + report.summary.civs.excludedUnlistedCount);
