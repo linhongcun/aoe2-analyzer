@@ -1,0 +1,232 @@
+/** 自定义开局目标校验与文明替代建筑规范化。 */
+import { civByEn } from '../../data';
+import { ECO } from '../../data/eco';
+import { buildingAge, litTreeIds } from '../availabilityAge';
+import { productionBuildings, productionTechAge, type ProductionConfig } from '../production';
+import { trainingAtBuilding } from '../unitTrainingSites';
+import type { EcoData } from '../buildSim';
+import type { CustomBuildPlannerContext, GoalValidationError, MilestoneBuildingGoal, NormalizedCustomBuildGoal, ValidationResult } from './types';
+
+const err = (code: GoalValidationError['code'], field: string, messageZh: string): GoalValidationError => ({ code, field, messageZh });
+const int = (x: unknown, min: number, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
+const CHURCH_CIVS = new Set(['Armenians', 'Georgians']);
+const SETTLEMENT_CIVS = new Set(['Incas', 'Mapuche', 'Muisca', 'Tupi']);
+
+export function normalizeCivBuilding(civ: string, building: number): { building: number; note: string | null } {
+  if (CHURCH_CIVS.has(civ) && [104, 1806].includes(building))
+    return { building: 1806, note: building === 104 ? '亚美尼亚/格鲁吉亚的普通修道院按固定科技树规范化为强化教堂。' : null };
+  if (CHURCH_CIVS.has(civ) && [562, 584, 1808].includes(building))
+    return { building: 1808, note: building === 1808 ? null : '亚美尼亚/格鲁吉亚的伐木/采矿营地按固定科技树规范化为骡车。' };
+  if (civ === 'Poles' && [68, 1734].includes(building)) return { building: 1734, note: building === 68 ? '波兰磨坊按固定科技树规范化为大庄园。' : null };
+  if (SETTLEMENT_CIVS.has(civ) && [68, 562, 584, 2556].includes(building))
+    return { building: 2556, note: building === 2556 ? null : '该文明资源营地按固定科技树规范化为聚落。' };
+  return { building, note: null };
+}
+
+function validCiv(ctx: CustomBuildPlannerContext, civ: string) {
+  return civ === 'Generic' || civByEn(civ) !== undefined || Object.hasOwn(ctx.trees.t, civ);
+}
+
+function genericBuildingAllowed(building: { civs: string[]; age: number }) {
+  return building.civs.length >= 40 && building.age <= 4;
+}
+
+function checkBuilding(ctx: CustomBuildPlannerContext, civ: string, rawId: number, targetAge: number, field: string, errors: GoalValidationError[]) {
+  const normalized = normalizeCivBuilding(civ, rawId);
+  const id = normalized.building;
+  const b = ctx.core.buildingById[id];
+  if (!b) {
+    errors.push(err('invalid_building', field, `建筑 ${rawId} 不存在。`));
+    return null;
+  }
+  const available = civ === 'Generic' ? genericBuildingAllowed(b) : b.civs.includes(civ) && buildingAge(b, civ, ctx.trees) <= 4;
+  if (!available) errors.push(err('unavailable_building', field, `建筑 ${id} 不属于文明 ${civ}。`));
+  const age = civ === 'Generic' ? b.age : buildingAge(b, civ, ctx.trees);
+  if (id === 109 && targetAge === 2 && civ !== 'Cumans') errors.push(err('unavailable_building', field, '非库曼文明封建时代不能新增城镇中心。'));
+  else if (id !== 109 && age > targetAge) errors.push(err('unavailable_building', field, `建筑 ${id} 需要时代 ${age}，超出目标时代。`));
+  if (civ === 'Huns' && id === 70) errors.push(err('unavailable_building', field, '匈奴不需要也不能规划房屋。'));
+  return { id, note: normalized.note };
+}
+
+function genericProductionOk(ctx: CustomBuildPlannerContext, eco: EcoData, unitId: number, buildingId: number, age: number) {
+  const u = ctx.core.unitById[unitId];
+  const b = ctx.core.buildingById[buildingId];
+  if (!u || !b || u.civs.length < 40 || !genericBuildingAllowed(b) || u.age > age) return false;
+  const site = trainingAtBuilding(u, buildingId);
+  return site ? site.civs.length > 0 : (eco.units[unitId]?.at ?? []).includes(buildingId);
+}
+
+function productionConfig(goal: Pick<NormalizedCustomBuildGoal, 'civ' | 'targetAge' | 'techs'>): ProductionConfig {
+  return { civ: goal.civ, age: goal.targetAge, techs: goal.techs.effectiveEcoTechs, walk: 4, farm: 2, rows: [] };
+}
+
+export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: import('./types').CustomBuildGoal): ValidationResult {
+  const eco = ctx.eco ?? ECO;
+  const errors: GoalValidationError[] = [];
+  const notes: string[] = [];
+  if (goal.schemaVersion !== undefined && goal.schemaVersion !== 1) errors.push(err('invalid_schema_version', 'schemaVersion', 'schemaVersion 只支持 1。'));
+  if (!validCiv(ctx, goal.civ)) errors.push(err('unknown_civ', 'civ', `未知文明 ${goal.civ}。`));
+  if (![2, 3].includes(goal.targetAge)) errors.push(err('unsupported_target_age', 'targetAge', '目标时代只支持封建 2 或城堡 3。'));
+  const targetAge = ([2, 3].includes(goal.targetAge) ? goal.targetAge : 2) as 2 | 3;
+
+  const milestones: MilestoneBuildingGoal[] = [];
+  const seen = new Set<number>();
+  for (const [i, row] of (goal.milestoneBuildings ?? []).entries()) {
+    const field = `milestoneBuildings[${i}]`;
+    if (!int(row.buildingId, 0, 9999) || !int(row.count, 0, 4)) {
+      errors.push(err('invalid_building', field, '里程碑建筑 ID 或数量越界。'));
+      continue;
+    }
+    if ([82, 109].includes(row.buildingId) && row.count > 2) errors.push(err('invalid_building', field, '城堡与额外城镇中心单类最多 2 座。'));
+    if (row.buildingId === 109 && targetAge === 2 && goal.civ === 'Cumans' && row.count > 1)
+      errors.push(err('invalid_building', field, '库曼文明封建时代最多只能新增 1 座城镇中心。'));
+    const normalizedId = normalizeCivBuilding(goal.civ, row.buildingId).building;
+    if (seen.has(normalizedId)) errors.push(err('invalid_building', field, '里程碑建筑重复。'));
+    seen.add(normalizedId);
+    const checked = checkBuilding(ctx, goal.civ, row.buildingId, targetAge, field, errors);
+    if (checked) {
+      if (checked.note) notes.push(checked.note);
+      milestones.push({ buildingId: checked.id, count: row.count });
+    }
+  }
+  if (milestones.reduce((s, x) => s + x.count, 0) > 8) errors.push(err('invalid_building', 'milestoneBuildings', '里程碑建筑总数最多 8 座。'));
+
+  const techInput = goal.techs?.ecoTechs ?? [];
+  const ecoTechs: number[] = [];
+  for (const id of techInput) {
+    const t = ctx.core.techById[id];
+    if (!int(id, 1, 9999) || !t || !eco.ecoTechs[id]) errors.push(err('invalid_tech', 'techs.ecoTechs', `经济科技 ${id} 不存在或不是采集经济科技。`));
+    else if (
+      goal.civ === 'Generic'
+        ? t.age > targetAge
+        : !t.civs.includes(goal.civ) || !litTreeIds(ctx.trees, goal.civ, 't').has(id) || productionTechAge(t, goal.civ) > targetAge
+    )
+      errors.push(err('unavailable_tech', 'techs.ecoTechs', `科技 ${id} 在 ${goal.civ} 目标时代不可用。`));
+    else if (!ecoTechs.includes(id)) ecoTechs.push(id);
+  }
+  const addedPrereqs: number[] = [];
+  const addPre = (id: number) => {
+    const pre = ctx.core.techById[id]?.pre;
+    if (!pre || ecoTechs.includes(pre) || addedPrereqs.includes(pre)) return;
+    const t = ctx.core.techById[pre];
+    const ok =
+      !!t &&
+      (goal.civ === 'Generic'
+        ? t.age <= targetAge
+        : t.civs.includes(goal.civ) && litTreeIds(ctx.trees, goal.civ, 't').has(pre) && productionTechAge(t, goal.civ) <= targetAge);
+    if (!ok) {
+      errors.push(err('unavailable_tech', 'techs.ecoTechs', `科技 ${id} 的前置 ${pre} 不可用。`));
+      return;
+    }
+    addedPrereqs.unshift(pre);
+    addPre(pre);
+  };
+  for (const id of [...ecoTechs]) addPre(id);
+  const effectiveEcoTechs = [...new Set([...addedPrereqs, ...ecoTechs])];
+  if (addedPrereqs.length) notes.push(`已自动补入经济科技前置：${addedPrereqs.join('、')}。`);
+  if (goal.techs?.loom !== undefined && !['none', 'dark', 'feudal'].includes(goal.techs.loom))
+    errors.push(err('invalid_tech', 'techs.loom', '织布机时机无效。'));
+
+  const normalizedBase: Pick<NormalizedCustomBuildGoal, 'civ' | 'targetAge' | 'techs'> = {
+    civ: goal.civ,
+    targetAge,
+    techs: { loom: goal.techs?.loom ?? 'dark', ecoTechs, effectiveEcoTechs, addedPrereqs },
+  };
+  const prodRows = goal.steadyProduction ?? [{ unitId: 83, buildingId: 109, count: 1 }];
+  const production: { unitId: number; buildingId: number; count: number }[] = [];
+  const prodSeen = new Set<string>();
+  if (prodRows.length < 1 || prodRows.length > 6) errors.push(err('invalid_production', 'steadyProduction', '持续生产条目须为 1–6 条。'));
+  for (const [i, row] of prodRows.entries()) {
+    const field = `steadyProduction[${i}]`;
+    if (!int(row.unitId, 1, 9999) || !int(row.buildingId, 0, 9999) || !int(row.count, 1, 10)) {
+      errors.push(err('invalid_production', field, '持续生产单位、产地或数量越界。'));
+      continue;
+    }
+    const normalizedSite = normalizeCivBuilding(goal.civ, row.buildingId);
+    if (normalizedSite.note) notes.push(normalizedSite.note);
+    const key = `${row.unitId}@${normalizedSite.building}`;
+    if (prodSeen.has(key)) errors.push(err('invalid_production', field, '持续生产单位与产地组合重复。'));
+    prodSeen.add(key);
+    const unit = ctx.core.unitById[row.unitId];
+    if (!unit || !eco.units[row.unitId]) {
+      errors.push(err('unavailable_unit', field, `单位 ${row.unitId} 不存在或不可单独训练。`));
+      continue;
+    }
+    if (normalizedSite.building === 109 && row.count > 1 && targetAge === 2) {
+      if (goal.civ !== 'Cumans') {
+        errors.push(err('unavailable_building', field, '非库曼文明封建时代不能新增城镇中心。'));
+        continue;
+      }
+      if (row.count > 2) {
+        errors.push(err('invalid_production', field, '库曼文明封建时代最多允许 2 座城镇中心（初始 1 座加额外 1 座）。'));
+        continue;
+      }
+    }
+    const ok =
+      goal.civ === 'Generic'
+        ? genericProductionOk(ctx, eco, row.unitId, normalizedSite.building, targetAge)
+        : productionBuildings(ctx, productionConfig({ ...normalizedBase, targetAge }), unit).includes(normalizedSite.building);
+    if (!ok) errors.push(err('unavailable_unit', field, `${goal.civ} 不能在建筑 ${normalizedSite.building} 持续训练单位 ${row.unitId}。`));
+    else production.push({ unitId: row.unitId, buildingId: normalizedSite.building, count: row.count });
+  }
+
+  const mf = goal.mapFood ?? {};
+  const mapFood = { sheep: mf.sheep ?? 8, boar: mf.boar ?? 2, berries: mf.berries ?? 6, deerCount: (mf.deerCount ?? 0) as 0 | 1 | 2 | 3 };
+  if (!int(mapFood.sheep, 0, 16) || !int(mapFood.boar, 0, 4) || !int(mapFood.berries, 0, 12) || ![0, 1, 2, 3].includes(mapFood.deerCount))
+    errors.push(err('invalid_map_food', 'mapFood', '自然食物数量越界。'));
+  const sp = goal.simParams ?? {};
+  const simParams = {
+    walkTiles: sp.walkTiles ?? 4,
+    nearTiles: sp.nearTiles ?? 2,
+    idleThreshold: sp.idleThreshold ?? 2,
+    team: sp.team ?? false,
+    autoHouses: goal.civ === 'Huns' ? false : (sp.autoHouses ?? true),
+  };
+  if (!int(simParams.walkTiles, 1, 10) || !int(simParams.nearTiles, 0, 10) || !(simParams.idleThreshold >= 0 && simParams.idleThreshold <= 30))
+    errors.push(err('invalid_sim_params', 'simParams', '模拟距离或闲置阈值越界。'));
+
+  const ov = goal.overrides ?? {};
+  const ranges: [keyof typeof ov, number, number][] = [
+    ['feudalClickVils', 14, 40],
+    ['feudalAddedVils', 0, 15],
+    ['stoneStartVil', 4, 60],
+    ['goldStartVil', 4, 60],
+    ['heavyBuilders', 1, 12],
+  ];
+  for (const [key, min, max] of ranges)
+    if (ov[key] !== undefined && !int(ov[key], min, max)) errors.push(err('invalid_overrides', `overrides.${key}`, '覆写参数越界。'));
+  for (const [phase, split] of Object.entries(ov.phaseSplits ?? {})) {
+    const total = Object.values(split ?? {}).reduce((s, n) => s + (n ?? 0), 0);
+    if (!['dark', 'feudal', 'castle'].includes(phase) || Object.values(split ?? {}).some((n) => n === undefined || !int(n, 0, 80)) || total > 80)
+      errors.push(err('override_conflict', `overrides.phaseSplits.${phase}`, '阶段分配覆写不是非负整数或总量越界。'));
+  }
+  const maxIterations = goal.maxIterations ?? 24;
+  if (!int(maxIterations, 1, 40)) errors.push(err('invalid_max_iterations', 'maxIterations', '迭代上限须为 1–40 的整数。'));
+  if (errors.length) return { ok: false, errors };
+
+  const required = new Map<number, number>();
+  const addNeed = (building: number, count: number) => required.set(building, Math.max(required.get(building) ?? 0, count));
+  for (const x of milestones) addNeed(x.buildingId, x.count);
+  for (const row of production) addNeed(row.buildingId, row.buildingId === 109 ? Math.max(0, row.count - 1) : row.count);
+  if (goal.civ === 'Khitans') notes.push('契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。');
+  if (goal.civ === 'Cumans' && targetAge === 2 && (required.get(109) ?? 0) > 0) notes.push('库曼封建额外城镇中心按 270 秒基础工期施工。');
+
+  return {
+    ok: true,
+    normalized: {
+      schemaVersion: 1,
+      civ: goal.civ,
+      targetAge,
+      milestoneBuildings: milestones,
+      steadyProduction: production,
+      maintenance: { includeHouses: goal.maintenance?.includeHouses ?? true, includeFarmReseed: goal.maintenance?.includeFarmReseed ?? true },
+      techs: normalizedBase.techs,
+      mapFood,
+      simParams,
+      overrides: { ...ov },
+      maxIterations,
+      requiredBuildings: [...required.entries()].filter(([, count]) => count > 0).map(([buildingId, count]) => ({ buildingId, count })),
+      notes: [...new Set(notes)],
+    },
+  };
+}
