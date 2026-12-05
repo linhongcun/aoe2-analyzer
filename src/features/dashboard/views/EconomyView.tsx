@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { validRelicIncomeData, type RelicIncomeData } from '../../../domain/relicIncome';
 import { CONSTRUCTION_BENCHMARKS } from '../../../domain/dashboardEconomyTypes';
-import { DashboardSliceError, readDashboardFocusSection } from '../components/DashboardPrimitives';
+import { readDashboardFocusSection } from '../components/DashboardPrimitives';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { Icon } from '../../../shared/ui/Icon';
@@ -11,7 +11,7 @@ import EconomyPayoffSection from './economy/EconomyPayoffSection';
 import EconomyProductionSection from './economy/EconomyProductionSection';
 import EconomyConstructionSection from './economy/EconomyConstructionSection';
 import EconomyRelicSection from './economy/EconomyRelicSection';
-import { EconomySection, Num } from './economy/economyShared';
+import EconomyPopHybridSection from './economy/EconomyPopHybridSection';
 import './economy/dashboard-economy.css';
 
 type ConstructionModule = typeof import('../../../domain/dashboardEconomyConstruction');
@@ -122,7 +122,8 @@ export default function EconomyView() {
         <button type="button" onClick={() => jumpTo('dash-econ-payoff')}><span>02</span> 科技回本</button>
         <button type="button" onClick={() => jumpTo('dash-econ-production')}><span>03</span> 双建筑爆兵</button>
         <button type="button" onClick={() => jumpTo('dash-econ-construction')}><span>04</span> 建城与血量</button>
-        <button type="button" onClick={() => jumpTo('dash-econ-relic')}><span>05</span> 圣物收益</button>
+        <button type="button" onClick={() => jumpTo('dash-econ-relic')}><span>05</span> 产金与圣物</button>
+        <button type="button" onClick={() => jumpTo('dash-econ-pop-hybrid')}><span>06</span> 人口与混合图</button>
       </nav>
       <EconomyUnitsSection ctx={ctx} />
       <EconomyPayoffSection ctx={ctx} />
@@ -138,30 +139,17 @@ export default function EconomyView() {
           setConstructionAttempt((value) => value + 1);
         }}
       />
-      {relic.error ? (
-        <EconomySection
-          id="dash-econ-relic"
-          kicker="C3 · RELIC INCOME"
-          title="1v1 圣物收益与立陶宛加攻"
-          desc={<>统一按存放 <Num>2 件</Num>圣物、观察 <Num>10 分钟</Num>、假设敌方未研究无神论测算；这一部分加载失败，不影响其他经济小节。</>}
-        >
-          <DashboardSliceError sliceLabel="1v1 圣物收益" onRetry={() => {
-            setRelic((current) => ({ ...current, pending: true, error: false }));
-            setRelicAttempt((value) => value + 1);
-          }} />
-        </EconomySection>
-      ) : relic.pending || !relic.data ? (
-        <EconomySection
-          id="dash-econ-relic"
-          kicker="C3 · RELIC INCOME"
-          title="1v1 圣物收益与立陶宛加攻"
-          desc={<>统一按存放 <Num>2 件</Num>圣物、观察 <Num>10 分钟</Num>、假设敌方未研究无神论测算；资源产出与立陶宛骑兵加攻分开展示。</>}
-        >
-          <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">正在加载「1v1 圣物收益」数据…</div>
-        </EconomySection>
-      ) : (
-        <EconomyRelicSection data={relic.data} />
-      )}
+      <EconomyRelicSection
+        ctx={ctx}
+        data={relic.data}
+        pending={relic.pending}
+        error={relic.error}
+        onRetry={() => {
+          setRelic((current) => ({ ...current, pending: true, error: false }));
+          setRelicAttempt((value) => value + 1);
+        }}
+      />
+      <EconomyPopHybridSection ctx={ctx} />
     </div>
   );
 }

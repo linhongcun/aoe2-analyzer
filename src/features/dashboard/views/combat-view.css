@@ -203,6 +203,67 @@
   color: var(--color-warn);
   font-weight: 700;
 }
+/* issue 1872: ranged accuracy alignment notice & 2C dual-box mechanism compare */
+.combat-acc-align {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  border-left: 3px solid var(--color-link);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-link-soft);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.combat-acc-align .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--color-link);
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.combat-bad-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-2);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.combat-mech-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.combat-mech-compare-box {
+  display: grid;
+  gap: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+}
+.combat-mech-compare-box.highlight {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+}
+.combat-mech-compare-box span {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+.combat-mech-compare-box strong {
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+}
+.combat-mech-compare-box.highlight strong {
+  color: var(--color-bad);
+}
 .combat-mini-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -586,6 +647,12 @@
     flex: 1 1 auto;
     min-width: 44px;
     min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .combat-mech-compare {
+    grid-template-columns: 1fr;
   }
 }
 

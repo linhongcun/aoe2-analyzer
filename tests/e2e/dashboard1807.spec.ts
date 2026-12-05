@@ -391,10 +391,10 @@ test('issue 1818 nogold 390 手机卡片僧侣去重、蜀双轴与触控结构�
   expect(await scissorsNowrapViolations(page)).toEqual([]);
 });
 
-test('1280×900 经济专题 5 枚快跳单行且 A2 卡片为 2×2', async ({ page }) => {
+test('1280×900 经济专题 6 枚快跳单行且 A2 卡片为 2×2', async ({ page }) => {
   await openDashboard(page, '/dashboard?tab=economy', { width: 1280, height: 900 });
   const buttons = page.locator('.econ-anchor-nav button');
-  await expect(buttons).toHaveCount(5);
+  await expect(buttons).toHaveCount(6);
   const buttonTops = await buttons.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
   expect(new Set(buttonTops).size).toBe(1);
 

@@ -88,10 +88,10 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'economy',
     label: DASHBOARD_RESERVED_LABELS.economy,
-    shortDesc: '无粮兵、免金科技、造价折扣、经济科技回本、双建筑爆兵、建城速度与圣物收益',
+    shortDesc: '无粮兵、免金科技、造价折扣、科技回本、双建筑爆兵、建城、被动产金、200 人口效率与混合图木耗',
     ownedParams: [],
     component: LazyEconomyView,
-    headerDesc: '一站查清无粮兵、免金转化科技、造价折扣、经济科技回本、双建筑爆兵、建城速度与 1v1 圣物收益。',
+    headerDesc: '一站查清无粮兵、免金转化科技、造价折扣、经济科技回本、双建筑爆兵、建城速度、非金矿产金与 200 人口效率。',
     renderScopeDetail: () =>
       scope(
         '涵盖 ', nw('56 文明'), '、', nw('248 种单位'), '与 ', nw('38 种建筑'),

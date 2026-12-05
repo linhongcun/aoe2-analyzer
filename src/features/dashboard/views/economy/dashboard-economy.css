@@ -1,6 +1,6 @@
 /* issue 1796 economy dashboard view; semantic tokens only. */
 .econ-view { display: grid; gap: 28px; }
-.econ-anchor-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.econ-anchor-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .econ-anchor-nav button { min-height: 48px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .econ-anchor-nav button span { color: var(--color-accent); font-weight: 700; font-size: var(--fs-xs); }
 .econ-anchor-nav button:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
@@ -88,10 +88,79 @@
 .econ-fatal p { margin: 0; line-height: 1.7; font-size: var(--fs-sm); }
 .econ-fatal .btn { flex: 0 0 auto; min-height: 44px; }
 .econ-view button:focus-visible, .econ-view a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* issue 1872: 05 passive gold / 3-relic map & 06 200-pop / hybrid food */
+.econ-subblock { display: grid; gap: 12px; }
+.econ-civ-inline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.econ-civ-inline .ico, .econ-civ-inline .civ-ic { width: 20px; height: 20px; flex: 0 0 auto; }
+.econ-row-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 12px; font-size: var(--fs-xs); font-weight: 700; text-decoration: none; white-space: nowrap; color: var(--color-link); }
+.econ-row-btn .ic { width: 14px; height: 14px; flex: 0 0 auto; }
+.econ-passive-list, .econ-three-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.econ-passive-row { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(170px, auto) minmax(0, 1.4fr) auto; gap: 10px 14px; align-items: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; }
+.econ-passive-source, .econ-passive-metric, .econ-three-unit, .econ-three-ledger { display: grid; gap: 4px; min-width: 0; }
+.econ-passive-cond, .econ-passive-sub, .econ-three-meta { color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.45; }
+.econ-passive-metric > strong { font-size: var(--fs-body); }
+.econ-est-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; width: fit-content; border-radius: var(--radius-sm); padding: 3px 8px; background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 700; }
+.econ-passive-note, .econ-three-premise { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.55; min-width: 0; }
+.econ-three-groups { display: grid; gap: 14px; }
+.econ-three-group { display: grid; gap: 10px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 14px; }
+.econ-three-group.joint { border-left: 3px solid var(--color-warn); background: var(--color-surface); }
+.econ-three-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid var(--color-line); padding-bottom: 8px; }
+.econ-three-group-head h4 { margin: 0; font-size: var(--fs-body); color: var(--color-text); }
+.econ-three-group-head span { color: var(--color-muted); font-size: var(--fs-xs); }
+.econ-three-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(210px, 1.15fr) minmax(0, 1.3fr) auto; gap: 10px 14px; align-items: center; background: var(--color-surface-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px; min-width: 0; }
+.econ-verdict-pill { display: inline-flex; align-items: center; width: fit-content; border-radius: var(--radius-pill); padding: 2px 9px; font-size: var(--fs-xs); font-weight: 700; }
+.econ-verdict-pill.good { background: var(--color-good-soft); color: var(--color-good); }
+.econ-verdict-pill.warn { background: var(--color-warn-soft); color: var(--color-warn); }
+.econ-three-main { margin: 0; color: var(--color-text); font-size: var(--fs-sm); font-weight: 650; line-height: 1.45; }
+.econ-three-sub { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.45; }
+.econ-pop-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.econ-pop-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; align-items: center; min-width: 0; font-size: var(--fs-sm); }
+.econ-pop-pill { display: inline-flex; align-items: center; border-radius: var(--radius-pill); padding: 1px 8px; background: var(--color-good-soft); color: var(--color-good); font-size: var(--fs-xs); font-weight: 700; }
+.econ-pop-rate { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 8px; }
+.econ-pop-raw { font-style: normal; color: var(--color-muted); font-size: var(--fs-xs); }
+.econ-pop-link { font-size: var(--fs-xs); white-space: nowrap; }
+.econ-nonvil-list { display: grid; gap: 10px; }
+.econ-nonvil-item { display: grid; gap: 8px; background: var(--color-surface-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 12px; }
+.econ-nonvil-item.highlight { border-left: 3px solid var(--color-good); }
+.econ-nonvil-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.econ-nonvil-item p { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.6; }
+.econ-tag-pill { display: inline-flex; align-items: center; border-radius: var(--radius-pill); padding: 2px 8px; background: var(--color-tag); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.econ-tag-pill.good { background: var(--color-good-soft); color: var(--color-good); }
+.econ-hybrid-banner { display: flex; align-items: flex-start; gap: 8px; }
+.econ-hybrid-banner .ic { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 2px; }
+.econ-hybrid-banner p { margin: 0; }
+.econ-hybrid-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+.econ-hybrid-wood-list { display: grid; gap: 8px; }
+.econ-hybrid-wood-row { display: grid; gap: 5px; background: var(--color-surface-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 10px 12px; }
+.econ-hybrid-wood-row.highlight { border-left: 3px solid var(--color-good); background: var(--color-good-soft); }
+.econ-hybrid-wood-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; font-size: var(--fs-sm); }
+.econ-hybrid-wood-val { font-weight: 700; }
+.econ-hybrid-wood-desc { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.55; }
+.econ-hybrid-fish { display: grid; gap: 10px; }
+.econ-hybrid-fish-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.econ-hybrid-fish-head h4 { margin: 0; font-size: var(--fs-sm); color: var(--color-text); }
+.econ-hybrid-fish-unit { color: var(--color-muted); font-size: var(--fs-xs); }
+.econ-hybrid-fish-rows { display: grid; gap: 8px; }
+.econ-hybrid-fish-row { display: grid; gap: 6px; background: var(--color-surface-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 10px 12px; }
+.econ-hybrid-fish-top { display: flex; align-items: center; gap: 10px; }
+.econ-hybrid-fish-civ { flex: 0 0 auto; font-size: var(--fs-sm); }
+.econ-fish-track { flex: 1 1 auto; }
+.econ-hybrid-fish-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.econ-fish-cell { display: grid; gap: 2px; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 6px 8px; text-align: center; }
+.econ-fish-cell.good { border-color: var(--color-good); background: var(--color-good-soft); }
+.econ-fish-cell.good strong { color: var(--color-good); }
+.econ-fish-walk { color: var(--color-muted); font-size: var(--fs-xs); }
+.econ-fish-cell strong { font-size: var(--fs-sm); color: var(--color-text); }
+
 @media (max-width: 1100px) {
-  .econ-a1-grid, .econ-production-grid, .econ-construction-grid { grid-template-columns: 1fr; }
+  .econ-a1-grid, .econ-production-grid, .econ-construction-grid, .econ-pop-grid, .econ-hybrid-grid { grid-template-columns: 1fr; }
   .econ-discount-row { grid-template-columns: minmax(110px, auto) minmax(120px, 1fr) auto; }
   .econ-cost-delta, .econ-discount-row > a { grid-column: 1 / -1; }
+  .econ-passive-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .econ-passive-note, .econ-passive-action { grid-column: 1 / -1; }
+  .econ-three-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .econ-three-premise, .econ-three-action { grid-column: 1 / -1; }
 }
 @media (max-width: 960px) {
   .econ-anchor-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -102,8 +171,15 @@
   .econ-production-row, .econ-construction-row { grid-template-columns: minmax(72px, auto) minmax(0, 1fr); }
   .econ-production-row > a, .econ-construction-row > a { grid-column: 1 / -1; }
 }
+@media (max-width: 760px) {
+  .econ-passive-row, .econ-three-row { grid-template-columns: 1fr; }
+  .econ-row-btn { width: 100%; min-height: 44px; }
+  .econ-pop-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .econ-pop-link { grid-column: 1 / -1; min-height: 44px; display: inline-flex; align-items: center; }
+}
 @media (max-width: 480px) {
   .econ-view { gap: 22px; }
+  .econ-anchor-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .econ-anchor-nav button { min-height: 44px; font-size: var(--fs-xs); }
   .econ-card { padding: 13px; }
   .econ-rank-row { grid-template-columns: 1fr; gap: 6px; }
@@ -111,5 +187,6 @@
   .econ-discount-row > *, .econ-payoff-row > * { grid-column: 1 / -1; }
   .econ-lithuania-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .econ-relic-row { grid-template-columns: 1fr; }
+  .econ-hybrid-fish-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .econ-fatal { display: grid; }
 }

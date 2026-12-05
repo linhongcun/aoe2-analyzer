@@ -156,6 +156,9 @@ function InsightGroupCard({ group }: { group: InsightGroup }) {
 
 function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
   const chu = catalog.chuKoNuBoundary;
+  const rh = catalog.royalHeirsClass39;
+  const tt = catalog.tractionTrebRamArmor;
+  const sampleText = rh.sampleUnitNames.join('、');
   return (
     <div className="combat-subsection" id="dash-combat-special">
       <div className="combat-subhead">
@@ -168,6 +171,54 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
         <section className="combat-special-pane" aria-labelledby="combat-modeled-title">
           <h4 id="combat-modeled-title">单挑工具已算入</h4>
           <div className="combat-mini-stack">
+            <article className="combat-mini-card" data-mechanism-id="royal-heirs-class39">
+              <div className="combat-mini-title">
+                <strong>护甲类 39（{rh.armorClassName}）不受无视护甲穿透</strong>
+                <span className="num nw">{rh.affectedUnitIds.length} 个单位</span>
+              </div>
+              <p>
+                {`埃塞俄比亚「${rh.techZh}」为${sampleText}等 `}
+                <span className="num nw">{rh.affectedUnitIds.length} 个单位</span>
+                {' 赋予 '}
+                <span className="num nw">{rh.armorDelta} 点</span>
+                类别 39 护甲；烈堤司等「无视护甲」仅跳过常规近/远防，此类别仍单独扣伤。
+              </p>
+              <div className="combat-actions compact-row">
+                <Link className="combat-action compact primary" to={rh.duelHref}>PK：2 圣物烈堤司 vs 重骆</Link>
+                <Link className="combat-action compact" to={rh.techHref}>{rh.techZh}科技详情</Link>
+              </div>
+            </article>
+            <article className="combat-mini-card" data-mechanism-id="traction-treb-ram-armor">
+              <div className="combat-mini-title">
+                <strong>隐藏护甲类：{tt.tractionUnitZh}携带「冲车」甲</strong>
+                <span className="combat-bad-pill num nw">{tt.efficiencyRatio.toFixed(2)}× 拆毁效率</span>
+              </div>
+              <p>
+                {tt.tractionUnitZh}（<span className="num nw">{tt.tractionHp} HP</span>）在底层带有「冲车」护甲类（值{' '}
+                <span className="num nw">{tt.ramArmorValue}</span>），而普通{tt.ordinaryUnitZh}（
+                <span className="num nw">{tt.ordinaryHp} HP</span>）不含。满科法兰克工兵村民对前者吃到对冲车加伤，拆毁快{' '}
+                <span className="num nw">{tt.efficiencyRatio.toFixed(2)} 倍</span>。
+              </p>
+              <div className="combat-mech-compare">
+                <div className="combat-mech-compare-box highlight">
+                  <span>工兵村民打{tt.tractionUnitZh}</span>
+                  <strong className="num nw">
+                    {formatCombatNumber(tt.sappersVsTractionDamage)} 伤 / {tt.sappersVsTractionHits} 击
+                  </strong>
+                </div>
+                <div className="combat-mech-compare-box">
+                  <span>工兵村民打普通巨投</span>
+                  <strong className="num nw">
+                    {formatCombatNumber(tt.sappersVsOrdinaryDamage)} 伤 / {tt.sappersVsOrdinaryHits} 击
+                  </strong>
+                </div>
+              </div>
+              <div className="combat-actions compact-row">
+                <Link className="combat-action compact primary" to={tt.duelTractionHref}>PK：打牵引抛石机</Link>
+                <Link className="combat-action compact" to={tt.duelOrdinaryHref}>PK：打普通巨投</Link>
+                <Link className="combat-action compact" to={tt.unitHref}>牵引抛石机详情</Link>
+              </div>
+            </article>
             {catalog.bonusDamageReductions.map((item) => (
               <article key={item.civEn} className="combat-mini-card">
                 <div className="combat-mini-title"><strong>{item.civZh}额外伤害减免</strong><span className="num nw">-{item.reductionLabel}</span></div>

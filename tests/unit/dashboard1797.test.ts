@@ -28,16 +28,16 @@ function expectClose(actual: number, expected: number) {
 }
 
 describe('issue 1797 combat dashboard pure domain derivations', () => {
-  it('关键击杀阈值 8 张卡片锁定 DE 188329 双口径回归基线', () => {
-    expect(data.breakpoints).toHaveLength(8);
+  it('关键击杀阈值 14 张纯单变量卡片锁定 DE 188329 双口径回归基线', () => {
+    expect(data.breakpoints).toHaveLength(14);
     const actual = data.breakpoints.map((card) => [
       card.id,
       card.before.hitThreshold,
       card.after.hitThreshold,
       card.before.expectedHits,
       card.after.expectedHits,
-      card.before.damagePerHit,
-      card.after.damagePerHit,
+      Number(formatCombatNumber(card.before.damagePerHit)),
+      Number(formatCombatNumber(card.after.damagePerHit)),
     ]);
     expect(actual).toEqual([
       ['knight-forge', 13, 12, 13, 12, 8, 9],
@@ -47,30 +47,40 @@ describe('issue 1797 combat dashboard pure domain derivations', () => {
       ['fletching-loom-villager', 20, 14, 25, 17, 2, 3],
       ['bohemians-chemistry-crossbow', 20, 17, 24, 20, 5, 6],
       ['lithuanians-relic-knight', 13, 10, 13, 10, 8, 10],
-      ['sicilians-bdr-cavalier', 3, 7, 3, 7, 36, 23.2],
+      ['sicilians-bdr-pikeman-knight', 5, 8, 5, 8, 24, 15.2],
+      ['sicilians-bdr-camel-knight', 10, 13, 10, 13, 13, 9.4],
+      ['persians-castle-parthian-ca', 14, 24, 17, 28, 5, 3],
+      ['ethiopians-royal-heirs-leitis', 6, 8, 6, 8, 20, 17],
+      ['ethiopians-royal-heirs-ratha-shotel', 10, 25, 12, 28, 5, 2],
+      ['varangians-team-knight-longsword', 7, 6, 7, 6, 9, 10],
+      ['khitans-team-firelancer-hca', 4, 3, 4, 3, 25, 27],
     ]);
+    expect(data.breakpoints.find((card) => card.id === 'sicilians-bdr-cavalier')).toBeUndefined();
     expect(data.breakpoints.find((card) => card.id === 'knight-crossbow-no-cross')!.crossed).toBe(false);
     expect(data.breakpoints.map((card) => card.changeSummary).join('\n')).not.toContain('匈牙利');
     expect(data.breakpoints.find((card) => card.id === 'knight-forge')!.changeSummary).toContain('匈奴骑士');
-    expect(data.breakpoints.find((card) => card.id === 'sicilians-bdr-cavalier')!.after.bdr.netPositive).toBe(true);
+    expect(data.breakpoints.find((card) => card.id === 'sicilians-bdr-pikeman-knight')!.after.bdr.netPositive).toBe(true);
+    expect(data.breakpoints.find((card) => card.id === 'sicilians-bdr-camel-knight')!.after.bdr.netPositive).toBe(true);
     expect(formatCombatNumber(2.4000000000000004)).toBe('2.4');
   });
 
-  it('断点链接严格使用 4 段 duel 协议、群战变体、圣物参数与模拟器预填路径', () => {
+  it('断点链接严格使用 4 段 duel 协议、变化前/后双端 1v1、群战变体、圣物参数与模拟器预填路径', () => {
     const forge = data.breakpoints.find((card) => card.id === 'knight-forge')!;
+    expect(forge.duelBefore1v1Href).toBe('/duel?a=38.Huns.3.&b=38.Persians.3.&m=1');
     expect(forge.duel1v1Href).toBe('/duel?a=38.Huns.3.67&b=38.Persians.3.&m=1');
     expect(forge.duel5v5Href).toContain('&m=n&na=5&nb=5');
     expect(forge.duelBudgetHref).toContain('&m=r&bud=1000');
     expect(forge.simHref).toBe('/unit/38/Huns/3/67?tab=sim');
 
     const relic = data.breakpoints.find((card) => card.id === 'lithuanians-relic-knight')!;
+    expect(relic.duelBefore1v1Href).toBe('/duel?a=38.Lithuanians.3.&b=38.Persians.3.&m=1');
     expect(relic.duel1v1Href).toBe('/duel?a=38.Lithuanians.3.&b=38.Persians.3.&m=1&ra=2');
     expect(relic.simHref).toBe('/unit/38/Lithuanians/3?tab=sim&relics=2');
 
-    const sicilians = data.breakpoints.find((card) => card.id === 'sicilians-bdr-cavalier')!;
-    expect(sicilians.simHref).toMatch(/^\/unit\/283\/Sicilians\/4\/[\d,]+\?tab=sim$/);
+    const sicilians = data.breakpoints.find((card) => card.id === 'sicilians-bdr-pikeman-knight')!;
+    expect(sicilians.simHref).toMatch(/^\/unit\/38\/Sicilians\/3\/[\d,]+\?tab=sim$/);
     expect(sicilians.simHref).not.toContain('simulator?unit=');
-    expect(sicilians.simHref).toContain('757');
+    expect(sicilians.bonusDetailHref).toBe('/civ/Sicilians/bonus/2');
   });
 
   it('高倍类别克制锁定 25 条规范条目与 14 个升级线组，PK 链接均触发正类别加伤', () => {

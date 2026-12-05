@@ -1,8 +1,9 @@
+import { MOUNTED_REDUCTION_CLASS } from './affects';
 import { DAT } from './datEffects';
 import { damageByClass, damagePerHit } from './duel';
 import { evaluateCombatSide, buildDuelHref, formatCombatNumber } from './dashboardCombatBreakpoints';
 import { buildReverseCounterCatalogMeta } from './reverseCounters';
-import { hasIgnoreArmor, hasResistIgnoreArmor, totalDamage } from './damageCore';
+import { hasIgnoreArmor, hasResistIgnoreArmor, hitCount, totalDamage } from './damageCore';
 import { CIV_INSIGHTS, UNIT_INSIGHTS, type InsightItem, type InsightPart } from './insights';
 import { detectUnitUnmodeled, type UnmodeledMechanism } from './duelUnmodeled';
 import { civBonuses } from './civBonus';
@@ -77,7 +78,38 @@ export interface InsightGroup {
   readonly links: readonly InsightLink[];
 }
 
+export interface RoyalHeirsClass39Mechanism {
+  readonly techId: number;
+  readonly techZh: string;
+  readonly armorClassName: string;
+  readonly armorDelta: number;
+  readonly affectedUnitIds: readonly number[];
+  readonly sampleUnitNames: readonly string[];
+  readonly techHref: string;
+  readonly duelHref: string;
+}
+
+export interface TractionTrebRamArmorMechanism {
+  readonly tractionUnitId: number;
+  readonly tractionUnitZh: string;
+  readonly tractionHp: number;
+  readonly ramArmorValue: number;
+  readonly ordinaryUnitId: number;
+  readonly ordinaryUnitZh: string;
+  readonly ordinaryHp: number;
+  readonly sappersVsTractionDamage: number;
+  readonly sappersVsTractionHits: number;
+  readonly sappersVsOrdinaryDamage: number;
+  readonly sappersVsOrdinaryHits: number;
+  readonly efficiencyRatio: number;
+  readonly duelTractionHref: string;
+  readonly duelOrdinaryHref: string;
+  readonly unitHref: string;
+}
+
 export interface SpecialMechanismCatalog {
+  readonly royalHeirsClass39: RoyalHeirsClass39Mechanism;
+  readonly tractionTrebRamArmor: TractionTrebRamArmorMechanism;
   readonly bonusDamageReductions: readonly BonusReductionMechanism[];
   readonly ignoreArmorLines: readonly IgnoreArmorLine[];
   readonly ignoreArmorTechs: readonly IgnoreArmorTech[];
@@ -241,11 +273,75 @@ function computeInsightGroups(input: SpecialMechanismsInput): { groups: InsightG
   return { groups, uniqueCount: uniqueIds.size };
 }
 
+const ROYAL_HEIRS_SAMPLE_IDS = [330, 1018, 282, 1007] as const;
+
+function computeRoyalHeirsClass39(input: SpecialMechanismsInput): RoyalHeirsClass39Mechanism {
+  const datEntry = DAT.techs['Royal Heirs'];
+  const techId = datEntry?.id ?? 574;
+  const tech = input.techs.find((item) => item.id === techId || item.en === 'Royal Heirs');
+  const armcFx = datEntry?.rules.flatMap((rule) => rule.fx).find((fx) => fx.s === 'armc');
+  const armorClassName = armcFx?.vs ?? MOUNTED_REDUCTION_CLASS;
+  const armorDelta = armcFx?.v ?? 3;
+  const affectedUnitIds = input.units
+    .filter((unit) => unit.armc.some(([name]) => name === armorClassName))
+    .map((unit) => unit.id)
+    .sort((a, b) => a - b);
+  const sampleUnitNames = ROYAL_HEIRS_SAMPLE_IDS.map((id) => input.unitById[id]?.zh).filter((name): name is string => Boolean(name));
+  return {
+    techId,
+    techZh: tech?.zh ?? '龙脉',
+    armorClassName,
+    armorDelta,
+    affectedUnitIds,
+    sampleUnitNames,
+    techHref: `/tech/${techId}`,
+    duelHref: buildDuelHref(side(1236, 'Lithuanians'), side(330, 'Ethiopians'), '1', 2, 0),
+  };
+}
+
+function computeTractionTrebRamArmor(input: SpecialMechanismsInput): TractionTrebRamArmorMechanism {
+  const tractionUnitId = 1942;
+  const ordinaryUnitId = 331;
+  const traction = input.unitById[tractionUnitId];
+  const ordinary = input.unitById[ordinaryUnitId];
+  const ramArmorValue = traction?.armc.find(([name]) => name === '冲车')?.[1] ?? 0;
+  const villagerSpec = { uid: 83, civ: 'Franks', age: 4, ageSet: true, techs: [22, 321] as number[] };
+  const tractionSpec = side(tractionUnitId, 'Wei');
+  const ordinarySpec = side(ordinaryUnitId, 'Franks');
+  const villager = evaluateCombatSide(input.ctx, input.unitById, villagerSpec, 0);
+  const tractionEval = evaluateCombatSide(input.ctx, input.unitById, tractionSpec, 0);
+  const ordinaryEval = evaluateCombatSide(input.ctx, input.unitById, ordinarySpec, 0);
+  const sappersVsTractionDamage = damagePerHit(villager.fighter, tractionEval.fighter);
+  const sappersVsTractionHits = hitCount(tractionEval.fighter.hp, sappersVsTractionDamage);
+  const sappersVsOrdinaryDamage = damagePerHit(villager.fighter, ordinaryEval.fighter);
+  const sappersVsOrdinaryHits = hitCount(ordinaryEval.fighter.hp, sappersVsOrdinaryDamage);
+  const efficiencyRatio = sappersVsTractionHits > 0 ? sappersVsOrdinaryHits / sappersVsTractionHits : 1;
+  return {
+    tractionUnitId,
+    tractionUnitZh: traction?.zh ?? '牵引抛石机',
+    tractionHp: tractionEval.fighter.hp,
+    ramArmorValue,
+    ordinaryUnitId,
+    ordinaryUnitZh: ordinary?.zh ?? '巨型投石机',
+    ordinaryHp: ordinaryEval.fighter.hp,
+    sappersVsTractionDamage,
+    sappersVsTractionHits,
+    sappersVsOrdinaryDamage,
+    sappersVsOrdinaryHits,
+    efficiencyRatio,
+    duelTractionHref: buildDuelHref(villagerSpec, tractionSpec, '1'),
+    duelOrdinaryHref: buildDuelHref(villagerSpec, ordinarySpec, '1'),
+    unitHref: `/unit/${tractionUnitId}`,
+  };
+}
+
 export function computeSpecialMechanisms(input: SpecialMechanismsInput): SpecialMechanismCatalog {
   const meta = buildReverseCounterCatalogMeta(input.units, input.unitById);
   const resist = meta.canonicalUnits.filter((unit) => hasResistIgnoreArmor(unit.combatAbility)).map((unit) => unit.id).sort((a, b) => a - b);
   const insights = computeInsightGroups(input);
   return {
+    royalHeirsClass39: computeRoyalHeirsClass39(input),
+    tractionTrebRamArmor: computeTractionTrebRamArmor(input),
     bonusDamageReductions: computeBdr(input),
     ignoreArmorLines: computeIgnoreLines(input),
     ignoreArmorTechs: computeIgnoreTechs(input),

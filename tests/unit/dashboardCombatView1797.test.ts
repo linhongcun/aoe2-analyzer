@@ -54,10 +54,10 @@ describe('issue 1797 combat dashboard section components', () => {
     });
     const text = textOf(view);
     expect(text).toContain('单挑次数只看一对一打死对手要几下');
-    expect(text).toContain('满命中击杀次数');
-    expect(text).toContain('含命中率平均次数');
+    expect(text).toContain('满命中理论次数（100% 命中）');
+    expect(text).toContain('含命中率期望出手（对齐 PK 结果表）');
     expect(text).toContain('近战必中，两口径一致。');
-    expect(text).toContain('23.2 点');
+    expect(text).toContain('15.2 点');
     expect(text).toContain('次数不变');
     expect(view.root.findAllByProps({ 'data-breakpoint-id': 'knight-forge' })).toHaveLength(1);
     expect(view.root.findAll((node) => node.type === 'a' && node.props.href === '/duel?a=38.Huns.3.67&b=38.Persians.3.&m=1')).toHaveLength(1);
