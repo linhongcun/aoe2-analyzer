@@ -161,6 +161,11 @@ export function generateCandidateOrder(goal: NormalizedCustomBuildGoal, _steady:
   }
   const clickStep = steps.at(-1)!;
   clickStep.phase = 'feudal-click';
+  if (goal.targetAge === 2) {
+    const darkFarms = Math.min(2, params.transitionFarms);
+    const preFeudalFarms = Math.max(0, params.landing.food - darkFarms);
+    if (preFeudalFarms) clickStep.actions.push({ type: 'build', building: 50, count: preFeudalFarms });
+  }
   clickStep.actions.push({ type: 'ageUp', age: 2 });
   if (goal.techs.loom === 'dark') clickStep.actions.unshift({ type: 'research', tech: 22 });
   clickStep.note = '达到点封人口，检查分配后点击封建。';
@@ -188,9 +193,6 @@ export function generateCandidateOrder(goal: NormalizedCustomBuildGoal, _steady:
   if (goal.targetAge === 2) {
     const finalActions: Action[] = [];
     for (const row of goal.steadyProduction) if (row.unitId !== 83) finalActions.push({ type: 'train', unit: row.unitId, count: 1 });
-    const darkFarms = Math.min(2, params.transitionFarms);
-    const feudalExtraFarms = Math.max(0, params.landing.food - darkFarms);
-    if (feudalExtraFarms) finalActions.push({ type: 'build', building: 50, count: feudalExtraFarms });
     finalActions.push(
       ...transferActions(replayAlloc(steps), { food: params.landing.food, wood: params.landing.wood, gold: params.landing.gold, stone: params.landing.stone }),
     );
