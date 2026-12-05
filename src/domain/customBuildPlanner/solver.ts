@@ -193,6 +193,7 @@ export function solveCustomBuildPlan(
   let finalEval: { blockers: PlanBlocker[]; penalty: number; feasible: boolean } | null = null;
   let finalOrder: BuildOrder | null = null;
   let finalTimeline: BuildTimeline | null = null;
+  let finalSkipErrorBand = true;
   let iterations = 0;
   const iterationTrace: IterationTraceRow[] = [];
   const visited = new Set<string>();
@@ -214,6 +215,7 @@ export function solveCustomBuildPlan(
     const constructionTcTime = goal.civ === 'Cumans' && goal.targetAge === 2 ? 270 : 150;
     const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, { 82: 20, 109: 5 }, farm);
     custom.initialCompletedTechs = [];
+    custom.skipErrorBand = iteration > 1;
     const timeline = errors.length ? null : simulateBuild(order, simCiv, eco, upgradeData(ctx), goal.simParams, custom);
     const evaluation = timeline
       ? evaluate(goal, steady, errors, timeline)
@@ -221,6 +223,7 @@ export function solveCustomBuildPlan(
     finalEval = evaluation;
     finalOrder = order;
     finalTimeline = timeline;
+    finalSkipErrorBand = custom.skipErrorBand === true;
     const row = {
       iteration,
       stoneStartVil: params.stoneStartVil,
@@ -265,7 +268,7 @@ export function solveCustomBuildPlan(
     } else params.transitionFarms += 1;
   }
 
-  if (finalOrder && finalTimeline) {
+  if (finalOrder && finalTimeline && finalSkipErrorBand) {
     const constructionTcTime = goal.civ === 'Cumans' && goal.targetAge === 2 ? 270 : 150;
     const finalCustom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, { 82: 20, 109: 5 }, farm);
     finalCustom.initialCompletedTechs = [];
