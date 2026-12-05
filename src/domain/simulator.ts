@@ -63,7 +63,7 @@ export function baseStats(u: Unit): StatSet {
     rof: u.rof,
     acc: u.acc,
     minr: u.minr,
-    gar: 0,
+    gar: typeof u.garrisonCapacity === 'number' && Number.isFinite(u.garrisonCapacity) && u.garrisonCapacity > 0 ? u.garrisonCapacity : 0,
     bt: u.tt,
     barm: 0,
     bonus,

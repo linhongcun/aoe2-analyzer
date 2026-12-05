@@ -38,9 +38,9 @@ function expectedEligibleAges(unit: Unit, civ?: string): number[] {
   return [...ages].sort((a, b) => a - b);
 }
 
-function readSimStat(unit: Unit, sim: ReturnType<typeof simulate>, key: string): number {
+function readSimStat(_unit: Unit, sim: ReturnType<typeof simulate>, key: string): number {
   if (key.startsWith('bonus:')) return sim.bonus[key.slice('bonus:'.length)] ?? 0;
-  if (key === 'gar') return (unit.garrisonCapacity ?? 0) + sim.gar;
+  if (key === 'gar') return sim.gar;
   return sim[key as 'hp' | 'atk' | 'ma' | 'pa' | 'los' | 'spd' | 'bt'];
 }
 
