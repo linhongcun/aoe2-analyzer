@@ -1,5 +1,4 @@
 import {
-  clearChunkReloadMarker,
   decideChunkReload,
   isChunkLoadError,
   isCrossDeployEntryHtml,
@@ -255,15 +254,6 @@ export function handleDynamicImportError(error: unknown, onFallback: () => void,
   void tryRecoverCrossDeployChunkError(error, options).then((result) => {
     if (!result.recovered) onFallback();
   });
-}
-
-/** 既有整页刷新重试按钮在手动点击时先清理防循环标记再重载。 */
-export function reloadAfterManualReset(
-  win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
-  getStorage: () => ReloadStorageLike | null = () => getSafeSessionStorage(win),
-): void {
-  clearChunkReloadMarker(getStorage());
-  win?.location.reload();
 }
 
 /**
