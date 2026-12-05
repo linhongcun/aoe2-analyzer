@@ -1,6 +1,9 @@
 import { Fragment, useMemo, useState } from 'react';
-import { safeTimelineSourceUrl } from '../../data/entityTimelines';
+import { safeTimelineSourceUrl, type TimelineImpact } from '../../data/entityTimelines';
 import {
+  TIMELINE_IMPACT_ORDER,
+  countTimelineImpacts,
+  filterTimelineGroupsByImpact,
   orderTimelineGroups,
   splitDefaultTimelineGroups,
   stripRedundantTimelineVersionPrefix,
@@ -103,6 +106,15 @@ function TimelineNode({ release }: { readonly release: number }) {
   );
 }
 
+type TimelineFilter = 'all' | TimelineImpact;
+
+const IMPACT_LABEL: Readonly<Record<TimelineImpact, string>> = {
+  buff: '增强',
+  nerf: '削弱',
+  rework: '调整',
+  other: '其他',
+};
+
 function TimelineGroupsView({
   orderedGroups,
   split,
@@ -117,8 +129,17 @@ function TimelineGroupsView({
   readonly sourceUrl: string;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<TimelineFilter>('all');
   const GroupHeading = headingLevel === 2 ? 'h3' : 'h4';
-  const shownGroups = expanded ? orderedGroups : split.visibleGroups;
+  const counts = useMemo(() => countTimelineImpacts(orderedGroups), [orderedGroups]);
+  const visibleCategories = useMemo(() => TIMELINE_IMPACT_ORDER.filter((impact) => counts[impact] > 0), [counts]);
+  const showFilters = visibleCategories.length >= 2;
+  const effectiveFilter: TimelineFilter = activeFilter !== 'all' && counts[activeFilter] > 0 ? activeFilter : 'all';
+  const shownGroups = useMemo(
+    () => (effectiveFilter !== 'all' ? filterTimelineGroupsByImpact(orderedGroups, effectiveFilter) : expanded ? orderedGroups : split.visibleGroups),
+    [effectiveFilter, expanded, orderedGroups, split.visibleGroups],
+  );
+  const matchedEntryCount = effectiveFilter !== 'all' ? counts[effectiveFilter] : split.totalEntries;
 
   return (
     <>
@@ -126,6 +147,45 @@ function TimelineGroupsView({
         <p className="et-shared-note" data-testid="et-shared-note">
           <Icon name="info" className="ic et-inline-ic" />
           <span>本页更新日志与同系列精锐或切换形态共享。</span>
+        </p>
+      )}
+      {showFilters && (
+        <div className="et-filters" role="group" aria-label="按变更类型筛选更新日志" data-testid="et-filters">
+          <button
+            type="button"
+            className="et-filter-btn is-all nw"
+            aria-pressed={effectiveFilter === 'all'}
+            data-filter="all"
+            onClick={() => setActiveFilter('all')}
+          >
+            <span>全部</span>
+            <span className="et-filter-count num nw">{split.totalEntries}</span>
+          </button>
+          {visibleCategories.map((impact) => (
+            <button
+              key={impact}
+              type="button"
+              className={`et-filter-btn is-${impact} nw`}
+              aria-pressed={effectiveFilter === impact}
+              data-filter={impact}
+              onClick={() => setActiveFilter(impact)}
+            >
+              <span className={`et-filter-dot is-${impact}`} aria-hidden="true" />
+              <span>{IMPACT_LABEL[impact]}</span>
+              <span className="et-filter-count num nw">{counts[impact]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {effectiveFilter !== 'all' && (
+        <p className="et-filter-status" role="status" aria-live="polite" data-testid="et-filter-status">
+          <Icon name="filter" className="ic et-inline-ic" />
+          <span>
+            {split.hasMore ? `筛选「${IMPACT_LABEL[effectiveFilter]}」（已展开全部时代）：` : `筛选「${IMPACT_LABEL[effectiveFilter]}」：`}
+            <span className="nw">
+              <span className="num nw">{shownGroups.length} 个时代</span> · <span className="num nw">{matchedEntryCount} 条</span>
+            </span>
+          </span>
         </p>
       )}
       <ol className="et-timeline">
@@ -138,16 +198,21 @@ function TimelineGroupsView({
             </div>
             <ul className="et-entries">
               {group.entries.map((entry, entryIndex) => (
-                <li key={entryIndex} className="et-entry">
-                  {entry.versions.length > 0 && (
-                    <span className="et-vers">
-                      {entry.versions.map((ver, verIndex) => (
-                        <span key={`${ver}-${verIndex}`} className="et-ver num nw">
-                          {ver}
-                        </span>
-                      ))}
+                <li key={entryIndex} className="et-entry" data-impact={entry.impact}>
+                  <span className="et-entry-meta">
+                    <span className={`et-impact is-${entry.impact} nw`} data-impact={entry.impact}>
+                      {IMPACT_LABEL[entry.impact]}
                     </span>
-                  )}
+                    {entry.versions.length > 0 && (
+                      <span className="et-vers">
+                        {entry.versions.map((ver, verIndex) => (
+                          <span key={`${ver}-${verIndex}`} className="et-ver num nw">
+                            {ver}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
                   <span className="et-text">
                     <TimelineText text={stripRedundantTimelineVersionPrefix(entry.versions, entry.text)} />
                   </span>
@@ -157,7 +222,7 @@ function TimelineGroupsView({
           </li>
         ))}
       </ol>
-      {split.hasMore && (
+      {effectiveFilter === 'all' && split.hasMore && (
         <div className="et-actions">
           <button type="button" className="et-toggle" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
             {expanded ? (
