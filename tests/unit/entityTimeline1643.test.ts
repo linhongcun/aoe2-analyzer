@@ -4,11 +4,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  TIMELINE_IMPACTS,
   assertTimelineShard,
+  isTimelineImpact,
   loadEntityTimeline,
   resolveTimelineTarget,
   safeTimelineSourceUrl,
   type EntitiesTimelineShard,
+  type TimelineImpact,
   type TimelineRecord,
   type UnitsTimelineShard,
 } from '../../src/data/entityTimelines';
@@ -57,12 +60,79 @@ describe('entityTimelines 加载器缓存、竞态与结构守卫', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('非法 JSON 或类型不匹配的分片严格拒收', () => {
-    expect(() => assertTimelineShard('civs', null)).toThrow();
-    expect(() => assertTimelineShard('civs', { meta: { schemaVersion: 2, entityType: 'civs', releases: [] }, entities: {} })).toThrow();
-    expect(() => assertTimelineShard('units', { meta: { schemaVersion: 1, entityType: 'civs', releases: [] }, idToPage: {}, pages: {} })).toThrow();
-    expect(() => assertTimelineShard('units', { meta: { schemaVersion: 1, entityType: 'units', releases: [] }, entities: {} })).toThrow();
+  it('TIMELINE_IMPACTS 与 isTimelineImpact 仅放行四档合法字面量', () => {
+    expect(TIMELINE_IMPACTS).toEqual(['buff', 'nerf', 'rework', 'other']);
+    const validSamples: readonly TimelineImpact[] = ['buff', 'nerf', 'rework', 'other'];
+    for (const val of validSamples) {
+      expect(isTimelineImpact(val), val).toBe(true);
+    }
+    const invalidSamples: readonly unknown[] = ['', 'unknown', 'BUFF', 'Nerf', 'buff ', null, undefined, 123, {}, []];
+    for (const val of invalidSamples) {
+      expect(isTimelineImpact(val), String(val)).toBe(false);
+    }
+  });
+
+  it('非法 JSON、类型不匹配或缺失/非法 impact 的分片严格拒收，真实三片全部通过', () => {
+    expect(() => assertTimelineShard('civs', null)).toThrow('更新日志格式无效');
+    expect(() => assertTimelineShard('civs', { meta: { schemaVersion: 2, entityType: 'civs', releases: [] }, entities: {} })).toThrow('更新日志格式无效');
+    expect(() => assertTimelineShard('units', { meta: { schemaVersion: 1, entityType: 'civs', releases: [] }, idToPage: {}, pages: {} })).toThrow(
+      '更新日志格式无效',
+    );
+    expect(() => assertTimelineShard('units', { meta: { schemaVersion: 1, entityType: 'units', releases: [] }, entities: {} })).toThrow('更新日志格式无效');
+
+    const makeCivShard = (entry: Record<string, unknown>) => ({
+      meta: { schemaVersion: 1, entityType: 'civs', releases: ['国王时代'] },
+      entities: {
+        Chinese: {
+          sourceUrl: 'https://seicing.com/html/aoe2/2/中国.html',
+          status: 'ok',
+          groups: [{ release: 0, label: '国王时代', entries: [entry] }],
+        },
+      },
+    });
+
+    expect(() => assertTimelineShard('civs', makeCivShard({ versions: [], text: '缺 impact' }))).toThrow('更新日志格式无效');
+    for (const badImpact of ['unknown', '', null, 123, 'BUFF', undefined]) {
+      expect(() => assertTimelineShard('civs', makeCivShard({ versions: [], text: '非法 impact', impact: badImpact }))).toThrow('更新日志格式无效');
+    }
+    expect(() => assertTimelineShard('civs', makeCivShard({ versions: '188329', text: '非数组 versions', impact: 'buff' }))).toThrow('更新日志格式无效');
+    expect(() => assertTimelineShard('civs', makeCivShard({ versions: [188329], text: '非字符串 version', impact: 'buff' }))).toThrow('更新日志格式无效');
+    expect(() => assertTimelineShard('civs', makeCivShard({ versions: [], text: 42, impact: 'buff' }))).toThrow('更新日志格式无效');
+    expect(() =>
+      assertTimelineShard('civs', {
+        meta: { schemaVersion: 1, entityType: 'civs', releases: ['国王时代'] },
+        entities: { Chinese: null },
+      }),
+    ).toThrow('更新日志格式无效');
+    expect(() =>
+      assertTimelineShard('civs', {
+        meta: { schemaVersion: 1, entityType: 'civs', releases: ['国王时代'] },
+        entities: {
+          Chinese: {
+            sourceUrl: 'https://seicing.com/html/aoe2/2/中国.html',
+            status: 'broken',
+            groups: [],
+          },
+        },
+      }),
+    ).toThrow('更新日志格式无效');
+    expect(() =>
+      assertTimelineShard('units', {
+        meta: { schemaVersion: 1, entityType: 'units', releases: ['国王时代'] },
+        idToPage: { '1': '测试' },
+        pages: {
+          测试: {
+            sourceUrl: 'https://seicing.com/html/aoe2/unit/测试.html',
+            status: 'ok',
+            groups: [{ release: '0', label: '国王时代', entries: [] }],
+          },
+        },
+      }),
+    ).toThrow('更新日志格式无效');
+
     expect(assertTimelineShard('civs', civsShard)).toBe(civsShard);
+    expect(assertTimelineShard('units', unitsShard)).toBe(unitsShard);
+    expect(assertTimelineShard('buildings', buildingsShard)).toBe(buildingsShard);
   });
 
   it('safeTimelineSourceUrl 仅放行 https://seicing.com/html/aoe2/ 且拒绝凭据与异域链接', () => {
@@ -128,7 +198,7 @@ describe('resolveTimelineTarget 与 EntityTimeline 四态及 8 组 no-log 共享
     const okRecord: TimelineRecord = {
       sourceUrl: 'https://seicing.com/html/aoe2/unit/test',
       status: 'ok',
-      groups: [{ release: 14, label: '维京传奇', entries: [{ versions: ['188329'], text: '成本从50食物下调到45食物' }] }],
+      groups: [{ release: 14, label: '维京传奇', entries: [{ versions: ['188329'], text: '成本从50食物下调到45食物', impact: 'buff' }] }],
     };
     const okHtml = renderToStaticMarkup(
       createElement(EntityTimeline, {
@@ -196,12 +266,12 @@ describe('EntityTimeline 展示层重复版本前缀精简渲染（Issue 1806）
           release: 12,
           label: '三国',
           entries: [
-            { versions: ['185872'], text: '185872版本补丁后，战车训练时间从20秒上调到24秒' },
-            { versions: ['141935'], text: '罗马：141935版本更新后，失去纵火' },
-            { versions: ['81058'], text: '81058版本后，供给研发时间从35秒下调到20秒，成本从150食物100黄金下调到75食物75黄金' },
-            { versions: ['39284', '42848'], text: '葡萄牙：39284版本后，黄金成本减少20%，42848版本后，受益的科技研究速度+30%' },
-            { versions: ['4.8'], text: '无法建造爆破筏，4.8版本后可以建造' },
-            { versions: ['99999'], text: '99999版本补丁后，  ' },
+            { versions: ['185872'], text: '185872版本补丁后，战车训练时间从20秒上调到24秒', impact: 'nerf' },
+            { versions: ['141935'], text: '罗马：141935版本更新后，失去纵火', impact: 'nerf' },
+            { versions: ['81058'], text: '81058版本后，供给研发时间从35秒下调到20秒，成本从150食物100黄金下调到75食物75黄金', impact: 'buff' },
+            { versions: ['39284', '42848'], text: '葡萄牙：39284版本后，黄金成本减少20%，42848版本后，受益的科技研究速度+30%', impact: 'buff' },
+            { versions: ['4.8'], text: '无法建造爆破筏，4.8版本后可以建造', impact: 'buff' },
+            { versions: ['99999'], text: '99999版本补丁后，  ', impact: 'other' },
           ],
         },
       ],
@@ -253,7 +323,7 @@ describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（is
         createElement(EntityTimeline, {
           id: 'unit-history',
           headingLevel: 2,
-          state: makeState([{ release, label, entries: [{ versions: ['188329'], text: '生命值提升' }] }]),
+          state: makeState([{ release, label, entries: [{ versions: ['188329'], text: '生命值提升', impact: 'buff' }] }]),
         }),
       );
       expect(html).toContain('<span class="et-node" aria-hidden="true">');
@@ -281,8 +351,8 @@ describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（is
         id: 'building-history',
         headingLevel: 2,
         state: makeState([
-          { release: 11, label: '成王败寇', entries: [{ versions: ['111772'], text: '防御调整' }] },
-          { release: 99, label: '未知资料片', entries: [{ versions: ['199999'], text: '未知版本' }] },
+          { release: 11, label: '成王败寇', entries: [{ versions: ['111772'], text: '防御调整', impact: 'rework' }] },
+          { release: 99, label: '未知资料片', entries: [{ versions: ['199999'], text: '未知版本', impact: 'other' }] },
         ]),
       }),
     );
@@ -309,7 +379,7 @@ describe('EntityTimeline 15 档 DLC 图标节点、兜底与 onError 降级（is
       createElement(EntityTimeline, {
         id: 'unit-history',
         headingLevel: 2,
-        state: makeState([{ release, label, entries: [{ versions: ['188329'], text: '生命值调整' }] }]),
+        state: makeState([{ release, label, entries: [{ versions: ['188329'], text: '生命值调整', impact: 'rework' }] }]),
       });
 
     let view: ReactTestRenderer | undefined;

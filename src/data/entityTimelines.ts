@@ -4,9 +4,22 @@ import buildingsTimelineUrl from '../../data/content/timelines/buildings.json?ur
 
 export type TimelineEntityKind = 'civs' | 'units' | 'buildings';
 
+/** 更新日志条目的 4 档语义分类（顺序固定，供下游筛选条与校验器共用）。 */
+export const TIMELINE_IMPACTS = ['buff', 'nerf', 'rework', 'other'] as const;
+
+export type TimelineImpact = (typeof TIMELINE_IMPACTS)[number];
+
+const TIMELINE_IMPACT_SET: ReadonlySet<string> = new Set(TIMELINE_IMPACTS);
+
+/** 运行时类型守卫：仅放行 'buff' | 'nerf' | 'rework' | 'other' 四个字面量字符串。 */
+export function isTimelineImpact(value: unknown): value is TimelineImpact {
+  return typeof value === 'string' && TIMELINE_IMPACT_SET.has(value);
+}
+
 export interface TimelineEntry {
   readonly versions: readonly string[];
   readonly text: string;
+  readonly impact: TimelineImpact;
 }
 
 export interface TimelineGroup {
@@ -62,6 +75,31 @@ const cache = new Map<TimelineEntityKind, Promise<unknown>>();
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+function assertTimelineRecords(records: Record<string, unknown>): void {
+  for (const record of Object.values(records)) {
+    if (!isObject(record)) throw new Error('更新日志格式无效');
+    if (typeof record.sourceUrl !== 'string' || (record.status !== 'ok' && record.status !== 'no-log') || !Array.isArray(record.groups)) {
+      throw new Error('更新日志格式无效');
+    }
+    for (const group of record.groups) {
+      if (!isObject(group) || typeof group.release !== 'number' || typeof group.label !== 'string' || !Array.isArray(group.entries)) {
+        throw new Error('更新日志格式无效');
+      }
+      for (const entry of group.entries) {
+        if (
+          !isObject(entry) ||
+          !Array.isArray(entry.versions) ||
+          !entry.versions.every((ver) => typeof ver === 'string') ||
+          typeof entry.text !== 'string' ||
+          !isTimelineImpact(entry.impact)
+        ) {
+          throw new Error('更新日志格式无效');
+        }
+      }
+    }
+  }
+}
+
 /** 只做轻量结构守卫：坏数据直接拒收，进入重试态。完整结构由离线校验负责。 */
 export function assertTimelineShard<K extends TimelineEntityKind>(kind: K, raw: unknown): TimelineShardMap[K] {
   if (!isObject(raw) || !isObject(raw.meta)) throw new Error('更新日志格式无效');
@@ -69,7 +107,11 @@ export function assertTimelineShard<K extends TimelineEntityKind>(kind: K, raw: 
   if (meta.schemaVersion !== 1 || meta.entityType !== kind || !Array.isArray(meta.releases)) throw new Error('更新日志格式无效');
   if (kind === 'units') {
     if (!isObject(raw.idToPage) || !isObject(raw.pages)) throw new Error('更新日志格式无效');
-  } else if (!isObject(raw.entities)) throw new Error('更新日志格式无效');
+    assertTimelineRecords(raw.pages);
+  } else {
+    if (!isObject(raw.entities)) throw new Error('更新日志格式无效');
+    assertTimelineRecords(raw.entities);
+  }
   return raw as unknown as TimelineShardMap[K];
 }
 

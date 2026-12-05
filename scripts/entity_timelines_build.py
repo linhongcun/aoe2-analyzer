@@ -19,6 +19,24 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from entity_timelines_classifier import (  # noqa: E402
+    CIV_DEBUT_BY_RELEASE,
+    CIV_EN_DEBUT,
+    IMPACT_OVERRIDES,
+    VALID_IMPACTS,
+    apply_semantic_classification,
+    build_civ_zh_debut_map,
+    build_impact_override_index,
+    build_semantic_classification_report,
+    classify_timeline_entry,
+    verify_cross_entity_impact_consistency,
+    verify_impact_overrides,
+)
+
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_VERSION = 1
 SOURCE_LABEL = 'Seicing（seicing.com）'
@@ -1197,6 +1215,12 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
         raise ValueError('manifest.json missing ayanamiSnippets')
 
     catalog = load_catalog_mappings(root)
+    civs_data = json.loads((root / 'data/game/civs.json').read_text(encoding='utf-8'))
+    civ_zh_debut = build_civ_zh_debut_map(civs_data, len(TIMELINE_RELEASES))
+    impact_override_index = build_impact_override_index(IMPACT_OVERRIDES, release_count=len(TIMELINE_RELEASES))
+    impact_override_hits = [0] * len(IMPACT_OVERRIDES)
+    semantic_trace: list[dict[str, Any]] = []
+
     expected_by_type = {
         'civs': catalog['civCatalog'],
         'units': catalog['unitPages'],
@@ -1252,6 +1276,15 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
                 calibration_hits=calibration_hits,
                 audit=release_audit,
             )
+            rec = apply_semantic_classification(
+                rec,
+                entity_type=entity_type,
+                record_key=key,
+                civ_zh_debut=civ_zh_debut,
+                override_index=impact_override_index,
+                override_hits=impact_override_hits,
+                trace=semantic_trace,
+            )
             m = parsed['metrics']
             records[key] = rec
 
@@ -1287,6 +1320,13 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
         }
 
     verify_entry_version_calibrations(calibration_hits)
+    verify_impact_overrides(impact_override_hits)
+    cross_entity_consistency = verify_cross_entity_impact_consistency(semantic_trace, impact_override_index)
+    semantic_report = build_semantic_classification_report(
+        semantic_trace,
+        cross_entity_consistency,
+        impact_override_index,
+    )
 
     # Verify unit idToPage references and page coverage
     id_to_page = catalog['unitIdToPage']
@@ -1315,7 +1355,10 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
         'buildings': _compact_json_bytes(buildings_shard),
     }
 
-    total_gzip_bytes = sum(len(gzip.compress(raw, compresslevel=9, mtime=0)) for raw in shard_bytes.values())
+    shard_gzip_bytes = {
+        kind: len(gzip.compress(raw, compresslevel=9, mtime=0)) for kind, raw in shard_bytes.items()
+    }
+    total_gzip_bytes = sum(shard_gzip_bytes.values())
     if total_gzip_bytes > MAX_TOTAL_GZIP_BYTES:
         raise ValueError(
             f'Total timeline shards gzip size {total_gzip_bytes} B exceeds budget {MAX_TOTAL_GZIP_BYTES} B'
@@ -1381,11 +1424,26 @@ def build_artifacts(root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, Any]
         'noLogEntities': no_log_entities,
         'excludedUnlistedPages': excluded_report,
         'shardSizes': {
-            'civs': {'rawBytes': len(shard_bytes['civs']), 'sha256': sha256_bytes(shard_bytes['civs'])},
-            'units': {'rawBytes': len(shard_bytes['units']), 'sha256': sha256_bytes(shard_bytes['units'])},
-            'buildings': {'rawBytes': len(shard_bytes['buildings']), 'sha256': sha256_bytes(shard_bytes['buildings'])},
+            'civs': {
+                'rawBytes': len(shard_bytes['civs']),
+                'gzipBytes': shard_gzip_bytes['civs'],
+                'sha256': sha256_bytes(shard_bytes['civs']),
+            },
+            'units': {
+                'rawBytes': len(shard_bytes['units']),
+                'gzipBytes': shard_gzip_bytes['units'],
+                'sha256': sha256_bytes(shard_bytes['units']),
+            },
+            'buildings': {
+                'rawBytes': len(shard_bytes['buildings']),
+                'gzipBytes': shard_gzip_bytes['buildings'],
+                'sha256': sha256_bytes(shard_bytes['buildings']),
+            },
             'totalRawBytes': sum(len(raw) for raw in shard_bytes.values()),
+            'totalGzipBytes': total_gzip_bytes,
+            'maxTotalGzipBytes': MAX_TOTAL_GZIP_BYTES,
         },
+        'semanticClassification': semantic_report,
     }
 
     outputs = {
@@ -1436,7 +1494,8 @@ def main(argv: list[str] | None = None) -> int:
         f'[{mode}] civs={report["summary"]["civs"]["mappedUniquePageCount"]} '
         f'units={report["summary"]["units"]["mappedUniquePageCount"]} '
         f'buildings={report["summary"]["buildings"]["mappedUniquePageCount"]} '
-        f'totalRaw={sizes["totalRawBytes"]}B'
+        f'totalRaw={sizes["totalRawBytes"]}B '
+        f'totalGzip={sizes["totalGzipBytes"]}B'
     )
     return 0
 
