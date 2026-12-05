@@ -169,20 +169,23 @@ function sortRangeItems(items: RangeBreakerItem[]): RangeBreakerItem[] {
 export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): RangeBreakersResult {
   const raw: RangeBreakerItem[] = [];
   for (const [id, res] of getCeilingsUnitRanks(pool, age)) {
+    if (!res.applicableCols.includes('rng')) continue;
     const u = pool.core.unitById[id];
     if (!u) continue;
-    const vals = res.rows.map((row) => quantizeRankMetric('rng', row.rng));
+    const valid = res.rows.filter((row) => row.rng !== null);
+    if (valid.length < 2) continue;
+    const vals = valid.map((row) => quantizeRankMetric('rng', row.rng!));
     const maxRng = Math.max(...vals);
     if (!(maxRng > 1)) continue;
     const mode = computeModeMinTie(vals);
     if (!mode || !(maxRng > mode.mode + RANK_EPS)) continue;
-    const leaderRows = res.rows.filter((row) => Math.abs(quantizeRankMetric('rng', row.rng) - maxRng) <= RANK_EPS);
-    const scarce = leaderRows.length < res.rows.length / 2 || (res.rows.length === 2 && leaderRows.length === 1);
+    const leaderRows = valid.filter((row) => Math.abs(quantizeRankMetric('rng', row.rng!) - maxRng) <= RANK_EPS);
+    const scarce = leaderRows.length < valid.length / 2 || (valid.length === 2 && leaderRows.length === 1);
     if (!scarce || leaderRows.length > CEILINGS_MAX_LEADERS) continue;
     const leaders = sortLeaders(leaderRows.map((row) => row.civ));
     const primaryCiv = leaders[0]!;
     const primaryRow = requiredUnitRow(res, primaryCiv);
-    const opponent = res.canDuel ? pickMetricOpponent(res.rows, 'rng', new Set(leaders)) : null;
+    const opponent = res.canDuel ? pickMetricOpponent(valid, 'rng', new Set(leaders)) : null;
     const line = unitLineRootAndTier(u, pool.core);
     const baseRng = quantizeRankMetric('rng', u.rng);
     raw.push({
@@ -203,7 +206,7 @@ export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): Rang
       diffBase: round2(maxRng - baseRng),
       leaders,
       leaderZhs: leaderZhs(leaders),
-      totalCivs: res.rows.length,
+      totalCivs: valid.length,
       isMonkConversionRange: id === 125,
       canDuel: res.canDuel,
       primaryCiv,

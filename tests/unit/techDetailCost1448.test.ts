@@ -85,10 +85,12 @@ describe('#1448 科技详情数据消费分类与结构化费用变化', () => {
     }
 
     expect(core.techs).toHaveLength(199);
-    expect(buckets.simulated).toHaveLength(109);
+    expect(buckets.simulated).toHaveLength(110);
+    expect(buckets.simulated).toContain(996);
     expect(buckets.cost.sort((a, b) => a - b)).toEqual([455, 488, 499, 514, 625, 782, 785, 835, 1380, 1496]);
-    // 64 项其他已消费编码：在原 58 项基础上新增 #1656 接入脚本未建模清单的 6 项（910/1007/1070/1080/1464/1484）
-    expect(buckets.consumed).toHaveLength(64);
+    // 63 项其他已消费编码：#1871 强化堡垒（996）进入 BUILDING_EFFECTS 升格为 simulated，64 -> 63
+    expect(buckets.consumed).toHaveLength(63);
+    expect(buckets.consumed).not.toContain(996);
     expect(buckets.consumed).toEqual(
       expect.arrayContaining([
         15, 17, 21, 23, 45, 46, 64, 93, 101, 102, 103, 202, 233, 315, 316, 319, 438, 439, 441, 457, 485, 493, 506, 573, 578, 756, 834, 909, 910, 924, 1006,
@@ -308,7 +310,8 @@ describe('#1448 科技详情数据消费分类与结构化费用变化', () => {
     }
 
     const text996 = visible(markup('/tech/996'));
-    expect(text996).toContain('本页不逐条模拟属性；建筑满科技对照已读取固定数据编码作机制提示，其余效果以游戏说明为准');
+    expect(text996).toContain('生命回复 +500 HP/游戏分钟');
+    expect(text996).toContain('结构化效果与科技模拟器同源；未编码效果以游戏说明为准');
     expect(text996).not.toContain('单位 PK');
 
     const text756 = visible(markup('/tech/756'));

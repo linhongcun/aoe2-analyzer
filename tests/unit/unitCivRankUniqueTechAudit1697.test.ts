@@ -69,7 +69,7 @@ describe('#1697 独特科技披露全量重算审计', () => {
               dps: null,
               ma: finiteOr(s0.ma),
               pa: finiteOr(s0.pa),
-              rng: finiteOr(s0.rng),
+              rng: res.applicableCols.includes('rng') ? finiteOr(s0.rng) : null,
               spd: finiteOr(s0.spd),
               totalCost: q0 ? finiteOr(costSum(q0.price.cost)) : row.totalCost,
               gold: q0 ? finiteOr(q0.price.cost.Gold ?? 0) : row.gold,

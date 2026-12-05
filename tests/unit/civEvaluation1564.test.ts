@@ -142,9 +142,9 @@ describe('Issue 1564: 6 切面守恒、时代门控与零金防污染', () => {
     expect(pinnedSlices.a3_full.civs.Tupi!.axes.defense.gaps).toContain('缺石工术');
     // 女真城堡提前 377
     expect(pinnedSlices.a3_full.civs.Jurchens!.axes.siege.bonuses.join(' ')).toContain('攻城技师');
-    // 波希米亚城堡提前化学 47（远程 9.4 + 防御 8.3）
+    // 波希米亚城堡提前化学 47（远程 9.4 + 防御 8.2，女真强化堡垒入模后城堡防御分位微调）
     expect(pinnedSlices.a3_full.civs.Bohemians!.axes.ranged.score).toBe(9.4);
-    expect(pinnedSlices.a3_full.civs.Bohemians!.axes.defense.score).toBe(8.3);
+    expect(pinnedSlices.a3_full.civs.Bohemians!.axes.defense.score).toBe(8.2);
     // 库曼封建攻城 7.1，其余 55 国 locked
     expect(pinnedSlices.a2_full.civs.Cumans!.axes.siege.status).toBe('ok');
     expect(pinnedSlices.a2_full.civs.Cumans!.axes.siege.score).toBe(7.1);

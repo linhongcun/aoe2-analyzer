@@ -12,7 +12,12 @@ type DirectMetric = Exclude<AutoMetric, 'dps'>;
 const DIRECT_COLS = RANK_METRIC_COLS.map(({ col }) => col).filter((col): col is DirectMetric => col !== 'dps' && col !== 'totalCost' && col !== 'gold');
 export const isUnitRankAttribute = (f: Effect) => (DIRECT_COLS as readonly string[]).includes(f.s);
 
-export function rankCombatSnapshot(stats: StatSet, kind: RankCombatKind, normalize = (value: number) => value): Record<AutoMetric, number | null> {
+export function rankCombatSnapshot(
+  stats: StatSet,
+  kind: RankCombatKind,
+  normalize = (value: number) => value,
+  hasRange = true,
+): Record<AutoMetric, number | null> {
   const atk = kind === 'non-attacking' ? null : normalize(stats.atk);
   const rof = kind === 'normal' && Number.isFinite(stats.rof) && stats.rof > 0 ? stats.rof : null;
   return {
@@ -22,7 +27,7 @@ export function rankCombatSnapshot(stats: StatSet, kind: RankCombatKind, normali
     dps: atk !== null && rof !== null ? atk / rof : null,
     ma: normalize(stats.ma),
     pa: normalize(stats.pa),
-    rng: normalize(stats.rng),
+    rng: hasRange ? normalize(stats.rng) : null,
     spd: normalize(stats.spd),
     bt: normalize(stats.bt),
   };
@@ -33,9 +38,9 @@ export function rankMetricDifference<C extends RankMetricCol>(col: C, before: nu
   return quantizeRankMetric(col, before) === quantizeRankMetric(col, after) ? null : { col, before, after };
 }
 
-export function unitAutoDifferences(before: StatSet, after: StatSet, kind: RankCombatKind, fx: readonly Effect[]): RankDifference[] {
-  const a = rankCombatSnapshot(before, kind);
-  const b = rankCombatSnapshot(after, kind);
+export function unitAutoDifferences(before: StatSet, after: StatSet, kind: RankCombatKind, fx: readonly Effect[], hasRange = true): RankDifference[] {
+  const a = rankCombatSnapshot(before, kind, undefined, hasRange);
+  const b = rankCombatSnapshot(after, kind, undefined, hasRange);
   const cols: AutoMetric[] = [...DIRECT_COLS];
   if (fx.some((f) => f.s === 'atk' || f.s === 'rof')) cols.push('dps');
   return cols.flatMap((col) => rankMetricDifference(col, a[col], b[col]) ?? []);

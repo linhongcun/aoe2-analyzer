@@ -46,7 +46,7 @@ export interface UnitCivRankMetricSnapshot {
   dps: number | null;
   ma: number;
   pa: number;
-  rng: number;
+  rng: number | null;
   spd: number;
   totalCost: number;
   gold: number;
@@ -60,6 +60,7 @@ export interface DeriveRowUniqueTechsInput {
   civ: string;
   age: number;
   combatKind: 'normal' | 'suicide' | 'non-attacking';
+  hasRange?: boolean;
   avail: readonly SimTech[];
   costs: readonly TrainingCostTech[];
   sel: ReadonlySet<number>;
@@ -80,7 +81,7 @@ function estimatedFromQuote(costs: readonly TrainingCostTech[], training: Traini
 
 /** 逐项重算行内实际选入的独特科技：右值就是本行满科技面板，左值只撤本项、其余条件完全不变。 */
 export function deriveRowUniqueTechs(input: DeriveRowUniqueTechsInput): UnitCivRankUniqueTech[] {
-  const { ctx, unit, civ, age, combatKind, avail, costs, sel, selTechIds, validTechIds, earlyAgeMarker, after } = input;
+  const { ctx, unit, civ, age, combatKind, hasRange = true, avail, costs, sel, selTechIds, validTechIds, earlyAgeMarker, after } = input;
   const techById = new Map<number, Tech>();
   for (const item of avail) techById.set(item.t.id, item.t);
   for (const item of costs) techById.set(item.tech.id, item.tech);
@@ -95,7 +96,7 @@ export function deriveRowUniqueTechs(input: DeriveRowUniqueTechsInput): UnitCivR
     const selWithout = new Set(sel);
     selWithout.delete(techId);
     const statsBefore = simulate(ctx, unit, civ, age, selWithout, new Set(), undefined, 0);
-    const beforeCombat = rankCombatSnapshot(statsBefore, combatKind, finiteOr);
+    const beforeCombat = rankCombatSnapshot(statsBefore, combatKind, finiteOr, hasRange);
 
     let totalCostBefore = after.totalCost;
     let goldBefore = after.gold;

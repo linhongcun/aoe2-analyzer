@@ -14,6 +14,7 @@ import {
   DAT,
   extractBonusDamageResistanceEffects,
   extractCombatAbilityEffects,
+  extractRegenPerMinEffects,
   idPred,
   toEffects,
   type DatConditionalEntry,
@@ -39,17 +40,30 @@ export const BUILDING_EFFECTS: Record<string, [BPred, Effect[]][]> = {};
 const combatAbilityBase = DAT.combatAbilityBase ?? {};
 for (const [en, t] of Object.entries(DAT.techs)) {
   if (!t.combat) continue;
-  const u: EffectRule[] = [],
-    b: [BPred, Effect[]][] = [];
+  const u: EffectRule[] = [];
+  const bEntries: { key: string; ids: number[]; fx: Effect[] }[] = [];
   t.rules.forEach((r) => {
     const fx = toEffects(r.fx);
-    if (fx.length) (r.b ? b : u).push([idPred(r.t), fx]);
+    if (!fx.length) return;
+    if (r.b) {
+      const ids = [...new Set(r.t)].sort((a, c) => a - c);
+      bEntries.push({ key: ids.join(','), ids, fx });
+    } else {
+      u.push([idPred(r.t), fx]);
+    }
   });
   const caTargets = new Set<number>();
+  const bEcoTargets = new Set<number>();
   for (const item of t.eco) {
-    if (item.a !== 63 || !item.t?.length) continue;
-    for (const uid of item.t) {
-      if (Object.hasOwn(combatAbilityBase, String(uid))) caTargets.add(uid);
+    if (!item.t?.length) continue;
+    if (item.a === 63) {
+      for (const uid of item.t) {
+        if (Object.hasOwn(combatAbilityBase, String(uid))) caTargets.add(uid);
+      }
+    } else if (item.a === 24 || item.a === 109) {
+      for (const tid of item.t) {
+        if (!Object.hasOwn(combatAbilityBase, String(tid))) bEcoTargets.add(tid);
+      }
     }
   }
   if (caTargets.size) {
@@ -69,6 +83,24 @@ for (const [en, t] of Object.entries(DAT.techs)) {
       u.push([idPred(uids), fx]);
     }
   }
+  if (bEcoTargets.size) {
+    const groups = new Map<string, { bids: number[]; fx: Effect[] }>();
+    for (const bid of [...bEcoTargets].sort((a, c) => a - c)) {
+      const fx = [...extractBonusDamageResistanceEffects(t.eco, bid), ...extractRegenPerMinEffects(t.eco, bid)];
+      if (!fx.length) continue;
+      const key = JSON.stringify(fx);
+      const bucket = groups.get(key);
+      if (bucket) bucket.bids.push(bid);
+      else groups.set(key, { bids: [bid], fx });
+    }
+    for (const { bids, fx } of groups.values()) {
+      const targetKey = bids.join(',');
+      const existing = bEntries.find((entry) => entry.key === targetKey);
+      if (existing) existing.fx.push(...fx);
+      else bEntries.push({ key: targetKey, ids: bids, fx });
+    }
+  }
+  const b: [BPred, Effect[]][] = bEntries.map(({ ids, fx }) => [idPred(ids), fx]);
   if (u.length) TECH_EFFECTS[en] = u;
   if (b.length) BUILDING_EFFECTS[en] = b;
   if (u.length || b.length) TECH_SRC[en] = 'dat';

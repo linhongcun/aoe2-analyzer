@@ -54,6 +54,14 @@ export function effectParts(ef: readonly Effect[]): EffectPart[] {
       if (e.v === 0) return { icon: '', text: '额外伤害减免 0%' };
       return { icon: '', text: `额外伤害减免 ${e.v > 0 ? '+' : '-'}${pct1(e.v)}` };
     }
+    if (e.s === 'regenPerMin') {
+      const op = e.op ?? 'add';
+      const v = Number(e.v.toFixed(2));
+      if (op === 'set') return { icon: '', text: `生命回复 → ${v} HP/游戏分钟` };
+      if (op === 'mul') return { icon: '', text: `生命回复 ×${v}` };
+      if (v === 0) return { icon: '', text: '生命回复 0 HP/游戏分钟' };
+      return { icon: '', text: `生命回复 ${v > 0 ? '+' : '-'}${Math.abs(v)} HP/游戏分钟` };
+    }
     const [n, icon] = STAT_ZH[e.s] ?? [e.s, ''];
     if (e.s === 'rof') return { icon, text: `${n} +${pct(e.v)}` };
     if (e.s === 'bt' && 'op' in e && e.op === 'mul') return { icon, text: `建造速度 +${pct(1 / e.v - 1)}` };

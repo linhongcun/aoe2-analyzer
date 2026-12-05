@@ -180,6 +180,24 @@ export function applyBonusDamageResistanceEco(baseBdr: number, eco: readonly Dat
   return bdr;
 }
 
+/** 按原 .dat 顺序提取属性 109（生命回复，单位 HP/游戏分钟）命令；严格白名单校验 op 与有限数值，未知 op 不静默回退为 add。 */
+export function extractRegenPerMinEffects(eco: readonly DatEco[] | undefined, targetId: number): Effect[] {
+  if (!eco?.length) return [];
+  const out: Effect[] = [];
+  for (const item of eco) {
+    if (
+      item.a === 109 &&
+      item.t?.includes(targetId) &&
+      (item.op === 'add' || item.op === 'mul' || item.op === 'set') &&
+      typeof item.v === 'number' &&
+      Number.isFinite(item.v)
+    ) {
+      out.push({ s: 'regenPerMin', op: item.op, v: item.v });
+    }
+  }
+  return out;
+}
+
 /** 按原 .dat 顺序提取属性 63（combatAbility）命令；严格白名单校验 op 与有限数值，未知 op 不静默回退为 add。 */
 export function extractCombatAbilityEffects(eco: readonly DatEco[] | undefined, unitId: number): Effect[] {
   if (!eco?.length) return [];

@@ -32,6 +32,7 @@ import { finiteOr, fmtTrim, RANK_EPS } from './civRankShared';
 import { civStatus } from './civStatus';
 import { evaluateFarmFood, type FarmFoodEvaluation, type FarmFoodStatus } from './foodAmountFacts';
 import { calculateConstruction, constructionTechs, DEFAULT_CONSTRUCTION } from './construction';
+import { clampBonusDamageResistance } from './damageCore';
 import { DAT } from './datEffects';
 import { getProjectileGuidanceScope, projectileGuidanceLabel } from './duelUnmodeledEco';
 import { costSum } from './duel';
@@ -107,6 +108,10 @@ export interface BuildingCivRankRow {
   bt: number | null;
   btReason: string | null;
   estimatedCost: boolean;
+  /** 满科技模拟产出的建筑额外伤害减免比例（0..1，已钳制；未展示为表列，供防御轴与下游同源消费）。 */
+  readonly bdr: number;
+  /** 满科技模拟产出的建筑生命回复速率（HP/游戏分钟，非负有限值；未展示为表列，供防御轴与下游同源消费）。 */
+  readonly regenPerMin: number;
   missingTechs: BuildingCivRankMissingTech[];
   tags: string[];
   simTechIds: number[];
@@ -393,6 +398,8 @@ export function buildBuildingCivRankBase(ctx: BuildingCivRankContext, b: Buildin
         bt,
         btReason: bt === null ? (constructionRes.errors[0] ?? '当前条件暂不支持施工计算。') : null,
         estimatedCost,
+        bdr: clampBonusDamageResistance(S.bdr),
+        regenPerMin: Number.isFinite(S.regenPerMin) && S.regenPerMin > 0 ? S.regenPerMin : 0,
         missingTechs: [],
         tags: [],
         simTechIds: [...sel].sort((a, c) => a - c),

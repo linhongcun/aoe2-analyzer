@@ -108,6 +108,20 @@ export function computeEffectiveMissing(
   return { count, bloodlinesCompensated };
 }
 
+/**
+ * Issue 1871: Data-driven bonus-damage exposure share by military axis, age, and unit armor classes.
+ * Replaces the uniform 0.50 factor so Feudal vanilla lines with mostly zero-bonus duels are not inflated,
+ * while elephants and Castle/Imperial heavy cavalry retain realistic anti-counter durability value.
+ */
+export function bdrExposureShare(axis: MilAxisKey, age: EvalAge = 4, armc: readonly (readonly [string, number])[] = []): number {
+  const hasArmc = (name: string) => armc.some(([cls]) => cls === name);
+  if (hasArmc('战象')) return 0.45;
+  if (axis === 'siege') return 0.35;
+  if (axis === 'cavalry') return age <= 2 ? 0.15 : 0.35;
+  if (axis === 'ranged') return hasArmc('骑兵') || hasArmc('骑射手') || hasArmc('骆驼') ? 0.25 : 0.15;
+  return age <= 2 ? 0.12 : 0.18;
+}
+
 /** Deterministic full-tech combat power scalar per military axis (zero Castle-vs-Stable bt bias). */
 export function computeUnitPower(
   axis: MilAxisKey,
@@ -116,11 +130,14 @@ export function computeUnitPower(
   acc: number,
   combatAbility?: number,
   aoe?: UnitAoeProfile,
+  age: EvalAge = 4,
+  armc: readonly (readonly [string, number])[] = [],
 ): number {
   const bdr = row.bonusDamageReduction ?? 0;
-  const durMult = 1 / Math.max(0.5, 1 - 0.5 * bdr);
+  const durMult = 1 / Math.max(0.5, 1 - bdrExposureShare(axis, age, armc) * bdr);
   const cost = Math.max(30, row.totalCost);
   const atk = row.atk ?? 0;
+  const rng = row.rng ?? 0;
   const rof = Math.max(0.5, row.rof ?? 2);
   const rawDps = row.dps ?? 0;
   const ignoreArmor = hasIgnoreArmor(combatAbility) && Number.isFinite(atk) && atk > 0;
@@ -144,7 +161,7 @@ export function computeUnitPower(
     const antiMonkBonus = Math.max(0, bonus['僧侣'] ?? 0);
     const D = row.hp * (1 + 0.08 * row.ma + 0.11 * row.pa) * durMult;
     const O = effDps * splashMult * projMult * (1 + 0.025 * Math.min(35, maxMainCombatBonus) + 0.008 * Math.min(18, antiMonkBonus));
-    const M = row.spd * (1 + 0.15 * Math.min(3, row.rng));
+    const M = row.spd * (1 + 0.15 * Math.min(3, rng));
     const C = Math.pow(135 / cost, 0.35);
     return Math.pow(Math.max(1, D), 0.34) * Math.pow(Math.max(0.1, O), 0.38) * Math.pow(Math.max(0.5, M), 0.5) * C;
   }
@@ -154,7 +171,7 @@ export function computeUnitPower(
     const accFactor = 0.78 + 0.22 * (Math.min(100, Math.max(45, acc)) / 100);
     const D = row.hp * (1 + 0.05 * row.ma + 0.09 * row.pa) * durMult;
     const O = effDps * splashMult * projMult * accFactor * (1 + 0.015 * Math.min(25, maxCombatBonus));
-    const R = Math.max(2, row.rng);
+    const R = Math.max(2, rng);
     const C = Math.pow(80 / cost, 0.3);
     return Math.pow(Math.max(1, D), 0.16) * Math.pow(Math.max(0.1, O), 0.4) * Math.pow(R, 0.4) * Math.pow(Math.max(0.5, row.spd), 0.14) * C;
   }
@@ -163,16 +180,16 @@ export function computeUnitPower(
     const { splashMult, projMult } = computeUnitAoeMultipliers('infantry', effDps, rof, aoe);
     const D = row.hp * (1 + 0.08 * row.ma + 0.11 * row.pa) * durMult;
     const O = effDps * splashMult * projMult * (1 + 0.014 * Math.min(35, maxCombatBonus));
-    const M = row.spd * (1 + 0.09 * Math.min(5, row.rng));
+    const M = row.spd * (1 + 0.09 * Math.min(5, rng));
     const C = Math.pow(70 / cost, 0.34);
     return Math.pow(Math.max(1, D), 0.4) * Math.pow(Math.max(0.1, O), 0.38) * Math.pow(Math.max(0.5, M), 0.26) * C;
   }
   const D = row.hp * (1 + 0.04 * Math.max(0, row.ma) + 0.06 * Math.max(0, row.pa)) * durMult;
   const { splashMult, projMult } = computeUnitAoeMultipliers('siege', rawDps, rof, aoe);
   const antiUnitO = rawDps * splashMult * projMult * (1 + 0.015 * Math.min(30, maxCombatBonus));
-  const antiBldgO = (atk + bldgBonus) / Math.max(1, rof);
+  const antiBldgO = ((atk + bldgBonus) / Math.max(1, rof)) * projMult;
   const O = Math.max(antiUnitO * 1.4, antiBldgO * 0.45 + antiUnitO * 0.7);
-  const R = 1 + Math.max(0, row.rng);
+  const R = 1 + Math.max(0, rng);
   const M = Math.max(0.4, row.spd);
   const C = Math.pow(240 / cost, 0.24);
   return Math.pow(Math.max(1, D), 0.3) * Math.pow(Math.max(0.1, O), 0.38) * Math.pow(R, 0.22) * Math.pow(M, 0.1) * C;

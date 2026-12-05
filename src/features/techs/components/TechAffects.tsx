@@ -34,15 +34,7 @@ function sourceRuleText(clause: string, rofVs: readonly number[] | undefined): s
 
 function SummaryText({ text, techId }: { text: string; techId: number }) {
   if (techId === 437) return <ThumbRingEffectText text={text} />;
-  return text.split(/([+-]?\d+(?:\.\d+)?%?)/g).map((part, index) =>
-    /\d/.test(part) ? (
-      <span className="num nw" key={index}>
-        {part}
-      </span>
-    ) : (
-      <span key={index}>{part}</span>
-    ),
-  );
+  return <NumWrappedText text={text} />;
 }
 
 function RuleList({ entry, units, unitById, fam }: { entry: TechEffectEntry; units: Unit[]; unitById: Record<number, Unit>; fam: Families }) {

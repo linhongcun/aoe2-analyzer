@@ -223,6 +223,7 @@ describe('Issue 1653 攻速精确间隔乘子 m 与展示字段 v 兼容', () =>
       bt: 0,
       gar: 0,
       bdr: 0,
+      regenPerMin: 0,
       barm: 0,
       ca: 0,
       bonus: {},
