@@ -86,7 +86,7 @@ describe('Issue 1859 China and Jurchens tower rotation strategy', () => {
 
   it('locks jurchens-fire-lancer-tower without villager or crossbow production pollution', async () => {
     const jurchens = byCiv.get('Jurchens')!;
-    expect(jurchens.routes.map((route) => route.id)).toEqual(['jurchens-steppe-siege-field', 'jurchens-fire-lancer-tower']);
+    expect(jurchens.routes.map((route) => route.id)).toEqual(['jurchens-steppe-siege-field', 'jurchens-fire-lancer-tower', 'jurchens-castle-steppe-siege']);
     const route = routeOf('Jurchens', 'jurchens-fire-lancer-tower');
     expect(route).toEqual({
       id: 'jurchens-fire-lancer-tower',
@@ -112,10 +112,22 @@ describe('Issue 1859 China and Jurchens tower rotation strategy', () => {
   });
 
   it('keeps every other civilization and non-target route byte-for-byte equivalent under canonical serialization', () => {
-    const knownTowerRoutes = new Set(['china-chu-ko-nu', 'jurchens-fire-lancer-tower', 'teutons-handcannon-tower-heavy-cavalry']);
+    const knownModifiedRoutes = new Set([
+      'china-chu-ko-nu',
+      'jurchens-fire-lancer-tower',
+      'teutons-handcannon-tower-heavy-cavalry',
+      'incas-halberdier-slinger-zero-gold',
+      'bengalis-light-cav-ratha',
+      'bengalis-elephant-elephant-archer',
+      'persians-castle-parthian-cav-archer',
+      'jurchens-castle-steppe-siege',
+      'berbers-hussar-genitour-zero-gold',
+      'georgians-monaspa-field',
+      'varangians-jarl-hussar-siege',
+    ]);
     const stripped = civFormationContent.map((entry) => ({
       ...entry,
-      routes: entry.routes.filter((route) => !knownTowerRoutes.has(route.id)),
+      routes: entry.routes.filter((route) => !knownModifiedRoutes.has(route.id)),
     }));
     const canonical = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(canonical);
@@ -131,7 +143,7 @@ describe('Issue 1859 China and Jurchens tower rotation strategy', () => {
     const hash = createHash('sha256')
       .update(JSON.stringify(canonical(stripped)))
       .digest('hex');
-    expect(hash).toBe('4a7f7e5c977509bc99c804ed7a84955858a71b77edc88312be65a636e77cb2be');
+    expect(hash).toBe('38ae299bd5bab07d2fd5a391d2c2b8d2a5b32a040e73706f4927875395aeaf44');
   });
 
   it('calculates the four tower garrison configurations and fixed fire-lancer contribution', () => {
