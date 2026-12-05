@@ -53,7 +53,7 @@ export function TimelineSteps({
               type="button"
               key={i}
               data-node={i}
-              aria-label={nodeLabel(i)}
+              aria-label={q.bo === null ? undefined : nodeLabel(i)}
               aria-pressed={q.step === i}
               onKeyDown={(e) => roam(e, i, true)}
               onClick={() => jump(i)}
@@ -107,7 +107,7 @@ export function TimelineSteps({
                 type="button"
                 className="tl-step"
                 onKeyDown={(e) => roam(e, i)}
-                aria-label={nodeLabel(i)}
+                aria-label={q.bo === null ? undefined : nodeLabel(i)}
                 onClick={() => set('step', open ? null : String(i + 1))}
                 aria-expanded={open}
               >

@@ -8,6 +8,9 @@ import { CivPicker } from '../../shared/ui/CivPicker';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
 import TimelineLoader from './TimelineLoader';
+import { BuildModeBar, type BuildMode } from './BuildModeBar';
+import CustomBuildLoader from './custom/CustomBuildLoader';
+import { customCivSummary } from './custom/customCivSummary';
 import { BuildContext } from './BuildContext';
 import { BuildOrderCard } from './BuildOrderCard';
 import { readBuildsFocus } from './buildsFocus';
@@ -16,6 +19,7 @@ import './catalog.css';
 
 type ListMetaModule = typeof import('./listMeta');
 type MetaState = { civ: string; map: Record<string, ListMeta> };
+const CUSTOM_PARAM_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'maint', 'deer', 'ov', 'dist', 'house', 'step'];
 
 let cachedListMetaMod: ListMetaModule | null = null;
 let pendingListMetaMod: Promise<ListMetaModule> | null = null;
@@ -48,12 +52,14 @@ function BuildCatalog({
   invalidBo,
   focusId,
   currentInvalid,
+  isCustomMode,
 }: {
   sp: URLSearchParams;
   setSp: ReturnType<typeof useSearchParams>[1];
   invalidBo: boolean;
   focusId: string | null;
   currentInvalid: boolean;
+  isCustomMode: boolean;
 }) {
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const targetCiv = activeCiv?.en ?? 'Generic';
@@ -64,7 +70,7 @@ function BuildCatalog({
   const [expandedInfeasibleCiv, setExpandedInfeasibleCiv] = useState<string | null>(null);
 
   useEffect(() => {
-    if (listMetaMod) return;
+    if (listMetaMod || isCustomMode) return;
     let live = true;
     loadListMeta()
       .then((mod) => {
@@ -76,12 +82,15 @@ function BuildCatalog({
     return () => {
       live = false;
     };
-  }, [attempt, listMetaMod]);
+  }, [attempt, listMetaMod, isCustomMode]);
 
-  const groups = useMemo(() => (activeCiv && listMetaMod ? listMetaMod.classifyCatalogForCiv(activeCiv, buildOrders) : null), [activeCiv, listMetaMod]);
+  const groups = useMemo(
+    () => (!isCustomMode && activeCiv && listMetaMod ? listMetaMod.classifyCatalogForCiv(activeCiv, buildOrders) : null),
+    [activeCiv, listMetaMod, isCustomMode],
+  );
 
   useEffect(() => {
-    if (!listMetaMod || listMetaError) return;
+    if (!listMetaMod || listMetaError || isCustomMode) return;
     let live = true;
     const timer = setTimeout(() => {
       const map = listMetaMod.buildCatalogMeta(buildOrders, targetCiv);
@@ -91,7 +100,7 @@ function BuildCatalog({
       live = false;
       clearTimeout(timer);
     };
-  }, [listMetaMod, listMetaError, targetCiv]);
+  }, [listMetaMod, listMetaError, targetCiv, isCustomMode]);
 
   useEffect(() => {
     if (!focusId || currentInvalid || typeof document === 'undefined') return;
@@ -104,6 +113,8 @@ function BuildCatalog({
     next.set('bo', id);
     next.delete('step');
     next.delete('view');
+    next.delete('mode');
+    for (const key of CUSTOM_PARAM_KEYS) next.delete(key);
     return `/builds?${next}`;
   };
   const selectCiv = (en: string) => {
@@ -125,6 +136,14 @@ function BuildCatalog({
   const simSupported = activeCiv && listMetaMod ? listMetaMod.civSimSupported(activeCiv.en) : true;
 
   const overview = (() => {
+    if (isCustomMode)
+      return (
+        <div className="bo-civ-summary">
+          {customCivSummary(activeCiv).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      );
     if (!activeCiv)
       return (
         <p className="bo-overview is-info">
@@ -198,7 +217,9 @@ function BuildCatalog({
     <ul className="bo-catalog-list">{orders.map((order) => cardFor(order, { recommendation }))}</ul>
   );
 
-  const statusPill = !activeCiv ? (
+  const statusPill = isCustomMode ? (
+    '自定义目标规划'
+  ) : !activeCiv ? (
     <>
       通用预览 · <CountText n={buildOrders.length} suffix="套" />
     </>
@@ -214,6 +235,20 @@ function BuildCatalog({
     `${activeCiv.zh} · 正在加载…`
   );
 
+  const setMode = (mode: BuildMode) => {
+    const next = new URLSearchParams(sp);
+    if (mode === 'custom') {
+      next.set('mode', 'custom');
+      next.delete('bo');
+      next.delete('view');
+    } else {
+      next.delete('mode');
+      for (const key of CUSTOM_PARAM_KEYS) next.delete(key);
+    }
+    next.delete('step');
+    setSp(next, { replace: false });
+  };
+
   return (
     <section className="pane" id="builds">
       <Breadcrumbs />
@@ -223,11 +258,11 @@ function BuildCatalog({
           <span>BUILD ORDERS</span>
         </p>
         <h1 className="page-heading bo-catalog-title">开局流程</h1>
-        <p className="bo-catalog-lede">先选择文明，再挑选适合该文明的开局战术。</p>
+        <p className="bo-catalog-lede">先选择文明，再挑选经典模板或按目标生成自定义开局。</p>
       </header>
       {invalidBo && (
         <p className="note" role="status">
-          链接中的开局无效，已显示全部开局。
+          {isCustomMode ? '链接中的开局无效，已为您保留自定义目标规划模式。' : '链接中的开局无效，已显示全部开局。'}
         </p>
       )}
 
@@ -258,7 +293,7 @@ function BuildCatalog({
                 查看{activeCiv.zh}详情
                 <Icon name="arrow-right" />
               </Link>
-              <button type="button" className="bo-civ-action is-ghost" aria-label="清除当前文明，恢复通用预览" onClick={() => selectCiv('')}>
+              <button type="button" className="bo-civ-action is-ghost" onClick={() => selectCiv('')}>
                 <Icon name="x" />
                 清除文明
               </button>
@@ -268,7 +303,7 @@ function BuildCatalog({
         {overview}
       </section>
 
-      {listMetaError && (
+      {!isCustomMode && listMetaError && (
         <div className="bo-load-error" role="alert">
           <Icon name="triangle-alert" />
           <span>开局数据加载失败，暂显示全部通用步骤。</span>
@@ -285,6 +320,13 @@ function BuildCatalog({
           <span className="bo-step-pill">{statusPill}</span>
         </div>
 
+        <BuildModeBar mode={isCustomMode ? 'custom' : 'templates'} templateCount={buildOrders.length} onChange={setMode} />
+        {isCustomMode ? (
+          <div id="bo-panel-custom" role="tabpanel" aria-labelledby="bo-tab-custom">
+            <CustomBuildLoader />
+          </div>
+        ) : (
+          <div id="bo-panel-templates" role="tabpanel" aria-labelledby="bo-tab-templates">
         {loadingSelected ? (
           <p className="note bo-catalog-loading" role="status" data-t="catalog-loading">
             正在按{activeCiv.zh}整理可用开局与到达时间…
@@ -343,6 +385,8 @@ function BuildCatalog({
             )}
           </>
         ) : null}
+          </div>
+        )}
       </section>
       <p className="bo-feedback-empty">
         <FeedbackLink kind="data" />
@@ -373,6 +417,7 @@ export default function BuildOrderList() {
     setSp(next, { replace: true, state: nextState });
   }, [currentInvalid, staleView, sp, setSp, location.state]);
   const isTimeline = !!bo && buildOrders.some((b) => b.id === bo);
+  const isCustomMode = !isTimeline && sp.get('mode') === 'custom';
   if (isTimeline)
     return (
       <>
@@ -380,5 +425,5 @@ export default function BuildOrderList() {
         <TimelineLoader />
       </>
     );
-  return <BuildCatalog sp={sp} setSp={setSp} invalidBo={invalidBo} focusId={focusId} currentInvalid={currentInvalid} />;
+  return <BuildCatalog sp={sp} setSp={setSp} invalidBo={invalidBo} focusId={focusId} currentInvalid={currentInvalid} isCustomMode={isCustomMode} />;
 }

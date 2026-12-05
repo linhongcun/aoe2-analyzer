@@ -213,7 +213,6 @@ export function CivPicker({
         className="cp-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${label}：${cur ? (compactTrigger ? `${cur.zh}（${cur.en}）` : cur.zh) : (emptyText ?? none ?? '未选择')}`}
         title={compactTrigger ? (cur ? `${cur.zh} ${cur.en}` : (emptyText ?? none)) : undefined}
         aria-invalid={invalid || undefined}
         data-value={value}

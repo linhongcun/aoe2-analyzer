@@ -36,7 +36,6 @@ function PalettePending({ onType, onClose }: { onType: (value: string) => void; 
         className="cmdk"
         role="dialog"
         aria-modal="true"
-        aria-label="全局搜索"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
@@ -54,8 +53,7 @@ function PalettePending({ onType, onClose }: { onType: (value: string) => void; 
           <input
             ref={input}
             autoFocus
-            aria-label="全局搜索"
-            placeholder="搜索文明、单位、科技、页面、开局"
+                placeholder="搜索文明、单位、科技、页面、开局"
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
@@ -211,7 +209,7 @@ export function Layout({ children }: { children: ReactNode }) {
         跳到主内容
       </a>
       <header className="topbar editorial-topbar">
-        <Link to="/" className="brand" aria-label="帝国时代 II 分析器">
+        <Link to="/" className="brand">
           <span className="brand-badge" aria-hidden="true"><Icon name="shield" className="ic hic" /></span>
           <span className="brand-copy"><span className="brand-title">帝国时代 II</span><span className="brand-sub">ANALYZER | 分析器</span></span>
         </Link>
@@ -289,8 +287,7 @@ export function Layout({ children }: { children: ReactNode }) {
           onClick={openSearch}
           onPointerEnter={() => void loadCommandPalette()}
           onFocus={() => void loadCommandPalette()}
-          aria-label="全局搜索"
-        >
+          >
           <Icon name="search" />
           <span>搜索</span>
           <kbd>{searchShortcutLabel()}</kbd>

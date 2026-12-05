@@ -44,7 +44,7 @@ describe('#937 开局目录', () => {
     const page = textOf(renderer.root);
     expect(page).toContain('BUILD ORDERS');
     expect(page).toContain('开局流程');
-    expect(page).toContain('先选择文明，再挑选适合该文明的开局战术。');
+    expect(page).toContain('先选择文明，再挑选经典模板或按目标生成自定义开局。');
     expect(page).toContain('选择文明');
     expect(page).toContain('选择开局战术');
     expect(page).toContain(`通用预览 · ${buildOrders.length} 套`);

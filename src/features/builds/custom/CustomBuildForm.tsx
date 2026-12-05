@@ -1,0 +1,297 @@
+import type { Core } from '../../../data';
+import { AgeImg, BuildingIcon, CostView, TechIcon, UnitIcon } from '../../../shared/ui/art';
+import { Icon } from '../../../shared/ui/Icon';
+import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
+import { TimelineSettings } from '../TimelineSettings';
+import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
+import {
+  buildingShortfalls,
+  CUSTOM_EXTRA_PRODUCTION_LIMIT,
+  CUSTOM_MILESTONE_LIMIT,
+  fillBuildingShortfall,
+  milestoneBuildingMax,
+  productionBuildingMax,
+  type CustomBuildCatalog,
+} from './customBuildCatalog';
+
+type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft) => void;
+const AGE_ZH = { 2: '封建时代', 3: '城堡时代' } as const;
+const LOOM = [
+  ['none', '不开'],
+  ['dark', '黑暗末期'],
+  ['feudal', '封建'],
+] as const;
+
+function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <span className="cbo-stepper" data-label={label}>
+      <button type="button" aria-label={`${label}减少`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+        <Icon name="minus" />
+      </button>
+      <span className="num nw">{value}</span>
+      <button type="button" aria-label={`${label}增加`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+        <Icon name="plus" />
+      </button>
+    </span>
+  );
+}
+
+function buildingCount(draft: CustomBuildDraft, id: number) {
+  return draft.buildings.find((x) => x.buildingId === id)?.count ?? 0;
+}
+
+/** 5 张模块化目标配置小卡。 */
+export function CustomBuildForm({
+  draft,
+  catalog,
+  core,
+  updateDraft,
+  setTimelineSetting,
+}: {
+  draft: CustomBuildDraft;
+  catalog: CustomBuildCatalog;
+  core: Core;
+  updateDraft: Update;
+  setTimelineSetting: (key: string, value: string | null) => void;
+}) {
+  const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
+  const noHouses = draft.civ === 'Huns';
+  const setBuilding = (id: number, count: number) =>
+    updateDraft((d) => {
+      const rows = d.buildings.filter((x) => x.buildingId !== id);
+      if (count > 0) rows.push({ buildingId: id, count });
+      rows.sort((a, b) => a.buildingId - b.buildingId);
+      return { ...d, buildings: rows };
+    });
+  const setTc = (count: number) => updateDraft((d) => ({ ...d, tcVillagers: count }));
+  const setRow = (index: number, patch: Partial<ProductionGoalRow>) =>
+    updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.map((x, i) => (i === index ? { ...x, ...patch } : x)) }));
+  const addRow = () =>
+    updateDraft((d) => {
+      const first = catalog.units[0];
+      if (!first || d.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT) return d;
+      return { ...d, militaryProduction: [...d.militaryProduction, { unitId: first.unitId, buildingId: first.defaultBuildingId, count: 1 }] };
+    });
+  const removeRow = (index: number) => updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.filter((_, i) => i !== index) }));
+  const extraTc = buildingCount(draft, 109);
+  const tcCap = Math.min(3, 1 + extraTc);
+  const shortfalls = buildingShortfalls(draft);
+  const deerLabel = `${draft.deer} 鹿`;
+  const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
+
+  const buildingGroup = (group: 'castle' | 'common', title: string) => {
+    const rows = catalog.buildings.filter((x) => x.group === group);
+    if (!rows.length) return null;
+    return (
+      <div className="cbo-building-group">
+        <h4>{title}</h4>
+        {rows.map((opt) => {
+          const count = buildingCount(draft, opt.buildingId);
+          return (
+            <div className="cbo-building-row" key={opt.buildingId}>
+              <span className="cbo-entity">
+                <BuildingIcon b={opt.building} />
+                <span>{opt.zh}</span>
+                <small>
+                  <CostView c={opt.building.cost} />
+                </small>
+              </span>
+              <Stepper
+                label={`${opt.zh}数量`}
+                value={count}
+                min={0}
+                max={Math.min(opt.max, milestoneBuildingMax(opt.buildingId))}
+                onChange={(n) => {
+                  if (n > count && totalBuildings >= CUSTOM_MILESTONE_LIMIT) return;
+                  setBuilding(opt.buildingId, n);
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <div className="cbo-form" aria-label="自定义目标配置">
+      <section className="cbo-card" aria-labelledby="cbo-age-title">
+        <div className="cbo-card-head">
+          <Icon name="castle" />
+          <h3 id="cbo-age-title">目标时代</h3>
+        </div>
+        <div className="cbo-seg" role="radiogroup" aria-label="目标时代" onKeyDown={radioKeyboard}>
+          {([2, 3] as const).map((age) => (
+            <button key={age} type="button" role="radio" aria-checked={draft.targetAge === age} onClick={() => updateDraft((d) => ({ ...d, targetAge: age }))}>
+              <AgeImg age={age} /> {AGE_ZH[age]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="cbo-card" aria-labelledby="cbo-buildings-title">
+        <div className="cbo-card-head">
+          <Icon name="hammer" />
+          <h3 id="cbo-buildings-title">落地一次性建筑</h3>
+          <span className="cbo-pill num nw">已选 {totalBuildings}/{CUSTOM_MILESTONE_LIMIT} 座</span>
+        </div>
+        <p className="note">
+          {draft.civ === 'Khmer'
+            ? '高棉升时代免前置建筑，无需额外补建封建过渡建筑。'
+            : draft.targetAge === 3
+              ? '升城堡前置由系统按数据规则自动补齐（优先复用已选封建建筑，缺口默认补市场与铁匠铺）。'
+              : '落地建筑按当前文明封建时代科技树过滤。'}
+        </p>
+        {totalBuildings >= CUSTOM_MILESTONE_LIMIT && <p className="cbo-inline-error">最多选择 6 座落地建筑</p>}
+        {draft.targetAge === 3 && buildingGroup('castle', '城堡时代建筑')}
+        {buildingGroup('common', '封建与通用建筑')}
+      </section>
+
+      <section className="cbo-card" aria-labelledby="cbo-tech-title">
+        <div className="cbo-card-head">
+          <Icon name="flask-conical" />
+          <h3 id="cbo-tech-title">过程经济科技</h3>
+        </div>
+        <div className="cbo-field">
+          <span className="cbo-label">织布机时机</span>
+          <div className="cbo-seg small" role="radiogroup" aria-label="织布机时机" onKeyDown={radioKeyboard}>
+            {LOOM.map(([id, zh]) => (
+              <button key={id} type="button" role="radio" aria-checked={draft.loom === id} onClick={() => updateDraft((d) => ({ ...d, loom: id }))}>
+                {zh}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="cbo-techs">
+          {catalog.techs.filter((x) => !x.hidden).map((opt) => {
+            const checked = draft.ecoTechs.includes(opt.techId);
+            return (
+              <button
+                key={opt.techId}
+                type="button"
+                className={`cbo-chip${checked ? ' is-on' : ''}`}
+                disabled={!opt.available}
+                aria-pressed={checked}
+                onClick={() =>
+                  updateDraft((d) => {
+                    let techs = checked ? d.ecoTechs.filter((id) => id !== opt.techId) : [...d.ecoTechs, opt.techId];
+                    if (!checked && opt.techId === 203 && !techs.includes(202)) techs.push(202);
+                    if (checked && opt.techId === 202) techs = techs.filter((id) => id !== 203);
+                    return { ...d, ecoTechs: [...new Set(techs)].sort((a, b) => a - b) };
+                  })
+                }
+              >
+                <TechIcon t={opt.tech} />
+                {opt.zh}
+                {checked && <Icon name="check" />}
+                {opt.free && <span className="cbo-free">文明免费</span>}
+                {!opt.available && <span className="cbo-unavailable">不可用</span>}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="cbo-card" aria-labelledby="cbo-prod-title">
+        <div className="cbo-card-head">
+          <Icon name="swords" />
+          <h3 id="cbo-prod-title">落地后持续产兵</h3>
+          <span className="note">决定稳态分民配比</span>
+        </div>
+        <div className="cbo-prod-row is-tc">
+          <span className="cbo-entity">
+            <UnitIcon u={core.unitById[83]!} /> 城镇中心 · 村民
+          </span>
+          <Stepper label="城镇中心产民数量" value={draft.tcVillagers} min={draft.militaryProduction.length ? 0 : 1} max={tcCap} onChange={setTc} />
+        </div>
+        {draft.militaryProduction.length === 0 && <p className="note">未添加额外产兵目标时至少保留 1 座城镇中心产民。</p>}
+        {draft.tcVillagers === 0 && <p className="note">到时代后暂停训练村民。</p>}
+        {draft.militaryProduction.map((row, index) => {
+          const unit = core.unitById[row.unitId];
+          const max = productionBuildingMax(row.buildingId);
+          return (
+            <div className="cbo-prod-row" key={`${row.unitId}-${row.buildingId}-${index}`}>
+              <select
+                aria-label={`产兵目标 ${index + 1}`}
+                value={`${row.unitId}:${row.buildingId}`}
+                onChange={(e) => {
+                  const [unitId, buildingId] = e.target.value.split(':').map(Number);
+                  setRow(index, { unitId, buildingId, count: Math.min(row.count, productionBuildingMax(buildingId!)) });
+                }}
+              >
+                {catalog.units.map((opt) => (
+                  <option key={`${opt.unitId}:${opt.defaultBuildingId}`} value={`${opt.unitId}:${opt.defaultBuildingId}`}>
+                    {opt.zh}
+                    {opt.siteLabel}
+                  </option>
+                ))}
+              </select>
+              {unit && <UnitIcon u={unit} />}
+              <Stepper label="产兵建筑数量" value={row.count} min={1} max={max} onChange={(count) => setRow(index, { count })} />
+              <button type="button" className="cbo-icon-btn" aria-label={`移除产兵目标 ${index + 1}`} onClick={() => removeRow(index)}>
+                <Icon name="x" />
+              </button>
+            </div>
+          );
+        })}
+        {shortfalls.map((x) => {
+          const name = core.buildingById[x.buildingId]?.zh ?? `建筑 ${x.buildingId}`;
+          const fill = fillBuildingShortfall(draft, x.buildingId);
+          return (
+            <div className="cbo-fill" key={x.buildingId}>
+              <span>
+                持续训练需 <span className="num nw">{x.needed} 座{name}</span>，当前落地建筑不足（同一座建筑仅计一次建造费）。
+              </span>
+              <button
+                type="button"
+                disabled={!fill.draft}
+                title={fill.error ?? undefined}
+                onClick={() => fill.draft && updateDraft(() => fill.draft!)}
+              >
+                一键补足至 <span className="num nw">{x.needed} 座{name}</span>
+              </button>
+              {fill.error && <span className="cbo-inline-error">{fill.error}</span>}
+            </div>
+          );
+        })}
+        <button type="button" className="cbo-add" disabled={draft.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT || catalog.units.length === 0} onClick={addRow}>
+          <Icon name="plus" /> 添加产兵目标（<span className="num nw">{draft.militaryProduction.length}/3</span>）
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={draft.maintenance}
+          className="cbo-switch"
+          onClick={() => updateDraft((d) => ({ ...d, maintenance: !d.maintenance }))}
+        >
+          <span className="tl-knob" aria-hidden /> 计入扩人口房屋与农田续种木耗
+        </button>
+        <p className="note">{noHouses ? '匈奴免房屋维护，本开关仅计农田续种木耗。' : '开启后在稳态中单独计入房屋扩容与农田补种所需木民。'}</p>
+      </section>
+
+      <section className="cbo-card" aria-labelledby="cbo-map-title">
+        <div className="cbo-card-head">
+          <Icon name="map" />
+          <h3 id="cbo-map-title">地图食物与走距</h3>
+        </div>
+        <p className="cbo-map-summary">
+          标准 1v1 陆图自然食物 <span className="num nw">8 羊 · 2 猪 · 6 浆果</span>（含模型腐损估算）
+        </p>
+        <div className="cbo-seg small" role="radiogroup" aria-label="推鹿数量" onKeyDown={radioKeyboard}>
+          {([0, 2, 3] as const).map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={draft.deer === n} onClick={() => updateDraft((d) => ({ ...d, deer: n }))}>
+              <span className="num nw">{n} 鹿</span>
+            </button>
+          ))}
+        </div>
+        <details className="cbo-settings">
+          <summary>
+            走距 {walkLabel} · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
+          </summary>
+          <TimelineSettings q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }} noHouses={noHouses} noNeedZh="匈奴不需要" set={setTimelineSetting} />
+        </details>
+        <span className="sr-only">{deerLabel}</span>
+      </section>
+    </div>
+  );
+}
