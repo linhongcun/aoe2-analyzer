@@ -1,0 +1,351 @@
+/**
+ * 自定义开局规划器的输入、输出与内部模拟契约。
+ * 本文件只放类型，供求解器与 buildSim 自定义运行时共享，避免循环依赖。
+ */
+import type { Core } from '../../data';
+import type { BuildOrder, Task } from '../buildOrder';
+import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
+import type { Trees } from '../types';
+
+export const CUSTOM_BUILD_SCHEMA_VERSION = 1 as const;
+
+export interface CustomBuildPlannerContext {
+  core: Core;
+  trees: Trees;
+  /** 可选，缺省使用 src/data/eco.ts 的 ECO */
+  eco?: EcoData;
+  /** 可选，缺省由 core.units 的 up 字段派生 */
+  upgrades?: UpgradeData;
+}
+
+export interface MilestoneBuildingGoal {
+  buildingId: number;
+  count: number;
+}
+
+export interface SteadyProductionGoal {
+  unitId: number;
+  buildingId: number;
+  count: number;
+}
+
+export type CustomPhase = 'dark' | 'feudal' | 'castle';
+export type CustomPhaseSplits = Partial<Record<CustomPhase, Partial<Record<Res, number>>>>;
+
+export interface CustomBuildOverrides {
+  feudalClickVils?: number;
+  feudalAddedVils?: number;
+  stoneStartVil?: number;
+  goldStartVil?: number;
+  phaseSplits?: CustomPhaseSplits;
+  heavyBuilders?: number;
+}
+
+export interface CustomBuildGoal {
+  schemaVersion?: number;
+  civ: string;
+  targetAge: number;
+  milestoneBuildings?: MilestoneBuildingGoal[];
+  steadyProduction?: SteadyProductionGoal[];
+  maintenance?: { includeHouses?: boolean; includeFarmReseed?: boolean };
+  techs?: { loom?: 'none' | 'dark' | 'feudal'; ecoTechs?: number[] };
+  mapFood?: { sheep?: number; boar?: number; berries?: number; deerCount?: number };
+  simParams?: Partial<SimParams>;
+  overrides?: CustomBuildOverrides;
+  maxIterations?: number;
+}
+
+export interface NormalizedCustomBuildGoal {
+  schemaVersion: typeof CUSTOM_BUILD_SCHEMA_VERSION;
+  civ: string;
+  targetAge: 2 | 3;
+  milestoneBuildings: MilestoneBuildingGoal[];
+  steadyProduction: SteadyProductionGoal[];
+  maintenance: { includeHouses: boolean; includeFarmReseed: boolean };
+  techs: { loom: 'none' | 'dark' | 'feudal'; ecoTechs: number[]; effectiveEcoTechs: number[]; addedPrereqs: number[] };
+  mapFood: { sheep: number; boar: number; berries: number; deerCount: 0 | 1 | 2 | 3 };
+  simParams: SimParams;
+  overrides: CustomBuildOverrides;
+  maxIterations: number;
+  requiredBuildings: MilestoneBuildingGoal[];
+  notes: string[];
+}
+
+export interface GoalValidationError {
+  code:
+    | 'invalid_schema_version'
+    | 'unknown_civ'
+    | 'unsupported_target_age'
+    | 'invalid_building'
+    | 'unavailable_building'
+    | 'invalid_production'
+    | 'unavailable_unit'
+    | 'invalid_tech'
+    | 'unavailable_tech'
+    | 'invalid_map_food'
+    | 'invalid_sim_params'
+    | 'invalid_overrides'
+    | 'invalid_max_iterations'
+    | 'override_conflict';
+  field: string;
+  messageZh: string;
+}
+
+export type ValidationResult = { ok: true; normalized: NormalizedCustomBuildGoal } | { ok: false; errors: GoalValidationError[] };
+
+export interface PlannerRunOptions {
+  /** 仅用于验证闭环纠偏的初始种子偏移；用户 overrides 永不静默改写。 */
+  initialSeedOffset?: { stoneStartVilDelay?: number; goldStartVilDelay?: number };
+  /** 是否记录每轮迭代轻量摘要，默认 true。 */
+  recordIterationTrace?: boolean;
+}
+
+export interface PopSnapshot {
+  villagers: number;
+  military: number;
+  totalPop: number;
+}
+
+export interface CustomMilestones {
+  startingMilitary: 1;
+  feudalClick: { at: number; pop: PopSnapshot } | null;
+  feudalReach: { at: number; pop: PopSnapshot } | null;
+  castleClick: { at: number; pop: PopSnapshot } | null;
+  castleReach: { at: number; pop: PopSnapshot } | null;
+  targetAgeReachedAt: number | null;
+  milestonesStartedAt: number | null;
+  milestonesCompletedAt: number | null;
+  firstUnitDoneAt: number | null;
+  steadyWindowVerified: boolean;
+  landingVillagers: Record<Res, number>;
+}
+
+export interface SteadyProductionLineSummary {
+  unitId: number;
+  buildingId: number;
+  count: number;
+  trainSeconds: number;
+  cost: Stock;
+  batchesPerMinute: number;
+  perMinute: number;
+  spendPerMin: Stock;
+}
+
+export interface SteadyStateSummary {
+  trainingSpendPerMin: Stock;
+  houseMaintenancePerMin: Stock;
+  farmReseedMaintenancePerMin: Stock;
+  totalSpendPerMin: Stock;
+  incomePerVilPerMin: Record<Res, number>;
+  requiredVillagersExact: Record<Res, number>;
+  requiredVillagersCeil: Record<Res, number>;
+  requiredTotalVillagers: number;
+  landingVillagers: Record<Res, number>;
+  effectiveIncomePerMin: Stock;
+  coversSteadySpend: boolean;
+  productionLines: SteadyProductionLineSummary[];
+  warnings: string[];
+}
+
+export interface NaturalFoodSourceReport {
+  count: number;
+  unitFood: number;
+  grossFood: number;
+  decayRate: number;
+  yieldMultiplier: number;
+  netFood: number;
+  gatheredFood: number;
+  depletedAt: number | null;
+}
+
+export interface FarmCapacityModel {
+  baseCapacity: number;
+  techAdds: Record<string, number>;
+  upgradeMultiplier: number;
+  pendingReason: string | null;
+}
+
+export interface FoodBudgetReport {
+  sheep: NaturalFoodSourceReport;
+  boar: NaturalFoodSourceReport;
+  berries: NaturalFoodSourceReport;
+  deer: NaturalFoodSourceReport;
+  totalGrossFood: number;
+  totalNetFood: number;
+  firstFarmPaidAt: number | null;
+  firstFarmCompletedAt: number | null;
+  transitionFarmsBuilt: number;
+  reseedCount: number;
+  fallowVillagerSeconds: number;
+  farmCapacityModel: FarmCapacityModel;
+  assumptions: string[];
+}
+
+export interface CustomCivSupport {
+  supported: boolean;
+  degradedToGenericEco: boolean;
+  simulatedEcoCiv: string;
+  reasons: string[];
+  stillValidNotes: string[];
+}
+
+export interface PlanBlocker {
+  code: 'resource_short' | 'pop_block' | 'tc_idle' | 'steady_gap' | 'missing_building' | 'farm_fallow' | 'timeout' | 'override_conflict' | 'shape_invalid';
+  stepIndex: number | null;
+  at: number | null;
+  resource: Res | null;
+  shortfall: number;
+  reasonZh: string;
+  suggestionZh: string;
+}
+
+export interface PlanParams {
+  feudalClickVils: number;
+  feudalAddedVils: number;
+  stoneStartVil: number;
+  goldStartVil: number;
+  heavyBuilders: number;
+  transitionFarms: number;
+  landing: Record<Res, number>;
+  phaseSplits: CustomPhaseSplits;
+}
+
+export interface PlanAttemptSummary {
+  params: PlanParams;
+  penaltyScore: number;
+  blockers: PlanBlocker[];
+  iterations: number;
+  order: BuildOrder | null;
+}
+
+export interface IterationTraceRow {
+  iteration: number;
+  stoneStartVil: number | null;
+  goldStartVil: number | null;
+  feudalClickVils: number;
+  feudalAddedVils: number;
+  penaltyScore: number;
+  blockers: PlanBlocker[];
+}
+
+export interface CustomBuildPlanResult {
+  schemaVersion: typeof CUSTOM_BUILD_SCHEMA_VERSION;
+  status: 'feasible' | 'infeasible' | 'invalid_goal';
+  goal: NormalizedCustomBuildGoal | CustomBuildGoal;
+  errors: GoalValidationError[];
+  order: BuildOrder | null;
+  timeline: BuildTimeline | null;
+  trace: CustomTimelineTrace | null;
+  milestones: CustomMilestones | null;
+  steadyState: SteadyStateSummary | null;
+  foodBudget: FoodBudgetReport | null;
+  civSupport: CustomCivSupport | null;
+  blockers: PlanBlocker[];
+  feasibilityNotes: string[];
+  iterations: number;
+  maxIterations: number;
+  iterationTrace?: IterationTraceRow[];
+  bestAttempt: PlanAttemptSummary | null;
+  assumptions: string[];
+}
+
+export interface NaturalFoodConfig {
+  sheep: number;
+  boar: number;
+  berries: number;
+  deerCount: number;
+  animalFood: { sheep: number; boar: number; deer: number };
+  forageBushFood: number;
+  decay: { sheep: number; boar: number; berries: number; deer: number };
+}
+
+export interface CustomFarmConfig {
+  woodCost: number;
+  buildTime: number;
+  baseCapacity: number;
+  techAdds: Record<string, number>;
+  upgradeMultiplier: number;
+  pendingReason: string | null;
+}
+
+export interface CustomSteadyProductionSlot {
+  unitId: number;
+  buildingId: number;
+  count: number;
+  trainSeconds: number;
+  popPerMinute: number;
+}
+
+export interface BuilderPlan {
+  buildingId: number;
+  builders: number;
+  fromPriority: Task[];
+  returnPlan?: Partial<Record<Task, number>>;
+}
+
+export interface CustomSimOptions {
+  targetAge: 2 | 3;
+  skipErrorBand?: boolean;
+  useConstructionTcTime?: boolean;
+  constructionTcBuildTime?: number;
+  buildingPop: Record<number, number>;
+  naturalFood: NaturalFoodConfig;
+  farm: CustomFarmConfig;
+  steadyProduction: CustomSteadyProductionSlot[];
+  trainingSites: Record<number, number[]>;
+  builderPlans: BuilderPlan[];
+  initialCompletedTechs?: number[];
+}
+
+export interface BuildingWorkEvent {
+  building: number;
+  startedAt: number;
+  doneAt: number;
+  builders: number;
+  villagerSeconds: number;
+  returned: Partial<Record<Task, number>>;
+}
+
+export interface ProductionBatch {
+  unitId: number;
+  buildingId: number;
+  slot: number;
+  startedAt: number;
+  doneAt: number | null;
+  source: 'explicit' | 'steady';
+}
+
+export interface SlotVerification {
+  unitId: number;
+  buildingId: number;
+  slot: number;
+  slotReadyAt: number;
+  batches: number;
+  maxGapSec: number;
+  continuous: boolean;
+}
+
+export interface CustomTimelineTrace {
+  buildingEvents: BuildingWorkEvent[];
+  productionBatches: ProductionBatch[];
+  slotVerifications: SlotVerification[];
+  farms: {
+    built: number;
+    reseedCount: number;
+    fallowVillagerSeconds: number;
+    activeAtEnd: number;
+    firstPaidAt: number | null;
+    firstCompletedAt: number | null;
+  };
+  naturalFood: {
+    sheep: { remaining: number; depletedAt: number | null; gathered: number };
+    boar: { remaining: number; depletedAt: number | null; gathered: number };
+    berries: { remaining: number; depletedAt: number | null; gathered: number };
+    deer: { remaining: number; depletedAt: number | null; gathered: number };
+  };
+  activeTcCount: number;
+  preTargetAgePopBlockSec: number;
+  darkMaxSingleTcIdleSec: number;
+  steadyObserverVils: number;
+  observationEndAt: number;
+}

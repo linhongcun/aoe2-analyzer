@@ -165,6 +165,13 @@ export function checkShape(bo: unknown): string[] {
   return e;
 }
 
+export interface CheckSemanticsOptions {
+  /** 允许开局零造房步骤（如匈奴自定义开局） */
+  allowNoHouses?: boolean;
+  /** 起始村民数（默认 3；中国 6、玛雅 4） */
+  startVils?: number;
+}
+
 export type Alloc = Record<Task, number>;
 export const splitOf = (a: Alloc): Split => ({
   food: FOOD_TASKS.reduce((s, t) => s + a[t], 0),
@@ -178,13 +185,14 @@ export const splitOf = (a: Alloc): Split => ({
  * 语义校验：引用 id 存在、村民数单调且与分配一致、移动不超过现有人数、时代顺序与可用性、检查点分配。
  * 返回 { errors, allocs }，allocs[i] 为第 i 步之后的分配。
  */
-export function checkSemantics(bo: BuildOrder, ref: RefData): { errors: string[]; allocs: Alloc[] } {
+export function checkSemantics(bo: BuildOrder, ref: RefData, options: CheckSemanticsOptions = {}): { errors: string[]; allocs: Alloc[] } {
   const e: string[] = [];
   bo.civs.forEach((c) => ref.civs.has(c) || e.push(`未知文明 ${c}`));
   const alloc = Object.fromEntries(TASKS.map((t) => [t, 0])) as Alloc;
   const allocs: Alloc[] = [];
   let assigned = 0;
-  let prevVils = 3;
+  const startVils = options.startVils ?? 3;
+  let prevVils = startVils;
   let age = 1;
   let clicked = 1; // 已点击的最高时代
   bo.steps.forEach((st, i) => {
@@ -259,8 +267,9 @@ export function checkSemantics(bo: BuildOrder, ref: RefData): { errors: string[]
     allocs.push({ ...alloc });
   });
   // 开局规则：前 3 个村民（vils = 3 的步骤）必须包含盖房子
-  const opening = bo.steps.filter((s) => s.vils === 3);
-  if (!opening.some((s) => s.actions.some((a) => a.type === 'build' && a.building === HOUSE_ID))) e.push('开局（前 3 个村民）缺少盖房子步骤');
+  const opening = bo.steps.filter((s) => s.vils === startVils);
+  if (!options.allowNoHouses && !opening.some((s) => s.actions.some((a) => a.type === 'build' && a.building === HOUSE_ID)))
+    e.push('开局（前 3 个村民）缺少盖房子步骤');
   if (age < bo.target.age) e.push(`未到达目标时代 ${bo.target.age}`);
   const reach = bo.steps.find((s) => s.phase === (['', '', 'feudal-click', 'castle-click', 'imperial-click'] as const)[bo.target.age]);
   if (!reach) e.push('缺少目标时代的点击步骤');
@@ -268,8 +277,8 @@ export function checkSemantics(bo: BuildOrder, ref: RefData): { errors: string[]
   return { errors: e, allocs };
 }
 
-export function validateBuildOrder(bo: unknown, ref: RefData): string[] {
+export function validateBuildOrder(bo: unknown, ref: RefData, options: CheckSemanticsOptions = {}): string[] {
   const shape = checkShape(bo);
   if (shape.length) return shape;
-  return checkSemantics(bo as BuildOrder, ref).errors;
+  return checkSemantics(bo as BuildOrder, ref, options).errors;
 }
