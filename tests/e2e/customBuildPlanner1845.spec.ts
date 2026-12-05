@@ -81,20 +81,18 @@ test('issue 1845 孟加拉标杆全路径、稳态口径对齐、条件石料轨
   // 重新开启双刃斧与维护并生成；同时校验维护开关滑块在开关两态下的背景色与位移变化（P1-3）
   await page.getByRole('button', { name: /双刃斧/ }).click();
   const maintSwitch = page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ });
-  const offKnob = await maintSwitch.locator('.tl-knob').evaluate((el) => ({
-    bg: getComputedStyle(el).backgroundColor,
-    afterLeft: getComputedStyle(el, '::after').left,
-  }));
+  const readKnob = () =>
+    maintSwitch.locator('.tl-knob').evaluate((el) => ({
+      bg: getComputedStyle(el).backgroundColor,
+      afterLeft: getComputedStyle(el, '::after').left,
+    }));
+  await expect.poll(async () => (await readKnob()).afterLeft).toBe('2px');
+  const offKnob = await readKnob();
   await maintSwitch.click();
   await expect(maintSwitch).toHaveAttribute('aria-checked', 'true');
-  await page.waitForTimeout(200);
-  const onKnob = await maintSwitch.locator('.tl-knob').evaluate((el) => ({
-    bg: getComputedStyle(el).backgroundColor,
-    afterLeft: getComputedStyle(el, '::after').left,
-  }));
+  await expect.poll(async () => (await readKnob()).afterLeft).toBe('14px');
+  const onKnob = await readKnob();
   expect(onKnob.bg).not.toBe(offKnob.bg);
-  expect(offKnob.afterLeft).toBe('2px');
-  expect(onKnob.afterLeft).toBe('14px');
   await expect(page.locator('.cbo-steady-lines')).toContainText('木材 +');
 
   // 1280×800 滚动配置区时，桌面吸顶稳态卡顶边不被顶栏 .topbar 遮挡（P1-2）
