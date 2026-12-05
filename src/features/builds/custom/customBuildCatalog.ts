@@ -1,7 +1,6 @@
 /** 自定义开局配置目录：按固定科技树与持续生产同源规则过滤可选项。 */
 import type { Core } from '../../../data';
 import { ECO } from '../../../data/eco';
-import type { Res } from '../../../domain/buildSim';
 import { buildingAge, litTreeIds } from '../../../domain/availabilityAge';
 import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
@@ -20,14 +19,14 @@ export interface CustomPlannerDataContext {
   core: Core;
   trees: Trees;
 }
-export interface CatalogBuildingOption {
+interface CatalogBuildingOption {
   buildingId: number;
   zh: string;
   building: Building;
   max: number;
   group: 'castle' | 'common';
 }
-export interface CatalogTechOption {
+interface CatalogTechOption {
   techId: number;
   zh: string;
   tech: Tech;
@@ -36,13 +35,13 @@ export interface CatalogTechOption {
   hidden: boolean;
   reason: string | null;
 }
-export interface CatalogUnitOption {
+interface CatalogUnitOption {
   unitId: number;
   zh: string;
   unit: Unit;
   sites: number[];
   defaultBuildingId: number;
-  siteLabel: string;
+  siteOptions: { buildingId: number; label: string }[];
 }
 export interface CustomBuildCatalog {
   buildings: CatalogBuildingOption[];
@@ -66,14 +65,14 @@ export function productionBuildingMax(buildingId: number): number {
   if ([82, 1251].includes(buildingId)) return 2;
   return 4;
 }
-export function normalizeCatalogBuilding(civ: string, buildingId: number): number {
+function normalizeCatalogBuilding(civ: string, buildingId: number): number {
   return CHURCH_CIVS.has(civ) && [104, 1806].includes(buildingId) ? 1806 : buildingId;
 }
 
 const productionConfig = (civ: string, age: 2 | 3): ProductionConfig => ({ civ, age, techs: [], walk: 4, farm: 2, rows: [] });
 const genericBuildingAllowed = (building: Building) => building.civs.length >= 40 && building.age <= 4;
 
-export function isMilestoneAvailable(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, rawId: number): boolean {
+function isMilestoneAvailable(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, rawId: number): boolean {
   const id = normalizeCatalogBuilding(civ, rawId);
   if (!MILESTONE_IDS.includes(id)) return false;
   if (CASTLE_ONLY.has(id) && age !== 3) return false;
@@ -95,7 +94,7 @@ function buildingOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3)
   return out;
 }
 
-export function isEcoTechAvailable(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, techId: number): boolean {
+function isEcoTechAvailable(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, techId: number): boolean {
   if (!ECO_TECH_IDS.includes(techId)) return false;
   if (techId === 203 && age !== 3) return false;
   const tech = ctx.core.techById[techId];
@@ -143,7 +142,7 @@ function genericSites(ctx: CustomPlannerDataContext, unit: Unit, age: 2 | 3): nu
   return [...ids].sort((a, b) => a - b);
 }
 
-export function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, unitId: number): number[] {
+function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3, unitId: number): number[] {
   const unit = ctx.core.unitById[unitId];
   if (!unit) return [];
   if (civ === 'Generic') return genericSites(ctx, unit, age);
@@ -156,7 +155,7 @@ export function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: strin
 }
 
 function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): CatalogUnitOption[] {
-  let units: Unit[] = [];
+  let units: Unit[];
   if (civ === 'Generic') units = ctx.core.units.filter((unit) => unit.id !== 83 && genericSites(ctx, unit, age).length > 0);
   else {
     try {
@@ -169,14 +168,17 @@ function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: 2 | 3): Ca
   for (const unit of units) {
     const sites = productionSitesForUnit(ctx, civ, age, unit.id);
     if (!sites.length) continue;
-    const names = sites.map((id) => ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`);
+    const siteOptions = sites.map((id) => {
+      const buildingZh = ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`;
+      return { buildingId: id, label: sites.length > 1 ? `${unit.zh}（${buildingZh}）` : unit.zh };
+    });
     out.push({
       unitId: unit.id,
       zh: unit.zh,
       unit,
       sites,
       defaultBuildingId: sites[0]!,
-      siteLabel: names.length > 1 ? `（${names.join(' / ')}）` : '',
+      siteOptions,
     });
   }
   return out.sort((a, b) => a.unit.age - b.unit.age || a.unitId - b.unitId);
@@ -221,22 +223,26 @@ export function reconcileDraftForCivAge(
     }
   };
 
-  const rows: MilestoneGoalRow[] = [];
-  let total = 0;
+  const merged = new Map<number, number>();
   for (const row of draft.buildings) {
     const id = normalizeCatalogBuilding(draft.civ, row.buildingId);
     if (!isMilestoneAvailable(ctx, draft.civ, draft.targetAge, id)) {
       mark(`${zhBuilding(ctx, row.buildingId)}在当前文明或目标时代不可用，已从落地建筑移除。`);
       continue;
     }
-    const count = Math.min(row.count, milestoneBuildingMax(id), CUSTOM_MILESTONE_LIMIT - total);
-    if (count < row.count) mark(`${zhBuilding(ctx, id)}数量超出落地建筑上限，已自动下夹。`);
+    merged.set(id, (merged.get(id) ?? 0) + row.count);
+  }
+  const rows: MilestoneGoalRow[] = [];
+  let total = 0;
+  for (const [id, rawCount] of [...merged.entries()].sort((a, b) => a[0] - b[0])) {
+    const count = Math.min(rawCount, milestoneBuildingMax(id), CUSTOM_MILESTONE_LIMIT - total);
+    if (count < rawCount) mark(`${zhBuilding(ctx, id)}数量超出落地建筑上限，已自动下夹。`);
     if (count > 0) {
       rows.push({ buildingId: id, count });
       total += count;
     }
   }
-  draft.buildings = rows.sort((a, b) => a.buildingId - b.buildingId);
+  draft.buildings = rows;
 
   draft.ecoTechs = draft.ecoTechs.filter((id) => {
     const ok = isEcoTechAvailable(ctx, draft.civ, draft.targetAge, id);
@@ -272,13 +278,13 @@ export function reconcileDraftForCivAge(
   return { draft, notices };
 }
 
-export function productionNeedsByBuilding(rows: readonly ProductionGoalRow[]): Map<number, number> {
+function productionNeedsByBuilding(rows: readonly ProductionGoalRow[]): Map<number, number> {
   const out = new Map<number, number>();
   for (const row of rows) out.set(row.buildingId, (out.get(row.buildingId) ?? 0) + row.count);
   return out;
 }
 
-export interface BuildingShortfall {
+interface BuildingShortfall {
   buildingId: number;
   needed: number;
   selected: number;
@@ -294,11 +300,15 @@ export function buildingShortfalls(draft: CustomBuildDraft): BuildingShortfall[]
     .filter((x) => x.missing > 0);
 }
 
-export function fillBuildingShortfall(draft: CustomBuildDraft, buildingId: number): { draft: CustomBuildDraft | null; error: string | null } {
+export function fillBuildingShortfall(
+  draft: CustomBuildDraft,
+  buildingId: number,
+  buildingZh?: string,
+): { draft: CustomBuildDraft | null; error: string | null } {
   const need = productionNeedsByBuilding(draft.militaryProduction).get(buildingId) ?? 0;
   if (need <= 0) return { draft: null, error: '当前没有需要该建筑的持续训练目标。' };
   const max = milestoneBuildingMax(buildingId);
-  if (need > max) return { draft: null, error: `落地建筑上限为 ${max} 座，请先降低产兵数量。` };
+  if (need > max) return { draft: null, error: `${buildingZh ?? ''}落地建筑上限为 ${max} 座，请先降低产兵数量。` };
   const next = cloneCustomBuildDraft(draft);
   const row = next.buildings.find((x) => x.buildingId === buildingId);
   const oldCount = row?.count ?? 0;
@@ -377,5 +387,3 @@ export function resolvePresetDraft(ctx: CustomPlannerDataContext, preset: Custom
   draft.overrides = {};
   return reconcileDraftForCivAge(ctx, draft).draft;
 }
-
-export const RES_ORDER: Res[] = ['food', 'wood', 'gold', 'stone'];

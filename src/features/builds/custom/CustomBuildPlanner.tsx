@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { civByEn, type Core } from '../../../data';
+import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
-import { createCustomBuildCatalog, type CustomBuildPreset } from './customBuildCatalog';
+import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
@@ -16,10 +16,6 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
   const { draft, bundle } = planner;
   const catalog = useMemo(() => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge), [core, trees, draft.civ, draft.targetAge]);
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
-  const applyPreset = (preset: CustomBuildPreset) => {
-    const nextCiv = preset.civ ?? draft.civ;
-    planner.applyPreset(preset, civByEn(nextCiv)?.zh ?? '通用文明');
-  };
   const edit = () => {
     document.getElementById('bo-tab-custom')?.scrollIntoView({ block: 'start' });
     document.getElementById('bo-tab-custom')?.focus({ preventScroll: true });
@@ -37,7 +33,7 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
           {planner.statusMessage}
         </p>
       )}
-      <CustomBuildPresets disabled={planner.isSolving} onApply={applyPreset} />
+      <CustomBuildPresets disabled={planner.isSolving} onApply={planner.applyPreset} />
       <div className="cbo-layout">
         <CustomBuildForm
           draft={draft}
@@ -60,6 +56,7 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
         <CustomBuildResult
           draft={draft}
           result={bundle.result}
+          baseline={bundle.baseline}
           recommendations={bundle.recommendations}
           shareQuery={planner.shareQuery}
           core={core}

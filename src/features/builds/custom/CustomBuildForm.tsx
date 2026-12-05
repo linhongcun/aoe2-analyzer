@@ -68,15 +68,25 @@ export function CustomBuildForm({
     updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.map((x, i) => (i === index ? { ...x, ...patch } : x)) }));
   const addRow = () =>
     updateDraft((d) => {
-      const first = catalog.units[0];
-      if (!first || d.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT) return d;
-      return { ...d, militaryProduction: [...d.militaryProduction, { unitId: first.unitId, buildingId: first.defaultBuildingId, count: 1 }] };
+      if (d.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT) return d;
+      const used = new Set(d.militaryProduction.map((x) => `${x.unitId}@${x.buildingId}`));
+      let picked: { unitId: number; buildingId: number } | null = null;
+      for (const opt of catalog.units) {
+        for (const site of opt.sites) {
+          if (!used.has(`${opt.unitId}@${site}`)) {
+            picked = { unitId: opt.unitId, buildingId: site };
+            break;
+          }
+        }
+        if (picked) break;
+      }
+      if (!picked) return d;
+      return { ...d, militaryProduction: [...d.militaryProduction, { ...picked, count: 1 }] };
     });
   const removeRow = (index: number) => updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.filter((_, i) => i !== index) }));
   const extraTc = buildingCount(draft, 109);
   const tcCap = Math.min(3, 1 + extraTc);
   const shortfalls = buildingShortfalls(draft);
-  const deerLabel = `${draft.deer} 鹿`;
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
 
   const buildingGroup = (group: 'castle' | 'common', title: string) => {
@@ -100,11 +110,8 @@ export function CustomBuildForm({
                 label={`${opt.zh}数量`}
                 value={count}
                 min={0}
-                max={Math.min(opt.max, milestoneBuildingMax(opt.buildingId))}
-                onChange={(n) => {
-                  if (n > count && totalBuildings >= CUSTOM_MILESTONE_LIMIT) return;
-                  setBuilding(opt.buildingId, n);
-                }}
+                max={Math.min(opt.max, milestoneBuildingMax(opt.buildingId), count + Math.max(0, CUSTOM_MILESTONE_LIMIT - totalBuildings))}
+                onChange={(n) => setBuilding(opt.buildingId, n)}
               />
             </div>
           );
@@ -219,12 +226,13 @@ export function CustomBuildForm({
                   setRow(index, { unitId, buildingId, count: Math.min(row.count, productionBuildingMax(buildingId!)) });
                 }}
               >
-                {catalog.units.map((opt) => (
-                  <option key={`${opt.unitId}:${opt.defaultBuildingId}`} value={`${opt.unitId}:${opt.defaultBuildingId}`}>
-                    {opt.zh}
-                    {opt.siteLabel}
-                  </option>
-                ))}
+                {catalog.units.flatMap((opt) =>
+                  opt.siteOptions.map((site) => (
+                    <option key={`${opt.unitId}:${site.buildingId}`} value={`${opt.unitId}:${site.buildingId}`}>
+                      {site.label}
+                    </option>
+                  )),
+                )}
               </select>
               {unit && <UnitIcon u={unit} />}
               <Stepper label="产兵建筑数量" value={row.count} min={1} max={max} onChange={(count) => setRow(index, { count })} />
@@ -236,7 +244,7 @@ export function CustomBuildForm({
         })}
         {shortfalls.map((x) => {
           const name = core.buildingById[x.buildingId]?.zh ?? `建筑 ${x.buildingId}`;
-          const fill = fillBuildingShortfall(draft, x.buildingId);
+          const fill = fillBuildingShortfall(draft, x.buildingId, name);
           return (
             <div className="cbo-fill" key={x.buildingId}>
               <span>
@@ -286,11 +294,10 @@ export function CustomBuildForm({
         </div>
         <details className="cbo-settings">
           <summary>
-            走距 {walkLabel} · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
+            走距 <span className="num nw">{walkLabel}</span> · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
           </summary>
           <TimelineSettings q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }} noHouses={noHouses} noNeedZh="匈奴不需要" set={setTimelineSetting} />
         </details>
-        <span className="sr-only">{deerLabel}</span>
       </section>
     </div>
   );

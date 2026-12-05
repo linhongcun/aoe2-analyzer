@@ -2,7 +2,7 @@
 import type { CustomBuildOverrides, CustomPhase, CustomPhaseSplits } from '../../../domain/customBuildPlanner';
 import type { Res } from '../../../domain/buildSim';
 
-export type LoomTiming = 'none' | 'dark' | 'feudal';
+type LoomTiming = 'none' | 'dark' | 'feudal';
 export interface MilestoneGoalRow {
   buildingId: number;
   count: number;
@@ -39,7 +39,7 @@ export interface CustomBuildCodecRules {
 }
 export type CustomBuildRulesFor = (civ: string, age: 2 | 3) => CustomBuildCodecRules;
 
-export interface CustomBuildDecodeResult {
+interface CustomBuildDecodeResult {
   draft: CustomBuildDraft;
   notices: string[];
   unknown: [string, string][];
@@ -47,7 +47,7 @@ export interface CustomBuildDecodeResult {
   versionFallback: boolean;
 }
 
-export const CUSTOM_BUILD_KEYS = [
+const CUSTOM_BUILD_KEYS = [
   'v',
   'age',
   'bld',
@@ -197,8 +197,9 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
         uniqNotice(notices, `落地建筑 ${rawId} 数量无效，已移除。`);
         continue;
       }
-      if (count > max) uniqNotice(notices, `落地建筑 ${id} 超出单类上限，已按 ${max} 座截断。`);
-      buildings.set(id, Math.min(max, (buildings.get(id) ?? 0) + Math.min(count, max)));
+      const nextCount = (buildings.get(id) ?? 0) + count;
+      if (nextCount > max) uniqNotice(notices, `落地建筑 ${id} 超出单类上限，已按 ${max} 座截断。`);
+      buildings.set(id, Math.min(max, nextCount));
     }
   }
   let buildingRows = sortedBuildings([...buildings.entries()].map(([buildingId, count]) => ({ buildingId, count })));
@@ -232,9 +233,10 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
   }
 
   const rawLoom = sp.get('loom');
-  const loom: LoomTiming = rawLoom === 'none' || rawLoom === 'dark' || rawLoom === 'feudal' ? rawLoom : 'dark';
-  if (rawLoom !== null && rawLoom !== '0' && rawLoom !== loom) uniqNotice(notices, '织布机时机无效，已回落为黑暗末期。');
-  if (rawLoom === '0') uniqNotice(notices, '织布机时机已按新版键值解析为黑暗末期；如需关闭请选择「不开」。');
+  const loom: LoomTiming = rawLoom === '0' || rawLoom === 'none' ? 'none' : rawLoom === 'dark' || rawLoom === 'feudal' ? rawLoom : 'dark';
+  if (rawLoom !== null && rawLoom !== '0' && rawLoom !== 'none' && rawLoom !== 'dark' && rawLoom !== 'feudal') {
+    uniqNotice(notices, '织布机时机无效，已回落为黑暗末期。');
+  }
 
   const extraTc = buildings.get(109) ?? 0;
   const tcCap = Math.min(3, 1 + extraTc);
@@ -279,6 +281,8 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       if (count >= 1) {
         seenProduction.add(key);
         military.push({ unitId, buildingId, count });
+      } else {
+        removedProduction += 1;
       }
     }
     if (removedProduction > 0) uniqNotice(notices, '分享链接中不可训练、产地错配或超出 3 条的产兵项已自动移除。');
@@ -363,7 +367,7 @@ export function encodeCustomBuildQuery(
   if (buildings.length) sp.set('bld', buildings.map((x) => `${x.buildingId}:${x.count}`).join(','));
   const techs = [...draft.ecoTechs].sort((a, b) => a - b);
   if (!sameSet(techs, [202])) sp.set('tech', techs.join(','));
-  if (draft.loom !== 'dark') sp.set('loom', draft.loom);
+  if (draft.loom !== 'dark') sp.set('loom', draft.loom === 'none' ? '0' : draft.loom);
   const prod: ProductionGoalRow[] = [
     ...(draft.tcVillagers > 0 ? [{ unitId: 83, buildingId: 109, count: draft.tcVillagers }] : []),
     ...draft.militaryProduction,

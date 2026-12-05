@@ -27,7 +27,7 @@ export function BuildModeBar({ mode, templateCount, onChange }: { mode: BuildMod
           type="button"
           role="tab"
           aria-selected={mode === tab.id}
-          aria-controls={`bo-panel-${tab.id}`}
+          aria-controls={mode === tab.id ? `bo-panel-${tab.id}` : undefined}
           tabIndex={mode === tab.id ? 0 : -1}
           className={`bo-mode-tab${mode === tab.id ? ' is-active' : ''}`}
           onClick={() => onChange(tab.id)}

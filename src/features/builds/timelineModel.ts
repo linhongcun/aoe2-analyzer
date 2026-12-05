@@ -194,8 +194,9 @@ export function buildView(tl: BuildTimeline, unitName: (id: string) => string): 
       const to = steps[i + 1]?.startAt ?? end;
       if (!n || to <= s.startAt) return;
       const last = out[out.length - 1];
-      if (last && last.label === String(n) && Math.abs(last.to - s.startAt) < 1e-6) last.to = to;
-      else out.push({ from: s.startAt, to, label: r === 'stone' ? `${n} 人采石` : String(n), kind: r, step: s.index });
+      const label = r === 'stone' ? `${n} 人采石` : String(n);
+      if (last && last.label === label && Math.abs(last.to - s.startAt) < 1e-6) last.to = to;
+      else out.push({ from: s.startAt, to, label, kind: r, step: s.index });
     });
     return out;
   };

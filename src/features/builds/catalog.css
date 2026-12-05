@@ -483,3 +483,23 @@
 .bo-civ-summary p + p {
   margin-top: 2px;
 }
+
+@media (max-width: 600px) {
+  .bo-mode-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .bo-mode-tab {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: var(--fs-sm);
+  }
+}
+
+@media (max-width: 380px) {
+  .bo-mode-tab {
+    padding-inline: 4px;
+    font-size: var(--fs-xs);
+  }
+}

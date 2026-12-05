@@ -124,7 +124,7 @@ export function TimelineChart({
                   style={{ left: pct(a.reachAt) }}
                   data-age={a.age}
                   role={custom ? undefined : 'listitem'}
-                  aria-label={`到达${a.nameZh} 约 ${mmss(a.reachAt)}`}
+                  aria-label={custom ? undefined : `到达${a.nameZh} 约 ${mmss(a.reachAt)}`}
                 >
                   <Landmark size={14} aria-hidden />
                   <span className="tl-age-t" data-time>

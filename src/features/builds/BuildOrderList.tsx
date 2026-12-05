@@ -293,7 +293,7 @@ function BuildCatalog({
                 查看{activeCiv.zh}详情
                 <Icon name="arrow-right" />
               </Link>
-              <button type="button" className="bo-civ-action is-ghost" onClick={() => selectCiv('')}>
+              <button type="button" className="bo-civ-action is-ghost" aria-label="清除当前文明，恢复通用预览" onClick={() => selectCiv('')}>
                 <Icon name="x" />
                 清除文明
               </button>

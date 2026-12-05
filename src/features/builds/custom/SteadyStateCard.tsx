@@ -3,9 +3,10 @@ import type { Res } from '../../../domain/buildSim';
 import { CostView, StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { CustomBuildDraft } from './customBuildCodec';
-import type { previewSteadyState } from './plannerAdapter';
+import { pureTrainingVillagersCeil, type previewSteadyState } from './plannerAdapter';
 
 const RES_ZH: Record<Res, string> = { food: '食物', wood: '木材', gold: '黄金', stone: '石料' };
+const RES_SHORT: Record<Res, string> = { food: '食', wood: '木', gold: '金', stone: '石' };
 const RES_ICON: Record<Res, string> = { food: 'food', wood: 'wood', gold: 'gold', stone: 'stone' };
 const fmt = (n: number) => String(Math.round(n));
 type Preview = ReturnType<typeof previewSteadyState>;
@@ -29,6 +30,9 @@ export function SteadyStateCard({
   onGenerate: () => void;
 }) {
   const steady = preview.ok ? preview.steady : null;
+  const pureVils = steady ? pureTrainingVillagersCeil(steady) : null;
+  const maintWoodPerMin = steady ? steady.houseMaintenancePerMin.wood + steady.farmReseedMaintenancePerMin.wood : 0;
+  const maintWoodDelta = steady && pureVils ? Math.max(0, steady.requiredVillagersCeil.wood - pureVils.wood) : 0;
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
   return (
     <aside className="cbo-steady" aria-labelledby="cbo-steady-title">
@@ -41,7 +45,7 @@ export function SteadyStateCard({
           {(preview as { errors?: string[] }).errors?.[0] ?? '当前目标暂无法估算，请调整配置。'}
         </p>
       )}
-      {steady && (
+      {steady && pureVils && (
         <>
           <div className="cbo-res-grid">
             {(['food', 'wood', 'gold', 'stone'] as Res[]).map((res) => (
@@ -52,7 +56,7 @@ export function SteadyStateCard({
                 <strong className="num nw">{steady.requiredVillagersCeil[res]} 人</strong>
                 <span className="num nw cbo-res-rate">
                   {res === 'wood' && draft.maintenance
-                    ? `${fmt(steady.trainingSpendPerMin.wood)}+${fmt(steady.houseMaintenancePerMin.wood + steady.farmReseedMaintenancePerMin.wood)}/分`
+                    ? `${fmt(steady.trainingSpendPerMin.wood)}+${fmt(maintWoodPerMin)}/分`
                     : `${fmt(steady.totalSpendPerMin[res])}/分`}
                 </span>
               </div>
@@ -60,15 +64,28 @@ export function SteadyStateCard({
           </div>
           <dl className="cbo-steady-lines">
             <div>
-              <dt>纯训练基准（{draft.dist} 格 / 田 2 格）</dt>
+              <dt>
+                纯训练基准（<span className="num nw">{draft.dist} 格</span> / <span className="num nw">田 2 格</span>）
+              </dt>
               <dd className="num nw">
-                {(['food', 'wood', 'gold', 'stone'] as Res[]).map((r) => `${steady.requiredVillagersCeil[r]}${RES_ZH[r][0]}`).join(' ')}
+                {(['food', 'wood', 'gold', 'stone'] as Res[]).map((r) => `${pureVils[r]}${RES_SHORT[r]}`).join(' ')}
               </dd>
             </div>
             <div>
               <dt>房屋与续田维护增量</dt>
-              <dd className="num nw">
-                {draft.maintenance ? `木材 +${fmt(steady.houseMaintenancePerMin.wood + steady.farmReseedMaintenancePerMin.wood)}/分` : '已关闭维护估算，与持续生产页同参一致'}
+              <dd>
+                {draft.maintenance ? (
+                  <>
+                    木材 <span className="num nw">+{fmt(maintWoodPerMin)}/分</span>
+                    {maintWoodDelta > 0 && (
+                      <>
+                        （<span className="num nw">+{maintWoodDelta} 木民</span>）
+                      </>
+                    )}
+                  </>
+                ) : (
+                  '已关闭维护估算，与持续生产页同参一致'
+                )}
               </dd>
             </div>
             <div>
@@ -79,8 +96,8 @@ export function SteadyStateCard({
                   : draft.buildings.map((row) => {
                       const b = core.buildingById[row.buildingId]!;
                       return (
-                        <span key={row.buildingId} className="nw cbo-one-build">
-                          {b.zh} <span className="num">×{row.count}</span>（<CostView c={b.cost} />）
+                        <span key={row.buildingId} className="cbo-one-build">
+                          {b.zh} <span className="num nw">×{row.count}</span>（<CostView c={b.cost} />）
                         </span>
                       );
                     })}
