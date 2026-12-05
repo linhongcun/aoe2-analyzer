@@ -379,7 +379,7 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
   };
 }
 
-let defaultStore = createSavedBuildsStore();
+const defaultStore = createSavedBuildsStore();
 
 export const savedBuildsStore = {
   read: () => defaultStore.read(),
@@ -394,8 +394,4 @@ export const savedBuildsStore = {
 /** 零 CORE 轻量计数，供 BuildOrderList.tsx 冷载渲染「收藏对照 {N}」。 */
 export function countSavedBuilds(): number {
   return defaultStore.count();
-}
-
-export function resetDefaultSavedBuildsStore(storage?: () => Storage | null) {
-  defaultStore = createSavedBuildsStore(storage);
 }
