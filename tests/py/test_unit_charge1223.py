@@ -55,7 +55,7 @@ class UnitCharge1223(unittest.TestCase):
         self.assertIn('def charge_target_sig(u):', dump)
         self.assertIn('!= charge_target_sig(cu)', dump)
         parse_src = inspect.getsource(dat_source.parse)
-        self.assertIn('dat.v28.%s.json', parse_src)
+        self.assertIn('dat.v29.%s.json', parse_src)
         self.assertNotIn('dat.v26.%s.json', parse_src)
 
     def test_derive_charge_target_semantics_and_fail_closed(self):

@@ -10,4 +10,117 @@ export type EcoMeta = {
   generated_by?: string;
   source?: string;
 };
-export type EcoDataView = Omit<EcoData, 'civEco'> & { civEco: Record<string, CivEcoRow[]>; meta?: EcoMeta };
+type CivSupplyResourceKey = 'Food' | 'Wood' | 'Gold' | 'Stone';
+interface CivSupplyFeitoria {
+  civ: 'Portuguese';
+  building: number;
+  enableTech: number;
+  enableEffectId: number;
+  age: number;
+  population: number;
+  ratesPerSecond: Record<CivSupplyResourceKey, number>;
+  taskSources: readonly {
+    resource: CivSupplyResourceKey;
+    resOut: number;
+    resMul: number;
+    workValue: number;
+    civMultiplier: number;
+  }[];
+}
+interface CivSupplyVineyards {
+  civ: 'Burgundians';
+  tech: number;
+  effectId: number;
+  age: number;
+  researchBuilding: number;
+  res236: number;
+  effectFunction: number;
+}
+interface CivSupplyPaperMoneyTier {
+  tech: number;
+  requiresLumberTech: number;
+  mul: number;
+}
+interface CivSupplyPaperMoney {
+  civ: 'Vietnamese';
+  tech: number;
+  effectId: number;
+  age: number;
+  researchBuilding: number;
+  baseRes266: number;
+  effectFunction: number;
+  lumberTiers: readonly CivSupplyPaperMoneyTier[];
+}
+interface CivSupplyFortifiedChurch {
+  civ: 'Georgians';
+  building: number;
+  upgradeTech: number;
+  upgradeEffectId: number;
+  baseBuilding: number;
+  baseEnableTech: number;
+  age: number;
+  auraTech: number;
+  auraEffectId: number;
+  effectFunction: number;
+  radiusTiles: number;
+  workRateMultiplier: number;
+  stacks: false;
+  appliesTo: 'landVillagers';
+  engineSemanticsNote: string;
+}
+interface CivSupplyGurjaraMill {
+  civ: 'Gurjaras';
+  tech: number;
+  effectId: number;
+  age: number;
+  millUnits: readonly number[];
+  capacityPerMill: number;
+  res254: number;
+  formulaDivisor: number;
+  globalDiminishing: true;
+  livestock: {
+    sheep: { unit: number; food: number };
+    cow: { unit: number; food: number };
+  };
+}
+interface CivSupplyTuntian {
+  civ: 'Wei';
+  tech: number;
+  effectId: number;
+  age: number;
+  researchBuilding: number;
+  res287: number;
+  effectFunction: number;
+  periodSeconds: number;
+}
+interface CivSupplyKhitanPastureHerder {
+  unit: number;
+  workRate: number;
+  carry: number;
+  speed: number;
+}
+interface CivSupplyKhitanPasture {
+  civ: 'Khitans';
+  building: number;
+  completedUnit: number;
+  enableTech: number;
+  cost: Partial<Record<CivSupplyResourceKey, number>>;
+  buildTime: number;
+  maxWorkers: number;
+  herders: {
+    female: CivSupplyKhitanPastureHerder;
+    male: CivSupplyKhitanPastureHerder;
+  };
+  upgradeTechs: readonly number[];
+  steadyRateClosed: false;
+}
+export interface CivSupplyData {
+  feitoria: CivSupplyFeitoria;
+  vineyards: CivSupplyVineyards;
+  paperMoney: CivSupplyPaperMoney;
+  fortifiedChurch: CivSupplyFortifiedChurch;
+  gurjaraMill: CivSupplyGurjaraMill;
+  tuntian: CivSupplyTuntian;
+  khitanPasture: CivSupplyKhitanPasture;
+}
+export type EcoDataView = Omit<EcoData, 'civEco'> & { civEco: Record<string, CivEcoRow[]>; meta?: EcoMeta; civSupply?: CivSupplyData };

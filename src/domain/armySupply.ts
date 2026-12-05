@@ -9,6 +9,7 @@ import {
   type ProductionConfig,
   type ProductionContext,
 } from './production';
+import { civSupplyTechIdsForContext, isCivSupplyTech } from './productionCivSupply';
 import { fishingTechEarliestAge } from './productionSupplyGather';
 import type { ProductionSupplyConfig } from './productionSupplyTypes';
 
@@ -30,7 +31,7 @@ export function armySupplyResearch(ctx: ProductionContext, source: ArmyCostConfi
   const production = { civ: source.civ, age: Number(source.age) };
   const available = new Set(
     productionTechs(ctx, production)
-      .filter((tech) => !isCivEcoTech(tech.id))
+      .filter((tech) => !isCivEcoTech(tech.id) && !isCivSupplyTech(tech.id))
       .map((tech) => tech.id),
   );
   const ledger = evaluateArmyCost(ctx, source).ledger;
@@ -62,6 +63,7 @@ export function syncedArmySupplyTechs(
   for (const id of [906, 65]) if (fishingTechEarliestAge(ctx, source.civ, id) <= age) usable.add(id);
   if (source.civ === 'Hindustanis' && age >= 3) usable.add(506);
   if (source.civ === 'Bengalis' && age >= 4) usable.add(834);
+  for (const id of civSupplyTechIdsForContext(source.civ, age)) usable.add(id);
   const completed = research.completed
     .filter(({ entry }) => entry.status !== 'invalid' && entry.id !== null && usable.has(entry.id))
     .map(({ entry }) => entry.id!);
