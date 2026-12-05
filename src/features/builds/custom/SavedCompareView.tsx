@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
+import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
 import { MODEL_VERSION } from '../../../domain/buildSim';
 import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { compareBuilds, resolveCompareSlot, type CompareSlotSource } from './buildCompare';
@@ -72,7 +73,9 @@ export function SavedCompareView({
   }, [ctx, draft, currentResult, slotA.kind, slotB.kind]);
 
   const currentCivZh = draft.civ === 'Generic' ? '通用' : (civByEn(draft.civ)?.zh ?? draft.civ);
-  const currentLabel = `当前编辑方案（${currentCivZh}）`;
+  const currentLabel = draft.mapId
+    ? `当前编辑方案（${currentCivZh} · ${formatMapEnvLabel(draft.mapId, draft.tier)}）`
+    : `当前编辑方案（${currentCivZh}）`;
 
   const resolvedA = useMemo(
     () => resolveCompareSlot({ ctx, source: slotA, currentResult: effectiveCurrentResult, currentLabel, savedItems: storeState.items }),

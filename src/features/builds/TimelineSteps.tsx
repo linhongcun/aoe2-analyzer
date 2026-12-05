@@ -24,6 +24,7 @@ export function TimelineSteps({
   roam,
   jump,
   set,
+  depletedSteps,
 }: {
   bo: BuildOrder;
   tl: BuildTimeline;
@@ -37,6 +38,7 @@ export function TimelineSteps({
   roam: (event: KeyboardEvent<HTMLButtonElement>, index: number, chart?: boolean) => void;
   jump: (index: number) => void;
   set: (key: string, value: string | null) => void;
+  depletedSteps?: { readonly goldStep: number | null; readonly stoneStep: number | null };
 }) {
   const core = useCore();
   const bad = new Set(tl.steps.filter((s) => s.anomalies.length).map((s) => s.index));
@@ -133,6 +135,16 @@ export function TimelineSteps({
                   {st.siteAdded && (
                     <span className="tl-site-added" data-t="site-added">
                       本站补充，来源未列
+                    </span>
+                  )}
+                  {depletedSteps?.goldStep === i && (
+                    <span className="tl-mine-depleted-badge nw" data-t="mine-depleted-gold">
+                      墙内金耗尽
+                    </span>
+                  )}
+                  {depletedSteps?.stoneStep === i && (
+                    <span className="tl-mine-depleted-badge nw" data-t="mine-depleted-stone">
+                      墙内石耗尽
                     </span>
                   )}
                 </span>

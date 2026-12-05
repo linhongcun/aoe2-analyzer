@@ -21,6 +21,7 @@ export function BuildOrderCard({
   missingUnits = [],
   recommendation = null,
   degraded = false,
+  waterConflict = false,
 }: {
   order: BuildOrder;
   to: string;
@@ -30,8 +31,9 @@ export function BuildOrderCard({
   missingUnits?: readonly MissingCoreUnit[];
   recommendation?: 'listed' | 'generic' | null;
   degraded?: boolean;
+  waterConflict?: boolean;
 }) {
-  const showTime = feasible && !degraded;
+  const showTime = feasible && !degraded && !waterConflict;
   return (
     <li
       id={`bo-${order.id}`}
@@ -72,6 +74,12 @@ export function BuildOrderCard({
             ))}
           </p>
         )}
+        {waterConflict && (
+          <p className="bo-water-conflict-badge" data-t="bo-water-conflict">
+            <Icon name="triangle-alert" />
+            <span>无水体不适用 · 需船坞与渔船</span>
+          </p>
+        )}
         {showTime && (
           <p className={`bo-timebox${timePending || !meta?.time ? ' is-pending' : ''}`}>
             <Icon name="clock" />
@@ -97,8 +105,8 @@ export function BuildOrderCard({
         </p>
       </div>
       <div className="bo-catalog-actions">
-        <Link className={feasible ? 'bo-catalog-go' : 'bo-catalog-go is-secondary'} to={to}>
-          {feasible ? '查看时间线' : '仍查看通用步骤'}
+        <Link className={feasible && !waterConflict ? 'bo-catalog-go' : 'bo-catalog-go is-secondary'} to={to}>
+          {waterConflict ? '查看冲突说明' : feasible ? '查看时间线' : '仍查看通用步骤'}
         </Link>
       </div>
     </li>

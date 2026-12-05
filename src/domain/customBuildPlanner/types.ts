@@ -5,6 +5,8 @@
 import type { Core } from '../../data';
 import type { BuildOrder, Task } from '../buildOrder';
 import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
+import type { MineCapsInput } from '../buildMineDepletion';
+import type { DistanceTier } from '../mapModelTypes';
 import type { Trees } from '../types';
 import type {
   CustomMarketGoal,
@@ -64,6 +66,13 @@ export interface CustomBuildOverrides {
   heavyBuilders?: number;
 }
 
+export interface CustomBuildMapContext {
+  readonly mapId: string;
+  readonly tier?: DistanceTier;
+  readonly hasWater?: boolean;
+  readonly mineCaps?: MineCapsInput;
+}
+
 export interface CustomBuildGoal {
   schemaVersion?: number;
   civ: string;
@@ -74,6 +83,7 @@ export interface CustomBuildGoal {
   techs?: { loom?: 'none' | 'dark' | 'feudal'; ecoTechs?: number[] };
   mapFood?: { sheep?: number; boar?: number; berries?: number; deerCount?: number };
   simParams?: Partial<SimParams>;
+  mapContext?: CustomBuildMapContext;
   overrides?: CustomBuildOverrides;
   market?: CustomMarketGoal;
   feudalTransition?: FeudalTransitionGoal | null;
@@ -90,6 +100,7 @@ export interface NormalizedCustomBuildGoal {
   techs: { loom: 'none' | 'dark' | 'feudal'; ecoTechs: number[]; effectiveEcoTechs: number[]; addedPrereqs: number[]; requiredUnlockTechs: number[] };
   mapFood: { sheep: number; boar: number; berries: number; deerCount: 0 | 1 | 2 | 3 };
   simParams: SimParams;
+  mapContext: CustomBuildMapContext | null;
   overrides: CustomBuildOverrides;
   market: NormalizedMarketGoal;
   feudalTransition: FeudalTransitionGoal | null;
@@ -171,6 +182,8 @@ export interface SteadyStateSummary {
   farmReseedMaintenancePerMin: Stock;
   totalSpendPerMin: Stock;
   incomePerVilPerMin: Record<Res, number>;
+  /** 仅用于墙内安全矿 +60 分钟外推：按矿源毛消耗口径（含玛雅 1/mayanProductivity，排除马里存金加成） */
+  mineGrossDrainPerVilPerMin?: { gold: number; stone: number };
   requiredVillagersExact: Record<Res, number>;
   requiredVillagersCeil: Record<Res, number>;
   requiredTotalVillagers: number;
@@ -343,6 +356,7 @@ export interface CustomSimOptions {
   builderPlans: BuilderPlan[];
   initialCompletedTechs?: number[];
   feudalTransition?: { unitId: number; buildingId: number; count: number } | null;
+  mineCaps?: MineCapsInput;
 }
 
 export interface BuildingWorkEvent {

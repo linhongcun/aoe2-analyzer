@@ -1,4 +1,7 @@
 import type { Core } from '../../../data';
+import { getMapPhysicalModel } from '../../../data/mapModels';
+import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
 import { AgeImg, BuildingIcon, CostView, TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
@@ -99,6 +102,10 @@ export function CustomBuildForm({
     draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
   const shortfalls = buildingShortfalls(draft);
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
+  const mapModel = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
+  const mapEnvResolved = resolveBuildMapEnv(draft.mapId, draft.tier);
+  const mapFoodCfg = mapModel ? projectMapToNaturalFoodConfig(mapModel, { deerCount: draft.deer }) : null;
+  const mapCaps = mapModel ? mapNominalMineCaps(mapModel) : null;
 
   const buildingGroup = (group: 'castle' | 'common', title: string) => {
     const rows = catalog.buildings.filter((x) => x.group === group);
@@ -314,9 +321,30 @@ export function CustomBuildForm({
         <div className="cbo-card-head">
           <Icon name="map" />
           <h3 id="cbo-map-title">地图食物与走距</h3>
+          {mapModel && (
+            <span className="cbo-pill is-link nw">
+              {mapModel.name} 1v1 · {BUILD_MAP_TIER_LABELS[draft.tier]}
+            </span>
+          )}
         </div>
         <p className="cbo-map-summary">
-          标准 1v1 陆图自然食物 <span className="num nw">8 羊 · 2 猪 · 6 浆果</span>（含模型腐损估算）
+          {mapModel && mapFoodCfg && mapCaps ? (
+            <>
+              {mapModel.name} 1v1 墙内自然食物{' '}
+              <span className="num nw">
+                {mapFoodCfg.sheep} 羊 · {mapFoodCfg.boar} 猪 · {mapFoodCfg.berries} 浆果
+              </span>
+              （含模型腐损估算） · 墙内封闭免早期围家 · 名义矿量{' '}
+              <span className="num nw">
+                {(mapCaps.gold ?? 0).toLocaleString('en-US')} 金 / {(mapCaps.stone ?? 0).toLocaleString('en-US')} 石
+              </span>
+              （RMS 估算）
+            </>
+          ) : (
+            <>
+              标准 1v1 陆图自然食物 <span className="num nw">8 羊 · 2 猪 · 6 浆果</span>（含模型腐损估算）
+            </>
+          )}
         </p>
         <div className="cbo-seg small" role="radiogroup" aria-label="推鹿数量" onKeyDown={radioKeyboard}>
           {([0, 2, 3] as const).map((n) => (
@@ -329,11 +357,15 @@ export function CustomBuildForm({
           <summary>
             走距 <span className="num nw">{walkLabel}</span> · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
           </summary>
+          {mapModel && (
+            <p className="note">竞技场资源点距离已由地图模型单次注入（不重复扣行军），上方推鹿数量与下方营地回仓走距仍可按习惯调整。</p>
+          )}
           <TimelineSettings
             q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
             noHouses={noHouses}
             noNeedZh="匈奴不需要"
             set={setTimelineSetting}
+            mapEnv={mapEnvResolved}
           />
         </details>
       </section>

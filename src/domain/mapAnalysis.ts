@@ -37,3 +37,14 @@ export {
 } from './mapAnalysisCombat';
 
 export { calculateForwardDropLedger, calculateRelicControlLedger } from './mapAnalysisEco';
+
+export {
+  buildSafeConstructionLink,
+  buildSafeRelicLink,
+  buildSafeSiegeLink,
+  dedupeDefenderCaveats,
+  selectDisplayBreachRows,
+  type BreachDisplayRow,
+  type BreachRowKind,
+  type DedupedDefenderCaveat,
+} from './mapAnalysisDisplay';

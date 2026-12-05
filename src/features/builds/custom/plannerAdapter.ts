@@ -1,6 +1,9 @@
 /** 自定义开局 UI 与纯领域求解引擎之间的唯一适配边界。 */
 import { ECO } from '../../../data/eco';
+import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { Res } from '../../../domain/buildSim';
+import { extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
+import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
 import {
   computeSteadyState,
   CUSTOM_BUILD_SCHEMA_VERSION,
@@ -52,6 +55,9 @@ function productionRowsFromDraft(draft: CustomBuildDraft): ProductionGoalRow[] {
 export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
   const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
   const market = cloneMarketGoal(draft.market);
+  const model = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
+  const mapFood = model ? projectMapToNaturalFoodConfig(model, { deerCount: draft.deer }) : { sheep: 8, boar: 2, berries: 6, deerCount: draft.deer };
+  const siteDistances = model ? extractMapSiteDistances(model, draft.tier) : undefined;
   return {
     schemaVersion: CUSTOM_BUILD_SCHEMA_VERSION,
     civ: draft.civ,
@@ -60,9 +66,19 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
     steadyProduction: production.length ? production : [{ unitId: 83, buildingId: 109, count: 1 }],
     maintenance: { includeHouses: draft.maintenance, includeFarmReseed: draft.maintenance },
     techs: { loom: draft.loom, ecoTechs: [...draft.ecoTechs] },
-    mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: draft.deer },
-    simParams: { walkTiles: draft.dist, nearTiles: 2, autoHouses: draft.house },
+    mapFood,
+    simParams: { walkTiles: draft.dist, nearTiles: 2, autoHouses: draft.house, ...(siteDistances ? { siteDistances } : {}) },
     overrides: clonePlannerOverrides(draft.overrides),
+    ...(model
+      ? {
+          mapContext: {
+            mapId: model.mapId,
+            tier: draft.tier,
+            hasWater: model.topology.hasWater,
+            mineCaps: mapNominalMineCaps(model) ?? { gold: null, stone: null },
+          },
+        }
+      : {}),
     ...(market.strategy !== 'none' ? { market } : {}),
     ...(draft.targetAge === 3 && draft.feudalTransition ? { feudalTransition: cloneFeudalTransition(draft.feudalTransition) } : {}),
   };
@@ -78,8 +94,13 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
   const rawDeer = g.mapFood?.deerCount ?? 0;
   const deer = (rawDeer === 1 || rawDeer === 2 || rawDeer === 3 ? rawDeer : 0) as 0 | 1 | 2 | 3;
   const targetAge = (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4 ? g.targetAge : 3) as 2 | 3 | 4;
+  const rawMapId = saved.mapEnv?.mapId ?? g.mapContext?.mapId ?? null;
+  const mapId = rawMapId && getMapPhysicalModel(rawMapId) ? rawMapId : null;
+  const tier = mapId ? (saved.mapEnv?.tier ?? g.mapContext?.tier ?? 'typical') : 'typical';
   return {
     civ: g.civ,
+    mapId,
+    tier,
     targetAge,
     buildings: (g.milestoneBuildings ?? []).map((x) => ({ ...x })),
     ecoTechs: [...(g.techs?.ecoTechs ?? [202])],

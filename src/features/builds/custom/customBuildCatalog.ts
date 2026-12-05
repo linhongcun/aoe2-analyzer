@@ -5,6 +5,8 @@ import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availa
 import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
 import { requiredTrainingUnlockTech } from '../../../domain/trainingUnlocks';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
+import type { DistanceTier } from '../../../domain/mapModel';
+import { FISHING_SHIP_UNIT_ID, isWaterBuilding, isWaterDependentProduction, mapHasWater } from '../../../domain/buildMapEnv';
 import type { Building, Tech, Trees, Unit } from '../../../domain/types';
 import {
   cloneCustomBuildDraft,
@@ -101,10 +103,11 @@ function isMilestoneAvailable(ctx: CustomPlannerDataContext, civ: string, age: C
   return building.civs.includes(civ) && buildingAge(building, civ, ctx.trees) <= age;
 }
 
-function buildingOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CatalogBuildingOption[] {
+function buildingOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, hasWater = true): CatalogBuildingOption[] {
   const out: CatalogBuildingOption[] = [];
   for (const rawId of MILESTONE_IDS) {
     const id = normalizeCatalogBuilding(civ, rawId);
+    if (!hasWater && isWaterBuilding(id)) continue;
     if ((rawId === 104 && id === 1806) || !isMilestoneAvailable(ctx, civ, age, id) || out.some((x) => x.buildingId === id)) continue;
     const building = ctx.core.buildingById[id]!;
     out.push({ buildingId: id, zh: building.zh, building, max: milestoneBuildingMax(id), group: CASTLE_ONLY.has(id) ? 'castle' : 'common' });
@@ -169,7 +172,7 @@ function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: string, age:
   }
 }
 
-function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CatalogUnitOption[] {
+function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, hasWater = true): CatalogUnitOption[] {
   let units: Unit[];
   if (civ === 'Generic') units = ctx.core.units.filter((unit) => unit.id !== 83 && genericSites(ctx, unit, age).length > 0);
   else {
@@ -181,7 +184,9 @@ function unitOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTarg
   }
   const out: CatalogUnitOption[] = [];
   for (const unit of units) {
-    const sites = productionSitesForUnit(ctx, civ, age, unit.id);
+    if (!hasWater && unit.id === FISHING_SHIP_UNIT_ID) continue;
+    const rawSites = productionSitesForUnit(ctx, civ, age, unit.id);
+    const sites = hasWater ? rawSites : rawSites.filter((id) => !isWaterBuilding(id));
     if (!sites.length) continue;
     const siteOptions = sites.map((id) => ({
       buildingId: id,
@@ -214,11 +219,17 @@ export function feudalTransitionOptions(ctx: CustomPlannerDataContext, civ: stri
   return out;
 }
 
-export function createCustomBuildCatalog(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CustomBuildCatalog {
+export function createCustomBuildCatalog(
+  ctx: CustomPlannerDataContext,
+  civ: string,
+  age: CustomTargetAge,
+  options?: { hasWater?: boolean },
+): CustomBuildCatalog {
+  const hasWater = options?.hasWater ?? true;
   return {
-    buildings: buildingOptions(ctx, civ, age),
+    buildings: buildingOptions(ctx, civ, age, hasWater),
     techs: techOptions(ctx, civ, age),
-    units: unitOptions(ctx, civ, age),
+    units: unitOptions(ctx, civ, age, hasWater),
     feudalTransitionUnits: feudalTransitionOptions(ctx, civ),
   };
 }
@@ -252,9 +263,14 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
     if (!notices.includes(text)) notices.push(text);
   };
 
+  const hasWater = mapHasWater(draft.mapId);
   const merged = new Map<number, number>();
   for (const row of draft.buildings) {
     const id = normalizeCatalogBuilding(draft.civ, row.buildingId);
+    if (!hasWater && isWaterBuilding(id)) {
+      mark('当前地图不含可建船坞水体，已自动移除船坞/海军产兵目标。');
+      continue;
+    }
     if (!isMilestoneAvailable(ctx, draft.civ, draft.targetAge, id)) {
       mark(`${zhBuilding(ctx, row.buildingId)}在当前文明或目标时代不可用，已从落地建筑移除。`);
       continue;
@@ -289,6 +305,10 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
   const seen = new Set<string>();
   for (const row of draft.militaryProduction.slice(0, CUSTOM_EXTRA_PRODUCTION_LIMIT)) {
     const buildingId = normalizeCatalogBuilding(draft.civ, row.buildingId);
+    if (!hasWater && isWaterDependentProduction(row.unitId, buildingId)) {
+      mark('当前地图不含可建船坞水体，已自动移除船坞/海军产兵目标。');
+      continue;
+    }
     const key = `${row.unitId}@${buildingId}`;
     if (seen.has(key) || !isProductionAllowed(ctx, draft.civ, draft.targetAge, row.unitId, buildingId)) {
       mark(`${zhUnit(ctx, row.unitId)}不可由当前文明或目标时代在${zhBuilding(ctx, buildingId)}训练，已从持续产兵中移除。`);
@@ -444,12 +464,20 @@ export const CUSTOM_BUILD_PRESETS: CustomBuildPreset[] = [
   },
 ];
 
-export function resolvePresetDraft(ctx: CustomPlannerDataContext, preset: CustomBuildPreset, currentCiv: string): CustomBuildDraft {
+export function resolvePresetDraft(
+  ctx: CustomPlannerDataContext,
+  preset: CustomBuildPreset,
+  currentCiv: string,
+  mapEnv?: { mapId: string | null; tier: DistanceTier },
+): CustomBuildDraft {
   let civ = preset.civ ?? currentCiv;
   if (preset.id === 'fc-knights' && !isProductionAllowed(ctx, civ, preset.age, 38, 101)) civ = 'Generic';
   const draft = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
+  const mapId = mapEnv?.mapId ?? null;
   Object.assign(draft, {
     civ,
+    mapId,
+    tier: mapId ? (mapEnv?.tier ?? 'typical') : 'typical',
     targetAge: preset.age,
     buildings: preset.buildings.map((x) => ({ ...x })),
     ecoTechs: [...preset.ecoTechs],

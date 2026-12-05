@@ -132,7 +132,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
             </div>
             {outerRadius && (
               <div>
-                <dt>距中心距 TC</dt>
+                <dt>距 TC 请求半径</dt>
                 <dd>
                   约{' '}
                   <span className="num nw">

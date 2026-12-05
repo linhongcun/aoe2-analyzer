@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { civByEn } from '../../../data';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { SAVED_BUILD_NAME_MAX, SAVED_BUILDS_MAX, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
@@ -10,6 +11,7 @@ function buildQuickSummary(item: SavedCustomBuild): string {
   const civZh = item.goal.civ === 'Generic' ? '通用' : (civByEn(item.goal.civ)?.zh ?? item.goal.civ);
   const ageZh = (AGE_SHORT_ZH as Record<number, string>)[item.goal.targetAge] ?? '城堡';
   const tags: string[] = [`${civZh} · ${ageZh}`];
+  if (!item.mapEnv) tags.push('通用标准陆图（旧收藏默认）');
   if (item.goal.feudalTransition) tags.push(`封建过渡 ×${item.goal.feudalTransition.count}`);
   if (item.goal.market && item.goal.market.strategy !== 'none') tags.push('含市场交易');
   return tags.join(' · ');
@@ -135,6 +137,9 @@ export function SavedBuildsPanel({
                   <div className="cbo-saved-title-row">
                     {civ && <CivIcon c={civ} />}
                     <strong>{item.name}</strong>
+                    {item.mapEnv && (
+                      <span className="cbo-pill is-link nw">{formatMapEnvLabel(item.mapEnv.mapId, item.mapEnv.tier)}</span>
+                    )}
                   </div>
                   <div className="cbo-saved-tags">
                     {isA && <span className="cbo-pill is-good">基准 A</span>}

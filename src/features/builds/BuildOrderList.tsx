@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn, civs } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
+import { isWaterDependentBuildOrder, resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import type { BuildOrder } from '../../domain/buildOrder';
+import type { DistanceTier } from '../../domain/mapModelTypes';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
 import TimelineLoader from './TimelineLoader';
+import { BuildMapEnvBar, type BuildMapNotice } from './BuildMapEnvBar';
 import { BuildModeBar, type BuildMode } from './BuildModeBar';
 import CustomBuildLoader from './custom/CustomBuildLoader';
 import { customCivSummary } from './custom/customCivSummary';
@@ -19,7 +22,7 @@ import type { ListMeta } from './listMeta';
 import './catalog.css';
 
 type ListMetaModule = typeof import('./listMeta');
-type MetaState = { civ: string; map: Record<string, ListMeta> };
+type MetaState = { civ: string; envKey: string; map: Record<string, ListMeta> };
 const CUSTOM_PARAM_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step'];
 
 let cachedListMetaMod: ListMetaModule | null = null;
@@ -50,6 +53,8 @@ function CountText({ n, suffix }: { n: number; suffix: string }) {
 function BuildCatalog({
   sp,
   setSp,
+  mapEnv,
+  cleanedMapNotice,
   invalidBo,
   focusId,
   currentInvalid,
@@ -57,6 +62,8 @@ function BuildCatalog({
 }: {
   sp: URLSearchParams;
   setSp: ReturnType<typeof useSearchParams>[1];
+  mapEnv: ResolvedBuildMapEnv;
+  cleanedMapNotice: string | null;
   invalidBo: boolean;
   focusId: string | null;
   currentInvalid: boolean;
@@ -64,6 +71,7 @@ function BuildCatalog({
 }) {
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const targetCiv = activeCiv?.en ?? 'Generic';
+  const envKey = `${mapEnv.mapId ?? 'generic'}:${mapEnv.tier}`;
   const [compareOpen, setCompareOpen] = useState(false);
   const [savedCount, setSavedCount] = useState(() => countSavedBuilds());
   const activeMode: BuildMode = compareOpen ? 'compare' : isCustomMode ? 'custom' : 'templates';
@@ -73,6 +81,20 @@ function BuildCatalog({
   const [attempt, setAttempt] = useState(0);
   const [metaState, setMetaState] = useState<MetaState | null>(null);
   const [expandedInfeasibleCiv, setExpandedInfeasibleCiv] = useState<string | null>(null);
+  const [latchedUnmodeledNotice, setLatchedUnmodeledNotice] = useState<BuildMapNotice | null>(() =>
+    mapEnv.kind === 'unmodeled_known' && mapEnv.notice ? { text: mapEnv.notice, catalogMap: mapEnv.unmodeledCatalogMap } : null,
+  );
+  const [prevUnmodeledId, setPrevUnmodeledId] = useState<string | null>(() =>
+    mapEnv.kind === 'unmodeled_known' ? (mapEnv.unmodeledCatalogMap?.id ?? null) : null,
+  );
+  const currentUnmodeledId = mapEnv.kind === 'unmodeled_known' ? (mapEnv.unmodeledCatalogMap?.id ?? null) : null;
+  if (currentUnmodeledId && currentUnmodeledId !== prevUnmodeledId) {
+    setPrevUnmodeledId(currentUnmodeledId);
+    if (mapEnv.notice) setLatchedUnmodeledNotice({ text: mapEnv.notice, catalogMap: mapEnv.unmodeledCatalogMap });
+  } else if (latchedUnmodeledNotice && (mapEnv.kind === 'modeled' || mapEnv.kind === 'unknown' || Boolean(cleanedMapNotice))) {
+    setLatchedUnmodeledNotice(null);
+    setPrevUnmodeledId(null);
+  }
 
   useEffect(() => {
     if (listMetaMod || isPlannerWorkspace) return;
@@ -98,14 +120,14 @@ function BuildCatalog({
     if (!listMetaMod || listMetaError || isPlannerWorkspace) return;
     let live = true;
     const timer = setTimeout(() => {
-      const map = listMetaMod.buildCatalogMeta(buildOrders, targetCiv);
-      if (live) setMetaState({ civ: targetCiv, map });
+      const map = listMetaMod.buildCatalogMeta(buildOrders, targetCiv, { mapId: mapEnv.mapId, tier: mapEnv.tier });
+      if (live) setMetaState({ civ: targetCiv, envKey, map });
     }, 0);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [listMetaMod, listMetaError, targetCiv, isPlannerWorkspace]);
+  }, [listMetaMod, listMetaError, targetCiv, envKey, mapEnv.mapId, mapEnv.tier, isPlannerWorkspace]);
 
   useEffect(() => {
     if (!focusId || currentInvalid || typeof document === 'undefined') return;
@@ -123,9 +145,30 @@ function BuildCatalog({
     return `/builds?${next}`;
   };
   const selectCiv = (en: string) => {
+    setLatchedUnmodeledNotice(null);
+    setPrevUnmodeledId(null);
     const next = new URLSearchParams(sp);
     if (en) next.set('civ', en);
     else next.delete('civ');
+    setSp(next, { replace: true });
+  };
+  const selectMap = (mapId: string | null) => {
+    setLatchedUnmodeledNotice(null);
+    setPrevUnmodeledId(null);
+    const next = new URLSearchParams(sp);
+    if (mapId) next.set('map', mapId);
+    else {
+      next.delete('map');
+      next.delete('tier');
+    }
+    setSp(next, { replace: true });
+  };
+  const selectTier = (tier: DistanceTier) => {
+    if (!mapEnv.mapId) return;
+    const next = new URLSearchParams(sp);
+    next.set('map', mapEnv.mapId);
+    if (tier === 'typical') next.delete('tier');
+    else next.set('tier', tier);
     setSp(next, { replace: true });
   };
   const retry = () => {
@@ -133,7 +176,17 @@ function BuildCatalog({
     setAttempt((n) => n + 1);
   };
 
-  const metaMap = metaState?.civ === targetCiv ? metaState.map : undefined;
+  const mapStatusNotice: BuildMapNotice | null =
+    mapEnv.kind === 'unmodeled_known' && mapEnv.notice
+      ? { text: mapEnv.notice, catalogMap: mapEnv.unmodeledCatalogMap }
+      : latchedUnmodeledNotice ??
+        (mapEnv.kind === 'unknown' && mapEnv.notice
+          ? { text: mapEnv.notice }
+          : cleanedMapNotice
+            ? { text: cleanedMapNotice }
+            : null);
+
+  const metaMap = metaState?.civ === targetCiv && metaState.envKey === envKey ? metaState.map : undefined;
   const showInfeasible = expandedInfeasibleCiv === targetCiv && !!activeCiv;
   const loadingSelected = !!activeCiv && !listMetaMod && !listMetaError;
   const recCount = groups?.recommended.length ?? 0;
@@ -203,6 +256,7 @@ function BuildCatalog({
     } = {},
   ) => {
     const feasible = options.feasible ?? true;
+    const waterConflict = Boolean(mapEnv.model && !mapEnv.model.topology.hasWater && isWaterDependentBuildOrder(order));
     const meta = metaMap?.[order.id];
     return (
       <BuildOrderCard
@@ -210,11 +264,12 @@ function BuildCatalog({
         order={order}
         to={orderPath(order.id)}
         meta={meta}
-        timePending={!meta?.time}
+        timePending={!meta?.time && !waterConflict}
         feasible={feasible}
         missingUnits={options.missingUnits ?? []}
         recommendation={options.recommendation ?? null}
         degraded={options.degraded ?? false}
+        waterConflict={waterConflict}
       />
     );
   };
@@ -319,6 +374,14 @@ function BuildCatalog({
         {overview}
       </section>
 
+      <BuildMapEnvBar
+        env={mapEnv}
+        activeCivEn={activeCiv?.en ?? ''}
+        statusNotice={mapStatusNotice}
+        onSelectMap={selectMap}
+        onSelectTier={selectTier}
+      />
+
       {!isPlannerWorkspace && listMetaError && (
         <div className="bo-load-error" role="alert">
           <Icon name="triangle-alert" />
@@ -415,27 +478,33 @@ function BuildCatalog({
   );
 }
 
-/** #/builds：外层只负责链接清理与时间线分流，目录懒加载在 BuildCatalog 内发生。 */
+/** #/builds：外层唯一收口坏 bo/view/map/tier 链接清理与时间线分流，目录懒加载在 BuildCatalog 内发生。 */
 export default function BuildOrderList() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
   const bo = sp.get('bo');
-  // issue 772：非法 bo 静默退回列表时给出提示并清掉坏参数，避免再次分享还是坏链接。
-  // 地址栏被 replace 成干净地址后，提示靠 history state 保留一次；换到别的链接即清除。
-  // 只删非法 bo，其它查询保留。不要改成地图页那种留下无效参数、持续提示的做法。
+  const mapEnv = useMemo(() => resolveBuildMapEnv(sp.get('map'), sp.get('tier')), [sp]);
   const currentInvalid = !!bo && !buildOrders.some((b) => b.id === bo);
   const staleView = sp.getAll('view').some((value) => value === 'practice' || value === 'print');
-  const stateInvalidBo = (location.state as { buildsInvalidBo?: boolean } | null)?.buildsInvalidBo ?? false;
-  const invalidBo = currentInvalid || stateInvalidBo;
+  const needCleanMap = mapEnv.shouldCleanUrl;
+  const locState = location.state as { buildsInvalidBo?: boolean; buildsInvalidMapNotice?: string } | null;
+  const invalidBo = currentInvalid || (locState?.buildsInvalidBo ?? false);
+  const cleanedMapNotice = locState?.buildsInvalidMapNotice ?? null;
   const focusId = readBuildsFocus(location.state);
   useEffect(() => {
-    if (!currentInvalid && !staleView) return;
+    if (!currentInvalid && !staleView && !needCleanMap) return;
     const next = new URLSearchParams(sp);
     if (currentInvalid) next.delete('bo');
     if (staleView) next.delete('view');
-    const nextState = currentInvalid ? { ...((location.state as Record<string, unknown> | null) ?? {}), buildsInvalidBo: true } : location.state;
-    setSp(next, { replace: true, state: nextState });
-  }, [currentInvalid, staleView, sp, setSp, location.state]);
+    if (needCleanMap) {
+      if (mapEnv.kind === 'unknown') next.delete('map');
+      next.delete('tier');
+    }
+    const nextState: Record<string, unknown> = { ...((location.state as Record<string, unknown> | null) ?? {}) };
+    if (currentInvalid) nextState.buildsInvalidBo = true;
+    if (mapEnv.kind === 'unknown' && mapEnv.notice) nextState.buildsInvalidMapNotice = mapEnv.notice;
+    setSp(next, { replace: true, state: Object.keys(nextState).length ? nextState : location.state });
+  }, [currentInvalid, staleView, needCleanMap, mapEnv.kind, mapEnv.notice, sp, setSp, location.state]);
   const isTimeline = !!bo && buildOrders.some((b) => b.id === bo);
   const isCustomMode = !isTimeline && sp.get('mode') === 'custom';
   if (isTimeline)
@@ -445,5 +514,16 @@ export default function BuildOrderList() {
         <TimelineLoader />
       </>
     );
-  return <BuildCatalog sp={sp} setSp={setSp} invalidBo={invalidBo} focusId={focusId} currentInvalid={currentInvalid} isCustomMode={isCustomMode} />;
+  return (
+    <BuildCatalog
+      sp={sp}
+      setSp={setSp}
+      mapEnv={mapEnv}
+      cleanedMapNotice={cleanedMapNotice}
+      invalidBo={invalidBo}
+      focusId={focusId}
+      currentInvalid={currentInvalid}
+      isCustomMode={isCustomMode}
+    />
+  );
 }
