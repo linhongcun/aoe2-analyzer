@@ -6,6 +6,7 @@ import { productionBuildings, productionTechAge, type ProductionConfig } from '.
 import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData } from '../buildSim';
 import type { CustomBuildPlannerContext, GoalValidationError, MilestoneBuildingGoal, NormalizedCustomBuildGoal, ValidationResult } from './types';
+import { checkGunpowderUnlock, isHindustaniGrandTrunk, validateFeudalTransition, validateMarketGoal } from './validateAdvanced';
 
 const err = (code: GoalValidationError['code'], field: string, messageZh: string): GoalValidationError => ({ code, field, messageZh });
 const int = (x: unknown, min: number, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
@@ -56,8 +57,8 @@ function genericProductionOk(ctx: CustomBuildPlannerContext, eco: EcoData, unitI
   return site ? site.civs.length > 0 : (eco.units[unitId]?.at ?? []).includes(buildingId);
 }
 
-function productionConfig(goal: Pick<NormalizedCustomBuildGoal, 'civ' | 'targetAge' | 'techs'>): ProductionConfig {
-  return { civ: goal.civ, age: goal.targetAge, techs: goal.techs.effectiveEcoTechs, walk: 4, farm: 2, rows: [] };
+function productionConfig(goal: Pick<NormalizedCustomBuildGoal, 'civ' | 'targetAge' | 'techs'>, extraTechs: number[] = []): ProductionConfig {
+  return { civ: goal.civ, age: goal.targetAge, techs: [...goal.techs.effectiveEcoTechs, ...extraTechs], walk: 4, farm: 2, rows: [] };
 }
 
 export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: import('./types').CustomBuildGoal): ValidationResult {
@@ -66,8 +67,8 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const notes: string[] = [];
   if (goal.schemaVersion !== undefined && goal.schemaVersion !== 1) errors.push(err('invalid_schema_version', 'schemaVersion', 'schemaVersion 只支持 1。'));
   if (!validCiv(ctx, goal.civ)) errors.push(err('unknown_civ', 'civ', `未知文明 ${goal.civ}。`));
-  if (![2, 3].includes(goal.targetAge)) errors.push(err('unsupported_target_age', 'targetAge', '目标时代只支持封建 2 或城堡 3。'));
-  const targetAge = ([2, 3].includes(goal.targetAge) ? goal.targetAge : 2) as 2 | 3;
+  if (![2, 3, 4].includes(goal.targetAge)) errors.push(err('unsupported_target_age', 'targetAge', '目标时代只支持封建 2、城堡 3 或帝王 4。'));
+  const targetAge = ([2, 3, 4].includes(goal.targetAge) ? goal.targetAge : 2) as 2 | 3 | 4;
 
   const milestones: MilestoneBuildingGoal[] = [];
   const seen = new Set<number>();
@@ -93,16 +94,25 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
 
   const techInput = goal.techs?.ecoTechs ?? [];
   const ecoTechs: number[] = [];
+  const hasCastlePlan =
+    milestones.some((x) => x.buildingId === 82 && x.count > 0) ||
+    (goal.steadyProduction ?? []).some((x) => normalizeCivBuilding(goal.civ, x.buildingId).building === 82);
   for (const id of techInput) {
     const t = ctx.core.techById[id];
-    if (!int(id, 1, 9999) || !t || !eco.ecoTechs[id]) errors.push(err('invalid_tech', 'techs.ecoTechs', `经济科技 ${id} 不存在或不是采集经济科技。`));
-    else if (
+    const grandTrunk = isHindustaniGrandTrunk(goal.civ, targetAge, id);
+    if (!int(id, 1, 9999) || !t || (!eco.ecoTechs[id] && !grandTrunk)) {
+      errors.push(err('invalid_tech', 'techs.ecoTechs', `经济科技 ${id} 不存在或不是采集经济科技。`));
+    } else if (grandTrunk) {
+      if (!litTreeIds(ctx.trees, goal.civ, 't').has(506)) errors.push(err('unavailable_tech', 'techs.ecoTechs', '印度斯坦科技树未启用大干道。'));
+      else if (!hasCastlePlan) errors.push(err('unavailable_tech', 'techs.ecoTechs', '印度斯坦大干道（506）需先配置城堡（82）方可研究。'));
+      else if (!ecoTechs.includes(id)) ecoTechs.push(id);
+    } else if (
       goal.civ === 'Generic'
         ? t.age > targetAge
         : !t.civs.includes(goal.civ) || !litTreeIds(ctx.trees, goal.civ, 't').has(id) || productionTechAge(t, goal.civ) > targetAge
-    )
+    ) {
       errors.push(err('unavailable_tech', 'techs.ecoTechs', `科技 ${id} 在 ${goal.civ} 目标时代不可用。`));
-    else if (!ecoTechs.includes(id)) ecoTechs.push(id);
+    } else if (!ecoTechs.includes(id)) ecoTechs.push(id);
   }
   const addedPrereqs: number[] = [];
   const addPre = (id: number) => {
@@ -124,13 +134,16 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   for (const id of [...ecoTechs]) addPre(id);
   const effectiveEcoTechs = [...new Set([...addedPrereqs, ...ecoTechs])];
   if (addedPrereqs.length) notes.push(`已自动补入经济科技前置：${addedPrereqs.join('、')}。`);
+  if (effectiveEcoTechs.includes(12)) notes.push('轮作（12）已计入流程，当前基础模拟不计农田耗尽，不产生额外采集提速。');
+  if (effectiveEcoTechs.includes(15) && goal.civ === 'Muisca' && targetAge === 4) notes.push('穆伊斯卡到达帝王时代免费获得行会（15），市场手续费自动切至 15%。');
   if (goal.techs?.loom !== undefined && !['none', 'dark', 'feudal'].includes(goal.techs.loom))
     errors.push(err('invalid_tech', 'techs.loom', '织布机时机无效。'));
 
+  const requiredUnlockTechs: number[] = [];
   const normalizedBase: Pick<NormalizedCustomBuildGoal, 'civ' | 'targetAge' | 'techs'> = {
     civ: goal.civ,
     targetAge,
-    techs: { loom: goal.techs?.loom ?? 'dark', ecoTechs, effectiveEcoTechs, addedPrereqs },
+    techs: { loom: goal.techs?.loom ?? 'dark', ecoTechs, effectiveEcoTechs, addedPrereqs, requiredUnlockTechs },
   };
   const prodRows = goal.steadyProduction ?? [{ unitId: 83, buildingId: 109, count: 1 }];
   const production: { unitId: number; buildingId: number; count: number }[] = [];
@@ -162,12 +175,22 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
         continue;
       }
     }
+    const gun = checkGunpowderUnlock(ctx, goal.civ, targetAge, row.unitId, normalizedSite.building);
+    if (gun.requiresChemistry && !gun.chemistryAllowed) {
+      errors.push(err('unavailable_unit', field, `${goal.civ} 在目标时代无法完成化学（47）解锁单位 ${row.unitId}。`));
+      continue;
+    }
+    const extraTechs = gun.requiresChemistry ? [47] : [];
     const ok =
       goal.civ === 'Generic'
         ? genericProductionOk(ctx, eco, row.unitId, normalizedSite.building, targetAge)
-        : productionBuildings(ctx, productionConfig({ ...normalizedBase, targetAge }), unit).includes(normalizedSite.building);
+        : productionBuildings(ctx, productionConfig({ ...normalizedBase, targetAge }, extraTechs), unit).includes(normalizedSite.building);
     if (!ok) errors.push(err('unavailable_unit', field, `${goal.civ} 不能在建筑 ${normalizedSite.building} 持续训练单位 ${row.unitId}。`));
-    else production.push({ unitId: row.unitId, buildingId: normalizedSite.building, count: row.count });
+    else {
+      if (gun.requiresChemistry && !requiredUnlockTechs.includes(47)) requiredUnlockTechs.push(47);
+      if (row.unitId === 1709) notes.push('榴弹炮（1709）按已升级态估算持续训练与出兵，不含榴弹炮升级费（1100 食 800 金 / 140 秒）。');
+      production.push({ unitId: row.unitId, buildingId: normalizedSite.building, count: row.count });
+    }
   }
 
   const mf = goal.mapFood ?? {};
@@ -189,25 +212,37 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const ranges: [keyof typeof ov, number, number][] = [
     ['feudalClickVils', 14, 40],
     ['feudalAddedVils', 0, 15],
+    ['castleAddedVils', 0, 15],
     ['stoneStartVil', 4, 60],
     ['goldStartVil', 4, 60],
     ['heavyBuilders', 1, 12],
   ];
   for (const [key, min, max] of ranges)
     if (ov[key] !== undefined && !int(ov[key], min, max)) errors.push(err('invalid_overrides', `overrides.${key}`, '覆写参数越界。'));
+  if (ov.castleAddedVils !== undefined && targetAge !== 4)
+    errors.push(err('override_conflict', 'overrides.castleAddedVils', '城堡补民覆写仅在帝王时代目标有效。'));
   for (const [phase, split] of Object.entries(ov.phaseSplits ?? {})) {
     const total = Object.values(split ?? {}).reduce((s, n) => s + (n ?? 0), 0);
-    if (!['dark', 'feudal', 'castle'].includes(phase) || Object.values(split ?? {}).some((n) => n === undefined || !int(n, 0, 80)) || total > 80)
-      errors.push(err('override_conflict', `overrides.phaseSplits.${phase}`, '阶段分配覆写不是非负整数或总量越界。'));
+    if (
+      !['dark', 'feudal', 'castle', 'imperial'].includes(phase) ||
+      (phase === 'imperial' && targetAge !== 4) ||
+      Object.values(split ?? {}).some((n) => n === undefined || !int(n, 0, 80)) ||
+      total > 80
+    )
+      errors.push(err('override_conflict', `overrides.phaseSplits.${phase}`, '阶段分配覆写不是非负整数、时代不匹配或总量越界。'));
   }
   const maxIterations = goal.maxIterations ?? 24;
   if (!int(maxIterations, 1, 40)) errors.push(err('invalid_max_iterations', 'maxIterations', '迭代上限须为 1–40 的整数。'));
-  if (errors.length) return { ok: false, errors };
 
   const required = new Map<number, number>();
   const addNeed = (building: number, count: number) => required.set(building, Math.max(required.get(building) ?? 0, count));
   for (const x of milestones) addNeed(x.buildingId, x.count);
   for (const row of production) addNeed(row.buildingId, row.buildingId === 109 ? Math.max(0, row.count - 1) : row.count);
+  const requiredList = [...required.entries()].filter(([, count]) => count > 0).map(([buildingId, count]) => ({ buildingId, count }));
+
+  const market = validateMarketGoal(goal.market, targetAge, milestones, requiredList, eco, goal.civ, errors, notes);
+  const feudalTransition = validateFeudalTransition(ctx, eco, goal.civ, targetAge, goal.feudalTransition, errors, notes);
+  if (errors.length) return { ok: false, errors };
   if (goal.civ === 'Khitans') notes.push('契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。');
   if (goal.civ === 'Cumans' && targetAge === 2 && (required.get(109) ?? 0) > 0) notes.push('库曼封建额外城镇中心按 270 秒基础工期施工。');
 
@@ -224,8 +259,10 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       mapFood,
       simParams,
       overrides: { ...ov },
+      market,
+      feudalTransition,
       maxIterations,
-      requiredBuildings: [...required.entries()].filter(([, count]) => count > 0).map(([buildingId, count]) => ({ buildingId, count })),
+      requiredBuildings: requiredList,
       notes: [...new Set(notes)],
     },
   };

@@ -17,7 +17,9 @@ import {
   type ValidationResult,
 } from '../../../domain/customBuildPlanner';
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
+import { cloneFeudalTransition, cloneMarketGoal } from './customBuildCodecAdvanced';
 import type { CustomPlannerDataContext } from './customBuildCatalog';
+import type { SavedCustomBuild } from './savedBuildsStore';
 
 export interface PlannerContext extends CustomPlannerDataContext {
   eco?: CustomBuildPlannerContext['eco'];
@@ -25,6 +27,7 @@ export interface PlannerContext extends CustomPlannerDataContext {
 export interface BaselineRecommendations {
   feudalClickVils: number;
   feudalAddedVils: number;
+  castleAddedVils: number;
   stoneStartVil: number;
   goldStartVil: number;
   heavyBuilders: number;
@@ -48,6 +51,7 @@ function productionRowsFromDraft(draft: CustomBuildDraft): ProductionGoalRow[] {
 /** 表单草稿到领域目标；经济科技显式透传，停农纯军事时过滤 count 为 0 的 TC 行。 */
 export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
   const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
+  const market = cloneMarketGoal(draft.market);
   return {
     schemaVersion: CUSTOM_BUILD_SCHEMA_VERSION,
     civ: draft.civ,
@@ -59,6 +63,37 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
     mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: draft.deer },
     simParams: { walkTiles: draft.dist, nearTiles: 2, autoHouses: draft.house },
     overrides: clonePlannerOverrides(draft.overrides),
+    ...(market.strategy !== 'none' ? { market } : {}),
+    ...(draft.targetAge === 3 && draft.feudalTransition ? { feudalTransition: cloneFeudalTransition(draft.feudalTransition) } : {}),
+  };
+}
+
+/** 从本地收藏条目还原为可编辑表单草稿。 */
+export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
+  const g = saved.goal;
+  const prod = g.steadyProduction ?? [];
+  const tcRow = prod.find((x) => x.unitId === 83 && x.buildingId === 109);
+  const mil = prod.filter((x) => !(x.unitId === 83 && x.buildingId === 109)).map((x) => ({ ...x }));
+  const sim = { ...(g.simParams ?? {}), ...(saved.simParams ?? {}) };
+  const rawDeer = g.mapFood?.deerCount ?? 0;
+  const deer = (rawDeer === 1 || rawDeer === 2 || rawDeer === 3 ? rawDeer : 0) as 0 | 1 | 2 | 3;
+  const targetAge = (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4 ? g.targetAge : 3) as 2 | 3 | 4;
+  return {
+    civ: g.civ,
+    targetAge,
+    buildings: (g.milestoneBuildings ?? []).map((x) => ({ ...x })),
+    ecoTechs: [...(g.techs?.ecoTechs ?? [202])],
+    loom: g.techs?.loom ?? 'dark',
+    tcVillagers: tcRow ? tcRow.count : mil.length ? 0 : 1,
+    militaryProduction: mil,
+    maintenance: g.maintenance?.includeHouses !== false && g.maintenance?.includeFarmReseed !== false,
+    deer,
+    dist: typeof sim.walkTiles === 'number' ? Math.max(1, Math.min(10, Math.round(sim.walkTiles))) : 4,
+    house: sim.autoHouses !== false,
+    step: null,
+    overrides: clonePlannerOverrides(g.overrides ?? {}),
+    market: cloneMarketGoal(g.market),
+    feudalTransition: g.targetAge === 3 ? cloneFeudalTransition(g.feudalTransition) : null,
   };
 }
 
@@ -91,7 +126,7 @@ export function pureTrainingVillagersCeil(steady: SteadyStateSummary): Record<Re
   return { food: calc('food'), wood: calc('wood'), gold: calc('gold'), stone: calc('stone') };
 }
 
-const splitOfStep = (result: CustomBuildPlanResult, phase: 'feudal-click' | 'castle-click'): Record<Res, number> | null => {
+const splitOfStep = (result: CustomBuildPlanResult, phase: 'feudal-click' | 'castle-click' | 'imperial-click'): Record<Res, number> | null => {
   const split = result.order?.steps.find((step) => step.phase === phase)?.split;
   if (!split) return null;
   return { food: split.food, wood: split.wood, gold: split.gold, stone: split.stone };
@@ -111,15 +146,25 @@ export function recommendationsFromResult(result: CustomBuildPlanResult): Baseli
   const landing = cleanLanding(result.milestones?.landingVillagers ?? result.steadyState?.landingVillagers);
   const dark = splitOfStep(result, 'feudal-click');
   const feudalClick = splitOfStep(result, 'castle-click');
+  const imperialClick = splitOfStep(result, 'imperial-click');
   const castleClick = goal.targetAge === 2 ? null : feudalClick;
   const phaseSplits: BaselineRecommendations['phaseSplits'] = {};
   if (dark) phaseSplits.dark = dark;
   if (castleClick) phaseSplits.feudal = castleClick;
   else if (goal.targetAge === 2) phaseSplits.feudal = landing;
   if (goal.targetAge === 3) phaseSplits.castle = landing;
+  if (goal.targetAge === 4) {
+    phaseSplits.castle = imperialClick ?? landing;
+    phaseSplits.imperial = landing;
+  }
+  const impAddedFallback = Math.max(
+    0,
+    (result.milestones?.imperialClick?.pop.villagers ?? 32) - (result.milestones?.castleClick?.pop.villagers ?? 28),
+  );
   return {
     feudalClickVils: chosen?.feudalClickVils ?? last?.feudalClickVils ?? result.order?.target.vils ?? 25,
     feudalAddedVils: chosen?.feudalAddedVils ?? last?.feudalAddedVils ?? 0,
+    castleAddedVils: chosen?.castleAddedVils ?? goal.overrides?.castleAddedVils ?? impAddedFallback,
     stoneStartVil: chosen?.stoneStartVil ?? last?.stoneStartVil ?? 60,
     goldStartVil: chosen?.goldStartVil ?? last?.goldStartVil ?? 60,
     heavyBuilders: chosen?.heavyBuilders ?? goal.overrides?.heavyBuilders ?? 4,
@@ -134,6 +179,8 @@ export function stripDraftOverrides(draft: CustomBuildDraft): CustomBuildDraft {
     militaryProduction: draft.militaryProduction.map((x) => ({ ...x })),
     buildings: draft.buildings.map((x) => ({ ...x })),
     ecoTechs: [...draft.ecoTechs],
+    market: cloneMarketGoal(draft.market),
+    feudalTransition: cloneFeudalTransition(draft.feudalTransition),
   };
 }
 
@@ -145,8 +192,9 @@ export function targetAgeTiming(result: CustomBuildPlanResult): {
 } {
   const milestones = result.milestones;
   if (!milestones) return { at: null, click: null, clickPop: null, reachPop: null };
-  const row = (result.goal as NormalizedCustomBuildGoal).targetAge === 2 ? milestones.feudalReach : milestones.castleReach;
-  const click = (result.goal as NormalizedCustomBuildGoal).targetAge === 2 ? milestones.feudalClick : milestones.castleClick;
+  const targetAge = (result.goal as NormalizedCustomBuildGoal).targetAge;
+  const row = targetAge === 2 ? milestones.feudalReach : targetAge === 3 ? milestones.castleReach : milestones.imperialReach;
+  const click = targetAge === 2 ? milestones.feudalClick : targetAge === 3 ? milestones.castleClick : milestones.imperialClick;
   return {
     at: row?.at ?? milestones.targetAgeReachedAt,
     click: click?.at ?? null,

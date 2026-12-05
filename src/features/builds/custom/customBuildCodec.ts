@@ -1,8 +1,24 @@
 /** 自定义开局分享链接编解码：固定键序、缺省省略、单项容错。 */
-import type { CustomBuildOverrides, CustomPhase, CustomPhaseSplits } from '../../../domain/customBuildPlanner';
+import type {
+  CustomBuildOverrides,
+  CustomMarketGoal,
+  CustomPhase,
+  CustomPhaseSplits,
+  FeudalTransitionGoal,
+} from '../../../domain/customBuildPlanner';
 import type { Res } from '../../../domain/buildSim';
+import {
+  cloneFeudalTransition,
+  cloneMarketGoal,
+  decodeFeudalTransitionParam,
+  decodeMarketParam,
+  DEFAULT_CUSTOM_MARKET,
+  encodeFeudalTransitionParam,
+  encodeMarketParam,
+} from './customBuildCodecAdvanced';
 
 type LoomTiming = 'none' | 'dark' | 'feudal';
+export type CustomTargetAge = 2 | 3 | 4;
 export interface MilestoneGoalRow {
   buildingId: number;
   count: number;
@@ -14,7 +30,7 @@ export interface ProductionGoalRow {
 }
 export interface CustomBuildDraft {
   civ: string;
-  targetAge: 2 | 3;
+  targetAge: CustomTargetAge;
   buildings: MilestoneGoalRow[];
   ecoTechs: number[];
   loom: LoomTiming;
@@ -26,18 +42,21 @@ export interface CustomBuildDraft {
   house: boolean;
   step: number | null;
   overrides: CustomBuildOverrides;
+  market: CustomMarketGoal;
+  feudalTransition: FeudalTransitionGoal | null;
 }
 
 export interface CustomBuildCodecRules {
   isCiv(civ: string): boolean;
   normalizeBuilding(civ: string, buildingId: number): number;
-  isMilestoneAllowed(civ: string, age: 2 | 3, buildingId: number): boolean;
+  isMilestoneAllowed(civ: string, age: CustomTargetAge, buildingId: number): boolean;
   milestoneMax(buildingId: number): number;
-  isTechAllowed(civ: string, age: 2 | 3, techId: number): boolean;
-  isProductionAllowed(civ: string, age: 2 | 3, unitId: number, buildingId: number): boolean;
+  isTechAllowed(civ: string, age: CustomTargetAge, techId: number): boolean;
+  isProductionAllowed(civ: string, age: CustomTargetAge, unitId: number, buildingId: number): boolean;
   productionMax(buildingId: number): number;
+  isFeudalTransitionAllowed?(civ: string, unitId: number, buildingId: number): boolean;
 }
-export type CustomBuildRulesFor = (civ: string, age: 2 | 3) => CustomBuildCodecRules;
+export type CustomBuildRulesFor = (civ: string, age: CustomTargetAge) => CustomBuildCodecRules;
 
 interface CustomBuildDecodeResult {
   draft: CustomBuildDraft;
@@ -47,24 +66,12 @@ interface CustomBuildDecodeResult {
   versionFallback: boolean;
 }
 
-const CUSTOM_BUILD_KEYS = [
-  'v',
-  'age',
-  'bld',
-  'tech',
-  'loom',
-  'prod',
-  'maint',
-  'deer',
-  'dist',
-  'house',
-  'step',
-  'ov',
-] as const;
-const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'maint', 'deer', 'ov']);
+const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov'] as const;
+const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov']);
 const RESERVED = new Set(['mode', 'civ', 'bo', ...CUSTOM_BUILD_KEYS]);
-const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203]);
-const PHASES: CustomPhase[] = ['dark', 'feudal', 'castle'];
+const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
+const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
+const PHASES: CustomPhase[] = ['dark', 'feudal', 'castle', 'imperial'];
 const RES4: Res[] = ['food', 'wood', 'gold', 'stone'];
 
 export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
@@ -81,6 +88,8 @@ export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   house: true,
   step: null,
   overrides: {},
+  market: DEFAULT_CUSTOM_MARKET,
+  feudalTransition: null,
 };
 
 const cloneOverrides = (ov: CustomBuildOverrides): CustomBuildOverrides => ({
@@ -95,6 +104,8 @@ export const cloneCustomBuildDraft = (draft: CustomBuildDraft): CustomBuildDraft
   ecoTechs: [...draft.ecoTechs],
   militaryProduction: draft.militaryProduction.map((x) => ({ ...x })),
   overrides: cloneOverrides(draft.overrides),
+  market: cloneMarketGoal(draft.market),
+  feudalTransition: cloneFeudalTransition(draft.feudalTransition),
 });
 
 const intAt = (raw: string | null, min: number, max: number): number | null => {
@@ -116,6 +127,7 @@ function decodeOverrides(raw: string | null, notices: string[]): CustomBuildOver
   const ranges: Record<string, [keyof CustomBuildOverrides, number, number]> = {
     fv: ['feudalClickVils', 14, 40],
     fev: ['feudalAddedVils', 0, 15],
+    cav: ['castleAddedVils', 0, 15],
     st: ['stoneStartVil', 4, 60],
     gd: ['goldStartVil', 4, 60],
     hb: ['heavyBuilders', 1, 12],
@@ -125,7 +137,7 @@ function decodeOverrides(raw: string | null, notices: string[]): CustomBuildOver
     const key = sep >= 0 ? item.slice(0, sep) : item;
     const value = sep >= 0 ? item.slice(sep + 1) : '';
     if (key === 'sp') {
-      const match = /^(dark|feudal|castle)\.(\d+)-(\d+)-(\d+)-(\d+)$/.exec(value);
+      const match = /^(dark|feudal|castle|imperial)\.(\d+)-(\d+)-(\d+)-(\d+)$/.exec(value);
       if (!match) {
         uniqNotice(notices, `微调项「${item}」格式不完整，已仅移除该子项。`);
         continue;
@@ -169,10 +181,10 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     civ = 'Generic';
   }
   const rawAge = sp.get('age');
-  let targetAge: 2 | 3 = 3;
+  let targetAge: CustomTargetAge = 3;
   if (rawAge !== null) {
-    if (rawAge === '2' || rawAge === '3') targetAge = Number(rawAge) as 2 | 3;
-    else notices.push('当前版本支持封建时代与城堡时代，链接中的目标时代已回落为城堡时代。');
+    if (rawAge === '2' || rawAge === '3' || rawAge === '4') targetAge = Number(rawAge) as CustomTargetAge;
+    else notices.push('当前版本支持封建、城堡与帝王时代，链接中的目标时代已回落为城堡时代。');
   }
   const rules = rulesFor(civ, targetAge);
 
@@ -228,7 +240,11 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       }
       if (!ecoTechs.includes(id)) ecoTechs.push(id);
     }
-    if (ecoTechs.includes(203) && !ecoTechs.includes(202) && rules.isTechAllowed(civ, targetAge, 202)) ecoTechs.push(202);
+    for (const id of [...ecoTechs]) {
+      for (const pre of ECO_TECH_PREREQS[id] ?? []) {
+        if (!ecoTechs.includes(pre) && rules.isTechAllowed(civ, targetAge, pre)) ecoTechs.push(pre);
+      }
+    }
     ecoTechs.sort((a, b) => a - b);
   }
 
@@ -312,6 +328,14 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
   const stepNum = rawStep === null ? null : intAt(rawStep, 1, 500);
   if (rawStep !== null && stepNum === null) uniqNotice(notices, '展开步号无效，已忽略。');
 
+  const feudalTransition = decodeFeudalTransitionParam(
+    sp.get('ft'),
+    targetAge,
+    (u, b) => (rules.isFeudalTransitionAllowed ? rules.isFeudalTransitionAllowed(civ, u, b) : rules.isProductionAllowed(civ, 2, u, b)),
+    notices,
+  );
+  const market = decodeMarketParam(sp.get('mkt'), notices);
+
   return {
     draft: {
       civ,
@@ -327,6 +351,8 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       house,
       step: stepNum === null ? null : stepNum - 1,
       overrides: decodeOverrides(sp.get('ov'), notices),
+      market,
+      feudalTransition,
     },
     notices,
     unknown,
@@ -342,6 +368,7 @@ const encodeOverrides = (ov: CustomBuildOverrides): string => {
   };
   push('fv', ov.feudalClickVils);
   push('fev', ov.feudalAddedVils);
+  push('cav', ov.castleAddedVils);
   push('st', ov.stoneStartVil);
   push('gd', ov.goldStartVil);
   push('hb', ov.heavyBuilders);
@@ -374,6 +401,10 @@ export function encodeCustomBuildQuery(
   ];
   const defaultProd = prod.length === 1 && prod[0]?.unitId === 83 && prod[0].buildingId === 109 && prod[0].count === 1;
   if (!defaultProd) sp.set('prod', prod.map((x) => `${x.unitId}:${x.buildingId}:${x.count}`).join(','));
+  const ftStr = encodeFeudalTransitionParam(draft.feudalTransition, draft.targetAge);
+  if (ftStr) sp.set('ft', ftStr);
+  const mktStr = encodeMarketParam(draft.market);
+  if (mktStr) sp.set('mkt', mktStr);
   if (!draft.maintenance) sp.set('maint', '0');
   if (draft.deer !== 0) sp.set('deer', String(draft.deer));
   if (draft.dist !== 4) sp.set('dist', String(draft.dist));
@@ -397,6 +428,7 @@ export function hasCustomOverrides(ov: CustomBuildOverrides): boolean {
   return (
     ov.feudalClickVils !== undefined ||
     ov.feudalAddedVils !== undefined ||
+    ov.castleAddedVils !== undefined ||
     ov.stoneStartVil !== undefined ||
     ov.goldStartVil !== undefined ||
     ov.heavyBuilders !== undefined ||

@@ -129,7 +129,7 @@ for (const width of [1280, 390] as const) {
       await page.goto('./#/builds');
       await applyTheme(page, theme);
 
-      await expect(page.locator('.bo-catalog-lede')).toHaveText('先选择文明，再挑选经典模板或按目标生成自定义开局。');
+      await expect(page.locator('.bo-catalog-lede')).toHaveText('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。');
       await expect(page.locator('.bo-catalog-practice')).toHaveCount(0);
       await expect(page.locator('main a[href="#/match-review"]')).toHaveCount(0);
       await expect(page.locator('main')).not.toContainText('跟练');

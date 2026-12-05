@@ -117,15 +117,21 @@ describe('custom build planner validation', () => {
 
   it('keeps planner modules isolated from React, UI, and direct core/trees loaders', () => {
     const files = [
+      'src/domain/buildSimMarket.ts',
       'src/domain/customBuildPlanner.ts',
       'src/domain/customBuildPlanner/types.ts',
+      'src/domain/customBuildPlanner/typesAdvanced.ts',
       'src/domain/customBuildPlanner/validateGoal.ts',
+      'src/domain/customBuildPlanner/validateAdvanced.ts',
       'src/domain/customBuildPlanner/steadyState.ts',
       'src/domain/customBuildPlanner/naturalFoodRuntime.ts',
       'src/domain/customBuildPlanner/customSimState.ts',
       'src/domain/customBuildPlanner/planHelpers.ts',
+      'src/domain/customBuildPlanner/planAdvanced.ts',
+      'src/domain/customBuildPlanner/planImperial.ts',
       'src/domain/customBuildPlanner/planGenerator.ts',
       'src/domain/customBuildPlanner/evaluatePlan.ts',
+      'src/domain/customBuildPlanner/evaluateAdvanced.ts',
       'src/domain/customBuildPlanner/solver.ts',
     ];
     for (const file of files) {
@@ -156,7 +162,7 @@ describe('custom build planner validation', () => {
   it.each([
     ['unknown civ', base({ civ: 'Atlantis' }), 'unknown_civ'],
     ['dark age target', base({ targetAge: 1 as unknown as 2 }), 'unsupported_target_age'],
-    ['imperial age target', base({ targetAge: 4 }), 'unsupported_target_age'],
+    ['out-of-range age target', base({ targetAge: 5 as unknown as 2 }), 'unsupported_target_age'],
     ['bad schema version', base({ schemaVersion: 2 }), 'invalid_schema_version'],
     ['bad sheep count', base({ mapFood: { sheep: 17 } }), 'invalid_map_food'],
     ['bad deer count', base({ mapFood: { deerCount: 4 as unknown as 0 } }), 'invalid_map_food'],

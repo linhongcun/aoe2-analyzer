@@ -1,27 +1,83 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { createCustomBuildCatalog } from './customBuildCatalog';
+import { ADVANCED_CUSTOM_PRESETS } from './customBuildCodecAdvanced';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
+import { SavedCompareView } from './SavedCompareView';
+import type { SavedCustomBuild } from './savedBuildsStore';
 import { SteadyStateCard } from './SteadyStateCard';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import './customBuilds.css';
+import './customBuildsAdvanced.css';
 
-/** 自定义目标规划器主装配。 */
-export default function CustomBuildPlanner({ core, trees }: { core: Core; trees: Trees }) {
-  const planner = useCustomBuildPlanner(core, trees);
+/** 自定义目标规划与收藏对照统一工作区（跨 Tab 保活，全页唯一 role="alert"）。 */
+export default function CustomBuildPlanner({
+  core,
+  trees,
+  activeMode = 'custom',
+  onSwitchToCustom,
+  onSavedCountChange,
+}: {
+  core: Core;
+  trees: Trees;
+  activeMode?: 'custom' | 'compare';
+  onSwitchToCustom?: () => void;
+  onSavedCountChange?: (n: number) => void;
+}) {
+  const planner = useCustomBuildPlanner(core, trees, activeMode);
   const { draft, bundle } = planner;
+  const [savedRevision, setSavedRevision] = useState(0);
   const catalog = useMemo(() => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge), [core, trees, draft.civ, draft.targetAge]);
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
+
   const edit = () => {
     document.getElementById('bo-tab-custom')?.scrollIntoView({ block: 'start' });
     document.getElementById('bo-tab-custom')?.focus({ preventScroll: true });
   };
+
+  const handleLoadSaved = (saved: SavedCustomBuild) => {
+    onSwitchToCustom?.();
+    planner.loadSavedBuild(saved);
+  };
+
+  if (activeMode === 'compare') {
+    return (
+      <div className="cbo" data-civ={draft.civ}>
+        <SavedCompareView
+          key={savedRevision}
+          ctx={ctx}
+          draft={draft}
+          currentResult={bundle?.result ?? null}
+          onSavedCountChange={(n) => onSavedCountChange?.(n)}
+          onLoadSaved={handleLoadSaved}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="cbo" data-civ={draft.civ}>
+      {planner.marketLimit.invalid && planner.marketLimit.alertTitle && (
+        <div className="cbo-banner is-alert" role="alert">
+          <Icon name="circle-alert" />
+          <div>
+            <strong>{planner.marketLimit.alertTitle}</strong>
+            <p>{planner.marketLimit.alertBody}</p>
+          </div>
+        </div>
+      )}
+      {planner.recalcNotice && (
+        <div className="cbo-banner is-link" role="status">
+          <Icon name="info" />
+          <span>
+            <strong>已按当前版本重新计算较早收藏</strong> — {planner.recalcNotice}
+          </span>
+        </div>
+      )}
       {planner.notices.length > 0 && (
         <div className="cbo-banner is-link" role="status">
           <Icon name="info" />
@@ -36,11 +92,27 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
         </p>
       )}
       <CustomBuildPresets disabled={planner.isSolving} onApply={planner.applyPreset} />
+      <div className="cbo-adv-presets" aria-label="进阶实战示例">
+        {ADVANCED_CUSTOM_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            className="cbo-preset"
+            data-preset={preset.id}
+            disabled={planner.isSolving}
+            onClick={() => planner.applyPreset(preset)}
+          >
+            <span className="cbo-preset-title">{preset.title}</span>
+            <span className="cbo-preset-sub nw">{preset.sub}</span>
+          </button>
+        ))}
+      </div>
       <div className="cbo-layout">
         <CustomBuildForm
           draft={draft}
           catalog={catalog}
           core={core}
+          marketLimit={planner.marketLimit}
           updateDraft={(fn) => planner.updateDraft(fn)}
           setTimelineSetting={planner.setTimelineSetting}
         />
@@ -51,7 +123,9 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
           dirty={planner.isDirty}
           solving={planner.isSolving}
           hasResult={!!bundle}
-          onGenerate={planner.generate}
+          onGenerate={() => {
+            if (!planner.marketLimit.invalid) planner.generate();
+          }}
         />
       </div>
       {bundle && (
@@ -64,11 +138,16 @@ export default function CustomBuildPlanner({ core, trees }: { core: Core; trees:
           core={core}
           ctx={ctx}
           hasInvalidSplitInput={planner.hasInvalidSplitInput}
+          suppressAlert={planner.marketLimit.invalid}
           updateOverrides={planner.updateOverrides}
           resetOverrides={planner.resetOverrides}
           markSplitInvalid={planner.markSplitInvalid}
           setStep={planner.setStep}
           onEdit={edit}
+          onBuildSaved={(_item, meta) => {
+            setSavedRevision((n) => n + 1);
+            onSavedCountChange?.(meta.total);
+          }}
         />
       )}
     </div>

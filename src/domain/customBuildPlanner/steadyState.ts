@@ -1,13 +1,14 @@
 /** Step A：稳态训练、房屋与续田维护开销及有限自然食物预算。 */
 import { evaluateFarmFood } from '../foodAmountFacts';
 import { effectiveGatherRate } from '../gatherRate';
-import { calculateProduction, type ProductionConfig } from '../production';
+import { calculateProduction, productionTechs, type ProductionConfig } from '../production';
 import { applyEffects, baseMods } from '../buildSimEffects';
 import { civMechanism, mechanismFarmRate, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from '../buildSimMechanisms';
 import { hasUniqueMayanTree } from '../buildSimCivRules';
 import { simScope, techAtomicOk } from '../buildSimCoverage';
 import type { EcoData, Res, Stock } from '../buildSim';
 import type { CustomBuildPlannerContext, FoodBudgetReport, NaturalFoodSourceReport, NormalizedCustomBuildGoal, SteadyStateSummary } from './types';
+import { hasFreeGuilds } from './planImperial';
 
 export const FORAGE_BUSH_FOOD = 125;
 const RES: Res[] = ['food', 'wood', 'gold', 'stone'];
@@ -34,6 +35,7 @@ export function freeEcoTechIds(eco: EcoData, civ: string, targetAge: number, tea
     const names = [row.en, row.name].filter((n): n is string => !!n).map((n) => n.toLowerCase());
     if (names.some((n) => freeNames.has(n))) ids.push(Number(id));
   }
+  if (targetAge >= 4 && hasFreeGuilds(eco, civ) && !ids.includes(15)) ids.push(15);
   return ids;
 }
 
@@ -86,6 +88,12 @@ function buildSimSteadyRates(eco: EcoData, goal: NormalizedCustomBuildGoal, allT
     applied.add(id);
     const et = eco.ecoTechs[id];
     if (et) applyEffects(m, et.effects);
+    else if (id === 506 && civ === 'Hindustanis' && eco.civEcoTechs?.[506]) {
+      applyEffects(
+        m,
+        eco.civEcoTechs[506].effects.filter((e) => e.kind === 'attr' && e.target === 'task:gold'),
+      );
+    }
   }
   const rateMin = (et: 'farm' | 'wood' | 'gold' | 'stone'): number => {
     const base = eco.villager.tasks[et]!;
@@ -136,10 +144,12 @@ function productionLines(ctx: CustomBuildPlannerContext, goal: NormalizedCustomB
       warnings: [] as string[],
     };
   }
+  const allowedProdTechs = new Set(productionTechs(ctx, { civ: goal.civ, age: goal.targetAge }).map((t) => t.id));
+  const prodTechIds = allTechs.filter((id) => allowedProdTechs.has(id));
   const config: ProductionConfig = {
     civ: goal.civ,
     age: goal.targetAge,
-    techs: allTechs,
+    techs: prodTechIds,
     walk: goal.simParams.walkTiles,
     farm: goal.simParams.nearTiles,
     rows: goal.steadyProduction.map((x) => ({ unit: x.unitId, building: x.buildingId, count: String(x.count) })),
@@ -177,7 +187,7 @@ export function withActualLanding(steady: SteadyStateSummary, actualLanding: Rec
 
 export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: NormalizedCustomBuildGoal, eco: EcoData): SteadyStateSummary {
   const autoFree = freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team);
-  const allTechs = [...new Set([...goal.techs.effectiveEcoTechs, ...autoFree])];
+  const allTechs = [...new Set([...goal.techs.effectiveEcoTechs, ...goal.techs.requiredUnlockTechs, ...autoFree])];
   const { lines, warnings } = productionLines(ctx, goal, eco, allTechs);
   const { incomes, houseWood, farmWood } = buildSimSteadyRates(eco, goal, allTechs);
   const training = zero();

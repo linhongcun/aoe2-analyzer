@@ -1,8 +1,9 @@
 // buildSim 自定义模式运行时；游戏数值全部由 CustomSimOptions 传入。
 import type { Task } from '../buildOrder';
 import type { Res, Stock } from '../buildSim';
+import { requiredTrainingUnlockTech } from '../trainingUnlocks';
 import { createNaturalFoodRuntime, type BuiltMap } from './naturalFoodRuntime';
-import type { BuildingWorkEvent, CustomSimOptions, CustomTimelineTrace, ProductionBatch, SlotVerification } from './types';
+import type { BuildingWorkEvent, CustomSimOptions, CustomTimelineTrace, ProductionBatch, SlotVerification, TransitionBatch } from './types';
 
 type Alloc = Record<Task, number>;
 type LockedMeta = { total: number; origins: Partial<Record<Task, number>>; startedAt: number; villagerSeconds: number; building: number };
@@ -41,6 +42,9 @@ function takeFrom(alloc: Alloc, task: Task, want: number): number {
 export function createCustomSimRuntime(custom: CustomSimOptions) {
   const food = createNaturalFoodRuntime(custom.naturalFood, custom.farm);
   const completedTechs = new Set<number>(custom.initialCompletedTechs ?? []);
+  const techDoneAt = new Map<number, number>((custom.initialCompletedTechs ?? []).map((id) => [id, 0]));
+  const ftConfig = custom.feudalTransition ?? null;
+  const transitionBatches: TransitionBatch[] = [];
   const locked = new WeakMap<object, LockedMeta>();
   const lockedList = new Set<object>();
   const paidBuilds = new WeakMap<object, PaidBuild>();
@@ -67,10 +71,32 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
 
   const builderPlanFor = (building: number) => custom.builderPlans.find((x) => x.buildingId === building);
   const completionAt = (building: number, slot: number) => completionTimes.get(building)?.[slot];
-  const slotReadyAt = (slot: DesiredSlot) => Math.max(steadyStartAt ?? 0, completionAt(slot.buildingId, slot.slot) ?? steadyStartAt ?? 0);
+  const slotUnlockTech = (slot: DesiredSlot) => requiredTrainingUnlockTech(slot.unitId, slot.buildingId);
+  const slotUnlocked = (slot: DesiredSlot) => {
+    const unlock = slotUnlockTech(slot);
+    return unlock === undefined || techDoneAt.has(unlock);
+  };
+  const baseSlotReadyAt = (slot: DesiredSlot) => Math.max(steadyStartAt ?? 0, completionAt(slot.buildingId, slot.slot) ?? steadyStartAt ?? 0);
+  const slotReadyAt = (slot: DesiredSlot) => {
+    const unlock = slotUnlockTech(slot);
+    const unlockAt = unlock !== undefined ? (techDoneAt.get(unlock) ?? Number.POSITIVE_INFINITY) : 0;
+    return Math.max(baseSlotReadyAt(slot), unlockAt);
+  };
   const openBatch = (slot: DesiredSlot) => slot.batches.find((b) => b.doneAt === null);
 
   function verification(slot: DesiredSlot): SlotVerification {
+    const unlocked = slotUnlocked(slot);
+    if (!unlocked) {
+      return {
+        unitId: slot.unitId,
+        buildingId: slot.buildingId,
+        slot: slot.slot,
+        slotReadyAt: r1(baseSlotReadyAt(slot)),
+        batches: 0,
+        maxGapSec: 0,
+        continuous: false,
+      };
+    }
     const readyAt = slotReadyAt(slot);
     const done = slot.batches
       .filter((b): b is ProductionBatch & { doneAt: number } => b.doneAt !== null && b.startedAt + EPS >= readyAt)
@@ -129,8 +155,23 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     trainingSitesFor(unit: number): number[] | undefined {
       return custom.trainingSites[unit];
     },
-    onResearchComplete(id: number) {
+    onResearchComplete(id: number, at = 0) {
       completedTechs.add(id);
+      if (!techDoneAt.has(id)) techDoneAt.set(id, r1(at));
+    },
+    noteTransitionQueued(unitId: number, buildingId: number, at: number): number | undefined {
+      if (!ftConfig || unitId !== ftConfig.unitId || transitionBatches.length >= ftConfig.count) return undefined;
+      const index = transitionBatches.length;
+      transitionBatches.push({ unitId, buildingId, queuedAt: r1(at), startedAt: null, doneAt: null });
+      return index;
+    },
+    noteTransitionStarted(index: number, at: number) {
+      const batch = transitionBatches[index];
+      if (batch && batch.startedAt === null) batch.startedAt = r1(at);
+    },
+    noteTransitionFinished(index: number, at: number) {
+      const batch = transitionBatches[index];
+      if (batch && batch.doneAt === null) batch.doneAt = r1(at);
     },
     lockedBuilderCount() {
       let n = 0;
@@ -292,6 +333,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       for (let i = 0; i < desired.length; i++) {
         const slot = desired[i]!;
         if (slot.unitId === 83 && slot.buildingId === 109 && slot.slot === 0) continue;
+        if (!slotUnlocked(slot)) continue;
         if ((input.built.get(slot.buildingId) ?? 0) <= slot.slot) continue;
         if (input.at + EPS < slotReadyAt(slot) || openBatch(slot) || input.busy(slot.buildingId, slot.slot)) continue;
         if (input.queued(slot.buildingId, slot.unitId) || input.paying(slot.unitId)) continue;
@@ -304,14 +346,24 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       if (!desired.length) return true;
       if (steadyStartAt === null) return false;
       let allDone = true;
+      let anyLocked = false;
       let latestReady = steadyStartAt;
+      let latestBaseReady = steadyStartAt;
       for (let i = 0; i < desired.length; i++) {
         const slot = desired[i]!;
+        const baseReady = baseSlotReadyAt(slot);
+        if (baseReady > latestBaseReady) latestBaseReady = baseReady;
+        if (!slotUnlocked(slot)) {
+          allDone = false;
+          anyLocked = true;
+          continue;
+        }
         if (slot.readyDoneCount < 3) allDone = false;
         const ready = slotReadyAt(slot);
         if (ready > latestReady) latestReady = ready;
       }
       if (allDone) return true;
+      if (anyLocked) return at >= Math.max(steadyStartAt, latestBaseReady) + Math.max(240, 4 * maxCycleSec + 120);
       return at >= latestReady + Math.max(180, 4 * maxCycleSec + 60);
     },
     noteMetrics(idle: IdleMetric[], anomalies: AnomalyMetric[]) {
@@ -337,6 +389,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         steadyObserverVils,
         observationEndAt: r1(at),
         landingVillagers,
+        ...(ftConfig || transitionBatches.length ? { transitionBatches } : {}),
+        ...(techDoneAt.size ? { techDoneAt: Object.fromEntries(techDoneAt) } : {}),
       };
     },
   };

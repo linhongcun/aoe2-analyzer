@@ -14,7 +14,7 @@ test('#937 目录比较开局，时间动态，不展开步骤', async ({ page }
   await page.goto('./#/builds');
   await expect(page.locator('header.topbar')).toBeVisible();
   await expect(page.getByRole('heading', { name: '开局流程', exact: true })).toBeVisible();
-  await expect(page.getByText('先选择文明，再挑选经典模板或按目标生成自定义开局。')).toBeVisible();
+  await expect(page.getByText('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。')).toBeVisible();
   await expect(page.getByText(`通用预览 · ${orders.length} 套`)).toBeVisible();
   await expect(page.getByText('选一个开局，看看你会卡在哪')).toHaveCount(0);
   await expect(page.locator('[data-t="bo-civ"]')).toHaveCount(0);

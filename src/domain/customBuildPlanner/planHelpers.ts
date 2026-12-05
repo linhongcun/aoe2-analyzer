@@ -71,6 +71,10 @@ export function postTargetBuildVils(goal: NormalizedCustomBuildGoal, heavyBuilde
   const hasCastle = goal.requiredBuildings.some((x) => x.buildingId === 82);
   const hasKrepost = goal.requiredBuildings.some((x) => x.buildingId === 1251);
   const hasExtraTc = goal.requiredBuildings.some((x) => x.buildingId === 109);
+  if (goal.targetAge === 4) {
+    const freeImp = goal.civ === 'Bengalis' ? 2 : 0;
+    return freeImp + (hasCastle || hasKrepost ? 1 : 0);
+  }
   if (goal.targetAge === 3) {
     const freeCastle = goal.civ === 'Bengalis' ? 2 : 0;
     const hasFeudalReadyMilitary = goal.steadyProduction.some((x) => x.unitId !== 83 && [12, 87, 101].includes(x.buildingId));
@@ -94,9 +98,11 @@ export const DEFAULT_FEUDAL_BUILDINGS = new Set([12, 87, 101, 84, 103, 79, 45, 7
 
 export function castlePrereqIds(goal: NormalizedCustomBuildGoal): number[] {
   const prereqs: number[] = [];
-  if (goal.targetAge !== 3 || goal.civ === 'Khmer') return prereqs;
-  for (const id of [101, 87, 103, 84]) if (goal.requiredBuildings.some((x) => x.buildingId === id) && prereqs.length < 2) prereqs.push(id);
-  if (goal.requiredBuildings.some((x) => x.buildingId === 49) && !prereqs.includes(103)) prereqs.push(103);
+  if (goal.targetAge < 3 || goal.civ === 'Khmer') return prereqs;
+  if (goal.feudalTransition && goal.feudalTransition.buildingId !== 12) prereqs.push(goal.feudalTransition.buildingId);
+  if ((goal.market.strategy !== 'none' || goal.techs.effectiveEcoTechs.includes(15)) && !prereqs.includes(84) && prereqs.length < 2) prereqs.push(84);
+  for (const id of [101, 87, 103, 84]) if (goal.requiredBuildings.some((x) => x.buildingId === id) && prereqs.length < 2 && !prereqs.includes(id)) prereqs.push(id);
+  if (goal.requiredBuildings.some((x) => x.buildingId === 49) && !prereqs.includes(103) && prereqs.length < 2) prereqs.push(103);
   for (const id of [103, 84]) if (prereqs.length < 2 && !prereqs.includes(id)) prereqs.push(id);
   return prereqs;
 }
@@ -371,10 +377,15 @@ export function makeCustomSimOptions(
           ? (['wood', 'stone', 'gold', 'hunt', 'berries', 'farm'] as Task[])
           : (['stone', 'wood', 'gold', 'hunt', 'berries', 'farm'] as Task[]),
     }));
+  const trainingSites: Record<number, number[]> = Object.fromEntries(goal.steadyProduction.map((row) => [row.unitId, [row.buildingId]]));
+  if (goal.feudalTransition) {
+    const prev = trainingSites[goal.feudalTransition.unitId] ?? [];
+    if (!prev.includes(goal.feudalTransition.buildingId)) trainingSites[goal.feudalTransition.unitId] = [...prev, goal.feudalTransition.buildingId];
+  }
   return {
     targetAge: goal.targetAge,
     skipErrorBand: true,
-    maxTimeSec: goal.targetAge === 2 ? 1200 : 1800,
+    maxTimeSec: goal.targetAge === 2 ? 1200 : goal.targetAge === 3 ? 1800 : 2700,
     useConstructionTcTime: true,
     constructionTcBuildTime: constructionTcTime,
     buildingPop,
@@ -402,8 +413,11 @@ export function makeCustomSimOptions(
       trainSeconds: line.trainSeconds,
       popPerMinute: line.perMinute,
     })),
-    trainingSites: Object.fromEntries(goal.steadyProduction.map((row) => [row.unitId, [row.buildingId]])),
+    trainingSites,
     builderPlans: builderPlans ?? defaultPlans,
     initialCompletedTechs: [],
+    feudalTransition: goal.feudalTransition
+      ? { unitId: goal.feudalTransition.unitId, buildingId: goal.feudalTransition.buildingId, count: goal.feudalTransition.count }
+      : null,
   };
 }

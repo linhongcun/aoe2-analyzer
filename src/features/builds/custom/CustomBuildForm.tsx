@@ -4,6 +4,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { TimelineSettings } from '../TimelineSettings';
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
+import type { MarketDraftLimitCheck } from './customBuildCodecAdvanced';
 import {
   buildingShortfalls,
   CUSTOM_EXTRA_PRODUCTION_LIMIT,
@@ -13,9 +14,14 @@ import {
   productionBuildingMax,
   type CustomBuildCatalog,
 } from './customBuildCatalog';
+import { FeudalTransitionCard } from './FeudalTransitionCard';
+import { MarketStrategyCard } from './MarketStrategyCard';
 
 type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft) => void;
-const AGE_ZH = { 2: '封建时代', 3: '城堡时代' } as const;
+const AGE_BASE = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
+const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
+const TECH_DEPENDENTS: Record<number, number[]> = { 202: [203, 221], 203: [221], 14: [13, 12], 13: [12], 55: [182], 278: [279], 213: [249] };
+const TECH_HINT: Record<number, string> = { 12: '不计耗尽', 15: '市场15%', 506: '市场10%·需城堡' };
 const LOOM = [
   ['none', '不开'],
   ['dark', '黑暗末期'],
@@ -45,12 +51,14 @@ export function CustomBuildForm({
   draft,
   catalog,
   core,
+  marketLimit,
   updateDraft,
   setTimelineSetting,
 }: {
   draft: CustomBuildDraft;
   catalog: CustomBuildCatalog;
   core: Core;
+  marketLimit: MarketDraftLimitCheck;
   updateDraft: Update;
   setTimelineSetting: (key: string, value: string | null) => void;
 }) {
@@ -86,6 +94,9 @@ export function CustomBuildForm({
   const removeRow = (index: number) => updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.filter((_, i) => i !== index) }));
   const extraTc = buildingCount(draft, 109);
   const tcCap = Math.min(3, 1 + extraTc);
+  const hasCastleGoal =
+    draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) ||
+    draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
   const shortfalls = buildingShortfalls(draft);
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
 
@@ -127,10 +138,11 @@ export function CustomBuildForm({
           <Icon name="castle" />
           <h3 id="cbo-age-title">目标时代</h3>
         </div>
-        <div className="cbo-seg" role="radiogroup" aria-label="目标时代" onKeyDown={radioKeyboard}>
-          {([2, 3] as const).map((age) => (
+        <div className="cbo-seg cbo-age-seg" role="radiogroup" aria-label="目标时代" onKeyDown={radioKeyboard}>
+          {([2, 3, 4] as const).map((age) => (
             <button key={age} type="button" role="radio" aria-checked={draft.targetAge === age} onClick={() => updateDraft((d) => ({ ...d, targetAge: age }))}>
-              <AgeImg age={age} /> {AGE_ZH[age]}
+              <AgeImg age={age} /> {AGE_BASE[age]}
+              <span className="cbo-age-suffix">时代</span>
             </button>
           ))}
         </div>
@@ -144,13 +156,15 @@ export function CustomBuildForm({
         </div>
         <p className="note">
           {draft.civ === 'Khmer'
-            ? '高棉升时代免前置建筑，无需额外补建封建过渡建筑。'
-            : draft.targetAge === 3
-              ? '升城堡前置由系统按数据规则自动补齐（优先复用已选封建建筑，缺口默认补市场与铁匠铺）。'
-              : '落地建筑按当前文明封建时代科技树过滤。'}
+            ? '高棉升时代免前置建筑，无需额外补建封建或城堡过渡建筑。'
+            : draft.targetAge === 4
+              ? '前置已按数据规则自动补齐（默认大学 + 攻城武器厂或修道院；替代路径：单城堡、适用文明营垒或高棉免前置；双同类大学不满足）。'
+              : draft.targetAge === 3
+                ? '升城堡前置由系统按数据规则自动补齐（优先复用已选封建建筑，缺口默认补市场与铁匠铺）。'
+                : '落地建筑按当前文明封建时代科技树过滤。'}
         </p>
         {totalBuildings >= CUSTOM_MILESTONE_LIMIT && <p className="cbo-inline-error">最多选择 6 座落地建筑</p>}
-        {draft.targetAge === 3 && buildingGroup('castle', '城堡时代建筑')}
+        {draft.targetAge >= 3 && buildingGroup('castle', draft.targetAge === 4 ? '城堡与帝王建筑' : '城堡时代建筑')}
         {buildingGroup('common', '封建与通用建筑')}
       </section>
 
@@ -182,8 +196,12 @@ export function CustomBuildForm({
                 onClick={() =>
                   updateDraft((d) => {
                     let techs = checked ? d.ecoTechs.filter((id) => id !== opt.techId) : [...d.ecoTechs, opt.techId];
-                    if (!checked && opt.techId === 203 && !techs.includes(202)) techs.push(202);
-                    if (checked && opt.techId === 202) techs = techs.filter((id) => id !== 203);
+                    if (!checked) {
+                      for (const pre of TECH_PREREQS[opt.techId] ?? []) if (!techs.includes(pre)) techs.push(pre);
+                    } else {
+                      const deps = new Set(TECH_DEPENDENTS[opt.techId] ?? []);
+                      techs = techs.filter((id) => !deps.has(id));
+                    }
                     return { ...d, ecoTechs: [...new Set(techs)].sort((a, b) => a - b) };
                   })
                 }
@@ -192,6 +210,7 @@ export function CustomBuildForm({
                 {opt.zh}
                 {checked && <Icon name="check" />}
                 {opt.free && <span className="cbo-free">文明免费</span>}
+                {!opt.free && opt.available && TECH_HINT[opt.techId] && <span className="cbo-tech-hint">{TECH_HINT[opt.techId]}</span>}
                 {!opt.available && <span className="cbo-unavailable">不可用</span>}
               </button>
             );
@@ -299,6 +318,25 @@ export function CustomBuildForm({
           <TimelineSettings q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }} noHouses={noHouses} noNeedZh="匈奴不需要" set={setTimelineSetting} />
         </details>
       </section>
+
+      {draft.targetAge === 3 && (
+        <FeudalTransitionCard
+          civ={draft.civ}
+          value={draft.feudalTransition}
+          options={catalog.feudalTransitionUnits}
+          onChange={(feudalTransition) => updateDraft((d) => ({ ...d, feudalTransition }))}
+        />
+      )}
+
+      <MarketStrategyCard
+        civ={draft.civ}
+        targetAge={draft.targetAge}
+        ecoTechs={draft.ecoTechs}
+        hasCastleGoal={hasCastleGoal}
+        market={draft.market}
+        limitCheck={marketLimit}
+        onChange={(market) => updateDraft((d) => ({ ...d, market }))}
+      />
     </div>
   );
 }

@@ -60,6 +60,19 @@ import { HOUSE_ID, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
 import { effectiveGatherRate } from './gatherRate';
 import { createCustomSimRuntime } from './customBuildPlanner/customSimState';
 import type { CustomSimOptions, CustomTimelineTrace } from './customBuildPlanner/types';
+import {
+  createSimMarketState,
+  hasCompletedMarket,
+  MARKET_ASSUMPTION_ZH,
+  MARKET_BUILDING_IDS,
+  type BuildMarketFailureEvent,
+  type BuildMarketTradeEvent,
+} from './buildSimMarket';
+import { MARKET_DATA } from './market';
+import { requiredTrainingUnlockTech } from './trainingUnlocks';
+import { trainingUnitAge } from './availabilityAge';
+export type { BuildMarketFailureEvent, BuildMarketTradeEvent };
+export type SimulateBuildCustom = CustomSimOptions | { includeAgeClickPop: true };
 
 export type Res = 'food' | 'wood' | 'gold' | 'stone';
 export type Stock = Record<Res, number>;
@@ -208,7 +221,7 @@ export interface ErrBand {
 export interface TimelineStep {
   index: number;
   vils: number;
-  action: 'train' | 'build' | 'research' | 'assign' | 'ageup';
+  action: 'train' | 'build' | 'research' | 'assign' | 'ageup' | 'market';
   entity?: { kind: 'unit' | 'tech' | 'building'; id: string };
   startAt: number;
   /** 研究类步骤（升时代、科技）实际开始研究的时刻；界面行时间用它（#3） */
@@ -246,7 +259,7 @@ export interface BuildTimeline {
   civ: string;
   variant: 'aggr' | 'cons' | null;
   params: SimParams & { carryModel: string };
-  ageUps: { age: 'feudal' | 'castle' | 'imperial'; clickAt: number; reachAt: number; errSec: ErrBand }[];
+  ageUps: { age: 'feudal' | 'castle' | 'imperial'; clickAt: number; reachAt: number; errSec: ErrBand; clickVils?: number; clickPop?: number }[];
   steps: TimelineStep[];
   /** 每座建筑（不含自动补的房子）建成时刻；格鲁吉亚起始免费骡车记录at0，按时间排序（#3 护栏用） */
   buildingsDone: { building: number; at: number }[];
@@ -261,6 +274,10 @@ export interface BuildTimeline {
   skippedHouseSteps: number[];
   /** 自定义规划器专用观测；缺省模拟不写入该键。 */
   customTrace?: CustomTimelineTrace;
+  /** 开局市场逐笔成交流水；无市场交易时不写入该键。 */
+  marketTrades?: BuildMarketTradeEvent[];
+  /** 开局市场未成交/余额不足记录；无失败时不写入该键。 */
+  marketFailures?: BuildMarketFailureEvent[];
   model: { version: string; assumptions: string[] };
 }
 
@@ -366,14 +383,24 @@ function legacyCiv(eco: EcoData, civ: string): boolean {
   return v;
 }
 
-function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P: SimParams, custom?: CustomSimOptions) {
+const RESEARCH_SITE_GATE: Record<number, { ids: readonly number[]; label: string }> = {
+  47: { ids: [209], label: '大学' },
+  506: { ids: [82], label: '城堡' },
+  15: { ids: [84, 116, 137], label: '市场' },
+};
+
+function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P: SimParams, custom?: SimulateBuildCustom) {
   const m = baseMods();
   const legacy = legacyCiv(eco, civ);
   // 按 tech 整条判定（#43 Steve）：只要有一条效果是未实现或未分类，这个 tech 的效果一条都不应用，
   // 避免成对效果只生效一半（如鞑靼 704 只有羊 workRate ×0.637 生效，加成变成减益）
   const scope = simScope(eco, [bo], civ);
   const mechanism = civMechanism(civ);
-  const customRuntime = custom === undefined ? undefined : createCustomSimRuntime(custom);
+  const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
+  const customRuntime = fullCustom === undefined ? undefined : createCustomSimRuntime(fullCustom);
+  const includeAgeClickPop = custom !== undefined;
+  const doneTechs = new Set<number>(fullCustom?.initialCompletedTechs ?? []);
+  const marketState = createSimMarketState();
   const builderMultiplier = mechanism.builderMultiplier?.(scope) ?? 1;
   const weiFamily = scope.weiRewards;
   const bengaliFamily = scope.bengaliRewards;
@@ -414,8 +441,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const buildingTime = (id: number, fallback = 0) => {
     const special = mechanism.buildingTime?.(scope, eco, m, id, age, fallback);
     if (special !== undefined) return special;
-    if (customRuntime && custom?.useConstructionTcTime && id === 109)
-      return (custom.constructionTcBuildTime ?? fallback) * (m.timeMul['unit:621'] ?? m.timeMul['unit:109'] ?? 1);
+    if (customRuntime && fullCustom?.useConstructionTcTime && id === 109)
+      return (fullCustom.constructionTcBuildTime ?? fallback) * (m.timeMul['unit:621'] ?? m.timeMul['unit:109'] ?? 1);
     return (eco.buildings[id]?.buildTime ?? fallback) * (m.timeMul['unit:' + id] ?? 1);
   };
   // res 0–3 的黑暗时代条目：若同一文明对该资源也有 res 91–94 条目（波斯、图皮、阿兹特克、西西里），两者是同一加成的两种写法，只算一次；
@@ -428,6 +455,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   // 自动免费科技在 eco 里只留名称（研究时间设为 0 的条目收成 freeTech），效果在到达所需时代时自动生效一次。
   // 只免单项资源的科技保留为 techCost，由普通研究动作收费并应用效果（issue 393）。
   const freeNames = new Set(rows.flatMap((r) => r.effects.filter((e) => e.kind === 'freeTech').map((e) => (e.techName ?? '').toLowerCase())));
+  const freeChemistry = freeNames.has(((eco.techs[47] as { en?: string } | undefined)?.en ?? 'chemistry').toLowerCase());
   const freeIds = new Set<number>();
   for (const [id, et] of Object.entries(eco.ecoTechs)) {
     const row = et as { en?: string; name?: string };
@@ -438,7 +466,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   // 其他文明的真正免费科技保持既有研究动作处理，不在本次费用导出修复中扩展。
   const frankMillFree = !!mechanism.freeResearchOnce;
   const freeApplied = new Set<number>();
-  const applyEcoTech = (id: number, granted: boolean) => {
+  const applyEcoTech = (id: number, granted: boolean, at = 0) => {
     const et = eco.ecoTechs[id];
     if (!et) return;
     if ((granted || frankMillFree) && freeIds.has(id)) {
@@ -447,8 +475,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
     applyEffects(m, et.effects);
     resetRateCache();
-    customRuntime?.onResearchComplete(id);
-    if (granted) customRuntime?.onResearchComplete(id);
+    doneTechs.add(id);
+    customRuntime?.onResearchComplete(id, at);
   };
   const stock: Stock = { ...m.start };
   const alloc = Object.fromEntries((Object.keys(RES_TASK) as Task[]).map((t) => [t, 0])) as Record<Task, number>;
@@ -485,8 +513,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   }
   /** 每座房子（含自动补房）付木开工的时刻，#42 匈奴对比「省下的木头」用 */
   const housePaidAt: number[] = [];
-  const unitQueues = new Map<number, { p: Pending; left: number; unit: number }[]>(); // 训练建筑 → 队列
-  const unitBusy = new Map<string, { job: { p?: Pending; left: number; unit: number }; left: number }>(); // 训练建筑 -> 当前单位剩余时间
+  const unitQueues = new Map<number, { p: Pending; left: number; unit: number; transitionIndex?: number }[]>(); // 训练建筑 → 队列
+  const unitBusy = new Map<string, { job: { p?: Pending; left: number; unit: number; transitionIndex?: number }; left: number }>(); // 训练建筑 -> 当前单位剩余时间
   // TC
   let tcState: { kind: 'vil' | 'research'; left: number; p?: Pending; age?: number; tech?: number } | null = null;
   const tcResearch: Pending[] = [];
@@ -515,7 +543,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   let nextStep = 0;
   const finalVils = Math.max(...bo.steps.map((s) => s.vils));
   const clickVils = (a: number) => bo.steps.find((s) => s.actions.some((x) => x.type === 'ageUp' && x.age === a))?.vils;
-  const ageUps: { age: number; clickAt: number; reachAt: number }[] = [];
+  const ageUps: { age: number; clickAt: number; reachAt: number; clickVils?: number; clickPop?: number }[] = [];
   let researching = false; // 时代研究中（不产村民）
 
   const costOf = (kind: 'unit' | 'building' | 'tech' | 'up', id: number): Stock => {
@@ -584,8 +612,16 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const completeResearch = (p: Pending, t: number) => {
     if (p.a.type !== 'research') return;
     if ((armenians || georgians) && completedResearch.has(p.a.tech)) return;
-    applyEcoTech(p.a.tech, false);
-    customRuntime?.onResearchComplete(p.a.tech);
+    doneTechs.add(p.a.tech);
+    applyEcoTech(p.a.tech, false, t);
+    if (p.a.tech === 506 && civ === 'Hindustanis' && eco.civEcoTechs?.[506]) {
+      applyEffects(
+        m,
+        eco.civEcoTechs[506].effects.filter((e) => e.kind === 'attr' && e.target === 'task:gold'),
+      );
+      resetRateCache();
+    }
+    customRuntime?.onResearchComplete(p.a.tech, t);
     if (georgians) completedResearch.add(p.a.tech);
     if (armenians) {
       completedResearch.add(p.a.tech);
@@ -789,6 +825,121 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     while (payQ.length) {
       const p = payQ[0]!;
       const a = p.a;
+      if (a.type === 'marketTrade') {
+        if (hasCompletedMarket(built)) {
+          if (p.prereq) {
+            const from = r1(p.blockedSince ?? t);
+            const wait = r1(t - (p.blockedSince ?? t));
+            if (wait > 1e-9)
+              stepAnoms[p.step]!.push({
+                type: 'prereq_wait',
+                waitSec: wait,
+                from,
+                to: r1(t),
+                missing: ['市场'],
+                reasonZh: `等市场建成 约 ${wait} 秒`,
+              });
+            p.prereq = false;
+            p.blockedSince = undefined;
+            p.missing = undefined;
+          }
+          const tradeRes = marketState.execute({
+            step: p.step,
+            at: t,
+            resource: a.resource,
+            direction: a.direction,
+            lots: a.lots,
+            civ,
+            doneTechs,
+            stock,
+          });
+          if (tradeRes.failure) {
+            stepAnoms[p.step]!.push({
+              type: 'resource_short',
+              ...(tradeRes.failure.shortfallResource ? { resource: tradeRes.failure.shortfallResource } : {}),
+              shortfall: tradeRes.failure.shortfall,
+              waitSec: 0,
+              from: r1(t),
+              to: r1(t),
+              reasonZh: tradeRes.failure.reasonZh,
+            });
+          }
+          p.paid = true;
+          payQ.shift();
+          finish(p, t);
+          continue;
+        }
+        if (constructions.some((c) => MARKET_BUILDING_IDS.has(c.building))) {
+          p.prereq = true;
+          p.blockedSince ??= t;
+          p.missing = ['市场'];
+          break;
+        }
+        const fail = marketState.recordMissingMarket({
+          step: p.step,
+          at: t,
+          resource: a.resource,
+          direction: a.direction,
+          lots: a.lots,
+          civ,
+          doneTechs,
+          stock,
+        });
+        stepAnoms[p.step]!.push({
+          type: 'prereq_wait',
+          waitSec: 0,
+          from: r1(t),
+          to: r1(t),
+          missing: ['市场'],
+          reasonZh: fail.reasonZh,
+        });
+        p.paid = true;
+        payQ.shift();
+        finish(p, t);
+        continue;
+      }
+      if (a.type === 'research' && (a.tech === 47 || a.tech === 15) && doneTechs.has(a.tech)) {
+        p.paid = true;
+        p.startedAt = r1(t);
+        payQ.shift();
+        finish(p, t);
+        continue;
+      }
+      if (a.type === 'research' && RESEARCH_SITE_GATE[a.tech] && !doneTechs.has(a.tech)) {
+        const gate = RESEARCH_SITE_GATE[a.tech]!;
+        if (gate.ids.some((id) => (built.get(id) ?? 0) > 0)) {
+          if (p.siteBlockedSince !== undefined) {
+            const wait = r1(t - p.siteBlockedSince);
+            if (wait > 1e-9)
+              stepAnoms[p.step]!.push({
+                type: 'prereq_wait',
+                from: r1(p.siteBlockedSince),
+                to: r1(t),
+                waitSec: wait,
+                missing: [gate.label],
+                researchSite: gate.label,
+                reasonZh: `等${gate.label}建成 约 ${wait} 秒`,
+              });
+            p.siteBlockedSince = undefined;
+          }
+        } else if (constructions.some((c) => gate.ids.includes(c.building))) {
+          p.siteBlockedSince ??= t;
+          break;
+        } else {
+          stepAnoms[p.step]!.push({
+            type: 'prereq_wait',
+            waitSec: 0,
+            from: r1(t),
+            to: r1(t),
+            missing: [gate.label],
+            reasonZh: `未研究：流程中尚未建造${gate.label}`,
+          });
+          p.paid = true;
+          payQ.shift();
+          finish(p, t);
+          continue;
+        }
+      }
       if ((armenians?.infrastructure || georgians?.infrastructure) && a.type === 'research') {
         if (completedResearch.has(a.tech)) {
           p.paid = true;
@@ -827,9 +978,81 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const sites = mechanism.researchSites(eco, a.tech, scope);
         if (sites.some((site) => site > 0) && !sites.some((site) => (built.get(site) ?? 0) > 0)) break;
       }
-      // 训练需要建筑；人口检查
+      // 训练需要建筑、解锁科技/时代与人口检查
       if (a.type === 'train') {
         const at = customRuntime?.trainingSitesFor(a.unit) ?? eco.units[a.unit]?.at ?? [];
+        const siteForUnlock = at.find((b) => (built.get(b) ?? 0) > 0) ?? at[0];
+        const unlockTech = requiredTrainingUnlockTech(a.unit, siteForUnlock);
+        if (unlockTech === 47) {
+          const minAge = trainingUnitAge(civ, a.unit, 4);
+          if (age < minAge) {
+            const ageUpInFlight =
+              (tcState?.kind === 'research' && tcState.p?.a.type === 'ageUp' && tcState.p.a.age >= minAge) ||
+              tcResearch.some((q) => q.a.type === 'ageUp' && q.a.age >= minAge);
+            if (ageUpInFlight) {
+              p.prereq = true;
+              p.blockedSince ??= t;
+              p.missing = [minAge === 4 ? '帝王时代' : '城堡时代'];
+              break;
+            }
+            stepAnoms[p.step]!.push({
+              type: 'prereq_wait',
+              waitSec: 0,
+              from: r1(t),
+              to: r1(t),
+              reasonZh: minAge === 4 ? '需到达帝王时代后方可训练' : '需到达城堡时代后方可训练',
+            });
+            p.paid = true;
+            payQ.shift();
+            finish(p, t);
+            continue;
+          }
+        }
+        if (unlockTech !== undefined && !doneTechs.has(unlockTech)) {
+          const unlockInFlight =
+            constructions.some((c) => c.building === -unlockTech) ||
+            (tcState?.kind === 'research' && tcState.p?.a.type === 'research' && tcState.p.a.tech === unlockTech) ||
+            tcResearch.some((q) => q.a.type === 'research' && q.a.tech === unlockTech) ||
+            (unlockTech === 47 &&
+              freeChemistry &&
+              ((tcState?.kind === 'research' && tcState.p?.a.type === 'ageUp' && tcState.p.a.age >= 4) ||
+                tcResearch.some((q) => q.a.type === 'ageUp' && q.a.age >= 4)));
+          const unlockLabel = unlockTech === 47 ? '化学' : unlockTech === 16 ? '无政府' : unlockTech === 483 ? '掠夺者' : '解锁科技';
+          if (unlockInFlight) {
+            p.prereq = true;
+            p.blockedSince ??= t;
+            p.missing = [unlockLabel];
+            break;
+          }
+          stepAnoms[p.step]!.push({
+            type: 'prereq_wait',
+            waitSec: 0,
+            from: r1(t),
+            to: r1(t),
+            missing: [unlockLabel],
+            reasonZh: `未完成解锁科技：${unlockLabel}`,
+          });
+          p.paid = true;
+          payQ.shift();
+          finish(p, t);
+          continue;
+        }
+        if (p.prereq) {
+          const from = r1(p.blockedSince ?? t);
+          const wait = r1(t - (p.blockedSince ?? t));
+          if (wait > 1e-9)
+            stepAnoms[p.step]!.push({
+              type: 'prereq_wait',
+              waitSec: wait,
+              from,
+              to: r1(t),
+              missing: p.missing ?? [],
+              reasonZh: `等${p.missing?.[0] ?? '解锁科技'} 约 ${wait} 秒`,
+            });
+          p.prereq = false;
+          p.blockedSince = undefined;
+          p.missing = undefined;
+        }
         if (!at.some((b) => (built.get(b) ?? 0) > 0)) break;
         if (popUsed() + 1 > popCap) {
           p.blockedSince ??= t;
@@ -908,8 +1131,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         military++;
         const sites = customRuntime?.trainingSitesFor(a.unit) ?? eco.units[a.unit]?.at ?? [];
         const at = sites.find((b) => (built.get(b) ?? 0) > 0)!;
+        const transitionIndex = customRuntime?.noteTransitionQueued(a.unit, at, t);
         const q = unitQueues.get(at) ?? [];
-        q.push({ p, left: 1, unit: a.unit });
+        q.push({ p, left: 1, unit: a.unit, ...(transitionIndex !== undefined ? { transitionIndex } : {}) });
         unitQueues.set(at, q);
       } else if (a.type === 'research' || a.type === 'ageUp') {
         if (a.type === 'research' && eco.techs[a.tech]?.at !== TC) {
@@ -1021,12 +1245,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               ]).cycle,
             };
             unitBusy.set(key, active);
-            customRuntime?.slotStarted(b, slot, job.unit, t, 'explicit');
+            if (job.transitionIndex !== undefined) customRuntime?.noteTransitionStarted(job.transitionIndex, t);
+            else customRuntime?.slotStarted(b, slot, job.unit, t, 'explicit');
           }
           active.left -= TICK;
           if (active.left <= 1e-9) {
             unitBusy.delete(key);
-            customRuntime?.slotFinished(b, slot, active.job.unit, t);
+            if (active.job.transitionIndex !== undefined) customRuntime?.noteTransitionFinished(active.job.transitionIndex, t);
+            else customRuntime?.slotFinished(b, slot, active.job.unit, t);
             if (active.job.unit === eco.fishingShip?.unit) fishingShips++;
             if (!active.job.p && active.job.unit === VILLAGER_UNIT_ID && customRuntime) {
               if (customRuntime.isSteadyObserving() && born >= finalVils) assignObserver();
@@ -1063,7 +1289,21 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             m.grant = { food: 0, wood: 0, gold: 0, stone: 0 };
             for (const id of freeIds) {
               const ta = (eco.ecoTechs[id] as { age?: number } | undefined)?.age ?? 1;
-              if (ta <= age) applyEcoTech(id, true);
+              if (ta <= age) applyEcoTech(id, true, t);
+            }
+            if (age >= 4) {
+              if (freeChemistry && !doneTechs.has(47)) {
+                doneTechs.add(47);
+                customRuntime?.onResearchComplete(47, t);
+              }
+              if (!doneTechs.has(15) && (MARKET_DATA.guilds.civs as readonly string[]).includes(civ) && m.techTime[15]?.set === 0) {
+                const guildCost = costOf('tech', 15);
+                if (guildCost.food === 0 && guildCost.wood === 0 && guildCost.gold === 0 && guildCost.stone === 0) {
+                  applyEcoTech(15, true, t);
+                  doneTechs.add(15);
+                  customRuntime?.onResearchComplete(15, t);
+                }
+              }
             }
             if (bengaliFamily) completeBengaliAge(tcState.p, t);
             customRuntime?.noteAgeReached(a.age, t);
@@ -1085,7 +1325,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (a.type === 'ageUp') {
           time = techTimeOf(100 + a.age - 1);
           researching = true;
-          ageUps.push({ age: a.age, clickAt: r1(t), reachAt: 0 });
+          ageUps.push({ age: a.age, clickAt: r1(t), reachAt: 0, ...(includeAgeClickPop ? { clickVils: born, clickPop: popUsed() } : {}) });
         } else if (a.type === 'research') time = techTimeOf(a.tech);
         p.startedAt = r1(t);
         if (p.queuedAt !== undefined && t - p.queuedAt > 1e-9) {
@@ -1208,7 +1448,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       (customRuntime === undefined || customRuntime.steadyWindowFinished(t))
     )
       break;
-    if (t >= (custom?.maxTimeSec ?? MAX_T)) {
+    if (t >= (fullCustom?.maxTimeSec ?? MAX_T)) {
       timedOut = true;
       break;
     }
@@ -1273,14 +1513,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     end: r1(t),
     huntFoodMul: m.huntFoodMul,
     ...(customTrace ? { customTrace } : {}),
+    ...(marketState.trades.length ? { marketTrades: marketState.trades } : {}),
+    ...(marketState.failures.length ? { marketFailures: marketState.failures } : {}),
   };
 }
 
 const PRIO: Record<Anomaly['type'], number> = { idle_tc: 0, timeout: 1, pop_block: 2, prereq_wait: 3, resource_short: 4, tc_busy: 5 };
 const primary = (acts: Action[]): Pick<TimelineStep, 'action' | 'entity'> => {
-  const a = acts.find((x) => x.type === 'ageUp') ?? acts.find((x) => x.type === 'train' || x.type === 'build' || x.type === 'research' || x.type === 'upgrade');
+  const a =
+    acts.find((x) => x.type === 'ageUp') ??
+    acts.find((x) => x.type === 'marketTrade' || x.type === 'train' || x.type === 'build' || x.type === 'research' || x.type === 'upgrade');
   if (!a) return { action: 'assign' };
   if (a.type === 'ageUp') return { action: 'ageup', entity: { kind: 'tech', id: String(100 + a.age - 1) } };
+  if (a.type === 'marketTrade') return { action: 'market', entity: { kind: 'building', id: '84' } };
   if (a.type === 'train') return { action: 'train', entity: { kind: 'unit', id: String(a.unit) } };
   if (a.type === 'upgrade') return { action: 'research', entity: { kind: 'unit', id: String(a.unit) } };
   if (a.type === 'build') return { action: 'build', entity: { kind: 'building', id: String(a.building) } };
@@ -1295,7 +1540,7 @@ export function simulateBuild(
   eco: EcoData,
   ups: UpgradeData,
   params: Partial<SimParams> = {},
-  custom?: CustomSimOptions,
+  custom?: SimulateBuildCustom,
 ): BuildTimeline {
   const P: SimParams = { ...DEFAULT_PARAMS, ...params };
   P.walkTiles = Math.min(WALK.max, Math.max(WALK.min, Math.round(P.walkTiles)));
@@ -1307,9 +1552,11 @@ export function simulateBuild(
     bo = stripHouses(bo);
     P.autoHouses = false;
   }
+  const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
+  const skipErrorBand = !!fullCustom?.skipErrorBand;
   const R = runOnce(bo, civ, eco, ups, P, custom);
-  const near = custom?.skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, custom);
-  const far = custom?.skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, custom);
+  const near = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, custom);
+  const far = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, custom);
   const band = (x: number | null, n: number | null, f: number | null): ErrBand => ({
     early: x === null || n === null ? 0 : r1(Math.max(0, x - n)),
     late: x === null || f === null ? 0 : r1(Math.max(0, f - x)),
@@ -1336,8 +1583,16 @@ export function simulateBuild(
   const ageUps = R.ageUps.map((a) => {
     const n = near.ageUps.find((x) => x.age === a.age);
     const f = far.ageUps.find((x) => x.age === a.age);
-    return { age: AGE_NAME[a.age as 2 | 3 | 4], clickAt: a.clickAt, reachAt: a.reachAt, errSec: band(a.reachAt, n?.reachAt ?? null, f?.reachAt ?? null) };
+    return {
+      age: AGE_NAME[a.age as 2 | 3 | 4],
+      clickAt: a.clickAt,
+      reachAt: a.reachAt,
+      errSec: band(a.reachAt, n?.reachAt ?? null, f?.reachAt ?? null),
+      ...(a.clickVils !== undefined ? { clickVils: a.clickVils } : {}),
+      ...(a.clickPop !== undefined ? { clickPop: a.clickPop } : {}),
+    };
   });
+  const hasMarketActions = bo.steps.some((st) => st.actions.some((a) => a.type === 'marketTrade'));
   return {
     buildId: input.id,
     villagerEvents: R.villagerEvents,
@@ -1354,6 +1609,8 @@ export function simulateBuild(
     anomalies: steps.flatMap((s) => s.anomalies).sort((a, b) => PRIO[a.type] - PRIO[b.type] || a.from - b.from),
     tcIdleTotal: R.tcIdleTotal,
     ...(R.customTrace ? { customTrace: R.customTrace } : {}),
+    ...(R.marketTrades ? { marketTrades: R.marketTrades } : {}),
+    ...(R.marketFailures ? { marketFailures: R.marketFailures } : {}),
     model: {
       version: MODEL_VERSION,
       assumptions: [
@@ -1362,6 +1619,7 @@ export function simulateBuild(
         ...(bo.steps.some((st) => st.actions.some((a) => a.type === 'train' && a.unit === 13))
           ? ['渔船训练完成后按深海鱼任务倍率采集；往返距离使用走路距离参数、速度使用渔船自身速度。不模拟鱼耗尽、转渔网或受袭损失。']
           : []),
+        ...(hasMarketActions ? [MARKET_ASSUMPTION_ZH] : []),
       ],
     },
   };

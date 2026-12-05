@@ -431,7 +431,8 @@
 }
 
 .bo-mode-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin: var(--space-2) 0 var(--space-3);
   padding: 3px;
@@ -442,7 +443,7 @@
 }
 .bo-mode-tab {
   scroll-margin-top: calc(var(--nav-h) + var(--space-3));
-  flex: 1;
+  min-width: 0;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -456,6 +457,10 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+}
+.bo-mode-icon {
+  display: inline-flex;
+  align-items: center;
 }
 .bo-mode-tab.is-active {
   background: var(--color-accent);
@@ -489,8 +494,11 @@
 @media (max-width: 600px) {
   .bo-mode-bar {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
+  }
+  .bo-mode-icon {
+    display: none;
   }
   .bo-mode-tab {
     padding-inline: 6px;

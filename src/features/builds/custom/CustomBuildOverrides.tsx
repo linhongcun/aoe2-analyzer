@@ -14,9 +14,9 @@ import {
 } from './plannerAdapter';
 
 const RES_ZH: Record<Res, string> = { food: '食', wood: '木', gold: '金', stone: '石' };
-const PHASE_ZH: Record<CustomPhase, string> = { dark: '黑暗末期', feudal: '封建过渡', castle: '城堡落地' };
+const PHASE_ZH: Record<CustomPhase, string> = { dark: '黑暗末期', feudal: '封建过渡', castle: '城堡落地', imperial: '帝王落地' };
 const RES4: Res[] = ['food', 'wood', 'gold', 'stone'];
-type ScalarKey = 'feudalClickVils' | 'feudalAddedVils' | 'stoneStartVil' | 'goldStartVil' | 'heavyBuilders';
+type ScalarKey = 'feudalClickVils' | 'feudalAddedVils' | 'castleAddedVils' | 'stoneStartVil' | 'goldStartVil' | 'heavyBuilders';
 
 function SmallStepper({
   label,
@@ -85,6 +85,7 @@ export function CustomBuildOverrides({
     Object.values({
       fv: ov.feudalClickVils,
       fev: ov.feudalAddedVils,
+      cav: ov.castleAddedVils,
       st: ov.stoneStartVil,
       gd: ov.goldStartVil,
       hb: ov.heavyBuilders,
@@ -95,10 +96,11 @@ export function CustomBuildOverrides({
   const deltaSec = baselineAt !== null && currentAt !== null ? Math.round(baselineAt - currentAt) : 0;
 
   const fv = ov.feudalClickVils ?? recommendations.feudalClickVils;
-  const fev = draft.targetAge === 3 ? (ov.feudalAddedVils ?? recommendations.feudalAddedVils) : 0;
+  const fev = draft.targetAge >= 3 ? (ov.feudalAddedVils ?? recommendations.feudalAddedVils) : 0;
+  const cav = draft.targetAge === 4 ? (ov.castleAddedVils ?? recommendations.castleAddedVils) : 0;
   const recStone = recommendations.stoneStartVil < 60 ? recommendations.stoneStartVil : fv;
   const recGold = recommendations.goldStartVil < 60 ? recommendations.goldStartVil : fv;
-  const baseMiningMax = draft.targetAge === 3 ? Math.min(60, fv + fev) : fv;
+  const baseMiningMax = draft.targetAge >= 3 ? Math.min(60, fv + fev) : fv;
   const stoneMax = Math.min(60, Math.max(baseMiningMax, recStone, ov.stoneStartVil ?? 0));
   const goldMax = Math.min(60, Math.max(baseMiningMax, recGold, ov.goldStartVil ?? 0));
   const showStone = resultUsesResource(result, 'stone', baseline) || ov.stoneStartVil !== undefined;
@@ -109,8 +111,8 @@ export function CustomBuildOverrides({
     const notices: string[] = [];
     if (key === 'feudalClickVils' || key === 'feudalAddedVils') {
       const nextFv = key === 'feudalClickVils' ? value : fv;
-      const nextFev = draft.targetAge === 3 ? (key === 'feudalAddedVils' ? value : fev) : 0;
-      const nextCap = draft.targetAge === 3 ? Math.min(60, nextFv + nextFev) : nextFv;
+      const nextFev = draft.targetAge >= 3 ? (key === 'feudalAddedVils' ? value : fev) : 0;
+      const nextCap = draft.targetAge >= 3 ? Math.min(60, nextFv + nextFev) : nextFv;
       if (ov.stoneStartVil !== undefined && ov.stoneStartVil > nextCap) {
         patch.stoneStartVil = Math.max(8, nextCap);
         notices.push(`采石切入已随上限下夹为第 ${patch.stoneStartVil} 民。`);
@@ -123,13 +125,17 @@ export function CustomBuildOverrides({
     updateOverrides(patch, notices.length ? notices.join(' ') : undefined);
   };
 
-  const phases = useMemo(() => (draft.targetAge === 2 ? ['dark', 'feudal'] : ['dark', 'feudal', 'castle']) as CustomPhase[], [draft.targetAge]);
+  const phases = useMemo(
+    () => (draft.targetAge === 2 ? ['dark', 'feudal'] : draft.targetAge === 3 ? ['dark', 'feudal', 'castle'] : ['dark', 'feudal', 'castle', 'imperial']) as CustomPhase[],
+    [draft.targetAge],
+  );
   const activeSplits = useMemo(() => {
     const fromCurrent = result.order ? recommendationsFromResult(result).phaseSplits : {};
     const out: Record<CustomPhase, Record<Res, number>> = {
       dark: { food: 0, wood: 0, gold: 0, stone: 0 },
       feudal: { food: 0, wood: 0, gold: 0, stone: 0 },
       castle: { food: 0, wood: 0, gold: 0, stone: 0 },
+      imperial: { food: 0, wood: 0, gold: 0, stone: 0 },
     };
     for (const phase of phases) out[phase] = cloneSplit(fromCurrent[phase] ?? recommendations.phaseSplits[phase]);
     return out;
@@ -140,6 +146,7 @@ export function CustomBuildOverrides({
       dark: { food: 0, wood: 0, gold: 0, stone: 0 },
       feudal: { food: 0, wood: 0, gold: 0, stone: 0 },
       castle: { food: 0, wood: 0, gold: 0, stone: 0 },
+      imperial: { food: 0, wood: 0, gold: 0, stone: 0 },
     };
     for (const phase of phases) out[phase] = cloneSplit(ov.phaseSplits?.[phase] ?? activeSplits[phase]);
     return out;
@@ -190,8 +197,11 @@ export function CustomBuildOverrides({
       </div>
       <div className="cbo-override-grid">
         <SmallStepper label="点封建村民" value={fv} min={14} max={40} rec={recommendations.feudalClickVils} onChange={(n) => setScalar('feudalClickVils', n)} />
-        {draft.targetAge === 3 && (
+        {draft.targetAge >= 3 && (
           <SmallStepper label="封建补民" value={fev} min={0} max={15} rec={recommendations.feudalAddedVils} onChange={(n) => setScalar('feudalAddedVils', n)} />
+        )}
+        {draft.targetAge === 4 && (
+          <SmallStepper label="城堡补民" value={cav} min={0} max={15} rec={recommendations.castleAddedVils} onChange={(n) => setScalar('castleAddedVils', n)} />
         )}
         {showStone && (
           <SmallStepper label="采石切入" value={ov.stoneStartVil ?? recStone} min={8} max={stoneMax} rec={recStone} onChange={(n) => setScalar('stoneStartVil', n)} />

@@ -23,7 +23,8 @@ export type Action =
   /** 单位升级（如民兵 → 武士），unit 为升级后的单位 id */
   | { type: 'upgrade'; unit: number }
   | { type: 'ageUp'; age: 2 | 3 | 4 }
-  | { type: 'lure'; target: 'boar' | 'deer'; count?: number };
+  | { type: 'lure'; target: 'boar' | 'deer'; count?: number }
+  | { type: 'marketTrade'; resource: 'Food' | 'Wood' | 'Stone'; direction: 'buy' | 'sell'; lots: number };
 
 export interface Split {
   food: number;
@@ -157,6 +158,15 @@ export function checkShape(bo: unknown): string[] {
           case 'lure':
             if (!['boar', 'deer'].includes(a.target as string)) e.push(`${q} lure.target 无效`);
             break;
+          case 'marketTrade':
+            if (
+              !['Food', 'Wood', 'Stone'].includes(a.resource as string) ||
+              !['buy', 'sell'].includes(a.direction as string) ||
+              !isInt(a.lots, 1) ||
+              a.lots > 10
+            )
+              e.push(`${q} marketTrade 字段无效`);
+            break;
           default:
             e.push(`${q} 未知动作 ${String(a.type)}`);
         }
@@ -253,6 +263,7 @@ export function checkSemantics(bo: BuildOrder, ref: RefData, options: CheckSeman
           if (st.phase !== (['', '', 'feudal-click', 'castle-click', 'imperial-click'] as const)[a.age]) e.push(`${p}：ageUp 所在步骤应标记 phase`);
           break;
         case 'lure':
+        case 'marketTrade':
           break;
       }
     }

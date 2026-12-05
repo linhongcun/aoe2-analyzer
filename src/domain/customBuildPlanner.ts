@@ -5,11 +5,15 @@ export { computeSteadyState, naturalFoodBudget, farmCapacityModel, FORAGE_BUSH_F
 export { generateCandidateOrder } from './customBuildPlanner/planGenerator';
 export { makeCustomSimOptions } from './customBuildPlanner/planHelpers';
 export { CUSTOM_BUILD_SCHEMA_VERSION } from './customBuildPlanner/types';
+export { hasFreeChemistry, hasFreeGuilds, imperialPrereqIds } from './customBuildPlanner/planImperial';
+export { marketStonePlan } from './customBuildPlanner/planAdvanced';
 export type {
   BuilderPlan,
   CustomBuildGoal,
   CustomBuildOverrides,
   CustomFarmConfig,
+  CustomMarketGoal,
+  CustomMarketOrder,
   CustomPhase,
   CustomPhaseSplits,
   CustomBuildPlanResult,
@@ -20,12 +24,19 @@ export type {
   CustomTimelineTrace,
   CustomSteadyProductionSlot,
   FarmCapacityModel,
+  FastImperialMilestones,
+  FeudalTransitionGoal,
+  FeudalTransitionMilestones,
   FoodBudgetReport,
   GoalValidationError,
   IterationTraceRow,
+  MarketStrategy,
+  MarketTimelineSummary,
+  MarketTradeTiming,
   MilestoneBuildingGoal,
   NaturalFoodConfig,
   NormalizedCustomBuildGoal,
+  NormalizedMarketGoal,
   PlanAttemptSummary,
   PlanBlocker,
   PlanParams,
@@ -35,5 +46,6 @@ export type {
   SteadyProductionGoal,
   SteadyProductionLineSummary,
   SteadyStateSummary,
+  TransitionBatch,
   ValidationResult,
 } from './customBuildPlanner/types';

@@ -10,6 +10,9 @@ import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineMod
 import { customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
 import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
+import { ResultAdvancedNodes } from './ResultAdvancedNodes';
+import { SaveBuildDialogBar } from './SaveBuildDialogBar';
+import type { SavedCustomBuild } from './savedBuildsStore';
 
 const RES4 = ['food', 'wood', 'gold', 'stone'] as const;
 const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as const;
@@ -25,11 +28,13 @@ export function CustomBuildResult({
   core,
   ctx,
   hasInvalidSplitInput,
+  suppressAlert = false,
   updateOverrides,
   resetOverrides,
   markSplitInvalid,
   setStep,
   onEdit,
+  onBuildSaved,
 }: {
   draft: CustomBuildDraft;
   result: CustomBuildPlanResult;
@@ -39,17 +44,21 @@ export function CustomBuildResult({
   core: Core;
   ctx: PlannerContext;
   hasInvalidSplitInput: boolean;
+  suppressAlert?: boolean;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
   markSplitInvalid: (phase: string, message: string | null) => void;
   setStep: (step: number | null) => void;
   onEdit: () => void;
+  onBuildSaved: (item: SavedCustomBuild, meta: { overwritten: boolean; memoryFallback: boolean; total: number }) => void;
 }) {
   const timeline = result.timeline ?? null;
   const order = result.order ?? result.bestAttempt?.order ?? null;
   const unitNames = useMemo(() => Object.fromEntries(core.units.map((u) => [String(u.id), u.zh])), [core]);
   const v = useMemo(() => (timeline ? buildView(timeline, (id) => unitNames[id] ?? id) : null), [timeline, unitNames]);
   const [showAssume, setShowAssume] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const blocked = result.status !== 'feasible' || hasInvalidSplitInput;
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
   useEffect(() => {
@@ -60,10 +69,10 @@ export function CustomBuildResult({
   const copy = () => {
     if (!blocked) void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
   };
-  const goal = result.goal as { targetAge: 2 | 3; civ: string };
+  const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
   const targetZh = AGE_SHORT_ZH[goal.targetAge]!;
   const timing = targetAgeTiming(result);
-  const ageView = v?.ages.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'));
+  const ageView = v?.ages.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : goal.targetAge === 3 ? 'castle' : 'imperial'));
   const milestone = result.milestones;
   const heavyEvents = (result.trace?.buildingEvents ?? []).filter((x) => [82, 109, 1251].includes(x.building));
   const builders = heavyEvents[0]?.builders ?? 0;
@@ -138,11 +147,36 @@ export function CustomBuildResult({
           <button type="button" onClick={onEdit}>
             修改目标
           </button>
+          <button type="button" className="cbo-save-trigger" onClick={() => setSaveOpen((x) => !x)}>
+            <Icon name="scroll" /> 保存方案
+          </button>
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
             <Icon name="copy" /> 复制链接
           </button>
         </div>
       </header>
+      {saveOpen && (
+        <SaveBuildDialogBar
+          draft={draft}
+          defaultName={`${civ?.zh ?? '通用'} ${targetZh}自定义`}
+          onClose={() => setSaveOpen(false)}
+          onSaved={(item, meta) => {
+            setSaveFeedback(
+              meta.memoryFallback
+                ? `已将「${item.name}」暂存至当前会话内存（本地存储受限，刷新后将丢失）。`
+                : meta.overwritten
+                  ? `已覆盖保存「${item.name}」（共 ${meta.total} 套收藏）。`
+                  : `已保存「${item.name}」至本地收藏（共 ${meta.total} 套）。`,
+            );
+            onBuildSaved(item, meta);
+          }}
+        />
+      )}
+      {saveFeedback && (
+        <p className="cbo-share-status" role="status">
+          {saveFeedback}
+        </p>
+      )}
       {blocked && (
         <p id="cbo-share-disabled-note" className="note">
           当前方案阻断不可行，修正约束后可复制分享链接。
@@ -168,7 +202,7 @@ export function CustomBuildResult({
         </div>
       )}
       {result.status !== 'feasible' && (
-        <div className="cbo-banner is-alert" role="alert">
+        <div className="cbo-banner is-alert" role={suppressAlert ? 'status' : 'alert'}>
           <Icon name="circle-alert" />
           <div>
             <strong>
@@ -277,6 +311,7 @@ export function CustomBuildResult({
               </span>
             </section>
           </div>
+          <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && (
             <ol className="cbo-turning">
               {result.feasibilityNotes.slice(0, 3).map((x) => (
@@ -316,6 +351,9 @@ export function CustomBuildResult({
           <div className="cbo-mobile-actions">
             <button type="button" onClick={onEdit}>
               改目标
+            </button>
+            <button type="button" onClick={() => setSaveOpen(true)}>
+              保存方案
             </button>
             <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
               <Icon name="copy" /> 复制链接

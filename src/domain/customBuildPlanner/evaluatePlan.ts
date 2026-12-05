@@ -3,6 +3,7 @@ import type { BuildTimeline, EcoData, Res, Stock } from '../buildSim';
 import type { NormalizedCustomBuildGoal, PlanBlocker, PlanParams, PopSnapshot } from './types';
 import { computeSteadyState, naturalFoodBudget, withActualLanding } from './steadyState';
 import { HEAVY_IDS, postTargetBuildVils, startVillagersFor, totalBuildingStoneNeed } from './planHelpers';
+import { allocateLanding, checkPhaseSplitConflicts, computeAdvancedSeeds, evaluateMarketBlockers, targetAgeKey, type TargetAgeKey } from './evaluateAdvanced';
 
 const RES: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const stockSum = (x: Stock) => x.food + x.wood + x.gold + x.stone;
@@ -17,51 +18,22 @@ export const makeBlocker = (
   shortfall = 0,
 ): PlanBlocker => ({ code, reasonZh, suggestionZh, resource, stepIndex, at, shortfall });
 
-function allocateLanding(total: number, exact: Record<Res, number>, lock: Partial<Record<Res, number>> = {}): Stock {
-  const out: Stock = { food: 0, wood: 0, gold: 0, stone: 0 };
-  let used = 0;
-  for (const r of RES) {
-    if (lock[r] !== undefined) {
-      out[r] = Math.max(0, Math.floor(lock[r]!));
-      used += out[r];
-    }
-  }
-  const unlocked = RES.filter((r) => lock[r] === undefined);
-  if (unlocked.length === 0) return out;
-  const needOrder = [...unlocked].sort((a, b) => exact[b] - exact[a]);
-  for (const r of needOrder) {
-    const floorNeed = Math.ceil(Math.max(0, exact[r] - 1e-9));
-    const give = Math.min(floorNeed, Math.max(0, total - used));
-    out[r] = give;
-    used += give;
-  }
-  let rem = Math.max(0, total - used);
-  if (rem > 0 && lock.wood === undefined && exact.food > 0) {
-    out.wood += 1;
-    rem -= 1;
-  }
-  const exactUnlocked = unlocked.reduce((s, r) => s + exact[r], 0);
-  for (let i = 0; i < rem; i++) {
-    let best: Res = unlocked[0]!;
-    let worst = -Infinity;
-    for (const r of unlocked) {
-      const target = exactUnlocked > 1e-9 ? (exact[r] / exactUnlocked) * total : total / unlocked.length;
-      const deficit = target - out[r];
-      if (deficit > worst) {
-        worst = deficit;
-        best = r;
-      }
-    }
-    out[best] += 1;
-  }
-  return out;
-}
-
-function plannedFinalVils(goal: NormalizedCustomBuildGoal, click: number, added: number, heavyBuilders: number, eco: EcoData): number {
+function plannedFinalVils(
+  goal: NormalizedCustomBuildGoal,
+  click: number,
+  added: number,
+  castleAdded: number,
+  heavyBuilders: number,
+  eco: EcoData,
+): number {
   const ov = goal.overrides;
   if (goal.targetAge === 2) {
     if (ov.feudalAddedVils !== undefined) return click + ov.feudalAddedVils;
     return click + postTargetBuildVils(goal, heavyBuilders, eco);
+  }
+  if (goal.targetAge === 4) {
+    const freeCastle = goal.civ === 'Bengalis' ? 2 : 0;
+    return click + added + Math.max(freeCastle, castleAdded) + postTargetBuildVils(goal, heavyBuilders, eco);
   }
   return click + added + postTargetBuildVils(goal, heavyBuilders, eco);
 }
@@ -81,6 +53,7 @@ export function initialParams(
 
   let click: number;
   let added: number;
+  let castleAdded = 0;
   if (goal.targetAge === 2) {
     const baseMin = steady.requiredVillagersExact.gold > 0 ? 19 : 18;
     const minAge2 = Math.max(baseMin, startVils + (steady.requiredVillagersExact.gold > 0 ? 16 : 15));
@@ -98,55 +71,47 @@ export function initialParams(
       added = Math.max(2, needCastleClick - click);
     }
   }
+  const netStoneBase = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
+  let defaultStoneStart = netStoneBase > 0 ? Math.max(16, Math.min(click - 2, netStoneBase >= 600 ? 17 : 20)) : 60;
+  let defaultGoldStart = goal.targetAge >= 3 ? Math.max(15, Math.min(click - 1, 20)) : steady.landingVillagers.gold > 0 ? click + 1 : 60;
+  let extraPreFood = 0;
+  if (goal.targetAge === 4 || goal.feudalTransition || goal.market.strategy !== 'none') {
+    const adv = computeAdvancedSeeds({ goal, eco, startVils, totalSteady, postVils, defaultClick: click, defaultAdded: added, defaultGoldStart, defaultStoneStart });
+    ({ click, added, castleAdded, goldStart: defaultGoldStart, stoneStart: defaultStoneStart, extraPreFood } = adv);
+  }
   if (ov.feudalClickVils !== undefined) click = ov.feudalClickVils;
   if (ov.feudalAddedVils !== undefined) added = ov.feudalAddedVils;
   else if (goal.targetAge === 3 && click + added + postVils < totalSteady) added = Math.min(15, Math.max(added, totalSteady - click - postVils));
   else if (goal.targetAge === 2 && ov.feudalClickVils === undefined && click + postVils < totalSteady) click = Math.min(40, totalSteady - postVils);
+  if (ov.castleAddedVils !== undefined) castleAdded = ov.castleAddedVils;
+  else if (goal.targetAge === 4 && click + added + castleAdded + postVils < totalSteady)
+    castleAdded = Math.min(15, Math.max(castleAdded, totalSteady - click - added - postVils));
 
-  const castleClick = goal.targetAge === 3 ? click + added : click;
-  const finalVils = plannedFinalVils(goal, click, added, heavyBuilders, eco);
+  const castleClick = goal.targetAge >= 3 ? click + added : click;
+  const freeCastle = goal.targetAge === 4 && goal.civ === 'Bengalis' ? 2 : 0;
+  const imperialClick = goal.targetAge === 4 ? castleClick + Math.max(freeCastle, castleAdded) : castleClick;
+  const finalVils = plannedFinalVils(goal, click, added, castleAdded, heavyBuilders, eco);
 
   const darkLock = ov.phaseSplits?.dark ?? {};
   const feudalLock = ov.phaseSplits?.feudal ?? {};
   const castleLock = ov.phaseSplits?.castle ?? {};
-  const sumLock = (m: Partial<Record<Res, number>>) => RES.reduce((s, r) => s + (m[r] ?? 0), 0);
-  const allLocked = (m: Partial<Record<Res, number>>) => RES.every((r) => m[r] !== undefined);
-  const feudalAvail = goal.targetAge === 3 ? castleClick : finalVils;
-  let conflict: PlanBlocker | null = null;
-  if (sumLock(darkLock) > click || (allLocked(darkLock) && sumLock(darkLock) !== click))
-    conflict = makeBlocker(
-      'override_conflict',
-      `黑暗阶段覆写分配之和 ${sumLock(darkLock)} 与点封村民数 ${click} 冲突。`,
-      '调低或放开至少一项黑暗分配，或调整点封村民数。',
-    );
-  else if (sumLock(feudalLock) > feudalAvail || (allLocked(feudalLock) && sumLock(feudalLock) !== feudalAvail))
-    conflict = makeBlocker(
-      'override_conflict',
-      `封建阶段覆写分配之和 ${sumLock(feudalLock)} 与封建可用村民数 ${feudalAvail} 冲突。`,
-      '调低或放开至少一项封建分配，或调整封建村民数。',
-    );
-  else if (sumLock(castleLock) > finalVils || (allLocked(castleLock) && sumLock(castleLock) !== finalVils))
-    conflict = makeBlocker(
-      'override_conflict',
-      `城堡阶段覆写分配之和 ${sumLock(castleLock)} 与落地总村民数 ${finalVils} 冲突。`,
-      '放开至少一项城堡资源覆写或使四项之和匹配落地村民数。',
-    );
+  const imperialLock = ov.phaseSplits?.imperial ?? {};
+  const feudalAvail = goal.targetAge >= 3 ? castleClick : finalVils;
+  const castleAvail = goal.targetAge === 4 ? imperialClick : finalVils;
+  const conflict = checkPhaseSplitConflicts({ targetAge: goal.targetAge, click, feudalAvail, castleAvail, finalVils, darkLock, feudalLock, castleLock, imperialLock });
 
-  const landingLock = goal.targetAge === 3 ? castleLock : feudalLock;
+  const landingLock = goal.targetAge === 4 ? imperialLock : goal.targetAge === 3 ? castleLock : feudalLock;
   const landing = allocateLanding(finalVils, steady.requiredVillagersExact, landingLock);
 
   const preTargetFoodNeed =
-    goal.targetAge === 2 ? Math.max(2520, (click - startVils) * 50 + 500 + 1150) : Math.max(2700, (castleClick - startVils) * 50 + 500 + 800 + 450);
-  const estTransition = Math.max(1, Math.min(6, Math.ceil(Math.max(0, preTargetFoodNeed - netNaturalFood) / Math.max(1, farmBaseCap))));
-
-  const netStone = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
-  const defaultStoneStart = netStone > 0 ? Math.max(16, Math.min(click - 2, netStone >= 600 ? 17 : 20)) : 60;
-  const defaultGoldStart = goal.targetAge === 3 ? Math.max(15, Math.min(click - 1, 20)) : landing.gold > 0 ? click + 1 : 60;
+    (goal.targetAge === 2 ? Math.max(2520, (click - startVils) * 50 + 500 + 1150) : Math.max(2700, (castleClick - startVils) * 50 + 500 + 800 + 450)) + extraPreFood;
+  const estTransition = Math.max(1, Math.min(7, Math.ceil(Math.max(0, preTargetFoodNeed - netNaturalFood) / Math.max(1, farmBaseCap))));
 
   return {
     params: {
       feudalClickVils: click,
       feudalAddedVils: added,
+      ...(goal.targetAge === 4 ? { castleAddedVils: castleAdded } : {}),
       stoneStartVil: ov.stoneStartVil ?? defaultStoneStart,
       goldStartVil: ov.goldStartVil ?? defaultGoldStart,
       heavyBuilders,
@@ -164,13 +129,21 @@ function popAt(timeline: BuildTimeline, at: number, startVils: number): PopSnaps
   const bonusVils = (timeline.bonusVillagerEvents ?? []).filter((e) => e.at <= at + 1e-9).reduce((s, e) => s + e.count, 0);
   const villagers = startVils + paidVils + bonusVils;
   const milTrained = (timeline.customTrace?.productionBatches ?? []).filter((b) => b.unitId !== 83 && b.startedAt <= at + 1e-9).length;
-  const military = 1 + milTrained;
+  const transitionMil = (timeline.customTrace?.transitionBatches ?? []).filter((b) => b.queuedAt <= at + 1e-9).length;
+  const military = 1 + milTrained + transitionMil;
   return { villagers, military, totalPop: villagers + military };
 }
 
-export function milestonePop(timeline: BuildTimeline, age: 'feudal' | 'castle', kind: 'clickAt' | 'reachAt', startVils: number) {
+export function milestonePop(timeline: BuildTimeline, age: TargetAgeKey, kind: 'clickAt' | 'reachAt', startVils: number) {
   const row = timeline.ageUps.find((x) => x.age === age);
-  return row ? { at: row[kind], pop: popAt(timeline, row[kind], startVils) } : null;
+  if (!row) return null;
+  if (kind === 'clickAt' && row.clickVils !== undefined && row.clickPop !== undefined) {
+    return {
+      at: row.clickAt,
+      pop: { villagers: row.clickVils, military: Math.max(1, row.clickPop - row.clickVils), totalPop: row.clickPop },
+    };
+  }
+  return { at: row[kind], pop: popAt(timeline, row[kind], startVils) };
 }
 
 export function evaluatePlan(
@@ -195,9 +168,15 @@ export function evaluatePlan(
     out.push(makeBlocker('pop_block', `目标时代前卡房 ${trace!.preTargetAgePopBlockSec.toFixed(1)} 秒。`, '提前房屋建造并留足木材。', 'wood'));
 
   // C5: 到达目标时代 + 目标建筑完工座数 >= count + 重型开工延迟 <= 2s
-  const targetAgeRow = timeline.ageUps.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'));
+  const targetAgeRow = timeline.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge));
   if (!targetAgeRow) out.push(makeBlocker('resource_short', '未到达目标时代。', '增加关键资源采集或调整目标人口。'));
   const targetAt = targetAgeRow?.reachAt;
+  out.push(...evaluateMarketBlockers(goal, timeline));
+  if (goal.feudalTransition) {
+    const doneFt = (trace?.transitionBatches ?? []).filter((b) => b.doneAt !== null).length;
+    if (doneFt < goal.feudalTransition.count)
+      out.push(makeBlocker('steady_gap', `封建过渡兵仅完成 ${doneFt}/${goal.feudalTransition.count} 个。`, '增加封建补民或对应资源采集。', 'food'));
+  }
 
   for (const need of goal.requiredBuildings) {
     const doneCount = timeline.buildingsDone.filter((x) => x.building === need.buildingId).length;
@@ -313,10 +292,11 @@ export function applyFeedback(
   const ov = goal.overrides;
   const darkLock = ov.phaseSplits?.dark ?? {};
   const feudalLock = ov.phaseSplits?.feudal ?? {};
-  const landingLock = goal.targetAge === 3 ? (ov.phaseSplits?.castle ?? {}) : feudalLock;
+  const castleLock = ov.phaseSplits?.castle ?? {};
+  const landingLock = goal.targetAge === 4 ? (ov.phaseSplits?.imperial ?? {}) : goal.targetAge === 3 ? castleLock : feudalLock;
   const allLocked = (m: Partial<Record<Res, number>>) => RES.every((r) => m[r] !== undefined);
   const syncLandingTotal = (prefer: Res): boolean => {
-    const wantTotal = plannedFinalVils(goal, params.feudalClickVils, params.feudalAddedVils, params.heavyBuilders, eco);
+    const wantTotal = plannedFinalVils(goal, params.feudalClickVils, params.feudalAddedVils, params.castleAddedVils ?? 0, params.heavyBuilders, eco);
     let diff = wantTotal - stockSum(params.landing);
     while (diff > 0) {
       const target = landingLock[prefer] === undefined ? prefer : RES.find((r) => landingLock[r] === undefined);
@@ -336,11 +316,15 @@ export function applyFeedback(
   };
   const addTotalVil = (to: Res): boolean => {
     if (allLocked(landingLock)) return false;
-    if (goal.targetAge === 3 && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 15) {
+    if (goal.targetAge === 4 && ov.castleAddedVils === undefined && !allLocked(castleLock) && (params.castleAddedVils ?? 0) < 15) {
+      params.castleAddedVils = (params.castleAddedVils ?? 4) + 1;
+      return syncLandingTotal(to);
+    }
+    if (goal.targetAge >= 3 && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 15) {
       params.feudalAddedVils += 1;
       return syncLandingTotal(to);
     }
-    if (ov.feudalClickVils === undefined && !allLocked(darkLock) && !(goal.targetAge === 3 && allLocked(feudalLock)) && params.feudalClickVils < 40) {
+    if (ov.feudalClickVils === undefined && !allLocked(darkLock) && !(goal.targetAge >= 3 && allLocked(feudalLock)) && params.feudalClickVils < 40) {
       params.feudalClickVils += 1;
       return syncLandingTotal(to);
     }
@@ -374,11 +358,11 @@ export function applyFeedback(
     if (changed && !escalate) return true;
   }
 
-  const goldB = blockers.find((b) => b.resource === 'gold' && (b.shortfall === 0 || b.shortfall >= 25));
+  const goldB = blockers.find((b) => b.resource === 'gold' && (b.shortfall === 0 || b.shortfall >= 25 || b.code === 'market_shortfall'));
   if (goldB) {
-    const targetAt = timeline?.ageUps.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : 'castle'))?.reachAt;
-    const preTarget = goldB.at !== null && targetAt !== undefined && goldB.at < targetAt;
-    if (preTarget && goldB.shortfall >= 25 && ov.goldStartVil === undefined && params.goldStartVil > 14) {
+    const targetAt = timeline?.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge))?.reachAt;
+    const preTarget = goldB.at !== null && targetAt !== undefined && goldB.at <= targetAt + 1e-9;
+    if (preTarget && (goldB.shortfall >= 25 || goldB.code === 'market_shortfall') && ov.goldStartVil === undefined && params.goldStartVil > 14) {
       const step = Math.max(2, Math.ceil((goldB.shortfall || 80) / 80));
       params.goldStartVil = Math.max(14, params.goldStartVil - step);
       changed = true;
@@ -386,17 +370,37 @@ export function applyFeedback(
     if (changed && !escalate) return true;
   }
 
+  const targetAt = timeline?.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge))?.reachAt;
+  const steadyDeficitRes = [...RES]
+    .filter((r) => steady.totalSpendPerMin[r] > 1e-9 && params.landing[r] * steady.incomePerVilPerMin[r] + 1e-9 < steady.totalSpendPerMin[r] * 0.98)
+    .sort(
+      (a, b) =>
+        (steady.totalSpendPerMin[b] - params.landing[b] * steady.incomePerVilPerMin[b]) / steady.totalSpendPerMin[b] -
+        (steady.totalSpendPerMin[a] - params.landing[a] * steady.incomePerVilPerMin[a]) / steady.totalSpendPerMin[a],
+    )[0];
+  if (steadyDeficitRes && shiftOrAdd(steadyDeficitRes)) return true;
+
   if (blockers.some((b) => b.code === 'pop_block')) {
     params.extraDarkHouses = Math.min(4, (params.extraDarkHouses ?? 0) + 1);
     shiftOrAdd('wood');
     return true;
   }
-  if (blockers.some((b) => b.code === 'farm_fallow' || b.resource === 'wood')) {
+  if (blockers.some((b) => b.code === 'farm_fallow' || (b.resource === 'wood' && (b.code === 'steady_gap' || b.at === null || (targetAt !== undefined && b.at >= targetAt))))) {
     if (shiftOrAdd('wood')) return true;
   }
   if (blockers.some((b) => b.code === 'tc_idle')) {
     const tr = timeline?.customTrace;
-    if (tr && tr.naturalFood.sheep.depletedAt !== null && tr.naturalFood.boar.depletedAt !== null && params.transitionFarms < 5) {
+    const castleReachAt = timeline?.ageUps.find((x) => x.age === 'castle')?.reachAt;
+    const preCastleFoodShort =
+      goal.targetAge === 4 &&
+      castleReachAt !== undefined &&
+      blockers.some((b) => b.resource === 'food' && b.at !== null && b.at < castleReachAt);
+    if (preCastleFoodShort && ov.feudalAddedVils === undefined && !allLocked(feudalLock) && params.feudalAddedVils < 8) {
+      params.feudalAddedVils += 1;
+      if (params.transitionFarms < 6) params.transitionFarms += 1;
+      return syncLandingTotal('food');
+    }
+    if (tr && tr.naturalFood.sheep.depletedAt !== null && tr.naturalFood.boar.depletedAt !== null && params.transitionFarms < 6) {
       params.transitionFarms += 1;
       return true;
     }
@@ -427,10 +431,12 @@ export function mergeFoodBudget(base: ReturnType<typeof naturalFoodBudget>, time
     base[key].gatheredFood = tr.naturalFood[key].gathered;
     base[key].depletedAt = tr.naturalFood[key].depletedAt;
   }
-  base.firstFarmPaidAt = tr.farms.firstPaidAt;
-  base.firstFarmCompletedAt = tr.farms.firstCompletedAt;
-  base.transitionFarmsBuilt = Math.min(transitionFarmsBuilt, tr.farms.built);
-  base.reseedCount = tr.farms.reseedCount;
-  base.fallowVillagerSeconds = tr.farms.fallowVillagerSeconds;
+  Object.assign(base, {
+    firstFarmPaidAt: tr.farms.firstPaidAt,
+    firstFarmCompletedAt: tr.farms.firstCompletedAt,
+    transitionFarmsBuilt: Math.min(transitionFarmsBuilt, tr.farms.built),
+    reseedCount: tr.farms.reseedCount,
+    fallowVillagerSeconds: tr.farms.fallowVillagerSeconds,
+  });
   return base;
 }
