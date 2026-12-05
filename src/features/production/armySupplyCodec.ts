@@ -2,6 +2,8 @@ import { civByEn } from '../../data';
 import { ARMY_COST_DATA, type ArmyCostConfig } from '../../domain/armyCostConfig';
 import type { ArmySupplyRow, ArmySupplySettings } from '../../domain/armySupply';
 import { DEFAULT_PRODUCTION } from '../../domain/production';
+import type { ProductionSupplyConfig } from '../../domain/productionSupplyTypes';
+import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS } from '../../domain/productionSupplyTypes';
 import { decodeArmyCost, encodeArmyCost } from './armyCostCodec';
 
 const SUPPLY_VERSION = '1';
@@ -11,8 +13,34 @@ export const SUPPLY_WALK_DISTANCES = [0, 1, 2, 3, 4, 5, 7, 10];
 export const SUPPLY_FARM_DISTANCES = [0, 0.5, 1, 2, 3, 5, 10];
 export const SUPPLY_COUNT_INPUT_LIMIT = 8;
 
+function canonicalSupply(supply: ProductionSupplyConfig): ProductionSupplyConfig {
+  return {
+    enabled: true,
+    relics: supply.relics,
+    atheism: supply.atheism,
+    ships: supply.ships,
+    fishSource: supply.fishSource,
+    fishWalk: supply.fishWalk,
+    fishTechs: [...new Set(supply.fishTechs)].sort((a, b) => a - b),
+    foodTask: supply.foodTask,
+    mahayana: supply.mahayana,
+    ...(supply.grandTrunkRoad === true ? { grandTrunkRoad: true } : {}),
+  };
+}
+
 function supplyQuery(sourceQuery: string, settings: ArmySupplySettings): string {
-  return new URLSearchParams({ mode: 'army-supply', asv: SUPPLY_VERSION, asSource: sourceQuery, asPlan: JSON.stringify(settings) }).toString();
+  const enabled = settings.supply?.enabled === true;
+  const plan = enabled
+    ? {
+        stance: settings.stance,
+        planned: settings.planned,
+        walk: settings.walk,
+        farm: settings.farm,
+        rows: settings.rows,
+        supply: canonicalSupply(settings.supply!),
+      }
+    : { stance: settings.stance, planned: settings.planned, walk: settings.walk, farm: settings.farm, rows: settings.rows };
+  return new URLSearchParams({ mode: 'army-supply', asv: enabled ? '2' : SUPPLY_VERSION, asSource: sourceQuery, asPlan: JSON.stringify(plan) }).toString();
 }
 
 export function emptyArmySupply(source: ArmyCostConfig): ArmySupplySettings {
@@ -46,6 +74,57 @@ function validDistance(value: unknown, allowed: number[]): value is number {
   return typeof value === 'number' && allowed.includes(value);
 }
 
+const FOOD_TASKS = ['farm', 'berries', 'sheep', 'hunt', 'fish'];
+const FISH_SOURCES = ['deep', 'trap', 'shore'];
+const SUPPLY_PLAN_KEYS = new Set([
+  'enabled',
+  'relics',
+  'atheism',
+  'ships',
+  'fishSource',
+  'fishWalk',
+  'fishTechs',
+  'foodTask',
+  'mahayana',
+  'grandTrunkRoad',
+  'civSpecific',
+]);
+
+function validPlanSupply(value: unknown): ProductionSupplyConfig | null {
+  if (!object(value) || value.enabled !== true || Object.keys(value).some((key) => !SUPPLY_PLAN_KEYS.has(key))) return null;
+  if (value.relics !== undefined && (typeof value.relics !== 'string' || value.relics.length > SUPPLY_COUNT_INPUT_LIMIT)) return null;
+  if (value.ships !== undefined && (typeof value.ships !== 'string' || value.ships.length > SUPPLY_COUNT_INPUT_LIMIT)) return null;
+  if (value.atheism !== undefined && typeof value.atheism !== 'boolean') return null;
+  if (value.mahayana !== undefined && typeof value.mahayana !== 'boolean') return null;
+  if (value.grandTrunkRoad !== undefined && typeof value.grandTrunkRoad !== 'boolean') return null;
+  if (value.fishSource !== undefined && !FISH_SOURCES.includes(value.fishSource as string)) return null;
+  if (value.foodTask !== undefined && !FOOD_TASKS.includes(value.foodTask as string)) return null;
+  if (value.fishWalk !== undefined && !validDistance(value.fishWalk, [...SUPPLY_FISH_WALKS])) return null;
+  if (
+    value.fishTechs !== undefined &&
+    (!Array.isArray(value.fishTechs) ||
+      value.fishTechs.length > 2 ||
+      value.fishTechs.some((id) => !Number.isSafeInteger(id) || !(SUPPLY_FISH_TECH_IDS as readonly number[]).includes(id)) ||
+      new Set(value.fishTechs).size !== value.fishTechs.length)
+  )
+    return null;
+  if (value.civSpecific !== undefined && (!object(value.civSpecific) || Object.keys(value.civSpecific).length !== 0)) return null;
+  return {
+    ...DEFAULT_PRODUCTION_SUPPLY,
+    enabled: true,
+    ...(typeof value.relics === 'string' ? { relics: value.relics } : {}),
+    ...(typeof value.atheism === 'boolean' ? { atheism: value.atheism } : {}),
+    ...(typeof value.ships === 'string' ? { ships: value.ships } : {}),
+    ...(typeof value.fishSource === 'string' ? { fishSource: value.fishSource as ProductionSupplyConfig['fishSource'] } : {}),
+    ...(typeof value.fishWalk === 'number' ? { fishWalk: value.fishWalk } : {}),
+    ...(Array.isArray(value.fishTechs) ? { fishTechs: [...value.fishTechs].sort((a, b) => a - b) } : {}),
+    ...(typeof value.foodTask === 'string' ? { foodTask: value.foodTask as ProductionSupplyConfig['foodTask'] } : {}),
+    ...(typeof value.mahayana === 'boolean' ? { mahayana: value.mahayana } : {}),
+    ...(typeof value.grandTrunkRoad === 'boolean' ? { grandTrunkRoad: value.grandTrunkRoad } : {}),
+    ...(object(value.civSpecific) ? { civSpecific: {} } : {}),
+  };
+}
+
 function validRow(value: unknown): value is ArmySupplyRow {
   return (
     object(value) &&
@@ -65,7 +144,8 @@ export function decodeArmySupply(search: string): SupplyRead {
     decodeURIComponent(search);
     const params = new URLSearchParams(search);
     if (params.size !== SUPPLY_KEYS.length || SUPPLY_KEYS.some((key) => params.getAll(key).length !== 1)) return malformed;
-    if (params.get('mode') !== 'army-supply' || params.get('asv') !== SUPPLY_VERSION) return malformed;
+    const version = params.get('asv');
+    if (params.get('mode') !== 'army-supply' || (version !== SUPPLY_VERSION && version !== '2')) return malformed;
     const rawSource = params.get('asSource')!;
     const { config: source, dataChanged } = decodeArmyCost(rawSource);
     const dataVersion = new URLSearchParams(rawSource).get('acdata');
@@ -79,14 +159,22 @@ export function decodeArmySupply(search: string): SupplyRead {
     } catch {
       return { ...malformed, returnTo };
     }
-    if (!object(plan) || Object.keys(plan).length !== 5) return { ...malformed, returnTo };
-    const { stance, planned, walk, farm, rows } = plan;
+    const expectedKeys = version === '2' ? 6 : 5;
+    if (!object(plan) || Object.keys(plan).length !== expectedKeys) return { ...malformed, returnTo };
+    const { stance, planned, walk, farm, rows, supply } = plan;
     if (stance !== '' && stance !== 'current' && stance !== 'plan') return { ...malformed, returnTo };
     if (!Array.isArray(planned) || planned.length > 200 || planned.some((id) => !Number.isSafeInteger(id) || id <= 0)) return { ...malformed, returnTo };
     if (new Set(planned).size !== planned.length || !validDistance(walk, SUPPLY_WALK_DISTANCES) || !validDistance(farm, SUPPLY_FARM_DISTANCES))
       return { ...malformed, returnTo };
     if (!Array.isArray(rows) || rows.length !== source.rows.length || !rows.every(validRow)) return { ...malformed, returnTo };
-    return { kind: 'valid', source, sourceQuery: rawSource, settings: { stance, planned, walk, farm, rows } };
+    const parsedSupply = version === '2' ? validPlanSupply(supply) : undefined;
+    if (version === '2' && !parsedSupply) return { ...malformed, returnTo };
+    return {
+      kind: 'valid',
+      source,
+      sourceQuery: rawSource,
+      settings: { stance, planned, walk, farm, rows, ...(parsedSupply ? { supply: parsedSupply } : {}) },
+    };
   } catch {
     return malformed;
   }

@@ -9,6 +9,8 @@ import {
   type ProductionConfig,
   type ProductionContext,
 } from './production';
+import { fishingTechEarliestAge } from './productionSupplyGather';
+import type { ProductionSupplyConfig } from './productionSupplyTypes';
 
 export interface ArmySupplyRow {
   building: number;
@@ -21,6 +23,7 @@ export interface ArmySupplySettings {
   walk: number;
   farm: number;
   rows: ArmySupplyRow[];
+  supply?: ProductionSupplyConfig;
 }
 
 export function armySupplyResearch(ctx: ProductionContext, source: ArmyCostConfig) {
@@ -41,6 +44,35 @@ export function armySupplyResearch(ctx: ProductionContext, source: ArmyCostConfi
   };
 }
 
+interface ArmySupplySyncedTechs {
+  completed: number[];
+  planned: number[];
+  automatic: number[];
+}
+
+/** 判定原账本已完成或已选计划研究中的供给相关科技；返回集合只供初次启用与科技口径切换时自动同步。 */
+export function syncedArmySupplyTechs(
+  ctx: ProductionContext,
+  source: ArmyCostConfig,
+  settings: ArmySupplySettings,
+  research = armySupplyResearch(ctx, source),
+): ArmySupplySyncedTechs {
+  const age = Number(source.age);
+  const usable = new Set<number>();
+  for (const id of [906, 65]) if (fishingTechEarliestAge(ctx, source.civ, id) <= age) usable.add(id);
+  if (source.civ === 'Hindustanis' && age >= 3) usable.add(506);
+  if (source.civ === 'Bengalis' && age >= 4) usable.add(834);
+  const completed = research.completed
+    .filter(({ entry }) => entry.status !== 'invalid' && entry.id !== null && usable.has(entry.id))
+    .map(({ entry }) => entry.id!);
+  const planned = research.planned.filter(({ entry }) => entry.status === 'planned' && entry.id !== null && usable.has(entry.id)).map(({ entry }) => entry.id!);
+  return {
+    completed: [...new Set(completed)],
+    planned: [...new Set(planned)],
+    automatic: settings.stance === 'current' ? [...new Set(completed)] : settings.stance === 'plan' ? [...new Set([...completed, ...planned])] : [],
+  };
+}
+
 export function projectArmySupply(ctx: ProductionContext, source: ArmyCostConfig, settings: ArmySupplySettings, research = armySupplyResearch(ctx, source)) {
   const availablePlan = research.planned.flatMap(({ entry, supported }) => (supported && entry.id !== null ? [entry.id] : []));
   const invalidPlan = settings.planned.some((id) => !availablePlan.includes(id));
@@ -55,13 +87,23 @@ export function projectArmySupply(ctx: ProductionContext, source: ArmyCostConfig
             ? ''
             : '请明确选择要纳入的计划研究。';
   const completed = research.completed.flatMap(({ entry, supported }) => (supported && entry.id !== null ? [entry.id] : []));
+  const baseTechs = [...(settings.stance ? completed : []), ...(settings.stance === 'plan' ? settings.planned.filter((id) => availablePlan.includes(id)) : [])];
+  if (
+    settings.supply?.enabled &&
+    settings.supply.grandTrunkRoad === true &&
+    source.civ === 'Hindustanis' &&
+    Number(source.age) >= 3 &&
+    !baseTechs.includes(506)
+  )
+    baseTechs.push(506);
   const config: ProductionConfig = {
     civ: source.civ,
     age: Number(source.age),
-    techs: [...(settings.stance ? completed : []), ...(settings.stance === 'plan' ? settings.planned.filter((id) => availablePlan.includes(id)) : [])],
+    techs: baseTechs,
     walk: settings.walk,
     farm: settings.farm,
     rows: [],
+    ...(settings.supply?.enabled ? { supply: settings.supply } : {}),
   };
   const unlockedConfig = { ...config, techs: [...PRODUCTION_UNLOCK_TECH_IDS] };
   const rows = source.rows.map((original, index) => {
