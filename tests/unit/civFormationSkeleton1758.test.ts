@@ -47,6 +47,7 @@ const ROUTE_IDS = [
   'koreans-fire-lancer-garrison',
   'jurchens-steppe-siege-field',
   'jurchens-fire-lancer-tower',
+  'jurchens-castle-steppe-siege',
   'saxons-mounted-crossbow-field',
   'saxons-retainer-tower',
   'saxons-arbalester-tower',
@@ -73,6 +74,7 @@ const ROUTE_IDS = [
   'aztecs-garland-infantry',
   'aztecs-eagle-skirmisher',
   'incas-kamayuk-skirmisher',
+  'incas-halberdier-slinger-zero-gold',
   'incas-champi-candidate',
   'mayans-arbalester-eagle-field',
   'mayans-plumed-archer-halberdier',
@@ -96,6 +98,7 @@ const ROUTE_IDS = [
   'wu-jian-heiguang-frontline',
   'britons-archer-progression',
   'persian-savar-crossbow-bombard',
+  'persians-castle-parthian-cav-archer',
   'mongols-mangudai-steppe-siege',
   'mongols-hca-zero-castle',
   'huns-paladin-hca',
@@ -106,6 +109,7 @@ const ROUTE_IDS = [
   'khitans-liaodao-rocket-cart',
   'berbers-hussar-camel-archer',
   'berbers-camel-genitour-zero-castle',
+  'berbers-hussar-genitour-zero-gold',
   'burgundians-paladin-handcannon-bbc',
   'burgundians-halberdier-handcannon-bbc',
   'cumans-hussar-kipchak',
@@ -148,18 +152,18 @@ const routes = civFormationContent.flatMap((entry) => entry.routes.map((route) =
 const clone = <T>(value: T): T => structuredClone(value);
 
 describe('Issue 1758 minimal civ formation skeleton', () => {
-  it('keeps exact 56 civ and 122 route manifest, ordering, taxonomy, weakness and byte budget', () => {
+  it('keeps exact 56 civ and 126 route manifest, ordering, taxonomy, weakness and byte budget', () => {
     expect(civFormationContent).toHaveLength(56);
-    expect(routes).toHaveLength(122);
+    expect(routes).toHaveLength(126);
     expect(routes.map(([, route]) => route.id)).toEqual(ROUTE_IDS);
     for (const entry of civFormationContent) expect(new Set(entry.routes.map((route) => route.id)).size).toBe(entry.routes.length);
     for (const [, route] of routes) {
       expect(route.weakness.length).toBeGreaterThan(0);
       expect(route.weakness.length).toBeLessThanOrEqual(60);
     }
-    expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(7);
-    expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(11);
-    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(14);
+    expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
+    expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(12);
+    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(21);
     expect(routes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
   });
@@ -475,7 +479,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     expect(lightCavalry.errors.length).toBeGreaterThan(0);
   });
 
-  it('projects and validates all 122 runtime duel and production links', async () => {
+  it('projects and validates all 126 runtime duel and production links', async () => {
     const forbidden = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const originallyUnlinked = new Set([
       'monaspa-towers',
@@ -529,7 +533,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
         expect(view.productionHref).not.toContain('1260');
       }
     }
-    expect({ single, mixed }).toEqual({ single: 18, mixed: 104 });
+    expect({ single, mixed }).toEqual({ single: 19, mixed: 107 });
     for (const id of originallyUnlinked) expect(ROUTE_IDS).toContain(id);
   }, 30000);
 });
