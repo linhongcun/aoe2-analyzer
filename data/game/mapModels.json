@@ -1,0 +1,732 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "checkedAt": "2026-12-05",
+    "patch": "DE Update 188329",
+    "datAnchor": {
+      "repo": "SiegeEngineers/auto-mods",
+      "commit": "e293dc106b0f3b0ceac2db98409fbcc5c921190b",
+      "path": "dat/empires2_x2_p1.dat",
+      "sha256": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f",
+      "byteLength": 11963833,
+      "publicUrl": "https://github.com/SiegeEngineers/auto-mods/blob/e293dc106b0f3b0ceac2db98409fbcc5c921190b/dat/empires2_x2_p1.dat"
+    },
+    "copyright": "游戏数据与随机地图参数 © Microsoft；本文件仅记录结构化物理参数与溯源元数据，不包含原版二进制或脚本源码。"
+  },
+  "maps": [
+    {
+      "mapId": "arena",
+      "name": "竞技场",
+      "en": "Arena",
+      "playerCount": 2,
+      "sizePreset": "tiny",
+      "checkedAt": "2026-12-05",
+      "rmsAnchor": {
+        "scriptFile": "gamedata_x2/Arena.rms",
+        "scriptVersion": "v2.3",
+        "sha256": "b8598d5932d2e23d8c0989349d2a2e4818dc61f343acd8f849b25231887c448e",
+        "steamAppId": 813780,
+        "steamBuildId": 26272505,
+        "mapDepotId": 1039814,
+        "mapManifestId": "4831502727676048978",
+        "dataDepotId": 1022227,
+        "dataManifestId": "1780188553367886446",
+        "includes": [
+          "includes/scaling.inc",
+          "includes/walls.inc",
+          "includes/town_centres.inc",
+          "includes/villagers.inc",
+          "includes/scouts.inc",
+          "includes/starting_resources.inc",
+          "includes/relics.inc"
+        ],
+        "publicNotes": "Steam 正式版竞技场脚本 v2.3 未引用 GeneratingObjects.inc；仅记录公开生成指令边界，不包含版权源码。"
+      },
+      "topology": {
+        "widthTiles": 120,
+        "heightTiles": 120,
+        "dimensionsProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arena.rms v2.3",
+          "sourceRef": "Arena.rms; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "1v1 Tiny 标准随机地图",
+          "summary": "Tiny 1v1 竞技场固定边长为 120×120 格。"
+        },
+        "hasWater": false,
+        "waterProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arena.rms v2.3",
+          "sourceRef": "Arena.rms",
+          "unit": "boolean",
+          "conditions": "1v1 Tiny 标准竞技场",
+          "summary": "标准竞技场为纯陆地封闭地图，不生成可建船坞水域。"
+        },
+        "enclosedKind": "mixed_wall_forest",
+        "wallThicknessTiles": 1,
+        "wallThicknessProvenance": {
+          "kind": "dat_fixed",
+          "version": "DE Update 188329",
+          "sourceRef": "empires2_x2_p1.dat:building:117",
+          "unit": "tiles",
+          "conditions": "单层预置石墙（建筑 117）",
+          "summary": "石墙占地 1×1 格，标准预置城墙法向厚度为 1 格。"
+        },
+        "scriptWallRadiusTiles": {
+          "value": 20,
+          "isWalkableDistance": false,
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "Arena.rms:5011-5064; includes/walls.inc:52-60",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 玩家出生点预置石墙脚本参数",
+            "summary": "脚本请求玩家出生点外围墙半径参数为 20 格，该值为生成脚本半径参数，不等同于实际可走步行距离。"
+          }
+        },
+        "backForestCuttable": true,
+        "backForestCuttableProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arena.rms v2.3",
+          "sourceRef": "Arena.rms",
+          "unit": "boolean",
+          "conditions": "标准外围森林地形",
+          "summary": "外围背靠林带为标准可砍伐与可开林森林，后期可由投石车、重型火箭推车、重弩战象或投石机切穿。"
+        },
+        "wallForestClosureRatio": {
+          "status": "unknown",
+          "value": null,
+          "unit": "ratio",
+          "reason": "实际石墙与背靠树林闭合比例随随机种子波动，尚未进行客户端种子采样。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "ratio",
+            "conditions": "1v1 Tiny 竞技场未采样种子分布",
+            "summary": "未开展客户端批量种子采样，保持未知占位。"
+          }
+        },
+        "gatePlacement": {
+          "status": "unknown",
+          "value": null,
+          "unit": "enum",
+          "reason": "城门具体数量与朝向随随机种子波动，尚未进行客户端种子采样。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "enum",
+            "conditions": "1v1 Tiny 竞技场未采样种子分布",
+            "summary": "未开展客户端批量种子采样，保持未知占位。"
+          }
+        },
+        "backForestCutDepthTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "背靠树林实际切穿厚度随林带随机挤压变化，尚未进行客户端种子采样。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场未采样种子分布",
+            "summary": "未开展客户端批量种子采样，不伪造背林切树耗时。"
+          }
+        }
+      },
+      "startingAssets": {
+        "townCenterBuildingId": 109,
+        "townCenterCount": 1,
+        "villagerUnitId": 83,
+        "baseVillagerCount": 3,
+        "scoutCount": 1,
+        "initialPresetWall": true,
+        "presetWallBuildingId": 117,
+        "initialPresetGate": true,
+        "presetGateBuildingId": 487,
+        "freeEarlyEnclosure": true,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arena.rms v2.3",
+          "sourceRef": "Arena.rms:489-502,5011-5064; includes/walls.inc:52-60; includes/town_centres.inc:1-17; includes/villagers.inc:212-309; includes/scouts.inc:19-65",
+          "unit": "entities",
+          "conditions": "1v1 Tiny 标准竞技场开局",
+          "summary": "标准开局包含 1 座城镇中心、基础 3 村民、1 名斥候，以及全文明自带的初始预置石墙与城门。"
+        }
+      },
+      "buildingFootprints": {
+        "82": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:82",
+            "unit": "tiles",
+            "conditions": "城堡（82）标准占地与边缘射程规则",
+            "summary": "城堡占地 4×4 格，射程自建筑边缘起算。"
+          }
+        },
+        "79": {
+          "widthTiles": 1,
+          "heightTiles": 1,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:79",
+            "unit": "tiles",
+            "conditions": "瞭望箭塔（79）标准占地与边缘射程规则",
+            "summary": "瞭望箭塔占地 1×1 格，射程自建筑边缘起算。"
+          }
+        },
+        "1665": {
+          "widthTiles": 2,
+          "heightTiles": 2,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:1665",
+            "unit": "tiles",
+            "conditions": "西西里城楼（1665）标准占地与边缘射程规则",
+            "summary": "城楼占地 2×2 格，射程自建筑边缘起算。"
+          }
+        },
+        "109": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:109",
+            "unit": "tiles",
+            "conditions": "城镇中心（109）标准占地与边缘射程规则",
+            "summary": "城镇中心占地 4×4 格，射程自建筑边缘起算。"
+          }
+        },
+        "117": {
+          "widthTiles": 1,
+          "heightTiles": 1,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:117",
+            "unit": "tiles",
+            "conditions": "石墙（117）标准占地",
+            "summary": "石墙单节占地 1×1 格。"
+          }
+        },
+        "487": {
+          "widthTiles": 4,
+          "heightTiles": 1,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:487",
+            "unit": "tiles",
+            "conditions": "石城门（487）标准占地（沿墙长 4 格、厚 1 格）",
+            "summary": "石城门沿墙长 4 格、法向厚 1 格。"
+          }
+        }
+      },
+      "zones": {
+        "inside": {
+          "naturalFood": {
+            "sheep": {
+              "entityId": 594,
+              "count": { "min": 8, "typical": 8, "max": 8 },
+              "amountRef": "eco.animals.sheep.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arena.rms v2.3",
+                "sourceRef": "includes/starting_resources.inc",
+                "unit": "animals",
+                "conditions": "1v1 Tiny 标准竞技场墙内初始可放牧牲畜（随主题替换同类牲畜）",
+                "summary": "墙内标准初始 8 只羊（或主题等效牲畜），单只食物量动态读取固定经济数据。"
+              }
+            },
+            "boar": {
+              "entityId": 48,
+              "count": { "min": 2, "typical": 2, "max": 2 },
+              "amountRef": "eco.animals.boar.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arena.rms v2.3",
+                "sourceRef": "includes/starting_resources.inc",
+                "unit": "animals",
+                "conditions": "1v1 Tiny 标准竞技场墙内大型猎物（随主题替换象/犀牛）",
+                "summary": "墙内标准初始 2 头野猪（或主题等效大型猎物），单体食物量动态读取固定经济数据。"
+              }
+            },
+            "berries": {
+              "entityId": 59,
+              "count": { "min": 6, "typical": 6, "max": 6 },
+              "amountRef": "FORAGE_BUSH_FOOD",
+              "themeSubstitutable": false,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arena.rms v2.3",
+                "sourceRef": "includes/starting_resources.inc",
+                "unit": "bushes",
+                "conditions": "1v1 Tiny 标准竞技场墙内初始浆果丛",
+                "summary": "墙内标准 6 丛浆果，单丛食物量复用既有采集常量。"
+              }
+            },
+            "deer": {
+              "entityId": 65,
+              "count": { "min": 3, "typical": 3, "max": 4 },
+              "amountRef": "eco.animals.deer.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arena.rms v2.3",
+                "sourceRef": "includes/starting_resources.inc",
+                "unit": "animals",
+                "conditions": "1v1 Tiny 标准竞技场墙内鹿群（3 至 4 头）",
+                "summary": "墙内标准 3 至 4 头鹿（或主题等效中小型猎物），单体食物量动态读取固定经济数据。"
+              }
+            }
+          },
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66.resource_storages[0].amount",
+              "unit": "gold_per_tile",
+              "conditions": "Gaia 金矿（66）单块储量",
+              "summary": "单块标准金矿含 800 黄金。"
+            },
+            "clusters": [
+              {
+                "id": "main_gold",
+                "label": "主金矿",
+                "tiles": 7,
+                "requestedRadiusFromPlayer": { "min": 10, "typical": 10.5, "max": 11 },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arena.rms v2.3",
+                  "sourceRef": "includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 竞技场墙内主金矿请求半径 10 至 11 格",
+                  "summary": "墙内主金矿 7 块，请求距玩家 10 至 11 格。"
+                }
+              },
+              {
+                "id": "secondary_gold",
+                "label": "次金矿",
+                "tiles": 4,
+                "requestedRadiusFromPlayer": { "min": 12, "typical": 12.5, "max": 13 },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arena.rms v2.3",
+                  "sourceRef": "includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 竞技场墙内次金矿请求半径 12 至 13 格",
+                  "summary": "墙内次金矿 4 块，请求距玩家 12 至 13 格。"
+                }
+              }
+            ],
+            "boundaryNote": "按脚本请求半径归入墙内名义毛储量（7+4 块共 8,800 金），未计极端种子矿点外溢墙外或被林带阻挡导致的缩水。",
+            "spilloverRatio": {
+              "status": "unknown",
+              "value": null,
+              "unit": "ratio",
+              "reason": "矿点受地形挤压外溢墙外的实际比例尚未进行客户端种子采样。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "ratio",
+                "conditions": "1v1 Tiny 竞技场未采样种子分布",
+                "summary": "未开展客户端批量种子采样，保持未知占位。"
+              }
+            }
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102.resource_storages[0].amount",
+              "unit": "stone_per_tile",
+              "conditions": "Gaia 石矿（102）单块储量",
+              "summary": "单块标准石矿含 350 石料。"
+            },
+            "clusters": [
+              {
+                "id": "main_stone",
+                "label": "主石矿",
+                "tiles": 5,
+                "requestedRadiusFromPlayer": { "min": 10, "typical": 10.5, "max": 11 },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arena.rms v2.3",
+                  "sourceRef": "includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 竞技场墙内主石矿请求半径 10 至 11 格",
+                  "summary": "墙内主石矿 5 块，请求距玩家 10 至 11 格。"
+                }
+              }
+            ],
+            "boundaryNote": "按脚本请求半径归入墙内名义毛储量（5 块共 1,750 石），未计极端种子矿点外溢或地形挤压缩水。",
+            "spilloverRatio": {
+              "status": "unknown",
+              "value": null,
+              "unit": "ratio",
+              "reason": "石矿受地形挤压外溢墙外的实际比例尚未进行客户端种子采样。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "ratio",
+                "conditions": "1v1 Tiny 竞技场未采样种子分布",
+                "summary": "未开展客户端批量种子采样，保持未知占位。"
+              }
+            }
+          },
+          "wood": {
+            "hasStragglerTrees": true,
+            "hasBackForest": true,
+            "woodTotal": {
+              "status": "unknown",
+              "value": null,
+              "unit": "wood",
+              "reason": "墙内散树与背靠森林可采树木总数随地图主题与随机种子波动，尚未进行客户端种子采样。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "wood",
+                "conditions": "1v1 Tiny 竞技场未采样种子分布",
+                "summary": "未开展客户端批量种子采样，保持未知占位。"
+              }
+            }
+          }
+        },
+        "outsideNear": {
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66.resource_storages[0].amount",
+              "unit": "gold_per_tile",
+              "conditions": "Gaia 金矿（66）单块储量",
+              "summary": "单块标准金矿含 800 黄金。"
+            },
+            "clusters": [
+              {
+                "id": "third_gold",
+                "label": "墙外三金",
+                "tiles": 4,
+                "requestedRadiusFromPlayer": { "min": 26, "typical": 26.5, "max": 27 },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arena.rms v2.3",
+                  "sourceRef": "includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 竞技场墙外近点三金矿请求半径 26 至 27 格",
+                  "summary": "墙外近点三金矿 4 块（名义 3,200 金），请求距玩家 26 至 27 格。"
+                }
+              }
+            ],
+            "boundaryNote": "位于墙外近点扩张区，开采前需出城布防或控图，不计入墙内安全储量上限。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102.resource_storages[0].amount",
+              "unit": "stone_per_tile",
+              "conditions": "Gaia 石矿（102）单块储量",
+              "summary": "单块标准石矿含 350 石料。"
+            },
+            "clusters": [
+              {
+                "id": "secondary_stone",
+                "label": "墙外次石",
+                "tiles": 4,
+                "requestedRadiusFromPlayer": { "min": 26, "typical": 26.5, "max": 27 },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arena.rms v2.3",
+                  "sourceRef": "includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 竞技场墙外近点次石矿请求半径 26 至 27 格",
+                  "summary": "墙外近点次石矿 4 块（名义 1,400 石），请求距玩家 26 至 27 格。"
+                }
+              }
+            ],
+            "boundaryNote": "位于墙外近点扩张区，开采前需出城布防或控图，不计入墙内安全储量上限。"
+          },
+          "hasOuterForest": true
+        },
+        "center": {
+          "relicCount": 5,
+          "relicMinDistanceFromPlayerTiles": 32,
+          "relicProvenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "includes/relics.inc:46-75",
+            "unit": "relics",
+            "conditions": "1v1 Tiny 标准竞技场",
+            "summary": "脚本请求全图放置 5 件圣物且距玩家不少于 32 格。"
+          },
+          "relicPlacementNote": "Tiny 1v1 脚本请求全图放置 5 件圣物且距玩家不少于 32 格，未保证全部位于几何中心。",
+          "hasNeutralExpansionMines": true,
+          "neutralMinesNote": "中场及边角存在公共扩展矿点，具体块数与归属随随机种子与地图主题变化，不计入单方墙内安全储量。"
+        }
+      },
+      "distances": {
+        "mainGoldToWallTiles": {
+          "status": "known",
+          "range": { "min": 8, "typical": 9, "max": 10 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:wall_radius_20-main_gold_10_11",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场前向刷出主金至己方前墙内缘参考距离",
+            "summary": "前向主金至石墙内缘参考距 8 至 10 格（叠 1 格墙厚后净隔距 9 至 11 格）。",
+            "assumptions": [
+              "基于脚本墙半径 20 格与主金簇中心请求距 10 至 11 格的前向几何推导，叠 1 格石墙后净隔距 9 至 11 格。",
+              "仅反映前向刷矿场景，不含背向刷矿或客户端种子实测分布。"
+            ]
+          }
+        },
+        "mainStoneToWallTiles": {
+          "status": "known",
+          "range": { "min": 8, "typical": 9.5, "max": 11 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:wall_radius_20-main_stone_10_11",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场前向刷出主石至己方前墙内缘参考距离",
+            "summary": "前向主石至石墙内缘参考距 8 至 11 格（叠 1 格墙厚后净隔距 9 至 12 格）。",
+            "assumptions": [
+              "基于脚本墙半径 20 格与 5 块主石簇请求距 10 至 11 格的前向几何推导。",
+              "不含背向刷矿或客户端种子实测分布。"
+            ]
+          }
+        },
+        "tcToFrontWallTiles": {
+          "status": "known",
+          "range": { "min": 16, "typical": 18, "max": 20 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:wall_radius_20-tc_half_width_2",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场城镇中心边缘至前墙内缘参考距离",
+            "summary": "城镇中心边缘至前墙内缘参考距 16 至 20 格，常规贴墙城堡无法直接覆盖城镇中心。",
+            "assumptions": [
+              "基于脚本墙半径 20 格扣除 4×4 城镇中心半宽 2 格及城墙折角几何推导。",
+              "尚未进行客户端批量种子实测。"
+            ]
+          }
+        },
+        "tcToOwnGateTiles": {
+          "status": "known",
+          "range": { "min": 18, "typical": 20, "max": 22 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:wall_radius_20_gate_walk",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场己方城镇中心出门至己方前门参考步行距离",
+            "summary": "己方城镇中心至己方城门参考步行距 18 至 22 格。",
+            "assumptions": [
+              "基于脚本墙半径 20 格及常规绕行折算，不含建筑堵路与随机门向偏置实测。"
+            ]
+          }
+        },
+        "ownGateToEnemyGateTiles": {
+          "status": "known",
+          "range": { "min": 26, "typical": 32, "max": 38 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:map_120_minus_two_wall_rings",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场己方城门穿越中场至敌方前墙或城门参考步行距离",
+            "summary": "己方城门至敌方前墙或城门中场参考距 26 至 38 格（典型 32 格）。",
+            "assumptions": [
+              "基于 120×120 地图中场净空扣除双方 20 格墙半径与外围林带的二维几何推导。",
+              "未计门向随机偏置与中场树林绕路实测。"
+            ]
+          }
+        },
+        "ownTcToEnemyWallTiles": {
+          "status": "known",
+          "range": { "min": 44, "typical": 52, "max": 60 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:tcToOwnGate+ownGateToEnemyGate",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场基地出门至敌方前墙全程行军参考距离",
+            "summary": "基地出门至敌方前墙全程参考距 44 至 60 格（典型 52 格），严格等于门内与中场两段之和。",
+            "assumptions": [
+              "严格按己方城镇中心至己方城门（18/20/22 格）加己方城门至敌方前墙（26/32/38 格）分段求和推导。",
+              "未计建筑阻挡与随机门向偏置实测。"
+            ]
+          }
+        },
+        "forwardWorkshopToEnemyWallTiles": {
+          "status": "known",
+          "range": { "min": 12, "typical": 18, "max": 24 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:forward_siege_workshop_midfield",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场前线攻城武器厂至敌方前墙参考距离",
+            "summary": "前线攻城武器厂至敌方前墙参考距 12 至 24 格（典型 18 格）。",
+            "assumptions": [
+              "假设前线攻城武器厂落于中场偏前安全位置，实际落点因对局局势变化。"
+            ]
+          }
+        },
+        "ownGateToRelicNearestTiles": {
+          "status": "known",
+          "range": { "min": 12, "typical": 15, "max": 18 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:relic_min_32_minus_wall_20",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场己方城门至近侧圣物单程参考距离",
+            "summary": "己方城门至近侧圣物参考单程距 12 至 18 格（典型 15 格）。",
+            "assumptions": [
+              "基于圣物距玩家不少于 32 格扣除 20 格墙半径推导近侧单程区间，未含种子采样。"
+            ]
+          }
+        },
+        "ownGateToRelicMedianTiles": {
+          "status": "known",
+          "range": { "min": 16, "typical": 20, "max": 24 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:midfield_relic_median",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场己方城门至中位圣物单程参考距离",
+            "summary": "己方城门至中位圣物参考单程距 16 至 24 格（典型 20 格）。",
+            "assumptions": [
+              "基于中场轴向中位区域几何推导单程区间，未含种子采样。"
+            ]
+          }
+        },
+        "ownGateToRelicFarthestTiles": {
+          "status": "known",
+          "range": { "min": 24, "typical": 28, "max": 34 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "geometry:midfield_relic_far",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场己方城门至偏敌侧远距圣物单程参考距离",
+            "summary": "己方城门至远侧圣物参考单程距 24 至 34 格（典型 28 格）。",
+            "assumptions": [
+              "基于偏敌侧中场区域几何推导单程区间，未含种子采样。"
+            ]
+          }
+        },
+        "siteGoldFromTcTiles": {
+          "status": "known",
+          "range": { "min": 10, "typical": 10.5, "max": 11 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "includes/starting_resources.inc:main_gold_radius",
+            "unit": "tiles",
+            "conditions": "主金簇中心请求距玩家脚本半径，非已校准可走步行距离",
+            "summary": "主金簇脚本请求半径为 10 至 11 格，仅作脚本边界参考。"
+          }
+        },
+        "siteStoneFromTcTiles": {
+          "status": "known",
+          "range": { "min": 10, "typical": 10.5, "max": 11 },
+          "unit": "tiles",
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Arena.rms v2.3",
+            "sourceRef": "includes/starting_resources.inc:main_stone_radius",
+            "unit": "tiles",
+            "conditions": "主石簇中心请求距玩家脚本半径，非已校准可走步行距离",
+            "summary": "主石簇脚本请求半径为 10 至 11 格，仅作脚本边界参考。"
+          }
+        },
+        "siteWoodFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "内圈散树与背靠林缘距城镇中心实际可走步距随随机种子波动，尚未校准。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场未校准伐木站点步行距",
+            "summary": "尚未校准伐木站点步行距，保持未知占位。"
+          }
+        },
+        "siteBerriesFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "浆果丛距城镇中心实际可走步距尚未完成脚本与种子实测校准。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场未校准浆果站点步行距",
+            "summary": "尚未校准浆果站点步行距，保持未知占位。"
+          }
+        },
+        "siteBoarFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "野猪初始位置距城镇中心实际可走步距尚未完成脚本与种子实测校准。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场未校准野猪引猪步行距",
+            "summary": "尚未校准野猪站点步行距，保持未知占位。"
+          }
+        }
+      }
+    }
+  ]
+}

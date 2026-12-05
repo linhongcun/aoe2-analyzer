@@ -210,10 +210,23 @@
       "auditStatus": "manual-input"
     },
     {
+      "file": "data/game/mapModels.json",
+      "generator": null,
+      "pin": "manual",
+      "check": [],
+      "tests": ["tests/unit/mapModel1866.test.ts"],
+      "auditStatus": "manual-input"
+    },
+    {
       "file": "data/content/timelines/civs.json",
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",
-      "inputs": ["data/sources/entity_timelines/manifest.json", "data/sources/entity_timelines/civs.json", "data/sources/catalog_introductions.json", "data/sources/data_sources.json"],
+      "inputs": [
+        "data/sources/entity_timelines/manifest.json",
+        "data/sources/entity_timelines/civs.json",
+        "data/sources/catalog_introductions.json",
+        "data/sources/data_sources.json"
+      ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
       "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",
@@ -223,7 +236,12 @@
       "file": "data/content/timelines/units.json",
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",
-      "inputs": ["data/sources/entity_timelines/manifest.json", "data/sources/entity_timelines/units.json", "data/sources/catalog_introductions.json", "data/sources/data_sources.json"],
+      "inputs": [
+        "data/sources/entity_timelines/manifest.json",
+        "data/sources/entity_timelines/units.json",
+        "data/sources/catalog_introductions.json",
+        "data/sources/data_sources.json"
+      ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
       "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",
@@ -233,7 +251,12 @@
       "file": "data/content/timelines/buildings.json",
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",
-      "inputs": ["data/sources/entity_timelines/manifest.json", "data/sources/entity_timelines/buildings.json", "data/sources/catalog_introductions.json", "data/sources/data_sources.json"],
+      "inputs": [
+        "data/sources/entity_timelines/manifest.json",
+        "data/sources/entity_timelines/buildings.json",
+        "data/sources/catalog_introductions.json",
+        "data/sources/data_sources.json"
+      ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
       "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",

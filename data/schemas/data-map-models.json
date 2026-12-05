@@ -1,0 +1,479 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-map-models.json",
+  "title": "AoE2 1v1 map physical models",
+  "type": "object",
+  "$defs": {
+    "publicText": {
+      "allOf": [{ "$ref": "common.defs.json#/$defs/sourceText" }, { "$ref": "common.defs.json#/$defs/nonEmptyString" }]
+    },
+    "provenanceKind": {
+      "type": "string",
+      "enum": ["dat_fixed", "rms_script_bound", "modeled_estimate", "unknown"]
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "kind": { "$ref": "#/$defs/provenanceKind" },
+        "version": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "sourceRef": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "unit": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "conditions": { "$ref": "#/$defs/publicText" },
+        "summary": { "$ref": "#/$defs/publicText" },
+        "assumptions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/publicText" }
+        }
+      },
+      "required": ["kind", "version", "sourceRef", "unit", "conditions", "summary"],
+      "additionalProperties": false,
+      "if": {
+        "type": "object",
+        "properties": {
+          "kind": { "const": "modeled_estimate" }
+        }
+      },
+      "then": {
+        "type": "object",
+        "required": ["assumptions"],
+        "properties": {
+          "assumptions": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/publicText" }
+          }
+        }
+      }
+    },
+    "tileRange": {
+      "type": "object",
+      "properties": {
+        "min": { "type": "number", "minimum": 0 },
+        "typical": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "minimum": 0 }
+      },
+      "required": ["min", "typical", "max"],
+      "additionalProperties": false
+    },
+    "countRange": {
+      "type": "object",
+      "properties": {
+        "min": { "type": "integer", "minimum": 0 },
+        "typical": { "type": "integer", "minimum": 0 },
+        "max": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["min", "typical", "max"],
+      "additionalProperties": false
+    },
+    "knownDistanceMetric": {
+      "type": "object",
+      "properties": {
+        "status": { "const": "known" },
+        "range": { "$ref": "#/$defs/tileRange" },
+        "unit": { "const": "tiles" },
+        "provenance": {
+          "allOf": [
+            { "$ref": "#/$defs/provenance" },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["dat_fixed", "rms_script_bound", "modeled_estimate"]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": ["status", "range", "unit", "provenance"],
+      "additionalProperties": false
+    },
+    "unknownDistanceMetric": {
+      "type": "object",
+      "properties": {
+        "status": { "const": "unknown" },
+        "range": { "type": "null" },
+        "unit": { "const": "tiles" },
+        "reason": { "$ref": "#/$defs/publicText" },
+        "provenance": {
+          "allOf": [
+            { "$ref": "#/$defs/provenance" },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "unknown" }
+              }
+            }
+          ]
+        }
+      },
+      "required": ["status", "range", "unit", "reason", "provenance"],
+      "additionalProperties": false
+    },
+    "distanceMetric": {
+      "oneOf": [{ "$ref": "#/$defs/knownDistanceMetric" }, { "$ref": "#/$defs/unknownDistanceMetric" }]
+    },
+    "unknownScalarMetric": {
+      "type": "object",
+      "properties": {
+        "status": { "const": "unknown" },
+        "value": { "type": "null" },
+        "unit": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "reason": { "$ref": "#/$defs/publicText" },
+        "provenance": {
+          "allOf": [
+            { "$ref": "#/$defs/provenance" },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "unknown" }
+              }
+            }
+          ]
+        }
+      },
+      "required": ["status", "value", "unit", "reason", "provenance"],
+      "additionalProperties": false
+    },
+    "buildingFootprint": {
+      "type": "object",
+      "properties": {
+        "widthTiles": { "type": "integer", "minimum": 1 },
+        "heightTiles": { "type": "integer", "minimum": 1 },
+        "rangeMeasuredFrom": { "const": "edge" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": ["widthTiles", "heightTiles", "rangeMeasuredFrom", "provenance"],
+      "additionalProperties": false
+    },
+    "naturalFoodEntry": {
+      "type": "object",
+      "properties": {
+        "entityId": { "type": "integer", "minimum": 1 },
+        "count": { "$ref": "#/$defs/countRange" },
+        "amountRef": {
+          "type": "string",
+          "enum": ["eco.animals.sheep.food", "eco.animals.boar.food", "eco.animals.deer.food", "FORAGE_BUSH_FOOD"]
+        },
+        "themeSubstitutable": { "type": "boolean" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": ["entityId", "count", "amountRef", "themeSubstitutable", "provenance"],
+      "additionalProperties": false
+    },
+    "mineCluster": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "label": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "tiles": { "type": "integer", "minimum": 1 },
+        "requestedRadiusFromPlayer": { "$ref": "#/$defs/tileRange" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": ["id", "label", "tiles", "requestedRadiusFromPlayer", "provenance"],
+      "additionalProperties": false
+    },
+    "zoneMineralSpec": {
+      "type": "object",
+      "properties": {
+        "gaiaEntityId": { "type": "integer", "minimum": 1 },
+        "perTileAmount": { "type": "number", "minimum": 1 },
+        "perTileProvenance": { "$ref": "#/$defs/provenance" },
+        "clusters": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/mineCluster" }
+        },
+        "boundaryNote": { "$ref": "#/$defs/publicText" },
+        "spilloverRatio": { "$ref": "#/$defs/unknownScalarMetric" }
+      },
+      "required": ["gaiaEntityId", "perTileAmount", "perTileProvenance", "clusters", "boundaryNote"],
+      "additionalProperties": false
+    },
+    "mapPhysicalModel": {
+      "type": "object",
+      "properties": {
+        "mapId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "name": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "en": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "playerCount": { "const": 2 },
+        "sizePreset": { "const": "tiny" },
+        "checkedAt": { "type": "string", "format": "iso-date-past" },
+        "rmsAnchor": {
+          "type": "object",
+          "properties": {
+            "scriptFile": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+            "scriptVersion": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "steamAppId": { "type": "integer", "minimum": 1 },
+            "steamBuildId": { "type": "integer", "minimum": 1 },
+            "mapDepotId": { "type": "integer", "minimum": 1 },
+            "mapManifestId": { "type": "string", "pattern": "^[0-9]+$" },
+            "dataDepotId": { "type": "integer", "minimum": 1 },
+            "dataManifestId": { "type": "string", "pattern": "^[0-9]+$" },
+            "includes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+            },
+            "publicNotes": { "$ref": "#/$defs/publicText" }
+          },
+          "required": [
+            "scriptFile",
+            "scriptVersion",
+            "sha256",
+            "steamAppId",
+            "steamBuildId",
+            "mapDepotId",
+            "mapManifestId",
+            "dataDepotId",
+            "dataManifestId",
+            "includes",
+            "publicNotes"
+          ],
+          "additionalProperties": false
+        },
+        "topology": {
+          "type": "object",
+          "properties": {
+            "widthTiles": { "type": "integer", "minimum": 1 },
+            "heightTiles": { "type": "integer", "minimum": 1 },
+            "dimensionsProvenance": { "$ref": "#/$defs/provenance" },
+            "hasWater": { "type": "boolean" },
+            "waterProvenance": { "$ref": "#/$defs/provenance" },
+            "enclosedKind": {
+              "type": "string",
+              "enum": ["open", "mixed_wall_forest", "full_wall", "forest_choke", "water_separated"]
+            },
+            "wallThicknessTiles": { "type": "integer", "minimum": 0 },
+            "wallThicknessProvenance": { "$ref": "#/$defs/provenance" },
+            "scriptWallRadiusTiles": {
+              "type": "object",
+              "properties": {
+                "value": { "type": "number", "minimum": 0 },
+                "isWalkableDistance": { "const": false },
+                "provenance": { "$ref": "#/$defs/provenance" }
+              },
+              "required": ["value", "isWalkableDistance", "provenance"],
+              "additionalProperties": false
+            },
+            "backForestCuttable": { "type": "boolean" },
+            "backForestCuttableProvenance": { "$ref": "#/$defs/provenance" },
+            "wallForestClosureRatio": { "$ref": "#/$defs/unknownScalarMetric" },
+            "gatePlacement": { "$ref": "#/$defs/unknownScalarMetric" },
+            "backForestCutDepthTiles": { "$ref": "#/$defs/distanceMetric" }
+          },
+          "required": [
+            "widthTiles",
+            "heightTiles",
+            "dimensionsProvenance",
+            "hasWater",
+            "waterProvenance",
+            "enclosedKind",
+            "wallThicknessTiles",
+            "wallThicknessProvenance",
+            "scriptWallRadiusTiles",
+            "backForestCuttable",
+            "backForestCuttableProvenance",
+            "wallForestClosureRatio",
+            "gatePlacement",
+            "backForestCutDepthTiles"
+          ],
+          "additionalProperties": false
+        },
+        "startingAssets": {
+          "type": "object",
+          "properties": {
+            "townCenterBuildingId": { "type": "integer", "minimum": 1 },
+            "townCenterCount": { "type": "integer", "minimum": 1 },
+            "villagerUnitId": { "type": "integer", "minimum": 1 },
+            "baseVillagerCount": { "type": "integer", "minimum": 1 },
+            "scoutCount": { "type": "integer", "minimum": 0 },
+            "initialPresetWall": { "type": "boolean" },
+            "presetWallBuildingId": { "type": ["integer", "null"], "minimum": 1 },
+            "initialPresetGate": { "type": "boolean" },
+            "presetGateBuildingId": { "type": ["integer", "null"], "minimum": 1 },
+            "freeEarlyEnclosure": { "type": "boolean" },
+            "provenance": { "$ref": "#/$defs/provenance" }
+          },
+          "required": [
+            "townCenterBuildingId",
+            "townCenterCount",
+            "villagerUnitId",
+            "baseVillagerCount",
+            "scoutCount",
+            "initialPresetWall",
+            "presetWallBuildingId",
+            "initialPresetGate",
+            "presetGateBuildingId",
+            "freeEarlyEnclosure",
+            "provenance"
+          ],
+          "additionalProperties": false
+        },
+        "buildingFootprints": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[1-9]\\d*$" },
+          "additionalProperties": { "$ref": "#/$defs/buildingFootprint" }
+        },
+        "zones": {
+          "type": "object",
+          "properties": {
+            "inside": {
+              "type": "object",
+              "properties": {
+                "naturalFood": {
+                  "type": "object",
+                  "properties": {
+                    "sheep": { "$ref": "#/$defs/naturalFoodEntry" },
+                    "boar": { "$ref": "#/$defs/naturalFoodEntry" },
+                    "berries": { "$ref": "#/$defs/naturalFoodEntry" },
+                    "deer": { "$ref": "#/$defs/naturalFoodEntry" }
+                  },
+                  "required": ["sheep", "boar", "berries", "deer"],
+                  "additionalProperties": false
+                },
+                "gold": { "$ref": "#/$defs/zoneMineralSpec" },
+                "stone": { "$ref": "#/$defs/zoneMineralSpec" },
+                "wood": {
+                  "type": "object",
+                  "properties": {
+                    "hasStragglerTrees": { "type": "boolean" },
+                    "hasBackForest": { "type": "boolean" },
+                    "woodTotal": { "$ref": "#/$defs/unknownScalarMetric" }
+                  },
+                  "required": ["hasStragglerTrees", "hasBackForest", "woodTotal"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["naturalFood", "gold", "stone", "wood"],
+              "additionalProperties": false
+            },
+            "outsideNear": {
+              "type": "object",
+              "properties": {
+                "gold": { "$ref": "#/$defs/zoneMineralSpec" },
+                "stone": { "$ref": "#/$defs/zoneMineralSpec" },
+                "hasOuterForest": { "type": "boolean" }
+              },
+              "required": ["gold", "stone", "hasOuterForest"],
+              "additionalProperties": false
+            },
+            "center": {
+              "type": "object",
+              "properties": {
+                "relicCount": { "type": "integer", "minimum": 0 },
+                "relicMinDistanceFromPlayerTiles": { "type": "number", "minimum": 0 },
+                "relicProvenance": { "$ref": "#/$defs/provenance" },
+                "relicPlacementNote": { "$ref": "#/$defs/publicText" },
+                "hasNeutralExpansionMines": { "type": "boolean" },
+                "neutralMinesNote": { "$ref": "#/$defs/publicText" }
+              },
+              "required": [
+                "relicCount",
+                "relicMinDistanceFromPlayerTiles",
+                "relicProvenance",
+                "relicPlacementNote",
+                "hasNeutralExpansionMines",
+                "neutralMinesNote"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": ["inside", "outsideNear", "center"],
+          "additionalProperties": false
+        },
+        "distances": {
+          "type": "object",
+          "properties": {
+            "mainGoldToWallTiles": { "$ref": "#/$defs/distanceMetric" },
+            "mainStoneToWallTiles": { "$ref": "#/$defs/distanceMetric" },
+            "tcToFrontWallTiles": { "$ref": "#/$defs/distanceMetric" },
+            "tcToOwnGateTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownGateToEnemyGateTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownTcToEnemyWallTiles": { "$ref": "#/$defs/distanceMetric" },
+            "forwardWorkshopToEnemyWallTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownGateToRelicNearestTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownGateToRelicMedianTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownGateToRelicFarthestTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteGoldFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteStoneFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteWoodFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteBerriesFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteBoarFromTcTiles": { "$ref": "#/$defs/distanceMetric" }
+          },
+          "required": [
+            "mainGoldToWallTiles",
+            "mainStoneToWallTiles",
+            "tcToFrontWallTiles",
+            "tcToOwnGateTiles",
+            "ownGateToEnemyGateTiles",
+            "ownTcToEnemyWallTiles",
+            "forwardWorkshopToEnemyWallTiles",
+            "ownGateToRelicNearestTiles",
+            "ownGateToRelicMedianTiles",
+            "ownGateToRelicFarthestTiles",
+            "siteGoldFromTcTiles",
+            "siteStoneFromTcTiles",
+            "siteWoodFromTcTiles",
+            "siteBerriesFromTcTiles",
+            "siteBoarFromTcTiles"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mapId",
+        "name",
+        "en",
+        "playerCount",
+        "sizePreset",
+        "checkedAt",
+        "rmsAnchor",
+        "topology",
+        "startingAssets",
+        "buildingFootprints",
+        "zones",
+        "distances"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "checkedAt": { "type": "string", "format": "iso-date-past" },
+        "patch": { "$ref": "#/$defs/publicText" },
+        "datAnchor": {
+          "type": "object",
+          "properties": {
+            "repo": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+            "path": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "byteLength": { "type": "integer", "minimum": 1 },
+            "publicUrl": { "$ref": "common.defs.json#/$defs/publicUrl" }
+          },
+          "required": ["repo", "commit", "path", "sha256", "byteLength", "publicUrl"],
+          "additionalProperties": false
+        },
+        "copyright": { "$ref": "#/$defs/publicText" }
+      },
+      "required": ["schemaVersion", "checkedAt", "patch", "datAnchor", "copyright"],
+      "additionalProperties": false
+    },
+    "maps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/mapPhysicalModel" }
+    }
+  },
+  "required": ["meta", "maps"],
+  "additionalProperties": false
+}
