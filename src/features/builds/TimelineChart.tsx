@@ -12,13 +12,14 @@ const ROWS: { key: RowKey; zh: string }[] = [
   { key: 'food', zh: RES_ZH.food },
   { key: 'wood', zh: RES_ZH.wood },
   { key: 'gold', zh: RES_ZH.gold },
+  { key: 'stone', zh: RES_ZH.stone },
   { key: 'military', zh: '军事' },
 ];
 
 export function TimelineSegmentList({ v }: { v: TimelineView }) {
   return (
     <ul className="tl-segment-list" aria-label="全部时间线分段">
-      {ROWS.flatMap((row) =>
+      {ROWS.filter((row) => row.key !== 'stone' || v.rows.stone.length > 0).flatMap((row) =>
         v.rows[row.key].map((segment, index) => (
           <li key={`${row.key}-${index}`}>
             {row.zh}{' '}
@@ -45,21 +46,26 @@ export function TimelineChart({
   tl,
   showAssume,
   setShowAssume,
+  chartMode = 'legacy',
 }: {
   v: TimelineView;
   selectedStep: number | null;
   tl: BuildTimeline;
   showAssume: boolean;
   setShowAssume: (value: boolean | ((old: boolean) => boolean)) => void;
+  chartMode?: 'legacy' | 'custom';
 }) {
   const { span, every, ticks, pct, width } = timelineAxis(v.end);
   const { tagged, merged } = timelineBottleneckLayout(v.bottlenecks, v.top);
   const bengali = tl.civ === 'Bengalis';
+  const custom = chartMode === 'custom';
+  const hasStone = v.rows.stone.length > 0;
+  const rows = ROWS.filter((row) => row.key !== 'stone' || hasStone);
   const grantTrigger = (trigger: number) =>
     bengali ? `到达${({ 101: '封建', 102: '城堡', 103: '帝王' } as Record<number, string>)[trigger]}时代` : '经济研究完成';
   return (
     <div className="tl-card">
-      <div className="tl-chart" role="list" aria-label="时间线">
+      <div className="tl-chart" role={custom ? 'region' : 'list'} aria-label="时间线">
         <div className="tl-axis" aria-hidden>
           {ticks.map((m) => (
             <span key={m} className={(m / every) % 2 ? 'odd' : ''} style={{ left: pct(m * 60) }}>
@@ -67,7 +73,7 @@ export function TimelineChart({
             </span>
           ))}
         </div>
-        {ROWS.map((r) => (
+        {rows.map((r) => (
           <div className="tl-row" key={r.key} data-row={r.key}>
             <span className="tl-lab">{r.zh}</span>
             <div className="tl-track">
@@ -79,6 +85,7 @@ export function TimelineChart({
                   selected={s.step !== undefined && s.step === selectedStep}
                   left={pct(s.from)}
                   width={width(s.from, s.to)}
+                  itemRole={custom ? null : 'listitem'}
                 />
               ))}
             </div>
@@ -116,8 +123,8 @@ export function TimelineChart({
                   className={`tl-age${Math.min(span, Math.max(0, a.reachAt)) / span > 0.7 ? ' is-end' : ''}`}
                   style={{ left: pct(a.reachAt) }}
                   data-age={a.age}
-                  role="listitem"
-                  aria-label={`到达${a.nameZh} 约 ${mmss(a.reachAt)}`}
+                  role={custom ? undefined : 'listitem'}
+                  aria-label={custom ? undefined : `到达${a.nameZh} 约 ${mmss(a.reachAt)}`}
                 >
                   <Landmark size={14} aria-hidden />
                   <span className="tl-age-t" data-time>
@@ -177,8 +184,8 @@ export function TimelineChart({
           )}
         </div>
       )}
-      <div className="tl-legend">
-        {(['food', 'wood', 'gold'] as const).map((r) => (
+      <div className={`tl-legend${hasStone ? ' has-stone' : ''}`}>
+        {(['food', 'wood', 'gold', 'stone'] as const).filter((r) => r !== 'stone' || hasStone).map((r) => (
           <span key={r}>
             <i className={`k-${r}`} />
             {RES_ZH[r]}

@@ -8,7 +8,7 @@ import { AGE_SHORT_ZH, RES_ZH as RESOURCE_NAMES } from '../../domain/ratings';
 import { villagerGroups } from './timelineFollowups';
 import type { Anomaly, BuildTimeline, ErrBand, Res } from '../../domain/buildSim';
 
-export type RowKey = 'tc' | 'food' | 'wood' | 'gold' | 'military';
+export type RowKey = 'tc' | 'food' | 'wood' | 'gold' | 'stone' | 'military';
 export interface Seg {
   from: number;
   to: number;
@@ -187,15 +187,16 @@ export function buildView(tl: BuildTimeline, unitName: (id: string) => string): 
   const end = Math.max(60, ...finite.map((s) => s.doneAt), ...tl.ageUps.map((a) => a.reachAt + a.errSec.late)) + 30;
 
   // 资源行：每段 = 两个步骤之间该资源上的村民数，相同数相邻合并
-  const resRow = (r: 'food' | 'wood' | 'gold'): Seg[] => {
+  const resRow = (r: 'food' | 'wood' | 'gold' | 'stone'): Seg[] => {
     const out: Seg[] = [];
     steps.forEach((s, i) => {
       const n = s.villagers[r];
       const to = steps[i + 1]?.startAt ?? end;
       if (!n || to <= s.startAt) return;
       const last = out[out.length - 1];
-      if (last && last.label === String(n) && Math.abs(last.to - s.startAt) < 1e-6) last.to = to;
-      else out.push({ from: s.startAt, to, label: String(n), kind: r, step: s.index });
+      const label = r === 'stone' ? `${n} 人采石` : String(n);
+      if (last && last.label === label && Math.abs(last.to - s.startAt) < 1e-6) last.to = to;
+      else out.push({ from: s.startAt, to, label, kind: r, step: s.index });
     });
     return out;
   };
@@ -306,7 +307,7 @@ export function buildView(tl: BuildTimeline, unitName: (id: string) => string): 
 
   return {
     end,
-    rows: { tc, food: resRow('food'), wood: resRow('wood'), gold: resRow('gold'), military },
+    rows: { tc, food: resRow('food'), wood: resRow('wood'), gold: resRow('gold'), stone: resRow('stone'), military },
     ages,
     bottlenecks,
     top,

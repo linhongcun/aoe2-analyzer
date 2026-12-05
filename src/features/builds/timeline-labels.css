@@ -13,3 +13,21 @@
   color: var(--color-text);
   font-size: var(--fs-sm);
 }
+
+.k-stone {
+  background: var(--res-stone);
+}
+.tl-bar.k-stone {
+  color: var(--color-on-resource-light);
+}
+
+@media (max-width: 720px) {
+  .tl-legend.has-stone {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .tl-legend.has-stone .tl-est {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
