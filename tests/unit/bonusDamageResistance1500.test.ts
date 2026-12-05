@@ -59,16 +59,16 @@ function makeFighter(partial: Partial<Fighter>): Fighter {
 
 describe('Issue 1500 单位 PK 额外伤害减免（a:24）结算、边界与全页同源回归', () => {
   it('验收 1：7 组核心对阵单发伤害、需击数与同预算群战胜负（含 1134 vs 207 胜负反转）', () => {
-    // 1) 孟加拉 1134 精锐象兵 vs 日本 359 长戟兵（3000 预算）
+    // 1) 孟加拉 1134 精锐象兵 vs 日本 359 长戟兵（3000 预算；计入 0.4 格 25% 象兵近战践踏后 B 仅剩 1 人）
     const benEle = resolveSide(1134, 'Bengalis', 4);
     const jpnHalb = resolveSide(359, 'Japanese', 4);
     expect(damagePerHit(jpnHalb.F, benEle.F)).toBeCloseTo(51, 6);
     expect(hitCount(benEle.F.hp, damagePerHit(jpnHalb.F, benEle.F))).toBe(7);
     const g1 = groupFight(benEle.F, countForBudget(benEle.F.cost, 3000)!, jpnHalb.F, countForBudget(jpnHalb.F.cost, 3000)!);
     expect(g1.status).toBe('win');
-    if (g1.status === 'win') expect([g1.winner, g1.bAlive]).toEqual(['b', 4]);
+    if (g1.status === 'win') expect([g1.winner, g1.bAlive]).toEqual(['b', 1]);
 
-    // 2) 孟加拉 1134 精锐象兵 vs 印度斯坦 207 帝王骆驼兵（3000 预算：反转为 A 胜 1/17，约 191 HP）
+    // 2) 孟加拉 1134 精锐象兵 vs 印度斯坦 207 帝王骆驼兵（3000 预算：计入 0.4 格 25% 近战践踏后 A 胜 3/17，约 681 HP）
     const hinImpCamel = resolveSide(207, 'Hindustanis', 4);
     expect(damagePerHit(hinImpCamel.F, benEle.F)).toBeCloseTo(21.5, 6);
     expect(hitCount(benEle.F.hp, damagePerHit(hinImpCamel.F, benEle.F))).toBe(15);
@@ -78,8 +78,8 @@ describe('Issue 1500 单位 PK 额外伤害减免（a:24）结算、边界与全
     const g2 = groupFight(benEle.F, na2, hinImpCamel.F, nb2);
     expect(g2.status).toBe('win');
     if (g2.status === 'win') {
-      expect([g2.winner, g2.aAlive, g2.bAlive]).toEqual(['a', 1, 0]);
-      expect(Math.round(g2.hpLeft)).toBe(191);
+      expect([g2.winner, g2.aAlive, g2.bAlive]).toEqual(['a', 3, 0]);
+      expect(Math.round(g2.hpLeft)).toBe(681);
     }
 
     // 3) 孟加拉 875 精锐骑象射手 vs 立陶宛 6 精锐掷矛手（负护甲类 骑射手 -4）

@@ -2,13 +2,21 @@ import type { ReactNode } from 'react';
 import type { ContactSummary as Contact, FightEnd } from '../../../domain/contactFight';
 import type { Fighter } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
+import {
+  estimateMixedTrampleExtraTargets,
+  estimateTrampleExtraTargets,
+  formatTrampleFixed,
+  formatTramplePercent,
+  formatTrampleRadius,
+  type MeleeTrampleInfo,
+} from '../../../domain/meleeTrample';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 import '../contact-summary.css';
 
 export const CONTACT_MODEL = '空间接触面与接敌先手模型（一维近似）';
 export const CONTACT_BOUNDARY =
-  '群战按一维近似模拟接敌与占位。未计入绕路包抄、阵型几何、地形高地、拉扯、弹道飞行、溅射、穿透、友军误伤、治疗和招降。可用于比较方案，不能据此判断实战胜率。';
+  '群战按一维近似模拟接敌与占位；已计入常规近战圆形践踏的一维分散扣血估算（不含真实客户端几何站位与距离衰减）。未计入绕路包抄、阵型几何、地形高地、拉扯、弹道飞行、远程/攻城/蓄力溅射、定向穿透、友军误伤、治疗和招降。可用于比较方案，不能据此判断实战胜率。';
 export const STOP_LABELS = {
   timeout: '达到模拟时限，暂无胜者',
   limit: '达到计算上限，暂无胜者',
@@ -20,6 +28,7 @@ interface Line {
   count: number;
   maxMelee: number;
   maxRanged: number;
+  trample?: MeleeTrampleInfo;
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -133,40 +142,68 @@ export function GroupContact({
         )}
         {(
           [
-            ['A', a],
-            ['B', b],
+            ['A', a, b],
+            ['B', b, a],
           ] as const
-        ).map(([side, line]) => (
-          <Card key={side} title={`${side} · ${line.fighter.name}`}>
-            <p>
-              <strong>{line.fighter.ranged ? '射程内可出手' : '近战同时可出手'}</strong>
-            </p>
-            {line.fighter.ranged ? (
-              <>
-                <p className="num nw">
-                  最多 {line.maxRanged} / {line.count} 个
-                </p>
-                <p>
-                  <Reach fighter={line.fighter} count={line.count} />
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  <MeleeCount line={line} />
-                </p>
-                <p>
-                  贴身占位，后排递补。
-                  {line.fighter.rng > 0 && (
-                    <>
-                      短近战射程 <span className="num nw">{formatHp(line.fighter.rng)} 格</span>，可从更深处出手。
-                    </>
+        ).map(([side, line, foe]) => {
+          const singleTarget = foe.count <= 1;
+          const trampleK =
+            !line.fighter.ranged && line.trample
+              ? estimateTrampleExtraTargets(line.trample.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count)
+              : 0;
+          return (
+            <Card key={side} title={`${side} · ${line.fighter.name}`}>
+              <p>
+                <strong>{line.fighter.ranged ? '射程内可出手' : '近战同时可出手'}</strong>
+              </p>
+              {line.fighter.ranged ? (
+                <>
+                  <p className="num nw">
+                    最多 {line.maxRanged} / {line.count} 个
+                  </p>
+                  <p>
+                    <Reach fighter={line.fighter} count={line.count} />
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    <MeleeCount line={line} />
+                  </p>
+                  <p>
+                    贴身占位，后排递补。
+                    {line.fighter.rng > 0 && (
+                      <>
+                        短近战射程 <span className="num nw">{formatHp(line.fighter.rng)} 格</span>，可从更深处出手。
+                      </>
+                    )}
+                  </p>
+                  {line.trample && (
+                    <div className="contact-trample" data-t={`contact-trample-${side.toLowerCase()}`}>
+                      <p className="contact-trample-head">
+                        <strong>近战践踏（{line.trample.sourceShortLabel}）</strong>
+                        <span className={`contact-trample-badge${singleTarget ? ' is-neutral num nw' : ' nw'}`}>{singleTarget ? '敌方仅 1 人' : '已计入'}</span>
+                      </p>
+                      <p className="contact-trample-detail">
+                        半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> ·{' '}
+                        {line.trample.isFixedTrueDamage ? (
+                          <>
+                            副目标固定 <span className="num nw">{formatTrampleFixed(line.trample.damage)} 点</span>无视护甲
+                          </>
+                        ) : (
+                          <>
+                            副目标受 <span className="num nw">{formatTramplePercent(line.trample.damage)}%</span> 比例伤
+                          </>
+                        )}{' '}
+                        · 单刀估计波及最多 <span className="num nw">{trampleK} 名</span>副目标（分散扣血，与上方可出手人数分开估算）
+                      </p>
+                    </div>
                   )}
-                </p>
-              </>
-            )}
-          </Card>
-        ))}
+                </>
+              )}
+            </Card>
+          );
+        })}
       </div>
       {(!ranged || !value.firstStrike) && <ContactTime value={value} />}
       <p className="note">{hasKite ? <KiteContactBoundary /> : CONTACT_BOUNDARY}</p>
@@ -210,24 +247,49 @@ export function MixedContact({
           <Card title="前排近战接触人数">
             {(
               [
-                ['A', a],
-                ['B', b],
+                ['A', a, b],
+                ['B', b, a],
               ] as const
-            ).map(([side, army]) => (
-              <div key={side}>
-                {army.every((line) => line.fighter.ranged) ? (
-                  <p>{side} 方无近战单位</p>
-                ) : (
-                  army
-                    .filter((line) => !line.fighter.ranged)
-                    .map((line, i) => (
-                      <p key={i}>
-                        {side} · {line.fighter.name} · <MeleeCount line={line} />
-                      </p>
+            ).map(([side, army, foeArmy]) => {
+              const enemyTotal = foeArmy.reduce((sum, l) => sum + l.count, 0);
+              const enemyRadii = foeArmy.map((l) => ({ rx: l.fighter.contact?.radiusX, ry: l.fighter.contact?.radiusY }));
+              const singleTarget = enemyTotal <= 1;
+              const sideLower = side.toLowerCase();
+              const meleeRows = army.map((line, rowIndex) => ({ line, rowIndex })).filter(({ line }) => !line.fighter.ranged);
+              return (
+                <div key={side}>
+                  {meleeRows.length === 0 ? (
+                    <p>{side} 方无近战单位</p>
+                  ) : (
+                    meleeRows.map(({ line, rowIndex }) => (
+                      <div key={rowIndex}>
+                        <p>
+                          {side} · {line.fighter.name} · <MeleeCount line={line} />
+                        </p>
+                        {line.trample && (
+                          <p className={`contact-trample-sub${singleTarget ? ' is-neutral' : ''}`} data-t={`contact-trample-${sideLower}-${rowIndex}`}>
+                            <span className={`contact-trample-badge${singleTarget ? ' is-neutral' : ''} nw`}>近战践踏</span> 半径{' '}
+                            <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> ·{' '}
+                            {line.trample.isFixedTrueDamage ? (
+                              <>
+                                固定 <span className="num nw">{formatTrampleFixed(line.trample.damage)} 点</span>无视护甲
+                              </>
+                            ) : (
+                              <>
+                                按 <span className="num nw">{formatTramplePercent(line.trample.damage)}%</span> 比例（各排按自身护甲结算）
+                              </>
+                            )}{' '}
+                            · 单刀估计波及最多{' '}
+                            <span className="num nw">{estimateMixedTrampleExtraTargets(line.trample.radius, enemyRadii, enemyTotal)} 名</span>
+                            副目标（同排优先，半径内顺延后排）
+                          </p>
+                        )}
+                      </div>
                     ))
-                )}
-              </div>
-            ))}
+                  )}
+                </div>
+              );
+            })}
           </Card>
         )}
         <Card title="受击顺序">

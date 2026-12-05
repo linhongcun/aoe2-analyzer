@@ -7,6 +7,7 @@ import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { fighterFrom, type Fighter } from '../../../domain/duel';
 import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker, type TrainingQuote } from '../../../domain/duelTrainingCost';
+import { resolveMeleeTrample, type MeleeTrampleInfo } from '../../../domain/meleeTrample';
 import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { StatSet, Tech, Trees, Unit } from '../../../domain/types';
 import type { SideSpec } from '../../../domain/duelState';
@@ -32,9 +33,30 @@ export interface Resolved {
   training: TrainingQuote;
   /** 单位本身不带 bit 1、由已选科技开启无视护甲时的科技中文名（如「乌兹钢」）。 */
   ignoreArmorTech?: string;
+  /** 本侧生效的常规近战圆形践踏信息（群战/混编入模，1v1 仅用于边界披露）。 */
+  trample?: MeleeTrampleInfo;
   earlyAgeMarker?: TrainingAgeMarker;
   /** 本侧驻守圣物件数（仅对命中圣物加攻的文明与单位保留 0..maxRelics，其余为 0）。 */
   relics: number;
+}
+
+/** 同源归并已选战斗/未建模与费用科技列表（按 ID 去重），供近战践踏解析与未建模提示共用。 */
+export function selectedTechsOf(side: Pick<Resolved, 'avail' | 'sel' | 'training'>): Tech[] {
+  const seen = new Set<number>();
+  const list: Tech[] = [];
+  for (const { t } of side.avail) {
+    if (side.sel.has(t.id) && !seen.has(t.id)) {
+      seen.add(t.id);
+      list.push(t);
+    }
+  }
+  for (const { tech } of side.training.costs) {
+    if (side.sel.has(tech.id) && !seen.has(tech.id)) {
+      seen.add(tech.id);
+      list.push(tech);
+    }
+  }
+  return list;
 }
 /** issue 124 选的文明造不了这个单位：保留玩家选的文明，不出属性与战斗结果，等玩家点按钮 */
 export interface Unavail {
@@ -256,6 +278,9 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
   );
   if (intrinsicIgnoreArmor || !hasIgnoreArmor(S.ca)) ignoreArmorTech = undefined;
   const training = quoteTraining(owner, civ, age, sel, costs, ok, earlyAgeMarker);
+  const selectedTechs = selectedTechsOf({ avail, sel, training });
+  const trample = resolveMeleeTrample(u, civ, age, selectedTechs, S.rof) ?? undefined;
+  const baseFighter = fighterFrom(u, S);
   return {
     spec: resolvedSpec,
     u,
@@ -265,11 +290,16 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     age,
     sel,
     S,
-    F: { ...fighterFrom(u, S), cost: training.price.cost },
+    F: {
+      ...baseFighter,
+      cost: training.price.cost,
+      ...(trample ? { trample: { radius: trample.radius, damage: trample.damage } } : {}),
+    },
     avail,
     disc: training.price.discount,
     training,
     ...(ignoreArmorTech ? { ignoreArmorTech } : {}),
+    ...(trample ? { trample } : {}),
     ...(earlyAgeMarker ? { earlyAgeMarker } : {}),
     relics: effectiveRelics,
   };

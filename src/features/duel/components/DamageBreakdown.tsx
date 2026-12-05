@@ -4,6 +4,7 @@ import type { CostDiscount } from '../../../domain/costDiscount';
 import { damageBreakdown, damageSources } from '../../../domain/damageBreakdown';
 import { formatBdrMultiplier, formatBdrSigned, hasIgnoreArmor } from '../../../domain/damageCore';
 import { fighterUsesAssumeHit, NO_NORMAL_ATTACK_REASON, type Fighter } from '../../../domain/duel';
+import { formatTrampleFixed, formatTramplePercent, formatTrampleRadius, type MeleeTrampleInfo } from '../../../domain/meleeTrample';
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { CostView } from '../../../shared/ui/art';
@@ -17,6 +18,7 @@ interface Side {
   F: Fighter;
   disc: CostDiscount;
   training: { price: { cost: CostDiscount['cost'] } };
+  trample?: MeleeTrampleInfo;
   relics?: number;
 }
 const n = (v: number) => Number(v.toFixed(3));
@@ -42,7 +44,8 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
         每类攻击只与同类护甲相减，再合计；负攻击可能扣减伤害，有普通攻击时总伤害最低为 <span className="num nw">1</span>
         。常规远程期望伤害另计命中率；目录准确度为 <span className="num nw">0%</span>{' '}
         的特殊远程攻击按每击命中主目标估算。攻击方「无视护甲」时，目标的近战、穿刺护甲不扣；目标「抵抗无视护甲」时照扣。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按减免比例折减后再合计。同型满额多弹丸单位按单发合计并执行最低{' '}
-        <span className="num nw">1</span> 伤害保底后，再乘以每轮发数计为每击伤害。
+        <span className="num nw">1</span>{' '}
+        伤害保底后，再乘以每轮发数计为每击伤害。常规近战圆形践踏的副目标伤害在群战与混编交战中按副目标各自护甲（比例践踏）或无视护甲固定真伤结算，不叠加到主目标的单次主伤中。
       </p>
       {(
         [
@@ -157,6 +160,25 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                     </>
                   )}
                 </p>
+                {attacker.trample && (
+                  <p className="note" data-t={`damage-trample-${side}`}>
+                    近战践踏副伤（来源：{attacker.trample.sourceShortLabel}，半径{' '}
+                    <span className="num nw">{formatTrampleRadius(attacker.trample.radius)} 格</span>）：
+                    {attacker.trample.isFixedTrueDamage ? (
+                      <>
+                        群战中对每个波及副目标固定造成 <span className="num nw">{formatTrampleFixed(attacker.trample.damage)} 点</span>
+                        无视护甲伤害（不叠加到主目标；
+                        <span className="num nw">1v1</span> 无副目标不触发）。
+                      </>
+                    ) : (
+                      <>
+                        群战中对每个波及副目标造成 <span className="num nw">{formatTramplePercent(attacker.trample.damage)}%</span> 比例伤害（对当前对手约{' '}
+                        <span className="num nw">{n(d.expected * attacker.trample.damage)} 点，</span>不叠加到主目标；
+                        <span className="num nw">1v1</span> 无副目标不触发）。
+                      </>
+                    )}
+                  </p>
+                )}
               </>
             ) : (
               <p data-t={`damage-no-attack-${side}`}>{NO_NORMAL_ATTACK_REASON}（不造成普通攻击伤害）。</p>

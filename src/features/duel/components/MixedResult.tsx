@@ -1,7 +1,6 @@
-import { Fragment, useMemo, type Ref, type RefObject } from 'react';
+import { useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
-import { clampBonusDamageResistance, evaluateBonusDamageReduction, evaluateIgnoreArmor, formatBdrSigned } from '../../../domain/damageCore';
-import { damageByClass, fighterUsesAssumeHit } from '../../../domain/duel';
+import { fighterUsesAssumeHit } from '../../../domain/duel';
 import { TEAM_BONUSES } from '../../../domain/effects';
 import { formatHp } from '../../../domain/hpFormat';
 import { buildMixedReplay } from '../../../domain/battleReplay';
@@ -10,36 +9,19 @@ import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE_LABEL, type MixedFightResult, type MixedArmyResult } from '../../../domain/mixedFight';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
-import type { Tech, Unit } from '../../../domain/types';
+import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitIcon } from '../../../shared/ui/art';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { mixedSideCanKite, standingOpeningDelta } from '../logic/duelKiteView';
-import type { Resolved } from '../logic/duelSide';
+import { selectedTechsOf } from '../logic/duelSide';
 import { mixedSideRelicMatchedUnits, type MixedSideView } from '../logic/mixedDuel';
 import { BattleReplay } from './BattleReplay';
 import { CONTACT_BOUNDARY, MixedContact, STOP_LABELS } from './ContactSummary';
 import { DisengagedNotice } from './KiteSummaryCard';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
+import { MixedMechNotes } from './IgnoreArmorNotes';
 import '../mixed-rules.css';
-
-function selectedTechsOf(side: Resolved): Tech[] {
-  const seen = new Set<number>();
-  const list: Tech[] = [];
-  for (const { t } of side.avail) {
-    if (side.sel.has(t.id) && !seen.has(t.id)) {
-      seen.add(t.id);
-      list.push(t);
-    }
-  }
-  for (const { tech } of side.training.costs) {
-    if (side.sel.has(tech.id) && !seen.has(tech.id)) {
-      seen.add(tech.id);
-      list.push(tech);
-    }
-  }
-  return list;
-}
 
 export function MixedRules() {
   return (
@@ -49,7 +31,7 @@ export function MixedRules() {
           <span className="mix-rules-main">
             <Icon name="info" className="ic mix-rules-ic" />
             <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
-            <span className="mix-rules-brief">按行序受击、近战占位、远程越排输出</span>
+            <span className="mix-rules-brief">按行序受击、近战占位与践踏、远程越排输出</span>
           </span>
           <span className="mix-rules-toggle">
             <span className="mix-rules-more">查看完整规则</span>
@@ -75,6 +57,10 @@ export function MixedRules() {
               <span className="num nw">1</span> 伤害后再乘以每轮发数结算；含独立副弹丸、散射或溅射的多弹丸单位仍按单发主攻击估算。
             </li>
             <li>
+              常规近战圆形践踏（固有或科技解锁，不含攻城拆迁、蓄力触发与定向穿透）：主目标仍受正常单体伤害；每次近战命中额外波及半径内相邻副目标并分散扣血（不叠砸排头，不叠加到主目标）。同排优先，前排不足时仅顺延至纵深在半径内的后排；比例践踏按各副目标自身护甲独立结算，固定真伤践踏无视护甲扣血。敌方仅剩{' '}
+              <span className="num nw">1 人</span>时副目标数为 <span className="num nw">0</span>。
+            </li>
+            <li>
               达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或事件、攻击计算上限时停止。双方仍存活时显示存活数量，暂无胜者。
             </li>
             <li>{CONTACT_BOUNDARY}</li>
@@ -83,80 +69,6 @@ export function MixedRules() {
       </details>
     </aside>
   );
-}
-
-function buildMixedIgnoreArmorNote(a: MixedSideView, b: MixedSideView): string | null {
-  const clauses: string[] = [];
-  const pairs: readonly [string, MixedSideView, string, MixedSideView][] = [
-    ['A', a, 'B', b],
-    ['B', b, 'A', a],
-  ];
-  for (const [atkPrefix, atkView, defPrefix, defView] of pairs) {
-    const defRows = defView.rows.flatMap((row, i) => (row.resolved ? [{ label: `${defPrefix}${i + 1} ${row.resolved.u.zh}`, fighter: row.resolved.F }] : []));
-    if (!defRows.length) continue;
-    for (let i = 0; i < atkView.rows.length; i++) {
-      const atkResolved = atkView.rows[i]?.resolved;
-      if (!atkResolved) continue;
-      const atkLabel = `${atkPrefix}${i + 1} ${atkResolved.u.zh}`;
-      const appliedTargets: string[] = [];
-      const resistedTargets: string[] = [];
-      const categorySet = new Set<'近战' | '穿刺'>();
-      for (const target of defRows) {
-        const evalRes = evaluateIgnoreArmor(atkResolved.F, target.fighter);
-        if (!evalRes.active) continue;
-        for (const cat of evalRes.categories) categorySet.add(cat);
-        if (evalRes.applied) appliedTargets.push(target.label);
-        else if (evalRes.resisted) resistedTargets.push(target.label);
-      }
-      if (!appliedTargets.length && !resistedTargets.length) continue;
-      const categories = (['近战', '穿刺'] as const).filter((cat) => categorySet.has(cat)).join('、');
-      if (appliedTargets.length) {
-        const base = `${atkLabel} 打 ${appliedTargets.join('、')} 时不扣${categories}护甲`;
-        clauses.push(resistedTargets.length ? `${base}；${resistedTargets.join('、')} 抵抗无视护甲，照常扣甲` : base);
-      } else {
-        clauses.push(`${atkLabel} 的无视护甲对本场目标无效（${resistedTargets.join('、')} 抵抗无视护甲），照常扣甲`);
-      }
-    }
-  }
-  return clauses.length ? `无视护甲：${clauses.join('；')}。` : null;
-}
-
-interface MixedBdrGroup {
-  defenders: { label: string; rate: number }[];
-  attackers: string[];
-}
-
-function buildMixedBdrGroups(a: MixedSideView, b: MixedSideView): MixedBdrGroup[] {
-  const groups: MixedBdrGroup[] = [];
-  const pairs: readonly [string, MixedSideView, string, MixedSideView][] = [
-    ['A', a, 'B', b],
-    ['B', b, 'A', a],
-  ];
-  for (const [defPrefix, defView, atkPrefix, atkView] of pairs) {
-    const atkRows = atkView.rows.flatMap((row, i) => (row.resolved ? [{ label: `${atkPrefix}${i + 1} ${row.resolved.u.zh}`, fighter: row.resolved.F }] : []));
-    if (!atkRows.length) continue;
-    const byAtkKey = new Map<string, MixedBdrGroup>();
-    for (let i = 0; i < defView.rows.length; i++) {
-      const defResolved = defView.rows[i]?.resolved;
-      if (!defResolved) continue;
-      const rate = clampBonusDamageResistance(defResolved.F.bonusDamageResistance);
-      if (rate <= 0) continue;
-      const matchedAttackers = atkRows
-        .filter((atk) => evaluateBonusDamageReduction(damageByClass(atk.fighter, defResolved.F)).netPositive)
-        .map((atk) => atk.label);
-      if (!matchedAttackers.length) continue;
-      const atkKey = matchedAttackers.join('、');
-      const defender = { label: `${defPrefix}${i + 1} ${defResolved.u.zh}`, rate };
-      const existing = byAtkKey.get(atkKey);
-      if (existing) existing.defenders.push(defender);
-      else {
-        const next: MixedBdrGroup = { defenders: [defender], attackers: matchedAttackers };
-        byAtkKey.set(atkKey, next);
-        groups.push(next);
-      }
-    }
-  }
-  return groups;
 }
 
 export function MixedResult({
@@ -182,7 +94,8 @@ export function MixedResult({
 }) {
   const title =
     result.status === 'win' ? `${result.winner.toUpperCase()} 方在此规则下获胜` : result.status === 'draw' ? '双方同刻全部阵亡' : STOP_LABELS[result.status];
-  const lines = (view: MixedSideView, side: 'a' | 'b') => view.army!.map((row, i) => ({ ...row, ...result.contact[side][i]! }));
+  const lines = (view: MixedSideView, side: 'a' | 'b') =>
+    view.army!.map((row, i) => ({ ...row, trample: view.rows[i]?.resolved?.trample, ...result.contact[side][i]! }));
   const unmodeledEntries = (
     [
       ['a', a],
@@ -249,8 +162,6 @@ export function MixedResult({
   };
   const aInfo = rangedInfo(a.army!, 'a');
   const bInfo = rangedInfo(b.army!, 'b');
-  const ignoreArmorNote = buildMixedIgnoreArmorNote(a, b);
-  const bdrGroups = buildMixedBdrGroups(a, b);
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <div className="mix-result-head">
@@ -292,33 +203,7 @@ export function MixedResult({
               : '结果对应本次配置。'}
         </p>
       )}
-      {(ignoreArmorNote || bdrGroups.length > 0) && (
-        <div className="mix-mech-notes">
-          {ignoreArmorNote && (
-            <p className="note" data-t="mixed-ignore-armor-note">
-              {ignoreArmorNote}
-            </p>
-          )}
-          {bdrGroups.length > 0 && (
-            <p className="note" data-t="mixed-bdr-note">
-              额外伤害减免：
-              {bdrGroups.map((group, gi) => (
-                <Fragment key={gi}>
-                  {gi > 0 && '；'}
-                  {group.defenders.map((def, di) => (
-                    <Fragment key={def.label}>
-                      {di > 0 && '、'}
-                      {def.label}（<span className="num nw">{formatBdrSigned(def.rate)}</span>）
-                    </Fragment>
-                  ))}
-                  受 {group.attackers.join('、')} 克制时额外伤害已折减
-                </Fragment>
-              ))}
-              。
-            </p>
-          )}
-        </div>
-      )}
+      <MixedMechNotes a={a} b={b} aTotal={result.a.total.initial} bTotal={result.b.total.initial} />
       <DuelUnmodeledNotes mixed group entries={unmodeledEntries} vgSides={vgSides} />
       <MixedContact value={result.contact} status={result.status} a={lines(a, 'a')} b={lines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />
       <BattleReplay key={replayKey} model={replayModel} unitById={unitById} />

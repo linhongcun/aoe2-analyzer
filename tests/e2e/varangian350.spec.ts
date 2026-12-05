@@ -44,7 +44,7 @@ test('#350 其他文明只列各自常驻加成；后勤学/哥瑟砍勾选后�
   page.on('console', (e) => {
     if (e.type() === 'error') errors.push(e.text());
   });
-  // 拜占庭 2704 默认 4.f. 不展示后勤学覆盖与「相关加成是否计入」小标题，仅留默认产金估算
+  // 拜占庭 2704 默认 4.f. 自动勾选后勤学（61）：不弹黄色未建模卡，改在机制说明明示 1v1 副目标数为 0，并保留默认产金估算
   await page.goto('./#/duel?a=2704.Byzantines.4.f.&b=567.Teutons.4.f.&m=1');
   await expect(page.locator('[data-t="pk-vg-line"]')).toHaveCount(0);
   await expect(page.locator('[data-t="pk-vg"]')).not.toContainText('后勤学');
@@ -52,12 +52,14 @@ test('#350 其他文明只列各自常驻加成；后勤学/哥瑟砍勾选后�
   await expect(page.locator('[data-t="pk-vg"]')).not.toContainText('哥瑟砍');
   await expect(page.locator('[data-t="pk-vg"]')).not.toContainText('产生的黄金 +50%');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自后勤学');
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('副目标数为 0');
   const byzGold = page.locator('[data-t="pk-vg-gold"]');
   await expect(byzGold).toHaveAttribute('data-mul', 'default');
   await expect(byzGold).toContainText('默认产金');
   await expect(byzGold).toContainText('不含瓦兰吉人');
 
-  // 手动勾选后勤学（61）后在统一未建模卡出现一次，取消后消失
+  // 取消勾选后勤学（61）后 1v1 践踏说明消失，重新勾选后恢复且零黄卡
   const ensureTechOpen = async () => {
     const det = page.locator('#duel-a details.duel-tech');
     if (!(await det.evaluate((el) => el.hasAttribute('open')))) {
@@ -66,11 +68,14 @@ test('#350 其他文明只列各自常驻加成；后勤学/哥瑟砍勾选后�
   };
   await ensureTechOpen();
   const logBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '后勤学', exact: true }) });
-  await logBox.locator('input').check();
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('践踏 / 溅射伤害 · 后勤学');
-  await expect(page.locator('[data-t="pk-vg-line"]')).toHaveCount(0);
+  await expect(logBox.locator('input')).toBeChecked();
   await logBox.locator('input').uncheck();
+  await expect(page.locator('[data-t="trample-note-a"]')).toHaveCount(0);
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await logBox.locator('input').check();
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自后勤学');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="pk-vg-line"]')).toHaveCount(0);
 
   // 瓦兰吉人 2704 手动勾选哥瑟砍（1474）后在统一未建模卡出现一次，取消后消失
   await page.goto('./#/duel?a=2704.Varangians.4.f.&b=567.Teutons.4.f.&m=1');

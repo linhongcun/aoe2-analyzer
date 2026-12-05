@@ -93,7 +93,7 @@ export function MixedSideEditor({
       scope === 'none'
         ? []
         : options
-            .filter((t) => (t.numeric || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge)
+            .filter((t) => (t.numeric || t.trample || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge)
             .map((t) => String(t.t.id));
     onChange(
       { ...input, age: String(targetAge), techs: selected },
@@ -292,7 +292,7 @@ export function MixedSideEditor({
                   </button>
                 </p>
               ))}
-            {view.techs.map(({ t, numeric, cost, partial, rows, chargeOnlyRows }) => {
+            {view.techs.map(({ t, numeric, trample, cost, partial, rows, chargeOnlyRows }) => {
               const scope = formatMixedBallisticsScope(rows, chargeOnlyRows ?? []);
               return (
                 <label key={t.id} className="mix-check">
@@ -318,13 +318,17 @@ export function MixedSideEditor({
                     {t.zh}
                     <small>
                       {AGE_ZH[t.age]} · 适用<span className="num nw">第 {rows.map((i) => i + 1).join('、')} 行</span> ·{' '}
-                      {numeric
-                        ? '匹配行数值计入'
-                        : partial
-                          ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用按估算折算）'
-                          : cost
-                            ? '仅费用记录，不影响混编战果'
-                            : '文本效果未计入战斗'}
+                      {numeric && trample
+                        ? '匹配行数值与近战践踏计入'
+                        : trample
+                          ? '匹配行近战践踏计入'
+                          : numeric
+                            ? '匹配行数值计入'
+                            : partial
+                              ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用按估算折算）'
+                              : cost
+                                ? '仅费用记录，不影响混编战果'
+                                : '文本效果未计入战斗'}
                     </small>
                     {scope && (
                       <span className="mix-check-scope" data-t="mix-scope-note">

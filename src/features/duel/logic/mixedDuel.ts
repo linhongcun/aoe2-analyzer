@@ -12,6 +12,7 @@ import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
+import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
@@ -25,6 +26,7 @@ export interface MixedFieldError {
 export interface MixedTechOption {
   t: Tech;
   numeric: boolean;
+  trample?: boolean;
   unmodeled?: boolean;
   cost: boolean;
   partial?: boolean;
@@ -150,10 +152,19 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
           if (ef !== null) return true;
           return keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls);
         })
-        .map(({ t, ef, chargeOnly }) => ({ t, numeric: !!ef, unmodeled: unmodeledIds.has(t.id), cost: false, partial: false, chargeOnly: !!chargeOnly })),
+        .map(({ t, ef, chargeOnly }) => ({
+          t,
+          numeric: !!ef,
+          trample: isModeledMeleeTrampleTech(u, t),
+          unmodeled: unmodeledIds.has(t.id),
+          cost: false,
+          partial: false,
+          chargeOnly: !!chargeOnly,
+        })),
       ...costs.map(({ tech, supported, partial }) => ({
         t: tech,
         numeric: false,
+        trample: false,
         unmodeled: false,
         cost: supported && !partial,
         partial: Boolean(partial),
@@ -169,11 +180,13 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
           if (!current.chargeOnlyRows.includes(i)) current.chargeOnlyRows.push(i);
         }
         current.numeric ||= item.numeric;
+        if (item.trample) current.trample = true;
         if (item.unmodeled) current.unmodeled = true;
         current.cost ||= item.cost;
         if (item.partial) current.partial = true;
       } else {
         const next: MixedTechOption = { t: item.t, numeric: item.numeric, cost: item.cost, rows: [i] };
+        if (item.trample) next.trample = true;
         if (item.unmodeled) next.unmodeled = true;
         if (item.partial) next.partial = true;
         if (item.chargeOnly) next.chargeOnlyRows = [i];
@@ -233,7 +246,7 @@ export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideV
   if (selected.size !== input.techs.length) return null;
   const expectedIds = new Set(
     view.techs
-      .filter((t) => (t.numeric || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge)
+      .filter((t) => (t.numeric || t.trample || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge)
       .map((t) => String(t.t.id)),
   );
   if (expectedIds.size === 0) return selected.size === 0 ? 'none' : null;

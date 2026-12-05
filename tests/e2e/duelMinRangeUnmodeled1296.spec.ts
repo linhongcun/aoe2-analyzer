@@ -66,29 +66,31 @@ test('#1296 深色主题 VgNotes 同卡整合去重 + SimPanel 手动勾选/取�
   await page.addInitScript(() => localStorage.setItem('aoe2-theme', 'dark'));
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // 1) 未勾选后勤学的精锐甲胄骑兵（553，blast=0, blastDamage=-5）对常规冠军剑士：零告警隐藏
+  // 1) 精锐甲胄骑兵（553）4.f. 初始已勾选后勤学（61）：近战践踏已入模、零黄卡；取消后践踏说明消失，重勾恢复
   await page.goto('./#/duel?a=553.Byzantines.4.f.&b=567.Japanese.4.f.&m=n&na=25&nb=25');
   await expect(page.locator('#duel-res')).toBeVisible();
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自后勤学');
 
-  // 打开科技详情，手动勾选后勤学（61）后立即触发践踏/溅射告警，取消后重新隐藏
   await page.locator('#duel-a details.duel-tech summary').click();
   const logBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '后勤学', exact: true }) });
-  await expect(logBox.locator('input')).not.toBeChecked();
-  await logBox.locator('input').check();
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toBeVisible();
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('践踏 / 溅射伤害 · 后勤学');
+  await expect(logBox.locator('input')).toBeChecked();
   await logBox.locator('input').uncheck();
+  await expect(page.locator('[data-t="trample-note-a"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await logBox.locator('input').check();
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自后勤学');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
 
   // 2) 深色共存态：25 瓦兰吉精锐瓦兰吉卫队（勾选哥瑟砍 1474）vs 25 拜占庭精锐甲胄骑兵（勾选后勤学 61）
   await page.goto('./#/duel?a=2704.Varangians.4.1474.&b=553.Byzantines.4.61.&m=n&na=25&nb=25');
   const card = page.locator('[data-t="pk-unmodeled"]');
   await expect(card).toBeVisible();
-  await expect(card.locator('[data-t="pk-unmodeled-item"]')).toHaveCount(2);
+  await expect(card.locator('[data-t="pk-unmodeled-item"]')).toHaveCount(1);
   await expect(card).toContainText('充能远程攻击 · 哥瑟砍');
   await expect(card).not.toContainText('额外弹矢 · 哥瑟砍');
-  await expect(card).toContainText('践踏 / 溅射伤害 · 后勤学');
+  await expect(card).not.toContainText('践踏 / 溅射伤害 · 后勤学');
+  await expect(page.locator('[data-t="trample-note-b"]')).toContainText('来自后勤学');
   // 瓦兰吉专区内抑去重复的 vg-gothikon，保留 h4 小标题、产金与已计入加成行
   const vg = card.locator('[data-t="pk-vg"]');
   await expect(vg.getByRole('heading', { level: 4, name: '已计入加成与产金估算' })).toBeVisible();
@@ -165,13 +167,13 @@ test('#1296 混编多行去重（常规行零噪音）与同侧 2703 + 2704 瓦�
   const mixCard = page.locator('[data-t="pk-unmodeled"]');
   await expect(mixCard).toBeVisible();
   const mixItems = mixCard.locator('[data-t="pk-unmodeled-item"]');
-  await expect(mixItems).toHaveCount(2);
+  await expect(mixItems).toHaveCount(1);
   await expect(mixItems.nth(0)).toContainText('A2');
   await expect(mixItems.nth(0)).toContainText('精锐诸葛弩');
   await expect(mixItems.nth(0)).toContainText('多弹丸 / 副弹丸');
-  await expect(mixItems.nth(1)).toContainText('B1');
-  await expect(mixItems.nth(1)).toContainText('精锐战象');
-  await expect(mixItems.nth(1)).toContainText('固有溅射伤害');
+  await expect(mixCard).not.toContainText('精锐战象');
+  await expect(mixCard).not.toContainText('固有溅射伤害');
+  await expect(page.locator('[data-t="mixed-trample-note"][data-side="b"][data-row="0"]')).toContainText('B1 精锐战象');
   await expect(mixCard).not.toContainText('轻型骑兵');
   await expect(mixCard).not.toContainText('长戟兵');
 

@@ -1,3 +1,4 @@
+import { rowTotalHp } from './contactValidate';
 import type { Fighter } from './duelFighter';
 
 const EPS = 1e-9;
@@ -78,6 +79,7 @@ export interface TraceRowInput {
   count: number;
   alive: number;
   headHp: number;
+  unitHps?: readonly number[] | null;
   radiusX: number;
   minRange: number;
   fighter: Fighter;
@@ -141,10 +143,6 @@ function activeFrontIndex(rows: readonly TraceRowInput[]): number {
   return idx >= 0 ? idx : Math.max(0, rows.length - 1);
 }
 
-function rowHp(row: TraceRowInput): number {
-  return row.alive > 0 ? row.headHp + (row.alive - 1) * row.fighter.hp : 0;
-}
-
 function buildRowFrames(
   rows: readonly TraceRowInput[],
   setback: readonly number[],
@@ -166,7 +164,7 @@ function buildRowFrames(
     return {
       uid: row.uid,
       alive: row.alive,
-      hp: rowHp(row),
+      hp: rowTotalHp(row),
       active,
       ranks: rankCount,
       setback: sb,

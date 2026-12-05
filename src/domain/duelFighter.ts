@@ -3,6 +3,13 @@ import { damageRows, evaluateIgnoreArmor, totalDamage } from './damageCore';
 
 export type AccuracyMode = 'catalog' | 'assume-hit';
 
+export interface FighterTrample {
+  /** 生效践踏半径（格，> 0） */
+  radius: number;
+  /** 有符号生效伤害系数（> 0 比例，< 0 无视护甲固定真伤） */
+  damage: number;
+}
+
 export interface Fighter {
   name: string;
   hp: number;
@@ -24,6 +31,8 @@ export interface Fighter {
   bonusDamageResistance?: number;
   /** 每轮已建模同型满额弹丸数；缺省按 1 计以兼容手构测试对象。 */
   projectiles?: number;
+  /** 群战/混编近战践踏参数；缺省表示无已建模常规近战圆形践踏。 */
+  trample?: FighterTrample;
   ranged: boolean;
   rng: number;
   cost: Cost;

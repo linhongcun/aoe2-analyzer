@@ -68,19 +68,29 @@ test('issue 1656: 单兵满科技自动纳入未建模科技、马普切 1380 �
   test.setTimeout(90000);
   const errors = attachErrorGuard(page);
 
-  // 1) 斯拉夫 567 冠军 vs 日本 567 冠军 30v30 帝王满科技：皇家卫队自动勾选，取消后告警消失且研究费降低，再勾选恢复
+  // 1) 斯拉夫 567 冠军 vs 日本 567 冠军 30v30 帝王满科技：皇家卫队自动勾选并计入近战践踏，取消后践踏说明消失、研究费降低且战果变化，再勾选恢复
   await openHash(page, '/duel?a=567.Slavs.4.f.&b=567.Japanese.4.f.&m=n&na=30&nb=30');
-  await expect(page.locator('[data-t="pk-unmodeled-item"][data-side="a"] .pk-unm-pill')).toHaveText(['践踏 / 溅射伤害 · 皇家卫队']);
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自皇家卫队');
+  await expect(page.locator('[data-t="contact-trample-a"]')).toContainText('已计入');
+  const winBefore = await page.locator('#duel-res h2.duel-win').innerText();
   await page.locator('#duel-a details.duel-tech summary').click();
   const druzBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '皇家卫队', exact: true }) });
   await expect(druzBox.locator('input')).toBeChecked();
   const researchBefore = await page.locator('#duel-a details.duel-tech').innerText();
   await druzBox.locator('input').uncheck();
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="trample-note-a"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="contact-trample-a"]')).toHaveCount(0);
   const researchAfter = await page.locator('#duel-a details.duel-tech').innerText();
+  const winAfter = await page.locator('#duel-res h2.duel-win').innerText();
   expect(researchAfter).not.toBe(researchBefore);
+  expect(winAfter).not.toBe(winBefore);
   await druzBox.locator('input').check();
-  await expect(page.locator('[data-t="pk-unmodeled-item"][data-side="a"] .pk-unm-pill')).toHaveText(['践踏 / 溅射伤害 · 皇家卫队']);
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自皇家卫队');
+  await expect(page.locator('[data-t="contact-trample-a"]')).toContainText('已计入');
+  await expect(page.locator('#duel-res h2.duel-win')).toHaveText(winBefore);
 
   // 2) 图皮 2581 帝王满科技等资源：箭毒自动触发
   await openHash(page, '/duel?a=2581.Tupi.4.f.&b=492.Britons.4.f.&m=r&bud=3000');
