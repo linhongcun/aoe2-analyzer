@@ -2,6 +2,7 @@ import { civByEn } from '../data';
 import { CORE } from '../data/core';
 import type { ArmyCostConfig } from './armyCostConfig';
 import { productionBuildings, type ProductionConfig, type ProductionContext } from './production';
+import { normalizeProductionSupplyForContext } from './productionSupplyCodec';
 import type { TrainTotalConfig } from './trainTotal';
 
 export type ProductionContextKey = `${string}:${number}`;
@@ -47,11 +48,20 @@ export function draftKeyFor(civ: string, age: number | null): ProductionContextK
 }
 
 export function sanitizeProductionForDraft(config: ProductionConfig): ProductionConfig {
-  return {
+  const next: ProductionConfig = {
     ...config,
     techs: [...config.techs],
     rows: config.rows.map((row) => ({ ...row, count: integerText(row.count, 0, 100) })),
   };
+  if (config.supply) {
+    next.supply = {
+      ...config.supply,
+      relics: integerText(config.supply.relics, 0, 20) || '0',
+      ships: integerText(config.supply.ships, 0, 100) || '0',
+      fishTechs: [...config.supply.fishTechs],
+    };
+  }
+  return next;
 }
 
 export function sanitizeTrainTotalForDraft(config: TrainTotalConfig): TrainTotalConfig {
@@ -157,5 +167,7 @@ export function applyProductionDraft(
     walk: draft.walk,
     farm: draft.farm,
   };
-  return { config: { ...base, rows: rows.map((item) => item.row), walk: draft.walk, farm: draft.farm }, facts };
+  const merged: ProductionConfig = { ...base, rows: rows.map((item) => item.row), walk: draft.walk, farm: draft.farm };
+  if (draft.supply) merged.supply = normalizeProductionSupplyForContext(ctx, { ...merged, supply: draft.supply }).config.supply;
+  return { config: merged, facts };
 }

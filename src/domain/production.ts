@@ -20,6 +20,10 @@ import { toggleSelected } from './prereq';
 import { unitTrainCount } from './trainBatch';
 import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT, trainingAtBuilding } from './unitTrainingSites';
 import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET, TRAINING_UNLOCK_TECH_IDS } from './trainingUnlocks';
+import { productionSupplyGather } from './productionSupplyGather';
+import { applySupplyToResources, validateProductionSupply } from './productionSupply';
+import { decodeProductionBase, encodeProductionBase } from './productionSupplyCodec';
+import type { ProductionCalculateOptions, ProductionSupplyConfig, ProductionSupplyLedger } from './productionSupplyTypes';
 
 export const PRODUCTION_RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 export const PRODUCTION_LIMIT = 12;
@@ -39,6 +43,7 @@ export interface ProductionConfig {
   walk: number;
   farm: number;
   rows: ProductionRow[];
+  supply?: ProductionSupplyConfig;
 }
 export interface ProductionContext {
   core: Core;
@@ -285,8 +290,9 @@ export interface ProductionResult {
   resources: { key: GatherRes; spend: number; income: number; villagers: number; rounded: number }[];
   total: number;
   techs: Set<number>;
+  supply?: ProductionSupplyLedger;
 }
-export function calculateProduction(ctx: ProductionContext, config: ProductionConfig): ProductionResult {
+export function calculateProduction(ctx: ProductionContext, config: ProductionConfig, options?: ProductionCalculateOptions): ProductionResult {
   const errors: string[] = [],
     warnings: string[] = [],
     applied: string[] = [],
@@ -298,20 +304,25 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
   if (config.rows.length > PRODUCTION_LIMIT) errors.push(`最多添加 ${PRODUCTION_LIMIT} 条需求。`);
   const availableTechs = new Set(productionTechs(ctx, config).map((t) => t.id));
   if (config.techs.some((id) => !availableTechs.has(id))) errors.push('方案含当前文明或时代不可用的科技，请清除不可用科技。');
+  const supplyConfig = config.supply?.enabled === true ? config.supply : undefined;
+  if (supplyConfig) errors.push(...validateProductionSupply(ctx, config, supplyConfig).errors);
   const gatherOpts = { techIds: sel, availableTechIds: litTreeIds(ctx.trees, config.civ, 't') };
   const gather = gatherModel(config.age, config.civ, { ...gatherOpts, walkTiles: config.walk, farmTiles: config.farm, includeCivEcoTechs: true });
   applied.push(...gather.applied.map((x) => x.label));
+  const effectiveSupplyConfig =
+    supplyConfig && config.civ === 'Hindustanis' && config.age >= 3 && sel.has(506) && supplyConfig.grandTrunkRoad !== true
+      ? { ...supplyConfig, grandTrunkRoad: true as const }
+      : supplyConfig;
+  const supplyGather = effectiveSupplyConfig ? productionSupplyGather({ ...config, supply: effectiveSupplyConfig }, sel) : null;
+  if (supplyGather) applied.push(...supplyGather.appliedLabels);
   // .dat 还有存放收益等资源指令，不能只扫描旧真实费用支持的属性号而静默漏掉；同源项按 DAT 归属合并为一条。
   const civ = civByEn(config.civ);
   const appliedSources = new Set(gather.applied.map((x) => x.source));
-  warnings.push(
-    ...mergeProductionEcoWarnings(
-      gatherUnsupportedSources(config.age, config.civ, gatherOpts),
-      civ?.bon ?? [],
-      appliedSources,
-      DAT.civs[config.civ]?.bonus ?? [],
-    ),
+  for (const text of supplyGather?.handledBonusTexts ?? []) appliedSources.add(text);
+  const unsupportedGather = gatherUnsupportedSources(config.age, config.civ, gatherOpts).filter(
+    (source) => !supplyGather?.handledUnsupportedKeys.has(source.key),
   );
+  warnings.push(...mergeProductionEcoWarnings(unsupportedGather, civ?.bon ?? [], appliedSources, DAT.civs[config.civ]?.bonus ?? []));
   if (civ && isEconomicBonusText(civ.tb)) warnings.push(`${civ.tb}：本文明团队经济机制未计入。`);
   const selectedTechs = selectedTechEffects(ctx, sel, config.civ);
   const selectedTechNames = new Set([...sel].map((id) => ctx.core.techById[id]?.en).filter((en): en is string => !!en));
@@ -431,65 +442,36 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       rowWarnings: unique(rowWarnings),
     });
   });
+  const spendTotals = Object.fromEntries(PRODUCTION_RES.map((key) => [key, errors.length ? 0 : lines.reduce((total, l) => total + l.spend[key], 0)])) as Record<
+    GatherRes,
+    number
+  >;
   const resources = PRODUCTION_RES.map((key) => {
-    const spend = errors.length ? 0 : lines.reduce((total, l) => total + l.spend[key], 0);
+    const spend = spendTotals[key];
     const income = ratePerMinute(gather.rate[task[key]], 1);
     const villagers = income > 0 && Number.isFinite(income) ? spend / income : 0;
     return { key, spend, income, villagers, rounded: Math.ceil(villagers - 1e-9) };
   });
+  const supplyLedger =
+    effectiveSupplyConfig && supplyGather
+      ? applySupplyToResources(resources, spendTotals, supplyGather, config, effectiveSupplyConfig, errors, options)
+      : undefined;
   if (sel.has(14) || sel.has(13) || sel.has(12)) warnings.push('磨坊科技的农田食物容量收益未计入；本模型不计农田补种，重犁携带量效果仍按数据计入。');
-  return { lines, errors, warnings: unique(warnings), applied: unique(applied), resources, total: resources.reduce((n, r) => n + r.rounded, 0), techs: sel };
+  return {
+    lines,
+    errors,
+    warnings: unique(warnings),
+    applied: unique(applied),
+    resources,
+    total: resources.reduce((n, r) => n + r.rounded, 0),
+    techs: sel,
+    ...(supplyLedger ? { supply: supplyLedger } : {}),
+  };
 }
 
 export function encodeProduction(config: ProductionConfig): string {
-  const p = new URLSearchParams({
-    civ: config.civ,
-    age: String(config.age),
-    walk: String(config.walk),
-    farm: String(config.farm),
-    techs: [...new Set(config.techs)].sort((a, b) => a - b).join(','),
-    rows: config.rows.map((r) => `${r.unit}:${r.building}:${r.count}`).join(','),
-  });
-  return p.toString();
+  return encodeProductionBase(config);
 }
 export function decodeProduction(search: string): { config: ProductionConfig; errors: string[] } {
-  const p = new URLSearchParams(search),
-    errors: string[] = [];
-  const config: ProductionConfig = { ...DEFAULT_PRODUCTION, rows: DEFAULT_PRODUCTION.rows.map((r) => ({ ...r })), techs: [] };
-  if (!search || search === '?') return { config, errors };
-  const civ = p.get('civ');
-  if (civ !== null) {
-    if (civByEn(civ) !== undefined) config.civ = civ;
-    else errors.push('链接中的文明无效，已使用法兰克。');
-  }
-  for (const key of ['age', 'walk', 'farm'] as const) {
-    const raw = p.get(key);
-    if (raw === null) continue;
-    const n = Number(raw),
-      ok = raw.trim() !== '' && Number.isFinite(n) && (key === 'age' ? [1, 2, 3, 4].includes(n) : n >= 0 && n <= 10);
-    if (ok) config[key] = n;
-    else errors.push(`链接中的${key === 'age' ? '时代' : '采集距离'}无效，已使用默认值。`);
-  }
-  if (p.has('techs')) {
-    const raw = p.get('techs')!;
-    if (raw && !/^\d+(,\d+)*$/.test(raw)) errors.push('链接中的科技格式无效，已清空。');
-    else config.techs = raw ? [...new Set(raw.split(',').map(Number))] : [];
-  }
-  if (p.has('rows')) {
-    const raw = p.get('rows')!;
-    if (!raw) config.rows = [];
-    else if (raw.split(',').length > PRODUCTION_LIMIT) {
-      config.rows = [];
-      errors.push('链接的生产需求超过上限，已清空。');
-    } else
-      config.rows = raw.split(',').flatMap((s) => {
-        const m = /^(\d+):(\d+):([^:]*)$/.exec(s);
-        if (!m) {
-          errors.push('链接中的生产需求格式无效，该项已移除。');
-          return [];
-        }
-        return [{ unit: Number(m[1]), building: Number(m[2]), count: m[3]! }];
-      });
-  }
-  return { config, errors };
+  return decodeProductionBase(search, DEFAULT_PRODUCTION, PRODUCTION_LIMIT, (civ) => civByEn(civ) !== undefined);
 }
