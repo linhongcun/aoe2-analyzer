@@ -1,7 +1,7 @@
 import { MOUNTED_REDUCTION_CLASS } from './affects';
 import { DAT } from './datEffects';
 import { damageByClass, damagePerHit } from './duel';
-import { evaluateCombatSide, buildDuelHref, formatCombatNumber } from './dashboardCombatBreakpoints';
+import { evaluateCombatSide, buildDuelHref } from './dashboardCombatBreakpoints';
 import { buildReverseCounterCatalogMeta } from './reverseCounters';
 import { hasIgnoreArmor, hasResistIgnoreArmor, hitCount, totalDamage } from './damageCore';
 import { CIV_INSIGHTS, UNIT_INSIGHTS, type InsightItem, type InsightPart } from './insights';
@@ -355,8 +355,4 @@ export function computeSpecialMechanisms(input: SpecialMechanismsInput): Special
 
 export function renderInsightPlain(parts: readonly InsightPart[]): string {
   return parts.map((part) => (typeof part === 'string' ? part : 'num' in part ? part.num : renderInsightPlain(part.nw))).join('');
-}
-
-export function formatMechanismNumber(value: number): string {
-  return formatCombatNumber(value);
 }
