@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFamilies, collapse, groupLines } from '../../src/domain/family';
+import { buildFamilies, collapse, groupLines, unitTierOf } from '../../src/domain/family';
 import { search, type SearchItem } from '../../src/domain/search';
 import { techAffects } from '../../src/domain/affects';
 import type { Unit } from '../../src/domain/types';
@@ -73,5 +73,28 @@ describe('同名单位去重', () => {
     const r = collapse(t, fam);
     expect(r).toHaveLength(1);
     expect(r[0]!.elite).toBeDefined();
+  });
+});
+
+describe('unitTierOf 实际档位判断', () => {
+  it('普通与精锐配对返回对应实际档位', () => {
+    expect(unitTierOf(2705, fam)).toBe('normal'); // 扈从部队
+    expect(unitTierOf(2706, fam)).toBe('elite'); // 精锐扈从部队
+    expect(unitTierOf(281, fam)).toBe('normal'); // 掷斧兵
+    expect(unitTierOf(531, fam)).toBe('elite'); // 精锐掷斧兵
+    expect(unitTierOf(8, fam)).toBe('normal'); // 长弓兵
+    expect(unitTierOf(1260, fam)).toBe('elite'); // 精锐钦察（库曼雇佣兵变体）
+  });
+
+  it('独立命名的升级线不标普通/精锐', () => {
+    for (const id of [38, 283, 569, 1258, 422, 548, 36, 1709]) {
+      expect(unitTierOf(id, fam)).toBeUndefined();
+    }
+  });
+
+  it('无配对或非目录/未知编号返回 undefined', () => {
+    for (const id of [83, 293, 285, 434, 1808, 99999]) {
+      expect(unitTierOf(id, fam)).toBeUndefined();
+    }
   });
 });

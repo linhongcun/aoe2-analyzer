@@ -239,6 +239,14 @@
   color: var(--color-text);
   padding: 4px 8px;
 }
+.cbo-prod-picker {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cbo-prod-picker .uop-trigger {
+  border-radius: var(--radius-md);
+}
 .cbo-icon-btn,
 .cbo-add,
 .cbo-fill button,
@@ -342,10 +350,18 @@
   inset: 0 auto 0 0;
   width: 3px;
 }
-.cbo-res.is-food::before { background: var(--res-food); }
-.cbo-res.is-wood::before { background: var(--res-wood); }
-.cbo-res.is-gold::before { background: var(--res-gold); }
-.cbo-res.is-stone::before { background: var(--res-stone); }
+.cbo-res.is-food::before {
+  background: var(--res-food);
+}
+.cbo-res.is-wood::before {
+  background: var(--res-wood);
+}
+.cbo-res.is-gold::before {
+  background: var(--res-gold);
+}
+.cbo-res.is-stone::before {
+  background: var(--res-stone);
+}
 .cbo-res-name {
   display: inline-flex;
   align-items: center;
@@ -672,6 +688,10 @@
   .cbo-prod-row select {
     width: 100%;
     max-width: none;
+  }
+  .cbo-prod-picker {
+    flex: 1 1 100%;
+    width: 100%;
   }
 }
 @media (max-width: 380px) {

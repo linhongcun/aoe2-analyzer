@@ -47,7 +47,7 @@ test('全局搜索直达三个费用模式，保留对照方案的复制和校�
   await expectMode(page, '跨文明训练对照');
   const count = page.getByRole('textbox', { name: '目标数量' });
   await expect(count).toHaveValue('10');
-  await expect(page.getByRole('combobox', { name: '对照单位' })).toHaveValue('38');
+  await expect(page.locator('#train-compare-unit')).toHaveAttribute('data-value', '38');
   await expect(page.getByRole('table').locator('caption').getByText('10 个', { exact: true })).toBeVisible();
 
   await count.fill('12');

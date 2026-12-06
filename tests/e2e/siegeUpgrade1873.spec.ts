@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickCiv } from './helpers/civPicker';
+import { pickUnitOption } from './helpers/unitOptionPicker';
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -52,7 +53,7 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
     // R1 P1-3 回归：帝王兵 36 切回城堡兵 1744 自动复位 aage=3（不滞留 &aage=4）
     await page.goto('./#/siege?unit=36&n=1&bldg=82');
     await expect(page.getByTestId('siege-attacker-age-lock')).toHaveText('仅限帝王时代');
-    await page.getByLabel('攻城单位', { exact: true }).selectOption('1744');
+    await pickUnitOption(page, '#siege-unit', '1744');
     await expect(aageBox.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(hashParams(page.url()).get('aage')).toBeNull();
 
@@ -198,7 +199,7 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
 
     // 440 旧链回退 1258
     await page.goto('./#/siege?unit=440&n=1&bldg=117');
-    await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
+    await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '1258');
 
     expect(errors).toEqual([]);
   });

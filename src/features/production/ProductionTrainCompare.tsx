@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civs, civByEn } from '../../data';
+import { unitTierOf } from '../../domain/family';
 import type { ProductionContext } from '../../domain/production';
+import { cleanBuildingName } from '../../domain/unitOrder';
 import { CostView } from '../../shared/ui/art';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { UnitOptionPicker, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { commitUrl } from '../../shared/utils/dataInfo';
@@ -65,6 +68,23 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
   }, [location.search, clearPendingTimer]);
   const validN = parseValidTargetCount(draft);
   const invalidDraft = validN === null;
+  const unitOptions = useMemo<UnitOptionItem[]>(
+    () =>
+      TRAIN_COMPARE_UNITS.map((id) => {
+        const u = context.core.unitById[id];
+        const site = u ? cleanBuildingName(u.bz) : '';
+        return {
+          value: String(id),
+          unitId: id,
+          zh: u?.zh ?? String(id),
+          en: u?.en,
+          pic: u?.pic ?? null,
+          tier: unitTierOf(id, context.core.fam),
+          optionMeta: u ? (site ? `${u.en} · ${site}` : u.en) : undefined,
+        };
+      }),
+    [context.core],
+  );
   const resolved = useMemo(() => ({ ...config, civs: result.civs }), [config, result.civs]);
   const shareStateKey = validN !== null && !result.errors.length ? '?' + encodeTrainCompare({ ...resolved, n: validN }) : `invalid:${location.search}`;
   const { copy, status, manualLink, reset } = useShareLink({
@@ -152,16 +172,19 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
         <section className="train-compare-conditions" aria-labelledby="train-compare-conditions-title">
           <h2 id="train-compare-conditions-title">共同条件</h2>
           <div className="train-compare-settings">
-            <label>
-              对照单位
-              <select aria-label="对照单位" value={config.unit} disabled={invalidDraft} onChange={(event) => update({ unit: +event.target.value })}>
-                {TRAIN_COMPARE_UNITS.map((id) => (
-                  <option key={id} value={id}>
-                    {context.core.unitById[id]?.zh ?? id}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="train-compare-field">
+              <label htmlFor="train-compare-unit">对照单位</label>
+              <UnitOptionPicker
+                id="train-compare-unit"
+                label="对照单位"
+                value={String(config.unit)}
+                options={unitOptions}
+                searchable={false}
+                triggerDensity="compact"
+                disabled={invalidDraft}
+                onChange={(nextVal) => update({ unit: Number(nextVal) })}
+              />
+            </div>
             <form
               onSubmit={(event) => {
                 event.preventDefault();

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickCiv } from './helpers/civPicker';
+import { pickUnitOption } from './helpers/unitOptionPicker';
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -130,13 +131,13 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await expect(page.getByTestId('siege-target-age-note')).toHaveText('石墙基础生命随时代成长：黑暗/封建 1080 HP，城堡/帝王 1800 HP。');
 
     // 默认态切手推炮（36）自动跟随帝王时代，URL 不残留 bage=3
-    await page.getByLabel('攻城单位', { exact: true }).selectOption('36');
+    await pickUnitOption(page, '#siege-unit', '36');
     await expect(ageGroup.getByRole('button', { name: '帝王', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(hashParams(page.url()).get('bage')).toBeNull();
     await expectMetrics(page, '8', '45.5', '26.8');
 
     // 默认态切回攻城锤（1258）自动跟随城堡时代
-    await page.getByLabel('攻城单位', { exact: true }).selectOption('1258');
+    await pickUnitOption(page, '#siege-unit', '1258');
     await expect(ageGroup.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(hashParams(page.url()).get('bage')).toBeNull();
 

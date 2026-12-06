@@ -151,7 +151,7 @@ test('#230 单行自产驻军进入回血保留单位、驻留方式和解锁科
   expect(Object.fromEntries(params)).toMatchObject({ hv: '1', b: '12', civ: 'Goths', age: '3', u: '41', entry: 'created', techs: '16', current: '1' });
   expect(params.has('army')).toBe(false);
   expect(params.has('count')).toBe(false);
-  await expect(page.getByRole('combobox', { name: '回血单位', exact: true })).toHaveValue('41');
+  await expect(page.locator('#healing-unit')).toHaveAttribute('data-value', '41');
   await expect(page.getByRole('combobox', { name: '回血驻留方式', exact: true })).toHaveValue('created');
   await expect(page.getByRole('checkbox', { name: '无政府', exact: true })).toBeChecked();
   await expect(page.getByTestId('healing-created-warning')).toBeVisible();
@@ -170,8 +170,8 @@ test('#230 混合驻军进入独立单目标回血，返回时原混合配置完
   await page.goBack();
   await expect(page.getByTestId('garrison-used')).toHaveText('3');
   expect(hashQuery(page).get('army')).toBe('4:2:e,38:1:e');
-  await expect(page.getByRole('combobox', { name: '驻军单位 1', exact: true })).toHaveValue('4');
-  await expect(page.getByRole('combobox', { name: '驻军单位 2', exact: true })).toHaveValue('38');
+  await expect(page.locator('#garrison-unit-0')).toHaveAttribute('data-value', '4');
+  await expect(page.locator('#garrison-unit-1')).toHaveAttribute('data-value', '38');
 });
 
 test('#230 非法驻军配置不生成回血迁移入口', async ({ page }) => {

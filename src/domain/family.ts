@@ -32,6 +32,15 @@ export function buildFamilies(units: readonly Unit[], byId: Record<number, Unit>
 export const baseUnit = (u: Unit, f: Families): Unit => f.baseOf[u.id] ?? u;
 export const isElite = (u: Unit, f: Families) => !!f.baseOf[u.id];
 
+export type UnitTier = 'normal' | 'elite';
+
+/** 返回单位的实际普通/精锐档位；仅存在普通/精锐配对的单位返回 'normal' 或 'elite'，其余返回 undefined。 */
+export function unitTierOf(unitId: number, f: Families): UnitTier | undefined {
+  if (f.baseOf[unitId]) return 'elite';
+  if (f.eliteOf[unitId]) return 'normal';
+  return undefined;
+}
+
 export interface FamilyEntry {
   /** 代表单位；collapse 优先普通版，筛选后可为实际命中的精锐版 */
   u: Unit;

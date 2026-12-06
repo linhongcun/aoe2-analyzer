@@ -55,10 +55,10 @@ async function feedbackEntries(page: Page): Promise<[string, Locator][]> {
 async function openSiege(page: Page, query: string) {
   await page.goto(query);
   await expect(page.getByTestId('siege-page')).toBeVisible();
-  const unitSelect = page.getByLabel('攻城单位', { exact: true });
+  const unitSelect = page.locator('#siege-unit');
   await expect
     .poll(async () => {
-      const selected = await unitSelect.inputValue().catch(() => '');
+      const selected = (await unitSelect.getAttribute('data-value').catch(() => '')) ?? '';
       const queryUnit = hashParams(page.url()).get('unit') ?? '';
       return selected !== '' && selected === queryUnit ? selected : '';
     })
@@ -74,8 +74,8 @@ test.describe('攻城反馈清理内部编号并保留 URL 预填', () => {
     expect(cappedRam?.en).toBe('Capped Ram');
 
     const unitSelect = await openSiege(page, `./#/siege?unit=${CAPPED_RAM_ID}`);
-    await expect(unitSelect).toHaveValue(String(CAPPED_RAM_ID));
-    await expect(unitSelect.locator('option:checked')).toHaveText('中型冲车');
+    await expect(unitSelect).toHaveAttribute('data-value', String(CAPPED_RAM_ID));
+    await expect(unitSelect).toContainText('中型冲车');
     expect(hashParams(page.url()).get('unit')).toBe(String(CAPPED_RAM_ID));
 
     await expect(page.getByTestId(CONTEXT)).toHaveCount(0);
@@ -122,8 +122,8 @@ test.describe('攻城反馈清理内部编号并保留 URL 预填', () => {
 
   test('裸 #/siege 不在反馈旁伪造单位名与 ID', async ({ page }) => {
     const unitSelect = await openSiege(page, './#/siege');
-    const selectedId = Number(await unitSelect.inputValue());
-    const selectedName = (await unitSelect.locator('option:checked').innerText()).trim();
+    const selectedId = Number(await unitSelect.getAttribute('data-value'));
+    const selectedName = (await unitSelect.locator('.uop-trigger-zh').innerText()).trim();
     const selected = units.find((unit) => unit.id === selectedId);
     expect(selected?.zh, '裸地址收成的默认单位必须来自单位数据').toBe(selectedName);
     expect(selectedId, '裸地址不应停留在用例里的中型冲车').not.toBe(CAPPED_RAM_ID);

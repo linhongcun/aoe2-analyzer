@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pickCiv } from './helpers/civPicker';
+import { pickUnitOption } from './helpers/unitOptionPicker';
 
 async function metrics(page: Page, hits: number, game: string, real: string) {
   await expect(page.getByTestId('siege-hits')).toHaveText(String(hits));
@@ -24,7 +25,7 @@ for (const [width, theme] of [
     await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
     await page.goto('./#/siege?unit=36&n=4&bldg=82&civ=Ethiopians');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('36');
+    await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '36');
     await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
     await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
     await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', 'Ethiopians');
@@ -102,10 +103,10 @@ for (const [width, theme] of [
     await metrics(page, 3, '13', '7.6');
 
     // 真实未覆盖反例 3：轻型投石车（280）保持规则未核实拒算，切回手推炮正常恢复
-    await page.getByLabel('攻城单位', { exact: true }).selectOption('280');
+    await pickUnitOption(page, '#siege-unit', '280');
     await expect(page.getByTestId('siege-unverified')).toContainText('主弹与副弹');
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
-    await page.getByLabel('攻城单位', { exact: true }).selectOption('36');
+    await pickUnitOption(page, '#siege-unit', '36');
     await metrics(page, 3, '13', '7.6');
 
     expect(errors).toEqual([]);
@@ -117,7 +118,7 @@ test('#1064 existing cannon detail entry uses audited base configuration', async
   const entry = page.getByTestId('unit-siege-entry');
   await expect(entry).toHaveText(/算拆建筑/);
   await entry.click();
-  await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('36');
+  await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '36');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
   await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', '');

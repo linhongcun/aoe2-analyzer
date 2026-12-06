@@ -96,8 +96,8 @@ test('#533 攻城锤详情「算拆建筑」只预填 unit=1258，缺省 4 台�
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await entry.click();
   await expect(page).toHaveURL(/#\/siege\/?(?:\?|$)/);
-  await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
-  await expect(page.getByLabel('攻城单位', { exact: true }).locator('option:checked')).toHaveText(/攻城锤/);
+  await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '1258');
+  await expect(page.locator('#siege-unit')).toContainText(/攻城锤/);
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
   await expect(page.getByLabel('目标建筑', { exact: true }).locator('option:checked')).toHaveText(/城堡/);
@@ -125,8 +125,8 @@ for (const [id, name, title, reason] of [
     await page.goto(`./#/siege?unit=${id}&n=1&bldg=${id === '36' ? '12' : '82'}`);
     const root = page.getByTestId('siege-page');
     await expect(root).toBeVisible();
-    await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue(id);
-    await expect(page.getByLabel('攻城单位', { exact: true }).locator('option:checked')).toHaveText(new RegExp(name));
+    await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', id);
+    await expect(page.locator('#siege-unit')).toContainText(new RegExp(name));
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
     await expect(page.getByTestId('siege-game-seconds')).toHaveCount(0);
     await expect(page.getByTestId('siege-real-seconds')).toHaveCount(0);
@@ -178,7 +178,7 @@ test('#533 搜索「冲车」见到攻城锤和攻城拆建筑，主名仍是攻
 test('#533 金标准：1 台攻城锤拆城镇中心仍是 16 击、75 游戏秒', async ({ page }) => {
   await page.goto('./#/siege?unit=1258&n=1&bldg=109');
   await expect(page.getByTestId('siege-page')).toBeVisible();
-  await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
+  await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '1258');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('1');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('109');
   await expectDemolition(page, 16, 75);
@@ -187,7 +187,7 @@ test('#533 金标准：1 台攻城锤拆城镇中心仍是 16 击、75 游戏秒
 test('#533 金标准：4 台攻城锤拆城堡仍是 9 击、40 游戏秒', async ({ page }) => {
   await page.goto('./#/siege?unit=1258&n=4&bldg=82');
   await expect(page.getByTestId('siege-page')).toBeVisible();
-  await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
+  await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '1258');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
   await expectDemolition(page, 9, 40);

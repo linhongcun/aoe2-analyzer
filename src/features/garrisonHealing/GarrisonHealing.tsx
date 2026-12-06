@@ -16,6 +16,8 @@ import {
   type HealingConfig,
   type HealingContext,
 } from '../../domain/garrisonHealing';
+import { unitTierOf } from '../../domain/family';
+import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../domain/gameIds';
 import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } from '../../domain/garrisonGeneral';
 import { AGE_ZH } from '../../domain/ratings';
 import { Loading } from '../../shared/ui/widgets';
@@ -24,6 +26,7 @@ import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
+import { UnitOptionPicker, type UnitOptionFallback, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import './garrisonHealing.css';
 
@@ -118,7 +121,33 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
   const errors = [...new Set([...decoded.errors, ...result.errors])];
   const currentHpError = !locked ? result.fieldErrors.currentHp : undefined;
   const targetHpError = !locked ? result.fieldErrors.targetHp : undefined;
-  const unitName = candidate?.zh ?? ctx.core.unitById[config.unitId]?.zh ?? `单位 ${config.unitId}`;
+  const unitOptions: UnitOptionItem[] = candidates.map((unit) => {
+    const catUnit = ctx.core.unitById[unit.id] ?? (unit.id === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
+    return {
+      value: String(unit.id),
+      unitId: catUnit?.id,
+      zh: unit.zh,
+      en: unit.en,
+      pic: catUnit?.pic ?? null,
+      tier: unitTierOf(unit.id, ctx.core.fam),
+      triggerMeta: unit.category,
+      optionMeta: unit.en ? `${unit.en} · ${unit.category}` : unit.category,
+      py: catUnit?.py,
+      pyi: catUnit?.pyi,
+      keywords: [unit.category],
+    };
+  });
+  let unitFallback: UnitOptionFallback | undefined;
+  if (!candidate) {
+    const unitRec = ctx.core.unitById[config.unitId] ?? (config.unitId === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
+    const knownZh = config.unitId === FEMALE_VILLAGER_ID ? '女村民' : (unitRec?.zh ?? ctx.core.buildingById[config.unitId]?.zh);
+    unitFallback = {
+      zh: knownZh ?? `单位 ${config.unitId}`,
+      pic: unitRec?.pic ?? null,
+      tier: unitTierOf(config.unitId, ctx.core.fam),
+      unknown: !knownZh,
+    };
+  }
   const blocked = locked || result.status === 'invalid';
   const unshareable = blocked || (result.status === 'ineligible' && config.entry !== 'deposit');
 
@@ -242,27 +271,28 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
                 ))}
               </select>
             </label>
-            <label className="healing-span">
-              单位
-              <select
-                aria-label="回血单位"
-                value={config.unitId}
-                onChange={(event) => {
-                  const unitId = Number(event.target.value);
+            <div className="healing-field healing-span">
+              <label htmlFor="healing-unit">单位</label>
+              <UnitOptionPicker
+                id="healing-unit"
+                label="回血单位"
+                value={String(config.unitId)}
+                options={unitOptions}
+                fallback={unitFallback}
+                invalid={!candidate}
+                disabled={locked}
+                searchable
+                searchPlaceholder="搜索回血单位（中文、英文或拼音）"
+                emptyText="当前组合没有可用驻留单位"
+                onChange={(nextVal) => {
+                  const unitId = Number(nextVal);
                   const nextEntries = entries(candidates.find((unit) => unit.id === unitId));
                   const next = { ...config, unitId, entry: nextEntries.includes(config.entry) ? config.entry : (nextEntries[0] ?? 'enter') };
                   const related = new Set(availableHealingTechs(ctx, next).map((tech) => tech.id));
                   update({ ...next, techs: config.techs.filter((id) => related.has(id)) });
                 }}
-              >
-                {!candidate && <option value={config.unitId}>{unitName}（当前不可用）</option>}
-                {candidates.map((unit) => (
-                  <option value={unit.id} key={unit.id}>
-                    {unit.zh} · {unit.category}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
             <label className="healing-span">
               驻留方式
               <select aria-label="回血驻留方式" value={config.entry} onChange={(event) => update({ ...config, entry: event.target.value as GarrisonEntry })}>

@@ -121,7 +121,7 @@ test('#963 点当前模式保留参数，另一模式仍去原来的入口', asy
   const compareUrl = page.url();
   await nav.getByRole('link', { name: '跨文明训练对照', exact: true }).click();
   await expect(page).toHaveURL(compareUrl);
-  await expect(page.getByLabel('对照单位', { exact: true })).toBeVisible();
+  await expect(page.locator('#train-compare-unit')).toBeVisible();
 
   await page.goto('./#/production?mode=bad');
   await expect(page.getByRole('alert')).toContainText('对照模式缺失、重复或不支持。');

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readUnitOptionTexts } from './helpers/unitOptionPicker';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
 const customTab = (page: Page) => page.getByRole('tab', { name: /自定义规划/ });
@@ -76,7 +77,7 @@ test('issue 1846 封建 4 斥候转城四节点、美洲无斥候与土耳其/�
   // 切阿兹特克：封建过渡自动关闭，且下拉不含斥候骑兵
   await pickCiv(page, 'Aztecs', '阿兹特克');
   await page.getByRole('switch', { name: /先出封建兵压制，再转城堡/ }).click();
-  const ftOptions = await page.locator('#cbo-ft-unit option').allInnerTexts();
+  const ftOptions = await readUnitOptionTexts(page, '#cbo-ft-unit');
   expect(ftOptions.some((x) => x.includes('斥候骑兵'))).toBe(false);
   expect(ftOptions.some((x) => x.includes('鹰斥候'))).toBe(true);
 
@@ -97,7 +98,7 @@ test('issue 1846 封建 4 斥候转城四节点、美洲无斥候与土耳其/�
   await expect(page.locator('.bo-civ-summary')).toContainText('城堡时代可研究化学并训练火枪手');
   await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: /城堡/ }).click();
   await page.getByRole('button', { name: /添加产兵目标/ }).click();
-  const castleUnits = await page.getByLabel('产兵目标 1', { exact: true }).locator('option').allInnerTexts();
+  const castleUnits = await readUnitOptionTexts(page, '#cbo-prod-unit-0');
   expect(castleUnits.some((x) => x.includes('火枪手'))).toBe(true);
   expect(castleUnits.some((x) => x.includes('手推炮'))).toBe(false);
 });

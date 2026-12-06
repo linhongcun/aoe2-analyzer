@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator } from '@playwright/test';
 import { openCounterDetails } from './reverseCounterDetails';
+import { pickUnitOption } from './helpers/unitOptionPicker';
 
 async function stableNumbers(scope: Locator) {
   const tokens = await scope.evaluate((root) => {
@@ -79,7 +80,7 @@ test('#711 拆城堡20游戏秒不计切换，改选其它单位没有巨投专�
   await expect(note).toContainText('按展开态持续攻击');
   await expect(note).toContainText('不含打包／展开切换，耗时待确认');
   await expect(page.locator('.siege-model')).toContainText('不含走位、展开');
-  await page.getByLabel('攻城单位', { exact: true }).selectOption('1258');
+  await pickUnitOption(page, '#siege-unit', '1258');
   await expect(page.getByTestId('siege-game-seconds')).toHaveText('40');
   await expect(note).toHaveCount(0);
 });

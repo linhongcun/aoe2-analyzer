@@ -1,11 +1,14 @@
 import type { Core } from '../../../data';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { unitTierOf } from '../../../domain/family';
 import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
+import { cleanBuildingName } from '../../../domain/unitOrder';
 import { AgeImg, BuildingIcon, CostView, TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
+import { UnitOptionPicker, type UnitOptionFallback, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
 import { TimelineSettings } from '../TimelineSettings';
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
 import type { MarketDraftLimitCheck } from './customBuildCodecAdvanced';
@@ -21,10 +24,7 @@ import {
 import { FeudalTransitionCard } from './FeudalTransitionCard';
 import { MarketStrategyCard } from './MarketStrategyCard';
 
-type Update = (
-  fn: (draft: CustomBuildDraft) => CustomBuildDraft,
-  options?: { autosolve?: boolean; message?: string; debounceMs?: number },
-) => void;
+type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
 const AGE_BASE = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
 const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const TECH_DEPENDENTS: Record<number, number[]> = { 202: [203, 221], 203: [221], 14: [13, 12], 13: [12], 55: [182], 278: [279], 213: [249] };
@@ -116,6 +116,24 @@ export function CustomBuildForm({
   const herdUnitZh = activeHerdPreset?.unitZh ?? '羊';
   const livestockGross = mapFoodCfg ? mapFoodCfg.sheep * mapFoodCfg.animalFood.sheep : 0;
   const livestockNet = mapFoodCfg ? Math.round(livestockGross * (1 - mapFoodCfg.decay.sheep)) : 0;
+  const prodUnitOptions: UnitOptionItem[] = catalog.units.flatMap((opt) =>
+    opt.siteOptions.map((site) => {
+      const bldgZh = cleanBuildingName(core.buildingById[site.buildingId]?.zh ?? `建筑 ${site.buildingId}`);
+      return {
+        value: `${opt.unitId}:${site.buildingId}`,
+        unitId: opt.unitId,
+        zh: opt.zh,
+        en: opt.unit.en,
+        pic: opt.unit.pic,
+        tier: unitTierOf(opt.unitId, core.fam),
+        siteBadge: bldgZh,
+        optionMeta: opt.unit.en,
+        py: opt.unit.py,
+        pyi: opt.unit.pyi,
+        keywords: [bldgZh, site.label],
+      };
+    }),
+  );
 
   const buildingGroup = (group: 'castle' | 'common', title: string) => {
     const rows = catalog.buildings.filter((x) => x.group === group);
@@ -258,26 +276,31 @@ export function CustomBuildForm({
         {draft.tcVillagers === 0 && <p className="note">到时代后暂停训练村民。</p>}
         {draft.militaryProduction.map((row, index) => {
           const unit = core.unitById[row.unitId];
+          const bldgZh = cleanBuildingName(core.buildingById[row.buildingId]?.zh ?? `建筑 ${row.buildingId}`);
+          const fallback: UnitOptionFallback = {
+            zh: unit?.zh ?? `单位 ${row.unitId}`,
+            pic: unit?.pic ?? null,
+            tier: unitTierOf(row.unitId, core.fam),
+            siteBadge: bldgZh,
+            unknown: !unit,
+          };
           const max = productionBuildingMax(row.buildingId);
           return (
-            <div className="cbo-prod-row" key={`${row.unitId}-${row.buildingId}-${index}`}>
-              <select
-                aria-label={`产兵目标 ${index + 1}`}
+            <div className="cbo-prod-row" key={index}>
+              <UnitOptionPicker
+                id={`cbo-prod-unit-${index}`}
+                className="cbo-prod-picker"
+                label={`产兵目标 ${index + 1}`}
                 value={`${row.unitId}:${row.buildingId}`}
-                onChange={(e) => {
-                  const [unitId, buildingId] = e.target.value.split(':').map(Number);
+                options={prodUnitOptions}
+                fallback={fallback}
+                searchable
+                searchPlaceholder="搜索单位或训练建筑（中/英/拼音）"
+                onChange={(nextVal) => {
+                  const [unitId, buildingId] = nextVal.split(':').map(Number);
                   setRow(index, { unitId, buildingId, count: Math.min(row.count, productionBuildingMax(buildingId!)) });
                 }}
-              >
-                {catalog.units.flatMap((opt) =>
-                  opt.siteOptions.map((site) => (
-                    <option key={`${opt.unitId}:${site.buildingId}`} value={`${opt.unitId}:${site.buildingId}`}>
-                      {site.label}
-                    </option>
-                  )),
-                )}
-              </select>
-              {unit && <UnitIcon u={unit} />}
+              />
               <Stepper label="产兵建筑数量" value={row.count} min={1} max={max} onChange={(count) => setRow(index, { count })} />
               <button type="button" className="cbo-icon-btn" aria-label={`移除产兵目标 ${index + 1}`} onClick={() => removeRow(index)}>
                 <Icon name="x" />
@@ -414,9 +437,7 @@ export function CustomBuildForm({
           <summary>
             走距 <span className="num nw">{walkLabel}</span> · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
           </summary>
-          {mapModel && (
-            <p className="note">竞技场资源点距离已由地图模型单次注入（不重复扣行军），上方推鹿数量与下方营地回仓走距仍可按习惯调整。</p>
-          )}
+          {mapModel && <p className="note">竞技场资源点距离已由地图模型单次注入（不重复扣行军），上方推鹿数量与下方营地回仓走距仍可按习惯调整。</p>}
           <TimelineSettings
             q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
             noHouses={noHouses}
@@ -430,6 +451,7 @@ export function CustomBuildForm({
       {draft.targetAge === 3 && (
         <FeudalTransitionCard
           civ={draft.civ}
+          fam={core.fam}
           value={draft.feudalTransition}
           options={catalog.feudalTransitionUnits}
           onChange={(feudalTransition) => updateDraft((d) => ({ ...d, feudalTransition }))}
