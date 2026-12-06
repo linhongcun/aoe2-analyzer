@@ -60,12 +60,48 @@ function trainingPriceAge(unit: Unit, civ: string, age: number, marker?: Trainin
     : priceAge(unit.age, age);
 }
 
-function targetsUnit(tech: Tech, unitId: number) {
-  return (DAT.techs[tech.en]?.eco ?? []).some((effect) => isUnitCostAttribute(effect.a) && effect.t?.includes(unitId));
+const ecoTrainingTargetsCache = new WeakMap<readonly { a?: number; t?: readonly number[] }[], ReadonlySet<number>>();
+
+function trainingTargetsOfEco(eco: readonly { a?: number; t?: readonly number[] }[]): ReadonlySet<number> {
+  let set = ecoTrainingTargetsCache.get(eco);
+  if (!set) {
+    const ids = new Set<number>();
+    for (const effect of eco) {
+      if (effect.a === undefined || !isUnitCostAttribute(effect.a) || !effect.t?.length) continue;
+      for (const id of effect.t) ids.add(id);
+    }
+    ecoTrainingTargetsCache.set(eco, ids);
+    set = ids;
+  }
+  return set;
 }
 
 function asInput(tech: Tech): UnitCostTech {
   return { id: tech.id, en: tech.en, zh: tech.zh };
+}
+
+const trainingTechsByUnitCache = new WeakMap<readonly Tech[], Map<number, Tech[]>>();
+
+function candidateTrainingTechs(techs: readonly Tech[], unitId: number): readonly Tech[] {
+  if (!Object.isFrozen(techs)) return techs;
+  let byUnit = trainingTechsByUnitCache.get(techs);
+  if (!byUnit) {
+    byUnit = new Map();
+    for (const tech of techs) {
+      const eco = DAT.techs[tech.en]?.eco;
+      if (!eco?.length) continue;
+      for (const id of trainingTargetsOfEco(eco)) {
+        let list = byUnit.get(id);
+        if (!list) {
+          list = [];
+          byUnit.set(id, list);
+        }
+        list.push(tech);
+      }
+    }
+    trainingTechsByUnitCache.set(techs, byUnit);
+  }
+  return byUnit.get(unitId) ?? [];
 }
 
 /** 当前文明、时代、单位下，效果目标打到这名单位的费用科技。不含写死的科技名单。 */
@@ -73,8 +109,10 @@ export function applicableTrainingTechs(ctx: SimContext, unit: Unit, civ: string
   const tier = trainingPriceAge(unit, civ, age, marker);
   const lit = civStatus(ctx.trees, civ);
   const found: TrainingCostTech[] = [];
-  for (const tech of ctx.techs) {
-    if (militaryTechAge(civ, tech.id, tech.age) > age || !tech.civs.includes(civ) || !lit['t' + tech.id] || !targetsUnit(tech, unit.id)) continue;
+  for (const tech of candidateTrainingTechs(ctx.techs, unit.id)) {
+    if (!lit['t' + tech.id] || militaryTechAge(civ, tech.id, tech.age) > age) continue;
+    const eco = DAT.techs[tech.en]?.eco;
+    if (!eco?.length || !trainingTargetsOfEco(eco).has(unit.id) || !tech.civs.includes(civ)) continue;
     const probe = unitCost(unit, civ, tier, [asInput(tech)]);
     const supported = probe.appliedTechs.some((item) => item.id === tech.id);
     const hasUndecoded = probe.undecoded.some((item) => item.techId === tech.id);

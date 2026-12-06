@@ -38,23 +38,46 @@ export function hasLitTreeNode(trees: Trees, civ: string, kind: 'u' | 't', id: n
   return blocks.some((block) => block[3].some((cell) => cell[2] === kind && cell[3] === id && cell[4] === 1));
 }
 
+const litTreeIdsCache = new WeakMap<Trees, Map<string, Set<number>>>();
+
 /** 单次遍历收集固定科技树中该文明所有已点亮单位或科技 ID。 */
 export function litTreeIds(trees: Trees, civ: string, kind: 'u' | 't'): Set<number> {
+  let byKey = litTreeIdsCache.get(trees);
+  if (!byKey) {
+    byKey = new Map();
+    litTreeIdsCache.set(trees, byKey);
+  }
+  const key = `${kind}:${civ}`;
+  const cached = byKey.get(key);
+  if (cached) return cached;
   const ids = new Set<number>();
   const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
-  if (!Array.isArray(blocks)) return ids;
-  for (const block of blocks) {
-    for (const cell of block[3]) {
-      if (cell[2] === kind && cell[4] === 1) ids.add(cell[3]);
+  if (Array.isArray(blocks)) {
+    for (const block of blocks) {
+      for (const cell of block[3]) {
+        if (cell[2] === kind && cell[4] === 1) ids.add(cell[3]);
+      }
     }
   }
+  byKey.set(key, ids);
   return ids;
 }
 
+const disabledTechSetCache = new WeakMap<object, Map<string, ReadonlySet<number>>>();
+
 /** 从固定 .dat 派生的文明映射中安全读取禁用科技集合（防原型链键误命中）。 */
 export function disabledTechSet(civMap: Readonly<Record<string, { readonly disabled?: readonly number[] } | undefined>>, civ: string): ReadonlySet<number> {
+  let byCiv = disabledTechSetCache.get(civMap);
+  if (!byCiv) {
+    byCiv = new Map();
+    disabledTechSetCache.set(civMap, byCiv);
+  }
+  const cached = byCiv.get(civ);
+  if (cached) return cached;
   const entry = Object.hasOwn(civMap, civ) ? civMap[civ] : undefined;
-  return new Set(entry?.disabled ?? []);
+  const set = new Set(entry?.disabled ?? []);
+  byCiv.set(civ, set);
+  return set;
 }
 
 /** 底层公共原语：科技属于该文明、科技树格子点亮且不在 .dat 禁用集合内。不含时代与业务语义，不代替四套科技可用性。 */
@@ -64,7 +87,7 @@ export function isCivTechEnabled(
   status: Readonly<Record<string, number>>,
   disabled?: ReadonlySet<number>,
 ): boolean {
-  return tech.civs.includes(civ) && status['t' + tech.id] === 1 && !disabled?.has(tech.id);
+  return status['t' + tech.id] === 1 && !disabled?.has(tech.id) && tech.civs.includes(civ);
 }
 
 export const SPEARMAN_UNIT_ID = 93;

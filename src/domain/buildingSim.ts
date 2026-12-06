@@ -91,7 +91,29 @@ function directBuildingSimTechs(
   return r;
 }
 
+const buildingSimTechsCache = new WeakMap<SimContext['trees'], WeakMap<SimContext['techs'], WeakMap<Building, Map<string, SimTech[]>>>>();
+
 export function buildingSimTechs(ctx: SimContext, b: Building, civ: string): SimTech[] {
+  let byCiv: Map<string, SimTech[]> | undefined;
+  if (Object.isFrozen(ctx.techs)) {
+    let byTechs = buildingSimTechsCache.get(ctx.trees);
+    if (!byTechs) {
+      byTechs = new WeakMap();
+      buildingSimTechsCache.set(ctx.trees, byTechs);
+    }
+    let byB = byTechs.get(ctx.techs);
+    if (!byB) {
+      byB = new WeakMap();
+      byTechs.set(ctx.techs, byB);
+    }
+    byCiv = byB.get(b);
+    if (!byCiv) {
+      byCiv = new Map();
+      byB.set(b, byCiv);
+    }
+    const cached = byCiv.get(civ);
+    if (cached) return [...cached];
+  }
   const st = civStatus(ctx.trees, civ);
   const canAttack = buildingCanAttack(b);
   const direct = directBuildingSimTechs(ctx, b, civ, canAttack, st);
@@ -160,7 +182,8 @@ export function buildingSimTechs(ctx: SimContext, b: Building, civ: string): Sim
       r.push({ t, ef: null });
     }
   });
-  return r;
+  byCiv?.set(civ, r);
+  return [...r];
 }
 
 export const buildingCivNotes = (b: Building, civ: string) => (BUILDING_CIV_BONUSES[civ] ?? []).filter(([f]) => f(b)).map((x) => x[2]);

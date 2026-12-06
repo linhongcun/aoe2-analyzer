@@ -48,4 +48,6 @@ export function buildCore(rawUnits: unknown, rawTechs: unknown, rawBuildings: un
   };
 }
 
-export const CORE: Core = buildCore(unitsRaw, techsRaw, buildingsRaw);
+const BUILT_CORE = buildCore(unitsRaw, techsRaw, buildingsRaw);
+Object.freeze(BUILT_CORE.techs);
+export const CORE: Core = Object.freeze(BUILT_CORE);

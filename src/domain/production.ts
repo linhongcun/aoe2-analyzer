@@ -73,9 +73,30 @@ function isGatherTech(t: Tech, civ?: string) {
   const civTech = civ ? eco.civEcoTechs?.[t.id] : undefined;
   return !!civTech && civTech.civ === civ && hasGatherAttrEffect(civTech.effects);
 }
+const prodTechsCache = new WeakMap<Core, WeakMap<Trees, Map<string, Tech[]>>>();
+const freeProdTechsCache = new WeakMap<Core, WeakMap<Trees, Map<string, Set<number>>>>();
+
+function getCacheMap<V>(root: WeakMap<Core, WeakMap<Trees, Map<string, V>>>, core: Core, trees: Trees): Map<string, V> {
+  let byTrees = root.get(core);
+  if (!byTrees) {
+    byTrees = new WeakMap();
+    root.set(core, byTrees);
+  }
+  let byKey = byTrees.get(trees);
+  if (!byKey) {
+    byKey = new Map();
+    byTrees.set(trees, byKey);
+  }
+  return byKey;
+}
+
 export function productionTechs(ctx: ProductionContext, config: Pick<ProductionConfig, 'civ' | 'age'>): Tech[] {
+  const cache = getCacheMap(prodTechsCache, ctx.core, ctx.trees);
+  const key = `${config.civ}:${config.age}`;
+  const cached = cache.get(key);
+  if (cached) return [...cached];
   const litTechs = litTreeIds(ctx.trees, config.civ, 't');
-  return ctx.core.techs.filter((t) => {
+  const result = ctx.core.techs.filter((t) => {
     if (!t.civs.includes(config.civ) || productionTechAge(t, config.civ) > config.age || !litTechs.has(t.id)) return false;
     const d = DAT.techs[t.en];
     return (
@@ -91,13 +112,19 @@ export function productionTechs(ctx: ProductionContext, config: Pick<ProductionC
           d.rules.some((r) => !r.b && r.fx.some((f) => f.s === 'bt'))))
     );
   });
+  cache.set(key, result);
+  return [...result];
 }
 /** “免费”须原费用的每项资源和研究时间全部归零，不能采用 eco 的零单项费用推断。 */
 export function freeProductionTechs(ctx: ProductionContext, config: Pick<ProductionConfig, 'civ' | 'age'>): Set<number> {
+  const cache = getCacheMap(freeProdTechsCache, ctx.core, ctx.trees);
+  const key = `${config.civ}:${config.age}`;
+  const cached = cache.get(key);
+  if (cached) return new Set(cached);
   const entries = (DAT.civs[config.civ]?.bonus ?? []).filter((r) => r.age <= config.age);
   const zeroes = entries.flatMap((r) => r.eco).filter((e) => e.tid !== undefined && e.op === 'set' && e.v === 0);
   const resName: Record<string, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
-  return new Set(
+  const result = new Set(
     productionTechs(ctx, config)
       .filter((t) => {
         const zeros = zeroes.filter((e) => e.tid === t.id);
@@ -110,6 +137,8 @@ export function freeProductionTechs(ctx: ProductionContext, config: Pick<Product
       })
       .map((t) => t.id),
   );
+  cache.set(key, result);
+  return new Set(result);
 }
 export function effectiveProductionTechs(ctx: ProductionContext, config: ProductionConfig): Set<number> {
   const available = new Set(productionTechs(ctx, config).map((t) => t.id));

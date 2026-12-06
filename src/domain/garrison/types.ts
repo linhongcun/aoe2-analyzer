@@ -172,6 +172,9 @@ export interface StaticGarrisonIndex {
   eligiblePool: Set<number>;
   shapeUpgrades: Set<number>;
   usefulConditional: GeneralGarrisonRule[];
+  conditionalByReq: Map<number, number[]>;
+  conditionalZeroReq: number[];
+  baseUnits: (GeneralGarrisonUnit | undefined)[] | null;
   scopeByBuilding: Map<number, BuildingProductionScope>;
 }
 
