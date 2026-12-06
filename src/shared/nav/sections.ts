@@ -19,6 +19,8 @@ export interface Section {
   status?: 'planned';
   /** 不作为顶部独立快捷入口显示；分组工具菜单仍收录所有已上线页面 */
   hideNav?: boolean;
+  /** 升格至桌面顶栏一级导航与移动抽屉首区直达（issue 1953） */
+  primaryNav?: true;
   /** 404「你是不是要找」的常见写法 / 旧路径（issue 315） */
   aliases?: readonly string[];
   /** 全局搜索俗称 */
@@ -42,6 +44,7 @@ function toSection(page: PageDef): Section {
     match: page.match!,
     status: page.status,
     hideNav: page.hideNav,
+    primaryNav: page.primaryNav,
     aliases: page.aliases,
     searchAliases: page.searchAliases,
     searchSub: page.searchSub,
@@ -109,8 +112,16 @@ export function splitGroupSubgroups(group: Pick<NavGroup, 'subgroups'>, visible:
   return buckets.length > 0 ? buckets : null;
 }
 
-/** 顶栏与抽屉「百科」一级入口键集合（未隐藏的 wiki 项），供工具面板与常用工具去重。 */
+/** 顶栏与抽屉「百科」一级入口键集合（未隐藏的 wiki 项）。 */
 export const WIKI_NAV_KEYS: ReadonlySet<string> = new Set(WIKI.filter((s) => !s.hideNav).map((s) => s.key));
+
+/** 顶栏与抽屉首区一级入口（可见百科 + primaryNav 升格项，issue 1953）。 */
+export const PRIMARY_NAV_SECTIONS: readonly Section[] = [
+  ...WIKI.filter((s) => !s.hideNav),
+  ...TOOLS.filter((s) => s.primaryNav && !s.hideNav),
+  ...SECONDARY_TOOLS.filter((s) => s.primaryNav && !s.hideNav),
+];
+export const PRIMARY_NAV_KEYS: ReadonlySet<string> = new Set(PRIMARY_NAV_SECTIONS.map((s) => s.key));
 
 /** 全局搜索空态直达的高频工具列表，与页面登记表同源。 */
 export const SEARCH_QUICK_SECTIONS: readonly Section[] = SEARCH_QUICK_KEYS.map((key) => {
@@ -119,8 +130,8 @@ export const SEARCH_QUICK_SECTIONS: readonly Section[] = SEARCH_QUICK_KEYS.map((
   return found;
 });
 
-/** 常用工具直达列表：从 SEARCH_QUICK_SECTIONS 剔除已在一级百科展示的项，供移动抽屉与首页快捷入口共用。 */
-export const QUICK_TOOL_SECTIONS: readonly Section[] = SEARCH_QUICK_SECTIONS.filter((section) => !WIKI_NAV_KEYS.has(section.key));
+/** 常用工具直达列表：从 SEARCH_QUICK_SECTIONS 剔除已在一级导航展示的项，供移动抽屉与首页快捷入口共用。 */
+export const QUICK_TOOL_SECTIONS: readonly Section[] = SEARCH_QUICK_SECTIONS.filter((section) => !PRIMARY_NAV_KEYS.has(section.key));
 
 /** 常用工具键列表（从 QUICK_TOOL_SECTIONS 派生，保持与 SEARCH_QUICK_KEYS 同源单序）。 */
 export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
@@ -135,14 +146,18 @@ export const HOME_CORE_SECTIONS: readonly Section[] = HOME_CORE_KEYS.map((key) =
 export const sectionOf = (path: string) => ALL.find((s) => s.match.test(path));
 
 export type NavPlacement =
-  { type: 'home' } | { type: 'none' } | { type: 'wiki' | 'quick'; section: Section } | { type: 'detail'; section: Section; group: SectionGroup };
+  | { type: 'home' }
+  | { type: 'none' }
+  | { type: 'wiki' | 'primary' | 'quick'; section: Section }
+  | { type: 'detail'; section: Section; group: SectionGroup };
 
-/** 导航归属唯一状态机：先求 section，再按一级百科 / 常用工具 / 折叠组分类。查询串由 Router pathname 天然排除。 */
+/** 导航归属唯一状态机：先求 section，再按一级百科 / 一级升格 / 常用工具 / 折叠组分类。查询串由 Router pathname 天然排除。 */
 export function navPlacement(pathname: string): NavPlacement {
   if (pathname === '/') return { type: 'home' };
   const section = sectionOf(pathname);
   if (!section) return { type: 'none' };
   if (WIKI_NAV_KEYS.has(section.key)) return { type: 'wiki', section };
+  if (PRIMARY_NAV_KEYS.has(section.key)) return { type: 'primary', section };
   if (QUICK_TOOL_KEYS.includes(section.key)) return { type: 'quick', section };
   return { type: 'detail', section, group: section.group };
 }

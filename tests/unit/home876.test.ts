@@ -58,8 +58,9 @@ describe('首页门面 #876 / issue 1777', () => {
       expect(errorSpy).not.toHaveBeenCalled();
       for (const text of [
         '1V1 资料与计算 · AGE OF EMPIRES II: DE',
-        '基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。',
+        '基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘做单变量 A/B 对照，算战斗对抗与产能费用。',
         '探索文明百科',
+        '进入沙盘推演',
         '单位 PK 模拟',
         '决定版文明',
         '作战单位家族',
@@ -154,7 +155,7 @@ describe('首页门面 #876 / issue 1777', () => {
       expect(html).toContain(`<span class="num nw">${group.sections.length} 项</span>`);
       expect(html).not.toContain(group.desc);
     }
-    expect(html).toContain('产能与开局 · <span class="num nw">3 项</span>');
+    expect(html).toContain('沙盘与产能 · <span class="num nw">3 项</span>');
     expect(html).toContain('建造与金流 · <span class="num nw">3 项</span>');
   });
 
@@ -187,7 +188,7 @@ describe('首页门面 #876 / issue 1777', () => {
         expect(textOfInstance(hiddenTitles[0]!)).toBe(group!.title);
         const subgroupTitles = hostByClass(view, 'h4', 'home-subgroup-title');
         if (item.key === 'economy') {
-          expect(subgroupTitles.map(textOfInstance)).toEqual(['产能与开局 · 3 项', '建造与金流 · 3 项']);
+          expect(subgroupTitles.map(textOfInstance)).toEqual(['沙盘与产能 · 3 项', '建造与金流 · 3 项']);
         } else {
           expect(subgroupTitles).toHaveLength(0);
         }

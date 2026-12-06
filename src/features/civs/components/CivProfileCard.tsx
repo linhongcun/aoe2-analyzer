@@ -35,7 +35,7 @@ export function CivProfileCard({ civ, formationCount, formationAges, formationsT
   const tools: readonly PrepToolItem[] = [
     {
       testId: 'civ-profile-tool-builds',
-      to: `/builds?civ=${civ.en}`,
+      to: `/sandbox?civ=${civ.en}`,
       icon: 'list-ordered',
       title: '开局流程',
       desc: '看升时代时点与分步配村',

@@ -99,9 +99,9 @@ export async function checkSite({ site, version, commit, features = [], diagnost
           );
         return { food: await amount('食物'), wood: await amount('木头'), gold: await amount('黄金') };
       };
-      await goto('/builds?bo=drush-fc&step=8');
+      await goto('/sandbox?bo=drush-fc&step=8');
       const generic = await inventory();
-      await goto('/builds?bo=drush-fc&civ=Portuguese&step=8');
+      await goto('/sandbox?bo=drush-fc&civ=Portuguese&step=8');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按葡萄牙计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toHaveText('采果兼产木材按连续收入估算');
@@ -114,7 +114,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(picker.locator('[data-civ="Chinese"]')).toBeVisible();
       await check(picker.locator('[data-civ="Chinese"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
-      await goto('/builds?bo=drush-fc&civ=Portuguese&step=6');
+      await goto('/sandbox?bo=drush-fc&civ=Portuguese&step=6');
       const eco = JSON.parse(readFileSync(new URL('../data/game/eco.json', import.meta.url), 'utf8'));
       const goldMultiplier = eco.civEco.Portuguese.find((row) => row.tech === 559).effects.find(
         (effect) => effect.target === 'class:' + eco.units['74'].class,
@@ -132,10 +132,10 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         'Verified Portuguese economy: selectable, actual Food/Wood inventory, gold discount, share card, continuous estimate and unchanged real-cost boundary',
       );
       // This checkpoint has the same actual start clock for both civilizations; later clocks can diverge.
-      await goto('/builds?bo=scouts-18&step=4');
+      await goto('/sandbox?bo=scouts-18&step=4');
       const genericWoodCheckpoint = await inventory();
       const genericClock = Number(await page.locator('[data-step="3"]').getAttribute('data-start-at'));
-      await goto('/builds?bo=scouts-18&civ=Shu&step=4');
+      await goto('/sandbox?bo=scouts-18&civ=Shu&step=4');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按蜀计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toContainText('伐木兼产食物按连续收入估算');
@@ -157,7 +157,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(page.locator('[data-t="share-card"]')).toContainText('按蜀计');
       await check(page.locator('[data-t="card-url"]')).toContainText('civ=Shu');
       await page.getByRole('dialog', { name: '分享卡', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
-      await goto('/builds?bo=fast-castle-knights&civ=Shu');
+      await goto('/sandbox?bo=fast-castle-knights&civ=Shu');
       await page.locator('[data-t="share-card-btn"]:visible').first().click();
       await check(page.locator('[data-t="card-basis"]')).toContainText(knightNote);
       await page.getByRole('dialog', { name: '分享卡', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
@@ -166,10 +166,10 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Shu economy: same-clock actual Food/Wood inventory, selectable, share card, knight-template limit and unchanged real-cost boundary',
       );
-      await goto('/builds?bo=drush-fc&step=10');
+      await goto('/sandbox?bo=drush-fc&step=10');
       const genericGold = await inventory();
       const genericGoldClock = Number(await page.locator('[data-step="9"]').getAttribute('data-start-at'));
-      await goto('/builds?bo=drush-fc&civ=Malians&step=10');
+      await goto('/sandbox?bo=drush-fc&civ=Malians&step=10');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按马里计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toHaveText('采金交仓额外黄金按连续收入估算');
@@ -189,11 +189,11 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(page.locator('[data-t="card-url"]')).toContainText('civ=Malians');
       await page.getByRole('dialog', { name: '分享卡', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
       // The pinned build has 2 houses, 4 farms and 2 TCs; compare actual paid amounts, including the half-price boundary.
-      await goto('/builds?bo=fast-castle-boom&civ=Malians&step=1');
+      await goto('/sandbox?bo=fast-castle-boom&civ=Malians&step=1');
       await check(page.locator('[data-t="step-cost"]')).toContainText('木头 42');
-      await goto('/builds?bo=fast-castle-boom&civ=Malians&step=8');
+      await goto('/sandbox?bo=fast-castle-boom&civ=Malians&step=8');
       await check(page.locator('[data-t="step-cost"]')).toContainText('木头 240');
-      await goto('/builds?bo=fast-castle-boom&civ=Malians&step=13');
+      await goto('/sandbox?bo=fast-castle-boom&civ=Malians&step=13');
       await check(page.locator('[data-t="step-cost"]')).toContainText('木头 468');
       await check(page.locator('[data-t="step-cost"]')).toContainText('石头 200');
       await goto('/duel?a=74.Malians.3.f.&b=74.Magyars.3.f.&m=t');
@@ -202,10 +202,10 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         'Verified Malians economy: same-clock actual Gold inventory, selectable, share card, paid house/TC wood, unchanged farm cost and real-cost boundary',
       );
       for (const step of [4, 8]) {
-        await goto(`/builds?bo=hybrid-fish-18&step=${step}`);
+        await goto(`/sandbox?bo=hybrid-fish-18&step=${step}`);
         const genericVarangianCheckpoint = await inventory();
         const genericVarangianClock = Number(await page.locator(`[data-step="${step - 1}"]`).getAttribute('data-start-at'));
-        await goto(`/builds?bo=hybrid-fish-18&civ=Varangians&step=${step}`);
+        await goto(`/sandbox?bo=hybrid-fish-18&civ=Varangians&step=${step}`);
         await check(page.locator('[data-t="sum-civ"]')).toHaveText('按瓦兰吉人计');
         await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
         await check(page.locator('[data-t="civ-note"]')).toHaveText('牧羊、狩猎和捕鱼兼产黄金按连续收入估算');
@@ -233,10 +233,10 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Varangians economy: same-clock early and hybrid fishing Gold inventory, primary Food/Wood preserved, selectable, share card and original farm-based real cost',
       );
-      await goto('/builds?bo=feudal-drush-18&step=9');
+      await goto('/sandbox?bo=feudal-drush-18&step=9');
       const genericShepherd = await inventory();
       const genericShepherdClock = Number(await page.locator('[data-step="8"]').getAttribute('data-start-at'));
-      await goto('/builds?bo=feudal-drush-18&civ=Tatars&step=9');
+      await goto('/sandbox?bo=feudal-drush-18&civ=Tatars&step=9');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按鞑靼计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toHaveText('牧羊按产量与工作率配对估算；新增羊和资源耗尽未模拟');
@@ -270,14 +270,14 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Tatars economy: same-clock379.6s Food245vs244, paired coefficients, selectable, share, correct sheep/TC attribution and original farm-based real cost',
       );
-      await goto('/builds?bo=archers-19&civ=Mayans&step=1');
+      await goto('/sandbox?bo=archers-19&civ=Mayans&step=1');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按玛雅计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toContainText('资源产量与工作率配对估算；储量和耗尽未模拟');
       await check(page.locator('[data-t="civ-note"]')).toContainText('玛雅无马厩；侦察骑兵、骑士方案仅供通用模板经济估算');
       assert.deepEqual(await inventory(), { food: 150, wood: 200, gold: 100 });
       await check(page.getByRole('region', { name: '步骤详情', exact: true })).toContainText('5/5');
-      await goto('/builds?bo=archers-19&civ=Mayans&step=8');
+      await goto('/sandbox?bo=archers-19&civ=Mayans&step=8');
       assert.equal(Number(await page.locator('[data-step="7"]').getAttribute('data-start-at')), 571.9);
       assert.deepEqual(await inventory(), { food: 477, wood: 376, gold: 50 });
       const mayanDetail = page.getByRole('region', { name: '步骤详情', exact: true });
@@ -295,7 +295,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(mayanPicker.locator('[data-civ="Chinese"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       for (const bo of ['scouts-18', 'fast-castle-knights']) {
-        await goto(`/builds?bo=${bo}&civ=Mayans`);
+        await goto(`/sandbox?bo=${bo}&civ=Mayans`);
         await page.locator('[data-t="share-card-btn"]:visible').first().click();
         await check(page.locator('[data-t="card-basis"]')).toContainText('玛雅无马厩；侦察骑兵、骑士方案仅供通用模板经济估算');
         await check(page.locator('[data-t="card-url"]')).toContainText('civ=Mayans');
@@ -311,7 +311,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Mayans economy: own4-villager150Food start,571.9s Food477/Wood376/Gold50/Stone200,pop20/25, paired-source explanation, both generic cavalry shares and original real-cost boundary; no pure-productivity Generic comparison claimed',
       );
-      await goto('/builds?bo=fast-castle-boom&civ=Sicilians&step=13');
+      await goto('/sandbox?bo=fast-castle-boom&civ=Sicilians&step=13');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按西西里计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toContainText('按实际施工形态计入城镇中心、城堡和防御工事加成');
@@ -345,7 +345,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Sicilians economy: own932.6s Food931/Wood469/Gold133/Stone300, actual two-TC cost550Wood/200Stone, sourced75s one-builder TC, selector/share/source usage and original real-cost boundary',
       );
-      await goto('/builds?bo=archers-19&civ=Wei&step=11');
+      await goto('/sandbox?bo=archers-19&civ=Wei&step=11');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按魏计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       assert.equal(Number(await page.locator('[data-step="10"]').getAttribute('data-start-at')), 744.6);
@@ -368,7 +368,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(weiPicker.locator('[data-civ="Chinese"]')).toBeVisible();
       await check(weiPicker.locator('[data-civ="Chinese"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
-      await goto('/builds?bo=fast-castle-knights&civ=Wei');
+      await goto('/sandbox?bo=fast-castle-knights&civ=Wei');
       await check(page.locator('[data-t="civ-note"]')).toContainText('魏没有骑士；骑士方案仅供通用模板经济估算');
       await check(page.locator('.tl-summary li').nth(3).locator('b')).toHaveText('27');
       await check(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/35');
@@ -388,7 +388,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Wei economy: own744.6s Food573/Wood429/Gold167/Stone200 pop23/30; 17paid/1free, tech202 completion609.4 vs start584.5; Knight-template-only warning, client-untested housing disclosure, source usage and unchanged real-cost empty warning state',
       );
-      await goto('/builds?bo=archers-19&civ=Bengalis&step=11');
+      await goto('/sandbox?bo=archers-19&civ=Bengalis&step=11');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按孟加拉计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       assert.equal(Number(await page.locator('[data-step="10"]').getAttribute('data-start-at')), 744.6);
@@ -414,7 +414,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(bengaliPicker.locator('[data-civ="Chinese"]')).toBeVisible();
       await check(bengaliPicker.locator('[data-civ="Chinese"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
-      await goto('/builds?bo=fast-castle-knights&civ=Bengalis');
+      await goto('/sandbox?bo=fast-castle-knights&civ=Bengalis');
       await check(page.locator('[data-t="civ-note"]')).toContainText('孟加拉没有骑士；骑士方案仅供通用模板经济估算');
       await check(page.locator('.tl-summary li').nth(3).locator('b')).toHaveText('27');
       await check(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/30');
@@ -437,7 +437,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Bengalis economy: own744.6s Food623/Wood429/Gold181/Stone200 pop23/30; 16paid/2free, reachedFeudal584.4 vs click454.4; castle27/pop28/30 and4free; completed-TC/housing disclosure, Knight-template-only warning, source usage and original real-cost empty state',
       );
-      await goto('/builds?bo=scouts-18&civ=Armenians&step=3');
+      await goto('/sandbox?bo=scouts-18&civ=Armenians&step=3');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按亚美尼亚计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-step="2"] .n')).toContainText('每辆骡车按60木、15食物计费');
@@ -452,7 +452,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(armenianPicker.locator('[data-civ="Chinese"]')).toBeVisible();
       await check(armenianPicker.locator('[data-civ="Chinese"]')).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
-      await goto('/builds?bo=archers-19&civ=Armenians&step=9');
+      await goto('/sandbox?bo=archers-19&civ=Armenians&step=9');
       await check(page.locator('[data-step="8"] .n')).toContainText('60木、15食物');
       await check(page.locator('[data-t="step-cost"]')).toContainText('木头 25');
       await check(page.getByRole('region', { name: '步骤详情', exact: true }).getByRole('link', { name: '骡车', exact: true })).toBeVisible();
@@ -471,14 +471,14 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       console.log(
         'Verified Armenian economy: physical Mule Cart60Wood/15Food and source-backed site mapping, primary House cost preserved in compound block, research-completion disclosure, selectable/share/source usage, fixed-distance model disclosure and original real-cost boundary',
       );
-      await goto('/builds?bo=scouts-18&civ=Georgians&step=1');
+      await goto('/sandbox?bo=scouts-18&civ=Georgians&step=1');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按格鲁吉亚计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       assert.deepEqual(await inventory(), { food: 200, wood: 200, gold: 100 });
       await check(page.getByRole('region', { name: '步骤详情', exact: true })).toContainText(/人口\s+4\/5/);
       await check(page.locator('[data-t="civ-note"]')).toContainText('开局已有1辆免费骡车，不占人口');
       await check(page.locator('[data-t="civ-note"]')).toContainText('原营地动作仍逐次新增付费骡车');
-      await goto('/builds?bo=scouts-18&civ=Georgians&step=3');
+      await goto('/sandbox?bo=scouts-18&civ=Georgians&step=3');
       const georgianDetail = page.getByRole('region', { name: '步骤详情', exact: true });
       await check(georgianDetail.getByRole('link', { name: '骡车', exact: true })).toHaveAttribute('href', '#/building/1808');
       await check(georgianDetail.locator('[data-t="step-cost"]')).toContainText('食物 20');
@@ -502,7 +502,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         'Verified Georgian economy: normal initial stock/population, separate starting free cart, paid80Wood/20Food cart, selectable civilization and consistent share/source disclosure',
       );
       const slavicFarmNote = '农田按供给上限连续估算，近距离可能低于原通用估算，不代表游戏内加成减益';
-      await goto('/builds?bo=fast-castle-boom&civ=Slavs');
+      await goto('/sandbox?bo=fast-castle-boom&civ=Slavs');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按斯拉夫计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toHaveText(slavicFarmNote);
@@ -519,7 +519,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(page.locator('[data-t="card-basis"]')).toContainText(slavicFarmNote);
       await check(page.locator('[data-t="card-url"]')).toContainText('civ=Slavs');
       await page.getByRole('dialog', { name: '分享卡', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
-      await goto('/builds?bo=scouts-18&civ=Slavs');
+      await goto('/sandbox?bo=scouts-18&civ=Slavs');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按斯拉夫计');
       await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
       await check(page.locator('[data-t="civ-note"]')).toHaveCount(0);
@@ -532,7 +532,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       const khmerPrerequisiteNote = '当前开局免建筑前置已计入，显式建筑照常付费建造';
       const khmerFarmNote = '农田按免回仓与供给上限连续估算，结果可能低于原通用估算，不代表游戏内加成减益';
       for (const bo of ['fast-castle-boom', 'fast-castle-knights']) {
-        await goto(`/builds?bo=${bo}&civ=Khmer`);
+        await goto(`/sandbox?bo=${bo}&civ=Khmer`);
         await check(page.locator('[data-t="sum-civ"]')).toHaveText('按高棉计');
         await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
         await check(page.locator('[data-t="civ-note"]').filter({ hasText: khmerPrerequisiteNote })).toHaveCount(1);
@@ -551,7 +551,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await check(page.locator('[data-t="card-url"]')).toContainText('civ=Khmer');
         await page.getByRole('dialog', { name: '分享卡', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
       }
-      await goto('/builds?bo=scouts-18&civ=Khmer');
+      await goto('/sandbox?bo=scouts-18&civ=Khmer');
       await check(page.locator('[data-t="sum-civ"]')).toHaveText('按高棉计');
       await check(page.locator('[data-t="civ-note"]').filter({ hasText: khmerPrerequisiteNote })).toHaveCount(1);
       await check(page.locator('[data-t="civ-note"]').filter({ hasText: khmerFarmNote })).toHaveCount(0);
@@ -568,7 +568,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       const jurchenNote = '按资源不耗尽估算，尸体腐烂与耗尽未模拟，不腐烂收益未计入';
       const jurchenKnight = '女真没有骑士；骑士方案仅供通用模板经济估算。';
       for (const bo of ['scouts-18', 'fast-castle-knights']) {
-        await goto(`/builds?bo=${bo}&civ=Jurchens`);
+        await goto(`/sandbox?bo=${bo}&civ=Jurchens`);
         await check(page.locator('[data-t="sum-civ"]')).toHaveText('按女真计');
         await check(page.locator('[data-t="civ-warn"]')).toHaveCount(0);
         await check(page.locator('[data-t="civ-note"]')).toContainText(jurchenNote);
@@ -606,10 +606,10 @@ export async function checkSite({ site, version, commit, features = [], diagnost
             await check(sources).toContainText(source.accessed);
           }
         };
-        await goto('/builds?bo=scouts-18');
+        await goto('/sandbox?bo=scouts-18');
         await assertBuildSources();
         await goto('/builds?bo=scouts-18&view=practice');
-        await check(page).toHaveURL(/#\/builds\?bo=scouts-18$/);
+        await check(page).toHaveURL(/#\/sandbox\?bo=scouts-18$/);
         await assertBuildSources();
         console.log('Verified public build sources: timeline attribution, legacy view cleanup, public links, dates and complete MIT attribution');
       } else if (feature === 'patches') {

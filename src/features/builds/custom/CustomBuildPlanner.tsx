@@ -1,22 +1,23 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { mapHasWater } from '../../../domain/buildMapEnv';
 import { Icon } from '../../../shared/ui/Icon';
 import { createCustomBuildCatalog } from './customBuildCatalog';
-import { encodeCustomBuildQuery } from './customBuildCodec';
+import { encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
 import { ADVANCED_CUSTOM_PRESETS } from './customBuildCodecAdvanced';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
-import { SavedCompareView } from './SavedCompareView';
+import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
 import type { SavedCustomBuild } from './savedBuildsStore';
 import { SteadyStateCard } from './SteadyStateCard';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import './customBuilds.css';
 import './customBuildsAdvanced.css';
 
-/** 自定义目标规划与收藏对照统一工作区（跨 Tab 保活，全页唯一 role="alert"）。 */
+/** 自由推演与 A/B 对照实验台统一工作区（跨 Tab 保活，全页唯一 role="alert"）。 */
 export default function CustomBuildPlanner({
   core,
   trees,
@@ -26,10 +27,11 @@ export default function CustomBuildPlanner({
 }: {
   core: Core;
   trees: Trees;
-  activeMode?: 'custom' | 'compare';
+  activeMode?: 'custom' | 'ab';
   onSwitchToCustom?: () => void;
   onSavedCountChange?: (n: number) => void;
 }) {
+  const [, setSp] = useSearchParams();
   const planner = useCustomBuildPlanner(core, trees, activeMode);
   const { draft, bundle } = planner;
   const [savedRevision, setSavedRevision] = useState(0);
@@ -53,16 +55,27 @@ export default function CustomBuildPlanner({
     planner.loadSavedBuild(saved);
   };
 
-  if (activeMode === 'compare') {
+  const handleLockToAb = () => {
+    const query = buildAbQueryFromCustomDraft(draft, planner.preservedFuture, planner.unknown);
+    setSp(query, { replace: false });
+  };
+
+  const handleDeepEditDraft = (targetDraft: CustomBuildDraft) => {
+    const query = buildCustomEditQueryFromDraft(targetDraft, planner.preservedFuture, planner.unknown);
+    setSp(query, { replace: false });
+  };
+
+  if (activeMode === 'ab') {
     return (
       <div className="cbo" data-civ={draft.civ}>
-        <SavedCompareView
+        <SandboxAbWorkbench
           key={savedRevision}
           ctx={ctx}
-          draft={draft}
-          currentResult={currentResultForCompare}
+          currentDraft={draft}
+          hasCurrentResult={!!currentResultForCompare}
           onSavedCountChange={(n) => onSavedCountChange?.(n)}
           onLoadSaved={handleLoadSaved}
+          onDeepEditDraft={handleDeepEditDraft}
         />
       </div>
     );
@@ -155,6 +168,7 @@ export default function CustomBuildPlanner({
           markSplitInvalid={planner.markSplitInvalid}
           setStep={planner.setStep}
           onEdit={edit}
+          onLockToAb={handleLockToAb}
           onBuildSaved={(_item, meta) => {
             setSavedRevision((n) => n + 1);
             onSavedCountChange?.(meta.total);

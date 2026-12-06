@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const NOTE_COMPARE_INVALID = '链接中的文明无效，已整组回退为默认对比。';
 const NOTE_DUEL_INVALID = '链接中的单位或科技无效，已回退为默认对决；地址栏已写成实际使用的参数。';
-const NOTE_BUILDS_INVALID = '链接中的开局无效，已显示全部开局。';
+const NOTE_BUILDS_INVALID = '链接中的预置场景无效，已显示全部预置经典场景。';
 
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
@@ -72,7 +72,7 @@ test('#772 duel 坏深链给出 role=status 提示并把实际使用的单位/�
 
 test('#772 builds 无效 bo 提示并 replace 清掉，合法 bo 不受影响', async ({ page }) => {
   await page.goto('./#/builds?bo=nope');
-  await expect(page.locator('#builds h1')).toHaveText('开局流程');
+  await expect(page.locator('#builds h1')).toHaveText('沙盘');
   await expect(page.getByText(NOTE_BUILDS_INVALID, { exact: true })).toBeVisible();
   await expect.poll(() => hashQuery(page).has('bo')).toBe(false);
   // 其它查询参数保留（不扩范围地清理）。

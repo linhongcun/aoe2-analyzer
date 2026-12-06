@@ -66,7 +66,7 @@ export interface CustomBuildCatalog {
 const CHURCH_CIVS = new Set(['Armenians', 'Georgians']);
 const CASTLE_ONLY = new Set([82, 1251, 109, 49, 104, 1806, 209]);
 const MILESTONE_IDS = [82, 1251, 109, 49, 104, 1806, 209, 12, 87, 101, 103, 84];
-const ECO_TECH_IDS = [202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506];
+export const ECO_TECH_IDS = [202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506];
 const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 export const CUSTOM_MILESTONE_LIMIT = 6;
 export const CUSTOM_EXTRA_PRODUCTION_LIMIT = 3;
@@ -80,7 +80,7 @@ export function productionBuildingMax(buildingId: number): number {
   if ([82, 1251].includes(buildingId)) return 2;
   return 4;
 }
-function normalizeCatalogBuilding(civ: string, buildingId: number): number {
+export function normalizeCatalogBuilding(civ: string, buildingId: number): number {
   return CHURCH_CIVS.has(civ) && [104, 1806].includes(buildingId) ? 1806 : buildingId;
 }
 

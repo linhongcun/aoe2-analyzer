@@ -9,6 +9,7 @@ import type { SavedCustomBuild } from './savedBuildsStore';
 function encodeSlotValue(source: CompareSlotSource): string {
   if (source.kind === 'current') return 'current';
   if (source.kind === 'saved') return `saved:${source.id}`;
+  if (source.kind === 'sandbox_custom') return source.savedId ? `saved:${source.savedId}` : 'sandbox_custom';
   return `template:${source.boId}`;
 }
 
@@ -39,6 +40,7 @@ function renderNumUnitText(text: string): ReactNode {
 }
 
 export function BuildComparePanel({
+  hideSlotPickers = false,
   hasCurrent,
   currentLabel,
   savedItems,
@@ -50,6 +52,7 @@ export function BuildComparePanel({
   onChangeSlotB,
   onSwap,
 }: {
+  hideSlotPickers?: boolean;
   hasCurrent: boolean;
   currentLabel: string;
   savedItems: readonly SavedCustomBuild[];
@@ -66,7 +69,17 @@ export function BuildComparePanel({
       <label htmlFor={id} className="cbo-label">
         {label}
       </label>
-      <select id={id} value={encodeSlotValue(value)} onChange={(e) => onChange(decodeSlotValue(e.target.value, fallbackCiv))}>
+      <select
+        id={id}
+        value={encodeSlotValue(value)}
+        onChange={(e) => {
+          if (e.target.value === 'sandbox_custom') return;
+          onChange(decodeSlotValue(e.target.value, fallbackCiv));
+        }}
+      >
+        {value.kind === 'sandbox_custom' && !value.savedId && (
+          <option value="sandbox_custom">{value.label ?? '当前沙盘自由推演方案'}</option>
+        )}
         {hasCurrent && <option value="current">{currentLabel}</option>}
         {savedItems.length > 0 && (
           <optgroup label="本地收藏方案">
@@ -96,7 +109,7 @@ export function BuildComparePanel({
             value={value.civ === 'Generic' ? '' : value.civ}
             none="通用文明"
             compactTrigger
-            onChange={(en) => onChange({ kind: 'template', boId: value.boId, civ: en || 'Generic' })}
+            onChange={(en) => onChange({ ...value, civ: en || 'Generic' })}
           />
         </div>
       )}
@@ -111,13 +124,15 @@ export function BuildComparePanel({
         <span className="note">均按当前版本与固定数据实时重算，不改动原模板</span>
       </div>
 
-      <div className="cbo-cmp-slots">
-        {renderSlotSelect('cbo-cmp-slot-a', 'A 基准方案', slotA, onChangeSlotA, defaultCivForTemplate)}
-        <button type="button" className="cbo-cmp-swap" onClick={onSwap}>
-          <Icon name="arrow-left-right" /> 交换 A/B
-        </button>
-        {renderSlotSelect('cbo-cmp-slot-b', 'B 对照方案', slotB, onChangeSlotB, report?.slotA.conditions.civ ?? defaultCivForTemplate)}
-      </div>
+      {!hideSlotPickers && (
+        <div className="cbo-cmp-slots">
+          {renderSlotSelect('cbo-cmp-slot-a', 'A 基准方案', slotA, onChangeSlotA, defaultCivForTemplate)}
+          <button type="button" className="cbo-cmp-swap" onClick={onSwap}>
+            <Icon name="arrow-left-right" /> 交换 A/B
+          </button>
+          {renderSlotSelect('cbo-cmp-slot-b', 'B 对照方案', slotB, onChangeSlotB, report?.slotA.conditions.civ ?? defaultCivForTemplate)}
+        </div>
+      )}
 
       {!report ? (
         <p className="note">请先选择两套可对比的方案（自定义方案或社区经典模板）。</p>
@@ -146,8 +161,14 @@ export function BuildComparePanel({
               <thead>
                 <tr>
                   <th scope="col">指标</th>
-                  <th scope="col">方案 A · {report.slotA.label}</th>
-                  <th scope="col">方案 B · {report.slotB.label}</th>
+                  <th scope="col">
+                    方案 A · {report.slotA.label}
+                    {report.slotA.calcBasisLabel && <small className="cbo-cmp-th-basis">{report.slotA.calcBasisLabel}</small>}
+                  </th>
+                  <th scope="col">
+                    方案 B · {report.slotB.label}
+                    {report.slotB.calcBasisLabel && <small className="cbo-cmp-th-basis">{report.slotB.calcBasisLabel}</small>}
+                  </th>
                   <th scope="col">差值（B − A）</th>
                 </tr>
               </thead>

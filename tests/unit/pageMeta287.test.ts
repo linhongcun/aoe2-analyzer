@@ -19,7 +19,10 @@ describe('页面元信息跟随匹配到的路由 #287', () => {
   it('带参数的页面仍指向具体条目', () => {
     expect(canonicalMetaKey('/unit/*', '/unit/38/Franks')).toBe('/unit/38');
     expect(canonicalMetaKey('/civ/:en', '/civ/Franks')).toBe('/civ/Franks');
-    expect(canonicalMetaKey('/builds', '/BUILDS', '?bo=scouts-18')).toBe('/builds/scouts-18');
+    expect(canonicalMetaKey('/builds', '/BUILDS', '?bo=scouts-18')).toBe('/sandbox/scouts-18');
+    expect(canonicalMetaKey('/sandbox', '/SANDBOX', '?bo=scouts-18')).toBe('/sandbox/scouts-18');
+    expect(canonicalMetaKey('/sandbox', '/sandbox', '?mode=ab&bo=scouts-18')).toBe('/sandbox');
+    expect(canonicalMetaKey('/builds', '/builds', '')).toBe('/sandbox');
     expect(sharePageUrl('/CONSTRUCTION', '?civ=Franks', base, '/construction')).toBe(`${base}construction/?civ=Franks`);
   });
 });

@@ -1,0 +1,280 @@
+/** 沙盘 A/B 实验台第 1 层：实验状态徽标、全维度输入差分、核心结论速览 KPI（置顶保 390px 首屏）、连带披露与纠偏分享动作栏（issue 1953）。 */
+import { useEffect, useState } from 'react';
+import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { Icon } from '../../../shared/ui/Icon';
+import { useShareLink } from '../../../shared/ui/useShareLink';
+import { mmss } from '../timelineModel';
+import { formatIdleDiff, formatTimeDiff, type BuildComparisonReport, type CompareTone } from './buildCompare';
+import { sandboxAbShareUrl, sandboxSingleSideShareUrl } from './sandboxAbCodec';
+import type { SandboxAbState, SandboxInputDiffResult } from './sandboxAbTypes';
+
+const fmtClock = (sec: number | null, empty = '未达到') => (sec === null ? empty : `约 ${mmss(sec)}`);
+const toneCls = (tone: CompareTone) => (tone === 'good' ? 'is-good' : tone === 'warn' ? 'is-warn' : 'is-neutral');
+
+export function SandboxAbHero({
+  state,
+  shareQuery,
+  diff,
+  report,
+  onKeepOnlyLast,
+  onResetB,
+  onPromoteB,
+  onSwap,
+  onOpenSaveB,
+}: {
+  state: SandboxAbState;
+  shareQuery: string;
+  diff: SandboxInputDiffResult;
+  report: BuildComparisonReport | null;
+  onKeepOnlyLast: () => void;
+  onResetB: () => void;
+  onPromoteB: () => void;
+  onSwap: () => void;
+  onOpenSaveB: () => void;
+}) {
+  const [longManualLink, setLongManualLink] = useState<string>('');
+  const [observedKey, setObservedKey] = useState(shareQuery);
+  if (observedKey !== shareQuery) {
+    setObservedKey(shareQuery);
+    if (longManualLink) setLongManualLink('');
+  }
+
+  const share = useShareLink({
+    stateKey: shareQuery,
+    successMessage: '已复制整组 A/B 实验链接',
+    failureMessage: '自动复制失败，请手动复制下方完整链接。',
+  });
+
+  useEffect(() => {
+    if (!share.copied) return;
+    const timer = setTimeout(share.reset, 2200);
+    return () => clearTimeout(timer);
+  }, [share.copied, share.reset]);
+
+  const copyAbLink = () => {
+    const url = sandboxAbShareUrl(shareQuery, document.baseURI);
+    if (url.length > 1000) {
+      setLongManualLink(url);
+      share.announce('整组 A/B 链接超过 1000 字符，请手动复制下方完整链接，或使用单独复制 A/B 链接。');
+      return;
+    }
+    setLongManualLink('');
+    void share.copy(url);
+  };
+
+  const copySingleSide = (which: 'A' | 'B') => {
+    const side = which === 'A' ? state.sideA : state.sideB;
+    const url = sandboxSingleSideShareUrl(side, document.baseURI);
+    setLongManualLink('');
+    if (url.length > 1000) {
+      setLongManualLink(url);
+      share.announce(`方案 ${which} 链接超过 1000 字符，请手动复制下方完整链接。`);
+      return;
+    }
+    void share.copy(url).then((res) => {
+      if (res === 'copied') share.announce(`已复制方案 ${which} 链接`);
+    });
+  };
+
+  const slotA = report?.slotA ?? null;
+  const slotB = report?.slotB ?? null;
+  const targetAge = slotB?.targetAge ?? slotA?.targetAge ?? 3;
+  const targetZh = AGE_SHORT_ZH[targetAge] ?? '城堡';
+  const ageAt = (slot: typeof slotA) =>
+    !slot ? null : targetAge === 2 ? slot.ages.feudal : targetAge === 4 ? slot.ages.imperial : slot.ages.castle;
+  const targetA = ageAt(slotA);
+  const targetB = ageAt(slotB);
+  const targetDelta = formatTimeDiff(targetA, targetB);
+
+  const hasBuildingDone = Boolean(slotA?.milestones.buildingDoneAt !== null || slotB?.milestones.buildingDoneAt !== null);
+  const secondLabel = hasBuildingDone ? '目标建筑完工' : '到达封建';
+  const secondA = hasBuildingDone ? (slotA?.milestones.buildingDoneAt ?? null) : (slotA?.ages.feudal ?? null);
+  const secondB = hasBuildingDone ? (slotB?.milestones.buildingDoneAt ?? null) : (slotB?.ages.feudal ?? null);
+  const secondDelta = formatTimeDiff(secondA, secondB);
+
+  const idleA = slotA?.tcIdleSec ?? 0;
+  const idleB = slotB?.tcIdleSec ?? 0;
+  const idleDelta = formatIdleDiff(idleA, idleB);
+
+  const statusBadgeText =
+    diff.status === 'identical'
+      ? 'A / B 完全一致（基线已就位）'
+      : diff.status === 'single' && diff.singleChangedItem
+        ? `单变量实验 · 仅改动「${diff.singleChangedItem.labelZh}」`
+        : `多变量对照（已改 ${diff.count} 项）`;
+
+  const manualToShow = longManualLink || share.manualLink;
+
+  return (
+    <section className="sbx-hero" aria-labelledby="sbx-hero-status" data-testid="sbx-hero">
+      <div className="sbx-hero-top">
+        <span
+          id="sbx-hero-status"
+          className={`sbx-exp-badge is-${diff.status}`}
+          data-testid="sbx-exp-badge"
+          data-status={diff.status}
+        >
+          <Icon name={diff.status === 'identical' ? 'check' : diff.status === 'single' ? 'scale' : 'triangle-alert'} />
+          <span>{statusBadgeText}</span>
+        </span>
+      </div>
+
+      <div className="sbx-diff-box" data-testid="sbx-diff-box">
+        {diff.count === 0 ? (
+          <p className="sbx-diff-empty">
+            当前基线 A 与对照组 B 条件完全一致，所有指标持平；在下方「对照组 B 调节区」拨动任意单个变量即可实时观察 B − A 变化。
+          </p>
+        ) : (
+          <ul className="sbx-diff-chips" aria-label="已改动输入项">
+            {diff.items.map((item) => (
+              <li key={item.key} className={`sbx-diff-chip${item.isLastChanged ? ' is-last' : ''}`} data-diff-key={item.key}>
+                <span className="sbx-diff-label">{item.labelZh}</span>
+                <span className="sbx-diff-vals">
+                  <span className="sbx-diff-a">{item.valueA}</span>
+                  <Icon name="arrow-right" className="ic sbx-arrow-ic" />
+                  <strong className="sbx-diff-b">{item.valueB}</strong>
+                </span>
+                {item.isLastChanged && <span className="sbx-last-tag nw">最近改动</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {report && (
+        <div className="sbx-kpi-grid" data-testid="sbx-kpi-grid">
+          <article className="sbx-kpi-card is-primary" data-testid="sbx-kpi-target-age">
+            <header className="sbx-kpi-head">
+              <span className="sbx-kpi-label">到达{targetZh}</span>
+              <span className={`sbx-kpi-delta num nw ${toneCls(targetDelta.tone)}`} data-testid="sbx-kpi-target-delta">
+                {targetDelta.text}
+              </span>
+            </header>
+            <div className="sbx-kpi-ab">
+              <span>
+                <small>A</small> <strong className="num nw">{fmtClock(targetA)}</strong>
+              </span>
+              <span>
+                <small>B</small> <strong className="num nw">{fmtClock(targetB)}</strong>
+              </span>
+            </div>
+          </article>
+          <article className="sbx-kpi-card">
+            <header className="sbx-kpi-head">
+              <span className="sbx-kpi-label">{secondLabel}</span>
+              <span className={`sbx-kpi-delta num nw ${toneCls(secondDelta.tone)}`}>{secondDelta.text}</span>
+            </header>
+            <div className="sbx-kpi-ab">
+              <span>
+                <small>A</small> <strong className="num nw">{fmtClock(secondA, hasBuildingDone ? '不适用' : '未达到')}</strong>
+              </span>
+              <span>
+                <small>B</small> <strong className="num nw">{fmtClock(secondB, hasBuildingDone ? '不适用' : '未达到')}</strong>
+              </span>
+            </div>
+          </article>
+          <article className="sbx-kpi-card">
+            <header className="sbx-kpi-head">
+              <span className="sbx-kpi-label">城镇中心总闲置</span>
+              <span className={`sbx-kpi-delta num nw ${toneCls(idleDelta.tone)}`}>{idleDelta.text}</span>
+            </header>
+            <div className="sbx-kpi-ab">
+              <span>
+                <small>A</small> <strong className="num nw">约 {mmss(idleA)}</strong>
+              </span>
+              <span>
+                <small>B</small> <strong className="num nw">约 {mmss(idleB)}</strong>
+              </span>
+            </div>
+          </article>
+        </div>
+      )}
+
+      {diff.cascade.length > 0 && (
+        <div className={`sbx-cascade${diff.targetChanged ? ' is-target-changed' : ''}`} data-testid="sbx-cascade">
+          <div className="sbx-cascade-head">
+            <Icon name={diff.targetChanged ? 'triangle-alert' : 'info'} />
+            <strong>文明切换连带调整（由科技树自动触发，不计入额外改动项）</strong>
+            {diff.targetChanged && (
+              <span className="sbx-target-warn-pill" data-testid="sbx-target-changed-pill">
+                含文明连带目标变化（非严格同目标对比）
+              </span>
+            )}
+          </div>
+          <ul className="sbx-cascade-list">
+            {diff.cascade.map((entry, idx) => (
+              <li key={`${entry.kind}-${idx}`}>{entry.textZh}</li>
+            ))}
+          </ul>
+          {diff.targetChanged && <p className="note">可在下方「更多变量」为 B 补选等价兵种再对比。</p>}
+        </div>
+      )}
+
+      <div className="sbx-actions">
+        {diff.status === 'multi' && diff.keepableKey && (
+          <button type="button" className="sbx-btn is-accent" onClick={onKeepOnlyLast} data-testid="sbx-keep-only-last">
+            <Icon name="filter" />
+            <span>
+              仅保留本次改动<span className="sbx-btn-note">（重置其他项回基线 A）</span>
+            </span>
+          </button>
+        )}
+        {diff.count > 0 && (
+          <>
+            <button type="button" className="sbx-btn" onClick={onResetB} data-testid="sbx-reset-b">
+              <Icon name="rotate-ccw" />
+              <span>重置 B 为基线 A</span>
+            </button>
+            <button type="button" className="sbx-btn" onClick={onPromoteB} data-testid="sbx-promote-b">
+              <Icon name="check" />
+              <span>将 B 提升为新基线 A</span>
+            </button>
+          </>
+        )}
+        <button type="button" className="sbx-btn is-primary" onClick={copyAbLink} data-testid="sbx-copy-ab">
+          <Icon name="copy" />
+          <span>复制 A/B 实验链接</span>
+        </button>
+        {state.sideB.kind === 'custom' && (
+          <button type="button" className="sbx-btn" onClick={onOpenSaveB} data-testid="sbx-save-b">
+            <Icon name="scroll" />
+            <span>保存 B 到本地收藏</span>
+          </button>
+        )}
+        <button type="button" className="sbx-btn" onClick={onSwap} data-testid="sbx-swap">
+          <Icon name="arrow-left-right" />
+          <span>交换 A/B</span>
+        </button>
+      </div>
+
+      <div className="sbx-secondary-actions">
+        <button type="button" className="sbx-link-btn" onClick={() => copySingleSide('A')} data-testid="sbx-copy-a">
+          <Icon name="copy" />
+          <span>单独复制 A 链接</span>
+        </button>
+        <button type="button" className="sbx-link-btn" onClick={() => copySingleSide('B')} data-testid="sbx-copy-b">
+          <Icon name="copy" />
+          <span>单独复制 B 链接</span>
+        </button>
+      </div>
+
+      {share.status && (
+        <p {...share.statusProps} className="sbx-share-status" data-testid="sbx-share-status">
+          {share.status}
+        </p>
+      )}
+      {manualToShow && (
+        <label className="sbx-manual-copy">
+          <span>手动复制完整链接</span>
+          <textarea
+            aria-label="手动复制 A/B 实验链接"
+            readOnly
+            value={manualToShow}
+            rows={3}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+      )}
+    </section>
+  );
+}

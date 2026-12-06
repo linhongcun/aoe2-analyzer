@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
-import { QUICK_TOOL_KEYS, TOOL_GROUPS, WIKI_NAV_KEYS, navPlacement, splitGroupSubgroups } from '../../shared/nav/sections';
+import { PRIMARY_NAV_KEYS, QUICK_TOOL_KEYS, TOOL_GROUPS, navPlacement, splitGroupSubgroups } from '../../shared/nav/sections';
 
 function currentGroupKey(path: string) {
   const placement = navPlacement(path);
@@ -19,7 +19,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
   const panel = useRef<HTMLDivElement>(null);
   const drawerGroups = TOOL_GROUPS.map((group) => ({
     group,
-    sections: group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key)),
+    sections: group.sections.filter((s) => !PRIMARY_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key)),
   })).filter((entry) => entry.sections.length > 0);
   const on = toolsPath(path);
   const groupKey = currentGroupKey(path);
@@ -81,7 +81,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
   }
   const desktopGroups = TOOL_GROUPS.map((group) => ({
     group,
-    sections: group.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key)),
+    sections: group.sections.filter((s) => !PRIMARY_NAV_KEYS.has(s.key)),
   })).filter((entry) => entry.sections.length > 0);
   const renderDesktopGroup = (entry: (typeof desktopGroups)[number], extraClass = '') => {
     const { group, sections } = entry;

@@ -72,7 +72,7 @@ export function TimelineShareModal({
     if (!blob) return;
     const file = new File([blob], fileName, { type: 'image/png' });
     try {
-      await navigator.share({ files: [file], title: card.title, url: sharePageUrl('/builds', spString, document.baseURI) });
+      await navigator.share({ files: [file], title: card.title, url: sharePageUrl('/sandbox', spString, document.baseURI) });
     } catch {
       /* 用户取消或平台不支持：不提示 */
     }

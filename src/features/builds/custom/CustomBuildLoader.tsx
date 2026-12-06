@@ -26,7 +26,7 @@ export default function CustomBuildLoader({
   onSwitchToCustom,
   onSavedCountChange,
 }: {
-  activeMode?: 'custom' | 'compare';
+  activeMode?: 'custom' | 'ab';
   onSwitchToCustom?: () => void;
   onSavedCountChange?: (n: number) => void;
 }) {
@@ -68,7 +68,7 @@ export default function CustomBuildLoader({
   if (!loaded)
     return (
       <p className="note" role="status">
-        {activeMode === 'compare' ? '正在加载本地方案收藏与对照…' : '正在加载自定义目标规划器…'}
+        {activeMode === 'ab' ? '正在加载沙盘 A/B 对照实验台…' : '正在加载自由推演规划器…'}
       </p>
     );
   const Planner = loaded.mod.default;

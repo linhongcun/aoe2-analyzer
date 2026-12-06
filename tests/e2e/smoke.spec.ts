@@ -126,7 +126,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/compare', '#ctab tr'],
     ['#/simulator', '#simwork .simtab'],
     ['#/duel', '#duel-res .duel-win'],
-    ['#/builds', '#builds [data-t="build-order"]'],
+    ['#/sandbox', '#builds [data-t="build-order"]'],
     ['#/production', '[data-testid="production-page"]'],
   ];
   await page.goto('./');
@@ -602,10 +602,10 @@ test('rating label stays on compare', async ({ page }) => {
 
 test('#31 Ctrl+K 搜到开局流程与开局名', async ({ page }) => {
   await page.goto('./#/');
-  await expect(page.locator('#home a[href="#/builds"]')).toBeVisible();
+  await expect(page.locator('#home [data-testid="home-catalog"] a[href="#/sandbox"]')).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.keyboard.type('开局流程');
-  await expect(page.getByRole('dialog').getByText('开局流程').first()).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('沙盘').first()).toBeVisible();
 });
 
 test('#22 对建筑射程：主数字下方小字「对建筑 N」，无括号；手机 PK 缩写「建筑 N」', async ({ page }) => {

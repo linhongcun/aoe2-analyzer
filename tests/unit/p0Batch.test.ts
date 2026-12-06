@@ -86,25 +86,26 @@ describe('Jony review 追加断言', () => {
 });
 
 describe('#28 开局页头', () => {
-  it('不含草稿/待内容审核，计数随开局库长度，导语是比较后再看时间线', () => {
+  it('不含草稿/待内容审核，计数随开局库长度，导语为沙盘工作台说明', () => {
     const src = readFileSync('src/features/builds/BuildOrderList.tsx', 'utf8');
+    const envSrc = readFileSync('src/features/builds/SandboxEnvStep.tsx', 'utf8');
     expect(src).not.toMatch(/草稿|待内容审核/);
     expect(src).toContain('{buildOrders.length}');
-    expect(src).toContain('选择文明');
-    expect(src).toContain('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。');
+    expect(envSrc).toContain('选择文明');
+    expect(src).toContain('先选文明与地图环境，再浏览预置经典场景、自由推演开局，或一键固定基线做单变量 A/B 对照。');
     expect(src).not.toContain('点开看每一步卡在哪');
     expect(src).not.toContain('target.time');
   });
 });
 
-describe('#31 开局流程入口', () => {
-  it('工具首项为开局流程 /builds，且不再是规划中', async () => {
-    const { TOOLS, FUTURE, WIKI } = await import('../../src/shared/nav/sections');
-    expect(TOOLS[0]).toMatchObject({ key: 'builds', path: '/builds', label: '开局流程' });
+describe('#31 沙盘入口', () => {
+  it('工具首项为沙盘 /sandbox，且不再是规划中', async () => {
+    const { TOOLS, FUTURE, PRIMARY_NAV_SECTIONS } = await import('../../src/shared/nav/sections');
+    expect(TOOLS[0]).toMatchObject({ key: 'sandbox', path: '/sandbox', label: '沙盘' });
     expect(TOOLS[0]!.status).toBeUndefined();
-    expect(FUTURE.map((s) => s.key)).not.toContain('builds');
-    // 顶部导航：首页·文明·单位·建筑·科技·地图·工具。科技树已并入文明详情。
-    expect(['首页', ...WIKI.filter((s) => !s.hideNav).map((s) => s.label), '工具']).toEqual(['首页', '文明', '单位', '建筑', '科技', '地图', '工具']);
+    expect(FUTURE.map((s) => s.key)).not.toContain('sandbox');
+    // 顶部导航：首页·文明·单位·建筑·科技·地图·沙盘·工具。
+    expect(['首页', ...PRIMARY_NAV_SECTIONS.map((s) => s.label), '工具']).toEqual(['首页', '文明', '单位', '建筑', '科技', '地图', '沙盘', '工具']);
   });
   it('首页不再有「即将推出 · 正在制作」块', () => {
     const src = readFileSync('src/features/home/components/Home.tsx', 'utf8');

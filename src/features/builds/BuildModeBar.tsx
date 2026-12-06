@@ -1,9 +1,10 @@
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Icon } from '../../shared/ui/Icon';
+import type { SandboxMode } from './custom/sandboxAbTypes';
 
-export type BuildMode = 'templates' | 'custom' | 'compare';
+export type BuildMode = SandboxMode;
 
-/** 步骤 02 同级三模式切换栏：经典模板 / 自定义规划 / 收藏对照（issue 1846）。 */
+/** 步骤 02 同级三模式切换栏：预置经典场景 / 自由推演 / A/B 对照实验台（issue 1953）。 */
 export function BuildModeBar({
   mode,
   templateCount,
@@ -15,10 +16,28 @@ export function BuildModeBar({
   savedCount: number;
   onChange: (mode: BuildMode) => void;
 }) {
-  const tabs: { id: BuildMode; label: string; icon: 'list-ordered' | 'filter' | 'scale'; count?: number }[] = [
-    { id: 'templates', label: '经典模板', icon: 'list-ordered', count: templateCount },
-    { id: 'custom', label: '自定义规划', icon: 'filter' },
-    { id: 'compare', label: '收藏对照', icon: 'scale', count: savedCount },
+  const tabs: { id: BuildMode; label: ReactNode; icon: 'list-ordered' | 'filter' | 'scale'; count?: number }[] = [
+    {
+      id: 'classic',
+      label: (
+        <span>
+          <span className="bo-mode-long">预置</span>经典场景
+        </span>
+      ),
+      icon: 'list-ordered',
+      count: templateCount,
+    },
+    { id: 'custom', label: <span>自由推演</span>, icon: 'filter' },
+    {
+      id: 'ab',
+      label: (
+        <span>
+          A/B 对照<span className="bo-mode-long">实验台</span>
+        </span>
+      ),
+      icon: 'scale',
+      count: savedCount > 0 ? savedCount : undefined,
+    },
   ];
   const roam = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -35,7 +54,7 @@ export function BuildModeBar({
     requestAnimationFrame(() => document.getElementById(`bo-tab-${id}`)?.focus());
   };
   return (
-    <div className="bo-mode-bar" role="tablist" aria-label="开局战术模式" onKeyDown={roam}>
+    <div className="bo-mode-bar" role="tablist" aria-label="沙盘推演模式" onKeyDown={roam}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -51,7 +70,7 @@ export function BuildModeBar({
           <span className="bo-mode-icon" aria-hidden="true">
             <Icon name={tab.icon} />
           </span>
-          <span>{tab.label}</span>
+          {tab.label}
           {tab.count !== undefined && <span className="bo-mode-count num nw">{tab.count}</span>}
         </button>
       ))}

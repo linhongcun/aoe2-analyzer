@@ -104,8 +104,8 @@ test('#1754 全局搜索空态 5 项、已删 4 页零命中、保留混编对�
   const dialog = page.getByRole('dialog', { name: '全局搜索' });
   const input = dialog.getByRole('combobox');
 
-  await expect(dialog.locator('[role="option"]')).toHaveCount(5);
-  await expect(dialog.locator('[role="option"] .cmdk-t b')).toHaveText(['单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
+  await expect(dialog.locator('[role="option"]')).toHaveCount(6);
+  await expect(dialog.locator('[role="option"] .cmdk-t b')).toHaveText(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
 
   const retiredTitles = new Set(['对局助手', '侦察情报辨析卡', '混兵情境卡', '城堡前置应对']);
   for (const query of ['对局助手', '侦察辨析', '混兵情境', '城堡前置应对', 'hunbingqingjing', 'cbqzyd']) {
@@ -176,7 +176,7 @@ test('#1754 保留页携带退役参数时保持核心复算/上下文，不显�
   await page.goto('./#/builds?bo=scouts-18&civ=Mongols');
   await expect(buildNav).toHaveCount(1);
   await expect(buildNav.getByRole('link', { name: '蒙古', exact: true })).toHaveAttribute('href', '#/civ/Mongols');
-  await expect(buildNav.getByRole('link', { name: '查看全部开局', exact: true })).toHaveAttribute('href', '#/builds?civ=Mongols');
+  await expect(buildNav.getByRole('link', { name: '查看全部开局', exact: true })).toHaveAttribute('href', '#/sandbox?civ=Mongols');
   await expect(buildNav.getByRole('link', { name: /回对局助手/ })).toHaveCount(0);
 
   // 3. /unit 与 /tech 忽略退役参数且无空 nav；拆建筑单位保留「算拆建筑」入口

@@ -37,7 +37,7 @@ for (const width of [360, 375, 390, 1280])
       const panel = page.locator('#tools-menu');
       // 菜单分组名不用标题元素，避免页头的隐藏面板打乱页面标题层级。
       // #774 起手机抽屉里这些标题是可折叠的 summary，桌面仍是平铺分组标题，文案一致。
-      await expect(panel.locator('.tools-group-title')).toHaveText(width < 900 ? ['战斗模拟（余 2 项）', '经济与建造（余 5 项）', '资料与对比（余 2 项）'] : groups);
+      await expect(panel.locator('.tools-group-title')).toHaveText(width < 900 ? ['战斗模拟（余 2 项）', '经济与建造（余 4 项）', '资料与对比（余 2 项）'] : groups);
       // 首页所有已上线模块入口在顶栏百科 + 去重后的工具面板并集中完整覆盖（Issue 1282）。
       const paths = await home.locator('a[href^="#/"]').evaluateAll((links) => [...new Set(links.map((link) => link.getAttribute('href')).filter((href) => href !== '#/about-data'))].sort());
       const entryHrefs = await page

@@ -19,6 +19,7 @@ import {
   encodeFeudalTransitionParam,
   encodeMarketParam,
 } from './customBuildCodecAdvanced';
+import { SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS } from './sandboxAbTypes';
 
 type LoomTiming = 'none' | 'dark' | 'feudal';
 export type CustomTargetAge = 2 | 3 | 4;
@@ -68,6 +69,7 @@ interface CustomBuildDecodeResult {
   draft: CustomBuildDraft;
   notices: string[];
   unknown: [string, string][];
+  preservedFutureParams: [string, string][];
   hasPlanKeys: boolean;
   versionFallback: boolean;
   shouldCleanHerd: boolean;
@@ -75,7 +77,8 @@ interface CustomBuildDecodeResult {
 
 const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd'] as const;
 const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov']);
-const RESERVED = new Set(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS]);
+const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
+const RESERVED = new Set<string>(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const PHASES: CustomPhase[] = ['dark', 'feudal', 'castle', 'imperial'];
@@ -177,7 +180,11 @@ function decodeOverrides(raw: string | null, notices: string[]): CustomBuildOver
 export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuildRulesFor): CustomBuildDecodeResult {
   const notices: string[] = [];
   const unknown: [string, string][] = [];
-  for (const [key, value] of sp.entries()) if (!RESERVED.has(key)) unknown.push([key, value]);
+  const preservedFutureParams: [string, string][] = [];
+  for (const [key, value] of sp.entries()) {
+    if (FUTURE_EXTENSION_KEY_SET.has(key)) preservedFutureParams.push([key, value]);
+    else if (!RESERVED.has(key)) unknown.push([key, value]);
+  }
   const hasPlanKeys = [...AUTO_SOLVE_KEYS].some((key) => sp.has(key));
 
   const rawVersion = sp.get('v');
@@ -385,6 +392,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     },
     notices,
     unknown,
+    preservedFutureParams,
     hasPlanKeys,
     versionFallback,
     shouldCleanHerd: herdDecoded.shouldCleanHerd,
@@ -413,7 +421,12 @@ const encodeOverrides = (ov: CustomBuildOverrides): string => {
 /** 生成固定键序查询串；generated 为 true 时显式写入 v=1，表示可自动重放的分享态。 */
 export function encodeCustomBuildQuery(
   draft: CustomBuildDraft,
-  options: { generated?: boolean; unknown?: readonly [string, string][]; includeMode?: boolean } = {},
+  options: {
+    generated?: boolean;
+    unknown?: readonly (readonly [string, string])[];
+    preservedFutureParams?: readonly (readonly [string, string])[];
+    includeMode?: boolean;
+  } = {},
 ): string {
   const sp = new URLSearchParams();
   if (options.includeMode !== false) sp.set('mode', 'custom');
@@ -448,7 +461,12 @@ export function encodeCustomBuildQuery(
   if (draft.step !== null) sp.set('step', String(draft.step + 1));
   const ov = encodeOverrides(draft.overrides);
   if (ov) sp.set('ov', ov);
-  for (const [key, value] of options.unknown ?? []) if (!RESERVED.has(key)) sp.append(key, value);
+  for (const [key, value] of options.preservedFutureParams ?? []) {
+    if (FUTURE_EXTENSION_KEY_SET.has(key)) sp.append(key, value);
+  }
+  for (const [key, value] of options.unknown ?? []) {
+    if (!RESERVED.has(key) && !FUTURE_EXTENSION_KEY_SET.has(key)) sp.append(key, value);
+  }
   return sp.toString();
 }
 
@@ -475,6 +493,6 @@ export function hasCustomOverrides(ov: CustomBuildOverrides): boolean {
 /** 当前方案完整分享地址。 */
 export function customBuildShareUrl(query: string, baseURI: string): string {
   const url = new URL('./', baseURI);
-  url.hash = `#/builds?${query}`;
+  url.hash = `#/sandbox?${query}`;
   return url.href;
 }

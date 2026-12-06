@@ -34,7 +34,7 @@ describe('issue 1845 自定义开局 URL 编解码', () => {
     expect(back.draft.tcVillagers).toBe(1);
     expect(back.notices).toEqual([]);
     expect(encodeCustomBuildQuery(back.draft, { generated: true })).toBe(q);
-    expect(customBuildShareUrl(q, 'https://example.com/aoe2-analyzer/')).toBe(`https://example.com/aoe2-analyzer/#/builds?${q}`);
+    expect(customBuildShareUrl(q, 'https://example.com/aoe2-analyzer/')).toBe(`https://example.com/aoe2-analyzer/#/sandbox?${q}`);
   });
 
   it('loom=0 编解码不开且不弹告警，同时兼容旧值 none', () => {

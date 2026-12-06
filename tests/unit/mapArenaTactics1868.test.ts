@@ -156,11 +156,11 @@ describe('issue 1868 竞技场 5 类实算战术推演引擎（全 56 文明 × 
           if (!dec.config || dec.errors.length > 0) badLinks.push(`relic-decode:${c.en}@a${age}`);
         }
 
-        // 卡 4：双深链必须携 map=arena 且不以 /builds?bo= 开头
+        // 卡 4：双深链必须携 map=arena 且不以 /sandbox?bo= 开头
         expect(model.insideBoom.customPlannerLink).toContain('mode=custom');
         expect(model.insideBoom.customPlannerLink).toContain('map=arena');
-        expect(model.insideBoom.fcTemplateLink.startsWith('/builds?map=arena&bo=fast-castle-boom')).toBe(true);
-        expect(model.insideBoom.fcTemplateLink.startsWith('/builds?bo=')).toBe(false);
+        expect(model.insideBoom.fcTemplateLink.startsWith('/sandbox?map=arena&bo=fast-castle-boom')).toBe(true);
+        expect(model.insideBoom.fcTemplateLink.startsWith('/sandbox?bo=')).toBe(false);
 
         // 卡 5：全 56 文明背林切树非空且仅 /unit/{id}
         if (model.backForestCut.options.length === 0) cutUncovered.push(`${c.en}@a${age}`);
@@ -287,7 +287,7 @@ describe('issue 1868 竞技场 5 类实算战术推演引擎（全 56 文明 × 
       expect(html).not.toContain('data-breach-unit');
       expect(html).not.toContain('data-target-id');
       expect(html).not.toContain('map-ledger-');
-      expect(html).not.toMatch(/href="[^"]*\/builds\?bo=/);
+      expect(html).not.toMatch(/href="[^"]*\/sandbox\?bo=/);
       expect(html).not.toMatch(/href="[^"]*\/siege\?[^"]*unit=(440|280|1904|1907)(?:&amp;|&|")/);
       expect(html).toContain('data-tactics-card="castleDrop"');
       expect(html).toContain('data-tactics-card="wallBreach"');

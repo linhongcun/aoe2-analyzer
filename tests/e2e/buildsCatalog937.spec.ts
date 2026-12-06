@@ -11,10 +11,10 @@ const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.s
 
 test('#937 目录比较开局，时间动态，不展开步骤', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('./#/builds');
+  await page.goto('./#/sandbox');
   await expect(page.locator('header.topbar')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '开局流程', exact: true })).toBeVisible();
-  await expect(page.getByText('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
+  await expect(page.getByText('先选文明与地图环境，再浏览预置经典场景、自由推演开局，或一键固定基线做单变量 A/B 对照。')).toBeVisible();
   await expect(page.getByText(`通用预览 · ${orders.length} 套`)).toBeVisible();
   await expect(page.getByText('选一个开局，看看你会卡在哪')).toHaveCount(0);
   await expect(page.locator('[data-t="bo-civ"]')).toHaveCount(0);
@@ -70,33 +70,33 @@ test('#937 时间线旧 view=practice/print 清理保留模拟参数，返回保
   await expect(page.getByRole('list', { name: '时间线', exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: '步骤' })).toBeVisible();
   await expect(page.getByRole('button', { name: '分享', exact: true }).first()).toBeVisible();
-  await page.getByRole('link', { name: '返回开局列表', exact: true }).first().click();
+  await page.getByRole('link', { name: '返回沙盘列表', exact: true }).first().click();
   await expect.poll(() => [hashQuery(page).get('civ'), hashQuery(page).get('bo'), hashQuery(page).get('view')]).toEqual(['Franks', null, null]);
   const item = page.locator('#bo-drush-fc');
   await expect(item).toBeInViewport();
 });
 
 test('#937 非法 bo 只清自身；未知 view 留在时间线', async ({ page }) => {
-  await page.goto('./#/builds?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&ref=catalog');
-  await expect(page.getByText('链接中的开局无效，已显示全部开局。', { exact: true })).toBeVisible();
+  await page.goto('./#/sandbox?bo=not-a-build&civ=Franks&dist=7&house=0&step=3&var=aggr&ref=catalog');
+  await expect(page.getByText('链接中的预置场景无效，已显示全部预置经典场景。', { exact: true })).toBeVisible();
   await expect
     .poll(() => {
       const query = hashQuery(page);
       return [query.get('bo'), query.get('civ'), query.get('dist'), query.get('house'), query.get('step'), query.get('var'), query.get('ref')];
     })
     .toEqual([null, 'Franks', '7', '0', '3', 'aggr', 'catalog']);
-  await page.goto('./#/builds?civ=Franks');
-  await expect(page.getByText('链接中的开局无效，已显示全部开局。', { exact: true })).toHaveCount(0);
+  await page.goto('./#/sandbox?civ=Franks');
+  await expect(page.getByText('链接中的预置场景无效，已显示全部预置经典场景。', { exact: true })).toHaveCount(0);
 
-  await page.goto('./#/builds?bo=scouts-18&view=nope&civ=Britons');
+  await page.goto('./#/sandbox?bo=scouts-18&view=nope&civ=Britons');
   await expect(page.locator('[data-t="timeline"]')).toBeVisible();
-  await expect(page.getByText('链接中的开局无效，已显示全部开局。')).toHaveCount(0);
+  await expect(page.getByText('链接中的预置场景无效，已显示全部预置经典场景。')).toHaveCount(0);
   await expect.poll(() => [hashQuery(page).get('bo'), hashQuery(page).get('view'), hashQuery(page).get('civ')]).toEqual(['scouts-18', 'nope', 'Britons']);
 });
 
 test('#937 390 深色下目录可点并可返回', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/builds');
+  await page.goto('./#/sandbox');
   await page.getByRole('button', { name: '菜单', exact: true }).click();
   await page.getByRole('radio', { name: '深色', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -108,7 +108,7 @@ test('#937 390 深色下目录可点并可返回', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await button.click();
   await expect(page.locator('[data-t="timeline"]')).toBeVisible();
-  await page.getByRole('link', { name: '返回开局列表', exact: true }).first().click();
+  await page.getByRole('link', { name: '返回沙盘列表', exact: true }).first().click();
   await expect(page.locator('[data-t="build-order"]').first()).toBeVisible();
   await expect.poll(() => hashQuery(page).has('bo')).toBe(false);
 });

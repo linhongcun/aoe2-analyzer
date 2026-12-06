@@ -4,7 +4,7 @@ import { Icon } from '../shared/ui/Icon';
 import { MobileTheme, ThemeMenu } from './nav/ThemeControls';
 import { SiteFooter } from './SiteFooter';
 import { Loading } from '../shared/ui/widgets';
-import { QUICK_TOOL_SECTIONS, WIKI } from '../shared/nav/sections';
+import { PRIMARY_NAV_SECTIONS, QUICK_TOOL_SECTIONS } from '../shared/nav/sections';
 import { NavItem } from './nav/NavItem';
 import { ToolsMenu } from './nav/ToolsMenu';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
@@ -55,7 +55,7 @@ function PalettePending({ onType, onClose }: { onType: (value: string) => void; 
             ref={input}
             autoFocus
             aria-label="全局搜索"
-            placeholder="搜索文明、单位、科技、页面、开局"
+            placeholder="搜索文明、单位、科技、沙盘、开局"
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
@@ -236,12 +236,12 @@ export function Layout({ children }: { children: ReactNode }) {
           {/* issue 774：外观段放到抽屉首屏（导航上方），≤900 页头主题按钮隐藏时不必滚到抽屉底部才能切主题。 */}
           {menu && <MobileTheme preference={preference} onSelect={select} />}
           <div className="ngroup">
-            <span className="nav-group-label">01 百科直达</span>
+            <span className="nav-group-label">01 百科与沙盘</span>
             <Link to="/" className={`nitem${pathname === '/' ? ' on' : ''}`} aria-current={pathname === '/' ? 'page' : undefined} data-t="home">
               <Icon name="home" />
               首页
             </Link>
-            {WIKI.filter((s) => !s.hideNav).map((s) => (
+            {PRIMARY_NAV_SECTIONS.map((s) => (
               <NavItem key={s.key} s={s} path={pathname} />
             ))}
             {menu && (

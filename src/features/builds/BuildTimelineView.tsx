@@ -1,11 +1,5 @@
-import { buildsPath } from '../../domain/buildRoute';
-import {
-  BUILD_MAP_TIER_LABELS,
-  detectWaterDependencies,
-  extractMapSiteDistances,
-  mapNominalMineCaps,
-  resolveBuildMapEnv,
-} from '../../domain/buildMapEnv';
+import { buildsPath, sandboxClassicAbPath } from '../../domain/buildRoute';
+import { BUILD_MAP_TIER_LABELS, detectWaterDependencies, extractMapSiteDistances, mapNominalMineCaps, resolveBuildMapEnv } from '../../domain/buildMapEnv';
 import { evaluateBuildMineDepletion } from '../../domain/buildMineDepletion';
 import type { DistanceTier } from '../../domain/mapModelTypes';
 import { sharePageUrl } from '../../domain/sharePage';
@@ -99,14 +93,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     () => (noHouses ? simulateBuild(bo, 'Generic', eco, UPS, simParams) : null),
     [noHouses, bo, simParams],
   );
-  const {
-    copy: copyLink,
-    copied,
-    status,
-    manualLink,
-    reset: resetShare,
-    statusProps,
-  } = useShareLink({
+  const { copy: copyLink, copied, status, manualLink, reset: resetShare, statusProps } = useShareLink({
     stateKey: sp.toString(),
     successMessage: '链接已复制',
     failureMessage: '自动复制失败，请手动复制下方完整链接。',
@@ -136,7 +123,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     const next = new URLSearchParams(sp);
     next.set('bo', id);
     next.delete('step');
-    return `/builds?${next}`;
+    return `/sandbox?${next}`;
   };
   const nodeLabel = (i: number) =>
     `第 ${i + 1} 步，约 ${mmss(rowTime(tl.steps[i]!))}${tl.steps[i]!.anomalies.length ? '，' + tl.steps[i]!.anomalies.map((a) => a.reasonZh).join('；') : ''}`;
@@ -161,7 +148,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     });
   };
 
-  const copy = () => copyLink(() => sharePageUrl('/builds', sp.toString(), document.baseURI));
+  const copy = () => copyLink(() => sharePageUrl('/sandbox', sp.toString(), document.baseURI));
 
   // #19 分享卡：置灰文明（simSupport=false）或无水体冲突时不生成卡
   const canCard = !unsupported && !hasWaterConflict;
@@ -252,7 +239,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       <div className="tl-desk-only">
         <p className="ds-kicker">
           <span className="ds-diamond" aria-hidden="true" />
-          <span>BUILD ORDERS</span>
+          <span>SANDBOX · DE {__DATA_SOURCES__.patch.build}</span>
         </p>
         <h1 className="tl-title">{bo.name.zh}</h1>
         <p className="note">
@@ -261,11 +248,17 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         </p>
       </div>
 
-      <nav className="tl-back-nav" aria-label="开局列表返回">
+      <nav className="tl-back-nav" aria-label="沙盘列表与 A/B 导航">
         <Link className="tl-back-btn" to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}>
           <Icon name="arrow-left" />
-          <span>返回开局列表</span>
+          <span>返回沙盘列表</span>
         </Link>
+        {!hasWaterConflict && (
+          <Link className="tl-ab-btn" data-t="tl-launch-ab" to={sandboxClassicAbPath({ boId: bo.id, civ: q.civ || undefined, mapId: mapEnv.mapId, tier: mapEnv.tier, dist: q.dist, house: q.house })}>
+            <Icon name="scale" />
+            <span>载入基线 A 发起 A/B 实验</span>
+          </Link>
+        )}
       </nav>
 
       <TimelineControls
@@ -401,7 +394,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
             {source && <span className="tl-mob-only">来源 {source} · </span>}
             时间为模拟估算（<span className="num nw">{tl.model.version}</span>）。
             <Link to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}>
-              返回开局列表
+              返回沙盘列表
             </Link>
           </p>
         </>

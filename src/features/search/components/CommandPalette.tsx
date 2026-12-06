@@ -69,7 +69,7 @@ export default function CommandPalette({
             aria-expanded={optionCount > 0}
             aria-activedescendant={activeOptionId}
             value={q}
-            placeholder="搜索文明、单位、科技、页面、开局"
+            placeholder="搜索文明、单位、科技、沙盘、开局"
             onChange={(e) => {
               setQ(e.target.value);
               setSel(0);

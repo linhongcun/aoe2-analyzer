@@ -2,10 +2,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: var(--space-2);
   margin: var(--space-3) 0;
   padding: 0;
+}
+
+.tl-ab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-link);
+  border-radius: var(--radius-md);
+  background: var(--color-link-soft);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tl-ab-btn .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.tl-ab-btn:hover {
+  filter: brightness(0.97);
+  text-decoration: none;
 }
 
 .tl-back-btn {

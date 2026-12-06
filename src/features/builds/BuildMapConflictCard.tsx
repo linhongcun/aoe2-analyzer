@@ -41,10 +41,10 @@ export function BuildMapConflictCard({
       </div>
       <div className="bo-conflict-actions">
         <button type="button" className="bo-conflict-btn is-primary" onClick={onSwitchToGeneric}>
-          切回通用标准陆图继续模拟
+          切回通用标准陆图并载入
         </button>
         <button type="button" className="bo-conflict-btn is-secondary" onClick={onSwitchToFastCastle}>
-          改为{mapName}适用速城模板
+          改用{mapName}速城暴经济场景
         </button>
       </div>
     </section>

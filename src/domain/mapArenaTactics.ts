@@ -339,7 +339,7 @@ function buildInsideBoomCard(input: MapArenaTacticsInput): ArenaInsideBoomCardMo
   if (input.seed !== 'typical') customParams.set('tier', input.seed);
   if (herd === 'cow') customParams.set('herd', 'cow');
 
-  // 严格把 map=arena 置于 bo= 之前，避免生成 /builds?bo= 前缀链接
+  // 严格把 map=arena 置于 bo= 之前，避免生成 /sandbox?bo= 前缀链接
   const fcParams = new URLSearchParams();
   fcParams.set('map', input.model.mapId);
   fcParams.set('bo', 'fast-castle-boom');
@@ -357,8 +357,8 @@ function buildInsideBoomCard(input: MapArenaTacticsInput): ArenaInsideBoomCardMo
     insideGoldWarnAt: insideGoldCap !== null ? Math.round(insideGoldCap * 0.8) : null,
     insideStoneCap,
     insideStoneWarnAt: insideStoneCap !== null ? Math.round(insideStoneCap * 0.8) : null,
-    customPlannerLink: `/builds?${customParams.toString()}`,
-    fcTemplateLink: `/builds?${fcParams.toString()}`,
+    customPlannerLink: `/sandbox?${customParams.toString()}`,
+    fcTemplateLink: `/sandbox?${fcParams.toString()}`,
     boundaries: [
       `墙内矿源上限${
         insideGoldCap !== null && insideStoneCap !== null ? `（名义 ${fmtDec(insideGoldCap, 0)} 金 / ${fmtDec(insideStoneCap, 0)} 石）` : ''

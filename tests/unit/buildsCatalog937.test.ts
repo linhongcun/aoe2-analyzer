@@ -42,11 +42,11 @@ describe('#937 开局目录', () => {
     expect(times).toEqual(buildOrders.map((order) => listMeta(order).time));
     expect(renderer.root.findAllByProps({ 'data-t': 'bo-basis' }).map((node) => textOf(node))).toEqual(buildOrders.map(() => '按通用计'));
     const page = textOf(renderer.root);
-    expect(page).toContain('BUILD ORDERS');
-    expect(page).toContain('开局流程');
-    expect(page).toContain('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。');
+    expect(page).toContain('SANDBOX');
+    expect(page).toContain('沙盘');
+    expect(page).toContain('先选文明与地图环境，再浏览预置经典场景、自由推演开局，或一键固定基线做单变量 A/B 对照。');
     expect(page).toContain('选择文明');
-    expect(page).toContain('选择开局战术');
+    expect(page).toContain('推演工作区');
     expect(page).toContain(`通用预览 · ${buildOrders.length} 套`);
     expect(page).not.toContain('比较并选择一套开局，再查看时间线。');
     expect(page).not.toContain('资料标注适用文明');
@@ -99,7 +99,7 @@ describe('#937 开局目录', () => {
     expect(params.has('view')).toBe(false);
     expect(params.get('ref')).toBe('catalog');
     expect(state).toContain('buildsInvalidBo');
-    expect(textOf(renderer.root)).toContain('链接中的开局无效，已显示全部开局。');
+    expect(textOf(renderer.root)).toContain('链接中的预置场景无效，已显示全部预置经典场景。');
   });
 
   it.each(['practice', 'print'])('有效 bo 带旧 view=%s 单次清理 view 并保留模拟参数', async (view) => {

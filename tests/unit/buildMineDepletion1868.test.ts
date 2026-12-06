@@ -93,9 +93,9 @@ describe('issue 1868 buildMapEnv 地图环境解析、站距提取与水体规�
     expect(check.dependent).toBe(true);
     expect(check.rules).toEqual(['dock', 'fishing_ship']);
     expect(check.labelsZh).toEqual(['建造船坞', '训练渔船']);
-    expect(buildsPath('Spanish')).toBe('/builds?civ=Spanish');
-    expect(buildsPath('Spanish', { mapId: 'arena', tier: 'typical' })).toBe('/builds?civ=Spanish&map=arena');
-    expect(buildsPath('Spanish', { mapId: 'arena', tier: 'min' })).toBe('/builds?civ=Spanish&map=arena&tier=min');
+    expect(buildsPath('Spanish')).toBe('/sandbox?civ=Spanish');
+    expect(buildsPath('Spanish', { mapId: 'arena', tier: 'typical' })).toBe('/sandbox?civ=Spanish&map=arena');
+    expect(buildsPath('Spanish', { mapId: 'arena', tier: 'min' })).toBe('/sandbox?civ=Spanish&map=arena&tier=min');
   });
 });
 
