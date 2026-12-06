@@ -131,8 +131,13 @@ test('1689 三处浅色 AA 对比度、深色不低退、目标容器 Axe 与键
     for (const width of [1280, 390, 360] as const) {
       await page.setViewportSize({ width, height: width === 1280 ? 800 : width === 390 ? 844 : 760 });
       await page.goto('./#/maps?map=arena');
-      await expect(page.locator('#map-details .map-tag')).toBeVisible();
-      await expectAa(page.locator('#map-details .map-tag'), `${theme} ${width} detail tag`);
+      const mapTags = page.locator('#map-details .map-tag');
+      const mapTagCount = await mapTags.count();
+      expect(mapTagCount).toBeGreaterThanOrEqual(1);
+      for (let i = 0; i < mapTagCount; i++) {
+        await expect(mapTags.nth(i)).toBeVisible();
+        await expectAa(mapTags.nth(i), `${theme} ${width} detail tag #${i}`);
+      }
       await page.goto('./#/unit/38');
       await expectAa(page.locator('.ud-reverse-source').first(), `${theme} ${width} reverse badge`);
       await expectAa(page.locator('.ud-sim-entry .ud-btn').first(), `${theme} ${width} simulator button`);

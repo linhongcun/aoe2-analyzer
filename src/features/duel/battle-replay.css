@@ -352,8 +352,13 @@
 }
 
 .br-mix-row.is-cleared {
-  opacity: 0.72;
+  background: var(--color-surface-2);
   border-style: dashed;
+}
+
+.br-mix-row.is-cleared .br-mix-row-name img,
+.br-mix-row.is-cleared .br-bar {
+  opacity: 0.65;
 }
 
 .br-mix-row-top {

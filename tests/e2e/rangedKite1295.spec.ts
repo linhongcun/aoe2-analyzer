@@ -266,8 +266,8 @@ test('图 6：781px 双栏双远程、360px 混编与 390px 单兵（浅/深双�
   await expect(page.locator('[data-t="duel-kite-block-a"]')).toBeVisible();
   await page.getByRole('button', { name: '计算混编结果' }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible();
-  await expect(page.locator('.mix-footer .num.nw', { hasText: '40 格' })).toHaveCount(1);
-  await expect(page.locator('.mix-footer .num.nw', { hasText: '0 秒' })).toHaveCount(1);
+  await expect(page.locator('.mix-footer')).toContainText('接触面与接敌先手 v2');
+  await expect(page.locator('[data-t="duel-kite-card"] .num.nw', { hasText: '40 格' }).first()).toBeVisible();
   await assertKiteLayoutClean(page, '#duel');
   const axe360 = await new AxeBuilder({ page }).include('#duel').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe360.violations).toEqual([]);

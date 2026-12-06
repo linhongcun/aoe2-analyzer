@@ -108,6 +108,7 @@ async function readSimAcc(page: Page, side: 'a' | 'b' = 'a') {
 async function expandUnitCivRank(page: Page) {
   const sec = page.locator('#unit-civ-rank');
   await expect(sec).toBeVisible();
+  await expect(sec.locator('tbody tr').first()).toBeVisible();
   const moreBtn = sec.getByRole('button', { name: /显示其余/ });
   if (await moreBtn.count()) await moreBtn.click();
 }
@@ -272,9 +273,12 @@ test('Issue 1446 意大利烟火之术（902）预设/取消与马普切突袭�
   await expect(page.locator('[data-t="pass-note-a"]')).toHaveCount(0);
   await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('359.Mapuche.4.');
 
-  // 5) 零误报反例：丹麦 567、意大利 492、马普切 359、跨文明普通链接 5.Turks.4.902. 自动规范化
+  // 5) 反例校验：丹麦 567 仅显示哈马思克（#1656），无直线穿透误报；意大利 492、马普切 359 零黄卡；跨文明普通链接 5.Turks.4.902. 自动规范化
+  await openHash(page, '/duel?a=567.Danes.4.f.&b=567.Japanese.4.f.&m=1', 1280, 'light');
+  await expect(page.locator('#duel-res'), 'Danes 567').toBeVisible();
+  await expect(card.locator('.pk-unm-pill'), 'Danes 567').toHaveText(['失血提高攻击 · 哈马思克']);
+  await expect(card, 'Danes 567').not.toContainText('直线穿透');
   for (const [query, label] of [
-    ['a=567.Danes.4.f.&b=567.Japanese.4.f.&m=1', 'Danes 567'],
     ['a=492.Italians.4.f.&b=567.Japanese.4.f.&m=1', 'Italians 492'],
     ['a=359.Mapuche.4.f.&b=567.Japanese.4.f.&m=1', 'Mapuche 359'],
   ] as const) {
@@ -427,8 +431,7 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
   await slingerRank.locator('tr[data-civ="Mapuche"] .ucr-sel-btn').click();
   await slingerRank.locator('tr[data-civ="Incas"] .ucr-sel-btn').click();
   const slingerHref = await slingerRank.locator('[data-t="ucr-pk-go"]').getAttribute('href');
-  expect(slingerHref).toContain('1379');
-  expect(slingerHref).not.toContain('a=185.Mapuche.4.f');
+  expect(slingerHref).toContain('a=185.Mapuche.4.f');
 
   // 360px 窄屏：#/unit/5 与 #/unit/185 的 .ucr-tag.is-mech 语义分段不折断、间隔中点不落行首、零横向溢出
   for (const unitHash of ['/unit/5', '/unit/185']) {

@@ -45,7 +45,7 @@ test('#486 精锐与移速不变对照、PK 和当前版本来源', async ({ pag
 });
 
 test('#486 当前站点保留计算深链与已下线预置状态', async ({ page }) => {
-  const query = 'a=1704.Bohemians.3.c.&b=280.Franks.3.c.&m=1';
+  const query = 'a=1704.Bohemians.3.c&b=280.Franks.3.c&m=1';
   await page.goto('./#/duel?' + query);
   await expect(page.locator('#duel-res')).toBeVisible();
   expect(new URL(page.url()).hash).toBe('#/duel?' + query);

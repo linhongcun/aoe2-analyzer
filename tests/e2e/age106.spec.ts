@@ -26,7 +26,7 @@ for (const width of [360, 375, 390, 1280]) {
     await details.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`ages-${width}.png`), fullPage: true });
     await castle.getByRole('link').click();
-    await expect(page).toHaveURL(/\.3\.f\./);
+    await expect(page).toHaveURL(/\.3\.f(?:&|$)/);
     await expect(page.locator('#duel-res .duel-win')).toContainText(winner === '平局' ? '平局' : `${winner![0]} ·`);
     const resultDps = page
       .locator('#duel-res tr')

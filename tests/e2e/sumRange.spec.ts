@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
  * 两端相同（无范围）时整行不渲染，不留空行也不写「—」。
  */
 const WITH = '#/builds?bo=fast-castle-boom'; // 到达城堡有误差带
-const WITHOUT = '#/builds?bo=scouts-18&civ=Franks'; // 封面组：封建无误差带
+const WITHOUT = '#/builds?bo=scouts-18&civ=Britons'; // 封面组：封建无误差带
 const RE = /^误差 \d+:\d{2}–\d+:\d{2}$/;
 
 async function rangeAt(page: import('@playwright/test').Page, url: string, width: number) {

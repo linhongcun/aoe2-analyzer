@@ -60,21 +60,25 @@ test('Issue 1403 图皮箭毒（1393）#/duel 勾选显隐、直达反例与切�
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
 
-    // 1) 精锐黑檀木步弓手（2581）默认 4.f. 不自动勾选箭毒、无告警
+    // 1) 精锐黑檀木步弓手（2581）4.f 预设包含箭毒（1393，#1656）：默认出胶囊，取消勾选后隐藏、重勾恢复，胜负/数值不变
     await openWithTheme(page, '/duel?a=2581.Tupi.4.f.&b=567.Japanese.4.f.&m=n&na=30&nb=20', theme);
     await expect(page.locator('#duel-res')).toBeVisible();
-    await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
-    const winBefore = await page.locator('#duel-res .duel-win').innerText();
-
-    // 手动勾选箭毒（1393）后出胶囊且胜负/数值不变
-    await ensureDuelTechOpen(page, 'a');
-    const curareBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '箭毒', exact: true }) });
-    await expect(curareBox.locator('input')).not.toBeChecked();
-    await curareBox.locator('input').check();
     const card = page.locator('[data-t="pk-unmodeled"]');
     await expect(card).toBeVisible();
     await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害 · 箭毒']);
     await expect(card).toContainText('当前未计入命中后的中毒持续伤害（已选科技「箭毒」；未勾选该科技时本项不会触发）；实际输出通常高于此处估算。');
+    const winBefore = await page.locator('#duel-res .duel-win').innerText();
+
+    // 手动取消勾选箭毒（1393）后隐藏胶囊且胜负不变，再重勾恢复
+    await ensureDuelTechOpen(page, 'a');
+    const curareBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '箭毒', exact: true }) });
+    await expect(curareBox.locator('input')).toBeChecked();
+    await curareBox.locator('input').uncheck();
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
+    await curareBox.locator('input').check();
+    await expect(card).toBeVisible();
+    await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害 · 箭毒']);
     await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
 
     await assertNoOverflowAndNwSegmentsIntact(page, '#duel-res');
