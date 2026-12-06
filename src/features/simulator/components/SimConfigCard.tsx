@@ -1,0 +1,204 @@
+/** 科技模拟器工作台顶部配置卡「模拟对象」（Issue 1912）。 */
+import { Link } from 'react-router-dom';
+import { entityCivLink } from '../../../domain/civRoute';
+import { baseUnit, isElite, type Families, type FamilyEntry } from '../../../domain/family';
+import { AGE_ZH } from '../../../domain/ratings';
+import { DEFAULT_SIM_AGE, type SimWorkbenchState } from '../../../domain/simWorkbench';
+import { FORM_KIND_META } from '../../../domain/unitForm';
+import { CivPicker } from '../../../shared/ui/CivPicker';
+import { Icon } from '../../../shared/ui/Icon';
+import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
+import { UnitPicker } from '../../../shared/ui/UnitPicker';
+
+export interface SimConfigCardProps {
+  state: SimWorkbenchState;
+  unitList: readonly FamilyEntry[];
+  fam: Families;
+  onSelectUnit: (unitId: number) => void;
+  onSwitchTier: (tier: 'base' | 'elite') => void;
+  onSwitchForm: (form: 'main' | 'sub') => void;
+  onSelectCiv: (civ: string) => void;
+  onSelectAge: (age: number) => void;
+  onApplyPreset: (scope: 'all' | 'clear' | number) => void;
+  onSelectCmp: (cmp: string) => void;
+}
+
+export function SimConfigCard({
+  state,
+  unitList,
+  fam,
+  onSelectUnit,
+  onSwitchTier,
+  onSwitchForm,
+  onSelectCiv,
+  onSelectAge,
+  onApplyPreset,
+  onSelectCmp,
+}: SimConfigCardProps) {
+  if (state.mode === 'not-found' || state.mode === 'invalid-data') {
+    const isNotFound = state.mode === 'not-found';
+    return (
+      <section className="simw-config is-minimal" aria-label="模拟对象" data-t="simw-config">
+        <div className="simw-config-row1">
+          <div className="simw-field simw-field-unit">
+            <span className="simw-label simw-label-sr-mobile">单位</span>
+            <div className="simw-unit-wrap">
+              <UnitPicker
+                id="simunit"
+                label="单位"
+                list={unitList}
+                value={isNotFound ? undefined : state.resolved.owner}
+                invalid
+                unavailableText={isNotFound ? '未知单位' : undefined}
+                rawValue={isNotFound ? state.rawUnit : state.resolved.unit.id}
+                onChange={(u) => onSelectUnit(u.id)}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const isUntrainable = state.mode === 'untrainable';
+  const { resolved } = state;
+  const owner = resolved.owner;
+  const activeUnit = resolved.unit;
+  const base = baseUnit(owner, fam);
+  const hasElite = Boolean(fam.eliteOf[base.id]);
+  const eliteActive = isElite(owner, fam);
+  const form = owner.form;
+  const formMeta = form ? FORM_KIND_META[form.kind] : null;
+  const minAge = state.mode === 'ready' ? state.minAge : activeUnit.age;
+  const ageValue = state.mode === 'ready' ? state.age : DEFAULT_SIM_AGE;
+  const cmpValue = state.mode === 'ready' ? state.cmp : '';
+  const detailHref = entityCivLink('unit', activeUnit.id, state.civ);
+  const ageOptions = [1, 2, 3, 4].filter((a) => a >= minAge);
+  const presetAges = [2, 3, 4].filter((a) => a >= minAge);
+
+  return (
+    <section className="simw-config" aria-label="模拟对象" data-t="simw-config">
+      <div className="simw-config-row1">
+        <div className="simw-field simw-field-unit">
+          <span className="simw-label simw-label-sr-mobile">单位</span>
+          <div className="simw-unit-wrap">
+            <UnitPicker id="simunit" label="单位" list={unitList} value={owner} civ={state.civ} onChange={(u) => onSelectUnit(u.id)} />
+            <Link className="simw-detail-btn" to={detailHref} aria-label={`查看${activeUnit.zh}详情`}>
+              <Icon name="book-open" />
+              <span>详情</span>
+            </Link>
+          </div>
+        </div>
+
+        {(hasElite || formMeta) && (
+          <div className="simw-toggles-row">
+            {hasElite && (
+              <div className="simw-field simw-field-tier">
+                <span className="simw-label simw-label-sr-mobile">档位</span>
+                <div className="simw-seg" role="radiogroup" aria-label="普通或精锐" onKeyDown={radioKeyboard}>
+                  <button type="button" role="radio" aria-checked={!eliteActive} tabIndex={!eliteActive ? 0 : -1} onClick={() => onSwitchTier('base')}>
+                    普通
+                  </button>
+                  <button type="button" role="radio" aria-checked={eliteActive} tabIndex={eliteActive ? 0 : -1} onClick={() => onSwitchTier('elite')}>
+                    精锐
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {formMeta && (
+              <div className="simw-field simw-field-form">
+                <span className="simw-label simw-label-sr-mobile">形态</span>
+                <div className="simw-seg" role="radiogroup" aria-label="单位形态" onKeyDown={radioKeyboard}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!resolved.isSubform}
+                    tabIndex={!resolved.isSubform ? 0 : -1}
+                    onClick={() => onSwitchForm('main')}
+                  >
+                    {formMeta.mainLabel}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={resolved.isSubform}
+                    tabIndex={resolved.isSubform ? 0 : -1}
+                    onClick={() => onSwitchForm('sub')}
+                  >
+                    {formMeta.subLabel}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="simw-field simw-field-civ">
+          <span className="simw-label simw-label-sr-mobile">文明</span>
+          <CivPicker id="simciv" label="文明" value={state.civ} allowed={owner.civs} invalid={isUntrainable} compactTrigger onChange={onSelectCiv} />
+        </div>
+
+        <div className="simw-field simw-field-age">
+          <label className="simw-label simw-label-sr-mobile" htmlFor="simage">
+            时代
+          </label>
+          <select
+            id="simage"
+            className="simw-select"
+            aria-label="时代"
+            disabled={isUntrainable}
+            value={ageValue}
+            onChange={(e) => onSelectAge(Number(e.target.value))}
+          >
+            {ageOptions.map((a) => (
+              <option key={a} value={a}>
+                {AGE_ZH[a]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="simw-config-row2">
+        <div className="simw-preset-group">
+          <span className="simw-label simw-label-sr-mobile">一键预设</span>
+          <div className="simw-presets" role="group" aria-label="一键预设">
+            <button type="button" disabled={isUntrainable} onClick={() => onApplyPreset('all')}>
+              满科技
+            </button>
+            <button type="button" disabled={isUntrainable} onClick={() => onApplyPreset('clear')}>
+              清空
+            </button>
+            {presetAges.map((a) => (
+              <button key={a} type="button" disabled={isUntrainable} onClick={() => onApplyPreset(a)}>
+                {AGE_ZH[a]!.slice(0, 2)}预设
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="simw-row2-right">
+          <div className="simw-field-cmp">
+            <span className="simw-label simw-label-keep">对照</span>
+            <CivPicker
+              id="simcmp"
+              label="对照文明"
+              value={cmpValue}
+              allowed={owner.civs.filter((en) => en !== state.civ)}
+              none="不对比"
+              suffix="满科技"
+              compactTrigger
+              disabled={isUntrainable}
+              onChange={onSelectCmp}
+            />
+          </div>
+          <Link className="simw-all-units" to="/units">
+            <span>浏览全部单位</span>
+            <Icon name="chevron-right" />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

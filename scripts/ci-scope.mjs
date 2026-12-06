@@ -147,7 +147,7 @@ export const PROFILES = {
       'entityTimeline1643',
     ],
   ),
-  simulator: profile(['simulator', 'simRoute424', 'prereq', 'simulatorHub970'], ['layout62', 'upgradeLine10', 'simulator970']),
+  simulator: profile(['simulator', 'simRoute424', 'prereq', 'simWorkbench1912'], ['layout62', 'upgradeLine10', 'simulator970']),
   techs: profile(
     [
       'affects',

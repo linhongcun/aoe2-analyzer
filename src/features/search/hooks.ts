@@ -96,7 +96,7 @@ export function useSearchIndex(): SearchItem[] {
       zh: s.label,
       en: s.en,
       href: s.path,
-      sub: s.key === 'simulator' ? '选一个单位，查看所选科技的累计研究费用。' : (s.searchSub ?? s.desc),
+      sub: s.key === 'simulator' ? '勾选科技，查看单位属性变化与累计研究费用。' : (s.searchSub ?? s.desc),
       aliases: s.searchAliases ? [...s.searchAliases] : undefined,
       badge: s.lane === 'wiki' ? '百科' : '工具',
     }));

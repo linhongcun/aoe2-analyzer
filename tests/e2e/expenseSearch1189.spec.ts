@@ -85,7 +85,7 @@ test('窄屏研究费用显示两个用途，原页面与实体仍可搜索', as
   await expect(list.getByRole('option')).toHaveCount(2);
   await expect(list.getByRole('option', { name: /阵容新增费用/ })).toContainText('生产与费用 · 计算新增训练和未完成研究的费用。');
   const simulator = list.getByRole('option', { name: /科技模拟器/ });
-  await expect(simulator).toContainText('选一个单位，查看所选科技的累计研究费用。');
+  await expect(simulator).toContainText('勾选科技，查看单位属性变化与累计研究费用。');
   for (const row of await list.getByRole('option').all()) {
     await expect(row.locator('.tag')).toHaveText(/子模式|工具/);
     expect(await row.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);

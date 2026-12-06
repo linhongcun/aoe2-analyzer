@@ -27,38 +27,33 @@ test.describe('#425 文明列表：卡片保留文明盾徽，不放资料片图
     });
 });
 
-/** #970 起选单位改为紧凑行。造价整组不拆开，也不和建筑名叠在一起。 */
+/** #1912 起 #/simulator 为直达计算工作台：科技行价格与累计研究卡资源图标不折行且不压文字。 */
 async function splitCosts(page: Page) {
-  return page.locator('#simhub .sim-row').evaluateAll((rows) =>
+  return page.locator('#simwork label.simt').evaluateAll((rows) =>
     rows.flatMap((row) => {
-      const cost = row.querySelector('.sim-cost');
-      const meta = row.querySelector('.sim-prod');
-      if (!cost || !meta) return [row.getAttribute('data-unit-id') ?? 'missing'];
-      const resources = [...cost.querySelectorAll('.res')].map((el) => el.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
+      const price = row.querySelector('.simc');
+      const link = row.querySelector('a.tlink');
+      if (!price || !link) return [];
+      const resources = [...price.querySelectorAll('.res')].map((el) => el.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
       const tops = resources.map((rect) => rect.top);
       const split = tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 6;
-      const production = meta.getBoundingClientRect();
-      const price = cost.getBoundingClientRect();
-      const overlap =
-        production.width > 0 &&
-        price.width > 0 &&
-        production.left < price.right - 1 &&
-        price.left < production.right - 1 &&
-        production.top < price.bottom - 1 &&
-        price.top < production.bottom - 1;
-      return split || overlap ? [row.getAttribute('data-unit-id') ?? 'row'] : [];
+      const lr = link.getBoundingClientRect();
+      const pr = price.getBoundingClientRect();
+      const overlap = lr.width > 0 && pr.width > 0 && lr.left < pr.right - 1 && pr.left < lr.right - 1 && lr.top < pr.bottom - 1 && pr.top < lr.bottom - 1;
+      return split || overlap ? [link.textContent?.trim() ?? 'row'] : [];
     }),
   );
 }
-test.describe('#970 守卫：科技模拟器造价不再被建筑名拆开', () => {
+test.describe('#1912 守卫：科技模拟器科技行价格与资源图标不折行不压文字', () => {
   for (const width of WIDTHS)
-    test(`#/simulator @${width}：结果行的资源图标同一行，且不压住生产文字`, async ({ page }) => {
+    test(`#/simulator @${width}：科技行价格资源图标同一行且不压住科技名`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('./#/simulator');
-      await expect(page.locator('#simhub .sim-row').first()).toBeVisible();
-      await expect(page.locator('#simhub .ucard, #simhub #ugrid')).toHaveCount(0);
+      await expect(page.locator('#simwork .simtab')).toBeVisible();
+      await expect(page.locator('#simhub .sim-row')).toHaveCount(0);
       await page.waitForLoadState('networkidle');
-      expect(await page.locator('#simhub .sim-row').count(), '防空转：模拟器结果行').toBeGreaterThan(100);
+      expect(await page.locator('#simwork label.simt').count(), '防空转：科技勾选行').toBeGreaterThan(5);
       expect(await splitCosts(page)).toEqual([]);
+      expect(await wrappedNums(page, '#simwork')).toEqual([]);
     });
 });
