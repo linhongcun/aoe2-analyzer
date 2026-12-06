@@ -55,13 +55,14 @@ for (const width of [360, 375, 390, 1280]) {
         const imageSize = await preview.boundingBox();
         expect(imageSize!.width).toBeGreaterThanOrEqual(200);
         await expect(article).toContainText('侦察');
-        await article.locator('summary').click();
+        const provenanceSummary = article.locator('.map-detail-provenance > summary');
+        await provenanceSummary.click();
         await expect(article.locator('a[href*="github.com/denniske/aoe2companion/blob/"]')).toHaveAttribute(
           'href',
           /github\.com\/denniske\/aoe2companion\/blob\/[a-f0-9]{40}\/app\/assets\/maps\/rm_/,
         );
         await expect(article.locator('a[href*="language=zh-hans"]')).toBeVisible();
-        await article.locator('summary').click();
+        await provenanceSummary.click();
       }
       await expect(page.locator('#map-details figcaption')).toContainText('岛屿 Islands');
       if (width < 900) await page.getByRole('button', { name: '返回目录', exact: true }).click();

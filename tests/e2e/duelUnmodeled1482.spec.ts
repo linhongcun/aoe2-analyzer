@@ -110,8 +110,12 @@ function armyCostHash({ civ, age = '4', rows, targets = [] }: { civ: string; age
 async function expandUnitCivRank(page: Page) {
   const sec = page.locator('#unit-civ-rank');
   await expect(sec).toBeVisible();
+  await expect(sec.locator('tbody tr').first()).toBeVisible();
   const moreBtn = sec.getByRole('button', { name: /显示其余/ });
-  if (await moreBtn.count()) await moreBtn.click();
+  if (await moreBtn.count()) {
+    await moreBtn.click();
+    await expect(sec.getByRole('button', { name: '收起' })).toBeVisible();
+  }
 }
 
 test('Issue 1482 PK 札甲 / 野战军 / 虹吸管（含 0% 准确度共存）/ 哥瑟砍单胶囊 / 楼船反刷屏', async ({ page }) => {

@@ -103,7 +103,8 @@ for (const width of [390, 1280])
     // #774 / #1760：3 支柱分组顺序为战斗模拟(0) → 经济与建造(1) → 资料与对比(2)。
     const economy = width < 600 ? menu.locator('details').nth(1) : menu.locator('section[aria-labelledby="tools-economy"]');
     if (width < 600) await economy.locator('summary').click();
-    await expect(economy.getByRole('link', { name: '开局流程', exact: true })).toBeVisible();
+    await expect(page.locator('nav.mainnav').getByRole('link', { name: '沙盘', exact: true })).toBeVisible();
+    await expect(economy.getByRole('link', { name: '经济科技收益', exact: true })).toBeVisible();
     await expect(menu.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
     // 手机抽屉「生产与费用」在常用工具直达区，桌面在工具面板经济与建造组内
     const prodLink =
