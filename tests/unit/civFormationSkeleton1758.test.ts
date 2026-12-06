@@ -163,7 +163,7 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     }
     expect(routes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
     expect(routes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(12);
-    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(21);
+    expect(routes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(22);
     expect(routes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
   });
@@ -348,10 +348,11 @@ describe('Issue 1758 minimal civ formation skeleton', () => {
     expect(sicilians.routes).toHaveLength(2);
     expect(sicilians.routes[0]).toEqual({
       id: 'sicilians-serjeant-light-cavalry',
-      title: '精锐萨金特卫兵＋轻骑兵＋巨投',
+      title: '精锐萨金特卫兵＋前线城楼＋轻骑兵＋巨投',
       age: 4,
-      units: { core: [1659, 546, 331] },
-      weakness: '精锐萨金特卫兵与巨型投石机共用城堡生产队列，推进前须统筹城堡产能',
+      units: { core: [1661, 546, 331] },
+      buildings: [1665],
+      weakness: '前推衍生高度依赖石源，卫兵驻楼不增箭仅保基础齐射；怕高射程攻城拆楼与远程拉扯，且出巨投与研征招仍须城堡',
     });
     expect(sicilians.routes[1]).toEqual({
       id: 'sicilians-donjon-arbalester-light-cavalry',
