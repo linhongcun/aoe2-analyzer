@@ -15,7 +15,6 @@ const techDlc = ({ id }: { id: number }) => TECH_RELEASES[id] ?? null;
 const LARGE_DLC = DLCS.findIndex((dlc) => dlc.civs.length > 6);
 const DLC_CIVS = CIVS.filter((civ) => CIV_DLC[civ.en] === LARGE_DLC);
 const FIRST_CIV = DLC_CIVS[0]!;
-const NEXT_CIV = DLC_CIVS[1]!;
 const FIRST_TECH = TECHS.find((tech) => tech.type === 'UniqueTech' && techDlc(tech) != null)!;
 
 async function ready(page: Page, route: string, selector: string) {
@@ -56,14 +55,15 @@ async function expectTechRelease(root: Locator, value: string) {
   await expect(root.locator('#tdlc')).toHaveValue(value);
 }
 
-test('#62 首页入口按用途分组，桌面每行四张卡片', async ({ page }) => {
+test('#62 首页入口按用途分组，桌面按分组网格排布', async ({ page }) => {
   await page.goto('./#/');
-  await expect(page.locator('#home .home-group').first().locator('.hcard')).toHaveCount(4);
-  const cards = page.locator('#home section[aria-labelledby="home-economy"] .hcard');
+  await expect(page.locator('#home .home-group').first().locator('.home-card')).toHaveCount(4);
+  const cards = page.locator('#home section[aria-labelledby="home-economy"] .home-card');
   await expect(cards).toHaveCount(6);
   const tops = await cards.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
-  expect(new Set(tops.slice(0, 4)).size).toBe(1);
-  expect(tops[4]).toBeGreaterThan(tops[0]!);
+  expect(new Set(tops.slice(0, 3)).size).toBe(1);
+  expect(new Set(tops.slice(3, 6)).size).toBe(1);
+  expect(tops[3]).toBeGreaterThan(tops[0]!);
 });
 
 for (const width of WIDTHS)
@@ -79,10 +79,10 @@ for (const width of WIDTHS)
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
 
-      await ready(page, '', '#home .home-group .hcard');
+      await ready(page, '', '#home .home-group .home-card');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(page.locator('#home .home-group').first().locator('.hcard')).toHaveCount(4);
-      const cards = page.locator('#home section[aria-labelledby="home-economy"] .hcard');
+      await expect(page.locator('#home .home-group').first().locator('.home-card')).toHaveCount(4);
+      const cards = page.locator('#home section[aria-labelledby="home-economy"] .home-card');
       await expect(cards).toHaveCount(6);
       const boxes = await cards.evaluateAll((items) =>
         items.map((item) => {
@@ -91,14 +91,15 @@ for (const width of WIDTHS)
         }),
       );
       if (mobile) {
-        expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(1);
-        expect(Math.abs(boxes[2]!.y - boxes[3]!.y)).toBeLessThan(1);
-        expect(boxes[4]!.y).toBeGreaterThan(boxes[3]!.y);
-        expect(Math.abs(boxes[4]!.x - boxes[0]!.x)).toBeLessThan(1);
-        expect(Math.abs(boxes[4]!.width - boxes[0]!.width)).toBeLessThan(1);
+        for (let i = 1; i < boxes.length; i++) {
+          expect(boxes[i]!.y).toBeGreaterThan(boxes[i - 1]!.y);
+          expect(Math.abs(boxes[i]!.x - boxes[0]!.x)).toBeLessThan(1);
+          expect(Math.abs(boxes[i]!.width - boxes[0]!.width)).toBeLessThan(1);
+        }
       } else {
-        expect(new Set(boxes.slice(0, 4).map((box) => Math.round(box.y))).size).toBe(1);
-        expect(boxes[4]!.y).toBeGreaterThan(boxes[0]!.y);
+        expect(new Set(boxes.slice(0, 3).map((box) => Math.round(box.y))).size).toBe(1);
+        expect(new Set(boxes.slice(3, 6).map((box) => Math.round(box.y))).size).toBe(1);
+        expect(boxes[3]!.y).toBeGreaterThan(boxes[0]!.y);
       }
       const sources = page.locator('.footer-sources');
       await expect(sources).not.toHaveAttribute('open');
@@ -136,7 +137,7 @@ for (const width of WIDTHS)
       await page.setViewportSize({ width, height: 900 });
       const kept = new URL(page.url()).hash;
       await page.evaluate(() => (location.hash = '#/'));
-      await expect(page.locator('#home .hcard').first()).toBeVisible();
+      await expect(page.locator('#home .home-card').first()).toBeVisible();
       await page.evaluate(() => (location.hash = '#/civs'));
       await expect(civRoot.locator('#cnt')).toHaveCount(0);
       await expect(civRoot.locator('#grid .card')).toHaveCount(CIVS.length);
@@ -177,7 +178,7 @@ for (const width of WIDTHS)
         await expect(techRoot.locator('#tgrid .tech-row')).toHaveCount(filteredTechs.length);
       }
       await page.evaluate(() => (location.hash = '#/'));
-      await expect(page.locator('#home .hcard').first()).toBeVisible();
+      await expect(page.locator('#home .home-card').first()).toBeVisible();
       await page.evaluate(() => (location.hash = '#/techs'));
       await expect(techRoot.locator(`#tt button[data-v="${FIRST_TECH.type}"]`)).toHaveAttribute('aria-pressed', 'true');
       await expectTechRelease(techRoot, String(techDlc(FIRST_TECH)));
@@ -220,24 +221,10 @@ for (const width of WIDTHS)
       await noOverflow(page);
       await screenshot(page, info, 'timeline', width, theme);
 
-      await ready(page, `civ/${FIRST_CIV.en}`, '#same-dlc-civs');
-      const sameDlc = page.locator('#same-dlc-civs');
-      const toggle = page.locator('.same-dlc-toggle');
-      await expect(sameDlc.locator('.civchip:visible')).toHaveCount(5);
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(toggle).toHaveText(`查看全部（${DLC_CIVS.length - 1}）`);
+      await ready(page, `civ/${FIRST_CIV.en}`, '[data-testid="civ-bonuses"]');
+      await expect(page.locator('#same-dlc-civs')).toHaveCount(0);
+      await expect(page.locator('[data-testid="civ-more"]')).toBeVisible();
       await screenshot(page, info, 'civ', width, theme);
-      await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      await expect(toggle).toHaveText('收起');
-      await expect(sameDlc.locator('.civchip:visible')).toHaveCount(DLC_CIVS.length - 1);
-      await toggle.click();
-      await expect(sameDlc.locator('.civchip:visible')).toHaveCount(5);
-      await toggle.click();
-      await sameDlc.locator(`a[href="#/civ/${NEXT_CIV.en}"]`).click();
-      await expect(page).toHaveURL(new RegExp(`#/civ/${NEXT_CIV.en}$`));
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(sameDlc.locator('.civchip:visible')).toHaveCount(5);
       await noOverflow(page);
       expect(errors).toEqual([]);
     });

@@ -25,7 +25,7 @@ for (const width of [360, 375, 390, 1280])
       });
       for (const [kind, id, release] of DETAILS) {
         await page.goto(`./#/${kind}/${id}`);
-        const badge = page.locator(`#${kind} .dhead .dlcb.big`);
+        const badge = page.locator(`#${kind} .dlcb.big`).first();
         await expect(badge).toContainText(DLCS[release]!.zh);
         await expect(badge.locator('img')).toHaveAttribute('src', new RegExp(`/img/dlc/${release}\\.webp$`));
         await page.evaluate(() => document.fonts.ready);

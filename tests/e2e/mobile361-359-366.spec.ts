@@ -100,9 +100,9 @@ test.describe('#361 面包屑链接热区', () => {
 
 test.describe('#359 科技链接虚线不再吃到时间轴留白', () => {
   for (const w of [...NARROW, 1280] as const)
-    test(`@${w}：虚线贴在「独轮推车」文字下，不压「各工具计入情况」`, async ({ page }) => {
-      await go(page, '/civ/Vikings/bonus/0', w, 'light', 900);
-      const link = page.locator('p.bz a', { hasText: '独轮推车' });
+    test(`@${w}：虚线贴在「封建时代」文字下，不压后续说明段落`, async ({ page }) => {
+      await go(page, '/tech/102', w, 'light', 900);
+      const link = page.locator('#tech-notes p.desc a', { hasText: '封建时代' }).first();
       await expect(link).toHaveClass(/tlink/);
       await expect(link).not.toHaveClass(/\btl\b/);
       const gap = await link.evaluate((a) => {
@@ -110,8 +110,8 @@ test.describe('#359 科技链接虚线不再吃到时间轴留白', () => {
         const range = document.createRange();
         range.selectNodeContents(a);
         const text = range.getBoundingClientRect();
-        const usage = [...document.querySelectorAll('p')].find((p) => p.textContent?.includes('各工具计入情况'))!;
-        const u = usage.getBoundingClientRect();
+        const next = document.querySelector('#tech-notes p.td-kicker')!;
+        const u = next.getBoundingClientRect();
         const covers = box.top < u.bottom && box.bottom > u.top && box.left < u.right && box.right > u.left;
         return { gap: box.bottom - text.bottom, covers, pad: getComputedStyle(a).paddingBottom };
       });

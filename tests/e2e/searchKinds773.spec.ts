@@ -55,7 +55,7 @@ test('#773 搜索占位文案覆盖实际索引范围，加载态与正式面板
   await expect(dialogOf(page).getByRole('combobox', { name: '全局搜索', exact: true })).toHaveAttribute('placeholder', PLACEHOLDER);
 });
 
-test('#773 具体开局结果类型标「开局」，「开局流程」百科页仍是「页面」', async ({ page }) => {
+test('#773 具体开局结果类型标「开局」，「开局流程」入口页标「工具」', async ({ page }) => {
   await page.goto('./#/');
   await expect(page.locator('#home h1')).toBeVisible();
   await page.keyboard.press('Control+k');
@@ -65,17 +65,17 @@ test('#773 具体开局结果类型标「开局」，「开局流程」百科页
   const builds = list.getByRole('option').filter({ hasText: '开局时间线' });
   await expect(builds).toHaveCount(3);
   for (const build of await builds.all()) await expect(tagOf(build)).toHaveText('开局');
-  // 百科页「开局流程」与具体开局分开显示类型
+  // 工具入口「开局流程」与具体开局分开显示类型
   await input.fill('开局流程');
   const pageHit = list
     .getByRole('option')
     .filter({ has: page.locator('b', { hasText: '开局流程' }) })
     .first();
   await expect(pageHit).toBeVisible();
-  await expect(tagOf(pageHit)).toHaveText('页面');
+  await expect(tagOf(pageHit)).toHaveText('工具');
   // 无结果态与 Esc 关闭不变
   await input.fill('zzzz-no-result-773');
-  await expect(list).toContainText('无匹配结果');
+  await expect(dialogOf(page).locator('.cmdk-empty')).toHaveText('无匹配结果');
   await page.keyboard.press('Escape');
   await expect(dialogOf(page)).toHaveCount(0);
 });

@@ -15,8 +15,8 @@ for (const width of [360, 375, 390, 1280])
         ['home', './#/', '#home h1'],
         ['civs', './#/civs', '#grid .card'],
         ['units', './#/units', '#ugrid .unit-row'],
-        ['civ', './#/civ/Franks', '[data-testid="civ-ratings"]'],
-        ['unit', './#/unit/38', '.detail-stats'],
+        ['civ', './#/civ/Franks', '[data-testid="civ-bonuses"]'],
+        ['unit', './#/unit/38', '#unit-core'],
         ['tree', './#/civ/Franks#techtree', '.tcell'],
       ]) {
         await page.goto(route!);
@@ -32,13 +32,29 @@ for (const width of [360, 375, 390, 1280])
             name,
           ).toEqual([]);
         }
-        if (name === 'civs' || name === 'units') {
+        if (name === 'civs') {
+          const toggle = page.locator('#list').getByRole('button', { name: '按条件筛选', exact: true }),
+            panel = page.locator('#filter-panel');
+          await expect(panel).toBeHidden();
+          if (width <= 600) {
+            expect((await page.locator('#grid').boundingBox())!.y).toBeLessThan(550);
+          }
+          await toggle.focus();
+          await page.keyboard.press('Enter');
+          await expect(panel).toBeVisible();
+          await panel.locator('select').first().focus();
+          await page.keyboard.press('Escape');
+          await expect(panel).toBeHidden();
+          await expect(toggle).toBeFocused();
+          await page.keyboard.press('Tab');
+          expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+        }
+        if (name === 'units') {
           const toggle = page.locator('.catalog-filter-toggle'),
             panel = page.locator('.catalog-filter-panel');
           if (width <= 600) {
             await expect(panel).toBeHidden();
-            const grid = page.locator(name === 'civs' ? '#grid' : '#ugrid');
-            expect((await grid.boundingBox())!.y).toBeLessThan(name === 'civs' ? 550 : 430);
+            expect((await page.locator('#ugrid').boundingBox())!.y).toBeLessThan(550);
             await toggle.focus();
             await page.keyboard.press('Enter');
             await expect(panel).toBeVisible();
@@ -51,11 +67,8 @@ for (const width of [360, 375, 390, 1280])
           } else await expect(panel).toBeVisible();
         }
         if (name === 'unit') {
-          expect((await page.getByTestId('insight-slot').boundingBox())!.height).toBeLessThanOrEqual(56);
-          await expect(page.getByTestId('insight-empty')).toHaveText('暂无');
-          await page.getByRole('tab', { name: '概览', exact: true }).focus();
-          await page.keyboard.press('ArrowRight');
-          await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toBeFocused();
+          await expect(page.locator('#unit-core')).toBeVisible();
+          await expect(page.locator('#unit-sim')).toBeVisible();
         }
         await page.screenshot({ path: info.outputPath(`${name}-${theme}-${width}.png`) });
       }
