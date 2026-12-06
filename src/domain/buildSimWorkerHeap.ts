@@ -26,8 +26,7 @@ export interface ScheduledWorker extends WorkerAgent {
   reserved: number;
 }
 
-const heapLess = (a: ScheduledWorker, b: ScheduledWorker) =>
-  a.nextTick < b.nextTick || (a.nextTick === b.nextTick && a.id < b.id);
+const heapLess = (a: ScheduledWorker, b: ScheduledWorker) => a.nextTick < b.nextTick || (a.nextTick === b.nextTick && a.id < b.id);
 
 export function createWorkerEventScheduler(
   workers: ScheduledWorker[],
@@ -147,7 +146,7 @@ export function createWorkerEventScheduler(
     releaseRes(w);
     const elapsed = curTick - w.lastTick;
     w.lastTick = curTick;
-    if (elapsed <= 0 || w.borrowed) return;
+    if (elapsed <= 0 || w.borrowed || w.nextTick >= 1e9) return;
     const ti = w.taskIdx;
     if (w.phase === WorkerPhase.Gathering) {
       const want = elapsed * fillStep[ti]!;
@@ -190,13 +189,13 @@ export function createWorkerEventScheduler(
       const step = fillStep[ti]!;
       if (foodDraw && ti < FARM_IDX) {
         const rem = foodDraw.naturalReachable ? foodDraw.naturalReachable(ti) : 0;
-        if (rem === -2) {
+        if (rem === -2 || (rem === -3 && w.carried <= EPS)) {
           w.nextTick = 1e9;
           heapPush(w);
           return;
         }
         if (rem > EPS && step > EPS) {
-          const p = ti === 4 ? 3 : ti === 3 ? 1 : ti;
+          const p = ti === 4 ? 3 : 0;
           let eagerStep = 0;
           for (let i = 0; i < eagerList.length; i++) {
             const ew = eagerList[i]!;
@@ -220,6 +219,11 @@ export function createWorkerEventScheduler(
       let remCap = capMinusEps[ti]! - w.carried;
       if (foodDraw && ti === FARM_IDX) {
         const rem = foodDraw.farmRemaining ? foodDraw.farmRemaining(w.id) : -1;
+        if (rem === -2) {
+          w.nextTick = 1e9;
+          heapPush(w);
+          return;
+        }
         if (rem <= EPS) {
           insertEagerOrdered(w);
           return;
@@ -296,6 +300,24 @@ export function createWorkerEventScheduler(
     },
     flushAll,
     flushFood,
+    estimateForceDropUpperFood(workers: ScheduledWorker[]): number {
+      let upper = 0;
+      for (let i = 0; i < workers.length; i++) {
+        const w = workers[i]!;
+        if (w.borrowed) continue;
+        const ti = w.taskIdx;
+        if (w.carryTaskIdx === ti && (ti <= 3 || ti === FARM_IDX)) {
+          if (w.phase === WorkerPhase.WalkToDrop) {
+            if (w.carried > EPS) upper += w.carried;
+          } else if (w.phase === WorkerPhase.Gathering) {
+            let est = w.carried;
+            if (w.heapIdx >= 0 && w.nextTick < 1e9 && curTick > w.lastTick) est += (curTick - w.lastTick) * fillStep[ti]!;
+            if (est > EPS) upper += est;
+          }
+        }
+      }
+      return upper;
+    },
     flushWorker,
     unschedule,
     scheduleIfReady(w: ScheduledWorker) {
@@ -323,7 +345,11 @@ export function createWorkerEventScheduler(
       curTick++;
 
       const eagerLen = eagerList.length;
-      let hadEvent = eagerLen > 0;
+      let hadDeposit = eagerLen > 0;
+      const emitDeposit: DepositCallback = (task, res, amount, insideGoldPart) => {
+        hadDeposit = true;
+        onDeposit(task, res, amount, insideGoldPart);
+      };
       if (eagerLen > 0) {
         const drawNatIdx = foodDraw?.drawNaturalIdx;
         let toReschedule: ScheduledWorker[] | null = null;
@@ -333,7 +359,7 @@ export function createWorkerEventScheduler(
           const want = fillStep[ti]!;
           if (directDep[ti] === 1) {
             const gained = foodDraw && ti === FARM_IDX ? foodDraw.drawFarm(w.id, want).gained : want;
-            if (gained > EPS) onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, gained);
+            if (gained > EPS) emitDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, gained);
           } else {
             let actual = want;
             let depleted = false;
@@ -344,7 +370,12 @@ export function createWorkerEventScheduler(
             }
             const c = w.carried + actual;
             w.carried = c;
-            if (finishGatherStep(w, ti, c, depleted, onDeposit)) {
+            const resched =
+              finishGatherStep(w, ti, c, depleted, emitDeposit) ||
+              (foodDraw !== undefined &&
+                ((ti === FARM_IDX && foodDraw.farmRemaining !== undefined && foodDraw.farmRemaining(w.id) !== -1) ||
+                  (ti < FARM_IDX && depleted && w.carried <= EPS && foodDraw.naturalReachable !== undefined && foodDraw.naturalReachable(ti) <= -2)));
+            if (resched) {
               w.inEager = false;
               eagerList[i] = null as unknown as ScheduledWorker;
               if (!toReschedule) toReschedule = [w];
@@ -364,7 +395,6 @@ export function createWorkerEventScheduler(
       }
 
       while (lazyHeap.length > 0 && lazyHeap[0]!.nextTick <= curTick) {
-        hadEvent = true;
         const w = heapPop();
         releaseRes(w);
         const elapsed = curTick - w.lastTick;
@@ -375,20 +405,25 @@ export function createWorkerEventScheduler(
           let actual = want;
           let depleted = false;
           if (foodDraw && ti <= FARM_IDX && ti !== FISH_IDX) {
-            const drawn = ti === FARM_IDX ? foodDraw.drawFarm(w.id, want) : foodDraw.drawNaturalIdx ? foodDraw.drawNaturalIdx(ti, want) : foodDraw.drawNatural(WORKER_TASKS[ti]!, want);
+            const drawn =
+              ti === FARM_IDX
+                ? foodDraw.drawFarm(w.id, want)
+                : foodDraw.drawNaturalIdx
+                  ? foodDraw.drawNaturalIdx(ti, want)
+                  : foodDraw.drawNatural(WORKER_TASKS[ti]!, want);
             actual = drawn.gained;
             depleted = drawn.depleted;
           }
           const c = w.carried + actual;
           w.carried = c;
-          finishGatherStep(w, ti, c, depleted, onDeposit);
+          finishGatherStep(w, ti, c, depleted, emitDeposit);
         } else {
           w.walkLeft -= elapsed * baseTick;
           if (w.walkLeft <= EPS) {
             if (w.phase === WorkerPhase.WalkToDrop) {
               const amount = w.carried;
               w.carried = 0;
-              if (amount > EPS) onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, amount);
+              if (amount > EPS) emitDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, amount);
               const dSec = dropSec[ti]!;
               w.phase = dSec <= EPS ? WorkerPhase.Gathering : WorkerPhase.WalkBack;
               w.walkLeft = dSec <= EPS ? 0 : dSec;
@@ -401,7 +436,7 @@ export function createWorkerEventScheduler(
         }
         scheduleWorker(w, foodDraw);
       }
-      return hadEvent;
+      return hadDeposit;
     },
   };
 }

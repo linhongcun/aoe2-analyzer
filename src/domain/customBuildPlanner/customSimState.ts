@@ -306,8 +306,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     extraPopulation(building: number) {
       return buildingPop[building] ?? 0;
     },
-    tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, onReseedWood?: (woodSpent: number) => void) {
-      food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs, onReseedWood);
+    tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, onReseedWood?: (woodSpent: number) => void): boolean {
+      return food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs, onReseedWood);
     },
     farmPlotCount() {
       return food.farmState().plots.length;
@@ -340,8 +340,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     ): { gained: number; depleted: boolean } {
       return food.drawNaturalByIdx(ti, want, yieldMul, sheepYieldMul, huntYieldMul, born, built, at);
     },
-    naturalReachable(ti: number, yieldMul: number, born: number, built: BuiltMap): number {
-      return food.naturalReachable(ti, yieldMul, born, built);
+    naturalReachable(ti: number, yieldMul: number, sheepYieldMul: number, huntYieldMul: number, born: number, built: BuiltMap): number {
+      return food.naturalReachable(ti, yieldMul, sheepYieldMul, huntYieldMul, born, built);
     },
     drawWorkerFarmFood(workerId: number, want: number): { gained: number; depleted: boolean } {
       return food.drawFarmSingle(workerId, want);
@@ -354,7 +354,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     },
     maxIdleSkipSec(allocFarm: number, at: number, built: BuiltMap): number {
       if (food.hasPendingFarmWork(allocFarm)) return 0;
-      if (steadyStartAt === null) return 1e9;
+      const reseedCap = food.minReseedLeftSec();
+      if (steadyStartAt === null) return reseedCap;
       let anyLocked = false;
       let latestReady = steadyStartAt;
       let latestBaseReady = steadyStartAt;
@@ -380,7 +381,10 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         ? Math.max(steadyStartAt, latestBaseReady) + Math.max(240, 4 * maxCycleSec + 120)
         : latestReady + Math.max(180, 4 * maxCycleSec + 60);
       if (winEnd < capAt) capAt = winEnd;
-      return Math.max(0, capAt - at);
+      return Math.min(reseedCap, Math.max(0, capAt - at));
+    },
+    advanceReseedingFarms(dt: number) {
+      food.advanceReseeding(dt);
     },
     collectPrimary(input: {
       task: Task;
