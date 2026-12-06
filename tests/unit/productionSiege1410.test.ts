@@ -149,7 +149,7 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
     expect(feudalRes.errors).toContain('方案含当前文明或时代不可用的科技，请清除不可用科技。');
   });
 
-  it('默认真实费用、施工停采、持续供给、团战计划、训练对照、开局模拟与 #486 ECO 指纹全部零漂移', () => {
+  it('默认真实费用、施工停采、持续供给、团战计划、训练对照与 Issue 486 ECO 指纹零漂移，开局模拟 506 仅在印度斯坦单次生效', () => {
     // 1. 默认 gatherModel / realCostOf（未显式传 includeCivEcoTechs）：全 56 文明 × 4 时代零变化
     for (const civ of civs) {
       for (const age of [1, 2, 3, 4]) {
@@ -225,9 +225,10 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
     expect(hindRow).toBeDefined();
     expect(hindRow!.techs).not.toContain(506);
 
-    // 6. 开局模拟 (buildSim) 显式手动研究 506 不触发大干道采金倍率（可达检查点 + 研究先于采样 + 正对照防空过）
+    // 6. 开局模拟 (buildSim) 四路对照（Issue 1846 印度斯坦显式研究 506 采金 ×1.1 + Issue 1869 离散交仓）：
+    // 将 villager.trainTime 调至 125（125.1s 采样）以避开 100.1s 离散交仓重合平台，保证三阶黄金库存严格可区分。
     const ecoClone = structuredClone(ECO as unknown as EcoData);
-    ecoClone.villager.trainTime = 100;
+    ecoClone.villager.trainTime = 125;
     ecoClone.buildings[82] = { ...(ecoClone.buildings[82] ?? { buildTime: 1, cost: {} }), buildTime: 1, cost: {} };
     ecoClone.techs[506] = { ...(ecoClone.techs[506] ?? { at: 82, cost: {}, researchTime: 10 }), at: 82, cost: {}, researchTime: 10 };
     const ups = Object.fromEntries(CORE.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
@@ -247,22 +248,34 @@ describe('Issue 1410: 持续生产接入大干道 (506) 与跨工具零漂移隔
         { vils: 4, actions: [] },
       ],
     });
-    for (const civ of ['Franks', 'Hindustanis'] as const) {
-      const no506 = simulateBuild(makeGoldBo(false), civ, ecoClone, ups, { autoHouses: true });
-      const with506 = simulateBuild(makeGoldBo(true), civ, ecoClone, ups, { autoHouses: true });
-      expect(with506.steps.flatMap((s) => s.anomalies).some((a) => a.type === 'timeout')).toBe(false);
-      expect(with506.steps[1]!.action).toBe('research');
-      expect(with506.steps[1]!.doneAt).toBeLessThan(with506.steps[2]!.startAt);
-      expect(with506.steps[2]!.startAt).toBeLessThan(3600);
-      expect(with506.steps[2]!.stock.gold).toBeGreaterThan(100);
-      expect(with506.steps[2]!.stock.gold).toBe(no506.steps[2]!.stock.gold);
-    }
-    // 正对照：若 506 错误注入 ecoTechs，同一可达探针黄金库存必严格升高，确保上述零漂移断言非空过
+    const assertReachableResearch = (sim: ReturnType<typeof simulateBuild>) => {
+      expect(sim.steps.flatMap((s) => s.anomalies).some((a) => a.type === 'timeout')).toBe(false);
+      expect(sim.steps[1]!.action).toBe('research');
+      expect(sim.steps[1]!.doneAt).toBeLessThan(sim.steps[2]!.startAt);
+      expect(sim.steps[2]!.startAt).toBeLessThan(3600);
+      expect(sim.steps[2]!.stock.gold).toBeGreaterThan(100);
+    };
+
+    // 非印度斯坦（Franks）显式研究 506 与未研究黄金库存严格相等（140 === 140）
+    const franksNo506 = simulateBuild(makeGoldBo(false), 'Franks', ecoClone, ups, { autoHouses: true });
+    const franksWith506 = simulateBuild(makeGoldBo(true), 'Franks', ecoClone, ups, { autoHouses: true });
+    expect(franksNo506.steps.flatMap((s) => s.anomalies).some((a) => a.type === 'timeout')).toBe(false);
+    assertReachableResearch(franksWith506);
+    expect(franksWith506.steps[2]!.stock.gold).toBe(franksNo506.steps[2]!.stock.gold);
+
+    // 印度斯坦（Hindustanis）正常显式研究 506 采金 ×1.1 单次生效，黄金库存严格高于未研究（150 > 140）
+    const hindNo506 = simulateBuild(makeGoldBo(false), 'Hindustanis', ecoClone, ups, { autoHouses: true });
+    const hindWith506 = simulateBuild(makeGoldBo(true), 'Hindustanis', ecoClone, ups, { autoHouses: true });
+    expect(hindNo506.steps.flatMap((s) => s.anomalies).some((a) => a.type === 'timeout')).toBe(false);
+    assertReachableResearch(hindWith506);
+    expect(hindWith506.steps[2]!.stock.gold).toBeGreaterThan(hindNo506.steps[2]!.stock.gold);
+
+    // 正对照（防重复叠加）：若 civEcoTechs['506'] 错误泄漏注入 ecoTechs['506']，印度斯坦将叠加两次 ×1.1 而严格高于正常研究（160 > 150）
     const leakedEco = structuredClone(ecoClone);
     leakedEco.ecoTechs['506'] = structuredClone(ecoClone.civEcoTechs!['506']!);
-    const baselineHind = simulateBuild(makeGoldBo(true), 'Hindustanis', ecoClone, ups, { autoHouses: true });
     const leakedHind = simulateBuild(makeGoldBo(true), 'Hindustanis', leakedEco, ups, { autoHouses: true });
-    expect(leakedHind.steps[2]!.stock.gold).toBeGreaterThan(baselineHind.steps[2]!.stock.gold);
+    assertReachableResearch(leakedHind);
+    expect(leakedHind.steps[2]!.stock.gold).toBeGreaterThan(hindWith506.steps[2]!.stock.gold);
 
     // 8. #486 教学审计 ECO 指纹保持精确一致
     const ecoJson = JSON.parse(readFileSync(new URL('../../data/game/eco.json', import.meta.url), 'utf8')) as {

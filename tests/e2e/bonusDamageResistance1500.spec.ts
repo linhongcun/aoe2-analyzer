@@ -122,8 +122,8 @@ test('Issue 1500 单位 PK 核心对阵胜负反转、告警隐藏、共存容�
 
   // 4) 360 浅色：孟加拉 875 vs 立陶宛 6（多类合计 + 负护甲类 减免前 6，零溢出零折行）
   await openHash(page, '/duel?a=875.Bengalis.4.f.&b=6.Lithuanians.4.f.&m=r&bud=3000', 360, 'light');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="bdr-note-a"]')).toHaveText('A · 精锐骑象射手额外伤害减免 -25%：受精锐掷矛手的骑射手、弓手额外伤害合计由 10 降至 7.5。');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   const bd875 = await openDetails(page, '[data-t="damage-breakdown"]');
   const secB875 = bd875.locator('section[aria-label="B 伤害拆解"]');
   await expect(secB875.locator('.damage-classes')).toContainText('骑射手：攻击 2，目标护甲 -4，减免前 6，额外伤害 -25%，伤害 4.5');
@@ -133,19 +133,19 @@ test('Issue 1500 单位 PK 核心对阵胜负反转、告警隐藏、共存容�
 
   // 5) 1280 深色：日本 474 vs 西西里 6 成对抵消（不刷屏 bdr-note，拆解显示抵消说明，每击 5）+ 无额外伤害反例 283 vs 569
   await openHash(page, '/duel?a=474.Japanese.4.f.&b=6.Sicilians.4.f.&m=1', 1280, 'dark');
-  await expect(page.locator('[data-t="bdr-note-b"]')).toHaveCount(0);
   await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('5');
+  await expect(page.locator('[data-t="bdr-note-b"]')).toHaveCount(0);
   const bdCancel = await openDetails(page, '[data-t="damage-breakdown"]');
   await expect(bdCancel.locator('[data-t="damage-bdr-A"]')).toHaveText(
     '目标自带额外伤害减免 -40%：上述非基础类别均先按同类相减再乘以 60%（近战、穿刺主攻击不折减；正负额外伤害行同比例折减以保持抵消）。',
   );
 
   await openHash(page, '/duel?a=283.Sicilians.4.f.&b=569.Franks.4.f.&m=r&bud=3000', 1280, 'light');
+  const bdNoBonus = await openDetails(page, '[data-t="damage-breakdown"]');
+  await expect(bdNoBonus.locator('[data-t="damage-total-B"]')).toHaveText('12');
   await expect(page.locator('[data-t="bdr-note-a"]')).toHaveCount(0);
   await expect(page.locator('[data-t="bdr-note-b"]')).toHaveCount(0);
-  const bdNoBonus = await openDetails(page, '[data-t="damage-breakdown"]');
   await expect(bdNoBonus.locator('[data-t="damage-bdr-B"]')).toHaveCount(0);
-  await expect(bdNoBonus.locator('[data-t="damage-total-B"]')).toHaveText('12');
 
   expect(errors).toEqual([]);
 });
@@ -204,12 +204,15 @@ test('Issue 1500 混编共存、科技模拟器、各文明满科技对照与文
   await expect(bdrRow.locator('td').nth(2)).toHaveText('-40%');
 
   await openHash(page, '/unit/569/Spanish/4?tab=sim', 1280, 'light');
+  await expect(page.locator('#sim table.simtab')).toBeVisible();
   await expect(page.locator('#sim [data-t="sim-bdr"]')).toHaveCount(0);
 
   // 4) 各文明满科技对照：283（1280 浅色，ucr-bdr-note 在 ucr-relic-note 之前）、567（360 深色选中行）、875（1280 浅色）
   await openHash(page, '/unit/283', 1280, 'light');
   const rank283 = page.locator('#unit-civ-rank');
   await expect(rank283).toBeVisible();
+  // 等待 trees 异步加载并渲染排名表后，再检查并展开其余文明，避免瞬时 count() 抢跑跳过展开。
+  await expect(rank283.locator('.ucr-table')).toBeVisible();
   const more283 = rank283.getByRole('button', { name: /显示其余/ });
   if (await more283.count()) await more283.click();
   await expect(rank283.locator('tr[data-civ="Sicilians"] [data-t="ucr-bdr-tag"]')).toHaveText('额外伤害减免 -40%（已计入）');
@@ -229,6 +232,7 @@ test('Issue 1500 混编共存、科技模拟器、各文明满科技对照与文
   await openHash(page, '/unit/567', 360, 'dark');
   const rank567 = page.locator('#unit-civ-rank');
   await expect(rank567).toBeVisible();
+  await expect(rank567.locator('.ucr-table')).toBeVisible();
   await rank567.locator('#ucr-search').fill('西西里');
   const sic567 = rank567.locator('tr[data-civ="Sicilians"]');
   await sic567.locator('.ucr-sel-btn').click();
