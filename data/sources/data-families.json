@@ -261,6 +261,14 @@
       "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",
       "auditStatus": "reproduced-by-check"
+    },
+    {
+      "file": "data/content/timelines/versions.json",
+      "generator": null,
+      "pin": "manual",
+      "check": ["python3 scripts/timeline_versions_sync.py --check"],
+      "tests": ["tests/py/test_timeline_versions1930.py", "tests/unit/entityTimelineVersions1930.test.ts"],
+      "auditStatus": "manual-input"
     }
   ]
 }

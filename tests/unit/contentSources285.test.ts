@@ -8,6 +8,7 @@ const fixedStructureCases: readonly { name: string; path: readonly (string | num
   { name: 'timelines/civs', path: ['privateCsv'] },
   { name: 'timelines/units', path: ['privateCsv'] },
   { name: 'timelines/buildings', path: ['privateCsv'] },
+  { name: 'timelines/versions', path: ['privateCsv'] },
 ];
 
 /** Every mutation starts from the full real document, preserving unrelated fields. */
@@ -30,12 +31,12 @@ describe('#285 可见来源与隐藏证据具有明确边界', () => {
     expect(validateDocument(`${directory}${name}.json`, bad).valid).toBe(false);
   });
 
-  it.each([{ name: 'timelines/civs', path: ['meta', 'source'], value: '参见 data/game/units.json' }])(
-    '$name 实际可见来源字段拒绝内部用语',
-    ({ name, path, value }) => {
-      expect(validateDocument(`${directory}${name}.json`, rewrite(name, path, value)).valid).toBe(false);
-    },
-  );
+  it.each([
+    { name: 'timelines/civs', path: ['meta', 'source'], value: '参见 data/game/units.json' },
+    { name: 'timelines/versions', path: ['meta', 'source'], value: '参见 data/game/units.json' },
+  ])('$name 实际可见来源字段拒绝内部用语', ({ name, path, value }) => {
+    expect(validateDocument(`${directory}${name}.json`, rewrite(name, path, value)).valid).toBe(false);
+  });
 
   it('更新日志元数据只接受已实现的枚举与字段', () => {
     expect(validateDocument(`${directory}timelines/civs.json`, rewrite('timelines/civs', ['meta', 'entityType'], 'automatic-best-army')).valid).toBe(false);

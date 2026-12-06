@@ -38,9 +38,7 @@
     },
     {
       "script": "scripts/dat_source.py",
-      "args": [
-        "--check"
-      ],
+      "args": ["--check"],
       "when": "always",
       "kind": "check"
     },
@@ -210,6 +208,15 @@
       "evidenceFile": "data/sources/entity_timelines/manifest.json",
       "ownerEvidence": "manifest.json 记录三目录计数、排除页、techaoe2.js 摘要与每页 #change SHA-256；scripts/entity_timelines_build.py 纯离线复现三份分片与 data/reports/entity-timelines-report.json，CI data 保留离线 --check。",
       "command": "python3 scripts/entity_timelines_build.py --check"
+    },
+    {
+      "id": "timeline-versions-1930",
+      "script": "scripts/timeline_versions_sync.py",
+      "reason": "更新日志版本发布时间与官方公告链接表需手动按需查询 ageofempires.com WP REST API 并复核别名白名单，不随 .dat 自动编排抓取外网。",
+      "owner": "更新日志数据同步维护者，发布新游戏补丁并同步分片后手动运行 timeline_versions_sync.py --sync 刷新并核验。",
+      "evidenceFile": "scripts/timeline_versions_sync.py",
+      "ownerEvidence": "更新日志版本元数据表仅由维护者手动运行 --sync 刷新，CI 仅执行纯离线 --check。",
+      "command": "python3 scripts/timeline_versions_sync.py --check"
     }
   ],
   "humanItems": [
@@ -296,6 +303,14 @@
       "owner": "无单独具名负责人",
       "ownerEvidence": "允许差异清单：data/sources/stats_allowlist.json（每条须写 reason）",
       "touch": "数值对账的例外。每条必须有 reason。空数组是当前事实，不是省略检查。"
+    },
+    {
+      "id": "timeline-versions-1930",
+      "path": "data/content/timelines/versions.json",
+      "evidenceFile": "scripts/timeline_versions_sync.py",
+      "owner": "更新日志数据同步维护者",
+      "ownerEvidence": "更新日志版本元数据表仅由维护者手动运行 --sync 刷新，CI 仅执行纯离线 --check。",
+      "touch": "百科更新日志 15 时代发售年月与全库补丁发布时间/ageofempires.com 官方公告链接。新增补丁号后运行 --sync 或人工核实补齐，禁止伪造链接。"
     }
   ],
   "prohibitedManualOverrides": [
@@ -346,12 +361,7 @@
       "ROMAN": "Romans"
     },
     "contextTechFile": "scripts/eco_build.py",
-    "existingChecks": [
-      "scripts/check-registries.mjs",
-      "tests/unit/buildSim815.test.ts",
-      "tests/unit/sources801.test.ts",
-      "tests/unit/deriveLists821.test.ts"
-    ],
+    "existingChecks": ["scripts/check-registries.mjs", "tests/unit/buildSim815.test.ts", "tests/unit/sources801.test.ts", "tests/unit/deriveLists821.test.ts"],
     "economyNote": "已有的 *Economy.ts 必须被 buildSimMechanisms.ts import。本单不重写这些实现。只有新机制确实需要新模型时才新增文件，并同时 import、登记 CIV_MECHANISMS。"
   },
   "costBonuses": {
@@ -360,17 +370,9 @@
     "policy": {
       "file": "src/domain/costPolicy.ts",
       "evidence": "单位训练费的唯一计入策略（issue 864）",
-      "symbols": [
-        "matchCostGroup",
-        "priceFromRawFactor",
-        "civDiscountFactors",
-        "alignAggregatedFactor"
-      ]
+      "symbols": ["matchCostGroup", "priceFromRawFactor", "civDiscountFactors", "alignAggregatedFactor"]
     },
-    "mustBeProducedBy": [
-      "scripts/effects_build.py",
-      "scripts/eco_build.py"
-    ],
+    "mustBeProducedBy": ["scripts/effects_build.py", "scripts/eco_build.py"],
     "effectsEvidence": "out['costDiscounts'] = cost_discounts(out, civs)",
     "effectsPolicyEvidence": "运行时直接拿来乘（src/domain/costPolicy.ts）",
     "ecoEvidence": "费用、训练/研究时间、资源",
@@ -379,10 +381,7 @@
         "symbol": "discountedCost",
         "file": "src/domain/costDiscount.ts",
         "evidence": "export function discountedCost(",
-        "mustCall": [
-          "matchCostGroup",
-          "priceFromRawFactor"
-        ],
+        "mustCall": ["matchCostGroup", "priceFromRawFactor"],
         "groupSkip": "该组不乘",
         "role": "PK 与单位页。对不上费用句的分组不乘，其它分组仍计入。"
       },
@@ -390,10 +389,7 @@
         "symbol": "costOf",
         "file": "src/domain/buildSim.ts",
         "evidence": "const costOf = (kind: 'unit' | 'building' | 'tech' | 'up'",
-        "mustCall": [
-          "civDiscountFactors",
-          "alignAggregatedFactor"
-        ],
+        "mustCall": ["civDiscountFactors", "alignAggregatedFactor"],
         "sharedPolicy": "与 PK 共用 costPolicy",
         "role": "开局单位费用通过 costPolicy 改写已从 eco 乘上的倍率。"
       },
@@ -401,29 +397,21 @@
         "symbol": "unitCost",
         "file": "src/domain/unitCost.ts",
         "evidence": "export function unitCost(",
-        "mustCall": [
-          "discountedCost",
-          "priceFromRawFactor"
-        ],
+        "mustCall": ["discountedCost", "priceFromRawFactor"],
         "role": "单位折后叠加。基础价来自 discountedCost，取整来自 costPolicy。"
       },
       {
         "symbol": "bonusDiscountCounted",
         "file": "src/domain/bonusUsage.ts",
         "evidence": "import { bonusDiscountCounted } from './costPolicy'",
-        "mustCall": [
-          "bonusDiscountCounted"
-        ],
+        "mustCall": ["bonusDiscountCounted"],
         "role": "加成百科按 costPolicy 判断句子是否被实际计入。"
       },
       {
         "symbol": "check-cost-drift",
         "file": "scripts/check-cost-drift.ts",
         "evidence": "import { civDiscountFactors, priceFromRawFactor } from '../src/domain/costPolicy'",
-        "mustCall": [
-          "civDiscountFactors",
-          "priceFromRawFactor"
-        ],
+        "mustCall": ["civDiscountFactors", "priceFromRawFactor"],
         "role": "#865 已合入的只读防漂移。本清单不改它，也不改 lint。"
       }
     ]
@@ -439,9 +427,7 @@
   },
   "ci": {
     "workflowDir": ".github/workflows",
-    "mustNotReference": [
-      "data_update_coverage.py"
-    ],
+    "mustNotReference": ["data_update_coverage.py"],
     "packageScripts": {
       "data:update": "python3 scripts/data_update.py",
       "data:status": "python3 scripts/data_update.py --check"
