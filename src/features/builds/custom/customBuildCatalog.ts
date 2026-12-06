@@ -5,7 +5,7 @@ import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availa
 import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
 import { requiredTrainingUnlockTech } from '../../../domain/trainingUnlocks';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
-import type { DistanceTier } from '../../../domain/mapModel';
+import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { FISHING_SHIP_UNIT_ID, isWaterBuilding, isWaterDependentProduction, mapHasWater } from '../../../domain/buildMapEnv';
 import type { Building, Tech, Trees, Unit } from '../../../domain/types';
 import {
@@ -468,7 +468,7 @@ export function resolvePresetDraft(
   ctx: CustomPlannerDataContext,
   preset: CustomBuildPreset,
   currentCiv: string,
-  mapEnv?: { mapId: string | null; tier: DistanceTier },
+  mapEnv?: { mapId: string | null; tier: DistanceTier; herd?: MapHerdPresetId },
 ): CustomBuildDraft {
   let civ = preset.civ ?? currentCiv;
   if (preset.id === 'fc-knights' && !isProductionAllowed(ctx, civ, preset.age, 38, 101)) civ = 'Generic';
@@ -478,6 +478,7 @@ export function resolvePresetDraft(
     civ,
     mapId,
     tier: mapId ? (mapEnv?.tier ?? 'typical') : 'typical',
+    herd: mapId && mapEnv?.herd === 'cow' ? 'cow' : 'sheep',
     targetAge: preset.age,
     buildings: preset.buildings.map((x) => ({ ...x })),
     ecoTechs: [...preset.ecoTechs],

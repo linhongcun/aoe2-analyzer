@@ -1,7 +1,7 @@
 {
   "meta": {
     "schemaVersion": 1,
-    "checkedAt": "2026-12-05",
+    "checkedAt": "2026-12-06",
     "patch": "DE Update 188329",
     "datAnchor": {
       "repo": "SiegeEngineers/auto-mods",
@@ -20,7 +20,7 @@
       "en": "Arena",
       "playerCount": 2,
       "sizePreset": "tiny",
-      "checkedAt": "2026-12-05",
+      "checkedAt": "2026-12-06",
       "rmsAnchor": {
         "scriptFile": "gamedata_x2/Arena.rms",
         "scriptVersion": "v2.3",
@@ -294,7 +294,49 @@
                 "conditions": "1v1 Tiny 标准竞技场墙内鹿群（3 至 4 头）",
                 "summary": "墙内标准 3 至 4 头鹿（或主题等效中小型猎物），单体食物量动态读取固定经济数据。"
               }
-            }
+            },
+            "defaultHerd": "sheep",
+            "herdPresets": [
+              {
+                "id": "sheep",
+                "labelZh": "羊群（8 羊）",
+                "shortLabelZh": "8 羊",
+                "unitZh": "羊",
+                "gaiaUnitId": 594,
+                "count": { "min": 8, "typical": 8, "max": 8 },
+                "amountRef": "eco.animals.sheep.food",
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arena.rms v2.3",
+                  "sourceRef": "includes/starting_resources.inc",
+                  "unit": "animals",
+                  "conditions": "1v1 Tiny 标准竞技场普通羊群分支（4 + 2 × 2 只）",
+                  "summary": "墙内标准羊群分支为 8 只羊（Gaia 594），单体食物量动态读取固定经济数据。"
+                }
+              },
+              {
+                "id": "cow",
+                "labelZh": "牛群（7 牛）",
+                "shortLabelZh": "7 牛",
+                "unitZh": "牛",
+                "gaiaUnitId": 705,
+                "equivalentUnitIds": [1596],
+                "count": { "min": 7, "typical": 7, "max": 7 },
+                "amountRef": "eco.civSupply.gurjaraMill.livestock.cow.food",
+                "provenance": {
+                  "kind": "modeled_estimate",
+                  "version": "DE Update 188329",
+                  "sourceRef": "replay:525588965; dat:unit:705,1596",
+                  "unit": "animals",
+                  "conditions": "1v1 Tiny 竞技场牛群主题分支（对局 525588965 双方各 7 牛）",
+                  "summary": "依据 DE Update 188329 官方 1v1 竞技场对局 525588965 双方实测，墙内刷 7 头牛，单体食物量动态读取固定经济数据（Gaia 705，水牛 1596 同值）。",
+                  "assumptions": [
+                    "基于 DE Update 188329 官方 1v1 竞技场对局 525588965 双方各 7 牛（6 Gaia + 1 归属）实测；单头 150 食物取自固定经济数据 Gaia 705（水牛 1596 同值）。",
+                    "其他可能出现的牛群数量变体尚未完成多局统计，待后续实测补录。"
+                  ]
+                }
+              }
+            ]
           },
           "gold": {
             "gaiaEntityId": 66,
@@ -497,16 +539,19 @@
           "status": "known",
           "range": { "min": 8, "typical": 9, "max": 10 },
           "unit": "tiles",
+          "fromZh": "前金：最近金矿格",
+          "toZh": "主金前方石墙内缘",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
             "sourceRef": "geometry:wall_radius_20-main_gold_10_11",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场前向刷出主金至己方前墙内缘参考距离",
-            "summary": "前向主金至石墙内缘参考距 8 至 10 格（叠 1 格墙厚后净隔距 9 至 11 格）。",
+            "conditions": "1v1 Tiny 竞技场前向刷出主金最近金矿格至主金前方石墙内缘情景估算",
+            "summary": "前金最近金矿格至主金前方石墙内缘参考距 8 至 10 格（叠 1 格墙厚后净隔距 9 至 11 格）。",
             "assumptions": [
               "基于脚本墙半径 20 格与主金簇中心请求距 10 至 11 格的前向几何推导，叠 1 格石墙后净隔距 9 至 11 格。",
-              "仅反映前向刷矿场景，不含背向刷矿或客户端种子实测分布。"
+              "仅反映前金场景（城堡贴主金前方最近石墙外缘、瞄准最近金矿格边缘），不适用背金场景且不含客户端多种子实测分布。"
             ]
           }
         },
@@ -514,6 +559,9 @@
           "status": "known",
           "range": { "min": 8, "typical": 9.5, "max": 11 },
           "unit": "tiles",
+          "fromZh": "前石：最近石矿格",
+          "toZh": "主石前方石墙内缘",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
@@ -531,6 +579,9 @@
           "status": "known",
           "range": { "min": 16, "typical": 18, "max": 20 },
           "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "己方前墙内缘",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
@@ -548,13 +599,16 @@
           "status": "known",
           "range": { "min": 18, "typical": 20, "max": 22 },
           "unit": "tiles",
+          "fromZh": "己方城镇中心",
+          "toZh": "己方城门",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
             "sourceRef": "geometry:wall_radius_20_gate_walk",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场己方城镇中心出门至己方前门参考步行距离",
-            "summary": "己方城镇中心至己方城门参考步行距 18 至 22 格。",
+            "conditions": "1v1 Tiny 竞技场己方城镇中心出门至己方城门情景估算",
+            "summary": "己方城镇中心至己方城门情景参考距 18 至 22 格。",
             "assumptions": [
               "基于脚本墙半径 20 格及常规绕行折算，不含建筑堵路与随机门向偏置实测。"
             ]
@@ -562,35 +616,84 @@
         },
         "ownGateToEnemyGateTiles": {
           "status": "known",
-          "range": { "min": 26, "typical": 32, "max": 38 },
+          "range": { "min": 34, "typical": 38, "max": 42 },
           "unit": "tiles",
+          "fromZh": "己方最近城门",
+          "toZh": "最近敌方前墙或城门",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": ["525588965", "525563805"],
+            "measurementNoteZh": "DE Update 188329 两场 1v1 竞技场开局对象占地边缘欧氏直线下界（4 方向，不含绕行）。",
+            "directions": [
+              { "labelZh": "对局 525563805 玩家 1 至敌方前墙或城门", "tiles": 34 },
+              { "labelZh": "对局 525563805 玩家 2 至敌方前墙或城门", "tiles": 34 },
+              { "labelZh": "对局 525588965 玩家 1 至敌方前墙或城门", "tiles": 40.05 },
+              { "labelZh": "对局 525588965 玩家 2 至敌方前墙或城门", "tiles": 40.79 }
+            ]
+          },
           "provenance": {
             "kind": "modeled_estimate",
-            "version": "DE Update 188329 / Arena.rms v2.3",
-            "sourceRef": "geometry:map_120_minus_two_wall_rings",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525588965,525563805:straight_line_lower_bound",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场己方城门穿越中场至敌方前墙或城门参考步行距离",
-            "summary": "己方城门至敌方前墙或城门中场参考距 26 至 38 格（典型 32 格）。",
+            "conditions": "1v1 Tiny 竞技场己方最近城门至最近敌方前墙或城门直线下界参考（不含绕行）",
+            "summary": "己方最近城门至最近敌方前墙或城门直线下界参考 34 至 42 格（典型 38 格），覆盖两场同版录像 4 方向实测（34.00 / 34.00 / 40.05 / 40.79 格，均值 37.21 格）。",
             "assumptions": [
-              "基于 120×120 地图中场净空扣除双方 20 格墙半径与外围林带的二维几何推导。",
-              "未计门向随机偏置与中场树林绕路实测。"
+              "取自 DE Update 188329 两场官方 1v1 竞技场录像（对局 525588965、525563805）4 方向开局对象占地边缘直线下界，仅作理论最快参考。",
+              "不含中场树林、矿点与建筑绕行，也不是多局随机种子统计分位数；待采满 30 局以上同版种子后重定三档并补实走距离。"
+            ]
+          }
+        },
+        "ownGateToEnemyGateOnlyTiles": {
+          "status": "known",
+          "range": { "min": 34, "typical": 40, "max": 45 },
+          "unit": "tiles",
+          "fromZh": "己方最近城门",
+          "toZh": "最近敌方城门",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": ["525588965", "525563805"],
+            "measurementNoteZh": "DE Update 188329 两场 1v1 竞技场己方最近城门至最近敌方城门占地边缘欧氏直线下界（4 方向，不含绕行）。",
+            "directions": [
+              { "labelZh": "对局 525563805 玩家 1 至最近敌方城门", "tiles": 34 },
+              { "labelZh": "对局 525563805 玩家 2 至最近敌方城门", "tiles": 34 },
+              { "labelZh": "对局 525588965 玩家 1 至最近敌方城门", "tiles": 44.72 },
+              { "labelZh": "对局 525588965 玩家 2 至最近敌方城门", "tiles": 44.72 }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525588965,525563805:gate_to_gate_lower_bound",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 竞技场己方最近城门至最近敌方城门直线下界参考（不含绕行）",
+            "summary": "己方最近城门至最近敌方城门直线下界参考 34 至 45 格（典型 40 格），覆盖两场同版录像 4 方向实测（34.00 / 34.00 / 44.72 / 44.72 格，均值 39.36 格）。",
+            "assumptions": [
+              "取自 DE Update 188329 两场官方 1v1 竞技场录像（对局 525588965、525563805）4 方向开局城门至敌方城门占地边缘直线下界。",
+              "不含绕行且不是多局统计分位数；待采满 30 局以上同版种子后更新可走距离。"
             ]
           }
         },
         "ownTcToEnemyWallTiles": {
           "status": "known",
-          "range": { "min": 44, "typical": 52, "max": 60 },
+          "range": { "min": 52, "typical": 58, "max": 64 },
           "unit": "tiles",
+          "fromZh": "己方城镇中心",
+          "toZh": "最近敌方前墙或城门",
+          "measurementBasis": "straight_line_lower_bound",
+          "segmentBases": ["scenario_estimate", "straight_line_lower_bound"],
           "provenance": {
             "kind": "modeled_estimate",
-            "version": "DE Update 188329 / Arena.rms v2.3",
+            "version": "DE Update 188329",
             "sourceRef": "geometry:tcToOwnGate+ownGateToEnemyGate",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场基地出门至敌方前墙全程行军参考距离",
-            "summary": "基地出门至敌方前墙全程参考距 44 至 60 格（典型 52 格），严格等于门内与中场两段之和。",
+            "conditions": "1v1 Tiny 竞技场己方城镇中心至最近敌方前墙或城门分段求和参考（情景估算 + 直线下界）",
+            "summary": "基地出门至最近敌方前墙或城门全程参考距 52 至 64 格（典型 58 格），严格等于 TC 到己门（18/20/22 格）加己门到敌墙/门（34/38/42 格）。",
             "assumptions": [
-              "严格按己方城镇中心至己方城门（18/20/22 格）加己方城门至敌方前墙（26/32/38 格）分段求和推导。",
-              "未计建筑阻挡与随机门向偏置实测。"
+              "严格按己方城镇中心至己方城门情景估算（18/20/22 格）加己方最近城门至最近敌方前墙或城门直线下界（34/38/42 格）分段求和推导。",
+              "不含中场绕行、建筑阻挡与随机门向偏置实测，仅作理论最快参考。"
             ]
           }
         },
@@ -598,12 +701,15 @@
           "status": "known",
           "range": { "min": 12, "typical": 18, "max": 24 },
           "unit": "tiles",
+          "fromZh": "前线攻城武器厂",
+          "toZh": "敌方前墙",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
             "sourceRef": "geometry:forward_siege_workshop_midfield",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场前线攻城武器厂至敌方前墙参考距离",
+            "conditions": "1v1 Tiny 竞技场前线攻城武器厂至敌方前墙情景估算",
             "summary": "前线攻城武器厂至敌方前墙参考距 12 至 24 格（典型 18 格）。",
             "assumptions": [
               "假设前线攻城武器厂落于中场偏前安全位置，实际落点因对局局势变化。"
@@ -614,15 +720,18 @@
           "status": "known",
           "range": { "min": 12, "typical": 15, "max": 18 },
           "unit": "tiles",
+          "fromZh": "己方最近城门",
+          "toZh": "近侧圣物",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
             "sourceRef": "geometry:relic_min_32_minus_wall_20",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场己方城门至近侧圣物单程参考距离",
-            "summary": "己方城门至近侧圣物参考单程距 12 至 18 格（典型 15 格）。",
+            "conditions": "1v1 Tiny 竞技场己方最近城门至近侧圣物单程情景估算",
+            "summary": "己方最近城门至近侧圣物参考单程距 12 至 18 格（典型 15 格）。",
             "assumptions": [
-              "基于圣物距玩家不少于 32 格扣除 20 格墙半径推导近侧单程区间，未含种子采样。"
+              "基于圣物距出生点不少于 32 格扣除 20 格墙半径推导近侧单程情景区间，未含多局种子采样。"
             ]
           }
         },
@@ -630,31 +739,49 @@
           "status": "known",
           "range": { "min": 16, "typical": 20, "max": 24 },
           "unit": "tiles",
+          "fromZh": "己方最近城门",
+          "toZh": "中位圣物",
+          "measurementBasis": "scenario_estimate",
           "provenance": {
             "kind": "modeled_estimate",
             "version": "DE Update 188329 / Arena.rms v2.3",
             "sourceRef": "geometry:midfield_relic_median",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场己方城门至中位圣物单程参考距离",
-            "summary": "己方城门至中位圣物参考单程距 16 至 24 格（典型 20 格）。",
+            "conditions": "1v1 Tiny 竞技场己方最近城门至中位圣物单程情景估算",
+            "summary": "己方最近城门至中位圣物参考单程距 16 至 24 格（典型 20 格）。",
             "assumptions": [
-              "基于中场轴向中位区域几何推导单程区间，未含种子采样。"
+              "基于中场轴向中位区域几何推导单程情景区间，未含多局种子采样。"
             ]
           }
         },
         "ownGateToRelicFarthestTiles": {
           "status": "known",
-          "range": { "min": 24, "typical": 28, "max": 34 },
+          "range": { "min": 39, "typical": 49, "max": 62 },
           "unit": "tiles",
+          "fromZh": "己方最近城门",
+          "toZh": "全图最远圣物（5 件）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": ["525588965", "525563805"],
+            "measurementNoteZh": "DE Update 188329 两场 1v1 竞技场己方最近城门至全图 5 件圣物中最远一件的占地边缘欧氏直线下界（4 方向，不含绕行）。",
+            "directions": [
+              { "labelZh": "对局 525563805 玩家 1 至全图最远圣物", "tiles": 38.95 },
+              { "labelZh": "对局 525563805 玩家 2 至全图最远圣物", "tiles": 41.05 },
+              { "labelZh": "对局 525588965 玩家 1 至全图最远圣物", "tiles": 53.85 },
+              { "labelZh": "对局 525588965 玩家 2 至全图最远圣物", "tiles": 61.33 }
+            ]
+          },
           "provenance": {
             "kind": "modeled_estimate",
-            "version": "DE Update 188329 / Arena.rms v2.3",
-            "sourceRef": "geometry:midfield_relic_far",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525588965,525563805:farthest_relic_lower_bound",
             "unit": "tiles",
-            "conditions": "1v1 Tiny 竞技场己方城门至偏敌侧远距圣物单程参考距离",
-            "summary": "己方城门至远侧圣物参考单程距 24 至 34 格（典型 28 格）。",
+            "conditions": "1v1 Tiny 竞技场己方最近城门至全图 5 件圣物中最远一件的直线下界参考（不含绕行）",
+            "summary": "己方最近城门至全图最远圣物直线下界参考 39 至 62 格（典型 49 格），覆盖两场同版录像 4 方向实测（38.95 / 41.05 / 53.85 / 61.33 格，均值 48.80 格）。",
             "assumptions": [
-              "基于偏敌侧中场区域几何推导单程区间，未含种子采样。"
+              "取自 DE Update 188329 两场官方 1v1 竞技场录像（对局 525588965、525563805）4 方向己方最近城门至全图最远圣物直线下界，每件圣物取最近己门。",
+              "不含绕行且不是多局统计分位数；待采满 30 局以上同版种子后更新可走距离。"
             ]
           }
         },
@@ -662,6 +789,9 @@
           "status": "known",
           "range": { "min": 10, "typical": 10.5, "max": 11 },
           "unit": "tiles",
+          "fromZh": "玩家出生点",
+          "toZh": "主金簇中心",
+          "measurementBasis": "rms_script_radius",
           "provenance": {
             "kind": "rms_script_bound",
             "version": "DE Update 188329 / Arena.rms v2.3",
@@ -675,6 +805,9 @@
           "status": "known",
           "range": { "min": 10, "typical": 10.5, "max": 11 },
           "unit": "tiles",
+          "fromZh": "玩家出生点",
+          "toZh": "主石簇中心",
+          "measurementBasis": "rms_script_radius",
           "provenance": {
             "kind": "rms_script_bound",
             "version": "DE Update 188329 / Arena.rms v2.3",
@@ -725,6 +858,31 @@
             "conditions": "1v1 Tiny 竞技场未校准野猪引猪步行距",
             "summary": "尚未校准野猪站点步行距，保持未知占位。"
           }
+        }
+      },
+      "backGoldReference": {
+        "status": "unknown",
+        "range": null,
+        "unit": "tiles",
+        "reason": "背金距墙的多局分布待客户端多种子校准；不复用前金 8 至 10 格压金模型。",
+        "wallThicknessTiles": 1,
+        "sample": {
+          "version": "DE Update 188329",
+          "matchId": "525588965",
+          "playerLabelZh": "玩家 2",
+          "nearestSideWallTiles": 17.46,
+          "enemyFacingGateWallTiles": 27,
+          "nearestSideWallAcrossTiles": 18.46,
+          "enemyFacingGateWallAcrossTiles": 28,
+          "noteZh": "对局 525588965 玩家 2 背金样本：最近金矿格距最近侧墙 17.46 格、距朝敌前门墙段 27.00 格；隔 1 格石墙分别为 18.46 格与 28.00 格。"
+        },
+        "provenance": {
+          "kind": "unknown",
+          "version": "DE Update 188329",
+          "sourceRef": "unmeasured; sample:replay:525588965:p2",
+          "unit": "tiles",
+          "conditions": "1v1 Tiny 竞技场背向刷出主金距石墙分布（未完成多种子采样）",
+          "summary": "背金距墙的多局分布待校准，仅附 1 局 1 家录像对照样本，不输出压金覆盖结论。"
         }
       }
     }

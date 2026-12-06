@@ -14,6 +14,7 @@ import {
   type CustomBuildDraft,
 } from './customBuildCodec';
 import { checkCustomMarketLimits } from './customBuildCodecAdvanced';
+import { resolveTopBarHerd } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
 import { draftFromSavedBuild, planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
 import { currentDataPatchLabel, isSavedBuildVersionMismatch, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
@@ -30,7 +31,7 @@ const copyDraft = (draft: CustomBuildDraft) => cloneCustomBuildDraft(draft);
 function onlyTopBarDiffers(a: string, b: string): boolean {
   const pa = new URLSearchParams(a);
   const pb = new URLSearchParams(b);
-  for (const key of ['civ', 'map', 'tier']) {
+  for (const key of ['civ', 'map', 'tier', 'herd']) {
     pa.delete(key);
     pb.delete(key);
   }
@@ -162,6 +163,21 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     return () => cancelAnimationFrame(frame);
   }, [initial, executeSolve]);
 
+  /** 未自动求解时函数式清理无效或孤立 herd 参数，保留 notices 且不与外层 map/tier 清理竞态。 */
+  useEffect(() => {
+    if (!initial.shouldCleanHerd || initial.hasPlanKeys) return;
+    setSpRef.current(
+      (prev) => {
+        if (!prev.has('herd')) return prev;
+        const next = new URLSearchParams(prev);
+        next.delete('herd');
+        lastUrl.current = next.toString();
+        return next;
+      },
+      { replace: true },
+    );
+  }, [initial.shouldCleanHerd, initial.hasPlanKeys]);
+
   /** 外部 URL 变更（步骤 01 切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
     const current = sp.toString();
@@ -172,11 +188,13 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       if (onlyTopBarDiffers(prev, current)) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
         const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+        const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
         const reconciled = reconcileDraftForCivAge(ctx, {
           ...copyDraft(draftRef.current),
           civ: nextCiv,
           mapId: nextMap.mapId,
           tier: nextMap.tier,
+          herd: nextHerd,
         });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
@@ -187,24 +205,35 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       }
       return;
     }
-    if (onlyTopBarDiffers(prev, current)) {
+    const rawHerd = sp.get('herd');
+    const nextMapForCheck = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+    const hasDirtyHerd = rawHerd !== null && (nextMapForCheck.mapId !== 'arena' || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
+    if (!hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
       const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-      const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
-      if (nextCiv === draftRef.current.civ && nextMap.mapId === draftRef.current.mapId && nextMap.tier === draftRef.current.tier) {
+      const nextMap = nextMapForCheck;
+      const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
+      if (
+        nextCiv === draftRef.current.civ &&
+        nextMap.mapId === draftRef.current.mapId &&
+        nextMap.tier === draftRef.current.tier &&
+        nextHerd === draftRef.current.herd
+      ) {
         return;
       }
     }
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current) return;
-      if (onlyTopBarDiffers(prev, current)) {
+      if (!hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-        const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+        const nextMap = nextMapForCheck;
+        const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
         const reconciled = reconcileDraftForCivAge(ctx, {
           ...copyDraft(draftRef.current),
           civ: nextCiv,
           mapId: nextMap.mapId,
           tier: nextMap.tier,
+          herd: nextHerd,
         });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
@@ -227,6 +256,18 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       else {
         bundleRef.current = null;
         setBundle(null);
+        if (decoded.shouldCleanHerd) {
+          setSpRef.current(
+            (prevSp) => {
+              if (!prevSp.has('herd')) return prevSp;
+              const nextSp = new URLSearchParams(prevSp);
+              nextSp.delete('herd');
+              lastUrl.current = nextSp.toString();
+              return nextSp;
+            },
+            { replace: true },
+          );
+        }
       }
     });
     return () => cancelAnimationFrame(frame);
@@ -237,7 +278,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       mutate: (draft: CustomBuildDraft) => CustomBuildDraft,
       options: { autosolve?: boolean; message?: string; debounceMs?: number } = {},
     ) => {
+      const prevHerd = draftRef.current.herd;
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
+      const herdChanged = reconciled.draft.herd !== prevHerd;
       if (reconciled.draft.targetAge < 4) {
         setInvalidSplits((old) => {
           const dropCastle = reconciled.draft.targetAge === 2 && 'castle' in old;
@@ -249,10 +292,26 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
           return next;
         });
       }
-      commitDraft(reconciled.draft);
+      if (bundleRef.current === null && herdChanged) {
+        commitDraft(reconciled.draft, { sync: false });
+        setSpRef.current(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            if (reconciled.draft.mapId && reconciled.draft.herd === 'cow') next.set('herd', 'cow');
+            else next.delete('herd');
+            lastUrl.current = next.toString();
+            return next;
+          },
+          { replace: true },
+        );
+      } else {
+        commitDraft(reconciled.draft);
+      }
       const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
       if (message) setStatusMessage(message);
-      if (options.autosolve && bundleRef.current) solve(reconciled.draft, { focus: false, debounceMs: options.debounceMs });
+      if (bundleRef.current && (herdChanged ? !checkCustomMarketLimits(reconciled.draft.market).invalid : Boolean(options.autosolve))) {
+        solve(reconciled.draft, { focus: false, debounceMs: options.debounceMs });
+      }
     },
     [ctx, commitDraft, solve],
   );
@@ -263,6 +322,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       const next = resolvePresetDraft(ctx, preset, prevCiv, {
         mapId: draftRef.current.mapId,
         tier: draftRef.current.tier,
+        herd: draftRef.current.herd,
       });
       const civZh = civByEn(next.civ)?.zh ?? '通用文明';
       setInvalidSplits({});

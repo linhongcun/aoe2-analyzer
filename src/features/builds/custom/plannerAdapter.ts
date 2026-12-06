@@ -3,6 +3,8 @@ import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { Res } from '../../../domain/buildSim';
 import { extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
+import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
+import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
 import {
   computeSteadyState,
@@ -56,7 +58,18 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
   const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
   const market = cloneMarketGoal(draft.market);
   const model = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
-  const mapFood = model ? projectMapToNaturalFoodConfig(model, { deerCount: draft.deer }) : { sheep: 8, boar: 2, berries: 6, deerCount: draft.deer };
+  const activeHerd: MapHerdPresetId = model && hasMapHerdChoice(model) && draft.herd === 'cow' ? 'cow' : 'sheep';
+  const foodCfg = model ? projectMapToNaturalFoodConfig(model, { deerCount: draft.deer, herd: activeHerd }) : null;
+  const mapFood = foodCfg
+    ? {
+        herd: activeHerd,
+        sheep: foodCfg.sheep,
+        sheepUnitFood: foodCfg.animalFood.sheep,
+        boar: foodCfg.boar,
+        berries: foodCfg.berries,
+        deerCount: draft.deer,
+      }
+    : { herd: 'sheep' as const, sheep: 8, boar: 2, berries: 6, deerCount: draft.deer };
   const siteDistances = model ? extractMapSiteDistances(model, draft.tier) : undefined;
   return {
     schemaVersion: CUSTOM_BUILD_SCHEMA_VERSION,
@@ -74,6 +87,7 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
           mapContext: {
             mapId: model.mapId,
             tier: draft.tier,
+            ...(activeHerd !== 'sheep' ? { herd: activeHerd } : {}),
             hasWater: model.topology.hasWater,
             mineCaps: mapNominalMineCaps(model) ?? { gold: null, stone: null },
           },
@@ -95,12 +109,16 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
   const deer = (rawDeer === 1 || rawDeer === 2 || rawDeer === 3 ? rawDeer : 0) as 0 | 1 | 2 | 3;
   const targetAge = (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4 ? g.targetAge : 3) as 2 | 3 | 4;
   const rawMapId = saved.mapEnv?.mapId ?? g.mapContext?.mapId ?? null;
-  const mapId = rawMapId && getMapPhysicalModel(rawMapId) ? rawMapId : null;
+  const model = rawMapId ? getMapPhysicalModel(rawMapId) : undefined;
+  const mapId = model ? rawMapId : null;
   const tier = mapId ? (saved.mapEnv?.tier ?? g.mapContext?.tier ?? 'typical') : 'typical';
+  const rawHerd = saved.mapEnv?.herd ?? g.mapContext?.herd ?? g.mapFood?.herd;
+  const herd = model && hasMapHerdChoice(model) && isMapHerdPresetId(rawHerd) ? rawHerd : 'sheep';
   return {
     civ: g.civ,
     mapId,
     tier,
+    herd,
     targetAge,
     buildings: (g.milestoneBuildings ?? []).map((x) => ({ ...x })),
     ecoTechs: [...(g.techs?.ecoTechs ?? [202])],

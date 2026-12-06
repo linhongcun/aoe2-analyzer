@@ -6,7 +6,7 @@ import type { Core } from '../../data';
 import type { BuildOrder, Task } from '../buildOrder';
 import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
 import type { MineCapsInput } from '../buildMineDepletion';
-import type { DistanceTier } from '../mapModelTypes';
+import type { DistanceTier, MapHerdPresetId } from '../mapModelTypes';
 import type { Trees } from '../types';
 import type {
   CustomMarketGoal,
@@ -69,6 +69,7 @@ export interface CustomBuildOverrides {
 export interface CustomBuildMapContext {
   readonly mapId: string;
   readonly tier?: DistanceTier;
+  readonly herd?: MapHerdPresetId;
   readonly hasWater?: boolean;
   readonly mineCaps?: MineCapsInput;
 }
@@ -81,7 +82,15 @@ export interface CustomBuildGoal {
   steadyProduction?: SteadyProductionGoal[];
   maintenance?: { includeHouses?: boolean; includeFarmReseed?: boolean };
   techs?: { loom?: 'none' | 'dark' | 'feudal'; ecoTechs?: number[] };
-  mapFood?: { sheep?: number; boar?: number; berries?: number; deerCount?: number };
+  mapFood?: {
+    herd?: MapHerdPresetId;
+    sheep?: number;
+    sheepUnitFood?: number;
+    animalFood?: { sheep?: number };
+    boar?: number;
+    berries?: number;
+    deerCount?: number;
+  };
   simParams?: Partial<SimParams>;
   mapContext?: CustomBuildMapContext;
   overrides?: CustomBuildOverrides;
@@ -98,7 +107,7 @@ export interface NormalizedCustomBuildGoal {
   steadyProduction: SteadyProductionGoal[];
   maintenance: { includeHouses: boolean; includeFarmReseed: boolean };
   techs: { loom: 'none' | 'dark' | 'feudal'; ecoTechs: number[]; effectiveEcoTechs: number[]; addedPrereqs: number[]; requiredUnlockTechs: number[] };
-  mapFood: { sheep: number; boar: number; berries: number; deerCount: 0 | 1 | 2 | 3 };
+  mapFood: { herd: MapHerdPresetId; sheep: number; sheepUnitFood: number; boar: number; berries: number; deerCount: 0 | 1 | 2 | 3 };
   simParams: SimParams;
   mapContext: CustomBuildMapContext | null;
   overrides: CustomBuildOverrides;
@@ -213,6 +222,8 @@ export interface FarmCapacityModel {
 }
 
 export interface FoodBudgetReport {
+  herd: MapHerdPresetId;
+  sheepUnitFood: number;
   sheep: NaturalFoodSourceReport;
   boar: NaturalFoodSourceReport;
   berries: NaturalFoodSourceReport;

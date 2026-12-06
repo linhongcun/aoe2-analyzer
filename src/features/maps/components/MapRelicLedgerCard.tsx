@@ -40,7 +40,9 @@ export function MapRelicLedgerCard({
   const escortId = relicControl?.collection.escortUnit.unitId ?? null;
   const escortUnit = escortId !== null ? core.unitById[escortId] : undefined;
   const monkUnit = core.unitById[125];
+  const nearDist = model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.range[state.seed] : null;
   const medianDist = model.distances.ownGateToRelicMedianTiles.status === 'known' ? model.distances.ownGateToRelicMedianTiles.range[state.seed] : null;
+  const farDist = model.distances.ownGateToRelicFarthestTiles.status === 'known' ? model.distances.ownGateToRelicFarthestTiles.range[state.seed] : null;
 
   const goldTotal = relicControl?.income.resources.Gold.total ?? null;
   const foodTotal = relicControl?.income.resources.Food.total ?? null;
@@ -119,16 +121,7 @@ export function MapRelicLedgerCard({
               </div>
               <div className="map-ledger-subval num nw">{escortMedSec !== null ? `${formatNumber(escortMedSec, 1)} 秒` : '待补'}</div>
               <div className="map-ledger-submeta">
-                {escortNearSec !== null && escortFarSec !== null ? (
-                  <>
-                    {seedLabel}中位 · 近/远{' '}
-                    <span className="num nw">
-                      {formatNumber(escortNearSec, 1)} / {formatNumber(escortFarSec, 1)} 秒
-                    </span>
-                  </>
-                ) : (
-                  '距离待补'
-                )}
+                到中位圣物 · {seedLabel} <span className="num nw">{medianDist !== null ? `${formatNumber(medianDist, 0)} 格` : '待补'}</span>
               </div>
               {relicControl.collection.escortUnit.note && <div className="map-ledger-submeta">{relicControl.collection.escortUnit.note}</div>}
             </div>
@@ -154,6 +147,42 @@ export function MapRelicLedgerCard({
                 </>
               )}
             </div>
+          </div>
+
+          <div className="map-dist-section">
+            <div className="map-dist-title">
+              {escortUnit?.zh ?? '探路单位'}从己方最近城门到圣物（{seedLabel}档）
+            </div>
+            <ul className="map-dist-list">
+              <li>
+                <span className="map-dist-name">近侧圣物</span>
+                <span className="map-wb-pill map-wb-pill-neutral nw">情景估算</span>
+                <span className="map-dist-vals">
+                  <span className="num nw">{nearDist !== null ? `${formatNumber(nearDist, 0)} 格` : '待补'}</span>
+                  <span className="num nw">{escortNearSec !== null ? `${formatNumber(escortNearSec, 1)} 秒` : '待补'}</span>
+                </span>
+              </li>
+              <li>
+                <span className="map-dist-name">中位圣物</span>
+                <span className="map-wb-pill map-wb-pill-neutral nw">情景估算</span>
+                <span className="map-dist-vals">
+                  <span className="num nw">{medianDist !== null ? `${formatNumber(medianDist, 0)} 格` : '待补'}</span>
+                  <span className="num nw">{escortMedSec !== null ? `${formatNumber(escortMedSec, 1)} 秒` : '待补'}</span>
+                </span>
+              </li>
+              <li>
+                <span className="map-dist-name">全图最远圣物</span>
+                <span className="map-wb-pill map-wb-pill-warn nw">直线下界</span>
+                <span className="map-dist-vals">
+                  <span className="num nw">{farDist !== null ? `${formatNumber(farDist, 0)} 格` : '待补'}</span>
+                  <span className="num nw">{escortFarSec !== null ? `${formatNumber(escortFarSec, 1)} 秒` : '待补'}</span>
+                </span>
+              </li>
+            </ul>
+            <p className="note map-ledger-foot-note">
+              脚本只保证圣物距出生点 <span className="num nw">≥{model.zones.center.relicMinDistanceFromPlayerTiles} 格</span>
+              ，和从城门起算的路程不是同一个起点。最远一件按直线下界计，不含绕行，实走耗时待校准。
+            </p>
           </div>
 
           <div className="map-ledger-total-bar" data-testid="map-relic-income-total">

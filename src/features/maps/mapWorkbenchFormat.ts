@@ -2,7 +2,7 @@
  * 1v1 地图物理工作台格式化、口径微标映射、深链安全守卫与破墙展示筛选（issue 1867 / issue 1868）。
  * 零 React，与 mapWorkbenchViewModel.ts 协同确保单文件严格 <= 420 行。
  */
-import type { DistanceTier, MapPhysicalModel, ProvenanceKind } from '../../domain/mapModel';
+import type { DistanceMeasurementBasis, DistanceTier, MapPhysicalModel, ProvenanceKind } from '../../domain/mapModelTypes';
 import type { Cost } from '../../domain/types';
 
 export {
@@ -76,6 +76,19 @@ export function formatSeedLabel(seed: DistanceTier): string {
   return seed === 'min' ? '偏近' : seed === 'max' ? '偏远' : '典型';
 }
 
+export interface DistanceBasisBadgeMeta {
+  readonly label: string;
+  readonly tone: 'link' | 'warn' | 'neutral';
+}
+
+export function getDistanceBasisMeta(basis: DistanceMeasurementBasis | 'mixed' | 'unknown'): DistanceBasisBadgeMeta {
+  if (basis === 'rms_script_radius') return { label: '脚本半径', tone: 'link' };
+  if (basis === 'straight_line_lower_bound') return { label: '直线下界', tone: 'warn' };
+  if (basis === 'mixed') return { label: '情景估算 + 直线下界', tone: 'warn' };
+  if (basis === 'unknown') return { label: '待校准', tone: 'warn' };
+  return { label: '情景估算', tone: 'neutral' };
+}
+
 /** 扫描模型全部已登记 provenance，判断是否含待客户端校准或未知项（有任一即须同屏常显警示微标） */
 export function hasPendingCalibration(model: MapPhysicalModel): boolean {
   const kinds: ProvenanceKind[] = [
@@ -92,5 +105,6 @@ export function hasPendingCalibration(model: MapPhysicalModel): boolean {
     model.zones.center.relicProvenance.kind,
   ];
   for (const metric of Object.values(model.distances)) kinds.push(metric.provenance.kind);
+  if (model.backGoldReference) kinds.push(model.backGoldReference.provenance.kind);
   return kinds.some((k) => k === 'modeled_estimate' || k === 'unknown');
 }

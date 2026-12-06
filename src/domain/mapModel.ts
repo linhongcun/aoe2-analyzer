@@ -13,11 +13,14 @@ import { applyEffects, baseMods, RES_START, type Mods } from './buildSimEffects'
 import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
 import { FORAGE_BUSH_FOOD } from './customBuildPlanner/steadyState';
 import type { NaturalFoodConfig } from './customBuildPlanner/types';
+import { DEFAULT_MAP_HERD_PRESET_ID, resolveLivestockUnitFood, resolveMapHerdPreset } from './mapHerdPresets';
 import type {
   BuildingFootprint,
   KnownDistanceMetric,
   MapBarrierPermissions,
   MapBuildConstraints,
+  MapHerdPresetId,
+  MapHerdPresetSummary,
   MapPhysicalModel,
   MapStartingAssetSummary,
   MapZoneMineralSpec,
@@ -33,6 +36,7 @@ import type {
 import type { Trees } from './types';
 
 export * from './mapModelTypes';
+export * from './mapHerdPresets';
 
 export const STARTING_SCOUT_PRIORITY_IDS: readonly [2550, 1755, 751, 448] = [2550, 1755, 751, 448];
 
@@ -47,15 +51,18 @@ const RELIC_ESCORT_CASTLE_IDS = [546, 753, 2552, 448] as const;
 const RELIC_ESCORT_EARLY_IDS = [1755, 751, 2550, 448] as const;
 const BASE_START_RESOURCES = { food: 200, wood: 200, gold: 100, stone: 200 } as const;
 
-const DECAY_PROVENANCE: Provenance = {
-  kind: 'modeled_estimate',
-  version: 'DE Update 188329',
-  sourceRef: 'customBuildPlanner:DEFAULT_NATURAL_FOOD_DECAY',
-  unit: 'ratio',
-  conditions: '常规自然食物采集腐败参考比例（羊 10%、野猪 12%、浆果 0%、鹿 12%）',
-  summary: '采用与自定义开局规划器一致的默认腐败率估算可采净食物，实际损耗随微操变化。',
-  assumptions: ['羊按 10% 腐败、野猪按 12% 腐败、鹿按 12% 腐败、浆果 0% 腐败估算。'],
-};
+function buildDecayProvenance(herd: MapHerdPresetId): Provenance {
+  const herdWord = herd === 'cow' ? '牛' : '羊';
+  return {
+    kind: 'modeled_estimate',
+    version: 'DE Update 188329',
+    sourceRef: 'customBuildPlanner:DEFAULT_NATURAL_FOOD_DECAY',
+    unit: 'ratio',
+    conditions: `常规自然食物采集腐败参考比例（${herdWord} 10%、野猪 12%、浆果 0%、鹿 12%）`,
+    summary: '采用与自定义开局规划器一致的默认腐败率估算可采净食物，实际损耗随微操变化。',
+    assumptions: [`${herdWord}按 10% 腐败、野猪按 12% 腐败、鹿按 12% 腐败、浆果 0% 腐败估算。`],
+  };
+}
 
 function clampDecay(value: number | undefined, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
@@ -119,7 +126,8 @@ function readAnimalFood(key: 'sheep' | 'boar' | 'deer'): number {
 }
 
 export function resolveNaturalFoodUnitAmount(ref: NaturalFoodAmountRef): number {
-  if (ref === 'eco.animals.sheep.food') return readAnimalFood('sheep');
+  if (ref === 'eco.animals.sheep.food') return resolveLivestockUnitFood(ECO as unknown as EcoData, 'sheep');
+  if (ref === 'eco.civSupply.gurjaraMill.livestock.cow.food') return resolveLivestockUnitFood(ECO as unknown as EcoData, 'cow');
   if (ref === 'eco.animals.boar.food') return readAnimalFood('boar');
   if (ref === 'eco.animals.deer.food') return readAnimalFood('deer');
   return FORAGE_BUSH_FOOD;
@@ -248,18 +256,27 @@ function sumTileRanges(ranges: readonly TileRange[]): TileRange {
   );
 }
 
-export function summarizeZoneResources(model: MapPhysicalModel, options?: { civ?: string; decay?: Partial<NaturalFoodDecayRates> }): MapZoneResourceSummary {
+export function summarizeZoneResources(
+  model: MapPhysicalModel,
+  options?: { civ?: string; decay?: Partial<NaturalFoodDecayRates>; herd?: MapHerdPresetId },
+): MapZoneResourceSummary {
   const decayRates = mergeDecayRates(options?.decay);
   const nf = model.zones.inside.naturalFood;
+  const preset = resolveMapHerdPreset(model, options?.herd);
+  const activeHerd: MapHerdPresetId = preset?.id ?? DEFAULT_MAP_HERD_PRESET_ID;
   const kinds = ['sheep', 'boar', 'berries', 'deer'] as const;
   const naturalFoodItems: ZoneFoodItemSummary[] = kinds.map((kind) => {
-    const entry = nf[kind];
-    const unitFood = resolveNaturalFoodUnitAmount(entry.amountRef);
+    const baseEntry = nf[kind];
+    const entityId = kind === 'sheep' && preset ? preset.gaiaUnitId : baseEntry.entityId;
+    const count = kind === 'sheep' && preset ? preset.count : baseEntry.count;
+    const amountRef = kind === 'sheep' && preset ? preset.amountRef : baseEntry.amountRef;
+    const provenance = kind === 'sheep' && preset ? preset.provenance : baseEntry.provenance;
+    const unitFood = resolveNaturalFoodUnitAmount(amountRef);
     const decayRate = decayRates[kind];
     const grossFood: TileRange = {
-      min: entry.count.min * unitFood,
-      typical: entry.count.typical * unitFood,
-      max: entry.count.max * unitFood,
+      min: count.min * unitFood,
+      typical: count.typical * unitFood,
+      max: count.max * unitFood,
     };
     const keep = 1 - decayRate;
     const estimatedGatherableFood: TileRange = {
@@ -269,16 +286,28 @@ export function summarizeZoneResources(model: MapPhysicalModel, options?: { civ?
     };
     return {
       kind,
-      entityId: entry.entityId,
-      count: entry.count,
+      entityId,
+      count,
       unitFood,
       decayRate,
       grossFood,
       estimatedGatherableFood,
-      themeSubstitutable: entry.themeSubstitutable,
-      provenance: entry.provenance,
+      themeSubstitutable: baseEntry.themeSubstitutable,
+      provenance,
     };
   });
+  const livestockItem = naturalFoodItems[0]!;
+  const herdPreset: MapHerdPresetSummary | null = preset
+    ? {
+        id: preset.id,
+        shortLabelZh: preset.shortLabelZh,
+        unitZh: preset.unitZh,
+        count: preset.count.typical,
+        unitFood: livestockItem.unitFood,
+        grossFood: livestockItem.grossFood.typical,
+        netFoodTypical: livestockItem.estimatedGatherableFood.typical,
+      }
+    : null;
   const grossFood = sumTileRanges(naturalFoodItems.map((item) => item.grossFood));
   const estimatedGatherableFood = sumTileRanges(naturalFoodItems.map((item) => item.estimatedGatherableFood));
   const civ = options?.civ && civByEn(options.civ) ? options.civ : null;
@@ -306,8 +335,10 @@ export function summarizeZoneResources(model: MapPhysicalModel, options?: { civ?
   return {
     mapId: model.mapId,
     civ,
+    herd: activeHerd,
+    herdPreset,
     decayRates,
-    decayProvenance: DECAY_PROVENANCE,
+    decayProvenance: buildDecayProvenance(activeHerd),
     inside: {
       naturalFoodItems,
       grossFood,
@@ -328,19 +359,20 @@ export function summarizeZoneResources(model: MapPhysicalModel, options?: { civ?
 
 export function projectMapToNaturalFoodConfig(
   model: MapPhysicalModel,
-  options?: { deerCount?: number; decay?: Partial<NaturalFoodDecayRates> },
+  options?: { deerCount?: number; decay?: Partial<NaturalFoodDecayRates>; herd?: MapHerdPresetId },
 ): NaturalFoodConfig {
   const nf = model.zones.inside.naturalFood;
+  const preset = resolveMapHerdPreset(model, options?.herd);
   const decay = mergeDecayRates(options?.decay);
   const rawDeer = options?.deerCount ?? 0;
   const deerCount = Number.isFinite(rawDeer) && rawDeer >= 0 ? Math.floor(rawDeer) : 0;
   return {
-    sheep: nf.sheep.count.typical,
+    sheep: preset ? preset.count.typical : nf.sheep.count.typical,
     boar: nf.boar.count.typical,
     berries: nf.berries.count.typical,
     deerCount,
     animalFood: {
-      sheep: resolveNaturalFoodUnitAmount(nf.sheep.amountRef),
+      sheep: resolveNaturalFoodUnitAmount(preset ? preset.amountRef : nf.sheep.amountRef),
       boar: resolveNaturalFoodUnitAmount(nf.boar.amountRef),
       deer: resolveNaturalFoodUnitAmount(nf.deer.amountRef),
     },
@@ -353,7 +385,7 @@ export function projectMapToBuildConstraints(
   model: MapPhysicalModel,
   civ: string,
   ctx: { core: Pick<Core, 'buildingById'>; trees: Trees },
-  options?: { deerCount?: number; decay?: Partial<NaturalFoodDecayRates> },
+  options?: { deerCount?: number; decay?: Partial<NaturalFoodDecayRates>; herd?: MapHerdPresetId },
 ): MapBuildConstraints {
   const insideGold = summarizeMineralSpec(model.zones.inside.gold);
   const insideStone = summarizeMineralSpec(model.zones.inside.stone);

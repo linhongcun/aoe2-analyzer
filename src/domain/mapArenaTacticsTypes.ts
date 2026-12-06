@@ -11,7 +11,18 @@ import type {
   TravelTimeResult,
 } from './mapAnalysisTypes';
 import type { DedupedDefenderCaveat } from './mapAnalysisDisplay';
-import type { DistanceTier, MapPhysicalModel, MapStartingAssetSummary, MapZoneResourceSummary } from './mapModelTypes';
+import type {
+  DistanceTier,
+  MapBackGoldReference,
+  MapEnemyGoldPosition,
+  MapHerdPresetId,
+  MapHerdPresetSummary,
+  MapPhysicalModel,
+  MapStartingAssetSummary,
+  MapZoneResourceSummary,
+} from './mapModelTypes';
+
+export type { MapEnemyGoldPosition };
 
 export interface MapArenaTacticsInput {
   readonly model: MapPhysicalModel;
@@ -23,6 +34,8 @@ export interface MapArenaTacticsInput {
   readonly builders: number;
   readonly relics: number;
   readonly rmin: 10 | 20;
+  readonly herd?: MapHerdPresetId;
+  readonly goldpos?: MapEnemyGoldPosition;
   readonly castleOffenseMainGoldCoverage: RangeCoverageResult;
   readonly forwardDrop: ForwardDropLedgerResult;
   readonly breachWall: readonly BreachLedgerResult[];
@@ -38,6 +51,8 @@ export interface MapArenaTacticsInput {
 export interface ArenaCastleDropCardModel {
   readonly kind: 'castleDrop';
   readonly ageLocked: boolean;
+  readonly goldpos: MapEnemyGoldPosition;
+  readonly backGoldRef: MapBackGoldReference | null;
   readonly coverage: RangeCoverageResult;
   readonly forwardCastle: ForwardDropLedgerResult | null;
   readonly insideStoneCap: number | null;
@@ -96,6 +111,8 @@ export interface ArenaRelicControlCardModel {
 export interface ArenaInsideBoomCardModel {
   readonly kind: 'insideBoom';
   readonly freeEarlyEnclosure: boolean;
+  readonly herd: MapHerdPresetId;
+  readonly herdPreset: MapHerdPresetSummary | null;
   readonly naturalFoodBaseNet: number;
   readonly naturalFoodCivNet: number | null;
   readonly insideGoldCap: number | null;

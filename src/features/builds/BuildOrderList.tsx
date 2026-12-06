@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn, civs } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
+import { getMapPhysicalModel } from '../../data/mapModels';
 import { resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
-import type { DistanceTier } from '../../domain/mapModelTypes';
+import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
+import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
@@ -22,7 +24,7 @@ import './catalog.css';
 
 type ListMetaModule = typeof import('./listMeta');
 type MetaState = { civ: string; envKey: string; map: Record<string, ListMeta> };
-const CUSTOM_PARAM_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step'];
+const CUSTOM_PARAM_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step', 'herd'];
 
 let cachedListMetaMod: ListMetaModule | null = null;
 let pendingListMetaMod: Promise<ListMetaModule> | null = null;
@@ -132,10 +134,13 @@ function BuildCatalog({
   const selectMap = (mapId: string | null) => {
     clearAllMapNotices();
     const next = new URLSearchParams(sp);
-    if (mapId) next.set('map', mapId);
-    else {
+    if (mapId) {
+      next.set('map', mapId);
+      if (!hasMapHerdChoice(getMapPhysicalModel(mapId))) next.delete('herd');
+    } else {
       next.delete('map');
       next.delete('tier');
+      next.delete('herd');
     }
     setSp(next, { replace: true });
   };
@@ -261,7 +266,18 @@ function BuildCatalog({
         />
       </section>
 
-      <BuildMapEnvBar env={mapEnv} activeCivEn={activeCiv?.en ?? ''} statusNotice={mapStatusNotice} onSelectMap={selectMap} onSelectTier={selectTier} />
+      <BuildMapEnvBar
+        env={mapEnv}
+        activeCivEn={activeCiv?.en ?? ''}
+        activeHerd={
+          (isCustomMode && mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow'
+            ? 'cow'
+            : 'sheep') as MapHerdPresetId
+        }
+        statusNotice={mapStatusNotice}
+        onSelectMap={selectMap}
+        onSelectTier={selectTier}
+      />
 
       {!isPlannerWorkspace && listMetaError && (
         <div className="bo-load-error" role="alert">
@@ -326,18 +342,24 @@ export default function BuildOrderList() {
   const focusId = readBuildsFocus(location.state);
   useEffect(() => {
     if (!currentInvalid && !staleView && !needCleanMap) return;
-    const next = new URLSearchParams(sp);
-    if (currentInvalid) next.delete('bo');
-    if (staleView) next.delete('view');
-    if (needCleanMap) {
-      if (mapEnv.kind === 'unknown') next.delete('map');
-      next.delete('tier');
-    }
     const nextState: Record<string, unknown> = { ...((location.state as Record<string, unknown> | null) ?? {}) };
     if (currentInvalid) nextState.buildsInvalidBo = true;
     if (mapEnv.kind === 'unknown' && mapEnv.notice) nextState.buildsInvalidMapNotice = mapEnv.notice;
-    setSp(next, { replace: true, state: Object.keys(nextState).length ? nextState : location.state });
-  }, [currentInvalid, staleView, needCleanMap, mapEnv.kind, mapEnv.notice, sp, setSp, location.state]);
+    setSp(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (currentInvalid) next.delete('bo');
+        if (staleView) next.delete('view');
+        if (needCleanMap) {
+          if (mapEnv.kind === 'unknown') next.delete('map');
+          next.delete('tier');
+          if (mapEnv.kind !== 'modeled') next.delete('herd');
+        }
+        return next;
+      },
+      { replace: true, state: Object.keys(nextState).length ? nextState : location.state },
+    );
+  }, [currentInvalid, staleView, needCleanMap, mapEnv.kind, mapEnv.notice, setSp, location.state]);
   const isTimeline = !!bo && buildOrders.some((b) => b.id === bo);
   const isCustomMode = !isTimeline && sp.get('mode') === 'custom';
   if (isTimeline)

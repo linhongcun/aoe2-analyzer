@@ -82,7 +82,19 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
   if (slotA.conditions.civ !== slotB.conditions.civ) conditionDiffs.push(`文明不同（${slotA.conditions.civZh} / ${slotB.conditions.civZh}）`);
   if (slotA.conditions.walkTiles !== slotB.conditions.walkTiles)
     conditionDiffs.push(`走距不同（${slotA.conditions.walkTiles} 格 / ${slotB.conditions.walkTiles} 格）`);
-  if (slotA.conditions.naturalFood !== slotB.conditions.naturalFood) conditionDiffs.push('自然食物/模板口径不同');
+  if (slotA.conditions.naturalFood !== slotB.conditions.naturalFood) {
+    if (
+      slotA.conditions.naturalFoodBaseKey !== undefined &&
+      slotA.conditions.naturalFoodBaseKey === slotB.conditions.naturalFoodBaseKey &&
+      slotA.conditions.herd !== slotB.conditions.herd &&
+      slotA.conditions.herdDisplay &&
+      slotB.conditions.herdDisplay
+    ) {
+      conditionDiffs.push(`起始牲畜不同（${slotA.conditions.herdDisplay} / ${slotB.conditions.herdDisplay}）`);
+    } else {
+      conditionDiffs.push('自然食物/模板口径不同');
+    }
+  }
   if (slotA.conditions.autoHouses !== slotB.conditions.autoHouses) conditionDiffs.push('自动补房设置不同');
   if (slotA.conditions.marketStrategy !== slotB.conditions.marketStrategy)
     conditionDiffs.push(`市场策略不同（${slotA.conditions.marketStrategy} / ${slotB.conditions.marketStrategy}）`);

@@ -11,6 +11,7 @@ import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { MapWorkbenchSlotContext } from '../mapWorkbenchContract';
 import { formatCostCompact, formatNumber, formatSeedLabel } from '../mapWorkbenchFormat';
+import { formatGoldposSyncLabel } from '../mapWorkbenchGoldpos';
 import { ArenaTacticBoundaryStrip, CastleDropCard, RelicControlCard, WallBreachCard } from './MapArenaTacticsCards';
 import './map-arena-tactics.css';
 
@@ -47,6 +48,8 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
         builders: state.builders,
         relics: state.relics,
         rmin: state.rmin,
+        herd: state.herd,
+        goldpos: state.goldpos,
         castleOffenseMainGoldCoverage: derived.castleOffenseMainGoldCoverage,
         forwardDrop: derived.forwardDrop,
         breachWall: derived.breachWall,
@@ -62,6 +65,11 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
   );
 
   const { castleDrop, wallBreach, relicControl, insideBoom, backForestCut } = tactics;
+  const herdShortLabel = insideBoom.herdPreset?.shortLabelZh ?? (state.herd === 'cow' ? '7 牛' : '8 羊');
+  const herdCount = insideBoom.herdPreset?.count ?? (state.herd === 'cow' ? 7 : 8);
+  const herdUnitFood = insideBoom.herdPreset?.unitFood ?? (state.herd === 'cow' ? 150 : 100);
+  const herdGrossFood = insideBoom.herdPreset?.grossFood ?? herdCount * herdUnitFood;
+  const goldposSyncLabel = formatGoldposSyncLabel(state.goldpos);
   const cutTargetAge: 3 | 4 = backForestCut.earliestAge <= 3 ? 3 : 4;
   const cutTargetAgeZh = AGE_ZH[cutTargetAge];
   const cutStatusPill =
@@ -94,7 +102,8 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
         <Icon name="info" className="ic map-wb-inline-ic" />
         <span>
           当前同步条件：<strong>{selfZh}</strong> vs <strong>{oppZh}</strong> · <span className="nw">{ageZh}时代</span> ·{' '}
-          <span className="nw">{seedZh}档位</span>｜不另设独立选择器，修改上方条件即刻刷新
+          <span className="nw">{seedZh}档位</span> · <span className="num nw">{herdShortLabel}</span> · <span className="nw">{goldposSyncLabel}</span>
+          ｜不另设独立选择器，修改上方条件即刻刷新
         </span>
       </div>
 
@@ -125,7 +134,10 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
                 <span className="map-tactic-k">墙内自然食物与封闭前提</span>
                 <strong className="map-tactic-v num nw">约 {formatNumber(insideBoom.naturalFoodBaseNet, 0)} 食物</strong>
                 <span className="map-tactic-sub">
-                  <span className="num nw">8 羊 · 2 猪 · 6 浆果 + 3–4 鹿</span>（含模型腐损估算）
+                  <span className="num nw">{herdShortLabel} · 2 猪 · 6 浆果 + 3–4 鹿</span>（含模型腐损估算）；其中牲畜{' '}
+                  <span className="num nw">
+                    {herdCount} × {herdUnitFood} = {formatNumber(herdGrossFood, 0)} 毛食物
+                  </span>
                   {insideBoom.naturalFoodCivNet !== null && (
                     <>
                       {' '}
@@ -152,7 +164,7 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
             <ArenaTacticBoundaryStrip title="未建模实战变量" items={insideBoom.boundaries} />
           </div>
           <div className="map-tactic-footer">
-            <span className="note">一键携竞技场 1v1 约束、当前文明与生成档位进入开局规划器测算墙内矿枯竭拐点。</span>
+            <span className="note">一键携竞技场 1v1 约束、当前文明、生成档位与起始牲畜进入开局规划器测算墙内矿枯竭拐点。</span>
             <div className="map-tactic-footer-actions">
               <Link className="map-tactic-link is-primary" to={insideBoom.customPlannerLink}>
                 <span>带竞技场条件进入自定义规划</span>

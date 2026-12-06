@@ -1,4 +1,36 @@
-/* 板块一：2D 比例拓扑图 SVG 与射程覆盖检视面板样式（issue 1867，从 map-workbench.css 按职责拆出）。 */
+/* 板块一：2D 比例拓扑图 SVG、侦察控制行与射程覆盖检视面板样式（issue 1867 / issue 1908）。 */
+
+.map-wb-scout-row {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.map-wb-scout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: end;
+}
+.map-wb-scout-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+@media (min-width: 560px) {
+  .map-wb-scout-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-wb-scout-note {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 960px) {
+  .map-wb-scout-grid {
+    grid-template-columns: 0.7fr 1.05fr 1.85fr;
+  }
+  .map-wb-scout-note {
+    grid-column: auto;
+  }
+}
 
 .map-wb-spatial-grid {
   display: grid;
@@ -51,6 +83,14 @@
   stroke: var(--color-text);
   stroke-width: 0.9;
 }
+.map-topo-res-gold.is-ghost {
+  fill-opacity: 0.35;
+  stroke-dasharray: 3 2;
+}
+.map-topo-res-gold.is-back-sample {
+  fill-opacity: 0.7;
+  stroke-dasharray: 3 2;
+}
 .map-topo-res-stone {
   fill: var(--res-stone);
   stroke: var(--color-text);
@@ -99,6 +139,11 @@
   stroke: var(--color-accent);
   stroke-width: 2;
   stroke-dasharray: 5 3;
+}
+.map-topo-range-circle.is-conditional {
+  fill: var(--color-warn-soft);
+  stroke: var(--color-warn);
+  stroke-dasharray: 6 4;
 }
 .map-topo-anchor-dot {
   fill: var(--color-accent);
@@ -199,6 +244,13 @@
   border-radius: var(--radius-pill);
   background: var(--color-accent-soft);
   border: 1.5px dashed var(--color-accent);
+}
+.map-topo-swatch-gold-ghost,
+.map-topo-swatch-gold-back {
+  border-radius: var(--radius-pill);
+  background: var(--res-gold);
+  border: 1.5px dashed var(--color-text);
+  opacity: 0.55;
 }
 
 /* 射程覆盖面板 */
@@ -344,6 +396,12 @@
 .map-range-reason {
   font-size: var(--fs-xs);
   color: var(--color-muted);
+}
+.map-range-subnote {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.45;
 }
 .map-range-margin {
   font-size: var(--fs-xs);

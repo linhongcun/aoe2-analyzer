@@ -52,7 +52,9 @@ export function SaveBuildDialogBar({
         name,
         goal,
         simParams: goal.simParams,
-        ...(draft.mapId ? { mapEnv: { mapId: draft.mapId, tier: draft.tier } } : {}),
+        ...(draft.mapId
+          ? { mapEnv: { mapId: draft.mapId, tier: draft.tier, ...(draft.herd === 'cow' ? { herd: 'cow' as const } : {}) } }
+          : {}),
         modelVersion: MODEL_VERSION,
         dataPatch: currentDataPatchLabel(),
       },

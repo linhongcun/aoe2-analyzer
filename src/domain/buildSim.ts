@@ -168,6 +168,15 @@ export interface EcoData {
   ageReq?: Record<string, { tech: number; req: AgeReqNode | null }>;
   /** 猎物/家畜所含食物（.dat unit 资源储量；#42 哥特猎物倍率的基数） */
   animals?: Record<string, { unit: number; food: number }>;
+  /** 文明专属供给（含固定 .dat Gaia 594 羊 / 705 牛单体食物真源） */
+  civSupply?: {
+    readonly gurjaraMill?: {
+      readonly livestock?: {
+        readonly sheep?: { readonly unit: number; readonly food: number };
+        readonly cow?: { readonly unit: number; readonly food: number };
+      };
+    };
+  };
 }
 /** 前置条件树：{n, of} = of 中至少 n 项满足；{b} = 任一建筑已建成；{civ} = 本文明自动满足（如高棉） */
 export type AgeReqNode = { n: number; of: AgeReqNode[] } | { b: number[]; zh: string } | { civ: string[] };

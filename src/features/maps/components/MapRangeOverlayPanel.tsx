@@ -4,14 +4,17 @@
  */
 import type { Core } from '../../../data';
 import type { RangeCoverageStatus } from '../../../domain/mapAnalysis';
+import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
 import type { Trees } from '../../../domain/types';
 import { BuildingIcon, TechIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { defaultOverlayFor } from '../mapAnalysisParams';
 import type { MapAnalysisState, MapOverlayBuilding, MapOverlayPosition, MapRangeTargetRow, MapWorkbenchActions } from '../mapWorkbenchContract';
+import { getEnemyMainGoldRangeBadge } from '../mapWorkbenchGoldpos';
 import { formatNumber, formatSeedLabel, formatSignedTiles, isBuildingAvailableAt, type RangeTechOption } from '../mapWorkbenchViewModel';
 
 export interface MapRangeOverlayPanelProps {
+  readonly model?: MapPhysicalModel;
   readonly core: Core;
   readonly trees: Trees;
   readonly state: MapAnalysisState;
@@ -37,6 +40,7 @@ function buildingSubLabel(id: '82' | '79' | '1665', available: boolean, civ: str
 }
 
 export function MapRangeOverlayPanel({
+  model,
   core,
   trees,
   state,
@@ -81,7 +85,102 @@ export function MapRangeOverlayPanel({
   const defaultBuildingId = defaultOverlayFor(state.civ, state.age);
   const defaultBuildingZh = core.buildingById[Number(defaultBuildingId)]?.zh ?? defaultBuildingId;
 
+  const renderEnemyMainGoldDetail = (row: MapRangeTargetRow) => {
+    const res = row.result;
+    const sample = model?.backGoldReference?.sample;
+    const wallThick = model?.backGoldReference?.wallThicknessTiles ?? 1;
+    const nearSide = sample?.nearestSideWallTiles ?? 17.46;
+    const gateWall = sample?.enemyFacingGateWallTiles ?? 27;
+    const nearAcross = sample?.nearestSideWallAcrossTiles ?? 18.46;
+    const gateAcross = sample?.enemyFacingGateWallAcrossTiles ?? 28;
+    const effRange = res.effectiveRange;
+
+    if (state.goldpos === 'back') {
+      return (
+        <>
+          <div className="map-range-row-meta">
+            <span className="map-range-dist">
+              录像样本（<span className="num nw">1 局 1 家</span>）：距最近侧墙 <span className="num nw">{nearSide.toFixed(2)} 格</span>
+              ，距朝敌前门墙段 <span className="num nw">{gateWall.toFixed(2)} 格</span>；隔 <span className="num nw">{wallThick} 格</span>墙为{' '}
+              <span className="num nw">
+                {nearAcross.toFixed(2)} / {gateAcross.toFixed(2)} 格
+              </span>
+              。
+            </span>
+            <span className="map-range-margin nw">不判定</span>
+          </div>
+          <p className="map-range-subnote">背金距墙的多局分布待校准，这里不给覆盖结论。</p>
+        </>
+      );
+    }
+
+    if (res.status === 'unknown' || res.status === 'unavailable' || !res.marginByDistanceTier || !res.effectiveShotDistance) {
+      return (
+        <div className="map-range-row-meta">
+          <span className="map-range-reason">{res.reason ?? '当前条件下不可判定。'}</span>
+          <span className="map-range-margin nw">暂不可用</span>
+        </div>
+      );
+    }
+
+    const shot = res.effectiveShotDistance;
+    const currentMargin = res.marginByDistanceTier[state.seed];
+    let marginSuffix = '';
+    if (res.status === 'covered') marginSuffix = '（全档有余）';
+    else if (res.status === 'seedDependent') {
+      marginSuffix =
+        currentMargin >= 0 ? `（偏远 ${formatSignedTiles(res.marginByDistanceTier.max)}）` : `（偏近 ${formatSignedTiles(res.marginByDistanceTier.min)}）`;
+    }
+
+    if (state.goldpos === 'unknown') {
+      const unknownMarginTone = res.status === 'outOfRange' ? 'is-bad' : 'is-warn';
+      return (
+        <>
+          <div className="map-range-row-meta">
+            <span className="map-range-dist">
+              若为前金 · 隔 1 格石墙净距 · {seedLabel} <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
+              {' · 区间 '}
+              <span className="num nw">
+                {formatNumber(shot.min, 1)}–{formatNumber(shot.max, 1)} 格
+              </span>
+            </span>
+            <span className={`map-range-margin ${unknownMarginTone}`}>
+              当前 <span className="num nw">{formatSignedTiles(currentMargin)}</span>
+              {marginSuffix && <span className="nw">{marginSuffix}</span>}
+            </span>
+          </div>
+          <p className="map-range-subnote">
+            若为背金 · 前金模型不适用。录像样本隔墙 <span className="num nw">{nearAcross.toFixed(2)} 格</span>起，当前{' '}
+            <span className="num nw">{effRange !== null ? `${formatNumber(effRange, 1)} 格` : '—'}</span>
+            {effRange !== null && effRange >= nearAcross ? '须按实际位置核对。' : '够不到。'}
+          </p>
+        </>
+      );
+    }
+
+    const marginTone = res.status === 'covered' ? 'is-good' : res.status === 'seedDependent' ? 'is-warn' : 'is-bad';
+    return (
+      <>
+        <div className="map-range-row-meta">
+          <span className="map-range-dist">
+            已侦察前金 · 隔 1 格石墙净距 · {seedLabel} <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
+            {' · 区间 '}
+            <span className="num nw">
+              {formatNumber(shot.min, 1)}–{formatNumber(shot.max, 1)} 格
+            </span>
+          </span>
+          <span className={`map-range-margin ${marginTone}`}>
+            当前 <span className="num nw">{formatSignedTiles(currentMargin)}</span>
+            {marginSuffix && <span className="nw">{marginSuffix}</span>}
+          </span>
+        </div>
+        <p className="map-range-subnote">按贴主金前方最近石墙外缘、瞄准最近金矿格边缘判定。</p>
+      </>
+    );
+  };
+
   const renderRangeDetail = (row: MapRangeTargetRow) => {
+    if (row.id === 'mainGold') return renderEnemyMainGoldDetail(row);
     const res = row.result;
     if (res.status === 'unknown') {
       return (
@@ -237,7 +336,7 @@ export function MapRangeOverlayPanel({
 
           <ul className="map-range-target-list" data-testid="map-range-target-list">
             {rangeTargets.map((row) => {
-              const badge = STATUS_BADGE[row.result.status];
+              const badge = row.id === 'mainGold' ? getEnemyMainGoldRangeBadge(row.result.status, state.goldpos) : STATUS_BADGE[row.result.status];
               return (
                 <li key={row.id} className="map-range-target-row" data-target-id={row.id}>
                   <div className="map-range-row-top">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent 
 import { civByEn, type Core } from '../../../data';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
@@ -91,6 +92,7 @@ export function CustomBuildResult({
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
   const hasOverrides = hasCustomOverrides(draft.overrides);
   const mapModel = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
+  const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
   const mineReport = useMemo(() => {
     if (!mapModel || !timeline?.mineralExtraction) return null;
     const observationEndAt = result.trace?.observationEndAt ?? timeline.steps.at(-1)?.doneAt ?? 0;
@@ -164,6 +166,11 @@ export function CustomBuildResult({
             {mapModel && (
               <>
                 {mapModel.name} 1v1 · {BUILD_MAP_TIER_LABELS[draft.tier]} ·{' '}
+                {herdPreset && (
+                  <>
+                    <span className="num nw">{herdPreset.shortLabelZh}</span> ·{' '}
+                  </>
+                )}
               </>
             )}
             数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距 <span className="num nw">{walkLabel}</span> ·{' '}

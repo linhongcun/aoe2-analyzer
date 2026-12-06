@@ -150,7 +150,7 @@ describe('custom build planner validation', () => {
     if (!out.ok) return;
     expect(out.normalized.schemaVersion).toBe(CUSTOM_BUILD_SCHEMA_VERSION);
     expect(out.normalized.techs.loom).toBe('dark');
-    expect(out.normalized.mapFood).toEqual({ sheep: 8, boar: 2, berries: 6, deerCount: 0 });
+    expect(out.normalized.mapFood).toEqual({ herd: 'sheep', sheep: 8, sheepUnitFood: 100, boar: 2, berries: 6, deerCount: 0 });
     expect(out.normalized.maintenance).toEqual({ includeHouses: true, includeFarmReseed: true });
     expect(out.normalized.requiredBuildings).toEqual([{ buildingId: 101, count: 1 }]);
     const solved = planCustomBuild(ctxNoEco, base({ maxIterations: 2 }), { recordIterationTrace: false });

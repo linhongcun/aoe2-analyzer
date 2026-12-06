@@ -8,7 +8,9 @@ import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { MapWorkbenchActions, MapWorkbenchSlotContext } from '../mapWorkbenchContract';
-import { formatCostCompact, formatNumber, formatSignedTiles } from '../mapWorkbenchFormat';
+import { formatCostCompact, formatNumber } from '../mapWorkbenchFormat';
+import { getCastleDropStatusPill } from '../mapWorkbenchGoldpos';
+import { CastleDropRangeMetric, MapArenaGoldposPremise } from './MapArenaGoldposPremise';
 
 export function ArenaTacticBoundaryStrip({ title, items }: { title: string; items: readonly string[] }) {
   return (
@@ -39,17 +41,7 @@ export function CastleDropCard({
   builders: number;
   actions: Readonly<MapWorkbenchActions>;
 }) {
-  const shotDist = castleDrop.coverage.effectiveShotDistance?.[seed] ?? null;
-  const shotMargin = castleDrop.coverage.marginByDistanceTier?.[seed] ?? null;
-  const castleCoveredThisTier =
-    castleDrop.coverage.status === 'covered' || (castleDrop.coverage.status === 'seedDependent' && Boolean(castleDrop.coverage.coveredByDistanceTier?.[seed]));
-  const castleStatusPill = castleDrop.ageLocked
-    ? { tone: 'warn', text: '封建未解锁' }
-    : castleCoveredThisTier
-      ? { tone: 'good', text: castleDrop.coverage.status === 'seedDependent' ? '当前档位覆盖敌主金' : '射程压制敌主金' }
-      : castleDrop.coverage.status === 'seedDependent'
-        ? { tone: 'warn', text: '射程随种子档位波动' }
-        : { tone: 'neutral', text: '射程未覆敌主金' };
+  const castleStatusPill = getCastleDropStatusPill(castleDrop.ageLocked, castleDrop.goldpos, castleDrop.coverage, seed);
 
   return (
     <div className="map-tactic-card" data-tactics-card="castleDrop">
@@ -70,23 +62,9 @@ export function CastleDropCard({
           </div>
         ) : (
           <>
+            <MapArenaGoldposPremise goldpos={castleDrop.goldpos} onChangeGoldpos={(goldpos) => actions.patchState({ goldpos })} />
             <div className="map-tactic-metrics">
-              <div className="map-tactic-metric">
-                <span className="map-tactic-k">有效射程 vs 敌墙内主金</span>
-                <strong className="map-tactic-v num nw">
-                  {castleDrop.coverage.effectiveRange !== null ? `${formatNumber(castleDrop.coverage.effectiveRange, 1)} 格` : '—'} /{' '}
-                  {shotDist !== null ? `${formatNumber(shotDist, 1)} 格` : '—'}
-                </strong>
-                <span className="map-tactic-sub">
-                  {shotMargin !== null ? (
-                    <>
-                      格差 <span className="num nw">{formatSignedTiles(shotMargin)}</span>（{seedZh}档位跨墙）
-                    </>
-                  ) : (
-                    (castleDrop.coverage.reason ?? '—')
-                  )}
-                </span>
-              </div>
+              <CastleDropRangeMetric castleDrop={castleDrop} seed={seed} seedZh={seedZh} />
               <div className="map-tactic-metric">
                 <span className="map-tactic-k">
                   行军 + 施工合计（<span className="num nw">{builders} 名</span>村民）
@@ -114,6 +92,10 @@ export function CastleDropCard({
                   )}
                 </span>
               </div>
+            </div>
+            <div className="map-tactic-caveat">
+              <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+              <span>行军按直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。</span>
             </div>
             {castleDrop.civHighlights.length > 0 && (
               <ul className="map-tactic-notes">
@@ -305,14 +287,15 @@ export function RelicControlCard({
           <div className="map-tactic-stage">
             <h6>阶段 1 · 行军抢夺与交存（入库前不产金）</h6>
             <p className="map-tactic-stage-line">
-              探路骑兵至中场圣物：近点约{' '}
+              探路骑兵从己方最近城门出发：近侧圣物约{' '}
               <strong className="num nw">
                 {relicControl.escortNearest?.gameSeconds ? `${formatNumber(relicControl.escortNearest.gameSeconds[seed], 1)} 秒` : '—'}
-              </strong>{' '}
-              · 远点约{' '}
+              </strong>
+              （情景估算）· 全图最远圣物约{' '}
               <strong className="num nw">
                 {relicControl.escortFarthest?.gameSeconds ? `${formatNumber(relicControl.escortFarthest.gameSeconds[seed], 1)} 秒` : '—'}
               </strong>
+              （直线下界，不含绕行，实走待校准）
             </p>
             {relicControl.feudalMonkLocked ? (
               <p className="note">当前为封建时代，僧侣须城堡时代修道院解锁，入库前持续产金为 0。</p>

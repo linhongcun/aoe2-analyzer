@@ -4,6 +4,8 @@ import { ECO } from '../../data/eco';
 import { getMapPhysicalModel } from '../../data/mapModels';
 import { buildingAge, litTreeIds } from '../availabilityAge';
 import { FISHING_SHIP_UNIT_ID, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
+import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId, resolveLivestockUnitFood, resolveMapHerdPreset } from '../mapHerdPresets';
+import type { MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
 import { productionBuildings, productionTechAge, type ProductionConfig } from '../production';
 import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData, SimParams } from '../buildSim';
@@ -81,12 +83,19 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const targetAge = ([2, 3, 4].includes(goal.targetAge) ? goal.targetAge : 2) as 2 | 3 | 4;
 
   let mapContext: CustomBuildMapContext | null = null;
+  let mapModel: MapPhysicalModel | undefined;
+  let validContextHerd: MapHerdPresetId | undefined;
   if (goal.mapContext !== undefined) {
+    if (goal.mapContext.herd !== undefined) {
+      if (isMapHerdPresetId(goal.mapContext.herd)) validContextHerd = goal.mapContext.herd;
+      else errors.push(err('invalid_map_food', 'mapContext.herd', `起始牲畜预设「${String(goal.mapContext.herd)}」无效，仅支持 sheep 或 cow。`));
+    }
     const rawMapId = typeof goal.mapContext.mapId === 'string' ? goal.mapContext.mapId.trim() : '';
     const model = rawMapId ? getMapPhysicalModel(rawMapId) : undefined;
     if (!model) {
       errors.push(err('invalid_sim_params', 'mapContext.mapId', `地图环境「${rawMapId || '空'}」暂未建立物理模型。`));
     } else {
+      mapModel = model;
       const parsedTier = parseDistanceTier(goal.mapContext.tier);
       if (parsedTier.invalid) {
         errors.push(err('invalid_sim_params', 'mapContext.tier', `地图布局档位「${String(goal.mapContext.tier)}」无效。`));
@@ -95,6 +104,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       mapContext = {
         mapId: model.mapId,
         tier: parsedTier.tier,
+        ...(validContextHerd !== undefined ? { herd: validContextHerd } : {}),
         hasWater: goal.mapContext.hasWater ?? model.topology.hasWater,
         mineCaps: goal.mapContext.mineCaps ?? derivedCaps,
       };
@@ -234,7 +244,37 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   }
 
   const mf = goal.mapFood ?? {};
-  const mapFood = { sheep: mf.sheep ?? 8, boar: mf.boar ?? 2, berries: mf.berries ?? 6, deerCount: (mf.deerCount ?? 0) as 0 | 1 | 2 | 3 };
+  let validFoodHerd: MapHerdPresetId | undefined;
+  if (mf.herd !== undefined) {
+    if (isMapHerdPresetId(mf.herd)) validFoodHerd = mf.herd;
+    else errors.push(err('invalid_map_food', 'mapFood.herd', `起始牲畜预设「${String(mf.herd)}」无效，仅支持 sheep 或 cow。`));
+  }
+  if (validFoodHerd !== undefined && validContextHerd !== undefined && validFoodHerd !== validContextHerd) {
+    errors.push(err('invalid_map_food', 'mapFood.herd', 'mapFood.herd 与 mapContext.herd 冲突。'));
+  }
+  const herd: MapHerdPresetId = validFoodHerd ?? validContextHerd ?? DEFAULT_MAP_HERD_PRESET_ID;
+  const herdPreset = mapModel ? resolveMapHerdPreset(mapModel, herd) : null;
+  const defaultSheep = herdPreset ? herdPreset.count.typical : herd === 'cow' ? 7 : 8;
+  const explicitUnitFood = mf.sheepUnitFood ?? mf.animalFood?.sheep;
+  let sheepUnitFood: number;
+  if (explicitUnitFood !== undefined) {
+    if (typeof explicitUnitFood !== 'number' || !Number.isFinite(explicitUnitFood) || explicitUnitFood < 50 || explicitUnitFood > 500) {
+      errors.push(err('invalid_map_food', 'mapFood.sheepUnitFood', '起始牲畜单体食物量须为 50–500 的有限数。'));
+      sheepUnitFood = resolveLivestockUnitFood(eco, herd);
+    } else {
+      sheepUnitFood = explicitUnitFood;
+    }
+  } else {
+    sheepUnitFood = resolveLivestockUnitFood(eco, herd);
+  }
+  const mapFood = {
+    herd,
+    sheep: mf.sheep ?? defaultSheep,
+    sheepUnitFood,
+    boar: mf.boar ?? 2,
+    berries: mf.berries ?? 6,
+    deerCount: (mf.deerCount ?? 0) as 0 | 1 | 2 | 3,
+  };
   if (!int(mapFood.sheep, 0, 16) || !int(mapFood.boar, 0, 4) || !int(mapFood.berries, 0, 12) || ![0, 1, 2, 3].includes(mapFood.deerCount))
     errors.push(err('invalid_map_food', 'mapFood', '自然食物数量越界。'));
   const sp = goal.simParams ?? {};

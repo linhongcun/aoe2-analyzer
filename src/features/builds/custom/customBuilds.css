@@ -694,3 +694,22 @@
 .cbo-settings input[type='range'] {
   min-height: 44px;
 }
+.cbo-map-summary-group {
+  display: grid;
+  gap: 4px;
+}
+.cbo-map-summary-group .cbo-map-summary {
+  margin: 0;
+}
+.cbo-map-food-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cbo-map-food-label {
+  flex: 0 0 5em;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
