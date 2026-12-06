@@ -47,7 +47,7 @@ test('issue 36：护甲类别与新手关键词可从全局搜索打开', async 
   await page.keyboard.press('Control+k');
   const input = page.getByPlaceholder(/搜索文明、单位、科技/);
   await input.fill('冲击步兵');
-  const hits = page.locator('.cmdk-list li');
+  const hits = page.locator('.cmdk-list [role="option"]');
   await expect(hits.filter({ hasText: '鹰斥候' })).toBeVisible();
   await hits.filter({ hasText: '鹰斥候' }).click();
   await expect(page).toHaveURL(/#\/unit\/751$/);

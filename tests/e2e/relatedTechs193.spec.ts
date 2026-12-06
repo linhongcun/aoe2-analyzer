@@ -11,16 +11,13 @@ for (const width of [360, 375, 390, 1280])
         if (message.type() === 'error') errors.push(message.text());
       });
       await page.goto('./#/unit/38?tab=rel');
-      const related = page.locator('[role="tabpanel"]');
+      const related = page.locator('#unit-related [data-t="unit-related-techs"]');
       for (const id of [67, 435, 81, 39]) await expect(related.locator(`a[href="#/tech/${id}"]`)).toBeVisible();
       await expect(related).toContainText('已建模的数值科技');
       await expect(related.locator('a[href="#/tech/577"]')).toBeVisible();
       await expect(related).toContainText('马里');
       for (const link of await related.locator('a[href^="#/tech/"]').all()) expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
-      const side = page.locator('.dside [data-t="unit-related-techs"]');
-      await side.locator('summary').click();
-      await expect(side.locator('a[href^="#/tech/"]')).toHaveCount(await related.locator('a[href^="#/tech/"]').count());
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath(`knight-${theme}-${width}.png`), fullPage: true });

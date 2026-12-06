@@ -390,7 +390,7 @@ test('代表单位与特殊边界只按已核口径出现', async ({ page }) => 
   await page.locator('#unitciv').click();
   await expect.poll(async () => page.locator('.cp-panel [role="option"]').count()).toBeGreaterThan(40);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#unit').getByRole('link', { name: '单位 PK' })).toHaveCount(0);
+  await expect(page.locator('#unit').getByRole('link', { name: '单位 PK', exact: true })).toHaveCount(0);
   await expect(page.locator('#unit')).not.toContainText('在现网打开');
 });
 

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { formatHp } from '../../src/domain/hpFormat';
 
 for (const width of [360, 375, 390, 1280]) {
   for (const theme of ['light', 'dark']) {
@@ -66,8 +67,8 @@ test('四墙门的时代生命对照与未扩展页面', async ({ page }) => {
   ]) {
     await page.goto(`./#/building/${id}`);
     const panel = page.getByRole('region', { name: '升时代自动变化', exact: true });
-    await expect(panel.locator('[data-auto-before]')).toHaveText(Number(before).toFixed(2));
-    await expect(panel.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText(Number(after).toFixed(2));
+    await expect(panel.locator('[data-auto-before]')).toHaveText(formatHp(before!));
+    await expect(panel.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText(formatHp(after!));
   }
   for (const route of ['unit/569', 'unit/38', 'building/70', 'building/87']) {
     await page.goto(`./#/${route}`);

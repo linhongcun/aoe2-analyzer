@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import units from '../../data/game/units.json' with { type: 'json' };
+import { formatHp } from '../../src/domain/hpFormat';
 
 async function chooseCiv(page: Page, en: string) {
   await page.locator('#uciv').click();
@@ -49,7 +50,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(card).toHaveAttribute('data-unit-id', String(knight.id));
       await expect(card).toHaveAttribute('href', `#/unit/${knight.id}?civ=Franks`);
       await expect(card.locator('.unit-zh')).toHaveText(knight.zh);
-      await expect(card.locator('[data-stat="hp"] dd')).toHaveText(Number(knight.hp).toFixed(2));
+      await expect(card.locator('[data-stat="hp"] dd')).toHaveText(formatHp(knight.hp));
       await expect(page.locator('#ucnt')).toHaveText('1 / 163');
       for (const id of ['uciv', 'urole', 'udlc']) {
         const box = await page.locator(`#${id}`).boundingBox();

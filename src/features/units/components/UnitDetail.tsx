@@ -467,6 +467,8 @@ export default function UnitDetail() {
               u={u}
               owner={owner}
               alternate={alternate}
+              trees={trees}
+              treeWaiting={treeWaiting}
               workspace={workspace}
               showEngine={showEngine}
               contextCiv={context?.en}

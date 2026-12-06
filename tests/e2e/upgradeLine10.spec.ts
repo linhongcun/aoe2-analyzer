@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { formatHp } from '../../src/domain/hpFormat';
 import { expectedUnits657 as units, expectedSide657 } from './champi657Expected';
 
 test('#657 @1280 蔷琵单位详情提供两条同代参考入口', async ({ page }, info) => {
@@ -16,21 +17,22 @@ test('#657 @1280 蔷琵单位详情提供两条同代参考入口', async ({ pag
   await expect(page.getByRole('heading', { name: '蔷琵线参考对照', exact: true })).toBeVisible();
 });
 
-test('#10 波斯重装骑士：升级路线末级萨瓦尔带「萨瓦尔 · 波斯」灰色小标签', async ({ page }) => {
+test('#10 波斯重装骑士：升级路线末级萨瓦尔带「波斯」文明标签', async ({ page }) => {
   await page.goto('./#/unit/283/Persians');
-  const line = page.locator('.uline.vline');
-  const tag = line.locator('[data-t="uu-tag"]');
-  await expect(tag).toHaveText('萨瓦尔 · 波斯');
-  await expect(tag.locator('img.ico')).toHaveCount(1);
-  expect(await tag.evaluate((e) => getComputedStyle(e).fontSize)).toBe('12px');
-  await expect(line.locator('a.ulink', { hasText: '萨瓦尔' })).toHaveAttribute('href', /unit\/1813$/);
+  const line = page.locator('#unit-obtain .ud-line');
+  const savar = line.locator('a.ud-node', { hasText: '萨瓦尔' });
+  await expect(savar).toHaveAttribute('href', /unit\/1813$/);
+  await expect(savar.locator('img')).toHaveCount(1);
+  const meta = savar.locator('.ud-node-meta');
+  await expect(meta).toHaveText('波斯');
+  expect(await meta.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
 });
 
-test('#10 通用重装骑士：末级游侠，没有独特单位标签', async ({ page }) => {
+test('#10 通用重装骑士：末级游侠，没有独特单位文明标签', async ({ page }) => {
   await page.goto('./#/unit/283');
-  const line = page.locator('.uline.vline');
+  const line = page.locator('#unit-obtain .ud-line');
   await expect(line).toContainText('游侠');
-  await expect(line.locator('[data-t="uu-tag"]')).toHaveCount(0);
+  await expect(line.locator('.ud-node-meta')).toHaveCount(0);
 });
 
 const unitReferences657 = [
@@ -56,10 +58,22 @@ async function unitTransport657(page: Page) {
   });
   return log;
 }
-async function checkUnitTransport657(page: Page, log: Awaited<ReturnType<typeof unitTransport657>>, info: TestInfo) {
+async function checkUnitTransport657(
+  page: Page,
+  log: Awaited<ReturnType<typeof unitTransport657>>,
+  info: TestInfo,
+  options?: { allowRouteChunkFailure?: boolean },
+) {
   await info.attach('champi-unit-transport.json', { body: JSON.stringify({ ...log, aborted: [...log.aborted] }, null, 2), contentType: 'application/json' });
   expect(log.page).toEqual([]);
-  expect(log.console.filter((entry) => !(log.aborted.has(entry.url) && entry.text === 'Failed to load resource: net::ERR_FAILED'))).toEqual([]);
+  expect(
+    log.console.filter((entry) => {
+      if (log.aborted.has(entry.url) && entry.text === 'Failed to load resource: net::ERR_FAILED') return false;
+      if (options?.allowRouteChunkFailure && entry.text.includes('Failed to fetch dynamically imported module') && entry.text.includes('/assets/UnitDetail-'))
+        return false;
+      return true;
+    }),
+  ).toEqual([]);
   expect(log.failed.filter((entry) => !(log.aborted.has(entry.url) && entry.error === 'net::ERR_FAILED'))).toEqual([]);
   expect(await page.evaluate(() => (window as typeof window & { champiUnhandled?: string[] }).champiUnhandled ?? [])).toEqual([]);
 }
@@ -78,13 +92,13 @@ async function unitReferencesVisible657(page: Page) {
 async function basicUnit657(page: Page, id: number) {
   const unit = units.find((entry) => entry.id === id)!;
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
-  const cost = page.getByRole('region', { name: '造价与生产', exact: true });
+  const cost = page.locator('[data-t="catalog-cost"]');
   await expect(cost).toBeVisible();
   for (const amount of Object.values(unit.cost)) await expect(cost).toContainText(String(amount));
-  const stats = page.getByRole('region', { name: '基础属性', exact: true });
+  const stats = page.locator('#unit-core');
   await expect(stats).toBeVisible();
   for (const key of ['hp', 'atk', 'ma', 'pa', 'rng', 'spd'] as const)
-    await expect(stats.locator(`[data-stat="${key}"] [data-t="stat-value"]`)).toHaveText(key === 'hp' ? Number(unit[key]).toFixed(2) : String(unit[key]));
+    await expect(stats.locator(`[data-stat="${key}"] .ud-stat-val`)).toHaveText(key === 'hp' ? formatHp(unit[key]) : String(unit[key]));
 }
 
 test.describe('#657 current 单位详情参考与局部资源', () => {
@@ -101,7 +115,7 @@ test.describe('#657 current 单位详情参考与局部资源', () => {
         await expect(page.locator('#unit h1')).toContainText(unit.zh);
         await unitReferencesVisible657(page);
         expect(new URL(page.url()).hash).toBe(hash);
-        await expect(page.getByRole('tab', { name: '概览', exact: true })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
         await expect(page.getByTestId('champi-unit-entry')).not.toContainText('参考：不列颠');
       }
     });
@@ -111,7 +125,7 @@ test.describe('#657 current 单位详情参考与局部资源', () => {
       await page.goto(`./#${path}`);
       await expect(page.locator('#unit h1')).toBeVisible();
       await expect(page.getByTestId('champi-unit-entry')).toHaveCount(0);
-      await expect(page.locator('.uline.vline')).toBeVisible();
+      await expect(page.locator('#unit-obtain .ud-line')).toBeVisible();
     }
   });
 
@@ -164,8 +178,8 @@ test.describe('#657 current 单位详情参考与局部资源', () => {
 });
 
 for (const width of [360, 375, 390, 1280])
-  for (const chunk of ['units', 'trees'] as const)
-    test(`#657 @${width} native ${chunk}冷失败保留基本详情/局部tab，按钮重试不重置query`, async ({ browser, baseURL }, info) => {
+  for (const chunk of ['core', 'trees'] as const)
+    test(`#657 @${width} native ${chunk}冷失败保留基本详情/局部区块，按钮重试不重置query`, async ({ browser, baseURL }, info) => {
       const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width, height: 900 } });
       const page = await context.newPage();
       const log = await unitTransport657(page);
@@ -177,31 +191,39 @@ for (const width of [360, 375, 390, 1280])
           log.aborted.add(route.request().url());
           await route.abort('failed');
         });
-        await page.goto(`./#/unit/2552/Muisca/3/${selected.join(',')}/?tab=ov&me=Muisca&opp=Franks&probe=657`);
-        const alert = page.getByRole('alert');
-        await expect(alert).toContainText(chunk === 'trees' ? '科技树资料加载失败，基础资料仍可查看。' : '单位资料加载失败，当前地址保留。');
-        await expect.poll(() => log.failed.length).toBe(1);
-        expect(log.aborted.size).toBe(1);
-        const retry = page.getByRole('button', { name: chunk === 'trees' ? '重试科技树' : '重试资料', exact: true });
+        const expectedHash = `#/unit/2552/Muisca/3/${selected.join(',')}?tab=ov&me=Muisca&opp=Franks&probe=657`;
+        await page.goto(`./${expectedHash}`);
+        const alert = chunk === 'trees' ? page.locator('#unit-obtain [role="alert"]') : page.getByRole('alert');
+        await expect(alert).toContainText(chunk === 'trees' ? '科技树资料加载失败，目录资料仍可查看。' : '站点资源加载失败');
+        if (chunk === 'core') await expect(alert).toContainText(expectedHash);
+        await expect.poll(() => log.failed.length).toBeGreaterThanOrEqual(1);
+        expect(log.aborted.size).toBeGreaterThanOrEqual(1);
+        const retry = alert.getByRole('button', { name: chunk === 'trees' ? '重试科技树' : '刷新页面', exact: true });
         const box = (await retry.boundingBox())!;
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
-        expect((await new AxeBuilder({ page }).include('[role="alert"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include(chunk === 'trees' ? '#unit-obtain [role="alert"]' : '[role="alert"]')
+              .withTags(['wcag2a', 'wcag2aa'])
+              .analyze()
+          ).violations,
+        ).toEqual([]);
         await expect(page.getByTestId('champi-unit-entry')).toHaveCount(0);
         if (chunk === 'trees') {
           await basicUnit657(page, 2552);
           await page.locator('#unit h1').evaluate((element) => element.setAttribute('data-retry-identity', '657'));
-          const upgrade = page.locator('.sideblk').filter({ has: page.getByRole('heading', { name: '升级路线', exact: true }) });
-          await expect(upgrade.getByRole('link')).toHaveCount(0);
-          await expect(upgrade).toContainText('科技树资料暂不可用');
-          const related = page.locator('.sideblk').filter({ has: page.getByRole('heading', { name: '相关科技', exact: true }) });
+          const obtain = page.locator('#unit-obtain');
+          await expect(obtain.locator('.ud-line')).toHaveCount(0);
+          await expect(obtain).toContainText('科技树资料加载失败，目录资料仍可查看。');
+          const related = page.locator('#unit-related');
           await expect(related.locator('[data-t="unit-related-techs"]')).toHaveCount(0);
-          await page.getByRole('tab', { name: '科技模拟器', exact: true }).click();
+          await expect(related).toContainText('科技树资料加载失败，目录资料仍可查看。');
+          await page.locator('#unit-sim').getByRole('button', { name: '打开科技模拟器' }).click();
+          await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
           await expect(page.locator('#sim')).toHaveCount(0);
-          await expect(page.getByRole('tabpanel')).toContainText('科技树资料暂不可用');
-          await page.getByRole('tab', { name: '相关', exact: true }).click();
-          await expect(page.getByRole('tabpanel')).toContainText('科技树资料暂不可用');
-          await page.getByRole('tab', { name: '科技模拟器', exact: true }).click();
+          await expect(page.locator('#unit-sim')).toContainText('科技树资料加载失败，目录资料仍可查看。');
         } else await expect(page.locator('#unit, #sim')).toHaveCount(0);
         const failedUrl = page.url();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -215,7 +237,7 @@ for (const width of [360, 375, 390, 1280])
         expect(page.url()).toBe(failedUrl);
         if (chunk === 'trees') {
           await expect(page.locator('#unit h1')).toHaveAttribute('data-retry-identity', '657');
-          await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
           await expect(page.locator('#sim')).toBeVisible();
           await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Muisca');
           await expect(page.locator('#simage')).toHaveAttribute('data-value', '3');
@@ -225,16 +247,16 @@ for (const width of [360, 375, 390, 1280])
               inputs.map((input) => Number(input.closest('label')!.querySelector('a')!.getAttribute('href')!.split('/').at(-1))).sort((a, b) => a - b),
             );
           expect(actual).toEqual(selected);
-          await expect(page.locator('.uline.vline')).toBeVisible();
-          await expect(page.locator('.sideblk [data-t="unit-related-techs"]')).toBeVisible();
+          await expect(page.locator('#unit-obtain .ud-line')).toBeVisible();
+          await expect(page.locator('#unit-related [data-t="unit-related-techs"]')).toBeVisible();
         } else {
-          await expect(page.getByRole('tab', { name: '概览', exact: true })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
           await basicUnit657(page, 2552);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await page.screenshot({ path: info.outputPath(`champi-unit-${chunk}-${width}-recovered.png`), fullPage: true });
       } finally {
-        await checkUnitTransport657(page, log, info);
+        await checkUnitTransport657(page, log, info, { allowRouteChunkFailure: chunk === 'core' });
         await context.close();
       }
     });
@@ -285,15 +307,15 @@ for (const reject of [false, true])
         await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         if (leave) await expect(page.locator('#unit, .champi-unit-entry')).toHaveCount(0);
         else if (reject) {
-          await expect(page.getByRole('alert')).toContainText('科技树资料加载失败，基础资料仍可查看。');
+          await expect(page.locator('#unit-obtain [role="alert"]')).toContainText('科技树资料加载失败，目录资料仍可查看。');
           await expect(page.locator('#unit h1')).toContainText('精锐蔷琵战士');
-          await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
           await expect(page.locator('#sim, .champi-unit-entry')).toHaveCount(0);
           expect(new URL(page.url()).hash).toContain('probe=657');
         } else {
           await unitReferencesVisible657(page);
           await expect(page.locator('#unit h1')).toContainText('精锐蔷琵战士');
-          await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
           await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Muisca');
           await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
           expect(new URL(page.url()).hash).toContain('/unit/2554/Muisca/4/67');

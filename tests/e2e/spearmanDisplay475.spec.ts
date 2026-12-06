@@ -19,15 +19,15 @@ for (const width of [360, 375, 390, 1280])
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await page.goto('./#/unit/93');
-      await expect(page.locator('#unit .dhead h1')).toContainText('长矛兵');
-      await expect(page.locator('#unit .dhead-tags .tag').filter({ hasText: /^封建时代$/ })).toHaveCount(1);
-      await expect(page.locator('#unit p.note').filter({ hasText: /亚美尼亚[^。\n]*黑暗时代/ })).toHaveCount(1);
+      await expect(page.locator('#unit h1')).toContainText('长矛兵');
+      await expect(page.locator('#unit [data-t="display-age"]')).toContainText('封建时代');
+      await expect(page.locator('#unit [data-t="spear-age"]')).toContainText(/亚美尼亚[^。\n]*黑暗时代/);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: info.outputPath(`spearman-detail-${width}-${theme}.png`), fullPage: true });
 
       await page.goto('./#/unit/93/Armenians/1');
-      await expect(page.locator('#unit .dhead-tags .tag').filter({ hasText: /^黑暗时代$/ })).toHaveCount(1);
+      await expect(page.locator('#unit [data-t="display-age"]')).toContainText('黑暗时代');
       // The header can render before tree data and the simulator's URL-normalizing effect.
       // Finish that navigation before leaving. #550 keeps a path that already parses as the
       // same route, so #/unit/93/Armenians/1 stays without a trailing slash. Either form still opens this page.
