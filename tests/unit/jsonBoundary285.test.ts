@@ -135,7 +135,7 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     await expect(import('../../src/domain/scriptedUnmodeled')).rejects.toThrow(/数据.*校验/);
   });
 
-  it('1v1 地图物理模型预编译校验器接受当前载荷并拒绝非法溯源、坏日期或未知字段', async () => {
+  it('多规模地图物理模型预编译校验器接受当前载荷并拒绝非法溯源、坏日期、未知字段、4v4 特大尺寸与 3v3 缺内家角色', async () => {
     expect(validateMapModels(mapModels)).toBe(true);
     const badDate = structuredClone(mapModels);
     badDate.meta.checkedAt = '2099-01-01';
@@ -143,6 +143,17 @@ describe('#285 JSON 必须先校验再成为可信数据', () => {
     const badKind = structuredClone(mapModels) as unknown as { maps: { distances: { mainGoldToWallTiles: { provenance: { kind: string } } } }[] };
     badKind.maps[0]!.distances.mainGoldToWallTiles.provenance.kind = 'unknown';
     expect(validateMapModels(badKind)).toBe(false);
+    const bad4v4Huge = structuredClone(mapModels) as unknown as {
+      maps: { matchSize: string; sizePreset: string; topology: { widthTiles: number; heightTiles: number } }[];
+    };
+    const m4 = bad4v4Huge.maps.find((m) => m.matchSize === '4v4')!;
+    m4.sizePreset = 'huge';
+    m4.topology.widthTiles = 240;
+    m4.topology.heightTiles = 240;
+    expect(validateMapModels(bad4v4Huge)).toBe(false);
+    const bad3v3Roles = structuredClone(mapModels) as unknown as { maps: { matchSize: string; teamLayout: { availableRoles: string[] } }[] };
+    bad3v3Roles.maps.find((m) => m.matchSize === '3v3')!.teamLayout.availableRoles = ['flank'];
+    expect(validateMapModels(bad3v3Roles)).toBe(false);
     const extraField = { ...structuredClone(mapModels), leaked: true };
     expect(validateMapModels(extraField)).toBe(false);
     vi.doMock('../../data/game/mapModels.json', () => ({ default: badDate }));

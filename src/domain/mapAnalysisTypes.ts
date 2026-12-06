@@ -4,7 +4,16 @@
  */
 import type { Core } from '../data';
 import type { ConstructionConfig, ConstructionResult, ConstructionTask } from './construction';
-import type { BuildingFootprint, DistanceMetric, DistanceTier, TileRange } from './mapModelTypes';
+import type {
+  BuildingFootprint,
+  DistanceMetric,
+  DistanceTier,
+  MapMatchSize,
+  MapPlayerRole,
+  MapSpatialRoute,
+  MapSpatialRouteId,
+  TileRange,
+} from './mapModelTypes';
 import type { RelicAtheism, RelicIncomeConfig, RelicIncomeData, RelicIncomeResult } from './relicIncome';
 import type { SiegeConfig, SiegeResult, SiegeTargetAge } from './siege';
 import type { SimContext } from './simulator';
@@ -59,6 +68,28 @@ export interface ScoutWallReachResult {
   age: 1 | 2 | 3 | 4;
   scoutUnitId: number | null;
   travel: TravelTimeResult;
+}
+
+export interface SpatialRouteTravelTimeInput {
+  readonly role?: MapPlayerRole;
+  readonly routeId: MapSpatialRouteId;
+  readonly unitId: number;
+  readonly civ: string;
+  readonly age: 1 | 2 | 3 | 4;
+  readonly mode?: 'one_way' | 'round_trip';
+  readonly techIds?: readonly number[];
+  readonly effectiveSpeedOverride?: number;
+}
+
+export interface SpatialRouteTravelTimeResult {
+  readonly status: 'known' | 'unknown' | 'invalid';
+  readonly mapId: string;
+  readonly matchSize: MapMatchSize;
+  readonly role: MapPlayerRole | null;
+  readonly routeId: MapSpatialRouteId;
+  readonly route: MapSpatialRoute | null;
+  readonly travel: TravelTimeResult | null;
+  readonly reason: string | null;
 }
 
 export type RangeCoverageStatus = 'covered' | 'seedDependent' | 'outOfRange' | 'unknown' | 'unavailable';

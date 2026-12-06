@@ -214,7 +214,7 @@
       "generator": null,
       "pin": "manual",
       "check": [],
-      "tests": ["tests/unit/mapModel1866.test.ts"],
+      "tests": ["tests/unit/mapModel1866.test.ts", "tests/unit/mapMultiSize1951.test.ts"],
       "auditStatus": "manual-input"
     },
     {

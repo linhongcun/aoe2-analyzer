@@ -35,7 +35,7 @@ export const BUILD_MAP_TIER_LABELS: Readonly<Record<DistanceTier, string>> = {
   max: '偏远',
 };
 
-export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = MAP_MODELS;
+export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter((model) => model.matchSize === '1v1'));
 
 export function parseDistanceTier(raw: string | null | undefined): { tier: DistanceTier; invalid: boolean } {
   if (raw === null || raw === undefined || raw === '') return { tier: 'typical', invalid: false };
