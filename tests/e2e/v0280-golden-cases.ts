@@ -54,12 +54,12 @@ export const PK: PageCase[] = [
 
 // ---------- 模拟器：单位科技模拟器 6 组 + 建筑模拟 3 组 ----------
 export const SIM: PageCase[] = [
-  { id: 'sim:knight-franks-default', url: './#/unit/38/Franks/4', sel: '#sim' },
-  { id: 'sim:knight-franks-full', url: './#/unit/38/Franks/4/39,67,81,68,82,75,80/', sel: '#sim' },
-  { id: 'sim:knight-franks-full-team', url: './#/unit/38/Franks/4/39,67,81,68,82,75,80/13', sel: '#sim' },
-  { id: 'sim:arbalester-britons', url: './#/unit/492/Britons/4', sel: '#sim' },
-  { id: 'sim:hca-mongols', url: './#/unit/474/Mongols/4', sel: '#sim' },
-  { id: 'sim:champion-japanese-castle', url: './#/unit/567/Japanese/3', sel: '#sim' },
+  { id: 'sim:knight-franks-default', url: './#/unit/38/Franks/4?tab=sim', sel: '#sim' },
+  { id: 'sim:knight-franks-full', url: './#/unit/38/Franks/4/39,67,81,68,82,75,80/?tab=sim', sel: '#sim' },
+  { id: 'sim:knight-franks-full-team', url: './#/unit/38/Franks/4/39,67,81,68,82,75,80/13?tab=sim', sel: '#sim' },
+  { id: 'sim:arbalester-britons', url: './#/unit/492/Britons/4?tab=sim', sel: '#sim' },
+  { id: 'sim:hca-mongols', url: './#/unit/474/Mongols/4?tab=sim', sel: '#sim' },
+  { id: 'sim:champion-japanese-castle', url: './#/unit/567/Japanese/3?tab=sim', sel: '#sim' },
   { id: 'sim:building-82-britons', url: './#/building/82?tab=sim&civ=Britons', sel: 'main' },
   { id: 'sim:building-79-britons-techs', url: './#/building/79?tab=sim&civ=Britons&age=3&techs=199,200', sel: 'main' },
   { id: 'sim:building-234-georgians', url: './#/building/234?tab=sim&civ=Georgians&age=3&techs=923', sel: 'main' },

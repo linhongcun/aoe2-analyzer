@@ -1,151 +1,24 @@
-import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
-import { formatAttackDelaySeconds } from '../../../domain/attackDelayFormat';
 import { entityCivLink } from '../../../domain/civRoute';
-import { DPS_UNAVAILABLE_REASON, mainAttackType } from '../../../domain/duel';
-import { formatHp } from '../../../domain/hpFormat';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { DEFAULT_AGE, fmtClock, gatherModel, realCost } from '../../../domain/realCost';
 import type { UnitRelatedTech } from '../../../domain/relatedTechs';
+import { baseStats } from '../../../domain/simulator';
 import { perUnitCost, perUnitTime, unitTrainCount } from '../../../domain/trainBatch';
 import type { Cost, Unit } from '../../../domain/types';
-import { fmtTrim2, type UnitCorePreviewResult, type UnitCoreStatDelta } from '../../../domain/unitCorePreview';
+import type { UnitCorePreviewResult } from '../../../domain/unitCorePreview';
 import type { discountView } from '../../../domain/unitDetailView';
+import { buildUnitPortraitDps, buildUnitPortraitRadar, unitHasAttack } from '../../../domain/unitPortrait';
 import { BuildingIcon, CostView, TechLink } from '../../../shared/ui/art';
-import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { Icon } from '../../../shared/ui/Icon';
 import { PairBadge } from '../../../shared/ui/PairTrainingHint';
-import { RangeB, rangeB } from '../../../shared/ui/RangeB';
-import { RangeHelp } from '../../../shared/ui/RangeHelp';
 import { Basis } from '../../../shared/ui/RealCost';
 import { minus } from '../../../shared/utils/minus';
 import { DisplayedReloadNote } from './DisplayedReloadNote';
-import { CoreDeltaParts } from './unitCoreDeltaParts';
-
-function CoreBaseRef({ delta }: { delta: UnitCoreStatDelta }) {
-  return (
-    <span className="ud-core-base-ref">
-      基础 <span className="num nw">{delta.baseText}</span>
-    </span>
-  );
-}
-function previewSub(delta: UnitCoreStatDelta | null, extra?: ReactNode): ReactNode {
-  if (!delta) return extra ?? null;
-  return (
-    <>
-      {extra}
-      {extra ? ' · ' : ''}
-      <CoreBaseRef delta={delta} />
-    </>
-  );
-}
-
-export function StatTile({
-  icon,
-  label,
-  value,
-  deltas,
-  sub,
-  action,
-  stat,
-}: {
-  icon: IconName;
-  label: string;
-  value: ReactNode;
-  deltas?: ReactNode;
-  sub?: ReactNode;
-  action?: ReactNode;
-  stat: string;
-}) {
-  return (
-    <div className={action ? 'ud-stat has-action' : 'ud-stat'} data-stat={stat}>
-      <div className="ud-stat-lab">
-        <Icon name={icon} />
-        {label}
-      </div>
-      <div className="ud-stat-val">{value}</div>
-      {deltas}
-      {sub ? <div className="ud-stat-sub">{sub}</div> : null}
-      {action}
-    </div>
-  );
-}
-
-export function EliteDelta({ n, hp, lower }: { n: number | undefined; hp?: boolean; lower?: boolean }) {
-  if (n == null || n === 0) return null;
-  const good = lower ? n < 0 : n > 0;
-  const text = `${n > 0 ? '+' : ''}${hp ? formatHp(n) : Math.round(n * 100) / 100}`;
-  return (
-    <span className={good ? 'ud-up' : 'ud-down'}>
-      相对普通 <span className="num nw">{text}</span>
-    </span>
-  );
-}
-
-function CatalogAttackTiming({
-  u,
-  base,
-  elite,
-  hasAttack,
-  preview,
-}: {
-  u: Unit;
-  base: Unit;
-  elite: boolean;
-  hasAttack: boolean;
-  preview?: UnitCorePreviewResult;
-}) {
-  const packed = u.id === 331;
-  const canShowInterval = packed || hasAttack;
-  const delay = u.attackDelaySeconds;
-  const hasDelay = typeof delay === 'number' && Number.isFinite(delay) && delay >= 0;
-  const rof = preview?.rof;
-  const repeats = preview ? rof?.applicable === true : canShowInterval && u.rof > 0;
-  const rofValue = preview ? rof?.valueText : u.rof;
-  return (
-    <div className="ud-attack-timing" role="group" aria-label={preview ? preview.timingHeading : '目录基础攻击计时'}>
-      {hasAttack && !packed && (
-        <StatTile
-          icon="sword"
-          stat="attack-delay"
-          label="出手前摇"
-          value={hasDelay ? <span className="num nw">{formatAttackDelaySeconds(delay)} 秒</span> : <span className="ud-stat-reason">暂无数据</span>}
-          sub={hasDelay ? '从攻击动作开始到出手，不含弹道飞行时间。' : '当前形态未收录前摇秒数。'}
-        />
-      )}
-      <StatTile
-        icon="clock"
-        stat="rof"
-        label={packed ? '攻击间隔（展开态）' : '攻击间隔'}
-        value={
-          repeats ? (
-            <span className="num nw">
-              {rofValue}
-              {packed ? '秒' : ' 秒'}
-            </span>
-          ) : (
-            <span className="ud-stat-reason" data-t={canShowInterval ? 'rof-reason' : undefined}>
-              {canShowInterval ? DPS_UNAVAILABLE_REASON : '不适用：无普通攻击'}
-            </span>
-          )
-        }
-        deltas={repeats && rof?.delta ? <CoreDeltaParts parts={rof.delta.parts} /> : undefined}
-        sub={
-          repeats ? (
-            preview ? (
-              previewSub(rof?.delta ?? null)
-            ) : (
-              <>
-                {!packed && <div>连续攻击时，两次出手的间隔。</div>}
-                <EliteDelta n={elite && base.rof > 0 ? u.rof - base.rof : undefined} lower />
-              </>
-            )
-          ) : undefined
-        }
-      />
-    </div>
-  );
-}
+import { UnitCoreOutputStack } from './UnitCoreOutputStack';
+import { UnitCoreStatBars } from './UnitCoreStatBars';
+import { UnitRadarChart } from './UnitRadarChart';
 
 export function CatalogStats({
   u,
@@ -153,132 +26,33 @@ export function CatalogStats({
   elite,
   meleeForm,
   preview,
+  showRadar = false,
 }: {
   u: Unit;
   base: Unit;
   elite: boolean;
   meleeForm?: boolean;
   preview?: UnitCorePreviewResult;
+  showRadar?: boolean;
 }) {
-  const hasAttack = u.atk > 0 || u.atks.some(([, amount]) => amount > 0);
-  const hasRangeDelta = elite && u.rng !== base.rng;
-  const rangeLike = preview ? { rng: preview.grid.rng.value, rngB: preview.rngB ?? undefined } : u;
-  const minr = preview ? preview.minr : u.minr;
-  const rangeParts: ReactNode[] = [];
-  if (preview) {
-    if (rangeB(rangeLike) !== null) rangeParts.push(<RangeB key="rngb" u={rangeLike} />);
-    if (minr > 0) {
-      rangeParts.push(
-        <span key="minr">
-          最小射程 <span className="num nw">{fmtTrim2(minr)}</span>
-        </span>,
-      );
-    }
-    if (preview.grid.rng.delta) rangeParts.push(<CoreBaseRef key="base" delta={preview.grid.rng.delta} />);
-  }
-  const hasRangeSub = preview ? rangeParts.length > 0 : hasRangeDelta || rangeB(u) !== null || !!u.minr;
-  const rangeSub = hasRangeSub ? (
-    preview ? (
-      <>
-        {rangeParts.map((part, index) => (
-          <Fragment key={index}>
-            {index > 0 ? ' · ' : null}
-            {part}
-          </Fragment>
-        ))}
-      </>
-    ) : (
-      <>
-        <EliteDelta n={elite ? u.rng - base.rng : undefined} />
-        <RangeB u={u} />
-        {u.minr ? (
-          <span>
-            最小射程 <span className="num nw">{u.minr}</span>
-          </span>
-        ) : null}
-      </>
-    )
-  ) : undefined;
-  const cell = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los', fallback: number) =>
-    preview?.grid[key] ?? { value: fallback, valueText: String(fallback), delta: null };
-  const valueOf = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los', fallback: number, hp = false) => {
-    const row = cell(key, fallback);
-    return <span className="num nw">{preview ? row.valueText : hp ? formatHp(fallback) : fallback}</span>;
-  };
-  const deltaOfKey = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los') => cell(key, 0).delta;
-  const deltasOf = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los') => {
-    const delta = deltaOfKey(key);
-    return preview && delta ? <CoreDeltaParts parts={delta.parts} /> : undefined;
-  };
+  const hasAttack = unitHasAttack(u);
+  const baseStat = preview ? preview.baseStats : baseStats(u);
+  const dps = preview ? preview.dps : buildUnitPortraitDps(u, baseStat, baseStat, undefined, false);
+  const radar = preview ? preview.radar : buildUnitPortraitRadar(u, baseStat, baseStat, dps, false);
+
   return (
-    <div className="ud-stat-grid">
-      <StatTile
-        icon="heart"
-        stat="hp"
-        label="生命值"
-        value={valueOf('hp', u.hp, true)}
-        deltas={deltasOf('hp')}
-        sub={preview ? previewSub(deltaOfKey('hp')) : <EliteDelta n={elite ? u.hp - base.hp : undefined} hp />}
-      />
-      <StatTile
-        icon={mainAttackType(u) === '穿刺' ? 'bow-arrow' : 'sword'}
-        stat="atk"
-        label={u.id === 331 ? '攻击力（展开态）' : '攻击力'}
-        value={valueOf('atk', u.atk)}
-        deltas={deltasOf('atk')}
-        sub={
-          preview ? (
-            previewSub(deltaOfKey('atk'), meleeForm ? '近战攻击' : undefined)
-          ) : meleeForm ? (
-            '近战攻击'
-          ) : (
-            <EliteDelta n={elite ? u.atk - base.atk : undefined} />
-          )
-        }
-      />
-      <StatTile
-        icon="shield"
-        stat="ma"
-        label={u.id === 331 ? '近战护甲（打包态）' : '近战护甲'}
-        value={valueOf('ma', u.ma)}
-        deltas={deltasOf('ma')}
-        sub={preview ? previewSub(deltaOfKey('ma')) : <EliteDelta n={elite ? u.ma - base.ma : undefined} />}
-      />
-      <StatTile
-        icon="shield-half"
-        stat="pa"
-        label={u.id === 331 ? '穿刺护甲（打包态）' : '穿刺护甲'}
-        value={valueOf('pa', u.pa)}
-        deltas={deltasOf('pa')}
-        sub={preview ? previewSub(deltaOfKey('pa')) : <EliteDelta n={elite ? u.pa - base.pa : undefined} />}
-      />
-      <StatTile
-        icon="footprints"
-        stat="spd"
-        label={u.id === 331 ? '移动速度（打包态）' : '移动速度'}
-        value={valueOf('spd', u.spd)}
-        deltas={deltasOf('spd')}
-        sub={preview ? previewSub(deltaOfKey('spd')) : <EliteDelta n={elite ? u.spd - base.spd : undefined} />}
-      />
-      <StatTile
-        icon="crosshair"
-        stat="rng"
-        label={u.id === 331 ? '射程（展开态）' : '射程'}
-        value={valueOf('rng', u.rng)}
-        deltas={deltasOf('rng')}
-        sub={rangeSub}
-        action={<RangeHelp u={u} />}
-      />
-      <StatTile
-        icon="eye"
-        stat="los"
-        label="视野"
-        value={valueOf('los', u.los)}
-        deltas={deltasOf('los')}
-        sub={preview ? previewSub(deltaOfKey('los')) : <EliteDelta n={elite ? u.los - base.los : undefined} />}
-      />
-      <p className="ud-timing-head">{preview ? preview.timingHeading : '攻击节奏（目录基础值）'}</p>
-      <CatalogAttackTiming u={u} base={base} elite={elite} hasAttack={hasAttack} preview={preview} />
+    <div className="ud-core-portrait-col" data-t="unit-core-portrait-col">
+      {showRadar ? (
+        <div className="ud-radar-stage" id="unit-core-radar" data-t="unit-core-radar-stage">
+          <UnitRadarChart radar={radar} />
+          <UnitCoreOutputStack u={u} base={base} elite={elite} hasAttack={hasAttack} dps={dps} preview={preview} />
+        </div>
+      ) : (
+        <div className="ud-radar-stage is-no-radar">
+          <UnitCoreOutputStack u={u} base={base} elite={elite} hasAttack={hasAttack} dps={dps} preview={preview} showDps={false} />
+        </div>
+      )}
+      <UnitCoreStatBars u={u} base={base} elite={elite} meleeForm={meleeForm} archetype={radar.archetype} preview={preview} />
       <DisplayedReloadNote unit={u} hasAttack={hasAttack} />
     </div>
   );

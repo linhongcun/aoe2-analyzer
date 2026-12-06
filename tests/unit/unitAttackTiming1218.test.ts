@@ -20,7 +20,7 @@ describe('#1218 目录前摇读数', () => {
     const markup = stats(unit);
     expect(markup).toContain('当前形态未收录前摇秒数');
     expect(markup).toContain('暂无数据');
-    expect(markup).toContain('2 秒');
+    expect(markup).toContain('2.00 秒');
     expect(markup).not.toContain('35 秒');
   });
 

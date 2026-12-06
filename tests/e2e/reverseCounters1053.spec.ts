@@ -515,20 +515,15 @@ test('科技树待核对期间切换目标单位会隔离旧 PK 摘要完成状�
 test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明时代与形态', async ({ page }) => {
   const { panel } = await openBohemiansPk(page);
   let requests = 0;
+  let phase: 'abort' | 'gate' | 'pass' = 'abort';
   let announceRetry!: () => void;
   let releaseRetry!: () => void;
   const retryStarted = new Promise<void>((resolve) => (announceRetry = resolve));
   const retryGate = new Promise<void>((resolve) => (releaseRetry = resolve));
   await page.route(/\/assets\/trees-[^/]+\.js$/, async (route) => {
     requests++;
-    if (requests <= 2) {
-      await route.abort('failed');
-      return;
-    }
-    if (requests === 3) {
-      announceRetry();
-      await retryGate;
-    }
+    if (phase === 'abort') return route.abort('failed');
+    if (phase === 'gate') { phase = 'pass'; announceRetry(); await retryGate; }
     await route.continue();
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -537,7 +532,7 @@ test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明�
   await expect(summary.locator('a[data-t="reverse-counter-open-duel"]')).toHaveCount(0);
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   expect(requests).toBeGreaterThan(0);
-
+  phase = 'gate';
   await summary.getByRole('button', { name: '重试科技树' }).click();
   await retryStarted;
   await expect(summary.getByText('正在核对双方形态的可用性…')).toBeVisible();
@@ -545,7 +540,7 @@ test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明�
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   releaseRetry();
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
-  expect(requests).toBeGreaterThanOrEqual(3);
+  expect(requests).toBeGreaterThanOrEqual(2);
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
   await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
   await expect(panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' })).toHaveCount(1);

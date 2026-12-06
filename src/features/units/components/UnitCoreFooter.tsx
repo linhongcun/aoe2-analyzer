@@ -208,14 +208,16 @@ export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: Unit
       )}
       <div className="ud-core-footer-end">
         <p>
-          {preview.mode === 'civ-bonus'
-            ? '右侧造价卡维持目录基准；自定义勾选科技或切换对照文明请使用下方模拟器。'
-            : multiCiv
-              ? '已同步顶部文明上下文；右侧造价卡维持目录基准，自定义微调请前往下方模拟器。'
-              : '仅计入实际改变属性或造价的科技，不含弹道学/征招等无面板数值科技；右侧造价卡维持目录基准。'}
+          {preview.mode === 'custom'
+            ? '当前已选配置与下方完整科技模拟器实时同步；累计研究费、跨文明满科技对照与圣物调节见下方。'
+            : preview.mode === 'civ-bonus'
+              ? '右侧造价卡维持目录基准；累计研究费、跨文明满科技对照与圣物调节见下方模拟器。'
+              : multiCiv
+                ? '已同步顶部文明上下文；右侧造价卡维持目录基准，累计研究费与完整对照请前往下方模拟器。'
+                : '仅计入实际改变属性或造价的科技，不含弹道学/征招等无面板数值科技；右侧造价卡维持目录基准。'}
         </p>
         <button type="button" className="ud-btn ud-core-open-sim" data-t="unit-core-open-sim" onClick={onOpenSim}>
-          在下方科技模拟器微调
+          在下方科技模拟器展开完整分析
           <Icon name="arrow-right" />
         </button>
       </div>
