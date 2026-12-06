@@ -1,105 +1,9 @@
-/* issue 1829：文明详情右栏「文明档案」去重与套件速览样式（全语义令牌，零硬编码色值）。 */
-.civ-profile-list {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
+/* issue 1934：文明详情右栏「准备一局」卡片样式（全语义令牌，零硬编码色值）。 */
+.civ-profile-prep {
+  display: block;
 }
 
-.civ-profile-row {
-  display: grid;
-  gap: 2px;
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.civ-profile-row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.civ-profile-row dt {
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.civ-profile-row dd {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
-
-.civ-profile-row dd .num.nw {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.civ-profile-summary-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.civ-profile-count-num {
-  color: var(--color-accent);
-  font-weight: 700;
-}
-
-.civ-profile-pending {
-  color: var(--color-muted);
-}
-
-.civ-profile-kit-error {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-warn);
-  border-radius: var(--radius-md);
-  background: var(--color-warn-soft);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-
-.civ-profile-kit-error-ic {
-  width: 15px;
-  height: 15px;
-  margin-top: 2px;
-  flex-shrink: 0;
-  color: var(--color-warn);
-}
-
-.civ-profile-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.civ-profile-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-tag);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.civ-profile-tools-wrap {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
-}
-
+.civ-profile-section-title,
 .civ-profile-tools-title {
   margin: 0 0 var(--space-2);
   color: var(--color-muted);
@@ -108,26 +12,169 @@
   line-height: 1.4;
 }
 
-.civ-profile-tools {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+.civ-prep-link,
+.civ-read .civ-prep-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.civ-read .civ-profile-tools a.ds-cta-secondary {
-  padding: 0 var(--space-2);
+.civ-prep-link:hover,
+.civ-read .civ-prep-link:hover {
+  border-color: var(--color-accent);
+  background: var(--color-control);
   color: var(--color-text);
+}
+
+.civ-prep-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+
+.civ-profile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+
+.civ-prep-icon {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+}
+
+.civ-profile-icon .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.civ-prep-body,
+.civ-tool-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.civ-prep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.civ-prep-title,
+.civ-tool-name {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.civ-prep-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.4;
   white-space: nowrap;
 }
 
-.civ-read .civ-profile-tools a.ds-cta-secondary.civ-profile-compare {
-  border-color: var(--color-accent-border);
-  background: var(--color-surface);
-  color: var(--color-accent);
+.civ-prep-meta,
+.civ-tool-desc {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
 }
 
-.civ-read .civ-profile-tools a.ds-cta-secondary.civ-profile-compare:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+.civ-tool-desc .num.nw {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.civ-profile-chevron {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--color-chevron);
+}
+
+.civ-profile-tools-wrap {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.civ-profile-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.civ-profile-tools a.civ-tool-link,
+.civ-read .civ-profile-tools a.civ-tool-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.civ-profile-tools a.civ-tool-link:hover,
+.civ-read .civ-profile-tools a.civ-tool-link:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+  color: var(--color-text);
+}
+
+.civ-read .civ-prep-link:focus-visible,
+.civ-read .civ-profile-tools a.civ-tool-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 600px) and (max-width: 959px) {
+  .civ-profile-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
 }

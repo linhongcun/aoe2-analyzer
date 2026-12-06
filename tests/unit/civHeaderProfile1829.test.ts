@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { createElement, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { To } from 'react-router-dom';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 纯 JS 分层检查脚本，无类型声明
@@ -27,17 +28,16 @@ function staticClosure(entry: string): Set<string> {
   return seen;
 }
 
-function profileHtml(civ: Civ, state: 'pending' | 'error' | 'ready', uniqueUnitNames: readonly string[] = [], uniqueTechNames: readonly string[] = []) {
+function profileHtml(civ: Civ, formationCount: number, formationAges: readonly (2 | 3 | 4)[], formationsTo?: To) {
   return renderToStaticMarkup(
     createElement(
       StaticRouter,
       { location: `/civ/${civ.en}` },
       createElement(CivProfileCard, {
         civ,
-        uniqueUnitNames,
-        uniqueTechNames,
-        kitPending: state === 'pending',
-        kitError: state === 'error',
+        formationCount,
+        formationAges,
+        formationsTo,
       }),
     ),
   );
@@ -49,7 +49,7 @@ function copyHtml(variant?: 'icon') {
   return renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Aztecs' }, copy));
 }
 
-describe('issue 1829 文明页头主操作与档案数据完备性', () => {
+describe('issue 1829 / 1934 文明页头主操作与右栏「准备一局」去重', () => {
   it('全 56 文明身份、独特单位与独特科技数据完备且分布稳定', async () => {
     const core = await loadCore();
     expect(civs).toHaveLength(56);
@@ -80,41 +80,104 @@ describe('issue 1829 文明页头主操作与档案数据完备性', () => {
     expect(threeUnitCivs.sort()).toEqual(['Gurjaras', 'Shu', 'Wei', 'Wu']);
   });
 
-  it('CivProfileCard 三态去除重复身份、失败不现伪 0 且静态闭包保持冷加载隔离', () => {
+  it('CivProfileCard 渲染「准备一局」、阵容直达、海军/常规差异、0 套回退态与冷加载隔离', () => {
+    const saxons = civByEn('Saxons')!;
+    const armenians = civByEn('Armenians')!;
     const aztecs = civByEn('Aztecs')!;
-    const gurjaras = civByEn('Gurjaras')!;
-    const repeated = ['官方定位', '首发版本', '文明标签'];
+    const britons = civByEn('Britons')!;
+    const wu = civByEn('Wu')!;
+    const forbiddenCommon = [
+      '官方定位',
+      '首发版本',
+      '文明标签',
+      '文明档案',
+      '特色套件',
+      '正在统计…',
+      '套件暂未加载',
+      '独特单位',
+      '独特科技',
+      'civ-profile-kit-count',
+      'civ-profile-kit-error',
+      'civ-profile-chip',
+      'ds-cta-primary',
+    ];
 
-    const pending = profileHtml(aztecs, 'pending');
-    for (const text of repeated) expect(pending).not.toContain(text);
-    expect(pending).toContain('正在统计…');
-    expect(pending).not.toContain('独特单位');
-    expect(pending).not.toContain('独特科技');
+    // 1. 常规文明（撒克逊人：3 套帝王时代）
+    const saxonsHtml = profileHtml(saxons, 3, [4], { pathname: '/civ/Saxons', search: '?civList=dlc%3D13', hash: '#formations' });
+    for (const text of [...forbiddenCommon, '扈从部队', '神职人员招募', '盾墙', '海战']) {
+      expect(saxonsHtml).not.toContain(text);
+    }
+    expect(saxonsHtml).toContain('id="civ-profile-title"');
+    expect(saxonsHtml).toContain('准备一局');
+    expect(saxonsHtml).toContain('data-testid="civ-profile-prep"');
+    expect(saxonsHtml).toContain('本页配兵参考');
+    expect(saxonsHtml).toContain('data-testid="civ-profile-formations-jump"');
+    expect(saxonsHtml).toContain('href="/civ/Saxons?civList=dlc%3D13#formations"');
+    expect(saxonsHtml).toContain(
+      '<span class="civ-prep-title">推荐阵容</span> <span class="civ-prep-count num nw" data-testid="civ-profile-formations-count">3 套</span>',
+    );
+    expect(saxonsHtml).toContain('data-testid="civ-profile-formations-meta">帝王时代 · 含短板与实算</span>');
+    expect(saxonsHtml).toContain('id="civ-profile-tools-title"');
+    expect(saxonsHtml).toContain('带入工具实算 · 撒克逊人');
+    expect(saxonsHtml).toContain('role="group"');
+    expect(saxonsHtml).toContain('aria-labelledby="civ-profile-tools-title"');
+    expect(saxonsHtml).toContain('data-testid="civ-profile-tool-builds"');
+    expect(saxonsHtml).toContain('href="/builds?civ=Saxons"');
+    expect(saxonsHtml).toContain('开局流程</span> <span class="civ-tool-desc">看升时代时点与分步配村</span>');
+    expect(saxonsHtml).toContain('data-testid="civ-profile-tool-production"');
+    expect(saxonsHtml).toContain('href="/production?civ=Saxons"');
+    expect(saxonsHtml).toContain('持续生产</span> <span class="civ-tool-desc">算不停出兵所需村民配比</span>');
+    expect(saxonsHtml).toContain('data-testid="civ-profile-tool-train-total"');
+    expect(saxonsHtml).toContain('href="/production?mode=train-total&amp;civ=Saxons"');
+    expect(saxonsHtml).toContain('训练总价</span> <span class="civ-tool-desc">算指定兵量资源与训练耗时</span>');
+    expect(saxonsHtml).toContain('data-testid="civ-profile-tool-compare"');
+    expect(saxonsHtml).toContain('href="/compare?a=Saxons"');
+    expect(saxonsHtml).toContain('对照对手与陆战 <span class="num nw">7 维</span>客观能力');
 
-    const error = profileHtml(aztecs, 'error');
-    for (const text of repeated) expect(error).not.toContain(text);
-    expect(error).toContain('data-testid="civ-profile-kit-error"');
-    expect(error).toContain('套件暂未加载，可在下方重试');
-    expect(error).not.toContain('0 单位');
-    expect(error).not.toContain('0 科技');
-    expect(error).not.toContain('独特单位');
-    expect(error).not.toContain('独特科技');
-    for (const tool of ['builds', 'production', 'train-total', 'compare']) expect(error).toContain(`data-testid="civ-profile-tool-${tool}"`);
-    expect(error).toContain('role="group"');
-    expect(error).toContain('aria-labelledby="civ-profile-tools-title"');
+    // 2. 海军文明（亚美尼亚与吴：自动提示海战 6 维，零独特单位/科技名）
+    const armeniansHtml = profileHtml(armenians, 2, [4]);
+    for (const text of [...forbiddenCommon, '复合弓箭手', '牧师战士', '奇里乞亚舰队', '费雷特斯']) {
+      expect(armeniansHtml).not.toContain(text);
+    }
+    expect(armeniansHtml).toContain('带入工具实算 · 亚美尼亚');
+    expect(armeniansHtml).toContain('对照对手与陆战 <span class="num nw">7 维</span>、海战 <span class="num nw">6 维</span>');
+    expect(armeniansHtml).toContain('href="/compare?a=Armenians"');
 
-    const ready = profileHtml(gurjaras, 'ready', ['飞轮刃投掷手', '骆驼斥候', '施里瓦姆沙骑手'], ['刹帝利', '边防部队']);
-    for (const text of repeated) expect(ready).not.toContain(text);
-    expect(ready).toContain('<strong class="civ-profile-count-num">3</strong> 单位');
-    expect(ready).toContain('<strong class="civ-profile-count-num">2</strong> 科技');
-    for (const name of ['飞轮刃投掷手', '骆驼斥候', '施里瓦姆沙骑手', '刹帝利', '边防部队']) expect(ready).toContain(`class="civ-profile-chip">${name}</span>`);
-    expect(ready).toContain('快捷工具');
-    expect(ready).not.toContain('ds-cta-primary');
+    const wuHtml = profileHtml(wu, 2, [4]);
+    for (const text of [...forbiddenCommon, '剑士', '火焰弓箭手', '孙坚', '赤壁战术', '卧虎']) {
+      expect(wuHtml).not.toContain(text);
+    }
+    expect(wuHtml).toContain('带入工具实算 · 吴');
+    expect(wuHtml).toContain('对照对手与陆战 <span class="num nw">7 维</span>、海战 <span class="num nw">6 维</span>');
 
+    // 3. 多时代去重升序与单时代、无时代回退
+    const aztecsHtml = profileHtml(aztecs, 2, [4, 3, 4]);
+    expect(aztecsHtml).toContain('data-testid="civ-profile-formations-meta">城堡、帝王时代 · 含短板与实算</span>');
+    const britonsHtml = profileHtml(britons, 1, [2]);
+    expect(britonsHtml).toContain('data-testid="civ-profile-formations-count">1 套</span>');
+    expect(britonsHtml).toContain('data-testid="civ-profile-formations-meta">封建时代 · 含短板与实算</span>');
+    const noAgesHtml = profileHtml(britons, 1, []);
+    expect(noAgesHtml).toContain('data-testid="civ-profile-formations-meta">含主力配兵、短板与实算</span>');
+
+    // 4. formationCount === 0 防御回退态（无 0 套、无跳转链、无报错红框，四工具仍可用）
+    const emptyHtml = profileHtml(saxons, 0, []);
+    for (const text of forbiddenCommon) expect(emptyHtml).not.toContain(text);
+    expect(emptyHtml).toContain('data-testid="civ-profile-formations-empty"');
+    expect(emptyHtml).toContain('本页暂未整理参考阵容，可先查看下方科技树或使用工具实算。');
+    expect(emptyHtml).not.toContain('data-testid="civ-profile-formations-jump"');
+    expect(emptyHtml).not.toContain('data-testid="civ-profile-formations-count"');
+    expect(emptyHtml).not.toContain('0 套');
+    for (const tool of ['builds', 'production', 'train-total', 'compare']) {
+      expect(emptyHtml).toContain(`data-testid="civ-profile-tool-${tool}"`);
+    }
+
+    // 5. AC7 冷加载隔离：零静态导入 core.ts / RealCost / SimPanel / buildSim / civ_evaluation.json
     const closure = staticClosure('src/features/civs/components/CivProfileCard.tsx');
     expect(closure.has('src/data/core.ts')).toBe(false);
     expect(closure.has('src/shared/ui/RealCost.tsx')).toBe(false);
     expect(closure.has('src/shared/ui/sim/SimPanel.tsx')).toBe(false);
+    expect(closure.has('src/domain/buildSim.ts')).toBe(false);
+    expect(closure.has('data/content/civ_evaluation.json')).toBe(false);
   });
 
   it('CopyPageLink 默认变体字节级保留文字态，图标变体独立输出无障碍与轻提示结构', () => {

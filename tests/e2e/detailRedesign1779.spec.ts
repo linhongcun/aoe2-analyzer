@@ -33,14 +33,18 @@ async function assertNoOverflowAndNoNwWrap(page: Page, scope = 'main') {
 }
 
 test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
-  test('文明详情：右栏档案动态计数、.civ-read .num 不穿透证据弹层与时间线、14 列科技树全宽', async ({ page }) => {
+  test('文明详情：右栏「准备一局」去重、.civ-read .num 不穿透证据弹层与时间线、14 列科技树全宽', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openAt(page, '/civ/Britons', 'light');
     await expect(page.locator('#detail h1')).toContainText('不列颠');
     await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('身份');
-    await expect(page.getByTestId('civ-profile-card')).toBeVisible();
-    await expect(page.getByTestId('civ-profile-kit-count')).toContainText('单位');
-    await expect(page.getByTestId('civ-profile-kit-count')).toContainText('科技');
+    const profileCard = page.getByTestId('civ-profile-card');
+    await expect(profileCard).toBeVisible();
+    await expect(profileCard.locator('#civ-profile-title')).toHaveText('准备一局');
+    await expect(page.getByTestId('civ-profile-formations-count')).toHaveText('1 套');
+    for (const forbidden of ['长弓兵', '英皇侍卫', '战狼号', '单位 ·']) {
+      await expect(profileCard).not.toContainText(forbidden);
+    }
     // civ-tool-* 全页唯一归属 #more，不与右栏 civ-profile-tool-* 冲突
     await expect(page.getByTestId('civ-tool-builds')).toHaveCount(1);
     await expect(page.getByTestId('civ-profile-tool-builds')).toHaveCount(1);

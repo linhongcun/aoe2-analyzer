@@ -110,7 +110,8 @@ async function expectCopySuccess(page: Page, width: number, civEn = 'Aztecs') {
 }
 
 async function assertGeometry(page: Page, label: string) {
-  await expect(page.getByTestId('civ-profile-kit-count')).not.toContainText('正在统计…');
+  await expect(page.getByTestId('civ-profile-card')).toBeVisible();
+  await expect(page.locator('#kit .kit-row').first()).toBeVisible();
   const result = await page.evaluate(() => {
     const scopes = [...document.querySelectorAll<HTMLElement>('header.civ-identity, [data-testid="civ-profile-card"]')];
     let minFont = 99;
@@ -124,7 +125,7 @@ async function assertGeometry(page: Page, label: string) {
     }
     const controls = [
       ...document.querySelectorAll<HTMLElement>(
-        'header.civ-identity .civ-identity-actions a, header.civ-identity .civ-identity-actions button, [data-testid="civ-profile-card"] .civ-profile-tools a',
+        'header.civ-identity .civ-identity-actions a, header.civ-identity .civ-identity-actions button, [data-testid="civ-profile-card"] a',
       ),
     ]
       .filter((el) => {
@@ -308,44 +309,109 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
     }
   });
 
-  test('文明档案去重、1/2/3 单位极值、2x2 工具与 core 失败重试恢复', async ({ page }) => {
+  test('右栏「准备一局」去重、阵容直达、四工具语义、中屏 2x2 与文明切换同步', async ({ page }) => {
     const samples = [
-      ['Aztecs', '阿兹特克', '1 单位', ['豹勇士'], ['掷矛器', '荣冠战争']],
-      ['Armenians', '亚美尼亚', '2 单位', ['复合弓箭手', '牧师战士'], ['奇里乞亚舰队', '费雷特斯']],
-      ['Gurjaras', '瞿折罗', '3 单位', ['飞轮刃投掷手', '骆驼斥候', '施里瓦姆沙骑手'], ['刹帝利', '边防部队']],
-      ['Sicilians', '西西里', '1 单位', ['萨金特卫兵'], ['第一次十字军东征', '锁子甲']],
+      ['Saxons', '撒克逊人', '3 套', '帝王时代 · 含短板与实算', false, ['扈从部队'], ['神职人员招募', '盾墙']],
+      ['Armenians', '亚美尼亚', '2 套', '帝王时代 · 含短板与实算', true, ['复合弓箭手', '牧师战士'], ['奇里乞亚舰队', '费雷特斯']],
+      ['Wu', '吴', '2 套', '帝王时代 · 含短板与实算', true, ['剑士', '火焰弓箭手', '孙坚'], ['赤壁战术', '卧虎']],
+      ['Gurjaras', '瞿折罗', '2 套', '帝王时代 · 含短板与实算', false, ['飞轮刃投掷手', '骆驼斥候', '施里瓦姆沙骑手'], ['刹帝利', '边防部队']],
     ] as const;
-    for (const [en, zh, countText, units, techs] of samples) {
+    const commonForbidden = ['官方定位', '首发版本', '文明标签', '文明档案', '特色套件', '单位 ·', '独特单位', '独特科技', '正在统计…', '套件暂未加载'];
+    const readToolRects = () =>
+      page
+        .getByTestId('civ-profile-card')
+        .locator('.civ-profile-tools a')
+        .evaluateAll((els) =>
+          els.map((el) => ({
+            top: Math.round(el.getBoundingClientRect().top),
+            width: el.getBoundingClientRect().width,
+            height: el.getBoundingClientRect().height,
+          })),
+        );
+
+    for (const [en, zh, count, meta, naval, units, techs] of samples) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await openAt(page, `/civ/${en}`);
       const header = page.locator('header.civ-identity');
       await expect(header.locator('.civ-official')).toContainText('官方定位');
       await expect(header.locator('.civ-dlc')).toBeVisible();
       await expect(header.locator('.civ-tags .tag').first()).toBeVisible();
+      await expect(page.locator('aside[aria-label="准备一局"]')).toHaveCount(1);
       const card = page.getByTestId('civ-profile-card');
-      for (const duplicate of ['官方定位', '首发版本', '文明标签']) await expect(card).not.toContainText(duplicate);
-      await expect(page.getByTestId('civ-profile-kit-count')).toContainText(countText);
-      await expect(page.getByTestId('civ-profile-kit-count')).toContainText('2 科技');
-      for (const name of [...units, ...techs]) await expect(card.locator('.civ-profile-chip').filter({ hasText: name })).toHaveCount(1);
-      const chipWrap = await card.locator('.civ-profile-chip').evaluateAll((els) => els.map((el) => getComputedStyle(el).whiteSpace));
-      expect(chipWrap.every((value) => value === 'nowrap')).toBe(true);
-      const tools = await card.locator('.civ-profile-tools a').evaluateAll((els) =>
-        els.map((el) => {
-          const rect = el.getBoundingClientRect();
-          return { top: Math.round(rect.top), width: rect.width, height: rect.height };
-        }),
-      );
-      expect(tools).toHaveLength(4);
-      expect(new Set(tools.map((tool) => tool.top)).size).toBe(2);
-      expect(Math.max(...tools.map((tool) => tool.width)) - Math.min(...tools.map((tool) => tool.width))).toBeLessThanOrEqual(1);
-      expect(Math.min(...tools.map((tool) => tool.height))).toBeGreaterThanOrEqual(44);
-      await expect(page.getByTestId('civ-profile-tool-compare')).not.toHaveClass(/ds-cta-primary/);
+      await expect(card.locator('#civ-profile-title')).toHaveText('准备一局');
+      await expect(card.getByTestId('civ-profile-prep')).toContainText('本页配兵参考');
+      await expect(card.getByTestId('civ-profile-formations-jump')).toContainText('推荐阵容');
+      await expect(card.getByTestId('civ-profile-formations-count')).toHaveText(count);
+      await expect(card.getByTestId('civ-profile-formations-meta')).toHaveText(meta);
+      await expect(card.locator('#civ-profile-tools-title')).toHaveText(`带入工具实算 · ${zh}`);
+      await expect(card.locator('.civ-profile-chip')).toHaveCount(0);
+      await expect(card.getByTestId('civ-profile-kit-count')).toHaveCount(0);
+      for (const text of [...commonForbidden, ...units, ...techs]) await expect(card).not.toContainText(text);
+      for (const name of units) await expect(page.getByTestId('civ-unique-units')).toContainText(name);
+      for (const name of techs) await expect(page.getByTestId('civ-unique-techs')).toContainText(name);
+      for (const [testId, href] of [
+        ['civ-profile-tool-builds', `#/builds?civ=${en}`],
+        ['civ-profile-tool-production', `#/production?civ=${en}`],
+        ['civ-profile-tool-train-total', `#/production?mode=train-total&civ=${en}`],
+        ['civ-profile-tool-compare', `#/compare?a=${en}`],
+      ] as const) {
+        await expect(page.getByTestId(testId)).toHaveAttribute('href', href);
+        await expect(page.locator(`a[href="${href}"]`)).toHaveCount(2);
+      }
+      const compareLink = page.getByTestId('civ-profile-tool-compare');
+      await expect(compareLink).toContainText(naval ? '对照对手与陆战 7 维、海战 6 维' : '对照对手与陆战 7 维客观能力');
+      if (!naval) await expect(compareLink).not.toContainText('海战');
+      const toolRects = await readToolRects();
+      expect(toolRects).toHaveLength(4);
+      expect(new Set(toolRects.map((t) => t.top)).size).toBe(4);
+      expect(Math.min(...toolRects.map((t) => t.height))).toBeGreaterThanOrEqual(44);
+      const prepBox = await card.getByTestId('civ-profile-formations-jump').boundingBox();
+      expect(prepBox!.width).toBeGreaterThanOrEqual(44);
+      expect(prepBox!.height).toBeGreaterThanOrEqual(44);
+      await expect(card.locator('.ds-cta-primary')).toHaveCount(0);
       await expect(card.locator('.civ-profile-tools')).toHaveAttribute('role', 'group');
-      if (en === 'Gurjaras') expect(zh).toBe('瞿折罗');
     }
 
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openAt(page, '/civ/Saxons?civList=dlc%3D8');
+    await page.getByTestId('civ-profile-formations-jump').click();
+    await expect(page).toHaveURL(/#\/civ\/Saxons\?civList=dlc%3D8#formations$/);
+    await expect(page.locator('#formations-title')).toBeFocused();
+    await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('推荐阵容');
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const nav = document.querySelector('nav.civ-chapters');
+          const title = document.querySelector('#formations-title');
+          return nav && title ? title.getBoundingClientRect().top - nav.getBoundingClientRect().bottom : -999;
+        }),
+      )
+      .toBeGreaterThanOrEqual(8);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('#civ-head-switch').click();
+    const panel = page.locator('.civ-identity-actions .cp-panel');
+    await expect(panel).toBeVisible();
+    await panel.locator('.cp-q').fill('亚美尼亚');
+    await panel.locator('[role="option"][data-civ="Armenians"]').click();
+    await expect(page).toHaveURL(/#\/civ\/Armenians\?civList=dlc%3D8$/);
+    await expect(page.getByTestId('civ-profile-formations-count')).toHaveText('2 套');
+    await expect(page.locator('#civ-profile-tools-title')).toHaveText('带入工具实算 · 亚美尼亚');
+    await expect(page.getByTestId('civ-profile-tool-builds')).toHaveAttribute('href', '#/builds?civ=Armenians');
+    await expect(page.getByTestId('civ-profile-tool-compare')).toContainText('海战 6 维');
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openAt(page, '/civ/Armenians');
+    await expect(page.getByTestId('civ-profile-card')).toBeVisible();
+    const midTools = await readToolRects();
+    expect(midTools).toHaveLength(4);
+    expect(new Set(midTools.map((t) => t.top)).size).toBe(2);
+    expect(Math.max(...midTools.map((t) => t.width)) - Math.min(...midTools.map((t) => t.width))).toBeLessThanOrEqual(1);
+    expect(Math.min(...midTools.map((t) => t.height))).toBeGreaterThanOrEqual(44);
+    await assertGeometry(page, 'mid 768');
+
     await page.setViewportSize({ width: 390, height: 844 });
-    await openAt(page, '/civ/Gurjaras');
+    await openAt(page, '/civ/Saxons');
     await expect(page.getByTestId('civ-profile-card')).toBeVisible();
     await expect(page.locator('#techtree')).toBeVisible();
     const positions = await page.evaluate(() => {
@@ -354,9 +420,10 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
     });
     expect(positions.profile).toBeGreaterThan(positions.kit);
     expect(positions.profile).toBeLessThan(positions.tree);
+    await assertGeometry(page, 'narrow 390 Saxons');
   });
 
-  test('core 加载失败降级不现伪 0，重试后恢复真实套件', async ({ page }) => {
+  test('core 加载失败时右栏持续可用无套件报错，#kit 重试恢复完整套件', async ({ page }) => {
     let failures = 0;
     await page.route(/\/assets\/core-[^/]+\.js/, async (route) => {
       if (failures < 1) {
@@ -368,10 +435,14 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
     });
     await page.goto('./#/civ/Aztecs', { waitUntil: 'domcontentloaded' });
     const card = page.getByTestId('civ-profile-card');
-    await expect(page.getByTestId('civ-profile-kit-error')).toContainText('套件暂未加载，可在下方重试');
-    await expect(card).not.toContainText('0 单位');
-    await expect(card).not.toContainText('0 科技');
-    await expect(card).not.toContainText('独特单位');
+    await expect(page.locator('#kit [role="alert"]')).toContainText('关键兵种与科技读取失败。');
+    await expect(card.locator('#civ-profile-title')).toHaveText('准备一局');
+    await expect(card.getByTestId('civ-profile-formations-count')).toHaveText('2 套');
+    await expect(card.getByTestId('civ-profile-formations-meta')).toHaveText('城堡、帝王时代 · 含短板与实算');
+    await expect(card.getByTestId('civ-profile-kit-error')).toHaveCount(0);
+    for (const forbidden of ['正在统计…', '套件暂未加载', '0 单位', '0 科技', '独特单位']) {
+      await expect(card).not.toContainText(forbidden);
+    }
     for (const tool of ['builds', 'production', 'train-total', 'compare']) await expect(page.getByTestId(`civ-profile-tool-${tool}`)).toBeVisible();
     const axeError = await new AxeBuilder({ page })
       .include('header.civ-identity')
@@ -380,10 +451,10 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
       .analyze();
     expect(axeError.violations).toEqual([]);
     await page.getByRole('button', { name: '重试兵种与科技' }).click();
-    await expect(page.getByTestId('civ-profile-kit-count')).toContainText('1 单位');
-    await expect(page.getByTestId('civ-profile-unique-units')).toContainText('豹勇士');
-    await expect(page.getByTestId('civ-profile-unique-techs')).toContainText('掷矛器');
-    await expect(page.getByTestId('civ-profile-unique-techs')).toContainText('荣冠战争');
+    await expect(page.getByTestId('civ-unique-units')).toContainText('豹勇士');
+    await expect(page.getByTestId('civ-unique-techs')).toContainText('掷矛器');
+    await expect(page.getByTestId('civ-unique-techs')).toContainText('荣冠战争');
+    for (const name of ['豹勇士', '掷矛器', '荣冠战争']) await expect(card).not.toContainText(name);
     expect(failures).toBe(1);
   });
 
@@ -433,7 +504,9 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
         const copyBtn = page.getByTestId('civ-identity').getByRole('button', { name: '复制链接', exact: true });
         await expect(copyBtn).toBeVisible();
         await expect(page.locator('.civ-identity-actions .civ-list-link')).toHaveCount(0);
-        await expect(page.getByTestId('civ-profile-kit-count')).toContainText('正在统计…');
+        await expect(page.locator('#kit > [role="status"]')).toContainText('正在加载兵种与科技…');
+        await expect(page.getByTestId('civ-profile-card')).not.toContainText('正在统计…');
+        await expect(page.getByTestId('civ-profile-formations-count')).toHaveText('1 套');
         await copyBtn.hover();
         await page.waitForTimeout(130);
         await expectTipInViewport(page);
@@ -444,7 +517,8 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
         releaseCore();
         gate = null;
       }
-      await expect(page.getByTestId('civ-profile-kit-count')).not.toContainText('正在统计…');
+      await expect(page.locator('#kit [role="status"]')).toHaveCount(0);
+      await expect(page.locator('#kit .kit-row').first()).toBeVisible();
     }
   });
 });
