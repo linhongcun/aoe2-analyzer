@@ -60,6 +60,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       readyDoneCount: 0,
     })),
   );
+  const hasTcVilSlot = desired.some((slot) => slot.unitId === 83 && slot.buildingId === 109);
   const buildingPop = custom.buildingPop;
   const maxCycleSec = desired.reduce((mx, slot) => Math.max(mx, slot.trainSeconds), 1);
   const steadyPopPerMin = custom.steadyProduction.reduce((s, line) => s + line.popPerMinute, 0);
@@ -82,7 +83,10 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     const unlockAt = unlock !== undefined ? (techDoneAt.get(unlock) ?? Number.POSITIVE_INFINITY) : 0;
     return Math.max(baseSlotReadyAt(slot), unlockAt);
   };
-  const openBatch = (slot: DesiredSlot) => slot.batches.find((b) => b.doneAt === null);
+  const openBatch = (slot: DesiredSlot) => {
+    const last = slot.batches[slot.batches.length - 1];
+    return last && last.doneAt === null ? last : undefined;
+  };
 
   function verification(slot: DesiredSlot): SlotVerification {
     const unlocked = slotUnlocked(slot);
@@ -300,11 +304,59 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       if (!NATURAL_TASKS.has(input.task)) return { gained: input.want, depleted: false };
       return food.drawNaturalSingle(input.task, input.want, input.yieldMul, input.sheepYieldMul, input.huntYieldMul, input.born, input.built, input.at);
     },
+    drawWorkerNaturalFoodByIdx(
+      ti: number,
+      want: number,
+      yieldMul: number,
+      sheepYieldMul: number,
+      huntYieldMul: number,
+      born: number,
+      built: BuiltMap,
+      at: number,
+    ): { gained: number; depleted: boolean } {
+      return food.drawNaturalByIdx(ti, want, yieldMul, sheepYieldMul, huntYieldMul, born, built, at);
+    },
+    naturalReachable(ti: number, yieldMul: number, born: number, built: BuiltMap): number {
+      return food.naturalReachable(ti, yieldMul, born, built);
+    },
     drawWorkerFarmFood(workerId: number, want: number): { gained: number; depleted: boolean } {
       return food.drawFarmSingle(workerId, want);
     },
     releaseFarmPlot(workerId: number) {
       food.releaseFarmPlot(workerId);
+    },
+    farmRemaining(workerId: number): number {
+      return food.farmRemaining(workerId);
+    },
+    maxIdleSkipSec(allocFarm: number, at: number, built: BuiltMap): number {
+      if (food.hasPendingFarmWork(allocFarm)) return 0;
+      if (steadyStartAt === null) return 1e9;
+      let anyLocked = false;
+      let latestReady = steadyStartAt;
+      let latestBaseReady = steadyStartAt;
+      let capAt = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < desired.length; i++) {
+        const slot = desired[i]!;
+        const baseReady = baseSlotReadyAt(slot);
+        if (baseReady > latestBaseReady) latestBaseReady = baseReady;
+        if (!slotUnlocked(slot)) {
+          anyLocked = true;
+          continue;
+        }
+        const ready = slotReadyAt(slot);
+        if (ready > latestReady) latestReady = ready;
+        if (slot.unitId === 83 && slot.buildingId === 109 && slot.slot === 0) continue;
+        if ((built.get(slot.buildingId) ?? 0) <= slot.slot) continue;
+        if (!openBatch(slot)) {
+          if (at + EPS >= ready) return 0;
+          if (ready < capAt) capAt = ready;
+        }
+      }
+      const winEnd = anyLocked
+        ? Math.max(steadyStartAt, latestBaseReady) + Math.max(240, 4 * maxCycleSec + 120)
+        : latestReady + Math.max(180, 4 * maxCycleSec + 60);
+      if (winEnd < capAt) capAt = winEnd;
+      return Math.max(0, capAt - at);
     },
     collectPrimary(input: {
       task: Task;
@@ -342,7 +394,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       }
     },
     shouldKeepTcVillagers() {
-      return steadyStartAt !== null && desired.some((slot) => slot.unitId === 83 && slot.buildingId === 109);
+      return steadyStartAt !== null && hasTcVilSlot;
     },
     isSteadyObserving() {
       return steadyStartAt !== null;

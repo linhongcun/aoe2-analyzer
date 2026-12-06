@@ -9,8 +9,14 @@ const change = (path: string, before: string | null = '', after: string | null =
 const stylesheet = 'src/features/duel/duel-headings.css';
 const localCss = readFileSync(stylesheet, 'utf8');
 
+const DYNAMIC_IMPORT_RE = /\bimport(?:\s|\/\*[\s\S]*?\*\/)*\(/;
+
 function moduleReferences(text: string, path: string) {
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  if (!DYNAMIC_IMPORT_RE.test(text)) {
+    const info = ts.preProcessFile(text, true, true);
+    return [...new Set(info.importedFiles.map((f) => f.fileName))];
+  }
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false);
   const references = new Set<string>();
   const visit = (node: ts.Node) => {
     const specifier =
@@ -84,11 +90,12 @@ describe('#364 bounded Duel presentation plan', () => {
     const consumers = Object.fromEntries(Object.keys(expected).map((path) => [path, new Set<string>()]));
     const config = ts.readConfigFile('tsconfig.json', ts.sys.readFile);
     const options = ts.parseJsonConfigFileContent(config.config, ts.sys, '.').options;
+    const resolutionCache = ts.createModuleResolutionCache(process.cwd(), (s) => s, options);
     for (const entry of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
       if (!/\.(?:tsx?|mts|mjs)$/.test(entry)) continue;
       const path = `src/${entry}`;
       for (const specifier of moduleReferences(readFileSync(path, 'utf8'), path)) {
-        const module = ts.resolveModuleName(specifier, resolve(path), options, ts.sys).resolvedModule;
+        const module = ts.resolveModuleName(specifier, resolve(path), options, ts.sys, resolutionCache).resolvedModule;
         if (module) {
           const target = relative(process.cwd(), module.resolvedFileName).replaceAll('\\', '/');
           consumers[target]?.add(path);

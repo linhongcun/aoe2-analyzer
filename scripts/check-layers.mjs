@@ -71,24 +71,273 @@ export const LOADERS = new Set([
 ]);
 
 const EXT = ['.ts', '.tsx', '.js', '.jsx', '.json', '.css'];
+const isFileCache = new Map();
+function isExistingFile(p) {
+  let hit = isFileCache.get(p);
+  if (hit === undefined) {
+    hit = existsSync(p) && statSync(p).isFile();
+    isFileCache.set(p, hit);
+  }
+  return hit;
+}
+const resolveSpecCache = new Map();
 function resolveSpec(fromAbs, spec) {
   if (!spec.startsWith('.') && !spec.startsWith('/')) return null;
+  const dir = dirname(fromAbs);
+  const cacheKey = `${dir}\0${spec}`;
+  const cached = resolveSpecCache.get(cacheKey);
+  if (cached !== undefined) return cached;
   const raw = spec.split('?')[0];
-  const base = raw.startsWith('/') ? join(ROOT, raw) : resolve(dirname(fromAbs), raw);
+  const base = raw.startsWith('/') ? join(ROOT, raw) : resolve(dir, raw);
   const noJs = base.replace(/\.(js|jsx|mjs|cjs)$/, '');
   const candidates = [base, ...EXT.map((e) => base + e), ...EXT.map((e) => join(base, 'index' + e)), noJs + '.ts', noJs + '.tsx'];
-  for (const c of candidates) if (existsSync(c) && statSync(c).isFile()) return posix(relative(ROOT, c));
+  for (const c of candidates) {
+    if (isExistingFile(c)) {
+      const resolved = posix(relative(ROOT, c));
+      resolveSpecCache.set(cacheKey, resolved);
+      return resolved;
+    }
+  }
   throw new Error(`无法解析 ${spec}（${posix(relative(ROOT, fromAbs))}）`);
 }
 
+const DEEP_IMPORT_RE = /\brequire\b|import(?:\s|\/\*[\s\S]*?\*\/)*\(|import\s*\.\s*meta\b/;
+
+/**
+ * Fast-path top-level import/export scanner using TypeScript's own lexer (ts.createScanner).
+ * Only used when the file has no dynamic import(), require(), or import.meta — avoiding full
+ * AST construction of function bodies and JSX while remaining immune to comments/strings.
+ */
+function scanTopLevelImports(absFile, from, text) {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
+  const edges = [];
+  let depth = 0;
+  const templateStack = [];
+  let lineNum = 1;
+  let lastLinePos = 0;
+  const lineAt = (pos) => {
+    for (let i = lastLinePos; i < pos; i++) {
+      if (text.charCodeAt(i) === 10) lineNum++;
+    }
+    lastLinePos = pos;
+    return lineNum;
+  };
+  let tok = scanner.scan();
+  while (tok !== ts.SyntaxKind.EndOfFileToken) {
+    if (tok === ts.SyntaxKind.TemplateHead) {
+      templateStack.push(depth);
+      depth++;
+      tok = scanner.scan();
+      continue;
+    }
+    if (tok === ts.SyntaxKind.OpenBraceToken) {
+      depth++;
+      tok = scanner.scan();
+      continue;
+    }
+    if (tok === ts.SyntaxKind.CloseBraceToken) {
+      if (templateStack.length > 0 && depth - 1 === templateStack[templateStack.length - 1]) {
+        depth--;
+        tok = scanner.reScanTemplateToken(false);
+        if (tok === ts.SyntaxKind.TemplateMiddle) {
+          depth++;
+        } else {
+          templateStack.pop();
+        }
+        tok = scanner.scan();
+        continue;
+      }
+      if (depth > 0) depth--;
+      tok = scanner.scan();
+      continue;
+    }
+    if (depth === 0 && tok === ts.SyntaxKind.ImportKeyword) {
+      const startPos = scanner.getTokenPos();
+      const stmtLine = lineAt(startPos);
+      tok = scanner.scan();
+      if (tok === ts.SyntaxKind.StringLiteral) {
+        const spec = scanner.getTokenValue();
+        edges.push({ from, line: stmtLine, spec, to: resolveSpec(absFile, spec), typeOnly: false, dynamic: false });
+        tok = scanner.scan();
+        continue;
+      }
+      let clauseTypeOnly = false;
+      let hasDefaultOrNamespace = false;
+      let inNamed = false;
+      let namedCount = 0;
+      let namedTypeCount = 0;
+      let expectNamedItem = false;
+      if (tok === ts.SyntaxKind.TypeKeyword) {
+        const nextTok = scanner.scan();
+        if (nextTok === ts.SyntaxKind.FromKeyword) {
+          // `import type from '...'` (default import named `type`)
+          hasDefaultOrNamespace = true;
+          tok = nextTok;
+        } else {
+          clauseTypeOnly = true;
+          tok = nextTok;
+        }
+      }
+      let spec = null;
+      while (tok !== ts.SyntaxKind.EndOfFileToken) {
+        if (tok === ts.SyntaxKind.EqualsToken && !inNamed) {
+          throw new Error(`${from}:${stmtLine} 用了 require() / import = require()，分层检查不支持，请改成 ESM import`);
+        }
+        if (tok === ts.SyntaxKind.OpenBraceToken) {
+          inNamed = true;
+          expectNamedItem = true;
+          tok = scanner.scan();
+          continue;
+        }
+        if (tok === ts.SyntaxKind.CloseBraceToken && inNamed) {
+          inNamed = false;
+          expectNamedItem = false;
+          tok = scanner.scan();
+          continue;
+        }
+        if (inNamed) {
+          if (tok === ts.SyntaxKind.CommaToken) {
+            expectNamedItem = true;
+            tok = scanner.scan();
+            continue;
+          }
+          if (expectNamedItem) {
+            namedCount++;
+            expectNamedItem = false;
+            if (tok === ts.SyntaxKind.TypeKeyword) {
+              const afterType = scanner.scan();
+              if (afterType !== ts.SyntaxKind.CommaToken && afterType !== ts.SyntaxKind.CloseBraceToken && afterType !== ts.SyntaxKind.AsKeyword) {
+                namedTypeCount++;
+              }
+              tok = afterType;
+              continue;
+            }
+          }
+          tok = scanner.scan();
+          continue;
+        }
+        if (tok === ts.SyntaxKind.FromKeyword) {
+          tok = scanner.scan();
+          if (tok === ts.SyntaxKind.StringLiteral) spec = scanner.getTokenValue();
+          tok = scanner.scan();
+          break;
+        }
+        if (tok === ts.SyntaxKind.AsteriskToken || tok === ts.SyntaxKind.Identifier) {
+          hasDefaultOrNamespace = true;
+        }
+        if (tok === ts.SyntaxKind.SemicolonToken) {
+          tok = scanner.scan();
+          break;
+        }
+        tok = scanner.scan();
+      }
+      if (spec !== null) {
+        const allType = !hasDefaultOrNamespace && namedCount > 0 && namedTypeCount === namedCount;
+        edges.push({ from, line: stmtLine, spec, to: resolveSpec(absFile, spec), typeOnly: clauseTypeOnly || allType, dynamic: false });
+      }
+      continue;
+    }
+    if (depth === 0 && tok === ts.SyntaxKind.ExportKeyword) {
+      const startPos = scanner.getTokenPos();
+      const stmtLine = lineAt(startPos);
+      tok = scanner.scan();
+      let clauseTypeOnly = false;
+      if (tok === ts.SyntaxKind.TypeKeyword) {
+        clauseTypeOnly = true;
+        tok = scanner.scan();
+      }
+      if (tok !== ts.SyntaxKind.OpenBraceToken && tok !== ts.SyntaxKind.AsteriskToken) {
+        continue;
+      }
+      let inNamed = false;
+      let namedCount = 0;
+      let namedTypeCount = 0;
+      let expectNamedItem = false;
+      let spec = null;
+      if (tok === ts.SyntaxKind.OpenBraceToken) {
+        inNamed = true;
+        expectNamedItem = true;
+        tok = scanner.scan();
+      } else {
+        tok = scanner.scan();
+      }
+      while (tok !== ts.SyntaxKind.EndOfFileToken) {
+        if (inNamed) {
+          if (tok === ts.SyntaxKind.CloseBraceToken) {
+            inNamed = false;
+            expectNamedItem = false;
+            tok = scanner.scan();
+            if (tok === ts.SyntaxKind.FromKeyword) {
+              tok = scanner.scan();
+              if (tok === ts.SyntaxKind.StringLiteral) spec = scanner.getTokenValue();
+              tok = scanner.scan();
+            }
+            break;
+          }
+          if (tok === ts.SyntaxKind.CommaToken) {
+            expectNamedItem = true;
+            tok = scanner.scan();
+            continue;
+          }
+          if (expectNamedItem) {
+            namedCount++;
+            expectNamedItem = false;
+            if (tok === ts.SyntaxKind.TypeKeyword) {
+              const afterType = scanner.scan();
+              if (afterType !== ts.SyntaxKind.CommaToken && afterType !== ts.SyntaxKind.CloseBraceToken && afterType !== ts.SyntaxKind.AsKeyword) {
+                namedTypeCount++;
+              }
+              tok = afterType;
+              continue;
+            }
+          }
+          tok = scanner.scan();
+          continue;
+        }
+        if (tok === ts.SyntaxKind.FromKeyword) {
+          tok = scanner.scan();
+          if (tok === ts.SyntaxKind.StringLiteral) spec = scanner.getTokenValue();
+          tok = scanner.scan();
+          break;
+        }
+        if (tok === ts.SyntaxKind.SemicolonToken) {
+          tok = scanner.scan();
+          break;
+        }
+        tok = scanner.scan();
+      }
+      if (spec !== null) {
+        const allType = namedCount > 0 && namedTypeCount === namedCount;
+        edges.push({ from, line: stmtLine, spec, to: resolveSpec(absFile, spec), typeOnly: clauseTypeOnly || allType, dynamic: false });
+      }
+      continue;
+    }
+    tok = scanner.scan();
+  }
+  return edges;
+}
+
+const parsedFileCache = new Map();
+
 /** 解析一个文件的 import 边 */
-export function parseImports(absFile, text = readFileSync(absFile, 'utf8')) {
+export function parseImports(absFile, text) {
+  const fromDisk = text === undefined;
+  if (fromDisk) {
+    const cached = parsedFileCache.get(absFile);
+    if (cached) return cached;
+    text = readFileSync(absFile, 'utf8');
+  }
   const from = posix(relative(ROOT, absFile));
-  const sf = ts.createSourceFile(absFile, text, ts.ScriptTarget.Latest, true, absFile.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  if (!DEEP_IMPORT_RE.test(text)) {
+    const edges = scanTopLevelImports(absFile, from, text);
+    if (fromDisk) parsedFileCache.set(absFile, edges);
+    return edges;
+  }
+  const sf = ts.createSourceFile(absFile, text, ts.ScriptTarget.Latest, false, absFile.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const edges = [];
   const line = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
   const add = (node, spec, typeOnly, dynamic = false) => edges.push({ from, line: line(node), spec, to: resolveSpec(absFile, spec), typeOnly, dynamic });
-  const visit = (node) => {
+  const checkStatement = (node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const c = node.importClause;
       const allType =
@@ -99,18 +348,29 @@ export function parseImports(absFile, text = readFileSync(absFile, 'utf8')) {
         c.namedBindings.elements.length > 0 &&
         c.namedBindings.elements.every((e) => e.isTypeOnly);
       add(node, node.moduleSpecifier.text, !!c?.isTypeOnly || allType);
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      return true;
+    }
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const c = node.exportClause;
       const allType = !!c && ts.isNamedExports(c) && c.elements.length > 0 && c.elements.every((e) => e.isTypeOnly);
       add(node, node.moduleSpecifier.text, node.isTypeOnly || allType);
-    } else if (
+      return true;
+    }
+    if (ts.isImportEqualsDeclaration(node)) {
+      throw new Error(`${from}:${line(node)} 用了 require() / import = require()，分层检查不支持，请改成 ESM import`);
+    }
+    return false;
+  };
+  const visit = (node) => {
+    if (checkStatement(node)) return;
+    if (
       ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
       node.arguments[0] &&
       ts.isStringLiteralLike(node.arguments[0])
     ) {
       add(node, node.arguments[0].text, false, true);
-    } else if (ts.isImportEqualsDeclaration(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require')) {
+    } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require') {
       // require() / import x = require() 绕过 ESM 依赖图，扫描器无法按分层规则核对，直接报错要求改成 import。
       throw new Error(`${from}:${line(node)} 用了 require() / import = require()，分层检查不支持，请改成 ESM import`);
     } else if (
@@ -134,6 +394,7 @@ export function parseImports(absFile, text = readFileSync(absFile, 'utf8')) {
     ts.forEachChild(node, visit);
   };
   visit(sf);
+  if (fromDisk) parsedFileCache.set(absFile, edges);
   return edges;
 }
 

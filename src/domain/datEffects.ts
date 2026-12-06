@@ -144,16 +144,21 @@ export interface DatFile {
 const rawDat = raw as unknown as DatFile;
 let datTechsVersion = 0;
 export const getDatTechsVersion = (): number => datTechsVersion;
-rawDat.techs = new Proxy(rawDat.techs, {
-  set(target, prop, value, receiver) {
-    datTechsVersion++;
-    return Reflect.set(target, prop, value, receiver);
-  },
-  deleteProperty(target, prop) {
-    datTechsVersion++;
-    return Reflect.deleteProperty(target, prop);
-  },
-});
+// Use enumerable accessors rather than a Proxy so structuredClone(DAT) remains supported.
+for (const key of Object.keys(rawDat.techs)) {
+  let current = rawDat.techs[key]!;
+  Object.defineProperty(rawDat.techs, key, {
+    enumerable: true,
+    configurable: true,
+    get() {
+      return current;
+    },
+    set(value: DatTech) {
+      datTechsVersion++;
+      current = value;
+    },
+  });
+}
 export const DAT = rawDat;
 
 const NUM = new Set(['hp', 'atk', 'ma', 'pa', 'rng', 'spd', 'los', 'acc', 'minr', 'gar', 'bt', 'barm']);

@@ -297,13 +297,15 @@ describe('#281 分层边界检查脚本', () => {
     ];
     expect(check(safeEdges, ['src/app/CivDetailPage.tsx', 'src/domain/duelUnmodeledEco.ts', 'src/domain/simulator.ts'])).toEqual([]);
 
-    // 3) 真实 TS AST 探针：复用真实仓库边，仅将 duelUnmodeledEco.ts 临时回退为静态 import ./unitCost 即刻拦住全部 8 处链路
+    // 3) 真实 TS AST 探针：复用真实仓库边，临时回退 duelUnmodeledEco -> unitCost 与 costPolicy -> CORE 静态边即刻拦住全部 7 处链路
     const parse = parseImports as (f: string, t?: string) => Edge[];
     const repoEdges = (sourceFiles as () => string[])().flatMap((f) => parse(f));
     const ecoFile = 'src/domain/duelUnmodeledEco.ts';
+    const policyFile = 'src/domain/costPolicy.ts';
     const regressionEdges = [
-      ...repoEdges.filter((x) => x.from !== ecoFile),
+      ...repoEdges.filter((x) => x.from !== ecoFile && x.from !== policyFile),
       ...parse(`${ROOT}/${ecoFile}`, "import { isUnitCostAttribute } from './unitCost';\nexport { isUnitCostAttribute };"),
+      ...parse(`${ROOT}/${policyFile}`, "import { CORE } from '../data/core';\nexport { CORE };"),
     ];
     const regressionHits = check(regressionEdges);
     const hitFroms = regressionHits.map((v) => v.from);

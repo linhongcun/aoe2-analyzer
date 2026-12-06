@@ -83,7 +83,7 @@ describe('详情文案与整数生命（#921 #923）', () => {
     const page = before(html, 'unit-history');
     expect(stat(html, 'hp')).toBe('40');
     expect(page.match(/未计文明加成/g)).toEqual(['未计文明加成']);
-    expect(page).toContain('目录造价，未计文明折扣。');
+    expect(page).toContain('目录造价，未计文明折扣，不含交互配置与模拟器科技改价。');
     expect(page).not.toContain('未指定文明时需先选择文明');
   });
 
