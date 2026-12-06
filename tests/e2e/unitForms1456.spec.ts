@@ -137,7 +137,9 @@ test('Issue 1456 #/duel 1v1 / m=r / m=t、切档、不可用文明、键盘切�
   await expect(page.locator('[data-t="pk-assume-hit-stat-a"]')).toContainText('按每击命中估算');
   await expect(page.locator('#duel-b h2')).toContainText('精锐保加利亚骑兵（下马）');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('多弹丸 / 副弹丸');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('直线穿透');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('额外弹矢 · 弩箭匣');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('可切换形态');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('直线穿透');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('单形态下马阶段');
 
   // 键盘方向键切换 B 方形态 radiogroup，且焦点停留在目标单选按钮上不跳焦

@@ -19,7 +19,7 @@ from dat_source import DAT as DAT_SRC, load as load_dat  # noqa: E402
 from projectile_scope import (  # noqa: E402
     guidance_projectile_scopes,
     guided_projectile_ids,
-    pass_through_projectile_ids,
+    pass_through_projectile_scope,
     split_projectile_units,
     transform_closure,
 )
@@ -1195,22 +1195,24 @@ def main():
             projectile_poison[t['en']] = {'units': p_units, 'buildings': p_blds}
     out['projectilePoison'] = projectile_poison
 
-    # ---- #1446 科技赋予投射物直线穿透（同弹丸 C=67 HitMode=1 且 C=119 > 0，如烟火之术 902 / 突袭 1379，零硬编码 ID，按科技文明取交集） ----
+    # ---- #1446 / #1919 科技赋予投射物直线穿透（同弹丸 C=67=1、C=68&1、C=19&2 且 C=119>0，如烟火之术 902 / 突袭 1379，零硬编码 ID，按科技文明取交集） ----
     projectile_pass_through = {}
     for t in techs:
         tid = t['id']
         eid = AT[tid]['EffectID'] if 0 <= tid < len(AT) else -1
         raw_cmds = AE[eid]['EffectCommands'] if 0 <= eid < len(AE) else []
-        pt_pids = pass_through_projectile_ids(raw_cmds)
+        pt_pids, pt_ratio = pass_through_projectile_scope(raw_cmds)
         if not pt_pids:
             continue
+        if pt_ratio is None:
+            raise ValueError(f"Missing pass-through ratio for tech {tid} ({t['en']})")
         tech_civs = set(t.get('civs') or ())
         scoped_units = [u for u in units_and_subforms if not tech_civs or (set(u.get('civs') or ()) & tech_civs)]
         scoped_blds = [b for b in attacking_blds if not tech_civs or (set(b.get('civs') or ()) & tech_civs)]
         pt_units, _ = split_projectile_units(dat_units, unit_forms, scoped_units, pt_pids)
         pt_blds, _ = split_projectile_units(dat_units, bld_forms, scoped_blds, pt_pids)
         if pt_units or pt_blds:
-            projectile_pass_through[t['en']] = {'units': pt_units, 'buildings': pt_blds}
+            projectile_pass_through[t['en']] = {'units': pt_units, 'buildings': pt_blds, 'ratio': pt_ratio}
     out['projectilePassThrough'] = projectile_pass_through
 
     # ---- #1509 投射物追踪（C=19 bit 0）与弹速提升（Type==60 投射物 C=5 净正增量）科技范围（跳过 93 弹道学，其余零硬编码 ID） ----

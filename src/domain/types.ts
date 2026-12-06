@@ -55,6 +55,7 @@ export type UnitForm = Pick<
   | 'totalProjectiles'
   | 'hasSecondaryProjectile'
   | 'projectilePassThrough'
+  | 'projectilePassThroughRatio'
 > & { kind: 'weapon' | 'barrage' | 'dismount' };
 
 export interface ConversionResistance {
@@ -137,8 +138,10 @@ export interface Unit {
   garrisonCapacity?: number;
   /** 固定 DAT 属性 63（type_50.break_off_combat）完整位掩码（bit 1 无视护甲、bit 2 抵抗无视护甲等）。 */
   combatAbility?: number;
-  /** issue 1367：固定 DAT 主投射物直线穿透标记（Projectiles[0].hit_mode === 1）。 */
+  /** Issue 1367 / Issue 1919：固定 DAT 主投射物固有直线穿透标记（Projectiles[0] 满足 HitMode === 1 且 (VanishMode & 1) !== 0）。 */
   projectilePassThrough?: boolean;
+  /** Issue 1919：固定 DAT 主投射物显式自定义穿透伤害倍率（仅固有直线穿透成立且 (SmartMode & 2) !== 0 时导出正有限数，如飞轮刃 1741/1743 为 1；SmartMode=0 时省略，绝不伪造引擎默认 0.5）。 */
+  projectilePassThroughRatio?: number;
   /** issue 1367：固定 DAT 命中特效细分枚举（action_type 157 参数确定性映射；参数不明时省略并由运行时兜底）。 */
   onHitEffect?: 'dot' | 'slow' | 'attack-speed';
   /** issue 1367：固定 DAT 对受伤目标递增伤害标记（action_type 160，属性 9）。 */

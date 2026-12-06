@@ -191,14 +191,14 @@ describe('Issue 1811 多形态与指标行', () => {
       [1740, 'cav_heavy_main', 'melee', [1740, 1761, 569, 1946], ['attack', 'mechanics']],
       [1252, 'inf_swordsman', 'melee', [1252, 1225, 77, 1701], ['hp', 'speed', 'mechanics']],
       [1253, 'inf_swordsman', 'melee', [1253, 1227, 567, 1793], ['hp', 'attack', 'speed', 'mechanics']],
-      [1980, 'sg_anti_mass', 'siege', [1980, 1962, 279, 1704], ['attack']],
+      [1980, 'sg_anti_mass', 'siege', [1980, 1962, 279, 1704], ['attack', 'special']],
       [1759, 'rng_tank_mounted', 'ranged', [1759, 1738, 39, 873], ['attack', 'range', 'accuracy']],
       [1761, 'rng_tank_mounted', 'ranged', [1761, 1740, 474, 875], ['attack', 'range', 'accuracy']],
       [1225, 'cav_heavy_main', 'melee', [1225, 1252, 38, 1234], ['hp', 'speed', 'mechanics']],
       [1254, 'cav_heavy_main', 'melee', [1254, 1252, 38, 1234], ['hp', 'speed', 'mechanics']],
       [1227, 'cav_heavy_main', 'melee', [1227, 1253, 569, 1236], ['hp', 'attack', 'speed', 'mechanics']],
       [1255, 'cav_heavy_main', 'melee', [1255, 1253, 569, 1236], ['hp', 'attack', 'speed', 'mechanics']],
-      [1962, 'sg_anti_mass', 'siege', [1962, 1980, 279, 1704], ['attack']],
+      [1962, 'sg_anti_mass', 'siege', [1962, 1980, 279, 1704], ['attack', 'special']],
     ] as const;
     for (const [id, archetype, template, ids, keys] of matrix) {
       const result = peers(id);
@@ -213,6 +213,8 @@ describe('Issue 1811 多形态与指标行', () => {
     for (const id of [1738, 1740, 1252, 1253, 1980]) expect(row(peers(id), 'cost').cells[0]?.sub).toBe('归属原单位');
     expect(cellText(peers(1225), 'mechanics', 1)).toBe('对标准建筑 +4');
     expect(cellText(peers(1962), 'attack', 1)).toBe('穿刺 8 ×9/掩护散射');
+    expect(row(peers(1980), 'special').cells.map((c) => c.text)).toEqual(['', '直线穿透', '直线穿透', '']);
+    expect(row(peers(1962), 'special').cells.map((c) => c.text)).toEqual(['直线穿透', '', '直线穿透', '']);
   });
 
   it('1738 与 1740 混合攻击行完整表达类型、远程副注、机制变化且无空射程行', () => {

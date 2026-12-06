@@ -63,6 +63,7 @@ class UnitForms1456Test(unittest.TestCase):
             'totalProjectiles',
             'hasSecondaryProjectile',
             'projectilePassThrough',
+            'projectilePassThroughRatio',
         )
         for u in self.units:
             form = u.get('form')
@@ -73,16 +74,48 @@ class UnitForms1456Test(unittest.TestCase):
             actual = {k: form[k] for k in form_fields if k in form}
             self.assertEqual(actual, expected, f'subform {fid} (owner {u["id"]}) .dat fields mismatch')
 
-        # 具名关键字段断言：1980 9 弹丸 + 直线穿透；1738/1740 溅射 0.2 / 等级 2
+        # 具名关键字段断言：1980 9 弹丸且非直线穿透（#1919 主弹 1957 V=0）；1738/1740 溅射 0.2 / 等级 2
         f1980 = self.unit_by_id[1962]['form']
         self.assertEqual(f1980['totalProjectiles'], 9)
-        self.assertIs(f1980['projectilePassThrough'], True)
+        self.assertNotIn('projectilePassThrough', f1980)
+        self.assertNotIn('projectilePassThroughRatio', f1980)
         self.assertAlmostEqual(f1980['accuracyDispersion'], 0.65, places=4)
         for oid in (1759, 1761):
             f = self.unit_by_id[oid]['form']
             self.assertAlmostEqual(f['blastDamage'], 0.2, places=4)
             self.assertEqual(f['blastAttackLevel'], 2)
             self.assertEqual(f['friendlyFireDamage'], 1)
+
+    def test_enrich_form_dat_fields_pass_through_ratio_synthetic(self):
+        # 独立无条件单测（不依赖本地 .dat 缓存）：验证子形态对称透传 projectilePassThrough 与规范化倍率
+        du = [
+            None,
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0},
+            {
+                'ProjectileHitMode': 1,
+                'ProjectileVanishMode': 3,
+                'ProjectileSmartMode': 2,
+                'FriendlyFireDamage': 0.15000000596046448,
+            },
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.5},
+        ]
+        res_int = units_build.enrich_form_dat_fields({'Projectiles': [1, -1], 'CombatTasks': []}, du)
+        self.assertIs(res_int.get('projectilePassThrough'), True)
+        self.assertEqual(res_int.get('projectilePassThroughRatio'), 1)
+        self.assertIs(type(res_int['projectilePassThroughRatio']), int)
+
+        res_float = units_build.enrich_form_dat_fields({'Projectiles': [2, -1], 'CombatTasks': []}, du)
+        self.assertIs(res_float.get('projectilePassThrough'), True)
+        self.assertEqual(res_float.get('projectilePassThroughRatio'), 0.15)
+
+        res_default = units_build.enrich_form_dat_fields({'Projectiles': [3, -1], 'CombatTasks': []}, du)
+        self.assertIs(res_default.get('projectilePassThrough'), True)
+        self.assertNotIn('projectilePassThroughRatio', res_default)
+
+        res_non_pt = units_build.enrich_form_dat_fields({'Projectiles': [4, -1], 'CombatTasks': []}, du)
+        self.assertNotIn('projectilePassThrough', res_non_pt)
+        self.assertNotIn('projectilePassThroughRatio', res_non_pt)
 
     def _tech_rule_stats_for(self, tech_en: str, uid: int):
         rec = self.effects['techs'][tech_en]

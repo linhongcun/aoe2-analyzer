@@ -100,6 +100,8 @@ def unit(u):
             'CombatAbility': t.break_off_combat if t else 0,
             'RegenRate': u.creatable.rear_attack_modifier if u.creatable else 0,
             'ProjectileHitMode': u.projectile.hit_mode if u.projectile else 0,
+            'ProjectileVanishMode': u.projectile.vanish_mode if u.projectile else 0,
+            'ProjectileSmartMode': u.projectile.smart_mode if u.projectile else 0,
             'CombatTasks': [{'action': x.action_type, 'attr': x.search_wait_time, 'v1': x.work_value_1, 'v2': x.work_value_2, 'flag': x.combat_level_flag, 'dip': x.target_diplomacy}
                             for x in (u.bird.tasks if u.bird else []) if x.action_type in (157, 158, 160)],
             'SpawnTasks': [{'cls': x.class_id, 'unit': x.unit_id, 'v1': x.work_value_1, 'v2': x.work_value_2}
@@ -152,6 +154,15 @@ def spawn_tasks_sig(u):
 def proj_hit_mode_sig(u):
     if u is None: return None
     return u.projectile.hit_mode if u.projectile else 0
+def proj_vanish_mode_sig(u):
+    if u is None: return None
+    return u.projectile.vanish_mode if u.projectile else 0
+def proj_smart_mode_sig(u):
+    if u is None: return None
+    return u.projectile.smart_mode if u.projectile else 0
+def friendly_fire_dmg_sig(u):
+    if u is None: return None
+    return ('t50', u.type_50.friendly_fire_damage) if u.type_50 else ('no-t50',)
 def regen_rate_sig(u):
     if u is None: return None
     return u.creatable.rear_attack_modifier if u.creatable else 0
@@ -164,10 +175,13 @@ def charge_target_sig(u):
 base_ct = [combat_tasks_sig(u) for u in d.civs[1].units]
 base_st = [spawn_tasks_sig(u) for u in d.civs[1].units]
 base_hm = [proj_hit_mode_sig(u) for u in d.civs[1].units]
+base_vm = [proj_vanish_mode_sig(u) for u in d.civs[1].units]
+base_sm = [proj_smart_mode_sig(u) for u in d.civs[1].units]
+base_ff = [friendly_fire_dmg_sig(u) for u in d.civs[1].units]
 base_rr = [regen_rate_sig(u) for u in d.civs[1].units]
 base_ps = [pop_space_sig(u) for u in d.civs[1].units]
 base_cht = [charge_target_sig(u) for u in d.civs[1].units]
-bad_ct, bad_st, bad_hm, bad_rr, bad_ps, bad_cht = [], [], [], [], [], []
+bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht = [], [], [], [], [], [], [], [], []
 for c in d.civs:
     if c.name == 'Gaia' or c.name in ROR: continue
     n = max(len(base_ct), len(c.units))
@@ -179,19 +193,31 @@ for c in d.civs:
             bad_st.append('%s #%s' % (c.name, i))
         if (base_hm[i] if i < len(base_hm) else None) != proj_hit_mode_sig(cu) and len(bad_hm) < 12:
             bad_hm.append('%s #%s' % (c.name, i))
+        if (base_vm[i] if i < len(base_vm) else None) != proj_vanish_mode_sig(cu) and len(bad_vm) < 12:
+            bad_vm.append('%s #%s' % (c.name, i))
+        if (base_sm[i] if i < len(base_sm) else None) != proj_smart_mode_sig(cu) and len(bad_sm) < 12:
+            bad_sm.append('%s #%s' % (c.name, i))
+        if (base_ff[i] if i < len(base_ff) else None) != friendly_fire_dmg_sig(cu) and len(bad_ff) < 12:
+            bad_ff.append('%s #%s' % (c.name, i))
         if (base_rr[i] if i < len(base_rr) else None) != regen_rate_sig(cu) and len(bad_rr) < 12:
             bad_rr.append('%s #%s' % (c.name, i))
         if (base_ps[i] if i < len(base_ps) else None) != pop_space_sig(cu) and len(bad_ps) < 12:
             bad_ps.append('%s #%s' % (c.name, i))
         if (base_cht[i] if i < len(base_cht) else None) != charge_target_sig(cu) and len(bad_cht) < 12:
             bad_cht.append('%s #%s' % (c.name, i))
-    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12: break
+    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12: break
 if bad_ct:
     raise SystemExit('文明单位特殊战斗任务（157/158/160）不一致（RoR 以外）：' + '；'.join(bad_ct))
 if bad_st:
     raise SystemExit('文明单位成对生成任务（156）不一致（RoR 以外）：' + '；'.join(bad_st))
 if bad_hm:
     raise SystemExit('文明投射物穿透标记不一致（RoR 以外）：' + '；'.join(bad_hm))
+if bad_vm:
+    raise SystemExit('文明投射物消失模式不一致（RoR 以外）：' + '；'.join(bad_vm))
+if bad_sm:
+    raise SystemExit('文明投射物智能模式不一致（RoR 以外）：' + '；'.join(bad_sm))
+if bad_ff:
+    raise SystemExit('文明单位友伤/穿透伤害倍率不一致（RoR 以外）：' + '；'.join(bad_ff))
 if bad_rr:
     raise SystemExit('文明单位固有生命回复不一致（RoR 以外）：' + '；'.join(bad_rr))
 if bad_ps:
@@ -248,7 +274,7 @@ def derive_train_count(source_unit, unit_id=None):
 
 def parse(p):
     """解析任意 .dat 文件为精简 JSON（按文件 sha256 缓存）。"""
-    j = CACHE / ('dat.v29.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
+    j = CACHE / ('dat.v30.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
     if not j.exists():
         try:
             subprocess.check_call([str(_venv_python()), '-c', _DUMP, str(p), str(j)])

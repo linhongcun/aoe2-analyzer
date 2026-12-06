@@ -236,7 +236,10 @@ test('Issue 1811 蜀战车掩护形态表格保持攻城模板且默认弩炮', 
   await expectRowValues(page, 'attack', '攻击力', ['穿刺 8 ×9', '穿刺 8 ×5', '穿刺 11', '穿刺 10']);
   await expect(section.locator('[data-metric="attack"] td').nth(0).locator('.upeers-subvalue')).toHaveText('掩护散射');
   await expect(section.locator('[data-metric="attack"] td').nth(1)).toHaveAttribute('data-changed', 'true');
-  await expect(section.locator('[data-changed="true"]')).toHaveCount(1);
+  await expect(section.locator('[data-metric="special"] td').nth(0)).toHaveText('—');
+  await expect(section.locator('[data-metric="special"] td').nth(1)).toHaveAttribute('data-changed', 'true');
+  await expect(section.locator('[data-metric="special"] td').nth(1)).toContainText('直线穿透');
+  await expect(section.locator('[data-changed="true"]')).toHaveCount(2);
   await expectPkState(
     page,
     1,

@@ -1,4 +1,4 @@
-"""从固定 .dat 原始效果命令推导弹丸引导/剧毒/直线穿透/追踪与弹速科技的作用单位集合（#1328 / #1403 / #1446 / #1509）。
+"""从固定 .dat 原始效果命令推导弹丸引导/剧毒/直线穿透/追踪与弹速科技的作用单位集合与穿透倍率（#1328 / #1403 / #1446 / #1509 / #1919）。
 
 供 scripts/army_research_build.py 与 scripts/effects_build.py 共享，保证三处入口
 （科技模拟器、单位/混编 PK、阵容新增费用）使用完全同一套无硬编码推导逻辑。
@@ -55,43 +55,91 @@ def guided_projectile_ids(commands, attrs=(19,)):
     return out
 
 
-def pass_through_projectile_ids(commands):
-    """从原始 EffectCommands 字典列表提取同时满足 C=67 (HitMode=1) 且 C=119 > 0 (PassThroughDamage) 的具体弹丸 ID 集合（#1446）。
+def normalize_positive_ratio(raw, *, context='pass-through ratio'):
+    """校验有限正数倍率并去除 float32 尾噪（6 位小数规范化，整数值存 int，非正/非有限/bool 抛 ValueError）。"""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+        raise ValueError(f'Invalid {context}: {raw!r}')
+    rounded = round(float(raw), 6)
+    if rounded <= 0:
+        raise ValueError(f'Non-positive {context}: {raw!r}')
+    return int(rounded) if rounded.is_integer() else rounded
 
-    显式契约：commands 必须是原始 .dat EffectCommands 字典列表（遇非字典立即抛 TypeError）；
-    先校验所有命令的 Type 与 C 均为严格整数（否则 fail-closed 抛 ValueError）；
-    对 C in (67, 119) 且 Type in (0, 4, 5, 10, 14, 15) 仅接受具体弹丸（A >= 0）的 Type=0（set）与有限数值 D，
-    遇按类（A < 0）、非 Type=0、bool 或非有限 D 立即 fail-closed 抛 ValueError；
-    同弹丸按命令顺序覆盖（后续 set 0 可清除前序正值）。
+
+def pass_through_projectile_scope(commands):
+    """从原始 EffectCommands 字典列表提取科技赋予直线穿透的弹丸 ID 集合与唯一规范化倍率（#1446 / #1919）。
+
+    显式契约（严格 fail-closed）：
+    - commands 必须是原始 .dat EffectCommands 字典列表（遇非字典立即抛 TypeError）；
+    - 先校验每条命令的 Type 与 C 均为严格 int（否则抛 ValueError）；
+    - 仅处理属性修改命令 Type in (0, 4, 5, 10, 14, 15) 且 C in (19, 67, 68, 119)：
+      - 目标 A 必须为严格 int 且 A >= 0（拒收按类 A < 0，保留对目录外 1009 Type=5 A=-1 C=119 的 fail-closed 拦截）；
+      - C=67（HitMode）：仅接受 Type=0 与有限整数值 D，按命令顺序覆写；
+      - C=68（VanishMode）：仅接受 Type=0 与有限整数值 D，按命令顺序覆写；
+      - C=19（SmartMode）：接受 Type in (0, 4) 与有限整数值 D（兼容 93 弹道学 / 573 火绳枪 Type=0 与 902/1379 Type=4），
+        Type=0 置位、Type=4 累加，与 #1509 bit 0 追踪严格隔离；
+      - C=119（PassThroughDamage / FriendlyFireDamage）：仅接受 Type=0 与有限非 bool 数值 D，按命令顺序覆写（允许 D=0.0 清除前序正值）；
+    - 结算条件（同弹丸按命令顺序结算后须同时满足）：
+      1) hit_mode == 1
+      2) vanish_mode > 0 and (vanish_mode & 1) != 0（兼容 V=1 与 V=3，排除 997 V=2 与负补码）
+      3) smart_mode > 0 and (smart_mode & 2) != 0（仅 bit 1 自定义穿透倍率位，排除 93/573 bit 0 与负补码）
+      4) round(pass_dmg, 6) > 0（经 normalize_positive_ratio 规范化去 float32 尾噪）
+    - 若同一科技命中多颗弹丸且规范化后的 C=119 倍率不一致，必须 fail-closed 抛 ValueError；
+    - 返回 (matched_pids, ratio)；无命中弹丸时返回 (set(), None)。
     """
     hit_mode = {}
+    vanish_mode = {}
+    smart_mode = {}
     pass_dmg = {}
     for c in commands:
         if not isinstance(c, dict):
-            raise TypeError(f'pass_through_projectile_ids expects raw EffectCommands dict items, got {type(c).__name__}')
+            raise TypeError(f'pass_through_projectile_scope expects raw EffectCommands dict items, got {type(c).__name__}')
         t = c['Type']
         if type(t) is not int:
-            raise ValueError(f'pass_through_projectile_ids encountered non-int command type {t!r}: {c!r}')
+            raise ValueError(f'pass_through_projectile_scope encountered non-int command type {t!r}: {c!r}')
         attr = c['C']
         if type(attr) is not int:
-            raise ValueError(f'pass_through_projectile_ids encountered non-int command attribute {attr!r}: {c!r}')
-        if attr not in (67, 119):
+            raise ValueError(f'pass_through_projectile_scope encountered non-int command attribute {attr!r}: {c!r}')
+        if attr not in (19, 67, 68, 119):
             continue
         if t not in (0, 4, 5, 10, 14, 15):
             continue
-        if t != 0:
-            raise ValueError(f'pass_through_projectile_ids encountered unsupported command type {t!r}: {c!r}')
+        if attr == 19:
+            if t not in (0, 4):
+                raise ValueError(f'pass_through_projectile_scope encountered unsupported C=19 command type {t!r}: {c!r}')
+        elif t != 0:
+            raise ValueError(f'pass_through_projectile_scope encountered unsupported command type {t!r}: {c!r}')
         a = c['A']
         if type(a) is not int or a < 0:
-            raise ValueError(f'pass_through_projectile_ids encountered invalid/class-scoped projectile target: {c!r}')
+            raise ValueError(f'pass_through_projectile_scope encountered invalid/class-scoped projectile target: {c!r}')
         d = c['D']
         if isinstance(d, bool) or not isinstance(d, (int, float)) or not math.isfinite(d):
-            raise ValueError(f'pass_through_projectile_ids encountered non-finite command value: {c!r}')
-        if attr == 67:
-            hit_mode[a] = float(d)
+            raise ValueError(f'pass_through_projectile_scope encountered non-finite command value: {c!r}')
+        if attr in (19, 67, 68):
+            if abs(d - round(d)) >= 1e-6:
+                raise ValueError(f'pass_through_projectile_scope encountered non-integer mode value for C={attr}: {c!r}')
+            iv = int(round(d))
+            if attr == 67:
+                hit_mode[a] = iv
+            elif attr == 68:
+                vanish_mode[a] = iv
+            else:
+                smart_mode[a] = iv if t == 0 else smart_mode.get(a, 0) + iv
         else:
             pass_dmg[a] = float(d)
-    return {pid for pid, hm in hit_mode.items() if abs(hm - 1.0) < 1e-6 and pass_dmg.get(pid, 0.0) > 1e-9}
+
+    matched = {}
+    for pid, hm in hit_mode.items():
+        vm = vanish_mode.get(pid, 0)
+        sm = smart_mode.get(pid, 0)
+        raw_ratio = pass_dmg.get(pid, 0.0)
+        if hm == 1 and vm > 0 and (vm & 1) != 0 and sm > 0 and (sm & 2) != 0 and round(raw_ratio, 6) > 0:
+            matched[pid] = normalize_positive_ratio(raw_ratio, context=f'C=119 pass-through ratio for projectile {pid}')
+    if not matched:
+        return set(), None
+    ratios = set(matched.values())
+    if len(ratios) > 1:
+        raise ValueError(f'pass_through_projectile_scope encountered inconsistent C=119 ratios across projectiles: {matched!r}')
+    return set(matched.keys()), next(iter(ratios))
 
 
 def guidance_projectile_scopes(commands, dat_units):

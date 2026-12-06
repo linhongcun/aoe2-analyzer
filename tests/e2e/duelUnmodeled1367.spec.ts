@@ -85,14 +85,15 @@ test('#1367 单机制单段与多机制分项加粗分段（1280 浅/深 + 390 �
   await expect(monaspa.locator('.pk-unm-desc').nth(1)).toContainText('生命回复：');
   await checkLayoutPillsAndA11y(page, '#duel-res', 1280);
 
-  // 3) 390 深色：中国楼船 vs 不列颠箭船 → 2 胶囊（充能多箭齐射 + 直线穿透）
+  // 3) 390 深色：中国楼船 vs 不列颠箭船 → 1 胶囊（充能多箭齐射，单机制无 <strong> 前缀，无直线穿透误报）
   await openDuel(page, 'a=1948.Chinese.4.f.&b=539.Britons.4.f.&m=1', 390, 'dark');
   const louChuan = card.locator('[data-t="pk-unmodeled-item"]');
   await expect(louChuan).toHaveCount(1);
-  await expect(louChuan.locator('.pk-unm-pill')).toHaveText(['充能多箭齐射', '直线穿透']);
-  await expect(louChuan.locator('.pk-unm-desc')).toHaveCount(2);
-  await expect(louChuan.locator('.pk-unm-desc').nth(0)).toContainText('充能多箭齐射：');
-  await expect(louChuan.locator('.pk-unm-desc').nth(1)).toContainText('直线穿透：');
+  await expect(louChuan.locator('.pk-unm-pill')).toHaveText(['充能多箭齐射']);
+  await expect(louChuan.locator('.pk-unm-desc')).toHaveCount(1);
+  await expect(louChuan.locator('.pk-unm-desc strong')).toHaveCount(0);
+  await expect(louChuan.locator('.pk-unm-desc')).toContainText('当前仅按基础单次主攻击逐击结算，未计入充能多弹丸齐射');
+  await expect(louChuan).not.toContainText('直线穿透');
   await checkLayoutPillsAndA11y(page, '#duel-res', 390);
 
   // 4) 390 浅色：蜀战车 vs 日本冠军剑士 → 3 胶囊、3 段加粗前缀

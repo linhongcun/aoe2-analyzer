@@ -14,6 +14,7 @@ if _SCRIPT_DIR not in sys.path:
 
 from attack_classes import ATTACK_CLASS_NAMES as CL  # noqa: E402
 from catalog_description import clean_description  # noqa: E402
+from projectile_scope import normalize_positive_ratio  # noqa: E402
 from unit_types import unit_type  # noqa: E402
 
 
@@ -70,16 +71,28 @@ def combat_stats(row):
 
 
 def derive_unmodeled_dat_fields(source_unit, dat_units):
-    """#1367：从固定 DAT 派生主投射物穿透、命中特效枚举与特殊战斗任务标记（fail-closed 直接键访问）。"""
+    """#1367 / #1919：从固定 DAT 派生主投射物穿透、可选自定义穿透倍率、命中特效枚举与特殊战斗任务标记（fail-closed 直接键访问）。"""
     out = {}
     projectiles = source_unit['Projectiles']
     p1 = projectiles[0] if projectiles else -1
     if type(p1) is int and 0 <= p1 < len(dat_units) and dat_units[p1] is not None:
-        hit_mode = dat_units[p1]['ProjectileHitMode']
+        proj = dat_units[p1]
+        hit_mode = proj['ProjectileHitMode']
         if type(hit_mode) is not int:
             raise ValueError(f'Invalid ProjectileHitMode for projectile {p1}: {hit_mode!r}')
-        if hit_mode == 1:
+        vanish_mode = proj['ProjectileVanishMode']
+        if type(vanish_mode) is not int:
+            raise ValueError(f'Invalid ProjectileVanishMode for projectile {p1}: {vanish_mode!r}')
+        smart_mode = proj['ProjectileSmartMode']
+        if type(smart_mode) is not int:
+            raise ValueError(f'Invalid ProjectileSmartMode for projectile {p1}: {smart_mode!r}')
+        if hit_mode == 1 and vanish_mode > 0 and (vanish_mode & 1) != 0:
             out['projectilePassThrough'] = True
+            if smart_mode > 0 and (smart_mode & 2) != 0:
+                out['projectilePassThroughRatio'] = normalize_positive_ratio(
+                    proj['FriendlyFireDamage'],
+                    context=f'FriendlyFireDamage for projectile {p1}',
+                )
 
     tasks = source_unit['CombatTasks']
     if not isinstance(tasks, list):
@@ -177,6 +190,8 @@ def enrich_form_dat_fields(form_dat, dat_units):
     unmodeled = derive_unmodeled_dat_fields(form_dat, dat_units)
     if unmodeled.get('projectilePassThrough'):
         out['projectilePassThrough'] = True
+        if 'projectilePassThroughRatio' in unmodeled:
+            out['projectilePassThroughRatio'] = unmodeled['projectilePassThroughRatio']
     return out
 
 

@@ -102,13 +102,17 @@
           "projectilePassThrough": {
             "$ref": "#/items/properties/projectilePassThrough"
           },
+          "projectilePassThroughRatio": {
+            "$ref": "#/items/properties/projectilePassThroughRatio"
+          },
           "kind": {
             "enum": ["weapon", "barrage", "dismount"]
           }
         },
         "dependentRequired": {
           "collisionRadiusX": ["collisionRadiusY"],
-          "collisionRadiusY": ["collisionRadiusX"]
+          "collisionRadiusY": ["collisionRadiusX"],
+          "projectilePassThroughRatio": ["projectilePassThrough"]
         },
         "required": [
           "id",
@@ -258,6 +262,7 @@
         "minimum": 0
       },
       "projectilePassThrough": { "type": "boolean" },
+      "projectilePassThroughRatio": { "type": "number", "exclusiveMinimum": 0 },
       "onHitEffect": { "type": "string", "enum": ["dot", "slow", "attack-speed"] },
       "damagedTargetBonus": { "type": "boolean" },
       "lowHpTransform": { "type": "boolean" },
@@ -417,7 +422,8 @@
     },
     "dependentRequired": {
       "collisionRadiusX": ["collisionRadiusY"],
-      "collisionRadiusY": ["collisionRadiusX"]
+      "collisionRadiusY": ["collisionRadiusX"],
+      "projectilePassThroughRatio": ["projectilePassThrough"]
     },
     "required": [
       "id",

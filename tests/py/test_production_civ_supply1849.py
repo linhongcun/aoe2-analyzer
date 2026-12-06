@@ -226,7 +226,7 @@ class ProductionCivSupply1849Test(unittest.TestCase):
             eco_build.validate_civ_supply(out_856['civSupply'])
 
     def test_dat_source_cache_version_and_task_units(self):
-        self.assertIn('dat.v29.%s.json', Path(dat_source.__file__).read_text('utf-8'))
+        self.assertIn('dat.v30.%s.json', Path(dat_source.__file__).read_text('utf-8'))
         for uid in ('1021', '1806', '1891', '1892'):
             self.assertIn(uid, self.data['Tasks'])
 

@@ -121,6 +121,10 @@ export interface DatProjectileScope {
   units: number[];
   buildings: number[];
 }
+export interface DatProjectilePassThroughScope extends DatProjectileScope {
+  /** Issue 1919：固定 DAT 科技效果属性 119 规范化穿透伤害倍率（严格正有限数，如烟火之术 0.15、突袭 0.3）。 */
+  ratio: number;
+}
 export interface DatProjectileGuidanceScope extends DatProjectileScope {
   tracking: boolean;
   speed: boolean;
@@ -133,7 +137,7 @@ export interface DatFile {
   generic: DatGeneric[];
   ballistics?: DatBallistics;
   projectilePoison?: Record<string, DatProjectileScope>;
-  projectilePassThrough?: Record<string, DatProjectileScope>;
+  projectilePassThrough?: Record<string, DatProjectilePassThroughScope>;
   projectileGuidance?: Record<string, DatProjectileGuidanceScope>;
   combatAbilityBase?: Record<string, number>;
 }

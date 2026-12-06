@@ -58,6 +58,7 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
       expect(projected.garrisonCapacity).toBe(form.garrisonCapacity);
       expect(projected.totalProjectiles).toBe(form.totalProjectiles);
       expect(projected.projectilePassThrough).toBe(form.projectilePassThrough);
+      expect(projected.projectilePassThroughRatio).toBe(form.projectilePassThroughRatio);
       expect(projected.blastDamage).toBe(form.blastDamage);
       expect(projected.blastAttackLevel).toBe(form.blastAttackLevel);
       expect(projected.friendlyFireDamage).toBe(form.friendlyFireDamage);
@@ -219,7 +220,7 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
 
     const r1980 = mustResolve(1980, 'Shu', 4, [39, 81, 82, 80, 47, 377, 1069]);
     const u1980Notes = detectUnitUnmodeled({ unit: r1980.u, civ: 'Shu', age: 4, selectedTechs: [CORE.techById[1069]!] });
-    expect(u1980Notes.map((m) => m.pill)).toEqual(['多弹丸 / 副弹丸', '额外弹矢 · 弩箭匣', '可切换形态', '直线穿透']);
+    expect(u1980Notes.map((m) => m.pill)).toEqual(['多弹丸 / 副弹丸', '额外弹矢 · 弩箭匣', '可切换形态']);
     expect(u1980Notes[2]!.detail).toBe('当前仅按掩护模式持续交战结算，未计入战斗中切换为集中射击的效果。');
 
     const u1253Notes = detectUnitUnmodeled({ unit: r1253.u, civ: 'Bulgarians', age: 4, selectedTechs: [] });
