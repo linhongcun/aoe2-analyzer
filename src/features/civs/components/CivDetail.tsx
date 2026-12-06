@@ -22,6 +22,7 @@ import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { readBrowseReturn } from '../logic/browse';
+import { civDisplayText } from '../displayNames';
 import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin, updateStoredCivBrowseReturnSnapshotCiv } from '../logic/browseReturnSnapshot';
 import { CivInlineNotes } from './CivInlineNotes';
 import { CivBackground } from './CivBackground';
@@ -413,7 +414,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                         <span className="kit-meta">
                           <span className="kit-name">{tech.zh}</span>
                           <span className="kit-sub">
-                            <EmNum text={tech.desc} />
+                            <EmNum text={civDisplayText(tech.desc, c.en, core)} />
                           </span>
                         </span>
                         <span className="kit-age">{AGE_ZH[tech.age] ?? ''}</span>

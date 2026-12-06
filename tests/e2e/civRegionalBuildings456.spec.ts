@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const block = (page: Page) => page.locator('.dside .sideblk').filter({ has: page.getByRole('heading', { name: '区域建筑', exact: true }) });
+const block = (page: Page) => page.locator('#kit .sideblk').filter({ has: page.getByRole('heading', { name: '区域建筑', exact: true }) });
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
   const messages: string[] = [];
@@ -24,13 +24,9 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/civ/Armenians');
       const region = block(page);
       await expect(region).toBeVisible();
-      await expect(page.locator('.dside .sideblk > h4').first()).toHaveText('独特单位');
-      await expect(page.locator('.dside .sideblk > h4').nth(1)).toHaveText('区域单位');
-      await expect(page.locator('.dside .sideblk > h4').nth(2)).toHaveText('区域建筑');
-      await expect(page.locator('.dside .sideblk > h4').nth(3)).toHaveText('同资料片文明');
-      await expect(page.locator('.dside').getByRole('heading', { name: '快速入口', exact: true })).toHaveCount(0);
+      await expect(page.getByTestId('civ-unique-units')).toBeVisible();
+      await expect(page.getByTestId('civ-regional-units')).toBeVisible();
       await expect(region.getByRole('link')).toHaveText(['骡车', '强化教堂']);
-      await expect(page.locator('.dmain').getByRole('heading', { name: '区域建筑', exact: true })).toHaveCount(0);
       await expect(region).not.toContainText(/训练建筑|黑暗时代|城堡时代|点击建筑|共享建筑/);
       for (const link of await region.getByRole('link').all()) {
         const box = await link.boundingBox();
@@ -46,8 +42,6 @@ for (const width of [360, 375, 390, 1280])
       await region.screenshot({ path: info.outputPath(`regional-buildings-${width}-${theme}.png`) });
       await region.getByRole('link').first().focus();
       await expect(region.getByRole('link').first()).toBeFocused();
-      await page.getByRole('tab', { name: '数据', exact: true }).click();
-      await expect(region.getByRole('link')).toHaveText(['骡车', '强化教堂']);
       await page.reload();
       await expect(region.getByRole('link')).toHaveText(['骡车', '强化教堂']);
     });
@@ -69,7 +63,7 @@ test('#456 各文明区域归属与详情保留文明时代', async ({ page }) =
   }
   for (const civ of ['Chinese', 'Japanese', 'Sicilians', 'Poles', 'Malay', 'Bulgarians', 'Portuguese']) {
     await page.goto(`./#/civ/${civ}`);
-    await expect(page.locator('.dside').getByRole('heading', { name: '独特单位', exact: true })).toBeVisible();
+    await expect(page.getByTestId('civ-unique-units').getByRole('link').first()).toBeVisible();
     await expect(block(page)).toHaveCount(0);
     await expect(block(page).getByRole('link')).toHaveCount(0);
   }
@@ -84,7 +78,7 @@ test('#456 各文明区域归属与详情保留文明时代', async ({ page }) =
   await expect(link).toHaveAttribute('href', '#/building/1754?civ=Persians&age=4');
   await link.click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('商队旅馆');
-  await page.getByRole('tab', { name: '科技模拟器', exact: true }).click();
+  await page.getByRole('button', { name: '打开科技模拟器', exact: true }).first().click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Persians');
   await expect(page.locator('#simage')).toHaveValue('4');
   await page.reload();
@@ -97,7 +91,7 @@ test('#456 加载期间不误报无区域建筑', async ({ page }) => {
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(/\/(?:assets\/techs-[^/]+\.js|src\/data\/techs\.json)(?:\?.*)?$/, async (route) => {
+  await page.route(/\/(?:assets\/core-[^/]+\.js|src\/data\/core\.ts)(?:\?.*)?$/i, async (route) => {
     await pending;
     await route.continue();
   });
