@@ -370,7 +370,7 @@ test.describe('#1455 生产页四模式字段旁报错、条件 ARIA 与报错�
       await page.goto('./#/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns');
 
       const input = page.getByRole('textbox', { name: '目标数量', exact: true });
-      const unitSelect = page.getByRole('combobox', { name: '对照单位', exact: true });
+      const unitSelect = page.locator('#train-compare-unit');
       const copyBtn = page.getByRole('button', { name: '复制对照链接', exact: true });
       const fieldErr = page.locator('#train-compare-target-error');
 

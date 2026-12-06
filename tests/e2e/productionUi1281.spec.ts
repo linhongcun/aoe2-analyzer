@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readUnitOptionValues } from './helpers/unitOptionPicker';
 
 async function checkHeaderHierarchy(page: Page, path: string) {
   await page.goto('./#' + path);
@@ -32,7 +33,7 @@ async function assertNowrapNumbers(page: Page) {
   expect(wrapped).toEqual([]);
 }
 
-test('#1281 全模式与错误页页头主次（面包屑、h1、工具组内嵌模式切换）且训练对照保持原生控件', async ({ page }) => {
+test('#1281 全模式与错误页页头主次（面包屑、h1、工具组内嵌模式切换）且训练对照使用 3 项图文单位选择器', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const path of [
     '/production',
@@ -46,11 +47,13 @@ test('#1281 全模式与错误页页头主次（面包屑、h1、工具组内嵌
     await checkHeaderHierarchy(page, path);
   }
 
-  // 跨文明训练对照保留 3 骑兵形态原生 <select> 与多文明复选折叠面板
+  // 跨文明训练对照接入 3 骑兵形态共享精确单位选择器与多文明复选折叠面板
   await page.goto('./#/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns');
-  const unitSelect = page.getByRole('combobox', { name: '对照单位', exact: true });
-  await expect(unitSelect).toHaveJSProperty('tagName', 'SELECT');
-  await expect(unitSelect.locator('option')).toHaveCount(3);
+  const unitTrigger = page.locator('#train-compare-unit');
+  await expect(unitTrigger).toHaveJSProperty('tagName', 'BUTTON');
+  await expect(unitTrigger).toHaveAttribute('data-value', '38');
+  await expect(unitTrigger.locator('img.uico')).toBeVisible();
+  expect(await readUnitOptionValues(page, unitTrigger)).toEqual(['38', '283', '569']);
   await expect(page.locator('main details input[type="checkbox"]').first()).toBeAttached();
 });
 

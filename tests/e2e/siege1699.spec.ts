@@ -127,7 +127,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await page.goto('./#/siege?unit=1942&n=6&bldg=79&civ=Shu&armor=50&techs=47&bage=3');
     await expect(page.getByTestId('siege-result')).toBeVisible();
     await expect.poll(() => new URL(page.url()).hash).toBe('#/siege?unit=1942&n=6&bldg=79&civ=Shu&armor=50&techs=47&bage=3');
-    await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1942');
+    await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '1942');
     await expect(page.getByLabel('数量', { exact: true })).toHaveValue('6');
     await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('79');
     await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', 'Shu');

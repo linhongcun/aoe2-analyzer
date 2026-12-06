@@ -289,6 +289,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
             unit={u}
             unitById={core.unitById}
             techById={core.techById}
+            fam={core.fam}
             config={config}
             counter={counter}
             countInputValue={countInputValue}

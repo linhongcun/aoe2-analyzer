@@ -17,7 +17,7 @@ for (const width of [360, 375, 390, 1280]) {
     const entry = page.getByTestId('unit-siege-entry');
     await expect(entry).toBeVisible();
     await entry.click();
-    await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
+    await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', '1258');
     await expect(page.getByTestId('siege-result')).toBeVisible();
     expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('unit')).toBe('1258');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

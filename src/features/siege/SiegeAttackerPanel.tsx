@@ -1,4 +1,5 @@
 /** issue 1873：攻城拆建筑「攻方」输入面板（单位、数量、攻方文明、独立攻方时代 aage、攻方攻城科技含造价标与裁剪提示）。 */
+import { unitTierOf, type Families } from '../../domain/family';
 import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
   defaultSiegeAttackerAge,
@@ -11,8 +12,10 @@ import {
   type SiegeTargetAge,
 } from '../../domain/siege';
 import type { Tech, Unit } from '../../domain/types';
+import { cleanBuildingName } from '../../domain/unitOrder';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
+import { UnitOptionPicker, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
 import './siegeCivPicker.css';
 
@@ -23,6 +26,7 @@ interface SiegeAttackerPanelProps {
   unit: Unit;
   unitById: Record<number, Unit>;
   techById: Record<number, Tech>;
+  fam: Families;
   config: DecodedSiegeConfig;
   counter: '头' | '台';
   countInputValue: string;
@@ -44,6 +48,7 @@ export function SiegeAttackerPanel({
   unit,
   unitById,
   techById,
+  fam,
   config,
   counter,
   countInputValue,
@@ -66,23 +71,37 @@ export function SiegeAttackerPanel({
   const minAttackerAge = defaultSiegeAttackerAge(unit);
   const attackerAgeNote = siegeAttackerAgeNote(unit, config.aage);
   const costTechNote = siegeCostTechNote(unit, attackerTechs);
+  const siegeOptions: UnitOptionItem[] = SIEGE_UNIT_IDS.flatMap((id) => {
+    const item = unitById[id];
+    if (!item) return [];
+    const site = cleanBuildingName(item.bz);
+    return [
+      {
+        value: String(id),
+        unitId: id,
+        zh: item.zh,
+        en: item.en,
+        pic: item.pic,
+        tier: unitTierOf(id, fam),
+        triggerMeta: site || undefined,
+        optionMeta: site ? `${item.en} · ${site}` : item.en,
+      },
+    ];
+  });
 
   return (
     <section className="siege-panel" aria-labelledby="siege-attacker-title">
       <h2 id="siege-attacker-title">攻方</h2>
       <div className="siege-field">
         <label htmlFor="siege-unit">攻城单位</label>
-        <select id="siege-unit" value={config.unit} onChange={(e) => onUnitChange(Number(e.target.value))}>
-          {SIEGE_UNIT_IDS.flatMap((id) =>
-            unitById[id]
-              ? [
-                  <option key={id} value={id}>
-                    {unitById[id]!.zh}
-                  </option>,
-                ]
-              : [],
-          )}
-        </select>
+        <UnitOptionPicker
+          id="siege-unit"
+          label="攻城单位"
+          value={String(config.unit)}
+          options={siegeOptions}
+          searchable={false}
+          onChange={(nextVal) => onUnitChange(Number(nextVal))}
+        />
       </div>
       <div className="siege-field">
         <label htmlFor="siege-count">数量</label>

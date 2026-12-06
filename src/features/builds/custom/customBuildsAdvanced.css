@@ -54,6 +54,16 @@
 .cbo-ft-unit-row select {
   flex: 1;
 }
+.cbo-ft-picker {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+.cbo-ft-picker .uop-trigger {
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
 .cbo-ft-hint {
   grid-column: 1 / -1;
   margin: 0;

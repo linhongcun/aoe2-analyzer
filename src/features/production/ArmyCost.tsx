@@ -5,15 +5,17 @@ import { ARMY_RESEARCH } from '../../data/armyResearch';
 import { armyResearchChoices, evaluateArmyCost, researchKey } from '../../domain/armyCost';
 import { ARMY_RESEARCH_STATES as STATES } from '../../domain/armyResearchEvidence';
 import { ARMY_COST_DATA, emptyArmyCost, type ArmyCostConfig } from '../../domain/armyCostConfig';
+import { unitTierOf } from '../../domain/family';
 import { productionUnits, PRODUCTION_UNLOCK_TECH_IDS, type ProductionContext } from '../../domain/production';
 import { AGE_ZH } from '../../domain/ratings';
 import { unitTrainCount } from '../../domain/trainBatch';
-import { CostView, UnitIcon } from '../../shared/ui/art';
+import { CostView } from '../../shared/ui/art';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { PairOddBillingHint } from '../../shared/ui/PairTrainingHint';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { UnitAvatar, UnitTierBadge } from '../../shared/ui/UnitOptionPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { PRODUCTION_MODE_LABELS } from '../../domain/productionMode';
@@ -332,16 +334,25 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                             id={`army-unit-${index}`}
                             className="army-unit-button"
                             type="button"
+                            aria-expanded={picker === index}
                             onClick={() => {
                               setPicker(index);
                             }}
                           >
-                            {unit && <UnitIcon u={unit} />}
-                            <span>
-                              {unit?.zh ?? (row.unit ? `未知单位 ${row.unit}` : '选择兵种')}
-                              <small>
-                                第 <span className="num">{index + 1}</span> 行 · 点击更换形态
-                              </small>
+                            <UnitAvatar
+                              pic={unit?.pic ?? null}
+                              zh={unit?.zh ?? (row.unit ? `未知单位 ${row.unit}` : '选择兵种')}
+                              unknown={!unit}
+                              invalid={!unit && Boolean(row.unit)}
+                            />
+                            <span className="army-unit-btn-body">
+                              <span className="army-unit-btn-main">
+                                <span className="army-unit-btn-zh">{unit?.zh ?? (row.unit ? `未知单位 ${row.unit}` : '选择兵种')}</span>
+                                {context && unit && <UnitTierBadge tier={unitTierOf(unit.id, context.core.fam)} />}
+                              </span>
+                              <span className="army-unit-btn-sub">
+                                <span className="num nw">第 {index + 1} 行</span> · 点击更换形态
+                              </span>
                             </span>
                             <Icon name="chevron-down" />
                           </button>
@@ -422,8 +433,12 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                   })}
                   {picker !== null && (
                     <ArmyUnitPicker
+                      key={picker}
                       units={units}
                       civ={civByEn(config.civ) ? config.civ : undefined}
+                      fam={context?.core.fam}
+                      selectedUnitId={picker < config.rows.length ? config.rows[picker]?.unit : undefined}
+                      editingRowIndex={picker < config.rows.length ? picker : undefined}
                       onClose={closePicker}
                       onSelect={(u) => {
                         const index = picker;

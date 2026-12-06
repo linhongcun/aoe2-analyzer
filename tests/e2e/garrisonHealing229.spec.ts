@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { pickUnitOption } from './helpers/unitOptionPicker';
 
 // Fixed DE 185872 model examples; these checks do not represent game-client measurements.
 const messages = new WeakMap<Page, string[]>();
@@ -251,8 +252,8 @@ test('#229 自产解锁科技取消后就地停算，可重新勾选恢复且不
   await anarchy.check();
   await expect(result(page)).toHaveAttribute('data-status', 'valid');
   await expect(copy(page)).toBeEnabled();
-  await page.getByRole('combobox', { name: '回血单位', exact: true }).selectOption('74');
-  await page.getByRole('combobox', { name: '回血单位', exact: true }).selectOption('41');
+  await pickUnitOption(page, '#healing-unit', '74');
+  await pickUnitOption(page, '#healing-unit', '41');
   await expect(anarchy).toBeChecked();
   await expect(result(page)).toHaveAttribute('data-status', 'valid');
 });

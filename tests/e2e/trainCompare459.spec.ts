@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { expectUnitOptionValue, pickUnitOption } from './helpers/unitOptionPicker';
 
 const comparison = '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns';
 const rows = (page: Page) => page.getByTestId('train-compare-row');
@@ -30,7 +31,7 @@ test.afterEach(async ({ page }) => {
 test('#459 regression a comparison URL restores its own unit, target and civilizations instead of the old villager calculator', async ({ page }) => {
   await page.goto(`./#${comparison}`);
   await expect(page.getByRole('heading', { level: 1, name: '跨文明训练对照', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '38');
   await expect(page.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('10');
   await expect(page.locator('[data-testid="train-compare-row"][data-civ="Franks"]')).toHaveCount(1);
   await expect(page.locator('[data-testid="train-compare-row"][data-civ="Huns"]')).toHaveCount(1);
@@ -75,11 +76,11 @@ test('#459 choosing a new form materializes the displayed default selection rath
   const before = await rows(page).evaluateAll((elements) => elements.map((element) => element.getAttribute('data-civ')!));
   expect(before.length).toBeGreaterThan(1);
   expect(query(page).has('civs')).toBe(false);
-  await page.getByRole('combobox', { name: '对照单位', exact: true }).selectOption('283');
+  await pickUnitOption(page, '#train-compare-unit', '283');
   expect(new Set(query(page).get('civs')!.split(','))).toEqual(new Set(before));
   await expect(row(page, 'Burgundians')).toBeVisible();
   await expect(page.locator('[data-testid="train-compare-unavailable"][data-civ="Franks"]')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('283');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '283');
   await page.reload();
   expect(new Set(query(page).get('civs')!.split(','))).toEqual(new Set(before));
   await expect(page.locator('[data-testid="train-compare-unavailable"][data-civ="Franks"]')).toBeVisible();
@@ -91,7 +92,7 @@ test('#459 an empty selection remains empty across form, N and reload changes, w
   await page.getByRole('button', { name: '清空文明', exact: true }).click();
   await expect(rows(page)).toHaveCount(0);
   expect(query(page).get('civs')).toBe('');
-  await page.getByRole('combobox', { name: '对照单位', exact: true }).selectOption('283');
+  await pickUnitOption(page, '#train-compare-unit', '283');
   await page.getByRole('textbox', { name: '目标数量', exact: true }).fill('20');
   await page.getByRole('textbox', { name: '目标数量', exact: true }).press('Enter');
   expect(query(page).get('n')).toBe('20');
@@ -114,23 +115,23 @@ test('#459 committed changes support history, copied direct pages and reload wit
   await page.getByRole('textbox', { name: '目标数量', exact: true }).fill('20');
   await page.getByRole('textbox', { name: '目标数量', exact: true }).press('Enter');
   expect(query(page).get('n')).toBe('20');
-  await page.getByRole('combobox', { name: '对照单位', exact: true }).selectOption('283');
+  await pickUnitOption(page, '#train-compare-unit', '283');
   expect(query(page).get('unit')).toBe('283');
   await page.goBack();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '38');
   await expect(page.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('20');
   await page.goForward();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('283');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '283');
   await expect(page.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('20');
   await page.goBack();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '38');
   await expect(page.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('20');
   await copy(page).click();
   await expect(page.getByRole('status')).toContainText('已复制');
   const href = await page.evaluate(() => navigator.clipboard.readText());
   const direct = await context.newPage();
   await direct.goto(href);
-  await expect(direct.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
+  await expectUnitOptionValue(direct.locator('#train-compare-unit'), '38');
   await expect(direct.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('20');
   await expect(rows(direct)).toHaveCount(2);
   await direct.reload();
@@ -157,7 +158,7 @@ test('#459 clipboard failure supplies the entire current link and stale manual f
   await expect(rows(page)).toHaveCount(0);
   await expect(copy(page)).toBeDisabled();
   await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toBeDisabled();
+  await expect(page.locator('#train-compare-unit')).toBeDisabled();
   await page.getByRole('textbox', { name: '目标数量', exact: true }).fill('11');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);
@@ -189,7 +190,7 @@ test('#459 invalid raw links and quantity drafts stop results and copying until 
   );
   await expect(rows(page)).toHaveCount(0);
   await expect(copy(page)).toBeDisabled();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toBeDisabled();
+  await expect(page.locator('#train-compare-unit')).toBeDisabled();
   await page.getByRole('textbox', { name: '目标数量', exact: true }).press('Enter');
   expect(query(page).get('n')).toBe('10');
   await expect(page.getByRole('alert')).toBeVisible();
@@ -198,7 +199,7 @@ test('#459 invalid raw links and quantity drafts stop results and copying until 
   await expect(page.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('0');
   await page.getByRole('button', { name: '重置', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '38');
   await expect(page.getByRole('textbox', { name: '目标数量', exact: true })).toHaveValue('10');
 });
 

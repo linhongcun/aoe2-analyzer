@@ -15,10 +15,13 @@ import {
   type GeneralGarrisonContext,
   type GarrisonEntry,
 } from '../../../domain/garrisonGeneral';
+import { unitTierOf } from '../../../domain/family';
+import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../../domain/gameIds';
 import { AGE_ZH } from '../../../domain/ratings';
 import { sharePageUrl } from '../../../domain/sharePage';
 import type { Building } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
+import { UnitOptionPicker, type UnitOptionFallback, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
 import { Loading } from '../../../shared/ui/widgets';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { GarrisonContributionBar, GarrisonFirepower, GarrisonFiringStatus, GarrisonNumber } from './GarrisonFirepower';
@@ -193,33 +196,58 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
           const choices = rowEntries(row.unitId, i);
           const known = candidates.find((u) => u.id === row.unitId);
           const contribution = result.rows[i];
+          const isRowCompatible = compatible.some((u) => u.id === row.unitId);
+          const rowOptions: UnitOptionItem[] = compatible
+            .filter((u) => u.id === row.unitId || rowEntries(u.id, i).length > 0)
+            .map((u) => {
+              const catUnit = ctx.core.unitById[u.id] ?? (u.id === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
+              return {
+                value: String(u.id),
+                unitId: catUnit?.id,
+                zh: u.zh,
+                en: u.en,
+                pic: catUnit?.pic ?? null,
+                tier: unitTierOf(u.id, ctx.core.fam),
+                triggerMeta: u.category,
+                optionMeta: u.en ? `${u.en} · ${u.category}` : u.category,
+                py: catUnit?.py,
+                pyi: catUnit?.pyi,
+                keywords: [u.category],
+              };
+            });
+          let rowFallback: UnitOptionFallback | undefined;
+          if (!isRowCompatible) {
+            const unitRec = ctx.core.unitById[row.unitId] ?? (row.unitId === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
+            const knownZh = row.unitId === FEMALE_VILLAGER_ID ? '女村民' : (unitRec?.zh ?? ctx.core.buildingById[row.unitId]?.zh);
+            rowFallback = {
+              zh: knownZh ?? `单位 ${row.unitId}`,
+              pic: unitRec?.pic ?? null,
+              tier: unitTierOf(row.unitId, ctx.core.fam),
+              unknown: !knownZh,
+            };
+          }
           const change = (patch: Partial<typeof row>) => update({ ...config, rows: config.rows.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
           return (
             <div className="garrison-army-row" key={i}>
-              <label>
-                驻军单位
-                <select
-                  aria-label={`驻军单位 ${i + 1}`}
-                  value={row.unitId}
-                  onChange={(e) => {
-                    const unitId = Number(e.target.value);
+              <div className="garrison-unit-field">
+                <label htmlFor={`garrison-unit-${i}`}>驻军单位</label>
+                <UnitOptionPicker
+                  id={`garrison-unit-${i}`}
+                  label={`驻军单位 ${i + 1}`}
+                  value={String(row.unitId)}
+                  options={rowOptions}
+                  fallback={rowFallback}
+                  invalid={!isRowCompatible}
+                  disabled={parseErrors.length > 0}
+                  searchable
+                  searchPlaceholder="搜索驻军单位（中文、英文或拼音）"
+                  emptyText="当前建筑与时代下没有可用驻军单位"
+                  onChange={(nextVal) => {
+                    const unitId = Number(nextVal);
                     change({ unitId, entry: rowEntries(unitId, i)[0] ?? 'enter' });
                   }}
-                >
-                  {!compatible.some((u) => u.id === row.unitId) && (
-                    <option value={row.unitId}>
-                      {ctx.core.unitById[row.unitId]?.zh ?? ctx.core.buildingById[row.unitId]?.zh ?? `单位 ${row.unitId}`}（当前不可用）
-                    </option>
-                  )}
-                  {compatible
-                    .filter((u) => u.id === row.unitId || rowEntries(u.id, i).length > 0)
-                    .map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.zh} · {u.category}
-                      </option>
-                    ))}
-                </select>
-              </label>
+                />
+              </div>
               <label>
                 驻扎方式
                 <select aria-label={`驻扎方式 ${i + 1}`} value={row.entry} onChange={(e) => change({ entry: e.target.value as GarrisonEntry })}>

@@ -1,22 +1,36 @@
 /** 封建军事过渡配置小卡（仅目标时代为城堡时显示，issue 1846）。 */
+import { unitTierOf, type Families } from '../../../domain/family';
+import { cleanBuildingName } from '../../../domain/unitOrder';
 import { Icon } from '../../../shared/ui/Icon';
-import { UnitIcon } from '../../../shared/ui/art';
+import { UnitOptionPicker, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
 import type { FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
 import type { FeudalTransitionOption } from './customBuildCatalog';
 
 export function FeudalTransitionCard({
   civ,
+  fam,
   value,
   options,
   onChange,
 }: {
   civ: string;
+  fam?: Families;
   value: FeudalTransitionGoal | null;
   options: readonly FeudalTransitionOption[];
   onChange: (next: FeudalTransitionGoal | null) => void;
 }) {
   const enabled = value !== null;
-  const activeOption = value ? options.find((o) => o.unitId === value.unitId && o.buildingId === value.buildingId) ?? options[0] : options[0];
+  const activeOption = value ? (options.find((o) => o.unitId === value.unitId && o.buildingId === value.buildingId) ?? options[0]) : options[0];
+  const ftOptions: UnitOptionItem[] = options.map((opt) => ({
+    value: `${opt.unitId}:${opt.buildingId}`,
+    unitId: opt.unitId,
+    zh: opt.zh,
+    en: opt.unit.en,
+    pic: opt.unit.pic,
+    tier: fam ? unitTierOf(opt.unitId, fam) : undefined,
+    siteBadge: cleanBuildingName(opt.buildingZh),
+    optionMeta: opt.unit.en,
+  }));
 
   const toggle = () => {
     if (enabled) {
@@ -49,14 +63,7 @@ export function FeudalTransitionCard({
         <h3 id="cbo-ft-title">封建军事过渡</h3>
         <span className="cbo-pill">仅城堡目标开放 · 队列重叠点城</span>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        className="cbo-switch"
-        disabled={options.length === 0}
-        onClick={toggle}
-      >
+      <button type="button" role="switch" aria-checked={enabled} className="cbo-switch" disabled={options.length === 0} onClick={toggle}>
         <span className="tl-knob" aria-hidden /> 先出封建兵压制，再转城堡
       </button>
       <p className="note">
@@ -69,18 +76,15 @@ export function FeudalTransitionCard({
               过渡兵种
             </label>
             <div className="cbo-ft-unit-row">
-              <UnitIcon u={activeOption.unit} />
-              <select
+              <UnitOptionPicker
                 id="cbo-ft-unit"
+                className="cbo-ft-picker"
+                label="过渡兵种"
                 value={`${value.unitId}:${value.buildingId}`}
-                onChange={(e) => selectUnit(e.target.value)}
-              >
-                {options.map((opt) => (
-                  <option key={`${opt.unitId}:${opt.buildingId}`} value={`${opt.unitId}:${opt.buildingId}`}>
-                    {opt.zh}（{opt.buildingZh}）
-                  </option>
-                ))}
-              </select>
+                options={ftOptions}
+                searchable={false}
+                onChange={selectUnit}
+              />
             </div>
           </div>
           <div className="cbo-ft-field">

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { toolMatrix } from './helpers/toolMatrix1686';
+import { pickUnitOption } from './helpers/unitOptionPicker';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, { page: string[]; console: { text: string; url: string }[]; expectedUrls: Set<string> }>();
@@ -271,7 +272,7 @@ test('Issue 1637 AC-4/AC-5: 跨文明训练对照 250ms 防抖、IME、Flush 竞
   await expect(page.getByRole('button', { name: '应用数量', exact: true })).toHaveCount(0);
 
   const input = page.getByRole('textbox', { name: '目标数量', exact: true });
-  const unitSelect = page.getByRole('combobox', { name: '对照单位', exact: true });
+  const unitSelect = page.locator('#train-compare-unit');
   const copyBtn = page.getByRole('button', { name: '复制对照链接', exact: true });
 
   // 1. 键入合法整数：等待期不清空旧表、不禁用控件，约 250ms 自动更新且不增长历史栈
@@ -294,7 +295,7 @@ test('Issue 1637 AC-4/AC-5: 跨文明训练对照 250ms 防抖、IME、Flush 竞
 
   // 3. 防抖窗内立刻切换单位：合并刚输入的 n=40 与新 unit=283
   await input.fill('40');
-  await unitSelect.selectOption('283');
+  await pickUnitOption(page, unitSelect, '283');
   await expect(page).toHaveURL(/unit=283/);
   await expect(page).toHaveURL(/n=40/);
 

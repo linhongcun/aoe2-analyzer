@@ -29,7 +29,9 @@
   text-align: left;
 }
 .siege-field .cp-trigger > .ico,
+.siege-field .cp-trigger > .uico,
 .siege-field .cp-trigger > .cp-noico,
+.siege-field .cp-trigger > .uop-noico,
 .siege-field .cp-trigger > .ic {
   flex-shrink: 0;
 }

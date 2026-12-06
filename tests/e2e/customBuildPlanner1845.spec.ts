@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickUnitOption, readUnitOptionValues } from './helpers/unitOptionPicker';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
 const customTab = (page: Page) => page.getByRole('tab', { name: /自定义规划/ });
@@ -68,10 +69,10 @@ test('issue 1845 孟加拉标杆全路径、稳态口径对齐、条件石料轨
   // 配 1 城堡 + 1 堡战车 + 1 TC 村民，确认关双刃斧且关维护与本页农田校准口径一致（6食 9木 10金 0石）
   await page.getByRole('button', { name: '城堡数量增加' }).click();
   await page.getByRole('button', { name: /添加产兵目标/ }).click();
-  const select = page.getByLabel('产兵目标 1', { exact: true });
-  const optionsText = await select.locator('option').allInnerTexts();
-  expect(optionsText.some((t) => t === '骑士')).toBe(false);
-  await select.selectOption('1759:82');
+  const trigger = page.locator('#cbo-prod-unit-0');
+  const optionValues = await readUnitOptionValues(page, trigger);
+  expect(optionValues.some((v) => v.startsWith('38:'))).toBe(false);
+  await pickUnitOption(page, trigger, '1759:82');
 
   await page.getByRole('button', { name: /双刃斧/ }).click();
   await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();

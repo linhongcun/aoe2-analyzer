@@ -106,10 +106,10 @@ test.describe('#554 #555 攻城搜索预填与反馈标题', () => {
     await expect(tool, '攻城拆建筑页应能通过「冲车」搜到').toHaveCount(1);
     await tool.click();
     await expect(page).toHaveURL(/#\/siege(?:\?|$)/);
-    const unitSelect = page.getByLabel('攻城单位', { exact: true });
+    const unitSelect = page.locator('#siege-unit');
     await expect
       .poll(async () => {
-        const selected = await unitSelect.inputValue().catch(() => '');
+        const selected = (await unitSelect.getAttribute('data-value').catch(() => '')) ?? '';
         const query = hashParams(page.url()).get('unit') ?? '';
         return selected !== '' && selected === query ? selected : '';
       })
@@ -120,8 +120,8 @@ test.describe('#554 #555 攻城搜索预填与反馈标题', () => {
     expect(unitId, `#554 unit 应是冲车系（${allowed}），不应是攻城锤 ${BATTERING_RAM_ID}`).not.toBe(String(BATTERING_RAM_ID));
     const ram = RAM_LINE.find((unit) => String(unit.id) === unitId);
     expect(ram, `#554 unit=${unitId} 不在数据里的冲车系（${allowed}）`).toBeTruthy();
-    await expect(unitSelect).toHaveValue(String(ram?.id));
-    await expect(unitSelect.locator('option:checked')).toHaveText(ram?.zh ?? '');
+    await expect(unitSelect).toHaveAttribute('data-value', String(ram?.id));
+    await expect(unitSelect).toContainText(ram?.zh ?? '');
   });
 
   test('#555 手推炮攻城页的报错/反馈预填含单位名与 ID', async ({ page }) => {
@@ -130,9 +130,9 @@ test.describe('#554 #555 攻城搜索预填与反馈标题', () => {
 
     await page.goto(SIEGE_QUERY);
     await expect(page.getByTestId('siege-page')).toBeVisible();
-    const unitSelect = page.getByLabel('攻城单位', { exact: true });
-    await expect(unitSelect).toHaveValue(String(BOMBARD_ID));
-    await expect(unitSelect.locator('option:checked')).toHaveText('手推炮');
+    const unitSelect = page.locator('#siege-unit');
+    await expect(unitSelect).toHaveAttribute('data-value', String(BOMBARD_ID));
+    await expect(unitSelect).toContainText('手推炮');
     expect(hashParams(page.url()).get('unit')).toBe(String(BOMBARD_ID));
     await expect(page.getByTestId('siege-unverified')).toBeVisible();
 

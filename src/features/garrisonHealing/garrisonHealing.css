@@ -78,7 +78,9 @@
   text-align: left;
 }
 .healing-page .cp-trigger > .ico,
+.healing-page .cp-trigger > .uico,
 .healing-page .cp-trigger > .cp-noico,
+.healing-page .cp-trigger > .uop-noico,
 .healing-page .cp-trigger > .ic {
   flex-shrink: 0;
 }

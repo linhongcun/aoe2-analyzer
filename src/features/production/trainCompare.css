@@ -50,11 +50,19 @@
 .train-compare-heading {
   justify-content: space-between;
 }
-.train-compare-page label {
+.train-compare-page label,
+.train-compare-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+.train-compare-field > label {
+  display: block;
+}
+.train-compare-field .uop-trigger {
+  min-height: 44px;
+  border-radius: var(--radius-sm);
 }
 .train-compare-page select,
 .train-compare-page input[type='text'],

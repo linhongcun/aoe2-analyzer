@@ -21,6 +21,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickCiv } from './helpers/civPicker';
+import { expectUnitOptionValue, pickUnitOption } from './helpers/unitOptionPicker';
 
 const SPEED = 1.7;
 const REAL_TOLERANCE = 0.05;
@@ -125,7 +126,7 @@ test('#308 #/siege 不是找不到该页，工具导航和首页都有入口', a
   await menu.locator('a[href*="/siege"]').first().click();
   await expect(page).toHaveURL(/#\/siege\/?(?:\?|$)/);
   await expectSiegePage(page);
-  await expect(page.getByLabel('攻城单位', { exact: true })).toBeVisible();
+  await expect(page.locator('#siege-unit')).toBeVisible();
   await expect(page.getByLabel('数量', { exact: true })).toBeVisible();
   await expect(page.getByLabel('目标建筑', { exact: true })).toBeVisible();
   await expect(page.locator('#siege-civ')).toBeVisible();
@@ -134,13 +135,13 @@ test('#308 #/siege 不是找不到该页，工具导航和首页都有入口', a
 test('#308 1 台攻城锤拆城镇中心：16 击、75 游戏秒、约 44.12 现实秒', async ({ page }) => {
   await page.goto('./#/siege');
   await expectSiegePage(page);
-  await page.getByLabel('攻城单位', { exact: true }).selectOption('1258');
+  await pickUnitOption(page, '#siege-unit', '1258');
   await page.getByLabel('数量', { exact: true }).fill('1');
   await page.getByLabel('目标建筑', { exact: true }).selectOption('109');
   await expect.poll(() => hashParams(page.url()).get('unit')).toBe('1258');
   await expect.poll(() => hashParams(page.url()).get('n')).toBe('1');
   await expect.poll(() => hashParams(page.url()).get('bldg')).toBe('109');
-  await expect(page.getByLabel('攻城单位', { exact: true }).locator('option:checked')).toHaveText(/攻城锤/);
+  await expect(page.locator('#siege-unit')).toContainText(/攻城锤/);
   await expect(page.getByLabel('目标建筑', { exact: true }).locator('option:checked')).toHaveText(/城镇中心/);
   await expectDemolition(page, 16, 75);
 });
@@ -148,14 +149,14 @@ test('#308 1 台攻城锤拆城镇中心：16 击、75 游戏秒、约 44.12 现
 test('#308 深链还原 4 台攻城锤与城堡，并给出 9 击、40 游戏秒', async ({ page }) => {
   await page.goto('./#/siege?unit=1258&n=4&bldg=82');
   await expectSiegePage(page);
-  await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
+  await expectUnitOptionValue(page.locator('#siege-unit'), '1258');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
-  await expect(page.getByLabel('攻城单位', { exact: true }).locator('option:checked')).toHaveText(/攻城锤/);
+  await expect(page.locator('#siege-unit')).toContainText(/攻城锤/);
   await expect(page.getByLabel('目标建筑', { exact: true }).locator('option:checked')).toHaveText(/城堡/);
   await expectDemolition(page, 9, 40);
   await page.reload();
-  await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1258');
+  await expectUnitOptionValue(page.locator('#siege-unit'), '1258');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
   await expectDemolition(page, 9, 40);
@@ -186,8 +187,8 @@ test('#308 轻型、中型、重型投石车未核实，不给出完整用时', 
   ] as const) {
     await page.goto(`./#/siege?unit=${id}&n=1&bldg=82`);
     await expectSiegePage(page);
-    await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue(id);
-    await expect(page.getByLabel('攻城单位', { exact: true }).locator('option:checked')).toHaveText(new RegExp(name));
+    await expectUnitOptionValue(page.locator('#siege-unit'), id);
+    await expect(page.locator('#siege-unit')).toContainText(new RegExp(name));
     await expect(page.getByTestId('siege-page')).toContainText(/未核实|暂不计算/);
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
     await expect(page.getByTestId('siege-game-seconds')).toHaveCount(0);
@@ -281,7 +282,7 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
     await expectSiegePage(page);
 
     const countInput = page.getByLabel('数量', { exact: true });
-    const unitSelect = page.getByLabel('攻城单位', { exact: true });
+    const unitSelect = page.locator('#siege-unit');
     const decBtn = page.getByRole('button', { name: '减少一台', exact: true });
     const incBtn = page.getByRole('button', { name: '增加一台', exact: true });
     const copyBtn = page.locator('header.tool-head .tool-head-actions .btn').first();
@@ -384,12 +385,12 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
     await expect(page.getByTestId('siege-result')).toBeVisible();
 
     const countInput = page.getByLabel('数量', { exact: true });
-    const unitSelect = page.getByLabel('攻城单位', { exact: true });
+    const unitSelect = page.locator('#siege-unit');
     await countInput.fill('41');
     await expect(page.getByTestId('siege-invalid')).toBeVisible();
 
     // 切至未核实单位 280 轻型投石车：保持输入报错，不被未核实卡掩盖
-    await unitSelect.selectOption('280');
+    await pickUnitOption(page, unitSelect, '280');
     await expect(countInput).toHaveValue('41');
     expect([hashParams(page.url()).get('unit'), hashParams(page.url()).get('n')]).toEqual(['280', '4']);
     await expect(page.getByTestId('siege-invalid')).toBeVisible();
@@ -397,7 +398,7 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
     await expect(page.locator('[role="alert"]')).toHaveCount(1);
 
     // 联动 #1469 攻方科技与目标建筑：保持草稿并同步单位量词
-    await unitSelect.selectOption('1746');
+    await pickUnitOption(page, unitSelect, '1746');
     await pickCiv(page, '#siege-civ', 'Bengalis');
     await expect(page.getByRole('button', { name: '减少一头', exact: true })).toBeEnabled();
     await page.getByTestId('siege-attacker-techs').getByRole('button', { name: '攻方满科技', exact: true }).click();
@@ -406,7 +407,7 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
     await expect(page.getByTestId('siege-invalid')).toBeVisible();
 
     // 切回 280 并改为合法 1：恢复未核实提示与反馈入口
-    await unitSelect.selectOption('280');
+    await pickUnitOption(page, unitSelect, '280');
     await countInput.fill('1');
     await expect(page.getByTestId('siege-invalid')).toHaveCount(0);
     await expect(page.getByTestId('siege-unverified').getByRole('link', { name: '反馈数据缺口', exact: true })).toBeVisible();
@@ -451,7 +452,7 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const countInput = page.getByLabel('数量', { exact: true });
       await countInput.fill(raw);
-      await page.getByLabel('攻城单位', { exact: true }).focus();
+      await page.locator('#siege-unit').focus();
       await expect(page.locator('#siege-count-error')).toBeVisible();
       await expect(page.getByTestId('siege-invalid')).toBeVisible();
 

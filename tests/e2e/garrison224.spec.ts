@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectUnitOptionValue, pickUnitOption, readUnitOptionValues } from './helpers/unitOptionPicker';
 
 // These are fixed DE 185872 data/documentation examples, not client measurements.
 // The browser tests exercise configuration and recovery; domain tests own the
@@ -23,7 +24,7 @@ const url = (building: number, civ = 'Franks', age = 3, army = '', techs = '') =
 const panel = (page: Page) => page.getByTestId('garrison-preview');
 const result = (page: Page) => page.getByTestId('garrison-result');
 const quantity = (page: Page, row = 1) => page.getByRole('spinbutton', { name: row === 1 ? /^(驻军人数|驻军数量 1)$/ : `驻军数量 ${row}` });
-const unit = (page: Page, row = 1) => page.getByRole('combobox', { name: `驻军单位 ${row}`, exact: true });
+const unit = (page: Page, row = 1) => page.locator(`#garrison-unit-${row - 1}`);
 const entry = (page: Page, row = 1) => page.getByRole('combobox', { name: `驻扎方式 ${row}`, exact: true });
 const total = (page: Page) => page.getByTestId('garrison-total');
 
@@ -47,10 +48,10 @@ test('#224 城堡可以增删村民、步弓和骑士，混合容量共用', asy
   await page.goto(url(82, 'Franks', 3, '83:2:e'));
   await capacity(page, 2, 20);
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
-  await unit(page, 2).selectOption('4');
+  await pickUnitOption(page, unit(page, 2), '4');
   await quantity(page, 2).fill('2');
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
-  await unit(page, 3).selectOption('38');
+  await pickUnitOption(page, unit(page, 3), '38');
   await quantity(page, 3).fill('1');
   await capacity(page, 5, 20);
   await expect(page.getByTestId('garrison-base')).toHaveText('5');
@@ -58,10 +59,10 @@ test('#224 城堡可以增删村民、步弓和骑士，混合容量共用', asy
   await expect(total(page)).toHaveText('6');
   await expect(panel(page)).toContainText('混合驻军先合计贡献');
   await page.reload();
-  await expect(unit(page, 3)).toHaveValue('38');
+  await expectUnitOptionValue(unit(page, 3), '38');
   await capacity(page, 5, 20);
   await page.getByRole('button', { name: '移除驻军单位 2', exact: true }).click();
-  await expect(unit(page, 2)).toHaveValue('38');
+  await expectUnitOptionValue(unit(page, 2), '38');
   await capacity(page, 3, 20);
 });
 
@@ -83,18 +84,19 @@ test('#224 清单排除已被另一行占用的同单位与驻扎方式', async 
   await capacity(page, 4, 20);
   // Neither unit is produced by a Frankish Castle, so there is no alternate
   // entry mode that could make a second row of this unit a distinct choice.
-  await expect(unit(page, 2).locator('option[value="83"]')).toHaveCount(0);
-  await expect(unit(page).locator('option[value="4"]')).toHaveCount(0);
+  expect(await readUnitOptionValues(page, unit(page, 2))).not.toContain('83');
+  expect(await readUnitOptionValues(page, unit(page))).not.toContain('4');
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
-  await expect(unit(page, 3).locator('option[value="83"]')).toHaveCount(0);
-  await expect(unit(page, 3).locator('option[value="4"]')).toHaveCount(0);
+  const row3Values = await readUnitOptionValues(page, unit(page, 3));
+  expect(row3Values).not.toContain('83');
+  expect(row3Values).not.toContain('4');
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '复制驻军方案', exact: true })).toBeEnabled();
 });
 
 test('#224 同一村民可分别从外进入与自产留驻，共用 TC 容量', async ({ page }) => {
   await page.goto(url(109, 'Franks', 3, '83:2:e,4:2:e'));
-  await unit(page, 2).selectOption('83');
+  await pickUnitOption(page, unit(page, 2), '83');
   await expect(entry(page)).toHaveValue('enter');
   await expect(entry(page, 2)).toHaveValue('created');
   await expect(entry(page).locator('option[value="created"]')).toHaveCount(0);
@@ -121,11 +123,11 @@ test('#224 兵营只收自产留驻，不把收容数量当成火力', async ({ 
 test('#224 场景中的牧畜训练位置不能冒充普通 TC 生产权限', async ({ page }) => {
   await page.goto(url(109, 'Franks', 3));
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
-  await expect(unit(page).locator('option[value="594"]')).toHaveCount(0);
+  expect(await readUnitOptionValues(page, unit(page))).not.toContain('594');
   await page.goto(url(109, 'Franks', 3, '594:1:c'));
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(result(page)).toHaveCount(0);
-  await unit(page).selectOption('83');
+  await pickUnitOption(page, unit(page), '83');
   await capacity(page, 1, 15);
 });
 
@@ -145,7 +147,7 @@ test('#224 起始鹰斥候可在黑暗时代进入 TC，训练留驻仍须封建
   await expect(result(page)).toHaveCount(0);
   await page.getByRole('combobox', { name: '驻军时代', exact: true }).selectOption('2');
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
-  await unit(page).selectOption('751');
+  await pickUnitOption(page, unit(page), '751');
   await expect(entry(page)).toHaveValue('created');
   await capacity(page, 1, 10);
 });
@@ -159,7 +161,7 @@ test('#224 库曼封建攻城器厂可从模拟器进入并往返切换时代', 
   await expect(age).toHaveValue('2');
   await capacity(page, 0, 10);
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
-  await unit(page).selectOption('1258');
+  await pickUnitOption(page, unit(page), '1258');
   await quantity(page).fill('2');
   await expect(entry(page)).toHaveValue('created');
   await capacity(page, 2, 10);
@@ -169,7 +171,7 @@ test('#224 库曼封建攻城器厂可从模拟器进入并往返切换时代', 
   await quantity(page).fill('3');
   await age.selectOption('2');
   await expect(age).toHaveValue('2');
-  await expect(page.getByRole('combobox', { name: /^驻军单位 \d+$/ })).toHaveCount(0);
+  await expect(page.locator('[id^="garrison-unit-"]')).toHaveCount(0);
   await capacity(page, 0, 10);
 });
 
@@ -187,7 +189,7 @@ test('#224 高棉房屋在黑暗时代可以收容五个村民', async ({ page }
 test('#224 瞿折罗磨坊收容牧畜，人口不能冒充驻军槽位', async ({ page }) => {
   await page.goto(url(68, 'Gurjaras', 1, '594:8:e'));
   await capacity(page, 8, 10);
-  await expect(unit(page)).toHaveValue('594');
+  await expectUnitOptionValue(unit(page), '594');
   await expect(result(page)).toContainText(/容量|存放/);
   await expect(total(page)).toHaveCount(0);
   await quantity(page).fill('10');
@@ -216,11 +218,11 @@ test('#224 船坞区分渔船回驻与军船生产后留驻', async ({ page }) =
 test('#224 圣物存放与僧侣自产留驻分别显示，不虚构箭数', async ({ page }) => {
   await page.goto(url(104, 'Franks', 3, '285:2:d'));
   await capacity(page, 2, 10);
-  await expect(unit(page)).toHaveValue('285');
+  await expectUnitOptionValue(unit(page), '285');
   await expect(entry(page)).toHaveValue('deposit');
   await expect(total(page)).toHaveCount(0);
-  await expect(unit(page).locator('option[value="286"]')).toHaveCount(0);
-  await unit(page).selectOption('125');
+  expect(await readUnitOptionValues(page, unit(page))).not.toContain('286');
+  await pickUnitOption(page, unit(page), '125');
   await expect(entry(page)).toHaveValue('created');
   await expect(entry(page).locator('option[value="enter"]')).toHaveCount(0);
   await capacity(page, 2, 10);
@@ -249,15 +251,15 @@ for (const width of [360, 375, 390, 1280])
 test('#224 骡车和武僧按显式分类进入设防教堂', async ({ page }) => {
   await page.goto(url(1806, 'Armenians', 3, '1808:1:e,1811:1:e'));
   await capacity(page, 2, 10);
-  await expect(unit(page)).toHaveValue('1808');
-  await expect(unit(page, 2)).toHaveValue('1811');
+  await expectUnitOptionValue(unit(page), '1808');
+  await expectUnitOptionValue(unit(page, 2), '1811');
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
 });
 
 test('#224 弑君模式国王有独立候选与容量占用', async ({ page }) => {
   await page.goto(url(109, 'Franks', 3, '434:1:e'));
   await capacity(page, 1, 15);
-  await expect(unit(page)).toHaveValue('434');
+  await expectUnitOptionValue(unit(page), '434');
   await expect(panel(page)).toContainText('国王属于弑君模式');
 });
 
@@ -267,7 +269,7 @@ test('#224 条顿炮塔使用炮弹口径，十火枪兵与十村民贡献不同
   await expect(page.getByTestId('garrison-base')).toHaveText('1');
   await expect(total(page)).toHaveText('2');
   await expect(result(page)).toContainText('本轮总炮弹数');
-  await unit(page).selectOption('83');
+  await pickUnitOption(page, unit(page), '83');
   await expect(quantity(page)).toHaveValue('10');
   await capacity(page, 10, 10);
   await expect(total(page)).toHaveText('1');
@@ -291,7 +293,7 @@ test('#224 无政府状态影响兵营自产入口，取消后允许修改恢复
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(result(page)).toHaveCount(0);
   await expect(unit(page)).toBeEnabled();
-  await unit(page).selectOption('74');
+  await pickUnitOption(page, unit(page), '74');
   await capacity(page, 2, 10);
 });
 
@@ -299,7 +301,7 @@ test('#224 切换时代清空原军队，避免沿用旧配置', async ({ page }
   await page.goto(url(82, 'Franks', 3, '83:2:e,4:2:e,38:1:e'));
   await capacity(page, 5, 20);
   await page.getByRole('combobox', { name: '驻军时代', exact: true }).selectOption('4');
-  await expect(page.getByRole('combobox', { name: /^驻军单位 \d+$/ })).toHaveCount(0);
+  await expect(page.locator('[id^="garrison-unit-"]')).toHaveCount(0);
   await capacity(page, 0, 20);
   await expect(total(page)).toHaveText('5');
 });
@@ -332,7 +334,7 @@ test('#224 混合分享复制失败可手动还原，路径兼容 Pages 子目�
   await page.reload();
   await capacity(page, 5, 20);
   await expect(total(page)).toHaveText('6');
-  await expect(unit(page, 3)).toHaveValue('38');
+  await expectUnitOptionValue(unit(page, 3), '38');
 });
 
 for (const count of ['', '1.5', '-1'])

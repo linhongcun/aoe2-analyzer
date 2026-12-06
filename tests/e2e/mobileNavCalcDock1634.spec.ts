@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { resultHeadingExposed, resultStartExposed, toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Page } from '@playwright/test';
+import { expectUnitOptionValue, pickUnitOption } from './helpers/unitOptionPicker';
 
 const failures = new WeakMap<Page, string[]>();
 
@@ -262,7 +263,10 @@ test('Issue 1634 移动抽屉两步直达、左对齐、安全高、唯一当前
 
   const leftAligned = layout.aligned.filter((item) => item.iconX < 120);
   const rightAligned = layout.aligned.filter((item) => item.iconX >= 120);
-  for (const [name, items] of [['left', leftAligned], ['right', rightAligned]] as const) {
+  for (const [name, items] of [
+    ['left', leftAligned],
+    ['right', rightAligned],
+  ] as const) {
     const iconXs = items.map((item) => item.iconX);
     const textXs = items.map((item) => item.textX);
     expect(iconXs.every(Number.isFinite)).toBe(true);
@@ -360,10 +364,10 @@ test('Issue 1634 跨文明训练对照 CalcDock 360px 单行三按钮与 900/901
   await expect(page.locator('.calc-dock-note')).toContainText('已复制');
   await expect(page.locator('[role="status"]')).toHaveCount(1);
 
-  await page.getByRole('combobox', { name: '对照单位', exact: true }).selectOption('283');
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('283');
+  await pickUnitOption(page, '#train-compare-unit', '283');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '283');
   await page.getByRole('button', { name: '重置', exact: true }).click();
-  await expect(page.getByRole('combobox', { name: '对照单位', exact: true })).toHaveValue('38');
+  await expectUnitOptionValue(page.locator('#train-compare-unit'), '38');
 
   await openAt(page, route, { width: 390, height: 844 });
   await page.getByText(/选择文明（已选/).click();

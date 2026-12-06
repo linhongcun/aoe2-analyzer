@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickCiv as pickCivByTrigger } from './helpers/civPicker';
+import { pickUnitOption, readUnitOptionValues } from './helpers/unitOptionPicker';
 
 async function pickCiv(page: Page, civ: string) {
   await page.locator('#production-civ').click();
@@ -134,12 +135,12 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
     await page.goto('./#/siege');
     await expect(page.getByTestId('siege-page')).toBeVisible();
 
-    const unitSelect = page.getByLabel('攻城单位', { exact: true });
-    const optionValues = await unitSelect.locator('option').evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
+    const unitSelect = page.locator('#siege-unit');
+    const optionValues = await readUnitOptionValues(page, unitSelect);
     expect(optionValues).toEqual(['1258', '422', '548', '1744', '1746', '331', '1942', '280', '550', '588', '36', '1709']);
 
     // 切到装甲战象 + 瞿折罗
-    await unitSelect.selectOption('1744');
+    await pickUnitOption(page, unitSelect, '1744');
     await pickCivByTrigger(page, '#siege-civ', 'Gurjaras');
     await expect(page.locator('#siege-result-title')).toHaveText('4 头装甲战象 拆 城堡');
     await expect(page.getByTestId('siege-hits')).toHaveText('11');
@@ -152,7 +153,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
     await expect(page.getByTestId('siege-compare-conditions')).toHaveText('攻方：瞿折罗；无攻方科技（基础值）；守方：通用 · 城堡时代');
 
     // 切到攻城战象 + 孟加拉：不报错且数值准确
-    await unitSelect.selectOption('1746');
+    await pickUnitOption(page, unitSelect, '1746');
     await pickCivByTrigger(page, '#siege-civ', 'Bengalis');
     await expect(page.locator('#siege-result-title')).toHaveText('4 头攻城战象 拆 城堡');
     await expect(page.getByTestId('siege-hits')).toHaveText('13');
@@ -166,7 +167,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
     await expect(page.getByTestId('siege-unverified')).toContainText('该文明不可训练');
 
     // 切回攻城锤 + 不限文明：恢复「台」
-    await unitSelect.selectOption('1258');
+    await pickUnitOption(page, unitSelect, '1258');
     await pickCivByTrigger(page, '#siege-civ', '');
     await expect(page.getByRole('button', { name: '减少一台', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '增加一台', exact: true })).toBeVisible();
@@ -196,7 +197,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
       await expect(entry).toHaveText(/算拆建筑/);
       await entry.click();
       await expect(page).toHaveURL(new RegExp(`#/siege\\?unit=${id}`));
-      await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue(id);
+      await expect(page.locator('#siege-unit')).toHaveAttribute('data-value', id);
       await expect(page.locator('#siege-result-title')).toContainText(`4 头${name}`);
     }
 
