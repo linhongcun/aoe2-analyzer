@@ -136,7 +136,7 @@ export function computePassiveGoldRanking(ctx: EconomyContext): readonly RankedR
       conditionLabel: `帝王时代建筑 · 占 ${feit.population} 人口`,
       goldPerPopPerMin: goldPerPop, goldPerPop100: Math.round(goldPerPop * 100),
       unitLabel: '金/人口/分', subMetricText: `整座 ${fmtTrim2(feit.Gold)} 金/分`,
-      detailNote: `同时自动产出食物（${fmtTrim2(feit.Food)}）、木材（${fmtTrim2(feit.Wood)}）与石料（${fmtTrim2(feit.Stone)}/分），无需采点或往返路程。`,
+      detailNote: `同时自动产出 ${fmtTrim2(feit.Food)} 食/座/分、${fmtTrim2(feit.Wood)} 木/座/分与 ${fmtTrim2(feit.Stone)} 石/座/分，无需采点或往返路程。`,
       href: `/production?${encodeProduction(cfg)}`,
     });
   }

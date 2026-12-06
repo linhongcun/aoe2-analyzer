@@ -21,7 +21,7 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
   const benchmark = result.benchmark;
   const building = ctx.core.buildingById[benchmark.buildingId];
   return (
-    <EconomyCard title={<>{building && <BuildingIcon b={building} />} {benchmark.label}</>} note={<>固定 <Num>4 村民</Num>同建（已有首座城镇中心）；耗时精确到 <Num>0.01 秒</Num>合并并列，避免细微浮点误差造成假排名。</>}>
+    <EconomyCard icon={building ? <BuildingIcon b={building} /> : undefined} title={benchmark.label} note={<>固定 <Num>4 村民</Num>同建（已有首座城镇中心）；耗时精确到 <Num>0.01 秒</Num>合并并列，避免细微浮点误差造成假排名。</>}>
       <EconomyRankingList
         ranked={result.ranked}
         collapsed={result.collapsed}
@@ -70,7 +70,7 @@ export default function EconomyConstructionSection({
       title="建城速度、省石与建筑血量"
       desc="建造耗时、省石料和建筑生命值三项分开对比；就算施工工期数据未加载，省石与血量表仍可正常查看。"
     >
-      <div className="econ-subhead"><h3><Icon name="hammer" /> 4 村民同建耗时对比</h3><p>前提：已有首座城镇中心，统一 4 名村民一起造城堡、瞭望箭塔或额外城镇中心。</p></div>
+      <div className="econ-subhead"><h3><Icon name="hammer" /><span className="econ-heading-text">4 村民同建耗时对比</span></h3><p>前提：已有首座城镇中心，统一 4 名村民一起造城堡、瞭望箭塔或额外城镇中心。</p></div>
       {constructionError ? (
         <DashboardSliceError sliceLabel="多人施工工期" onRetry={onRetryConstruction} />
       ) : constructionPending || !constructionResults ? (

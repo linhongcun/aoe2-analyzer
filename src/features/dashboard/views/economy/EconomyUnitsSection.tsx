@@ -23,12 +23,12 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
       desc={<>汇总不花食物的兵种、能让金兵变免金的科技，以及省钱最多的单位折扣；折扣按精确折后价排序，展示价与游戏内取整一致。</>}
     >
       <div className="econ-subhead">
-        <h3><Icon name="sword" /> A1 3 条不花食物的兵线</h3>
+        <h3><Icon name="sword" /><span className="econ-heading-text">A1 3 条不花食物的兵线</span></h3>
         <p>造价为 <Num>0</Num> 食物，仍需木材与黄金（不含舰船、攻城武器与贸易单位）。</p>
       </div>
       <div className="econ-a1-grid">
         {foodFree.map((line) => (
-          <EconomyCard key={line.unit.id} className="econ-a1-card" title={<><UnitIcon u={line.unit} /> {line.unit.zh}{line.elite ? ` / ${line.elite.zh}` : ''}</>}>
+          <EconomyCard key={line.unit.id} className="econ-a1-card" icon={<UnitIcon u={line.unit} />} title={`${line.unit.zh}${line.elite ? ` / ${line.elite.zh}` : ''}`}>
             <div className="econ-meter-row"><span>造价</span><CostParts cost={line.cost} /></div>
             <div className="econ-meter-row"><span>训练建筑</span><strong>{line.buildingName}</strong></div>
             <div className="econ-meter-row"><span>覆盖</span><strong className="econ-accent"><Num>{line.civCount} 文明</Num></strong></div>
@@ -40,12 +40,12 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
       </div>
 
       <div id="dash-econ-a2" className="econ-subhead">
-        <h3><Icon name="sparkles" /> A2 4 项免金转化科技</h3>
+        <h3><Icon name="sparkles" /><span className="econ-heading-text">A2 4 项免金转化科技</span></h3>
         <p>研究费与转化后的训练价分开标明，点击可去生产计算器查持续出兵所需村民数。</p>
       </div>
       <div className="econ-a2-grid">
         {conversions.map((entry) => (
-          <EconomyCard key={`${entry.tech.id}-${entry.civ}`} className={entry.supportOnly ? 'econ-a2-card econ-warning-card' : 'econ-a2-card'} title={<><TechIcon t={entry.tech} /> {entry.tech.zh}</>}>
+          <EconomyCard key={`${entry.tech.id}-${entry.civ}`} className={entry.supportOnly ? 'econ-a2-card econ-warning-card' : 'econ-a2-card'} icon={<TechIcon t={entry.tech} />} title={entry.tech.zh}>
             <div className="econ-meter-row"><span>文明 / 研究</span><strong>{entry.civZh} · <CostParts cost={entry.researchCost} /> · <Num>{entry.researchTime} 秒</Num></strong></div>
             <div className="econ-meter-row"><span>转化单位</span><strong>{entry.convertedUnits.map((item) => item.unit.zh).join('、')}</strong></div>
             <div className="econ-meter-row"><span>原训练价</span><CostParts cost={entry.beforeCost} strike /></div>
@@ -59,7 +59,7 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
 
       <div className="econ-subhead econ-subhead-controls">
         <div>
-          <h3><Icon name="filter" /> A3 造价省最多的单位</h3>
+          <h3><Icon name="filter" /><span className="econ-heading-text">A3 造价省最多的单位</span></h3>
           <p><Num>{discounts.totalGroups} 组</Num> 文明加成；研究费折扣单独提示，不混入单位造价榜。</p>
         </div>
         <div className="econ-controls">

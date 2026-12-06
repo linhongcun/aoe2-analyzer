@@ -73,18 +73,66 @@
   font-weight: 700;
 }
 
+.win-eco-cliff th:nth-child(4) {
+  text-align: center;
+}
+
 .win-eco-delta {
   display: grid;
-  min-width: 92px;
-  gap: var(--space-1);
+  min-width: 112px;
+  gap: 6px;
+  justify-items: center;
 }
 
-.win-bar-fill-good {
-  background: var(--color-good);
+/* issue 1896: 56-civ diverging 3-state bar with zero-axis marker. */
+.dash-bar-track.win-diverging-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: visible;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
 }
 
-.win-bar-fill-bad {
+.win-bar-zero {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  background: var(--color-decorative);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.win-diverging-track.is-flat .win-bar-zero {
+  width: 3px;
+  height: 10px;
+  background: var(--color-muted);
+}
+
+.win-diverging-track .dash-bar-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  min-width: 5px;
+  max-width: 50%;
+  z-index: 1;
+}
+
+.win-diverging-track .win-bar-fill-bad {
+  right: 50%;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
   background: var(--color-bad);
+}
+
+.win-diverging-track .win-bar-fill-good {
+  left: 50%;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: var(--color-good);
 }
 
 .win-dual-actions {

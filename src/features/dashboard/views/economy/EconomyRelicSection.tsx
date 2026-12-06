@@ -33,7 +33,7 @@ function ThreeRelicRow({ item }: { item: ThreeRelicLineItem }) {
       <p className="econ-three-premise"><NumText text={item.fullPremiseNote} /></p>
       <div className="econ-three-action">
         <Link className="btn btn-secondary econ-row-btn" to={item.href}>
-          <NumText text={item.buttonLabel} />
+          <span className="econ-btn-label"><NumText text={item.buttonLabel} /></span>
           <Icon name="arrow-right" />
         </Link>
       </div>
@@ -118,7 +118,7 @@ export default function EconomyRelicSection({
             {armenians?.warnings.length ? <p className="econ-inline-note">{joinWarnings(armenians.warnings)}</p> : null}
           </EconomyCard>
 
-          <EconomyCard title={<><Icon name="church" /> 立陶宛圣物加攻档位</>} note={<>每多存 <Num>1 件</Num>圣物为骑士系加 <Num>1 攻</Num>（上限 <Num>+4</Num>），产金仍按左侧常规速度计算。</>}>
+          <EconomyCard icon={<Icon name="church" />} title="立陶宛圣物加攻档位" note={<>每多存 <Num>1 件</Num>圣物为骑士系加 <Num>1 攻</Num>（上限 <Num>+4</Num>），产金仍按左侧常规速度计算。</>}>
             <div className="econ-lithuania-grid">
               {relicResult.lithuanianTiers.map((tier) => (
                 <Link key={tier.count} className="econ-lithuania-tier" to={tier.href}>
@@ -137,7 +137,7 @@ export default function EconomyRelicSection({
       <div className="econ-subblock" id="dash-econ-passive-gold">
         <div className="econ-subhead">
           <div>
-            <h3><Icon name="scale" /> 按经济人口持续产金榜（<Num>1v1</Num> 可再生源）</h3>
+            <h3><Icon name="scale" /><span className="econ-heading-text">按经济人口持续产金榜（<Num>1v1</Num> 可再生源）</span></h3>
             <p>按每实际经济人口每分钟产金降序排列；零人口圣物无法作此分母，单独列于上方。</p>
           </div>
           <span className="dash-count-pill num nw">{passiveRows.length} 项可再生源</span>
@@ -170,7 +170,7 @@ export default function EconomyRelicSection({
                 <p className="econ-passive-note"><NumText text={item.detailNote} /></p>
                 <div className="econ-passive-action">
                   <Link className="btn btn-secondary econ-row-btn" to={item.href}>
-                    去持续生产
+                    <span className="econ-btn-label">去持续生产</span>
                     <Icon name="arrow-right" />
                   </Link>
                 </div>
@@ -188,7 +188,7 @@ export default function EconomyRelicSection({
       <div className="econ-subblock" id="dash-econ-three-relics">
         <div className="econ-subhead">
           <div>
-            <h3><Icon name="factory" /> <Num>3 件</Num>圣物（<Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)} 金/分</Num>）单建筑产线收支映射</h3>
+            <h3><Icon name="factory" /><span className="econ-heading-text"><Num>3 件</Num>圣物（<Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)} 金/分</Num>）单建筑产线收支映射</span></h3>
             <p>
               按帝王时代、<Num>3 件</Num>普通圣物（<Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)} 金/分</Num>）、无神论未生效比较每分钟训练金耗（不拿单位单价直比 <Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)}</Num>）；左栏看黄金收支，右栏看完整持续生产前提。
             </p>

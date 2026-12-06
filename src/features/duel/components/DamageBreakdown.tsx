@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { CostDiscount } from '../../../domain/costDiscount';
@@ -22,18 +23,33 @@ interface Side {
   relics?: number;
 }
 const n = (v: number) => Number(v.toFixed(3));
-function formatSourceLabel(text: string) {
-  const parts = text.split(/(\d+\s*件|[+-]?\d+(?:\.\d+)?%|\+\d+)/g);
-  if (parts.length === 1) return text;
-  return parts.map((part, idx) =>
-    idx % 2 ? (
-      <span className="num nw" key={idx}>
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  );
+const SOURCE_LABEL_TOKEN_RE = /(\d+\s*件|[+-]?\d+(?:\.\d+)?%|\+\d+)([）)]+[，：；。、]*)?/g;
+
+export function formatSourceLabel(text: string): ReactNode {
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(SOURCE_LABEL_TOKEN_RE)) {
+    const index = match.index ?? 0;
+    if (index > lastIndex) nodes.push(text.slice(lastIndex, index));
+    const numPart = match[1]!;
+    const trailingClose = match[2];
+    nodes.push(
+      trailingClose ? (
+        <span className="nw" key={index}>
+          <span className="num">{numPart}</span>
+          {trailingClose}
+        </span>
+      ) : (
+        <span className="num nw" key={index}>
+          {numPart}
+        </span>
+      ),
+    );
+    lastIndex = index + match[0].length;
+  }
+  if (nodes.length === 0) return text;
+  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
+  return nodes;
 }
 
 export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Side }) {
@@ -156,14 +172,14 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                   </span>
                   {fighterUsesAssumeHit(attacker.F) && (
                     <>
-                      （按每击命中主目标估算，目录准确度 <span className="num nw">0%</span>）
+                      （按每击命中主目标估算，目录准确度 <span className="nw"><span className="num">0%</span>）</span>
                     </>
                   )}
                 </p>
                 {attacker.trample && (
                   <p className="note" data-t={`damage-trample-${side}`}>
                     近战践踏副伤（来源：{attacker.trample.sourceShortLabel}，半径{' '}
-                    <span className="num nw">{formatTrampleRadius(attacker.trample.radius)} 格</span>）：
+                    <span className="nw"><span className="num">{formatTrampleRadius(attacker.trample.radius)} 格</span>）：</span>
                     {attacker.trample.isFixedTrueDamage ? (
                       <>
                         群战中对每个波及副目标固定造成 <span className="num nw">{formatTrampleFixed(attacker.trample.damage)} 点</span>
@@ -226,12 +242,7 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                           <span className="nw">
                             {n(change.before)} 至 {n(change.after)}
                           </span>
-                          （
-                          <span className="nw">
-                            {change.after >= change.before ? '+' : ''}
-                            {n(change.after - change.before)}
-                          </span>
-                          ）
+                          （<span className="nw"><span className="num">{change.after >= change.before ? '+' : ''}{n(change.after - change.before)}</span>）</span>
                         </>
                       )}
                     </span>

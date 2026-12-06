@@ -422,7 +422,7 @@ export interface LandEcoCliffResult {
   readonly toAge: 4;
   readonly ranked: readonly RankedRow<LandEcoCliffRow>[];
   readonly topWithTies: readonly RankedRow<LandEcoCliffRow>[];
-  readonly maxAbsDrop10: number;
+  readonly maxAbsDelta10: number;
 }
 
 export function computeLandEcoCliff(fromSlice: CivEvaluationData, toSlice: CivEvaluationData, span: EcoCliffSpan, civs: CivCatalog): LandEcoCliffResult {
@@ -435,8 +435,8 @@ export function computeLandEcoCliff(fromSlice: CivEvaluationData, toSlice: CivEv
     return { en: civ.en, from10, to10, delta10: to10 - from10 };
   });
   const ranked = rankCompetition(rows, (row) => row.delta10, (a, b) => a.delta10 - b.delta10 || b.from10 - a.from10 || enCompare(a.en, b.en));
-  const maxAbsDrop10 = Math.max(1, ...rows.map((row) => (row.delta10 < 0 ? Math.abs(row.delta10) : 0)));
-  return { span, fromAge, toAge: 4, ranked, topWithTies: sliceTopWithTies(ranked, 5), maxAbsDrop10 };
+  const maxAbsDelta10 = Math.max(1, ...rows.map((row) => Math.abs(row.delta10)));
+  return { span, fromAge, toAge: 4, ranked, topWithTies: sliceTopWithTies(ranked, 5), maxAbsDelta10 };
 }
 
 export interface NoGoldEcoShiftRow {

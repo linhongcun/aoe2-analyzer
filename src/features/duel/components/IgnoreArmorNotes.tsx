@@ -14,15 +14,26 @@ import type { MixedSideView } from '../logic/mixedDuel';
 
 const fmtNum = (value: number) => String(Number(value.toFixed(3)));
 
-function ArmorList({ armors }: { armors: readonly number[] }) {
+function ArmorList({ armors, suffix = '' }: { armors: readonly number[]; suffix?: string }) {
+  if (!armors.length) return <>{suffix}</>;
   return (
     <>
-      {armors.map((value, index) => (
-        <span key={index}>
-          {index > 0 && '、'}
-          <span className="num nw">{fmtNum(value)}</span>
-        </span>
-      ))}
+      {armors.map((value, index) => {
+        const isLast = index === armors.length - 1;
+        return (
+          <span key={index}>
+            {index > 0 && '、'}
+            {isLast && suffix ? (
+              <span className="nw">
+                <span className="num">{fmtNum(value)}</span>
+                {suffix}
+              </span>
+            ) : (
+              <span className="num nw">{fmtNum(value)}</span>
+            )}
+          </span>
+        );
+      })}
     </>
   );
 }
@@ -80,20 +91,17 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
           {evalRes.resisted ? (
             <>
               {side} · {attacker.u.zh}无视护甲，但{defender.u.zh}抵抗无视护甲：每击照常扣{categories}护甲（
-              <ArmorList armors={evalRes.armors} />
-              ）。
+              <ArmorList armors={evalRes.armors} suffix="）。" />
             </>
           ) : attacker.ignoreArmorTech ? (
             <>
               {side} · {attacker.u.zh}无视护甲（来自{attacker.ignoreArmorTech}）：每击不扣{defender.u.zh}的{categories}护甲（
-              <ArmorList armors={evalRes.armors} />
-              ）。
+              <ArmorList armors={evalRes.armors} suffix="）。" />
             </>
           ) : (
             <>
               {side} · {attacker.u.zh}无视护甲：每击不扣{defender.u.zh}的{categories}护甲（
-              <ArmorList armors={evalRes.armors} />
-              ）。
+              <ArmorList armors={evalRes.armors} suffix="）。" />
             </>
           )}
         </p>
@@ -114,8 +122,7 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
             <p className="note" key={key} data-t={dataT}>
               {side} · {attacker.u.zh}具备近战践踏（{trample.sourceLabel}，半径 <span className="num nw">{radiusStr} 格、</span>
               <TrampleDamagePhrase trample={trample} />
-              ）：<span className="num nw">1v1</span> 无相邻副目标（副目标数为 <span className="num nw">0</span>
-              ），近战践踏不触发；切至群战或混编可查看践踏效果。
+              ）：<span className="num nw">1v1</span> 无相邻副目标（副目标数为 <span className="nw"><span className="num">0</span>），</span>近战践踏不触发；切至群战或混编可查看践踏效果。
             </p>
           );
         }
@@ -124,7 +131,7 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
             <p className="note" key={key} data-t={dataT}>
               {side} · {attacker.u.zh}具备近战践踏（{trample.sourceLabel}，半径 <span className="num nw">{radiusStr} 格、</span>
               <TrampleDamagePhrase trample={trample} />
-              ）：敌方仅 <span className="num nw">1 名</span>目标（副目标数为 <span className="num nw">0</span>），本场不触发践踏副伤。
+              ）：敌方仅 <span className="num nw">1 名</span>目标（副目标数为 <span className="nw"><span className="num">0</span>），</span>本场不触发践踏副伤。
             </p>
           );
         }
@@ -266,8 +273,11 @@ export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: 
               {gi > 0 && '；'}
               {group.defenders.map((def, di) => (
                 <Fragment key={def.label}>
-                  {di > 0 && '、'}
-                  {def.label}（<span className="num nw">{formatBdrSigned(def.rate)}</span>）
+                  {def.label}（
+                  <span className="nw">
+                    <span className="num">{formatBdrSigned(def.rate)}</span>
+                    {di < group.defenders.length - 1 ? '）、' : '）'}
+                  </span>
                 </Fragment>
               ))}
               受 {group.attackers.join('、')} 克制时额外伤害已折减
@@ -284,7 +294,7 @@ export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: 
               <>
                 近战践踏：{rowLabel}（{trample.sourceLabel}，半径 <span className="num nw">{radiusStr} 格、</span>
                 <TrampleDamagePhrase trample={trample} />
-                ）；敌方仅 <span className="num nw">1 名</span>目标（副目标数为 <span className="num nw">0</span>），本场不触发践踏副伤。
+                ）；敌方仅 <span className="num nw">1 名</span>目标（副目标数为 <span className="nw"><span className="num">0</span>），</span>本场不触发践踏副伤。
               </>
             ) : trample.isFixedTrueDamage ? (
               <>
