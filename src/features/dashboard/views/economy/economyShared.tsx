@@ -23,7 +23,7 @@ export function Num({ children }: { children: ReactNode }) {
 }
 
 const NUM_UNIT_TOKEN_RE =
-  /(1v1|[+−]?\d+(?:\.\d+)?(?:\s*(?:金\/(?:人口|船|伐木工|农夫)\/分|木\/千食|食\/船\/分|人口\/村|金\/分|木\/分|食\/分|石\/分|食\/场|木\/场|供给人口|个单位|座攻城工坊|座马厩|座靶场|座兵营|座|艘|船|名|件|格|国|城|马厩|圣物|人口|分钟|金|木|食|石|分|%|×))?)/g;
+  /(1v1|[+−]?\d+(?:\.\d+)?(?:\s*(?:金\/(?:人口|船|伐木工|农夫)\/分|(?:食|木|金|石)\/座\/分|木\/千食|食\/船\/分|人口\/村|金\/分|木\/分|食\/分|石\/分|食\/场|木\/场|供给人口|个单位|座攻城工坊|座马厩|座靶场|座兵营|座|艘|船|名|件|格|国|城|马厩|圣物|人口|分钟|金|木|食|石|分|%|×))?)/g;
 
 /** 自动将短说明中的数值与「数字+单位」包裹进 .num.nw，避免 360px 窄屏折行。 */
 export function NumText({ text }: { text: string }) {
@@ -69,10 +69,25 @@ export function EconomySection({ id, kicker, title, desc, children }: { id: stri
   );
 }
 
-export function EconomyCard({ title, note, children, className = '' }: { title: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
+export function EconomyCard({
+  icon,
+  title,
+  note,
+  children,
+  className = '',
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  note?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <article className={`econ-card ${className}`.trim()}>
-      <h3>{title}</h3>
+      <h3>
+        {icon}
+        <span className="econ-heading-text">{title}</span>
+      </h3>
       {note && <p className="econ-card-note">{note}</p>}
       {children}
     </article>
@@ -132,7 +147,9 @@ export function EconomyRankingList<T>({
       </ol>
       {ranked.length > rows.length || collapsed.baselineGroup ? (
         <button type="button" className="btn btn-secondary econ-expand" aria-expanded={expanded} onClick={onToggle}>
-          {expanded ? '收起并列组' : <>展开全部 <Num>{ranked.length} {totalUnitLabel}</Num></>}
+          <span className="econ-btn-label">
+            {expanded ? '收起并列组' : <>展开全部 <Num>{ranked.length} {totalUnitLabel}</Num></>}
+          </span>
         </button>
       ) : null}
     </div>

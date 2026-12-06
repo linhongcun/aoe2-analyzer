@@ -94,7 +94,8 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
     >
       <div className="econ-pop-grid">
         <EconomyCard
-          title={<><Icon name="users" /> 村民每经济人口采集榜（<Num>56 国</Num>）</>}
+          icon={<Icon name="users" />}
+          title={<>村民每经济人口采集榜（<Num>56 国</Num>）</>}
           note={
             <>
               帝王可用全采集科技 · 单程 <Num>3 格</Num> · 农田 <Num>1 格</Num> · 无教堂光环；孟加拉大乘佛教村民占 <Num>0.9 人口</Num>，其余 <Num>55 国</Num>占 <Num>1.0</Num>。
@@ -141,7 +142,8 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
         </EconomyCard>
 
         <EconomyCard
-          title={<><Icon name="shield" /> 非村民人口空间与军队副产</>}
+          icon={<Icon name="shield" />}
+          title="非村民人口空间与军队副产"
           note="下列机制不改变单名村民人口，或依赖现役军队存量，分母与左侧村民榜不同，单独对照。"
         >
           <div className="econ-nonvil-list">
@@ -193,7 +195,7 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
         </EconomyCard>
       </div>
 
-      <EconomyCard title={<><Icon name="compass" /> 混合图每千食木耗与深海鱼航距曲线</>}>
+      <EconomyCard icon={<Icon name="compass" />} title="混合图每千食木耗与深海鱼航距曲线">
         <div className="econ-warning-note econ-hybrid-banner" role="note">
           <Icon name="triangle-alert" />
           <p>
@@ -250,7 +252,7 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
             </p>
             <div className="econ-actions">
               <Link className="btn btn-secondary econ-row-btn" to={hybrid.productionHref}>
-                去持续生产按航距复算
+                <span className="econ-btn-label">去持续生产按航距复算</span>
                 <Icon name="arrow-right" />
               </Link>
             </div>

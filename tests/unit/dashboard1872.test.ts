@@ -34,6 +34,8 @@ import { CombatMechanismsSection } from '../../src/features/dashboard/views/Comb
 import NoGoldEcoShiftSection from '../../src/features/dashboard/views/NoGoldEcoShiftSection';
 import EconomyPopHybridSection from '../../src/features/dashboard/views/economy/EconomyPopHybridSection';
 import EconomyRelicSection from '../../src/features/dashboard/views/economy/EconomyRelicSection';
+import { NumText } from '../../src/features/dashboard/views/economy/economyShared';
+import { formatSourceLabel } from '../../src/features/duel/components/DamageBreakdown';
 import { DASHBOARD_BANNED_TERMS } from './dashboard1807.test';
 
 const FORBIDDEN_TRAP_MINUTES = `${95}.${6}`;
@@ -101,6 +103,15 @@ describe('issue 1872 economy 05 & 06 pure domain derivations', () => {
     const passive = computePassiveGoldRanking(ctx);
     expect(passive.map((r) => r.item.key)).toEqual(['feitoria', 'varangian-trap', 'paper-money', 'vineyards']);
     expect(passive[0]!.item.goldPerPopPerMin).toBeCloseTo(3.0, 2);
+    expect(passive[0]!.item.subMetricText).toBe('整座 60 金/分');
+    expect(passive[0]!.item.detailNote).toBe('同时自动产出 96 食/座/分、42 木/座/分与 18 石/座/分，无需采点或往返路程。');
+    const feitView = create(h(NumText, { text: passive[0]!.item.detailNote }));
+    expect(
+      feitView.root
+        .findAll((node) => node.type === 'span' && node.props.className === 'num nw')
+        .map((node) => node.children.join('')),
+    ).toEqual(['96 食/座/分', '42 木/座/分', '18 石/座/分']);
+    feitView.unmount();
     expect(passive[1]!.item.goldPerPopPerMin).toBeCloseTo(2.4632, 3);
     expect(passive[1]!.item.conditionalEstimate?.goldPerSupplyPopPerMin).toBeCloseTo(2.2145, 3);
     expect(passive[2]!.item.goldPerPopPerMin).toBeCloseTo(1.1869, 3);
@@ -236,6 +247,13 @@ describe('issue 1872 windows eco cliff & nogold eco shift', () => {
       [5, true, 'Mongols', 34, 24, -10],
     ]);
     expect(formatSignedTenth(cliff34.topWithTies[0]!.item.delta10)).toBe('−2.5');
+    expect(cliff34.maxAbsDelta10).toBe(35);
+    expect([
+      cliff34.ranked.filter((r) => r.item.delta10 < 0).length,
+      cliff34.ranked.filter((r) => r.item.delta10 === 0).length,
+      cliff34.ranked.filter((r) => r.item.delta10 > 0).length,
+    ]).toEqual([18, 8, 30]);
+    expect(cliff34.ranked.find((r) => r.item.en === 'Byzantines')?.item.delta10).toBe(35);
 
     const cliff24 = computeLandEcoCliff(a2Full, a4Full, '24', civs);
     expect(cliff24.topWithTies.map((r) => [r.rank, r.tied, r.item.en, r.item.delta10])).toEqual([
@@ -245,6 +263,13 @@ describe('issue 1872 windows eco cliff & nogold eco shift', () => {
       [4, false, 'Tupi', -20],
       [5, false, 'Mongols', -19],
     ]);
+    expect(cliff24.maxAbsDelta10).toBe(45);
+    expect([
+      cliff24.ranked.filter((r) => r.item.delta10 < 0).length,
+      cliff24.ranked.filter((r) => r.item.delta10 === 0).length,
+      cliff24.ranked.filter((r) => r.item.delta10 > 0).length,
+    ]).toEqual([23, 4, 29]);
+    expect(cliff24.ranked.find((r) => r.item.en === 'Byzantines')?.item.delta10).toBe(45);
   });
 
   it('同代缺金经济轴变化严格按 Δ>0 / Δ<0 分栏，含城堡 2 国、封建 3 国与全负 0 国空态', () => {
@@ -450,6 +475,55 @@ describe('issue 1872 layer guards, component rendering, Top 5 labels & banned-te
       cliffExpandBtn.props.onClick();
     });
     expect(textOf(winView)).toContain('收起至 Top 5');
+
+    const assertDivergingBars = (span: '34' | '24', expectedCounts: [number, number, number]) => {
+      const cliff = computeLandEcoCliff(span === '24' ? a2Full : a3Full, a4Full, span, civs);
+      const deltaByEn = new Map(cliff.ranked.map((r) => [r.item.en, r.item.delta10]));
+      const rows = winView.root.findAll((node) => node.type === 'tr' && typeof node.props['data-eco-cliff-civ'] === 'string');
+      expect(rows).toHaveLength(56);
+      const counts: [number, number, number] = [0, 0, 0];
+      for (const tr of rows) {
+        const d10 = deltaByEn.get(tr.props['data-eco-cliff-civ'] as string)!;
+        const track = tr.find((node) => node.type === 'span' && String(node.props.className ?? '').includes('win-diverging-track'));
+        expect(track.findAll((node) => node.type === 'span' && node.props.className === 'win-bar-zero')).toHaveLength(1);
+        const fills = track.findAll((node) => node.type === 'span' && String(node.props.className ?? '').includes('dash-bar-fill'));
+        if (d10 === 0) {
+          counts[1] += 1;
+          expect(String(track.props.className)).toContain('is-flat');
+          expect(fills).toHaveLength(0);
+        } else {
+          counts[d10 < 0 ? 0 : 2] += 1;
+          expect(String(track.props.className)).not.toContain('is-flat');
+          expect(fills).toHaveLength(1);
+          expect(String(fills[0]!.props.className)).toContain(d10 > 0 ? 'win-bar-fill-good' : 'win-bar-fill-bad');
+        }
+      }
+      expect(counts).toEqual(expectedCounts);
+    };
+    assertDivergingBars('34', [18, 8, 30]);
+    const span24Btn = winView.root.findAllByType('button').find((b) => b.children.join('') === '封建至帝王')!;
+    await act(async () => {
+      span24Btn.props.onClick();
+    });
+    await act(async () => {
+      winView.root.findAllByType('button').at(-1)!.props.onClick();
+    });
+    assertDivergingBars('24', [23, 4, 29]);
+
+    for (const [sample, numText, nwText] of [
+      ['圣物（4 件）', '4 件', '4 件）'],
+      ['文明加成（+20%），生效', '+20%', '+20%），'],
+      ['文明加成 (+3)', '+3', '+3)'],
+      ['文明加成 (+5))；说明', '+5', '+5))；'],
+    ] as const) {
+      const srcView = create(h('p', null, formatSourceLabel(sample)));
+      const outer = srcView.root.find((node) => node.type === 'span' && node.props.className === 'nw');
+      const inner = outer.find((node) => node.type === 'span' && node.props.className === 'num');
+      expect(inner.children.join('')).toBe(numText);
+      expect(textOf(srcView)).toBe(sample);
+      expect(outer.children.map((c) => (typeof c === 'string' ? c : (c.children as string[]).join(''))).join('')).toBe(nwText);
+      srcView.unmount();
+    }
 
     for (const v of views) v.unmount();
   }, 30000);

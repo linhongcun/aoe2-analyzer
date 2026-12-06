@@ -44,7 +44,7 @@ export default function EconomyProductionSection({ ctx }: { ctx: EconomyContext 
       title="双建筑不停产爆兵对比"
       desc="固定 2 座生产建筑，分别看谁出兵最快、谁用最少村民就能供得起不停产，点链接可去生产计算器复算。"
     >
-      <div className="econ-subhead"><h3><Icon name="factory" /> 4 组常见双建筑出兵对比</h3><p>点击每行可直接带入相同时代与科技条件复算。</p></div>
+      <div className="econ-subhead"><h3><Icon name="factory" /><span className="econ-heading-text">4 组常见双建筑出兵对比</span></h3><p>点击每行可直接带入相同时代与科技条件复算。</p></div>
       <div className="econ-production-grid">
         {PRODUCTION_BENCHMARKS.map((benchmark) => <ProductionBenchmarkCard key={benchmark.key} ctx={ctx} benchmark={benchmark} />)}
       </div>

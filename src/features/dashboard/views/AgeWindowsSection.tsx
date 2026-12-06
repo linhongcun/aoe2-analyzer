@@ -170,7 +170,7 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
     const toggle = (kind: WindowKind) => setExpanded((current) => ({ ...current, [kind]: !current[kind] }));
     const cliffRows = ecoExpanded ? ecoCliff.ranked : ecoCliff.topWithTies;
     const fromShort = ecoCliff.fromAge === 2 ? '封建' : '城堡';
-    const barWidth = (delta10: number) => `${Math.max(4, Math.round((Math.abs(delta10) / ecoCliff.maxAbsDrop10) * 100))}%`;
+    const barHalfWidth = (delta10: number) => `${((Math.abs(delta10) / ecoCliff.maxAbsDelta10) * 50).toFixed(2)}%`;
 
     body = (
       <>
@@ -228,11 +228,14 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
                     <td>
                       <span className={`win-eco-delta ${deltaToneClass(row.delta10)}`}>
                         <span className="num nw">{formatSignedTenth(row.delta10)}</span>
-                        <span className="dash-bar-track">
-                          <span
-                            className={`dash-bar-fill ${row.delta10 > 0 ? 'win-bar-fill-good' : 'win-bar-fill-bad'}`}
-                            style={{ width: barWidth(row.delta10) }}
-                          />
+                        <span className={`dash-bar-track win-diverging-track${row.delta10 === 0 ? ' is-flat' : ''}`} aria-hidden="true">
+                          <span className="win-bar-zero" />
+                          {row.delta10 !== 0 && (
+                            <span
+                              className={`dash-bar-fill ${row.delta10 > 0 ? 'win-bar-fill-good' : 'win-bar-fill-bad'}`}
+                              style={{ width: barHalfWidth(row.delta10) }}
+                            />
+                          )}
                         </span>
                       </span>
                     </td>

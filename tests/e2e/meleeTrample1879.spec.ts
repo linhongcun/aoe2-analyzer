@@ -39,7 +39,7 @@ async function checkNarrowLayoutAndBadges(page: Page, rootSel: string, vw: numbe
       if (!root) return { found: false, overflow: 999, wrapped: [] as string[], badBadges: [] as string[] };
       const overflow = document.documentElement.scrollWidth - width;
       const wrapped: string[] = [];
-      for (const el of root.querySelectorAll('.num.nw, .contact-trample-badge')) {
+      for (const el of root.querySelectorAll('.nw, .num.nw, .contact-trample-badge')) {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) continue;
         const style = getComputedStyle(el);
@@ -232,6 +232,203 @@ test('360px 极限窄屏浅/深双主题：孟加拉战车近战/远程联动与
   await expect(page.locator('[data-t="trample-note-a"]')).toContainText('敌方仅 1 名目标（副目标数为 0），本场不触发践踏副伤。');
   await expect(page.locator('[data-t="contact-trample-a"] .contact-trample-badge.is-neutral')).toHaveText('敌方仅 1 人');
   await checkNarrowLayoutAndBadges(page, '#duel-res', 360);
+
+  expect(errors).toEqual([]);
+});
+
+async function assertNoOrphanClosingParens(page: Page, rootSel: string, vw: number, label: string) {
+  const res = await page.evaluate(
+    ({ sel, width }) => {
+      const root = document.querySelector(sel);
+      if (!root) return { found: false, overflow: 999, wrapped: [] as string[], orphans: [] as string[] };
+      const overflow = document.documentElement.scrollWidth - width;
+      const wrapped: string[] = [];
+      for (const el of root.querySelectorAll('.nw, .num.nw, .contact-trample-badge')) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const style = getComputedStyle(el);
+        const textRects: DOMRect[] = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node) {
+          if (node.textContent && node.textContent.trim().length > 0) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) {
+              if (r.width > 0 && r.height > 0) textRects.push(r);
+            }
+          }
+          node = walker.nextNode();
+        }
+        const tops = new Set(textRects.map((r) => Math.round(r.top / 4)));
+        if (textRects.length > 0 && (style.whiteSpace !== 'nowrap' || tops.size > 1)) {
+          wrapped.push((el.textContent ?? '').trim());
+        }
+      }
+
+      const orphans: string[] = [];
+      const closeRe = /^[）)]$/;
+      const tailRe = /^[，：；。、]$/;
+      for (const block of root.querySelectorAll<HTMLElement>('p, li')) {
+        const bRect = block.getBoundingClientRect();
+        if (bRect.width === 0 || bRect.height === 0) continue;
+        const chars: Array<{ ch: string; top: number; inNw: boolean }> = [];
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode() as Text | null;
+        while (node) {
+          const parent = node.parentElement;
+          const pRect = parent?.getBoundingClientRect();
+          if (parent && pRect && pRect.width > 0 && pRect.height > 0) {
+            const inNw = Boolean(parent.closest('.nw'));
+            const text = node.textContent ?? '';
+            for (let i = 0; i < text.length; i += 1) {
+              const ch = text[i]!;
+              if (/\s/.test(ch)) continue;
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+              if (rects.length > 0) chars.push({ ch, top: rects[0]!.top, inNw });
+            }
+          }
+          node = walker.nextNode() as Text | null;
+        }
+        for (let i = 1; i < chars.length; i += 1) {
+          const curr = chars[i]!;
+          const prev = chars[i - 1]!;
+          if (closeRe.test(curr.ch)) {
+            if (Math.abs(curr.top - prev.top) > 4) {
+              orphans.push(`${prev.ch}->${curr.ch}(${Math.round(prev.top)} vs ${Math.round(curr.top)})`);
+            }
+            let j = i + 1;
+            while (j < chars.length && tailRe.test(chars[j]!.ch)) {
+              const tail = chars[j]!;
+              if (Math.abs(tail.top - curr.top) > 4) {
+                orphans.push(`${curr.ch}->${tail.ch}(${Math.round(curr.top)} vs ${Math.round(tail.top)})`);
+              }
+              j += 1;
+            }
+          }
+        }
+      }
+      return { found: true, overflow, wrapped, orphans };
+    },
+    { sel: rootSel, width: vw },
+  );
+  expect(res.found, `${label} ${rootSel} visible`).toBe(true);
+  expect(res.overflow, `${label} overflow at ${vw}px`).toBeLessThanOrEqual(1);
+  expect(res.wrapped, `${label} wrapped .nw at ${vw}px`).toEqual([]);
+  expect(res.orphans, `${label} orphan closing paren at ${vw}px`).toEqual([]);
+}
+
+test('issue 1896 单位 PK 紧随 .nw 的右圆括号极限防线（触发宽带与双主题 Range 跨节点断言）', async ({ page }) => {
+  test.setTimeout(180000);
+  const errors = attachErrorGuard(page);
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  const sweep = async (
+    label: string,
+    hash: string,
+    rootSel: string,
+    lightWidths: readonly number[],
+    darkWidths: readonly number[],
+    setup?: () => Promise<void>,
+    axeWidths: readonly { theme: 'light' | 'dark'; width: number }[] = [],
+  ) => {
+    for (const [theme, widths] of [
+      ['light', lightWidths],
+      ['dark', darkWidths],
+    ] as const) {
+      await openHash(page, hash, widths[0]!, 900, theme);
+      if (setup) await setup();
+      await expect(page.locator(rootSel)).toBeVisible();
+      for (const w of widths) {
+        await page.setViewportSize({ width: w, height: 900 });
+        await assertNoOrphanClosingParens(page, rootSel, w, `${label} ${theme}`);
+        if (axeWidths.some((a) => a.theme === theme && a.width === w)) {
+          const axe = await new AxeBuilder({ page }).include('#duel').withTags(['wcag2a', 'wcag2aa']).analyze();
+          expect(axe.violations, `${label} ${theme} ${w}px axe`).toEqual([]);
+        }
+      }
+    }
+  };
+
+  // 1) 群战 10v1（398-408px 含 403px + 360/390/1280）
+  await sweep(
+    'group-10v1',
+    '/duel?a=567.Slavs.4.f.&b=567.Italians.4.f.&m=n&na=10&nb=1',
+    '#duel-res',
+    [...range(398, 408), 360, 390, 1280],
+    [360, 390, 403, 1280],
+    async () => {
+      await expect(page.locator('[data-t="trample-note-a"]')).toContainText('副目标数为 0），本场不触发践踏副伤。');
+    },
+    [{ theme: 'light', width: 403 }, { theme: 'dark', width: 360 }],
+  );
+
+  // 2) 混编 30v1（401-407px 含 403px + 360/390/1280）
+  const mix30v1Query = encodeMixedDuel({
+    rule: MIXED_RULE,
+    data: CURRENT_DATA,
+    a: {
+      civ: 'Slavs',
+      age: '4',
+      techs: ['602', '215', '875', '67', '74', '68', '76', '75', '77', '513'],
+      rows: [{ uid: '567', qty: '30' }],
+    },
+    b: {
+      civ: 'Italians',
+      age: '4',
+      techs: ['602', '215', '67', '74', '68', '76', '75', '77'],
+      rows: [{ uid: '567', qty: '1' }],
+    },
+  }).toString();
+  await sweep(
+    'mixed-30v1',
+    `/duel?${mix30v1Query}`,
+    '.mix-result',
+    [...range(401, 407), 360, 390, 1280],
+    [360, 390, 403, 1280],
+    async () => {
+      await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+      await expect(page.getByTestId('mixed-result')).toBeVisible();
+      await expect(page.locator('[data-t="mixed-trample-note"][data-side="a"][data-row="0"]')).toContainText('副目标数为 0），本场不触发践踏副伤。');
+    },
+    [{ theme: 'light', width: 403 }, { theme: 'dark', width: 360 }],
+  );
+
+  // 3) 1v1（409-416px + 360/390/1280）与 4) 斯拉夫逐击拆解（320-336px + 360/390/1280）
+  await sweep(
+    '1v1-and-slavs-breakdown',
+    '/duel?a=567.Slavs.4.f.&b=567.Italians.4.f.&m=1',
+    '#duel-res',
+    [...range(409, 416), ...range(320, 336), 360, 390, 1280],
+    [336, 360, 390, 412, 1280],
+    async () => {
+      await expect(page.locator('[data-t="trample-note-a"]')).toHaveText(
+        'A · 冠军剑士具备近战践踏（来自皇家卫队，半径 0.5 格、固定 5 点无视护甲伤害）：1v1 无相邻副目标（副目标数为 0），近战践踏不触发；切至群战或混编可查看践踏效果。',
+      );
+      await page.locator('[data-t="damage-breakdown"] > summary').click();
+      await expect(page.locator('[data-t="damage-trample-A"]')).toBeVisible();
+    },
+    [{ theme: 'light', width: 336 }, { theme: 'dark', width: 336 }],
+  );
+
+  // 5) 瓦兰吉逐击拆解（331-349px + 360/390/1280）
+  await sweep(
+    'varangians-breakdown',
+    '/duel?a=283.Varangians.4.f.&b=569.Spanish.4.f.&m=n&na=20&nb=20',
+    '#duel-res',
+    [...range(331, 349), 360, 390, 1280],
+    [336, 360, 390, 1280],
+    async () => {
+      await page.locator('[data-t="damage-breakdown"] > summary').click();
+      await expect(page.locator('[data-t="damage-trample-A"]')).toHaveText(
+        '近战践踏副伤（来源：文德尔传承，半径 0.5 格）：群战中对每个波及副目标固定造成 5 点无视护甲伤害（不叠加到主目标；1v1 无副目标不触发）。',
+      );
+    },
+    [{ theme: 'dark', width: 336 }],
+  );
 
   expect(errors).toEqual([]);
 });

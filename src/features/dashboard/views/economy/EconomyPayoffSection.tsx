@@ -38,7 +38,7 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
         <DashboardSegmented<'fast' | 'slow'> label="排序" value={direction} onChange={(v) => { setDirection(v); setExpanded(false); }} options={[{ value: 'fast', label: '回本最快' }, { value: 'slow', label: '回本最慢' }]} />
       </div>
       <div className="econ-payoff-summary">
-        <EconomyCard title={<><TechIcon t={tech} /> {result.techZh}</>} note={<>{RES_ZH[result.resource]}经济 · 前置 {result.prereqs.length ? result.prereqs.map((id) => ctx.core.techById[id]?.zh).join(' + ') : '无'}</>}>
+        <EconomyCard icon={<TechIcon t={tech} />} title={result.techZh} note={<>{RES_ZH[result.resource]}经济 · 前置 {result.prereqs.length ? result.prereqs.map((id) => ctx.core.techById[id]?.zh).join(' + ') : '无'}</>}>
           <div className="econ-bucket-counts">
             <span>免费获得 <Num>{result.freeRows.length}</Num></span>
             <span>可算回本 <Num>{result.finiteRows.length}</Num></span>
@@ -84,19 +84,19 @@ export default function EconomySectionB({ ctx }: { ctx: EconomyContext }) {
           </EconomyCard>
         </div>
       </div>
-      <div className="econ-subhead"><h3><Icon name="info" /> 以下科技不参与通用回本排序</h3></div>
+      <div className="econ-subhead"><h3><Icon name="info" /><span className="econ-heading-text">以下科技不参与通用回本排序</span></h3></div>
       <div className="econ-boundary-grid">
         {UNSUPPORTED_PAYOFF_TARGETS.map((item) => {
           const boundaryTech = ctx.core.techById[item.id]!;
           return (
-            <EconomyCard key={item.id} className="econ-warning-card" title={<><TechIcon t={boundaryTech} /> {boundaryTech.zh}</>}>
+            <EconomyCard key={item.id} className="econ-warning-card" icon={<TechIcon t={boundaryTech} />} title={boundaryTech.zh}>
               <span className="econ-badge">{item.badge}</span>
               <p>{item.reason}</p>
             </EconomyCard>
           );
         })}
         {grandTrunk && (
-          <EconomyCard title={<><TechIcon t={grandTrunk} /> {grandTrunk.zh}</>} note="单文明特殊科技，不进入 7 项通用榜。">
+          <EconomyCard icon={<TechIcon t={grandTrunk} />} title={grandTrunk.zh} note="单文明特殊科技，不进入 7 项通用榜。">
             <p>仅印度斯坦可用，影响村民采金与圣物等金流口径；按 <Num>10 名</Num>采金村民、单程 <Num>3 格</Num>单独测算，不用通用回本假设横比。</p>
             <Link to={grandTrunkRoadHref(grandTrunk)}>单独测算大干道</Link>
           </EconomyCard>
