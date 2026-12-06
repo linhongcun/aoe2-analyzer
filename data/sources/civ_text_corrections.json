@@ -146,5 +146,15 @@
         "note": "#1445：英文原文为 Infantry and Mounted Units +1/+2 melee armor in Castle/Imperial Age，全站 56 国 Mounted Units 统一译作「骑乘单位」。"
       }
     }
+  },
+  "Saxons": {
+    "bon": {
+      "0": {
+        "original": "磨坊、木料和采矿场建成后，提供的食物 +50、石料 +10",
+        "corrected": "磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10",
+        "source": "https://github.com/SiegeEngineers/auto-mods/blob/e293dc106b0f3b0ceac2db98409fbcc5c921190b/dat/empires2_x2_p1.dat",
+        "note": "#1935：DE 188329 固定 .dat（SiegeEngineers/auto-mods@e293dc106b0f3b0ceac2db98409fbcc5c921190b，Tech 1465 / Effect 1465，36 条 EffectCommands 对磨坊/伐木场/采矿场全部 18 种建筑变体执行 Type=4, C=27, D=35.0 食物与 Type=4, C=26, D=10.0 石料）实为食物 +35、石料 +10；同版本 aoe2techtree@e56728e7 词条 120209 英文原文为「Mills, Lumber- and Mining Camps provide +35 food and +10 stone when built」，仅简体中文译文滞留在旧值 +50。"
+      }
+    }
   }
 }
