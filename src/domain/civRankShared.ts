@@ -16,7 +16,10 @@ export function fmtTrim(value: number, maxDecimals: number): string {
   if (!Number.isFinite(value)) return '—';
   const factor = 10 ** maxDecimals;
   const rounded = Math.round(value * factor) / factor;
-  return Object.is(rounded, -0) ? '0' : rounded.toFixed(maxDecimals).replace(/\.?0+$/, '');
+  const abs = Math.abs(rounded);
+  if (abs === 0) return '0';
+  if (abs >= 1e-6 && abs < 1e21) return String(rounded);
+  return rounded.toFixed(maxDecimals).replace(/\.?0+$/, '');
 }
 
 export const cmpNum = (a: number, b: number, dir: SortDir): number => (Math.abs(a - b) <= RANK_EPS ? 0 : dir === 'desc' ? b - a : a - b);

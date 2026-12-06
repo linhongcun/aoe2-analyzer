@@ -175,7 +175,19 @@ function displayedStatsDiffer(a: StatSet, b: StatSet, cat: BuildingRankCategory,
   return false;
 }
 
+const genericBuildingCandidatesCache = new WeakMap<readonly Tech[], WeakMap<Building, Tech[]>>();
+
 function findGenericBuildingCandidates(simCtx: SimContext, b: Building): Tech[] {
+  let byBuilding: WeakMap<Building, Tech[]> | undefined;
+  if (Object.isFrozen(simCtx.techs)) {
+    byBuilding = genericBuildingCandidatesCache.get(simCtx.techs);
+    if (!byBuilding) {
+      byBuilding = new WeakMap();
+      genericBuildingCandidatesCache.set(simCtx.techs, byBuilding);
+    }
+    const cached = byBuilding.get(b);
+    if (cached) return cached;
+  }
   const out: Tech[] = [];
   const seen = new Set<number>();
   for (const [en, rules] of Object.entries(BUILDING_EFFECTS)) {
@@ -195,6 +207,7 @@ function findGenericBuildingCandidates(simCtx: SimContext, b: Building): Tech[] 
     seen.add(t.id);
     out.push(t);
   }
+  byBuilding?.set(b, out);
   return out;
 }
 
@@ -209,6 +222,29 @@ function findMoveSpeedTechNames(simCtx: SimContext, b: Building): string[] {
 }
 
 type BuildingTechTag = { text: string; arrow?: true };
+
+const uniqueTechsByCivCache = new WeakMap<readonly Tech[], Map<string, Tech[]>>();
+
+function uniqueTechsForCiv(techs: readonly Tech[], civ: string): readonly Tech[] {
+  if (!Object.isFrozen(techs)) return techs.filter((t) => t.type === 'UniqueTech' && t.civs.includes(civ));
+  let byCiv = uniqueTechsByCivCache.get(techs);
+  if (!byCiv) {
+    byCiv = new Map();
+    for (const t of techs) {
+      if (t.type !== 'UniqueTech') continue;
+      for (const c of t.civs) {
+        let list = byCiv.get(c);
+        if (!list) {
+          list = [];
+          byCiv.set(c, list);
+        }
+        list.push(t);
+      }
+    }
+    uniqueTechsByCivCache.set(techs, byCiv);
+  }
+  return byCiv.get(civ) ?? [];
+}
 
 function deriveUniqueTechTags(
   ctx: BuildingCivRankContext,
@@ -225,15 +261,16 @@ function deriveUniqueTechTags(
 ): BuildingTechTag[] {
   const tags: BuildingTechTag[] = [];
   const add = (text: string) => tags.push({ text });
-  for (const t of ctx.core.techs) {
-    if (t.type !== 'UniqueTech' || !t.civs.includes(civ) || !st['t' + t.id] || militaryTechAge(civ, t.id, t.age) > age) continue;
+  for (const t of uniqueTechsForCiv(ctx.core.techs, civ)) {
+    if (!st['t' + t.id] || militaryTechAge(civ, t.id, t.age) > age) continue;
     const dt = DAT.techs[t.en];
     const matchingRules = (dt?.rules ?? []).filter((r) => r.b && r.t.includes(b.id));
-    const genericRules = GENERIC_FX.filter((g) => {
-      if (!g.b || g.age > age || (g.civs && !g.civs.includes(civ)) || !g.pred(b)) return false;
+    const genericRules: typeof GENERIC_FX = [];
+    for (const g of GENERIC_FX) {
+      if (!g.b || g.age > age || (g.civs && !g.civs.includes(civ)) || !g.pred(b)) continue;
       const rem = genericBuildingTriggerReqs(g, b);
-      return rem.length === 1 && rem[0] === t.en;
-    });
+      if (rem.length === 1 && rem[0] === t.en) genericRules.push(g);
+    }
     const ecoHits = (dt?.eco ?? []).filter((e) => e.t?.includes(b.id));
     const hasPoison = DAT.projectilePoison?.[t.en]?.buildings.includes(b.id) ?? false;
     const guidanceScope = getProjectileGuidanceScope(t.en);
@@ -293,9 +330,26 @@ export function buildBuildingCivRank(
   return projectBuildingCivRank(buildBuildingCivRankBase(ctx, b, requestedAge, explain), garrisonArrows);
 }
 
+const simContextCache = new WeakMap<readonly Tech[], WeakMap<BuildingCivRankContext['trees'], SimContext>>();
+
+function cachedSimContext(ctx: BuildingCivRankContext): SimContext {
+  if (!Object.isFrozen(ctx.core.techs)) return makeSimContext(ctx.core.techs, ctx.trees);
+  let byTrees = simContextCache.get(ctx.core.techs);
+  if (!byTrees) {
+    byTrees = new WeakMap();
+    simContextCache.set(ctx.core.techs, byTrees);
+  }
+  let simCtx = byTrees.get(ctx.trees);
+  if (!simCtx) {
+    simCtx = makeSimContext(ctx.core.techs, ctx.trees);
+    byTrees.set(ctx.trees, simCtx);
+  }
+  return simCtx;
+}
+
 export function buildBuildingCivRankBase(ctx: BuildingCivRankContext, b: Building, requestedAge: number, explain?: RankExplanation): BuildingRankBase {
   explain?.onEvent?.('build');
-  const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
+  const simCtx = cachedSimContext(ctx);
   const { minAge, standardAge, availableAges } = buildingRankAgeBounds(b, ctx.trees);
   const age = Math.max(minAge, Math.min(4, Math.floor(Number.isFinite(requestedAge) ? requestedAge : 4)));
   const category = buildingRankCategory(b);

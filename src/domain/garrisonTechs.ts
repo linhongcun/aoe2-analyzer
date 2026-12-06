@@ -54,6 +54,49 @@ export function implicitShapeTechs(
   return [...found];
 }
 
+const EMPTY_DISABLED_KEY: object = {};
+const freeEligibilityCache = new WeakMap<
+  Core,
+  WeakMap<Trees, WeakMap<GarrisonTechData['techs'], WeakMap<object, Map<string, Map<number, boolean>>>>>
+>();
+
+function getFreeEligibilityMap(
+  ctx: Context,
+  config: Pick<Config, 'civ' | 'age'>,
+  data: GarrisonTechData,
+): Map<number, boolean> | null {
+  const disabledArr = data.civs[config.civ]?.disabled;
+  if (!Object.isFrozen(ctx.core) || !Object.isFrozen(data.techs) || (disabledArr && !Object.isFrozen(disabledArr))) return null;
+  let byTrees = freeEligibilityCache.get(ctx.core);
+  if (!byTrees) {
+    byTrees = new WeakMap();
+    freeEligibilityCache.set(ctx.core, byTrees);
+  }
+  let byTechs = byTrees.get(ctx.trees);
+  if (!byTechs) {
+    byTechs = new WeakMap();
+    byTrees.set(ctx.trees, byTechs);
+  }
+  let byDis = byTechs.get(data.techs);
+  if (!byDis) {
+    byDis = new WeakMap();
+    byTechs.set(data.techs, byDis);
+  }
+  const dk: object = disabledArr ?? EMPTY_DISABLED_KEY;
+  let byKey = byDis.get(dk);
+  if (!byKey) {
+    byKey = new Map();
+    byDis.set(dk, byKey);
+  }
+  const key = `${config.civ}:${config.age}`;
+  let cached = byKey.get(key);
+  if (!cached) {
+    cached = new Map();
+    byKey.set(key, cached);
+  }
+  return cached;
+}
+
 export function freeGarrisonTechs(
   ctx: Context,
   b: Building,
@@ -65,7 +108,7 @@ export function freeGarrisonTechs(
   const freeList = data.civs[config.civ]?.free ?? [];
   if (!freeList.length) return [];
   const disabled = disabledTechSet(data.civs, config.civ);
-  const availCache = new Map<number, boolean>();
+  const availCache = getFreeEligibilityMap(ctx, config, data) ?? new Map<number, boolean>();
   const isEligible = (tid: number): boolean => {
     const cached = availCache.get(tid);
     if (cached !== undefined) return cached;

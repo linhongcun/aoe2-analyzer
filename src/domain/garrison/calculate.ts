@@ -147,7 +147,12 @@ function calculateGarrison(
       if (!Number.isSafeInteger(id) || !available.has(id)) out.errors.push(`${ctx.core.techById[id]?.zh ?? `科技 ${id}`}不可用或不影响驻军预览。`);
   }
   if (out.errors.length) return out;
-  const state = snapshot(ctx, b, config, data, status, index),
+  let unitFilter: Set<number> | undefined;
+  if (!explanation && Object.isFrozen(data.units)) {
+    unitFilter = new Set<number>([b.id, VILLAGER_UNIT_ID, 286]);
+    for (const row of config.rows) unitFilter.add(row.unitId);
+  }
+  const state = snapshot(ctx, b, config, data, status, index, unitFilter),
     B = state.building;
   out.selected = state.selected;
   for (const id of state.selected) {

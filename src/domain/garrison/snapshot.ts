@@ -8,7 +8,14 @@ import { AGE_TECH_IDS, CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID, FEMALE_VILL
 import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET } from '../trainingUnlocks';
 import type { GeneralGarrisonConfig } from '../garrisonUrl';
 import { hasMergedCatalogProduction, SECONDARY_GARRISON_PRIMARY, suppressedHerdableIds } from './variants';
-import { cachedEmptyRowsFreeTechs, cloneGarrisonUnit, computeStage0, getStage0CacheMap, type Stage0Snapshot } from './stage0';
+import {
+  cachedEmptyRowsFreeTechs,
+  cloneGarrisonUnit,
+  computeStage0,
+  getStage0CacheMap,
+  getUnitAvailableMap,
+  type Stage0Snapshot,
+} from './stage0';
 import {
   acceptsTask,
   categoryNames,
@@ -45,13 +52,27 @@ export function unitAvailable(
   data: GeneralGarrisonData,
   status: Record<string, number> = civStatus(ctx.trees, config.civ),
 ): boolean {
+  const cache = getUnitAvailableMap(ctx, config, data);
+  if (cache) {
+    const hit = cache.get(id);
+    if (hit !== undefined) return hit;
+  }
   const u = ctx.core.unitById[id] ?? (id === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined) ?? ctx.core.buildingById[id];
-  if (u && !u.civs.includes(config.civ)) return false;
-  if (!u && !data.herdableIds.includes(id) && !(data.specialOccupantIds ?? []).includes(id) && !(data.relicIds ?? []).includes(id)) return false;
-  if (!u && data.units[id]?.catalog?.civs.length && !data.units[id]!.catalog!.civs.includes(config.civ)) return false;
-  if (existingUnitAge(ctx, id, config.civ, data) > config.age) return false;
-  return status['u' + (id === FEMALE_VILLAGER_ID ? VILLAGER_UNIT_ID : id)] !== 0;
+  let ok: boolean;
+  if (u && !u.civs.includes(config.civ)) ok = false;
+  else if (!u && !data.herdableIds.includes(id) && !(data.specialOccupantIds ?? []).includes(id) && !(data.relicIds ?? []).includes(id)) ok = false;
+  else if (!u && data.units[id]?.catalog?.civs.length && !data.units[id]!.catalog!.civs.includes(config.civ)) ok = false;
+  else if (existingUnitAge(ctx, id, config.civ, data) > config.age) ok = false;
+  else ok = status['u' + (id === FEMALE_VILLAGER_ID ? VILLAGER_UNIT_ID : id)] !== 0;
+  cache?.set(id, ok);
+  return ok;
 }
+
+const EMPTY_AVAIL_DISABLED_KEY: object = {};
+const availableTechsCache = new WeakMap<
+  GeneralGarrisonContext['core'],
+  WeakMap<GeneralGarrisonContext['trees'], WeakMap<GeneralGarrisonData['techs'], WeakMap<object, Map<string, Tech[]>>>>
+>();
 
 export function availableTechs(
   ctx: GeneralGarrisonContext,
@@ -59,10 +80,40 @@ export function availableTechs(
   data: GeneralGarrisonData,
   status: Record<string, number> = civStatus(ctx.trees, config.civ),
 ): Tech[] {
+  const disabledArr = data.civs[config.civ]?.disabled;
+  let byKey: Map<string, Tech[]> | undefined;
+  const cacheKey = `${config.civ}:${config.age}`;
+  if (Object.isFrozen(ctx.core) && Object.isFrozen(data.techs) && (!disabledArr || Object.isFrozen(disabledArr))) {
+    let byTrees = availableTechsCache.get(ctx.core);
+    if (!byTrees) {
+      byTrees = new WeakMap();
+      availableTechsCache.set(ctx.core, byTrees);
+    }
+    let byTechs = byTrees.get(ctx.trees);
+    if (!byTechs) {
+      byTechs = new WeakMap();
+      byTrees.set(ctx.trees, byTechs);
+    }
+    let byDis = byTechs.get(data.techs);
+    if (!byDis) {
+      byDis = new WeakMap();
+      byTechs.set(data.techs, byDis);
+    }
+    const dk: object = disabledArr ?? EMPTY_AVAIL_DISABLED_KEY;
+    byKey = byDis.get(dk);
+    if (!byKey) {
+      byKey = new Map();
+      byDis.set(dk, byKey);
+    }
+    const cached = byKey.get(cacheKey);
+    if (cached) return [...cached];
+  }
   const disabled = disabledTechSet(data.civs, config.civ);
-  return ctx.core.techs.filter(
+  const result = ctx.core.techs.filter(
     (t) => isCivTechEnabled(t, config.civ, status, disabled) && productionTechAge(t, config.civ) <= config.age && !!data.techs[t.id],
   );
+  byKey?.set(cacheKey, result);
+  return [...result];
 }
 
 function buildStaticIndex(data: GeneralGarrisonData): StaticGarrisonIndex {
@@ -107,6 +158,7 @@ function buildStaticIndex(data: GeneralGarrisonData): StaticGarrisonIndex {
   const conditionalZeroReq: number[] = [];
   for (let i = 0; i < data.conditional.length; i++) {
     const r = data.conditional[i]!;
+    if (!usefulIds.has(r.id)) continue;
     if (r.count <= 0) {
       conditionalZeroReq.push(i);
     } else {
@@ -205,6 +257,7 @@ export function snapshot(
   data: GeneralGarrisonData,
   status: Record<string, number> = civStatus(ctx.trees, config.civ),
   index: StaticGarrisonIndex = getStaticIndex(data),
+  unitFilter?: ReadonlySet<number>,
 ): Snapshot {
   const civ = data.civs[config.civ];
   const techData = technologyData(data);
@@ -254,10 +307,12 @@ export function snapshot(
   };
   const apply = (rule: GeneralGarrisonRule) => {
     for (const e of rule.effects) {
+      if (unitFilter && !unitFilter.has(e.unit) && units[e.unit]?.type !== 60 && e.unit !== units[b.id]?.secondaryProjectile) continue;
       const u = writableUnit(e.unit);
       if (u) u[e.stat] = e.op === 'set' ? e.value : e.op === 'mul' ? u[e.stat] * e.value : u[e.stat] + e.value;
     }
     for (const e of rule.trainingLocations ?? []) {
+      if (unitFilter && !unitFilter.has(e.unit)) continue;
       const unit = writableTrain(e.unit);
       if (!unit) continue;
       const previous = unit.trainLocations[e.slot];
@@ -374,10 +429,11 @@ export function snapshot(
     for (let i = 0; i < index.conditionalZeroReq.length; i++) insertCondIdx(index.conditionalZeroReq[i]!);
     for (const id of known) activateCond(id);
   }
+  const stage1Automatic = s0Hit ? s0Hit.remainingAutomatic : automatic;
   let changed = true;
   while (changed) {
     changed = false;
-    for (const rule of automatic)
+    for (const rule of stage1Automatic)
       if (!applied.has(rule.id) && !disabled.has(rule.id) && ready(rule)) {
         apply(rule);
         applied.add(rule.id);

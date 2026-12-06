@@ -31,7 +31,20 @@ export interface SimTech {
   chargeOnly?: boolean;
 }
 
+const techByEnCache = new WeakMap<readonly Tech[], Record<string, Tech>>();
+
 export function makeSimContext(techs: Tech[], trees: Trees): SimContext {
+  if (Object.isFrozen(techs)) {
+    let techByEn = techByEnCache.get(techs);
+    if (!techByEn) {
+      techByEn = {};
+      techs.forEach((t) => {
+        if (!techByEn![t.en]) techByEn![t.en] = t;
+      });
+      techByEnCache.set(techs, techByEn);
+    }
+    return { techs, trees, techByEn };
+  }
   const techByEn: Record<string, Tech> = {};
   techs.forEach((t) => {
     if (!techByEn[t.en]) techByEn[t.en] = t;
@@ -89,6 +102,24 @@ export function applyEffects(S: StatSet, list: readonly Effect[]): void {
   }
 }
 
+const TECH_EFFECT_KEYS = Object.keys(TECH_EFFECTS);
+const TECH_EFFECT_ORDER = new Map<string, number>(TECH_EFFECT_KEYS.map((k, i) => [k, i]));
+const unitBaseTechEffectsCache = new WeakMap<Unit, { en: string; order: number; ef: Effect[] }[]>();
+
+function unitBaseTechEffects(u: Unit): { en: string; order: number; ef: Effect[] }[] {
+  let cached = unitBaseTechEffectsCache.get(u);
+  if (!cached) {
+    cached = [];
+    for (let i = 0; i < TECH_EFFECT_KEYS.length; i++) {
+      const n = TECH_EFFECT_KEYS[i]!;
+      const ef = TECH_EFFECTS[n]!.filter(([f]) => f(u)).flatMap((x) => x[1]);
+      if (ef.length) cached.push({ en: n, order: i, ef });
+    }
+    unitBaseTechEffectsCache.set(u, cached);
+  }
+  return cached;
+}
+
 const simTechsCache = new WeakMap<Trees, WeakMap<Tech[], WeakMap<Unit, Map<string, SimTech[]>>>>();
 
 /** 该文明下对该单位有意义的科技（编码了数值的 + 独特科技/文本项）。树格点亮且有效果规则，不代替另外三套。例外见 techAvailability.ts。 */
@@ -117,21 +148,49 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
     seen.add(item.t.id);
     r.push(item);
   };
-  const ex = CIV_TECH_EXTRAS[civ] ?? {};
-  Object.keys(TECH_EFFECTS).forEach((n) => {
-    const t = ctx.techByEn[n];
-    if (!t || !st['t' + t.id]) return;
-    if (t.type === 'UniqueTech' && !t.civs.includes(civ)) return;
-    const ef = [...TECH_EFFECTS[n]!.filter(([f]) => f(u)).flatMap((x) => x[1]), ...(ex[n] ?? []).filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx)];
-    if (ef.length) add({ t, ef });
-  });
-  // 本文明加成由科技触发、但通用科技本身不作用于该单位（如印加村民 + 锻造）
-  Object.entries(ex).forEach(([n, l]) => {
-    const t = ctx.techByEn[n];
-    if (!t || !st['t' + t.id] || seen.has(t.id)) return;
-    const ef = l.filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx);
-    if (ef.length) add({ t, ef });
-  });
+  const ex = CIV_TECH_EXTRAS[civ];
+  const baseList = Object.isFrozen(ctx.techs)
+    ? unitBaseTechEffects(u)
+    : Object.entries(TECH_EFFECTS)
+        .map(([n, l], i) => ({ en: n, order: i, ef: l.filter(([f]) => f(u)).flatMap((x) => x[1]) }))
+        .filter((x) => x.ef.length > 0);
+  if (!ex) {
+    for (const { en: n, ef } of baseList) {
+      const t = ctx.techByEn[n];
+      if (!t || !st['t' + t.id]) continue;
+      if (t.type === 'UniqueTech' && !t.civs.includes(civ)) continue;
+      add({ t, ef });
+    }
+  } else {
+    const extraInTechEffects: { en: string; order: number; ef: Effect[] }[] = [];
+    const baseNames = new Set(baseList.map((x) => x.en));
+    for (const [n, l] of Object.entries(ex)) {
+      const order = TECH_EFFECT_ORDER.get(n);
+      if (order === undefined || baseNames.has(n)) continue;
+      const ef = l.filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx);
+      if (ef.length) extraInTechEffects.push({ en: n, order, ef });
+    }
+    const merged = extraInTechEffects.length ? [...baseList, ...extraInTechEffects].sort((a, b) => a.order - b.order) : baseList;
+    for (const { en: n, ef: baseEf } of merged) {
+      const t = ctx.techByEn[n];
+      if (!t || !st['t' + t.id]) continue;
+      if (t.type === 'UniqueTech' && !t.civs.includes(civ)) continue;
+      const exList = ex[n];
+      if (exList && baseNames.has(n)) {
+        const extraEf = exList.filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx);
+        add({ t, ef: extraEf.length ? [...baseEf, ...extraEf] : baseEf });
+      } else {
+        add({ t, ef: baseEf });
+      }
+    }
+    // 本文明加成由科技触发、但通用科技本身不作用于该单位（如印加村民 + 锻造）
+    Object.entries(ex).forEach(([n, l]) => {
+      const t = ctx.techByEn[n];
+      if (!t || !st['t' + t.id] || seen.has(t.id)) return;
+      const ef = l.filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx);
+      if (ef.length) add({ t, ef });
+    });
+  }
   const baseChargeType = u.chargeType ?? 0;
   for (const t of ctx.techs) {
     if (seen.has(t.id)) continue;

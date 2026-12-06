@@ -42,7 +42,14 @@ export interface TechFilterStateSpace {
   allReachableStates: EvalState[];
   relevantSecProjs: Set<number>;
   hasDynamicSecProjOp: boolean;
-  makeEvalState: (techs: number[], rowIds: number[], snap?: Snapshot, stateData?: GeneralGarrisonData, stateIndex?: StaticGarrisonIndex) => EvalState;
+  makeEvalState: (
+    techs: number[],
+    rowIds: number[],
+    snap?: Snapshot,
+    stateData?: GeneralGarrisonData,
+    stateIndex?: StaticGarrisonIndex,
+    unitFilter?: ReadonlySet<number>,
+  ) => EvalState;
   candOf: (es: EvalState, uid: number) => GarrisonCandidate | null;
   isOccupantIn: (es: EvalState, uid: number) => boolean;
   isPowerContributorIn: (es: EvalState, uid: number) => boolean;
@@ -289,10 +296,11 @@ export function buildControlAndStateSpace(reach: TechFilterReachability): TechFi
     snap?: Snapshot,
     stateData: GeneralGarrisonData = data,
     stateIndex: StaticGarrisonIndex = staticIndex,
+    unitFilter?: ReadonlySet<number>,
   ): EvalState => {
     const rows: GeneralGarrisonRow[] = rowIds.map((uid) => ({ unitId: uid, count: '0', entry: 'enter' }));
     const cfgEval: GeneralGarrisonConfig = { civ: config.civ, age: config.age, techs, rows };
-    const st = snap ?? snapshot(ctx, b, cfgEval, stateData, status, stateIndex);
+    const st = snap ?? snapshot(ctx, b, cfgEval, stateData, status, stateIndex, unitFilter);
     return {
       techs,
       rowIds,

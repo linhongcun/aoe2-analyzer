@@ -37,6 +37,7 @@ const hostSet = new Set<number>(GARRISON_HOST_IDS);
 
 function readyArrows(b: Building, age: number): BuildingGarrisonArrowsState {
   const byCiv: Record<string, BuildingGarrisonArrowEntry> = {};
+  const errors: string[] = [];
   for (const civ of b.civs) {
     if (buildingAge(b, civ, trees) > age) continue;
     const all = getGarrisonTechs(ctx, b, { civ, age, techs: [], rows: [] }).map((t) => t.id);
@@ -45,9 +46,10 @@ function readyArrows(b: Building, age: number): BuildingGarrisonArrowsState {
     const nextFree = new Set(getFreeGarrisonTechs(ctx, b, { civ, age, techs: first, rows: [] }));
     const manual = first.filter((id) => !nextFree.has(id)).sort((a, c) => a - c);
     const res = calculateGeneralGarrison(ctx, b, { civ, age, techs: manual, rows: [] });
-    expect(res.errors).toEqual([]);
+    if (res.errors.length > 0) errors.push(`${b.id}:${civ}:${age}: ${res.errors.join(', ')}`);
     byCiv[civ] = { baseProjectiles: res.baseProjectiles, maxProjectiles: res.maxProjectiles, garrisonTechIds: manual };
   }
+  expect(errors).toEqual([]);
   return { status: 'ready', byCiv };
 }
 
@@ -61,16 +63,17 @@ describe('建筑详情各文明满科技对照（#1393）', () => {
     expect(multi.filter((b) => hostSet.has(b.id))).toHaveLength(17);
 
     const catCounts = { A: 0, B: 0, C: 0, D: 0 };
+    const violations: string[] = [];
     for (const b of multi) {
       const cat = buildingRankCategory(b);
       catCounts[cat]++;
       const minA = Math.min(...b.civs.map((c) => buildingAge(b, c, trees)));
       for (let age = minA; age <= 4; age++) {
         const res = buildBuildingCivRank(ctx, b, age, cat === 'A' ? readyArrows(b, age) : { status: 'idle' });
-        expect(res.rows.length).toBeGreaterThan(0);
+        if (res.rows.length <= 0) violations.push(`building ${b.id} age ${age}: empty rows`);
         for (const r of res.rows) {
-          expect(Number.isFinite(r.hp) && r.hp > 0).toBe(true);
-          expect(Number.isFinite(r.totalCost) && r.totalCost >= 0).toBe(true);
+          if (!(Number.isFinite(r.hp) && r.hp > 0)) violations.push(`building ${b.id} age ${age} ${r.civ}: invalid hp ${r.hp}`);
+          if (!(Number.isFinite(r.totalCost) && r.totalCost >= 0)) violations.push(`building ${b.id} age ${age} ${r.civ}: invalid totalCost ${r.totalCost}`);
         }
         // 量化单调性与展示精度一致
         for (const col of res.sortableCols) {
@@ -78,11 +81,12 @@ describe('建筑详情各文明满科技对照（#1393）', () => {
           let seenNull = false;
           for (const row of sorted) {
             if (row[col] === null) seenNull = true;
-            else expect(seenNull).toBe(false);
+            else if (seenNull) violations.push(`building ${b.id} age ${age} col ${col}: non-null after null for ${row.civ}`);
           }
         }
       }
     }
+    expect(violations).toEqual([]);
     expect(catCounts).toEqual({ A: 6, B: 1, C: 10, D: 15 });
   });
 
