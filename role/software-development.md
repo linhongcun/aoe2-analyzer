@@ -59,7 +59,7 @@ npm run build && npx playwright test tests/e2e/<本次相关>.spec.ts --reporter
 
 Playwright 未设 `BASE_URL` 时自起 `vite preview --port 4173` 读取 `dist/`，须先 `npm run build`。
 
-**默认 CI（`.github/workflows/ci.yml`）**：纯 Markdown PR 仅跑标题与文档边界检查；其余 PR 与 `main` 部署流跑 `static`（`node scripts/ci-commands.mjs static`：含 `lint`〔含 `lint:release-notes`〕、`tsc`、`content:check --strict`、`check-source-presentation`、`content:validators --check`、`contrast.py`、`lint:layers --strict`）→ `build` → `smoke`（`GATE_NARROW_SMOKE` 7 条窄冒烟含 `ciBuild659`）；PR 另跑 `release-notes.mjs --check-pr` 防片段与手工改版本混用。`main` push 先由 `prepare` 消费 `release-notes/*.json`（若有）推送唯一版本提交并派发该提交的 `deploy=true` `CI / Deploy`，成功后用同份 `dist` `deploy` Pages、上传 `site` 产物并接续 `Release`；无片段提交不递增版本。全量单测、`data` 与整站 E2E 归 `.github/workflows/full.yml`（每日/手动，不部署）。`ci-browser-weights.json` 与 `lint:browser-weights` 已移除（[#1523](https://github.com/linhongcun/aoe2-analyzer/issues/1523)）。被跳过的作业不等于通过。
+**默认 CI（`.github/workflows/ci.yml`）**：纯 Markdown PR 仅跑标题与文档边界检查；其余 PR 与 `main` 部署流跑 `static`（`node scripts/ci-commands.mjs static`：含 `lint`〔含 `lint:release-notes`〕、`tsc`、`content:check --strict`、`check-source-presentation`、`contrast.py`、`lint:layers --strict`）→ `build` → `smoke`（`GATE_NARROW_SMOKE` 7 条窄冒烟含 `ciBuild659`）；PR 另跑 `release-notes.mjs --check-pr` 防片段与手工改版本混用。`main` push 先由 `prepare` 消费 `release-notes/*.json`（若有）推送唯一版本提交并派发该提交的 `deploy=true` `CI / Deploy`，成功后用同份 `dist` `deploy` Pages、上传 `site` 产物并接续 `Release`；无片段提交不递增版本。全量单测、`data` 与整站 E2E 归 `.github/workflows/full.yml`（每日/手动，不部署）。`ci-browser-weights.json` 与 `lint:browser-weights` 已移除（[#1523](https://github.com/linhongcun/aoe2-analyzer/issues/1523)）。被跳过的作业不等于通过。
 
 ## 7. 从改动到上线
 

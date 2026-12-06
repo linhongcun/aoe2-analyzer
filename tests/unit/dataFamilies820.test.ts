@@ -108,7 +108,7 @@ describe('#820 数据族索引', () => {
       if (!path.endsWith('.json')) return false;
       return (
         path.startsWith('src/data/') ||
-        (path.startsWith('src/content/') && !path.startsWith('src/content/schema/compiled/')) ||
+        path.startsWith('src/content/') ||
         path.startsWith('src/domain/') ||
         path.startsWith('src/features/') ||
         path.startsWith('docs/data/') ||

@@ -1,5 +1,4 @@
 /** Issue197: the reviewed Wei automatic research family only; never a general Type7 interpreter. */
-import validateSpawn from '../content/schema/compiled/wei-spawn.mjs';
 
 export interface WeiSpawnContext {
   effectId: number;
@@ -36,6 +35,55 @@ export const WEI_KNIGHT_TEMPLATE_NOTE = '魏没有骑士；骑士方案仅供通
 /** Also catches displaced source/ID rows; resource234 remains closed outside this family. */
 export const isWeiRewardRow = (row: Row) => row.spawn !== undefined || (row.tech !== undefined && row.tech >= 1039 && row.tech <= 1054);
 
+/** Lightweight structural guard equivalent to data/schemas/wei-spawn.json (also enforced at build time by content:check). */
+export function isWeiSpawnContext(value: unknown): value is WeiSpawnContext {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  if (Object.keys(v).length !== 7) return false;
+  if (
+    !Number.isInteger(v.effectId) ||
+    !Number.isInteger(v.requiredCount) ||
+    !Number.isInteger(v.researchLocation) ||
+    typeof v.researchTime !== 'number' ||
+    !Number.isFinite(v.researchTime) ||
+    !Array.isArray(v.researchAt) ||
+    !Array.isArray(v.cost) ||
+    !Array.isArray(v.commands)
+  )
+    return false;
+  if (
+    !v.researchAt.every(
+      (item) => Array.isArray(item) && item.length === 2 && Number.isInteger(item[0]) && typeof item[1] === 'number' && Number.isFinite(item[1]),
+    )
+  )
+    return false;
+  if (
+    !v.cost.every(
+      (item) =>
+        Array.isArray(item) &&
+        item.length === 3 &&
+        Number.isInteger(item[0]) &&
+        typeof item[1] === 'number' &&
+        Number.isFinite(item[1]) &&
+        Number.isInteger(item[2]),
+    )
+  )
+    return false;
+  return v.commands.every((cmd) => {
+    if (!cmd || typeof cmd !== 'object' || Array.isArray(cmd)) return false;
+    const c = cmd as Record<string, unknown>;
+    return (
+      Object.keys(c).length === 5 &&
+      Number.isInteger(c.Type) &&
+      Number.isInteger(c.A) &&
+      Number.isInteger(c.B) &&
+      Number.isInteger(c.C) &&
+      typeof c.D === 'number' &&
+      Number.isFinite(c.D)
+    );
+  });
+}
+
 export function weiRewardFamily(rows: readonly Row[] | undefined): WeiReward[] | null {
   const candidates = (rows ?? []).filter((row) => isWeiRewardRow(row) || row.effects?.some((e) => e.kind === 'res' && e.res === 234));
   if (candidates.length !== TRIGGERS.length) return null;
@@ -48,7 +96,14 @@ export function weiRewardFamily(rows: readonly Row[] | undefined): WeiReward[] |
     if (found.length !== 1) return null;
     const row = found[0]!,
       s = row.spawn;
-    if (row.source !== 'bonus' || row.age !== age || row.requires?.length !== 2 || row.requires[0] !== trigger || row.requires[1] !== 639 || !validateSpawn(s))
+    if (
+      row.source !== 'bonus' ||
+      row.age !== age ||
+      row.requires?.length !== 2 ||
+      row.requires[0] !== trigger ||
+      row.requires[1] !== 639 ||
+      !isWeiSpawnContext(s)
+    )
       return null;
     if (
       s.effectId !== 1039 ||

@@ -27,7 +27,7 @@ Markdown 只给人看，放在 `docs/`；代码、测试和 CI 要用的内容�
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `game/`        | 游戏数据与生成目录。生成流程见 [数据更新](DATA-UPDATE.md)；`src/data/` 保留同步、惰性与异步读取适配器。                                                                            |
 | `content/`     | 可编辑的站点内容。结构校验由 [`scripts/content-schema.mjs`](../scripts/content-schema.mjs) 和 [`scripts/content-schema-catalog.mjs`](../scripts/content-schema-catalog.mjs) 登记。 |
-| `schemas/`     | JSON Schema 输入。策略代码与编译后的校验器仍在 `src/content/schema/`；用 `npm run content:validators` 生成并用 `--check` 验证。                                                    |
+| `schemas/`     | JSON Schema 输入。策略代码位于 `src/content/schema/policy.mjs`；CI 通过 `npm run content:check -- --strict` 在构建期统一校验全部 `data/content/` 与 `data/game/` JSON。            |
 | `reference/`   | 经审阅的参考资料。`src/shared/utils/civBackgrounds.ts` 读取对应 JSON，沿用现有共享文明背景逻辑。                                                                                   |
 | `sources/`     | 固定上游输入、来源清单与生成器元数据，处理规则见 [数据更新](DATA-UPDATE.md)。`src/data/sources.ts` 会读取来源清单。`.dat` 与下载缓存 `scripts/.cache/` 不提交。                    |
 | `evidence/`    | 冻结的来源快照与机器证据。大小、历史指纹和验证命令见 [来源证据流程](BUILD-SIM-SOURCES.md)。运行时不得导入或打包这些证据。                                                          |

@@ -7,7 +7,6 @@ export const STATIC_CHECKS = [
   ['typecheck', 'npx', ['tsc', '-p', '.', '--noEmit']],
   ['content', 'npm', ['run', 'content:check', '--', '--strict']],
   ['sources', 'node', ['scripts/check-source-presentation.mjs']],
-  ['validators', 'npm', ['run', 'content:validators', '--', '--check']],
   ['contrast', 'python3', ['scripts/contrast.py']],
   ['timeline-versions', 'python3', ['scripts/timeline_versions_sync.py', '--check']],
   ['layers', 'npm', ['run', 'lint:layers', '--', '--strict']],

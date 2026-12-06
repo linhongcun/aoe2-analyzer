@@ -47,42 +47,42 @@ describe('Issue 1866 地图物理模型数据与 Schema 校验', () => {
 
     const noProv = clone() as { maps: { topology: Record<string, unknown> }[] };
     delete noProv.maps[0]!.topology.dimensionsProvenance;
-    expect(() => parseMapModelsData(noProv)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', noProv).valid).toBe(false);
 
     const badKind = clone() as { maps: { topology: { dimensionsProvenance: { kind: string } } }[] };
     badKind.maps[0]!.topology.dimensionsProvenance.kind = 'guess';
-    expect(() => parseMapModelsData(badKind)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', badKind).valid).toBe(false);
 
     const noAssumptions = clone() as { maps: { distances: { mainGoldToWallTiles: { provenance: Record<string, unknown> } } }[] };
     delete noAssumptions.maps[0]!.distances.mainGoldToWallTiles.provenance.assumptions;
-    expect(() => parseMapModelsData(noAssumptions)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', noAssumptions).valid).toBe(false);
 
     const knownWithUnknownKind = clone() as { maps: { distances: { mainGoldToWallTiles: { provenance: { kind: string } } } }[] };
     knownWithUnknownKind.maps[0]!.distances.mainGoldToWallTiles.provenance.kind = 'unknown';
-    expect(() => parseMapModelsData(knownWithUnknownKind)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', knownWithUnknownKind).valid).toBe(false);
 
     const unknownWithRange = clone() as { maps: { distances: { siteWoodFromTcTiles: { range: unknown } } }[] };
     unknownWithRange.maps[0]!.distances.siteWoodFromTcTiles.range = { min: 1, typical: 2, max: 3 };
-    expect(() => parseMapModelsData(unknownWithRange)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', unknownWithRange).valid).toBe(false);
 
     const futureDate = clone() as { meta: { checkedAt: string } };
     futureDate.meta.checkedAt = '2099-01-01';
-    expect(() => parseMapModelsData(futureDate)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', futureDate).valid).toBe(false);
 
     const invalidDate = clone() as { meta: { checkedAt: string } };
     invalidDate.meta.checkedAt = '2026-13-40';
-    expect(() => parseMapModelsData(invalidDate)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', invalidDate).valid).toBe(false);
 
     const leakSha = clone() as { maps: { rmsAnchor: { publicNotes: string } }[] };
     leakSha.maps[0]!.rmsAnchor.publicNotes = '详见 SHA256: abcdef123456';
-    expect(() => parseMapModelsData(leakSha)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', leakSha).valid).toBe(false);
 
     const leakPath = clone() as { maps: { zones: { center: { relicPlacementNote: string } } }[] };
     leakPath.maps[0]!.zones.center.relicPlacementNote = '见 data/game/mapModels.json';
-    expect(() => parseMapModelsData(leakPath)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', leakPath).valid).toBe(false);
 
     const extraTop = { ...clone(), extra: 1 };
-    expect(() => parseMapModelsData(extraTop)).toThrow();
+    expect(validateDocument('data/game/mapModels.json', extraTop).valid).toBe(false);
 
     const inverted = clone() as { maps: { distances: { mainGoldToWallTiles: { range: { min: number; typical: number; max: number } } } }[] };
     inverted.maps[0]!.distances.mainGoldToWallTiles.range = { min: 12, typical: 9, max: 10 };

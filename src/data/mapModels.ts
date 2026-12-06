@@ -3,7 +3,6 @@
  * 仅引入零依赖规格常量与纯类型，保持 100% CORE-free 与零 ECO 静态可达，供冷载与下游按 (mapId, matchSize) 查询。
  */
 import raw from '../../data/game/mapModels.json';
-import validateMapModels from '../content/schema/compiled/map-models.mjs';
 import { computeReplayMetricRange, isMapMatchSize, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from '../domain/mapMatchSizeSpecs';
 import type {
   CountRange,
@@ -17,7 +16,6 @@ import type {
   MapSpatialRoute,
   TileRange,
 } from '../domain/mapModelTypes';
-import { readValidatedJson } from './validatedJson';
 
 const SUM_EPS = 1e-9;
 const MULTI_SEED_MIN_MATCHES = 30;
@@ -250,6 +248,7 @@ function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPosition
       throw new Error(`${ERR_PREFIX}${sp} classification 与 axialProjectionTiles 符号冲突`);
     }
     if (
+      !s.centroid ||
       !Number.isFinite(s.centroid.x) ||
       !Number.isFinite(s.centroid.y) ||
       s.centroid.x < 0 ||
@@ -257,7 +256,7 @@ function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPosition
       s.centroid.y < 0 ||
       s.centroid.y > heightTiles
     ) {
-      throw new Error(`${ERR_PREFIX}${sp}/centroid 超出图幅 [0, ${widthTiles}] × [0, ${heightTiles}]`);
+      throw new Error(`${ERR_PREFIX}${sp}/centroid 缺失或超出图幅 [0, ${widthTiles}] × [0, ${heightTiles}]`);
     }
     if (
       Math.abs(s.nearestOwnWallOrGateAcrossTiles - (s.nearestOwnWallOrGateTiles + group.wallThicknessTiles)) > SUM_EPS ||
@@ -268,8 +267,19 @@ function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPosition
   }
 }
 
+function assertMapModelsShape(value: unknown): MapModelsData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${ERR_PREFIX}顶层结构无效`);
+  }
+  const v = value as { meta?: { schemaVersion?: unknown }; maps?: unknown };
+  if (!v.meta || typeof v.meta !== 'object' || v.meta.schemaVersion !== 2 || !Array.isArray(v.maps)) {
+    throw new Error(`${ERR_PREFIX}顶层结构或 schemaVersion 无效`);
+  }
+  return value as MapModelsData;
+}
+
 export function parseMapModelsData(value: unknown): MapModelsData {
-  const data = readValidatedJson(value, validateMapModels, '地图物理模型');
+  const data = assertMapModelsShape(value);
   const seenCompositeKeys = new Set<string>();
   for (let i = 0; i < data.maps.length; i++) {
     const map = data.maps[i]!;

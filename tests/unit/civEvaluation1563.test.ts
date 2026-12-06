@@ -230,7 +230,7 @@ describe('Issue 1563: 懒加载数据校验、并发防驱逐与失败重试 UI'
     vi.resetModules();
   });
 
-  it('旧的失败 reload 不会驱逐更新的 pending 请求，坏载荷会被预编译 Ajv 校验器拒绝', async () => {
+  it('旧的失败 reload 不会驱逐更新的 pending 请求，坏载荷会被入口守卫拒绝', async () => {
     let rejectOld!: (error: Error) => void;
     let resolveNew!: (response: Response) => void;
     const oldReq = new Promise<Response>((_, reject) => {

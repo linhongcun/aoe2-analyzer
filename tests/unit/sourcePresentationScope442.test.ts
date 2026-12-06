@@ -67,13 +67,12 @@ describe('#442 bounded source-presentation CI plan', () => {
     expect(sourceSchemaOnly(path, before, '{invalid')).toBe(false);
   });
 
-  it('generic schema engine, policy, runtime validators and unmapped paths remain full', () => {
+  it('generic schema engine, policy and unmapped paths remain full', () => {
     for (const path of [
       'scripts/content-schema.mjs',
       'scripts/content-schema-catalog.mjs',
-      'scripts/compile-json-validators.mjs',
+      'scripts/schema-compiler.mjs',
       'src/content/schema/policy.mjs',
-      'src/content/schema/compiled/construction.mjs',
       'src/domain/sourcePresentationOther.mjs',
       'scripts/check-source-presentation-extra.mjs',
       'src/domain/buildSim.ts',

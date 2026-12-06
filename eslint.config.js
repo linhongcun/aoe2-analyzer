@@ -40,7 +40,7 @@ const civLookupRestriction = {
 };
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'scripts', 'test-results', 'playwright-report', 'src/content/schema/compiled'] },
+  { ignores: ['dist', 'node_modules', 'scripts', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

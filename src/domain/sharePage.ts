@@ -1,6 +1,4 @@
 import raw from '../../data/game/page-metadata.json';
-import validateMetadata from '../content/schema/compiled/page-metadata.mjs';
-import { readValidatedJson } from '../data/validatedJson';
 export interface PageMeta {
   title: string;
   description: string;
@@ -10,7 +8,7 @@ export interface PageMeta {
   note?: string;
   route?: string;
 }
-export const PAGE_META = readValidatedJson(raw, validateMetadata, '分享元信息');
+export const PAGE_META = raw as unknown as Record<string, PageMeta>;
 export const SITE_NAME = '帝国时代 II 分析器';
 export function pageKey(pathname: string, search = '') {
   const p = pathname.replace(/\/+$/, '') || '/';
@@ -35,9 +33,7 @@ export function canonicalMetaKey(pattern: string | undefined, pathname: string, 
   const p = pathname.replace(/\/+$/, '') || '/';
   const staticPattern = pattern && !/[:*]/.test(pattern) ? pattern : undefined;
   const isSandbox =
-    staticPattern === '/sandbox' ||
-    staticPattern === '/builds' ||
-    (!staticPattern && (p.toLowerCase() === '/sandbox' || p.toLowerCase() === '/builds'));
+    staticPattern === '/sandbox' || staticPattern === '/builds' || (!staticPattern && (p.toLowerCase() === '/sandbox' || p.toLowerCase() === '/builds'));
   if (isSandbox) {
     const sp = new URLSearchParams(search);
     const bo = sp.get('bo');

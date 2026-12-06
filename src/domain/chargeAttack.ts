@@ -1,6 +1,4 @@
 import raw from '../../data/game/charge_attack.json';
-import validate from '../content/schema/compiled/charge-attack.mjs';
-import { readValidatedJson } from '../data/validatedJson';
 import { civStatus } from './civStatus';
 import type { Tech, Trees, Unit } from './types';
 export interface ChargeState {
@@ -37,8 +35,8 @@ export interface ChargeAttackData {
   legalTargets: number[];
   examples: { unitId: number; before: ChargeState; after: ChargeState; commandIndices: number[] }[];
 }
-export const CHARGE_ATTACK_DATA = readValidatedJson(raw, validate, '攻击类蓄力参数');
-/** Only an audited attack mode; structural errors throw at the JSON boundary. */
+export const CHARGE_ATTACK_DATA = raw as unknown as ChargeAttackData;
+/** Only an audited attack mode; structural validation is enforced at build time by content:check. */
 export function chargeExample(data: ChargeAttackData, id: number, units: Record<number, Unit>, techs: Record<number, Tech>, trees: Trees) {
   const u = units[id],
     t = techs[data.tech.id],

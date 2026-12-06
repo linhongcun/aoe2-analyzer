@@ -21,4 +21,4 @@ export function schemaFileFor(file: string): string | null;
 export function validateDocument(file: string, data: unknown): { valid: boolean; problems: JsonProblem[] };
 export function checkDirectory(root?: string): { files: string[]; problems: JsonProblem[] };
 export function ratchetProblems(problems: readonly JsonProblem[], baseline?: readonly LegacySourceEntry[]): { warnings: JsonProblem[]; errors: JsonProblem[] };
-export function createSchemaCompiler(options?: { standalone?: boolean; schemaFiles?: string[] }): import('ajv').default;
+export function createSchemaCompiler(options?: { schemaFiles?: string[] }): import('ajv').default;
