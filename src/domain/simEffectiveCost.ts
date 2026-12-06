@@ -75,6 +75,22 @@ export function diffEntityCost(before: Cost, after: Cost): CostDelta[] {
   return out;
 }
 
+const ecoCostTargetsCache = new WeakMap<readonly { a?: number; t?: readonly number[] }[], ReadonlySet<number>>();
+
+function costTargetsOfEco(eco: readonly { a?: number; t?: readonly number[] }[]): ReadonlySet<number> {
+  let set = ecoCostTargetsCache.get(eco);
+  if (!set) {
+    const ids = new Set<number>();
+    for (const effect of eco) {
+      if (effect.a === undefined || !isUnitCostAttribute(effect.a) || !effect.t?.length) continue;
+      for (const id of effect.t) ids.add(id);
+    }
+    ecoCostTargetsCache.set(eco, ids);
+    set = ids;
+  }
+  return set;
+}
+
 /**
  * 收集某文明对当前单位/建筑生效的全部费用科技（跨全时代探测，避免低时代视角误降级为「仅文本」）。
  * 对完全可解码但净差额全为 0 的目标（如 835 刹帝利命中 0 食物消耗的弓箭手）自动过滤。
@@ -83,9 +99,9 @@ export function applicableSimCostTechs(ctx: SimContext, entity: CostEntity, civ:
   const lit = civStatus(ctx.trees, civ);
   const found: SimCostTech[] = [];
   for (const tech of ctx.techs) {
-    if (!tech.civs.includes(civ) || !lit['t' + tech.id]) continue;
-    const eco = DAT.techs[tech.en]?.eco ?? [];
-    if (!eco.some((effect) => isUnitCostAttribute(effect.a) && effect.t?.includes(entity.id))) continue;
+    if (!lit['t' + tech.id]) continue;
+    const eco = DAT.techs[tech.en]?.eco;
+    if (!eco?.length || !costTargetsOfEco(eco).has(entity.id) || !tech.civs.includes(civ)) continue;
     const probeAge = Math.max(entity.age, tech.age);
     const baseProbe = unitCost(entity, civ, probeAge, []);
     const withProbe = unitCost(entity, civ, probeAge, [asCostInput(tech)]);

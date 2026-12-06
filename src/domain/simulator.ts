@@ -89,8 +89,27 @@ export function applyEffects(S: StatSet, list: readonly Effect[]): void {
   }
 }
 
+const simTechsCache = new WeakMap<Trees, WeakMap<Tech[], WeakMap<Unit, Map<string, SimTech[]>>>>();
+
 /** 该文明下对该单位有意义的科技（编码了数值的 + 独特科技/文本项）。树格点亮且有效果规则，不代替另外三套。例外见 techAvailability.ts。 */
 export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
+  let byTechs = simTechsCache.get(ctx.trees);
+  if (!byTechs) {
+    byTechs = new WeakMap();
+    simTechsCache.set(ctx.trees, byTechs);
+  }
+  let byUnit = byTechs.get(ctx.techs);
+  if (!byUnit) {
+    byUnit = new WeakMap();
+    byTechs.set(ctx.techs, byUnit);
+  }
+  let byCiv = byUnit.get(u);
+  if (!byCiv) {
+    byCiv = new Map();
+    byUnit.set(u, byCiv);
+  }
+  const cached = byCiv.get(civ);
+  if (cached) return [...cached];
   const st = civStatus(ctx.trees, civ);
   const r: SimTech[] = [];
   const seen = new Set<number>();
@@ -164,7 +183,8 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
     }
     add({ t, ef: null });
   });
-  return r;
+  byCiv.set(civ, r);
+  return [...r];
 }
 
 export function civBonusNotes(u: Unit, civ: string): string[] {

@@ -8,6 +8,7 @@ import { AGE_TECH_IDS, CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID, FEMALE_VILL
 import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET } from '../trainingUnlocks';
 import type { GeneralGarrisonConfig } from '../garrisonUrl';
 import { hasMergedCatalogProduction, SECONDARY_GARRISON_PRIMARY, suppressedHerdableIds } from './variants';
+import { cachedEmptyRowsFreeTechs, cloneGarrisonUnit, computeStage0, getStage0CacheMap, type Stage0Snapshot } from './stage0';
 import {
   acceptsTask,
   categoryNames,
@@ -102,12 +103,73 @@ function buildStaticIndex(data: GeneralGarrisonData): StaticGarrisonIndex {
     }
   }
   const usefulConditional = data.conditional.filter((r) => usefulIds.has(r.id));
-  return { eligibleIds, eligiblePool, shapeUpgrades, usefulConditional, scopeByBuilding: new Map() };
+  const conditionalByReq = new Map<number, number[]>();
+  const conditionalZeroReq: number[] = [];
+  for (let i = 0; i < data.conditional.length; i++) {
+    const r = data.conditional[i]!;
+    if (r.count <= 0) {
+      conditionalZeroReq.push(i);
+    } else {
+      for (const req of r.requires) {
+        let list = conditionalByReq.get(req);
+        if (!list) {
+          list = [];
+          conditionalByReq.set(req, list);
+        }
+        list.push(i);
+      }
+    }
+  }
+  let maxUnitId = -1;
+  let denseOk = true;
+  for (const key of Object.keys(data.units)) {
+    const id = Number(key);
+    if (!Number.isInteger(id) || id < 0 || id > 65536 || String(id) !== key) {
+      denseOk = false;
+      break;
+    }
+    if (id > maxUnitId) maxUnitId = id;
+  }
+  let baseUnits: (GeneralGarrisonUnit | undefined)[] | null = null;
+  if (denseOk && maxUnitId >= 0) {
+    baseUnits = new Array<GeneralGarrisonUnit | undefined>(maxUnitId + 1).fill(undefined);
+    for (const [key, unit] of Object.entries(data.units)) baseUnits[Number(key)] = unit;
+  }
+  return { eligibleIds, eligiblePool, shapeUpgrades, usefulConditional, conditionalByReq, conditionalZeroReq, baseUnits, scopeByBuilding: new Map() };
 }
 
-let defaultStaticIndex: StaticGarrisonIndex | null = null;
-export const getStaticIndex = (data: GeneralGarrisonData): StaticGarrisonIndex =>
-  data === GENERAL_GARRISON_DATA ? (defaultStaticIndex ??= buildStaticIndex(data)) : buildStaticIndex(data);
+const EMPTY_UPGRADES: object = {};
+const staticIndexCache = new WeakMap<
+  GeneralGarrisonData['units'],
+  WeakMap<GeneralGarrisonData['conditional'], WeakMap<GeneralGarrisonData['buildings'], WeakMap<object, StaticGarrisonIndex>>>
+>();
+export const getStaticIndex = (data: GeneralGarrisonData): StaticGarrisonIndex => {
+  if (!Object.isFrozen(data.units) || !Object.isFrozen(data.conditional) || !Object.isFrozen(data.buildings)) {
+    return buildStaticIndex(data);
+  }
+  let byCond = staticIndexCache.get(data.units);
+  if (!byCond) {
+    byCond = new WeakMap();
+    staticIndexCache.set(data.units, byCond);
+  }
+  let byBld = byCond.get(data.conditional);
+  if (!byBld) {
+    byBld = new WeakMap();
+    byCond.set(data.conditional, byBld);
+  }
+  let byUpg = byBld.get(data.buildings);
+  if (!byUpg) {
+    byUpg = new WeakMap();
+    byBld.set(data.buildings, byUpg);
+  }
+  const upgKey: object = data.unitUpgradeTechs ?? EMPTY_UPGRADES;
+  let cached = byUpg.get(upgKey);
+  if (!cached) {
+    cached = buildStaticIndex(data);
+    byUpg.set(upgKey, cached);
+  }
+  return cached;
+};
 
 /**
  * Buildings with their own catalog `produces` list (e.g. Archery Range 87, Fortified Church 1806)
@@ -145,53 +207,51 @@ export function snapshot(
   index: StaticGarrisonIndex = getStaticIndex(data),
 ): Snapshot {
   const civ = data.civs[config.civ];
-  const units: Record<string, GeneralGarrisonUnit> = { ...data.units };
-  const cloned = new Set<string>();
-  const clonedTrain = new Set<string>();
-  if (civ) {
-    for (const [key, ov] of Object.entries(civ.baseOverrides)) {
-      const base = units[key];
-      if (base) {
-        units[key] = { ...base, ...ov };
-        cloned.add(key);
-      }
-    }
-  }
-  const actual = data.buildings[b.id]?.eraForms[config.age - 1] ?? b.id;
-  if (units[actual]) {
-    units[b.id] = { ...units[actual]!, id: b.id };
-    cloned.add(String(b.id));
-  }
+  const techData = technologyData(data);
+  const freeList =
+    config.rows.length === 0 && config.techs.length === 0
+      ? cachedEmptyRowsFreeTechs(ctx, b, config, techData, status, index.shapeUpgrades)
+      : freeGarrisonTechs(ctx, b, config, techData, status, index.shapeUpgrades);
+  const selected = config.techs.length === 0 ? freeList.slice() : freeList.length === 0 ? unique(config.techs) : unique([...config.techs, ...freeList]);
+  const disabled = disabledTechSet(data.civs, config.civ);
+  const implied = implicitShapeTechs(ctx, b, config, techData, index.shapeUpgrades);
+  const automatic = civ?.automatic ?? [];
+
+  let units: Record<string, GeneralGarrisonUnit>;
+  let baseUnitsRef: Record<string, GeneralGarrisonUnit | undefined> = data.units;
+  let unitsSharedWithS0 = false;
+  let productionLocations: Record<number, number[]>;
+  let known: Set<number>;
+  let knownBeforeStage0: Set<number>;
+  let knownAfterStage0: Set<number>;
+  let applied: Set<number>;
+  let appliedRules: GeneralGarrisonRule[];
+  let clonedTrain: Set<number> | null = null;
+
   const writableUnit = (unitId: number): GeneralGarrisonUnit | undefined => {
-    const key = String(unitId);
-    const cur = units[key];
+    const cur = units[unitId];
     if (!cur) return undefined;
-    if (!cloned.has(key)) {
-      units[key] = { ...cur };
-      cloned.add(key);
+    if (unitsSharedWithS0) {
+      units = (units as unknown as (GeneralGarrisonUnit | undefined)[]).slice() as unknown as Record<string, GeneralGarrisonUnit>;
+      unitsSharedWithS0 = false;
     }
-    return units[key]!;
+    if (cur === baseUnitsRef[unitId]) {
+      const copy = cloneGarrisonUnit(cur);
+      units[unitId] = copy;
+      return copy;
+    }
+    return cur;
   };
   const writableTrain = (unitId: number): GeneralGarrisonUnit | undefined => {
     const unit = writableUnit(unitId);
     if (!unit) return undefined;
-    const key = String(unitId);
-    if (!clonedTrain.has(key)) {
+    if (!clonedTrain) clonedTrain = new Set<number>();
+    if (!clonedTrain.has(unitId)) {
       unit.trainLocations = unit.trainLocations.map((x) => ({ ...x }));
-      clonedTrain.add(key);
+      clonedTrain.add(unitId);
     }
     return unit;
   };
-  const techData = technologyData(data);
-  const selected = unique([...config.techs, ...freeGarrisonTechs(ctx, b, config, techData, status, index.shapeUpgrades)]);
-  const productionLocations: Record<number, number[]> = {};
-  const known = new Set([104]);
-  const disabled = disabledTechSet(data.civs, config.civ);
-  const implied = implicitShapeTechs(ctx, b, config, techData, index.shapeUpgrades);
-  for (const tid of implied) known.add(tid);
-  // Exact tower shape means the line upgrade has already been researched.
-  if (b.id === 234 || b.id === 235) known.add(140);
-  if (b.id === 235) known.add(63);
   const apply = (rule: GeneralGarrisonRule) => {
     for (const e of rule.effects) {
       const u = writableUnit(e.unit);
@@ -206,37 +266,78 @@ export function snapshot(
       (productionLocations[e.unit] ??= []).push(e.location);
     }
   };
-  for (const [indexAge, id] of AGE_TECH_IDS.entries())
-    if (config.age >= indexAge + 2) {
-      if (data.ageRules[id]) apply(data.ageRules[id]!);
-      known.add(id);
-    }
-  const applied = new Set<number>();
-  const appliedRules: GeneralGarrisonRule[] = [];
-  const automatic = [...(civ?.automatic ?? [])];
   const ready = (rule: GeneralGarrisonRule) => {
     if (rule.count <= 0) return true;
     let hits = 0;
     for (const id of rule.requires) if (known.has(id) && ++hits >= rule.count) return true;
     return false;
   };
-  const advance = () => {
-    let changed = true;
-    while (changed) {
-      changed = false;
+
+  let s0Hit: Stage0Snapshot | null = null;
+  const s0Map = index.baseUnits ? getStage0CacheMap(data, civ) : null;
+  if (s0Map) {
+    const key = implied.length ? `${b.id}:${config.civ}:${config.age}:${implied.join(',')}` : `${b.id}:${config.civ}:${config.age}`;
+    let s0 = s0Map.get(key);
+    if (!s0) {
+      s0 = computeStage0(b.id, config.civ, config.age, implied, data, index, disabled);
+      s0Map.set(key, s0);
+    }
+    s0Hit = s0;
+    units = s0.units as unknown as Record<string, GeneralGarrisonUnit>;
+    baseUnitsRef = s0.units as unknown as Record<string, GeneralGarrisonUnit | undefined>;
+    unitsSharedWithS0 = true;
+    knownBeforeStage0 = s0.knownBeforeStage0;
+    knownAfterStage0 = s0.knownAfterStage0;
+    known = new Set(s0.knownAfterStage0);
+    applied = new Set(s0.applied);
+    appliedRules = s0.appliedRules.slice();
+    productionLocations = {};
+    for (let i = 0; i < s0.productionLocations.length; i++) {
+      const [k, v] = s0.productionLocations[i]!;
+      productionLocations[k] = v.slice();
+    }
+  } else {
+    units = index.baseUnits ? (index.baseUnits.slice() as unknown as Record<string, GeneralGarrisonUnit>) : { ...data.units };
+    baseUnitsRef = index.baseUnits ? (index.baseUnits as unknown as Record<string, GeneralGarrisonUnit | undefined>) : data.units;
+    if (civ) {
+      for (const [key, ov] of Object.entries(civ.baseOverrides)) {
+        if (units[key]) {
+          units[key] = { ...units[key]!, ...ov };
+        }
+      }
+    }
+    const actual = data.buildings[b.id]?.eraForms[config.age - 1] ?? b.id;
+    if (units[actual]) {
+      units[b.id] = { ...units[actual]!, id: b.id };
+    }
+    productionLocations = {};
+    known = new Set([104]);
+    for (const tid of implied) known.add(tid);
+    // Exact tower shape means the line upgrade has already been researched.
+    if (b.id === 234 || b.id === 235) known.add(140);
+    if (b.id === 235) known.add(63);
+    for (const [indexAge, id] of AGE_TECH_IDS.entries())
+      if (config.age >= indexAge + 2) {
+        if (data.ageRules[id]) apply(data.ageRules[id]!);
+        known.add(id);
+      }
+    applied = new Set<number>();
+    appliedRules = [];
+    knownBeforeStage0 = new Set(known);
+    let changed0 = true;
+    while (changed0) {
+      changed0 = false;
       for (const rule of automatic)
         if (!applied.has(rule.id) && !disabled.has(rule.id) && ready(rule)) {
           apply(rule);
           applied.add(rule.id);
           appliedRules.push(rule);
           known.add(rule.id);
-          changed = true;
+          changed0 = true;
         }
     }
-  };
-  const knownBeforeStage0 = new Set(known);
-  advance();
-  const knownAfterStage0 = new Set(known);
+    knownAfterStage0 = new Set(known);
+  }
   const stage0RuleCount = appliedRules.length;
   for (const id of implied)
     if (!selected.includes(id) && data.techs[id]) {
@@ -247,8 +348,57 @@ export function snapshot(
     known.add(id);
     if (data.techs[id]) apply(data.techs[id]!);
   }
-  automatic.push(...data.conditional);
-  advance();
+  const condSeen = s0Hit ? s0Hit.condSeen.slice() : new Uint8Array(data.conditional.length);
+  const activeCond: number[] = s0Hit ? s0Hit.activeCond.slice() : [];
+  let condScanPos = -1;
+  const insertCondIdx = (idx: number) => {
+    if (condSeen[idx]) return;
+    condSeen[idx] = 1;
+    let lo = 0;
+    let hi = activeCond.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (activeCond[mid]! < idx) lo = mid + 1;
+      else hi = mid;
+    }
+    activeCond.splice(lo, 0, idx);
+    if (condScanPos >= 0 && lo <= condScanPos) condScanPos++;
+  };
+  const activateCond = (id: number) => {
+    const list = index.conditionalByReq.get(id);
+    if (list) for (let i = 0; i < list.length; i++) insertCondIdx(list[i]!);
+  };
+  if (s0Hit) {
+    for (const id of selected) activateCond(id);
+  } else {
+    for (let i = 0; i < index.conditionalZeroReq.length; i++) insertCondIdx(index.conditionalZeroReq[i]!);
+    for (const id of known) activateCond(id);
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const rule of automatic)
+      if (!applied.has(rule.id) && !disabled.has(rule.id) && ready(rule)) {
+        apply(rule);
+        applied.add(rule.id);
+        appliedRules.push(rule);
+        known.add(rule.id);
+        activateCond(rule.id);
+        changed = true;
+      }
+    for (condScanPos = 0; condScanPos < activeCond.length; condScanPos++) {
+      const rule = data.conditional[activeCond[condScanPos]!]!;
+      if (!applied.has(rule.id) && !disabled.has(rule.id) && ready(rule)) {
+        apply(rule);
+        applied.add(rule.id);
+        appliedRules.push(rule);
+        known.add(rule.id);
+        activateCond(rule.id);
+        changed = true;
+      }
+    }
+    condScanPos = -1;
+  }
   return {
     units,
     building: units[b.id],

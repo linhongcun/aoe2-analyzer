@@ -16,6 +16,11 @@ export function getGarrisonTechs(ctx: GeneralGarrisonContext, b: Building, confi
   return computeGarrisonTechs(ctx, b, config, data, civStatus(ctx.trees, config.civ));
 }
 
+const garrisonTechsCache = new WeakMap<
+  GeneralGarrisonContext['core'],
+  WeakMap<GeneralGarrisonContext['trees'], WeakMap<GeneralGarrisonData, WeakMap<Building, Map<string, Tech[]>>>>
+>();
+
 export function computeGarrisonTechs(
   ctx: GeneralGarrisonContext,
   b: Building,
@@ -23,8 +28,38 @@ export function computeGarrisonTechs(
   data: GeneralGarrisonData,
   status: Record<string, number>,
 ): Tech[] {
+  const canCache = Object.isFrozen(ctx.core) && Object.isFrozen(data);
+  let byKey: Map<string, Tech[]> | undefined;
+  const cacheKey = `${config.civ}:${config.age}`;
+  if (canCache) {
+    let byTrees = garrisonTechsCache.get(ctx.core);
+    if (!byTrees) {
+      byTrees = new WeakMap();
+      garrisonTechsCache.set(ctx.core, byTrees);
+    }
+    let byData = byTrees.get(ctx.trees);
+    if (!byData) {
+      byData = new WeakMap();
+      byTrees.set(ctx.trees, byData);
+    }
+    let byBuilding = byData.get(data);
+    if (!byBuilding) {
+      byBuilding = new WeakMap();
+      byData.set(data, byBuilding);
+    }
+    byKey = byBuilding.get(b);
+    if (!byKey) {
+      byKey = new Map();
+      byBuilding.set(b, byKey);
+    }
+    const cached = byKey.get(cacheKey);
+    if (cached) return [...cached];
+  }
   const reach = prepareTechFilterReachability(ctx, b, config, data, status);
-  if (!reach) return [];
+  if (!reach) {
+    byKey?.set(cacheKey, []);
+    return [];
+  }
   const space = buildControlAndStateSpace(reach);
   const probes = createTechFilterProbes(reach, space);
 
@@ -379,5 +414,7 @@ export function computeGarrisonTechs(
     if (part3CChanged) closePrereqs();
   }
 
-  return pool.filter((t) => kept.has(t.id));
+  const result = pool.filter((t) => kept.has(t.id));
+  byKey?.set(cacheKey, result);
+  return [...result];
 }
