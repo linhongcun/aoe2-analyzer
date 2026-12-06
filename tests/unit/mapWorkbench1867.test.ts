@@ -67,6 +67,9 @@ describe('地图工作台 10 键 Canonical URL 协议（issue 1867）', () => {
     const raw = new URLSearchParams('map=arena&seed=max&civ=Spanish&opp=Goths&age=4&overlay=79&pos=defense&rtech=200,199&builders=6&relics=4&rmin=20');
     const parsed = parseMapAnalysisParams(raw);
     expect(parsed.state).toEqual({
+      size: '1v1',
+      role: 'solo',
+      route: null,
       seed: 'max',
       civ: 'Spanish',
       opp: 'Goths',

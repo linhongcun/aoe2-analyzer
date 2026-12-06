@@ -17,15 +17,15 @@ export interface MapRelicLoadState {
 
 let cachedRelicData: RelicIncomeData | null = null;
 
-export function useMapRelicData(): MapRelicLoadState {
+export function useMapRelicData(enabled = true): MapRelicLoadState {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ data: RelicIncomeData | null; loading: boolean; error: boolean }>(() =>
-    cachedRelicData ? { data: cachedRelicData, loading: false, error: false } : { data: null, loading: true, error: false },
+    cachedRelicData ? { data: cachedRelicData, loading: false, error: false } : { data: null, loading: enabled, error: false },
   );
   const loadedRef = useRef(Boolean(cachedRelicData));
 
   useEffect(() => {
-    if (loadedRef.current) return;
+    if (!enabled || loadedRef.current) return;
     let live = true;
     queueMicrotask(() => {
       if (live) setState((current) => (current.data ? current : { data: null, loading: true, error: false }));
@@ -51,12 +51,12 @@ export function useMapRelicData(): MapRelicLoadState {
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
 
   const retry = useCallback(() => {
-    if (loadedRef.current) return;
+    if (!enabled || loadedRef.current) return;
     setAttempt((value) => value + 1);
-  }, []);
+  }, [enabled]);
 
   const status: MapRelicLoadStatus = state.data ? 'ready' : state.error ? 'error' : 'loading';
   return { ...state, status, retry };

@@ -1,6 +1,7 @@
 /**
- * 射程覆盖隔墙检视面板（issue 1867）。
- * 支持 4 选 1 叠加建筑、2 选 1 锚点、动态过滤射程科技开关与四态覆盖判定，严格消费 marginByDistanceTier[seed]。
+ * 射程覆盖隔墙检视面板（Issue 1867 / Issue 1952）。
+ * 支持 4 选 1 叠加建筑、2 选 1 锚点、动态过滤射程科技开关与四态覆盖判定；
+ * 团战模式支持 wide 双栏与动态对位参照轴说明，严格从 model.backGoldReference 动态读取，零 1v1 数值硬编码兜底。
  */
 import type { Core } from '../../../data';
 import type { RangeCoverageStatus } from '../../../domain/mapAnalysis';
@@ -13,6 +14,11 @@ import type { MapAnalysisState, MapOverlayBuilding, MapOverlayPosition, MapRange
 import { getEnemyMainGoldRangeBadge } from '../mapWorkbenchGoldpos';
 import { formatNumber, formatSeedLabel, formatSignedTiles, isBuildingAvailableAt, type RangeTechOption } from '../mapWorkbenchViewModel';
 
+export interface MapRangeReferenceAxis {
+  readonly fromLabel: string;
+  readonly toAxisLabel: string;
+}
+
 export interface MapRangeOverlayPanelProps {
   readonly model?: MapPhysicalModel;
   readonly core: Core;
@@ -23,6 +29,8 @@ export interface MapRangeOverlayPanelProps {
   readonly rangeTargets: readonly MapRangeTargetRow[];
   readonly actions: MapWorkbenchActions;
   readonly onToggleTech: (techId: number) => void;
+  readonly wide?: boolean;
+  readonly referenceAxis?: MapRangeReferenceAxis | null;
 }
 
 const STATUS_BADGE: Readonly<Record<RangeCoverageStatus, { readonly text: string; readonly cls: string }>> = {
@@ -49,6 +57,8 @@ export function MapRangeOverlayPanel({
   rangeTargets,
   actions,
   onToggleTech,
+  wide = false,
+  referenceAxis = null,
 }: MapRangeOverlayPanelProps) {
   const seedLabel = formatSeedLabel(state.seed);
   const b82Avail = isBuildingAvailableAt(core, trees, 82, state.civ, state.age);
@@ -84,32 +94,42 @@ export function MapRangeOverlayPanel({
   const appliedTechs = legalRangeTechs.filter((item) => state.rtech.includes(item.tech.id));
   const defaultBuildingId = defaultOverlayFor(state.civ, state.age);
   const defaultBuildingZh = core.buildingById[Number(defaultBuildingId)]?.zh ?? defaultBuildingId;
+  const isTeamMode = wide || state.size !== '1v1';
 
   const renderEnemyMainGoldDetail = (row: MapRangeTargetRow) => {
     const res = row.result;
     const sample = model?.backGoldReference?.sample;
-    const wallThick = model?.backGoldReference?.wallThicknessTiles ?? 1;
-    const nearSide = sample?.nearestSideWallTiles ?? 17.46;
-    const gateWall = sample?.enemyFacingGateWallTiles ?? 27;
-    const nearAcross = sample?.nearestSideWallAcrossTiles ?? 18.46;
-    const gateAcross = sample?.enemyFacingGateWallAcrossTiles ?? 28;
+    const wallThick = model?.backGoldReference?.wallThicknessTiles ?? model?.topology.wallThicknessTiles ?? 1;
     const effRange = res.effectiveRange;
 
     if (state.goldpos === 'back') {
+      if (!sample) {
+        return (
+          <>
+            <div className="map-range-row-meta">
+              <span className="map-range-dist">背金距墙的多局分布待校准，暂无录像样本，不给覆盖结论。</span>
+              <span className="map-range-margin nw">不判定</span>
+            </div>
+            <p className="map-range-subnote">背金距墙的多局分布待校准，这里不给覆盖结论。</p>
+          </>
+        );
+      }
       return (
         <>
           <div className="map-range-row-meta">
             <span className="map-range-dist">
-              录像样本（<span className="num nw">1 局 1 家</span>）：距最近侧墙 <span className="num nw">{nearSide.toFixed(2)} 格</span>
-              ，距朝敌前门墙段 <span className="num nw">{gateWall.toFixed(2)} 格</span>；隔 <span className="num nw">{wallThick} 格</span>墙为{' '}
+              对局 <span className="num nw">{sample.matchId}</span> {sample.playerLabelZh}（<span className="num nw">1 局 1 家</span>）：距最近侧墙{' '}
+              <span className="num nw">{sample.nearestSideWallTiles.toFixed(2)} 格</span>
+              ，距朝敌前门墙段 <span className="num nw">{sample.enemyFacingGateWallTiles.toFixed(2)} 格</span>；隔{' '}
+              <span className="num nw">{wallThick} 格</span>墙为{' '}
               <span className="num nw">
-                {nearAcross.toFixed(2)} / {gateAcross.toFixed(2)} 格
+                {sample.nearestSideWallAcrossTiles.toFixed(2)} / {sample.enemyFacingGateWallAcrossTiles.toFixed(2)} 格
               </span>
               。
             </span>
             <span className="map-range-margin nw">不判定</span>
           </div>
-          <p className="map-range-subnote">背金距墙的多局分布待校准，这里不给覆盖结论。</p>
+          <p className="map-range-subnote">背金距墙的多局分布待校准，这里不给覆盖结论（最近侧墙与朝敌前门墙段距离差异显著，不可套用前金压金阈值）。</p>
         </>
       );
     }
@@ -138,7 +158,8 @@ export function MapRangeOverlayPanel({
         <>
           <div className="map-range-row-meta">
             <span className="map-range-dist">
-              若为前金 · 隔 1 格石墙净距 · {seedLabel} <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
+              若为前金 · 隔 <span className="num nw">{wallThick} 格</span>石墙净距 · {seedLabel}{' '}
+              <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
               {' · 区间 '}
               <span className="num nw">
                 {formatNumber(shot.min, 1)}–{formatNumber(shot.max, 1)} 格
@@ -150,9 +171,16 @@ export function MapRangeOverlayPanel({
             </span>
           </div>
           <p className="map-range-subnote">
-            若为背金 · 前金模型不适用。录像样本隔墙 <span className="num nw">{nearAcross.toFixed(2)} 格</span>起，当前{' '}
-            <span className="num nw">{effRange !== null ? `${formatNumber(effRange, 1)} 格` : '—'}</span>
-            {effRange !== null && effRange >= nearAcross ? '须按实际位置核对。' : '够不到。'}
+            {sample ? (
+              <>
+                若为背金 · 前金模型不适用。录像样本（对局 <span className="num nw">{sample.matchId}</span> {sample.playerLabelZh}）隔墙{' '}
+                <span className="num nw">{sample.nearestSideWallAcrossTiles.toFixed(2)} 格</span>起，当前{' '}
+                <span className="num nw">{effRange !== null ? `${formatNumber(effRange, 1)} 格` : '—'}</span>
+                {effRange !== null && effRange >= sample.nearestSideWallAcrossTiles ? '须按实际位置核对。' : '够不到。'}
+              </>
+            ) : (
+              '若为背金 · 前金模型不适用；背金距墙的多局分布待校准，暂无录像样本。'
+            )}
           </p>
         </>
       );
@@ -163,7 +191,8 @@ export function MapRangeOverlayPanel({
       <>
         <div className="map-range-row-meta">
           <span className="map-range-dist">
-            已侦察前金 · 隔 1 格石墙净距 · {seedLabel} <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
+            已侦察前金 · 隔 <span className="num nw">{wallThick} 格</span>石墙净距 · {seedLabel}{' '}
+            <span className="num nw">{formatNumber(shot[state.seed], 1)} 格</span>
             {' · 区间 '}
             <span className="num nw">
               {formatNumber(shot.min, 1)}–{formatNumber(shot.max, 1)} 格
@@ -174,7 +203,11 @@ export function MapRangeOverlayPanel({
             {marginSuffix && <span className="nw">{marginSuffix}</span>}
           </span>
         </div>
-        <p className="map-range-subnote">按贴主金前方最近石墙外缘、瞄准最近金矿格边缘判定。</p>
+        <p className="map-range-subnote">
+          {isTeamMode
+            ? `情景估算（基于脚本墙半径 ${model?.topology.scriptWallRadiusTiles.value ?? 20} 与主金请求 10–11 格，非多种子实测）；按贴主金前方最近石墙外缘、瞄准最近金矿格边缘判定。`
+            : '按贴主金前方最近石墙外缘、瞄准最近金矿格边缘判定。'}
+        </p>
       </>
     );
   };
@@ -225,16 +258,8 @@ export function MapRangeOverlayPanel({
     );
   };
 
-  return (
-    <section className="map-wb-card map-range-card" aria-labelledby="map-range-head">
-      <div className="map-wb-card-head">
-        <h5 id="map-range-head" className="map-wb-card-title">
-          <Icon name="crosshair" className="ic map-wb-head-ic" />
-          射程覆盖隔墙检视
-        </h5>
-        <span className="map-wb-pill map-wb-pill-good nw">.dat 实算</span>
-      </div>
-
+  const controlsBlock = (
+    <>
       <div className="map-range-block">
         <span className="map-wb-label">叠加建筑</span>
         <div className="map-range-building-grid" role="group" aria-label="叠加建筑">
@@ -285,14 +310,7 @@ export function MapRangeOverlayPanel({
         </div>
       </div>
 
-      {state.overlay === 'none' ? (
-        <div className="map-wb-empty-box" data-testid="map-range-off-notice">
-          <p>当前已关闭射程圈叠加。选择城堡、瞭望箭塔或城楼以检视隔墙覆盖范围。</p>
-          <button type="button" className="map-wb-action-btn" onClick={() => actions.switchOverlay(defaultBuildingId)}>
-            启用{defaultBuildingZh}射程检视
-          </button>
-        </div>
-      ) : (
+      {state.overlay !== 'none' && (
         <>
           <div className="map-range-block">
             <span className="map-wb-label">生效射程科技（随文明与时代过滤）</span>
@@ -333,21 +351,74 @@ export function MapRangeOverlayPanel({
             </div>
             <div className="map-range-summary-val num nw">{activeOverlayRange !== null ? `${formatNumber(activeOverlayRange, 1)} 格` : '—'}</div>
           </div>
+        </>
+      )}
+    </>
+  );
 
-          <ul className="map-range-target-list" data-testid="map-range-target-list">
-            {rangeTargets.map((row) => {
-              const badge = row.id === 'mainGold' ? getEnemyMainGoldRangeBadge(row.result.status, state.goldpos) : STATUS_BADGE[row.result.status];
-              return (
-                <li key={row.id} className="map-range-target-row" data-target-id={row.id}>
-                  <div className="map-range-row-top">
-                    <span className="map-range-row-name">{row.label}</span>
-                    <span className={`map-wb-pill ${badge.cls} nw`}>{badge.text}</span>
-                  </div>
-                  {renderRangeDetail(row)}
-                </li>
-              );
-            })}
-          </ul>
+  const axisNoticeBlock = referenceAxis && (
+    <div className="map-range-axis-bar" data-testid="map-range-axis-bar">
+      <Icon name="compass" className="ic map-wb-inline-ic" />
+      <span className="map-range-axis-text">
+        <span>当前参照轴：{referenceAxis.fromLabel}</span>
+        <Icon name="arrow-right" className="ic map-wb-inline-ic" />
+        <strong>{referenceAxis.toAxisLabel}</strong>
+        <span>· 参照墙段为贴主金前方最近石墙外缘（前金属情景估算，背金不判定覆盖）。</span>
+      </span>
+    </div>
+  );
+
+  const resultsBlock =
+    state.overlay === 'none' ? (
+      <div className="map-wb-empty-box" data-testid="map-range-off-notice">
+        <p>当前已关闭射程圈叠加。选择城堡、瞭望箭塔或城楼以检视隔墙覆盖范围。</p>
+        <button type="button" className="map-wb-action-btn" onClick={() => actions.switchOverlay(defaultBuildingId)}>
+          启用{defaultBuildingZh}射程检视
+        </button>
+      </div>
+    ) : (
+      <ul className="map-range-target-list" data-testid="map-range-target-list">
+        {rangeTargets.map((row) => {
+          const badge = row.id === 'mainGold' ? getEnemyMainGoldRangeBadge(row.result.status, state.goldpos) : STATUS_BADGE[row.result.status];
+          return (
+            <li key={row.id} className="map-range-target-row" data-target-id={row.id}>
+              <div className="map-range-row-top">
+                <span className="map-range-row-name">{row.label}</span>
+                <span className={`map-wb-pill ${badge.cls} nw`}>{badge.text}</span>
+              </div>
+              {renderRangeDetail(row)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+
+  return (
+    <section className={`map-wb-card map-range-card${wide ? ' is-wide' : ''}`} aria-labelledby="map-range-head">
+      <div className="map-wb-card-head">
+        <h5 id="map-range-head" className="map-wb-card-title">
+          <Icon name="crosshair" className="ic map-wb-head-ic" />
+          射程覆盖隔墙检视
+        </h5>
+        <div className="map-range-head-pills">
+          <span className="map-wb-pill map-wb-pill-good nw">.dat 实算</span>
+          {isTeamMode && <span className="map-wb-pill map-wb-pill-neutral nw">墙内情景估算</span>}
+        </div>
+      </div>
+
+      {wide ? (
+        <div className={`map-range-wide-grid${state.overlay === 'none' ? ' is-overlay-off' : ''}`}>
+          <div className="map-range-wide-left">{controlsBlock}</div>
+          <div className="map-range-wide-right">
+            {axisNoticeBlock}
+            {resultsBlock}
+          </div>
+        </div>
+      ) : (
+        <>
+          {controlsBlock}
+          {axisNoticeBlock}
+          {resultsBlock}
         </>
       )}
     </section>

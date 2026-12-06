@@ -30,6 +30,7 @@ function formatRangeInt(min: number, max: number): string {
 
 export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, startingAssetsOpp, civNotices }: MapZoneLedgerProps) {
   const { inside, outsideNear, center } = zoneSummary;
+  const isTeamSize = model.matchSize !== '1v1';
   const selfZh = civByEn(startingAssetsSelf.civ)?.zh ?? startingAssetsSelf.civ;
   const oppZh = civByEn(startingAssetsOpp.civ)?.zh ?? startingAssetsOpp.civ;
   const goldTilesExpr = inside.gold.clusters.map((c) => c.tiles).join(' + ');
@@ -60,7 +61,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
       <div className="map-zone-grid">
         <div className="map-wb-card map-zone-card">
           <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">墙内安全区</h5>
+            <h5 className="map-wb-card-title">{isTeamSize ? '单家墙内安全区' : '墙内安全区'}</h5>
             <span className="map-wb-pill map-wb-pill-good nw">受墙林封闭</span>
           </div>
           <dl className="map-zone-dl">
@@ -168,6 +169,21 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                 </dd>
               </div>
             )}
+            {isTeamSize && (
+              <div>
+                <dt>全图按人数请求</dt>
+                <dd>
+                  <span className="num nw">
+                    {model.playerCount} × {outsideNear.gold.totalTiles} 金
+                  </span>{' '}
+                  /{' '}
+                  <span className="num nw">
+                    {model.playerCount} × {outsideNear.stone.totalTiles} 石
+                  </span>
+                  （Gaia 公共归属）
+                </dd>
+              </div>
+            )}
             <div className="map-zone-dl-block">
               <dt>防御前提</dt>
               <dd className="map-zone-dl-note">{outsideNear.gold.boundaryNote}</dd>
@@ -189,6 +205,38 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                 全图 <span className="num nw">{center.relicCount} 件</span>
               </dd>
             </div>
+            {isTeamSize && center.relicTempMinSpacingTiles !== undefined && (
+              <div>
+                <dt>同批临时间距</dt>
+                <dd>
+                  <span className="num nw">{formatNumber(center.relicTempMinSpacingTiles, 2)} 格</span>
+                </dd>
+              </div>
+            )}
+            {isTeamSize && center.relicMinEdgeDistanceTiles !== undefined && (
+              <div>
+                <dt>圣物最小距图边</dt>
+                <dd>
+                  <span className="num nw">{formatNumber(center.relicMinEdgeDistanceTiles, 2)} 格</span>
+                </dd>
+              </div>
+            )}
+            {isTeamSize && center.neutralMinesClustersPerResource !== undefined && center.neutralMinesTilesPerCluster !== undefined && (
+              <div>
+                <dt>中场额外公共矿</dt>
+                <dd>
+                  <span className="num nw">
+                    {center.neutralMinesClustersPerResource} × {center.neutralMinesTilesPerCluster}
+                  </span>{' '}
+                  金/石
+                  {center.neutralMinesMinDistanceFromPlayerTiles !== undefined ? (
+                    <>
+                      （距玩家 <span className="num nw">≥ {center.neutralMinesMinDistanceFromPlayerTiles} 格</span>）
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+            )}
             <div className="map-zone-dl-block">
               <dt>空间分布</dt>
               <dd className="map-zone-dl-note">{center.relicPlacementNote}</dd>
@@ -203,7 +251,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
 
       <div className="map-zone-summary-bar">
         <p>
-          <strong>标准 1v1 开局实体：</strong>
+          <strong>{isTeamSize ? `标准 ${model.matchSize} 单家开局实体：` : '标准 1v1 开局实体：'}</strong>
           <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 ·{' '}
           <span className="num nw">{model.startingAssets.baseVillagerCount} 名</span>村民 · <span className="num nw">{model.startingAssets.scoutCount} 名</span>
           初始斥候 · 朝向中场预建石墙与城门。

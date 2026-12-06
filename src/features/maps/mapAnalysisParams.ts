@@ -1,13 +1,18 @@
 /**
- * 1v1 地图物理工作台 12 键 Canonical URL 编解码与容错清洗（issue 1867 / issue 1908）。
+ * 多规模地图物理工作台 15 键 Canonical URL 编解码与容错清洗（issue 1867 / issue 1908 / issue 1952）。
  * 保持 100% CORE-free 与零 ECO 静态可达，供 Maps.tsx 分享回退路径与工作台共享。
  */
 import { civByEn } from '../../data';
 import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId } from '../../domain/mapHerdPresets';
-import type { DistanceTier, MapEnemyGoldPosition, MapHerdPresetId } from '../../domain/mapModelTypes';
+import type { DistanceTier, MapEnemyGoldPosition, MapHerdPresetId, MapMatchSize } from '../../domain/mapModelTypes';
+import { defaultRoleForMatchSize, isMapMatchSize, isMapPlayerRole, normalizeRoleForMatchSize } from '../../domain/mapSpatial';
+import { defaultPrimaryRouteFor, normalizePrimaryRouteId } from './mapSpatialUi';
 import type { MapAnalysisAge, MapAnalysisState, MapOverlayBuilding, MapOverlayPosition, MapRelicMinutes } from './mapWorkbenchContract';
 
 export const MAP_ANALYSIS_CANONICAL_KEYS = [
+  'size',
+  'role',
+  'route',
   'seed',
   'civ',
   'opp',
@@ -22,9 +27,10 @@ export const MAP_ANALYSIS_CANONICAL_KEYS = [
   'goldpos',
 ] as const;
 
-/** issue 1868 预留键：与 12 canonical 键严格互斥，serialize 时原样透传 */
+/** issue 1868 预留键：与 15 canonical 键严格互斥，serialize 时原样透传 */
 export const RESERVED_DOWNSTREAM_KEYS = ['tactic', 'bo', 'mode'] as const;
 
+export const DEFAULT_MAP_ANALYSIS_SIZE: MapMatchSize = '1v1';
 export const DEFAULT_MAP_ANALYSIS_CIV = 'Franks';
 export const DEFAULT_MAP_ANALYSIS_AGE: MapAnalysisAge = 3;
 export const DEFAULT_MAP_ANALYSIS_SEED: DistanceTier = 'typical';
@@ -57,6 +63,11 @@ const OVERLAY_LABEL: Readonly<Record<'82' | '79' | '1665', string>> = {
   '79': '瞭望箭塔（79）',
   '1665': '城楼（1665）',
 };
+
+export interface ParseMapAnalysisOptions {
+  readonly availableSizes?: readonly MapMatchSize[];
+  readonly mapName?: string;
+}
 
 export interface ParsedMapAnalysisParams {
   readonly state: MapAnalysisState;
@@ -145,13 +156,45 @@ function parseRawRtech(raw: string | null, overlay: MapOverlayBuilding): number[
 }
 
 /**
- * 解析并按静态规则清洗 10 个 canonical 参数：
- * - 旧书签键（role/tier/statsMode/statsElo/statsPeriod）静默忽略不报错
- * - 兼容 age=feudal/castle/imperial
- * - 冲突 overlay 自动回退当前合法默认建筑并记录提示
+ * 解析并按静态规则清洗 15 个 canonical 参数：
+ * - size 仅允许 1v1 / 2v2 / 3v3 / 4v4；非法静默回落 1v1，单规模图降级推入诚实提示
+ * - role 旧书签 role=self 与非法串静默回落默认角色且零提示；合法角色跨规模冲突推入礼貌提示
+ * - route 仅 2v2/3v3/4v4 生效，支持配对副路段（gate/farthest）规范映射为主路段
+ * - 兼容 age=feudal/castle/imperial；冲突 overlay 自动回退当前合法默认建筑并记录提示
  */
-export function parseMapAnalysisParams(params: URLSearchParams): ParsedMapAnalysisParams {
+export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseMapAnalysisOptions): ParsedMapAnalysisParams {
   const notices: string[] = [];
+
+  const rawSize = params.get('size')?.trim() ?? '';
+  let size: MapMatchSize = DEFAULT_MAP_ANALYSIS_SIZE;
+  let downgradedSize = false;
+  if (isMapMatchSize(rawSize)) {
+    if (options?.availableSizes && options.availableSizes.length > 0 && !options.availableSizes.includes(rawSize)) {
+      const fallbackSize = options.availableSizes[0] ?? DEFAULT_MAP_ANALYSIS_SIZE;
+      size = fallbackSize;
+      downgradedSize = true;
+      const mapLabel = options.mapName ?? '当前地图';
+      notices.push(`「${mapLabel}」暂仅含 ${fallbackSize} 物理模型，${rawSize} 尚未建模，已自动切回 ${fallbackSize}。`);
+    } else {
+      size = rawSize;
+    }
+  }
+
+  const rawRole = params.get('role');
+  const trimmedRole = rawRole?.trim() ?? '';
+  const normRole = normalizeRoleForMatchSize(size, rawRole);
+  const role = normRole.role;
+  if (!downgradedSize && trimmedRole !== '' && isMapPlayerRole(trimmedRole) && normRole.role !== trimmedRole) {
+    if (size === '1v1') {
+      notices.push('1v1 不区分边家／内家，已自动按 1v1 单人模式展示。');
+    } else if (size === '2v2') {
+      notices.push('2v2 仅含双边家（无内家），已自动切回「边家」。');
+    } else {
+      notices.push(`${size} 请按边家或内家视角查看，已自动切回「边家」。`);
+    }
+  }
+
+  const route = normalizePrimaryRouteId(size, role, params.get('route'));
   const seed = parseSeed(params.get('seed'));
   const civ = parseCiv(params.get('civ'));
   const opp = parseCiv(params.get('opp'));
@@ -178,20 +221,29 @@ export function parseMapAnalysisParams(params: URLSearchParams): ParsedMapAnalys
   const herd = parseHerd(params.get('herd'));
   const goldpos = parseGoldpos(params.get('goldpos'));
   return {
-    state: { seed, civ, opp, age, overlay, pos, rtech, builders, relics, rmin, herd, goldpos },
+    state: { size, role, route, seed, civ, opp, age, overlay, pos, rtech, builders, relics, rmin, herd, goldpos },
     notices,
   };
 }
 
 /**
- * 序列化 10 键 canonical 参数：
+ * 序列化 15 键 canonical 参数：
  * - 强制写入 map=<mapId>
- * - 默认值全部省略（全默认时输出洁净 map=<mapId>）
+ * - 默认值全部省略（1v1 全默认输出洁净 map=<mapId>）
+ * - 2v2/3v3/4v4 省略 1v1 专属时间账键（builders / relics / rmin）
  * - 原样透传 currentParams 中的 RESERVED_DOWNSTREAM_KEYS（tactic/bo/mode）
  */
 export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisState, currentParams?: URLSearchParams): URLSearchParams {
   const out = new URLSearchParams();
   out.set('map', mapId);
+  if (state.size !== DEFAULT_MAP_ANALYSIS_SIZE) out.set('size', state.size);
+  const defRole = defaultRoleForMatchSize(state.size);
+  if (state.role !== defRole) out.set('role', state.role);
+  if (state.size !== '1v1') {
+    const defRoute = defaultPrimaryRouteFor(state.size, state.role);
+    const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route);
+    if (normRoute !== null && normRoute !== defRoute) out.set('route', normRoute);
+  }
   if (state.seed !== DEFAULT_MAP_ANALYSIS_SEED) out.set('seed', state.seed);
   if (state.civ !== DEFAULT_MAP_ANALYSIS_CIV) out.set('civ', state.civ);
   if (state.opp !== DEFAULT_MAP_ANALYSIS_CIV) out.set('opp', state.opp);
@@ -203,9 +255,11 @@ export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisStat
     const sorted = [...new Set(state.rtech)].filter((id) => Number.isSafeInteger(id) && id > 0).sort((a, b) => a - b);
     if (sorted.length > 0) out.set('rtech', sorted.join(','));
   }
-  if (state.builders !== DEFAULT_MAP_ANALYSIS_BUILDERS) out.set('builders', String(state.builders));
-  if (state.relics !== DEFAULT_MAP_ANALYSIS_RELICS) out.set('relics', String(state.relics));
-  if (state.rmin !== DEFAULT_MAP_ANALYSIS_RMIN) out.set('rmin', String(state.rmin));
+  if (state.size === '1v1') {
+    if (state.builders !== DEFAULT_MAP_ANALYSIS_BUILDERS) out.set('builders', String(state.builders));
+    if (state.relics !== DEFAULT_MAP_ANALYSIS_RELICS) out.set('relics', String(state.relics));
+    if (state.rmin !== DEFAULT_MAP_ANALYSIS_RMIN) out.set('rmin', String(state.rmin));
+  }
   if (state.herd !== DEFAULT_MAP_ANALYSIS_HERD) out.set('herd', state.herd);
   if (state.goldpos !== DEFAULT_MAP_ANALYSIS_GOLDPOS) out.set('goldpos', state.goldpos);
   if (currentParams) {

@@ -139,6 +139,55 @@
 }
 .map-wb-fallback {
   margin: var(--space-4) 0;
+  min-height: 420px;
+}
+/* Issue 1952：未建模目录图显式携带团战规模时的礼貌提示条与 CTA */
+.map-unmodeled-size-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 10px 12px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.map-unmodeled-size-copy {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.map-unmodeled-size-copy .ic {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  flex: 0 0 auto;
+  color: var(--color-accent);
+}
+.map-unmodeled-size-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+.map-unmodeled-size-cta:hover {
+  background: var(--color-surface);
 }
 .map-detail-head {
   display: flex;

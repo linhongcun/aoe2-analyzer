@@ -416,7 +416,7 @@ describe('issue 1942 AST 静态防回流守卫', () => {
       'src/features/units/components/UnitCivRank.tsx',
       'src/features/buildings/components/BuildingCostSidebarCard.tsx',
       'src/features/buildings/components/BuildingCivRank.tsx',
-      'src/features/maps/components/MapPhysicalWorkbench.tsx',
+      'src/features/maps/components/MapWorkbenchControls.tsx',
       'src/features/compare/components/CompareEvalControls.tsx',
       'src/features/builds/custom/CustomBuildForm.tsx',
       'src/features/siege/SiegeAttackerPanel.tsx',

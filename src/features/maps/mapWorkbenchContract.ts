@@ -3,7 +3,10 @@ import type {
   DistanceTier,
   MapEnemyGoldPosition,
   MapHerdPresetId,
+  MapMatchSize,
   MapPhysicalModel,
+  MapPlayerRole,
+  MapSpatialRouteId,
   MapStartingAssetSummary,
   MapZoneResourceSummary,
 } from '../../domain/mapModelTypes';
@@ -14,6 +17,7 @@ import type {
   RangeCoverageResult,
   RelicControlLedgerResult,
   ScoutWallReachResult,
+  SpatialRouteTravelTimeResult,
   TravelTimeResult,
 } from '../../domain/mapAnalysis';
 import type { RelicIncomeData } from '../../domain/relicIncome';
@@ -24,8 +28,11 @@ export type MapOverlayPosition = 'offense' | 'defense';
 export type MapRelicMinutes = 10 | 20;
 export type MapRelicLoadStatus = 'loading' | 'ready' | 'error';
 
-/** issue 1867 / issue 1908 12 键 canonical 共享分析状态（严禁在地图页建第二套平行选择器） */
+/** issue 1867 / issue 1908 / issue 1952 15 键 canonical 共享分析状态（严禁在地图页建第二套平行选择器） */
 export interface MapAnalysisState {
+  readonly size: MapMatchSize;
+  readonly role: MapPlayerRole;
+  readonly route: MapSpatialRouteId | null;
   readonly seed: DistanceTier;
   readonly civ: string;
   readonly opp: string;
@@ -77,11 +84,15 @@ export interface MapWorkbenchDerived {
   readonly scoutActive: ScoutWallReachResult;
   readonly scoutGateOnly: ScoutWallReachResult;
   readonly scoutDark: ScoutWallReachResult;
+  readonly spatialRouteTravel: SpatialRouteTravelTimeResult | null;
 }
 
-/** issue 1867 暴露给挂载槽的受控状态写回回调（统一走 replace: true + 合法化 + 预留键透传） */
+/** issue 1867 / issue 1952 暴露给挂载槽的受控状态写回回调（统一走 replace: true + 合法化 + 预留键透传） */
 export interface MapWorkbenchActions {
   readonly patchState: (patch: Partial<MapAnalysisState>, statusNotice?: string) => void;
+  readonly switchSize: (size: MapMatchSize) => void;
+  readonly switchRole: (role: MapPlayerRole) => void;
+  readonly selectRoute: (routeId: MapSpatialRouteId) => void;
   readonly switchAge: (age: MapAnalysisAge) => void;
   readonly switchOverlay: (overlay: MapOverlayBuilding) => void;
   /** 供 issue 1868 卡 3 在 relicStatus === 'error' 时原地触发圣物数据分包重试 */
@@ -106,6 +117,8 @@ export type MapWorkbenchAfterLedgersSlot = (ctx: MapWorkbenchSlotContext) => Rea
 export interface MapPhysicalWorkbenchProps {
   readonly mapId: string;
   readonly model: MapPhysicalModel;
+  /** 可选：Maps.tsx 透传 getMapAvailableMatchSizes(mapId)；缺省时工作台内部自动查询，保持既有单测零改动 */
+  readonly availableSizes?: readonly MapMatchSize[];
   readonly params: URLSearchParams;
   readonly onUpdateParams: (next: URLSearchParams) => void;
   /**

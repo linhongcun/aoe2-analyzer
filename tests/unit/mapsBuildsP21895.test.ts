@@ -41,6 +41,9 @@ beforeAll(async () => {
 
 function makeSlotCtx(civ: string, age: MapAnalysisAge, switchAge: (a: MapAnalysisAge) => void = () => undefined): MapWorkbenchSlotContext {
   const state: MapAnalysisState = {
+    size: '1v1',
+    role: 'solo',
+    route: null,
     seed: 'typical',
     civ,
     opp: 'Franks',
@@ -63,7 +66,15 @@ function makeSlotCtx(civ: string, age: MapAnalysisAge, switchAge: (a: MapAnalysi
     relicData,
     relicStatus: 'ready',
     derived,
-    actions: { patchState: () => undefined, switchAge, switchOverlay: () => undefined, retryRelic: () => undefined },
+    actions: {
+      patchState: () => undefined,
+      switchSize: () => undefined,
+      switchRole: () => undefined,
+      selectRoute: () => undefined,
+      switchAge,
+      switchOverlay: () => undefined,
+      retryRelic: () => undefined,
+    },
   };
 }
 

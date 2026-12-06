@@ -1,27 +1,31 @@
 /**
- * 1v1 地图物理空间与时间账工作台总控容器（issue 1867，按需懒加载）。
- * 严守：零 <article>、零挂载期 setParams、useEffect 写 shareSearchRef（闭环 R2 P2-1）、
- * 精确冻结 renderAfterLedgers 挂载槽（issue 1868，issue 1867 阶段零空壳 DOM）。
+ * 多规模（1v1–4v4）地图物理建模工作台总控容器（Issue 1867 / Issue 1952，按需懒加载）。
+ * 严守：零 <article>、零挂载期 setParams、useEffect 写 shareSearchRef、
+ * 1v1 完整保留五区（含时间账与 renderAfterLedgers 战术卡），2v2–4v4 严格仅渲染纯物理四区。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getMapAvailableMatchSizes } from '../../../data/mapModels';
 import { createMapAnalysisContext } from '../../../domain/mapAnalysis';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
-import type { DistanceTier, MapStartingAssetSummary } from '../../../domain/mapModelTypes';
-import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
-import { CivPicker } from '../../../shared/ui/CivPicker';
+import type { MapMatchSize, MapPlayerRole, MapSpatialRouteId, MapStartingAssetSummary } from '../../../domain/mapModelTypes';
+import { defaultRoleForMatchSize, getAvailableRolesForMatchSize, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
+import { computeMultiTopologyLayout } from '../mapMultiTopologyLayout';
+import {
+  buildSpatialRouteCards,
+  defaultEnemyAxisRouteFor,
+  defaultPrimaryRouteFor,
+  getSpatialRouteShortLabel,
+  isEnemySpatialRoute,
+  normalizePrimaryRouteId,
+  resolveEnemyAxisMeta,
+  type TeamMatchSize,
+} from '../mapSpatialUi';
 import { computeTopologyLayout, type TopoTargetMarker } from '../mapTopologyLayout';
-import type {
-  MapAnalysisAge,
-  MapAnalysisState,
-  MapOverlayBuilding,
-  MapPhysicalWorkbenchProps,
-  MapWorkbenchActions,
-  MapWorkbenchSlotContext,
-} from '../mapWorkbenchContract';
-import { GOLDPOS_OPTIONS } from '../mapWorkbenchGoldpos';
+import { resolveMapWorkbenchCapabilities } from '../mapWorkbenchCapabilities';
+import type { MapAnalysisState, MapOverlayBuilding, MapPhysicalWorkbenchProps, MapWorkbenchActions, MapWorkbenchSlotContext } from '../mapWorkbenchContract';
 import {
   buildCivSpecialNotes,
   buildMapWorkbenchViewModel,
@@ -34,19 +38,17 @@ import {
   toggleRangeTech,
 } from '../mapWorkbenchViewModel';
 import { useMapRelicData } from '../useMapRelicData';
+import { MapMultiTopologySvg } from './MapMultiTopologySvg';
 import { MapProvenanceDetails } from './MapProvenanceDetails';
 import { MapRangeOverlayPanel } from './MapRangeOverlayPanel';
+import { MapSpatialRoutesPanel } from './MapSpatialRoutesPanel';
 import { MapTimeLedgers } from './MapTimeLedgers';
 import { MapTopologySvg } from './MapTopologySvg';
+import { MapWorkbenchControls } from './MapWorkbenchControls';
 import { MapZoneLedger } from './MapZoneLedger';
 import './map-workbench.css';
 import './map-workbench-spatial.css';
-
-const SEED_OPTIONS: readonly (readonly [DistanceTier, string])[] = [
-  ['min', '偏近'],
-  ['typical', '典型'],
-  ['max', '偏远'],
-];
+import './map-workbench-multisize.css';
 
 function formatCompactStart(assets: MapStartingAssetSummary, scoutZh: string): string {
   const parts = [`${assets.townCenterCount} TC`, `${assets.startingVillagers} 农`];
@@ -58,22 +60,34 @@ function formatCompactStart(assets: MapStartingAssetSummary, scoutZh: string): s
 export default function MapPhysicalWorkbench({
   mapId,
   model,
+  availableSizes,
   params,
   onUpdateParams,
   shareSearchRef,
   reselectToken,
   renderAfterLedgers,
 }: MapPhysicalWorkbenchProps) {
+  const effectiveAvailableSizes = useMemo(() => availableSizes ?? getMapAvailableMatchSizes(mapId), [availableSizes, mapId]);
+  const capabilities = useMemo(() => resolveMapWorkbenchCapabilities(model, effectiveAvailableSizes), [model, effectiveAvailableSizes]);
+
   const { core, trees, retry: retryCoreTrees } = useCoreTrees();
-  const relic = useMapRelicData();
+  const relic = useMapRelicData(capabilities.supports1v1WallLedgers);
   const [interactionNotice, setInteractionNotice] = useState<{ search: string; text: string } | null>(null);
+  const [lastEnemyAxis, setLastEnemyAxis] = useState<{
+    readonly size: MapMatchSize;
+    readonly role: MapPlayerRole;
+    readonly routeId: MapSpatialRouteId;
+  } | null>(null);
   const [prevReselectToken, setPrevReselectToken] = useState(reselectToken);
   if (reselectToken !== prevReselectToken) {
     setPrevReselectToken(reselectToken);
     if (interactionNotice !== null) setInteractionNotice(null);
   }
 
-  const parsed = useMemo(() => parseMapAnalysisParams(params), [params]);
+  const parsed = useMemo(
+    () => parseMapAnalysisParams(params, { availableSizes: effectiveAvailableSizes, mapName: model.name }),
+    [params, effectiveAvailableSizes, model.name],
+  );
   const ready = Boolean(core.data && trees.data);
 
   const analysisCtx = useMemo(() => (core.data && trees.data ? createMapAnalysisContext(core.data, trees.data) : null), [core.data, trees.data]);
@@ -85,7 +99,7 @@ export default function MapPhysicalWorkbench({
 
   const activeState = normalized?.state ?? parsed.state;
 
-  // R2 P2-1：在 useEffect 内同步经 core/trees 完整合法化后的查询串至 shareSearchRef，满足 react-hooks/refs
+  // 在 useEffect 内同步经 core/trees 完整合法化后的查询串至 shareSearchRef，满足 react-hooks/refs
   useEffect(() => {
     if (!shareSearchRef) return;
     if (!ready || !normalized) {
@@ -98,10 +112,24 @@ export default function MapPhysicalWorkbench({
     };
   }, [shareSearchRef, ready, normalized, mapId, params]);
 
+  const effectiveEnemyAxisRoute = useMemo<MapSpatialRouteId | null>(() => {
+    if (activeState.size === '1v1') return null;
+    if (isEnemySpatialRoute(activeState.route)) return activeState.route;
+    if (lastEnemyAxis && lastEnemyAxis.size === activeState.size && lastEnemyAxis.role === activeState.role) {
+      return lastEnemyAxis.routeId;
+    }
+    return defaultEnemyAxisRouteFor(activeState.size, activeState.role);
+  }, [activeState.size, activeState.role, activeState.route, lastEnemyAxis]);
+
   const derived = useMemo(() => {
     if (!analysisCtx) return null;
-    return buildMapWorkbenchViewModel({ model, state: activeState, analysisCtx, relicData: relic.data });
-  }, [analysisCtx, model, activeState, relic.data]);
+    return buildMapWorkbenchViewModel({
+      model,
+      state: activeState,
+      analysisCtx,
+      relicData: capabilities.supports1v1WallLedgers ? relic.data : null,
+    });
+  }, [analysisCtx, model, activeState, capabilities.supports1v1WallLedgers, relic.data]);
 
   const legalRangeTechs = useMemo(() => {
     if (!analysisCtx || activeState.overlay === 'none') return [];
@@ -126,14 +154,64 @@ export default function MapPhysicalWorkbench({
     [activeState, analysisCtx, mapId, onUpdateParams, params],
   );
 
+  const switchSize = useCallback(
+    (nextSize: MapMatchSize) => {
+      if (nextSize === activeState.size || !effectiveAvailableSizes.includes(nextSize)) return;
+      const nextRole = defaultRoleForMatchSize(nextSize);
+      const nextRoute = defaultPrimaryRouteFor(nextSize, nextRole);
+      const resetGoldpos = activeState.goldpos !== 'unknown';
+      const notice = resetGoldpos ? `已切换至 ${nextSize}，敌方主金位置已重置为「未侦察」。` : undefined;
+      setLastEnemyAxis(null);
+      commitPatch({ size: nextSize, role: nextRole, route: nextRoute, ...(resetGoldpos ? { goldpos: 'unknown' } : {}) }, notice);
+    },
+    [activeState.size, activeState.goldpos, effectiveAvailableSizes, commitPatch],
+  );
+
+  const switchRole = useCallback(
+    (nextRole: MapPlayerRole) => {
+      if (nextRole === activeState.role || !getAvailableRolesForMatchSize(activeState.size).includes(nextRole)) return;
+      const nextRoute = defaultPrimaryRouteFor(activeState.size, nextRole);
+      const resetGoldpos = activeState.goldpos !== 'unknown';
+      const roleZh = nextRole === 'pocket' ? '内家' : '边家';
+      const notice = resetGoldpos ? `已切换至${roleZh}，敌方主金位置已重置为「未侦察」。` : undefined;
+      setLastEnemyAxis(null);
+      commitPatch({ role: nextRole, route: nextRoute, ...(resetGoldpos ? { goldpos: 'unknown' } : {}) }, notice);
+    },
+    [activeState.size, activeState.role, activeState.goldpos, commitPatch],
+  );
+
+  const selectRoute = useCallback(
+    (routeId: MapSpatialRouteId) => {
+      if (activeState.size === '1v1') return;
+      const canonicalId = normalizePrimaryRouteId(activeState.size, activeState.role, routeId);
+      if (!canonicalId || canonicalId === activeState.route) return;
+      if (isEnemySpatialRoute(canonicalId)) {
+        const axisChanged = effectiveEnemyAxisRoute !== null && canonicalId !== effectiveEnemyAxisRoute;
+        setLastEnemyAxis({ size: activeState.size, role: activeState.role, routeId: canonicalId });
+        if (axisChanged && activeState.goldpos !== 'unknown') {
+          const shortLabel = getSpatialRouteShortLabel(canonicalId);
+          commitPatch({ route: canonicalId, goldpos: 'unknown' }, `已切换敌方目标路段（${shortLabel}），敌方主金位置已重置为「未侦察」。`);
+          return;
+        }
+      } else if (effectiveEnemyAxisRoute !== null) {
+        setLastEnemyAxis({ size: activeState.size, role: activeState.role, routeId: effectiveEnemyAxisRoute });
+      }
+      commitPatch({ route: canonicalId });
+    },
+    [activeState.size, activeState.role, activeState.route, activeState.goldpos, effectiveEnemyAxisRoute, commitPatch],
+  );
+
   const actions = useMemo<MapWorkbenchActions>(
     () => ({
       patchState: commitPatch,
+      switchSize,
+      switchRole,
+      selectRoute,
       switchAge: (age) => commitPatch({ age }),
       switchOverlay: (overlay: MapOverlayBuilding) => commitPatch({ overlay }),
       retryRelic: relic.retry,
     }),
-    [commitPatch, relic.retry],
+    [commitPatch, switchSize, switchRole, selectRoute, relic.retry],
   );
 
   const handleToggleTech = useCallback(
@@ -158,7 +236,7 @@ export default function MapPhysicalWorkbench({
   }, [analysisCtx, derived, model, activeState]);
 
   const topoLayout = useMemo(() => {
-    if (!analysisCtx || !derived) return null;
+    if (capabilities.viewMode !== 'closed_1v1' || !analysisCtx || !derived) return null;
     const selfScoutId = derived.startingAssetsSelf.startingScoutUnitId;
     const oppScoutId = derived.startingAssetsOpp.startingScoutUnitId;
     const selfScoutZh = selfScoutId !== null ? (analysisCtx.core.unitById[selfScoutId]?.zh.replace('骑兵', '') ?? '斥候') : '斥候';
@@ -182,7 +260,35 @@ export default function MapPhysicalWorkbench({
       oppStartSummary: formatCompactStart(derived.startingAssetsOpp, oppScoutZh),
       targetStatuses: statuses,
     });
-  }, [analysisCtx, derived, model, activeState]);
+  }, [capabilities.viewMode, analysisCtx, derived, model, activeState]);
+
+  const spatialCards = useMemo(() => {
+    if (capabilities.viewMode !== 'closed_team') return [];
+    return buildSpatialRouteCards(model, activeState.role);
+  }, [capabilities.viewMode, model, activeState.role]);
+
+  const activeSpatialCard = useMemo(() => {
+    if (spatialCards.length === 0) return null;
+    return spatialCards.find((card) => card.primaryRouteId === activeState.route) ?? spatialCards[0] ?? null;
+  }, [spatialCards, activeState.route]);
+
+  const multiTopoLayout = useMemo(() => {
+    if (capabilities.viewMode !== 'closed_team') return null;
+    const routeId = activeState.route ?? defaultPrimaryRouteFor(model.matchSize, activeState.role);
+    if (!routeId) return null;
+    return computeMultiTopologyLayout({
+      model,
+      role: activeState.role,
+      activeRouteId: routeId,
+      seed: activeState.seed,
+    });
+  }, [capabilities.viewMode, model, activeState.role, activeState.route, activeState.seed]);
+
+  const teamReferenceAxis = useMemo(() => {
+    if (capabilities.viewMode !== 'closed_team' || model.matchSize === '1v1') return null;
+    const meta = resolveEnemyAxisMeta(model.matchSize as TeamMatchSize, activeState.role, effectiveEnemyAxisRoute);
+    return { fromLabel: meta.fromLabelZh, toAxisLabel: meta.targetAxisZh };
+  }, [capabilities.viewMode, model.matchSize, activeState.role, effectiveEnemyAxisRoute]);
 
   const slotCtx = useMemo<MapWorkbenchSlotContext | null>(() => {
     if (!analysisCtx || !derived) return null;
@@ -191,15 +297,28 @@ export default function MapPhysicalWorkbench({
       model,
       state: activeState,
       analysisCtx,
-      relicData: relic.data,
+      relicData: capabilities.supports1v1WallLedgers ? relic.data : null,
       relicStatus: relic.status,
       derived,
       actions,
     };
-  }, [analysisCtx, derived, mapId, model, activeState, relic.data, relic.status, actions]);
+  }, [analysisCtx, derived, mapId, model, activeState, capabilities.supports1v1WallLedgers, relic.data, relic.status, actions]);
 
   const activeInteractionNotice = interactionNotice && interactionNotice.search === params.toString() ? interactionNotice.text : '';
   const liveNotice = activeInteractionNotice || normalized?.statusNotice || parsed.notices.join('；');
+  const activeSpec = MAP_RANKED_SIZE_SPECS[model.matchSize];
+  const scoutName =
+    analysisCtx && derived && derived.startingAssetsSelf.startingScoutUnitId !== null
+      ? (analysisCtx.core.unitById[derived.startingAssetsSelf.startingScoutUnitId]?.zh ?? '斥候骑兵')
+      : '斥候骑兵';
+
+  const viewReady = Boolean(
+    ready &&
+    analysisCtx &&
+    derived &&
+    slotCtx &&
+    (capabilities.viewMode === 'closed_1v1' ? topoLayout : capabilities.viewMode === 'closed_team' ? multiTopoLayout : true),
+  );
 
   return (
     <section className="map-wb" aria-labelledby="map-wb-title" data-testid="map-physical-workbench">
@@ -208,16 +327,21 @@ export default function MapPhysicalWorkbench({
         <div className="map-wb-title-row">
           <h4 id="map-wb-title" className="map-wb-title">
             <span className="ds-diamond" aria-hidden="true" />
-            1v1 物理空间与时间账工作台
+            {capabilities.isTeamSize ? `${model.matchSize} 物理空间建模工作台` : '1v1 物理空间与时间账工作台'}
           </h4>
           <span className="map-wb-pill map-wb-pill-neutral nw">
             <span className="num nw">
               {model.topology.widthTiles} × {model.topology.heightTiles} 格
             </span>
+            {capabilities.isTeamSize ? ` · ${activeSpec.sizePresetZh}` : ''}
             {!model.topology.hasWater ? ' · 陆图无水体' : ''}
           </span>
         </div>
-        <p className="note map-wb-intro">同源读取固定 .dat 与 RMS 区间模型，切换文明、时代或生成档位时同步刷新 2D 拓扑、射程覆盖判定与 4 组时间账。</p>
+        <p className="note map-wb-intro">
+          {capabilities.isTeamSize
+            ? `同源读取 DE 188329 固定数据与 ${model.matchSize} 排位默认尺度模型，切换规模、站位或路段时同步刷新多人数 2D 拓扑、双终点空间距离、隔墙射程与三分区资源账。`
+            : '同源读取固定 .dat 与 RMS 区间模型，切换文明、时代或生成档位时同步刷新 2D 拓扑、射程覆盖判定与 4 组时间账。'}
+        </p>
         <div className="map-wb-provenance-badges" data-testid="map-wb-provenance-badges">
           <span className={`map-wb-pill map-wb-pill-${datBadge.tone} nw`}>
             <Icon name={datBadge.icon} className="ic map-wb-pill-ic" />
@@ -230,118 +354,22 @@ export default function MapPhysicalWorkbench({
           {pendingCalibration && (
             <span className={`map-wb-pill map-wb-pill-${estBadge.tone} nw`} data-testid="map-wb-pending-badge">
               <Icon name={estBadge.icon} className="ic map-wb-pill-ic" />
-              含待客户端校准项（部分距离区间）
+              {capabilities.isTeamSize ? '单局直线下界 · 未经多种子校准' : '含待客户端校准项（部分距离区间）'}
             </span>
           )}
         </div>
       </header>
 
       {/* 统一共享控制栏 */}
-      <div className="map-wb-controls" data-testid="map-wb-controls">
-        <div className="map-wb-control-grid">
-          <div className="map-wb-field map-wb-field-civ">
-            <label htmlFor="map-wb-civ" className="map-wb-label">
-              我方文明
-            </label>
-            <CivPicker id="map-wb-civ" label="我方文明" value={activeState.civ} onChange={(en) => commitPatch({ civ: en })} />
-          </div>
-          <div className="map-wb-field map-wb-field-opp">
-            <label htmlFor="map-wb-opp" className="map-wb-label">
-              对手文明
-            </label>
-            <CivPicker id="map-wb-opp" label="对手文明" value={activeState.opp} onChange={(en) => commitPatch({ opp: en })} />
-          </div>
-          <div className="map-wb-field">
-            <span className="map-wb-label">时代</span>
-            <AgePicker
-              variant="inline"
-              inlineStyle="segmented"
-              compact
-              className="map-wb-age-picker"
-              label="时代"
-              value={String(activeState.age)}
-              options={buildAgeOptions([2, 3, 4], { short: true })}
-              onChange={(v) => actions.switchAge(Number(v) as MapAnalysisAge)}
-            />
-          </div>
-          <div className="map-wb-field">
-            <span className="map-wb-label">随机生成档位</span>
-            <div className="map-wb-seg" role="group" aria-label="随机生成档位">
-              {SEED_OPTIONS.map(([tier, label]) => (
-                <button
-                  key={tier}
-                  type="button"
-                  className={activeState.seed === tier ? 'on' : undefined}
-                  aria-pressed={activeState.seed === tier}
-                  onClick={() => actions.patchState({ seed: tier })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="map-wb-scout-row">
-          <div className="map-wb-scout-grid">
-            {showHerdChoice && (
-              <div className="map-wb-field">
-                <span className="map-wb-label">起始牲畜</span>
-                <div className="map-wb-seg" role="group" aria-label="起始牲畜">
-                  {herdPresets.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={activeState.herd === preset.id ? 'on' : undefined}
-                      aria-pressed={activeState.herd === preset.id}
-                      onClick={() => actions.patchState({ herd: preset.id })}
-                    >
-                      <span className="num nw">{preset.shortLabelZh}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="map-wb-field">
-              <span className="map-wb-label">敌方主金位置</span>
-              <div className="map-wb-seg" role="group" aria-label="敌方主金位置">
-                {GOLDPOS_OPTIONS.map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={activeState.goldpos === id ? 'on' : undefined}
-                    aria-pressed={activeState.goldpos === id}
-                    onClick={() => actions.patchState({ goldpos: id })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="note map-wb-scout-note">
-              按这一局看到的选。前金：敌方主金刷在朝你一侧的墙内；背金：刷在背对你的一侧。没侦察到就留在「未侦察」，压金结论会带前提。
-            </p>
-          </div>
-        </div>
-
-        {civNotices.length > 0 && (
-          <div className="map-wb-notices" data-testid="map-wb-civ-notices">
-            {civNotices.map((item) => (
-              <div key={item.id} className={`map-wb-notice-bar is-${item.tone}`}>
-                <Icon name={item.tone === 'warn' ? 'triangle-alert' : 'info'} className="ic map-wb-inline-ic" />
-                <span>{item.text}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {liveNotice && (
-          <div className="map-wb-notice-bar is-status" role="status" aria-live="polite" data-testid="map-wb-status-notice">
-            <Icon name="info" className="ic map-wb-inline-ic" />
-            <span>{liveNotice}</span>
-          </div>
-        )}
-      </div>
+      <MapWorkbenchControls
+        capabilities={capabilities}
+        state={activeState}
+        actions={actions}
+        herdPresets={herdPresets}
+        showHerdChoice={showHerdChoice}
+        civNotices={civNotices}
+        liveNotice={liveNotice}
+      />
 
       {/* core / trees 异步加载态 */}
       {!ready && (core.error || trees.error) ? (
@@ -351,35 +379,49 @@ export default function MapPhysicalWorkbench({
             重试加载数据
           </button>
         </div>
-      ) : !ready || !analysisCtx || !derived || !topoLayout || !slotCtx ? (
+      ) : !viewReady || !analysisCtx || !derived || !slotCtx ? (
         <p className="note map-wb-loading" role="status">
           正在加载地图物理分析引擎数据…
         </p>
-      ) : (
+      ) : capabilities.viewMode === 'closed_team' && multiTopoLayout ? (
         <>
-          {/* 板块一：交互式 2D 比例拓扑图 + 射程覆盖隔墙检视 */}
+          {/* 团战区 1：多人数交互式 2D 比例拓扑图 + 角色空间距离检视 + 宽版隔墙射程覆盖 */}
           <div className="map-wb-spatial-grid">
-            <MapTopologySvg
+            <MapMultiTopologySvg
               model={model}
-              layout={topoLayout}
-              seedLabel={formatSeedLabel(activeState.seed)}
-              posLabel={activeState.pos === 'offense' ? '敌墙外贴墙位' : '我方防守位'}
-              pos={activeState.pos}
+              role={activeState.role}
+              seed={activeState.seed}
+              layout={multiTopoLayout}
+              activeCard={activeSpatialCard}
+              spatialRouteTravel={derived.spatialRouteTravel}
+              scoutName={scoutName}
+              onSelectRoute={actions.selectRoute}
             />
-            <MapRangeOverlayPanel
+            <MapSpatialRoutesPanel
               model={model}
-              core={analysisCtx.core}
-              trees={analysisCtx.trees}
-              state={activeState}
-              activeOverlayRange={derived.activeOverlayRange}
-              legalRangeTechs={legalRangeTechs}
-              rangeTargets={derived.rangeTargets}
-              actions={actions}
-              onToggleTech={handleToggleTech}
+              role={activeState.role}
+              seed={activeState.seed}
+              cards={spatialCards}
+              activeRouteId={activeState.route}
+              onSelectRoute={actions.selectRoute}
             />
           </div>
 
-          {/* 板块二：三分区资源账本与开局规则 */}
+          <MapRangeOverlayPanel
+            model={model}
+            core={analysisCtx.core}
+            trees={analysisCtx.trees}
+            state={activeState}
+            activeOverlayRange={derived.activeOverlayRange}
+            legalRangeTechs={legalRangeTechs}
+            rangeTargets={derived.rangeTargets}
+            actions={actions}
+            onToggleTech={handleToggleTech}
+            wide
+            referenceAxis={teamReferenceAxis}
+          />
+
+          {/* 团战区 2：三分区资源账本与开局规则 */}
           <MapZoneLedger
             model={model}
             zoneSummary={derived.zoneSummary}
@@ -388,13 +430,59 @@ export default function MapPhysicalWorkbench({
             civNotices={civNotices}
           />
 
-          {/* 板块三：竞技场物理时间账（4 组） */}
-          <MapTimeLedgers model={model} analysisCtx={analysisCtx} state={activeState} derived={derived} relicStatus={relic.status} actions={actions} />
+          {/* 团战区 3：纯文本范围说明条（零链接、零时间账、零战术卡） */}
+          <div className="map-wb-notice-bar is-status map-wb-scope-note" data-testid="map-wb-team-scope-note">
+            <Icon name="info" className="ic map-wb-inline-ic" />
+            <span>
+              2v2–4v4 模式专注地图物理尺度、多人数拓扑、空间距离与资源分布检视；1v1 物理时间账、战术推演卡与开局规划联动请切回 1v1 模式或在独立沙盘模块查看。
+            </span>
+          </div>
 
-          {/* issue 1868 专属冻结挂载槽（issue 1867 阶段不传入且零空壳渲染） */}
-          {renderAfterLedgers ? renderAfterLedgers(slotCtx) : null}
+          {/* 团战区 4：物理模型来源与口径说明（默认折叠，窄屏首列冻结） */}
+          <MapProvenanceDetails model={model} role={activeState.role} />
+        </>
+      ) : (
+        <>
+          {/* 1v1 既有五区（零回归） */}
+          {topoLayout && (
+            <div className="map-wb-spatial-grid">
+              <MapTopologySvg
+                model={model}
+                layout={topoLayout}
+                seedLabel={formatSeedLabel(activeState.seed)}
+                posLabel={activeState.pos === 'offense' ? '敌墙外贴墙位' : '我方防守位'}
+                pos={activeState.pos}
+              />
+              {capabilities.supportsWallRangeOverlay && (
+                <MapRangeOverlayPanel
+                  model={model}
+                  core={analysisCtx.core}
+                  trees={analysisCtx.trees}
+                  state={activeState}
+                  activeOverlayRange={derived.activeOverlayRange}
+                  legalRangeTechs={legalRangeTechs}
+                  rangeTargets={derived.rangeTargets}
+                  actions={actions}
+                  onToggleTech={handleToggleTech}
+                />
+              )}
+            </div>
+          )}
 
-          {/* 板块四：物理模型来源与口径说明（默认折叠） */}
+          <MapZoneLedger
+            model={model}
+            zoneSummary={derived.zoneSummary}
+            startingAssetsSelf={derived.startingAssetsSelf}
+            startingAssetsOpp={derived.startingAssetsOpp}
+            civNotices={civNotices}
+          />
+
+          {capabilities.supports1v1WallLedgers && (
+            <MapTimeLedgers model={model} analysisCtx={analysisCtx} state={activeState} derived={derived} relicStatus={relic.status} actions={actions} />
+          )}
+
+          {capabilities.supportsArenaTactics && renderAfterLedgers ? renderAfterLedgers(slotCtx) : null}
+
           <MapProvenanceDetails model={model} />
         </>
       )}

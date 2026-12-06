@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
-import { getMapPhysicalModel } from '../../data/mapModels';
+import { getMapAvailableMatchSizes, getMapPhysicalModel, hasMultiSizeMapModels } from '../../data/mapModels';
+import { isMapMatchSize } from '../../domain/mapSpatial';
 import { Icon } from '../../shared/ui/Icon';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
@@ -47,7 +48,13 @@ export default function Maps() {
   const filtered = catalog.maps.filter((map) => (group === 'all' || map.group === group) && mapMatchesQuery(map, query));
   const selection = selectMap({ raw, filteredIds: filtered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
-  const physicalModel = selected ? getMapPhysicalModel(selected.id) : undefined;
+  const availableSizes = selected ? getMapAvailableMatchSizes(selected.id) : [];
+  const parsedMapParams = selected ? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name }) : null;
+  const effectiveSize = parsedMapParams?.state.size ?? '1v1';
+  const physicalModel = selected ? getMapPhysicalModel(selected.id, effectiveSize) : undefined;
+  const multiSizeSupported = selected ? hasMultiSizeMapModels(selected.id) : false;
+  const rawSizeParam = params.get('size')?.trim() ?? '';
+  const unmodeledTeamSize = selected && availableSizes.length === 0 && isMapMatchSize(rawSizeParam) && rawSizeParam !== '1v1' ? rawSizeParam : null;
   const missing = selection.kind === 'missing';
   const surface = resolveMapSurface({ raw, hasDetailTarget: Boolean(selected || missing) });
   const showDetail = surface === 'detail';
@@ -78,7 +85,7 @@ export default function Maps() {
       if (shareSearchRef.current) {
         return buildMapShareUrlFromSearch(baseHref, shareSearchRef.current);
       }
-      const parsed = parseMapAnalysisParams(params);
+      const parsed = parsedMapParams ?? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name });
       return buildMapAnalysisShareUrl(baseHref, selected.id, parsed.state, params);
     });
   };
@@ -151,6 +158,14 @@ export default function Maps() {
     setReselectToken((n) => n + 1);
     setParams(new URLSearchParams({ map: id }), {
       state: raw === null ? withMapsFromList(location.state) : withoutMapsFromList(location.state),
+    });
+  };
+
+  const openArenaForSize = (size: '2v2' | '3v3' | '4v4') => {
+    focusDetail.current = true;
+    setReselectToken((n) => n + 1);
+    setParams(new URLSearchParams({ map: 'arena', size }), {
+      state: withoutMapsFromList(location.state),
     });
   };
 
@@ -291,7 +306,7 @@ export default function Maps() {
                   <h3 className="map-detail-title">
                     {selected.name} <span className="map-english">{selected.en}</span>
                     <span className="map-tag">{GROUPS[selected.group] ?? GROUPS.other}</span>
-                    {physicalModel && <span className="map-tag map-tag-model nw">1v1 物理模型</span>}
+                    {physicalModel && <span className="map-tag map-tag-model nw">{multiSizeSupported ? '1v1–4v4 物理模型' : '1v1 物理模型'}</span>}
                   </h3>
                   {physicalModel && (
                     <div className="map-detail-actions">
@@ -317,6 +332,20 @@ export default function Maps() {
                     )}
                   </>
                 )}
+                {unmodeledTeamSize && (
+                  <div className="map-unmodeled-size-bar" role="status" data-testid="map-unmodeled-size-notice">
+                    <div className="map-unmodeled-size-copy">
+                      <Icon name="info" className="ic" />
+                      <span>
+                        「{selected.name}」暂未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型；当前仅「竞技场」支持{' '}
+                        <span className="num nw">1v1–4v4</span> 多规模物理建模工作台。
+                      </span>
+                    </div>
+                    <button type="button" className="map-unmodeled-size-cta nw" onClick={() => openArenaForSize(unmodeledTeamSize)}>
+                      查看竞技场 <span className="num nw">{unmodeledTeamSize}</span> 模型
+                    </button>
+                  </div>
+                )}
                 <div className="map-overview">
                   <figure>
                     <img
@@ -340,7 +369,7 @@ export default function Maps() {
                   <Suspense
                     fallback={
                       <p className="note map-wb-fallback" role="status">
-                        正在加载 1v1 物理空间与时间账工作台…
+                        正在加载地图物理建模工作台…
                       </p>
                     }
                   >
@@ -348,6 +377,7 @@ export default function Maps() {
                       key={selected.id}
                       mapId={selected.id}
                       model={physicalModel}
+                      availableSizes={availableSizes}
                       params={params}
                       onUpdateParams={handleWorkbenchParams}
                       shareSearchRef={shareSearchRef}
