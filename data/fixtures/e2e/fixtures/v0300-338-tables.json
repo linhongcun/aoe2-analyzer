@@ -5,7 +5,7 @@
  "360 /techs": [],
  "360 /buildings": [],
  "360 /bonuses": [],
- "360 /builds": [],
+ "360 /sandbox": [],
  "360 /compare": [
   {
    "cls": "",
@@ -4767,14 +4767,14 @@
    "td": "table-cell"
   }
  ],
- "360 /builds?bo=archers-19": [],
- "360 /builds?bo=drush-fc": [],
- "360 /builds?bo=fast-castle-boom": [],
- "360 /builds?bo=fast-castle-knights": [],
- "360 /builds?bo=feudal-drush-18": [],
- "360 /builds?bo=hybrid-fish-18": [],
- "360 /builds?bo=maa-archers-18": [],
- "360 /builds?bo=scouts-18": [],
+ "360 /sandbox?bo=archers-19": [],
+ "360 /sandbox?bo=drush-fc": [],
+ "360 /sandbox?bo=fast-castle-boom": [],
+ "360 /sandbox?bo=fast-castle-knights": [],
+ "360 /sandbox?bo=feudal-drush-18": [],
+ "360 /sandbox?bo=hybrid-fish-18": [],
+ "360 /sandbox?bo=maa-archers-18": [],
+ "360 /sandbox?bo=scouts-18": [],
  "360 /siege": [
   {
    "cls": "",
@@ -4835,7 +4835,7 @@
  "1280 /techs": [],
  "1280 /buildings": [],
  "1280 /bonuses": [],
- "1280 /builds": [],
+ "1280 /sandbox": [],
  "1280 /compare": [
   {
    "cls": "",
@@ -9597,14 +9597,14 @@
    "td": "table-cell"
   }
  ],
- "1280 /builds?bo=archers-19": [],
- "1280 /builds?bo=drush-fc": [],
- "1280 /builds?bo=fast-castle-boom": [],
- "1280 /builds?bo=fast-castle-knights": [],
- "1280 /builds?bo=feudal-drush-18": [],
- "1280 /builds?bo=hybrid-fish-18": [],
- "1280 /builds?bo=maa-archers-18": [],
- "1280 /builds?bo=scouts-18": [],
+ "1280 /sandbox?bo=archers-19": [],
+ "1280 /sandbox?bo=drush-fc": [],
+ "1280 /sandbox?bo=fast-castle-boom": [],
+ "1280 /sandbox?bo=fast-castle-knights": [],
+ "1280 /sandbox?bo=feudal-drush-18": [],
+ "1280 /sandbox?bo=hybrid-fish-18": [],
+ "1280 /sandbox?bo=maa-archers-18": [],
+ "1280 /sandbox?bo=scouts-18": [],
  "1280 /siege": [
   {
    "cls": "",

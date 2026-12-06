@@ -350,7 +350,7 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
       for (const name of units) await expect(page.getByTestId('civ-unique-units')).toContainText(name);
       for (const name of techs) await expect(page.getByTestId('civ-unique-techs')).toContainText(name);
       for (const [testId, href] of [
-        ['civ-profile-tool-builds', `#/builds?civ=${en}`],
+        ['civ-profile-tool-builds', `#/sandbox?civ=${en}`],
         ['civ-profile-tool-production', `#/production?civ=${en}`],
         ['civ-profile-tool-train-total', `#/production?mode=train-total&civ=${en}`],
         ['civ-profile-tool-compare', `#/compare?a=${en}`],
@@ -397,7 +397,7 @@ test.describe('issue 1829 文明页头主 CTA、复制图标与档案去重验�
     await expect(page).toHaveURL(/#\/civ\/Armenians\?civList=dlc%3D8$/);
     await expect(page.getByTestId('civ-profile-formations-count')).toHaveText('2 套');
     await expect(page.locator('#civ-profile-tools-title')).toHaveText('带入工具实算 · 亚美尼亚');
-    await expect(page.getByTestId('civ-profile-tool-builds')).toHaveAttribute('href', '#/builds?civ=Armenians');
+    await expect(page.getByTestId('civ-profile-tool-builds')).toHaveAttribute('href', '#/sandbox?civ=Armenians');
     await expect(page.getByTestId('civ-profile-tool-compare')).toContainText('海战 6 维');
 
     await page.setViewportSize({ width: 768, height: 1024 });

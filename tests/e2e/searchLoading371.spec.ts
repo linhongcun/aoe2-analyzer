@@ -53,14 +53,14 @@ for (const width of [360, 375, 390, 1280])
         const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
         await expect(box).toHaveValue('黑快直城');
         const options = list.getByRole('option');
-        const buildOptions = options.filter({ hasText: '开局时间线' });
+        const buildOptions = options.filter({ hasText: '沙盘 · 预置经典场景' });
         await expect(buildOptions.filter({ hasText: buildName })).toBeVisible();
         expect(await buildOptions.allInnerTexts()).toEqual(expect.arrayContaining([expect.stringContaining(buildName)]));
 
         for (const [query, name] of [
           ['持续', '持续生产'],
           ['市场', '市场买卖'],
-          ['开局', '开局流程'],
+          ['沙盘', '沙盘'],
         ]) {
           await box.fill(query!);
           await expect(options.filter({ hasText: name! }).first()).toBeVisible();

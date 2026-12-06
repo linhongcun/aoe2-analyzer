@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const PLACEHOLDER = '搜索文明、单位、科技、页面、开局';
+const PLACEHOLDER = '搜索文明、单位、科技、沙盘、开局';
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
   const messages: string[] = [];
@@ -62,14 +62,14 @@ test('#773 具体开局结果类型标「开局」，「开局流程」入口页
   const input = dialogOf(page).getByRole('combobox', { name: '全局搜索', exact: true });
   const list = listOf(page);
   await input.fill('黑快');
-  const builds = list.getByRole('option').filter({ hasText: '开局时间线' });
+  const builds = list.getByRole('option').filter({ hasText: '沙盘 · 预置经典场景' });
   await expect(builds).toHaveCount(3);
   for (const build of await builds.all()) await expect(tagOf(build)).toHaveText('开局');
-  // 工具入口「开局流程」与具体开局分开显示类型
-  await input.fill('开局流程');
+  // 工具入口「沙盘」与具体开局分开显示类型
+  await input.fill('沙盘');
   const pageHit = list
     .getByRole('option')
-    .filter({ has: page.locator('b', { hasText: '开局流程' }) })
+    .filter({ has: page.locator('b', { hasText: '沙盘' }) })
     .first();
   await expect(pageHit).toBeVisible();
   await expect(tagOf(pageHit)).toHaveText('工具');
@@ -94,7 +94,7 @@ test('#773 开局结果仍可用方向键选择并回车打开对应开局', asy
   await expect(input).toHaveAttribute('aria-activedescendant', (await options.nth(1).getAttribute('id'))!);
   await expect(tagOf(options.nth(1))).toHaveText('开局');
   await input.press('Enter');
-  await expect(page).toHaveURL(/#\/builds\?bo=/);
+  await expect(page).toHaveURL(/#\/sandbox\?bo=/);
   await expect(page.locator('#builds')).toBeVisible();
 });
 
@@ -108,6 +108,6 @@ test('#773 开局仍靠 late 排在同名实体结果之后（排序不回退）
     await input.fill(query);
     await expect(options.first()).toBeVisible();
     await expect(tagOf(options.first()), query).not.toHaveText('开局');
-    await expect(options.first(), query).not.toContainText('开局时间线');
+    await expect(options.first(), query).not.toContainText('沙盘 · 预置经典场景');
   }
 });

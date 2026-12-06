@@ -129,7 +129,7 @@ for (const width of [1280, 390] as const) {
       await page.goto('./#/builds');
       await applyTheme(page, theme);
 
-      await expect(page.locator('.bo-catalog-lede')).toHaveText('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。');
+      await expect(page.locator('.bo-catalog-lede')).toHaveText('先选文明与地图环境，再浏览预置经典场景、自由推演开局，或一键固定基线做单变量 A/B 对照。');
       await expect(page.locator('.bo-catalog-practice')).toHaveCount(0);
       await expect(page.locator('main a[href="#/match-review"]')).toHaveCount(0);
       await expect(page.locator('main')).not.toContainText('跟练');
@@ -145,7 +145,7 @@ for (const width of [1280, 390] as const) {
 
       const backBtn = page.locator('.tl-back-nav .tl-back-btn');
       await expect(backBtn).toBeVisible();
-      await expect(backBtn).toHaveText('返回开局列表');
+      await expect(backBtn).toHaveText('返回沙盘列表');
       const backBox = (await backBtn.boundingBox())!;
       expect(backBox.width).toBeGreaterThanOrEqual(44);
       expect(backBox.height).toBeGreaterThanOrEqual(44);
@@ -210,7 +210,7 @@ test('#1753 旧 view=practice/print 清理、未知 view 保留、返回聚焦�
   // 返回目录保 civ 并带回视野
   await page.goto('./#/builds?bo=scouts-18&civ=Franks');
   await page.locator('.tl-back-nav .tl-back-btn').click();
-  await expect(page).toHaveURL((u) => u.hash === '#/builds?civ=Franks');
+  await expect(page).toHaveURL((u) => u.hash === '#/sandbox?civ=Franks');
   await expect(page.locator('#bo-scouts-18')).toBeInViewport();
 
   // 其他模板抽检
