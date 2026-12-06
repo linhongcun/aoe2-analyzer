@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import units from '../../data/game/units.json' with { type: 'json' };
+import { formatHp } from '../../src/domain/hpFormat';
 
-const elite = units.find((unit) => unit.id === 761)!;
-const base = units.find((unit) => unit.id === 759)!;
+const elite = units.find((unit) => unit.id === 555)!;
+const base = units.find((unit) => unit.id === 41)!;
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark'])
@@ -26,7 +27,8 @@ for (const width of [360, 375, 390, 1280])
       await expect(card).toHaveAttribute('href', `#/unit/${elite.id}`);
       await expect(card.locator('.unit-zh')).toHaveText(elite.zh);
       await expect(card.locator('.unit-en')).toHaveText(elite.en);
-      for (const stat of ['hp', 'atk', 'rng'] as const) await expect(card.locator(`[data-stat="${stat}"] dd`)).toHaveText(String(elite[stat]));
+      for (const stat of ['hp', 'atk', 'rng'] as const)
+        await expect(card.locator(`[data-stat="${stat}"] dd`)).toHaveText(stat === 'hp' ? formatHp(elite[stat]) : String(elite[stat]));
       await expect(card.locator('.mini')).toContainText('帝王时代');
       await expect(card.locator('.uico')).toHaveAttribute('src', new RegExp(`/img/units/${elite.pic}\\.webp$`));
       await expect(card.locator('.elite-mark')).toHaveCount(0);
@@ -36,7 +38,7 @@ for (const width of [360, 375, 390, 1280])
       await page.screenshot({ path: info.outputPath(`elite-${theme}-${width}.png`) });
       await card.click();
       await expect(page).toHaveURL(new RegExp(`#/unit/${elite.id}$`));
-      await expect(page.locator('#unit .dhead h1')).toContainText(elite.zh);
+      await expect(page.locator('#unit h1')).toContainText(elite.zh);
 
       await page.goto('./#/units');
       if (width <= 600) await page.locator('#units .catalog-filter-toggle').click();
@@ -48,7 +50,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(page.locator('#ucnt')).toHaveText('0 / 163');
       await page.locator('#uq').fill('近卫军');
       await expect(card).toHaveAttribute('data-unit-id', String(base.id));
-      await expect(card.locator('[data-stat="hp"] dd')).toHaveText(Number(base.hp).toFixed(2));
+      await expect(card.locator('[data-stat="hp"] dd')).toHaveText(formatHp(base.hp));
       await ages.locator('button[data-v=""]').click();
       await expect(card).toHaveAttribute('data-unit-id', String(base.id));
       await expect(card.locator('.elite-mark')).toHaveText('含精锐');

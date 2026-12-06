@@ -35,7 +35,8 @@ for (const width of [360, 375, 390, 1280]) {
       await page.screenshot({ path: info.outputPath(`paladin-global-${width}-${theme}.png`) });
       await result.click();
       await expect(page).toHaveURL(/#\/unit\/569(?:[?&]|$)/);
-      await expect(page.getByRole('heading', { level: 1, name: '游侠 Paladin', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: '游侠', exact: true })).toBeVisible();
+      await expect(page.locator('#unit .ud-en')).toHaveText('Paladin');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       await page.goto('./#/civs');
@@ -56,7 +57,8 @@ for (const width of [360, 375, 390, 1280]) {
       await page.keyboard.press('Escape');
       await chip.getByRole('link', { name: '游侠', exact: true }).click();
       await expect(page).toHaveURL(/#\/unit\/569(?:[?&]|$)/);
-      await expect(page.getByRole('heading', { level: 1, name: '游侠 Paladin', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: '游侠', exact: true })).toBeVisible();
+      await expect(page.locator('#unit .ud-en')).toHaveText('Paladin');
     });
   }
 }

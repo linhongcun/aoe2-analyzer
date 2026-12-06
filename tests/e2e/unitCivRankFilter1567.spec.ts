@@ -66,11 +66,13 @@ test('#1567 桌面 1280：骑马弩兵 2700 科技反查、重算各项第一、
   await expect(sec.locator('.ucr-champs')).not.toContainText('法兰克');
   await expect(sec.locator('.ucr-champs')).not.toContainText('瓦兰吉人');
 
-  // 单文明模拟器链接零泄漏 rankTech/rankAge，且保留 me/opp
+  // 单文明模拟器链接零泄漏 rankTech/rankAge，且不携带已下线对局助手参数 me/opp（#1754）
   const simHref = await sec.locator('tr[data-civ="Portuguese"] .ucr-sim-btn').getAttribute('href');
-  expect(simHref).toContain('me=Danes&opp=Saxons&tab=sim');
+  expect(simHref).toContain('?tab=sim');
   expect(simHref).not.toContain('rankTech');
   expect(simHref).not.toContain('rankAge');
+  expect(simHref).not.toContain('me=');
+  expect(simHref).not.toContain('opp=');
 
   // 选第二家撒克逊人，可直达 PK
   await sec.locator('tr[data-civ="Saxons"] .ucr-sel-btn').click();

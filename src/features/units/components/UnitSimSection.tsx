@@ -1,8 +1,9 @@
 /** 单位详情「科技模拟器」区块及子形态口径横幅（Issue 1456 从 UnitDetail 抽离，零直引 SimPanel）。 */
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { siegeAttackerTechs } from '../../../domain/siege';
 import type { SimRoute } from '../../../domain/simulator';
-import type { Unit, UnitForm } from '../../../domain/types';
+import type { Trees, Unit, UnitForm } from '../../../domain/types';
 import { FORM_KIND_META } from '../../../domain/unitForm';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
 import { Icon } from '../../../shared/ui/Icon';
@@ -13,6 +14,8 @@ export function UnitSimSection({
   u,
   owner,
   alternate,
+  trees,
+  treeWaiting,
   workspace,
   showEngine,
   contextCiv,
@@ -25,6 +28,8 @@ export function UnitSimSection({
   u: Unit;
   owner: Unit;
   alternate: UnitForm | undefined;
+  trees: Trees | null;
+  treeWaiting: ReactNode;
   workspace: boolean;
   showEngine: boolean;
   contextCiv?: string;
@@ -77,7 +82,9 @@ export function UnitSimSection({
               </Link>
             </div>
           )}
-          {showEngine ? (
+          {!trees ? (
+            treeWaiting
+          ) : showEngine ? (
             <Simulator
               key={u.id}
               u={u}
