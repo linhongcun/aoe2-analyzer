@@ -20,6 +20,7 @@
 // 投石车 280/550/588 的主弹/副弹结算在 DE 188329 仍未核实：选择器可以有，但不得给出完整用时。
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 const SPEED = 1.7;
 const REAL_TOLERANCE = 0.05;
@@ -127,7 +128,7 @@ test('#308 #/siege 不是找不到该页，工具导航和首页都有入口', a
   await expect(page.getByLabel('攻城单位', { exact: true })).toBeVisible();
   await expect(page.getByLabel('数量', { exact: true })).toBeVisible();
   await expect(page.getByLabel('目标建筑', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('攻方文明', { exact: true })).toBeVisible();
+  await expect(page.locator('#siege-civ')).toBeVisible();
 });
 
 test('#308 1 台攻城锤拆城镇中心：16 击、75 游戏秒、约 44.12 现实秒', async ({ page }) => {
@@ -397,7 +398,7 @@ test.describe('Issue 1472: 攻城数量非法输入反馈、暂停计算与恢�
 
     // 联动 #1469 攻方科技与目标建筑：保持草稿并同步单位量词
     await unitSelect.selectOption('1746');
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Bengalis');
+    await pickCiv(page, '#siege-civ', 'Bengalis');
     await expect(page.getByRole('button', { name: '减少一头', exact: true })).toBeEnabled();
     await page.getByTestId('siege-attacker-techs').getByRole('button', { name: '攻方满科技', exact: true }).click();
     await page.getByLabel('目标建筑', { exact: true }).selectOption('109');

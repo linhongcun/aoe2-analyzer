@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -85,7 +86,7 @@ test.describe('Issue 1469: 攻城拆建筑攻方核心攻城科技开关', () =>
     expect(hashParams(page.url()).get('techs')).toBe('67,68,75,377,833');
 
     // 切印度斯坦自动移除 833 派、保留 67,68,75,377
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Hindustanis');
+    await pickCiv(page, '#siege-civ', 'Hindustanis');
     await expectMetrics(page, '11', '30', '17.6');
     expect(hashParams(page.url()).get('techs')).toBe('67,68,75,377');
     // 勾砌石 + 建筑学 -> 13 击 / 36s / 21.2s + 双侧条件芯片
@@ -99,7 +100,7 @@ test.describe('Issue 1469: 攻城拆建筑攻方核心攻城科技开关', () =>
     // 切回不限文明保留通用科技并标「含通用攻方科技」
     await page.getByRole('checkbox', { name: '石工术', exact: true }).uncheck();
     await page.getByRole('checkbox', { name: '建筑学', exact: true }).uncheck();
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('');
+    await pickCiv(page, '#siege-civ', '');
     await expect(page.getByTestId('siege-conditions')).toContainText('攻方：不限文明');
     await expect(page.getByTestId('siege-conditions')).toContainText('含通用攻方科技：锻造、铸铁、鼓风炉、攻城技师');
     await expect(page.locator('.siege-civ-note')).toHaveText('未选文明：不计入文明被动加成与独特科技；已计入下方勾选的通用攻方科技。');

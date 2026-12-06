@@ -19,10 +19,44 @@
 #bonuses .bon-filter-main .sw input {
   width: 100%;
 }
-#bonuses .bon-jump {
+#bonuses .bon-jump-wrap {
   flex: 0 0 144px;
   width: 144px;
   max-width: 144px;
+}
+#bonuses .bon-jump-wrap .civpick {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+#bonuses .bon-jump-wrap .cp-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: space-between;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+}
+#bonuses .bon-jump-wrap .cp-trigger .cp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+#bonuses .bon-jump-wrap .cp-trigger > .ic {
+  flex-shrink: 0;
+}
+#bonuses .bon-filter:has(.cp-panel),
+#bonuses .bon-filter-main:has(.cp-panel) {
+  z-index: 60;
+}
+@media (min-width: 900px) {
+  #bonuses .bon-jump-wrap .cp-panel {
+    left: auto;
+    right: 0;
+  }
 }
 #bonuses .bon-filter-segs {
   display: flex;

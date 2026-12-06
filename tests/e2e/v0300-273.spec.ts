@@ -6,6 +6,7 @@
 //   - 数值结果不变（现有单元测试全部通过；这里另守页面上的收入数值）
 //   - 360/375/390/1280、浅色与深色主题下数字不折行、无横向滚动
 import { expect, test, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 const WIDTHS = [360, 375, 390, 1280] as const;
 const NAMES = ['圣物收入', '圣物收益', '圣物资源收入预览'];
@@ -41,7 +42,7 @@ test.describe('#273 两页正文没有 .dat 字段与内部编号', () => {
   for (const civ of ['Lithuanians', 'Aztecs', 'Burgundians'])
     test(`#/relic-income：本方选 ${civ}（立陶宛有额外说明，阿兹特克 / 勃艮第有团队来源步骤）后正文也没有内部编号`, async ({ page }) => {
       await open(page, '/relic-income');
-      await page.getByLabel('圣物文明').selectOption(civ);
+      await pickCiv(page, '#relic-civ', civ);
       await page.evaluate(() => document.querySelectorAll('main details').forEach((d) => ((d as HTMLDetailsElement).open = true)));
       const text = await mainText(page);
       for (const [name, re] of INTERNAL)
@@ -62,7 +63,7 @@ test.describe('#273 圣物页只显示收入不为 0 的资源', () => {
   for (const [civ, cards] of CASES)
     test(`本方${civ}、1 件圣物：资源卡只有 ${cards.join('、')}；计算步骤里没有其他资源`, async ({ page }) => {
       await open(page, '/relic-income');
-      if (civ !== 'Franks') await page.getByLabel('圣物文明').selectOption(civ);
+      if (civ !== 'Franks') await pickCiv(page, '#relic-civ', civ);
       const shown = (await page.locator('main .relic-resource h3').allInnerTexts()).map((s) => s.trim());
       expect(shown).toEqual(cards);
       await page.evaluate(() => document.querySelectorAll('main details').forEach((d) => ((d as HTMLDetailsElement).open = true)));
@@ -88,7 +89,7 @@ test.describe('#273 对照：数值结果不变（f856c9e 页面数值）', () =
   for (const [civ, want] of VALUES)
     test(`本方${civ}、1 件圣物、10 分钟：${Object.values(want).join('、')}`, async ({ page }) => {
       await open(page, '/relic-income');
-      if (civ !== 'Franks') await page.getByLabel('圣物文明').selectOption(civ);
+      if (civ !== 'Franks') await pickCiv(page, '#relic-civ', civ);
       for (const [id, v] of Object.entries(want)) await expect(page.getByTestId(id), id).toHaveText(v);
     });
 });

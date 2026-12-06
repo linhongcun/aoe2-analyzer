@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 async function contrastRatio(locator: Locator): Promise<number> {
   return locator.evaluate((el) => {
@@ -397,7 +398,7 @@ test('issue 1895 AC5 @1280/@390 同图重选无参变化清空旧提示、正常
   await expect(page.locator('.map-guide article')).toHaveCount(1);
   await expect(page.getByTestId('map-zone-ledger')).toContainText('距 TC 请求半径');
 
-  await wb.getByLabel('我方文明').selectOption('Franks');
+  await pickCiv(page, '#map-wb-civ', 'Franks');
   await expect(page).toHaveURL(/#\/maps\?map=arena$/);
   const statusNotice = page.getByTestId('map-wb-status-notice');
   await expect(statusNotice).toContainText('叠加建筑已从城楼切换为城堡');
@@ -408,9 +409,9 @@ test('issue 1895 AC5 @1280/@390 同图重选无参变化清空旧提示、正常
   await expect(page.locator('#map-details')).toBeFocused();
 
   // 正常同页控件联动提示零退化
-  await wb.getByLabel('我方文明').selectOption('Sicilians');
+  await pickCiv(page, '#map-wb-civ', 'Sicilians');
   await wb.getByRole('group', { name: '叠加建筑' }).getByRole('button', { name: '城楼' }).click();
-  await wb.getByLabel('我方文明').selectOption('Franks');
+  await pickCiv(page, '#map-wb-civ', 'Franks');
   await expect(statusNotice).toContainText('叠加建筑已从城楼切换为城堡');
 
   // 热缓存 SPA 切走再切回后立即复制规范化链接（含非法 rtech=201 剔除）
@@ -439,7 +440,7 @@ test('issue 1895 AC5 @1280/@390 同图重选无参变化清空旧提示、正常
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/maps?map=arena&civ=Sicilians&overlay=1665');
   await expect(wb).toBeVisible({ timeout: 15000 });
-  await wb.getByLabel('我方文明').selectOption('Franks');
+  await pickCiv(page, '#map-wb-civ', 'Franks');
   await expect(statusNotice).toContainText('叠加建筑已从城楼切换为城堡');
   await page.getByRole('button', { name: '返回目录', exact: true }).click();
   await page.locator('#map-list').getByRole('button', { name: '竞技场 Arena', exact: true }).click();

@@ -845,9 +845,13 @@ table.ediff td.dn {
   cursor: pointer;
   font: inherit;
 }
-.cp-trigger:hover,
+.cp-trigger:not(:disabled):hover,
 .cp-trigger[aria-expanded='true'] {
   border-color: var(--color-accent);
+}
+.cp-trigger:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 .civpick .cp-trigger[aria-invalid='true'] {
   border-color: var(--color-bad);
@@ -1041,6 +1045,11 @@ table.ediff td.dn {
   }
   .cp-opt {
     padding: 8px 6px;
+  }
+}
+@media (max-width: 600px) {
+  .cp-trigger small {
+    display: none;
   }
 }
 /* 单位 PK */

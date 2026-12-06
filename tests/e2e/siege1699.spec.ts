@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 function hashParams(url: string): URLSearchParams {
   const hash = new URL(url).hash;
@@ -129,7 +130,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('1942');
     await expect(page.getByLabel('数量', { exact: true })).toHaveValue('6');
     await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('79');
-    await expect(page.getByLabel('攻方文明', { exact: true })).toHaveValue('Shu');
+    await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', 'Shu');
     await expect(page.getByTestId('siege-target-age').getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('checkbox', { name: '石工术', exact: true })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: '化学', exact: true })).toBeChecked();
@@ -179,10 +180,10 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await expect(page.getByTestId('siege-how')).toContainText('仅算主弹，卧虎的额外弹丸未计入。');
     await expectTractionMetrics(page, '1', '0', '0');
 
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Wei');
+    await pickCiv(page, '#siege-civ', 'Wei');
     expect(hashParams(page.url()).get('techs')).toBe('47');
     await expect(page.getByTestId('siege-result')).toBeVisible();
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Chinese');
+    await pickCiv(page, '#siege-civ', 'Chinese');
     await expect(page.getByTestId('siege-unverified')).toBeVisible();
     await expect(page.getByTestId('siege-unverified')).toContainText('该文明不可训练');
     await expect(page.getByTestId('siege-unverified-reason')).toHaveText('中国无法训练牵引抛石机。可换为魏、蜀或吴，也可更换攻城单位。');
@@ -194,7 +195,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await page.reload();
     await expect(page.getByTestId('siege-unverified')).toBeVisible();
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Shu');
+    await pickCiv(page, '#siege-civ', 'Shu');
     await expect(page.getByTestId('siege-result')).toBeVisible();
     await expectTractionMetrics(page, '1', '0', '0');
   });

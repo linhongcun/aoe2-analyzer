@@ -1,7 +1,7 @@
 /** 双方案 7 组指标并排对照面板：桌面语义表 + 600px 以下 7 张移动对照小卡（issue 1846）。 */
 import type { ReactNode } from 'react';
-import { civs } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
+import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import type { BuildComparisonReport, CompareSlotSource, CompareTone } from './buildCompare';
 import type { SavedCustomBuild } from './savedBuildsStore';
@@ -90,14 +90,14 @@ export function BuildComparePanel({
           <label htmlFor={`${id}-civ`} className="cbo-label">
             模板文明
           </label>
-          <select id={`${id}-civ`} value={value.civ} onChange={(e) => onChange({ kind: 'template', boId: value.boId, civ: e.target.value })}>
-            <option value="Generic">通用文明</option>
-            {civs.map((c) => (
-              <option key={c.en} value={c.en}>
-                {c.zh}
-              </option>
-            ))}
-          </select>
+          <CivPicker
+            id={`${id}-civ`}
+            label={`${label}模板文明`}
+            value={value.civ === 'Generic' ? '' : value.civ}
+            none="通用文明"
+            compactTrigger
+            onChange={(en) => onChange({ kind: 'template', boId: value.boId, civ: en || 'Generic' })}
+          />
         </div>
       )}
     </div>
@@ -129,13 +129,13 @@ export function BuildComparePanel({
               <strong>{report.hasConditionDiff ? '可比条件摘要（存在策略差异）' : '可比条件摘要'}</strong>
               <p>
                 A：{report.slotA.conditions.civZh} · {report.slotA.conditions.mapLabel} · 走距{' '}
-                <span className="num nw">{report.slotA.conditions.walkTiles} 格</span> · {renderNumUnitText(report.slotA.conditions.naturalFood)} ·
-                自动补房{report.slotA.conditions.autoHouses ? '开' : '关'} · {report.slotA.conditions.marketStrategy}
+                <span className="num nw">{report.slotA.conditions.walkTiles} 格</span> · {renderNumUnitText(report.slotA.conditions.naturalFood)} · 自动补房
+                {report.slotA.conditions.autoHouses ? '开' : '关'} · {report.slotA.conditions.marketStrategy}
               </p>
               <p>
                 B：{report.slotB.conditions.civZh} · {report.slotB.conditions.mapLabel} · 走距{' '}
-                <span className="num nw">{report.slotB.conditions.walkTiles} 格</span> · {renderNumUnitText(report.slotB.conditions.naturalFood)} ·
-                自动补房{report.slotB.conditions.autoHouses ? '开' : '关'} · {report.slotB.conditions.marketStrategy}
+                <span className="num nw">{report.slotB.conditions.walkTiles} 格</span> · {renderNumUnitText(report.slotB.conditions.naturalFood)} · 自动补房
+                {report.slotB.conditions.autoHouses ? '开' : '关'} · {report.slotB.conditions.marketStrategy}
               </p>
               {report.hasConditionDiff && <p className="cbo-cmp-cond-diff">差异项：{renderNumUnitText(report.conditionDiffs.join('；'))}。</p>}
             </div>

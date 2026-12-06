@@ -1,10 +1,11 @@
 /** issue 1629 / 1873：攻城拆建筑「目标」输入面板（目标建筑、守方文明 dciv、目标建筑时代 4 档、守方防御科技与驻军）。 */
 import { Fragment, type ReactNode } from 'react';
-import { civs } from '../../data';
 import { SIEGE_AGE_LABELS, SIEGE_TARGET_AGES, type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
 import type { Building, Tech } from '../../domain/types';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { siegeDefenderCivNote, siegeDefenderTechNotes } from './siegeDisplay';
+import './siegeCivPicker.css';
 
 const METRIC_TOKEN_RE = /(\+\d+\/\+\d+|\+?\d+(?:\.\d+)?(?:\s*HP(?:\/(?:游戏)?[分秒])?|%))/g;
 
@@ -77,14 +78,7 @@ export function SiegeTargetPanel({
       </div>
       <div className="siege-field">
         <label htmlFor="siege-defender-civ">守方文明</label>
-        <select id="siege-defender-civ" value={defenderCiv} onChange={(e) => onDefenderCivChange(e.target.value)}>
-          <option value="">不限文明（通用）</option>
-          {civs.map((c) => (
-            <option key={c.en} value={c.en}>
-              {c.zh}
-            </option>
-          ))}
-        </select>
+        <CivPicker id="siege-defender-civ" label="守方文明" value={defenderCiv} none="不限文明（通用）" onChange={onDefenderCivChange} />
         <p className="siege-note siege-defender-civ-note" data-testid="siege-defender-civ-note">
           {dcivNote}
         </p>

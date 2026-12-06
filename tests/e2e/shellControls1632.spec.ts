@@ -298,9 +298,10 @@ test('原生 select 双主题自定义箭头、各状态及窄屏特例不重叠
   expect(tlSelect.paddingRight).toBe('28px');
 
   await openAt(page, '/bonuses', { width: 360, height: 800 }, 'light');
-  const bonJump = await readSelect('#bonuses .bon-jump');
-  expect(bonJump.width).toBe(144);
-  expect(bonJump.backgroundImage).toContain('data:image/svg+xml');
+  const bonJumpBox = await page.locator('#bonuses #bon-jump').boundingBox();
+  expect(Math.round(bonJumpBox!.width)).toBe(144);
+  expect(bonJumpBox!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('#bonuses #bon-jump .ic')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await openAt(page, '/units', { width: 360, height: 800 }, 'light');

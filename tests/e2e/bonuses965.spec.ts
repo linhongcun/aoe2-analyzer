@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import civs from '../../data/game/civs.json' with { type: 'json' };
+import { pickCiv } from './helpers/civPicker';
 
 const franks = (civs as { en: string; zh: string; bon: string[]; bonEn: string[] }[]).find((civ) => civ.en === 'Franks')!;
 
@@ -70,7 +71,7 @@ test.describe('#965 文明加成按文明分组', () => {
     await page.setViewportSize({ width: 1280, height: 844 });
     await page.goto('./#/bonuses');
     await page.locator('#bq').fill('a');
-    await page.getByLabel('跳到文明').selectOption({ label: '法兰克' });
+    await pickCiv(page, '#bon-jump', 'Franks', { assertValue: false });
     await expect(page.locator('#bq')).toHaveValue('a');
     await expect(page.locator('#bg-Franks .bg-head a')).toBeFocused();
     const clear = await page.evaluate(() => {

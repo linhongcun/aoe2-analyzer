@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { civs, civByEn } from '../../data';
+import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
@@ -154,17 +155,18 @@ function EcoPayoffBody({
           <section className="eco-card">
             <h2>研究方案</h2>
             <div className="eco-form-grid">
-              <label>
-                文明
-                <select aria-label="收益文明" value={config.civ} onChange={(e) => update({ ...config, civ: e.target.value })}>
-                  {civByEn(config.civ) === undefined && <option value={config.civ}>无效文明：{config.civ}</option>}
-                  {civs.map((c) => (
-                    <option key={c.en} value={c.en}>
-                      {c.zh}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="eco-field">
+                <label htmlFor="eco-civ">文明</label>
+                <CivPicker
+                  id="eco-civ"
+                  label="收益文明"
+                  value={config.civ}
+                  disabled={parseErrors.length > 0}
+                  emptyText={!civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
+                  invalid={!civByEn(config.civ)}
+                  onChange={(civ) => update({ ...config, civ })}
+                />
+              </div>
               <label>
                 时代
                 <select aria-label="收益时代" value={config.age} onChange={(e) => update({ ...config, age: +e.target.value })}>

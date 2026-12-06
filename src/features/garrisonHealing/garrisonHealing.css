@@ -44,6 +44,7 @@
   min-width: 0;
 }
 .healing-fields label,
+.healing-field,
 .healing-manual {
   display: grid;
   align-content: start;
@@ -52,8 +53,37 @@
   font-size: var(--fs-sm);
   color: var(--color-text-2);
 }
+.healing-field > label {
+  display: block;
+}
+.healing-page .civpick {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.healing-page .cp-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: space-between;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.healing-page .cp-trigger .cp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.healing-page .cp-trigger > .ico,
+.healing-page .cp-trigger > .cp-noico,
+.healing-page .cp-trigger > .ic {
+  flex-shrink: 0;
+}
 .healing-fields select,
-.healing-fields input,
+.healing-fields input:where(:not(.cp-q)),
 .healing-manual input {
   width: 100%;
   max-width: 100%;
@@ -94,7 +124,7 @@
   flex-shrink: 0;
   margin-top: 1px;
 }
-.healing-page button,
+.healing-page button:where(:not(.cp-x)),
 .healing-page .ulink {
   min-width: 44px;
   min-height: 44px;

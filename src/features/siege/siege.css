@@ -16,7 +16,7 @@
 }
 .siege-page h1,
 .siege-top,
-.siege-page button,
+.siege-page button:where(:not(.cp-trigger, .cp-x)),
 .siege-top a {
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@
 .siege-top {
   margin-bottom: 8px;
 }
-.siege-page button,
+.siege-page button:where(:not(.cp-trigger, .cp-x)),
 .siege-top a {
   min-width: 44px;
   min-height: 44px;
@@ -53,7 +53,7 @@
 .siege-share button {
   color: var(--color-accent);
 }
-.siege-page button:disabled {
+.siege-page button:where(:not(.cp-trigger, .cp-x)):disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }

@@ -15,7 +15,6 @@ test.afterEach(async ({ page }) => {
   expect(messages.get(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
-
 const configuration = (patch: Record<string, string> = {}) =>
   new URLSearchParams({ hv: '1', b: '109', civ: 'Britons', age: '3', u: '83', entry: 'enter', techs: '', current: '10', target: '25', ...patch });
 const url = (patch: Record<string, string> = {}) => './#/garrison-healing?' + configuration(patch).toString();
@@ -25,7 +24,6 @@ const current = (page: Page) => page.getByRole('textbox', { name: '当前 HP', e
 const target = (page: Page) => page.getByRole('textbox', { name: '目标 HP', exact: true });
 const copy = (page: Page) => page.getByRole('button', { name: '复制回血方案', exact: true });
 const herbal = (page: Page) => page.getByRole('checkbox', { name: /^草药/ });
-
 test('#229 切换 URL 后返回原方案，不恢复此前尚未完成的坏 HP 草稿', async ({ page }) => {
   await page.goto(url());
   await current(page).fill('-1');
@@ -297,7 +295,7 @@ test('#229 复制失败提供完整安全子路径链接，重载恢复全部字
   expect(await manual.evaluate((input: HTMLInputElement) => input.selectionStart === 0 && input.selectionEnd === input.value.length)).toBe(true);
   await page.goto(shared.href);
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '回血文明', exact: true })).toHaveValue('Armenians');
+  await expect(page.locator('#healing-civ')).toHaveAttribute('data-value', 'Armenians');
   await expect(page.getByRole('combobox', { name: '回血建筑', exact: true })).toHaveValue('1806');
   await expect(current(page)).toHaveValue('12.5');
   await expect(target(page)).toHaveValue('40');

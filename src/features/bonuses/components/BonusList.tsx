@@ -6,6 +6,7 @@ import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civ
 import { bonusLevel, LEVEL_ZH, type BonusLevel } from '../../../domain/bonusUsage';
 import { CivIcon } from '../../../shared/ui/art';
 import { BonusText } from '../../../shared/ui/BonusBody';
+import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { CatalogShell } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
@@ -175,14 +176,20 @@ export default function BonusList() {
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : { role: 'search' as const, 'aria-label': '筛选文明加成' })}>
         <div className="bon-filter-main" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>
           <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索加成或文明（中/英）" />
-          <select className="bon-jump" aria-label="跳到文明" value="" onChange={(event) => jumpTo(event.target.value)}>
-            <option value="">跳到文明…</option>
-            {groups.map((group) => (
-              <option key={group.en} value={group.en}>
-                {group.zh}
-              </option>
-            ))}
-          </select>
+          <div className="bon-jump-wrap">
+            <CivPicker
+              id="bon-jump"
+              label="跳到文明"
+              value=""
+              allowed={groups.map((group) => group.en)}
+              disabled={groups.length === 0}
+              emptyText="跳到文明…"
+              hideEmptyIcon
+              compactTrigger
+              restoreFocusOnSelect={false}
+              onChange={jumpTo}
+            />
+          </div>
         </div>
         <div className="bon-filter-segs">
           <div className="bon-seg-scroll">

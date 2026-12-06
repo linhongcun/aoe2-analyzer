@@ -4,9 +4,9 @@
  * 精确冻结 renderAfterLedgers 挂载槽（issue 1868，issue 1867 阶段零空壳 DOM）。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { civs } from '../../../data';
 import { createMapAnalysisContext } from '../../../domain/mapAnalysis';
 import type { DistanceTier, MapStartingAssetSummary } from '../../../domain/mapModel';
+import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
@@ -239,26 +239,18 @@ export default function MapPhysicalWorkbench({
       {/* 统一共享控制栏 */}
       <div className="map-wb-controls" data-testid="map-wb-controls">
         <div className="map-wb-control-grid">
-          <label className="map-wb-field">
-            <span className="map-wb-label">我方文明</span>
-            <select aria-label="我方文明" value={activeState.civ} onChange={(e) => commitPatch({ civ: e.target.value })}>
-              {civs.map((c) => (
-                <option key={c.en} value={c.en}>
-                  {c.zh} {c.en}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="map-wb-field">
-            <span className="map-wb-label">对手文明</span>
-            <select aria-label="对手文明" value={activeState.opp} onChange={(e) => commitPatch({ opp: e.target.value })}>
-              {civs.map((c) => (
-                <option key={c.en} value={c.en}>
-                  {c.zh} {c.en}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="map-wb-field map-wb-field-civ">
+            <label htmlFor="map-wb-civ" className="map-wb-label">
+              我方文明
+            </label>
+            <CivPicker id="map-wb-civ" label="我方文明" value={activeState.civ} onChange={(en) => commitPatch({ civ: en })} />
+          </div>
+          <div className="map-wb-field map-wb-field-opp">
+            <label htmlFor="map-wb-opp" className="map-wb-label">
+              对手文明
+            </label>
+            <CivPicker id="map-wb-opp" label="对手文明" value={activeState.opp} onChange={(en) => commitPatch({ opp: en })} />
+          </div>
           <div className="map-wb-field">
             <span className="map-wb-label">时代</span>
             <div className="map-wb-seg" role="group" aria-label="时代">

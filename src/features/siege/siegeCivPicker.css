@@ -1,0 +1,35 @@
+/* 攻城效率攻方/守方文明 CivPicker 宿主适配（保持 siege.css 不超 800 行）。 */
+.siege-field .civpick {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.siege-field .cp-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+}
+.siege-field .cp-trigger:not(:disabled):hover,
+.siege-field .cp-trigger[aria-expanded='true'] {
+  border-color: var(--color-accent);
+}
+.siege-field .cp-trigger .cp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.siege-field .cp-trigger > .ico,
+.siege-field .cp-trigger > .cp-noico,
+.siege-field .cp-trigger > .ic {
+  flex-shrink: 0;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { civs, civByEn } from '../../data';
+import { civByEn } from '../../data';
 import {
   ATHEISM_STATES,
   calculateRelicIncome,
@@ -19,6 +19,7 @@ import {
   type RelicIncomeData,
 } from '../../domain/relicIncome';
 import { CalcDock } from '../../shared/ui/CalcDock';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
@@ -127,16 +128,6 @@ export default function RelicIncome() {
     if (errors.length || !data) return;
     await copyLink(() => relicIncomeShareUrl(c, document.baseURI));
   };
-  const selectCiv = (value: string, change: (civ: string) => void, label: string) => (
-    <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
-      {value && civByEn(value) === undefined && <option value={value}>无效文明：{value}</option>}
-      {civs.map((civilization) => (
-        <option key={civilization.en} value={civilization.en}>
-          {civilization.zh}
-        </option>
-      ))}
-    </select>
-  );
   return (
     <section className="pane relic-income" data-testid="relic-income-page">
       <ToolPageHeader
@@ -207,7 +198,18 @@ export default function RelicIncome() {
                 <h2 id="relic-input-title">已生效的本局条件</h2>
                 <fieldset className="relic-settings" disabled={locked}>
                   <legend className="relic-sr-only">圣物条件与目标</legend>
-                  <label>本方文明{selectCiv(c.civ, (civ) => update({ ...c, civ }), '圣物文明')}</label>
+                  <div className="relic-field">
+                    <label htmlFor="relic-civ">本方文明</label>
+                    <CivPicker
+                      id="relic-civ"
+                      label="圣物文明"
+                      value={c.civ}
+                      disabled={locked}
+                      emptyText={!civByEn(c.civ) ? `无效文明：${c.civ}` : undefined}
+                      invalid={!civByEn(c.civ)}
+                      onChange={(civ) => update({ ...c, civ })}
+                    />
+                  </div>
                   <label>
                     已存放且生效的圣物数
                     <input

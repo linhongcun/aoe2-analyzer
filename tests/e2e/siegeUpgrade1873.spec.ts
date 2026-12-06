@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -83,7 +84,7 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
 
     // 波斯守方城堡 + 围墙 + 堡垒（1 榴弹炮 = 254.5 / 28 击 / 175.5s）
     await page.getByLabel('数量', { exact: true }).fill('1');
-    await page.getByLabel('守方文明', { exact: true }).selectOption('Persians');
+    await pickCiv(page, '#siege-defender-civ', 'Persians');
     const defTechs = page.getByTestId('siege-defender-techs');
     await expect(defTechs).toContainText('城堡科技');
     await defTechs.getByRole('checkbox', { name: /围墙/ }).check();
@@ -99,14 +100,14 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
     await expect(page.getByTestId('siege-armor-trimmed')).toHaveText('已自动移出当前守方或建筑不适用的防御科技。实际计入：无。');
 
     // 不可建停算（库曼 + 石墙）：显示 unbuildable 且保留 SiegeCompareTable 可点选其余建筑
-    await page.getByLabel('守方文明', { exact: true }).selectOption('Cumans');
+    await pickCiv(page, '#siege-defender-civ', 'Cumans');
     await expect(page.getByTestId('siege-unverified')).toHaveAttribute('data-state', 'unbuildable');
     await expect(page.getByTestId('siege-unverified')).toContainText('该守方文明无法建造此建筑');
     await expect(page.getByTestId('siege-compare')).toBeVisible();
     await expect(page.getByTestId('siege-compare').getByRole('row', { name: /石墙/ })).toContainText('该守方不可建造');
 
     // 非波希米亚不可训练 1709
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Franks');
+    await pickCiv(page, '#siege-civ', 'Franks');
     await expect(page.getByTestId('siege-unverified')).toHaveAttribute('data-state', 'untrainable');
 
     // 女真 996 强化堡垒：1 台魏牵引抛石机含化学 = 42 轮 / 451s / 265.3s + 连续自愈假设条
@@ -189,7 +190,7 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
       .getByTestId('sbg-era-view')
       .getByRole('button', { name: /帝王主力/ })
       .click();
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Britons');
+    await pickCiv(page, '#siege-civ', 'Britons');
     await page.getByTestId('sbg-only-civ').click();
     await page.getByTestId('sbg-castle-free').click();
     await expect(page.getByTestId('sbg-empty-filter')).toBeVisible();

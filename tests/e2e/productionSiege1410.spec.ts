@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickCiv as pickCivByTrigger } from './helpers/civPicker';
 
 async function pickCiv(page: Page, civ: string) {
   await page.locator('#production-civ').click();
@@ -139,7 +140,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
 
     // 切到装甲战象 + 瞿折罗
     await unitSelect.selectOption('1744');
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Gurjaras');
+    await pickCivByTrigger(page, '#siege-civ', 'Gurjaras');
     await expect(page.locator('#siege-result-title')).toHaveText('4 头装甲战象 拆 城堡');
     await expect(page.getByTestId('siege-hits')).toHaveText('11');
     await expect(page.getByTestId('siege-game-seconds')).toHaveText('30');
@@ -152,21 +153,21 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
 
     // 切到攻城战象 + 孟加拉：不报错且数值准确
     await unitSelect.selectOption('1746');
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Bengalis');
+    await pickCivByTrigger(page, '#siege-civ', 'Bengalis');
     await expect(page.locator('#siege-result-title')).toHaveText('4 头攻城战象 拆 城堡');
     await expect(page.getByTestId('siege-hits')).toHaveText('13');
     await expect(page.getByTestId('siege-game-seconds')).toHaveText('36');
     await expect(page.getByTestId('siege-real-seconds')).toHaveText('21.2');
 
     // 切到非南亚法兰克：走不可训练停算卡
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Franks');
+    await pickCivByTrigger(page, '#siege-civ', 'Franks');
     await expect(page.getByTestId('siege-unverified')).toBeVisible();
     await expect(page.getByTestId('siege-unverified')).toHaveAttribute('data-state', 'untrainable');
     await expect(page.getByTestId('siege-unverified')).toContainText('该文明不可训练');
 
     // 切回攻城锤 + 不限文明：恢复「台」
     await unitSelect.selectOption('1258');
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('');
+    await pickCivByTrigger(page, '#siege-civ', '');
     await expect(page.getByRole('button', { name: '减少一台', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '增加一台', exact: true })).toBeVisible();
     await expect(page.locator('#siege-result-title')).toContainText('4 台');

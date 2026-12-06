@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { pickCiv } from './helpers/civPicker';
 import { toolMatrix } from './helpers/toolMatrix1686';
 
 for (const invalid of [false, true])
@@ -50,16 +51,16 @@ for (const width of [360, 375, 390, 1280])
       await page.keyboard.press('Tab');
       await expect(page.getByRole('textbox', { name: '持续游戏分钟', exact: true })).toBeFocused();
       await page.getByRole('textbox', { name: '目标黄金／游戏分钟', exact: true }).fill('100');
-      await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Aztecs');
+      await pickCiv(page, '#relic-civ', 'Aztecs');
       await expect(page.getByTestId('relic-rate-Gold')).toHaveText('79.8 金／游戏分钟');
       await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
       await page.getByText('来源贡献与计算顺序', { exact: true }).click();
       await expect(page.getByTestId('relic-source-aztecs-Gold')).toHaveCount(1);
       await expect(page.getByTestId('relic-source-aztecs-Gold')).toContainText('本方（阿兹特克）');
-      await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Burgundians');
+      await pickCiv(page, '#relic-civ', 'Burgundians');
       await expect(page.getByTestId('relic-rate-Gold')).toHaveText('60 金／游戏分钟');
       await expect(page.getByTestId('relic-rate-Food')).toHaveText('40 食物／游戏分钟');
-      await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Hindustanis');
+      await pickCiv(page, '#relic-civ', 'Hindustanis');
       await page
         .getByRole('checkbox', {
           name: '本方已研究大干道（仅印度斯坦）',
@@ -78,7 +79,7 @@ for (const width of [360, 375, 390, 1280])
       expect(shared).not.toMatch(/[&?]a[123]=/);
       await page.goto(shared);
       await page.reload();
-      await expect(page.getByRole('combobox', { name: '圣物文明', exact: true })).toHaveValue('Hindustanis');
+      await expect(page.locator('#relic-civ')).toHaveAttribute('data-value', 'Hindustanis');
       await expect(
         page.getByRole('checkbox', {
           name: '本方已研究大干道（仅印度斯坦）',
@@ -172,10 +173,10 @@ test('#238 历史链接 a1/a2/a3 静默忽略并单次 replace 清理，本方�
   await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).hash).toBe('#/relic-income?v=1&civ=Aztecs&count=2&minutes=10&target=50&gtr=0&atheism=one');
-  await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Burgundians');
+  await pickCiv(page, '#relic-civ', 'Burgundians');
   await expect(page.getByTestId('relic-rate-Gold')).toHaveText('30 金／游戏分钟');
   await expect(page.getByTestId('relic-rate-Food')).toHaveText('20 食物／游戏分钟');
-  await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Franks');
+  await pickCiv(page, '#relic-civ', 'Franks');
   await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
 });
 
@@ -223,7 +224,7 @@ test('#238 立陶宛适用单位/阈值/上限，亚美尼亚不自动加圣物'
   await expect(page.getByTestId('relic-rate-Gold')).toHaveText('150 金／游戏分钟');
   await page.getByRole('textbox', { name: '已生效圣物数量', exact: true }).fill('2');
   await expect(page.getByTestId('relic-lithuanian-bonus')).toContainText('说明：+2');
-  await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Armenians');
+  await pickCiv(page, '#relic-civ', 'Armenians');
   await expect(page.getByTestId('relic-lithuanian')).toHaveCount(0);
   await expect(page.getByTestId('relic-rate-Gold')).toHaveText('60 金／游戏分钟');
   await expect(page.getByTestId('relic-warnings')).toContainText('不会再加一件');
@@ -242,14 +243,14 @@ test('#238 原始无效字段保持可编辑，非适用研究不会被悄悄清
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
   await count.fill('2');
   await expect(page.getByTestId('relic-total-Gold')).toHaveText('150 金');
-  await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Hindustanis');
+  await pickCiv(page, '#relic-civ', 'Hindustanis');
   await page
     .getByRole('checkbox', {
       name: '本方已研究大干道（仅印度斯坦）',
       exact: true,
     })
     .check();
-  await page.getByRole('combobox', { name: '圣物文明', exact: true }).selectOption('Franks');
+  await pickCiv(page, '#relic-civ', 'Franks');
   await expect(page.getByRole('alert')).toContainText('仅适用于本方印度斯坦');
   await expect(
     page.getByRole('checkbox', {
@@ -323,7 +324,7 @@ test('#238 剪贴板失败展示完整链接并清除外层无关查询', async 
   ).toBe(true);
   await page.goto(full.href);
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '圣物文明', exact: true })).toHaveValue('Aztecs');
+  await expect(page.locator('#relic-civ')).toHaveAttribute('data-value', 'Aztecs');
   await expect(page.getByTestId('relic-result')).toHaveAttribute('data-status', 'paused');
 });
 

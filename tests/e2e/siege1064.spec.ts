@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 async function metrics(page: Page, hits: number, game: string, real: string) {
   await expect(page.getByTestId('siege-hits')).toHaveText(String(hits));
@@ -26,7 +27,7 @@ for (const [width, theme] of [
     await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('36');
     await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
     await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
-    await expect(page.getByLabel('攻方文明', { exact: true })).toHaveValue('Ethiopians');
+    await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', 'Ethiopians');
     await expect(page.getByRole('checkbox', { name: '石工术', exact: true })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: '建筑学', exact: true })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: '驻满村民', exact: true })).not.toBeChecked();
@@ -42,7 +43,7 @@ for (const [width, theme] of [
     await expect(comparison.getByRole('row', { name: /城门/ })).toContainText('13');
 
     // 勃艮第 +25% 攻击（5 击 / 26s / 15.3s）与石工+建筑学（6 击 / 32.5s / 19.1s）+ 刷新保留
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Burgundians');
+    await pickCiv(page, '#siege-civ', 'Burgundians');
     await metrics(page, 5, '26', '15.3');
     await page.getByRole('checkbox', { name: '石工术', exact: true }).check();
     await page.getByRole('checkbox', { name: '建筑学', exact: true }).check();
@@ -54,7 +55,7 @@ for (const [width, theme] of [
     await metrics(page, 6, '32.5', '19.1');
 
     // 西班牙 +18% 攻速：石工+建筑学（7 击 / 33.15s / 19.5s）与无甲（6 击 / 27.63s / 16.3s）
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Spanish');
+    await pickCiv(page, '#siege-civ', 'Spanish');
     await metrics(page, 7, '33.15', '19.5');
     await page.getByRole('checkbox', { name: '石工术', exact: true }).uncheck();
     await page.getByRole('checkbox', { name: '建筑学', exact: true }).uncheck();
@@ -82,14 +83,14 @@ for (const [width, theme] of [
     }
 
     // 真实反例 1：不可训练手推炮文明（Britons）→ 琥珀不可训练停算卡
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Britons');
+    await pickCiv(page, '#siege-civ', 'Britons');
     await expect(page.getByTestId('siege-unverified')).toHaveAttribute('data-state', 'untrainable');
     await expect(page.getByTestId('siege-unverified')).toContainText('该文明不可训练');
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
     await expect(page.getByTestId('siege-compare')).toHaveCount(0);
 
     // 真实未覆盖反例 2：未收录建筑（12 兵营）→ 拒算且反馈链接含完整 URL 与手推炮；切回大型箭塔（235）恢复计算
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Turks');
+    await pickCiv(page, '#siege-civ', 'Turks');
     await page.getByLabel('目标建筑', { exact: true }).selectOption('12');
     await expect(page.getByTestId('siege-unverified')).toContainText('数据未核实，暂不计算');
     await expect(page.getByTestId('siege-hits')).toHaveCount(0);
@@ -119,6 +120,6 @@ test('#1064 existing cannon detail entry uses audited base configuration', async
   await expect(page.getByLabel('攻城单位', { exact: true })).toHaveValue('36');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('4');
   await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('82');
-  await expect(page.getByLabel('攻方文明', { exact: true })).toHaveValue('');
+  await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', '');
   await metrics(page, 6, '32.5', '19.1');
 });
