@@ -340,16 +340,19 @@
     "routes": [
       {
         "id": "sicilians-serjeant-light-cavalry",
-        "title": "精锐萨金特卫兵＋轻骑兵＋巨投",
+        "title": "精锐萨金特卫兵＋前线城楼＋轻骑兵＋巨投",
         "age": 4,
         "units": {
           "core": [
-            1659,
+            1661,
             546,
             331
           ]
         },
-        "weakness": "精锐萨金特卫兵与巨型投石机共用城堡生产队列，推进前须统筹城堡产能"
+        "buildings": [
+          1665
+        ],
+        "weakness": "前推衍生高度依赖石源，卫兵驻楼不增箭仅保基础齐射；怕高射程攻城拆楼与远程拉扯，且出巨投与研征招仍须城堡"
       },
       {
         "id": "sicilians-donjon-arbalester-light-cavalry",

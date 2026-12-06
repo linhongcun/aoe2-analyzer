@@ -124,6 +124,7 @@ describe('Issue 1859 China and Jurchens tower rotation strategy', () => {
       'berbers-hussar-genitour-zero-gold',
       'georgians-monaspa-field',
       'varangians-jarl-hussar-siege',
+      'sicilians-serjeant-light-cavalry',
     ]);
     const stripped = civFormationContent.map((entry) => ({
       ...entry,
@@ -143,7 +144,7 @@ describe('Issue 1859 China and Jurchens tower rotation strategy', () => {
     const hash = createHash('sha256')
       .update(JSON.stringify(canonical(stripped)))
       .digest('hex');
-    expect(hash).toBe('38ae299bd5bab07d2fd5a391d2c2b8d2a5b32a040e73706f4927875395aeaf44');
+    expect(hash).toBe('3e137acfe7bc19e6a88cd03794807ea66c987b544923d021e8e4c6da661004db');
   });
 
   it('calculates the four tower garrison configurations and fixed fire-lancer contribution', () => {

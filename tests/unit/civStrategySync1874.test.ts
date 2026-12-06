@@ -266,8 +266,8 @@ describe('Issue 1874 seven-civ strategy sync', () => {
     }
   });
 
-  it('keeps the remaining 49 civs and all 9 untouched routes across the 7 civs byte-for-byte unchanged', () => {
-    const touchedIds = new Set(EXPECTED_TOUCHED_ROUTES.map(([, route]) => route.id));
+  it('keeps the remaining untouched routes across all civs byte-for-byte unchanged', () => {
+    const touchedIds = new Set([...EXPECTED_TOUCHED_ROUTES.map(([, route]) => route.id), 'sicilians-serjeant-light-cavalry']);
     const untouched = civFormationContent.map((entry) => ({
       ...entry,
       routes: entry.routes.filter((route) => !touchedIds.has(route.id)),
@@ -282,14 +282,15 @@ describe('Issue 1874 seven-civ strategy sync', () => {
       'berbers-camel-genitour-zero-castle',
       'monaspa-towers',
       'varangians-gothikon-vg-skirmisher',
+      'sicilians-donjon-arbalester-light-cavalry',
     ];
     const untouchedIds = new Set(untouched.flatMap((entry) => entry.routes.map((route) => route.id)));
     for (const id of preservedSevenCivUntouched) expect(untouchedIds.has(id), id).toBe(true);
-    expect(untouchedIds.size).toBe(118);
+    expect(untouchedIds.size).toBe(117);
 
     const hash = createHash('sha256')
       .update(JSON.stringify(canonical(untouched)))
       .digest('hex');
-    expect(hash).toBe('58273138a6bf5b00020e0d1d149471f9a333ee002372324b37b978eae95052da');
+    expect(hash).toBe('9ee070cadb20e6d909128318568059f0cb74d8ca7550e991e4f825e9d0dfbfb8');
   });
 });

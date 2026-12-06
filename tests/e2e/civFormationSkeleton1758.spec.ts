@@ -140,8 +140,45 @@ test('Issue 1857 西西里双路线页签、城楼支点与旧新锚点（1280 &
   await page.goto('./#/civ/Sicilians#formations');
   const section = page.locator('#formations');
   await expect(section.getByRole('tab')).toHaveCount(2);
-  await expect(section.getByRole('tab', { selected: true })).toContainText('精锐萨金特卫兵');
+  await expect(section.getByRole('tab', { selected: true })).toContainText('精锐萨金特卫兵＋前线城楼＋轻骑兵＋巨投');
   await expect(section).toContainText('轻型骑兵');
+  await expect(section).toContainText('关键支点');
+  await expect(section).toContainText('城楼');
+  await expect(section).toContainText('前推衍生高度依赖石源');
+  await expect(section).not.toContainText('共用城堡生产队列');
+
+  const mainDonjon = section.locator('#formation-sicilians-serjeant-light-cavalry-building-1665');
+  await expect(mainDonjon).toBeVisible();
+  expect(await mainDonjon.getAttribute('href')).toContain('/building/1665?civ=Sicilians');
+
+  const mainUnit = section.locator('#formation-sicilians-serjeant-light-cavalry-unit-1661');
+  await expect(mainUnit).toBeVisible();
+  expect(await mainUnit.getAttribute('href')).toContain('/unit/1661?civ=Sicilians');
+  await mainUnit.click();
+  await expect(page).toHaveURL(/#\/unit\/1661\?civ=Sicilians/);
+  await page.goBack();
+  await expect(page.locator('#formation-sicilians-serjeant-light-cavalry-unit-1661')).toBeFocused();
+
+  await section.getByRole('link', { name: /持续生产测算/ }).click();
+  await expect(page).toHaveURL(/#\/production\?/);
+  await expect(page.getByTestId('production-page')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('参数无效');
+  const prodRows = page.getByTestId('production-row');
+  await expect(prodRows).toHaveCount(3);
+  await expect(prodRows.nth(0).getByLabel('需求 1 建筑', { exact: true })).toHaveValue('1665');
+  await expect(prodRows.nth(1).getByLabel('需求 2 建筑', { exact: true })).toHaveValue('101');
+  await expect(prodRows.nth(2).getByLabel('需求 3 建筑', { exact: true })).toHaveValue('82');
+  await expect(page.getByRole('checkbox', { name: '征招' })).not.toBeChecked();
+  await page.goBack();
+  await expect(section.locator('.formation-card')).toHaveCount(1);
+
+  await section.getByRole('link', { name: /单位 PK 实算/ }).click();
+  await expect(page).toHaveURL(/#\/duel\?.*m=mix/);
+  await expect(page.locator('#duel')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('参数无效');
+  await expect(page.locator('#duel')).toContainText('精锐萨金特卫兵（城楼）');
+  await page.goBack();
+  await expect(section.locator('.formation-card')).toHaveCount(1);
 
   await section.getByRole('tab').nth(1).click();
   await expect(section.getByRole('tab', { selected: true })).toContainText('前线城楼＋劲弩手＋轻型骑兵');
@@ -161,12 +198,13 @@ test('Issue 1857 西西里双路线页签、城楼支点与旧新锚点（1280 &
   await expect(page.locator('#formation-sicilians-donjon-arbalester-light-cavalry')).toBeVisible();
 
   await page.goto('./#/civ/Sicilians#formation-sicilians-serjeant-light-cavalry');
-  await expect(section.getByRole('tab', { selected: true })).toContainText('精锐萨金特卫兵');
+  await expect(section.getByRole('tab', { selected: true })).toContainText('精锐萨金特卫兵＋前线城楼＋轻骑兵＋巨投');
   await expect(page.locator('#formation-sicilians-serjeant-light-cavalry')).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('./#/civ/Sicilians#formations');
   await expect(section.getByRole('tab')).toHaveCount(2);
+  await expect(section).toContainText('城楼');
   await section.getByRole('tab').nth(1).click();
   await expect(section.getByRole('tab', { selected: true })).toContainText('前线城楼＋劲弩手＋轻型骑兵');
   await expect(section).toContainText('城楼');
