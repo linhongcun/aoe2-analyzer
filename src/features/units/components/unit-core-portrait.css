@@ -158,6 +158,9 @@
   padding-left: var(--space-3);
   border-left: 1px solid var(--color-line);
 }
+#unit-core .ud-output-stack .ud-attack-timing > .ud-stat:only-child {
+  grid-column: 1 / -1;
+}
 #unit-core .ud-output-stack .ud-attack-timing .ud-stat-val {
   font-family: var(--font-num), var(--font-sans);
   font-size: 20px;
@@ -254,15 +257,21 @@
   background: var(--color-text-2);
 }
 
-/* —— 窄容器吸顶实时变化摘要条 —— */
+/* —— 窄屏（< 960px）右栏配置区与吸顶实时变化摘要条 —— */
+.ud-aside-config-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
 .ud-live-summary {
   position: sticky;
   top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 4px);
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: var(--space-2) var(--space-3);
+  gap: 4px;
+  padding: 4px 10px 6px;
   border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -273,6 +282,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: 44px;
 }
 .ud-live-sum-ctx {
   color: var(--color-text-2);
@@ -308,17 +318,31 @@
 }
 .ud-live-sum-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
+  flex-direction: column;
+  gap: 3px;
   font-size: var(--fs-xs);
   color: var(--color-text-2);
+}
+.ud-live-sum-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
 }
 .ud-live-sum-item {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 3px;
+}
+.ud-live-summary .ud-core-delta {
+  min-height: 20px;
+  padding: 0 5px;
+}
+.ud-live-sum-more {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
 }
 .ud-live-sum-item strong {
   color: var(--color-text);
@@ -336,16 +360,12 @@
   color: var(--color-muted);
 }
 
-/* —— 交互配置卡 —— */
+/* —— 交互配置卡（复用 .ds-card 顶层右栏卡片视觉，issue 1956） —— */
 .ud-core-config {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
 }
 .ud-config-head {
   display: flex;
@@ -353,11 +373,8 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
-.ud-config-title {
+.ud .ud-config-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text);
 }
 .ud-config-reset {
   padding: 0 var(--space-2);
@@ -391,44 +408,6 @@
 .ud-config-guide-btn .ic {
   width: 15px;
   height: 15px;
-}
-.ud-config-civ-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-.ud-config-civ-who {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--fs-sm);
-  color: var(--color-text);
-}
-.ud-config-civ-who .ico {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  border: 0;
-}
-.ud-config-civ-tag {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-tag);
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-.ud-config-civ-btn {
-  padding: 0 var(--space-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
 }
 .ud-config-label {
   display: block;
@@ -471,11 +450,12 @@
 .ud-portrait-tech-group + .ud-portrait-tech-group {
   margin-top: var(--space-2);
 }
-.ud-portrait-group-title {
+.ud .ud-portrait-group-title {
   margin: 0 0 6px;
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   font-weight: 700;
+  line-height: 1.4;
 }
 .ud-portrait-tech-grid {
   display: grid;
@@ -492,18 +472,22 @@
   padding: 6px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
 }
 .ud-portrait-tech-btn:hover {
   border-color: var(--color-accent-border);
-  background: var(--color-surface);
+  background: var(--color-control);
 }
 .ud-portrait-tech-btn.is-above-age {
   border-style: dashed;
+  background: var(--color-surface);
   color: var(--color-text-2);
+}
+.ud-portrait-tech-btn.is-above-age:hover {
+  background: var(--color-surface-2);
 }
 .ud-portrait-tech-btn.is-on,
 .ud-portrait-tech-btn[aria-pressed='true'] {
@@ -571,7 +555,7 @@
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-link);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   line-height: 1.45;
@@ -580,14 +564,14 @@
   display: none;
 }
 
-/* —— 宽容器（>= 720px）：左图读数 + 右交互配置双栏 —— */
-@container unit-core (min-width: 720px) {
-  .ud-portrait-body:not(.is-invalid) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(260px, 0.82fr);
-    gap: var(--space-4);
-    align-items: start;
+/* —— 四级响应式断点（issue 1956：主栏全宽舒展 + 960px 恢复左右同屏） —— */
+@media (min-width: 960px) {
+  .ud-live-summary {
+    display: none;
   }
+}
+
+@container unit-core (min-width: 500px) {
   .ud-core-portrait-col > .ud-radar-stage {
     order: 1;
   }
@@ -595,11 +579,32 @@
     order: 2;
   }
   .ud-radar-stage:not(.is-no-radar) {
-    grid-template-columns: minmax(210px, 1.25fr) minmax(150px, 0.85fr);
-    align-items: start;
+    grid-template-columns: minmax(240px, 1.15fr) minmax(190px, 0.95fr);
+    align-items: center;
   }
-  .ud-live-summary {
-    display: none;
+}
+
+@container unit-core (min-width: 660px) {
+  .ud-radar-stage:not(.is-no-radar) {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+  #unit-core .ud-output-stack .ud-attack-timing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container unit-core (min-width: 740px) {
+  #unit-core .ud-stat-bars.ud-stat-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  #unit-core .ud-stat-bars.ud-stat-grid > .ud-bar-tile:nth-child(-n + 4) {
+    grid-column: span 3;
+  }
+  #unit-core .ud-stat-bars.ud-stat-grid > .ud-bar-tile:nth-child(n + 5) {
+    grid-column: span 4;
   }
 }
 

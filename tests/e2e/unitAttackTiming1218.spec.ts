@@ -88,7 +88,12 @@ test('#1231 铁浮屠的目录间隔与显示字段整宽对照，僧侣保留�
       await expect(note).toContainText('固定 DAT 显示用字段：1.8 秒');
       const first = (await interval.boundingBox())!;
       const second = (await delay.boundingBox())!;
-      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      if (width >= 1280) {
+        expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+        expect(Math.abs(second.y - first.y)).toBeLessThanOrEqual(2);
+      } else {
+        expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      }
       expect(first.width).toBeCloseTo(second.width, 0);
     } else {
       await expect(delay).toHaveCount(0);

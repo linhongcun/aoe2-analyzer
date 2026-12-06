@@ -105,7 +105,7 @@ function Notice({ preview }: { preview: UnitCorePreviewResult }) {
         <Icon name="info" />
         <span>
           {preview.civZh}在{age}对本单位无已建模的被动属性或造价加成，面板维持基础值。可切换「帝王满科技」查看满配上限。
-          {preview.hasHigherAgeCivPassive ? '或点击上方「帝王」查看高时代被动。' : ''}
+          {preview.hasHigherAgeCivPassive ? '或在「交互配置」切换「帝王」查看高时代被动。' : ''}
         </span>
       </p>
     );
@@ -116,7 +116,9 @@ function Notice({ preview }: { preview: UnitCorePreviewResult }) {
         <Icon name="info" />
         <span>
           {preview.civZh}在{age}对本单位无额外文明被动或造价加成（以上仅含全文明通用升时代自动变化）。
-          {preview.hasHigherAgeCivPassive ? '可点击上方「帝王」查看高时代被动，或切换「帝王满科技」查看满配上限。' : '可切换「帝王满科技」查看满配上限。'}
+          {preview.hasHigherAgeCivPassive
+            ? '可在「交互配置」切换「帝王」查看高时代被动，或切换「帝王满科技」查看满配上限。'
+            : '可切换「帝王满科技」查看满配上限。'}
         </span>
       </p>
     );
@@ -211,10 +213,10 @@ export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: Unit
           {preview.mode === 'custom'
             ? '当前已选配置与下方完整科技模拟器实时同步；累计研究费、跨文明满科技对照与圣物调节见下方。'
             : preview.mode === 'civ-bonus'
-              ? '右侧造价卡维持目录基准；累计研究费、跨文明满科技对照与圣物调节见下方模拟器。'
+              ? '造价卡维持目录与文明被动基准；累计研究费、跨文明满科技对照与圣物调节见下方模拟器。'
               : multiCiv
-                ? '已同步顶部文明上下文；右侧造价卡维持目录基准，累计研究费与完整对照请前往下方模拟器。'
-                : '仅计入实际改变属性或造价的科技，不含弹道学/征招等无面板数值科技；右侧造价卡维持目录基准。'}
+                ? '已同步顶部文明上下文；造价卡维持目录与文明被动基准，累计研究费与完整对照请前往下方模拟器。'
+                : '仅计入实际改变属性或造价的科技，不含弹道学/征招等无面板数值科技；造价卡维持目录与文明被动基准。'}
         </p>
         <button type="button" className="ud-btn ud-core-open-sim" data-t="unit-core-open-sim" onClick={onOpenSim}>
           在下方科技模拟器展开完整分析

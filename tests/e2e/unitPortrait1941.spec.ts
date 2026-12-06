@@ -38,7 +38,7 @@ test.describe('issue 1941 单位详情页实时战力画像', () => {
     await expect(page.locator('#unit-core [data-stat="los"] .ud-core-delta')).toHaveText('通用升时代 +2');
 
     // 点选锻造（67）-> 静默同步 URL、不展开底部模拟器、读数与雷达轮廓更新
-    await expect(page.locator('#unit-core .ud-portrait-ages.agep-inline')).toBeVisible();
+    await expect(page.locator('[data-t="unit-core-config"] .ud-portrait-ages.agep-inline')).toBeVisible();
     await expect(page.locator('[data-core-tech="67"]')).toHaveAttribute('title', /^锻造（/);
     await page.locator('[data-core-tech="67"]').click();
     await expect(page).toHaveURL(/#\/unit\/77\/Byzantines\/3\/67$/);
@@ -95,17 +95,17 @@ test.describe('issue 1941 单位详情页实时战力画像', () => {
     // 未编码 full-tech 切城堡退出死锁并移出帝王科技；未编码 base 切帝王进入文明加成
     await openAt(page, '/unit/8', 'light');
     await presetBtn(page, '帝王满科技').click();
-    await page.locator('#unit-core [data-age="3"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="3"]').click();
     await expect(page).toHaveURL(/#\/unit\/8\/Britons\/3\//);
     await expect(page.locator('[data-t="unit-core-status"]')).toContainText('已切至城堡时代，自动移出高时代科技');
 
     await openAt(page, '/unit/77?civ=Byzantines', 'light');
-    await page.locator('#unit-core [data-age="4"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="4"]').click();
     await expect(presetBtn(page, '文明加成')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-t="unit-core-status"]')).toContainText('已切至帝王时代（文明加成 · 0 项手选科技）');
     // P2-1：文明加成切帝王后回基础属性，视觉时代回到自然时代城堡，点锻造与视觉时代一致
     await presetBtn(page, '基础属性').click();
-    await expect(page.locator('#unit-core [data-age="3"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('[data-t="unit-core-config"] [data-age="3"]')).toHaveAttribute('aria-checked', 'true');
     await page.locator('[data-core-tech="67"]').click();
     await expect(page).toHaveURL(/#\/unit\/77\/Byzantines\/3\/67$/);
   });
@@ -258,9 +258,10 @@ test.describe('issue 1941 单位详情页实时战力画像', () => {
     await expect(presetBtn(page, '帝王满科技')).toBeFocused();
     await expect(presetBtn(page, '帝王满科技')).toHaveAttribute('aria-checked', 'true');
 
-    // 三宽 × 双主题：零横向溢出、SVG text >= 12px、热区 >= 44×44、.nw 零折行与 Axe WCAG 2A/2AA
+    // 四宽 × 双主题：零横向溢出、SVG text >= 12px、热区 >= 44×44、.nw 零折行与 Axe WCAG 2A/2AA（覆盖 #unit-core 与 aside.ds-aside）
     for (const [width, height] of [
       [1280, 800],
+      [960, 800],
       [390, 844],
       [360, 800],
     ] as const) {
@@ -272,17 +273,28 @@ test.describe('issue 1941 单位详情页实时战力画像', () => {
           .locator('#unit-core .ud-radar-svg text')
           .evaluateAll((els) => Math.min(...els.map((el) => Number.parseFloat(getComputedStyle(el).fontSize))));
         expect(minSvgFont, `${width}/${theme} svg text`).toBeGreaterThanOrEqual(12);
-        const smallBtns = await page.locator('#unit-core button').evaluateAll((els) =>
+        const smallTargets = await page.locator('#unit-core button, aside.ds-aside button, aside.ds-aside a').evaluateAll((els) =>
           els
             .filter((el) => {
               const r = el.getBoundingClientRect();
               const s = getComputedStyle(el);
-              return r.width > 0 && r.height > 0 && s.display !== 'none' && (r.width < 43.5 || r.height < 43.5);
+              return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && (r.width < 43.5 || r.height < 43.5);
             })
             .map((el) => el.textContent?.trim()),
         );
-        expect(smallBtns, `${width}/${theme} targets`).toEqual([]);
-        const axe = await new AxeBuilder({ page }).include('#unit-core').withTags(['wcag2a', 'wcag2aa']).analyze();
+        expect(smallTargets, `${width}/${theme} targets`).toEqual([]);
+        const wrappedNw = await page.locator('#unit-core .nw, aside.ds-aside .nw').evaluateAll((els) =>
+          els
+            .filter((el) => {
+              const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+              if (!rects.length) return false;
+              const tops = rects.map((r) => r.top);
+              return Math.max(...tops) - Math.min(...tops) > 6;
+            })
+            .map((el) => el.textContent?.trim()),
+        );
+        expect(wrappedNw, `${width}/${theme} .nw`).toEqual([]);
+        const axe = await new AxeBuilder({ page }).include('#unit-core').include('aside.ds-aside').withTags(['wcag2a', 'wcag2aa']).analyze();
         expect(axe.violations, `${width}/${theme} axe`).toEqual([]);
       }
     }
@@ -295,5 +307,178 @@ test.describe('issue 1941 单位详情页实时战力画像', () => {
     await expect(page.locator('[data-t="unit-core-cannot-train"]')).toBeVisible();
     await expect(page.locator('[data-t="unit-core-config-blocked"]')).toBeVisible();
     await expect(page.locator('[data-core-tech]')).toHaveCount(0);
+  });
+});
+
+test.describe('issue 1956 交互配置迁入右侧边栏双卡与窄屏摘要瘦身', () => {
+  test('1280/960 双卡与全宽左栏、多科技底卡无强吸顶完整可达、同类文明页吸顶无回归', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openAt(page, '/unit/5?civ=Byzantines', 'light');
+    await expect(page.locator('#unit-core [data-t="unit-core-config"]')).toHaveCount(0);
+    await expect(page.locator('aside.ds-aside [data-t="unit-core-config"]')).toBeVisible();
+    await expect(page.locator('aside.ds-aside [data-t="unit-aside"]')).toBeVisible();
+    await expect(page.locator('aside.ds-aside .ds-aside-sticky')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-core-config-civ"], [data-t="unit-core-change-civ"]')).toHaveCount(0);
+    await expect(page.locator('#unitciv')).toHaveCount(1);
+    await expect(page.locator('#unit-core-civ')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-core-live-summary"]')).toBeHidden();
+
+    const geom1280 = await page.evaluate(() => {
+      const main = document.querySelector('.ds-main')!.getBoundingClientRect();
+      const core = document.getElementById('unit-core')!.getBoundingClientRect();
+      const cfg = document.querySelector('aside.ds-aside [data-t="unit-core-config"]')!.getBoundingClientRect();
+      const cost = document.querySelector('aside.ds-aside [data-t="unit-aside"]')!.getBoundingClientRect();
+      const rof = document.querySelector('#unit-core [data-stat="rof"]')!.getBoundingClientRect();
+      const delay = document.querySelector('#unit-core [data-stat="attack-delay"]')!.getBoundingClientRect();
+      const tiles = ['hp', 'atk', 'ma', 'pa', 'spd', 'rng', 'los'].map((k) => document.querySelector(`#unit-core [data-stat="${k}"]`)!.getBoundingClientRect());
+      return {
+        fullMainWidth: Math.abs(core.width - main.width) <= 2,
+        asideAboveCost: cfg.bottom <= cost.top + 1,
+        cfgRightOfCore: cfg.left >= core.right - 1,
+        timingSideBySide: delay.left >= rof.right && Math.abs(delay.top - rof.top) <= 2,
+        row1Aligned: tiles.slice(0, 4).every((r) => Math.abs(r.top - tiles[0]!.top) <= 2),
+        row2Aligned: tiles.slice(4).every((r) => Math.abs(r.top - tiles[4]!.top) <= 2 && r.top >= tiles[0]!.bottom),
+      };
+    });
+    expect(geom1280).toEqual({
+      fullMainWidth: true,
+      asideAboveCost: true,
+      cfgRightOfCore: true,
+      timingSideBySide: true,
+      row1Aligned: true,
+      row2Aligned: true,
+    });
+
+    // 960×800 中屏恢复左右同屏（雷达在属性条上方 + 右栏交互配置平齐 + 隐藏摘要条）
+    await page.setViewportSize({ width: 960, height: 800 });
+    await expect(page.locator('[data-t="unit-core-live-summary"]')).toBeHidden();
+    const geom960 = await page.evaluate(() => {
+      const core = document.getElementById('unit-core')!.getBoundingClientRect();
+      const radar = document.querySelector('#unit-core .ud-radar-stage')!.getBoundingClientRect();
+      const bars = document.querySelector('#unit-core .ud-stat-bars')!.getBoundingClientRect();
+      const cfg = document.querySelector('aside.ds-aside [data-t="unit-core-config"]')!.getBoundingClientRect();
+      return { radarAboveBars: bars.top >= radar.bottom - 1, cfgRightOfCore: cfg.left >= core.right - 1 };
+    });
+    expect(geom960).toEqual({ radarAboveBars: true, cfgRightOfCore: true });
+
+    // 多科技底卡（蒙古突骑 10 科技 + 哥特长剑士含折扣卡）在 1280×800 下完整滚动可达
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const route of ['/unit/11', '/unit/77?civ=Goths']) {
+      await openAt(page, route, 'light');
+      await expect(page.locator('aside.ds-aside .ds-aside-sticky')).toHaveCount(0);
+      for (const cta of ['[data-t="unit-aside-sim"]', '[data-t="unit-aside-production"]']) {
+        const el = page.locator(cta);
+        await el.scrollIntoViewIfNeeded();
+        await expect(el).toBeInViewport({ ratio: 1 });
+      }
+    }
+    await expect(page.locator('.ud-discount-scope')).toHaveText('仅含文明被动折扣，不含交互配置与模拟器科技改价。');
+
+    // 同类页面 #/civ/Byzantines 右栏吸顶无回归
+    await page.goto('./#/civ/Byzantines');
+    await expect(page.locator('aside.ds-aside .ds-aside-sticky')).toHaveCount(1);
+    const civSticky = await page.locator('aside.ds-aside .ds-aside-sticky').evaluate((el) => getComputedStyle(el).position);
+    expect(civSticky).toBe('sticky');
+  });
+
+  test('390/360 摘要条瘦身 <= 150px 与滚入造价卡自然退出、跨文明清状态、未编码右栏模拟器带参及不可训练就近切换', async ({ page }) => {
+    // 390×844 蒙古突骑箭羽 & 满科技摘要条 <= 150px、溢出尾标与滚入造价卡自动退场
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAt(page, '/unit/11/Mongols/3/199', 'light');
+    const summary = page.locator('[data-t="unit-core-live-summary"]');
+    await expect(summary).toBeVisible();
+    const fletchBox = (await summary.boundingBox())!;
+    expect(fletchBox.height).toBeLessThanOrEqual(150);
+
+    // 滚入下方造价卡时摘要条留在配置区外，不遮挡造价卡片
+    const costCard = page.locator('[data-t="catalog-cost"]');
+    await costCard.scrollIntoViewIfNeeded();
+    const overlap = await page.evaluate(() => {
+      const s = document.querySelector('[data-t="unit-core-live-summary"]')!.getBoundingClientRect();
+      const c = document.querySelector('[data-t="unit-aside"]')!.getBoundingClientRect();
+      return s.bottom > c.top + 1;
+    });
+    expect(overlap).toBe(false);
+
+    await openAt(page, '/unit/11', 'light');
+    await presetBtn(page, '帝王满科技').click();
+    await expect(page.locator('[data-t="unit-core-sum-more"]')).toContainText('等');
+    expect((await summary.boundingBox())!.height).toBeLessThanOrEqual(150);
+
+    // 360×800 最极端三源 DPS 女真斥候满科技摘要条 <= 150px
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openAt(page, '/unit/448?civ=Jurchens', 'light');
+    await presetBtn(page, '帝王满科技').click();
+    await expect(summary).toBeVisible();
+    expect((await summary.boundingBox())!.height).toBeLessThanOrEqual(150);
+
+    // 跨文明切入不可训练态清 localStatus 且不渲染摘要条；多文明 / 单文明停用卡就近按钮与回焦
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openAt(page, '/unit/5/Byzantines/4/211', 'light');
+    await page.locator('[data-core-tech="211"]').click();
+    await page.locator('[data-core-tech="211"]').click();
+    await expect(page.locator('[data-t="unit-core-status"]')).toContainText('已勾选「射手软甲」');
+    await page.goto('./#/unit/5?civ=Aztecs');
+    await expect(page.locator('[data-t="unit-core-config-blocked"]')).toContainText('当前文明无法训练火枪手，实时配置已停用；请先切换可训练文明。');
+    await expect(page.locator('[data-t="unit-core-status"]')).toHaveText('');
+    await expect(page.locator('[data-t="unit-core-live-summary"]')).toHaveCount(0);
+
+    const cfgFix = page.locator('[data-t="unit-core-config-civ-fix"]');
+    await expect(cfgFix).toHaveText('切换可用文明');
+    await cfgFix.click();
+    await expect(page.locator('#unitciv')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(cfgFix).toBeFocused();
+    await cfgFix.click();
+    await page.locator('.cp-panel .cp-q').fill('Byzantines');
+    await page.locator('.cp-panel [role="option"][data-civ="Byzantines"]').click();
+    await expect(page).toHaveURL(/#\/unit\/5\?civ=Byzantines$/);
+    await expect(page.locator('#unit-core-title')).toBeFocused();
+
+    // 单文明错参停用卡一键切回并回焦 #unit-core-title
+    await openAt(page, '/unit/8?civ=Franks', 'light');
+    await expect(page.locator('[data-t="unit-core-config-blocked"]')).toContainText('当前文明无法训练长弓兵，实时配置已停用；可一键切回不列颠。');
+    await expect(cfgFix).toHaveText('切回不列颠');
+    await cfgFix.click();
+    await expect(page).toHaveURL(/#\/unit\/8\?civ=Britons$/);
+    await expect(page.locator('#unit-core-title')).toBeFocused();
+
+    // 未编码满科技态点击右栏主按钮「打开科技模拟器」同步带参进入 #unit-sim，且左栏尾注使用方位中性文案
+    await openAt(page, '/unit/77?civ=Byzantines', 'light');
+    await presetBtn(page, '帝王满科技').click();
+    await expect(page.locator('[data-t="unit-core-footer"]')).toContainText('造价卡维持目录与文明被动基准');
+    const asideSim = page.locator('[data-t="unit-aside-sim"]');
+    await expect(asideSim).toHaveAttribute('href', /#\/unit\/77\/Byzantines\/4\/.+\?tab=sim$/);
+    await asideSim.click();
+    await expect(page).toHaveURL(/#\/unit\/77\/Byzantines\/4\/.+\?tab=sim$/);
+    await expect(page.locator('#sim')).toBeVisible();
+    await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
+    await expect(page.locator('#sim input[type="checkbox"]:checked')).toHaveCount(8);
+  });
+
+  test('invalidCombatProjection 退化为右栏单卡并恢复 .ds-aside-sticky', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    let mutated = false;
+    await page.route('**/*.js', async (route) => {
+      const response = await route.fetch();
+      const text = await response.text();
+      if (!mutated && text.includes('Knight') && /(?:"id"|id):38,/.test(text)) {
+        const next = text.replace(/((?:"id"|id):38,(?:"en"|en):"Knight",[\s\S]*?(?:"atks"|atks):)\[\[[^\]]*\](?:,\[[^\]]*\])*\]/, '$1"broken"');
+        if (next !== text) {
+          mutated = true;
+          return route.fulfill({ response, body: next });
+        }
+      }
+      return route.fulfill({ response, body: text });
+    });
+    await page.goto('./#/unit/38?civ=Franks');
+    await expect(page.locator('[data-t="unit-core-invalid"]')).toBeVisible();
+    expect(mutated).toBe(true);
+    await expect(page.locator('[data-t="unit-core-config"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-core-live-summary"]')).toHaveCount(0);
+    await expect(page.locator('aside.ds-aside .ds-aside-sticky')).toHaveCount(1);
+    await expect(page.locator('aside.ds-aside [data-t="unit-aside"]')).toBeVisible();
+    const pos = await page.locator('aside.ds-aside .ds-aside-sticky').evaluate((el) => getComputedStyle(el).position);
+    expect(pos).toBe('sticky');
   });
 });

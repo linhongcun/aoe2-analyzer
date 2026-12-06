@@ -58,7 +58,7 @@ async function assertDeltasInsideTile(page: Page) {
   expect(overflow).toEqual([]);
 }
 async function assertNoNwWrap(page: Page) {
-  const wrapped = await page.locator('#unit-core .nw').evaluateAll((els) =>
+  const wrapped = await page.locator('#unit-core .nw, aside.ds-aside .nw').evaluateAll((els) =>
     els
       .filter((el) => {
         const rects = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
@@ -71,7 +71,7 @@ async function assertNoNwWrap(page: Page) {
   expect(wrapped).toEqual([]);
 }
 async function expectCoreTargets(page: Page) {
-  const small = await page.locator('#unit-core button, #unit-core a').evaluateAll((els) =>
+  const small = await page.locator('#unit-core button, #unit-core a, aside.ds-aside button, aside.ds-aside a').evaluateAll((els) =>
     els
       .filter((el) => {
         if (el.tagName === 'A' && el.closest('.ud-rof-diff, .ud-charge-source')) return false;
@@ -107,11 +107,11 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expectDelta(page, 'los', '8', [{ source: 'civ', text: '文明被动 +1' }]);
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('步弓手在城堡/帝王时代的射程 +1/+2');
 
-    await page.locator('#unit-core [data-age="4"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="4"]').click();
     await expectDelta(page, 'rng', '7', [{ source: 'civ', text: '文明被动 +2' }]);
     await expectDelta(page, 'los', '9', [{ source: 'civ', text: '文明被动 +2' }]);
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('#unit-core [data-age="3"]')).toBeFocused();
+    await expect(page.locator('[data-t="unit-core-config"] [data-age="3"]')).toBeFocused();
     await expectDelta(page, 'rng', '6', [{ source: 'civ', text: '文明被动 +1' }]);
 
     await selectMode(page, '帝王满科技');
@@ -261,8 +261,8 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page.locator('[data-t="unit-core-age-auto-note"]')).toContainText(
       '吴在城堡时代对本单位无额外文明被动或造价加成（以上仅含全文明通用升时代自动变化）。',
     );
-    await expect(page.locator('[data-t="unit-core-age-auto-note"]')).toContainText('可点击上方「帝王」查看高时代被动');
-    await page.locator('#unit-core [data-age="4"]').click();
+    await expect(page.locator('[data-t="unit-core-age-auto-note"]')).toContainText('可在「交互配置」切换「帝王」查看高时代被动');
+    await page.locator('[data-t="unit-core-config"] [data-age="4"]').click();
     await expectDelta(page, 'atk', '10', [{ source: 'civ', text: '文明被动 +2' }]);
 
     await openAt(page, '/unit/763', 'light');
@@ -279,9 +279,9 @@ test.describe('issue 1850 核心属性三态切换', () => {
 
     await openAt(page, '/unit/545?civ=Saracens', 'light');
     await selectMode(page, '文明加成');
-    await page.locator('#unit-core [data-age="1"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="1"]').click();
     await expect(page.locator('.ud-core-extended')).toContainText('运输载量 40 文明被动 +20 基础 20');
-    await page.locator('#unit-core [data-age="4"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="4"]').click();
     await expect(page.locator('.ud-core-extended')).toContainText('运输载量 55 通用升时代 +15 文明被动 +20 基础 20');
 
     await openAt(page, '/unit/1234', 'light');
@@ -355,21 +355,21 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await page.setViewportSize({ width: 360, height: 760 });
     await openAt(page, '/unit/74?civ=Burmese', 'dark');
     await selectMode(page, '文明加成');
-    await expect(page.locator('#unit-core [data-age]')).toHaveCount(4);
+    await expect(page.locator('[data-t="unit-core-config"] [data-age]')).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), '360/dark/74').toBeLessThanOrEqual(0);
     await assertNoNwWrap(page);
     await expectCoreTargets(page);
-    const mobileAxe = await new AxeBuilder({ page }).include('#unit-core').withTags(['wcag2a', 'wcag2aa']).analyze();
+    const mobileAxe = await new AxeBuilder({ page }).include('#unit-core').include('aside.ds-aside').withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(mobileAxe.violations, JSON.stringify(mobileAxe.violations)).toEqual([]);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await openAt(page, '/unit/8', 'light');
     await selectMode(page, '帝王满科技');
-    const lightAxe = await new AxeBuilder({ page }).include('#unit-core').withTags(['wcag2a', 'wcag2aa']).analyze();
+    const lightAxe = await new AxeBuilder({ page }).include('#unit-core').include('aside.ds-aside').withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(lightAxe.violations, JSON.stringify(lightAxe.violations)).toEqual([]);
     await openAt(page, '/unit/8', 'dark');
     await selectMode(page, '帝王满科技');
-    const darkAxe = await new AxeBuilder({ page }).include('#unit-core').withTags(['wcag2a', 'wcag2aa']).analyze();
+    const darkAxe = await new AxeBuilder({ page }).include('#unit-core').include('aside.ds-aside').withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(darkAxe.violations, JSON.stringify(darkAxe.violations)).toEqual([]);
   });
 
@@ -403,17 +403,17 @@ test.describe('issue 1932 核心属性通用升时代与文明加成来源拆解
     // AC2：缅甸民兵（74）
     await openAt(page, '/unit/74?civ=Burmese', 'light');
     await selectMode(page, '文明加成');
-    await page.locator('#unit-core [data-age="2"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="2"]').click();
     await expectDelta(page, 'atk', '5', [{ source: 'civ', text: '文明被动 +1' }]);
     await expectDelta(page, 'los', '6', [{ source: 'age-auto', text: '通用升时代 +2' }]);
-    await page.locator('#unit-core [data-age="1"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="1"]').click();
     await expect(page.locator('#unit-core .ud-core-delta')).toHaveCount(0);
     await expect(page.locator('[data-t="unit-core-empty"]')).toBeVisible();
 
     // AC3：蒙古斥候骑兵（448）
     await openAt(page, '/unit/448?civ=Mongols', 'light');
     await selectMode(page, '文明加成');
-    await page.locator('#unit-core [data-age="2"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="2"]').click();
     await expectDelta(page, 'los', '8', [
       { source: 'age-auto', text: '通用升时代 +2' },
       { source: 'own-team', text: '本方团队 +2' },
@@ -421,12 +421,12 @@ test.describe('issue 1932 核心属性通用升时代与文明加成来源拆解
     await expect(stat(page, 'los').locator('.ud-stat-sub')).toContainText('基础 4');
     await expectDelta(page, 'atk', '5', [{ source: 'age-auto', text: '通用升时代 +2' }]);
     await expectDelta(page, 'spd', '1.55', [{ source: 'age-auto', text: '通用升时代 +0.35' }]);
-    await page.locator('#unit-core [data-age="3"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="3"]').click();
     await expectDelta(page, 'los', '10', [
       { source: 'age-auto', text: '通用升时代 +4' },
       { source: 'own-team', text: '本方团队 +2' },
     ]);
-    await page.locator('#unit-core [data-age="4"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="4"]').click();
     await expectDelta(page, 'los', '12', [
       { source: 'age-auto', text: '通用升时代 +6' },
       { source: 'own-team', text: '本方团队 +2' },
@@ -484,13 +484,13 @@ test.describe('issue 1932 核心属性通用升时代与文明加成来源拆解
     // AC5：阿兹特克鹰斥候城堡训练时间双源延伸行
     await openAt(page, '/unit/751?civ=Aztecs', 'light');
     await selectMode(page, '文明加成');
-    await page.locator('#unit-core [data-age="3"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="3"]').click();
     await expect(page.locator('.ud-core-extended')).toContainText('训练时间 30.4 秒 通用升时代 -9.6 秒 文明被动 -6 秒 基础 46 秒');
 
     // AC5：马普切长矛兵封建训练时间减益红标
     await openAt(page, '/unit/93?civ=Mapuche', 'light');
     await selectMode(page, '文明加成');
-    await page.locator('#unit-core [data-age="2"]').click();
+    await page.locator('[data-t="unit-core-config"] [data-age="2"]').click();
     const badPill = page.locator('.ud-core-extended .ud-core-delta[data-source="civ"][data-tone="bad"]');
     await expect(badPill).toHaveCount(1);
     await expect(badPill).toHaveText('文明被动 +25.3 秒');
@@ -517,7 +517,7 @@ test.describe('issue 1932 核心属性通用升时代与文明加成来源拆解
           await assertDeltasInsideTile(page);
           await assertNoNwWrap(page);
           await expectCoreTargets(page);
-          const axe = await new AxeBuilder({ page }).include('#unit-core').withTags(['wcag2a', 'wcag2aa']).analyze();
+          const axe = await new AxeBuilder({ page }).include('#unit-core').include('aside.ds-aside').withTags(['wcag2a', 'wcag2aa']).analyze();
           expect(axe.violations, `${item.route}@${width}/${theme}: ${JSON.stringify(axe.violations)}`).toEqual([]);
         }
       }

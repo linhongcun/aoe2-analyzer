@@ -27,7 +27,7 @@ test('#1297 单位模拟器接入科技折后价并三口径隔离（法兰克 2
   // 顶部目录价保持原价且标明隔离
   await expect(page.locator('[data-t="catalog-cost"]')).toContainText('40');
   await expect(page.locator('[data-t="catalog-cost"]')).toContainText('65');
-  await expect(page.locator('.ud-cost-col')).toContainText('目录造价，未计文明折扣。不含下方模拟器科技改价。');
+  await expect(page.locator('.ud-cost-col')).toContainText('目录造价，未计文明折扣，不含交互配置与模拟器科技改价。');
 
   // 初始态 B，科技行不再标「仅文本」而显示「影响造价」
   const row1496 = page.locator('#sim label.simt').filter({ has: page.getByRole('link', { name: '王家敕令骑兵', exact: true }) });
