@@ -5,6 +5,7 @@
 import type { Core } from '../../data';
 import type { BuildOrder, Task } from '../buildOrder';
 import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
+import type { BuildSimLedgerOptions } from '../buildHarassmentTypes';
 import type { MineCapsInput } from '../buildMineDepletion';
 import type { DistanceTier, MapHerdPresetId } from '../mapModelTypes';
 import type { Trees } from '../types';
@@ -317,6 +318,10 @@ export interface CustomBuildPlanResult {
   iterationTrace?: IterationTraceRow[];
   bestAttempt: PlanAttemptSummary | null;
   assumptions: string[];
+  /** 阶段 2 锁定无骚扰基线流程叠加骚扰重放时为 true（issue 1954） */
+  readonly replayedLockedBaseline?: boolean;
+  /** 终态完整重放所用的 CustomSimOptions，供 A/B 同刻账本补采原样复现（issue 1954 · TRD v2 P1-4） */
+  readonly simOptions?: CustomSimOptions;
 }
 
 export interface NaturalFoodConfig {
@@ -353,7 +358,7 @@ export interface BuilderPlan {
   returnPlan?: Partial<Record<Task, number>>;
 }
 
-export interface CustomSimOptions {
+export interface CustomSimOptions extends BuildSimLedgerOptions {
   targetAge: 2 | 3 | 4;
   skipErrorBand?: boolean;
   maxTimeSec?: number;

@@ -4,6 +4,7 @@ import { ECO } from '../../data/eco';
 import { buildingAge, trainingUnitAge } from '../availabilityAge';
 import { productionTechAge } from '../productionTechAge';
 import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
+import { hasActiveHarassmentEvents } from '../buildHarassment';
 import { simSupport } from '../buildSimCoverage';
 import { constructionTownCenterBuildTime } from '../buildTimeFacts';
 import type {
@@ -134,6 +135,8 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     return hit;
   };
 
+  const hasActiveHarassment = hasActiveHarassmentEvents(goal.simParams.harassmentEvents);
+  const stage1SimParams = hasActiveHarassment ? { ...goal.simParams, harassmentEvents: undefined } : goal.simParams;
   let noImproveStreak = 0;
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     iterations = iteration;
@@ -146,7 +149,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     const errors = [...shape, ...semantic];
     const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, buildingPop, farm, plan.builderPlans);
     custom.skipErrorBand = true;
-    const timeline = errors.length ? null : simulateBuild(plan.order, simCiv, eco, upgrades, goal.simParams, custom);
+    const timeline = errors.length ? null : simulateBuild(plan.order, simCiv, eco, upgrades, stage1SimParams, custom);
     const evaluation = timeline
       ? evaluatePlan(goal, steady, errors, timeline)
       : {
@@ -217,7 +220,9 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const finalErrors = [...finalShape, ...finalSemantic];
   const finalTimeline = finalErrors.length ? null : simulateBuild(chosenPlan.order, simCiv, eco, upgrades, goal.simParams, finalCustom);
   const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
-  const feasible = evaluated?.feasible ?? false;
+  const baselineFeasible = finalEval?.feasible ?? false;
+  const hardTimeout = Boolean(finalTimeline?.anomalies.some((a) => a.type === 'timeout'));
+  const feasible = hasActiveHarassment ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout : (evaluated?.feasible ?? false);
   const finalSteady = evaluated?.actualSteady ?? steady;
 
   const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
@@ -293,6 +298,8 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     maxIterations,
     ...(options.recordIterationTrace === false ? {} : { iterationTrace }),
     bestAttempt: feasible ? null : best,
+    ...(hasActiveHarassment ? { replayedLockedBaseline: true } : {}),
+    simOptions: finalCustom,
     assumptions: [
       '本模型是战略开局规划辅助，不构成竞技胜率或最优性保证。',
       '引野猪计入 1 名村民往返行军耗时，推鹿按斥候操作不扣村民工时；建筑摆位与逐帧拉扯等客户端微操未模拟，真实对局会随操作与地图排布波动。',

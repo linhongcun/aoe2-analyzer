@@ -91,6 +91,7 @@ const fmtMineInflection = (report: BuildMineDepletionReport | null): string => {
 
 export interface CompareBuildsOptions {
   readonly inputDiffs?: readonly SandboxInputDiffItem[];
+  readonly prependGroups?: readonly CompareMetricGroup[];
   readonly extraGroups?: readonly CompareMetricGroup[];
 }
 
@@ -254,6 +255,7 @@ export function compareBuilds(
       : null;
 
   const groups: CompareMetricGroup[] = [
+    ...(options?.prependGroups ?? []),
     ...(mineCapGroup ? [mineCapGroup] : []),
     {
       id: 'ages',

@@ -10,6 +10,7 @@ import { productionBuildings, productionTechAge, type ProductionConfig } from '.
 import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData, SimParams } from '../buildSim';
 import { validateSiteDistances } from '../buildSimPhysics';
+import { extractMapGoldRelocateDefaults, validateHarassmentEvents } from '../buildHarassment';
 import type {
   CustomBuildMapContext,
   CustomBuildPlannerContext,
@@ -284,6 +285,11 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       err('invalid_sim_params', siteCheck.key ? `simParams.siteDistances.${siteCheck.key}` : 'simParams.siteDistances', siteCheck.reasonZh),
     );
   }
+  const harassCheck = validateHarassmentEvents(sp.harassmentEvents);
+  if (!harassCheck.ok) {
+    errors.push(err('invalid_sim_params', 'simParams.harassmentEvents', harassCheck.reasonZh));
+  }
+  const mapGoldDefaults = mapModel ? extractMapGoldRelocateDefaults(mapModel, mapContext?.tier ?? 'typical') : sp.harassmentMapGoldDefaults;
   const simParams: SimParams = {
     walkTiles: sp.walkTiles ?? 4,
     nearTiles: sp.nearTiles ?? 2,
@@ -291,6 +297,8 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     team: sp.team ?? false,
     autoHouses: goal.civ === 'Huns' ? false : (sp.autoHouses ?? true),
     ...(siteCheck.ok && siteCheck.value ? { siteDistances: siteCheck.value } : {}),
+    ...(harassCheck.ok && harassCheck.value ? { harassmentEvents: harassCheck.value } : {}),
+    ...(mapGoldDefaults ? { harassmentMapGoldDefaults: mapGoldDefaults } : {}),
   };
   if (!int(simParams.walkTiles, 1, 10) || !int(simParams.nearTiles, 0, 10) || !(simParams.idleThreshold >= 0 && simParams.idleThreshold <= 30))
     errors.push(err('invalid_sim_params', 'simParams', '模拟距离或闲置阈值越界。'));

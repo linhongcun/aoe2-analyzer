@@ -16,7 +16,8 @@ import { BuildTemplatesPanel, CountText } from './BuildTemplatesCatalog';
 import { SandboxEnvStep, type SandboxDefaultEnv } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
 import CustomBuildLoader from './custom/CustomBuildLoader';
-import { SANDBOX_AB_B_KEYS, type SandboxMode } from './custom/sandboxAbTypes';
+import { SANDBOX_AB_B_KEYS } from './custom/sandboxAbTypes';
+import type { SandboxMode } from './custom/sandboxAbTypes';
 import { countSavedBuilds } from './custom/savedBuildsStore';
 import { BuildContext } from './BuildContext';
 import { readBuildsFocus } from './buildsFocus';
@@ -28,7 +29,7 @@ type ListMetaModule = typeof import('./listMeta');
 type MetaState = { civ: string; envKey: string; map: Record<string, ListMeta> };
 
 const CUSTOM_PARAM_KEYS: readonly string[] = [
-  'v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step', 'herd',
+  'v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step', 'herd', 'ev',
   ...SANDBOX_AB_B_KEYS,
 ];
 

@@ -9,6 +9,7 @@ import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '.
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
+import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
 import { TimelineChart } from '../TimelineChart';
 import { TimelineSteps } from '../TimelineSteps';
 import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineModel';
@@ -34,6 +35,7 @@ export function CustomBuildResult({
   core,
   ctx,
   hasInvalidSplitInput,
+  hasInvalidHarassment = false,
   suppressAlert = false,
   updateOverrides,
   resetOverrides,
@@ -41,6 +43,7 @@ export function CustomBuildResult({
   setStep,
   onEdit,
   onLockToAb,
+  onCompareBaseline,
   onBuildSaved,
 }: {
   draft: CustomBuildDraft;
@@ -51,6 +54,7 @@ export function CustomBuildResult({
   core: Core;
   ctx: PlannerContext;
   hasInvalidSplitInput: boolean;
+  hasInvalidHarassment?: boolean;
   suppressAlert?: boolean;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
@@ -58,6 +62,7 @@ export function CustomBuildResult({
   setStep: (step: number | null) => void;
   onEdit: () => void;
   onLockToAb?: () => void;
+  onCompareBaseline?: () => void;
   onBuildSaved: (item: SavedCustomBuild, meta: { overwritten: boolean; memoryFallback: boolean; total: number }) => void;
 }) {
   const timeline = result.timeline ?? null;
@@ -67,7 +72,7 @@ export function CustomBuildResult({
   const [showAssume, setShowAssume] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
-  const blocked = result.status !== 'feasible' || hasInvalidSplitInput;
+  const blocked = result.status !== 'feasible' || hasInvalidSplitInput || hasInvalidHarassment;
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
   useEffect(() => {
     if (!share.copied) return;
@@ -235,7 +240,9 @@ export function CustomBuildResult({
       )}
       {blocked && (
         <p id="cbo-share-disabled-note" className="note">
-          当前方案阻断不可行，修正约束后可复制分享链接。
+          {hasInvalidHarassment
+            ? '外部骚扰参数有误，修正后可复制分享链接。'
+            : '当前方案阻断不可行，修正约束后可复制分享链接。'}
         </p>
       )}
       {share.status && (
@@ -391,6 +398,13 @@ export function CustomBuildResult({
             resetOverrides={resetOverrides}
             markSplitInvalid={markSplitInvalid}
           />
+          {timeline.harassmentReport && !hasInvalidHarassment && (
+            <HarassmentReceiptStrip
+              report={timeline.harassmentReport}
+              replayedLockedBaseline={Boolean(result.replayedLockedBaseline)}
+              onCompareBaseline={onCompareBaseline}
+            />
+          )}
           <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" />
           <TimelineSteps
             bo={order}

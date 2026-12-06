@@ -5,12 +5,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { buildOrders } from '../../../data/buildOrders';
+import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { detectWaterDependencies } from '../../../domain/buildMapEnv';
-import { MODEL_VERSION } from '../../../domain/buildSim';
+import { captureBuildLedgerAtSec, MODEL_VERSION, type UpgradeData } from '../../../domain/buildSim';
 import { Icon } from '../../../shared/ui/Icon';
 import { BuildMapConflictCard } from '../BuildMapConflictCard';
 import { compareBuilds } from './buildCompare';
+import { buildHarassmentCompareGroup, resolveSymmetricCompareRefSec } from './buildCompareHarassment';
 import { BuildComparePanel } from './BuildComparePanel';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
 import { cloneCustomBuildDraft, encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
@@ -67,6 +69,7 @@ export function SandboxAbWorkbench({
   const [storeState, setStoreState] = useState(() => savedBuildsStore.read());
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saveBOpen, setSaveBOpen] = useState(false);
+  const [harassInvalidB, setHarassInvalidB] = useState(false);
 
   const decodeCurrent = useCallback(
     (params: URLSearchParams) => decodeSandboxAbQuery(params, rulesFor, ctx),
@@ -102,6 +105,7 @@ export function SandboxAbWorkbench({
     setAbState(decoded.state);
     setDecodeNotices(decoded.notices);
     setSaveBOpen(false);
+    setHarassInvalidB(false);
   }, [sp, decodeCurrent]);
 
   const commitState = useCallback(
@@ -134,10 +138,54 @@ export function SandboxAbWorkbench({
     () => (waterConflict ? null : snapshotFromSandboxSide(ctx, abState.sideB)),
     [ctx, abState.sideB, waterConflict],
   );
-  const report = useMemo(
-    () => (resolvedA && resolvedB ? compareBuilds(resolvedA, resolvedB, { inputDiffs: diff.items }) : null),
-    [resolvedA, resolvedB, diff.items],
+  const upgrades = useMemo(
+    () => Object.fromEntries(ctx.core.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData,
+    [ctx.core.units],
   );
+  const report = useMemo(() => {
+    if (!resolvedA || !resolvedB) return null;
+    const anyHarassment =
+      (resolvedA.harassmentEvents?.length ?? 0) > 0 || (resolvedB.harassmentEvents?.length ?? 0) > 0;
+    if (!anyHarassment) {
+      return compareBuilds(resolvedA, resolvedB, { inputDiffs: diff.items });
+    }
+    const targetAge = Math.max(resolvedA.targetAge, resolvedB.targetAge) as 2 | 3 | 4;
+    const ageKey = targetAge === 2 ? 'feudal' : targetAge === 4 ? 'imperial' : 'castle';
+    const refInfo = resolveSymmetricCompareRefSec(
+      resolvedA.ages[ageKey],
+      resolvedB.ages[ageKey],
+      resolvedA.observationEndAt ?? 0,
+      resolvedB.observationEndAt ?? 0,
+    );
+    const ecoData = ctx.eco ?? ECO;
+    const ledgerA = resolvedA.replayContext
+      ? captureBuildLedgerAtSec(
+          resolvedA.replayContext.order,
+          resolvedA.replayContext.simCiv,
+          ecoData,
+          upgrades,
+          resolvedA.replayContext.simParams,
+          refInfo.refSec,
+          resolvedA.replayContext.custom,
+        )
+      : null;
+    const ledgerB = resolvedB.replayContext
+      ? captureBuildLedgerAtSec(
+          resolvedB.replayContext.order,
+          resolvedB.replayContext.simCiv,
+          ecoData,
+          upgrades,
+          resolvedB.replayContext.simParams,
+          refInfo.refSec,
+          resolvedB.replayContext.custom,
+        )
+      : null;
+    const harassmentGroup = buildHarassmentCompareGroup(resolvedA, resolvedB, ledgerA, ledgerB, refInfo);
+    return compareBuilds(resolvedA, resolvedB, {
+      inputDiffs: diff.items,
+      prependGroups: [harassmentGroup],
+    });
+  }, [resolvedA, resolvedB, diff.items, ctx.eco, upgrades]);
 
   const bRecommendations = useMemo(() => {
     if (abState.sideB.kind !== 'custom' || waterConflict) return { fv: 23, fev: 2 };
@@ -185,6 +233,7 @@ export function SandboxAbWorkbench({
       tier: abState.sideA.tier,
       dist: abState.sideA.dist,
       house: abState.sideA.house,
+      harassmentEvents: abState.sideA.harassmentEvents,
     });
     if (!res.ok) {
       setStatusMsg(res.messageZh);
@@ -335,6 +384,7 @@ export function SandboxAbWorkbench({
             shareQuery={shareQuery}
             diff={diff}
             report={report}
+            hasInvalidHarassmentB={harassInvalidB}
             onKeepOnlyLast={handleKeepOnlyLast}
             onResetB={handleResetB}
             onPromoteB={handlePromoteB}
@@ -381,6 +431,7 @@ export function SandboxAbWorkbench({
               recommendedFeudalAdded={bRecommendations.fev}
               onPatchPresetB={handlePatchPresetB}
               onPatchCustomB={handlePatchCustomB}
+              onHarassmentInvalidChange={setHarassInvalidB}
             />
           </div>
 

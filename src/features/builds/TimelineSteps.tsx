@@ -48,7 +48,7 @@ export function TimelineSteps({
     <>
       <details className="tl-extra-controls">
         <summary>时间线分段、操作与村民生产</summary>
-        <TimelineSegmentList v={v} />
+        <TimelineSegmentList v={v} tl={tl} />
         <nav className="tl-node-list" aria-label="时间线节点">
           {bo.steps.map((_, i) => (
             <button

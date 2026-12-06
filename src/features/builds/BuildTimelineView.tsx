@@ -29,7 +29,11 @@ import { TimelineSteps } from './TimelineSteps';
 import { TimelineSummary } from './TimelineSummary';
 import { BuildMapConflictCard } from './BuildMapConflictCard';
 import { BuildMineDepletionCard } from './BuildMineDepletionCard';
+import { encodeHarassmentParam } from '../../domain/buildHarassment';
 import { civSimNotes, noHouseCompare, simulateBuild, WALK } from '../../domain/buildSim';
+import { HarassmentReceiptStrip } from './HarassmentReceiptStrip';
+import { SandboxHarassmentPanel } from './SandboxHarassmentPanel';
+import { useTimelineHarassment } from './useTimelineHarassment';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import { Icon } from '../../shared/ui/Icon';
 import { useShareLink } from '../../shared/ui/useShareLink';
@@ -57,6 +61,16 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   const mineCaps = useMemo(() => mapNominalMineCaps(mapEnv.model), [mapEnv.model]);
   const onSelectMap = (mapId: string | null) => patch(mapId ? { map: mapId } : { map: null, tier: null });
   const onSelectTier = (tier: DistanceTier) => patch({ tier: tier === 'typical' ? null : tier });
+  const harass = useTimelineHarassment({
+    sp,
+    boId: bo.id,
+    civ: q.civ,
+    mapModel: mapEnv.model,
+    tier: mapEnv.tier,
+    dist: q.dist,
+    house: q.house,
+    setParam: set,
+  });
 
   // #42：链接里的文明加成还没计入 → 保留 URL 里的 civ，按通用计算并提示
   const unsupported = !!q.civ && !simSupport(q.civ);
@@ -66,8 +80,14 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     [bo, simCiv],
   );
   const simParams = useMemo(
-    () => (siteDistances ? { walkTiles: q.dist, autoHouses: q.house, siteDistances } : { walkTiles: q.dist, autoHouses: q.house }),
-    [q.dist, q.house, siteDistances],
+    () => ({
+      walkTiles: q.dist,
+      autoHouses: q.house,
+      ...(siteDistances ? { siteDistances } : {}),
+      ...(harass.events.length > 0 ? { harassmentEvents: harass.events } : {}),
+      ...(harass.mapGoldDefaults ? { harassmentMapGoldDefaults: harass.mapGoldDefaults } : {}),
+    }),
+    [q.dist, q.house, siteDistances, harass.events, harass.mapGoldDefaults],
   );
   const tl = useMemo(
     () => simulateBuild(bo, simCiv, eco, UPS, simParams, mineCaps ? { mineCaps } : undefined),
@@ -148,10 +168,13 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     });
   };
 
-  const copy = () => copyLink(() => sharePageUrl('/sandbox', sp.toString(), document.baseURI));
+  const copy = () => {
+    if (harass.hasInvalidDraft) return;
+    void copyLink(() => sharePageUrl('/sandbox', sp.toString(), document.baseURI));
+  };
 
-  // #19 分享卡：置灰文明（simSupport=false）或无水体冲突时不生成卡
-  const canCard = !unsupported && !hasWaterConflict;
+  // #19 分享卡：置灰文明（simSupport=false）、无水体冲突或骚扰草稿非法时不生成卡
+  const canCard = !unsupported && !hasWaterConflict && !harass.hasInvalidDraft;
   const card = useMemo(
     () =>
       buildShareCard({
@@ -183,7 +206,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     shareBtn.current?.focus();
   }, []);
   const copyBtn = (
-    <button type="button" className="tl-share" onClick={copy} aria-label="复制链接">
+    <button type="button" className="tl-share" onClick={copy} disabled={harass.hasInvalidDraft} aria-label="复制链接">
       <Link2 size={16} aria-hidden />
       复制链接
     </button>
@@ -254,7 +277,19 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           <span>返回沙盘列表</span>
         </Link>
         {!hasWaterConflict && (
-          <Link className="tl-ab-btn" data-t="tl-launch-ab" to={sandboxClassicAbPath({ boId: bo.id, civ: q.civ || undefined, mapId: mapEnv.mapId, tier: mapEnv.tier, dist: q.dist, house: q.house })}>
+          <Link
+            className="tl-ab-btn"
+            data-t="tl-launch-ab"
+            to={sandboxClassicAbPath({
+              boId: bo.id,
+              civ: q.civ || undefined,
+              mapId: mapEnv.mapId,
+              tier: mapEnv.tier,
+              dist: q.dist,
+              house: q.house,
+              ev: encodeHarassmentParam(harass.events) || null,
+            })}
+          >
             <Icon name="scale" />
             <span>载入基线 A 发起 A/B 实验</span>
           </Link>
@@ -290,6 +325,13 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
               <Icon name="arrow-right" />
             </Link>
           )}
+        </div>
+      )}
+
+      {harass.notices.length > 0 && (
+        <div className="bo-map-status" role="status" data-testid="timeline-harass-notice">
+          <Icon name="info" />
+          <span>外部骚扰链接已自动容错修正：{harass.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。</span>
         </div>
       )}
 
@@ -372,6 +414,20 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       </div>
 
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={mapEnv.tier} allowExtrapolation={false} />}
+
+          <SandboxHarassmentPanel
+            events={harass.events}
+            civ={simCiv}
+            walkTiles={q.dist}
+            siteDistances={siteDistances}
+            mapGoldDefaults={harass.mapGoldDefaults}
+            onChange={harass.updateEvents}
+            onInvalidChange={harass.setHasInvalidDraft}
+          />
+
+          {tl.harassmentReport && !harass.hasInvalidDraft && (
+            <HarassmentReceiptStrip report={tl.harassmentReport} compareBaselinePath={harass.compareBaselineAbPath} />
+          )}
 
           <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} />
 
