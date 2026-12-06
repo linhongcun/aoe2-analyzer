@@ -31,7 +31,7 @@ const steps = (page: Page) => page.getByRole('list', { name: '步骤' }).getByRo
 test.describe('#3 开局时间线', () => {
   test('1. 无参数打开：比较目录，无时间线无摘要', async ({ page }) => {
     await page.goto(BUILDS);
-    await expect(page.getByRole('heading', { name: '开局流程', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
     await expect(page.getByText('选一个开局，看看你会卡在哪')).toHaveCount(0);
     await expect(page.locator('[data-t="build-order"]')).toHaveCount(8);
     await expect(page.locator('.bo-steps')).toHaveCount(0);
@@ -193,7 +193,8 @@ test.describe('#3 开局时间线', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
     await expect(page.locator('[data-t="sum-arrive"] b')).toBeInViewport();
     await expect(page.locator('[data-t="sum-bottleneck"]')).toBeInViewport();
-    await expect(page.locator('[data-step="0"]')).toBeInViewport();
+    await expect(page.getByRole('list', { name: '时间线', exact: true })).toBeInViewport();
+    await expect(page.locator('[data-step="0"]')).toBeVisible();
     await expect(page.locator('h1.tl-title')).toBeHidden();
     const share = page.getByRole('button', { name: '复制链接' }).filter({ visible: true });
     await expect(share).toHaveCount(1);

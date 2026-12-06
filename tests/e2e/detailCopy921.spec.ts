@@ -102,7 +102,7 @@ test('民兵 1280/390：生命 40，基础口径一处，折扣说明保留', as
   await expect(page.locator('[data-stat="hp"] .num')).toHaveText('40');
   const light = await page.locator('#unit').innerText();
   expect(light.match(/未计文明加成/g)).toEqual(['未计文明加成']);
-  expect(light).toContain('目录造价，未计文明折扣。');
+  expect(light).toContain('目录造价，未计文明折扣，不含交互配置与模拟器科技改价。');
   expect(light).not.toContain('未指定文明时需先选择文明');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('74-1280-light.png') });

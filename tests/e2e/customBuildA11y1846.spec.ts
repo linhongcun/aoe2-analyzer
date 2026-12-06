@@ -84,12 +84,16 @@ test('issue 1846 Tab 3 收藏对照与 360px 市场超限报错焦点环无裁�
   await page.goto('./#/builds?mode=custom&v=1&civ=Saracens&bld=101:2&prod=83:109:1,38:101:2&mkt=sell-stone:2:1');
   await expect(page.getByRole('heading', { name: /萨拉森 · 城堡自定义开局/ })).toBeVisible({ timeout: 20000 });
 
-  // 先存 1 套方案，进入 Tab 3 收藏对照，选中社区经典模板
+  // 先存 1 套方案，进入 Tab 3 A/B 对照，将社区经典模板与本地收藏对照
   await page.getByRole('button', { name: '保存方案' }).first().click();
   await page.locator('#cbo-save-input').fill('萨拉森 卖石抢城');
   await page.getByRole('button', { name: '确认保存' }).click();
-  await page.getByRole('tab', { name: /收藏对照/ }).click();
-  await page.locator('#cbo-cmp-slot-b').selectOption('template:fast-castle-knights');
+  await page.getByRole('tab', { name: /A\/B 对照/ }).click();
+  const sourceFold = page.locator('.sbx-source-fold > summary');
+  await sourceFold.click();
+  await page.locator('.sbx-source-grid').getByRole('button', { name: '直城后转骑士（暴经济分支）', exact: true }).click();
+  await sourceFold.click();
+  await page.locator('.cbo-saved-card').first().getByRole('button', { name: '设为 A' }).click();
   await expect(page.locator('.cbo-cmp-panel')).toContainText('口径不同不硬减');
 
   for (const theme of ['light', 'dark'] as const) {
@@ -98,7 +102,7 @@ test('issue 1846 Tab 3 收藏对照与 360px 市场超限报错焦点环无裁�
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.waitForTimeout(80);
       await assertLayoutAndTargets(page, '.bo-mode-bar');
-      await assertLayoutAndTargets(page, '#bo-panel-compare');
+      await assertLayoutAndTargets(page, '#bo-panel-ab');
       // 600px 以下应切为 7 张移动对照小卡、隐藏宽表；检查第 5/6/7 组所有数字+单位词元均包 .nw 且单行不折行（P1-4）
       if (vp.width <= 600) {
         await expect(page.locator('.cbo-cmp-card')).toHaveCount(7);
@@ -144,7 +148,7 @@ test('issue 1846 Tab 3 收藏对照与 360px 市场超限报错焦点环无裁�
       expect(loadBtnColors.bg).not.toBe(loadBtnColors.siblingBg);
       const axe = await new AxeBuilder({ page })
         .include('.bo-mode-bar')
-        .include('#bo-panel-compare')
+        .include('#bo-panel-ab')
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       expect(axe.violations, `compare ${theme} ${vp.name}`).toEqual([]);
@@ -154,7 +158,7 @@ test('issue 1846 Tab 3 收藏对照与 360px 市场超限报错焦点环无裁�
   // 360px 市场超限报错与 <select> 焦点环无裁切，且底部 .cbo-mobile-actions 单行不退化两行（P2-1）
   await page.setViewportSize({ width: 360, height: 800 });
   await setTheme(page, 'dark');
-  await page.getByRole('tab', { name: /自定义规划/ }).click();
+  await page.getByRole('tab', { name: /自由推演/ }).click();
   const mobileBarHeight = await page.locator('.cbo-mobile-actions').evaluate((el) => el.getBoundingClientRect().height);
   expect(mobileBarHeight).toBeLessThanOrEqual(72);
   await page.getByRole('radio', { name: /自定义买卖批次/ }).click();

@@ -699,7 +699,13 @@
     padding: var(--space-3);
   }
   .cbo-mobile-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+  .cbo-result > .cbo-mobile-actions button {
+    flex: 1 1 auto;
+    width: auto;
   }
   .cbo-mobile-actions button {
     padding-inline: var(--space-1);
