@@ -21,17 +21,26 @@ const garrisonTechsCache = new WeakMap<
   WeakMap<GeneralGarrisonContext['trees'], WeakMap<GeneralGarrisonData, WeakMap<Building, Map<string, Tech[]>>>>
 >();
 
-export function computeGarrisonTechs(
+const EMPTY_CACHE_KEY: object = {};
+const derivedGarrisonTechsCache = new WeakMap<
+  GeneralGarrisonContext['core'],
+  WeakMap<
+    GeneralGarrisonContext['trees'],
+    WeakMap<
+      object,
+      WeakMap<object, WeakMap<object, WeakMap<object, WeakMap<Building, Map<string, Tech[]>>>>>
+    >
+  >
+>();
+
+function getGarrisonTechsCacheBucket(
   ctx: GeneralGarrisonContext,
   b: Building,
   config: GeneralGarrisonConfig,
   data: GeneralGarrisonData,
-  status: Record<string, number>,
-): Tech[] {
-  const canCache = Object.isFrozen(ctx.core) && Object.isFrozen(data);
-  let byKey: Map<string, Tech[]> | undefined;
-  const cacheKey = `${config.civ}:${config.age}`;
-  if (canCache) {
+): { bucket: Map<string, Tech[]>; key: string } | null {
+  if (!Object.isFrozen(ctx.core)) return null;
+  if (Object.isFrozen(data)) {
     let byTrees = garrisonTechsCache.get(ctx.core);
     if (!byTrees) {
       byTrees = new WeakMap();
@@ -47,11 +56,84 @@ export function computeGarrisonTechs(
       byBuilding = new WeakMap();
       byData.set(data, byBuilding);
     }
-    byKey = byBuilding.get(b);
+    let byKey = byBuilding.get(b);
     if (!byKey) {
       byKey = new Map();
       byBuilding.set(b, byKey);
     }
+    return { bucket: byKey, key: `${config.civ}:${config.age}` };
+  }
+  // Safe cache for shallow-derived overlays over frozen base tables (e.g. overriding civs[civ].free).
+  const civ = data.civs[config.civ];
+  if (
+    data.units !== GENERAL_GARRISON_DATA.units ||
+    data.buildings !== GENERAL_GARRISON_DATA.buildings ||
+    data.techs !== GENERAL_GARRISON_DATA.techs ||
+    data.ageRules !== GENERAL_GARRISON_DATA.ageRules ||
+    data.conditional !== GENERAL_GARRISON_DATA.conditional ||
+    data.rosterIds !== GENERAL_GARRISON_DATA.rosterIds ||
+    data.herdableIds !== GENERAL_GARRISON_DATA.herdableIds ||
+    data.specialOccupantIds !== GENERAL_GARRISON_DATA.specialOccupantIds ||
+    data.relicIds !== GENERAL_GARRISON_DATA.relicIds
+  ) {
+    return null;
+  }
+  if (data.unitUpgradeTechs && !Object.isFrozen(data.unitUpgradeTechs)) return null;
+  if (civ && (!Object.isFrozen(civ.automatic) || !Object.isFrozen(civ.disabled) || !Object.isFrozen(civ.baseOverrides))) return null;
+  let m1 = derivedGarrisonTechsCache.get(ctx.core);
+  if (!m1) {
+    m1 = new WeakMap();
+    derivedGarrisonTechsCache.set(ctx.core, m1);
+  }
+  let m2 = m1.get(ctx.trees);
+  if (!m2) {
+    m2 = new WeakMap();
+    m1.set(ctx.trees, m2);
+  }
+  const kUpg: object = data.unitUpgradeTechs ?? EMPTY_CACHE_KEY;
+  let m3 = m2.get(kUpg);
+  if (!m3) {
+    m3 = new WeakMap();
+    m2.set(kUpg, m3);
+  }
+  const kAuto: object = civ?.automatic ?? EMPTY_CACHE_KEY;
+  let m4 = m3.get(kAuto);
+  if (!m4) {
+    m4 = new WeakMap();
+    m3.set(kAuto, m4);
+  }
+  const kDis: object = civ?.disabled ?? EMPTY_CACHE_KEY;
+  let m5 = m4.get(kDis);
+  if (!m5) {
+    m5 = new WeakMap();
+    m4.set(kDis, m5);
+  }
+  const kOv: object = civ?.baseOverrides ?? EMPTY_CACHE_KEY;
+  let byBuilding = m5.get(kOv);
+  if (!byBuilding) {
+    byBuilding = new WeakMap();
+    m5.set(kOv, byBuilding);
+  }
+  let byKey = byBuilding.get(b);
+  if (!byKey) {
+    byKey = new Map();
+    byBuilding.set(b, byKey);
+  }
+  const freeSig = civ ? `${civ.startingScoutId ?? ''}:${civ.free.join(',')}` : 'none';
+  return { bucket: byKey, key: `${config.civ}:${config.age}:${freeSig}` };
+}
+
+export function computeGarrisonTechs(
+  ctx: GeneralGarrisonContext,
+  b: Building,
+  config: GeneralGarrisonConfig,
+  data: GeneralGarrisonData,
+  status: Record<string, number>,
+): Tech[] {
+  const cacheSlot = getGarrisonTechsCacheBucket(ctx, b, config, data);
+  const byKey = cacheSlot?.bucket;
+  const cacheKey = cacheSlot?.key ?? '';
+  if (byKey) {
     const cached = byKey.get(cacheKey);
     if (cached) return [...cached];
   }
@@ -241,6 +323,11 @@ export function computeGarrisonTechs(
       }
     }
 
+    const part3BUnitFilter = new Set<number>([b.id, VILLAGER_UNIT_ID, 286, ...reach.powerUnitIds, ...reach.relicIds]);
+    for (const es of part3BStates) {
+      for (const uid of es.rowIds) part3BUnitFilter.add(uid);
+    }
+
     for (const t of nonControlTechs) {
       const effects = data.techs[t.id]!.effects;
       if (!effects.length) continue;
@@ -253,7 +340,7 @@ export function computeGarrisonTechs(
         const reqNonCtrl = missingNonCtrlPrereqsIn(t.id, es);
         if (reqNonCtrl === null) continue;
         if (freeCtx && es.snapshot.selected.includes(t.id)) {
-          const snapWithout = snapshot(ctx, b, es.config, freeCtx.withoutData, status, freeCtx.withoutIndex);
+          const snapWithout = snapshot(ctx, b, es.config, freeCtx.withoutData, status, freeCtx.withoutIndex, part3BUnitFilter);
           const esWithout = makeEvalState(es.techs, es.rowIds, snapWithout, freeCtx.withoutData, freeCtx.withoutIndex);
           if (!effects.some((e) => effectCouldTouchState(e, es) || effectCouldTouchState(e, esWithout))) continue;
           if (statesObservableDiff(esWithout, es, false)) {
@@ -265,8 +352,8 @@ export function computeGarrisonTechs(
         }
         if (!effects.some((e) => effectCouldTouchState(e, es))) continue;
         const baseTechs = reqNonCtrl.length > 0 ? unique([...es.techs, ...reqNonCtrl]) : es.techs;
-        const esBase = reqNonCtrl.length > 0 ? makeEvalState(baseTechs, es.rowIds) : es;
-        const esWith = makeEvalState(unique([...baseTechs, t.id]), es.rowIds);
+        const esBase = reqNonCtrl.length > 0 ? makeEvalState(baseTechs, es.rowIds, undefined, data, reach.staticIndex, part3BUnitFilter) : es;
+        const esWith = makeEvalState(unique([...baseTechs, t.id]), es.rowIds, undefined, data, reach.staticIndex, part3BUnitFilter);
         if (statesObservableDiff(esBase, esWith, false)) {
           relevant = true;
           break;
@@ -290,8 +377,8 @@ export function computeGarrisonTechs(
                 break;
               }
               const techsWithPeers = unique([...es.techs, ...closed]);
-              const esPWith = makeEvalState(techsWithPeers, es.rowIds);
-              const esPWithout = makeEvalState(techsWithPeers, es.rowIds, undefined, freeCtx.withoutData, freeCtx.withoutIndex);
+              const esPWith = makeEvalState(techsWithPeers, es.rowIds, undefined, data, reach.staticIndex, part3BUnitFilter);
+              const esPWithout = makeEvalState(techsWithPeers, es.rowIds, undefined, freeCtx.withoutData, freeCtx.withoutIndex, part3BUnitFilter);
               if (statesObservableDiff(esPWithout, esPWith, false)) {
                 relevant = true;
                 break;
@@ -313,8 +400,8 @@ export function computeGarrisonTechs(
               }
               const pBaseTechs = unique([...baseTechs, ...closed]);
               if (pBaseTechs.includes(t.id)) continue;
-              const esPBase = makeEvalState(pBaseTechs, es.rowIds);
-              const esPWith = makeEvalState(unique([...pBaseTechs, t.id]), es.rowIds);
+              const esPBase = makeEvalState(pBaseTechs, es.rowIds, undefined, data, reach.staticIndex, part3BUnitFilter);
+              const esPWith = makeEvalState(unique([...pBaseTechs, t.id]), es.rowIds, undefined, data, reach.staticIndex, part3BUnitFilter);
               if (statesObservableDiff(esPBase, esPWith, false)) {
                 relevant = true;
                 break;

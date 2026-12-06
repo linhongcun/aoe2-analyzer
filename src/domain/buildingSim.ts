@@ -68,6 +68,33 @@ export function buildingBase(b: Building): StatSet {
 /** 仅文本层中的进攻类建筑科技（无攻建筑同样过滤） */
 const OFFENSIVE_TEXT_ONLY = new Set(['Heated Shot']);
 
+const directAttackingEffectsCache = new WeakMap<Building, { en: string; ef: Effect[] }[]>();
+const directPassiveEffectsCache = new WeakMap<Building, { en: string; ef: Effect[] }[]>();
+
+function directEffectsForBuilding(b: Building, canAttack: boolean, useCache: boolean): { en: string; ef: Effect[] }[] {
+  if (!useCache) {
+    const list: { en: string; ef: Effect[] }[] = [];
+    for (const n of Object.keys(BUILDING_EFFECTS)) {
+      const rawEf = BUILDING_EFFECTS[n]!.filter(([f]) => f(b)).flatMap((x) => x[1]);
+      const ef = canAttack ? rawEf : rawEf.filter((e) => !OFFENSIVE_BUILDING_STATS.has(e.s));
+      if (ef.length) list.push({ en: n, ef });
+    }
+    return list;
+  }
+  const cache = canAttack ? directAttackingEffectsCache : directPassiveEffectsCache;
+  let cached = cache.get(b);
+  if (!cached) {
+    cached = [];
+    for (const n of Object.keys(BUILDING_EFFECTS)) {
+      const rawEf = BUILDING_EFFECTS[n]!.filter(([f]) => f(b)).flatMap((x) => x[1]);
+      const ef = canAttack ? rawEf : rawEf.filter((e) => !OFFENSIVE_BUILDING_STATS.has(e.s));
+      if (ef.length) cached.push({ en: n, ef });
+    }
+    cache.set(b, cached);
+  }
+  return cached;
+}
+
 function directBuildingSimTechs(
   ctx: SimContext,
   b: Building,
@@ -77,17 +104,13 @@ function directBuildingSimTechs(
 ): { t: SimTech['t']; ef: Effect[] }[] {
   const r: { t: SimTech['t']; ef: Effect[] }[] = [];
   const seen = new Set<number>();
-  Object.keys(BUILDING_EFFECTS).forEach((n) => {
+  for (const { en: n, ef } of directEffectsForBuilding(b, canAttack, Object.isFrozen(ctx.techs))) {
     const t = ctx.techByEn[n];
-    if (!t || !st['t' + t.id] || seen.has(t.id)) return;
-    if (t.type === 'UniqueTech' && !t.civs.includes(civ)) return;
-    const rawEf = BUILDING_EFFECTS[n]!.filter(([f]) => f(b)).flatMap((x) => x[1]);
-    const ef = canAttack ? rawEf : rawEf.filter((e) => !OFFENSIVE_BUILDING_STATS.has(e.s));
-    if (ef.length) {
-      seen.add(t.id);
-      r.push({ t, ef });
-    }
-  });
+    if (!t || !st['t' + t.id] || seen.has(t.id)) continue;
+    if (t.type === 'UniqueTech' && !t.civs.includes(civ)) continue;
+    seen.add(t.id);
+    r.push({ t, ef });
+  }
   return r;
 }
 

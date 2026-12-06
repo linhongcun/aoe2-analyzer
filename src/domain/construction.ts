@@ -3,7 +3,7 @@ import { CONSTRUCTION_DATA } from '../data/construction';
 import type { ConstructionData } from '../data/construction';
 import { ECO } from '../data/eco';
 import { civByEn, type Core } from '../data';
-import type { Trees } from './types';
+import type { Tech, Trees } from './types';
 import { civStatus } from './civStatus';
 import { gatherModel, hasGatherAttrEffect, type GatherModel } from './realCost';
 import { productionTechAge } from './productionTechAge';
@@ -82,9 +82,38 @@ export { constructionBuildingAge };
 export function constructionBuildings(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'civ' | 'age'>) {
   return ctx.core.buildings.filter((b) => b.civs.includes(config.civ) && constructionBuildingAge(b, config.civ, ctx.trees) <= config.age);
 }
-function legalTechs(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'civ' | 'age'>) {
+interface LegalTechsEntry {
+  list: Tech[];
+  ids: ReadonlySet<number>;
+}
+const legalTechsCache = new WeakMap<readonly Tech[], WeakMap<Trees, Map<string, LegalTechsEntry>>>();
+function legalTechsEntry(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'civ' | 'age'>): LegalTechsEntry {
+  const canCache = Object.isFrozen(ctx.core.techs);
+  let byKey: Map<string, LegalTechsEntry> | undefined;
+  const cacheKey = `${config.civ}:${config.age}`;
+  if (canCache) {
+    let byTrees = legalTechsCache.get(ctx.core.techs);
+    if (!byTrees) {
+      byTrees = new WeakMap();
+      legalTechsCache.set(ctx.core.techs, byTrees);
+    }
+    byKey = byTrees.get(ctx.trees);
+    if (!byKey) {
+      byKey = new Map();
+      byTrees.set(ctx.trees, byKey);
+    }
+    const cached = byKey.get(cacheKey);
+    if (cached) return cached;
+  }
   const status = civStatus(ctx.trees, config.civ);
-  return ctx.core.techs.filter((t) => isCivTechEnabled(t, config.civ, status) && productionTechAge(t, config.civ) <= config.age);
+  const list = ctx.core.techs.filter((t) => isCivTechEnabled(t, config.civ, status) && productionTechAge(t, config.civ) <= config.age);
+  const ids = new Set<number>(list.map((t) => t.id));
+  const entry: LegalTechsEntry = { list, ids };
+  byKey?.set(cacheKey, entry);
+  return entry;
+}
+function legalTechs(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'civ' | 'age'>) {
+  return legalTechsEntry(ctx, config).list;
 }
 /** Issue 1536: general villager gathering technologies participating in gatherModel. */
 const GATHER_TECH_IDS: ReadonlySet<number> = new Set(
@@ -116,18 +145,24 @@ export function constructionTechs(ctx: ConstructionContext, config: Construction
     (t) => t.id === 54 || shapeIds.has(t.id) || (config.task !== '' && GATHER_TECH_IDS.has(t.id)) || config.techs.includes(t.id),
   );
 }
-export function freeConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
+function freeConstructionTechsWithLegal(ctx: ConstructionContext, config: ConstructionConfig, legal: ReadonlySet<number>) {
   const b = ctx.core.buildingById[config.buildingId];
   if (!b) return new Set<number>();
   const rawFree = freeGarrisonTechs(ctx, b, { civ: config.civ, age: config.age, techs: config.techs, rows: [] });
   if (!rawFree.length) return new Set<number>();
   const allowed = intrinsicConstructionTechIds(ctx, config);
-  const legal = new Set(legalTechs(ctx, config).map((t) => t.id));
   return new Set(rawFree.filter((id) => allowed.has(id) && legal.has(id)));
 }
-export function effectiveConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
-  const available = new Set(legalTechs(ctx, config).map((t) => t.id));
-  const selected = new Set([...config.techs, ...freeConstructionTechs(ctx, config)].filter((id) => available.has(id)));
+export function freeConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
+  return freeConstructionTechsWithLegal(ctx, config, legalTechsEntry(ctx, config).ids);
+}
+function effectiveConstructionTechsWithLegal(
+  ctx: ConstructionContext,
+  config: ConstructionConfig,
+  available: ReadonlySet<number>,
+  free: ReadonlySet<number>,
+) {
+  const selected = new Set([...config.techs, ...free].filter((id) => available.has(id)));
   const add = (id: number) => {
     const pre = ctx.core.techById[id]?.pre;
     if (pre && available.has(pre) && !selected.has(pre)) {
@@ -138,14 +173,20 @@ export function effectiveConstructionTechs(ctx: ConstructionContext, config: Con
   [...selected].forEach(add);
   return selected;
 }
+export function effectiveConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
+  const available = legalTechsEntry(ctx, config).ids;
+  return effectiveConstructionTechsWithLegal(ctx, config, available, freeConstructionTechsWithLegal(ctx, config, available));
+}
 export function toggleConstructionTech(ctx: ConstructionContext, config: ConstructionConfig, id: number) {
-  const selected = effectiveConstructionTechs(ctx, config);
+  const available = legalTechsEntry(ctx, config).ids;
+  const free = freeConstructionTechsWithLegal(ctx, config, available);
+  const selected = effectiveConstructionTechsWithLegal(ctx, config, available, free);
   const next = toggleSelected(id, selected, ctx.core.techById, {
-    available: new Set(legalTechs(ctx, config).map((t) => t.id)),
-    free: freeConstructionTechs(ctx, config),
+    available: new Set(available),
+    free,
     removeMissing: 'any',
   });
-  return [...effectiveConstructionTechs(ctx, { ...config, techs: [...next] })];
+  return [...effectiveConstructionTechsWithLegal(ctx, { ...config, techs: [...next] }, available, freeConstructionTechsWithLegal(ctx, { ...config, techs: [...next] }, available))];
 }
 /** Published ideal simultaneous-arrival rule; not an engine or pathfinding simulation. */
 export function idealConstructionSeconds(single: number, builders: number) {
@@ -219,11 +260,12 @@ export function calculateConstruction(ctx: ConstructionContext, config: Construc
   }
   if (config.task !== '' && !(config.task in CONSTRUCTION_TASKS)) errors.push('原采集任务无效。');
   if (typeof config.hasTownCenter !== 'boolean') errors.push('请明确是否已完成过首座城镇中心。');
-  const legal = new Set(legalTechs(ctx, config).map((t) => t.id));
+  const legal = legalTechsEntry(ctx, config).ids;
   if (config.techs.length > 200 || unique(config.techs).length !== config.techs.length || config.techs.some((id) => !legal.has(id)))
     errors.push('科技包含重复、未知或当前文明时代不可用的项目。');
-  result.selected = effectiveConstructionTechs(ctx, config);
-  result.free = freeConstructionTechs(ctx, config);
+  const free = freeConstructionTechsWithLegal(ctx, config, legal);
+  result.selected = effectiveConstructionTechsWithLegal(ctx, config, legal, free);
+  result.free = free;
   if (b) for (const id of shapeTechs(b.id)) if (!result.selected.has(id)) errors.push(`建造此形态须先研究${ctx.core.techById[id]?.zh ?? `科技 ${id}`}。`);
   if (b?.id === TOWN_CENTER_ID) {
     if (!config.hasTownCenter && config.age !== 1) errors.push('首版仅支持黑暗时代的起始城镇中心；其他起始时代条件尚未核实。');
@@ -377,7 +419,7 @@ export function decodeConstruction(search: string, ctx?: ConstructionContext): {
   if (!CONSTRUCTION_DATA.buildings[q.get('building') ?? ''] || !CONSTRUCTION_DATA.civs[q.get('civ') ?? '']) errors.push('方案链接的建筑或文明不存在。');
   const ids = techs ? techs.split(',').map(Number) : [];
   if (ctx) {
-    const legal = new Set(legalTechs(ctx, { civ: q.get('civ') ?? '', age: Number(q.get('age')) }).map((t) => t.id));
+    const legal = legalTechsEntry(ctx, { civ: q.get('civ') ?? '', age: Number(q.get('age')) }).ids;
     if (ids.some((id) => !legal.has(id))) errors.push('方案链接含当前文明或时代不可用的科技。');
   }
   if (unique(ids).length !== ids.length || ids.some((id) => !Number.isSafeInteger(id))) errors.push('科技参数重复或超出范围。');
@@ -407,7 +449,7 @@ function uniqueStrings(values: string[]) {
 /** Stable shared-entry helper: preserves legal simulator selections and fills the complete v1 URL. */
 export function constructionLink(ctx: ConstructionContext, input: { buildingId: number; civ: string; age: number; techs?: Iterable<number> }) {
   const config = { ...DEFAULT_CONSTRUCTION, ...input, techs: [...(input.techs ?? [])] };
-  const legal = new Set(legalTechs(ctx, config).map((t) => t.id));
+  const legal = legalTechsEntry(ctx, config).ids;
   config.techs = config.techs.filter((id) => legal.has(id));
   return '/construction?' + encodeConstruction(config);
 }

@@ -176,14 +176,34 @@ export function sortUnitCivRankRows(rows: readonly UnitCivRankRow[], col: RankSo
   });
 }
 
+const genericBattleTechsCache = new WeakMap<readonly Tech[], WeakMap<Unit, Tech[]>>();
+
 function findGenericBattleTechCandidates(ctx: SimContext, u: Unit, age: number): Tech[] {
-  const out: Tech[] = [];
-  for (const [en, rules] of Object.entries(TECH_EFFECTS)) {
-    const t = ctx.techByEn[en];
-    if (!t || t.type === 'UniqueTech' || t.age > age) continue;
-    if (rules.some(([pred]) => pred(u))) out.push(t);
+  if (!Object.isFrozen(ctx.techs)) {
+    const out: Tech[] = [];
+    for (const [en, rules] of Object.entries(TECH_EFFECTS)) {
+      const t = ctx.techByEn[en];
+      if (!t || t.type === 'UniqueTech' || t.age > age) continue;
+      if (rules.some(([pred]) => pred(u))) out.push(t);
+    }
+    return out;
   }
-  return out;
+  let byUnit = genericBattleTechsCache.get(ctx.techs);
+  if (!byUnit) {
+    byUnit = new WeakMap();
+    genericBattleTechsCache.set(ctx.techs, byUnit);
+  }
+  let all = byUnit.get(u);
+  if (!all) {
+    all = [];
+    for (const [en, rules] of Object.entries(TECH_EFFECTS)) {
+      const t = ctx.techByEn[en];
+      if (!t || t.type === 'UniqueTech') continue;
+      if (rules.some(([pred]) => pred(u))) all.push(t);
+    }
+    byUnit.set(u, all);
+  }
+  return all.filter((t) => t.age <= age);
 }
 
 /** 计算指定单位与时代下的全部可训练文明满科技对照数据。 */

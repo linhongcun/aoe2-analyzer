@@ -3,6 +3,7 @@ import { AGE_TECH_IDS } from '../gameIds';
 import type { GeneralGarrisonConfig } from '../garrisonUrl';
 import type { Building } from '../types';
 import {
+  GENERAL_GARRISON_DATA,
   type GeneralGarrisonContext,
   type GeneralGarrisonData,
   type GeneralGarrisonRule,
@@ -52,6 +53,7 @@ export interface Stage0Snapshot {
   knownAfterStage0: Set<number>;
   applied: Set<number>;
   appliedRules: GeneralGarrisonRule[];
+  remainingAutomatic: GeneralGarrisonRule[];
   productionLocations: [number, number[]][];
   condSeen: Uint8Array;
   activeCond: number[];
@@ -67,7 +69,7 @@ const stage0Cache = new WeakMap<
 >();
 
 export function getStage0CacheMap(data: GeneralGarrisonData, civ: GeneralGarrisonData['civs'][string] | undefined): Map<string, Stage0Snapshot> | null {
-  if (!Object.isFrozen(data.units) || !Object.isFrozen(data.buildings) || !Object.isFrozen(data.ageRules)) return null;
+  if (!Object.isFrozen(data.units) || !Object.isFrozen(data.buildings) || !Object.isFrozen(data.ageRules) || !Object.isFrozen(data.conditional)) return null;
   if (civ && (!Object.isFrozen(civ.baseOverrides) || !Object.isFrozen(civ.automatic) || !Object.isFrozen(civ.disabled))) return null;
   let m1 = stage0Cache.get(data.units);
   if (!m1) {
@@ -196,11 +198,28 @@ export function computeStage0(
     }
   }
   const knownAfterStage0 = new Set(known);
+  const remainingAutomatic = automatic.filter((rule) => !applied.has(rule.id) && !disabled.has(rule.id));
   const productionLocations = Object.entries(productionLocationsMap).map(([k, v]) => [Number(k), v] as [number, number[]]);
   const condSeen = new Uint8Array(data.conditional.length);
   const activeCond: number[] = [];
   const addCond0 = (idx: number) => {
     if (condSeen[idx]) return;
+    const rule = data.conditional[idx]!;
+    if (disabled.has(rule.id)) {
+      condSeen[idx] = 1;
+      return;
+    }
+    let ok = rule.count <= 0;
+    if (!ok) {
+      let hits = 0;
+      for (const req of rule.requires) {
+        if (knownAfterStage0.has(req) && ++hits >= rule.count) {
+          ok = true;
+          break;
+        }
+      }
+    }
+    if (!ok) return;
     condSeen[idx] = 1;
     activeCond.push(idx);
   };
@@ -210,7 +229,7 @@ export function computeStage0(
     if (list) for (let i = 0; i < list.length; i++) addCond0(list[i]!);
   }
   activeCond.sort((a, z) => a - z);
-  return { units, knownBeforeStage0, knownAfterStage0, applied, appliedRules, productionLocations, condSeen, activeCond };
+  return { units, knownBeforeStage0, knownAfterStage0, applied, appliedRules, remainingAutomatic, productionLocations, condSeen, activeCond };
 }
 
 const EMPTY_FREE_KEY: object = {};
@@ -247,6 +266,50 @@ export function cachedEmptyRowsFreeTechs(
   let cached = byKey.get(key);
   if (!cached) {
     cached = freeGarrisonTechs(ctx, b, config, techData, status, shapeUpgrades);
+    byKey.set(key, cached);
+  }
+  return cached;
+}
+
+const unitAvailableCache = new WeakMap<
+  GeneralGarrisonContext['core'],
+  WeakMap<GeneralGarrisonContext['trees'], WeakMap<GeneralGarrisonData['units'], Map<string, Map<number, boolean>>>>
+>();
+
+export function getUnitAvailableMap(
+  ctx: GeneralGarrisonContext,
+  config: GeneralGarrisonConfig,
+  data: GeneralGarrisonData,
+): Map<number, boolean> | null {
+  if (!Object.isFrozen(ctx.core) || !Object.isFrozen(data.units)) return null;
+  if (
+    data !== GENERAL_GARRISON_DATA &&
+    (data.herdableIds !== GENERAL_GARRISON_DATA.herdableIds ||
+      data.specialOccupantIds !== GENERAL_GARRISON_DATA.specialOccupantIds ||
+      data.relicIds !== GENERAL_GARRISON_DATA.relicIds)
+  ) {
+    return null;
+  }
+  let byTrees = unitAvailableCache.get(ctx.core);
+  if (!byTrees) {
+    byTrees = new WeakMap();
+    unitAvailableCache.set(ctx.core, byTrees);
+  }
+  let byUnits = byTrees.get(ctx.trees);
+  if (!byUnits) {
+    byUnits = new WeakMap();
+    byTrees.set(ctx.trees, byUnits);
+  }
+  let byKey = byUnits.get(data.units);
+  if (!byKey) {
+    byKey = new Map();
+    byUnits.set(data.units, byKey);
+  }
+  const scout = data.civs[config.civ]?.startingScoutId ?? '';
+  const key = `${config.civ}:${config.age}:${scout}`;
+  let cached = byKey.get(key);
+  if (!cached) {
+    cached = new Map();
     byKey.set(key, cached);
   }
   return cached;

@@ -102,6 +102,49 @@ function unmodeledCombatAbilitySig(ca: number): number {
   return (n & COMBAT_ABILITY_ARMOR_STRIP ? 1 : 0) | (n & COMBAT_ABILITY_AURA ? 2 : 0) | (n & COMBAT_ABILITY_ON_HIT ? 4 : 0);
 }
 
+const ecoAttrMaskCache = new WeakMap<readonly DatEco[], number>();
+
+function getEcoAttrMask(eco: readonly DatEco[] | undefined): number {
+  if (!eco?.length) return 0;
+  let mask = ecoAttrMaskCache.get(eco);
+  if (mask === undefined) {
+    mask = 0;
+    for (const item of eco) {
+      if (item.a === 22) mask |= 1;
+      else if (item.a === 102 || item.a === 107) mask |= 2;
+      else if (item.a === 109) mask |= 4;
+      else if (item.a === 118) mask |= 8;
+      else if (item.a === 62) mask |= 16;
+      else if (item.a === 63) mask |= 32;
+    }
+    ecoAttrMaskCache.set(eco, mask);
+  }
+  return mask;
+}
+
+function applyEffectiveCombatAbility(
+  baseCa: number | undefined,
+  unitId: number,
+  activeCivBonuses: readonly { eco: readonly DatEco[] }[],
+  selectedTechs: readonly Tech[],
+  civMask?: number,
+  techMask?: number,
+): number {
+  let ca = normalizeCombatAbility(baseCa);
+  if (civMask === undefined || (civMask & 32) !== 0) {
+    for (const entry of activeCivBonuses) {
+      if ((getEcoAttrMask(entry.eco) & 32) !== 0) ca = applyCombatAbilityEco(ca, entry.eco, unitId);
+    }
+  }
+  if (techMask === undefined || (techMask & 32) !== 0) {
+    for (const tech of selectedTechs) {
+      const eco = DAT.techs[tech.en]?.eco;
+      if ((getEcoAttrMask(eco) & 32) !== 0) ca = applyCombatAbilityEco(ca, eco, unitId);
+    }
+  }
+  return normalizeCombatAbility(ca);
+}
+
 /**
  * 独立于 StatSet 的生效 combatAbility 计算纯函数：
  * 直接复用 issue 1366 的 applyCombatAbilityEco（Genie 整数算术 set/add/mul），
@@ -112,14 +155,7 @@ export function effectiveCombatAbility(baseCa: number | undefined, unitId: numbe
   const activeCivBonuses = (DAT.civs[civ]?.bonus ?? []).filter(
     (entry) => entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selectedEn.has(reqEn))),
   );
-  let ca = normalizeCombatAbility(baseCa);
-  for (const entry of activeCivBonuses) {
-    ca = applyCombatAbilityEco(ca, entry.eco, unitId);
-  }
-  for (const tech of selectedTechs) {
-    ca = applyCombatAbilityEco(ca, DAT.techs[tech.en]?.eco, unitId);
-  }
-  return normalizeCombatAbility(ca);
+  return applyEffectiveCombatAbility(baseCa, unitId, activeCivBonuses, selectedTechs);
 }
 
 function changesUnmodeledCombatAbility(eco: readonly DatEco[] | undefined, unitId: number, baseCombatAbility: number): boolean {
@@ -153,17 +189,8 @@ export function applicableUnmodeledTechIds(
       continue;
     }
     const eco = DAT.techs[t.en]?.eco;
-    if (!eco?.length) continue;
-    let mask = 0;
-    for (const item of eco) {
-      if (item.a === 22) mask |= 1;
-      else if (item.a === 102 || item.a === 107) mask |= 2;
-      else if (item.a === 109) mask |= 4;
-      else if (item.a === 118) mask |= 8;
-      else if (item.a === 62) mask |= 16;
-      else if (item.a === 63) mask |= 32;
-    }
-    if (!mask) continue;
+    const mask = getEcoAttrMask(eco);
+    if (mask === 0) continue;
     if (
       ((mask & 1) !== 0 && hasPositiveSplash(eco, unitId)) ||
       ((mask & 2) !== 0 && hasPositiveExtraProjectiles(eco, unitId)) ||
@@ -245,26 +272,34 @@ export function detectUnitUnmodeled(input: {
   const activeCivBonuses = (DAT.civs[civ]?.bonus ?? []).filter(
     (entry) => entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selectedEn.has(reqEn))),
   );
+  let civMask = 0;
+  for (const entry of activeCivBonuses) civMask |= getEcoAttrMask(entry.eco);
+  let techMask = 0;
+  for (const tech of selectedTechs) techMask |= getEcoAttrMask(DAT.techs[tech.en]?.eco);
 
   // 1. 充能机制（按固定源 chargeType / chargeEvent / chargeTarget / chargeMultiProjectiles 分型；固有 chargeType === 0 时补充已选科技赋予的 a:62 充能）
   const charge = detectChargeMechanism(unit, opponents);
   if (charge) out.push(charge);
   const baseChargeType = unit.chargeType ?? 0;
   const techChargeById = new Map<number, TechChargeGrant>();
-  for (const tech of selectedTechs) {
-    const grant = resolveTechChargeGrant(DAT.techs[tech.en]?.eco, unit.id, baseChargeType);
-    if (!grant) continue;
-    techChargeById.set(tech.id, grant);
-    const granted = detectChargeMechanism(
-      { chargeType: grant.chargeType, chargeEvent: grant.chargeEvent, chargeMultiProjectiles: false, chargeTarget: unit.chargeTarget, cls: unit.cls },
-      opponents,
-    );
-    if (granted) out.push(formatTechChargeMechanism(granted, tech));
+  if ((techMask & 16) !== 0) {
+    for (const tech of selectedTechs) {
+      const eco = DAT.techs[tech.en]?.eco;
+      if ((getEcoAttrMask(eco) & 16) === 0) continue;
+      const grant = resolveTechChargeGrant(eco, unit.id, baseChargeType);
+      if (!grant) continue;
+      techChargeById.set(tech.id, grant);
+      const granted = detectChargeMechanism(
+        { chargeType: grant.chargeType, chargeEvent: grant.chargeEvent, chargeMultiProjectiles: false, chargeTarget: unit.chargeTarget, cls: unit.cls },
+        opponents,
+      );
+      if (granted) out.push(formatTechChargeMechanism(granted, tech));
+    }
   }
 
   // 2. 多弹丸 / 额外弹矢（固有 + 文明加成合并为 1 枚胶囊；已选科技按项列出，单发充能远程抑制冗余额外弹矢）
   const intrinsicMulti = (unit.totalProjectiles ?? 0) > 1 && modeledFullProjectiles(unit) <= 1;
-  const civMulti = activeCivBonuses.some((entry) => hasPositiveExtraProjectiles(entry.eco, unit.id));
+  const civMulti = (civMask & 2) !== 0 && activeCivBonuses.some((entry) => hasPositiveExtraProjectiles(entry.eco, unit.id));
   if (intrinsicMulti || civMulti) {
     const sourceNote = intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : '';
     out.push({
@@ -275,38 +310,43 @@ export function detectUnitUnmodeled(input: {
         : `当前仅按常规近战主攻击结算，未计入额外远程弹矢伤害${sourceNote}；实战输出通常高于此处估算。`,
     });
   }
-  for (const tech of selectedTechs) {
-    const techEco = DAT.techs[tech.en]?.eco;
-    if (!hasPositiveExtraProjectiles(techEco, unit.id)) continue;
-    if (isSingleShotChargeProjectileEco(techEco, unit.id, techChargeById.get(tech.id) ?? null)) continue;
-    out.push({
-      kind: 'multi-projectile',
-      pill: `额外弹矢 · ${tech.zh}`,
-      detail: ranged
-        ? `当前仅按主箭单次攻击结算，未计入额外副弹丸伤害（已选科技「${tech.zh}」）；对高远程护甲目标的实际输出明显高于此处估算。`
-        : `当前仅按常规近战主攻击结算，未计入额外远程弹矢伤害（已选科技「${tech.zh}」）；实战输出通常高于此处估算。`,
-      techId: tech.id,
-      techEn: tech.en,
-    });
+  if ((techMask & 2) !== 0) {
+    for (const tech of selectedTechs) {
+      const techEco = DAT.techs[tech.en]?.eco;
+      if ((getEcoAttrMask(techEco) & 2) === 0 || !hasPositiveExtraProjectiles(techEco, unit.id)) continue;
+      if (isSingleShotChargeProjectileEco(techEco, unit.id, techChargeById.get(tech.id) ?? null)) continue;
+      out.push({
+        kind: 'multi-projectile',
+        pill: `额外弹矢 · ${tech.zh}`,
+        detail: ranged
+          ? `当前仅按主箭单次攻击结算，未计入额外副弹丸伤害（已选科技「${tech.zh}」）；对高远程护甲目标的实际输出明显高于此处估算。`
+          : `当前仅按常规近战主攻击结算，未计入额外远程弹矢伤害（已选科技「${tech.zh}」）；实战输出通常高于此处估算。`,
+        techId: tech.id,
+        techEn: tech.en,
+      });
+    }
   }
 
   // 3. 践踏 / 溅射伤害（仅 blast > 0 或文明/已选科技净正 a:22；单位 PK 上下文可显式收敛已建模常规近战圆形践踏）
   const omitSplash = omitModeledMeleeTrample && resolveMeleeTrample(unit, civ, age, selectedTechs) !== null;
   if (!omitSplash) {
     const intrinsicSplash = unit.blast > 0;
-    const civSplash = activeCivBonuses.some((entry) => hasPositiveSplash(entry.eco, unit.id));
+    const civSplash = (civMask & 1) !== 0 && activeCivBonuses.some((entry) => hasPositiveSplash(entry.eco, unit.id));
     if (intrinsicSplash || civSplash) {
       out.push(mech('splash', '固有溅射伤害', '当前按单体逐击结算，未计入范围践踏/溅射伤害；群战表现可能明显强于此处估算。'));
     }
-    for (const tech of selectedTechs) {
-      if (!hasPositiveSplash(DAT.techs[tech.en]?.eco, unit.id)) continue;
-      out.push({
-        kind: 'splash',
-        pill: `践踏 / 溅射伤害 · ${tech.zh}`,
-        detail: `当前按单体逐击结算，未计入范围践踏/溅射伤害（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；群战表现可能明显强于此处估算。`,
-        techId: tech.id,
-        techEn: tech.en,
-      });
+    if ((techMask & 1) !== 0) {
+      for (const tech of selectedTechs) {
+        const eco = DAT.techs[tech.en]?.eco;
+        if ((getEcoAttrMask(eco) & 1) === 0 || !hasPositiveSplash(eco, unit.id)) continue;
+        out.push({
+          kind: 'splash',
+          pill: `践踏 / 溅射伤害 · ${tech.zh}`,
+          detail: `当前按单体逐击结算，未计入范围践踏/溅射伤害（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；群战表现可能明显强于此处估算。`,
+          techId: tech.id,
+          techEn: tech.en,
+        });
+      }
     }
   }
 
@@ -326,7 +366,7 @@ export function detectUnitUnmodeled(input: {
   }
 
   // 6–8. combatAbility 位驱动未建模机制（复用 issue 1366 完整位掩码与 a:63 算术叠加；排除 bit 1/2/8/16）
-  const effectiveCa = effectiveCombatAbility(unit.combatAbility, unit.id, civ, age, selectedTechs);
+  const effectiveCa = applyEffectiveCombatAbility(unit.combatAbility, unit.id, activeCivBonuses, selectedTechs, civMask, techMask);
   if ((effectiveCa & COMBAT_ABILITY_ARMOR_STRIP) !== 0) {
     out.push({
       kind: 'armor-strip',
@@ -400,23 +440,25 @@ export function detectUnitUnmodeled(input: {
       detail: '当前未计入战斗中的生命回复（单位固有）；持久战中实际生存能力通常高于此处估算。',
     });
   }
-  const civEco = activeCivBonuses.flatMap((entry) => entry.eco);
-  if (hasPositiveRegen(civEco, unit.id)) {
+  if ((civMask & 4) !== 0 && hasPositiveRegen(activeCivBonuses.flatMap((entry) => entry.eco), unit.id)) {
     out.push({
       kind: 'regen',
       pill: '生命回复',
       detail: '当前未计入战斗中的生命回复（文明加成）；持久战中实际生存能力通常高于此处估算。',
     });
   }
-  for (const tech of selectedTechs) {
-    if (!hasPositiveRegen(DAT.techs[tech.en]?.eco, unit.id)) continue;
-    out.push({
-      kind: 'regen',
-      pill: `生命回复 · ${tech.zh}`,
-      detail: `当前未计入战斗中的生命回复（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；持久战中实际生存能力通常高于此处估算。`,
-      techId: tech.id,
-      techEn: tech.en,
-    });
+  if ((techMask & 4) !== 0) {
+    for (const tech of selectedTechs) {
+      const eco = DAT.techs[tech.en]?.eco;
+      if ((getEcoAttrMask(eco) & 4) === 0 || !hasPositiveRegen(eco, unit.id)) continue;
+      out.push({
+        kind: 'regen',
+        pill: `生命回复 · ${tech.zh}`,
+        detail: `当前未计入战斗中的生命回复（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；持久战中实际生存能力通常高于此处估算。`,
+        techId: tech.id,
+        techEn: tech.en,
+      });
+    }
   }
 
   // 13. 阵亡回血光环（BloodUnitID 指向 CombatAbility & 32 实体，如格查战士 2562/2564）
@@ -429,15 +471,18 @@ export function detectUnitUnmodeled(input: {
   }
 
   // 14. 近战伤害反弹（已选科技 a:118 > 0，如契丹札甲；额外伤害减免 a:24 已由 Issue 1500 正式接入伤害核心，不再报未建模）
-  for (const tech of selectedTechs) {
-    if (!hasPositiveDamageReflection(DAT.techs[tech.en]?.eco, unit.id)) continue;
-    out.push({
-      kind: 'damage-reflection',
-      pill: `近战伤害反弹 · ${tech.zh}`,
-      detail: `当前未计入受到近战攻击时的伤害反弹（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；近战对拼时实际换血能力通常高于此处估算。`,
-      techId: tech.id,
-      techEn: tech.en,
-    });
+  if ((techMask & 8) !== 0) {
+    for (const tech of selectedTechs) {
+      const eco = DAT.techs[tech.en]?.eco;
+      if ((getEcoAttrMask(eco) & 8) === 0 || !hasPositiveDamageReflection(eco, unit.id)) continue;
+      out.push({
+        kind: 'damage-reflection',
+        pill: `近战伤害反弹 · ${tech.zh}`,
+        detail: `当前未计入受到近战攻击时的伤害反弹（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；近战对拼时实际换血能力通常高于此处估算。`,
+        techId: tech.id,
+        techEn: tech.en,
+      });
+    }
   }
 
   // 15. 投射物追踪与弹速提升（已选科技 DAT.projectileGuidance，不改动面板与 PK 数值）

@@ -37,64 +37,84 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
     expect(multi.length).toBe(89);
     expect(single.length).toBe(159);
 
+    const violations: string[] = [];
     for (const u of single) {
-      expect(supportsUnitCivRank(u, false, false)).toBe(false);
+      if (supportsUnitCivRank(u, false, false) !== false) violations.push(`single unit ${u.id} unexpectedly supported`);
     }
     for (const u of multi) {
-      expect(supportsUnitCivRank(u, false, false)).toBe(true);
-      expect(supportsUnitCivRank(u, true, false)).toBe(false);
-      expect(supportsUnitCivRank(u, false, true)).toBe(false);
+      if (supportsUnitCivRank(u, false, false) !== true) violations.push(`multi unit ${u.id} not supported`);
+      if (supportsUnitCivRank(u, true, false) !== false) violations.push(`multi unit ${u.id} alternate unexpectedly supported`);
+      if (supportsUnitCivRank(u, false, true) !== false) violations.push(`multi unit ${u.id} invalidCombat unexpectedly supported`);
       const imp = buildUnitCivRank(ctx, u, 4);
-      expect(imp.rows.length).toBe(u.civs.length);
+      if (imp.rows.length !== u.civs.length) violations.push(`unit ${u.id}: imp rows ${imp.rows.length} !== ${u.civs.length}`);
       for (const age of imp.availableAges) {
-        const res = buildUnitCivRank(ctx, u, age);
-        expect(res.rows.length).toBeGreaterThan(0);
+        const res = age === 4 ? imp : buildUnitCivRank(ctx, u, age);
+        if (res.rows.length <= 0) violations.push(`unit ${u.id} age ${age}: empty rows`);
+        const rowByCiv = new Map<string, (typeof res.rows)[number]>();
         for (const r of res.rows) {
-          expect(Number.isFinite(r.hp)).toBe(true);
-          expect(Number.isFinite(r.totalCost)).toBe(true);
-          expect(Number.isFinite(r.gold)).toBe(true);
-          expect(Number.isFinite(r.bt)).toBe(true);
+          rowByCiv.set(r.civ, r);
+          if (!Number.isFinite(r.hp)) violations.push(`unit ${u.id} age ${age} ${r.civ}: non-finite hp`);
+          if (!Number.isFinite(r.totalCost)) violations.push(`unit ${u.id} age ${age} ${r.civ}: non-finite totalCost`);
+          if (!Number.isFinite(r.gold)) violations.push(`unit ${u.id} age ${age} ${r.civ}: non-finite gold`);
+          if (!Number.isFinite(r.bt)) violations.push(`unit ${u.id} age ${age} ${r.civ}: non-finite bt`);
           for (const { col } of RANK_METRIC_COLS) {
             const v = r[col];
             if (v !== null) {
-              expect(formatRankMetric(col, quantizeRankMetric(col, v))).toBe(formatRankMetric(col, v));
+              const qFmt = formatRankMetric(col, quantizeRankMetric(col, v));
+              const rawFmt = formatRankMetric(col, v);
+              if (qFmt !== rawFmt) violations.push(`unit ${u.id} age ${age} ${r.civ} ${col}: ${qFmt} !== ${rawFmt}`);
             }
           }
         }
         // 冠军胶囊文本与对应最优单元格展示值严格一致
         for (const champ of res.champions) {
           for (const leader of champ.civs) {
-            const row = res.rows.find((x) => x.civ === leader.civ)!;
-            expect(formatRankMetric(champ.col, row[champ.col])).toBe(champ.formattedValue);
+            const row = rowByCiv.get(leader.civ)!;
+            const formatted = formatRankMetric(champ.col, row[champ.col]);
+            if (formatted !== champ.formattedValue) {
+              violations.push(`unit ${u.id} age ${age} ${leader.civ} champ ${champ.col}: ${formatted} !== ${champ.formattedValue}`);
+            }
           }
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it('全库 89 个多文明单位 × 全部适用时代与 duelSide.resolve(..., "f") 数值 100% 一致，且 simTechIds 与 useSimState 校验集 0 偏差', () => {
     const multi = CORE.units.filter((u) => u.civs.length >= 2);
+    const closeTo6 = (a: number, b: number) => Math.abs(a - b) < 5e-7;
+    const eqNumArr = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+    const violations: string[] = [];
     for (const u of multi) {
       const imp = buildUnitCivRank(ctx, u, 4);
       for (const age of imp.availableAges) {
-        const res = buildUnitCivRank(ctx, u, age);
+        const res = age === 4 ? imp : buildUnitCivRank(ctx, u, age);
         for (const row of res.rows) {
+          const tag = `unit ${u.id} civ ${row.civ} age ${age}`;
           const side = resolve(ctx, CORE.unitById, { uid: u.id, civ: row.civ, age, ageSet: true, techs: 'f' }, u.id, 0);
-          expect(isUnavail(side), `unit ${u.id} civ ${row.civ} age ${age}`).toBe(false);
-          if (isUnavail(side)) continue;
-          expect(row.hp).toBeCloseTo(side.S.hp, 6);
-          if (row.atk !== null) expect(row.atk).toBeCloseTo(side.S.atk, 6);
-          if (row.rof !== null) expect(row.rof).toBeCloseTo(side.S.rof, 6);
-          if (row.dps !== null && row.atk !== null && row.rof !== null) expect(row.dps).toBeCloseTo(row.atk / row.rof, 6);
-          expect(row.ma).toBeCloseTo(side.S.ma, 6);
-          expect(row.pa).toBeCloseTo(side.S.pa, 6);
-          if (row.rng !== null) expect(row.rng).toBeCloseTo(side.S.rng, 6);
-          expect(row.spd).toBeCloseTo(side.S.spd, 6);
-          expect(row.totalCost).toBeCloseTo(costSum(side.training.price.cost), 6);
-          expect(row.gold).toBeCloseTo(side.training.price.cost.Gold ?? 0, 6);
-          expect(row.bt).toBeCloseTo(side.S.bt, 6);
-          expect(row.ignoreArmorTech).toBe(side.ignoreArmorTech);
-          expect(row.selTechIds).toEqual([...side.sel].sort((a, b) => a - b));
+          if (isUnavail(side)) {
+            violations.push(`${tag}: duelSide unavailable`);
+            continue;
+          }
+          if (!closeTo6(row.hp, side.S.hp)) violations.push(`${tag}: hp ${row.hp} !== ${side.S.hp}`);
+          if (row.atk !== null && !closeTo6(row.atk, side.S.atk)) violations.push(`${tag}: atk ${row.atk} !== ${side.S.atk}`);
+          if (row.rof !== null && !closeTo6(row.rof, side.S.rof)) violations.push(`${tag}: rof ${row.rof} !== ${side.S.rof}`);
+          if (row.dps !== null && row.atk !== null && row.rof !== null && !closeTo6(row.dps, row.atk / row.rof)) {
+            violations.push(`${tag}: dps ${row.dps} !== ${row.atk / row.rof}`);
+          }
+          if (!closeTo6(row.ma, side.S.ma)) violations.push(`${tag}: ma ${row.ma} !== ${side.S.ma}`);
+          if (!closeTo6(row.pa, side.S.pa)) violations.push(`${tag}: pa ${row.pa} !== ${side.S.pa}`);
+          if (row.rng !== null && !closeTo6(row.rng, side.S.rng)) violations.push(`${tag}: rng ${row.rng} !== ${side.S.rng}`);
+          if (!closeTo6(row.spd, side.S.spd)) violations.push(`${tag}: spd ${row.spd} !== ${side.S.spd}`);
+          const expectedTotalCost = costSum(side.training.price.cost);
+          if (!closeTo6(row.totalCost, expectedTotalCost)) violations.push(`${tag}: totalCost ${row.totalCost} !== ${expectedTotalCost}`);
+          const expectedGold = side.training.price.cost.Gold ?? 0;
+          if (!closeTo6(row.gold, expectedGold)) violations.push(`${tag}: gold ${row.gold} !== ${expectedGold}`);
+          if (!closeTo6(row.bt, side.S.bt)) violations.push(`${tag}: bt ${row.bt} !== ${side.S.bt}`);
+          if (row.ignoreArmorTech !== side.ignoreArmorTech) violations.push(`${tag}: ignoreArmorTech mismatch`);
+          const expectedSel = [...side.sel].sort((a, b) => a - b);
+          if (!eqNumArr(row.selTechIds, expectedSel)) violations.push(`${tag}: selTechIds mismatch`);
 
           // 验证 simTechIds 100% 落入 useSimState 合法集合（含古吉拉 835 对 4/24 的精确过滤）
           const costTechs = applicableSimCostTechs(ctx, u, row.civ);
@@ -104,18 +124,19 @@ describe('#1387 单位详情「各文明满科技对照」纯领域计算引擎'
             mergedAvail.filter((x) => (x.ef || costTechIds.has(x.t.id)) && militaryTechAge(row.civ, x.t.id, x.t.age) <= age).map((x) => x.t.id),
           );
           for (const id of row.simTechIds) {
-            expect(okSim.has(id), `unit ${u.id} civ ${row.civ} age ${age} tech ${id} should be valid in useSimState`).toBe(true);
+            if (!okSim.has(id)) violations.push(`${tag} tech ${id} should be valid in useSimState`);
           }
           const href = buildCivRankSimHref(u.id, row, age);
-          expect(href.endsWith('?tab=sim')).toBe(true);
-          expect(href).not.toContain('civ=');
+          if (!href.endsWith('?tab=sim')) violations.push(`${tag}: href missing ?tab=sim`);
+          if (href.includes('civ=')) violations.push(`${tag}: href contains civ=`);
           const parsed = parseUnitPath(href.split('?')[0]!);
-          expect(parsed?.civ).toBe(row.civ);
-          expect(parsed?.age).toBe(age);
-          expect(parsed?.ids).toEqual(row.simTechIds);
+          if (parsed?.civ !== row.civ || parsed?.age !== age || !eqNumArr(parsed.ids, row.simTechIds)) {
+            violations.push(`${tag}: parsed href mismatch`);
+          }
         }
       }
     }
+    expect(violations).toEqual([]);
     // 明确断言古吉拉 835（刹帝利）对步弓手(4)/弩手(24)不进入 simTechIds
     for (const uid of [4, 24]) {
       const gurjaras = buildUnitCivRank(ctx, uById(uid), 4).rows.find((r) => r.civ === 'Gurjaras')!;

@@ -72,6 +72,109 @@ export interface TechFilterReachability {
   shootingCanFlip: boolean;
 }
 
+const civAgeAvailCache = new WeakMap<
+  GeneralGarrisonContext['core'],
+  WeakMap<
+    GeneralGarrisonContext['trees'],
+    WeakMap<GeneralGarrisonData['units'], WeakMap<object, Map<string, { availEligible: ReadonlySet<number>; availShapeTechs: ReadonlySet<number> }>>>
+  >
+>();
+const EMPTY_UPG_KEY: object = {};
+
+function getCivAgeAvail(
+  ctx: GeneralGarrisonContext,
+  baseConfig: GeneralGarrisonConfig,
+  data: GeneralGarrisonData,
+  status: Record<string, number>,
+  staticIndex: StaticGarrisonIndex,
+  upgradeData: ReturnType<typeof technologyData>,
+): { availEligible: ReadonlySet<number>; availShapeTechs: ReadonlySet<number> } | null {
+  const upgObj: object = upgradeData.unitUpgradeTechs ?? EMPTY_UPG_KEY;
+  if (
+    !Object.isFrozen(ctx.core) ||
+    !Object.isFrozen(data.units) ||
+    (upgradeData.unitUpgradeTechs && !Object.isFrozen(upgradeData.unitUpgradeTechs))
+  ) {
+    return null;
+  }
+  let m1 = civAgeAvailCache.get(ctx.core);
+  if (!m1) {
+    m1 = new WeakMap();
+    civAgeAvailCache.set(ctx.core, m1);
+  }
+  let m2 = m1.get(ctx.trees);
+  if (!m2) {
+    m2 = new WeakMap();
+    m1.set(ctx.trees, m2);
+  }
+  let m3 = m2.get(data.units);
+  if (!m3) {
+    m3 = new WeakMap();
+    m2.set(data.units, m3);
+  }
+  let byKey = m3.get(upgObj);
+  if (!byKey) {
+    byKey = new Map();
+    m3.set(upgObj, byKey);
+  }
+  const scoutId = data.civs[baseConfig.civ]?.startingScoutId ?? '';
+  const key = `${baseConfig.civ}:${baseConfig.age}:${scoutId}`;
+  let entry = byKey.get(key);
+  if (!entry) {
+    const availEligible = new Set<number>();
+    for (const uid of staticIndex.eligibleIds) {
+      if (!isSuppressedGarrisonUnit(ctx, uid, baseConfig, data, status) && unitAvailable(ctx, uid, baseConfig, data, status)) {
+        availEligible.add(uid);
+      }
+    }
+    const availShapeTechs = new Set<number>();
+    if (upgradeData.unitUpgradeTechs) {
+      for (const [k, seeds] of Object.entries(upgradeData.unitUpgradeTechs)) {
+        if (!seeds.length || !availEligible.has(Number(k))) continue;
+        for (const sid of seeds) {
+          let cur: number | null | undefined = sid;
+          while (cur && staticIndex.shapeUpgrades.has(cur) && !availShapeTechs.has(cur)) {
+            availShapeTechs.add(cur);
+            cur = ctx.core.techById[cur]?.pre;
+          }
+        }
+      }
+    }
+    entry = { availEligible, availShapeTechs };
+    byKey.set(key, entry);
+  }
+  return entry;
+}
+
+interface EnabledDynRulesCacheEntry {
+  allEnabledDynRules: GeneralGarrisonRule[];
+  enabledAutoPos: GeneralGarrisonRule[];
+  enabledCondPos: GeneralGarrisonRule[];
+}
+
+const enabledDynRulesCache = new WeakMap<GeneralGarrisonData['conditional'], WeakMap<object, WeakMap<object, EnabledDynRulesCacheEntry>>>();
+
+function getEnabledDynRules(
+  data: GeneralGarrisonData,
+  civData: GeneralGarrisonData['civs'][string],
+  staticIndex: StaticGarrisonIndex,
+  disabled: ReadonlySet<number>,
+): EnabledDynRulesCacheEntry | null {
+  if (!Object.isFrozen(data.conditional) || !Object.isFrozen(civData.automatic) || !Object.isFrozen(civData.disabled)) return null;
+  let m1 = enabledDynRulesCache.get(data.conditional);
+  if (!m1) enabledDynRulesCache.set(data.conditional, (m1 = new WeakMap()));
+  let m2 = m1.get(civData.automatic);
+  if (!m2) m1.set(civData.automatic, (m2 = new WeakMap()));
+  let entry = m2.get(civData.disabled);
+  if (!entry) {
+    const ea = civData.automatic.filter((r) => !disabled.has(r.id));
+    const ec = staticIndex.usefulConditional.filter((r) => !disabled.has(r.id));
+    entry = { allEnabledDynRules: [...ea, ...ec], enabledAutoPos: ea.filter((r) => r.count > 0), enabledCondPos: ec.filter((r) => r.count > 0) };
+    m2.set(civData.disabled, entry);
+  }
+  return entry;
+}
+
 export function prepareTechFilterReachability(
   ctx: GeneralGarrisonContext,
   b: Building,
@@ -103,14 +206,17 @@ export function prepareTechFilterReachability(
   const baseFree = new Set(baseState.selected);
   const baseImplicitShapes = new Set(implicitShapeTechs(ctx, b, baseConfig, upgradeData, shapeUpgrades));
 
-  const availUnitCache = new Map<number, boolean>();
-  const isAvailEligible = (uid: number): boolean => {
-    const cached = availUnitCache.get(uid);
-    if (cached !== undefined) return cached;
-    const ok = eligiblePool.has(uid) && !isSuppressedGarrisonUnit(ctx, uid, baseConfig, data, status) && unitAvailable(ctx, uid, baseConfig, data, status);
-    availUnitCache.set(uid, ok);
-    return ok;
-  };
+  const cachedAvail = getCivAgeAvail(ctx, baseConfig, data, status, staticIndex, upgradeData);
+  const availUnitCache = cachedAvail ? null : new Map<number, boolean>();
+  const isAvailEligible = cachedAvail
+    ? (uid: number): boolean => cachedAvail.availEligible.has(uid)
+    : (uid: number): boolean => {
+        const cached = availUnitCache!.get(uid);
+        if (cached !== undefined) return cached;
+        const ok = eligiblePool.has(uid) && !isSuppressedGarrisonUnit(ctx, uid, baseConfig, data, status) && unitAvailable(ctx, uid, baseConfig, data, status);
+        availUnitCache!.set(uid, ok);
+        return ok;
+      };
   // Fortified Church relic deposits compute power from state.units[VILLAGER_UNIT_ID] directly even if villagers are absent from rosterIds.
   const isRelicPowerHost =
     FORTIFIED_CHURCH_IDS.has(b.id) && !!data.units[VILLAGER_UNIT_ID] && relicIds.some((rid) => unitAvailable(ctx, rid, baseConfig, data, status));
@@ -119,8 +225,8 @@ export function prepareTechFilterReachability(
 
   // Forward-reachable dynamic rules whose readiness can change (never satisfied before their stage ran in baseState,
   // including rules that fired on Pass >= 2 in baseState and may reorder onto an earlier pass when extra techs/shapes are known).
-  const availShapeTechs = new Set<number>();
-  if (upgradeData.unitUpgradeTechs) {
+  const availShapeTechs = cachedAvail ? (cachedAvail.availShapeTechs as Set<number>) : new Set<number>();
+  if (!cachedAvail && upgradeData.unitUpgradeTechs) {
     for (const [key, seeds] of Object.entries(upgradeData.unitUpgradeTechs)) {
       if (!seeds.length || !isAvailEligible(Number(key))) continue;
       for (const sid of seeds) {
@@ -184,14 +290,28 @@ export function prepareTechFilterReachability(
   for (const [indexAge, id] of AGE_TECH_IDS.entries()) {
     if (config.age >= indexAge + 2 && data.ageRules[id]) activeAgeRules.push(data.ageRules[id]!);
   }
-  const allEnabledDynRules: GeneralGarrisonRule[] = [
-    ...civData.automatic.filter((r) => !disabled.has(r.id)),
-    ...staticIndex.usefulConditional.filter((r) => !disabled.has(r.id)),
-  ];
-  const candidateDynRules: GeneralGarrisonRule[] = [
-    ...civData.automatic.filter((r) => !disabled.has(r.id) && r.count > 0 && !hasMinHits(r.requires, r.count, baseState.knownBeforeStage0)),
-    ...staticIndex.usefulConditional.filter((r) => !disabled.has(r.id) && r.count > 0 && !hasMinHits(r.requires, r.count, baseState.knownAfterStage0)),
-  ];
+  let allEnabledDynRules: GeneralGarrisonRule[];
+  let enabledAutoPos: GeneralGarrisonRule[];
+  let enabledCondPos: GeneralGarrisonRule[];
+  const dynCached = getEnabledDynRules(data, civData, staticIndex, disabled);
+  if (dynCached) {
+    allEnabledDynRules = dynCached.allEnabledDynRules;
+    enabledAutoPos = dynCached.enabledAutoPos;
+    enabledCondPos = dynCached.enabledCondPos;
+  } else {
+    const ea = civData.automatic.filter((r) => !disabled.has(r.id));
+    const ec = staticIndex.usefulConditional.filter((r) => !disabled.has(r.id));
+    allEnabledDynRules = [...ea, ...ec];
+    enabledAutoPos = ea.filter((r) => r.count > 0);
+    enabledCondPos = ec.filter((r) => r.count > 0);
+  }
+  const candidateDynRules: GeneralGarrisonRule[] = [];
+  for (const r of enabledAutoPos) {
+    if (!hasMinHits(r.requires, r.count, baseState.knownBeforeStage0)) candidateDynRules.push(r);
+  }
+  for (const r of enabledCondPos) {
+    if (!hasMinHits(r.requires, r.count, baseState.knownAfterStage0)) candidateDynRules.push(r);
+  }
   const knownUpper = new Set<number>([...baseState.known, ...poolIds, ...availShapeTechs, ...availFreeShapeIds]);
   const reachableDynRules: GeneralGarrisonRule[] = [];
   const reachableDynSet = new Set<GeneralGarrisonRule>();

@@ -4,7 +4,7 @@
  */
 import { civByEn } from '../data';
 import { civStatus } from './civStatus';
-import { DAT } from './datEffects';
+import { DAT, getDatTechsVersion } from './datEffects';
 import { RES_ZH } from './ratings';
 import type { SimContext, SimTech } from './simulator';
 import { unitTrainCount } from './trainBatch';
@@ -91,14 +91,42 @@ function costTargetsOfEco(eco: readonly { a?: number; t?: readonly number[] }[])
   return set;
 }
 
+const costTechsByEntityCache = new WeakMap<readonly Tech[], { version: number; byEntity: Map<number, Tech[]> }>();
+
+function costTechsForEntity(techs: readonly Tech[], entityId: number): readonly Tech[] {
+  if (!Object.isFrozen(techs)) return techs;
+  const ver = getDatTechsVersion();
+  let entry = costTechsByEntityCache.get(techs);
+  if (!entry || entry.version !== ver) {
+    const byEntity = new Map<number, Tech[]>();
+    for (const tech of techs) {
+      const eco = DAT.techs[tech.en]?.eco;
+      if (!eco?.length) continue;
+      for (const id of costTargetsOfEco(eco)) {
+        let list = byEntity.get(id);
+        if (!list) {
+          list = [];
+          byEntity.set(id, list);
+        }
+        list.push(tech);
+      }
+    }
+    entry = { version: ver, byEntity };
+    costTechsByEntityCache.set(techs, entry);
+  }
+  return entry.byEntity.get(entityId) ?? [];
+}
+
 /**
  * 收集某文明对当前单位/建筑生效的全部费用科技（跨全时代探测，避免低时代视角误降级为「仅文本」）。
  * 对完全可解码但净差额全为 0 的目标（如 835 刹帝利命中 0 食物消耗的弓箭手）自动过滤。
  */
 export function applicableSimCostTechs(ctx: SimContext, entity: CostEntity, civ: string): SimCostTech[] {
+  const candidates = costTechsForEntity(ctx.techs, entity.id);
+  if (!candidates.length) return [];
   const lit = civStatus(ctx.trees, civ);
   const found: SimCostTech[] = [];
-  for (const tech of ctx.techs) {
+  for (const tech of candidates) {
     if (!lit['t' + tech.id]) continue;
     const eco = DAT.techs[tech.en]?.eco;
     if (!eco?.length || !costTargetsOfEco(eco).has(entity.id) || !tech.civs.includes(civ)) continue;

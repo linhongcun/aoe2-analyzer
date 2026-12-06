@@ -137,7 +137,20 @@ export interface DatFile {
   projectileGuidance?: Record<string, DatProjectileGuidanceScope>;
   combatAbilityBase?: Record<string, number>;
 }
-export const DAT = raw as unknown as DatFile;
+const rawDat = raw as unknown as DatFile;
+let datTechsVersion = 0;
+export const getDatTechsVersion = (): number => datTechsVersion;
+rawDat.techs = new Proxy(rawDat.techs, {
+  set(target, prop, value, receiver) {
+    datTechsVersion++;
+    return Reflect.set(target, prop, value, receiver);
+  },
+  deleteProperty(target, prop) {
+    datTechsVersion++;
+    return Reflect.deleteProperty(target, prop);
+  },
+});
+export const DAT = rawDat;
 
 const NUM = new Set(['hp', 'atk', 'ma', 'pa', 'rng', 'spd', 'los', 'acc', 'minr', 'gar', 'bt', 'barm']);
 /** dat 效果 → 模拟器 Effect。armc 按生成表里的类别名加减护甲，不把它解释成另一种属性。 */
