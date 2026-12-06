@@ -89,7 +89,7 @@ async function unitReferencesVisible657(page: Page) {
     await expect(card.getByRole('link', { name: '打开参考对照', exact: true })).toHaveAttribute('href', `#/duel?${item.query}`);
   }
 }
-async function basicUnit657(page: Page, id: number) {
+async function basicUnit657(page: Page, id: number, options?: { livePreview?: boolean }) {
   const unit = units.find((entry) => entry.id === id)!;
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   const cost = page.locator('[data-t="catalog-cost"]');
@@ -97,8 +97,17 @@ async function basicUnit657(page: Page, id: number) {
   for (const amount of Object.values(unit.cost)) await expect(cost).toContainText(String(amount));
   const stats = page.locator('#unit-core');
   await expect(stats).toBeVisible();
-  for (const key of ['hp', 'atk', 'ma', 'pa', 'rng', 'spd'] as const)
-    await expect(stats.locator(`[data-stat="${key}"] .ud-stat-val`)).toHaveText(key === 'hp' ? formatHp(unit[key]) : String(unit[key]));
+  for (const key of ['hp', 'atk', 'ma', 'pa', 'rng', 'spd'] as const) {
+    const baseText = key === 'hp' ? formatHp(unit[key]) : String(unit[key]);
+    const tile = stats.locator(`[data-stat="${key}"]`);
+    const baseRef = tile.locator('.ud-core-base-ref');
+    if (options?.livePreview && (await baseRef.count()) > 0) {
+      await expect(baseRef).toHaveText(`基础 ${baseText}`);
+      await expect(tile.locator('.ud-stat-val')).toHaveText(/^\d+(?:\.\d+)?$/);
+    } else {
+      await expect(tile.locator('.ud-stat-val')).toHaveText(baseText);
+    }
+  }
 }
 
 test.describe('#657 current 单位详情参考与局部资源', () => {
@@ -251,7 +260,7 @@ for (const width of [360, 375, 390, 1280])
           await expect(page.locator('#unit-related [data-t="unit-related-techs"]')).toBeVisible();
         } else {
           await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
-          await basicUnit657(page, 2552);
+          await basicUnit657(page, 2552, { livePreview: true });
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await page.screenshot({ path: info.outputPath(`champi-unit-${chunk}-${width}-recovered.png`), fullPage: true });
