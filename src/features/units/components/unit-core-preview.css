@@ -178,25 +178,69 @@
 .ud-core-banner.is-bad p {
   color: var(--color-text);
 }
+.ud-core-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+.ud-core-deltas.is-inline {
+  display: inline-flex;
+  margin-top: 0;
+}
+.ud-core-deltas + .ud-stat-sub {
+  margin-top: 4px;
+}
 .ud-core-delta {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  min-height: 20px;
-  margin-left: var(--space-2);
-  padding: 0 6px;
+  gap: 3px;
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   vertical-align: middle;
   white-space: nowrap;
+}
+.ud-core-delta-src {
+  font-weight: 600;
+}
+.ud-core-delta-val {
+  font-weight: 700;
 }
 .ud-core-delta.is-good {
   background: var(--color-good-soft);
   color: var(--color-good);
 }
+.ud-core-delta.is-src-age-auto {
+  border-color: var(--color-border);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+}
+.ud-core-delta.is-src-civ {
+  border-color: transparent;
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.ud-core-delta.is-src-own-team {
+  border-color: transparent;
+  background: var(--color-link-soft);
+  color: var(--color-link);
+}
+.ud-core-delta.is-src-tech {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+/* 减益覆写置于四类来源之后，避免负面效果沿用正向来源色板（issue 1932）。 */
 .ud-core-delta.is-bad {
+  border-color: transparent;
   background: var(--color-bad-soft);
   color: var(--color-bad);
 }
@@ -256,6 +300,7 @@
   color: var(--color-link);
 }
 .ud-core-source-row.is-auto strong {
+  border: 1px solid var(--color-border);
   background: var(--color-tag);
   color: var(--color-text-2);
 }
@@ -326,6 +371,16 @@
   list-style: none;
   color: var(--color-text-2);
   font-size: var(--fs-sm);
+}
+.ud-core-ext-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ud-core-ext-val {
+  color: var(--color-text);
+  font-weight: 700;
 }
 .ud-core-cost-item {
   display: inline-flex;
@@ -417,5 +472,10 @@
   .ud-core-open-sim {
     justify-content: center;
     width: 100%;
+  }
+}
+@media (max-width: 430px) {
+  .ud-core-delta {
+    padding: 1px 6px;
   }
 }

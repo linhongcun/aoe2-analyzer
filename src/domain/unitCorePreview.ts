@@ -22,12 +22,21 @@ import type { Cost, SimStats, StatSet, Tech, Unit } from './types';
 export type UnitCoreMode = 'base' | 'civ-bonus' | 'full-tech';
 export type UnitCoreGridStatKey = 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los';
 export type UnitCoreDeltaTone = 'good' | 'bad';
+export type UnitCoreDeltaSource = 'age-auto' | 'civ' | 'own-team' | 'tech';
+
+export interface UnitCoreDeltaPart {
+  source: UnitCoreDeltaSource;
+  delta: number;
+  deltaText: string;
+  tone: UnitCoreDeltaTone;
+}
 
 export interface UnitCoreStatDelta {
   delta: number;
   deltaText: string;
   tone: UnitCoreDeltaTone;
   baseText: string;
+  parts: UnitCoreDeltaPart[];
 }
 export interface UnitCoreGridStat {
   key: UnitCoreGridStatKey;
@@ -51,15 +60,15 @@ export interface UnitCoreAppliedTech {
   kind: 'stat' | 'cost' | 'both';
 }
 export type UnitCoreExtendedChange =
-  | { kind: 'minr'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone }
-  | { kind: 'acc'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone }
-  | { kind: 'bonus'; vs: string; base: number; value: number; delta: number; tone: UnitCoreDeltaTone }
-  | { kind: 'armc'; cls: string; base: number; value: number; delta: number; tone: UnitCoreDeltaTone }
+  | { kind: 'minr'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone; parts: UnitCoreDeltaPart[] }
+  | { kind: 'acc'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone; parts: UnitCoreDeltaPart[] }
+  | { kind: 'bonus'; vs: string; base: number; value: number; delta: number; tone: UnitCoreDeltaTone; parts: UnitCoreDeltaPart[] }
+  | { kind: 'armc'; cls: string; base: number; value: number; delta: number; tone: UnitCoreDeltaTone; parts: UnitCoreDeltaPart[] }
   | { kind: 'ignore-armor' }
   | { kind: 'bdr'; rate: number; labelText: string }
-  | { kind: 'gar'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone }
+  | { kind: 'gar'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone; parts: UnitCoreDeltaPart[] }
   | { kind: 'cost'; base: Cost; cost: Cost; deltas: CostDelta[]; trainCount: number }
-  | { kind: 'bt'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone };
+  | { kind: 'bt'; base: number; value: number; delta: number; tone: UnitCoreDeltaTone; parts: UnitCoreDeltaPart[] };
 export interface UnitCoreUnmodeledItem {
   kind: 'mechanism' | 'relic' | 'undecoded-cost' | 'unsupported-discount';
   pill: string;
@@ -103,6 +112,10 @@ export interface UnitCorePreviewResult {
 
 const EPSILON = 1e-9;
 const GRID_KEYS: readonly UnitCoreGridStatKey[] = ['hp', 'atk', 'ma', 'pa', 'spd', 'rng', 'los'];
+const DELTA_SOURCE_ORDER: readonly UnitCoreDeltaSource[] = ['age-auto', 'civ', 'own-team', 'tech'];
+const SCALAR_TRACE_KEYS = ['hp', 'atk', 'ma', 'pa', 'spd', 'rng', 'los', 'minr', 'acc', 'gar', 'bt'] as const;
+
+type SourceTotals = Partial<Record<UnitCoreDeltaSource, number>>;
 
 /** 锁定与 SimPanel / UnitCivRank 同源的两位小数舍入。 */
 export function round2(value: number): number {
@@ -147,38 +160,129 @@ export function visibleStatsEqual(unit: Unit, before: StatSet, after: StatSet): 
   return statVisibleEqual(unit, before, after);
 }
 
-function deltaOf(before: number, after: number, inverse = false, suffix = '', hp = false): UnitCoreStatDelta | null {
+function stepDeltaSource(step: SimStep): UnitCoreDeltaSource | null {
+  if (step.source === '时代与单位特殊规则') return 'age-auto';
+  if (step.source.startsWith('文明加成：') || step.source.startsWith('科技触发的文明加成：')) return 'civ';
+  if (step.source.startsWith('本方常驻团队加成：')) return 'own-team';
+  return step.techId !== undefined ? 'tech' : null;
+}
+function addSourceDelta(bucket: SourceTotals, source: UnitCoreDeltaSource, diff: number): void {
+  if (Math.abs(diff) > EPSILON) bucket[source] = (bucket[source] ?? 0) + diff;
+}
+function collectStatSourceTotals(steps: readonly SimStep[]) {
+  const scalar: Record<string, SourceTotals> = {};
+  const bonus: Record<string, SourceTotals> = {};
+  const armc: Record<string, SourceTotals> = {};
+  for (const step of steps) {
+    const source = stepDeltaSource(step);
+    if (!source) continue;
+    for (const key of SCALAR_TRACE_KEYS) {
+      const diff = step.after[key] - step.before[key];
+      if (Math.abs(diff) > EPSILON) addSourceDelta((scalar[key] ??= {}), source, diff);
+    }
+    if (step.before.rofx > 0 && step.after.rofx > 0) {
+      const diff = step.after.rof / step.after.rofx - step.before.rof / step.before.rofx;
+      if (Math.abs(diff) > EPSILON) addSourceDelta((scalar.rof ??= {}), source, diff);
+    }
+    for (const key of unionKeys(step.before.bonus, step.after.bonus)) {
+      const diff = (step.after.bonus[key] ?? 0) - (step.before.bonus[key] ?? 0);
+      if (Math.abs(diff) > EPSILON) addSourceDelta((bonus[key] ??= {}), source, diff);
+    }
+    for (const key of unionKeys(step.before.armc, step.after.armc)) {
+      const diff = (step.after.armc[key] ?? 0) - (step.before.armc[key] ?? 0);
+      if (Math.abs(diff) > EPSILON) addSourceDelta((armc[key] ??= {}), source, diff);
+    }
+  }
+  return { scalar, bonus, armc };
+}
+function formatDeltaText(delta: number, suffix: string, hp: boolean): string {
+  return hp ? `${delta > 0 ? '+' : ''}${formatHp(delta)}${suffix}` : signedText(delta, suffix);
+}
+/** 按最大余数法（0.01 分制）调和各来源分项差值，保证分项之和与总净差值严格守恒。 */
+function reconcileDeltaParts(totals: SourceTotals | undefined, totalDelta: number, inverse: boolean, suffix: string, hp: boolean): UnitCoreDeltaPart[] {
+  const positiveGood = !inverse;
+  const toPart = (source: UnitCoreDeltaSource, delta: number): UnitCoreDeltaPart => ({
+    source,
+    delta,
+    deltaText: formatDeltaText(delta, suffix, hp),
+    tone: delta > 0 === positiveGood ? 'good' : 'bad',
+  });
+  const active: { source: UnitCoreDeltaSource; rawCents: number; cents: number; inexact: boolean }[] = [];
+  for (const source of DELTA_SOURCE_ORDER) {
+    const raw = totals?.[source] ?? 0;
+    if (Math.abs(raw) <= EPSILON) continue;
+    const rawCents = raw * 100;
+    active.push({ source, rawCents, cents: Math.round(round2(raw) * 100), inexact: Math.abs(rawCents - Math.round(rawCents)) > 1e-6 });
+  }
+  const totalCents = Math.round(totalDelta * 100);
+  if (active.length === 0 || totalCents === 0) return [];
+  if (active.length === 1) return [toPart(active[0]!.source, totalDelta)];
+  let diff = totalCents - active.reduce((sum, item) => sum + item.cents, 0);
+  while (diff !== 0) {
+    const step = diff > 0 ? 1 : -1;
+    let bestIdx = -1;
+    let bestRank = -1;
+    let bestScore = -Infinity;
+    for (let i = 0; i < active.length; i++) {
+      const item = active[i]!;
+      const aligned = (item.rawCents - item.cents) * step;
+      const rank = item.inexact && aligned > 1e-6 ? 2 : item.inexact ? 1 : 0;
+      if (rank > bestRank || (rank === bestRank && aligned > bestScore + 1e-9)) {
+        bestRank = rank;
+        bestScore = aligned;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) break;
+    active[bestIdx]!.cents += step;
+    diff -= step;
+  }
+  return active.filter((item) => item.cents !== 0).map((item) => toPart(item.source, round2(item.cents / 100)));
+}
+function deltaOf(before: number, after: number, totals: SourceTotals | undefined, inverse = false, suffix = '', hp = false): UnitCoreStatDelta | null {
   if (Math.abs(after - before) <= EPSILON) return null;
   const delta = round2(round2(after) - round2(before));
   if (delta === 0) return null;
   const positiveGood = !inverse;
   return {
     delta,
-    deltaText: hp ? `${delta > 0 ? '+' : ''}${formatHp(delta)}${suffix}` : signedText(delta, suffix),
+    deltaText: formatDeltaText(delta, suffix, hp),
     tone: delta > 0 === positiveGood ? 'good' : 'bad',
     baseText: `${hp ? formatHp(round2(before)) : fmtTrim2(before)}${suffix}`,
+    parts: reconcileDeltaParts(totals, delta, inverse, suffix, hp),
   };
 }
-function simpleChange(kind: 'minr' | 'acc' | 'gar' | 'bt', before: number, after: number): Extract<UnitCoreExtendedChange, { kind: typeof kind }> | null {
+function simpleChange(
+  kind: 'minr' | 'acc' | 'gar' | 'bt',
+  before: number,
+  after: number,
+  totals: SourceTotals | undefined,
+): Extract<UnitCoreExtendedChange, { kind: typeof kind }> | null {
   const inverse = kind === 'minr' || kind === 'bt';
-  const d = deltaOf(before, after, inverse);
+  const suffix = kind === 'acc' ? '%' : kind === 'bt' ? ' 秒' : '';
+  const d = deltaOf(before, after, totals, inverse, suffix);
   if (!d) return null;
-  return { kind, base: before, value: after, delta: d.delta, tone: d.tone } as Extract<UnitCoreExtendedChange, { kind: typeof kind }>;
+  return { kind, base: before, value: after, delta: d.delta, tone: d.tone, parts: d.parts } as Extract<UnitCoreExtendedChange, { kind: typeof kind }>;
 }
 function unionKeys(base: Record<string, number>, value: Record<string, number>): string[] {
   const out = Object.keys(base);
   for (const key of Object.keys(value).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))) if (!out.includes(key)) out.push(key);
   return out;
 }
-function dictChanges(kind: 'bonus' | 'armc', base: Record<string, number>, value: Record<string, number>): UnitCoreExtendedChange[] {
+function dictChanges(
+  kind: 'bonus' | 'armc',
+  base: Record<string, number>,
+  value: Record<string, number>,
+  totalsByKey: Record<string, SourceTotals>,
+): UnitCoreExtendedChange[] {
   const out: UnitCoreExtendedChange[] = [];
   for (const key of unionKeys(base, value)) {
-    const d = deltaOf(base[key] ?? 0, value[key] ?? 0);
+    const d = deltaOf(base[key] ?? 0, value[key] ?? 0, totalsByKey[key]);
     if (!d) continue;
     out.push(
       kind === 'bonus'
-        ? { kind, vs: key, base: base[key] ?? 0, value: value[key] ?? 0, delta: d.delta, tone: d.tone }
-        : { kind, cls: key, base: base[key] ?? 0, value: value[key] ?? 0, delta: d.delta, tone: d.tone },
+        ? { kind, vs: key, base: base[key] ?? 0, value: value[key] ?? 0, delta: d.delta, tone: d.tone, parts: d.parts }
+        : { kind, cls: key, base: base[key] ?? 0, value: value[key] ?? 0, delta: d.delta, tone: d.tone, parts: d.parts },
     );
   }
   return out;
@@ -327,6 +431,7 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
     }));
   const uniqueCivPassives = [...new Set(civPassives)];
 
+  const sourceTotals = collectStatSourceTotals(steps);
   const grid = {} as Record<UnitCoreGridStatKey, UnitCoreGridStat>;
   for (const key of GRID_KEYS) {
     const value = simStats[key];
@@ -334,7 +439,7 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
       key,
       value,
       valueText: key === 'hp' ? formatHp(value) : fmtTrim2(value),
-      delta: key === 'atk' && !hasAttack ? null : deltaOf(base[key], value, false, '', key === 'hp'),
+      delta: key === 'atk' && !hasAttack ? null : deltaOf(base[key], value, sourceTotals.scalar[key], false, '', key === 'hp'),
     };
   }
   const rofApplicable = hasAttack && unit.rof > 0;
@@ -343,15 +448,15 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
     applicable: rofApplicable,
     value: simStats.rof,
     valueText: fmtTrim2(simStats.rof),
-    delta: rofApplicable ? deltaOf(base.rof, simStats.rof, true, rofSuffix) : null,
+    delta: rofApplicable ? deltaOf(base.rof, simStats.rof, sourceTotals.scalar.rof, true, rofSuffix) : null,
   };
 
   const extendedChanges: UnitCoreExtendedChange[] = [];
   for (const row of [
-    simpleChange('minr', base.minr, simStats.minr),
-    simpleChange('acc', base.acc, simStats.acc),
-    ...dictChanges('bonus', base.bonus, simStats.bonus),
-    ...dictChanges('armc', base.armc, simStats.armc),
+    simpleChange('minr', base.minr, simStats.minr, sourceTotals.scalar.minr),
+    simpleChange('acc', base.acc, simStats.acc, sourceTotals.scalar.acc),
+    ...dictChanges('bonus', base.bonus, simStats.bonus, sourceTotals.bonus),
+    ...dictChanges('armc', base.armc, simStats.armc, sourceTotals.armc),
   ]) {
     if (row) extendedChanges.push(row);
   }
@@ -359,7 +464,7 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
   if (clampBonusDamageResistance(simStats.bdr) > clampBonusDamageResistance(base.bdr) + EPSILON) {
     extendedChanges.push({ kind: 'bdr', rate: simStats.bdr, labelText: formatBdrPercent(simStats.bdr) });
   }
-  const gar = simpleChange('gar', base.gar, simStats.gar);
+  const gar = simpleChange('gar', base.gar, simStats.gar, sourceTotals.scalar.gar);
   if (gar) extendedChanges.push(gar);
   if (!isSubform && effectiveCost?.deltas.length) {
     extendedChanges.push({
@@ -370,7 +475,7 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
       trainCount: unitTrainCount(unit),
     });
   }
-  const bt = !isSubform && base.bt > 0 ? simpleChange('bt', base.bt, simStats.bt) : null;
+  const bt = !isSubform && base.bt > 0 ? simpleChange('bt', base.bt, simStats.bt, sourceTotals.scalar.bt) : null;
   if (bt) extendedChanges.push(bt);
 
   const qualifier =

@@ -190,7 +190,7 @@ test.describe('单位详情单文明入口与持续生产带参闭环', () => {
     await page.locator('.cp-panel [role="option"][data-civ="Franks"]').click();
     await expect(page.locator('#unit-core-title')).toBeFocused();
     await expect(page.locator('#unit-core [data-stat="hp"] .ud-stat-val .num').first()).toHaveText('120');
-    await expect(page.locator('#unit-core [data-stat="hp"] .ud-core-delta')).toHaveText('+20');
+    await expect(page.locator('#unit-core [data-stat="hp"] .ud-core-delta')).toHaveText('文明被动 +20');
     await expect(page.locator('[data-t="unit-core-civ-badge"]')).toContainText('法兰克');
 
     // A5：直点页顶不跳屏且焦点回 #unitciv
