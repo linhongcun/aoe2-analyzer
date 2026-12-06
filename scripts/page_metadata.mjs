@@ -103,8 +103,8 @@ for (const c of read('civs')) {
 }
 for (const f of readdirSync(path.join(root, 'data/game/build-orders')).filter((f) => f.endsWith('.json'))) {
   const b = read('build-orders/' + f.slice(0, -5));
-  add(`/builds/${b.id}`, b.name.zh, b.summary, {
-    route: `/builds?bo=${encodeURIComponent(b.id)}`,
+  add(`/sandbox/${b.id}`, b.name.zh, b.summary, {
+    route: `/sandbox?bo=${encodeURIComponent(b.id)}`,
     kind: 'build',
     stats: [
       ['目标村民', b.target.vils],

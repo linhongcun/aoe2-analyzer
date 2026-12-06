@@ -49,11 +49,11 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
 
   it('分组顺序、文案、快捷入口与懒加载清单准确收口', () => {
     expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'reference']);
-    expect(HOME_GROUPS.find((g) => g.key === 'economy')!.sections.map((s) => s.key)).toContain('builds');
+    expect(HOME_GROUPS.find((g) => g.key === 'economy')!.sections.map((s) => s.key)).toContain('sandbox');
     expect(HOME_GROUPS.find((g) => g.key === 'reference')!.sections.map((s) => s.key)).toEqual(['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
 
-    expect(SEARCH_QUICK_KEYS).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
-    expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
+    expect(SEARCH_QUICK_KEYS).toEqual(['sandbox', 'duel', 'production', 'simulator', 'compare', 'civs']);
+    expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['sandbox', 'duel', 'production', 'simulator', 'compare', 'civs']);
     expect(QUICK_TOOL_KEYS).toEqual(['duel', 'production', 'simulator', 'compare']);
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare']);
 
@@ -64,11 +64,11 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
   });
 
   it('buildsPath 仅编码有效文明参数并忽略空白', () => {
-    expect(buildsPath()).toBe('/builds');
-    expect(buildsPath('')).toBe('/builds');
-    expect(buildsPath('   ')).toBe('/builds');
-    expect(buildsPath('Mongols')).toBe('/builds?civ=Mongols');
-    expect(buildsPath(' Franks ')).toBe('/builds?civ=Franks');
+    expect(buildsPath()).toBe('/sandbox');
+    expect(buildsPath('')).toBe('/sandbox');
+    expect(buildsPath('   ')).toBe('/sandbox');
+    expect(buildsPath('Mongols')).toBe('/sandbox?civ=Mongols');
+    expect(buildsPath(' Franks ')).toBe('/sandbox?civ=Franks');
   });
 
   it('BuildContext 严格守卫：纯退役参数不渲染空 nav，有效 civ/bo 保持保留入口', () => {
@@ -89,12 +89,12 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
 
     const withBo = renderCtx('bo=scouts-18&civ=Mongols&from=matchup');
     expect(withBo).toContain('href="/civ/Mongols"');
-    expect(withBo).toContain('href="/builds?civ=Mongols"');
+    expect(withBo).toContain('href="/sandbox?civ=Mongols"');
     expect(withBo).toContain('查看全部开局');
     expect(withBo).not.toContain('回对局助手');
 
     const boOnly = renderCtx('bo=scouts-18');
-    expect(boOnly).toContain('href="/builds"');
+    expect(boOnly).toContain('href="/sandbox"');
     expect(boOnly).toContain('查看全部开局');
     expect(boOnly).not.toContain('href="/civ/');
   });
@@ -148,7 +148,7 @@ describe('#1754 下线对局助手与 3 个情境卡子页', () => {
     }
 
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(searchPy)).toHaveLength(298);
+    expect(Object.keys(searchPy)).toHaveLength(297);
     expect(pageMetadata['/trade-income']).toBeUndefined();
     expect(searchPy['商路供给']).toBeUndefined();
     expect(pageMetadata['/team-bonuses']).toBeUndefined();

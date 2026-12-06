@@ -11,8 +11,8 @@ const destinations = [...ALL, { path: '/about-data', label: '关于数据' }];
 const first = (path: string) => suggestRoutes(path, destinations)[0]?.path;
 describe('#315 404 页「你是不是要找」容错', () => {
   it.each([
-    ['/buildorder', '/builds'],
-    ['/build-orders', '/builds'],
+    ['/buildorder', '/sandbox'],
+    ['/build-orders', '/sandbox'],
   ])('%s 第 1 条建议是 %s', (input, want) => {
     expect(first(input)).toBe(want);
   });

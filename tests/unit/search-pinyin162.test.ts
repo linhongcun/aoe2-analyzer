@@ -138,6 +138,7 @@ describe('#162 B 加成和页面拼音（沿用 #159 排序）', () => {
     }
     const pyJson = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
     expect(pyJson['产能与开局']).toBeUndefined();
+    expect(pyJson['沙盘与产能']).toBeUndefined();
     expect(pyJson['建造与金流']).toBeUndefined();
     expect(pyJson['团队加成']).toBeUndefined();
   });

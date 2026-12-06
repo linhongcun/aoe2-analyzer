@@ -56,7 +56,7 @@ export function shareUrl(i: Pick<ShareInput, 'siteRoot' | 'boId' | 'civEn' | 'di
   const q = [...(i.civEn ? [`civ=${encodeURIComponent(i.civEn)}`] : [])];
   if (i.dist !== i.defaultDist) q.push(`dist=${i.dist}`);
   if (!i.house) q.push('house=0');
-  return `${i.siteRoot.replace(/\/?$/, '/')}builds/${encodeURIComponent(i.boId)}/${q.length ? '?' + q.join('&') : ''}`;
+  return `${i.siteRoot.replace(/\/?$/, '/')}sandbox/${encodeURIComponent(i.boId)}/${q.length ? '?' + q.join('&') : ''}`;
 }
 
 export function buildShareCard(i: ShareInput): ShareCardModel {

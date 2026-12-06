@@ -113,11 +113,11 @@ test('开局真实路径还原设置，复制链接保留当前步骤', async ({
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('builds/scouts-18/?civ=Franks&dist=7&house=0&step=3');
   await expect(page.getByRole('list', { name: '时间线', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/#\/builds\?/);
+  await expect(page).toHaveURL(/#\/sandbox\?/);
   await page.getByRole('button', { name: '复制链接', exact: true }).filter({ visible: true }).click();
   const url = await page.evaluate(() => navigator.clipboard.readText());
   const parsed = new URL(url);
-  expect(parsed.pathname).toMatch(/\/builds\/scouts-18\/$/);
+  expect(parsed.pathname).toMatch(/\/sandbox\/scouts-18\/$/);
   expect(parsed.searchParams.get('civ')).toBe('Franks');
   expect(parsed.searchParams.get('dist')).toBe('7');
   expect(parsed.searchParams.get('house')).toBe('0');

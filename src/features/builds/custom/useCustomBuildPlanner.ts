@@ -38,8 +38,8 @@ function onlyTopBarDiffers(a: string, b: string): boolean {
   return pa.toString() === pb.toString();
 }
 
-/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，跨收藏对照保活。 */
-export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'custom' | 'compare' = 'custom') {
+/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，跨 A/B 实验台保活。 */
+export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'custom' | 'ab' = 'custom') {
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
@@ -52,6 +52,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const [draft, setDraft] = useState(initial.draft);
   const [notices, setNotices] = useState(initial.notices);
   const [unknown, setUnknown] = useState(initial.unknown);
+  const [preservedFuture, setPreservedFuture] = useState(initial.preservedFutureParams);
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [recalcNotice, setRecalcNotice] = useState<RecalcNoticeMeta | null>(null);
@@ -63,6 +64,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   }, [activeMode]);
   const draftRef = useRef(draft);
   const unknownRef = useRef(unknown);
+  const preservedFutureRef = useRef(preservedFuture);
   const bundleRef = useRef(bundle);
   const setSpRef = useRef(setSp);
   const didInitialSolve = useRef(false);
@@ -77,7 +79,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
 
   const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, replace = true, forceModeCustom = false) => {
     if (!forceModeCustom && activeModeRef.current !== 'custom') return;
-    const query = encodeCustomBuildQuery(nextDraft, { generated, unknown: unknownRef.current });
+    const query = encodeCustomBuildQuery(nextDraft, {
+      generated,
+      unknown: unknownRef.current,
+      preservedFutureParams: preservedFutureRef.current,
+    });
     lastUrl.current = query;
     setSpRef.current(query, { replace });
   }, []);
@@ -151,9 +157,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [],
   );
 
-  /** 首次打开带目标键的分享链接时异步自动重放。 */
+  /** 首次打开带目标键的分享链接时异步自动重放；冷开 mode=ab 时跳过以免误解与篡改 URL。 */
   useEffect(() => {
-    if (!initial.hasPlanKeys || didInitialSolve.current) return;
+    if (activeMode === 'ab' || !initial.hasPlanKeys || didInitialSolve.current) return;
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current || didInitialSolve.current) return;
@@ -161,11 +167,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       executeSolve(initial.draft, { focus: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [initial, executeSolve]);
+  }, [activeMode, initial, executeSolve]);
 
-  /** 未自动求解时函数式清理无效或孤立 herd 参数，保留 notices 且不与外层 map/tier 清理竞态。 */
+  /** 未自动求解时函数式清理无效或孤立 herd 参数，保留 notices 且不与外层 map/tier 清理竞态；mode=ab 下跳过。 */
   useEffect(() => {
-    if (!initial.shouldCleanHerd || initial.hasPlanKeys) return;
+    if (activeMode === 'ab' || !initial.shouldCleanHerd || initial.hasPlanKeys) return;
     setSpRef.current(
       (prev) => {
         if (!prev.has('herd')) return prev;
@@ -176,35 +182,15 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       },
       { replace: true },
     );
-  }, [initial.shouldCleanHerd, initial.hasPlanKeys]);
+  }, [activeMode, initial.shouldCleanHerd, initial.hasPlanKeys]);
 
   /** 外部 URL 变更（步骤 01 切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
+    if (activeMode === 'ab') return;
     const current = sp.toString();
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
     lastUrl.current = current;
-    if (activeModeRef.current === 'compare') {
-      if (onlyTopBarDiffers(prev, current)) {
-        const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-        const nextMap = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
-        const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
-        const reconciled = reconcileDraftForCivAge(ctx, {
-          ...copyDraft(draftRef.current),
-          civ: nextCiv,
-          mapId: nextMap.mapId,
-          tier: nextMap.tier,
-          herd: nextHerd,
-        });
-        draftRef.current = reconciled.draft;
-        setDraft(reconciled.draft);
-        if (bundleRef.current && encodeCustomBuildQuery(bundleRef.current.draft) !== encodeCustomBuildQuery(reconciled.draft)) {
-          bundleRef.current = null;
-          setBundle(null);
-        }
-      }
-      return;
-    }
     const rawHerd = sp.get('herd');
     const nextMapForCheck = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
     const hasDirtyHerd = rawHerd !== null && (nextMapForCheck.mapId !== 'arena' || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
@@ -248,6 +234,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       unknownRef.current = decoded.unknown;
       setUnknown(decoded.unknown);
+      preservedFutureRef.current = decoded.preservedFutureParams;
+      setPreservedFuture(decoded.preservedFutureParams);
       setNotices([...decoded.notices, ...reconciled.notices]);
       setInvalidSplits({});
       draftRef.current = reconciled.draft;
@@ -271,7 +259,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, parse, ctx, executeSolve]);
+  }, [activeMode, sp, parse, ctx, executeSolve]);
 
   const updateDraft = useCallback(
     (
@@ -422,7 +410,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const marketLimit = useMemo(() => checkCustomMarketLimits(draft.market), [draft.market]);
   const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
-  const shareQuery = useMemo(() => encodeCustomBuildQuery(draft, { generated: true, unknown }), [draft, unknown]);
+  const shareQuery = useMemo(
+    () => encodeCustomBuildQuery(draft, { generated: true, unknown, preservedFutureParams: preservedFuture }),
+    [draft, unknown, preservedFuture],
+  );
   return {
     draft,
     notices,
@@ -434,6 +425,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     marketLimit,
     isDirty,
     shareQuery,
+    unknown,
+    preservedFuture,
     markSplitInvalid,
     updateDraft,
     applyPreset,

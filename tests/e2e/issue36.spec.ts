@@ -54,10 +54,10 @@ test('issue 36：护甲类别与新手关键词可从全局搜索打开', async 
   for (const q of ['新手', '快攻']) {
     await page.keyboard.press('Control+k');
     await input.fill(q);
-    const builds = hits.filter({ has: page.locator('b', { hasText: /^开局流程$/ }) });
+    const builds = hits.filter({ has: page.locator('b', { hasText: /^沙盘$/ }) });
     await expect(builds).toBeVisible();
     await builds.click();
-    await expect(page).toHaveURL(/#\/builds$/);
+    await expect(page).toHaveURL(/#\/sandbox$/);
   }
   await page.keyboard.press('Control+k');
   await input.fill('绞盘弩');

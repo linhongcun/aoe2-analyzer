@@ -3,23 +3,38 @@ import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
-import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
+import { formatMapEnvLabel, extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
 import { isMapHerdPresetId } from '../../../domain/mapHerdPresets';
-import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { evaluateBuildMineDepletion, type BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
 import { MODEL_VERSION, simulateBuild, type BuildTimeline, type Res, type Stock, type UpgradeData } from '../../../domain/buildSim';
+import { simSupport } from '../../../domain/simSupport';
 import {
   planCustomBuild,
+  type CustomBuildOverrides,
   type CustomBuildPlanResult,
   type MarketStrategy,
   type NormalizedCustomBuildGoal,
   type PopSnapshot,
 } from '../../../domain/customBuildPlanner';
 import { mmss } from '../timelineModel';
-import type { PlannerContext } from './plannerAdapter';
+import type { CustomBuildDraft } from './customBuildCodec';
+import { planDraft, type PlannerContext } from './plannerAdapter';
 import { currentDataPatchLabel, isSavedBuildVersionMismatch, type SavedCustomBuild } from './savedBuildsStore';
 
-export type CompareSlotSource = { kind: 'current' } | { kind: 'saved'; id: string } | { kind: 'template'; boId: string; civ: string };
+export type CompareSlotSource =
+  | { kind: 'current' }
+  | { kind: 'saved'; id: string }
+  | {
+      kind: 'template';
+      boId: string;
+      civ: string;
+      mapId?: string | null;
+      tier?: DistanceTier;
+      dist?: number;
+      house?: boolean;
+    }
+  | { kind: 'sandbox_custom'; draft: CustomBuildDraft; label?: string; savedId?: string };
 
 export interface ComparableConditions {
   civ: string;
@@ -37,8 +52,9 @@ export interface ComparableConditions {
 
 export interface CompareSlotSnapshot {
   source: CompareSlotSource;
-  kind: 'current' | 'saved' | 'template';
+  kind: 'current' | 'saved' | 'template' | 'sandbox_custom';
   label: string;
+  calcBasisLabel?: string;
   targetAge: 2 | 3 | 4;
   feasible: boolean;
   versionMismatch: boolean;
@@ -67,8 +83,11 @@ export interface CompareMetricRow {
   note?: string;
 }
 
+export type BuiltinCompareMetricGroupId = 'mineCap' | 'ages' | 'clickPop' | 'milestones' | 'idle' | 'market' | 'stock' | 'villagers';
+export type CompareMetricGroupId = BuiltinCompareMetricGroupId | 'harassment' | 'macroHorizon' | (string & {});
+
 export interface CompareMetricGroup {
-  id: 'mineCap' | 'ages' | 'clickPop' | 'milestones' | 'idle' | 'market' | 'stock' | 'villagers';
+  id: CompareMetricGroupId;
   title: string;
   summaryDiff: string;
   summaryTone: CompareTone;
@@ -115,13 +134,27 @@ function stockAtAge(tl: BuildTimeline, targetAge: 2 | 3 | 4): { stepIndex: numbe
   };
 }
 
+export function countDraftOverrides(ov: CustomBuildOverrides | undefined): number {
+  if (!ov) return 0;
+  let count = 0;
+  if (ov.feudalClickVils !== undefined) count += 1;
+  if (ov.feudalAddedVils !== undefined) count += 1;
+  if (ov.castleAddedVils !== undefined) count += 1;
+  if (ov.stoneStartVil !== undefined) count += 1;
+  if (ov.goldStartVil !== undefined) count += 1;
+  if (ov.heavyBuilders !== undefined) count += 1;
+  count += Object.keys(ov.phaseSplits ?? {}).length;
+  return count;
+}
+
 function snapshotFromCustom(
   source: CompareSlotSource,
-  kind: 'current' | 'saved',
+  kind: 'current' | 'saved' | 'sandbox_custom',
   label: string,
   res: CustomBuildPlanResult,
   versionMismatch = false,
   savedDataPatch?: string,
+  calcBasisLabel?: string,
 ): CompareSlotSnapshot {
   const goal = res.goal as NormalizedCustomBuildGoal;
   const tl = res.timeline;
@@ -159,10 +192,14 @@ function snapshotFromCustom(
   const berriesCount = goal.mapFood?.berries ?? 6;
   const deerCount = goal.mapFood?.deerCount ?? 0;
 
+  const ovCount = countDraftOverrides(goal.overrides);
+  const resolvedBasis = calcBasisLabel ?? (ovCount > 0 ? `自由推演 · 含手动微调（${ovCount} 项）` : '自由推演 · 引擎求解');
+
   return {
     source,
     kind,
     label,
+    calcBasisLabel: resolvedBasis,
     targetAge,
     feasible: res.status === 'feasible',
     versionMismatch,
@@ -208,11 +245,39 @@ function buildUpgrades(ctx: PlannerContext): UpgradeData {
   return Object.fromEntries(ctx.core.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
 }
 
-function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string): CompareSlotSnapshot | null {
+export interface TemplateSnapshotEnv {
+  readonly mapId?: string | null;
+  readonly tier?: DistanceTier;
+  readonly dist?: number;
+  readonly house?: boolean;
+}
+
+export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string, env?: TemplateSnapshotEnv): CompareSlotSnapshot | null {
   const bo = buildOrders.find((x) => x.id === boId);
   if (!bo) return null;
   const targetAge = (bo.target.age === 2 ? 2 : bo.target.age === 4 ? 4 : 3) as 2 | 3 | 4;
-  const tl = simulateBuild(bo, civ, ctx.eco ?? ECO, buildUpgrades(ctx), { walkTiles: 4, autoHouses: true }, { includeAgeClickPop: true });
+  const simCiv = civ && civ !== 'Generic' && simSupport(civ) ? civ : 'Generic';
+  const mapModel = env?.mapId ? (getMapPhysicalModel(env.mapId) ?? null) : null;
+  const mapId = mapModel ? mapModel.mapId : null;
+  const tier: DistanceTier = mapModel ? (env?.tier ?? 'typical') : 'typical';
+  const walkTiles = env?.dist ?? 4;
+  const autoHouses = env?.house ?? true;
+  const siteDistances = extractMapSiteDistances(mapModel, tier);
+  const mineCaps = mapNominalMineCaps(mapModel);
+  const simParams = siteDistances ? { walkTiles, autoHouses, siteDistances } : { walkTiles, autoHouses };
+  const tl = simulateBuild(bo, simCiv, ctx.eco ?? ECO, buildUpgrades(ctx), simParams, {
+    includeAgeClickPop: true,
+    ...(mineCaps ? { mineCaps } : {}),
+  });
+  const mineReport =
+    mapModel && tl.mineralExtraction
+      ? evaluateBuildMineDepletion({
+          mapId: mapModel.mapId,
+          mapName: mapModel.name,
+          extraction: tl.mineralExtraction,
+          allowExtrapolation: false,
+        })
+      : null;
   const ageOf = (k: 'feudal' | 'castle' | 'imperial') => tl.ageUps.find((x) => x.age === k);
   const popOf = (k: 'feudal' | 'castle' | 'imperial'): PopSnapshot | null => {
     const row = ageOf(k);
@@ -227,23 +292,24 @@ function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string): C
   const bottlenecks = tl.anomalies.filter((a) => (a.waitSec ?? a.to - a.from) >= 2).length;
 
   return {
-    source: { kind: 'template', boId, civ },
+    source: { kind: 'template', boId, civ, mapId, tier, dist: walkTiles, house: autoHouses },
     kind: 'template',
     label: `${bo.name.zh}（${civZhOf(civ)}）`,
+    calcBasisLabel: '经典步骤实算',
     targetAge,
     feasible: !tl.anomalies.some((a) => a.type === 'timeout'),
     versionMismatch: false,
     conditions: {
       civ,
       civZh: civZhOf(civ),
-      mapId: null,
-      mapLabel: '通用标准陆图',
-      walkTiles: 4,
+      mapId,
+      mapLabel: formatMapEnvLabel(mapId, tier),
+      walkTiles,
       naturalFood: '社区模板默认流程',
-      autoHouses: true,
+      autoHouses: tl.noHouses ? false : autoHouses,
       marketStrategy: '不使用市场',
     },
-    mineReport: null,
+    mineReport,
     ages: { feudal: ageOf('feudal')?.reachAt ?? null, castle: ageOf('castle')?.reachAt ?? null, imperial: ageOf('imperial')?.reachAt ?? null },
     clickPops: { feudal: popOf('feudal'), castle: popOf('castle'), imperial: popOf('imperial') },
     milestones: { buildingStartAt: null, buildingDoneAt: null, feudalLastUnitDoneAt: null, imperialFirstUnitDoneAt: null },
@@ -289,5 +355,17 @@ export function resolveCompareSlot(input: {
     const mismatch = isSavedBuildVersionMismatch(item, MODEL_VERSION, currentDataPatchLabel());
     return snapshotFromCustom(source, 'saved', item.name, result, mismatch, item.savedDataPatch);
   }
-  return snapshotFromTemplate(ctx, source.boId, source.civ);
+  if (source.kind === 'sandbox_custom') {
+    const result = planDraft(ctx, source.draft);
+    const ovCount = countDraftOverrides(source.draft.overrides);
+    const basis = ovCount > 0 ? `自由推演 · 含手动微调（${ovCount} 项）` : '自由推演 · 引擎求解';
+    const fallbackLabel = source.draft.civ === 'Generic' ? '自由推演（通用文明）' : `自由推演（${civZhOf(source.draft.civ)}）`;
+    return snapshotFromCustom(source, 'sandbox_custom', source.label ?? fallbackLabel, result, false, undefined, basis);
+  }
+  return snapshotFromTemplate(ctx, source.boId, source.civ, {
+    mapId: source.mapId ?? null,
+    tier: source.tier ?? 'typical',
+    dist: source.dist ?? 4,
+    house: source.house ?? true,
+  });
 }

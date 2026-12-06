@@ -98,14 +98,15 @@ test('issue 1781: 6 大经济建造工具页 Kicker、施工滑块芯片、圣�
   const kickers = [
     ['/production', 'PRODUCTION & COST'],
     ['/eco-payoff', 'ECO TECH PAYOFF'],
-    ['/builds', 'BUILD ORDERS'],
+    ['/sandbox', /^SANDBOX/],
     ['/construction', 'MULTI-BUILDER'],
     ['/relic-income', 'RELIC INCOME'],
     ['/market', 'MARKET BUDGET'],
   ] as const;
   for (const [route, expected] of kickers) {
     await openThemed(page, route, { width: 1280, height: 800 }, 'light');
-    await expect(page.locator('.ds-kicker').first()).toHaveText(expected);
+    if (expected instanceof RegExp) await expect(page.locator('.ds-kicker').first()).toHaveText(expected);
+    else await expect(page.locator('.ds-kicker').first()).toHaveText(expected);
   }
 
   // 多人施工：滑块 + 芯片同步、>12 钳位、非法输入零 console.error 与 201 超界保护

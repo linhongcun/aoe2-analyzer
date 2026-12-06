@@ -143,24 +143,23 @@ test('issue 1868 #/builds 竞技场预设继承、墙内矿四态与 +60m 外推
   await expect.poll(() => hashQuery(page).get('tier')).toBe('min');
   await expect(mineCard).toContainText('竞技场 1v1 · 偏近档位');
 
-  // 保存本地收藏并切到收藏对照
+  // 保存本地收藏并切到 A/B 对照工作台
   await page.getByRole('button', { name: '保存方案' }).first().click();
   await page.locator('#cbo-save-input').fill('孟加拉 竞技场拍堡');
   await page.getByRole('button', { name: '确认保存' }).click();
-  await page.getByRole('tab', { name: /收藏对照/ }).click();
+  await page.getByRole('tab', { name: /A\/B 对照/ }).click();
 
   await expect(page.locator('.cbo-saved-card')).toContainText('竞技场 1v1 · 偏近');
-  await page.locator('#cbo-cmp-slot-a').selectOption('current');
-  await page.locator('#cbo-cmp-slot-b').selectOption('template:fast-castle-knights');
-  await expect(page.locator('.cbo-cmp-cond')).toContainText('地图环境（竞技场 1v1 · 偏近 vs 通用标准陆图）');
+  await page.locator('.cbo-saved-card').first().getByRole('button', { name: '设为 A' }).click();
+  await expect(page.locator('.cbo-cmp-table')).toContainText('墙内安全矿上限核对');
+
+  // 在 B 侧切换地图为通用标准陆图，A 保持竞技场 1v1 偏近，形成跨地图墙内矿对照
+  await page.getByRole('group', { name: '对照组 B 地图' }).getByRole('button', { name: '通用标准陆图', exact: true }).click();
+  await expect(page.locator('.cbo-cmp-cond')).toContainText('地图与站距（A：竞技场 1v1 · 偏近 / B：通用标准陆图）');
   await expect(page.locator('.cbo-cmp-table')).toContainText('墙内安全矿上限核对');
   await expect(page.locator('.cbo-cmp-table')).toContainText('不适用（无墙内上限）');
 
-  // R1 P1-3：在收藏对照 Tab 下切换顶部地图环境为通用标准陆图，Slot A 必须实时重算而非读旧 bundle.result
-  await page.getByTestId('build-map-env-bar').getByRole('radio', { name: '通用标准陆图' }).click();
-  await expect(page.locator('.cbo-cmp-table')).not.toContainText('墙内安全矿上限核对');
-
-  // 载入竞技场收藏应切回自定义规划并还原 map=arena&tier=min
+  // 载入竞技场收藏应切回自由推演并还原 map=arena&tier=min
   await page.locator('.cbo-saved-card').getByRole('button', { name: '载入' }).click();
   await expect.poll(() => hashQuery(page).get('map')).toBe('arena');
   await expect.poll(() => hashQuery(page).get('tier')).toBe('min');
@@ -183,13 +182,13 @@ test('issue 1868 无水体模板阻断与双纠偏、未建模地图横幅防瞬
   await expect(conflict).toHaveAttribute('role', 'alert');
   await expect(page.getByRole('list', { name: '时间线' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /分享/ })).toHaveCount(0);
-  await conflict.getByRole('button', { name: '切回通用标准陆图继续模拟' }).click();
+  await conflict.getByRole('button', { name: '切回通用标准陆图并载入' }).click();
   await expect.poll(() => hashQuery(page).get('map')).toBeNull();
   await expect(page.getByRole('list', { name: '时间线' })).toBeVisible();
 
   // 一键改为竞技场适用速城模板
   await page.goto('./#/builds?bo=hybrid-fish-18&map=arena');
-  await page.getByTestId('build-map-conflict-card').getByRole('button', { name: '改为竞技场适用速城模板' }).click();
+  await page.getByTestId('build-map-conflict-card').getByRole('button', { name: '改用竞技场速城暴经济场景' }).click();
   await expect.poll(() => hashQuery(page).get('bo')).toBe('fast-castle-boom');
   await expect.poll(() => hashQuery(page).get('map')).toBe('arena');
   await expect(page.getByTestId('build-mine-depletion-card')).toBeVisible();

@@ -27,7 +27,7 @@ beforeAll(async () => {
 const CASES = [
   ['持续', 'production-legacy', '持续生产'],
   ['市场', 'market', '市场买卖'],
-  ['开局', 'builds', '开局流程'],
+  ['沙盘', 'sandbox', '沙盘'],
 ] as const;
 const top = (q: string, n = 3) => search(items, q).slice(0, n);
 
@@ -96,26 +96,32 @@ describe('#297 对照：中英文、拼音与别名能力保留（f856c9e 值）
     ['continuous production', 'production-legacy'],
     ['continuous', 'production-legacy'],
     ['market', 'market'],
-    ['build order', 'builds'],
+    ['build order', 'sandbox'],
     ['chixu', 'production-legacy'],
     ['cxsc', 'production-legacy'],
     ['shichang', 'market'],
-    ['kaiju', 'builds'],
-    ['kjlc', 'builds'],
+    ['kaiju', 'sandbox'],
+    ['kjlc', 'sandbox'],
+    ['沙盘', 'sandbox'],
+    ['sandbox', 'sandbox'],
+    ['shapan', 'sandbox'],
     ['持续', 'production-legacy'],
     ['持续生产', 'production-legacy'],
     ['市场买卖', 'market'],
-    ['开局流程', 'builds'],
+    ['开局流程', 'sandbox'],
   ];
   for (const [q, id] of KEEP)
     it(`「${q}」第 1 名仍是 page:${id}`, () => {
       expect(`${top(q, 1)[0]?.kind}:${top(q, 1)[0]?.id}`).toBe(`page:${id}`);
     });
+  it('「开局」：沙盘页面仍在前 3 名', () => {
+    expect(top('开局', 3).map((r) => `${r.kind}:${r.id}`)).toContain('page:sandbox');
+  });
   it('「市场」：建筑「市场」（名称完全匹配）仍在前 3 名', () => {
     expect(top('市场').map((r) => `${r.kind}:${r.zh}`)).toContain('building:市场');
   });
-  it('「时间」「市场」「开局」的加成仍能搜到（不是把加成删掉）', () => {
-    for (const [q] of CASES)
+  it('「持续」「市场」「开局」的加成仍能搜到（不是把加成删掉）', () => {
+    for (const q of ['持续', '市场', '开局'])
       expect(
         search(items, q).some((r) => r.kind === 'bonus'),
         q,

@@ -6,9 +6,9 @@ const TOOLS = [
   { group: 'combat', name: '科技模拟器', href: '#/simulator' },
   { group: 'combat', name: '攻城拆建筑', href: '#/siege' },
   { group: 'combat', name: '驻军回血', href: '#/garrison-healing' },
+  { group: 'economy', name: '沙盘', href: '#/sandbox' },
   { group: 'economy', name: '生产与费用', href: '#/production' },
   { group: 'economy', name: '经济科技收益', href: '#/eco-payoff' },
-  { group: 'economy', name: '开局流程', href: '#/builds' },
   { group: 'economy', name: '多人施工', href: '#/construction' },
   { group: 'economy', name: '圣物收益', href: '#/relic-income' },
   { group: 'economy', name: '市场买卖', href: '#/market' },
@@ -83,7 +83,7 @@ test('issue 1832 四态筛选、条件化组头、无障碍层级与 18 项落�
         await expect(region.locator('h3.sr-only')).toHaveText(state.title);
       }
       if (state.key === 'economy') {
-        await expect(catalog.locator('.home-subgroup-title')).toHaveText(['产能与开局 · 3 项', '建造与金流 · 3 项']);
+        await expect(catalog.locator('.home-subgroup-title')).toHaveText(['沙盘与产能 · 3 项', '建造与金流 · 3 项']);
       }
 
       const headingLevels = await page
@@ -274,17 +274,17 @@ test('issue 1832 真实键盘导航、焦点环零裁切、悬停态与减弱动
   ]) {
     await openHome(page, viewport);
     const economyTab = page.locator('#home-tab-economy');
-    const productionCard = page.locator('[data-testid="home-catalog"] a[href="#/production"]');
+    const firstEconomyCard = page.locator('[data-testid="home-catalog"] a[href="#/sandbox"]');
 
     if (viewport.width === 1280) {
-      const before = await productionCard.evaluate((element) => {
+      const before = await firstEconomyCard.evaluate((element) => {
         const style = getComputedStyle(element);
         return { borderColor: style.borderColor, backgroundColor: style.backgroundColor };
       });
-      await productionCard.hover();
+      await firstEconomyCard.hover();
       await expect
         .poll(async () =>
-          productionCard.evaluate((element) => {
+          firstEconomyCard.evaluate((element) => {
             const style = getComputedStyle(element);
             return `${style.borderColor}|${style.backgroundColor}`;
           }),
@@ -308,8 +308,8 @@ test('issue 1832 真实键盘导航、焦点环零裁切、悬停态与减弱动
     await expect(economyTab).toHaveAttribute('aria-selected', 'true');
 
     await page.keyboard.press('Tab');
-    await expect(productionCard).toBeFocused();
-    const focusReport = await productionCard.evaluate((element) => {
+    await expect(firstEconomyCard).toBeFocused();
+    const focusReport = await firstEconomyCard.evaluate((element) => {
       const style = getComputedStyle(element);
       const clippedAncestors: string[] = [];
       let current = element.parentElement;
@@ -335,16 +335,15 @@ test('issue 1832 真实键盘导航、焦点环零裁切、悬停态与减弱动
     await page.keyboard.press('Shift+Tab');
     await expect(economyTab).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(productionCard).toBeFocused();
+    await expect(firstEconomyCard).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#\/production$/);
-    await expect(page.getByRole('heading', { level: 1, name: '持续生产', exact: true })).toBeVisible();
-    await expect(page.locator('#production-summary-title')).toHaveText('村民配置摘要');
+    await expect(page).toHaveURL(/#\/sandbox$/);
+    await expect(page.getByRole('heading', { level: 1, name: '沙盘', exact: true })).toBeVisible();
 
     await page.goto('./#/');
     await expect(page.locator('[data-testid="home-catalog"] .home-card')).toHaveCount(18);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const duration = await productionCard.evaluate((element) => parseFloat(getComputedStyle(element).transitionDuration));
+    const duration = await firstEconomyCard.evaluate((element) => parseFloat(getComputedStyle(element).transitionDuration));
     expect(duration).toBeLessThanOrEqual(0.01);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   }

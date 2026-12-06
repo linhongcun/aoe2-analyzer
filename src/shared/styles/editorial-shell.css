@@ -223,6 +223,19 @@ footer.editorial-footer :is(a, button, summary):focus-visible { outline: 2px sol
   header.topbar.editorial-topbar .nitem > .ic,
   header.topbar.editorial-topbar .tools-panel .nitem .ic { display: block; width: 18px; height: 18px; margin-right: 0; flex: none; }
   header.topbar.editorial-topbar .nitem.on { background: var(--color-route-current); color: var(--color-on-route-current); }
+  /* issue 1953：移动抽屉 01 百科与沙盘中，沙盘跨两列与前 6 项拼齐，点开菜单一次直达。 */
+  header.topbar.editorial-topbar .ngroup > .nitem[data-t='sandbox'] {
+    grid-column: 1 / -1;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    font-weight: 600;
+  }
+  header.topbar.editorial-topbar .ngroup > .nitem[data-t='sandbox'] .ic { color: var(--color-accent); }
+  header.topbar.editorial-topbar .ngroup > .nitem[data-t='sandbox'].on {
+    border-color: var(--color-accent);
+    background: var(--color-route-current);
+    color: var(--color-on-route-current);
+  }
   header.topbar.editorial-topbar .drawer-quick { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-1) 0; }
   header.topbar.editorial-topbar .drawer-quick-item { position: relative; display: flex; align-items: center; gap: var(--space-2); min-height: 44px; min-width: 0; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); font-size: var(--fs-sm); font-weight: 500; line-height: 1.25; text-decoration: none; white-space: nowrap; }
   header.topbar.editorial-topbar .drawer-quick-item .ic { flex: none; width: 18px; height: 18px; color: var(--color-accent); }

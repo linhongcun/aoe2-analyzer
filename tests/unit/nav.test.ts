@@ -6,6 +6,8 @@ import {
   ALL,
   FUTURE,
   HOME_GROUPS,
+  PRIMARY_NAV_KEYS,
+  PRIMARY_NAV_SECTIONS,
   QUICK_TOOL_KEYS,
   QUICK_TOOL_SECTIONS,
   SEARCH_QUICK_SECTIONS,
@@ -21,12 +23,12 @@ import { NavItem } from '../../src/app/nav/NavItem';
 import Home from '../../src/features/home/components/Home';
 
 const visibleWiki = WIKI.filter((s) => !s.hideNav);
-const visibleWikiKeys = new Set(visibleWiki.map((s) => s.key));
 const home = () => renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(Home)));
 
 describe('导航与首页入口 #272 / Issue 1282', () => {
-  it('顶部保留紧凑的百科快捷入口', () => {
+  it('顶部保留紧凑的百科与沙盘一级快捷入口', () => {
     expect(visibleWiki.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
+    expect(PRIMARY_NAV_SECTIONS.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'sandbox']);
   });
 
   it('文明登记路径与主导航 Link 均直达列表', () => {
@@ -44,14 +46,14 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     expect(TOOL_GROUPS.flatMap((group) => group.sections).find((s) => s.key === 'civs')?.path).toBe('/civs');
   });
 
-  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 5 个百科项并保留其余 13 项', () => {
+  it('每个已上线页面在首页渲染至少一个入口；桌面工具菜单去重顶栏 6 个一级入口并保留其余 12 项', () => {
     const html = home();
     const menu = TOOL_GROUPS.flatMap((group) => group.sections);
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
     const active = ALL.filter((s) => s.status !== 'planned');
     for (const s of active) {
       expect(html, s.key).toContain(`href="${s.path}"`);
-      if (visibleWikiKeys.has(s.key)) {
+      if (PRIMARY_NAV_KEYS.has(s.key)) {
         expect(menuHtml, `${s.key} 不应在桌面工具菜单重复`).not.toContain(`href="${s.path}"`);
       } else {
         expect(menuHtml, s.key).toContain(`href="${s.path}"`);
@@ -62,7 +64,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ).toBe(true);
       expect(sectionOf(s.path)?.key, s.path).toBe(s.key);
     }
-    expect(active.filter((s) => !visibleWikiKeys.has(s.key))).toHaveLength(13);
+    expect(active.filter((s) => !PRIMARY_NAV_KEYS.has(s.key))).toHaveLength(12);
     expect(menuHtml).not.toContain('tools-footer');
   });
 
@@ -72,7 +74,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '资料与对比']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
         ['duel', 'simulator', 'siege', 'garrison-healing'],
-        ['production', 'eco-payoff', 'builds', 'construction', 'relic-income', 'market'],
+        ['sandbox', 'production', 'eco-payoff', 'construction', 'relic-income', 'market'],
         ['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
       ]);
       for (const group of groups) {
@@ -80,7 +82,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
         expect(group.sections.length).toBeGreaterThan(0);
         expect(html).toContain(group.title);
         for (const s of group.sections) expect(s.group, s.key).toBe(group.key);
-        const deduped = group.sections.filter((s) => !visibleWikiKeys.has(s.key));
+        const deduped = group.sections.filter((s) => !PRIMARY_NAV_KEYS.has(s.key));
         const icons = deduped.map((s) => s.icon);
         expect(new Set(icons).size, `${group.key} 组内图标不应重复: ${icons.join(', ')}`).toBe(icons.length);
       }
@@ -90,32 +92,33 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
 
     const economy = HOME_GROUPS.find((g) => g.key === 'economy')!;
     expect(economy.subgroups?.map((sg) => [sg.key, sg.title, sg.sections.map((s) => s.key)])).toEqual([
-      ['capacity', '产能与开局', ['production', 'eco-payoff', 'builds']],
+      ['capacity', '沙盘与产能', ['sandbox', 'production', 'eco-payoff']],
       ['build-gold', '建造与金流', ['construction', 'relic-income', 'market']],
     ]);
-    const drawerEconomy = economy.sections.filter((s) => !WIKI_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
+    const drawerEconomy = economy.sections.filter((s) => !PRIMARY_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key));
     expect(splitGroupSubgroups(economy, drawerEconomy)?.map((sg) => [sg.key, sg.sections.map((s) => s.key)])).toEqual([
-      ['capacity', ['eco-payoff', 'builds']],
+      ['capacity', ['eco-payoff']],
       ['build-gold', ['construction', 'relic-income', 'market']],
     ]);
     expect(splitGroupSubgroups(HOME_GROUPS[0]!, HOME_GROUPS[0]!.sections)).toBeNull();
   });
 
-  it('全局搜索空态 5 项直达列表从登记表单源派生且全部已上线', () => {
-    expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['duel', 'production', 'simulator', 'compare', 'civs']);
+  it('全局搜索空态 6 项直达列表从登记表单源派生且全部已上线', () => {
+    expect(SEARCH_QUICK_SECTIONS.map((s) => s.key)).toEqual(['sandbox', 'duel', 'production', 'simulator', 'compare', 'civs']);
     for (const s of SEARCH_QUICK_SECTIONS) {
       expect(s.status).toBeUndefined();
       expect(s.lane).toMatch(/^(wiki|tool|secondary)$/);
     }
   });
 
-  it('WIKI_NAV_KEYS 与常用工具 4 项单源派生且不含一级百科项', () => {
+  it('WIKI_NAV_KEYS / PRIMARY_NAV_KEYS 与常用工具 4 项单源派生且不含一级入口项', () => {
     expect([...WIKI_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
+    expect([...PRIMARY_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'sandbox']);
     expect(QUICK_TOOL_KEYS).toEqual(['duel', 'production', 'simulator', 'compare']);
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(QUICK_TOOL_KEYS);
     for (const s of QUICK_TOOL_SECTIONS) {
       expect(s.status).toBeUndefined();
-      expect(WIKI_NAV_KEYS.has(s.key)).toBe(false);
+      expect(PRIMARY_NAV_KEYS.has(s.key)).toBe(false);
     }
   });
 
@@ -175,7 +178,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('navPlacement 把快捷页状态归入常用工具，隐藏百科与普通工具归入折叠组', () => {
+  it('navPlacement 把快捷页状态归入常用工具，沙盘归入 primary，隐藏百科与普通工具归入折叠组', () => {
     for (const path of ['/duel', '/production', '/simulator', '/compare']) {
       expect(navPlacement(path).type, path).toBe('quick');
     }
@@ -183,6 +186,7 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
       ['/', 'home', null],
       ['/civs', 'wiki', null],
       ['/civ/Franks', 'wiki', null],
+      ['/sandbox', 'primary', null],
       ['/about-data', 'none', null],
       ['/matchup', 'none', null],
       ['/matchup/ops1754-unknown', 'none', null],
@@ -195,11 +199,12 @@ describe('导航与首页入口 #272 / Issue 1282', () => {
     }
   });
 
-  it('移动抽屉分组剔除 4 个常用工具后恰为 9 项且 href 不重复', () => {
+  it('移动抽屉分组剔除 6 个一级入口与 4 个常用工具后恰为 8 项且 href 不重复', () => {
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/', drawerOpen: true })));
     const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(hrefs).toHaveLength(9);
-    expect(new Set(hrefs).size).toBe(9);
+    expect(hrefs).toHaveLength(8);
+    expect(new Set(hrefs).size).toBe(8);
     for (const section of QUICK_TOOL_SECTIONS) expect(hrefs).not.toContain(section.path);
+    expect(hrefs).not.toContain('/sandbox');
   });
 });

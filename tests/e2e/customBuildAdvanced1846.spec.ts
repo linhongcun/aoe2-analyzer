@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { readUnitOptionTexts } from './helpers/unitOptionPicker';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
-const customTab = (page: Page) => page.getByRole('tab', { name: /自定义规划/ });
-const compareTab = (page: Page) => page.getByRole('tab', { name: /收藏对照/ });
-const templateTab = (page: Page) => page.getByRole('tab', { name: /经典模板/ });
+const customTab = (page: Page) => page.getByRole('tab', { name: /自由推演/ });
+const compareTab = (page: Page) => page.getByRole('tab', { name: /A\/B 对照/ });
+const templateTab = (page: Page) => page.getByRole('tab', { name: /经典场景/ });
 
 async function pickCiv(page: Page, en: string, zh: string) {
   await page.locator('#bociv').click();
@@ -137,13 +137,12 @@ test('issue 1846 本地收藏持久化、同名冲突二选一、坏条目隔离
   await page.locator('.cbo-saved-card').first().getByRole('button', { name: '删除' }).click();
   await expect(page.locator('.cbo-saved-card')).toHaveCount(2);
 
-  // 5. 自定义 vs 社区模板 7 组对照（第 7 组分民不硬减）+ 交换 A/B
-  await page.locator('#cbo-cmp-slot-b').selectOption('template:fast-castle-knights');
+  // 5. 在 A/B 工作台将收藏设为 A、预设模板设为对照或调节变量验证 7 组对照 + 交换 A/B
+  await page.locator('.cbo-saved-card').first().getByRole('button', { name: '设为 A' }).click();
   await expect(page.locator('.cbo-cmp-table')).toContainText('1. 各时代到达时间');
   await expect(page.locator('.cbo-cmp-table')).toContainText('7. 落地分民配比');
-  await expect(page.locator('.cbo-cmp-table')).toContainText('口径不同不硬减');
   const beforeHeaderA = await page.locator('.cbo-cmp-table thead th').nth(1).innerText();
-  await page.getByRole('button', { name: '交换 A/B' }).click();
+  await page.getByTestId('sbx-swap').click();
   const afterHeaderB = await page.locator('.cbo-cmp-table thead th').nth(2).innerText();
   expect(afterHeaderB).toContain(beforeHeaderA.replace('方案 A · ', ''));
 

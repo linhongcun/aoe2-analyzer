@@ -122,7 +122,7 @@ describe('issue 1829 / 1934 文明页头主操作与右栏「准备一局」去�
     expect(saxonsHtml).toContain('role="group"');
     expect(saxonsHtml).toContain('aria-labelledby="civ-profile-tools-title"');
     expect(saxonsHtml).toContain('data-testid="civ-profile-tool-builds"');
-    expect(saxonsHtml).toContain('href="/builds?civ=Saxons"');
+    expect(saxonsHtml).toContain('href="/sandbox?civ=Saxons"');
     expect(saxonsHtml).toContain('开局流程</span> <span class="civ-tool-desc">看升时代时点与分步配村</span>');
     expect(saxonsHtml).toContain('data-testid="civ-profile-tool-production"');
     expect(saxonsHtml).toContain('href="/production?civ=Saxons"');

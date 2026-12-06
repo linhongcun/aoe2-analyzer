@@ -15,6 +15,7 @@ function scale(id: string, vils: number, age: number) {
 export function BuildOrderCard({
   order,
   to,
+  abPath,
   meta,
   timePending = false,
   feasible = true,
@@ -25,6 +26,7 @@ export function BuildOrderCard({
 }: {
   order: BuildOrder;
   to: string;
+  abPath: string;
   meta?: ListMeta;
   timePending?: boolean;
   feasible?: boolean;
@@ -105,6 +107,12 @@ export function BuildOrderCard({
         </p>
       </div>
       <div className="bo-catalog-actions">
+        {!waterConflict && (
+          <Link className={`bo-catalog-ab${feasible ? '' : ' is-secondary'}`} to={abPath} data-t="bo-launch-ab">
+            <Icon name="scale" />
+            <span>{feasible ? '载入基线 A 发起 A/B 实验' : '作经济参考载入 A/B'}</span>
+          </Link>
+        )}
         <Link className={feasible && !waterConflict ? 'bo-catalog-go' : 'bo-catalog-go is-secondary'} to={to}>
           {waterConflict ? '查看冲突说明' : feasible ? '查看时间线' : '仍查看通用步骤'}
         </Link>

@@ -14,8 +14,13 @@ export const PAGE_META = readValidatedJson(raw, validateMetadata, '分享元信�
 export const SITE_NAME = '帝国时代 II 分析器';
 export function pageKey(pathname: string, search = '') {
   const p = pathname.replace(/\/+$/, '') || '/';
-  const bo = new URLSearchParams(search).get('bo');
-  if (p === '/builds' && bo && PAGE_META[`/builds/${bo}`]) return `/builds/${bo}`;
+  const lower = p.toLowerCase();
+  if (lower === '/sandbox' || lower === '/builds') {
+    const sp = new URLSearchParams(search);
+    const bo = sp.get('bo');
+    if (sp.get('mode') !== 'ab' && bo && PAGE_META[`/sandbox/${bo}`]) return `/sandbox/${bo}`;
+    return '/sandbox';
+  }
   if (PAGE_META[p]) return p;
   if (p.startsWith('/unit/')) return p.split('/').slice(0, 3).join('/');
   return '/';
@@ -29,9 +34,15 @@ export function pageKey(pathname: string, search = '') {
 export function canonicalMetaKey(pattern: string | undefined, pathname: string, search = '') {
   const p = pathname.replace(/\/+$/, '') || '/';
   const staticPattern = pattern && !/[:*]/.test(pattern) ? pattern : undefined;
-  if (staticPattern === '/builds' || (!staticPattern && p.toLowerCase() === '/builds')) {
-    const bo = new URLSearchParams(search).get('bo');
-    if (bo && PAGE_META[`/builds/${bo}`]) return `/builds/${bo}`;
+  const isSandbox =
+    staticPattern === '/sandbox' ||
+    staticPattern === '/builds' ||
+    (!staticPattern && (p.toLowerCase() === '/sandbox' || p.toLowerCase() === '/builds'));
+  if (isSandbox) {
+    const sp = new URLSearchParams(search);
+    const bo = sp.get('bo');
+    if (sp.get('mode') !== 'ab' && bo && PAGE_META[`/sandbox/${bo}`]) return `/sandbox/${bo}`;
+    return '/sandbox';
   }
   if (staticPattern) return staticPattern;
   if ((pattern?.startsWith('/unit') || p.toLowerCase().startsWith('/unit/')) && p.toLowerCase().startsWith('/unit/')) return p.split('/').slice(0, 3).join('/');
@@ -44,7 +55,7 @@ export function sharePageUrl(pathname: string, search: string, base: string, can
   const key = canonical ?? pageKey(pathname, search);
   const url = new URL(key === '/' ? './' : `.${key}/`, base);
   const params = new URLSearchParams(search);
-  if (key.startsWith('/builds/')) params.delete('bo');
+  if (key.startsWith('/sandbox/')) params.delete('bo');
   url.search = params.toString();
   // 保留旧单位链接中附带的配置；爬虫仍读取单位静态页。
   if (pathname.toLowerCase().startsWith('/unit/') && pathname !== key) url.hash = pathname + search;

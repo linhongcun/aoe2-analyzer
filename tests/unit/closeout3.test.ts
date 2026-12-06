@@ -51,7 +51,7 @@ describe('#3 收尾：推荐文明标「加成未计入」', () => {
 
 describe('#3 收尾：首页不再写开局「开发中」', () => {
   it('工具卡与首页都不提时间轴开发中', () => {
-    expect(TOOLS.find((s) => s.key === 'builds')!.desc).not.toMatch(/开发中/);
+    expect(TOOLS.find((s) => s.key === 'sandbox')!.desc).not.toMatch(/开发中/);
     expect(readFileSync('src/features/home/components/Home.tsx', 'utf8')).not.toContain('开局时间轴');
   });
 });
@@ -84,10 +84,10 @@ describe('#3 收尾：搜索提示带上常用检索词', () => {
     const homeSource = readFileSync('src/features/home/components/Home.tsx', 'utf8');
     expect(homeSource).not.toContain('搜索文明、单位、科技、经济回本…');
     expect(homeSource).not.toContain('home-search');
-    expect(readFileSync('src/features/search/components/CommandPalette.tsx', 'utf8')).toContain('搜索文明、单位、科技、页面、开局');
+    expect(readFileSync('src/features/search/components/CommandPalette.tsx', 'utf8')).toContain('搜索文明、单位、科技、沙盘、开局');
   });
   it('开局搜索结果直达对应时间线', () => {
-    expect(readFileSync('src/features/search/hooks.ts', 'utf8')).toContain('href: `/builds?bo=${b.id}`');
+    expect(readFileSync('src/features/search/hooks.ts', 'utf8')).toContain('href: `/sandbox?bo=${b.id}`');
   });
 });
 

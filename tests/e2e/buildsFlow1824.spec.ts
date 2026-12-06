@@ -27,11 +27,11 @@ async function expectCleanLayout(page: Page) {
 
 test('#1824 AC1 通用目录两步式，选择法兰克后置顶适配并按法兰克重算', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('./#/builds');
-  await expect(page.getByRole('heading', { name: '开局流程', exact: true })).toBeVisible();
-  await expect(page.getByText('先选择文明，再挑选经典模板、按目标生成自定义开局，或收藏多套方案并排对照。')).toBeVisible();
+  await page.goto('./#/sandbox');
+  await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
+  await expect(page.getByText('先选文明与地图环境，再浏览预置经典场景、自由推演开局，或一键固定基线做单变量 A/B 对照。')).toBeVisible();
   await expect(page.locator('#bo-step1-title')).toHaveText('选择文明');
-  await expect(page.locator('#bo-step2-title')).toHaveText('选择开局战术');
+  await expect(page.locator('#bo-step2-title')).toHaveText('推演工作区');
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(8);
   await expect(page.locator('[data-t="bo-time"]')).toHaveCount(8);
   await expect(page.locator('[data-t="bo-basis"]')).toHaveCount(8);
@@ -98,7 +98,7 @@ test('#1824 AC2 马普切只有三套可执行，不推荐斥候骑兵；匈奴�
 
 test('#1824 文明详情进入目录自动携带文明', async ({ page }) => {
   await page.goto('./#/civ/Franks');
-  await page.getByRole('link', { name: '开局流程' }).first().click();
+  await page.getByTestId('civ-tool-builds').click();
   await expect.poll(() => hashQuery(page).get('civ')).toBe('Franks');
   await expect(page.locator('#bociv')).toContainText('法兰克');
   await expect(page.getByText('法兰克 · 8 套可用')).toBeVisible();

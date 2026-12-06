@@ -48,7 +48,7 @@ describe('#1753 下线手填复盘、团战分工、开一局与开局跟练', (
 
     const economyGroup = SECTION_GROUPS.find((group) => group.key === 'economy');
     const referenceGroup = SECTION_GROUPS.find((group) => group.key === 'reference');
-    expect(economyGroup?.order).toContain('builds');
+    expect(economyGroup?.order).toContain('sandbox');
     expect(referenceGroup?.order).toEqual(['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
 
     const teamFit = PAGES.find((entry) => entry.key === 'team-fit');
@@ -76,7 +76,7 @@ describe('#1753 下线手填复盘、团战分工、开一局与开局跟练', (
       const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: [`/builds?bo=${order.id}`] }, h(BuildTimelineView, { orders: buildOrders })));
       expect(html, order.id).toContain('class="tl-back-nav"');
       expect(html, order.id).toContain('class="tl-back-btn"');
-      expect(html, order.id).toContain('返回开局列表');
+      expect(html, order.id).toContain('返回沙盘列表');
       expect(html, order.id).not.toContain('专注跟练');
       expect(html, order.id).not.toContain('打印步骤单');
       expect(html, order.id).toContain('aria-label="开局来源与估算限制"');

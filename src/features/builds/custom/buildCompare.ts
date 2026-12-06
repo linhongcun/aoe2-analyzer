@@ -8,16 +8,29 @@ import {
   COMPARE_RES_ZH,
   resolveCompareSlot,
   type BuildComparisonReport,
+  type BuiltinCompareMetricGroupId,
   type ComparableConditions,
   type CompareMetricGroup,
+  type CompareMetricGroupId,
   type CompareMetricRow,
   type CompareSlotSnapshot,
   type CompareSlotSource,
   type CompareTone,
 } from './buildCompareSlots';
+import type { SandboxInputDiffItem } from './sandboxAbTypes';
 
 export { resolveCompareSlot };
-export type { BuildComparisonReport, ComparableConditions, CompareMetricGroup, CompareMetricRow, CompareSlotSnapshot, CompareSlotSource, CompareTone };
+export type {
+  BuildComparisonReport,
+  BuiltinCompareMetricGroupId,
+  ComparableConditions,
+  CompareMetricGroup,
+  CompareMetricGroupId,
+  CompareMetricRow,
+  CompareSlotSnapshot,
+  CompareSlotSource,
+  CompareTone,
+};
 
 const fmtTime = (sec: number | null, empty = '未达到') => (sec === null ? empty : `约 ${mmss(sec)}`);
 const fmtPop = (p: PopSnapshot | null) => (p === null ? '未达到' : `${p.villagers} 民 / ${p.totalPop} 人口`);
@@ -76,28 +89,43 @@ const fmtMineInflection = (report: BuildMineDepletionReport | null): string => {
   return parts.length ? parts.join(' · ') : '60 分钟内未触顶';
 };
 
-export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnapshot): BuildComparisonReport {
+export interface CompareBuildsOptions {
+  readonly inputDiffs?: readonly SandboxInputDiffItem[];
+  readonly extraGroups?: readonly CompareMetricGroup[];
+}
+
+export function compareBuilds(
+  slotA: CompareSlotSnapshot,
+  slotB: CompareSlotSnapshot,
+  options?: CompareBuildsOptions,
+): BuildComparisonReport {
   const conditionDiffs: string[] = [];
-  if (slotA.conditions.mapLabel !== slotB.conditions.mapLabel) conditionDiffs.push(`地图环境（${slotA.conditions.mapLabel} vs ${slotB.conditions.mapLabel}）`);
-  if (slotA.conditions.civ !== slotB.conditions.civ) conditionDiffs.push(`文明不同（${slotA.conditions.civZh} / ${slotB.conditions.civZh}）`);
-  if (slotA.conditions.walkTiles !== slotB.conditions.walkTiles)
-    conditionDiffs.push(`走距不同（${slotA.conditions.walkTiles} 格 / ${slotB.conditions.walkTiles} 格）`);
-  if (slotA.conditions.naturalFood !== slotB.conditions.naturalFood) {
-    if (
-      slotA.conditions.naturalFoodBaseKey !== undefined &&
-      slotA.conditions.naturalFoodBaseKey === slotB.conditions.naturalFoodBaseKey &&
-      slotA.conditions.herd !== slotB.conditions.herd &&
-      slotA.conditions.herdDisplay &&
-      slotB.conditions.herdDisplay
-    ) {
-      conditionDiffs.push(`起始牲畜不同（${slotA.conditions.herdDisplay} / ${slotB.conditions.herdDisplay}）`);
-    } else {
-      conditionDiffs.push('自然食物/模板口径不同');
+  if (options?.inputDiffs) {
+    for (const item of options.inputDiffs) {
+      conditionDiffs.push(`${item.labelZh}（A：${item.valueA} / B：${item.valueB}）`);
     }
+  } else {
+    if (slotA.conditions.mapLabel !== slotB.conditions.mapLabel) conditionDiffs.push(`地图环境（${slotA.conditions.mapLabel} vs ${slotB.conditions.mapLabel}）`);
+    if (slotA.conditions.civ !== slotB.conditions.civ) conditionDiffs.push(`文明不同（${slotA.conditions.civZh} / ${slotB.conditions.civZh}）`);
+    if (slotA.conditions.walkTiles !== slotB.conditions.walkTiles)
+      conditionDiffs.push(`走距不同（${slotA.conditions.walkTiles} 格 / ${slotB.conditions.walkTiles} 格）`);
+    if (slotA.conditions.naturalFood !== slotB.conditions.naturalFood) {
+      if (
+        slotA.conditions.naturalFoodBaseKey !== undefined &&
+        slotA.conditions.naturalFoodBaseKey === slotB.conditions.naturalFoodBaseKey &&
+        slotA.conditions.herd !== slotB.conditions.herd &&
+        slotA.conditions.herdDisplay &&
+        slotB.conditions.herdDisplay
+      ) {
+        conditionDiffs.push(`起始牲畜不同（${slotA.conditions.herdDisplay} / ${slotB.conditions.herdDisplay}）`);
+      } else {
+        conditionDiffs.push('自然食物/模板口径不同');
+      }
+    }
+    if (slotA.conditions.autoHouses !== slotB.conditions.autoHouses) conditionDiffs.push('自动补房设置不同');
+    if (slotA.conditions.marketStrategy !== slotB.conditions.marketStrategy)
+      conditionDiffs.push(`市场策略不同（${slotA.conditions.marketStrategy} / ${slotB.conditions.marketStrategy}）`);
   }
-  if (slotA.conditions.autoHouses !== slotB.conditions.autoHouses) conditionDiffs.push('自动补房设置不同');
-  if (slotA.conditions.marketStrategy !== slotB.conditions.marketStrategy)
-    conditionDiffs.push(`市场策略不同（${slotA.conditions.marketStrategy} / ${slotB.conditions.marketStrategy}）`);
 
   const fDiff = formatTimeDiff(slotA.ages.feudal, slotB.ages.feudal);
   const cDiff = formatTimeDiff(slotA.ages.castle, slotB.ages.castle);
@@ -320,6 +348,7 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
           : `两套方案均为${slotA.villagers.basisLabel}（食/木/金/石）。`,
       rows: vilRows,
     },
+    ...(options?.extraGroups ?? []),
   ];
 
   return {

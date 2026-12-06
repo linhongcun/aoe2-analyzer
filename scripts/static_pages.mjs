@@ -24,7 +24,7 @@ if (process.env.CI_SKIP_PLAYWRIGHT === '1') {
       if (meta.icon && existsSync(path.join('public', meta.icon)))
         icon = `<img alt="" src="data:image/webp;base64,${readFileSync(path.join('public', meta.icon)).toString('base64')}">`;
       await page.setContent(
-        `<!doctype html><html lang="zh-CN"><head><style>${tokens}\nbody{margin:0;background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);box-sizing:border-box;padding:60px;width:1200px;height:630px}header{color:var(--color-muted);font-size:28px}h1{font-size:52px;margin:55px 0 35px;display:flex;align-items:center;gap:24px}img{width:96px;height:96px}p{font-size:28px;line-height:1.7;margin:0;max-height:190px;overflow:hidden}footer{position:absolute;bottom:50px;font-size:24px;color:var(--color-muted)}</style></head><body><header>帝国时代 II 分析器</header><h1>${icon}${escape(meta.title)}</h1><p>${escape(meta.description)}</p><footer>DE ${dataBuild} · 文明 · 单位 · 科技 · 开局</footer></body></html>`,
+        `<!doctype html><html lang="zh-CN"><head><style>${tokens}\nbody{margin:0;background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);box-sizing:border-box;padding:60px;width:1200px;height:630px}header{color:var(--color-muted);font-size:28px}h1{font-size:52px;margin:55px 0 35px;display:flex;align-items:center;gap:24px}img{width:96px;height:96px}p{font-size:28px;line-height:1.7;margin:0;max-height:190px;overflow:hidden}footer{position:absolute;bottom:50px;font-size:24px;color:var(--color-muted)}</style></head><body><header>帝国时代 II 分析器</header><h1>${icon}${escape(meta.title)}</h1><p>${escape(meta.description)}</p><footer>DE ${dataBuild} · 文明 · 单位 · 科技 · 沙盘</footer></body></html>`,
       );
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `dist/og/${image}.png` });
@@ -47,15 +47,37 @@ for (const [key, meta] of Object.entries(pages)) {
   const route = meta.route ?? key;
   // 无默认参数的页面保留原始查询，重复参数和损坏编码交由各页严格校验，不能在进入路由前洗成正常链接。
   // 静态开局页仍合并其默认 bo；不使用重定向，保留实体页的 HTTP 200 与 head。
-  const boot = `(()=>{if(location.hash)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>params.set(k,v));search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search);})();`;
+  const boot = `(()=>{if(location.hash)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search);})();`;
   const head = `${depth ? `<base href="${base}">` : ''}\n<meta name="description" content="${escape(meta.description)}">\n<link rel="canonical" href="${escape(url)}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${escape(title)}">\n<meta property="og:description" content="${escape(meta.description)}">\n<meta property="og:url" content="${escape(url)}">\n<meta property="og:image" content="${escape(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<script>${boot}</script>\n`;
   const html = template.replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`).replace('<head>', '<head>\n' + head);
   const dir = path.join('dist', rel);
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'index.html'), html);
 }
+// issue 1953：历史兼容轨（dist/builds/ 与 8 个 dist/builds/<boId>/），HTTP 200、noindex、canonical 指向 /sandbox/...，不入 sitemap.xml。
+let legacyCount = 0;
+for (const [key, meta] of Object.entries(pages)) {
+  if (key !== '/sandbox' && !key.startsWith('/sandbox/')) continue;
+  const legacyKey = key.replace(/^\/sandbox/, '/builds');
+  const legacyRel = legacyKey.slice(1) + '/';
+  const canonicalRel = key.slice(1) + '/';
+  const canonicalUrl = new URL(canonicalRel, site).href;
+  const depth = legacyRel.split('/').filter(Boolean).length;
+  const base = depth ? '../'.repeat(depth) : './';
+  const siteName = '帝国时代 II 分析器';
+  const title = meta.title === siteName ? siteName : `${meta.title} | ${siteName}`;
+  const image = new URL(`og/${imageKey(key, meta)}.png`, site).href;
+  const route = meta.route ?? key;
+  const boot = `(()=>{if(location.hash)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search);})();`;
+  const head = `${depth ? `<base href="${base}">` : ''}\n<meta name="robots" content="noindex">\n<meta name="description" content="${escape(meta.description)}">\n<link rel="canonical" href="${escape(canonicalUrl)}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${escape(title)}">\n<meta property="og:description" content="${escape(meta.description)}">\n<meta property="og:url" content="${escape(canonicalUrl)}">\n<meta property="og:image" content="${escape(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<script>${boot}</script>\n`;
+  const html = template.replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`).replace('<head>', '<head>\n' + head);
+  const dir = path.join('dist', legacyRel);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'index.html'), html);
+  legacyCount += 1;
+}
 writeFileSync(
   'dist/sitemap.xml',
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((url) => `<url><loc>${escape(url)}</loc></url>`).join('')}</urlset>\n`,
 );
-console.log(`静态页面 ${urls.length} 个；OG 图片与 sitemap 已生成。`);
+console.log(`静态页面 ${urls.length} 个（另含历史兼容页 ${legacyCount} 个）；OG 图片与 sitemap 已生成。`);

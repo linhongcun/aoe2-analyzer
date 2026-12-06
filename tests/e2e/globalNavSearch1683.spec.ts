@@ -12,7 +12,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(failures.get(page)).toEqual([]));
 
-const WIKI = ['/civs', '/units', '/buildings', '/techs', '/maps', '/civ/Franks', '/unit/38', '/building/82', '/tech/101'];
+const WIKI = ['/civs', '/units', '/buildings', '/techs', '/maps', '/sandbox', '/civ/Franks', '/unit/38', '/building/82', '/tech/101'];
 const QUICK = [
   '/duel',
   '/duel?m=mix',
@@ -23,7 +23,7 @@ const QUICK = [
   '/compare',
   '/compare?theater=naval',
 ];
-const DETAIL = ['/bonuses', '/builds', '/siege', '/relic-income', '/construction', '/garrison-healing', '/eco-payoff', '/market'];
+const DETAIL = ['/bonuses', '/siege', '/relic-income', '/construction', '/garrison-healing', '/eco-payoff', '/market'];
 const MATRIX = [...WIKI, ...QUICK, ...DETAIL];
 const REDIRECTS = [
   ['/events', '/'],
@@ -56,6 +56,7 @@ const REDIRECTS = [
   ['/team-bonuses', '/'],
   ['/ladder', '/'],
   ['/start', '/'],
+  ['/builds', '/sandbox'],
 ] as const;
 
 async function openMobileDrawer(page: Page, route: string, theme: 'light' | 'dark' = 'light') {
@@ -125,7 +126,7 @@ test('Issue 1683 三十条重定向落地后仍进入唯一 aria-current 状态'
   }
 });
 
-test('Issue 1683 AC02 桌面三组 13 项、宽屏三列窄桌面两列、首页三组 18 项与双主题 Axe', async ({ page }) => {
+test('Issue 1683 AC02 桌面三组 12 项、宽屏三列窄桌面两列、首页三组 18 项与双主题 Axe', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
@@ -146,7 +147,7 @@ test('Issue 1683 AC02 桌面三组 13 项、宽屏三列窄桌面两列、首页
     }
     const panel = page.locator('#tools-menu');
     await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
-    await expect(panel.locator('a[href]')).toHaveCount(13);
+    await expect(panel.locator('a[href]')).toHaveCount(12);
     await expect(panel.locator('.tools-footer')).toHaveCount(0);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
     await page.setViewportSize({ width: 1000, height: 800 });
@@ -170,8 +171,8 @@ async function openSearch(page: Page, query = '') {
 
 test('Issue 1683 AC04-AC06 搜索空态、子页/子模式直达、分组徽标与无命中语义', async ({ page }) => {
   let { dialog, input } = await openSearch(page);
-  await expect(dialog.getByRole('option')).toHaveCount(5);
-  await expect(dialog.getByRole('option').first()).toContainText('单位 PK');
+  await expect(dialog.getByRole('option')).toHaveCount(6);
+  await expect(dialog.getByRole('option').first()).toContainText('沙盘');
   await expect(dialog.getByRole('option').last()).toContainText('文明');
 
   for (const [query, text, sub, href, badge] of [

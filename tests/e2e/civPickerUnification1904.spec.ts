@@ -183,31 +183,23 @@ test('AC3：攻城不限文明重选、开局双模板通用文明往返与右�
   await expect(page.getByTestId('siege-hits')).toHaveText(baseHits);
   await assertNoCivSelects(page, '#/siege');
 
-  // 2. #/builds 收藏对照：双模板槽「通用文明」↔ 具体文明往返 + 右栏防右溢
-  await page.goto('./#/builds?mode=custom');
-  await page.getByRole('tab', { name: /收藏对照/ }).click();
-  await page.locator('#cbo-cmp-slot-a').selectOption('template:scouts-18');
-  await page.locator('#cbo-cmp-slot-b').selectOption('template:fast-castle-knights');
-  const slotACiv = page.locator('#cbo-cmp-slot-a-civ');
-  const slotBCiv = page.locator('#cbo-cmp-slot-b-civ');
-  await expect(slotACiv).toHaveAttribute('aria-label', /^A 基准方案模板文明：/);
-  await expect(slotBCiv).toHaveAttribute('aria-label', /^B 对照方案模板文明：/);
+  // 2. #/sandbox A/B 对照：对照组 B CivPicker 通用文明 ↔ 具体文明往返 + 防右溢 + 零原生文明 <select>
+  await page.goto('./#/sandbox?mode=ab&bo=fast-castle-knights&civ=Generic');
+  const sideBCiv = page.locator('#sbx-b-civ');
+  await expect(sideBCiv).toHaveAttribute('aria-label', /^对照组 B 文明：/);
 
-  await slotBCiv.click();
+  await sideBCiv.click();
   const bPanel = page.locator('.cp-panel');
   await expect(bPanel).toBeVisible();
   const bBox = await bPanel.boundingBox();
   expect(bBox!.x + bBox!.width).toBeLessThanOrEqual(1280.5);
   await page.keyboard.press('Escape');
 
-  await pickCiv(page, '#cbo-cmp-slot-b-civ', '');
-  await expect(slotBCiv).toContainText('通用文明');
-  await expect(page.locator('.cbo-cmp-cond')).toContainText('B：通用文明');
-  await pickCiv(page, '#cbo-cmp-slot-b-civ', 'Franks');
+  await pickCiv(page, '#sbx-b-civ', 'Franks');
   await expect(page.locator('.cbo-cmp-cond')).toContainText('B：法兰克');
-  await pickCiv(page, '#cbo-cmp-slot-b-civ', '');
-  await expect(page.locator('.cbo-cmp-cond')).toContainText('B：通用文明');
-  await assertNoCivSelects(page, '#/builds 收藏对照');
+  await pickCiv(page, '#sbx-b-civ', '');
+  await expect(sideBCiv).toContainText('通用文明');
+  await assertNoCivSelects(page, '#/sandbox A/B 对照');
 
   // 3. #/eco-payoff 无效旧值：保留原错与 aria-invalid，点击改选合法文明恢复计算
   await page.goto('./#/eco-payoff?civ=Nope&age=3&target=203&minutes=10&distance=3&wood=10&food=0&gold=0&stone=0');

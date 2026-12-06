@@ -1,0 +1,204 @@
+/** 沙盘 A/B 实验台第 2 层左卡：基线 A 锁定摘要、经典→自由推演一键升维、缺兵警示与来源切换（issue 1953）。 */
+import { civByEn, type Core } from '../../../data';
+import { buildOrders } from '../../../data/buildOrders';
+import { missingCoreUnits } from '../../../domain/buildFeasibility';
+import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
+import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { Icon } from '../../../shared/ui/Icon';
+import { supportsMapHerdChoice } from './customBuildHerdCodec';
+import { calcBasisOfSide, isClassicPresetConvertible, WATER_PRESET_CONVERSION_MESSAGE } from './sandboxAbPresets';
+import type { SandboxSideConfig } from './sandboxAbTypes';
+import type { SavedCustomBuild } from './savedBuildsStore';
+
+const LOOM_ZH = { none: '不开', dark: '黑暗末期', feudal: '封建' } as const;
+const MARKET_ZH = {
+  none: '不使用市场',
+  'buy-stone-castle': '用金买石拍堡',
+  'sell-stone-fast-castle': '卖初始石抢升城',
+  custom: '自定义买卖',
+} as const;
+
+const civZh = (en: string) => (en === 'Generic' ? '通用文明' : (civByEn(en)?.zh ?? en));
+
+export function SandboxAbBaselineCard({
+  sideA,
+  core,
+  savedItems,
+  onConvertToCustom,
+  onDeepEditA,
+  onPickPresetA,
+  onPickSavedA,
+}: {
+  sideA: SandboxSideConfig;
+  core: Core;
+  savedItems: readonly SavedCustomBuild[];
+  onConvertToCustom: () => void;
+  onDeepEditA: () => void;
+  onPickPresetA: (boId: string) => void;
+  onPickSavedA: (saved: SavedCustomBuild) => void;
+}) {
+  const basis = calcBasisOfSide(sideA);
+  const presetOrder = sideA.kind === 'preset' ? buildOrders.find((b) => b.id === sideA.boId) : null;
+  const convertible = sideA.kind === 'preset' ? isClassicPresetConvertible(sideA.boId) : false;
+  const missingUnits =
+    sideA.kind === 'preset' && presetOrder && sideA.civ !== 'Generic'
+      ? missingCoreUnits(presetOrder, sideA.civ, core.unitById)
+      : [];
+
+  const rows: { label: string; value: string }[] =
+    sideA.kind === 'preset'
+      ? [
+          { label: '预置场景', value: presetOrder?.name.zh ?? sideA.boId },
+          { label: '文明', value: civZh(sideA.civ) },
+          { label: '地图环境', value: formatMapEnvLabel(sideA.mapId, sideA.tier) },
+          { label: '走路距离', value: `${sideA.dist} 格` },
+          { label: '自动造房', value: sideA.civ === 'Huns' ? '匈奴不需要' : sideA.house ? '开' : '关' },
+        ]
+      : [
+          { label: '文明', value: civZh(sideA.draft.civ) },
+          {
+            label: '地图环境',
+            value:
+              sideA.draft.mapId && supportsMapHerdChoice(sideA.draft.mapId)
+                ? `${formatMapEnvLabel(sideA.draft.mapId, sideA.draft.tier)} · ${sideA.draft.herd === 'cow' ? '7 牛' : '8 羊'}`
+                : formatMapEnvLabel(sideA.draft.mapId, sideA.draft.tier),
+          },
+          { label: '目标时代', value: `${AGE_SHORT_ZH[sideA.draft.targetAge]!}时代` },
+          { label: '织布机', value: LOOM_ZH[sideA.draft.loom] },
+          {
+            label: '经济科技',
+            value: sideA.draft.ecoTechs.length
+              ? sideA.draft.ecoTechs.map((id) => core.techById[id]?.zh ?? `科技 ${id}`).join('、')
+              : '无',
+          },
+          { label: '市场策略', value: MARKET_ZH[sideA.draft.market.strategy] },
+          { label: '走距 / 推鹿', value: `${sideA.draft.dist} 格 · ${sideA.draft.deer} 鹿` },
+          {
+            label: '自动造房',
+            value: sideA.draft.civ === 'Huns' ? '匈奴不需要' : sideA.draft.house ? '开' : '关',
+          },
+        ];
+
+  return (
+    <section className="sbx-panel is-side-a" aria-labelledby="sbx-side-a-title" data-testid="sbx-side-a">
+      <header className="sbx-panel-head">
+        <span className="sbx-side-tag is-a" id="sbx-side-a-title">
+          基线 A · 已锁定
+        </span>
+        <span className="sbx-basis-pill" data-testid="sbx-basis-a">
+          {basis.labelZh}
+        </span>
+      </header>
+
+      <dl className="sbx-summary-grid">
+        {rows.map((row) => (
+          <div key={row.label} className="sbx-summary-item">
+            <dt>{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {missingUnits.length > 0 && (
+        <div className="sbx-missing-warn" role="status" data-testid="sbx-missing-unit-warn">
+          <Icon name="triangle-alert" />
+          <span>
+            {civZh(sideA.kind === 'preset' ? sideA.civ : sideA.draft.civ)}缺少核心兵种「
+            {missingUnits.map((u) => u.zh).join('、')}」：经典步骤时间线仅作经济参考，未静默更改您的文明选择。
+          </span>
+        </div>
+      )}
+
+      {sideA.kind === 'preset' ? (
+        <div className="sbx-upgrade-box">
+          {convertible ? (
+            <>
+              <button
+                type="button"
+                className="sbx-btn is-primary sbx-full-btn"
+                onClick={onConvertToCustom}
+                data-testid="sbx-convert-custom"
+              >
+                <Icon name="filter" />
+                <span>转为自由推演基线（按目标重算）</span>
+              </button>
+              <p className="note">需要对照经济科技、织布机、羊牛、市场或点时代村民数时，点此将 A 与 B 同步切至目标求解。</p>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="sbx-btn sbx-full-btn"
+                disabled
+                data-testid="sbx-convert-custom-disabled"
+              >
+                <Icon name="filter" />
+                <span>转为自由推演基线（水图暂不支持）</span>
+              </button>
+              <p className="note" data-testid="sbx-water-convert-note">
+                {WATER_PRESET_CONVERSION_MESSAGE}
+              </p>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="sbx-upgrade-box">
+          {sideA.conversionCaveats && sideA.conversionCaveats.length > 0 && (
+            <div className="sbx-caveat-box" role="status" data-testid="sbx-conversion-caveats">
+              <Icon name="info" />
+              <div>
+                <strong>口径已切换为自由推演 · 引擎求解</strong>
+                {sideA.conversionCaveats.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </div>
+          )}
+          <button type="button" className="sbx-btn sbx-full-btn" onClick={onDeepEditA} data-testid="sbx-deep-edit-a">
+            <Icon name="filter" />
+            <span>去自由推演深度编辑 A</span>
+          </button>
+        </div>
+      )}
+
+      <details className="sbx-source-fold">
+        <summary>
+          <span>更换基线 A 方案来源（8 套预置 / 本地收藏）</span>
+          <Icon name="chevron-down" />
+        </summary>
+        <div className="sbx-source-body">
+          <p className="sbx-source-label">社区预置经典场景（8 套）</p>
+          <div className="sbx-source-grid">
+            {buildOrders.map((bo) => (
+              <button
+                key={bo.id}
+                type="button"
+                className={`sbx-source-chip${sideA.kind === 'preset' && sideA.boId === bo.id ? ' is-on' : ''}`}
+                onClick={() => onPickPresetA(bo.id)}
+              >
+                {bo.name.zh}
+              </button>
+            ))}
+          </div>
+          {savedItems.length > 0 && (
+            <>
+              <p className="sbx-source-label">本地收藏方案（<span className="num nw">{savedItems.length} 套</span>）</p>
+              <div className="sbx-source-grid">
+                {savedItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`sbx-source-chip${sideA.kind === 'custom' && sideA.savedId === item.id ? ' is-on' : ''}`}
+                    onClick={() => onPickSavedA(item)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </details>
+    </section>
+  );
+}

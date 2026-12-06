@@ -231,7 +231,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const formationRoutes = useMemo(() => formationRoutesFor(c.en) ?? [], [c.en]);
   const formationAges = useMemo(() => [...new Set(formationRoutes.map((route) => route.age))].sort((a, b) => a - b), [formationRoutes]);
   const tools: readonly (readonly [string, string, string])[] = [
-    ['civ-tool-builds', `/builds?civ=${c.en}`, '开局流程'],
+    ['civ-tool-builds', `/sandbox?civ=${c.en}`, '开局流程'],
     ['civ-tool-production', `/production?civ=${c.en}`, '持续生产'],
     ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '训练总价'],
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比'],

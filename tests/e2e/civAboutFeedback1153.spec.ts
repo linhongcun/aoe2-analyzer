@@ -39,7 +39,7 @@ test('默认收起在工具与原分享之后，工具和顶部反馈保持可�
   await expect(page.getByTestId('civ-tool-compare')).toHaveAttribute('href', '#/compare?a=Wei');
   await expect(page.getByTestId('civ-more')).toContainText('阵容兵量、科技与成型总投入不会自动带入');
   await page.getByTestId('civ-tool-builds').click();
-  await expect(page).toHaveURL(/#\/builds\?civ=Wei$/);
+  await expect(page).toHaveURL(/#\/sandbox\?civ=Wei$/);
 });
 
 for (const width of [390, 1280]) {
@@ -175,7 +175,7 @@ test('插画网络失败不影响展开与已知来源', async ({ page }) => {
   await page.route(/\/wei(?:-[\w-]+)?\.webp(?:\?|$)/, (route) => (route.request().resourceType() === 'image' ? route.abort() : route.continue()));
   await page.goto('./#/civ/Wei');
   await expect(page.locator('#detail h1')).toContainText('魏');
-  await expect(page.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/builds?civ=Wei');
+  await expect(page.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/sandbox?civ=Wei');
   await page.getByRole('button', { name: '关于与反馈 展开' }).click();
   await expect(page.getByRole('link', { name: '背景插画 · AoE2 Companion' })).toBeVisible();
   expect(errors).toEqual([]);

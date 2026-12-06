@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { pickUnitOption, readUnitOptionValues } from './helpers/unitOptionPicker';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
-const customTab = (page: Page) => page.getByRole('tab', { name: /自定义规划/ });
-const templateTab = (page: Page) => page.getByRole('tab', { name: /经典模板/ });
+const customTab = (page: Page) => page.getByRole('tab', { name: /自由推演/ });
+const templateTab = (page: Page) => page.getByRole('tab', { name: /经典场景/ });
 
 async function pickCiv(page: Page, en: string, zh: string) {
   await page.locator('#bociv').click();
@@ -29,9 +29,9 @@ test('issue 1845 冷载隔离、双模式切换、跨模式沿用 civ 与合法/
   await expect(page1.getByRole('list', { name: '时间线' })).toBeVisible();
   expect(templateReqs.filter((u) => /CustomBuildPlanner|customBuild/i.test(u))).toEqual([]);
 
-  // 2. 非法 ?bo= + mode=custom 清理 bo 并保留自定义模式
-  await page1.goto('./#/builds?bo=not-a-build&mode=custom&civ=Bengalis');
-  await expect(page1.getByText('链接中的开局无效，已为您保留自定义目标规划模式。')).toBeVisible();
+  // 2. 非法 ?bo= + mode=custom 清理 bo 并保留自由推演模式
+  await page1.goto('./#/sandbox?bo=not-a-build&mode=custom&civ=Bengalis');
+  await expect(page1.getByText('链接中的预置场景无效，已为您保留自由推演模式。')).toBeVisible();
   await expect(page1.getByRole('heading', { name: '实战快捷示例' })).toBeVisible();
   await expect.poll(() => hashQuery(page1).get('bo')).toBeNull();
   await expect.poll(() => hashQuery(page1).get('mode')).toBe('custom');
@@ -197,7 +197,7 @@ test('issue 1845 URL 分享、剪贴板失败回退与损坏参数容错', async
   const manualBox = page.getByRole('textbox', { name: '手动复制开局链接' });
   await expect(manualBox).toBeVisible();
   const sharedUrl = await manualBox.inputValue();
-  expect(sharedUrl).toContain('#/builds?mode=custom&v=1&civ=Bengalis');
+  expect(sharedUrl).toContain('#/sandbox?mode=custom&v=1&civ=Bengalis');
 
   // 损坏/未来版本/越界参数容错并保留未知第三方参数
   await page.goto('./#/builds?mode=custom&v=2&civ=NoSuch&age=5&bld=999:9&prod=38:101:2,999:999:9&ov=fv:99&x-unrelated=keep');

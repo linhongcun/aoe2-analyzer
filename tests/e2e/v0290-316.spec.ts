@@ -43,7 +43,7 @@ test.describe('#316 首页与导航', () => {
     test(`@${width} 在工具页打开抽屉：工具组直展、当前页高亮唯一；单次 Esc 关闭后焦点回到菜单按钮`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const [route, label] of [
-        ['/builds', '开局流程'],
+        ['/sandbox', '沙盘'],
         ['/market', '市场买卖'],
         ['/duel', '单位 PK'],
       ] as const) {
@@ -52,7 +52,12 @@ test.describe('#316 首页与导航', () => {
         await menuButton(page).click();
         await expect(toolsButton(page), route).toHaveCount(0);
         await expect(page.locator('nav.mainnav [aria-current="page"]'), route).toHaveCount(1);
-        const current = route === '/duel' ? page.locator(`.drawer-quick a[href$="#${route}"]`) : page.locator(`#tools-menu a[href$="#${route}"]`);
+        const current =
+          route === '/sandbox'
+            ? page.locator(`.ngroup a[href$="#${route}"]`)
+            : route === '/duel'
+              ? page.locator(`.drawer-quick a[href$="#${route}"]`)
+              : page.locator(`#tools-menu a[href$="#${route}"]`);
         await expect(current).toBeVisible();
         await expect(current).toHaveAttribute('aria-current', 'page');
         await noOverflow(page);
@@ -81,7 +86,7 @@ test.describe('#316 首页与导航', () => {
 
   test('守卫 @360：工具页抽屉按一次 Esc 关闭，焦点回到菜单按钮', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('./#/builds');
+    await page.goto('./#/sandbox');
     await menuButton(page).click();
     await expect(page.locator('#main-navigation.open')).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -90,7 +95,7 @@ test.describe('#316 首页与导航', () => {
   });
 
   test('守卫 @1280：工具页上的桌面下拉菜单仍是点击才展开', async ({ page }) => {
-    await page.goto('./#/builds');
+    await page.goto('./#/sandbox');
     await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'false');
     await toolsButton(page).click();
     await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'true');

@@ -13,6 +13,7 @@ import { TimelineChart } from '../TimelineChart';
 import { TimelineSteps } from '../TimelineSteps';
 import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineModel';
 import { customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
+import { countDraftOverrides } from './buildCompareSlots';
 import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
@@ -39,6 +40,7 @@ export function CustomBuildResult({
   markSplitInvalid,
   setStep,
   onEdit,
+  onLockToAb,
   onBuildSaved,
 }: {
   draft: CustomBuildDraft;
@@ -55,6 +57,7 @@ export function CustomBuildResult({
   markSplitInvalid: (phase: string, message: string | null) => void;
   setStep: (step: number | null) => void;
   onEdit: () => void;
+  onLockToAb?: () => void;
   onBuildSaved: (item: SavedCustomBuild, meta: { overwritten: boolean; memoryFallback: boolean; total: number }) => void;
 }) {
   const timeline = result.timeline ?? null;
@@ -91,6 +94,8 @@ export function CustomBuildResult({
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
   const hasOverrides = hasCustomOverrides(draft.overrides);
+  const overrideCount = countDraftOverrides(draft.overrides);
+  const calcBasisLabel = overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解';
   const mapModel = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
   const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
   const mineReport = useMemo(() => {
@@ -177,10 +182,24 @@ export function CustomBuildResult({
             <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
           </p>
         </div>
+        <span className="cbo-basis-badge" data-testid="cbo-calc-basis">
+          {calcBasisLabel}
+        </span>
         <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>
           {result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}
         </span>
         <div className="cbo-actions">
+          {onLockToAb && (
+            <button
+              type="button"
+              className="cbo-primary-sm"
+              disabled={blocked}
+              onClick={onLockToAb}
+              data-testid="cbo-lock-ab"
+            >
+              <Icon name="scale" /> 锁定为基线 A 发起 A/B 实验
+            </button>
+          )}
           <button type="button" onClick={onEdit}>
             修改目标
           </button>
@@ -393,6 +412,11 @@ export function CustomBuildResult({
             含自然食物腐损与多人施工模型假设。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>
           <div className="cbo-mobile-actions">
+            {onLockToAb && (
+              <button type="button" disabled={blocked} onClick={onLockToAb}>
+                <Icon name="scale" /> 发起 A/B 实验
+              </button>
+            )}
             <button type="button" onClick={onEdit}>
               改目标
             </button>

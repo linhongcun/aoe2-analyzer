@@ -17,10 +17,10 @@ export const SECTION_GROUPS = [
   {
     key: 'economy',
     title: '经济与建造',
-    desc: '核算产能配比、科技回本、开局时点、施工、圣物与市场。',
-    order: ['production', 'eco-payoff', 'builds', 'construction', 'relic-income', 'market'],
+    desc: '沙盘推演、产能配比、科技回本、施工、圣物与市场。',
+    order: ['sandbox', 'production', 'eco-payoff', 'construction', 'relic-income', 'market'],
     subgroups: [
-      { key: 'capacity', title: '产能与开局', keys: ['production', 'eco-payoff', 'builds'] },
+      { key: 'capacity', title: '沙盘与产能', keys: ['sandbox', 'production', 'eco-payoff'] },
       { key: 'build-gold', title: '建造与金流', keys: ['construction', 'relic-income', 'market'] },
     ] as readonly SectionSubgroupDef[],
   },
@@ -34,7 +34,7 @@ export const SECTION_GROUPS = [
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
 
 /** 全局搜索空态直达的高频页面（Issue 1282），名称与图标均从 PAGES 单源派生。 */
-export const SEARCH_QUICK_KEYS = ['duel', 'production', 'simulator', 'compare', 'civs'] as const;
+export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'production', 'simulator', 'compare', 'civs'] as const;
 
 /** 首页核心入口 01-04 的 UX 选择顺序；路径、名称、图标和说明仍全部由 PAGES 单源派生（issue 1777）。 */
 export const HOME_CORE_KEYS = ['civs', 'units', 'production', 'compare'] as const;
@@ -94,6 +94,8 @@ export interface PageDef {
   status?: 'planned';
   /** 不作为顶部百科快捷入口；分组工具菜单仍收录 */
   hideNav?: boolean;
+  /** 升格至桌面顶栏一级导航与移动抽屉首区直达，并从工具菜单去重（issue 1953） */
+  primaryNav?: true;
   /** 不进首页/导航，但作为独立搜索子页收录 */
   searchEntry?: true;
   /** 全局搜索里的短用途；缺省用 desc */
@@ -270,21 +272,48 @@ export const PAGES: readonly PageDef[] = [
     entryReason: '版本总览已移除，旧地址回到首页',
   },
   {
-    key: 'builds',
-    path: '/builds',
+    key: 'sandbox',
+    path: '/sandbox',
     kind: 'page',
     lane: 'tool',
     group: 'economy',
-    label: '开局流程',
-    en: 'Build Orders',
-    icon: 'list-ordered',
-    desc: '主流开局分步骤时间线：几分几秒到封建、卡在哪一步',
-    match: /^\/builds$/,
-    aliases: ['buildorder', 'build-orders', 'buildorders'],
-    searchAliases: ['新手', '快攻'],
+    primaryNav: true,
+    label: '沙盘',
+    en: 'Sandbox',
+    icon: 'compass',
+    desc: '预置经典场景、目标导向自由推演与一键单变量 A/B 控制变量对照实验台',
+    searchSub: '预置经典场景、自由推演与一键单变量 A/B 对照',
+    match: /^\/sandbox$/,
+    aliases: ['builds', 'buildorder', 'build-orders', 'buildorders', 'build-order'],
+    searchAliases: [
+      '开局流程',
+      '开局',
+      'Build Orders',
+      'build order',
+      'build-orders',
+      'kaiju',
+      'kjlc',
+      '推演',
+      '自由推演',
+      '控制变量',
+      'A/B 对照',
+      'AB对照',
+      '新手',
+      '快攻',
+    ],
+    searchPy: { py: 'shapan', pyi: 'sp' },
     component: 'BuildOrderList',
-    metaTitle: '开局流程',
-    metaDescription: '查看主流开局的分步时间线、资源分配与卡点估算。',
+    metaTitle: '沙盘',
+    metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：浏览 8 套预置经典场景、自定义目标推演并一键做单变量 A/B 对照。',
+  },
+  {
+    key: 'builds-redirect',
+    path: '/builds',
+    kind: 'redirect',
+    redirectTo: '/sandbox',
+    redirectKeepSearch: true,
+    entry: 'none',
+    entryReason: '开局流程已升格为沙盘，旧地址透传全部查询参数重定向至 /sandbox',
   },
   {
     key: 'start',
@@ -631,7 +660,7 @@ export const PAGES: readonly PageDef[] = [
     entry: 'none',
     entryReason: '首页本身，不放进首页卡片或工具导航',
     metaTitle: '帝国时代 II 分析器',
-    metaDescription: '查看决定版文明、单位、科技与开局流程，比较单位对战和文明加成。',
+    metaDescription: '查看决定版文明、单位、科技与沙盘推演，比较单位对战和文明加成。',
   },
   {
     key: 'about-data',

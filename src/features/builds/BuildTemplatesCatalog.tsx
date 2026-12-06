@@ -100,6 +100,7 @@ export function BuildTemplatesPanel({
   showInfeasible,
   onToggleInfeasible,
   orderPath,
+  abPath,
 }: {
   orders: readonly BuildOrder[];
   activeCiv: Civ | undefined;
@@ -111,6 +112,7 @@ export function BuildTemplatesPanel({
   showInfeasible: boolean;
   onToggleInfeasible: () => void;
   orderPath: (id: string) => string;
+  abPath: (id: string) => string;
 }) {
   const cardFor = (
     order: BuildOrder,
@@ -129,6 +131,7 @@ export function BuildTemplatesPanel({
         key={order.id}
         order={order}
         to={orderPath(order.id)}
+        abPath={abPath(order.id)}
         meta={meta}
         timePending={!meta?.time && !waterConflict}
         feasible={feasible}
@@ -144,7 +147,7 @@ export function BuildTemplatesPanel({
   );
 
   return (
-    <div id="bo-panel-templates" role="tabpanel" aria-labelledby="bo-tab-templates">
+    <div id="bo-panel-classic" role="tabpanel" aria-labelledby="bo-tab-classic">
       {loadingSelected ? (
         <p className="note bo-catalog-loading" role="status" data-t="catalog-loading">
           正在按{activeCiv?.zh}整理可用开局与到达时间…
