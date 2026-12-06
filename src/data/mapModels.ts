@@ -1,43 +1,131 @@
 /**
- * 1v1 地图物理模型的唯一类型化数据入口（Issue 1866 / Issue 1908）。
- * 仅 import type 纯类型模块，保持 100% CORE-free 与零 ECO 静态可达，供下游零成本查询已建模地图。
+ * 多规模地图物理模型的唯一类型化数据入口（Issue 1866 / Issue 1908 / Issue 1951）。
+ * 仅引入零依赖规格常量与纯类型，保持 100% CORE-free 与零 ECO 静态可达，供冷载与下游按 (mapId, matchSize) 查询。
  */
 import raw from '../../data/game/mapModels.json';
 import validateMapModels from '../content/schema/compiled/map-models.mjs';
+import { computeReplayMetricRange, isMapMatchSize, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from '../domain/mapMatchSizeSpecs';
 import type {
   CountRange,
   DistanceMetric,
   MapBackGoldReference,
+  MapGoldPositionReferenceGroup,
   MapHerdPreset,
+  MapMatchSize,
   MapModelsData,
   MapPhysicalModel,
+  MapSpatialRoute,
   TileRange,
 } from '../domain/mapModelTypes';
 import { readValidatedJson } from './validatedJson';
 
 const SUM_EPS = 1e-9;
+const MULTI_SEED_MIN_MATCHES = 30;
+const ERR_PREFIX = '数据校验失败（地图物理模型）：';
 const HERD_AMOUNT_REFS = new Set(['eco.animals.sheep.food', 'eco.civSupply.gurjaraMill.livestock.cow.food']);
+const EMPTY_SIZES: readonly MapMatchSize[] = Object.freeze([]);
+const EMPTY_MODELS: readonly MapPhysicalModel[] = Object.freeze([]);
 
 function assertMonotonicRange(range: TileRange | CountRange, path: string, positiveMin = false): void {
   const { min, typical, max } = range;
   if (!Number.isFinite(min) || !Number.isFinite(typical) || !Number.isFinite(max)) {
-    throw new Error(`数据校验失败（1v1 地图物理模型）：${path} 含非法数值`);
+    throw new Error(`${ERR_PREFIX}${path} 含非法数值`);
   }
   if ((positiveMin ? min <= 0 : min < 0) || min > typical || typical > max) {
-    throw new Error(
-      `数据校验失败（1v1 地图物理模型）：${path} 区间须满足 ${positiveMin ? '0 <' : '0 <='} min <= typical <= max`,
-    );
+    throw new Error(`${ERR_PREFIX}${path} 区间须满足 ${positiveMin ? '0 <' : '0 <='} min <= typical <= max`);
   }
 }
 
 function assertDistanceMetric(metric: DistanceMetric, path: string): void {
-  if (metric.status === 'known') {
-    assertMonotonicRange(metric.range, `${path}.range`);
-    if (metric.samples) {
-      for (let i = 0; i < metric.samples.directions.length; i++) {
-        const tiles = metric.samples.directions[i]!.tiles;
-        if (!Number.isFinite(tiles) || tiles <= 0) {
-          throw new Error(`数据校验失败（1v1 地图物理模型）：${path}.samples.directions[${i}].tiles 须为正有限数`);
+  if (metric.status !== 'known') return;
+  assertMonotonicRange(metric.range, `${path}.range`);
+  const samples = metric.samples;
+  if (!samples) return;
+  for (let i = 0; i < samples.directions.length; i++) {
+    const tiles = samples.directions[i]!.tiles;
+    if (!Number.isFinite(tiles) || tiles <= 0) {
+      throw new Error(`${ERR_PREFIX}${path}.samples.directions[${i}].tiles 须为正有限数`);
+    }
+  }
+  if (samples.sampleMatchCount !== undefined && samples.sampleMatchCount !== samples.matchIds.length) {
+    throw new Error(`${ERR_PREFIX}${path}.samples.sampleMatchCount 须等于 matchIds.length`);
+  }
+  const effectiveMatchCount = samples.sampleMatchCount ?? samples.matchIds.length;
+  if (samples.isMultiSeedCalibrated === true && effectiveMatchCount < MULTI_SEED_MIN_MATCHES) {
+    throw new Error(`${ERR_PREFIX}${path}.samples 未满 ${MULTI_SEED_MIN_MATCHES} 局不可标为多种子校准`);
+  }
+}
+
+function assertRankedSizeConsistency(map: MapPhysicalModel, path: string): void {
+  const spec = MAP_RANKED_SIZE_SPECS[map.matchSize];
+  const tl = map.teamLayout;
+  const rolesMatch = tl.availableRoles.length === spec.availableRoles.length && spec.availableRoles.every((role) => tl.availableRoles.includes(role));
+  if (
+    map.playerCount !== spec.playerCount ||
+    map.sizePreset !== spec.sizePreset ||
+    map.topology.widthTiles !== spec.widthTiles ||
+    map.topology.heightTiles !== spec.heightTiles ||
+    tl.teamCount !== spec.teamCount ||
+    tl.playersPerTeam !== spec.playersPerTeam ||
+    tl.flanksPerTeam !== spec.flanksPerTeam ||
+    tl.pocketsPerTeam !== spec.pocketsPerTeam ||
+    tl.defaultRole !== spec.defaultRole ||
+    Math.abs(tl.mapScaleSideFactor - spec.mapScaleSideFactor) > SUM_EPS ||
+    !rolesMatch
+  ) {
+    throw new Error(`${ERR_PREFIX}${path} 排位规模 ${map.matchSize} 与人数、尺寸或队形角色规格失配`);
+  }
+  const minSide = Math.min(map.topology.widthTiles, map.topology.heightTiles);
+  if (tl.nominalSpawnRingRadiusTiles !== undefined) {
+    const radius = tl.nominalSpawnRingRadiusTiles;
+    if (!Number.isFinite(radius) || radius <= 0 || radius > minSide / 2) {
+      throw new Error(`${ERR_PREFIX}${path}/teamLayout/nominalSpawnRingRadiusTiles 须落在 (0, ${minSide / 2}] 内`);
+    }
+    if (tl.spawnRingCircleRadiusPct !== undefined) {
+      const expectedRadius = (map.topology.widthTiles * tl.spawnRingCircleRadiusPct) / 100;
+      if (Math.abs(radius - expectedRadius) > SUM_EPS) {
+        throw new Error(`${ERR_PREFIX}${path}/teamLayout/nominalSpawnRingRadiusTiles 须等于 widthTiles * spawnRingCircleRadiusPct / 100`);
+      }
+    }
+  }
+}
+
+function assertSpatialRoutes(map: MapPhysicalModel, routes: readonly MapSpatialRoute[], basePath: string): void {
+  const seenRouteIds = new Set<string>();
+  const allowedRoles = new Set(map.teamLayout.availableRoles);
+  for (let ri = 0; ri < routes.length; ri++) {
+    const route = routes[ri]!;
+    const routePath = `${basePath}/${ri}`;
+    assertDistanceMetric(route.metric, `${routePath}/metric`);
+    if (seenRouteIds.has(route.routeId)) {
+      throw new Error(`${ERR_PREFIX}${routePath}/routeId 重复「${route.routeId}」`);
+    }
+    seenRouteIds.add(route.routeId);
+    if (!allowedRoles.has(route.fromRole)) {
+      throw new Error(`${ERR_PREFIX}${routePath}/fromRole「${route.fromRole}」不在 ${map.matchSize} 可用角色内`);
+    }
+    const isRelicTarget = route.toRole === 'relic';
+    if (isRelicTarget !== (route.relationKind === 'relic') || isRelicTarget !== (route.endpointKind === 'relic')) {
+      throw new Error(`${ERR_PREFIX}${routePath} 圣物路线的 toRole / relationKind / endpointKind 必须同时为 relic`);
+    }
+    const metric = route.metric;
+    if (
+      map.matchSize !== '1v1' &&
+      metric.status === 'known' &&
+      metric.measurementBasis === 'straight_line_lower_bound' &&
+      metric.samples &&
+      !metric.samples.isMultiSeedCalibrated
+    ) {
+      if (metric.provenance.kind !== 'modeled_estimate') {
+        throw new Error(`${ERR_PREFIX}${routePath}/metric/provenance.kind 团战未多种子校准直线下界须标为 modeled_estimate`);
+      }
+      if (metric.samples.sampleMatchCount !== metric.samples.matchIds.length) {
+        throw new Error(`${ERR_PREFIX}${routePath}/metric/samples/sampleMatchCount 须显式标注并等于 matchIds.length`);
+      }
+      const expected = computeReplayMetricRange(metric.samples.directions.map((d) => d.tiles));
+      for (const tier of ['min', 'typical', 'max'] as const) {
+        if (Math.abs(metric.range[tier] - expected[tier]) > SUM_EPS) {
+          throw new Error(`${ERR_PREFIX}${routePath}/metric/range.${tier} 与样本确定性推导值 ${expected[tier]} 不一致`);
         }
       }
     }
@@ -49,69 +137,121 @@ function assertHerdPresets(presets: readonly MapHerdPreset[], defaultHerd: strin
   for (let i = 0; i < presets.length; i++) {
     const preset = presets[i]!;
     if (seen.has(preset.id)) {
-      throw new Error(`数据校验失败（1v1 地图物理模型）：${basePath}[${i}].id 重复「${preset.id}」`);
+      throw new Error(`${ERR_PREFIX}${basePath}[${i}].id 重复「${preset.id}」`);
     }
     seen.add(preset.id);
     assertMonotonicRange(preset.count, `${basePath}[${i}].count`, true);
     if (!HERD_AMOUNT_REFS.has(preset.amountRef)) {
-      throw new Error(`数据校验失败（1v1 地图物理模型）：${basePath}[${i}].amountRef 非法「${preset.amountRef}」`);
+      throw new Error(`${ERR_PREFIX}${basePath}[${i}].amountRef 非法「${preset.amountRef}」`);
     }
   }
   if (!seen.has('sheep')) {
-    throw new Error(`数据校验失败（1v1 地图物理模型）：${basePath} 必须包含默认预设 sheep`);
+    throw new Error(`${ERR_PREFIX}${basePath} 必须包含默认预设 sheep`);
   }
   if (defaultHerd !== undefined && !seen.has(defaultHerd)) {
-    throw new Error(`数据校验失败（1v1 地图物理模型）：${basePath} 缺少 defaultHerd「${defaultHerd}」`);
+    throw new Error(`${ERR_PREFIX}${basePath} 缺少 defaultHerd「${defaultHerd}」`);
   }
 }
 
 function assertBackGoldReference(ref: MapBackGoldReference, path: string): void {
   if (ref.status !== 'unknown' || ref.range !== null || !Number.isFinite(ref.wallThicknessTiles) || ref.wallThicknessTiles <= 0) {
-    throw new Error(`数据校验失败（1v1 地图物理模型）：${path} 须保持 unknown 且墙厚为正`);
+    throw new Error(`${ERR_PREFIX}${path} 须保持 unknown 且墙厚为正`);
   }
   const s = ref.sample;
   if (
     Math.abs(s.nearestSideWallAcrossTiles - (s.nearestSideWallTiles + ref.wallThicknessTiles)) > SUM_EPS ||
     Math.abs(s.enemyFacingGateWallAcrossTiles - (s.enemyFacingGateWallTiles + ref.wallThicknessTiles)) > SUM_EPS
   ) {
-    throw new Error(`数据校验失败（1v1 地图物理模型）：${path}.sample 隔墙距离须严格等于墙内距加墙厚`);
+    throw new Error(`${ERR_PREFIX}${path}.sample 隔墙距离须严格等于墙内距加墙厚`);
+  }
+}
+
+function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPositionReferenceGroup, path: string): void {
+  if (group.status !== 'unknown' || !Number.isFinite(group.wallThicknessTiles) || group.wallThicknessTiles <= 0) {
+    throw new Error(`${ERR_PREFIX}${path} 须保持 unknown 且墙厚为正`);
+  }
+  if (group.isMultiSeedCalibrated === true && group.sampleMatchCount < MULTI_SEED_MIN_MATCHES) {
+    throw new Error(`${ERR_PREFIX}${path} 未满 ${MULTI_SEED_MIN_MATCHES} 局不可标为多种子校准`);
+  }
+  const seenSlots = new Set<string>();
+  const allowedRoles = new Set(map.teamLayout.availableRoles);
+  const { widthTiles, heightTiles } = map.topology;
+  for (let si = 0; si < group.samples.length; si++) {
+    const s = group.samples[si]!;
+    const sp = `${path}/samples/${si}`;
+    if (seenSlots.has(s.slot)) {
+      throw new Error(`${ERR_PREFIX}${sp}/slot 重复「${s.slot}」`);
+    }
+    seenSlots.add(s.slot);
+    if (s.slot === s.referenceOpponentSlot) {
+      throw new Error(`${ERR_PREFIX}${sp} slot 与 referenceOpponentSlot 不能相同`);
+    }
+    if (!allowedRoles.has(s.role)) {
+      throw new Error(`${ERR_PREFIX}${sp}/role「${s.role}」不在 ${map.matchSize} 可用角色内`);
+    }
+    if ((s.classification === 'forward' && s.axialProjectionTiles <= 0) || (s.classification === 'back' && s.axialProjectionTiles >= 0)) {
+      throw new Error(`${ERR_PREFIX}${sp} classification 与 axialProjectionTiles 符号冲突`);
+    }
+    if (
+      !Number.isFinite(s.centroid.x) ||
+      !Number.isFinite(s.centroid.y) ||
+      s.centroid.x < 0 ||
+      s.centroid.x > widthTiles ||
+      s.centroid.y < 0 ||
+      s.centroid.y > heightTiles
+    ) {
+      throw new Error(`${ERR_PREFIX}${sp}/centroid 超出图幅 [0, ${widthTiles}] × [0, ${heightTiles}]`);
+    }
+    if (
+      Math.abs(s.nearestOwnWallOrGateAcrossTiles - (s.nearestOwnWallOrGateTiles + group.wallThicknessTiles)) > SUM_EPS ||
+      Math.abs(s.enemyFacingGateWallAcrossTiles - (s.enemyFacingGateWallTiles + group.wallThicknessTiles)) > SUM_EPS
+    ) {
+      throw new Error(`${ERR_PREFIX}${sp} 隔墙距离须严格等于墙内距加墙厚`);
+    }
   }
 }
 
 export function parseMapModelsData(value: unknown): MapModelsData {
-  const data = readValidatedJson(value, validateMapModels, '1v1 地图物理模型');
-  const seenIds = new Set<string>();
+  const data = readValidatedJson(value, validateMapModels, '地图物理模型');
+  const seenCompositeKeys = new Set<string>();
   for (let i = 0; i < data.maps.length; i++) {
     const map = data.maps[i]!;
-    if (seenIds.has(map.mapId)) {
-      throw new Error(`数据校验失败（1v1 地图物理模型）：/maps/${i}/mapId 重复「${map.mapId}」`);
+    const mapPath = `/maps/${i}`;
+    const compositeKey = `${map.mapId}:${map.matchSize}`;
+    if (seenCompositeKeys.has(compositeKey)) {
+      throw new Error(`${ERR_PREFIX}${mapPath} 复合主键重复「${compositeKey}」`);
     }
-    seenIds.add(map.mapId);
-    assertDistanceMetric(map.topology.backForestCutDepthTiles, `/maps/${i}/topology/backForestCutDepthTiles`);
+    seenCompositeKeys.add(compositeKey);
+    assertRankedSizeConsistency(map, mapPath);
+    assertDistanceMetric(map.topology.backForestCutDepthTiles, `${mapPath}/topology/backForestCutDepthTiles`);
     for (const [key, metric] of Object.entries(map.distances)) {
-      assertDistanceMetric(metric, `/maps/${i}/distances/${key}`);
+      assertDistanceMetric(metric, `${mapPath}/distances/${key}`);
     }
     const { tcToOwnGateTiles, ownGateToEnemyGateTiles, ownTcToEnemyWallTiles } = map.distances;
     if (tcToOwnGateTiles.status === 'known' && ownGateToEnemyGateTiles.status === 'known' && ownTcToEnemyWallTiles.status === 'known') {
       for (const tier of ['min', 'typical', 'max'] as const) {
         const expected = tcToOwnGateTiles.range[tier] + ownGateToEnemyGateTiles.range[tier];
         if (Math.abs(ownTcToEnemyWallTiles.range[tier] - expected) > SUM_EPS) {
-          throw new Error(
-            `数据校验失败（1v1 地图物理模型）：/maps/${i}/distances/ownTcToEnemyWallTiles.${tier} 须等于 tcToOwnGateTiles + ownGateToEnemyGateTiles`,
-          );
+          throw new Error(`${ERR_PREFIX}${mapPath}/distances/ownTcToEnemyWallTiles.${tier} 须等于 tcToOwnGateTiles + ownGateToEnemyGateTiles`);
         }
       }
     }
+    if (map.spatialRoutes) {
+      assertSpatialRoutes(map, map.spatialRoutes, `${mapPath}/spatialRoutes`);
+    }
     if (map.backGoldReference) {
-      assertBackGoldReference(map.backGoldReference, `/maps/${i}/backGoldReference`);
+      assertBackGoldReference(map.backGoldReference, `${mapPath}/backGoldReference`);
+    }
+    if (map.goldPositionSamples) {
+      assertGoldPositionSamples(map, map.goldPositionSamples, `${mapPath}/goldPositionSamples`);
     }
     const nf = map.zones.inside.naturalFood;
-    assertMonotonicRange(nf.sheep.count, `/maps/${i}/zones/inside/naturalFood/sheep/count`);
-    assertMonotonicRange(nf.boar.count, `/maps/${i}/zones/inside/naturalFood/boar/count`);
-    assertMonotonicRange(nf.berries.count, `/maps/${i}/zones/inside/naturalFood/berries/count`);
-    assertMonotonicRange(nf.deer.count, `/maps/${i}/zones/inside/naturalFood/deer/count`);
+    assertMonotonicRange(nf.sheep.count, `${mapPath}/zones/inside/naturalFood/sheep/count`);
+    assertMonotonicRange(nf.boar.count, `${mapPath}/zones/inside/naturalFood/boar/count`);
+    assertMonotonicRange(nf.berries.count, `${mapPath}/zones/inside/naturalFood/berries/count`);
+    assertMonotonicRange(nf.deer.count, `${mapPath}/zones/inside/naturalFood/deer/count`);
     if (nf.herdPresets) {
-      assertHerdPresets(nf.herdPresets, nf.defaultHerd, `/maps/${i}/zones/inside/naturalFood/herdPresets`);
+      assertHerdPresets(nf.herdPresets, nf.defaultHerd, `${mapPath}/zones/inside/naturalFood/herdPresets`);
     }
     const specs = [
       ['inside/gold', map.zones.inside.gold],
@@ -121,7 +261,7 @@ export function parseMapModelsData(value: unknown): MapModelsData {
     ] as const;
     for (const [label, spec] of specs) {
       for (let ci = 0; ci < spec.clusters.length; ci++) {
-        assertMonotonicRange(spec.clusters[ci]!.requestedRadiusFromPlayer, `/maps/${i}/zones/${label}/clusters/${ci}/requestedRadiusFromPlayer`);
+        assertMonotonicRange(spec.clusters[ci]!.requestedRadiusFromPlayer, `${mapPath}/zones/${label}/clusters/${ci}/requestedRadiusFromPlayer`);
       }
     }
   }
@@ -129,9 +269,48 @@ export function parseMapModelsData(value: unknown): MapModelsData {
 }
 
 export const MAP_MODELS_DATA: MapModelsData = parseMapModelsData(raw);
-export const MAP_MODELS: readonly MapPhysicalModel[] = MAP_MODELS_DATA.maps;
+export const MAP_MODELS_ALL: readonly MapPhysicalModel[] = Object.freeze([...MAP_MODELS_DATA.maps]);
+
+/** 仅包含 matchSize === '1v1'，确保全部既有 1v1 消费者与开局流程零回归 */
+export const MAP_MODELS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS_ALL.filter((model) => model.matchSize === '1v1'));
+
+/** 仅索引 matchSize === '1v1' */
 export const MAP_MODEL_BY_ID: Readonly<Record<string, MapPhysicalModel>> = Object.freeze(Object.fromEntries(MAP_MODELS.map((model) => [model.mapId, model])));
 
-export function getMapPhysicalModel(mapId: string): MapPhysicalModel | undefined {
-  return Object.hasOwn(MAP_MODEL_BY_ID, mapId) ? MAP_MODEL_BY_ID[mapId] : undefined;
+const MAP_MODEL_BY_COMPOSITE_KEY: ReadonlyMap<string, MapPhysicalModel> = new Map(MAP_MODELS_ALL.map((model) => [`${model.mapId}:${model.matchSize}`, model]));
+
+const MAP_MODELS_BY_MAP_ID: ReadonlyMap<string, readonly MapPhysicalModel[]> = (() => {
+  const grouped = new Map<string, MapPhysicalModel[]>();
+  for (const model of MAP_MODELS_ALL) {
+    const list = grouped.get(model.mapId);
+    if (list) list.push(model);
+    else grouped.set(model.mapId, [model]);
+  }
+  const out = new Map<string, readonly MapPhysicalModel[]>();
+  for (const [mapId, list] of grouped) {
+    list.sort((a, b) => MAP_MATCH_SIZES.indexOf(a.matchSize) - MAP_MATCH_SIZES.indexOf(b.matchSize));
+    out.set(mapId, Object.freeze(list));
+  }
+  return out;
+})();
+
+const MAP_SIZES_BY_MAP_ID: ReadonlyMap<string, readonly MapMatchSize[]> = new Map(
+  [...MAP_MODELS_BY_MAP_ID.entries()].map(([mapId, list]) => [mapId, Object.freeze(list.map((m) => m.matchSize))]),
+);
+
+export function getMapPhysicalModel(mapId: string, matchSize: MapMatchSize = '1v1'): MapPhysicalModel | undefined {
+  if (!isMapMatchSize(matchSize)) return undefined;
+  return MAP_MODEL_BY_COMPOSITE_KEY.get(`${mapId}:${matchSize}`);
+}
+
+export function getMapAvailableMatchSizes(mapId: string): readonly MapMatchSize[] {
+  return MAP_SIZES_BY_MAP_ID.get(mapId) ?? EMPTY_SIZES;
+}
+
+export function hasMultiSizeMapModels(mapId: string): boolean {
+  return getMapAvailableMatchSizes(mapId).length > 1;
+}
+
+export function getMapModelsForMap(mapId: string): readonly MapPhysicalModel[] {
+  return MAP_MODELS_BY_MAP_ID.get(mapId) ?? EMPTY_MODELS;
 }

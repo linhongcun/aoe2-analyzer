@@ -1,9 +1,12 @@
 /**
- * 1v1 地图物理建模纯类型契约（Issue 1866）。
- * 零运行时代码，供 src/data/mapModels.ts、编译期 JSON 校验器及 mapModel / mapAnalysis 共享，
- * 确保 src/data/mapModels.ts 保持 100% CORE-free。
+ * 多规模地图物理建模纯类型契约（Issue 1866 / Issue 1951）。
+ * 零运行时代码，供 src/data/mapModels.ts、编译期 JSON 校验器及 mapModel / mapSpatial / mapAnalysis 共享，
+ * 确保 src/data/mapModels.ts 与 src/domain/mapSpatial.ts 保持 100% CORE-free 与零 ECO 静态可达。
  */
 import type { NaturalFoodConfig } from './customBuildPlanner/types';
+import type { MapGoldPositionReferenceGroup, MapMatchSize, MapSizePreset, MapSpatialRoute, MapTeamLayout } from './mapSpatialTypes';
+
+export type * from './mapSpatialTypes';
 
 export type ProvenanceKind = 'dat_fixed' | 'rms_script_bound' | 'modeled_estimate' | 'unknown';
 export type DistanceTier = 'min' | 'typical' | 'max';
@@ -36,6 +39,8 @@ export interface CountRange {
 }
 
 export interface MapDistanceSampleDirection {
+  readonly fromSlot?: string;
+  readonly toSlot?: string;
   readonly labelZh: string;
   readonly tiles: number;
 }
@@ -43,6 +48,8 @@ export interface MapDistanceSampleDirection {
 export interface MapDistanceReplaySampleGroup {
   readonly version: string;
   readonly matchIds: readonly string[];
+  readonly sampleMatchCount?: number;
+  readonly isMultiSeedCalibrated?: boolean;
   readonly measurementNoteZh: string;
   readonly directions: readonly MapDistanceSampleDirection[];
 }
@@ -78,7 +85,7 @@ export interface UnknownScalarMetric {
 }
 
 export interface MapModelsMeta {
-  schemaVersion: 1;
+  schemaVersion: 2;
   checkedAt: string;
   patch: string;
   datAnchor: {
@@ -114,11 +121,7 @@ export interface BuildingFootprint {
 }
 
 export type NaturalFoodAmountRef =
-  | 'eco.animals.sheep.food'
-  | 'eco.civSupply.gurjaraMill.livestock.cow.food'
-  | 'eco.animals.boar.food'
-  | 'eco.animals.deer.food'
-  | 'FORAGE_BUSH_FOOD';
+  'eco.animals.sheep.food' | 'eco.civSupply.gurjaraMill.livestock.cow.food' | 'eco.animals.boar.food' | 'eco.animals.deer.food' | 'FORAGE_BUSH_FOOD';
 
 export interface MapHerdPreset {
   readonly id: MapHerdPresetId;
@@ -197,11 +200,13 @@ export interface MapDistances {
 
 export interface MapPhysicalModel {
   mapId: string;
+  matchSize: MapMatchSize;
   name: string;
   en: string;
-  playerCount: 2;
-  sizePreset: 'tiny';
+  playerCount: 2 | 4 | 6 | 8;
+  sizePreset: MapSizePreset;
   checkedAt: string;
+  teamLayout: MapTeamLayout;
   rmsAnchor: MapRmsAnchor;
   topology: {
     widthTiles: number;
@@ -263,13 +268,20 @@ export interface MapPhysicalModel {
     center: {
       relicCount: number;
       relicMinDistanceFromPlayerTiles: number;
+      relicTempMinSpacingTiles?: number;
+      relicMinEdgeDistanceTiles?: number;
       relicProvenance: Provenance;
       relicPlacementNote: string;
       hasNeutralExpansionMines: boolean;
+      neutralMinesClustersPerResource?: number;
+      neutralMinesTilesPerCluster?: number;
+      neutralMinesMinDistanceFromPlayerTiles?: number;
       neutralMinesNote: string;
     };
   };
   distances: MapDistances;
+  spatialRoutes?: readonly MapSpatialRoute[];
+  goldPositionSamples?: MapGoldPositionReferenceGroup;
   backGoldReference?: MapBackGoldReference;
 }
 
@@ -371,14 +383,7 @@ export interface MapZoneResourceSummary {
     stone: ZoneMineralSummary;
     hasOuterForest: boolean;
   };
-  center: {
-    relicCount: number;
-    relicMinDistanceFromPlayerTiles: number;
-    relicProvenance: Provenance;
-    relicPlacementNote: string;
-    hasNeutralExpansionMines: boolean;
-    neutralMinesNote: string;
-  };
+  center: MapPhysicalModel['zones']['center'];
 }
 
 export interface MapMineralCapConstraint {

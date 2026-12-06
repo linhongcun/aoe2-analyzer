@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-map-models.json",
-  "title": "AoE2 1v1 map physical models",
+  "title": "AoE2 ranked multi-size map physical models",
   "type": "object",
   "$defs": {
     "publicText": {
@@ -95,6 +95,61 @@
       "required": ["id", "labelZh", "shortLabelZh", "unitZh", "gaiaUnitId", "count", "amountRef", "provenance"],
       "additionalProperties": false
     },
+    "matchSize": {
+      "type": "string",
+      "enum": ["1v1", "2v2", "3v3", "4v4"]
+    },
+    "sizePreset": {
+      "type": "string",
+      "enum": ["tiny", "medium", "normal", "large"]
+    },
+    "playerRole": {
+      "type": "string",
+      "enum": ["solo", "flank", "pocket"]
+    },
+    "spatialTargetRole": {
+      "type": "string",
+      "enum": ["solo", "flank", "pocket", "relic"]
+    },
+    "spatialRelationKind": {
+      "type": "string",
+      "enum": ["direct_enemy", "cross_enemy", "ally_same_side", "ally_opposite_side", "ally_adjacent", "relic"]
+    },
+    "spatialEndpointKind": {
+      "type": "string",
+      "enum": ["wall_or_gate", "gate_only", "relic"]
+    },
+    "spatialRouteId": {
+      "type": "string",
+      "enum": [
+        "solo_to_enemy_wall",
+        "solo_to_enemy_gate",
+        "solo_to_relic_nearest",
+        "solo_to_relic_farthest",
+        "flank_to_direct_enemy_wall",
+        "flank_to_direct_enemy_gate",
+        "flank_to_ally_flank_wall",
+        "flank_to_ally_flank_gate",
+        "flank_to_cross_enemy_wall",
+        "flank_to_cross_enemy_gate",
+        "flank_to_ally_pocket_wall",
+        "flank_to_ally_pocket_gate",
+        "flank_to_relic_nearest",
+        "flank_to_relic_farthest",
+        "pocket_to_ally_same_flank_wall",
+        "pocket_to_ally_same_flank_gate",
+        "pocket_to_ally_opposite_flank_wall",
+        "pocket_to_ally_opposite_flank_gate",
+        "pocket_to_direct_enemy_pocket_wall",
+        "pocket_to_direct_enemy_pocket_gate",
+        "pocket_to_same_enemy_flank_wall",
+        "pocket_to_same_enemy_flank_gate",
+        "pocket_to_opposite_enemy_flank_wall",
+        "pocket_to_opposite_enemy_flank_gate",
+        "pocket_to_relic_nearest",
+        "pocket_to_relic_farthest"
+      ]
+    },
     "distanceMeasurementBasis": {
       "type": "string",
       "enum": ["rms_script_radius", "straight_line_lower_bound", "scenario_estimate"]
@@ -102,6 +157,8 @@
     "distanceSampleDirection": {
       "type": "object",
       "properties": {
+        "fromSlot": { "type": "string", "pattern": "^P[1-8]$" },
+        "toSlot": { "type": "string", "pattern": "^(P[1-8]|relic)$" },
         "labelZh": { "$ref": "#/$defs/publicText" },
         "tiles": { "type": "number", "exclusiveMinimum": 0 }
       },
@@ -118,6 +175,8 @@
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[0-9]+$" }
         },
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
         "measurementNoteZh": { "$ref": "#/$defs/publicText" },
         "directions": {
           "type": "array",
@@ -126,6 +185,122 @@
         }
       },
       "required": ["version", "matchIds", "measurementNoteZh", "directions"],
+      "additionalProperties": false
+    },
+    "teamLayout": {
+      "type": "object",
+      "properties": {
+        "teamCount": { "const": 2 },
+        "playersPerTeam": { "type": "integer", "enum": [1, 2, 3, 4] },
+        "flanksPerTeam": { "type": "integer", "enum": [0, 2] },
+        "pocketsPerTeam": { "type": "integer", "enum": [0, 1, 2] },
+        "availableRoles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/playerRole" }
+        },
+        "defaultRole": { "$ref": "#/$defs/playerRole" },
+        "mapScaleSideFactor": { "type": "number", "exclusiveMinimum": 0 },
+        "nominalSpawnRingRadiusTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "spawnRingCircleRadiusPct": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": ["teamCount", "playersPerTeam", "flanksPerTeam", "pocketsPerTeam", "availableRoles", "defaultRole", "mapScaleSideFactor", "provenance"],
+      "additionalProperties": false
+    },
+    "spatialRoute": {
+      "type": "object",
+      "properties": {
+        "routeId": { "$ref": "#/$defs/spatialRouteId" },
+        "fromRole": { "$ref": "#/$defs/playerRole" },
+        "toRole": { "$ref": "#/$defs/spatialTargetRole" },
+        "relationKind": { "$ref": "#/$defs/spatialRelationKind" },
+        "endpointKind": { "$ref": "#/$defs/spatialEndpointKind" },
+        "labelZh": { "$ref": "#/$defs/publicText" },
+        "metric": { "$ref": "#/$defs/distanceMetric" }
+      },
+      "required": ["routeId", "fromRole", "toRole", "relationKind", "endpointKind", "labelZh", "metric"],
+      "additionalProperties": false
+    },
+    "goldPositionSample": {
+      "type": "object",
+      "properties": {
+        "slot": { "type": "string", "pattern": "^P[1-8]$" },
+        "role": { "$ref": "#/$defs/playerRole" },
+        "referenceOpponentSlot": { "type": "string", "pattern": "^P[1-8]$" },
+        "centroid": {
+          "type": "object",
+          "properties": {
+            "x": { "type": "number", "minimum": 0 },
+            "y": { "type": "number", "minimum": 0 }
+          },
+          "required": ["x", "y"],
+          "additionalProperties": false
+        },
+        "axialProjectionTiles": { "type": "number" },
+        "classification": { "type": "string", "enum": ["forward", "back"] },
+        "nearestOwnWallOrGateTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "enemyFacingGateWallTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "nearestOwnWallOrGateAcrossTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "enemyFacingGateWallAcrossTiles": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": [
+        "slot",
+        "role",
+        "referenceOpponentSlot",
+        "centroid",
+        "axialProjectionTiles",
+        "classification",
+        "nearestOwnWallOrGateTiles",
+        "enemyFacingGateWallTiles",
+        "nearestOwnWallOrGateAcrossTiles",
+        "enemyFacingGateWallAcrossTiles"
+      ],
+      "additionalProperties": false
+    },
+    "goldPositionReferenceGroup": {
+      "type": "object",
+      "properties": {
+        "status": { "const": "unknown" },
+        "unit": { "const": "tiles" },
+        "wallThicknessTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "version": { "$ref": "#/$defs/publicText" },
+        "matchId": { "type": "string", "pattern": "^[0-9]+$" },
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "reason": { "$ref": "#/$defs/publicText" },
+        "axisNoteZh": { "$ref": "#/$defs/publicText" },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/goldPositionSample" }
+        },
+        "provenance": {
+          "allOf": [
+            { "$ref": "#/$defs/provenance" },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "unknown" }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "unit",
+        "wallThicknessTiles",
+        "version",
+        "matchId",
+        "sampleMatchCount",
+        "isMultiSeedCalibrated",
+        "reason",
+        "axisNoteZh",
+        "samples",
+        "provenance"
+      ],
       "additionalProperties": false
     },
     "backGoldReference": {
@@ -320,11 +495,13 @@
       "type": "object",
       "properties": {
         "mapId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "matchSize": { "$ref": "#/$defs/matchSize" },
         "name": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
         "en": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
-        "playerCount": { "const": 2 },
-        "sizePreset": { "const": "tiny" },
+        "playerCount": { "type": "integer", "enum": [2, 4, 6, 8] },
+        "sizePreset": { "$ref": "#/$defs/sizePreset" },
         "checkedAt": { "type": "string", "format": "iso-date-past" },
+        "teamLayout": { "$ref": "#/$defs/teamLayout" },
         "rmsAnchor": {
           "type": "object",
           "properties": {
@@ -498,9 +675,14 @@
               "properties": {
                 "relicCount": { "type": "integer", "minimum": 0 },
                 "relicMinDistanceFromPlayerTiles": { "type": "number", "minimum": 0 },
+                "relicTempMinSpacingTiles": { "type": "number", "minimum": 0 },
+                "relicMinEdgeDistanceTiles": { "type": "number", "minimum": 0 },
                 "relicProvenance": { "$ref": "#/$defs/provenance" },
                 "relicPlacementNote": { "$ref": "#/$defs/publicText" },
                 "hasNeutralExpansionMines": { "type": "boolean" },
+                "neutralMinesClustersPerResource": { "type": "integer", "minimum": 0 },
+                "neutralMinesTilesPerCluster": { "type": "integer", "minimum": 1 },
+                "neutralMinesMinDistanceFromPlayerTiles": { "type": "number", "minimum": 0 },
                 "neutralMinesNote": { "$ref": "#/$defs/publicText" }
               },
               "required": [
@@ -557,15 +739,23 @@
           ],
           "additionalProperties": false
         },
+        "spatialRoutes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/spatialRoute" }
+        },
+        "goldPositionSamples": { "$ref": "#/$defs/goldPositionReferenceGroup" },
         "backGoldReference": { "$ref": "#/$defs/backGoldReference" }
       },
       "required": [
         "mapId",
+        "matchSize",
         "name",
         "en",
         "playerCount",
         "sizePreset",
         "checkedAt",
+        "teamLayout",
         "rmsAnchor",
         "topology",
         "startingAssets",
@@ -573,14 +763,166 @@
         "zones",
         "distances"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "1v1" } }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "playerCount": { "const": 2 },
+              "sizePreset": { "const": "tiny" },
+              "topology": {
+                "type": "object",
+                "properties": {
+                  "widthTiles": { "const": 120 },
+                  "heightTiles": { "const": 120 }
+                }
+              },
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "playersPerTeam": { "const": 1 },
+                  "flanksPerTeam": { "const": 0 },
+                  "pocketsPerTeam": { "const": 0 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": { "type": "string", "const": "solo" }
+                  },
+                  "defaultRole": { "const": "solo" },
+                  "mapScaleSideFactor": { "const": 1.2 }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "2v2" } }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "playerCount": { "const": 4 },
+              "sizePreset": { "const": "medium" },
+              "topology": {
+                "type": "object",
+                "properties": {
+                  "widthTiles": { "const": 168 },
+                  "heightTiles": { "const": 168 }
+                }
+              },
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "playersPerTeam": { "const": 2 },
+                  "flanksPerTeam": { "const": 2 },
+                  "pocketsPerTeam": { "const": 0 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": { "type": "string", "const": "flank" }
+                  },
+                  "defaultRole": { "const": "flank" },
+                  "mapScaleSideFactor": { "const": 1.68 }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "3v3" } }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "playerCount": { "const": 6 },
+              "sizePreset": { "const": "normal" },
+              "topology": {
+                "type": "object",
+                "properties": {
+                  "widthTiles": { "const": 200 },
+                  "heightTiles": { "const": 200 }
+                }
+              },
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "playersPerTeam": { "const": 3 },
+                  "flanksPerTeam": { "const": 2 },
+                  "pocketsPerTeam": { "const": 1 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "enum": ["flank", "pocket"] }
+                  },
+                  "defaultRole": { "const": "flank" },
+                  "mapScaleSideFactor": { "const": 2 }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "4v4" } }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "playerCount": { "const": 8 },
+              "sizePreset": { "const": "large" },
+              "topology": {
+                "type": "object",
+                "properties": {
+                  "widthTiles": { "const": 220 },
+                  "heightTiles": { "const": 220 }
+                }
+              },
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "playersPerTeam": { "const": 4 },
+                  "flanksPerTeam": { "const": 2 },
+                  "pocketsPerTeam": { "const": 2 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "enum": ["flank", "pocket"] }
+                  },
+                  "defaultRole": { "const": "flank" },
+                  "mapScaleSideFactor": { "const": 2.2 }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "properties": {
     "meta": {
       "type": "object",
       "properties": {
-        "schemaVersion": { "const": 1 },
+        "schemaVersion": { "const": 2 },
         "checkedAt": { "type": "string", "format": "iso-date-past" },
         "patch": { "$ref": "#/$defs/publicText" },
         "datAnchor": {

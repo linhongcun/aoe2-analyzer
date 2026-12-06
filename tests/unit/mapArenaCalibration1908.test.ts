@@ -99,12 +99,17 @@ function makeMemoryStorage(): Storage {
 }
 
 describe('#1908 1v1 竞技场模型校准：冷载守卫、牛群真源与墙内资源账', () => {
-  it('冷载入口均不静态可达 eco.json 或 src/data/eco.ts，且无循环静态依赖', () => {
+  it('冷载入口均不静态可达 eco.json、src/data/eco.ts 或 CORE，且无循环静态依赖', () => {
     const ecoJsonAbs = resolve(process.cwd(), 'data/game/eco.json');
     const ecoTsAbs = resolve(process.cwd(), 'src/data/eco.ts');
+    const coreTsAbs = resolve(process.cwd(), 'src/data/core.ts');
+    const unitsJsonAbs = resolve(process.cwd(), 'data/game/units.json');
+    const techsJsonAbs = resolve(process.cwd(), 'data/game/techs.json');
+    const buildingsJsonAbs = resolve(process.cwd(), 'data/game/buildings.json');
     const coldEntries = [
       'src/data/mapModels.ts',
       'src/domain/mapHerdPresets.ts',
+      'src/domain/mapSpatial.ts',
       'src/features/maps/Maps.tsx',
       'src/features/maps/mapAnalysisParams.ts',
       'src/features/builds/BuildOrderList.tsx',
@@ -115,6 +120,10 @@ describe('#1908 1v1 竞技场模型校准：冷载守卫、牛群真源与墙内
       const { visited, cycles } = inspectStaticGraph(entry);
       expect(visited.has(ecoJsonAbs), `${entry} must not reach eco.json`).toBe(false);
       expect(visited.has(ecoTsAbs), `${entry} must not reach src/data/eco.ts`).toBe(false);
+      expect(visited.has(coreTsAbs), `${entry} must not reach src/data/core.ts`).toBe(false);
+      expect(visited.has(unitsJsonAbs), `${entry} must not reach data/game/units.json`).toBe(false);
+      expect(visited.has(techsJsonAbs), `${entry} must not reach data/game/techs.json`).toBe(false);
+      expect(visited.has(buildingsJsonAbs), `${entry} must not reach data/game/buildings.json`).toBe(false);
       expect(cycles, `${entry} must not contain static cycles`).toEqual([]);
     }
   });

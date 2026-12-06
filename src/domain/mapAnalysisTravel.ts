@@ -3,9 +3,19 @@
  */
 import { civByEn, type Core } from '../data';
 import { militaryTechAge } from './availabilityAge';
-import type { MapAnalysisContext, ScoutWallReachResult, TravelLegInput, TravelLegResult, TravelTimeInput, TravelTimeResult } from './mapAnalysisTypes';
+import type {
+  MapAnalysisContext,
+  ScoutWallReachResult,
+  SpatialRouteTravelTimeInput,
+  SpatialRouteTravelTimeResult,
+  TravelLegInput,
+  TravelLegResult,
+  TravelTimeInput,
+  TravelTimeResult,
+} from './mapAnalysisTypes';
 import { resolveStartingScoutUnitId } from './mapModel';
 import type { DistanceMetric, MapPhysicalModel, TileRange } from './mapModelTypes';
+import { defaultRoleForMatchSize, getAvailableRolesForMatchSize, getSpatialRoute, isMapPlayerRole } from './mapSpatial';
 import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
 import type { Cost, Trees } from './types';
 
@@ -257,4 +267,59 @@ export function calculateScoutWallReachTime(
     },
   });
   return { civ: input.civ, age: input.age, scoutUnitId, travel };
+}
+
+export function calculateSpatialRouteTravelTime(
+  ctx: MapAnalysisContext,
+  model: MapPhysicalModel,
+  input: SpatialRouteTravelTimeInput,
+): SpatialRouteTravelTimeResult {
+  const allowedRoles = getAvailableRolesForMatchSize(model.matchSize);
+  if (input.role !== undefined && (!isMapPlayerRole(input.role) || !allowedRoles.includes(input.role))) {
+    return {
+      status: 'invalid',
+      mapId: model.mapId,
+      matchSize: model.matchSize,
+      role: isMapPlayerRole(input.role) ? input.role : null,
+      routeId: input.routeId,
+      route: null,
+      travel: null,
+      reason: `角色「${String(input.role)}」在 ${model.matchSize} 下不可用（允许角色：${allowedRoles.join(' / ')}）。`,
+    };
+  }
+  const role = input.role ?? defaultRoleForMatchSize(model.matchSize);
+  const route = getSpatialRoute(model, input.routeId, role);
+  if (!route) {
+    return {
+      status: 'unknown',
+      mapId: model.mapId,
+      matchSize: model.matchSize,
+      role,
+      routeId: input.routeId,
+      route: null,
+      travel: null,
+      reason: `地图「${model.mapId}」（${model.matchSize} · ${role}）未找到空间路线「${input.routeId}」。`,
+    };
+  }
+  const travel = calculateTravelTime(ctx, {
+    mode: input.mode ?? 'one_way',
+    outbound: {
+      unitId: input.unitId,
+      civ: input.civ,
+      age: input.age,
+      distance: route.metric,
+      techIds: input.techIds,
+      effectiveSpeedOverride: input.effectiveSpeedOverride,
+    },
+  });
+  return {
+    status: travel.status,
+    mapId: model.mapId,
+    matchSize: model.matchSize,
+    role,
+    routeId: input.routeId,
+    route,
+    travel,
+    reason: travel.reason,
+  };
 }
