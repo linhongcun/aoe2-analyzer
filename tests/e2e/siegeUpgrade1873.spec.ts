@@ -266,7 +266,7 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
     });
   }
 
-  test('R2 回归（P1-1）：740px 过渡宽正常显示非空 6 列表、720px 无缝切换非空单列卡片，无空白断层', async ({ page }) => {
+  test('R2 回归（P1-1）：740px 过渡宽正常显示非空 6 列表、720px 无缝切换默认折叠前 5 卡并可展开全部 27 卡，无空白断层', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -280,16 +280,22 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
     await expect(table).toBeVisible();
     await expect(table.locator('[data-testid="sbg-row"]')).toHaveCount(27);
     await expect(page.getByTestId('sbg-cards')).toHaveCount(0);
+    await expect(page.getByTestId('sbg-fold-toggle')).toHaveCount(0);
     const tableBox = await table.boundingBox();
     expect(tableBox?.height ?? 0).toBeGreaterThan(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-    // 缩至 720px：立即切换为非空单列卡片，无空白断层
+    // 缩至 720px：立即切换为默认折叠前 5 张单列卡片，点击展开后显示全部 27 张
     await page.setViewportSize({ width: 720, height: 900 });
     const cards = page.getByTestId('sbg-cards');
     await expect(cards).toBeVisible();
-    await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(27);
+    await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(5);
     await expect(page.getByTestId('sbg-table')).toHaveCount(0);
+    const toggle = page.getByTestId('sbg-fold-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(27);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const cardsBox = await cards.boundingBox();
     expect(cardsBox?.height ?? 0).toBeGreaterThan(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

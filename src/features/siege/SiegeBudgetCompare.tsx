@@ -1,5 +1,5 @@
 /** issue 1873：下半区全宽「同预算拆建筑横向对照」（桌面 6 列表 / 窄屏单列卡片 / 五态分区 / 并列名次 / 点行原子联动）。 */
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { civByEn } from '../../data';
 import { formatBdrPercent } from '../../domain/damageCore';
 import { SIEGE_AGE_LABELS, SIEGE_BUDGET_CHIPS, SIEGE_BUDGET_MAX, SIEGE_BUDGET_MIN, SIEGE_MAX_COUNT, type DecodedSiegeConfig } from '../../domain/siege';
@@ -15,6 +15,7 @@ import {
 import type { Building } from '../../domain/types';
 import { UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
+import { NARROW_PREVIEW_COUNT, SiegeBudgetNarrowCards } from './SiegeBudgetNarrowCards';
 import { PrereqBlock, SiegeBudgetSecondaryZones } from './SiegeBudgetZones';
 import { formatBudgetNumber, formatSiegeRealSeconds, formatSiegeSeconds } from './siegeDisplay';
 import './siegeBudgetCompare.css';
@@ -73,6 +74,27 @@ export function SiegeBudgetCompare({
   const effectiveOnlyCiv = onlyCurrentCiv && config.civ !== '';
   const currentCivZh = config.civ ? (civByEn(config.civ)?.zh ?? config.civ) : '';
   const defenderZh = config.dciv ? (civByEn(config.dciv)?.zh ?? config.dciv) : '通用';
+  const foldKey = [
+    config.budget,
+    eraView,
+    techPreset,
+    castleFreeOnly,
+    effectiveOnlyCiv ? config.civ : '',
+    config.bldg,
+    config.dciv,
+    config.bage,
+    config.armor.join(','),
+  ].join('|');
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [prevFoldKey, setPrevFoldKey] = useState(foldKey);
+  const [prevNarrow, setPrevNarrow] = useState(isNarrow);
+  if (prevFoldKey !== foldKey || prevNarrow !== isNarrow) {
+    setPrevFoldKey(foldKey);
+    setPrevNarrow(isNarrow);
+    if (expandedKey !== null) setExpandedKey(null);
+  }
+  const toggleBtnRef = useRef<HTMLButtonElement>(null);
+  const userCollapsedRef = useRef(false);
 
   const compare = useMemo(() => {
     if (isBudgetInvalid) return null;
@@ -106,6 +128,26 @@ export function SiegeBudgetCompare({
 
   const isRowActive = (row: SiegeBudgetRowBase) =>
     config.unit === row.unitId && config.n === row.count && config.aage === row.attackerAge && config.civ === row.repCiv && sameIds(config.techs, row.techIds);
+
+  const canFold = isNarrow && compare?.status === 'ok' && !compare.emptyByFilter && compare.breakable.length > NARROW_PREVIEW_COUNT;
+  const expanded = canFold && expandedKey === foldKey;
+
+  useLayoutEffect(() => {
+    if (!expanded && userCollapsedRef.current) {
+      userCollapsedRef.current = false;
+      toggleBtnRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [expanded]);
+
+  const handleToggleFold = () => {
+    if (expanded) {
+      userCollapsedRef.current = true;
+      setExpandedKey(null);
+    } else {
+      userCollapsedRef.current = false;
+      setExpandedKey(foldKey);
+    }
+  };
 
   const handleApply = (row: SiegeBudgetBreakableRow | SiegeBudgetUnbreakableRow) => {
     onApplyRow(row);
@@ -340,77 +382,15 @@ export function SiegeBudgetCompare({
                 </table>
               </div>
             ) : (
-              <div className="sbg-cards" data-testid="sbg-cards">
-                {compare.breakable.map((row) => {
-                  const active = isRowActive(row);
-                  const u = catalog.unitById[row.unitId];
-                  return (
-                    <article
-                      key={row.key}
-                      className={active ? 'sbg-card sbg-card-active' : 'sbg-card'}
-                      data-testid="sbg-card"
-                      data-unit-id={row.unitId}
-                      data-rep-civ={row.repCiv}
-                    >
-                      <div className="sbg-card-top">
-                        <div className="sbg-card-id">
-                          <span className="sbg-card-rank">
-                            <span className="num nw sbg-rank-num">#{row.rank}</span>
-                            {row.tied && <span className="sbg-tie-tag nw">并列</span>}
-                          </span>
-                          {u && <UnitIcon u={u} />}
-                          <div className="sbg-scheme-body">
-                            <span className="sbg-scheme-title">
-                              <span className="nw">{row.unitZh}</span>
-                              <span className="sbg-civ-badge nw">{row.schemeLabel}</span>
-                            </span>
-                            <span className="sbg-sub">{row.techNames.length ? row.techNames.join('、') : '无攻方科技'}</span>
-                          </div>
-                        </div>
-                        <div className="sbg-card-time">
-                          {row.isFirstVolleyKill ? (
-                            <span className="siege-first-kill nw">
-                              首轮击毁 · <span className="num nw">0 秒</span>
-                            </span>
-                          ) : (
-                            <span className="sbg-time-main num nw">{formatSiegeSeconds(row.gameSeconds)} 秒</span>
-                          )}
-                          <span className="sbg-sub nw">
-                            <span className="num nw">{row.hits} 轮</span> · 现实 <span className="num nw">{formatSiegeRealSeconds(row.realSeconds)} 秒</span>
-                          </span>
-                        </div>
-                      </div>
-                      <div className="sbg-card-mid">
-                        <div>
-                          <span className="sbg-card-label">训练预算</span>
-                          <span className="sbg-main-val nw">
-                            <span className="num nw">{formatBudgetNumber(row.unitTotal)} 资</span> ×{' '}
-                            <span className="num nw">
-                              {row.count} {row.counter}
-                            </span>
-                          </span>
-                          <span className="sbg-sub">
-                            实花 <span className="num nw">{formatBudgetNumber(row.spent)}</span> · 余{' '}
-                            <span className="num nw">{formatBudgetNumber(row.remain)}</span>
-                          </span>
-                          {row.cappedByMaxCount && (
-                            <span className="sbg-cap-tag nw">
-                              受主面板上限 <span className="num nw">{SIEGE_MAX_COUNT}</span> 约束
-                            </span>
-                          )}
-                        </div>
-                        <div>
-                          <span className="sbg-card-label">一次性前置门槛</span>
-                          <PrereqBlock row={row} />
-                        </div>
-                      </div>
-                      <button type="button" className={active ? 'sbg-card-apply is-active' : 'sbg-card-apply'} onClick={() => handleApply(row)}>
-                        {active ? '当前主面板配置' : '载入主面板'}
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
+              <SiegeBudgetNarrowCards
+                breakable={compare.breakable}
+                expanded={expanded}
+                isRowActive={isRowActive}
+                unitById={catalog.unitById}
+                toggleBtnRef={toggleBtnRef}
+                onToggleFold={handleToggleFold}
+                onApply={handleApply}
+              />
             ))
           )}
 

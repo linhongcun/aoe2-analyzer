@@ -286,6 +286,50 @@
   border: 1px solid var(--color-warn);
   color: var(--color-text);
 }
+.sbg-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.sbg-fold-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+.sbg-pinned {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sbg-pinned-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.sbg-pinned-label .ic {
+  color: var(--color-accent);
+}
+.sbg-pinned-label::after {
+  content: '';
+  flex: 1 1 24px;
+  min-width: 24px;
+  margin-left: 4px;
+  border-top: 1px dashed var(--color-border);
+}
+.siege-page .sbg-fold-toggle {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  scroll-margin-block: 76px;
+}
 .sbg-cards {
   display: grid;
   gap: 12px;
