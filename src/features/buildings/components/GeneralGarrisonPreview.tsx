@@ -20,6 +20,7 @@ import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../../domain/gameIds';
 import { AGE_ZH } from '../../../domain/ratings';
 import { sharePageUrl } from '../../../domain/sharePage';
 import type { Building } from '../../../domain/types';
+import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { UnitOptionPicker, type UnitOptionFallback, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
 import { Loading } from '../../../shared/ui/widgets';
@@ -166,27 +167,24 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
             onChange={(civ) => update({ ...config, civ, techs: [], rows: [] })}
           />
         </div>
-        <label>
-          时代
-          <select
-            aria-label="驻军时代"
+        <div>
+          <label htmlFor="garrison-age">时代</label>
+          <AgePicker
+            variant="popover"
+            id="garrison-age"
+            label="驻军时代"
             value={String(config.age)}
-            onChange={(e) => {
-              const next = { ...config, age: Number(e.target.value), rows: [] };
+            options={buildAgeOptions(([1, 2, 3, 4] as readonly AgeNum[]).filter((age) => age >= minAge))}
+            disabled={parseErrors.length > 0}
+            invalid={!Number.isSafeInteger(config.age) || config.age < minAge || config.age > 4}
+            invalidText="无效时代"
+            onChange={(v) => {
+              const next = { ...config, age: Number(v), rows: [] };
               const allowed = new Set(getGarrisonTechs(ctx, b, next).map((t) => t.id));
               update({ ...next, techs: config.techs.filter((id) => allowed.has(id)) });
             }}
-          >
-            {(!Number.isSafeInteger(config.age) || config.age < minAge || config.age > 4) && <option value={String(config.age)}>无效时代</option>}
-            {[1, 2, 3, 4]
-              .filter((age) => age >= minAge)
-              .map((age) => (
-                <option key={age} value={age}>
-                  {AGE_ZH[age]}
-                </option>
-              ))}
-          </select>
-        </label>
+          />
+        </div>
       </fieldset>
       <p className="note">切换文明或时代会清空驻军清单，请按当前可用单位重新添加。仅模拟所选文明自己的单位与科技。</p>
       <fieldset className="garrison-army" disabled={parseErrors.length > 0}>

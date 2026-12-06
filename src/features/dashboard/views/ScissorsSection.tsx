@@ -14,8 +14,10 @@ import {
   type ScissorsRow,
   type ScissorsSortKey,
 } from '../../../domain/dashboardWindows';
+import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import {
+  DashboardAgeSegmented,
   DashboardCivLink,
   DashboardCivNames,
   DashboardExpandButton,
@@ -215,13 +217,13 @@ export default function ScissorsSection({
         {result && <DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age, gold: 'none' })} a={result.representative.a} b={result.representative.b} />}
       </div>
       <div className="dash-filter-row">
-        <DashboardSegmented<EvalAge>
+        <DashboardAgeSegmented
           label="时代"
-          value={age}
-          options={[{ value: 4, label: '帝王' }, { value: 3, label: '城堡' }, { value: 2, label: '封建' }]}
-          onChange={(next) => {
+          value={String(age)}
+          options={buildAgeOptions([4, 3, 2], { short: true })}
+          onChange={(v) => {
             setExpanded(false);
-            onAgeChange(next);
+            onAgeChange(Number(v) as EvalAge);
           }}
         />
         <DashboardSegmented<ScissorsSortKey>

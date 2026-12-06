@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 
 const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
@@ -227,7 +228,7 @@ const invalidatingChanges: [string, (page: Page) => Promise<unknown>][] = [
     'A 方时代',
     async (page) => {
       await techCheckbox(page, 'a', '锻造');
-      await page.locator('#duel-a-age').selectOption('4');
+      await pickAge(page, '#duel-a-age', '4');
     },
   ],
   ['非 1v1 模式', async (page) => page.getByRole('radio', { name: 'N vs M', exact: true }).click()],
@@ -249,7 +250,7 @@ for (const [name, change] of invalidatingChanges) {
 test('#205 选择未来时代科技自动升时代也使基准失效', async ({ page }) => {
   await page.goto(comparisonUrl());
   await (await techCheckbox(page, 'a', '骑兵钢甲')).check();
-  await expect(page.locator('#duel-a-age')).toHaveValue('4');
+  await expectAgeValue(page.locator('#duel-a-age'), '4');
   await expectInvalid(page);
 });
 

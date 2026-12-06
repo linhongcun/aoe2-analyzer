@@ -144,8 +144,8 @@ async function setReverseFilter(view: ReactTestRenderer) {
   if (detailsToggle?.props['aria-expanded'] === false) await act(async () => detailsToggle.props.onClick());
   const picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
   await act(async () => picker.props.onChange('Mayans'));
-  const age = view.root.findByProps({ id: 'reverse-counter-age' });
-  await act(async () => age.props.onChange({ target: { value: '3' } }));
+  const age = view.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!;
+  await act(async () => age.props.onChange('3'));
 }
 
 function expectReverseFilter(view: ReactTestRenderer, civ: string, age: string | number) {
@@ -156,7 +156,7 @@ function expectReverseFilter(view: ReactTestRenderer, civ: string, age: string |
     picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0];
   }
   expect(picker?.props.value).toBe(civ);
-  expect(view.root.findByProps({ id: 'reverse-counter-age' }).props.value).toBe(age);
+  expect(view.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!.props.value).toBe(age === '' ? '' : String(age));
 }
 
 function deferred<T>() {

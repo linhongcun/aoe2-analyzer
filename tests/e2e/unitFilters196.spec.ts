@@ -24,7 +24,7 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/units');
       await expect(page.locator('#ucnt')).toHaveText('163 / 163');
       const dlc = page.locator('#udlc');
-      const ages = page.locator('#units').getByRole('group', { name: '时代快捷筛选', exact: true });
+      const ages = page.locator('#units').getByRole('radiogroup', { name: '时代快捷筛选', exact: true });
       const types = page.locator('#units').getByRole('group', { name: '单位类别', exact: true });
       if (width <= 600) {
         await expect(dlc).toBeHidden();
@@ -34,7 +34,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(dlc).toBeVisible();
       await expect(ages).toBeVisible();
       await expect(dlc).toHaveValue('');
-      await expect(ages.locator('button[aria-pressed="true"]')).toHaveCount(1);
+      await expect(ages.locator('button[aria-checked="true"]')).toHaveCount(1);
       await chooseCiv(page, 'Franks');
       await page.getByRole('combobox', { name: '兵种', exact: true }).selectOption('cavalry');
       await page.locator('#uq').fill('Knight');
@@ -42,7 +42,7 @@ for (const width of [360, 375, 390, 1280])
       await ages.locator('button[data-v="3"]').click();
       await dlc.selectOption('0');
       await expect(dlc).toHaveValue('0');
-      await expect(ages.locator('button[data-v="3"]')).toHaveAttribute('aria-pressed', 'true');
+      await expect(ages.locator('button[data-v="3"]')).toHaveAttribute('aria-checked', 'true');
       const knight = units.find((u) => u.id === 38)!;
       const card = page.locator('#ugrid .unit-row');
       await expect(card).toHaveCount(1);
@@ -77,7 +77,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(page.locator('#uciv')).toHaveAttribute('data-value', 'Franks');
       await expect(page.locator('#urole')).toHaveValue('cavalry');
       await expect(dlc).toHaveValue('0');
-      await expect(ages.locator('button[data-v="3"]')).toHaveAttribute('aria-pressed', 'true');
+      await expect(ages.locator('button[data-v="3"]')).toHaveAttribute('aria-checked', 'true');
       await expect(card).toHaveAttribute('data-unit-id', '38');
 
       await page.locator('#urole').selectOption('infantry');
@@ -89,7 +89,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(page.locator('#uciv')).toHaveAttribute('data-value', '');
       for (const id of ['urole', 'udlc', 'uq']) await expect(page.locator(`#${id}`)).toHaveValue('');
       await expect(types.locator('button[data-v=""]')).toHaveAttribute('aria-pressed', 'true');
-      await expect(ages.locator('button[data-v=""]')).toHaveAttribute('aria-pressed', 'true');
+      await expect(ages.locator('button[data-v=""]')).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('.unit-filter-empty')).toHaveCount(0);
 
       await page.locator('#uciv').click();
@@ -111,7 +111,7 @@ test('#196 不可用精锐不出现在文明结果或含精锐标记中', async 
   await expect(card).toHaveCount(1);
   await expect(card).toHaveAttribute('data-unit-id', '7');
   await expect(card.locator('.elite-mark')).toHaveCount(0);
-  await page.locator('#units').getByRole('group', { name: '时代快捷筛选', exact: true }).locator('button[data-v="3"]').click();
+  await page.locator('#units').getByRole('radiogroup', { name: '时代快捷筛选', exact: true }).locator('button[data-v="3"]').click();
   await expect(page.locator('#ucnt')).toHaveText('0 / 163');
   await chooseCiv(page, 'Franks');
   await expect(card).toHaveAttribute('data-unit-id', '6');

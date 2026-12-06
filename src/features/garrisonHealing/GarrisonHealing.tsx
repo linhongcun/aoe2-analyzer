@@ -19,7 +19,7 @@ import {
 import { unitTierOf } from '../../domain/family';
 import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../domain/gameIds';
 import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } from '../../domain/garrisonGeneral';
-import { AGE_ZH } from '../../domain/ratings';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
@@ -246,16 +246,18 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
                 onChange={(civ) => changeContext({ civ })}
               />
             </div>
-            <label>
-              时代
-              <select aria-label="回血时代" value={config.age} onChange={(event) => changeContext({ age: Number(event.target.value) })}>
-                {[1, 2, 3, 4].map((age) => (
-                  <option value={age} key={age}>
-                    {AGE_ZH[age]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="healing-field">
+              <label htmlFor="healing-age">时代</label>
+              <AgePicker
+                variant="popover"
+                id="healing-age"
+                label="回血时代"
+                value={String(config.age)}
+                options={buildAgeOptions()}
+                disabled={locked}
+                onChange={(v) => changeContext({ age: Number(v) })}
+              />
+            </div>
             <label className="healing-span">
               建筑
               <select aria-label="回血建筑" value={config.buildingId} onChange={(event) => changeContext({ buildingId: Number(event.target.value) })}>

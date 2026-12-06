@@ -204,7 +204,7 @@ for (const [index, mutate] of broken.entries())
     await expect(page.getByTestId('healing-link-error')).toBeVisible();
     await expect(current(page)).toBeDisabled();
     await expect(target(page)).toBeDisabled();
-    await expect(page.getByRole('combobox', { name: '回血时代', exact: true })).toBeDisabled();
+    await expect(page.locator('#healing-age')).toBeDisabled();
     await expect(copy(page)).toBeDisabled();
     await expect(page.getByTestId('healing-seconds')).toHaveCount(0);
     expect(page.url()).toBe(original);

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import { openCounterDetails } from './reverseCounterDetails';
 
 async function expectNowrap(page: import('@playwright/test').Page, scope: string) {
@@ -67,13 +68,13 @@ test('issue 1827 骑士空态、负修正与教学案例三处快捷入口滚动
 test('issue 1827 会话往返保持展开与筛选，折叠态不占恢复', async ({ page }) => {
   await page.goto('./#/unit/8');
   await openCounterDetails(page);
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await page.locator('[data-t="counter-threat-link"]').first().click();
   await expect(page).toHaveURL(/#\/unit\/6$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/unit\/8$/);
   await expect(page.locator('[data-t="counter-details-toggle"]')).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#reverse-counter-age'), '3');
 
   await page.locator('[data-t="counter-details-toggle"]').click();
   await page.locator('[data-t="counter-threat-link"]').first().click();

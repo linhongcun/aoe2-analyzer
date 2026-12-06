@@ -14,6 +14,7 @@ import { UNIT_ROLE_ZH, type UnitRole } from '../../../domain/unitRoles';
 import { catalogueTrainingUnit, trainingSites } from '../../../domain/unitTrainingSites';
 import type { Unit } from '../../../domain/types';
 import { CostView, UnitIcon, img } from '../../../shared/ui/art';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
@@ -167,24 +168,15 @@ export default function UnitList() {
         <div ref={panel} id={panelId} className="catalog-filter-panel unit-filters-secondary" data-open={filtersOpen ? 'true' : 'false'}>
           <div className="unit-filter-row">
             <div className="unit-filter-label">时代</div>
-            <div className="unit-chips" role="group" aria-label="时代快捷筛选">
-              <button type="button" data-v="" className={a === '' ? 'on' : undefined} aria-pressed={a === ''} onClick={() => setA('')}>
-                全部
-              </button>
-              {([1, 2, 3, 4] as const).map((age) => (
-                <button
-                  key={age}
-                  type="button"
-                  data-v={String(age)}
-                  className={a === String(age) ? 'on' : undefined}
-                  aria-pressed={a === String(age)}
-                  onClick={() => setA(String(age))}
-                >
-                  <img src={img(`ages/${age}.webp`)} alt="" />
-                  {AGE_ZH[age]?.replace(/时代$/, '')}
-                </button>
-              ))}
-            </div>
+            <AgePicker
+              variant="inline"
+              inlineStyle="chips"
+              label="时代快捷筛选"
+              className="unit-chips"
+              value={a}
+              options={[{ value: '', label: '全部' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })]}
+              onChange={setA}
+            />
           </div>
           <div className="unit-filter-row">
             <div className="unit-filter-label">资料片</div>

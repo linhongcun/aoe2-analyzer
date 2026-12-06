@@ -4,7 +4,7 @@ import { civByEn } from '../../data';
 import { PRODUCTION_LIMIT, productionUnits, type ProductionContext } from '../../domain/production';
 import { defaultTrainQty, defaultTrainUnit, evaluateTrainTotal, TRAIN_TOTAL_QTY_MAX, type TrainTotalConfig } from '../../domain/trainTotal';
 import { unitTrainCount } from '../../domain/trainBatch';
-import { AGE_ZH } from '../../domain/ratings';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CostView } from '../../shared/ui/art';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
@@ -204,21 +204,19 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
               onChange={(civ) => write({ ...config, civ })}
             />
           </div>
-          <label>
-            时代
-            <select
-              aria-label="训练总价时代"
-              value={config.age ?? ''}
-              onChange={(event) => write({ ...config, age: Number(event.target.value), ageRaw: null })}
-            >
-              {config.age == null && <option value="">无效时代：{config.ageRaw || '空'}</option>}
-              {[1, 2, 3, 4].map((age) => (
-                <option key={age} value={age}>
-                  {AGE_ZH[age]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="train-total-field">
+            <label htmlFor="train-total-age">时代</label>
+            <AgePicker
+              variant="popover"
+              id="train-total-age"
+              label="训练总价时代"
+              value={config.age == null ? '' : String(config.age)}
+              options={buildAgeOptions()}
+              invalid={config.age == null}
+              invalidText={`无效时代：${config.ageRaw || '空'}`}
+              onChange={(v) => write({ ...config, age: Number(v), ageRaw: null })}
+            />
+          </div>
         </section>
         {unlocks.length > 0 && (
           <div className="train-total-unlocks">

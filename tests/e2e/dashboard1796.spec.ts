@@ -52,7 +52,7 @@ test('issue 1796 economy: resource filters, expansions and calculator links rema
   const resources = page.locator('#dash-econ-resources');
   await expect(resources).toContainText('战车 / 精锐战车');
   await expect(resources).toContainText('波斯步弓手');
-  await resources.getByRole('button', { name: '封建', exact: true }).click();
+  await resources.getByRole('radio', { name: '封建', exact: true }).click();
   await expect(resources).toContainText('高丽掷矛手');
   await resources.getByRole('button', { name: '单项资源最省', exact: true }).click();
   await expect(resources).toContainText('造价省最多的单位');

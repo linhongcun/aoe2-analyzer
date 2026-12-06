@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import { readFileSync } from 'node:fs';
 import { CIV_DLC, DLCS } from '../../src/domain/dlc';
 
@@ -161,7 +162,7 @@ for (const width of WIDTHS)
       await screenshot(page, info, 'techs', width, theme);
       const techFilters = await openFilters(techRoot, mobile);
       await techRoot.locator(`#tt button[data-v="${FIRST_TECH.type}"]`).click();
-      await techRoot.locator('#ta').selectOption(String(FIRST_TECH.age));
+      await pickAge(page, techRoot.locator('#ta'), String(FIRST_TECH.age));
       await techRoot.locator('#tdlc').selectOption(String(techDlc(FIRST_TECH)));
       await expectTechRelease(techRoot, String(techDlc(FIRST_TECH)));
       await techRoot.locator('#tb').selectOption(FIRST_TECH.bz);
@@ -183,7 +184,8 @@ for (const width of WIDTHS)
       await expect(techRoot.locator('#tcnt')).toHaveText(`${filteredTechs.length} / ${TECHS.length} 项科技`);
       if (mobile) await techFilters.toggle.click();
       await techRoot.getByRole('button', { name: '清空筛选', exact: true }).click();
-      for (const id of ['ta', 'tb', 'tdlc']) await expect(techRoot.locator('#' + id)).toHaveValue('');
+      await expectAgeValue(techRoot.locator('#ta'), '');
+      for (const id of ['tb', 'tdlc']) await expect(techRoot.locator('#' + id)).toHaveValue('');
       await expect(techRoot.locator('#tt button[data-v=""]')).toHaveAttribute('aria-pressed', 'true');
       await expectTechRelease(techRoot, '');
       await expect(techRoot.locator('#tcnt')).toHaveText(`${TECHS.length} / ${TECHS.length} 项科技`);

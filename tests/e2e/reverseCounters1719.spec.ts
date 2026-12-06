@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import { openCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey } from '../../src/features/units/reverseCounterSession';
 
@@ -176,7 +177,7 @@ test('#1719 敌方筛选仅改变类别贡献列表，不改变固定案例', as
   const categoryCard = example.locator('[data-case-kind="category-bonus"]');
   const resultRows = panel.locator('[data-reverse-group] [data-reverse-row]');
 
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await selectCiv(page, 'Franks');
   await expect(resultRows.filter({ hasText: '长矛兵' })).toBeVisible();
   await expectKnightCategoryValues(categoryCard);
@@ -185,10 +186,10 @@ test('#1719 敌方筛选仅改变类别贡献列表，不改变固定案例', as
   await expect(page).toHaveURL(/#\/unit\/125#conversion$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/unit\/38$/);
-  await expect(page.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#reverse-counter-age'), '3');
   await expect(page.locator('#reverse-counter-civ')).toHaveAttribute('data-value', 'Franks');
 
-  await page.locator('#reverse-counter-age').selectOption('1');
+  await pickAge(page, '#reverse-counter-age', '1');
   await expect(panel.locator('[data-t="reverse-counter-summary"]')).toContainText('0 项类别贡献');
   await expect(resultRows).toHaveCount(0);
   await expect(example).toBeVisible();

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { toolMatrix } from './helpers/toolMatrix1686';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 function attachErrorGuard(page: Page) {
   const errors: string[] = [];
@@ -147,7 +148,7 @@ test.describe('Issue 1496 科技模拟器同源研究费用与三消费面验证
       ['3', 45],
       ['4', 42.5],
     ] as const) {
-      await page.locator('#simage').selectOption(age);
+      await pickAge(page, '#simage', age);
       expect((await readOrderedSummary(summary)).items).toEqual([{ res: '黄金', value: gold, zero: false }]);
     }
 

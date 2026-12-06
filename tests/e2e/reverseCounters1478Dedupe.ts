@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 import { openCounterDetails } from './reverseCounterDetails';
 
 async function selectCiv(page: Page, civ: string) {
@@ -138,7 +139,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   const eaglePanel = page.locator('#unit-reverse-counters');
   await expect(eaglePanel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Sicilians');
-  await eaglePanel.locator('#reverse-counter-age').selectOption('2');
+  await pickAge(page, eaglePanel.locator('#reverse-counter-age'), '2');
   const shockGroup = eaglePanel.locator('[data-reverse-group]').filter({ hasText: /^冲击步兵/ });
   const shockToggle = shockGroup.locator('.ud-reverse-group-toggle');
   if ((await shockToggle.getAttribute('aria-expanded')) === 'false') await shockToggle.click();
@@ -161,7 +162,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   const templePanel = page.locator('#unit-reverse-counters');
   await expect(templePanel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Sicilians');
-  await templePanel.locator('#reverse-counter-age').selectOption('4');
+  await pickAge(page, templePanel.locator('#reverse-counter-age'), '4');
   const templeShock = templePanel.locator('[data-reverse-group]').filter({ hasText: /^冲击步兵/ });
   const templeToggle = templeShock.locator('.ud-reverse-group-toggle');
   if ((await templeToggle.getAttribute('aria-expanded')) === 'false') await templeToggle.click();
@@ -173,7 +174,7 @@ test('#1478 库曼精锐钦察区分（1233/1260）与鹰斥候西西里封建�
   await expect(templeShock.locator('a[href="#/unit/1661"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  await templePanel.locator('#reverse-counter-age').selectOption('2');
+  await pickAge(page, templePanel.locator('#reverse-counter-age'), '2');
   if ((await templeToggle.getAttribute('aria-expanded')) === 'false') await templeToggle.click();
   await expect(templeShock.locator('a[href="#/unit/1658"]')).toHaveCount(0);
   const feudalTempleSerjeant = templeShock.locator('[data-reverse-row]:has(a[href="#/unit/1660"])');

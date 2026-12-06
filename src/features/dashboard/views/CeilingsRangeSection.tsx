@@ -1,9 +1,9 @@
 /** issue 1795：区块一谁射程最远（静态分包安全）。 */
-import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
 import type { RangeBreakerItem, RangeBreakersResult, RangeCategoryFilter } from '../../../domain/dashboardCeilings';
-import { DashboardSegmented } from '../components/DashboardPrimitives';
+import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
 import {
   CeilingsActionBar,
   CeilingsCivChips,
@@ -102,7 +102,6 @@ export default function CeilingsRangeSection({
   const items = category === 'all' ? source : source.filter((item) => item.category === category);
   const countOf = (key: RangeCategoryFilter) => (key === 'all' ? source.length : source.filter((item) => item.category === key).length);
   const resetCategory = () => onCategoryChange('all');
-  const ageLabel = (value: CeilingsAge) => AGE_SHORT_ZH[value];
   const imperialCount = cachedCounts[4];
   const castleCount = cachedCounts[3];
 
@@ -119,11 +118,11 @@ export default function CeilingsRangeSection({
         </div>
       </header>
       <div className="ceil-controls">
-        <DashboardSegmented<CeilingsAge>
+        <DashboardAgeSegmented
           label="时代"
-          value={age}
-          options={[4, 3, 2].map((value) => ({ value: value as CeilingsAge, label: ageLabel(value as CeilingsAge) }))}
-          onChange={onAgeChange}
+          value={String(age)}
+          options={buildAgeOptions([4, 3, 2], { short: true })}
+          onChange={(v) => onAgeChange(Number(v) as CeilingsAge)}
         />
         <DashboardSegmented<RangeCategoryFilter>
           label="类别"

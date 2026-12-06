@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import { expectUnitOptionValue, pickUnitOption, readUnitOptionValues } from './helpers/unitOptionPicker';
 
 // These are fixed DE 185872 data/documentation examples, not client measurements.
@@ -145,7 +146,7 @@ test('#224 起始鹰斥候可在黑暗时代进入 TC，训练留驻仍须封建
   await page.goto(url(12, 'Aztecs', 1, '751:1:c'));
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(result(page)).toHaveCount(0);
-  await page.getByRole('combobox', { name: '驻军时代', exact: true }).selectOption('2');
+  await pickAge(page, '#garrison-age', '2');
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
   await pickUnitOption(page, unit(page), '751');
   await expect(entry(page)).toHaveValue('created');
@@ -155,22 +156,22 @@ test('#224 起始鹰斥候可在黑暗时代进入 TC，训练留驻仍须封建
 test('#224 库曼封建攻城器厂可从模拟器进入并往返切换时代', async ({ page }) => {
   await page.goto('./#/building/49?tab=sim&civ=Cumans&age=3');
   await expect(page.locator('#simage')).toBeVisible();
-  await page.locator('#simage').selectOption('2');
+  await pickAge(page, '#simage', '2');
   await page.getByRole('link', { name: '查看驻军配置与弹丸预览', exact: true }).click();
-  const age = page.getByRole('combobox', { name: '驻军时代', exact: true });
-  await expect(age).toHaveValue('2');
+  const age = page.locator('#garrison-age');
+  await expectAgeValue(age, '2');
   await capacity(page, 0, 10);
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
   await pickUnitOption(page, unit(page), '1258');
   await quantity(page).fill('2');
   await expect(entry(page)).toHaveValue('created');
   await capacity(page, 2, 10);
-  await age.selectOption('3');
+  await pickAge(page, age, '3');
   await capacity(page, 0, 10);
   await page.getByRole('button', { name: '添加驻军单位', exact: true }).click();
   await quantity(page).fill('3');
-  await age.selectOption('2');
-  await expect(age).toHaveValue('2');
+  await pickAge(page, age, '2');
+  await expectAgeValue(age, '2');
   await expect(page.locator('[id^="garrison-unit-"]')).toHaveCount(0);
   await capacity(page, 0, 10);
 });
@@ -183,7 +184,7 @@ test('#224 高棉房屋在黑暗时代可以收容五个村民', async ({ page }
   await page.goto(url(70, 'Franks', 1, '83:1:e'));
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(result(page)).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: '驻军时代', exact: true })).toBeEnabled();
+  await expect(page.locator('#garrison-age')).toBeEnabled();
 });
 
 test('#224 瞿折罗磨坊收容牧畜，人口不能冒充驻军槽位', async ({ page }) => {
@@ -300,7 +301,7 @@ test('#224 无政府状态影响兵营自产入口，取消后允许修改恢复
 test('#224 切换时代清空原军队，避免沿用旧配置', async ({ page }) => {
   await page.goto(url(82, 'Franks', 3, '83:2:e,4:2:e,38:1:e'));
   await capacity(page, 5, 20);
-  await page.getByRole('combobox', { name: '驻军时代', exact: true }).selectOption('4');
+  await pickAge(page, '#garrison-age', '4');
   await expect(page.locator('[id^="garrison-unit-"]')).toHaveCount(0);
   await capacity(page, 0, 20);
   await expect(total(page)).toHaveText('5');
@@ -343,7 +344,7 @@ for (const count of ['', '1.5', '-1'])
     await expect(panel(page).getByRole('alert')).toBeVisible();
     await expect(result(page)).toHaveCount(0);
     await expect(quantity(page)).toBeEnabled();
-    await expect(page.getByRole('combobox', { name: '驻军时代', exact: true })).toBeEnabled();
+    await expect(page.locator('#garrison-age')).toBeEnabled();
     await quantity(page).fill('2');
     await capacity(page, 2, 20);
     await expect(page.getByRole('button', { name: '复制驻军方案', exact: true })).toBeEnabled();
@@ -355,7 +356,7 @@ for (const invalid of ['gv=2&gv=2&army=83:1:e', 'gv=2&army=83:1:x', 'gv=2&army=8
     const original = page.url();
     await expect(panel(page).getByRole('alert')).toBeVisible();
     await expect(result(page)).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: '驻军时代', exact: true })).toBeDisabled();
+    await expect(page.locator('#garrison-age')).toBeDisabled();
     await expect(page.getByRole('button', { name: /^驻军文明/ })).toBeDisabled();
     await expect(page.getByRole('button', { name: '添加驻军单位', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: '复制驻军方案', exact: true })).toBeDisabled();
@@ -364,7 +365,7 @@ for (const invalid of ['gv=2&gv=2&army=83:1:e', 'gv=2&army=83:1:x', 'gv=2&army=8
     await expect(result(page)).toHaveCount(0);
     await page.getByRole('button', { name: '重置驻军方案', exact: true }).click();
     await expect(result(page)).toBeVisible();
-    await expect(page.getByRole('combobox', { name: '驻军时代', exact: true })).toBeEnabled();
+    await expect(page.locator('#garrison-age')).toBeEnabled();
     await expect(page.getByRole('button', { name: '复制驻军方案', exact: true })).toBeEnabled();
   });
 
@@ -531,7 +532,7 @@ test('#1262 逐项切换和全选仅把自选科技写入链接', async ({ page 
   await page.getByRole('checkbox', { name: '箭羽', exact: true }).check();
   expect(selectedTechIds(page)).toEqual(['199']);
   await expect(result(page)).toBeVisible();
-  await page.getByRole('combobox', { name: '驻军时代' }).selectOption('1');
+  await pickAge(page, '#garrison-age', '1');
   expect(selectedTechIds(page)).toEqual([]);
   await expect(page.getByRole('checkbox', { name: '箭羽', exact: true })).toHaveCount(0);
   await page.goto(url(109, 'Koreans', 4));

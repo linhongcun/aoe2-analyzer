@@ -72,7 +72,7 @@
 
 .ud-reverse-controls {
   display: grid;
-  grid-template-columns: max-content minmax(120px, 160px) auto;
+  grid-template-columns: max-content minmax(144px, 176px) auto;
   align-items: end;
   justify-content: start;
   gap: var(--space-2);
@@ -534,7 +534,7 @@
   }
 
   .ud-reverse-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(110px, 0.7fr);
+    grid-template-columns: minmax(0, 1fr) minmax(136px, 0.85fr);
   }
 
   .ud-reverse-controls > .ud-btn {

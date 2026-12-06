@@ -5,6 +5,7 @@ import { BUILDING_TYPE_ZH, isUniqueBuilding } from '../../../domain/buildings';
 import { DLCS } from '../../../domain/dlc';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Building, BuildingType } from '../../../domain/types';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
@@ -18,12 +19,6 @@ const ageGuides = [
   [101, '封建时代说明'],
   [102, '城堡时代说明'],
   [103, '帝王时代说明'],
-] as const;
-const AGES = [
-  ['1', '黑暗'],
-  ['2', '封建'],
-  ['3', '城堡'],
-  ['4', '帝王'],
 ] as const;
 
 function useDesktopList() {
@@ -139,16 +134,15 @@ export default function BuildingList() {
               <p className="b-label" id="b-age-label">
                 时代
               </p>
-              <div className="b-chips" role="group" aria-labelledby="b-age-label">
-                <Chip pressed={age === ''} onClick={() => setAge('')}>
-                  全部
-                </Chip>
-                {AGES.map(([value, label]) => (
-                  <Chip key={value} pressed={age === value} onClick={() => setAge(value)}>
-                    {label}
-                  </Chip>
-                ))}
-              </div>
+              <AgePicker
+                variant="inline"
+                inlineStyle="chips"
+                labelledBy="b-age-label"
+                label="时代"
+                value={age}
+                options={[{ value: '', label: '全部' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })]}
+                onChange={setAge}
+              />
             </div>
             <div className="b-dlc">
               <label className="b-label" htmlFor="bdlc">

@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 
 async function ensureDetailsOpen(details: Locator) {
   await expect(details).toBeVisible();
@@ -33,7 +34,7 @@ test('#1325 验收 1 & 2：契丹城堡重装骑射手 PK/持续生产、亚美�
   await page.goto('./#/duel?a=474.Khitans.3..&b=4.Britons.3..&m=1');
   await expect(page.locator('#duel-a')).toContainText('契丹');
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
-  await expect(page.locator('#duel-a-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#duel-a-age'), '3');
 
   // 1b. 持续生产：契丹城堡重装骑射手
   await page.goto('./#/production?civ=Khitans&age=3&rows=474%3A87%3A1');
@@ -194,7 +195,7 @@ test('#1325 回归：切文明过滤超时代显式科技不污染混编、帝�
 
   await castlePresetA.click();
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
-  await expect(page.locator('#duel-a-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#duel-a-age'), '3');
 
   // 对照：匈奴重装骑射手在帝王时代不应显示「城堡预设」
   await page.goto('./#/duel?a=474.Huns.4..&b=567.Japanese.4..&m=1');
@@ -233,7 +234,7 @@ test('#1325 回归：Side 与 UnavailSide 切文明按目标文明解析时代�
   await page.getByRole('dialog', { name: 'A 方文明', exact: true }).locator('[data-civ="Khitans"]').click();
   await expect(page.locator('#duel-a')).toContainText('契丹');
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
-  await expect(page.locator('#duel-a-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#duel-a-age'), '3');
   expect(hashA()).toBe('474.Khitans.3.');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '无科技', exact: true })).toHaveAttribute('aria-checked', 'true');
 
@@ -246,7 +247,7 @@ test('#1325 回归：Side 与 UnavailSide 切文明按目标文明解析时代�
   await upgradePanel.getByRole('button', { name: '清除比较', exact: true }).click();
 
   // 随后升帝王不会幽灵复活帕提亚战术（436）
-  await page.locator('#duel-a-age').selectOption('4');
+  await pickAge(page, '#duel-a-age', '4');
   await expect(page.locator('#duel-a .duel-age')).toHaveText('帝王时代');
   await ensureDetailsOpen(page.locator('#duel-a details.duel-tech'));
   await expect(page.locator('#duel-a details.duel-tech label', { hasText: '帕提亚战术' }).locator('input[type="checkbox"]')).not.toBeChecked();
@@ -270,7 +271,7 @@ test('#1325 回归：Side 与 UnavailSide 切文明按目标文明解析时代�
   await expect(page.locator('#duel-a[data-unavailable="true"]')).toHaveCount(0);
   await expect(page.locator('#duel-a')).toContainText('契丹');
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
-  await expect(page.locator('#duel-a-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#duel-a-age'), '3');
   expect(hashA()).toBe('474.Khitans.3.');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '无科技', exact: true })).toHaveAttribute('aria-checked', 'true');
 

@@ -1,7 +1,8 @@
 /** issue 1629 / 1873：攻城拆建筑「目标」输入面板（目标建筑、守方文明 dciv、目标建筑时代 4 档、守方防御科技与驻军）。 */
 import { Fragment, type ReactNode } from 'react';
-import { SIEGE_AGE_LABELS, SIEGE_TARGET_AGES, type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
+import { type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
 import type { Building, Tech } from '../../domain/types';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { siegeDefenderCivNote, siegeDefenderTechNotes } from './siegeDisplay';
@@ -85,13 +86,16 @@ export function SiegeTargetPanel({
       </div>
       <fieldset className="siege-field siege-age" data-testid="siege-target-age">
         <legend>目标建筑时代</legend>
-        <div className="siege-age-group">
-          {SIEGE_TARGET_AGES.map((age) => (
-            <button key={age} type="button" className="siege-age-btn" aria-pressed={targetAge === age} onClick={() => onTargetAgeChange(age)}>
-              {SIEGE_AGE_LABELS[age]}
-            </button>
-          ))}
-        </div>
+        <AgePicker
+          variant="inline"
+          inlineStyle="grid"
+          compact
+          className="siege-age-grid"
+          label="目标建筑时代"
+          value={String(targetAge)}
+          options={buildAgeOptions([1, 2, 3, 4], { short: true })}
+          onChange={(v) => onTargetAgeChange(Number(v) as SiegeTargetAge)}
+        />
         {targetAgeNote && (
           <p className="siege-note siege-age-note" data-testid="siege-target-age-note">
             {renderMetricNote(targetAgeNote)}

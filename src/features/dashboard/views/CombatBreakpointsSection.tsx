@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCombatNumber, type BreakpointCard } from '../../../domain/dashboardCombatBreakpoints';
 import { formatBdrPercent } from '../../../domain/damageCore';
+import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitIcon } from '../../../shared/ui/art';
-import { DashboardCivName, DashboardSegmented } from '../components/DashboardPrimitives';
+import { DashboardAgeSegmented, DashboardCivName, DashboardSegmented } from '../components/DashboardPrimitives';
 
 const AGE_LABEL: Readonly<Record<number, string>> = Object.freeze({ 2: '封建', 3: '城堡', 4: '帝王' });
 
@@ -149,16 +150,11 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
         </p>
       </div>
       <div className="combat-filter-panel" aria-label="断点筛选">
-        <DashboardSegmented<EraFilter>
+        <DashboardAgeSegmented
           label="时代"
-          value={era}
-          options={[
-            { value: 0, label: '全部' },
-            { value: 2, label: '封建' },
-            { value: 3, label: '城堡' },
-            { value: 4, label: '帝王' },
-          ]}
-          onChange={setEra}
+          value={String(era)}
+          options={[{ value: '0', label: '全部' }, ...buildAgeOptions([2, 3, 4], { short: true })]}
+          onChange={(v) => setEra(Number(v) as EraFilter)}
         />
         <DashboardSegmented<ResultFilter>
           label="效果"

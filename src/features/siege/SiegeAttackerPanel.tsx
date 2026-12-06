@@ -4,7 +4,6 @@ import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
   defaultSiegeAttackerAge,
   isSiegeCostOnlyTech,
-  SIEGE_AGE_LABELS,
   SIEGE_MAX_COUNT,
   SIEGE_UNIT_IDS,
   toggleSiegeTech,
@@ -13,6 +12,7 @@ import {
 } from '../../domain/siege';
 import type { Tech, Unit } from '../../domain/types';
 import { cleanBuildingName } from '../../domain/unitOrder';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
@@ -20,7 +20,6 @@ import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './
 import './siegeCivPicker.css';
 
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
-const CASTLE_ATTACKER_AGES: readonly SiegeTargetAge[] = [3, 4];
 
 interface SiegeAttackerPanelProps {
   unit: Unit;
@@ -159,13 +158,15 @@ export function SiegeAttackerPanel({
       <fieldset className="siege-field siege-age" data-testid="siege-attacker-age">
         <legend>攻方时代</legend>
         {minAttackerAge < 4 ? (
-          <div className="siege-age-group siege-age-group-2">
-            {CASTLE_ATTACKER_AGES.map((age) => (
-              <button key={age} type="button" className="siege-age-btn" aria-pressed={config.aage === age} onClick={() => onAttackerAgeChange(age)}>
-                {SIEGE_AGE_LABELS[age]}
-              </button>
-            ))}
-          </div>
+          <AgePicker
+            variant="inline"
+            inlineStyle="grid"
+            className="siege-age-grid is-cols-2"
+            label="攻方时代"
+            value={String(config.aage)}
+            options={buildAgeOptions([3, 4], { short: true })}
+            onChange={(v) => onAttackerAgeChange(Number(v) as 3 | 4)}
+          />
         ) : (
           <div>
             <span className="siege-age-lock" data-testid="siege-attacker-age-lock">

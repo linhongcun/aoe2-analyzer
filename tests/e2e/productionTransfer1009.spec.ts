@@ -73,7 +73,7 @@ test('#1009 B1 顺序合并，逐行未带入，全跳过保留文明时代与�
   await open(page, '/production?mode=train-total&civ=Chinese&age=3&units=359:2,0:');
   await modes(page).getByRole('link', { name: '持续生产', exact: true }).click();
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Chinese');
-  await expect(page.getByLabel('生产时代')).toHaveValue('3');
+  await expect(page.locator('#production-age')).toHaveAttribute('data-value', '3');
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '83');
   await expect(banner(page)).toContainText('没有可带入的兵种');
   await expect(banner(page)).toContainText('已跳过长戟兵：当前不可用');
@@ -136,12 +136,12 @@ test('#1009 B2 空数量待填写、新标签、编辑/同址/刷新/POP与dismi
 test('#1009/#1684 默认例外与非默认B2的有效时代；往返按兵种恢复原数量', async ({ page }) => {
   await open(page, '/production');
   await modes(page).getByRole('link', { name: '训练总价', exact: true }).click();
-  await expect(page.getByLabel('训练总价时代')).toHaveValue('4');
+  await expect(page.locator('#train-total-age')).toHaveAttribute('data-value', '4');
   await expect(page.getByTestId('train-total-row')).toHaveCount(0);
   await expect(banner(page)).toHaveCount(0);
   await open(page, '/production?walk=4');
   await modes(page).getByRole('link', { name: '训练总价', exact: true }).click();
-  await expect(page.getByLabel('训练总价时代')).toHaveValue('3');
+  await expect(page.locator('#train-total-age')).toHaveAttribute('data-value', '3');
   await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('');
   await page.getByLabel('兵种 1 训练数量').fill('18');
   await modes(page).getByRole('link', { name: '持续生产', exact: true }).click();

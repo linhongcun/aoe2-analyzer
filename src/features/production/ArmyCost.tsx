@@ -7,7 +7,7 @@ import { ARMY_RESEARCH_STATES as STATES } from '../../domain/armyResearchEvidenc
 import { ARMY_COST_DATA, emptyArmyCost, type ArmyCostConfig } from '../../domain/armyCostConfig';
 import { unitTierOf } from '../../domain/family';
 import { productionUnits, PRODUCTION_UNLOCK_TECH_IDS, type ProductionContext } from '../../domain/production';
-import { AGE_ZH } from '../../domain/ratings';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { unitTrainCount } from '../../domain/trainBatch';
 import { CostView } from '../../shared/ui/art';
 import { CalcDock } from '../../shared/ui/CalcDock';
@@ -246,17 +246,19 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                   onChange={(nextCiv) => update({ ...config, civ: nextCiv })}
                 />
               </div>
-              <label>
-                已到达时代
-                <select value={config.age} onChange={(e) => update({ ...config, age: e.target.value })}>
-                  {!/^[1-4]$/.test(config.age) && <option value={config.age}>无效时代：{config.age}</option>}
-                  {[1, 2, 3, 4].map((age) => (
-                    <option key={age} value={age}>
-                      {AGE_ZH[age]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="army-field">
+                <label htmlFor="army-age">已到达时代</label>
+                <AgePicker
+                  variant="popover"
+                  id="army-age"
+                  label="已到达时代"
+                  value={config.age}
+                  options={buildAgeOptions()}
+                  invalid={!/^[1-4]$/.test(config.age)}
+                  invalidText={`无效时代：${config.age}`}
+                  onChange={(v) => update({ ...config, age: v })}
+                />
+              </div>
             </div>
             <p className="note">按当前已到达时代计价，不比较跨时代研究顺序。切换后保留原有项，并重新核验。</p>
           </div>

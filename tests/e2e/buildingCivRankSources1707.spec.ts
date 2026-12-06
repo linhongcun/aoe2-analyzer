@@ -38,7 +38,7 @@ async function linkedWorkspaces(page: Page, touch: boolean) {
   await activate('construction');
   await expect(page).toHaveURL(/construction\?.*building=79.*civ=Byzantines.*age=4.*techs=54/);
   await expect(page.locator('#construction-civ')).toHaveAttribute('data-value', 'Byzantines');
-  await expect(page.getByLabel('施工时代')).toHaveValue('4');
+  await expect(page.locator('#construction-age')).toHaveAttribute('data-value', '4');
   await expect(page.getByLabel('施工建筑')).toHaveValue('79');
   await expect(page.getByRole('checkbox', { name: '脚踏起重机' })).toBeChecked();
 }

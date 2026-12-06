@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 async function assertNoOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -229,7 +230,7 @@ test.describe('#1455 生产页四模式字段旁报错、条件 ARIA 与报错�
       await expect(page.locator('#production-unit-error-0')).toHaveCount(0);
       await expect(page.locator('#production-building-error-0')).toHaveCount(0);
 
-      await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('2');
+      await pickAge(page, '#production-age', '2');
       const unitTrigger = page.locator('#production-unit-0');
       const buildingSelect = page.locator('#production-building-0');
       const unitErr = page.locator('#production-unit-error-0');
@@ -293,7 +294,7 @@ test.describe('#1455 生产页四模式字段旁报错、条件 ARIA 与报错�
         await page.goto('./#/production?civ=Bohemians&age=3&techs=47&rows=5:87:1');
         await expect(unitTrigger).toHaveAttribute('data-value', '5');
         await page.evaluate(() => window.scrollTo(0, 107));
-        await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('2');
+        await pickAge(page, '#production-age', '2');
         await expect(unitErr).toBeVisible();
         const unitHit = await page.evaluate(() => {
           const err = document.getElementById('production-unit-error-0')!;
@@ -321,7 +322,7 @@ test.describe('#1455 生产页四模式字段旁报错、条件 ARIA 与报错�
         await page.goto('./#/production?civ=Bohemians&age=3&techs=47&rows=5:87:1');
         await expect(unitTrigger).toHaveAttribute('data-value', '5');
         await page.evaluate(() => window.scrollTo(0, 165));
-        await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('2');
+        await pickAge(page, '#production-age', '2');
         await expect(buildingErr).toBeVisible();
         const buildingHit = await page.evaluate(() => {
           const err = document.getElementById('production-building-error-0')!;

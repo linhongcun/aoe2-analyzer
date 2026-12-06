@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useCore } from '../../../data/hooks';
 import { DLCS } from '../../../domain/dlc';
 import { AGE_ZH } from '../../../domain/ratings';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CostView, TechIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
@@ -117,17 +118,17 @@ export default function TechList() {
         <Icon name="filter" /> 筛选{secondary > 0 ? `（${secondary}）` : ''} <Icon name="chevron-down" className="ic tech-chevron" />
       </button>
       <div ref={panel} id={panelId} className="catalog-filter-panel tech-secondary" data-open={open ? 'true' : 'false'}>
-        <label className="tech-field">
-          <span>时代</span>
-          <select id="ta" value={a} onChange={(e) => setA(e.target.value)}>
-            <option value="">全部时代</option>
-            {([1, 2, 3, 4] as const).map((age) => (
-              <option key={age} value={age}>
-                {AGE_ZH[age]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="tech-field">
+          <label htmlFor="ta">时代</label>
+          <AgePicker
+            variant="popover"
+            id="ta"
+            label="时代"
+            value={a}
+            options={[{ value: '', label: '全部时代' }, ...buildAgeOptions()]}
+            onChange={setA}
+          />
+        </div>
         <label className="tech-field">
           <span>研究建筑</span>
           <select id="tb" value={b} onChange={(e) => setB(e.target.value)}>

@@ -171,4 +171,27 @@ describe('Issue 1280 桌面固定弹层定位计算', () => {
     expect(Number(tiny.style!.left) + Number(tiny.style!.width)).toBeLessThanOrEqual(1280 - 16);
     expect(Number(tiny.style!.top) + Number(tiny.style!.maxHeight)).toBeLessThanOrEqual(220 - 16);
   });
+
+  it('AgePicker 紧凑弹层选项：matchTriggerWidth、右缘夹紧、底余不足上翻与窄屏抽屉', () => {
+    const opts = { minWidth: 240, maxWidth: 360, matchTriggerWidth: true, maxHeight: 360, flipThreshold: 280, minComfortableHeight: 200 };
+    const narrowTrigger = computeFixedPopoverLayout({ left: 80, top: 200, bottom: 244, width: 150 }, 1280, 900, opts);
+    expect(narrowTrigger.placement).toBe('bottom');
+    expect(narrowTrigger.style!.width).toBe(240);
+    expect(narrowTrigger.style!.maxHeight).toBe(360);
+
+    const midTrigger = computeFixedPopoverLayout({ left: 80, top: 200, bottom: 244, width: 310 }, 1280, 900, opts);
+    expect(midTrigger.style!.width).toBe(310);
+
+    const wideTrigger = computeFixedPopoverLayout({ left: 1100, top: 200, bottom: 244, width: 420 }, 1280, 900, opts);
+    expect(wideTrigger.style!.width).toBe(360);
+    expect(Number(wideTrigger.style!.left) + Number(wideTrigger.style!.width)).toBeLessThanOrEqual(1280 - 16);
+
+    const flipUp = computeFixedPopoverLayout({ left: 80, top: 680, bottom: 724, width: 240 }, 1280, 900, opts);
+    expect(flipUp.placement).toBe('top');
+    expect(Number(flipUp.style!.bottom)).toBe(900 - 680 + 6);
+
+    const sheet = computeFixedPopoverLayout({ left: 20, top: 200, bottom: 244, width: 180 }, 390, 844, opts);
+    expect(sheet.mobile).toBe(true);
+    expect(sheet.placement).toBe('sheet');
+  });
 });

@@ -43,7 +43,7 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
 
     // 切攻方帝王：aage=4 -> 117.9 / 41 击 / 120s / 70.6s
     const aageBox = page.getByTestId('siege-attacker-age');
-    await aageBox.getByRole('button', { name: '帝王', exact: true }).click();
+    await aageBox.getByRole('radio', { name: '帝王', exact: true }).click();
     await expectMetrics(page, '41', '120', '70.6');
     await expect(page.getByTestId('siege-shot-damage')).toHaveText('117.9');
     expect(hashParams(page.url()).get('aage')).toBe('4');
@@ -54,14 +54,14 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
     await page.goto('./#/siege?unit=36&n=1&bldg=82');
     await expect(page.getByTestId('siege-attacker-age-lock')).toHaveText('仅限帝王时代');
     await pickUnitOption(page, '#siege-unit', '1744');
-    await expect(aageBox.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(aageBox.getByRole('radio', { name: '城堡', exact: true })).toHaveAttribute('aria-checked', 'true');
     expect(hashParams(page.url()).get('aage')).toBeNull();
 
     // R1 P1-4 回归：丹麦 1258 从 aage=4（[377, 1483]）切回 aage=3 裁空时仍渲染 siege-techs-trimmed（实际计入：无。）
     await page.goto('./#/siege?unit=1258&n=4&bldg=82&civ=Danes&techs=377%2C1483&aage=4');
-    await expect(aageBox.getByRole('button', { name: '帝王', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await aageBox.getByRole('button', { name: '城堡', exact: true }).click();
-    await expect(aageBox.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(aageBox.getByRole('radio', { name: '帝王', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await aageBox.getByRole('radio', { name: '城堡', exact: true }).click();
+    await expect(aageBox.getByRole('radio', { name: '城堡', exact: true })).toHaveAttribute('aria-checked', 'true');
     expect(hashParams(page.url()).get('aage')).toBeNull();
     expect(hashParams(page.url()).get('techs')).toBeNull();
     await expect(page.getByTestId('siege-techs-trimmed')).toHaveText('已自动移出当前攻方时代或文明不适用的科技。实际计入：无。');
@@ -182,14 +182,14 @@ test.describe('Issue 1873: 攻城拆建筑（#/siege）升级全链路验收', (
     await reopened.close();
 
     // 城堡视图：280 轻型投石车置底未核实区；全表零 440
-    await budgetSec.getByTestId('sbg-era-view').getByRole('button', { name: '城堡时代', exact: true }).click();
+    await budgetSec.getByTestId('sbg-era-view').getByRole('radio', { name: '城堡时代', exact: true }).click();
     await expect(page.getByTestId('sbg-zone-unverified')).toContainText('轻型投石车');
     await expect(budgetSec.locator('[data-unit-id="440"]')).toHaveCount(0);
 
     // 不列颠帝王 onlyCurrentCiv && castleFreeOnly -> sbg-empty-filter
     await budgetSec
       .getByTestId('sbg-era-view')
-      .getByRole('button', { name: /帝王主力/ })
+      .getByRole('radio', { name: /帝王主力/ })
       .click();
     await pickCiv(page, '#siege-civ', 'Britons');
     await page.getByTestId('sbg-only-civ').click();

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../../data';
 import { computeFoodFreeUnits, computeGoldFreeConversions, computeUnitCostDiscounts, type DiscountAgeFilter, type DiscountMetric, type EconomyContext } from '../../../../domain/dashboardEconomyUnits';
-import { DashboardSegmented } from '../../components/DashboardPrimitives';
+import { buildAgeOptions } from '../../../../shared/ui/AgePicker';
+import { DashboardAgeSegmented, DashboardSegmented } from '../../components/DashboardPrimitives';
 import { CivIcon, TechIcon, UnitIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { AGE_ZH } from '../../../../domain/ratings';
@@ -63,7 +64,15 @@ export default function EconomySectionA({ ctx }: { ctx: EconomyContext }) {
           <p><Num>{discounts.totalGroups} 组</Num> 文明加成；研究费折扣单独提示，不混入单位造价榜。</p>
         </div>
         <div className="econ-controls">
-          <DashboardSegmented<DiscountAgeFilter> label="时代" value={age} onChange={(v) => { setAge(v); setExpanded(false); }} options={[{ value: 'all', label: '全时代最高' }, { value: 2, label: '封建' }, { value: 3, label: '城堡' }, { value: 4, label: '帝王' }]} />
+          <DashboardAgeSegmented
+            label="时代"
+            value={String(age)}
+            onChange={(v) => {
+              setAge(v === 'all' ? 'all' : (Number(v) as 2 | 3 | 4));
+              setExpanded(false);
+            }}
+            options={[{ value: 'all', label: '全时代最高' }, ...buildAgeOptions([2, 3, 4], { short: true })]}
+          />
           <DashboardSegmented<DiscountMetric> label="算法" value={metric} onChange={(v) => { setMetric(v); setExpanded(false); }} options={[{ value: 'total', label: '总资源最省' }, { value: 'single', label: '单项资源最省' }]} />
         </div>
       </div>

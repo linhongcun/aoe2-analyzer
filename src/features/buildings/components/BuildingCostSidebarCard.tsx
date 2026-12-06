@@ -4,8 +4,8 @@ import { civByEn } from '../../../data';
 import type { BuildingDiscountView } from '../../../domain/buildingDetailView';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import type { Building } from '../../../domain/types';
+import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { CostDeltaPills, OrderedCost } from '../../../shared/ui/sim/SimEffectiveCost';
 
 interface BuildingCostSidebarCardProps {
@@ -31,24 +31,16 @@ export function BuildingCostSidebarCard({ b, civ, discount, setDiscountAge, cons
           <div className="bd-discount-head">
             <span className="bd-discount-label">{civByEn(civ!)?.zh ?? civ}折后造价</span>
             {discount.variesByAge ? (
-              <div className="bd-age-seg" role="radiogroup" aria-label="折后造价时代" onKeyDown={radioKeyboard}>
-                {discount.ages.map((ageOption) => {
-                  const checked = ageOption === discount.selectedAge;
-                  return (
-                    <button
-                      key={ageOption}
-                      type="button"
-                      role="radio"
-                      aria-checked={checked}
-                      tabIndex={checked ? 0 : -1}
-                      className={checked ? 'on' : undefined}
-                      onClick={() => setDiscountAge(ageOption)}
-                    >
-                      {AGE_ZH[ageOption]}
-                    </button>
-                  );
-                })}
-              </div>
+              <AgePicker
+                variant="inline"
+                inlineStyle="chips"
+                compact
+                className="bd-age-seg"
+                label="折后造价时代"
+                value={String(discount.selectedAge)}
+                options={buildAgeOptions(discount.ages as AgeNum[])}
+                onChange={(v) => setDiscountAge(Number(v))}
+              />
             ) : (
               <span className="bd-age-badge nw" data-t="building-discount-age">
                 按{AGE_ZH[discount.selectedAge]}

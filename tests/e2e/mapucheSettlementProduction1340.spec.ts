@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 async function checkNumNw(scope: Locator) {
   const broken = await scope.locator('.num.nw').evaluateAll((nodes) =>
@@ -64,7 +65,7 @@ test('#1340 验收 1-4 & 8：马普切持续生产聚落三时代倍率、兵营
   expect(lightAxe.violations, JSON.stringify(lightAxe.violations)).toEqual([]);
 
   // 验收 2（城堡时代）
-  await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('3');
+  await pickAge(page, '#production-age', '3');
   await expect(rows.nth(0)).toContainText('41.93 秒 / 个');
   await expect(rows.nth(0)).toContainText('已计入：聚落训练时间 ×1.61（马普切，至城堡时代累计）');
   await expect(rows.nth(1)).toContainText('35.47 秒 / 个');

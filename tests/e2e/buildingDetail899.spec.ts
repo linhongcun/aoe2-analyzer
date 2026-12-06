@@ -188,7 +188,7 @@ test('旧查询定位到概览，工作区保留参数，非宿主驻军回到�
   await expect(page.locator('#building-tech h2')).toBeInViewport();
   await page.getByRole('button', { name: '打开科技模拟器', exact: true }).click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Britons');
-  await expect(page.locator('#simage')).toHaveValue('2');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '2');
   await expect(page.locator('[data-t="sim-headings"]')).toContainText('当前设置下的近似模拟值');
   await expect(page.locator('.simtab th').nth(1)).toHaveText('目录基础');
   await expect(page.locator('.simtab th').nth(2)).toHaveText('当前设置下的近似模拟值');

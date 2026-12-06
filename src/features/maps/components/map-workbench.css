@@ -203,6 +203,15 @@
   background: var(--color-selected);
   color: var(--color-on-selected);
 }
+.map-wb-age-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  min-height: 52px;
+}
+.map-wb-age-picker .agep-radio {
+  min-width: 0;
+}
 
 /* 特例与状态提示条 */
 .map-wb-notices {
@@ -760,18 +769,20 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (min-width: 900px) and (max-width: 959px) {
+@media (min-width: 900px) and (max-width: 1199px) {
   .map-wb-field-opp .cp-panel {
     left: auto;
     right: 0;
   }
 }
 @media (min-width: 960px) {
-  .map-wb-control-grid {
-    grid-template-columns: 1.15fr 1.15fr 0.95fr 0.95fr;
-  }
   .map-zone-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .map-wb-control-grid {
+    grid-template-columns: 1.05fr 1.05fr 1.15fr 0.9fr;
   }
 }
 @media (min-width: 1080px) {

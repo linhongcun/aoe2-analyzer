@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import sources from '../../data/sources/data_sources.json' with { type: 'json' };
 
 const mode = (p: Page, name: string) => p.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name, exact: true });
@@ -32,7 +33,7 @@ test.afterEach(async ({ page }) => {
 });
 test('P7/13/14/16: controlled age edit retains provenance, direct URL suppresses it, reset deletes both contexts', async ({ page }) => {
   await page.goto('./#/production?civ=Franks&age=3&rows=38:101:2&walk=4');
-  await page.getByRole('combobox', { name: '生产时代' }).selectOption('4');
+  await pickAge(page, '#production-age', '4');
   await page.locator('#production-count-0').fill('3');
   await mode(page, '训练总价').click();
   await expect(banner(page)).toContainText('时代已从城堡时代改为帝王时代');
@@ -40,7 +41,7 @@ test('P7/13/14/16: controlled age edit retains provenance, direct URL suppresses
   await mode(page, '训练总价').click();
   await expect(banner(page)).not.toContainText('已从');
   await page.goto('./#/production?civ=Franks&age=3&rows=38:101:2&walk=4');
-  await page.getByRole('combobox', { name: '生产时代' }).selectOption('2');
+  await pickAge(page, '#production-age', '2');
   await page.getByRole('button', { name: '重置方案' }).click();
   await expect(page.locator('#production-count-0')).toHaveValue('1');
   await expect(mode(page, '训练总价')).toHaveAttribute('href', '#/production?mode=train-total&civ=Franks&age=4');
@@ -155,7 +156,7 @@ test('P3/4/5: explicit same-context default consumes the whole training draft; d
   await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('23');
   await expect(page.getByLabel('兵种 2 训练数量')).toHaveValue('10');
   await page.goto('./#/production?mode=train-total&civ=Franks&age=bad');
-  await expect(page.getByLabel('训练总价时代')).toHaveValue('');
+  await expectAgeValue(page.locator('#train-total-age'), '');
   await page.goto('./#/production?mode=train-total&age=3&units=broken');
   await expect(page.getByText(/单位参数「broken」/)).toBeVisible();
   await page.goto(defaultProduction);
@@ -174,7 +175,7 @@ test('P3/4/5: explicit same-context default consumes the whole training draft; d
   for (const i of [2, 1]) await page.getByRole('button', { name: `删除兵种 ${i}`, exact: true }).click();
   await page.goto(defaultProduction);
   await mode(page, '训练总价').click();
-  await expect(page.getByLabel('训练总价时代')).toHaveValue('4');
+  await expectAgeValue(page.locator('#train-total-age'), '4');
   await expect(page.getByTestId('train-total-example')).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
 });
@@ -186,13 +187,13 @@ test('P3/6/7: changing context never borrows another age; replacing every unit r
   await page.getByLabel('农田单程距离').selectOption('0.5');
   await page.getByLabel('需求 1 建筑数量').fill('9');
   await mode(page, '训练总价').click();
-  await page.getByLabel('训练总价时代').selectOption('4');
+  await pickAge(page, '#train-total-age', '4');
   await mode(page, '持续生产').click();
   await expect(page.getByLabel('需求 1 建筑数量')).toHaveValue('1');
   await expect(page.getByLabel('木金石单程距离')).toHaveValue('3');
   await expect(banner(page)).toContainText('时代已从城堡时代改为帝王时代');
   await mode(page, '训练总价').click();
-  await page.getByLabel('训练总价时代').selectOption('3');
+  await pickAge(page, '#train-total-age', '3');
   await page.getByRole('button', { name: '删除兵种 2', exact: true }).click();
   await pickTrainingUnit(page, '#train-total-unit-0', '步弓手', 4);
   await mode(page, '持续生产').click();

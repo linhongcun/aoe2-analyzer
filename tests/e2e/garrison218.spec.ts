@@ -83,7 +83,7 @@ test('#218 从建筑模拟器带入文明、时代和相关科技', async ({ pag
   await page.getByRole('link', { name: '查看驻军配置与弹丸预览' }).click();
   await expect(page.getByRole('checkbox', { name: '箭羽', exact: true })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: '锥子箭', exact: true })).toBeChecked();
-  await expect(page.getByRole('combobox', { name: '驻军时代' })).toHaveValue('3');
+  await expect(page.locator('#garrison-age')).toHaveAttribute('data-value', '3');
 });
 
 test('#218 从模拟器保留斯万箭塔并应用村民火力修正', async ({ page }) => {
@@ -103,7 +103,7 @@ for (const query of ['gtechs=199,,200', 'age=4&age=3', 'garrison=0&garrison=4'])
     const original = page.url();
     await expect(panel(page).getByRole('alert')).toBeVisible();
     await expect(page.getByRole('spinbutton', { name: '驻军人数' })).toBeDisabled();
-    await expect(page.getByRole('combobox', { name: '驻军时代' })).toBeDisabled();
+    await expect(page.locator('#garrison-age')).toBeDisabled();
     await expect(page.getByRole('button', { name: /^驻军文明/ })).toBeDisabled();
     await expect(page.getByRole('button', { name: '复制驻军方案', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: '清空自选科技' })).toBeDisabled();

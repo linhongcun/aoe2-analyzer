@@ -17,6 +17,7 @@ import { unitAvailable } from '../../../domain/unitAvailability';
 import { subformBudgetNote } from '../../../domain/unitForm';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import type { Unit } from '../../../domain/types';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CivIcon, StatIcon, UnitIcon } from '../../../shared/ui/art';
 import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
@@ -247,19 +248,15 @@ export function Side({
         />
       )}
       <div className="duel-age-presets">
-        <select
+        <AgePicker
+          variant="popover"
           id={`duel-${k}-age`}
-          className="duel-age-select"
-          aria-label={`${k.toUpperCase()} 方时代`}
-          value={side.age}
-          onChange={(e) => onAgeChange(Number(e.target.value))}
-        >
-          {AGES.map((age) => (
-            <option key={age} value={age} disabled={!unitAvailable(context, side.civ, owner.id, age) && age !== side.age}>
-              {AGE_ZH[age]}
-            </option>
-          ))}
-        </select>
+          label={`${k.toUpperCase()} 方时代`}
+          widthMode="auto"
+          value={String(side.age)}
+          options={buildAgeOptions(AGES, { isDisabled: (age) => !unitAvailable(context, side.civ, owner.id, age) })}
+          onChange={(v) => onAgeChange(Number(v))}
+        />
         <div className="duel-presets" role="radiogroup" aria-label="科技预设" onKeyDown={radioKeyboard}>
           {(
             [

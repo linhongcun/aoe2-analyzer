@@ -412,7 +412,7 @@ test('#1914 E3/E5/E9 有效深链复制复开、无效 map 回搜索框与深色
     const wb = target.getByTestId('map-physical-workbench');
     await expect(wb).toBeVisible({ timeout: 15000 });
     await Promise.all([expect(target.locator('#map-wb-civ')).toContainText('不列颠'), expect(target.locator('#map-wb-opp')).toContainText('阿兹特克')]);
-    await expect(wb.getByRole('button', { name: '封建', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(wb.getByRole('radio', { name: '封建', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(wb.getByRole('button', { name: '偏远', exact: true })).toHaveAttribute('aria-pressed', 'true');
   };
   // E3: 390/768 有效深链直达 + 竞技场四项参数还原与复制链接新上下文还原

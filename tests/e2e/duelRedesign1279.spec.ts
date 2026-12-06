@@ -1,6 +1,7 @@
 import { toolMatrix } from './helpers/toolMatrix1686';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectAgeValue, pickAge, readAgeOptions } from './helpers/agePicker';
 
 function hashParams(url: string) {
   const hash = url.slice(url.indexOf('#') + 1);
@@ -188,19 +189,20 @@ test('issue 1279 首屏可见结果、降权训练总价、表层时代边界与
 
   // 边界 1：省略时代段链接改时代写回 ageSet: true（不静默弹回帝王）
   await openDuel(page, 'a=329.Berbers..f&b=38.Franks.4.f&m=1');
-  await page.locator('#duel-a-age').selectOption('3');
+  await pickAge(page, '#duel-a-age', '3');
   expect(hashParams(page.url()).get('a')).toBe('329.Berbers.3.c');
   await expect(page.locator('#duel-a').getByRole('radio', { name: '当前时代满', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   // 边界 2：未知科技 ID 切时代判空不崩溃（骑士 38 支持城堡/帝王两时代）
   await openDuel(page, 'a=38.Franks.4.999999.&b=359.Japanese.4.f.&m=1');
-  await page.locator('#duel-a-age').selectOption('3');
-  await expect(page.locator('#duel-a-age')).toHaveValue('3');
+  await pickAge(page, '#duel-a-age', '3');
+  await expectAgeValue(page.locator('#duel-a-age'), '3');
 
-  // 边界 3：黑暗时代长矛兵当前选项豁免禁用
+  // 边界 3：黑暗时代长矛兵异常当前值保留可见辨识与选中，同时标记不可用
   await openDuel(page, 'a=93.Franks.1..&b=74.Britons.1..&m=1');
-  await expect(page.locator('#duel-a-age')).toHaveValue('1');
-  await expect(page.locator('#duel-a-age option[value="1"]')).not.toBeDisabled();
+  await expectAgeValue(page.locator('#duel-a-age'), '1');
+  const darkAgeOpts = await readAgeOptions(page, '#duel-a-age');
+  expect(darkAgeOpts.find((o) => o.value === '1')).toMatchObject({ selected: true, disabled: true });
 
   expect(errors).toEqual([]);
 });
@@ -324,7 +326,7 @@ test('issue 1279 火焰骆驼与黑暗时代长矛兵切入混编后可无锁死
   await openDuel(page, 'a=38.Franks.4.f.&b=359.Japanese.4.f.&m=1');
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
-  await page.locator('#mix-a-age').selectOption('3');
+  await pickAge(page, '#mix-a-age', '3');
   const configAlert = page.getByRole('alert', { name: '配置错误' });
   await expect(configAlert).toBeVisible();
   await expect(configAlert).toContainText('高于本方时代');

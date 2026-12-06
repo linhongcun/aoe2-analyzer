@@ -114,7 +114,7 @@ test('#521 不可用的查询文明拦截模拟并可切回归属文明，显式
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Franks');
   await page.goto('./#/unit/4/Chinese/3/199/?civ=Mongols&tab=sim&x=1&x=2');
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Chinese');
-  await expect(page.locator('#simage')).toHaveValue('3');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '3');
   await page.locator('#unit-related .ca-all-toggle').click();
   await expect(page.locator('#unit-related a[href^="#/civ/"]').first()).toBeVisible();
 });

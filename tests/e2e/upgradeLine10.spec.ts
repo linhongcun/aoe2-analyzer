@@ -218,7 +218,7 @@ for (const width of [360, 375, 390, 1280])
           await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toHaveAttribute('aria-selected', 'true');
           await expect(page.locator('#sim')).toBeVisible();
           await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Muisca');
-          await expect(page.locator('#simage')).toHaveValue('3');
+          await expect(page.locator('#simage')).toHaveAttribute('data-value', '3');
           const actual = await page
             .locator('#sim .simt:has(a[href^="#/tech/"]) input:checked')
             .evaluateAll((inputs) =>
@@ -295,7 +295,7 @@ for (const reject of [false, true])
           await expect(page.locator('#unit h1')).toContainText('精锐蔷琵战士');
           await expect(page.getByRole('tab', { name: '科技模拟器', exact: true })).toHaveAttribute('aria-selected', 'true');
           await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Muisca');
-          await expect(page.locator('#simage')).toHaveValue('4');
+          await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
           expect(new URL(page.url()).hash).toContain('/unit/2554/Muisca/4/67');
           expect(new URL(page.url()).hash).toContain('probe=657');
         }

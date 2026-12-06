@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import { openCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey, type ReverseCounterSession } from '../../src/features/units/reverseCounterSession';
 
@@ -63,7 +64,7 @@ async function expectRestored(page: Page, location: Location, expected: Readonly
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   await expect(panel.locator('#reverse-counter-civ')).toContainText(expected.filters.civ || '不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue(expected.filters.age === null ? '' : String(expected.filters.age));
+  await expectAgeValue(panel.locator('#reverse-counter-age'), expected.filters.age === null ? '' : String(expected.filters.age));
   const groups = panel.locator('[data-reverse-group]');
   for (let index = 0; index < (await groups.count()); index++) {
     const group = groups.nth(index);
@@ -123,7 +124,7 @@ test('40 Byzantines 的概览与模拟器分别恢复完整 URL 会话及阅读�
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   await selectCiv(page, 'Franks');
-  await panel.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, panel.locator('#reverse-counter-age'), '3');
   const uniqueGroup = panel.locator('[data-reverse-group]').filter({ hasText: '独特单位' }).first();
   const uniqueToggle = uniqueGroup.locator('.ud-reverse-group-toggle');
   if ((await uniqueToggle.getAttribute('aria-expanded')) === 'false') await uniqueToggle.click();
@@ -155,7 +156,7 @@ test('40 Byzantines 的概览与模拟器分别恢复完整 URL 会话及阅读�
   await expect(simulatorPanel).toHaveAttribute('aria-busy', 'false');
   await simulatorPanel.scrollIntoViewIfNeeded();
   await expect(simulatorPanel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(simulatorPanel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(simulatorPanel.locator('#reverse-counter-age'), '');
   await expect(simulatorPanel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(0);
   const keyB = sessionKey(simulator);
   await expect.poll(async () => (await readSession(page, keyB))?.location).toEqual(simulator);
@@ -178,7 +179,7 @@ test('40 Byzantines 的概览与模拟器分别恢复完整 URL 会话及阅读�
   await expectRestored(page, simulator, expectedDefaultB);
 
   await selectCiv(page, 'Goths');
-  await simulatorPanel.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, simulatorPanel.locator('#reverse-counter-age'), '3');
   const rowB = await firstSelectableRow(simulatorPanel, 93);
   await alignRow(page, rowB);
   const pkB = rowB.locator('[data-t="reverse-counter-pk"]');
@@ -221,7 +222,7 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
-  await panel.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, panel.locator('#reverse-counter-age'), '3');
   await selectCiv(page, 'Franks');
   const uniqueGroup = panel.locator('[data-reverse-group]').filter({ hasText: '独特单位' }).first();
   const uniqueToggle = uniqueGroup.locator('.ud-reverse-group-toggle');
@@ -259,7 +260,7 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   expect(await readSession(page, keyA)).toEqual(recordA);
 
   await selectCiv(page, 'Goths');
-  await panel.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, panel.locator('#reverse-counter-age'), '3');
   const rowB = await firstSelectableRow(panel, 93);
   await alignRow(page, rowB);
   await rowB.locator('[data-t="reverse-counter-pk"]').click();
@@ -273,7 +274,7 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   expect(savedRecordB.openPk?.id).not.toBe(recordA.openPk?.id);
   expect(await readSession(page, keyA)).toEqual(recordA);
 
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   const tech = page.locator('#sim .simg input[type="checkbox"]').first();
   await expect(tech).toBeVisible();
   await tech.click();
@@ -349,7 +350,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const panel = page.locator('#unit-reverse-counters');
     await expect(panel).toHaveAttribute('aria-busy', 'false');
-    await panel.locator('#reverse-counter-age').selectOption('3');
+    await pickAge(page, panel.locator('#reverse-counter-age'), '3');
     await selectCiv(page, 'Bohemians');
     const row = panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' }).first();
     await expect(row).toBeVisible();
@@ -418,7 +419,7 @@ test('360px 基础与筛选空结果使用独立面板，清除筛选回到基�
   await expect(panel.locator('[data-reverse-group]')).toHaveCount(0);
 
   await selectCiv(page, 'Britons');
-  await panel.locator('#reverse-counter-age').selectOption('1');
+  await pickAge(page, panel.locator('#reverse-counter-age'), '1');
   empty = panel.locator('[data-t="reverse-counter-empty"]');
   await expect(empty.locator('h3')).toHaveText('当前筛选下无正贡献匹配');
   await expect(empty).toContainText('清除筛选可查看完整基础目录');
@@ -426,7 +427,7 @@ test('360px 基础与筛选空结果使用独立面板，清除筛选回到基�
   expect(await clear.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await clear.click();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '');
   await expect(panel.locator('[data-t="reverse-counter-empty"] h3')).toHaveText('基础目录未找到正贡献类别匹配');
   await expect(panel.locator('[data-reverse-group]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

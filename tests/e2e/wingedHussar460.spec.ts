@@ -62,10 +62,10 @@ test('#460 单位筛选、详情与文明时代上下文', async ({ page }) => {
     .getByRole('button', { name: /打开科技模拟器/ })
     .click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Poles');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   await page.reload();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Poles');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
 
   await page.goto('./#/unit/1707?civ=Lithuanians');
   await expect(page.locator('.ud-tags')).toContainText('区域单位');
@@ -75,8 +75,8 @@ test('#460 单位筛选、详情与文明时代上下文', async ({ page }) => {
     .getByRole('button', { name: /打开科技模拟器/ })
     .click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Lithuanians');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   await page.reload();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Lithuanians');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
 });

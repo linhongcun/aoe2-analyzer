@@ -39,7 +39,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await page.goto('./#/siege?unit=36&n=1&bldg=82&civ=Portuguese');
     await expectMetrics(page, '22', '136.5', '80.3');
     await expect(page.getByTestId('siege-cond-target')).toHaveText('守方：通用 · 帝王时代 · 4800 HP');
-    await expect(page.getByTestId('siege-target-age').getByRole('button', { name: '帝王', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('siege-target-age').getByRole('radio', { name: '帝王', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('siege-target-age-note')).toHaveText(
       '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑、守方文明跨时代加成与下方对照表。',
     );
@@ -125,25 +125,25 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     // 攻城锤默认城堡 1800 HP，URL 不写 bage
     await expectMetrics(page, '14', '65', '38.2');
     expect(hashParams(page.url()).get('bage')).toBeNull();
-    await expect(ageGroup.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(ageGroup.getByRole('radio', { name: '城堡', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(targetChip).toHaveText('守方：通用 · 城堡时代 · 1800 HP');
     await expect(targetChip).not.toHaveClass(/\bsiege-cond-active\b/);
     await expect(page.getByTestId('siege-target-age-note')).toHaveText('石墙基础生命随时代成长：黑暗/封建 1080 HP，城堡/帝王 1800 HP。');
 
     // 默认态切手推炮（36）自动跟随帝王时代，URL 不残留 bage=3
     await pickUnitOption(page, '#siege-unit', '36');
-    await expect(ageGroup.getByRole('button', { name: '帝王', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(ageGroup.getByRole('radio', { name: '帝王', exact: true })).toHaveAttribute('aria-checked', 'true');
     expect(hashParams(page.url()).get('bage')).toBeNull();
     await expectMetrics(page, '8', '45.5', '26.8');
 
     // 默认态切回攻城锤（1258）自动跟随城堡时代
     await pickUnitOption(page, '#siege-unit', '1258');
-    await expect(ageGroup.getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(ageGroup.getByRole('radio', { name: '城堡', exact: true })).toHaveAttribute('aria-checked', 'true');
     expect(hashParams(page.url()).get('bage')).toBeNull();
 
     // 选库曼并显式点「封建」-> bage=2，1080 HP，芯片高亮
     await pickCiv(page, '#siege-civ', 'Cumans');
-    await ageGroup.getByRole('button', { name: '封建', exact: true }).click();
+    await ageGroup.getByRole('radio', { name: '封建', exact: true }).click();
     expect(hashParams(page.url()).get('bage')).toBe('2');
     await expectMetrics(page, '9', '40', '23.5');
     await expect(targetChip).toHaveText('守方：通用 · 封建时代 · 1080 HP');
@@ -157,11 +157,11 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await expect(targetChip).toHaveText('守方：通用 · 封建时代 · 1650 HP');
     await page.reload();
     expect(hashParams(page.url()).get('bage')).toBe('2');
-    await expect(ageGroup.getByRole('button', { name: '封建', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(ageGroup.getByRole('radio', { name: '封建', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(targetChip).toHaveText('守方：通用 · 封建时代 · 1650 HP');
 
     // 点回默认「城堡」-> URL 省略 bage，恢复默认非高亮芯片
-    await ageGroup.getByRole('button', { name: '城堡', exact: true }).click();
+    await ageGroup.getByRole('radio', { name: '城堡', exact: true }).click();
     expect(hashParams(page.url()).get('bage')).toBeNull();
     await expect(targetChip).toHaveText('守方：通用 · 城堡时代 · 2750 HP');
     await expect(targetChip).not.toHaveClass(/\bsiege-cond-active\b/);
@@ -239,7 +239,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
       // 4 枚目标时代按钮单行 4 列且每枚触控区 >= 44x44
       const ageButtons = await page
         .getByTestId('siege-target-age')
-        .locator('button.siege-age-btn')
+        .locator('[role="radio"]')
         .evaluateAll((els) =>
           els.map((el) => {
             const rect = el.getBoundingClientRect();

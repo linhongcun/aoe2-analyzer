@@ -3,6 +3,7 @@ import { civByEn } from '../../../data';
 import { makeSimContext } from '../../../domain/simulator';
 import type { Civ, Tech, Trees, Unit, UnitForm } from '../../../domain/types';
 import { buildUnitCorePreview, type UnitCoreMode, type UnitCorePreviewResult } from '../../../domain/unitCorePreview';
+import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { AgeImg, CivIcon } from '../../../shared/ui/art';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { openUnitCivFrom } from '../unitCivGuide';
@@ -18,7 +19,6 @@ const MODES: { id: UnitCoreMode; label: string }[] = [
   { id: 'civ-bonus', label: '文明加成' },
   { id: 'full-tech', label: '帝王满科技' },
 ];
-const AGE_SHORT: Record<number, string> = { 1: '黑暗', 2: '封建', 3: '城堡', 4: '帝王' };
 
 function moveRadio(event: KeyboardEvent<HTMLElement>, values: readonly string[], current: string, select: (value: string) => void, disabled = false) {
   if (disabled) return;
@@ -275,32 +275,16 @@ export function UnitCorePanel({
         <div className="ud-core-subbar" data-t="unit-core-agebar">
           <div className="ud-core-age-wrap">
             <span className="ud-core-sub-lab">加成时代</span>
-            <div className="ud-core-ages" role="radiogroup" aria-label="文明加成查看时代">
-              {preview.availableAges.map((age) => {
-                const checked = preview.activeAge === age;
-                return (
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={checked}
-                    tabIndex={checked ? 0 : -1}
-                    data-age={age}
-                    data-value={String(age)}
-                    className={checked ? 'on' : undefined}
-                    key={age}
-                    onClick={() => setAgeState({ unitId: u.id, civ: preview.civ, age })}
-                    onKeyDown={(event) =>
-                      moveRadio(event, preview.availableAges.map(String), String(preview.activeAge), (value) =>
-                        setAgeState({ unitId: u.id, civ: preview.civ, age: Number(value) }),
-                      )
-                    }
-                  >
-                    <AgeImg age={age} className="ud-core-age-ico" />
-                    <span>{AGE_SHORT[age] ?? age}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <AgePicker
+              variant="inline"
+              inlineStyle="segmented"
+              compact
+              label="文明加成查看时代"
+              className="ud-core-ages"
+              value={String(preview.activeAge)}
+              options={buildAgeOptions(preview.availableAges as AgeNum[], { short: true })}
+              onChange={(v) => setAgeState({ unitId: u.id, civ: preview.civ, age: Number(v) })}
+            />
           </div>
           <span className="ud-core-sub-note">
             <span className="num nw">0 科技</span> · 仅计常驻被动与升时代变化

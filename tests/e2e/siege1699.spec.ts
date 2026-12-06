@@ -131,7 +131,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await expect(page.getByLabel('数量', { exact: true })).toHaveValue('6');
     await expect(page.getByLabel('目标建筑', { exact: true })).toHaveValue('79');
     await expect(page.locator('#siege-civ')).toHaveAttribute('data-value', 'Shu');
-    await expect(page.getByTestId('siege-target-age').getByRole('button', { name: '城堡', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('siege-target-age').getByRole('radio', { name: '城堡', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('checkbox', { name: '石工术', exact: true })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: '化学', exact: true })).toBeChecked();
     await expectTractionMetrics(page, '1', '0', '0');
@@ -220,7 +220,7 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
     await page.getByLabel('目标建筑', { exact: true }).selectOption('117');
     await expect(page.locator('.siege-armor')).toContainText('石墙不适用石工术、建筑学，且「围墙」为城堡／城楼生命科技，不作用于石墙建筑。');
     await expect(page.getByTestId('siege-target-hp')).toHaveText('1080 HP');
-    await page.getByTestId('siege-target-age').getByRole('button', { name: '城堡', exact: true }).click();
+    await page.getByTestId('siege-target-age').getByRole('radio', { name: '城堡', exact: true }).click();
     await expectTractionMetrics(page, '2', '11', '6.5');
     await expect(page.getByTestId('siege-shot-damage')).toHaveText('257');
     await expect(page.getByTestId('siege-target-hp')).toHaveText('1800 HP');
@@ -243,8 +243,8 @@ test.describe('Issue 1699: 牵引抛石机攻城拆建筑', () => {
         await expect(page.getByTestId('siege-target-age-note')).toHaveCount(0);
       }
       expect(await page.getByTestId('siege-page').innerText()).not.toContain('NaN');
-      await page.getByTestId('siege-target-age').getByRole('button', { name: '封建', exact: true }).click();
-      await expect(page.getByTestId('siege-target-age').getByRole('button', { name: '封建', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByTestId('siege-target-age').getByRole('radio', { name: '封建', exact: true }).click();
+      await expect(page.getByTestId('siege-target-age').getByRole('radio', { name: '封建', exact: true })).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByTestId('siege-unverified')).toBeVisible();
       await page.getByLabel('目标建筑', { exact: true }).selectOption('109');
       await expect(page.getByTestId('siege-result')).toBeVisible();

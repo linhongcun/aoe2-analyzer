@@ -1,5 +1,6 @@
 // #895 单位详情信息架构。只覆盖 issue 点名的地址、折后价和有限代表单位，不是全单位验收。
 import { expect, test } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 test('#1051 单位摘要与建筑同参落地和浏览器返回', async ({ page }, testInfo) => {
   for (const [id, civ, buildings] of [
@@ -32,7 +33,7 @@ test('#1051 单位摘要与建筑同参落地和浏览器返回', async ({ page 
       await row.getByRole('link').click();
       await expect(page.getByTestId('garrison-preview')).toBeVisible();
       await expect(page.getByTestId('garrison-preview').getByRole('alert')).toHaveCount(0);
-      await expect(page.getByLabel('驻军时代')).toHaveValue(params.get('age')!);
+      await expect(page.locator('#garrison-age')).toHaveAttribute('data-value', params.get('age')!);
       await expect(page.getByTestId('garrison-total')).toHaveText(total);
       await expect(page.getByTestId('garrison-used')).toHaveText(params.get('army')!.split(':')[1]!);
       await page.goBack();
@@ -160,7 +161,7 @@ test('站内模拟器返回原概览的原始查询顺序与嵌套 hash；直达
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toContain('z=2&tab=sim&civ=Byzantines&dup=1&x=%23&dup=2#unit-reverse-counters');
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toContain('/unit/40/Byzantines/3/');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toContain('#unit-reverse-counters');
   await page.reload();
@@ -184,7 +185,7 @@ test('真实 openSim canonical replace 后编辑并刷新仍返回带待净化�
 
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe('/unit/40/Byzantines/4/?z=2&tab=sim&civ=Byzantines&dup=1&x=%23&dup=2#unit-reverse-counters');
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   const tech = page.locator('#sim .simg input[type="checkbox"]').first();
   await expect(tech).toBeVisible();
   await tech.click();
@@ -234,7 +235,7 @@ test('尾部空科技与团队段在模拟器编辑和刷新后按原 pathname �
   expect(openedEntry.provenance?.source).toEqual(originLocation);
   expect(openedEntry.index).toBe((sourceEntry.index ?? 0) + 1);
 
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   const ageEntry = await readEntry();
   expect(ageEntry.location).toEqual(ageEntry.provenance?.expected);
   expect(ageEntry.provenance?.source).toEqual(originLocation);

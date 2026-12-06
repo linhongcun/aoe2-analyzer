@@ -473,7 +473,7 @@ describe('反向查询恢复提示并发取消（#1053）', () => {
     expect(renderer!.root.findByProps({ id: 'route' }).children.join('')).toBe(`${locationB.pathname}${locationB.search}`);
     expect(restoreNoteText(renderer!)).toBe('');
     expect(nodeText(renderer!.root.findByProps({ id: 'reverse-counter-civ' }))).toContain('哥特');
-    expect(renderer!.root.findByProps({ id: 'reverse-counter-age' }).props.value).toBe(2);
+    expect(renderer!.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!.props.value).toBe('2');
 
     await act(async () => {
       controlledScheduler.unstable_flushAllWithoutAsserting();
@@ -515,7 +515,7 @@ describe('反向查询恢复提示并发取消（#1053）', () => {
       await Promise.resolve();
     });
     expect(nodeText(renderer!.root.findByProps({ id: 'reverse-counter-civ' }))).toContain('哥特');
-    expect(renderer!.root.findByProps({ id: 'reverse-counter-age' }).props.value).toBe(2);
+    expect(renderer!.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!.props.value).toBe('2');
     expect(restoreNoteText(renderer!)).toBe(bNote);
     expect(frames.size).toBe(1);
     expect(writes).toEqual([]);

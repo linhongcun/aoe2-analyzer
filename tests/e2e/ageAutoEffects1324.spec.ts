@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 async function simStat(page: Page, label: string) {
   const row = page.locator('#sim table.simtab tr').filter({ has: page.locator('td:first-child', { hasText: label }) });
@@ -22,7 +23,7 @@ test('#1324 科技模拟器：斥候视野 6/8/10、萨金特卫兵城堡 75/8/4
     ['3', '8'],
     ['4', '10'],
   ] as const) {
-    await page.locator('#simage').selectOption(age);
+    await pickAge(page, '#simage', age);
     await expect(await simStat(page, '视野')).toHaveText(los);
   }
 
@@ -30,7 +31,7 @@ test('#1324 科技模拟器：斥候视野 6/8/10、萨金特卫兵城堡 75/8/4
   await page.goto('./#/unit/1658?tab=sim&civ=Sicilians');
   await expect(page.locator('#simage')).toBeVisible();
   await page.getByRole('button', { name: '清空', exact: true }).click();
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   await expect(await simStat(page, '生命值')).toHaveText('75');
   await expect(await simStat(page, '攻击力')).toHaveText('8');
   await expect(await simStat(page, '近战护甲')).toHaveText('4');
@@ -39,10 +40,10 @@ test('#1324 科技模拟器：斥候视野 6/8/10、萨金特卫兵城堡 75/8/4
   await page.goto('./#/unit/1660?tab=sim&civ=Sicilians');
   await expect(page.locator('#simage')).toBeVisible();
   await page.getByRole('button', { name: '清空', exact: true }).click();
-  await page.locator('#simage').selectOption('2');
+  await pickAge(page, '#simage', '2');
   await expect(await simStat(page, '生命值')).toHaveText('50');
   await expect(await simStat(page, '攻击力')).toHaveText('5');
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   await expect(await simStat(page, '生命值')).toHaveText('75');
   await expect(await simStat(page, '攻击力')).toHaveText('8');
   await expect(await simStat(page, '近战护甲')).toHaveText('4');
@@ -52,9 +53,9 @@ test('#1324 科技模拟器：斥候视野 6/8/10、萨金特卫兵城堡 75/8/4
   await page.goto('./#/unit/751?tab=sim&civ=Mayans');
   await expect(page.locator('#simage')).toBeVisible();
   await page.getByRole('button', { name: '清空', exact: true }).click();
-  await page.locator('#simage').selectOption('2');
+  await pickAge(page, '#simage', '2');
   await expect(await simStat(page, '攻击力')).toHaveText('4');
-  await page.locator('#simage').selectOption('3');
+  await pickAge(page, '#simage', '3');
   await expect(await simStat(page, '攻击力')).toHaveText('7');
   const bonusBox = page.locator('#sim .bonusbox').filter({ hasText: '克制加成 / Bonus damage' });
   await expect(bonusBox).toContainText('骑兵');
@@ -62,7 +63,7 @@ test('#1324 科技模拟器：斥候视野 6/8/10、萨金特卫兵城堡 75/8/4
   await expect(bonusBox).toContainText('船只');
   await expect(bonusBox).toContainText('骆驼');
   await expect(bonusBox).toContainText('+1');
-  await page.locator('#simage').selectOption('4');
+  await pickAge(page, '#simage', '4');
   await expect(await simStat(page, '攻击力')).toHaveText('7');
 
   // 4. #/duel 单位卡（无科技城堡时代）：西西里萨金特（1658）75 血 / 8 攻 / 4/2 甲；玛雅鹰斥候（751）7 攻

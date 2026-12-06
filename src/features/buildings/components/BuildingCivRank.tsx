@@ -19,11 +19,11 @@ import {
   type SortDir,
 } from '../../../domain/buildingCivRank';
 import { TOWN_CENTER_ID, townCenterBuildTimes } from '../../../domain/buildTimeFacts';
-import { AGE_ZH } from '../../../domain/ratings';
+import { AGE_SHORT_ZH, AGE_ZH } from '../../../domain/ratings';
 import type { Building } from '../../../domain/types';
 import { useNarrowTable } from '../../../shared/hooks/useNarrowTable';
+import { AgePicker, type AgeNum } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { Loading, SearchInput } from '../../../shared/ui/widgets';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
@@ -31,7 +31,6 @@ import { BuildingCivRankTable } from './BuildingCivRankTable';
 import '../../../shared/styles/civ-rank.css';
 
 const COLLAPSE_LIMIT = 12;
-const SHORT_AGE_ZH: Readonly<Record<number, string>> = { 1: '黑暗', 2: '封建', 3: '城堡', 4: '帝王' };
 const FORTIFIED_CHURCH_ID = 1806;
 const FISH_TRAP_ID = 199;
 
@@ -285,25 +284,24 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
           <div className="ucr-toolbar">
             <div className="ucr-toolbar-left">
               {bounds.availableAges.length > 1 ? (
-                <div className={compactAges ? 'ucr-ages is-compact' : 'ucr-ages'} role="radiogroup" aria-label="选择时代" onKeyDown={radioKeyboard}>
-                  {bounds.availableAges.map((a) => {
+                <AgePicker
+                  variant="inline"
+                  inlineStyle="segmented"
+                  compact={compactAges}
+                  className={compactAges ? 'ucr-ages is-compact' : 'ucr-ages'}
+                  label="选择时代"
+                  value={String(data.age)}
+                  options={(bounds.availableAges as AgeNum[]).map((a) => {
                     const full = AGE_ZH[a] ?? `${a}时代`;
-                    return (
-                      <button
-                        key={a}
-                        type="button"
-                        role="radio"
-                        aria-checked={data.age === a}
-                        aria-label={full}
-                        tabIndex={data.age === a ? 0 : -1}
-                        className={data.age === a ? 'ucr-age is-on' : 'ucr-age'}
-                        onClick={() => handleAgeChange(a)}
-                      >
-                        {compactAges ? (SHORT_AGE_ZH[a] ?? full) : full}
-                      </button>
-                    );
+                    return {
+                      value: String(a),
+                      age: a,
+                      label: compactAges ? (AGE_SHORT_ZH[a] ?? full) : full,
+                      ariaLabel: full,
+                    };
                   })}
-                </div>
+                  onChange={(v) => handleAgeChange(Number(v))}
+                />
               ) : (
                 <span className="ucr-age-static">{ageLabel}满科技</span>
               )}

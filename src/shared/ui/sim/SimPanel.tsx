@@ -1,5 +1,6 @@
 /** 通用科技模拟器面板（单位与建筑共用）：文明/时代选择、分组科技开关、预设、属性表、费用汇总、团队加成、对比列 */
 import type { ReactNode } from 'react';
+import { AgePicker, buildAgeOptions, type AgeNum } from '../AgePicker';
 import { CivPicker } from '../CivPicker';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
@@ -121,28 +122,25 @@ export default function SimPanel(p: SimPanelProps) {
         )}
         {!p.hideAge && (
           <>
-            时代{' '}
-            <select
+            <label className="sim-age-label" htmlFor={p.embedded ? p.embedded + '-age' : 'simage'}>
+              时代
+            </label>
+            <AgePicker
+              variant="popover"
               id={p.embedded ? p.embedded + '-age' : 'simage'}
-              aria-label="时代"
-              value={p.age}
-              onChange={(e) => {
-                const a = +e.target.value;
+              label="时代"
+              widthMode="auto"
+              value={String(p.age)}
+              options={buildAgeOptions(([1, 2, 3, 4] as readonly AgeNum[]).filter((a) => a >= p.minAge))}
+              onChange={(v) => {
+                const a = Number(v);
                 p.go(
                   p.civ,
                   a,
                   [...p.sel].filter((i) => militaryTechAge(p.civ, i, p.techById[i]!.age) <= a),
                 );
               }}
-            >
-              {[1, 2, 3, 4]
-                .filter((a) => a >= p.minAge)
-                .map((a) => (
-                  <option key={a} value={a}>
-                    {AGE_ZH[a]}
-                  </option>
-                ))}
-            </select>
+            />
           </>
         )}
         <button onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'))}>满科技</button>

@@ -16,7 +16,7 @@ for (const width of [360, 375, 390, 1280])
       });
       await page.goto('./#/units');
       await expect(page.locator('#ucnt')).toHaveText('163 / 163');
-      const ages = page.locator('#units').getByRole('group', { name: '时代快捷筛选', exact: true });
+      const ages = page.locator('#units').getByRole('radiogroup', { name: '时代快捷筛选', exact: true });
       if (width <= 600) await page.locator('#units .catalog-filter-toggle').click();
       await page.locator('#uq').fill('近卫军');
       await ages.locator('button[data-v="4"]').click();
