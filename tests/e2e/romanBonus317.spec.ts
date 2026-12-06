@@ -4,11 +4,13 @@ import { expect, test, type Page } from '@playwright/test';
 
 const WIDTHS = [360, 375, 390, 1280];
 const noWrap = (page: Page, sel: string) =>
-  page
-    .locator(sel)
-    .evaluateAll((els) =>
-      els.every((e) => e.getClientRects().length <= 1 && (e as HTMLElement).offsetHeight < 2.2 * parseFloat(getComputedStyle(e).lineHeight || '20')),
-    );
+  page.locator(sel).evaluateAll((els) =>
+    els.every((e) => {
+      const rects = [...e.getClientRects()].filter((r) => r.width > 0);
+      const singleLine = rects.length <= 1 || Math.max(...rects.map((r) => r.top)) < Math.min(...rects.map((r) => r.bottom)) - 1;
+      return singleLine && (e as HTMLElement).offsetHeight < 2.2 * parseFloat(getComputedStyle(e).lineHeight || '20');
+    }),
+  );
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const axe = async (page: Page, sel: string) => (await new AxeBuilder({ page }).include(sel).withRules(['color-contrast']).analyze()).violations;
 

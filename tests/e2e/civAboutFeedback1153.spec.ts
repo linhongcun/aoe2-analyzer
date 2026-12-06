@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const FEEDBACK_NOTE = '发现错误或有功能建议？欢迎在 GitHub 提交（自动附带页面地址与数据版本）。';
+const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 const pins = JSON.parse(readFileSync('data/sources/data_sources.json', 'utf8')) as { patch: { name: string } };
 
 test('默认收起在工具与原分享之后，工具和顶部反馈保持可用', async ({ page, context }) => {
@@ -56,7 +57,7 @@ for (const width of [390, 1280]) {
     const content = page.locator('.civ-about-content');
     await expect(content).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
     await expect(content).toContainText(FEEDBACK_NOTE);
-    await expect(content.locator('[data-t="footer-app-version"]')).toHaveText('v0.96.0');
+    await expect(content.locator('[data-t="footer-app-version"]')).toHaveText(`v${pkg.version}`);
     await expect(content.locator('[data-t="footer-version"]')).toHaveAttribute('href', '#/about-data');
     await expect(content.locator('[data-t="footer-build"]')).toHaveText(/^构建 [0-9a-f]{7}$/);
     await expect(content.getByRole('link', { name: '背景插画 · AoE2 Companion' })).toHaveAttribute('href', /\/history_wei\.png$/);

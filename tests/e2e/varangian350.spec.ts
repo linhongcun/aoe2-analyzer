@@ -24,7 +24,10 @@ for (const width of [360, 375, 390, 1280]) {
     await expect(lines.nth(1)).toContainText('已计入：瓦兰吉人 产生的黄金 +50%');
     await expect(lines.nth(1)).toContainText('×1.33');
     await expect(page.locator('[data-t="pk-vg"]')).not.toContainText('哥瑟砍');
-    await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+    // #1656 起 4.f. 满科技自动勾选哥瑟砍（1474），在统一未建模卡展示一次且不重复进 pk-vg
+    await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(1);
+    await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('充能远程攻击 · 哥瑟砍');
+    await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('额外弹矢 · 哥瑟砍');
     const gold = page.locator('[data-t="pk-vg-gold"]');
     await expect(gold).toHaveCount(1);
     await expect(gold).toHaveAttribute('data-mul', 'civ');
@@ -77,16 +80,19 @@ test('#350 其他文明只列各自常驻加成；后勤学/哥瑟砍勾选后�
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="pk-vg-line"]')).toHaveCount(0);
 
-  // 瓦兰吉人 2704 手动勾选哥瑟砍（1474）后在统一未建模卡出现一次，取消后消失
+  // 瓦兰吉人 2704 默认 4.f. 自动勾选哥瑟砍（1474），在统一未建模卡出现一次，取消后消失、重新勾选恢复
   await page.goto('./#/duel?a=2704.Varangians.4.f.&b=567.Teutons.4.f.&m=1');
   await ensureTechOpen();
   const gothBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '哥瑟砍', exact: true }) });
-  await gothBox.locator('input').check();
+  await expect(gothBox.locator('input')).toBeChecked();
   await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('充能远程攻击 · 哥瑟砍');
   await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('额外弹矢 · 哥瑟砍');
   await expect(page.locator('[data-t="pk-vg-line"]')).toHaveCount(2);
   await gothBox.locator('input').uncheck();
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
+  await gothBox.locator('input').check();
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('充能远程攻击 · 哥瑟砍');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('额外弹矢 · 哥瑟砍');
 
   // issue 1522：丹麦 2704 在满科技与 0 项无科技态均只保留移速 +10%，绝不无条件输出哈马思克
   for (const href of ['./#/duel?a=2704.Danes.4.f.&b=567.Teutons.4.f.&m=1', './#/duel?a=2704.Danes.4..&b=569.Franks.4..&m=r&bud=3000']) {
