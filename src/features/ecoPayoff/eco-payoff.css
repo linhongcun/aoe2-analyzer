@@ -38,8 +38,8 @@
   font-size: var(--fs-h3);
   font-weight: 700;
 }
-.eco-payoff button,
-.eco-payoff input,
+.eco-payoff button:where(:not(.cp-x)),
+.eco-payoff input:where(:not(.cp-q)),
 .eco-payoff select,
 .eco-payoff summary,
 .eco-heading a {
@@ -107,6 +107,7 @@
   gap: var(--space-3);
 }
 .eco-form-grid label,
+.eco-field,
 .eco-manual {
   display: grid;
   align-content: start;
@@ -114,10 +115,39 @@
   min-width: 0;
   font-size: var(--fs-sm);
 }
+.eco-field > label {
+  display: block;
+}
+.eco-payoff .civpick {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.eco-payoff .cp-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: space-between;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.eco-payoff .cp-trigger .cp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.eco-payoff .cp-trigger > .ico,
+.eco-payoff .cp-trigger > .cp-noico,
+.eco-payoff .cp-trigger > .ic {
+  flex-shrink: 0;
+}
 .eco-full {
   grid-column: 1 / -1;
 }
-.eco-payoff input:not([type='checkbox']),
+.eco-payoff input:not([type='checkbox']):where(:not(.cp-q)),
 .eco-payoff select {
   width: 100%;
   min-width: 0;
@@ -126,7 +156,7 @@
   font-size: var(--fs-body);
   border-radius: var(--radius-sm);
 }
-.eco-payoff button {
+.eco-payoff button:where(:not(.cp-trigger, .cp-x)) {
   border-radius: var(--radius-md);
 }
 .eco-tech-group {

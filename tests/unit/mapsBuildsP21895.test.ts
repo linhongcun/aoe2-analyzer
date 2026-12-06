@@ -275,7 +275,7 @@ describe('地图与开局闭环 P2 精修及 4 文件拆分回归', () => {
     await act(async () => {
       renderer = create(renderWorkbench(0));
     });
-    for (let i = 0; i < 30 && renderer.root.findAllByType('select').length === 0; i++) {
+    for (let i = 0; i < 30 && renderer.root.findAllByProps({ id: 'map-wb-civ', className: 'cp-trigger' }).length === 0; i++) {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 30));
       });
@@ -289,9 +289,9 @@ describe('地图与开局闭环 P2 精修及 4 文件拆分回归', () => {
     expect(shareSearchRef.current).toContain('civ=Sicilians');
 
     // 我方文明切为 Franks -> 回到 map=arena 并产生城楼切换提示
-    const selfCivSelect = renderer.root.findByProps({ 'aria-label': '我方文明' });
+    const selfCivPicker = renderer.root.findByProps({ id: 'map-wb-civ', label: '我方文明' });
     await act(async () => {
-      selfCivSelect.props.onChange({ target: { value: 'Franks' } });
+      selfCivPicker.props.onChange('Franks');
     });
     await act(async () => {
       renderer.update(renderWorkbench(0));

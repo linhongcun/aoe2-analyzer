@@ -45,6 +45,8 @@ export interface CivPickerProps {
   compactTrigger?: boolean;
   disabled?: boolean;
   invalid?: boolean;
+  /** 选中文明后是否恢复焦点到触发按钮，默认 true；瞬态跳转入口设为 false。 */
+  restoreFocusOnSelect?: boolean;
 }
 
 /** 文明是否匹配搜索词（ql 已 trim + 小写）；列表过滤与 Enter 共用同一条规则 */
@@ -96,6 +98,7 @@ export function CivPicker({
   compactTrigger,
   disabled,
   invalid,
+  restoreFocusOnSelect = true,
 }: CivPickerProps) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -140,7 +143,7 @@ export function CivPicker({
 
   useEffect(() => {
     if (!open) return;
-    setTimeout(() => input.current?.focus(), 0);
+    const timer = setTimeout(() => input.current?.focus(), 0);
     const onDoc = (e: MouseEvent) => {
       if (!panel.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -155,6 +158,7 @@ export function CivPicker({
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onEsc);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onEsc);
     };
@@ -163,14 +167,14 @@ export function CivPicker({
     if (open) panel.current?.querySelector(`[data-idx="${act}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [act, open]);
 
-  const close = () => {
+  const close = (restoreFocus = true) => {
     setOpen(false);
     setQ('');
-    btn.current?.focus();
+    if (restoreFocus) btn.current?.focus();
   };
   const pick = (en: string) => {
     onChange(en);
-    close();
+    close(restoreFocusOnSelect);
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -260,7 +264,7 @@ export function CivPicker({
                 aria-controls={listId}
                 aria-activedescendant={opts[act] ? `${listId}-${act}` : undefined}
               />
-              <button type="button" className="cp-x" aria-label="关闭" onClick={close}>
+              <button type="button" className="cp-x" aria-label="关闭" onClick={() => close(true)}>
                 <Icon name="x" />
               </button>
             </div>

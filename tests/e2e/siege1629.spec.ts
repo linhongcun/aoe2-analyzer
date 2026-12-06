@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -100,7 +101,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     await expect(page.getByTestId('siege-conditions')).toContainText('无适用攻方科技（基础值）');
 
     // 不列颠不可训练手推炮：统一阻断与空态文案
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Britons');
+    await pickCiv(page, '#siege-civ', 'Britons');
     await expect(page.locator('.siege-civ-note')).toHaveText('所选文明无法训练当前单位，暂不计算。');
     await expect(techsBox).toContainText('所选文明无法训练当前单位，未提供攻方科技选项。');
     await expect(page.getByTestId('siege-unverified')).toBeVisible();
@@ -140,7 +141,7 @@ test.describe('Issue 1629: 手推炮攻城技师开关、目标建筑四时代�
     expect(hashParams(page.url()).get('bage')).toBeNull();
 
     // 选库曼并显式点「封建」-> bage=2，1080 HP，芯片高亮
-    await page.getByLabel('攻方文明', { exact: true }).selectOption('Cumans');
+    await pickCiv(page, '#siege-civ', 'Cumans');
     await ageGroup.getByRole('button', { name: '封建', exact: true }).click();
     expect(hashParams(page.url()).get('bage')).toBe('2');
     await expectMetrics(page, '9', '40', '23.5');

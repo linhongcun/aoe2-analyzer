@@ -100,7 +100,7 @@ test('#230 建筑模拟器进入施工时保留建筑、文明、时代与已选
     farm: '0',
   });
   await expect(page.getByRole('combobox', { name: '施工建筑', exact: true })).toHaveValue('82');
-  await expect(page.getByRole('combobox', { name: '施工文明', exact: true })).toHaveValue('Spanish');
+  await expect(page.locator('#construction-civ')).toHaveAttribute('data-value', 'Spanish');
   await expect(page.getByRole('combobox', { name: '施工时代', exact: true })).toHaveValue('4');
   await expect(page.getByRole('checkbox', { name: '建筑学', exact: true })).toBeChecked();
   await expect(page.getByTestId('construction-seconds')).toBeVisible();
@@ -135,7 +135,7 @@ test('#230 建筑模拟器进入回血保留宿主、文明与时代，免费草
     target: '25',
   });
   await expect(page.getByRole('combobox', { name: '回血建筑', exact: true })).toHaveValue('109');
-  await expect(page.getByRole('combobox', { name: '回血文明', exact: true })).toHaveValue('Teutons');
+  await expect(page.locator('#healing-civ')).toHaveAttribute('data-value', 'Teutons');
   await expect(page.getByRole('combobox', { name: '回血时代', exact: true })).toHaveValue('4');
   await expect(page.getByRole('checkbox', { name: /^草药/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /^草药/ })).toBeDisabled();

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 async function assertNoSvgLabelOverlaps(page: Page) {
   const overlaps = await page.evaluate(() => {
@@ -73,7 +74,7 @@ test('#1867 @1280 竞技场工作台主路径、三档联动、三工具精准�
   await assertNoSvgLabelOverlaps(page);
 
   // 西班牙 + 城堡 + 箭羽/锥子箭 + 偏近/典型/偏远联动
-  await wb.getByLabel('我方文明').selectOption('Spanish');
+  await pickCiv(page, '#map-wb-civ', 'Spanish');
   await wb.getByRole('button', { name: /箭羽/ }).click();
   await wb.getByRole('button', { name: /锥子箭/ }).click();
   await expect(page.getByTestId('map-range-effective-summary')).toContainText('10 格');

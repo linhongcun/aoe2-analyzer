@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { pickCiv } from './helpers/civPicker';
 
 const hashQuery = (page: Page) => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '');
 
@@ -61,7 +62,7 @@ test('issue 1868 @1280 竞技场 5 类实算战术卡联动、代表正反例、
   await expect(page.getByTestId('map-zone-ledger')).not.toContainText('距中心距 TC');
 
   // 西班牙城堡态：卡 1 施工链接合规、同步栏刷新
-  await wb.getByLabel('我方文明').selectOption('Spanish');
+  await pickCiv(page, '#map-wb-civ', 'Spanish');
   await expect(page.getByTestId('map-arena-tactics-sync')).toContainText('西班牙');
   const castleCard = tactics.locator('[data-tactics-card="castleDrop"]');
   await expect(castleCard).toContainText('在施工计算器复算施工段');
@@ -70,8 +71,8 @@ test('issue 1868 @1280 竞技场 5 类实算战术卡联动、代表正反例、
   expect(consHref).not.toContain('map=');
 
   // 库曼封建 vs 哥特：卡 1 封建降级 + 卡 2 1080 HP & 1258 冲车 + 卡 3 哥特/库曼红警拦截围圣物
-  await wb.getByLabel('我方文明').selectOption('Cumans');
-  await wb.getByLabel('对手文明').selectOption('Goths');
+  await pickCiv(page, '#map-wb-civ', 'Cumans');
+  await pickCiv(page, '#map-wb-opp', 'Goths');
   await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '封建' }).click();
   await expect(castleCard).toContainText('当前为封建时代，城堡尚未解锁');
   await expect(castleCard.getByRole('link', { name: /施工计算器/ })).toHaveCount(0);
@@ -88,8 +89,8 @@ test('issue 1868 @1280 竞技场 5 类实算战术卡联动、代表正反例、
   await expect(castleCard).toContainText('拍堡石料占墙内主石');
 
   // 立陶宛帝王 vs 匈奴：+4 封顶不含 1707 + 无神论 + 圣物链接
-  await wb.getByLabel('我方文明').selectOption('Lithuanians');
-  await wb.getByLabel('对手文明').selectOption('Huns');
+  await pickCiv(page, '#map-wb-civ', 'Lithuanians');
+  await pickCiv(page, '#map-wb-opp', 'Huns');
   await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '帝王' }).click();
   await expect(relicCard).toContainText('1707');
   await expect(relicCard).toContainText('无神论');
@@ -97,7 +98,7 @@ test('issue 1868 @1280 竞技场 5 类实算战术卡联动、代表正反例、
   expect(relicHref).toContain('/relic-income?');
 
   // 高棉城堡：卡 5 城堡即可切树 + 1120 且零 /siege 链接
-  await wb.getByLabel('我方文明').selectOption('Khmer');
+  await pickCiv(page, '#map-wb-civ', 'Khmer');
   await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '城堡' }).click();
   const cutCard = tactics.locator('[data-tactics-card="backForestCut"]');
   await expect(cutCard).toContainText('高棉城堡即可切树');
@@ -254,7 +255,7 @@ test('issue 1895 AC1/AC3 卡 5 高棉封建降级与 1120/1122 微标精修、�
   }
 
   // 非高棉对照：法兰克封建态仍指向帝王且点击落 age=4
-  await wb.getByLabel('我方文明').selectOption('Franks');
+  await pickCiv(page, '#map-wb-civ', 'Franks');
   await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '封建' }).click();
   await expect(cutPill).toHaveText('须升至帝王时代解锁');
   await expect(degrade).toContainText('须升至帝王时代解锁');
@@ -270,14 +271,14 @@ test('issue 1895 AC1/AC3 卡 5 高棉封建降级与 1120/1122 微标精修、�
   await expect(castleCard).toContainText('552.5 / 1,750 石');
   await expect(castleCard.locator('.map-tactic-notes')).toContainText('552.5 石');
 
-  await wb.getByLabel('我方文明').selectOption('Incas');
+  await pickCiv(page, '#map-wb-civ', 'Incas');
   await expect(castleCard).toContainText('552.5 / 1,750 石');
   await expect(castleCard.locator('.map-tactic-notes')).toContainText('552.5 石');
   await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '帝王' }).click();
   await expect(castleCard).toContainText('552.5 / 1,750 石');
   await expect(castleCard.locator('.map-tactic-notes')).toContainText('552.5 石');
 
-  await wb.getByLabel('我方文明').selectOption('Britons');
+  await pickCiv(page, '#map-wb-civ', 'Britons');
   await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '城堡' }).click();
   await expect(castleCard).toContainText('650 / 1,750 石');
   await expect(castleCard).not.toContainText('650.0');

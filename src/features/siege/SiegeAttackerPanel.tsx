@@ -1,5 +1,4 @@
 /** issue 1873：攻城拆建筑「攻方」输入面板（单位、数量、攻方文明、独立攻方时代 aage、攻方攻城科技含造价标与裁剪提示）。 */
-import { civs } from '../../data';
 import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
   defaultSiegeAttackerAge,
@@ -12,8 +11,10 @@ import {
   type SiegeTargetAge,
 } from '../../domain/siege';
 import type { Tech, Unit } from '../../domain/types';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
+import './siegeCivPicker.css';
 
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
 const CASTLE_ATTACKER_AGES: readonly SiegeTargetAge[] = [3, 4];
@@ -133,14 +134,7 @@ export function SiegeAttackerPanel({
       </div>
       <div className="siege-field">
         <label htmlFor="siege-civ">攻方文明</label>
-        <select id="siege-civ" value={config.civ} onChange={(e) => onCivChange(e.target.value)}>
-          <option value="">不限文明（无文明加成）</option>
-          {civs.map((c) => (
-            <option key={c.en} value={c.en}>
-              {c.zh}
-            </option>
-          ))}
-        </select>
+        <CivPicker id="siege-civ" label="攻方文明" value={config.civ} none="不限文明（无文明加成）" onChange={onCivChange} />
         <p className="siege-note siege-civ-note">{civNote}</p>
       </div>
       <fieldset className="siege-field siege-age" data-testid="siege-attacker-age">

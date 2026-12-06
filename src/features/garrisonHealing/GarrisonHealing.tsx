@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { civs } from '../../data';
+import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import {
   DEFAULT_HEALING_CONFIG,
@@ -20,6 +20,7 @@ import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } fr
 import { AGE_ZH } from '../../domain/ratings';
 import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
@@ -204,16 +205,18 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
         <section className="healing-card" aria-labelledby="healing-config-title">
           <h2 id="healing-config-title">恢复配置</h2>
           <fieldset disabled={locked} className="healing-fields" aria-label="回血配置">
-            <label>
-              文明
-              <select aria-label="回血文明" value={config.civ} onChange={(event) => changeContext({ civ: event.target.value })}>
-                {civs.map((civ) => (
-                  <option value={civ.en} key={civ.en}>
-                    {civ.zh}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="healing-field">
+              <label htmlFor="healing-civ">文明</label>
+              <CivPicker
+                id="healing-civ"
+                label="回血文明"
+                value={config.civ}
+                disabled={locked}
+                emptyText={config.civ && !civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
+                invalid={Boolean(config.civ) && !civByEn(config.civ)}
+                onChange={(civ) => changeContext({ civ })}
+              />
+            </div>
             <label>
               时代
               <select aria-label="回血时代" value={config.age} onChange={(event) => changeContext({ age: Number(event.target.value) })}>

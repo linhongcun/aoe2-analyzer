@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { pickCiv } from './helpers/civPicker';
 
 for (const width of [360, 375, 390, 1280]) {
   test(`#215 @${width} 市场方案、逐笔预算、分享与浅深主题`, async ({ page, context }, info) => {
@@ -40,7 +41,7 @@ for (const width of [360, 375, 390, 1280]) {
     await expect(page.getByTestId('market-failure')).toHaveCount(0);
     await page.getByRole('button', { name: '复制当前方案到 B', exact: true }).click();
     await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
-    await page.getByRole('combobox', { name: '文明', exact: true }).selectOption('Saracens');
+    await pickCiv(page, '#market-civ-b', 'Saracens');
     await expect(page.getByRole('checkbox', { name: /已研究行会/ })).toBeDisabled();
     await expect(page.getByTestId('market-summary-1')).toContainText('5%');
     await page.getByRole('spinbutton', { name: '黄金库存', exact: true }).fill('200');
@@ -49,10 +50,10 @@ for (const width of [360, 375, 390, 1280]) {
     const url = await page.evaluate(() => navigator.clipboard.readText());
     await page.goto(url);
     await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: '文明', exact: true })).toHaveValue('Saracens');
+    await expect(page.locator('#market-civ-b')).toHaveAttribute('data-value', 'Saracens');
     await expect(page.getByRole('spinbutton', { name: '黄金库存', exact: true })).toHaveValue('200');
     await page.getByRole('button', { name: '编辑方案 A', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: '文明', exact: true })).toHaveValue('Britons');
+    await expect(page.locator('#market-civ-a')).toHaveAttribute('data-value', 'Britons');
     await expect(page.getByRole('spinbutton', { name: '黄金库存', exact: true })).toHaveValue('0');
     await page.getByRole('spinbutton', { name: '第 1 项笔数', exact: true }).fill('1.5');
     await expect(page.getByRole('alert')).toContainText('数量须为');
@@ -85,7 +86,7 @@ test('#215 持续生产入口、行会与大干道、自定义基价和明细分
   await page.getByRole('link', { name: '市场买卖预算', exact: true }).click();
   await page.getByRole('checkbox', { name: '已研究行会', exact: true }).check();
   await expect(page.getByTestId('market-summary-0')).toContainText('15%');
-  await page.getByRole('combobox', { name: '文明', exact: true }).selectOption('Hindustanis');
+  await pickCiv(page, '#market-civ-a', 'Hindustanis');
   await page.getByRole('checkbox', { name: '已研究大干道', exact: true }).check();
   await expect(page.getByTestId('market-summary-0')).toContainText('10%');
   await page.getByRole('spinbutton', { name: '黄金库存', exact: true }).fill('1000000');
@@ -123,7 +124,7 @@ test('#215 静态直达页分享恢复到站点根路径', async ({ page, contex
 
 test('#215 分享方案中的不可用科技状态可以直接取消修正', async ({ page }) => {
   await page.goto('./#/market');
-  await page.getByRole('combobox', { name: '文明', exact: true }).selectOption('Saracens');
+  await pickCiv(page, '#market-civ-a', 'Saracens');
   const url = new URL(page.url());
   const params = new URLSearchParams(url.hash.split('?')[1]);
   const config = JSON.parse(params.get('state')!);

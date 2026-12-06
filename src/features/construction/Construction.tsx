@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { civs } from '../../data';
+import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import { AGE_ZH } from '../../domain/ratings';
 import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolGrid } from '../../shared/ui/ToolShell';
@@ -154,16 +155,18 @@ export default function Construction() {
           <h2 id="construction-config-title">施工配置</h2>
           <fieldset disabled={locked}>
             <div className="construction-settings">
-              <label>
-                文明
-                <select aria-label="施工文明" value={config.civ} onChange={(e) => changeScope(e.target.value, config.age)}>
-                  {civs.map((c) => (
-                    <option key={c.en} value={c.en}>
-                      {c.zh}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="construction-field">
+                <label htmlFor="construction-civ">文明</label>
+                <CivPicker
+                  id="construction-civ"
+                  label="施工文明"
+                  value={config.civ}
+                  disabled={locked}
+                  emptyText={config.civ && !civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
+                  invalid={Boolean(config.civ) && !civByEn(config.civ)}
+                  onChange={(civ) => changeScope(civ, config.age)}
+                />
+              </div>
               <label>
                 时代
                 <select aria-label="施工时代" value={config.age} onChange={(e) => changeScope(config.civ, Number(e.target.value))}>

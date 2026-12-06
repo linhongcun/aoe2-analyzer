@@ -138,12 +138,33 @@
   gap: 6px;
   min-width: 0;
 }
-.map-wb-field select {
+.map-wb-field .civpick {
+  display: block;
   width: 100%;
-  min-height: 44px;
+  min-width: 0;
+}
+.map-wb-field .cp-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 12px;
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
+  justify-content: space-between;
   font-size: var(--fs-sm);
+}
+.map-wb-field .cp-trigger .cp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.map-wb-field .cp-trigger > .ico,
+.map-wb-field .cp-trigger > .cp-noico,
+.map-wb-field .cp-trigger > .ic {
+  flex-shrink: 0;
 }
 .map-wb-label {
   display: block;
@@ -658,6 +679,12 @@
 @media (min-width: 560px) {
   .map-wb-control-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) and (max-width: 959px) {
+  .map-wb-field-opp .cp-panel {
+    left: auto;
+    right: 0;
   }
 }
 @media (min-width: 960px) {
