@@ -95,7 +95,6 @@ for (const width of [360, 375, 390, 1280]) {
   test(`#668 @${width} 两张浅滩在目录主名可区分`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/maps');
-    if (width < 900) await page.getByRole('button', { name: '返回目录', exact: true }).click();
     await page.getByRole('searchbox', { name: '搜索地图', exact: true }).fill('浅滩');
     await expect(choices(page)).toHaveCount(2);
     await expect(choices(page).locator('.map-row-zh')).toHaveText(['浅滩（Shoals）', '浅滩（Wade）']);

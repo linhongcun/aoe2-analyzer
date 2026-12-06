@@ -19,8 +19,8 @@ for (const width of [360, 375, 390, 1280]) {
     const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
     const nav = page.getByRole('navigation', { name: '选择地图' });
     await expect(page.locator('.map-guide article')).toHaveCount(1);
-    for (const map of LEGACY_MAPS) {
-      if (width < 900) await page.getByRole('button', { name: '返回目录', exact: true }).click();
+    for (const [index, map] of LEGACY_MAPS.entries()) {
+      if (width < 900 && index > 0) await page.getByRole('button', { name: '返回目录', exact: true }).click();
       await search.fill(map.en);
       await nav.getByRole('button', { name: `${map.name} ${map.en}`, exact: true }).click();
       const section = page.getByRole('article', { name: `${map.name} ${map.en}`, exact: true });

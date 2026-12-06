@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickCiv } from './helpers/civPicker';
 
 async function contrastRatio(locator: Locator): Promise<number> {
@@ -39,11 +39,7 @@ async function contrastRatio(locator: Locator): Promise<number> {
 }
 
 test('#935/#1757 @1280 空地址、点选、统一 4 层客观详情、无效链接与筛选恢复', async ({ page }, testInfo) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = trackErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/maps');
   await expect(page.getByRole('heading', { level: 1, name: '标准随机地图', exact: true })).toBeVisible();
@@ -118,11 +114,7 @@ test('#935/#1757 @1280 空地址、点选、统一 4 层客观详情、无效链
 });
 
 test('#935/#1757 @1280 深色下点选只写 map 且选中行英文名满足 AA/AAA 对比度', async ({ page }, testInfo) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = trackErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => localStorage.setItem('aoe2-theme', 'dark'));
   await page.goto('./#/maps');
@@ -139,11 +131,7 @@ test('#935/#1757 @1280 深色下点选只写 map 且选中行英文名满足 AA/
 });
 
 test('#1571/#1757 @1280 左侧粘性目录独立滚动与条件式切图回顶（紧凑详情高度适配）', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = trackErrors(page);
 
   // 1) 在 1280×600 下展开来源区块使详情高于目录面板，实测目录 sticky 固定在 top=80px 且内部可独立滚动
   await page.setViewportSize({ width: 1280, height: 600 });
@@ -216,11 +204,7 @@ test('#1571/#1757 @1280 左侧粘性目录独立滚动与条件式切图回顶�
 });
 
 test('#1757 旧书签静默回退、同图重选清参聚焦、3 条 UX CSS 防错与跨页无残留', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = trackErrors(page);
 
   // 1) 桌面端旧战术/天梯书签静默忽略，同图重选立即清参并聚焦详情，换图写洁净 ?map=
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -260,7 +244,6 @@ test('#1757 旧书签静默回退、同图重选清参聚焦、3 条 UX CSS 防�
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/maps');
-  await page.getByRole('button', { name: '返回目录', exact: true }).click();
   const inlineLinkCheck = await page.locator('.map-source a').evaluate((el) => {
     const s = getComputedStyle(el);
     const lineHeights = Array.from(el.getClientRects()).map((rect) => rect.height);
@@ -320,75 +303,234 @@ test('#1757 旧书签静默回退、同图重选清参聚焦、3 条 UX CSS 防�
   expect(errors).toEqual([]);
 });
 
-test('#935/#1681 @390 裸地址首进详情、返回目录保持裸 URL、重选详情与 Back/Forward 恢复 surface', async ({ page }) => {
-  const errors: string[] = [];
+function trackErrors(page: Page, errors: string[] = []) {
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  return errors;
+}
+const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const mapUi = (page: Page) => ({
+  search: page.getByRole('searchbox', { name: '搜索地图', exact: true }),
+  type: page.getByRole('combobox', { name: '地图类型', exact: true }),
+  back: page.getByRole('button', { name: '返回目录', exact: true }),
+  clear: page.getByRole('button', { name: '清除筛选', exact: true }),
+  details: page.locator('#map-details'),
+  list: page.locator('#map-list'),
+  row: (name: string) => page.locator('#map-list').getByRole('button', { name, exact: true }),
+});
+const expectRowFocus = (row: Locator) => Promise.all([expect(row).toBeFocused(), expect(row).toBeInViewport()]);
+
+async function expectMobileCatalogFirstScreen(page: Page, height: number, checkBodyFocus: boolean) {
+  const m = mapUi(page);
+  const h1 = page.locator('.cat-banner h1');
+  const rows = m.list.locator('button');
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expect(page.locator('.map-guide')).toHaveClass(/\bis-list\b/)]);
+  await Promise.all([expect(h1).toHaveText('标准随机地图'), expect(h1).toBeVisible(), expect(m.search).toBeVisible(), expect(m.type).toBeVisible()]);
+  await Promise.all([expect(page.locator('.map-result-count')).toContainText('83 / 83'), expect(rows).toHaveCount(83)]);
+  await Promise.all([expect(rows.first()).toHaveAccessibleName('阿拉伯半岛 Arabia'), expect(page.locator('.map-detail-pane')).toBeHidden()]);
+  await expect(m.back).toBeHidden();
+  if (checkBodyFocus) expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+  if (height <= 844) {
+    const [sb, fb] = await Promise.all([m.search.boundingBox(), rows.first().boundingBox()]);
+    expect(Math.max((sb?.y ?? 999) + (sb?.height ?? 0), (fb?.y ?? 999) + (fb?.height ?? 0))).toBeLessThanOrEqual(height);
+  }
+  expect(await noOverflow(page)).toBe(true);
+}
+
+async function expectInvalidMapRecovery(page: Page, query: string) {
+  const m = mapUi(page);
+  const alert = page.getByRole('alert');
+  await page.goto(`./#/maps${query}`);
+  expect(page.url().endsWith(`#/maps${query}`)).toBe(true);
+  await Promise.all([expect(m.details).toHaveCount(0), expect(alert).toHaveText('链接里的地图不存在'), expect(alert).toBeInViewport()]);
+  await Promise.all([expect(m.back).toBeVisible(), expect(m.back).toBeInViewport(), expect(m.search).toBeHidden(), expect(m.list).toBeHidden()]);
+  expect((await m.back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await noOverflow(page)).toBe(true);
+  await m.back.click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expect(alert).toHaveCount(0), expect(m.list).toBeVisible()]);
+  await expectRowFocus(m.search);
+  expect(await noOverflow(page)).toBe(true);
+}
+
+test('#1914 E1/E2/E4/E8 单栏首屏目录、桌面双栏、缺 map 与跨断点降级', async ({ page }) => {
+  const errors = trackErrors(page);
+  const m = mapUi(page);
+  // E1: 360/390/768/899 冷开无参首屏目录 + 首页实点菜单进地图
+  for (const spec of ['360x800', '390x844', '768x1024', '899x900']) {
+    const [width, height] = spec.split('x').map(Number) as [number, number];
+    await page.setViewportSize({ width, height });
+    await page.goto('about:blank');
+    await page.goto('./#/maps');
+    await expectMobileCatalogFirstScreen(page, height, true);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/maps');
+  await page.goto('./#/');
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  await page.locator('#main-navigation').getByRole('link', { name: '地图', exact: true }).click();
+  await expectMobileCatalogFirstScreen(page, 844, false);
+  // E2: 900/1280 桌面双栏无参默选阿拉伯，选黑森林后浏览器后退回阿拉伯
+  for (const width of [900, 1280] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('about:blank');
+    await page.goto('./#/maps');
+    await Promise.all([expect(m.list).toBeVisible(), expect(m.details).toHaveAttribute('data-map-id', 'arabia'), expect(m.back).toBeHidden()]);
+    await expect(page).toHaveURL(/#\/maps$/);
+    await m.row('黑森林 Black Forest').click();
+    await Promise.all([expect(page).toHaveURL(/#\/maps\?map=black-forest$/), expect(m.details).toHaveAttribute('data-map-id', 'black-forest')]);
+    await page.goBack();
+    await Promise.all([expect(page).toHaveURL(/#\/maps$/), expect(m.details).toHaveAttribute('data-map-id', 'arabia')]);
+    await expect(m.list.locator('button[aria-pressed="true"]')).toHaveAccessibleName('阿拉伯半岛 Arabia');
+    expect(await noOverflow(page)).toBe(true);
+  }
+  // E4: 缺 map 参数（?civ=Khmer）390 先显目录无告警，选四片湖泊写洁净深链；1280 右栏阿拉伯
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/maps?civ=Khmer');
+  await Promise.all([expect(m.list).toBeVisible(), expect(page.getByRole('alert')).toHaveCount(0)]);
+  expect(page.url()).toMatch(/#\/maps\?civ=Khmer$/);
+  await m.row('四片湖泊 Four Lakes').click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps\?map=four-lakes$/), expect(m.details).toHaveAttribute('data-map-id', 'four-lakes')]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/maps?civ=Khmer');
+  await Promise.all([expect(m.details).toHaveAttribute('data-map-id', 'arabia'), expect(page.getByRole('alert')).toHaveCount(0)]);
+  // E8: 1280 ?map=arabia 搜无结果后缩至 390 降级为目录无结果文案
+  await page.goto('./#/maps?map=arabia');
+  await m.search.fill('zzzz');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await Promise.all([expect(page.locator('.map-guide')).toHaveClass(/\bis-list\b/), expect(m.search).toBeVisible()]);
+  await expect(page.locator('.map-result-count')).toHaveText('没有匹配的地图，请换一个名称或清除筛选。');
+  expect(await noOverflow(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
 
-  // 新历史项裸 #/maps：首屏是阿拉伯详情，URL 保持裸，且不做额外程序聚焦
-  const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
-  await expect(page.locator('#map-details')).toBeVisible();
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
-  expect(page.url()).not.toMatch(/[?&]map=/);
-  await expect(search).toBeHidden();
-  await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeVisible();
+test('#1914 E3/E5/E9 有效深链复制复开、无效 map 回搜索框与深色热区', async ({ page, browser }) => {
+  const errors = trackErrors(page);
+  const m = mapUi(page);
+  const arenaQuery = '?map=arena&seed=max&civ=Britons&opp=Aztecs&age=2';
+  const expectArena = async (target: Page) => {
+    const wb = target.getByTestId('map-physical-workbench');
+    await expect(wb).toBeVisible({ timeout: 15000 });
+    await Promise.all([expect(target.locator('#map-wb-civ')).toContainText('不列颠'), expect(target.locator('#map-wb-opp')).toContainText('阿兹特克')]);
+    await expect(wb.getByRole('button', { name: '封建', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(wb.getByRole('button', { name: '偏远', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  };
+  // E3: 390/768 有效深链直达 + 竞技场四项参数还原与复制链接新上下文还原
+  for (const spec of ['390x844', '768x1024']) {
+    const [width, height] = spec.split('x').map(Number) as [number, number];
+    await page.setViewportSize({ width, height });
+    for (const query of ['?map=arabia', '?map=black-forest', arenaQuery]) {
+      const mapId = new URLSearchParams(query).get('map')!;
+      await page.goto('about:blank');
+      await page.goto(`./#/maps${query}`);
+      await Promise.all([expect(m.details).toBeVisible(), expect(m.details).toHaveAttribute('data-map-id', mapId), expect(m.back).toBeVisible()]);
+      await expect(m.search).toBeHidden();
+      expect(page.url().endsWith(`#/maps${query}`)).toBe(true);
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+      if (mapId === 'arena') await expectArena(page);
+      expect(await noOverflow(page)).toBe(true);
+    }
+  }
+  await page.evaluate(() => {
+    const win = window as unknown as { __copied1914?: string };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void (win.__copied1914 = text) } });
+  });
+  await page.getByRole('button', { name: '复制分析链接', exact: true }).click();
+  await expect(page.locator('.share-link-status')).toContainText('已复制分析链接');
+  const copied = await page.evaluate(() => (window as unknown as { __copied1914?: string }).__copied1914 ?? '');
+  const freshCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const freshPage = await freshCtx.newPage();
+  trackErrors(freshPage, errors);
+  await freshPage.goto(copied);
+  await expect(freshPage.locator('#map-details')).toHaveAttribute('data-map-id', 'arena');
+  await expectArena(freshPage);
+  await freshCtx.close();
+  // E5: 390 无效 ?map=not-a-map 与 ?map= 保留原址告警，点返回目录清参聚焦搜索框
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectInvalidMapRecovery(page, '?map=not-a-map');
+  await expectInvalidMapRecovery(page, '?map=');
+  // E9: 深色主题下 E1 与 E5 零报错零溢出，核心交互热区 >= 44px
+  const darkCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await darkCtx.addInitScript(() => localStorage.setItem('aoe2-theme', 'dark'));
+  const darkPage = await darkCtx.newPage();
+  const dm = mapUi(darkPage);
+  trackErrors(darkPage, errors);
+  await darkPage.goto('./#/maps');
+  await expect(darkPage.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectMobileCatalogFirstScreen(darkPage, 844, true);
+  for (const ctl of [dm.search, dm.type, dm.clear]) expect((await ctl.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectInvalidMapRecovery(darkPage, '?map=not-a-map');
+  await darkCtx.close();
+  expect(errors).toEqual([]);
+});
 
-  // 返回目录：同一裸 URL replace 写 history state，不新增同地址历史项；焦点回当前选中行
-  await page.getByRole('button', { name: '返回目录', exact: true }).click();
-  await expect(search).toBeVisible();
-  await expect(page.locator('#map-details')).toBeHidden();
-  expect(page.url()).not.toMatch(/[?&]map=/);
-  await expect(page.locator('.map-catalog button[aria-pressed="true"]')).toBeFocused();
-
-  // 从裸目录改选黑森林：显式 push 详情并清除 hold
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
-  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.locator('#map-details')).toBeVisible();
-  await expect(page.locator('#map-details')).toBeFocused();
-  await expect(search).toBeHidden();
-
-  // Back 回裸目录，Forward 回黑森林详情；surface 来自各历史项自己的 state
+test('#1914 E6/E7 站内往返不跳动保焦点、竞技场前进后退与外部深链替换', async ({ page }) => {
+  const errors = trackErrors(page);
+  const m = mapUi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // E6: 首页进目录 -> 300px 切海图不跳动 -> 搜黑森林往返 -> 竞技场改配置前进后退 -> 狼山返回
+  await page.goto('./#/');
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  await page.locator('#main-navigation').getByRole('link', { name: '地图', exact: true }).click();
+  await expect(m.list).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await m.type.selectOption('water');
+  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(300);
+  await m.type.selectOption('all');
+  await m.search.focus();
+  for (const ch of '黑森林') {
+    await m.search.pressSequentially(ch);
+    await expect(m.search).toBeFocused();
+  }
+  await expect(m.search).toHaveValue('黑森林');
+  const bfRow = m.row('黑森林 Black Forest');
+  await bfRow.click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps\?map=black-forest$/), expect(m.details).toBeFocused()]);
+  await m.back.click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expect(m.search).toHaveValue('黑森林'), expect(bfRow).toHaveAttribute('aria-pressed', 'true')]);
+  await expectRowFocus(bfRow);
+  await page.keyboard.press('Enter');
+  await Promise.all([expect(page).toHaveURL(/#\/maps\?map=black-forest$/), expect(m.details).toBeFocused()]);
   await page.goBack();
-  await expect(search).toBeVisible();
-  await expect(page.locator('#map-details')).toBeHidden();
-  expect(page.url()).not.toMatch(/[?&]map=/);
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expectRowFocus(bfRow)]);
+  await m.clear.click();
+  const arenaRow = m.row('竞技场 Arena');
+  await arenaRow.click();
+  const wb = page.getByTestId('map-physical-workbench');
+  await expect(wb).toBeVisible({ timeout: 15000 });
+  await wb.getByRole('group', { name: '随机生成档位' }).getByRole('button', { name: '偏远', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=arena&seed=max$/);
+  await m.back.click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expectRowFocus(arenaRow)]);
   await page.goForward();
-  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.locator('#map-details')).toBeVisible();
-
-  // 显式详情返回目录后 URL 仍显式；同图重选与重选阿拉伯均写显式深链
-  await page.getByRole('button', { name: '返回目录', exact: true }).click();
-  await expect(search).toBeVisible();
-  await expect(page.locator('#map-details')).toBeHidden();
-  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
-  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.locator('#map-details')).toBeVisible();
+  await Promise.all([expect(page).toHaveURL(/#\/maps\?map=arena&seed=max$/), expect(m.details).toHaveAttribute('data-map-id', 'arena')]);
   await page.goBack();
-  await expect(search).toBeVisible();
-  await expect(page.locator('#map-details')).toBeHidden();
-
-  await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
-  await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
-
-  await page.goto('./#/maps?map=four-lakes');
-  await expect(page.locator('#map-details')).toBeVisible();
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'four-lakes');
-  await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/maps$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/$/);
+  await page.goForward();
+  await expect(m.list).toBeVisible();
+  const lastRow = m.row('狼山 Wolf Hill');
+  await lastRow.scrollIntoViewIfNeeded();
+  await lastRow.click();
+  await expect(m.details).toHaveAttribute('data-map-id', 'wolf-hill');
+  await m.back.click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expectRowFocus(lastRow)]);
+  // E7: 外部深链（#/builds 直达）点返回目录替换回 #/maps，再后退一步回 #/builds
+  await page.goto('./#/builds');
+  await expect(page.locator('#builds')).toBeVisible();
+  await page.goto('./#/maps?map=arena&civ=Franks&seed=max');
+  await expect(wb).toBeVisible({ timeout: 15000 });
+  await m.back.click();
+  await Promise.all([expect(page).toHaveURL(/#\/maps$/), expectRowFocus(arenaRow)]);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/builds$/);
+  expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
 });
 
 test('issue 1895 AC5 @1280/@390 同图重选无参变化清空旧提示、正常联动与热切回复制链接零回归', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = trackErrors(page);
 
   // 1) 1280px：西西里城楼 -> 切法兰克回 ?map=arena 并显示切换提示 -> 点击目录「竞技场 Arena」清空旧提示且详情聚焦
   await page.setViewportSize({ width: 1280, height: 900 });

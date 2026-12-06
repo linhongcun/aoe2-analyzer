@@ -84,13 +84,7 @@ test('issue 1778 六个百科目录页 shell h1 字阶一致', async ({ page }) 
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     for (const route of ['/civs', '/units', '/techs', '/buildings', '/bonuses', '/maps']) {
-      if (route === '/maps' && width < 900) {
-        await page.addInitScript((v) => localStorage.setItem('aoe2-theme', v), 'light');
-        await page.goto(`./#${route}`, { waitUntil: 'networkidle' });
-        await page.getByRole('button', { name: '返回目录', exact: true }).click();
-      } else {
-        await go(page, route, 'light');
-      }
+      await go(page, route, 'light');
       const h1 = page.locator('.cat-banner .lhead h1');
       await expect(h1, route).toHaveCount(1);
       await expect(h1).toHaveCSS('font-size', width >= 900 ? '32px' : '24px');

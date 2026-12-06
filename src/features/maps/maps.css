@@ -381,15 +381,6 @@
   .map-guide.is-list .map-detail-pane {
     display: none;
   }
-  .map-guide.is-list .map-detail-pane:has(.map-missing) {
-    display: block;
-    border: 0;
-    padding: 0;
-    background: transparent;
-  }
-  .map-guide.is-list .map-detail-pane:has(.map-missing) > :not(.map-missing) {
-    display: none;
-  }
   .map-guide.is-detail .map-filters,
   .map-guide.is-detail .map-result-count,
   .map-guide.is-detail .map-list-pane {
