@@ -332,15 +332,19 @@ test('代表单位与特殊边界只按已核口径出现', async ({ page }) => 
   await expect(page.locator('#unit')).not.toContainText('在现网打开');
 });
 
-test('1280 第一屏能看到身份、生命和目录造价，390 先读核心属性再读目录计时', async ({ page }) => {
+test('1280 第一屏能看到身份、生命和右栏交互配置且目录造价可完整滚达，390 先读核心属性再读目录计时', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/unit/11');
   const hp = await page.locator('[data-stat="hp"]').boundingBox();
-  const cost = await page.locator('[data-t="catalog-cost"]').boundingBox();
+  const config = await page.locator('[data-t="unit-core-config"]').boundingBox();
   expect(hp!.y).toBeLessThan(900);
-  expect(cost!.y).toBeLessThan(900);
+  expect(config!.y).toBeLessThan(900);
+  const cost = page.locator('[data-t="catalog-cost"]');
+  await cost.scrollIntoViewIfNeeded();
+  await expect(cost).toBeInViewport({ ratio: 1 });
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await open(page, '/unit/11');
   const timing = page.getByRole('group', { name: '目录基础攻击计时' });
   const timingBox = await timing.boundingBox();

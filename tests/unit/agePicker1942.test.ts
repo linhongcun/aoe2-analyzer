@@ -442,7 +442,7 @@ describe('issue 1942 AST 静态防回流守卫', () => {
       const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       expect(content, rel).toContain('<DashboardAgeSegmented');
     }
-    expect(fs.readFileSync(path.join(ROOT, 'src/features/units/components/UnitCorePanel.tsx'), 'utf8')).toContain('<UnitCoreTechConfig');
+    expect(fs.readFileSync(path.join(ROOT, 'src/features/units/components/UnitDetail.tsx'), 'utf8')).toContain('<UnitCoreTechConfig');
     expect(fs.readFileSync(path.join(ROOT, 'src/features/units/components/UnitCoreTechConfig.tsx'), 'utf8')).toContain('<UnitCoreAgeSlot');
   });
 });

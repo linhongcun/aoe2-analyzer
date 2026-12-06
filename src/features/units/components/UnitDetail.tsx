@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Link, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom';
+import { UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { entityCivLink } from '../../../domain/civRoute';
 import { civNote, dupPeers } from '../../../domain/dupNames';
@@ -19,7 +19,7 @@ import { trainingSites } from '../../../domain/unitTrainingSites';
 import { AgeImg, DlcBadgeL, img, UnitIcon } from '../../../shared/ui/art';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
-import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
+import { DetailChapterNav } from '../../../shared/ui/DetailChapterNav';
 import { DetailHero } from '../../../shared/ui/DetailHero';
 import { DetailShell } from '../../../shared/ui/DetailShell';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
@@ -29,7 +29,6 @@ import NotFound from '../../../shared/ui/NotFound';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { unitAtmosphereArt } from '../../../shared/utils/atmosphereArt';
-import { Loading } from '../../../shared/ui/widgets';
 import { unitDisplayAge } from '../displayAge';
 import { unitSiegeHref } from '../siegeEntry';
 import { resolveUnitForm } from '../unitFormDetail';
@@ -41,7 +40,7 @@ import { UnitAgeChanges } from './UnitAgeChanges';
 import { TrebuchetStates } from './TrebuchetStates';
 import UnitList from './UnitList';
 import { VillagerGather } from './VillagerGather';
-import { BuildingTag, GatherLine } from './unitDetailParts';
+import { BuildingTag, buildUnitChapterItems, GatherLine, UnitCoreFallback, UnitTreeWaiting, UnitUpgradeSwitch } from './unitDetailParts';
 import { UnitCostSidebarCard } from './UnitCostSidebarCard';
 import { ReverseCounters } from './ReverseCounters';
 import { projectUnitForDetail, useUnitDetailResources } from '../unitDetailSafety';
@@ -49,7 +48,9 @@ import { readReverseCounterSession, reverseCounterSessionKey, sessionWarrantsDet
 import { advanceUnitSimReturnState, createUnitSimReturnState, readUnitSimReturnSource, sameUnitSimLocation } from '../unitSimReturnProvenance';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
 import { FormBar } from './UnitForms';
+import { UnitCoreLiveSummaryBar } from './UnitCoreLiveSummaryBar';
 import { UnitCorePanel } from './UnitCorePanel';
+import { UnitCoreTechConfig } from './UnitCoreTechConfig';
 import { UnitCivContextBar } from './UnitCivContextBar';
 import { UnitCivRank } from './UnitCivRank';
 import { UnitObtainSection } from './UnitObtainSection';
@@ -57,25 +58,20 @@ import { UnitRelatedSection } from './UnitRelatedSection';
 import { UnitPeersSection } from './UnitPeersSection';
 import { UnitSimSection } from './UnitSimSection';
 import { TractionSiegeEntry } from './TractionSiegeEntry';
+import { useUnitCoreState } from '../useUnitCoreState';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
-import { settleUnitCivGuide } from '../unitCivGuide';
-import { buildCivSwitchTarget, buildCloseSimTarget, buildCoreBaseTarget, buildCoreSyncTarget, buildOpenSimPresetTarget, type CivSwitchNotice } from '../unitCoreRoute';
+import { focusUnitElementAfterRender, openUnitCivFrom, settleUnitCivGuide } from '../unitCivGuide';
+import {
+  buildCivSwitchTarget,
+  buildCloseSimTarget,
+  buildCoreBaseTarget,
+  buildCoreSyncTarget,
+  buildOpenSimPresetTarget,
+  type CivSwitchNotice,
+} from '../unitCoreRoute';
 import './unit-detail.css';
 import './unit-detail-1283.css';
 import '../../../shared/ui/detailHeaderChips.css';
-
-const JUMPS = [
-  ['unit-core', '属性'],
-  ['unit-obtain', '如何获得'],
-  ['unit-garrison', '驻军'],
-  ['unit-reverse-counters', '克制'],
-  ['unit-notes', '说明'],
-  ['unit-related', '相关'],
-  ['unit-peers', '同类对照'],
-  ['unit-civ-rank', '各文明对照'],
-  ['unit-sim', '科技模拟器'],
-  ['unit-history', '更新日志'],
-] as const;
 
 export default function UnitDetail() {
   const loc = useLocation();
@@ -94,7 +90,28 @@ export default function UnitDetail() {
   const context = alternate ? undefined : pathToken ? pathCiv : queryCiv;
   const targetProjection = rawTarget ? projectUnitForDetail(rawTarget) : null;
   const u = targetProjection?.unit;
+  const base = core && owner ? baseUnit(owner, core.fam) : undefined;
+  const canTrain = Boolean(context && u && u.civs.includes(context.en));
   const invalidCombatProjection = targetProjection?.invalidFields.some((field) => ['atks', 'armc', 'arms'].includes(field)) ?? false;
+  const coreState = useUnitCoreState({
+    u,
+    owner,
+    base,
+    alternate: alternate ?? null,
+    context,
+    canTrain,
+    invalidCombatProjection,
+    route: rt,
+    techs: core?.techs,
+    techById: core?.techById,
+    resources,
+    civSwitchNotice,
+    onClearCivSwitchNotice: () => setCivSwitchNotice(null),
+    syncCoreRoute: (civ, age, techIds) => {
+      if (u) nav(buildCoreSyncTarget(loc, u.id, civ, age, techIds), { replace: true });
+    },
+    resetCoreToBase: (civ, isSingleCiv) => nav(buildCoreBaseTarget(loc, civ, isSingleCiv), { replace: true }),
+  });
   const showCivRank = supportsUnitCivRank(u, !!alternate, invalidCombatProjection);
   const peerComparison = core && u ? resolveUnitPeers(u, core.units, { unitById: core.unitById, fam: core.fam }) : null;
   const showPeers = Boolean(peerComparison);
@@ -121,26 +138,11 @@ export default function UnitDetail() {
     treesError: resources.treesError,
   });
 
-  if (!core)
-    return (
-      <section className="pane">
-        {resources.coreError ? (
-          <p role="alert">
-            {resources.rawCore ? '单位资料结构无法解析，当前地址保留。' : '单位资料加载失败，当前地址保留。'}
-            <button type="button" className="ud-btn" onClick={resources.retryCore} disabled={resources.corePending}>
-              {resources.corePending ? '正在重试…' : '重试资料'}
-            </button>
-          </p>
-        ) : (
-          <Loading />
-        )}
-      </section>
-    );
+  if (!core) return <UnitCoreFallback {...resources} />;
   if (!rt) return <UnitList />;
-  if (!u || !owner) return <NotFound />;
+  if (!u || !owner || !base) return <NotFound />;
 
   const displayAge = unitDisplayAge(u, context?.en ?? '');
-  const base = baseUnit(owner, core.fam);
   const elite = core.fam.eliteOf[base.id];
   const isE = owner.id !== base.id;
   const formHref = (id: number) => entityCivLink('unit', id, (pathToken ? pathCiv : queryCiv)?.en);
@@ -153,7 +155,6 @@ export default function UnitDetail() {
   const relation = owner.form ? { owner, form: owner.form, alternate: !!alternate, elite: isE, href: formHref, otherTier: (isE ? base : elite)?.form } : null;
   const showUpgrade = elite && (!alternate || alternate.kind === 'weapon');
   const typeLabel = unitTypeLabel(u.type);
-  const canTrain = !!context && u.civs.includes(context.en);
   const quote = canTrain && context ? discountedCost(u, context.en, priceAge(u.age, rt.age ?? null)) : null;
   const discount = discountView(context?.en, canTrain, quote);
   const gatherCost = discount.kind === 'price' ? discount.cost : u.cost;
@@ -194,11 +195,14 @@ export default function UnitDetail() {
   const swap = (id: number) => loc.pathname.replace(/^\/unit\/\d+/, '/unit/' + id) + stripUnitRankQuery(loc.search);
   const setCiv = (en: string) => {
     const next = buildCivSwitchTarget(loc, simCtx, u, owner, en, core.techById);
+    coreState.clearLocalStatus();
     setCivSwitchNotice(next.notice);
     nav({ pathname: next.pathname, search: next.search }, { replace: true });
   };
-  const syncCoreRoute = (civ: string, age: number, techIds: readonly number[]) => nav(buildCoreSyncTarget(loc, u.id, civ, age, techIds), { replace: true });
-  const resetCoreToBase = (civ: string | null, isSingleCiv: boolean) => nav(buildCoreBaseTarget(loc, civ, isSingleCiv), { replace: true });
+  const recoverOwnerCiv = (ownerCiv: string) => {
+    setCiv(ownerCiv);
+    focusUnitElementAfterRender('unit-core-title');
+  };
   const openSim = () => {
     const source = { pathname: loc.pathname, search: loc.search, hash: loc.hash };
     const destination = { pathname: loc.pathname, search: withUnitTab(loc.search, 'sim'), hash: loc.hash };
@@ -218,39 +222,29 @@ export default function UnitDetail() {
   const cz = (en: string) => civByEn(en)?.zh;
   const showEliteResearch = !!(elite?.up && (u.id === elite.id || u.id === base.id));
   const showPrior = !!(u.up && u.id !== elite?.id);
-  const treeWaiting = resources.treesError ? (
-    <p role="alert">
-      {resources.rawTrees ? '科技树结构无法解析，目录资料仍可查看。' : '科技树资料加载失败，目录资料仍可查看。'}
-      <button type="button" className="ud-btn" onClick={resources.retryTrees} disabled={resources.treesPending}>
-        {resources.treesPending ? '正在重试…' : '重试科技树'}
-      </button>
-    </p>
-  ) : resources.treesPending ? (
-    <p className="ud-kicker">科技树资料加载中，目录资料仍可查看。</p>
-  ) : (
-    <p role="alert">科技树资料尚不可用，目录资料仍可查看。</p>
-  );
+  const treeWaiting = <UnitTreeWaiting {...resources} />;
 
-  const chapterItems: DetailChapterItem[] = JUMPS.filter(
-    ([id]) =>
-      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
-      (id !== 'unit-garrison' || !workspace) &&
-      (id !== 'unit-civ-rank' || showCivRank) &&
-      (id !== 'unit-peers' || showPeers),
-  ).map(([id, label]) => ({
-    kind: 'button',
-    id,
-    label,
-    onClick: () => {
-      if (id === 'unit-history') {
-        openHistory();
-        activateHistory();
-      }
-      if (id !== 'unit-history') document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  const chapterItems = buildUnitChapterItems({
+    alternate: Boolean(alternate),
+    workspace,
+    showCivRank,
+    showPeers,
+    onOpenHistory: () => {
+      openHistory();
+      activateHistory();
     },
-  }));
+  });
 
   const simTabHref = loc.pathname + withUnitTab(loc.search, 'sim') + (loc.hash || '');
+  const unencodedPreset =
+    !invalidCombatProjection && !coreState.hasEncodedRoute && coreState.preview
+      ? buildOpenSimPresetTarget(loc, u.id, coreState.preview.civ, coreState.preview.activeAge, coreState.preview.simTechIds)
+      : null;
+  const asideSimTabHref = unencodedPreset ? unencodedPreset.pathname + unencodedPreset.search + (loc.hash || '') : simTabHref;
+  const openAsideSim =
+    unencodedPreset && coreState.preview
+      ? () => openSimWithPreset(coreState.preview!.civ, coreState.preview!.activeAge, coreState.preview!.simTechIds)
+      : openSim;
   const atmosphere = unitAtmosphereArt(u);
 
   return (
@@ -315,26 +309,11 @@ export default function UnitDetail() {
             actions={
               <>
                 {showUpgrade && elite && (
-                  <div className="eseg" role="radiogroup" aria-label="普通或精锐">
-                    <Link
-                      role="radio"
-                      aria-checked={!isE}
-                      className={isE ? undefined : 'on'}
-                      to={alternate && base.form ? formTierHref(base.form.id) : swap(base.id)}
-                      replace
-                    >
-                      普通
-                    </Link>
-                    <Link
-                      role="radio"
-                      aria-checked={isE}
-                      className={isE ? 'on' : undefined}
-                      to={alternate && elite.form ? formTierHref(elite.form.id) : swap(elite.id)}
-                      replace
-                    >
-                      精锐
-                    </Link>
-                  </div>
+                  <UnitUpgradeSwitch
+                    isE={isE}
+                    baseTo={alternate && base.form ? formTierHref(base.form.id) : swap(base.id)}
+                    eliteTo={alternate && elite.form ? formTierHref(elite.form.id) : swap(elite.id)}
+                  />
                 )}
                 <CopyPageLink />
               </>
@@ -359,45 +338,64 @@ export default function UnitDetail() {
                 alternate={alternate ?? null}
                 isE={isE}
                 context={context}
-                canTrain={canTrain}
                 invalidCombatProjection={invalidCombatProjection}
-                route={rt}
-                techs={core.techs}
-                techById={core.techById}
                 resources={resources}
-                civSwitchNotice={civSwitchNotice}
-                onClearCivSwitchNotice={() => setCivSwitchNotice(null)}
+                state={coreState}
                 setCiv={setCiv}
-                syncCoreRoute={syncCoreRoute}
-                resetCoreToBase={resetCoreToBase}
                 openSimWithPreset={openSimWithPreset}
               />
             </section>
             {u.id === 331 && <p className="ud-kicker">目录护甲、准确度和移动是打包记录；攻击、射程和攻击间隔是展开记录。科技模拟器不切换这两态。</p>}
           </>
         }
+        asideStickyMode={invalidCombatProjection ? 'wrap' : 'self'}
         aside={
-          <UnitCostSidebarCard
-            u={u}
-            owner={owner}
-            alternate={alternate}
-            isE={isE}
-            formHref={formHref}
-            discount={discount}
-            displayAge={displayAge}
-            routeAge={rt.age}
-            buildingLabel={trainingBuildingLabel}
-            context={context}
-            canTrain={canTrain}
-            core={core}
-            trees={trees}
-            treesPending={resources.treesPending}
-            workspace={workspace}
-            simTabHref={simTabHref}
-            openSim={openSim}
-            setCiv={setCiv}
-            siegeHref={siegeHref}
-          />
+          <>
+            {!invalidCombatProjection && (
+              <div className="ud-aside-config-zone">
+                {coreState.showLiveSummary && coreState.baseStatSet && coreState.summaryDps && (
+                  <UnitCoreLiveSummaryBar
+                    civZh={coreState.lockedCiv?.zh ?? null}
+                    activeAge={coreState.preview ? coreState.preview.activeAge : null}
+                    selectedCount={coreState.selectedCount}
+                    dps={coreState.summaryDps}
+                    preview={coreState.preview}
+                    baseStats={coreState.baseStatSet}
+                    onJumpRadar={() => document.getElementById('unit-core-radar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  />
+                )}
+                <UnitCoreTechConfig
+                  u={u}
+                  state={coreState}
+                  treesPending={resources.treesPending}
+                  treesError={resources.treesError}
+                  onPickCiv={(trigger) => openUnitCivFrom('unit-core-title', trigger)}
+                  onRecoverOwnerCiv={recoverOwnerCiv}
+                />
+              </div>
+            )}
+            <UnitCostSidebarCard
+              u={u}
+              owner={owner}
+              alternate={alternate}
+              isE={isE}
+              formHref={formHref}
+              discount={discount}
+              displayAge={displayAge}
+              routeAge={rt.age}
+              buildingLabel={trainingBuildingLabel}
+              context={context}
+              canTrain={canTrain}
+              core={core}
+              trees={trees}
+              treesPending={resources.treesPending}
+              workspace={workspace}
+              simTabHref={asideSimTabHref}
+              openSim={openAsideSim}
+              setCiv={setCiv}
+              siegeHref={siegeHref}
+            />
+          </>
         }
         asideLabel={alternate ? '形态归属与获取' : '权威造价与训练'}
         mainRest={

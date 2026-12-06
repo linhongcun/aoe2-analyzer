@@ -10,10 +10,12 @@ import type { Cost, Unit } from '../../../domain/types';
 import type { UnitCorePreviewResult } from '../../../domain/unitCorePreview';
 import type { discountView } from '../../../domain/unitDetailView';
 import { buildUnitPortraitDps, buildUnitPortraitRadar, unitHasAttack } from '../../../domain/unitPortrait';
+import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { BuildingIcon, CostView, TechLink } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { PairBadge } from '../../../shared/ui/PairTrainingHint';
 import { Basis } from '../../../shared/ui/RealCost';
+import { Loading } from '../../../shared/ui/widgets';
 import { minus } from '../../../shared/utils/minus';
 import { DisplayedReloadNote } from './DisplayedReloadNote';
 import { UnitCoreOutputStack } from './UnitCoreOutputStack';
@@ -74,7 +76,7 @@ export function CatalogCostColumn({
   return (
     <div className="ud-cost-inner">
       <h2 className="ds-card-title">权威造价与训练</h2>
-      <p className="ud-kicker">目录造价，未计文明折扣。不含下方模拟器科技改价。</p>
+      <p className="ud-kicker">目录造价，未计文明折扣，不含交互配置与模拟器科技改价。</p>
       <div className="ud-cost" data-t="catalog-cost">
         <CostView c={u.cost} />
       </div>
@@ -98,7 +100,7 @@ export function CatalogCostColumn({
               {minus(`已计入：${a.label} -${a.pct}%${a.res ? `，仅${a.res.map((r) => RES_ZH[r] ?? r).join('、')}` : ''}`)}
             </span>
           ))}
-          <p className="ud-discount-scope">仅含文明被动折扣，不含下方科技模拟器内的科技改价。</p>
+          <p className="ud-discount-scope">仅含文明被动折扣，不含交互配置与模拟器科技改价。</p>
         </div>
       )}
       {discount.kind === 'unapplied' && (
@@ -185,6 +187,114 @@ export function GatherLine({ u, cost, age, civ }: { u: Unit; cost: Cost; age?: n
       <Basis age={a} food={rc.hasFood} compact />
     </section>
   );
+}
+
+export function UnitCoreFallback({
+  coreError,
+  rawCore,
+  corePending,
+  retryCore,
+}: {
+  coreError: boolean;
+  rawCore: unknown;
+  corePending: boolean;
+  retryCore: () => void;
+}) {
+  return (
+    <section className="pane">
+      {coreError ? (
+        <p role="alert">
+          {rawCore ? '单位资料结构无法解析，当前地址保留。' : '单位资料加载失败，当前地址保留。'}
+          <button type="button" className="ud-btn" onClick={retryCore} disabled={corePending}>
+            {corePending ? '正在重试…' : '重试资料'}
+          </button>
+        </p>
+      ) : (
+        <Loading />
+      )}
+    </section>
+  );
+}
+
+export function UnitTreeWaiting({
+  treesError,
+  rawTrees,
+  treesPending,
+  retryTrees,
+}: {
+  treesError: boolean;
+  rawTrees: unknown;
+  treesPending: boolean;
+  retryTrees: () => void;
+}) {
+  if (treesError) {
+    return (
+      <p role="alert">
+        {rawTrees ? '科技树结构无法解析，目录资料仍可查看。' : '科技树资料加载失败，目录资料仍可查看。'}
+        <button type="button" className="ud-btn" onClick={retryTrees} disabled={treesPending}>
+          {treesPending ? '正在重试…' : '重试科技树'}
+        </button>
+      </p>
+    );
+  }
+  if (treesPending) return <p className="ud-kicker">科技树资料加载中，目录资料仍可查看。</p>;
+  return <p role="alert">科技树资料尚不可用，目录资料仍可查看。</p>;
+}
+
+export function UnitUpgradeSwitch({ isE, baseTo, eliteTo }: { isE: boolean; baseTo: string; eliteTo: string }) {
+  return (
+    <div className="eseg" role="radiogroup" aria-label="普通或精锐">
+      <Link role="radio" aria-checked={!isE} className={isE ? undefined : 'on'} to={baseTo} replace>
+        普通
+      </Link>
+      <Link role="radio" aria-checked={isE} className={isE ? 'on' : undefined} to={eliteTo} replace>
+        精锐
+      </Link>
+    </div>
+  );
+}
+
+const UNIT_DETAIL_JUMPS = [
+  ['unit-core', '属性'],
+  ['unit-obtain', '如何获得'],
+  ['unit-garrison', '驻军'],
+  ['unit-reverse-counters', '克制'],
+  ['unit-notes', '说明'],
+  ['unit-related', '相关'],
+  ['unit-peers', '同类对照'],
+  ['unit-civ-rank', '各文明对照'],
+  ['unit-sim', '科技模拟器'],
+  ['unit-history', '更新日志'],
+] as const;
+
+export function buildUnitChapterItems({
+  alternate,
+  workspace,
+  showCivRank,
+  showPeers,
+  onOpenHistory,
+}: {
+  alternate: boolean;
+  workspace: boolean;
+  showCivRank: boolean;
+  showPeers: boolean;
+  onOpenHistory: () => void;
+}): DetailChapterItem[] {
+  return UNIT_DETAIL_JUMPS.filter(
+    ([id]) =>
+      (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
+      (id !== 'unit-garrison' || !workspace) &&
+      (id !== 'unit-civ-rank' || showCivRank) &&
+      (id !== 'unit-peers' || showPeers),
+  ).map(([id, label]) => ({
+    kind: 'button',
+    id,
+    label,
+    onClick: () => {
+      if (id === 'unit-history') onOpenHistory();
+      else document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    },
+  }));
 }
 
 export function RelatedTechs({ items, civ }: { items: UnitRelatedTech[]; civ?: string }) {
