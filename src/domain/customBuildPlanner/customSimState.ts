@@ -178,18 +178,36 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       for (const item of lockedList) n += locked.get(item)?.total ?? 0;
       return n;
     },
+    lockedOriginCount(task: Task) {
+      let n = 0;
+      for (const item of lockedList) n += locked.get(item)?.origins[task] ?? 0;
+      return n;
+    },
     noteBuildPaid(building: number, at: number, pending?: object) {
       if (pending) paidBuilds.set(pending, { building, at });
       if (building === 50) food.noteFarmPaid(at);
     },
-    startBuild(input: { pending: object; building: number; count: number; bt: number; alloc: Alloc; at: number }): Record<string, unknown>[] | null {
+    startBuild(input: {
+      pending: object;
+      building: number;
+      count: number;
+      bt: number;
+      alloc: Alloc;
+      at: number;
+      availableForLock?: (task: Task) => number;
+    }): Record<string, unknown>[] | null {
       const plan = builderPlanFor(input.building);
       if (!plan) return null;
       const out: Record<string, unknown>[] = [];
       const taken: [Task, number][] = [];
+      const takenByTask: Partial<Record<Task, number>> = {};
       const take = (task: Task, want: number) => {
-        const n = takeFrom(input.alloc, task, want);
-        if (n) taken.push([task, n]);
+        const cap = input.availableForLock ? Math.max(0, input.availableForLock(task) - (takenByTask[task] ?? 0)) : input.alloc[task];
+        const n = takeFrom(input.alloc, task, Math.min(want, cap));
+        if (n) {
+          taken.push([task, n]);
+          takenByTask[task] = (takenByTask[task] ?? 0) + n;
+        }
         return n;
       };
       const rollback = () => {

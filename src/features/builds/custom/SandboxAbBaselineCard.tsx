@@ -2,6 +2,7 @@
 import { civByEn, type Core } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { missingCoreUnits } from '../../../domain/buildFeasibility';
+import { summarizeHarassmentEvents } from '../../../domain/buildHarassment';
 import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { Icon } from '../../../shared/ui/Icon';
@@ -45,7 +46,10 @@ export function SandboxAbBaselineCard({
       ? missingCoreUnits(presetOrder, sideA.civ, core.unitById)
       : [];
 
-  const rows: { label: string; value: string }[] =
+  const evA = sideA.kind === 'preset' ? (sideA.harassmentEvents ?? []) : sideA.draft.harassmentEvents;
+  const harassText = evA.length > 0 ? summarizeHarassmentEvents(evA) : '无骚扰（顺风基线）';
+
+  const rows: { label: string; value: string; isWide?: boolean }[] =
     sideA.kind === 'preset'
       ? [
           { label: '预置场景', value: presetOrder?.name.zh ?? sideA.boId },
@@ -53,6 +57,7 @@ export function SandboxAbBaselineCard({
           { label: '地图环境', value: formatMapEnvLabel(sideA.mapId, sideA.tier) },
           { label: '走路距离', value: `${sideA.dist} 格` },
           { label: '自动造房', value: sideA.civ === 'Huns' ? '匈奴不需要' : sideA.house ? '开' : '关' },
+          { label: '外部骚扰情景', value: harassText, isWide: true },
         ]
       : [
           { label: '文明', value: civZh(sideA.draft.civ) },
@@ -77,6 +82,7 @@ export function SandboxAbBaselineCard({
             label: '自动造房',
             value: sideA.draft.civ === 'Huns' ? '匈奴不需要' : sideA.draft.house ? '开' : '关',
           },
+          { label: '外部骚扰情景', value: harassText, isWide: true },
         ];
 
   return (
@@ -92,7 +98,7 @@ export function SandboxAbBaselineCard({
 
       <dl className="sbx-summary-grid">
         {rows.map((row) => (
-          <div key={row.label} className="sbx-summary-item">
+          <div key={row.label} className={`sbx-summary-item${row.isWide ? ' is-wide' : ''}`}>
             <dt>{row.label}</dt>
             <dd>{row.value}</dd>
           </div>

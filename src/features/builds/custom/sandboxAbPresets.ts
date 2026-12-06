@@ -3,6 +3,8 @@
  * 零 React 依赖，可独立单测；仅位于懒加载自定义分包内。
  */
 import { buildOrders } from '../../../data/buildOrders';
+import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
+import { cloneHarassmentEvents } from '../../../domain/buildHarassment';
 import { detectWaterDependencies } from '../../../domain/buildMapEnv';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import {
@@ -35,6 +37,7 @@ export interface ClassicPresetEnvInput {
   readonly herd?: MapHerdPresetId;
   readonly dist: number;
   readonly house: boolean;
+  readonly harassmentEvents?: readonly HarassmentEvent[];
 }
 
 interface PresetConversionSpec {
@@ -201,6 +204,7 @@ export function classicPresetToCustomDraft(
     overrides: {},
     market: { strategy: 'none' },
     feudalTransition: spec.feudalTransition ? { ...spec.feudalTransition } : null,
+    harassmentEvents: cloneHarassmentEvents(env.harassmentEvents),
   };
   const reconciled = reconcileDraftForCivAge(ctx, raw);
   return {
@@ -229,7 +233,8 @@ export function calcBasisOfSide(side: SandboxSideConfig): SandboxCalcBasis {
 
 export function cloneSandboxSide(side: SandboxSideConfig): SandboxSideConfig {
   if (side.kind === 'preset') {
-    return { ...side };
+    const ev = cloneHarassmentEvents(side.harassmentEvents);
+    return { ...side, ...(ev.length ? { harassmentEvents: ev } : { harassmentEvents: undefined }) };
   }
   return {
     ...side,
@@ -245,6 +250,7 @@ export function snapshotFromSandboxSide(ctx: PlannerContext, side: SandboxSideCo
       tier: side.tier,
       dist: side.dist,
       house: side.house,
+      harassmentEvents: side.harassmentEvents,
     });
   }
   return resolveCompareSlot({

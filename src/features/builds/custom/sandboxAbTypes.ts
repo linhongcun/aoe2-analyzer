@@ -2,6 +2,7 @@
  * 沙盘 A/B 控制变量对照纯类型与 URL 键常量（issue 1953 · Rule 4 冻结契约）。
  * 严禁任何非 import type 的运行期导入（100% CORE-free 与 ECO-free），保障冷载入口与 customBuildCodec 安全复用。
  */
+import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
 import type { CustomBuildDraft } from './customBuildCodec';
 
@@ -30,6 +31,7 @@ export interface SandboxPresetSide {
   readonly tier: DistanceTier;
   readonly dist: number; // 1-10，默认 4
   readonly house: boolean; // 默认 true
+  readonly harassmentEvents?: readonly HarassmentEvent[];
   readonly label?: string;
 }
 
@@ -63,7 +65,8 @@ export type SandboxDiffKey =
   | 'feudalTransition'
   | 'market'
   | 'maintenance'
-  | 'overrides';
+  | 'overrides'
+  | 'harassment';
 
 export type SandboxExperimentStatus = 'identical' | 'single' | 'multi';
 
@@ -122,7 +125,7 @@ export interface SandboxKeepOnlyResult {
   readonly notices: readonly string[];
 }
 
-/** 对照组 B 增量 URL 键白名单（18 键），由冷载入口与编解码层共用。 */
+/** 对照组 B 增量 URL 键白名单（19 键，含 issue 1954 的 b_ev），由冷载入口与编解码层共用。 */
 export const SANDBOX_AB_B_KEYS = Object.freeze([
   'b_kind',
   'b_bo',
@@ -142,9 +145,10 @@ export const SANDBOX_AB_B_KEYS = Object.freeze([
   'b_dist',
   'b_house',
   'b_ov',
+  'b_ev',
 ] as const);
 export type SandboxAbBKey = (typeof SANDBOX_AB_B_KEYS)[number];
 
-/** 一期预留给 issue 1954（ev/b_ev）与 issue 1955（tc/b_tc、hz/b_hz）的 URL 参数白名单 */
-export const SANDBOX_FUTURE_EXTENSION_KEYS = Object.freeze(['ev', 'b_ev', 'tc', 'b_tc', 'hz', 'b_hz'] as const);
+/** 预留给下游 issue 1955（tc/b_tc、hz/b_hz）的 URL 参数白名单 */
+export const SANDBOX_FUTURE_EXTENSION_KEYS = Object.freeze(['tc', 'b_tc', 'hz', 'b_hz'] as const);
 export type SandboxFutureExtensionKey = (typeof SANDBOX_FUTURE_EXTENSION_KEYS)[number];

@@ -91,9 +91,23 @@ import { MARKET_DATA } from './market';
 import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import { trainingUnitAge } from './availabilityAge';
 import { createMineExtractionTracker, type BuildMineralExtraction, type MineCapsInput } from './buildMineDepletion';
+import { hasActiveHarassmentEvents } from './buildHarassment';
+import { createHarassmentRuntime, createSimResourceLedger } from './buildHarassmentRuntime';
+import type {
+  BuildHarassmentReport,
+  BuildSimLedgerOptions,
+  HarassmentEvent,
+  HarassmentLedgerSnapshot,
+  HarassmentMapGoldDefaults,
+  HarassmentMultiTcHooks,
+} from './buildHarassmentTypes';
 export type { BuildMarketFailureEvent, BuildMarketTradeEvent };
 export type { BuildMineralExtraction, MineCapsInput };
-export type SimulateBuildCustom = CustomSimOptions | { includeAgeClickPop?: true; mineCaps?: MineCapsInput };
+export interface BuildSimRunOptions extends BuildSimLedgerOptions {
+  includeAgeClickPop?: true;
+  mineCaps?: MineCapsInput;
+}
+export type SimulateBuildCustom = CustomSimOptions | BuildSimRunOptions;
 
 export type Res = 'food' | 'wood' | 'gold' | 'stone';
 export type Stock = Record<Res, number>;
@@ -218,6 +232,10 @@ export interface SimParams {
   autoHouses: boolean;
   /** 可选分资源 TC 到站点单程可走格数（tiles，[0, 60] 有限数）；显式覆写键在主跑与误差带重跑均锁定 */
   siteDistances?: Partial<SiteDistances>;
+  /** 可选外部骚扰确定性事件轨（空数组或全零值事件与未传 100% 逐字段同输出） */
+  harassmentEvents?: readonly HarassmentEvent[];
+  /** 可选已建模地图次金/三金物理默认距（零 mapModels.json 耦合） */
+  harassmentMapGoldDefaults?: HarassmentMapGoldDefaults;
 }
 export const WALK = { min: 1, max: 10, presets: { near: 2, mid: 4, far: 7 }, default: 4 } as const;
 export const DEFAULT_PARAMS: SimParams = { walkTiles: WALK.default, nearTiles: WALK.presets.near, idleThreshold: 2, team: false, autoHouses: true };
@@ -312,6 +330,10 @@ export interface BuildTimeline {
   marketFailures?: BuildMarketFailureEvent[];
   /** 地图墙内安全矿累计毛实采追踪；未传入 mineCaps 时不写入该键。 */
   mineralExtraction?: BuildMineralExtraction;
+  /** 仅当存在至少 1 条活跃骚扰事件时写入（issue 1954）。 */
+  harassmentReport?: BuildHarassmentReport;
+  /** 仅当显式传入 ledgerAtSec 时写入（供 A/B 同刻账本对称采样，issue 1954）。 */
+  ledgerAtRequestedSec?: HarassmentLedgerSnapshot;
   model: { version: string; assumptions: string[] };
 }
 
@@ -519,10 +541,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     customRuntime?.onResearchComplete(id, at);
   };
   const stock: Stock = { ...m.start };
+  const requestedLedgerAt = custom?.ledgerAtSec;
+  const hasHarassment = hasActiveHarassmentEvents(P.harassmentEvents);
+  const wantLedger = hasHarassment || requestedLedgerAt !== undefined || Boolean(custom?.captureLedger);
+  const ledger = wantLedger ? createSimResourceLedger(stock) : null;
   const alloc = Object.fromEntries(ALLOC_KEYS.map((t) => [t, 0])) as Record<Task, number>;
   const sd = resolveSiteDistances(P.walkTiles, P.siteDistances);
   const villagerSpeed = () => eco.villager.speed * m.speed;
-  const pool = createWorkerPool(alloc, sd, villagerSpeed());
+  const pool = createWorkerPool(alloc, sd, villagerSpeed(), ledger ? (res, amt) => ledger.onNonHarassmentDiscard(res, amt) : undefined);
   workerPool = pool;
   let idleVils = 0;
   // 新村民任务队列
@@ -653,11 +679,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   /** 科技研究时间：.dat 原值经文明修正（set 为绝对秒数，如哥特织布机 1 s；mul 为倍率，如马来升时代 ×0.6） */
   const techTimeOf = (tech: number) => Math.max(0, applyMod(eco.techs[tech]?.researchTime ?? 0, m.techTime[tech]));
   const afford = (c: Stock) => stock.food + 1e-9 >= c.food && stock.wood + 1e-9 >= c.wood && stock.gold + 1e-9 >= c.gold && stock.stone + 1e-9 >= c.stone;
-  const pay = (c: Stock) => {
+  const pay = (c: Stock, isSecondaryCamp = false) => {
     stock.food -= c.food;
     stock.wood -= c.wood;
     stock.gold -= c.gold;
     stock.stone -= c.stone;
+    ledger?.onSpend(c, isSecondaryCamp);
   };
   const popUsed = () => born + military;
   const activeStep = () => Math.max(0, Math.min(nextStep - 1, nSteps - 1));
@@ -719,6 +746,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
   };
 
+  let harassmentRt: ReturnType<typeof createHarassmentRuntime> | null = null;
   const computeTaskPhysics = (task: Task): TaskPhysicsEntry => {
     const et = ECO_TASK[task];
     const base = eco.villager.tasks[et]!;
@@ -747,19 +775,41 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const fillRate = effRate > 1e-9 ? (m.farmNoWalk ? effRate : carry / gatherSec) : 0;
       return { fillRate, carryCap: carry, dropSec: rawTrip.dropSec, directDeposit: m.farmNoWalk };
     }
-    const dTiles = dropOffWalkTiles(task, built, P.walkTiles, P.nearTiles, sd, m.farmNoWalk);
+    const dTiles =
+      task === 'gold' && harassmentRt?.isSecondaryGoldActive()
+        ? harassmentRt.isSecondaryGoldCampCompleted()
+          ? P.walkTiles
+          : harassmentRt.secondaryGoldToTcTiles()
+        : dropOffWalkTiles(task, built, P.walkTiles, P.nearTiles, sd, m.farmNoWalk);
     const dropSec = spd > 1e-9 ? dTiles / spd : 0;
     return { fillRate: wr, carryCap: carry, dropSec, directDeposit: false };
   };
-  const depositResource = (task: Task, res: Res, amount: number) => {
-    const netAmount = amount * (1 + (m.depositBonus[res] ?? 0));
+  const depositResource = (task: Task, res: Res, amount: number, insideGoldPart?: number) => {
+    const depBonus = 1 + (m.depositBonus[res] ?? 0);
+    const netAmount = amount * depBonus;
     stock[res] += netAmount;
-    if (mineTracker && (task === 'gold' || task === 'stone') && task === res) {
+    if (ledger) ledger.onDeposit(res, netAmount);
+    if ((mineTracker || harassmentRt) && (task === 'gold' || task === 'stone') && task === res) {
       const mayanMul = m.mayanProductivity[res] ?? 1;
-      const grossDelta = mayanMul > 1e-9 ? amount / mayanMul : amount;
-      const allStepsDone = nextStep >= nSteps && completedStepsCount === nSteps;
-      const inSteadyTail = Boolean(customRuntime && allStepsDone);
-      mineTracker.record(res, grossDelta, netAmount, tickNow, inSteadyTail ? null : activeStep(), inSteadyTail);
+      if (res === 'gold' && insideGoldPart !== undefined) {
+        const clampedInside = Math.min(amount, Math.max(0, insideGoldPart));
+        const outsideRaw = Math.max(0, amount - clampedInside);
+        if (mineTracker && clampedInside > 1e-9) {
+          const insideGross = mayanMul > 1e-9 ? clampedInside / mayanMul : clampedInside;
+          const allStepsDone = nextStep >= nSteps && completedStepsCount === nSteps;
+          const inSteadyTail = Boolean(customRuntime && allStepsDone);
+          mineTracker.record('gold', insideGross, clampedInside * depBonus, tickNow, inSteadyTail ? null : activeStep(), inSteadyTail);
+        }
+        if (harassmentRt && outsideRaw > 1e-9) {
+          const outsideGross = mayanMul > 1e-9 ? outsideRaw / mayanMul : outsideRaw;
+          harassmentRt.recordOutsideThirdGold(outsideGross, outsideRaw * depBonus);
+        }
+      } else if (mineTracker) {
+        const grossDelta = mayanMul > 1e-9 ? amount / mayanMul : amount;
+        const allStepsDone = nextStep >= nSteps && completedStepsCount === nSteps;
+        const inSteadyTail = Boolean(customRuntime && allStepsDone);
+        mineTracker.record(res, grossDelta, netAmount, tickNow, inSteadyTail ? null : activeStep(), inSteadyTail);
+      }
     }
     if (m.foragerWood !== 0 || m.foragerFood !== 0 || m.lumberFood !== 0 || m.varangianGold !== 0 || scope.poles) {
       for (let si = 0; si < SPECIAL_INCOME.length; si++) {
@@ -768,6 +818,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (!extra) continue;
         for (const [extraRes, value] of Object.entries(extra) as [SpecialRes, number][]) {
           stock[extraRes] += value;
+          ledger?.onDeposit(extraRes, value);
           if (mineTracker && extraRes === 'gold' && value > 0) {
             if (task === 'stone' && !rule.flag) mineTracker.addPolishStoneGold(value);
             else if (rule.flag === 'varangianGold') mineTracker.addVarangianGold(value);
@@ -776,6 +827,35 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       }
     }
   };
+  if (hasHarassment && ledger) {
+    harassmentRt = createHarassmentRuntime({
+      events: P.harassmentEvents!,
+      civ,
+      siteDistances: sd,
+      nearTiles: P.nearTiles,
+      walkTiles: P.walkTiles,
+      mapGoldDefaults: P.harassmentMapGoldDefaults,
+      multiTcHooks: custom?.multiTcHooks,
+      pool,
+      ledger,
+      initialStock: stock,
+      getVillagerSpeed: villagerSpeed,
+      getGoldCarryCap: () => computeTaskPhysics('gold').carryCap,
+      getCampCost: (id) => costOf('building', id),
+      getCampBuildTime: (id) => buildingTime(id, eco.buildings[id]?.buildTime ?? 35),
+      getBuilderMultiplier: () => builderMultiplier,
+      getSettlementPopBonus: () => mechanism.buildingPopulation?.(scope, 2556) ?? 0,
+      afford,
+      pay: (cost) => pay(cost, true),
+      onCampBuildingBuilt: (id, popAdded) => {
+        built.set(id, (built.get(id) ?? 0) + 1);
+        buildingsDone.push({ building: id, at: r1(tickNow + TICK) });
+        if (popAdded > 0) popCap = Math.min(200, popCap + popAdded);
+      },
+      onDeposit: depositResource,
+      lockedOriginCount: customRuntime ? (task) => customRuntime.lockedOriginCount(task) : undefined,
+    });
+  }
   const canPayWithForceDrop = (c: Stock, allowForceDrop: boolean): boolean => {
     if (afford(c)) return true;
     if (!allowForceDrop || !(c.food > 0)) return false;
@@ -907,13 +987,18 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       }
     : undefined;
   const depositFishingShip = (amount: number) => {
-    stock.food += amount * (1 + (m.depositBonus.food ?? 0));
+    const shipFoodNet = amount * (1 + (m.depositBonus.food ?? 0));
+    stock.food += shipFoodNet;
+    ledger?.onDeposit('food', shipFoodNet);
     const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', amount, scope)?.gold ?? 0;
     if (shipGold) {
       stock.gold += shipGold;
+      ledger?.onDeposit('gold', shipGold);
       if (mineTracker && shipGold > 0) mineTracker.addVarangianGold(shipGold);
     }
   };
+  let ledgerAtRequestedSec: HarassmentLedgerSnapshot | undefined =
+    ledger && requestedLedgerAt !== undefined && requestedLedgerAt <= 1e-9 ? ledger.snapshot(0, stock, pool.sumCarriedByRes()) : undefined;
   let t: number;
   let timedOut = false;
   for (let tick = 0; ; tick++) {
@@ -932,9 +1017,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       startStep(nextStep, t);
       nextStep++;
     }
+    if (harassmentRt) harassmentRt.tickBeforeActions(t);
     if (customRuntime) {
       if (cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
+      const woodBefore = stock.wood;
       customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK);
+      const reseedWood = woodBefore - stock.wood;
+      if (ledger && reseedWood > 1e-9) ledger.onSpend({ food: 0, wood: reseedWood, gold: 0, stone: 0 });
     }
     // 2) 付费队列（按顺序，队首未付清则阻塞）
     while (payQ.length) {
@@ -958,6 +1047,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             p.blockedSince = undefined;
             p.missing = undefined;
           }
+          const mktBefore = ledger ? { ...stock } : null;
           const tradeRes = marketState.execute({
             step: p.step,
             at: t,
@@ -968,6 +1058,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             doneTechs,
             stock,
           });
+          if (ledger && mktBefore) {
+            ledger.onMarketTrade({
+              food: stock.food - mktBefore.food,
+              wood: stock.wood - mktBefore.wood,
+              gold: stock.gold - mktBefore.gold,
+              stone: stock.stone - mktBefore.stone,
+            });
+          }
           if (tradeRes.failure) {
             stepAnoms[p.step]!.push({
               type: 'resource_short',
@@ -1238,7 +1336,15 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const n = a.count ?? 1;
         const bt = buildingTime(a.building);
         customRuntime?.noteBuildPaid(a.building, t, p);
-        const locked = customRuntime?.startBuild({ pending: p, building: a.building, count: n, bt, alloc, at: t }) as Construction[] | null | undefined;
+        const locked = customRuntime?.startBuild({
+          pending: p,
+          building: a.building,
+          count: n,
+          bt,
+          alloc,
+          at: t,
+          ...(harassmentRt ? { availableForLock: pool.countAvailableForLock } : {}),
+        }) as Construction[] | null | undefined;
         if (locked) {
           for (const item of locked) {
             const origins = customRuntime!.lockedOriginsOf(item);
@@ -1319,7 +1425,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const c = constructions[i]!;
       if (c.progress < 1 - 1e-9) continue;
       constructions.splice(i, 1);
-      if (c.borrowed) pool.releaseBorrowed(c.borrowed, t);
+      if (c.borrowed) pool.releaseBorrowed(c.borrowed, t, villagerSpeed());
       if (c.building > 0) {
         const returned = customRuntime?.completeConstruction(c, t, alloc);
         if (returned) pool.releaseLocked(c, returned, t, villagerSpeed());
@@ -1334,6 +1440,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       } else if (c.p) {
         if (c.building > -100000 && c.p.a.type === 'research') completeResearch(c.p, t);
         stock.gold += m.techReward; // 西班牙：科技/单位升级完成时返金
+        ledger?.onTechReward(m.techReward);
         if (mineTracker && m.techReward > 0) mineTracker.addSpanishTechGold(m.techReward);
         finish(c.p, t);
       }
@@ -1407,7 +1514,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             applyAge();
             // 西班牙：升级时代完成也返 20 金，由 323/324/326 的 res 3 −20（已在 grant 里）抵消，净 0
             stock.gold += m.techReward;
+            ledger?.onTechReward(m.techReward);
             for (const r of Object.keys(stock) as Res[]) stock[r] += m.grant[r];
+            ledger?.onGrant(m.grant);
             if (mineTracker) {
               const netAgeGold = m.techReward + m.grant.gold;
               if (netAgeGold > 0) mineTracker.addAgeUpGold(netAgeGold);
@@ -1436,6 +1545,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           } else if (a.type === 'research') {
             completeResearch(tcState.p, t);
             stock.gold += m.techReward;
+            ledger?.onTechReward(m.techReward);
             if (mineTracker && m.techReward > 0) mineTracker.addSpanishTechGold(m.techReward);
           }
           finish(tcState.p, t);
@@ -1518,7 +1628,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     tickHuntYieldMul = m.huntFoodMul * (m.mayanProductivity.hunt ?? 1);
     tickNow = t;
     if (customRuntime && cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
-    pool.tickWorkers(TICK, depositResource, workerFoodDraw);
+    const tickEnd = r1(t + TICK);
+    if (harassmentRt) {
+      const stepCtx = harassmentRt.makeWorkerTickCtx(tickEnd);
+      pool.tickWorkers(TICK, depositResource, workerFoodDraw, {
+        speed: stepCtx.speed,
+        outsideThirdGoldActive: harassmentRt.isOutsideThirdGoldActive(),
+        secondaryGoldPendingArrival: stepCtx.secondaryGoldPendingArrival,
+        stepCtx,
+      });
+      harassmentRt.postWorkersTick(tickEnd, stock);
+    } else {
+      pool.tickWorkers(TICK, depositResource, workerFoodDraw);
+    }
     if (fishingShips && eco.fishingShip) {
       const fish = eco.fishingShip;
       const key = 'unit:' + fish.unit,
@@ -1529,6 +1651,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       if (wr > 0 && carry > 0 && speed > 0) {
         pool.tickFishingShips(TICK, { fillRate: wr, carryCap: carry, dropSec: P.walkTiles / speed }, depositFishingShip);
       }
+    }
+    if (ledger && requestedLedgerAt !== undefined && ledgerAtRequestedSec === undefined && tickEnd >= requestedLedgerAt - 1e-9) {
+      ledgerAtRequestedSec = ledger.snapshot(tickEnd, stock, pool.sumCarriedByRes());
     }
     if (
       nextStep >= nSteps &&
@@ -1596,6 +1721,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     mineTracker.setMarketNet(marketGoldNet, marketStoneNet);
   }
   const mineralExtraction = mineTracker?.finish();
+  const harassmentReport = harassmentRt ? harassmentRt.finish(r1(t), stock) : undefined;
+  if (ledger && requestedLedgerAt !== undefined && ledgerAtRequestedSec === undefined) {
+    ledgerAtRequestedSec = ledger.snapshot(r1(t), stock, pool.sumCarriedByRes());
+  }
   return {
     villagerEvents,
     ...(mechanism.bonusVillagerEvents ? { bonusVillagerEvents } : {}),
@@ -1615,6 +1744,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     ...(marketState.trades.length ? { marketTrades: marketState.trades } : {}),
     ...(marketState.failures.length ? { marketFailures: marketState.failures } : {}),
     ...(mineralExtraction ? { mineralExtraction } : {}),
+    ...(harassmentReport ? { harassmentReport } : {}),
+    ...(ledgerAtRequestedSec ? { ledgerAtRequestedSec } : {}),
   };
 }
 
@@ -1633,6 +1764,58 @@ const primary = (acts: Action[]): Pick<TimelineStep, 'action' | 'entity'> => {
   return { action: 'assign' };
 };
 
+function prepareSimInputs(bo: BuildOrder, civ: string, eco: EcoData, params: Partial<SimParams>) {
+  const siteDistances = normalizeSiteDistanceOverrides(params.siteDistances);
+  const P: SimParams = { ...DEFAULT_PARAMS, ...params };
+  if (siteDistances) P.siteDistances = siteDistances;
+  else delete P.siteDistances;
+  if (!hasActiveHarassmentEvents(P.harassmentEvents)) {
+    delete P.harassmentEvents;
+    delete P.harassmentMapGoldDefaults;
+  }
+  P.walkTiles = Math.min(WALK.max, Math.max(WALK.min, Math.round(P.walkTiles)));
+  const noHouses = civNoHouses(eco, civ);
+  const input = bo;
+  let prepared = civMechanism(civ).prepare?.(bo, civ, eco) ?? bo;
+  if (noHouses) {
+    prepared = stripHouses(prepared);
+    P.autoHouses = false;
+  }
+  return { input, bo: prepared, P, noHouses };
+}
+
+/** 误差带重跑时剥离矿耗、账本与带副作用的多 TC 钩子（保留无副作用距离钩子，TRD v2 P1-4）。 */
+function stripErrorBandCustom(custom: SimulateBuildCustom | undefined): SimulateBuildCustom | undefined {
+  if (!custom) return undefined;
+  const pureHooks: HarassmentMultiTcHooks | undefined = custom.multiTcHooks?.resolveShelterDistanceTiles
+    ? { resolveShelterDistanceTiles: custom.multiTcHooks.resolveShelterDistanceTiles }
+    : undefined;
+  if ('naturalFood' in custom) {
+    const out: CustomSimOptions = {
+      targetAge: custom.targetAge,
+      ...(custom.skipErrorBand !== undefined ? { skipErrorBand: custom.skipErrorBand } : {}),
+      ...(custom.maxTimeSec !== undefined ? { maxTimeSec: custom.maxTimeSec } : {}),
+      ...(custom.useConstructionTcTime !== undefined ? { useConstructionTcTime: custom.useConstructionTcTime } : {}),
+      ...(custom.constructionTcBuildTime !== undefined ? { constructionTcBuildTime: custom.constructionTcBuildTime } : {}),
+      buildingPop: custom.buildingPop,
+      naturalFood: custom.naturalFood,
+      farm: custom.farm,
+      steadyProduction: custom.steadyProduction,
+      trainingSites: custom.trainingSites,
+      builderPlans: custom.builderPlans,
+      ...(custom.initialCompletedTechs !== undefined ? { initialCompletedTechs: custom.initialCompletedTechs } : {}),
+      ...(custom.feudalTransition !== undefined ? { feudalTransition: custom.feudalTransition } : {}),
+      ...(pureHooks ? { multiTcHooks: pureHooks } : {}),
+    };
+    return out;
+  }
+  const out: BuildSimRunOptions = {
+    ...(custom.includeAgeClickPop ? { includeAgeClickPop: true as const } : {}),
+    ...(pureHooks ? { multiTcHooks: pureHooks } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** 主入口：模拟 + 误差带（近/远走路距离各跑一次） */
 export function simulateBuild(
   bo: BuildOrder,
@@ -1642,37 +1825,18 @@ export function simulateBuild(
   params: Partial<SimParams> = {},
   custom?: SimulateBuildCustom,
 ): BuildTimeline {
-  const siteDistances = normalizeSiteDistanceOverrides(params.siteDistances);
-  const P: SimParams = { ...DEFAULT_PARAMS, ...params };
-  if (siteDistances) P.siteDistances = siteDistances;
-  else delete P.siteDistances;
-  P.walkTiles = Math.min(WALK.max, Math.max(WALK.min, Math.round(P.walkTiles)));
-  // #42 匈奴：人口不受房子限制 → 开局里的造房动作不执行、不扣木，自动补房也关掉；步骤数与编号不变
-  const noHouses = civNoHouses(eco, civ);
-  const input = bo;
-  bo = civMechanism(civ).prepare?.(bo, civ, eco) ?? bo;
-  if (noHouses) {
-    bo = stripHouses(bo);
-    P.autoHouses = false;
-  }
+  const { input, bo: preparedBo, P, noHouses } = prepareSimInputs(bo, civ, eco, params);
   const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
   const skipErrorBand = !!fullCustom?.skipErrorBand;
-  const errCustom: SimulateBuildCustom | undefined =
-    custom && 'mineCaps' in custom
-      ? fullCustom
-        ? { ...fullCustom, mineCaps: undefined }
-        : 'includeAgeClickPop' in custom && custom.includeAgeClickPop
-          ? { includeAgeClickPop: true }
-          : undefined
-      : custom;
-  const R = runOnce(bo, civ, eco, ups, P, custom);
-  const near = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, errCustom);
-  const far = skipErrorBand ? R : runOnce(bo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, errCustom);
+  const errCustom = stripErrorBandCustom(custom);
+  const R = runOnce(preparedBo, civ, eco, ups, P, custom);
+  const near = skipErrorBand ? R : runOnce(preparedBo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, errCustom);
+  const far = skipErrorBand ? R : runOnce(preparedBo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, errCustom);
   const band = (x: number | null, n: number | null, f: number | null): ErrBand => ({
     early: x === null || n === null ? 0 : r1(Math.max(0, x - n)),
     late: x === null || f === null ? 0 : r1(Math.max(0, f - x)),
   });
-  const steps: TimelineStep[] = bo.steps.map((st, i) => ({
+  const steps: TimelineStep[] = preparedBo.steps.map((st, i) => ({
     index: i,
     vils: st.vils,
     ...primary(st.actions),
@@ -1703,7 +1867,7 @@ export function simulateBuild(
       ...(a.clickPop !== undefined ? { clickPop: a.clickPop } : {}),
     };
   });
-  const hasMarketActions = bo.steps.some((st) => st.actions.some((a) => a.type === 'marketTrade'));
+  const hasMarketActions = preparedBo.steps.some((st) => st.actions.some((a) => a.type === 'marketTrade'));
   return {
     buildId: input.id,
     villagerEvents: R.villagerEvents,
@@ -1723,18 +1887,143 @@ export function simulateBuild(
     ...(R.marketTrades ? { marketTrades: R.marketTrades } : {}),
     ...(R.marketFailures ? { marketFailures: R.marketFailures } : {}),
     ...(R.mineralExtraction ? { mineralExtraction: R.mineralExtraction } : {}),
+    ...(R.harassmentReport ? { harassmentReport: R.harassmentReport } : {}),
+    ...(R.ledgerAtRequestedSec ? { ledgerAtRequestedSec: R.ledgerAtRequestedSec } : {}),
     model: {
       version: MODEL_VERSION,
       assumptions: [
         ...ASSUMPTIONS,
-        ...mechanismAssumptions(civ, { eco, bo, params: P, scope: () => simScope(eco, civMechanism(civ).assumptionScope === 'bo' ? [bo] : ALL_BOS, civ) }),
-        ...(bo.steps.some((st) => st.actions.some((a) => a.type === 'train' && a.unit === 13))
+        ...mechanismAssumptions(civ, {
+          eco,
+          bo: preparedBo,
+          params: P,
+          scope: () => simScope(eco, civMechanism(civ).assumptionScope === 'bo' ? [preparedBo] : ALL_BOS, civ),
+        }),
+        ...(preparedBo.steps.some((st) => st.actions.some((a) => a.type === 'train' && a.unit === 13))
           ? ['渔船训练完成后按深海鱼任务倍率采集；往返距离使用走路距离参数、速度使用渔船自身速度。不模拟鱼耗尽、转渔网或受袭损失。']
           : []),
         ...(hasMarketActions ? [MARKET_ASSUMPTION_ZH] : []),
       ],
     },
   };
+}
+
+/** 轻量无误差带、无副作用单次同刻账本采样入口（供 A/B 对称基准刻精确补采，TRD v2 P1-4）。 */
+export function captureBuildLedgerAtSec(
+  bo: BuildOrder,
+  civ: string,
+  eco: EcoData,
+  ups: UpgradeData,
+  params: Partial<SimParams>,
+  atSec: number,
+  custom?: SimulateBuildCustom,
+): HarassmentLedgerSnapshot {
+  const { bo: preparedBo, P } = prepareSimInputs(bo, civ, eco, params);
+  const pureHooks: HarassmentMultiTcHooks | undefined = custom?.multiTcHooks?.resolveShelterDistanceTiles
+    ? { resolveShelterDistanceTiles: custom.multiTcHooks.resolveShelterDistanceTiles }
+    : undefined;
+  let runCustom: SimulateBuildCustom;
+  if (custom && 'naturalFood' in custom) {
+    runCustom = {
+      ...custom,
+      skipErrorBand: true,
+      ledgerAtSec: atSec,
+      captureLedger: true,
+      multiTcHooks: pureHooks,
+    };
+  } else {
+    runCustom = {
+      ...(custom?.includeAgeClickPop ? { includeAgeClickPop: true as const } : {}),
+      ...(custom?.mineCaps ? { mineCaps: custom.mineCaps } : {}),
+      ledgerAtSec: atSec,
+      captureLedger: true,
+      ...(pureHooks ? { multiTcHooks: pureHooks } : {}),
+    };
+  }
+  const R = runOnce(preparedBo, civ, eco, ups, P, runCustom);
+  return R.ledgerAtRequestedSec!;
+}
+
+/**
+ * 与模拟引擎 costOf / buildingTime / builderMultiplier 100% 同源的单栋建筑实算报价（供 UI 展示次金补营文明费用与建速，零双份公式）。
+ */
+export function resolveCivBuildingQuote(
+  civ: string,
+  eco: EcoData,
+  buildingId: number,
+  age: 1 | 2 | 3 | 4 = 1,
+): {
+  readonly buildingId: number;
+  readonly cost: Stock;
+  readonly buildTime: number;
+  readonly builderMultiplier: number;
+  readonly popBonus: number;
+} {
+  const m = baseMods();
+  const legacy = legacyCiv(eco, civ);
+  const probeBo: BuildOrder = {
+    id: '__quote__',
+    name: { zh: '', en: '' },
+    style: 'other',
+    civs: [],
+    map: 'Arabia',
+    difficulty: 'beginner',
+    target: { age: 2, vils: 3 },
+    summary: '',
+    sources: [],
+    license: 'unknown',
+    review: { status: 'draft' },
+    steps: [{ vils: 3, actions: [{ type: 'build', building: buildingId }] }],
+  };
+  const scope = simScope(eco, [probeBo], civ);
+  const mechanism = civMechanism(civ);
+  const uniqueMayanTree = hasUniqueMayanTree(eco);
+  const uniqueMayanTeam = (eco.civEco.Mayans ?? []).filter((row) => row.source === 'team').length === 1;
+  const rows = (eco.civEco[civ] ?? []).filter(
+    (r) =>
+      r.source !== 'team' &&
+      mechanismRowAllowed(r, scope, uniqueMayanTree) &&
+      mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) &&
+      techAtomicOk(r, scope),
+  );
+  for (let a = 1; a <= age; a++) {
+    for (const r of rows) {
+      if (r.age === a && !mechanism.deferAgeTechs?.includes(r.tech ?? -1)) {
+        applyEffects(
+          m,
+          r.effects.filter((e) => e.kind !== 'freeTech'),
+          rowApplication(civ, r, scope, 'timeline', () => true),
+        );
+      }
+    }
+  }
+  const c: Cost = mechanism.buildingCost?.(scope, buildingId) ?? eco.buildings[buildingId]?.cost ?? {};
+  const cost: Stock = { food: 0, wood: 0, gold: 0, stone: 0 };
+  for (const [k, v] of Object.entries(c)) cost[RES_OF[k]!] = v ?? 0;
+  const add = m.costAdd['unit:' + buildingId];
+  const mul = m.costMul['unit:' + buildingId];
+  const buildingWood = m.buildingWoodCost[eco.buildings[buildingId]?.class ?? -1];
+  const mayanWall = m.mayanWallCost[eco.buildings[buildingId]?.class ?? -1];
+  const multiply = Boolean(mul || buildingWood !== undefined || mayanWall !== undefined);
+  for (const r of Object.keys(cost) as Res[]) {
+    let factor: number | undefined;
+    if (multiply) {
+      if (r === 'wood' && buildingWood !== undefined) {
+        const raw = (mul?.all ?? 1) * (mul?.[r] ?? 1);
+        factor = Math.round(raw * buildingWood * 1e6) / 1e6;
+      } else {
+        factor = (mul?.all ?? 1) * (mul?.[r] ?? 1) * (mayanWall ?? 1);
+      }
+    }
+    const extra = add?.[r];
+    cost[r] = applyAggregatedResource(cost[r], { ...(extra !== undefined ? { add: extra } : {}), ...(factor !== undefined ? { factor } : {}) }, legacy);
+  }
+  const baseBt = eco.buildings[buildingId]?.buildTime ?? 35;
+  const specialBt = mechanism.buildingTime?.(scope, eco, m, buildingId, age, baseBt);
+  const buildTime = specialBt !== undefined ? specialBt : baseBt * (m.timeMul['unit:' + buildingId] ?? 1);
+  const builderMultiplier = mechanism.builderMultiplier?.(scope) ?? 1;
+  const popBonus = buildingId === 2556 ? mechanism.buildingPopulation?.(scope, 2556) || 5 : (mechanism.buildingPopulation?.(scope, buildingId) ?? 0);
+  return { buildingId, cost, buildTime, builderMultiplier, popBonus };
 }
 
 const isHouse = (a: Action) => a.type === 'build' && a.building === HOUSE_ID;

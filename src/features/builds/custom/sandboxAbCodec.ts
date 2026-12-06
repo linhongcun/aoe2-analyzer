@@ -4,6 +4,15 @@
  */
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
+import { getMapPhysicalModel } from '../../../data/mapModels';
+import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
+import {
+  cloneHarassmentEvents,
+  decodeHarassmentAbOverride,
+  decodeHarassmentParam,
+  encodeHarassmentParam,
+  extractMapGoldRelocateDefaults,
+} from '../../../domain/buildHarassment';
 import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { sharePageUrl } from '../../../domain/sharePage';
@@ -38,7 +47,7 @@ export interface SandboxAbDecodeResult {
 
 const DEFAULT_PRESET_BO_ID = 'fast-castle-boom';
 const CUSTOM_ONLY_KEYS = ['herd', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov'] as const;
-const SHARED_ENV_KEYS = ['civ', 'map', 'tier', 'dist', 'house'] as const;
+const SHARED_ENV_KEYS = ['civ', 'map', 'tier', 'dist', 'house', 'ev'] as const;
 const ALL_CUSTOM_DIFF_KEYS = [
   'civ',
   'map',
@@ -56,6 +65,7 @@ const ALL_CUSTOM_DIFF_KEYS = [
   'dist',
   'house',
   'ov',
+  'ev',
 ] as const;
 
 const FUTURE_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
@@ -80,6 +90,7 @@ const AB_RESERVED: ReadonlySet<string> = new Set<string>([
   'house',
   'step',
   'ov',
+  'ev',
   ...SANDBOX_AB_B_KEYS,
 ]);
 
@@ -114,6 +125,8 @@ function presetParamMap(side: SandboxPresetSide): Map<string, string | null> {
   m.set('tier', side.mapId && side.tier !== 'typical' ? side.tier : null);
   m.set('dist', side.dist !== 4 ? String(side.dist) : null);
   m.set('house', !side.house ? '0' : null);
+  const ev = encodeHarassmentParam(side.harassmentEvents);
+  m.set('ev', ev || null);
   return m;
 }
 
@@ -130,6 +143,10 @@ const DEFAULT_CUSTOM_MAP = customParamMap(DEFAULT_CUSTOM_BUILD_DRAFT);
 
 function encodeDiffField(sp: URLSearchParams, key: string, valA: string | null, valB: string | null): void {
   if (valA === valB) return;
+  if (key === 'ev') {
+    sp.set('b_ev', valB ?? '');
+    return;
+  }
   if (key === 'tech') {
     if (valB === null) sp.set('b_tech', '202');
     else if (valB === '') sp.set('b_tech', 'none');
@@ -159,6 +176,8 @@ export function encodeSandboxAbQuery(state: SandboxAbState): string {
     }
     if (sideA.dist !== 4) sp.set('dist', String(sideA.dist));
     if (!sideA.house) sp.set('house', '0');
+    const evA = encodeHarassmentParam(sideA.harassmentEvents);
+    if (evA) sp.set('ev', evA);
   } else {
     const aSp = new URLSearchParams(encodeCustomBuildQuery({ ...sideA.draft, step: null }, { generated: false, includeMode: false }));
     for (const [k, v] of aSp.entries()) sp.set(k, v);
@@ -173,6 +192,7 @@ export function encodeSandboxAbQuery(state: SandboxAbState): string {
     if (sideB.mapId !== null) encodeDiffField(sp, 'tier', mapA.get('tier') ?? null, mapB.get('tier') ?? null);
     encodeDiffField(sp, 'dist', mapA.get('dist') ?? null, mapB.get('dist') ?? null);
     encodeDiffField(sp, 'house', mapA.get('house') ?? null, mapB.get('house') ?? null);
+    encodeDiffField(sp, 'ev', mapA.get('ev') ?? null, mapB.get('ev') ?? null);
   } else if (sideA.kind === 'custom' && sideB.kind === 'custom') {
     const mapA = customParamMap(sideA.draft);
     const mapB = customParamMap(sideB.draft);
@@ -277,7 +297,28 @@ function decodePresetFromSp(
     house = rawHouse !== '0';
   }
 
-  return { kind: 'preset', boId, civ, mapId, tier, dist, house };
+  const mapModel = mapId ? getMapPhysicalModel(mapId) : null;
+  const supportsThirdGold = extractMapGoldRelocateDefaults(mapModel, tier)?.thirdGoldToTcTiles != null;
+  let harassmentEvents: HarassmentEvent[] = cloneHarassmentEvents(base?.harassmentEvents);
+  if (has('ev')) {
+    const dec =
+      prefix === 'b_'
+        ? decodeHarassmentAbOverride(get('ev'), base?.harassmentEvents ?? [], { supportsThirdGold })
+        : decodeHarassmentParam(get('ev'), { supportsThirdGold });
+    for (const n of dec.notices) uniqPush(notices, n);
+    harassmentEvents = dec.events;
+  }
+
+  return {
+    kind: 'preset',
+    boId,
+    civ,
+    mapId,
+    tier,
+    dist,
+    house,
+    ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}),
+  };
 }
 
 function applyBOverridesToCustomSp(baseSp: URLSearchParams, srcSp: URLSearchParams): URLSearchParams {
@@ -374,6 +415,11 @@ function applyBOverridesToCustomSp(baseSp: URLSearchParams, srcSp: URLSearchPara
     if (!v || v === 'none') bSp.delete('ov');
     else bSp.set('ov', v);
   }
+  if (srcSp.has('b_ev')) {
+    const v = (srcSp.get('b_ev') ?? '').trim();
+    if (!v || v === 'none') bSp.delete('ev');
+    else bSp.set('ev', v);
+  }
   return bSp;
 }
 
@@ -435,6 +481,9 @@ export function decodeSandboxAbQuery(
             tier: sideA.draft.tier,
             dist: sideA.draft.dist,
             house: sideA.draft.house,
+            ...(sideA.draft.harassmentEvents.length > 0
+              ? { harassmentEvents: cloneHarassmentEvents(sideA.draft.harassmentEvents) }
+              : {}),
           };
     sideB = decodePresetFromSp(sp, basePreset.boId, notices, 'b_', basePreset);
   } else {
@@ -449,6 +498,7 @@ export function decodeSandboxAbQuery(
         seedDraft.tier = sideA.tier;
         seedDraft.dist = sideA.dist;
         seedDraft.house = sideA.house;
+        seedDraft.harassmentEvents = cloneHarassmentEvents(sideA.harassmentEvents);
       }
       baseForB = new URLSearchParams(encodeCustomBuildQuery(seedDraft, { generated: false, includeMode: false }));
     }
@@ -491,6 +541,8 @@ export function sandboxSingleSideShareUrl(side: SandboxSideConfig, baseURI: stri
     }
     if (side.dist !== 4) sp.set('dist', String(side.dist));
     if (!side.house) sp.set('house', '0');
+    const ev = encodeHarassmentParam(side.harassmentEvents);
+    if (ev) sp.set('ev', ev);
     return sharePageUrl('/sandbox', sp.toString(), baseURI);
   }
   const query = encodeCustomBuildQuery({ ...side.draft, step: null }, { generated: true });
