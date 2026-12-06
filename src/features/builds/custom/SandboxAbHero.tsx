@@ -1,14 +1,20 @@
 /** 沙盘 A/B 实验台第 1 层：实验状态徽标、全维度输入差分、核心结论速览 KPI（置顶保 390px 首屏）、连带披露与纠偏分享动作栏（issue 1953）。 */
 import { useEffect, useState } from 'react';
+import { hasActiveHarassmentEvents } from '../../../domain/buildHarassment';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { mmss } from '../timelineModel';
 import { formatIdleDiff, formatTimeDiff, type BuildComparisonReport, type CompareTone } from './buildCompare';
+import { formatMilestoneStateCell, symmetricRound } from './buildCompareHarassment';
 import { sandboxAbShareUrl, sandboxSingleSideShareUrl } from './sandboxAbCodec';
 import type { SandboxAbState, SandboxInputDiffResult } from './sandboxAbTypes';
 
 const fmtClock = (sec: number | null, empty = '未达到') => (sec === null ? empty : `约 ${mmss(sec)}`);
+const fmtVilSec = (v: number) => {
+  const r = symmetricRound(v, 1);
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+};
 const toneCls = (tone: CompareTone) => (tone === 'good' ? 'is-good' : tone === 'warn' ? 'is-warn' : 'is-neutral');
 
 export function SandboxAbHero({
@@ -16,6 +22,7 @@ export function SandboxAbHero({
   shareQuery,
   diff,
   report,
+  hasInvalidHarassmentB = false,
   onKeepOnlyLast,
   onResetB,
   onPromoteB,
@@ -26,6 +33,7 @@ export function SandboxAbHero({
   shareQuery: string;
   diff: SandboxInputDiffResult;
   report: BuildComparisonReport | null;
+  hasInvalidHarassmentB?: boolean;
   onKeepOnlyLast: () => void;
   onResetB: () => void;
   onPromoteB: () => void;
@@ -52,6 +60,7 @@ export function SandboxAbHero({
   }, [share.copied, share.reset]);
 
   const copyAbLink = () => {
+    if (hasInvalidHarassmentB) return;
     const url = sandboxAbShareUrl(shareQuery, document.baseURI);
     if (url.length > 1000) {
       setLongManualLink(url);
@@ -63,6 +72,7 @@ export function SandboxAbHero({
   };
 
   const copySingleSide = (which: 'A' | 'B') => {
+    if (which === 'B' && hasInvalidHarassmentB) return;
     const side = which === 'A' ? state.sideA : state.sideB;
     const url = sandboxSingleSideShareUrl(side, document.baseURI);
     setLongManualLink('');
@@ -80,21 +90,47 @@ export function SandboxAbHero({
   const slotB = report?.slotB ?? null;
   const targetAge = slotB?.targetAge ?? slotA?.targetAge ?? 3;
   const targetZh = AGE_SHORT_ZH[targetAge] ?? '城堡';
-  const ageAt = (slot: typeof slotA) =>
-    !slot ? null : targetAge === 2 ? slot.ages.feudal : targetAge === 4 ? slot.ages.imperial : slot.ages.castle;
+  const ageAt = (slot: typeof slotA) => (!slot ? null : targetAge === 2 ? slot.ages.feudal : targetAge === 4 ? slot.ages.imperial : slot.ages.castle);
   const targetA = ageAt(slotA);
   const targetB = ageAt(slotB);
   const targetDelta = formatTimeDiff(targetA, targetB);
 
-  const hasBuildingDone = Boolean(slotA?.milestones.buildingDoneAt !== null || slotB?.milestones.buildingDoneAt !== null);
+  const bldStateA = slotA?.milestoneStates?.buildingDone;
+  const bldStateB = slotB?.milestoneStates?.buildingDone;
+  const bldCellA = formatMilestoneStateCell(bldStateA, slotA?.kind === 'template');
+  const bldCellB = formatMilestoneStateCell(bldStateB, slotB?.kind === 'template');
+  const isNaText = (t: string) => t === '不适用' || t === '模板无此节点';
+  const hasBuildingDone = !isNaText(bldCellA.text) || !isNaText(bldCellB.text);
   const secondLabel = hasBuildingDone ? '目标建筑完工' : '到达封建';
-  const secondA = hasBuildingDone ? (slotA?.milestones.buildingDoneAt ?? null) : (slotA?.ages.feudal ?? null);
-  const secondB = hasBuildingDone ? (slotB?.milestones.buildingDoneAt ?? null) : (slotB?.ages.feudal ?? null);
-  const secondDelta = formatTimeDiff(secondA, secondB);
+  const secondTextA = hasBuildingDone ? bldCellA.text : fmtClock(slotA?.ages.feudal ?? null);
+  const secondTextB = hasBuildingDone ? bldCellB.text : fmtClock(slotB?.ages.feudal ?? null);
+  const secondDelta = hasBuildingDone
+    ? bldStateA?.state === 'reached' && bldStateB?.state === 'reached'
+      ? formatTimeDiff(bldStateA.atSec, bldStateB.atSec)
+      : { text: '—', tone: 'neutral' as CompareTone }
+    : formatTimeDiff(slotA?.ages.feudal ?? null, slotB?.ages.feudal ?? null);
+
+  const hasHarassmentEither = (slotA?.harassmentEvents?.length ?? 0) > 0 || (slotB?.harassmentEvents?.length ?? 0) > 0;
+  const vilSecA = slotA?.harassmentReport?.workerSeconds.total ?? 0;
+  const vilSecB = slotB?.harassmentReport?.workerSeconds.total ?? 0;
+  const vilSecDiffNum = symmetricRound(vilSecB - vilSecA, 1);
+  const vilSecDelta: { text: string; tone: CompareTone } =
+    vilSecDiffNum === 0
+      ? { text: '持平', tone: 'neutral' }
+      : vilSecDiffNum > 0
+        ? { text: `B 多 ${fmtVilSec(vilSecDiffNum)} 村民秒`, tone: 'warn' }
+        : { text: `B 少 ${fmtVilSec(Math.abs(vilSecDiffNum))} 村民秒`, tone: 'good' };
 
   const idleA = slotA?.tcIdleSec ?? 0;
   const idleB = slotB?.tcIdleSec ?? 0;
   const idleDelta = formatIdleDiff(idleA, idleB);
+
+  const otherDiffItems = diff.items.filter((x) => x.key !== 'harassment');
+  const showStrategyRecalc =
+    state.sideA.kind === 'custom' &&
+    state.sideB.kind === 'custom' &&
+    (hasActiveHarassmentEvents(state.sideA.draft.harassmentEvents) || hasActiveHarassmentEvents(state.sideB.draft.harassmentEvents)) &&
+    otherDiffItems.length > 0;
 
   const statusBadgeText =
     diff.status === 'identical'
@@ -108,12 +144,7 @@ export function SandboxAbHero({
   return (
     <section className="sbx-hero" aria-labelledby="sbx-hero-status" data-testid="sbx-hero">
       <div className="sbx-hero-top">
-        <span
-          id="sbx-hero-status"
-          className={`sbx-exp-badge is-${diff.status}`}
-          data-testid="sbx-exp-badge"
-          data-status={diff.status}
-        >
+        <span id="sbx-hero-status" className={`sbx-exp-badge is-${diff.status}`} data-testid="sbx-exp-badge" data-status={diff.status}>
           <Icon name={diff.status === 'identical' ? 'check' : diff.status === 'single' ? 'scale' : 'triangle-alert'} />
           <span>{statusBadgeText}</span>
         </span>
@@ -121,9 +152,7 @@ export function SandboxAbHero({
 
       <div className="sbx-diff-box" data-testid="sbx-diff-box">
         {diff.count === 0 ? (
-          <p className="sbx-diff-empty">
-            当前基线 A 与对照组 B 条件完全一致，所有指标持平；在下方「对照组 B 调节区」拨动任意单个变量即可实时观察 B − A 变化。
-          </p>
+          <p className="sbx-diff-empty">当前基线 A 与对照组 B 条件完全一致，所有指标持平；在下方「对照组 B 调节区」拨动任意单个变量即可实时观察 B − A 变化。</p>
         ) : (
           <ul className="sbx-diff-chips" aria-label="已改动输入项">
             {diff.items.map((item) => (
@@ -166,27 +195,53 @@ export function SandboxAbHero({
             </header>
             <div className="sbx-kpi-ab">
               <span>
-                <small>A</small> <strong className="num nw">{fmtClock(secondA, hasBuildingDone ? '不适用' : '未达到')}</strong>
+                <small>A</small> <strong className="num nw">{secondTextA}</strong>
               </span>
               <span>
-                <small>B</small> <strong className="num nw">{fmtClock(secondB, hasBuildingDone ? '不适用' : '未达到')}</strong>
+                <small>B</small> <strong className="num nw">{secondTextB}</strong>
               </span>
             </div>
           </article>
-          <article className="sbx-kpi-card">
+          <article className="sbx-kpi-card" data-testid="sbx-kpi-third">
             <header className="sbx-kpi-head">
-              <span className="sbx-kpi-label">城镇中心总闲置</span>
-              <span className={`sbx-kpi-delta num nw ${toneCls(idleDelta.tone)}`}>{idleDelta.text}</span>
+              <span className="sbx-kpi-label">{hasHarassmentEither ? '骚扰停工总工时' : '城镇中心总闲置'}</span>
+              {hasHarassmentEither ? (
+                <span className={`sbx-kpi-delta num ${toneCls(vilSecDelta.tone)}`} data-testid="sbx-kpi-third-delta">
+                  {vilSecDelta.text.split(/(\d+(?:\.\d+)?\s*村民秒)/g).map((part, idx) =>
+                    idx % 2 === 1 ? (
+                      <span key={idx} className="num nw">
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )}
+                </span>
+              ) : (
+                <span className={`sbx-kpi-delta num nw ${toneCls(idleDelta.tone)}`} data-testid="sbx-kpi-third-delta">
+                  {idleDelta.text}
+                </span>
+              )}
             </header>
             <div className="sbx-kpi-ab">
               <span>
-                <small>A</small> <strong className="num nw">约 {mmss(idleA)}</strong>
+                <small>A</small> <strong className="num nw">{hasHarassmentEither ? `${fmtVilSec(vilSecA)} 村民秒` : `约 ${mmss(idleA)}`}</strong>
               </span>
               <span>
-                <small>B</small> <strong className="num nw">约 {mmss(idleB)}</strong>
+                <small>B</small> <strong className="num nw">{hasHarassmentEither ? `${fmtVilSec(vilSecB)} 村民秒` : `约 ${mmss(idleB)}`}</strong>
               </span>
             </div>
           </article>
+        </div>
+      )}
+
+      {showStrategyRecalc && (
+        <div className="sbx-strategy-recalc" role="status" data-testid="sbx-strategy-recalc">
+          <Icon name="info" />
+          <span>
+            应对策略变更并重算流程：对照组 B 调整了「{otherDiffItems.map((x) => x.labelZh).join('、')}」，求解器已先按 B
+            的新应对策略重新规划无骚扰流程，再叠加外部骚扰事件重放（非固定同一流程仅改扰动）。
+          </span>
         </div>
       )}
 
@@ -231,7 +286,7 @@ export function SandboxAbHero({
             </button>
           </>
         )}
-        <button type="button" className="sbx-btn is-primary" onClick={copyAbLink} data-testid="sbx-copy-ab">
+        <button type="button" className="sbx-btn is-primary" disabled={hasInvalidHarassmentB} onClick={copyAbLink} data-testid="sbx-copy-ab">
           <Icon name="copy" />
           <span>复制 A/B 实验链接</span>
         </button>
@@ -252,7 +307,7 @@ export function SandboxAbHero({
           <Icon name="copy" />
           <span>单独复制 A 链接</span>
         </button>
-        <button type="button" className="sbx-link-btn" onClick={() => copySingleSide('B')} data-testid="sbx-copy-b">
+        <button type="button" className="sbx-link-btn" disabled={hasInvalidHarassmentB} onClick={() => copySingleSide('B')} data-testid="sbx-copy-b">
           <Icon name="copy" />
           <span>单独复制 B 链接</span>
         </button>
@@ -266,13 +321,7 @@ export function SandboxAbHero({
       {manualToShow && (
         <label className="sbx-manual-copy">
           <span>手动复制完整链接</span>
-          <textarea
-            aria-label="手动复制 A/B 实验链接"
-            readOnly
-            value={manualToShow}
-            rows={3}
-            onFocus={(e) => e.currentTarget.select()}
-          />
+          <textarea aria-label="手动复制 A/B 实验链接" readOnly value={manualToShow} rows={3} onFocus={(e) => e.currentTarget.select()} />
         </label>
       )}
     </section>

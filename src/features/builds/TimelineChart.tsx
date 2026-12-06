@@ -4,6 +4,7 @@ import type { BuildTimeline } from '../../domain/buildSim';
 import { RES_ZH, mmss, type RowKey, type Seg, type TimelineView } from './timelineModel';
 import './wei.css';
 import './timeline-labels.css';
+import './harassment.css';
 import { NumUnitText } from './NumUnitText';
 import { TimelineSegment } from './TimelineSegment';
 
@@ -16,7 +17,8 @@ const ROWS: { key: RowKey; zh: string }[] = [
   { key: 'military', zh: '军事' },
 ];
 
-export function TimelineSegmentList({ v }: { v: TimelineView }) {
+export function TimelineSegmentList({ v, tl }: { v: TimelineView; tl?: BuildTimeline }) {
+  const harassWindows = tl?.harassmentReport?.windows ?? [];
   return (
     <ul className="tl-segment-list" aria-label="全部时间线分段">
       {ROWS.filter((row) => row.key !== 'stone' || v.rows.stone.length > 0).flatMap((row) =>
@@ -36,6 +38,11 @@ export function TimelineSegmentList({ v }: { v: TimelineView }) {
           </li>
         )),
       )}
+      {harassWindows.map((w) => (
+        <li key={w.id} data-harass-seg={w.type}>
+          <NumUnitText text={w.ariaLabelZh} />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -61,6 +68,7 @@ export function TimelineChart({
   const custom = chartMode === 'custom';
   const hasStone = v.rows.stone.length > 0;
   const rows = ROWS.filter((row) => row.key !== 'stone' || hasStone);
+  const harassWindows = tl.harassmentReport?.windows ?? [];
   const grantTrigger = (trigger: number) =>
     bengali ? `到达${({ 101: '封建', 102: '城堡', 103: '帝王' } as Record<number, string>)[trigger]}时代` : '经济研究完成';
   return (
@@ -88,6 +96,24 @@ export function TimelineChart({
                   itemRole={custom ? null : 'listitem'}
                 />
               ))}
+              {harassWindows
+                .filter((w) => w.rowKey === r.key)
+                .map((w) => {
+                  const leftFrac = span > 0 ? Math.min(span, Math.max(0, w.from)) / span : 0;
+                  return (
+                    <span
+                      key={w.id}
+                      className={`tl-harass-win${w.type === 'gold_relocate' ? ' is-relocate' : ''}${leftFrac > 0.72 ? ' is-end' : ''}`}
+                      data-harass-win={w.type}
+                      data-clamped={w.clamped ? 'true' : undefined}
+                      style={{ left: pct(w.from), width: width(w.from, w.to) }}
+                      title={w.ariaLabelZh}
+                      aria-hidden="true"
+                    >
+                      <span className="tl-harass-tag">{w.shortLabelZh}</span>
+                    </span>
+                  );
+                })}
             </div>
           </div>
         ))}
@@ -184,13 +210,15 @@ export function TimelineChart({
           )}
         </div>
       )}
-      <div className={`tl-legend${hasStone ? ' has-stone' : ''}`}>
-        {(['food', 'wood', 'gold', 'stone'] as const).filter((r) => r !== 'stone' || hasStone).map((r) => (
-          <span key={r}>
-            <i className={`k-${r}`} />
-            {RES_ZH[r]}
-          </span>
-        ))}
+      <div className={`tl-legend${hasStone ? ' has-stone' : ''}${harassWindows.length > 0 ? ' has-harass' : ''}`}>
+        {(['food', 'wood', 'gold', 'stone'] as const)
+          .filter((r) => r !== 'stone' || hasStone)
+          .map((r) => (
+            <span key={r}>
+              <i className={`k-${r}`} />
+              {RES_ZH[r]}
+            </span>
+          ))}
         <span>
           <i className="k-villager" />
           村民生产
@@ -211,6 +239,12 @@ export function TimelineChart({
           <i className="k-bad" />
           卡点
         </span>
+        {harassWindows.length > 0 && (
+          <span data-testid="tl-legend-harass">
+            <i className="k-harass" />
+            外部骚扰窗口
+          </span>
+        )}
         <button type="button" className="tl-est" onClick={() => setShowAssume((x) => !x)} aria-expanded={showAssume}>
           <Info size={14} aria-hidden /> 估算
         </button>

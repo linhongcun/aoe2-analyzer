@@ -10,6 +10,7 @@ import { productionBuildings, productionTechAge, type ProductionConfig } from '.
 import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData, SimParams } from '../buildSim';
 import { validateSiteDistances } from '../buildSimPhysics';
+import { extractMapGoldRelocateDefaults, validateHarassmentEvents } from '../buildHarassment';
 import type {
   CustomBuildMapContext,
   CustomBuildPlannerContext,
@@ -110,7 +111,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       };
     }
   }
-  const effectiveHasWater = mapContext?.hasWater ?? (goal.mapContext?.hasWater ?? true);
+  const effectiveHasWater = mapContext?.hasWater ?? goal.mapContext?.hasWater ?? true;
 
   const milestones: MilestoneBuildingGoal[] = [];
   const seen = new Set<number>();
@@ -181,7 +182,8 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const effectiveEcoTechs = [...new Set([...addedPrereqs, ...ecoTechs])];
   if (addedPrereqs.length) notes.push(`已自动补入经济科技前置：${addedPrereqs.join('、')}。`);
   if (effectiveEcoTechs.includes(12)) notes.push('轮作（12）已计入流程，当前基础模拟不计农田耗尽，不产生额外采集提速。');
-  if (effectiveEcoTechs.includes(15) && goal.civ === 'Muisca' && targetAge === 4) notes.push('穆伊斯卡到达帝王时代免费获得行会（15），市场手续费自动切至 15%。');
+  if (effectiveEcoTechs.includes(15) && goal.civ === 'Muisca' && targetAge === 4)
+    notes.push('穆伊斯卡到达帝王时代免费获得行会（15），市场手续费自动切至 15%。');
   if (goal.techs?.loom !== undefined && !['none', 'dark', 'feudal'].includes(goal.techs.loom))
     errors.push(err('invalid_tech', 'techs.loom', '织布机时机无效。'));
 
@@ -280,10 +282,13 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const sp = goal.simParams ?? {};
   const siteCheck = validateSiteDistances(sp.siteDistances);
   if (!siteCheck.ok) {
-    errors.push(
-      err('invalid_sim_params', siteCheck.key ? `simParams.siteDistances.${siteCheck.key}` : 'simParams.siteDistances', siteCheck.reasonZh),
-    );
+    errors.push(err('invalid_sim_params', siteCheck.key ? `simParams.siteDistances.${siteCheck.key}` : 'simParams.siteDistances', siteCheck.reasonZh));
   }
+  const harassCheck = validateHarassmentEvents(sp.harassmentEvents);
+  if (!harassCheck.ok) {
+    errors.push(err('invalid_sim_params', 'simParams.harassmentEvents', harassCheck.reasonZh));
+  }
+  const mapGoldDefaults = mapModel ? extractMapGoldRelocateDefaults(mapModel, mapContext?.tier ?? 'typical') : sp.harassmentMapGoldDefaults;
   const simParams: SimParams = {
     walkTiles: sp.walkTiles ?? 4,
     nearTiles: sp.nearTiles ?? 2,
@@ -291,6 +296,8 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     team: sp.team ?? false,
     autoHouses: goal.civ === 'Huns' ? false : (sp.autoHouses ?? true),
     ...(siteCheck.ok && siteCheck.value ? { siteDistances: siteCheck.value } : {}),
+    ...(harassCheck.ok && harassCheck.value ? { harassmentEvents: harassCheck.value } : {}),
+    ...(mapGoldDefaults ? { harassmentMapGoldDefaults: mapGoldDefaults } : {}),
   };
   if (!int(simParams.walkTiles, 1, 10) || !int(simParams.nearTiles, 0, 10) || !(simParams.idleThreshold >= 0 && simParams.idleThreshold <= 30))
     errors.push(err('invalid_sim_params', 'simParams', '模拟距离或闲置阈值越界。'));

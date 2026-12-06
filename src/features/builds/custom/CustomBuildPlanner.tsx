@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
+import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { Trees } from '../../../domain/types';
-import { mapHasWater } from '../../../domain/buildMapEnv';
+import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
+import { extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
 import { Icon } from '../../../shared/ui/Icon';
+import { SandboxHarassmentPanel } from '../SandboxHarassmentPanel';
 import { createCustomBuildCatalog } from './customBuildCatalog';
-import { encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
+import { cloneCustomBuildDraft, encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
 import { ADVANCED_CUSTOM_PRESETS } from './customBuildCodecAdvanced';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
+import { encodeSandboxAbQuery } from './sandboxAbCodec';
 import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
 import type { SavedCustomBuild } from './savedBuildsStore';
 import { SteadyStateCard } from './SteadyStateCard';
@@ -35,11 +39,15 @@ export default function CustomBuildPlanner({
   const planner = useCustomBuildPlanner(core, trees, activeMode);
   const { draft, bundle } = planner;
   const [savedRevision, setSavedRevision] = useState(0);
+  const [hasInvalidHarassment, setHasInvalidHarassment] = useState(false);
   const catalog = useMemo(
     () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId) }),
     [core, trees, draft.civ, draft.targetAge, draft.mapId],
   );
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
+  const mapModel = useMemo(() => (draft.mapId ? (getMapPhysicalModel(draft.mapId) ?? null) : null), [draft.mapId]);
+  const siteDistances = useMemo(() => extractMapSiteDistances(mapModel, draft.tier), [mapModel, draft.tier]);
+  const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(mapModel, draft.tier), [mapModel, draft.tier]);
   const currentResultForCompare = useMemo(
     () => (bundle && encodeCustomBuildQuery(bundle.draft) === encodeCustomBuildQuery(draft) ? bundle.result : null),
     [bundle, draft],
@@ -57,6 +65,19 @@ export default function CustomBuildPlanner({
 
   const handleLockToAb = () => {
     const query = buildAbQueryFromCustomDraft(draft, planner.preservedFuture, planner.unknown);
+    setSp(query, { replace: false });
+  };
+
+  const handleCompareBaseline = () => {
+    const cleanB = { ...cloneCustomBuildDraft(draft), step: null };
+    const cleanA = { ...cloneCustomBuildDraft(draft), step: null, harassmentEvents: [] };
+    const query = encodeSandboxAbQuery({
+      sideA: { kind: 'custom', draft: cleanA },
+      sideB: { kind: 'custom', draft: cleanB },
+      lastChangedKey: 'harassment',
+      preservedFutureParams: planner.preservedFuture,
+      unknownParams: planner.unknown,
+    });
     setSp(query, { replace: false });
   };
 
@@ -105,9 +126,7 @@ export default function CustomBuildPlanner({
       {planner.notices.length > 0 && (
         <div className="cbo-banner is-link" role="status">
           <Icon name="info" />
-          <span>
-            分享链接已自动容错修正：{planner.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。
-          </span>
+          <span>分享链接已自动容错修正：{planner.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。</span>
         </div>
       )}
       {planner.statusMessage && (
@@ -148,10 +167,20 @@ export default function CustomBuildPlanner({
           solving={planner.isSolving}
           hasResult={!!bundle}
           onGenerate={() => {
-            if (!planner.marketLimit.invalid) planner.generate();
+            if (!planner.marketLimit.invalid && !hasInvalidHarassment) planner.generate();
           }}
         />
       </div>
+      <SandboxHarassmentPanel
+        events={draft.harassmentEvents}
+        civ={draft.civ}
+        walkTiles={draft.dist}
+        siteDistances={siteDistances}
+        mapGoldDefaults={mapGoldDefaults}
+        suppressAlert={planner.marketLimit.invalid}
+        onChange={(next) => planner.updateDraft((d) => ({ ...d, harassmentEvents: next }), { autosolve: true })}
+        onInvalidChange={setHasInvalidHarassment}
+      />
       {bundle && (
         <CustomBuildResult
           draft={draft}
@@ -162,13 +191,15 @@ export default function CustomBuildPlanner({
           core={core}
           ctx={ctx}
           hasInvalidSplitInput={planner.hasInvalidSplitInput}
-          suppressAlert={planner.marketLimit.invalid}
+          hasInvalidHarassment={hasInvalidHarassment}
+          suppressAlert={planner.marketLimit.invalid || hasInvalidHarassment}
           updateOverrides={planner.updateOverrides}
           resetOverrides={planner.resetOverrides}
           markSplitInvalid={planner.markSplitInvalid}
           setStep={planner.setStep}
           onEdit={edit}
           onLockToAb={handleLockToAb}
+          onCompareBaseline={handleCompareBaseline}
           onBuildSaved={(_item, meta) => {
             setSavedRevision((n) => n + 1);
             onSavedCountChange?.(meta.total);
