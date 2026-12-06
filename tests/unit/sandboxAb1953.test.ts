@@ -10,7 +10,13 @@ import { canonicalMetaKey, pageKey } from '../../src/domain/sharePage';
 import { compareBuilds } from '../../src/features/builds/custom/buildCompare';
 import { snapshotFromTemplate } from '../../src/features/builds/custom/buildCompareSlots';
 import { CUSTOM_BUILD_PRESETS, resolvePresetDraft, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
-import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery, hasCustomOverrides } from '../../src/features/builds/custom/customBuildCodec';
+import {
+  cloneCustomBuildDraft,
+  decodeCustomBuildQuery,
+  DEFAULT_CUSTOM_BUILD_DRAFT,
+  encodeCustomBuildQuery,
+  hasCustomOverrides,
+} from '../../src/features/builds/custom/customBuildCodec';
 import { goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import {
   calcBasisOfSide,
@@ -37,15 +43,7 @@ const PLANNER_CTX = { core: CORE, trees: trees as unknown as Trees, eco: ECO };
 const RULES_FOR = rulesForCustomBuild(CTX);
 const UPS = Object.fromEntries(CORE.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
 
-const LAND_PRESET_IDS = [
-  'archers-19',
-  'drush-fc',
-  'fast-castle-boom',
-  'fast-castle-knights',
-  'feudal-drush-18',
-  'maa-archers-18',
-  'scouts-18',
-] as const;
+const LAND_PRESET_IDS = ['archers-19', 'drush-fc', 'fast-castle-boom', 'fast-castle-knights', 'feudal-drush-18', 'maa-archers-18', 'scouts-18'] as const;
 
 describe('sandboxAb1953: classicPresetToCustomDraft', () => {
   it.each(LAND_PRESET_IDS)('converts land preset %s into a valid feasible CustomBuildDraft', (boId) => {
@@ -381,8 +379,6 @@ describe('sandboxAb1953: URL codec roundtrip, default-reset encoding, cross-kind
       sideB: defaultB,
       lastChangedKey: null,
       preservedFutureParams: [
-        ['ev', '600:idle:20'],
-        ['b_ev', '600:idle:30'],
         ['tc', '3'],
         ['b_tc', '1'],
         ['hz', '25'],
@@ -478,11 +474,11 @@ describe('sandboxAb1953: URL codec roundtrip, default-reset encoding, cross-kind
   });
 
   it('filters b_* in customBuildCodec RESERVED while preserving future extension keys in order', () => {
-    const raw = new URLSearchParams('mode=custom&civ=Franks&b_civ=Bengalis&ev=300:raid&hz=25&x=keep');
+    const raw = new URLSearchParams('mode=custom&civ=Franks&b_civ=Bengalis&tc=3&hz=25&x=keep');
     const decoded = decodeCustomBuildQuery(raw, RULES_FOR);
     expect(decoded.unknown).toEqual([['x', 'keep']]);
     expect(decoded.preservedFutureParams).toEqual([
-      ['ev', '300:raid'],
+      ['tc', '3'],
       ['hz', '25'],
     ]);
     const encoded = encodeCustomBuildQuery(decoded.draft, {
@@ -491,10 +487,10 @@ describe('sandboxAb1953: URL codec roundtrip, default-reset encoding, cross-kind
     });
     const outSp = new URLSearchParams(encoded);
     expect(outSp.has('b_civ')).toBe(false);
-    expect(outSp.get('ev')).toBe('300:raid');
+    expect(outSp.get('tc')).toBe('3');
     expect(outSp.get('hz')).toBe('25');
     expect(outSp.get('x')).toBe('keep');
-    expect(SANDBOX_AB_B_KEYS).toHaveLength(18);
+    expect(SANDBOX_AB_B_KEYS).toHaveLength(19);
   });
 
   it('pageKey and canonicalMetaKey keep /sandbox for mode=ab and legacy /builds', () => {

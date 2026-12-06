@@ -169,15 +169,18 @@
 
 .sbx-kpi-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 4px var(--space-2);
+  min-width: 0;
 }
 
 .sbx-kpi-label {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--color-muted);
+  white-space: nowrap;
 }
 
 .sbx-kpi-delta {
@@ -185,6 +188,8 @@
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
   font-weight: 700;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .sbx-kpi-delta.is-good {
@@ -747,6 +752,10 @@
   .sbx-kpi-card.is-primary {
     grid-column: 1 / -1;
   }
+  .sbx-kpi-head {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
   .sbx-b-toggle {
     display: flex;
   }
@@ -765,8 +774,11 @@
     padding: 6px 10px;
   }
   .sbx-kpi-card {
-    padding: 8px 10px;
+    padding: 8px;
     gap: 4px;
+  }
+  .sbx-kpi-delta {
+    padding: 2px 6px;
   }
   .sbx-env-fold {
     margin-top: var(--space-2);

@@ -1,6 +1,7 @@
 /** 自定义开局 UI 与纯领域求解引擎之间的唯一适配边界。 */
 import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
+import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { Res } from '../../../domain/buildSim';
 import { extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
 import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
@@ -47,10 +48,7 @@ function clonePlannerOverrides(ov: CustomBuildOverrides): CustomBuildOverrides {
 }
 
 function productionRowsFromDraft(draft: CustomBuildDraft): ProductionGoalRow[] {
-  return [
-    ...(draft.tcVillagers > 0 ? [{ unitId: 83, buildingId: 109, count: draft.tcVillagers }] : []),
-    ...draft.militaryProduction.map((x) => ({ ...x })),
-  ];
+  return [...(draft.tcVillagers > 0 ? [{ unitId: 83, buildingId: 109, count: draft.tcVillagers }] : []), ...draft.militaryProduction.map((x) => ({ ...x }))];
 }
 
 /** 表单草稿到领域目标；经济科技显式透传，停农纯军事时过滤 count 为 0 的 TC 行。 */
@@ -71,6 +69,8 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
       }
     : { herd: 'sheep' as const, sheep: 8, boar: 2, berries: 6, deerCount: draft.deer };
   const siteDistances = model ? extractMapSiteDistances(model, draft.tier) : undefined;
+  const harassmentMapGoldDefaults = extractMapGoldRelocateDefaults(model, draft.tier);
+  const harassmentEvents = cloneHarassmentEvents(draft.harassmentEvents);
   return {
     schemaVersion: CUSTOM_BUILD_SCHEMA_VERSION,
     civ: draft.civ,
@@ -80,7 +80,14 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
     maintenance: { includeHouses: draft.maintenance, includeFarmReseed: draft.maintenance },
     techs: { loom: draft.loom, ecoTechs: [...draft.ecoTechs] },
     mapFood,
-    simParams: { walkTiles: draft.dist, nearTiles: 2, autoHouses: draft.house, ...(siteDistances ? { siteDistances } : {}) },
+    simParams: {
+      walkTiles: draft.dist,
+      nearTiles: 2,
+      autoHouses: draft.house,
+      ...(siteDistances ? { siteDistances } : {}),
+      ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}),
+      ...(harassmentMapGoldDefaults ? { harassmentMapGoldDefaults } : {}),
+    },
     overrides: clonePlannerOverrides(draft.overrides),
     ...(model
       ? {
@@ -133,6 +140,7 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
     overrides: clonePlannerOverrides(g.overrides ?? {}),
     market: cloneMarketGoal(g.market),
     feudalTransition: g.targetAge === 3 ? cloneFeudalTransition(g.feudalTransition) : null,
+    harassmentEvents: cloneHarassmentEvents(sim.harassmentEvents),
   };
 }
 
@@ -145,10 +153,7 @@ export function planDraft(ctx: PlannerContext, draft: CustomBuildDraft): CustomB
 }
 
 /** 表单右侧稳态实时预览；不复制稳态公式，直接消费领域同源实现。 */
-export function previewSteadyState(
-  ctx: PlannerContext,
-  draft: CustomBuildDraft,
-): { ok: true; steady: SteadyStateSummary } | { ok: false; errors: string[] } {
+export function previewSteadyState(ctx: PlannerContext, draft: CustomBuildDraft): { ok: true; steady: SteadyStateSummary } | { ok: false; errors: string[] } {
   const validation = validateDraft(ctx, draft);
   if (!validation.ok) return { ok: false, errors: validation.errors.map((x) => x.messageZh) };
   const context = plannerCtx(ctx);
@@ -196,10 +201,7 @@ export function recommendationsFromResult(result: CustomBuildPlanResult): Baseli
     phaseSplits.castle = imperialClick ?? landing;
     phaseSplits.imperial = landing;
   }
-  const impAddedFallback = Math.max(
-    0,
-    (result.milestones?.imperialClick?.pop.villagers ?? 32) - (result.milestones?.castleClick?.pop.villagers ?? 28),
-  );
+  const impAddedFallback = Math.max(0, (result.milestones?.imperialClick?.pop.villagers ?? 32) - (result.milestones?.castleClick?.pop.villagers ?? 28));
   return {
     feudalClickVils: chosen?.feudalClickVils ?? last?.feudalClickVils ?? result.order?.target.vils ?? 25,
     feudalAddedVils: chosen?.feudalAddedVils ?? last?.feudalAddedVils ?? 0,
@@ -220,6 +222,7 @@ export function stripDraftOverrides(draft: CustomBuildDraft): CustomBuildDraft {
     ecoTechs: [...draft.ecoTechs],
     market: cloneMarketGoal(draft.market),
     feudalTransition: cloneFeudalTransition(draft.feudalTransition),
+    harassmentEvents: cloneHarassmentEvents(draft.harassmentEvents),
   };
 }
 

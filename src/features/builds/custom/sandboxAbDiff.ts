@@ -4,22 +4,13 @@
  */
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
+import { cloneHarassmentEvents, encodeHarassmentParam, summarizeHarassmentEvents } from '../../../domain/buildHarassment';
 import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
 import type { CustomBuildOverrides, CustomMarketGoal, CustomPhase, FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
 import { freeProductionTechs } from '../../../domain/production';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
-import {
-  cloneCustomBuildDraft,
-  type CustomBuildDraft,
-  type MilestoneGoalRow,
-  type ProductionGoalRow,
-} from './customBuildCodec';
-import {
-  ECO_TECH_IDS,
-  normalizeCatalogBuilding,
-  reconcileDraftForCivAge,
-  type CustomPlannerDataContext,
-} from './customBuildCatalog';
+import { cloneCustomBuildDraft, type CustomBuildDraft, type MilestoneGoalRow, type ProductionGoalRow } from './customBuildCodec';
+import { ECO_TECH_IDS, normalizeCatalogBuilding, reconcileDraftForCivAge, type CustomPlannerDataContext } from './customBuildCatalog';
 import { cloneFeudalTransition, cloneMarketGoal } from './customBuildCodecAdvanced';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
 import { cloneSandboxSide } from './sandboxAbPresets';
@@ -122,8 +113,7 @@ const sameBuildings = (a: readonly MilestoneGoalRow[], b: readonly MilestoneGoal
 };
 
 const sameMilitary = (a: readonly ProductionGoalRow[], b: readonly ProductionGoalRow[]) =>
-  a.length === b.length &&
-  a.every((v, i) => v.unitId === b[i]!.unitId && v.buildingId === b[i]!.buildingId && v.count === b[i]!.count);
+  a.length === b.length && a.every((v, i) => v.unitId === b[i]!.unitId && v.buildingId === b[i]!.buildingId && v.count === b[i]!.count);
 
 const sameFt = (a: FeudalTransitionGoal | null, b: FeudalTransitionGoal | null) => {
   if (!a && !b) return true;
@@ -455,8 +445,18 @@ export function diffSandboxInputs(
     }
   }
 
-  const effectiveLastKey =
-    lastChangedKey && rawItems.some((item) => item.key === lastChangedKey) ? lastChangedKey : (rawItems.at(-1)?.key ?? null);
+  const evA = sideA.kind === 'preset' ? (sideA.harassmentEvents ?? []) : sideA.draft.harassmentEvents;
+  const evB = sideB.kind === 'preset' ? (sideB.harassmentEvents ?? []) : sideB.draft.harassmentEvents;
+  if (encodeHarassmentParam(evA) !== encodeHarassmentParam(evB)) {
+    rawItems.push({
+      key: 'harassment',
+      labelZh: '外部骚扰情景',
+      valueA: summarizeHarassmentEvents(evA),
+      valueB: summarizeHarassmentEvents(evB),
+    });
+  }
+
+  const effectiveLastKey = lastChangedKey && rawItems.some((item) => item.key === lastChangedKey) ? lastChangedKey : (rawItems.at(-1)?.key ?? null);
   const items: SandboxInputDiffItem[] = rawItems.map((item) => ({
     ...item,
     isLastChanged: rawItems.length >= 2 && item.key === effectiveLastKey,
@@ -506,7 +506,8 @@ export function keepOnlyLastChangedVar(ctx: CustomPlannerDataContext, state: San
   const keepKey = diff.keepableKey;
 
   if (state.sideA.kind === 'preset' && state.sideB.kind === 'preset') {
-    const nextB = { ...state.sideA };
+    const baseEv = cloneHarassmentEvents(state.sideA.harassmentEvents);
+    const nextB = { ...state.sideA, ...(baseEv.length ? { harassmentEvents: baseEv } : { harassmentEvents: undefined }) };
     if (keepKey === 'boId') nextB.boId = state.sideB.boId;
     else if (keepKey === 'civ') nextB.civ = state.sideB.civ;
     else if (keepKey === 'mapEnv') {
@@ -514,6 +515,10 @@ export function keepOnlyLastChangedVar(ctx: CustomPlannerDataContext, state: San
       nextB.tier = state.sideB.tier;
     } else if (keepKey === 'dist') nextB.dist = state.sideB.dist;
     else if (keepKey === 'house') nextB.house = state.sideB.house;
+    else if (keepKey === 'harassment') {
+      const evB = cloneHarassmentEvents(state.sideB.harassmentEvents);
+      nextB.harassmentEvents = evB.length ? evB : undefined;
+    }
     return {
       state: { ...state, sideB: nextB, lastChangedKey: keepKey },
       notices: [],
@@ -542,6 +547,7 @@ export function keepOnlyLastChangedVar(ctx: CustomPlannerDataContext, state: San
     else if (keepKey === 'market') nextDraft.market = cloneMarketGoal(b.market);
     else if (keepKey === 'maintenance') nextDraft.maintenance = b.maintenance;
     else if (keepKey === 'overrides') nextDraft.overrides = cloneCustomBuildDraft(b).overrides;
+    else if (keepKey === 'harassment') nextDraft.harassmentEvents = cloneHarassmentEvents(b.harassmentEvents);
 
     let finalDraft = nextDraft;
     let notices: string[] = [];

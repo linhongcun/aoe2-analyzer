@@ -3,14 +3,11 @@
  * 零 React 依赖，可独立单测；仅位于懒加载自定义分包内。
  */
 import { buildOrders } from '../../../data/buildOrders';
+import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
+import { cloneHarassmentEvents } from '../../../domain/buildHarassment';
 import { detectWaterDependencies } from '../../../domain/buildMapEnv';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import {
-  countDraftOverrides,
-  resolveCompareSlot,
-  snapshotFromTemplate,
-  type CompareSlotSnapshot,
-} from './buildCompareSlots';
+import { countDraftOverrides, resolveCompareSlot, snapshotFromTemplate, type CompareSlotSnapshot } from './buildCompareSlots';
 import {
   cloneCustomBuildDraft,
   DEFAULT_CUSTOM_BUILD_DRAFT,
@@ -22,11 +19,7 @@ import {
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, type CustomPlannerDataContext } from './customBuildCatalog';
 import type { PlannerContext } from './plannerAdapter';
-import type {
-  SandboxCalcBasis,
-  SandboxPresetConversionResult,
-  SandboxSideConfig,
-} from './sandboxAbTypes';
+import type { SandboxCalcBasis, SandboxPresetConversionResult, SandboxSideConfig } from './sandboxAbTypes';
 
 export interface ClassicPresetEnvInput {
   readonly civ: string;
@@ -35,6 +28,7 @@ export interface ClassicPresetEnvInput {
   readonly herd?: MapHerdPresetId;
   readonly dist: number;
   readonly house: boolean;
+  readonly harassmentEvents?: readonly HarassmentEvent[];
 }
 
 interface PresetConversionSpec {
@@ -146,11 +140,7 @@ export function isClassicPresetConvertible(boId: string): boolean {
   return Object.hasOwn(PRESET_CONVERSION_SPECS, boId);
 }
 
-export function classicPresetToCustomDraft(
-  ctx: CustomPlannerDataContext,
-  boId: string,
-  env: ClassicPresetEnvInput,
-): SandboxPresetConversionResult {
+export function classicPresetToCustomDraft(ctx: CustomPlannerDataContext, boId: string, env: ClassicPresetEnvInput): SandboxPresetConversionResult {
   const order = buildOrders.find((b) => b.id === boId);
   if (!order) {
     return {
@@ -201,6 +191,7 @@ export function classicPresetToCustomDraft(
     overrides: {},
     market: { strategy: 'none' },
     feudalTransition: spec.feudalTransition ? { ...spec.feudalTransition } : null,
+    harassmentEvents: cloneHarassmentEvents(env.harassmentEvents),
   };
   const reconciled = reconcileDraftForCivAge(ctx, raw);
   return {
@@ -229,7 +220,8 @@ export function calcBasisOfSide(side: SandboxSideConfig): SandboxCalcBasis {
 
 export function cloneSandboxSide(side: SandboxSideConfig): SandboxSideConfig {
   if (side.kind === 'preset') {
-    return { ...side };
+    const ev = cloneHarassmentEvents(side.harassmentEvents);
+    return { ...side, ...(ev.length ? { harassmentEvents: ev } : { harassmentEvents: undefined }) };
   }
   return {
     ...side,
@@ -245,6 +237,7 @@ export function snapshotFromSandboxSide(ctx: PlannerContext, side: SandboxSideCo
       tier: side.tier,
       dist: side.dist,
       house: side.house,
+      harassmentEvents: side.harassmentEvents,
     });
   }
   return resolveCompareSlot({

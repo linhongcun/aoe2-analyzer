@@ -1,11 +1,8 @@
 /** 自定义开局分享链接编解码：固定键序、缺省省略、单项容错。 */
-import type {
-  CustomBuildOverrides,
-  CustomMarketGoal,
-  CustomPhase,
-  CustomPhaseSplits,
-  FeudalTransitionGoal,
-} from '../../../domain/customBuildPlanner';
+import type { CustomBuildOverrides, CustomMarketGoal, CustomPhase, CustomPhaseSplits, FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
+import { getMapPhysicalModel } from '../../../data/mapModels';
+import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
+import { cloneHarassmentEvents, decodeHarassmentParam, encodeHarassmentParam, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { Res } from '../../../domain/buildSim';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { FISHING_SHIP_UNIT_ID, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
@@ -51,6 +48,7 @@ export interface CustomBuildDraft {
   overrides: CustomBuildOverrides;
   market: CustomMarketGoal;
   feudalTransition: FeudalTransitionGoal | null;
+  harassmentEvents: HarassmentEvent[];
 }
 
 export interface CustomBuildCodecRules {
@@ -75,8 +73,8 @@ interface CustomBuildDecodeResult {
   shouldCleanHerd: boolean;
 }
 
-const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd'] as const;
-const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov']);
+const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev'] as const;
+const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'ev']);
 const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
 const RESERVED = new Set<string>(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
@@ -103,13 +101,12 @@ export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   overrides: {},
   market: DEFAULT_CUSTOM_MARKET,
   feudalTransition: null,
+  harassmentEvents: [],
 };
 
 const cloneOverrides = (ov: CustomBuildOverrides): CustomBuildOverrides => ({
   ...ov,
-  phaseSplits: Object.fromEntries(
-    Object.entries(ov.phaseSplits ?? {}).map(([phase, split]) => [phase, { ...(split ?? {}) }]),
-  ) as CustomPhaseSplits,
+  phaseSplits: Object.fromEntries(Object.entries(ov.phaseSplits ?? {}).map(([phase, split]) => [phase, { ...(split ?? {}) }])) as CustomPhaseSplits,
 });
 export const cloneCustomBuildDraft = (draft: CustomBuildDraft): CustomBuildDraft => ({
   ...draft,
@@ -119,6 +116,7 @@ export const cloneCustomBuildDraft = (draft: CustomBuildDraft): CustomBuildDraft
   overrides: cloneOverrides(draft.overrides),
   market: cloneMarketGoal(draft.market),
   feudalTransition: cloneFeudalTransition(draft.feudalTransition),
+  harassmentEvents: cloneHarassmentEvents(draft.harassmentEvents),
 });
 
 const intAt = (raw: string | null, min: number, max: number): number | null => {
@@ -126,7 +124,11 @@ const intAt = (raw: string | null, min: number, max: number): number | null => {
   const n = Number(raw);
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 };
-const tupleRows = (raw: string): string[] => raw.split(',').map((x) => x.trim()).filter(Boolean);
+const tupleRows = (raw: string): string[] =>
+  raw
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
 const uniqNotice = (list: string[], text: string) => {
   if (!list.includes(text)) list.push(text);
 };
@@ -145,7 +147,10 @@ function decodeOverrides(raw: string | null, notices: string[]): CustomBuildOver
     gd: ['goldStartVil', 4, 60],
     hb: ['heavyBuilders', 1, 12],
   };
-  for (const item of raw.split(',').map((x) => x.trim()).filter(Boolean)) {
+  for (const item of raw
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)) {
     const sep = item.indexOf(':');
     const key = sep >= 0 ? item.slice(0, sep) : item;
     const value = sep >= 0 ? item.slice(sep + 1) : '';
@@ -368,6 +373,10 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     notices,
   );
   const market = decodeMarketParam(sp.get('mkt'), notices);
+  const mapModel = mapId ? getMapPhysicalModel(mapId) : null;
+  const supportsThirdGold = extractMapGoldRelocateDefaults(mapModel, tier)?.thirdGoldToTcTiles != null;
+  const evDecoded = decodeHarassmentParam(sp.get('ev'), { supportsThirdGold });
+  for (const n of evDecoded.notices) uniqNotice(notices, n);
 
   return {
     draft: {
@@ -389,6 +398,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       overrides: decodeOverrides(sp.get('ov'), notices),
       market,
       feudalTransition,
+      harassmentEvents: evDecoded.events,
     },
     notices,
     unknown,
@@ -461,6 +471,8 @@ export function encodeCustomBuildQuery(
   if (draft.step !== null) sp.set('step', String(draft.step + 1));
   const ov = encodeOverrides(draft.overrides);
   if (ov) sp.set('ov', ov);
+  const evStr = encodeHarassmentParam(draft.harassmentEvents);
+  if (evStr) sp.set('ev', evStr);
   for (const [key, value] of options.preservedFutureParams ?? []) {
     if (FUTURE_EXTENSION_KEY_SET.has(key)) sp.append(key, value);
   }

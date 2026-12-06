@@ -3,11 +3,23 @@ import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
+import type { BuildOrder } from '../../../domain/buildOrder';
+import type { BuildHarassmentReport, HarassmentEvent } from '../../../domain/buildHarassmentTypes';
+import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import { formatMapEnvLabel, extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
 import { isMapHerdPresetId } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { evaluateBuildMineDepletion, type BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
-import { MODEL_VERSION, simulateBuild, type BuildTimeline, type Res, type Stock, type UpgradeData } from '../../../domain/buildSim';
+import {
+  MODEL_VERSION,
+  simulateBuild,
+  type BuildTimeline,
+  type Res,
+  type SimParams,
+  type SimulateBuildCustom,
+  type Stock,
+  type UpgradeData,
+} from '../../../domain/buildSim';
 import { simSupport } from '../../../domain/simSupport';
 import {
   planCustomBuild,
@@ -22,6 +34,14 @@ import type { CustomBuildDraft } from './customBuildCodec';
 import { planDraft, type PlannerContext } from './plannerAdapter';
 import { currentDataPatchLabel, isSavedBuildVersionMismatch, type SavedCustomBuild } from './savedBuildsStore';
 
+export type CompareMilestoneState =
+  | { readonly state: 'reached'; readonly atSec: number }
+  | { readonly state: 'not_reached' }
+  | { readonly state: 'not_applicable' }
+  | { readonly state: 'beyond_window'; readonly windowEndSec: number };
+
+export type CompareMilestoneBadgeKind = 'not_reached' | 'not_applicable' | 'beyond_window';
+
 export type CompareSlotSource =
   | { kind: 'current' }
   | { kind: 'saved'; id: string }
@@ -33,6 +53,7 @@ export type CompareSlotSource =
       tier?: DistanceTier;
       dist?: number;
       house?: boolean;
+      harassmentEvents?: readonly HarassmentEvent[];
     }
   | { kind: 'sandbox_custom'; draft: CustomBuildDraft; label?: string; savedId?: string };
 
@@ -69,6 +90,21 @@ export interface CompareSlotSnapshot {
   market: { enabled: boolean; executedLots: number; fee: number | null; netDelta: Stock };
   stockAtTarget: { stepNumber: number; pointLabel: string; values: Stock } | null;
   villagers: { basis: 'steady' | 'template-step'; basisLabel: string; split: Record<Res, number> };
+  harassmentEvents?: readonly HarassmentEvent[];
+  harassmentReport?: BuildHarassmentReport | null;
+  ageClicks?: { feudal: number | null; castle: number | null; imperial: number | null };
+  milestoneStates?: {
+    buildingDone: CompareMilestoneState;
+    firstUnitDone: CompareMilestoneState;
+  };
+  observationEndAt?: number;
+  marketMissingReason?: string | null;
+  replayContext?: {
+    readonly order: BuildOrder;
+    readonly simCiv: string;
+    readonly simParams: Partial<SimParams>;
+    readonly custom?: SimulateBuildCustom;
+  };
 }
 
 export type CompareTone = 'good' | 'warn' | 'neutral';
@@ -81,6 +117,8 @@ export interface CompareMetricRow {
   diff: string;
   tone: CompareTone;
   note?: string;
+  badgeA?: CompareMilestoneBadgeKind;
+  badgeB?: CompareMilestoneBadgeKind;
 }
 
 export type BuiltinCompareMetricGroupId = 'mineCap' | 'ages' | 'clickPop' | 'milestones' | 'idle' | 'market' | 'stock' | 'villagers';
@@ -195,6 +233,28 @@ function snapshotFromCustom(
   const ovCount = countDraftOverrides(goal.overrides);
   const resolvedBasis = calcBasisLabel ?? (ovCount > 0 ? `自由推演 · 含手动微调（${ovCount} 项）` : '自由推演 · 引擎求解');
 
+  const obsEnd = res.trace?.observationEndAt ?? tl?.steps.at(-1)?.doneAt ?? 0;
+  const hasTimeout = Boolean(tl?.anomalies.some((a) => a.type === 'timeout'));
+  const targetReachAt = m?.targetAgeReachedAt ?? null;
+  const hasBuildingGoal = (goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).length > 0;
+  const buildingDoneState: CompareMilestoneState = !hasBuildingGoal
+    ? { state: 'not_applicable' }
+    : m?.milestonesCompletedAt != null
+      ? { state: 'reached', atSec: m.milestonesCompletedAt }
+      : hasTimeout || tl === null || targetReachAt === null
+        ? { state: 'not_reached' }
+        : { state: 'beyond_window', windowEndSec: obsEnd };
+  const hasFirstUnitGoal = goal.steadyProduction.some((x) => x.unitId !== 83);
+  const firstUnitDoneState: CompareMilestoneState = !hasFirstUnitGoal
+    ? { state: 'not_applicable' }
+    : m?.firstUnitDoneAt != null
+      ? { state: 'reached', atSec: m.firstUnitDoneAt }
+      : hasTimeout || tl === null || targetReachAt === null
+        ? { state: 'not_reached' }
+        : { state: 'beyond_window', windowEndSec: obsEnd };
+  const marketMissingReason = tl?.marketFailures?.find((f) => f.reason === 'missing_market')?.reasonZh ?? null;
+  const harassmentEvents = cloneHarassmentEvents(goal.simParams?.harassmentEvents);
+
   return {
     source,
     kind,
@@ -219,12 +279,17 @@ function snapshotFromCustom(
     },
     mineReport,
     ages: { feudal: m?.feudalReach?.at ?? null, castle: m?.castleReach?.at ?? null, imperial: m?.imperialReach?.at ?? null },
+    ageClicks: { feudal: m?.feudalClick?.at ?? null, castle: m?.castleClick?.at ?? null, imperial: m?.imperialClick?.at ?? null },
     clickPops: { feudal: m?.feudalClick?.pop ?? null, castle: m?.castleClick?.pop ?? null, imperial: m?.imperialClick?.pop ?? null },
     milestones: {
       buildingStartAt: m?.milestonesStartedAt ?? null,
       buildingDoneAt: m?.milestonesCompletedAt ?? null,
       feudalLastUnitDoneAt: m?.feudalTransition?.lastUnitDoneAt ?? null,
       imperialFirstUnitDoneAt: targetAge === 4 ? (m?.fastImperial?.firstUnitDoneAt ?? null) : null,
+    },
+    milestoneStates: {
+      buildingDone: buildingDoneState,
+      firstUnitDone: firstUnitDoneState,
     },
     tcIdleSec: tl?.tcIdleTotal ?? 0,
     bottleneckCount: bottlenecks,
@@ -238,6 +303,19 @@ function snapshotFromCustom(
       ? { stepNumber: targetSnap.stepIndex + 1, pointLabel: `到${AGE_LABEL[targetAge]}约 ${mmss(targetSnap.at)}`, values: targetSnap.stock }
       : null,
     villagers: { basis: 'steady', basisLabel: '自定义稳态目标分民', split: { ...landing } },
+    harassmentEvents,
+    harassmentReport: tl?.harassmentReport ?? null,
+    observationEndAt: obsEnd,
+    marketMissingReason,
+    replayContext:
+      res.order && tl
+        ? {
+            order: res.order,
+            simCiv: res.civSupport?.simulatedEcoCiv ?? goal.civ,
+            simParams: goal.simParams ?? {},
+            ...(res.simOptions ? { custom: res.simOptions } : {}),
+          }
+        : undefined,
   };
 }
 
@@ -250,6 +328,7 @@ export interface TemplateSnapshotEnv {
   readonly tier?: DistanceTier;
   readonly dist?: number;
   readonly house?: boolean;
+  readonly harassmentEvents?: readonly HarassmentEvent[];
 }
 
 export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string, env?: TemplateSnapshotEnv): CompareSlotSnapshot | null {
@@ -264,11 +343,20 @@ export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: str
   const autoHouses = env?.house ?? true;
   const siteDistances = extractMapSiteDistances(mapModel, tier);
   const mineCaps = mapNominalMineCaps(mapModel);
-  const simParams = siteDistances ? { walkTiles, autoHouses, siteDistances } : { walkTiles, autoHouses };
-  const tl = simulateBuild(bo, simCiv, ctx.eco ?? ECO, buildUpgrades(ctx), simParams, {
+  const harassmentEvents = cloneHarassmentEvents(env?.harassmentEvents);
+  const harassmentMapGoldDefaults = extractMapGoldRelocateDefaults(mapModel, tier);
+  const simParams: Partial<SimParams> = {
+    walkTiles,
+    autoHouses,
+    ...(siteDistances ? { siteDistances } : {}),
+    ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}),
+    ...(harassmentMapGoldDefaults ? { harassmentMapGoldDefaults } : {}),
+  };
+  const runOpts: SimulateBuildCustom = {
     includeAgeClickPop: true,
     ...(mineCaps ? { mineCaps } : {}),
-  });
+  };
+  const tl = simulateBuild(bo, simCiv, ctx.eco ?? ECO, buildUpgrades(ctx), simParams, runOpts);
   const mineReport =
     mapModel && tl.mineralExtraction
       ? evaluateBuildMineDepletion({
@@ -290,9 +378,19 @@ export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: str
   const stepAt = snap?.at ?? fallbackStep?.doneAt ?? 0;
   const split = snap?.villagers ?? fallbackStep?.villagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
   const bottlenecks = tl.anomalies.filter((a) => (a.waitSec ?? a.to - a.from) >= 2).length;
+  const obsEnd = fallbackStep?.doneAt ?? 0;
 
   return {
-    source: { kind: 'template', boId, civ, mapId, tier, dist: walkTiles, house: autoHouses },
+    source: {
+      kind: 'template',
+      boId,
+      civ,
+      mapId,
+      tier,
+      dist: walkTiles,
+      house: autoHouses,
+      ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}),
+    },
     kind: 'template',
     label: `${bo.name.zh}（${civZhOf(civ)}）`,
     calcBasisLabel: '经典步骤实算',
@@ -311,8 +409,13 @@ export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: str
     },
     mineReport,
     ages: { feudal: ageOf('feudal')?.reachAt ?? null, castle: ageOf('castle')?.reachAt ?? null, imperial: ageOf('imperial')?.reachAt ?? null },
+    ageClicks: { feudal: ageOf('feudal')?.clickAt ?? null, castle: ageOf('castle')?.clickAt ?? null, imperial: ageOf('imperial')?.clickAt ?? null },
     clickPops: { feudal: popOf('feudal'), castle: popOf('castle'), imperial: popOf('imperial') },
     milestones: { buildingStartAt: null, buildingDoneAt: null, feudalLastUnitDoneAt: null, imperialFirstUnitDoneAt: null },
+    milestoneStates: {
+      buildingDone: { state: 'not_applicable' },
+      firstUnitDone: { state: 'not_applicable' },
+    },
     tcIdleSec: tl.tcIdleTotal,
     bottleneckCount: bottlenecks,
     market: { enabled: false, executedLots: 0, fee: null, netDelta: { food: 0, wood: 0, gold: 0, stone: 0 } },
@@ -321,6 +424,16 @@ export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: str
       basis: 'template-step',
       basisLabel: `社区模板第 ${stepNum} 步（约 ${mmss(stepAt)}）实际分民`,
       split: { food: split.food, wood: split.wood, gold: split.gold, stone: split.stone },
+    },
+    harassmentEvents,
+    harassmentReport: tl.harassmentReport ?? null,
+    observationEndAt: obsEnd,
+    marketMissingReason: null,
+    replayContext: {
+      order: bo,
+      simCiv,
+      simParams,
+      custom: runOpts,
     },
   };
 }
@@ -367,5 +480,6 @@ export function resolveCompareSlot(input: {
     tier: source.tier ?? 'typical',
     dist: source.dist ?? 4,
     house: source.house ?? true,
+    harassmentEvents: source.harassmentEvents,
   });
 }

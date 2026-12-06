@@ -21,6 +21,8 @@ export function sandboxClassicAbPath(input: {
   readonly tier?: DistanceTier;
   readonly dist?: number;
   readonly house?: boolean;
+  readonly ev?: string | null;
+  readonly bEv?: string | null;
 }): string {
   const params = new URLSearchParams();
   params.set('mode', 'ab');
@@ -35,5 +37,7 @@ export function sandboxClassicAbPath(input: {
   }
   if (input.dist !== undefined && input.dist !== 4) params.set('dist', String(input.dist));
   if (input.house === false) params.set('house', '0');
+  if (input.ev) params.set('ev', input.ev);
+  if (input.bEv !== undefined && input.bEv !== null) params.set('b_ev', input.bEv);
   return `/sandbox?${params}`;
 }

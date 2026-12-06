@@ -2,12 +2,14 @@
 import { useMemo, useState } from 'react';
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
-import { MAP_MODELS } from '../../../data/mapModels';
+import { getMapPhysicalModel, MAP_MODELS } from '../../../data/mapModels';
 import { missingCoreUnits } from '../../../domain/buildFeasibility';
-import { BUILD_MAP_TIER_LABELS, mapHasWater } from '../../../domain/buildMapEnv';
+import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
+import { BUILD_MAP_TIER_LABELS, extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
+import { SandboxHarassmentPanel } from '../SandboxHarassmentPanel';
 import { createCustomBuildCatalog, type CustomPlannerDataContext } from './customBuildCatalog';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
@@ -30,6 +32,7 @@ export function SandboxAbControlsB({
   recommendedFeudalAdded,
   onPatchPresetB,
   onPatchCustomB,
+  onHarassmentInvalidChange,
 }: {
   ctx: CustomPlannerDataContext;
   sideB: SandboxSideConfig;
@@ -41,6 +44,7 @@ export function SandboxAbControlsB({
     changedKey: SandboxDiffKey,
   ) => void;
   onPatchCustomB: (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, changedKey: SandboxDiffKey) => void;
+  onHarassmentInvalidChange?: (invalid: boolean) => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const changedKeys = useMemo(() => new Set(diff.items.map((x) => x.key)), [diff.items]);
@@ -64,6 +68,10 @@ export function SandboxAbControlsB({
   const curMapId = sideB.kind === 'preset' ? sideB.mapId : sideB.draft.mapId;
   const curTier = sideB.kind === 'preset' ? sideB.tier : sideB.draft.tier;
   const curDist = sideB.kind === 'preset' ? sideB.dist : sideB.draft.dist;
+  const curHarassment = sideB.kind === 'preset' ? (sideB.harassmentEvents ?? []) : sideB.draft.harassmentEvents;
+  const curMapModel = useMemo(() => (curMapId ? (getMapPhysicalModel(curMapId) ?? null) : null), [curMapId]);
+  const bSiteDistances = useMemo(() => extractMapSiteDistances(curMapModel, curTier), [curMapModel, curTier]);
+  const bMapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(curMapModel, curTier), [curMapModel, curTier]);
   const missingPresetUnits = useMemo(() => {
     if (sideB.kind !== 'preset' || sideB.civ === 'Generic') return [];
     const order = buildOrders.find((b) => b.id === sideB.boId);
@@ -260,6 +268,29 @@ export function SandboxAbControlsB({
             )}
           </div>
         )}
+
+        <div className={fieldCls('harassment')} data-testid="sbx-b-harassment-group">
+          <div className="sbx-ctrl-head">
+            <span className="sbx-ctrl-label">外部骚扰情景</span>
+            {changedTag('harassment')}
+          </div>
+          <SandboxHarassmentPanel
+            compact
+            events={curHarassment}
+            civ={curCiv}
+            walkTiles={curDist}
+            siteDistances={bSiteDistances}
+            mapGoldDefaults={bMapGoldDefaults}
+            onChange={(next) => {
+              if (sideB.kind === 'preset') {
+                onPatchPresetB((p) => ({ ...p, harassmentEvents: next.length > 0 ? next : undefined }), 'harassment');
+              } else {
+                onPatchCustomB((d) => ({ ...d, harassmentEvents: next }), 'harassment');
+              }
+            }}
+            onInvalidChange={onHarassmentInvalidChange}
+          />
+        </div>
 
         {customDraft && catalog && (
           <SandboxAbControlsBCustom
