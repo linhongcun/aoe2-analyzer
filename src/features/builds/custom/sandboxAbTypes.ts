@@ -66,7 +66,8 @@ export type SandboxDiffKey =
   | 'market'
   | 'maintenance'
   | 'overrides'
-  | 'harassment';
+  | 'harassment'
+  | 'horizon';
 
 export type SandboxExperimentStatus = 'identical' | 'single' | 'multi';
 
@@ -125,7 +126,7 @@ export interface SandboxKeepOnlyResult {
   readonly notices: readonly string[];
 }
 
-/** 对照组 B 增量 URL 键白名单（19 键，含 issue 1954 的 b_ev），由冷载入口与编解码层共用。 */
+/** 对照组 B 增量 URL 键白名单（20 键，含 issue 1954 的 b_ev 与 issue 1955 的 b_hz），由冷载入口与编解码层共用。 */
 export const SANDBOX_AB_B_KEYS = Object.freeze([
   'b_kind',
   'b_bo',
@@ -146,9 +147,10 @@ export const SANDBOX_AB_B_KEYS = Object.freeze([
   'b_house',
   'b_ov',
   'b_ev',
+  'b_hz',
 ] as const);
 export type SandboxAbBKey = (typeof SANDBOX_AB_B_KEYS)[number];
 
-/** 预留给下游 issue 1955（tc/b_tc、hz/b_hz）的 URL 参数白名单 */
-export const SANDBOX_FUTURE_EXTENSION_KEYS = Object.freeze(['tc', 'b_tc', 'hz', 'b_hz'] as const);
+/** 保留透传的未来扩展 URL 参数白名单（tc / b_tc 继续前向无损透传，issue 1955 已启用 hz / b_hz）。 */
+export const SANDBOX_FUTURE_EXTENSION_KEYS = Object.freeze(['tc', 'b_tc'] as const);
 export type SandboxFutureExtensionKey = (typeof SANDBOX_FUTURE_EXTENSION_KEYS)[number];

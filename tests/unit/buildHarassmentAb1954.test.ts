@@ -334,8 +334,6 @@ describe('buildHarassmentAb1954: Group 9 ev/b_ev URL 编解码、坏参容错与
       preservedFutureParams: [
         ['tc', '3'],
         ['b_tc', '1'],
-        ['hz', '25'],
-        ['b_hz', '30'],
       ],
       unknownParams: [['utm', 'ab']],
     };

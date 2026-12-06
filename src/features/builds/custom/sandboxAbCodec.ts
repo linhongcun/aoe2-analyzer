@@ -46,7 +46,7 @@ export interface SandboxAbDecodeResult {
 }
 
 const DEFAULT_PRESET_BO_ID = 'fast-castle-boom';
-const CUSTOM_ONLY_KEYS = ['herd', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov'] as const;
+const CUSTOM_ONLY_KEYS = ['herd', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'hz'] as const;
 const SHARED_ENV_KEYS = ['civ', 'map', 'tier', 'dist', 'house', 'ev'] as const;
 const ALL_CUSTOM_DIFF_KEYS = [
   'civ',
@@ -66,6 +66,7 @@ const ALL_CUSTOM_DIFF_KEYS = [
   'house',
   'ov',
   'ev',
+  'hz',
 ] as const;
 
 const FUTURE_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
@@ -91,6 +92,7 @@ const AB_RESERVED: ReadonlySet<string> = new Set<string>([
   'step',
   'ov',
   'ev',
+  'hz',
   ...SANDBOX_AB_B_KEYS,
 ]);
 
@@ -111,6 +113,7 @@ const DEFAULT_RESET_TOKEN: Readonly<Record<string, string>> = {
   dist: '4',
   house: '1',
   ov: 'none',
+  hz: '0',
 };
 
 const uniqPush = (list: string[], msg: string) => {
@@ -414,10 +417,15 @@ function applyBOverridesToCustomSp(baseSp: URLSearchParams, srcSp: URLSearchPara
     if (!v || v === 'none') bSp.delete('ev');
     else bSp.set('ev', v);
   }
+  if (srcSp.has('b_hz')) {
+    const v = (srcSp.get('b_hz') ?? '').trim();
+    if (!v || v === '0' || v.toLowerCase() === 'none') bSp.delete('hz');
+    else bSp.set('hz', v);
+  }
   return bSp;
 }
 
-/** 解码 mode=ab 查询串为 SandboxAbState；保留 ev/b_ev/tc/b_tc/hz/b_hz 与未知参数。 */
+/** 解码 mode=ab 查询串为 SandboxAbState；保留 tc/b_tc 与未知参数。 */
 export function decodeSandboxAbQuery(sp: URLSearchParams, rulesFor: CustomBuildRulesFor, ctx: CustomPlannerDataContext): SandboxAbDecodeResult {
   const notices: string[] = [];
   const preservedFutureParams: [string, string][] = [];
@@ -433,7 +441,7 @@ export function decodeSandboxAbQuery(sp: URLSearchParams, rulesFor: CustomBuildR
 
   const hasBo = sp.has('bo');
   const hasAnyBKey = SANDBOX_AB_B_KEYS.some((k) => sp.has(k));
-  const customKeysPresent = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov'].some((k) => sp.has(k));
+  const customKeysPresent = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'hz'].some((k) => sp.has(k));
   const hasExplicitPayload = hasBo || hasAnyBKey || customKeysPresent;
 
   // 若携带 bo，则 A 为 preset；否则若有自定义规划键（含 v=1），A 为 custom；纯冷开无载荷退 preset 默认

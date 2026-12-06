@@ -102,6 +102,7 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
       : {}),
     ...(market.strategy !== 'none' ? { market } : {}),
     ...(draft.targetAge === 3 && draft.feudalTransition ? { feudalTransition: cloneFeudalTransition(draft.feudalTransition) } : {}),
+    ...(draft.horizonMin !== null ? { horizonSec: draft.horizonMin * 60 } : {}),
   };
 }
 
@@ -121,6 +122,9 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
   const tier = mapId ? (saved.mapEnv?.tier ?? g.mapContext?.tier ?? 'typical') : 'typical';
   const rawHerd = saved.mapEnv?.herd ?? g.mapContext?.herd ?? g.mapFood?.herd;
   const herd = model && hasMapHerdChoice(model) && isMapHerdPresetId(rawHerd) ? rawHerd : 'sheep';
+  const maxHorizonMin = targetAge === 4 ? 35 : 30;
+  const rawHorizonMin = typeof g.horizonSec === 'number' && Number.isFinite(g.horizonSec) ? Math.round(g.horizonSec / 60) : null;
+  const horizonMin = rawHorizonMin !== null ? Math.max(12, Math.min(maxHorizonMin, rawHorizonMin)) : null;
   return {
     civ: g.civ,
     mapId,
@@ -141,6 +145,7 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
     market: cloneMarketGoal(g.market),
     feudalTransition: g.targetAge === 3 ? cloneFeudalTransition(g.feudalTransition) : null,
     harassmentEvents: cloneHarassmentEvents(sim.harassmentEvents),
+    horizonMin,
   };
 }
 

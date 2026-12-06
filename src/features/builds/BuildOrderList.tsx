@@ -45,6 +45,7 @@ const CUSTOM_PARAM_KEYS: readonly string[] = [
   'step',
   'herd',
   'ev',
+  'hz',
   ...SANDBOX_AB_B_KEYS,
 ];
 

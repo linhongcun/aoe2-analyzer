@@ -99,6 +99,7 @@ export interface CompareSlotSnapshot {
   };
   observationEndAt?: number;
   marketMissingReason?: string | null;
+  readonly timeline?: BuildTimeline | null;
   replayContext?: {
     readonly order: BuildOrder;
     readonly simCiv: string;
@@ -307,6 +308,7 @@ function snapshotFromCustom(
     harassmentReport: tl?.harassmentReport ?? null,
     observationEndAt: obsEnd,
     marketMissingReason,
+    timeline: tl,
     replayContext:
       res.order && tl
         ? {
@@ -429,6 +431,7 @@ export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: str
     harassmentReport: tl.harassmentReport ?? null,
     observationEndAt: obsEnd,
     marketMissingReason: null,
+    timeline: tl,
     replayContext: {
       order: bo,
       simCiv,

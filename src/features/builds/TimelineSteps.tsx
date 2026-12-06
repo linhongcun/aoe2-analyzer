@@ -67,8 +67,8 @@ export function TimelineSteps({
         <div className="tl-villagers" aria-label="村民生产分段">
           {groups
             .filter((g) => g.length > 1)
-            .map((g) => (
-              <details key={g[0]!.from}>
+            .map((g, gi) => (
+              <details key={`${g[0]!.from}-${g[0]!.tcSlot ?? 0}-${gi}`}>
                 <summary>
                   村民 <span className="nw">×{g.length}</span> ·{' '}
                   <span className="nw">
@@ -77,7 +77,7 @@ export function TimelineSteps({
                 </summary>
                 <ol>
                   {g.map((event, i) => (
-                    <li key={event.from}>
+                    <li key={`${event.from}-${event.to}-${event.tcSlot ?? 0}-${i}`}>
                       <button type="button" onClick={() => jump(event.step)}>
                         村民 {i + 1} ·{' '}
                         <span className="nw">

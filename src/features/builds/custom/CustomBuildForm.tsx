@@ -19,12 +19,12 @@ import {
   CUSTOM_EXTRA_PRODUCTION_LIMIT,
   CUSTOM_MILESTONE_LIMIT,
   fillBuildingShortfall,
-  milestoneBuildingMax,
   productionBuildingMax,
   type CustomBuildCatalog,
 } from './customBuildCatalog';
 import { FeudalTransitionCard } from './FeudalTransitionCard';
 import { MarketStrategyCard } from './MarketStrategyCard';
+import { SandboxHorizonControl } from './SandboxHorizonControl';
 
 type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
 const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
@@ -62,6 +62,7 @@ export function CustomBuildForm({
   marketLimit,
   updateDraft,
   setTimelineSetting,
+  onHorizonInvalidChange,
 }: {
   draft: CustomBuildDraft;
   catalog: CustomBuildCatalog;
@@ -69,6 +70,7 @@ export function CustomBuildForm({
   marketLimit: MarketDraftLimitCheck;
   updateDraft: Update;
   setTimelineSetting: (key: string, value: string | null) => void;
+  onHorizonInvalidChange?: (invalid: boolean) => void;
 }) {
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
   const noHouses = draft.civ === 'Huns';
@@ -152,12 +154,22 @@ export function CustomBuildForm({
                 <small>
                   <CostView c={opt.building.cost} />
                 </small>
+                {opt.buildingId === 109 && draft.civ === 'Britons' && draft.targetAge >= 3 && (
+                  <span className="cbo-civ-tag num nw" data-testid="cbo-britons-tc-tag">
+                    不列颠 137.5 木 + 100 石
+                  </span>
+                )}
+                {opt.buildingId === 109 && draft.civ === 'Cumans' && draft.targetAge === 2 && (
+                  <span className="cbo-civ-tag num nw" data-testid="cbo-cumans-feudal-tc-tag">
+                    库曼封建上限 1 座 · 270 秒单人
+                  </span>
+                )}
               </span>
               <Stepper
                 label={`${opt.zh}数量`}
                 value={count}
                 min={0}
-                max={Math.min(opt.max, milestoneBuildingMax(opt.buildingId), count + Math.max(0, CUSTOM_MILESTONE_LIMIT - totalBuildings))}
+                max={Math.min(opt.max, count + Math.max(0, CUSTOM_MILESTONE_LIMIT - totalBuildings))}
                 onChange={(n) => setBuilding(opt.buildingId, n)}
               />
             </div>
@@ -193,6 +205,13 @@ export function CustomBuildForm({
           }))}
           onChange={(v) => updateDraft((d) => ({ ...d, targetAge: Number(v) as 2 | 3 | 4 }))}
         />
+        <SandboxHorizonControl
+          value={draft.horizonMin}
+          targetAge={draft.targetAge}
+          idPrefix="cbo-horizon"
+          onChange={(next) => updateDraft((d) => ({ ...d, horizonMin: next }), { autosolve: true })}
+          onInvalidChange={onHorizonInvalidChange}
+        />
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-buildings-title">
@@ -213,6 +232,11 @@ export function CustomBuildForm({
                 : '落地建筑按当前文明封建时代科技树过滤。'}
         </p>
         {totalBuildings >= CUSTOM_MILESTONE_LIMIT && <p className="cbo-inline-error">最多选择 6 座落地建筑</p>}
+        {draft.targetAge === 2 && draft.civ !== 'Cumans' && (
+          <p className="cbo-feudal-tc-note" data-testid="cbo-non-cumans-feudal-tc-note">
+            封建时代仅库曼可额外建造 <span className="num nw">1 座</span>城镇中心（其余文明须至城堡时代解锁）。
+          </p>
+        )}
         {draft.targetAge >= 3 && buildingGroup('castle', draft.targetAge === 4 ? '城堡与帝王建筑' : '城堡时代建筑')}
         {buildingGroup('common', '封建与通用建筑')}
       </section>
@@ -267,6 +291,7 @@ export function CustomBuildForm({
               );
             })}
         </div>
+        <p className="note">新铺农田与耗尽续种按完成刻已研发磨坊科技（马轭 / 重犁 / 轮作）动态取容量，不向已铺在采农田瞬时加粮。</p>
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-prod-title">
@@ -282,6 +307,12 @@ export function CustomBuildForm({
           <Stepper label="城镇中心产民数量" value={draft.tcVillagers} min={draft.militaryProduction.length ? 0 : 1} max={tcCap} onChange={setTc} />
         </div>
         {draft.militaryProduction.length === 0 && <p className="note">未添加额外产兵目标时至少保留 1 座城镇中心产民。</p>}
+        {tcCap >= 2 && (
+          <p className="note">
+            已解锁多 <span className="nw">TC</span> 并产（上限 <span className="num nw">{tcCap} 座</span>，主 <span className="nw">TC</span>{' '}
+            研究独轮推车或手推车不阻塞副 <span className="nw">TC</span> 产农）。
+          </p>
+        )}
         {draft.tcVillagers === 0 && <p className="note">到时代后暂停训练村民。</p>}
         {draft.militaryProduction.map((row, index) => {
           const unit = core.unitById[row.unitId];

@@ -188,7 +188,7 @@ function productionLines(ctx: CustomBuildPlannerContext, goal: NormalizedCustomB
         spendPerMin,
       };
     }),
-    warnings: result.warnings,
+    warnings: result.warnings.filter((w) => w !== '磨坊科技的农田食物容量收益未计入；本模型不计农田补种，重犁携带量效果仍按数据计入。'),
   };
 }
 

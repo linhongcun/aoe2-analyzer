@@ -9,6 +9,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
 import { calcBasisOfSide, isClassicPresetConvertible, WATER_PRESET_CONVERSION_MESSAGE } from './sandboxAbPresets';
 import type { SandboxSideConfig } from './sandboxAbTypes';
+import { formatHorizonLabel } from './sandboxHorizonCodec';
 import type { SavedCustomBuild } from './savedBuildsStore';
 
 const LOOM_ZH = { none: '不开', dark: '黑暗末期', feudal: '封建' } as const;
@@ -65,7 +66,21 @@ export function SandboxAbBaselineCard({
                 ? `${formatMapEnvLabel(sideA.draft.mapId, sideA.draft.tier)} · ${sideA.draft.herd === 'cow' ? '7 牛' : '8 羊'}`
                 : formatMapEnvLabel(sideA.draft.mapId, sideA.draft.tier),
           },
-          { label: '目标时代', value: `${AGE_SHORT_ZH[sideA.draft.targetAge]!}时代` },
+          {
+            label: '目标时代与观察终点',
+            value: `${AGE_SHORT_ZH[sideA.draft.targetAge]!}时代 · ${formatHorizonLabel(sideA.draft.horizonMin)}`,
+          },
+          {
+            label: '城镇中心与持续产线',
+            value: (() => {
+              const totalTc = 1 + (sideA.draft.buildings.find((b) => b.buildingId === 109)?.count ?? 0);
+              const mil = sideA.draft.militaryProduction
+                .map((r) => `${r.count} ${core.buildingById[r.buildingId]?.zh ?? `建筑 ${r.buildingId}`} ${core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`}`)
+                .join('、');
+              return `${totalTc} TC（${sideA.draft.tcVillagers} 座产民）${mil ? ` · ${mil}` : ''}`;
+            })(),
+            isWide: true,
+          },
           { label: '织布机', value: LOOM_ZH[sideA.draft.loom] },
           {
             label: '经济科技',

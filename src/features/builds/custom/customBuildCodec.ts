@@ -17,6 +17,7 @@ import {
   encodeMarketParam,
 } from './customBuildCodecAdvanced';
 import { SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS } from './sandboxAbTypes';
+import { decodeHorizonParam, encodeHorizonParam } from './sandboxHorizonCodec';
 
 type LoomTiming = 'none' | 'dark' | 'feudal';
 export type CustomTargetAge = 2 | 3 | 4;
@@ -49,13 +50,14 @@ export interface CustomBuildDraft {
   market: CustomMarketGoal;
   feudalTransition: FeudalTransitionGoal | null;
   harassmentEvents: HarassmentEvent[];
+  horizonMin: number | null;
 }
 
 export interface CustomBuildCodecRules {
   isCiv(civ: string): boolean;
   normalizeBuilding(civ: string, buildingId: number): number;
   isMilestoneAllowed(civ: string, age: CustomTargetAge, buildingId: number): boolean;
-  milestoneMax(buildingId: number): number;
+  milestoneMax(buildingId: number, civ?: string, age?: CustomTargetAge): number;
   isTechAllowed(civ: string, age: CustomTargetAge, techId: number): boolean;
   isProductionAllowed(civ: string, age: CustomTargetAge, unitId: number, buildingId: number): boolean;
   productionMax(buildingId: number): number;
@@ -73,8 +75,8 @@ interface CustomBuildDecodeResult {
   shouldCleanHerd: boolean;
 }
 
-const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev'] as const;
-const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'ev']);
+const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev', 'hz'] as const;
+const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'ev', 'hz']);
 const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
 const RESERVED = new Set<string>(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
@@ -102,6 +104,7 @@ export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   market: DEFAULT_CUSTOM_MARKET,
   feudalTransition: null,
   harassmentEvents: [],
+  horizonMin: null,
 };
 
 const cloneOverrides = (ov: CustomBuildOverrides): CustomBuildOverrides => ({
@@ -237,7 +240,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
         uniqNotice(notices, `落地建筑 ${rawId} 在当前文明或目标时代不可用，已移除。`);
         continue;
       }
-      const max = rules.milestoneMax(id);
+      const max = rules.milestoneMax(id, civ, targetAge);
       if (count < 1) {
         uniqNotice(notices, `落地建筑 ${rawId} 数量无效，已移除。`);
         continue;
@@ -377,6 +380,8 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
   const supportsThirdGold = extractMapGoldRelocateDefaults(mapModel, tier)?.thirdGoldToTcTiles != null;
   const evDecoded = decodeHarassmentParam(sp.get('ev'), { supportsThirdGold });
   for (const n of evDecoded.notices) uniqNotice(notices, n);
+  const hzDecoded = decodeHorizonParam(sp.get('hz'), targetAge);
+  if (hzDecoded.notice) uniqNotice(notices, hzDecoded.notice);
 
   return {
     draft: {
@@ -399,6 +404,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       market,
       feudalTransition,
       harassmentEvents: evDecoded.events,
+      horizonMin: hzDecoded.horizonMin,
     },
     notices,
     unknown,
@@ -473,6 +479,8 @@ export function encodeCustomBuildQuery(
   if (ov) sp.set('ov', ov);
   const evStr = encodeHarassmentParam(draft.harassmentEvents);
   if (evStr) sp.set('ev', evStr);
+  const hzStr = encodeHorizonParam(draft.horizonMin);
+  if (hzStr) sp.set('hz', hzStr);
   for (const [key, value] of options.preservedFutureParams ?? []) {
     if (FUTURE_EXTENSION_KEY_SET.has(key)) sp.append(key, value);
   }
