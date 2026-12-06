@@ -110,6 +110,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   let bestPlan: ReturnType<typeof generateCandidatePlan> | null = null;
   let bestParams: PlanParams | null = null;
   let bestSupport: { supported: boolean; reasons: string[] } | null = null;
+  let bestTimeline: ReturnType<typeof simulateBuild> | null = null;
   let finalEval: ReturnType<typeof evaluatePlan> | null = null;
   let iterations = 0;
   const iterationTrace: IterationTraceRow[] = [];
@@ -176,6 +177,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
       bestPlan = plan;
       bestParams = { ...params, landing: stockClone(params.landing) };
       bestSupport = support;
+      bestTimeline = timeline;
       finalEval = evaluation;
       noImproveStreak = 0;
     } else {
@@ -212,6 +214,8 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   finalCustom.skipErrorBand = false;
   if (goal.mapContext?.mineCaps) {
     finalCustom.mineCaps = goal.mapContext.mineCaps;
+  } else if (bestTimeline && !hasActiveHarassment) {
+    finalCustom.reuseMainTimeline = bestTimeline;
   }
   const finalShape = checkShape(chosenPlan.order);
   const finalSemantic = finalShape.length ? [] : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;

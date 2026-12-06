@@ -73,7 +73,10 @@ export interface TaskPhysicsEntry {
 
 export interface WorkerFoodDraw {
   drawNatural: (task: Task, want: number) => { gained: number; depleted: boolean };
+  drawNaturalIdx?: (ti: number, want: number) => { gained: number; depleted: boolean };
+  naturalReachable?: (ti: number) => number;
   drawFarm: (workerId: number, want: number) => { gained: number; depleted: boolean };
+  farmRemaining?: (workerId: number) => number;
   releaseFarmPlot: (workerId: number) => void;
 }
 

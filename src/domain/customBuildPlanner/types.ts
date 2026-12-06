@@ -361,6 +361,8 @@ export interface BuilderPlan {
 export interface CustomSimOptions extends BuildSimLedgerOptions {
   targetAge: 2 | 3 | 4;
   skipErrorBand?: boolean;
+  /** 内部复用主模拟结果（仅当与误差带配置一致时跳过重复主跑）。 */
+  reuseMainTimeline?: BuildTimeline;
   maxTimeSec?: number;
   useConstructionTcTime?: boolean;
   constructionTcBuildTime?: number;

@@ -51,7 +51,16 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     berries: makePool(natural.berries, natural.forageBushFood, natural.decay.berries),
     deer: makePool(natural.deerCount, natural.animalFood.deer, natural.decay.deer),
   };
+  const sheepPool = pools.sheep;
+  const boarPool = pools.boar;
+  const berriesPool = pools.berries;
+  const deerPool = pools.deer;
   const farmPlots: FarmPlot[] = [];
+  const plotByWorker: (FarmPlot | undefined)[] = [];
+  const drawOut = { gained: 0, depleted: false };
+  let millBuilt = false;
+  let activeFarmCount = 0;
+  let reseedingFarmCount = 0;
   let firstFarmPaidAt: number | null = null;
   let firstFarmCompletedAt: number | null = null;
   let reseedCount = 0;
@@ -65,12 +74,20 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     return Number.isFinite(capacity) ? capacity : farm.baseCapacity;
   };
 
-  const boarUnlocked = (born: number) => (born >= 8 ? Math.min(pools.boar.count, 1 + Math.floor((born - 8) / 3)) : 0);
-  const deerUnlocked = (born: number) => (born >= 10 ? Math.min(pools.deer.count, 1 + Math.floor((born - 10) / 2)) : 0);
-  const berriesUnlocked = (built: BuiltMap) => MILL_IDS.some((id) => (built.get(id) ?? 0) > 0);
+  const boarUnlocked = (born: number) => (born >= 8 ? Math.min(boarPool.count, 1 + Math.floor((born - 8) / 3)) : 0);
+  const deerUnlocked = (born: number) => (born >= 10 ? Math.min(deerPool.count, 1 + Math.floor((born - 10) / 2)) : 0);
+  const berriesUnlocked = (built: BuiltMap) => {
+    if (millBuilt) return true;
+    for (let i = 0; i < MILL_IDS.length; i++) {
+      if ((built.get(MILL_IDS[i]!) ?? 0) > 0) {
+        millBuilt = true;
+        return true;
+      }
+    }
+    return false;
+  };
 
-  function drawPool(kind: FoodKind, wantGross: number, yieldMul: number, unlockedCount: number, at: number): number {
-    const pool = pools[kind];
+  function drawPoolObj(pool: FoodPool, wantGross: number, yieldMul: number, unlockedCount: number, at: number): number {
     if (wantGross <= EPS || pool.remaining <= EPS || unlockedCount <= 0) return 0;
     const unlockedCap = unlockedCount * pool.decayedUnitFood;
     const reachable = Math.max(0, Math.min(pool.remaining, unlockedCap - pool.drawnGross));
@@ -81,6 +98,41 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     const actual = drawn * yieldMul;
     pool.gathered += actual;
     if (pool.remaining <= EPS && pool.depletedAt === null) pool.depletedAt = r1(at);
+    return actual;
+  }
+
+  function collectMeat(
+    task: 'sheep' | 'boar' | 'deer' | 'hunt',
+    wantGross: number,
+    sheepYieldMul: number,
+    huntYieldMul: number,
+    born: number,
+    at: number,
+  ): number {
+    if (sheepPool.remaining <= EPS && boarPool.remaining <= EPS && deerPool.remaining <= EPS) return 0;
+    let left = wantGross;
+    let actual = 0;
+    const order = MEAT_ORDER[task];
+    for (let i = 0; i < 3; i++) {
+      if (left <= EPS) break;
+      const kind = order[i]!;
+      let got: number;
+      let mul: number;
+      if (kind === 'sheep') {
+        mul = sheepYieldMul;
+        got = drawPoolObj(sheepPool, left, mul, sheepPool.count, at);
+      } else if (kind === 'boar') {
+        mul = huntYieldMul;
+        got = drawPoolObj(boarPool, left, mul, boarUnlocked(born), at);
+      } else {
+        mul = huntYieldMul;
+        got = drawPoolObj(deerPool, left, mul, deerUnlocked(born), at);
+      }
+      if (got > EPS) {
+        actual += got;
+        left = Math.max(0, left - got / Math.max(mul, EPS));
+      }
+    }
     return actual;
   }
 
@@ -96,21 +148,9 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
   ): number {
     if (gained <= EPS) return 0;
     const wantGross = gained / Math.max(yieldMul, EPS);
-    if (task === 'berries') return berriesUnlocked(built) ? drawPool('berries', wantGross, yieldMul, pools.berries.count, at) : 0;
+    if (task === 'berries') return berriesUnlocked(built) ? drawPoolObj(berriesPool, wantGross, yieldMul, berriesPool.count, at) : 0;
     if (task !== 'sheep' && task !== 'boar' && task !== 'deer' && task !== 'hunt') return gained;
-    let left = wantGross;
-    let actual = 0;
-    for (const kind of MEAT_ORDER[task]) {
-      if (left <= EPS) break;
-      const mul = kind === 'sheep' ? sheepYieldMul : huntYieldMul;
-      const unlocked = kind === 'sheep' ? pools.sheep.count : kind === 'boar' ? boarUnlocked(born) : deerUnlocked(born);
-      const got = drawPool(kind, left, mul, unlocked, at);
-      if (got > EPS) {
-        actual += got;
-        left = Math.max(0, left - got / Math.max(mul, EPS));
-      }
-    }
-    return actual;
+    return collectMeat(task, wantGross, sheepYieldMul, huntYieldMul, born, at);
   }
 
   function drawNaturalSingle(
@@ -123,36 +163,51 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     built: BuiltMap,
     at: number,
   ): { gained: number; depleted: boolean } {
-    if (want <= EPS) return { gained: 0, depleted: false };
-    if (task === 'berries') {
-      if (!berriesUnlocked(built)) return { gained: 0, depleted: false };
-      const gained = drawPool('berries', want / Math.max(yieldMul, EPS), yieldMul, pools.berries.count, at);
-      return { gained, depleted: pools.berries.remaining <= EPS };
+    if (want <= EPS) {
+      drawOut.gained = 0;
+      drawOut.depleted = false;
+      return drawOut;
     }
-    const gained = collectNatural(task, want, yieldMul, sheepYieldMul, huntYieldMul, born, built, at);
-    return { gained, depleted: gained + EPS < want };
+    if (task === 'berries') {
+      if (!berriesUnlocked(built)) {
+        drawOut.gained = 0;
+        drawOut.depleted = false;
+        return drawOut;
+      }
+      drawOut.gained = berriesPool.remaining <= EPS ? 0 : drawPoolObj(berriesPool, want / Math.max(yieldMul, EPS), yieldMul, berriesPool.count, at);
+      drawOut.depleted = berriesPool.remaining <= EPS;
+      return drawOut;
+    }
+    const gained =
+      task === 'sheep' || task === 'boar' || task === 'deer' || task === 'hunt'
+        ? collectMeat(task, want / Math.max(yieldMul, EPS), sheepYieldMul, huntYieldMul, born, at)
+        : want;
+    drawOut.gained = gained;
+    drawOut.depleted = gained + EPS < want;
+    return drawOut;
   }
 
   function tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, completedTechs: ReadonlySet<number>) {
-    let activeCount = 0;
-    let reseedingCount = 0;
-    for (let i = 0; i < farmPlots.length; i++) {
-      const plot = farmPlots[i]!;
-      if (plot.reseedLeft > 0) {
-        plot.reseedLeft = Math.max(0, plot.reseedLeft - tick);
-        if (plot.reseedLeft <= EPS) {
-          plot.capacity = farmCapacity(completedTechs);
-          plot.remainingFood = plot.capacity;
-          plot.active = true;
-          plot.reseedLeft = 0;
-          plot.ownerWorkerId = null;
-          reseedCount++;
+    if (reseedingFarmCount === 0 && allocFarm <= activeFarmCount) return;
+    if (reseedingFarmCount > 0) {
+      for (let i = 0; i < farmPlots.length; i++) {
+        const plot = farmPlots[i]!;
+        if (plot.reseedLeft > 0) {
+          plot.reseedLeft = Math.max(0, plot.reseedLeft - tick);
+          if (plot.reseedLeft <= EPS) {
+            plot.capacity = farmCapacity(completedTechs);
+            plot.remainingFood = plot.capacity;
+            plot.active = true;
+            plot.reseedLeft = 0;
+            plot.ownerWorkerId = null;
+            reseedCount++;
+            reseedingFarmCount--;
+            activeFarmCount++;
+          }
         }
       }
-      if (plot.active) activeCount++;
-      else if (plot.reseedLeft > 0) reseedingCount++;
     }
-    let need = allocFarm - activeCount - reseedingCount;
+    let need = allocFarm - activeFarmCount - reseedingFarmCount;
     if (need <= 0) return;
     let fallow = 0;
     for (let i = 0; i < farmPlots.length && need > 0; i++) {
@@ -161,48 +216,168 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
       if (stock.wood + EPS >= woodCost) {
         stock.wood -= woodCost;
         plot.reseedLeft = farm.buildTime;
+        reseedingFarmCount++;
       } else fallow++;
       need--;
     }
     if (fallow > 0) fallowVillagerSeconds += fallow * tick;
   }
 
-  function drawFarmSingle(workerId: number, want: number): { gained: number; depleted: boolean } {
-    if (want <= EPS || farmPlots.length === 0) return { gained: 0, depleted: false };
-    let owned: FarmPlot | undefined;
-    let free: FarmPlot | undefined;
-    for (let i = 0; i < farmPlots.length; i++) {
-      const plot = farmPlots[i]!;
-      if (!plot.active || plot.remainingFood <= EPS) continue;
-      if (plot.ownerWorkerId === workerId) {
-        owned = plot;
-        break;
-      }
-      if (!free && plot.ownerWorkerId === null) free = plot;
+  function drawNaturalByIdx(
+    ti: number,
+    want: number,
+    yieldMul: number,
+    sheepYieldMul: number,
+    huntYieldMul: number,
+    born: number,
+    built: BuiltMap,
+    at: number,
+  ): { gained: number; depleted: boolean } {
+    if (want <= EPS) {
+      drawOut.gained = 0;
+      drawOut.depleted = false;
+      return drawOut;
     }
-    const target = owned ?? free;
-    if (!target) return { gained: 0, depleted: false };
-    target.ownerWorkerId = workerId;
+    if (ti === 4) {
+      if (!berriesUnlocked(built)) {
+        drawOut.gained = 0;
+        drawOut.depleted = false;
+        return drawOut;
+      }
+      drawOut.gained = berriesPool.remaining <= EPS ? 0 : drawPoolObj(berriesPool, want / Math.max(yieldMul, EPS), yieldMul, berriesPool.count, at);
+      drawOut.depleted = berriesPool.remaining <= EPS;
+      return drawOut;
+    }
+    if (sheepPool.remaining <= EPS && boarPool.remaining <= EPS && deerPool.remaining <= EPS) {
+      drawOut.gained = 0;
+      drawOut.depleted = true;
+      return drawOut;
+    }
+    const wantGross = want / Math.max(yieldMul, EPS);
+    let left = wantGross;
+    let actual = 0;
+    if (ti === 0 || ti === 3) {
+      if (sheepPool.remaining > EPS) {
+        const got = drawPoolObj(sheepPool, left, sheepYieldMul, sheepPool.count, at);
+        if (got > EPS) {
+          actual += got;
+          left = Math.max(0, left - got / Math.max(sheepYieldMul, EPS));
+        }
+      }
+      if (left > EPS && boarPool.remaining > EPS) {
+        const got = drawPoolObj(boarPool, left, huntYieldMul, boarUnlocked(born), at);
+        if (got > EPS) {
+          actual += got;
+          left = Math.max(0, left - got / Math.max(huntYieldMul, EPS));
+        }
+      }
+      if (left > EPS && deerPool.remaining > EPS) {
+        const got = drawPoolObj(deerPool, left, huntYieldMul, deerUnlocked(born), at);
+        if (got > EPS) actual += got;
+      }
+    } else if (ti === 1) {
+      if (boarPool.remaining > EPS) {
+        const got = drawPoolObj(boarPool, left, huntYieldMul, boarUnlocked(born), at);
+        if (got > EPS) {
+          actual += got;
+          left = Math.max(0, left - got / Math.max(huntYieldMul, EPS));
+        }
+      }
+      if (left > EPS && sheepPool.remaining > EPS) {
+        const got = drawPoolObj(sheepPool, left, sheepYieldMul, sheepPool.count, at);
+        if (got > EPS) {
+          actual += got;
+          left = Math.max(0, left - got / Math.max(sheepYieldMul, EPS));
+        }
+      }
+      if (left > EPS && deerPool.remaining > EPS) {
+        const got = drawPoolObj(deerPool, left, huntYieldMul, deerUnlocked(born), at);
+        if (got > EPS) actual += got;
+      }
+    } else {
+      if (deerPool.remaining > EPS) {
+        const got = drawPoolObj(deerPool, left, huntYieldMul, deerUnlocked(born), at);
+        if (got > EPS) {
+          actual += got;
+          left = Math.max(0, left - got / Math.max(huntYieldMul, EPS));
+        }
+      }
+      if (left > EPS && boarPool.remaining > EPS) {
+        const got = drawPoolObj(boarPool, left, huntYieldMul, boarUnlocked(born), at);
+        if (got > EPS) {
+          actual += got;
+          left = Math.max(0, left - got / Math.max(huntYieldMul, EPS));
+        }
+      }
+      if (left > EPS && sheepPool.remaining > EPS) {
+        const got = drawPoolObj(sheepPool, left, sheepYieldMul, sheepPool.count, at);
+        if (got > EPS) actual += got;
+      }
+    }
+    drawOut.gained = actual;
+    drawOut.depleted = actual + EPS < want;
+    return drawOut;
+  }
+
+  function drawFarmSingle(workerId: number, want: number): { gained: number; depleted: boolean } {
+    if (want <= EPS || activeFarmCount === 0) {
+      drawOut.gained = 0;
+      drawOut.depleted = false;
+      return drawOut;
+    }
+    let target = plotByWorker[workerId];
+    if (target && (!target.active || target.remainingFood <= EPS || target.ownerWorkerId !== workerId)) {
+      plotByWorker[workerId] = undefined;
+      target = undefined;
+    }
+    if (!target) {
+      for (let i = 0; i < farmPlots.length; i++) {
+        const plot = farmPlots[i]!;
+        if (plot.active && plot.remainingFood > EPS && plot.ownerWorkerId === null) {
+          target = plot;
+          break;
+        }
+      }
+      if (!target) {
+        drawOut.gained = 0;
+        drawOut.depleted = false;
+        return drawOut;
+      }
+      target.ownerWorkerId = workerId;
+      plotByWorker[workerId] = target;
+    }
     const drawn = Math.min(target.remainingFood, want);
     target.remainingFood -= drawn;
     if (target.remainingFood <= EPS) {
       target.remainingFood = 0;
       target.active = false;
       target.ownerWorkerId = null;
-      return { gained: drawn, depleted: true };
+      plotByWorker[workerId] = undefined;
+      activeFarmCount--;
+      drawOut.gained = drawn;
+      drawOut.depleted = true;
+      return drawOut;
     }
-    return { gained: drawn, depleted: false };
+    drawOut.gained = drawn;
+    drawOut.depleted = false;
+    return drawOut;
   }
 
   function releaseFarmPlot(workerId: number) {
-    for (let i = 0; i < farmPlots.length; i++) {
-      const plot = farmPlots[i]!;
+    const plot = plotByWorker[workerId];
+    if (plot) {
       if (plot.ownerWorkerId === workerId) plot.ownerWorkerId = null;
+      plotByWorker[workerId] = undefined;
     }
   }
 
+  function farmRemaining(workerId: number): number {
+    const plot = plotByWorker[workerId];
+    return plot && plot.active && plot.remainingFood > EPS ? plot.remainingFood : -1;
+  }
+
   function collectFarm(count: number, ratePerSec: number, tick: number): number {
-    if (count <= 0 || farmPlots.length === 0) return 0;
+    if (count <= 0 || activeFarmCount === 0) return 0;
     const share = ratePerSec * tick;
     let workers = 0;
     let actual = 0;
@@ -216,6 +391,11 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
       if (plot.remainingFood <= EPS) {
         plot.remainingFood = 0;
         plot.active = false;
+        if (plot.ownerWorkerId !== null) {
+          plotByWorker[plot.ownerWorkerId] = undefined;
+          plot.ownerWorkerId = null;
+        }
+        activeFarmCount--;
       }
     }
     return actual;
@@ -227,6 +407,24 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     gathered: r3(pool.gathered),
   });
 
+  function naturalReachable(ti: number, yieldMul: number, born: number, built: BuiltMap): number {
+    if (ti === 4) return berriesUnlocked(built) ? berriesPool.remaining * yieldMul : -2;
+    if (ti === 0) return sheepPool.remaining * yieldMul;
+    if (ti === 1 || ti === 3) {
+      const unlocked = boarUnlocked(born);
+      if (unlocked <= 0 || boarPool.remaining <= EPS) return 0;
+      const r = Math.min(boarPool.remaining, unlocked * boarPool.decayedUnitFood - boarPool.drawnGross);
+      return r > EPS ? r * yieldMul : 0;
+    }
+    if (ti === 2) {
+      const unlocked = deerUnlocked(born);
+      if (unlocked <= 0 || deerPool.remaining <= EPS) return 0;
+      const r = Math.min(deerPool.remaining, unlocked * deerPool.decayedUnitFood - deerPool.drawnGross);
+      return r > EPS ? r * yieldMul : 0;
+    }
+    return 0;
+  }
+
   return {
     noteFarmPaid(at: number) {
       firstFarmPaidAt ??= r1(at);
@@ -234,14 +432,19 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     addFarmPlot(completedTechs: ReadonlySet<number>, at: number) {
       const capacity = farmCapacity(completedTechs);
       farmPlots.push({ remainingFood: capacity, capacity, active: true, reseedLeft: 0, ownerWorkerId: null });
+      activeFarmCount++;
       firstFarmCompletedAt ??= r1(at);
     },
     collectNatural,
     drawNaturalSingle,
+    drawNaturalByIdx,
+    naturalReachable,
     tickFarms,
     collectFarm,
     drawFarmSingle,
     releaseFarmPlot,
+    farmRemaining,
+    hasPendingFarmWork: (allocFarm: number) => reseedingFarmCount > 0 || allocFarm > activeFarmCount,
     naturalFoodState: () => pools,
     farmState: () => ({ plots: farmPlots, reseedCount, fallowVillagerSeconds, firstFarmPaidAt, firstFarmCompletedAt }),
     farmTrace() {
