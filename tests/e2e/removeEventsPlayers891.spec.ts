@@ -7,12 +7,13 @@ test('首页、导航和搜索不再提供赛事公告或职业选手', async ({
   await expect(page.locator('body')).not.toContainText('赛事公告');
   await expect(page.locator('body')).not.toContainText('职业选手');
   await page.keyboard.press('Control+k');
-  const search = page.getByRole('combobox', { name: '全局搜索', exact: true });
+  const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
+  const search = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
   for (const query of ['赛事公告', '职业选手资料', 'Hera']) {
     await search.fill(query);
-    await expect(page.locator('.cmdk-list a[href*="#/events"], .cmdk-list a[href*="#/players"]')).toHaveCount(0);
-    await expect(page.locator('.cmdk-list')).not.toContainText('赛事公告');
-    await expect(page.locator('.cmdk-list')).not.toContainText('职业选手资料');
+    await expect(dialog.locator('a[href*="#/events"], a[href*="#/players"]')).toHaveCount(0);
+    await expect(dialog).not.toContainText('赛事公告');
+    await expect(dialog).not.toContainText('职业选手资料');
   }
 });
 

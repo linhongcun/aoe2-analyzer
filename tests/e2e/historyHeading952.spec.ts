@@ -81,21 +81,14 @@ test('文明页去壳纯化后仅有一枚 H2 更新日志标题，无历史摘�
   expect(errors).toEqual([]);
 });
 
-test('目录缺失回退只留一枚更新历史标题', async ({ page }) => {
+test('目录缺失回退统一走 NotFound，不再渲染历史实体页', async ({ page }) => {
   const errors = watch(page);
   await lightDesktop(page);
   await page.goto('./#/tech/716?tab=history');
-  const pageRoot = page.locator('#historical-entity');
-  await expect(pageRoot).toBeVisible();
-  await expect(page.getByText('历史档案，当前数据目录未收录', { exact: true })).toBeVisible();
-  await expect(page.getByText('此处保留旧内容的历史身份与当时记录。', { exact: true })).toBeVisible();
-  await expect(pageRoot.locator('summary').filter({ hasText: '更新历史' })).toHaveCount(0);
-  const heading = page.getByRole('heading', { level: 2, name: '更新历史', exact: true });
-  await expect(heading).toHaveCount(1);
-  await expect(heading).toBeVisible();
-  await expect(page.getByRole('tab', { name: '更新历史', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: '更新历史', exact: true })).toHaveCount(0);
-  expect(await visibleExactTitles(page, '#historical-entity', '更新历史')).toBe(1);
+  await expect(page.locator('.not-found-page')).toBeVisible();
+  await expect(page.locator('#historical-entity')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: '找不到该页', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '更新历史', exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(/tab=history/);
   expect(errors).toEqual([]);
 });
