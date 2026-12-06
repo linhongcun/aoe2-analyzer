@@ -34,7 +34,7 @@ test('#1230 僧侣无文明的例外、不列颠正反查和切换文明', async
   await expect(page).toHaveURL(/#\/building\/104\?civ=Britons$/);
   const monk = page.locator('#building-prod').getByRole('link', { name: '僧侣', exact: true });
   await expect(monk).toHaveAttribute('href', '#/unit/125?civ=Britons');
-  await expect(monk.locator('xpath=..').locator('xpath=..')).toContainText('目录含有');
+  await expect(monk.locator('xpath=..').locator('xpath=..')).toHaveAttribute('data-membership', 'in');
   await monk.click();
   await chooseCiv(page, '#unitciv', '选择文明', 'Georgians');
   await expect(obtain.getByRole('link', { name: '强化教堂', exact: true })).toHaveAttribute('href', '#/building/1806?civ=Georgians');
@@ -65,6 +65,8 @@ test('#1230 390px 强化教堂的文明反查、牧师战士和无效文明', as
   await page.goto('./#/building/1806?civ=Britons');
   await expect(products.getByRole('heading', { name: '生产', exact: true })).toBeVisible();
   await expect(page.locator('[data-t="civ-scope"]')).toContainText('不列颠没有这座建筑');
+  await expect(products).toContainText('不列颠没有这座建筑，生产条目不适用。');
+  await expect(products.locator('input[type="search"]')).toHaveCount(0);
   await expect(monk).toHaveCount(0);
   await expect(priest).toHaveCount(0);
   await page.goto('./#/units');
@@ -76,7 +78,7 @@ test('#1230 390px 强化教堂的文明反查、牧师战士和无效文明', as
   await expectNoOverflow(page);
 });
 
-test('#1230 建筑目录并集保留其他文明的同名单位，精确过滤时隐藏', async ({ page }) => {
+test('#1230 建筑目录默认隐藏他文明同名单位，查看全目录匹配项后可查', async ({ page }) => {
   for (const { building, ordinary, elite, tech } of [
     { building: 82, ordinary: 41, elite: 555 },
     { building: 12, ordinary: 759, elite: 761, tech: 16 },
@@ -84,9 +86,10 @@ test('#1230 建筑目录并集保留其他文明的同名单位，精确过滤�
     await page.goto(`./#/building/${building}?civ=Britons`);
     const products = page.locator('#building-prod');
     await products.getByRole('searchbox', { name: '查找生产的名称或拼音' }).fill('Huskarl');
-    const onlyContained = products.getByRole('checkbox', { name: '只看目录含有' });
     const row = products.locator('.bd-row').filter({ hasText: '近卫军' });
-    await expect(onlyContained).not.toBeChecked();
+    await expect(row).toHaveCount(0);
+    await expect(products.locator('[data-t="catalog-empty"]')).toContainText('不列颠可用条目中没有匹配的名称；全文明目录另有 1 项匹配。');
+    await products.locator('[data-t="catalog-all-matches"]').click();
     await expect(row).toHaveAttribute('data-membership', 'out');
     await expect(row.getByText('目录不含', { exact: true })).toBeVisible();
     await expect(row.getByRole('link', { name: '近卫军（哥特）', exact: true })).toHaveAttribute('href', `#/unit/${ordinary}?civ=Goths`);
@@ -96,10 +99,8 @@ test('#1230 建筑目录并集保留其他文明的同名单位，精确过滤�
     } else {
       await expect(row.locator('.bd-training-condition')).toHaveCount(0);
     }
-    await onlyContained.check();
+    await products.locator('[data-t="catalog-scope-toggle"]').click();
     await expect(row).toHaveCount(0);
-    await onlyContained.uncheck();
-    await expect(row).toBeVisible();
   }
 });
 
@@ -165,7 +166,7 @@ for (const spec of [
     await expect(products.locator('.bd-training-condition')).toContainText(research);
     await expectNoOverflow(page);
     await ordinary.press('Enter');
-    await page.getByRole('radio', { name: '精锐' }).click();
+    await page.getByRole('radio', { name: '精锐', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/unit/${altElite}\\?civ=${civ}$`));
     await expect(obtain.locator('.ud-training-condition')).toContainText(research);
     await obtain.getByRole('link', { name: '城堡', exact: true }).click();

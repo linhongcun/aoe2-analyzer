@@ -113,6 +113,35 @@ export function rowMembership(lists: readonly (readonly string[] | null | undefi
   return 'unknown';
 }
 
+/** 未指定文明时，独特分组条目数严格超过此阈值默认收起。 */
+export const CATALOG_UNIQUE_COLLAPSE_THRESHOLD = 8;
+
+export interface UnitRowAvailability {
+  membership: CatalogMembership | null;
+  noElite: boolean;
+}
+
+/**
+ * 普通与精锐合并单位行的五态可用性判断（不含条件训练地点）。
+ * 仅普通含、精锐不含时归入可用并标无精锐；仅精锐含普通不含或任一名单缺失判名单未知。
+ */
+export function unitRowAvailability(
+  baseCivs: readonly string[] | null | undefined,
+  elite: { civs?: readonly string[] | null } | undefined,
+  civ: string | null,
+): UnitRowAvailability {
+  if (!civ) return { membership: null, noElite: false };
+  if (baseCivs == null) return { membership: 'unknown', noElite: false };
+  const baseIn = baseCivs.includes(civ);
+  if (!elite) return { membership: baseIn ? 'in' : 'out', noElite: false };
+  if (elite.civs == null) return { membership: 'unknown', noElite: false };
+  const eliteIn = elite.civs.includes(civ);
+  if (baseIn && eliteIn) return { membership: 'in', noElite: false };
+  if (baseIn && !eliteIn) return { membership: 'in', noElite: true };
+  if (!baseIn && !eliteIn) return { membership: 'out', noElite: false };
+  return { membership: 'unknown', noElite: false };
+}
+
 /** 本页名单的中文名、英文名和拼音。空查询匹配全部。 */
 export function catalogNameMatch(item: { zh: string; en: string; py?: string; pyi?: string }, raw: string): boolean {
   const query = norm(raw);
@@ -125,23 +154,38 @@ export function catalogQueryMatch(items: readonly { zh: string; en: string; py?:
   return items.some((item) => catalogNameMatch(item, raw));
 }
 
+export type CatalogScope = 'civ' | 'all' | 'union';
+
 export interface CatalogViewRow {
   membership: CatalogMembership | null;
   match: boolean;
 }
 
+export interface CatalogViewResult<T extends CatalogViewRow> {
+  scope: CatalogScope;
+  available: number | null;
+  total: number;
+  shown: T[];
+  unknown: T[];
+  otherMatches: number;
+}
+
 /**
- * 并集是筛选前的条数。
- * 「只看目录含有」只留下确认含有的匹配项；名单未知另计，不进当前显示。
+ * 建筑生产与研究目录视图：
+ * 未指定文明（union）与查看全部（all）列全部匹配行；
+ * 默认已选文明态（civ）仅列确认可用匹配行，名单未知另列且不计入可用数，并统计默认态下别处匹配数。
  */
-export function applyCatalogView<T extends CatalogViewRow>(rows: readonly T[], onlyContained: boolean): { union: number; shown: T[]; unknown: T[] } {
+export function applyCatalogView<T extends CatalogViewRow>(rows: readonly T[], scope: CatalogScope): CatalogViewResult<T> {
+  const total = rows.length;
+  const available = scope === 'union' ? null : rows.filter((row) => row.membership === 'in').length;
   const matched = rows.filter((row) => row.match);
-  if (!onlyContained) return { union: rows.length, shown: matched, unknown: [] };
-  return {
-    union: rows.length,
-    shown: matched.filter((row) => row.membership === 'in'),
-    unknown: matched.filter((row) => row.membership === 'unknown'),
-  };
+  if (scope !== 'civ') {
+    return { scope, available, total, shown: matched, unknown: [], otherMatches: 0 };
+  }
+  const shown = matched.filter((row) => row.membership === 'in');
+  const unknown = matched.filter((row) => row.membership === 'unknown');
+  const otherMatches = matched.filter((row) => row.membership === 'out').length;
+  return { scope, available, total, shown, unknown, otherMatches };
 }
 
 /** 建筑详情文明折后价取价时代：仅接受 1-4，钳位到不低于目录时代，缺省或非法值回落目录时代。 */

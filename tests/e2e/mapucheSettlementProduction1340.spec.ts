@@ -141,8 +141,15 @@ test('#1340 验收 7 & 9：单位详情聚落训练地点同步、聚落建筑�
   // 点击聚落标签进入建筑详情并验证印加语境目录不含
   await settlementLink.click();
   await expect(page).toHaveURL(/#\/building\/2556\?civ=Mapuche$/);
-  await expect(page.locator('#building-prod')).toContainText('目录含有');
+  const mapucheRows = page.locator('#building-prod [data-t="catalog-row"]');
+  await expect(mapucheRows).toHaveCount(4);
+  for (let i = 0; i < 4; i++) {
+    await expect(mapucheRows.nth(i)).toHaveAttribute('data-membership', 'in');
+  }
   await page.goto('./#/building/2556?civ=Incas');
+  await expect(page.locator('#building-prod [data-t="catalog-row"]')).toHaveCount(0);
+  await expect(page.locator('#building-prod')).toContainText('印加在这座建筑没有可生产的单位');
+  await page.locator('#building-prod [data-t="catalog-scope-toggle"]').click();
   await expect(page.locator('#building-prod .bd-row').first()).toHaveAttribute('data-membership', 'out');
   await expect(page.locator('#building-prod')).toContainText('目录不含');
 
