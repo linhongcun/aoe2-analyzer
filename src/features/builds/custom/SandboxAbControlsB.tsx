@@ -30,21 +30,29 @@ export function SandboxAbControlsB({
   diff,
   recommendedFeudalVils,
   recommendedFeudalAdded,
+  sideAHorizonMin,
+  suppressHarassmentAlert = false,
+  onSyncAHorizonToB,
   onPatchPresetB,
   onPatchCustomB,
   onHarassmentInvalidChange,
+  onHorizonInvalidChange,
 }: {
   ctx: CustomPlannerDataContext;
   sideB: SandboxSideConfig;
   diff: SandboxInputDiffResult;
   recommendedFeudalVils: number;
   recommendedFeudalAdded: number;
+  sideAHorizonMin?: number | null;
+  suppressHarassmentAlert?: boolean;
+  onSyncAHorizonToB?: () => void;
   onPatchPresetB: (
     mutate: (prev: Extract<SandboxSideConfig, { kind: 'preset' }>) => Extract<SandboxSideConfig, { kind: 'preset' }>,
     changedKey: SandboxDiffKey,
   ) => void;
   onPatchCustomB: (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, changedKey: SandboxDiffKey) => void;
   onHarassmentInvalidChange?: (invalid: boolean) => void;
+  onHorizonInvalidChange?: (invalid: boolean) => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const changedKeys = useMemo(() => new Set(diff.items.map((x) => x.key)), [diff.items]);
@@ -281,6 +289,7 @@ export function SandboxAbControlsB({
             walkTiles={curDist}
             siteDistances={bSiteDistances}
             mapGoldDefaults={bMapGoldDefaults}
+            suppressAlert={suppressHarassmentAlert}
             onChange={(next) => {
               if (sideB.kind === 'preset') {
                 onPatchPresetB((p) => ({ ...p, harassmentEvents: next.length > 0 ? next : undefined }), 'harassment');
@@ -299,6 +308,9 @@ export function SandboxAbControlsB({
             catalog={catalog}
             recommendedFeudalVils={recommendedFeudalVils}
             recommendedFeudalAdded={recommendedFeudalAdded}
+            sideAHorizonMin={sideAHorizonMin}
+            onSyncAHorizonToB={onSyncAHorizonToB}
+            onHorizonInvalidChange={onHorizonInvalidChange}
             fieldCls={fieldCls}
             changedTag={changedTag}
             onPatchCustomB={onPatchCustomB}

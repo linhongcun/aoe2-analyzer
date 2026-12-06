@@ -3,9 +3,10 @@ import { useMemo, type ReactNode } from 'react';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
-import type { CustomBuildCatalog, CustomPlannerDataContext } from './customBuildCatalog';
+import { milestoneBuildingMax, type CustomBuildCatalog, type CustomPlannerDataContext } from './customBuildCatalog';
 import { cloneCustomBuildDraft, type CustomBuildDraft, type CustomTargetAge } from './customBuildCodec';
 import type { SandboxDiffKey } from './sandboxAbTypes';
+import { SandboxHorizonControl } from './SandboxHorizonControl';
 
 const DEER_OPTS = [0, 1, 2, 3] as const;
 const LOOM_OPTS = [
@@ -21,6 +22,9 @@ export function SandboxAbControlsBCustom({
   catalog,
   recommendedFeudalVils,
   recommendedFeudalAdded,
+  sideAHorizonMin,
+  onSyncAHorizonToB,
+  onHorizonInvalidChange,
   fieldCls,
   changedTag,
   onPatchCustomB,
@@ -30,6 +34,9 @@ export function SandboxAbControlsBCustom({
   catalog: CustomBuildCatalog;
   recommendedFeudalVils: number;
   recommendedFeudalAdded: number;
+  sideAHorizonMin?: number | null;
+  onSyncAHorizonToB?: () => void;
+  onHorizonInvalidChange?: (invalid: boolean) => void;
   fieldCls: (key: SandboxDiffKey) => string;
   changedTag: (key: SandboxDiffKey) => ReactNode;
   onPatchCustomB: (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, changedKey: SandboxDiffKey) => void;
@@ -62,9 +69,114 @@ export function SandboxAbControlsBCustom({
   const canBuyStone = hasCastleGoal;
   const fvCur = draft.overrides.feudalClickVils ?? recommendedFeudalVils;
   const fevCur = draft.overrides.feudalAddedVils ?? recommendedFeudalAdded;
+  const canExtraTc = draft.targetAge >= 3 || draft.civ === 'Cumans';
+  const extraTcMax = canExtraTc ? milestoneBuildingMax(109, draft.civ, draft.targetAge) : 0;
+  const extraTcCount = draft.buildings.find((b) => b.buildingId === 109)?.count ?? 0;
+  const tcCap = Math.min(3, 1 + extraTcCount);
 
   return (
     <>
+      <div className={fieldCls('horizon')} data-testid="sbx-b-horizon-group">
+        <div className="sbx-ctrl-head">
+          <span className="sbx-ctrl-label">中前期纵深观察终点</span>
+          {changedTag('horizon')}
+        </div>
+        <SandboxHorizonControl
+          compact
+          idPrefix="sbx-horizon"
+          value={draft.horizonMin}
+          targetAge={draft.targetAge}
+          otherSideMin={sideAHorizonMin}
+          onSyncTarget={onSyncAHorizonToB}
+          onChange={(next) => onPatchCustomB((d) => ({ ...d, horizonMin: next }), 'horizon')}
+          onInvalidChange={onHorizonInvalidChange}
+        />
+      </div>
+
+      <div className={fieldCls('buildings')} data-testid="sbx-b-tc-group">
+        <div className="sbx-ctrl-head">
+          <span className="sbx-ctrl-label">城镇中心数量与多 TC 产民</span>
+          {changedTag('buildings') ?? changedTag('tcVillagers')}
+        </div>
+        <div className="sbx-steppers">
+          <div className="sbx-stepper">
+            <span>
+              额外 TC
+              {draft.civ === 'Britons' && draft.targetAge >= 3 ? '（137.5 木）' : draft.civ === 'Cumans' && draft.targetAge === 2 ? '（封建 270 秒）' : ''}
+            </span>
+            <div className="sbx-stepper-ctrls">
+              <button
+                type="button"
+                className="sbx-step-btn"
+                aria-label="减少对照组 B 额外城镇中心数量"
+                disabled={!canExtraTc || extraTcCount <= 0}
+                onClick={() =>
+                  onPatchCustomB((d) => {
+                    const nextCnt = Math.max(0, extraTcCount - 1);
+                    const rows = d.buildings.filter((x) => x.buildingId !== 109);
+                    if (nextCnt > 0) rows.push({ buildingId: 109, count: nextCnt });
+                    rows.sort((a, b) => a.buildingId - b.buildingId);
+                    return { ...d, buildings: rows, tcVillagers: Math.min(d.tcVillagers, Math.min(3, 1 + nextCnt)) };
+                  }, 'buildings')
+                }
+              >
+                <Icon name="minus" />
+              </button>
+              <strong className="num nw" data-testid="sbx-b-tc-val">
+                {1 + extraTcCount} TC
+              </strong>
+              <button
+                type="button"
+                className="sbx-step-btn"
+                aria-label="增加对照组 B 额外城镇中心数量"
+                disabled={!canExtraTc || extraTcCount >= extraTcMax}
+                onClick={() =>
+                  onPatchCustomB((d) => {
+                    const nextCnt = Math.min(extraTcMax, extraTcCount + 1);
+                    const rows = d.buildings.filter((x) => x.buildingId !== 109);
+                    if (nextCnt > 0) rows.push({ buildingId: 109, count: nextCnt });
+                    rows.sort((a, b) => a.buildingId - b.buildingId);
+                    const nextVils = d.tcVillagers === 1 + extraTcCount ? Math.min(3, 1 + nextCnt) : d.tcVillagers;
+                    return { ...d, buildings: rows, tcVillagers: nextVils };
+                  }, 'buildings')
+                }
+              >
+                <Icon name="plus" />
+              </button>
+            </div>
+          </div>
+          <div className="sbx-stepper">
+            <span>产民 TC</span>
+            <div className="sbx-stepper-ctrls">
+              <button
+                type="button"
+                className="sbx-step-btn"
+                aria-label="减少对照组 B 产民城镇中心数"
+                disabled={draft.tcVillagers <= (draft.militaryProduction.length > 0 ? 0 : 1)}
+                onClick={() =>
+                  onPatchCustomB((d) => ({ ...d, tcVillagers: Math.max(d.militaryProduction.length > 0 ? 0 : 1, d.tcVillagers - 1) }), 'tcVillagers')
+                }
+              >
+                <Icon name="minus" />
+              </button>
+              <strong className="num nw" data-testid="sbx-b-tc-vils-val">
+                {draft.tcVillagers} 座
+              </strong>
+              <button
+                type="button"
+                className="sbx-step-btn"
+                aria-label="增加对照组 B 产民城镇中心数"
+                disabled={draft.tcVillagers >= tcCap}
+                onClick={() => onPatchCustomB((d) => ({ ...d, tcVillagers: Math.min(tcCap, d.tcVillagers + 1) }), 'tcVillagers')}
+              >
+                <Icon name="plus" />
+              </button>
+            </div>
+          </div>
+        </div>
+        {!canExtraTc && <p className="note">封建时代仅库曼可建第 2 座城镇中心，其余文明须至城堡时代。</p>}
+      </div>
+
       <div className={fieldCls('deer')}>
         <div className="sbx-ctrl-head">
           <span className="sbx-ctrl-label">推鹿数量</span>
@@ -156,12 +268,7 @@ export function SandboxAbControlsBCustom({
             aria-pressed={draft.market.strategy === 'sell-stone-fast-castle'}
             disabled={!canSellStone}
             title={canSellStone ? undefined : '需目标为城堡/帝王且不含城堡目标'}
-            onClick={() =>
-              onPatchCustomB(
-                (d) => ({ ...d, market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2, buyFoodLots: 0 } }),
-                'market',
-              )
-            }
+            onClick={() => onPatchCustomB((d) => ({ ...d, market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2, buyFoodLots: 0 } }), 'market')}
           >
             卖石抢升城
           </button>
@@ -171,9 +278,7 @@ export function SandboxAbControlsBCustom({
             aria-pressed={draft.market.strategy === 'buy-stone-castle'}
             disabled={!canBuyStone}
             title={canBuyStone ? undefined : '需目标含城堡或营垒'}
-            onClick={() =>
-              onPatchCustomB((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }), 'market')
-            }
+            onClick={() => onPatchCustomB((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }), 'market')}
           >
             买石拍堡
           </button>
@@ -194,12 +299,7 @@ export function SandboxAbControlsBCustom({
                 className="sbx-step-btn"
                 aria-label="减少点封建村民数"
                 disabled={fvCur <= 14}
-                onClick={() =>
-                  onPatchCustomB(
-                    (d) => ({ ...d, overrides: { ...d.overrides, feudalClickVils: Math.max(14, fvCur - 1) } }),
-                    'overrides',
-                  )
-                }
+                onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalClickVils: Math.max(14, fvCur - 1) } }), 'overrides')}
               >
                 <Icon name="minus" />
               </button>
@@ -211,12 +311,7 @@ export function SandboxAbControlsBCustom({
                 className="sbx-step-btn"
                 aria-label="增加点封建村民数"
                 disabled={fvCur >= 40}
-                onClick={() =>
-                  onPatchCustomB(
-                    (d) => ({ ...d, overrides: { ...d.overrides, feudalClickVils: Math.min(40, fvCur + 1) } }),
-                    'overrides',
-                  )
-                }
+                onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalClickVils: Math.min(40, fvCur + 1) } }), 'overrides')}
               >
                 <Icon name="plus" />
               </button>
@@ -231,12 +326,7 @@ export function SandboxAbControlsBCustom({
                   className="sbx-step-btn"
                   aria-label="减少封建补民数"
                   disabled={fevCur <= 0}
-                  onClick={() =>
-                    onPatchCustomB(
-                      (d) => ({ ...d, overrides: { ...d.overrides, feudalAddedVils: Math.max(0, fevCur - 1) } }),
-                      'overrides',
-                    )
-                  }
+                  onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalAddedVils: Math.max(0, fevCur - 1) } }), 'overrides')}
                 >
                   <Icon name="minus" />
                 </button>
@@ -248,12 +338,7 @@ export function SandboxAbControlsBCustom({
                   className="sbx-step-btn"
                   aria-label="增加封建补民数"
                   disabled={fevCur >= 15}
-                  onClick={() =>
-                    onPatchCustomB(
-                      (d) => ({ ...d, overrides: { ...d.overrides, feudalAddedVils: Math.min(15, fevCur + 1) } }),
-                      'overrides',
-                    )
-                  }
+                  onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalAddedVils: Math.min(15, fevCur + 1) } }), 'overrides')}
                 >
                   <Icon name="plus" />
                 </button>
@@ -318,11 +403,7 @@ export function SandboxAbControlsBCustom({
                 }}
               />
               {draft.militaryProduction.length > 0 && (
-                <button
-                  type="button"
-                  className="sbx-chip"
-                  onClick={() => onPatchCustomB((d) => ({ ...d, militaryProduction: [] }), 'militaryProduction')}
-                >
+                <button type="button" className="sbx-chip" onClick={() => onPatchCustomB((d) => ({ ...d, militaryProduction: [] }), 'militaryProduction')}>
                   清除产兵
                 </button>
               )}

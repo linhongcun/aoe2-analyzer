@@ -9,6 +9,7 @@ import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { detectWaterDependencies } from '../../../domain/buildMapEnv';
 import { captureBuildLedgerAtSec, MODEL_VERSION, type UpgradeData } from '../../../domain/buildSim';
+import { compareSandboxMacroHorizon, extractSandboxSnapshotAt, type SandboxSnapshotLookup } from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
 import { BuildMapConflictCard } from '../BuildMapConflictCard';
 import { compareBuilds } from './buildCompare';
@@ -34,10 +35,13 @@ import {
 import { SandboxAbBaselineCard } from './SandboxAbBaselineCard';
 import { SandboxAbControlsB } from './SandboxAbControlsB';
 import { SandboxAbHero } from './SandboxAbHero';
+import { SandboxMacroHorizonSection } from './SandboxMacroHorizonSection';
+import { buildMacroPresetAbState, SANDBOX_MACRO_PRESETS, type SandboxMacroPreset } from './sandboxMacroPresets';
 import { SaveBuildDialogBar } from './SaveBuildDialogBar';
 import { SavedBuildsPanel } from './SavedBuildsPanel';
 import { currentDataPatchLabel, savedBuildsStore, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
 import './sandboxAb.css';
+import './macroHorizon.css';
 
 function sideHasWaterConflict(side: SandboxSideConfig) {
   if (side.kind !== 'preset' || !side.mapId) return null;
@@ -51,6 +55,7 @@ function sideHasWaterConflict(side: SandboxSideConfig) {
 
 export function SandboxAbWorkbench({
   ctx,
+  snapshotLookup = {},
   currentDraft,
   hasCurrentResult,
   onSavedCountChange,
@@ -58,6 +63,7 @@ export function SandboxAbWorkbench({
   onDeepEditDraft,
 }: {
   ctx: PlannerContext;
+  snapshotLookup?: SandboxSnapshotLookup;
   currentDraft: CustomBuildDraft;
   hasCurrentResult: boolean;
   onSavedCountChange: (n: number) => void;
@@ -70,6 +76,7 @@ export function SandboxAbWorkbench({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saveBOpen, setSaveBOpen] = useState(false);
   const [harassInvalidB, setHarassInvalidB] = useState(false);
+  const [horizonInvalidB, setHorizonInvalidB] = useState(false);
 
   const decodeCurrent = useCallback((params: URLSearchParams) => decodeSandboxAbQuery(params, rulesFor, ctx), [rulesFor, ctx]);
 
@@ -103,6 +110,7 @@ export function SandboxAbWorkbench({
     setDecodeNotices(decoded.notices);
     setSaveBOpen(false);
     setHarassInvalidB(false);
+    setHorizonInvalidB(false);
   }, [sp, decodeCurrent]);
 
   const commitState = useCallback(
@@ -170,10 +178,22 @@ export function SandboxAbWorkbench({
 
   const bRecommendations = useMemo(() => {
     if (abState.sideB.kind !== 'custom' || waterConflict) return { fv: 23, fev: 2 };
-    const baseDraft = { ...cloneCustomBuildDraft(abState.sideB.draft), overrides: {} };
+    const baseDraft = { ...cloneCustomBuildDraft(abState.sideB.draft), overrides: {}, horizonMin: null };
     const rec = recommendationsFromResult(planDraft(ctx, baseDraft));
     return { fv: rec.feudalClickVils, fev: rec.feudalAddedVils };
   }, [ctx, abState.sideB, waterConflict]);
+
+  const tlA = resolvedA?.timeline ?? null;
+  const tlB = resolvedB?.timeline ?? null;
+  const civA = abState.sideA.kind === 'preset' ? abState.sideA.civ : abState.sideA.draft.civ;
+  const civB = abState.sideB.kind === 'preset' ? abState.sideB.civ : abState.sideB.draft.civ;
+  const macroHero = useMemo(() => {
+    if (!tlA?.macroTrace || !tlB?.macroTrace) return null;
+    const comparison = compareSandboxMacroHorizon(tlA, tlB);
+    const snapA = extractSandboxSnapshotAt(tlA, comparison.commonHorizonSec, { lookup: snapshotLookup, civ: civA });
+    const snapB = extractSandboxSnapshotAt(tlB, comparison.commonHorizonSec, { lookup: snapshotLookup, civ: civB });
+    return { comparison, snapA, snapB };
+  }, [tlA, tlB, snapshotLookup, civA, civB]);
 
   const recalcNotice = useMemo<RecalcNoticeMeta | null>(() => {
     const patch = currentDataPatchLabel();
@@ -249,9 +269,35 @@ export function SandboxAbWorkbench({
   };
 
   const handleSwap = () => {
+    setHorizonInvalidB(false);
     commitState(
       { ...abState, sideA: cloneSandboxSide(abState.sideB), sideB: cloneSandboxSide(abState.sideA), lastChangedKey: null },
       { status: '已交换方案 A 与方案 B。' },
+    );
+  };
+
+  const handleApplyMacroPreset = (presetId: SandboxMacroPreset['id']) => {
+    const next = buildMacroPresetAbState(ctx, presetId, abState.preservedFutureParams, abState.unknownParams);
+    if (!next) return;
+    setHorizonInvalidB(false);
+    setHarassInvalidB(false);
+    const title = SANDBOX_MACRO_PRESETS.find((p) => p.id === presetId)?.title ?? '宏观纵深预设';
+    commitState(next, { replace: false, status: `已载入宏观纵深对照预设「${title}」。` });
+  };
+
+  const handleSyncBothHorizon = (min: number | null) => {
+    if (abState.sideA.kind !== 'custom' || abState.sideB.kind !== 'custom') return;
+    const recA = reconcileDraftForCivAge(ctx, { ...cloneCustomBuildDraft(abState.sideA.draft), horizonMin: min });
+    const recB = reconcileDraftForCivAge(ctx, { ...cloneCustomBuildDraft(abState.sideB.draft), horizonMin: min });
+    setHorizonInvalidB(false);
+    commitState(
+      {
+        ...abState,
+        sideA: { ...abState.sideA, draft: recA.draft },
+        sideB: { ...abState.sideB, draft: recB.draft },
+        lastChangedKey: null,
+      },
+      { status: min === null ? '已将 A 与 B 同步为常规稳态。' : `已将 A 与 B 观察终点同步为 ${min}:00。` },
     );
   };
 
@@ -324,6 +370,15 @@ export function SandboxAbWorkbench({
 
   return (
     <div className="sbx-ab-root" data-testid="sandbox-ab-workbench">
+      {horizonInvalidB && (
+        <div className="cbo-banner is-alert" role="alert" data-testid="sbx-horizon-alert">
+          <Icon name="circle-alert" />
+          <div>
+            <strong>推演观察终点参数有误</strong>
+            <p>观察终点须在 12–30 分钟内（帝王目标可至 35 分钟），修正后可复制分享链接。</p>
+          </div>
+        </div>
+      )}
       {decodeNotices.length > 0 && (
         <div className="cbo-banner is-link" role="status">
           <Icon name="info" />
@@ -353,12 +408,40 @@ export function SandboxAbWorkbench({
             diff={diff}
             report={report}
             hasInvalidHarassmentB={harassInvalidB}
+            hasInvalidHorizonB={horizonInvalidB}
+            macroComparison={macroHero?.comparison ?? null}
+            macroEndSnapA={macroHero?.snapA ?? null}
+            macroEndSnapB={macroHero?.snapB ?? null}
             onKeepOnlyLast={handleKeepOnlyLast}
             onResetB={handleResetB}
             onPromoteB={handlePromoteB}
             onSwap={handleSwap}
             onOpenSaveB={() => setSaveBOpen((x) => !x)}
           />
+
+          <section className="sbx-macro-presets" aria-label="宏观纵深一键对照预设" data-testid="sbx-macro-presets">
+            <div className="sbx-macro-presets-head">
+              <Icon name="trending-up" />
+              <span>中前期多 TC 纵深一键对照（实算三层账本与交叉反超）</span>
+            </div>
+            <div className="sbx-macro-presets-grid">
+              {SANDBOX_MACRO_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="sbx-macro-preset-btn"
+                  data-macro-preset={preset.id}
+                  onClick={() => handleApplyMacroPreset(preset.id)}
+                >
+                  <span className="sbx-macro-preset-top">
+                    <span className="sbx-macro-preset-title">{preset.title}</span>
+                    <span className="sbx-macro-preset-badge num nw">{preset.badge}</span>
+                  </span>
+                  <span className="sbx-macro-preset-sub">{preset.sub}</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
           {saveBOpen && abState.sideB.kind === 'custom' && (
             <SaveBuildDialogBar
@@ -397,11 +480,33 @@ export function SandboxAbWorkbench({
               diff={diff}
               recommendedFeudalVils={bRecommendations.fv}
               recommendedFeudalAdded={bRecommendations.fev}
+              sideAHorizonMin={abState.sideA.kind === 'custom' ? abState.sideA.draft.horizonMin : undefined}
+              suppressHarassmentAlert={horizonInvalidB}
+              onSyncAHorizonToB={
+                abState.sideA.kind === 'custom' && abState.sideB.kind === 'custom'
+                  ? () => handleSyncBothHorizon(abState.sideB.kind === 'custom' ? abState.sideB.draft.horizonMin : null)
+                  : undefined
+              }
               onPatchPresetB={handlePatchPresetB}
               onPatchCustomB={handlePatchCustomB}
               onHarassmentInvalidChange={setHarassInvalidB}
+              onHorizonInvalidChange={setHorizonInvalidB}
             />
           </div>
+
+          <SandboxMacroHorizonSection
+            timelineA={tlA}
+            timelineB={tlB}
+            civA={civA}
+            civB={civB}
+            labelA={resolvedA?.label ?? '方案 A'}
+            labelB={resolvedB?.label ?? '方案 B'}
+            core={ctx.core}
+            lookup={snapshotLookup}
+            sideAKind={abState.sideA.kind}
+            sideBKind={abState.sideB.kind}
+            onSyncBothHorizon={abState.sideA.kind === 'custom' && abState.sideB.kind === 'custom' ? handleSyncBothHorizon : undefined}
+          />
 
           <BuildComparePanel
             hideSlotPickers

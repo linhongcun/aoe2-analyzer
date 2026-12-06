@@ -1,11 +1,12 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { loadCore, loadTrees, type Core } from '../../../data';
+import type { DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 
 type PlannerModule = typeof import('./CustomBuildPlanner');
-type Loaded = { core: Core; trees: Trees; mod: PlannerModule };
+type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
 
 class PlannerBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -36,9 +37,9 @@ export default function CustomBuildLoader({
 
   useEffect(() => {
     let live = true;
-    Promise.all([loadCore(), loadTrees(), import('./CustomBuildPlanner')])
-      .then(([core, trees, mod]) => {
-        if (live) setLoaded({ core, trees, mod });
+    Promise.all([loadCore(), loadTrees(), import('./CustomBuildPlanner'), import('../../../domain/datEffects')])
+      .then(([core, trees, mod, datMod]) => {
+        if (live) setLoaded({ core, trees, mod, datCivs: datMod.DAT.civs });
       })
       .catch((error: unknown) => {
         if (!live) return;
@@ -77,6 +78,7 @@ export default function CustomBuildLoader({
       <Planner
         core={loaded.core}
         trees={loaded.trees}
+        datCivs={loaded.datCivs}
         activeMode={activeMode}
         onSwitchToCustom={onSwitchToCustom}
         onSavedCountChange={onSavedCountChange}

@@ -187,7 +187,14 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     return drawOut;
   }
 
-  function tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, completedTechs: ReadonlySet<number>) {
+  function tickFarms(
+    allocFarm: number,
+    woodCost: number,
+    stock: Stock,
+    tick: number,
+    completedTechs: ReadonlySet<number>,
+    onReseedWood?: (woodSpent: number) => void,
+  ) {
     if (reseedingFarmCount === 0 && allocFarm <= activeFarmCount) return;
     if (reseedingFarmCount > 0) {
       for (let i = 0; i < farmPlots.length; i++) {
@@ -215,6 +222,7 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
       if (plot.active || plot.reseedLeft > 0) continue;
       if (stock.wood + EPS >= woodCost) {
         stock.wood -= woodCost;
+        onReseedWood?.(woodCost);
         plot.reseedLeft = farm.buildTime;
         reseedingFarmCount++;
       } else fallow++;

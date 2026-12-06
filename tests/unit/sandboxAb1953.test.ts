@@ -381,8 +381,6 @@ describe('sandboxAb1953: URL codec roundtrip, default-reset encoding, cross-kind
       preservedFutureParams: [
         ['tc', '3'],
         ['b_tc', '1'],
-        ['hz', '25'],
-        ['b_hz', '30'],
       ],
       unknownParams: [['utm', 'test']],
     };
@@ -477,10 +475,8 @@ describe('sandboxAb1953: URL codec roundtrip, default-reset encoding, cross-kind
     const raw = new URLSearchParams('mode=custom&civ=Franks&b_civ=Bengalis&tc=3&hz=25&x=keep');
     const decoded = decodeCustomBuildQuery(raw, RULES_FOR);
     expect(decoded.unknown).toEqual([['x', 'keep']]);
-    expect(decoded.preservedFutureParams).toEqual([
-      ['tc', '3'],
-      ['hz', '25'],
-    ]);
+    expect(decoded.preservedFutureParams).toEqual([['tc', '3']]);
+    expect(decoded.draft.horizonMin).toBe(25);
     const encoded = encodeCustomBuildQuery(decoded.draft, {
       unknown: decoded.unknown,
       preservedFutureParams: decoded.preservedFutureParams,
@@ -490,7 +486,7 @@ describe('sandboxAb1953: URL codec roundtrip, default-reset encoding, cross-kind
     expect(outSp.get('tc')).toBe('3');
     expect(outSp.get('hz')).toBe('25');
     expect(outSp.get('x')).toBe('keep');
-    expect(SANDBOX_AB_B_KEYS).toHaveLength(19);
+    expect(SANDBOX_AB_B_KEYS).toHaveLength(20);
   });
 
   it('pageKey and canonicalMetaKey keep /sandbox for mode=ab and legacy /builds', () => {

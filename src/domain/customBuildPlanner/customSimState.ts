@@ -49,17 +49,21 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
   const lockedList = new Set<object>();
   const paidBuilds = new WeakMap<object, PaidBuild>();
   const buildingEvents: BuildingWorkEvent[] = [];
+  const tcResearchIntervals: { from: number; to: number }[] = [];
   const completionTimes = new Map<number, number[]>([[109, [0]]]);
-  const desired: DesiredSlot[] = custom.steadyProduction.flatMap((line) =>
-    Array.from({ length: line.count }, (_, slot) => ({
+  const nextSlotByBuilding = new Map<number, number>();
+  const desired: DesiredSlot[] = custom.steadyProduction.flatMap((line) => {
+    const startSlot = nextSlotByBuilding.get(line.buildingId) ?? 0;
+    nextSlotByBuilding.set(line.buildingId, startSlot + line.count);
+    return Array.from({ length: line.count }, (_, idx) => ({
       unitId: line.unitId,
       buildingId: line.buildingId,
-      slot,
+      slot: startSlot + idx,
       trainSeconds: line.trainSeconds,
       batches: [],
       readyDoneCount: 0,
-    })),
-  );
+    }));
+  });
   const hasTcVilSlot = desired.some((slot) => slot.unitId === 83 && slot.buildingId === 109);
   const buildingPop = custom.buildingPop;
   const maxCycleSec = desired.reduce((mx, slot) => Math.max(mx, slot.trainSeconds), 1);
@@ -105,11 +109,22 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     const done = slot.batches
       .filter((b): b is ProductionBatch & { doneAt: number } => b.doneAt !== null && b.startedAt + EPS >= readyAt)
       .sort((a, b) => a.doneAt - b.doneAt);
+    const subtractTcResearch = (from: number, to: number): number => {
+      if (slot.buildingId !== 109 || slot.slot !== 0 || to <= from) return Math.max(0, to - from);
+      let covered = 0;
+      for (let i = 0; i < tcResearchIntervals.length; i++) {
+        const iv = tcResearchIntervals[i]!;
+        const lo = Math.max(from, iv.from);
+        const hi = Math.min(to, iv.to);
+        if (hi > lo) covered += hi - lo;
+      }
+      return Math.max(0, to - from - covered);
+    };
     let maxGap = 0;
     if (done.length) {
-      maxGap = Math.max(0, done[0]!.startedAt - readyAt);
+      maxGap = subtractTcResearch(readyAt, done[0]!.startedAt);
       for (let i = 1; i < done.length; i++) {
-        const gap = Math.max(0, done[i]!.startedAt - done[i - 1]!.doneAt);
+        const gap = subtractTcResearch(done[i - 1]!.doneAt, done[i]!.startedAt);
         if (gap > maxGap) maxGap = gap;
       }
     }
@@ -162,6 +177,9 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     onResearchComplete(id: number, at = 0) {
       completedTechs.add(id);
       if (!techDoneAt.has(id)) techDoneAt.set(id, r1(at));
+    },
+    noteTcResearchInterval(from: number, to: number) {
+      if (to > from + EPS) tcResearchIntervals.push({ from: r1(from), to: r1(to) });
     },
     noteTransitionQueued(unitId: number, buildingId: number, at: number): number | undefined {
       if (!ftConfig || unitId !== ftConfig.unitId || transitionBatches.length >= ftConfig.count) return undefined;
@@ -288,8 +306,14 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     extraPopulation(building: number) {
       return buildingPop[building] ?? 0;
     },
-    tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number) {
-      food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs);
+    tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, onReseedWood?: (woodSpent: number) => void) {
+      food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs, onReseedWood);
+    },
+    farmPlotCount() {
+      return food.farmState().plots.length;
+    },
+    steadyPopPerMin() {
+      return steadyPopPerMin;
     },
     drawWorkerNaturalFood(input: {
       task: Task;
@@ -415,18 +439,24 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       batch.doneAt = r1(at);
       if (steadyStartAt !== null && batch.startedAt + EPS >= slotReadyAt(slot)) slot.readyDoneCount++;
     },
-    fillSteadySlots(input: {
-      at: number;
-      built: BuiltMap;
-      busy: (building: number, slot: number) => boolean;
-      queued: (building: number, unit: number) => boolean;
-      paying: (unit: number) => boolean;
-      start: (unit: number, building: number, slot: number) => number | null;
-    }) {
+    fillSteadySlots(
+      input: {
+        at: number;
+        built: BuiltMap;
+        busy: (building: number, slot: number) => boolean;
+        queued: (building: number, unit: number) => boolean;
+        paying: (unit: number) => boolean;
+        start: (unit: number, building: number, slot: number) => number | null;
+      },
+      filter: 'all' | 'tc_only' | 'non_tc' = 'all',
+    ) {
       if (steadyStartAt === null) return;
       for (let i = 0; i < desired.length; i++) {
         const slot = desired[i]!;
-        if (slot.unitId === 83 && slot.buildingId === 109 && slot.slot === 0) continue;
+        const isExtraTc = slot.unitId === 83 && slot.buildingId === 109;
+        if (isExtraTc && slot.slot === 0) continue;
+        if (filter === 'tc_only' && !isExtraTc) continue;
+        if (filter === 'non_tc' && isExtraTc) continue;
         if (!slotUnlocked(slot)) continue;
         if ((input.built.get(slot.buildingId) ?? 0) <= slot.slot) continue;
         if (input.at + EPS < slotReadyAt(slot) || openBatch(slot) || input.busy(slot.buildingId, slot.slot)) continue;
@@ -437,6 +467,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       }
     },
     steadyWindowFinished(at: number) {
+      if (custom.horizonSec !== undefined) return at >= custom.horizonSec - EPS;
       if (!desired.length) return true;
       if (steadyStartAt === null) return false;
       let allDone = true;

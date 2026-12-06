@@ -328,10 +328,25 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const maxIterations = goal.maxIterations ?? 24;
   if (!int(maxIterations, 1, 40)) errors.push(err('invalid_max_iterations', 'maxIterations', '迭代上限须为 1–40 的整数。'));
 
+  let horizonSec: number | undefined;
+  if (goal.horizonSec !== undefined) {
+    const maxHorizonSec = targetAge === 4 ? 2100 : 1800;
+    if (!int(goal.horizonSec, 720, maxHorizonSec)) {
+      errors.push(err('invalid_horizon', 'horizonSec', `观察终点须在 12–${Math.round(maxHorizonSec / 60)} 分钟内（720–${maxHorizonSec} 秒整数）。`));
+    } else {
+      horizonSec = goal.horizonSec;
+    }
+  }
+
   const required = new Map<number, number>();
   const addNeed = (building: number, count: number) => required.set(building, Math.max(required.get(building) ?? 0, count));
   for (const x of milestones) addNeed(x.buildingId, x.count);
-  for (const row of production) addNeed(row.buildingId, row.buildingId === 109 ? Math.max(0, row.count - 1) : row.count);
+  const prodByBuilding = new Map<number, number>();
+  for (const row of production) {
+    if (row.buildingId === 109) addNeed(109, Math.max(0, row.count - 1));
+    else prodByBuilding.set(row.buildingId, (prodByBuilding.get(row.buildingId) ?? 0) + row.count);
+  }
+  for (const [bId, sumCount] of prodByBuilding.entries()) addNeed(bId, sumCount);
   const requiredList = [...required.entries()].filter(([, count]) => count > 0).map(([buildingId, count]) => ({ buildingId, count }));
 
   const market = validateMarketGoal(goal.market, targetAge, milestones, requiredList, eco, goal.civ, errors, notes);
@@ -359,6 +374,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       maxIterations,
       requiredBuildings: requiredList,
       notes: [...new Set(notes)],
+      ...(horizonSec !== undefined ? { horizonSec } : {}),
     },
   };
 }

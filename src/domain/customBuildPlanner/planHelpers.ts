@@ -101,7 +101,8 @@ export function castlePrereqIds(goal: NormalizedCustomBuildGoal): number[] {
   if (goal.targetAge < 3 || goal.civ === 'Khmer') return prereqs;
   if (goal.feudalTransition && goal.feudalTransition.buildingId !== 12) prereqs.push(goal.feudalTransition.buildingId);
   if ((goal.market.strategy !== 'none' || goal.techs.effectiveEcoTechs.includes(15)) && !prereqs.includes(84) && prereqs.length < 2) prereqs.push(84);
-  for (const id of [101, 87, 103, 84]) if (goal.requiredBuildings.some((x) => x.buildingId === id) && prereqs.length < 2 && !prereqs.includes(id)) prereqs.push(id);
+  for (const id of [101, 87, 103, 84])
+    if (goal.requiredBuildings.some((x) => x.buildingId === id) && prereqs.length < 2 && !prereqs.includes(id)) prereqs.push(id);
   if (goal.requiredBuildings.some((x) => x.buildingId === 49) && !prereqs.includes(103) && prereqs.length < 2) prereqs.push(103);
   for (const id of [103, 84]) if (prereqs.length < 2 && !prereqs.includes(id)) prereqs.push(id);
   return prereqs;
@@ -420,5 +421,11 @@ export function makeCustomSimOptions(
     feudalTransition: goal.feudalTransition
       ? { unitId: goal.feudalTransition.unitId, buildingId: goal.feudalTransition.buildingId, count: goal.feudalTransition.count }
       : null,
+    dynamicTargetHint: {
+      requiredExact: { ...steady.requiredVillagersExact },
+      landing: { ...steady.landingVillagers },
+      foodRatePerVilPerMin: steady.incomePerVilPerMin.food,
+      militaryFoodSpendPerMin: steady.productionLines.filter((l) => l.unitId !== 83).reduce((s, l) => s + l.spendPerMin.food, 0),
+    },
   };
 }

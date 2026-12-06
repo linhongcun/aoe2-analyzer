@@ -2,6 +2,14 @@
 import { useEffect, useState } from 'react';
 import { hasActiveHarassmentEvents } from '../../../domain/buildHarassment';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import {
+  netEcoSurplusOf,
+  symmetricRound as macroSymRound,
+  total4Stock,
+  type MacroCrossoverMetric,
+  type MacroHorizonComparison,
+  type SandboxTimeSnapshot,
+} from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { mmss } from '../timelineModel';
@@ -9,11 +17,19 @@ import { formatIdleDiff, formatTimeDiff, type BuildComparisonReport, type Compar
 import { formatMilestoneStateCell, symmetricRound } from './buildCompareHarassment';
 import { sandboxAbShareUrl, sandboxSingleSideShareUrl } from './sandboxAbCodec';
 import type { SandboxAbState, SandboxInputDiffResult } from './sandboxAbTypes';
+import { formatClockSec, formatExactClockSec } from './sandboxHorizonCodec';
 
 const fmtClock = (sec: number | null, empty = '未达到') => (sec === null ? empty : `约 ${mmss(sec)}`);
 const fmtVilSec = (v: number) => {
   const r = symmetricRound(v, 1);
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
+};
+const fmtMacroInt = (n: number) => macroSymRound(n).toLocaleString('en-US');
+const fmtMacroCross = (m: MacroCrossoverMetric, noun: string): { text: string; tone: CompareTone } => {
+  if (m.status === 'crossed' && m.crossoverAtSec !== null) return { text: `已${noun} · 约 ${formatExactClockSec(m.crossoverAtSec)}`, tone: 'good' };
+  if (m.status === 'not_crossed') return { text: `尚未${noun}`, tone: 'warn' };
+  if (m.status === 'always_ahead') return { text: '全程领先', tone: 'good' };
+  return { text: '全程持平', tone: 'neutral' };
 };
 const toneCls = (tone: CompareTone) => (tone === 'good' ? 'is-good' : tone === 'warn' ? 'is-warn' : 'is-neutral');
 
@@ -23,6 +39,10 @@ export function SandboxAbHero({
   diff,
   report,
   hasInvalidHarassmentB = false,
+  hasInvalidHorizonB = false,
+  macroComparison = null,
+  macroEndSnapA = null,
+  macroEndSnapB = null,
   onKeepOnlyLast,
   onResetB,
   onPromoteB,
@@ -34,6 +54,10 @@ export function SandboxAbHero({
   diff: SandboxInputDiffResult;
   report: BuildComparisonReport | null;
   hasInvalidHarassmentB?: boolean;
+  hasInvalidHorizonB?: boolean;
+  macroComparison?: MacroHorizonComparison | null;
+  macroEndSnapA?: SandboxTimeSnapshot | null;
+  macroEndSnapB?: SandboxTimeSnapshot | null;
   onKeepOnlyLast: () => void;
   onResetB: () => void;
   onPromoteB: () => void;
@@ -59,8 +83,9 @@ export function SandboxAbHero({
     return () => clearTimeout(timer);
   }, [share.copied, share.reset]);
 
+  const shareBlockedB = hasInvalidHarassmentB || hasInvalidHorizonB;
   const copyAbLink = () => {
-    if (hasInvalidHarassmentB) return;
+    if (shareBlockedB) return;
     const url = sandboxAbShareUrl(shareQuery, document.baseURI);
     if (url.length > 1000) {
       setLongManualLink(url);
@@ -72,7 +97,7 @@ export function SandboxAbHero({
   };
 
   const copySingleSide = (which: 'A' | 'B') => {
-    if (which === 'B' && hasInvalidHarassmentB) return;
+    if (which === 'B' && shareBlockedB) return;
     const side = which === 'A' ? state.sideA : state.sideB;
     const url = sandboxSingleSideShareUrl(side, document.baseURI);
     setLongManualLink('');
@@ -170,7 +195,69 @@ export function SandboxAbHero({
         )}
       </div>
 
-      {report && (
+      {report && macroComparison && macroEndSnapA && macroEndSnapB ? (
+        (() => {
+          const vilDelta = macroEndSnapB.villagers.alive - macroEndSnapA.villagers.alive;
+          const vilDeltaMeta: { text: string; tone: CompareTone } =
+            vilDelta === 0
+              ? { text: '持平', tone: 'neutral' }
+              : vilDelta > 0
+                ? { text: `B +${vilDelta} 民`, tone: 'good' }
+                : { text: `B ${vilDelta} 民`, tone: 'warn' };
+          const grossBadge = fmtMacroCross(macroComparison.grossGathered, '反超');
+          const netBadge = fmtMacroCross(macroComparison.netEcoPayback, '回本');
+          return (
+            <div className="sbx-kpi-grid" data-testid="sbx-kpi-grid" data-kpi-mode="macro">
+              <article className="sbx-kpi-card is-primary" data-testid="sbx-kpi-target-age">
+                <header className="sbx-kpi-head">
+                  <span className="sbx-kpi-label">终点活村民（{formatClockSec(macroComparison.commonHorizonSec)}）</span>
+                  <span className={`sbx-kpi-delta num nw ${toneCls(vilDeltaMeta.tone)}`} data-testid="sbx-kpi-target-delta">
+                    {vilDeltaMeta.text}
+                  </span>
+                </header>
+                <div className="sbx-kpi-ab">
+                  <span>
+                    <small>A</small> <strong className="num nw">{macroEndSnapA.villagers.alive} 民</strong>
+                  </span>
+                  <span>
+                    <small>B</small> <strong className="num nw">{macroEndSnapB.villagers.alive} 民</strong>
+                  </span>
+                </div>
+              </article>
+              <article className="sbx-kpi-card">
+                <header className="sbx-kpi-head">
+                  <span className="sbx-kpi-label">毛采集首次反超</span>
+                  <span className={`sbx-kpi-delta num nw ${toneCls(grossBadge.tone)}`}>{grossBadge.text}</span>
+                </header>
+                <div className="sbx-kpi-ab">
+                  <span>
+                    <small>A</small> <strong className="num nw">{fmtMacroInt(total4Stock(macroEndSnapA.economy.cumulativeGathered))}</strong>
+                  </span>
+                  <span>
+                    <small>B</small> <strong className="num nw">{fmtMacroInt(total4Stock(macroEndSnapB.economy.cumulativeGathered))}</strong>
+                  </span>
+                </div>
+              </article>
+              <article className="sbx-kpi-card" data-testid="sbx-kpi-third">
+                <header className="sbx-kpi-head">
+                  <span className="sbx-kpi-label">扣除扩张净回本</span>
+                  <span className={`sbx-kpi-delta num nw ${toneCls(netBadge.tone)}`} data-testid="sbx-kpi-third-delta">
+                    {netBadge.text}
+                  </span>
+                </header>
+                <div className="sbx-kpi-ab">
+                  <span>
+                    <small>A</small> <strong className="num nw">{fmtMacroInt(netEcoSurplusOf(macroEndSnapA.economy))}</strong>
+                  </span>
+                  <span>
+                    <small>B</small> <strong className="num nw">{fmtMacroInt(netEcoSurplusOf(macroEndSnapB.economy))}</strong>
+                  </span>
+                </div>
+              </article>
+            </div>
+          );
+        })()
+      ) : report ? (
         <div className="sbx-kpi-grid" data-testid="sbx-kpi-grid">
           <article className="sbx-kpi-card is-primary" data-testid="sbx-kpi-target-age">
             <header className="sbx-kpi-head">
@@ -233,7 +320,7 @@ export function SandboxAbHero({
             </div>
           </article>
         </div>
-      )}
+      ) : null}
 
       {showStrategyRecalc && (
         <div className="sbx-strategy-recalc" role="status" data-testid="sbx-strategy-recalc">
@@ -286,7 +373,7 @@ export function SandboxAbHero({
             </button>
           </>
         )}
-        <button type="button" className="sbx-btn is-primary" disabled={hasInvalidHarassmentB} onClick={copyAbLink} data-testid="sbx-copy-ab">
+        <button type="button" className="sbx-btn is-primary" disabled={shareBlockedB} onClick={copyAbLink} data-testid="sbx-copy-ab">
           <Icon name="copy" />
           <span>复制 A/B 实验链接</span>
         </button>
@@ -307,7 +394,7 @@ export function SandboxAbHero({
           <Icon name="copy" />
           <span>单独复制 A 链接</span>
         </button>
-        <button type="button" className="sbx-link-btn" disabled={hasInvalidHarassmentB} onClick={() => copySingleSide('B')} data-testid="sbx-copy-b">
+        <button type="button" className="sbx-link-btn" disabled={shareBlockedB} onClick={() => copySingleSide('B')} data-testid="sbx-copy-b">
           <Icon name="copy" />
           <span>单独复制 B 链接</span>
         </button>

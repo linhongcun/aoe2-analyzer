@@ -1,18 +1,36 @@
 /**
- * 沙盘 A/B 全维度输入差分、文明连带剥离与三项低摩擦状态转移（issue 1953 · Rule 4 冻结契约）。
+ * 沙盘 A/B 全维度输入差分、文明连带剥离与三项低摩擦状态转移（issue 1953 / issue 1955）。
  * 零 React 依赖，纯函数可独立单测。
  */
-import { civByEn } from '../../../data';
-import { buildOrders } from '../../../data/buildOrders';
 import { cloneHarassmentEvents, encodeHarassmentParam, summarizeHarassmentEvents } from '../../../domain/buildHarassment';
 import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
-import type { CustomBuildOverrides, CustomMarketGoal, CustomPhase, FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
 import { freeProductionTechs } from '../../../domain/production';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
-import { cloneCustomBuildDraft, type CustomBuildDraft, type MilestoneGoalRow, type ProductionGoalRow } from './customBuildCodec';
+import { cloneCustomBuildDraft, type CustomBuildDraft } from './customBuildCodec';
 import { ECO_TECH_IDS, normalizeCatalogBuilding, reconcileDraftForCivAge, type CustomPlannerDataContext } from './customBuildCatalog';
 import { cloneFeudalTransition, cloneMarketGoal } from './customBuildCodecAdvanced';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
+import {
+  boZh,
+  buildingZh,
+  civZh,
+  diffOverrides,
+  fmtBuildings,
+  fmtEcoTechs,
+  fmtFeudalTransition,
+  fmtMapEnv,
+  fmtMarket,
+  fmtMilitary,
+  HERD_ZH,
+  LOOM_ZH,
+  sameBuildings,
+  sameFt,
+  sameMarket,
+  sameMilitary,
+  sameNumArr,
+  techZh,
+  unitZh,
+} from './sandboxAbDiffFormat';
 import { cloneSandboxSide } from './sandboxAbPresets';
 import type {
   SandboxAbState,
@@ -23,20 +41,9 @@ import type {
   SandboxKeepOnlyResult,
   SandboxSideConfig,
 } from './sandboxAbTypes';
+import { formatHorizonLabel } from './sandboxHorizonCodec';
 
 const ECO_TECH_SET = new Set<number>(ECO_TECH_IDS);
-const LOOM_ZH: Record<CustomBuildDraft['loom'], string> = { none: '不开', dark: '黑暗末期', feudal: '封建' };
-const HERD_ZH = { sheep: '8 羊', cow: '7 牛' } as const;
-const OVERRIDE_SCALAR_LABELS: readonly (readonly [keyof Omit<CustomBuildOverrides, 'phaseSplits'>, string, string])[] = [
-  ['feudalClickVils', '点封建村民数', '民'],
-  ['feudalAddedVils', '封建补民数', '民'],
-  ['castleAddedVils', '城堡补民数', '民'],
-  ['stoneStartVil', '采石起始民', '民'],
-  ['goldStartVil', '采金起始民', '民'],
-  ['heavyBuilders', '重型建筑施工人数', '人'],
-];
-const PHASES: readonly CustomPhase[] = ['dark', 'feudal', 'castle', 'imperial'];
-const PHASE_ZH: Record<CustomPhase, string> = { dark: '黑暗', feudal: '封建', castle: '城堡', imperial: '帝王' };
 const RECONCILE_KEYS = new Set<SandboxDiffKey>([
   'civ',
   'mapEnv',
@@ -47,123 +54,8 @@ const RECONCILE_KEYS = new Set<SandboxDiffKey>([
   'militaryProduction',
   'feudalTransition',
   'market',
+  'horizon',
 ]);
-
-const civZh = (en: string) => (en === 'Generic' ? '通用文明' : (civByEn(en)?.zh ?? en));
-const boZh = (id: string) => buildOrders.find((b) => b.id === id)?.name.zh ?? id;
-const buildingZh = (ctx: CustomPlannerDataContext, id: number) => ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`;
-const unitZh = (ctx: CustomPlannerDataContext, id: number) => ctx.core.unitById[id]?.zh ?? `单位 ${id}`;
-const techZh = (ctx: CustomPlannerDataContext, id: number) => ctx.core.techById[id]?.zh ?? `科技 ${id}`;
-
-function fmtMapEnv(mapId: string | null, tier: CustomBuildDraft['tier'], herd?: CustomBuildDraft['herd']): string {
-  const base = formatMapEnvLabel(mapId, tier);
-  if (mapId && herd && supportsMapHerdChoice(mapId) && herd === 'cow') {
-    return `${base} · ${HERD_ZH[herd]}`;
-  }
-  return base;
-}
-
-function fmtEcoTechs(ctx: CustomPlannerDataContext, ids: readonly number[]): string {
-  if (!ids.length) return '无';
-  return [...ids]
-    .sort((a, b) => a - b)
-    .map((id) => techZh(ctx, id))
-    .join('、');
-}
-
-function fmtBuildings(ctx: CustomPlannerDataContext, rows: readonly MilestoneGoalRow[]): string {
-  if (!rows.length) return '无';
-  return [...rows]
-    .sort((a, b) => a.buildingId - b.buildingId)
-    .map((r) => `${r.count} ${buildingZh(ctx, r.buildingId)}`)
-    .join('、');
-}
-
-function fmtMilitary(ctx: CustomPlannerDataContext, rows: readonly ProductionGoalRow[]): string {
-  if (!rows.length) return '无';
-  return rows.map((r) => `${r.count} ${buildingZh(ctx, r.buildingId)} ${unitZh(ctx, r.unitId)}`).join('、');
-}
-
-function fmtFeudalTransition(ctx: CustomPlannerDataContext, ft: FeudalTransitionGoal | null): string {
-  if (!ft) return '无';
-  return `${ft.buildingCount} ${buildingZh(ctx, ft.buildingId)} ${ft.count} ${unitZh(ctx, ft.unitId)}`;
-}
-
-function fmtMarket(m: CustomMarketGoal): string {
-  if (m.strategy === 'none') return '不使用市场';
-  if (m.strategy === 'buy-stone-castle') return `用金买石拍堡 ${m.buyStoneLots ?? 2} 手`;
-  if (m.strategy === 'sell-stone-fast-castle') {
-    const s = m.sellStoneLots ?? 2;
-    const f = m.buyFoodLots ?? 0;
-    return f > 0 ? `卖初始石 ${s} 手 + 买食 ${f} 手` : `卖初始石抢升城 ${s} 手`;
-  }
-  return `自定义 ${m.orders?.length ?? 0} 项`;
-}
-
-const sameNumArr = (a: readonly number[], b: readonly number[]) => {
-  const sa = [...a].sort((x, y) => x - y);
-  const sb = [...b].sort((x, y) => x - y);
-  return sa.length === sb.length && sa.every((v, i) => v === sb[i]);
-};
-
-const sameBuildings = (a: readonly MilestoneGoalRow[], b: readonly MilestoneGoalRow[]) => {
-  const sa = [...a].sort((x, y) => x.buildingId - y.buildingId);
-  const sb = [...b].sort((x, y) => x.buildingId - y.buildingId);
-  return sa.length === sb.length && sa.every((v, i) => v.buildingId === sb[i]!.buildingId && v.count === sb[i]!.count);
-};
-
-const sameMilitary = (a: readonly ProductionGoalRow[], b: readonly ProductionGoalRow[]) =>
-  a.length === b.length && a.every((v, i) => v.unitId === b[i]!.unitId && v.buildingId === b[i]!.buildingId && v.count === b[i]!.count);
-
-const sameFt = (a: FeudalTransitionGoal | null, b: FeudalTransitionGoal | null) => {
-  if (!a && !b) return true;
-  if (!a || !b) return false;
-  return a.unitId === b.unitId && a.buildingId === b.buildingId && a.buildingCount === b.buildingCount && a.count === b.count;
-};
-
-const sameMarket = (a: CustomMarketGoal, b: CustomMarketGoal) => JSON.stringify(a) === JSON.stringify(b);
-
-function fmtPhaseSplit(split: { food?: number; wood?: number; gold?: number; stone?: number } | undefined): string {
-  if (!split) return '自动';
-  return `${split.food ?? 0}/${split.wood ?? 0}/${split.gold ?? 0}/${split.stone ?? 0}`;
-}
-
-function diffOverrides(a: CustomBuildOverrides, b: CustomBuildOverrides): { labelZh: string; valueA: string; valueB: string } | null {
-  const changed: { label: string; va: string; vb: string }[] = [];
-  for (const [key, label, unit] of OVERRIDE_SCALAR_LABELS) {
-    if (a[key] !== b[key]) {
-      changed.push({
-        label,
-        va: a[key] === undefined ? '引擎推荐' : `${a[key]} ${unit}`,
-        vb: b[key] === undefined ? '引擎推荐' : `${b[key]} ${unit}`,
-      });
-    }
-  }
-  const splitChangedPhases: CustomPhase[] = [];
-  for (const phase of PHASES) {
-    const sa = a.phaseSplits?.[phase];
-    const sb = b.phaseSplits?.[phase];
-    if (JSON.stringify(sa ?? null) !== JSON.stringify(sb ?? null)) {
-      splitChangedPhases.push(phase);
-    }
-  }
-  if (splitChangedPhases.length > 0) {
-    changed.push({
-      label: '阶段分民微调',
-      va: splitChangedPhases.map((p) => `${PHASE_ZH[p]} ${fmtPhaseSplit(a.phaseSplits?.[p])}`).join('；'),
-      vb: splitChangedPhases.map((p) => `${PHASE_ZH[p]} ${fmtPhaseSplit(b.phaseSplits?.[p])}`).join('；'),
-    });
-  }
-  if (changed.length === 0) return null;
-  if (changed.length === 1) {
-    return { labelZh: changed[0]!.label, valueA: changed[0]!.va, valueB: changed[0]!.vb };
-  }
-  return {
-    labelZh: `手动微调（${changed.length} 项）`,
-    valueA: changed.map((c) => `${c.label} ${c.va}`).join('；'),
-    valueB: changed.map((c) => `${c.label} ${c.vb}`).join('；'),
-  };
-}
 
 function safeFreeEcoTechs(ctx: CustomPlannerDataContext, civ: string, age: CustomBuildDraft['targetAge']): Set<number> {
   if (civ === 'Generic') return new Set();
@@ -443,6 +335,14 @@ export function diffSandboxInputs(
     if (ovDiff) {
       rawItems.push({ key: 'overrides', ...ovDiff });
     }
+    if (base.horizonMin !== b.horizonMin) {
+      rawItems.push({
+        key: 'horizon',
+        labelZh: '观察终点',
+        valueA: formatHorizonLabel(base.horizonMin),
+        valueB: formatHorizonLabel(b.horizonMin),
+      });
+    }
   }
 
   const evA = sideA.kind === 'preset' ? (sideA.harassmentEvents ?? []) : sideA.draft.harassmentEvents;
@@ -548,6 +448,7 @@ export function keepOnlyLastChangedVar(ctx: CustomPlannerDataContext, state: San
     else if (keepKey === 'maintenance') nextDraft.maintenance = b.maintenance;
     else if (keepKey === 'overrides') nextDraft.overrides = cloneCustomBuildDraft(b).overrides;
     else if (keepKey === 'harassment') nextDraft.harassmentEvents = cloneHarassmentEvents(b.harassmentEvents);
+    else if (keepKey === 'horizon') nextDraft.horizonMin = b.horizonMin;
 
     let finalDraft = nextDraft;
     let notices: string[] = [];

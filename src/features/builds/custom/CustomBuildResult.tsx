@@ -1,10 +1,18 @@
-import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import {
+  extractSandboxSnapshotAt,
+  netEcoSurplusOf,
+  symmetricRound,
+  total4Stock,
+  type SandboxSnapshotLookup,
+  type SandboxTimeSnapshot,
+} from '../../../domain/sandboxSnapshot';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
@@ -16,6 +24,7 @@ import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineMod
 import { customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
 import { countDraftOverrides } from './buildCompareSlots';
 import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
+import { formatClockSec } from './sandboxHorizonCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SaveBuildDialogBar } from './SaveBuildDialogBar';
@@ -34,9 +43,12 @@ export function CustomBuildResult({
   shareQuery,
   core,
   ctx,
+  snapshotLookup,
   hasInvalidSplitInput,
   hasInvalidHarassment = false,
+  hasInvalidHorizon = false,
   suppressAlert = false,
+  renderSnapshotActions,
   updateOverrides,
   resetOverrides,
   markSplitInvalid,
@@ -53,9 +65,12 @@ export function CustomBuildResult({
   shareQuery: string;
   core: Core;
   ctx: PlannerContext;
+  snapshotLookup?: SandboxSnapshotLookup;
   hasInvalidSplitInput: boolean;
   hasInvalidHarassment?: boolean;
+  hasInvalidHorizon?: boolean;
   suppressAlert?: boolean;
+  renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
   markSplitInvalid: (phase: string, message: string | null) => void;
@@ -72,7 +87,7 @@ export function CustomBuildResult({
   const [showAssume, setShowAssume] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
-  const blocked = result.status !== 'feasible' || hasInvalidSplitInput || hasInvalidHarassment;
+  const blocked = result.status !== 'feasible' || hasInvalidSplitInput || hasInvalidHarassment || hasInvalidHorizon;
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
   useEffect(() => {
     if (!share.copied) return;
@@ -163,6 +178,10 @@ export function CustomBuildResult({
     const note = order?.steps[i]?.note ?? '';
     return [String(i + 1), step ? `约 ${mmss(rowTime(step))}` : '', note].filter(Boolean).join(' ');
   };
+  const horizonEndSnap = useMemo(() => {
+    if (!timeline?.macroTrace) return null;
+    return extractSandboxSnapshotAt(timeline, timeline.macroTrace.horizonSec, { lookup: snapshotLookup, civ: goal.civ });
+  }, [timeline, snapshotLookup, goal.civ]);
   const shareDescribed = blocked ? 'cbo-share-disabled-note' : undefined;
 
   return (
@@ -234,7 +253,11 @@ export function CustomBuildResult({
       )}
       {blocked && (
         <p id="cbo-share-disabled-note" className="note">
-          {hasInvalidHarassment ? '外部骚扰参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。'}
+          {hasInvalidHorizon
+            ? '推演观察终点参数有误，修正后可复制分享链接。'
+            : hasInvalidHarassment
+              ? '外部骚扰参数有误，修正后可复制分享链接。'
+              : '当前方案阻断不可行，修正约束后可复制分享链接。'}
         </p>
       )}
       {share.status && (
@@ -370,6 +393,68 @@ export function CustomBuildResult({
               </span>
             </section>
           </div>
+          {horizonEndSnap && timeline.macroTrace && (
+            <section className="cbo-horizon-snap" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
+              <div className="cbo-horizon-snap-head">
+                <h4 id="cbo-horizon-snap-title">
+                  <Icon name="trending-up" />
+                  <span>
+                    中前期纵深终点快照（<span className="num nw">约 {formatClockSec(horizonEndSnap.atSec)}</span>）
+                  </span>
+                </h4>
+                <div className="sbx-slot-actions" data-slot="result-snapshot-actions">
+                  {renderSnapshotActions?.({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap })}
+                </div>
+              </div>
+              <dl className="cbo-horizon-snap-grid">
+                <div className="cbo-horizon-snap-item">
+                  <dt>终点活村民与运行 TC</dt>
+                  <dd>
+                    <span className="num nw">{horizonEndSnap.villagers.alive} 民</span> · <span className="num nw">{horizonEndSnap.activeTcCount} TC</span>
+                  </dd>
+                  <dd className="cbo-horizon-snap-sub">
+                    食/木/金/石/建{' '}
+                    <span className="num nw">
+                      {horizonEndSnap.villagers.byTask.food}/{horizonEndSnap.villagers.byTask.wood}/{horizonEndSnap.villagers.byTask.gold}/
+                      {horizonEndSnap.villagers.byTask.stone}/{horizonEndSnap.villagers.byTask.build}
+                    </span>
+                  </dd>
+                </div>
+                <div className="cbo-horizon-snap-item">
+                  <dt>累计毛采集（第 1 层）</dt>
+                  <dd className="num nw">{symmetricRound(total4Stock(horizonEndSnap.economy.cumulativeGathered)).toLocaleString('en-US')}</dd>
+                  <dd className="cbo-horizon-snap-sub">
+                    当刻可用库存 <span className="num nw">{symmetricRound(total4Stock(horizonEndSnap.economy.stock)).toLocaleString('en-US')}</span>
+                  </dd>
+                </div>
+                <div className="cbo-horizon-snap-item">
+                  <dt>扣除扩张净盈余（第 3 层）</dt>
+                  <dd className="num nw">{symmetricRound(netEcoSurplusOf(horizonEndSnap.economy)).toLocaleString('en-US')}</dd>
+                  <dd className="cbo-horizon-snap-sub">
+                    经济投入 <span className="num nw">{symmetricRound(total4Stock(horizonEndSnap.economy.spentEco)).toLocaleString('en-US')}</span> · 自动新田{' '}
+                    <span className="num nw">{timeline.macroTrace.autoFarmsBuilt}</span> / 补房{' '}
+                    <span className="num nw">{timeline.macroTrace.autoHousesBuilt}</span>
+                  </dd>
+                </div>
+                <div className="cbo-horizon-snap-item">
+                  <dt>终点已成军战斗部队</dt>
+                  <dd>
+                    {horizonEndSnap.army.length > 0
+                      ? horizonEndSnap.army.map((r, idx) => (
+                          <span key={r.unitId}>
+                            {idx > 0 ? '、' : ''}
+                            {core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`} <span className="num nw">×{r.count}</span>
+                          </span>
+                        ))
+                      : '无战斗成军'}
+                  </dd>
+                  <dd className="cbo-horizon-snap-sub">
+                    军事投入 <span className="num nw">{symmetricRound(total4Stock(horizonEndSnap.economy.spentMilitary)).toLocaleString('en-US')}</span>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          )}
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && (

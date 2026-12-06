@@ -71,7 +71,8 @@ const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13
 export const CUSTOM_MILESTONE_LIMIT = 6;
 export const CUSTOM_EXTRA_PRODUCTION_LIMIT = 3;
 
-export function milestoneBuildingMax(buildingId: number): number {
+export function milestoneBuildingMax(buildingId: number, civ?: string, age?: CustomTargetAge): number {
+  if (buildingId === 109 && civ === 'Cumans' && age === 2) return 1;
   if ([87, 101].includes(buildingId)) return 3;
   if ([103, 84, 209].includes(buildingId)) return 1;
   return 2;
@@ -96,9 +97,11 @@ function chemUnlockTechs(ctx: CustomPlannerDataContext, civ: string, age: Custom
 function isMilestoneAvailable(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, rawId: number): boolean {
   const id = normalizeCatalogBuilding(civ, rawId);
   if (!MILESTONE_IDS.includes(id)) return false;
-  if (CASTLE_ONLY.has(id) && age < 3) return false;
+  const isCumansFeudalTc = civ === 'Cumans' && age === 2 && id === 109;
+  if (CASTLE_ONLY.has(id) && age < 3 && !isCumansFeudalTc) return false;
   const building = ctx.core.buildingById[id];
   if (!building) return false;
+  if (isCumansFeudalTc) return building.civs.includes(civ);
   if (civ === 'Generic') return genericBuildingAllowed(building);
   return building.civs.includes(civ) && buildingAge(building, civ, ctx.trees) <= age;
 }
@@ -110,7 +113,14 @@ function buildingOptions(ctx: CustomPlannerDataContext, civ: string, age: Custom
     if (!hasWater && isWaterBuilding(id)) continue;
     if ((rawId === 104 && id === 1806) || !isMilestoneAvailable(ctx, civ, age, id) || out.some((x) => x.buildingId === id)) continue;
     const building = ctx.core.buildingById[id]!;
-    out.push({ buildingId: id, zh: building.zh, building, max: milestoneBuildingMax(id), group: CASTLE_ONLY.has(id) ? 'castle' : 'common' });
+    const isCumansFeudalTc = civ === 'Cumans' && age === 2 && id === 109;
+    out.push({
+      buildingId: id,
+      zh: building.zh,
+      building,
+      max: milestoneBuildingMax(id, civ, age),
+      group: CASTLE_ONLY.has(id) && !isCumansFeudalTc ? 'castle' : 'common',
+    });
   }
   return out;
 }
@@ -280,7 +290,7 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
   const rows: MilestoneGoalRow[] = [];
   let total = 0;
   for (const [id, rawCount] of [...merged.entries()].sort((a, b) => a[0] - b[0])) {
-    const count = Math.min(rawCount, milestoneBuildingMax(id), CUSTOM_MILESTONE_LIMIT - total);
+    const count = Math.min(rawCount, milestoneBuildingMax(id, draft.civ, draft.targetAge), CUSTOM_MILESTONE_LIMIT - total);
     if (count < rawCount) mark(`${zhBuilding(ctx, id)}数量超出落地建筑上限，已自动下夹。`);
     if (count > 0) {
       rows.push({ buildingId: id, count });
@@ -339,6 +349,10 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
     delete draft.overrides.castleAddedVils;
     if (draft.overrides.phaseSplits) delete draft.overrides.phaseSplits.imperial;
     if (hadImp) mark('已切换至非帝王目标，已清理仅帝王时代有效的微调项。');
+    if (draft.horizonMin !== null && draft.horizonMin > 30) {
+      draft.horizonMin = 30;
+      mark('已切换至非帝王目标，观察终点已自动下夹至 30 分钟。');
+    }
   }
   if (draft.feudalTransition) {
     if (draft.targetAge !== 3) {
@@ -395,7 +409,7 @@ export function fillBuildingShortfall(
 ): { draft: CustomBuildDraft | null; error: string | null } {
   const need = productionNeedsByBuilding(draft.militaryProduction).get(buildingId) ?? 0;
   if (need <= 0) return { draft: null, error: '当前没有需要该建筑的持续训练目标。' };
-  const max = milestoneBuildingMax(buildingId);
+  const max = milestoneBuildingMax(buildingId, draft.civ, draft.targetAge);
   if (need > max) return { draft: null, error: `${buildingZh ?? ''}落地建筑上限为 ${max} 座，请先降低产兵数量。` };
   const next = cloneCustomBuildDraft(draft);
   const row = next.buildings.find((x) => x.buildingId === buildingId);

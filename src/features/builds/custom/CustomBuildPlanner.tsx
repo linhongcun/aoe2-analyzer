@@ -5,6 +5,7 @@ import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import { extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
+import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
 import { SandboxHarassmentPanel } from '../SandboxHarassmentPanel';
 import { createCustomBuildCatalog } from './customBuildCatalog';
@@ -14,23 +15,27 @@ import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
 import { encodeSandboxAbQuery } from './sandboxAbCodec';
+import { buildMacroPresetAbState, SANDBOX_MACRO_PRESETS, type SandboxMacroPreset } from './sandboxMacroPresets';
 import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
 import type { SavedCustomBuild } from './savedBuildsStore';
 import { SteadyStateCard } from './SteadyStateCard';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import './customBuilds.css';
 import './customBuildsAdvanced.css';
+import './macroHorizon.css';
 
 /** 自由推演与 A/B 对照实验台统一工作区（跨 Tab 保活，全页唯一 role="alert"）。 */
 export default function CustomBuildPlanner({
   core,
   trees,
+  datCivs,
   activeMode = 'custom',
   onSwitchToCustom,
   onSavedCountChange,
 }: {
   core: Core;
   trees: Trees;
+  datCivs?: Readonly<Record<string, DatCivLike>>;
   activeMode?: 'custom' | 'ab';
   onSwitchToCustom?: () => void;
   onSavedCountChange?: (n: number) => void;
@@ -40,6 +45,8 @@ export default function CustomBuildPlanner({
   const { draft, bundle } = planner;
   const [savedRevision, setSavedRevision] = useState(0);
   const [hasInvalidHarassment, setHasInvalidHarassment] = useState(false);
+  const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
+  const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
   const catalog = useMemo(
     () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId) }),
     [core, trees, draft.civ, draft.targetAge, draft.mapId],
@@ -86,12 +93,19 @@ export default function CustomBuildPlanner({
     setSp(query, { replace: false });
   };
 
+  const handleApplyMacroPreset = (presetId: SandboxMacroPreset['id']) => {
+    const abState = buildMacroPresetAbState(ctx, presetId, planner.preservedFuture, planner.unknown);
+    if (!abState) return;
+    setSp(encodeSandboxAbQuery(abState), { replace: false });
+  };
+
   if (activeMode === 'ab') {
     return (
       <div className="cbo" data-civ={draft.civ}>
         <SandboxAbWorkbench
           key={savedRevision}
           ctx={ctx}
+          snapshotLookup={snapshotLookup}
           currentDraft={draft}
           hasCurrentResult={!!currentResultForCompare}
           onSavedCountChange={(n) => onSavedCountChange?.(n)}
@@ -110,6 +124,15 @@ export default function CustomBuildPlanner({
           <div>
             <strong>{planner.marketLimit.alertTitle}</strong>
             <p>{planner.marketLimit.alertBody}</p>
+          </div>
+        </div>
+      )}
+      {!planner.marketLimit.invalid && hasInvalidHorizon && (
+        <div className="cbo-banner is-alert" role="alert" data-testid="cbo-horizon-alert">
+          <Icon name="circle-alert" />
+          <div>
+            <strong>推演观察终点参数有误</strong>
+            <p>观察终点须在 12–30 分钟内（帝王目标可至 35 分钟），修正后可生成与复制分享链接。</p>
           </div>
         </div>
       )}
@@ -149,6 +172,21 @@ export default function CustomBuildPlanner({
             <span className="cbo-preset-sub nw">{preset.sub}</span>
           </button>
         ))}
+        {SANDBOX_MACRO_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            className="cbo-preset"
+            data-macro-preset={preset.id}
+            disabled={planner.isSolving}
+            onClick={() => handleApplyMacroPreset(preset.id)}
+          >
+            <span className="cbo-preset-title">{preset.title}</span>
+            <span className="cbo-preset-sub">
+              A/B 纵深对照 · <span className="num nw">{preset.badge}</span>
+            </span>
+          </button>
+        ))}
       </div>
       <div className="cbo-layout">
         <CustomBuildForm
@@ -158,6 +196,7 @@ export default function CustomBuildPlanner({
           marketLimit={planner.marketLimit}
           updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
           setTimelineSetting={planner.setTimelineSetting}
+          onHorizonInvalidChange={setHasInvalidHorizon}
         />
         <SteadyStateCard
           draft={draft}
@@ -167,7 +206,7 @@ export default function CustomBuildPlanner({
           solving={planner.isSolving}
           hasResult={!!bundle}
           onGenerate={() => {
-            if (!planner.marketLimit.invalid && !hasInvalidHarassment) planner.generate();
+            if (!planner.marketLimit.invalid && !hasInvalidHarassment && !hasInvalidHorizon) planner.generate();
           }}
         />
       </div>
@@ -177,7 +216,7 @@ export default function CustomBuildPlanner({
         walkTiles={draft.dist}
         siteDistances={siteDistances}
         mapGoldDefaults={mapGoldDefaults}
-        suppressAlert={planner.marketLimit.invalid}
+        suppressAlert={planner.marketLimit.invalid || hasInvalidHorizon}
         onChange={(next) => planner.updateDraft((d) => ({ ...d, harassmentEvents: next }), { autosolve: true })}
         onInvalidChange={setHasInvalidHarassment}
       />
@@ -190,9 +229,11 @@ export default function CustomBuildPlanner({
           shareQuery={planner.shareQuery}
           core={core}
           ctx={ctx}
+          snapshotLookup={snapshotLookup}
           hasInvalidSplitInput={planner.hasInvalidSplitInput}
           hasInvalidHarassment={hasInvalidHarassment}
-          suppressAlert={planner.marketLimit.invalid || hasInvalidHarassment}
+          hasInvalidHorizon={hasInvalidHorizon}
+          suppressAlert={planner.marketLimit.invalid || hasInvalidHarassment || hasInvalidHorizon}
           updateOverrides={planner.updateOverrides}
           resetOverrides={planner.resetOverrides}
           markSplitInvalid={planner.markSplitInvalid}

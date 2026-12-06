@@ -204,18 +204,25 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
   }
 
-  // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放
+  // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放（两段式 horizonSec 仅在此阶段注入，严禁进入阶段 1 搜索循环）
   const chosenPlan = bestPlan!;
   const chosenParams = bestParams!;
   const support = bestSupport ?? simSupport(eco, goal.civ, [chosenPlan.order]);
   const degraded = goal.civ !== 'Generic' && !support.supported;
   const simCiv = degraded ? 'Generic' : goal.civ;
+  const hasHorizon = goal.horizonSec !== undefined;
   const finalCustom = makeCustomSimOptions(goal, steady, chosenParams, eco, constructionTcTime, buildingPop, farm, chosenPlan.builderPlans);
   finalCustom.skipErrorBand = false;
   if (goal.mapContext?.mineCaps) {
     finalCustom.mineCaps = goal.mapContext.mineCaps;
-  } else if (bestTimeline && !hasActiveHarassment) {
+  } else if (bestTimeline && !hasActiveHarassment && !hasHorizon) {
     finalCustom.reuseMainTimeline = bestTimeline;
+  }
+  if (hasHorizon) {
+    finalCustom.horizonSec = goal.horizonSec;
+    finalCustom.dynamicPool = true;
+    finalCustom.recordMacroTrace = true;
+    finalCustom.maxTimeSec = Math.max(finalCustom.maxTimeSec ?? 1800, goal.horizonSec! + 60);
   }
   const finalShape = checkShape(chosenPlan.order);
   const finalSemantic = finalShape.length ? [] : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
@@ -224,10 +231,12 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
   const baselineFeasible = finalEval?.feasible ?? false;
   const hardTimeout = Boolean(finalTimeline?.anomalies.some((a) => a.type === 'timeout'));
-  const feasible = hasActiveHarassment
-    ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout
-    : (evaluated?.feasible ?? false);
-  const finalSteady = evaluated?.actualSteady ?? steady;
+  const feasible =
+    hasActiveHarassment || hasHorizon ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout : (evaluated?.feasible ?? false);
+  const finalSteady = hasHorizon && finalEval ? finalEval.actualSteady : (evaluated?.actualSteady ?? steady);
+  const finalBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
+  const steadyWindowVerified =
+    hasHorizon && baselineFeasible ? true : (finalTimeline?.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9);
 
   const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
   const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
@@ -261,7 +270,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
         milestonesStartedAt: targetEvents.length ? Math.min(...targetEvents.map((e) => e.startedAt)) : null,
         milestonesCompletedAt: targetEvents.length ? Math.max(...targetEvents.map((e) => e.doneAt)) : null,
         firstUnitDoneAt,
-        steadyWindowVerified: (finalTimeline.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9),
+        steadyWindowVerified,
         landingVillagers: finalSteady.landingVillagers,
         ...(feudalTransition ? { feudalTransition } : {}),
         ...(fastImperial ? { fastImperial } : {}),
@@ -296,7 +305,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     steadyState: finalSteady,
     foodBudget,
     civSupport,
-    blockers: evaluated?.blockers ?? [],
+    blockers: finalBlockers,
     feasibilityNotes: notes,
     iterations,
     maxIterations,

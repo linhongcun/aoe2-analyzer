@@ -98,6 +98,8 @@ export interface CustomBuildGoal {
   market?: CustomMarketGoal;
   feudalTransition?: FeudalTransitionGoal | null;
   maxIterations?: number;
+  /** 可选两段式纵深观察终点（秒：720–1800，帝王目标可至 2100；缺省走常规 3 批稳态，issue 1955） */
+  horizonSec?: number;
 }
 
 export interface NormalizedCustomBuildGoal {
@@ -117,6 +119,7 @@ export interface NormalizedCustomBuildGoal {
   maxIterations: number;
   requiredBuildings: MilestoneBuildingGoal[];
   notes: string[];
+  horizonSec?: number;
 }
 
 export interface GoalValidationError {
@@ -136,7 +139,8 @@ export interface GoalValidationError {
     | 'invalid_max_iterations'
     | 'override_conflict'
     | 'invalid_market'
-    | 'invalid_feudal_transition';
+    | 'invalid_feudal_transition'
+    | 'invalid_horizon';
   field: string;
   messageZh: string;
 }
@@ -375,6 +379,21 @@ export interface CustomSimOptions extends BuildSimLedgerOptions {
   initialCompletedTechs?: number[];
   feudalTransition?: { unitId: number; buildingId: number; count: number } | null;
   mineCaps?: MineCapsInput;
+  /** 两段式纵深观察终点（秒，仅 Stage-2 重放或测试夹具启用，issue 1955） */
+  horizonSec?: number;
+  /** 纵深延展段将新增村民真实入采集池并动态铺田补房（仅 Stage-2 启用） */
+  dynamicPool?: boolean;
+  /** 记录三层宏观账本追踪至 BuildTimeline.macroTrace（仅纵深启用） */
+  recordMacroTrace?: boolean;
+  /** 仅用于确定性控制算例夹具：覆写纵深新增村民的动态配工任务（生产 UI 恒为 undefined） */
+  dynamicAssignOverride?: Task;
+  /** 动态配工稳态配比参考（由 makeCustomSimOptions 从 steady 派生） */
+  dynamicTargetHint?: {
+    readonly requiredExact: Readonly<Record<Res, number>>;
+    readonly landing: Readonly<Record<Res, number>>;
+    readonly foodRatePerVilPerMin: number;
+    readonly militaryFoodSpendPerMin: number;
+  };
 }
 
 export interface BuildingWorkEvent {

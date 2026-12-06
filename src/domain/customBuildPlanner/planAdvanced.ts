@@ -1,8 +1,17 @@
 /** 市场策略与封建军事过渡排程辅助模块（issue 1846）。 */
 import type { Action, Task } from '../buildOrder';
 import type { EcoData, Res, Stock } from '../buildSim';
+import { effectiveTcWoodCost } from '../buildSimMacro';
 import { estimateMarketOrdersDelta } from '../buildSimMarket';
-import type { BuilderPlan, CustomMarketOrder, FeudalTransitionGoal, MarketTradeTiming, NormalizedCustomBuildGoal, NormalizedMarketGoal, PlanParams } from './types';
+import type {
+  BuilderPlan,
+  CustomMarketOrder,
+  FeudalTransitionGoal,
+  MarketTradeTiming,
+  NormalizedCustomBuildGoal,
+  NormalizedMarketGoal,
+  PlanParams,
+} from './types';
 import { HEAVY_IDS, planHeavyReturn, resOf, totalBuildingStoneNeed, type createPlanWriter } from './planHelpers';
 
 const MARKET_RES_ZH = { Food: '食物', Wood: '木材', Stone: '石料' } as const;
@@ -24,7 +33,9 @@ export function marketOrdersForTiming(market: NormalizedMarketGoal, timing: Mark
 /** 计算考虑市场买石与卖初始石后的实际需采石料净缺口（卖出石料严格从 200 初始石扣减）。 */
 export function marketStonePlan(goal: NormalizedCustomBuildGoal, eco: EcoData) {
   const totalStoneNeed = totalBuildingStoneNeed(goal, eco);
-  const preTimings = new Set<MarketTradeTiming>(goal.targetAge === 4 ? ['feudal-market', 'castle-research', 'castle-arrival'] : ['feudal-market', 'castle-research']);
+  const preTimings = new Set<MarketTradeTiming>(
+    goal.targetAge === 4 ? ['feudal-market', 'castle-research', 'castle-arrival'] : ['feudal-market', 'castle-research'],
+  );
   let soldStone = 0;
   let boughtStone = 0;
   for (const o of goal.market.orders) {
@@ -39,7 +50,9 @@ export function marketStonePlan(goal: NormalizedCustomBuildGoal, eco: EcoData) {
 
 /** 预估到达目标时代前市场操作带来的黄金与食物净变化（复用同源 marketQuote）。 */
 export function marketPreTargetDelta(goal: NormalizedCustomBuildGoal): { fee: number; delta: Stock; extraGoldNeeded: number; savedGold: number } {
-  const preTimings = new Set<MarketTradeTiming>(goal.targetAge === 4 ? ['feudal-market', 'castle-research', 'castle-arrival'] : ['feudal-market', 'castle-research']);
+  const preTimings = new Set<MarketTradeTiming>(
+    goal.targetAge === 4 ? ['feudal-market', 'castle-research', 'castle-arrival'] : ['feudal-market', 'castle-research'],
+  );
   const orders = goal.market.orders.filter((o) => preTimings.has(o.timing));
   if (!orders.length) return { fee: 0.3, delta: { food: 0, wood: 0, gold: 0, stone: 0 }, extraGoldNeeded: 0, savedGold: 0 };
   const doneTechs = new Set<number>();
@@ -48,11 +61,7 @@ export function marketPreTargetDelta(goal: NormalizedCustomBuildGoal): { fee: nu
   return { fee, delta, extraGoldNeeded: Math.max(0, -delta.gold), savedGold: Math.max(0, delta.gold) };
 }
 
-export function emitMarketTrades(
-  addSame: (note: string, actions: Action[]) => void,
-  market: NormalizedMarketGoal,
-  timing: MarketTradeTiming,
-): boolean {
+export function emitMarketTrades(addSame: (note: string, actions: Action[]) => void, market: NormalizedMarketGoal, timing: MarketTradeTiming): boolean {
   const orders = marketOrdersForTiming(market, timing);
   if (!orders.length) return false;
   const actions: Action[] = orders.map((o) => ({
@@ -213,8 +222,21 @@ export function appendCastleLanding(input: {
   castleResearchBuys: CustomMarketOrder[];
   builderPlans: BuilderPlan[];
 }) {
-  const { goal, params, eco, writer, castleClick, finalVils, freeAtCastle, wantStonePre, wantGoldPre, needResearchTech, castleHeavy, castleResearchBuys, builderPlans } =
-    input;
+  const {
+    goal,
+    params,
+    eco,
+    writer,
+    castleClick,
+    finalVils,
+    freeAtCastle,
+    wantStonePre,
+    wantGoldPre,
+    needResearchTech,
+    castleHeavy,
+    castleResearchBuys,
+    builderPlans,
+  } = input;
   const { alloc, builtCounts, state, addQueue, addSame, safeMove, safeTransfer, addGradualFarms } = writer;
 
   const castleActs: Action[] = [];
@@ -319,8 +341,9 @@ export function castleWindowWoodNeed(input: {
   const castleTechWood = goal.techs.effectiveEcoTechs
     .filter((t) => ((eco.ecoTechs[t] as { age?: number } | undefined)?.age ?? 1) === 3 && needResearchTech(t))
     .reduce((s, t) => s + (eco.techs[t]?.cost.Wood ?? 0), 0);
+  const tcWood = effectiveTcWoodCost(eco, goal.civ, goal.targetAge);
   return (
-    castleHeavy.filter((x) => x.buildingId === 109).reduce((s, x) => s + 275 * x.count, 0) +
+    castleHeavy.filter((x) => x.buildingId === 109).reduce((s, x) => s + tcWood * x.count, 0) +
     deferredFeudalBuilds.reduce((s, x) => s + (eco.buildings[x.buildingId]?.cost.Wood ?? 175) * x.count, 0) +
     impPrereqWood +
     castleTechWood +

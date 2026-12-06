@@ -12,7 +12,8 @@ export function villagerGroups(tl: BuildTimeline): VillagerEvent[][] {
   for (const event of tl.villagerEvents ?? []) {
     const last = groups.at(-1),
       prev = last?.at(-1);
-    if (prev && event.from - prev.to <= 0.11 && !cuts.some((t) => t > prev.from && t <= event.from)) last!.push(event);
+    const sameSlot = (prev?.tcSlot ?? 0) === (event.tcSlot ?? 0);
+    if (prev && sameSlot && event.from - prev.to <= 0.11 && !cuts.some((t) => t > prev.from && t <= event.from)) last!.push(event);
     else groups.push([event]);
   }
   return groups;
