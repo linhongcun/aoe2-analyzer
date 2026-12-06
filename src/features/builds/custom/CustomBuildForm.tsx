@@ -372,11 +372,11 @@ export function CustomBuildForm({
         {mapModel && mapFoodCfg && mapCaps ? (
           <div className="cbo-map-summary-group">
             <p className="cbo-map-summary">
-              {mapModel.name} 1v1 墙内自然食物{' '}
+              {mapModel.name} 1v1 {mapModel.topology.enclosedKind === 'open' ? '开局自然食物' : '墙内自然食物'}{' '}
               <span className="num nw">
                 {mapFoodCfg.sheep} {herdUnitZh} · {mapFoodCfg.boar} 猪 · {mapFoodCfg.berries} 浆果
               </span>
-              （含模型腐损估算）。
+              （含模型腐损估算{mapModel.topology.enclosedKind === 'open' ? '；鹿与野鸡 50%/50% 互斥，非同时保底' : ''}）。
             </p>
             <p className="cbo-map-summary">
               牲畜{' '}
@@ -387,11 +387,11 @@ export function CustomBuildForm({
               <span className="num nw">{livestockNet.toLocaleString('en-US')}</span>。
             </p>
             <p className="cbo-map-summary">
-              墙内封闭免早期围家 · 名义矿量{' '}
+              {mapModel.topology.enclosedKind === 'open' ? '开放地形无预置围墙 · 名义主矿 ' : '墙内封闭免早期围家 · 名义矿量 '}
               <span className="num nw">
                 {(mapCaps.gold ?? 0).toLocaleString('en-US')} 金 / {(mapCaps.stone ?? 0).toLocaleString('en-US')} 石
               </span>
-              （RMS 估算）
+              （{mapModel.topology.enclosedKind === 'open' ? `${mapModel.rmsAnchor.scriptFile.split('/').pop() ?? `${mapModel.en}.rms`} 估算` : 'RMS 估算'}）
             </p>
           </div>
         ) : (
@@ -446,7 +446,7 @@ export function CustomBuildForm({
           <summary>
             走距 <span className="num nw">{walkLabel}</span> · 自动造房 {noHouses ? '匈奴不需要' : draft.house ? '开' : '关'}（点击调整）
           </summary>
-          {mapModel && <p className="note">竞技场资源点距离已由地图模型单次注入（不重复扣行军），上方推鹿数量与下方营地回仓走距仍可按习惯调整。</p>}
+          {mapModel && <p className="note">{mapModel.name}资源点距离已由地图模型单次注入（不重复扣行军），上方推鹿数量与下方营地回仓走距仍可按习惯调整。</p>}
           <TimelineSettings
             q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
             noHouses={noHouses}

@@ -1,5 +1,6 @@
 import { buildsPath, sandboxClassicAbPath } from '../../domain/buildRoute';
-import { BUILD_MAP_TIER_LABELS, detectWaterDependencies, extractMapSiteDistances, mapNominalMineCaps, resolveBuildMapEnv } from '../../domain/buildMapEnv';
+import { detectWaterDependencies, extractMapSiteDistances, mapNominalMineCaps, resolveBuildMapEnv } from '../../domain/buildMapEnv';
+import { formatTimelineMapAssumptions } from './buildMapCopy';
 import { evaluateBuildMineDepletion } from '../../domain/buildMineDepletion';
 import type { DistanceTier } from '../../domain/mapModelTypes';
 import { sharePageUrl } from '../../domain/sharePage';
@@ -69,10 +70,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
     () => (siteDistances ? { walkTiles: q.dist, autoHouses: q.house, siteDistances } : { walkTiles: q.dist, autoHouses: q.house }),
     [q.dist, q.house, siteDistances],
   );
-  const tl = useMemo(
-    () => simulateBuild(bo, simCiv, eco, UPS, simParams, mineCaps ? { mineCaps } : undefined),
-    [bo, simCiv, simParams, mineCaps],
-  );
+  const tl = useMemo(() => simulateBuild(bo, simCiv, eco, UPS, simParams, mineCaps ? { mineCaps } : undefined), [bo, simCiv, simParams, mineCaps]);
   const mineReport = useMemo(
     () =>
       mapEnv.model && tl.mineralExtraction
@@ -89,11 +87,15 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   // #42 匈奴（huns-flag-* 稿）：只有文明被支持、按它计算且它不需要房子时才出现；置灰时 simCiv 是 Generic，这里恒为 false
   const noHouses = tl.noHouses;
   const noNeedZh = `${civByEn(simCiv)?.zh ?? simCiv}不需要`;
-  const genericTl = useMemo(
-    () => (noHouses ? simulateBuild(bo, 'Generic', eco, UPS, simParams) : null),
-    [noHouses, bo, simParams],
-  );
-  const { copy: copyLink, copied, status, manualLink, reset: resetShare, statusProps } = useShareLink({
+  const genericTl = useMemo(() => (noHouses ? simulateBuild(bo, 'Generic', eco, UPS, simParams) : null), [noHouses, bo, simParams]);
+  const {
+    copy: copyLink,
+    copied,
+    status,
+    manualLink,
+    reset: resetShare,
+    statusProps,
+  } = useShareLink({
     stateKey: sp.toString(),
     successMessage: '链接已复制',
     failureMessage: '自动复制失败，请手动复制下方完整链接。',
@@ -221,16 +223,10 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       onSelectTier={onSelectTier}
     />
   );
-  const mapAssumptions =
-    mapEnv.model
-      ? [
-          `${mapEnv.model.name} 1v1（${BUILD_MAP_TIER_LABELS[mapEnv.tier]}档位）：墙内封闭免早期木栅栏围家，金/石站点距离已由地图模型单次注入（不重复扣行军）。`,
-          '墙内名义安全矿量取自 Arena.rms 簇大小估算（8,800 金 / 1,750 石），未计极端随机种子矿点刷到墙外或被树阻挡。',
-        ]
-      : [];
+  const mapAssumptions = mapEnv.model ? formatTimelineMapAssumptions(mapEnv.model, mapEnv.tier) : [];
   const fullAssumptions = [...tl.model.assumptions, ...mapAssumptions];
   const depletedSteps = mineReport
-    ? { goldStep: mineReport.gold.depletedStep, stoneStep: mineReport.stone.depletedStep }
+    ? { goldStep: mineReport.gold.depletedStep, stoneStep: mineReport.stone.depletedStep, isOpenMap: mapEnv.model?.topology.enclosedKind === 'open' }
     : undefined;
 
   const timeline = (
@@ -254,7 +250,11 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           <span>返回沙盘列表</span>
         </Link>
         {!hasWaterConflict && (
-          <Link className="tl-ab-btn" data-t="tl-launch-ab" to={sandboxClassicAbPath({ boId: bo.id, civ: q.civ || undefined, mapId: mapEnv.mapId, tier: mapEnv.tier, dist: q.dist, house: q.house })}>
+          <Link
+            className="tl-ab-btn"
+            data-t="tl-launch-ab"
+            to={sandboxClassicAbPath({ boId: bo.id, civ: q.civ || undefined, mapId: mapEnv.mapId, tier: mapEnv.tier, dist: q.dist, house: q.house })}
+          >
             <Icon name="scale" />
             <span>载入基线 A 发起 A/B 实验</span>
           </Link>
@@ -306,6 +306,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         <BuildMapConflictCard
           orderNameZh={bo.name.zh}
           mapName={mapEnv.model.name}
+          isOpenMap={mapEnv.model.topology.enclosedKind === 'open'}
           waterCheck={waterCheck}
           onSwitchToGeneric={() => patch({ map: null, tier: null })}
           onSwitchToFastCastle={() => patch({ bo: 'fast-castle-boom', step: null })}
@@ -313,63 +314,63 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       ) : (
         <>
           <div className="tl-summary-card">
-        <TimelineSummary extra={cmpText}>
-          <div role="region" aria-label="摘要">
-            <ul className="tl-summary">
-              <li className="tl-arrive" data-t="sum-arrive">
-                <span className="k">到达{target?.nameZh ?? targetZh}</span>
-                <b className="tl-num" data-time>
-                  {target ? `约 ${mmss(target.reachAt)}` : '—'}
-                </b>
-                <span className="tl-civ" data-t="sum-civ">
-                  {civLabel}
-                </span>
-                {target && rangeLabel(target.reachAt, target.errSec) && (
-                  <span className="s tl-num tl-range" data-t="sum-range">
-                    {rangeLabel(target.reachAt, target.errSec)}
-                  </span>
-                )}
-              </li>
-              <li className={`tl-bn${v.top ? ' is-bad' : ''}${isLongBottleneck(sumT.main) ? ' is-long' : ''}`} data-t="sum-bottleneck">
-                {v.top ? (
-                  <button type="button" className="tl-jump" onClick={() => jump(v.top!.step)} aria-label={`主要卡点 ${sumT.main}，${sumT.sub}，跳到该步`}>
-                    <span className="k">主要卡点</span>
-                    <b>{sumT.main}</b>
-                    <span className="s">{sumT.sub}</span>
-                  </button>
-                ) : (
-                  <>
-                    <span className="k">主要卡点</span>
-                    <b>没有卡点</b>
-                  </>
-                )}
-              </li>
-              <li>
-                <span className="k">城镇中心闲置</span>
-                <b className="tl-num" data-time>
-                  约 {mmss(v.tcIdleTotal)}
-                </b>
-              </li>
-              <li>
-                <span className="k">村民</span>
-                <b className="tl-num">{target?.vils ?? '—'}</b>
-              </li>
-            </ul>
+            <TimelineSummary extra={cmpText}>
+              <div role="region" aria-label="摘要">
+                <ul className="tl-summary">
+                  <li className="tl-arrive" data-t="sum-arrive">
+                    <span className="k">到达{target?.nameZh ?? targetZh}</span>
+                    <b className="tl-num" data-time>
+                      {target ? `约 ${mmss(target.reachAt)}` : '—'}
+                    </b>
+                    <span className="tl-civ" data-t="sum-civ">
+                      {civLabel}
+                    </span>
+                    {target && rangeLabel(target.reachAt, target.errSec) && (
+                      <span className="s tl-num tl-range" data-t="sum-range">
+                        {rangeLabel(target.reachAt, target.errSec)}
+                      </span>
+                    )}
+                  </li>
+                  <li className={`tl-bn${v.top ? ' is-bad' : ''}${isLongBottleneck(sumT.main) ? ' is-long' : ''}`} data-t="sum-bottleneck">
+                    {v.top ? (
+                      <button type="button" className="tl-jump" onClick={() => jump(v.top!.step)} aria-label={`主要卡点 ${sumT.main}，${sumT.sub}，跳到该步`}>
+                        <span className="k">主要卡点</span>
+                        <b>{sumT.main}</b>
+                        <span className="s">{sumT.sub}</span>
+                      </button>
+                    ) : (
+                      <>
+                        <span className="k">主要卡点</span>
+                        <b>没有卡点</b>
+                      </>
+                    )}
+                  </li>
+                  <li>
+                    <span className="k">城镇中心闲置</span>
+                    <b className="tl-num" data-time>
+                      约 {mmss(v.tcIdleTotal)}
+                    </b>
+                  </li>
+                  <li>
+                    <span className="k">村民</span>
+                    <b className="tl-num">{target?.vils ?? '—'}</b>
+                  </li>
+                </ul>
+              </div>
+              {civNotes.length > 0 && (
+                <p className="tl-civ-note" data-t="civ-note">
+                  <NumUnitText text={civNotes.join('；')} />
+                </p>
+              )}
+            </TimelineSummary>
+            <div className="tl-share-slot">
+              <div className="tl-share-row">
+                {copyBtn}
+                {shareCardBtn('desk')}
+              </div>
+              {shareNote('desk')}
+            </div>
           </div>
-          {civNotes.length > 0 && (
-            <p className="tl-civ-note" data-t="civ-note">
-              <NumUnitText text={civNotes.join('；')} />
-            </p>
-          )}
-        </TimelineSummary>
-        <div className="tl-share-slot">
-          <div className="tl-share-row">
-            {copyBtn}
-            {shareCardBtn('desk')}
-          </div>
-          {shareNote('desk')}
-        </div>
-      </div>
 
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={mapEnv.tier} allowExtrapolation={false} />}
 

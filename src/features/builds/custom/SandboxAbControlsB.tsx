@@ -48,10 +48,7 @@ export function SandboxAbControlsB({
 
   const customDraft = sideB.kind === 'custom' ? sideB.draft : null;
   const catalog = useMemo(
-    () =>
-      customDraft
-        ? createCustomBuildCatalog(ctx, customDraft.civ, customDraft.targetAge, { hasWater: mapHasWater(customDraft.mapId) })
-        : null,
+    () => (customDraft ? createCustomBuildCatalog(ctx, customDraft.civ, customDraft.targetAge, { hasWater: mapHasWater(customDraft.mapId) }) : null),
     [ctx, customDraft],
   );
 
@@ -151,11 +148,7 @@ export function SandboxAbControlsB({
                 aria-pressed={curMapId === m.mapId}
                 onClick={() => {
                   if (sideB.kind === 'preset') onPatchPresetB((p) => ({ ...p, mapId: m.mapId }), 'mapEnv');
-                  else
-                    onPatchCustomB(
-                      (d) => ({ ...d, mapId: m.mapId, herd: supportsMapHerdChoice(m.mapId) ? d.herd : 'sheep' }),
-                      'mapEnv',
-                    );
+                  else onPatchCustomB((d) => ({ ...d, mapId: m.mapId, herd: supportsMapHerdChoice(m.mapId) ? d.herd : 'sheep' }), 'mapEnv');
                 }}
               >
                 {m.name} <span className="num nw">1v1</span>
@@ -185,7 +178,12 @@ export function SandboxAbControlsB({
         {customDraft && supportsMapHerdChoice(customDraft.mapId) && (
           <div className={fieldCls('herd')}>
             <div className="sbx-ctrl-head">
-              <span className="sbx-ctrl-label">起始牲畜（竞技场）</span>
+              <span className="sbx-ctrl-label">
+                {(() => {
+                  const herdMapName = MAP_MODELS.find((m) => m.mapId === customDraft.mapId)?.name;
+                  return herdMapName ? `起始牲畜（${herdMapName}）` : '起始牲畜';
+                })()}
+              </span>
               {changedTag('herd')}
             </div>
             <div className="sbx-chip-row" role="group" aria-label="对照组 B 起始牲畜">

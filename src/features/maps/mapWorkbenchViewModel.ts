@@ -33,6 +33,7 @@ export {
   buildSafeConstructionLink,
   buildSafeRelicLink,
   buildSafeSiegeLink,
+  buildWorkbenchHeaderCopy,
   costsDiffer,
   dedupeDefenderCaveats,
   formatCostCompact,
@@ -45,6 +46,7 @@ export {
   type BreachDisplayRow,
   type DedupedDefenderCaveat,
   type ProvenanceBadgeMeta,
+  type WorkbenchHeaderCopy,
 } from './mapWorkbenchFormat';
 
 export interface RangeTechOption {
@@ -117,8 +119,21 @@ export interface NormalizedWorkbenchState {
   readonly statusNotice: string;
 }
 
-/** 用真实 core/trees 原子完成叠加建筑合法化、射程科技过滤与前置链补齐 */
-export function normalizeStateWithCore(rawState: MapAnalysisState, core: Core, trees: Trees, simCtx?: SimContext): NormalizedWorkbenchState {
+/** 用真实 core/trees 原子完成叠加建筑合法化、射程科技过滤与前置链补齐；开放图短接零提示 */
+export function normalizeStateWithCore(
+  rawState: MapAnalysisState,
+  core: Core,
+  trees: Trees,
+  simCtx?: SimContext,
+  options?: { readonly isOpenMap?: boolean },
+): NormalizedWorkbenchState {
+  if (options?.isOpenMap) {
+    return {
+      state: { ...rawState, overlay: 'none', rtech: [], goldpos: 'unknown' },
+      notices: [],
+      statusNotice: '',
+    };
+  }
   const ctx: Required<MapAnalysisContext> = simCtx ? { core, trees, simCtx } : createMapAnalysisContext(core, trees);
   const notices: string[] = [];
   let overlay: MapOverlayBuilding = rawState.overlay;
@@ -194,19 +209,47 @@ function summarizeStartingDelta(
   return notes.length ? `${roleLabel}${civZh}开局差异：${notes.join('，')}。` : null;
 }
 
-export function buildCivSpecialNotes(model: MapPhysicalModel, state: MapAnalysisState, derived: MapWorkbenchDerived, core: Core): readonly CivSpecialNotice[] {
+export interface OpenMapBaseDerived {
+  readonly startingAssetsSelf: MapWorkbenchDerived['startingAssetsSelf'];
+  readonly startingAssetsOpp: MapWorkbenchDerived['startingAssetsOpp'];
+  readonly zoneSummary: MapWorkbenchDerived['zoneSummary'];
+}
+
+/** 开放图轻量底座派生（Issue 1958）：仅计算双方开局实体与三区资源账，跳过闭图 4 类重计算 */
+export function buildOpenMapBaseDerived(input: {
+  readonly model: MapPhysicalModel;
+  readonly state: MapAnalysisState;
+  readonly analysisCtx: Readonly<Required<MapAnalysisContext>>;
+}): OpenMapBaseDerived {
+  const { model, state, analysisCtx } = input;
+  const { core, trees } = analysisCtx;
+  return {
+    startingAssetsSelf: resolveMapStartingAssets(model, state.civ, { core, trees }),
+    startingAssetsOpp: resolveMapStartingAssets(model, state.opp, { core, trees }),
+    zoneSummary: summarizeZoneResources(model, { civ: state.civ, herd: state.herd }),
+  };
+}
+
+export function buildCivSpecialNotes(
+  model: MapPhysicalModel,
+  state: MapAnalysisState,
+  derived: Pick<MapWorkbenchDerived, 'startingAssetsSelf' | 'startingAssetsOpp'> & { readonly breachWall?: MapWorkbenchDerived['breachWall'] },
+  core: Core,
+): readonly CivSpecialNotice[] {
   const notices: CivSpecialNotice[] = [];
   const selfZh = civByEn(state.civ)?.zh ?? state.civ;
   const oppZh = civByEn(state.opp)?.zh ?? state.opp;
   if (derived.startingAssetsSelf.barriers.presetVsBuildCaveat) {
     const extra =
-      state.age === 2 && derived.breachWall.some((r) => r.unitId === 1258 && r.breachStatus === 'supported') ? '封建时代提前解锁攻城锤（1258）。' : '';
+      state.age === 2 && Boolean(derived.breachWall?.some((r) => r.unitId === 1258 && r.breachStatus === 'supported'))
+        ? '封建时代提前解锁攻城锤（1258）。'
+        : '';
     notices.push({ id: 'self-barrier', tone: 'warn', text: `我方${selfZh}特例：${derived.startingAssetsSelf.barriers.presetVsBuildCaveat}${extra}` });
   }
   if (derived.startingAssetsOpp.barriers.presetVsBuildCaveat && state.opp !== state.civ) {
     notices.push({ id: 'opp-barrier', tone: 'warn', text: `对手${oppZh}特例：${derived.startingAssetsOpp.barriers.presetVsBuildCaveat}` });
   }
-  if (core.buildingById[1665]?.civs.includes(state.civ) && !core.buildingById[79]?.civs.includes(state.civ)) {
+  if (model.topology.enclosedKind !== 'open' && core.buildingById[1665]?.civs.includes(state.civ) && !core.buildingById[79]?.civs.includes(state.civ)) {
     notices.push({ id: 'self-donjon', tone: 'info', text: `我方${selfZh}特例：不可建造瞭望箭塔（79），改用城楼（1665，封建自动赋予 8 格射程）。` });
   }
   const selfStart = summarizeStartingDelta(selfZh, '我方', derived.startingAssetsSelf, model, core);
@@ -259,7 +302,7 @@ export function buildMapWorkbenchViewModel(input: {
   let activeOverlayRange: number | null = null;
   let legalRangeTechIds: readonly number[] = [];
   let rangeTargets: MapRangeTargetRow[] = [];
-  if (state.overlay !== 'none') {
+  if (state.overlay !== 'none' && model.topology.enclosedKind !== 'open') {
     const bid = Number(state.overlay);
     legalRangeTechIds = legalRangeTechsFor(analysisCtx, bid, state.civ, state.age).map((x) => x.tech.id);
     rangeTargets =

@@ -157,6 +157,7 @@
     "distanceSampleDirection": {
       "type": "object",
       "properties": {
+        "matchId": { "type": "string", "pattern": "^[0-9]+$" },
         "fromSlot": { "type": "string", "pattern": "^P[1-8]$" },
         "toSlot": { "type": "string", "pattern": "^(P[1-8]|relic)$" },
         "labelZh": { "$ref": "#/$defs/publicText" },
@@ -259,7 +260,29 @@
       ],
       "additionalProperties": false
     },
-    "goldPositionReferenceGroup": {
+    "openGoldPositionSample": {
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "pattern": "^[0-9]+$" },
+        "slot": { "type": "string", "pattern": "^P[1-8]$" },
+        "role": { "$ref": "#/$defs/playerRole" },
+        "referenceOpponentSlot": { "type": "string", "pattern": "^P[1-8]$" },
+        "centroid": {
+          "type": "object",
+          "properties": {
+            "x": { "type": "number", "minimum": 0 },
+            "y": { "type": "number", "minimum": 0 }
+          },
+          "required": ["x", "y"],
+          "additionalProperties": false
+        },
+        "axialProjectionTiles": { "type": "number" },
+        "classification": { "type": "string", "enum": ["forward", "back"] }
+      },
+      "required": ["matchId", "slot", "role", "referenceOpponentSlot", "axialProjectionTiles", "classification"],
+      "additionalProperties": false
+    },
+    "closedGoldPositionReferenceGroup": {
       "type": "object",
       "properties": {
         "status": { "const": "unknown" },
@@ -302,6 +325,58 @@
         "provenance"
       ],
       "additionalProperties": false
+    },
+    "openGoldPositionReferenceGroup": {
+      "type": "object",
+      "properties": {
+        "status": { "const": "unknown" },
+        "unit": { "const": "tiles" },
+        "wallThicknessTiles": { "const": 0 },
+        "version": { "$ref": "#/$defs/publicText" },
+        "matchIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[0-9]+$" }
+        },
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "reason": { "$ref": "#/$defs/publicText" },
+        "axisNoteZh": { "$ref": "#/$defs/publicText" },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/openGoldPositionSample" }
+        },
+        "provenance": {
+          "allOf": [
+            { "$ref": "#/$defs/provenance" },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "unknown" }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "unit",
+        "wallThicknessTiles",
+        "version",
+        "matchIds",
+        "sampleMatchCount",
+        "isMultiSeedCalibrated",
+        "reason",
+        "axisNoteZh",
+        "samples",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "goldPositionReferenceGroup": {
+      "oneOf": [{ "$ref": "#/$defs/closedGoldPositionReferenceGroup" }, { "$ref": "#/$defs/openGoldPositionReferenceGroup" }]
     },
     "backGoldReference": {
       "type": "object",
@@ -717,7 +792,10 @@
             "siteStoneFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
             "siteWoodFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
             "siteBerriesFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
-            "siteBoarFromTcTiles": { "$ref": "#/$defs/distanceMetric" }
+            "siteBoarFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownTcToEnemyTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "secondaryGoldFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "mainGoldToSecondaryGoldTiles": { "$ref": "#/$defs/distanceMetric" }
           },
           "required": [
             "mainGoldToWallTiles",

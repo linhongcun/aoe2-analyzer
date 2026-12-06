@@ -234,11 +234,11 @@ test('AC2：分享链接冷开还原、旧链与坏参清洗、未建模地图�
   await expect.poll(() => hashQuery(page).get('goldpos')).toBeNull();
   await expect(wb.getByTestId('map-wb-status-notice')).toContainText('敌方主金位置已重置为「未侦察」');
 
-  // 5. 未建模地图阿拉伯半岛带 ?size=4v4：诚实提示 + CTA PUSH 跳竞技场 4v4 + 后退回阿拉伯
-  await page.goto('./#/maps?map=arabia&size=4v4');
+  // 5. 未建模地图黑森林带 ?size=4v4：诚实提示 + CTA PUSH 跳竞技场 4v4 + 后退回黑森林
+  await page.goto('./#/maps?map=black-forest&size=4v4');
   const unmodeledBar = page.getByTestId('map-unmodeled-size-notice');
   await expect(unmodeledBar).toBeVisible();
-  await expect(unmodeledBar).toContainText('阿拉伯半岛');
+  await expect(unmodeledBar).toContainText('黑森林');
   await expect(unmodeledBar).toContainText('4v4');
   await expect(page.getByTestId('map-physical-workbench')).toHaveCount(0);
   await unmodeledBar.getByRole('button', { name: /查看竞技场 4v4 模型/ }).click();
@@ -246,7 +246,7 @@ test('AC2：分享链接冷开还原、旧链与坏参清洗、未建模地图�
   await expect.poll(() => hashQuery(page).get('size')).toBe('4v4');
   await expect(wb.locator('[data-topo-slot]')).toHaveCount(8);
   await page.goBack();
-  await expect.poll(() => hashQuery(page).get('map')).toBe('arabia');
+  await expect.poll(() => hashQuery(page).get('map')).toBe('black-forest');
   expect(errors).toEqual([]);
 });
 

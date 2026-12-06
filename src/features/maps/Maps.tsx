@@ -27,6 +27,22 @@ const KNOWN_IDS = catalog.maps.map((map) => map.id);
 const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
 // 桌面顶栏实测 64px（<=900px 为 61px），统一取 80px 基准（含 16px/19px 净距），与 maps.css 对齐
 const STICKY_TOP_OFFSET = 80;
+const DESKTOP_DUAL_PANE_QUERY = '(min-width: 900px)';
+
+function useDesktopDualPane(): boolean {
+  const [matches, setMatches] = useState(() =>
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function' ? true : window.matchMedia(DESKTOP_DUAL_PANE_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(DESKTOP_DUAL_PANE_QUERY);
+    const sync = () => setMatches(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return matches;
+}
 
 export default function Maps() {
   const [params, setParams] = useSearchParams();
@@ -49,7 +65,9 @@ export default function Maps() {
   const selection = selectMap({ raw, filteredIds: filtered.map((map) => map.id), knownIds: KNOWN_IDS, implicitId });
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
   const availableSizes = selected ? getMapAvailableMatchSizes(selected.id) : [];
-  const parsedMapParams = selected ? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name }) : null;
+  const basePhysicalModel = selected ? getMapPhysicalModel(selected.id) : undefined;
+  const isOpenSelectedMap = basePhysicalModel?.topology.enclosedKind === 'open';
+  const parsedMapParams = selected ? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name, isOpenMap: isOpenSelectedMap }) : null;
   const effectiveSize = parsedMapParams?.state.size ?? '1v1';
   const physicalModel = selected ? getMapPhysicalModel(selected.id, effectiveSize) : undefined;
   const multiSizeSupported = selected ? hasMultiSizeMapModels(selected.id) : false;
@@ -58,6 +76,8 @@ export default function Maps() {
   const missing = selection.kind === 'missing';
   const surface = resolveMapSurface({ raw, hasDetailTarget: Boolean(selected || missing) });
   const showDetail = surface === 'detail';
+  const isDesktopDualPane = useDesktopDualPane();
+  const shouldMountWorkbench = Boolean(physicalModel && (showDetail || isDesktopDualPane));
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
   const prevDetailRef = useRef<{ raw: string | null; id: string | undefined }>({ raw, id: raw !== null ? selected?.id : undefined });
   const shareSearchRef = useRef<string | null>(null);
@@ -85,8 +105,8 @@ export default function Maps() {
       if (shareSearchRef.current) {
         return buildMapShareUrlFromSearch(baseHref, shareSearchRef.current);
       }
-      const parsed = parsedMapParams ?? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name });
-      return buildMapAnalysisShareUrl(baseHref, selected.id, parsed.state, params);
+      const parsed = parsedMapParams ?? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name, isOpenMap: isOpenSelectedMap });
+      return buildMapAnalysisShareUrl(baseHref, selected.id, parsed.state, params, { isOpenMap: isOpenSelectedMap });
     });
   };
 
@@ -365,11 +385,11 @@ export default function Maps() {
                     <p>{selected.opening}</p>
                   </div>
                 </div>
-                {physicalModel && (
+                {shouldMountWorkbench && physicalModel && (
                   <Suspense
                     fallback={
                       <p className="note map-wb-fallback" role="status">
-                        正在加载地图物理建模工作台…
+                        {physicalModel.topology.enclosedKind === 'open' ? '正在加载 1v1 开放图物理建模工作台…' : '正在加载地图物理建模工作台…'}
                       </p>
                     }
                   >

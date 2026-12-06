@@ -29,6 +29,8 @@ import type { MapAnalysisState, MapOverlayBuilding, MapPhysicalWorkbenchProps, M
 import {
   buildCivSpecialNotes,
   buildMapWorkbenchViewModel,
+  buildOpenMapBaseDerived,
+  buildWorkbenchHeaderCopy,
   formatNumber,
   formatSeedLabel,
   getProvenanceBadgeMeta,
@@ -39,6 +41,7 @@ import {
 } from '../mapWorkbenchViewModel';
 import { useMapRelicData } from '../useMapRelicData';
 import { MapMultiTopologySvg } from './MapMultiTopologySvg';
+import { MapOpenWorkbenchBody } from './MapOpenWorkbenchBody';
 import { MapProvenanceDetails } from './MapProvenanceDetails';
 import { MapRangeOverlayPanel } from './MapRangeOverlayPanel';
 import { MapSpatialRoutesPanel } from './MapSpatialRoutesPanel';
@@ -49,6 +52,7 @@ import { MapZoneLedger } from './MapZoneLedger';
 import './map-workbench.css';
 import './map-workbench-spatial.css';
 import './map-workbench-multisize.css';
+import './map-workbench-open.css';
 
 function formatCompactStart(assets: MapStartingAssetSummary, scoutZh: string): string {
   const parts = [`${assets.townCenterCount} TC`, `${assets.startingVillagers} 农`];
@@ -85,8 +89,8 @@ export default function MapPhysicalWorkbench({
   }
 
   const parsed = useMemo(
-    () => parseMapAnalysisParams(params, { availableSizes: effectiveAvailableSizes, mapName: model.name }),
-    [params, effectiveAvailableSizes, model.name],
+    () => parseMapAnalysisParams(params, { availableSizes: effectiveAvailableSizes, mapName: model.name, isOpenMap: capabilities.isOpenMap }),
+    [params, effectiveAvailableSizes, model.name, capabilities.isOpenMap],
   );
   const ready = Boolean(core.data && trees.data);
 
@@ -94,8 +98,8 @@ export default function MapPhysicalWorkbench({
 
   const normalized = useMemo(() => {
     if (!analysisCtx) return null;
-    return normalizeStateWithCore(parsed.state, analysisCtx.core, analysisCtx.trees, analysisCtx.simCtx);
-  }, [analysisCtx, parsed.state]);
+    return normalizeStateWithCore(parsed.state, analysisCtx.core, analysisCtx.trees, analysisCtx.simCtx, { isOpenMap: capabilities.isOpenMap });
+  }, [analysisCtx, parsed.state, capabilities.isOpenMap]);
 
   const activeState = normalized?.state ?? parsed.state;
 
@@ -106,11 +110,11 @@ export default function MapPhysicalWorkbench({
       shareSearchRef.current = null;
       return;
     }
-    shareSearchRef.current = serializeMapAnalysisParams(mapId, normalized.state, params).toString();
+    shareSearchRef.current = serializeMapAnalysisParams(mapId, normalized.state, params, { isOpenMap: capabilities.isOpenMap }).toString();
     return () => {
       shareSearchRef.current = null;
     };
-  }, [shareSearchRef, ready, normalized, mapId, params]);
+  }, [shareSearchRef, ready, normalized, mapId, params, capabilities.isOpenMap]);
 
   const effectiveEnemyAxisRoute = useMemo<MapSpatialRouteId | null>(() => {
     if (activeState.size === '1v1') return null;
@@ -121,37 +125,43 @@ export default function MapPhysicalWorkbench({
     return defaultEnemyAxisRouteFor(activeState.size, activeState.role);
   }, [activeState.size, activeState.role, activeState.route, lastEnemyAxis]);
 
+  const openBaseDerived = useMemo(() => {
+    if (!analysisCtx || capabilities.viewMode !== 'open_1v1') return null;
+    return buildOpenMapBaseDerived({ model, state: activeState, analysisCtx });
+  }, [analysisCtx, capabilities.viewMode, model, activeState]);
+
   const derived = useMemo(() => {
-    if (!analysisCtx) return null;
+    if (!analysisCtx || capabilities.viewMode === 'open_1v1') return null;
     return buildMapWorkbenchViewModel({
       model,
       state: activeState,
       analysisCtx,
       relicData: capabilities.supports1v1WallLedgers ? relic.data : null,
     });
-  }, [analysisCtx, model, activeState, capabilities.supports1v1WallLedgers, relic.data]);
+  }, [analysisCtx, capabilities.viewMode, model, activeState, capabilities.supports1v1WallLedgers, relic.data]);
 
   const legalRangeTechs = useMemo(() => {
-    if (!analysisCtx || activeState.overlay === 'none') return [];
+    if (!analysisCtx || capabilities.isOpenMap || activeState.overlay === 'none') return [];
     return legalRangeTechsFor(analysisCtx, Number(activeState.overlay), activeState.civ, activeState.age);
-  }, [analysisCtx, activeState.overlay, activeState.civ, activeState.age]);
+  }, [analysisCtx, capabilities.isOpenMap, activeState.overlay, activeState.civ, activeState.age]);
 
   const commitPatch = useCallback(
     (patch: Partial<MapAnalysisState>, explicitNotice?: string) => {
       const candidate: MapAnalysisState = { ...activeState, ...patch };
+      const openOpts = { isOpenMap: capabilities.isOpenMap };
       if (!analysisCtx) {
-        const nextParams = serializeMapAnalysisParams(mapId, candidate, params);
+        const nextParams = serializeMapAnalysisParams(mapId, candidate, params, openOpts);
         setInteractionNotice(explicitNotice ? { search: nextParams.toString(), text: explicitNotice } : null);
         onUpdateParams(nextParams);
         return;
       }
-      const nextNorm = normalizeStateWithCore(candidate, analysisCtx.core, analysisCtx.trees, analysisCtx.simCtx);
+      const nextNorm = normalizeStateWithCore(candidate, analysisCtx.core, analysisCtx.trees, analysisCtx.simCtx, openOpts);
       const notice = [explicitNotice, nextNorm.statusNotice].filter(Boolean).join('；');
-      const nextParams = serializeMapAnalysisParams(mapId, nextNorm.state, params);
+      const nextParams = serializeMapAnalysisParams(mapId, nextNorm.state, params, openOpts);
       setInteractionNotice(notice ? { search: nextParams.toString(), text: notice } : null);
       onUpdateParams(nextParams);
     },
-    [activeState, analysisCtx, mapId, onUpdateParams, params],
+    [activeState, analysisCtx, capabilities.isOpenMap, mapId, onUpdateParams, params],
   );
 
   const switchSize = useCallback(
@@ -231,9 +241,10 @@ export default function MapPhysicalWorkbench({
   const estBadge = getProvenanceBadgeMeta('modeled_estimate');
 
   const civNotices = useMemo(() => {
-    if (!analysisCtx || !derived) return [];
-    return buildCivSpecialNotes(model, activeState, derived, analysisCtx.core);
-  }, [analysisCtx, derived, model, activeState]);
+    const base = capabilities.viewMode === 'open_1v1' ? openBaseDerived : derived;
+    if (!analysisCtx || !base) return [];
+    return buildCivSpecialNotes(model, activeState, base, analysisCtx.core);
+  }, [analysisCtx, capabilities.viewMode, openBaseDerived, derived, model, activeState]);
 
   const topoLayout = useMemo(() => {
     if (capabilities.viewMode !== 'closed_1v1' || !analysisCtx || !derived) return null;
@@ -276,12 +287,7 @@ export default function MapPhysicalWorkbench({
     if (capabilities.viewMode !== 'closed_team') return null;
     const routeId = activeState.route ?? defaultPrimaryRouteFor(model.matchSize, activeState.role);
     if (!routeId) return null;
-    return computeMultiTopologyLayout({
-      model,
-      role: activeState.role,
-      activeRouteId: routeId,
-      seed: activeState.seed,
-    });
+    return computeMultiTopologyLayout({ model, role: activeState.role, activeRouteId: routeId, seed: activeState.seed });
   }, [capabilities.viewMode, model, activeState.role, activeState.route, activeState.seed]);
 
   const teamReferenceAxis = useMemo(() => {
@@ -292,21 +298,17 @@ export default function MapPhysicalWorkbench({
 
   const slotCtx = useMemo<MapWorkbenchSlotContext | null>(() => {
     if (!analysisCtx || !derived) return null;
-    return {
-      mapId,
-      model,
-      state: activeState,
-      analysisCtx,
-      relicData: capabilities.supports1v1WallLedgers ? relic.data : null,
-      relicStatus: relic.status,
-      derived,
-      actions,
-    };
+    const relicData = capabilities.supports1v1WallLedgers ? relic.data : null;
+    return { mapId, model, state: activeState, analysisCtx, relicData, relicStatus: relic.status, derived, actions };
   }, [analysisCtx, derived, mapId, model, activeState, capabilities.supports1v1WallLedgers, relic.data, relic.status, actions]);
 
   const activeInteractionNotice = interactionNotice && interactionNotice.search === params.toString() ? interactionNotice.text : '';
   const liveNotice = activeInteractionNotice || normalized?.statusNotice || parsed.notices.join('；');
   const activeSpec = MAP_RANKED_SIZE_SPECS[model.matchSize];
+  const headerCopy = useMemo(
+    () => buildWorkbenchHeaderCopy(model, { isOpenMap: capabilities.isOpenMap, isTeamSize: capabilities.isTeamSize, sizePresetZh: activeSpec.sizePresetZh }),
+    [model, capabilities.isOpenMap, capabilities.isTeamSize, activeSpec.sizePresetZh],
+  );
   const scoutName =
     analysisCtx && derived && derived.startingAssetsSelf.startingScoutUnitId !== null
       ? (analysisCtx.core.unitById[derived.startingAssetsSelf.startingScoutUnitId]?.zh ?? '斥候骑兵')
@@ -315,9 +317,7 @@ export default function MapPhysicalWorkbench({
   const viewReady = Boolean(
     ready &&
     analysisCtx &&
-    derived &&
-    slotCtx &&
-    (capabilities.viewMode === 'closed_1v1' ? topoLayout : capabilities.viewMode === 'closed_team' ? multiTopoLayout : true),
+    (capabilities.viewMode === 'open_1v1' ? openBaseDerived : derived && slotCtx && (capabilities.viewMode === 'closed_1v1' ? topoLayout : multiTopoLayout)),
   );
 
   return (
@@ -327,21 +327,16 @@ export default function MapPhysicalWorkbench({
         <div className="map-wb-title-row">
           <h4 id="map-wb-title" className="map-wb-title">
             <span className="ds-diamond" aria-hidden="true" />
-            {capabilities.isTeamSize ? `${model.matchSize} 物理空间建模工作台` : '1v1 物理空间与时间账工作台'}
+            {headerCopy.title}
           </h4>
           <span className="map-wb-pill map-wb-pill-neutral nw">
             <span className="num nw">
               {model.topology.widthTiles} × {model.topology.heightTiles} 格
             </span>
-            {capabilities.isTeamSize ? ` · ${activeSpec.sizePresetZh}` : ''}
-            {!model.topology.hasWater ? ' · 陆图无水体' : ''}
+            {headerCopy.metaSuffix}
           </span>
         </div>
-        <p className="note map-wb-intro">
-          {capabilities.isTeamSize
-            ? `同源读取 DE 188329 固定数据与 ${model.matchSize} 排位默认尺度模型，切换规模、站位或路段时同步刷新多人数 2D 拓扑、双终点空间距离、隔墙射程与三分区资源账。`
-            : '同源读取固定 .dat 与 RMS 区间模型，切换文明、时代或生成档位时同步刷新 2D 拓扑、射程覆盖判定与 4 组时间账。'}
-        </p>
+        <p className="note map-wb-intro">{headerCopy.intro}</p>
         <div className="map-wb-provenance-badges" data-testid="map-wb-provenance-badges">
           <span className={`map-wb-pill map-wb-pill-${datBadge.tone} nw`}>
             <Icon name={datBadge.icon} className="ic map-wb-pill-ic" />
@@ -349,12 +344,12 @@ export default function MapPhysicalWorkbench({
           </span>
           <span className={`map-wb-pill map-wb-pill-${rmsBadge.tone} nw`}>
             <Icon name={rmsBadge.icon} className="ic map-wb-pill-ic" />
-            {rmsBadge.label} · {model.en} {model.rmsAnchor.scriptVersion}
+            {headerCopy.rmsPillText}
           </span>
           {pendingCalibration && (
             <span className={`map-wb-pill map-wb-pill-${estBadge.tone} nw`} data-testid="map-wb-pending-badge">
               <Icon name={estBadge.icon} className="ic map-wb-pill-ic" />
-              {capabilities.isTeamSize ? '单局直线下界 · 未经多种子校准' : '含待客户端校准项（部分距离区间）'}
+              {headerCopy.pendingPillText}
             </span>
           )}
         </div>
@@ -379,11 +374,13 @@ export default function MapPhysicalWorkbench({
             重试加载数据
           </button>
         </div>
-      ) : !viewReady || !analysisCtx || !derived || !slotCtx ? (
+      ) : !viewReady || !analysisCtx ? (
         <p className="note map-wb-loading" role="status">
           正在加载地图物理分析引擎数据…
         </p>
-      ) : capabilities.viewMode === 'closed_team' && multiTopoLayout ? (
+      ) : capabilities.viewMode === 'open_1v1' && openBaseDerived ? (
+        <MapOpenWorkbenchBody model={model} analysisCtx={analysisCtx} state={activeState} openBaseDerived={openBaseDerived} civNotices={civNotices} />
+      ) : capabilities.viewMode === 'closed_team' && multiTopoLayout && derived ? (
         <>
           {/* 团战区 1：多人数交互式 2D 比例拓扑图 + 角色空间距离检视 + 宽版隔墙射程覆盖 */}
           <div className="map-wb-spatial-grid">
@@ -441,7 +438,7 @@ export default function MapPhysicalWorkbench({
           {/* 团战区 4：物理模型来源与口径说明（默认折叠，窄屏首列冻结） */}
           <MapProvenanceDetails model={model} role={activeState.role} />
         </>
-      ) : (
+      ) : derived && slotCtx ? (
         <>
           {/* 1v1 既有五区（零回归） */}
           {topoLayout && (
@@ -485,7 +482,7 @@ export default function MapPhysicalWorkbench({
 
           <MapProvenanceDetails model={model} />
         </>
-      )}
+      ) : null}
     </section>
   );
 }

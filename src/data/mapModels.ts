@@ -166,16 +166,73 @@ function assertBackGoldReference(ref: MapBackGoldReference, path: string): void 
   }
 }
 
+const FORBIDDEN_OPEN_GOLD_WALL_KEYS = [
+  'nearestOwnWallOrGateTiles',
+  'enemyFacingGateWallTiles',
+  'nearestOwnWallOrGateAcrossTiles',
+  'enemyFacingGateWallAcrossTiles',
+] as const;
+
 function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPositionReferenceGroup, path: string): void {
-  if (group.status !== 'unknown' || !Number.isFinite(group.wallThicknessTiles) || group.wallThicknessTiles <= 0) {
-    throw new Error(`${ERR_PREFIX}${path} 须保持 unknown 且墙厚为正`);
+  if (group.status !== 'unknown' || !Number.isFinite(group.wallThicknessTiles)) {
+    throw new Error(`${ERR_PREFIX}${path} 须保持 unknown 且墙厚合法`);
   }
   if (group.isMultiSeedCalibrated === true && group.sampleMatchCount < MULTI_SEED_MIN_MATCHES) {
     throw new Error(`${ERR_PREFIX}${path} 未满 ${MULTI_SEED_MIN_MATCHES} 局不可标为多种子校准`);
   }
-  const seenSlots = new Set<string>();
+  const isOpen = map.topology.enclosedKind === 'open';
   const allowedRoles = new Set(map.teamLayout.availableRoles);
   const { widthTiles, heightTiles } = map.topology;
+  if (isOpen) {
+    if (group.matchIds === undefined || group.wallThicknessTiles !== 0 || group.matchIds.length === 0 || group.sampleMatchCount !== group.matchIds.length) {
+      throw new Error(`${ERR_PREFIX}${path} 开放图主金样本须保持 wallThicknessTiles === 0、提供 matchIds 且 sampleMatchCount === matchIds.length`);
+    }
+    const validMatchIds = new Set(group.matchIds);
+    const seenKeys = new Set<string>();
+    for (let si = 0; si < group.samples.length; si++) {
+      const s = group.samples[si]!;
+      const sp = `${path}/samples/${si}`;
+      if (!s.matchId || !validMatchIds.has(s.matchId)) {
+        throw new Error(`${ERR_PREFIX}${sp}/matchId 须属于 group.matchIds`);
+      }
+      const key = `${s.matchId}:${s.slot}`;
+      if (seenKeys.has(key)) {
+        throw new Error(`${ERR_PREFIX}${sp} 同对局槽位重复「${key}」`);
+      }
+      seenKeys.add(key);
+      if (s.slot === s.referenceOpponentSlot) {
+        throw new Error(`${ERR_PREFIX}${sp} slot 与 referenceOpponentSlot 不能相同`);
+      }
+      if (!allowedRoles.has(s.role)) {
+        throw new Error(`${ERR_PREFIX}${sp}/role「${s.role}」不在 ${map.matchSize} 可用角色内`);
+      }
+      if ((s.classification === 'forward' && s.axialProjectionTiles <= 0) || (s.classification === 'back' && s.axialProjectionTiles >= 0)) {
+        throw new Error(`${ERR_PREFIX}${sp} classification 与 axialProjectionTiles 符号冲突`);
+      }
+      if (
+        s.centroid !== undefined &&
+        (!Number.isFinite(s.centroid.x) ||
+          !Number.isFinite(s.centroid.y) ||
+          s.centroid.x < 0 ||
+          s.centroid.x > widthTiles ||
+          s.centroid.y < 0 ||
+          s.centroid.y > heightTiles)
+      ) {
+        throw new Error(`${ERR_PREFIX}${sp}/centroid 超出图幅 [0, ${widthTiles}] × [0, ${heightTiles}]`);
+      }
+      const rawSample = s as unknown as Record<string, unknown>;
+      for (const wallKey of FORBIDDEN_OPEN_GOLD_WALL_KEYS) {
+        if (rawSample[wallKey] !== undefined) {
+          throw new Error(`${ERR_PREFIX}${sp} 开放图样本严禁携带围墙距离字段 ${wallKey}`);
+        }
+      }
+    }
+    return;
+  }
+  if (group.matchIds !== undefined || group.wallThicknessTiles <= 0 || !group.matchId) {
+    throw new Error(`${ERR_PREFIX}${path} 须保持 unknown 且墙厚为正`);
+  }
+  const seenSlots = new Set<string>();
   for (let si = 0; si < group.samples.length; si++) {
     const s = group.samples[si]!;
     const sp = `${path}/samples/${si}`;
@@ -224,8 +281,26 @@ export function parseMapModelsData(value: unknown): MapModelsData {
     seenCompositeKeys.add(compositeKey);
     assertRankedSizeConsistency(map, mapPath);
     assertDistanceMetric(map.topology.backForestCutDepthTiles, `${mapPath}/topology/backForestCutDepthTiles`);
-    for (const [key, metric] of Object.entries(map.distances)) {
+    for (const [key, metric] of Object.entries(map.distances) as [string, DistanceMetric | undefined][]) {
+      if (!metric) continue;
       assertDistanceMetric(metric, `${mapPath}/distances/${key}`);
+      if (
+        map.topology.enclosedKind === 'open' &&
+        metric.status === 'known' &&
+        metric.measurementBasis === 'straight_line_lower_bound' &&
+        metric.samples &&
+        !metric.samples.isMultiSeedCalibrated
+      ) {
+        if (metric.samples.sampleMatchCount !== metric.samples.matchIds.length) {
+          throw new Error(`${ERR_PREFIX}${mapPath}/distances/${key}/samples/sampleMatchCount 须显式标注并等于 matchIds.length`);
+        }
+        const expected = computeReplayMetricRange(metric.samples.directions.map((d) => d.tiles));
+        for (const tier of ['min', 'typical', 'max'] as const) {
+          if (Math.abs(metric.range[tier] - expected[tier]) > SUM_EPS) {
+            throw new Error(`${ERR_PREFIX}${mapPath}/distances/${key}/range.${tier} 与样本确定性推导值 ${expected[tier]} 不一致`);
+          }
+        }
+      }
     }
     const { tcToOwnGateTiles, ownGateToEnemyGateTiles, ownTcToEnemyWallTiles } = map.distances;
     if (tcToOwnGateTiles.status === 'known' && ownGateToEnemyGateTiles.status === 'known' && ownTcToEnemyWallTiles.status === 'known') {

@@ -14,9 +14,16 @@ import {
   type CustomBuildDraft,
 } from './customBuildCodec';
 import { checkCustomMarketLimits } from './customBuildCodecAdvanced';
-import { resolveTopBarHerd } from './customBuildHerdCodec';
+import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
-import { draftFromSavedBuild, planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
+import {
+  draftFromSavedBuild,
+  planDraft,
+  previewSteadyState,
+  recommendationsFromResult,
+  stripDraftOverrides,
+  type BaselineRecommendations,
+} from './plannerAdapter';
 import { currentDataPatchLabel, isSavedBuildVersionMismatch, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
 
 interface PlannerResultBundle {
@@ -193,7 +200,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     lastUrl.current = current;
     const rawHerd = sp.get('herd');
     const nextMapForCheck = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
-    const hasDirtyHerd = rawHerd !== null && (nextMapForCheck.mapId !== 'arena' || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
+    const hasDirtyHerd = rawHerd !== null && (!supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
     if (!hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
       const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
       const nextMap = nextMapForCheck;
@@ -262,10 +269,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   }, [activeMode, sp, parse, ctx, executeSolve]);
 
   const updateDraft = useCallback(
-    (
-      mutate: (draft: CustomBuildDraft) => CustomBuildDraft,
-      options: { autosolve?: boolean; message?: string; debounceMs?: number } = {},
-    ) => {
+    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number } = {}) => {
       const prevHerd = draftRef.current.herd;
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
       const herdChanged = reconciled.draft.herd !== prevHerd;
@@ -316,9 +320,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       setInvalidSplits({});
       commitDraft(next, { generated: true });
       const message =
-        preset.civ || next.civ !== prevCiv
-          ? `已套用示例「${preset.title}」，文明已切换为${civZh}并完成计算。`
-          : `已套用示例「${preset.title}」并完成计算。`;
+        preset.civ || next.civ !== prevCiv ? `已套用示例「${preset.title}」，文明已切换为${civZh}并完成计算。` : `已套用示例「${preset.title}」并完成计算。`;
       solve(next, { message });
     },
     [ctx, commitDraft, solve],

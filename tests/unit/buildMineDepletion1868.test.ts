@@ -20,12 +20,7 @@ import {
 import { buildsPath } from '../../src/domain/buildRoute';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { resolveSiteDistances, simulateBuild, type UpgradeData } from '../../src/domain/buildSim';
-import {
-  computeSteadyState,
-  planCustomBuild,
-  validateCustomBuildGoal,
-  type CustomBuildGoal,
-} from '../../src/domain/customBuildPlanner';
+import { computeSteadyState, planCustomBuild, validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { trees } from './helpers';
 
 const arena = getMapPhysicalModel('arena')!;
@@ -56,12 +51,12 @@ describe('issue 1868 buildMapEnv 地图环境解析、站距提取与水体规�
     expect(resolveBuildMapEnv('', 'min')).toMatchObject({ kind: 'generic', mapId: null, shouldCleanUrl: true });
     expect(resolveBuildMapEnv('arena', 'min')).toMatchObject({ kind: 'modeled', mapId: 'arena', tier: 'min', shouldCleanUrl: false });
     expect(resolveBuildMapEnv('arena', 'bad')).toMatchObject({ kind: 'modeled', mapId: 'arena', tier: 'typical', shouldCleanUrl: true });
-    const arabia = resolveBuildMapEnv('arabia', null);
-    expect(arabia.kind).toBe('unmodeled_known');
-    expect(arabia.mapId).toBeNull();
-    expect(arabia.shouldCleanUrl).toBe(false);
-    expect(arabia.unmodeledCatalogMap?.id).toBe('arabia');
-    expect(arabia.notice).toContain('阿拉伯');
+    const unmodeled = resolveBuildMapEnv('black-forest', null);
+    expect(unmodeled.kind).toBe('unmodeled_known');
+    expect(unmodeled.mapId).toBeNull();
+    expect(unmodeled.shouldCleanUrl).toBe(false);
+    expect(unmodeled.unmodeledCatalogMap?.id).toBe('black-forest');
+    expect(unmodeled.notice).toContain('黑森林');
     const invalid = resolveBuildMapEnv('not-a-map', null);
     expect(invalid.kind).toBe('unknown');
     expect(invalid.shouldCleanUrl).toBe(true);
@@ -107,7 +102,14 @@ describe('issue 1868 AC1/AC2/AC3 矿源毛实采追踪、四态阈值与 +60m �
     expect(JSON.stringify(sameNoSite)).toBe(JSON.stringify(baseline));
     expect('mineralExtraction' in baseline).toBe(false);
 
-    const withCaps = simulateBuild(fc, 'Generic', ECO, UPS, { siteDistances: extractMapSiteDistances(arena, 'typical') }, { mineCaps: { gold: 8800, stone: 1750 } });
+    const withCaps = simulateBuild(
+      fc,
+      'Generic',
+      ECO,
+      UPS,
+      { siteDistances: extractMapSiteDistances(arena, 'typical') },
+      { mineCaps: { gold: 8800, stone: 1750 } },
+    );
     expect(withCaps.mineralExtraction).toBeDefined();
     expect(withCaps.ageUps.every((a) => a.clickVils === undefined && a.clickPop === undefined)).toBe(true);
   });
@@ -361,9 +363,18 @@ describe('issue 1868 AC1/AC2/AC3 矿源毛实采追踪、四态阈值与 +60m �
     }
 
     // 稳态矿源毛耗速率分离：玛雅 < 通用，马里毛耗 = 通用、净入 > 通用
-    const gGen = validateCustomBuildGoal(ctx, makeGoal({ civ: 'Generic', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }));
-    const gMay = validateCustomBuildGoal(ctx, makeGoal({ civ: 'Mayans', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }));
-    const gMal = validateCustomBuildGoal(ctx, makeGoal({ civ: 'Malians', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }));
+    const gGen = validateCustomBuildGoal(
+      ctx,
+      makeGoal({ civ: 'Generic', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }),
+    );
+    const gMay = validateCustomBuildGoal(
+      ctx,
+      makeGoal({ civ: 'Mayans', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }),
+    );
+    const gMal = validateCustomBuildGoal(
+      ctx,
+      makeGoal({ civ: 'Malians', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }),
+    );
     expect(gGen.ok && gMay.ok && gMal.ok).toBe(true);
     if (gGen.ok && gMay.ok && gMal.ok) {
       const sGen = computeSteadyState(ctx, gGen.normalized, ECO);
@@ -442,14 +453,14 @@ describe('issue 1868 AC1/AC2/AC3 矿源毛实采追踪、四态阈值与 +60m �
       if (!naval.ok) expect(naval.errors.some((e) => e.code === 'unavailable_unit')).toBe(true);
     }
 
-    // 未知地图 mapContext 报错 invalid_sim_params
+    // 未建模地图 mapContext 报错 invalid_sim_params
     const badMap = validateCustomBuildGoal(
       ctx,
       makeGoal({
         civ: 'Generic',
         milestoneBuildings: [],
         steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
-        mapContext: { mapId: 'arabia' },
+        mapContext: { mapId: 'black-forest' },
       }),
     );
     expect(badMap.ok).toBe(false);

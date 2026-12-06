@@ -175,7 +175,7 @@ test('#1908 跨页往返、已生成态切牛自动重算、浏览器回退、�
   await page.locator('#cbo-save-input').fill('竞技场 7 牛方案');
   await page.getByRole('button', { name: '确认保存' }).click();
 
-  await page.getByRole('tab', { name: /收藏对照/ }).click();
+  await page.getByRole('tab', { name: /A\/B 对照/ }).click();
   await expect(page.locator('.cbo-saved-grid')).toContainText('8 羊');
   await expect(page.locator('.cbo-saved-grid')).toContainText('7 牛');
 
@@ -183,11 +183,11 @@ test('#1908 跨页往返、已生成态切牛自动重算、浏览器回退、�
   await cards.filter({ hasText: '竞技场 8 羊方案' }).getByRole('button', { name: '设为 A' }).click();
   await cards.filter({ hasText: '竞技场 7 牛方案' }).getByRole('button', { name: '设为 B' }).click();
   const condDiff = page.locator('.cbo-cmp-cond-diff');
-  await expect(condDiff).toContainText('差异项：起始牲畜不同（8 羊 / 7 牛）。');
+  await expect(condDiff).toContainText('差异项：起始牲畜（A：8 羊 / B：7 牛）。');
   await expect(condDiff).not.toContainText('。。');
 
   // 切回通用标准陆图复位 herd（P1-3）
-  await page.getByRole('tab', { name: /自定义规划/ }).click();
+  await page.getByRole('tab', { name: /自由推演/ }).click();
   await page.getByTestId('build-map-env-bar').getByRole('radio', { name: '通用标准陆图' }).click();
   await expect.poll(() => hashQuery(page).get('herd')).toBeNull();
   await expect(page.getByRole('radiogroup', { name: '起始牲畜' })).toHaveCount(0);
@@ -211,13 +211,13 @@ test('#1908 坏参清理、经典模板隐藏、#1914 回归与四宽双主题/A
   // 通用陆图带 herd=cow
   await page.goto('./#/builds?mode=custom&herd=cow');
   await expect.poll(() => hashQuery(page).get('herd')).toBeNull();
-  await expect(page.locator('.cbo-banner')).toContainText('起始牲畜只在竞技场 1v1 下可选，已按 8 羊计算');
+  await expect(page.locator('.cbo-banner')).toContainText('起始牲畜仅在支持牲畜变体的已建模地图下可选，已按 8 羊计算');
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   // 切经典模板清 herd、无起始牲畜控件、保留 map=arena
   await page.goto('./#/builds?mode=custom&map=arena&herd=cow');
   await expect(page.getByRole('radiogroup', { name: '起始牲畜' })).toBeVisible({ timeout: 15000 });
-  await page.getByRole('tab', { name: /经典模板/ }).click();
+  await page.getByRole('tab', { name: /预置经典场景/ }).click();
   await expect.poll(() => hashQuery(page).get('herd')).toBeNull();
   await expect.poll(() => hashQuery(page).get('map')).toBe('arena');
   await expect(page.getByRole('radiogroup', { name: '起始牲畜' })).toHaveCount(0);

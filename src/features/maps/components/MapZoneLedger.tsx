@@ -30,10 +30,12 @@ function formatRangeInt(min: number, max: number): string {
 
 export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, startingAssetsOpp, civNotices }: MapZoneLedgerProps) {
   const { inside, outsideNear, center } = zoneSummary;
+  const isOpen = model.topology.enclosedKind === 'open';
   const isTeamSize = model.matchSize !== '1v1';
   const selfZh = civByEn(startingAssetsSelf.civ)?.zh ?? startingAssetsSelf.civ;
   const oppZh = civByEn(startingAssetsOpp.civ)?.zh ?? startingAssetsOpp.civ;
   const goldTilesExpr = inside.gold.clusters.map((c) => c.tiles).join(' + ');
+  const outerGoldTilesExpr = outsideNear.gold.clusters.map((c) => c.tiles).join(' + ');
   const livestockUnitZh = zoneSummary.herdPreset?.unitZh ?? '羊';
   const foodBreakdown = inside.naturalFoodItems.map((item) => {
     const labelName = item.kind === 'sheep' ? livestockUnitZh : FOOD_LABELS[item.kind].name;
@@ -42,13 +44,18 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
   });
   const hasCivFoodDiff = inside.civAdjustedNetFood !== null && Math.abs(inside.civAdjustedNetFood.typical - inside.estimatedGatherableFood.typical) > 1;
   const outerRadius = outsideNear.gold.clusters[0]?.requestedRadiusFromPlayer;
+  const secGoldMetric = model.distances.secondaryGoldFromTcTiles;
+  const relocGoldMetric = model.distances.mainGoldToSecondaryGoldTiles;
+  const openGoldSamples = isOpen && model.goldPositionSamples && model.goldPositionSamples.matchIds !== undefined ? model.goldPositionSamples : null;
+  const forwardCount = openGoldSamples ? openGoldSamples.samples.filter((s) => s.classification === 'forward').length : 0;
+  const backCount = openGoldSamples ? openGoldSamples.samples.filter((s) => s.classification === 'back').length : 0;
 
   return (
     <section className="map-wb-section" aria-labelledby="map-wb-zones-head" data-testid="map-zone-ledger">
       <div className="map-wb-section-head">
         <h4 id="map-wb-zones-head" className="map-wb-section-title">
           <span className="ds-diamond" aria-hidden="true" />
-          三分区资源账本与开局规则
+          {isOpen ? '三分区开放资源账本与开局规则' : '三分区资源账本与开局规则'}
         </h4>
         {!model.topology.hasWater && (
           <span className="map-wb-pill map-wb-pill-neutral nw">
@@ -61,12 +68,12 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
       <div className="map-zone-grid">
         <div className="map-wb-card map-zone-card">
           <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">{isTeamSize ? '单家墙内安全区' : '墙内安全区'}</h5>
-            <span className="map-wb-pill map-wb-pill-good nw">受墙林封闭</span>
+            <h5 className="map-wb-card-title">{isOpen ? '主基地周边资源（开放暴露）' : isTeamSize ? '单家墙内安全区' : '墙内安全区'}</h5>
+            <span className={`map-wb-pill ${isOpen ? 'map-wb-pill-warn' : 'map-wb-pill-good'} nw`}>{isOpen ? '无围墙保护' : '受墙林封闭'}</span>
           </div>
           <dl className="map-zone-dl">
             <div>
-              <dt>主金 + 次金</dt>
+              <dt>{isOpen ? '主金' : '主金 + 次金'}</dt>
               <dd>
                 <span className="num nw">{goldTilesExpr} 块</span>（名义 <span className="num nw">{formatNumber(inside.gold.nominalAmount, 0)} 金</span>）
               </dd>
@@ -119,6 +126,16 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                 )}
               </dd>
             </div>
+            {isOpen && (
+              <div className="map-zone-dl-block map-zone-open-callout" data-testid="map-open-deer-chicken-note">
+                <dt>鹿类 vs 野鸡（50% 互斥分支）</dt>
+                <dd className="map-zone-dl-note">
+                  Arabia.rms 生态分支：鹿类（近群 <span className="num nw">20–28</span> / 远群 <span className="num nw">36–40 格</span>，各{' '}
+                  <span className="num nw">2–4 只</span>）与小猎物/野鸡（近群 <span className="num nw">18</span> / 远群 <span className="num nw">36–40 格</span>
+                  ，各 <span className="num nw">6–8 只</span>）各占 <span className="num nw">50%</span> 互斥，不会同时作为默认保底存量。
+                </dd>
+              </div>
+            )}
             <div className="map-zone-dl-block">
               <dt>腐损假设</dt>
               <dd className="map-zone-dl-note">
@@ -129,10 +146,16 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
             <div className="map-zone-dl-block">
               <dt>木材</dt>
               <dd className="map-zone-dl-note">
-                {inside.wood.hasStragglerTrees ? '内圈散树' : ''}
-                {inside.wood.hasStragglerTrees && inside.wood.hasBackForest ? ' + ' : ''}
-                {inside.wood.hasBackForest ? '背靠大树林（帝王可切树）' : ''}
-                ；总量待采样
+                {isOpen ? (
+                  '基地散树 + 零散林团（非封闭背林）；可采总量待采样'
+                ) : (
+                  <>
+                    {inside.wood.hasStragglerTrees ? '内圈散树' : ''}
+                    {inside.wood.hasStragglerTrees && inside.wood.hasBackForest ? ' + ' : ''}
+                    {inside.wood.hasBackForest ? '背靠大树林（帝王可切树）' : ''}
+                    ；总量待采样
+                  </>
+                )}
               </dd>
             </div>
           </dl>
@@ -140,34 +163,69 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
 
         <div className="map-wb-card map-zone-card">
           <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">墙外近点扩张区</h5>
-            <span className="map-wb-pill map-wb-pill-link nw">内矿枯竭首跳</span>
+            <h5 className="map-wb-card-title">{isOpen ? '次级与外围矿区' : '墙外近点扩张区'}</h5>
+            <span className="map-wb-pill map-wb-pill-link nw">{isOpen ? '被压转矿首选' : '内矿枯竭首跳'}</span>
           </div>
           <dl className="map-zone-dl">
             <div>
-              <dt>墙外三金</dt>
+              <dt>{isOpen ? '副金 + 三金' : '墙外三金'}</dt>
               <dd>
-                <span className="num nw">{outsideNear.gold.totalTiles} 块</span>（名义{' '}
+                <span className="num nw">{isOpen ? outerGoldTilesExpr : outsideNear.gold.totalTiles} 块</span>（名义{' '}
                 <span className="num nw">{formatNumber(outsideNear.gold.nominalAmount, 0)} 金</span>）
               </dd>
             </div>
             <div>
-              <dt>墙外次石</dt>
+              <dt>{isOpen ? '副石' : '墙外次石'}</dt>
               <dd>
                 <span className="num nw">{outsideNear.stone.totalTiles} 块</span>（名义{' '}
                 <span className="num nw">{formatNumber(outsideNear.stone.nominalAmount, 0)} 石</span>）
               </dd>
             </div>
-            {outerRadius && (
-              <div>
-                <dt>距 TC 请求半径</dt>
-                <dd>
-                  约{' '}
-                  <span className="num nw">
-                    {formatNumber(outerRadius.min, 0)}–{formatNumber(outerRadius.max, 0)} 格
-                  </span>
-                </dd>
-              </div>
+            {isOpen ? (
+              <>
+                <div>
+                  <dt>脚本最小生成距</dt>
+                  <dd>
+                    副金/副石 <span className="num nw">≥ 22 格</span> · 三金 <span className="num nw">≥ 28 格</span>
+                  </dd>
+                </div>
+                {secGoldMetric?.status === 'known' && (
+                  <div>
+                    <dt>TC 至较近备用金</dt>
+                    <dd>
+                      <span className="num nw">
+                        {secGoldMetric.range.min.toFixed(2)} / {secGoldMetric.range.typical.toFixed(2)} / {secGoldMetric.range.max.toFixed(2)} 格
+                      </span>
+                    </dd>
+                  </div>
+                )}
+                {relocGoldMetric?.status === 'known' && (
+                  <div>
+                    <dt className="map-open-inline-label">
+                      <span>主金</span>
+                      <Icon name="arrow-right" className="ic map-wb-inline-ic" />
+                      <span>备用金转场</span>
+                    </dt>
+                    <dd>
+                      <span className="num nw">
+                        {relocGoldMetric.range.min.toFixed(2)} / {relocGoldMetric.range.typical.toFixed(2)} / {relocGoldMetric.range.max.toFixed(2)} 格
+                      </span>
+                    </dd>
+                  </div>
+                )}
+              </>
+            ) : (
+              outerRadius && (
+                <div>
+                  <dt>距 TC 请求半径</dt>
+                  <dd>
+                    约{' '}
+                    <span className="num nw">
+                      {formatNumber(outerRadius.min, 0)}–{formatNumber(outerRadius.max, 0)} 格
+                    </span>
+                  </dd>
+                </div>
+              )
             )}
             {isTeamSize && (
               <div>
@@ -185,7 +243,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
               </div>
             )}
             <div className="map-zone-dl-block">
-              <dt>防御前提</dt>
+              <dt>{isOpen ? '暴露前提' : '防御前提'}</dt>
               <dd className="map-zone-dl-note">{outsideNear.gold.boundaryNote}</dd>
             </div>
           </dl>
@@ -193,9 +251,17 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
 
         <div className="map-wb-card map-zone-card">
           <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">中场公共争夺区</h5>
+            <h5 className="map-wb-card-title">{isOpen ? '中场公共与圣物区' : '中场公共争夺区'}</h5>
             <span className="map-wb-pill map-wb-pill-warn nw">
-              距 TC ≥<span className="num nw">{center.relicMinDistanceFromPlayerTiles} 格</span>
+              {isOpen && center.neutralMinesMinDistanceFromPlayerTiles !== undefined ? (
+                <>
+                  中立矿 ≥ <span className="num nw">{center.neutralMinesMinDistanceFromPlayerTiles} 格</span>
+                </>
+              ) : (
+                <>
+                  距 TC ≥<span className="num nw">{center.relicMinDistanceFromPlayerTiles} 格</span>
+                </>
+              )}
             </span>
           </div>
           <dl className="map-zone-dl">
@@ -205,6 +271,14 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                 全图 <span className="num nw">{center.relicCount} 件</span>
               </dd>
             </div>
+            {isOpen && (
+              <div>
+                <dt>全图金矿与浆果核实</dt>
+                <dd>
+                  <span className="num nw">36 金 · 24 石 · 12 浆果</span>
+                </dd>
+              </div>
+            )}
             {isTeamSize && center.relicTempMinSpacingTiles !== undefined && (
               <div>
                 <dt>同批临时间距</dt>
@@ -242,7 +316,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
               <dd className="map-zone-dl-note">{center.relicPlacementNote}</dd>
             </div>
             <div className="map-zone-dl-block">
-              <dt>中立矿与通道</dt>
+              <dt>{isOpen ? '中立矿簇' : '中立矿与通道'}</dt>
               <dd className="map-zone-dl-note">{center.neutralMinesNote}</dd>
             </div>
           </dl>
@@ -254,15 +328,53 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
           <strong>{isTeamSize ? `标准 ${model.matchSize} 单家开局实体：` : '标准 1v1 开局实体：'}</strong>
           <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 ·{' '}
           <span className="num nw">{model.startingAssets.baseVillagerCount} 名</span>村民 · <span className="num nw">{model.startingAssets.scoutCount} 名</span>
-          初始斥候 · 朝向中场预建石墙与城门。
+          初始斥候 · {isOpen ? '无预置石墙与城门（开放地形）。' : '朝向中场预建石墙与城门。'}
         </p>
         <p>
           <strong>当前双方文明特例：</strong>
           {civNotices.length > 0
             ? civNotices.map((n) => n.text).join(' ')
-            : `当前双方（${selfZh} vs ${oppZh}）均为标准 ${model.startingAssets.baseVillagerCount} 农开局且可补建石墙（若任一方选择哥特/库曼，系统将自动提示开局自带石墙但不可补建）。`}
+            : isOpen
+              ? `当前双方（${selfZh} vs ${oppZh}）均为标准 ${model.startingAssets.baseVillagerCount} 农开局（开放地形无预置石墙与城门）。`
+              : `当前双方（${selfZh} vs ${oppZh}）均为标准 ${model.startingAssets.baseVillagerCount} 农开局且可补建石墙（若任一方选择哥特/库曼，系统将自动提示开局自带石墙但不可补建）。`}
         </p>
       </div>
+
+      {openGoldSamples && (
+        <details className="map-zone-axis-details" data-testid="map-open-axis-details">
+          <summary>
+            查看 <span className="num nw">{openGoldSamples.samples.length}</span> 出生位主金前/背轴向投影参照明细（
+            <span className="num nw">
+              {openGoldSamples.sampleMatchCount} 局 · {forwardCount} 前 {backCount} 背
+            </span>{' '}
+            · 非概率）
+          </summary>
+          <div className="map-wb-table-wrap" tabIndex={0} aria-label="6 出生位主金前背轴向投影参照明细表">
+            <table className="map-wb-prov-table map-open-sticky-table">
+              <thead>
+                <tr>
+                  <th>对局 / 槽位</th>
+                  <th>轴向投影（己 TC 至敌 TC）</th>
+                  <th>相对方位</th>
+                </tr>
+              </thead>
+              <tbody>
+                {openGoldSamples.samples.map((s) => (
+                  <tr key={`${s.matchId}:${s.slot}`}>
+                    <td className="num nw">
+                      {s.matchId} / {s.slot}
+                    </td>
+                    <td className="num nw">
+                      {s.axialProjectionTiles > 0 ? `+${s.axialProjectionTiles.toFixed(2)} 格` : `${s.axialProjectionTiles.toFixed(2)} 格`}
+                    </td>
+                    <td>{s.classification === 'forward' ? '前向（朝敌）' : '背向（远离敌）'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
     </section>
   );
 }

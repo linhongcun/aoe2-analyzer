@@ -191,7 +191,7 @@ describe('地图与开局闭环 P2 精修及 4 文件拆分回归', () => {
     const unknownEnv = resolveBuildMapEnv('invalid', null);
     const genericEnv = resolveBuildMapEnv(null, null);
     const arenaEnv = resolveBuildMapEnv('arena', null);
-    const arabiaEnv = resolveBuildMapEnv('arabia', null);
+    const blackForestEnv = resolveBuildMapEnv('black-forest', null);
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -235,13 +235,13 @@ describe('地图与开局闭环 P2 精修及 4 文件拆分回归', () => {
       renderer.update(h(Harness, { env: unknownEnv, cleaned: null }));
     });
     await act(async () => {
-      renderer.update(h(Harness, { env: arabiaEnv, cleaned: null }));
+      renderer.update(h(Harness, { env: blackForestEnv, cleaned: null }));
     });
-    expect(latest.mapStatusNotice?.text).toContain('阿拉伯半岛');
+    expect(latest.mapStatusNotice?.text).toContain('黑森林');
     await act(async () => {
       renderer.update(h(Harness, { env: genericEnv, cleaned: null }));
     });
-    expect(latest.mapStatusNotice?.text).toContain('阿拉伯半岛');
+    expect(latest.mapStatusNotice?.text).toContain('黑森林');
   });
 
   it('AC4：BuildOrderList 在 ?map=invalid 清理后点击通用标准陆图立即清空提示', async () => {

@@ -34,7 +34,7 @@ export function decodeCustomBuildHerd(rawHerd: string | null, mapId: string | nu
   if (!supportsMapHerdChoice(mapId)) {
     return {
       herd: DEFAULT_MAP_HERD_PRESET_ID,
-      notice: '起始牲畜只在竞技场 1v1 下可选，已按 8 羊计算',
+      notice: '起始牲畜仅在支持牲畜变体的已建模地图下可选，已按 8 羊计算',
       shouldCleanHerd: true,
     };
   }
