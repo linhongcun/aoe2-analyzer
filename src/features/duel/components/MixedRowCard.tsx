@@ -4,6 +4,7 @@ import { civByEn, type Core } from '../../../data';
 import { fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
+import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { civBonusNotes } from '../../../domain/simulator';
 import { batchesForQty, unitTrainCount } from '../../../domain/trainBatch';
@@ -64,8 +65,19 @@ export function MixedRowCard({
   const r = state?.resolved;
   const numericIds = new Set(r?.avail.filter((o) => o.ef).map((o) => o.t.id));
   const trampleIds = new Set(r ? r.avail.filter((o) => isModeledMeleeTrampleTech(r.u, o.t)).map((o) => o.t.id) : []);
-  const battleIds = new Set([...numericIds, ...trampleIds]);
+  const splashIds = new Set(r ? r.avail.filter((o) => isModeledRangedSplashTech(r.u, o.t)).map((o) => o.t.id) : []);
+  const passThroughIds = new Set(r ? r.avail.filter((o) => isModeledPassThroughTech(r.u, o.t, r.civ)).map((o) => o.t.id) : []);
+  const battleIds = new Set([...numericIds, ...trampleIds, ...splashIds, ...passThroughIds]);
   const hasSelectedTrample = r ? [...r.sel].some((id) => trampleIds.has(id)) : false;
+  const hasSelectedSplash = r ? [...r.sel].some((id) => splashIds.has(id)) : false;
+  const hasSelectedPassThrough = r ? [...r.sel].some((id) => passThroughIds.has(id)) : false;
+  const battleTechLabel = hasSelectedSplash
+    ? '本行数值与溅射科技：'
+    : hasSelectedPassThrough
+      ? '本行数值与穿透科技：'
+      : hasSelectedTrample
+        ? '本行数值与践踏科技：'
+        : '本行数值科技：';
   const tc = owner ? unitTrainCount(owner) : 1;
   return (
     <div className="mix-row" data-testid={`${prefix}-row-${index}`}>
@@ -225,7 +237,7 @@ export function MixedRowCard({
             ))}
             <p className="note">以上类别直接用于逐击伤害；负类别攻击按原公式抵扣，零类别护甲不代表忽略该类攻击。</p>
             <p className="note">
-              {hasSelectedTrample ? '本行数值与践踏科技：' : '本行数值科技：'}
+              {battleTechLabel}
               {[...r.sel]
                 .filter((id) => battleIds.has(id))
                 .map((id) => core.techById[id]?.zh)

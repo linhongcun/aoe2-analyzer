@@ -237,8 +237,8 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
     if (gAuto.status === 'error') throw new Error(gAuto.reason);
     expect(gAuto.winner).toBe('a');
     expect(gAuto.aAlive).toBe(18);
-    expect(Math.round(gAuto.hpLeft)).toBe(1052);
-    expect(Number(gAuto.duration.toFixed(1))).toBe(24.1);
+    expect(Math.round(gAuto.hpLeft)).toBe(898);
+    expect(Number(gAuto.duration.toFixed(1))).toBe(13.3);
 
     // 混编 PK 逆转：罗马 33 长戟 + 18 重型弩炮 vs 不列颠 33 长戟 + 28 劲弩（历史 ma.team 静默忽略）
     const romansMixBase = {
@@ -285,8 +285,9 @@ describe('#1481 全站统一本方常驻团队加成与 4 国建筑 TEAM_BLD', (
     expect(fightAuto.status).toBe('win');
     if (fightAuto.status !== 'win') throw new Error('Expected win');
     expect(fightAuto.winner).toBe('a');
-    expect(fightAuto.a.rows[1]!.alive).toBe(5);
-    expect(formatHp(fightAuto.a.total.hp)).toBe('253.20');
+    expect(fightAuto.a.rows[0]!.alive).toBe(12);
+    expect(fightAuto.a.rows[1]!.alive).toBe(18);
+    expect(formatHp(fightAuto.a.total.hp)).toBe('1783.80');
 
     // switchSideCiv 切文明输出干净 1v1 SideSpec
     const switched = switchSideCiv(

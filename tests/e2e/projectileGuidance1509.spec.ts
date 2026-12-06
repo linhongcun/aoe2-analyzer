@@ -182,35 +182,39 @@ test('Issue 1509 单位模拟器正反例（5/283）、火枪手满科技对照�
   await openHash(page, '/duel?a=5.Portuguese.4.f.&b=5.Italians.4.f.&m=r&bud=3000', 1280, 'light');
   const card = page.locator('[data-t="pk-unmodeled"]');
   await expect(card).toBeVisible();
-  // 默认 f 预设：仅意大利 B 方出烟火之术，葡萄牙 A 方无火绳枪
-  await expect(card.locator('[data-t="pk-unmodeled-item"][data-side="a"]')).toHaveCount(0);
-  await expect(card.locator('[data-t="pk-unmodeled-item"][data-side="b"] .pk-unm-pill')).toHaveText(['直线穿透 · 烟火之术']);
-  const winBefore = await page.locator('#duel-res .duel-win').innerText();
-  const tabBefore = await page.locator('#duel-res table.duel-tab').innerText();
-
-  const detA = page.locator('#duel-a details.duel-tech');
-  await detA.locator('> summary').click();
-  const sumBefore = await readResearchSummary(page, 'a');
-  const arqBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '火绳枪', exact: true }) });
-  await expect(arqBox.locator('input')).not.toBeChecked();
-  await expect(arqBox.locator('[data-t="sim-scope-note"]')).toHaveText(UNIT_SCOPE_NOTE);
-
-  // 态 B：勾选火绳枪 → +700 食 +400 金 / +40s、战斗结果不变、A 方出现胶囊与说明
-  await arqBox.locator('input').check();
+  // f 预设默认勾选 A 方火绳枪；意大利 B 方烟火之术已在单位 PK 计入直线穿透并收敛黄卡
   const itemA = card.locator('[data-t="pk-unmodeled-item"][data-side="a"]');
   await expect(itemA.locator('.pk-unm-pill')).toHaveText([PILL]);
   await expect(itemA).toContainText(DETAIL);
-  const sumAfter = await readResearchSummary(page, 'a');
-  expect((sumAfter.res['食物'] ?? 0) - (sumBefore.res['食物'] ?? 0)).toBe(700);
-  expect((sumAfter.res['黄金'] ?? 0) - (sumBefore.res['黄金'] ?? 0)).toBe(400);
-  expect(sumAfter.time - sumBefore.time).toBe(40);
-  expect(await page.locator('#duel-res .duel-win').innerText()).toBe(winBefore);
-  expect(await page.locator('#duel-res table.duel-tab').innerText()).toBe(tabBefore);
+  await expect(card.locator('[data-t="pk-unmodeled-item"][data-side="b"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="pass-note-b"]')).toContainText('来自烟火之术');
+  const winChecked = await page.locator('#duel-res .duel-win').innerText();
+  const tabChecked = await page.locator('#duel-res table.duel-tab').innerText();
 
-  // 态 C：取消勾选 → A 方提示移除、研究费与时间恢复
+  const detA = page.locator('#duel-a details.duel-tech');
+  await detA.locator('> summary').click();
+  const sumChecked = await readResearchSummary(page, 'a');
+  const arqBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '火绳枪', exact: true }) });
+  await expect(arqBox.locator('input')).toBeChecked();
+  await expect(arqBox.locator('[data-t="sim-scope-note"]')).toHaveText(UNIT_SCOPE_NOTE);
+
+  // 态 B：取消勾选火绳枪 → 整卡消失、研究费降 700 食 400 金 / 40s、战斗结果不变
   await arqBox.locator('input').uncheck();
-  await expect(card.locator('[data-t="pk-unmodeled-item"][data-side="a"]')).toHaveCount(0);
-  expect(await readResearchSummary(page, 'a')).toEqual(sumBefore);
+  await expect(card).toHaveCount(0);
+  const sumUnchecked = await readResearchSummary(page, 'a');
+  expect((sumChecked.res['食物'] ?? 0) - (sumUnchecked.res['食物'] ?? 0)).toBe(700);
+  expect((sumChecked.res['黄金'] ?? 0) - (sumUnchecked.res['黄金'] ?? 0)).toBe(400);
+  expect(sumChecked.time - sumUnchecked.time).toBe(40);
+  expect(await page.locator('#duel-res .duel-win').innerText()).toBe(winChecked);
+  expect(await page.locator('#duel-res table.duel-tab').innerText()).toBe(tabChecked);
+
+  // 态 C：重新勾选火绳枪 → A 方提示、研究费与时间恢复，战斗结果不变
+  await arqBox.locator('input').check();
+  await expect(itemA.locator('.pk-unm-pill')).toHaveText([PILL]);
+  await expect(itemA).toContainText(DETAIL);
+  expect(await readResearchSummary(page, 'a')).toEqual(sumChecked);
+  expect(await page.locator('#duel-res .duel-win').innerText()).toBe(winChecked);
+  expect(await page.locator('#duel-res table.duel-tab').innerText()).toBe(tabChecked);
 
   // 4) 混编 PK（[5, 283] + 573）按行匹配与训练费用带入，及纯非火药 [283] 显式 573 拒收
   const mixSearch = encodeMixedDuel({

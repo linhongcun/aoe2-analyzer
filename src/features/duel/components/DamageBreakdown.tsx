@@ -6,6 +6,7 @@ import { damageBreakdown, damageSources } from '../../../domain/damageBreakdown'
 import { formatBdrMultiplier, formatBdrSigned, hasIgnoreArmor } from '../../../domain/damageCore';
 import { fighterUsesAssumeHit, NO_NORMAL_ATTACK_REASON, type Fighter } from '../../../domain/duel';
 import { formatTrampleFixed, formatTramplePercent, formatTrampleRadius, type MeleeTrampleInfo } from '../../../domain/meleeTrample';
+import { formatRangedAoeFixed, formatRangedAoePercent, formatRangedAoeRadius, type PassThroughInfo, type RangedSplashInfo } from '../../../domain/rangedAoe';
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { CostView } from '../../../shared/ui/art';
@@ -20,9 +21,12 @@ interface Side {
   disc: CostDiscount;
   training: { price: { cost: CostDiscount['cost'] } };
   trample?: MeleeTrampleInfo;
+  rangedSplash?: RangedSplashInfo;
+  passThrough?: PassThroughInfo;
   relics?: number;
 }
 const n = (v: number) => Number(v.toFixed(3));
+const fmtAcc = (v: number) => String(Number(v.toFixed(1)));
 const SOURCE_LABEL_TOKEN_RE = /(\d+\s*件|[+-]?\d+(?:\.\d+)?%|\+\d+)([）)]+[，：；。、]*)?/g;
 
 export function formatSourceLabel(text: string): ReactNode {
@@ -61,7 +65,7 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
         。常规远程期望伤害另计命中率；目录准确度为 <span className="num nw">0%</span>{' '}
         的特殊远程攻击按每击命中主目标估算。攻击方「无视护甲」时，目标的近战、穿刺护甲不扣；目标「抵抗无视护甲」时照扣。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按减免比例折减后再合计。同型满额多弹丸单位按单发合计并执行最低{' '}
         <span className="num nw">1</span>{' '}
-        伤害保底后，再乘以每轮发数计为每击伤害。常规近战圆形践踏的副目标伤害在群战与混编交战中按副目标各自护甲（比例践踏）或无视护甲固定真伤结算，不叠加到主目标的单次主伤中。
+        伤害保底后，再乘以每轮发数计为每击伤害。常规近战圆形践踏的副目标伤害在群战与混编交战中按副目标各自护甲（比例践踏）或无视护甲固定真伤结算，不叠加到主目标的单次主伤中。单发主弹的远程溅射与直线穿透副伤同样只在群战与混编交战中结算：副目标各按自身护甲计算，直线穿透再乘副伤倍率，都不叠加到主目标的单次主伤中。
       </p>
       {(
         [
@@ -172,14 +176,19 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                   </span>
                   {fighterUsesAssumeHit(attacker.F) && (
                     <>
-                      （按每击命中主目标估算，目录准确度 <span className="nw"><span className="num">0%</span>）</span>
+                      （按每击命中主目标估算，目录准确度{' '}
+                      <span className="nw">
+                        <span className="num">0%</span>）
+                      </span>
                     </>
                   )}
                 </p>
                 {attacker.trample && (
                   <p className="note" data-t={`damage-trample-${side}`}>
                     近战践踏副伤（来源：{attacker.trample.sourceShortLabel}，半径{' '}
-                    <span className="nw"><span className="num">{formatTrampleRadius(attacker.trample.radius)} 格</span>）：</span>
+                    <span className="nw">
+                      <span className="num">{formatTrampleRadius(attacker.trample.radius)} 格</span>）：
+                    </span>
                     {attacker.trample.isFixedTrueDamage ? (
                       <>
                         群战中对每个波及副目标固定造成 <span className="num nw">{formatTrampleFixed(attacker.trample.damage)} 点</span>
@@ -195,6 +204,77 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                     )}
                   </p>
                 )}
+                {attacker.rangedSplash && (
+                  <p className="note" data-t={`damage-splash-${side}`}>
+                    远程溅射副伤（来源：{attacker.rangedSplash.sourceShortLabel}，半径{' '}
+                    <span className="nw">
+                      <span className="num">{formatRangedAoeRadius(attacker.rangedSplash.radius)} 格</span>）：
+                    </span>
+                    {attacker.rangedSplash.isFixedTrueDamage ? (
+                      <>
+                        群战中对每个波及副目标固定造成 <span className="num nw">{formatRangedAoeFixed(attacker.rangedSplash.damage)} 点</span>
+                        无视护甲伤害（不叠加到主目标；
+                        <span className="num nw">1v1</span> 无副目标不触发）。
+                      </>
+                    ) : (
+                      <>
+                        群战中对每个波及副目标造成 <span className="num nw">{formatRangedAoePercent(attacker.rangedSplash.damage)}%</span>{' '}
+                        比例伤害（对当前对手约{' '}
+                        <span className="nw">
+                          <span className="num">{n(d.expected * attacker.rangedSplash.damage)} 点</span>，
+                        </span>
+                        不叠加到主目标；
+                        <span className="num nw">1v1</span> 无副目标不触发）。
+                      </>
+                    )}
+                  </p>
+                )}
+                {attacker.passThrough && (
+                  <p className="note" data-t={`damage-pass-${side}`}>
+                    直线穿透副伤（来源：{attacker.passThrough.sourceShortLabel}，倍率{' '}
+                    <span className="nw">
+                      <span className="num">{formatRangedAoePercent(attacker.passThrough.ratio)}%</span>，
+                    </span>
+                    {attacker.passThrough.ratioOriginShort}）：群战中每个被贯穿的副目标按自身护甲结算后再乘{' '}
+                    <span className="num nw">{formatRangedAoePercent(attacker.passThrough.ratio)}%</span>（对当前对手约{' '}
+                    <span className="nw">
+                      <span className="num">{n(d.expected * attacker.passThrough.ratio)} 点</span>，
+                    </span>
+                    折算后不补足最低 <span className="num nw">1</span> 伤害，不叠加到主目标；
+                    <span className="num nw">1v1</span> 无副目标不触发）。
+                  </p>
+                )}
+                {(() => {
+                  const splashBoost = attacker.rangedSplash?.accBoost;
+                  const passBoost = attacker.passThrough?.accBoost;
+                  const boost = splashBoost ?? passBoost;
+                  if (!boost) return null;
+                  const isSplash = Boolean(splashBoost);
+                  const e0 = n(d.total * (boost.from / 100));
+                  const e1 = n(d.expected);
+                  const secE = isSplash
+                    ? attacker.rangedSplash!.isFixedTrueDamage
+                      ? Number(Math.abs(attacker.rangedSplash!.damage).toFixed(2))
+                      : n(d.expected * attacker.rangedSplash!.damage)
+                    : n(d.expected * attacker.passThrough!.ratio);
+                  return (
+                    <p className="note" data-t={`damage-acc-boost-${side}`}>
+                      {boost.techZh}的两项收益分开看：命中率由 <span className="num nw">{fmtAcc(boost.from)}%</span> 升至{' '}
+                      <span className="nw">
+                        <span className="num">{fmtAcc(boost.to)}%</span>，
+                      </span>
+                      主目标期望每击由 <span className="num nw">{e0}</span> 升至{' '}
+                      <span className="nw">
+                        <span className="num">{e1}</span>；
+                      </span>
+                      {isSplash ? '远程溅射让落点半径内每个波及副目标另受约 ' : '直线穿透让身后每个被贯穿的敌军另受约 '}
+                      <span className="num nw">{secE} 点</span>（未研究{boost.techZh}时为{' '}
+                      <span className="nw">
+                        <span className="num">0</span>）。
+                      </span>
+                    </p>
+                  );
+                })()}
               </>
             ) : (
               <p data-t={`damage-no-attack-${side}`}>{NO_NORMAL_ATTACK_REASON}（不造成普通攻击伤害）。</p>
@@ -242,7 +322,14 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
                           <span className="nw">
                             {n(change.before)} 至 {n(change.after)}
                           </span>
-                          （<span className="nw"><span className="num">{change.after >= change.before ? '+' : ''}{n(change.after - change.before)}</span>）</span>
+                          （
+                          <span className="nw">
+                            <span className="num">
+                              {change.after >= change.before ? '+' : ''}
+                              {n(change.after - change.before)}
+                            </span>
+                            ）
+                          </span>
                         </>
                       )}
                     </span>

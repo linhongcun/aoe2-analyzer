@@ -13,6 +13,7 @@ import { parseRelicCount } from '../../../domain/relicParams';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
+import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
@@ -27,6 +28,12 @@ export interface MixedTechOption {
   t: Tech;
   numeric: boolean;
   trample?: boolean;
+  rangedSplash?: boolean;
+  passThrough?: boolean;
+  splashRows?: number[];
+  passThroughRows?: number[];
+  /** 仅收集该行命中未建模科技且该行既未入模践踏/溅射/穿透（如 575 对 548 冲车）的行下标；无关行绝不进入。 */
+  unmodeledRows?: number[];
   unmodeled?: boolean;
   cost: boolean;
   partial?: boolean;
@@ -152,20 +159,32 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
           if (ef !== null) return true;
           return keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls);
         })
-        .map(({ t, ef, chargeOnly }) => ({
-          t,
-          numeric: !!ef,
-          trample: isModeledMeleeTrampleTech(u, t),
-          unmodeled: unmodeledIds.has(t.id),
-          cost: false,
-          partial: false,
-          chargeOnly: !!chargeOnly,
-        })),
+        .map(({ t, ef, chargeOnly }) => {
+          const trample = isModeledMeleeTrampleTech(u, t);
+          const rangedSplash = isModeledRangedSplashTech(u, t);
+          const passThrough = isModeledPassThroughTech(u, t, input.civ);
+          const rawUnmodeled = unmodeledIds.has(t.id);
+          return {
+            t,
+            numeric: !!ef,
+            trample,
+            rangedSplash,
+            passThrough,
+            unmodeled: rawUnmodeled,
+            unmodeledRow: rawUnmodeled && !trample && !rangedSplash && !passThrough,
+            cost: false,
+            partial: false,
+            chargeOnly: !!chargeOnly,
+          };
+        }),
       ...costs.map(({ tech, supported, partial }) => ({
         t: tech,
         numeric: false,
         trample: false,
+        rangedSplash: false,
+        passThrough: false,
         unmodeled: false,
+        unmodeledRow: false,
         cost: supported && !partial,
         partial: Boolean(partial),
         chargeOnly: false,
@@ -181,12 +200,35 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
         }
         current.numeric ||= item.numeric;
         if (item.trample) current.trample = true;
+        if (item.rangedSplash) {
+          current.rangedSplash = true;
+          current.splashRows ??= [];
+          if (!current.splashRows.includes(i)) current.splashRows.push(i);
+        }
+        if (item.passThrough) {
+          current.passThrough = true;
+          current.passThroughRows ??= [];
+          if (!current.passThroughRows.includes(i)) current.passThroughRows.push(i);
+        }
+        if (item.unmodeledRow) {
+          current.unmodeledRows ??= [];
+          if (!current.unmodeledRows.includes(i)) current.unmodeledRows.push(i);
+        }
         if (item.unmodeled) current.unmodeled = true;
         current.cost ||= item.cost;
         if (item.partial) current.partial = true;
       } else {
         const next: MixedTechOption = { t: item.t, numeric: item.numeric, cost: item.cost, rows: [i] };
         if (item.trample) next.trample = true;
+        if (item.rangedSplash) {
+          next.rangedSplash = true;
+          next.splashRows = [i];
+        }
+        if (item.passThrough) {
+          next.passThrough = true;
+          next.passThroughRows = [i];
+        }
+        if (item.unmodeledRow) next.unmodeledRows = [i];
         if (item.unmodeled) next.unmodeled = true;
         if (item.partial) next.partial = true;
         if (item.chargeOnly) next.chargeOnlyRows = [i];
@@ -246,7 +288,11 @@ export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideV
   if (selected.size !== input.techs.length) return null;
   const expectedIds = new Set(
     view.techs
-      .filter((t) => (t.numeric || t.trample || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge)
+      .filter(
+        (t) =>
+          (t.numeric || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
+          militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge,
+      )
       .map((t) => String(t.t.id)),
   );
   if (expectedIds.size === 0) return selected.size === 0 ? 'none' : null;

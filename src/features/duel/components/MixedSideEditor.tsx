@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { formatMixedBallisticsScope } from '../../../domain/ballistics';
@@ -17,7 +17,14 @@ import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
 import { Icon } from '../../../shared/ui/Icon';
 import { RelicCountSelector } from '../../../shared/ui/RelicCountSelector';
 import { resolveSideArtCiv } from '../../../shared/utils/civBackgrounds';
-import { mixedSideRelicMatchedUnits, resolveActiveMixedPreset, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
+import {
+  mixedSideRelicMatchedUnits,
+  resolveActiveMixedPreset,
+  resolveMixedSide,
+  stripIneligibleMixedRelics,
+  type MixedSideView,
+  type MixedTechOption,
+} from '../logic/mixedDuel';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedRowCard } from './MixedRowCard';
@@ -25,6 +32,43 @@ import { MixedTrainingAction } from './MixedTrainingAction';
 import { computeMixedOwnTeam, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
 import { RangedModeToggle } from './RangedModeToggle';
 import '../unmodeled-notes.css';
+
+export function formatMixedTechEffectText(opt: MixedTechOption): ReactNode {
+  if (opt.splashRows?.length && opt.unmodeledRows?.length) {
+    const splashNums = opt.splashRows.map((i) => i + 1).join('、');
+    const unmNums = opt.unmodeledRows.map((i) => i + 1).join('、');
+    return (
+      <>
+        <span className="num nw">第 {splashNums} 行</span>
+        {opt.numeric ? '数值与远程溅射' : '远程溅射'}计入，
+        <span className="num nw">第 {unmNums} 行</span>未计入战斗
+      </>
+    );
+  }
+  if (opt.splashRows?.length || opt.rangedSplash) {
+    return opt.numeric ? '匹配行数值与远程溅射计入' : '匹配行远程溅射计入';
+  }
+  if (opt.passThroughRows?.length && opt.unmodeledRows?.length) {
+    const ptNums = opt.passThroughRows.map((i) => i + 1).join('、');
+    const unmNums = opt.unmodeledRows.map((i) => i + 1).join('、');
+    return (
+      <>
+        <span className="num nw">第 {ptNums} 行</span>
+        {opt.numeric ? '数值与直线穿透' : '直线穿透'}计入，
+        <span className="num nw">第 {unmNums} 行</span>未计入战斗
+      </>
+    );
+  }
+  if (opt.passThroughRows?.length || opt.passThrough) {
+    return opt.numeric ? '匹配行数值与直线穿透计入' : '匹配行直线穿透计入';
+  }
+  if (opt.numeric && opt.trample) return '匹配行数值与近战践踏计入';
+  if (opt.trample) return '匹配行近战践踏计入';
+  if (opt.numeric) return '匹配行数值计入';
+  if (opt.partial) return '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用按估算折算）';
+  if (opt.cost) return '仅费用记录，不影响混编战果';
+  return '文本效果未计入战斗';
+}
 
 export function MixedSideEditor({
   side,
@@ -93,7 +137,11 @@ export function MixedSideEditor({
       scope === 'none'
         ? []
         : options
-            .filter((t) => (t.numeric || t.trample || t.unmodeled || t.cost || t.partial) && militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge)
+            .filter(
+              (t) =>
+                (t.numeric || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
+                militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge,
+            )
             .map((t) => String(t.t.id));
     onChange(
       { ...input, age: String(targetAge), techs: selected },
@@ -292,7 +340,8 @@ export function MixedSideEditor({
                   </button>
                 </p>
               ))}
-            {view.techs.map(({ t, numeric, trample, cost, partial, rows, chargeOnlyRows }) => {
+            {view.techs.map((opt) => {
+              const { t, rows, chargeOnlyRows } = opt;
               const scope = formatMixedBallisticsScope(rows, chargeOnlyRows ?? []);
               return (
                 <label key={t.id} className="mix-check">
@@ -317,18 +366,7 @@ export function MixedSideEditor({
                   <span>
                     {t.zh}
                     <small>
-                      {AGE_ZH[t.age]} · 适用<span className="num nw">第 {rows.map((i) => i + 1).join('、')} 行</span> ·{' '}
-                      {numeric && trample
-                        ? '匹配行数值与近战践踏计入'
-                        : trample
-                          ? '匹配行近战践踏计入'
-                          : numeric
-                            ? '匹配行数值计入'
-                            : partial
-                              ? '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用按估算折算）'
-                              : cost
-                                ? '仅费用记录，不影响混编战果'
-                                : '文本效果未计入战斗'}
+                      {AGE_ZH[t.age]} · 适用<span className="num nw">第 {rows.map((i) => i + 1).join('、')} 行</span> · {formatMixedTechEffectText(opt)}
                     </small>
                     {scope && (
                       <span className="mix-check-scope" data-t="mix-scope-note">

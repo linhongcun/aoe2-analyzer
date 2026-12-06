@@ -10,6 +10,18 @@ export interface FighterTrample {
   damage: number;
 }
 
+export interface FighterRangedSplash {
+  /** 生效远程溅射半径（格，> 0） */
+  radius: number;
+  /** 有符号生效溅射伤害系数（> 0 比例，< 0 无视护甲固定真伤，与近战践踏同构兼容） */
+  damage: number;
+}
+
+export interface FighterPassThrough {
+  /** 直线穿透副目标伤害倍率（> 0；1.0 / 0.3 / 0.15 来自 .dat，0.5 来自领域引擎默认常量） */
+  ratio: number;
+}
+
 export interface Fighter {
   name: string;
   hp: number;
@@ -33,6 +45,10 @@ export interface Fighter {
   projectiles?: number;
   /** 群战/混编近战践踏参数；缺省表示无已建模常规近战圆形践踏。 */
   trample?: FighterTrample;
+  /** 群战/混编单发主弹远程圆形溅射参数；缺省表示无已建模远程溅射。 */
+  rangedSplash?: FighterRangedSplash;
+  /** 群战/混编单发主弹直线穿透参数；缺省表示无已建模直线穿透。 */
+  passThrough?: FighterPassThrough;
   ranged: boolean;
   rng: number;
   cost: Cost;

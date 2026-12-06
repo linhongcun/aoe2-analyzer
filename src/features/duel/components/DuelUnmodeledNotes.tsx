@@ -53,7 +53,11 @@ export function DuelUnmodeledNotes({
   usesContact?: boolean;
   mixed?: boolean;
 }) {
-  const items = collectDuelUnmodeled(entries, { omitModeledMeleeTrample: true });
+  const items = collectDuelUnmodeled(entries, {
+    omitModeledMeleeTrample: true,
+    omitModeledRangedSplash: true,
+    omitModeledPassThrough: true,
+  });
   const assumeHitKeys = new Set(entries.filter((e) => e.assumeHit).map((e) => `${e.side}:${e.unit.id}`));
   const coveredKeys = new Set(items.map((item) => `${item.side}:${item.unit.id}`));
   const standaloneAssumeHit: DuelUnmodeledNoteEntry[] = [];

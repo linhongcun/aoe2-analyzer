@@ -11,6 +11,7 @@ import {
 } from '../../../domain/meleeTrample';
 import type { Resolved } from '../logic/duelSide';
 import type { MixedSideView } from '../logic/mixedDuel';
+import { DuelRangedAoeNotes, hasMixedRangedAoe, MixedRangedAoeNotes } from './RangedAoeNotes';
 
 const fmtNum = (value: number) => String(Number(value.toFixed(3)));
 
@@ -83,7 +84,8 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
     if (!attacker.trample) return [];
     return [{ side, attacker, defender, trample: attacker.trample, enemyCount }];
   });
-  if (!ignoreEntries.length && !bdrEntries.length && !trampleEntries.length) return null;
+  if (!ignoreEntries.length && !bdrEntries.length && !trampleEntries.length && !a.rangedSplash && !b.rangedSplash && !a.passThrough && !b.passThrough)
+    return null;
   return (
     <div className="duel-mech-notes">
       {ignoreEntries.map(({ side, attacker, defender, evalRes, categories }) => (
@@ -122,7 +124,11 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
             <p className="note" key={key} data-t={dataT}>
               {side} · {attacker.u.zh}具备近战践踏（{trample.sourceLabel}，半径 <span className="num nw">{radiusStr} 格、</span>
               <TrampleDamagePhrase trample={trample} />
-              ）：<span className="num nw">1v1</span> 无相邻副目标（副目标数为 <span className="nw"><span className="num">0</span>），</span>近战践踏不触发；切至群战或混编可查看践踏效果。
+              ）：<span className="num nw">1v1</span> 无相邻副目标（副目标数为{' '}
+              <span className="nw">
+                <span className="num">0</span>），
+              </span>
+              近战践踏不触发；切至群战或混编可查看践踏效果。
             </p>
           );
         }
@@ -131,7 +137,11 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
             <p className="note" key={key} data-t={dataT}>
               {side} · {attacker.u.zh}具备近战践踏（{trample.sourceLabel}，半径 <span className="num nw">{radiusStr} 格、</span>
               <TrampleDamagePhrase trample={trample} />
-              ）：敌方仅 <span className="num nw">1 名</span>目标（副目标数为 <span className="nw"><span className="num">0</span>），</span>本场不触发践踏副伤。
+              ）：敌方仅 <span className="num nw">1 名</span>目标（副目标数为{' '}
+              <span className="nw">
+                <span className="num">0</span>），
+              </span>
+              本场不触发践踏副伤。
             </p>
           );
         }
@@ -152,6 +162,7 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
           </p>
         );
       })}
+      <DuelRangedAoeNotes a={a} b={b} group={group} na={na} nb={nb} />
     </div>
   );
 }
@@ -257,7 +268,7 @@ export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: 
     });
   });
 
-  if (!ignoreArmorNote && !bdrGroups.length && !trampleRows.length) return null;
+  if (!ignoreArmorNote && !bdrGroups.length && !trampleRows.length && !hasMixedRangedAoe(a, b)) return null;
   return (
     <div className="mix-mech-notes">
       {ignoreArmorNote && (
@@ -294,7 +305,11 @@ export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: 
               <>
                 近战践踏：{rowLabel}（{trample.sourceLabel}，半径 <span className="num nw">{radiusStr} 格、</span>
                 <TrampleDamagePhrase trample={trample} />
-                ）；敌方仅 <span className="num nw">1 名</span>目标（副目标数为 <span className="nw"><span className="num">0</span>），</span>本场不触发践踏副伤。
+                ）；敌方仅 <span className="num nw">1 名</span>目标（副目标数为{' '}
+                <span className="nw">
+                  <span className="num">0</span>），
+                </span>
+                本场不触发践踏副伤。
               </>
             ) : trample.isFixedTrueDamage ? (
               <>
@@ -312,6 +327,7 @@ export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: 
           </p>
         );
       })}
+      <MixedRangedAoeNotes a={a} b={b} aTotal={aTotal} bTotal={bTotal} />
     </div>
   );
 }

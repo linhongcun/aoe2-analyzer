@@ -314,7 +314,7 @@ test('审计回归：纯近战 URL 带 kite:true 不误显拉扯、混编首行�
   await expect(notice).toContainText('A（劲弩手，射程 11 格）');
   await expect(notice).not.toContainText('精锐长弓兵');
 
-  // Devin PR #1365 PRRT_kwDOVDI1mM66pllB：帝王无科技不列颠镜像 [5 轻型投石车(7格) + 1 精锐长弓兵(8格)] vs [5 重型弩炮(7格)] 双拉扯，前排仍存活时须展示前排「轻型投石车，射程 7 格」而非未开火后排长弓
+  // Devin PR #1365 PRRT_kwDOVDI1mM66pllB：帝王无科技不列颠镜像 [5 轻型投石车(7格) + 1 精锐长弓兵(8格)] vs [10 重型弩炮(7格)] 双拉扯（B 取 10 抵御轻投溅射后 7.60s 脱离），前排仍存活时须展示前排「轻型投石车，射程 7 格」而非未开火后排长弓
   const rearSp = new URLSearchParams(mixSp);
   rearSp.set(
     'ma',
@@ -329,7 +329,7 @@ test('审计回归：纯近战 URL 带 kite:true 不误显拉扯、混编首行�
       kite: true,
     }),
   );
-  rearSp.set('mb', JSON.stringify({ civ: 'Britons', age: '4', techs: [], rows: [{ uid: '542', qty: '5' }], kite: true }));
+  rearSp.set('mb', JSON.stringify({ civ: 'Britons', age: '4', techs: [], rows: [{ uid: '542', qty: '10' }], kite: true }));
   await page.goto('./#/duel?' + rearSp.toString());
   await page.getByRole('button', { name: '计算混编结果' }).click();
   await expect(mixedResult).toBeVisible();
