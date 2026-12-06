@@ -121,6 +121,7 @@ export function SandboxAbControlsB({
             id="sbx-b-civ"
             label="对照组 B 文明"
             none="通用文明"
+            compactTrigger
             value={curCiv === 'Generic' ? '' : curCiv}
             onChange={(en) => {
               const nextCiv = en || 'Generic';

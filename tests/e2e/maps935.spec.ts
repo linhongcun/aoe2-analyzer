@@ -516,7 +516,7 @@ test('#1914 E6/E7 站内往返不跳动保焦点、竞技场前进后退与外�
   await expect(m.details).toHaveAttribute('data-map-id', 'wolf-hill');
   await m.back.click();
   await Promise.all([expect(page).toHaveURL(/#\/maps$/), expectRowFocus(lastRow)]);
-  // E7: 外部深链（#/builds 直达）点返回目录替换回 #/maps，再后退一步回 #/builds
+  // E7: 外部深链（#/sandbox 直达，旧 #/builds 重定向至 #/sandbox）点返回目录替换回 #/maps，再后退一步回 #/sandbox
   await page.goto('./#/builds');
   await expect(page.locator('#builds')).toBeVisible();
   await page.goto('./#/maps?map=arena&civ=Franks&seed=max');
@@ -524,7 +524,7 @@ test('#1914 E6/E7 站内往返不跳动保焦点、竞技场前进后退与外�
   await m.back.click();
   await Promise.all([expect(page).toHaveURL(/#\/maps$/), expectRowFocus(arenaRow)]);
   await page.goBack();
-  await expect(page).toHaveURL(/#\/builds$/);
+  await expect(page).toHaveURL(/#\/sandbox$/);
   expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: npm ci --legacy-peer-deps
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
       - name: Static checks
         run: node scripts/ci-commands.mjs static
       - name: Extra static checks (unused exports, contrast, introductions)

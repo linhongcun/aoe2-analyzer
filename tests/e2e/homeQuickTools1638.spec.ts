@@ -239,7 +239,7 @@ test('issue 1830 下方目录与全局搜索共享说明零回归', async ({ pag
   const input = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
   await expect(input).toBeVisible();
   const quickOptions = await readSearchOptions(dialog);
-  expect(quickOptions.map((item) => item.title)).toEqual(['单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
+  expect(quickOptions.map((item) => item.title)).toEqual(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
   expect(quickOptions.find((item) => item.title === '生产与费用')?.note).toBe('查看生产供给、训练费用和跨文明训练对照。');
   expect(quickOptions.find((item) => item.title === '文明对比')?.note).toBe('对照文明差异、参考开局与陆战、海战客观能力');
   expect(quickOptions.find((item) => item.title === '文明')?.note).toMatch(/^\d+ 个文明的定位、加成、特色单位与科技$/);

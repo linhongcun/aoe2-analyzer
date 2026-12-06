@@ -194,8 +194,9 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     tick: number,
     completedTechs: ReadonlySet<number>,
     onReseedWood?: (woodSpent: number) => void,
-  ) {
-    if (reseedingFarmCount === 0 && allocFarm <= activeFarmCount) return;
+  ): boolean {
+    if (reseedingFarmCount === 0 && (allocFarm <= activeFarmCount || farmPlots.length <= activeFarmCount)) return false;
+    let wokeFarm = false;
     if (reseedingFarmCount > 0) {
       for (let i = 0; i < farmPlots.length; i++) {
         const plot = farmPlots[i]!;
@@ -210,12 +211,13 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
             reseedCount++;
             reseedingFarmCount--;
             activeFarmCount++;
+            wokeFarm = true;
           }
         }
       }
     }
     let need = allocFarm - activeFarmCount - reseedingFarmCount;
-    if (need <= 0) return;
+    if (need <= 0) return wokeFarm;
     let fallow = 0;
     for (let i = 0; i < farmPlots.length && need > 0; i++) {
       const plot = farmPlots[i]!;
@@ -229,6 +231,7 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
       need--;
     }
     if (fallow > 0) fallowVillagerSeconds += fallow * tick;
+    return wokeFarm;
   }
 
   function drawNaturalByIdx(
@@ -381,7 +384,15 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
 
   function farmRemaining(workerId: number): number {
     const plot = plotByWorker[workerId];
-    return plot && plot.active && plot.remainingFood > EPS ? plot.remainingFood : -1;
+    if (plot && plot.active && plot.remainingFood > EPS && plot.ownerWorkerId === workerId) {
+      return plot.remainingFood;
+    }
+    if (activeFarmCount === 0) return -2;
+    for (let i = 0; i < farmPlots.length; i++) {
+      const p = farmPlots[i]!;
+      if (p.active && p.remainingFood > EPS && p.ownerWorkerId === null) return -1;
+    }
+    return -2;
   }
 
   function collectFarm(count: number, ratePerSec: number, tick: number): number {
@@ -409,26 +420,55 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     return actual;
   }
 
+  function minReseedLeftSec(): number {
+    if (reseedingFarmCount === 0) return 1e9;
+    let best = 1e9;
+    for (let i = 0; i < farmPlots.length; i++) {
+      const r = farmPlots[i]!.reseedLeft;
+      if (r > 0 && r < best) best = r;
+    }
+    return best;
+  }
+
+  function advanceReseeding(dt: number) {
+    if (reseedingFarmCount === 0 || dt <= 0) return;
+    for (let i = 0; i < farmPlots.length; i++) {
+      const plot = farmPlots[i]!;
+      if (plot.reseedLeft > 0) plot.reseedLeft = Math.max(0, plot.reseedLeft - dt);
+    }
+  }
+
   const poolTrace = (pool: FoodPool) => ({
     remaining: Math.max(0, r3(pool.remaining)),
     depletedAt: pool.depletedAt,
     gathered: r3(pool.gathered),
   });
 
-  function naturalReachable(ti: number, yieldMul: number, born: number, built: BuiltMap): number {
-    if (ti === 4) return berriesUnlocked(built) ? berriesPool.remaining * yieldMul : -2;
-    if (ti === 0) return sheepPool.remaining * yieldMul;
-    if (ti === 1 || ti === 3) {
-      const unlocked = boarUnlocked(born);
-      if (unlocked <= 0 || boarPool.remaining <= EPS) return 0;
-      const r = Math.min(boarPool.remaining, unlocked * boarPool.decayedUnitFood - boarPool.drawnGross);
-      return r > EPS ? r * yieldMul : 0;
+  function naturalReachable(ti: number, yieldMul: number, sheepYieldMul: number, huntYieldMul: number, born: number, built: BuiltMap): number {
+    if (ti === 4) {
+      if (!berriesUnlocked(built)) return -2;
+      return berriesPool.remaining > EPS ? berriesPool.remaining * yieldMul : -3;
+    }
+    const sheepRem = sheepPool.remaining > EPS ? sheepPool.remaining : 0;
+    const bu = boarUnlocked(born);
+    const boarRem = bu > 0 && boarPool.remaining > EPS ? Math.max(0, Math.min(boarPool.remaining, bu * boarPool.decayedUnitFood - boarPool.drawnGross)) : 0;
+    const du = deerUnlocked(born);
+    const deerRem = du > 0 && deerPool.remaining > EPS ? Math.max(0, Math.min(deerPool.remaining, du * deerPool.decayedUnitFood - deerPool.drawnGross)) : 0;
+    if (sheepRem <= EPS && boarRem <= EPS && deerRem <= EPS) return -3;
+    if (ti === 0 || ti === 3) {
+      if (sheepRem > EPS) return sheepYieldMul === yieldMul ? sheepRem * yieldMul : 0;
+      if (boarRem > EPS) return huntYieldMul === yieldMul ? boarRem * yieldMul : 0;
+      return huntYieldMul === yieldMul ? deerRem * yieldMul : 0;
+    }
+    if (ti === 1) {
+      if (boarRem > EPS) return huntYieldMul === yieldMul ? boarRem * yieldMul : 0;
+      if (sheepRem > EPS) return sheepYieldMul === yieldMul ? sheepRem * yieldMul : 0;
+      return huntYieldMul === yieldMul ? deerRem * yieldMul : 0;
     }
     if (ti === 2) {
-      const unlocked = deerUnlocked(born);
-      if (unlocked <= 0 || deerPool.remaining <= EPS) return 0;
-      const r = Math.min(deerPool.remaining, unlocked * deerPool.decayedUnitFood - deerPool.drawnGross);
-      return r > EPS ? r * yieldMul : 0;
+      if (deerRem > EPS) return huntYieldMul === yieldMul ? deerRem * yieldMul : 0;
+      if (boarRem > EPS) return huntYieldMul === yieldMul ? boarRem * yieldMul : 0;
+      return sheepYieldMul === yieldMul ? sheepRem * yieldMul : 0;
     }
     return 0;
   }
@@ -452,7 +492,9 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     drawFarmSingle,
     releaseFarmPlot,
     farmRemaining,
-    hasPendingFarmWork: (allocFarm: number) => reseedingFarmCount > 0 || allocFarm > activeFarmCount,
+    hasPendingFarmWork: (allocFarm: number) => allocFarm > activeFarmCount + reseedingFarmCount && farmPlots.length > activeFarmCount + reseedingFarmCount,
+    minReseedLeftSec,
+    advanceReseeding,
     naturalFoodState: () => pools,
     farmState: () => ({ plots: farmPlots, reseedCount, fallowVillagerSeconds, firstFarmPaidAt, firstFarmCompletedAt }),
     farmTrace() {

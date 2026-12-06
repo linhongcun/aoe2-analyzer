@@ -645,10 +645,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (t) pool.spawn(t, at, villagerSpeed());
     else idleVils++;
     born++;
+    if (customRuntime) pool.markScheduleDirty();
     return t ?? null;
   };
   const assignObserver = () => {
     born++;
+    if (customRuntime) pool.markScheduleDirty();
     steadyObserverVils++;
   };
   const startVils = mechanism.startingVillagers?.(scope) ?? 3;
@@ -839,6 +841,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     });
     pool.spawn(task, at, villagerSpeed());
     born++;
+    if (customRuntime) pool.markScheduleDirty();
     return task;
   };
   const activeStep = () => Math.max(0, Math.min(nextStep - 1, nSteps - 1));
@@ -1044,6 +1047,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const canPayWithForceDrop = (c: Stock, allowForceDrop: boolean): boolean => {
     if (afford(c)) return true;
     if (!allowForceDrop || !(c.food > 0)) return false;
+    if (stock.wood + 1e-9 < c.wood || stock.gold + 1e-9 < c.gold || stock.stone + 1e-9 < c.stone) return false;
     pool.ensureCache(computeTaskPhysics);
     return pool.tryForceDropFood(c, stock, m.depositBonus.food ?? 0, depositResource);
   };
@@ -1196,7 +1200,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         },
         naturalReachable: (ti) => {
           const yieldMul = ti === 0 || ti === 3 ? tickSheepYieldMul : ti === 4 ? tickBerriesYieldMul : tickHuntYieldMul;
-          return customRuntime.naturalReachable(ti, yieldMul, born, built);
+          return customRuntime.naturalReachable(ti, yieldMul, tickSheepYieldMul, tickHuntYieldMul, born, built);
         },
         drawFarm: (workerId, want) => customRuntime.drawWorkerFarmFood(workerId, want),
         farmRemaining: (workerId) => customRuntime.farmRemaining(workerId),
@@ -1257,7 +1261,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (customRuntime) {
       if (cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
       const woodBefore = stock.wood;
-      customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK, macroLedger ? (w) => macroLedger.noteFarmReseedWood(w, t) : undefined);
+      const wokeFarm = customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK, macroLedger ? (w) => macroLedger.noteFarmReseedWood(w, t) : undefined);
+      if (wokeFarm) pool.markScheduleDirty();
       const reseedWood = woodBefore - stock.wood;
       if (ledger && reseedWood > 1e-9) ledger.onSpend({ food: 0, wood: reseedWood, gold: 0, stone: 0 });
     }
@@ -1764,6 +1769,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (returned) pool.releaseLocked(c, returned, t, villagerSpeed());
           built.set(c.building, (built.get(c.building) ?? 0) + 1);
           if (ALL_DROP_OFF_BUILDING_IDS.has(c.building)) pool.invalidateCache();
+          if (c.building === 50 && customRuntime) pool.markScheduleDirty();
           if (!c.auto) buildingsDone.push({ building: c.building, at: r1(t) });
           if (c.building === HOUSE_ID) popCap = Math.min(200, popCap + 5);
           if (c.building === TC) {
@@ -1959,6 +1965,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         }
       }
     }
+    let tcWaitingFood = false;
     if (!tcState) {
       let cause: 'pop' | 'food' | 'other' | null = null;
       if (tcResearch.length) {
@@ -2029,6 +2036,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           }
         }
       }
+      if (cause === 'food') tcWaitingFood = true;
       if (cause) {
         if (tcIdleFrom === null) {
           tcIdleFrom = t;
@@ -2120,8 +2128,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       timedOut = true;
       break;
     }
-    // 7) 确定性事件快进：当无活跃 eager 村民、无渔船、TC 在忙、无排队的训练且无待触发 force-drop 时，直接跳至下一事件前 1 tick
-    if (!didWorkerEvent && !didSimEvent && fishingShips === 0 && tcState !== null && unitQueues.size === 0 && !ledger && !macroLedger && !horizonActive) {
+    // 7) 确定性事件快进：当无活跃 eager 村民、无渔船、TC 不在等肉触发 force-drop、无排队的训练且无待触发 force-drop 时，直接跳至下一事件前 1 tick
+    if (!didWorkerEvent && !didSimEvent && fishingShips === 0 && !tcWaitingFood && unitQueues.size === 0 && !ledger && !macroLedger && !horizonActive) {
       let jump = pool.nextEventDelta() - 1;
       if (jump >= 1 && customRuntime !== undefined) {
         const customSec = customRuntime.maxIdleSkipSec(alloc.farm, t, built);
@@ -2129,8 +2137,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (customTicks < jump) jump = customTicks;
       }
       if (jump >= 1) {
-        const tcTicks = Math.ceil((tcState.left - 1e-9) / (TICK * cachedTcRate)) - 1;
-        if (tcTicks < jump) jump = tcTicks;
+        if (tcState !== null) {
+          const tcTicks = Math.ceil((tcState.left - 1e-9) / (TICK * cachedTcRate)) - 1;
+          if (tcTicks < jump) jump = tcTicks;
+        }
         if (jump >= 1 && payQ.length > 0) {
           const p0 = payQ[0]!;
           const a0 = p0.a;
@@ -2193,7 +2203,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (jump >= 1) {
           tick += jump;
           pool.advanceClock(jump);
-          tcState.left -= jump * TICK * cachedTcRate;
+          if (customRuntime !== undefined) customRuntime.advanceReseedingFarms(jump * TICK);
+          if (tcState !== null) tcState.left -= jump * TICK * cachedTcRate;
           if (unitBusy.size > 0) {
             const dt = jump * TICK;
             for (const active of unitBusy.values()) active.left -= dt;

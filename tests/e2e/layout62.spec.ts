@@ -197,7 +197,7 @@ for (const width of WIDTHS)
       await expect(open).toHaveJSProperty('tagName', 'A');
       await open.focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/#\/builds\?bo=/);
+      await expect(page).toHaveURL(/#\/sandbox\?bo=/);
       await expect(page.locator('.tl-steps')).toBeVisible();
       if (mobile) {
         await expect(page.getByRole('slider', { name: '走路距离', exact: true })).toBeHidden();

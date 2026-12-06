@@ -16,8 +16,8 @@ async function go(page: Page, route: string) {
   await expect(page.locator('main')).not.toBeEmpty();
 }
 
-test.describe('#296 #/builds 与 #/duel 有且仅有一个 h1', () => {
-  for (const route of ['/builds', '/duel'])
+test.describe('#296 #/sandbox 与 #/duel 有且仅有一个 h1', () => {
+  for (const route of ['/sandbox', '/duel'])
     for (const w of WIDTHS)
       test(`#${route} @${w}：整页恰好一个 h1，在 main 里、可见、有文字`, async ({ page }) => {
         await page.setViewportSize({ width: w, height: 800 });
@@ -28,30 +28,31 @@ test.describe('#296 #/builds 与 #/duel 有且仅有一个 h1', () => {
         await expect(h1).toBeVisible();
         expect((await h1.innerText()).trim().length, '有文字').toBeGreaterThanOrEqual(2);
       });
-  for (const [route, noun] of [
-    ['/builds', '开局'],
-    ['/duel', 'PK'],
-  ] as const)
-    test(`#${route}：h1 含核心词「${noun}」，且不只是这个词`, async ({ page }) => {
-      await go(page, route);
-      const t = (await page.locator('main h1').first().innerText()).trim();
-      expect(t, t).toContain(noun);
-      expect(t.replaceAll(noun, '').replace(/\s/g, '').length, `核心词以外还有说明：${t}`).toBeGreaterThanOrEqual(2);
-    });
+  test('#/sandbox：h1 匹配页面主标题「沙盘」', async ({ page }) => {
+    await go(page, '/sandbox');
+    const t = (await page.locator('main h1').first().innerText()).trim();
+    expect(t).toBe('沙盘');
+  });
+  test('#/duel：h1 含核心词「PK」，且不只是这个词', async ({ page }) => {
+    await go(page, '/duel');
+    const t = (await page.locator('main h1').first().innerText()).trim();
+    expect(t, t).toContain('PK');
+    expect(t.replaceAll('PK', '').replace(/\s/g, '').length, `核心词以外还有说明：${t}`).toBeGreaterThanOrEqual(2);
+  });
 });
 
 test.describe('#296 对照：详情页与列表页的 h1 不冲突', () => {
-  const DETAILS = ['/builds?bo=archers-19', '/builds?bo=fast-castle-boom'];
+  const DETAILS = ['/sandbox?bo=archers-19', '/sandbox?bo=fast-castle-boom'];
   for (const route of DETAILS)
     test(`#${route}：整页最多一个 h1（列表页的 h1 不与详情同时出现）`, async ({ page }) => {
       await go(page, route);
       const hs = await h1s(page);
       expect(hs.length, JSON.stringify(hs)).toBeLessThanOrEqual(1);
-      if (hs.length) expect(hs[0], '详情 h1 不是列表页标题').not.toBe(TITLE['/builds']!.title);
+      if (hs.length) expect(hs[0], '详情 h1 不是列表页标题').not.toBe(TITLE['/sandbox']!.title);
     });
   test('从详情返回列表：恰好一个 h1（不残留详情的 h1）', async ({ page }) => {
-    await go(page, '/builds?bo=archers-19');
-    await go(page, '/builds');
+    await go(page, '/sandbox?bo=archers-19');
+    await go(page, '/sandbox');
     expect(await h1s(page)).toHaveLength(1);
     await expect(page.locator('main h1')).not.toHaveText('');
   });

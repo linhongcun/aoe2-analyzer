@@ -93,7 +93,7 @@ test('窄屏研究费用显示两个用途，原页面与实体仍可搜索', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   for (const [query, result, type] of [
-    ['开局', '开局流程', '工具'],
+    ['开局', '沙盘', '工具'],
     ['骑士', '骑士', '单位'],
     ['法兰克', '法兰克', '文明'],
   ] as const) {

@@ -246,7 +246,7 @@ export function createWorkerPool(
       for (let k = 0; k < take; k++) {
         const w = cands[k]!;
         const redirectedDrop = w.phase === WorkerPhase.WalkToDrop && w.carryTaskIdx !== w.taskIdx;
-        if (fromIdx === FARM_IDX && toIdx !== FARM_IDX) releaseFarmPlot?.(w.id);
+        if (fromIdx === FARM_IDX && toIdx !== FARM_IDX) dropFarmPlot(w.id, releaseFarmPlot);
         alloc[fromTask]--;
         alloc[toTask]++;
         w.taskIdx = toIdx;
@@ -288,6 +288,10 @@ export function createWorkerPool(
     }
   };
 
+  const dropFarmPlot = (id: number, fn?: (workerId: number) => void) => {
+    if (fn) (fn(id), sched.markDirty());
+  };
+
   const startLureBoar = (speed: number) => {
     if (!(speed > EPS)) return;
     sched.flushAll();
@@ -319,7 +323,7 @@ export function createWorkerPool(
       chosen = pickAnyUnprotected(targetIdx) as ScheduledWorker | null;
     }
     if (!chosen) return null;
-    if (chosen.taskIdx === FARM_IDX) releaseFarmPlot?.(chosen.id);
+    if (chosen.taskIdx === FARM_IDX) dropFarmPlot(chosen.id, releaseFarmPlot);
     chosen.borrowed = true;
     sched.unschedule(chosen);
     discardBag(chosen);
@@ -356,7 +360,7 @@ export function createWorkerPool(
       const take = Math.min(want, cands.length);
       for (let k = 0; k < take; k++) {
         const w = cands[k]!;
-        if (w.taskIdx === FARM_IDX) releaseFarmPlot?.(w.id);
+        if (w.taskIdx === FARM_IDX) dropFarmPlot(w.id, releaseFarmPlot);
         sched.unschedule(w);
         discardBag(w);
         const idx = workers.indexOf(w);
@@ -401,8 +405,9 @@ export function createWorkerPool(
   const tryForceDropFood = (cost: Stock, stock: Stock, foodDepositBonus: number, onDeposit: DepositCallback): boolean => {
     if (stock.wood + EPS < cost.wood || stock.gold + EPS < cost.gold || stock.stone + EPS < cost.stone) return false;
     if (stock.food + EPS >= cost.food) return true;
-    sched.flushFood();
     const bonusMul = 1 + foodDepositBonus;
+    if (stock.food + sched.estimateForceDropUpperFood(workers) * bonusMul + EPS < cost.food) return false;
+    sched.flushFood();
     let availFood = 0;
     for (let i = 0; i < workers.length; i++) {
       const w = workers[i]!;
@@ -555,9 +560,8 @@ export function createWorkerPool(
       return workers;
     },
     ships,
-    invalidateCache: () => {
-      cacheDirty = true;
-    },
+    invalidateCache: () => (cacheDirty = true),
+    markScheduleDirty: sched.markDirty,
     setSecondaryGoldDistance,
     depositWorkerNow,
     walkWorkerFromGoldToNewTask: (w: WorkerAgent, speed: number) => {
