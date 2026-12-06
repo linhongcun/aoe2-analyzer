@@ -148,7 +148,7 @@ async function scissorsTouchViolations(page: Page): Promise<string[]> {
   return page.locator('#dash-scissors').evaluate((root) => {
     const bad: string[] = [];
     const targets = root.querySelectorAll<HTMLElement>(
-      '.dash-mobile-list .dash-row-actions a, .dash-expand-btn, .dash-cross-link-btn, .dash-mobile-rep .dash-rep-link',
+      '.dash-mobile-list .dash-civ-link, .dash-mobile-list .dash-row-compare, .dash-expand-btn, .dash-cross-link-btn, .dash-mobile-rep .dash-rep-link',
     );
     for (const element of targets) {
       const rect = element.getBoundingClientRect();
@@ -323,13 +323,15 @@ test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与蜀双
   expect(sectionText).not.toContain('+2.7');
   expect(sectionText).not.toContain('+1.0');
   expect(await page.locator('#dash-scissors .dash-scissors-table .dash-peak-cell a').count()).toBe(0);
-  const compareLink = magyars.locator('.dash-action.primary');
+  const compareLink = magyars.locator('.dash-row-compare');
   await expect(compareLink).toBeVisible();
   const compareHref = await compareLink.getAttribute('href');
   expect(compareHref).toContain('compare');
   expect(compareHref).toContain('a=Magyars');
   expect(compareHref).toContain('gold=none');
-  await expect(magyars.locator('.dash-action').first()).toBeVisible();
+  const civLink = magyars.locator('.dash-civ-link');
+  await expect(civLink).toBeVisible();
+  await expect(civLink).toHaveAttribute('href', '#/civ/Magyars');
   await expect(page.locator('#dash-scissors .dash-expand-btn')).toBeVisible();
 
   await clickScissorsOption(page, '时代', '城堡');
@@ -351,13 +353,13 @@ test('issue 1818 nogold 三时代卡 3、代表兵种名、僧侣去重与蜀双
   await expect(cards.nth(2)).toContainText('女真');
   await expect(cards.nth(2)).toContainText('斥候骑兵');
   await expect(page.locator('#dash-scissors .dash-list-note')).toHaveText(
-    '主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。',
+    '主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点文明名看文明详情；点行尾「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。',
   );
 
   await clickScissorsOption(page, '时代', '帝王');
   await selectNoneMilPeak(page);
   const imperialMagyars = rows.filter({ hasText: '马扎尔' }).first();
-  await imperialMagyars.locator('.dash-action.primary').click();
+  await imperialMagyars.locator('.dash-row-compare').click();
   await expect(page).toHaveURL(/#\/compare\?.*a=Magyars.*gold=none/);
   await expect(page.locator('#compare-eval')).toBeVisible();
 });
@@ -376,8 +378,8 @@ test('issue 1818 nogold 390 手机卡片僧侣去重、蜀双轴与触控结构�
   const peakDd = bohemians.locator('dd.dash-peak-dd');
   await expect(peakDd).toHaveCSS('white-space', 'normal');
   await expect(bohemians.locator('dt', { hasText: '无金最强主力' })).toHaveCSS('white-space', 'nowrap');
-  await expect(bohemians.locator('.dash-row-actions a').first()).toBeVisible();
-  await expect(bohemians.locator('.dash-row-actions a').nth(1)).toBeVisible();
+  await expect(bohemians.locator('.dash-civ-link')).toBeVisible();
+  await expect(bohemians.locator('.dash-row-compare')).toBeVisible();
 
   await clickScissorsOption(page, '时代', '城堡');
   await page.locator('#dash-scissors .dash-expand-btn').click();
@@ -389,6 +391,71 @@ test('issue 1818 nogold 390 手机卡片僧侣去重、蜀双轴与触控结构�
   ]);
   expect(await scissorsTouchViolations(page)).toEqual([]);
   expect(await scissorsNowrapViolations(page)).toEqual([]);
+});
+
+test('390 首屏可见首条排名、四处榜单去重减高、单字触控与同行对齐达标', async ({ page }) => {
+  const auditRows = (selector: string) =>
+    page.locator(selector).evaluate((root) => {
+      const visible = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const detailBtns = [...root.querySelectorAll<HTMLElement>('a')].filter((a) => visible(a) && a.textContent?.trim() === '文明详情').length;
+      const smallTouch: string[] = [];
+      for (const a of root.querySelectorAll<HTMLElement>('.dash-civ-link, .dash-row-compare')) {
+        if (!visible(a)) continue;
+        const r = a.getBoundingClientRect();
+        if (r.width + 0.5 < 44 || r.height + 0.5 < 44) smallTouch.push(`${a.className}:${a.textContent?.trim()}:${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+      }
+      const misaligned: string[] = [];
+      for (const head of root.querySelectorAll<HTMLElement>('.dash-mini-main, .dash-mobile-head.dash-row-head')) {
+        const civ = head.querySelector<HTMLElement>('.dash-civ-link');
+        const cmp = head.querySelector<HTMLElement>('.dash-row-compare');
+        if (!civ || !cmp || !visible(civ) || !visible(cmp)) continue;
+        const rc = civ.getBoundingClientRect();
+        const rm = cmp.getBoundingClientRect();
+        const diff = Math.abs(rc.top + rc.height / 2 - (rm.top + rm.height / 2));
+        if (rm.left > rc.left && diff >= 6) misaligned.push(`${civ.textContent?.trim()}:${diff.toFixed(1)}`);
+      }
+      const nestedRep = root.querySelectorAll('.dash-rep-link a').length;
+      return { detailBtns, smallTouch, misaligned, nestedRep };
+    });
+
+  await openDashboard(page, '/dashboard', { width: 390, height: 844 });
+  await expect(page.locator('#dash-age-windows .dash-mini-ranking li').first()).toBeVisible();
+  const firstTop = await page.locator('#dash-age-windows .dash-mini-ranking li').first().evaluate((n) => n.getBoundingClientRect().top);
+  expect(firstTop).toBeLessThan(844);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(7190);
+  const landVisibleRows = await page.locator('#dash-age-windows .dash-mini-ranking > li, #dash-polarization .dash-mini-ranking > li').evaluateAll(
+    (nodes) => nodes.filter((n) => n.getBoundingClientRect().height > 0).length,
+  );
+  expect(landVisibleRows).toBe(30);
+  expect(await auditRows('.dash-windows')).toEqual({ detailBtns: 0, smallTouch: [], misaligned: [], nestedRep: 0 });
+
+  await openDashboard(page, '/dashboard?theater=naval', { width: 390, height: 844 });
+  await expect(page.locator('#dash-naval .dash-mobile-list > li').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(3270);
+  expect(await page.locator('#dash-naval .dash-mobile-list > li').count()).toBe(5);
+  expect(await auditRows('#dash-naval')).toEqual({ detailBtns: 0, smallTouch: [], misaligned: [], nestedRep: 0 });
+
+  await openDashboard(page, '/dashboard?tab=nogold', { width: 390, height: 844 });
+  await waitScissorsReady(page);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(4470);
+  expect(await page.locator('#dash-scissors .dash-mobile-list > li').count()).toBe(5);
+  expect(await auditRows('#dash-scissors')).toEqual({ detailBtns: 0, smallTouch: [], misaligned: [], nestedRep: 0 });
+
+  await openDashboard(page, '/dashboard?tab=nogold', { width: 360, height: 760 });
+  await waitScissorsReady(page);
+  await clickScissorsOption(page, '时代', '城堡');
+  await selectNoneMilPeak(page);
+  await page.locator('#dash-scissors .dash-expand-btn').click();
+  const shuCard = page.locator('#dash-scissors .dash-mobile-list > li', { hasText: '蜀' }).first();
+  for (const sel of ['.dash-civ-link', '.dash-row-compare']) {
+    const box = await shuCard.locator(sel).boundingBox();
+    expect(box, `360 蜀 ${sel}`).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(43.5);
+    expect(box!.height).toBeGreaterThanOrEqual(43.5);
+  }
 });
 
 test('1280×900 经济专题 6 枚快跳单行且 A2 卡片为 2×2', async ({ page }) => {

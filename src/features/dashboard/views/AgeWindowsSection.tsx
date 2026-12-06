@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civs } from '../../../data';
+import { EVAL_AGE_SHORT_ZH } from '../../../domain/civEvaluationMeta';
 import {
   formatAvgFromSum10,
   formatSignedAvgDelta,
@@ -21,12 +22,13 @@ import {
 import { Icon } from '../../../shared/ui/Icon';
 import type { LandFullSliceStates } from './LandWindowsContent';
 import {
-  DashboardCivActions,
+  DashboardCivLink,
   DashboardCivName,
   DashboardExpandButton,
   DashboardListNote,
   DashboardRankBadge,
   DashboardRepresentativeLink,
+  DashboardRowCompare,
   DashboardSegmented,
   DashboardSliceError,
   DashboardSliceSkeleton,
@@ -88,6 +90,9 @@ function WindowCard({
   onToggle: () => void;
 }) {
   const shown = expanded ? ranked : sliceTopWithTies(ranked);
+  const narrowCapCount = expanded ? shown.length : sliceTopWithTies(ranked, 5).length;
+  const age = ageFor(kind);
+  const scopeLabel = EVAL_AGE_SHORT_ZH[age];
   return (
     <article className="dash-subcard">
       <header className="dash-subcard-head">
@@ -96,16 +101,16 @@ function WindowCard({
       </header>
       <p className="dash-subcard-caption">{caption}</p>
       <ol className="dash-mini-ranking">
-        {shown.map(({ rank, tied, item: row }) => {
-          const compareHref = buildCompareEvalHref({ a: row.en, age: ageFor(kind) });
+        {shown.map(({ rank, tied, item: row }, index) => {
+          const compareHref = buildCompareEvalHref({ a: row.en, age });
           return (
-            <li key={row.en}>
+            <li key={row.en} className={!expanded && index >= narrowCapCount ? 'dash-row-wide-only' : undefined}>
               <div className="dash-mini-main">
                 <DashboardRankBadge rank={rank} tied={tied} />
-                <DashboardCivName en={row.en} />
+                <DashboardCivLink en={row.en} />
+                <DashboardRowCompare en={row.en} href={compareHref} scopeLabel={scopeLabel} />
                 <div className="dash-mini-metrics">{metricText(kind, row)}</div>
               </div>
-              <DashboardCivActions en={row.en} compareHref={compareHref} />
             </li>
           );
         })}
@@ -178,6 +183,10 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
           <WindowCard kind="feudal" title="封建早发力" caption="封建开局综合得分最高（攻城与僧侣未解锁计 0，按 7 项平均）。" ranked={result.feudal} expanded={expanded.feudal} onToggle={() => toggle('feudal')} />
           <WindowCard kind="castlePeak" title="城堡强势期" caption="城堡时代比封建和帝王都更占优；按升帝王后的回落幅度排序。" ranked={result.castlePeak} expanded={expanded.castlePeak} onToggle={() => toggle('castlePeak')} />
           <WindowCard kind="lateBloom" title="后期大核" caption="帝王时代明显强于城堡时代；按城堡升帝王的涨幅排序。" ranked={result.lateBloom} expanded={expanded.lateBloom} onToggle={() => toggle('lateBloom')} />
+        </div>
+
+        <div className="dash-mobile-rep">
+          <DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age: 3 })} a={result.representative.a} b={result.representative.b} />
         </div>
 
         <div className="win-eco-cliff" id="dash-windows-eco-cliff">
@@ -293,7 +302,7 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
       </div>
       <div className="dash-warning-strip">
         <p>
-          各时代分数反映同一时代 <span className="num nw">56 国</span>横向对比，涨跌不代表兵力倒退或实战必胜；封建时代攻城与僧侣尚未解锁（按 <span className="num nw">0</span> 分计，仍除以 <span className="num nw">7</span> 项求均分）。点「去对比」后可在对比页一键切换时代对照。
+          各时代分数反映同一时代 <span className="num nw">56 国</span>横向对比，涨跌不代表兵力倒退或实战必胜；封建时代攻城与僧侣尚未解锁（按 <span className="num nw">0</span> 分计，仍除以 <span className="num nw">7</span> 项求均分）。点文明名看文明详情；点行尾「去对比」会带入本行时代，可在对比页一键切换时代对照。
         </p>
       </div>
       {body}

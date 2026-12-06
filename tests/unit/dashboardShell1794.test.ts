@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import DashboardPage from '../../src/features/dashboard/DashboardPage';
 import ScissorsSection from '../../src/features/dashboard/views/ScissorsSection';
@@ -258,6 +258,13 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
       expect(firstText(bohemians, 'dash-peak-unit')).toBe('僧侣');
       expect(bohemians.findAll((node) => typeof node.props.className === 'string' && node.props.className.includes('dash-peak-axis'))).toHaveLength(0);
       expect(textOfInstance(bohemians)).not.toContain('僧侣（僧侣）');
+      const bohemiansCivLink = bohemians.find((node) => node.type === Link && node.props.className === 'dash-civ-link');
+      expect(bohemiansCivLink.props['aria-label']).toBe('波希米亚，文明详情');
+      expect(bohemiansCivLink.props.to).toBe('/civ/Bohemians');
+      expect(bohemiansCivLink.findByType('img').props.alt).toBe('');
+      const bohemiansCompareLink = bohemians.find((node) => node.type === Link && node.props.className === 'dash-row-compare');
+      expect(bohemiansCompareLink.props['aria-label']).toBe('去对比：波希米亚（帝王缺金）');
+      expect(view.root.findAll((node) => node.props.className === 'dash-row-actions')).toHaveLength(0);
 
       const table = view.root.findByProps({ className: 'dash-table dash-scissors-table' });
       const cells = table.findAll((node) => typeof node.props.className === 'string' && node.props.className.includes('dash-peak-cell'));
@@ -269,12 +276,27 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
 
       const mobile = view.root.findByProps({ className: 'dash-mobile-list' });
       const mobilePeakDd = mobile.findAllByType('dd').filter((node) => node.props.className === 'dash-peak-dd');
-      expect(mobilePeakDd).toHaveLength(8);
+      expect(mobilePeakDd).toHaveLength(5);
       expect(mobilePeakDd.every((node) => peakCells(node).length === 1)).toBe(true);
+      const mobileBohemians = mobile.findAllByType('li').find((node) => textOfInstance(node).includes('波希米亚'));
+      expect(mobileBohemians).toBeDefined();
+      expect(mobileBohemians!.find((node) => node.type === Link && node.props.className === 'dash-civ-link').props.to).toBe('/civ/Bohemians');
+      expect(mobileBohemians!.find((node) => node.type === Link && node.props.className === 'dash-row-compare').props['aria-label']).toBe(
+        '去对比：波希米亚（帝王缺金）',
+      );
+
+      const expand = view.root.findByProps({ className: 'btn btn-secondary dash-expand-btn' });
+      await act(async () => {
+        expand.props.onClick();
+      });
+      const collapse = view.root.findByProps({ className: 'btn btn-secondary dash-expand-btn' });
+      expect(collapse.props['aria-expanded']).toBe(true);
+      expect(firstText(collapse, 'dash-cap-wide')).toBe('8');
+      expect(firstText(collapse, 'dash-cap-narrow')).toBe('5');
 
       const note = view.root.findByProps({ className: 'dash-list-note' });
       expect(textOfInstance(note)).toBe(
-        '主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。',
+        '主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点文明名看文明详情；点行尾「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。',
       );
       const allText = textOf(view);
       for (const term of SCISSORS_BANNED) expect(allText, term).not.toContain(term);
@@ -283,9 +305,18 @@ describe('issue 1818 scissors no-gold peak unit rendering contract', () => {
     }
   });
 
-  it('城堡蜀双轴并列按固定顺序渲染，后置顿号与 wbr 结构完整', async () => {
+  it('城堡蜀双轴并列按固定顺序渲染，后置顿号与 wbr 结构完整，最怕没金手机列表保留并列第 5 显 6 行', async () => {
     const view = await renderScissors(a3Full, a3None, 3);
     try {
+      const mobileDropItems = view.root.findByProps({ className: 'dash-mobile-list' }).findAllByType('li');
+      expect(mobileDropItems).toHaveLength(6);
+      const mobileDropText = mobileDropItems.map(textOfInstance).join(' ');
+      expect(mobileDropText).toContain('印度斯坦');
+      expect(mobileDropText).toContain('波希米亚');
+      const castleBohemians = mobileDropItems.find((node) => textOfInstance(node).includes('波希米亚'))!;
+      expect(castleBohemians.find((node) => node.type === Link && node.props.className === 'dash-row-compare').props['aria-label']).toBe(
+        '去对比：波希米亚（城堡缺金）',
+      );
       await sortByNoneMilPeak(view);
       const expand = view.root.findAllByType('button').find((node) => textOfInstance(node).includes('展开全部'));
       if (!expand) throw new Error('missing expand button');

@@ -7,11 +7,12 @@ import { formatAvgFromSum10, formatTenth, sliceTopWithTies } from '../../../doma
 import { buildCompareEvalHref } from '../../../domain/dashboardUrl';
 import { computeNavalWindow, type NavalWindowResult } from '../../../domain/dashboardWindows';
 import {
-  DashboardCivActions,
+  DashboardCivLink,
   DashboardCivName,
   DashboardExpandButton,
   DashboardRankBadge,
   DashboardRepresentativeLink,
+  DashboardRowCompare,
   DashboardSliceError,
   DashboardSliceSkeleton,
   navalAxisZh,
@@ -35,7 +36,9 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
   } else if (!result) {
     body = <DashboardSliceSkeleton label={`${EVAL_AGE_SHORT_ZH[age]}海战`} />;
   } else {
-    const shown = expanded ? result.overall : sliceTopWithTies(result.overall);
+    const desktopShown = expanded ? result.overall : sliceTopWithTies(result.overall);
+    const mobileShown = expanded ? result.overall : sliceTopWithTies(result.overall, 5);
+    const scopeLabel = `${EVAL_AGE_SHORT_ZH[age]}海战`;
     body = (
       <>
         <div className="dash-naval-leaders">
@@ -62,29 +65,32 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
           <table className="dash-table dash-naval-table">
             <thead><tr><th>排名</th><th>文明</th><th>6 项均分</th><th>最高单项</th><th>缺线说明</th><th className="actions">核对</th></tr></thead>
             <tbody>
-              {shown.map(({ rank, tied, item: row }) => {
+              {desktopShown.map(({ rank, tied, item: row }) => {
                 const href = buildCompareEvalHref({ a: row.en, theater: 'naval', age });
                 return (
                   <tr key={row.en}>
                     <td><DashboardRankBadge rank={rank} tied={tied} /></td>
-                    <td><DashboardCivName en={row.en} /></td>
+                    <td><DashboardCivLink en={row.en} /></td>
                     <td><span className="num nw">{formatAvgFromSum10(row.sum10, 6)}</span></td>
                     <td><span className="num nw">{formatTenth(row.max10)}</span></td>
                     <td>{row.missingAxes.length ? row.missingAxes.map((axis) => <span key={axis.key} className="dash-status-badge">{navalAxisZh(axis.key)} {axis.status === 'age-locked' ? '本时代未解锁' : '缺线'} (<span className="num nw">{formatTenth(0)}</span>)</span>) : '—'}</td>
-                    <td className="actions"><DashboardCivActions en={row.en} compareHref={href} naval /></td>
+                    <td className="actions"><DashboardRowCompare en={row.en} href={href} scopeLabel={scopeLabel} /></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           <ol className="dash-mobile-list">
-            {shown.map(({ rank, tied, item: row }) => {
+            {mobileShown.map(({ rank, tied, item: row }) => {
               const href = buildCompareEvalHref({ a: row.en, theater: 'naval', age });
               return (
                 <li key={row.en}>
-                  <div className="dash-mobile-head"><DashboardRankBadge rank={rank} tied={tied} /><DashboardCivName en={row.en} /></div>
+                  <div className="dash-mobile-head dash-row-head">
+                    <DashboardRankBadge rank={rank} tied={tied} />
+                    <DashboardCivLink en={row.en} />
+                    <DashboardRowCompare en={row.en} href={href} scopeLabel={scopeLabel} />
+                  </div>
                   <dl><div><dt>6 项均分</dt><dd className="num nw">{formatAvgFromSum10(row.sum10, 6)}</dd></div><div><dt>最高单项</dt><dd className="num nw">{formatTenth(row.max10)}</dd></div></dl>
-                  <DashboardCivActions en={row.en} compareHref={href} naval />
                 </li>
               );
             })}

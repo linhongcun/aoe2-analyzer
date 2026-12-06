@@ -5,11 +5,11 @@ import { formatAvgFromSum10, formatTenth, sliceTopWithTies, type RankedRow } fro
 import { buildCompareEvalHref } from '../../../domain/dashboardUrl';
 import { computePolarization, type PolarizationResult, type PolarizationRow } from '../../../domain/dashboardWindows';
 import {
-  DashboardCivActions,
-  DashboardCivName,
+  DashboardCivLink,
   DashboardExpandButton,
   DashboardRankBadge,
   DashboardRepresentativeLink,
+  DashboardRowCompare,
   DashboardSegmented,
   DashboardSliceError,
   DashboardSliceSkeleton,
@@ -63,20 +63,21 @@ function PolarCard({
   onToggle: () => void;
 }) {
   const shown = expanded ? ranked : sliceTopWithTies(ranked);
+  const narrowCapCount = expanded ? shown.length : sliceTopWithTies(ranked, 5).length;
   return (
     <article className="dash-subcard">
       <header className="dash-subcard-head"><h3>{title}</h3><span className="dash-count-pill num nw">{ranked.length} 国</span></header>
       <p className="dash-subcard-caption">{caption}</p>
       <ol className="dash-mini-ranking">
-        {shown.map(({ rank, tied, item: row }) => (
-          <li key={row.en}>
+        {shown.map(({ rank, tied, item: row }, index) => (
+          <li key={row.en} className={!expanded && index >= narrowCapCount ? 'dash-row-wide-only' : undefined}>
             <div className="dash-mini-main">
               <DashboardRankBadge rank={rank} tied={tied} />
-              <DashboardCivName en={row.en} />
+              <DashboardCivLink en={row.en} />
               {row.missingAxes.length > 0 && row.missingAxes.map((axis) => <span key={axis.key} className="dash-status-badge">无骑兵线 (<span className="num nw">{formatTenth(0)}</span>)</span>)}
+              <DashboardRowCompare en={row.en} href={buildCompareEvalHref({ a: row.en })} scopeLabel="帝王" />
               <div className="dash-mini-metrics">{metricText(kind, row)}</div>
             </div>
-            <DashboardCivActions en={row.en} compareHref={buildCompareEvalHref({ a: row.en })} />
           </li>
         ))}
       </ol>
@@ -103,6 +104,8 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
   else {
     const toggle = (kind: PolarKind) => setExpanded((current) => ({ ...current, [kind]: !current[kind] }));
     const polarized = sample === 'allOk' ? result.polarizedAllOk : result.polarizedAll;
+    const polarizedShown = expanded.polarized ? polarized : sliceTopWithTies(polarized);
+    const polarizedNarrowCapCount = expanded.polarized ? polarizedShown.length : sliceTopWithTies(polarized, 5).length;
     body = (
       <div className="dash-subcard-grid">
         <PolarCard kind="noShortage" title="最没短板（最弱项最高）" caption="最弱的一项依然拿高分，最难被针对；不代表综合均分第一。" ranked={result.noShortage} expanded={expanded.noShortage} onToggle={() => toggle('noShortage')} />
@@ -125,15 +128,15 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
             {sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 (0.0)」，不隐藏缺线事实。'}
           </p>
           <ol className="dash-mini-ranking">
-            {(expanded.polarized ? polarized : sliceTopWithTies(polarized)).map(({ rank, tied, item: row }) => (
-              <li key={row.en}>
+            {polarizedShown.map(({ rank, tied, item: row }, index) => (
+              <li key={row.en} className={!expanded.polarized && index >= polarizedNarrowCapCount ? 'dash-row-wide-only' : undefined}>
                 <div className="dash-mini-main">
                   <DashboardRankBadge rank={rank} tied={tied} />
-                  <DashboardCivName en={row.en} />
+                  <DashboardCivLink en={row.en} />
                   {row.missingAxes.length > 0 && row.missingAxes.map((axis) => <span key={axis.key} className="dash-status-badge">无骑兵线 (<span className="num nw">{formatTenth(0)}</span>)</span>)}
+                  <DashboardRowCompare en={row.en} href={buildCompareEvalHref({ a: row.en })} scopeLabel="帝王" />
                   <div className="dash-mini-metrics">{metricText('polarized', row)}</div>
                 </div>
-                <DashboardCivActions en={row.en} compareHref={buildCompareEvalHref({ a: row.en })} />
               </li>
             ))}
           </ol>

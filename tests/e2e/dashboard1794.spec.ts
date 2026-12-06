@@ -53,9 +53,12 @@ test('issue 1794 dashboard windows: age cards, polarization samples, expansion a
   await expect(age).toContainText('封建早发力');
   await expect(age).toContainText('城堡强势期');
   await expect(age).toContainText('后期大核');
-  await age.getByRole('button', { name: /展开全部/ }).first().click();
-  await expect(age.getByRole('button', { name: /收起/ }).first()).toBeVisible();
-  await expect(age.getByRole('link', { name: '去对比' }).first()).toHaveAttribute('href', /compare\?a=/);
+  const feudalCard = age.locator('.dash-subcard').first();
+  const firstRow = feudalCard.locator('.dash-mini-ranking > li').first();
+  await expect(firstRow.getByRole('link', { name: '库曼，文明详情' })).toHaveAttribute('href', '#/civ/Cumans');
+  await expect(firstRow.getByRole('link', { name: '去对比：库曼（封建）' })).toHaveAttribute('href', '#/compare?a=Cumans&age=2#compare-eval');
+  await feudalCard.getByRole('button', { name: /展开全部/ }).click();
+  await expect(feudalCard.getByRole('button', { name: '收起至 Top 8' })).toBeVisible();
 
   const polar = page.locator('#dash-polarization');
   await expect(polar).toContainText('最没短板');
@@ -78,6 +81,11 @@ test('issue 1794 dashboard windows: naval theater is lazy, URL-owned and can ret
   expect(evalRequests.get(page)!.some((url) => url.includes('_none'))).toBe(false);
   await page.locator('#dash-naval').getByRole('button', { name: /展开全部/ }).click();
   await expect(page.locator('#dash-naval')).toContainText('收起');
+  await page.locator('[aria-label="海战时代"] button', { hasText: '封建' }).click();
+  await expect(page.locator('#dash-naval .dash-naval-table tbody tr').first()).toBeVisible();
+  const malayHref = await page.locator('#dash-naval .dash-naval-table').getByRole('link', { name: '去对比：马来（封建海战）' }).getAttribute('href');
+  expect(malayHref).toContain('theater=naval&age=2');
+  expect(malayHref).not.toContain('gold=none');
   await page.getByRole('button', { name: '陆战 7 项' }).click();
   await expect(page).toHaveURL(/#\/dashboard$/);
   await expect(page.locator('#dash-age-windows')).toBeVisible();
@@ -90,4 +98,51 @@ test('issue 1794 dashboard windows: 360px cards keep actions and rankings readab
   await page.getByRole('button', { name: '海战 6 项' }).click();
   await expect(page.locator('#dash-naval')).toBeVisible();
   await expect(page.locator('#dash-naval .dash-mobile-list')).toBeVisible();
+});
+
+test('issue 1915 dashboard 390: 封建 Top 5、Tab 跳过折叠行、展开往返、焦点保持与缺金并列边界', async ({ page }) => {
+  await open(page, '/dashboard', { width: 390, height: 844 });
+  const feudalCard = page.locator('#dash-age-windows .dash-subcard').first();
+  const visibleCount = () =>
+    feudalCard.locator('.dash-mini-ranking > li').evaluateAll((nodes) => nodes.filter((n) => n.getBoundingClientRect().height > 0).length);
+  expect(await visibleCount()).toBe(5);
+
+  const fifthCompare = feudalCard.locator('.dash-mini-ranking > li').nth(4).locator('.dash-row-compare');
+  await fifthCompare.focus();
+  await page.keyboard.press('Tab');
+  const expandBtn = feudalCard.locator('.dash-expand-btn');
+  await expect(expandBtn).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  expect(await visibleCount()).toBe(56);
+  await expect(expandBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(expandBtn).toHaveAccessibleName(/收起至 Top 5/);
+
+  await page.keyboard.press('Enter');
+  expect(await visibleCount()).toBe(5);
+  await expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+  await expect(expandBtn).toBeFocused();
+
+  await expandBtn.click();
+  const mapucheCompare = feudalCard.getByRole('link', { name: '去对比：马普切（封建）' });
+  await mapucheCompare.scrollIntoViewIfNeeded();
+  await mapucheCompare.click();
+  await expect(page).toHaveURL(/#\/compare\?a=Mapuche&age=2#compare-eval/);
+  await expect(page.locator('#compare-eval-title')).toBeVisible();
+  await page.goBack({ waitUntil: 'networkidle' });
+  await expect(page).toHaveURL(/#\/dashboard$/);
+  await expect(page.locator('#dash-age-windows')).toBeVisible();
+
+  await page.goto('./#/dashboard?tab=nogold', { waitUntil: 'networkidle' });
+  await expect(page.locator('#dash-scissors .dash-kpi-grid')).toBeVisible();
+  await page.locator('#dash-scissors [aria-label="排序"] button', { hasText: '无金主力最强' }).click();
+  const peakItems = page.locator('#dash-scissors .dash-mobile-list > li');
+  await expect(peakItems).toHaveCount(5);
+  await expect(page.locator('#dash-scissors .dash-mobile-list')).toContainText('波希米亚');
+
+  await page.locator('#dash-scissors [aria-label="时代"] button', { hasText: '城堡' }).click();
+  await page.locator('#dash-scissors [aria-label="排序"] button', { hasText: '最怕没金' }).click();
+  await expect(peakItems).toHaveCount(6);
+  await expect(page.locator('#dash-scissors .dash-mobile-list')).toContainText('印度斯坦');
+  await expect(page.locator('#dash-scissors .dash-mobile-list')).toContainText('波希米亚');
 });
