@@ -20,7 +20,7 @@ async function pickCiv(page: Page, id: string, en: string) {
 const ROUTES: [string, string][] = [
   ['', '#home [data-testid="home-catalog"]'],
   ['#civs', '#grid .card'],
-  ['#simulator', '#simhub .sim-row'],
+  ['#simulator', '#simwork .simtab'],
   ['#buildings', '#bgrid .card'],
   ['#/building/82', '#building h1'],
   ['#building/1251', '#building h1'],
@@ -124,7 +124,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/buildings', '#bgrid .card'],
     ['#/techs', '#tgrid .tech-row'],
     ['#/compare', '#ctab tr'],
-    ['#/simulator', '#simhub .sim-row'],
+    ['#/simulator', '#simwork .simtab'],
     ['#/duel', '#duel-res .duel-win'],
     ['#/builds', '#builds [data-t="build-order"]'],
     ['#/production', '[data-testid="production-page"]'],

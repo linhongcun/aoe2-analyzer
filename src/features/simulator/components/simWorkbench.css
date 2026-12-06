@@ -1,0 +1,712 @@
+/* 独立科技模拟器工作台样式（Issue 1912）：全部选择器限定在 #simwork 下，颜色严格取自 tokens.css，绝不在祖先链设置 overflow 阻断 sticky。 */
+#simwork .share-link-manual input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  box-sizing: border-box;
+}
+#simwork .simw-config {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  box-sizing: border-box;
+}
+#simwork .simw-config-row1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+#simwork .simw-toggles-row {
+  display: contents;
+}
+#simwork .simw-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+#simwork .simw-field-unit {
+  flex: 1 1 260px;
+}
+#simwork .simw-field-civ {
+  flex: 0 1 200px;
+}
+#simwork .simw-field-age {
+  flex: 0 0 auto;
+}
+#simwork .simw-label {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#simwork .simw-unit-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+}
+#simwork .simw-unit-wrap .unitpick,
+#simwork .simw-field-civ .civpick,
+#simwork .simw-field-cmp .civpick {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+#simwork .civpick .cp-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-sizing: border-box;
+}
+#simwork .civpick .cp-trigger:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  opacity: 1;
+}
+#simwork .civpick .cp-trigger[aria-invalid='true'] {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+}
+#simwork .civpick .cp-trigger .cp-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+#simwork .civpick .cp-trigger > .ic:last-child {
+  margin-left: auto;
+  flex: none;
+}
+#simwork .simw-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+#simwork .simw-detail-btn:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+#simwork .simw-seg {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  gap: 2px;
+  box-sizing: border-box;
+}
+#simwork .simw-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+#simwork .simw-seg button[aria-checked='true'] {
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  border-color: var(--color-accent-border);
+  font-weight: 600;
+}
+#simwork .simw-select {
+  min-width: 112px;
+  min-height: 44px;
+  padding: 0 32px 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-body);
+  box-sizing: border-box;
+}
+#simwork .simw-select:disabled {
+  background-color: var(--color-surface-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+#simwork .simw-config-row2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+#simwork .simw-preset-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+#simwork .simw-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+#simwork .simw-presets button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+#simwork .simw-presets button:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+#simwork .simw-presets button:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+#simwork .simw-row2-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+#simwork .simw-field-cmp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 170px;
+}
+#simwork .simw-all-units {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+#simwork .simw-all-units:hover {
+  text-decoration: underline;
+}
+/* 状态提示条 */
+#simwork .simw-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--color-link-soft);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-link);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+#simwork .simw-notice-ic {
+  color: var(--color-link);
+  flex: none;
+}
+#simwork .simw-notice-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#simwork .simw-notice-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -6px -4px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+#simwork .simw-notice-close:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+/* 主体两栏（>=901px 两栏并排，<=900px 单栏堆叠） */
+#simwork .simw-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+#simwork .simw-left,
+#simwork .simw-right {
+  min-width: 0;
+}
+#simwork .simw-col-title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-family: var(--font-serif);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.3;
+}
+#simwork .simw-result-heading {
+  scroll-margin-top: 72px;
+}
+#simwork .simw-result-heading:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+/* 本页子卡片 h3 标题样式（对齐 duel-headings.css，适配 h1 -> h2 -> h3 大纲） */
+#simwork .simg h3,
+#simwork .sim-group-title {
+  margin: 0 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-tag);
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+#simwork .sim-team-group .sim-team-heading {
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+#simwork .sim-summary-title {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+#simwork .sim-bonus-title,
+#simwork .sim-armor-title {
+  margin: 6px 0 2px;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+/* 本页专属科技行覆写（规避 editorial.css 窄屏 inline-flex 与 44px .ulink 偏移） */
+#simwork label.simt {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+#simwork .simt a.ulink.tlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-bottom: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+/* 结果表数值防折行与已计入说明 */
+#simwork .simtab td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#simwork .simw-included-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-3);
+}
+#simwork .simw-included-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+#simwork .simw-included-ic {
+  color: var(--color-good);
+  margin-top: 3px;
+  flex: none;
+}
+/* 三种不可算态卡片 */
+#simwork .simw-error-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  box-sizing: border-box;
+}
+#simwork .simw-error-card.is-warn {
+  background: var(--color-warn-soft);
+  border-left: 3px solid var(--color-warn);
+}
+#simwork .simw-error-card.is-bad {
+  background: var(--color-bad-soft);
+  border-left: 3px solid var(--color-bad);
+}
+#simwork .simw-error-card h2 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--color-text);
+}
+#simwork .simw-error-card p {
+  margin: 0;
+  color: var(--color-text-2);
+  line-height: var(--lh-body);
+}
+#simwork .simw-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+#simwork .simw-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+#simwork .simw-primary-btn:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+}
+#simwork .simw-secondary-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  color: var(--color-link);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-decoration: none;
+}
+#simwork .simw-secondary-link:hover {
+  text-decoration: underline;
+}
+/* 桌面端彻底隐藏摘要条，防止读屏重复播报 */
+@media (min-width: 901px) {
+  #simwork .simw-sticky-summary {
+    display: none;
+  }
+}
+/* <=900px 单栏 + 实时结果摘要条吸顶 */
+@media (max-width: 900px) {
+  #simwork .simw-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #simwork .simw-left-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  #simwork .simw-sticky-summary {
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-accent-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    box-sizing: border-box;
+  }
+  #simwork .simw-sum-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  #simwork .simw-sum-who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  #simwork .simw-sum-who .uico,
+  #simwork .simw-sum-who .ico {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+  #simwork .simw-sum-unit,
+  #simwork .simw-sum-civ {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #simwork .simw-sum-dot {
+    color: var(--color-muted);
+    flex: none;
+  }
+  #simwork .simw-sum-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -10px -6px -10px 0;
+    padding: 10px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--color-link);
+    font: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+  #simwork .simw-sum-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  #simwork .simw-sum-stats[data-cols='5'] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #simwork .simw-sum-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  #simwork .simw-sum-label {
+    color: var(--color-muted);
+    font-size: var(--fs-xs);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  #simwork .simw-sum-val {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 3px;
+    min-width: 0;
+  }
+  #simwork .simw-sum-val strong {
+    color: var(--color-text);
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  #simwork .simw-sum-delta {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  #simwork .simw-sum-research {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px var(--space-2);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--color-line);
+    color: var(--color-text-2);
+    font-size: var(--fs-xs);
+    line-height: 1.35;
+  }
+  #simwork .simw-sum-cost .sim-ordered-cost {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #simwork .simw-sum-cost .si,
+  #simwork .simw-sum-time .si {
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+    margin-right: 2px;
+  }
+}
+/* <=700px 手机端紧凑首屏 */
+@media (max-width: 700px) {
+  #simwork {
+    padding-bottom: 84px;
+  }
+  #simwork header.tool-head {
+    margin-bottom: var(--space-4);
+  }
+  #simwork header.tool-head .tool-head-desc {
+    display: none;
+  }
+  #simwork .simw-label-sr-mobile {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  #simwork .simw-config {
+    gap: 6px;
+    margin-bottom: var(--space-4);
+    padding: 10px var(--space-3);
+  }
+  #simwork .simw-config-row1 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    row-gap: 6px;
+    align-items: stretch;
+  }
+  #simwork .simw-field-unit {
+    grid-column: 1 / -1;
+  }
+  #simwork .unitpick .cp-trigger .cp-name small {
+    display: none;
+  }
+  #simwork .simw-toggles-row {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  #simwork .simw-field-tier {
+    flex: 0 0 auto;
+  }
+  #simwork .simw-field-form {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #simwork .simw-field-form .simw-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  #simwork .simw-seg button {
+    padding: 0 var(--space-2);
+  }
+  #simwork .simw-select {
+    min-width: 104px;
+  }
+  #simwork .simw-config-row2 {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding-top: 6px;
+  }
+  #simwork .simw-preset-group {
+    width: 100%;
+  }
+  #simwork .simw-presets {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(44px, 1fr);
+    gap: 4px;
+    width: 100%;
+  }
+  #simwork .simw-presets button {
+    font-size: var(--fs-sm);
+    padding: 0 2px;
+    min-width: 44px;
+  }
+  #simwork .simw-row2-right {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  #simwork .simw-field-cmp {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #simwork .simw-all-units {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+  #simwork .simg {
+    padding: var(--space-2);
+  }
+  #simwork .simw-error-card .simw-primary-btn {
+    width: 100%;
+  }
+}

@@ -12,8 +12,8 @@ import { findFormOwnersForSubform, projectSubformUnit, resolveUnitOrForm, subfor
 import { upgradeComparison, upgradePlan } from '../../src/domain/upgradeComparison';
 import { canonicalizeDuelSide, isUnavail, resolve, switchSideForm, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { canRecoverSingleDuelSide, resolveMixedSide, stripIneligibleMixedRelics } from '../../src/features/duel/logic/mixedDuel';
+import { collapse } from '../../src/domain/family';
 import { mixedTrainingTransfer } from '../../src/features/duel/logic/mixedTrainingTransfer';
-import { entryFormKind, simHubTotal } from '../../src/features/simulator/hubList';
 import { ctx, trees } from './helpers';
 
 const byId = CORE.unitById;
@@ -151,12 +151,12 @@ describe('Issue 1456 全站 .form 子形态独立效果导出、模拟与 PK 交
     ).toEqual([1225, 1254]);
   });
 
-  it('#/simulator simHubTotal 折叠后精确 3 条带 entryFormKind，不插入 5 个子形态独立行', () => {
-    const total = simHubTotal(CORE.units, CORE.fam);
+  it('#/simulator 工作台候选池折叠后精确 3 条带 .form，不插入 5 个子形态独立行', () => {
+    const total = collapse(CORE.units, CORE.fam).filter((entry) => entry.u.civs.length > 0);
     const subIds = new Set([1252, 1253, 1738, 1740, 1980]);
     for (const entry of total) expect(subIds.has(entry.u.id)).toBe(false);
     const tagged = total
-      .map((entry) => [entry.u.id, entryFormKind(entry)] as const)
+      .map((entry) => [entry.u.id, entry.u.form?.kind ?? entry.elite?.form?.kind] as const)
       .filter(([, kind]) => kind !== undefined)
       .sort((a, b) => a[0] - b[0]);
     expect(tagged).toEqual([

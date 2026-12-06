@@ -105,17 +105,25 @@ test('Issue 1456 单位详情子形态解锁模拟器、满科技数值、切档
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('Issue 1456 #/simulator 仅 3 类多形态轻徽标且普通单位无徽标', async ({ page }) => {
+test('Issue 1456 #/simulator 工作台支持 3 类多形态原地切换与子形态造价归属，普通单位无形态切换', async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto('./#/simulator');
-  await expect(page.locator('#simhub')).toContainText('精锐形态与多形态单位的子形态在进入模拟后切换。');
-  const tags = page.locator('.sim-form-tag');
-  await expect(tags).toHaveCount(3);
-  const tagTexts = (await tags.allTextContents()).map((s) => s.trim()).sort();
-  expect(tagTexts).toEqual(['含下马步兵', '含掩护模式', '含近战形态']);
-  const spearRow = page.locator('#simhub .sim-row', { hasText: '长矛兵' }).first();
-  await expect(spearRow).toBeVisible();
-  await expect(spearRow.locator('.sim-form-tag')).toHaveCount(0);
+  const cases: readonly [number, string, string, string][] = [
+    [1225, 'Bulgarians', '下马步兵', '骑乘原单位'],
+    [1759, 'Bengalis', '近战模式', '原单位'],
+    [1962, 'Shu', '掩护模式', '原单位'],
+  ];
+  for (const [id, civ, subLabel, originLabel] of cases) {
+    await page.goto(`./#/simulator?u=${id}&civ=${civ}&age=4&techs=`);
+    await expect(page.locator('#simwork .simtab')).toBeVisible();
+    const formGroup = page.getByRole('radiogroup', { name: '单位形态', exact: true });
+    await expect(formGroup).toBeVisible();
+    await formGroup.getByRole('radio', { name: subLabel, exact: true }).click();
+    await expect(formGroup.getByRole('radio', { name: subLabel, exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('[data-t="sim-form-cost-note"]')).toContainText(`无独立训练造价 · 造价归属${originLabel}`);
+  }
+  await page.goto('./#/simulator?u=93&civ=Franks&age=4&techs=');
+  await expect(page.locator('#simwork .simtab')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: '单位形态', exact: true })).toHaveCount(0);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

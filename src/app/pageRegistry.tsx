@@ -24,7 +24,7 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   GarrisonHealing: lazy(() => import('../features/garrisonHealing/GarrisonHealing')),
   RelicIncome: lazy(() => import('../features/relicIncome/RelicIncome')),
   AboutData: lazy(() => import('../features/about/AboutData')),
-  SimulatorHub: lazy(() => import('../features/simulator/components/SimulatorHub')),
+  SimulatorWorkbench: lazy(() => import('../features/simulator/components/SimulatorWorkbench')),
   BuildOrderList: lazy(() => import('../features/builds/BuildOrderList')),
   Maps: lazy(() => import('../features/maps/Maps')),
 };

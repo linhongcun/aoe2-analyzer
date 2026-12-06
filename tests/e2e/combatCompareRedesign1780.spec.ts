@@ -108,7 +108,7 @@ test('#1780 五大工具页全 1280/390/360 零溢出、Kicker 与 1v1 净口径
   const routes = [
     { path: '/duel', ready: '#duel-res', kicker: 'COMBAT DUEL' },
     { path: '/duel?m=mix', ready: '[data-testid="mixed-duel"]', kicker: 'COMBAT DUEL' },
-    { path: '/simulator', ready: '#simhub .sim-row', kicker: 'TECH SIMULATOR' },
+    { path: '/simulator', ready: '#simwork .simtab', kicker: 'TECH SIMULATOR' },
     { path: '/siege?unit=1942&n=6&bldg=79&civ=Shu&armor=50&techs=47&bage=3', ready: '#siege-result-title', kicker: 'SIEGE CALCULATOR' },
     { path: '/garrison-healing', ready: '#healing-result-title', kicker: 'GARRISON HEALING' },
     { path: '/compare?a=Franks&b=Britons', ready: '#compare-facts', kicker: 'CIV COMPARISON' },
