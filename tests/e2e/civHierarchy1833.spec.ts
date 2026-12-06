@@ -179,7 +179,8 @@ test.describe('issue 1833 civilization detail hierarchy acceptance', () => {
             copyWidth: copyRect.width,
             copyHeight: copyRect.height,
             profileTools: document.querySelectorAll('[data-testid="civ-profile-card"] .civ-profile-tools a').length,
-            profileHasKit: profileText.includes('单位') && profileText.includes('科技'),
+            profileHasPrep:
+              profileText.includes('准备一局') && profileText.includes('推荐阵容') && !profileText.includes('单位 ·') && !profileText.includes('独特单位'),
             profileDuplicates: ['官方定位', '首发版本', '文明标签'].filter((text) => profileText.includes(text)),
           };
         });
@@ -196,7 +197,7 @@ test.describe('issue 1833 civilization detail hierarchy acceptance', () => {
         expect(metrics.copyWidth, label).toBeGreaterThanOrEqual(44);
         expect(metrics.copyHeight, label).toBeGreaterThanOrEqual(44);
         expect(metrics.profileTools, label).toBe(4);
-        expect(metrics.profileHasKit, label).toBe(true);
+        expect(metrics.profileHasPrep, label).toBe(true);
         expect(metrics.profileDuplicates, label).toEqual([]);
         await expectNumsUnwrapped(page, label);
       }

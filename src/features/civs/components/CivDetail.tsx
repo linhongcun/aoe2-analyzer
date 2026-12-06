@@ -5,6 +5,7 @@ import { civByEn, civs } from '../../../data';
 import { DLCS } from '../../../domain/dlc';
 import { civKitTechInsights } from '../../../domain/insights';
 import { civUniqueTechs, civUniqueUnitItems, relatedRegionalUnitItems } from '../../../domain/civKit';
+import { formationRoutesFor } from '../../../domain/civFormations';
 import { AGE_ZH, TYPE_ZH } from '../../../domain/ratings';
 import type { Civ } from '../../../domain/types';
 import { DlcImg, img, TechIcon } from '../../../shared/ui/art';
@@ -227,6 +228,8 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
   const regional = core ? relatedRegionalUnitItems(c, core.units, core.techs, core.fam) : [];
+  const formationRoutes = useMemo(() => formationRoutesFor(c.en) ?? [], [c.en]);
+  const formationAges = useMemo(() => [...new Set(formationRoutes.map((route) => route.age))].sort((a, b) => a - b), [formationRoutes]);
   const tools: readonly (readonly [string, string, string])[] = [
     ['civ-tool-builds', `/builds?civ=${c.en}`, '开局流程'],
     ['civ-tool-production', `/production?civ=${c.en}`, '持续生产'],
@@ -440,13 +443,13 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         aside={
           <CivProfileCard
             civ={c}
-            uniqueUnitNames={uniqueUnits.map((item) => item.u.zh)}
-            uniqueTechNames={uniqueTechs.map((tech) => tech.zh)}
-            kitPending={resources.core.pending && !core}
-            kitError={Boolean(resources.core.error) && !core}
+            formationCount={formationRoutes.length}
+            formationAges={formationAges}
+            formationsTo={{ pathname: location.pathname, search: location.search, hash: '#formations' }}
+            formationsState={chapterState('formations')}
           />
         }
-        asideLabel="文明档案"
+        asideLabel="准备一局"
         fullWidth={
           <>
             <section
