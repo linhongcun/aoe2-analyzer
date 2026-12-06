@@ -61,7 +61,8 @@ test.describe('#88 不含播种 / 口径', () => {
     await expect(page.locator('body')).not.toContainText(/播种[^\n]{0,6}\d+(\.\d+)?\s*(s|秒)/);
   });
   test('6 僧侣：没有「按农田计」「不含播种」；合计 3:51、派出 25', async ({ page }) => {
-    await open(page, '#/duel?a=38.Franks.3.f.&b=125..3.f.&m=t');
+    // 使用无采集加成的马扎尔核对通用口径（空文明自 #141 回退亚美尼亚，#1473 已正式建模骡车采集加成）
+    await open(page, '#/duel?a=38.Franks.3.f.&b=125.Magyars.3.f.&m=t');
     const B = page.locator('[data-t="rc-b"]');
     await expect(B).not.toContainText('按农田计');
     await expect(B).not.toContainText('不含播种');
@@ -83,7 +84,7 @@ test.describe('#88 不含播种 / 口径', () => {
     await expect(page.locator('[data-t="rc-a"] [data-t="rc-total"]')).toHaveText(mali);
   });
   test('帝王重弩手：单个用时 2:32、派出 39', async ({ page }) => {
-    await open(page, '#/duel?a=492..4.f.&b=38.Franks.3.f.&m=t');
+    await open(page, '#/duel?a=492.Magyars.4.f.&b=38.Franks.3.f.&m=t');
     const A = page.locator('[data-t="rc-a"]');
     await expect(A.locator('[data-t="rc-total"]')).toHaveText('2:32');
     expect(await count(page, 'a')).toBe(39);

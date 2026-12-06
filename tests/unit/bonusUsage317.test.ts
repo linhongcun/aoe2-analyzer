@@ -102,7 +102,8 @@ const UNTRIGGERED: Record<string, string> = {
   'Berbers-1': '马厩单位城堡/帝王时代折扣：现有开局方案不在城堡时代训练马厩单位',
   'Bulgarians-2': '城镇中心石料 -50%：现有开局方案不建新城镇中心',
   'Byzantines-1': '长矛兵费用 -25% 已实际折扣扣款（scouts-18 末步 cost 严格减少）；该步为末步且步骤起点库存已够付费，不改变 [doneAt, stock] 投影',
-  'Goths-0': '织布机 1 秒瞬时研究已实际生效（civ42v070.test.ts 另以可控食物开局直接核对 1s vs 25s）；现有 6 套含织布经典模板在校准后点封建均需等粮 >25s，织布耗时被等粮遮蔽',
+  'Goths-0':
+    '织布机 1 秒瞬时研究已实际生效（civ42v070.test.ts 另以可控食物开局直接核对 1s vs 25s）；现有 6 套含织布经典模板在校准后点封建均需等粮 >25s，织布耗时被等粮遮蔽',
   'Incas-1': '建筑石料 -15%：现有开局方案不建花石料的建筑',
   'Muisca-4': '篷车、行会免费：现有开局方案不研究这两项科技',
   'Shu-1': '弓兵科技折扣已实际付费；现有3个相关方案均在末步研究199，原结果只记录步骤开始库存和完成时间，付费后无新检查点；shu197.test.ts另以检查点严格核对扣款',
@@ -366,7 +367,7 @@ describe('Issue 1497 零拥有规则归正、全站 225 条非团队对账与 Bo
   it('全站 225 条非团队加成对账：训练费用、真实成本、开局模拟（含 src=dat 反事实）与施工工具零漏报', async () => {
     for (const b of ALL) {
       const idx = b.idx as number;
-      expect([b.id, line(b, 'cost').some((l) => l.on === true)]).toEqual([b.id, bonusDiscountCounted(b.civ, idx)]);
+      expect([b.id, line(b, 'cost').some((l) => l.on === true)]).toEqual([b.id, bonusDiscountCounted(b.civ, idx, core.units)]);
       const text = civs.find((c) => c.en === b.civ)!.bon[idx];
       const gatherApplied = gatherModel(4, b.civ).applied.some((a) => a.source === text);
       expect([b.id, line(b, 'gather').some((l) => l.on === true)]).toEqual([b.id, gatherApplied]);

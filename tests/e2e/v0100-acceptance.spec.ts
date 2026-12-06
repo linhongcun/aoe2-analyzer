@@ -102,8 +102,8 @@ async function palette(page: Page, query: string) {
   await page.locator('#home').waitFor();
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder(/搜索文明、单位、科技/).fill(query);
-  await expect(page.locator('.cmdk-list li').first()).toBeVisible();
-  return page.locator('.cmdk-list li');
+  await expect(page.locator('.cmdk-list li[role="option"]').first()).toBeVisible();
+  return page.locator('.cmdk-list li[role="option"]');
 }
 
 test.describe('C #156 全局搜索拼音往前提，保留「ba」原有中英优先', () => {
