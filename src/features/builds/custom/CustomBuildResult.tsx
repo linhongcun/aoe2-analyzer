@@ -116,8 +116,8 @@ export function CustomBuildResult({
     if (!mineReport) return undefined;
     const goldStep = mineReport.gold.status === 'depleted' ? mineReport.gold.depletedStep : null;
     const stoneStep = mineReport.stone.status === 'depleted' ? mineReport.stone.depletedStep : null;
-    return goldStep !== null || stoneStep !== null ? { goldStep, stoneStep } : undefined;
-  }, [mineReport]);
+    return goldStep !== null || stoneStep !== null ? { goldStep, stoneStep, isOpenMap: mapModel?.topology.enclosedKind === 'open' } : undefined;
+  }, [mineReport, mapModel]);
   const buildingCostSummary = useMemo(() => {
     const totals = { food: 0, wood: 0, gold: 0, stone: 0 };
     for (const row of draft.buildings) {
@@ -190,13 +190,7 @@ export function CustomBuildResult({
         </span>
         <div className="cbo-actions">
           {onLockToAb && (
-            <button
-              type="button"
-              className="cbo-primary-sm"
-              disabled={blocked}
-              onClick={onLockToAb}
-              data-testid="cbo-lock-ab"
-            >
+            <button type="button" className="cbo-primary-sm" disabled={blocked} onClick={onLockToAb} data-testid="cbo-lock-ab">
               <Icon name="scale" /> 锁定为基线 A 发起 A/B 实验
             </button>
           )}

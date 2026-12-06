@@ -120,6 +120,8 @@ describe('#1908 1v1 竞技场模型校准：冷载守卫、牛群真源与墙内
       'src/features/maps/mapSpatialUi.ts',
       'src/features/maps/mapWorkbenchCapabilities.ts',
       'src/features/maps/mapMultiTopologyLayout.ts',
+      'src/features/maps/mapOpenTopologyLayout.ts',
+      'src/domain/buildMapEnv.ts',
       'src/features/builds/BuildOrderList.tsx',
       'src/features/builds/custom/savedBuildsStore.ts',
       'src/features/builds/custom/customBuildHerdCodec.ts',
@@ -315,7 +317,7 @@ describe('#1908 跨页 URL、预设、收藏与双方案对照单句号', () => 
     expect(badHerd.draft.herd).toBe('sheep');
 
     const genericHerd = decodeCustomBuildQuery(new URLSearchParams('mode=custom&herd=cow'), rulesFor);
-    expect(genericHerd).toMatchObject({ shouldCleanHerd: true, notices: ['起始牲畜只在竞技场 1v1 下可选，已按 8 羊计算'] });
+    expect(genericHerd).toMatchObject({ shouldCleanHerd: true, notices: ['起始牲畜仅在支持牲畜变体的已建模地图下可选，已按 8 羊计算'] });
     expect(genericHerd.draft.herd).toBe('sheep');
 
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&herd=horse'), rulesFor).notices).toEqual(['起始牲畜参数无效，已回落为 8 羊']);

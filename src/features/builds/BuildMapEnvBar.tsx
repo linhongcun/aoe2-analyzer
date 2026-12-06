@@ -3,12 +3,7 @@
  * 置于「01 选择文明」下方、「02 选择开局战术」上方，跨经典模板 / 自定义规划 / 收藏对照透传生效。
  */
 import { Link } from 'react-router-dom';
-import {
-  BUILD_MAP_TIER_LABELS,
-  mapNominalMineCaps,
-  MODELED_BUILD_MAPS,
-  type ResolvedBuildMapEnv,
-} from '../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
 import { radioKeyboard } from '../../shared/ui/radioKeyboard';
@@ -53,13 +48,7 @@ export function BuildMapEnvBar({ env, activeCivEn, activeHerd = 'sheep', statusN
 
         <div className="bo-map-controls">
           <div className="bo-map-seg" role="radiogroup" aria-label="地图环境" onKeyDown={radioKeyboard}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={!isModeled}
-              className={!isModeled ? 'is-on' : undefined}
-              onClick={() => onSelectMap(null)}
-            >
+            <button type="button" role="radio" aria-checked={!isModeled} className={!isModeled ? 'is-on' : undefined} onClick={() => onSelectMap(null)}>
               通用标准陆图
             </button>
             {MODELED_BUILD_MAPS.map((model) => {
@@ -104,17 +93,34 @@ export function BuildMapEnvBar({ env, activeCivEn, activeHerd = 'sheep', statusN
       {isModeled && env.model && (
         <div className="bo-map-summary" data-testid="build-map-env-summary">
           <p>
-            {env.model.startingAssets.freeEarlyEnclosure ? '墙内封闭免早期木栅栏围家 · ' : ''}
-            {caps?.gold !== null && caps?.gold !== undefined && caps?.stone !== null && caps?.stone !== undefined && (
+            {env.model.topology.enclosedKind === 'open' ? (
               <>
-                名义主矿{' '}
-                <span className="num nw">{caps.gold.toLocaleString('zh-CN')} 金</span> /{' '}
-                <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>
-                （RMS 估算） ·{' '}
+                开放地形无预置围墙 ·{' '}
+                {caps?.gold !== null && caps?.gold !== undefined && caps?.stone !== null && caps?.stone !== undefined && (
+                  <>
+                    名义主矿 <span className="num nw">{caps.gold.toLocaleString('zh-CN')} 金</span> /{' '}
+                    <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>（
+                    {env.model.rmsAnchor.scriptFile.split('/').pop() ?? `${env.model.en}.rms`} 估算）·{' '}
+                  </>
+                )}
+                <span className="num nw">3 局 6 出生位</span>直线下界（待 <span className="num nw">≥ 30 局</span>校准）·{' '}
+                {!env.model.topology.hasWater ? '无水体 · ' : ''}
+                站距已单次注入模型（不重复扣行军）
+              </>
+            ) : (
+              <>
+                {env.model.startingAssets.freeEarlyEnclosure ? '墙内封闭免早期木栅栏围家 · ' : ''}
+                {caps?.gold !== null && caps?.gold !== undefined && caps?.stone !== null && caps?.stone !== undefined && (
+                  <>
+                    名义主矿 <span className="num nw">{caps.gold.toLocaleString('zh-CN')} 金</span> /{' '}
+                    <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>
+                    （RMS 估算） ·{' '}
+                  </>
+                )}
+                {!env.model.topology.hasWater ? '无水体 · ' : ''}
+                站距已单次注入模型（不重复扣行军）
               </>
             )}
-            {!env.model.topology.hasWater ? '无水体 · ' : ''}
-            站距已单次注入模型（不重复扣行军）
           </p>
           <Link className="bo-map-model-link nw" to={mapDetailHref}>
             查看{env.model.name}物理模型

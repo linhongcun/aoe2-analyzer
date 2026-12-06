@@ -68,10 +68,7 @@ export function SandboxAbWorkbench({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saveBOpen, setSaveBOpen] = useState(false);
 
-  const decodeCurrent = useCallback(
-    (params: URLSearchParams) => decodeSandboxAbQuery(params, rulesFor, ctx),
-    [rulesFor, ctx],
-  );
+  const decodeCurrent = useCallback((params: URLSearchParams) => decodeSandboxAbQuery(params, rulesFor, ctx), [rulesFor, ctx]);
 
   const [initialDecoded] = useState(() => {
     const decoded = decodeCurrent(sp);
@@ -116,24 +113,12 @@ export function SandboxAbWorkbench({
   );
 
   const shareQuery = useMemo(() => encodeSandboxAbQuery(abState), [abState]);
-  const diff = useMemo(
-    () => diffSandboxInputs(ctx, abState.sideA, abState.sideB, abState.lastChangedKey),
-    [ctx, abState],
-  );
+  const diff = useMemo(() => diffSandboxInputs(ctx, abState.sideA, abState.sideB, abState.lastChangedKey), [ctx, abState]);
 
-  const waterConflict = useMemo(
-    () => sideHasWaterConflict(abState.sideA) ?? sideHasWaterConflict(abState.sideB),
-    [abState.sideA, abState.sideB],
-  );
+  const waterConflict = useMemo(() => sideHasWaterConflict(abState.sideA) ?? sideHasWaterConflict(abState.sideB), [abState.sideA, abState.sideB]);
 
-  const resolvedA = useMemo(
-    () => (waterConflict ? null : snapshotFromSandboxSide(ctx, abState.sideA)),
-    [ctx, abState.sideA, waterConflict],
-  );
-  const resolvedB = useMemo(
-    () => (waterConflict ? null : snapshotFromSandboxSide(ctx, abState.sideB)),
-    [ctx, abState.sideB, waterConflict],
-  );
+  const resolvedA = useMemo(() => (waterConflict ? null : snapshotFromSandboxSide(ctx, abState.sideA)), [ctx, abState.sideA, waterConflict]);
+  const resolvedB = useMemo(() => (waterConflict ? null : snapshotFromSandboxSide(ctx, abState.sideB)), [ctx, abState.sideB, waterConflict]);
   const report = useMemo(
     () => (resolvedA && resolvedB ? compareBuilds(resolvedA, resolvedB, { inputDiffs: diff.items }) : null),
     [resolvedA, resolvedB, diff.items],
@@ -148,9 +133,7 @@ export function SandboxAbWorkbench({
 
   const recalcNotice = useMemo<RecalcNoticeMeta | null>(() => {
     const patch = currentDataPatchLabel();
-    const staleSaved = storeState.items.find(
-      (item) => item.savedDataPatch !== patch || item.savedModelVersion !== MODEL_VERSION,
-    );
+    const staleSaved = storeState.items.find((item) => item.savedDataPatch !== patch || item.savedModelVersion !== MODEL_VERSION);
     if (staleSaved) return { name: staleSaved.name, patch, modelVersion: MODEL_VERSION };
     const staleSide = [resolvedA, resolvedB].find((s) => s?.versionMismatch);
     if (staleSide) return { name: staleSide.label, patch, modelVersion: MODEL_VERSION };
@@ -171,10 +154,7 @@ export function SandboxAbWorkbench({
     const raw = mutate(cloneCustomBuildDraft(abState.sideB.draft));
     const reconciled = reconcileDraftForCivAge(ctx, raw);
     const nextB: SandboxSideConfig = { ...abState.sideB, draft: reconciled.draft, savedId: undefined };
-    commitState(
-      { ...abState, sideB: nextB, lastChangedKey: changedKey },
-      { status: reconciled.notices.length ? reconciled.notices.join(' ') : null },
-    );
+    commitState({ ...abState, sideB: nextB, lastChangedKey: changedKey }, { status: reconciled.notices.length ? reconciled.notices.join(' ') : null });
   };
 
   const handleConvertToCustom = () => {
@@ -211,9 +191,7 @@ export function SandboxAbWorkbench({
   const handleKeepOnlyLast = () => {
     const res = keepOnlyLastChangedVar(ctx, abState);
     commitState(res.state, {
-      status: res.notices.length
-        ? `已仅保留最近改动项（其余项重置回基线 A）：${res.notices.join(' ')}`
-        : '已仅保留最近改动项，其余变量已重置回基线 A。',
+      status: res.notices.length ? `已仅保留最近改动项（其余项重置回基线 A）：${res.notices.join(' ')}` : '已仅保留最近改动项，其余变量已重置回基线 A。',
     });
   };
 
@@ -239,10 +217,7 @@ export function SandboxAbWorkbench({
     const dist = abState.sideA.kind === 'preset' ? abState.sideA.dist : abState.sideA.draft.dist;
     const house = abState.sideA.kind === 'preset' ? abState.sideA.house : abState.sideA.draft.house;
     const nextA: SandboxSideConfig = { kind: 'preset', boId, civ, mapId, tier, dist, house };
-    commitState(
-      { ...abState, sideA: nextA, sideB: cloneSandboxSide(nextA), lastChangedKey: null },
-      { status: '已切换基线 A 并将 B 同步对齐。' },
-    );
+    commitState({ ...abState, sideA: nextA, sideB: cloneSandboxSide(nextA), lastChangedKey: null }, { status: '已切换基线 A 并将 B 同步对齐。' });
   };
 
   const handlePickSaved = (slot: 'A' | 'B', saved: SavedCustomBuild) => {
@@ -296,12 +271,8 @@ export function SandboxAbWorkbench({
   };
 
   const fixWaterToFastCastle = () => {
-    const swapBo = (s: SandboxSideConfig): SandboxSideConfig =>
-      s.kind === 'preset' ? { ...s, boId: 'fast-castle-boom' } : s;
-    commitState(
-      { ...abState, sideA: swapBo(abState.sideA), sideB: swapBo(abState.sideB), lastChangedKey: null },
-      { status: '已改用速城暴经济场景载入实验。' },
-    );
+    const swapBo = (s: SandboxSideConfig): SandboxSideConfig => (s.kind === 'preset' ? { ...s, boId: 'fast-castle-boom' } : s);
+    commitState({ ...abState, sideA: swapBo(abState.sideA), sideB: swapBo(abState.sideB), lastChangedKey: null }, { status: '已改用速城暴经济场景载入实验。' });
   };
 
   const noop = () => undefined;
@@ -324,6 +295,7 @@ export function SandboxAbWorkbench({
         <BuildMapConflictCard
           orderNameZh={waterConflict.order.name.zh}
           mapName={waterConflict.model.name}
+          isOpenMap={waterConflict.model.topology.enclosedKind === 'open'}
           waterCheck={waterConflict.waterCheck}
           onSwitchToGeneric={fixWaterToGeneric}
           onSwitchToFastCastle={fixWaterToFastCastle}

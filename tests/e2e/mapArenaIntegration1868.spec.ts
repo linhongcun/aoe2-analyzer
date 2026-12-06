@@ -194,10 +194,10 @@ test('issue 1868 无水体模板阻断与双纠偏、未建模地图横幅防瞬
   await expect(page.getByTestId('build-mine-depletion-card')).toBeVisible();
   await expect(page.getByTestId('build-mine-depletion-card')).toContainText('经典模板按已模拟时间线实采核算');
 
-  // R1 P2-5：map=arabia 自动求解后未建模横幅持续可见不瞬闪
-  await page.goto('./#/builds?mode=custom&map=arabia&v=1&civ=Bengalis&bld=82:1&prod=83:109:1,1759:82:1');
+  // R1 P2-5：map=black-forest 自动求解后未建模横幅持续可见不瞬闪
+  await page.goto('./#/builds?mode=custom&map=black-forest&v=1&civ=Bengalis&bld=82:1&prod=83:109:1,1759:82:1');
   await expect(page.getByRole('heading', { name: /孟加拉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20000 });
-  await expect(page.getByTestId('build-map-env-bar')).toContainText('「阿拉伯半岛」暂未建立 1v1 物理模型');
+  await expect(page.getByTestId('build-map-env-bar')).toContainText('「黑森林」暂未建立 1v1 物理模型');
 
   // R1 P2-7：map=invalid 清理 URL 并提示
   await page.goto('./#/builds?map=invalid');

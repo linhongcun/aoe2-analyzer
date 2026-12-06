@@ -9,6 +9,7 @@ import './buildMapEnv.css';
 export interface BuildMapConflictCardProps {
   readonly orderNameZh: string;
   readonly mapName: string;
+  readonly isOpenMap?: boolean;
   readonly waterCheck: WaterDependencyCheck;
   readonly onSwitchToGeneric: () => void;
   readonly onSwitchToFastCastle: () => void;
@@ -17,6 +18,7 @@ export interface BuildMapConflictCardProps {
 export function BuildMapConflictCard({
   orderNameZh,
   mapName,
+  isOpenMap = false,
   waterCheck,
   onSwitchToGeneric,
   onSwitchToFastCastle,
@@ -31,8 +33,8 @@ export function BuildMapConflictCard({
         </h2>
       </div>
       <p className="bo-conflict-body">
-        「{orderNameZh}」包含{waterCheck.labelsZh.join('、') || '船坞与渔船'}步骤；{mapName} <span className="num nw">1v1</span>{' '}
-        物理模型为封闭无水体陆图，继续模拟会产生误导性的渔船食物收入与到达时间，已暂停输出时间线与分享卡。
+        「{orderNameZh}」包含{waterCheck.labelsZh.join('、') || '船坞与渔船'}步骤；{mapName} <span className="num nw">1v1</span> 物理模型为
+        {isOpenMap ? '开放无水体陆图' : '封闭无水体陆图'}，继续模拟会产生误导性的渔船食物收入与到达时间，已暂停输出时间线与分享卡。
       </p>
       <div className="bo-conflict-pills">
         <span className="bo-map-pill is-bad nw">命中规则：{rulesText}</span>

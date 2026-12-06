@@ -9,6 +9,7 @@ import type { DistanceMeasurementBasis, DistanceMetric, MapPhysicalModel, MapPla
 import { getSpatialRoutes } from '../../../domain/mapSpatial';
 import { extractModelReplayMatchId } from '../mapSpatialUi';
 import { formatNumber, getDistanceBasisMeta, getProvenanceBadgeMeta } from '../mapWorkbenchFormat';
+import { MapOpenProvenanceDetails } from './MapOpenProvenanceDetails';
 
 export interface MapProvenanceDetailsProps {
   readonly model: MapPhysicalModel;
@@ -353,6 +354,9 @@ function buildTeamDistanceRows(model: MapPhysicalModel, role: MapPlayerRole): re
 }
 
 export function MapProvenanceDetails({ model, role }: MapProvenanceDetailsProps) {
+  if (model.topology.enclosedKind === 'open') {
+    return <MapOpenProvenanceDetails model={model} />;
+  }
   const datBadge = getProvenanceBadgeMeta('dat_fixed');
   const rmsBadge = getProvenanceBadgeMeta('rms_script_bound');
   const estBadge = getProvenanceBadgeMeta('modeled_estimate');
@@ -364,7 +368,7 @@ export function MapProvenanceDetails({ model, role }: MapProvenanceDetailsProps)
   return (
     <details className="map-wb-provenance" data-testid="map-wb-provenance-details">
       <summary>物理模型来源与口径说明（含待客户端校准项与未建模变量）</summary>
-      <div className="map-wb-table-wrap">
+      <div className="map-wb-table-wrap" tabIndex={0} aria-label="物理模型来源与口径说明表">
         <table className="map-wb-prov-table">
           <thead>
             <tr>

@@ -1,4 +1,5 @@
 /** 双方案 7 组指标对照引擎：统一 B − A 中文方向，第 7 组分民跨口径绝不硬减。 */
+import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { BuildMineDepletionReport, MineResourceEvaluation } from '../../../domain/buildMineDepletion';
 import type { Res, Stock } from '../../../domain/buildSim';
 import type { PopSnapshot } from '../../../domain/customBuildPlanner';
@@ -69,14 +70,14 @@ function marketSummaryText(m: CompareSlotSnapshot['market']): string {
   return [`${m.executedLots} 手`, feeText, deltas].filter(Boolean).join(' · ');
 }
 
-const fmtMineCell = (ev: MineResourceEvaluation | undefined, unit: '金' | '石'): string => {
-  if (!ev) return '不适用（无墙内上限）';
+const fmtMineCell = (ev: MineResourceEvaluation | undefined, unit: '金' | '石', emptyLabel = '不适用（无墙内上限）'): string => {
+  if (!ev) return emptyLabel;
   if (ev.status === 'insufficient_evidence' || ev.cap === null || ev.ratio === null) return '证据不足';
   return `${Math.round(ev.minedGross).toLocaleString('en-US')} / ${Math.round(ev.cap).toLocaleString('en-US')} ${unit}（${(ev.ratio * 100).toFixed(1)}%）`;
 };
 
-const fmtMineInflection = (report: BuildMineDepletionReport | null): string => {
-  if (!report) return '不适用（无墙内上限）';
+const fmtMineInflection = (report: BuildMineDepletionReport | null, emptyLabel = '不适用（无墙内上限）'): string => {
+  if (!report) return emptyLabel;
   const parts: string[] = [];
   for (const [label, ev] of [
     ['金', report.gold],
@@ -94,18 +95,15 @@ export interface CompareBuildsOptions {
   readonly extraGroups?: readonly CompareMetricGroup[];
 }
 
-export function compareBuilds(
-  slotA: CompareSlotSnapshot,
-  slotB: CompareSlotSnapshot,
-  options?: CompareBuildsOptions,
-): BuildComparisonReport {
+export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnapshot, options?: CompareBuildsOptions): BuildComparisonReport {
   const conditionDiffs: string[] = [];
   if (options?.inputDiffs) {
     for (const item of options.inputDiffs) {
       conditionDiffs.push(`${item.labelZh}（A：${item.valueA} / B：${item.valueB}）`);
     }
   } else {
-    if (slotA.conditions.mapLabel !== slotB.conditions.mapLabel) conditionDiffs.push(`地图环境（${slotA.conditions.mapLabel} vs ${slotB.conditions.mapLabel}）`);
+    if (slotA.conditions.mapLabel !== slotB.conditions.mapLabel)
+      conditionDiffs.push(`地图环境（${slotA.conditions.mapLabel} vs ${slotB.conditions.mapLabel}）`);
     if (slotA.conditions.civ !== slotB.conditions.civ) conditionDiffs.push(`文明不同（${slotA.conditions.civZh} / ${slotB.conditions.civZh}）`);
     if (slotA.conditions.walkTiles !== slotB.conditions.walkTiles)
       conditionDiffs.push(`走距不同（${slotA.conditions.walkTiles} 格 / ${slotB.conditions.walkTiles} 格）`);
@@ -212,12 +210,37 @@ export function compareBuilds(
     tone: d.tone,
   });
 
+  const isOpenMapId = (mapId: string | null) => Boolean(mapId && getMapPhysicalModel(mapId)?.topology.enclosedKind === 'open');
+  const openA = isOpenMapId(slotA.conditions.mapId);
+  const openB = isOpenMapId(slotB.conditions.mapId);
+  const closedA = Boolean(slotA.conditions.mapId && !openA);
+  const closedB = Boolean(slotB.conditions.mapId && !openB);
+  const hasOpen = openA || openB;
+  const hasClosed = closedA || closedB;
+  const isMixedOpenClosed = hasOpen && hasClosed;
+  const isPureOpen = hasOpen && !hasClosed;
+  const mineEmptyLabel = isPureOpen ? '不适用（无地图主矿上限）' : '不适用（无墙内上限）';
+  const fmtCapPair = (rep: BuildMineDepletionReport | null, isOpen: boolean) => {
+    if (!rep) return '通用陆图无上限';
+    const g = rep.gold.cap !== null ? `${Math.round(rep.gold.cap).toLocaleString('en-US')} 金` : '待核验';
+    const s = rep.stone.cap !== null ? `${Math.round(rep.stone.cap).toLocaleString('en-US')} 石` : '待核验';
+    return `${rep.mapName}（${isOpen ? '开放图主矿' : '封闭图墙内矿'} ${g} / ${s}）`;
+  };
+
   const mineCapGroup: CompareMetricGroup | null =
     slotA.conditions.mapId !== null || slotB.conditions.mapId !== null
       ? {
           id: 'mineCap',
-          title: '墙内安全矿上限核对',
-          summaryDiff: slotA.mineReport && slotB.mineReport ? '双侧均含墙内上限' : '单侧无墙内上限',
+          title: isMixedOpenClosed ? '主矿 / 墙内矿名义容量核对（开放图 vs 封闭图）' : isPureOpen ? '主矿名义容量核对（开放图无围墙）' : '墙内安全矿上限核对',
+          summaryDiff: isMixedOpenClosed
+            ? '双侧口径分列（开放图 vs 封闭图）'
+            : isPureOpen
+              ? slotA.mineReport && slotB.mineReport
+                ? '双侧均含开放图主矿上限'
+                : '单侧无地图主矿上限'
+              : slotA.mineReport && slotB.mineReport
+                ? '双侧均含墙内上限'
+                : '单侧无墙内上限',
           summaryTone:
             slotA.mineReport?.gold.status === 'depleted' ||
             slotA.mineReport?.stone.status === 'depleted' ||
@@ -225,28 +248,36 @@ export function compareBuilds(
             slotB.mineReport?.stone.status === 'depleted'
               ? 'warn'
               : 'neutral',
-          basisNote: '按 RMS 名义毛量估算，仅统计村民矿源毛实采，不含初始库存/市场/副产金/赠资。',
+          basisNote: isMixedOpenClosed
+            ? `A 侧 ${fmtCapPair(slotA.mineReport, openA)} 与 B 侧 ${fmtCapPair(slotB.mineReport, openB)} 口径分列，仅统计村民矿源毛实采，不以同一围墙安全口径硬判。`
+            : isPureOpen
+              ? '按开放图主矿名义毛量估算（无预置围墙），仅统计村民矿源毛实采，不含初始库存/市场/副产金/赠资。'
+              : '按 RMS 名义毛量估算，仅统计村民矿源毛实采，不含初始库存/市场/副产金/赠资。',
           rows: [
             mkRow(
               'mine-gold',
-              '墙内黄金实采',
-              fmtMineCell(slotA.mineReport?.gold, '金'),
-              fmtMineCell(slotB.mineReport?.gold, '金'),
-              slotA.mineReport && slotB.mineReport
-                ? formatCountDiff(slotA.mineReport.gold.minedGross, slotB.mineReport.gold.minedGross, '金')
-                : { text: '单侧无上限', tone: 'neutral' },
+              isMixedOpenClosed ? '主金 / 墙内金实采' : isPureOpen ? '主金实采（开放暴露）' : '墙内黄金实采',
+              fmtMineCell(slotA.mineReport?.gold, '金', mineEmptyLabel),
+              fmtMineCell(slotB.mineReport?.gold, '金', mineEmptyLabel),
+              isMixedOpenClosed
+                ? { text: '双侧口径分列（开放图 vs 封闭图）', tone: 'neutral' }
+                : slotA.mineReport && slotB.mineReport
+                  ? formatCountDiff(slotA.mineReport.gold.minedGross, slotB.mineReport.gold.minedGross, '金')
+                  : { text: '单侧无上限', tone: 'neutral' },
             ),
             mkRow(
               'mine-stone',
-              '墙内石料实采',
-              fmtMineCell(slotA.mineReport?.stone, '石'),
-              fmtMineCell(slotB.mineReport?.stone, '石'),
-              slotA.mineReport && slotB.mineReport
-                ? formatCountDiff(slotA.mineReport.stone.minedGross, slotB.mineReport.stone.minedGross, '石')
-                : { text: '单侧无上限', tone: 'neutral' },
+              isMixedOpenClosed ? '主石 / 墙内石实采' : isPureOpen ? '主石实采（开放暴露）' : '墙内石料实采',
+              fmtMineCell(slotA.mineReport?.stone, '石', mineEmptyLabel),
+              fmtMineCell(slotB.mineReport?.stone, '石', mineEmptyLabel),
+              isMixedOpenClosed
+                ? { text: '双侧口径分列（开放图 vs 封闭图）', tone: 'neutral' }
+                : slotA.mineReport && slotB.mineReport
+                  ? formatCountDiff(slotA.mineReport.stone.minedGross, slotB.mineReport.stone.minedGross, '石')
+                  : { text: '单侧无上限', tone: 'neutral' },
             ),
-            mkRow('mine-turn', '触顶与外推拐点', fmtMineInflection(slotA.mineReport), fmtMineInflection(slotB.mineReport), {
-              text: '按各图上限独立判定',
+            mkRow('mine-turn', '触顶与外推拐点', fmtMineInflection(slotA.mineReport, mineEmptyLabel), fmtMineInflection(slotB.mineReport, mineEmptyLabel), {
+              text: isMixedOpenClosed ? '双侧口径分列（开放图 vs 封闭图）' : '按各图上限独立判定',
               tone: 'neutral',
             }),
           ],

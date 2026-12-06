@@ -39,6 +39,8 @@ export interface CountRange {
 }
 
 export interface MapDistanceSampleDirection {
+  /** 多局 1v1 样本每行所属官方对局号（可选，单局团战可省略） */
+  readonly matchId?: string;
   readonly fromSlot?: string;
   readonly toSlot?: string;
   readonly labelZh: string;
@@ -196,6 +198,12 @@ export interface MapDistances {
   siteWoodFromTcTiles: DistanceMetric;
   siteBerriesFromTcTiles: DistanceMetric;
   siteBoarFromTcTiles: DistanceMetric;
+  /** 开放图双方城镇中心占地边缘直线下界（格）；闭图省略 */
+  readonly ownTcToEnemyTcTiles?: DistanceMetric;
+  /** 己方城镇中心至较近备用金占地边缘直线下界（格）；闭图省略 */
+  readonly secondaryGoldFromTcTiles?: DistanceMetric;
+  /** 己方主金至较近备用金占地边缘直线下界（格），供 Issue 1954 骚扰转矿消费；闭图省略 */
+  readonly mainGoldToSecondaryGoldTiles?: DistanceMetric;
 }
 
 export interface MapPhysicalModel {

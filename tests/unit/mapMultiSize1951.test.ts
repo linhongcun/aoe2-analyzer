@@ -44,9 +44,9 @@ function makeOpenArabia1v1Model(): MapPhysicalModel {
   });
   const openModel: MapPhysicalModel = {
     ...base,
-    mapId: 'arabia',
-    name: '阿拉伯',
-    en: 'Arabia',
+    mapId: 'open-test-map',
+    name: '开放测试图',
+    en: 'Open Test Map',
     teamLayout: {
       teamCount: 2,
       playersPerTeam: 1,
@@ -125,7 +125,7 @@ describe('Issue 1951 AC1：Schema v2、四规模排位强约束与全量 fail-cl
     };
     expect(MAP_MODELS_DATA.meta.datAnchor.sha256).toBe(sources.sources.dat.sha256);
     expect(MAP_MODELS_DATA.meta.datAnchor.commit).toBe(sources.sources.dat.commit);
-    expect(MAP_MODELS_ALL).toHaveLength(4);
+    expect(MAP_MODELS_ALL).toHaveLength(5);
 
     const expected = [
       ['1v1', 2, 'tiny', 120, 1.2, 45.6, 5, 14.4, 7.2, 2],
@@ -263,15 +263,17 @@ describe('Issue 1951 AC2：复合键查表语义与 1v1 全链路绝对隔离', 
     expect(getMapAvailableMatchSizes('arena')).toEqual(['1v1', '2v2', '3v3', '4v4']);
     expect(hasMultiSizeMapModels('arena')).toBe(true);
     expect(getMapModelsForMap('arena').map((m) => m.matchSize)).toEqual(['1v1', '2v2', '3v3', '4v4']);
-    expect(getMapAvailableMatchSizes('arabia')).toEqual([]);
+    expect(getMapAvailableMatchSizes('arabia')).toEqual(['1v1']);
+    expect(getMapAvailableMatchSizes('black-forest')).toEqual([]);
     expect(getMapAvailableMatchSizes('__proto__')).toEqual([]);
     expect(hasMultiSizeMapModels('arabia')).toBe(false);
-    expect(getMapModelsForMap('arabia')).toEqual([]);
+    expect(getMapModelsForMap('arabia')).toHaveLength(1);
+    expect(getMapModelsForMap('black-forest')).toEqual([]);
 
-    expect(MAP_MODELS).toHaveLength(1);
+    expect(MAP_MODELS).toHaveLength(2);
     expect(MAP_MODELS[0]!.mapId).toBe('arena');
     expect(MAP_MODELS[0]!.matchSize).toBe('1v1');
-    expect(MODELED_BUILD_MAPS).toHaveLength(1);
+    expect(MODELED_BUILD_MAPS).toHaveLength(2);
     expect(MODELED_BUILD_MAPS[0]!.matchSize).toBe('1v1');
     expect(MAP_MODEL_BY_ID['arena']!.matchSize).toBe('1v1');
 
@@ -385,8 +387,8 @@ describe('Issue 1951 AC3：18 出生位实证反算验等、资源守恒与未�
     expect(m3.backGoldReference).toMatchObject({ status: 'unknown', sample: { nearestSideWallTiles: 8.06, enemyFacingGateWallTiles: 31.3 } });
     expect(m4.backGoldReference).toMatchObject({ status: 'unknown', sample: { nearestSideWallTiles: 14.42, enemyFacingGateWallTiles: 35.61 } });
 
-    // 四档单家墙内资源完全守恒
-    for (const model of MAP_MODELS_ALL) {
+    // 竞技场四档单家墙内资源完全守恒
+    for (const model of getMapModelsForMap('arena')) {
       const sheepSum = summarizeZoneResources(model, { herd: 'sheep' });
       const cowSum = summarizeZoneResources(model, { herd: 'cow' });
       expect(sheepSum.inside.gold.nominalAmount).toBe(8800);
@@ -421,19 +423,19 @@ describe('Issue 1951 AC5：开放图前向兼容（面向 Issue 1955 阿拉伯 1
     expect(validation.valid).toBe(true);
     expect(validation.problems).toEqual([]);
     const parsed = parseMapModelsData(doc);
-    const arabiaParsed = parsed.maps.find((m) => m.mapId === 'arabia')!;
-    expect(arabiaParsed.topology.enclosedKind).toBe('open');
+    const openParsed = parsed.maps.find((m) => m.mapId === 'open-test-map')!;
+    expect(openParsed.topology.enclosedKind).toBe('open');
 
-    const topo = generateRingTopologySlots(arabiaParsed);
+    const topo = generateRingTopologySlots(openParsed);
     expect(topo.ringRadiusTiles).toBe(45.6);
     expect(topo.slots).toHaveLength(2);
     expect(topo.edges).toEqual([]);
-    expect(getSpatialRoutes(arabiaParsed)).toEqual([]);
-    expect(getSpatialRoute(arabiaParsed, 'solo_to_enemy_wall', 'solo')).toBeUndefined();
+    expect(getSpatialRoutes(openParsed)).toEqual([]);
+    expect(getSpatialRoute(openParsed, 'solo_to_enemy_wall', 'solo')).toBeUndefined();
 
     const [core, trees] = await Promise.all([loadCore(), loadTrees()]);
     const ctx = createMapAnalysisContext(core, trees);
-    const travel = calculateSpatialRouteTravelTime(ctx, arabiaParsed, {
+    const travel = calculateSpatialRouteTravelTime(ctx, openParsed, {
       role: 'solo',
       routeId: 'solo_to_enemy_wall',
       unitId: 38,

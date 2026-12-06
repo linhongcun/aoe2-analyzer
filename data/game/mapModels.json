@@ -7757,6 +7757,1352 @@
           "summary": "背金距墙的多局分布待校准，仅附对局 525820884 P2 边家 参照样本，不输出压金覆盖结论。"
         }
       }
+    },
+    {
+      "mapId": "arabia",
+      "matchSize": "1v1",
+      "name": "阿拉伯半岛",
+      "en": "Arabia",
+      "playerCount": 2,
+      "sizePreset": "tiny",
+      "checkedAt": "2026-12-06",
+      "teamLayout": {
+        "teamCount": 2,
+        "playersPerTeam": 1,
+        "flanksPerTeam": 0,
+        "pocketsPerTeam": 0,
+        "availableRoles": [
+          "solo"
+        ],
+        "defaultRole": "solo",
+        "mapScaleSideFactor": 1.2,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arabia.rms v3.3",
+          "sourceRef": "Arabia.rms:792-865; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "1v1 Tiny 标准随机地图（非游牧、普通资源）",
+          "summary": "1v1 Tiny 阿拉伯半岛每队 1 人（单人位），边长缩放因子 1.2；脚本出生环参数为随机区间 32% 至 34%（不取固定半径），实际双 TC 距离以同版官方排位录像实测为准。"
+        }
+      },
+      "rmsAnchor": {
+        "scriptFile": "gamedata_x2/Arabia.rms",
+        "scriptVersion": "v3.3",
+        "sha256": "dfd91bb5654955d1cd7554017dc165dd08bc9b9efbde081f212f80fb680d6500",
+        "steamAppId": 813780,
+        "steamBuildId": 26272505,
+        "mapDepotId": 1039814,
+        "mapManifestId": "4831502727676048978",
+        "dataDepotId": 1022227,
+        "dataManifestId": "1780188553367886446",
+        "includes": [
+          "includes/scaling.inc",
+          "includes/town_centres.inc",
+          "includes/villagers.inc",
+          "includes/scouts.inc",
+          "includes/starting_resources.inc",
+          "includes/relics.inc",
+          "includes/herdable_starting.inc",
+          "includes/herdable.inc",
+          "includes/huntable.inc",
+          "includes/lureable.inc"
+        ],
+        "publicNotes": "Steam 正式版阿拉伯半岛脚本 v3.3 限定 1v1 Tiny 标准资源非游牧分支；仅记录公开生成约束与官方排位录像实测边界，不包含版权源码。"
+      },
+      "topology": {
+        "widthTiles": 120,
+        "heightTiles": 120,
+        "dimensionsProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arabia.rms v3.3",
+          "sourceRef": "Arabia.rms; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "1v1 Tiny 标准随机地图",
+          "summary": "Tiny 1v1 阿拉伯半岛固定边长为 120×120 格。"
+        },
+        "hasWater": false,
+        "waterProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arabia.rms v3.3",
+          "sourceRef": "Arabia.rms",
+          "unit": "boolean",
+          "conditions": "1v1 Tiny 标准阿拉伯半岛",
+          "summary": "标准阿拉伯半岛为纯陆地开放地图，不生成可建船坞水域。"
+        },
+        "enclosedKind": "open",
+        "wallThicknessTiles": 0,
+        "wallThicknessProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arabia.rms v3.3",
+          "sourceRef": "Arabia.rms",
+          "unit": "tiles",
+          "conditions": "1v1 Tiny 标准阿拉伯半岛开局无预置石墙",
+          "summary": "阿拉伯半岛为经典开放陆图，开局不生成预置石墙与城门，预置墙厚为 0 格。"
+        },
+        "scriptWallRadiusTiles": {
+          "value": 0,
+          "isWalkableDistance": false,
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Arabia.rms v3.3",
+            "sourceRef": "Arabia.rms",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 开放图无预置围墙",
+            "summary": "开放地形无预置石墙，脚本围墙半径参数为 0 格。"
+          }
+        },
+        "backForestCuttable": false,
+        "backForestCuttableProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arabia.rms v3.3",
+          "sourceRef": "Arabia.rms:792-865",
+          "unit": "boolean",
+          "conditions": "1v1 Tiny 阿拉伯半岛零散林团地形",
+          "summary": "阿拉伯半岛无环绕封闭背林带（hasBackForest 为 false），仅有零散林团；常规树木本身可正常砍伐与开林，但不适用封闭背林切穿语义，故记为 false。"
+        },
+        "wallForestClosureRatio": {
+          "status": "unknown",
+          "value": null,
+          "unit": "ratio",
+          "reason": "阿拉伯半岛为开放地形，无预置石墙与封闭背林闭合结构，不适用墙林闭合比例。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "ratio",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置围墙",
+            "summary": "开放图无预置围墙闭合概念，保持未知占位。"
+          }
+        },
+        "gatePlacement": {
+          "status": "unknown",
+          "value": null,
+          "unit": "enum",
+          "reason": "阿拉伯半岛为开放地形，开局无预置城门，不适用城门朝向分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "enum",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置城门",
+            "summary": "开放图无预置城门，保持未知占位。"
+          }
+        },
+        "backForestCutDepthTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛主林为零散林团（非封闭背林），不存在环绕背林切穿厚度指标。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无封闭背林",
+            "summary": "开放图无封闭背林切穿厚度，保持未知占位。"
+          }
+        }
+      },
+      "startingAssets": {
+        "townCenterBuildingId": 109,
+        "townCenterCount": 1,
+        "villagerUnitId": 83,
+        "baseVillagerCount": 3,
+        "scoutCount": 1,
+        "initialPresetWall": false,
+        "presetWallBuildingId": null,
+        "initialPresetGate": false,
+        "presetGateBuildingId": null,
+        "freeEarlyEnclosure": false,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Arabia.rms v3.3",
+          "sourceRef": "includes/town_centres.inc; includes/villagers.inc; includes/scouts.inc; Arabia.rms",
+          "unit": "entities",
+          "conditions": "1v1 Tiny 标准阿拉伯半岛开局",
+          "summary": "标准开局包含 1 座城镇中心、基础 3 村民与 1 名初始斥候，无预置石墙与城门，需主动围家或布防。"
+        }
+      },
+      "buildingFootprints": {
+        "109": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:109",
+            "unit": "tiles",
+            "conditions": "城镇中心（109）标准占地与边缘起算规则",
+            "summary": "城镇中心占地 4×4 格，距离与射程自建筑边缘起算。"
+          }
+        },
+        "584": {
+          "widthTiles": 2,
+          "heightTiles": 2,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:584",
+            "unit": "tiles",
+            "conditions": "采矿营地（584）标准占地",
+            "summary": "采矿营地占地 2×2 格。"
+          }
+        },
+        "562": {
+          "widthTiles": 2,
+          "heightTiles": 2,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:562",
+            "unit": "tiles",
+            "conditions": "伐木场（562）标准占地",
+            "summary": "伐木场占地 2×2 格。"
+          }
+        },
+        "68": {
+          "widthTiles": 2,
+          "heightTiles": 2,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:68",
+            "unit": "tiles",
+            "conditions": "磨坊（68）标准占地",
+            "summary": "磨坊占地 2×2 格。"
+          }
+        },
+        "70": {
+          "widthTiles": 2,
+          "heightTiles": 2,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:70",
+            "unit": "tiles",
+            "conditions": "房屋（70）标准占地",
+            "summary": "房屋占地 2×2 格。"
+          }
+        }
+      },
+      "zones": {
+        "inside": {
+          "naturalFood": {
+            "sheep": {
+              "entityId": 594,
+              "count": {
+                "min": 8,
+                "typical": 8,
+                "max": 8
+              },
+              "amountRef": "eco.animals.sheep.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arabia.rms v3.3",
+                "sourceRef": "Arabia.rms:1305-1368; includes/herdable_starting.inc; includes/herdable.inc",
+                "unit": "animals",
+                "conditions": "1v1 Tiny 标准阿拉伯半岛普通牲畜分支（起点 4 + 两组各 2，共 8 羊）",
+                "summary": "主基地周边普通牲畜分支为 8 只羊（或主题等效牲畜），单体食物量动态读取固定经济数据。"
+              }
+            },
+            "boar": {
+              "entityId": 48,
+              "count": {
+                "min": 2,
+                "typical": 2,
+                "max": 2
+              },
+              "amountRef": "eco.animals.boar.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arabia.rms v3.3",
+                "sourceRef": "Arabia.rms:1305-1368; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "1v1 Tiny 标准阿拉伯半岛大型可引猎物（每家 2 头、脚本最小距 18 格，随生态主题替换野猪/貘/象/犀牛）",
+                "summary": "每家固定 2 头大型可引猎物，生成最小距离 18 格，单体食物量动态读取固定经济数据。"
+              }
+            },
+            "berries": {
+              "entityId": 59,
+              "count": {
+                "min": 6,
+                "typical": 6,
+                "max": 6
+              },
+              "amountRef": "FORAGE_BUSH_FOOD",
+              "themeSubstitutable": false,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arabia.rms v3.3",
+                "sourceRef": "Arabia.rms:1287-1300; includes/starting_resources.inc",
+                "unit": "bushes",
+                "conditions": "1v1 Tiny 标准阿拉伯半岛主浆果（6 丛、脚本最小距 12 格）",
+                "summary": "主基地周边固定 6 丛浆果，脚本最小距离 12 格，单丛食物量复用既有采集常量。"
+              }
+            },
+            "deer": {
+              "entityId": 65,
+              "count": {
+                "min": 2,
+                "typical": 3,
+                "max": 4
+              },
+              "amountRef": "eco.animals.deer.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Arabia.rms v3.3",
+                "sourceRef": "Arabia.rms:1305-1368; includes/huntable.inc",
+                "unit": "animals",
+                "conditions": "1v1 Tiny 阿拉伯半岛 50%/50% 互斥生态分支：鹿类（近群 20 至 28 格、远群 36 至 40 格，各请求 2 至 4 只）与小猎物/野鸡（近群 18 格、远群 36 至 40 格，各请求 6 至 8 只）互斥，不会同时作为同一局默认保底存量",
+                "summary": "按鹿类分支记录近群 2 至 4 只（典型 3 只）；DE Update 188329 Arabia.rms 中鹿类与野鸡各占 50% 且互斥，二者不可叠加求和。"
+              }
+            },
+            "defaultHerd": "sheep",
+            "herdPresets": [
+              {
+                "id": "sheep",
+                "labelZh": "羊群（8 羊）",
+                "shortLabelZh": "8 羊",
+                "unitZh": "羊",
+                "gaiaUnitId": 594,
+                "count": {
+                  "min": 8,
+                  "typical": 8,
+                  "max": 8
+                },
+                "amountRef": "eco.animals.sheep.food",
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1305-1368; includes/herdable_starting.inc; includes/herdable.inc",
+                  "unit": "animals",
+                  "conditions": "1v1 Tiny 标准阿拉伯半岛普通牲畜脚本分支（起点 4 + 两组各 2，共 8 羊）",
+                  "summary": "常规牲畜脚本分支为 8 只羊（Gaia 594），名义 800 食物，单体食物量动态读取固定经济数据。"
+                }
+              },
+              {
+                "id": "cow",
+                "labelZh": "牛群（7 牛）",
+                "shortLabelZh": "7 牛",
+                "unitZh": "牛",
+                "gaiaUnitId": 705,
+                "equivalentUnitIds": [
+                  1596
+                ],
+                "count": {
+                  "min": 7,
+                  "typical": 7,
+                  "max": 7
+                },
+                "amountRef": "eco.civSupply.gurjaraMill.livestock.cow.food",
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1305-1368; includes/herdable_starting.inc; includes/herdable.inc",
+                  "unit": "animals",
+                  "conditions": "1v1 Tiny 标准阿拉伯半岛肥牲畜脚本分支（起点 3 + 两组各 2，共 7 牛）",
+                  "summary": "肥牲畜脚本分支为 7 头牛（Gaia 705，水牛 1596 同值），名义 1,050 食物，单体食物量动态读取固定经济数据。"
+                }
+              }
+            ]
+          },
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66.resource_storages[0].amount",
+              "unit": "gold_per_tile",
+              "conditions": "Gaia 金矿（66）单块储量",
+              "summary": "单块标准金矿含 800 黄金。"
+            },
+            "clusters": [
+              {
+                "id": "main_gold",
+                "label": "主金矿",
+                "tiles": 7,
+                "requestedRadiusFromPlayer": {
+                  "min": 12,
+                  "typical": 12,
+                  "max": 12
+                },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1287-1300; includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 阿拉伯半岛主金矿 7 块、脚本最小生成距离 12 格（无固定上限）",
+                  "summary": "主金矿 7 块（名义 5,600 金），脚本最小距离 12 格，开放地形无围墙保护。"
+                }
+              }
+            ],
+            "boundaryNote": "按 Arabia.rms 主金 7 块计名义毛储量 5,600 金；开放地形无预置石墙保护，主金可能刷于前侧或背侧，须主动布防或准备转矿。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102.resource_storages[0].amount",
+              "unit": "stone_per_tile",
+              "conditions": "Gaia 石矿（102）单块储量",
+              "summary": "单块标准石矿含 350 石料。"
+            },
+            "clusters": [
+              {
+                "id": "main_stone",
+                "label": "主石矿",
+                "tiles": 5,
+                "requestedRadiusFromPlayer": {
+                  "min": 16,
+                  "typical": 16,
+                  "max": 16
+                },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1287-1300; includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 阿拉伯半岛主石矿 5 块、脚本最小生成距离 16 格（无固定上限）",
+                  "summary": "主石矿 5 块（名义 1,750 石），脚本最小距离 16 格，开放地形无围墙保护。"
+                }
+              }
+            ],
+            "boundaryNote": "按 Arabia.rms 主石 5 块计名义毛储量 1,750 石；开放地形无预置石墙保护，须视刷点位置规划采石与防骚扰。"
+          },
+          "wood": {
+            "hasStragglerTrees": true,
+            "hasBackForest": false,
+            "woodTotal": {
+              "status": "unknown",
+              "value": null,
+              "unit": "wood",
+              "reason": "阿拉伯半岛主林为零散林团（非封闭背林），实际可采木量随随机种子与地图主题变化，暂未做全图采样。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "wood",
+                "conditions": "1v1 Tiny 阿拉伯半岛未采样全图木量",
+                "summary": "主基地散树与零散林团总量未采样，保持未知占位。"
+              }
+            }
+          }
+        },
+        "outsideNear": {
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66.resource_storages[0].amount",
+              "unit": "gold_per_tile",
+              "conditions": "Gaia 金矿（66）单块储量",
+              "summary": "单块标准金矿含 800 黄金。"
+            },
+            "clusters": [
+              {
+                "id": "secondary_gold",
+                "label": "副金矿",
+                "tiles": 4,
+                "requestedRadiusFromPlayer": {
+                  "min": 22,
+                  "typical": 22,
+                  "max": 22
+                },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1287-1300; includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 阿拉伯半岛副金矿 4 块、脚本最小生成距离 22 格",
+                  "summary": "本侧副金矿 4 块（名义 3,200 金），脚本最小距离 22 格，为主金被压或耗尽后的首要备用矿点。"
+                }
+              },
+              {
+                "id": "third_gold",
+                "label": "三金矿",
+                "tiles": 4,
+                "requestedRadiusFromPlayer": {
+                  "min": 28,
+                  "typical": 28,
+                  "max": 28
+                },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1287-1300; includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 阿拉伯半岛三金矿 4 块、脚本最小生成距离 28 格",
+                  "summary": "本侧外围三金矿 4 块（名义 3,200 金），脚本最小距离 28 格，与副金合计 6,400 名义毛金。"
+                }
+              }
+            ],
+            "boundaryNote": "本侧次级与外围金矿含副金 4 块与三金 4 块（合计名义 6,400 金），开放图均处于暴露区域，转采前须先侦察并规划掩护。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102.resource_storages[0].amount",
+              "unit": "stone_per_tile",
+              "conditions": "Gaia 石矿（102）单块储量",
+              "summary": "单块标准石矿含 350 石料。"
+            },
+            "clusters": [
+              {
+                "id": "secondary_stone",
+                "label": "副石矿",
+                "tiles": 4,
+                "requestedRadiusFromPlayer": {
+                  "min": 22,
+                  "typical": 22,
+                  "max": 22
+                },
+                "provenance": {
+                  "kind": "rms_script_bound",
+                  "version": "DE Update 188329 / Arabia.rms v3.3",
+                  "sourceRef": "Arabia.rms:1287-1300; includes/starting_resources.inc",
+                  "unit": "tiles",
+                  "conditions": "1v1 Tiny 阿拉伯半岛副石矿 4 块、脚本最小生成距离 22 格",
+                  "summary": "本侧副石矿 4 块（名义 1,400 石），脚本最小距离 22 格。"
+                }
+              }
+            ],
+            "boundaryNote": "本侧副石 4 块（名义 1,400 石）位于外围暴露区，不计入主石名义容量。"
+          },
+          "hasOuterForest": true
+        },
+        "center": {
+          "relicCount": 5,
+          "relicMinDistanceFromPlayerTiles": 32,
+          "relicProvenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Arabia.rms v3.3",
+            "sourceRef": "includes/relics.inc:46-75",
+            "unit": "relics",
+            "conditions": "1v1 Tiny 标准随机地图圣物脚本标准",
+            "summary": "全图 5 件圣物且距玩家不少于 32 格遵循 includes/relics.inc 1v1 Tiny 标准（本次 Arabia.rms 实证未记录单独覆盖值）；中立矿点每家 1 组 3 金与 1 组 3 石（最小距 46 格）源自 Arabia.rms:1287-1300 与 includes/starting_resources.inc。"
+          },
+          "relicPlacementNote": "全图 5 件圣物且距玩家不少于 32 格遵循 includes/relics.inc 1v1 Tiny 标准（本次 Arabia.rms 实证未记录单独覆盖值），实际落点与距离待多种子校准。",
+          "hasNeutralExpansionMines": true,
+          "neutralMinesClustersPerResource": 2,
+          "neutralMinesTilesPerCluster": 3,
+          "neutralMinesMinDistanceFromPlayerTiles": 46,
+          "neutralMinesNote": "每家另请求 1 组 3 块中立金与 1 组 3 块中立石（最小距 46 格）；3 场同版官方排位录像均核实全图 36 块金、24 块石与 12 丛浆果。"
+        }
+      },
+      "distances": {
+        "mainGoldToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置石墙，不适用主金至预置石墙距离。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置石墙",
+            "summary": "开放图无预置石墙，保持未知占位。"
+          }
+        },
+        "mainStoneToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置石墙，不适用主石至预置石墙距离。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置石墙",
+            "summary": "开放图无预置石墙，保持未知占位。"
+          }
+        },
+        "tcToFrontWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置前墙，不适用 TC 至前墙距离。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置前墙",
+            "summary": "开放图无预置前墙，保持未知占位。"
+          }
+        },
+        "tcToOwnGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置城门，不适用 TC 至己方城门距离。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置城门",
+            "summary": "开放图无预置城门，保持未知占位。"
+          }
+        },
+        "ownGateToEnemyGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置城墙与城门，双方间距请改读 ownTcToEnemyTcTiles。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置城门",
+            "summary": "开放图无预置城门，保持未知占位。"
+          }
+        },
+        "ownGateToEnemyGateOnlyTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置城门，不适用城门至城门距离。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置城门",
+            "summary": "开放图无预置城门，保持未知占位。"
+          }
+        },
+        "ownTcToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，开局无预置敌方前墙，双方间距请改读 ownTcToEnemyTcTiles。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置城墙",
+            "summary": "开放图无预置敌墙，保持未知占位。"
+          }
+        },
+        "forwardWorkshopToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛为开放地形，无预置前墙基准，不适用前线攻城厂至敌墙估算。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛开放图无预置城墙",
+            "summary": "开放图无预置前墙，保持未知占位。"
+          }
+        },
+        "ownGateToRelicNearestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛无预置城门，且中场 5 件圣物实测距离尚未完成多局随机种子校准。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛圣物距离未校准",
+            "summary": "开放图圣物实测距离待校准，保持未知占位。"
+          }
+        },
+        "ownGateToRelicMedianTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛无预置城门，且中场 5 件圣物实测距离尚未完成多局随机种子校准。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛圣物距离未校准",
+            "summary": "开放图圣物实测距离待校准，保持未知占位。"
+          }
+        },
+        "ownGateToRelicFarthestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "阿拉伯半岛无预置城门，且中场 5 件圣物实测距离尚未完成多局随机种子校准。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛圣物距离未校准",
+            "summary": "开放图圣物实测距离待校准，保持未知占位。"
+          }
+        },
+        "ownTcToEnemyTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 66.22,
+            "typical": 68.07,
+            "max": 73
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "敌方城镇中心边缘",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛官方排位录像双方 4×4 城镇中心占地边缘欧氏直线下界（对应中心距 77.10 / 71.84 / 72.78 格，不含树林与建筑绕行）。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "toSlot": "P2",
+                "labelZh": "对局 525844883 P1 至 P2 城镇中心边缘（中心距 77.10 格）",
+                "tiles": 73
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "toSlot": "P2",
+                "labelZh": "对局 525842864 P1 至 P2 城镇中心边缘（中心距 71.84 格）",
+                "tiles": 66.22
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "toSlot": "P2",
+                "labelZh": "对局 525822903 P1 至 P2 城镇中心边缘（中心距 72.78 格）",
+                "tiles": 68.07
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:tc_edge_lower_bound",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛双方城镇中心占地边缘直线下界（3 局实测最小/中位/最大）",
+            "summary": "3 场同版排位录像实测双方 TC 占地边缘直线下界为 66.22 / 68.07 / 73.00 格（对应中心距 71.84 / 72.78 / 77.10 格）。",
+            "assumptions": [
+              "按两座 4×4 城镇中心占地最近边缘欧氏直线下界实测，仅作理论最快行军参考。",
+              "仅含 3 场官方排位录像，尚不足 30 局以上多种子统计分位，且不含树林、建筑、坡地与微操绕行。"
+            ]
+          }
+        },
+        "siteGoldFromTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 7.07,
+            "typical": 9,
+            "max": 9.22
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "最近主金矿格（7 块）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位 4×4 城镇中心至 7 块主金最近占地边缘欧氏直线下界（不含绕行）。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 TC 至主金边缘",
+                "tiles": 9
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 TC 至主金边缘",
+                "tiles": 9
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 TC 至主金边缘",
+                "tiles": 8.06
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 TC 至主金边缘",
+                "tiles": 9.22
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 TC 至主金边缘",
+                "tiles": 7.07
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 TC 至主金边缘",
+                "tiles": 9
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:site_main_gold_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位 TC 边缘至主金最近边缘直线下界",
+            "summary": "6 个出生位实测 TC 至主金最近边缘直线下界为 7.07 / 9.00 / 9.22 格。",
+            "assumptions": [
+              "取自 3 场官方排位录像 6 个出生位 TC（4×4）至 7 块主金（单格）最近占地边缘直线下界。",
+              "尚不足 30 局多种子统计分位，不含实际寻路绕行与高地坡度。"
+            ]
+          }
+        },
+        "secondaryGoldFromTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 17.03,
+            "typical": 18.99,
+            "max": 19.42
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "最近备用金矿格（较近 4 块）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位 TC 边缘至较近 4 块备用金最近占地边缘欧氏直线下界。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 TC 至备用金边缘",
+                "tiles": 18.97
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 TC 至备用金边缘",
+                "tiles": 19
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 TC 至备用金边缘",
+                "tiles": 19
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 TC 至备用金边缘",
+                "tiles": 17.03
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 TC 至备用金边缘",
+                "tiles": 19.42
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 TC 至备用金边缘",
+                "tiles": 17.03
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:site_secondary_gold_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位 TC 边缘至较近 4 块备用金直线下界",
+            "summary": "6 个出生位实测 TC 至较近备用金最近边缘直线下界为 17.03 / 18.99 / 19.42 格。",
+            "assumptions": [
+              "取自 3 场官方排位录像 6 个出生位 TC 至较近 4 块备用金最近占地边缘直线下界。",
+              "尚不足 30 局多种子统计分位，不含实际寻路绕行与高地坡度。"
+            ]
+          }
+        },
+        "mainGoldToSecondaryGoldTiles": {
+          "status": "known",
+          "range": {
+            "min": 20.1,
+            "typical": 29.37,
+            "max": 32.14
+          },
+          "unit": "tiles",
+          "fromZh": "主金矿簇边缘（7 块）",
+          "toZh": "较近备用金矿簇边缘（4 块）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位主金至较近备用金最近占地边缘欧氏直线转场下界（不含绕行）。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 主金至备用金",
+                "tiles": 20.1
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 主金至备用金",
+                "tiles": 32.14
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 主金至备用金",
+                "tiles": 25.96
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 主金至备用金",
+                "tiles": 31.83
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 主金至备用金",
+                "tiles": 30.87
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 主金至备用金",
+                "tiles": 27.86
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:main_to_secondary_gold_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位主金至较近备用金转场直线下界",
+            "summary": "6 个出生位实测主金至较近备用金转场直线下界为 20.10 / 29.37 / 32.14 格。",
+            "assumptions": [
+              "取自 3 场官方排位录像 6 个出生位主金簇与较近 4 块备用金簇之间最近占地边缘直线下界。",
+              "尚不足 30 局多种子统计分位，不含穿越树林、建筑或绕避敌军的额外路径。"
+            ]
+          }
+        },
+        "siteStoneFromTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 11.4,
+            "typical": 14.27,
+            "max": 20.12
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "最近主石矿格（5 块）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位 TC 边缘至 5 块主石最近占地边缘欧氏直线下界（同批副石实测为 16.97 至 22.36 格）。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 TC 至主石边缘",
+                "tiles": 15.81
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 TC 至主石边缘",
+                "tiles": 12.73
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 TC 至主石边缘",
+                "tiles": 16.28
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 TC 至主石边缘",
+                "tiles": 12.73
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 TC 至主石边缘",
+                "tiles": 11.4
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 TC 至主石边缘",
+                "tiles": 20.12
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:site_main_stone_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位 TC 边缘至主石最近边缘直线下界",
+            "summary": "6 个出生位实测 TC 至主石最近边缘直线下界为 11.40 / 14.27 / 20.12 格。",
+            "assumptions": [
+              "取自 3 场官方排位录像 6 个出生位 TC（4×4）至 5 块主石（单格）最近占地边缘直线下界。",
+              "尚不足 30 局多种子统计分位，不含实际寻路绕行与高地坡度。"
+            ]
+          }
+        },
+        "siteWoodFromTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 8.06,
+            "typical": 9.74,
+            "max": 12.81
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "最近连通林缘（不少于 10 格木）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位 TC 边缘至最近八邻连通林片（不少于 10 格树以排除散树）的欧氏直线下界。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 TC 至最近林缘",
+                "tiles": 12.81
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 TC 至最近林缘",
+                "tiles": 10.05
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 TC 至最近林缘",
+                "tiles": 8.06
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 TC 至最近林缘",
+                "tiles": 11
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 TC 至最近林缘",
+                "tiles": 9.43
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 TC 至最近林缘",
+                "tiles": 9
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:site_wood_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位 TC 边缘至最近连通林缘（不少于 10 格）直线下界",
+            "summary": "6 个出生位实测 TC 至最近连通林缘（排除散树）直线下界为 8.06 / 9.74 / 12.81 格。",
+            "assumptions": [
+              "按树类 15 八邻连通片不少于 10 格筛除散树后，测算 TC（4×4）至最近林缘直线下界。",
+              "尚不足 30 局多种子统计分位，不含建造伐木场后的实际绕行与采伐推进。"
+            ]
+          }
+        },
+        "siteBerriesFromTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 7.07,
+            "typical": 8.16,
+            "max": 9
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "最近主浆果丛（6 丛）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位 TC 边缘至 6 丛主浆果最近占地边缘欧氏直线下界。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 TC 至主浆果边缘",
+                "tiles": 7.07
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 TC 至主浆果边缘",
+                "tiles": 7.81
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 TC 至主浆果边缘",
+                "tiles": 9
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 TC 至主浆果边缘",
+                "tiles": 8.06
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 TC 至主浆果边缘",
+                "tiles": 8.6
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 TC 至主浆果边缘",
+                "tiles": 8.25
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:site_berries_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位 TC 边缘至主浆果最近边缘直线下界",
+            "summary": "6 个出生位实测 TC 至主浆果最近边缘直线下界为 7.07 / 8.16 / 9.00 格。",
+            "assumptions": [
+              "取自 3 场官方排位录像 6 个出生位 TC（4×4）至 6 丛浆果（59/1059）最近占地边缘直线下界。",
+              "尚不足 30 局多种子统计分位，不含实际寻路绕行。"
+            ]
+          }
+        },
+        "siteBoarFromTcTiles": {
+          "status": "known",
+          "range": {
+            "min": 14.58,
+            "typical": 15.31,
+            "max": 15.89
+          },
+          "unit": "tiles",
+          "fromZh": "己方城镇中心边缘",
+          "toZh": "较近大型引猎开局坐标（2 头）",
+          "measurementBasis": "straight_line_lower_bound",
+          "samples": {
+            "version": "DE Update 188329",
+            "matchIds": [
+              "525844883",
+              "525842864",
+              "525822903"
+            ],
+            "sampleMatchCount": 3,
+            "isMultiSeedCalibrated": false,
+            "measurementNoteZh": "DE Update 188329 三场 1v1 阿拉伯半岛 6 个出生位 TC 边缘至较近大型可引猎物（野猪/貘）开局坐标欧氏直线下界。",
+            "directions": [
+              {
+                "matchId": "525844883",
+                "fromSlot": "P1",
+                "labelZh": "对局 525844883 P1 TC 至较近野猪",
+                "tiles": 15.57
+              },
+              {
+                "matchId": "525844883",
+                "fromSlot": "P2",
+                "labelZh": "对局 525844883 P2 TC 至较近野猪",
+                "tiles": 15.89
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P1",
+                "labelZh": "对局 525842864 P1 TC 至较近野猪",
+                "tiles": 14.92
+              },
+              {
+                "matchId": "525842864",
+                "fromSlot": "P2",
+                "labelZh": "对局 525842864 P2 TC 至较近野猪",
+                "tiles": 15.12
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P1",
+                "labelZh": "对局 525822903 P1 TC 至较近貘",
+                "tiles": 14.58
+              },
+              {
+                "matchId": "525822903",
+                "fromSlot": "P2",
+                "labelZh": "对局 525822903 P2 TC 至较近貘",
+                "tiles": 15.5
+              }
+            ]
+          },
+          "provenance": {
+            "kind": "modeled_estimate",
+            "version": "DE Update 188329",
+            "sourceRef": "replay:525844883,525842864,525822903:site_boar_edge",
+            "unit": "tiles",
+            "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位 TC 边缘至较近大型可引猎物开局坐标直线下界",
+            "summary": "6 个出生位实测 TC 至较近大型可引猎物直线下界为 14.58 / 15.31 / 15.89 格。",
+            "assumptions": [
+              "取自 3 场官方排位录像 6 个出生位 TC（4×4）至较近大型可引猎物开局坐标点的欧氏直线下界。",
+              "尚不足 30 局多种子统计分位，不含猎物走动与引猪微操绕行。"
+            ]
+          }
+        }
+      },
+      "goldPositionSamples": {
+        "status": "unknown",
+        "unit": "tiles",
+        "wallThicknessTiles": 0,
+        "version": "DE Update 188329",
+        "matchIds": [
+          "525844883",
+          "525842864",
+          "525822903"
+        ],
+        "sampleMatchCount": 3,
+        "isMultiSeedCalibrated": false,
+        "reason": "仅收录 3 场官方排位录像 6 个出生位的主金轴向投影参照读数（4 前 2 背），尚不足 30 局以上多种子统计分布，不输出前金概率或被压风险评分。",
+        "axisNoteZh": "以己方城镇中心指向敌方城镇中心为正向，主金簇中心在该轴上的有符号投影正值为前向、负值为背向；仅作 3 局方向参照。",
+        "samples": [
+          {
+            "matchId": "525844883",
+            "slot": "P1",
+            "role": "solo",
+            "referenceOpponentSlot": "P2",
+            "axialProjectionTiles": 12.56,
+            "classification": "forward"
+          },
+          {
+            "matchId": "525844883",
+            "slot": "P2",
+            "role": "solo",
+            "referenceOpponentSlot": "P1",
+            "axialProjectionTiles": -2.99,
+            "classification": "back"
+          },
+          {
+            "matchId": "525842864",
+            "slot": "P1",
+            "role": "solo",
+            "referenceOpponentSlot": "P2",
+            "axialProjectionTiles": 11.15,
+            "classification": "forward"
+          },
+          {
+            "matchId": "525842864",
+            "slot": "P2",
+            "role": "solo",
+            "referenceOpponentSlot": "P1",
+            "axialProjectionTiles": -2.97,
+            "classification": "back"
+          },
+          {
+            "matchId": "525822903",
+            "slot": "P1",
+            "role": "solo",
+            "referenceOpponentSlot": "P2",
+            "axialProjectionTiles": 5.7,
+            "classification": "forward"
+          },
+          {
+            "matchId": "525822903",
+            "slot": "P2",
+            "role": "solo",
+            "referenceOpponentSlot": "P1",
+            "axialProjectionTiles": 12.25,
+            "classification": "forward"
+          }
+        ],
+        "provenance": {
+          "kind": "unknown",
+          "version": "DE Update 188329",
+          "sourceRef": "unmeasured; sample:replay:525844883,525842864,525822903:all_slots",
+          "unit": "tiles",
+          "conditions": "1v1 Tiny 阿拉伯半岛 3 局 6 出生位主金前背轴向投影参照样本（未多种子校准）",
+          "summary": "仅收录 3 场官方排位录像 6 个出生位的主金轴向投影参照读数（4 前 2 背），不输出前金概率或被压风险评分。"
+        }
+      }
     }
   ]
 }

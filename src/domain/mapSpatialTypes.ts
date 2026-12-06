@@ -80,7 +80,7 @@ export interface MapSpatialRoute {
   readonly metric: DistanceMetric;
 }
 
-export interface MapGoldPositionSample {
+export interface ClosedMapGoldPositionSample {
   readonly slot: string;
   readonly role: MapPlayerRole;
   readonly referenceOpponentSlot: string;
@@ -93,19 +93,49 @@ export interface MapGoldPositionSample {
   readonly enemyFacingGateWallAcrossTiles: number;
 }
 
-export interface MapGoldPositionReferenceGroup {
+export interface OpenMapGoldPositionSample {
+  readonly matchId: string;
+  readonly slot: string;
+  readonly role: MapPlayerRole;
+  readonly referenceOpponentSlot: string;
+  readonly centroid?: { readonly x: number; readonly y: number };
+  readonly axialProjectionTiles: number;
+  readonly classification: 'forward' | 'back';
+}
+
+export type MapGoldPositionSample = ClosedMapGoldPositionSample | OpenMapGoldPositionSample;
+
+export interface ClosedMapGoldPositionReferenceGroup {
   readonly status: 'unknown';
   readonly unit: 'tiles';
   readonly wallThicknessTiles: number;
   readonly version: string;
   readonly matchId: string;
+  readonly matchIds?: never;
   readonly sampleMatchCount: number;
   readonly isMultiSeedCalibrated: boolean;
   readonly reason: string;
   readonly axisNoteZh: string;
-  readonly samples: readonly MapGoldPositionSample[];
+  readonly samples: readonly ClosedMapGoldPositionSample[];
   readonly provenance: Provenance & { kind: 'unknown' };
 }
+
+export interface OpenMapGoldPositionReferenceGroup {
+  readonly status: 'unknown';
+  readonly unit: 'tiles';
+  readonly wallThicknessTiles: 0;
+  readonly version: string;
+  readonly matchId?: never;
+  readonly matchIds: readonly string[];
+  readonly sampleMatchCount: number;
+  readonly isMultiSeedCalibrated: boolean;
+  readonly reason: string;
+  readonly axisNoteZh: string;
+  readonly samples: readonly OpenMapGoldPositionSample[];
+  readonly provenance: Provenance & { kind: 'unknown' };
+}
+
+export type MapGoldPositionReferenceGroup = ClosedMapGoldPositionReferenceGroup | OpenMapGoldPositionReferenceGroup;
 
 export interface ResolveSpatialDistanceInput {
   readonly mapId: string;

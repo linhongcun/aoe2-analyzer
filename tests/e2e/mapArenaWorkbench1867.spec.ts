@@ -150,17 +150,17 @@ test('#1867 脏 rtech=201 直点复制闭环、82 图零冷载分包与 390px �
     if (msg.type() === 'error') errors.push(msg.text());
   });
 
-  // 1. 82 张普通地图（阿拉伯）零请求工作台与 relicIncome 数据分包（R2 P2-2）
-  const arabiaJs: string[] = [];
+  // 1. 未建模普通地图（黑森林）零请求工作台与 relicIncome 数据分包（R2 P2-2）
+  const unmodeledJs: string[] = [];
   page.on('request', (req) => {
-    if (req.url().endsWith('.js')) arabiaJs.push(req.url());
+    if (req.url().endsWith('.js')) unmodeledJs.push(req.url());
   });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('./#/maps?map=arabia');
+  await page.goto('./#/maps?map=black-forest');
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+  await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'black-forest');
   await expect(page.getByTestId('map-physical-workbench')).toHaveCount(0);
-  expect(arabiaJs.some((u) => u.includes('MapPhysicalWorkbench') || u.includes('relicIncome'))).toBe(false);
+  expect(unmodeledJs.some((u) => u.includes('MapPhysicalWorkbench') || u.includes('relicIncome'))).toBe(false);
 
   // 2. 打开含脏 rtech=201 链接不改控件直接点复制分析链接 -> 输出规范化的 rtech=199,200（R2 P2-1）
   await page.evaluate(() => {
@@ -197,15 +197,15 @@ test('#1867 脏 rtech=201 直点复制闭环、82 图零冷载分包与 390px �
   await page.getByRole('button', { name: /复制分析链接/ }).click();
   await expect(page.getByRole('textbox', { name: '完整分析链接' })).toHaveValue(/rtech=199%2C200/);
 
-  // 3. 390px 外部带参竞技场点击「返回目录」替换为洁净 #/maps、焦点回「竞技场 Arena」，切阿拉伯写洁净参数
+  // 3. 390px 外部带参竞技场点击「返回目录」替换为洁净 #/maps、焦点回「竞技场 Arena」，切未建模黑森林写洁净参数且零工作台
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/maps?map=arena&civ=Spanish&age=3&seed=min');
   await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
   await page.getByRole('button', { name: '返回目录', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps$/);
   await expect(page.getByRole('button', { name: '竞技场 Arena', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
-  await expect(page).toHaveURL(/#\/maps\?map=arabia$/);
+  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
   await expect(page.getByTestId('map-physical-workbench')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

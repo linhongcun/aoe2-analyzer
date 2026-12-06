@@ -36,7 +36,7 @@ export interface MapWorkbenchControlsProps {
 
 export function MapWorkbenchControls({ capabilities, state, actions, herdPresets, showHerdChoice, civNotices, liveNotice }: MapWorkbenchControlsProps) {
   const activeSpec = MAP_RANKED_SIZE_SPECS[state.size];
-  const seedLabelText = capabilities.isTeamSize ? '单局同角色档位' : '随机生成档位';
+  const seedLabelText = capabilities.isOpenMap ? '样本档位' : capabilities.isTeamSize ? '单局同角色档位' : '随机生成档位';
   const showScoutRow = showHerdChoice || capabilities.supportsGoldposScout;
   const isSingleScout = Number(showHerdChoice) + Number(capabilities.supportsGoldposScout) === 1;
 
@@ -57,6 +57,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
                   type="button"
                   className={active ? 'on' : undefined}
                   aria-pressed={active}
+                  aria-disabled={!available ? true : undefined}
                   disabled={!available}
                   onClick={() => actions.switchSize(sz)}
                 >
@@ -189,9 +190,11 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
               </div>
             )}
             <p className="note map-wb-scout-note">
-              {capabilities.isTeamSize
-                ? '前金/背金按当前对位敌家轴线判断；切换规模、站位或敌方目标会自动重置为「未侦察」。单局三档对应同角色实测最小/中位/最大下界。'
-                : '按这一局看到的选。前金：敌方主金刷在朝你一侧的墙内；背金：刷在背对你的一侧。没侦察到就留在「未侦察」，压金结论会带前提。'}
+              {capabilities.isOpenMap
+                ? '3 局 6 出生位实测下界（最小 / 中位 / 最大），非 30 局以上全量排位分位，不含树林与地形绕行。起始牲畜对应 Arabia.rms 常规 8 羊（4+2+2）与肥牲畜 7 牛（3+2+2）两支变体。'
+                : capabilities.isTeamSize
+                  ? '前金/背金按当前对位敌家轴线判断；切换规模、站位或敌方目标会自动重置为「未侦察」。单局三档对应同角色实测最小/中位/最大下界。'
+                  : '按这一局看到的选。前金：敌方主金刷在朝你一侧的墙内；背金：刷在背对你的一侧。没侦察到就留在「未侦察」，压金结论会带前提。'}
             </p>
           </div>
         </div>
