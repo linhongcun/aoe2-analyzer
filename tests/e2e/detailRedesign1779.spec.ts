@@ -218,8 +218,11 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     await expect(franksPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 14 名村民');
     await expect(franksPreview.locator('[data-t="usp-warn"]')).toContainText('部分经济机制未计入，详见持续生产。');
 
-    // 5. 未选文明通用基准（不伪造默认文明）：骑士 38 与游侠 569
-    for (const route of ['/unit/38', '/unit/569']) {
+    // 5. 未选文明通用基准（卡片保持通用基准，持续生产入口默认按合法文明带参）：骑士 38 与游侠 569
+    for (const [route, expectedHref] of [
+      ['/unit/38', '#/production?civ=Franks&age=3&walk=3&farm=1&techs=&rows=38%3A101%3A1'],
+      ['/unit/569', '#/production?civ=Franks&age=4&walk=3&farm=1&techs=&rows=569%3A101%3A1'],
+    ] as const) {
       await openAt(page, route, 'light');
       await expect(page.locator('[data-t="unit-batch-preview"]')).toHaveCount(0);
       await expect(page.locator('[data-t="unit-aside-train-total"]')).toHaveCount(0);
@@ -227,7 +230,9 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
       await expect(genericPreview).toBeVisible();
       await expect(genericPreview.locator('[data-t="usp-basis"]')).toContainText('通用基准（未选文明）');
       await expect(genericPreview.locator('[data-t="unit-sustained-total"]')).toContainText('共 14 名村民');
-      await expect(page.locator('[data-t="unit-aside-production"]')).toHaveAttribute('href', '#/production');
+      await expect(page.locator('[data-t="unit-aside-production"]')).toHaveAttribute('href', expectedHref);
+      await expect(page.locator('[data-t="unit-aside-production-default"]')).toContainText('默认按');
+      await expect(page.locator('[data-t="unit-aside-production-default"]')).toContainText('法兰克');
     }
 
     // 6. 成对训练单位（图皮黑檀木步弓手 2579）
@@ -243,7 +248,9 @@ test.describe('#1779 详情页族与共享详情骨架核心验收', () => {
     // 7. 边界隐藏：不可训练（阿兹特克骑士）、子形态（下马保加利亚骑兵 1252）与库曼雇佣精锐钦察（1260）
     await openAt(page, '/unit/38?civ=Aztecs', 'light');
     await expect(page.locator('[data-t="unit-sustained-preview"]')).toHaveCount(0);
-    await expect(page.locator('[data-t="unit-aside-production"]')).toHaveAttribute('href', '#/production');
+    await expect(page.locator('[data-t="unit-aside-production"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-aside-production-blocked"]')).toBeVisible();
+    await expect(page.locator('[data-t="unit-aside-production-bare"]')).toHaveAttribute('href', '#/production');
 
     await openAt(page, '/unit/1252', 'light');
     await expect(page.locator('[data-t="unit-sustained-preview"]')).toHaveCount(0);

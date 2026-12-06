@@ -2,6 +2,7 @@ import { civByEn, type Core } from '../../../data';
 import { unitAvailable } from '../../../domain/unitAvailability';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Trees, Unit } from '../../../domain/types';
+import { openUnitCivFrom } from '../unitCivGuide';
 
 export { AGE_ZH };
 
@@ -39,7 +40,7 @@ export function PkAvailability({
       <p className="ud-reverse-pk-warning" role="status">
         请先补齐双方文明；不会自动选择文明。
         {!targetCiv && (
-          <button type="button" className="ud-btn" onClick={() => focusPicker('unitciv')}>
+          <button type="button" className="ud-btn" onClick={(event) => openUnitCivFrom('unit-reverse-title', event.currentTarget)}>
             选择本单位文明
           </button>
         )}

@@ -35,15 +35,6 @@
   margin: 0;
   border: 0;
 }
-.ud-core-civ-pick {
-  display: inline-flex;
-  min-width: 0;
-  border-radius: var(--radius-md);
-}
-.ud-core-civ-pick.is-guided .cp-trigger {
-  border-color: var(--color-accent);
-  box-shadow: var(--focus-ring);
-}
 .ud-core-modes,
 .ud-core-ages {
   display: grid;

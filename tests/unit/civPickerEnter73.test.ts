@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { civs } from '../../src/data';
-import { CivPicker, civMatches, enterTarget } from '../../src/shared/ui/CivPicker';
+import { CivPicker, civMatches, enterTarget, type CivPickerCloseReason } from '../../src/shared/ui/CivPicker';
 
 /** #73：Enter 只能选中匹配当前输入的文明，或什么都不选 */
 const all = [{ en: '' }, ...civs.map((c) => ({ en: c.en, c }))];
@@ -32,13 +32,21 @@ describe('#73 enterTarget', () => {
   });
 });
 
-function mountCivPicker(props: { restoreFocusOnSelect?: boolean; onChange?: (en: string) => void }) {
+function mountCivPicker(props: {
+  restoreFocusOnSelect?: boolean;
+  none?: string;
+  onChange?: (en: string) => void;
+  onClose?: (reason: CivPickerCloseReason) => void;
+}) {
+  const events: string[] = [];
   let btnFocusCalls = 0;
   let inputFocusCalls = 0;
+  const docListeners = new Map<string, Set<(e: unknown) => void>>();
   const triggerNode = {
-    contains: () => false,
+    contains: (node: unknown) => node === triggerNode,
     focus: () => {
       btnFocusCalls += 1;
+      events.push('focus');
     },
   };
   const inputNode = {
@@ -47,16 +55,26 @@ function mountCivPicker(props: { restoreFocusOnSelect?: boolean; onChange?: (en:
       inputFocusCalls += 1;
     },
   };
+  const maskNode = {
+    contains: (node: unknown) => node === maskNode,
+  };
   const panelNode = {
-    contains: () => true,
+    contains: (node: unknown) => node === panelNode || node === inputNode,
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  vi.stubGlobal('document', {
-    activeElement: inputNode,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  });
+  const docMock = {
+    activeElement: inputNode as unknown,
+    addEventListener: vi.fn((type: string, fn: (e: unknown) => void) => {
+      const set = docListeners.get(type) ?? new Set();
+      set.add(fn);
+      docListeners.set(type, set);
+    }),
+    removeEventListener: vi.fn((type: string, fn: (e: unknown) => void) => {
+      docListeners.get(type)?.delete(fn);
+    }),
+  };
+  vi.stubGlobal('document', docMock);
   let renderer!: ReactTestRenderer;
   act(() => {
     renderer = create(
@@ -64,14 +82,22 @@ function mountCivPicker(props: { restoreFocusOnSelect?: boolean; onChange?: (en:
         id: 'test-civ',
         label: '测试文明',
         value: '',
-        emptyText: '跳到文明…',
+        none: props.none,
+        emptyText: props.none ? undefined : '跳到文明…',
         restoreFocusOnSelect: props.restoreFocusOnSelect,
         onChange: props.onChange ?? (() => {}),
+        onClose: props.onClose
+          ? (reason) => {
+              events.push(`close:${reason}`);
+              props.onClose?.(reason);
+            }
+          : undefined,
       }),
       {
         createNodeMock(element) {
           if (element.type === 'button' && element.props.id === 'test-civ') return triggerNode;
           if (element.type === 'input' && element.props.className === 'cp-q') return inputNode;
+          if (element.type === 'div' && element.props.className === 'cp-mask') return maskNode;
           if (element.type === 'div' && element.props.className === 'cp-panel') return panelNode;
           return null;
         },
@@ -81,11 +107,18 @@ function mountCivPicker(props: { restoreFocusOnSelect?: boolean; onChange?: (en:
   return {
     renderer,
     inputNode,
+    maskNode,
+    docMock,
+    events,
+    dispatchDoc: (type: string, event: unknown) => {
+      for (const fn of [...(docListeners.get(type) ?? [])]) fn(event);
+    },
     getBtnFocusCalls: () => btnFocusCalls,
     getInputFocusCalls: () => inputFocusCalls,
     resetFocusCalls: () => {
       btnFocusCalls = 0;
       inputFocusCalls = 0;
+      events.length = 0;
     },
   };
 }
@@ -186,5 +219,92 @@ describe('CivPicker restoreFocusOnSelect 焦点契约', () => {
     });
     expect(h.getBtnFocusCalls()).toBe(4);
     expect(picked).toEqual([]);
+  });
+});
+
+describe('CivPicker onClose 四类关闭回调契约', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('不传 onClose 时点击与取消行为完全不变', () => {
+    const picked: string[] = [];
+    const h = mountCivPicker({ none: '不指定', onChange: (en) => picked.push(en) });
+    const trigger = () => h.renderer.root.findByProps({ id: 'test-civ', className: 'cp-trigger' });
+    act(() => trigger().props.onClick());
+    act(() => h.renderer.root.findByProps({ 'data-civ': '__none' }).props.onClick());
+    expect(picked).toEqual(['']);
+    expect(h.getBtnFocusCalls()).toBe(1);
+    act(() => trigger().props.onClick());
+    act(() => h.dispatchDoc('mousedown', { target: {} }));
+    expect(h.renderer.root.findAllByProps({ className: 'cp-panel' })).toHaveLength(0);
+    expect(h.getBtnFocusCalls()).toBe(1);
+  });
+
+  it('select / clear / cancel / outside 四类关闭各回调一次且在默认回焦之后执行', () => {
+    const reasons: CivPickerCloseReason[] = [];
+    const h = mountCivPicker({ none: '不指定', onClose: (reason) => reasons.push(reason) });
+    const trigger = () => h.renderer.root.findByProps({ id: 'test-civ', className: 'cp-trigger' });
+
+    // select：点击文明选项
+    act(() => trigger().props.onClick());
+    act(() => h.renderer.root.findByProps({ 'data-civ': 'Franks' }).props.onClick());
+    expect(reasons).toEqual(['select']);
+    expect(h.events).toEqual(['focus', 'close:select']);
+
+    // clear：点击「不指定」
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    act(() => h.renderer.root.findByProps({ 'data-civ': '__none' }).props.onClick());
+    expect(reasons).toEqual(['select', 'clear']);
+    expect(h.events).toEqual(['focus', 'close:clear']);
+
+    // cancel 1：弹层内 Esc（即使随后冒泡到 document 也不重复触发）
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    act(() => {
+      h.renderer.root.findByProps({ className: 'cp-panel' }).props.onKeyDown({ key: 'Escape', preventDefault: () => {} });
+      h.docMock.activeElement = null;
+      h.dispatchDoc('keydown', { key: 'Escape' });
+    });
+    expect(reasons.at(-1)).toBe('cancel');
+    expect(h.events).toEqual(['focus', 'close:cancel']);
+
+    // cancel 2：焦点在弹层外按 Esc
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    h.docMock.activeElement = null;
+    act(() => h.dispatchDoc('keydown', { key: 'Escape' }));
+    expect(h.events).toEqual(['focus', 'close:cancel']);
+
+    // cancel 3：关闭按钮 .cp-x
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    act(() => h.renderer.root.findByProps({ className: 'cp-x' }).props.onClick());
+    expect(h.events).toEqual(['focus', 'close:cancel']);
+
+    // cancel 4：点遮罩且原生 mousedown 冒泡到 document 时仅回调一次 cancel，不误报 outside
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    act(() => {
+      h.renderer.root.findByProps({ className: 'cp-mask' }).props.onMouseDown({ preventDefault: () => {} });
+      h.dispatchDoc('mousedown', { target: h.maskNode });
+    });
+    expect(h.events).toEqual(['focus', 'close:cancel']);
+
+    // cancel 5：再次点击触发器
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    act(() => trigger().props.onClick());
+    expect(h.events).toEqual(['focus', 'close:cancel']);
+
+    // outside：document 外部 mousedown，不回焦触发器，回调一次 outside
+    h.resetFocusCalls();
+    act(() => trigger().props.onClick());
+    act(() => h.dispatchDoc('mousedown', { target: { outside: true } }));
+    expect(h.renderer.root.findAllByProps({ className: 'cp-panel' })).toHaveLength(0);
+    expect(h.getBtnFocusCalls()).toBe(0);
+    expect(h.events).toEqual(['close:outside']);
+    expect(reasons).toEqual(['select', 'clear', 'cancel', 'cancel', 'cancel', 'cancel', 'cancel', 'outside']);
   });
 });

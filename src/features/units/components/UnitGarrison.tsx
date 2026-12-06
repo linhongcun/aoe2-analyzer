@@ -4,8 +4,9 @@ import { civByEn, type Core } from '../../../data';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Trees } from '../../../domain/types';
 import { BuildingIcon } from '../../../shared/ui/art';
-import { CivPicker } from '../../../shared/ui/CivPicker';
+import { Icon } from '../../../shared/ui/Icon';
 import { unitGarrisonSummary, type UnitGarrisonHost } from '../garrisonSummary';
+import { openUnitCivFrom } from '../unitCivGuide';
 
 function GarrisonHost({ row }: { row: UnitGarrisonHost }) {
   const r = row.result;
@@ -73,7 +74,6 @@ export default function UnitGarrison({
   trees,
   unitId,
   civ,
-  onSelectCiv,
   error,
   pending,
   retry,
@@ -82,7 +82,6 @@ export default function UnitGarrison({
   trees: Trees | null;
   unitId: number;
   civ: string;
-  onSelectCiv?: (en: string) => void;
   error: boolean;
   pending: boolean;
   retry: () => void;
@@ -93,15 +92,25 @@ export default function UnitGarrison({
   const name = unit?.zh ?? '本单位';
   return (
     <section className="ud-section" id="unit-garrison" aria-labelledby="unit-garrison-title">
-      <h2 id="unit-garrison-title">驻军</h2>
+      <h2 id="unit-garrison-title" tabIndex={-1}>
+        驻军
+      </h2>
       {!civ ? (
         <div className="ud-garrison-empty">
           <div className="ud-garrison-empty-copy">
             <p className="ud-garrison-empty-title">选择文明后查看{name}的驻军建筑与火力结果</p>
-            <p className="ud-kicker">仅列出可训练{name}的文明；选中后将同步更新本页顶部文明上下文（?civ=）。</p>
+            <p className="ud-kicker">文明在页顶统一选择，选好后会回到这里。</p>
           </div>
-          {onSelectCiv && unit && unit.civs.length > 0 && (
-            <CivPicker id="garrison-civ" label="选择文明查看驻军" value="" allowed={unit.civs} onChange={onSelectCiv} emptyText="选择文明" />
+          {unit && unit.civs.length > 0 && (
+            <button
+              type="button"
+              className="ud-btn ud-civ-guide-btn"
+              data-t="unit-garrison-civ-guide"
+              onClick={(event) => openUnitCivFrom('unit-garrison-title', event.currentTarget)}
+            >
+              <Icon name="arrow-up" />
+              选择文明
+            </button>
           )}
         </div>
       ) : !summary ? (

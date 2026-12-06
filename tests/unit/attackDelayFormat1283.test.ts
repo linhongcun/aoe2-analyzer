@@ -87,8 +87,8 @@ describe('#1283 ConversionTarget 按需紧凑态分流', () => {
   });
 });
 
-describe('#1283 UnitGarrison 未选文明就地选择器', () => {
-  it('未选文明且传入 onSelectCiv 时渲染就地 CivPicker 且不输出建筑预览链接', () => {
+describe('UnitGarrison 未选文明跨区引导', () => {
+  it('未选文明时不再渲染就地选择器，改为跨区引导按钮且不输出建筑预览链接', () => {
     const markup = renderToStaticMarkup(
       createElement(
         StaticRouter,
@@ -98,16 +98,17 @@ describe('#1283 UnitGarrison 未选文明就地选择器', () => {
           trees,
           unitId: 569,
           civ: '',
-          onSelectCiv: vi.fn(),
           error: false,
           pending: false,
           retry: vi.fn(),
         }),
       ),
     );
-    expect(markup).toContain('id="garrison-civ"');
+    expect(markup).not.toContain('id="garrison-civ"');
+    expect(markup).toContain('data-t="unit-garrison-civ-guide"');
     expect(markup).toContain('选择文明后查看游侠的驻军建筑与火力结果');
-    expect(markup).toContain('仅列出可训练游侠的文明');
+    expect(markup).toContain('文明在页顶统一选择，选好后会回到这里。');
+    expect(markup).not.toContain('仅列出可训练游侠的文明');
     expect(markup).not.toContain('<a ');
     expect(markup).not.toContain('/building/');
   });

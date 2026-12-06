@@ -59,6 +59,7 @@ export interface UnitSustainedPreviewReady {
   readonly mode: 'civ' | 'generic';
   readonly civEn: string | null;
   readonly civZh: string | null;
+  readonly defaultProductionCiv: Pick<Civ, 'en' | 'zh'> | null;
   readonly age: number;
   readonly ageLabel: string;
   readonly buildingId: number;
@@ -119,7 +120,7 @@ function resolveRequiredUnlockTech(u: Unit, buildingId: number): number | undefi
 /**
  * 计算单位详情右栏「1 座主建筑不停出兵所需村民」摘要。
  * - 有确定可用文明（已选可训练文明，或未手选文明的单文明专属单位）：直接复用 calculateProduction 与 encodeProduction，与 #/production 逐位一致。
- * - 未指定文明的多文明通用单位：复用 gatherModel(age, '', { techIds: new Set(), walkTiles: 3, farmTiles: 1 }) 与 ratePerMinute 计算通用基准，不伪造默认文明深链。
+ * - 未指定文明的多文明通用单位：卡片数字维持通用基准（gatherModel + ratePerMinute），跳转链接按「优先法兰克，否则 u.civs[0]」+ 真实训练时代与必需解锁科技输出确定性合法带参。
  * - 子形态、不可训练文明、库曼雇佣精锐钦察（1260）、零费用/无效数据或树数据异常时静默返回 null。
  */
 export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): UnitSustainedPreviewResult | null {
@@ -207,6 +208,7 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
       mode: 'civ',
       civEn: effectiveCiv,
       civZh: civMeta.zh,
+      defaultProductionCiv: null,
       age,
       ageLabel: AGE_ZH[age] ?? String(age),
       buildingId,
@@ -223,7 +225,7 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
     };
   }
 
-  // 状态 2：未指定文明的多文明通用单位（不依赖 trees，首帧即展示，不伪造默认文明参数）
+  // 状态 2：未指定文明的多文明通用单位（卡片数字不依赖 trees 首帧即展示通用基准；持续生产入口带合法默认文明参数）
   if (context || u.civs.length <= 1) return null;
 
   const buildingId = preferredTrainingBuilding(u);
@@ -265,11 +267,53 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
   const buildingName = resolveBuildingName(core, buildingId, u.bz);
   if (!buildingName) return null;
 
+  const defaultCivEn = u.civs.includes(DEFAULT_PRODUCTION.civ) ? DEFAULT_PRODUCTION.civ : u.civs[0];
+  const defaultCivMeta = defaultCivEn ? civByEn(defaultCivEn) : undefined;
+  let productionConfig: ProductionConfig | null = null;
+  let productionHref = '/production';
+  let defaultProductionCiv: Pick<Civ, 'en' | 'zh'> | null = null;
+
+  if (defaultCivEn && defaultCivMeta) {
+    const linkAge = clampAge(trainingUnitAge(defaultCivEn, u.id, u.age), routeAge);
+    const preferredForDefault = preferredTrainingBuilding(u, defaultCivEn);
+    const candidateUnlockTech =
+      resolveRequiredUnlockTech(u, preferredForDefault) ?? (u.b !== preferredForDefault ? resolveRequiredUnlockTech(u, u.b) : undefined);
+
+    let linkBuildingId: number | null = preferredForDefault;
+    if (trees) {
+      const probeConfig: ProductionConfig = {
+        civ: defaultCivEn,
+        age: linkAge,
+        techs: candidateUnlockTech !== undefined ? [candidateUnlockTech] : [],
+        walk: DEFAULT_PRODUCTION.walk,
+        farm: DEFAULT_PRODUCTION.farm,
+        rows: [],
+      };
+      const validBuildings = productionBuildings({ core, trees }, probeConfig, u);
+      linkBuildingId = validBuildings.length === 0 ? null : validBuildings.includes(preferredForDefault) ? preferredForDefault : validBuildings[0]!;
+    }
+
+    if (linkBuildingId !== null) {
+      const linkUnlockTech = resolveRequiredUnlockTech(u, linkBuildingId);
+      productionConfig = {
+        civ: defaultCivEn,
+        age: linkAge,
+        techs: linkUnlockTech !== undefined ? [linkUnlockTech] : [],
+        walk: DEFAULT_PRODUCTION.walk,
+        farm: DEFAULT_PRODUCTION.farm,
+        rows: [{ unit: u.id, building: linkBuildingId, count: DEFAULT_PRODUCTION_COUNT }],
+      };
+      productionHref = `/production?${encodeProduction(productionConfig)}`;
+      defaultProductionCiv = { en: defaultCivMeta.en, zh: defaultCivMeta.zh };
+    }
+  }
+
   return {
     kind: 'ready',
     mode: 'generic',
     civEn: null,
     civZh: null,
+    defaultProductionCiv,
     age,
     ageLabel: AGE_ZH[age] ?? String(age),
     buildingId,
@@ -281,7 +325,7 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
     trainCount,
     perMinute,
     hasEcoWarnings: false,
-    productionConfig: null,
-    productionHref: '/production',
+    productionConfig,
+    productionHref,
   };
 }

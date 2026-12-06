@@ -155,16 +155,17 @@ test('#1283 页内跳转条顺序与正文可见章节自上而下完全一致',
   }
 });
 
-test('#1283 驻军空态就地 CivPicker 不溢屏、仅列可训练文明并同步更新全局上下文', async ({ page }) => {
+test('#1283 驻军空态跨区引导页顶 CivPicker 不溢屏、仅列可训练文明并回焦驻军标题', async ({ page }) => {
   for (const width of [1280, 901, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/unit/569');
     const garrison = page.locator('#unit-garrison');
-    const trigger = garrison.locator('#garrison-civ');
-    await expect(trigger).toBeVisible();
-    await trigger.scrollIntoViewIfNeeded();
-    await trigger.click();
-    const panel = page.getByRole('dialog', { name: '选择文明查看驻军', exact: true });
+    await expect(garrison.locator('#garrison-civ')).toHaveCount(0);
+    const guideBtn = garrison.locator('[data-t="unit-garrison-civ-guide"]');
+    await expect(guideBtn).toBeVisible();
+    await guideBtn.scrollIntoViewIfNeeded();
+    await guideBtn.click();
+    const panel = page.getByRole('dialog', { name: '选择文明', exact: true });
     await expect(panel).toBeVisible();
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.x).toBeGreaterThanOrEqual(0);
@@ -177,7 +178,8 @@ test('#1283 驻军空态就地 CivPicker 不溢屏、仅列可训练文明并同
       await expect(page).toHaveURL(/#\/unit\/569\?civ=Franks$/u);
       await expect(page.locator('#unitciv')).toHaveAttribute('data-value', 'Franks');
       await expect(garrison.locator('.ud-garrison-list li').first()).toBeVisible();
-      await expect(garrison.locator('#garrison-civ')).toHaveCount(0);
+      await expect(garrison.locator('[data-t="unit-garrison-civ-guide"]')).toHaveCount(0);
+      await expect(page.locator('#unit-garrison-title')).toBeFocused();
     } else {
       await page.keyboard.press('Escape');
     }

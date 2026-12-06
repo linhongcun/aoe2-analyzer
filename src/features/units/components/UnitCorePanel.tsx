@@ -4,8 +4,8 @@ import { makeSimContext } from '../../../domain/simulator';
 import type { Civ, Tech, Trees, Unit, UnitForm } from '../../../domain/types';
 import { buildUnitCorePreview, type UnitCoreMode, type UnitCorePreviewResult } from '../../../domain/unitCorePreview';
 import { AgeImg, CivIcon } from '../../../shared/ui/art';
-import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { openUnitCivFrom } from '../unitCivGuide';
 import { FormDifference } from './UnitForms';
 import { UnitCharge } from './UnitCharge';
 import { UnitCoreFooter } from './UnitCoreFooter';
@@ -116,12 +116,6 @@ export function UnitCorePanel({
     if (invalidCombatProjection && mode !== 'base') return;
     setModeState({ familyId: base.id, mode: mode as UnitCoreMode });
   };
-  const openCoreCivPicker = () => {
-    const trigger = document.getElementById('unit-core-civ');
-    if (!trigger) return;
-    trigger.focus();
-    if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
-  };
   const lockedCiv = civByEn(isSingleCiv ? (u.civs[0] ?? '') : (effectiveCiv ?? ''));
   const guided = effectiveMode !== 'base' && !effectiveCiv && !cannotTrain && !invalidCombatProjection;
 
@@ -129,6 +123,7 @@ export function UnitCorePanel({
   if (invalidCombatProjection) {
     banner = (
       <Banner
+        key="unit-core-invalid"
         tone="bad"
         icon="triangle-alert"
         role="alert"
@@ -140,6 +135,7 @@ export function UnitCorePanel({
     const ownerCiv = u.civs[0];
     banner = (
       <Banner
+        key="unit-core-cannot-train"
         tone="warn"
         icon="triangle-alert"
         role="alert"
@@ -149,11 +145,12 @@ export function UnitCorePanel({
           <button
             type="button"
             className="ud-btn"
-            onClick={() => {
+            data-t="unit-core-civ-fix"
+            onClick={(event) => {
               if (isSingleCiv) {
                 if (ownerCiv) setCiv(ownerCiv);
               } else {
-                openCoreCivPicker();
+                openUnitCivFrom('unit-core-title', event.currentTarget);
               }
             }}
           >
@@ -169,6 +166,7 @@ export function UnitCorePanel({
   } else if (guided) {
     banner = (
       <Banner
+        key="unit-core-guide"
         tone="info"
         icon="info"
         role="status"
@@ -179,8 +177,14 @@ export function UnitCorePanel({
         }
         dataT="unit-core-guide"
         action={
-          <button type="button" className="ud-btn" onClick={openCoreCivPicker}>
-            选择可用文明
+          <button
+            type="button"
+            className="ud-btn ud-civ-guide-btn"
+            data-t="unit-core-civ-guide"
+            onClick={(event) => openUnitCivFrom('unit-core-title', event.currentTarget)}
+          >
+            <Icon name="arrow-up" />
+            选择文明
           </button>
         }
       >
@@ -190,6 +194,7 @@ export function UnitCorePanel({
   } else if (effectiveMode !== 'base' && treesError) {
     banner = (
       <Banner
+        key="unit-core-trees-error"
         tone="bad"
         icon="circle-alert"
         role="alert"
@@ -206,7 +211,14 @@ export function UnitCorePanel({
     );
   } else if (effectiveMode !== 'base' && (treesPending || !trees)) {
     banner = (
-      <Banner tone="info" icon="refresh-cw" role="status" title="正在加载文明科技树，稍后自动显示计算结果" dataT="unit-core-trees-loading">
+      <Banner
+        key="unit-core-trees-loading"
+        tone="info"
+        icon="refresh-cw"
+        role="status"
+        title="正在加载文明科技树，稍后自动显示计算结果"
+        dataT="unit-core-trees-loading"
+      >
         加载完成前，下方暂保留目录基础属性。
       </Banner>
     );
@@ -216,28 +228,15 @@ export function UnitCorePanel({
     <div className="ud-stats">
       <div className="ud-core-head">
         <div className="ud-core-title-group">
-          <h2>核心属性</h2>
-          {isSingleCiv ? (
-            lockedCiv ? (
-              <span className="ud-core-civ-badge" data-t="unit-core-civ-badge">
-                <CivIcon c={lockedCiv} alt="" />
-                <span>{lockedCiv.zh}</span>
-              </span>
-            ) : null
-          ) : (
-            <span className={guided ? 'ud-core-civ-pick is-guided' : 'ud-core-civ-pick'}>
-              <CivPicker
-                id="unit-core-civ"
-                label="可用文明"
-                emptyText="选择文明"
-                hideEmptyIcon
-                compactTrigger
-                allowed={u.civs}
-                value={canTrain && context ? context.en : ''}
-                onChange={setCiv}
-              />
+          <h2 id="unit-core-title" tabIndex={-1}>
+            核心属性
+          </h2>
+          {lockedCiv ? (
+            <span className="ud-core-civ-badge" data-t="unit-core-civ-badge">
+              <CivIcon c={lockedCiv} alt="" />
+              <span>{lockedCiv.zh}</span>
             </span>
-          )}
+          ) : null}
         </div>
         <div className="ud-core-modes" role="radiogroup" aria-label="属性视图模式" data-t="unit-core-modes">
           {MODES.map((mode) => {
