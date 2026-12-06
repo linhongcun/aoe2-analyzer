@@ -187,9 +187,10 @@ test('Issue 1482 PK 札甲 / 野战军 / 虹吸管（含 0% 准确度共存）/ 
   await expect(card).not.toContainText('额外弹矢 · 哥瑟砍');
   await expect(card.locator('[data-t="pk-vg-line"]')).toHaveCount(2);
 
-  // 5) 女真 1948 楼船 + 霹雳炸弹（997）：保留固有「充能多箭齐射」+「额外弹矢 · 霹雳炸弹」+「直线穿透」，零重复科技充能胶囊
+  // 5) 女真 1948 楼船 + 霹雳炸弹（997）：保留固有「充能多箭齐射」+「额外弹矢 · 霹雳炸弹」，无直线穿透误报且零重复科技充能胶囊
   await openHash(page, '/duel?a=1948.Jurchens.4.997.&b=532.Japanese.4.f.&m=1', 1280, 'light');
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['充能多箭齐射', '额外弹矢 · 霹雳炸弹', '直线穿透']);
+  await expect(card.locator('.pk-unm-pill')).toHaveText(['充能多箭齐射', '额外弹矢 · 霹雳炸弹']);
+  await expect(card).not.toContainText('直线穿透');
 
   expect(errors).toEqual([]);
 });

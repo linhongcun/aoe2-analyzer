@@ -133,7 +133,7 @@ describe('Issue 1482 近战伤害反弹（a:118）与科技充能（a:59–62）
       age: 4,
       selectedTechs: [techById[199]!, techById[200]!, techById[201]!, techById[377]!, techById[997]!],
     });
-    expect(louWithAll.map((m) => m.pill)).toEqual(['充能多箭齐射', '额外弹矢 · 霹雳炸弹', '直线穿透']);
+    expect(louWithAll.map((m) => m.pill)).toEqual(['充能多箭齐射', '额外弹矢 · 霹雳炸弹']);
     expect(louWithAll.filter((m) => m.kind === 'charge')).toHaveLength(1);
 
     for (const uid of [2705, 2706]) {

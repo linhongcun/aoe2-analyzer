@@ -58,8 +58,8 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     expect(techById[1379]!.en).toBe('Malon');
     expect(Object.keys(DAT.projectilePassThrough ?? {}).sort()).toEqual([techById[1379]!.en, techById[902]!.en]);
     expect(DAT.projectilePassThrough).toEqual({
-      Malon: { units: [6, 7, 185, 2569, 2571], buildings: [] },
-      Pirotechnia: { units: [5], buildings: [] },
+      Malon: { units: [6, 7, 185, 2569, 2571], buildings: [], ratio: 0.3 },
+      Pirotechnia: { units: [5], buildings: [], ratio: 0.15 },
     });
 
     // 3) Issue 1500 已将 a:24 额外伤害减免接入伤害核心：不再产出未建模提示，改由 simulate(...).bdr 精确命中孟加拉 6 象兵与西西里 27 陆军
@@ -201,7 +201,8 @@ describe('Issue 1446 单位 PK 未建模提示补齐（a:24 / 单位固有回血
     expect(resolvedForm.rawTarget?.regenRate).toBeUndefined();
 
     // 5) 零内部字段名泄漏（全库 248 单位 + 本单 902/1379 + 孟加拉/西西里）
-    const forbidden = /a:24|a:109|rear_attack_modifier|regenRate|projectilePassThrough|hit_mode|combatAbility|action_type/i;
+    const forbidden =
+      /a:24|a:109|rear_attack_modifier|regenRate|projectilePassThroughRatio|projectilePassThrough|hit_mode|vanish_mode|smart_mode|combatAbility|action_type/i;
     for (const u of units) {
       for (const civ of [
         ...new Set([u.civs[0]!, ...(u.civs.includes('Bengalis') ? ['Bengalis'] : []), ...(u.civs.includes('Sicilians') ? ['Sicilians'] : [])]),

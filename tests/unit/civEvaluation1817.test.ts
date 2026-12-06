@@ -355,7 +355,7 @@ describe('Issue 1817 AC-5 slice invariants, rubric, and byte-stable boundaries',
     }
     expect(deltaCells).toBe(1176);
     const navalHashes: Record<string, string> = {
-      'civ_evaluation_naval_a4.json': 'ffe08f7329f6b92b34aa4b91feffea86926d455c20be50e143af91d77e99a2f6',
+      'civ_evaluation_naval_a4.json': 'e9137a175f544b01594e4dff4c7ea4917571bc9874a98e5f5ba712541e907377',
       'civ_evaluation_naval_a3.json': 'e0e758d72683bc5fb5c4d1ac34dec602db0f8b753729a1730dc21f6ab780d13f',
       'civ_evaluation_naval_a2.json': '7abae25e2ff001457ef53c60c7f89ae109fb8a5f72e19ab1790bea633976449d',
     };

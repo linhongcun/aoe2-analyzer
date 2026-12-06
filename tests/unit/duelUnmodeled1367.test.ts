@@ -155,7 +155,7 @@ describe('#1367 单位 PK 补齐 combatAbility 与投射物穿透驱动的未建
       ]);
     }
 
-    // 4) 直线穿透（主投射物 hit_mode === 1：精确 10 单位）
+    // 4) 直线穿透（主投射物 HitMode === 1 && (VanishMode & 1) !== 0：精确 9 单位；1948 楼船已校准移除）
     for (const [uid, civ] of [
       [279, 'Britons'],
       [542, 'Celts'],
@@ -174,7 +174,7 @@ describe('#1367 单位 PK 补齐 combatAbility 与投射物穿透驱动的未建
         },
       ]);
     }
-    expect(detectUnitUnmodeled({ unit: byId[1948]!, civ: 'Chinese', age: 4, selectedTechs: [] }).map((m) => m.pill)).toEqual(['充能多箭齐射', '直线穿透']);
+    expect(detectUnitUnmodeled({ unit: byId[1948]!, civ: 'Chinese', age: 4, selectedTechs: [] }).map((m) => m.pill)).toEqual(['充能多箭齐射']);
     expect(detectUnitUnmodeled({ unit: byId[1962]!, civ: 'Shu', age: 4, selectedTechs: [] }).map((m) => m.pill)).toEqual([
       '多弹丸 / 副弹丸',
       '可切换形态',
@@ -280,12 +280,10 @@ describe('#1367 单位 PK 补齐 combatAbility 与投射物穿透驱动的未建
     expect(detectUnitUnmodeled({ unit: byId[1948]!, civ: 'Jurchens', age: 4, selectedTechs: [techById[997]!] }).map((m) => m.pill)).toEqual([
       '充能多箭齐射',
       '额外弹矢 · 霹雳炸弹',
-      '直线穿透',
     ]);
     expect(detectUnitUnmodeled({ unit: byId[1948]!, civ: 'Wu', age: 4, selectedTechs: [techById[1081]!] }).map((m) => m.pill)).toEqual([
       '充能多箭齐射',
       '额外弹矢 · 卧虎',
-      '直线穿透',
     ]);
 
     // 合成 a:63 科技测试：授予 bit 4、set 0 清除 bit 128、32->96 等价光环不变签名
@@ -401,11 +399,12 @@ describe('#1367 单位 PK 补齐 combatAbility 与投射物穿透驱动的未建
     }
   });
 
-  it('副形态隔离：resolveUnitForm(CORE, 1980) 保留自身 combatAbility=2 与 projectilePassThrough=true，清除其余可选字段', () => {
+  it('副形态隔离：resolveUnitForm(CORE, 1980) 保留自身 combatAbility=2，清除 projectilePassThrough/Ratio 与其余可选字段', () => {
     const form1980 = resolveUnitForm(CORE, 1980);
     expect(form1980.rawTarget?.id).toBe(1980);
     expect(form1980.rawTarget?.combatAbility).toBe(2);
-    expect(form1980.rawTarget?.projectilePassThrough).toBe(true);
+    expect(form1980.rawTarget?.projectilePassThrough).toBeUndefined();
+    expect(form1980.rawTarget?.projectilePassThroughRatio).toBeUndefined();
     expect(form1980.rawTarget?.onHitEffect).toBeUndefined();
     expect(form1980.rawTarget?.damagedTargetBonus).toBeUndefined();
     expect(form1980.rawTarget?.lowHpTransform).toBeUndefined();
@@ -453,7 +452,7 @@ describe('#1367 单位 PK 补齐 combatAbility 与投射物穿透驱动的未建
 
     // 4) 全库 248 单位 + 典型科技输出文案绝不泄漏任何内部字段名
     const forbidden =
-      /combatAbility|hit_mode|action_type|a:109|a:24|break_off_combat|rear_attack_modifier|regenRate|projectilePassThrough|chargeTarget|charge_target/i;
+      /combatAbility|hit_mode|vanish_mode|smart_mode|action_type|a:109|a:24|break_off_combat|rear_attack_modifier|regenRate|projectilePassThroughRatio|projectilePassThrough|chargeTarget|charge_target/i;
     for (const u of units) {
       const list = detectUnitUnmodeled({ unit: u, civ: u.civs[0]!, age: 4, selectedTechs: [techById[579]!, techById[831]!] });
       for (const m of list) {

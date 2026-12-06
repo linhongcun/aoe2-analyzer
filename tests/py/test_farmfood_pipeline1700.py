@@ -26,7 +26,7 @@ class FarmFoodPipeline1700Test(unittest.TestCase):
 
     def test_dat_source_cache_version_and_export_fields(self):
         src = open(ROOT / 'scripts/dat_source.py').read()
-        self.assertIn('dat.v29.%s.json', src)
+        self.assertIn('dat.v30.%s.json', src)
         self.assertIn("'Resources': list(c.resources)", src)
         self.assertIn("'ResourceStorages': storages", src)
 

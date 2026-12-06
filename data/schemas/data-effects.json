@@ -310,9 +310,13 @@
               "minimum": 0
             },
             "uniqueItems": true
+          },
+          "ratio": {
+            "type": "number",
+            "exclusiveMinimum": 0
           }
         },
-        "required": ["units", "buildings"],
+        "required": ["units", "buildings", "ratio"],
         "additionalProperties": false
       },
       "propertyNames": {
