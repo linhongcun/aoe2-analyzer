@@ -1,6 +1,21 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+const SAXONS_STONE_NOTE = '资源点建成得石，利于早塔/防塔爆。石矿挖尽后，每 100 木建点固定换 10 石、35 食，不受市场涨价影响，支撑前线塔堡推进与修防。';
 const errors = new WeakMap<Page, string[]>();
+
+async function expectNowrap(region: Locator, pattern: RegExp) {
+  const host = region.locator('.nw').filter({ hasText: pattern }).first();
+  await expect(host).toBeVisible();
+  const metrics = await host.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+    const style = getComputedStyle(el);
+    return { lines: lines.size, nowrap: style.whiteSpace === 'nowrap' || style.whiteSpace === 'pre' };
+  });
+  expect(metrics.lines).toBeLessThanOrEqual(1);
+  expect(metrics.nowrap).toBe(true);
+}
 
 test.beforeEach(({ page }) => {
   const list: string[] = [];
@@ -61,6 +76,30 @@ test('issue 1797 combat: mechanisms expose plain categories, civ atoms and compa
   await expect(mechanisms).not.toContainText('bit 1');
   await expect(mechanisms).not.toContainText('属性 24');
   await expect(mechanisms.getByRole('link', { name: /PK/ }).first()).toHaveAttribute('href', /duel\?/);
+});
+
+test('issue 1936 combat: Saxons special insight card keeps finalized copy, nowrap groups, footnote counts and civ link across 1280px and 360px', async ({
+  page,
+}) => {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 360, height: 800 },
+  ]) {
+    await openCombat(page, viewport);
+    const special = page.locator('#dash-combat-special');
+    const saxonCard = special.locator('.combat-insight-card').filter({ has: page.locator('h4', { hasText: /^撒克逊人$/ }) });
+    await expect(saxonCard).toHaveCount(1);
+    await expect(saxonCard.locator('li')).toHaveCount(1);
+    await expect(saxonCard.locator('li')).toHaveText([SAXONS_STONE_NOTE]);
+    await expectNowrap(saxonCard, /100\s*木/);
+    await expectNowrap(saxonCard, /10\s*石/);
+    await expectNowrap(saxonCard, /35\s*食/);
+    await expect(saxonCard.getByRole('link', { name: '撒克逊人' })).toHaveAttribute('href', '#/civ/Saxons');
+    const footnote = special.locator('.combat-footnote');
+    await expect(footnote).toContainText('7 个锚点组');
+    await expect(footnote).toContainText('10 条去重短句');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });
 
 test('issue 1797 combat: team bonus filters, exclusion copy and mobile cards remain readable', async ({ page }) => {
