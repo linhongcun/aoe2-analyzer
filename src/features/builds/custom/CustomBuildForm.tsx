@@ -1,6 +1,7 @@
 import type { Core } from '../../../data';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
 import { AgeImg, BuildingIcon, CostView, TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -20,7 +21,10 @@ import {
 import { FeudalTransitionCard } from './FeudalTransitionCard';
 import { MarketStrategyCard } from './MarketStrategyCard';
 
-type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft) => void;
+type Update = (
+  fn: (draft: CustomBuildDraft) => CustomBuildDraft,
+  options?: { autosolve?: boolean; message?: string; debounceMs?: number },
+) => void;
 const AGE_BASE = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
 const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const TECH_DEPENDENTS: Record<number, number[]> = { 202: [203, 221], 203: [221], 14: [13, 12], 13: [12], 55: [182], 278: [279], 213: [249] };
@@ -104,8 +108,14 @@ export function CustomBuildForm({
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
   const mapModel = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
   const mapEnvResolved = resolveBuildMapEnv(draft.mapId, draft.tier);
-  const mapFoodCfg = mapModel ? projectMapToNaturalFoodConfig(mapModel, { deerCount: draft.deer }) : null;
+  const herdPresets = getMapHerdPresets(mapModel);
+  const showHerdChoice = hasMapHerdChoice(mapModel);
+  const activeHerdPreset = resolveMapHerdPreset(mapModel, draft.herd);
+  const mapFoodCfg = mapModel ? projectMapToNaturalFoodConfig(mapModel, { deerCount: draft.deer, herd: draft.herd }) : null;
   const mapCaps = mapModel ? mapNominalMineCaps(mapModel) : null;
+  const herdUnitZh = activeHerdPreset?.unitZh ?? '羊';
+  const livestockGross = mapFoodCfg ? mapFoodCfg.sheep * mapFoodCfg.animalFood.sheep : 0;
+  const livestockNet = mapFoodCfg ? Math.round(livestockGross * (1 - mapFoodCfg.decay.sheep)) : 0;
 
   const buildingGroup = (group: 'castle' | 'common', title: string) => {
     const rows = catalog.buildings.filter((x) => x.group === group);
@@ -327,31 +337,78 @@ export function CustomBuildForm({
             </span>
           )}
         </div>
-        <p className="cbo-map-summary">
-          {mapModel && mapFoodCfg && mapCaps ? (
-            <>
+        {mapModel && mapFoodCfg && mapCaps ? (
+          <div className="cbo-map-summary-group">
+            <p className="cbo-map-summary">
               {mapModel.name} 1v1 墙内自然食物{' '}
               <span className="num nw">
-                {mapFoodCfg.sheep} 羊 · {mapFoodCfg.boar} 猪 · {mapFoodCfg.berries} 浆果
+                {mapFoodCfg.sheep} {herdUnitZh} · {mapFoodCfg.boar} 猪 · {mapFoodCfg.berries} 浆果
               </span>
-              （含模型腐损估算） · 墙内封闭免早期围家 · 名义矿量{' '}
+              （含模型腐损估算）。
+            </p>
+            <p className="cbo-map-summary">
+              牲畜{' '}
+              <span className="num nw">
+                {mapFoodCfg.sheep} × {mapFoodCfg.animalFood.sheep} = {livestockGross.toLocaleString('en-US')} 毛食物
+              </span>
+              ，按 <span className="num nw">{Math.round(mapFoodCfg.decay.sheep * 100)}%</span> 模型腐损计{' '}
+              <span className="num nw">{livestockNet.toLocaleString('en-US')}</span>。
+            </p>
+            <p className="cbo-map-summary">
+              墙内封闭免早期围家 · 名义矿量{' '}
               <span className="num nw">
                 {(mapCaps.gold ?? 0).toLocaleString('en-US')} 金 / {(mapCaps.stone ?? 0).toLocaleString('en-US')} 石
               </span>
               （RMS 估算）
-            </>
-          ) : (
-            <>
-              标准 1v1 陆图自然食物 <span className="num nw">8 羊 · 2 猪 · 6 浆果</span>（含模型腐损估算）
-            </>
-          )}
-        </p>
-        <div className="cbo-seg small" role="radiogroup" aria-label="推鹿数量" onKeyDown={radioKeyboard}>
-          {([0, 2, 3] as const).map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={draft.deer === n} onClick={() => updateDraft((d) => ({ ...d, deer: n }))}>
-              <span className="num nw">{n} 鹿</span>
-            </button>
-          ))}
+            </p>
+          </div>
+        ) : (
+          <p className="cbo-map-summary">
+            标准 1v1 陆图自然食物 <span className="num nw">8 羊 · 2 猪 · 6 浆果</span>（含模型腐损估算）
+          </p>
+        )}
+        {showHerdChoice && (
+          <div className="cbo-map-food-row">
+            <span id="cbo-herd-label" className="cbo-map-food-label">
+              起始牲畜
+            </span>
+            <div className="cbo-seg small" role="radiogroup" aria-labelledby="cbo-herd-label" onKeyDown={radioKeyboard}>
+              {herdPresets.map((preset) => {
+                const checked = (activeHerdPreset?.id ?? draft.herd) === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    tabIndex={checked ? 0 : -1}
+                    onClick={() => updateDraft((d) => ({ ...d, herd: preset.id }), { autosolve: true })}
+                  >
+                    <span className="num nw">{preset.shortLabelZh}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <div className="cbo-map-food-row">
+          <span id="cbo-deer-label" className="cbo-map-food-label">
+            推鹿数量
+          </span>
+          <div className="cbo-seg small" role="radiogroup" aria-labelledby="cbo-deer-label" onKeyDown={radioKeyboard}>
+            {([0, 2, 3] as const).map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={draft.deer === n}
+                tabIndex={draft.deer === n ? 0 : -1}
+                onClick={() => updateDraft((d) => ({ ...d, deer: n }))}
+              >
+                <span className="num nw">{n} 鹿</span>
+              </button>
+            ))}
+          </div>
         </div>
         <details className="cbo-settings">
           <summary>

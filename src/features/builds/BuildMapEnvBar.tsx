@@ -9,7 +9,7 @@ import {
   MODELED_BUILD_MAPS,
   type ResolvedBuildMapEnv,
 } from '../../domain/buildMapEnv';
-import type { DistanceTier } from '../../domain/mapModelTypes';
+import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
 import { radioKeyboard } from '../../shared/ui/radioKeyboard';
 import './buildMapEnv.css';
@@ -24,12 +24,13 @@ export interface BuildMapNotice {
 export interface BuildMapEnvBarProps {
   readonly env: ResolvedBuildMapEnv;
   readonly activeCivEn: string;
+  readonly activeHerd?: MapHerdPresetId;
   readonly statusNotice?: BuildMapNotice | null;
   readonly onSelectMap: (mapId: string | null) => void;
   readonly onSelectTier: (tier: DistanceTier) => void;
 }
 
-export function BuildMapEnvBar({ env, activeCivEn, statusNotice, onSelectMap, onSelectTier }: BuildMapEnvBarProps) {
+export function BuildMapEnvBar({ env, activeCivEn, activeHerd = 'sheep', statusNotice, onSelectMap, onSelectTier }: BuildMapEnvBarProps) {
   const isModeled = env.kind === 'modeled' && env.model !== null;
   const caps = mapNominalMineCaps(env.model);
   const mapDetailHref = (() => {
@@ -37,6 +38,7 @@ export function BuildMapEnvBar({ env, activeCivEn, statusNotice, onSelectMap, on
     const sp = new URLSearchParams({ map: env.model.mapId });
     if (activeCivEn && activeCivEn !== 'Generic') sp.set('civ', activeCivEn);
     if (env.tier !== 'typical') sp.set('seed', env.tier);
+    if (activeHerd === 'cow') sp.set('herd', 'cow');
     return `/maps?${sp.toString()}`;
   })();
 

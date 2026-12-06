@@ -1,5 +1,12 @@
 import type { MutableRefObject, ReactNode } from 'react';
-import type { DistanceTier, MapPhysicalModel, MapStartingAssetSummary, MapZoneResourceSummary } from '../../domain/mapModel';
+import type {
+  DistanceTier,
+  MapEnemyGoldPosition,
+  MapHerdPresetId,
+  MapPhysicalModel,
+  MapStartingAssetSummary,
+  MapZoneResourceSummary,
+} from '../../domain/mapModelTypes';
 import type {
   BreachLedgerResult,
   ForwardDropLedgerResult,
@@ -17,7 +24,7 @@ export type MapOverlayPosition = 'offense' | 'defense';
 export type MapRelicMinutes = 10 | 20;
 export type MapRelicLoadStatus = 'loading' | 'ready' | 'error';
 
-/** issue 1867 10 键 canonical 共享分析状态（issue 1868 直接消费，严禁在地图页建第二套平行选择器） */
+/** issue 1867 / issue 1908 12 键 canonical 共享分析状态（严禁在地图页建第二套平行选择器） */
 export interface MapAnalysisState {
   readonly seed: DistanceTier;
   readonly civ: string;
@@ -29,6 +36,8 @@ export interface MapAnalysisState {
   readonly builders: number;
   readonly relics: number;
   readonly rmin: MapRelicMinutes;
+  readonly herd: MapHerdPresetId;
+  readonly goldpos: MapEnemyGoldPosition;
 }
 
 /** 射程覆盖目标单行视图（同时保留 issue 1866 原始 RangeCoverageResult 供 issue 1868 卡 1 复用） */
@@ -66,6 +75,7 @@ export interface MapWorkbenchDerived {
   readonly relicEscortNearest: TravelTimeResult | null;
   readonly relicEscortFarthest: TravelTimeResult | null;
   readonly scoutActive: ScoutWallReachResult;
+  readonly scoutGateOnly: ScoutWallReachResult;
   readonly scoutDark: ScoutWallReachResult;
 }
 

@@ -66,12 +66,130 @@
       "required": ["min", "typical", "max"],
       "additionalProperties": false
     },
+    "herdPresetId": {
+      "type": "string",
+      "enum": ["sheep", "cow"]
+    },
+    "herdAmountRef": {
+      "type": "string",
+      "enum": ["eco.animals.sheep.food", "eco.civSupply.gurjaraMill.livestock.cow.food"]
+    },
+    "herdPreset": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/herdPresetId" },
+        "labelZh": { "$ref": "#/$defs/publicText" },
+        "shortLabelZh": { "$ref": "#/$defs/publicText" },
+        "unitZh": { "$ref": "#/$defs/publicText" },
+        "gaiaUnitId": { "type": "integer", "minimum": 1 },
+        "equivalentUnitIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "count": { "$ref": "#/$defs/countRange" },
+        "amountRef": { "$ref": "#/$defs/herdAmountRef" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": ["id", "labelZh", "shortLabelZh", "unitZh", "gaiaUnitId", "count", "amountRef", "provenance"],
+      "additionalProperties": false
+    },
+    "distanceMeasurementBasis": {
+      "type": "string",
+      "enum": ["rms_script_radius", "straight_line_lower_bound", "scenario_estimate"]
+    },
+    "distanceSampleDirection": {
+      "type": "object",
+      "properties": {
+        "labelZh": { "$ref": "#/$defs/publicText" },
+        "tiles": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["labelZh", "tiles"],
+      "additionalProperties": false
+    },
+    "distanceReplaySampleGroup": {
+      "type": "object",
+      "properties": {
+        "version": { "$ref": "#/$defs/publicText" },
+        "matchIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[0-9]+$" }
+        },
+        "measurementNoteZh": { "$ref": "#/$defs/publicText" },
+        "directions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/distanceSampleDirection" }
+        }
+      },
+      "required": ["version", "matchIds", "measurementNoteZh", "directions"],
+      "additionalProperties": false
+    },
+    "backGoldReference": {
+      "type": "object",
+      "properties": {
+        "status": { "const": "unknown" },
+        "range": { "type": "null" },
+        "unit": { "const": "tiles" },
+        "reason": { "$ref": "#/$defs/publicText" },
+        "wallThicknessTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "sample": {
+          "type": "object",
+          "properties": {
+            "version": { "$ref": "#/$defs/publicText" },
+            "matchId": { "type": "string", "pattern": "^[0-9]+$" },
+            "playerLabelZh": { "$ref": "#/$defs/publicText" },
+            "nearestSideWallTiles": { "type": "number", "exclusiveMinimum": 0 },
+            "enemyFacingGateWallTiles": { "type": "number", "exclusiveMinimum": 0 },
+            "nearestSideWallAcrossTiles": { "type": "number", "exclusiveMinimum": 0 },
+            "enemyFacingGateWallAcrossTiles": { "type": "number", "exclusiveMinimum": 0 },
+            "noteZh": { "$ref": "#/$defs/publicText" }
+          },
+          "required": [
+            "version",
+            "matchId",
+            "playerLabelZh",
+            "nearestSideWallTiles",
+            "enemyFacingGateWallTiles",
+            "nearestSideWallAcrossTiles",
+            "enemyFacingGateWallAcrossTiles",
+            "noteZh"
+          ],
+          "additionalProperties": false
+        },
+        "provenance": {
+          "allOf": [
+            { "$ref": "#/$defs/provenance" },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "const": "unknown" }
+              }
+            }
+          ]
+        }
+      },
+      "required": ["status", "range", "unit", "reason", "wallThicknessTiles", "sample", "provenance"],
+      "additionalProperties": false
+    },
     "knownDistanceMetric": {
       "type": "object",
       "properties": {
         "status": { "const": "known" },
         "range": { "$ref": "#/$defs/tileRange" },
         "unit": { "const": "tiles" },
+        "fromZh": { "$ref": "#/$defs/publicText" },
+        "toZh": { "$ref": "#/$defs/publicText" },
+        "measurementBasis": { "$ref": "#/$defs/distanceMeasurementBasis" },
+        "segmentBases": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/distanceMeasurementBasis" }
+        },
+        "samples": { "$ref": "#/$defs/distanceReplaySampleGroup" },
         "provenance": {
           "allOf": [
             { "$ref": "#/$defs/provenance" },
@@ -155,7 +273,13 @@
         "count": { "$ref": "#/$defs/countRange" },
         "amountRef": {
           "type": "string",
-          "enum": ["eco.animals.sheep.food", "eco.animals.boar.food", "eco.animals.deer.food", "FORAGE_BUSH_FOOD"]
+          "enum": [
+            "eco.animals.sheep.food",
+            "eco.civSupply.gurjaraMill.livestock.cow.food",
+            "eco.animals.boar.food",
+            "eco.animals.deer.food",
+            "FORAGE_BUSH_FOOD"
+          ]
         },
         "themeSubstitutable": { "type": "boolean" },
         "provenance": { "$ref": "#/$defs/provenance" }
@@ -332,7 +456,13 @@
                     "sheep": { "$ref": "#/$defs/naturalFoodEntry" },
                     "boar": { "$ref": "#/$defs/naturalFoodEntry" },
                     "berries": { "$ref": "#/$defs/naturalFoodEntry" },
-                    "deer": { "$ref": "#/$defs/naturalFoodEntry" }
+                    "deer": { "$ref": "#/$defs/naturalFoodEntry" },
+                    "defaultHerd": { "$ref": "#/$defs/herdPresetId" },
+                    "herdPresets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": { "$ref": "#/$defs/herdPreset" }
+                    }
                   },
                   "required": ["sheep", "boar", "berries", "deer"],
                   "additionalProperties": false
@@ -395,6 +525,7 @@
             "tcToFrontWallTiles": { "$ref": "#/$defs/distanceMetric" },
             "tcToOwnGateTiles": { "$ref": "#/$defs/distanceMetric" },
             "ownGateToEnemyGateTiles": { "$ref": "#/$defs/distanceMetric" },
+            "ownGateToEnemyGateOnlyTiles": { "$ref": "#/$defs/distanceMetric" },
             "ownTcToEnemyWallTiles": { "$ref": "#/$defs/distanceMetric" },
             "forwardWorkshopToEnemyWallTiles": { "$ref": "#/$defs/distanceMetric" },
             "ownGateToRelicNearestTiles": { "$ref": "#/$defs/distanceMetric" },
@@ -412,6 +543,7 @@
             "tcToFrontWallTiles",
             "tcToOwnGateTiles",
             "ownGateToEnemyGateTiles",
+            "ownGateToEnemyGateOnlyTiles",
             "ownTcToEnemyWallTiles",
             "forwardWorkshopToEnemyWallTiles",
             "ownGateToRelicNearestTiles",
@@ -424,7 +556,8 @@
             "siteBoarFromTcTiles"
           ],
           "additionalProperties": false
-        }
+        },
+        "backGoldReference": { "$ref": "#/$defs/backGoldReference" }
       },
       "required": [
         "mapId",

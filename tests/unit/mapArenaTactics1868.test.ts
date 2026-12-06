@@ -57,6 +57,8 @@ function buildTacticsFor(opts: {
     builders: opts.builders ?? 8,
     relics: opts.relics ?? 5,
     rmin: opts.rmin ?? 20,
+    herd: 'sheep',
+    goldpos: 'unknown',
   };
   const derived = buildMapWorkbenchViewModel({ model: arena, state, analysisCtx, relicData });
   return buildMapArenaTacticsModel({
@@ -69,6 +71,8 @@ function buildTacticsFor(opts: {
     builders: state.builders,
     relics: state.relics,
     rmin: state.rmin,
+    herd: state.herd,
+    goldpos: state.goldpos,
     castleOffenseMainGoldCoverage: derived.castleOffenseMainGoldCoverage,
     forwardDrop: derived.forwardDrop,
     breachWall: derived.breachWall,
@@ -263,6 +267,8 @@ describe('issue 1868 竞技场 5 类实算战术推演引擎（全 56 文明 × 
         builders: 8,
         relics: 5,
         rmin: 20,
+        herd: 'sheep',
+        goldpos: 'unknown',
       };
       const derived = buildMapWorkbenchViewModel({ model: arena, state, analysisCtx, relicData });
       const slotCtx: MapWorkbenchSlotContext = {

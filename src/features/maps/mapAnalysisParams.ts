@@ -1,14 +1,28 @@
 /**
- * 1v1 地图物理工作台 10 键 Canonical URL 编解码与容错清洗（issue 1867）。
- * 保持 100% CORE-free，供 Maps.tsx 分享回退路径与工作台共享。
+ * 1v1 地图物理工作台 12 键 Canonical URL 编解码与容错清洗（issue 1867 / issue 1908）。
+ * 保持 100% CORE-free 与零 ECO 静态可达，供 Maps.tsx 分享回退路径与工作台共享。
  */
 import { civByEn } from '../../data';
-import type { DistanceTier } from '../../domain/mapModel';
+import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId } from '../../domain/mapHerdPresets';
+import type { DistanceTier, MapEnemyGoldPosition, MapHerdPresetId } from '../../domain/mapModelTypes';
 import type { MapAnalysisAge, MapAnalysisState, MapOverlayBuilding, MapOverlayPosition, MapRelicMinutes } from './mapWorkbenchContract';
 
-export const MAP_ANALYSIS_CANONICAL_KEYS = ['seed', 'civ', 'opp', 'age', 'overlay', 'pos', 'rtech', 'builders', 'relics', 'rmin'] as const;
+export const MAP_ANALYSIS_CANONICAL_KEYS = [
+  'seed',
+  'civ',
+  'opp',
+  'age',
+  'overlay',
+  'pos',
+  'rtech',
+  'builders',
+  'relics',
+  'rmin',
+  'herd',
+  'goldpos',
+] as const;
 
-/** issue 1868 预留键：与 10 canonical 键严格互斥，serialize 时原样透传 */
+/** issue 1868 预留键：与 12 canonical 键严格互斥，serialize 时原样透传 */
 export const RESERVED_DOWNSTREAM_KEYS = ['tactic', 'bo', 'mode'] as const;
 
 export const DEFAULT_MAP_ANALYSIS_CIV = 'Franks';
@@ -18,6 +32,8 @@ export const DEFAULT_MAP_ANALYSIS_POS: MapOverlayPosition = 'offense';
 export const DEFAULT_MAP_ANALYSIS_BUILDERS = 8;
 export const DEFAULT_MAP_ANALYSIS_RELICS = 3;
 export const DEFAULT_MAP_ANALYSIS_RMIN: MapRelicMinutes = 10;
+export const DEFAULT_MAP_ANALYSIS_HERD: MapHerdPresetId = DEFAULT_MAP_HERD_PRESET_ID;
+export const DEFAULT_MAP_ANALYSIS_GOLDPOS: MapEnemyGoldPosition = 'unknown';
 
 export const MIN_FORWARD_BUILDERS = 1;
 export const MAX_FORWARD_BUILDERS = 20;
@@ -25,6 +41,7 @@ export const MAX_FORWARD_BUILDERS = 20;
 const VALID_SEEDS: ReadonlySet<string> = new Set(['min', 'typical', 'max']);
 const VALID_POSITIONS: ReadonlySet<string> = new Set(['offense', 'defense']);
 const VALID_OVERLAYS: ReadonlySet<string> = new Set(['none', '82', '79', '1665']);
+const VALID_GOLDPOS: ReadonlySet<string> = new Set(['unknown', 'forward', 'back']);
 
 const LEGACY_AGE_MAP: Readonly<Record<string, MapAnalysisAge>> = {
   '2': 2,
@@ -104,6 +121,16 @@ function parseRmin(raw: string | null): MapRelicMinutes {
   return DEFAULT_MAP_ANALYSIS_RMIN;
 }
 
+function parseHerd(raw: string | null): MapHerdPresetId {
+  const trimmed = raw?.trim() ?? '';
+  return isMapHerdPresetId(trimmed) ? trimmed : DEFAULT_MAP_ANALYSIS_HERD;
+}
+
+function parseGoldpos(raw: string | null): MapEnemyGoldPosition {
+  const trimmed = raw?.trim() ?? '';
+  return VALID_GOLDPOS.has(trimmed) ? (trimmed as MapEnemyGoldPosition) : DEFAULT_MAP_ANALYSIS_GOLDPOS;
+}
+
 function parseRawRtech(raw: string | null, overlay: MapOverlayBuilding): number[] {
   if (!raw || overlay === 'none') return [];
   const ids = new Set<number>();
@@ -148,8 +175,10 @@ export function parseMapAnalysisParams(params: URLSearchParams): ParsedMapAnalys
   const builders = parseBuilders(params.get('builders'));
   const relics = parseRelics(params.get('relics'));
   const rmin = parseRmin(params.get('rmin'));
+  const herd = parseHerd(params.get('herd'));
+  const goldpos = parseGoldpos(params.get('goldpos'));
   return {
-    state: { seed, civ, opp, age, overlay, pos, rtech, builders, relics, rmin },
+    state: { seed, civ, opp, age, overlay, pos, rtech, builders, relics, rmin, herd, goldpos },
     notices,
   };
 }
@@ -177,6 +206,8 @@ export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisStat
   if (state.builders !== DEFAULT_MAP_ANALYSIS_BUILDERS) out.set('builders', String(state.builders));
   if (state.relics !== DEFAULT_MAP_ANALYSIS_RELICS) out.set('relics', String(state.relics));
   if (state.rmin !== DEFAULT_MAP_ANALYSIS_RMIN) out.set('rmin', String(state.rmin));
+  if (state.herd !== DEFAULT_MAP_ANALYSIS_HERD) out.set('herd', state.herd);
+  if (state.goldpos !== DEFAULT_MAP_ANALYSIS_GOLDPOS) out.set('goldpos', state.goldpos);
   if (currentParams) {
     for (const key of RESERVED_DOWNSTREAM_KEYS) {
       const value = currentParams.get(key);

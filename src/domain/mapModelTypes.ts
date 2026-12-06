@@ -7,6 +7,9 @@ import type { NaturalFoodConfig } from './customBuildPlanner/types';
 
 export type ProvenanceKind = 'dat_fixed' | 'rms_script_bound' | 'modeled_estimate' | 'unknown';
 export type DistanceTier = 'min' | 'typical' | 'max';
+export type MapHerdPresetId = 'sheep' | 'cow';
+export type MapEnemyGoldPosition = 'unknown' | 'forward' | 'back';
+export type DistanceMeasurementBasis = 'rms_script_radius' | 'straight_line_lower_bound' | 'scenario_estimate';
 export type EnclosedKind = 'open' | 'mixed_wall_forest' | 'full_wall' | 'forest_choke' | 'water_separated';
 export type BuildSiteResourceKey = 'wood' | 'berries' | 'gold' | 'stone' | 'boar';
 
@@ -32,10 +35,27 @@ export interface CountRange {
   max: number;
 }
 
+export interface MapDistanceSampleDirection {
+  readonly labelZh: string;
+  readonly tiles: number;
+}
+
+export interface MapDistanceReplaySampleGroup {
+  readonly version: string;
+  readonly matchIds: readonly string[];
+  readonly measurementNoteZh: string;
+  readonly directions: readonly MapDistanceSampleDirection[];
+}
+
 export interface KnownDistanceMetric {
   status: 'known';
   range: TileRange;
   unit: 'tiles';
+  fromZh?: string;
+  toZh?: string;
+  measurementBasis?: DistanceMeasurementBasis;
+  segmentBases?: readonly DistanceMeasurementBasis[];
+  samples?: MapDistanceReplaySampleGroup;
   provenance: Provenance;
 }
 
@@ -93,7 +113,43 @@ export interface BuildingFootprint {
   provenance: Provenance;
 }
 
-export type NaturalFoodAmountRef = 'eco.animals.sheep.food' | 'eco.animals.boar.food' | 'eco.animals.deer.food' | 'FORAGE_BUSH_FOOD';
+export type NaturalFoodAmountRef =
+  | 'eco.animals.sheep.food'
+  | 'eco.civSupply.gurjaraMill.livestock.cow.food'
+  | 'eco.animals.boar.food'
+  | 'eco.animals.deer.food'
+  | 'FORAGE_BUSH_FOOD';
+
+export interface MapHerdPreset {
+  readonly id: MapHerdPresetId;
+  readonly labelZh: string;
+  readonly shortLabelZh: string;
+  readonly unitZh: string;
+  readonly gaiaUnitId: number;
+  readonly equivalentUnitIds?: readonly number[];
+  readonly count: CountRange;
+  readonly amountRef: 'eco.animals.sheep.food' | 'eco.civSupply.gurjaraMill.livestock.cow.food';
+  readonly provenance: Provenance;
+}
+
+export interface MapBackGoldReference {
+  readonly status: 'unknown';
+  readonly range: null;
+  readonly unit: 'tiles';
+  readonly reason: string;
+  readonly wallThicknessTiles: number;
+  readonly sample: {
+    readonly version: string;
+    readonly matchId: string;
+    readonly playerLabelZh: string;
+    readonly nearestSideWallTiles: number;
+    readonly enemyFacingGateWallTiles: number;
+    readonly nearestSideWallAcrossTiles: number;
+    readonly enemyFacingGateWallAcrossTiles: number;
+    readonly noteZh: string;
+  };
+  readonly provenance: Provenance & { kind: 'unknown' };
+}
 
 export interface MapNaturalFoodEntry {
   entityId: number;
@@ -126,6 +182,7 @@ export interface MapDistances {
   tcToFrontWallTiles: DistanceMetric;
   tcToOwnGateTiles: DistanceMetric;
   ownGateToEnemyGateTiles: DistanceMetric;
+  ownGateToEnemyGateOnlyTiles: DistanceMetric;
   ownTcToEnemyWallTiles: DistanceMetric;
   forwardWorkshopToEnemyWallTiles: DistanceMetric;
   ownGateToRelicNearestTiles: DistanceMetric;
@@ -187,6 +244,8 @@ export interface MapPhysicalModel {
         boar: MapNaturalFoodEntry;
         berries: MapNaturalFoodEntry;
         deer: MapNaturalFoodEntry;
+        defaultHerd?: MapHerdPresetId;
+        herdPresets?: readonly MapHerdPreset[];
       };
       gold: MapZoneMineralSpec;
       stone: MapZoneMineralSpec;
@@ -211,6 +270,7 @@ export interface MapPhysicalModel {
     };
   };
   distances: MapDistances;
+  backGoldReference?: MapBackGoldReference;
 }
 
 export interface MapModelsData {
@@ -280,9 +340,21 @@ export interface ZoneMineralSummary {
   spilloverRatio?: UnknownScalarMetric;
 }
 
+export interface MapHerdPresetSummary {
+  readonly id: MapHerdPresetId;
+  readonly shortLabelZh: string;
+  readonly unitZh: string;
+  readonly count: number;
+  readonly unitFood: number;
+  readonly grossFood: number;
+  readonly netFoodTypical: number;
+}
+
 export interface MapZoneResourceSummary {
   mapId: string;
   civ: string | null;
+  herd: MapHerdPresetId;
+  herdPreset: MapHerdPresetSummary | null;
   decayRates: NaturalFoodDecayRates;
   decayProvenance: Provenance;
   inside: {

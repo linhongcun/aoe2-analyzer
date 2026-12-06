@@ -77,6 +77,8 @@ describe('地图工作台 10 键 Canonical URL 协议（issue 1867）', () => {
       builders: 6,
       relics: 4,
       rmin: 20,
+      herd: 'sheep',
+      goldpos: 'unknown',
     });
     const qs = serializeMapAnalysisParams('arena', parsed.state).toString();
     const reparsed = new URLSearchParams(qs);
@@ -281,53 +283,56 @@ describe('2D 比例拓扑几何、射程覆盖与视图模型防坑（issue 1867
     for (const seed of seeds) {
       for (const pos of positions) {
         for (const overlay of overlays) {
-          const activeRangeTiles = overlay === 'none' ? null : 10;
-          const layout = computeTopologyLayout({
-            model: arena,
-            seed,
-            overlay,
-            pos,
-            activeRangeTiles,
-            overlayLabel: activeRangeTiles ? `城堡 · 射程 ${activeRangeTiles} 格` : null,
-            selfStartSummary: '1 TC · 6 农 · 1 斥候',
-            oppStartSummary: '1 TC · 3 农 · 免房',
-          });
-          expect(detectLabelOverlaps(layout.labelBoxes), `${seed}-${pos}-${overlay}`).toEqual([]);
-          for (const box of layout.labelBoxes) {
-            expect(box.x).toBeGreaterThanOrEqual(0);
-            expect(box.y).toBeGreaterThanOrEqual(0);
-            expect(box.x + box.width).toBeLessThanOrEqual(TOPO_VIEWBOX_SIZE);
-            expect(box.y + box.height).toBeLessThanOrEqual(TOPO_VIEWBOX_SIZE);
-          }
-          const gateDist = arena.distances.ownGateToEnemyGateTiles.status === 'known' ? arena.distances.ownGateToEnemyGateTiles.range[seed] : 32;
-          expect(hypot(layout.ownGate, layout.enemyGate)).toBeCloseTo(gateDist * 3.5, 4);
-          if (activeRangeTiles !== null) {
-            expect(layout.rangeRadiusPx).toBeCloseTo(activeRangeTiles * 3.5, 4);
-          }
+          for (const goldpos of ['unknown', 'forward', 'back'] as const) {
+            const activeRangeTiles = overlay === 'none' ? null : 10;
+            const layout = computeTopologyLayout({
+              model: arena,
+              seed,
+              overlay,
+              pos,
+              goldpos,
+              activeRangeTiles,
+              overlayLabel: activeRangeTiles ? `城堡 · 射程 ${activeRangeTiles} 格` : null,
+              selfStartSummary: '1 TC · 6 农 · 1 斥候',
+              oppStartSummary: '1 TC · 3 农 · 免房',
+            });
+            expect(detectLabelOverlaps(layout.labelBoxes), `${seed}-${pos}-${overlay}-${goldpos}`).toEqual([]);
+            for (const box of layout.labelBoxes) {
+              expect(box.x).toBeGreaterThanOrEqual(0);
+              expect(box.y).toBeGreaterThanOrEqual(0);
+              expect(box.x + box.width).toBeLessThanOrEqual(TOPO_VIEWBOX_SIZE);
+              expect(box.y + box.height).toBeLessThanOrEqual(TOPO_VIEWBOX_SIZE);
+            }
+            const gateDist = arena.distances.ownGateToEnemyGateTiles.status === 'known' ? arena.distances.ownGateToEnemyGateTiles.range[seed] : 38;
+            expect(hypot(layout.ownGate, layout.enemyGate)).toBeCloseTo(gateDist * 3.5, 4);
+            if (activeRangeTiles !== null) {
+              expect(layout.rangeRadiusPx).toBeCloseTo(activeRangeTiles * 3.5, 4);
+            }
 
-          const mg = arena.distances.mainGoldToWallTiles.status === 'known' ? arena.distances.mainGoldToWallTiles.range[seed] : 9;
-          const ms = arena.distances.mainStoneToWallTiles.status === 'known' ? arena.distances.mainStoneToWallTiles.range[seed] : 9.5;
-          const tc = arena.distances.tcToFrontWallTiles.status === 'known' ? arena.distances.tcToFrontWallTiles.range[seed] : 18;
-          const nr = arena.distances.ownGateToRelicNearestTiles.status === 'known' ? arena.distances.ownGateToRelicNearestTiles.range[seed] : 15;
-          const fw = arena.distances.forwardWorkshopToEnemyWallTiles.status === 'known' ? arena.distances.forwardWorkshopToEnemyWallTiles.range[seed] : 18;
+            const mg = arena.distances.mainGoldToWallTiles.status === 'known' ? arena.distances.mainGoldToWallTiles.range[seed] : 9;
+            const ms = arena.distances.mainStoneToWallTiles.status === 'known' ? arena.distances.mainStoneToWallTiles.range[seed] : 9.5;
+            const tc = arena.distances.tcToFrontWallTiles.status === 'known' ? arena.distances.tcToFrontWallTiles.range[seed] : 18;
+            const nr = arena.distances.ownGateToRelicNearestTiles.status === 'known' ? arena.distances.ownGateToRelicNearestTiles.range[seed] : 15;
+            const fw = arena.distances.forwardWorkshopToEnemyWallTiles.status === 'known' ? arena.distances.forwardWorkshopToEnemyWallTiles.range[seed] : 18;
 
-          expect(hypot(layout.enemyMainGold, layout.offenseAnchor)).toBeCloseTo((mg + 1) * 3.5, 4);
-          expect(hypot(layout.enemyMainStone, layout.offenseAnchor)).toBeCloseTo((ms + 1) * 3.5, 4);
-          expect(hypot(layout.enemyTc, layout.offenseAnchor)).toBeCloseTo((tc + 1) * 3.5, 4);
-          expect(hypot(layout.ownMainGold, layout.defenseAnchor)).toBeCloseTo(mg * 3.5, 4);
-          expect(hypot(layout.ownMainStone, layout.defenseAnchor)).toBeCloseTo(ms * 3.5, 4);
-          expect(hypot(layout.relics[0]!, layout.defenseAnchor)).toBeCloseTo((nr + 1) * 3.5, 4);
-          expect(hypot(layout.forwardWorkshop, layout.defenseAnchor)).toBeCloseTo((fw + 1) * 3.5, 4);
-          if (layout.rangeRadiusPx !== null) {
-            const checkCov = (dTiles: number, pt: { x: number; y: number }, anchor: { x: number; y: number }) =>
-              expect(hypot(pt, anchor) <= layout.rangeRadiusPx! + 1e-6).toBe(activeRangeTiles! >= dTiles);
-            checkCov(mg + 1, layout.enemyMainGold, layout.offenseAnchor);
-            checkCov(ms + 1, layout.enemyMainStone, layout.offenseAnchor);
-            checkCov(tc + 1, layout.enemyTc, layout.offenseAnchor);
-            checkCov(mg, layout.ownMainGold, layout.defenseAnchor);
-            checkCov(ms, layout.ownMainStone, layout.defenseAnchor);
-            checkCov(nr + 1, layout.relics[0]!, layout.defenseAnchor);
-            checkCov(fw + 1, layout.forwardWorkshop, layout.defenseAnchor);
+            expect(hypot(layout.enemyMainGold, layout.offenseAnchor)).toBeCloseTo((mg + 1) * 3.5, 4);
+            expect(hypot(layout.enemyMainStone, layout.offenseAnchor)).toBeCloseTo((ms + 1) * 3.5, 4);
+            expect(hypot(layout.enemyTc, layout.offenseAnchor)).toBeCloseTo((tc + 1) * 3.5, 4);
+            expect(hypot(layout.ownMainGold, layout.defenseAnchor)).toBeCloseTo(mg * 3.5, 4);
+            expect(hypot(layout.ownMainStone, layout.defenseAnchor)).toBeCloseTo(ms * 3.5, 4);
+            expect(hypot(layout.relics[0]!, layout.defenseAnchor)).toBeCloseTo((nr + 1) * 3.5, 4);
+            expect(hypot(layout.forwardWorkshop, layout.defenseAnchor)).toBeCloseTo((fw + 1) * 3.5, 4);
+            if (layout.rangeRadiusPx !== null) {
+              const checkCov = (dTiles: number, pt: { x: number; y: number }, anchor: { x: number; y: number }) =>
+                expect(hypot(pt, anchor) <= layout.rangeRadiusPx! + 1e-6).toBe(activeRangeTiles! >= dTiles);
+              checkCov(mg + 1, layout.enemyMainGold, layout.offenseAnchor);
+              checkCov(ms + 1, layout.enemyMainStone, layout.offenseAnchor);
+              checkCov(tc + 1, layout.enemyTc, layout.offenseAnchor);
+              checkCov(mg, layout.ownMainGold, layout.defenseAnchor);
+              checkCov(ms, layout.ownMainStone, layout.defenseAnchor);
+              checkCov(nr + 1, layout.relics[0]!, layout.defenseAnchor);
+              checkCov(fw + 1, layout.forwardWorkshop, layout.defenseAnchor);
+            }
           }
         }
       }

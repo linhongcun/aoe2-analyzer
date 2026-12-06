@@ -91,6 +91,18 @@ describe('Issue 1866 地图物理模型数据与 Schema 校验', () => {
     const dup = clone() as { maps: unknown[] };
     dup.maps.push(structuredClone(dup.maps[0]));
     expect(() => parseMapModelsData(dup)).toThrow(/重复/);
+
+    const badSum = clone() as { maps: { distances: { ownTcToEnemyWallTiles: { range: { min: number; typical: number; max: number } } } }[] };
+    badSum.maps[0]!.distances.ownTcToEnemyWallTiles.range = { min: 52, typical: 59, max: 64 };
+    expect(() => parseMapModelsData(badSum)).toThrow(/ownTcToEnemyWallTiles/);
+
+    const badBackGold = clone() as { maps: { backGoldReference: { sample: { nearestSideWallAcrossTiles: number } } }[] };
+    badBackGold.maps[0]!.backGoldReference.sample.nearestSideWallAcrossTiles = 99;
+    expect(() => parseMapModelsData(badBackGold)).toThrow(/backGoldReference/);
+
+    const noSheepPreset = clone() as { maps: { zones: { inside: { naturalFood: { herdPresets: unknown[] } } } }[] };
+    noSheepPreset.maps[0]!.zones.inside.naturalFood.herdPresets = [noSheepPreset.maps[0]!.zones.inside.naturalFood.herdPresets[1]];
+    expect(() => parseMapModelsData(noSheepPreset)).toThrow(/sheep/);
   });
 });
 
@@ -202,9 +214,34 @@ describe('Issue 1866 算例 A：56 文明壁垒权限、开局斥候全量对账
 describe('Issue 1866 算例 E（资源侧）：三分区账本、5 国黑暗修正、零双扣与约束投影', () => {
   it('墙内自然食物毛量 2650/2790、估算可采 2438/2561.2，以及全 56 国黑暗食物修正精确匹配', () => {
     expect(resolveNaturalFoodUnitAmount('eco.animals.sheep.food')).toBe(100);
+    expect(resolveNaturalFoodUnitAmount('eco.civSupply.gurjaraMill.livestock.cow.food')).toBe(150);
     expect(resolveNaturalFoodUnitAmount('eco.animals.boar.food')).toBe(340);
     expect(resolveNaturalFoodUnitAmount('eco.animals.deer.food')).toBe(140);
     expect(resolveNaturalFoodUnitAmount('FORAGE_BUSH_FOOD')).toBe(125);
+
+    expect(arena.distances.ownGateToEnemyGateTiles.status === 'known' && arena.distances.ownGateToEnemyGateTiles.range).toEqual({
+      min: 34,
+      typical: 38,
+      max: 42,
+    });
+    expect(arena.distances.ownGateToEnemyGateOnlyTiles.status === 'known' && arena.distances.ownGateToEnemyGateOnlyTiles.range).toEqual({
+      min: 34,
+      typical: 40,
+      max: 45,
+    });
+    expect(arena.distances.ownTcToEnemyWallTiles.status === 'known' && arena.distances.ownTcToEnemyWallTiles.range).toEqual({
+      min: 52,
+      typical: 58,
+      max: 64,
+    });
+    expect(arena.distances.ownGateToRelicFarthestTiles.status === 'known' && arena.distances.ownGateToRelicFarthestTiles.range).toEqual({
+      min: 39,
+      typical: 49,
+      max: 62,
+    });
+    expect(arena.backGoldReference?.status).toBe('unknown');
+    expect(arena.backGoldReference?.sample.nearestSideWallTiles).toBe(17.46);
+    expect(arena.backGoldReference?.sample.enemyFacingGateWallTiles).toBe(27);
 
     const base = summarizeZoneResources(arena);
     expect(base.civ).toBeNull();

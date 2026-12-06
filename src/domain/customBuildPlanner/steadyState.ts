@@ -293,12 +293,15 @@ export function naturalFoodBudget(
     gatheredFood: 0,
     depletedAt: null,
   });
-  const sheep = make(goal.mapFood.sheep, eco.animals?.sheep?.food ?? 100, 0.1, mul.sheep);
+  const sheep = make(goal.mapFood.sheep, goal.mapFood.sheepUnitFood, 0.1, mul.sheep);
   const boar = make(goal.mapFood.boar, eco.animals?.boar?.food ?? 340, 0.12, mul.hunt);
   const berries = make(goal.mapFood.berries, FORAGE_BUSH_FOOD, 0, mul.berries);
   const deer = make(goal.mapFood.deerCount, eco.animals?.deer?.food ?? 140, 0.12, mul.hunt);
   const rows = [sheep, boar, berries, deer];
+  const herdWord = goal.mapFood.herd === 'cow' ? '牛' : '羊';
   return {
+    herd: goal.mapFood.herd,
+    sheepUnitFood: goal.mapFood.sheepUnitFood,
     sheep,
     boar,
     berries,
@@ -319,7 +322,7 @@ export function naturalFoodBudget(
         }
       : { baseCapacity: 175, techAdds: { 14: 75, 13: 125, 12: 175 }, upgradeMultiplier: 1, pendingReason: null },
     assumptions: [
-      '羊按 10%、野猪与鹿按 12% 模型腐损；浆果不腐损，以上为公开模型参数。',
+      `${herdWord}按 10%、野猪与鹿按 12% 模型腐损；浆果不腐损，以上为公开模型参数。`,
       '浆果丛单体毛粮 125 来自固定 DE 数据口径；浆果须等磨坊、大庄园或聚落完工后可达。',
       '野猪第 8/11 名村民、鹿第 10/12/14 名村民起按顺序可达；客户端微操与帧级腐损不在本模型内。',
     ],

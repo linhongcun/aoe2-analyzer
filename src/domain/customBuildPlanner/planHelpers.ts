@@ -395,7 +395,7 @@ export function makeCustomSimOptions(
       boar: goal.mapFood.boar,
       berries: goal.mapFood.berries,
       deerCount: goal.mapFood.deerCount,
-      animalFood: { sheep: eco.animals?.sheep?.food ?? 100, boar: eco.animals?.boar?.food ?? 340, deer: eco.animals?.deer?.food ?? 140 },
+      animalFood: { sheep: goal.mapFood.sheepUnitFood, boar: eco.animals?.boar?.food ?? 340, deer: eco.animals?.deer?.food ?? 140 },
       forageBushFood: FORAGE_BUSH_FOOD,
       decay: { sheep: 0.1, boar: 0.12, berries: 0, deer: 0.12 },
     },

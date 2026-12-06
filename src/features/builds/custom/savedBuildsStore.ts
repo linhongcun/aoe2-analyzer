@@ -2,7 +2,8 @@
 import type { SimParams } from '../../../domain/buildSim';
 import type { CustomBuildGoal } from '../../../domain/customBuildPlanner';
 import { getMapPhysicalModel } from '../../../data/mapModels';
-import type { DistanceTier } from '../../../domain/mapModel';
+import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
+import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { parseDistanceTier } from '../../../domain/buildMapEnv';
 
 export const SAVED_BUILDS_STORAGE_KEY = 'aoe2-custom-builds-v1';
@@ -20,6 +21,7 @@ export interface RecalcNoticeMeta {
 export interface SavedBuildMapEnv {
   mapId: string;
   tier: DistanceTier;
+  herd?: MapHerdPresetId;
 }
 
 export interface SavedCustomBuild {
@@ -125,6 +127,17 @@ function isValidGoalShape(raw: unknown): raw is CustomBuildGoal {
   return typeof g.civ === 'string' && g.civ.length > 0 && (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4);
 }
 
+function sanitizeSavedMapEnv(raw: unknown): SavedBuildMapEnv | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const me = raw as Record<string, unknown>;
+  if (typeof me.mapId !== 'string') return undefined;
+  const model = getMapPhysicalModel(me.mapId);
+  if (!model) return undefined;
+  const parsedTier = parseDistanceTier(typeof me.tier === 'string' ? me.tier : null);
+  const herd = hasMapHerdChoice(model) && isMapHerdPresetId(me.herd) && me.herd === 'cow' ? 'cow' : undefined;
+  return { mapId: me.mapId, tier: parsedTier.tier, ...(herd ? { herd } : {}) };
+}
+
 function parseSavedItem(raw: unknown): SavedCustomBuild | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
@@ -138,14 +151,7 @@ function parseSavedItem(raw: unknown): SavedCustomBuild | null {
   const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : savedAt;
   const savedModelVersion = typeof obj.savedModelVersion === 'string' && obj.savedModelVersion ? obj.savedModelVersion : 'unknown';
   const savedDataPatch = typeof obj.savedDataPatch === 'string' && obj.savedDataPatch ? obj.savedDataPatch : 'unknown';
-  let mapEnv: SavedBuildMapEnv | undefined;
-  if (obj.mapEnv && typeof obj.mapEnv === 'object' && !Array.isArray(obj.mapEnv)) {
-    const me = obj.mapEnv as Record<string, unknown>;
-    if (typeof me.mapId === 'string' && getMapPhysicalModel(me.mapId)) {
-      const parsedTier = parseDistanceTier(typeof me.tier === 'string' ? me.tier : null);
-      mapEnv = { mapId: me.mapId, tier: parsedTier.tier };
-    }
-  }
+  const mapEnv = sanitizeSavedMapEnv(obj.mapEnv);
   return {
     id: obj.id,
     name: trimmedName,
@@ -250,10 +256,7 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
     const now = options.now ?? Date.now();
     const modelVersion = input.modelVersion ?? SAVED_BUILD_MODEL_VERSION;
     const dataPatch = input.dataPatch ?? currentDataPatchLabel();
-    const cleanMapEnv: SavedBuildMapEnv | undefined =
-      input.mapEnv && getMapPhysicalModel(input.mapEnv.mapId)
-        ? { mapId: input.mapEnv.mapId, tier: parseDistanceTier(input.mapEnv.tier).tier }
-        : undefined;
+    const cleanMapEnv = sanitizeSavedMapEnv(input.mapEnv);
 
     if (existing) {
       const strategy = options.onDuplicate ?? 'ask';

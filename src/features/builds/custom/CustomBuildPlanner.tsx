@@ -124,7 +124,7 @@ export default function CustomBuildPlanner({
           catalog={catalog}
           core={core}
           marketLimit={planner.marketLimit}
-          updateDraft={(fn) => planner.updateDraft(fn)}
+          updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
           setTimelineSetting={planner.setTimelineSetting}
         />
         <SteadyStateCard

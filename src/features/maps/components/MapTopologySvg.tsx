@@ -3,8 +3,9 @@
  * 全部配色消费 tokens.css 语义变量，SVG 标题严格不含「地图预览」字样以守卫 maps34.spec.ts。
  */
 import type { RangeCoverageStatus } from '../../../domain/mapAnalysis';
-import type { MapPhysicalModel } from '../../../domain/mapModel';
+import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
+import type { MapOverlayPosition } from '../mapWorkbenchContract';
 import { TOPO_VIEWBOX_SIZE, type TopoPoint, type TopologyLayout } from '../mapTopologyLayout';
 
 export interface MapTopologySvgProps {
@@ -12,6 +13,7 @@ export interface MapTopologySvgProps {
   readonly layout: TopologyLayout;
   readonly seedLabel: string;
   readonly posLabel: string;
+  readonly pos?: MapOverlayPosition;
 }
 
 function pointsAttr(points: readonly TopoPoint[]): string {
@@ -40,8 +42,10 @@ const FOREST_RING_POINTS: readonly (readonly [number, number, number])[] = [
   [382, 38, 28],
 ];
 
-export function MapTopologySvg({ model, layout, seedLabel, posLabel }: MapTopologySvgProps) {
+export function MapTopologySvg({ model, layout, seedLabel, posLabel, pos }: MapTopologySvgProps) {
   const titleId = `map-topo-title-${model.mapId}`;
+  const isOffense = (pos ?? (posLabel === '我方防守位' ? 'defense' : 'offense')) === 'offense';
+  const conditionalRange = isOffense && layout.goldpos === 'unknown';
   const rangeBox = layout.labelBoxes.find((box) => box.id === 'range-badge');
   const scaleRightX = TOPO_VIEWBOX_SIZE - 14;
   const scaleLeftX = scaleRightX - layout.scaleBarPx;
@@ -101,9 +105,39 @@ export function MapTopologySvg({ model, layout, seedLabel, posLabel }: MapTopolo
           </g>
 
           {/* 5. 双方城镇中心、墙内矿与自然食物 */}
-          {[layout.ownMainGold, layout.ownSecondaryGold, layout.enemyMainGold, layout.enemySecondaryGold].map((p, idx) => (
+          {[layout.ownMainGold, layout.ownSecondaryGold, layout.enemySecondaryGold].map((p, idx) => (
             <circle key={`ig-${idx}`} cx={p.x} cy={p.y} r="6" className="map-topo-res-gold" />
           ))}
+          {layout.goldpos === 'forward' && (
+            <circle cx={layout.enemyMainGold.x} cy={layout.enemyMainGold.y} r="6" className="map-topo-res-gold" data-topo-gold="forward" />
+          )}
+          {layout.goldpos === 'unknown' && (
+            <>
+              <circle
+                cx={layout.enemyMainGold.x}
+                cy={layout.enemyMainGold.y}
+                r="6"
+                className="map-topo-res-gold is-ghost"
+                data-topo-gold="unknown-front"
+              />
+              <circle
+                cx={layout.enemyBackGold.x}
+                cy={layout.enemyBackGold.y}
+                r="6"
+                className="map-topo-res-gold is-ghost"
+                data-topo-gold="unknown-back"
+              />
+            </>
+          )}
+          {layout.goldpos === 'back' && (
+            <circle
+              cx={layout.enemyBackGold.x}
+              cy={layout.enemyBackGold.y}
+              r="6"
+              className="map-topo-res-gold is-back-sample"
+              data-topo-gold="back"
+            />
+          )}
           {[layout.ownMainStone, layout.enemyMainStone].map((p, idx) => (
             <circle key={`is-${idx}`} cx={p.x} cy={p.y} r="5.5" className="map-topo-res-stone" />
           ))}
@@ -127,7 +161,12 @@ export function MapTopologySvg({ model, layout, seedLabel, posLabel }: MapTopolo
           {/* 6. 建筑射程覆盖圈与目标状态高亮环 */}
           {layout.activeAnchor && layout.rangeRadiusPx !== null && (
             <g data-testid="map-topo-range-overlay">
-              <circle cx={layout.activeAnchor.x} cy={layout.activeAnchor.y} r={layout.rangeRadiusPx} className="map-topo-range-circle" />
+              <circle
+                cx={layout.activeAnchor.x}
+                cy={layout.activeAnchor.y}
+                r={layout.rangeRadiusPx}
+                className={conditionalRange ? 'map-topo-range-circle is-conditional' : 'map-topo-range-circle'}
+              />
               {layout.targetMarkers.map((marker) => (
                 <circle
                   key={marker.id}
@@ -135,8 +174,9 @@ export function MapTopologySvg({ model, layout, seedLabel, posLabel }: MapTopolo
                   cy={marker.point.y}
                   r={marker.radiusPx}
                   fill="none"
-                  stroke={statusStrokeVar(marker.status)}
+                  stroke={marker.conditional ? 'var(--color-warn)' : statusStrokeVar(marker.status)}
                   strokeWidth="2.5"
+                  strokeDasharray={marker.conditional ? '4 2' : undefined}
                   data-topo-target={marker.id}
                 />
               ))}
@@ -210,6 +250,18 @@ export function MapTopologySvg({ model, layout, seedLabel, posLabel }: MapTopolo
           <span className="map-topo-swatch map-topo-swatch-range" aria-hidden="true" />
           建筑射程圈
         </li>
+        {layout.goldpos === 'unknown' && (
+          <li>
+            <span className="map-topo-swatch map-topo-swatch-gold-ghost" aria-hidden="true" />
+            敌主金未侦察：前金或背金（虚线）
+          </li>
+        )}
+        {layout.goldpos === 'back' && (
+          <li>
+            <span className="map-topo-swatch map-topo-swatch-gold-back" aria-hidden="true" />
+            背金示意位置，距离待校准
+          </li>
+        )}
       </ul>
     </section>
   );

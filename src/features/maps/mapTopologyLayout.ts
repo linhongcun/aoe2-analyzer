@@ -4,7 +4,7 @@
  * 并通过确定性碰撞避让保证全部 SVG 标牌在 24 组状态组合下零重叠。
  */
 import type { RangeCoverageStatus } from '../../domain/mapAnalysis';
-import type { DistanceMetric, DistanceTier, MapPhysicalModel } from '../../domain/mapModel';
+import type { DistanceMetric, DistanceTier, MapEnemyGoldPosition, MapPhysicalModel } from '../../domain/mapModelTypes';
 import type { MapOverlayBuilding, MapOverlayPosition } from './mapWorkbenchContract';
 
 export const TOPO_VIEWBOX_SIZE = 420;
@@ -41,6 +41,7 @@ export interface TopoTargetMarker {
   readonly point: TopoPoint;
   readonly status: RangeCoverageStatus;
   readonly radiusPx: number;
+  readonly conditional?: boolean;
 }
 
 export interface TopologyLayoutInput {
@@ -48,6 +49,7 @@ export interface TopologyLayoutInput {
   readonly seed: DistanceTier;
   readonly overlay: MapOverlayBuilding;
   readonly pos: MapOverlayPosition;
+  readonly goldpos?: MapEnemyGoldPosition;
   readonly activeRangeTiles: number | null;
   readonly overlayLabel: string | null;
   readonly selfStartSummary: string;
@@ -57,6 +59,7 @@ export interface TopologyLayoutInput {
 
 export interface TopologyLayout {
   readonly pxPerTile: number;
+  readonly goldpos: MapEnemyGoldPosition;
   readonly wallDistTiles: number | null;
   readonly wallDistLabel: string;
   readonly scaleBarPx: number;
@@ -75,6 +78,7 @@ export interface TopologyLayout {
   readonly ownMainStone: TopoPoint;
   readonly ownSecondaryGold: TopoPoint;
   readonly enemyMainGold: TopoPoint;
+  readonly enemyBackGold: TopoPoint;
   readonly enemyMainStone: TopoPoint;
   readonly enemySecondaryGold: TopoPoint;
   readonly ownFoodPoints: readonly TopoPoint[];
@@ -194,17 +198,18 @@ function makeLabel(id: string, text: string, x: number, y: number, priority: num
 
 export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayout {
   const { model, seed, overlay, pos, activeRangeTiles, overlayLabel, selfStartSummary, oppStartSummary, targetStatuses } = input;
+  const goldpos: MapEnemyGoldPosition = input.goldpos ?? 'unknown';
   const pxPerTile = TOPO_VIEWBOX_SIZE / Math.max(1, model.topology.widthTiles);
   const wallThick = model.topology.wallThicknessTiles;
   const center: TopoPoint = { x: HALF, y: HALF };
 
-  const wallDist = readTiles(model.distances.ownGateToEnemyGateTiles, seed, 32);
+  const wallDist = readTiles(model.distances.ownGateToEnemyGateTiles, seed, 38);
   const tcToWall = readTiles(model.distances.tcToFrontWallTiles, seed, 18);
   const mainGold = readTiles(model.distances.mainGoldToWallTiles, seed, 9);
   const mainStone = readTiles(model.distances.mainStoneToWallTiles, seed, 9.5);
   const relicNear = readTiles(model.distances.ownGateToRelicNearestTiles, seed, 15);
   const relicMed = readTiles(model.distances.ownGateToRelicMedianTiles, seed, 20);
-  const relicFar = readTiles(model.distances.ownGateToRelicFarthestTiles, seed, 28);
+  const relicFar = readTiles(model.distances.ownGateToRelicFarthestTiles, seed, 49);
   const fwdWorkshop = readTiles(model.distances.forwardWorkshopToEnemyWallTiles, seed, 18);
 
   const halfGatePx = (wallDist.value / 2) * pxPerTile;
@@ -219,6 +224,7 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
 
   // 全部 7 个有限距离目标按极坐标等距弧段精确落点，确保与 issue 1866 射程覆盖几何-数值零偏差
   const enemyMainGold = polarPoint(offenseAnchor, U_X, U_Y, 20, (mainGold.value + wallThick) * pxPerTile);
+  const enemyBackGold = addUV(enemyTc, 8 * pxPerTile, 9 * pxPerTile);
   const enemyMainStone = polarPoint(offenseAnchor, U_X, U_Y, -20, (mainStone.value + wallThick) * pxPerTile);
   const enemySecondaryGold = addUV(enemyTc, 4 * pxPerTile, -11 * pxPerTile);
 
@@ -278,12 +284,18 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
             ['nearestRelic', nearestRelic, 10],
           ];
     for (const [id, point, radiusPx] of entries) {
+      if (pos === 'offense' && id === 'mainGold' && goldpos === 'back') continue;
       const status = targetStatuses[id];
-      if (status) targetMarkers.push({ id, point, status, radiusPx });
+      if (!status) continue;
+      if (pos === 'offense' && id === 'mainGold' && goldpos === 'unknown') {
+        targetMarkers.push({ id, point, status, radiusPx, conditional: true });
+      } else {
+        targetMarkers.push({ id, point, status, radiusPx });
+      }
     }
   }
 
-  const wallDistLabel = wallDist.known ? `双基门距 ${Math.round(wallDist.value)} 格` : '双基门距 待补';
+  const wallDistLabel = wallDist.known ? `己门至敌墙/门 ${Math.round(wallDist.value)} 格` : '己门至敌墙/门 待补';
   const rawLabels: TopoLabelBox[] = [
     makeLabel('ruler', wallDistLabel, 128, 198, 1, 'link', 12),
     makeLabel('back-forest-opp', '背靠树林（封闭）', 292, 10, 2, 'surface', 12),
@@ -307,6 +319,7 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
 
   return {
     pxPerTile,
+    goldpos,
     wallDistTiles: wallDist.known ? wallDist.value : null,
     wallDistLabel,
     scaleBarPx: scaleBarTiles * pxPerTile,
@@ -325,6 +338,7 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
     ownMainStone,
     ownSecondaryGold,
     enemyMainGold,
+    enemyBackGold,
     enemyMainStone,
     enemySecondaryGold,
     ownFoodPoints,

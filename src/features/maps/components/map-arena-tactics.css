@@ -84,6 +84,30 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
 }
+.map-tactic-premise {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.map-tactic-premise.is-unknown {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+}
+.map-tactic-premise-text {
+  margin: 0;
+  min-width: 0;
+}
+.map-tactic-goldpos-seg {
+  grid-column: 1 / -1;
+}
 
 .map-tactic-boom-grid,
 .map-tactic-two-stage {
@@ -335,6 +359,16 @@
 .map-tactic-btn:hover,
 .map-tactic-link:hover {
   filter: brightness(0.97);
+}
+
+@media (min-width: 721px) {
+  .map-tactic-premise {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .map-tactic-goldpos-seg {
+    grid-column: auto;
+    min-width: 210px;
+  }
 }
 
 @media (max-width: 900px) {

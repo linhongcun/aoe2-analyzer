@@ -4,6 +4,8 @@ import { buildOrders } from '../../../data/buildOrders';
 import { ECO } from '../../../data/eco';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
+import { isMapHerdPresetId } from '../../../domain/mapHerdPresets';
+import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { evaluateBuildMineDepletion, type BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
 import { MODEL_VERSION, simulateBuild, type BuildTimeline, type Res, type Stock, type UpgradeData } from '../../../domain/buildSim';
 import {
@@ -26,6 +28,9 @@ export interface ComparableConditions {
   mapLabel: string;
   walkTiles: number;
   naturalFood: string;
+  herd?: MapHerdPresetId;
+  herdDisplay?: string;
+  naturalFoodBaseKey?: string;
   autoHouses: boolean;
   marketStrategy: string;
 }
@@ -143,6 +148,17 @@ function snapshotFromCustom(
         })
       : null;
 
+  const herd: MapHerdPresetId = isMapHerdPresetId(goal.mapFood?.herd)
+    ? goal.mapFood.herd
+    : isMapHerdPresetId(goal.mapContext?.herd)
+      ? goal.mapContext.herd
+      : 'sheep';
+  const herdCount = goal.mapFood?.sheep ?? (herd === 'cow' ? 7 : 8);
+  const herdUnit = herd === 'cow' ? '牛' : '羊';
+  const boarCount = goal.mapFood?.boar ?? 2;
+  const berriesCount = goal.mapFood?.berries ?? 6;
+  const deerCount = goal.mapFood?.deerCount ?? 0;
+
   return {
     source,
     kind,
@@ -157,7 +173,10 @@ function snapshotFromCustom(
       mapId,
       mapLabel,
       walkTiles: goal.simParams?.walkTiles ?? 4,
-      naturalFood: `${goal.mapFood?.sheep ?? 8}羊 ${goal.mapFood?.boar ?? 2}猪 ${goal.mapFood?.berries ?? 6}浆果 + ${goal.mapFood?.deerCount ?? 0}鹿`,
+      naturalFood: `${herdCount}${herdUnit} ${boarCount}猪 ${berriesCount}浆果 + ${deerCount}鹿`,
+      herd,
+      herdDisplay: `${herdCount} ${herdUnit}`,
+      naturalFoodBaseKey: `${boarCount}:${berriesCount}:${deerCount}`,
       autoHouses: goal.simParams?.autoHouses ?? true,
       marketStrategy: MARKET_STRATEGY_ZH[marketStrategy],
     },
@@ -255,7 +274,17 @@ export function resolveCompareSlot(input: {
   if (source.kind === 'saved') {
     const item = savedItems.find((x) => x.id === source.id);
     if (!item) return null;
-    const goal = !item.goal.mapContext && item.mapEnv ? { ...item.goal, mapContext: { mapId: item.mapEnv.mapId, tier: item.mapEnv.tier } } : item.goal;
+    const goal =
+      !item.goal.mapContext && item.mapEnv
+        ? {
+            ...item.goal,
+            mapContext: {
+              mapId: item.mapEnv.mapId,
+              tier: item.mapEnv.tier,
+              ...(item.mapEnv.herd === 'cow' ? { herd: 'cow' as const } : {}),
+            },
+          }
+        : item.goal;
     const result = planCustomBuild({ core: ctx.core, trees: ctx.trees, eco: ctx.eco ?? ECO }, goal);
     const mismatch = isSavedBuildVersionMismatch(item, MODEL_VERSION, currentDataPatchLabel());
     return snapshotFromCustom(source, 'saved', item.name, result, mismatch, item.savedDataPatch);

@@ -33,10 +33,11 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
   const selfZh = civByEn(startingAssetsSelf.civ)?.zh ?? startingAssetsSelf.civ;
   const oppZh = civByEn(startingAssetsOpp.civ)?.zh ?? startingAssetsOpp.civ;
   const goldTilesExpr = inside.gold.clusters.map((c) => c.tiles).join(' + ');
+  const livestockUnitZh = zoneSummary.herdPreset?.unitZh ?? '羊';
   const foodBreakdown = inside.naturalFoodItems.map((item) => {
-    const meta = FOOD_LABELS[item.kind];
+    const labelName = item.kind === 'sheep' ? livestockUnitZh : FOOD_LABELS[item.kind].name;
     const countText = item.count.min === item.count.max ? `${item.count.typical}` : `${item.count.min}–${item.count.max}`;
-    return `${countText} ${meta.name}`;
+    return `${countText} ${labelName}`;
   });
   const hasCivFoodDiff = inside.civAdjustedNetFood !== null && Math.abs(inside.civAdjustedNetFood.typical - inside.estimatedGatherableFood.typical) > 1;
   const outerRadius = outsideNear.gold.clusters[0]?.requestedRadiusFromPlayer;
@@ -76,6 +77,17 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                 <span className="num nw">{formatNumber(inside.stone.nominalAmount, 0)} 石</span>）
               </dd>
             </div>
+            {zoneSummary.herdPreset && (
+              <div>
+                <dt>起始牲畜</dt>
+                <dd>
+                  <span className="num nw">
+                    {zoneSummary.herdPreset.count} {zoneSummary.herdPreset.unitZh} × {zoneSummary.herdPreset.unitFood} ={' '}
+                    {formatNumber(zoneSummary.herdPreset.grossFood, 0)} 食物
+                  </span>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>自然食物毛量</dt>
               <dd>
@@ -84,7 +96,15 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
             </div>
             <div>
               <dt>食物明细</dt>
-              <dd>{foodBreakdown.join(' · ')}（未扣腐败）</dd>
+              <dd>
+                {foodBreakdown.map((part, idx) => (
+                  <span key={part}>
+                    {idx > 0 ? ' · ' : ''}
+                    <span className="num nw">{part}</span>
+                  </span>
+                ))}
+                （未扣腐败）
+              </dd>
             </div>
             <div>
               <dt>参考可采净食物</dt>
@@ -96,6 +116,13 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                     · {selfZh}修正 <span className="num nw">{formatRangeInt(inside.civAdjustedNetFood.min, inside.civAdjustedNetFood.max)} 食物</span>
                   </span>
                 )}
+              </dd>
+            </div>
+            <div className="map-zone-dl-block">
+              <dt>腐损假设</dt>
+              <dd className="map-zone-dl-note">
+                {livestockUnitZh}按 <span className="num nw">{Math.round(zoneSummary.decayRates.sheep * 100)}%</span>、猪和鹿按{' '}
+                <span className="num nw">{Math.round(zoneSummary.decayRates.boar * 100)}%</span>、浆果不腐损。这是模型假设，不是实测净采量。
               </dd>
             </div>
             <div className="map-zone-dl-block">

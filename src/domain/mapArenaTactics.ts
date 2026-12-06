@@ -10,7 +10,7 @@ import { simulateBuilding } from './buildingSim';
 import { calculateConstruction } from './construction';
 import { buildSafeConstructionLink, buildSafeRelicLink, buildSafeSiegeLink, dedupeDefenderCaveats, selectDisplayBreachRows } from './mapAnalysisDisplay';
 import { calculateForwardDropLedger } from './mapAnalysisEco';
-import type { ForwardDropLedgerResult } from './mapAnalysisTypes';
+import type { ForwardDropLedgerResult, RangeCoverageResult } from './mapAnalysisTypes';
 import type {
   ArenaBackForestCutCardModel,
   ArenaBreachTacticRow,
@@ -23,6 +23,7 @@ import type {
   BackForestCutTier,
   MapArenaTacticsInput,
   MapArenaTacticsModel,
+  MapEnemyGoldPosition,
 } from './mapArenaTacticsTypes';
 import { polishContext, polishStoneGold } from './polishEconomy';
 import { simulate } from './simulator';
@@ -40,6 +41,7 @@ export type {
   BackForestCutTier,
   MapArenaTacticsInput,
   MapArenaTacticsModel,
+  MapEnemyGoldPosition,
 } from './mapArenaTacticsTypes';
 
 const BACK_FOREST_CUT_CANDIDATES: readonly { readonly id: number; readonly tier: BackForestCutTier }[] = [
@@ -58,8 +60,24 @@ const fmtDec = (val: number, maxDecimals = 1): string => {
   return rounded.toLocaleString('zh-CN', { maximumFractionDigits: maxDecimals });
 };
 
+function resolveCastleDropCoverage(base: RangeCoverageResult, goldpos: MapEnemyGoldPosition): RangeCoverageResult {
+  if (goldpos !== 'back') return base;
+  return {
+    ...base,
+    status: 'unavailable',
+    effectiveShotDistance: null,
+    marginTiles: null,
+    coveredByDistanceTier: null,
+    marginByDistanceTier: null,
+    reason: '已侦察背金：前金压金模型不适用，背金距墙的多局分布待校准。',
+  };
+}
+
 function buildCastleDropCard(input: MapArenaTacticsInput): ArenaCastleDropCardModel {
   const ageLocked = input.age < 3;
+  const goldpos: MapEnemyGoldPosition = input.goldpos ?? 'unknown';
+  const backGoldRef = input.model.backGoldReference ?? null;
+  const coverage = resolveCastleDropCoverage(input.castleOffenseMainGoldCoverage, goldpos);
   const civZh = civByEn(input.civ)?.zh ?? input.civ;
   const insideStoneRaw = input.zoneSummary.inside.stone.nominalAmount;
   const insideStoneCap = Number.isFinite(insideStoneRaw) && insideStoneRaw > 0 ? insideStoneRaw : null;
@@ -132,14 +150,17 @@ function buildCastleDropCard(input: MapArenaTacticsInput): ArenaCastleDropCardMo
   return {
     kind: 'castleDrop',
     ageLocked,
-    coverage: input.castleOffenseMainGoldCoverage,
+    goldpos,
+    backGoldRef,
+    coverage,
     forwardCastle,
     insideStoneCap,
     castleStoneShare,
     civHighlights,
     constructionLink: !ageLocked && forwardCastle ? buildSafeConstructionLink(forwardCastle) : null,
     boundaries: [
-      '模型仅计贴敌前墙边缘射程、单程行军与标准施工工期；未建模敌方农夫反拍、僧侣招降、地形卡位、林线阻挡与主矿背向生成。',
+      '模型仅计贴敌前墙边缘射程、单程行军与标准施工工期；未建模敌方农夫反拍、僧侣招降、地形卡位与林线阻挡。',
+      '压金目标按最近金矿格边缘计；矿工实际站位、落堡处能否施工、高地与客户端实际命中均未验证。',
       '施工计算器链接按 11 键协议复算到场施工段与停采成本，不接收地图参数；行军时间、隔墙射程与内石占比留在上方卡片核对。',
     ],
   };
@@ -310,11 +331,13 @@ function buildInsideBoomCard(input: MapArenaTacticsInput): ArenaInsideBoomCardMo
   const insideGoldCap = inside.gold.nominalAmount > 0 ? inside.gold.nominalAmount : null;
   const insideStoneCap = inside.stone.nominalAmount > 0 ? inside.stone.nominalAmount : null;
 
+  const herd = input.herd ?? input.zoneSummary.herd;
   const customParams = new URLSearchParams();
   customParams.set('mode', 'custom');
   customParams.set('map', input.model.mapId);
   if (input.civ) customParams.set('civ', input.civ);
   if (input.seed !== 'typical') customParams.set('tier', input.seed);
+  if (herd === 'cow') customParams.set('herd', 'cow');
 
   // 严格把 map=arena 置于 bo= 之前，避免生成 /builds?bo= 前缀链接
   const fcParams = new URLSearchParams();
@@ -326,6 +349,8 @@ function buildInsideBoomCard(input: MapArenaTacticsInput): ArenaInsideBoomCardMo
   return {
     kind: 'insideBoom',
     freeEarlyEnclosure: input.model.startingAssets.freeEarlyEnclosure,
+    herd,
+    herdPreset: input.zoneSummary.herdPreset,
     naturalFoodBaseNet,
     naturalFoodCivNet,
     insideGoldCap,

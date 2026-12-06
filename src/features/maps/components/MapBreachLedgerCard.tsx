@@ -5,13 +5,15 @@
 import { Link } from 'react-router-dom';
 import { simulateBuilding } from '../../../domain/buildingSim';
 import type { BreachLedgerResult, MapAnalysisContext } from '../../../domain/mapAnalysis';
+import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { AGE_ZH } from '../../../domain/ratings';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { MapAnalysisState, MapWorkbenchActions } from '../mapWorkbenchContract';
-import { buildSafeSiegeLink, dedupeDefenderCaveats, formatCostCompact, formatNumber, selectDisplayBreachRows } from '../mapWorkbenchViewModel';
+import { buildSafeSiegeLink, dedupeDefenderCaveats, formatCostCompact, formatNumber, formatSeedLabel, selectDisplayBreachRows } from '../mapWorkbenchViewModel';
 
 export interface MapBreachLedgerCardProps {
+  readonly model: MapPhysicalModel;
   readonly analysisCtx: Readonly<Required<MapAnalysisContext>>;
   readonly state: MapAnalysisState;
   readonly breachWall: readonly BreachLedgerResult[];
@@ -26,8 +28,11 @@ function unitClassifier(unitId: number): string {
   return '台';
 }
 
-export function MapBreachLedgerCard({ analysisCtx, state, breachWall, breachGate, actions }: MapBreachLedgerCardProps) {
+export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, breachGate, actions }: MapBreachLedgerCardProps) {
   const { core, simCtx } = analysisCtx;
+  const seedLabel = formatSeedLabel(state.seed);
+  const workshopDistMetric = model.distances.forwardWorkshopToEnemyWallTiles;
+  const workshopDistTiles = workshopDistMetric.status === 'known' ? workshopDistMetric.range[state.seed] : null;
   const wallBldg = core.buildingById[117];
   const gateBldg = core.buildingById[487];
   const wallFeudalHp = wallBldg ? Math.round(simulateBuilding(simCtx, wallBldg, '', 2, new Set()).hp) : 1080;
@@ -70,6 +75,11 @@ export function MapBreachLedgerCard({ analysisCtx, state, breachWall, breachGate
           </span>
         </div>
       </div>
+
+      <p className="map-breach-route">
+        行军起点：前线攻城武器厂 <Icon name="arrow-right" className="ic map-wb-inline-ic" /> 敌方前墙 · {seedLabel}{' '}
+        <span className="num nw">{workshopDistTiles !== null ? `${formatNumber(workshopDistTiles, 0)} 格` : '待补'}</span>（情景估算）
+      </p>
 
       {displayRows.length === 0 ? (
         <div className="map-wb-warn-box" data-testid="map-breach-empty-feudal">

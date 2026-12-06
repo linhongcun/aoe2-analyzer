@@ -21,7 +21,7 @@ function decodeSlotValue(raw: string, fallbackCiv: string): CompareSlotSource {
 const toneClass = (tone: CompareTone) => (tone === 'good' ? 'is-good' : tone === 'warn' ? 'is-warn' : 'is-neutral');
 
 const NUM_UNIT_TOKEN_RE =
-  /(约\s*\d+:\d{2}|第\s*\d+\s*步|费率\s*\d+%|[+-]?[\d,]+(?:\.\d+)?\s*(?:食|木|金|石|手|民|人口|人|处|格|羊|猪|浆果|鹿|座|个|套|分钟|%))/g;
+  /(约\s*\d+:\d{2}|第\s*\d+\s*步|费率\s*\d+%|[+-]?[\d,]+(?:\.\d+)?\s*(?:食|木|金|石|手|民|人口|人|处|格|羊|牛|猪|浆果|鹿|座|个|套|分钟|%))/g;
 
 /** 为所有「数字+单位 / 时刻 / 费率 / 步号」词元包上 .num.nw，确保 360px 窄屏仅在分隔符处换行、数字与单位绝不跨行拆断。 */
 function renderNumUnitText(text: string): ReactNode {

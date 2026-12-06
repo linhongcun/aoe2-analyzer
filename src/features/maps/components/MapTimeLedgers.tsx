@@ -32,18 +32,24 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
   const [draftBuilders, setDraftBuilders] = useState<string | null>(null);
   const [builderError, setBuilderError] = useState<string>('');
 
-  const { forwardDrop, scoutActive, scoutDark } = derived;
+  const { forwardDrop, scoutActive, scoutGateOnly, scoutDark } = derived;
   const fwdBldg = core.buildingById[forwardDrop.buildingId];
   const constructionLink = buildSafeConstructionLink(forwardDrop);
   const travelDistMetric = model.distances.ownTcToEnemyWallTiles;
   const travelDistTiles = travelDistMetric.status === 'known' ? travelDistMetric.range[state.seed] : null;
+  const tcToGateTiles = model.distances.tcToOwnGateTiles.status === 'known' ? model.distances.tcToOwnGateTiles.range[state.seed] : null;
+  const gateToWallTiles = model.distances.ownGateToEnemyGateTiles.status === 'known' ? model.distances.ownGateToEnemyGateTiles.range[state.seed] : null;
   const isDiscounted = costsDiffer(forwardDrop.baseBuildingCost, forwardDrop.effectiveBuildingCost);
 
   const scoutUnit = scoutActive.scoutUnitId !== null ? core.unitById[scoutActive.scoutUnitId] : undefined;
   const scoutCurSec = scoutActive.travel.gameSeconds?.[state.seed] ?? null;
   const scoutRangeSec = scoutActive.travel.gameSeconds;
+  const scoutGateOnlyCurSec = scoutGateOnly.travel.gameSeconds?.[state.seed] ?? null;
+  const scoutGateOnlyRangeSec = scoutGateOnly.travel.gameSeconds;
   const scoutDarkSec = scoutDark.travel.gameSeconds?.[state.seed] ?? null;
   const gateDistMetric = model.distances.ownGateToEnemyGateTiles;
+  const gateOnlyDistMetric = model.distances.ownGateToEnemyGateOnlyTiles;
+  const gateOnlyCurTiles = gateOnlyDistMetric.status === 'known' ? gateOnlyDistMetric.range[state.seed] : null;
 
   const commitBuilders = (raw: string) => {
     setDraftBuilders(raw);
@@ -149,7 +155,7 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
             <>
               <div className="map-ledger-split">
                 <div className="map-ledger-subbox">
-                  <div className="map-ledger-sublabel">行军段（RMS 区间）</div>
+                  <div className="map-ledger-sublabel">行军段（理论最快）</div>
                   <div className="map-ledger-subval num nw">
                     {forwardDrop.status === 'unknown_travel' || !forwardDrop.travelSeconds
                       ? '行军距离待补'
@@ -165,6 +171,12 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
                       '出门行军距离待补'
                     )}
                   </div>
+                  {tcToGateTiles !== null && gateToWallTiles !== null && (
+                    <div className="map-ledger-submeta">
+                      TC 到己门 <span className="num nw">{formatNumber(tcToGateTiles, 0)} 格</span>（情景估算）+ 己门到敌墙/门{' '}
+                      <span className="num nw">{formatNumber(gateToWallTiles, 0)} 格</span>（直线下界）
+                    </div>
+                  )}
                   {forwardDrop.travelForgone && (
                     <div className="map-ledger-submeta">
                       行军停采 <span className="num nw">{formatNumber(forwardDrop.travelForgone[state.seed], 2)} 木</span>
@@ -208,6 +220,10 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               <p className="note map-ledger-foot-note">
                 注：施工段停采按原伐木单程交仓 <span className="num nw">3 格</span>计，不与出门行军距离混算。
               </p>
+              <p className="map-ledger-warn-note">
+                <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+                <span>直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。</span>
+              </p>
 
               <div className="map-ledger-footer">
                 <span className="note">原工具仅复算到场后施工段</span>
@@ -223,7 +239,7 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
         </section>
 
         {/* ② 破石墙 / 拆城门时间账 */}
-        <MapBreachLedgerCard analysisCtx={analysisCtx} state={state} breachWall={derived.breachWall} breachGate={derived.breachGate} actions={actions} />
+        <MapBreachLedgerCard model={model} analysisCtx={analysisCtx} state={state} breachWall={derived.breachWall} breachGate={derived.breachGate} actions={actions} />
 
         {/* ③ 中场 5 圣物争夺时间账 */}
         <MapRelicLedgerCard
@@ -244,7 +260,7 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               <Icon name="footprints" className="ic map-wb-head-ic" />
               侦察摸墙时间
             </h5>
-            <span className="map-wb-pill map-wb-pill-link nw">本页地图空间专属</span>
+            <span className="map-wb-pill map-wb-pill-warn nw">直线下界</span>
           </div>
 
           <div className="map-scout-head">
@@ -266,7 +282,13 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
             <div>
               <div className="map-ledger-total-title">当前档位单程摸墙</div>
               <div className="map-ledger-submeta map-scout-route">
-                本方城门 <Icon name="arrow-right" className="ic map-wb-inline-ic" /> 敌方城门
+                己方最近城门 <Icon name="arrow-right" className="ic map-wb-inline-ic" /> 最近敌墙或敌门
+                {gateToWallTiles !== null && (
+                  <>
+                    {' · '}
+                    <span className="num nw">{formatNumber(gateToWallTiles, 0)} 格</span>
+                  </>
+                )}
               </div>
             </div>
             <div className="map-ledger-total-val num nw">{scoutCurSec !== null ? `${formatNumber(scoutCurSec, 1)} 秒` : '待补'}</div>
@@ -274,15 +296,13 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
 
           <div className="map-ledger-split">
             <div className="map-ledger-subbox">
-              <div className="map-ledger-sublabel">三档区间参考</div>
-              <div className="map-ledger-subval num nw">
-                {scoutRangeSec ? `${formatNumber(scoutRangeSec.min, 1)}–${formatNumber(scoutRangeSec.max, 1)} 秒` : '待补'}
-              </div>
+              <div className="map-ledger-sublabel">只算到最近敌门</div>
+              <div className="map-ledger-subval num nw">{scoutGateOnlyCurSec !== null ? `${formatNumber(scoutGateOnlyCurSec, 1)} 秒` : '待补'}</div>
               <div className="map-ledger-submeta">
-                {gateDistMetric.status === 'known' ? (
-                  <span className="num nw">
-                    {formatNumber(gateDistMetric.range.min, 0)}–{formatNumber(gateDistMetric.range.max, 0)} 格
-                  </span>
+                {gateOnlyCurTiles !== null ? (
+                  <>
+                    {seedLabel} <span className="num nw">{formatNumber(gateOnlyCurTiles, 0)} 格</span>
+                  </>
                 ) : (
                   '距离待补'
                 )}
@@ -300,6 +320,43 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               </div>
             </div>
           </div>
+
+          <p className="note map-ledger-foot-note">
+            三档区间：到敌墙/门{' '}
+            {gateDistMetric.status === 'known' && scoutRangeSec ? (
+              <>
+                <span className="num nw">
+                  {formatNumber(gateDistMetric.range.min, 0)}–{formatNumber(gateDistMetric.range.max, 0)} 格
+                </span>
+                （
+                <span className="num nw">
+                  {formatNumber(scoutRangeSec.min, 1)}–{formatNumber(scoutRangeSec.max, 1)} 秒
+                </span>
+                ）
+              </>
+            ) : (
+              '待补'
+            )}
+            {' · 到敌门 '}
+            {gateOnlyDistMetric.status === 'known' && scoutGateOnlyRangeSec ? (
+              <>
+                <span className="num nw">
+                  {formatNumber(gateOnlyDistMetric.range.min, 0)}–{formatNumber(gateOnlyDistMetric.range.max, 0)} 格
+                </span>
+                （
+                <span className="num nw">
+                  {formatNumber(scoutGateOnlyRangeSec.min, 1)}–{formatNumber(scoutGateOnlyRangeSec.max, 1)} 秒
+                </span>
+                ）
+              </>
+            ) : (
+              '待补'
+            )}
+          </p>
+          <p className="map-ledger-warn-note">
+            <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+            <span>直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。</span>
+          </p>
 
           <div className="map-ledger-footer">
             <span className="note">经本页「复制分析链接」分享复现</span>

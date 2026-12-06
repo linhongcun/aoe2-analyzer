@@ -5,7 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createMapAnalysisContext } from '../../../domain/mapAnalysis';
-import type { DistanceTier, MapStartingAssetSummary } from '../../../domain/mapModel';
+import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
+import type { DistanceTier, MapStartingAssetSummary } from '../../../domain/mapModelTypes';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
@@ -19,6 +20,7 @@ import type {
   MapWorkbenchActions,
   MapWorkbenchSlotContext,
 } from '../mapWorkbenchContract';
+import { GOLDPOS_OPTIONS } from '../mapWorkbenchGoldpos';
 import {
   buildCivSpecialNotes,
   buildMapWorkbenchViewModel,
@@ -149,6 +151,8 @@ export default function MapPhysicalWorkbench({
   );
 
   const pendingCalibration = useMemo(() => hasPendingCalibration(model), [model]);
+  const herdPresets = useMemo(() => getMapHerdPresets(model), [model]);
+  const showHerdChoice = useMemo(() => hasMapHerdChoice(model), [model]);
   const datBadge = getProvenanceBadgeMeta('dat_fixed');
   const rmsBadge = getProvenanceBadgeMeta('rms_script_bound');
   const estBadge = getProvenanceBadgeMeta('modeled_estimate');
@@ -176,6 +180,7 @@ export default function MapPhysicalWorkbench({
       seed: activeState.seed,
       overlay: activeState.overlay,
       pos: activeState.pos,
+      goldpos: activeState.goldpos,
       activeRangeTiles: derived.activeOverlayRange,
       overlayLabel,
       selfStartSummary: formatCompactStart(derived.startingAssetsSelf, selfScoutZh),
@@ -285,6 +290,48 @@ export default function MapPhysicalWorkbench({
           </div>
         </div>
 
+        <div className="map-wb-scout-row">
+          <div className="map-wb-scout-grid">
+            {showHerdChoice && (
+              <div className="map-wb-field">
+                <span className="map-wb-label">起始牲畜</span>
+                <div className="map-wb-seg" role="group" aria-label="起始牲畜">
+                  {herdPresets.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={activeState.herd === preset.id ? 'on' : undefined}
+                      aria-pressed={activeState.herd === preset.id}
+                      onClick={() => actions.patchState({ herd: preset.id })}
+                    >
+                      <span className="num nw">{preset.shortLabelZh}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="map-wb-field">
+              <span className="map-wb-label">敌方主金位置</span>
+              <div className="map-wb-seg" role="group" aria-label="敌方主金位置">
+                {GOLDPOS_OPTIONS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={activeState.goldpos === id ? 'on' : undefined}
+                    aria-pressed={activeState.goldpos === id}
+                    onClick={() => actions.patchState({ goldpos: id })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="note map-wb-scout-note">
+              按这一局看到的选。前金：敌方主金刷在朝你一侧的墙内；背金：刷在背对你的一侧。没侦察到就留在「未侦察」，压金结论会带前提。
+            </p>
+          </div>
+        </div>
+
         {civNotices.length > 0 && (
           <div className="map-wb-notices" data-testid="map-wb-civ-notices">
             {civNotices.map((item) => (
@@ -325,8 +372,10 @@ export default function MapPhysicalWorkbench({
               layout={topoLayout}
               seedLabel={formatSeedLabel(activeState.seed)}
               posLabel={activeState.pos === 'offense' ? '敌墙外贴墙位' : '我方防守位'}
+              pos={activeState.pos}
             />
             <MapRangeOverlayPanel
+              model={model}
               core={analysisCtx.core}
               trees={analysisCtx.trees}
               state={activeState}

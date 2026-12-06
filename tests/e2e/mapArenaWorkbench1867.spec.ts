@@ -81,12 +81,12 @@ test('#1867 @1280 竞技场工作台主路径、三档联动、三工具精准�
   await expect(page.locator('[data-target-id="mainGold"]')).toContainText('0 格');
 
   await wb.getByRole('group', { name: '随机生成档位' }).getByRole('button', { name: '偏近' }).click();
-  await expect(page.locator('[data-topo-label="ruler"]')).toContainText('26 格');
+  await expect(page.locator('[data-topo-label="ruler"]')).toContainText('34 格');
   await expect(page.locator('[data-target-id="mainGold"]')).toContainText('+1 格');
   await assertNoSvgLabelOverlaps(page);
 
   await wb.getByRole('group', { name: '随机生成档位' }).getByRole('button', { name: '偏远' }).click();
-  await expect(page.locator('[data-topo-label="ruler"]')).toContainText('38 格');
+  await expect(page.locator('[data-topo-label="ruler"]')).toContainText('42 格');
   await expect(page.locator('[data-target-id="mainGold"]')).toContainText('-1 格');
   await assertNoSvgLabelOverlaps(page);
 

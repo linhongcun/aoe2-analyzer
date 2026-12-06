@@ -24,6 +24,7 @@ import type { SimContext } from '../../domain/simulator';
 import type { Tech, Trees } from '../../domain/types';
 import { defaultOverlayFor } from './mapAnalysisParams';
 import type { MapAnalysisAge, MapAnalysisState, MapOverlayBuilding, MapRangeTargetRow, MapWorkbenchDerived } from './mapWorkbenchContract';
+import { applyEnemyGoldposCoverage } from './mapWorkbenchGoldpos';
 
 export {
   buildSafeConstructionLink,
@@ -224,7 +225,7 @@ export function buildMapWorkbenchViewModel(input: {
   const { core, trees } = analysisCtx;
   const startingAssetsSelf = resolveMapStartingAssets(model, state.civ, { core, trees });
   const startingAssetsOpp = resolveMapStartingAssets(model, state.opp, { core, trees });
-  const zoneSummary = summarizeZoneResources(model, { civ: state.civ });
+  const zoneSummary = summarizeZoneResources(model, { civ: state.civ, herd: state.herd });
   const effectiveForwardBuildingId = Number(state.overlay === 'none' ? defaultOverlayFor(state.civ, state.age) : state.overlay) as 82 | 79 | 1665;
   const wallThick = model.topology.wallThicknessTiles;
   const goldTiles = model.zones.inside.gold.clusters[0]?.tiles ?? 7;
@@ -260,7 +261,7 @@ export function buildMapWorkbenchViewModel(input: {
               id: 'mainGold',
               label: `敌墙内主金（${goldTiles} 块）`,
               crossesWall: true,
-              result: evalCoverage(bid, model.distances.mainGoldToWallTiles, wallThick, state.rtech),
+              result: applyEnemyGoldposCoverage(evalCoverage(bid, model.distances.mainGoldToWallTiles, wallThick, state.rtech), state.goldpos),
             },
             {
               id: 'mainStone',
@@ -305,7 +306,10 @@ export function buildMapWorkbenchViewModel(input: {
     activeOverlayRange = rangeTargets[0]?.result.effectiveRange ?? null;
   }
 
-  const castleOffenseMainGoldCoverage: RangeCoverageResult = evalCoverage(82, model.distances.mainGoldToWallTiles, wallThick, state.rtech);
+  const castleOffenseMainGoldCoverage: RangeCoverageResult = applyEnemyGoldposCoverage(
+    evalCoverage(82, model.distances.mainGoldToWallTiles, wallThick, state.rtech),
+    state.goldpos,
+  );
   const forwardDrop = calculateForwardDropLedger(analysisCtx, {
     civ: state.civ,
     age: state.age,
@@ -386,6 +390,11 @@ export function buildMapWorkbenchViewModel(input: {
     relicEscortNearest,
     relicEscortFarthest,
     scoutActive: calculateScoutWallReachTime(analysisCtx, model, { civ: state.civ, age: state.age }),
+    scoutGateOnly: calculateScoutWallReachTime(analysisCtx, model, {
+      civ: state.civ,
+      age: state.age,
+      distanceOverride: model.distances.ownGateToEnemyGateOnlyTiles,
+    }),
     scoutDark: calculateScoutWallReachTime(analysisCtx, model, { civ: state.civ, age: 1 }),
   };
 }

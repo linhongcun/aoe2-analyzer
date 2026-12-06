@@ -51,6 +51,8 @@ function makeSlotCtx(civ: string, age: MapAnalysisAge, switchAge: (a: MapAnalysi
     builders: 8,
     relics: 5,
     rmin: 20,
+    herd: 'sheep',
+    goldpos: 'unknown',
   };
   const derived = buildMapWorkbenchViewModel({ model: arena, state, analysisCtx, relicData });
   return {

@@ -7,8 +7,9 @@ import type {
   FeudalTransitionGoal,
 } from '../../../domain/customBuildPlanner';
 import type { Res } from '../../../domain/buildSim';
-import type { DistanceTier } from '../../../domain/mapModel';
+import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { FISHING_SHIP_UNIT_ID, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
+import { decodeCustomBuildHerd, encodeCustomBuildHerd } from './customBuildHerdCodec';
 import {
   cloneFeudalTransition,
   cloneMarketGoal,
@@ -34,6 +35,7 @@ export interface CustomBuildDraft {
   civ: string;
   mapId: string | null;
   tier: DistanceTier;
+  herd: MapHerdPresetId;
   targetAge: CustomTargetAge;
   buildings: MilestoneGoalRow[];
   ecoTechs: number[];
@@ -68,9 +70,10 @@ interface CustomBuildDecodeResult {
   unknown: [string, string][];
   hasPlanKeys: boolean;
   versionFallback: boolean;
+  shouldCleanHerd: boolean;
 }
 
-const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov'] as const;
+const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd'] as const;
 const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov']);
 const RESERVED = new Set(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
@@ -82,6 +85,7 @@ export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   civ: 'Generic',
   mapId: null,
   tier: 'typical',
+  herd: 'sheep',
   targetAge: 3,
   buildings: [],
   ecoTechs: [202],
@@ -196,6 +200,8 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
   const mapEnv = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
   const mapId = mapEnv.mapId;
   const tier = mapEnv.tier;
+  const herdDecoded = decodeCustomBuildHerd(sp.get('herd'), mapId);
+  if (herdDecoded.notice) uniqNotice(notices, herdDecoded.notice);
   const hasWater = mapHasWater(mapId);
   let removedWaterGoals = false;
 
@@ -361,6 +367,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
       civ,
       mapId,
       tier,
+      herd: herdDecoded.herd,
       targetAge,
       buildings: buildingRows,
       ecoTechs: ecoTechs ?? [202],
@@ -380,6 +387,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     unknown,
     hasPlanKeys,
     versionFallback,
+    shouldCleanHerd: herdDecoded.shouldCleanHerd,
   };
 }
 
@@ -414,6 +422,8 @@ export function encodeCustomBuildQuery(
   if (draft.mapId !== null) {
     sp.set('map', draft.mapId);
     if (draft.tier !== 'typical') sp.set('tier', draft.tier);
+    const herdVal = encodeCustomBuildHerd(draft);
+    if (herdVal) sp.set('herd', herdVal);
   }
   if (draft.targetAge !== 3) sp.set('age', String(draft.targetAge));
   const buildings = sortedBuildings(draft.buildings).filter((x) => x.count > 0);

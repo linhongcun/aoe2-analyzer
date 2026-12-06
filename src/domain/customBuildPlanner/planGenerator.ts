@@ -76,10 +76,11 @@ export function generateCandidatePlan(
     if (startVils > openingBuilders) openingActs.push({ type: 'gather', task: 'hunt', count: startVils - openingBuilders });
   }
   if (loomAtOpening) openingActs.push({ type: 'research', tech: 22 });
+  const herdWord = goal.mapFood.herd === 'cow' ? '牛' : '羊';
   const openingNote = noHouses
     ? '匈奴开局零造房，全部村民立即吃肉。'
     : isChinese
-      ? '中国开局全员吃羊并立即织布，盖 1 座房子。'
+      ? `中国开局全员吃${herdWord}并立即织布，盖 1 座房子。`
       : `开局 ${openingBuilders} 人盖 ${openingHouses} 座房子，其余村民立即吃肉。`;
   emit(startVils, openingActs, openingNote, undefined, openingHouses ? { houseText: [`盖 ${openingHouses} 座房子`] } : {});
 
@@ -88,7 +89,7 @@ export function generateCandidatePlan(
   addQueue(
     Math.min(firstMeatAdd, room()),
     'hunt',
-    openingBuilders ? '盖房村民归队吃肉，新村民继续吃羊。' : '新村民继续吃羊。',
+    openingBuilders ? `盖房村民归队吃肉，新村民继续吃${herdWord}。` : `新村民继续吃${herdWord}。`,
     openingBuilders ? safeMove('build', 'hunt', openingBuilders) : [],
   );
   const earlyWood = noHouses && goal.targetAge === 2 ? 2 : isChinese ? 3 : 4;
