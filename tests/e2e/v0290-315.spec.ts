@@ -9,8 +9,8 @@ guardPage();
 // ---------- #315 ----------
 test.describe('#315 404 页容错建议', () => {
   for (const [input, label] of [
-    ['/buildorder', '开局流程'],
-    ['/build-orders', '开局流程'],
+    ['/buildorder', '沙盘'],
+    ['/build-orders', '沙盘'],
   ] as const)
     test(`#${input} 第 1 条建议是「${label}」`, async ({ page }) => {
       await page.goto('./#' + input);

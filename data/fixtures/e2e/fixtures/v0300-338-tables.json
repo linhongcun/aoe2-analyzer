@@ -4956,7 +4956,43 @@
  "1280 /relic-income": [],
  "1280 /production": [],
  "1280 /eco-payoff": [],
- "1280 /maps": [],
+ "1280 /maps": [
+  {
+   "cls": "map-wb-prov-table map-open-sticky-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  },
+  {
+   "cls": "map-wb-prov-table map-open-sticky-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  },
+  {
+   "cls": "map-wb-prov-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  },
+  {
+   "cls": "map-wb-prov-table map-wb-dist-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  },
+  {
+   "cls": "map-wb-prov-table map-open-sticky-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  }
+ ],
  "1280 /unit/1699": [
   {
    "cls": "upeers-table upeers-table-cols-4",

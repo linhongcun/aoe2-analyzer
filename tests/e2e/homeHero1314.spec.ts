@@ -62,9 +62,10 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('.home-kicker')).toHaveText('1V1 资料与计算 · AGE OF EMPIRES II: DE');
     await expect(page.locator('#site-title')).toHaveText('帝国时代 II 分析器');
     await expect(page.locator('.home-lede')).toHaveText(
-      '基于决定版固定 .dat 数据的 1v1 资料库与模拟计算器。查文明、兵种与科技，算战斗对抗、产能费用与文明对比。',
+      '基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘做单变量 A/B 对照，算战斗对抗与产能费用。',
     );
     await expect(page.getByRole('link', { name: /探索文明百科/ })).toHaveAttribute('href', '#/civs');
+    await expect(page.getByRole('link', { name: /进入沙盘推演/ })).toHaveAttribute('href', '#/sandbox');
     await expect(page.getByRole('link', { name: /单位 PK 模拟/ })).toHaveAttribute('href', '#/duel');
     await expect(page.locator('.home-data-note')).toContainText('当前数据版本：DE ');
     await expect(page.locator('.home-data-note')).toContainText('免费开源 · 静态数据离线可用');

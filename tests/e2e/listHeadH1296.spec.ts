@@ -35,8 +35,8 @@ for (const theme of THEMES)
     });
 
 test('读屏可按一级标题找到两页主标题', async ({ page }) => {
-  await go(page, '/builds', 'light');
-  await expect(page.getByRole('heading', { level: 1, name: '开局流程', exact: true })).toBeVisible();
+  await go(page, '/sandbox', 'light');
+  await expect(page.getByRole('heading', { level: 1, name: '沙盘', exact: true })).toBeVisible();
   await go(page, '/duel', 'light');
   await expect(page.getByRole('heading', { level: 1, name: '单位 PK', exact: true })).toBeVisible();
 });
