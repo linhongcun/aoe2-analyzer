@@ -43,7 +43,7 @@ async function assertNoNwWrap(page: Page) {
   expect(wrapped).toEqual([]);
 }
 async function expectCoreTargets(page: Page) {
-  const small = await page.locator('#unit-core button, #unit-core a, #unit-core-civ').evaluateAll((els) =>
+  const small = await page.locator('#unit-core button, #unit-core a').evaluateAll((els) =>
     els
       .filter((el) => {
         const r = el.getBoundingClientRect();
@@ -119,20 +119,22 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page.locator('[data-t="unit-core-guide"]')).toContainText('请先选择可训练骑士的文明（共 41 个可用文明）');
     await expect(page.locator('[data-t="unit-core-guide"]')).toContainText('本站不构造无归属文明的通用满科技');
     await expect(stat(page, 'hp').locator('.ud-stat-val')).toContainText('100');
-    const scrollBefore = await page.evaluate(() => window.scrollY);
-    await page.locator('[data-t="unit-core-guide"] button', { hasText: '选择可用文明' }).click();
+    await expect(page.locator('#unit-core-civ')).toHaveCount(0);
+    await page.locator('[data-t="unit-core-civ-guide"]', { hasText: '选择文明' }).click();
+    await expect(page.locator('#unitciv')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.cp-panel')).toBeVisible();
     await expect(page.locator('.cp-panel [role="option"][data-civ="Aztecs"]')).toHaveCount(0);
     await page.locator('.cp-panel .cp-q').fill('Franks');
     await page.locator('.cp-panel [role="option"][data-civ="Franks"]').click();
     await expect(page).toHaveURL(/#\/unit\/38\?civ=Franks/);
     await expect(page.locator('#unitciv')).toHaveAttribute('data-value', 'Franks');
+    await expect(page.locator('[data-t="unit-core-civ-badge"]')).toContainText('法兰克');
+    await expect(page.locator('#unit-core-title')).toBeFocused();
     await expect(page.locator('[data-t="unit-core-footer"]')).toBeVisible();
     await expectDelta(page, 'hp', '120', '+20');
     await expectDelta(page, 'los', '6', '+2');
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('骑乘单位从封建时代开始生命值 +20%');
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('骑士系视野 +2');
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
 
     await openAt(page, '/unit/38?civ=Aztecs', 'light');
     await expect(mode(page, '文明加成')).toHaveAttribute('aria-checked', 'true');
@@ -149,18 +151,21 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page.locator('[data-t="unit-core-cannot-train"]')).toContainText('阿兹特克无法训练骑士，当前维持目录基础属性');
     await expect(stat(page, 'hp').locator('.ud-stat-val')).toContainText('100');
     await expect(page.locator('[data-t="unit-core-footer"]')).toHaveCount(0);
-    await page.locator('[data-t="unit-core-cannot-train"] button', { hasText: '切换可用文明' }).click();
+    await page.locator('[data-t="unit-core-civ-fix"]', { hasText: '切换可用文明' }).click();
+    await expect(page.locator('#unitciv')).toHaveAttribute('aria-expanded', 'true');
     await page.locator('.cp-panel .cp-q').fill('Franks');
     await page.locator('.cp-panel [role="option"][data-civ="Franks"]').click();
     await expect(page).toHaveURL(/#\/unit\/38\?civ=Franks/);
     await expect(page.locator('[data-t="unit-core-cannot-train"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-core-civ-badge"]')).toContainText('法兰克');
+    await expect(page.locator('#unit-core-title')).toBeFocused();
     await expect(mode(page, '帝王满科技')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-t="unit-core-full-bar"]')).toContainText('已计入法兰克全部 7 项生效科技');
 
     await openAt(page, '/unit/8?civ=Franks', 'light');
     await mode(page, '帝王满科技').click();
     await expect(page.locator('[data-t="unit-core-cannot-train"]')).toContainText('法兰克无法训练长弓兵，当前维持目录基础属性');
-    await page.getByRole('button', { name: '切回不列颠' }).click();
+    await page.locator('[data-t="unit-core-cannot-train"]').getByRole('button', { name: '切回不列颠' }).click();
     await expect(page).toHaveURL(/#\/unit\/8\?civ=Britons/);
     await expect(page.locator('[data-t="unit-core-cannot-train"]')).toHaveCount(0);
     await expect(mode(page, '帝王满科技')).toHaveAttribute('aria-checked', 'true');

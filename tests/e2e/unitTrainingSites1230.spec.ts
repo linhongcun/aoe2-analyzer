@@ -56,7 +56,7 @@ test('#1230 390px 强化教堂的文明反查、牧师战士和无效文明', as
   const obtain = page.locator('#unit-obtain');
   await expect(obtain.getByRole('link', { name: '强化教堂', exact: true })).toHaveAttribute('href', '#/building/1806?civ=Armenians');
   await expect(obtain.getByRole('link', { name: '修道院', exact: true })).toHaveCount(0);
-  await chooseCiv(page, '#unitciv', '选择文明', 'Georgians');
+  await page.goto('./#/unit/1811?civ=Georgians');
   await expect(obtain).toContainText('当前文明无法训练这个单位');
   await expect(obtain.getByRole('link', { name: '强化教堂', exact: true })).toHaveCount(0);
   await page.goto('./#/building/1806?civ=Georgians');

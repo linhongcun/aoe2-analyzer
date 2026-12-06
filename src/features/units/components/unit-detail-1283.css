@@ -76,12 +76,6 @@
   font-size: 15px;
   font-weight: 600;
 }
-@media (min-width: 900px) {
-  .ud-garrison-empty .cp-panel {
-    left: auto;
-    right: 0;
-  }
-}
 @media (max-width: 900px) {
   .ud .ud-stat.has-action > .range-help > .rl-pop {
     left: auto;
@@ -123,4 +117,92 @@
   #unit-sim #sim .simg {
     padding: 8px;
   }
+}
+.ud-civ-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.ud-civ-label {
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ud-civ-scope {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.ud-civ-guide-btn .ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.ud #unit-garrison-title {
+  width: fit-content;
+}
+.ud :is(#unit-core-title, #unit-garrison-title):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+.ud-prod-default {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.ud-prod-default-civ {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 4px;
+  color: var(--color-text);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+.ud-prod-default-civ .ico {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.ud-prod-blocked {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.ud-prod-blocked-text {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.ud-prod-blocked-text .ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--color-warn);
+}
+.ud-prod-blocked .ud-btn {
+  width: 100%;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.ud-prod-bare {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--color-link);
+  font-size: var(--fs-sm);
 }

@@ -91,13 +91,15 @@ test('#1191 驻军和模拟使用显式文明，复制后刷新及回退仍遵�
     await page.goto('./' + hash);
     await expect(page.locator('#unitciv')).toHaveAccessibleName('选择文明：不指定');
     await expect(garrison).toContainText('选择文明后查看古拉姆的驻军建筑与火力结果');
-    await expect(garrison.locator('#garrison-civ')).toBeVisible();
+    await expect(garrison.locator('#garrison-civ')).toHaveCount(0);
+    await expect(garrison.locator('[data-t="unit-garrison-civ-guide"]')).toBeVisible();
     await expect(catalog).toHaveText(stats, { useInnerText: true });
     await expect(cost).toHaveText(baseCost, { useInnerText: true });
     expect(new URL(page.url()).hash).toBe(hash);
   }
   await page.goto('./' + unitHash(ghulam, 'Britons'));
   await expect(page.locator('#unitciv')).toHaveAttribute('data-value', 'Britons');
+  await expect(page.locator('#unitciv')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('该文明无法训练本单位', { exact: true })).toBeVisible();
   await expect(garrison).toContainText('不列颠无法训练古拉姆');
   await expect(garrison.getByRole('listitem')).toHaveCount(0);

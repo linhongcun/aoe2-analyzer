@@ -28,7 +28,6 @@ export function UnitObtainSection({
   siteCiv,
   treeWaiting,
   workspace,
-  setCiv,
   treesError,
   treesPending,
   retryTrees,
@@ -47,7 +46,6 @@ export function UnitObtainSection({
   siteCiv: string | undefined;
   treeWaiting: ReactNode;
   workspace: boolean;
-  setCiv: (en: string) => void;
   treesError: boolean;
   treesPending: boolean;
   retryTrees: () => void;
@@ -133,16 +131,7 @@ export function UnitObtainSection({
       </section>
 
       {!workspace && (
-        <UnitGarrison
-          core={core}
-          trees={trees}
-          unitId={u.id}
-          civ={context?.en ?? ''}
-          onSelectCiv={setCiv}
-          error={treesError}
-          pending={treesPending}
-          retry={retryTrees}
-        />
+        <UnitGarrison core={core} trees={trees} unitId={u.id} civ={context?.en ?? ''} error={treesError} pending={treesPending} retry={retryTrees} />
       )}
     </>
   );

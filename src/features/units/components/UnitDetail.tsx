@@ -19,7 +19,6 @@ import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
 import { trainingSites } from '../../../domain/unitTrainingSites';
 import { AgeImg, DlcBadgeL, img, UnitIcon } from '../../../shared/ui/art';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
-import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { DetailHero } from '../../../shared/ui/DetailHero';
@@ -52,6 +51,7 @@ import { advanceUnitSimReturnState, createUnitSimReturnState, readUnitSimReturnS
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
 import { FormBar } from './UnitForms';
 import { UnitCorePanel } from './UnitCorePanel';
+import { UnitCivContextBar } from './UnitCivContextBar';
 import { UnitCivRank } from './UnitCivRank';
 import { UnitObtainSection } from './UnitObtainSection';
 import { UnitRelatedSection } from './UnitRelatedSection';
@@ -59,6 +59,7 @@ import { UnitPeersSection } from './UnitPeersSection';
 import { UnitSimSection } from './UnitSimSection';
 import { TractionSiegeEntry } from './TractionSiegeEntry';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
+import { settleUnitCivGuide } from '../unitCivGuide';
 import './unit-detail.css';
 import './unit-detail-1283.css';
 import '../../../shared/ui/detailHeaderChips.css';
@@ -347,21 +348,7 @@ export default function UnitDetail() {
         chapterNav={<DetailChapterNav items={chapterItems} className="ud-jump" routeKey={`${u.id}:${workspace ? 'sim' : 'ov'}`} />}
         contextBar={
           <>
-            <div className="ud-civ">
-              {!alternate && <CivPicker id="unitciv" label="选择文明" value={context?.en ?? ''} onChange={setCiv} none="不指定" />}
-              <p className="ud-kicker">
-                目录基础值，未计文明加成与科技。
-                {alternate &&
-                  (alternate.kind === 'dismount'
-                    ? '有效攻防与科技模拟见下方「科技模拟器」；下马后不可单独升级，训练建筑与造价归属骑乘原单位。'
-                    : '有效攻防与科技模拟见下方「科技模拟器」；训练建筑与造价归属原单位。')}
-              </p>
-              {context && !canTrain && (
-                <p className="ud-kicker ud-cannot-train" data-t="cannot-train">
-                  该文明无法训练本单位
-                </p>
-              )}
-            </div>
+            <UnitCivContextBar u={u} alternate={alternate} context={context} canTrain={canTrain} onChangeCiv={setCiv} onCloseCiv={settleUnitCivGuide} />
             {!workspace && u.id === 1942 && siegeHref && <TractionSiegeEntry civ={context?.en ?? ''} overview testId="unit-siege-overview-entry" />}
           </>
         }
@@ -405,6 +392,7 @@ export default function UnitDetail() {
             workspace={workspace}
             simTabHref={simTabHref}
             openSim={openSim}
+            setCiv={setCiv}
             siegeHref={siegeHref}
           />
         }
@@ -427,7 +415,6 @@ export default function UnitDetail() {
                 siteCiv={site?.civ}
                 treeWaiting={treeWaiting}
                 workspace={workspace}
-                setCiv={setCiv}
                 treesError={resources.treesError}
                 treesPending={resources.treesPending}
                 retryTrees={resources.retryTrees}

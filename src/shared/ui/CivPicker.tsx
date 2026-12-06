@@ -3,7 +3,7 @@
  * 桌面端为弹出层，窄屏（<900px）为底部抽屉；支持中英文搜索、按资料片分组、键盘导航、
  * 焦点陷阱与 Esc 关闭；可选“无”选项（如“不对比”）与限定可选文明。
  */
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { civByEn, civs } from '../../data';
 import { DLCS } from '../../domain/dlc';
 import { pyMatch } from '../../domain/search';
@@ -11,6 +11,8 @@ import type { Civ } from '../../domain/types';
 import { CivIcon, DlcImg } from './art';
 import { Icon } from './Icon';
 import { Ban, SearchX } from 'lucide-react';
+
+export type CivPickerCloseReason = 'select' | 'clear' | 'cancel' | 'outside';
 
 export interface CivPickerProps {
   /** 触发按钮的 id（测试与 label 使用） */
@@ -47,6 +49,8 @@ export interface CivPickerProps {
   invalid?: boolean;
   /** 选中文明后是否恢复焦点到触发按钮，默认 true；瞬态跳转入口设为 false。 */
   restoreFocusOnSelect?: boolean;
+  /** 可选：弹层关闭后的回调，在组件自身默认回焦之后执行。 */
+  onClose?: (reason: CivPickerCloseReason) => void;
 }
 
 /** 文明是否匹配搜索词（ql 已 trim + 小写）；列表过滤与 Enter 共用同一条规则 */
@@ -99,13 +103,20 @@ export function CivPicker({
   disabled,
   invalid,
   restoreFocusOnSelect = true,
+  onClose,
 }: CivPickerProps) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [act, setAct] = useState(0);
   const btn = useRef<HTMLButtonElement>(null);
+  const mask = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const openRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   const listId = useId();
   const cur = value ? civByEn(value) : undefined;
   const all = useMemo(() => (allowed ? civs.filter((c) => allowed.includes(c.en)) : civs), [allowed]);
@@ -141,18 +152,28 @@ export function CivPicker({
   }, [q, pool, off, none, disabledGroup]);
   const opts = rows.filter((r): r is Extract<Row, { kind: 'opt' }> => r.kind === 'opt');
 
+  const close = useCallback((restoreFocus = true, reason: CivPickerCloseReason = 'cancel') => {
+    if (!openRef.current) return;
+    openRef.current = false;
+    setOpen(false);
+    setQ('');
+    if (restoreFocus) btn.current?.focus();
+    onCloseRef.current?.(reason);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const timer = setTimeout(() => input.current?.focus(), 0);
     const onDoc = (e: MouseEvent) => {
-      if (!panel.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (!panel.current?.contains(target) && !btn.current?.contains(target) && !mask.current?.contains(target)) {
+        close(false, 'outside');
+      }
     };
     // Esc 在焦点尚未进入弹层时也能关闭
     const onEsc = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape' && !panel.current?.contains(document.activeElement)) {
-        setOpen(false);
-        setQ('');
-        btn.current?.focus();
+        close(true, 'cancel');
       }
     };
     document.addEventListener('mousedown', onDoc);
@@ -162,24 +183,19 @@ export function CivPicker({
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onEsc);
     };
-  }, [open]);
+  }, [open, close]);
   useEffect(() => {
     if (open) panel.current?.querySelector(`[data-idx="${act}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [act, open]);
 
-  const close = (restoreFocus = true) => {
-    setOpen(false);
-    setQ('');
-    if (restoreFocus) btn.current?.focus();
-  };
   const pick = (en: string) => {
     onChange(en);
-    close(restoreFocusOnSelect);
+    close(restoreFocusOnSelect, en ? 'select' : 'clear');
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      close();
+      close(true, 'cancel');
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       setAct((a) => Math.min(opts.length - 1, a + 1));
@@ -224,9 +240,10 @@ export function CivPicker({
         disabled={disabled}
         onClick={() => {
           if (disabled) return;
-          if (open) return close();
+          if (open) return close(true, 'cancel');
           const i = opts.findIndex((o) => o.en === value);
           setAct(i < 0 ? 0 : i);
+          openRef.current = true;
           setOpen(true);
         }}
       >
@@ -241,10 +258,11 @@ export function CivPicker({
       {open && (
         <>
           <div
+            ref={mask}
             className="cp-mask"
             onMouseDown={(event) => {
               event.preventDefault();
-              close();
+              close(true, 'cancel');
             }}
           />
           <div ref={panel} className="cp-panel" role="dialog" aria-modal="true" aria-label={label} onKeyDown={onKey}>
@@ -264,7 +282,7 @@ export function CivPicker({
                 aria-controls={listId}
                 aria-activedescendant={opts[act] ? `${listId}-${act}` : undefined}
               />
-              <button type="button" className="cp-x" aria-label="关闭" onClick={() => close(true)}>
+              <button type="button" className="cp-x" aria-label="关闭" onClick={() => close(true, 'cancel')}>
                 <Icon name="x" />
               </button>
             </div>
