@@ -92,16 +92,18 @@ test('#886 键盘只在确认后滚动，取消和打开列表不挪树', async 
   await expect(button).toBeFocused();
   expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(240);
   await page.keyboard.press('ArrowDown');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Enter');
   await expect(button).toBeFocused();
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(scroller).toHaveAttribute('data-scroll-behavior', 'smooth');
-  await expect.poll(async () => scroller.evaluate((el) => el.scrollLeft)).toBeLessThan(30);
+  await expect.poll(async () => scroller.evaluate((el) => el.scrollLeft)).toBeLessThanOrEqual(4);
   expect(page.url()).toBe(url);
   await scroller.evaluate((el) => {
-    el.scrollLeft = 240;
+    el.scrollTo({ left: 240, behavior: 'instant' });
   });
   await page.keyboard.press('ArrowDown');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Space');
   await expect(button).toBeFocused();
   await expect.poll(async () => scroller.evaluate((el) => el.scrollLeft)).toBeLessThan(30);
@@ -386,7 +388,7 @@ test('#954 科技树在文明详情里，旧地址转向，节点带文明', asy
   await expect(section.locator('.civ-tt-hint')).toContainText('14');
   const tools = page.getByTestId('civ-related-tools');
   await expect(tools).toContainText('用这个文明继续：');
-  await expect(tools.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/builds?civ=Franks');
+  await expect(tools.getByTestId('civ-tool-builds')).toHaveAttribute('href', '#/sandbox?civ=Franks');
   await expect(tools.getByTestId('civ-tool-production')).toHaveAttribute('href', '#/production?civ=Franks');
   await expect(tools.getByTestId('civ-tool-matchup')).toHaveCount(0);
   await expect(tools.getByTestId('civ-tool-compare')).toHaveAttribute('href', '#/compare?a=Franks');
