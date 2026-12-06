@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openAllDetails } from './relicDetails412';
-import { guardPage, WIDTHS } from './v0290-helpers';
+import { guardPage, WIDTHS } from './fixtures';
 
 guardPage();
 

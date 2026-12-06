@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { coldStaticPage } from './staticSweep338';
-import { guardPage } from './v0290-helpers';
+import { guardPage } from './fixtures';
 
 guardPage();
 for (const width of [360, 1280])

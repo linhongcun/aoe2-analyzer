@@ -1,0 +1,168 @@
+import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+
+const AB = 'a=359.Byzantines.4.f.&b=569.Franks.4.f.';
+
+test('顶层 4 模式切换、A/B 互换覆全模式、不可用单位与坏深链恢复', async ({ page, openHash }) => {
+  await openHash('/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  const mode = page.getByRole('radiogroup', { name: '模式', exact: true });
+  await expect(mode.getByRole('radio')).toHaveCount(4);
+
+  // 1v1 A/B 互换与还原
+  const beforeUrl = page.url();
+  const swap = page.getByRole('button', { name: '互换 A、B 双方', exact: true });
+  await swap.click();
+  expect(hashParams(page.url()).get('a')).toBe('359.Japanese.4.f');
+  expect(hashParams(page.url()).get('b')).toBe('569.Franks.4.f');
+  await swap.click();
+  expect(page.url()).toBe(beforeUrl);
+
+  // 等资源互换保留 bud
+  await openHash('/duel?a=38.Franks.3.f&b=329.Berbers.3.f&m=r&bud=3000', { ready: '#duel-res' });
+  await swap.click();
+  expect(hashParams(page.url()).get('bud')).toBe('3000');
+  expect(hashParams(page.url()).get('a')).toBe('329.Berbers.3.f');
+
+  // 不可用单位：禁用混编 + 换文明/换单位引导
+  await openHash('/duel?a=569.Aztecs.4.f.&b=359.Japanese.4.f.&m=1', { ready: '#duel-a' });
+  const mixRadio = page.getByRole('radiogroup', { name: '模式', exact: true }).getByRole('radio', { name: '混编', exact: true });
+  await expect(mixRadio).toBeDisabled();
+  await expect(page.locator('#duel-mix-unavail-hint')).toHaveText('请先修正不可用单位，再进入混编。');
+  await expect(page.locator('#duel-res')).toHaveCount(0);
+
+  // 坏深链给出 role=status 提示并写回可用默认值
+  await openHash('/duel?a=999999.NoSuchCiv.9.x.&b=38.Franks.3.f.&m=1', { ready: '#duel-res' });
+  await expect(page.locator('[role="status"]').first()).toBeVisible();
+});
+
+test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮层、交换比与升级前后对比', async ({ page, openHash }) => {
+  // 拜占庭长戟（26/19 得 66）vs 法兰克游侠（60/75 得 22）
+  await openHash(`/duel?m=r&bud=3000&${AB}`, { ready: '[data-t="pk-cost-a"]', viewport: { width: 1280, height: 900 } });
+  const costA = page.locator('[data-t="pk-cost-a"]');
+  const costB = page.locator('[data-t="pk-cost-b"]');
+  await expect(costA.locator('[data-t="pk-count"] b')).toHaveText('66');
+  await expect(costA.locator('[data-t="pk-applied"]')).toContainText('已计入：拜占庭');
+  await expect(costB.locator('[data-t="pk-count"] b')).toHaveText('22');
+
+  // 高丽弩手 .5 折后价（12.5）与马扎尔来源浮层 Esc 关闭
+  await openHash('/duel?m=r&bud=3000&a=24.Koreans.3.c.&b=569.Franks.4.f.', { ready: '[data-t="pk-cost-a"]' });
+  await expect(page.locator('#duel-a [data-t="pk-price"]')).toContainText('12.5');
+  await openHash('/duel?m=r&bud=3000&a=441.Magyars.4.f.&b=359.Japanese.4.f.', { ready: '[data-t="pk-cost-a"]' });
+  await costA.locator('[data-t="pk-src-btn"]').click();
+  await expect(costA.locator('[data-t="pk-pop"]')).toBeVisible();
+  await expect(costA.locator('[data-t="pk-nocost"]')).toContainText('近战攻击升级免费');
+  await page.keyboard.press('Escape');
+  await expect(costA.locator('[data-t="pk-pop"]')).toHaveCount(0);
+
+  // N vs M 10v10 交换比与等采集时间（不含播种说明）
+  await openHash('/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=n&na=10&nb=10', { ready: '[data-t="pk-trade"]' });
+  await expect(page.locator('[data-t="pk-trade"]')).toContainText('1 : 0.49');
+  await openHash('/duel?a=38.Franks.3.f.&b=329.Berbers.3.f.&m=t&vil=10&min=10', { ready: '#duel-res' });
+  await expect(page.locator('#duel')).toContainText('不含播种');
+
+  // 升级前后对比：保存基准、勾选锻造科技并清除
+  await openHash('/duel?a=38.Byzantines.3.&b=38.Byzantines.3.&m=1', { ready: '[data-t="upgrade-comparison"]' });
+  const comp = page.locator('[data-t="upgrade-comparison"]');
+  if (!(await comp.evaluate((el) => (el as HTMLDetailsElement).open))) await comp.locator('summary').click();
+  await comp.getByRole('button', { name: '保存为升级前', exact: true }).click();
+  const techDetails = page.locator('#duel-a details.duel-tech');
+  if (!(await techDetails.evaluate((el) => (el as HTMLDetailsElement).open))) await techDetails.locator('summary').click();
+  await techDetails
+    .locator('label.simt')
+    .filter({ has: page.getByRole('link', { name: '锻造', exact: true }) })
+    .locator('input[type="checkbox"]')
+    .check();
+  await expect(comp.locator('[data-t="upgrade-added"]')).toContainText('锻造');
+  await expect(comp.locator('[data-metric="ab-hits"] td').nth(1).locator('[data-t="upgrade-value"]')).toHaveText(/^12($|[^\d.])/);
+  await comp.getByRole('button', { name: '清除比较' }).click();
+  await expect(comp.locator('[data-metric]')).toHaveCount(0);
+});
+
+test('盈亏平衡（#25）：N vs M 21 门槛三档、1v1 3 门槛、改参变灰重算、200 上限与切模式清空', async ({ page, openHash }) => {
+  await openHash(`/duel?${AB}&m=n&na=10&nb=10`, { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  await page.getByRole('button', { name: '算盈亏平衡' }).click();
+  await expect(page.locator('[data-t="be-n"]')).toHaveText('21');
+  const rows = page.locator('.be-tab tbody tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('A 负（含平局）');
+  await expect(rows.nth(1)).toContainText('A 胜');
+  await expect(page).toHaveURL(/be=1/);
+  await page.getByRole('button', { name: /在 N vs M 中打开 21 vs 10/ }).click();
+  await expect(page.locator('#duel-res .duel-win')).toContainText('A · 长戟兵 获胜');
+
+  // 1v1 入口 + 改参数变灰 + 重算恢复
+  await openHash(`/duel?${AB}&m=1`, { ready: '#duel-res' });
+  await page.getByRole('button', { name: '算盈亏平衡' }).click();
+  await expect(page.locator('[data-t="be-n"]')).toHaveText('3');
+  await page.getByRole('radio', { name: '无科技' }).first().click();
+  await expect(page.locator('[data-t="be-stale"]')).toContainText('参数已变，请重新计算');
+  await page.getByRole('button', { name: '重新计算' }).click();
+  await expect(page.locator('[data-t="be-stale"]')).toHaveCount(0);
+
+  // 200 上限与切模式清空 be=1
+  await openHash('/duel?a=83.Franks.4..&b=569.Franks.4.f.&m=n&na=10&nb=200&be=1', { ready: '[data-t="be-cap"]' });
+  await expect(page.locator('[data-t="be-cap"] b')).toHaveText('200 个以内未找到稳定获胜门槛');
+  await page.getByRole('radio', { name: '1v1', exact: true }).click();
+  await expect(page).not.toHaveURL(/be=1/);
+});
+
+test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）：先手齐射、最小射程盲区、40 格触底与脱离接战', async ({ page, openHash }) => {
+  // 群战远程先手齐射 + 倍速键盘切换
+  await openHash('/duel?a=546.Chinese.4.f.&b=492.Britons.4.f.&m=r&bud=3000', { ready: '[data-t="battle-replay"]', viewport: { width: 1280, height: 900 } });
+  const replay = page.locator('[data-t="battle-replay"]');
+  await replay.locator('[data-t="replay-marker-opening-start"]').click();
+  await expect(replay.locator('[data-t="replay-phase"]')).toContainText(/远程先手齐射 · 第 \d+ 轮/);
+  const speedGroup = replay.getByRole('radiogroup', { name: '回放倍速' });
+  await speedGroup.getByRole('radio', { name: '1×', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(speedGroup.getByRole('radio', { name: '2×', exact: true })).toHaveAttribute('aria-checked', 'true');
+
+  // 1v1 最小射程盲区（中国轻骑 vs 条顿手推炮）
+  await openHash('/duel?a=546.Chinese.4.f.&b=36.Teutons.4.f.&m=1', { ready: '[data-t="battle-replay"]' });
+  await expect(page.locator('#duel-res .duel-win')).toContainText('先手受击 1 轮');
+  await replay.getByRole('button', { name: '突入盲区 5.27s', exact: true }).click();
+  await expect(replay.locator('[data-t="replay-blind-zone"]')).toBeVisible();
+
+  // 边走边射未触底（ka=1）与 40 格触底告警 + 双拉扯脱离接战 + A/B 互换同步 ka/kb
+  await openHash('/duel?a=2701.Franks.4.f.&b=359.Franks.4.f.&m=r&bud=3000', { ready: '[data-t="duel-kite-block-a"]' });
+  await page.locator('[data-t="duel-kite-toggle-a"] [role="radio"]').nth(1).click();
+  await expect(page).toHaveURL(/ka=1/);
+  await expect(page.locator('[data-t="duel-kite-card"]')).toContainText('A · 边走边射（未触底）');
+
+  await openHash('/duel?a=474.Magyars.4.f.&b=554.Teutons.4.f.&m=n&na=15&nb=30&ka=1', { ready: '[data-t="kite-status-pill"]' });
+  await expect(page.locator('[data-t="kite-status-pill"]')).toContainText('已触及 40 格退距上限');
+  await expect(page.locator('[data-t="replay-retreat-cap"][data-side="a"][data-hit="true"]')).toHaveCount(1);
+
+  await openHash('/duel?a=474.Magyars.4.f.&b=492.Britons.4.f.&m=n&na=30&nb=42&ka=1&kb=1', { ready: '[data-t="duel-disengaged-notice"]' });
+  await expect(page.locator('#duel-res .duel-win')).toContainText('双方脱离接战，暂无胜者');
+  await page.locator('[data-t="duel-kite-toggle-b"] [role="radio"]').first().click();
+  await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+  await expect(page).toHaveURL(/kb=1/);
+  await expect(page).not.toHaveURL(/ka=1/);
+});
+
+test('N vs M 手工数值校验（#1483）：非法草稿保留、单 alert、互换对调非法值与恢复计算', async ({ page, openHash }) => {
+  await openHash('/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=n&na=10&nb=10', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  const na = page.locator('#duel-na');
+  const nb = page.locator('#duel-nb');
+
+  for (const bad of ['0', '-5', '201', '1.5', 'abc']) {
+    await na.fill(bad);
+    await na.blur();
+    await expect(na).toHaveValue(bad);
+    await expect(na).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#duel-na-error')).toHaveText('A 数量须为 1–200 的整数。');
+    await expect(page.locator('[role="alert"]')).toHaveCount(1);
+    await expect(page.locator('#duel-res')).toHaveCount(0);
+  }
+
+  // 互换同步对调 na/nb 草稿，填入合法值立即恢复
+  await na.fill('0');
+  await nb.fill('15');
+  await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+  await expect(na).toHaveValue('15');
+  await expect(nb).toHaveValue('0');
+  await nb.fill('10');
+  await expect(page.locator('#duel-res')).toBeVisible();
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+});
