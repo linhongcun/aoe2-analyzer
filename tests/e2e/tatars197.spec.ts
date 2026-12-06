@@ -81,7 +81,7 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/civ/Tatars/bonus/2');
       await expect(page.locator('#bonus')).toContainText('城镇中心会产生 2 头绵羊');
       await expect(page.locator('#bonus [data-usage="sim"][data-on="true"]')).toHaveCount(0);
-      await expectSheepQuantityOnOneLine(page.locator('#bonus .bz, #bonus .bside a'), 2);
+      await expectSheepQuantityOnOneLine(page.locator('#bonus h1, #bonus .bside a'), 2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: info.outputPath(`tatars-bonus2-${width}-${theme}.png`), fullPage: true });
       expect(errors).toEqual([]);

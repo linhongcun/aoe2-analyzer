@@ -54,7 +54,7 @@ for (const width of [360, 375, 390, 1280])
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
       await page.goto('./#/civ/Mayans/bonus/1');
-      await expect(page.locator('#bonus .bonusbody')).toContainText('资源持续时间 +15%');
+      await expect(page.locator('#bonus h1')).toContainText('资源持续时间 +15%');
       await expect(page.locator('#bonus .bonusbody [data-usage="sim"]')).toHaveAttribute('data-on', 'true');
       await expect(page.locator('#bonus .bonusbody [data-usage="sim"]')).toContainText(usageNote);
       await expect(page.locator('#bonus .dhead .tag.ok').filter({ hasText: /^已计入$/ })).toBeVisible();
