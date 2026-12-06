@@ -1,5 +1,5 @@
 /** 沙盘 A/B 实验台第 1 层：实验状态徽标、全维度输入差分、核心结论速览 KPI（置顶保 390px 首屏）、连带披露与纠偏分享动作栏（issue 1953）。 */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { hasActiveHarassmentEvents } from '../../../domain/buildHarassment';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import {
@@ -43,6 +43,7 @@ export function SandboxAbHero({
   macroComparison = null,
   macroEndSnapA = null,
   macroEndSnapB = null,
+  extraSecondaryActions,
   onKeepOnlyLast,
   onResetB,
   onPromoteB,
@@ -58,6 +59,7 @@ export function SandboxAbHero({
   macroComparison?: MacroHorizonComparison | null;
   macroEndSnapA?: SandboxTimeSnapshot | null;
   macroEndSnapB?: SandboxTimeSnapshot | null;
+  extraSecondaryActions?: ReactNode;
   onKeepOnlyLast: () => void;
   onResetB: () => void;
   onPromoteB: () => void;
@@ -398,6 +400,7 @@ export function SandboxAbHero({
           <Icon name="copy" />
           <span>单独复制 B 链接</span>
         </button>
+        {extraSecondaryActions}
       </div>
 
       {share.status && (

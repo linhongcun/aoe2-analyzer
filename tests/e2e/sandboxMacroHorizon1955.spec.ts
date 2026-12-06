@@ -70,9 +70,11 @@ test('issue 1955 E2E-1 宏观双预设、双交叉卡片、3 视角趋势图、�
   expect(['crossed', 'not_crossed', 'always_ahead']).toContain(netStatus);
   expect(grossStatus === 'crossed' || netStatus === 'crossed').toBe(true);
 
-  // 2. 验证 Rule 4 冻结零占位 DOM 槽位 data-slot="macro-timebar-actions" 空态零高度
-  const slotHeight = await page.locator('[data-slot="macro-timebar-actions"]').evaluate((el) => (el as HTMLElement).offsetHeight);
-  expect(slotHeight).toBe(0);
+  // 2. 验证 Rule 4 冻结 DOM 槽位 data-slot="macro-timebar-actions" 已由 issue 1959 挂载送入单位 PK 触发钮（热区 >= 44px）
+  const macroSlot = page.locator('[data-slot="macro-timebar-actions"]');
+  await expect(macroSlot.getByTestId('sbx-macro-duel-btn')).toBeVisible();
+  const slotHeight = await macroSlot.evaluate((el) => (el as HTMLElement).offsetHeight);
+  expect(slotHeight).toBeGreaterThanOrEqual(44);
 
   // 3. 切换 3 视角趋势图并校验右端 X 轴标签未溢出 viewBox="0 0 520 215"
   for (const view of ['vils', 'netEco', 'gathered'] as const) {
@@ -140,7 +142,7 @@ test('issue 1955 E2E-1 宏观双预设、双交叉卡片、3 视角趋势图、�
   expect(errors).toEqual([]);
 });
 
-test('issue 1955 E2E-2 库曼封建双 TC 旧链恢复、3TC 展开时间线零重复 key 与 result-snapshot-actions 零占位', async ({ page }) => {
+test('issue 1955 E2E-2 库曼封建双 TC 旧链恢复、3TC 展开时间线零重复 key 与 result-snapshot-actions 槽位挂载', async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -158,9 +160,11 @@ test('issue 1955 E2E-2 库曼封建双 TC 旧链恢复、3TC 展开时间线零�
   await expect(page.getByTestId('cbo-horizon-snap')).toContainText('20:00');
   await expect(page.getByTestId('cbo-horizon-snap')).toContainText('2 TC');
 
-  // 验证 Rule 4 冻结零占位 DOM 槽位 data-slot="result-snapshot-actions" 空态零高度
-  const resSlotHeight = await page.locator('[data-slot="result-snapshot-actions"]').evaluate((el) => (el as HTMLElement).offsetHeight);
-  expect(resSlotHeight).toBe(0);
+  // 验证 Rule 4 冻结 DOM 槽位 data-slot="result-snapshot-actions" 已由 issue 1959 挂载送入单位 PK 触发钮（热区 >= 44px）
+  const resSlot = page.locator('[data-slot="result-snapshot-actions"]');
+  await expect(resSlot.getByTestId('cbo-horizon-duel-btn')).toBeVisible();
+  const resSlotHeight = await resSlot.evaluate((el) => (el as HTMLElement).offsetHeight);
+  expect(resSlotHeight).toBeGreaterThanOrEqual(44);
 
   // 2. 3TC 自由推演至 25:00 并展开步骤时间线与村民生产分段（含多 TC 同刻完工），零 React duplicate key 报错
   await page.goto('./#/sandbox?mode=custom&v=1&civ=Generic&age=3&bld=109%3A2&tech=14%2C202&prod=83%3A109%3A3&hz=25');
