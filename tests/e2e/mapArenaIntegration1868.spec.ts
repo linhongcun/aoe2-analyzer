@@ -209,29 +209,176 @@ test('issue 1868 无水体模板阻断与双纠偏、未建模地图横幅防瞬
   await expect(page.locator('.cbo-banner')).toContainText('当前地图不含可建船坞水体');
 });
 
-test('issue 1868 AC8 1280/768/390 三宽双主题零溢出、数字不折行、44px 触控与 Axe WCAG AA 0 违规', async ({ page }) => {
-  // 1. 地图页 5 类战术卡三宽 + 浅/深色 + Axe
-  for (const [width, theme] of [
-    [1280, 'light'],
-    [768, 'light'],
-    [390, 'dark'],
+test('issue 1895 AC1/AC3 卡 5 高棉封建降级与 1120/1122 微标精修、非高棉对照及卡 1 石料小数对齐', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/maps?map=arena&civ=Khmer&age=2');
+  const wb = page.getByTestId('map-physical-workbench');
+  const tactics = page.getByTestId('map-arena-tactics');
+  await expect(tactics).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.map-guide article')).toHaveCount(1);
+
+  // AC1：高棉封建态卡 5 顶栏警示胶囊、降级横幅、按钮落点与 1120/1122 微标
+  const cutCard = tactics.locator('[data-tactics-card="backForestCut"]');
+  const cutPill = cutCard.locator('.map-tactic-head .map-wb-pill');
+  await expect(cutPill).toHaveText('须升至城堡时代解锁');
+  await expect(cutPill).toHaveClass(/map-wb-pill-warn/);
+  const degrade = cutCard.locator('.map-tactic-degrade');
+  await expect(degrade).toContainText('须升至城堡时代解锁');
+  await expect(degrade).toContainText('城堡/帝王时代可用切树路线');
+  const unit1120 = cutCard.locator('[data-tactics-cut-unit="1120"]');
+  await expect(unit1120).toContainText('重弩战象切树');
+  await expect(unit1120).toContainText('城堡解锁');
+  await expect(unit1120).toContainText('城堡预览');
+  const unit1122 = cutCard.locator('[data-tactics-cut-unit="1122"]');
+  await expect(unit1122).toContainText('重弩战象切树');
+  await expect(unit1122).toContainText('帝王解锁');
+  await expect(unit1122).toContainText('帝王预览');
+  await expect(unit1122).not.toContainText('高棉城堡即可切树');
+
+  // 点击切时代按钮落至城堡（age 为 null 或 '3'，非 '4'）
+  await cutCard.getByRole('button', { name: '切至城堡时代查看切树' }).click();
+  await expect.poll(() => hashQuery(page).get('age')).not.toBe('4');
+  expect(['3', null]).toContain(hashQuery(page).get('age'));
+  await expect(cutPill).toHaveText('高棉城堡即可切树');
+  await expect(cutPill).toHaveClass(/map-wb-pill-good/);
+  await expect(degrade).toHaveCount(0);
+  await expect(unit1120).not.toContainText('当前时代未解锁');
+  for (const id of ['1122', '550', '331']) {
+    await expect(cutCard.locator(`[data-tactics-cut-unit="${id}"]`)).toContainText('帝王预览');
+  }
+
+  // 切至帝王 age=4：全部 4 行均无未解锁后缀
+  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '帝王' }).click();
+  for (const id of ['1120', '1122', '550', '331']) {
+    await expect(cutCard.locator(`[data-tactics-cut-unit="${id}"]`)).not.toContainText('当前时代未解锁');
+  }
+
+  // 非高棉对照：法兰克封建态仍指向帝王且点击落 age=4
+  await wb.getByLabel('我方文明').selectOption('Franks');
+  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '封建' }).click();
+  await expect(cutPill).toHaveText('须升至帝王时代解锁');
+  await expect(degrade).toContainText('须升至帝王时代解锁');
+  await cutCard.getByRole('button', { name: '切至帝王时代查看切树' }).click();
+  await expect.poll(() => hashQuery(page).get('age')).toBe('4');
+
+  // AC3：卡 1 石料 KPI 小数精度对齐（法兰克/印加 .5 与大不列颠整数对照）
+  const castleCard = tactics.locator('[data-tactics-card="castleDrop"]');
+  await expect(castleCard).toContainText('487.5 / 1,750 石');
+  await expect(castleCard.locator('.map-tactic-notes')).toContainText('487.5 石');
+
+  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '城堡' }).click();
+  await expect(castleCard).toContainText('552.5 / 1,750 石');
+  await expect(castleCard.locator('.map-tactic-notes')).toContainText('552.5 石');
+
+  await wb.getByLabel('我方文明').selectOption('Incas');
+  await expect(castleCard).toContainText('552.5 / 1,750 石');
+  await expect(castleCard.locator('.map-tactic-notes')).toContainText('552.5 石');
+  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '帝王' }).click();
+  await expect(castleCard).toContainText('552.5 / 1,750 石');
+  await expect(castleCard.locator('.map-tactic-notes')).toContainText('552.5 石');
+
+  await wb.getByLabel('我方文明').selectOption('Britons');
+  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '城堡' }).click();
+  await expect(castleCard).toContainText('650 / 1,750 石');
+  await expect(castleCard).not.toContainText('650.0');
+});
+
+test('issue 1895 AC2/AC4 经典时间线桌面地图控件等高对齐（不误改走路预设）与坏 map 自定义自动求解提示锁存', async ({ page }) => {
+  // AC2：1280px 与 768px 桌面等高（>=44px 且高度差 <=1px），走路预设仍 <40px
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('./#/builds?bo=fast-castle-boom&map=arena');
+    await expect(page.locator('.tl-map-ctl select')).toBeVisible({ timeout: 15000 });
+    const metrics = await page.evaluate(() => {
+      const sel = document.querySelector('.tl-map-ctl select')!.getBoundingClientRect();
+      const mapBtns = Array.from(document.querySelectorAll('.tl-map-ctl .tl-seg button')).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      });
+      const walkBtns = Array.from(document.querySelectorAll('.tl-inline-settings .tl-seg button')).map((el) => el.getBoundingClientRect().height);
+      return { selH: sel.height, mapBtns, walkBtns };
+    });
+    expect(metrics.selH, `width=${width} select`).toBeGreaterThanOrEqual(44);
+    expect(metrics.mapBtns).toHaveLength(3);
+    for (const b of metrics.mapBtns) {
+      expect(b.h, `width=${width} mapBtn h`).toBeGreaterThanOrEqual(44);
+      expect(b.w, `width=${width} mapBtn w`).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(b.h - metrics.selH), `width=${width} height diff`).toBeLessThanOrEqual(1);
+    }
+    expect(metrics.walkBtns).toHaveLength(3);
+    for (const h of metrics.walkBtns) expect(h, `width=${width} walkBtn`).toBeLessThan(40);
+  }
+
+  // AC2：390px / 360px 移动端抽屉内按钮 >=44px 且零溢出
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('./#/builds?bo=fast-castle-boom&map=arena');
+    await page.locator('.tl-setbtn').click();
+    await expect(page.locator('.tl-sheet')).toBeVisible();
+    const mob = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      heights: Array.from(document.querySelectorAll('.tl-sheet .tl-seg button')).map((el) => el.getBoundingClientRect().height),
+    }));
+    expect(mob.overflow, `width=${width} overflow`).toBe(false);
+    expect(mob.heights.length).toBeGreaterThanOrEqual(6);
+    for (const h of mob.heights) expect(h, `width=${width} sheet seg`).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.tl-sheet')).toHaveCount(0);
+  }
+
+  // AC4：坏 map=invalid + 自定义自动求解链接在求解完成后持续锁存提示，主动选图即清空
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const badCustomUrl = './#/builds?mode=custom&v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1&map=invalid';
+  await page.goto(badCustomUrl);
+  await expect(page.locator('.cbo-result')).toBeVisible({ timeout: 20000 });
+  await expect.poll(() => hashQuery(page).get('map')).toBeNull();
+  const status = page.getByTestId('build-map-env-status');
+  await expect(status).toBeVisible();
+  await expect(status).toContainText('链接中的地图参数无效，已回退为「通用标准陆图」并清理地址参数。');
+  await page.getByTestId('build-map-env-bar').getByRole('radio', { name: '通用标准陆图' }).click();
+  await expect(status).toHaveCount(0);
+
+  await page.goto('./#/');
+  await page.goto(badCustomUrl);
+  await expect(page.locator('.cbo-result')).toBeVisible({ timeout: 20000 });
+  await expect(status).toBeVisible();
+  await page
+    .getByTestId('build-map-env-bar')
+    .getByRole('radio', { name: /竞技场/ })
+    .click();
+  await expect(status).toHaveCount(0);
+
+  // 对照：经典时间线 map=invalid 仍正常清理且不崩
+  await page.goto('./#/builds?bo=fast-castle-boom&map=invalid');
+  await expect.poll(() => hashQuery(page).get('map')).toBeNull();
+  await expect(page.getByRole('list', { name: '时间线' })).toBeVisible();
+});
+
+test('issue 1868/1895 AC8 1280/768/390/360 四宽双主题零溢出、数字不折行、44px 触控与 Axe WCAG AA 0 违规', async ({ page }) => {
+  // 1. 地图页 5 类战术卡四宽（含高棉封建 360px 暗色压测）+ 浅/深色 + Axe
+  for (const [width, theme, url] of [
+    [1280, 'light', './#/maps?map=arena&civ=Khmer&age=2'],
+    [768, 'light', './#/maps?map=arena&civ=Franks&age=4'],
+    [390, 'dark', './#/maps?map=arena'],
+    [360, 'dark', './#/maps?map=arena&civ=Khmer&age=2'],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('./#/maps?map=arena');
+    await page.goto(url);
     await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
     await expect(page.getByTestId('map-arena-tactics')).toBeVisible({ timeout: 15000 });
     await assertContainerHealth(page, '[data-testid="map-arena-tactics"]');
-    if (width === 1280 || width === 390) {
+    if (width === 1280 || width === 360) {
       const axe = await new AxeBuilder({ page }).include('[data-testid="map-arena-tactics"]').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(axe.violations, `axe maps ${width}/${theme}`).toEqual([]);
     }
   }
 
-  // 2. #/builds 地图条与墙内矿枯竭卡三宽 + 浅/深色 + Axe
+  // 2. #/builds 地图条与墙内矿枯竭卡四宽 + 浅/深色 + Axe
   for (const [width, theme] of [
     [1280, 'light'],
     [768, 'light'],
     [390, 'dark'],
+    [360, 'light'],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/builds?mode=custom&v=1&civ=Bengalis&map=arena&bld=82:1&prod=83:109:1,1759:82:1');

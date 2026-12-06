@@ -381,3 +381,70 @@ test('#935/#1681 @390 裸地址首进详情、返回目录保持裸 URL、重选
   await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('issue 1895 AC5 @1280/@390 同图重选无参变化清空旧提示、正常联动与热切回复制链接零回归', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+
+  // 1) 1280px：西西里城楼 -> 切法兰克回 ?map=arena 并显示切换提示 -> 点击目录「竞技场 Arena」清空旧提示且详情聚焦
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/maps?map=arena&civ=Sicilians&overlay=1665');
+  const wb = page.getByTestId('map-physical-workbench');
+  await expect(wb).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.map-guide article')).toHaveCount(1);
+  await expect(page.getByTestId('map-zone-ledger')).toContainText('距 TC 请求半径');
+
+  await wb.getByLabel('我方文明').selectOption('Franks');
+  await expect(page).toHaveURL(/#\/maps\?map=arena$/);
+  const statusNotice = page.getByTestId('map-wb-status-notice');
+  await expect(statusNotice).toContainText('叠加建筑已从城楼切换为城堡');
+
+  await page.locator('#map-list').getByRole('button', { name: '竞技场 Arena', exact: true }).click();
+  await expect(page).toHaveURL(/#\/maps\?map=arena$/);
+  await expect(statusNotice).toHaveCount(0);
+  await expect(page.locator('#map-details')).toBeFocused();
+
+  // 正常同页控件联动提示零退化
+  await wb.getByLabel('我方文明').selectOption('Sicilians');
+  await wb.getByRole('group', { name: '叠加建筑' }).getByRole('button', { name: '城楼' }).click();
+  await wb.getByLabel('我方文明').selectOption('Franks');
+  await expect(statusNotice).toContainText('叠加建筑已从城楼切换为城堡');
+
+  // 热缓存 SPA 切走再切回后立即复制规范化链接（含非法 rtech=201 剔除）
+  await page.goto('./#/builds');
+  await expect(page.locator('#builds')).toBeVisible();
+  await page.goto('./#/maps?map=arena&age=4&rtech=199,200,201');
+  await expect(wb).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => {
+    const win = window as unknown as { __copied?: string };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          win.__copied = text;
+        },
+      },
+    });
+  });
+  await page.getByRole('button', { name: /复制分析链接/ }).click();
+  await expect(page.locator('.share-link-status')).toContainText('已复制分析链接');
+  const copied = await page.evaluate(() => (window as unknown as { __copied?: string }).__copied ?? '');
+  expect(copied).toContain('rtech=199%2C200');
+  expect(copied).not.toContain('201');
+
+  // 2) 390px：切法兰克后返回目录再点「竞技场 Arena」同样清空旧提示且零横向溢出
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/maps?map=arena&civ=Sicilians&overlay=1665');
+  await expect(wb).toBeVisible({ timeout: 15000 });
+  await wb.getByLabel('我方文明').selectOption('Franks');
+  await expect(statusNotice).toContainText('叠加建筑已从城楼切换为城堡');
+  await page.getByRole('button', { name: '返回目录', exact: true }).click();
+  await page.locator('#map-list').getByRole('button', { name: '竞技场 Arena', exact: true }).click();
+  await expect(statusNotice).toHaveCount(0);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+  expect(errors).toEqual([]);
+});

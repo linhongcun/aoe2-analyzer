@@ -33,6 +33,7 @@ export default function Maps() {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('all');
   const [implicitId, setImplicitId] = useState(KNOWN_IDS[0] ?? '');
+  const [reselectToken, setReselectToken] = useState(0);
   const focusDetail = useRef(false);
   const focusList = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -130,6 +131,7 @@ export default function Maps() {
 
   const chooseMap = (id: string) => {
     focusDetail.current = true;
+    setReselectToken((n) => n + 1);
     setParams(new URLSearchParams({ map: id }), { state: withoutMapListHold(location.state) });
   };
 
@@ -331,6 +333,7 @@ export default function Maps() {
                       params={params}
                       onUpdateParams={handleWorkbenchParams}
                       shareSearchRef={shareSearchRef}
+                      reselectToken={reselectToken}
                     />
                   </Suspense>
                 )}
