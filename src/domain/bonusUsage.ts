@@ -381,7 +381,7 @@ function usageLines(b: CivBonusEnt & { idx: number }): BonusUsageLine[] {
   const g = gatherLines(b);
   if (g.length) out.push({ tool: 'gather', name: USAGE_TOOL_ZH.gather, on: true, note: `采集速度已计入（${g.map((l) => l.label).join('、')}）` });
   const listed = (DAT.costDiscounts?.[b.civ] ?? []).some((x) => x.idx === idx && x.groups.some((g) => g.units.some((id) => CORE.unitById[id] !== undefined)));
-  const counted = bonusDiscountCounted(b.civ, idx);
+  const counted = bonusDiscountCounted(b.civ, idx, CORE.units);
   if (listed || counted)
     out.push(
       counted

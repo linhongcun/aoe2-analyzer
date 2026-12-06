@@ -17,12 +17,14 @@ test.describe('#317 文明加成「是否计入」标签', () => {
     await page.goto('./#/civ/Romans');
     for (const idx of ['0', '2']) {
       const row = page.locator(`li.brow[data-bonus="${idx}"]`);
-      await expect(row.locator('.brow-h'), `第 ${+idx + 1} 条标签`).not.toContainText('仅文本');
+      await expect(row, `第 ${+idx + 1} 条标签`).not.toContainText('仅文本');
     }
     const first = page.locator('li.brow[data-bonus="0"]');
-    await first.locator('.brow-h').click();
-    await expect(first).not.toContainText(BLANKET);
-    await expect(first).toContainText('开局模拟');
+    await first.locator('.brow-action').click();
+    const dialog = page.locator('dialog.civ-bonus-dialog[open]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).not.toContainText(BLANKET);
+    await expect(dialog).toContainText('开局模拟');
   });
 
   test('#/civ/Romans/bonus/0（村民 +5%）：写明采集已计入真实成本、建造未计入开局模拟', async ({ page }) => {

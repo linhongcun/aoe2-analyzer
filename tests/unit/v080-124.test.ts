@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import units from '../../data/game/units.json';
 // 草案：#124 需要的纯函数（模块尚不存在，实现时由 Linus 落地；名字可改）
-import { substituteFor } from '../../src/features/duel/logic/substitute';
+import { substituteIn } from '../../src/features/duel/logic/substitute';
 
 type U = { id: number; type: string; b: number; age: number; civs: string[]; from_: number | null };
 const U = units as unknown as U[];
 const by = Object.fromEntries(U.map((u) => [u.id, u]));
+const substituteFor = (uid: number, civ: string) => substituteIn(by, uid, civ);
 const NO_CA_WITH_MC = by[2700]!.civs.filter((c) => !by[39]!.civs.includes(c));
 const ALL = [...new Set(U.flatMap((u) => u.civs))];
 const NO_HCA_WITH_HMC = by[2701]!.civs.filter((c) => !by[474]!.civs.includes(c));

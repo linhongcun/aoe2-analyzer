@@ -95,7 +95,7 @@ for (const c of CASES)
       const captions = got.lines.filter((line) => line.startsWith('数据固定为 DE'));
       const historicalCaptions = want.lines.filter((line) => line.startsWith('数据固定为 DE'));
       const currentPrefix = `数据固定为 DE${CURRENT_BUILD}。`;
-      const historicalPrefix = '数据固定为 DE185872。';
+      const historicalPrefix = '数据固定为 DE188329。';
       expect(captions, `${c.id} 恰有一条当前版本说明`).toHaveLength(1);
       expect(captions[0]!.startsWith(currentPrefix), `${c.id} 版本说明使用当前固定版本`).toBe(true);
       expect(historicalCaptions, `${c.id} 恰有一条历史版本说明`).toHaveLength(1);

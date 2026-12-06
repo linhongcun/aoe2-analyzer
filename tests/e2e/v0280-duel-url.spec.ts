@@ -332,7 +332,7 @@ test.describe('#657 current 蔷琵native参考和恢复', () => {
 
   // Deliberate transport failures live in independent pages. The original global zero-error hooks above are unchanged.
   for (const width of [360, 375, 390, 1280])
-    for (const chunk of ['units', 'trees'] as const)
+    for (const chunk of ['core', 'trees'] as const)
       test(`@${width} native ${chunk}冷失败无旧计算，解除后按钮重试保留a/b/m和数量`, async ({ browser, baseURL }, info) => {
         const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width, height: 900 } });
         const page = await context.newPage();
