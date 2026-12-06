@@ -43,6 +43,7 @@ import { NumUnitText } from './NumUnitText';
 import { publicBuildLicense } from '../../domain/sourcePresentation.mjs';
 import { buildView, rowTime, mmss, rangeLabel, summaryText, isLongBottleneck, noHouseCompareText } from './timelineModel';
 import { BuildApplicability } from './BuildApplicability';
+import { BuildTimelineDuelTrigger } from './custom/BuildTimelineDuelTrigger';
 import { buildsFocusState } from './buildsFocus';
 import { UPS } from './upgrades';
 import './timeline.css';
@@ -289,6 +290,9 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
             <Icon name="scale" />
             <span>载入基线 A 发起 A/B 实验</span>
           </Link>
+        )}
+        {!unsupported && !hasWaterConflict && (
+          <BuildTimelineDuelTrigger timeline={tl} civ={q.civ || 'Generic'} labelZh={bo.name.zh} disabled={harass.hasInvalidDraft} />
         )}
       </nav>
 

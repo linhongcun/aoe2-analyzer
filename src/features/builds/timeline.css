@@ -35,6 +35,73 @@
   text-decoration: none;
 }
 
+/* 经典时间线送入单位 PK 触发钮与延迟加载错误重试条（issue 1959） */
+.tl-duel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tl-duel-btn:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.tl-duel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tl-duel-btn .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.tl-duel-err {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-bad);
+  border-radius: var(--radius-md);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.tl-duel-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-bad);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-bad);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .tl-back-btn {
   display: inline-flex;
   align-items: center;

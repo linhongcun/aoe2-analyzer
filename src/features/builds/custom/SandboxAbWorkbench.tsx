@@ -16,7 +16,7 @@ import { compareBuilds } from './buildCompare';
 import { buildHarassmentCompareGroup, resolveSymmetricCompareRefSec } from './buildCompareHarassment';
 import { BuildComparePanel } from './BuildComparePanel';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
-import { cloneCustomBuildDraft, encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
+import { cloneCustomBuildDraft, type CustomBuildDraft } from './customBuildCodec';
 import { draftFromSavedBuild, planDraft, recommendationsFromResult, type PlannerContext } from './plannerAdapter';
 import {
   classicPresetToCustomDraft,
@@ -35,7 +35,10 @@ import {
 import { SandboxAbBaselineCard } from './SandboxAbBaselineCard';
 import { SandboxAbControlsB } from './SandboxAbControlsB';
 import { SandboxAbHero } from './SandboxAbHero';
+import { SandboxDuelExportModal } from './SandboxDuelExportModal';
+import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
 import { SandboxMacroHorizonSection } from './SandboxMacroHorizonSection';
+import { useSandboxDuelModal } from './useSandboxDuelModal';
 import { buildMacroPresetAbState, SANDBOX_MACRO_PRESETS, type SandboxMacroPreset } from './sandboxMacroPresets';
 import { SaveBuildDialogBar } from './SaveBuildDialogBar';
 import { SavedBuildsPanel } from './SavedBuildsPanel';
@@ -77,6 +80,7 @@ export function SandboxAbWorkbench({
   const [saveBOpen, setSaveBOpen] = useState(false);
   const [harassInvalidB, setHarassInvalidB] = useState(false);
   const [horizonInvalidB, setHorizonInvalidB] = useState(false);
+  const duel = useSandboxDuelModal();
 
   const decodeCurrent = useCallback((params: URLSearchParams) => decodeSandboxAbQuery(params, rulesFor, ctx), [rulesFor, ctx]);
 
@@ -412,6 +416,17 @@ export function SandboxAbWorkbench({
             macroComparison={macroHero?.comparison ?? null}
             macroEndSnapA={macroHero?.snapA ?? null}
             macroEndSnapB={macroHero?.snapB ?? null}
+            extraSecondaryActions={
+              !macroHero ? (
+                <SandboxDuelLaunchButton
+                  testId="sbx-ab-duel-btn"
+                  variant="secondary"
+                  label="将双方部队送入单位 PK"
+                  disabled={harassInvalidB || horizonInvalidB || !tlA || !tlB}
+                  onOpen={(el) => duel.openAt(el)}
+                />
+              ) : undefined
+            }
             onKeepOnlyLast={handleKeepOnlyLast}
             onResetB={handleResetB}
             onPromoteB={handlePromoteB}
@@ -506,7 +521,32 @@ export function SandboxAbWorkbench({
             sideAKind={abState.sideA.kind}
             sideBKind={abState.sideB.kind}
             onSyncBothHorizon={abState.sideA.kind === 'custom' && abState.sideB.kind === 'custom' ? handleSyncBothHorizon : undefined}
+            renderTimebarActions={({ selectedSec }) => (
+              <SandboxDuelLaunchButton
+                testId="sbx-macro-duel-btn"
+                sec={selectedSec}
+                labelPrefix="将"
+                labelSuffix="双方部队送入单位 PK"
+                disabled={harassInvalidB || horizonInvalidB || !tlA || !tlB}
+                onOpen={(el) => duel.openAt(el, selectedSec)}
+              />
+            )}
           />
+          {duel.open && tlA && tlB && (
+            <SandboxDuelExportModal
+              {...duel.modalProps}
+              mode="ab"
+              core={ctx.core}
+              trees={ctx.trees}
+              lookup={snapshotLookup}
+              timelineA={tlA}
+              civA={civA}
+              labelA={resolvedA?.label ?? '方案 A'}
+              timelineB={tlB}
+              civB={civB}
+              labelB={resolvedB?.label ?? '方案 B'}
+            />
+          )}
 
           <BuildComparePanel
             hideSlotPickers
@@ -544,31 +584,4 @@ export function SandboxAbWorkbench({
   );
 }
 
-/** 从自定义推演结果构造一键进入 A/B 的查询串（保留未来扩展参数与未知参数）。 */
-export function buildAbQueryFromCustomDraft(
-  draft: CustomBuildDraft,
-  preservedFutureParams: readonly (readonly [string, string])[] = [],
-  unknownParams: readonly (readonly [string, string])[] = [],
-): string {
-  const clean = { ...cloneCustomBuildDraft(draft), step: null };
-  const side: SandboxSideConfig = { kind: 'custom', draft: clean };
-  return encodeSandboxAbQuery({
-    sideA: side,
-    sideB: cloneSandboxSide(side),
-    lastChangedKey: null,
-    preservedFutureParams,
-    unknownParams,
-  });
-}
-
-export function buildCustomEditQueryFromDraft(
-  draft: CustomBuildDraft,
-  preservedFutureParams: readonly (readonly [string, string])[] = [],
-  unknownParams: readonly (readonly [string, string])[] = [],
-): string {
-  return encodeCustomBuildQuery(draft, {
-    generated: true,
-    preservedFutureParams,
-    unknown: unknownParams,
-  });
-}
+export { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft } from './sandboxAbQueryHelpers';

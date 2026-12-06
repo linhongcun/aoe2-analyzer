@@ -27,8 +27,11 @@ import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } fr
 import { formatClockSec } from './sandboxHorizonCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
+import { SandboxDuelExportModal } from './SandboxDuelExportModal';
+import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
 import { SaveBuildDialogBar } from './SaveBuildDialogBar';
 import type { SavedCustomBuild } from './savedBuildsStore';
+import { useSandboxDuelModal } from './useSandboxDuelModal';
 
 const RES4 = ['food', 'wood', 'gold', 'stone'] as const;
 const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as const;
@@ -87,6 +90,7 @@ export function CustomBuildResult({
   const [showAssume, setShowAssume] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const duel = useSandboxDuelModal();
   const blocked = result.status !== 'feasible' || hasInvalidSplitInput || hasInvalidHarassment || hasInvalidHorizon;
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
   useEffect(() => {
@@ -224,6 +228,15 @@ export function CustomBuildResult({
           <button type="button" className="cbo-save-trigger" onClick={() => setSaveOpen((x) => !x)}>
             <Icon name="scroll" /> 保存方案
           </button>
+          {!timeline?.macroTrace && (
+            <SandboxDuelLaunchButton
+              testId="cbo-steady-duel-btn"
+              variant="action"
+              label="取某时刻部队送入单位 PK"
+              disabled={blocked || !timeline}
+              onOpen={(el) => duel.openAt(el)}
+            />
+          )}
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
             <Icon name="copy" /> 复制链接
           </button>
@@ -403,7 +416,18 @@ export function CustomBuildResult({
                   </span>
                 </h4>
                 <div className="sbx-slot-actions" data-slot="result-snapshot-actions">
-                  {renderSnapshotActions?.({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap })}
+                  {renderSnapshotActions ? (
+                    renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap })
+                  ) : (
+                    <SandboxDuelLaunchButton
+                      testId="cbo-horizon-duel-btn"
+                      sec={horizonEndSnap.atSec}
+                      labelPrefix="将"
+                      labelSuffix="部队送入单位 PK"
+                      disabled={blocked}
+                      onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)}
+                    />
+                  )}
                 </div>
               </div>
               <dl className="cbo-horizon-snap-grid">
@@ -519,6 +543,18 @@ export function CustomBuildResult({
             </button>
           </div>
         </>
+      )}
+      {duel.open && timeline && (
+        <SandboxDuelExportModal
+          {...duel.modalProps}
+          mode="single"
+          core={core}
+          trees={ctx.trees}
+          lookup={snapshotLookup ?? {}}
+          timelineA={timeline}
+          civA={goal.civ}
+          labelA={`${civ?.zh ?? '通用'} · ${targetZh}自定义开局`}
+        />
       )}
     </section>
   );
