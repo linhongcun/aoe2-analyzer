@@ -143,6 +143,16 @@ test('#218 分享复制拒绝提供可还原的手动链接', async ({ page }) =
 for (const query of ['gtechs=999999', 'gtechs=199,,200', 'gtechs=' + '9'.repeat(400), 'garrison=16', 'garrison=0&garrison=5', 'civ=Unknown'])
   test(`#218 非法链接不输出假结果 ${query.slice(0, 35)}`, async ({ page }) => {
     await page.goto(query.startsWith('civ=') ? `./#/building/109?tab=garrison&${query}` : url(109, query));
+    if (query === 'civ=Unknown') {
+      await expect(page.locator('#building-civ')).toHaveAttribute('data-value', '');
+      await expect(page.locator('[data-t="garrison-needs-civ"]')).toBeVisible();
+      await expect(page.getByTestId('garrison-result')).toHaveCount(0);
+      await page.locator('#building-civ').click();
+      await page.locator('.cp-panel .cp-q').fill('Franks');
+      await page.locator('.cp-panel [data-civ="Franks"]').click();
+      await expect(page.getByTestId('garrison-result')).toBeVisible();
+      return;
+    }
     await expect(panel(page).getByRole('alert')).toBeVisible();
     await expect(page.getByTestId('garrison-result')).toHaveCount(0);
     await page.getByRole('button', { name: '重置驻军方案' }).click();

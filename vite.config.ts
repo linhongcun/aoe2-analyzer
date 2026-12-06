@@ -53,6 +53,17 @@ export default defineConfig({
     __PATCH_NOTES__: JSON.stringify(notes),
     __DATA_VERSION__: JSON.stringify(dat ? `${dat.patch}；.dat auto-mods@${dat.commit}` : 'unknown'),
   },
-  build: { target: 'es2020', chunkSizeWarningLimit: 600 },
+  build: {
+    target: 'es2020',
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        // Keep src/domain/relicIncome.ts out of the assets/relicIncome-*.js namespace so the lazy data chunk src/data/relicIncome.ts remains unique.
+        manualChunks(id) {
+          if (id.replace(/\\/g, '/').endsWith('/src/domain/relicIncome.ts')) return 'relic-logic';
+        },
+      },
+    },
+  },
   test: { include: ['tests/unit/**/*.test.ts'], environment: 'node', setupFiles: ['tests/setup/yieldEventLoop.ts'] },
 });

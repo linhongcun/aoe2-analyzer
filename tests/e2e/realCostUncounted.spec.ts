@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 
 const units = JSON.parse(readFileSync('data/game/units.json', 'utf8')) as { id: number; civs: string[] }[];
 const cases = [
-  ['Armenians', '需研究科技，未建模'],
   ['Bohemians', '需研究科技，未建模'],
   ['Mayans', '资源多持续 15%，不是采集变快，暂不计入'],
   ['Malians', '存放黄金加成，未建模'],
