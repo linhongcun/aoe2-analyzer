@@ -16,13 +16,13 @@ import {
 } from '../../../domain/dashboardWindows';
 import { Icon } from '../../../shared/ui/Icon';
 import {
-  DashboardCivActions,
-  DashboardCivName,
+  DashboardCivLink,
   DashboardCivNames,
   DashboardExpandButton,
   DashboardListNote,
   DashboardRankBadge,
   DashboardRepresentativeLink,
+  DashboardRowCompare,
   DashboardSegmented,
   DashboardSliceError,
   DashboardSliceSkeleton,
@@ -130,9 +130,13 @@ export default function ScissorsSection({
     body = <DashboardSliceSkeleton label={sliceLabel(age)} />;
   } else {
     const ranked = result.rankings[sortKey];
-    const shown = expanded ? ranked : sliceTopWithTies(ranked);
+    const desktopShown = expanded ? ranked : sliceTopWithTies(ranked);
+    const mobileShown = expanded ? ranked : sliceTopWithTies(ranked, 5);
+    const scopeLabel = `${EVAL_AGE_SHORT_ZH[age]}缺金`;
     const widthFor = (row: ScissorsRow) => `${Math.max(4, Math.round((Math.abs(row.diffSum10) / Math.max(1, Math.abs(result.kpis.largestDrop.value10))) * 100))}%`;
-    const rows = shown.map(({ rank, tied, item: row }) => ({ rank, tied, row, compareHref: buildCompareEvalHref({ a: row.en, age, gold: 'none' }) }));
+    const toRow = ({ rank, tied, item: row }: (typeof ranked)[number]) => ({ rank, tied, row, compareHref: buildCompareEvalHref({ a: row.en, age, gold: 'none' }) });
+    const desktopRows = desktopShown.map(toRow);
+    const mobileRows = mobileShown.map(toRow);
     body = (
       <>
         <div className="dash-kpi-grid" aria-label="缺金对比摘要指标">
@@ -164,34 +168,37 @@ export default function ScissorsSection({
               <tr><th>排名</th><th>文明</th><th>有金均分</th><th>缺金均分</th><th>缺金落差</th><th>无金最强主力</th><th className="actions">核对</th></tr>
             </thead>
             <tbody>
-              {rows.map(({ rank, tied, row, compareHref }) => (
+              {desktopRows.map(({ rank, tied, row, compareHref }) => (
                 <tr key={row.en}>
                   <td><DashboardRankBadge rank={rank} tied={tied} /></td>
-                  <td><DashboardCivName en={row.en} /></td>
+                  <td><DashboardCivLink en={row.en} /></td>
                   <td><span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)}</span></td>
                   <td><span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)}</span></td>
                   <td><span className="dash-delta-pill"><span className="num nw">{formatSignedAvgDelta(row.diffSum10, 7)}</span><span className="dash-bar-track"><span className="dash-bar-fill" style={{ width: widthFor(row) }} /></span></span></td>
                   <td><ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} /></td>
-                  <td className="actions"><DashboardCivActions en={row.en} compareHref={compareHref} /></td>
+                  <td className="actions"><DashboardRowCompare en={row.en} href={compareHref} scopeLabel={scopeLabel} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
           <ol className="dash-mobile-list">
-            {rows.map(({ rank, tied, row, compareHref }) => (
+            {mobileRows.map(({ rank, tied, row, compareHref }) => (
               <li key={row.en}>
-                <div className="dash-mobile-head"><DashboardRankBadge rank={rank} tied={tied} /><DashboardCivName en={row.en} /></div>
+                <div className="dash-mobile-head dash-row-head">
+                  <DashboardRankBadge rank={rank} tied={tied} />
+                  <DashboardCivLink en={row.en} />
+                  <DashboardRowCompare en={row.en} href={compareHref} scopeLabel={scopeLabel} />
+                </div>
                 <dl>
                   <div><dt>有金至缺金均分</dt><dd className="num nw">{formatAvgFromSum10(row.fullSum10, 7)} 至 {formatAvgFromSum10(row.noneSum10, 7)}（{formatSignedAvgDelta(row.diffSum10, 7)}）</dd></div>
                   <div><dt>无金最强主力</dt><dd className="dash-peak-dd"><ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} /></dd></div>
                 </dl>
-                <DashboardCivActions en={row.en} compareHref={compareHref} />
               </li>
             ))}
           </ol>
         </div>
         <div className="dash-table-footer"><DashboardExpandButton expanded={expanded} total={ranked.length} onToggle={() => setExpanded((value) => !value)} /></div>
-        <DashboardListNote>主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。</DashboardListNote>
+        <DashboardListNote>主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点文明名看文明详情；点行尾「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。</DashboardListNote>
         <div className="dash-mobile-rep"><DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age, gold: 'none' })} a={result.representative.a} b={result.representative.b} /></div>
       </>
     );

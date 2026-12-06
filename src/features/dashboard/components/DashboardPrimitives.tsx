@@ -89,17 +89,24 @@ export function DashboardCivNames({ ens }: { ens: readonly string[] }) {
   );
 }
 
-export function DashboardCivActions({ en, compareHref, naval = false }: { en: string; compareHref: string; naval?: boolean }) {
+export function DashboardCivLink({ en, icon = true }: { en: string; icon?: boolean }) {
+  const civ = civByEn(en);
+  const zh = civ?.zh ?? en;
   return (
-    <span className="dash-row-actions">
-      <Link className="dash-action" to={`/civ/${en}`}>
-        文明详情
-      </Link>
-      <Link className="dash-action primary" to={compareHref}>
-        <span className="dash-action-full">{naval ? '去对比页看海战详情' : '去对比页看详情'}</span>
-        <span className="dash-action-short">去对比</span>
-      </Link>
-    </span>
+    <Link className="dash-civ-link" to={`/civ/${en}`} aria-label={`${zh}，文明详情`}>
+      {icon && civ && <CivIcon c={civ} alt="" />}
+      <span>{zh}</span>
+    </Link>
+  );
+}
+
+export function DashboardRowCompare({ en, href, scopeLabel }: { en: string; href: string; scopeLabel: string }) {
+  const zh = civByEn(en)?.zh ?? en;
+  return (
+    <Link className="dash-row-compare" to={href} aria-label={`去对比：${zh}（${scopeLabel}）`}>
+      <Icon name="arrow-left-right" />
+      <span>去对比</span>
+    </Link>
   );
 }
 
@@ -122,7 +129,11 @@ export function DashboardExpandButton({
         <>
           {collapseLabel ?? (
             <>
-              收起至 <span className="num nw">Top 8</span>
+              收起至{' '}
+              <span className="num nw">
+                Top <span className="dash-cap-wide">8</span>
+                <span className="dash-cap-narrow">5</span>
+              </span>
             </>
           )}
           <Icon name="chevron-up" />

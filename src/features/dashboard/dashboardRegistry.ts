@@ -46,7 +46,7 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
     renderScopeDetail: () =>
       scope(
         '陆战按 ', nw('7 类能力'), '、海战按 ', nw('6 类能力'), '给 ', nw('56 国'), '打 ', nw('0–10 分'),
-        '，反映面板与科技树覆盖度，不是实战胜率；点任意文明可直达文明对比页核对详细数据。',
+        '，反映面板与科技树覆盖度，不是实战胜率；点文明名看文明详情，点行尾「去对比」直达文明对比页核对详细数据。',
       ),
   },
   {
@@ -58,7 +58,7 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
     headerDesc: '对比有金与没金的战力落差：一眼看清谁最怕断金、谁靠垃圾兵依然强势。',
     renderScopeDetail: () =>
       scope(
-        '陆战按 ', nw('7 类能力'), '给 ', nw('56 国'), '分别评估有金与缺金表现，反映面板与垃圾兵体系覆盖度，不是实战胜率；点任意文明可直达文明对比页查看分差明细。',
+        '陆战按 ', nw('7 类能力'), '给 ', nw('56 国'), '分别评估有金与缺金表现，反映面板与垃圾兵体系覆盖度，不是实战胜率；点文明名看文明详情，点行尾「去对比」直达文明对比页查看分差明细。',
       ),
   },
   {
