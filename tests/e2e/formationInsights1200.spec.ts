@@ -28,7 +28,12 @@ test('Issue 1200 / 1649 孟加拉、撒克逊、印加和条顿精准内联至�
       selector: '#kit [data-testid="civ-unique-units"] [data-testid="civ-inline-note"]',
       facts: ['战车造价无粮（60 木 + 60 金）。', '无粮骑兵 UU（对照骑士线）。'],
     },
-    { civ: 'Saxons', name: /撒克逊/, selector: '#bonuses li[data-bonus="0"] [data-testid="civ-inline-note"]', facts: ['资源点建成得石，利于早塔/防塔爆。'] },
+    {
+      civ: 'Saxons',
+      name: /撒克逊/,
+      selector: '#bonuses li[data-bonus="0"] [data-testid="civ-inline-note"]',
+      facts: ['资源点建成得石，利于早塔/防塔爆。石矿挖尽后，每 100 木建点固定换 10 石、35 食，不受市场涨价影响，支撑前线塔堡推进与修防。'],
+    },
     { civ: 'Incas', name: /印加/, selector: '#bonuses li[data-bonus="1"] [data-testid="civ-inline-note"]', facts: ['开局 200 石可盖城镇中心 + 瞭望箭塔。'] },
     {
       civ: 'Teutons',

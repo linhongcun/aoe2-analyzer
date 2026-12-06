@@ -78,7 +78,21 @@ export const UNIT_INSIGHTS: Readonly<Record<number, readonly InsightItem[]>> = {
 
 export const CIV_INSIGHTS: Readonly<Record<string, readonly CivInsightItem[]>> = {
   Bengalis: ratha,
-  Saxons: [{ id: 'saxons-stone', anchor: { kind: 'bonus', bonusIdx: 0 }, parts: ['资源点建成得石，利于早塔/防塔爆。'] }],
+  Saxons: [
+    {
+      id: 'saxons-stone',
+      anchor: { kind: 'bonus', bonusIdx: 0 },
+      parts: [
+        '资源点建成得石，利于早塔/防塔爆。石矿挖尽后，每 ',
+        nw([num('100'), ' 木']),
+        '建点固定换 ',
+        nw([num('10'), ' 石']),
+        '、',
+        nw([num('35'), ' 食']),
+        '，不受市场涨价影响，支撑前线塔堡推进与修防。',
+      ],
+    },
+  ],
   Incas: [{ id: 'incas-stone', anchor: { kind: 'bonus', bonusIdx: 1 }, parts: ['开局 ', nw([num('200'), ' 石']), '可盖城镇中心 + 瞭望箭塔。'] }],
   Teutons: [
     {

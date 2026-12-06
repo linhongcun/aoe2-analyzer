@@ -39,11 +39,12 @@ vi.mock('../../src/shared/utils/useCoreTrees', () => ({
 
 const T = trees as unknown as Trees;
 const unitRows = units as unknown as { id: number; cost: Record<string, number>; rng: number; ma: number }[];
-const buildingRows = buildings as unknown as { en: string; rng: number; hp: number; atk: number }[];
+const buildingRows = buildings as unknown as { id: number; en: string; cost: Record<string, number>; rng: number; hp: number; atk: number }[];
 const civRows = civs as unknown as { en: string; bon: string[] }[];
 const techRows = techs as unknown as { id: number; zh: string; en: string; desc: string }[];
 const unitById = (id: number) => unitRows.find((unit) => unit.id === id)!;
 const building = (en: string) => buildingRows.find((row) => row.en === en)!;
+const buildingById = (id: number) => buildingRows.find((row) => row.id === id)!;
 
 describe('#585 战车真实单位页训练造价', () => {
   const trainingNote = '训练不消耗食物。';
@@ -173,10 +174,20 @@ describe('#584 鲜为人知槽位', () => {
     expect(teutons).not.toMatch(/大学|不怕|护腕/);
   });
 
-  it('撒克逊送石和印加减石不锁未核实换算', () => {
+  it('撒克逊送石与残局木转石换算锚定 100 木换 10 石、35 食，印加减石不锁未核实换算', () => {
+    for (const id of [68, 562, 584]) {
+      expect(buildingById(id).cost).toEqual({ Wood: 100 });
+    }
+    const saxonsCiv = civRows.find((civ) => civ.en === 'Saxons');
+    expect(saxonsCiv?.bon[0]).toContain('+35');
+    expect(saxonsCiv?.bon[0]).toContain('+10');
+    expect(saxonsCiv?.bon[0]).not.toContain('+50');
+
     const saxons = civInsights('Saxons').map(insightText).join('\n');
-    expect(saxons).toBe('资源点建成得石，利于早塔/防塔爆。');
-    expect(saxons).not.toMatch(/箭塔|食物|\+50|\+35|≈/);
+    expect(saxons).toBe('资源点建成得石，利于早塔/防塔爆。石矿挖尽后，每 100 木建点固定换 10 石、35 食，不受市场涨价影响，支撑前线塔堡推进与修防。');
+    expect(saxons).toHaveLength(67);
+    expect(saxons).not.toMatch(/\+50|≈|总箭数翻倍/);
+
     const incas = civInsights('Incas').map(insightText).join('\n');
     expect(incas).toBe('开局 200 石可盖城镇中心 + 瞭望箭塔。');
     expect(incas).not.toContain('多送');
@@ -288,6 +299,17 @@ describe('#584 鲜为人知槽位', () => {
     expect(bonusHtml).toContain('data-anchor-kind="bonus"');
     expect(bonusHtml).toContain('data-insight-id="persians-tc-hp"');
     expect(bonusHtml).toContain(`<span class="nw"><span class="num">2400</span><span>${`\u2192`}</span><span class="num">4800</span><span> 血</span></span>`);
+
+    const saxonHtml = renderToStaticMarkup(createElement(CivInlineNotes, { items: civBonusInsights('Saxons', 0), variant: 'bonus' }));
+    expect(saxonHtml).toContain('data-testid="civ-inline-note"');
+    expect(saxonHtml).toContain('data-anchor-kind="bonus"');
+    expect(saxonHtml).toContain('data-insight-id="saxons-stone"');
+    expect(saxonHtml.match(/data-testid="civ-inline-note-item"/g)).toHaveLength(1);
+    expect(saxonHtml).toContain('<span class="nw"><span class="num">100</span><span> 木</span></span>');
+    expect(saxonHtml).toContain('<span class="nw"><span class="num">10</span><span> 石</span></span>');
+    expect(saxonHtml).toContain('<span class="nw"><span class="num">35</span><span> 食</span></span>');
+    expect(saxonHtml.match(/class="nw"/g)).toHaveLength(3);
+    expect(saxonHtml.match(/class="num"/g)).toHaveLength(3);
 
     const kitHtml = renderToStaticMarkup(createElement(CivInlineNotes, { items: civKitUnitInsights('Bengalis', 1759), variant: 'kit' }));
     expect(kitHtml).toContain('data-anchor-kind="kit"');

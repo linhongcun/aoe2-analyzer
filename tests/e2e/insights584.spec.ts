@@ -7,6 +7,7 @@ const AMBER = 'rgb(117, 90, 31)';
 const RANGE = `\u2192`;
 const RATHA_FOODLESS = '无粮骑兵 UU（对照骑士线）。';
 const RATHA_TRAINING_NOTE = '训练不消耗食物。';
+const SAXONS_STONE_NOTE = '资源点建成得石，利于早塔/防塔爆。石矿挖尽后，每 100 木建点固定换 10 石、35 食，不受市场涨价影响，支撑前线塔堡推进与修防。';
 const SEVEN_CHAPTERS = ['身份', '加成', '套件', '科技树', '更新日志', '推荐阵容', '工具'];
 
 async function openDetail(page: Page, hash: string, title: RegExp, width = 1280) {
@@ -347,9 +348,16 @@ test('civ Saxons 与 Vietnamese：均统一 7 章节且无 #insights；撒克逊
   await expect(page.locator('#insights')).toHaveCount(0);
   await expect(slot(page)).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: '本页章节' }).locator('a')).toHaveText(SEVEN_CHAPTERS);
-  const saxonNote = page.locator('#bonuses li[data-bonus="0"] [data-testid="civ-inline-note"]');
+  const saxonBonus = page.locator('#bonuses li[data-bonus="0"]');
+  await expect(saxonBonus).toContainText('+35');
+  await expect(saxonBonus).toContainText('+10');
+  await expect(saxonBonus).not.toContainText('+50');
+  const saxonNote = saxonBonus.locator('[data-testid="civ-inline-note"]');
   await expect(saxonNote).toHaveCount(1);
-  await expect(saxonNote.getByTestId('civ-inline-note-item')).toHaveText(['资源点建成得石，利于早塔/防塔爆。']);
+  await expect(saxonNote.getByTestId('civ-inline-note-item')).toHaveText([SAXONS_STONE_NOTE]);
+  await expectNowrap(saxonNote, /100\s*木/);
+  await expectNowrap(saxonNote, /10\s*石/);
+  await expectNowrap(saxonNote, /35\s*食/);
   expect(await saxonNote.evaluate((el) => !el.closest('a'))).toBe(true);
 
   await openDetail(page, '/civ/Vietnamese', /越南/);
@@ -363,7 +371,7 @@ test('civ Saxons 与 Vietnamese：均统一 7 章节且无 #insights；撒克逊
 
 for (const theme of ['light', 'dark']) {
   for (const width of [360, 375, 390, 1280]) {
-    test(`Issue 1649 civ ${theme} @${width} 孟加拉与波斯内联轻注可读、不折行且 Axe 零违规`, async ({ page }, testInfo) => {
+    test(`Issue 1649 / 1936 civ ${theme} @${width} 孟加拉、波斯与撒克逊内联轻注可读、不折行且 Axe 零违规`, async ({ page }, testInfo) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
@@ -389,6 +397,23 @@ for (const theme of ['light', 'dark']) {
       await expectNowrap(persianNote, new RegExp(`2400${RANGE}4800\\s*血`));
       await expectNoHScroll(page);
       if (width === 1280) {
+        expect((await new AxeBuilder({ page }).include('[data-testid="civ-inline-note"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+      }
+      await openDetail(page, '/civ/Saxons', /撒克逊/, width);
+      const saxonNote = page.locator('#bonuses li[data-bonus="0"] [data-testid="civ-inline-note"]');
+      await expect(saxonNote).toBeVisible();
+      await expect(saxonNote.getByTestId('civ-inline-note-item')).toHaveCount(1);
+      await expect(saxonNote.getByTestId('civ-inline-note-item')).toHaveText([SAXONS_STONE_NOTE]);
+      await expectNowrap(saxonNote, /100\s*木/);
+      await expectNowrap(saxonNote, /10\s*石/);
+      await expectNowrap(saxonNote, /35\s*食/);
+      const saxonLineCount = await saxonNote.getByTestId('civ-inline-note-item').evaluate((el) => {
+        const lh = Number.parseFloat(getComputedStyle(el).lineHeight);
+        return Math.round(el.getBoundingClientRect().height / lh);
+      });
+      expect(saxonLineCount).toBeLessThanOrEqual(4);
+      await expectNoHScroll(page);
+      if (width === 1280 || width === 360) {
         expect((await new AxeBuilder({ page }).include('[data-testid="civ-inline-note"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
       }
       expect(errors).toEqual([]);
