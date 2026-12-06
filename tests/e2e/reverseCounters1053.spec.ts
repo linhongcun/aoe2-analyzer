@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectAgeValue, pickAge } from './helpers/agePicker';
-import { gotoCounterUnit, openCounterDetails, settleAndOpenCounterDetails } from './reverseCounterDetails';
+import { gotoCounterUnit, openCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey } from '../../src/features/units/reverseCounterSession';
 import { treesWithoutBohemianHandCannoneer } from './reverseCounterTreeFixture';
 import './reverseCounters1053LocationAndDesign';
@@ -337,22 +337,19 @@ test('40 的城堡时代 PK、83 基础空结果与 Britons 黑暗时代筛选�
 test('科技树网络失败可重试，保留筛选并恢复可用目录', async ({ page }) => {
   let allowRetry = false;
   let blockedRequests = 0;
-  let observedRequest = false;
-  let announceRequest!: () => void;
-  let releaseRequest!: () => void;
-  const requestStarted = new Promise<void>((resolve) => (announceRequest = resolve));
-  const requestGate = new Promise<void>((resolve) => (releaseRequest = resolve));
+  let retryRequests = 0;
+  const defer = () => { let resolve!: () => void; return [new Promise<void>((r) => (resolve = r)), resolve] as const; };
+  const [requestStarted, announceRequest] = defer();
+  const [requestGate, releaseRequest] = defer();
+  const [retryStarted, announceRetry] = defer();
+  const [retryGate, releaseRetry] = defer();
   await page.route(/\/assets\/trees-[^/]+\.js$/, async (route) => {
     if (!allowRetry) {
-      blockedRequests++;
-      if (!observedRequest) {
-        observedRequest = true;
-        announceRequest();
-      }
+      if (blockedRequests++ === 0) announceRequest();
       await requestGate;
-      await route.abort('failed');
-      return;
+      return route.abort('failed');
     }
+    if (retryRequests++ === 0) { announceRetry(); await retryGate; }
     await route.continue();
   });
   const navigation = page.goto('./#/unit/359/Franks/4', { waitUntil: 'domcontentloaded' });
@@ -370,7 +367,11 @@ test('科技树网络失败可重试，保留筛选并恢复可用目录', async
   expect(blockedRequests).toBeGreaterThan(0);
   allowRetry = true;
   await panel.getByRole('button', { name: '重试目录资料' }).first().click();
-  await settleAndOpenCounterDetails(page);
+  await retryStarted;
+  await expect(panel).toHaveAttribute('aria-busy', 'true');
+  releaseRetry();
+  await expect(panel).toHaveAttribute('aria-busy', 'false');
+  await openCounterDetails(page);
   await expect(panel.locator('a[href="#/unit/763"]').first()).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Mayans');
   await expectAgeValue(panel.locator('#reverse-counter-age'), '3');

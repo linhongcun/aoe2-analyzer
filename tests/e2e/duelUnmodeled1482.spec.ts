@@ -119,26 +119,26 @@ test('Issue 1482 PK 札甲 / 野战军 / 虹吸管（含 0% 准确度共存）/ 
   const errors = attachErrorGuard(page);
   const card = page.locator('[data-t="pk-unmodeled"]');
 
-  // 1) 契丹 1922 + 札甲（1006）：不进 f 预设，勾选后叠加「近战伤害反弹 · 札甲」且研究费 +450F/+300G/+40s，取消恢复
+  // 1) 契丹 1922 + 札甲（1006）：#1656 后进入 f 预设，默认叠加「近战伤害反弹 · 札甲」，取消后隐藏且研究费 -450F/-300G/-45s，重勾恢复
   await openHash(page, '/duel?a=1922.Khitans.4.f.&b=567.Japanese.4.f.&m=1', 1280, 'light');
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害']);
-  await ensureDuelTechOpen(page, 'a');
-  const sumBefore1006 = await readResearchSummary(page, 'a');
-  const lamBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '札甲', exact: true }) });
-  await expect(lamBox.locator('input')).not.toBeChecked();
-  await lamBox.locator('input').check();
   await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害', '近战伤害反弹 · 札甲']);
   await expect(card).toContainText(
     '当前未计入受到近战攻击时的伤害反弹（已选科技「札甲」；未勾选该科技时本项不会触发）；近战对拼时实际换血能力通常高于此处估算。',
   );
+  await checkLayoutPillsNwAndAxe(page, '#duel-res', 1280, '#duel');
+  await ensureDuelTechOpen(page, 'a');
   const sumChecked1006 = await readResearchSummary(page, 'a');
+  const lamBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '札甲', exact: true }) });
+  await expect(lamBox.locator('input')).toBeChecked();
+  await lamBox.locator('input').uncheck();
+  await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害']);
+  const sumBefore1006 = await readResearchSummary(page, 'a');
   expect((sumChecked1006.res['食物'] ?? 0) - (sumBefore1006.res['食物'] ?? 0)).toBe(450);
   expect((sumChecked1006.res['黄金'] ?? 0) - (sumBefore1006.res['黄金'] ?? 0)).toBe(300);
   expect(sumChecked1006.time - sumBefore1006.time).toBe(45);
-  await checkLayoutPillsNwAndAxe(page, '#duel-res', 1280, '#duel');
-  await lamBox.locator('input').uncheck();
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害']);
-  expect(await readResearchSummary(page, 'a')).toEqual(sumBefore1006);
+  await lamBox.locator('input').check();
+  await expect(card.locator('.pk-unm-pill')).toHaveText(['命中后持续伤害', '近战伤害反弹 · 札甲']);
+  expect(await readResearchSummary(page, 'a')).toEqual(sumChecked1006);
 
   // 反例：契丹 1372 草原突骑中札甲退回「仅文本」（无复选框）且无告警
   await openHash(page, '/duel?a=1372.Khitans.4.f.&b=567.Japanese.4.f.&m=1', 1280, 'light');
@@ -161,25 +161,27 @@ test('Issue 1482 PK 札甲 / 野战军 / 虹吸管（含 0% 准确度共存）/ 
   await comBox.locator('input').uncheck();
   await expect(card).toHaveCount(0);
 
-  // 3) 拜占庭 532 快速喷火船 + 虹吸管（909）：大学常规科技，不进 f 预设，勾选后出「充能远程攻击 · 虹吸管」且与 0% 准确度并存（+100F/+175G/+45s）
+  // 3) 拜占庭 532 快速喷火船 + 虹吸管（909）：#1656 后进入 f 预设，默认出「充能远程攻击 · 虹吸管」且与 0% 准确度并存，取消后恢复无卡态且研究费 -100F/-175G/-45s
   await openHash(page, '/duel?a=532.Byzantines.4.f.&b=532.Japanese.4.f.&m=1', 1280, 'light');
-  await expect(card).toHaveCount(0);
-  await expect(page.locator('[data-t="pk-assume-hit"]')).toContainText('目录准确度 0% 不表示打不中');
-  await ensureDuelTechOpen(page, 'a');
-  const sumBefore909 = await readResearchSummary(page, 'a');
-  const siphBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '虹吸管', exact: true }) });
-  await expect(siphBox.locator('input')).not.toBeChecked();
-  await siphBox.locator('input').check();
   await expect(card.locator('.pk-unm-pill')).toHaveText(['充能远程攻击 · 虹吸管']);
   await expect(card).toContainText(
     '当前仅按基础主攻击逐击结算，未计入充能远程攻击（已选科技「虹吸管」；未勾选该科技时本项不会触发）；实战输出或压制能力可能高于此处估算。',
   );
   await expect(card.locator('[data-t="pk-assume-hit-inline"]')).toContainText('目录准确度 0% 不表示打不中');
+  await checkLayoutPillsNwAndAxe(page, '#duel-res', 1280, '#duel');
+  await ensureDuelTechOpen(page, 'a');
   const sumChecked909 = await readResearchSummary(page, 'a');
+  const siphBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '虹吸管', exact: true }) });
+  await expect(siphBox.locator('input')).toBeChecked();
+  await siphBox.locator('input').uncheck();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="pk-assume-hit"]')).toContainText('目录准确度 0% 不表示打不中');
+  const sumBefore909 = await readResearchSummary(page, 'a');
   expect((sumChecked909.res['食物'] ?? 0) - (sumBefore909.res['食物'] ?? 0)).toBe(100);
   expect((sumChecked909.res['黄金'] ?? 0) - (sumBefore909.res['黄金'] ?? 0)).toBe(175);
   expect(sumChecked909.time - sumBefore909.time).toBe(45);
-  await checkLayoutPillsNwAndAxe(page, '#duel-res', 1280, '#duel');
+  await siphBox.locator('input').check();
+  await expect(card.locator('.pk-unm-pill')).toHaveText(['充能远程攻击 · 虹吸管']);
 
   // 4) 瓦兰吉 2704 + 哥瑟砍（1474）：单枚「充能远程攻击 · 哥瑟砍」，无冗余「额外弹矢 · 哥瑟砍」
   await openHash(page, '/duel?a=2704.Varangians.4.1474.&b=567.Teutons.4.f.&m=1', 1280, 'dark');
@@ -207,7 +209,7 @@ test('Issue 1482 单位满科技对照（358 / 283 / 532 / 2704）与阵容新�
   await rank358.locator('tr[data-civ="Khitans"] .ucr-sel-btn').click();
   await rank358.locator('tr[data-civ="Japanese"] .ucr-sel-btn').click();
   const href358 = await rank358.locator('[data-t="ucr-pk-go"]').getAttribute('href');
-  expect(href358).toContain('1006');
+  expect(href358).toContain('a=358.Khitans.4.f');
 
   // 2) #/unit/283：罗马行含「未计入：蓄力增伤攻击 · 野战军」，跳转保持 f
   await openHash(page, '/unit/283', 1280, 'light');

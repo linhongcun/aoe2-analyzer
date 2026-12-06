@@ -328,7 +328,7 @@ test('Issue 1634 攻城页 CalcDock 三态落点、免疫胶囊样式与 959/960
   await page.getByRole('button', { name: '复制分享链接', exact: true }).click();
   await expect(page.locator('.calc-dock-note')).toContainText('链接已复制');
   await expect(page.locator('.siege-share-status')).toHaveCount(0);
-  await expect(page.locator('[role="status"]')).toHaveCount(1);
+  await expect(page.locator('[role="status"]:not([data-testid="sbg-status"])')).toHaveCount(1);
 
   // 未核实态落点
   await openAt(page, '/siege?unit=280&n=1&bldg=82', { width: 360, height: 760 }, 'light');

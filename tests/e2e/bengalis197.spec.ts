@@ -35,7 +35,7 @@ for (const width of [360, 375, 390, 1280])
       await expect(page.locator('.tl-age[data-age="feudal"]')).toContainText('20 村民 · 人口 21/25');
       const grant = page.locator('[data-t="bonus-villager-event"]');
       await expect(grant).toHaveCount(1);
-      await expect(grant).toHaveAttribute('data-at', '555.5');
+      await expect(grant).toHaveAttribute('data-at', '572.5');
       await expect(grant).toHaveAttribute('data-trigger', '101');
       await expect(grant).toContainText('到达封建时代，赠送2个村民');
       await expect(grant.locator('.nw').filter({ hasText: /^2个村民$/ })).toBeVisible();
@@ -65,7 +65,7 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/builds?bo=fast-castle-knights&civ=Bengalis');
       await expect(page.locator('[data-t="civ-note"]')).toContainText(knightNote);
       await expect(page.locator('.tl-summary li').nth(3).locator('b')).toHaveText('27');
-      await expect(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/30');
+      await expect(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/35');
       await expect(page.locator('[data-t="bonus-villager-event"]')).toHaveCount(2);
       await expect(page.locator('[data-t="bonus-villager-total"]')).toHaveText('4个村民');
       await page.evaluate(() => scrollTo(0, 0));
@@ -79,7 +79,7 @@ for (const width of [360, 375, 390, 1280])
       }
       await page.getByRole('dialog', { name: '分享卡', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
       await page.goto('./#/builds?bo=fast-castle-boom&civ=Bengalis');
-      await expect(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/30');
+      await expect(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/35');
       await expect(page.locator('[data-t="bonus-villager-total"]')).toHaveText('4个村民');
       await page.goto('./#/civ/Bengalis/bonus/0');
       await expect(page.locator('#bonus .bonusbody [data-usage="sim"]')).toHaveAttribute('data-on', 'true');

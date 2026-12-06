@@ -151,10 +151,10 @@ for (const width of [1280, 390] as const) {
       expect(backBox.height).toBeGreaterThanOrEqual(44);
 
       await expect(page.locator('.tl-steps li')).toHaveCount(13);
-      await expect(page.locator('.tl-summary')).toContainText('9:15');
+      await expect(page.locator('.tl-summary')).toContainText('9:32');
       await expect(page.locator('.tl-steps li').nth(4)).toContainText('2:55');
-      await expect(page.locator('.tl-steps li').nth(4)).toContainText('木材差 50');
-      await expect(page.locator('.tl-steps li').nth(4)).toContainText('1:27');
+      await expect(page.locator('.tl-steps li').nth(4)).toContainText('城镇中心闲置');
+      await expect(page.locator('.tl-steps li').nth(4)).toContainText('2:02');
 
       const sources = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
       await expect(sources).toBeVisible();

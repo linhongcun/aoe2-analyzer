@@ -96,13 +96,13 @@ test('#1367 单机制单段与多机制分项加粗分段（1280 浅/深 + 390 �
   await expect(louChuan).not.toContainText('直线穿透');
   await checkLayoutPillsAndA11y(page, '#duel-res', 390);
 
-  // 4) 390 浅色：蜀战车 vs 日本冠军剑士 → 3 胶囊、3 段加粗前缀
+  // 4) 390 浅色：蜀战车 vs 日本冠军剑士 → 4 胶囊（含 #1656 满科技自动勾选的弩箭匣）、4 段加粗前缀
   await openDuel(page, 'a=1962.Shu.4.f.&b=567.Japanese.4.f.&m=n&na=10&nb=20', 390, 'light');
   const chariot = card.locator('[data-t="pk-unmodeled-item"]');
   await expect(chariot).toHaveCount(1);
-  await expect(chariot.locator('.pk-unm-pill')).toHaveText(['多弹丸 / 副弹丸', '可切换形态', '直线穿透']);
-  await expect(chariot.locator('.pk-unm-desc')).toHaveCount(3);
-  await expect(chariot.locator('.pk-unm-desc').nth(2)).toContainText('直线穿透：');
+  await expect(chariot.locator('.pk-unm-pill')).toHaveText(['多弹丸 / 副弹丸', '额外弹矢 · 弩箭匣', '可切换形态', '直线穿透']);
+  await expect(chariot.locator('.pk-unm-desc')).toHaveCount(4);
+  await expect(chariot.locator('.pk-unm-desc').nth(3)).toContainText('直线穿透：');
   await checkLayoutPillsAndA11y(page, '#duel-res', 390);
 
   expect(errors).toEqual([]);
@@ -141,18 +141,24 @@ test('#1367 医疗部队手动勾选实时显隐且数值不变 + 混编模式�
   const errors = attachErrorGuard(page);
   const card = page.locator('[data-t="pk-unmodeled"]');
 
-  // 1) 达罗毗荼装甲战象帝王预设不含医疗部队（831），手动勾选后即时显示提示且 PK 数值完全不变
+  // 1) 达罗毗荼装甲战象帝王满科技预设包含医疗部队（831，#1656），手动取消/重勾后即时显隐且 PK 数值完全不变
   await openDuel(page, 'a=1744.Dravidians.4.f.&b=554.Teutons.4.f.&m=1', 1280, 'light');
   await expect(page.locator('#duel-res')).toBeVisible();
-  await expect(card).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await expect(card.locator('.pk-unm-pill')).toHaveText(['生命回复 · 医疗部队']);
   const winBefore = await page.locator('#duel-res .duel-win').innerText();
   const tableBefore = await page.locator('#duel-res table.duel-tab').innerText();
 
   await page.locator('#duel-a details.duel-tech summary').click();
   const medBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '医疗部队', exact: true }) });
-  await expect(medBox.locator('input')).not.toBeChecked();
-  await medBox.locator('input').check();
+  await expect(medBox.locator('input')).toBeChecked();
+  await medBox.locator('input').uncheck();
 
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
+  await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tableBefore, { useInnerText: true });
+
+  await medBox.locator('input').check();
   await expect(card).toBeVisible();
   await expect(card.locator('.pk-unm-pill')).toHaveText(['生命回复 · 医疗部队']);
   await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
