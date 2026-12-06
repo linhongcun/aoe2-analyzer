@@ -22,6 +22,7 @@ import {
   evaluateUnitCombatEligibility,
   formatSandboxClock,
   parseSandboxTimeInput,
+  reconcileSandboxDuelOverrides,
   scaleRowsToCap,
   type StartingScoutStatus,
 } from '../../src/domain/sandboxDuelExport';
@@ -353,5 +354,116 @@ describe('#1959 边界 #5/#6、小数秒无损往返与 P1-2 冷载零增量守�
         `unexpected static import ${forbidden}`,
       ).toBe(false);
     }
+  });
+
+  it('R1 回归（P1-1 / P1-2 / P2-1）：侦察开关与候选回落清理陈旧勾选、附加斥候不污染文明兼容检查、未超 200 自动退出手动模式', () => {
+    // P1-1：maa-archers-18 勾选侦察升至 4 兵种并修改勾选 [75, 448, 93] 后取消侦察回到 3 兵种，自动清空 selectedUnitIds 且零死锁
+    const snapMaa = makeSnap({
+      civ: 'Generic',
+      reachedAge: 2,
+      army: [
+        { unitId: 75, count: 3, source: 'steady', bySource: { steady: 3 } }, // 武士
+        { unitId: 4, count: 1, source: 'steady', bySource: { steady: 1 } }, // 步弓手
+        { unitId: 93, count: 1, source: 'steady', bySource: { steady: 1 } }, // 长矛兵
+      ],
+    });
+    const prevWithScout = {
+      civOverride: 'Franks',
+      selectedUnitIds: [75, 448, 93],
+      rowOrder: [448, 75, 93],
+      capMode: 'scale' as const,
+      manualQtyByUnitId: { 448: '1', 75: '3' },
+    };
+    const reconciledOff = reconcileSandboxDuelOverrides(prevWithScout, new Set([75, 4, 93]));
+    expect(reconciledOff.selectedUnitIds).toBeUndefined();
+    expect(reconciledOff.rowOrder).toEqual([75, 93]);
+    expect(reconciledOff.manualQtyByUnitId).toEqual({ 75: '3' });
+    const resAfterOff = buildSandboxDuelExport({
+      mode: 'single',
+      core: CORE,
+      trees,
+      dataVersion: DATA_VER,
+      snapshotA: snapMaa,
+      optionsA: { originalCiv: 'Generic', ...reconciledOff, includeStartingScout: false },
+    });
+    expect(resAfterOff.ready).toBe(true);
+    expect(resAfterOff.blockers).toEqual([]);
+    expect(resAfterOff.sideA.rows.map((r) => r.unitId).sort((a, b) => a - b)).toEqual([4, 75, 93]);
+    expect(resAfterOff.sideA.omittedUnits).toEqual([]);
+
+    // P1-1 同源分支：先取消勾 448 留下 [75, 4] 再关侦察，长矛兵 93 亦自动恢复不误省略
+    const reconciledSubset = reconcileSandboxDuelOverrides({ ...prevWithScout, selectedUnitIds: [75, 4] }, new Set([75, 4, 93]));
+    expect(reconciledSubset.selectedUnitIds).toBeUndefined();
+
+    // P1-1 切文明仍为 4 兵种（Franks -> Aztecs）：448 剔除、剩余有效勾选 [75, 93] 保留；若仅选过 [448] 则回退默认前 3
+    expect(reconcileSandboxDuelOverrides(prevWithScout, new Set([75, 751, 4, 93])).selectedUnitIds).toEqual([75, 93]);
+    expect(reconcileSandboxDuelOverrides({ ...prevWithScout, selectedUnitIds: [448] }, new Set([75, 751, 4, 93])).selectedUnitIds).toBeUndefined();
+
+    // P1-2：通用文明补选 Franks 并勾选侦察（448 非产线兵种）后，requiredUnitIdsForCivCheck 不含 448，阿兹特克/玛雅/瞿折罗/印加均兼容
+    const resFranksScout = buildSandboxDuelExport({
+      mode: 'single',
+      core: CORE,
+      trees,
+      dataVersion: DATA_VER,
+      snapshotA: snapMaa,
+      optionsA: { originalCiv: 'Generic', civOverride: 'Franks', includeStartingScout: true },
+    });
+    expect(resFranksScout.sideA.startingScout).toMatchObject({ unitId: 448, included: true, mergedIntoExisting: false });
+    expect([...resFranksScout.sideA.requiredUnitIdsForCivCheck].sort((a, b) => a - b)).toEqual([4, 75, 93]);
+    for (const civ of ['Aztecs', 'Mayans', 'Gurjaras']) {
+      expect(civSupportsSnapshotUnits(CORE, trees, civ, resFranksScout.sideA.requiredUnitIdsForCivCheck, 2).supported, civ).toBe(true);
+    }
+
+    // P1-2 对照：若开局产线真实训练了斥候骑兵 448（mergedIntoExisting=true），requiredUnitIdsForCivCheck 仍保留 448 拦截无马厩文明
+    const snapScoutLine = makeSnap({
+      civ: 'Generic',
+      reachedAge: 2,
+      army: [{ unitId: 448, count: 4, source: 'steady', bySource: { steady: 4 } }],
+    });
+    const resScoutLine = buildSandboxDuelExport({
+      mode: 'single',
+      core: CORE,
+      trees,
+      dataVersion: DATA_VER,
+      snapshotA: snapScoutLine,
+      optionsA: { originalCiv: 'Generic', civOverride: 'Franks', includeStartingScout: true },
+    });
+    expect(resScoutLine.sideA.startingScout.mergedIntoExisting).toBe(true);
+    expect(resScoutLine.sideA.requiredUnitIdsForCivCheck).toEqual([448]);
+    expect(civSupportsSnapshotUnits(CORE, trees, 'Aztecs', resScoutLine.sideA.requiredUnitIdsForCivCheck, 2).supported).toBe(false);
+
+    // P1-2 纯经济开局勾选侦察后不污染任何文明兼容检查
+    const snapEco = makeSnap({ civ: 'Generic', reachedAge: 3, army: [] });
+    const resEcoScout = buildSandboxDuelExport({
+      mode: 'single',
+      core: CORE,
+      trees,
+      dataVersion: DATA_VER,
+      snapshotA: snapEco,
+      optionsA: { originalCiv: 'Generic', civOverride: 'Franks', includeStartingScout: true },
+    });
+    expect(resEcoScout.sideA.requiredUnitIdsForCivCheck).toEqual([]);
+    for (const civ of ['Aztecs', 'Mayans', 'Gurjaras', 'Incas']) {
+      expect(civSupportsSnapshotUnits(CORE, trees, civ, resEcoScout.sideA.requiredUnitIdsForCivCheck, 3).supported, civ).toBe(true);
+    }
+
+    // P2-1：总数回落 <= 200 时自动退出 manual 模式，不再沿用陈旧非法手填草稿阻断导出
+    const snapSmall = makeSnap({
+      civ: 'Franks',
+      reachedAge: 3,
+      army: [{ unitId: 38, count: 8, source: 'steady', bySource: { steady: 8 } }],
+    });
+    const resExitManual = buildSandboxDuelExport({
+      mode: 'single',
+      core: CORE,
+      trees,
+      dataVersion: DATA_VER,
+      snapshotA: snapSmall,
+      optionsA: { capMode: 'manual', manualQtyByUnitId: { 38: 'abc' } },
+    });
+    expect(resExitManual.sideA.overCap).toBe(false);
+    expect(resExitManual.sideA.capMode).toBe('scale');
+    expect(resExitManual.ready).toBe(true);
+    expect(resExitManual.sideA.rows[0]?.qty).toBe(8);
   });
 });

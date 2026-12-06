@@ -536,8 +536,11 @@
   color: var(--color-muted);
 }
 
-/* 桌面右栏 CivPicker 右对齐防裁切（移动端保持 base.css 全宽底部抽屉） */
-@media (min-width: 901px) {
+/* 桌面右栏 CivPicker 右对齐防裁切与高度限幅（移动端保持 base.css 全宽底部抽屉） */
+@media (min-width: 900px) {
+  .sde-side-card .cp-panel {
+    max-height: min(300px, 40dvh);
+  }
   .sde-side-b .cp-panel {
     left: auto;
     right: 0;

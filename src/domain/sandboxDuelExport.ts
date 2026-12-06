@@ -25,6 +25,7 @@ export {
   filterExplicitMilitaryTechs,
   formatSandboxClock,
   parseSandboxTimeInput,
+  reconcileSandboxDuelOverrides,
   scaleRowsToCap,
 } from './sandboxDuelCore';
 export { extractTimelineKeyNodes, findDefaultSnapshotSec, findFirstCombatUnitTime } from './sandboxDuelTimeline';

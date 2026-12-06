@@ -197,7 +197,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                     checked={!st.scoutCtrl.disabled && st.includeScout}
                     disabled={st.scoutCtrl.disabled}
                     aria-describedby={st.scoutCtrl.noteZh ? 'sde-scout-note' : undefined}
-                    onChange={(e) => st.setIncludeScout(e.currentTarget.checked)}
+                    onChange={(e) => st.handleIncludeScoutChange(e.currentTarget.checked)}
                   />
                   <span>
                     计入初始侦察单位（<span className="num nw">+1</span>

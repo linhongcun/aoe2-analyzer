@@ -307,3 +307,26 @@ export function describeStartingScoutControl(mode: 'ab' | 'single', scoutA: Star
     tone: 'partial',
   };
 }
+
+/** 切时刻、切文明或切换初始侦察开关后裁剪陈旧单侧覆写；候选回落 <= 3 种时清空 selectedUnitIds 避免死锁或误省略。 */
+export function reconcileSandboxDuelOverrides<
+  T extends {
+    readonly selectedUnitIds?: readonly number[];
+    readonly rowOrder?: readonly number[];
+    readonly manualQtyByUnitId: Readonly<Record<number, string>>;
+  },
+>(prev: T, nextEligibleIds: ReadonlySet<number>): T {
+  const nextSelected = nextEligibleIds.size > 3 ? prev.selectedUnitIds?.filter((id) => nextEligibleIds.has(id)) : undefined;
+  const nextOrder = prev.rowOrder?.filter((id) => nextEligibleIds.has(id));
+  const nextManual: Record<number, string> = {};
+  for (const [k, v] of Object.entries(prev.manualQtyByUnitId)) {
+    const uid = Number(k);
+    if (nextEligibleIds.has(uid)) nextManual[uid] = v;
+  }
+  return {
+    ...prev,
+    selectedUnitIds: nextSelected && nextSelected.length > 0 ? nextSelected : undefined,
+    rowOrder: nextOrder && nextOrder.length > 0 ? nextOrder : undefined,
+    manualQtyByUnitId: nextManual,
+  };
+}

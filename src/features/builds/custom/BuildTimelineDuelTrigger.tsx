@@ -2,7 +2,7 @@
  * 经典预置时间线（BuildTimelineView）顶部操作条的「送入单位 PK」延迟加载触发器（issue 1959）。
  * 严守零冷载增量：静态白名单绝不引入 sandboxDuelExport / SandboxDuelExportModal / trees.json / datEffects。
  */
-import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
 import { loadTrees } from '../../../data';
 import { CORE } from '../../../data/core';
 import type { BuildTimeline } from '../../../domain/buildSim';
@@ -35,6 +35,7 @@ export function BuildTimelineDuelTrigger({ timeline, civ, labelZh, disabled = fa
   const [loadError, setLoadError] = useState(false);
   const [loaded, setLoaded] = useState<LoadedBundle | null>(null);
   const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -73,17 +74,18 @@ export function BuildTimelineDuelTrigger({ timeline, civ, labelZh, disabled = fa
 
   const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
     if (disabled || loading) return;
+    triggerRef.current = e.currentTarget;
     setTriggerEl(e.currentTarget);
     void startLoadAndOpen();
   };
 
-  const handleClose = (restoreFocus: boolean) => {
+  const handleClose = useCallback((restoreFocus: boolean) => {
     setOpen(false);
-    if (restoreFocus && triggerEl && triggerEl.isConnected) {
-      const target = triggerEl;
+    const target = triggerRef.current;
+    if (restoreFocus && target && target.isConnected) {
       requestAnimationFrame(() => target.focus({ preventScroll: true }));
     }
-  };
+  }, []);
 
   return (
     <>

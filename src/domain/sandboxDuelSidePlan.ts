@@ -127,6 +127,7 @@ export function planSnapshotSide(params: {
   });
 
   const workingArmy: { unitId: number; count: number }[] = snapshot.army.filter((r) => r.count > 0).map((r) => ({ unitId: r.unitId, count: r.count }));
+  const appendedScoutUnitId = startingScout.included && !startingScout.mergedIntoExisting && startingScout.unitId !== null ? startingScout.unitId : null;
   if (startingScout.included && startingScout.unitId !== null) {
     const scoutQty = Math.max(1, snapshot.startingScoutCount || 1);
     const existing = workingArmy.find((r) => r.unitId === startingScout.unitId);
@@ -150,7 +151,8 @@ export function planSnapshotSide(params: {
     }
   }
 
-  const requiredUnitIdsForCivCheck = eligibleRaw.map((x) => x.unit.id);
+  // 仅以沙盘真实产线可战兵种校验文明兼容，排除由侦察开关动态附加的非产线初始斥候
+  const requiredUnitIdsForCivCheck = eligibleRaw.map((x) => x.unit.id).filter((id) => id !== appendedScoutUnitId);
   const inTraining: InTrainingDisclosure[] = snapshot.inTrainingArmy
     .filter((r) => r.count > 0)
     .map((r) => ({ unitId: r.unitId, unitZh: core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`, count: r.count }));
@@ -224,7 +226,7 @@ export function planSnapshotSide(params: {
 
   const rawSelectedTotal = ordered.reduce((sum, r) => sum + r.rawCount, 0);
   const overCap = rawSelectedTotal > FIGHT_CAP;
-  const capMode: 'scale' | 'manual' = options?.capMode ?? 'scale';
+  const capMode: 'scale' | 'manual' = overCap && options?.capMode === 'manual' ? 'manual' : 'scale';
   const qtyErrors: Record<number, string> = {};
   let totalQtyError: string | null = null;
   let scaled = false;

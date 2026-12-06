@@ -16,6 +16,7 @@ import {
   formatSandboxClock,
   listOpponentCombatUnits,
   parseSandboxTimeInput,
+  reconcileSandboxDuelOverrides,
   timelineEndSec,
   type BenchmarkOpponentPreset,
 } from '../../../domain/sandboxDuelExport';
@@ -66,22 +67,6 @@ function resolveModalInitialSec(params: SandboxDuelExportStateInput & { readonly
     return clampSec(raw, maxSec);
   }
   return clampSec(findDefaultSnapshotSec(timelineA, { core, trees, civ: civA, lookup }), maxSec);
-}
-
-function reconcileSideOverrides(prev: SideOverrideState, nextEligibleIds: ReadonlySet<number>): SideOverrideState {
-  const nextSelected = prev.selectedUnitIds?.filter((id) => nextEligibleIds.has(id));
-  const nextOrder = prev.rowOrder?.filter((id) => nextEligibleIds.has(id));
-  const nextManual: Record<number, string> = {};
-  for (const [k, v] of Object.entries(prev.manualQtyByUnitId)) {
-    const uid = Number(k);
-    if (nextEligibleIds.has(uid)) nextManual[uid] = v;
-  }
-  return {
-    ...prev,
-    selectedUnitIds: nextSelected && nextSelected.length > 0 ? nextSelected : undefined,
-    rowOrder: nextOrder && nextOrder.length > 0 ? nextOrder : undefined,
-    manualQtyByUnitId: nextManual,
-  };
 }
 
 export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
@@ -193,7 +178,7 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
     return () => clearTimeout(timer);
   }, [share.copied, share.reset]);
 
-  const computeEligibleIds = (tl: BuildTimeline, atSec: number, effCiv: string, origCiv: string) => {
+  const computeEligibleIds = (tl: BuildTimeline, atSec: number, effCiv: string, origCiv: string, scoutFlag = includeScout) => {
     const nextSnap = extractSandboxSnapshotAt(tl, atSec, { lookup, civ: effCiv });
     const probe = buildSandboxDuelExport({
       mode: 'single',
@@ -201,9 +186,19 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
       trees,
       dataVersion,
       snapshotA: nextSnap,
-      optionsA: { originalCiv: origCiv, civOverride: effCiv !== origCiv ? effCiv : undefined, includeStartingScout: includeScout },
+      optionsA: { originalCiv: origCiv, civOverride: effCiv !== origCiv ? effCiv : undefined, includeStartingScout: scoutFlag },
     });
     return { nextSnap, ids: new Set(probe.sideA.eligibleCandidates.map((c) => c.unitId)) };
+  };
+
+  const handleIncludeScoutChange = (nextChecked: boolean) => {
+    setIncludeScout(nextChecked);
+    const probeA = computeEligibleIds(timelineA, activeSec, effectiveCivA, civA, nextChecked);
+    setOvA((prev) => reconcileSandboxDuelOverrides(prev, probeA.ids));
+    if (mode === 'ab' && timelineB) {
+      const probeB = computeEligibleIds(timelineB, activeSec, effectiveCivB, civB ?? 'Generic', nextChecked);
+      setOvB((prev) => reconcileSandboxDuelOverrides(prev, probeB.ids));
+    }
   };
 
   const commitSec = (rawSec: number, updateDraft = true) => {
@@ -212,10 +207,10 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
     if (updateDraft) setTimeDraft(formatSandboxClock(nextSec));
     setTimeError(null);
     const probeA = computeEligibleIds(timelineA, nextSec, effectiveCivA, civA);
-    setOvA((prev) => reconcileSideOverrides(prev, probeA.ids));
+    setOvA((prev) => reconcileSandboxDuelOverrides(prev, probeA.ids));
     if (mode === 'ab' && timelineB) {
       const probeB = computeEligibleIds(timelineB, nextSec, effectiveCivB, civB ?? 'Generic');
-      setOvB((prev) => reconcileSideOverrides(prev, probeB.ids));
+      setOvB((prev) => reconcileSandboxDuelOverrides(prev, probeB.ids));
     } else if (probeA.nextSnap.reachedAge !== opponent.age) {
       const nextAge = probeA.nextSnap.reachedAge;
       if (!opponentCustomized) {
@@ -250,7 +245,7 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
     const eff = clean || orig;
     const nextIds = tl ? computeEligibleIds(tl, activeSec, eff, orig).ids : new Set<number>();
     const setter = side === 'a' ? setOvA : setOvB;
-    setter((prev) => reconcileSideOverrides({ ...prev, civOverride: clean }, nextIds));
+    setter((prev) => reconcileSandboxDuelOverrides({ ...prev, civOverride: clean }, nextIds));
   };
 
   const handleToggleCandidate = (side: 'a' | 'b', unitId: number, checked: boolean) => {
@@ -336,7 +331,7 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
     timeDraft,
     timeError,
     includeScout,
-    setIncludeScout,
+    handleIncludeScoutChange,
     ovA,
     ovB,
     opponent,

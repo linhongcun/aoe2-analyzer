@@ -174,6 +174,34 @@ test('issue 1959 E2E-2 经典 maa-archers-18 入口 ④、Generic CivPicker 补�
   await expect(modal.getByTestId('sde-techs-a')).toContainText('箭羽');
   await expect(modal.getByTestId('sde-proto-pill')).toContainText('混编实战（m=mix）');
 
+  // 3b. R1 P1-1 回归：勾选侦察升至 4 兵种 → 改勾主力含 448 → 取消侦察回到 3 兵种，零 invalid_selection 死锁且 3 兵种全部恢复
+  await scoutInput.check();
+  const candA = modal.getByTestId('sde-candidates-a');
+  await expect(candA).toBeVisible();
+  await candA.locator('label', { hasText: '步弓手' }).locator('input[type="checkbox"]').uncheck();
+  await candA.locator('label', { hasText: '长矛兵' }).locator('input[type="checkbox"]').check();
+  await scoutInput.uncheck();
+  await expect(candA).toHaveCount(0);
+  await expect(modal.getByTestId('sde-proto-pill')).toContainText('混编实战（m=mix）');
+  await expect(modal.getByTestId('sde-copy-link')).toBeEnabled();
+  await expect(modal.getByTestId('sde-rows-a')).toContainText('武士');
+  await expect(modal.getByTestId('sde-rows-a')).toContainText('步弓手');
+  await expect(modal.getByTestId('sde-rows-a')).toContainText('长矛兵');
+  await expect(modal).not.toContainText('所选兵种不在当前时刻可战清单内');
+
+  // 3c. R1 P1-2 回归：勾选侦察后仍可自由切换阿兹特克/玛雅/瞿折罗，初始侦察自动切换为新文明专属侦察且保持就绪
+  await scoutInput.check();
+  await pickCivInModal(page, 'sde-civ-a', 'Aztecs');
+  await expect(modal.locator('.sde-scout-toggle')).toContainText('计入初始侦察单位（+1 · 鹰斥候）');
+  await expect(modal.getByTestId('sde-proto-pill')).toContainText('混编实战（m=mix）');
+  await pickCivInModal(page, 'sde-civ-a', 'Mayans');
+  await expect(modal.locator('.sde-scout-toggle')).toContainText('计入初始侦察单位（+1 · 鹰斥候）');
+  await pickCivInModal(page, 'sde-civ-a', 'Gurjaras');
+  await expect(modal.locator('.sde-scout-toggle')).toContainText('计入初始侦察单位（+1 · 骆驼斥候）');
+  await expect(modal.getByTestId('sde-proto-pill')).toContainText('混编实战（m=mix）');
+  await scoutInput.uncheck();
+  await pickCivInModal(page, 'sde-civ-a', 'Franks');
+
   // 4. 切换同龄标杆预设（6 步弓手）并通过 UnitOptionPicker 自由替换 B 侧兵种，确认零原生 <select>
   await modal.locator('[data-opponent-preset="feudal-archers-6"]').click();
   await expect(modal.locator('#sde-opp-qty')).toHaveValue('6');
@@ -188,6 +216,18 @@ test('issue 1959 E2E-2 经典 maa-archers-18 入口 ④、Generic CivPicker 补�
   await unitPicker.locator('[data-unit="7"]').click(); // 掷矛手
   await expect(modal.locator('#sde-opp-unit')).toHaveAttribute('data-value', '7');
   await assertModalMetrics(page, 'maa-archers-18 single 1280');
+
+  // 4b. R1 P2-2 回归：精确 900px 宽度下右栏 #sde-opp-civ 弹层右对齐不越界，且桌面端高度受限不溢出底边
+  await page.setViewportSize({ width: 900, height: 900 });
+  await modal.locator('#sde-opp-civ').click();
+  const oppPanelRect = await page.locator('.sde-side-b .cp-panel').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { right: Math.ceil(r.right), height: Math.ceil(r.height) };
+  });
+  expect(oppPanelRect.right).toBeLessThanOrEqual(900);
+  expect(oppPanelRect.height).toBeLessThanOrEqual(305);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // 5. 直达 #/duel?m=mix 并出战果，后退返回经典时间线
   await modal.getByTestId('sde-go-duel').click();
