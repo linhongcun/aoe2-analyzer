@@ -123,7 +123,7 @@ test.describe('攻城同预算对照窄屏默认折叠前 5 项与保显当前�
     await expect(pinnedLabel).toHaveText('当前载入的方案 · 排在 #8');
 
     // 目标时代帝王：#7
-    await page.getByTestId('siege-target-age').getByRole('button', { name: '帝王', exact: true }).click();
+    await page.getByTestId('siege-target-age').getByRole('radio', { name: '帝王', exact: true }).click();
     await expect(pinnedLabel).toHaveText('当前载入的方案 · 排在 #7');
 
     // 回到原孟加拉分享链接测预算 1600 -> 800 -> 1600
@@ -165,7 +165,7 @@ test.describe('攻城同预算对照窄屏默认折叠前 5 项与保显当前�
     // 关闭「仅看孟加拉」并切回 1600 资 + 城堡时代视图：展开全部 8 项，未核实 5 条不计入
     await page.getByTestId('sbg-only-civ').click();
     await page.getByTestId('siege-budget-compare').getByRole('button', { name: '1600', exact: true }).click();
-    await page.getByTestId('sbg-era-view').getByRole('button', { name: '城堡时代', exact: true }).click();
+    await page.getByTestId('sbg-era-view').getByRole('radio', { name: '城堡时代', exact: true }).click();
     await expect(page.getByTestId('sbg-cards').locator('[data-testid="sbg-card"]')).toHaveCount(5);
     await expect(page.getByTestId('sbg-fold-toggle')).toHaveText('展开全部 8 项');
     await expect(page.getByTestId('sbg-pinned')).toHaveCount(0);
@@ -243,11 +243,11 @@ test.describe('攻城同预算对照窄屏默认折叠前 5 项与保显当前�
 
     // 2. 时代视图复位
     await ensureExpanded();
-    await page.getByTestId('sbg-era-view').getByRole('button', { name: '城堡时代', exact: true }).click();
+    await page.getByTestId('sbg-era-view').getByRole('radio', { name: '城堡时代', exact: true }).click();
     await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(5);
     await page
       .getByTestId('sbg-era-view')
-      .getByRole('button', { name: /帝王主力/ })
+      .getByRole('radio', { name: /帝王主力/ })
       .click();
 
     // 3. 科技预设复位
@@ -273,7 +273,7 @@ test.describe('攻城同预算对照窄屏默认折叠前 5 项与保显当前�
     await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(5);
 
     await ensureExpanded();
-    await page.getByTestId('siege-target-age').getByRole('button', { name: '帝王', exact: true }).click();
+    await page.getByTestId('siege-target-age').getByRole('radio', { name: '帝王', exact: true }).click();
     await expect(cards.locator('[data-testid="sbg-card"]')).toHaveCount(5);
 
     await ensureExpanded();

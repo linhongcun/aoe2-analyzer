@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import releases from '../../data/game/catalog-introductions.json' with { type: 'json' };
 import techs from '../../data/game/techs.json' with { type: 'json' };
@@ -149,7 +150,7 @@ test('#883 1280：列对齐目录、搜索与会话筛选', async ({ page }) => 
   await page.locator('#tq').fill('Fletching');
   await expect(page.locator('#tgrid .tech-row .tech-release')).toHaveText('');
   await expect(page.locator('#tgrid .tech-row')).not.toContainText('国王时代');
-  await page.locator('#ta').selectOption('3');
+  await pickAge(page, '#ta', '3');
   await expect(page.locator('.tech-basis')).toHaveText(BASIS);
   await page.locator('#tq').fill('英皇侍卫');
   await expect(page.locator('#tgrid .tech-row')).toContainText(String(yeomen.cost.Wood));
@@ -202,7 +203,13 @@ test('#883 390：次筛选默认收起，摘要留在外面', async ({ page }) =
   await expect(page.locator('#ta')).toBeVisible();
   await expect(page.locator('#tb')).toBeVisible();
   await expect(page.locator('#tdlc')).toBeVisible();
-  await page.locator('#ta').selectOption('4');
+  await page.locator('#ta').click();
+  await expect(page.locator('.agep-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.agep-panel')).toHaveCount(0);
+  await expect(page.locator('.tech-secondary')).toBeVisible();
+  await expect(page.locator('#ta')).toBeFocused();
+  await pickAge(page, '#ta', '4');
   await page.keyboard.press('Escape');
   await expect(page.locator('.tech-secondary')).toBeHidden();
   await expect(page.locator('.catalog-filter-toggle')).toBeFocused();

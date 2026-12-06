@@ -133,7 +133,7 @@ async function configured657(page: Page, item: (typeof references657)[number]) {
     await expect(panel.locator('.duel-age')).toHaveText(item.ageZh);
     await expect(page.locator(`#duel-${key}-civ`)).toHaveAttribute('data-value', civ);
     await expect(panel.getByRole('radio', { name: '当前时代满', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(panel.locator(`#duel-${key}-age`)).toHaveValue(String(item.age));
+    await expect(panel.locator(`#duel-${key}-age`)).toHaveAttribute('data-value', String(item.age));
     const selected = await panel
       .locator('.simt:has(a[href*="#/tech/"]) input:checked')
       .evaluateAll((inputs) =>

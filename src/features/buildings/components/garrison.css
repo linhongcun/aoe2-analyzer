@@ -27,6 +27,7 @@
   margin: 0;
   min-width: 0;
 }
+.garrison-controls > div,
 .garrison-controls label,
 .garrison-manual {
   display: flex;
@@ -35,7 +36,9 @@
   min-width: 0;
 }
 .garrison-controls input,
-.garrison-controls select {
+.garrison-controls select,
+.garrison-controls .civpick,
+.garrison-controls .cp-trigger {
   width: 100%;
   box-sizing: border-box;
 }

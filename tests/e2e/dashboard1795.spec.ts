@@ -42,7 +42,7 @@ test('issue 1795 ceilings: range filters, merged-line note, expansion and action
   const range = page.locator('#thresholds-range');
   await expect(range).toContainText('巨型投石机');
   await expect(range).toContainText('按兵线合并');
-  await range.getByRole('button', { name: '城堡', exact: true }).click();
+  await range.getByRole('radio', { name: '城堡', exact: true }).click();
   await expect(range).toContainText('当前按兵线合并');
   await range.getByRole('button', { name: /^海军/ }).click();
   await expect(range).toContainText('战船');

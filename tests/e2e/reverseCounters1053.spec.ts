@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectAgeValue, pickAge } from './helpers/agePicker';
 import { gotoCounterUnit, openCounterDetails, settleAndOpenCounterDetails } from './reverseCounterDetails';
 import { reverseCounterSessionKey } from '../../src/features/units/reverseCounterSession';
 import { treesWithoutBohemianHandCannoneer } from './reverseCounterTreeFixture';
@@ -18,7 +19,7 @@ async function selectCiv(page: import('@playwright/test').Page, id: string, civ:
 async function openBohemiansPk(page: import('@playwright/test').Page) {
   await gotoCounterUnit(page, './#/unit/93/Franks/3');
   const panel = page.locator('#unit-reverse-counters');
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await selectCiv(page, '#reverse-counter-civ', 'Bohemians');
   const row = panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' }).first();
   await expect(row).toBeVisible();
@@ -32,7 +33,7 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
   await gotoCounterUnit(page, './#/unit/93/Franks/3');
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toBeVisible();
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await selectCiv(page, '#reverse-counter-civ', 'Bohemians');
 
   const row = panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' }).first();
@@ -52,8 +53,8 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
   await expect(page).toHaveURL(/#\/duel\?a=93\.Franks\.3\.&b=5\.Bohemians\.3\.&m=1$/);
   await expect(page.locator('#duel-a .duel-age')).toHaveText('城堡时代');
   await expect(page.locator('#duel-b .duel-age')).toHaveText('城堡时代');
-  await expect(page.locator('#duel-a-age')).toHaveValue('3');
-  await expect(page.locator('#duel-b-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#duel-a-age'), '3');
+  await expectAgeValue(page.locator('#duel-b-age'), '3');
   for (const side of ['a', 'b']) {
     await expect(page.locator(`#duel-${side} .duel-presets`).getByRole('radio', { name: '无科技' })).toHaveAttribute('aria-checked', 'true');
     await page.locator(`#duel-${side} .duel-tech summary`).click();
@@ -70,7 +71,7 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
 
   await page.goBack();
   await expect(page).toHaveURL(/#\/unit\/93\/Franks\/3$/);
-  await expect(page.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#reverse-counter-age'), '3');
   await expect(page.locator('#reverse-counter-civ')).toContainText('Bohemians');
   await expect.poll(() => row.evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(120);
   await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe(focusId);
@@ -84,7 +85,7 @@ test('反向列表筛选到真实形态后，PK 链接保留双方文明与时�
   await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe(`reverse-counter-pk-title-5`);
 
   await page.reload();
-  await expect(page.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(page.locator('#reverse-counter-age'), '3');
   await expect(page.locator('#reverse-counter-civ')).toContainText('Bohemians');
   await expect.poll(() => row.evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(120);
   await expect(row.locator('[data-t="reverse-counter-open-duel"]')).toBeVisible();
@@ -156,7 +157,7 @@ test('默认无目标文明的目录会用 none 会话键恢复，且缺失行�
   await page.reload();
   await expect(panel).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '');
   await expect(row.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(pkButton).toBeFocused();
@@ -195,7 +196,7 @@ test('761 Goths 的空白新会话在科技树加载更新后不显示恢复提�
   await expect(panel.getByRole('status').filter({ hasText: '已恢复' })).toHaveCount(0);
   await openCounterDetails(page);
   await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '');
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
   const ownSavedSession = await page.evaluate(
     (key) => JSON.parse(sessionStorage.getItem(key) ?? 'null'),
@@ -249,7 +250,7 @@ test('目标单位或本单位文明变化时不共享敌方筛选或已打开 P
   const panel = page.locator('#unit-reverse-counters');
   await expect(panel).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '');
   await expect(panel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(0);
   await expect(panel.locator('.ud-reverse-restore')).toHaveCount(0);
 
@@ -257,7 +258,7 @@ test('目标单位或本单位文明变化时不共享敌方筛选或已打开 P
   const otherCivPanel = page.locator('#unit-reverse-counters');
   await expect(otherCivPanel).toBeVisible();
   await expect(otherCivPanel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(otherCivPanel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(otherCivPanel.locator('#reverse-counter-age'), '');
   await expect(otherCivPanel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(0);
   await expect(otherCivPanel.locator('.ud-reverse-restore')).toHaveCount(0);
 });
@@ -294,7 +295,7 @@ test('默认 761、Mayans 多类别目录与 1658/1660 合并形态', async ({ p
   await gotoCounterUnit(page, './#/unit/2586/Muisca/4');
   const formsPanel = page.locator('#unit-reverse-counters');
   await selectCiv(page, '#reverse-counter-civ', 'Sicilians');
-  await page.locator('#reverse-counter-age').selectOption('4');
+  await pickAge(page, '#reverse-counter-age', '4');
   const serjeantGroup = formsPanel.locator('[data-reverse-group]').filter({ hasText: '冲击步兵' });
   if ((await serjeantGroup.locator('.ud-reverse-group-toggle').getAttribute('aria-expanded')) === 'false') {
     await serjeantGroup.locator('.ud-reverse-group-toggle').click();
@@ -308,18 +309,18 @@ test('默认 761、Mayans 多类别目录与 1658/1660 合并形态', async ({ p
 test('40 的城堡时代 PK、83 基础空结果与 Britons 黑暗时代筛选空结果', async ({ page }) => {
   await gotoCounterUnit(page, './#/unit/40/Byzantines/3');
   const cataphractPanel = page.locator('#unit-reverse-counters');
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await selectCiv(page, '#reverse-counter-civ', 'Franks');
   const spearman = cataphractPanel.locator('[data-reverse-row]:has(a[href="#/unit/93"])');
   await expect(spearman).toBeVisible();
-  await page.locator('#reverse-counter-age').selectOption('2');
+  await pickAge(page, '#reverse-counter-age', '2');
   await spearman.locator('[data-t="reverse-counter-pk"]').click();
   await expect(spearman.getByText(/甲胄骑兵（拜占庭）在封建时代不可用/)).toBeVisible();
   await expect(spearman.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   await spearman.getByRole('button', { name: '调整敌方时代' }).click();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe('reverse-counter-age');
-
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await expect(page.locator('.agep-panel [role="listbox"]')).toBeFocused();
+  await page.locator('.agep-panel [role="option"][data-option-value="3"]').click();
+  await expectAgeValue(page.locator('#reverse-counter-age'), '3');
   await spearman.locator('[data-t="reverse-counter-pk"]').click();
   await expect(spearman.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=40.Byzantines.3.&b=93.Franks.3.&m=1');
 
@@ -328,7 +329,7 @@ test('40 的城堡时代 PK、83 基础空结果与 Britons 黑暗时代筛选�
   await expect(villagerPanel.locator('[data-t="reverse-counter-empty"] h3')).toHaveText('基础目录未找到正贡献类别匹配');
   await expect(villagerPanel.locator('[data-reverse-group]')).toHaveCount(0);
   await selectCiv(page, '#reverse-counter-civ', 'Britons');
-  await page.locator('#reverse-counter-age').selectOption('1');
+  await pickAge(page, '#reverse-counter-age', '1');
   await expect(villagerPanel.locator('[data-t="reverse-counter-empty"] h3')).toHaveText('当前筛选下无正贡献匹配');
   await expect(villagerPanel.locator('[data-reverse-group]')).toHaveCount(0);
 });
@@ -363,7 +364,7 @@ test('科技树网络失败可重试，保留筛选并恢复可用目录', async
   releaseRequest();
   await navigation;
   await selectCiv(page, '#reverse-counter-civ', 'Mayans');
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await expect(panel.getByRole('button', { name: '重试目录资料' }).first()).toBeVisible();
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
   expect(blockedRequests).toBeGreaterThan(0);
@@ -372,10 +373,10 @@ test('科技树网络失败可重试，保留筛选并恢复可用目录', async
   await settleAndOpenCounterDetails(page);
   await expect(panel.locator('a[href="#/unit/763"]').first()).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Mayans');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
   await panel.getByRole('button', { name: '清除筛选' }).click();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '');
   await expect(panel.locator('[data-t="reverse-counter-summary"]')).toHaveText(/^基础目录：[1-9]\d* 项类别贡献。$/);
 });
 
@@ -415,7 +416,7 @@ test('真实科技树延迟期间恢复所选 PK 摘要，加载后只恢复原�
   await reload;
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
   await expect(panel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(1);
 });
 
@@ -438,7 +439,7 @@ test('科技树变更排除原形态时保留原形态并明确禁用 PK', async
   await expect(summary.locator('a[data-t="reverse-counter-open-duel"]')).toHaveCount(0);
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toBeDisabled();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
   await expect(panel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(1);
 });
 
@@ -483,7 +484,7 @@ test('恢复记录中的形态 ID 若不在当前 Core 正贡献结果中，不�
   await expect(panel.locator('a[data-t="reverse-counter-open-duel"]')).toHaveCount(0);
   await expect(panel.getByText('所选 PK 形态已不在当前正贡献目录中或无法核实，已关闭核对。')).toBeVisible();
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
 });
 
 test('科技树待核对期间切换目标单位会隔离旧 PK 摘要完成状态', async ({ page }) => {
@@ -508,7 +509,7 @@ test('科技树待核对期间切换目标单位会隔离旧 PK 摘要完成状�
   await reload;
   await expect(nextPanel.getByRole('region', { name: '核对单位 PK' })).toHaveCount(0);
   await expect(nextPanel.locator('#reverse-counter-civ')).toContainText('不限');
-  await expect(nextPanel.locator('#reverse-counter-age')).toHaveValue('');
+  await expectAgeValue(nextPanel.locator('#reverse-counter-age'), '');
 });
 
 test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明时代与形态', async ({ page }) => {
@@ -546,7 +547,7 @@ test('真实科技树请求拒绝后保留 PK 摘要，重试仍核对原文明�
   await expect(summary.locator('[data-t="reverse-counter-open-duel"]')).toHaveAttribute('href', '#/duel?a=93.Franks.3.&b=5.Bohemians.3.&m=1');
   expect(requests).toBeGreaterThanOrEqual(3);
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Bohemians');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
   await expect(panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' })).toHaveCount(1);
 });
 
@@ -565,13 +566,13 @@ test('成功载入但结构损坏的科技树重验后仍保持未知', async ({
   await expect(panel.getByRole('alert').getByText('科技树结构无法解析，暂时不能判断筛选结果。')).toBeVisible();
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
   await selectCiv(page, '#reverse-counter-civ', 'Mayans');
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await expect(panel.getByRole('button', { name: '重试目录资料' }).first()).toBeVisible();
   await panel.getByRole('button', { name: '重试目录资料' }).first().click();
   await expect(panel.getByRole('alert').getByText('科技树结构无法解析，暂时不能判断筛选结果。')).toBeVisible();
   await expect(panel.locator('[data-t="reverse-counter-empty"]')).toHaveCount(0);
   await expect(panel.locator('#reverse-counter-civ')).toContainText('Mayans');
-  await expect(panel.locator('#reverse-counter-age')).toHaveValue('3');
+  await expectAgeValue(panel.locator('#reverse-counter-age'), '3');
   expect(malformedCacheInjected).toBe(true);
 });
 

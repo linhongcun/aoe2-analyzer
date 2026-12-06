@@ -8,12 +8,12 @@ import {
   type ReverseCounterUnit,
 } from '../../../domain/reverseCounters';
 import type { Trees, Unit } from '../../../domain/types';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { CounterGroup, rowId } from './CounterGroup';
 import { CounterCombatBasis } from './CounterCombatBasis';
 import { KnightResponseCase } from './KnightResponseCase';
-import { AGE_ZH } from './ReverseCounterAvailability';
 import { ReverseCounterEmptyState } from './ReverseCounterEmptyState';
 import { RetainedPkSummary } from './ReverseCounterPkSummary';
 
@@ -153,18 +153,14 @@ export function ReverseCounterDetails({
           </div>
           <div>
             <label htmlFor="reverse-counter-age">敌方时代</label>
-            <select
+            <AgePicker
+              variant="popover"
               id="reverse-counter-age"
-              value={filter.age ?? ''}
-              onChange={(event) => onFilterChange({ ...filter, age: event.target.value ? Number(event.target.value) : null })}
-            >
-              <option value="">不限</option>
-              {[1, 2, 3, 4].map((age) => (
-                <option key={age} value={age}>
-                  {AGE_ZH[age]}
-                </option>
-              ))}
-            </select>
+              label="敌方时代"
+              value={filter.age == null ? '' : String(filter.age)}
+              options={[{ value: '', label: '不限' }, ...buildAgeOptions()]}
+              onChange={(v) => onFilterChange({ ...filter, age: v ? Number(v) : null })}
+            />
           </div>
           <button type="button" className="ud-btn" onClick={() => onFilterChange({ civ: '', age: null })}>
             清除筛选

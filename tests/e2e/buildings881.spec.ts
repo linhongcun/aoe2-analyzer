@@ -39,7 +39,7 @@ test('#881 1280：身份卡片、常驻次筛选与会话搜索', async ({ page 
   await expect(page.locator('.b-note')).toHaveText('造价为目录基础值。时代按目录时代精确匹配。');
   await expect(page.locator('#buildings .b-more')).toHaveJSProperty('open', true);
   await expect(page.locator('#bdlc')).toBeVisible();
-  await expect(page.getByRole('group', { name: '时代' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: '时代' })).toBeVisible();
   await expect(page.locator('#bdlc option', { hasText: '国王时代' })).toHaveCount(1);
   await expect(page.locator('#bdlc option[value="none"]')).toHaveText('未标注（0）');
   const layout = await rowsInView(page);
@@ -112,9 +112,9 @@ test('#881 390：筛选默认收起，摘要留在外面', async ({ page }) => {
   expect(await rowsInView(page)).toMatchObject({ columns: 2 });
   await page.locator('#buildings .b-more > summary').click();
   await expect(page.locator('#bdlc')).toBeVisible();
-  await expect(page.getByRole('group', { name: '时代' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: '时代' })).toBeVisible();
   await expect(page.locator('#bdlc option[value="none"]')).toHaveText('未标注（0）');
-  await page.getByRole('group', { name: '时代' }).getByRole('button', { name: '封建', exact: true }).click();
+  await page.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '封建', exact: true }).click();
   await page.locator('#buildings .b-more > summary').click();
   await expect(page.locator('#bdlc')).toBeHidden();
   await expect(page.locator('#bcnt')).toHaveText('8 / 38 座建筑');

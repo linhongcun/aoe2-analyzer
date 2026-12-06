@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 const href = (extra: Record<string, string> = {}) =>
   './#/construction?' +
   new URLSearchParams({
@@ -66,7 +67,7 @@ test('#227 first TC and Cuman additional TC are explicit', async ({ page }) => {
   await expect(page.getByTestId('construction-seconds')).toHaveText('75 秒');
   await page.getByLabel('已完成过首座城镇中心', { exact: true }).uncheck();
   await expect(page.getByTestId('construction-seconds')).toHaveCount(0);
-  await page.getByLabel('施工时代', { exact: true }).selectOption('1');
+  await pickAge(page, '#construction-age', '1');
   await expect(page.getByTestId('construction-seconds')).toHaveText('150 秒');
   await page.goto(href({ building: '109', civ: 'Cumans', age: '2', builders: '1' }));
   await expect(page.getByTestId('construction-seconds')).toHaveText('270 秒');

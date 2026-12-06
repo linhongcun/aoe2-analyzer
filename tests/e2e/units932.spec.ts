@@ -126,7 +126,7 @@ test('#932 1280：护甲列、零值与目录口径', async ({ page }, info) => 
   await expect(page.getByRole('button', { name: /护甲/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  await page.getByRole('group', { name: '时代快捷筛选' }).getByRole('button', { name: '城堡', exact: true }).click();
+  await page.getByRole('radiogroup', { name: '时代快捷筛选' }).getByRole('radio', { name: '城堡', exact: true }).click();
   const aged = page.locator('#ugrid .unit-row').first();
   await expect(aged).toBeVisible();
   const agedId = Number(await aged.getAttribute('data-unit-id'));

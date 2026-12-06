@@ -82,7 +82,7 @@ test('#230 非法生产配置仍只保留 3 条 1v1 入口且无商路占位提�
 
 test('#230 建筑模拟器进入施工时保留建筑、文明、时代与已选合法科技', async ({ page }) => {
   await page.goto('./#/building/82?' + query({ tab: 'sim', civ: 'Spanish', age: '4', techs: '50,51' }));
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   await expect(page.getByRole('checkbox', { name: /^建筑学 / })).toBeChecked();
   await page.getByRole('link', { name: '按当前文明与科技比较施工', exact: true }).click();
   await expect(page.getByTestId('construction-page')).toBeVisible();
@@ -101,7 +101,7 @@ test('#230 建筑模拟器进入施工时保留建筑、文明、时代与已选
   });
   await expect(page.getByRole('combobox', { name: '施工建筑', exact: true })).toHaveValue('82');
   await expect(page.locator('#construction-civ')).toHaveAttribute('data-value', 'Spanish');
-  await expect(page.getByRole('combobox', { name: '施工时代', exact: true })).toHaveValue('4');
+  await expect(page.locator('#construction-age')).toHaveAttribute('data-value', '4');
   await expect(page.getByRole('checkbox', { name: '建筑学', exact: true })).toBeChecked();
   await expect(page.getByTestId('construction-seconds')).toBeVisible();
   await expect(page.getByTestId('construction-page').getByRole('alert')).toHaveCount(0);
@@ -109,10 +109,10 @@ test('#230 建筑模拟器进入施工时保留建筑、文明、时代与已选
 
 test('#230 库曼封建攻城器厂施工入口保留特殊时代，不退回城堡时代', async ({ page }) => {
   await page.goto('./#/building/49?' + query({ tab: 'sim', civ: 'Cumans', age: '2', techs: '' }));
-  await expect(page.locator('#simage')).toHaveValue('2');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '2');
   await page.getByRole('link', { name: '按当前文明与科技比较施工', exact: true }).click();
   await expect(page.getByRole('combobox', { name: '施工建筑', exact: true })).toHaveValue('49');
-  await expect(page.getByRole('combobox', { name: '施工时代', exact: true })).toHaveValue('2');
+  await expect(page.locator('#construction-age')).toHaveAttribute('data-value', '2');
   expect(hashQuery(page).get('civ')).toBe('Cumans');
   await expect(page.getByTestId('construction-seconds')).toBeVisible();
   await expect(page.getByTestId('construction-page').getByRole('alert')).toHaveCount(0);
@@ -120,7 +120,7 @@ test('#230 库曼封建攻城器厂施工入口保留特殊时代，不退回城
 
 test('#230 建筑模拟器进入回血保留宿主、文明与时代，免费草药交给独立模型', async ({ page }) => {
   await page.goto('./#/building/109?' + query({ tab: 'sim', civ: 'Teutons', age: '4', techs: '8,50,51' }));
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   await page.getByRole('link', { name: '查看单目标驻军回血', exact: true }).click();
   await expect(healing(page)).toBeVisible();
   expect(Object.fromEntries(hashQuery(page))).toEqual({
@@ -136,7 +136,7 @@ test('#230 建筑模拟器进入回血保留宿主、文明与时代，免费草
   });
   await expect(page.getByRole('combobox', { name: '回血建筑', exact: true })).toHaveValue('109');
   await expect(page.locator('#healing-civ')).toHaveAttribute('data-value', 'Teutons');
-  await expect(page.getByRole('combobox', { name: '回血时代', exact: true })).toHaveValue('4');
+  await expect(page.locator('#healing-age')).toHaveAttribute('data-value', '4');
   await expect(page.getByRole('checkbox', { name: /^草药/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /^草药/ })).toBeDisabled();
   await expect(page.getByTestId('healing-result')).toHaveAttribute('data-status', 'valid');

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 import { mixedDataVersion } from '../../src/domain/mixedDuelParams';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
 
@@ -222,7 +223,7 @@ test('#1383 单位 PK 单兵与混编：胜负翻转、双边独立、互换、�
   await expect(snap).toContainText('驻守圣物：2 件');
 
   // 6. 混编切低时代（封建）：控件禁用显示「城堡时代起生效」且保留 2 件
-  await page.locator('#mix-a-age').selectOption('2');
+  await pickAge(page, '#mix-a-age', '2');
   await expect(page.locator('[data-t="relic-a-tag"]')).toHaveText('城堡时代起生效');
   await expect(page.locator('[data-t="relic-a-group"] button').first()).toBeDisabled();
   await expect(page.locator('[data-t="relic-a-group"] button', { hasText: '2 件' })).toHaveAttribute('aria-checked', 'true');

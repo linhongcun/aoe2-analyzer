@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState } from 'react';
 import type { EvalAge, EvalTheater } from '../../../domain/civEvaluationTypes';
 import type { DashboardViewProps } from '../dashboardRegistry';
-import { DashboardSegmented } from '../components/DashboardPrimitives';
+import { buildAgeOptions } from '../../../shared/ui/AgePicker';
+import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
 import LandWindowsContent from './LandWindowsContent';
 
 const LazyNavalWindowsSection = lazy(() => import('./NavalWindowsSection'));
@@ -35,15 +36,11 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
             <button type="button" onClick={() => jumpTo('dash-polarization')}>02 帝王全能与偏科</button>
           </nav>
         ) : (
-          <DashboardSegmented<EvalAge>
+          <DashboardAgeSegmented
             label="海战时代"
-            value={navalAge}
-            options={[
-              { value: 4, label: '帝王' },
-              { value: 3, label: '城堡' },
-              { value: 2, label: '封建' },
-            ]}
-            onChange={setNavalAge}
+            value={String(navalAge)}
+            options={buildAgeOptions([4, 3, 2], { short: true })}
+            onChange={(v) => setNavalAge(Number(v) as EvalAge)}
             className="dash-age-control"
           />
         )}

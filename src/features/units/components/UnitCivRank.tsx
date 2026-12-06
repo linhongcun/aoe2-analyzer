@@ -31,8 +31,8 @@ import {
   withUnitRankQuery,
 } from '../../../domain/unitCivRankFilter';
 import { useNarrowTable } from '../../../shared/hooks/useNarrowTable';
+import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { NumWrappedText, SearchInput } from '../../../shared/ui/widgets';
 import { UnitCivRankRelicNotes, UnitCivRankTable } from './UnitCivRankTable';
 import { UnitCivRankChampions, UnitCivRankEmpty, UnitCivRankPkBar, UnitCivRankTechFilter, type UnitCivRankAgeNotice } from './UnitCivRankTechFilter';
@@ -271,21 +271,15 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
           <div className="ucr-toolbar">
             <div className="ucr-toolbar-left">
               {bounds.availableAges.length > 1 ? (
-                <div className="ucr-ages" role="radiogroup" aria-label="选择时代" onKeyDown={radioKeyboard}>
-                  {bounds.availableAges.map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      role="radio"
-                      aria-checked={data.age === a}
-                      tabIndex={data.age === a ? 0 : -1}
-                      className={data.age === a ? 'ucr-age is-on' : 'ucr-age'}
-                      onClick={() => handleAgeChange(a)}
-                    >
-                      {AGE_ZH[a]}
-                    </button>
-                  ))}
-                </div>
+                <AgePicker
+                  variant="inline"
+                  inlineStyle="segmented"
+                  className="ucr-ages"
+                  label="选择时代"
+                  value={String(data.age)}
+                  options={buildAgeOptions(bounds.availableAges as AgeNum[])}
+                  onChange={(v) => handleAgeChange(Number(v))}
+                />
               ) : (
                 <span className="ucr-age-static">{ageLabel}满科技</span>
               )}

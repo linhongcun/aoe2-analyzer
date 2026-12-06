@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 async function pickCiv(page: Page, civ: string) {
   await page.locator('#production-civ').click();
@@ -83,7 +84,7 @@ test('#204 站内入口和文明时代科技解锁', async ({ page }) => {
   await page.getByRole('checkbox', { name: '化学', exact: true }).check();
   await pickUnit(page, 0, '火枪手', '5');
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('2');
+  await pickAge(page, '#production-age', '2');
   await expect(page.getByRole('alert')).toContainText('不可用');
   await pickCiv(page, 'Vikings');
   await page.getByRole('button', { name: '重置方案' }).click();

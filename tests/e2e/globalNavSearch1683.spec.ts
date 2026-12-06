@@ -276,8 +276,8 @@ test('Issue 1686 compare 分区跳点、facts 深链、unknown fragment 保留�
   await page.getByRole('button', { name: '互换 A、B 两个对比文明' }).click();
   await expect(page).toHaveURL(/a=Britons.*#compare-facts$/);
   await page
-    .getByRole('group', { name: '评估时代' })
-    .getByRole('button', { name: '城堡', exact: true })
+    .getByRole('radiogroup', { name: '评估时代' })
+    .getByRole('radio', { name: '城堡', exact: true })
     .evaluate((el: HTMLElement) => el.click());
   await expect(page).toHaveURL(/age=3.*#compare-facts$/);
   expect(await calls()).toBe(afterDeepLink);

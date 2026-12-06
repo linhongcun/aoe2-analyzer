@@ -13,6 +13,7 @@ import {
   type SiegeBudgetUnbreakableRow,
 } from '../../domain/siegeBudgetCompare';
 import type { Building } from '../../domain/types';
+import { AgePicker } from '../../shared/ui/AgePicker';
 import { UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { NARROW_PREVIEW_COUNT, SiegeBudgetNarrowCards } from './SiegeBudgetNarrowCards';
@@ -237,14 +238,27 @@ export function SiegeBudgetCompare({
         </div>
 
         <div className="sbg-row sbg-filters">
-          <div className="sbg-seg" role="group" aria-label="时代视图" data-testid="sbg-era-view">
-            <button type="button" aria-pressed={eraView === 'imperial'} onClick={() => setEraView('imperial')}>
-              帝王主力（<span className="num nw">6 线</span>）
-            </button>
-            <button type="button" aria-pressed={eraView === 'castle'} onClick={() => setEraView('castle')}>
-              城堡时代
-            </button>
-          </div>
+          <AgePicker
+            variant="inline"
+            inlineStyle="chips"
+            label="时代视图"
+            testId="sbg-era-view"
+            value={eraView}
+            options={[
+              {
+                value: 'imperial',
+                age: 4,
+                label: (
+                  <>
+                    帝王主力（<span className="num nw">6 线</span>）
+                  </>
+                ),
+                ariaLabel: '帝王主力（6 线）',
+              },
+              { value: 'castle', age: 3, label: '城堡时代', ariaLabel: '城堡时代' },
+            ]}
+            onChange={(v) => setEraView(v as SiegeBudgetEraView)}
+          />
           <div className="sbg-seg" role="group" aria-label="攻方科技预设" data-testid="sbg-tech-preset">
             <button type="button" aria-pressed={techPreset === 'full'} onClick={() => setTechPreset('full')}>
               满可用攻方科技

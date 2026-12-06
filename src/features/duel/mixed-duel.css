@@ -315,6 +315,9 @@
   width: 100%;
   min-width: 0;
 }
+.mix-context .civpick {
+  margin-top: var(--space-1);
+}
 .mix-context .cp-trigger {
   border-radius: var(--radius-md);
 }

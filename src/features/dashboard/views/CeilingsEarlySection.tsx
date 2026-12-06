@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { EarlyKind, EarlyUnlockItem } from '../../../domain/dashboardCeilings';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { Icon } from '../../../shared/ui/Icon';
-import { DashboardSegmented } from '../components/DashboardPrimitives';
+import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
 import { CeilingsActionBar, CeilingsCivChip, CeilingsEmptyState, CeilingsEntityIcon, type CeilingsAction } from './CeilingsShared';
 
 type AgeFilter = 'all' | 1 | 2 | 3;
@@ -103,9 +103,9 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
         </div>
       </header>
       <div className="ceil-controls">
-        <DashboardSegmented<AgeFilter>
+        <DashboardAgeSegmented
           label="解锁时代"
-          value={ageFilter}
+          value={String(ageFilter)}
           options={[
             {
               value: 'all',
@@ -114,33 +114,40 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
                   全部 <span className="num nw">{ageCount('all')}</span>
                 </>
               ),
+              ariaLabel: `全部 ${ageCount('all')}`,
             },
             {
-              value: 1,
+              value: '1',
+              age: 1,
               label: (
                 <>
                   黑暗 <span className="num nw">{ageCount(1)}</span>
                 </>
               ),
+              ariaLabel: `黑暗 ${ageCount(1)}`,
             },
             {
-              value: 2,
+              value: '2',
+              age: 2,
               label: (
                 <>
                   封建 <span className="num nw">{ageCount(2)}</span>
                 </>
               ),
+              ariaLabel: `封建 ${ageCount(2)}`,
             },
             {
-              value: 3,
+              value: '3',
+              age: 3,
               label: (
                 <>
                   城堡 <span className="num nw">{ageCount(3)}</span>
                 </>
               ),
+              ariaLabel: `城堡 ${ageCount(3)}`,
             },
           ]}
-          onChange={setAgeFilter}
+          onChange={(v) => setAgeFilter(v === 'all' ? 'all' : (Number(v) as 1 | 2 | 3))}
         />
         <DashboardSegmented<KindFilter>
           label="类型"

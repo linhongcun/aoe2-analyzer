@@ -252,17 +252,6 @@
   gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
-#duel .duel-age-select {
-  min-height: 44px;
-  padding: 0 36px 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-control);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
 #duel .duel-presets {
   display: flex;
   flex-wrap: wrap;
@@ -514,11 +503,11 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-#duel .duel-side .civpick {
+#duel .duel-side .civpick:not(.agep-pick.is-auto) {
   display: flex;
   width: 100%;
 }
-#duel .duel-side .cp-trigger {
+#duel .duel-side .cp-trigger:not(.agep-trigger) {
   box-sizing: border-box;
   width: 100%;
   min-height: 44px;

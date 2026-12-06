@@ -25,7 +25,7 @@ test('#978 空方案默认帝王且不预填科技或兵种', async ({ page }) =
   await expect(page.locator('header.tool-head')).toContainText('按单位个数计算一次训练的总价，不含研究费用。');
   await expect(page.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name: '训练总价', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#train-total-civ')).toHaveAttribute('data-value', 'Franks');
-  await expect(page.getByLabel('训练总价时代')).toHaveValue('4');
+  await expect(page.locator('#train-total-age')).toHaveAttribute('data-value', '4');
   await expect(page.getByTestId('train-total-row')).toHaveCount(0);
   await expect(page.getByTestId('train-total-empty')).toHaveText('添加兵种并填写训练数量后查看合计。');
   const setup = await page.locator('.train-total-setup').boundingBox();
@@ -51,7 +51,7 @@ test('#978 空方案默认帝王且不预填科技或兵种', async ({ page }) =
 test('#978 显式时代不被改成帝王，坏链和误带参数留在本模式', async ({ page }) => {
   await page.setViewportSize(VIEW);
   await open(page, '/production?mode=train-total&civ=Britons&age=3&rows=83:109:4&walk=2&farm=1&units=83:0');
-  await expect(page.getByLabel('训练总价时代')).toHaveValue('3');
+  await expect(page.locator('#train-total-age')).toHaveAttribute('data-value', '3');
   await expect(page.getByLabel('兵种 1 训练数量')).toHaveValue('0');
   await expect(page.getByTestId('train-total-result')).toContainText('没有当成训练数量');
   await expect(page.getByTestId('train-total-none')).toContainText('当前没有已计入的训练行。');
@@ -81,7 +81,7 @@ test('#978 数量按训练价相加，化学只解锁，切换和返回各自保
   await page.setViewportSize(VIEW);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await open(page, '/production');
-  await expect(page.getByLabel('生产时代')).toHaveValue('3');
+  await expect(page.locator('#production-age')).toHaveAttribute('data-value', '3');
   await page.getByRole('navigation', { name: '生产模式' }).getByRole('link', { name: '训练总价', exact: true }).click();
   await expect(page).toHaveURL(/mode=train-total/);
   await expect(page).toHaveURL(/age=4/);

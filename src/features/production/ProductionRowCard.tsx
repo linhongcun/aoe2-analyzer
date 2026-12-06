@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { CostView } from '../../shared/ui/art';
@@ -14,7 +15,7 @@ import {
   type ProductionResult,
   type ProductionRow,
 } from '../../domain/production';
-import { AGE_ZH, RES_ZH } from '../../domain/ratings';
+import { RES_ZH } from '../../domain/ratings';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import { QtyStepper } from './QtyStepper';
 import { AppliedText } from './AppliedText';
@@ -53,16 +54,17 @@ export function ProductionSettingsCard({
         <label htmlFor="production-civ">文明</label>
         <CivPicker id="production-civ" label="生产文明" value={config.civ} onChange={(civ) => onContextChange({ civ })} />
       </div>
-      <label>
-        时代
-        <select aria-label="生产时代" value={config.age} onChange={(e) => onContextChange({ age: Number(e.target.value) })}>
-          {[1, 2, 3, 4].map((a) => (
-            <option key={a} value={a}>
-              {AGE_ZH[a]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="production-field">
+        <label htmlFor="production-age">时代</label>
+        <AgePicker
+          variant="popover"
+          id="production-age"
+          label="生产时代"
+          value={String(config.age)}
+          options={buildAgeOptions()}
+          onChange={(v) => onContextChange({ age: Number(v) })}
+        />
+      </div>
       <label>
         木金石单程距离
         <select aria-label="木金石单程距离" value={config.walk} onChange={(e) => onDistanceChange({ walk: Number(e.target.value) })}>

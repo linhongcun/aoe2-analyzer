@@ -4,8 +4,10 @@ import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, resolveBuildMapEnv } from '.
 import { unitTierOf } from '../../../domain/family';
 import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
+import { AGE_SHORT_ZH, AGE_ZH } from '../../../domain/ratings';
 import { cleanBuildingName } from '../../../domain/unitOrder';
-import { AgeImg, BuildingIcon, CostView, TechIcon, UnitIcon } from '../../../shared/ui/art';
+import { BuildingIcon, CostView, TechIcon, UnitIcon } from '../../../shared/ui/art';
+import { AgePicker } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { UnitOptionPicker, type UnitOptionFallback, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
@@ -25,7 +27,6 @@ import { FeudalTransitionCard } from './FeudalTransitionCard';
 import { MarketStrategyCard } from './MarketStrategyCard';
 
 type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
-const AGE_BASE = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
 const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const TECH_DEPENDENTS: Record<number, number[]> = { 202: [203, 221], 203: [221], 14: [13, 12], 13: [12], 55: [182], 278: [279], 213: [249] };
 const TECH_HINT: Record<number, string> = { 12: '不计耗尽', 15: '市场15%', 506: '市场10%·需城堡' };
@@ -173,17 +174,25 @@ export function CustomBuildForm({
           <Icon name="castle" />
           <h3 id="cbo-age-title">目标时代</h3>
         </div>
-        <div className="cbo-seg cbo-age-seg" role="radiogroup" aria-label="目标时代" onKeyDown={radioKeyboard}>
-          {([2, 3, 4] as const).map((age) => (
-            <button key={age} type="button" role="radio" aria-checked={draft.targetAge === age} onClick={() => updateDraft((d) => ({ ...d, targetAge: age }))}>
-              <AgeImg age={age} />
-              <span>
-                {AGE_BASE[age]}
+        <AgePicker
+          variant="inline"
+          inlineStyle="chips"
+          className="cbo-age-seg"
+          label="目标时代"
+          value={String(draft.targetAge)}
+          options={([2, 3, 4] as const).map((age) => ({
+            value: String(age),
+            age,
+            label: (
+              <>
+                {AGE_SHORT_ZH[age]}
                 <span className="cbo-age-suffix">时代</span>
-              </span>
-            </button>
-          ))}
-        </div>
+              </>
+            ),
+            ariaLabel: AGE_ZH[age],
+          }))}
+          onChange={(v) => updateDraft((d) => ({ ...d, targetAge: Number(v) as 2 | 3 | 4 }))}
+        />
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-buildings-title">

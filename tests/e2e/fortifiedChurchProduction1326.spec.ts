@@ -14,7 +14,7 @@ test('#1326 验收 1 & 2：亚美尼亚/格鲁吉亚强化教堂预填与不列�
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('当前不可用');
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Armenians');
-  await expect(page.getByRole('combobox', { name: '生产时代', exact: true })).toHaveValue('3');
+  await expect(page.locator('#production-age')).toHaveAttribute('data-value', '3');
 
   const armRows = page.getByTestId('production-row');
   await expect(armRows).toHaveCount(2);

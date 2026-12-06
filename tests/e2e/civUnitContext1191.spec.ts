@@ -82,7 +82,7 @@ test('#1191 驻军和模拟使用显式文明，复制后刷新及回退仍遵�
 
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', civ);
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   await expect(page.getByRole('heading', { name: '累计研究费用（0 项）' })).toBeVisible();
   await expect(page.locator('#sim input[type="checkbox"]:checked')).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe(`${unitHash(ghulam)}&tab=sim`);

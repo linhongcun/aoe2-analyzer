@@ -2,13 +2,14 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
-import { AGE_ZH, RES_ZH } from '../../domain/ratings';
+import { RES_ZH } from '../../domain/ratings';
 import {
   calculateEcoPayoff,
   decodeEcoPayoff,
@@ -167,17 +168,20 @@ function EcoPayoffBody({
                   onChange={(civ) => update({ ...config, civ })}
                 />
               </div>
-              <label>
-                时代
-                <select aria-label="收益时代" value={config.age} onChange={(e) => update({ ...config, age: +e.target.value })}>
-                  {![1, 2, 3, 4].includes(config.age) && <option value={config.age}>无效时代</option>}
-                  {[1, 2, 3, 4].map((a) => (
-                    <option key={a} value={a}>
-                      {AGE_ZH[a]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="eco-field">
+                <label htmlFor="eco-age">时代</label>
+                <AgePicker
+                  variant="popover"
+                  id="eco-age"
+                  label="收益时代"
+                  value={String(config.age)}
+                  options={buildAgeOptions()}
+                  disabled={parseErrors.length > 0}
+                  invalid={![1, 2, 3, 4].includes(config.age)}
+                  invalidText="无效时代"
+                  onChange={(v) => update({ ...config, age: Number(v) })}
+                />
+              </div>
               <label className="eco-full">
                 待研究科技
                 <select aria-label="待研究科技" value={config.target} onChange={(e) => update({ ...config, target: +e.target.value })}>

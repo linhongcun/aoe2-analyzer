@@ -11,6 +11,7 @@ import { parseRelicCount } from '../../../domain/relicParams';
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
@@ -198,20 +199,17 @@ export function MixedSideEditor({
         </div>
         <div>
           <label htmlFor={`${prefix}-age`}>本方共用时代</label>
-          <select
+          <AgePicker
+            variant="popover"
             id={`${prefix}-age`}
+            label={`${label}本方共用时代`}
             value={input.age}
-            aria-invalid={!!errors('age').length}
-            aria-describedby={errors('age').length ? `${prefix}-age-error` : undefined}
-            onChange={(e) => onChange({ ...input, age: e.target.value })}
-          >
-            {!/^[1-4]$/.test(input.age) && <option value={input.age}>无效时代：{input.age || '空'}</option>}
-            {[1, 2, 3, 4].map((n) => (
-              <option key={n} value={n}>
-                {AGE_ZH[n]}
-              </option>
-            ))}
-          </select>
+            options={buildAgeOptions()}
+            invalid={!/^[1-4]$/.test(input.age) || errors('age').length > 0}
+            invalidText={`无效时代：${input.age || '空'}`}
+            describedBy={errors('age').length ? `${prefix}-age-error` : undefined}
+            onChange={(v) => onChange({ ...input, age: v })}
+          />
           {fieldErrors('age')}
         </div>
       </div>

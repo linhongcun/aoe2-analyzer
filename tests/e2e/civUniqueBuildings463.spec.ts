@@ -70,10 +70,10 @@ test('#463 五类独特建筑、区域不混入及营垒详情上下文', async 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('营垒');
   await page.getByRole('button', { name: '打开科技模拟器', exact: true }).first().click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Bulgarians');
-  await expect(page.locator('#simage')).toHaveValue('3');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '3');
   await page.reload();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Bulgarians');
-  await expect(page.locator('#simage')).toHaveValue('3');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '3');
 });
 
 test('#463 加载期间不误报没有独特建筑', async ({ page }) => {

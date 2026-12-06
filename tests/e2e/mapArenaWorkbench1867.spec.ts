@@ -109,7 +109,7 @@ test('#1867 @1280 竞技场工作台主路径、三档联动、三工具精准�
   // 库曼封建：自动降建筑与清科技播报、哥特/库曼特例、2 冲车 1080 HP / 20 秒
   await page.goto('./#/maps?map=arena&civ=Cumans&age=3&rtech=199,200');
   await expect(wb).toBeVisible();
-  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '封建' }).click();
+  await wb.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '封建' }).click();
   await expect(page.getByTestId('map-wb-status-notice')).toContainText('瞭望箭塔');
   await expect(page.getByTestId('map-wb-civ-notices')).toContainText('不可补建');
   const siegeHref = await page

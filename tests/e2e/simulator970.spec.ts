@@ -33,7 +33,7 @@ async function assertDefaultKnightFranks(page: Page) {
   await expect(page.locator('#simhub .sim-row')).toHaveCount(0);
   await expect(page.locator('#simunit')).toContainText('骑士');
   await expect(page.locator('#simciv')).toContainText('法兰克');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   const hpRow = page.locator('#simwork .simtab tr', { hasText: '生命值' });
   await expect(hpRow).toContainText('100');
   await expect(hpRow).toContainText('+20');
@@ -168,9 +168,9 @@ test('Issue 1912 断言 5–6：选择器契约与页内连续换单位（骑士
   await page.goto('./#/simulator');
   await expect(page.locator('#simwork .simtab')).toBeVisible();
 
-  // 无选文明原生 <select>，主文明选择器唯一
-  await expect(page.locator('#simwork select')).toHaveCount(1);
-  await expect(page.locator('#simwork select')).toHaveAttribute('id', 'simage');
+  // 无原生 <select>，文明与时代选择器均唯一且为自定义触发按钮
+  await expect(page.locator('#simwork select')).toHaveCount(0);
+  await expect(page.locator('#simwork button#simage')).toHaveCount(1);
   await expect(page.locator('#simciv')).toHaveCount(1);
 
   // UnitPicker 无搜索时前 3 项：法兰克独特单位（掷斧兵）、村民、民兵；拼音命中；同名战车消歧

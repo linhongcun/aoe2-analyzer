@@ -16,7 +16,7 @@
 }
 .siege-page h1,
 .siege-top,
-.siege-page button:where(:not(.cp-trigger, .cp-x)),
+.siege-page button:where(:not(.cp-trigger, .cp-x, .agep-radio)),
 .siege-top a {
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@
 .siege-top {
   margin-bottom: 8px;
 }
-.siege-page button:where(:not(.cp-trigger, .cp-x)),
+.siege-page button:where(:not(.cp-trigger, .cp-x, .agep-radio)),
 .siege-top a {
   min-width: 44px;
   min-height: 44px;
@@ -53,7 +53,7 @@
 .siege-share button {
   color: var(--color-accent);
 }
-.siege-page button:where(:not(.cp-trigger, .cp-x)):disabled {
+.siege-page button:where(:not(.cp-trigger, .cp-x, .agep-radio)):disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -751,14 +751,6 @@
   border: 0;
   padding: 0;
 }
-.siege-age-group {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.siege-age-group-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .siege-age-lock {
   display: inline-flex;
   align-items: center;
@@ -774,25 +766,6 @@
 }
 .siege-age-lock .ic {
   color: var(--color-accent);
-}
-.siege-page .siege-age-btn {
-  min-width: 0;
-  min-height: 44px;
-  width: 100%;
-  padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.siege-page .siege-age-btn[aria-pressed='true'] {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-text);
-  font-weight: 600;
 }
 .siege-cond-target {
   gap: 4px;

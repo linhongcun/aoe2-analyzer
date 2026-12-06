@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createMapAnalysisContext } from '../../../domain/mapAnalysis';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapStartingAssetSummary } from '../../../domain/mapModelTypes';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
@@ -40,12 +41,6 @@ import { MapTopologySvg } from './MapTopologySvg';
 import { MapZoneLedger } from './MapZoneLedger';
 import './map-workbench.css';
 import './map-workbench-spatial.css';
-
-const AGE_OPTIONS: readonly (readonly [MapAnalysisAge, string])[] = [
-  [2, '封建'],
-  [3, '城堡'],
-  [4, '帝王'],
-];
 
 const SEED_OPTIONS: readonly (readonly [DistanceTier, string])[] = [
   ['min', '偏近'],
@@ -258,19 +253,16 @@ export default function MapPhysicalWorkbench({
           </div>
           <div className="map-wb-field">
             <span className="map-wb-label">时代</span>
-            <div className="map-wb-seg" role="group" aria-label="时代">
-              {AGE_OPTIONS.map(([ageVal, label]) => (
-                <button
-                  key={ageVal}
-                  type="button"
-                  className={activeState.age === ageVal ? 'on' : undefined}
-                  aria-pressed={activeState.age === ageVal}
-                  onClick={() => actions.switchAge(ageVal)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <AgePicker
+              variant="inline"
+              inlineStyle="segmented"
+              compact
+              className="map-wb-age-picker"
+              label="时代"
+              value={String(activeState.age)}
+              options={buildAgeOptions([2, 3, 4], { short: true })}
+              onChange={(v) => actions.switchAge(Number(v) as MapAnalysisAge)}
+            />
           </div>
           <div className="map-wb-field">
             <span className="map-wb-label">随机生成档位</span>

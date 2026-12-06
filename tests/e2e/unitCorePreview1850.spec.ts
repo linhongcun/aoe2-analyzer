@@ -297,7 +297,7 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page).toHaveURL(/#\/unit\/8\/Britons\/4\/3,47,199,200,201,211,212,219\?tab=sim/);
     await expect(page.locator('#unit-sim')).toBeInViewport();
     await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Britons');
-    await expect(page.locator('#simage')).toHaveValue('4');
+    await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
     for (const name of ['箭羽', '锥子箭', '护腕', '化学', '英皇侍卫']) {
       await expect(page.locator('#sim')).toContainText(name);
     }

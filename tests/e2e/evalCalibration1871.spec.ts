@@ -109,7 +109,7 @@ test('Issue 1871: dashboard Castle Jurchens dominance converges to 4/5/2 (7 item
   await page.goto('./#/dashboard?tab=ceilings', { waitUntil: 'networkidle' });
   const dominance = page.locator('#thresholds-dominance');
   await expect(dominance).toBeVisible();
-  await dominance.getByRole('button', { name: '城堡', exact: true }).click();
+  await dominance.getByRole('radio', { name: '城堡', exact: true }).click();
   const expandBtn = dominance.locator('.ceil-expand-civs');
   if ((await dominance.getByRole('button', { name: /女真/ }).count()) === 0 && (await expandBtn.count()) > 0) {
     await expandBtn.click();

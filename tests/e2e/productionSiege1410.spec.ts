@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 import { pickCiv as pickCivByTrigger } from './helpers/civPicker';
 import { pickUnitOption, readUnitOptionValues } from './helpers/unitOptionPicker';
 
@@ -66,7 +67,7 @@ test.describe('#1410 持续生产大干道、六国经济告警去重与攻城�
     await expect(page.getByRole('checkbox', { name: '大干道', exact: true })).toBeChecked();
 
     // 切至城堡时代时城堡分组仅显示大干道
-    await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('3');
+    await pickAge(page, '#production-age', '3');
     await expect(castleGroup.locator('label.production-checkbox')).toHaveText(['大干道']);
 
     // 非印度斯坦 URL 携带 techs=506 显示不可用报错，点清除后恢复

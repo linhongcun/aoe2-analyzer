@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 const BURGUNDY = './#/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38%3A101%3A2%2C83%3A109%3A1';
 const BENGALIS = './#/production?civ=Bengalis&age=4&walk=3&farm=1&techs=&rows=83%3A109%3A1%2C1134%3A101%3A1&sup=1&ships=8&ftech=65%2C906&maha=1';
@@ -180,7 +181,7 @@ test('issue 1848 Bengalis 22.4 pop, P2-2 age cleanup, Varangians double surplus,
   expect(await page.locator('.supply-mahayana .num.nw').evaluate((el) => getComputedStyle(el).display)).not.toBe('flex');
 
   // P2-2: lowering age from Imperial to Castle clears Mahayana automatically
-  await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('3');
+  await pickAge(page, '#production-age', '3');
   expect(page.url()).not.toContain('maha=1');
   await expect(page.getByRole('alert')).not.toContainText('大乘佛教');
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { LandAxisKey, NavalAxisKey } from '../../../domain/civEvaluationTypes';
 import { LAND_AXES, NAVAL_AXES } from '../../../domain/civEvaluationTypes';
+import { AgePicker, type AgePickerOption } from '../../../shared/ui/AgePicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 
@@ -182,6 +183,27 @@ export function DashboardSegmented<T extends string | number>({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+export function DashboardAgeSegmented({
+  label,
+  value,
+  options,
+  onChange,
+  className = '',
+}: {
+  label: string;
+  value: string;
+  options: readonly AgePickerOption[];
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`dash-segmented-wrap ${className}`.trim()}>
+      <span className="dash-control-label">{label}</span>
+      <AgePicker variant="inline" inlineStyle="segmented" compact label={label} value={value} options={options} onChange={onChange} />
     </div>
   );
 }

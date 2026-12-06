@@ -135,7 +135,7 @@ test('#963 相关工具保留 3 条 1v1 原文和地址且无商路入口', asyn
   for (const path of ['/production', KNIGHTS]) {
     await open(page, path);
     const currentCiv = await page.locator('#production-civ').getAttribute('data-value');
-    const currentAge = await page.getByLabel('生产时代', { exact: true }).inputValue();
+    const currentAge = await page.locator('#production-age').getAttribute('data-value');
     await expect(related.getByRole('link')).toHaveCount(3);
     await expect(related.getByRole('link', { name: '市场买卖预算', exact: true })).toHaveAttribute('href', '#/market');
     await expect(related.getByRole('link', { name: '经济科技收益：固定村民对比研究投入与增量', exact: true })).toHaveAttribute(

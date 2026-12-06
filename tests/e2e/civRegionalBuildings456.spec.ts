@@ -80,10 +80,10 @@ test('#456 各文明区域归属与详情保留文明时代', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1 })).toContainText('商队旅馆');
   await page.getByRole('button', { name: '打开科技模拟器', exact: true }).first().click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Persians');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
   await page.reload();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Persians');
-  await expect(page.locator('#simage')).toHaveValue('4');
+  await expect(page.locator('#simage')).toHaveAttribute('data-value', '4');
 });
 
 test('#456 加载期间不误报无区域建筑', async ({ page }) => {

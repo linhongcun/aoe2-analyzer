@@ -11,6 +11,7 @@ import {
   EVAL_THEATER_ZH,
 } from '../../../domain/civEvaluationMeta';
 import type { EvalAge, EvalTheater, GoldState } from '../../../domain/civEvaluationTypes';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import './compare-controls.css';
@@ -18,12 +19,6 @@ import './compare-controls.css';
 const THEATER_OPTIONS: readonly { value: EvalTheater; label: string }[] = [
   { value: 'land', label: EVAL_THEATER_ZH.land },
   { value: 'naval', label: EVAL_THEATER_ZH.naval },
-];
-
-const AGE_OPTIONS: readonly { value: EvalAge; label: string }[] = [
-  { value: 2, label: '封建' },
-  { value: 3, label: '城堡' },
-  { value: 4, label: '帝王' },
 ];
 
 const GOLD_OPTIONS: readonly { value: GoldState; label: string }[] = [
@@ -81,13 +76,15 @@ export function CompareEvalControls({
       </div>
       <div className="eval-control-group">
         <span className="eval-control-label">时代</span>
-        <div className="eval-seg" role="group" aria-label="评估时代">
-          {AGE_OPTIONS.map((opt) => (
-            <button key={opt.value} type="button" className="eval-seg-btn" aria-pressed={age === opt.value} onClick={() => onSliceChange?.({ age: opt.value })}>
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <AgePicker
+          variant="inline"
+          inlineStyle="segmented"
+          className="eval-age-picker"
+          label="评估时代"
+          value={String(age)}
+          options={buildAgeOptions([2, 3, 4], { short: true })}
+          onChange={(v) => onSliceChange?.({ age: Number(v) as EvalAge })}
+        />
       </div>
       {!isNaval && (
         <div className="eval-control-group">

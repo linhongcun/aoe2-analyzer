@@ -27,7 +27,7 @@ test('AC1：地图工作台双方 CivPicker 1280 弹层中英拼音与键盘回�
   const heights = await page.evaluate(() => ({
     selfH: Math.round(document.querySelector('#map-wb-civ')!.getBoundingClientRect().height),
     oppH: Math.round(document.querySelector('#map-wb-opp')!.getBoundingClientRect().height),
-    segH: Math.round(document.querySelector('.map-wb-seg')!.getBoundingClientRect().height),
+    segH: Math.round(document.querySelector('.map-wb-age-picker')!.getBoundingClientRect().height),
   }));
   expect(heights.selfH).toBeGreaterThanOrEqual(52);
   expect(heights.oppH).toBeGreaterThanOrEqual(52);
@@ -105,7 +105,7 @@ test('AC2：竞技场固定时代/档位独立更新双方文明、复制链接�
   const wb = page.getByTestId('map-physical-workbench');
   await expect(wb).toBeVisible({ timeout: 15000 });
 
-  await wb.getByRole('group', { name: '时代' }).getByRole('button', { name: '城堡' }).click();
+  await wb.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '城堡' }).click();
   await wb.getByRole('group', { name: '随机生成档位' }).getByRole('button', { name: '偏近' }).click();
 
   // 先改我方高棉，对手保持法兰克
@@ -143,7 +143,7 @@ test('AC2：竞技场固定时代/档位独立更新双方文明、复制链接�
   await expect(reopened.getByTestId('map-physical-workbench')).toBeVisible({ timeout: 15000 });
   await expect(reopened.locator('#map-wb-civ')).toHaveAttribute('data-value', 'Khmer');
   await expect(reopened.locator('#map-wb-opp')).toHaveAttribute('data-value', 'Franks');
-  await expect(reopened.getByRole('group', { name: '时代' }).getByRole('button', { name: '城堡' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(reopened.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '城堡' })).toHaveAttribute('aria-checked', 'true');
   await expect(reopened.getByRole('group', { name: '随机生成档位' }).getByRole('button', { name: '偏近' })).toHaveAttribute('aria-pressed', 'true');
   await reopened.close();
 

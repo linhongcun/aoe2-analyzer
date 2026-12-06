@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
-import { AGE_ZH } from '../../domain/ratings';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { Loading } from '../../shared/ui/widgets';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
@@ -167,16 +167,18 @@ export default function Construction() {
                   onChange={(civ) => changeScope(civ, config.age)}
                 />
               </div>
-              <label>
-                时代
-                <select aria-label="施工时代" value={config.age} onChange={(e) => changeScope(config.civ, Number(e.target.value))}>
-                  {[1, 2, 3, 4].map((a) => (
-                    <option key={a} value={a}>
-                      {AGE_ZH[a]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="construction-field">
+                <label htmlFor="construction-age">时代</label>
+                <AgePicker
+                  variant="popover"
+                  id="construction-age"
+                  label="施工时代"
+                  value={String(config.age)}
+                  options={buildAgeOptions()}
+                  disabled={locked}
+                  onChange={(v) => changeScope(config.civ, Number(v))}
+                />
+              </div>
               <label className="construction-wide">
                 建筑
                 <select aria-label="施工建筑" value={config.buildingId} onChange={(e) => update({ ...config, buildingId: Number(e.target.value) })}>

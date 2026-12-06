@@ -5,6 +5,7 @@ import { baseUnit, isElite, type Families, type FamilyEntry } from '../../../dom
 import { AGE_ZH } from '../../../domain/ratings';
 import { DEFAULT_SIM_AGE, type SimWorkbenchState } from '../../../domain/simWorkbench';
 import { FORM_KIND_META } from '../../../domain/unitForm';
+import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
@@ -143,20 +144,16 @@ export function SimConfigCard({
           <label className="simw-label simw-label-sr-mobile" htmlFor="simage">
             时代
           </label>
-          <select
+          <AgePicker
+            variant="popover"
             id="simage"
-            className="simw-select"
-            aria-label="时代"
+            label="时代"
+            widthMode="auto"
+            value={String(ageValue)}
+            options={buildAgeOptions(ageOptions as AgeNum[])}
             disabled={isUntrainable}
-            value={ageValue}
-            onChange={(e) => onSelectAge(Number(e.target.value))}
-          >
-            {ageOptions.map((a) => (
-              <option key={a} value={a}>
-                {AGE_ZH[a]}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onSelectAge(Number(v))}
+          />
         </div>
       </div>
 

@@ -370,8 +370,8 @@ describe('反向查询会话阅读状态（#1053）', () => {
       if (detailsToggle?.props['aria-expanded'] === false) await act(async () => detailsToggle.props.onClick());
       const picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
       await act(async () => picker.props.onChange(civ));
-      const ageInput = view.root.findByProps({ id: 'reverse-counter-age' });
-      await act(async () => ageInput.props.onChange({ target: { value: String(age) } }));
+      const ageInput = view.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!;
+      await act(async () => ageInput.props.onChange(String(age)));
       await settle();
     };
     const groupCategories = (view: ReactTestRenderer) =>
@@ -414,7 +414,9 @@ describe('反向查询会话阅读状态（#1053）', () => {
     const expectRestored = (view: ReactTestRenderer, route: typeof a, expected: ReverseCounterSession) => {
       const picker = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
       expect(picker.props.value).toBe(expected.filters.civ);
-      expect(view.root.findByProps({ id: 'reverse-counter-age' }).props.value).toBe(expected.filters.age ?? '');
+      expect(view.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!.props.value).toBe(
+        expected.filters.age == null ? '' : String(expected.filters.age),
+      );
       const toggles = view.root.findAllByProps({ className: 'ud-reverse-group-toggle' });
       for (const toggle of toggles) {
         const category = nodeText(toggle.children[0] as ReactTestInstance);
@@ -566,7 +568,7 @@ describe('反向查询会话阅读状态（#1053）', () => {
 
     const civ = view.root.findAll((node) => node.props.id === 'reverse-counter-civ')[0]!;
     await act(async () => civ.props.onChange('Britons'));
-    await act(async () => view.root.findByProps({ id: 'reverse-counter-age' }).props.onChange({ target: { value: '1' } }));
+    await act(async () => view.root.findAll((node) => node.props.id === 'reverse-counter-age')[0]!.props.onChange('1'));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 1)));
     const emptyPanel = view.root.findByProps({ 'data-t': 'reverse-counter-empty' });
     const clear = emptyPanel.findByType('button');

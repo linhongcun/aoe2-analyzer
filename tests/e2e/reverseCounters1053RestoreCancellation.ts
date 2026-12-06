@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 import { openCounterDetails } from './reverseCounterDetails';
 
 async function selectCiv(page: import('@playwright/test').Page, id: string, civ: string) {
@@ -11,7 +12,7 @@ async function openBohemiansPk(page: import('@playwright/test').Page) {
   await page.goto('./#/unit/93/Franks/3');
   await openCounterDetails(page);
   const panel = page.locator('#unit-reverse-counters');
-  await page.locator('#reverse-counter-age').selectOption('3');
+  await pickAge(page, '#reverse-counter-age', '3');
   await selectCiv(page, '#reverse-counter-civ', 'Bohemians');
   const row = panel.locator('[data-reverse-row]').filter({ hasText: '火枪手' }).first();
   await expect(row).toBeVisible();

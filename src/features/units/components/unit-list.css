@@ -102,22 +102,19 @@
 }
 #units .cp-trigger:hover,
 #units #urole:hover,
-#units #udlc:hover,
-#units .unit-chips button:hover {
+#units #udlc:hover {
   border-color: var(--color-accent);
 }
 #units .cp-trigger small,
 #units .civnote,
 #units .unit-en,
 #units .unit-filter-label,
-#units .unit-chips button,
 #units .stat-label {
   font-size: 13px;
 }
 #units #urole.is-on,
 #units #udlc.is-on,
-#units .catalog-filter-toggle.is-on,
-#units .unit-chips button.on {
+#units .catalog-filter-toggle.is-on {
   background-color: var(--color-accent-soft);
   border-color: transparent;
   color: var(--color-accent);
@@ -149,29 +146,6 @@
   color: var(--color-text-2);
   line-height: 1.3;
   white-space: nowrap;
-}
-#units .unit-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-#units .unit-chips button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-2);
-}
-#units .unit-chips img {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
 }
 #units .unit-filters-secondary #udlc {
   flex: 0 1 auto;

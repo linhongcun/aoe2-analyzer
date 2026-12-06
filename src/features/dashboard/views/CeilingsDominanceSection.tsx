@@ -6,10 +6,10 @@ import { BUILDING_RANK_COL_META_BY_KEY, BUILDING_RANK_METRIC_COLS } from '../../
 import type { DominanceCategoryFilter, DominanceItem, DominanceMetricCol, DominanceMetricFilter, DominanceView } from '../../../domain/dashboardCeilings';
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
 import { RANK_COL_META_BY_KEY, RANK_METRIC_COLS } from '../../../domain/unitCivRankMeta';
-import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { DashboardSegmented } from '../components/DashboardPrimitives';
+import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
 import {
   CeilingsActionBar,
   CeilingsCivChips,
@@ -156,11 +156,11 @@ export default function CeilingsDominanceSection({
         </div>
       </header>
       <div className="ceil-controls">
-        <DashboardSegmented<CeilingsAge>
+        <DashboardAgeSegmented
           label="时代"
-          value={age}
-          options={[4, 3, 2].map((value) => ({ value: value as CeilingsAge, label: AGE_SHORT_ZH[value as CeilingsAge] }))}
-          onChange={onAgeChange}
+          value={String(age)}
+          options={buildAgeOptions([4, 3, 2], { short: true })}
+          onChange={(v) => onAgeChange(Number(v) as CeilingsAge)}
         />
         <DashboardSegmented<DominanceCategoryFilter>
           label="类别"

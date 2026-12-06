@@ -308,7 +308,7 @@ test('Issue 1634 攻城页 CalcDock 三态落点、免疫胶囊样式与 959/960
     });
     expect(jumpStyle).toEqual({ borderRadius: '6px', gap: '4px' });
 
-    const ageBtns = await page.locator('.siege-age-btn').evaluateAll((els) =>
+    const ageBtns = await page.locator('[data-testid="siege-target-age"] [role="radio"]').evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
         return { top: Math.round(r.top), w: r.width, h: r.height };

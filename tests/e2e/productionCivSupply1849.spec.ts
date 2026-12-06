@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickAge } from './helpers/agePicker';
 
 const PORTUGUESE = './#/production?civ=Portuguese&age=4&walk=3&farm=1&techs=47&rows=83%3A109%3A1%2C5%3A87%3A2%2C1001%3A82%3A1';
 const PORTUGUESE_RELICS =
@@ -70,7 +71,7 @@ test('issue 1849 Portuguese Feitoria 0/1/2, stone surplus, age/civ cleanup, and 
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeEnabled();
 
   // Lowering age to Castle clears feitoria and unmounts civ section
-  await page.getByRole('combobox', { name: '生产时代', exact: true }).selectOption('3');
+  await pickAge(page, '#production-age', '3');
   await expect(page.getByTestId('supply-civ-section')).toHaveCount(0);
   expect(page.url()).not.toContain('feit=');
 

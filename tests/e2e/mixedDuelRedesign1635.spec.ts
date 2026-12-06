@@ -148,16 +148,17 @@ for (const theme of ['light', 'dark'] as const) {
     expect(rowBBox.y + rowBBox.height).toBeLessThan(800);
     expect(Math.abs(rowABox.y - rowBBox.y)).toBeLessThanOrEqual(2);
 
-    // .mix-context select 完整保留 issue 1632 双主题自定义箭头与 36px 右留白
-    const strokeToken = theme === 'light' ? '%23586355' : '%239da999';
-    const selStyle = await page.locator('#mix-a-age').evaluate((el) => {
+    // #mix-a-age 已统一升级为共享 AgePicker 触发器，保留圆角、44px 触控高度与时代图标/自定义下拉箭头
+    const ageTrigger = page.locator('#mix-a-age.agep-trigger');
+    await expect(ageTrigger).toBeVisible();
+    await expect(ageTrigger.locator('.agep-chevron')).toBeVisible();
+    const ageTriggerBox = await ageTrigger.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { appearance: s.appearance, bgImg: s.backgroundImage, padRight: s.paddingRight };
+      const r = el.getBoundingClientRect();
+      return { height: r.height, radius: s.borderRadius };
     });
-    expect(selStyle.appearance).toBe('none');
-    expect(selStyle.bgImg).toContain('data:image/svg+xml');
-    expect(selStyle.bgImg).toContain(strokeToken);
-    expect(selStyle.padRight).toBe('36px');
+    expect(ageTriggerBox.height).toBeGreaterThanOrEqual(44);
+    expect(ageTriggerBox.radius).not.toBe('0px');
 
     await assertNoOverflowAndNowrap(page, `desktop-${theme}`);
     await assertAxeClean(page, `desktop-${theme}`);
