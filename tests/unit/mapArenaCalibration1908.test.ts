@@ -20,7 +20,12 @@ import type { Trees } from '../../src/domain/types';
 import { compareBuilds, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
 import { BuildComparePanel } from '../../src/features/builds/custom/BuildComparePanel';
 import { CUSTOM_BUILD_PRESETS, resolvePresetDraft, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
-import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import {
+  cloneCustomBuildDraft,
+  decodeCustomBuildQuery,
+  DEFAULT_CUSTOM_BUILD_DRAFT,
+  encodeCustomBuildQuery,
+} from '../../src/features/builds/custom/customBuildCodec';
 import { resolveTopBarHerd } from '../../src/features/builds/custom/customBuildHerdCodec';
 import { draftFromSavedBuild, goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
@@ -112,6 +117,9 @@ describe('#1908 1v1 竞技场模型校准：冷载守卫、牛群真源与墙内
       'src/domain/mapSpatial.ts',
       'src/features/maps/Maps.tsx',
       'src/features/maps/mapAnalysisParams.ts',
+      'src/features/maps/mapSpatialUi.ts',
+      'src/features/maps/mapWorkbenchCapabilities.ts',
+      'src/features/maps/mapMultiTopologyLayout.ts',
       'src/features/builds/BuildOrderList.tsx',
       'src/features/builds/custom/savedBuildsStore.ts',
       'src/features/builds/custom/customBuildHerdCodec.ts',
@@ -136,7 +144,15 @@ describe('#1908 1v1 竞技场模型校准：冷载守卫、牛群真源与墙内
 
     const sheepSum = summarizeZoneResources(arena, { herd: 'sheep' });
     expect(sheepSum.herd).toBe('sheep');
-    expect(sheepSum.herdPreset).toMatchObject({ id: 'sheep', shortLabelZh: '8 羊', unitZh: '羊', count: 8, unitFood: 100, grossFood: 800, netFoodTypical: 720 });
+    expect(sheepSum.herdPreset).toMatchObject({
+      id: 'sheep',
+      shortLabelZh: '8 羊',
+      unitZh: '羊',
+      count: 8,
+      unitFood: 100,
+      grossFood: 800,
+      netFoodTypical: 720,
+    });
     expect(sheepSum.inside.grossFood).toEqual({ min: 2650, typical: 2650, max: 2790 });
     expect(sheepSum.inside.estimatedGatherableFood.min).toBeCloseTo(2438, 4);
     expect(sheepSum.inside.estimatedGatherableFood.max).toBeCloseTo(2561.2, 4);
@@ -170,7 +186,15 @@ describe('#1908 自定义规划器牛群真实有限食物池穿透与校验', (
   it('draft(arena, cow) 全链路穿透至 naturalFoodRuntime（150/135/945）与 naturalFoodBudget，且求解步注含「吃牛」', () => {
     const plannerCtx = { core, trees, eco: ECO as unknown as EcoData };
     const draft = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
-    Object.assign(draft, { civ: 'Franks', mapId: 'arena', tier: 'typical', herd: 'cow', buildings: [{ buildingId: 82, count: 1 }], militaryProduction: [], tcVillagers: 1 });
+    Object.assign(draft, {
+      civ: 'Franks',
+      mapId: 'arena',
+      tier: 'typical',
+      herd: 'cow',
+      buildings: [{ buildingId: 82, count: 1 }],
+      militaryProduction: [],
+      tcVillagers: 1,
+    });
 
     const goal = goalFromDraft(draft);
     expect(goal.mapContext?.herd).toBe('cow');
@@ -208,7 +232,16 @@ describe('#1908 自定义规划器牛群真实有限食物池穿透与校验', (
     const simOpts = makeCustomSimOptions(
       validated.normalized,
       dummySteady,
-      { feudalClickVils: 24, feudalAddedVils: 2, stoneStartVil: 16, goldStartVil: 18, heavyBuilders: 6, transitionFarms: 6, landing: unitVils, phaseSplits: {} },
+      {
+        feudalClickVils: 24,
+        feudalAddedVils: 2,
+        stoneStartVil: 16,
+        goldStartVil: 18,
+        heavyBuilders: 6,
+        transitionFarms: 6,
+        landing: unitVils,
+        phaseSplits: {},
+      },
       plannerCtx.eco,
       150,
       { 109: 5, 70: 5 },
@@ -258,8 +291,8 @@ describe('#1908 自定义规划器牛群真实有限食物池穿透与校验', (
 
 describe('#1908 跨页 URL、预设、收藏与双方案对照单句号', () => {
   it('地图 12 键往返与纯 1v1 忽略旧团队参数；开局 herd 容错、预设、收藏与对照单句号', () => {
-    expect(MAP_ANALYSIS_CANONICAL_KEYS).toHaveLength(12);
-    expect(MAP_ANALYSIS_CANONICAL_KEYS).toEqual(expect.arrayContaining(['herd', 'goldpos']));
+    expect(MAP_ANALYSIS_CANONICAL_KEYS).toHaveLength(15);
+    expect(MAP_ANALYSIS_CANONICAL_KEYS).toEqual(expect.arrayContaining(['size', 'role', 'route', 'herd', 'goldpos']));
 
     const mapParsed = parseMapAnalysisParams(new URLSearchParams('map=arena&herd=cow&goldpos=back&players=4&teamSize=2v2&role=flank'));
     expect(mapParsed.state).toMatchObject({ herd: 'cow', goldpos: 'back' });
@@ -337,7 +370,12 @@ describe('#1908 跨页 URL、预设、收藏与双方案对照单句号', () => 
     expect(panelHtml).toContain('起始牲畜不同');
     expect(panelHtml).not.toContain('。。');
 
-    const slotDeer = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: planDraft(plannerCtx, { ...cowDraft, deer: 2 as const }), savedItems: [] })!;
+    const slotDeer = resolveCompareSlot({
+      ctx: plannerCtx,
+      source: { kind: 'current' },
+      currentResult: planDraft(plannerCtx, { ...cowDraft, deer: 2 as const }),
+      savedItems: [],
+    })!;
     expect(compareBuilds(slotA, slotDeer).conditionDiffs).toContain('自然食物/模板口径不同');
   });
 });
@@ -386,34 +424,63 @@ describe('#1908 距离双录像 4 方向回归与 goldpos 三态/拓扑/防守�
 
   it('goldpos 三态联动、11 格未侦察禁绿、背金 unavailable 且去前金环、defense 隔离与卡 1 石料不变', () => {
     const makeState = (patch: Partial<MapAnalysisState>): MapAnalysisState => ({ ...parseMapAnalysisParams(new URLSearchParams('map=arena')).state, ...patch });
-    const noopActions = { patchState: () => undefined, switchAge: () => undefined, switchOverlay: () => undefined, retryRelic: () => undefined };
+    const noopActions = {
+      patchState: () => undefined,
+      switchSize: () => undefined,
+      switchRole: () => undefined,
+      selectRoute: () => undefined,
+      switchAge: () => undefined,
+      switchOverlay: () => undefined,
+      retryRelic: () => undefined,
+    };
 
     const britUnknown = makeState({ civ: 'Britons', age: 4, rtech: [199, 200, 201], goldpos: 'unknown' });
     const britDerived = buildMapWorkbenchViewModel({ model: arena, state: britUnknown, analysisCtx, relicData });
     expect(britDerived.activeOverlayRange).toBe(11);
     const britLayout = computeTopologyLayout({
-      model: arena, seed: 'typical', overlay: '82', pos: 'offense', goldpos: 'unknown', activeRangeTiles: 11,
-      overlayLabel: '城堡 · 射程 11 格', selfStartSummary: '1 TC · 3 农 · 1 斥候', oppStartSummary: '1 TC · 3 农 · 1 斥候',
+      model: arena,
+      seed: 'typical',
+      overlay: '82',
+      pos: 'offense',
+      goldpos: 'unknown',
+      activeRangeTiles: 11,
+      overlayLabel: '城堡 · 射程 11 格',
+      selfStartSummary: '1 TC · 3 农 · 1 斥候',
+      oppStartSummary: '1 TC · 3 农 · 1 斥候',
       targetStatuses: { mainGold: 'covered', mainStone: 'seedDependent', tc: 'outOfRange' },
     });
     expect(detectLabelOverlaps(britLayout.labelBoxes)).toEqual([]);
     expect(britLayout.targetMarkers.find((m) => m.id === 'mainGold')?.conditional).toBe(true);
-    const svgUnknown = renderToStaticMarkup(createElement(MapTopologySvg, { model: arena, layout: britLayout, seedLabel: '典型', posLabel: '敌墙外贴墙位', pos: 'offense' }));
+    const svgUnknown = renderToStaticMarkup(
+      createElement(MapTopologySvg, { model: arena, layout: britLayout, seedLabel: '典型', posLabel: '敌墙外贴墙位', pos: 'offense' }),
+    );
     expect(svgUnknown).toContain('is-ghost');
     expect(svgUnknown).toContain('is-conditional');
     expect(svgUnknown).toMatch(/stroke="var\(--color-warn\)"[^>]*data-topo-target="mainGold"/);
 
     const rangeUnknownHtml = renderToStaticMarkup(
       createElement(MapRangeOverlayPanel, {
-        model: arena, core, trees, state: britUnknown, activeOverlayRange: britDerived.activeOverlayRange,
-        legalRangeTechs: [], rangeTargets: britDerived.rangeTargets, actions: noopActions, onToggleTech: () => undefined,
+        model: arena,
+        core,
+        trees,
+        state: britUnknown,
+        activeOverlayRange: britDerived.activeOverlayRange,
+        legalRangeTechs: [],
+        rangeTargets: britDerived.rangeTargets,
+        actions: noopActions,
+        onToggleTech: () => undefined,
       }),
     );
     const goldRowHtml = rangeUnknownHtml.slice(rangeUnknownHtml.indexOf('data-target-id="mainGold"'), rangeUnknownHtml.indexOf('data-target-id="mainStone"'));
     expect(goldRowHtml).toContain('未侦察 · 仅前金可覆盖');
     expect(goldRowHtml).not.toContain('map-wb-pill-good');
 
-    const forwardDerived = buildMapWorkbenchViewModel({ model: arena, state: makeState({ civ: 'Franks', age: 3, rtech: [199, 200], goldpos: 'forward' }), analysisCtx, relicData });
+    const forwardDerived = buildMapWorkbenchViewModel({
+      model: arena,
+      state: makeState({ civ: 'Franks', age: 3, rtech: [199, 200], goldpos: 'forward' }),
+      analysisCtx,
+      relicData,
+    });
     expect(forwardDerived.castleOffenseMainGoldCoverage.marginByDistanceTier).toEqual({ min: 1, typical: 0, max: -1 });
 
     const franksBack = makeState({ civ: 'Franks', age: 3, rtech: [199, 200], goldpos: 'back', herd: 'cow' });
@@ -422,19 +489,41 @@ describe('#1908 距离双录像 4 方向回归与 goldpos 三态/拓扑/防守�
     expect(backDerived.castleOffenseMainGoldCoverage.reason).toContain('背金');
 
     const backLayout = computeTopologyLayout({
-      model: arena, seed: 'typical', overlay: '82', pos: 'offense', goldpos: 'back', activeRangeTiles: 10,
-      overlayLabel: '城堡 · 射程 10 格', selfStartSummary: '1 TC · 3 农 · 1 斥候', oppStartSummary: '1 TC · 3 农 · 1 斥候',
+      model: arena,
+      seed: 'typical',
+      overlay: '82',
+      pos: 'offense',
+      goldpos: 'back',
+      activeRangeTiles: 10,
+      overlayLabel: '城堡 · 射程 10 格',
+      selfStartSummary: '1 TC · 3 农 · 1 斥候',
+      oppStartSummary: '1 TC · 3 农 · 1 斥候',
       targetStatuses: { mainGold: 'unavailable', mainStone: 'seedDependent', tc: 'outOfRange' },
     });
     expect(backLayout.targetMarkers.some((m) => m.id === 'mainGold')).toBe(false);
 
     const tacticsBack = buildMapArenaTacticsModel({
-      model: arena, analysisCtx, civ: franksBack.civ, opp: franksBack.opp, age: franksBack.age, seed: franksBack.seed,
-      builders: franksBack.builders, relics: franksBack.relics, rmin: franksBack.rmin, herd: franksBack.herd, goldpos: franksBack.goldpos,
-      castleOffenseMainGoldCoverage: backDerived.castleOffenseMainGoldCoverage, forwardDrop: backDerived.forwardDrop,
-      breachWall: backDerived.breachWall, breachGate: backDerived.breachGate, relicControl: backDerived.relicControl,
-      relicEscortNearest: backDerived.relicEscortNearest, relicEscortFarthest: backDerived.relicEscortFarthest,
-      zoneSummary: backDerived.zoneSummary, startingAssetsSelf: backDerived.startingAssetsSelf, relicStatus: 'ready',
+      model: arena,
+      analysisCtx,
+      civ: franksBack.civ,
+      opp: franksBack.opp,
+      age: franksBack.age,
+      seed: franksBack.seed,
+      builders: franksBack.builders,
+      relics: franksBack.relics,
+      rmin: franksBack.rmin,
+      herd: franksBack.herd,
+      goldpos: franksBack.goldpos,
+      castleOffenseMainGoldCoverage: backDerived.castleOffenseMainGoldCoverage,
+      forwardDrop: backDerived.forwardDrop,
+      breachWall: backDerived.breachWall,
+      breachGate: backDerived.breachGate,
+      relicControl: backDerived.relicControl,
+      relicEscortNearest: backDerived.relicEscortNearest,
+      relicEscortFarthest: backDerived.relicEscortFarthest,
+      zoneSummary: backDerived.zoneSummary,
+      startingAssetsSelf: backDerived.startingAssetsSelf,
+      relicStatus: 'ready',
     });
     expect(tacticsBack.castleDrop.coverage.status).toBe('unavailable');
     expect(tacticsBack.castleDrop.forwardCastle?.effectiveBuildingCost?.Stone).toBeCloseTo(552.5, 1);
@@ -443,7 +532,16 @@ describe('#1908 距离双录像 4 方向回归与 goldpos 三态/拓扑/防守�
     expect(tacticsBack.insideBoom.customPlannerLink).toContain('herd=cow');
     expect(tacticsBack.insideBoom.fcTemplateLink).not.toContain('herd=');
 
-    const slotCtx: MapWorkbenchSlotContext = { mapId: 'arena', model: arena, state: franksBack, analysisCtx, relicData, relicStatus: 'ready', derived: backDerived, actions: noopActions };
+    const slotCtx: MapWorkbenchSlotContext = {
+      mapId: 'arena',
+      model: arena,
+      state: franksBack,
+      analysisCtx,
+      relicData,
+      relicStatus: 'ready',
+      derived: backDerived,
+      actions: noopActions,
+    };
     const panelHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(MapArenaTacticsPanel, { ctx: slotCtx })));
     expect(panelHtml).toContain('7 牛');
     expect(panelHtml).toContain('主金背金');
@@ -451,15 +549,31 @@ describe('#1908 距离双录像 4 方向回归与 goldpos 三态/拓扑/防守�
     expect(panelHtml).toContain('552.5 / 1,750 石');
 
     const defStates = (['unknown', 'forward', 'back'] as const).map((goldpos) =>
-      buildMapWorkbenchViewModel({ model: arena, state: makeState({ civ: 'Franks', age: 3, pos: 'defense', rtech: [199, 200], goldpos }), analysisCtx, relicData }),
+      buildMapWorkbenchViewModel({
+        model: arena,
+        state: makeState({ civ: 'Franks', age: 3, pos: 'defense', rtech: [199, 200], goldpos }),
+        analysisCtx,
+        relicData,
+      }),
     );
-    expect(defStates[0]!.rangeTargets.find((r) => r.id === 'ownGoldDef')!.result).toEqual(defStates[2]!.rangeTargets.find((r) => r.id === 'ownGoldDef')!.result);
+    expect(defStates[0]!.rangeTargets.find((r) => r.id === 'ownGoldDef')!.result).toEqual(
+      defStates[2]!.rangeTargets.find((r) => r.id === 'ownGoldDef')!.result,
+    );
     const defLayout = computeTopologyLayout({
-      model: arena, seed: 'typical', overlay: '82', pos: 'defense', goldpos: 'unknown', activeRangeTiles: 10,
-      overlayLabel: '城堡 · 射程 10 格', selfStartSummary: '1 TC · 3 农 · 1 斥候', oppStartSummary: '1 TC · 3 农 · 1 斥候',
+      model: arena,
+      seed: 'typical',
+      overlay: '82',
+      pos: 'defense',
+      goldpos: 'unknown',
+      activeRangeTiles: 10,
+      overlayLabel: '城堡 · 射程 10 格',
+      selfStartSummary: '1 TC · 3 农 · 1 斥候',
+      oppStartSummary: '1 TC · 3 农 · 1 斥候',
       targetStatuses: { ownGoldDef: 'covered', ownStoneDef: 'covered', forwardWorkshop: 'outOfRange', nearestRelic: 'outOfRange' },
     });
-    const defSvg = renderToStaticMarkup(createElement(MapTopologySvg, { model: arena, layout: defLayout, seedLabel: '典型', posLabel: '我方防守位', pos: 'defense' }));
+    const defSvg = renderToStaticMarkup(
+      createElement(MapTopologySvg, { model: arena, layout: defLayout, seedLabel: '典型', posLabel: '我方防守位', pos: 'defense' }),
+    );
     expect(defSvg).not.toContain('map-topo-range-circle is-conditional');
     expect(defLayout.targetMarkers.every((m) => !m.conditional)).toBe(true);
   });

@@ -9,6 +9,7 @@ import {
   calculateForwardDropLedger,
   calculateRelicControlLedger,
   calculateScoutWallReachTime,
+  calculateSpatialRouteTravelTime,
   calculateTravelTime,
   createMapAnalysisContext,
   evaluateBreachOptions,
@@ -16,8 +17,10 @@ import {
   type MapAnalysisContext,
   type RangeCoverageResult,
   type RelicControlLedgerResult,
+  type SpatialRouteTravelTimeResult,
 } from '../../domain/mapAnalysis';
 import { getBuildingFootprint, resolveMapStartingAssets, summarizeZoneResources, type MapPhysicalModel } from '../../domain/mapModel';
+import { getSpatialRoute } from '../../domain/mapSpatial';
 import { prereqChain, toggleSelected } from '../../domain/prereq';
 import type { RelicIncomeData } from '../../domain/relicIncome';
 import type { SimContext } from '../../domain/simulator';
@@ -248,6 +251,11 @@ export function buildMapWorkbenchViewModel(input: {
       buildingFootprint: getBuildingFootprint(model, buildingId),
     });
 
+  const nearestRelicMetric =
+    state.size !== '1v1' && state.role === 'pocket'
+      ? (getSpatialRoute(model, 'pocket_to_relic_nearest', 'pocket')?.metric ?? model.distances.ownGateToRelicNearestTiles)
+      : model.distances.ownGateToRelicNearestTiles;
+
   let activeOverlayRange: number | null = null;
   let legalRangeTechIds: readonly number[] = [];
   let rangeTargets: MapRangeTargetRow[] = [];
@@ -300,7 +308,7 @@ export function buildMapWorkbenchViewModel(input: {
               id: 'nearestRelic',
               label: '最近中场圣物',
               crossesWall: true,
-              result: evalCoverage(bid, model.distances.ownGateToRelicNearestTiles, wallThick, state.rtech),
+              result: evalCoverage(bid, nearestRelicMetric, wallThick, state.rtech),
             },
           ];
     activeOverlayRange = rangeTargets[0]?.result.effectiveRange ?? null;
@@ -345,7 +353,8 @@ export function buildMapWorkbenchViewModel(input: {
   let relicControl: RelicControlLedgerResult | null = null;
   let relicEscortNearest = null;
   let relicEscortFarthest = null;
-  if (relicData) {
+  const shouldCompute1v1RelicLedger = state.size === '1v1' && model.topology.enclosedKind !== 'open';
+  if (relicData && shouldCompute1v1RelicLedger) {
     relicControl = calculateRelicControlLedger(analysisCtx, {
       relicData,
       civ: state.civ,
@@ -374,6 +383,18 @@ export function buildMapWorkbenchViewModel(input: {
     }
   }
 
+  let spatialRouteTravel: SpatialRouteTravelTimeResult | null = null;
+  if (state.size !== '1v1' && state.route !== null && startingAssetsSelf.startingScoutUnitId !== null) {
+    spatialRouteTravel = calculateSpatialRouteTravelTime(analysisCtx, model, {
+      routeId: state.route,
+      role: state.role,
+      unitId: startingAssetsSelf.startingScoutUnitId,
+      civ: state.civ,
+      age: state.age,
+      mode: 'one_way',
+    });
+  }
+
   return {
     startingAssetsSelf,
     startingAssetsOpp,
@@ -396,5 +417,6 @@ export function buildMapWorkbenchViewModel(input: {
       distanceOverride: model.distances.ownGateToEnemyGateOnlyTiles,
     }),
     scoutDark: calculateScoutWallReachTime(analysisCtx, model, { civ: state.civ, age: 1 }),
+    spatialRouteTravel,
   };
 }

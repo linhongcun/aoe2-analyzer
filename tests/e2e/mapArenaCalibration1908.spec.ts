@@ -59,8 +59,10 @@ test('#1908 地图工作台：主金三态前提、牛群资源账、12 行距�
   await expect(mainGoldRow.locator('.map-wb-pill-good')).toHaveCount(0);
   await expect(page.locator('.map-topo-res-gold.is-ghost')).toHaveCount(2);
 
-  // 纯 1v1 守卫：无 2v2/3v3/4v4 或队友控件
-  await expect(wb).not.toContainText(/2v2|3v3|4v4|边家|内家|队友支援/);
+  // 1v1 边界守卫（Issue 1952 AC5）：1v1 零站位选择器、无队友文明/商路/贸易车、仅排位四档不含 240
+  await expect(wb.getByRole('group', { name: /己方站位/ })).toHaveCount(0);
+  await expect(wb).not.toContainText(/队友文明|商路|贸易车/);
+  await expect(wb).not.toContainText(/240/);
 
   // 2. 切 forward 见前墙外缘与矿格边缘前提
   await wb.getByTestId('map-wb-controls').getByRole('group', { name: '敌方主金位置' }).getByRole('button', { name: '前金' }).click();

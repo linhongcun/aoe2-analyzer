@@ -47,6 +47,9 @@ function buildTacticsFor(opts: {
 }): MapArenaTacticsModel {
   const age = opts.age ?? 3;
   const state: MapAnalysisState = {
+    size: '1v1',
+    role: 'solo',
+    route: null,
     seed: opts.seed ?? 'typical',
     civ: opts.civ,
     opp: opts.opp ?? 'Franks',
@@ -257,6 +260,9 @@ describe('issue 1868 竞技场 5 类实算战术推演引擎（全 56 文明 × 
       ['Khmer', 'Chinese', 3],
     ] as const) {
       const state: MapAnalysisState = {
+        size: '1v1',
+        role: 'solo',
+        route: null,
         seed: 'typical',
         civ,
         opp,
@@ -279,7 +285,7 @@ describe('issue 1868 竞技场 5 类实算战术推演引擎（全 56 文明 × 
         relicData,
         relicStatus: 'ready',
         derived,
-        actions: { patchState: noop, switchAge: noop, switchOverlay: noop, retryRelic: noop },
+        actions: { patchState: noop, switchSize: noop, switchRole: noop, selectRoute: noop, switchAge: noop, switchOverlay: noop, retryRelic: noop },
       };
       const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(MapArenaTacticsPanel, { ctx: slotCtx })));
       expect(html).not.toContain('<article');
