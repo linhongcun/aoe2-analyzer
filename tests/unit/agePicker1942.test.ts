@@ -412,7 +412,7 @@ describe('issue 1942 AST 静态防回流守卫', () => {
       'src/features/units/components/ReverseCounterDetails.tsx',
       'src/features/units/components/UnitList.tsx',
       'src/features/buildings/components/BuildingList.tsx',
-      'src/features/units/components/UnitCorePanel.tsx',
+      'src/features/units/components/UnitCoreAgeSlot.tsx',
       'src/features/units/components/UnitCivRank.tsx',
       'src/features/buildings/components/BuildingCostSidebarCard.tsx',
       'src/features/buildings/components/BuildingCivRank.tsx',
@@ -442,5 +442,7 @@ describe('issue 1942 AST 静态防回流守卫', () => {
       const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       expect(content, rel).toContain('<DashboardAgeSegmented');
     }
+    expect(fs.readFileSync(path.join(ROOT, 'src/features/units/components/UnitCorePanel.tsx'), 'utf8')).toContain('<UnitCoreTechConfig');
+    expect(fs.readFileSync(path.join(ROOT, 'src/features/units/components/UnitCoreTechConfig.tsx'), 'utf8')).toContain('<UnitCoreAgeSlot');
   });
 });

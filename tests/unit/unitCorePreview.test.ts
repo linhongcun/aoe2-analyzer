@@ -205,8 +205,8 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
     expect(p.isAgeAutoOnlyEmpty).toBe(false);
 
     const full = preview(279, 'Romans', 'full-tech');
-    expect(full.rof.valueText).toBe('2.7');
-    expect(full.rof.delta).toMatchObject({ delta: -0.9, deltaText: '-0.9 秒', tone: 'good', baseText: '3.6 秒' });
+    expect(full.rof.valueText).toBe('2.70');
+    expect(full.rof.delta).toMatchObject({ delta: -0.9, deltaText: '-0.90 秒', tone: 'good', baseText: '3.60 秒' });
     expect(full.fullTechSummary?.qualifier).toBe('含本方常驻团队加成');
   });
 
@@ -218,7 +218,7 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
 
     const plumed = preview(763, 'Mayans', 'full-tech');
     expect(plumed.rof.valueText).toBe('1.61');
-    expect(plumed.rof.delta).toMatchObject({ delta: -0.29, deltaText: '-0.29 秒', tone: 'good', baseText: '1.9 秒' });
+    expect(plumed.rof.delta).toMatchObject({ delta: -0.29, deltaText: '-0.29 秒', tone: 'good', baseText: '1.90 秒' });
     expect(plumed.fullTechSummary?.qualifier).toBe('含步弓手费用折扣');
     expect(plumed.extendedChanges.find((x) => x.kind === 'cost')).toMatchObject({ kind: 'cost', trainCount: 1 });
   });
@@ -274,11 +274,11 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
 
     const cannon = preview(36, 'Spanish', 'civ-bonus');
     expect(cannon.rof.valueText).toBe('5.52');
-    expect(cannon.rof.delta).toMatchObject({ delta: -0.98, deltaText: '-0.98 秒', tone: 'good', baseText: '6.5 秒' });
+    expect(cannon.rof.delta).toMatchObject({ delta: -0.98, deltaText: '-0.98 秒', tone: 'good', baseText: '6.50 秒' });
 
     const jpTreb = preview(331, 'Japanese', 'full-tech');
-    expect(jpTreb.rof.valueText).toBe('7.5');
-    expect(jpTreb.rof.delta).toMatchObject({ delta: -2.5, deltaText: '-2.5秒', tone: 'good', baseText: '10秒' });
+    expect(jpTreb.rof.valueText).toBe('7.50');
+    expect(jpTreb.rof.delta).toMatchObject({ delta: -2.5, deltaText: '-2.50秒', tone: 'good', baseText: '10.00秒' });
 
     const fireArcher = preview(1968, 'Wu', 'full-tech');
     expect(fireArcher.rngB).toBe((fireArcher.grid.rng.value ?? 0) + (unit(1968).rngBd ?? 0));
@@ -305,8 +305,8 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
       expect(civ.isZeroChangeEmpty, String(id)).toBe(false);
       expect(civ.isAgeAutoOnlyEmpty, String(id)).toBe(false);
       const full = preview(id, 'Romans', 'full-tech');
-      expect(full.rof.valueText, String(id)).toBe('2.7');
-      expect(full.rof.delta, String(id)).toMatchObject({ delta: -0.9, deltaText: '-0.9 秒', tone: 'good', baseText: '3.6 秒' });
+      expect(full.rof.valueText, String(id)).toBe('2.70');
+      expect(full.rof.delta, String(id)).toMatchObject({ delta: -0.9, deltaText: '-0.90 秒', tone: 'good', baseText: '3.60 秒' });
     }
   });
 
@@ -335,7 +335,7 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
 
     const trebuchet = preview(331, 'Britons', 'full-tech');
     expect(trebuchet.rof.applicable).toBe(true);
-    expect(trebuchet.rof.valueText).toBe('10');
+    expect(trebuchet.rof.valueText).toBe('10.00');
     expect(trebuchet.sources.appliedTechs.map((x) => x.id)).toEqual([47, 377, 461]);
   });
 

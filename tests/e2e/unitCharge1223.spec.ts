@@ -41,6 +41,6 @@ test('窄屏楼船保留非常规来源及原有射程，喷火船不显示充�
   await expect(page.locator('#unit-core')).toBeVisible();
   await expect(charge).toHaveCount(0);
   await page.goto('./#/unit/1738');
-  await expect(page.getByRole('region', { name: '目录基础属性与获取方式' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '实时战力画像与获取方式' })).toBeVisible();
   await expect(charge).toHaveCount(0);
 });

@@ -88,7 +88,7 @@ test.describe('issue 1850 核心属性三态切换', () => {
   test('AC01 长弓兵三态、精锐保留、键盘 roving tabindex 与满科技来源', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openAt(page, '/unit/8', 'light');
-    await expect(page.locator('#unit-core h2')).toHaveText('核心属性');
+    await expect(page.locator('#unit-core h2')).toHaveText('实时战力画像');
     await expect(page.locator('[data-t="unit-core-civ-badge"]')).toContainText('不列颠');
     await expect(mode(page, '基础属性')).toHaveAttribute('aria-checked', 'true');
     await expect(stat(page, 'hp').locator('.ud-stat-val')).toContainText('35');
@@ -234,8 +234,8 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page.locator('.ud-core-warn-pill', { hasText: '直线穿透' })).toBeVisible();
     await selectMode(page, '帝王满科技');
     await expect(stat(page, 'rng').locator('.ud-stat-sub')).toContainText('最小射程 1 · 基础 7');
-    await expectDelta(page, 'rof', '2.7 秒', [{ source: 'tech', text: '科技 -0.9 秒' }]);
-    await expect(page.locator('#unit-core [data-stat="rof"] .ud-stat-sub')).toContainText('基础 3.6 秒');
+    await expectDelta(page, 'rof', '2.70 秒', [{ source: 'tech', text: '科技 -0.90 秒' }]);
+    await expect(page.locator('#unit-core [data-stat="rof"] .ud-stat-sub')).toContainText('基础 3.60 秒');
   });
 
   test('AC03 子形态、零变化空态、仅升时代自动提示、造价隔离、运输载量与圣物基线', async ({ page }) => {

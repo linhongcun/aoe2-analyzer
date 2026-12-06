@@ -31,7 +31,7 @@ const ROUTES: [string, string][] = [
   ['#units', '#ugrid .unit-row'],
   ['#unit/569', '#unit h1'],
   ['#unit/569?tab=sim', '#sim .simt'],
-  ['#unit/569/Franks/4', '#sim .simtab'],
+  ['#unit/569/Franks/4', '#unit-core .ud-radar'],
   ['#techs', '#tgrid .tech-row'],
   ['#tech/12', '#tech h1'],
   ['#tree', '#grid .card'],
@@ -58,7 +58,7 @@ for (const [hash, sel] of ROUTES) {
 }
 
 test('Franks Paladin full tech = 192 HP', async ({ page }) => {
-  await page.goto('./#unit/569/Franks/4');
+  await page.goto('./#unit/569/Franks/4?tab=sim');
   await page.getByRole('button', { name: '满科技' }).click();
   const hp = page.locator('.simtab tr').nth(1).locator('td');
   await expect(hp.nth(1)).toHaveText(/^160\s*\+32$/); // 基础列：基础值 + 绿色增量
@@ -262,7 +262,7 @@ test('bonus damage is a separate section from self stats (unit + building sim)',
   const bt = page.locator('#sim .bonustab');
   await expect(bt.locator('tr', { hasText: '船只' }).locator('td').nth(1)).toHaveText(/^0\s*\+4$/);
   await expect(bt.locator('tr', { hasText: '船只' }).locator('td').nth(2)).toHaveText('4');
-  await page.goto('./#/unit/569/Franks/4');
+  await page.goto('./#/unit/569/Franks/4?tab=sim');
   await expect(page.locator('#sim')).toContainText('克制加成');
   await expect(page.locator('#sim')).toContainText('护甲类别（防御）');
   await expect(page.locator('.simtab')).not.toContainText('加成');
@@ -302,7 +302,7 @@ test('elite dedup: civ chips, unit list, toggle keeps URL working', async ({ pag
 });
 
 test('elite toggle preserves simulator state', async ({ page }) => {
-  await page.goto('./#/unit/281/Franks/4');
+  await page.goto('./#/unit/281/Franks/4?tab=sim');
   await page.locator('.eseg a', { hasText: '精锐' }).click();
   await expect(page).toHaveURL(/#\/unit\/531\/Franks\/4/);
   await expect(page.locator('#sim .simtab')).toBeVisible();

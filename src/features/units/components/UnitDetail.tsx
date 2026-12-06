@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import { Link, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { entityCivLink } from '../../../domain/civRoute';
@@ -8,11 +8,10 @@ import { isChampiUnit } from '../../../domain/champiCounters';
 import { discountedCost, priceAge } from '../../../domain/costDiscount';
 import { unitInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
-import { stripQueryRelics } from '../../../domain/relicParams';
 import { unitRelatedTechs } from '../../../domain/relatedTechs';
-import { civStatus, makeSimContext, parseUnitPath, routeWithQueryCiv, unitPath } from '../../../domain/simulator';
+import { civStatus, makeSimContext, parseUnitPath, routeWithQueryCiv } from '../../../domain/simulator';
 import { upgradeLine } from '../../../domain/units';
-import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountView, replaceUnitCiv } from '../../../domain/unitDetailView';
+import { unitTypeLabel, unitWorkspaceOpen, upgradeNotes, withUnitTab, discountView } from '../../../domain/unitDetailView';
 import { supportsUnitCivRank } from '../../../domain/unitCivRank';
 import { resolveUnitPeers } from '../../../domain/unitPeers';
 import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
@@ -60,6 +59,7 @@ import { UnitSimSection } from './UnitSimSection';
 import { TractionSiegeEntry } from './TractionSiegeEntry';
 import { useUnitDetailScroll } from '../useUnitDetailScroll';
 import { settleUnitCivGuide } from '../unitCivGuide';
+import { buildCivSwitchTarget, buildCloseSimTarget, buildCoreBaseTarget, buildCoreSyncTarget, buildOpenSimPresetTarget, type CivSwitchNotice } from '../unitCoreRoute';
 import './unit-detail.css';
 import './unit-detail-1283.css';
 import '../../../shared/ui/detailHeaderChips.css';
@@ -81,6 +81,7 @@ export default function UnitDetail() {
   const loc = useLocation();
   const nav = useNavigate();
   const navigator = useContext(UNSAFE_NavigationContext).navigator;
+  const [civSwitchNotice, setCivSwitchNotice] = useState<CivSwitchNotice | null>(null);
   const resources = useUnitDetailResources();
   const core = resources.core;
   const trees = resources.trees;
@@ -160,7 +161,8 @@ export default function UnitDetail() {
   const avail = status ? (id: number) => status['u' + id] === 1 : undefined;
   const line = trees && !alternate ? upgradeLine(u, core.units, core.unitById, avail) : [];
   const notes = trees && !alternate ? upgradeNotes(line, core.units, avail) : [];
-  const rel = trees ? unitRelatedTechs(makeSimContext(core.techs, trees), u, context?.en) : null;
+  const simCtx = trees ? makeSimContext(core.techs, trees) : null;
+  const rel = simCtx ? unitRelatedTechs(simCtx, u, context?.en) : null;
   const peers = alternate ? [] : dupPeers(base, core.units);
   const insights = unitInsights(u.id);
   const training = alternate ? null : trainingSites(u, context?.en);
@@ -191,9 +193,12 @@ export default function UnitDetail() {
   };
   const swap = (id: number) => loc.pathname.replace(/^\/unit\/\d+/, '/unit/' + id) + stripUnitRankQuery(loc.search);
   const setCiv = (en: string) => {
-    const next = replaceUnitCiv(loc.pathname, loc.search, en);
+    const next = buildCivSwitchTarget(loc, simCtx, u, owner, en, core.techById);
+    setCivSwitchNotice(next.notice);
     nav({ pathname: next.pathname, search: next.search }, { replace: true });
   };
+  const syncCoreRoute = (civ: string, age: number, techIds: readonly number[]) => nav(buildCoreSyncTarget(loc, u.id, civ, age, techIds), { replace: true });
+  const resetCoreToBase = (civ: string | null, isSingleCiv: boolean) => nav(buildCoreBaseTarget(loc, civ, isSingleCiv), { replace: true });
   const openSim = () => {
     const source = { pathname: loc.pathname, search: loc.search, hash: loc.hash };
     const destination = { pathname: loc.pathname, search: withUnitTab(loc.search, 'sim'), hash: loc.hash };
@@ -202,21 +207,13 @@ export default function UnitDetail() {
     navigator.push(destination, state);
   };
   const openSimWithPreset = (civ: string, age: number, techIds: readonly number[]) => {
-    const next = new URLSearchParams(loc.search);
-    next.delete('civ');
-    next.delete('relics');
-    next.set('tab', 'sim');
-    const search = `?${next.toString()}`;
-    const cur = parseUnitPath(loc.pathname);
-    const same = cur?.id === u.id && cur.civ === civ && cur.age === age && loc.search === search && cur.ids.join(',') === techIds.join(',');
-    if (!same) nav({ pathname: unitPath(u.id, civ, age, [...techIds]), search });
+    const target = buildOpenSimPresetTarget(loc, u.id, civ, age, techIds);
+    if (!target.same) nav({ pathname: target.pathname, search: target.search });
     requestAnimationFrame(() => document.getElementById('unit-sim')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
   const closeSim = () => {
     const current = { pathname: loc.pathname, search: loc.search, hash: loc.hash };
-    const source = readUnitSimReturnSource(loc.state, current, u.id, u.civs, context?.en);
-    if (source) navigator.push(source, null);
-    else nav({ pathname: loc.pathname, search: stripQueryRelics(withUnitTab(loc.search, 'ov')) });
+    navigator.push(buildCloseSimTarget(current, readUnitSimReturnSource(loc.state, current, u.id, u.civs, context?.en)), null);
   };
   const cz = (en: string) => civByEn(en)?.zh;
   const showEliteResearch = !!(elite?.up && (u.id === elite.id || u.id === base.id));
@@ -354,7 +351,7 @@ export default function UnitDetail() {
         }
         main={
           <>
-            <section className="ud-core" id="unit-core" aria-label={alternate ? '目录基础属性与获取方式' : '目录基础属性与造价'}>
+            <section className="ud-core" id="unit-core" aria-label={alternate ? '实时战力画像与获取方式' : '实时战力画像'}>
               <UnitCorePanel
                 u={u}
                 owner={owner}
@@ -364,9 +361,15 @@ export default function UnitDetail() {
                 context={context}
                 canTrain={canTrain}
                 invalidCombatProjection={invalidCombatProjection}
+                route={rt}
                 techs={core.techs}
+                techById={core.techById}
                 resources={resources}
+                civSwitchNotice={civSwitchNotice}
+                onClearCivSwitchNotice={() => setCivSwitchNotice(null)}
                 setCiv={setCiv}
+                syncCoreRoute={syncCoreRoute}
+                resetCoreToBase={resetCoreToBase}
                 openSimWithPreset={openSimWithPreset}
               />
             </section>

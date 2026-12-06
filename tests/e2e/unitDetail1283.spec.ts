@@ -38,7 +38,11 @@ test('#1283 首屏属性置顶、前摇两位小数、右栏训练摘要与深�
     const timing = core.getByRole('group', { name: '目录基础攻击计时' });
     const losBox = (await core.locator('[data-stat="los"]').boundingBox())!;
     const timingBox = (await timing.boundingBox())!;
-    expect(timingBox.y).toBeGreaterThanOrEqual(losBox.y + losBox.height);
+    if (width === 1280) {
+      expect(losBox.y).toBeGreaterThanOrEqual(timingBox.y + timingBox.height);
+    } else {
+      expect(timingBox.y).toBeGreaterThanOrEqual(losBox.y + losBox.height);
+    }
     await expect(timing.locator('[data-stat="attack-delay"] .num.nw')).toHaveText('0.67 秒');
 
     const spdBox = (await core.locator('[data-stat="spd"]').boundingBox())!;
@@ -228,10 +232,10 @@ test('#1283 反例：显式零前摇、无普通攻击单位与 1231 显示间�
   await expect(page.getByRole('group', { name: '目录基础攻击计时' })).toContainText('不适用：无普通攻击');
 
   await page.goto('./#/unit/1910');
-  const timing = page.getByRole('group', { name: '目录基础攻击计时' });
-  const note = page.locator('.ud-stat-grid > .ud-attack-timing + .ud-rof-diff');
+  const statGrid = page.locator('#unit-core .ud-stat-grid');
+  const note = page.locator('#unit-core .ud-rof-diff');
   await expect(note).toBeVisible();
-  const timingBox = (await timing.boundingBox())!;
+  const gridBox = (await statGrid.boundingBox())!;
   const noteBox = (await note.boundingBox())!;
-  expect(noteBox.width).toBe(timingBox.width);
+  expect(noteBox.width).toBeCloseTo(gridBox.width, 0);
 });

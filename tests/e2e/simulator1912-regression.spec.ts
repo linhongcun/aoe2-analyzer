@@ -178,9 +178,10 @@ test('Issue 1912 断言 12（下）：既有 #/unit/:id... 全部路由与站外
   await expect(page.locator('#sim .simtab tr', { hasText: '攻击力' })).toContainText('11');
 
   await page.goto('./#unit/38/Franks/4/67');
-  await expect(page.locator('#sim .simtab tr', { hasText: '攻击力' })).toContainText('11');
+  await expect(page.locator('#unit-core [data-stat="atk"] .ud-stat-val')).toHaveText('11');
+  await expect(page.locator('#sim')).toHaveCount(0);
 
-  await page.goto('./#/unit/38/Franks/4/67/8');
+  await page.goto('./#/unit/38/Franks/4/67/8?tab=sim');
   await expect(page.locator('#sim .simtab tr', { hasText: '攻击力' })).toContainText('11');
   await expect(page).not.toHaveURL(/\/67\/8/);
 

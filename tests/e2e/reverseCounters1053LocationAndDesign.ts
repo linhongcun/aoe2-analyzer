@@ -266,6 +266,12 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   await rowB.locator('[data-t="reverse-counter-pk"]').click();
   await expect(rowB.getByRole('region', { name: '核对单位 PK' })).toBeVisible();
   await expect.poll(async () => (await readSession(page, keyB))?.openPk?.id).toBeTruthy();
+
+  // 未改模拟器路径时刷新并返回原概览，精确恢复 A/B 完整 URL 会话
+  await page.reload();
+  await expect(page.locator('#sim')).toBeVisible();
+  await expect(panel).toHaveAttribute('aria-busy', 'false');
+  await expect(panel.getByRole('region', { name: '核对单位 PK' })).toBeVisible();
   const savedRecordBValue = await readSession(page, keyB);
   expect(savedRecordBValue).not.toBeNull();
   const savedRecordB = immutableSession(savedRecordBValue!);
@@ -273,14 +279,6 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   expect(savedRecordB.filters).toEqual({ civ: 'Goths', age: 3 });
   expect(savedRecordB.openPk?.id).not.toBe(recordA.openPk?.id);
   expect(await readSession(page, keyA)).toEqual(recordA);
-
-  await pickAge(page, '#simage', '3');
-  const tech = page.locator('#sim .simg input[type="checkbox"]').first();
-  await expect(tech).toBeVisible();
-  await tech.click();
-  await expect(page).toHaveURL(/#\/unit\/40\/[^/]+\/3\//);
-  await page.reload();
-  await expect(page.locator('#sim')).toBeVisible();
   await page.getByRole('button', { name: '返回概览' }).click();
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe('/unit/40?civ=Byzantines');
   await expectRestored(page, overview, recordA);
@@ -293,6 +291,20 @@ test('UnitList 普通无 tab 入口经模拟器刷新后精确返回，并隔离
   await expectRestored(page, simulator, savedRecordB);
   expect(await readSession(page, keyA)).toEqual(recordA);
   await page.getByRole('button', { name: '返回概览' }).click();
+  await expectRestored(page, overview, recordA);
+
+  // 改动模拟器时代与科技后返回概览：保留最新路径并同步至首屏画像（issue 1941）
+  await page.getByRole('button', { name: '打开科技模拟器' }).click();
+  await pickAge(page, '#simage', '3');
+  const tech = page.locator('#sim .simg input[type="checkbox"]').first();
+  await expect(tech).toBeVisible();
+  await tech.click();
+  await expect(page).toHaveURL(/#\/unit\/40\/[^/]+\/3\/\d+/);
+  await page.getByRole('button', { name: '返回概览' }).click();
+  await expect(page).toHaveURL(/#\/unit\/40\/Byzantines\/3\/\d+$/);
+  await expect(page.locator('[data-t="unit-core-mode-pill"]')).toContainText('自选配置 · 已选 1 项');
+
+  await page.goto('./#/unit/40?civ=Byzantines');
   await expectRestored(page, overview, recordA);
   const duel = panel.locator('[data-t="reverse-counter-open-duel"]');
   await expect(duel).toHaveAttribute('href', /#\/duel\?a=40\.Byzantines\..*&b=93\.Franks\.3/);

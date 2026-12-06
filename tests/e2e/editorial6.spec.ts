@@ -18,7 +18,7 @@ const PAGES = [
   ['tech/22', '#tech h1'],
   ['building/12', '#building h1'],
   ['units', '#ugrid .unit-row'],
-  ['unit/569/Franks/4', '#sim .simtab'],
+  ['unit/569/Franks/4?tab=sim', '#sim .simtab'],
   ['duel', '#duel-res'],
   ['builds', '[data-t="build-order"]'],
   ['builds?bo=scouts-18', '.tl-steps'],
@@ -90,7 +90,7 @@ for (const width of [390, 1280])
         ['unit/531', '#unit h1'],
         ['compare?a=Franks&b=Britons', '#ctab'],
         ['units', '#ugrid .unit-row'],
-        ['unit/569/Franks/4', '#sim .simtab'],
+        ['unit/569/Franks/4?tab=sim', '#sim .simtab'],
       ]) {
         await ready(page, route!, selector!);
         const result = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
@@ -281,17 +281,17 @@ for (const width of WIDTHS)
     await page.setViewportSize({ width, height: 900 });
     await ready(page, 'unit/531', '#unit h1');
     const stats = page.locator('#unit-core');
-    await expect(stats).toHaveAttribute('aria-label', '目录基础属性与造价');
+    await expect(stats).toHaveAttribute('aria-label', '实时战力画像');
     for (const key of ['hp', 'atk'] as const) {
       const item = stats.locator(`[data-stat="${key}"]`);
       await expect(item.locator('.ud-stat-val')).toHaveText(String(ELITE[key]));
       await expect(item.locator('.ud-up')).toContainText('+' + String(ELITE[key] - BASE[key]));
     }
-    const columns = await stats.locator('[data-stat]').evaluateAll((items) => {
+    const columns = await stats.locator('.ud-stat-grid > [data-stat]').evaluateAll((items) => {
       const firstTop = items[0]!.getBoundingClientRect().top;
       return items.filter((item) => Math.abs(item.getBoundingClientRect().top - firstTop) < 1).length;
     });
-    expect(columns).toBe(width <= 600 ? 2 : 4);
+    expect(columns).toBe(2);
     await expect(page.locator('#unit .ud-cost-col')).toContainText('权威造价与训练');
     const upgrade = page.locator('#ediff');
     for (const cost of Object.values(ELITE.up![0])) await expect(upgrade).toContainText(String(cost));
