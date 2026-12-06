@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import buildings from '../../data/game/buildings.json';
 import dataSources from '../../data/sources/data_sources.json';
@@ -12,19 +13,23 @@ import {
   buildingHealingEntry,
   buildingIdentityMark,
   buildingSurface,
+  CATALOG_UNIQUE_COLLAPSE_THRESHOLD,
   catalogGroup,
   catalogQueryMatch,
   patchBuildingSearch,
   productionEntries,
   rowMembership,
+  unitRowAvailability,
 } from '../../src/domain/buildingDetailView';
 import { decodeConstruction } from '../../src/domain/construction';
 import { GENERAL_GARRISON_DATA } from '../../src/domain/garrisonGeneral';
 import { GARRISON_HEALING_DATA, hasGarrisonHealing } from '../../src/domain/garrisonHealingData';
 import { buildFamilies } from '../../src/domain/family';
+import { trainingAtBuilding } from '../../src/domain/unitTrainingSites';
 import { buildingArmourTable } from '../../src/features/buildings/buildingArmours';
 import { BuildingArmourDetails } from '../../src/features/buildings/components/BuildingArmourDetails';
-import { units } from './helpers';
+import { BuildingCatalog } from '../../src/features/buildings/components/BuildingCatalog';
+import { techById, units } from './helpers';
 
 const byId = Object.fromEntries(units.map((unit) => [unit.id, unit]));
 const families = buildFamilies(units, byId);
@@ -128,19 +133,144 @@ describe('建筑详情视图（#899）', () => {
       { id: 'unknown', membership: 'unknown' as const, match: true },
       { id: 'hidden', membership: 'in' as const, match: false },
     ];
-    expect(applyCatalogView(rows, false)).toMatchObject({
-      union: 4,
+    expect(applyCatalogView(rows, 'union')).toMatchObject({
+      scope: 'union',
+      available: null,
+      total: 4,
       shown: [rows[0], rows[1], rows[2]],
       unknown: [],
+      otherMatches: 0,
     });
-    const contained = applyCatalogView(rows, true);
-    expect(contained.union).toBe(4);
-    expect(contained.shown.map((row) => row.id)).toEqual(['in']);
-    expect(contained.unknown.map((row) => row.id)).toEqual(['unknown']);
+    expect(applyCatalogView(rows, 'all')).toMatchObject({
+      scope: 'all',
+      available: 2,
+      total: 4,
+      shown: [rows[0], rows[1], rows[2]],
+      unknown: [],
+      otherMatches: 0,
+    });
+    const civView = applyCatalogView(rows, 'civ');
+    expect(civView.scope).toBe('civ');
+    expect(civView.available).toBe(2);
+    expect(civView.total).toBe(4);
+    expect(civView.shown.map((row) => row.id)).toEqual(['in']);
+    expect(civView.unknown.map((row) => row.id)).toEqual(['unknown']);
+    expect(civView.otherMatches).toBe(1);
     const archer = units.find((unit) => unit.en === 'Cavalry Archer')!;
     expect(catalogQueryMatch([archer], '骑射')).toBe(true);
     expect(catalogQueryMatch([archer], 'qishe')).toBe(true);
     expect(catalogQueryMatch([archer], '房屋')).toBe(false);
+  });
+
+  it('普通与精锐合并行五态可用性及兜底未知隔离正确', () => {
+    expect(unitRowAvailability(['Franks'], { civs: ['Franks'] }, null)).toEqual({ membership: null, noElite: false });
+    expect(unitRowAvailability(['Franks'], undefined, 'Franks')).toEqual({ membership: 'in', noElite: false });
+    expect(unitRowAvailability(['Franks'], { civs: ['Franks'] }, 'Franks')).toEqual({ membership: 'in', noElite: false });
+    expect(unitRowAvailability(['Franks'], { civs: ['Britons'] }, 'Franks')).toEqual({ membership: 'in', noElite: true });
+    expect(unitRowAvailability(['Britons'], undefined, 'Franks')).toEqual({ membership: 'out', noElite: false });
+    expect(unitRowAvailability(['Britons'], { civs: ['Britons'] }, 'Franks')).toEqual({ membership: 'out', noElite: false });
+    expect(unitRowAvailability(['Britons'], { civs: ['Franks'] }, 'Franks')).toEqual({ membership: 'unknown', noElite: false });
+    expect(unitRowAvailability(undefined, { civs: ['Franks'] }, 'Franks')).toEqual({ membership: 'unknown', noElite: false });
+    expect(unitRowAvailability(['Franks'], { civs: undefined }, 'Franks')).toEqual({ membership: 'unknown', noElite: false });
+
+    const sampleUnit = units.find((unit) => unit.en === 'Archer')!;
+    const missingListUnit = { ...sampleUnit, id: 99901, civs: undefined as unknown as string[] };
+    const eliteOnlyBase = { ...sampleUnit, id: 99902, civs: ['Britons'] };
+    const eliteOnlyUpgrade = { ...sampleUnit, id: 99903, civs: ['Franks'] };
+    const html = renderToStaticMarkup(
+      createElement(
+        StaticRouter,
+        { location: '/building/82?civ=Franks' },
+        createElement(BuildingCatalog, {
+          id: 'building-prod',
+          title: '生产',
+          empty: '这座建筑不生产单位',
+          units: [{ u: missingListUnit }, { u: eliteOnlyBase, elite: eliteOnlyUpgrade }],
+          civ: 'Franks',
+        }),
+      ),
+    );
+    expect(html).toContain('data-t="catalog-unknown"');
+    expect(html).toContain('另有 <span class="num nw">2 项</span>名单未知，未计入法兰克可用。');
+    expect(html).toContain('data-state="unknown"');
+    expect(html).toContain('data-available="0"');
+  });
+
+  it('全库 38×56 可选组合默认态零 out 泄露、无精锐恰 17 处、独特收起仅命中城堡两节', () => {
+    expect(buildings).toHaveLength(38);
+    expect(CATALOG_UNIQUE_COLLAPSE_THRESHOLD).toBe(8);
+    let selectablePairs = 0;
+    const noEliteHits: { buildingId: number; baseId: number; eliteId: number; civ: string }[] = [];
+    const prodCollapsedIds: number[] = [];
+    const techCollapsedIds: number[] = [];
+
+    for (const b of buildings) {
+      const prodRows = produced(b.id);
+      const bTechs = b.techs.map((tid) => techById[tid]).filter((item): item is NonNullable<typeof item> => !!item);
+      if (prodRows.filter((entry) => catalogGroup(entry.u.type) === 'unique').length > CATALOG_UNIQUE_COLLAPSE_THRESHOLD) {
+        prodCollapsedIds.push(b.id);
+      }
+      if (bTechs.filter((item) => catalogGroup(item.type) === 'unique').length > CATALOG_UNIQUE_COLLAPSE_THRESHOLD) {
+        techCollapsedIds.push(b.id);
+      }
+
+      for (const civ of b.civs) {
+        selectablePairs++;
+        const unitEval = prodRows.map((entry) => {
+          const training = trainingAtBuilding(entry.u, b.id);
+          if (training) {
+            const ownerInScope = training.civs.includes(civ);
+            const inScope = training.civs.length > 0 && (ownerInScope || !training.onlyInOwner);
+            return {
+              entry,
+              membership: rowMembership([training.civs], civ),
+              noElite: false,
+              match: inScope,
+            };
+          }
+          const availability = unitRowAvailability(entry.u.civs, entry.elite, civ);
+          return {
+            entry,
+            membership: availability.membership,
+            noElite: availability.noElite,
+            match: true,
+          };
+        });
+        const prodView = applyCatalogView(unitEval, 'civ');
+        expect(
+          prodView.shown.filter((row) => row.membership === 'out'),
+          `${b.id}:${civ}:prod-out`,
+        ).toHaveLength(0);
+        expect(prodView.unknown, `${b.id}:${civ}:prod-unknown`).toHaveLength(0);
+        expect(prodView.shown.length, `${b.id}:${civ}:prod-count`).toBe(prodView.available);
+        for (const row of prodView.shown) {
+          if (row.noElite) {
+            noEliteHits.push({ buildingId: b.id, baseId: row.entry.u.id, eliteId: row.entry.elite!.id, civ });
+          }
+        }
+
+        const techEval = bTechs.map((item) => ({
+          id: item.id,
+          membership: rowMembership([item.civs], civ),
+          match: true,
+        }));
+        const techView = applyCatalogView(techEval, 'civ');
+        expect(
+          techView.shown.filter((row) => row.membership === 'out'),
+          `${b.id}:${civ}:tech-out`,
+        ).toHaveLength(0);
+        expect(techView.unknown, `${b.id}:${civ}:tech-unknown`).toHaveLength(0);
+        expect(techView.shown.length, `${b.id}:${civ}:tech-count`).toBe(techView.available);
+      }
+    }
+
+    expect(selectablePairs).toBe(1477);
+    expect(noEliteHits).toHaveLength(17);
+    expect(noEliteHits.filter((hit) => hit.buildingId === 45 && hit.baseId === 420 && hit.eliteId === 691)).toHaveLength(15);
+    expect(noEliteHits.filter((hit) => hit.buildingId === 87 && hit.baseId === 7 && hit.eliteId === 6).map((hit) => hit.civ)).toEqual(['Turks']);
+    expect(noEliteHits.filter((hit) => hit.buildingId === 101 && hit.baseId === 1132 && hit.eliteId === 1134).map((hit) => hit.civ)).toEqual(['Dravidians']);
+    expect(prodCollapsedIds).toEqual([82]);
+    expect(techCollapsedIds).toEqual([82]);
   });
 
   it('建筑详情走统一建筑折后口径，不直接硬编码单位折扣，也不把暂未计算写成结果', () => {

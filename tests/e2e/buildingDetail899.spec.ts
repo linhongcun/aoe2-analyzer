@@ -38,10 +38,11 @@ test('默认未指定文明停在概览，无效文明不回退，仅文明不�
   await open(page, '/building/82?civ=Britons');
   await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
   await expect(page.locator('#sim')).toHaveCount(0);
-  await expect(page.locator('[data-t="civ-scope"]')).toContainText('不是完整的科技树可用性');
+  await expect(page.locator('[data-t="civ-scope"]')).toContainText('生产与研究默认只列不列颠的目录条目');
 
   await open(page, '/building/1251?civ=Franks');
   await expect(page.locator('#building-civ')).toHaveAttribute('data-value', '');
+  await expect(page.locator('[data-t="civ-scope"]')).toContainText('法兰克没有这座建筑');
   await expect(page.locator('#building h1')).toContainText('营垒');
   await expect(page.locator('[data-t="building-mark"]')).toHaveText('独特建筑');
   await expect(page.locator('#sim')).toHaveCount(0);
@@ -53,33 +54,40 @@ test('默认未指定文明停在概览，无效文明不回退，仅文明不�
   await expect(page.locator('#building')).not.toContainText('暂未计算');
 });
 
-test('生产研究使用动态并集，只看目录含有默认关闭', async ({ page }) => {
+test('未指定文明按全文明共计数，选文明后默认只列可用且支持查看全部', async ({ page }) => {
   await open(page, '/building/82');
   const count = page.locator('#building-prod [data-t="catalog-count"]');
-  await expect(count).toContainText('并集');
-  await expect(count).toContainText('当前显示');
-  const union = await count.locator('.num').first().innerText();
-  expect(Number(union)).toBeGreaterThan(0);
-  expect(Number(union)).not.toBe(118);
-  await expect(page.locator('#building-prod input[type="checkbox"]')).not.toBeChecked();
+  await expect(count).toContainText('全文明共');
+  await expect(count).not.toContainText('并集');
+  await expect(count).not.toContainText('当前显示');
+  const total = Number(await count.getAttribute('data-total'));
+  expect(total).toBeGreaterThan(0);
+  expect(total).not.toBe(118);
+  await expect(page.locator('#building-prod input[type="checkbox"]')).toHaveCount(0);
   await expect(page.locator('#building-prod [data-t="catalog-unknown"]')).toHaveCount(0);
 
   await open(page, '/building/87?civ=Franks');
-  const range = page.locator('#building-prod [data-t="catalog-count"] .num').first();
-  const rangeUnion = Number(await range.innerText());
-  expect(rangeUnion).not.toBe(20);
+  const rangeCount = page.locator('#building-prod [data-t="catalog-count"]');
+  const rangeTotal = Number(await rangeCount.getAttribute('data-total'));
+  const rangeAvailable = Number(await rangeCount.getAttribute('data-available'));
+  expect(rangeTotal).not.toBe(20);
+  expect(rangeAvailable).toBeLessThan(rangeTotal);
   const genitour = page.locator('#building-prod a.ulink', { hasText: '标枪骑兵' });
-  await expect(page.locator('#building-prod').getByRole('link', { name: '步弓手', exact: true })).toBeVisible();
-  await expect(genitour).toBeVisible();
-  await page.locator('#building-prod').getByRole('checkbox', { name: '只看目录含有' }).check();
   await expect(page.locator('#building-prod').getByRole('link', { name: '步弓手', exact: true })).toBeVisible();
   await expect(genitour).toHaveCount(0);
   await expect(page.locator('#building-prod [data-t="catalog-row"][data-membership="out"]')).toHaveCount(0);
   await expect(page.locator('#building-prod [data-t="catalog-row"][data-membership="unknown"]')).toHaveCount(0);
-  const shown = Number(await page.locator('#building-prod [data-t="catalog-count"] .num').nth(1).innerText());
-  expect(shown).toBeLessThan(rangeUnion);
-  await page.locator('#building-prod').getByRole('checkbox', { name: '只看目录含有' }).uncheck();
+
+  const toggle = page.locator('#building-prod [data-t="catalog-scope-toggle"]');
+  await toggle.click();
+  await expect(genitour).toBeVisible();
+  await expect(page.locator('#building-prod [data-t="catalog-row"]', { hasText: '标枪骑兵' })).toContainText('目录不含');
+  await expect(toggle).toHaveText('仅看法兰克可用');
+  await toggle.click();
+  await expect(genitour).toHaveCount(0);
+
   await page.locator('#building-prod input[type="search"]').fill('qishe');
+  await page.locator('#building-prod [data-t="catalog-all-matches"]').click();
   await expect(page.locator('#building-prod').getByRole('link', { name: '骑射手', exact: true })).toBeVisible();
   await expect(page.locator('#building-prod').getByRole('link', { name: '步弓手', exact: true })).toHaveCount(0);
 

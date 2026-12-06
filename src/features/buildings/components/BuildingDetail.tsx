@@ -21,7 +21,6 @@ import { formatHp } from '../../../domain/hpFormat';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
 import type { Tech, Unit } from '../../../domain/types';
-import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { GARRISON_HOST_IDS as garrisonHosts } from '../../../data/garrisonHosts';
 import { AgeImg, BuildingIcon, DlcBadgeL, img, RK, StatIcon } from '../../../shared/ui/art';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
@@ -137,7 +136,7 @@ export default function BuildingDetail() {
 
   const units = b.units.map((unitId) => core.unitById[unitId]).filter((unit): unit is Unit => !!unit);
   const produced = productionEntries(units, core.fam);
-  const unavailableTrainingCiv = !civ && requestedCiv && units.some((unit) => trainingAtBuilding(unit, b.id)) ? requestedCiv : null;
+  const unavailableCiv = !civ && requestedCiv ? requestedCiv : null;
   const techs = b.techs.map((techId) => core.techById[techId]).filter((tech): tech is Tech => !!tech);
   const mark = buildingIdentityMark(b.id);
   const ageName = AGE_ZH[b.age] ?? String(b.age);
@@ -295,10 +294,10 @@ export default function BuildingDetail() {
           <div className="bd-civ">
             <CivPicker id="building-civ" label="选择文明" value={civ ?? ''} onChange={setCiv} allowed={b.civs} none="未指定文明" />
             <p className="bd-kicker" data-t="civ-scope">
-              {unavailableTrainingCiv
-                ? `${unavailableTrainingCiv.zh}没有这座建筑。可选择拥有该建筑的文明。`
+              {unavailableCiv
+                ? `${unavailableCiv.zh}没有这座建筑，当前展示全文明目录并集。可选择拥有该建筑的文明。`
                 : civ
-                  ? '这是目录含有情况，不是完整的科技树可用性。'
+                  ? `生产与研究默认只列${civByEn(civ)?.zh ?? civ}的目录条目，不判断时代、前置科技或队友效果。`
                   : '未指定文明，展示全文明目录并集。'}
             </p>
           </div>
