@@ -10,13 +10,24 @@ import {
   formatTrampleRadius,
   type MeleeTrampleInfo,
 } from '../../../domain/meleeTrample';
+import {
+  estimateMixedPassThroughExtraTargets,
+  estimateMixedRangedSplashExtraTargets,
+  estimatePassThroughExtraTargets,
+  estimateRangedSplashExtraTargets,
+  formatRangedAoeFixed,
+  formatRangedAoePercent,
+  formatRangedAoeRadius,
+  type PassThroughInfo,
+  type RangedSplashInfo,
+} from '../../../domain/rangedAoe';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 import '../contact-summary.css';
 
 export const CONTACT_MODEL = '空间接触面与接敌先手模型（一维近似）';
 export const CONTACT_BOUNDARY =
-  '群战按一维近似模拟接敌与占位；已计入常规近战圆形践踏的一维分散扣血估算（不含真实客户端几何站位与距离衰减）。未计入绕路包抄、阵型几何、地形高地、拉扯、弹道飞行、远程/攻城/蓄力溅射、定向穿透、友军误伤、治疗和招降。可用于比较方案，不能据此判断实战胜率。';
+  '群战按一维近似模拟接敌与占位；已计入常规近战圆形践踏、单发主弹的远程溅射与直线穿透的一维分散扣血估算（不含真实客户端几何站位、散开与躲炮、距离衰减）。未计入绕路包抄、阵型几何、地形高地、拉扯、弹道飞行偏移、攻击地面、多弹丸与蓄力的溅射和穿透、近战定向穿透、落点燃烧、友军误伤、治疗和招降。可用于比较方案，不能据此判断实战胜率。';
 export const STOP_LABELS = {
   timeout: '达到模拟时限，暂无胜者',
   limit: '达到计算上限，暂无胜者',
@@ -29,6 +40,8 @@ interface Line {
   maxMelee: number;
   maxRanged: number;
   trample?: MeleeTrampleInfo;
+  rangedSplash?: RangedSplashInfo;
+  passThrough?: PassThroughInfo;
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -147,10 +160,16 @@ export function GroupContact({
           ] as const
         ).map(([side, line, foe]) => {
           const singleTarget = foe.count <= 1;
+          const sideLower = side.toLowerCase();
           const trampleK =
             !line.fighter.ranged && line.trample
               ? estimateTrampleExtraTargets(line.trample.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count)
               : 0;
+          const splashK =
+            line.fighter.ranged && line.rangedSplash
+              ? estimateRangedSplashExtraTargets(line.rangedSplash.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count)
+              : 0;
+          const passK = line.fighter.ranged && line.passThrough ? estimatePassThroughExtraTargets(foe.fighter.contact?.radiusX, foe.count) : 0;
           return (
             <Card key={side} title={`${side} · ${line.fighter.name}`}>
               <p>
@@ -164,6 +183,64 @@ export function GroupContact({
                   <p>
                     <Reach fighter={line.fighter} count={line.count} />
                   </p>
+                  {line.rangedSplash && (
+                    <div className="contact-trample" data-t={`contact-splash-${sideLower}`}>
+                      <p className="contact-trample-head">
+                        <strong>远程溅射（{line.rangedSplash.sourceShortLabel}）</strong>
+                        <span className={`contact-trample-badge${singleTarget ? ' is-neutral num nw' : ' nw'}`}>{singleTarget ? '敌方仅 1 人' : '已计入'}</span>
+                      </p>
+                      <p className="contact-trample-detail">
+                        半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> ·{' '}
+                        {line.rangedSplash.isFixedTrueDamage ? (
+                          <>
+                            副目标固定 <span className="num nw">{formatRangedAoeFixed(line.rangedSplash.damage)} 点</span>无视护甲
+                          </>
+                        ) : (
+                          <>
+                            副目标受 <span className="num nw">{formatRangedAoePercent(line.rangedSplash.damage)}%</span> 比例伤
+                          </>
+                        )}{' '}
+                        ·{' '}
+                        {singleTarget ? (
+                          <>
+                            本场副目标数为{' '}
+                            <span className="nw">
+                              <span className="num">0</span>，
+                            </span>
+                            不触发溅射副伤
+                          </>
+                        ) : (
+                          <>
+                            单发估计波及最多 <span className="num nw">{splashK} 名</span>副目标（分散扣血，与上方可出手数量分开估算）
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
+                  {line.passThrough && (
+                    <div className="contact-trample" data-t={`contact-pass-${sideLower}`}>
+                      <p className="contact-trample-head">
+                        <strong>直线穿透（{line.passThrough.sourceShortLabel}）</strong>
+                        <span className={`contact-trample-badge${singleTarget ? ' is-neutral num nw' : ' nw'}`}>{singleTarget ? '敌方仅 1 人' : '已计入'}</span>
+                      </p>
+                      <p className="contact-trample-detail">
+                        副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}） ·{' '}
+                        {singleTarget ? (
+                          <>
+                            本场副目标数为{' '}
+                            <span className="nw">
+                              <span className="num">0</span>，
+                            </span>
+                            不触发穿透副伤
+                          </>
+                        ) : (
+                          <>
+                            单发估计贯穿最多 <span className="num nw">{passK} 名</span>身后敌军（各自按护甲结算，与上方可出手数量分开估算）
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -179,7 +256,7 @@ export function GroupContact({
                     )}
                   </p>
                   {line.trample && (
-                    <div className="contact-trample" data-t={`contact-trample-${side.toLowerCase()}`}>
+                    <div className="contact-trample" data-t={`contact-trample-${sideLower}`}>
                       <p className="contact-trample-head">
                         <strong>近战践踏（{line.trample.sourceShortLabel}）</strong>
                         <span className={`contact-trample-badge${singleTarget ? ' is-neutral num nw' : ' nw'}`}>{singleTarget ? '敌方仅 1 人' : '已计入'}</span>
@@ -234,13 +311,77 @@ export function MixedContact({
         {lines.some((line) => line.fighter.ranged) && (
           <Card title="接敌与远程先手">
             <Opening value={value} standingDeltaVolleys={standingDeltaVolleys} />
-            {lines
-              .filter(({ fighter }) => fighter.ranged)
-              .map(({ fighter, count }, i) => (
-                <p key={i}>
-                  {fighter.name} · <Reach fighter={fighter} count={count} />
-                </p>
-              ))}
+            {(
+              [
+                ['a', a, b],
+                ['b', b, a],
+              ] as const
+            ).flatMap(([sideLower, army, foeArmy]) => {
+              const enemyTotal = foeArmy.reduce((sum, l) => sum + l.count, 0);
+              const enemyRows = foeArmy.map((l) => ({ rx: l.fighter.contact?.radiusX, ry: l.fighter.contact?.radiusY, count: l.count }));
+              const singleTarget = enemyTotal <= 1;
+              return army.flatMap((line, rowIndex) => {
+                if (!line.fighter.ranged) return [];
+                return [
+                  <div key={`${sideLower}-${rowIndex}`}>
+                    <p>
+                      {line.fighter.name} · <Reach fighter={line.fighter} count={line.count} />
+                    </p>
+                    {line.rangedSplash && (
+                      <p className={`contact-trample-sub${singleTarget ? ' is-neutral' : ''}`} data-t={`contact-splash-${sideLower}-${rowIndex}`}>
+                        <span className={`contact-trample-badge${singleTarget ? ' is-neutral' : ''} nw`}>远程溅射</span> 半径{' '}
+                        <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> ·{' '}
+                        {line.rangedSplash.isFixedTrueDamage ? (
+                          <>
+                            固定 <span className="num nw">{formatRangedAoeFixed(line.rangedSplash.damage)} 点</span>无视护甲
+                          </>
+                        ) : (
+                          <>
+                            按 <span className="num nw">{formatRangedAoePercent(line.rangedSplash.damage)}%</span> 比例（各排按自身护甲结算）
+                          </>
+                        )}{' '}
+                        ·{' '}
+                        {singleTarget ? (
+                          <>
+                            本场副目标数为{' '}
+                            <span className="nw">
+                              <span className="num">0</span>，
+                            </span>
+                            不触发溅射副伤
+                          </>
+                        ) : (
+                          <>
+                            单发估计波及最多{' '}
+                            <span className="num nw">{estimateMixedRangedSplashExtraTargets(line.rangedSplash.radius, enemyRows, enemyTotal)} 名</span>
+                            副目标（同排优先，半径内顺延后排）
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {line.passThrough && (
+                      <p className={`contact-trample-sub${singleTarget ? ' is-neutral' : ''}`} data-t={`contact-pass-${sideLower}-${rowIndex}`}>
+                        <span className={`contact-trample-badge${singleTarget ? ' is-neutral' : ''} nw`}>直线穿透</span> 副伤{' '}
+                        <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}） ·{' '}
+                        {singleTarget ? (
+                          <>
+                            本场副目标数为{' '}
+                            <span className="nw">
+                              <span className="num">0</span>，
+                            </span>
+                            不触发穿透副伤
+                          </>
+                        ) : (
+                          <>
+                            单发估计贯穿最多 <span className="num nw">{estimateMixedPassThroughExtraTargets(enemyRows, enemyTotal)} 名</span>
+                            副目标（可穿入紧邻后排，各排按自身护甲结算）
+                          </>
+                        )}
+                      </p>
+                    )}
+                  </div>,
+                ];
+              });
+            })}
           </Card>
         )}
         {lines.some((line) => !line.fighter.ranged) && (

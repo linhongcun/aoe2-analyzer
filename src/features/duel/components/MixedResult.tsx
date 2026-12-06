@@ -31,7 +31,7 @@ export function MixedRules() {
           <span className="mix-rules-main">
             <Icon name="info" className="ic mix-rules-ic" />
             <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
-            <span className="mix-rules-brief">按行序受击、近战占位与践踏、远程越排输出</span>
+            <span className="mix-rules-brief">按行序受击、近战占位与践踏、远程越排输出与溅射穿透</span>
           </span>
           <span className="mix-rules-toggle">
             <span className="mix-rules-more">查看完整规则</span>
@@ -59,6 +59,35 @@ export function MixedRules() {
             <li>
               常规近战圆形践踏（固有或科技解锁，不含攻城拆迁、蓄力触发与定向穿透）：主目标仍受正常单体伤害；每次近战命中额外波及半径内相邻副目标并分散扣血（不叠砸排头，不叠加到主目标）。同排优先，前排不足时仅顺延至纵深在半径内的后排；比例践踏按各副目标自身护甲独立结算，固定真伤践踏无视护甲扣血。敌方仅剩{' '}
               <span className="num nw">1 人</span>时副目标数为 <span className="num nw">0</span>。
+            </li>
+            <li>
+              单发主弹的远程溅射（固有或科技解锁，不含多弹丸、蓄力触发和目录准确度为 <span className="num nw">0%</span>{' '}
+              的投掷）：主目标仍受正常单体伤害；每发命中额外波及落点半径内的副目标并分散扣血（不叠砸排头，不叠加到主目标）。同排优先，同排不足时仅顺延至纵深在半径内的后排；各副目标按自身护甲独立结算。敌方仅剩{' '}
+              <span className="num nw">1 人</span>时副目标数为{' '}
+              <span className="nw">
+                <span className="num">0</span>。
+              </span>
+            </li>
+            <li>
+              单发主弹的直线穿透（固有或科技解锁，不含多弹丸）：投射物穿过主目标后，沿射击方向继续伤及身后敌军；前排未清空时也会穿入紧邻后排。副伤按倍率折算：游戏数据标定了倍率的按标定值（如{' '}
+              <span className="nw">
+                <span className="num">100%</span>、
+              </span>
+              <span className="nw">
+                <span className="num">30%</span>、
+              </span>
+              <span className="nw">
+                <span className="num">15%</span>），
+              </span>
+              未标定的按引擎默认{' '}
+              <span className="nw">
+                <span className="num">50%</span>；
+              </span>
+              各副目标按自身护甲独立结算，折算后不补足最低 <span className="num nw">1</span> 伤害。倍率与护甲、最低伤害的先后顺序尚未在游戏内实测。敌方仅剩{' '}
+              <span className="num nw">1 人</span>时副目标数为{' '}
+              <span className="nw">
+                <span className="num">0</span>。
+              </span>
             </li>
             <li>
               达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或事件、攻击计算上限时停止。双方仍存活时显示存活数量，暂无胜者。
@@ -95,7 +124,13 @@ export function MixedResult({
   const title =
     result.status === 'win' ? `${result.winner.toUpperCase()} 方在此规则下获胜` : result.status === 'draw' ? '双方同刻全部阵亡' : STOP_LABELS[result.status];
   const lines = (view: MixedSideView, side: 'a' | 'b') =>
-    view.army!.map((row, i) => ({ ...row, trample: view.rows[i]?.resolved?.trample, ...result.contact[side][i]! }));
+    view.army!.map((row, i) => ({
+      ...row,
+      trample: view.rows[i]?.resolved?.trample,
+      rangedSplash: view.rows[i]?.resolved?.rangedSplash,
+      passThrough: view.rows[i]?.resolved?.passThrough,
+      ...result.contact[side][i]!,
+    }));
   const unmodeledEntries = (
     [
       ['a', a],

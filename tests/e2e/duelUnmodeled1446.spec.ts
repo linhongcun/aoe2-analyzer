@@ -168,14 +168,16 @@ test('Issue 1446 意大利烟火之术（902）预设/取消与马普切突袭�
   const errors = attachErrorGuard(page);
   const card = page.locator('[data-t="pk-unmodeled"]');
 
-  // 1) 意大利火枪手 5（1280 浅色 + 360 深色）：f 预设默认勾选 902（acc=90% 且出卡）→ 取消 902 后 acc=75%、其余科技保留、提示卡消失
+  // 1) 意大利火枪手 5（1280 浅色 + 360 深色）：f 预设默认勾选 902（acc=90%、黄卡已收敛改显 pass-note-a 与 acc-boost-note-a）→ 取消 902 后 acc=75%、说明消失、其余科技保留
   await openHash(page, '/duel?a=5.Italians.4.f.&b=567.Japanese.4.f.&m=1', 360, 'dark');
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['直线穿透 · 烟火之术']);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="pass-note-a"]')).toContainText('来自烟火之术');
+  await expect(page.locator('[data-t="acc-boost-note-a"]')).toContainText('由 75% 提到 90%');
   await checkLayoutPillsNwAndAxe(page, '#duel-res', 360);
 
   await openHash(page, '/duel?a=5.Italians.4.f.&b=567.Japanese.4.f.&m=1', 1280, 'light');
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['直线穿透 · 烟火之术']);
-  await expect(card).toContainText('已选科技「烟火之术」；未勾选该科技时本项不会触发');
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="pass-note-a"]')).toContainText('1v1 仅单一目标（副目标数为 0）');
   await ensureDuelTechOpen(page, 'a');
   await expect(readSimAcc(page, 'a')).resolves.toContain('90');
   const piroBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '烟火之术', exact: true }) });
@@ -184,81 +186,90 @@ test('Issue 1446 意大利烟火之术（902）预设/取消与马普切突袭�
   await expect(armorBox.locator('input')).toBeChecked();
   await piroBox.locator('input').uncheck();
   await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="pass-note-a"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="acc-boost-note-a"]')).toHaveCount(0);
   await expect(readSimAcc(page, 'a')).resolves.toContain('75');
   await expect(armorBox.locator('input')).toBeChecked();
 
-  // 2) 马普切 6 / 185（默认无提示卡）：未勾选 → 勾选 1379 → 取消勾选 1379 三态闭环（研究费 +300F +350G / +40s 并恢复，其余科技与战果全程不变）
+  // 2) 马普切 6 / 185（f 预设默认勾选 1379，黄卡已收敛改显 pass-note-a）：默认勾选 → 取消 1379 → 重新勾选 1379 三态闭环（研究费 -/+300F +350G / 40s，1v1 战果与其余科技全程不变）
   for (const uid of [6, 185]) {
     await openHash(page, `/duel?a=${uid}.Mapuche.4.f.&b=567.Japanese.4.f.&m=1`, 1280, 'light');
     await expect(page.locator('#duel-res')).toBeVisible();
     await expect(card).toHaveCount(0);
+    await expect(page.locator('[data-t="pass-note-a"]')).toContainText('来自突袭');
     const winBefore = await page.locator('#duel-res .duel-win').innerText();
     const tabBefore = await page.locator('#duel-res table.duel-tab').innerText();
     await ensureDuelTechOpen(page, 'a');
-    const sumBefore = await readResearchSummary(page, 'a');
-    const otherCheckedBefore = await page.locator('#duel-a label.simt input:checked').count();
-    const malonBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '突袭', exact: true }) });
-    await expect(malonBox.locator('input')).not.toBeChecked();
-
-    await malonBox.locator('input').check();
-    await expect(card.locator('.pk-unm-pill')).toHaveText(['直线穿透 · 突袭']);
-    await expect(card).toContainText('已选科技「突袭」；未勾选该科技时本项不会触发');
     const sumChecked = await readResearchSummary(page, 'a');
-    expect((sumChecked.res['食物'] ?? 0) - (sumBefore.res['食物'] ?? 0)).toBe(300);
-    expect((sumChecked.res['黄金'] ?? 0) - (sumBefore.res['黄金'] ?? 0)).toBe(350);
-    expect(sumChecked.time - sumBefore.time).toBe(40);
-    await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
-    await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tabBefore, { useInnerText: true });
-    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(otherCheckedBefore + 1);
+    const checkedBefore = await page.locator('#duel-a label.simt input:checked').count();
+    const malonBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '突袭', exact: true }) });
+    await expect(malonBox.locator('input')).toBeChecked();
 
     await malonBox.locator('input').uncheck();
     await expect(card).toHaveCount(0);
+    await expect(page.locator('[data-t="pass-note-a"]')).toHaveCount(0);
+    const sumUnchecked = await readResearchSummary(page, 'a');
+    expect((sumChecked.res['食物'] ?? 0) - (sumUnchecked.res['食物'] ?? 0)).toBe(300);
+    expect((sumChecked.res['黄金'] ?? 0) - (sumUnchecked.res['黄金'] ?? 0)).toBe(350);
+    expect(sumChecked.time - sumUnchecked.time).toBe(40);
+    await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
+    await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tabBefore, { useInnerText: true });
+    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(checkedBefore - 1);
+
+    await malonBox.locator('input').check();
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('[data-t="pass-note-a"]')).toContainText('来自突袭');
     const sumAfter = await readResearchSummary(page, 'a');
-    expect(sumAfter).toEqual(sumBefore);
-    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(otherCheckedBefore);
+    expect(sumAfter).toEqual(sumChecked);
+    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(checkedBefore);
     await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
     await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tabBefore, { useInnerText: true });
   }
 
-  // 3) 马普切 2569 / 2571 同组三态断言：默认保留「充能远程攻击」→ 勾选 1379 叠加「直线穿透 · 突袭」且研究费 +300F/+350G/+40s → 取消仅移除穿透提示并恢复研究费，其余已选科技与战果三态全程一致
+  // 3) 马普切 2569 / 2571 同组三态断言：全程仅保留「充能远程攻击」黄卡，取消/重勾 1379 同步增减研究费与 pass-note-a，1v1 战果全程不变
   for (const uid of [2569, 2571]) {
     await openHash(page, `/duel?a=${uid}.Mapuche.4.f.&b=567.Japanese.4.f.&m=1`, 1280, 'light');
     await expect(card.locator('.pk-unm-pill')).toHaveText(['充能远程攻击']);
+    await expect(page.locator('[data-t="pass-note-a"]')).toContainText('来自突袭');
     const winBefore = await page.locator('#duel-res .duel-win').innerText();
     const tabBefore = await page.locator('#duel-res table.duel-tab').innerText();
     await ensureDuelTechOpen(page, 'a');
-    const sumBefore = await readResearchSummary(page, 'a');
-    const otherCheckedBefore = await page.locator('#duel-a label.simt input:checked').count();
-    const malonBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '突袭', exact: true }) });
-    await expect(malonBox.locator('input')).not.toBeChecked();
-
-    await malonBox.locator('input').check();
-    await expect(card.locator('.pk-unm-pill')).toHaveText(['充能远程攻击', '直线穿透 · 突袭']);
     const sumChecked = await readResearchSummary(page, 'a');
-    expect((sumChecked.res['食物'] ?? 0) - (sumBefore.res['食物'] ?? 0)).toBe(300);
-    expect((sumChecked.res['黄金'] ?? 0) - (sumBefore.res['黄金'] ?? 0)).toBe(350);
-    expect(sumChecked.time - sumBefore.time).toBe(40);
-    await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
-    await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tabBefore, { useInnerText: true });
-    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(otherCheckedBefore + 1);
+    const checkedBefore = await page.locator('#duel-a label.simt input:checked').count();
+    const malonBox = page.locator('#duel-a label.simt').filter({ has: page.getByRole('link', { name: '突袭', exact: true }) });
+    await expect(malonBox.locator('input')).toBeChecked();
 
     await malonBox.locator('input').uncheck();
     await expect(card.locator('.pk-unm-pill')).toHaveText(['充能远程攻击']);
+    await expect(page.locator('[data-t="pass-note-a"]')).toHaveCount(0);
+    const sumUnchecked = await readResearchSummary(page, 'a');
+    expect((sumChecked.res['食物'] ?? 0) - (sumUnchecked.res['食物'] ?? 0)).toBe(300);
+    expect((sumChecked.res['黄金'] ?? 0) - (sumUnchecked.res['黄金'] ?? 0)).toBe(350);
+    expect(sumChecked.time - sumUnchecked.time).toBe(40);
+    await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
+    await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tabBefore, { useInnerText: true });
+    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(checkedBefore - 1);
+
+    await malonBox.locator('input').check();
+    await expect(card.locator('.pk-unm-pill')).toHaveText(['充能远程攻击']);
+    await expect(page.locator('[data-t="pass-note-a"]')).toContainText('来自突袭');
     const sumAfter = await readResearchSummary(page, 'a');
-    expect(sumAfter).toEqual(sumBefore);
-    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(otherCheckedBefore);
+    expect(sumAfter).toEqual(sumChecked);
+    expect(await page.locator('#duel-a label.simt input:checked').count()).toBe(checkedBefore);
     await expect(page.locator('#duel-res .duel-win')).toHaveText(winBefore, { useInnerText: true });
     await expect(page.locator('#duel-res table.duel-tab')).toHaveText(tabBefore, { useInnerText: true });
   }
 
-  // 4) 马普切 185 勾选 1379 → 切单位至长戟兵 359：URL 立即裁剪 1379，恢复仅文本且零提示
+  // 4) 马普切 185 勾选 1379 → 切单位至长戟兵 359：URL 立即裁剪 1379，穿透说明消失且零黄卡
   await openHash(page, '/duel?a=185.Mapuche.4.1379.&b=567.Japanese.4.f.&m=1', 1280, 'light');
-  await expect(card.locator('.pk-unm-pill')).toHaveText(['直线穿透 · 突袭']);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="pass-note-a"]')).toContainText('来自突袭');
   await page.locator('#duel-a-unit').click();
   const unitDialog = page.getByRole('dialog', { name: 'A 方单位', exact: true });
   await unitDialog.locator('.cp-q').fill('长戟兵');
   await unitDialog.locator('[role="option"][data-unit="359"]').click();
   await expect(card).toHaveCount(0);
+  await expect(page.locator('[data-t="pass-note-a"]')).toHaveCount(0);
   await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('a')).toBe('359.Mapuche.4.');
 
   // 5) 零误报反例：丹麦 567、意大利 492、马普切 359、跨文明普通链接 5.Turks.4.902. 自动规范化
@@ -294,7 +305,7 @@ test('Issue 1446 意大利烟火之术（902）预设/取消与马普切突袭�
 test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/unit/5, #/unit/185，1280 + 360）', async ({ page }) => {
   const errors = attachErrorGuard(page);
 
-  // 1) 意大利混编 [5, 492] 勾选 902：仅火枪手行出卡（A1），劲弩手行无告警
+  // 1) 意大利混编 [5, 492] 勾选 902：仅火枪手行（A1）计入直线穿透并收敛黄卡，劲弩手行无说明
   const itMix = encodeMixedDuel({
     rule: MIXED_RULE,
     data: CURRENT_DATA,
@@ -318,10 +329,9 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible();
   const mixCard = page.locator('[data-t="pk-unmodeled"]');
-  await expect(mixCard).toBeVisible();
-  await expect(mixCard.locator('[data-t="pk-unmodeled-item"]')).toHaveCount(1);
-  await expect(mixCard.locator('[data-t="pk-unmodeled-item"]').first()).toContainText('A1');
-  await expect(mixCard.locator('[data-t="pk-unmodeled-item"]').first().locator('.pk-unm-pill')).toHaveText(['直线穿透 · 烟火之术']);
+  await expect(mixCard).toHaveCount(0);
+  await expect(page.locator('[data-t="mixed-pass-note"]')).toHaveCount(1);
+  await expect(page.locator('[data-t="mixed-pass-note"][data-side="a"][data-row="0"]')).toContainText('A1 火枪手（来自烟火之术）');
   await checkLayoutPillsNwAndAxe(page, '.mixed-duel', 1280, '#duel');
 
   // 意大利纯 [492] 混编显式 902 拦截
@@ -345,7 +355,7 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
   await expect(page.locator('.mixed-duel')).toContainText('902');
   await expect(mixCard).toHaveCount(0);
 
-  // 2) 马普切混编 [185, 359] 勾选 1379（360 窄屏）：仅投石手行出卡（A1），长戟兵行无告警
+  // 2) 马普切混编 [185, 359] 勾选 1379（360 窄屏）：仅投石手行（A1）计入直线穿透并收敛黄卡，长戟兵行无说明
   const mapMix = encodeMixedDuel({
     rule: MIXED_RULE,
     data: CURRENT_DATA,
@@ -368,9 +378,9 @@ test('Issue 1446 混编精确行匹配与单位满科技对照（#/unit/283, #/u
   await openHash(page, `/duel?${mapMix}`, 360, 'light');
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible();
-  await expect(mixCard.locator('[data-t="pk-unmodeled-item"]')).toHaveCount(1);
-  await expect(mixCard.locator('[data-t="pk-unmodeled-item"]').first()).toContainText('A1');
-  await expect(mixCard.locator('[data-t="pk-unmodeled-item"]').first().locator('.pk-unm-pill')).toHaveText(['直线穿透 · 突袭']);
+  await expect(mixCard).toHaveCount(0);
+  await expect(page.locator('[data-t="mixed-pass-note"]')).toHaveCount(1);
+  await expect(page.locator('[data-t="mixed-pass-note"][data-side="a"][data-row="0"]')).toContainText('A1 投石手（来自突袭）');
   await checkLayoutPillsNwAndAxe(page, '.mixed-duel', 360, '#duel');
 
   // 马普切纯 [359] 混编显式 1379 拦截

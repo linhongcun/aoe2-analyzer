@@ -384,8 +384,8 @@ export function Group({
       <GroupContact
         value={g.contact}
         status={g.status}
-        a={{ fighter: A.F, count: na, trample: A.trample, ...g.contact.a[0]! }}
-        b={{ fighter: B.F, count: nb, trample: B.trample, ...g.contact.b[0]! }}
+        a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough, ...g.contact.a[0]! }}
+        b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough, ...g.contact.b[0]! }}
         standingDeltaVolleys={standingDeltaVolleys}
       />
       <BattleReplay model={groupModel} unitById={unitById} />

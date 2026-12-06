@@ -1,4 +1,5 @@
-import type { Fighter, FighterTrample } from './duelFighter';
+import type { Fighter, FighterPassThrough, FighterRangedSplash, FighterTrample } from './duelFighter';
+import { applyPassThroughSecondary, applyRangedSplashSecondary } from './rangedAoeGeom';
 
 export const FIGHT_CAP = 200;
 export const FIGHT_TIME = 600;
@@ -14,6 +15,24 @@ export function activeMeleeTrample(fighter: Pick<Fighter, 'ranged' | 'trample'>)
   const { radius, damage } = fighter.trample;
   if (!Number.isFinite(radius) || !Number.isFinite(damage) || radius <= EPS || Math.abs(damage) <= EPS) return null;
   return fighter.trample;
+}
+
+export function activeRangedSplash(fighter: Pick<Fighter, 'ranged' | 'rangedSplash'>): FighterRangedSplash | null {
+  if (!fighter.ranged || !fighter.rangedSplash) return null;
+  const { radius, damage } = fighter.rangedSplash;
+  if (!Number.isFinite(radius) || !Number.isFinite(damage) || radius <= EPS || Math.abs(damage) <= EPS) return null;
+  return fighter.rangedSplash;
+}
+
+export function activePassThrough(fighter: Pick<Fighter, 'ranged' | 'passThrough'>): FighterPassThrough | null {
+  if (!fighter.ranged || !fighter.passThrough) return null;
+  const { ratio } = fighter.passThrough;
+  if (!Number.isFinite(ratio) || ratio <= EPS) return null;
+  return fighter.passThrough;
+}
+
+export function fighterHasAnyAoe(fighter: Pick<Fighter, 'ranged' | 'trample' | 'rangedSplash' | 'passThrough'>): boolean {
+  return activeMeleeTrample(fighter) !== null || activeRangedSplash(fighter) !== null || activePassThrough(fighter) !== null;
 }
 
 export interface ArmyRow {
@@ -52,6 +71,12 @@ export function contactFighterError(f: Fighter): string | null {
   )
     return '战斗属性无效';
   if (f.trample !== undefined && (!Number.isFinite(f.trample.radius) || f.trample.radius < 0 || !Number.isFinite(f.trample.damage))) {
+    return '战斗属性无效';
+  }
+  if (f.rangedSplash !== undefined && (!Number.isFinite(f.rangedSplash.radius) || f.rangedSplash.radius < 0 || !Number.isFinite(f.rangedSplash.damage))) {
+    return '战斗属性无效';
+  }
+  if (f.passThrough !== undefined && (!Number.isFinite(f.passThrough.ratio) || f.passThrough.ratio < 0)) {
     return '战斗属性无效';
   }
   return null;
@@ -189,6 +214,8 @@ export function applyVolleyAttacks<
   attackRows: for (const [from, ranks] of shots.entries()) {
     const attacker = sourceRows[from]!;
     const trample = activeMeleeTrample(attacker.fighter);
+    const rangedSplash = activeRangedSplash(attacker.fighter);
+    const passThrough = activePassThrough(attacker.fighter);
     for (const { count, distance, minDist } of ranks) {
       for (let n = 0; n < count; n++) {
         while (targetRows[to] && !targetRows[to]!.alive) to++;
@@ -209,49 +236,57 @@ export function applyVolleyAttacks<
         }
         const hps = row.unitHps;
         hps[0]! -= hit;
-        if (!trample) {
+        if (!trample && !rangedSplash && !passThrough) {
           removeDeadUnits(row);
           continue;
         }
-        const primaryCap = trampleExtraTargetCap(trample.radius, row.radiusX, row.radiusY);
-        let remainingSlots = primaryCap;
-        const sameRowOthers = hps.length - 1;
-        if (remainingSlots > 0 && sameRowOthers > 0) {
-          const take = Math.min(remainingSlots, sameRowOthers);
-          const windowSize = Math.min(sameRowOthers, Math.max(primaryCap, count * primaryCap));
-          const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : hit * trample.damage;
-          const start = row.splashCursor % windowSize;
-          for (let j = 0; j < take; j++) {
-            const slot = 1 + ((start + j) % windowSize);
-            hps[slot]! -= secDmg;
-          }
-          row.splashCursor = (start + take) % windowSize;
-          remainingSlots -= take;
-        }
         const touchedBackRows: R[] = [];
-        if (remainingSlots > 0) {
-          const primarySetback = targetSetback[to]!;
-          for (let r = to + 1; r < targetRows.length && remainingSlots > 0; r++) {
-            const backRow = targetRows[r]!;
-            if (!backRow.alive || !backRow.unitHps?.length) continue;
-            const relDepth = targetSetback[r]! - primarySetback;
-            if (relDepth > trample.radius + TRAMPLE_GEOM_EPS) break;
-            const backHps = backRow.unitHps;
-            const backCap = trampleExtraTargetCap(trample.radius, backRow.radiusX, backRow.radiusY);
-            const take = Math.min(remainingSlots, backCap, backHps.length);
-            if (take <= 0) continue;
-            const backHit = damage[from]![r]!;
-            const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : backHit * trample.damage;
-            const windowSize = Math.min(backHps.length, Math.max(backCap, count * backCap));
-            const start = backRow.splashCursor % windowSize;
+        if (trample) {
+          const primaryCap = trampleExtraTargetCap(trample.radius, row.radiusX, row.radiusY);
+          let remainingSlots = primaryCap;
+          const sameRowOthers = hps.length - 1;
+          if (remainingSlots > 0 && sameRowOthers > 0) {
+            const take = Math.min(remainingSlots, sameRowOthers);
+            const windowSize = Math.min(sameRowOthers, Math.max(primaryCap, count * primaryCap));
+            const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : hit * trample.damage;
+            const start = row.splashCursor % windowSize;
             for (let j = 0; j < take; j++) {
-              const slot = (start + j) % windowSize;
-              backHps[slot]! -= secDmg;
+              const slot = 1 + ((start + j) % windowSize);
+              hps[slot]! -= secDmg;
             }
-            backRow.splashCursor = (start + take) % windowSize;
+            row.splashCursor = (start + take) % windowSize;
             remainingSlots -= take;
-            touchedBackRows.push(backRow);
           }
+          if (remainingSlots > 0) {
+            const primarySetback = targetSetback[to]!;
+            for (let r = to + 1; r < targetRows.length && remainingSlots > 0; r++) {
+              const backRow = targetRows[r]!;
+              if (!backRow.alive || !backRow.unitHps?.length) continue;
+              const relDepth = targetSetback[r]! - primarySetback;
+              if (relDepth > trample.radius + TRAMPLE_GEOM_EPS) break;
+              const backHps = backRow.unitHps;
+              const backCap = trampleExtraTargetCap(trample.radius, backRow.radiusX, backRow.radiusY);
+              const take = Math.min(remainingSlots, backCap, backHps.length);
+              if (take <= 0) continue;
+              const backHit = damage[from]![r]!;
+              const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : backHit * trample.damage;
+              const windowSize = Math.min(backHps.length, Math.max(backCap, count * backCap));
+              const start = backRow.splashCursor % windowSize;
+              for (let j = 0; j < take; j++) {
+                const slot = (start + j) % windowSize;
+                backHps[slot]! -= secDmg;
+              }
+              backRow.splashCursor = (start + take) % windowSize;
+              remainingSlots -= take;
+              if (!touchedBackRows.includes(backRow)) touchedBackRows.push(backRow);
+            }
+          }
+        }
+        if (rangedSplash) {
+          applyRangedSplashSecondary(rangedSplash, row, targetRows, targetSetback, damage[from]!, to, count, hit, touchedBackRows);
+        }
+        if (passThrough) {
+          applyPassThroughSecondary(passThrough, row, targetRows, damage[from]!, to, count, hit, touchedBackRows);
         }
         removeDeadUnits(row);
         for (const backRow of touchedBackRows) removeDeadUnits(backRow);

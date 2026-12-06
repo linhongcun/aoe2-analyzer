@@ -135,7 +135,7 @@ test('近战践踏群战开关、瓦兰吉 -5 真伤拆解与未建模隔离（1
   await expect(page.locator('[data-t="contact-trample-b"]')).toHaveCount(0);
   await expect(page.locator('[data-t="pk-unmodeled-item"][data-side="a"] .pk-unm-pill')).toHaveText(['蓄力增伤攻击', '固有溅射伤害']);
   await expect(page.locator('[data-t="pk-unmodeled-item"][data-side="b"] .pk-unm-pill')).toHaveText(['固有溅射伤害']);
-  await expect(page.locator('[data-t="duel-contact-boundary"]')).toContainText('远程/攻城/蓄力溅射、定向穿透');
+  await expect(page.locator('[data-t="duel-contact-boundary"]')).toContainText('多弹丸与蓄力的溅射和穿透、近战定向穿透');
 
   expect(errors).toEqual([]);
 });
@@ -166,7 +166,7 @@ test('混编近战践踏、科技栏归类、单行详情与 390px 窄屏结果�
 
   await openHash(page, `/duel?${mixQuery}`, 390, 844, 'light');
   // 规则折叠条新简述与展开内容
-  await expect(page.locator('.mix-rules-brief')).toHaveText('按行序受击、近战占位与践踏、远程越排输出');
+  await expect(page.locator('.mix-rules-brief')).toHaveText('按行序受击、近战占位与践踏、远程越排输出与溅射穿透');
   await page.locator('aside.mix-rules summary').click();
   await expect(page.locator('aside.mix-rules')).toContainText('常规近战圆形践踏（固有或科技解锁，不含攻城拆迁、蓄力触发与定向穿透）');
 
@@ -224,7 +224,7 @@ test('360px 极限窄屏浅/深双主题：孟加拉战车近战/远程联动与
   await expect(page.locator('[data-t="trample-note-a"]')).toHaveText(
     'A · 冠军剑士具备近战践踏（来自皇家卫队，半径 0.5 格、固定 5 点无视护甲伤害）：1v1 无相邻副目标（副目标数为 0），近战践踏不触发；切至群战或混编可查看践踏效果。',
   );
-  await expect(page.locator('#duel-model')).toContainText('1v1 无相邻副目标，近战践踏不触发');
+  await expect(page.locator('#duel-model')).toContainText('1v1 仅单一目标，近战践踏、远程溅射与直线穿透都不触发副伤');
   await checkNarrowLayoutAndBadges(page, '#duel-res', 360);
 
   // 3) 360px 深色：群战敌方仅 1 名目标边界（中性胶囊「敌方仅 1 人」）
@@ -363,7 +363,10 @@ test('issue 1896 单位 PK 紧随 .nw 的右圆括号极限防线（触发宽带
     async () => {
       await expect(page.locator('[data-t="trample-note-a"]')).toContainText('副目标数为 0），本场不触发践踏副伤。');
     },
-    [{ theme: 'light', width: 403 }, { theme: 'dark', width: 360 }],
+    [
+      { theme: 'light', width: 403 },
+      { theme: 'dark', width: 360 },
+    ],
   );
 
   // 2) 混编 30v1（401-407px 含 403px + 360/390/1280）
@@ -394,7 +397,10 @@ test('issue 1896 单位 PK 紧随 .nw 的右圆括号极限防线（触发宽带
       await expect(page.getByTestId('mixed-result')).toBeVisible();
       await expect(page.locator('[data-t="mixed-trample-note"][data-side="a"][data-row="0"]')).toContainText('副目标数为 0），本场不触发践踏副伤。');
     },
-    [{ theme: 'light', width: 403 }, { theme: 'dark', width: 360 }],
+    [
+      { theme: 'light', width: 403 },
+      { theme: 'dark', width: 360 },
+    ],
   );
 
   // 3) 1v1（409-416px + 360/390/1280）与 4) 斯拉夫逐击拆解（320-336px + 360/390/1280）
@@ -411,7 +417,10 @@ test('issue 1896 单位 PK 紧随 .nw 的右圆括号极限防线（触发宽带
       await page.locator('[data-t="damage-breakdown"] > summary').click();
       await expect(page.locator('[data-t="damage-trample-A"]')).toBeVisible();
     },
-    [{ theme: 'light', width: 336 }, { theme: 'dark', width: 336 }],
+    [
+      { theme: 'light', width: 336 },
+      { theme: 'dark', width: 336 },
+    ],
   );
 
   // 5) 瓦兰吉逐击拆解（331-349px + 360/390/1280）

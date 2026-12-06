@@ -449,7 +449,11 @@ describe('issue 1295 ranged kiting engine (TRD v4)', () => {
   });
 
   it('Issue 1655: faster ranged pursuer closes during free cooldown window without moving fire and preserves positive benchmarks', () => {
-    const bolas = getF(2571, 'Mapuche');
+    const bolas = getF(
+      2571,
+      'Mapuche',
+      [...getResolved(2571, 'Mapuche').sel].filter((id) => id !== 1379),
+    );
     const byzHc = getF(5, 'Byzantines');
     const vietArb = getF(492, 'Vietnamese');
     const britArb = getF(492, 'Britons');

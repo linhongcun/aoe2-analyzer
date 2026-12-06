@@ -8,6 +8,7 @@ import { fighterFrom, type Fighter } from '../../../domain/duel';
 import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker, type TrainingQuote } from '../../../domain/duelTrainingCost';
 import { resolveMeleeTrample, type MeleeTrampleInfo } from '../../../domain/meleeTrample';
+import { resolvePassThrough, resolveRangedSplash, type PassThroughInfo, type RangedSplashInfo, type TechAccBoostInfo } from '../../../domain/rangedAoe';
 import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { StatSet, Tech, Trees, Unit } from '../../../domain/types';
 import type { SideSpec } from '../../../domain/duelState';
@@ -35,6 +36,10 @@ export interface Resolved {
   ignoreArmorTech?: string;
   /** 本侧生效的常规近战圆形践踏信息（群战/混编入模，1v1 仅用于边界披露）。 */
   trample?: MeleeTrampleInfo;
+  /** 本侧生效的单发主弹远程圆形溅射信息（群战/混编入模，1v1 仅用于边界披露）。 */
+  rangedSplash?: RangedSplashInfo;
+  /** 本侧生效的单发主弹直线穿透信息（群战/混编入模，1v1 仅用于边界披露）。 */
+  passThrough?: PassThroughInfo;
   earlyAgeMarker?: TrainingAgeMarker;
   /** 本侧驻守圣物件数（仅对命中圣物加攻的文明与单位保留 0..maxRelics，其余为 0）。 */
   relics: number;
@@ -257,6 +262,7 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
   const effectiveRelics = relicBonus ? Math.min(relicBonus.maxRelics, Math.max(0, Math.floor(Number.isFinite(relics) ? relics : 0))) : 0;
   const intrinsicIgnoreArmor = hasIgnoreArmor(u.combatAbility);
   let ignoreArmorTech: string | undefined;
+  const accBoostByTechId = new Map<number, TechAccBoostInfo>();
   const S = simulate(
     ctx,
     u,
@@ -265,6 +271,19 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     sel,
     new Set(),
     (step) => {
+      if (step.techId !== undefined && step.after.acc !== step.before.acc) {
+        const matchedTech = avail.find((item) => item.t.id === step.techId)?.t;
+        if (matchedTech) {
+          const prev = accBoostByTechId.get(step.techId);
+          accBoostByTechId.set(step.techId, {
+            techId: matchedTech.id,
+            techEn: matchedTech.en,
+            techZh: matchedTech.zh,
+            from: prev ? prev.from : step.before.acc,
+            to: step.after.acc,
+          });
+        }
+      }
       if (intrinsicIgnoreArmor) return;
       const beforeOn = hasIgnoreArmor(step.before.ca);
       const afterOn = hasIgnoreArmor(step.after.ca);
@@ -280,6 +299,13 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
   const training = quoteTraining(owner, civ, age, sel, costs, ok, earlyAgeMarker);
   const selectedTechs = selectedTechsOf({ avail, sel, training });
   const trample = resolveMeleeTrample(u, civ, age, selectedTechs, S.rof) ?? undefined;
+  const rawRangedSplash = resolveRangedSplash(u, civ, age, selectedTechs, S.rof);
+  const splashAcc = rawRangedSplash?.sourceTechId !== undefined ? accBoostByTechId.get(rawRangedSplash.sourceTechId) : undefined;
+  const rangedSplash =
+    rawRangedSplash && splashAcc && splashAcc.to > splashAcc.from ? { ...rawRangedSplash, accBoost: splashAcc } : (rawRangedSplash ?? undefined);
+  const rawPassThrough = resolvePassThrough(u, civ, selectedTechs, S.rof);
+  const passAcc = rawPassThrough?.sourceTechId !== undefined ? accBoostByTechId.get(rawPassThrough.sourceTechId) : undefined;
+  const passThrough = rawPassThrough && passAcc && passAcc.to > passAcc.from ? { ...rawPassThrough, accBoost: passAcc } : (rawPassThrough ?? undefined);
   const baseFighter = fighterFrom(u, S);
   return {
     spec: resolvedSpec,
@@ -294,12 +320,16 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
       ...baseFighter,
       cost: training.price.cost,
       ...(trample ? { trample: { radius: trample.radius, damage: trample.damage } } : {}),
+      ...(rangedSplash ? { rangedSplash: { radius: rangedSplash.radius, damage: rangedSplash.damage } } : {}),
+      ...(passThrough ? { passThrough: { ratio: passThrough.ratio } } : {}),
     },
     avail,
     disc: training.price.discount,
     training,
     ...(ignoreArmorTech ? { ignoreArmorTech } : {}),
     ...(trample ? { trample } : {}),
+    ...(rangedSplash ? { rangedSplash } : {}),
+    ...(passThrough ? { passThrough } : {}),
     ...(earlyAgeMarker ? { earlyAgeMarker } : {}),
     relics: effectiveRelics,
   };

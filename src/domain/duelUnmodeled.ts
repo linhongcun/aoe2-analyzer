@@ -24,6 +24,7 @@ import {
 } from './duelUnmodeledEco';
 import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
 import { resolveMeleeTrample } from './meleeTrample';
+import { resolvePassThrough, resolveRangedSplash } from './rangedAoe';
 import type { SimTech } from './simulator';
 import type { Tech, Unit } from './types';
 
@@ -264,8 +265,20 @@ export function detectUnitUnmodeled(input: {
   allies?: readonly Unit[];
   opponents?: readonly Unit[];
   omitModeledMeleeTrample?: boolean;
+  omitModeledRangedSplash?: boolean;
+  omitModeledPassThrough?: boolean;
 }): UnmodeledMechanism[] {
-  const { unit, civ, age, selectedTechs, allies, opponents, omitModeledMeleeTrample = false } = input;
+  const {
+    unit,
+    civ,
+    age,
+    selectedTechs,
+    allies,
+    opponents,
+    omitModeledMeleeTrample = false,
+    omitModeledRangedSplash = false,
+    omitModeledPassThrough = false,
+  } = input;
   const out: UnmodeledMechanism[] = [];
   const ranged = unit.rng > 1;
   const selectedEn = new Set(selectedTechs.map((t) => t.en));
@@ -327,8 +340,10 @@ export function detectUnitUnmodeled(input: {
     }
   }
 
-  // 3. 践踏 / 溅射伤害（仅 blast > 0 或文明/已选科技净正 a:22；单位 PK 上下文可显式收敛已建模常规近战圆形践踏）
-  const omitSplash = omitModeledMeleeTrample && resolveMeleeTrample(unit, civ, age, selectedTechs) !== null;
+  // 3. 践踏 / 溅射伤害（仅 blast > 0 或文明/已选科技净正 a:22；单位 PK 上下文可显式收敛已建模近战践踏或远程溅射）
+  const omitSplash =
+    (omitModeledMeleeTrample && resolveMeleeTrample(unit, civ, age, selectedTechs) !== null) ||
+    (omitModeledRangedSplash && resolveRangedSplash(unit, civ, age, selectedTechs) !== null);
   if (!omitSplash) {
     const intrinsicSplash = unit.blast > 0;
     const civSplash = (civMask & 1) !== 0 && activeCivBonuses.some((entry) => hasPositiveSplash(entry.eco, unit.id));
@@ -395,23 +410,26 @@ export function detectUnitUnmodeled(input: {
     });
   }
 
-  // 9. 直线穿透（主投射物 hit_mode === 1；及已选科技赋予的投射物直线穿透）
-  if (unit.projectilePassThrough === true) {
-    out.push({
-      kind: 'pass-through',
-      pill: '直线穿透',
-      detail: '当前只按主目标逐击结算，未计入投射物穿过主目标、命中同一直线上其他单位的伤害；对密集阵型的实际输出通常高于此处估算。',
-    });
-  }
-  for (const tech of selectedTechs) {
-    if (!hasProjectilePassThrough(tech.en, unit.id)) continue;
-    out.push({
-      kind: 'pass-through',
-      pill: `直线穿透 · ${tech.zh}`,
-      detail: `当前只按主目标逐击结算，未计入投射物穿过主目标、命中同一直线上其他单位的伤害（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；对密集阵型的实际输出通常高于此处估算。`,
-      techId: tech.id,
-      techEn: tech.en,
-    });
+  // 9. 直线穿透（主投射物 hit_mode === 1 且具备穿行位；及已选科技赋予的投射物直线穿透；单位 PK 上下文可显式收敛已建模直线穿透）
+  const omitPassThrough = omitModeledPassThrough && resolvePassThrough(unit, civ, selectedTechs) !== null;
+  if (!omitPassThrough) {
+    if (unit.projectilePassThrough === true) {
+      out.push({
+        kind: 'pass-through',
+        pill: '直线穿透',
+        detail: '当前只按主目标逐击结算，未计入投射物穿过主目标、命中同一直线上其他单位的伤害；对密集阵型的实际输出通常高于此处估算。',
+      });
+    }
+    for (const tech of selectedTechs) {
+      if (!hasProjectilePassThrough(tech.en, unit.id)) continue;
+      out.push({
+        kind: 'pass-through',
+        pill: `直线穿透 · ${tech.zh}`,
+        detail: `当前只按主目标逐击结算，未计入投射物穿过主目标、命中同一直线上其他单位的伤害（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）；对密集阵型的实际输出通常高于此处估算。`,
+        techId: tech.id,
+        techEn: tech.en,
+      });
+    }
   }
 
   // 10. 对受伤目标递增伤害（action_type === 160）
@@ -440,7 +458,13 @@ export function detectUnitUnmodeled(input: {
       detail: '当前未计入战斗中的生命回复（单位固有）；持久战中实际生存能力通常高于此处估算。',
     });
   }
-  if ((civMask & 4) !== 0 && hasPositiveRegen(activeCivBonuses.flatMap((entry) => entry.eco), unit.id)) {
+  if (
+    (civMask & 4) !== 0 &&
+    hasPositiveRegen(
+      activeCivBonuses.flatMap((entry) => entry.eco),
+      unit.id,
+    )
+  ) {
     out.push({
       kind: 'regen',
       pill: '生命回复',
@@ -503,7 +527,10 @@ export function detectUnitUnmodeled(input: {
 /**
  * 汇总整场对战双方所有命中的未建模机制，按 (side, unit.id) 去重，常规无机制单位不产出条目。
  */
-export function collectDuelUnmodeled(entries: readonly DuelUnmodeledInput[], options: { omitModeledMeleeTrample?: boolean } = {}): DuelUnmodeledEntry[] {
+export function collectDuelUnmodeled(
+  entries: readonly DuelUnmodeledInput[],
+  options: { omitModeledMeleeTrample?: boolean; omitModeledRangedSplash?: boolean; omitModeledPassThrough?: boolean } = {},
+): DuelUnmodeledEntry[] {
   const seen = new Set<string>();
   const out: DuelUnmodeledEntry[] = [];
   for (let i = 0; i < entries.length; i++) {
@@ -513,7 +540,14 @@ export function collectDuelUnmodeled(entries: readonly DuelUnmodeledInput[], opt
     seen.add(key);
     const allies = entries.filter((e, idx) => idx !== i && e.side === entry.side && e.unit.id !== entry.unit.id).map((e) => e.unit);
     const opponents = entries.filter((e) => e.side !== entry.side).map((e) => e.unit);
-    const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents, omitModeledMeleeTrample: options.omitModeledMeleeTrample });
+    const mechanisms = detectUnitUnmodeled({
+      ...entry,
+      allies,
+      opponents,
+      omitModeledMeleeTrample: options.omitModeledMeleeTrample,
+      omitModeledRangedSplash: options.omitModeledRangedSplash,
+      omitModeledPassThrough: options.omitModeledPassThrough,
+    });
     if (!mechanisms.length) continue;
     out.push({ side: entry.side, badge: entry.badge, unit: entry.unit, civ: entry.civ, mechanisms });
   }

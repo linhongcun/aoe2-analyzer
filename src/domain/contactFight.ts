@@ -13,13 +13,13 @@ import {
   type KiteSummary,
 } from './contactKite';
 import {
-  activeMeleeTrample,
   applyVolleyAttacks,
   ATTACK_CAP,
   contactFighterError,
   EVENT_CAP,
   FIGHT_CAP,
   FIGHT_TIME,
+  fighterHasAnyAoe,
   meleeAcross,
   summarizeArmy,
   validateContactInputs,
@@ -126,9 +126,9 @@ export function contactFight(
   const inputError = validateContactInputs(a, b, maxTime, maxEvents, maxAttacks);
   if (inputError) return error(inputError);
 
-  const aHasTrample = a.some((r) => activeMeleeTrample(r.fighter) !== null);
-  const bHasTrample = b.some((r) => activeMeleeTrample(r.fighter) !== null);
-  const make = (army: readonly ArmyRow[], enemyHasTrample: boolean): RowState[] =>
+  const aHasAoe = a.some((r) => fighterHasAnyAoe(r.fighter));
+  const bHasAoe = b.some((r) => fighterHasAnyAoe(r.fighter));
+  const make = (army: readonly ArmyRow[], enemyHasAoe: boolean): RowState[] =>
     army.map((row, index) => {
       const f = row.fighter.contact!;
       return {
@@ -141,14 +141,14 @@ export function contactFight(
         delay: f.firstHitDelay,
         alive: row.count,
         headHp: row.fighter.hp,
-        unitHps: enemyHasTrample ? new Array<number>(row.count).fill(row.fighter.hp) : null,
+        unitHps: enemyHasAoe ? new Array<number>(row.count).fill(row.fighter.hp) : null,
         splashCursor: 0,
         canFightAtMultipleDepths: (!row.fighter.ranged && row.fighter.rng + EPS >= 2 * f.radiusX!) || (row.fighter.ranged && f.minRange > 0),
         clocks: [],
       };
     });
-  const A = make(a, bHasTrample),
-    B = make(b, aHasTrample);
+  const A = make(a, bHasAoe),
+    B = make(b, aHasAoe);
   const ab = a.map((r) => b.map((t) => expectedHit(r.fighter, t.fighter)));
   const ba = b.map((r) => a.map((t) => expectedHit(r.fighter, t.fighter)));
   if ([...ab.flat(), ...ba.flat()].some((d) => !Number.isFinite(d) || d < 0)) return error('每击期望伤害无法解析');

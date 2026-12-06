@@ -147,7 +147,7 @@ test('#1481 单兵与混编 PK 默认本方常驻团队加成、旧链静默清�
     if (m.type() === 'error') errors.push(m.text());
   });
 
-  // 1. 单兵 PK：历史 5 段旧链（罗马带高棉第 5 段 .8）静默忽略并单次 replace 为 4 段，仍得 A 胜 18 存活 / 1052 HP / 24.1s
+  // 1. 单兵 PK：历史 5 段旧链（罗马带高棉第 5 段 .8）静默忽略并单次 replace 为 4 段，入模直线穿透后得 A 胜 18 存活 / 898 HP / 13.3s
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/duel?a=542.Romans.4.f.8&b=542.Khmer.4.f.&m=r&bud=3000');
   await expect(page.locator('#duel-res')).toBeVisible();
@@ -158,8 +158,8 @@ test('#1481 单兵与混编 PK 默认本方常驻团队加成、旧链静默清�
   await expect(page.locator('#duel-a .duel-stats')).toContainText('8');
   await expect(page.locator('#duel-b .duel-stats')).toContainText('9');
   await expect(page.locator('#duel-res')).toContainText('18');
-  await expect(page.locator('#duel-res')).toContainText('1052');
-  await expect(page.locator('#duel-res')).toContainText('24.1');
+  await expect(page.locator('#duel-res')).toContainText('898');
+  await expect(page.locator('#duel-res')).toContainText('13.3');
   await page.locator('#duel-a details.duel-tech > summary').click();
   await expect(page.locator('#duel-a [data-t="sim-team-own"]')).toContainText('已自动计入');
   await expect(page.locator('#duel-a [data-t="sim-team-ally"]')).toHaveCount(0);
@@ -214,9 +214,9 @@ test('#1481 单兵与混编 PK 默认本方常驻团队加成、旧链静默清�
   const result = page.getByTestId('mixed-result');
   await expect(result).toBeVisible();
   await expect(result).toContainText('A 方在此规则下获胜');
-  await expect(result).toContainText('5 / 51');
-  await expect(result).toContainText('253.20');
-  await expect(result).toContainText('75.06');
+  await expect(result).toContainText('30 / 51');
+  await expect(result).toContainText('1783.80');
+  await expect(result).toContainText('15.66');
   await result.locator('details.mix-input-snapshot > summary').click();
   await expect(result.locator('details.mix-input-snapshot')).toContainText('本方常驻团队加成：罗马：降低蝎式弩的最小射程（已自动计入）');
   await expect(result.locator('details.mix-input-snapshot')).not.toContainText('额外盟友团队加成');
