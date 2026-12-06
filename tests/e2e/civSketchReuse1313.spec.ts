@@ -11,8 +11,11 @@ async function assertNowrap(root: Locator) {
       if (node.getBoundingClientRect().width === 0) return [];
       const range = document.createRange();
       range.selectNodeContents(node);
-      const tops = [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top));
-      return new Set(tops).size > 1 ? [node.textContent] : [];
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      if (rects.length <= 1) return [];
+      const minBottom = Math.min(...rects.map((rect) => rect.bottom));
+      const maxTop = Math.max(...rects.map((rect) => rect.top));
+      return maxTop >= minBottom - 1 ? [node.textContent] : [];
     }),
   );
   expect(wrapped).toEqual([]);

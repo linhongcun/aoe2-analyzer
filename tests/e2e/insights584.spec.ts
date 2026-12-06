@@ -1,5 +1,4 @@
-// Issue 584 / 1649：单位页固定洞察槽（insight-slot）与文明页精准内联轻注（civ-inline-note）E2E 验收。
-// 单位页保留固定洞察槽与空态「暂无」；文明页移除 #insights 独立章节，5 国通用短句精准内联至对应加成/套件挂点。
+// Issue 584 / 1649 / 1779：单位页洞察槽（insight-slot，#895 起无洞察单位不渲染空槽，#1779 起位于 DetailShell .ds-main-rest）与文明页精准内联轻注（civ-inline-note）E2E 验收。
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -24,7 +23,7 @@ async function expectFixedSlot(page: Page) {
   const region = slot(page);
   await expect(region).toHaveCount(1);
   await expect(region).toBeVisible();
-  await expect(page.locator('aside.dside').getByTestId('insight-slot')).toHaveCount(0);
+  await expect(page.locator('aside.ds-aside').getByTestId('insight-slot')).toHaveCount(0);
   await expect(region.getByRole('heading', { level: 2, name: '鲜为人知' })).toBeVisible();
   const facts = await region.evaluate((el) => {
     const labelId = el.getAttribute('aria-labelledby');
@@ -33,8 +32,8 @@ async function expectFixedSlot(page: Page) {
     const border = getComputedStyle(el).borderTopColor;
     return {
       tag: el.tagName,
-      inMain: !!el.closest('.dmain'),
-      inSide: !!el.closest('aside.dside'),
+      inMain: !!el.closest('.ds-main-rest'),
+      inSide: !!el.closest('aside.ds-aside'),
       inDetails: !!el.closest('details'),
       inDesc: !!el.closest('p.desc'),
       labelled: heading?.textContent?.trim() ?? '',
@@ -57,21 +56,16 @@ async function expectFixedSlot(page: Page) {
   return region;
 }
 
-async function expectEmpty(region: Locator) {
-  const empty = region.getByTestId('insight-empty');
-  await expect(empty).toBeVisible();
-  await expect(empty).toHaveText('暂无');
-  await expect(region.getByTestId('insight-item')).toHaveCount(0);
-  await expect(region).not.toContainText('敬请期待');
-  const px = await empty.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
-  expect(px).toBeGreaterThanOrEqual(15);
+async function expectNoEmptySlot(page: Page) {
+  await expect(slot(page)).toHaveCount(0);
+  await expect(page.getByTestId('insight-empty')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('敬请期待');
 }
 
-async function leaveAndReturn(page: Page, otherTab: string) {
-  await page.getByRole('tab', { name: otherTab, exact: true }).click();
-  await expect(page.getByRole('tab', { name: '概览', exact: true })).toHaveAttribute('aria-selected', 'false');
-  await page.getByRole('tab', { name: '概览', exact: true }).click();
-  await expect(page.getByRole('tab', { name: '概览', exact: true })).toHaveAttribute('aria-selected', 'true');
+async function jumpChapterAndReturn(page: Page, chapterName: string) {
+  const nav = page.getByRole('navigation', { name: '本页章节' });
+  await nav.getByRole('button', { name: chapterName, exact: true }).click();
+  await nav.getByRole('button', { name: '属性', exact: true }).click();
   await expect(slot(page)).toBeVisible();
   await expect(slot(page).locator('details')).toHaveCount(0);
 }
@@ -127,10 +121,13 @@ async function slotShell(page: Page) {
 
 async function unitNeighbors(page: Page) {
   return page.evaluate(() => {
-    const cost = document.querySelector('section[aria-label="造价与生产"]');
+    const obtain = document.querySelector('section#unit-obtain[aria-label="如何获得与升级"]');
     const insight = document.querySelector('[data-testid="insight-slot"]');
-    const stats = document.querySelector('section[aria-label="基础属性"]');
-    return { underCost: !!cost && cost.nextElementSibling === insight, aboveStats: !!insight && insight.nextElementSibling === stats };
+    const related = document.querySelector('#unit-related');
+    return {
+      afterObtain: !!obtain && !!insight && Boolean(obtain.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING),
+      beforeRelated: !!insight && !!related && Boolean(insight.compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING),
+    };
   });
 }
 
@@ -140,33 +137,31 @@ async function expectNowrap(region: Locator, pattern: RegExp) {
   const metrics = await host.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
-    const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+    const singleLine = rects.length <= 1 || Math.max(...rects.map((rect) => rect.top)) < Math.min(...rects.map((rect) => rect.bottom)) - 1;
     const style = getComputedStyle(el);
-    return { lines: lines.size, nowrap: style.whiteSpace === 'nowrap' || style.whiteSpace === 'pre' };
+    return { singleLine, nowrap: style.whiteSpace === 'nowrap' || style.whiteSpace === 'pre' };
   });
-  expect(metrics.lines).toBeLessThanOrEqual(1);
+  expect(metrics.singleLine).toBe(true);
   expect(metrics.nowrap).toBe(true);
 }
 
 async function expectRathaTrainingCost(page: Page) {
-  const cost = page.locator('section[aria-label="造价与生产"]');
+  const cost = page.locator('aside[aria-label="权威造价与训练"]');
+  const catalogCost = cost.locator('[data-t="catalog-cost"]');
   for (const resource of ['木材', '黄金']) {
-    await expect(cost.locator('.res').filter({ has: page.getByRole('img', { name: resource, exact: true }) })).toHaveText('60');
+    await expect(catalogCost.locator('.res').filter({ has: page.getByRole('img', { name: resource, exact: true }) })).toHaveText('60');
   }
-  await expect(cost.getByRole('img', { name: '食物', exact: true })).toHaveCount(0);
-  await expectEmpty(slot(page));
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
+  await expect(catalogCost.getByRole('img', { name: '食物', exact: true })).toHaveCount(0);
+  await expectNoEmptySlot(page);
   return cost;
 }
 
-test('unit 38 骑士：造价与生产正下方有空槽「暂无」', async ({ page }) => {
+test('unit 38 骑士：无洞察时不渲染空槽，权威造价与训练可读', async ({ page }) => {
   await openDetail(page, '/unit/38', /骑士/);
-  const region = await expectFixedSlot(page);
-  await expectEmpty(region);
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
+  await expect(page.locator('aside[aria-label="权威造价与训练"]')).toBeVisible();
+  await expectNoEmptySlot(page);
   await expectNoHScroll(page);
-  await leaveAndReturn(page, '相关');
-  await expectEmpty(slot(page));
 });
 
 test('civ Franks 法兰克：统一 7 章节，无独立洞察章节与内联轻注', async ({ page }) => {
@@ -194,8 +189,8 @@ test('unit 2705 扈从部队：种子标枪 + 无粮步兵，不留驻扎句', a
   await expect(region.locator('.num').filter({ hasText: /^35$/ })).toHaveCount(1);
   await expectNowrap(region, /80\s*木/);
   await expectNowrap(region, /35\s*金/);
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
-  await leaveAndReturn(page, '相关');
+  expect(await unitNeighbors(page)).toEqual({ afterObtain: true, beforeRelated: true });
+  await jumpChapterAndReturn(page, '相关');
   await expect(slot(page).getByTestId('insight-item').filter({ hasText: '无粮步兵（对照火矛兵）' })).toBeVisible();
 });
 
@@ -211,11 +206,11 @@ for (const [id, title] of [
     expect(texts[0]).toContain('近战前自带投掷标枪');
     expect(texts[1]).toBe('无粮步兵（对照火矛兵）。');
     expect(texts.join('\n')).not.toMatch(/驻扎|基础箭|第一个|第二个/);
-    expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
+    expect(await unitNeighbors(page)).toEqual({ afterObtain: true, beforeRelated: true });
     await expectNowrap(region, /80\s*木/);
     await expectNowrap(region, /35\s*金/);
     await expect(region.getByTestId('insight-item').first()).toContainText('无需先研远程科技');
-    await leaveAndReturn(page, '相关');
+    await jumpChapterAndReturn(page, '相关');
     await expect(slot(page)).toContainText('无需先研远程科技');
     expect((await new AxeBuilder({ page }).include('[data-testid="insight-slot"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
     await expectNoHScroll(page);
@@ -234,8 +229,8 @@ test('unit 73 / 559 诸葛弩：多箭与 0 近战，不成攻城克制', async 
   await expectNowrap(region, /3\s*箭/);
   await expectNowrap(region, /5\s*箭/);
   await expectNowrap(region, /0\s*近战/);
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
-  await leaveAndReturn(page, '相关');
+  expect(await unitNeighbors(page)).toEqual({ afterObtain: true, beforeRelated: true });
+  await jumpChapterAndReturn(page, '相关');
   await expect(slot(page).getByTestId('insight-item').filter({ hasText: '成群可远程磨掉冲车突袭。' })).toBeVisible();
 
   await openDetail(page, '/unit/559', /精锐诸葛弩/);
@@ -264,18 +259,14 @@ for (const [id, name] of [
   [1759, /^战车/],
   [1761, /精锐战车/],
 ] as const) {
-  test(`unit ${id} 战车：固定槽为空，造价区明确训练不消耗食物`, async ({ page }) => {
+  test(`unit ${id} 战车：无洞察空槽，造价区明确训练不消耗食物`, async ({ page }) => {
     await openDetail(page, `/unit/${id}`, name);
-    const region = await expectFixedSlot(page);
-    await expectEmpty(region);
-    await expect(region).not.toContainText(RATHA_FOODLESS);
+    await expect(page.locator('main')).not.toContainText(RATHA_FOODLESS);
     const cost = await expectRathaTrainingCost(page);
     await expect(cost.getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: id === 1759 ? '精锐' : '普通', exact: true }).click();
     const swapped = await expectRathaTrainingCost(page);
     await expect(swapped.getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
-    await leaveAndReturn(page, '相关');
-    await expect(page.locator('section[aria-label="造价与生产"]').getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
     await expectNoHScroll(page);
   });
 }
@@ -287,7 +278,7 @@ for (const [id, name] of [
 ] as const) {
   test(`unit ${id} 不误显示战车无粮训练提示`, async ({ page }) => {
     await openDetail(page, `/unit/${id}`, name);
-    await expect(page.locator('section[aria-label="造价与生产"]')).toBeVisible();
+    await expect(page.locator('aside[aria-label="权威造价与训练"]')).toBeVisible();
     await expect(page.getByText(RATHA_TRAINING_NOTE, { exact: true })).toHaveCount(0);
   });
 }
@@ -295,11 +286,11 @@ for (const [id, name] of [
 test('unit 1761 精锐战车升级研究仍显示800食物、800木材与45秒', async ({ page }) => {
   await openDetail(page, '/unit/1761', /精锐战车/);
   await expectRathaTrainingCost(page);
-  const upgrade = page.locator('section#ediff[aria-label="精锐升级"]');
+  const upgrade = page.locator('#ediff');
   for (const resource of ['食物', '木材']) {
     await expect(upgrade.locator('.res').filter({ has: page.getByRole('img', { name: resource, exact: true }) })).toHaveText('800');
   }
-  await expect(upgrade).toContainText('45s');
+  await expect(upgrade).toContainText('45秒');
 });
 
 test('civ Bengalis 孟加拉：战车轻注精准内联于独特单位行下方兄弟位，不嵌进链接', async ({ page }) => {
@@ -319,7 +310,7 @@ test('civ Bengalis 孟加拉：战车轻注精准内联于独特单位行下方�
   await expectNoHScroll(page);
 });
 
-test('单位页有内容洞察共用外壳，空槽收敛为紧凑状态行', async ({ page }) => {
+test('单位页有内容洞察共用外壳，无洞察单位不渲染空槽', async ({ page }) => {
   await openDetail(page, '/unit/73', /^诸葛弩/);
   const chuKoNu = await slotShell(page);
   await expect(slot(page).getByTestId('insight-item')).toHaveCount(2);
@@ -329,17 +320,9 @@ test('单位页有内容洞察共用外壳，空槽收敛为紧凑状态行', as
   expect(hearth.childTags).toBe('H2,UL');
   expect(hearth.listDisplay).toBe('flex');
   expect(hearth).toEqual(chuKoNu);
-  expect(await unitNeighbors(page)).toEqual({ underCost: true, aboveStats: true });
+  expect(await unitNeighbors(page)).toEqual({ afterObtain: true, beforeRelated: true });
   await openDetail(page, '/unit/1759', /^战车/);
-  const empty = await slotShell(page);
-  await expectEmpty(slot(page));
-  expect(empty.childTags).toBe('H2,P');
-  expect(empty.heading).toBe(hearth.heading);
-  expect(empty.headingPx).toBe(hearth.headingPx);
-  const compact = await slot(page).evaluate((el) => ({ height: el.getBoundingClientRect().height, shadow: getComputedStyle(el).boxShadow }));
-  expect(compact.height).toBeLessThanOrEqual(56);
-  expect(compact.shadow).toBe('none');
-  expect(empty.borderWidth).toBe('0px');
+  await expectNoEmptySlot(page);
   await expectNoHScroll(page);
 });
 
@@ -437,7 +420,7 @@ for (const theme of ['light', 'dark']) {
       await expect(cost.getByText(RATHA_TRAINING_NOTE, { exact: true })).toBeVisible();
       await expectNoHScroll(page);
       if (width === 1280) {
-        expect((await new AxeBuilder({ page }).include('section[aria-label="造价与生产"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+        expect((await new AxeBuilder({ page }).include('aside[aria-label="权威造价与训练"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
       }
       expect(errors).toEqual([]);
     });

@@ -1,15 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const EMPTY_TITLE = '尚未收录该对象的更新历史';
-const EMPTY_BODY = '当前目录和历史档案均未找到此项。';
+const EMPTY_TITLE = '找不到该页';
+const EMPTY_BODY = '这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。';
 
 async function watchCaseRoute(page: Page) {
   await page.evaluate(() => {
     const hits: string[] = [];
     const note = () => {
       const text = document.body?.textContent ?? '';
-      if (text.includes('尚未收录该对象的更新历史')) hits.push('empty-title');
-      if (text.includes('当前目录和历史档案均未找到此项。')) hits.push('empty-body');
+      if (text.includes('找不到该页')) hits.push('empty-title');
+      if (text.includes('这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。')) hits.push('empty-body');
       if (text.includes('正在加载更新历史')) hits.push('history-loading');
       if (document.querySelector('#bonuses h1')?.textContent?.includes('文明加成')) hits.push('bonus-index');
     };
