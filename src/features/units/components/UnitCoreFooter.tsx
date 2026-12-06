@@ -2,10 +2,11 @@ import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { RES_ZH } from '../../../domain/ratings';
 import { UNIT_COST_RESOURCES } from '../../../domain/unitCost';
-import type { UnitCoreExtendedChange, UnitCorePreviewResult } from '../../../domain/unitCorePreview';
+import type { UnitCoreDeltaPart, UnitCoreExtendedChange, UnitCorePreviewResult } from '../../../domain/unitCorePreview';
 import { fmtTrim2 } from '../../../domain/unitCorePreview';
 import { RK, StatIcon, TechIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { CoreDeltaParts } from './unitCoreDeltaParts';
 
 const AGE_SHORT: Record<number, string> = { 1: '黑暗时代', 2: '封建时代', 3: '城堡时代', 4: '帝王时代' };
 const sign = (n: number) => `${n > 0 ? '+' : ''}${fmtTrim2(n)}`;
@@ -15,28 +16,23 @@ function DeltaLine({
   label,
   base,
   value,
-  delta,
-  tone,
+  parts,
   suffix = '',
 }: {
   label: string;
   base: number;
   value: number;
-  delta: number;
-  tone: 'good' | 'bad';
+  parts: readonly UnitCoreDeltaPart[];
   suffix?: string;
 }) {
   return (
-    <li>
-      <span>{label}</span>{' '}
-      <span className="num nw">
+    <li className="ud-core-ext-row">
+      <span className="ud-core-ext-label">{label}</span>{' '}
+      <span className="ud-core-ext-val num nw">
         {fmtTrim2(value)}
         {suffix}
       </span>{' '}
-      <span className={toneClass(tone)}>
-        {sign(delta)}
-        {suffix}
-      </span>{' '}
+      <CoreDeltaParts parts={parts} inline />{' '}
       <span className="ud-core-base-ref">
         基础{' '}
         <span className="num nw">
@@ -49,10 +45,10 @@ function DeltaLine({
 }
 
 function ExtendedRow({ row }: { row: UnitCoreExtendedChange }) {
-  if (row.kind === 'minr') return <DeltaLine label="最小射程" base={row.base} value={row.value} delta={row.delta} tone={row.tone} />;
-  if (row.kind === 'acc') return <DeltaLine label="准确度" base={row.base} value={row.value} delta={row.delta} tone={row.tone} suffix="%" />;
-  if (row.kind === 'bonus') return <DeltaLine label={`对${row.vs}额外伤害`} base={row.base} value={row.value} delta={row.delta} tone={row.tone} />;
-  if (row.kind === 'armc') return <DeltaLine label={`护甲类别「${row.cls}」`} base={row.base} value={row.value} delta={row.delta} tone={row.tone} />;
+  if (row.kind === 'minr') return <DeltaLine label="最小射程" base={row.base} value={row.value} parts={row.parts} />;
+  if (row.kind === 'acc') return <DeltaLine label="准确度" base={row.base} value={row.value} parts={row.parts} suffix="%" />;
+  if (row.kind === 'bonus') return <DeltaLine label={`对${row.vs}额外伤害`} base={row.base} value={row.value} parts={row.parts} />;
+  if (row.kind === 'armc') return <DeltaLine label={`护甲类别「${row.cls}」`} base={row.base} value={row.value} parts={row.parts} />;
   if (row.kind === 'ignore-armor') {
     return (
       <li>
@@ -67,8 +63,8 @@ function ExtendedRow({ row }: { row: UnitCoreExtendedChange }) {
       </li>
     );
   }
-  if (row.kind === 'gar') return <DeltaLine label="运输载量" base={row.base} value={row.value} delta={row.delta} tone={row.tone} />;
-  if (row.kind === 'bt') return <DeltaLine label="训练时间" base={row.base} value={row.value} delta={row.delta} tone={row.tone} suffix=" 秒" />;
+  if (row.kind === 'gar') return <DeltaLine label="运输载量" base={row.base} value={row.value} parts={row.parts} />;
+  if (row.kind === 'bt') return <DeltaLine label="训练时间" base={row.base} value={row.value} parts={row.parts} suffix=" 秒" />;
   const deltaByRes = new Map(row.deltas.map((d) => [d.res, d]));
   const keys = UNIT_COST_RESOURCES.filter((res) => (row.cost[res] ?? 0) > 0 || (row.base[res] ?? 0) > 0);
   return (

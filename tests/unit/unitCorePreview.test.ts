@@ -10,8 +10,11 @@ import {
   round2,
   unitCoreAvailableAges,
   unitCoreNaturalAge,
+  type UnitCoreDeltaPart,
+  type UnitCoreDeltaSource,
   type UnitCorePreviewResult,
 } from '../../src/domain/unitCorePreview';
+import { DELTA_SOURCE_LABEL } from '../../src/features/units/components/unitCoreDeltaParts';
 import { allNumeric, baseStats, makeSimContext, simTechs, simulate, type SimContext, type SimStep } from '../../src/domain/simulator';
 import { applicableSimCostTechs, presetCostTechIds } from '../../src/domain/simEffectiveCost';
 import type { Trees, Unit } from '../../src/domain/types';
@@ -26,6 +29,13 @@ beforeAll(async () => {
   ctx = makeSimContext(core.techs, trees);
 });
 
+const SOURCE_ORDER: readonly UnitCoreDeltaSource[] = ['age-auto', 'civ', 'own-team', 'tech'];
+const dp = (source: UnitCoreDeltaSource, delta: number, deltaText: string, tone: 'good' | 'bad' = 'good'): UnitCoreDeltaPart => ({
+  source,
+  delta,
+  deltaText,
+  tone,
+});
 const unit = (id: number): Unit => core.unitById[id]!;
 const preview = (id: number, civ: string, mode: 'civ-bonus' | 'full-tech', age?: number, ownerOverride?: Unit): UnitCorePreviewResult => {
   const u = unit(id);
@@ -180,7 +190,7 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
   it('印加掷矛手安第斯弹弓实时最小射程归零，费用折扣进入文明被动', () => {
     const p = preview(7, 'Incas', 'full-tech');
     expect(p.minr).toBe(0);
-    expect(p.extendedChanges).toContainEqual({ kind: 'minr', base: 1, value: 0, delta: -1, tone: 'good' });
+    expect(p.extendedChanges).toContainEqual({ kind: 'minr', base: 1, value: 0, delta: -1, tone: 'good', parts: [dp('tech', -1, '-1')] });
     expect(p.sources.civPassives).toContain('军事单位在黑暗/封建/城堡/帝王时代的食物费用 −30%（仅食物）');
     expect(p.fullTechSummary?.qualifier).toBe('含单位费用折扣');
     expect(p.extendedChanges.find((x) => x.kind === 'cost')).toBeDefined();
@@ -189,7 +199,7 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
   it('罗马弩炮本方团队加成实时最小射程 1，文明加成态绝不误判为空', () => {
     const p = preview(279, 'Romans', 'civ-bonus', 3);
     expect(p.minr).toBe(1);
-    expect(p.extendedChanges).toContainEqual({ kind: 'minr', base: 2, value: 1, delta: -1, tone: 'good' });
+    expect(p.extendedChanges).toContainEqual({ kind: 'minr', base: 2, value: 1, delta: -1, tone: 'good', parts: [dp('own-team', -1, '-1')] });
     expect(p.sources.ownTeam).toEqual(['降低蝎式弩的最小射程']);
     expect(p.isZeroChangeEmpty).toBe(false);
     expect(p.isAgeAutoOnlyEmpty).toBe(false);
@@ -285,13 +295,13 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
     for (const id of [7, 6, 185] as const) {
       const p = preview(id, 'Incas', 'full-tech');
       expect(p.minr, String(id)).toBe(0);
-      expect(p.extendedChanges, String(id)).toContainEqual({ kind: 'minr', base: 1, value: 0, delta: -1, tone: 'good' });
+      expect(p.extendedChanges, String(id)).toContainEqual({ kind: 'minr', base: 1, value: 0, delta: -1, tone: 'good', parts: [dp('tech', -1, '-1')] });
       expect(p.simTechIds, String(id)).toContain(516);
     }
     for (const id of [279, 542] as const) {
       const civ = preview(id, 'Romans', 'civ-bonus', 3);
       expect(civ.minr, String(id)).toBe(1);
-      expect(civ.extendedChanges, String(id)).toContainEqual({ kind: 'minr', base: 2, value: 1, delta: -1, tone: 'good' });
+      expect(civ.extendedChanges, String(id)).toContainEqual({ kind: 'minr', base: 2, value: 1, delta: -1, tone: 'good', parts: [dp('own-team', -1, '-1')] });
       expect(civ.isZeroChangeEmpty, String(id)).toBe(false);
       expect(civ.isAgeAutoOnlyEmpty, String(id)).toBe(false);
       const full = preview(id, 'Romans', 'full-tech');
@@ -307,7 +317,7 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
     expect(urumi.unmodeled.map((x) => x.pill)).toEqual(expect.arrayContaining(['蓄力增伤攻击', '固有溅射伤害']));
 
     const shotel = preview(1016, 'Ethiopians', 'full-tech');
-    expect(shotel.extendedChanges).toContainEqual({ kind: 'armc', cls: '骑乘减伤', base: -3, value: 0, delta: 3, tone: 'good' });
+    expect(shotel.extendedChanges).toContainEqual({ kind: 'armc', cls: '骑乘减伤', base: -3, value: 0, delta: 3, tone: 'good', parts: [dp('tech', 3, '+3')] });
     expect(shotel.sources.appliedTechs.map((x) => x.id)).toContain(574);
 
     const kona = preview(2566, 'Mapuche', 'full-tech');
@@ -419,4 +429,159 @@ describe('issue 1850 单位核心属性预览领域契约', () => {
     }
     expect(checked).toBeGreaterThan(5000);
   }, 15000);
+});
+
+function assertPartsConservation(parts: readonly UnitCoreDeltaPart[], base: number, value: number, delta: number, label: string) {
+  expect(parts.length, `${label} count`).toBeGreaterThanOrEqual(1);
+  expect(parts.length, `${label} max2`).toBeLessThanOrEqual(2);
+  let lastRank = -1;
+  for (const part of parts) {
+    const rank = SOURCE_ORDER.indexOf(part.source);
+    expect(rank, `${label} order ${part.source}`).toBeGreaterThan(lastRank);
+    expect(part.delta, `${label} non-zero`).not.toBe(0);
+    lastRank = rank;
+  }
+  const sum = round2(parts.reduce((acc, part) => acc + part.delta, 0));
+  expect(sum, `${label} sum===delta`).toBe(delta);
+  expect(round2(round2(base) + sum), `${label} base+sum===value`).toBe(round2(value));
+}
+
+describe('issue 1932 核心属性差值按来源拆解与守恒舍入', () => {
+  it('AC1–AC4 短标及撒克逊 2705、缅甸 74、蒙古 448/11、不列颠 8、法兰克 38 拆解精确', () => {
+    expect(DELTA_SOURCE_LABEL).toEqual({ 'age-auto': '通用升时代', civ: '文明被动', 'own-team': '本方团队', tech: '科技' });
+    const saxonCiv = preview(2705, 'Saxons', 'civ-bonus', 3);
+    expect(saxonCiv.grid.los.valueText).toBe('9');
+    expect(saxonCiv.grid.los.delta).toMatchObject({ delta: 2, deltaText: '+2', baseText: '7', parts: [dp('age-auto', 2, '+2')] });
+    for (const k of ['hp', 'atk', 'ma', 'pa', 'spd', 'rng'] as const) expect(saxonCiv.grid[k].delta, k).toBeNull();
+    expect(saxonCiv.isAgeAutoOnlyEmpty).toBe(true);
+    const saxonFull = preview(2705, 'Saxons', 'full-tech');
+    expect(saxonFull.grid.los.delta?.parts).toEqual([dp('age-auto', 2, '+2'), dp('tech', 3, '+3')]);
+    for (const k of ['atk', 'ma', 'pa', 'spd'] as const) expect(saxonFull.grid[k].delta?.parts.map((x) => x.source)).toEqual(['tech']);
+
+    const burmeseFeudal = preview(74, 'Burmese', 'civ-bonus', 2);
+    expect(burmeseFeudal.grid.atk.delta?.parts).toEqual([dp('civ', 1, '+1')]);
+    expect(burmeseFeudal.grid.los.delta?.parts).toEqual([dp('age-auto', 2, '+2')]);
+    const burmeseFull = preview(74, 'Burmese', 'full-tech');
+    expect(burmeseFull.grid.atk.delta?.parts).toEqual([dp('civ', 3, '+3'), dp('tech', 4, '+4')]);
+    expect(burmeseFull.grid.los.delta?.parts).toEqual([dp('age-auto', 2, '+2')]);
+
+    for (const [age, los, autoD] of [
+      [2, '8', 2],
+      [3, '10', 4],
+      [4, '12', 6],
+    ] as const) {
+      const p = preview(448, 'Mongols', 'civ-bonus', age);
+      expect(p.grid.los.valueText).toBe(los);
+      expect(p.grid.los.delta?.parts).toEqual([dp('age-auto', autoD, `+${autoD}`), dp('own-team', 2, '+2')]);
+    }
+    const scoutFeudal = preview(448, 'Mongols', 'civ-bonus', 2);
+    expect(scoutFeudal.grid.atk.delta?.parts).toEqual([dp('age-auto', 2, '+2')]);
+    expect(scoutFeudal.grid.spd.delta?.parts).toEqual([dp('age-auto', 0.35, '+0.35')]);
+    const scoutFull = preview(448, 'Mongols', 'full-tech');
+    expect(scoutFull.grid.los.delta?.parts).toEqual([dp('age-auto', 6, '+6'), dp('own-team', 2, '+2')]);
+    expect(scoutFull.grid.atk.delta?.parts).toEqual([dp('age-auto', 2, '+2'), dp('tech', 4, '+4')]);
+    expect(scoutFull.grid.spd.delta?.parts).toEqual([dp('age-auto', 0.35, '+0.35'), dp('tech', 0.15, '+0.15')]);
+    expect(scoutFull.grid.hp.delta?.parts).toEqual([dp('civ', 13.54, '+13.54'), dp('tech', 20, '+20')]);
+
+    const longbowFull = preview(8, 'Britons', 'full-tech');
+    expect(longbowFull.grid.rng.delta?.parts).toEqual([dp('civ', 2, '+2'), dp('tech', 4, '+4')]);
+    expect(longbowFull.grid.los.delta?.parts).toEqual([dp('civ', 2, '+2'), dp('tech', 4, '+4')]);
+    const frankKnight = preview(38, 'Franks', 'civ-bonus', 3);
+    expect(frankKnight.grid.hp.delta?.parts).toEqual([dp('civ', 20, '+20')]);
+    expect(frankKnight.grid.los.delta?.parts).toEqual([dp('own-team', 2, '+2')]);
+    const mangudai = preview(11, 'Mongols', 'full-tech');
+    expect(mangudai.rof.valueText).toBe('1.43');
+    expect(mangudai.rof.delta?.parts).toEqual([dp('civ', -0.42, '-0.42 秒'), dp('tech', -0.25, '-0.25 秒')]);
+  });
+
+  it('AC5 乘加复合、延伸属性、守恒样本、子形态、帝王原生单位与减益样本精确', () => {
+    for (const [age, valueText, civD] of [
+      [2, '1.63', 0.08],
+      [3, '1.71', 0.16],
+      [4, '1.79', 0.24],
+    ] as const) {
+      const p = preview(448, 'Cumans', 'civ-bonus', age);
+      expect(p.grid.spd.valueText).toBe(valueText);
+      expect(p.grid.spd.delta?.parts).toEqual([dp('age-auto', 0.35, '+0.35'), dp('civ', civD, `+${civD}`)]);
+    }
+    const sar3 = preview(545, 'Saracens', 'civ-bonus', 3).extendedChanges.find((x) => x.kind === 'gar');
+    const sar4 = preview(545, 'Saracens', 'civ-bonus', 4).extendedChanges.find((x) => x.kind === 'gar');
+    expect(sar3).toMatchObject({ value: 45, parts: [dp('age-auto', 5, '+5'), dp('civ', 20, '+20')] });
+    expect(sar4).toMatchObject({ value: 55, parts: [dp('age-auto', 15, '+15'), dp('civ', 20, '+20')] });
+    const aztecBt = preview(751, 'Aztecs', 'civ-bonus', 3).extendedChanges.find((x) => x.kind === 'bt');
+    expect(aztecBt).toMatchObject({ base: 46, delta: -15.6, tone: 'good', parts: [dp('age-auto', -9.6, '-9.6 秒'), dp('civ', -6, '-6 秒')] });
+    expect(aztecBt && aztecBt.kind === 'bt' ? fmtTrim2(aztecBt.value) : '').toBe('30.4');
+    const gurjara = preview(1755, 'Gurjaras', 'civ-bonus', 2).extendedChanges.find((x) => x.kind === 'bonus' && x.vs === '骑兵');
+    expect(gurjara).toMatchObject({ value: 4.8, parts: [dp('age-auto', 4, '+4'), dp('civ', 0.8, '+0.8')] });
+    expect(preview(545, 'Berbers', 'civ-bonus', 1).grid.spd.delta?.parts).toEqual([dp('civ', 0.14, '+0.14')]);
+    expect(preview(448, 'Britons', 'full-tech').grid.spd.delta?.parts).toEqual([dp('age-auto', 0.35, '+0.35'), dp('tech', 0.15, '+0.15')]);
+    for (const ownerId of [1225, 1227] as const) {
+      const owner = unit(ownerId);
+      const sub = projectSubformUnit(owner, owner.form!);
+      const p = buildUnitCorePreview({ ctx, unit: sub, owner, civ: owner.civs[0]!, mode: 'civ-bonus', requestedAge: 3 });
+      expect(p.grid.los.delta?.parts, String(sub.id)).toEqual([dp('age-auto', 2, '+2')]);
+      expect(p.extendedChanges.some((x) => x.kind === 'cost' || x.kind === 'bt')).toBe(false);
+    }
+    const hussar = preview(441, 'Mongols', 'civ-bonus');
+    expect(hussar.availableAges).toEqual([]);
+    expect(hussar.grid.los.delta?.parts).toEqual([dp('age-auto', 6, '+6'), dp('own-team', 2, '+2')]);
+    const mapucheBt = preview(93, 'Mapuche', 'civ-bonus', 2).extendedChanges.find((x) => x.kind === 'bt');
+    expect(mapucheBt).toMatchObject({ tone: 'bad', parts: [dp('civ', 25.3, '+25.3 秒', 'bad')] });
+    const jpBonus = preview(39, 'Japanese', 'civ-bonus', 3).extendedChanges.find((x) => x.kind === 'bonus' && x.vs === '掷矛手');
+    expect(jpBonus).toMatchObject({ tone: 'bad', parts: [dp('civ', -2, '-2', 'bad')] });
+  });
+
+  it('全库 248 目录单位 + 5 唯一子形态 × 全部可训练文明 × 全时代/满科技守恒不变量与零未知来源', () => {
+    const entries: { u: Unit; owner: Unit }[] = core.units.map((u) => ({ u, owner: u }));
+    const seenSub = new Set<number>();
+    for (const owner of core.units) {
+      if (!owner.form || seenSub.has(owner.form.id)) continue;
+      seenSub.add(owner.form.id);
+      entries.push({ u: projectSubformUnit(owner, owner.form), owner });
+    }
+    expect(entries.length).toBe(core.units.length + 5);
+    let checkedDeltas = 0;
+    for (const { u, owner } of entries) {
+      const isSub = Boolean(u.formOrigin);
+      for (const civ of u.civs) {
+        const natAge = unitCoreNaturalAge(civ, owner);
+        const availAges = unitCoreAvailableAges(natAge);
+        const civAges = availAges.length > 0 ? availAges : [natAge];
+        const avail = simTechs(ctx, u, civ);
+        const costTechs = isSub ? [] : applicableSimCostTechs(ctx, u, civ);
+        const fullSel = new Set<number>([...allNumeric(avail), ...(isSub ? [] : presetCostTechIds(costTechs, 'all'))]);
+        for (const run of [...civAges.map((age) => ({ mode: 'civ-bonus' as const, age })), { mode: 'full-tech' as const, age: 4 }]) {
+          const steps: SimStep[] = [];
+          simulate(ctx, u, civ, run.age, run.mode === 'full-tech' ? fullSel : new Set(), new Set(), (s) => steps.push(s), 0);
+          for (const step of steps) {
+            const known =
+              step.source === '时代与单位特殊规则' ||
+              step.source.startsWith('文明加成：') ||
+              step.source.startsWith('科技触发的文明加成：') ||
+              step.source.startsWith('本方常驻团队加成：') ||
+              step.techId !== undefined;
+            expect(known, `${u.id}/${civ}/${run.mode}@${run.age} unknown: ${step.source}`).toBe(true);
+          }
+          const p = buildUnitCorePreview({ ctx, unit: u, owner, civ, mode: run.mode, requestedAge: run.age });
+          const tag = `${u.id}/${civ}/${run.mode}@${run.age}`;
+          for (const cell of Object.values(p.grid)) {
+            if (!cell.delta) continue;
+            assertPartsConservation(cell.delta.parts, p.baseStats[cell.key], cell.value, cell.delta.delta, `${tag}.${cell.key}`);
+            expect(Number(cell.valueText), `${tag}.${cell.key} valueText`).toBe(round2(cell.value));
+            checkedDeltas++;
+          }
+          if (p.rof.delta) {
+            assertPartsConservation(p.rof.delta.parts, p.baseStats.rof, p.rof.value, p.rof.delta.delta, `${tag}.rof`);
+            checkedDeltas++;
+          }
+          for (const row of p.extendedChanges) {
+            if (row.kind === 'ignore-armor' || row.kind === 'bdr' || row.kind === 'cost') continue;
+            assertPartsConservation(row.parts, row.base, row.value, row.delta, `${tag}.ext.${row.kind}`);
+            checkedDeltas++;
+          }
+        }
+      }
+    }
+    expect(checkedDeltas).toBeGreaterThan(10000);
+  }, 30000);
 });

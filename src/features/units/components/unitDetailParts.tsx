@@ -20,10 +20,8 @@ import { RangeHelp } from '../../../shared/ui/RangeHelp';
 import { Basis } from '../../../shared/ui/RealCost';
 import { minus } from '../../../shared/utils/minus';
 import { DisplayedReloadNote } from './DisplayedReloadNote';
+import { CoreDeltaParts } from './unitCoreDeltaParts';
 
-function CoreDelta({ delta }: { delta: UnitCoreStatDelta }) {
-  return <span className={`ud-core-delta num nw is-${delta.tone}`}>{delta.deltaText}</span>;
-}
 function CoreBaseRef({ delta }: { delta: UnitCoreStatDelta }) {
   return (
     <span className="ud-core-base-ref">
@@ -46,6 +44,7 @@ export function StatTile({
   icon,
   label,
   value,
+  deltas,
   sub,
   action,
   stat,
@@ -53,6 +52,7 @@ export function StatTile({
   icon: IconName;
   label: string;
   value: ReactNode;
+  deltas?: ReactNode;
   sub?: ReactNode;
   action?: ReactNode;
   stat: string;
@@ -64,6 +64,7 @@ export function StatTile({
         {label}
       </div>
       <div className="ud-stat-val">{value}</div>
+      {deltas}
       {sub ? <div className="ud-stat-sub">{sub}</div> : null}
       {action}
     </div>
@@ -118,19 +119,17 @@ function CatalogAttackTiming({
         label={packed ? '攻击间隔（展开态）' : '攻击间隔'}
         value={
           repeats ? (
-            <>
-              <span className="num nw">
-                {rofValue}
-                {packed ? '秒' : ' 秒'}
-              </span>
-              {rof?.delta ? <CoreDelta delta={rof.delta} /> : null}
-            </>
+            <span className="num nw">
+              {rofValue}
+              {packed ? '秒' : ' 秒'}
+            </span>
           ) : (
             <span className="ud-stat-reason" data-t={canShowInterval ? 'rof-reason' : undefined}>
               {canShowInterval ? DPS_UNAVAILABLE_REASON : '不适用：无普通攻击'}
             </span>
           )
         }
+        deltas={repeats && rof?.delta ? <CoreDeltaParts parts={rof.delta.parts} /> : undefined}
         sub={
           repeats ? (
             preview ? (
@@ -204,14 +203,13 @@ export function CatalogStats({
     preview?.grid[key] ?? { value: fallback, valueText: String(fallback), delta: null };
   const valueOf = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los', fallback: number, hp = false) => {
     const row = cell(key, fallback);
-    return (
-      <>
-        <span className="num nw">{preview ? row.valueText : hp ? formatHp(fallback) : fallback}</span>
-        {preview && row.delta ? <CoreDelta delta={row.delta} /> : null}
-      </>
-    );
+    return <span className="num nw">{preview ? row.valueText : hp ? formatHp(fallback) : fallback}</span>;
   };
   const deltaOfKey = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los') => cell(key, 0).delta;
+  const deltasOf = (key: 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'rng' | 'los') => {
+    const delta = deltaOfKey(key);
+    return preview && delta ? <CoreDeltaParts parts={delta.parts} /> : undefined;
+  };
   return (
     <div className="ud-stat-grid">
       <StatTile
@@ -219,6 +217,7 @@ export function CatalogStats({
         stat="hp"
         label="生命值"
         value={valueOf('hp', u.hp, true)}
+        deltas={deltasOf('hp')}
         sub={preview ? previewSub(deltaOfKey('hp')) : <EliteDelta n={elite ? u.hp - base.hp : undefined} hp />}
       />
       <StatTile
@@ -226,6 +225,7 @@ export function CatalogStats({
         stat="atk"
         label={u.id === 331 ? '攻击力（展开态）' : '攻击力'}
         value={valueOf('atk', u.atk)}
+        deltas={deltasOf('atk')}
         sub={
           preview ? (
             previewSub(deltaOfKey('atk'), meleeForm ? '近战攻击' : undefined)
@@ -241,6 +241,7 @@ export function CatalogStats({
         stat="ma"
         label={u.id === 331 ? '近战护甲（打包态）' : '近战护甲'}
         value={valueOf('ma', u.ma)}
+        deltas={deltasOf('ma')}
         sub={preview ? previewSub(deltaOfKey('ma')) : <EliteDelta n={elite ? u.ma - base.ma : undefined} />}
       />
       <StatTile
@@ -248,6 +249,7 @@ export function CatalogStats({
         stat="pa"
         label={u.id === 331 ? '穿刺护甲（打包态）' : '穿刺护甲'}
         value={valueOf('pa', u.pa)}
+        deltas={deltasOf('pa')}
         sub={preview ? previewSub(deltaOfKey('pa')) : <EliteDelta n={elite ? u.pa - base.pa : undefined} />}
       />
       <StatTile
@@ -255,6 +257,7 @@ export function CatalogStats({
         stat="spd"
         label={u.id === 331 ? '移动速度（打包态）' : '移动速度'}
         value={valueOf('spd', u.spd)}
+        deltas={deltasOf('spd')}
         sub={preview ? previewSub(deltaOfKey('spd')) : <EliteDelta n={elite ? u.spd - base.spd : undefined} />}
       />
       <StatTile
@@ -262,6 +265,7 @@ export function CatalogStats({
         stat="rng"
         label={u.id === 331 ? '射程（展开态）' : '射程'}
         value={valueOf('rng', u.rng)}
+        deltas={deltasOf('rng')}
         sub={rangeSub}
         action={<RangeHelp u={u} />}
       />
@@ -270,6 +274,7 @@ export function CatalogStats({
         stat="los"
         label="视野"
         value={valueOf('los', u.los)}
+        deltas={deltasOf('los')}
         sub={preview ? previewSub(deltaOfKey('los')) : <EliteDelta n={elite ? u.los - base.los : undefined} />}
       />
       <p className="ud-timing-head">{preview ? preview.timingHeading : '攻击节奏（目录基础值）'}</p>

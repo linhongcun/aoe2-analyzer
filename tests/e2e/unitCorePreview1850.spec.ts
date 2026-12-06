@@ -23,11 +23,39 @@ async function selectMode(page: Page, name: '文明加成' | '帝王满科技') 
   await expect(mode(page, name)).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-t="unit-core-footer"]')).toBeVisible();
 }
-async function expectDelta(page: Page, key: string, value: string, delta: string) {
+type DeltaSource = 'age-auto' | 'civ' | 'own-team' | 'tech';
+
+async function expectDelta(page: Page, key: string, value: string, expected: readonly { source: DeltaSource; text: string }[]) {
   const tile = stat(page, key);
   await expect(tile.locator('.ud-stat-val .num').first()).toHaveText(value);
-  await expect(tile.locator('.ud-stat-val .ud-core-delta')).toHaveText(delta);
-  await expect(tile.locator('.ud-stat-val .ud-core-delta')).toHaveCount(1);
+  await expect(tile.locator('.ud-stat-val .ud-core-delta')).toHaveCount(0);
+  const pills = tile.locator('.ud-core-deltas .ud-core-delta');
+  await expect(pills).toHaveCount(expected.length);
+  for (let i = 0; i < expected.length; i++) {
+    await expect(pills.nth(i)).toHaveAttribute('data-source', expected[i]!.source);
+    await expect(pills.nth(i)).toHaveText(expected[i]!.text);
+  }
+}
+async function assertDeltasInsideTile(page: Page) {
+  const overflow = await page.locator('#unit-core .ud-stat').evaluateAll((tiles) => {
+    const bad: { stat: string; text: string; deltaRight: number; tileRight: number }[] = [];
+    for (const tile of tiles) {
+      const tileRight = tile.getBoundingClientRect().right;
+      for (const delta of tile.querySelectorAll('.ud-core-delta')) {
+        const deltaRight = delta.getBoundingClientRect().right;
+        if (deltaRight > tileRight + 1) {
+          bad.push({
+            stat: tile.getAttribute('data-stat') ?? '',
+            text: delta.textContent?.trim() ?? '',
+            deltaRight: Math.round(deltaRight * 10) / 10,
+            tileRight: Math.round(tileRight * 10) / 10,
+          });
+        }
+      }
+    }
+    return bad;
+  });
+  expect(overflow).toEqual([]);
 }
 async function assertNoNwWrap(page: Page) {
   const wrapped = await page.locator('#unit-core .nw').evaluateAll((els) =>
@@ -46,6 +74,7 @@ async function expectCoreTargets(page: Page) {
   const small = await page.locator('#unit-core button, #unit-core a').evaluateAll((els) =>
     els
       .filter((el) => {
+        if (el.tagName === 'A' && el.closest('.ud-rof-diff, .ud-charge-source')) return false;
         const r = el.getBoundingClientRect();
         const st = getComputedStyle(el);
         return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' && (r.width < 43.5 || r.height < 43.5);
@@ -74,24 +103,30 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(mode(page, '文明加成')).toHaveAttribute('tabindex', '0');
     await expect(mode(page, '基础属性')).toHaveAttribute('tabindex', '-1');
     await expect(page.locator('[data-t="unit-core-agebar"]')).toBeVisible();
-    await expectDelta(page, 'rng', '6', '+1');
-    await expectDelta(page, 'los', '8', '+1');
+    await expectDelta(page, 'rng', '6', [{ source: 'civ', text: '文明被动 +1' }]);
+    await expectDelta(page, 'los', '8', [{ source: 'civ', text: '文明被动 +1' }]);
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('步弓手在城堡/帝王时代的射程 +1/+2');
 
     await page.locator('#unit-core [data-age="4"]').click();
-    await expectDelta(page, 'rng', '7', '+2');
-    await expectDelta(page, 'los', '9', '+2');
+    await expectDelta(page, 'rng', '7', [{ source: 'civ', text: '文明被动 +2' }]);
+    await expectDelta(page, 'los', '9', [{ source: 'civ', text: '文明被动 +2' }]);
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator('#unit-core [data-age="3"]')).toBeFocused();
-    await expectDelta(page, 'rng', '6', '+1');
+    await expectDelta(page, 'rng', '6', [{ source: 'civ', text: '文明被动 +1' }]);
 
     await selectMode(page, '帝王满科技');
     await expect(page.locator('[data-t="unit-core-full-bar"]')).toContainText('帝王时代 · 已计入不列颠全部 8 项生效科技（不含征招与未建模机制）');
-    await expectDelta(page, 'atk', '10', '+4');
-    await expectDelta(page, 'ma', '3', '+3');
-    await expectDelta(page, 'pa', '4', '+4');
-    await expectDelta(page, 'rng', '11', '+6');
-    await expectDelta(page, 'los', '13', '+6');
+    await expectDelta(page, 'atk', '10', [{ source: 'tech', text: '科技 +4' }]);
+    await expectDelta(page, 'ma', '3', [{ source: 'tech', text: '科技 +3' }]);
+    await expectDelta(page, 'pa', '4', [{ source: 'tech', text: '科技 +4' }]);
+    await expectDelta(page, 'rng', '11', [
+      { source: 'civ', text: '文明被动 +2' },
+      { source: 'tech', text: '科技 +4' },
+    ]);
+    await expectDelta(page, 'los', '13', [
+      { source: 'civ', text: '文明被动 +2' },
+      { source: 'tech', text: '科技 +4' },
+    ]);
     await expect(page.locator('.ud-core-tech-chip')).toHaveCount(8);
     for (const name of ['箭羽', '射手软甲', '锥子箭', '射手皮甲', '英皇侍卫', '化学', '护腕', '射手锁甲']) {
       await expect(page.locator('.ud-core-tech-chip', { hasText: name })).toHaveCount(1);
@@ -103,13 +138,19 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page).toHaveURL(/#\/unit\/530/);
     await expect(mode(page, '帝王满科技')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-t="unit-core-agebar"]')).toHaveCount(0);
-    await expectDelta(page, 'atk', '11', '+4');
-    await expectDelta(page, 'rng', '12', '+6');
+    await expectDelta(page, 'atk', '11', [{ source: 'tech', text: '科技 +4' }]);
+    await expectDelta(page, 'rng', '12', [
+      { source: 'civ', text: '文明被动 +2' },
+      { source: 'tech', text: '科技 +4' },
+    ]);
     await expect(stat(page, 'hp').locator('.ud-stat-val')).toContainText('40');
     await page.locator('[role="radiogroup"][aria-label="普通或精锐"]').getByRole('radio', { name: '普通' }).click();
     await expect(page).toHaveURL(/#\/unit\/8/);
     await expect(mode(page, '帝王满科技')).toHaveAttribute('aria-checked', 'true');
-    await expectDelta(page, 'rng', '11', '+6');
+    await expectDelta(page, 'rng', '11', [
+      { source: 'civ', text: '文明被动 +2' },
+      { source: 'tech', text: '科技 +4' },
+    ]);
   });
 
   test('AC02 多文明引导、地址同步、不可训练拦截与一键切回', async ({ page }) => {
@@ -131,8 +172,8 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page.locator('[data-t="unit-core-civ-badge"]')).toContainText('法兰克');
     await expect(page.locator('#unit-core-title')).toBeFocused();
     await expect(page.locator('[data-t="unit-core-footer"]')).toBeVisible();
-    await expectDelta(page, 'hp', '120', '+20');
-    await expectDelta(page, 'los', '6', '+2');
+    await expectDelta(page, 'hp', '120', [{ source: 'civ', text: '文明被动 +20' }]);
+    await expectDelta(page, 'los', '6', [{ source: 'own-team', text: '本方团队 +2' }]);
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('骑乘单位从封建时代开始生命值 +20%');
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('骑士系视野 +2');
 
@@ -170,28 +211,30 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(page.locator('[data-t="unit-core-cannot-train"]')).toHaveCount(0);
     await expect(mode(page, '帝王满科技')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-t="unit-core-full-bar"]')).toContainText('已计入不列颠全部 8 项生效科技');
-    await expectDelta(page, 'rng', '11', '+6');
+    await expectDelta(page, 'rng', '11', [
+      { source: 'civ', text: '文明被动 +2' },
+      { source: 'tech', text: '科技 +4' },
+    ]);
   });
 
   test('AC02 minr 实时投影：印加归零且罗马团队加成文明态不为空', async ({ page }) => {
     await openAt(page, '/unit/6?civ=Incas', 'light');
     await selectMode(page, '帝王满科技');
-    await expect(page.locator('.ud-core-extended')).toContainText('最小射程 0 -1 基础 1');
+    await expect(page.locator('.ud-core-extended')).toContainText('最小射程 0 科技 -1 基础 1');
     await expect(stat(page, 'rng').locator('.ud-stat-sub')).not.toContainText('最小射程 1');
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('安第斯弹弓');
 
     await openAt(page, '/unit/279?civ=Romans', 'light');
     await selectMode(page, '文明加成');
     await expect(stat(page, 'rng').locator('.ud-stat-sub')).toContainText('最小射程 1');
-    await expect(page.locator('.ud-core-extended')).toContainText('最小射程 1 -1 基础 2');
+    await expect(page.locator('.ud-core-extended')).toContainText('最小射程 1 本方团队 -1 基础 2');
     await expect(page.locator('[data-t="unit-core-empty"]')).toHaveCount(0);
     await expect(page.locator('[data-t="unit-core-age-auto-note"]')).toHaveCount(0);
     await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('降低蝎式弩的最小射程');
     await expect(page.locator('.ud-core-warn-pill', { hasText: '直线穿透' })).toBeVisible();
     await selectMode(page, '帝王满科技');
     await expect(stat(page, 'rng').locator('.ud-stat-sub')).toContainText('最小射程 1 · 基础 7');
-    await expect(page.locator('#unit-core [data-stat="rof"] .ud-stat-val')).toContainText('2.7 秒');
-    await expect(page.locator('#unit-core [data-stat="rof"] .ud-core-delta')).toHaveText('-0.9 秒');
+    await expectDelta(page, 'rof', '2.7 秒', [{ source: 'tech', text: '科技 -0.9 秒' }]);
     await expect(page.locator('#unit-core [data-stat="rof"] .ud-stat-sub')).toContainText('基础 3.6 秒');
   });
 
@@ -220,14 +263,15 @@ test.describe('issue 1850 核心属性三态切换', () => {
     );
     await expect(page.locator('[data-t="unit-core-age-auto-note"]')).toContainText('可点击上方「帝王」查看高时代被动');
     await page.locator('#unit-core [data-age="4"]').click();
-    await expectDelta(page, 'atk', '10', '+2');
+    await expectDelta(page, 'atk', '10', [{ source: 'civ', text: '文明被动 +2' }]);
 
     await openAt(page, '/unit/763', 'light');
     const baseCost = await page.locator('[data-t="catalog-cost"]').innerText();
     await selectMode(page, '帝王满科技');
     await expect(page.locator('[data-t="catalog-cost"]')).toHaveText(baseCost, { useInnerText: true });
-    await expect(page.locator('#unit-core [data-stat="rof"] .ud-core-delta.is-good')).toHaveText('-0.29 秒');
-    await expect(page.locator('.ud-core-extended')).toContainText('准确度 100% +20% 基础 80%');
+    await expectDelta(page, 'rof', '1.61 秒', [{ source: 'tech', text: '科技 -0.29 秒' }]);
+    await expect(page.locator('#unit-core [data-stat="rof"] .ud-core-delta.is-good')).toHaveText('科技 -0.29 秒');
+    await expect(page.locator('.ud-core-extended')).toContainText('准确度 100% 科技 +20% 基础 80%');
     await expect(page.locator('.ud-core-extended')).toContainText('单兵有效训练价');
     await expect(page.locator('.ud-core-extended')).toContainText('39 木材');
     await expect(page.locator('.ud-core-extended')).toContainText('39 黄金');
@@ -236,9 +280,9 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await openAt(page, '/unit/545?civ=Saracens', 'light');
     await selectMode(page, '文明加成');
     await page.locator('#unit-core [data-age="1"]').click();
-    await expect(page.locator('.ud-core-extended')).toContainText('运输载量 40 +20 基础 20');
+    await expect(page.locator('.ud-core-extended')).toContainText('运输载量 40 文明被动 +20 基础 20');
     await page.locator('#unit-core [data-age="4"]').click();
-    await expect(page.locator('.ud-core-extended')).toContainText('运输载量 55 +35 基础 20');
+    await expect(page.locator('.ud-core-extended')).toContainText('运输载量 55 通用升时代 +15 文明被动 +20 基础 20');
 
     await openAt(page, '/unit/1234', 'light');
     await selectMode(page, '帝王满科技');
@@ -278,7 +322,7 @@ test.describe('issue 1850 核心属性三态切换', () => {
     await expect(stat(page, 'rng').locator('.ud-stat-val')).toContainText('5');
     hold = false;
     await expect(page.locator('[data-t="unit-core-footer"]')).toBeVisible({ timeout: 5000 });
-    await expectDelta(page, 'rng', '6', '+1');
+    await expectDelta(page, 'rng', '6', [{ source: 'civ', text: '文明被动 +1' }]);
 
     fail = true;
     await page.goto('about:blank');
@@ -289,7 +333,7 @@ test.describe('issue 1850 核心属性三态切换', () => {
     fail = false;
     await page.locator('[data-t="unit-core-trees-error"] button').click();
     await expect(page.locator('[data-t="unit-core-footer"]')).toBeVisible();
-    await expectDelta(page, 'hp', '120', '+20');
+    await expectDelta(page, 'hp', '120', [{ source: 'civ', text: '文明被动 +20' }]);
   });
 
   test('AC01/AC04 1280、390、360 × 浅深主题零溢出、数字零折行、44px 热区与 Axe', async ({ page }) => {
@@ -335,6 +379,148 @@ test.describe('issue 1850 核心属性三态切换', () => {
     for (const key of ['hp', 'atk']) {
       const bottom = await stat(page, key).evaluate((el) => el.getBoundingClientRect().bottom);
       expect(bottom, key).toBeLessThanOrEqual(844);
+    }
+  });
+});
+
+test.describe('issue 1932 核心属性通用升时代与文明加成来源拆解', () => {
+  test('AC1–AC3 撒克逊扈从部队、缅甸民兵与蒙古斥候骑兵原位来源拆解', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // AC1：撒克逊普通扈从部队（2705）
+    await openAt(page, '/unit/2705', 'light');
+    await expect(page.locator('#unit-core .ud-core-delta')).toHaveCount(0);
+    await selectMode(page, '文明加成');
+    await expectDelta(page, 'los', '9', [{ source: 'age-auto', text: '通用升时代 +2' }]);
+    await expect(stat(page, 'los').locator('.ud-stat-sub')).toContainText('基础 7');
+    await expect(stat(page, 'los').locator('.ud-core-delta.is-src-civ')).toHaveCount(0);
+    for (const key of ['hp', 'atk', 'ma', 'pa', 'spd', 'rng'] as const) {
+      await expect(stat(page, key).locator('.ud-core-delta'), key).toHaveCount(0);
+    }
+    await expect(page.locator('[data-t="unit-core-age-auto-note"]')).toBeVisible();
+    await expect(page.locator('[data-t="unit-core-sources"]')).toContainText('视野 +2');
+
+    // AC2：缅甸民兵（74）
+    await openAt(page, '/unit/74?civ=Burmese', 'light');
+    await selectMode(page, '文明加成');
+    await page.locator('#unit-core [data-age="2"]').click();
+    await expectDelta(page, 'atk', '5', [{ source: 'civ', text: '文明被动 +1' }]);
+    await expectDelta(page, 'los', '6', [{ source: 'age-auto', text: '通用升时代 +2' }]);
+    await page.locator('#unit-core [data-age="1"]').click();
+    await expect(page.locator('#unit-core .ud-core-delta')).toHaveCount(0);
+    await expect(page.locator('[data-t="unit-core-empty"]')).toBeVisible();
+
+    // AC3：蒙古斥候骑兵（448）
+    await openAt(page, '/unit/448?civ=Mongols', 'light');
+    await selectMode(page, '文明加成');
+    await page.locator('#unit-core [data-age="2"]').click();
+    await expectDelta(page, 'los', '8', [
+      { source: 'age-auto', text: '通用升时代 +2' },
+      { source: 'own-team', text: '本方团队 +2' },
+    ]);
+    await expect(stat(page, 'los').locator('.ud-stat-sub')).toContainText('基础 4');
+    await expectDelta(page, 'atk', '5', [{ source: 'age-auto', text: '通用升时代 +2' }]);
+    await expectDelta(page, 'spd', '1.55', [{ source: 'age-auto', text: '通用升时代 +0.35' }]);
+    await page.locator('#unit-core [data-age="3"]').click();
+    await expectDelta(page, 'los', '10', [
+      { source: 'age-auto', text: '通用升时代 +4' },
+      { source: 'own-team', text: '本方团队 +2' },
+    ]);
+    await page.locator('#unit-core [data-age="4"]').click();
+    await expectDelta(page, 'los', '12', [
+      { source: 'age-auto', text: '通用升时代 +6' },
+      { source: 'own-team', text: '本方团队 +2' },
+    ]);
+  });
+
+  test('AC4–AC5 帝王满科技四类来源同屏、无时代条单位、延伸双源与减益红标', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // AC4：撒克逊扈从部队满科技
+    await openAt(page, '/unit/2705', 'light');
+    await selectMode(page, '帝王满科技');
+    await expectDelta(page, 'los', '12', [
+      { source: 'age-auto', text: '通用升时代 +2' },
+      { source: 'tech', text: '科技 +3' },
+    ]);
+
+    // AC4：蒙古斥候骑兵满科技同屏覆盖四类来源
+    await openAt(page, '/unit/448?civ=Mongols', 'light');
+    await selectMode(page, '帝王满科技');
+    await expectDelta(page, 'hp', '78.54', [
+      { source: 'civ', text: '文明被动 +13.54' },
+      { source: 'tech', text: '科技 +20' },
+    ]);
+    await expectDelta(page, 'atk', '9', [
+      { source: 'age-auto', text: '通用升时代 +2' },
+      { source: 'tech', text: '科技 +4' },
+    ]);
+    await expectDelta(page, 'spd', '1.7', [
+      { source: 'age-auto', text: '通用升时代 +0.35' },
+      { source: 'tech', text: '科技 +0.15' },
+    ]);
+    await expectDelta(page, 'los', '12', [
+      { source: 'age-auto', text: '通用升时代 +6' },
+      { source: 'own-team', text: '本方团队 +2' },
+    ]);
+
+    // AC4：蒙古突骑满科技攻击间隔双源
+    await openAt(page, '/unit/11', 'light');
+    await selectMode(page, '帝王满科技');
+    await expectDelta(page, 'rof', '1.43 秒', [
+      { source: 'civ', text: '文明被动 -0.42 秒' },
+      { source: 'tech', text: '科技 -0.25 秒' },
+    ]);
+
+    // AC5：帝王原生无时代条单位（蒙古翼骑兵 441）
+    await openAt(page, '/unit/441?civ=Mongols', 'light');
+    await selectMode(page, '文明加成');
+    await expect(page.locator('[data-t="unit-core-agebar"]')).toHaveCount(0);
+    await expectDelta(page, 'los', '12', [
+      { source: 'age-auto', text: '通用升时代 +6' },
+      { source: 'own-team', text: '本方团队 +2' },
+    ]);
+
+    // AC5：阿兹特克鹰斥候城堡训练时间双源延伸行
+    await openAt(page, '/unit/751?civ=Aztecs', 'light');
+    await selectMode(page, '文明加成');
+    await page.locator('#unit-core [data-age="3"]').click();
+    await expect(page.locator('.ud-core-extended')).toContainText('训练时间 30.4 秒 通用升时代 -9.6 秒 文明被动 -6 秒 基础 46 秒');
+
+    // AC5：马普切长矛兵封建训练时间减益红标
+    await openAt(page, '/unit/93?civ=Mapuche', 'light');
+    await selectMode(page, '文明加成');
+    await page.locator('#unit-core [data-age="2"]').click();
+    const badPill = page.locator('.ud-core-extended .ud-core-delta[data-source="civ"][data-tone="bad"]');
+    await expect(badPill).toHaveCount(1);
+    await expect(badPill).toHaveText('文明被动 +25.3 秒');
+  });
+
+  test('AC6 四宽 × 浅深双主题零溢出、格内不超宽、零折行、热区与 Axe WCAG AA', async ({ page }) => {
+    const scenarios = [
+      { route: '/unit/2705', modeName: '文明加成' as const },
+      { route: '/unit/448?civ=Mongols', modeName: '帝王满科技' as const },
+    ];
+    for (const [width, height] of [
+      [1280, 800],
+      [768, 1024],
+      [390, 844],
+      [360, 760],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const theme of ['light', 'dark'] as const) {
+        for (const item of scenarios) {
+          await openAt(page, item.route, theme);
+          await expect(page.locator('#unit-core .ud-core-delta')).toHaveCount(0);
+          await selectMode(page, item.modeName);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${item.route}@${width}/${theme}`).toBeLessThanOrEqual(0);
+          await assertDeltasInsideTile(page);
+          await assertNoNwWrap(page);
+          await expectCoreTargets(page);
+          const axe = await new AxeBuilder({ page }).include('#unit-core').withTags(['wcag2a', 'wcag2aa']).analyze();
+          expect(axe.violations, `${item.route}@${width}/${theme}: ${JSON.stringify(axe.violations)}`).toEqual([]);
+        }
+      }
     }
   });
 });
