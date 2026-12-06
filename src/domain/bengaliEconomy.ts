@@ -1,6 +1,5 @@
 /** Issue197: only the reviewed Bengali age family, never a general Type7 interpreter. */
-import validateSpawn from '../content/schema/compiled/wei-spawn.mjs';
-import type { WeiSpawnContext } from './weiEconomy';
+import { isWeiSpawnContext, type WeiSpawnContext } from './weiEconomy';
 import { AGE_TECH_IDS } from './gameIds';
 
 /** The existing structural schema is shared; Bengali and Wei semantics stay separate. */
@@ -43,7 +42,14 @@ export function bengaliRewardFamily(rows: readonly Row[] | undefined): BengaliRe
     if (found.length !== 1) return null;
     const row = found[0]!,
       s = row.ageSpawn;
-    if (row.source !== 'bonus' || row.age !== age || row.requires?.length !== 2 || row.requires[0] !== trigger || row.requires[1] !== 639 || !validateSpawn(s))
+    if (
+      row.source !== 'bonus' ||
+      row.age !== age ||
+      row.requires?.length !== 2 ||
+      row.requires[0] !== trigger ||
+      row.requires[1] !== 639 ||
+      !isWeiSpawnContext(s)
+    )
       return null;
     if (
       s.effectId !== 866 ||

@@ -1,7 +1,5 @@
 import raw from '../../data/game/construction.json';
-import validateConstruction from '../content/schema/compiled/construction.mjs';
 import { constructionReferenceProblems } from '../content/schema/policy.mjs';
-import { readValidatedJson } from './validatedJson';
 
 interface Command {
   Type: number;
@@ -38,8 +36,27 @@ export interface CompactConstructionData extends Omit<ConstructionData, 'civs'> 
   civs: Record<string, { units: number; automatic: number; tree: Command[]; team: Command[] }>;
 }
 
+function isCompactConstructionData(value: unknown): value is CompactConstructionData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    !!v.meta &&
+    typeof v.meta === 'object' &&
+    !!v.buildings &&
+    typeof v.buildings === 'object' &&
+    !!v.research &&
+    typeof v.research === 'object' &&
+    Array.isArray(v.unitSets) &&
+    Array.isArray(v.automaticSets) &&
+    !!v.civs &&
+    typeof v.civs === 'object' &&
+    !Array.isArray(v.civs)
+  );
+}
+
 export function parseConstructionData(value: unknown): ConstructionData {
-  const data = readValidatedJson(value, validateConstruction, '多人施工');
+  if (!isCompactConstructionData(value)) throw new Error('数据校验失败（多人施工）：顶层结构无效');
+  const data = value;
   const invalidReference = constructionReferenceProblems(data)[0];
   if (invalidReference) throw new Error(`数据校验失败（多人施工）：${invalidReference.path} ${invalidReference.message}`);
   return {

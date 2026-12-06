@@ -1,10 +1,8 @@
 /**
  * issue 1656：脚本驱动 / 无标准位掩码的未建模战斗机制元数据边界（纯函数，无 core.ts 静态依赖）。
- * 所有单位与科技 ID 均来自经预编译 JSON Schema 校验的 data/game/scripted_unmodeled_mechanisms.json。
+ * 所有单位与科技 ID 均来自经构建期 JSON Schema（npm run content:check -- --strict）校验的 data/game/scripted_unmodeled_mechanisms.json。
  */
 import raw from '../../data/game/scripted_unmodeled_mechanisms.json';
-import validate from '../content/schema/compiled/scripted-unmodeled-mechanisms.mjs';
-import { readValidatedJson } from '../data/validatedJson';
 import type { Tech, Unit } from './types';
 
 export type ScriptedUnmodeledKind = 'kill-scaling' | 'aura' | 'on-hit' | 'damaged-bonus' | 'regen' | 'death-explosion';
@@ -51,7 +49,7 @@ export interface ScriptedDetectedMechanism {
 
 const SHIP_ARMOR_CLASS = 16;
 
-export const SCRIPTED_UNMODELED_DATA: ScriptedUnmodeledData = readValidatedJson(raw, validate, '脚本驱动未建模机制清单');
+export const SCRIPTED_UNMODELED_DATA: ScriptedUnmodeledData = raw as unknown as ScriptedUnmodeledData;
 
 const TECH_BY_EN = new Map<string, ScriptedTechMechanismEntry>(SCRIPTED_UNMODELED_DATA.techs.map((entry) => [entry.techEn, entry]));
 

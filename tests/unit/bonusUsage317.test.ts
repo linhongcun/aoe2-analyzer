@@ -87,7 +87,7 @@ const inputsHash = () =>
     ].map((f) => readFileSync(fileURLToPath(new URL(`../../src/domain/${f}`, import.meta.url)), 'utf8')),
     readFileSync(fileURLToPath(new URL('../../data/game/construction.json', import.meta.url)), 'utf8'),
     readFileSync(fileURLToPath(new URL('../../src/data/construction.ts', import.meta.url)), 'utf8'),
-    readFileSync(fileURLToPath(new URL('../../src/content/schema/compiled/wei-spawn.mjs', import.meta.url)), 'utf8'),
+    readFileSync(fileURLToPath(new URL('../../data/schemas/wei-spawn.json', import.meta.url)), 'utf8'),
   );
 type Snap = { inputs: string; firstChanged: Record<string, string | null> };
 const UPDATE = !!process.env.UPDATE_BONUS317;

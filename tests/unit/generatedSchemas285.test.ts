@@ -49,14 +49,18 @@ const structureMutations: Mutation[] = [
   { file: 'eco', path: ['civEco', 'Armenians', 0, 'effects', 0, 'kind'], value: 'attr' },
   { file: 'garrison', path: ['units', '109', 'capacity'], value: '15' },
   { file: 'garrison_general', path: ['civs', 'Khmer', 'baseOverrides', '70', 'resourceCapacity'], value: '0' },
+  { file: 'garrison_healing', path: ['hostIds'], value: ['109'] },
   { file: 'garrison_techs', path: ['techs', '10'], value: 1 },
   { file: 'garrison_hosts', path: [0], value: 109.5 },
+  { file: 'construction', path: ['civs', 'Franks', 'units'], value: -1 },
   { file: 'market', path: ['engine', 'rounding'], value: 'ceil' },
   { file: 'relic_income', path: ['audit', 'monasteries', '1806', 'tasks', 0, 'work_value_1'], value: '1' },
   { file: 'generate_resource', path: ['modifiers', 0, 'op'], value: 'add' },
   { file: 'catalog-introductions', path: ['techs', '3'], value: 'release-1' },
   { file: 'mapCatalog', path: ['maps', 0, 'preview', 'sourceUrl'], value: 'file:///cache/map.webp' },
+  { file: 'mapModels', path: ['meta', 'schemaVersion'], value: 1 },
   { file: 'mapPreviews', path: ['arabia', 'width'], value: 0 },
+  { file: 'page-metadata', path: ['/', 'title'], value: 123 },
   { file: 'search-py', path: ['市场买卖', 'py'], value: '123' },
   { file: 'siege', path: ['attackerTechs', '377', 'verified'], value: false },
   { file: 'siege', path: ['ageAutoBuildings', '117', 'age'], value: 5 },
@@ -73,7 +77,6 @@ describe('#285 生成数据保留各领域的精确结构', () => {
     expect(validate(file, original).valid).toBe(true);
     expect(validate(file, rewrite(original, path, value)).valid).toBe(false);
   });
-
 
   it('空的 relic 审计分支仍有结构定义，未知 task 字段不能溜过', () => {
     const file = 'relic_income';

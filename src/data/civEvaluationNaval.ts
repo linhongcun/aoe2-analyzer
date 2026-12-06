@@ -1,20 +1,45 @@
 /**
  * Issue 1565: On-demand per-age lazy loader for all 3 independent naval evaluation slices.
  * Dynamically imported by useNavalEvaluation.ts so default land #/compare bundles 0 bytes
- * of naval JSON URLs or the standalone civ-evaluation-naval Ajv validator.
+ * of naval JSON URLs (full JSON Schema is enforced at build time by npm run content:check -- --strict).
  */
 import navalA2Url from '../../data/game/civ_evaluation_naval_a2.json?url';
 import navalA3Url from '../../data/game/civ_evaluation_naval_a3.json?url';
 import navalA4Url from '../../data/game/civ_evaluation_naval_a4.json?url';
-import validate from '../content/schema/compiled/civ-evaluation-naval.mjs';
 import { navalSliceKey, type EvalAge, type NavalEvalSliceKey, type NavalEvaluationData } from '../domain/civEvaluationTypes';
-import { readValidatedJson } from './validatedJson';
 
 const NAVAL_SLICE_URLS: Readonly<Record<NavalEvalSliceKey, string>> = {
   naval_a4: navalA4Url,
   naval_a3: navalA3Url,
   naval_a2: navalA2Url,
 };
+
+function assertNavalEvaluationPayload(value: unknown, expectedAge: EvalAge): NavalEvaluationData {
+  const v = value as {
+    schemaVersion?: unknown;
+    meta?: { slice?: { age?: unknown; goldState?: unknown; theater?: unknown } };
+    axes?: unknown;
+    civs?: unknown;
+  } | null;
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    v.schemaVersion !== 1 ||
+    !v.meta ||
+    typeof v.meta !== 'object' ||
+    v.meta.slice?.age !== expectedAge ||
+    v.meta.slice?.goldState !== 'full' ||
+    v.meta.slice?.theater !== 'naval' ||
+    !Array.isArray(v.axes) ||
+    !v.civs ||
+    typeof v.civs !== 'object' ||
+    Array.isArray(v.civs)
+  ) {
+    throw new Error('数据校验失败（海战能力评估数据）：切片结构或 schemaVersion 无效');
+  }
+  return v as NavalEvaluationData;
+}
 
 const pending = new Map<NavalEvalSliceKey, Promise<NavalEvaluationData>>();
 const resolved = new Map<NavalEvalSliceKey, NavalEvaluationData>();
@@ -47,7 +72,7 @@ export function loadNavalEvaluation(age: EvalAge = 4, reload = false): Promise<N
   const request = fetch(NAVAL_SLICE_URLS[key])
     .then(async (response) => {
       if (!response.ok) throw new Error('海战能力评估数据读取失败');
-      const parsed = readValidatedJson(await response.json(), validate, '海战能力评估数据');
+      const parsed = assertNavalEvaluationPayload(await response.json(), age);
       if (pending.get(key) === request) {
         pending.delete(key);
         resolved.set(key, parsed);

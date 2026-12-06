@@ -217,10 +217,10 @@ describe('Issue 1951 AC1：Schema v2、四规模排位强约束与全量 fail-cl
     badGoldAcross.maps.find((m) => m.matchSize === '4v4')!.goldPositionSamples!.samples[1]!.enemyFacingGateWallAcrossTiles = 99;
     expect(() => parseMapModelsData(badGoldAcross)).toThrow(/隔墙距离/);
 
-    // 11. modeled_estimate 缺 assumptions
+    // 11. modeled_estimate 缺 assumptions（构建期 Schema 拒收）
     const noAssump = clone() as { maps: { matchSize: string; spatialRoutes: { metric: { provenance: Record<string, unknown> } }[] }[] };
     delete noAssump.maps.find((m) => m.matchSize === '2v2')!.spatialRoutes[0]!.metric.provenance.assumptions;
-    expect(() => parseMapModelsData(noAssump)).toThrow(/数据.*校验/);
+    expect(validateDocument('data/game/mapModels.json', noAssump).valid).toBe(false);
 
     // 12. 团战路线 typical 偏离样本中位数
     const tamperedMedian = clone() as { maps: { matchSize: string; spatialRoutes: { metric: { range: { typical: number } } }[] }[] };
@@ -232,14 +232,14 @@ describe('Issue 1951 AC1：Schema v2、四规模排位强约束与全量 fail-cl
     earlyCal.maps.find((m) => m.matchSize === '3v3')!.spatialRoutes[0]!.metric.samples.isMultiSeedCalibrated = true;
     expect(() => parseMapModelsData(earlyCal)).toThrow(/30/);
 
-    // 14. publicText 泄露 SHA / 内部路径
+    // 14. publicText 泄露 SHA / 内部路径（构建期 Schema 拒收）
     const leakSha = clone() as { maps: { matchSize: string; zones: { center: { neutralMinesNote: string } } }[] };
     leakSha.maps.find((m) => m.matchSize === '2v2')!.zones.center.neutralMinesNote = '详见 SHA256: a128a11d75';
-    expect(() => parseMapModelsData(leakSha)).toThrow(/数据.*校验/);
+    expect(validateDocument('data/game/mapModels.json', leakSha).valid).toBe(false);
 
     const leakPath = clone() as { maps: { matchSize: string; zones: { center: { relicPlacementNote: string } } }[] };
     leakPath.maps.find((m) => m.matchSize === '4v4')!.zones.center.relicPlacementNote = '见 data/game/mapModels.json';
-    expect(() => parseMapModelsData(leakPath)).toThrow(/数据.*校验/);
+    expect(validateDocument('data/game/mapModels.json', leakPath).valid).toBe(false);
   });
 });
 

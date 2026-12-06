@@ -37,8 +37,7 @@
     "release": "node scripts/release.mjs",
     "metadata:check": "node scripts/page_metadata.mjs --check",
     "unused:check": "ts-prune --project tsconfig.json",
-    "content:check": "node scripts/check-content.mjs",
-    "content:validators": "node scripts/compile-json-validators.mjs"
+    "content:check": "node scripts/check-content.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.54.0",

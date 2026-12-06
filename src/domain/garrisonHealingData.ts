@@ -1,7 +1,5 @@
 /** 驻军回血轻量数据与建筑治疗资格规则（零 trees / garrisonGeneral 依赖，供详情页冷载隔离使用；issue 1760）。 */
 import raw from '../../data/game/garrison_healing.json';
-import validateHealing from '../content/schema/compiled/garrison-healing.mjs';
-import { readValidatedJson } from '../data/validatedJson';
 
 interface HealingObject {
   hp: number;
@@ -19,7 +17,7 @@ export interface GarrisonHealingData {
   hostIds: number[];
 }
 
-export const GARRISON_HEALING_DATA: GarrisonHealingData = readValidatedJson(raw, validateHealing, '驻军回血');
+export const GARRISON_HEALING_DATA: GarrisonHealingData = raw as unknown as GarrisonHealingData;
 
 const HEALING_HOST_SET: ReadonlySet<number> = new Set(
   GARRISON_HEALING_DATA.hostIds.filter((id) => {

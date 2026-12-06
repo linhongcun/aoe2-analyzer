@@ -1,7 +1,8 @@
 /**
  * Issue 1563 / Issue 1564: On-demand per-slice lazy loader for all 6 land evaluation snapshots.
- * Uses ?url + fetch() + precompiled Ajv standalone validator so #/compare never bundles
- * trees/effects/eco/garrison_general or the evaluation JSON payloads into JS chunks.
+ * Uses ?url + fetch() + lightweight entry guard (full JSON Schema is enforced at build time by
+ * npm run content:check -- --strict) so #/compare never bundles trees/effects/eco/garrison_general
+ * or the evaluation JSON payloads into JS chunks.
  */
 import { useEffect, useState } from 'react';
 import evalA2FullUrl from '../../data/game/civ_evaluation_a2_full.json?url';
@@ -10,9 +11,7 @@ import evalA3FullUrl from '../../data/game/civ_evaluation_a3_full.json?url';
 import evalA3NoneUrl from '../../data/game/civ_evaluation_a3_none.json?url';
 import evalA4NoneUrl from '../../data/game/civ_evaluation_a4_none.json?url';
 import evalA4FullUrl from '../../data/game/civ_evaluation.json?url';
-import validate from '../content/schema/compiled/civ-evaluation.mjs';
 import { DEFAULT_LAND_SLICE, landSliceKey, type CivEvaluationData, type EvalAge, type GoldState, type LandEvalSliceKey } from '../domain/civEvaluationTypes';
-import { readValidatedJson } from './validatedJson';
 
 const SLICE_URLS: Readonly<Record<LandEvalSliceKey, string>> = {
   a4_full: evalA4FullUrl,
@@ -22,6 +21,33 @@ const SLICE_URLS: Readonly<Record<LandEvalSliceKey, string>> = {
   a2_full: evalA2FullUrl,
   a2_none: evalA2NoneUrl,
 };
+
+function assertCivEvaluationPayload(value: unknown, expected: { age: EvalAge; goldState: GoldState }): CivEvaluationData {
+  const v = value as {
+    schemaVersion?: unknown;
+    meta?: { slice?: { age?: unknown; goldState?: unknown; theater?: unknown } };
+    axes?: unknown;
+    civs?: unknown;
+  } | null;
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    v.schemaVersion !== 1 ||
+    !v.meta ||
+    typeof v.meta !== 'object' ||
+    v.meta.slice?.age !== expected.age ||
+    v.meta.slice?.goldState !== expected.goldState ||
+    v.meta.slice?.theater !== 'land' ||
+    !Array.isArray(v.axes) ||
+    !v.civs ||
+    typeof v.civs !== 'object' ||
+    Array.isArray(v.civs)
+  ) {
+    throw new Error('数据校验失败（客观能力评估数据）：切片结构或 schemaVersion 无效');
+  }
+  return v as CivEvaluationData;
+}
 
 const pending = new Map<LandEvalSliceKey, Promise<CivEvaluationData>>();
 const resolved = new Map<LandEvalSliceKey, CivEvaluationData>();
@@ -57,7 +83,7 @@ export function loadCivEvaluation(
   const request = fetch(SLICE_URLS[key])
     .then(async (response) => {
       if (!response.ok) throw new Error('客观能力评估数据读取失败');
-      const parsed = readValidatedJson(await response.json(), validate, '客观能力评估数据');
+      const parsed = assertCivEvaluationPayload(await response.json(), slice);
       if (pending.get(key) === request) {
         pending.delete(key);
         resolved.set(key, parsed);

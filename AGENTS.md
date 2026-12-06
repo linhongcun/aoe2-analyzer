@@ -40,10 +40,10 @@ Vite 6 + React 18 + TypeScript（strict、`noUncheckedIndexedAccess`）+ react-r
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/app/`             | 路由 `routes.tsx`、布局 `Layout.tsx`（页眉/导航/页脚）、`nav/`                                                                                                                                                                                                                 |
 | `data/`                | 跟踪的数据载荷，只放 `.json`；按游戏数据、内容、schema、参考、证据、来源、测试 fixture、审计记录（`reports/`）和补丁差异记录（`patch-notes/`）分类，归属与校验入口见 [docs/DATA-LAYOUT.md](docs/DATA-LAYOUT.md)                                                                |
-| `src/data/`            | TypeScript 数据适配器和别名代码：`index.ts`（`civs` 与异步入口）、`core.ts`（类型化 `CORE`）、`eco.ts`、`hooks.ts`、`raw/*.ts`（核心 JSON 原样转出，仅数据层内部使用）、`aliases.ts`；JSON 载荷位于 `data/`                                                  |
-| `src/content/`         | 内容 schema 的策略代码 `schema/policy.mjs` 和预编译校验器 `schema/compiled/`；schema 输入在 `data/schemas/`                                                                                                                                                                    |
+| `src/data/`            | TypeScript 数据适配器和别名代码：`index.ts`（`civs` 与异步入口）、`core.ts`（类型化 `CORE`）、`eco.ts`、`hooks.ts`、`raw/*.ts`（核心 JSON 原样转出，仅数据层内部使用）、`aliases.ts`；JSON 载荷位于 `data/`                                                                    |
+| `src/content/`         | 内容 schema 的策略代码 `schema/policy.mjs`（构建期 `content:check` 与施工数据引用校验共享）；schema 输入在 `data/schemas/`                                                                                                                                                     |
 | `src/domain/`          | 领域逻辑，纯函数、不依赖 React，必须配 Vitest 单测（`duel.ts` 战斗、`realCost.ts` 等采集时间、`search.ts` 搜索、`simulator.ts`、`buildSim.ts` 等）                                                                                                                             |
-| `src/features/<模块>/` | 各页面：`civs` `units` `techs` `buildings` `tree` `bonuses` `compare` `simulator` `duel` `builds` `search` `home` `about` `feedback`                                                                                                                           |
+| `src/features/<模块>/` | 各页面：`civs` `units` `techs` `buildings` `tree` `bonuses` `compare` `simulator` `duel` `builds` `search` `home` `about` `feedback`                                                                                                                                           |
 | `src/shared/ui/`       | 通用组件；图标登记在 `Icon.tsx` 的 `ICONS` 表                                                                                                                                                                                                                                  |
 | `src/shared/styles/`   | 样式，颜色只用 `tokens.css` 里的设计令牌                                                                                                                                                                                                                                       |
 | `scripts/`             | 数据管线（`build_data.py`、`effects_build.py`、`eco_build.py`、`pinyin_build.mjs` 等）、`release.mjs`/`release-notes.mjs`/`release-workflow.mjs` 发版脚本、`check-pr-title.mjs`、`check-colors.mjs`、`check-css.mjs`、`check-layers.mjs` 分层边界检查（`npm run lint:layers`） |
@@ -84,7 +84,6 @@ npm run test:py            # Python 测试
 npm run content:check      # 全部内容/数据 JSON 的结构与公开来源检查；默认告警
 npm run content:check -- --strict # CI：全部原始内容与数据结构严格检查
 node scripts/check-source-presentation.mjs # 开局与一局入门实际公开来源的严格检查
-npm run content:validators -- --check # 五处读取边界的预编译校验器与 schema 一致
 python3 scripts/contrast.py       # 设计令牌对比度（WCAG AA，CI 会跑）
 ```
 
