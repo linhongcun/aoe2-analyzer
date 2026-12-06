@@ -453,6 +453,10 @@
   font: inherit;
   font-size: var(--fs-sm);
 }
+.tl-map-ctl .tl-seg button {
+  min-width: 44px;
+  min-height: 44px;
+}
 .tl-mine-depleted-badge {
   display: inline-flex;
   align-items: center;

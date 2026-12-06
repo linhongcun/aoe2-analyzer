@@ -104,6 +104,10 @@ export interface MapPhysicalWorkbenchProps {
    */
   readonly shareSearchRef?: MutableRefObject<string | null>;
   /**
+   * 可选：由 Maps.tsx 在点击目录重选当前地图时递增，通知工作台在不卸载重挂的前提下清空上一轮 interactionNotice。
+   */
+  readonly reselectToken?: number;
+  /**
    * issue 1868 专属挂载槽：渲染位置锁定于「板块三：4 组物理时间账」之后、「板块四：物理模型来源与口径说明」之前。
    * issue 1867 阶段不传入此 prop，工作台严格渲染 null（零空壳、零占位文案、零多余间距）。
    */

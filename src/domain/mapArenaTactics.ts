@@ -8,152 +8,39 @@ import { availableUnitAge, hasLitTreeNode, treeNodeEarliestAge } from './availab
 import type { EcoData } from './buildSim';
 import { simulateBuilding } from './buildingSim';
 import { calculateConstruction } from './construction';
-import {
-  buildSafeConstructionLink,
-  buildSafeRelicLink,
-  buildSafeSiegeLink,
-  dedupeDefenderCaveats,
-  selectDisplayBreachRows,
-  type DedupedDefenderCaveat,
-} from './mapAnalysisDisplay';
+import { buildSafeConstructionLink, buildSafeRelicLink, buildSafeSiegeLink, dedupeDefenderCaveats, selectDisplayBreachRows } from './mapAnalysisDisplay';
 import { calculateForwardDropLedger } from './mapAnalysisEco';
+import type { ForwardDropLedgerResult } from './mapAnalysisTypes';
 import type {
-  BreachLedgerResult,
-  ForwardDropLedgerResult,
-  MapAnalysisContext,
-  RangeCoverageResult,
-  RelicControlLedgerResult,
-  TravelTimeResult,
-} from './mapAnalysisTypes';
-import type { DistanceTier, MapPhysicalModel, MapStartingAssetSummary, MapZoneResourceSummary } from './mapModelTypes';
+  ArenaBackForestCutCardModel,
+  ArenaBreachTacticRow,
+  ArenaCastleDropCardModel,
+  ArenaInsideBoomCardModel,
+  ArenaRelicControlCardModel,
+  ArenaStoneWallEnclosure,
+  ArenaWallBreachCardModel,
+  BackForestCutOption,
+  BackForestCutTier,
+  MapArenaTacticsInput,
+  MapArenaTacticsModel,
+} from './mapArenaTacticsTypes';
 import { polishContext, polishStoneGold } from './polishEconomy';
 import { simulate } from './simulator';
 import { unitCost } from './unitCost';
 
-export interface MapArenaTacticsInput {
-  readonly model: MapPhysicalModel;
-  readonly analysisCtx: Readonly<Required<MapAnalysisContext>>;
-  readonly civ: string;
-  readonly opp: string;
-  readonly age: 2 | 3 | 4;
-  readonly seed: DistanceTier;
-  readonly builders: number;
-  readonly relics: number;
-  readonly rmin: 10 | 20;
-  readonly castleOffenseMainGoldCoverage: RangeCoverageResult;
-  readonly forwardDrop: ForwardDropLedgerResult;
-  readonly breachWall: readonly BreachLedgerResult[];
-  readonly breachGate: readonly BreachLedgerResult[];
-  readonly relicControl: RelicControlLedgerResult | null;
-  readonly relicEscortNearest: TravelTimeResult | null;
-  readonly relicEscortFarthest: TravelTimeResult | null;
-  readonly zoneSummary: MapZoneResourceSummary;
-  readonly startingAssetsSelf: MapStartingAssetSummary;
-  readonly relicStatus: 'loading' | 'ready' | 'error';
-}
-
-export interface ArenaCastleDropCardModel {
-  readonly kind: 'castleDrop';
-  readonly ageLocked: boolean;
-  readonly coverage: RangeCoverageResult;
-  readonly forwardCastle: ForwardDropLedgerResult | null;
-  readonly insideStoneCap: number | null;
-  readonly castleStoneShare: number | null;
-  readonly civHighlights: readonly string[];
-  readonly constructionLink: string | null;
-  readonly boundaries: readonly string[];
-}
-
-export interface ArenaBreachTacticRow {
-  readonly unitId: number;
-  readonly unitName: string;
-  readonly verified: boolean;
-  readonly wall: BreachLedgerResult;
-  readonly gate: BreachLedgerResult | null;
-  readonly wallSiegeLink: string | null;
-  readonly gateSiegeLink: string | null;
-  readonly unitLink: string;
-}
-
-export interface ArenaWallBreachCardModel {
-  readonly kind: 'wallBreach';
-  readonly feudalLocked: boolean;
-  readonly wallHp: number | null;
-  readonly gateHp: number | null;
-  readonly verifiedRows: readonly ArenaBreachTacticRow[];
-  readonly unverifiedRows: readonly ArenaBreachTacticRow[];
-  readonly defenderCaveats: readonly DedupedDefenderCaveat[];
-  readonly boundaries: readonly string[];
-}
-
-export type ArenaStoneWallEnclosure =
-  | { readonly allowed: false; readonly blockedReasonZh: string }
-  | {
-      readonly allowed: true;
-      readonly tileCount: 4;
-      readonly totalStone: number;
-      readonly singleVilBuildSec: number;
-      readonly civNote: string | null;
-    };
-
-export interface ArenaRelicControlCardModel {
-  readonly kind: 'relicControl';
-  readonly feudalMonkLocked: boolean;
-  readonly escortNearest: TravelTimeResult | null;
-  readonly escortFarthest: TravelTimeResult | null;
-  readonly relicStatus: 'loading' | 'ready' | 'error';
-  readonly relicControl: RelicControlLedgerResult | null;
-  readonly stoneWallEnclosure: ArenaStoneWallEnclosure;
-  readonly lithuanianRule: { readonly active: boolean; readonly maxAttackBonus: number; readonly applicableUnitIds: readonly number[] } | null;
-  readonly civNotes: readonly string[];
-  readonly relicToolLink: string | null;
-  readonly boundaries: readonly string[];
-}
-
-export interface ArenaInsideBoomCardModel {
-  readonly kind: 'insideBoom';
-  readonly freeEarlyEnclosure: boolean;
-  readonly naturalFoodBaseNet: number;
-  readonly naturalFoodCivNet: number | null;
-  readonly insideGoldCap: number | null;
-  readonly insideGoldWarnAt: number | null;
-  readonly insideStoneCap: number | null;
-  readonly insideStoneWarnAt: number | null;
-  readonly customPlannerLink: string;
-  readonly fcTemplateLink: string;
-  readonly boundaries: readonly string[];
-}
-
-export type BackForestCutTier = 'range_aoe' | 'castle_early_elephant' | 'point_fallback';
-
-export interface BackForestCutOption {
-  readonly unitId: number;
-  readonly unitName: string;
-  readonly tier: BackForestCutTier;
-  readonly unlockAge: number;
-  readonly unlockedAtCurrentAge: boolean;
-  readonly cost: { readonly food: number; readonly wood: number; readonly gold: number; readonly stone: number };
-  readonly speed: number;
-  readonly unitLink: string;
-}
-
-export interface ArenaBackForestCutCardModel {
-  readonly kind: 'backForestCut';
-  readonly earlyCastleCapable: boolean;
-  readonly unlockedNow: boolean;
-  readonly fallbackOnly: boolean;
-  readonly earliestAge: number;
-  readonly options: readonly BackForestCutOption[];
-  readonly boundaries: readonly string[];
-}
-
-export interface MapArenaTacticsModel {
-  readonly castleDrop: ArenaCastleDropCardModel;
-  readonly wallBreach: ArenaWallBreachCardModel;
-  readonly relicControl: ArenaRelicControlCardModel;
-  readonly insideBoom: ArenaInsideBoomCardModel;
-  readonly backForestCut: ArenaBackForestCutCardModel;
-}
+export type {
+  ArenaBackForestCutCardModel,
+  ArenaBreachTacticRow,
+  ArenaCastleDropCardModel,
+  ArenaInsideBoomCardModel,
+  ArenaRelicControlCardModel,
+  ArenaStoneWallEnclosure,
+  ArenaWallBreachCardModel,
+  BackForestCutOption,
+  BackForestCutTier,
+  MapArenaTacticsInput,
+  MapArenaTacticsModel,
+} from './mapArenaTacticsTypes';
 
 const BACK_FOREST_CUT_CANDIDATES: readonly { readonly id: number; readonly tier: BackForestCutTier }[] = [
   { id: 588, tier: 'range_aoe' },
@@ -342,7 +229,7 @@ function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCa
         farm: '0',
       },
     );
-    const singleTileSec = cons.target?.seconds ?? (ECO.buildings[117]?.buildTime ?? 10);
+    const singleTileSec = cons.target?.seconds ?? ECO.buildings[117]?.buildTime ?? 10;
     const singleVilBuildSec = Math.round(singleTileSec * 4 * 10) / 10;
     const baseBuildSec = (ECO.buildings[117]?.buildTime ?? 10) * 4;
     const notes: string[] = [];
@@ -370,9 +257,7 @@ function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCa
   const civNotes: string[] = [];
   if (lithuanianRule) {
     const unitNames = lithuanianRule.applicableUnitIds.map((id) => core.unitById[id]?.zh ?? String(id)).join('、');
-    civNotes.push(
-      `立陶宛第 5 件圣物继续正常产金，但攻击加成在 4 件封顶 +${lithuanianRule.maxAttackBonus}（仅作用于${unitNames}；波兰翼骑兵 1707 不适用）。`,
-    );
+    civNotes.push(`立陶宛第 5 件圣物继续正常产金，但攻击加成在 4 件封顶 +${lithuanianRule.maxAttackBonus}（仅作用于${unitNames}；波兰翼骑兵 1707 不适用）。`);
   }
   const foodPerMin = rc && rc.status === 'valid' ? rc.income.resources.Food.perMinute : null;
   const foodTotal = rc && rc.status === 'valid' ? rc.income.resources.Food.total : null;

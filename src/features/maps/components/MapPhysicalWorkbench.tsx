@@ -58,10 +58,23 @@ function formatCompactStart(assets: MapStartingAssetSummary, scoutZh: string): s
   return parts.join(' · ');
 }
 
-export default function MapPhysicalWorkbench({ mapId, model, params, onUpdateParams, shareSearchRef, renderAfterLedgers }: MapPhysicalWorkbenchProps) {
+export default function MapPhysicalWorkbench({
+  mapId,
+  model,
+  params,
+  onUpdateParams,
+  shareSearchRef,
+  reselectToken,
+  renderAfterLedgers,
+}: MapPhysicalWorkbenchProps) {
   const { core, trees, retry: retryCoreTrees } = useCoreTrees();
   const relic = useMapRelicData();
   const [interactionNotice, setInteractionNotice] = useState<{ search: string; text: string } | null>(null);
+  const [prevReselectToken, setPrevReselectToken] = useState(reselectToken);
+  if (reselectToken !== prevReselectToken) {
+    setPrevReselectToken(reselectToken);
+    if (interactionNotice !== null) setInteractionNotice(null);
+  }
 
   const parsed = useMemo(() => parseMapAnalysisParams(params), [params]);
   const ready = Boolean(core.data && trees.data);
