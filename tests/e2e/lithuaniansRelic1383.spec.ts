@@ -172,7 +172,7 @@ test('#1383 单位 PK 单兵与混编：胜负翻转、双边独立、互换、�
     let sawTrees = false;
     await coldPage.route('**/assets/**', async (route) => {
       const url = route.request().url();
-      if (route.request().resourceType() === 'script' && /trees-[^/]+\.js/iu.test(url)) {
+      if (route.request().resourceType() === 'script' && /\/trees-[^/]+\.js/u.test(url)) {
         sawTrees = true;
         await coreFinished;
         await treesGate;
@@ -180,7 +180,7 @@ test('#1383 单位 PK 单兵与混编：胜负翻转、双边独立、互换、�
       await route.continue();
     });
     coldPage.on('response', (res) => {
-      if (/core-[^/]+\.js/iu.test(res.url()) && res.status() === 200) coreDone();
+      if (/\/core-[^/]+\.js/u.test(res.url()) && res.status() === 200) coreDone();
     });
     const coldUrl = new URL('./#/duel?a=1236.Lithuanians.4.f.&b=492.Britons.4.f.&m=r&bud=3000&ra=2', page.url()).href;
     await coldPage.goto(coldUrl, { waitUntil: 'domcontentloaded' });

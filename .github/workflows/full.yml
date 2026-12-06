@@ -6,9 +6,34 @@ on:
 permissions: { contents: read }
 concurrency: { group: ci-full, cancel-in-progress: true }
 jobs:
-  full:
+  checks:
+    name: Static, unit & build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20.19.5', cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci --legacy-peer-deps
+      - name: Static checks
+        run: node scripts/ci-commands.mjs static
+      - name: Extra static checks (unused exports, contrast, introductions)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci-commands.mjs main
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: npx vitest run
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  data:
+    name: Data pipeline reproducibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -26,28 +51,35 @@ jobs:
           key: data-${{ hashFiles('data/sources/data_sources.json') }}-py312
       - run: npm ci --legacy-peer-deps
       - run: python3 -m pip install Pillow==12.3.0
+      - name: Data pipeline reproducibility
+        run: node scripts/ci-commands.mjs data
+
+  e2e:
+    name: Full browser regression (${{ matrix.shard }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20.19.5', cache: npm }
+      - run: npm ci --legacy-peer-deps
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - name: Static checks
-        run: node scripts/ci-commands.mjs static
-      - name: Extra static checks (unused exports, contrast, introductions)
-        if: ${{ !cancelled() }}
-        run: node scripts/ci-commands.mjs main
-      - name: Unit tests
-        if: ${{ !cancelled() }}
-        run: npx vitest run
-      - name: Data pipeline reproducibility
-        if: ${{ !cancelled() }}
-        run: node scripts/ci-commands.mjs data
       - name: Build
-        if: ${{ !cancelled() }}
         run: npm run build
-      - name: Full browser regression
-        if: ${{ !cancelled() }}
-        run: npx playwright test --reporter=line
+      - name: Full browser regression (shard ${{ matrix.shard }}/6)
+        run: npx playwright test --reporter=line --shard=${{ matrix.shard }}/6
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: browser-diagnostics, path: test-results, if-no-files-found: ignore }
+        with:
+          name: browser-diagnostics-shard-${{ matrix.shard }}
+          path: test-results
+          if-no-files-found: ignore

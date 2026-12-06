@@ -203,11 +203,11 @@ for (const width of [360, 375, 390, 1280])
         const expectedHash = `#/unit/2552/Muisca/3/${selected.join(',')}?tab=ov&me=Muisca&opp=Franks&probe=657`;
         await page.goto(`./${expectedHash}`);
         const alert = chunk === 'trees' ? page.locator('#unit-obtain [role="alert"]') : page.getByRole('alert');
-        await expect(alert).toContainText(chunk === 'trees' ? '科技树资料加载失败，目录资料仍可查看。' : '站点资源加载失败');
-        if (chunk === 'core') await expect(alert).toContainText(expectedHash);
+        await expect(alert).toContainText(chunk === 'trees' ? '科技树资料加载失败，目录资料仍可查看。' : '单位资料加载失败，当前地址保留。');
+        if (chunk === 'core') expect(new URL(page.url()).hash).toBe(expectedHash);
         await expect.poll(() => log.failed.length).toBeGreaterThanOrEqual(1);
         expect(log.aborted.size).toBeGreaterThanOrEqual(1);
-        const retry = alert.getByRole('button', { name: chunk === 'trees' ? '重试科技树' : '刷新页面', exact: true });
+        const retry = alert.getByRole('button', { name: chunk === 'trees' ? '重试科技树' : '重试资料', exact: true });
         const box = (await retry.boundingBox())!;
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);

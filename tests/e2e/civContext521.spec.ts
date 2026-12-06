@@ -24,7 +24,7 @@ test('#521 文明情境入口预填当前文明，单边对比和生产可刷新
   await page.goto('./#/civ/Jurchens');
   const nav = page.getByTestId('civ-related-tools');
   for (const [name, href] of [
-    ['开局流程', '#/builds?civ=Jurchens'],
+    ['开局流程', '#/sandbox?civ=Jurchens'],
     ['持续生产', '#/production?civ=Jurchens'],
     ['训练总价', '#/production?mode=train-total&civ=Jurchens'],
     ['文明对比', '#/compare?a=Jurchens'],
@@ -110,7 +110,7 @@ test('#521 科技文明上下文与概览文明列表可导航，非法文明不
 test('#521 不可用的查询文明拦截模拟并可切回归属文明，显式模拟器路径优先', async ({ page }) => {
   await page.goto('./#/unit/281?civ=Britons&tab=sim');
   await expect(page.locator('#unit-sim')).toContainText('该文明无法训练本单位，因此不给出该文明的近似模拟值。');
-  await page.getByRole('button', { name: '切回法兰克', exact: true }).click();
+  await page.getByRole('region', { name: '实时战力画像' }).getByRole('button', { name: '切回法兰克', exact: true }).click();
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Franks');
   await page.goto('./#/unit/4/Chinese/3/199/?civ=Mongols&tab=sim&x=1&x=2');
   await expect(page.locator('#simciv')).toHaveAttribute('data-value', 'Chinese');

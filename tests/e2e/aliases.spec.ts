@@ -19,8 +19,8 @@ async function open(page: import('@playwright/test').Page, q: string) {
   return li;
 }
 
-/** 全局搜索里的开局（sub「开局时间线」）按出现顺序 */
-const boHits = async (li: import('@playwright/test').Locator) => (await li.filter({ hasText: '开局时间线' }).allInnerTexts()).map((t) => t.trim());
+/** 全局搜索里的开局（sub「沙盘 · 预置经典场景」）按出现顺序 */
+const boHits = async (li: import('@playwright/test').Locator) => (await li.filter({ hasText: '沙盘 · 预置经典场景' }).allInnerTexts()).map((t) => t.trim());
 
 for (const [alias, ids] of BUILD_ALIAS_ROWS)
   test(`搜索别名「${alias}」：${ids.join('、')} 排在其他开局前面`, async ({ page }) => {
@@ -49,7 +49,7 @@ for (const q of ['武士', '骑士', '长剑', '弓箭手'])
     const li = await open(page, q);
     // #76 单位索引异步加载：先等单位结果出现，再看第一条
     await expect(li.filter({ has: page.locator('.tag', { hasText: /^单位$/ }) }).first()).toBeVisible();
-    await expect(li.first()).not.toContainText('开局时间线');
+    await expect(li.first()).not.toContainText('沙盘 · 预置经典场景');
   });
 
 for (const alias of ['匈牙利轻骑兵', '匈牙利輕騎兵']) {

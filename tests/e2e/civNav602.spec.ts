@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const TOOLS = [
-  ['开局流程', '#/builds?civ=Armenians', 'civ-tool-builds'],
+  ['开局流程', '#/sandbox?civ=Armenians', 'civ-tool-builds'],
   ['持续生产', '#/production?civ=Armenians', 'civ-tool-production'],
   ['训练总价', '#/production?mode=train-total&civ=Armenians', 'civ-tool-train-total'],
   ['文明对比', '#/compare?a=Armenians', 'civ-tool-compare'],
