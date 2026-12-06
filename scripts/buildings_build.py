@@ -48,7 +48,7 @@ def clean(s):
 info={}
 for f in sorted(glob.glob(T+'trees/*.json')):
     civ=civn[os.path.basename(f)[:-5]];t=json.load(open(f));M={x['id']:x for x in t['units_techs']}
-    ents=[(b,True) for b in t['buildings']]+[(x,False) for x in t['units_techs'] if x['use_type']=='Building']
+    ents=[(b,True) for b in t['buildings']]+[(x,False) for x in t['units_techs'] if x.get('use_type')=='Building']
     for b,hasgrid in ents:
         bid=b['node_id']
         if str(bid) not in DB: continue
@@ -57,7 +57,18 @@ for f in sorted(glob.glob(T+'trees/*.json')):
         if hasgrid and b['grid']:
             for row in b['grid']:
                 for k in row:
-                    if k and k in M: (o['u'] if M[k]['use_type']=='Unit' else o['t']).add(M[k]['node_id'])
+                    if not (k and k in M):
+                        continue
+                    cell = M[k]
+                    use_type = cell.get('use_type')
+                    if use_type == 'Unit':
+                        o['u'].add(cell['node_id'])
+                    elif use_type == 'Tech':
+                        o['t'].add(cell['node_id'])
+                    elif use_type == 'Building':
+                        continue
+                    else:
+                        raise ValueError(f'unknown grid cell use_type {use_type!r} for {k} in {civ} building {bid}')
 info.pop(621,None)  # 城堡时代城镇中心变体，与 109 合并
 farm_source={civ for civ,v in d['civs'].items() if 50 in v['Building']}
 farm_tree=info.get(50,{}).get('civs',set())

@@ -114,6 +114,70 @@ def set_armours(cache, building_id, rows):
     path.write_text(json.dumps(source), encoding='utf-8')
 
 
+def grid_cell(use_type, node_id, host_id, name, status='ResearchedCompleted'):
+    prefix = use_type if use_type is not None else 'Unknown'
+    cell = {
+        'age_id': 1,
+        'building_id': host_id,
+        'building_in_new_column': False,
+        'building_upgraded_from_id': -1,
+        'grid': [[None]],
+        'help_string_id': 79000 + node_id,
+        'id': '%s_%d_%d' % (prefix, node_id, host_id),
+        'link_id': -1,
+        'link_node_type': '',
+        'name': name,
+        'name_string_id': 14000 + node_id,
+        'node_id': node_id,
+        'node_status': status,
+        'node_type': 'BuildingNonTech' if use_type == 'Building' else 'Research',
+        'picture_index': 35,
+        'row': 0,
+    }
+    if use_type is not None:
+        cell['use_type'] = use_type
+    return cell
+
+
+def add_dock_collision_fixture(cache):
+    data_path = cache / 'data.json'
+    source = json.loads(data_path.read_text(encoding='utf-8'))
+    for bid in (45, 103, 199, 1189):
+        source['data']['Building'][str(bid)] = db_building() | {'ID': bid}
+    source['civs']['Franks']['Building'].extend([45, 103, 199])
+    source['civs']['Malay'] = {'internal_name': 'Malay', 'Building': [45, 199, 1189], 'Tech': [], 'Unit': []}
+    data_path.write_text(json.dumps(source), encoding='utf-8')
+
+    franks_path = cache / 'trees' / 'FRANKS.json'
+    franks = json.loads(franks_path.read_text(encoding='utf-8'))
+    franks_dock = tree_node(45, 45, 'ResearchedCompleted', 'Dock')
+    franks_dock['grid'] = [['Unit_21_45', 'Tech_34_45', 'Tech_906_45'], ['Building_199_45', None, None]]
+    franks_smith = tree_node(103, 103, 'ResearchedCompleted', 'Blacksmith')
+    franks_smith['grid'] = [['Tech_199_103']]
+    franks['buildings'].extend([franks_dock, franks_smith])
+    franks['units_techs'].extend([
+        grid_cell('Unit', 21, 45, 'War Galley'),
+        grid_cell('Tech', 34, 45, 'Medium Warship'),
+        grid_cell('Tech', 906, 45, 'Fishing Lines'),
+        grid_cell('Building', 199, 45, 'Fish Trap'),
+        grid_cell('Tech', 199, 103, 'Fletching'),
+    ])
+    franks_path.write_text(json.dumps(franks), encoding='utf-8')
+
+    malay_dock = tree_node(45, 45, 'ResearchedCompleted', 'Dock')
+    malay_dock['grid'] = [['Unit_21_45', 'Tech_65_45'], ['Building_199_45', 'Building_1189_45']]
+    malay = {
+        'buildings': [malay_dock],
+        'units_techs': [
+            grid_cell('Unit', 21, 45, 'War Galley'),
+            grid_cell('Tech', 65, 45, 'Gillnets'),
+            grid_cell('Building', 199, 45, 'Fish Trap'),
+            grid_cell('Building', 1189, 45, 'Harbor'),
+        ],
+    }
+    (cache / 'trees' / 'MALAY.json').write_text(json.dumps(malay), encoding='utf-8')
+
+
 class BuildingsBuildAvailabilityTests(unittest.TestCase):
     def test_node_id_preserves_mill_folwark_and_settlement_farms(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -190,6 +254,50 @@ class BuildingsBuildAvailabilityTests(unittest.TestCase):
                 result = run_fixture(root, cache)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
+                self.assertFalse((root / 'data/game/buildings.json').exists())
+
+    def test_mixed_grid_classifies_by_use_type_and_skips_building_cells(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = write_fixture(root)
+            add_dock_collision_fixture(cache)
+            result = run_fixture(root, cache)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rows = {row['id']: row for row in json.loads((root / 'data/game/buildings.json').read_text(encoding='utf-8'))}
+            self.assertEqual(rows[45]['units'], [21])
+            self.assertEqual(rows[45]['techs'], [34, 65, 906])
+            self.assertNotIn(199, rows[45]['techs'])
+            self.assertNotIn(1189, rows[45]['techs'])
+            self.assertEqual(rows[103]['techs'], [199])
+            self.assertEqual(rows[103]['units'], [])
+            self.assertEqual(rows[199]['civs'], ['Franks', 'Malay'])
+            self.assertEqual(rows[199]['techs'], [])
+            self.assertEqual(rows[199]['units'], [])
+            self.assertEqual(rows[1189]['civs'], ['Malay'])
+            self.assertEqual(rows[1189]['techs'], [])
+            self.assertEqual(rows[1189]['units'], [])
+
+    def test_unknown_grid_use_type_fails_closed_without_writing_output(self):
+        cases = [
+            ('Mystery', 'Mystery_777_45', "'Mystery'"),
+            (None, 'Unknown_777_45', 'None'),
+        ]
+        for use_type, cell_id, needle in cases:
+            with self.subTest(use_type=use_type), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                cache = write_fixture(root)
+                add_dock_collision_fixture(cache)
+                franks_path = cache / 'trees' / 'FRANKS.json'
+                franks = json.loads(franks_path.read_text(encoding='utf-8'))
+                dock = next(b for b in franks['buildings'] if b['node_id'] == 45)
+                dock['grid'][1][1] = cell_id
+                franks['units_techs'].append(grid_cell(use_type, 777, 45, 'Mystery Node'))
+                franks_path.write_text(json.dumps(franks), encoding='utf-8')
+                result = run_fixture(root, cache)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('ValueError', result.stderr)
+                self.assertIn(cell_id, result.stderr)
+                self.assertIn(needle, result.stderr)
                 self.assertFalse((root / 'data/game/buildings.json').exists())
 
 
