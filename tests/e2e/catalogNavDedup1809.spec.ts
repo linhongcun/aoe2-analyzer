@@ -45,8 +45,7 @@ async function openCatalog(page: Page, route: (typeof routes)[number]) {
 async function openDirectory(page: Page, route: (typeof routes)[number], width: number) {
   await openCatalog(page, route);
   if (route.path === '/maps' && width <= 899) {
-    const back = page.getByRole('button', { name: '返回目录', exact: true });
-    if (await back.isVisible()) await back.click();
+    await expect(page.getByRole('button', { name: '返回目录', exact: true })).toBeHidden();
     await expect(page.locator('#map-list')).toBeVisible();
   }
 }
@@ -190,7 +189,8 @@ test('issue 1809 AC04 精简文案、窄屏并排、吸顶对齐与地图详情�
   expect(narrowSticky.diff).toBeLessThanOrEqual(1);
   expect(narrowSticky.linkBottom).toBeLessThanOrEqual(narrowSticky.headerBottom + 1);
 
-  await openCatalog(page, routes[4]);
+  await page.goto('./#/maps?map=arabia');
+  await expect(page.locator('#map-details')).toBeVisible();
   await expect(page.locator('.cat-banner .crumbs')).toBeVisible();
   await expect(page.locator('.cat-banner-main')).toBeHidden();
   await expect(page.locator('.cat-banner-side')).toBeHidden();

@@ -29,12 +29,6 @@ test.afterEach(async ({ page }) => {
 
 async function catalogTitle(page: Page, route: string, expected: string, width: number) {
   await page.goto('./#' + route);
-  if (route === '/maps' && width < 900) {
-    await expect(page.locator('h1'), `${route} 窄屏详情态应有唯一 h1`).toHaveCount(1);
-    const backToList = page.getByRole('button', { name: '返回目录', exact: true });
-    await expect(backToList).toBeVisible();
-    await backToList.click();
-  }
   const h1 = page.locator('.cat-banner .lhead h1');
   await expect(h1, `${route} 应有且仅有一个目录 h1`).toHaveCount(1);
   await expect(h1).toHaveText(expected);
@@ -44,6 +38,15 @@ async function catalogTitle(page: Page, route: string, expected: string, width: 
     return { fontSize: computed.fontSize, marginTop: computed.marginTop, marginBottom: computed.marginBottom, visible: rect.width > 0 && rect.height > 0 };
   });
   expect(box).toEqual({ fontSize: width >= 900 ? '32px' : '24px', marginTop: '0px', marginBottom: '0px', visible: true });
+  if (route === '/maps' && width < 900) {
+    await page.goto('./#/maps?map=arabia');
+    await expect(page.locator('h1'), `${route} 窄屏详情态应有唯一 h1`).toHaveCount(1);
+    const backToList = page.getByRole('button', { name: '返回目录', exact: true });
+    await expect(backToList).toBeVisible();
+    await backToList.click();
+    await expect(page).toHaveURL(/#\/maps$/);
+    await expect(h1).toBeVisible();
+  }
 }
 
 async function plainTitle(page: Page, route: string, expected: string, top: number) {

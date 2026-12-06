@@ -197,13 +197,12 @@ test('#1867 脏 rtech=201 直点复制闭环、82 图零冷载分包与 390px �
   await page.getByRole('button', { name: /复制分析链接/ }).click();
   await expect(page.getByRole('textbox', { name: '完整分析链接' })).toHaveValue(/rtech=199%2C200/);
 
-  // 3. 390px 带参竞技场点击「返回目录」保留 URL、焦点回「竞技场 Arena」，切阿拉伯剥离参数
+  // 3. 390px 外部带参竞技场点击「返回目录」替换为洁净 #/maps、焦点回「竞技场 Arena」，切阿拉伯写洁净参数
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/maps?map=arena&civ=Spanish&age=3&seed=min');
   await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
   await page.getByRole('button', { name: '返回目录', exact: true }).click();
-  expect(page.url()).toContain('civ=Spanish');
-  expect(page.url()).toContain('seed=min');
+  await expect(page).toHaveURL(/#\/maps$/);
   await expect(page.getByRole('button', { name: '竞技场 Arena', exact: true })).toBeFocused();
   await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
   await expect(page).toHaveURL(/#\/maps\?map=arabia$/);

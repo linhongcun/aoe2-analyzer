@@ -27,7 +27,6 @@ for (const width of [360, 375, 390, 1280]) {
         return route.continue();
       });
       await page.goto('./#/maps');
-      if (width < 900) await page.getByRole('button', { name: '返回目录', exact: true }).click();
       const guide = page.locator('.map-guide');
       const nav = page.getByRole('navigation', { name: '选择地图' });
       const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });

@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 test('#996 地图手机筛选紧凑，返回目录恢复选中行或搜索焦点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('./#/maps');
-  await page.getByRole('button', { name: '返回目录', exact: true }).click();
   const search = page.getByRole('searchbox', { name: '搜索地图', exact: true });
   await expect(search).toBeVisible();
   const searchLabel = await page.locator('.map-search').boundingBox();
@@ -16,13 +15,14 @@ test('#996 地图手机筛选紧凑，返回目录恢复选中行或搜索焦点
   await expect(row).toBeFocused();
   await expect(row).toBeInViewport();
   await expect(search).toHaveValue('黑森林');
-  await expect(page).toHaveURL(/map=black-forest$/);
+  await expect(page).toHaveURL(/#\/maps$/);
   await page.keyboard.press('Enter');
   await expect(page.locator('#map-details')).toBeFocused();
   await page.goto('./#/maps?map=not-a-map');
   await page.getByRole('button', { name: '返回目录', exact: true }).click();
   await expect(search).toBeFocused();
-  await expect(page).toHaveURL(/map=not-a-map$/);
+  await expect(page).toHaveURL(/#\/maps$/);
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('#996 科技详情研究分区与移动卡片不遮挡', async ({ page }) => {

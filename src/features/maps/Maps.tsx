@@ -1,14 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { getMapPhysicalModel } from '../../data/mapModels';
 import { Icon } from '../../shared/ui/Icon';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { buildMapAnalysisShareUrl, buildMapShareUrlFromSearch, parseMapAnalysisParams } from './mapAnalysisParams';
-import { migrateMapListHold, resolveMapSurface, tokenForRaw, withMapListHold, withoutMapListHold } from './mapListHold';
 import { mapMatchesQuery, selectMap } from './mapSelection';
+import { isMapsFromList, resolveMapSurface, withMapsFromList, withoutMapsFromList } from './mapSurface';
 import './maps.css';
+
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbenchHost'));
 
@@ -28,6 +30,7 @@ const STICKY_TOP_OFFSET = 80;
 export default function Maps() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const navigationType = useNavigationType();
   const raw = params.get('map');
   const [query, setQuery] = useState('');
@@ -35,7 +38,7 @@ export default function Maps() {
   const [implicitId, setImplicitId] = useState(KNOWN_IDS[0] ?? '');
   const [reselectToken, setReselectToken] = useState(0);
   const focusDetail = useRef(false);
-  const focusList = useRef(false);
+  const returnFocus = useRef<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const detailPaneRef = useRef<HTMLDivElement>(null);
@@ -46,9 +49,10 @@ export default function Maps() {
   const selected = selection.kind === 'map' ? catalog.maps.find((map) => map.id === selection.id) : undefined;
   const physicalModel = selected ? getMapPhysicalModel(selected.id) : undefined;
   const missing = selection.kind === 'missing';
-  const surface = resolveMapSurface({ raw, state: location.state, hasDetailTarget: Boolean(selected || missing) });
+  const surface = resolveMapSurface({ raw, hasDetailTarget: Boolean(selected || missing) });
   const showDetail = surface === 'detail';
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
+  const prevDetailRef = useRef<{ raw: string | null; id: string | undefined }>({ raw, id: raw !== null ? selected?.id : undefined });
   const shareSearchRef = useRef<string | null>(null);
   const share = useShareLink({
     stateKey: `${selected?.id ?? ''}?${params.toString()}`,
@@ -62,9 +66,9 @@ export default function Maps() {
 
   const handleWorkbenchParams = useCallback(
     (nextParams: URLSearchParams) => {
-      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
+      setParams(nextParams, { replace: true, state: location.state });
     },
-    [location.state, params, setParams],
+    [location.state, setParams],
   );
 
   const handleCopyAnalysisLink = () => {
@@ -93,7 +97,8 @@ export default function Maps() {
     const mapChanged = prevNavRef.current.id !== selected?.id || prevNavRef.current.missing !== missing;
     prevNavRef.current = { id: selected?.id, missing };
     if (mapChanged || focusDetail.current) {
-      const rect = detailPaneRef.current?.getBoundingClientRect();
+      const pane = detailPaneRef.current;
+      const rect = pane && pane.offsetParent !== null ? pane.getBoundingClientRect() : undefined;
       if (rect && rect.top < STICKY_TOP_OFFSET) {
         window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - STICKY_TOP_OFFSET), behavior: 'auto' });
       }
@@ -103,21 +108,33 @@ export default function Maps() {
     detailRef.current?.focus({ preventScroll: true });
   }, [selected?.id, missing, showDetail, location.key]);
 
+  useBrowserLayoutEffect(() => {
+    const prev = prevDetailRef.current;
+    prevDetailRef.current = { raw, id: raw !== null ? selected?.id : undefined };
+    if (prev.raw === null || raw !== null) return;
+    const pane = detailPaneRef.current;
+    if (pane && pane.offsetParent !== null) return;
+    returnFocus.current = prev.id ?? '';
+    if (prev.id) setImplicitId(prev.id);
+  }, [raw, selected?.id]);
+
   useEffect(() => {
-    if (showDetail || !focusList.current) return;
-    focusList.current = false;
-    const row = listRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    const want = returnFocus.current;
+    if (want === null || showDetail) return;
+    if (want && selected?.id !== want && filtered.some((map) => map.id === want)) return;
+    returnFocus.current = null;
+    const row = want ? listRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') : null;
     const target = row ?? searchRef.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
-  }, [showDetail]);
+  });
 
   useEffect(() => {
     if (!popFocusReadyRef.current) {
       popFocusReadyRef.current = true;
       return;
     }
-    if (navigationType !== 'POP') return;
+    if (navigationType !== 'POP' || returnFocus.current !== null) return;
     const active = document.activeElement as HTMLElement | null;
     const focusLost = !active || active === document.body || active.offsetParent === null;
     if (!focusLost) return;
@@ -132,7 +149,9 @@ export default function Maps() {
   const chooseMap = (id: string) => {
     focusDetail.current = true;
     setReselectToken((n) => n + 1);
-    setParams(new URLSearchParams({ map: id }), { state: withoutMapListHold(location.state) });
+    setParams(new URLSearchParams({ map: id }), {
+      state: raw === null ? withMapsFromList(location.state) : withoutMapsFromList(location.state),
+    });
   };
 
   const retarget = (nextQuery: string, nextGroup: string) => {
@@ -146,16 +165,15 @@ export default function Maps() {
     if (next.implicitId !== implicitId) setImplicitId(next.implicitId);
     if (next.kind === 'map' && next.replaceParam) {
       const nextParams = new URLSearchParams({ map: next.id });
-      setParams(nextParams, { replace: true, state: migrateMapListHold(location.state, params, nextParams) });
+      setParams(nextParams, { replace: true, state: location.state });
     }
     setQuery(nextQuery);
     setGroup(nextGroup);
   };
 
   const showDirectory = () => {
-    focusList.current = true;
-    if (raw === null && selected?.id) setImplicitId(selected.id);
-    setParams(new URLSearchParams(params), { replace: true, state: withMapListHold(location.state, tokenForRaw(raw)) });
+    if (isMapsFromList(location.state)) navigate(-1);
+    else setParams(new URLSearchParams(), { replace: true, state: withoutMapsFromList(location.state) });
   };
 
   const clearFilters = () => retarget('', 'all');
