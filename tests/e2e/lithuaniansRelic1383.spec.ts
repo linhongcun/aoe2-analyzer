@@ -88,7 +88,7 @@ test('#1383 单位详情模拟器：0 圣物基线、0–4 档位解耦、对比
   await expect(page).toHaveURL(/#\/unit\/569\/Lithuanians\/4\/\?tab=sim&relics=3$/);
   const sharedRelicUrl = page.url();
   await page.getByRole('button', { name: '返回概览', exact: true }).click();
-  await expect(page).toHaveURL(/#\/unit\/569$/);
+  await expect(page).toHaveURL(/#\/unit\/569\/Lithuanians\/4\/$/);
 
   const freshContext = await browser.newContext();
   try {

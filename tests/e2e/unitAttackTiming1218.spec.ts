@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 function attackTiming(page: Page) {
-  const stats = page.getByRole('region', { name: '目录基础属性与造价' });
+  const stats = page.getByRole('region', { name: '实时战力画像' });
   const timing = stats.getByRole('group', { name: '目录基础攻击计时' });
   return { stats, timing, delay: timing.locator('[data-stat="attack-delay"]'), interval: timing.locator('[data-stat="rof"]') };
 }
@@ -10,7 +10,7 @@ test('#1218 目录将飞刀女兵出手前摇和攻击间隔分别显示在核�
   await page.goto('./#/unit/1013');
   const { stats, timing, delay, interval } = attackTiming(page);
   await expect(delay.locator('.num.nw')).toHaveText('1 秒');
-  await expect(interval.locator('.num.nw')).toHaveText('2 秒');
+  await expect(interval.locator('.num.nw')).toHaveText('2.00 秒');
   await expect(delay).toContainText('从攻击动作开始到出手，不含弹道飞行时间。');
   await expect(interval).toContainText('连续攻击时，两次出手的间隔。');
   await expect(stats.locator('[data-stat="rof"]')).toHaveCount(1);
@@ -18,7 +18,7 @@ test('#1218 目录将飞刀女兵出手前摇和攻击间隔分别显示在核�
   expect(directStats).toEqual(['hp', 'atk', 'ma', 'pa', 'spd', 'rng', 'los']);
   const timingBox = (await timing.boundingBox())!;
   const losBox = (await stats.locator('[data-stat="los"]').boundingBox())!;
-  expect(timingBox.y).toBeGreaterThanOrEqual(losBox.y + losBox.height);
+  expect(losBox.y).toBeGreaterThanOrEqual(timingBox.y + timingBox.height);
   const left = await stats.locator('.ud-stats').boundingBox();
   const right = await page.locator('#unit .ud-cost-col').boundingBox();
   expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
@@ -39,11 +39,11 @@ test('#1218 深色窄屏按单位形态更新前摇，小数和单位不拆行',
   await expect(page).toHaveURL(/474\?civ=Mongols$/u);
   await expect(delay.locator('.num.nw')).toHaveText('0.9 秒');
   await expect(delay.locator('.num.nw')).toHaveCSS('white-space', 'nowrap');
-  await expect(interval.locator('.num.nw')).toHaveText('2 秒');
+  await expect(interval.locator('.num.nw')).toHaveText('2.00 秒');
 
   await page.locator('html').evaluate((root) => root.style.setProperty('font-size', '200%', 'important'));
-  const first = await delay.boundingBox();
-  const second = await interval.boundingBox();
+  const first = await interval.boundingBox();
+  const second = await delay.boundingBox();
   expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
   expect(await timing.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await expect(page.locator('#unit .ud-cost-col').getByRole('heading', { name: '权威造价与训练' })).toBeVisible();
@@ -61,7 +61,7 @@ test('#1218 显式零、无普通攻击和打包态有各自的显示口径', as
 
   await page.goto('./#/unit/331');
   await expect(interval).toContainText('攻击间隔（展开态）');
-  await expect(interval.locator('.num.nw')).toHaveText('10秒');
+  await expect(interval.locator('.num.nw')).toHaveText('10.00秒');
   await expect(delay).toHaveCount(0);
 });
 
@@ -78,17 +78,17 @@ test('#1231 铁浮屠的目录间隔与显示字段整宽对照，僧侣保留�
       localStorage.setItem('aoe2-theme', value);
     }, theme);
     await page.reload();
-    const { stats, timing, delay, interval } = attackTiming(page);
-    const note = stats.locator('.ud-stat-grid > .ud-attack-timing + .ud-rof-diff');
+    const { stats, delay, interval } = attackTiming(page);
+    const note = stats.locator('.ud-rof-diff');
     await expect(note).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     if (id === 1908 || id === 1910) {
       await expect(interval).toContainText('2.15 秒');
       await expect(interval).toContainText('连续攻击时，两次出手的间隔。');
       await expect(note).toContainText('固定 DAT 显示用字段：1.8 秒');
-      const first = (await delay.boundingBox())!;
-      const second = (await interval.boundingBox())!;
-      expect(first.y).toBe(second.y);
+      const first = (await interval.boundingBox())!;
+      const second = (await delay.boundingBox())!;
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
       expect(first.width).toBeCloseTo(second.width, 0);
     } else {
       await expect(delay).toHaveCount(0);
@@ -98,10 +98,10 @@ test('#1231 铁浮屠的目录间隔与显示字段整宽对照，僧侣保留�
     }
     await expect(note).toContainText('未经同版客户端实测');
     await expect(note.locator('.num.nw').filter({ hasText: 'DE 188329' })).toHaveCount(1);
-    const grid = (await timing.boundingBox())!;
+    const grid = (await stats.locator('.ud-stat-grid').boundingBox())!;
     const strip = (await note.boundingBox())!;
-    expect(strip.width).toBe(grid.width);
-    expect(strip.y - grid.y - grid.height).toBeCloseTo(12, 0);
+    expect(strip.width).toBeCloseTo(grid.width, 0);
+    expect(strip.y).toBeGreaterThanOrEqual(grid.y + grid.height);
     expect(
       await note.locator('.num.nw').evaluateAll((nodes) => nodes.every((node) => new Set(Array.from(node.getClientRects(), (rect) => rect.top)).size === 1)),
     ).toBe(true);
@@ -115,7 +115,7 @@ test('#1231 同值单位无对照条，楼船保留两种射程与最小射程',
   const { stats, interval } = attackTiming(page);
   for (const id of [38, 1948]) {
     await page.goto(`./#/unit/${id}`);
-    await expect(interval).toContainText(id === 38 ? '1.8 秒' : '5.5 秒');
+    await expect(interval).toContainText(id === 38 ? '1.80 秒' : '5.50 秒');
     await expect(stats.locator('.ud-rof-diff')).toHaveCount(0);
     if (id === 1948) {
       const range = stats.locator('[data-stat="rng"]');

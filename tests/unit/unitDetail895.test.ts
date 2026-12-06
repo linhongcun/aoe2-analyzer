@@ -8,17 +8,17 @@ import { trees, unit, units } from './helpers';
 const byId = Object.fromEntries(units.map((u) => [u.id, u]));
 
 describe('单位详情视图（#895）', () => {
-  it('只有文明时停在概览，已编码时代或显式 tab 才打开工作区', () => {
+  it('仅显式 tab=sim 打开工作区，纯路径带时代或科技停留在首屏实时战力画像（#1941）', () => {
     const plain = { age: undefined, ids: [] };
     expect(unitWorkspaceOpen(plain, '')).toBe(false);
     expect(unitWorkspaceOpen(plain, '?civ=Franks')).toBe(false);
     expect(unitWorkspaceOpen(plain, '?me=Franks&opp=Britons')).toBe(false);
-    expect(unitWorkspaceOpen({ age: 4, ids: [] }, '')).toBe(true);
+    expect(unitWorkspaceOpen({ age: 4, ids: [] }, '')).toBe(false);
     expect(unitWorkspaceOpen({ age: 4, ids: [39] }, '?tab=ov')).toBe(false);
     expect(unitWorkspaceOpen({ age: 4, ids: [39] }, '?tab=rel')).toBe(false);
     expect(unitWorkspaceOpen(plain, '?tab=sim')).toBe(true);
     expect(unitWorkspaceOpen({ age: 4, ids: [39] }, '?tab=sim')).toBe(true);
-    expect(unitWorkspaceOpen({ age: undefined, ids: [39] }, '')).toBe(true);
+    expect(unitWorkspaceOpen({ age: undefined, ids: [39] }, '')).toBe(false);
   });
 
   it('换文明保留已有路径，清空文明时留下 tab 与对局参数', () => {

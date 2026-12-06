@@ -24,12 +24,37 @@ function paramsOf(search: string): URLSearchParams {
   return new URLSearchParams(raw);
 }
 
-/** 工作区是否展开。tab=ov / tab=rel 优先于已编码的时代和科技。 */
-export function unitWorkspaceOpen(route: Pick<SimRoute, 'age' | 'ids'>, search: string): boolean {
-  const tab = paramsOf(search).get('tab');
-  if (tab === 'ov' || tab === 'rel') return false;
-  if (tab === 'sim') return true;
-  return route.age !== undefined || route.ids.length > 0;
+/** 工作区仅在显式 ?tab=sim 时展开（issue 1941 有意替代旧路径自动展开协议）。 */
+export function unitWorkspaceOpen(_route: Pick<SimRoute, 'age' | 'ids'>, search: string): boolean {
+  return paramsOf(search).get('tab') === 'sim';
+}
+
+/** 从底部科技模拟器返回概览时保留当前已编辑路径，仅清除 tab=sim、relics 与冗余 ?civ=。 */
+export function closeUnitSimLocation(current: { pathname: string; search: string; hash: string }): { pathname: string; search: string; hash: string } {
+  const params = paramsOf(current.search);
+  params.delete('tab');
+  params.delete('relics');
+  const route = parseUnitPath(current.pathname);
+  if (route?.civ) params.delete('civ');
+  const q = params.toString();
+  return { pathname: current.pathname, search: q ? `?${q}` : '', hash: current.hash };
+}
+
+/** 从已编码实时路径切回未编码概览基础路径（多文明保留 ?civ=，单文明/子形态为 /unit/:id，清 relics）。 */
+export function stripUnitRouteToBase(
+  pathname: string,
+  search: string,
+  civ: string | null,
+  isSingleCiv: boolean,
+): { pathname: string; search: string } {
+  const route = parseUnitPath(pathname);
+  if (!route) return { pathname, search };
+  const params = paramsOf(search);
+  params.delete('relics');
+  if (isSingleCiv || !civ) params.delete('civ');
+  else params.set('civ', civ);
+  const q = params.toString();
+  return { pathname: `/unit/${route.id}`, search: q ? `?${q}` : '' };
 }
 
 export function withUnitTab(search: string, tab: string): string {

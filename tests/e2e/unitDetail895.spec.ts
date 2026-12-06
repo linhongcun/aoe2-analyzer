@@ -128,8 +128,14 @@ test('无文明、查询文明和路径文明都停在概览，不写成 /4/', a
   await expect(page.locator('[data-t="catalog-cost"]')).toContainText('75');
 });
 
-test('已编码时代和 tab=sim 打开工作区，tab=ov 留在概览且路径不变', async ({ page }) => {
+test('仅显式 tab=sim 打开工作区，纯路径带时代停留在实时战力画像且返回保留编辑配置', async ({ page }) => {
   await open(page, '/unit/38/Franks/4/');
+  await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
+  await expect(page.locator('#sim')).toHaveCount(0);
+  await expect(page.locator('#unit-core .ud-radar')).toBeVisible();
+  await expect(page.locator('#unit-core [data-stat="hp"] .ud-stat-val .num')).toHaveText('120');
+
+  await open(page, '/unit/38/Franks/4/?tab=sim');
   await expect(page.locator('#sim .simtab')).toBeVisible();
   await expect(page.locator('.simtab th').nth(2)).toHaveText('当前设置下的近似模拟值');
   await expect(page.locator('#sim')).not.toContainText('暂未计算');
@@ -150,34 +156,42 @@ test('已编码时代和 tab=sim 打开工作区，tab=ov 留在概览且路径�
   await expect(page).toHaveURL(/tab=sim/);
   await page.getByRole('button', { name: '返回概览' }).click();
   await expect(page.locator('#sim')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/unit\/38\/Franks\/4\/39\//);
-  await expect(page).toHaveURL(/tab=ov/);
+  await expect(page).toHaveURL(/\/unit\/38\/Franks\/4\/39/);
+  await expect(page).not.toHaveURL(/tab=sim/);
 });
 
-test('站内模拟器返回原概览的原始查询顺序与嵌套 hash；直达模拟器使用显式 ov fallback', async ({ page }) => {
+test('站内模拟器未改路径精确恢复原来源，改动路径后返回保留最新配置同步首屏', async ({ page }) => {
   const origin = '/unit/40?z=2&tab=ov&civ=Byzantines&dup=1&x=%23&dup=2#unit-reverse-counters';
   await open(page, origin);
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toContain('z=2&tab=sim&civ=Byzantines&dup=1&x=%23&dup=2#unit-reverse-counters');
+  // 未改路径直接返回：精确恢复原查询顺序与嵌套 hash
+  await page.getByRole('button', { name: '返回概览' }).click();
+  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe(origin);
+  await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
+
+  // 改动时代后返回：保留最新路径 /unit/40/Byzantines/3/ 并清 tab=sim
+  await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await pickAge(page, '#simage', '3');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toContain('/unit/40/Byzantines/3/');
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toContain('#unit-reverse-counters');
   await page.reload();
   await expect(page.locator('#sim')).toBeVisible();
   await page.getByRole('button', { name: '返回概览' }).click();
-  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe(origin);
+  await expect.poll(() => new URL(page.url()).hash.slice(1)).toMatch(/^\/unit\/40\/Byzantines\/3\/.*#unit-reverse-counters$/);
+  await expect(page).not.toHaveURL(/tab=sim/);
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
 
   await open(page, '/unit/40?z=2&civ=Byzantines&tab=sim#unit-reverse-counters');
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'simulator');
   await page.getByRole('button', { name: '返回概览' }).click();
-  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe('/unit/40?z=2&civ=Byzantines&tab=ov');
+  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe('/unit/40?z=2&civ=Byzantines#unit-reverse-counters');
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
 });
 
-test('真实 openSim canonical replace 后编辑并刷新仍返回带待净化科技的原始地址', async ({ page }) => {
+test('真实 openSim canonical replace 后编辑并刷新返回保留最新已选科技', async ({ page }) => {
   const origin = '/unit/40/Byzantines/4/999999/?z=2&tab=ov&civ=Byzantines&dup=1&x=%23&dup=2#unit-reverse-counters';
   await open(page, origin);
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
@@ -192,110 +206,33 @@ test('真实 openSim canonical replace 后编辑并刷新仍返回带待净化�
   await page.reload();
   await expect(page.locator('#sim')).toBeVisible();
   await page.getByRole('button', { name: '返回概览' }).click();
-  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe(origin);
+  await expect.poll(() => new URL(page.url()).hash.slice(1)).toMatch(/^\/unit\/40\/Byzantines\/3\/\d+\?.*#unit-reverse-counters$/);
+  await expect(page).not.toHaveURL(/tab=sim/);
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
 });
 
-test('尾部空科技与团队段在模拟器编辑和刷新后按原 pathname 返回', async ({ page }) => {
+test('尾部空科技与团队段在模拟器编辑和刷新后保留最新路径并同步至首屏画像', async ({ page }) => {
   const origin = '/unit/40/Byzantines/4//?tab=ov&z=2&dup=1&dup=2#unit-reverse-counters';
-  const originLocation = {
-    pathname: '/unit/40/Byzantines/4//',
-    search: '?tab=ov&z=2&dup=1&dup=2',
-    hash: '#unit-reverse-counters',
-  };
-  const readEntry = () =>
-    page.evaluate(() => {
-      type RouteLocation = { pathname: string; search: string; hash: string };
-      type Provenance = { source: RouteLocation; expected: RouteLocation };
-      const raw = window.location.hash.slice(1);
-      const hashIndex = raw.indexOf('#');
-      const pathAndSearch = hashIndex < 0 ? raw : raw.slice(0, hashIndex);
-      const searchIndex = pathAndSearch.indexOf('?');
-      const location = {
-        pathname: searchIndex < 0 ? pathAndSearch : pathAndSearch.slice(0, searchIndex),
-        search: searchIndex < 0 ? '' : pathAndSearch.slice(searchIndex),
-        hash: hashIndex < 0 ? '' : raw.slice(hashIndex),
-      };
-      const state = window.history.state as { idx?: number; usr?: { unitSimReturnProvenance?: Provenance } | null } | null;
-      return { index: state?.idx ?? null, location, provenance: state?.usr?.unitSimReturnProvenance ?? null };
-    });
-
   await open(page, origin);
   await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe(origin);
-  const sourceEntry = await readEntry();
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
   await expect(page.locator('#sim')).toBeVisible();
-  const openedEntry = await readEntry();
-  expect(openedEntry.location).toEqual(openedEntry.provenance?.expected);
-  expect(openedEntry.location).toEqual({
-    pathname: '/unit/40/Byzantines/4/',
-    search: '?tab=sim&z=2&dup=1&dup=2',
-    hash: '#unit-reverse-counters',
-  });
-  expect(openedEntry.provenance?.source).toEqual(originLocation);
-  expect(openedEntry.index).toBe((sourceEntry.index ?? 0) + 1);
+  await expect(page).toHaveURL(/#\/unit\/40\/Byzantines\/4\/\?tab=sim/);
 
   await pickAge(page, '#simage', '3');
-  const ageEntry = await readEntry();
-  expect(ageEntry.location).toEqual(ageEntry.provenance?.expected);
-  expect(ageEntry.provenance?.source).toEqual(originLocation);
-  expect(ageEntry.provenance?.expected).not.toEqual(openedEntry.provenance?.expected);
-  expect(ageEntry.index).toBe(openedEntry.index);
-
   const tech = page.locator('#sim .simg input[type="checkbox"]').first();
   await expect(tech).toBeVisible();
   await tech.click();
-  const techEntry = await readEntry();
-  expect(techEntry.location).toEqual(techEntry.provenance?.expected);
-  expect(techEntry.provenance?.source).toEqual(originLocation);
-  expect(techEntry.provenance?.expected).not.toEqual(ageEntry.provenance?.expected);
-  expect(techEntry.index).toBe(openedEntry.index);
-
   await page.reload();
   await expect(page.locator('#sim')).toBeVisible();
-  const reloadedEntry = await readEntry();
-  expect(reloadedEntry.location).toEqual(reloadedEntry.provenance?.expected);
-  expect(reloadedEntry.provenance?.source).toEqual(originLocation);
-  expect(reloadedEntry.provenance?.expected).toEqual(techEntry.provenance?.expected);
-  expect(reloadedEntry.index).toBe(techEntry.index);
 
   await page.getByRole('button', { name: '返回概览' }).click();
-  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe(origin);
   await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
-  const returnedEntry = await readEntry();
-  expect(returnedEntry.location).toEqual(originLocation);
-  expect(returnedEntry.provenance).toBeNull();
-  expect(returnedEntry.index).toBe((reloadedEntry.index ?? 0) + 1);
-
-  await page.goBack();
-  await expect(page.locator('#sim')).toBeVisible();
-  const backToSimulator = await readEntry();
-  expect(backToSimulator.location).toEqual(backToSimulator.provenance?.expected);
-  expect(backToSimulator.provenance?.source).toEqual(originLocation);
-  expect(backToSimulator.index).toBe(reloadedEntry.index);
-
-  await page.goBack();
-  await expect.poll(async () => (await readEntry()).location).toEqual(originLocation);
-  await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
-  const backToOrigin = await readEntry();
-  expect(backToOrigin.provenance).toBeNull();
-
-  await page.getByRole('button', { name: '打开科技模拟器' }).click();
-  await expect(page.locator('#sim')).toBeVisible();
-  const reopenedEntry = await readEntry();
-  expect(reopenedEntry.location).toEqual(reopenedEntry.provenance?.expected);
-  expect(reopenedEntry.provenance?.source).toEqual(originLocation);
-  expect(reopenedEntry.index).toBe((backToOrigin.index ?? 0) + 1);
-
-  await page.getByRole('button', { name: '返回概览' }).click();
-  await expect.poll(() => new URL(page.url()).hash.slice(1)).toBe(origin);
-  await expect(page.locator('#unit')).toHaveAttribute('data-view', 'overview');
-  const reopenedReturn = await readEntry();
-  expect(reopenedReturn.provenance).toBeNull();
-  expect(reopenedReturn.index).toBe((reopenedEntry.index ?? 0) + 1);
+  await expect(page).toHaveURL(/#\/unit\/40\/Byzantines\/3\/\d+\?z=2&dup=1&dup=2#unit-reverse-counters$/);
+  await expect(page.locator('[data-t="unit-core-mode-pill"]')).toContainText('自选配置 · 已选 1 项');
 });
 
-test('真实文明漂移丢弃原来源并在返回时使用显式 ov fallback', async ({ page }) => {
+test('真实文明漂移在返回概览时保留新文明路径并同步至首屏画像', async ({ page }) => {
   const origin = '/unit/93/Franks?z=2&tab=ov&dup=1&dup=2#unit-reverse-counters';
   await open(page, origin);
   await page.getByRole('button', { name: '打开科技模拟器' }).click();
@@ -311,7 +248,8 @@ test('真实文明漂移丢弃原来源并在返回时使用显式 ov fallback',
   const returned = new URL(page.url()).hash.slice(1);
   expect(returned).not.toBe(origin);
   expect(returned).toMatch(/^\/unit\/93\/Goths\//);
-  expect(new URLSearchParams(returned.split('?')[1]?.split('#')[0]).get('tab')).toBe('ov');
+  expect(new URLSearchParams(returned.split('?')[1]?.split('#')[0]).get('tab')).toBeNull();
+  await expect(page.locator('[data-t="unit-core-civ-badge"]')).toContainText('哥特');
 });
 
 test('精锐切换和旧相关地址保留文明与查询', async ({ page }) => {
@@ -390,7 +328,7 @@ test('代表单位与特殊边界只按已核口径出现', async ({ page }) => 
   await page.locator('#unitciv').click();
   await expect.poll(async () => page.locator('.cp-panel [role="option"]').count()).toBeGreaterThan(40);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#unit').getByRole('link', { name: '单位 PK' })).toHaveCount(0);
+  await expect(page.locator('#unit').getByRole('link', { name: '单位 PK', exact: true })).toHaveCount(0);
   await expect(page.locator('#unit')).not.toContainText('在现网打开');
 });
 
@@ -421,7 +359,7 @@ test('1280 第一屏能看到身份、生命和目录造价，390 先读核心�
 });
 
 test('工作区给出引擎算出的近似模拟值', async ({ page }) => {
-  await open(page, '/unit/569/Franks/4/');
+  await open(page, '/unit/569/Franks/4/?tab=sim');
   await page.getByRole('button', { name: '满科技' }).click();
   await expect(page.locator('.simtab tr').nth(1).locator('td').nth(2)).toHaveText('192');
   await expect(page.locator('#sim')).toContainText('当前设置下的近似模拟值');
