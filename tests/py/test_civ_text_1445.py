@@ -407,5 +407,100 @@ class UniqueTechCorrectedMode1493(unittest.TestCase):
                 self.assertIsNone(output)
 
 
+SAXONS_BON0_ORIG = '磨坊、木料和采矿场建成后，提供的食物 +50、石料 +10'
+SAXONS_BON0_CORR = '磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10'
+SAXONS_BON_REST = [
+    '每控制一个城镇中心或城堡，步兵花费 -5% (最多 -20%)',
+    '塔和城堡从城堡时代开始，发射的基础箭矢 +100%',
+    '维京长船和大型投石战舰的生命值 +20%',
+]
+SAXONS_BON_EN = [
+    'Mills, Lumber- and Mining Camps provide +35 food and +10 stone when built',
+    'Foot Soldiers cost -5% per Town Center or Castle controlled (maximum -20%)',
+    'Towers and Castles fire +100% base arrows starting in Castle Age',
+    'Longships and Catapult Galleons +20% HP',
+]
+
+
+class SaxonsBonus0Correction1935(unittest.TestCase):
+    def generate(self, bon0=SAXONS_BON0_ORIG):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'data/sources').mkdir(parents=True)
+            (root / 'data/game').mkdir(parents=True)
+            cache = root / 'cache'
+            cache.mkdir()
+            zh = {
+                '120209': (
+                    '步兵和防御文明<br>\n<br>\n'
+                    f'• {bon0}<br>\n'
+                    f'• {SAXONS_BON_REST[0]}<br>\n'
+                    f'•{SAXONS_BON_REST[1]}<br>\n'
+                    f'•{SAXONS_BON_REST[2]}<br>\n<br>\n'
+                    '<b>独特单位：</b><br>\n扈从部队 (步兵)<br>\n<br>\n'
+                    '<b>独特科技：</b><br>\n'
+                    '• 神职人员招募 (僧侣的招降距离 +1；训练速度 +33%)<br>\n'
+                    '• 盾墙 (步兵成群时获得额外的护甲)<br>\n<br>\n'
+                    '<b>团队加成：</b><br>\n修理工的工作速度 +25%'
+                ),
+                '10330': '撒克逊人',
+            }
+            en = {
+                '120209': (
+                    'Infantry and Defensive civilization<br>\n<br>\n'
+                    f'• {SAXONS_BON_EN[0]}<br>\n'
+                    f'• {SAXONS_BON_EN[1]}<br>\n'
+                    f'• {SAXONS_BON_EN[2]}<br>\n'
+                    f'• {SAXONS_BON_EN[3]}<br>\n<br>\n'
+                    '<b>Unique Units:</b><br>\nHearth Troop (Infantry)<br>\n<br>\n'
+                    '<b>Unique Techs:</b><br>\n'
+                    '• Clerical Recruitment (Monks +1 conversion range; train +33% faster)<br>\n'
+                    '• Shield Wall (Infantry gain additional armor when massed)<br>\n<br>\n'
+                    '<b>Team Bonus:</b><br>\nRepairers work +25% faster'
+                ),
+                '10330': 'Saxons',
+            }
+            data = {'civs': {'Saxons': {'help_string_id': 120209, 'name_string_id': 10330}}}
+            for filename, value in [('data.json', data), ('zh.json', zh), ('en.json', en)]:
+                (cache / filename).write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
+            meta = json.loads((ROOT / 'data/sources/civ_meta.json').read_text(encoding='utf-8'))
+            (root / 'data/sources/civ_meta.json').write_text(
+                json.dumps({key: meta[key] for key in data['civs']}, ensure_ascii=False), encoding='utf-8'
+            )
+            (root / 'data/sources/civ_text_corrections.json').write_bytes(
+                (ROOT / 'data/sources/civ_text_corrections.json').read_bytes()
+            )
+            result = subprocess.run(
+                [sys.executable, str(ROOT / 'scripts/civs_build.py')],
+                cwd=root,
+                env={**os.environ, 'AOE_CACHE': str(cache)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            output = root / 'data/game/civs.json'
+            return result, json.loads(output.read_text(encoding='utf-8')) if output.exists() else None
+
+    def test_corrects_saxons_bon0_and_preserves_siblings_and_en(self):
+        result, output = self.generate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNotNone(output)
+        saxons = output[0]
+        self.assertEqual(saxons['bon'][0], SAXONS_BON0_CORR)
+        self.assertEqual(saxons['bon'][1:], SAXONS_BON_REST)
+        self.assertEqual(saxons['bonEn'], SAXONS_BON_EN)
+        self.assertEqual(saxons['tb'], '修理工的工作速度 +25%')
+        self.assertEqual(saxons['tbEn'], 'Repairers work +25% faster')
+
+    def test_drifted_saxons_bon0_fails_closed_without_writing(self):
+        for drifted in (SAXONS_BON0_CORR, SAXONS_BON0_ORIG + '上游已修订', ''):
+            with self.subTest(bon0=drifted):
+                result, output = self.generate(bon0=drifted)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('ValueError', result.stderr)
+                self.assertIn('Saxons bonus 0 source changed; review civ_text_corrections.json', result.stderr)
+                self.assertIsNone(output)
+
+
 if __name__ == '__main__':
     unittest.main()
