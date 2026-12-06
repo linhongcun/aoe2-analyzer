@@ -489,10 +489,14 @@ describe('Issue 1642 文明、单位与建筑轻量更新日志分片', () => {
     const dataSourcesRaw = readFileSync('data/sources/data_sources.json', 'utf8');
     expect(dataSourcesRaw).not.toMatch(/seicing|entity_timelines|timelines/iu);
 
-    const dataFamilies = readJson<{ families: Array<{ file: string; inputs?: string[] }> }>('data/sources/data-families.json');
+    const dataFamilies = readJson<{ families: Array<{ file: string; pin?: string; inputs?: string[] }> }>('data/sources/data-families.json');
     const timelineFamilies = dataFamilies.families.filter((f) => f.file.startsWith('data/content/timelines/'));
-    expect(timelineFamilies).toHaveLength(3);
-    for (const family of timelineFamilies) {
+    const timelineShardFamilies = timelineFamilies.filter((f) => f.file !== 'data/content/timelines/versions.json');
+    const timelineVersionFamilies = timelineFamilies.filter((f) => f.file === 'data/content/timelines/versions.json');
+    expect(timelineShardFamilies).toHaveLength(3);
+    expect(timelineVersionFamilies).toHaveLength(1);
+    expect(timelineVersionFamilies[0]?.pin).toBe('manual');
+    for (const family of timelineShardFamilies) {
       expect(JSON.stringify(family.inputs ?? [])).not.toContain(LEGACY_HISTORY_DIR);
     }
   });

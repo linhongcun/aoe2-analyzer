@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { loadEntityTimeline, resolveTimelineTarget, type TimelineEntityKind, type TimelineRecord } from '../../data/entityTimelines';
+import {
+  loadEntityTimeline,
+  loadTimelineVersions,
+  resolveTimelineTarget,
+  type TimelineEntityKind,
+  type TimelineRecord,
+  type TimelineVersionsMeta,
+} from '../../data/entityTimelines';
 
 export interface EntityTimelineState {
   readonly kind: TimelineEntityKind;
@@ -7,6 +14,7 @@ export interface EntityTimelineState {
   readonly status: 'loading' | 'error' | 'ready';
   readonly record: TimelineRecord | null;
   readonly isSharedPage: boolean;
+  readonly versions?: TimelineVersionsMeta | null;
   readonly retry: () => void;
 }
 
@@ -29,6 +37,7 @@ interface RetryRequest {
 export function useEntityTimeline(kind: TimelineEntityKind, entityKey: string | undefined): EntityTimelineState {
   const [retryReq, setRetryReq] = useState<RetryRequest | null>(null);
   const [result, setResult] = useState<TimelineResult | null>(null);
+  const [versions, setVersions] = useState<TimelineVersionsMeta | null>(null);
   const attempt = retryReq && retryReq.kind === kind && retryReq.key === entityKey ? retryReq.seq : 0;
 
   useEffect(() => {
@@ -59,6 +68,9 @@ export function useEntityTimeline(kind: TimelineEntityKind, entityKey: string | 
         });
       },
     );
+    void loadTimelineVersions().then((meta) => {
+      if (active) setVersions(meta);
+    });
     return () => {
       active = false;
     };
@@ -74,14 +86,14 @@ export function useEntityTimeline(kind: TimelineEntityKind, entityKey: string | 
   }, [kind, entityKey]);
 
   if (!entityKey) {
-    return { kind, entityKey, status: 'ready', record: null, isSharedPage: false, retry };
+    return { kind, entityKey, status: 'ready', record: null, isSharedPage: false, versions: null, retry };
   }
   const matched = result !== null && result.kind === kind && result.key === entityKey && result.attempt === attempt;
   if (!matched) {
-    return { kind, entityKey, status: 'loading', record: null, isSharedPage: false, retry };
+    return { kind, entityKey, status: 'loading', record: null, isSharedPage: false, versions, retry };
   }
   if (result.error) {
-    return { kind, entityKey, status: 'error', record: null, isSharedPage: false, retry };
+    return { kind, entityKey, status: 'error', record: null, isSharedPage: false, versions, retry };
   }
   return {
     kind,
@@ -89,6 +101,7 @@ export function useEntityTimeline(kind: TimelineEntityKind, entityKey: string | 
     status: 'ready',
     record: result.record,
     isSharedPage: result.isSharedPage,
+    versions,
     retry,
   };
 }

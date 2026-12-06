@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/content-timeline-versions.json",
+  "title": "百科更新日志时代发售年月与补丁版本发布时间及官方公告链接表",
+  "type": "object",
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "source": { "type": "string", "$ref": "common.defs.json#/$defs/sourceText", "pattern": "\\S" },
+        "officialApiUrl": {
+          "type": "string",
+          "$ref": "common.defs.json#/$defs/publicUrl",
+          "const": "https://www.ageofempires.com/wp-json/wp/v2/posts"
+        },
+        "syncedAt": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        }
+      },
+      "required": ["schemaVersion", "source", "officialApiUrl", "syncedAt"],
+      "additionalProperties": false
+    },
+    "releases": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "prefixItems": [
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "国王时代" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "征服者" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "失落帝国" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "非洲王国" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "蛮王崛起" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "最后的可汗" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "西方霸主" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "公爵的崛起" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "印度王朝" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "罗马归来" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "皇家山脉" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "成王败寇" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "三国" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "最后的酋长" } } },
+        { "type": "object", "$ref": "#/$defs/releaseItem", "properties": { "label": { "const": "维京传奇" } } }
+      ],
+      "items": false
+    },
+    "versions": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(?:[0-9]{5,6}|[0-9]+\\.[0-9]+[a-z]?)$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/versionEntry" }
+    }
+  },
+  "required": ["meta", "releases", "versions"],
+  "additionalProperties": false,
+  "$defs": {
+    "releaseItem": {
+      "type": "object",
+      "properties": {
+        "label": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:1999|20[0-9]{2})-(?:0[1-9]|1[0-2])$"
+        }
+      },
+      "required": ["label", "date"],
+      "additionalProperties": false
+    },
+    "versionEntry": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "pattern": "^(?:1999|20[0-9]{2})-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?$"
+            }
+          ]
+        },
+        "officialUrl": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "$ref": "common.defs.json#/$defs/publicUrl",
+              "pattern": "^https://www\\.ageofempires\\.com/news/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/?$"
+            }
+          ]
+        },
+        "resolvedVersion": {
+          "type": "string",
+          "pattern": "^(?:[0-9]{5,6}|[0-9]+\\.[0-9]+[a-z]?)$"
+        },
+        "note": { "type": "string", "$ref": "common.defs.json#/$defs/sourceText", "pattern": "\\S" },
+        "source": { "type": "string", "$ref": "common.defs.json#/$defs/sourceText", "pattern": "\\S" }
+      },
+      "required": ["date", "officialUrl"],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "resolvedVersion": ["note"]
+      },
+      "if": {
+        "type": "object",
+        "properties": {
+          "resolvedVersion": { "type": "string" }
+        },
+        "required": ["resolvedVersion"]
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string" },
+          "officialUrl": { "type": "string" }
+        }
+      }
+    }
+  }
+}

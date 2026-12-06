@@ -9,6 +9,7 @@ export const STATIC_CHECKS = [
   ['sources', 'node', ['scripts/check-source-presentation.mjs']],
   ['validators', 'npm', ['run', 'content:validators', '--', '--check']],
   ['contrast', 'python3', ['scripts/contrast.py']],
+  ['timeline-versions', 'python3', ['scripts/timeline_versions_sync.py', '--check']],
   ['layers', 'npm', ['run', 'lint:layers', '--', '--strict']],
 ];
 export const MAIN_CHECKS = [
@@ -37,21 +38,14 @@ export const DATA_CHECKS = [
   ['effects-audit', 'npx', ['vite-node', 'scripts/effects_audit.ts', '--check']],
   python('eco', 'scripts/eco_build.py'),
   diff('eco-diff', 'data/game/eco.json', 'data/reports/eco-data.json', 'docs/reports/ECO-DATA.md'),
-  ...[
-    'market',
-    'garrison',
-    'garrison_general',
-    'construction',
-    'garrison_healing',
-    'relic_income',
-    'generate_resource',
-    'charge_attack',
-    'army_research',
-  ].map((name) => python(name, `scripts/${name}_build.py`, '--check')),
+  ...['market', 'garrison', 'garrison_general', 'construction', 'garrison_healing', 'relic_income', 'generate_resource', 'charge_attack', 'army_research'].map(
+    (name) => python(name, `scripts/${name}_build.py`, '--check'),
+  ),
   ['army-cost-usage', 'npx', ['vite-node', 'scripts/army_cost_usage_build.ts', '--check']],
   ['sim-research-prices', 'npx', ['vite-node', 'scripts/sim_research_prices_build.ts', '--check']],
   ['civ-evaluation', 'npx', ['vite-node', 'scripts/civ_evaluation_build.ts', '--check']],
   python('entity-timelines', 'scripts/entity_timelines_build.py', '--check'),
+  python('timeline-versions', 'scripts/timeline_versions_sync.py', '--check'),
   python('patch-notes', 'scripts/patch_notes.py', '--check'),
   python('civ-backgrounds', 'scripts/import_backgrounds.py', '--check'),
   ['build-orders', 'npm', ['run', 'bo:check']],

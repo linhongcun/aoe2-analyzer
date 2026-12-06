@@ -1,5 +1,13 @@
 import { Fragment, useMemo, useState } from 'react';
-import { safeTimelineSourceUrl, type TimelineImpact } from '../../data/entityTimelines';
+import {
+  lookupTimelineReleaseDate,
+  lookupTimelineVersion,
+  safeOfficialPatchUrl,
+  safeTimelineSourceUrl,
+  type TimelineImpact,
+  type TimelineVersionInfo,
+  type TimelineVersionsMeta,
+} from '../../data/entityTimelines';
 import {
   TIMELINE_IMPACT_ORDER,
   countTimelineImpacts,
@@ -76,16 +84,65 @@ function TimelineText({ text }: { readonly text: string }) {
   );
 }
 
-function TimelineSourceFooter({ sourceUrl }: { readonly sourceUrl: string | undefined }) {
+function VersionTag({ version, info }: { readonly version: string; readonly info: TimelineVersionInfo | null }) {
+  const date = info?.date ?? null;
+  const officialUrl = info?.officialUrl ? safeOfficialPatchUrl(info.officialUrl) : null;
+  const resolved = info?.resolvedVersion;
+
+  if (officialUrl) {
+    const ariaLabel = resolved
+      ? date
+        ? `${version} 版本（对应正式版本 ${resolved}），${date} 发布，打开官方更新公告（新窗口）`
+        : `${version} 版本（对应正式版本 ${resolved}），打开官方更新公告（新窗口）`
+      : date
+        ? `${version} 版本，${date} 发布，打开官方更新公告（新窗口）`
+        : `${version} 版本，打开官方更新公告（新窗口）`;
+    const title = resolved ? `对应正式版本 ${resolved} · 在新窗口打开 ageofempires.com 官方更新公告` : '在新窗口打开 ageofempires.com 官方更新公告';
+    return (
+      <a className="et-vtag is-link" href={officialUrl} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel} title={title}>
+        <span className="et-vtag-pill">
+          <span className="et-ver num nw">{version}</span>
+          {date && <span className="et-vdate num nw">{date}</span>}
+          <Icon name="external-link" className="ic et-vtag-ic" />
+        </span>
+      </a>
+    );
+  }
+
+  if (date) {
+    return (
+      <span className="et-vtag">
+        <span className="et-vtag-pill">
+          <span className="et-ver num nw">{version}</span>
+          <span className="et-sr">版本，发布于</span>
+          <span className="et-vdate num nw">{date}</span>
+        </span>
+      </span>
+    );
+  }
+
+  return <span className="et-ver num nw">{version}</span>;
+}
+
+function TimelineSourceFooter({ sourceUrl, showOfficialNote = false }: { readonly sourceUrl: string | undefined; readonly showOfficialNote?: boolean }) {
   const safeUrl = sourceUrl ? safeTimelineSourceUrl(sourceUrl) : null;
-  if (!safeUrl) return null;
+  if (!safeUrl && !showOfficialNote) return null;
   return (
     <footer className="et-source">
-      <span>更新日志参考：</span>
-      <a href={safeUrl} target="_blank" rel="noopener noreferrer">
-        <span>seicing.com</span>
-        <Icon name="external-link" className="ic et-ext-ic" />
-      </a>
+      {safeUrl && (
+        <>
+          <span>条目整理参考：</span>
+          <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+            <span>seicing.com</span>
+            <Icon name="external-link" className="ic et-ext-ic" />
+          </a>
+        </>
+      )}
+      {showOfficialNote && (
+        <p className="et-source-note">
+          版本日期与官方公告链接取自 <span className="nw">ageofempires.com</span>
+        </p>
+      )}
     </footer>
   );
 }
@@ -121,12 +178,14 @@ function TimelineGroupsView({
   headingLevel,
   isSharedPage,
   sourceUrl,
+  versions,
 }: {
   readonly orderedGroups: readonly OrderedTimelineGroup[];
   readonly split: TimelineSplit;
   readonly headingLevel: 2 | 3;
   readonly isSharedPage: boolean;
   readonly sourceUrl: string;
+  readonly versions: TimelineVersionsMeta | null | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [activeFilter, setActiveFilter] = useState<TimelineFilter>('all');
@@ -140,6 +199,19 @@ function TimelineGroupsView({
     [effectiveFilter, expanded, orderedGroups, split.visibleGroups],
   );
   const matchedEntryCount = effectiveFilter !== 'all' ? counts[effectiveFilter] : split.totalEntries;
+  const hasOfficialLinks = useMemo(
+    () =>
+      Boolean(versions) &&
+      orderedGroups.some((group) =>
+        group.entries.some((entry) =>
+          entry.versions.some((ver) => {
+            const url = lookupTimelineVersion(versions, ver)?.officialUrl;
+            return Boolean(url && safeOfficialPatchUrl(url));
+          }),
+        ),
+      ),
+    [orderedGroups, versions],
+  );
 
   return (
     <>
@@ -189,38 +261,44 @@ function TimelineGroupsView({
         </p>
       )}
       <ol className="et-timeline">
-        {shownGroups.map((group, groupIndex) => (
-          <li key={`${group.release}:${group.label}`} className={`et-group${groupIndex === 0 ? ' is-latest' : ''}`}>
-            <TimelineNode release={group.release} />
-            <div className="et-group-head">
-              <GroupHeading className="et-group-title">{group.label}</GroupHeading>
-              <span className="et-group-count num nw">{group.entries.length} 条</span>
-            </div>
-            <ul className="et-entries">
-              {group.entries.map((entry, entryIndex) => (
-                <li key={entryIndex} className="et-entry" data-impact={entry.impact}>
-                  <span className="et-entry-meta">
-                    <span className={`et-impact is-${entry.impact} nw`} data-impact={entry.impact}>
-                      {IMPACT_LABEL[entry.impact]}
-                    </span>
-                    {entry.versions.length > 0 && (
-                      <span className="et-vers">
-                        {entry.versions.map((ver, verIndex) => (
-                          <span key={`${ver}-${verIndex}`} className="et-ver num nw">
-                            {ver}
-                          </span>
-                        ))}
+        {shownGroups.map((group, groupIndex) => {
+          const releaseDate = lookupTimelineReleaseDate(versions, group.release);
+          return (
+            <li key={`${group.release}:${group.label}`} className={`et-group${groupIndex === 0 ? ' is-latest' : ''}`}>
+              <TimelineNode release={group.release} />
+              <div className="et-group-head">
+                <GroupHeading className="et-group-title">{group.label}</GroupHeading>
+                {releaseDate && (
+                  <span className="et-group-date nw">
+                    <span className="num">{releaseDate}</span> 发售
+                  </span>
+                )}
+                <span className="et-group-count num nw">{group.entries.length} 条</span>
+              </div>
+              <ul className="et-entries">
+                {group.entries.map((entry, entryIndex) => (
+                  <li key={entryIndex} className="et-entry" data-impact={entry.impact}>
+                    <span className={entry.versions.length > 0 ? 'et-entry-meta has-vers' : 'et-entry-meta'}>
+                      <span className={`et-impact is-${entry.impact} nw`} data-impact={entry.impact}>
+                        {IMPACT_LABEL[entry.impact]}
                       </span>
-                    )}
-                  </span>
-                  <span className="et-text">
-                    <TimelineText text={stripRedundantTimelineVersionPrefix(entry.versions, entry.text)} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+                      {entry.versions.length > 0 && (
+                        <span className="et-vers">
+                          {entry.versions.map((ver, verIndex) => (
+                            <VersionTag key={`${ver}-${verIndex}`} version={ver} info={lookupTimelineVersion(versions, ver)} />
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                    <span className="et-text">
+                      <TimelineText text={stripRedundantTimelineVersionPrefix(entry.versions, entry.text)} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
       </ol>
       {effectiveFilter === 'all' && split.hasMore && (
         <div className="et-actions">
@@ -241,7 +319,7 @@ function TimelineGroupsView({
           </button>
         </div>
       )}
-      <TimelineSourceFooter sourceUrl={sourceUrl} />
+      <TimelineSourceFooter sourceUrl={sourceUrl} showOfficialNote={hasOfficialLinks} />
     </>
   );
 }
@@ -305,6 +383,7 @@ export function EntityTimeline({ id, testId, className, headingLevel, state }: E
             headingLevel={headingLevel}
             isSharedPage={state.isSharedPage}
             sourceUrl={state.record.sourceUrl}
+            versions={state.versions}
           />
         ) : (
           <>
@@ -312,7 +391,7 @@ export function EntityTimeline({ id, testId, className, headingLevel, state }: E
               <Icon name="clock" className="ic et-inline-ic" />
               <span>暂无已收录的平衡更新记录。</span>
             </p>
-            <TimelineSourceFooter sourceUrl={state.record?.sourceUrl} />
+            <TimelineSourceFooter sourceUrl={state.record?.sourceUrl} showOfficialNote={false} />
           </>
         )}
       </div>

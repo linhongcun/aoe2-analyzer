@@ -17,7 +17,7 @@ describe('#820 数据族索引', () => {
   it('当前仓库登记完整（含有界历史证据）', () => {
     const result = checkDataFamilies(process.cwd());
     expect(result.errors).toEqual([]);
-    expect(result.files).toHaveLength(30);
+    expect(result.files).toHaveLength(31);
     expect(result.files).not.toContain('data/game/trade_income.json');
     expect(result.files).toContain('data/game/army_cost_usage.json');
     expect(result.files).toContain('data/game/scripted_unmodeled_mechanisms.json');
@@ -35,6 +35,7 @@ describe('#820 数据族索引', () => {
     expect(result.files).toContain('data/content/timelines/civs.json');
     expect(result.files).toContain('data/content/timelines/units.json');
     expect(result.files).toContain('data/content/timelines/buildings.json');
+    expect(result.files).toContain('data/content/timelines/versions.json');
   });
 
   it('未登记的生成文件会失败', () => {

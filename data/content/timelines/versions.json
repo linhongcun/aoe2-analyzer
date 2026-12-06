@@ -1,0 +1,358 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "source": "Age of Empires 官方公告（ageofempires.com）与历史版本记录",
+    "officialApiUrl": "https://www.ageofempires.com/wp-json/wp/v2/posts",
+    "syncedAt": "2026-12-06T07:27:00Z"
+  },
+  "releases": [
+    {
+      "label": "国王时代",
+      "date": "1999-09"
+    },
+    {
+      "label": "征服者",
+      "date": "2000-08"
+    },
+    {
+      "label": "失落帝国",
+      "date": "2013-11"
+    },
+    {
+      "label": "非洲王国",
+      "date": "2015-11"
+    },
+    {
+      "label": "蛮王崛起",
+      "date": "2016-12"
+    },
+    {
+      "label": "最后的可汗",
+      "date": "2019-11"
+    },
+    {
+      "label": "西方霸主",
+      "date": "2021-01"
+    },
+    {
+      "label": "公爵的崛起",
+      "date": "2021-08"
+    },
+    {
+      "label": "印度王朝",
+      "date": "2022-04"
+    },
+    {
+      "label": "罗马归来",
+      "date": "2023-05"
+    },
+    {
+      "label": "皇家山脉",
+      "date": "2023-10"
+    },
+    {
+      "label": "成王败寇",
+      "date": "2024-03"
+    },
+    {
+      "label": "三国",
+      "date": "2025-05"
+    },
+    {
+      "label": "最后的酋长",
+      "date": "2026-02"
+    },
+    {
+      "label": "维京传奇",
+      "date": "2026-09"
+    }
+  ],
+  "versions": {
+    "188329": {
+      "date": "2026-10-27",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-188329/",
+      "source": "ageofempires.com"
+    },
+    "185872": {
+      "date": "2026-09-22",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-185872/",
+      "source": "ageofempires.com"
+    },
+    "177723": {
+      "date": "2026-06-02",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-177723/",
+      "source": "ageofempires.com"
+    },
+    "170934": {
+      "date": "2026-03-12",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-170934/",
+      "source": "ageofempires.com"
+    },
+    "169123": {
+      "date": "2026-02-17",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-169123/",
+      "source": "ageofempires.com"
+    },
+    "162286": {
+      "date": "2025-12-02",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-162286/",
+      "source": "ageofempires.com"
+    },
+    "158894": {
+      "date": null,
+      "officialUrl": null,
+      "note": "无独立 ageofempires.com 官方发布公告"
+    },
+    "153015": {
+      "date": "2025-08-12",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-153015/",
+      "source": "ageofempires.com"
+    },
+    "151401": {
+      "date": "2025-08-12",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-153015/",
+      "resolvedVersion": "153015",
+      "note": "公开测试预览（PUP）构建号，正式发布对应 153015",
+      "source": "ageofempires.com"
+    },
+    "147949": {
+      "date": "2025-06-25",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-147949/",
+      "source": "ageofempires.com"
+    },
+    "141935": {
+      "date": "2025-04-10",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-141935/",
+      "source": "ageofempires.com"
+    },
+    "125283": {
+      "date": "2024-10-14",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-preview-125283/",
+      "source": "ageofempires.com",
+      "note": "官方公告沿用预览期链接地址"
+    },
+    "111772": {
+      "date": "2024-04-30",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-111772/",
+      "source": "ageofempires.com"
+    },
+    "107882": {
+      "date": "2024-03-13",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-107882/",
+      "source": "ageofempires.com"
+    },
+    "99311": {
+      "date": "2023-12-11",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-99311/",
+      "source": "ageofempires.com"
+    },
+    "95810": {
+      "date": "2023-10-30",
+      "officialUrl": "https://www.ageofempires.com/news/preview-age-of-empires-ii-definitive-edition-update-95810/",
+      "source": "ageofempires.com",
+      "note": "官方公告沿用预览期链接地址"
+    },
+    "93001": {
+      "date": "2023-09-06",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-93001/",
+      "source": "ageofempires.com"
+    },
+    "87863": {
+      "date": "2023-06-27",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-87863/",
+      "source": "ageofempires.com"
+    },
+    "83607": {
+      "date": "2023-05-15",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-83607/",
+      "source": "ageofempires.com"
+    },
+    "82587": {
+      "date": "2023-04-27",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-hotfix-82587/",
+      "source": "ageofempires.com"
+    },
+    "81058": {
+      "date": "2023-04-11",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-81058/",
+      "source": "ageofempires.com"
+    },
+    "78174": {
+      "date": "2023-03-07",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-78174/",
+      "source": "ageofempires.com"
+    },
+    "73855": {
+      "date": "2022-12-07",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-73855/",
+      "source": "ageofempires.com"
+    },
+    "66692": {
+      "date": "2022-08-29",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-66692/",
+      "source": "ageofempires.com"
+    },
+    "61321": {
+      "date": "2022-04-27",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-61321/",
+      "source": "ageofempires.com"
+    },
+    "56005": {
+      "date": "2021-11-17",
+      "officialUrl": "https://www.ageofempires.com/news/aoeii_de_update_56005/",
+      "source": "ageofempires.com"
+    },
+    "54480": {
+      "date": "2021-10-05",
+      "officialUrl": "https://www.ageofempires.com/news/aoeii-de-update-54480/",
+      "source": "ageofempires.com"
+    },
+    "51737": {
+      "date": "2021-08-10",
+      "officialUrl": "https://www.ageofempires.com/news/aoeiide-update-51737/",
+      "source": "ageofempires.com"
+    },
+    "50292": {
+      "date": "2021-07-06",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-50292/",
+      "source": "ageofempires.com"
+    },
+    "47820": {
+      "date": "2021-05-03",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-47820/",
+      "source": "ageofempires.com"
+    },
+    "47725": {
+      "date": "2021-01-25",
+      "officialUrl": "https://www.ageofempires.com/news/aoeiide-update-44725/",
+      "resolvedVersion": "44725",
+      "note": "上游整理页版本号笔误，正式发布对应 44725",
+      "source": "ageofempires.com"
+    },
+    "45185": {
+      "date": "2021-02-11",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-hotfix-45185/",
+      "source": "ageofempires.com"
+    },
+    "44725": {
+      "date": "2021-01-25",
+      "officialUrl": "https://www.ageofempires.com/news/aoeiide-update-44725/",
+      "source": "ageofempires.com"
+    },
+    "43210": {
+      "date": "2020-11-24",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-hotfix-43210/",
+      "source": "ageofempires.com"
+    },
+    "42848": {
+      "date": "2020-11-17",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-42848/",
+      "source": "ageofempires.com"
+    },
+    "39606": {
+      "date": "2020-04-29",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-36906/",
+      "resolvedVersion": "36906",
+      "note": "上游整理页版本号笔误，正式发布对应 36906",
+      "source": "ageofempires.com"
+    },
+    "39284": {
+      "date": "2020-07-20",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-39284/",
+      "source": "ageofempires.com"
+    },
+    "37650": {
+      "date": "2020-05-27",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-37650/",
+      "source": "ageofempires.com"
+    },
+    "36909": {
+      "date": "2020-04-29",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-36906/",
+      "resolvedVersion": "36906",
+      "note": "上游整理页版本号笔误，正式发布对应 36906",
+      "source": "ageofempires.com"
+    },
+    "36906": {
+      "date": "2020-04-29",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-36906/",
+      "source": "ageofempires.com"
+    },
+    "36202": {
+      "date": "2020-03-30",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-36202/",
+      "source": "ageofempires.com"
+    },
+    "35584": {
+      "date": "2020-02-27",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-35584/",
+      "source": "ageofempires.com"
+    },
+    "34699": {
+      "date": "2020-01-21",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-34699/",
+      "source": "ageofempires.com"
+    },
+    "34055": {
+      "date": "2019-12-17",
+      "officialUrl": "https://www.ageofempires.com/news/aoe2de-update-34055/",
+      "source": "ageofempires.com"
+    },
+    "5.8": {
+      "date": "2018-09-06",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-hd-patch-5-8-is-live/",
+      "source": "ageofempires.com"
+    },
+    "5.7": {
+      "date": "2018-01-24",
+      "officialUrl": "https://www.ageofempires.com/news/aoe-ii-hd-patch-5-7-now-live/",
+      "source": "ageofempires.com"
+    },
+    "5.5": {
+      "date": "2017-09-14",
+      "officialUrl": "https://www.ageofempires.com/news/age-empires-ii-hd-patch-5-5-now-live/",
+      "source": "ageofempires.com"
+    },
+    "5.4": {
+      "date": "2017-06-20",
+      "officialUrl": "https://www.ageofempires.com/news/age-empires-ii-hd-patch-5-4-now-live/",
+      "source": "ageofempires.com"
+    },
+    "5.3": {
+      "date": "2017-04-18",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-hd-patch-5-3-now-live/",
+      "source": "ageofempires.com"
+    },
+    "5.2": {
+      "date": "2017-02-03",
+      "officialUrl": "https://www.ageofempires.com/news/age-of-empires-ii-hd-patch-5-2-open-beta/",
+      "source": "ageofempires.com",
+      "note": "官方仅留存 Open Beta 公告（Patch 5.2 Open Beta）"
+    },
+    "4.8b": {
+      "date": null,
+      "officialUrl": null,
+      "note": "无独立 ageofempires.com 官方发布公告，具体小修订日未核实"
+    },
+    "4.8": {
+      "date": "2016-12-13",
+      "officialUrl": null,
+      "source": "Steam / HD 历史补丁记录"
+    },
+    "1.0c": {
+      "date": "2001-08",
+      "officialUrl": null,
+      "source": "AoC 历史补丁记录"
+    },
+    "1.0b": {
+      "date": "2001-07",
+      "officialUrl": null,
+      "source": "AoC 历史补丁记录"
+    },
+    "1.0": {
+      "date": "2000-08",
+      "officialUrl": null,
+      "source": "AoC 历史发行记录"
+    }
+  }
+}

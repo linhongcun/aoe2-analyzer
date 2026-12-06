@@ -4,6 +4,7 @@ export const SCHEMA_CATALOG = {
   'data/content/timelines/civs.json': 'content-entity-timelines.json',
   'data/content/timelines/units.json': 'content-entity-timelines.json',
   'data/content/timelines/buildings.json': 'content-entity-timelines.json',
+  'data/content/timelines/versions.json': 'content-timeline-versions.json',
   ...Object.fromEntries(
     [
       ['civs', 'civs'],
