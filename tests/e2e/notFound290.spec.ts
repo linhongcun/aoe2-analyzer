@@ -86,7 +86,7 @@ test('#290 已注册开局查询链接继续正常显示；元数据存在不能
   await expect(page).toHaveTitle(/侦察骑兵/);
   await expect(page.locator('.not-found-page')).toHaveCount(0);
   await expect(page.locator('#home')).toHaveCount(0);
-  await expect(page).toHaveURL(/#\/builds\?bo=scouts-18$/);
+  await expect(page).toHaveURL(/#\/sandbox\?bo=scouts-18$/);
   // /builds/scouts-18 是静态元数据地址，并不是已注册的 hash 路由。
   await page.goto('./#/builds/scouts-18');
   await expect(page.getByRole('heading', { level: 1, name: '找不到该页' })).toBeVisible();

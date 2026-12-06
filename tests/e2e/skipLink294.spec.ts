@@ -62,10 +62,10 @@ test('@390：跳到主内容的地址是当前页（含查询），中键和 Ctr
 });
 
 test('@390：鼠标点跳到主内容也不改地址；焦点离开 main 后 main 不再可被 Tab 或点击吸住', async ({ page }) => {
-  await open(page, '/builds', 390);
+  await open(page, '/sandbox', 390);
   await page.keyboard.press('Tab');
   await skip(page).click();
-  expect(new URL(page.url()).hash).toBe('#/builds');
+  expect(new URL(page.url()).hash).toBe('#/sandbox');
   await expect(page.locator('main')).toBeFocused();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('main') && document.activeElement?.tagName !== 'MAIN')).toBe(true);

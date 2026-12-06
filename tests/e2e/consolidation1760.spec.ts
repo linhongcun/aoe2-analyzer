@@ -34,12 +34,12 @@ async function openThemed(page: Page, route: string, viewport: { width: number; 
 
 test('#1760 首页 3 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具面板与移动抽屉真 2 列零溢出', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
-    // 1. 桌面 1280×800：4 核心卡 + 18 项目录（经济与建造 3+3 分层），工具下拉 3 列 13 项零重复图标
+    // 1. 桌面 1280×800：4 核心卡 + 18 项目录（经济与建造 3+3 分层），工具下拉 3 列 12 项零重复图标
     await openThemed(page, '/', { width: 1280, height: 800 }, theme);
     await expect(page.locator('#home .home-core-card')).toHaveCount(4);
     await expect(page.locator('#home .home-group-title')).toHaveText(PILLARS);
     await expect(page.locator('#home .home-group a')).toHaveCount(18);
-    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 · 3 项', '建造与金流 · 3 项']);
+    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['沙盘与产能 · 3 项', '建造与金流 · 3 项']);
 
     // 每个支柱组内图标零重复
     const homeDupIcons = await page.locator('#home .home-group').evaluateAll((groups) =>
@@ -54,7 +54,7 @@ test('#1760 首页 3 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具
     const panel = page.locator('#tools-menu');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.tools-group-name')).toHaveText(PILLARS);
-    await expect(panel.getByRole('link')).toHaveCount(13);
+    await expect(panel.getByRole('link')).toHaveCount(12);
     expect(await panel.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
 
     // 窄桌面 960×800：上行 1fr/1.55fr，.tools-col-stack 通栏且其链接 2 列平排（零半行空洞）
@@ -103,10 +103,11 @@ test('#1760 首页 3 大支柱 18 项映射、桌面 3 列/窄桌面 2 列工具
             return { x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height, overflow: el.scrollWidth > el.clientWidth + 1 };
           }),
         );
-      expect(econItems).toHaveLength(5);
+      expect(econItems).toHaveLength(4);
       expect(econItems.every((item) => item.h >= 44 && !item.overflow)).toBe(true);
-      expect(Math.abs(econItems[0]!.y - econItems[1]!.y)).toBeLessThanOrEqual(2);
-      expect(econItems[1]!.x - econItems[0]!.x).toBeGreaterThan(80);
+      // 沙盘升入顶栏一级项且生产与费用在常用直达后，首分组余 1 项，次分组「建造与金流」前两项（索引 1/2）应同排真 2 列
+      expect(Math.abs(econItems[1]!.y - econItems[2]!.y)).toBeLessThanOrEqual(2);
+      expect(econItems[2]!.x - econItems[1]!.x).toBeGreaterThan(80);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       const drawerAxe = await new AxeBuilder({ page }).include('nav.mainnav').withTags(['wcag2a', 'wcag2aa']).analyze();

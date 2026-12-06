@@ -7,7 +7,7 @@ const WIDTHS = [360, 375, 390, 1280] as const;
 const CASES = [
   ['持续', '持续生产', '/production'],
   ['市场', '市场买卖', '/market'],
-  ['开局', '开局流程', '/builds'],
+  ['开局', '沙盘', '/sandbox'],
 ] as const;
 async function palette(page: Page, w: number, q: string) {
   await page.setViewportSize({ width: w, height: 800 });

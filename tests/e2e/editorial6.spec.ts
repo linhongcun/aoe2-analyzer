@@ -233,7 +233,7 @@ for (const width of WIDTHS)
     await ready(page, '', '#home [data-testid="home-catalog"]');
     const economyGroup = page.locator('section[aria-labelledby="home-economy"]');
     await expect(economyGroup.locator('a[href="#/start"]')).toHaveCount(0);
-    await expect(economyGroup.locator('a[href="#/builds"]')).toHaveCount(1);
+    await expect(economyGroup.locator('a[href="#/sandbox"]')).toHaveCount(1);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '配置本局', exact: true })).toHaveCount(0);
     const search = page.locator('header.topbar .searchbtn');
@@ -291,7 +291,7 @@ for (const width of WIDTHS)
       const firstTop = items[0]!.getBoundingClientRect().top;
       return items.filter((item) => Math.abs(item.getBoundingClientRect().top - firstTop) < 1).length;
     });
-    expect(columns).toBe(2);
+    expect(columns).toBe(width >= 1280 ? 4 : 2);
     await expect(page.locator('#unit .ud-cost-col')).toContainText('权威造价与训练');
     const upgrade = page.locator('#ediff');
     for (const cost of Object.values(ELITE.up![0])) await expect(upgrade).toContainText(String(cost));

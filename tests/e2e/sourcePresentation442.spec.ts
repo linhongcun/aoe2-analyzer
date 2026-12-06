@@ -28,7 +28,7 @@ for (const id of BUILD_IDS) {
 for (const view of ['practice', 'print'] as const) {
   test(`#442 旧链接 view=${view} 清除 view 后仍展示完整公开来源`, async ({ page }) => {
     await page.goto(`./#/builds?bo=scouts-18&view=${view}`);
-    await expect.poll(() => new URL(page.url()).hash).toBe('#/builds?bo=scouts-18');
+    await expect.poll(() => new URL(page.url()).hash).toBe('#/sandbox?bo=scouts-18');
     await expectPublicBuildSource(page, 'scouts-18');
   });
 }

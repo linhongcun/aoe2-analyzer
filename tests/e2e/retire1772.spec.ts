@@ -42,19 +42,19 @@ test('issue 1772 错拼商路地址 404 空建议，构造错拼仍推荐多人�
   await expect(page.locator('.not-found-suggestions a').first()).toHaveText('多人施工');
 });
 
-test('issue 1772 三端导航收口：首页 6/3 角标、桌面 13 项、移动抽屉经济 5 项', async ({ page }) => {
+test('issue 1772 三端导航收口：首页 6/3 角标、桌面 12 项、移动抽屉经济 4 项', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((value) => localStorage.setItem('aoe2-theme', value), theme);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./#/');
     await expect(page.locator('#home [data-group="economy"] .home-group-count')).toContainText('6 项');
-    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['产能与开局 · 3 项', '建造与金流 · 3 项']);
+    await expect(page.locator('#home [data-group="economy"] .home-subgroup-title')).toHaveText(['沙盘与产能 · 3 项', '建造与金流 · 3 项']);
     await expect(page.locator('#home .home-group-desc')).toHaveCount(0);
     await expect(page.locator('#home a[href="#/trade-income"]')).toHaveCount(0);
 
     await page.getByRole('button', { name: '工具', exact: true }).click();
     const panel = page.locator('#tools-menu');
-    await expect(panel.getByRole('link')).toHaveCount(13);
+    await expect(panel.getByRole('link')).toHaveCount(12);
     await expect(panel.locator('a[href="#/trade-income"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -63,7 +63,7 @@ test('issue 1772 三端导航收口：首页 6/3 角标、桌面 13 项、移动
     await page.getByRole('button', { name: '菜单', exact: true }).click();
     const economy = page.locator('#tools-menu > details').nth(1);
     await economy.locator('summary').click();
-    await expect(economy.locator('.tools-group-items a')).toHaveCount(5);
+    await expect(economy.locator('.tools-group-items a')).toHaveCount(4);
     await expect(economy.locator('a[href="#/trade-income"]')).toHaveCount(0);
     await expect(economy.getByRole('link', { name: '市场买卖', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
