@@ -86,22 +86,40 @@ test('各文明满科技对照（#1387/#1567/#1399/#1697）：各项第一排序
   await expect(sec.locator('[data-t="ucr-tech-age-notice"]')).toContainText('护腕');
   await expect.poll(() => new URL(page.url()).hash).toBe('#/unit/2700?rankTech=435,437&rankAge=3');
 
-  // 3. 游侠 569：立陶宛圣物基线；691 土耳其小数生命 187.50
+  // 3. 游侠 569：立陶宛 0 圣物基线（攻击 16、行内标签、表底注脚）；691 土耳其小数生命 187.50
   await openHash('/unit/691', { ready: '#unit-civ-rank' });
   await expect(page.locator('#unit-civ-rank tr[data-civ="Turks"] .ucr-best').first()).toHaveText('187.50');
   await openHash('/unit/569', { ready: '#unit-civ-rank' });
-  await expect(page.locator('#unit-civ-rank')).toContainText('立陶宛');
+  const lithRow = page.locator('#unit-civ-rank tr[data-civ="Lithuanians"]');
+  await expect(lithRow.locator('td.ucr-num-cell').nth(1)).toHaveText('16');
+  await expect(lithRow.locator('[data-t="ucr-relic-tag"]')).toHaveText('圣物加攻：按 0 件；每件 +1，最多 +4');
+  await expect(page.locator('#unit-civ-rank tr[data-civ="Franks"] [data-t="ucr-relic-tag"]')).toHaveCount(0);
+  await expect(page.locator('#unit-civ-rank [data-t="ucr-relic-note"]')).toContainText('排行按驻守 0 件圣物计算');
   await expectNoHorizontalOverflow(page);
 });
 
 test('单位模拟器研究费用、科技折后价与本方常驻团队加成（#1297/#1481/#1496）', async ({ page, openHash }) => {
-  // 高棉重型弩炮 542 本方团队加成射程 9
+  // 高棉重型弩炮 542 本方常驻团队加成射程行精准为 9，罗马对比为 8
   await openHash('/unit/542/Khmer/4?tab=sim', { ready: '#sim .simtab', viewport: { width: 1280, height: 900 } });
+  const khmerTeam = page.locator('[data-t="sim-team-own"]');
+  await expect(khmerTeam).toContainText('已自动计入');
+  await expect(khmerTeam).toContainText('高棉');
   await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
-  await expect(page.locator('#sim .simtab')).toContainText('9');
+  await expect(page.locator('#sim table.simtab tr', { hasText: '射程' }).locator('b')).toHaveText('9');
 
-  // 单位模拟器显示累计研究投入费用
-  await openHash('/unit/569/Franks/4?tab=sim', { ready: '#sim .simtab' });
-  await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
-  await expect(page.locator('#sim')).toContainText(/研究费用|食物|黄金/);
+  await openHash('/unit/542/Romans/4/47,377,883?tab=sim', { ready: '#sim .simtab' });
+  await expect(page.locator('[data-t="sim-team-own"]')).toContainText('罗马：降低蝎式弩的最小射程');
+  await expect(page.locator('#sim table.simtab tr', { hasText: '射程' }).locator('b')).toHaveText('8');
+
+  // 意大利精锐热那亚弩手（868）8 项科技累计研究费用汇总卡与文明折后价标记
+  await openHash('/unit/868/Italians/4/437,199,211,200,212,201,219,47/?tab=sim', { ready: '#sim .sim-summary' });
+  const summary = page.locator('#sim .sim-summary');
+  await expect(summary.locator('.sim-summary-head')).toContainText('8 项');
+  await expect(summary.locator('[data-t="sim-summary-discount-badge"]')).toHaveText('已计入文明研究折扣');
+  await expect(summary.locator('[data-t="sim-summary-note"]')).toHaveText('一次性研究投入，不计入单兵训练价');
+  await expect(summary.locator('.sim-summary-cost .res:has(img[alt="食物"])')).toContainText(/1,?625/);
+  await expect(summary.locator('.sim-summary-cost .res:has(img[alt="木材"])')).toContainText('250');
+  await expect(summary.locator('.sim-summary-cost .res:has(img[alt="黄金"])')).toContainText('900');
+  const chemRow = page.locator('#sim label.simt').filter({ has: page.getByRole('link', { name: '化学', exact: true }) });
+  await expect(chemRow.locator('[data-t="sim-row-discounted"]')).toHaveText('折后');
 });

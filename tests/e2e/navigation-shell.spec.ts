@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, test } from './fixtures';
+import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, watchPageErrors } from './fixtures';
 
 const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
@@ -255,6 +255,7 @@ test('冷加载 JS 预算：首页不加载搜索分包，施工页受控在预�
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.route('**/*', (route) => route.continue());
   const page = await context.newPage();
+  const assertClean = watchPageErrors(page);
   const paletteUrls: string[] = [];
   const jsBytes: number[] = [];
   const pending: Promise<void>[] = [];
@@ -280,6 +281,7 @@ test('冷加载 JS 预算：首页不加载搜索分包，施工页受控在预�
     await Promise.all(pending);
     const total = jsBytes.reduce((a, b) => a + b, 0);
     expect(total).toBeLessThanOrEqual(1_802_000);
+    assertClean();
   } finally {
     await context.close();
   }

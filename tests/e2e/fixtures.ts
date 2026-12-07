@@ -44,11 +44,21 @@ export async function applyTheme(page: Page, theme: Theme): Promise<void> {
 /** 打开指定 hash 路由，支持可选视口、主题、就绪选择器与字体等待。 */
 export async function openHash(page: Page, hash: string, opts: OpenHashOptions = {}): Promise<void> {
   if (opts.viewport) await page.setViewportSize(opts.viewport);
-  if (opts.theme) await setTheme(page, opts.theme);
+  if (opts.theme && !page.url().startsWith('http')) await setTheme(page, opts.theme);
   await page.goto(normalizeHashUrl(hash));
-  if (opts.theme) await expect(page.locator('html')).toHaveAttribute('data-theme', opts.theme);
+  if (opts.theme) await applyTheme(page, opts.theme);
   if (opts.ready) await expect(page.locator(opts.ready).first()).toBeVisible({ timeout: 15_000 });
   if (opts.waitFonts) await page.evaluate(() => document.fonts.ready);
+}
+
+/** 为手工 browser.newContext() 创建的隔离页面挂载 pageerror/console.error 守卫，返回断言函数。 */
+export function watchPageErrors(page: Page): () => void {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
+  });
+  return () => expect(errors, '隔离页面不应出现运行时或控制台错误').toEqual([]);
 }
 
 /** 提取 HashRouter URL 中 `?` 后的查询参数（支持传入 URL 字符串或 Playwright Page）。 */

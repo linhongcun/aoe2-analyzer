@@ -82,9 +82,15 @@ test('文明特色/区域单位与建筑、独特科技、背景艺术、推荐�
   await openHash('/civ/Aztecs', { ready: '#detail h1' });
   await expect(page.locator('#detail')).toContainText('鹰勇士');
 
-  // 魏推荐阵容骨架与多形态入口 + 蜀中文名称统一 + 女真强化堡垒 + 丝护甲骑射手校准
-  await openHash('/civ/Wei', { ready: '#detail h1' });
-  await expect(page.locator('#detail')).toContainText('魏');
+  // 魏推荐阵容骨架（4 路线、核心短板与双实算入口 #1758）+ 蜀中文名称统一 + 女真强化堡垒 + 丝护甲校准
+  await openHash('/civ/Wei#formations', { ready: '#formations' });
+  const formations = page.locator('#formations');
+  await expect(formations.locator('h2')).toHaveText('推荐阵容');
+  await expect(formations.getByRole('tab')).toHaveCount(4);
+  await expect(formations).toContainText('核心短板');
+  await expect(formations.locator('.formation-action')).toHaveCount(2);
+  await formations.getByRole('tab').nth(1).click();
+  await expect(formations).toContainText(/主力兵种|必配主力/);
   await openHash('/civ/Shu', { ready: '#detail h1' });
   await expect(page.locator('#detail h1')).toContainText('蜀');
   await openHash('/civ/Jurchens', { ready: '#detail h1' });

@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test, type Page } from './fixtures';
+import { expect, expectNoHorizontalOverflow, test, watchPageErrors, type Page } from './fixtures';
 
 const customTab = (page: Page) => page.getByRole('tab', { name: /自由推演/ });
 const compareTab = (page: Page) => page.getByRole('tab', { name: /A\/B 对照/ });
@@ -92,11 +92,13 @@ test('宏观纵深（#1955）：双预设、双交叉卡片、3 视角 SVG、交
   const shareUrl = page.url();
   const freshCtx = await browser.newContext();
   const freshPage = await freshCtx.newPage();
+  const assertFresh1 = watchPageErrors(freshPage);
   await freshPage.goto(shareUrl);
   await expect(freshPage.getByTestId('sbx-macro-section')).toBeVisible({ timeout: 25_000 });
   expect((await freshPage.locator('[data-testid="sbx-macro-ledger-table"] tbody tr td:last-child').allTextContents()).map((s) => s.trim())).toEqual(
     diffsAfter.map((s) => s.trim()),
   );
+  assertFresh1();
   await freshCtx.close();
 
   // 截断 B 至 16:00 -> 双侧截齐披露；切库曼 2TC 预设；历史 #/builds 旧链还原
@@ -141,8 +143,10 @@ test('沙盘送入单位 PK（#1959）：僧侣剥离、混编调序、直达 #/
   // 冷载复现 + 后退返回沙盘
   const freshCtx = await browser.newContext();
   const freshPage = await freshCtx.newPage();
+  const assertFresh2 = watchPageErrors(freshPage);
   await freshPage.goto(page.url());
   await expect(freshPage.getByTestId('mixed-result')).toBeVisible({ timeout: 20_000 });
+  assertFresh2();
   await freshCtx.close();
 
   await page.goBack();

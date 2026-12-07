@@ -118,30 +118,31 @@ test('时间线跨文明分支警示、单实例 tlciv、无骑士深链恢复�
   await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按通用计');
 });
 
-test('15 文明特殊开局机制回归（#197 归并巡检：骡车/赠村/起始资源/免前置/聚落/采果/农田）', async ({ page, openHash }) => {
+test('15 文明特殊开局机制回归（#197 归并巡检：精确断言 civ-note 专属机制且零 civ-warn）', async ({ page, openHash }) => {
   test.setTimeout(90_000);
-  const cases: readonly { civ: string; bo: string; basis: string; expected: string | RegExp }[] = [
-    { civ: 'Armenians', bo: 'scouts-18', basis: '按亚美尼亚计', expected: '逐次改为付费骡车' },
-    { civ: 'Bengalis', bo: 'scouts-18', basis: '按孟加拉计', expected: '每座已完成城镇中心' },
-    { civ: 'Chinese', bo: 'scouts-18', basis: '按中国计', expected: /中国|村民/ },
-    { civ: 'Georgians', bo: 'scouts-18', basis: '按格鲁吉亚计', expected: '开局已有1辆免费骡车，不占人口' },
-    { civ: 'Gurjaras', bo: 'archers-19', basis: '按瞿折罗计', expected: /羊|磨坊|采果/ },
-    { civ: 'Jurchens', bo: 'archers-19', basis: '按女真计', expected: /女真|猎物|腐烂/ },
-    { civ: 'Khmer', bo: 'fast-castle-boom', basis: '按高棉计', expected: /免前置|农田/ },
-    { civ: 'Malians', bo: 'scouts-18', basis: '按马里计', expected: /马里|木|金/ },
-    { civ: 'Mapuche', bo: 'archers-19', basis: '按马普切计', expected: /聚落|采果/ },
-    { civ: 'Mayans', bo: 'archers-19', basis: '按玛雅计', expected: /持续|资源|玛雅/ },
-    { civ: 'Portuguese', bo: 'scouts-18', basis: '按葡萄牙计', expected: '采果兼产木材' },
-    { civ: 'Sicilians', bo: 'fast-castle-boom', basis: '按西西里计', expected: /建造|西西里|农田/ },
-    { civ: 'Slavs', bo: 'fast-castle-boom', basis: '按斯拉夫计', expected: /农田|斯拉夫/ },
-    { civ: 'Tatars', bo: 'scouts-18', basis: '按鞑靼计', expected: /羊|城镇中心/ },
-    { civ: 'Varangians', bo: 'scouts-18', basis: '按瓦兰吉人计', expected: /瓦兰吉|食物|船/ },
+  const cases: readonly { civ: string; bo: string; basis: string; noteText: string }[] = [
+    { civ: 'Armenians', bo: 'scouts-18', basis: '按亚美尼亚计', noteText: '伐木场、采矿场逐次改为付费骡车' },
+    { civ: 'Bengalis', bo: 'scouts-18', basis: '按孟加拉计', noteText: '每座已完成城镇中心赠送2个村民' },
+    { civ: 'Chinese', bo: 'scouts-18', basis: '按中国计', noteText: '普通开局6村民；城镇中心提供15人口' },
+    { civ: 'Georgians', bo: 'scouts-18', basis: '按格鲁吉亚计', noteText: '开局已有1辆免费骡车，不占人口' },
+    { civ: 'Gurjaras', bo: 'archers-19', basis: '按瞿折罗计', noteText: '当前模板未驻畜；驻畜收益、额外果丛及耗尽未模拟' },
+    { civ: 'Jurchens', bo: 'archers-19', basis: '按女真计', noteText: '尸体腐烂与耗尽未模拟，不腐烂收益未计入' },
+    { civ: 'Khmer', bo: 'fast-castle-boom', basis: '按高棉计', noteText: '当前开局免建筑前置已计入' },
+    { civ: 'Malians', bo: 'scouts-18', basis: '按马里计', noteText: '采金交仓额外黄金按连续收入估算' },
+    { civ: 'Mapuche', bo: 'archers-19', basis: '按马普切计', noteText: '营地逐次改为付费聚落；采果交仓额外食物按连续收入估算' },
+    { civ: 'Mayans', bo: 'archers-19', basis: '按玛雅计', noteText: '资源产量与工作率配对估算；储量和耗尽未模拟' },
+    { civ: 'Portuguese', bo: 'scouts-18', basis: '按葡萄牙计', noteText: '采果兼产木材按连续收入估算' },
+    { civ: 'Sicilians', bo: 'fast-castle-boom', basis: '按西西里计', noteText: '按实际施工形态计入城镇中心、城堡和防御工事加成' },
+    { civ: 'Slavs', bo: 'fast-castle-boom', basis: '按斯拉夫计', noteText: '农田按田内走动折损与斯拉夫供给上限校准计入' },
+    { civ: 'Tatars', bo: 'scouts-18', basis: '按鞑靼计', noteText: '牧羊按产量与工作率配对估算' },
+    { civ: 'Varangians', bo: 'scouts-18', basis: '按瓦兰吉人计', noteText: '牧羊、狩猎和捕鱼兼产黄金按连续收入估算' },
   ];
 
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const c of cases) {
     await openHash(`/sandbox?bo=${c.bo}&civ=${c.civ}`, { ready: '[data-t="timeline"]' });
     await expect(page.locator('[data-t="sum-civ"]'), c.civ).toHaveText(c.basis);
-    await expect(page.locator('#builds'), c.civ).toContainText(c.expected);
+    await expect(page.locator('[data-t="civ-warn"]'), `${c.civ} 不应出现 civ-warn`).toHaveCount(0);
+    await expect(page.locator('[data-t="civ-note"]'), `${c.civ} 应展示专属机制说明`).toContainText(c.noteText);
   }
 });

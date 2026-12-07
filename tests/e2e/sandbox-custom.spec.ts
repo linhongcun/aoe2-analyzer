@@ -7,6 +7,7 @@ import {
   readUnitOptionTexts,
   readUnitOptionValues,
   test,
+  watchPageErrors,
   type Page,
 } from './fixtures';
 
@@ -16,6 +17,7 @@ const templateTab = (page: Page) => page.getByRole('tab', { name: /经典场景/
 test('自由推演冷载分包隔离、双模式切换保 civ、非法 ?bo= 回落与后退恢复', async ({ browser }) => {
   const ctx1 = await browser.newContext();
   const page1 = await ctx1.newPage();
+  const assertClean1 = watchPageErrors(page1);
   const reqs1: string[] = [];
   page1.on('request', (req) => reqs1.push(req.url()));
   await page1.goto('./#/sandbox');
@@ -32,16 +34,19 @@ test('自由推演冷载分包隔离、双模式切换保 civ、非法 ?bo= 回�
   await expect.poll(() => [hashParams(page1.url()).get('mode'), hashParams(page1.url()).get('civ')]).toEqual([null, 'Bengalis']);
   await page1.goBack();
   await expect.poll(() => hashParams(page1.url()).get('mode')).toBe('custom');
+  assertClean1();
   await ctx1.close();
 
   // 直接进自由推演不下载 listMeta
   const ctx2 = await browser.newContext();
   const page2 = await ctx2.newPage();
+  const assertClean2 = watchPageErrors(page2);
   const reqs2: string[] = [];
   page2.on('request', (req) => reqs2.push(req.url()));
   await page2.goto('./#/sandbox?mode=custom');
   await expect(page2.getByRole('heading', { name: '实战快捷示例' })).toBeVisible();
   expect(reqs2.filter((u) => /listMeta/i.test(u))).toEqual([]);
+  assertClean2();
   await ctx2.close();
 });
 
