@@ -148,6 +148,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     const errors = [...shape, ...semantic];
     const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, buildingPop, farm, plan.builderPlans);
     custom.skipErrorBand = true;
+    custom.skipTimelineSeries = true;
     const timeline = errors.length ? null : simulateBuild(plan.order, simCiv, eco, upgrades, stage1SimParams, custom);
     const evaluation = timeline
       ? evaluatePlan(goal, steady, errors, timeline)
@@ -215,7 +216,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   finalCustom.skipErrorBand = false;
   if (goal.mapContext?.mineCaps) {
     finalCustom.mineCaps = goal.mapContext.mineCaps;
-  } else if (bestTimeline && !hasActiveHarassment && !hasHorizon) {
+  } else if (bestTimeline?.timelineSeries && !hasActiveHarassment && !hasHorizon) {
     finalCustom.reuseMainTimeline = bestTimeline;
   }
   if (hasHorizon) {

@@ -54,7 +54,7 @@ for (const width of [360, 375, 390, 1280])
       expect(await wrappedNumericUnits(page)).toEqual([]);
       if (width === 360 && theme === 'light')
         expect(
-          (await new AxeBuilder({ page }).include('.tl-wei-grants').include('[data-row="bonus"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations,
+          (await new AxeBuilder({ page }).include('.tl-wei-grants').include('[data-testid="timeline-chart"]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations,
         ).toEqual([]);
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath(`wei197-timeline-${width}-${theme}.png`), fullPage: true });
@@ -69,7 +69,8 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/builds?bo=fast-castle-knights&civ=Wei');
       await expect(page.locator('[data-t="civ-note"]')).toContainText(knightNote);
       await expect(page.locator('.tl-summary li').nth(3).locator('b')).toHaveText('27');
-      await expect(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/35');
+      await expect(page.locator('[data-testid="tl-readout"]')).toContainText('总 27 民');
+      await expect(page.locator('[data-testid="tl-readout"]')).toContainText('人口 28/35');
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath(`wei197-knights-age-${width}-${theme}.png`), fullPage: true });
       await page.locator('[data-t="share-card-btn"]:visible').first().click();
@@ -83,7 +84,8 @@ for (const width of [360, 375, 390, 1280])
       await overflow(page);
       await page.goto('./#/builds?bo=fast-castle-boom&civ=Wei');
       await expect(page.locator('.tl-summary li').nth(3).locator('b')).toHaveText('27');
-      await expect(page.locator('.tl-age[data-age="castle"]')).toContainText('27 村民 · 人口 28/35');
+      await expect(page.locator('[data-testid="tl-readout"]')).toContainText('总 27 民');
+      await expect(page.locator('[data-testid="tl-readout"]')).toContainText('人口 28/35');
       await page.goto('./#/civ/Wei/bonus/0');
       await expect(page.locator('#bonus .bonusbody [data-usage="sim"]')).toHaveAttribute('data-on', 'true');
       await expect(page.locator('#bonus .bonusbody [data-usage="sim"]')).toContainText('研究完成');

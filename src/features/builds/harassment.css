@@ -338,49 +338,6 @@
 .sbx-receipt-item-top { gap: 6px; }
 .sbx-receipt-item-note { margin: 0; color: var(--color-text-2); }
 
-/* 时间线轨道斜纹受扰窗口与图例 */
-.tl-harass-win {
-  position: absolute;
-  top: 0;
-  height: 20px;
-  z-index: 3;
-  pointer-events: none;
-  border-radius: 4px;
-  border: 1px solid var(--color-warn);
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-warn) 38%, transparent) 0 4px, transparent 4px 8px);
-  min-width: 3px;
-}
-.tl-harass-win[data-clamped='true'] {
-  border-color: var(--color-bad);
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-bad) 36%, transparent) 0 4px, transparent 4px 8px);
-}
-.tl-harass-win.is-relocate {
-  border-style: dashed;
-  border-color: var(--color-link);
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-link) 38%, transparent) 0 4px, transparent 4px 8px);
-}
-.tl-harass-tag {
-  position: absolute;
-  top: -1px;
-  left: 2px;
-  padding: 0 5px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-warn);
-  background: var(--color-surface);
-  color: var(--color-warn);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  line-height: 18px;
-  white-space: nowrap;
-}
-.tl-harass-win[data-clamped='true'] .tl-harass-tag { border-color: var(--color-bad); color: var(--color-bad); }
-.tl-harass-win.is-relocate .tl-harass-tag { border-color: var(--color-link); color: var(--color-link); }
-.tl-harass-win.is-end .tl-harass-tag { left: auto; right: 2px; }
-.k-harass {
-  border: 1px solid var(--color-warn);
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-warn) 48%, transparent) 0 3px, transparent 3px 6px);
-}
-
 /* A/B 三态胶囊、策略重算披露条与基线 A 跨两列骚扰摘要 */
 .sbx-tri-badge {
   padding: 2px 8px;
@@ -414,19 +371,5 @@
     margin-left: 0;
     width: 100%;
     justify-content: center;
-  }
-  /* 防坑 3：含外部骚扰窗口第 9 项图例时，窄屏改弹性折行，杜绝 4 列固定 Grid 撑破 360px */
-  .tl > .tl-card > .tl-legend.has-harass {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-  }
-  .tl > .tl-card > .tl-legend.has-harass > .tl-est {
-    grid-column: auto;
-    grid-row: auto;
-    align-self: center;
-    margin-left: auto;
-    min-height: 44px;
   }
 }

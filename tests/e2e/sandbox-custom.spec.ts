@@ -72,7 +72,7 @@ test('自由推演孟加拉标杆全路径、稳态配比、维护开关、生�
   await page.getByRole('button', { name: '生成开局方案' }).click();
   await expect(page.getByRole('heading', { name: /孟加拉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-result .cbo-status.is-good').first()).toHaveText('实算可行');
-  await expect(page.locator('[data-row="stone"]')).toHaveCount(1);
+  await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await expect(page.locator('.cbo-summary-grid')).toContainText('时代赠村');
 
   // 切目标时代至封建：自动移除城堡与战车并提示脏状态
@@ -84,7 +84,7 @@ test('自由推演孟加拉标杆全路径、稳态配比、维护开关、生�
   await page.getByRole('button', { name: /匈奴 · 封建免房斥候/ }).click();
   await expect(page.getByRole('heading', { name: /匈奴 · 封建自定义开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-result-head')).toContainText('匈奴不需要');
-  await expect(page.locator('[data-row="stone"]')).toHaveCount(0);
+  await expect(page.locator('[data-series="stone"]')).toHaveCount(0);
 
   await page.getByRole('button', { name: /高棉 · 免前置出重弩战象/ }).click();
   await expect(page.getByRole('heading', { name: /高棉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
@@ -189,7 +189,7 @@ test('外部骚扰引擎（#1954）：4 条/1 条转次金上限、99:99 校验�
   await expect(page.getByTestId('harass-total-vil-sec')).toContainText('230.4 村民秒');
   await page.getByTestId('harass-count-0').fill('9');
   await expect(page.getByTestId('harass-total-vil-sec')).toContainText('403.2 村民秒');
-  await expect(page.locator('.tl-row[data-row="wood"] .tl-harass-win')).toHaveAttribute('data-clamped', 'true');
+  await expect(page.locator('[data-harass-win][data-harass-target="wood"]')).toHaveAttribute('data-clamped', 'true');
 
   // 竞技场三金 + 多文明投放建筑 + 阿拉伯实测下界
   await openHash('/sandbox?bo=fast-castle-boom&map=arena&ev=gr:720:c', { ready: '[data-testid="harass-site-secondary-0"]' });

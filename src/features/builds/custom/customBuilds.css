@@ -395,11 +395,6 @@
 @media (max-width: 720px) {
   .cbo-presets, .cbo-card, .cbo-steady, .cbo-result, .cbo-overrides { padding: var(--space-3); }
   .cbo-entity { min-width: 150px; }
-  .tl-legend.has-stone {
-    display: flex;
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
   .cbo-preset-grid, .cbo-summary-grid, .cbo-override-grid { grid-template-columns: 1fr; }
   .cbo-res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cbo-mobile-actions { display: grid; }

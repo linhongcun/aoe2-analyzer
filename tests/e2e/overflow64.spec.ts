@@ -88,10 +88,10 @@ for (const width of WIDTHS) {
     for (const bo of BUILDS) {
       test(`开局 ${bo}：无横向溢出，时代标记不重叠`, async ({ page }) => {
         await page.goto(`./#/builds?bo=${bo}`);
-        await expect(page.getByRole('list', { name: /时间线/ })).toBeVisible();
+        await expect(page.getByRole('region', { name: /时间线/ })).toBeVisible();
         await noHScroll(page);
         const rects = await page.evaluate(() =>
-          [...document.querySelectorAll('.tl-row[data-row="age"] .tl-age')].map((e) => {
+          [...document.querySelectorAll('[data-age-label]')].map((e) => {
             const r = e.getBoundingClientRect();
             return { l: r.left, r: r.right, t: r.top, b: r.bottom };
           }),

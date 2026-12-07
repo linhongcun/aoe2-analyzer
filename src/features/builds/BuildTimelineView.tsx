@@ -260,7 +260,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={mapEnv.tier} allowExtrapolation={false} />}
           <SandboxHarassmentPanel events={harass.events} civ={simCiv} walkTiles={q.dist} siteDistances={siteDistances} mapGoldDefaults={harass.mapGoldDefaults} revealSignal={harassmentRevealSignal} onChange={harass.updateEvents} onInvalidChange={harass.setHasInvalidDraft} />
           {tl.harassmentReport && !harass.hasInvalidDraft && <HarassmentReceiptStrip report={tl.harassmentReport} compareBaselinePath={harass.compareBaselineAbPath} />}
-          <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} />
+          <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} onSelectStep={jump} />
           <TimelineSteps bo={displayOrder} tl={tl} v={v} q={q} noHouses={noHouses} noNeedZh={noNeedZh} hint={hint} hideHint={hideHint} nodeLabel={nodeLabel} roam={roam} jump={jump} set={set} depletedSteps={depletedSteps} />
           {!hasWaterConflict && mapEnv.kind === 'modeled' && mapEnv.model && (
             <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
