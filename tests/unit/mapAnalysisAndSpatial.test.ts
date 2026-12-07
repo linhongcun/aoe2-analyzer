@@ -332,7 +332,18 @@ describe('Map workbench URL codecs, 2D topology layouts & pure physical contract
       const topo = computeTopologyLayout({ model: arena1v1, seed });
       expect(detectLabelOverlaps(topo.labelBoxes)).toEqual([]);
     }
-    const multiTopo = computeMultiTopologyLayout({ model: arena4v4, role: 'pocket', activeRouteId: defaultPrimaryRouteFor('4v4', 'pocket')!, seed: 'typical' });
-    expect(detectLabelOverlaps(multiTopo.labelBoxes)).toEqual([]);
+    for (const size of ['2v2', '3v3', '4v4'] as const) {
+      const model = getMapPhysicalModel('arena', size)!;
+      for (const role of getAvailableRolesForMatchSize(size)) {
+        const routes = getSpatialRoutes(model, { role });
+        expect(routes.length).toBeGreaterThan(0);
+        for (const route of routes) {
+          for (const seed of ['min', 'typical', 'max'] as const) {
+            const multiTopo = computeMultiTopologyLayout({ model, role, activeRouteId: route.routeId, seed });
+            expect(detectLabelOverlaps(multiTopo.labelBoxes), `${size}/${role}/${route.routeId}/${seed}`).toEqual([]);
+          }
+        }
+      }
+    }
   });
 });

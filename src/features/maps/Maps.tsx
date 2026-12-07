@@ -79,12 +79,18 @@ export default function Maps() {
 
   const currentSearch = params.toString();
   const parsedNoticeText = parsedMapParams?.notices.join('；') ?? '';
-  const [cleanedNotice, setCleanedNotice] = useState<{ search: string; text: string } | null>(null);
+  const [cleanedNotice, setCleanedNotice] = useState<{ search: string; text: string; token: number } | null>(null);
   if (typeof window !== 'undefined') {
-    if (parsedNoticeText && cleanedNotice?.text !== parsedNoticeText) setCleanedNotice({ search: currentSearch, text: parsedNoticeText });
-    else if (!parsedNoticeText && cleanedNotice && cleanedNotice.search !== currentSearch) setCleanedNotice(null);
+    if (canonical.needsClean && parsedNoticeText) {
+      if (cleanedNotice?.search !== canonical.canonicalSearch || cleanedNotice.text !== parsedNoticeText || cleanedNotice.token !== reselectToken) {
+        setCleanedNotice({ search: canonical.canonicalSearch, text: parsedNoticeText, token: reselectToken });
+      }
+    } else if (!canonical.needsClean && cleanedNotice && (cleanedNotice.search !== currentSearch || cleanedNotice.token !== reselectToken)) {
+      setCleanedNotice(null);
+    }
   }
-  const activeStatusNotice = parsedNoticeText || (cleanedNotice && cleanedNotice.search !== currentSearch ? cleanedNotice.text : '');
+  const activeStatusNotice =
+    parsedNoticeText || (cleanedNotice && cleanedNotice.search === currentSearch && cleanedNotice.token === reselectToken ? cleanedNotice.text : '');
 
   const handleWorkbenchParams = useCallback(
     (nextParams: URLSearchParams) => setParams(nextParams, { replace: true, state: location.state }),

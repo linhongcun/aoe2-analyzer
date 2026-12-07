@@ -56,11 +56,7 @@
 /* 移动端 <560px 紧凑双列控制栏（覆盖 map-workbench-spatial.css 单列默认值；守卫 360px 按钮余量） */
 @media (max-width: 720px) {
   .map-wb-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-  .map-wb-field-age, .map-wb-field-seed { grid-column: 1 / -1; }
-  .map-wb-scout-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.44fr); gap: var(--space-2); }
-  .map-wb-scout-grid.is-single-scout { grid-template-columns: minmax(0, 1fr); }
-  .map-wb-scout-note { grid-column: 1 / -1; }
-  .map-wb-size-seg button, .map-wb-scout-grid .map-wb-seg button { padding: 6px 4px; font-size: var(--fs-xs); }
+  .map-wb-size-seg button { padding: 6px 4px; font-size: var(--fs-xs); }
 }
 
 /* 多人数 2D 环列拓扑图 SVG 语义类 */
@@ -180,14 +176,6 @@
   line-height: 1.25;
 }
 .map-multi-kpi-meta { line-height: 1.4; }
-.map-multi-travel-note {
-  align-items: flex-start;
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--color-on-route-current);
-  line-height: 1.5;
-}
-.map-multi-travel-note .ic { margin-top: 2px; color: var(--color-accent); }
 .map-multi-swatch-self {
   background: var(--color-accent);
   border-color: var(--color-accent-border);
@@ -241,28 +229,6 @@
   gap: 6px;
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-line);
-}
-
-/* 团战宽版双栏隔墙射程面板与参照轴说明条 */
-.map-range-card.is-wide { margin-top: var(--space-4); }
-.map-range-head-pills { display: inline-flex; flex-wrap: wrap; }
-.map-range-wide-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-.map-range-wide-left, .map-range-wide-right { min-width: 0; }
-.map-range-axis-bar {
-  align-items: flex-start;
-  padding: 8px 10px;
-  line-height: 1.5;
-}
-.map-range-axis-bar .ic { margin-top: 2px; color: var(--color-accent); }
-.map-range-axis-text { gap: 2px 4px; }
-@media (min-width: 901px) {
-  .map-range-wide-grid { grid-template-columns: 0.95fr 1.05fr; }
-  .map-range-wide-grid.is-overlay-off { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* 团战底部纯文本范围说明 */

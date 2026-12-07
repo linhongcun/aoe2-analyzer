@@ -230,7 +230,7 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
               </div>
             )}
             <div className="map-zone-dl-block">
-              <dt>'空间约束说明'</dt>
+              <dt>空间约束说明</dt>
               <dd className="map-zone-dl-note">{outsideNear.gold.boundaryNote}</dd>
             </div>
           </dl>
@@ -238,7 +238,7 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
 
         <div className="map-wb-card map-zone-card ds-card ds-stack-md">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">'中场公共与圣物区'</h5>
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">中场公共与圣物区</h5>
             <span className="map-wb-pill map-wb-pill-warn nw">
               {isOpen && center.neutralMinesMinDistanceFromPlayerTiles !== undefined ? (
                 <>

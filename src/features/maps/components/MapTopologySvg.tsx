@@ -1,5 +1,5 @@
 /** 1v1 比例 2D 封闭拓扑图 SVG 渲染器与纯物理图例栏（Issue 1988）。 */
-import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { TOPO_VIEWBOX_SIZE, type TopologyLayout } from '../mapTopologyLayout';
 import { formatNumber } from '../mapWorkbenchFormat';
 import { TopoCardShell, topoDiamondPath, TopoLabelLayer, topoPointsAttr, TopoScaleBar, TopoTcPair } from './MapTopologySvgBase';
@@ -7,6 +7,7 @@ import { TopoCardShell, topoDiamondPath, TopoLabelLayer, topoPointsAttr, TopoSca
 export interface MapTopologySvgProps {
   readonly model: MapPhysicalModel;
   readonly layout: TopologyLayout;
+  readonly seed: DistanceTier;
   readonly seedLabel: string;
 }
 
@@ -26,8 +27,8 @@ function metricValue(model: MapPhysicalModel, key: 'ownGateToEnemyGateTiles' | '
   return metric.status === 'known' ? metric.range[seedKey] : null;
 }
 
-export function MapTopologySvg({ model, layout, seedLabel }: MapTopologySvgProps) {
-  const seedKey = seedLabel === '偏近' ? 'min' : seedLabel === '偏远' ? 'max' : 'typical';
+export function MapTopologySvg({ model, layout, seed, seedLabel }: MapTopologySvgProps) {
+  const seedKey = seed;
   const gateTiles = metricValue(model, 'ownGateToEnemyGateTiles', seedKey);
   const tcTiles = metricValue(model, 'ownTcToEnemyWallTiles', seedKey);
   return (

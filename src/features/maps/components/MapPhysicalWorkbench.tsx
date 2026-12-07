@@ -192,7 +192,7 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
       ) : topoLayout ? (
         <>
           <div className="map-wb-spatial-grid">
-            <MapTopologySvg model={model} layout={topoLayout} seedLabel={formatSeedLabel(activeState.seed)} />
+            <MapTopologySvg model={model} layout={topoLayout} seed={activeState.seed} seedLabel={formatSeedLabel(activeState.seed)} />
             <MapArena1v1SpatialPanel model={model} seed={activeState.seed} />
           </div>
           <MapZoneLedger model={model} zoneSummary={zoneSummary} />

@@ -122,7 +122,7 @@ function build1v1Rows(model: MapPhysicalModel): readonly DistRow[] {
     ],
     [
       'tc-to-enemy-wall',
-      '己方城镇中心至最近敌方前墙或城门（拍堡行军）',
+      '己方城镇中心至最近敌方前墙或城门',
       'mixed',
       fmtTriplet(d.ownTcToEnemyWallTiles),
       <>
@@ -147,6 +147,21 @@ function build1v1Rows(model: MapPhysicalModel): readonly DistRow[] {
     ],
     frontGoldRow(model, '，按贴主金前方最近石墙外缘判定。'),
     backGoldRow(model),
+    [
+      'main-stone-to-wall',
+      '主石：最近石矿格至石墙内缘',
+      'scenario_estimate',
+      fmtTriplet(d.mainStoneToWallTiles),
+      <>叠 <Nw>{model.topology.wallThicknessTiles} 格</Nw>墙后净距 <Nw>{fmtShift(d.mainStoneToWallTiles, model.topology.wallThicknessTiles)}</Nw>，按贴主石前方最近石墙外缘判定。</>,
+    ],
+    [
+      'tc-to-front-wall',
+      '己方城镇中心至前墙内缘',
+      'scenario_estimate',
+      fmtTriplet(d.tcToFrontWallTiles),
+      <>叠 <Nw>{model.topology.wallThicknessTiles} 格</Nw>墙后净距 <Nw>{fmtShift(d.tcToFrontWallTiles, model.topology.wallThicknessTiles)}</Nw>，按常规前墙外缘折算。</>,
+    ],
+    ['back-forest-depth', '背靠树林切树深度', 'unknown', '待校准', '外围可砍伐林带实际厚度随随机种子挤压变化，尚未完成多局采样。'],
   ];
 }
 
@@ -328,7 +343,7 @@ const toDistRows = (rows: readonly DistRow[]) =>
     };
   });
 
-export function MapOpenProvenanceDetails({ model }: { readonly model: MapPhysicalModel }) {
+function MapOpenProvenanceDetails({ model }: { readonly model: MapPhysicalModel }) {
   const [datB, rmsB, estB] = (['dat_fixed', 'rms_script_bound', 'modeled_estimate'] as const).map(getProvenanceBadgeMeta);
   const d = model.distances;
   const openGold = model.goldPositionSamples?.matchIds !== undefined ? model.goldPositionSamples : null;
@@ -447,7 +462,7 @@ export function MapProvenanceDetails({ model, role }: MapProvenanceDetailsProps)
             'boundary',
             '未建模实战变量',
             { tone: 'neutral', label: '边界声明' },
-            '林线缺口、坡地高差伤害加成、村民堵路微操、建筑寻路遮挡与极端随机种子均未计入理论秒数。',
+            '林线缺口、坡地高差伤害加成、村民堵路微操、建筑寻路遮挡与极端随机种子均未计入纯几何直线下界。',
           ],
         ])}
       />

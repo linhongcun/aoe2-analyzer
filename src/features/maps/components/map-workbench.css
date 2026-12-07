@@ -119,14 +119,6 @@
 }
 .map-wb-seg button:hover { background: var(--color-surface); color: var(--color-text); }
 .map-wb-seg button.on { background: var(--color-selected); color: var(--color-on-selected); }
-.map-wb-age-picker {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-  min-height: 52px;
-}
-.map-wb-age-picker .agep-radio { min-width: 0; }
-
 /* 特例与状态提示条 */
 .map-wb-notices { gap: var(--space-2); }
 .map-wb-notice-bar {
@@ -226,7 +218,6 @@
   color: var(--color-text-2);
   line-height: 1.5;
 }
-.map-zone-civ-food { color: var(--color-good); font-size: var(--fs-xs); }
 .map-zone-summary-bar {
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -235,178 +226,6 @@
 }
 .map-zone-summary-bar p { margin: 0; }
 .map-zone-summary-bar p + p { margin-top: 4px; }
-
-/* 板块三：4 组物理时间账 */
-.map-ledgers-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: stretch;
-}
-.map-relic-controls { gap: var(--space-2); }
-.map-wb-chip-group { gap: 6px; }
-.map-wb-chip-group button {
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.map-wb-chip-group button.on {
-  background: var(--color-selected);
-  color: var(--color-on-selected);
-  border-color: var(--color-selected);
-}
-.map-builder-input-wrap, .map-ledger-sublabel { display: inline-flex; }
-.map-builder-input-wrap input {
-  width: 60px;
-  min-height: 44px;
-  padding: 6px 8px;
-  text-align: center;
-  background: var(--color-surface);
-  font-size: var(--fs-sm);
-}
-.map-wb-input-err {
-  margin: 0;
-  color: var(--color-bad);
-  font-size: var(--fs-xs);
-}
-.map-ledger-split { gap: var(--space-2); }
-.map-ledger-subbox {
-  padding: 10px 12px;
-  border: 1px solid var(--color-line);
-  min-width: 0;
-}
-.map-ledger-sublabel .uico {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-}
-.map-ledger-subval {
-  margin-top: 4px;
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  color: var(--color-text);
-  line-height: 1.25;
-}
-.map-ledger-submeta {
-  margin-top: 2px;
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  line-height: 1.45;
-}
-.map-ledger-total-bar {
-  padding: 10px 12px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-md);
-  background: var(--color-route-current);
-  color: var(--color-on-route-current);
-}
-.map-ledger-total-title { font-size: var(--fs-sm); font-weight: 700; }
-.map-ledger-total-val {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-accent);
-  line-height: 1.25;
-}
-.map-ledger-foot-note, .map-relic-note {
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-.map-ledger-warn-note {
-  align-items: flex-start;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-warn);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-.map-ledger-warn-note .ic { margin-top: 2px; }
-.map-breach-route {
-  gap: 4px;
-  margin: 0;
-  line-height: 1.5;
-}
-.map-dist-section, .map-dist-list { gap: 6px; }
-.map-dist-title {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--color-text);
-}
-.map-dist-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  font-size: var(--fs-xs);
-}
-.map-dist-name { font-weight: 600; color: var(--color-text); }
-.map-dist-vals {
-  gap: 10px;
-  margin-left: auto;
-  font-weight: 600;
-  color: var(--color-text);
-}
-.map-ledger-footer {
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line);
-}
-.map-wb-deeplink {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  color: var(--color-link);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-decoration: none;
-}
-.map-wb-deeplink:hover { text-decoration: underline; }
-
-/* 破墙卡片 */
-.map-breach-hp-bar { gap: 4px; padding: 8px 10px; }
-.map-breach-hp-row { gap: 4px; }
-.map-breach-hp-active { color: var(--color-text); font-weight: 700; }
-.map-breach-list { gap: var(--space-2); }
-.map-breach-item { gap: 4px; padding: 10px 12px; }
-.map-breach-item.is-muted { background: var(--color-surface-2); }
-.map-breach-unit-name { display: inline-flex; font-size: var(--fs-sm); }
-.map-breach-unit-name .uico {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-}
-.map-breach-line, .map-breach-scope {
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-.map-breach-links { gap: 4px 12px; }
-.map-breach-caveats {
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-warn);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-.map-breach-caveats li {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-.map-scout-route { gap: 4px; }
 
 /* 板块四：物理模型来源与口径说明（默认折叠） */
 .map-wb-provenance {
@@ -450,14 +269,8 @@
 }
 
 /* 响应式断点 */
-@media (max-width: 379px) {
-  .map-ledger-split { grid-template-columns: minmax(0, 1fr); }
-}
 @media (min-width: 721px) {
   .map-wb-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 901px) and (max-width: 1199px) {
-  .map-wb-field-opp .cp-panel { left: auto; right: 0; }
 }
 @media (min-width: 901px) {
   .map-zone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -465,10 +278,6 @@
 @media (min-width: 1200px) {
   .map-wb-control-grid { grid-template-columns: 1.05fr 1.05fr 1.15fr 0.9fr; }
 }
-@media (min-width: 901px) {
-  .map-ledgers-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
 /* Issue 1988：纯物理参数区与新空间几何面板。 */
 .map-wb-param-grid {
   display: grid;
@@ -480,13 +289,6 @@
 .map-wb-size-main { display: block; }
 .map-wb-size-sub { display: block; margin-top: 1px; font-size: var(--fs-xs); font-weight: 400; }
 .map-wb-size-note { margin: 0; font-size: var(--fs-xs); }
-.map-wb-spatial-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  margin-top: var(--space-5);
-  align-items: start;
-}
 .map-spatial1v1-intro { margin: 0; font-size: var(--fs-xs); line-height: 1.55; }
 .map-spatial1v1-group-title {
   margin: 0;
@@ -513,5 +315,4 @@
 @media (min-width: 901px) {
   .map-wb-param-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .map-wb-param-note { grid-column: 1 / -1; }
-  .map-wb-spatial-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-}
+  }

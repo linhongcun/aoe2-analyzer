@@ -309,13 +309,13 @@
 }
 .uop-panel .uop-opt.sel .uop-check, .agep-panel .cp-opt.agep-opt.sel .agep-check { color: var(--color-accent); }
 
-/* 工具页与表单宿主的全宽 CivPicker 适配（统一替代 12 处重复规则） */
-:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .map-wb-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .civpick {
+/* 工具页与表单宿主的全宽 CivPicker 适配（统一替代 11 处重复规则） */
+:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .civpick {
   display: block;
   width: 100%;
   min-width: 0;
 }
-:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .map-wb-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .cp-trigger {
+:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .cp-trigger {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -323,7 +323,7 @@
   padding: 6px var(--space-3);
   border-radius: var(--radius-sm);
 }
-:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .map-wb-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .cp-trigger .cp-name {
+:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .cp-trigger .cp-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -331,7 +331,7 @@
   white-space: nowrap;
   text-align: left;
 }
-:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .map-wb-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .cp-trigger > :is(.ico, .uico, .cp-noico, .uop-noico, .ic) {
+:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, .cbo-cmp-tpl-civ, #bonuses .bon-jump-wrap) .cp-trigger > :is(.ico, .uico, .cp-noico, .uop-noico, .ic) {
   flex-shrink: 0;
 }
 @media (max-width: 900px) {

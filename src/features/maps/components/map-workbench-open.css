@@ -131,34 +131,6 @@
   cursor: pointer;
 }
 
-/* 开放图 2 组纯物理时间账 */
-.map-open-total-stack { align-items: flex-end; gap: 2px; }
-.map-open-travel-list { gap: 6px; }
-.map-open-travel-row {
-  gap: 6px 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-line);
-}
-.map-open-travel-unit { display: inline-flex; min-width: 0; }
-.map-open-travel-unit .uico {
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  flex: 0 0 auto;
-}
-.map-open-travel-name { gap: 1px; font-size: var(--fs-sm); }
-.map-open-travel-times {
-  align-items: flex-end;
-  gap: 1px;
-  margin-left: auto;
-  text-align: right;
-}
-.map-open-travel-main {
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
 /* <=560px 首列 sticky 实底冻结（防深色透字） */
 .map-open-sticky-table { border-collapse: separate; border-spacing: 0; }
 @media (max-width: 720px) {
