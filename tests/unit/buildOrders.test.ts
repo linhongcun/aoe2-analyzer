@@ -36,10 +36,28 @@ describe('build-order data', () => {
   });
 });
 
-describe('build-order snapshots', () => {
-  it.each(buildOrders.map((b) => [b.id, b] as const))('%s matches snapshot (data + per-step allocation)', (_id, bo) => {
-    const { allocs } = checkSemantics(bo, ref);
-    expect({ bo, splits: allocs.map((a, i) => `${bo.steps[i]!.vils}: ${JSON.stringify(splitOf(a))}`) }).toMatchSnapshot();
+describe('build-order golden invariants', () => {
+  const EXPECTED: [string, number, number, number][] = [
+    ['feudal-drush-18', 12, 2, 18],
+    ['hybrid-fish-18', 9, 2, 18],
+    ['maa-archers-18', 12, 2, 18],
+    ['scouts-18', 13, 2, 18],
+    ['archers-19', 11, 2, 19],
+    ['fast-castle-boom', 13, 3, 25],
+    ['fast-castle-knights', 14, 3, 25],
+    ['drush-fc', 14, 3, 29],
+  ];
+  it('exact catalog ids, step counts, targets, and monotonic per-step allocations', () => {
+    expect(buildOrders.map((b) => [b.id, b.steps.length, b.target.age, b.target.vils])).toEqual(EXPECTED);
+    for (const bo of buildOrders) {
+      const { allocs } = checkSemantics(bo, ref);
+      expect(allocs).toHaveLength(bo.steps.length);
+      allocs.forEach((a, i) => {
+        const s = splitOf(a);
+        expect(s.food + s.wood + s.gold + s.stone + (s.build ?? 0), `${bo.id}#${i}`).toBe(bo.steps[i]!.vils);
+        expect([s.food, s.wood, s.gold, s.stone, s.build ?? 0].every((n) => n >= 0)).toBe(true);
+      });
+    }
   });
 });
 

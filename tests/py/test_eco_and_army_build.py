@@ -1,0 +1,158 @@
+"""eco_build（渔船倍率、禁用科技、大干道、农田依赖、越南免单资源、七项文明供给）与 army_research_build 回归校验。"""
+import contextlib
+import copy
+import io
+import json
+import math
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+import army_research_build  # noqa: E402
+import eco_build  # noqa: E402
+
+
+def _export_eco(data):
+    with tempfile.TemporaryDirectory(prefix='eco-build-test-') as d:
+        root = Path(d)
+        for sub in ('data/game', 'data/reports', 'docs/reports'):
+            (root / sub).mkdir(parents=True)
+        for name in ('units', 'techs', 'buildings', 'civs', 'effects'):
+            shutil.copyfile(ROOT / f'data/game/{name}.json', root / f'data/game/{name}.json')
+        with patch.object(eco_build, 'ROOT', root), patch.object(eco_build, 'load', return_value=data), contextlib.redirect_stdout(io.StringIO()):
+            eco_build.main()
+        return (
+            (root / 'data/game/eco.json').read_text(encoding='utf-8'),
+            (root / 'data/reports/eco-data.json').read_text(encoding='utf-8'),
+        )
+
+
+class EcoAndArmyBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = eco_build.load()
+        cls.checked_eco_text = (ROOT / 'data/game/eco.json').read_text(encoding='utf-8')
+        cls.checked_eco = json.loads(cls.checked_eco_text)
+        cls.checked_report_text = (ROOT / 'data/reports/eco-data.json').read_text(encoding='utf-8')
+        cls.gen_eco_text, cls.gen_report_text = _export_eco(cls.data)
+        cls.gen_eco = json.loads(cls.gen_eco_text)
+
+    def test_eco_deterministic_reexport_fishing_vietnam_and_farm_food(self):
+        self.assertEqual((self.gen_eco_text, self.gen_report_text), (self.checked_eco_text, self.checked_report_text))
+        eco_build.validate_civ_supply(self.checked_eco['civSupply'])
+        rep = json.loads(self.gen_report_text)
+        self.assertEqual((rep['differences'], rep['missingInDat']), ([], []))
+        self.assertIn('深海倍率 1.75，养鱼场倍率 1.45', eco_build.report_view(self.gen_eco, rep))
+        self.assertEqual((self.gen_eco['fishingShip']['deepFishMultiplier'], self.gen_eco['fishingShip']['fishTrapMultiplier']), (1.75, 1.45))
+
+        # 渔船倍率提取器归一与 fail-closed
+        self.assertEqual(eco_build._fishing_task_multiplier([{'Value': 1.4500000476837158}], lambda _: True, 't'), 1.45)
+        self.assertEqual(eco_build._fishing_task_multiplier([{'Value': 0}], lambda _: True, 'z'), 0.0)
+        for bad_rows in ([], [{'Value': 1.45}, {'Value': 1.5}], [{'Value': math.nan}], [{'Value': True}], [{'Value': -0.1}]):
+            with self.assertRaises(ValueError):
+                eco_build._fishing_task_multiplier(bad_rows, lambda _: True, 'bad')
+
+        # 越南免木不等于免费科技；真实自动免费科技保留；split_tree_effects 守卫
+        tree_fx = lambda civ: [e for r in self.gen_eco['civEco'][civ] if r['source'] == 'tree' for e in r['effects']]
+        vn = tree_fx('Vietnamese')
+        self.assertIn({'kind': 'techCost', 'tech': 202, 'techName': 'Double Bit Axe', 'res': 'Wood', 'op': 'set', 'v': 0}, vn)
+        self.assertEqual([e['techName'] for e in vn if e['kind'] == 'freeTech'], ['Conscription'])
+        self.assertFalse(any(e['kind'] == 'freeTech' for e in tree_fx('Spanish')))
+        self.assertEqual({e['techName'] for e in tree_fx('Franks') if e['kind'] == 'freeTech'}, {'Horse collar', 'Heavy plow', 'Crop rotation'})
+        self.assertEqual(eco_build.split_tree_effects([{'kind': 'techCost', 'tech': 202, 'techName': 'Double Bit Axe', 'res': 'Wood', 'op': 'set', 'v': 0}, {'kind': 'techTime', 'tech': 322, 'techName': 'Murder Holes', 'op': 'set', 'v': 0}]), ([{'kind': 'techCost', 'tech': 202, 'techName': 'Double Bit Axe', 'res': 'Wood', 'op': 'set', 'v': 0}], ['Murder Holes']))
+
+        # 农田依赖命令 depRes / resourceBaseline / resourceStorageEvidence
+        fx = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
+        horse = next(x for x in self.checked_eco['ecoTechs']['14']['effects'] if x.get('res') == 36)
+        self.assertEqual((horse['op'], horse['depRes'], horse['resMode'], horse['v']), ('dep-add', 69, 1, 75))
+        dom = next(x for x in fx['techs']['Domestication']['eco'] if x.get('res') == 288)
+        self.assertEqual((dom['op'], dom['depRes'], dom['resMode']), ('dep-add', 69, 1))
+        bl = self.checked_eco['resourceBaseline']
+        self.assertEqual((bl['farmFoodResource36'], bl['farmFoodDependencyResource69'], bl['fishTrapFoodResource88'], bl['consistentNonGaiaCivs']), (175, 1, 700, 62))
+        self.assertEqual(self.checked_eco['resourceStorageEvidence']['fishTrap'][0], {'unitId': 199, 'resourceType': 17, 'amount': 15, 'flag': 0})
+
+    def test_eco_disabled_civs_grand_trunk_and_civ_supply_invariants(self):
+        # 1) ecoTechDisabledCivs 与 56 国科技树一致 + fail-closed
+        trees = json.loads((ROOT / 'data/game/trees.json').read_text(encoding='utf-8'))
+        civs = json.loads((ROOT / 'data/game/civs.json').read_text(encoding='utf-8'))
+        disabled = self.checked_eco['ecoTechDisabledCivs']
+        self.assertEqual(sorted(disabled, key=int), ['13', '14', '55', '182', '202', '203', '213', '221', '249', '278', '279'])
+        lit = {c['en']: {cell[3] for blk in trees['t'][c['en']] for cell in blk[3] if cell[2] == 't' and cell[4] == 1} for c in civs}
+        for tid_s in disabled:
+            self.assertEqual(disabled[tid_s], sorted(c['en'] for c in civs if int(tid_s) not in lit[c['en']]), tid_s)
+        self.assertEqual((disabled['13'], len(disabled['182']), len(disabled['221']), len(disabled['279'])), (['Khitans'], 13, 20, 19))
+        for bad_d in (True, '221', float('nan'), 221.5):
+            with self.assertRaises(ValueError):
+                eco_build.extract_disabled_gather_techs([{'Type': 102, 'D': bad_d}], {221}, 'Bad')
+
+        # 2) civEcoTechs 仅大干道 506；ecoTechs 保持 26 项
+        self.assertEqual((len(self.checked_eco['ecoTechs']), list(self.checked_eco['civEcoTechs'])), (26, ['506']))
+        gtr = self.checked_eco['civEcoTechs']['506']
+        self.assertEqual((gtr['civ'], gtr['en'], gtr['age'], gtr['cost']), ('Hindustanis', 'Grand Trunk Road', 3, {'Food': 250, 'Wood': 200}))
+
+        # 3) civSupply 七项精确锚点（大商站/葡萄园/纸币/强化教堂/瞿折罗磨坊/契丹牧场/屯田）
+        cs = self.checked_eco['civSupply']
+        self.assertEqual(cs['feitoria']['ratesPerSecond'], {'Food': 1.6, 'Wood': 0.7, 'Gold': 1.0, 'Stone': 0.3})
+        self.assertEqual(cs['feitoria']['population'], 20)
+        self.assertEqual(cs['vineyards'], {'civ': 'Burgundians', 'tech': 754, 'effectId': 790, 'age': 3, 'researchBuilding': 82, 'res236': 2.0, 'effectFunction': 14})
+        self.assertEqual((cs['paperMoney']['baseRes266'], [t['mul'] for t in cs['paperMoney']['lumberTiers']]), (1.5, [1.2, 1.2, 1.1]))
+        self.assertEqual((cs['fortifiedChurch']['civ'], cs['fortifiedChurch']['workRateMultiplier'], cs['fortifiedChurch']['radiusTiles']), ('Georgians', 1.1, 9))
+        self.assertEqual((cs['gurjaraMill']['res254'], cs['gurjaraMill']['formulaDivisor'], cs['gurjaraMill']['capacityPerMill']), (15.0, 200, 10))
+        self.assertEqual((cs['khitanPasture']['cost'], cs['khitanPasture']['maxWorkers'], cs['khitanPasture']['steadyRateClosed']), ({'Wood': 110}, 2, False))
+        self.assertEqual(cs['tuntian'], {'civ': 'Wei', 'tech': 1061, 'effectId': 1061, 'age': 3, 'researchBuilding': 82, 'res287': 3.0, 'effectFunction': 4, 'periodSeconds': 100})
+
+        # 4) 篡改反例 fail-closed（大商站缺任务 / 错文明 / 养鱼场缺失 / validate_civ_supply 拒收）
+        for mut in (
+            lambda d: d['Tasks'].__setitem__('1021', d['Tasks']['1021'][:3]),
+            lambda d: d['Techs'][754].__setitem__('Civ', 1),
+            lambda d: d['Tasks'].__setitem__('13', [t for t in d['Tasks']['13'] if not (t.get('Action') == 5 and t.get('Unit') == 199)]),
+        ):
+            m = copy.deepcopy(self.data)
+            mut(m)
+            with self.assertRaises(ValueError):
+                _export_eco(m)
+        d934 = copy.deepcopy(self.data)
+        d934['Techs'][934]['EffectID'] = -1
+        with self.assertRaises(ValueError):
+            eco_build.validate_civ_supply(json.loads(_export_eco(d934)[0])['civSupply'])
+
+    def test_army_research_build_team_disables_enables_and_dead_tech_stripping(self):
+        units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))
+        du = [{'Class': 0, 'Projectiles': [-1, -1], 'ChargeProjectile': -1, 'ChargeEvent': 0, 'RechargeRate': 0, 'Transform': -1} for _ in range(max(u['id'] for u in units) + 1)]
+        fake = {
+            'Techs': [
+                {'Name': 'Champi', 'EffectID': 0, 'Civ': -1, 'RequiredTechs': [], 'RequiredTechCount': 0, 'ResearchLocation': 12, 'ResearchTime': 0, 'Cost': []},
+                {'Name': 'Hidden', 'EffectID': 0, 'Civ': -1, 'RequiredTechs': [], 'RequiredTechCount': 0, 'ResearchLocation': -1, 'ResearchTime': 0, 'Cost': []},
+                {'Name': 'Dead', 'EffectID': 0, 'Civ': -1, 'RequiredTechs': [-1] * 6, 'RequiredTechCount': 1, 'ResearchLocation': -1, 'ResearchTime': 0, 'Cost': []},
+                {'Name': 'BuildTriggered', 'EffectID': 0, 'Civ': -1, 'RequiredTechs': [-1] * 6, 'RequiredTechCount': 1, 'ResearchLocation': -1, 'ResearchTime': 0, 'Cost': []},
+            ],
+            'Effects': [
+                {'Name': 'En', 'EffectCommands': [{'Type': 2, 'A': 2550, 'B': 1, 'C': -1, 'D': 0.0}]},
+                {'Name': 'Tree', 'EffectCommands': [{'Type': 102, 'A': -1, 'B': -1, 'C': -1, 'D': 265.0}, {'Type': 8, 'A': 1451, 'B': 12, 'C': -1, 'D': 1.0}, {'Type': 18, 'A': 599, 'B': 12, 'C': -1, 'D': 1.0}, {'Type': 8, 'A': 999, 'B': 5, 'C': -1, 'D': 1.0}]},
+                {'Name': 'Team', 'EffectCommands': [{'Type': 102, 'A': -1, 'B': -1, 'C': -1, 'D': 656.0}]},
+            ],
+            'Civs': [{'Name': 'Gaia', 'TechTreeID': -1, 'TeamBonusID': -1, 'Units': du}, {'Name': 'Vietnamese', 'TechTreeID': 1, 'TeamBonusID': 2, 'Units': du}],
+            'BuildTech': {'1118': 3},
+        }
+        built = army_research_build.build(fake)
+        self.assertEqual((built['nodes']['0']['name'], built['nodes']['1']['name']), ('启用：蔷琵斥候', None))
+        self.assertEqual((built['civs']['Vietnamese']['disabled'], built['civs']['Vietnamese']['enabled']), ([265, 656], [599, 1451]))
+        self.assertEqual((built['nodes']['2']['enables'], built['nodes']['3']['enables']), ([], [2550]))
+
+        ar = json.loads((ROOT / 'data/game/army_research.json').read_text(encoding='utf-8'))
+        self.assertEqual((len(ar['nodes']), ar['nodes']['1350']['name']), (1510, '启用：蔷琵斥候'))
+        self.assertIn(656, ar['civs']['Vietnamese']['disabled'])
+        for civ in ('Incas', 'Mapuche', 'Muisca', 'Tupi'):
+            self.assertTrue({1350, 1402, 1351, 1352}.issubset(ar['civs'][civ]['enabled']))
+        for dead in ('396', '598'):
+            self.assertEqual((ar['nodes'][dead]['enables'], ar['nodes'][dead]['combatUnits']), ([], []))
+
+
+if __name__ == '__main__':
+    unittest.main()

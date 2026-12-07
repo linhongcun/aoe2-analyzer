@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest';
+import { ARMY_COST_USAGE } from '../../src/data/armyCostUsage';
+import { ARMY_RESEARCH } from '../../src/data/armyResearch';
+import { CORE } from '../../src/data/core';
+import { armyResearchChoices, emptyArmyCost, evaluateArmyCost } from '../../src/domain/armyCost';
+import { breakEven } from '../../src/domain/breakEven';
+import { contactFight, contactFighterError } from '../../src/domain/contactFight';
+import { hasIgnoreArmor, hasResistIgnoreArmor } from '../../src/domain/damageCore';
+import { applyBonusDamageResistanceEco, DAT, type DatEco } from '../../src/domain/datEffects';
+import { fighterFrom, groupFight, oneVOneFight } from '../../src/domain/duel';
+import {
+  applicableUnmodeledTechIds,
+  detectUnitUnmodeled,
+  effectiveCombatAbility,
+  hasPositiveDamageReflection,
+  hasPositiveEcoAttr,
+  isSingleShotChargeProjectileEco,
+  normalizeCombatAbility,
+  resolveTechChargeGrant,
+  type UnmodeledKind,
+} from '../../src/domain/duelUnmodeled';
+import { SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
+import { baseStats, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
+import type { Unit } from '../../src/domain/types';
+import { buildUnitCivRank } from '../../src/domain/unitCivRank';
+import { resolveUnitForm } from '../../src/features/units/unitFormDetail';
+import { ctx, techById, trees, units } from './helpers';
+
+const byId = CORE.unitById;
+const prodCtx = { core: CORE, trees };
+const fighterFull = (uid: number, civ: string, age = 4) => {
+  const u = byId[uid]!;
+  const S = simulate(ctx, u, civ, age, presetUpTo(simTechs(ctx, u, civ), age, civ), new Set());
+  return { u, S, F: fighterFrom(u, S) };
+};
+
+function expectedKindsForBase(u: Unit, civ: string, age: number): UnmodeledKind[] {
+  const out: UnmodeledKind[] = [];
+  const bonuses = (DAT.civs[civ]?.bonus ?? []).filter((b) => b.age <= age && b.req.length === 0);
+  const civEco = bonuses.flatMap((b) => b.eco);
+  const ct = u.chargeType ?? 0;
+  const shipOrBldOnly = (ct === 6 || ct === 7) && typeof u.chargeTarget === 'number' && u.chargeTarget > 0 && (u.chargeTarget & 0xbf) === 0;
+  if (ct > 0 && (!shipOrBldOnly || ((u.chargeTarget! & 0x40) !== 0 && u.cls.includes(16)))) out.push('charge');
+  const fullMulti = (u.totalProjectiles ?? 1) > 1 && !u.hasSecondaryProjectile && u.acc === 100 && !(u.accuracyDispersion && u.accuracyDispersion > 0) && !(u.blast > 0) && !(u.chargeType && u.chargeType > 0) && !u.projectilePassThrough;
+  if (((u.totalProjectiles ?? 0) > 1 && !fullMulti) || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 102, 1) || hasPositiveEcoAttr(b.eco, u.id, 107, 1))) out.push('multi-projectile');
+  if (u.blast > 0 || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 22, 1e-9))) out.push('splash');
+  if (u.form?.kind === 'dismount') out.push('dismount');
+  if (u.form?.kind === 'barrage' || u.form?.kind === 'weapon') out.push('form-switch');
+  const ca = effectiveCombatAbility(u.combatAbility, u.id, civ, age, []);
+  if ((ca & 4) !== 0) out.push('armor-strip');
+  if ((ca & (32 | 64)) !== 0) out.push('aura');
+  if ((ca & 128) !== 0) out.push('on-hit');
+  if (u.projectilePassThrough === true) out.push('pass-through');
+  if (u.damagedTargetBonus === true) out.push('damaged-bonus');
+  if (u.lowHpTransform === true) out.push('low-hp-transform');
+  if (typeof u.regenRate === 'number' && Number.isFinite(u.regenRate) && u.regenRate > 1e-9) out.push('regen');
+  if (hasPositiveEcoAttr(civEco, u.id, 109, 1e-9)) out.push('regen');
+  if (u.deathHealAura === true) out.push('death-heal');
+  for (const entry of SCRIPTED_UNMODELED_DATA.units) {
+    if (!entry.requiresAllies && !entry.requiresRangedOpponent && entry.civs.includes(civ) && entry.units.includes(u.id)) out.push(entry.kind);
+  }
+  return out;
+}
+
+describe('minRange 2r+1 group depth & monotonicity (#1296)', () => {
+  it('keeps back ranks firing in group fights and enforces monotonicity across all 29 minr>=1 units', () => {
+    const slinger = fighterFull(185, 'Muisca').F;
+    const champ = fighterFull(567, 'Japanese').F;
+    const rSling = groupFight(slinger, 40, champ, 42);
+    expect(rSling.status === 'win' && [rSling.winner, rSling.bAlive]).toEqual(['b', 11]);
+    expect(breakEven(slinger, champ, 42).n).toBe(47);
+
+    const r200 = groupFight(fighterFull(6, 'Mayans').F, 200, fighterFull(492, 'Mayans').F, 200);
+    expect(r200.status === 'win' && [r200.winner, r200.aAlive]).toEqual(['a', 133]);
+    const r1v1 = groupFight(fighterFull(36, 'Teutons').F, 1, fighterFull(546, 'Japanese').F, 1);
+    expect(r1v1.status === 'win' && [r1v1.winner, r1v1.bAlive]).toEqual(['b', 1]);
+
+    // All 29 minr >= 1 units: non-rebounding firing count at gap=0, monotone outcome & finite 200v200
+    const minrUnits = units.filter((u) => u.minr >= 1 && u.civs.length > 0 && !contactFighterError(fighterFrom(u, baseStats(u))));
+    expect(minrUnits).toHaveLength(29);
+    for (const u of minrUnits) {
+      const f = fighterFrom(u, baseStats(u));
+      const d = 2 * f.contact!.radiusX!;
+      const firing = (alive: number) => {
+        let cnt = 0;
+        for (let r = 0, p = 0; p < alive; r++) {
+          const cap = Math.min(2 * r + 1, alive - p);
+          if (r * d >= f.contact!.minRange - 1e-9) cnt += cap;
+          p += cap;
+        }
+        return cnt;
+      };
+      for (let a = 2; a <= 60; a++) expect(firing(a - 1)).toBeLessThanOrEqual(firing(a));
+      const r200u = contactFight([{ uid: u.id, count: 200, fighter: f }], [{ uid: 567, count: 200, fighter: champ }]);
+      expect(r200u.status !== 'error' && r200u.status !== 'limit' && Number.isFinite(r200u.duration)).toBe(true);
+    }
+  });
+});
+
+describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through, reflection & army_research (#1296/#1367/#1446/#1482)', () => {
+  it('matches 248-unit base unmodeled detection 100%, zero internal field leaks & 24 chargeType units', () => {
+    expect(units.filter((u) => (u.chargeType ?? 0) > 0)).toHaveLength(24);
+    const forbidden = /a:24|a:109|rear_attack_modifier|regenRate|projectilePassThrough|hit_mode|vanish_mode|combatAbility|action_type/i;
+    for (const u of units) {
+      const civsToCheck = [...new Set([u.civs[0]!, ...(['Bengalis', 'Georgians', 'Wu', 'Poles'] as const).filter((c) => u.civs.includes(c))])];
+      for (const civ of civsToCheck) {
+        const list = detectUnitUnmodeled({ unit: u, civ, age: Math.max(u.age, 4), selectedTechs: [] });
+        expect(list.map((m) => m.kind), `${u.id}:${civ}`).toEqual(expectedKindsForBase(u, civ, Math.max(u.age, 4)));
+        for (const m of list) expect(forbidden.test(m.pill) || forbidden.test(m.detail)).toBe(false);
+      }
+    }
+
+    // Representative pills across all categories
+    const pillCases: [number, string, number, string[]][] = [
+      [1751, 'Gurjaras', 4, ['充能投射物闪避']],
+      [1908, 'Wei', 4, ['充能近战格挡']],
+      [1655, 'Burgundians', 4, ['蓄力增伤攻击']],
+      [291, 'Japanese', 4, ['充能特殊机制']],
+      [1970, 'Wu', 4, ['充能多箭齐射', '固有溅射伤害']],
+      [832, 'Koreans', 4, ['充能远程攻击', '多弹丸 / 副弹丸', '固有溅射伤害']],
+      [1701, 'Poles', 4, ['撕裂护甲']],
+      [1790, 'Romans', 4, ['光环 / 编队增益']],
+      [1966, 'Shu', 4, ['光环 / 编队增益', '生命回复']],
+      [1920, 'Khitans', 4, ['命中后持续伤害']],
+      [1959, 'Shu', 4, ['命中减速']],
+      [2586, 'Muisca', 4, ['越战越快']],
+      [1962, 'Shu', 4, ['多弹丸 / 副弹丸', '可切换形态', '直线穿透']],
+      [2566, 'Mapuche', 4, ['对伤员递增伤害']],
+      [1974, 'Wu', 3, ['受伤后变形态', '生命回复']],
+      [692, 'Vikings', 4, ['生命回复']],
+      [569, 'Franks', 4, []],
+    ];
+    for (const [uid, civ, age, pills] of pillCases) {
+      expect(detectUnitUnmodeled({ unit: byId[uid]!, civ, age, selectedTechs: [] }).map((m) => m.pill), `${uid}:${civ}`).toEqual(pills);
+    }
+    // #1522 Jomsviking chargeTarget=320 only against ships
+    expect(detectUnitUnmodeled({ unit: byId[2711]!, civ: 'Danes', age: 4, selectedTechs: [], opponents: [byId[569]!] })).toEqual([]);
+    expect(detectUnitUnmodeled({ unit: byId[2711]!, civ: 'Danes', age: 4, selectedTechs: [], opponents: [byId[442]!] }).map((m) => m.pill)).toEqual(['充能远程攻击']);
+
+    // combatAbility guards, BDR eco fold, subform regenRate isolation & regen deduplication in civ rank
+    expect([normalizeCombatAbility(-5), normalizeCombatAbility(Number.NaN), normalizeCombatAbility(132.9), hasIgnoreArmor(-1), hasResistIgnoreArmor(-2)]).toEqual([0, 0, 132, false, false]);
+    expect([applyBonusDamageResistanceEco(0, [{ a: 24, op: 'set', v: 0.25 }, { a: 24, op: 'mul', v: 0 }], 875), applyBonusDamageResistanceEco(0, [{ a: 24, op: 'set', v: Number.NaN }], 875)]).toEqual([0, 0]);
+    expect(resolveUnitForm({ ...CORE, units: CORE.units.map((u) => (u.id === 1962 ? { ...u, regenRate: 40 } : u)) }, 1980).rawTarget?.regenRate).toBeUndefined();
+    expect(buildUnitCivRank(ctx, { ...byId[567]!, regenRate: 30 }, 4).commonMechanisms).toContain('生命回复');
+  });
+
+  it('locks tech pass-through (902/1379), reflection (1006), tech charge (884/909/1474) & armyCost quotes', () => {
+    expect(Object.fromEntries(units.filter((u) => u.regenRate !== undefined).map((u) => [u.id, u.regenRate]))).toEqual({ 692: 40, 694: 40, 1966: 15 });
+    expect(DAT.projectilePassThrough).toEqual({ Malon: { units: [6, 7, 185, 2569, 2571], buildings: [], ratio: 0.3 }, Pirotechnia: { units: [5], buildings: [], ratio: 0.15 } });
+    expect(ARMY_RESEARCH.nodes['884']!.combatUnits).toEqual([38, 74, 75, 77, 283, 473, 567, 569, 1790, 1792, 1793, 1813]);
+    expect(ARMY_RESEARCH.nodes['909']!.combatUnits).toEqual([529, 532, 1103, 1302]);
+    expect(ARMY_RESEARCH.nodes['1474']!.combatUnits).toEqual([2703, 2704]);
+    expect(ARMY_RESEARCH.nodes['997']!.combatUnits).toEqual([1948]);
+    expect([ARMY_COST_USAGE.bonuses['Italians-2']!.tids.includes(909), ARMY_COST_USAGE.bonuses['Chinese-1']!.tids.includes(909)]).toEqual([true, true]);
+
+    // Exhaustive scan: reflection = [1006], tech charge grant = [884, 909, 1474]
+    const [refTechs, chgTechs] = [new Set<number>(), new Set<number>()];
+    for (const t of CORE.techs) {
+      const eco = DAT.techs[t.en]?.eco;
+      for (const u of units) {
+        if (hasPositiveDamageReflection(eco, u.id)) refTechs.add(t.id);
+        if (resolveTechChargeGrant(eco, u.id, u.chargeType ?? 0) !== null) chgTechs.add(t.id);
+      }
+    }
+    expect([...refTechs]).toEqual([1006]);
+    expect([...chgTechs].sort((a, b) => a - b)).toEqual([884, 909, 1474]);
+
+    // Pure boundary checks on reflection/charge/single-shot helpers
+    const e = (a: number, op: string, v: number, t = [1922]): DatEco => ({ a, op, v, t });
+    expect([hasPositiveDamageReflection([e(118, 'add', 0.25)], 1922), hasPositiveDamageReflection([e(118, 'set', 0.25), e(118, 'mul', 0)], 1922)]).toEqual([true, false]);
+    expect(resolveTechChargeGrant([e(62, 'set', 6, [532]), e(61, 'set', 3, [532])], 532, 0)).toEqual({ chargeType: 6, chargeEvent: 3 });
+    expect(resolveTechChargeGrant([e(62, 'set', 6, [532])], 532, 6)).toBeNull();
+    expect([isSingleShotChargeProjectileEco([e(107, 'set', 1, [2704])], 2704, { chargeType: 6, chargeEvent: 3 }), isSingleShotChargeProjectileEco([e(107, 'set', 2, [2704])], 2704, { chargeType: 6, chargeEvent: 3 })]).toEqual([true, false]);
+
+    // Gothikon 1474 merges single-shot charge, Druzhina 513 offsets 281, Pirotechnia 902 stays in preset, Lamellar 1006 manual-only
+    expect(detectUnitUnmodeled({ unit: byId[2704]!, civ: 'Varangians', age: 4, selectedTechs: [techById[1474]!] }).map((m) => m.pill)).toEqual(['充能远程攻击 · 哥瑟砍']);
+    expect(detectUnitUnmodeled({ unit: byId[281]!, civ: 'Slavs', age: 4, selectedTechs: [techById[513]!] })).toEqual([]);
+    const itPreset = presetUpTo(simTechs(ctx, byId[5]!, 'Italians'), 4, 'Italians');
+    expect(itPreset.has(902)).toBe(true);
+    expect(simulate(ctx, byId[5]!, 'Italians', 4, itPreset, new Set()).acc).toBe(90);
+
+    const liao = byId[1922]!;
+    const khiAvail = simTechs(ctx, liao, 'Khitans');
+    const khiPreset = presetUpTo(khiAvail, 4, 'Khitans');
+    expect(applicableUnmodeledTechIds(khiAvail, 1922, liao.combatAbility ?? 0, liao.chargeType ?? 0).has(1006)).toBe(true);
+    expect(khiPreset.has(1006)).toBe(false);
+    const oppF = fighterFull(567, 'Japanese').F;
+    expect(oneVOneFight(fighterFrom(liao, simulate(ctx, liao, 'Khitans', 4, new Set([...khiPreset, 1006]), new Set())), oppF)).toEqual(oneVOneFight(fighterFrom(liao, simulate(ctx, liao, 'Khitans', 4, khiPreset, new Set())), oppF));
+
+    // ArmyCost exact quotes for Romans 884, Khitans 1006, Byzantines 909 & negative rejection
+    for (const [civ, uid, qty, tid, expTotal] of [
+      ['Romans', 1793, '28', 884, { Food: 3150, Wood: 0, Gold: 1865, Stone: 0 }],
+      ['Khitans', 1922, '30', 1006, { Food: 2450, Wood: 0, Gold: 2150, Stone: 0 }],
+      ['Byzantines', 532, '10', 909, { Food: 100, Wood: 1300, Gold: 1040, Stone: 0 }],
+    ] as const) {
+      const cfg = { ...emptyArmyCost(civ, '4'), rows: [{ unit: uid, qty }], targets: [`t:${tid}`] };
+      expect(armyResearchChoices(prodCtx, cfg, false, ARMY_RESEARCH)).toContain(tid);
+      expect(evaluateArmyCost(prodCtx, cfg, ARMY_RESEARCH)).toMatchObject({ blocked: [], partial: false, total: expTotal });
+    }
+    expect(evaluateArmyCost(prodCtx, { ...emptyArmyCost('Khitans', '4'), rows: [{ unit: 1372, qty: '10' }], targets: ['t:1006'] }, ARMY_RESEARCH).ledger.find((l) => l.id === 1006)?.status).toBe('invalid');
+  });
+});
