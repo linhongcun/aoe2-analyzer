@@ -350,7 +350,7 @@ export function GarrisonFirepower({
     );
 
   return (
-    <section className="garrison-firepower" aria-label="驻军火力计算原理">
+    <section className="garrison-firepower ds-card" aria-label="驻军火力计算原理">
       <div className="garrison-fire-heading">
         <h3>
           <Icon name="calculator" /> 驻军火力计算原理

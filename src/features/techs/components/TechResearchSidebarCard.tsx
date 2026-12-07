@@ -16,22 +16,22 @@ export function TechResearchSidebarCard({ tech, building, payoffHref }: TechRese
     <section className="td-research" id="tech-research" aria-label="研究">
       <div className="ds-aside-sticky ds-card td-research-card">
         <h2 className="ds-card-title">科技研究档案</h2>
-        <div className="td-research-grid">
+        <div className="td-research-grid ds-grid-2">
           <div data-t="catalog-cost">
-            <p className="td-lab">费用</p>
+            <p className="td-lab ds-muted-sm">费用</p>
             <div className="td-cost">
               <CostView c={tech.cost} />
             </div>
           </div>
           <div data-t="catalog-time">
-            <p className="td-lab">研究时间</p>
-            <p className="td-time">
+            <p className="td-lab ds-muted-sm">研究时间</p>
+            <p className="td-time ds-row">
               <Icon name="clock" />
               <span className="num nw">{tech.rt}秒</span>
             </p>
           </div>
           <div className="td-place" data-t="catalog-place">
-            <p className="td-lab">研究地点</p>
+            <p className="td-lab ds-muted-sm">研究地点</p>
             {building ? (
               <Link className="td-place-link" to={`/building/${building.id}`}>
                 <BuildingIcon b={building} />

@@ -172,7 +172,7 @@ export default function ChampiReferences({
         <details className="duel-champi-fold" open={isOpen} onToggle={(event) => setFoldState({ wantsOpen, isOpen: event.currentTarget.open })}>
           <summary className="duel-champi-summary">
             <h2 className="champi-fold-title">蔷琵线参考对照</h2>
-            <span className="champi-fold-sub">{isOpen ? '（穆伊斯卡 vs 法兰克 · 点击收起）' : '（穆伊斯卡 vs 法兰克 · 默认折叠，点击展开）'}</span>
+            <span className="champi-fold-sub ds-muted-sm">{isOpen ? '（穆伊斯卡 vs 法兰克 · 点击收起）' : '（穆伊斯卡 vs 法兰克 · 默认折叠，点击展开）'}</span>
             <Icon name="chevron-down" className="ic duel-champi-chevron" />
           </summary>
           <div className="duel-champi-body">{body}</div>

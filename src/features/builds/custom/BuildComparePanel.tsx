@@ -43,7 +43,7 @@ function renderNumUnitText(text: string): ReactNode {
 function renderCompareCell(text: string, badge?: CompareMilestoneBadgeKind): ReactNode {
   const inner = renderNumUnitText(text);
   if (!badge) return inner;
-  return <span className={`sbx-tri-badge is-${badge.replaceAll('_', '-')}`}>{inner}</span>;
+  return <span className={`ds-pill sbx-tri-badge is-${badge.replaceAll('_', '-')}`}>{inner}</span>;
 }
 
 export function BuildComparePanel({
@@ -73,7 +73,7 @@ export function BuildComparePanel({
 }) {
   const renderSlotSelect = (id: string, label: string, value: CompareSlotSource, onChange: (next: CompareSlotSource) => void, fallbackCiv: string) => (
     <div className="cbo-cmp-slot">
-      <label htmlFor={id} className="cbo-label">
+      <label htmlFor={id} className="cbo-label ds-muted-xs">
         {label}
       </label>
       <select
@@ -105,7 +105,7 @@ export function BuildComparePanel({
       </select>
       {value.kind === 'template' && (
         <div className="cbo-cmp-tpl-civ">
-          <label htmlFor={`${id}-civ`} className="cbo-label">
+          <label htmlFor={`${id}-civ`} className="cbo-label ds-muted-xs">
             模板文明
           </label>
           <CivPicker
@@ -122,15 +122,15 @@ export function BuildComparePanel({
   );
 
   return (
-    <section className="cbo-cmp-panel" aria-labelledby="cbo-cmp-heading">
-      <div className="cbo-section-head">
+    <section className="cbo-cmp-panel ds-card ds-grid" aria-labelledby="cbo-cmp-heading">
+      <div className="cbo-section-head ds-row-wrap">
         <Icon name="scale" />
         <h3 id="cbo-cmp-heading">双方案对照（B − A）</h3>
         <span className="note">均按当前版本与固定数据实时重算，不改动原模板</span>
       </div>
 
       {!hideSlotPickers && (
-        <div className="cbo-cmp-slots">
+        <div className="cbo-cmp-slots ds-grid-2">
           {renderSlotSelect('cbo-cmp-slot-a', 'A 基准方案', slotA, onChangeSlotA, defaultCivForTemplate)}
           <button type="button" className="cbo-cmp-swap" onClick={onSwap}>
             <Icon name="arrow-left-right" /> 交换 A/B
@@ -143,7 +143,7 @@ export function BuildComparePanel({
         <p className="note">请先选择两套可对比的方案（自定义方案或社区经典模板）。</p>
       ) : (
         <>
-          <div className={`cbo-cmp-cond${report.hasConditionDiff ? ' is-warn' : ''}`} role="status">
+          <div className={`ds-surface-2 ds-row cbo-cmp-cond${report.hasConditionDiff ? ' is-warn' : ''}`} role="status">
             <Icon name={report.hasConditionDiff ? 'triangle-alert' : 'info'} />
             <div>
               <strong>{report.hasConditionDiff ? '可比条件摘要（存在策略差异）' : '可比条件摘要'}</strong>
@@ -168,11 +168,11 @@ export function BuildComparePanel({
                   <th scope="col">指标</th>
                   <th scope="col">
                     方案 A · {report.slotA.label}
-                    {report.slotA.calcBasisLabel && <small className="cbo-cmp-th-basis">{report.slotA.calcBasisLabel}</small>}
+                    {report.slotA.calcBasisLabel && <small className="cbo-cmp-th-basis ds-field-label">{report.slotA.calcBasisLabel}</small>}
                   </th>
                   <th scope="col">
                     方案 B · {report.slotB.label}
-                    {report.slotB.calcBasisLabel && <small className="cbo-cmp-th-basis">{report.slotB.calcBasisLabel}</small>}
+                    {report.slotB.calcBasisLabel && <small className="cbo-cmp-th-basis ds-field-label">{report.slotB.calcBasisLabel}</small>}
                   </th>
                   <th scope="col">差值（B − A）</th>
                 </tr>
@@ -182,7 +182,7 @@ export function BuildComparePanel({
                   <tr className="cbo-cmp-grp-row">
                     <th colSpan={3} scope="colgroup">
                       {grp.title}
-                      {grp.basisNote && <span className="cbo-cmp-basis-note">{renderNumUnitText(grp.basisNote)}</span>}
+                      {grp.basisNote && <span className="cbo-cmp-basis-note ds-field-label">{renderNumUnitText(grp.basisNote)}</span>}
                     </th>
                     <td>
                       <span className={`cbo-pill num nw ${toneClass(grp.summaryTone)}`}>{grp.summaryDiff}</span>
@@ -205,13 +205,13 @@ export function BuildComparePanel({
 
           <div className="cbo-cmp-cards" aria-label={`双方案 ${report.groups.length} 组移动对照卡片`}>
             {report.groups.map((grp) => (
-              <article className="cbo-cmp-card" key={grp.id}>
-                <header className="cbo-cmp-card-head">
+              <article className="cbo-cmp-card ds-subcard ds-grid-sm" key={grp.id}>
+                <header className="cbo-cmp-card-head ds-row-wrap-between">
                   <h4>{grp.title}</h4>
                   <span className={`cbo-pill num nw ${toneClass(grp.summaryTone)}`}>{grp.summaryDiff}</span>
                 </header>
                 {grp.basisNote && <p className="note cbo-cmp-card-note">{renderNumUnitText(grp.basisNote)}</p>}
-                <dl className="cbo-cmp-card-rows">
+                <dl className="cbo-cmp-card-rows ds-grid-sm">
                   {grp.rows.map((row) => (
                     <div className="cbo-cmp-card-row" key={row.id}>
                       <dt>

@@ -33,7 +33,7 @@ export function DisengagedNotice({
   disengagedAt: number;
 }) {
   return (
-    <div className="kite-disengaged-notice" role="status" data-t="duel-disengaged-notice">
+    <div className="kite-disengaged-notice ds-row" role="status" data-t="duel-disengaged-notice">
       <Icon name="info" className="ic" />
       <div>
         <strong>双方同时边走边射，已拉开超出最大射程并脱离接战</strong>
@@ -53,7 +53,7 @@ function RetreatBar({ side }: { side: SideKiteSummary }) {
       <div className="kite-bar" aria-hidden="true">
         <div className={`kite-bar-fill${side.capHit ? ' is-warn' : ''}`} style={{ width: `${pct.toFixed(1)}%` }} />
       </div>
-      <div className="kite-bar-scale">
+      <div className="kite-bar-scale ds-muted-xs">
         <span className="num nw">0 格</span>
         <span className="num nw">{side.capHit ? `${side.retreatCap} / ${side.retreatCap} 格触底` : `上限 ${side.retreatCap} 格`}</span>
       </div>
@@ -145,7 +145,7 @@ export function KiteSummaryCard({
       return (
         <div className="contact-card kite-summary-card" data-t="duel-kite-card">
           <Heading>双方拉扯退距</Heading>
-          <span className="kite-pill is-info" data-t="kite-status-pill">
+          <span className="kite-pill is-info ds-pill" data-t="kite-status-pill">
             <Icon name="info" className="ic" />
             双拉扯 · 已脱离接战
           </span>
@@ -173,7 +173,7 @@ export function KiteSummaryCard({
         return (
           <div className="contact-card kite-summary-card" data-t="duel-kite-card">
             <Heading>混编分段拉扯摘要</Heading>
-            <span className="kite-pill is-neutral" data-t="kite-status-pill">
+            <span className="kite-pill is-neutral ds-pill" data-t="kite-status-pill">
               双方前排未清空，全程站桩
             </span>
             <p>
@@ -190,7 +190,7 @@ export function KiteSummaryCard({
         return (
           <div className="contact-card kite-summary-card" data-t="duel-kite-card">
             <Heading>混编分段拉扯摘要</Heading>
-            <span className={`kite-pill ${activeSide.capHit ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
+            <span className={`ds-pill kite-pill ${activeSide.capHit ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
               <Icon name={activeSide.capHit ? 'triangle-alert' : 'footprints'} className="ic" />
               {activeSide.capHit ? (
                 <>
@@ -211,7 +211,7 @@ export function KiteSummaryCard({
       return (
         <div className="contact-card kite-summary-card" data-t="duel-kite-card">
           <Heading>双方混编拉扯摘要</Heading>
-          <span className={`kite-pill ${anyCap ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
+          <span className={`ds-pill kite-pill ${anyCap ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
             <Icon name={anyCap ? 'triangle-alert' : 'footprints'} className="ic" />
             {anyCap ? (
               <>
@@ -230,7 +230,7 @@ export function KiteSummaryCard({
     return (
       <div className="contact-card kite-summary-card" data-t="duel-kite-card">
         <Heading>双方拉扯退距</Heading>
-        <span className={`kite-pill ${anyCap ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
+        <span className={`ds-pill kite-pill ${anyCap ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
           <Icon name={anyCap ? 'triangle-alert' : 'footprints'} className="ic" />
           {anyCap ? (
             <>
@@ -254,7 +254,7 @@ export function KiteSummaryCard({
       return (
         <div className="contact-card kite-summary-card" data-t="duel-kite-card">
           <Heading>混编分段拉扯摘要</Heading>
-          <span className="kite-pill is-neutral" data-t="kite-status-pill">
+          <span className="kite-pill is-neutral ds-pill" data-t="kite-status-pill">
             {label} · 前排未清空，全程站桩
           </span>
           <p>
@@ -267,7 +267,7 @@ export function KiteSummaryCard({
     return (
       <div className="contact-card kite-summary-card" data-t="duel-kite-card">
         <Heading>混编分段拉扯摘要</Heading>
-        <span className={`kite-pill ${side.capHit ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
+        <span className={`ds-pill kite-pill ${side.capHit ? 'is-warn' : 'is-good'}`} data-t="kite-status-pill">
           <Icon name={side.capHit ? 'triangle-alert' : 'footprints'} className="ic" />
           {side.capHit ? (
             <>
@@ -293,7 +293,7 @@ export function KiteSummaryCard({
       <Heading>拉扯与后撤摘要</Heading>
       {side.capHit ? (
         <>
-          <span className="kite-pill is-warn" data-t="kite-status-pill">
+          <span className="kite-pill is-warn ds-pill" data-t="kite-status-pill">
             <Icon name="triangle-alert" className="ic" />
             已触及 <span className="num nw">40 格</span>退距上限
           </span>
@@ -304,7 +304,7 @@ export function KiteSummaryCard({
         </>
       ) : (
         <>
-          <span className="kite-pill is-good" data-t="kite-status-pill">
+          <span className="kite-pill is-good ds-pill" data-t="kite-status-pill">
             <Icon name="footprints" className="ic" />
             {label} · 边走边射（未触底）
           </span>

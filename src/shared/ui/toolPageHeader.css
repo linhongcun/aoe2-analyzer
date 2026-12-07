@@ -6,20 +6,10 @@ header.tool-head {
   background: none;
   text-align: left;
 }
-header.tool-head.tool-head-flush {
-  margin-bottom: 0;
-}
-header.tool-head:not(.tool-head-flush):has(+ nav.tool-related) {
-  margin-bottom: var(--space-3);
-}
-header.tool-head .crumbs-row,
-header.tool-head nav.team-sections {
-  padding: 0 0 var(--space-2);
-  margin: 0;
-}
-header.tool-head nav.team-sections {
-  justify-content: flex-start;
-}
+header.tool-head.tool-head-flush { margin-bottom: 0; }
+header.tool-head:not(.tool-head-flush):has(+ nav.tool-related) { margin-bottom: var(--space-3); }
+header.tool-head .crumbs-row, header.tool-head nav.team-sections { padding: 0 0 var(--space-2); margin: 0; }
+header.tool-head nav.team-sections { justify-content: flex-start; }
 header.tool-head .tool-head-subnav {
   margin-top: var(--space-3);
   padding-top: var(--space-3);
@@ -38,15 +28,10 @@ header.tool-head .tool-head-main {
   gap: var(--space-3) var(--space-4);
   min-width: 0;
 }
+
 /* issue 1780：仅在启用 kicker 且无 subnav 的工具页头下方加 1px 底分隔线，保持 header.tool-head 自身 border-bottom 为 0 且零影响 /production* 页 */
-header.tool-head .tool-head-main-ruled {
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-}
-header.tool-head .tool-head-copy {
-  min-width: 0;
-  flex: 1 1 16rem;
-}
+header.tool-head .tool-head-main-ruled { padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-line); }
+header.tool-head .tool-head-copy { min-width: 0; flex: 1 1 16rem; }
 header.tool-head .tool-head-copy h1 {
   display: block;
   font-family: var(--font-serif);
@@ -75,24 +60,9 @@ header.tool-head .tool-head-actions {
   min-width: 0;
   max-width: 100%;
 }
-header.tool-head .calc-dock {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-  margin: 0;
-  min-width: 0;
-  max-width: 100%;
-}
-header.tool-head .calc-dock-actions {
-  order: 1;
-  justify-content: flex-end;
-}
-header.tool-head .calc-dock-note {
-  order: 2;
-  text-align: right;
-}
-
+header.tool-head .calc-dock { flex-direction: column; margin: 0; }
+header.tool-head .calc-dock-actions { order: 1; justify-content: flex-end; }
+header.tool-head .calc-dock-note { order: 2; text-align: right; }
 header.tool-head .tool-head-actions .btn,
 header.tool-head .tool-head-actions .calc-dock-jump,
 header.tool-head .tool-head-actions .tool-more-trigger {
@@ -102,13 +72,11 @@ header.tool-head .tool-head-actions .tool-more-trigger {
   gap: var(--space-1);
   border-radius: var(--radius-lg);
 }
-
-@media (min-width: 701px) {
+@media (min-width: 721px) {
   header.tool-head .tool-head-actions .btn,
   header.tool-head .tool-head-actions .calc-dock-jump,
   header.tool-head .tool-head-actions .tool-more-trigger {
     position: relative;
-    box-sizing: border-box;
     height: 36px;
     min-height: 36px;
     padding: 0 var(--space-3);
@@ -141,26 +109,16 @@ header.tool-head .tool-head-actions .tool-more-trigger {
     transform: translateY(-50%);
   }
 }
-@media (min-width: 1024px) {
-  header.tool-head .tool-head-actions .calc-dock-jump {
-    display: none;
-  }
+@media (min-width: 901px) {
+  header.tool-head .tool-head-actions .calc-dock-jump { display: none; }
 }
-header.tool-head .tool-head-actions .btn:disabled,
-header.tool-head .tool-head-actions .calc-dock-jump:disabled {
+header.tool-head .tool-head-actions .btn:disabled, header.tool-head .tool-head-actions .calc-dock-jump:disabled {
   background: var(--color-surface-2);
   border-color: var(--color-border);
   color: var(--color-muted);
   cursor: not-allowed;
 }
-header.tool-head .tool-head-actions :focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.tool-more {
-  position: relative;
-}
+.tool-more { position: relative; }
 .tool-more-menu {
   position: absolute;
   z-index: 30;
@@ -169,8 +127,6 @@ header.tool-head .tool-head-actions :focus-visible {
   min-width: 12rem;
   margin: 0;
   padding: var(--space-1);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-2);
 }
@@ -179,7 +135,6 @@ header.tool-head .tool-head-actions :focus-visible {
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  box-sizing: border-box;
   min-height: 44px;
   height: 44px;
   padding: 0 var(--space-3);
@@ -192,11 +147,7 @@ header.tool-head .tool-head-actions :focus-visible {
   text-align: left;
   white-space: nowrap;
 }
-.tool-more-menu [role='menuitem']:disabled {
-  color: var(--color-muted);
-  cursor: not-allowed;
-}
-
+.tool-more-menu [role='menuitem']:disabled { color: var(--color-muted); cursor: not-allowed; }
 nav.tool-related {
   justify-content: flex-start;
   align-items: center;
@@ -204,19 +155,12 @@ nav.tool-related {
   margin: 0 0 var(--space-6);
   padding: 0;
 }
-nav.tool-related.tool-related-flush {
-  margin-bottom: 0;
-}
-.tool-related-label {
-  color: var(--color-muted);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-body);
-}
+nav.tool-related.tool-related-flush { margin-bottom: 0; }
+.tool-related-label { line-height: var(--lh-body); }
 .tool-related-link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  box-sizing: border-box;
   min-height: 44px;
   padding: 0;
   background: none;
@@ -226,20 +170,14 @@ nav.tool-related.tool-related-flush {
   line-height: 1.2;
   text-decoration: none;
 }
-.tool-related-link .ic {
-  width: 1em;
-  height: 1em;
-}
+.tool-related-link .ic { width: 1em; height: 1em; }
 .tool-related-text {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  color: var(--color-muted);
-  font-size: var(--fs-sm);
   line-height: var(--lh-body);
 }
-
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   header.tool-head .tool-head-actions {
     position: fixed;
     z-index: 19;
@@ -250,17 +188,13 @@ nav.tool-related.tool-related-flush {
     flex-wrap: wrap;
     align-items: center;
     justify-content: stretch;
-    box-sizing: border-box;
     margin: 0;
     padding: var(--space-2) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
     box-shadow: var(--shadow-2);
   }
-  header.tool-head .calc-dock,
-  header.tool-head .calc-dock-actions {
-    display: contents;
-  }
+  header.tool-head .calc-dock, header.tool-head .calc-dock-actions { display: contents; }
   header.tool-head .calc-dock-note {
     order: -1;
     flex: 1 0 100%;
@@ -270,7 +204,6 @@ nav.tool-related.tool-related-flush {
   header.tool-head .tool-head-actions .calc-dock-jump,
   header.tool-head .tool-head-actions .tool-more-trigger {
     flex: 1 1 auto;
-    box-sizing: border-box;
     min-width: 44px;
     min-height: 44px;
     height: auto;
@@ -293,24 +226,16 @@ nav.tool-related.tool-related-flush {
     display: flex;
     flex: 1 1 auto;
   }
-  header.tool-head .tool-head-actions .tool-more-trigger {
-    width: 100%;
-  }
+  header.tool-head .tool-head-actions .tool-more-trigger { width: 100%; }
   header.tool-head .tool-more-menu {
     top: auto;
     right: var(--space-3);
     bottom: calc(100% + var(--space-1));
   }
-  body:has(header.tool-head .tool-head-actions) {
-    padding-bottom: calc(180px + env(safe-area-inset-bottom));
-  }
+  body:has(header.tool-head .tool-head-actions) { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
 }
-
-@media (max-width: 400px) {
-  header.tool-head .tool-head-actions {
-    gap: var(--space-2);
-    padding-inline: var(--space-2);
-  }
+@media (max-width: 480px) {
+  header.tool-head .tool-head-actions { gap: var(--space-2); padding-inline: var(--space-2); }
   header.tool-head .tool-head-actions .btn,
   header.tool-head .tool-head-actions .calc-dock-jump,
   header.tool-head .tool-head-actions .tool-more-trigger {
@@ -324,23 +249,10 @@ nav.tool-related.tool-related-flush {
     width: 14px;
     height: 14px;
   }
+  header.tool-head .tool-head-copy h1 { font-size: 24px; }
+  header.tool-head .tool-head-desc { font-size: var(--fs-sm); }
 }
-
-@media (max-width: 390px) {
-  header.tool-head .tool-head-copy h1 {
-    font-size: 24px;
-  }
-  header.tool-head .tool-head-desc {
-    font-size: var(--fs-sm);
-  }
-}
-
 @media print {
-  header.tool-head .tool-head-actions,
-  nav.tool-related {
-    display: none !important;
-  }
-  body:has(header.tool-head .tool-head-actions) {
-    padding-bottom: 0;
-  }
+  header.tool-head .tool-head-actions, nav.tool-related { display: none !important; }
+  body:has(header.tool-head .tool-head-actions) { padding-bottom: 0; }
 }

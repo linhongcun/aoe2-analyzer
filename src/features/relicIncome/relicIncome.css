@@ -4,17 +4,6 @@
   min-width: 0;
   font-size: var(--fs-body);
 }
-.relic-income * {
-  box-sizing: border-box;
-}
-.relic-heading h1 {
-  margin-bottom: var(--space-3);
-}
-.relic-heading p {
-  color: var(--color-muted);
-  margin: 0;
-}
-.relic-actions,
 .relic-links {
   display: flex;
   flex-wrap: wrap;
@@ -28,18 +17,13 @@
   min-width: 44px;
   font: inherit;
 }
-.relic-income button:where(:not(.cp-trigger, .cp-x)) {
-  white-space: normal;
-  border-radius: var(--radius-md);
-}
+.relic-income button:where(:not(.cp-trigger, .cp-x)) { white-space: normal; border-radius: var(--radius-md); }
 .relic-income :is(button, input, select, textarea, summary, a):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
   box-shadow: var(--focus-ring);
 }
-.relic-columns {
-  min-width: 0;
-}
+.relic-columns { min-width: 0; }
 .relic-card {
   min-width: 0;
   padding: var(--space-5);
@@ -53,13 +37,8 @@
   border-top: 3px solid var(--color-accent);
   box-shadow: var(--shadow-2);
 }
-.relic-result[data-status='paused'] {
-  border-top-color: var(--color-warn);
-}
-.relic-result[data-status='invalid'] {
-  border-color: var(--color-bad);
-  border-top-color: var(--color-bad);
-}
+.relic-result[data-status='paused'] { border-top-color: var(--color-warn); }
+.relic-result[data-status='invalid'] { border-color: var(--color-bad); border-top-color: var(--color-bad); }
 .relic-result-head {
   display: flex;
   flex-wrap: wrap;
@@ -68,9 +47,7 @@
   gap: var(--space-2);
   margin: 0 0 var(--space-4);
 }
-.relic-result-head h2 {
-  margin: 0;
-}
+.relic-result-head h2 { margin: 0; }
 .relic-status-pill {
   display: inline-flex;
   align-items: center;
@@ -102,10 +79,7 @@
   font-weight: 700;
   margin: 0 0 var(--space-4);
 }
-.relic-card h3 {
-  font-size: var(--fs-h3);
-  margin: var(--space-4) 0 var(--space-2);
-}
+.relic-card h3 { font-size: var(--fs-h3); margin: var(--space-4) 0 var(--space-2); }
 .relic-settings {
   border: 0;
   margin: 0;
@@ -115,52 +89,16 @@
   gap: var(--space-4);
   min-width: 0;
 }
-.relic-settings label,
-.relic-field,
-.relic-manual {
+.relic-settings label, .relic-field, .relic-manual {
   display: grid;
   align-content: start;
   gap: var(--space-2);
   min-width: 0;
 }
-.relic-field > label {
-  display: block;
-}
-.relic-income .civpick {
-  display: block;
-  width: 100%;
-  min-width: 0;
-}
-.relic-income .cp-trigger {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  justify-content: space-between;
-  padding: 6px var(--space-3);
-  border-radius: var(--radius-sm);
-}
-.relic-income .cp-trigger .cp-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-}
-.relic-income .cp-trigger > .ico,
-.relic-income .cp-trigger > .cp-noico,
-.relic-income .cp-trigger > .ic {
-  flex-shrink: 0;
-}
-.relic-income .eco-field-error {
-  color: var(--color-bad);
-  font-size: var(--fs-sm);
-}
-.relic-income input[aria-invalid='true'] {
-  border-color: var(--color-bad);
-}
-.relic-settings :is(input:not([type='checkbox']):where(:not(.cp-q)), select),
-.relic-manual textarea {
+.relic-field > label { display: block; }
+.relic-income .eco-field-error { color: var(--color-bad); font-size: var(--fs-sm); }
+.relic-income input[aria-invalid='true'] { border-color: var(--color-bad); }
+.relic-settings :is(input:not([type='checkbox']):where(:not(.cp-q)), select), .relic-manual textarea {
   width: 100%;
   max-width: 100%;
   border: 1px solid var(--color-border);
@@ -169,18 +107,10 @@
   background-color: var(--color-control);
   padding: var(--space-2) var(--space-3);
 }
-.relic-settings select {
-  padding-right: 36px;
-}
-.relic-settings :is(input:where(:not(.cp-q)), select):disabled {
-  opacity: 0.65;
-}
-.relic-settings :is(input:not([type='checkbox']):where(:not(.cp-q)), select) {
-  border-radius: var(--radius-sm);
-}
-.relic-span {
-  grid-column: 1 / -1;
-}
+.relic-settings select { padding-right: 36px; }
+.relic-settings :is(input:where(:not(.cp-q)), select):disabled { opacity: 0.65; }
+.relic-settings :is(input:not([type='checkbox']):where(:not(.cp-q)), select) { border-radius: var(--radius-sm); }
+.relic-span { grid-column: 1 / -1; }
 .relic-settings .relic-check {
   display: flex;
   align-items: center;
@@ -216,48 +146,26 @@
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
 }
-.relic-resource h3 {
-  margin: 0 0 var(--space-3);
-}
+.relic-resource h3 { margin: 0 0 var(--space-3); }
 .relic-income dl {
   margin: 0;
   display: grid;
   gap: var(--space-3);
 }
-.relic-income dt {
-  font-size: var(--fs-sm);
-  color: var(--color-muted);
-}
-.relic-income dd {
-  margin: var(--space-1) 0 0;
-  font-weight: 600;
-}
-.relic-number {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.relic-resource dd {
-  font-size: 15px;
-}
-.relic-target {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: var(--space-2) 0 var(--space-3);
-}
+.relic-income dt { font-size: var(--fs-sm); color: var(--color-muted); }
+.relic-income dd { margin: var(--space-1) 0 0; font-weight: 600; }
+.relic-number { white-space: nowrap; }
+.relic-resource dd { font-size: 15px; }
+.relic-target { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-2) 0 var(--space-3); }
 .relic-target > div {
   padding: var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
 }
-.relic-target > div:nth-child(2) {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-}
-.relic-target > div:nth-child(2) dd {
-  color: var(--color-accent);
-}
-.relic-warning,
-.relic-error {
+.relic-target > div:nth-child(2) { border-color: var(--color-accent-border); background: var(--color-accent-soft); }
+.relic-target > div:nth-child(2) dd { color: var(--color-accent); }
+.relic-warning, .relic-error {
   background: var(--color-warn-soft);
   color: var(--color-text);
   border-left: 3px solid var(--color-warn);
@@ -265,13 +173,8 @@
   border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
 }
-.relic-error {
-  border-color: var(--color-bad);
-  background: var(--color-bad-soft);
-}
-.relic-error ul {
-  margin-top: 0;
-}
+.relic-error { border-color: var(--color-bad); background: var(--color-bad-soft); }
+.relic-error ul { margin-top: 0; }
 .relic-details summary {
   min-height: 44px;
   cursor: pointer;
@@ -279,9 +182,7 @@
   padding: var(--space-3) 0;
   font-weight: 600;
 }
-.relic-details > p {
-  line-height: var(--lh-body);
-}
+.relic-details > p { line-height: var(--lh-body); }
 .relic-ledger {
   padding: 0;
   list-style: none;
@@ -327,28 +228,10 @@
 }
 @media (max-width: 480px) {
   /* issue 1781：保留 ToolPageHeader flush 的 margin-bottom: 0，收紧卡片与表单间距抵消 kicker + 底线增高，保 360x740 首屏 */
-  .relic-income {
-    gap: var(--space-3);
-  }
-  .relic-card {
-    padding: var(--space-3);
-  }
-  .relic-card h2 {
-    margin-bottom: var(--space-3);
-  }
-  .relic-error {
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--fs-sm);
-  }
-  .relic-settings {
-    gap: var(--space-3);
-  }
-  .relic-settings,
-  .relic-resources,
-  .relic-target {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .relic-income .relic-number {
-    font-size: 15px;
-  }
+  .relic-income, .relic-settings { gap: var(--space-3); }
+  .relic-card { padding: var(--space-3); }
+  .relic-card h2 { margin-bottom: var(--space-3); }
+  .relic-error { padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); }
+  .relic-settings, .relic-resources, .relic-target { grid-template-columns: minmax(0, 1fr); }
+  .relic-income .relic-number { font-size: 15px; }
 }

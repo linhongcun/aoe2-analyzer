@@ -29,7 +29,7 @@ export function TractionSiegeEntry({
   const civText = civ ? (civByEn(civ)?.zh ?? civ) : '不限文明';
   const subtitle = overview ? `${civText} · 不预选攻方科技。` : `${civText} · ${names.length ? `带入${names.join('、')}。` : '不带入攻方科技。'}`;
   return (
-    <div className="ud-siege-tool">
+    <div className="ud-siege-tool ds-panel ds-row">
       <div className="ud-siege-tool-main">
         <strong>{overview ? '用当前文明拆建筑' : '用牵引抛石机拆建筑'}</strong>
         <span>{subtitle}</span>

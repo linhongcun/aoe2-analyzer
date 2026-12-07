@@ -403,7 +403,7 @@ function SupplyRow({
         />
         确认该具体形态可训练
       </label>
-      <div className="production-row-controls">
+      <div className="production-row-controls ds-grid-2">
         <label>
           专用生产建筑
           <select

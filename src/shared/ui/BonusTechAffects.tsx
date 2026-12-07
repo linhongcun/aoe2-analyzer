@@ -41,7 +41,7 @@ function TechTriggerHead({ meta, parts }: { meta: TechTriggerMeta; parts: BonusA
   return (
     <div className="affef affef-tech">
       {collapsed ? (
-        <span className="bonus-tech-summary-pill" data-t="bonus-tech-summary">
+        <span className="bonus-tech-summary-pill ds-surface-2 ds-row-sm" data-t="bonus-tech-summary">
           <Icon name="flask-conical" className="ic" />
           <span>
             以下任意 <span className="num nw">1 项</span>科技（共 <span className="num nw">{meta.techs.length} 项</span>）· {triggerRelation(meta)}
@@ -50,15 +50,15 @@ function TechTriggerHead({ meta, parts }: { meta: TechTriggerMeta; parts: BonusA
       ) : (
         <>
           {meta.techs.map(({ tech, delayAge }) => (
-            <span className="bonus-tech-trigger-item" key={tech.id}>
+            <span className="bonus-tech-trigger-item ds-row-sm" key={tech.id}>
               <Link className="ulink tlink bonus-tech-chip" to={`/tech/${tech.id}`}>
                 <TechIcon t={tech} />
                 <span>{tech.zh}</span>
               </Link>
-              {delayAge && <span className="bonus-tech-delay">{AGE_ZH[delayAge]!.slice(0, 2)}起</span>}
+              {delayAge && <span className="bonus-tech-delay ds-pill ds-tone-warn">{AGE_ZH[delayAge]!.slice(0, 2)}起</span>}
             </span>
           ))}
-          <span className="bonus-tech-rel">{triggerRelation(meta)}</span>
+          <span className="bonus-tech-rel ds-muted-sm">{triggerRelation(meta)}</span>
         </>
       )}
       {parts.map((part, index) => (
@@ -93,14 +93,14 @@ function TechTriggerDetails({ meta }: { meta: TechTriggerMeta }) {
           ）
         </span>
       </summary>
-      <div className="bonus-tech-list-grid">
+      <div className="bonus-tech-list-grid ds-subcard ds-wrap">
         {meta.techs.map(({ tech, delayAge }) => (
-          <span className="bonus-tech-trigger-item" key={tech.id}>
+          <span className="bonus-tech-trigger-item ds-row-sm" key={tech.id}>
             <Link className="ulink tlink bonus-tech-chip" to={`/tech/${tech.id}`}>
               <TechIcon t={tech} />
               <span>{tech.zh}</span>
             </Link>
-            {delayAge && <span className="bonus-tech-delay">{AGE_ZH[delayAge]!.slice(0, 2)}起</span>}
+            {delayAge && <span className="bonus-tech-delay ds-pill ds-tone-warn">{AGE_ZH[delayAge]!.slice(0, 2)}起</span>}
           </span>
         ))}
       </div>
@@ -189,7 +189,7 @@ export function BonusRawEvidenceEntry({
 }) {
   const unavailReqs = datEntryUnavailableTechs(entry.req, b, techByEn);
   return (
-    <article className="bonus-raw-entry">
+    <article className="bonus-raw-entry ds-subcard">
       <h5>{entry.name}</h5>
       <dl className="bonus-raw-meta">
         <div>

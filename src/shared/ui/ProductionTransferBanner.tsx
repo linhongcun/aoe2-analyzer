@@ -126,9 +126,9 @@ export function ProductionTransferBanner({ armySummary }: { armySummary?: string
   }, [location.key]);
   if (!value || (value.source === 'mixed-duel' && value.search !== location.search)) return null;
   return (
-    <aside className="production-transfer" data-testid="production-transfer">
+    <aside className="production-transfer ds-row" data-testid="production-transfer">
       <Icon name="info" />
-      <div className="production-transfer-copy" role="status" aria-live="polite">
+      <div className="production-transfer-copy ds-flex-1" role="status" aria-live="polite">
         {value.source === 'duel' ? (
           <>
             <strong>已带入单位 PK 的 {value.side.toUpperCase()} 方</strong>

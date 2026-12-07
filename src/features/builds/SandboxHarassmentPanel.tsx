@@ -122,30 +122,30 @@ export function SandboxHarassmentPanel({
   const bodyId = `sbx-harass-body-${uid}`;
 
   return (
-    <section className={`sbx-harass-panel${compact ? ' is-compact' : ''}`} aria-label="外部骚扰情景配置" data-testid="sandbox-harassment-panel">
+    <section className={`ds-card ds-grid-2 sbx-harass-panel${compact ? ' is-compact' : ''}`} aria-label="外部骚扰情景配置" data-testid="sandbox-harassment-panel">
       <button
         type="button"
-        className="sbx-harass-toggle"
+        className="sbx-harass-toggle ds-subcard ds-row-wrap"
         aria-expanded={open}
         aria-controls={bodyId}
         data-testid="harass-toggle"
         onClick={() => setOpen((x) => !x)}
       >
-        <span className="sbx-harass-toggle-title">
+        <span className="sbx-harass-toggle-title ds-row-sm">
           <Icon name="shield-half" />
           <span>外部骚扰情景</span>
         </span>
         <span className={`sbx-harass-count num nw${rows.length > 0 ? ' is-active' : ''}`} data-testid="harass-count-pill">
           {rows.length} / {MAX_HARASSMENT_EVENTS} 条
         </span>
-        <span className="sbx-harass-summary">{summaryText}</span>
+        <span className="sbx-harass-summary ds-field-label">{summaryText}</span>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} className="ic sbx-harass-chevron" />
       </button>
 
       {open && (
-        <div id={bodyId} className="sbx-harass-body">
+        <div id={bodyId} className="sbx-harass-body ds-grid-2">
           {!validation.valid && (
-            <div className="sbx-harass-alert" role={suppressAlert ? 'status' : 'alert'} data-testid="harass-alert">
+            <div className="sbx-harass-alert ds-row" role={suppressAlert ? 'status' : 'alert'} data-testid="harass-alert">
               <Icon name="circle-alert" />
               <div>
                 <strong>外部骚扰参数有误（已保留当前草稿，修正前暂停复制分享链接）</strong>
@@ -158,7 +158,7 @@ export function SandboxHarassmentPanel({
             </div>
           )}
 
-          <div className="sbx-harass-bar">
+          <div className="sbx-harass-bar ds-row-wrap">
             <div className="sbx-harass-presets" aria-label="高频骚扰预设">
               {HARASSMENT_PRESETS.map((preset) => {
                 const disabled = atMaxTotal || (preset.event.type === 'gold_relocate' && atMaxGoldRelocate);
@@ -172,7 +172,7 @@ export function SandboxHarassmentPanel({
                     onClick={() => applyPreset(preset)}
                   >
                     <span>{preset.titleZh}</span>
-                    <span className="sbx-harass-preset-sub">{preset.subZh}</span>
+                    <span className="sbx-harass-preset-sub ds-field-label">{preset.subZh}</span>
                   </button>
                 );
               })}
@@ -185,7 +185,7 @@ export function SandboxHarassmentPanel({
             )}
           </div>
 
-          <div className="sbx-harass-bar">
+          <div className="sbx-harass-bar ds-row-wrap">
             <button type="button" className="sbx-harass-btn is-warn" disabled={atMaxTotal} data-testid="harass-add-raid" onClick={addRaidShelter}>
               <Icon name="plus" />
               <span>添加「停采躲 TC」</span>
@@ -202,14 +202,14 @@ export function SandboxHarassmentPanel({
             </button>
           </div>
 
-          <p className="sbx-harass-limit" data-testid="harass-limit-hint">
+          <p className="sbx-harass-limit ds-muted-xs" data-testid="harass-limit-hint">
             {limitHint}
           </p>
 
           {rows.length === 0 ? (
-            <p className="sbx-harass-empty">当前未配置任何外部骚扰事件，时间线与无骚扰基线 100% 一致。可点上方高频预设或自定义添加事件。</p>
+            <p className="sbx-harass-empty ds-muted-xs">当前未配置任何外部骚扰事件，时间线与无骚扰基线 100% 一致。可点上方高频预设或自定义添加事件。</p>
           ) : (
-            <div className="sbx-harass-list">
+            <div className="sbx-harass-list ds-grid-2-sm">
               {rows.map((row, idx) => (
                 <HarassmentEventCard
                   key={row.id}

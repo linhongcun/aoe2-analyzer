@@ -60,8 +60,8 @@ export function CatalogShell({
           <div className="cat-banner-top">
             <Breadcrumbs />
           </div>
-          <div className="cat-banner-main">
-            <span className="cat-icon">
+          <div className="cat-banner-main ds-row">
+            <span className="cat-icon ds-center">
               <Icon name={currentSection.icon} />
             </span>
             <div className="lhead cat-title-copy">
@@ -69,7 +69,7 @@ export function CatalogShell({
                 <span className="ds-diamond" aria-hidden="true" />
                 <span className="ds-kicker">{kicker ?? en.toUpperCase()}</span>
               </p>
-              <div className="cat-title-line">
+              <div className="cat-title-line ds-wrap">
                 <h1>{title}</h1>
                 <span className="cat-en" lang="en">
                   {en}
@@ -77,7 +77,7 @@ export function CatalogShell({
               </div>
               <p className={descriptionClassName ? `note ${descriptionClassName}` : 'note'}>{description}</p>
             </div>
-            <div className="cat-banner-side">
+            <div className="cat-banner-side ds-row">
               {contextLink && (
                 <Link className="cat-context-link" to={contextLink.to}>
                   <Icon name={contextLink.icon} className="ic cat-context-icon" />

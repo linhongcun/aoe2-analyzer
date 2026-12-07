@@ -80,7 +80,7 @@ function ChargeStat({
   const seconds = field === 'duration';
   const change = delta ? (delta > 0 ? '+' : '') + Number(delta.toFixed(seconds ? 2 : 3)) + (seconds ? ' 秒' : '') : undefined;
   return (
-    <div className="ud-charge-stat" data-charge-stat={field}>
+    <div className="ud-charge-stat ds-surface" data-charge-stat={field}>
       <dt className="ud-stat-lab">
         <Icon name={icon} />
         {title}
@@ -114,7 +114,7 @@ export function UnitCharge({ unit, base }: { unit: Charge; base?: Charge }) {
       ? '固定源归类为蓄力远程攻击（类型 1），但含非常规参数（负触发事件或极小换算值），不可解读为 0 秒冷却或无限触发；本期不推导目标类别或弹丸伤害。'
       : kind.description;
   return (
-    <section className="ud-charge" aria-label="目录蓄力与充能参数" data-t="unit-charge">
+    <section className="ud-charge ds-subcard" aria-label="目录蓄力与充能参数" data-t="unit-charge">
       <header>
         <h3>蓄力与充能</h3>
         <span className={'ud-charge-badge is-' + kind.tone}>
@@ -129,7 +129,7 @@ export function UnitCharge({ unit, base }: { unit: Charge; base?: Charge }) {
         )}
       </header>
       <p>{description}</p>
-      <dl className="ud-charge-grid">
+      <dl className="ud-charge-grid ds-grid-2-sm">
         <ChargeStat
           field="max"
           title="充能容量"

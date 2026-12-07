@@ -169,23 +169,23 @@ export function SandboxAbHero({
   const manualToShow = longManualLink || share.manualLink;
 
   return (
-    <section className="sbx-hero" aria-labelledby="sbx-hero-status" data-testid="sbx-hero">
-      <div className="sbx-hero-top">
-        <span id="sbx-hero-status" className={`sbx-exp-badge is-${diff.status}`} data-testid="sbx-exp-badge" data-status={diff.status}>
+    <section className="sbx-hero ds-card ds-grid-2" aria-labelledby="sbx-hero-status" data-testid="sbx-hero">
+      <div className="sbx-hero-top ds-row-wrap">
+        <span id="sbx-hero-status" className={`ds-pill sbx-exp-badge is-${diff.status}`} data-testid="sbx-exp-badge" data-status={diff.status}>
           <Icon name={diff.status === 'identical' ? 'check' : diff.status === 'single' ? 'scale' : 'triangle-alert'} />
           <span>{statusBadgeText}</span>
         </span>
       </div>
 
-      <div className="sbx-diff-box" data-testid="sbx-diff-box">
+      <div className="sbx-diff-box ds-subcard" data-testid="sbx-diff-box">
         {diff.count === 0 ? (
-          <p className="sbx-diff-empty">当前基线 A 与对照组 B 条件完全一致，所有指标持平；在下方「对照组 B 调节区」拨动任意单个变量即可实时观察 B − A 变化。</p>
+          <p className="sbx-diff-empty ds-text2-sm">当前基线 A 与对照组 B 条件完全一致，所有指标持平；在下方「对照组 B 调节区」拨动任意单个变量即可实时观察 B − A 变化。</p>
         ) : (
-          <ul className="sbx-diff-chips" aria-label="已改动输入项">
+          <ul className="sbx-diff-chips ds-wrap ds-list-reset" aria-label="已改动输入项">
             {diff.items.map((item) => (
-              <li key={item.key} className={`sbx-diff-chip${item.isLastChanged ? ' is-last' : ''}`} data-diff-key={item.key}>
+              <li key={item.key} className={`ds-surface ds-row-sm sbx-diff-chip${item.isLastChanged ? ' is-last' : ''}`} data-diff-key={item.key}>
                 <span className="sbx-diff-label">{item.labelZh}</span>
-                <span className="sbx-diff-vals">
+                <span className="sbx-diff-vals ds-inline-wrap">
                   <span className="sbx-diff-a">{item.valueA}</span>
                   <Icon name="arrow-right" className="ic sbx-arrow-ic" />
                   <strong className="sbx-diff-b">{item.valueB}</strong>
@@ -209,15 +209,15 @@ export function SandboxAbHero({
           const grossBadge = fmtMacroCross(macroComparison.grossGathered, '反超');
           const netBadge = fmtMacroCross(macroComparison.netEcoPayback, '回本');
           return (
-            <div className="sbx-kpi-grid" data-testid="sbx-kpi-grid" data-kpi-mode="macro">
-              <article className="sbx-kpi-card is-primary" data-testid="sbx-kpi-target-age">
-                <header className="sbx-kpi-head">
-                  <span className="sbx-kpi-label">终点活村民（{formatClockSec(macroComparison.commonHorizonSec)}）</span>
+            <div className="sbx-kpi-grid ds-grid-2-sm" data-testid="sbx-kpi-grid" data-kpi-mode="macro">
+              <article className="sbx-kpi-card is-primary ds-subcard" data-testid="sbx-kpi-target-age">
+                <header className="sbx-kpi-head ds-row-wrap-between">
+                  <span className="sbx-kpi-label ds-field-label">终点活村民（{formatClockSec(macroComparison.commonHorizonSec)}）</span>
                   <span className={`sbx-kpi-delta num nw ${toneCls(vilDeltaMeta.tone)}`} data-testid="sbx-kpi-target-delta">
                     {vilDeltaMeta.text}
                   </span>
                 </header>
-                <div className="sbx-kpi-ab">
+                <div className="sbx-kpi-ab ds-wrap">
                   <span>
                     <small>A</small> <strong className="num nw">{macroEndSnapA.villagers.alive} 民</strong>
                   </span>
@@ -226,12 +226,12 @@ export function SandboxAbHero({
                   </span>
                 </div>
               </article>
-              <article className="sbx-kpi-card">
-                <header className="sbx-kpi-head">
-                  <span className="sbx-kpi-label">毛采集首次反超</span>
+              <article className="sbx-kpi-card ds-subcard">
+                <header className="sbx-kpi-head ds-row-wrap-between">
+                  <span className="sbx-kpi-label ds-field-label">毛采集首次反超</span>
                   <span className={`sbx-kpi-delta num nw ${toneCls(grossBadge.tone)}`}>{grossBadge.text}</span>
                 </header>
-                <div className="sbx-kpi-ab">
+                <div className="sbx-kpi-ab ds-wrap">
                   <span>
                     <small>A</small> <strong className="num nw">{fmtMacroInt(total4Stock(macroEndSnapA.economy.cumulativeGathered))}</strong>
                   </span>
@@ -240,14 +240,14 @@ export function SandboxAbHero({
                   </span>
                 </div>
               </article>
-              <article className="sbx-kpi-card" data-testid="sbx-kpi-third">
-                <header className="sbx-kpi-head">
-                  <span className="sbx-kpi-label">扣除扩张净回本</span>
+              <article className="sbx-kpi-card ds-subcard" data-testid="sbx-kpi-third">
+                <header className="sbx-kpi-head ds-row-wrap-between">
+                  <span className="sbx-kpi-label ds-field-label">扣除扩张净回本</span>
                   <span className={`sbx-kpi-delta num nw ${toneCls(netBadge.tone)}`} data-testid="sbx-kpi-third-delta">
                     {netBadge.text}
                   </span>
                 </header>
-                <div className="sbx-kpi-ab">
+                <div className="sbx-kpi-ab ds-wrap">
                   <span>
                     <small>A</small> <strong className="num nw">{fmtMacroInt(netEcoSurplusOf(macroEndSnapA.economy))}</strong>
                   </span>
@@ -260,15 +260,15 @@ export function SandboxAbHero({
           );
         })()
       ) : report ? (
-        <div className="sbx-kpi-grid" data-testid="sbx-kpi-grid">
-          <article className="sbx-kpi-card is-primary" data-testid="sbx-kpi-target-age">
-            <header className="sbx-kpi-head">
-              <span className="sbx-kpi-label">到达{targetZh}</span>
+        <div className="sbx-kpi-grid ds-grid-2-sm" data-testid="sbx-kpi-grid">
+          <article className="sbx-kpi-card is-primary ds-subcard" data-testid="sbx-kpi-target-age">
+            <header className="sbx-kpi-head ds-row-wrap-between">
+              <span className="sbx-kpi-label ds-field-label">到达{targetZh}</span>
               <span className={`sbx-kpi-delta num nw ${toneCls(targetDelta.tone)}`} data-testid="sbx-kpi-target-delta">
                 {targetDelta.text}
               </span>
             </header>
-            <div className="sbx-kpi-ab">
+            <div className="sbx-kpi-ab ds-wrap">
               <span>
                 <small>A</small> <strong className="num nw">{fmtClock(targetA)}</strong>
               </span>
@@ -277,12 +277,12 @@ export function SandboxAbHero({
               </span>
             </div>
           </article>
-          <article className="sbx-kpi-card">
-            <header className="sbx-kpi-head">
-              <span className="sbx-kpi-label">{secondLabel}</span>
+          <article className="sbx-kpi-card ds-subcard">
+            <header className="sbx-kpi-head ds-row-wrap-between">
+              <span className="sbx-kpi-label ds-field-label">{secondLabel}</span>
               <span className={`sbx-kpi-delta num nw ${toneCls(secondDelta.tone)}`}>{secondDelta.text}</span>
             </header>
-            <div className="sbx-kpi-ab">
+            <div className="sbx-kpi-ab ds-wrap">
               <span>
                 <small>A</small> <strong className="num nw">{secondTextA}</strong>
               </span>
@@ -291,9 +291,9 @@ export function SandboxAbHero({
               </span>
             </div>
           </article>
-          <article className="sbx-kpi-card" data-testid="sbx-kpi-third">
-            <header className="sbx-kpi-head">
-              <span className="sbx-kpi-label">{hasHarassmentEither ? '骚扰停工总工时' : '城镇中心总闲置'}</span>
+          <article className="sbx-kpi-card ds-subcard" data-testid="sbx-kpi-third">
+            <header className="sbx-kpi-head ds-row-wrap-between">
+              <span className="sbx-kpi-label ds-field-label">{hasHarassmentEither ? '骚扰停工总工时' : '城镇中心总闲置'}</span>
               {hasHarassmentEither ? (
                 <span className={`sbx-kpi-delta num ${toneCls(vilSecDelta.tone)}`} data-testid="sbx-kpi-third-delta">
                   {vilSecDelta.text.split(/(\d+(?:\.\d+)?\s*村民秒)/g).map((part, idx) =>
@@ -312,7 +312,7 @@ export function SandboxAbHero({
                 </span>
               )}
             </header>
-            <div className="sbx-kpi-ab">
+            <div className="sbx-kpi-ab ds-wrap">
               <span>
                 <small>A</small> <strong className="num nw">{hasHarassmentEither ? `${fmtVilSec(vilSecA)} 村民秒` : `约 ${mmss(idleA)}`}</strong>
               </span>
@@ -325,7 +325,7 @@ export function SandboxAbHero({
       ) : null}
 
       {showStrategyRecalc && (
-        <div className="sbx-strategy-recalc" role="status" data-testid="sbx-strategy-recalc">
+        <div className="sbx-strategy-recalc ds-alert" role="status" data-testid="sbx-strategy-recalc">
           <Icon name="info" />
           <span>
             应对策略变更并重算流程：对照组 B 调整了「{otherDiffItems.map((x) => x.labelZh).join('、')}」，求解器已先按 B
@@ -336,7 +336,7 @@ export function SandboxAbHero({
 
       {diff.cascade.length > 0 && (
         <div className={`sbx-cascade${diff.targetChanged ? ' is-target-changed' : ''}`} data-testid="sbx-cascade">
-          <div className="sbx-cascade-head">
+          <div className="sbx-cascade-head ds-row-wrap">
             <Icon name={diff.targetChanged ? 'triangle-alert' : 'info'} />
             <strong>文明切换连带调整（由科技树自动触发，不计入额外改动项）</strong>
             {diff.targetChanged && (
@@ -354,9 +354,9 @@ export function SandboxAbHero({
         </div>
       )}
 
-      <div className="sbx-actions">
+      <div className="sbx-actions ds-wrap">
         {diff.status === 'multi' && diff.keepableKey && (
-          <button type="button" className="sbx-btn is-accent" onClick={onKeepOnlyLast} data-testid="sbx-keep-only-last">
+          <button type="button" className="sbx-btn is-accent ds-surface ds-row-sm" onClick={onKeepOnlyLast} data-testid="sbx-keep-only-last">
             <Icon name="filter" />
             <span>
               仅保留本次改动<span className="sbx-btn-note">（重置其他项回基线 A）</span>
@@ -365,33 +365,33 @@ export function SandboxAbHero({
         )}
         {diff.count > 0 && (
           <>
-            <button type="button" className="sbx-btn" onClick={onResetB} data-testid="sbx-reset-b">
+            <button type="button" className="sbx-btn ds-surface ds-row-sm" onClick={onResetB} data-testid="sbx-reset-b">
               <Icon name="rotate-ccw" />
               <span>重置 B 为基线 A</span>
             </button>
-            <button type="button" className="sbx-btn" onClick={onPromoteB} data-testid="sbx-promote-b">
+            <button type="button" className="sbx-btn ds-surface ds-row-sm" onClick={onPromoteB} data-testid="sbx-promote-b">
               <Icon name="check" />
               <span>将 B 提升为新基线 A</span>
             </button>
           </>
         )}
-        <button type="button" className="sbx-btn is-primary" disabled={shareBlockedB} onClick={copyAbLink} data-testid="sbx-copy-ab">
+        <button type="button" className="sbx-btn is-primary ds-surface ds-row-sm" disabled={shareBlockedB} onClick={copyAbLink} data-testid="sbx-copy-ab">
           <Icon name="copy" />
           <span>复制 A/B 实验链接</span>
         </button>
         {state.sideB.kind === 'custom' && (
-          <button type="button" className="sbx-btn" onClick={onOpenSaveB} data-testid="sbx-save-b">
+          <button type="button" className="sbx-btn ds-surface ds-row-sm" onClick={onOpenSaveB} data-testid="sbx-save-b">
             <Icon name="scroll" />
             <span>保存 B 到本地收藏</span>
           </button>
         )}
-        <button type="button" className="sbx-btn" onClick={onSwap} data-testid="sbx-swap">
+        <button type="button" className="sbx-btn ds-surface ds-row-sm" onClick={onSwap} data-testid="sbx-swap">
           <Icon name="arrow-left-right" />
           <span>交换 A/B</span>
         </button>
       </div>
 
-      <div className="sbx-secondary-actions">
+      <div className="sbx-secondary-actions ds-wrap">
         <button type="button" className="sbx-link-btn" onClick={() => copySingleSide('A')} data-testid="sbx-copy-a">
           <Icon name="copy" />
           <span>单独复制 A 链接</span>
@@ -409,7 +409,7 @@ export function SandboxAbHero({
         </p>
       )}
       {manualToShow && (
-        <label className="sbx-manual-copy">
+        <label className="sbx-manual-copy ds-muted-xs">
           <span>手动复制完整链接</span>
           <textarea aria-label="手动复制 A/B 实验链接" readOnly value={manualToShow} rows={3} onFocus={(e) => e.currentTarget.select()} />
         </label>

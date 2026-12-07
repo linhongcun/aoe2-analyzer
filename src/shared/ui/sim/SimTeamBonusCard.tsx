@@ -30,14 +30,14 @@ export function SimTeamBonusCard({ civ, teamBonuses, headingLevel }: { civ: stri
           <span className="sim-team-auto-badge nw">已自动计入</span>
         </div>
         {own.map(({ item, index }) => (
-          <div className="sim-team-own-item" key={index}>
-            <div className="sim-team-own-main">
+          <div className="sim-team-own-item ds-stack-md" key={index}>
+            <div className="sim-team-own-main ds-row-sm">
               <Icon name="check" className="ic sim-team-own-ic" />
               <span>
                 <NumWrappedText text={item.label} />
               </span>
             </div>
-            <p className="sim-team-own-meta">1v1 本方常驻生效，已自动计入。</p>
+            <p className="sim-team-own-meta ds-muted-xs">1v1 本方常驻生效，已自动计入。</p>
           </div>
         ))}
       </div>

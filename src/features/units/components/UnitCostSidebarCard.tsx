@@ -93,7 +93,7 @@ export function UnitCostSidebarCard({
     return (
       <div className="ds-card" data-t="unit-aside">
         <FormAccess href={formHref} owner={owner} form={alternate} elite={isE} />
-        <div className="ud-aside-ctas">{simCta}</div>
+        <div className="ud-aside-ctas ds-stack-md">{simCta}</div>
       </div>
     );
   }
@@ -102,11 +102,11 @@ export function UnitCostSidebarCard({
     <div className="ud-cost-col ds-card" data-t="unit-aside">
       <CatalogCostColumn u={u} discount={discount} displayAge={displayAge} buildingLabel={buildingLabel} />
       {sustainedPreview && <UnitSustainedPreview preview={sustainedPreview} />}
-      <div className="ud-aside-ctas">
+      <div className="ud-aside-ctas ds-stack-md">
         {simCta}
         {blocked && context ? (
-          <div className="ud-prod-blocked" data-t="unit-aside-production-blocked">
-            <p className="ud-prod-blocked-text">
+          <div className="ud-prod-blocked ds-subcard ds-grid-sm" data-t="unit-aside-production-blocked">
+            <p className="ud-prod-blocked-text ds-row">
               <Icon name="triangle-alert" />
               <span>
                 {context.zh}无法训练{u.zh}，<span className="nw">无法带入持续生产。</span>
@@ -145,11 +145,11 @@ export function UnitCostSidebarCard({
               持续生产计算
             </Link>
             {defaultProductionCiv && (
-              <p id="unit-aside-production-default" className="ud-prod-default" data-t="unit-aside-production-default">
+              <p id="unit-aside-production-default" className="ud-prod-default ds-text2-xs" data-t="unit-aside-production-default">
                 未选文明，
                 <span className="nw">
                   默认按
-                  <span className="ud-prod-default-civ">
+                  <span className="ud-prod-default-civ ds-inline-sm">
                     <CivIcon c={defaultProductionCiv} alt="" />
                     {defaultProductionCiv.zh}
                   </span>

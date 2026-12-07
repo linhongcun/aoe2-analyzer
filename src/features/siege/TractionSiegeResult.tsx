@@ -27,7 +27,7 @@ function conditionItems(config: DecodedSiegeConfig, attackTechNames: readonly st
 
 function TractionHeader({ u, b, config, counter }: { u: Unit; b: Building; config: DecodedSiegeConfig; counter: '头' | '台' }) {
   return (
-    <div className="siege-traction-head">
+    <div className="siege-traction-head ds-row">
       <UnitIcon u={u} />
       <h2 id="siege-result-title" className="calc-dock-target" tabIndex={-1}>
         <span className="num nw">
@@ -63,8 +63,8 @@ export function TractionSiegeResult({
       const ub = result.unbreakable;
       return (
         <section className="siege-unbreakable" data-testid="siege-unbreakable" role="status" aria-labelledby="siege-unverified-why">
-          <p className="siege-overline">理想齐射</p>
-          <div className="siege-traction-head">
+          <p className="siege-overline ds-field-label">理想齐射</p>
+          <div className="siege-traction-head ds-row">
             <UnitIcon u={u} />
             <div className="siege-traction-titleline">
               <span className="num nw">
@@ -73,7 +73,7 @@ export function TractionSiegeResult({
               {u.zh}拆{b.zh}
             </div>
           </div>
-          <div className="siege-conds" data-testid="siege-conditions">
+          <div className="siege-conds ds-row-sm" data-testid="siege-conditions">
             {items.map((item) => (
               <span className="siege-cond" key={item}>
                 {item}
@@ -87,7 +87,7 @@ export function TractionSiegeResult({
             </h2>
           </div>
           <p className="siege-unbreakable-lead">单轮齐射未击毁目标，且两轮间隔回复已完全抵消本轮伤害，不输出无限耗时。</p>
-          <dl className="siege-breakdown" data-testid="siege-breakdown">
+          <dl className="siege-breakdown ds-grid-2-sm" data-testid="siege-breakdown">
             <div>
               <dt>每轮总伤害</dt>
               <dd className="num">{formatSiegeDamage(ub.volleyDamage)}</dd>
@@ -115,8 +115,8 @@ export function TractionSiegeResult({
     const stateAttr = untrainable ? 'untrainable' : unbuildable ? 'unbuildable' : 'missing-data';
     return (
       <section className="siege-result siege-traction-state" data-testid="siege-unverified" data-state={stateAttr} aria-labelledby="siege-unverified-why">
-        <p className="siege-overline">当前配置</p>
-        <div className="siege-traction-head">
+        <p className="siege-overline ds-field-label">当前配置</p>
+        <div className="siege-traction-head ds-row">
           <UnitIcon u={u} />
           <div className="siege-traction-titleline">
             <span className="num nw">
@@ -125,7 +125,7 @@ export function TractionSiegeResult({
             {u.zh}拆{b.zh}
           </div>
         </div>
-        <div className="siege-conds" data-testid="siege-conditions">
+        <div className="siege-conds ds-row-sm" data-testid="siege-conditions">
           {items.map((item) => (
             <span className="siege-cond" key={item}>
               {item}
@@ -145,7 +145,7 @@ export function TractionSiegeResult({
                 : `${b.zh}缺少「${category}」类别的护甲数据，无法核对单发伤害。可更换目标建筑。`}
         </p>
         {!untrainable && !unbuildable && (
-          <div className="siege-gap-feedback">
+          <div className="siege-gap-feedback ds-row-wrap">
             <FeedbackLink kind="data" label="反馈数据缺口" />
           </div>
         )}
@@ -156,9 +156,9 @@ export function TractionSiegeResult({
   const volley = result.damage * config.n;
   return (
     <section className="siege-result siege-traction-result" data-testid="siege-result" aria-labelledby="siege-result-title">
-      <p className="siege-overline">理想齐射</p>
+      <p className="siege-overline ds-field-label">理想齐射</p>
       <TractionHeader u={u} b={b} config={config} counter={counter} />
-      <div className="siege-conds" data-testid="siege-conditions">
+      <div className="siege-conds ds-row-sm" data-testid="siege-conditions">
         {items.map((item) => (
           <span className="siege-cond" key={item}>
             {item}
@@ -181,7 +181,7 @@ export function TractionSiegeResult({
           </span>
         )}
       </div>
-      <dl className="siege-metrics">
+      <dl className="siege-metrics ds-grid-2-sm">
         <div>
           <dt>齐射轮数</dt>
           <dd className="num" data-testid="siege-hits">
@@ -206,7 +206,7 @@ export function TractionSiegeResult({
           </dd>
         </div>
       </dl>
-      <dl className="siege-breakdown" data-testid="siege-breakdown">
+      <dl className="siege-breakdown ds-grid-2-sm" data-testid="siege-breakdown">
         <div>
           <dt>单发主弹伤害</dt>
           <dd className="num" data-testid="siege-shot-damage">
@@ -237,7 +237,7 @@ export function TractionSiegeResult({
       </dl>
       {result.bdr && <SiegeBdrCallout bdr={result.bdr} />}
       {result.regen && <SiegeRegenCallout regen={result.regen} showWithoutRegen={result.hits > 1} />}
-      <div className="siege-how" data-testid="siege-how">
+      <div className="siege-how ds-text2-sm" data-testid="siege-how">
         <h3>怎么算的</h3>
         {config.civ === 'Wu' && <p className="siege-wu-note">仅算主弹，卧虎的额外弹丸未计入。</p>}
         <p>假设每台主弹都命中。目录准确度为 30%，不是对这座建筑的实战命中率，不用于折算耗时。</p>

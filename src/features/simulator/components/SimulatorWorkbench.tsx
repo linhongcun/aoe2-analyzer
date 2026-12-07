@@ -58,11 +58,11 @@ export default function SimulatorWorkbench() {
     <section id="simwork" className="pane" data-testid="simulator-workbench">
       <ToolPageHeader kicker="TECH SIMULATOR" title="科技模拟器" description="勾选科技，马上看属性变化和研究费用。" />
       {hasError ? (
-        <section className="simw-error-card is-bad" role="alert">
+        <section className="simw-error-card is-bad ds-stack-md" role="alert">
           <h2>资料加载失败</h2>
           <p>单位或科技树资料暂时无法载入，请重试。</p>
-          <div className="simw-error-actions">
-            <button type="button" className="simw-primary-btn" onClick={retry}>
+          <div className="simw-error-actions ds-row-wrap">
+            <button type="button" className="simw-primary-btn ds-center" onClick={retry}>
               重试加载
             </button>
           </div>
@@ -282,10 +282,10 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       />
 
       {visibleNotice && (
-        <div className="simw-notice" role="status" aria-live="polite" aria-atomic="true" data-t="simw-notice">
+        <div className="simw-notice ds-alert" role="status" aria-live="polite" aria-atomic="true" data-t="simw-notice">
           <Icon name="info" className="ic simw-notice-ic" />
           <span className="simw-notice-text">{visibleNotice}</span>
-          <button type="button" className="simw-notice-close" aria-label="关闭提示" onClick={() => setNoticeState(null)}>
+          <button type="button" className="simw-notice-close ds-center" aria-label="关闭提示" onClick={() => setNoticeState(null)}>
             <Icon name="x" />
           </button>
         </div>

@@ -100,7 +100,7 @@ function VersionTag({ version, info }: { readonly version: string; readonly info
     const title = resolved ? `对应正式版本 ${resolved} · 在新窗口打开 ageofempires.com 官方更新公告` : '在新窗口打开 ageofempires.com 官方更新公告';
     return (
       <a className="et-vtag is-link" href={officialUrl} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel} title={title}>
-        <span className="et-vtag-pill">
+        <span className="et-vtag-pill ds-surface-2 ds-row-sm">
           <span className="et-ver num nw">{version}</span>
           {date && <span className="et-vdate num nw">{date}</span>}
           <Icon name="external-link" className="ic et-vtag-ic" />
@@ -112,7 +112,7 @@ function VersionTag({ version, info }: { readonly version: string; readonly info
   if (date) {
     return (
       <span className="et-vtag">
-        <span className="et-vtag-pill">
+        <span className="et-vtag-pill ds-surface-2 ds-row-sm">
           <span className="et-ver num nw">{version}</span>
           <span className="et-sr">版本，发布于</span>
           <span className="et-vdate num nw">{date}</span>
@@ -216,13 +216,13 @@ function TimelineGroupsView({
   return (
     <>
       {isSharedPage && (
-        <p className="et-shared-note" data-testid="et-shared-note">
+        <p className="et-shared-note ds-surface-2" data-testid="et-shared-note">
           <Icon name="info" className="ic et-inline-ic" />
           <span>本页更新日志与同系列精锐或切换形态共享。</span>
         </p>
       )}
       {showFilters && (
-        <div className="et-filters" role="group" aria-label="按变更类型筛选更新日志" data-testid="et-filters">
+        <div className="et-filters ds-row-wrap" role="group" aria-label="按变更类型筛选更新日志" data-testid="et-filters">
           <button
             type="button"
             className="et-filter-btn is-all nw"
@@ -277,13 +277,13 @@ function TimelineGroupsView({
               </div>
               <ul className="et-entries">
                 {group.entries.map((entry, entryIndex) => (
-                  <li key={entryIndex} className="et-entry" data-impact={entry.impact}>
-                    <span className={entry.versions.length > 0 ? 'et-entry-meta has-vers' : 'et-entry-meta'}>
+                  <li key={entryIndex} className="et-entry ds-wrap" data-impact={entry.impact}>
+                    <span className={entry.versions.length > 0 ? 'et-entry-meta has-vers ds-inline-sm' : 'et-entry-meta ds-inline-sm'}>
                       <span className={`et-impact is-${entry.impact} nw`} data-impact={entry.impact}>
                         {IMPACT_LABEL[entry.impact]}
                       </span>
                       {entry.versions.length > 0 && (
-                        <span className="et-vers">
+                        <span className="et-vers ds-inline-sm">
                           {entry.versions.map((ver, verIndex) => (
                             <VersionTag key={`${ver}-${verIndex}`} version={ver} info={lookupTimelineVersion(versions, ver)} />
                           ))}

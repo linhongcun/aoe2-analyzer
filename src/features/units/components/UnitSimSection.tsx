@@ -43,7 +43,7 @@ export function UnitSimSection({
   const ownerBuilding = owner.bz.replace(/\s+/g, '');
   return (
     <section className="ud-section" id="unit-sim" aria-label="科技模拟器">
-      <div className="ud-sim-entry">
+      <div className="ud-sim-entry ds-panel ds-wrap">
         <div>
           <h2>科技模拟器</h2>
           <p data-t="unit-sim-lede">选择文明与科技，查看当前形态的近似属性和费用。展开后配置区标题「文明与科技」。</p>
@@ -61,16 +61,16 @@ export function UnitSimSection({
       {workspace && (
         <div className="ud-workspace" data-t="workspace-open">
           {alternate && meta && (
-            <div className="sim-form-banner" role="region" aria-label="形态模拟口径" data-t="sim-form-banner">
+            <div className="sim-form-banner ds-row-wrap-between" role="region" aria-label="形态模拟口径" data-t="sim-form-banner">
               <div className="sim-form-banner-main">
-                <div className="sim-form-banner-head">
+                <div className="sim-form-banner-head ds-row-wrap">
                   <strong>当前模拟：{u.zh}</strong>
                   <span className="sim-form-kind-tag nw">
                     <Icon name={meta.icon} className="ic" />
                     {meta.simTag}
                   </span>
                 </div>
-                <p className="sim-form-banner-sub">
+                <p className="sim-form-banner-sub ds-muted-sm">
                   {alternate.kind === 'dismount'
                     ? `由骑乘形态被击倒后单向生成，无独立训练建筑与造价（归属骑乘原单位「${owner.zh}」，${ownerBuilding}）；不进入持续生产。`
                     : `造价与训练建筑归属原单位「${owner.zh}」（${ownerBuilding}）；本形态不可直接训练，不进入持续生产。`}

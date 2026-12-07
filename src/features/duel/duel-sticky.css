@@ -1,6 +1,6 @@
 /* issue 1279 / issue 1635：窄屏（<= 780px）1v1 与混编共用浮底结果摘要/重算条。
  * 所有选择器均严格限定在 #duel 下且不使用相邻组合符，以通过 duelCssOnly 范围校验。 */
-@media (max-width: 780px) {
+@media (max-width: 720px) {
   #duel .duel-sticky {
     position: fixed;
     left: var(--space-3);
@@ -17,16 +17,9 @@
     background: var(--color-surface);
     box-shadow: var(--shadow-3);
   }
-  #duel .duel-sticky.is-stale {
-    border-color: var(--color-warn);
-  }
-  #duel .duel-sticky.is-ready {
-    border-color: var(--color-border);
-  }
-  #duel .duel-sticky-copy {
-    min-width: 0;
-    flex: 1;
-  }
+  #duel .duel-sticky.is-stale { border-color: var(--color-warn); }
+  #duel .duel-sticky.is-ready { border-color: var(--color-border); }
+  #duel .duel-sticky-copy { min-width: 0; flex: 1; }
   #duel .duel-sticky-title {
     display: flex;
     align-items: center;
@@ -36,15 +29,9 @@
     font-size: var(--fs-sm);
     line-height: 1.3;
   }
-  #duel .duel-sticky-title.w-a {
-    color: var(--color-accent);
-  }
-  #duel .duel-sticky-title.w-b {
-    color: var(--color-link);
-  }
-  #duel .duel-sticky-title.w-warn {
-    color: var(--color-warn);
-  }
+  #duel .duel-sticky-title.w-a { color: var(--color-accent); }
+  #duel .duel-sticky-title.w-b { color: var(--color-link); }
+  #duel .duel-sticky-title.w-warn { color: var(--color-warn); }
   #duel .duel-sticky-metrics {
     display: flex;
     flex-wrap: wrap;
@@ -76,9 +63,5 @@
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
-  }
-  #duel .duel-sticky-jump:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
   }
 }

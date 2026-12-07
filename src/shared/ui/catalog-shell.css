@@ -1,11 +1,5 @@
 /* 百科目录共享页壳（issue 1778）：只使用双主题语义令牌与本地氛围图。 */
-.catalog-shell {
-  min-width: 0;
-  margin-bottom: var(--space-4);
-}
-.catalog-shell .num {
-  font-variant-numeric: tabular-nums;
-}
+.catalog-shell { min-width: 0; margin-bottom: var(--space-4); }
 .cat-banner {
   position: relative;
   overflow: hidden;
@@ -30,13 +24,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    var(--color-hero-scrim-strong) 0%,
-    var(--color-hero-scrim-strong) 48%,
-    var(--color-hero-scrim-mid) 74%,
-    var(--color-hero-scrim-edge) 100%
-  );
+  background: linear-gradient( 90deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 48%, var(--color-hero-scrim-mid) 74%, var(--color-hero-scrim-edge) 100% );
 }
 .cat-banner-content {
   position: relative;
@@ -44,9 +32,7 @@
   min-width: 0;
   padding: var(--space-3) var(--space-5) var(--space-5);
 }
-.cat-banner-top {
-  min-width: 0;
-}
+.cat-banner-top { min-width: 0; }
 main .cat-banner .crumbs-row > a.fbbtn[href] {
   padding: 2px 10px;
   border: 1px solid var(--color-border);
@@ -54,16 +40,8 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   background: var(--color-surface);
   color: var(--color-text-2);
 }
-.cat-banner-main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
-}
+.cat-banner-main { gap: var(--space-4); min-width: 0; }
 .cat-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: 0 0 auto;
   width: 50px;
   height: 50px;
@@ -73,10 +51,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   color: var(--color-accent);
   box-shadow: var(--shadow-1);
 }
-.cat-icon .ic {
-  width: 24px;
-  height: 24px;
-}
+.cat-icon .ic { width: 24px; height: 24px; }
 .cat-banner .lhead.cat-title-copy {
   display: block;
   flex: 1 1 auto;
@@ -84,12 +59,8 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   min-width: 0;
   margin: 0;
 }
-.cat-kicker {
-  margin: 0 0 3px;
-}
+.cat-kicker { margin: 0 0 3px; }
 .cat-title-line {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: 2px var(--space-3);
   min-width: 0;
@@ -156,17 +127,14 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   font-size: var(--fs-xs);
   line-height: 1.3;
 }
+
 /* 横幅右区：承载可选上下文互链与模块规模指标卡（issue 1809） */
 .cat-banner-side {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
   flex: 0 0 auto;
   margin-left: auto;
 }
-.cat-banner-side .cat-banner-metric {
-  margin-left: 0;
-}
+.cat-banner-side .cat-banner-metric { margin-left: 0; }
 .cat-context-link {
   display: inline-flex;
   align-items: center;
@@ -183,10 +151,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   text-decoration: none;
   white-space: nowrap;
   box-shadow: var(--shadow-1);
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 .cat-context-link:hover {
   border-color: var(--color-accent-border);
@@ -204,19 +169,16 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   height: 16px;
   flex: 0 0 auto;
 }
+
 /* 选择器特指度 (0,2,0) 且位于 .ic 之后，确保 15px 箭头尺寸不被 16px 覆盖 */
-.cat-context-link .cat-context-icon {
-  color: var(--color-accent);
-}
+.cat-context-link .cat-context-icon { color: var(--color-accent); }
 .cat-context-link .cat-context-arrow {
   width: 15px;
   height: 15px;
   margin-left: auto;
   color: var(--color-muted);
 }
-.cat-context-link:hover .cat-context-arrow {
-  color: var(--color-accent);
-}
+.cat-context-link:hover .cat-context-arrow { color: var(--color-accent); }
 .cat-context-count {
   display: inline-flex;
   align-items: center;
@@ -228,14 +190,10 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.2;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-.cat-context-link:hover .cat-context-count {
-  background: var(--color-surface);
-  color: var(--color-accent);
-}
+.cat-context-link:hover .cat-context-count { background: var(--color-surface); color: var(--color-accent); }
+
 /* 保留既有视图切换按钮焦点环 */
 .cat-view-toggle button:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -243,15 +201,9 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   box-shadow: var(--focus-ring);
 }
 @media (prefers-reduced-motion: reduce) {
-  .cat-context-link,
-  .cat-context-count {
-    transition: none;
-  }
+  .cat-context-link, .cat-context-count { transition: none; }
 }
-.cat-toolbar-slot {
-  min-width: 0;
-  margin-top: var(--space-3);
-}
+.cat-toolbar-slot { min-width: 0; margin-top: var(--space-3); }
 .cat-view-toggle {
   display: inline-flex;
   align-items: center;
@@ -286,12 +238,8 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   position: absolute;
   inset: -4px;
 }
-.cat-view-toggle button:hover {
-  color: var(--color-text);
-  background: var(--color-surface-2);
-}
-.cat-view-toggle button[aria-pressed='true'],
-.cat-view-toggle button[aria-pressed='true']:hover {
+.cat-view-toggle button:hover { color: var(--color-text); background: var(--color-surface-2); }
+.cat-view-toggle button[aria-pressed='true'], .cat-view-toggle button[aria-pressed='true']:hover {
   border-color: var(--color-accent-border);
   background: var(--color-surface);
   box-shadow: var(--shadow-1);
@@ -306,27 +254,15 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
 
 /* 中宽平板保护（721–900px）：带上下文互链时剩余标题宽度不足则允许右区平滑换行，避免标题被压窄 */
 @media (max-width: 900px) and (min-width: 721px) {
-  .cat-banner-main {
-    flex-wrap: wrap;
-  }
-  .cat-banner .lhead.cat-title-copy {
-    flex: 1 1 240px;
-  }
+  .cat-banner-main { flex-wrap: wrap; }
+  .cat-banner .lhead.cat-title-copy { flex: 1 1 240px; }
 }
 
 /* 窄屏（<=720px）：图标与标题并排顶对齐，指标条在上、全宽 44px 互链条在下（箭头贴右） */
 @media (max-width: 720px) {
-  .cat-banner-content {
-    padding: var(--space-2) var(--space-3) var(--space-4);
-  }
+  .cat-banner-content { padding: var(--space-2) var(--space-3) var(--space-4); }
   .cat-banner-art::after {
-    background: linear-gradient(
-      180deg,
-      var(--color-hero-scrim-strong) 0%,
-      var(--color-hero-scrim-strong) 58%,
-      var(--color-hero-scrim-mid) 82%,
-      var(--color-hero-scrim-edge) 100%
-    );
+    background: linear-gradient( 180deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 58%, var(--color-hero-scrim-mid) 82%, var(--color-hero-scrim-edge) 100% );
   }
   .cat-banner-main {
     flex-wrap: wrap;
@@ -338,19 +274,10 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     height: 40px;
     border-radius: var(--radius-md);
   }
-  .cat-icon .ic {
-    width: 20px;
-    height: 20px;
-  }
-  .cat-banner .lhead.cat-title-copy {
-    flex: 1 1 0%;
-  }
-  .cat-banner .lhead h1 {
-    font-size: 24px;
-  }
-  .cat-en {
-    font-size: 14px;
-  }
+  .cat-icon .ic { width: 20px; height: 20px; }
+  .cat-banner .lhead.cat-title-copy { flex: 1 1 0%; }
+  .cat-banner .lhead h1 { font-size: 24px; }
+  .cat-en { font-size: 14px; }
   .cat-banner-side {
     flex-direction: column;
     align-items: stretch;
@@ -370,13 +297,8 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     padding: var(--space-2) var(--space-3);
     text-align: left;
   }
-  .cat-banner-metric strong {
-    font-size: 24px;
-  }
-  .cat-banner-metric span,
-  .cat-banner-metric small {
-    margin: 0 0 0 var(--space-2);
-  }
+  .cat-banner-metric strong { font-size: 24px; }
+  .cat-banner-metric span, .cat-banner-metric small { margin: 0 0 0 var(--space-2); }
   .cat-context-link {
     order: 2;
     display: flex;
@@ -387,21 +309,17 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     height: 44px;
     padding-inline: 12px;
   }
-  .cat-view-toggle button::after {
-    inset: 0;
-  }
+  .cat-view-toggle button::after { inset: 0; }
 }
 
 /* 地图页窄屏详情态（<=899px）：置于 <=720px 之后且特指度 (0,2,0)，确保在 390/360 下稳定隐藏右区 */
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   .catalog-shell--mobile-detail .cat-banner {
     border: 0;
     background: transparent;
     box-shadow: none;
   }
-  .catalog-shell--mobile-detail .cat-banner-content {
-    padding: 0;
-  }
+  .catalog-shell--mobile-detail .cat-banner-content { padding: 0; }
   .catalog-shell--mobile-detail .cat-banner-art,
   .catalog-shell--mobile-detail .cat-banner-main,
   .catalog-shell--mobile-detail .cat-banner-side,

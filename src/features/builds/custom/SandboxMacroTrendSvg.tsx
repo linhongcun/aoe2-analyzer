@@ -101,9 +101,9 @@ export function SandboxMacroTrendSvg({
   const viewMeta = VIEWS.find((v) => v.id === view)!;
 
   return (
-    <div className="sbx-macro-chart" data-testid="sbx-macro-chart">
-      <div className="sbx-macro-chart-head">
-        <div className="sbx-macro-view-seg" role="radiogroup" aria-label="趋势图指标视角" onKeyDown={radioKeyboard}>
+    <div className="sbx-macro-chart ds-subcard ds-grid-sm" data-testid="sbx-macro-chart">
+      <div className="sbx-macro-chart-head ds-row-wrap-between">
+        <div className="sbx-macro-view-seg ds-wrap" role="radiogroup" aria-label="趋势图指标视角" onKeyDown={radioKeyboard}>
           {VIEWS.map((v) => {
             const checked = view === v.id;
             return (
@@ -111,7 +111,7 @@ export function SandboxMacroTrendSvg({
                 key={v.id}
                 type="button"
                 role="radio"
-                className={`sbx-macro-view-btn${checked ? ' is-on' : ''}`}
+                className={`ds-surface sbx-macro-view-btn${checked ? ' is-on' : ''}`}
                 aria-checked={checked}
                 tabIndex={checked ? 0 : -1}
                 data-trend-view={v.id}
@@ -122,15 +122,15 @@ export function SandboxMacroTrendSvg({
             );
           })}
         </div>
-        <div className="sbx-macro-legend" aria-label="图例">
-          <span className="sbx-legend-item">
+        <div className="sbx-macro-legend ds-row-wrap ds-text2-xs" aria-label="图例">
+          <span className="sbx-legend-item ds-row-sm">
             <svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
               <line x1="1" y1="6" x2="21" y2="6" stroke="var(--color-accent)" strokeWidth="2.5" />
               <circle cx="11" cy="6" r="3.5" fill="var(--color-accent)" />
             </svg>
             <span>A · {labelA}</span>
           </span>
-          <span className="sbx-legend-item">
+          <span className="sbx-legend-item ds-row-sm">
             <svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
               <line x1="1" y1="6" x2="21" y2="6" stroke="var(--color-link)" strokeWidth="2.5" strokeDasharray="5 3" />
               <rect x="8" y="3" width="6" height="6" fill="var(--color-link)" />

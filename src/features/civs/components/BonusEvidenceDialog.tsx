@@ -165,7 +165,7 @@ export function BonusEvidenceDialog({
     >
       <header className="civ-bonus-dialog-header">
         <div>
-          <p className="civ-bonus-dialog-civ">
+          <p className="civ-bonus-dialog-civ ds-muted-sm">
             {c.zh} · {b.team ? '团队加成' : '文明加成'}
           </p>
           <h2 id="civ-bonus-dialog-title" ref={titleRef} tabIndex={-1}>

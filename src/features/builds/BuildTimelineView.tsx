@@ -268,7 +268,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         </p>
       </div>
 
-      <nav className="tl-back-nav" aria-label="沙盘列表与 A/B 导航">
+      <nav className="tl-back-nav ds-row-wrap-between" aria-label="沙盘列表与 A/B 导航">
         <Link className="tl-back-btn" to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}>
           <Icon name="arrow-left" />
           <span>返回沙盘列表</span>
@@ -456,7 +456,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           </p>
         </>
       )}
-      <section className="build-applicability-panel" aria-label="开局适用文明">
+      <section className="build-applicability-panel ds-card" aria-label="开局适用文明">
         <BuildApplicability order={bo} requestedCiv={q.civ} heading />
       </section>
       {sources.length > 0 && (
@@ -466,7 +466,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
             DE Update <span className="num nw">{__DATA_SOURCES__.patch.build}</span> · 模型 <span className="num nw">{tl.model.version}</span>
             。以下来源用于开局编排；时间、人口和分配由本站模拟估算。
           </p>
-          <ul className="tl-source-list">
+          <ul className="tl-source-list ds-grid-sm">
             {sources.map((item) => (
               <li key={item.url}>
                 <a className="ulink" href={item.url} target="_blank" rel="noopener noreferrer">
@@ -476,7 +476,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
                 {item.author}
                 {' · 核对 '}
                 <span className="num nw">{item.accessed}</span>
-                <span className="tl-source-url">{item.url}</span>
+                <span className="tl-source-url ds-muted-xs">{item.url}</span>
               </li>
             ))}
           </ul>

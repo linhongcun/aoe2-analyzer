@@ -29,7 +29,7 @@ export function CivInlineNotes({ items, variant }: { items: readonly CivInsightI
   return (
     <div className={`civ-inline-note${variant === 'kit' ? ' is-kit' : ''}`} data-testid="civ-inline-note" data-anchor-kind={variant}>
       <Icon name="lightbulb" className="ic civ-inline-note-ic" />
-      <div className="civ-inline-note-body">
+      <div className="civ-inline-note-body ds-stack-md">
         {items.map((item) => (
           <p key={item.id} className="civ-inline-note-line" data-testid="civ-inline-note-item" data-insight-id={item.id}>
             <InlineParts parts={item.parts} />

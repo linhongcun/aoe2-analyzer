@@ -67,7 +67,7 @@ export function SimResearchSummaryCard({
   const Subheading = headingLevel === 2 ? 'h3' : 'h4';
   const armyCostHref = `/production?${encodeArmyCost({ civ, age: String(age), rows: [], done: [], targets: [] })}`;
   const freeDisplay = (
-    <span className="sim-summary-free" data-t="sim-summary-free">
+    <span className="sim-summary-free ds-row-wrap" data-t="sim-summary-free">
       <span className="sim-price-pill is-good nw">免费</span>
       <span className="sim-summary-zero num nw">0 资源</span>
     </span>
@@ -76,7 +76,7 @@ export function SimResearchSummaryCard({
   return (
     <section className="sim-summary" aria-label="累计研究">
       <div className="sim-summary-main">
-        <div className="sim-summary-head">
+        <div className="sim-summary-head ds-row-wrap">
           <Subheading className={headingLevel === undefined ? undefined : 'sim-summary-title'}>
             累计研究费用（<span className="num nw">{selectedCount} 项</span>）
           </Subheading>
@@ -91,7 +91,7 @@ export function SimResearchSummaryCard({
           ) : null}
         </div>
         {researchCostNote && (
-          <p className="sim-summary-note" data-t="sim-summary-note">
+          <p className="sim-summary-note ds-muted-xs" data-t="sim-summary-note">
             {researchCostNote}
           </p>
         )}
@@ -108,7 +108,7 @@ export function SimResearchSummaryCard({
             (summary.allVerifiedFree ? freeDisplay : <OrderedCost cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} />)}
         </div>
         {summary.discounted && summary.verifiedCount > 0 && summary.costDiffersFromBase && (
-          <p className="sim-summary-base" data-t="sim-summary-base">
+          <p className="sim-summary-base ds-row-wrap ds-muted-xs" data-t="sim-summary-base">
             <span>目录原价</span>
             <s>
               <OrderedCost cost={summary.baseCost} />
@@ -116,7 +116,7 @@ export function SimResearchSummaryCard({
           </p>
         )}
       </div>
-      <div className="sim-summary-time-col">
+      <div className="sim-summary-time-col ds-stack-md">
         <span className="note">累计研究时长</span>
         <strong className="sim-summary-time">
           <StatIcon k="time" t="研究时间" />
@@ -124,9 +124,9 @@ export function SimResearchSummaryCard({
           <small>秒</small>
         </strong>
       </div>
-      <div className="sim-summary-foot">
+      <div className="sim-summary-foot ds-stack-md">
         {summary.unverifiedCount > 0 && (
-          <p className="sim-summary-callout is-warn" role="status" data-t="sim-summary-unverified-note">
+          <p className="sim-summary-callout is-warn ds-row" role="status" data-t="sim-summary-unverified-note">
             <Icon name="triangle-alert" className="ic" />
             <span>
               {summary.verifiedCount > 0 ? (
@@ -144,7 +144,7 @@ export function SimResearchSummaryCard({
           </p>
         )}
         {summary.orderConflict && (
-          <p className="sim-summary-callout is-warn" role="status" data-t="sim-summary-order-note">
+          <p className="sim-summary-callout is-warn ds-row" role="status" data-t="sim-summary-order-note">
             <Icon name="triangle-alert" className="ic" />
             <span>
               已同时勾选会改写其他研究费用的「{summary.orderConflict.modifierNames.join('、')}」与受影响研究（
@@ -157,14 +157,14 @@ export function SimResearchSummaryCard({
           </p>
         )}
         {summary.decimalCount > 0 && (
-          <p className="sim-summary-callout is-info" role="note" data-t="sim-summary-decimal-note">
+          <p className="sim-summary-callout is-info ds-row" role="note" data-t="sim-summary-decimal-note">
             <Icon name="info" className="ic" />
             <span>
               有 <span className="num nw">{summary.decimalCount} 项</span>已选研究折后价含小数：按固定数据折扣比例保留至多两位小数；游戏内实际是否取整未核实。
             </span>
           </p>
         )}
-        <p className="sim-summary-time-note" data-t="sim-summary-time-note">
+        <p className="sim-summary-time-note ds-muted-xs" data-t="sim-summary-time-note">
           <Icon name="clock" className="ic" />
           <span>累计研究时长按目录基础时间合计，未计研究加速、并行研究或免费科技瞬时完成。</span>
         </p>

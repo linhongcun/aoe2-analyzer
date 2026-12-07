@@ -41,7 +41,7 @@ export function UnitBlast({ unit }: { unit: BlastUnit }) {
     <>
       {offense && (
         <div className="ud-trait-row" data-trait="blast" data-blast="offense">
-          <span className="ud-trait-label">
+          <span className="ud-trait-label ds-row-sm ds-field-label">
             <Icon name="swords" />
             范围溅射
           </span>
@@ -68,7 +68,7 @@ export function UnitBlast({ unit }: { unit: BlastUnit }) {
       )}
       {(!hasRecipient || recipient !== 1) && (
         <div className="ud-trait-row" data-trait="friendly-fire" data-blast="friendly-fire">
-          <span className="ud-trait-label">
+          <span className="ud-trait-label ds-row-sm ds-field-label">
             <Icon name="shield" />
             友军溅射
           </span>

@@ -174,10 +174,10 @@ export default function CeilingsView() {
 
   return (
     <div className="ceil-view">
-      <div className="ceil-anchor-grid" aria-label="满科专题速览">
-        <button type="button" className="ceil-anchor-card" onClick={() => jumpTo('thresholds-range')}>
+      <div className="ceil-anchor-grid ds-grid-2" aria-label="满科专题速览">
+        <button type="button" className="ceil-anchor-card ds-panel ds-row" onClick={() => jumpTo('thresholds-range')}>
           <span className="ceil-anchor-index num nw">01</span>
-          <span className="ceil-anchor-copy">
+          <span className="ceil-anchor-copy ds-flex-1">
             <strong>谁射程最远</strong>
             <span className="ceil-anchor-sub">
               {AGE_LABEL[rangeAge]}当前 <span className="num nw">{range.folded.length}</span> 条按兵线合并
@@ -185,9 +185,9 @@ export default function CeilingsView() {
           </span>
           <Icon name="arrow-right" />
         </button>
-        <button type="button" className="ceil-anchor-card" onClick={() => jumpTo('thresholds-dominance')}>
+        <button type="button" className="ceil-anchor-card ds-panel ds-row" onClick={() => jumpTo('thresholds-dominance')}>
           <span className="ceil-anchor-index num nw">02</span>
-          <span className="ceil-anchor-copy">
+          <span className="ceil-anchor-copy ds-flex-1">
             <strong>各兵种满科第一</strong>
             <span className="ceil-anchor-sub">
               <span className="num nw">{dominance.items.length}</span> 项{dominanceShowLower ? '展开' : '折叠'} /{' '}

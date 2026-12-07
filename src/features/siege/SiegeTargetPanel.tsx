@@ -6,7 +6,6 @@ import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { siegeDefenderCivNote, siegeDefenderTechNotes } from './siegeDisplay';
-import './siegeCivPicker.css';
 
 const METRIC_TOKEN_RE = /(\+\d+\/\+\d+|\+?\d+(?:\.\d+)?(?:\s*HP(?:\/(?:游戏)?[分秒])?|%))/g;
 
@@ -65,7 +64,7 @@ export function SiegeTargetPanel({
   const { hoardingsNote, selectedUniqueNotes } = siegeDefenderTechNotes(armorTechs, selectedArmor);
 
   return (
-    <section className="siege-panel" aria-labelledby="siege-target-title">
+    <section className="siege-panel ds-panel" aria-labelledby="siege-target-title">
       <h2 id="siege-target-title">目标</h2>
       <div className="siege-field">
         <label htmlFor="siege-building">目标建筑</label>
@@ -110,7 +109,7 @@ export function SiegeTargetPanel({
               {armorTechs.map((t) => {
                 const checked = selectedArmor.includes(t.id);
                 return (
-                  <label className={checked ? 'siege-check siege-check-active' : 'siege-check'} key={t.id}>
+                  <label className={checked ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'} key={t.id}>
                     <input
                       type="checkbox"
                       checked={checked}
@@ -146,7 +145,7 @@ export function SiegeTargetPanel({
       {selectedBuilding.gar > 0 && (
         <div className="siege-field">
           <span className="siege-label">驻军</span>
-          <label className={garrison ? 'siege-check siege-check-active' : 'siege-check'}>
+          <label className={garrison ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'}>
             <input type="checkbox" checked={garrison} onChange={(e) => onGarrisonChange(e.target.checked)} />
             驻满村民
           </label>

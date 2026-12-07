@@ -103,7 +103,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
 
   return (
     <section className="share-image" aria-label="分享此页">
-      <div className="share-actions">
+      <div className="share-actions ds-wrap">
         <button
           type="button"
           disabled={busy}

@@ -79,9 +79,9 @@ export function SaveBuildDialogBar({
   const errId = 'cbo-save-name-err';
 
   return (
-    <div className="cbo-save-bar" role="region" aria-label="保存自定义方案">
-      <div className="cbo-save-row">
-        <label htmlFor="cbo-save-input" className="cbo-label">
+    <div className="cbo-save-bar ds-subcard ds-grid-sm" role="region" aria-label="保存自定义方案">
+      <div className="cbo-save-row ds-row-wrap">
+        <label htmlFor="cbo-save-input" className="cbo-label ds-muted-xs">
           方案名称（<span className="num nw">1–{SAVED_BUILD_NAME_MAX}</span> 字）
         </label>
         <input
@@ -108,7 +108,7 @@ export function SaveBuildDialogBar({
             }
           }}
         />
-        <div className="cbo-save-actions">
+        <div className="cbo-save-actions ds-wrap">
           <button type="button" className="cbo-primary-sm" onClick={() => commit('ask')}>
             <Icon name="check" /> 确认保存
           </button>
@@ -123,11 +123,11 @@ export function SaveBuildDialogBar({
         </p>
       )}
       {conflict && (
-        <div className="cbo-conflict-bar" role="status">
+        <div className="cbo-conflict-bar ds-row" role="status">
           <Icon name="triangle-alert" />
-          <div className="cbo-conflict-body">
+          <div className="cbo-conflict-body ds-grid-sm">
             <p>{conflict.messageZh}</p>
-            <div className="cbo-conflict-actions">
+            <div className="cbo-conflict-actions ds-wrap">
               <button ref={overwriteBtnRef} type="button" className="cbo-primary-sm" onClick={() => commit('overwrite')}>
                 覆盖原方案
               </button>

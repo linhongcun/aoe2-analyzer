@@ -87,19 +87,19 @@ export function SandboxAbControlsB({
   }, [sideB, ctx.core.unitById]);
 
   return (
-    <section className="sbx-panel is-side-b" aria-labelledby="sbx-side-b-title" data-testid="sbx-side-b">
-      <header className="sbx-panel-head">
+    <section className="sbx-panel is-side-b ds-card ds-grid" aria-labelledby="sbx-side-b-title" data-testid="sbx-side-b">
+      <header className="sbx-panel-head ds-row-wrap-between">
         <span className="sbx-side-tag is-b" id="sbx-side-b-title">
           对照组 B · 调节变量
         </span>
-        <span className="sbx-basis-pill" data-testid="sbx-basis-b">
+        <span className="sbx-basis-pill ds-field-label" data-testid="sbx-basis-b">
           {basis.labelZh}
         </span>
       </header>
 
       <button
         type="button"
-        className="sbx-b-toggle"
+        className="sbx-b-toggle ds-surface ds-row-between"
         aria-expanded={mobileOpen}
         aria-controls="sbx-b-controls-body"
         data-testid="sbx-b-toggle"
@@ -109,9 +109,9 @@ export function SandboxAbControlsB({
         <Icon name={mobileOpen ? 'chevron-up' : 'chevron-down'} />
       </button>
 
-      <div id="sbx-b-controls-body" className={`sbx-b-body${mobileOpen ? ' is-open' : ''}`}>
+      <div id="sbx-b-controls-body" className={`ds-grid sbx-b-body${mobileOpen ? ' is-open' : ''}`}>
         <div className={fieldCls('civ')}>
-          <div className="sbx-ctrl-head">
+          <div className="sbx-ctrl-head ds-row-between">
             <label htmlFor="sbx-b-civ" className="sbx-ctrl-label">
               文明
             </label>
@@ -130,7 +130,7 @@ export function SandboxAbControlsB({
             }}
           />
           {missingPresetUnits.length > 0 && (
-            <div className="sbx-missing-warn" role="status" data-testid="sbx-missing-unit-warn-b">
+            <div className="sbx-missing-warn ds-row ds-tone-bad" role="status" data-testid="sbx-missing-unit-warn-b">
               <Icon name="triangle-alert" />
               <span>
                 {civByEn(curCiv)?.zh ?? curCiv}缺少核心兵种「{missingPresetUnits.map((u) => u.zh).join('、')}
@@ -141,11 +141,11 @@ export function SandboxAbControlsB({
         </div>
 
         <div className={fieldCls('mapEnv')}>
-          <div className="sbx-ctrl-head">
+          <div className="sbx-ctrl-head ds-row-between">
             <span className="sbx-ctrl-label">地图与站距档位</span>
             {changedTag('mapEnv')}
           </div>
-          <div className="sbx-chip-row" role="group" aria-label="对照组 B 地图">
+          <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 地图">
             <button
               type="button"
               className={`sbx-chip${curMapId === null ? ' is-on' : ''}`}
@@ -173,7 +173,7 @@ export function SandboxAbControlsB({
             ))}
           </div>
           {curMapId !== null && (
-            <div className="sbx-chip-row" role="group" aria-label="对照组 B 站距档位">
+            <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 站距档位">
               {TIERS.map((tier) => (
                 <button
                   key={tier}
@@ -194,7 +194,7 @@ export function SandboxAbControlsB({
 
         {customDraft && supportsMapHerdChoice(customDraft.mapId) && (
           <div className={fieldCls('herd')}>
-            <div className="sbx-ctrl-head">
+            <div className="sbx-ctrl-head ds-row-between">
               <span className="sbx-ctrl-label">
                 {(() => {
                   const herdMapName = MAP_MODELS.find((m) => m.mapId === customDraft.mapId)?.name;
@@ -203,7 +203,7 @@ export function SandboxAbControlsB({
               </span>
               {changedTag('herd')}
             </div>
-            <div className="sbx-chip-row" role="group" aria-label="对照组 B 起始牲畜">
+            <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 起始牲畜">
               {(
                 [
                   ['sheep', '8 羊'],
@@ -225,11 +225,11 @@ export function SandboxAbControlsB({
         )}
 
         <div className={fieldCls('dist')}>
-          <div className="sbx-ctrl-head">
+          <div className="sbx-ctrl-head ds-row-between">
             <span className="sbx-ctrl-label">走路距离</span>
             {changedTag('dist')}
           </div>
-          <div className="sbx-chip-row" role="group" aria-label="对照组 B 走路距离">
+          <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 走路距离">
             {DIST_OPTS.map((opt) => (
               <button
                 key={opt.v}
@@ -249,14 +249,14 @@ export function SandboxAbControlsB({
 
         {sideB.kind === 'preset' && (
           <div className={fieldCls('house')}>
-            <div className="sbx-ctrl-head">
+            <div className="sbx-ctrl-head ds-row-between">
               <span className="sbx-ctrl-label">自动造房</span>
               {changedTag('house')}
             </div>
             {sideB.civ === 'Huns' ? (
               <p className="note">匈奴不需要</p>
             ) : (
-              <div className="sbx-chip-row" role="group" aria-label="对照组 B 自动造房">
+              <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 自动造房">
                 <button
                   type="button"
                   className={`sbx-chip${sideB.house ? ' is-on' : ''}`}
@@ -279,7 +279,7 @@ export function SandboxAbControlsB({
         )}
 
         <div className={fieldCls('harassment')} data-testid="sbx-b-harassment-group">
-          <div className="sbx-ctrl-head">
+          <div className="sbx-ctrl-head ds-row-between">
             <span className="sbx-ctrl-label">外部骚扰情景</span>
             {changedTag('harassment')}
           </div>

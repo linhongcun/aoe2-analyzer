@@ -42,7 +42,7 @@ export function CivRankIgnoreArmorTag({ techZh }: { techZh: string }) {
     { text: '（已计入）', spaceAfter: false },
   ];
   return (
-    <span className="ucr-tag is-modeled" data-t="ucr-modeled-tag" title={formatIgnoreArmorDetail(techZh)}>
+    <span className="ucr-tag is-modeled ds-inline-sm" data-t="ucr-modeled-tag" title={formatIgnoreArmorDetail(techZh)}>
       {renderModeledSegments(segments)}
     </span>
   );
@@ -50,7 +50,7 @@ export function CivRankIgnoreArmorTag({ techZh }: { techZh: string }) {
 
 export function CivRankModeledTag({ mech }: { mech: UnitCivRankModeledMech }) {
   return (
-    <span className="ucr-tag is-modeled" data-t="ucr-modeled-tag" title={mech.detail}>
+    <span className="ucr-tag is-modeled ds-inline-sm" data-t="ucr-modeled-tag" title={mech.detail}>
       {renderModeledSegments(mech.segments)}
     </span>
   );
@@ -65,7 +65,7 @@ export function UnitCivRankDetailMech({ row }: { row: UnitCivRankRow }) {
   for (const mech of row.modeledMechs ?? []) details.push(mech.detail);
   if (!details.length) return null;
   return (
-    <div className="ucr-detail-mech" data-t="ucr-detail-mech">
+    <div className="ucr-detail-mech ds-tone-good" data-t="ucr-detail-mech">
       <p className="ucr-detail-mech-title">已计入专属机制</p>
       <ul className="ucr-detail-mech-list">
         {details.map((text, idx) => (

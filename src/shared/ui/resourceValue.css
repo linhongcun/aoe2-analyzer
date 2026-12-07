@@ -14,14 +14,8 @@
   gap: var(--space-1);
   white-space: nowrap;
 }
-.resource-value-same {
-  color: var(--color-muted);
-  font-weight: 400;
-}
-.resource-value-changed {
-  color: var(--color-text);
-  font-weight: 700;
-}
+.resource-value-same { color: var(--color-muted); font-weight: 400; }
+.resource-value-changed { color: var(--color-text); font-weight: 700; }
 .resource-values .si {
   width: 16px;
   height: 16px;
@@ -29,7 +23,4 @@
   vertical-align: middle;
   flex: none;
 }
-.resource-values-patch .si {
-  width: 18px;
-  height: 18px;
-}
+.resource-values-patch .si { width: 18px; height: 18px; }

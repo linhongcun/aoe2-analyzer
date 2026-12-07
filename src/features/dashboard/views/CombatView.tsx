@@ -111,7 +111,7 @@ export default function CombatView() {
 
   return (
     <div className="dash-combat" data-testid="dashboard-combat-view">
-      <div className="dash-view-controls combat-view-controls">
+      <div className="dash-view-controls combat-view-controls ds-wrap">
         <nav className="dash-anchor-nav" aria-label="战斗专题快跳">
           <button type="button" onClick={() => jumpTo('dash-combat-breakpoints')}>01 升级少打几下</button>
           <button type="button" onClick={() => jumpTo('dash-combat-mechanisms')}>02 克制与特殊机制</button>

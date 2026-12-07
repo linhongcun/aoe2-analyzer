@@ -88,7 +88,7 @@ export function EconomyCard({
         {icon}
         <span className="econ-heading-text">{title}</span>
       </h3>
-      {note && <p className="econ-card-note">{note}</p>}
+      {note && <p className="econ-card-note ds-text2-xs">{note}</p>}
       {children}
     </article>
   );
@@ -124,22 +124,22 @@ export function EconomyRankingList<T>({
   empty?: ReactNode;
   totalUnitLabel?: string;
 }) {
-  if (!ranked.length) return <p className="econ-empty">{empty ?? '当前口径没有可排序的文明。'}</p>;
+  if (!ranked.length) return <p className="econ-empty ds-text2-sm">{empty ?? '当前口径没有可排序的文明。'}</p>;
   const rows = expanded ? ranked : collapsed.rows;
   return (
     <div className="econ-ranking">
-      <ol className="econ-ranking-list">
+      <ol className="econ-ranking-list ds-list-reset">
         {rows.map((row, index) => (
-          <li key={`${row.rank}-${index}`} className="econ-rank-row">
+          <li key={`${row.rank}-${index}`} className="econ-rank-row ds-surface">
             <DashboardRankBadge rank={row.rank} tied={row.tied} />
             <div className="econ-rank-main">{renderRow(row)}</div>
           </li>
         ))}
         {!expanded && collapsed.baselineGroup && (
-          <li className="econ-rank-row econ-baseline-row">
+          <li className="econ-rank-row econ-baseline-row ds-surface">
             <DashboardRankBadge rank={collapsed.baselineGroup.rank} tied />
             <div className="econ-rank-main">
-              <span className="econ-baseline-count"><Num>{collapsed.baselineGroup.count} 文明</Num> 并列常规基线</span>
+              <span className="econ-baseline-count ds-text2-xs"><Num>{collapsed.baselineGroup.count} 文明</Num> 并列常规基线</span>
               {renderRow(collapsed.baselineGroup.representative)}
             </div>
           </li>

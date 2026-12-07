@@ -159,22 +159,22 @@ export function UnavailableSummary({
           state={treeSummaryDetail(civ.en, building, item.kind, item.id)}
           onClick={(event) => remember(event, key)}
         >
-          <span className="tsum-name">
+          <span className="tsum-name ds-row">
             {item.pic !== null && <img src={img(`${item.kind === 'u' ? 'units' : 'techs'}/${item.pic}.webp`)} alt="" loading="lazy" />}
             <span>
               {item.name}
               {item.identity && <span className="tsum-identity">{item.identity}</span>}
             </span>
           </span>
-          <span className="tsum-type">{item.type}</span>
-          <span className="tsum-age">
+          <span className="tsum-type ds-muted-xs">{item.type}</span>
+          <span className="tsum-age ds-muted-xs">
             <span className="tsum-mobile-label">树中时代：</span>
             {item.age}
           </span>
         </Link>
       </li>
     ) : (
-      <li className="tsum-unresolved" key={key}>
+      <li className="tsum-unresolved ds-stack-md ds-muted-xs" key={key}>
         <strong>
           待核对条目{' '}
           <span className="nw">
@@ -203,7 +203,7 @@ export function UnavailableSummary({
 
   return (
     <section
-      className={`tsum${insets.compact ? ' tsum-compact' : ''}`}
+      className={`ds-surface tsum${insets.compact ? ' tsum-compact' : ''}`}
       aria-labelledby="tree-unavailable-title"
       aria-busy={pending}
       ref={root}
@@ -218,7 +218,7 @@ export function UnavailableSummary({
           <p className="tsum-count">{count}</p>
           <p className="tsum-short">仅当前科技树内的不可用项，不含建筑</p>
         </div>
-        <div className="tsum-actions">
+        <div className="tsum-actions ds-wrap">
           <button
             type="button"
             className="tsum-copy"
@@ -252,7 +252,7 @@ export function UnavailableSummary({
         <div className="tsum-fallback">
           <label htmlFor="tree-unavailable-text">{civ.zh}不可用项清单（完整文本）</label>
           <textarea id="tree-unavailable-text" ref={textarea} readOnly value={text} wrap="soft" />
-          <div className="tsum-actions">
+          <div className="tsum-actions ds-wrap">
             <button
               type="button"
               onClick={() => {

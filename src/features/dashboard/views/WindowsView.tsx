@@ -20,7 +20,7 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
 
   return (
     <div className="dash-windows">
-      <div className="dash-view-controls">
+      <div className="dash-view-controls ds-wrap">
         <DashboardSegmented<EvalTheater>
           label="战场"
           value={theater}

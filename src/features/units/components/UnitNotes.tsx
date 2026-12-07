@@ -15,7 +15,7 @@ function MeleeAccuracyFallback({ u }: { u: Unit }) {
   const known = Number.isFinite(u.acc) && u.acc >= 0 && u.acc <= 100;
   return (
     <div className="ud-trait-row" data-trait="accuracy" data-accuracy="melee-fallback">
-      <span className="ud-trait-label">
+      <span className="ud-trait-label ds-row-sm ds-field-label">
         <Icon name="crosshair" />
         准确度
       </span>
@@ -53,7 +53,7 @@ export function UnitNotes({ u, civ, relation, techs }: { u: Unit; civ?: string; 
       {hasTraits && (
         <div className="ud-traits-section" data-t="unit-traits-section">
           <h3 className="ud-traits-heading">实战特性</h3>
-          <div className="ud-traits" data-t="unit-traits">
+          <div className="ud-traits ds-surface" data-t="unit-traits">
             {isRangedNormal ? <AccuracyBoundaryNote unit={u} techs={techs} /> : hasMeleeFallbackAcc ? <MeleeAccuracyFallback u={u} /> : null}
             <UnitBlast unit={u} />
             {!alternate && <ConversionTarget unit={u} civ={civ} techs={techs} />}

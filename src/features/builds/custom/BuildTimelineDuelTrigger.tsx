@@ -89,15 +89,15 @@ export function BuildTimelineDuelTrigger({ timeline, civ, labelZh, disabled = fa
 
   return (
     <>
-      <button type="button" className="tl-duel-btn" data-t="tl-launch-duel" data-testid="tl-launch-duel" disabled={disabled || loading} onClick={handleClick}>
+      <button type="button" className="tl-duel-btn ds-row" data-t="tl-launch-duel" data-testid="tl-launch-duel" disabled={disabled || loading} onClick={handleClick}>
         <Icon name="swords" />
         <span>{loading ? '加载单位 PK 导出中…' : '取某时刻部队送入单位 PK'}</span>
       </button>
       {loadError && (
-        <div className="tl-duel-err" role="alert" data-testid="tl-duel-load-error">
+        <div className="tl-duel-err ds-row ds-tone-bad" role="alert" data-testid="tl-duel-load-error">
           <Icon name="circle-alert" />
           <span>科技树与单位 PK 导出组件加载失败，请重试。</span>
-          <button type="button" className="tl-duel-retry" onClick={() => void startLoadAndOpen()}>
+          <button type="button" className="tl-duel-retry ds-row-sm" onClick={() => void startLoadAndOpen()}>
             <Icon name="refresh-cw" />
             <span>重试加载</span>
           </button>

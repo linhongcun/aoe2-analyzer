@@ -23,7 +23,7 @@ function renderWithNum(text: string) {
 export function CivRankMechTag({ text }: { text: string }) {
   const segments = splitMechTagSegments(text);
   return (
-    <span className="ucr-tag is-mech">
+    <span className="ucr-tag is-mech ds-inline-sm">
       {segments.map((seg, i) => (
         <Fragment key={i}>
           <span className="nw">{renderWithNum(seg.text)}</span>

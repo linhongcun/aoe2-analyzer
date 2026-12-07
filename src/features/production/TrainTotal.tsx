@@ -190,8 +190,8 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           <input ref={manualField} readOnly value={share.manualLink} onFocus={(event) => event.currentTarget.select()} />
         </label>
       )}
-      <div className="train-total-setup">
-        <section className="train-total-settings" aria-labelledby="train-total-settings-title">
+      <div className="train-total-setup ds-grid-2">
+        <section className="train-total-settings ds-panel ds-grid-2" aria-labelledby="train-total-settings-title">
           <h2 id="train-total-settings-title">文明与时代</h2>
           <div className="train-total-field">
             <label htmlFor="train-total-civ">文明</label>

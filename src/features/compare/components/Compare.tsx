@@ -100,9 +100,9 @@ function FactCell({ raw }: { raw: string }) {
       <span className="compare-fact-main">
         <FactNumberText text={main} />
       </span>
-      {en && <span className="compare-fact-en">{en}</span>}
+      {en && <span className="compare-fact-en ds-muted-xs">{en}</span>}
       {desc && (
-        <span className="compare-fact-desc">
+        <span className="compare-fact-desc ds-text2-xs">
           <FactNumberText text={desc} />
         </span>
       )}
@@ -177,21 +177,21 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
   return (
     <section id="compare" className="pane">
       <ListHead kicker="CIV COMPARISON" title={comparePage?.label ?? '文明对比'} desc={<NumWrappedText text={COMPARE_LEDE} />} level={1} />
-      <div className="compare-toolbar">
-        <div className="compare-pickers">
+      <div className="compare-toolbar ds-row-wrap-between">
+        <div className="compare-pickers ds-flex-1">
           <div className="compare-field compare-field-a civ-art-host">
             <CivArtLayer civ={a.en} side="a" />
-            <div className="compare-field-head">
-              <span className="civ-side-badge is-a" aria-hidden="true">
+            <div className="compare-field-head ds-row-wrap-between">
+              <span className="civ-side-badge is-a ds-pill" aria-hidden="true">
                 文明 A
               </span>
-              {civTypeLabel(a) && <span className="compare-field-type">{civTypeLabel(a)}</span>}
+              {civTypeLabel(a) && <span className="compare-field-type ds-muted-xs">{civTypeLabel(a)}</span>}
             </div>
             <CivPicker id="ca" label="文明 A" value={a.en} onChange={(en) => selectCivilization('a', en)} />
           </div>
           <button
             type="button"
-            className="compare-swap"
+            className="compare-swap ds-surface ds-inline-sm"
             aria-label="互换 A、B 两个对比文明"
             title={a.en === b.en ? 'A、B 文明相同时无需互换' : '互换 A、B 两个对比文明'}
             disabled={a.en === b.en}
@@ -202,24 +202,24 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
           </button>
           <div className="compare-field compare-field-b civ-art-host">
             <CivArtLayer civ={b.en} side="b" mirror />
-            <div className="compare-field-head">
-              <span className="civ-side-badge is-b" aria-hidden="true">
+            <div className="compare-field-head ds-row-wrap-between">
+              <span className="civ-side-badge is-b ds-pill" aria-hidden="true">
                 文明 B
               </span>
-              {civTypeLabel(b) && <span className="compare-field-type">{civTypeLabel(b)}</span>}
+              {civTypeLabel(b) && <span className="compare-field-type ds-muted-xs">{civTypeLabel(b)}</span>}
             </div>
             <CivPicker id="cb" label="文明 B" value={b.en} onChange={(en) => selectCivilization('b', en)} />
           </div>
         </div>
-        <div className="compare-share">
+        <div className="compare-share ds-stack-md">
           <CopyPageLink key={search} />
         </div>
       </div>
-      <nav className="compare-section-nav" aria-label="本页分区">
-        <button type="button" className="compare-section-link" onClick={() => scrollToCompareSection('facts')}>
+      <nav className="compare-section-nav ds-wrap" aria-label="本页分区">
+        <button type="button" className="compare-section-link ds-center" onClick={() => scrollToCompareSection('facts')}>
           资料
         </button>
-        <button type="button" className="compare-section-link" onClick={() => scrollToCompareSection('eval')}>
+        <button type="button" className="compare-section-link ds-center" onClick={() => scrollToCompareSection('eval')}>
           能力评估
         </button>
       </nav>

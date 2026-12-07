@@ -61,11 +61,11 @@ function ScissorsPeakLeaders({ leaders }: { leaders: readonly ScissorsPeakLeader
 
 function ScissorsPeakCell({ score10, peaks }: { score10: number; peaks: readonly ScissorsPeakUnit[] }) {
   return (
-    <span className="dash-peak-cell">
+    <span className="dash-peak-cell ds-row">
       <span className="dash-peak-score num nw">{formatTenth(score10)}</span>
       <span className="dash-peak-units">
         {peaks.length === 0 ? (
-          <span className="dash-peak-empty">暂无免金主力</span>
+          <span className="dash-peak-empty ds-muted-xs">暂无免金主力</span>
         ) : (
           peaks.map((peak, index) => {
             const axisZh = landAxisZh(peak.axis);
@@ -77,10 +77,10 @@ function ScissorsPeakCell({ score10, peaks }: { score10: number; peaks: readonly
                   {peak.unitZh ? (
                     <>
                       <span className="dash-peak-unit">{peak.unitZh}</span>
-                      {showAxis ? <span className="dash-peak-axis">（{axisZh}）</span> : null}
+                      {showAxis ? <span className="dash-peak-axis ds-muted-xs">（{axisZh}）</span> : null}
                     </>
                   ) : (
-                    <span className="dash-peak-axis">{axisZh}</span>
+                    <span className="dash-peak-axis ds-muted-xs">{axisZh}</span>
                   )}
                   {hasNext ? '、' : null}
                 </span>
@@ -141,30 +141,30 @@ export default function ScissorsSection({
     const mobileRows = mobileShown.map(toRow);
     body = (
       <>
-        <div className="dash-kpi-grid" aria-label="缺金对比摘要指标">
-          <div className="dash-kpi">
+        <div className="dash-kpi-grid ds-grid-2" aria-label="缺金对比摘要指标">
+          <div className="dash-kpi ds-card">
             <span>断金后均分掉最多</span>
             <strong className="num nw">{formatSignedAvgDelta(result.kpis.largestDrop.value10, 7)}</strong>
             <small><DashboardCivNames ens={result.kpis.largestDrop.ens} /></small>
           </div>
-          <div className="dash-kpi">
+          <div className="dash-kpi ds-card">
             <span>没金时 7 项均分最高</span>
             <strong className="num nw">{formatAvgFromSum10(result.kpis.bestNoneAvg.value10, 7)}</strong>
             <small><DashboardCivNames ens={result.kpis.bestNoneAvg.ens} /></small>
           </div>
-          <div className="dash-kpi">
+          <div className="dash-kpi ds-card">
             <span>没金时主力最高分</span>
             <strong className="num nw">{formatTenth(result.kpis.bestNoneMilPeak.value10)}</strong>
             <small><ScissorsPeakLeaders leaders={result.kpis.bestNoneMilPeak.leaders} /></small>
           </div>
         </div>
-        <div className="dash-cross-link">
+        <div className="dash-cross-link ds-card ds-row-between">
           <p>想看哪些科技能让金兵训练不再花金？</p>
-          <button type="button" className="dash-cross-link-btn" onClick={openGoldFreeTechs}>
+          <button type="button" className="dash-cross-link-btn ds-row-sm" onClick={openGoldFreeTechs}>
             去「经济与爆兵」看 <span className="num nw">4 项</span>免金转化科技 <Icon name="arrow-right" />
           </button>
         </div>
-        <div className="dash-table-wrap">
+        <div className="dash-table-wrap ds-surface">
           <table className="dash-table dash-scissors-table">
             <thead>
               <tr><th>排名</th><th>文明</th><th>有金均分</th><th>缺金均分</th><th>缺金落差</th><th>无金最强主力</th><th className="actions">核对</th></tr>
@@ -216,7 +216,7 @@ export default function ScissorsSection({
         </div>
         {result && <DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age, gold: 'none' })} a={result.representative.a} b={result.representative.b} />}
       </div>
-      <div className="dash-filter-row">
+      <div className="dash-filter-row ds-wrap">
         <DashboardAgeSegmented
           label="时代"
           value={String(age)}

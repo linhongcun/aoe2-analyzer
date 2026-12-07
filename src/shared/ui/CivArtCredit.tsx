@@ -5,7 +5,7 @@ import './civ-art-layer.css';
 export function CivArtCredit({ civs }: { civs: readonly (string | null | undefined)[] }) {
   if (!civs.some((civ) => Boolean(civ && civBackground(civ)))) return null;
   return (
-    <p className="civ-art-credit">
+    <p className="civ-art-credit ds-row-wrap ds-muted-xs">
       <span>文明背景插画</span>
       {' · '}
       <a href={CIV_ART_REPO_URL}>AoE2 Companion</a>

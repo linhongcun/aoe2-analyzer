@@ -64,17 +64,17 @@ export function TreeNodePreviewCard({
       onPointerLeave={onPointerLeave}
     >
       <div className="tnp-body">
-        <div className="tnp-head">
+        <div className="tnp-head ds-row">
           <img className="tnp-icon" src={img(`${ICON_DIR[active.entityKind]}/${model.pic}.webp`)} alt="" width={44} height={44} decoding="async" />
           <div className="tnp-titlebox">
             <div className="tnp-title">{model.zh}</div>
-            <div className="tnp-sub">
+            <div className="tnp-sub ds-text2-sm">
               {model.en} · {model.typeLabel}
             </div>
           </div>
         </div>
         <p className="tnp-summary">{model.summary}</p>
-        <div className="tnp-status">
+        <div className="tnp-status ds-text2-sm">
           {model.statusLines.map((line) => (
             <div className="tnp-status-line" key={line}>
               {line}
@@ -83,12 +83,12 @@ export function TreeNodePreviewCard({
         </div>
         {(model.costParts.length > 0 || model.time) && (
           <div className="tnp-values">
-            <div className="tnp-values-title">目录基础值</div>
-            <div className="tnp-value-grid">
+            <div className="tnp-values-title ds-text2-sm">目录基础值</div>
+            <div className="tnp-value-grid ds-grid-2">
               {model.costParts.length > 0 && (
                 <div className="tnp-value-col">
-                  <div className="tnp-value-label">{model.costLabel}</div>
-                  <div className="tnp-value-numbers">
+                  <div className="tnp-value-label ds-text2-sm">{model.costLabel}</div>
+                  <div className="tnp-value-numbers ds-wrap">
                     {model.costParts.map((part) => (
                       <span className="num nw" key={part.res}>
                         {part.value} {part.label}
@@ -99,8 +99,8 @@ export function TreeNodePreviewCard({
               )}
               {model.time && (
                 <div className="tnp-value-col">
-                  <div className="tnp-value-label">{model.time.label}</div>
-                  <div className="tnp-value-numbers">
+                  <div className="tnp-value-label ds-text2-sm">{model.time.label}</div>
+                  <div className="tnp-value-numbers ds-wrap">
                     <span className="num nw">{model.time.seconds} 秒</span>
                   </div>
                 </div>
@@ -110,7 +110,7 @@ export function TreeNodePreviewCard({
         )}
       </div>
       {touch && (
-        <div className="tnp-actions">
+        <div className="tnp-actions ds-row">
           <button type="button" className="tnp-close" aria-label="关闭预览" onClick={onClose}>
             关闭
           </button>

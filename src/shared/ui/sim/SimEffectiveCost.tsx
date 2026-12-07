@@ -20,7 +20,7 @@ function SimPairPerUnit({ cost, trainCount, trainSeconds }: { cost: Cost; trainC
   ];
   if (!items.length) return null;
   return (
-    <span className="sim-pair-sub" data-t="sim-pair-per-unit">
+    <span className="sim-pair-sub ds-muted-xs" data-t="sim-pair-per-unit">
       折合每只{' '}
       {items.map((item, idx) => (
         <Fragment key={item}>
@@ -55,7 +55,7 @@ export function OrderedCost({ cost, base }: { cost: Cost; base?: Cost }) {
 export function CostDeltaPills({ deltas }: { deltas: readonly CostDelta[] }) {
   if (!deltas.length) return null;
   return (
-    <div className="sim-delta-pills">
+    <div className="sim-delta-pills ds-wrap">
       {deltas.map((item) => {
         const saving = item.delta < 0;
         const sign = saving ? '\u2212' : '+';
@@ -88,7 +88,7 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
 
   const unsupportedDiscountNotice =
     view.unsupportedDiscountLabels.length > 0 ? (
-      <p className="sim-eff-warn" role="status" data-t="sim-effective-unsupported-discount">
+      <p className="sim-eff-warn ds-row ds-tone-warn" role="status" data-t="sim-effective-unsupported-discount">
         <Icon name="triangle-alert" className="ic" />
         <span>以下文明折扣暂未计入：{view.unsupportedDiscountLabels.join('、')}。</span>
       </p>
@@ -96,7 +96,7 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
 
   if (view.kind === 'plain' && !unsupportedDiscountNotice) {
     return (
-      <p className="sim-eff-plain" data-t="sim-effective-cost" data-state="plain">
+      <p className="sim-eff-plain ds-subcard ds-row-wrap ds-muted-sm" data-t="sim-effective-cost" data-state="plain">
         {pairBadge}
         <span>
           {shortLabel}与目录一致（
@@ -118,11 +118,11 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
       : null;
     return (
       <section className="sim-eff-cost is-available" data-t="sim-effective-cost" data-state="available" aria-label={title}>
-        <p className="sim-eff-avail-line">
+        <p className="sim-eff-avail-line ds-row-wrap">
           {pairBadge}
           <strong className="sim-eff-avail-label">{title}：</strong>
           <OrderedCost cost={view.base} />
-          <span className="sim-eff-avail-hint">{actionHint ? `（与目录一致；${actionHint}）` : '（与目录一致）'}</span>
+          <span className="sim-eff-avail-hint ds-muted-xs">{actionHint ? `（与目录一致；${actionHint}）` : '（与目录一致）'}</span>
           {!isBuilding && <span className="sim-eff-scope nw">{scopeTag}</span>}
           {isPair && <SimPairPerUnit cost={view.cost} trainCount={tc} trainSeconds={view.trainSeconds} />}
         </p>
@@ -136,19 +136,19 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
 
   return (
     <section className={`sim-eff-cost ${accentClass}`} data-t="sim-effective-cost" data-state={view.kind} aria-label={title}>
-      <div className="sim-eff-head">
+      <div className="sim-eff-head ds-row-wrap">
         <Heading className="sim-eff-title">{title}</Heading>
         <span className="sim-eff-scope nw">{scopeTag}</span>
       </div>
-      <div className="sim-eff-price-row" data-t="sim-effective-price">
+      <div className="sim-eff-price-row ds-wrap" data-t="sim-effective-price">
         {pairBadge}
         <span className="sim-eff-main">
           <OrderedCost cost={view.cost} base={view.base} />
         </span>
         {view.kind === 'undecoded-only' || view.kind === 'plain' ? (
-          <span className="sim-eff-base">暂按目录基础价展示</span>
+          <span className="sim-eff-base ds-inline-sm ds-muted-sm">暂按目录基础价展示</span>
         ) : (
-          <span className="sim-eff-base">
+          <span className="sim-eff-base ds-inline-sm ds-muted-sm">
             目录基础价{' '}
             <s>
               <OrderedCost cost={view.base} />
@@ -157,7 +157,7 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
         )}
       </div>
       {isPair && (
-        <p className="sim-pair-sub" data-t="sim-pair-per-unit-row">
+        <p className="sim-pair-sub ds-muted-xs" data-t="sim-pair-per-unit-row">
           <SimPairPerUnit cost={view.cost} trainCount={tc} trainSeconds={view.trainSeconds} />
         </p>
       )}
@@ -175,12 +175,12 @@ export function SimEffectiveCost({ view, headingLevel }: { view: SimEffectiveCos
         </p>
       )}
       {view.availableHint && (
-        <p className="sim-eff-hint" data-t="sim-effective-hint">
+        <p className="sim-eff-hint ds-muted-xs" data-t="sim-effective-hint">
           {view.availableHint}
         </p>
       )}
       {view.undecodedTechNames.length > 0 && (
-        <p className="sim-eff-warn" role="status" data-t="sim-effective-undecoded">
+        <p className="sim-eff-warn ds-row ds-tone-warn" role="status" data-t="sim-effective-undecoded">
           <Icon name="triangle-alert" className="ic" />
           <span>
             {view.kind === 'undecoded-only'

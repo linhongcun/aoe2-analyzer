@@ -86,7 +86,7 @@ export function ConversionTarget({ unit, civ, techs }: { unit: Unit; civ?: strin
         <>
           <span className="ud-trait-pill is-link">自带抗性</span>
           {parts.map((part, index) => (
-            <span key={index} className="ud-trait-inline-group">
+            <span key={index} className="ud-trait-inline-group ds-inline-sm">
               {index > 0 && <Sep />}
               {part}
             </span>
@@ -121,7 +121,7 @@ export function ConversionTarget({ unit, civ, techs }: { unit: Unit; civ?: strin
 
   return (
     <div className="ud-trait-row" data-trait="conversion" data-conversion-target="panel">
-      <span className="ud-trait-label">
+      <span className="ud-trait-label ds-row-sm ds-field-label">
         <Icon name={partial ? 'triangle-alert' : 'shield'} />
         招降抗性
       </span>

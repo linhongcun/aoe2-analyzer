@@ -11,7 +11,7 @@ export function BuildContext({ params }: { params: URLSearchParams }) {
   const mapEnv = resolveBuildMapEnv(params.get('map'), params.get('tier'));
   if (!civ && !hasBo) return null;
   return (
-    <nav className="ctx-bar" aria-label="对阵相关入口">
+    <nav className="ctx-bar ds-surface ds-row-wrap" aria-label="对阵相关入口">
       {civ && (
         <Link className="community-tool-entry" to={`/civ/${civ.en}`}>
           {civ.zh}

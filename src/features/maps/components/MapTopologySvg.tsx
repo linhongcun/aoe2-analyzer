@@ -52,9 +52,9 @@ export function MapTopologySvg({ model, layout, seedLabel, posLabel, pos }: MapT
   const scaleY = TOPO_VIEWBOX_SIZE - 22;
 
   return (
-    <section className="map-wb-card map-topo-card" aria-labelledby={`map-topo-head-${model.mapId}`}>
-      <div className="map-wb-card-head">
-        <h5 id={`map-topo-head-${model.mapId}`} className="map-wb-card-title">
+    <section className="map-wb-card map-topo-card ds-card ds-stack-md" aria-labelledby={`map-topo-head-${model.mapId}`}>
+      <div className="map-wb-card-head ds-row-wrap-between">
+        <h5 id={`map-topo-head-${model.mapId}`} className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="compass" className="ic map-wb-head-ic" />
           交互式 2D 比例拓扑图
         </h5>
@@ -221,7 +221,7 @@ export function MapTopologySvg({ model, layout, seedLabel, posLabel, pos }: MapT
         </svg>
       </div>
 
-      <ul className="map-topo-legend" aria-label="拓扑图图例">
+      <ul className="map-topo-legend ds-wrap ds-list-reset ds-text2-xs" aria-label="拓扑图图例">
         <li>
           <span className="map-topo-swatch map-topo-swatch-forest" aria-hidden="true" />
           外围与背靠树林

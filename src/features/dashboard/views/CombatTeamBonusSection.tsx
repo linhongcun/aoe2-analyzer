@@ -17,17 +17,17 @@ function TeamBonusCard({ row }: { row: TeamBonusHighlight }) {
   return (
     <article className="combat-card combat-team-card" data-team-civ={row.civEn} data-category={row.category}>
       <header className="combat-team-head">
-        <div className="combat-team-civ"><DashboardCivName en={row.civEn} /></div>
+        <div className="combat-team-civ ds-row"><DashboardCivName en={row.civEn} /></div>
         <span className={`combat-level-pill level-${row.bonusLevel}`}>{row.bonusLevelLabel}</span>
       </header>
       <p className="combat-team-text"><NumWrappedText text={row.tbZh} /></p>
-      <div className="combat-tags" aria-label="团队加成标签">
+      <div className="combat-tags ds-wrap" aria-label="团队加成标签">
         <span className="combat-tag category">{row.categoryLabel}</span>
         {row.ageLabel && <span className="combat-tag age">{row.ageLabel}</span>}
         {row.hasWaterMapTag && <span className="combat-tag water">水图</span>}
         {row.hasCompoundVisionTag && <span className="combat-tag vision">兼含视野</span>}
       </div>
-      <div className="combat-actions compact-row">
+      <div className="combat-actions compact-row ds-wrap">
         <Link className="combat-action compact primary" to={row.bonusHref}>团队加成证据</Link>
         <Link className="combat-action compact" to={row.civHref}>文明详情</Link>
       </div>
@@ -87,12 +87,12 @@ export function CombatTeamBonusSection({ catalog }: { catalog: TeamBonusCatalog 
         <DashboardSegmented<CategoryFilter> label="用途" value={category} options={categoryOptions} onChange={setCategory} />
         <label className="combat-search">
           <span className="dash-control-label">搜索文明、加成或标签</span>
-          <span className="combat-searchbox">
+          <span className="combat-searchbox ds-surface ds-row">
             <Icon name="search" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="例如：视野、波斯、水图" />
           </span>
         </label>
-        <div className="combat-checks">
+        <div className="combat-checks ds-wrap ds-text2-sm">
           <label><input type="checkbox" checked={waterOnly} onChange={(event) => setWaterOnly(event.target.checked)} />只看水图 <span className="num nw">({catalog.waterCount})</span></label>
           <label><input type="checkbox" checked={ageOnly} onChange={(event) => setAgeOnly(event.target.checked)} />只看有时代限制 <span className="num nw">({catalog.agePrereqCount})</span></label>
         </div>
@@ -105,7 +105,7 @@ export function CombatTeamBonusSection({ catalog }: { catalog: TeamBonusCatalog 
         <span className="num nw">仅文字说明 {catalog.countsByLevel.none}</span>
       </div>
       {visible.length ? (
-        <div className="combat-card-grid combat-team-grid">
+        <div className="combat-card-grid combat-team-grid ds-grid-2">
           {visible.map((row) => <TeamBonusCard key={row.civEn} row={row} />)}
         </div>
       ) : (

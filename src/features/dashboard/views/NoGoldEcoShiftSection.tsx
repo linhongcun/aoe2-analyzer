@@ -18,7 +18,7 @@ import './windows-eco.css';
 
 function NoGoldDualLinks({ en, age }: { en: string; age: EvalAge }) {
   return (
-    <span className="win-dual-actions">
+    <span className="win-dual-actions ds-wrap">
       <Link className="dash-action" to={buildCompareEvalHref({ a: en, age, gold: 'full' })}>
         有金端
       </Link>
@@ -45,11 +45,11 @@ function ShiftColumnList({
   tone: 'gains' | 'drops';
 }) {
   return (
-    <ol className="nogold-eco-list">
+    <ol className="nogold-eco-list ds-grid-sm ds-list-reset">
       {rows.map(({ rank, tied, item: row }) => (
-        <li key={row.en} className="nogold-eco-item" data-nogold-eco-civ={row.en}>
-          <div className="nogold-eco-item-top">
-            <span className="nogold-eco-item-who">
+        <li key={row.en} className="nogold-eco-item ds-subcard ds-grid-sm" data-nogold-eco-civ={row.en}>
+          <div className="nogold-eco-item-top ds-row-wrap-between">
+            <span className="nogold-eco-item-who ds-row-wrap">
               <DashboardRankBadge rank={rank} tied={tied} />
               <DashboardCivName en={row.en} />
             </span>
@@ -57,7 +57,7 @@ function ShiftColumnList({
               {formatSignedTenth(row.delta10)}
             </span>
           </div>
-          <div className="nogold-eco-item-bottom">
+          <div className="nogold-eco-item-bottom ds-row-wrap-between ds-text2-xs">
             <span>
               有金 <span className="num nw">{formatTenth(row.full10)}</span> 至 缺金 <span className="num nw">{formatTenth(row.none10)}</span>
             </span>
@@ -128,19 +128,19 @@ export default function NoGoldEcoShiftSection({
         <DashboardSliceSkeleton label={`${ageZh}时代经济轴缺金变化`} />
       ) : (
         <>
-          <div className="nogold-eco-grid">
-            <article className="nogold-eco-col gains" data-testid="nogold-eco-gains">
-              <header className="nogold-eco-col-head">
+          <div className="nogold-eco-grid ds-grid-2">
+            <article className="nogold-eco-col gains ds-card ds-grid" data-testid="nogold-eco-gains">
+              <header className="nogold-eco-col-head ds-row-wrap-between">
                 <h3>缺金经济逆转（<span className="num nw">Δ &gt; 0</span>）</h3>
                 <span className="nogold-eco-pill gains num nw">{gainsPill}</span>
               </header>
               {result.gains.length === 0 ? (
-                <p className="nogold-eco-boundary">当前{ageZh}时代暂无缺金后经济轴上升的文明。</p>
+                <p className="nogold-eco-boundary ds-inset ds-text2-xs">当前{ageZh}时代暂无缺金后经济轴上升的文明。</p>
               ) : (
                 <>
                   <ShiftColumnList rows={result.topGains} age={age} tone="gains" />
                   {result.gains.length < 5 && (
-                    <p className="nogold-eco-boundary">
+                    <p className="nogold-eco-boundary ds-inset ds-text2-xs">
                       当前{ageZh}时代仅 <span className="num nw">{result.gains.length} 国</span>缺金经济轴上升，不把负值强塞进逆转榜。
                     </p>
                   )}
@@ -148,13 +148,13 @@ export default function NoGoldEcoShiftSection({
               )}
             </article>
 
-            <article className="nogold-eco-col drops" data-testid="nogold-eco-drops">
-              <header className="nogold-eco-col-head">
+            <article className="nogold-eco-col drops ds-card ds-grid" data-testid="nogold-eco-drops">
+              <header className="nogold-eco-col-head ds-row-wrap-between">
                 <h3>缺金经济崩盘（<span className="num nw">Δ &lt; 0</span>）</h3>
                 <span className="nogold-eco-pill drops num nw">{dropsPill}</span>
               </header>
               {result.drops.length === 0 ? (
-                <p className="nogold-eco-boundary">当前{ageZh}时代暂无缺金后经济轴下降的文明。</p>
+                <p className="nogold-eco-boundary ds-inset ds-text2-xs">当前{ageZh}时代暂无缺金后经济轴下降的文明。</p>
               ) : (
                 <ShiftColumnList rows={result.topDrops} age={age} tone="drops" />
               )}
@@ -172,7 +172,7 @@ export default function NoGoldEcoShiftSection({
           </div>
 
           {expanded && (
-            <div className="dash-table-wrap nogold-eco-all-wrap" data-testid="nogold-eco-all-table">
+            <div className="dash-table-wrap nogold-eco-all-wrap ds-surface" data-testid="nogold-eco-all-table">
               <table className="dash-table">
                 <thead>
                   <tr>

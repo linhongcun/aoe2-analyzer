@@ -14,8 +14,8 @@ export function UnitTransportCapacity({ unit, civ }: { unit: Unit; civ?: Civ }) 
       : undefined;
 
   return (
-    <div className="ud-capacity" data-t="unit-capacity">
-      <dl className="ud-capacity-row">
+    <div className="ud-capacity ds-subcard" data-t="unit-capacity">
+      <dl className="ud-capacity-row ds-row-between">
         <dt className="ud-stat-lab">
           <Icon name="package" />
           基础容量
@@ -24,7 +24,7 @@ export function UnitTransportCapacity({ unit, civ }: { unit: Unit; civ?: Civ }) 
       </dl>
       <p className="ud-kicker">{hasCapacity ? '本单位的基础载量，不含文明加成。' : '暂无可靠的基础载量。'}</p>
       {saracenBonus && (
-        <dl className="ud-capacity-row ud-capacity-bonus">
+        <dl className="ud-capacity-row ud-capacity-bonus ds-row-between ds-text2-sm">
           <dt>{civ?.zh}文明加成</dt>
           <dd>
             运载量 <span className="num nw">{saracenBonus}</span>

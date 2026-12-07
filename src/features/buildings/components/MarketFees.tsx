@@ -147,7 +147,7 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
               <>版本待确认。</>
             )}
           </p>
-          <div className="community-tool-row">
+          <div className="community-tool-row ds-row-wrap">
             <Link className="community-tool-entry market-budget-primary" to="/market" data-testid="market-fees-budget-entry">
               <Icon name="store" />
               前往市场买卖预算

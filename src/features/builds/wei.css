@@ -6,15 +6,8 @@
   border-radius: 2px;
   background: var(--color-accent);
 }
-#builds .tl-wei-grants p {
-  margin: 0;
-}
-#builds .tl-wei-grants ul {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-4);
-}
+#builds .tl-wei-grants p { margin: 0; }
+#builds .tl-wei-grants ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
 @media (max-width: 720px) {
-  #builds .tl-wei-point {
-    height: 22px;
-  }
+  #builds .tl-wei-point { height: 22px; }
 }

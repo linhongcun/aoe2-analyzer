@@ -168,13 +168,13 @@ export function OneVOne({
         <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={oneKite.disengagedAt ?? r.duration} />
       )}
       {singleNoAttack && (
-        <aside className="pk-callout is-info" data-t="pk-no-attack" role="region" aria-label="无普通攻击说明">
-          <p className="pk-callout-title">
+        <aside className="pk-callout is-info ds-subcard" data-t="pk-no-attack" role="region" aria-label="无普通攻击说明">
+          <p className="pk-callout-title ds-title-sm">
             <strong>
               {noSide} 方{noUnit.zh}没有普通攻击
             </strong>
           </p>
-          <p className="pk-callout-body">
+          <p className="pk-callout-body ds-text2-sm">
             {foeUnit.zh}不会受{noUnit.zh}的普通攻击伤害。{unitIsNonAttackingCaster(noUnit) ? '招降与治疗未计入。' : ''}
           </p>
         </aside>

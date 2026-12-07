@@ -22,7 +22,7 @@ export function MapArenaGoldposPremise({
   readonly onChangeGoldpos: (next: MapEnemyGoldPosition) => void;
 }) {
   return (
-    <div className={`map-tactic-premise${goldpos === 'unknown' ? ' is-unknown' : ''}`} data-testid="map-castle-goldpos-premise">
+    <div className={`ds-subcard map-tactic-premise${goldpos === 'unknown' ? ' is-unknown' : ''}`} data-testid="map-castle-goldpos-premise">
       <Icon name={goldpos === 'unknown' ? 'triangle-alert' : 'info'} className="ic map-wb-inline-ic" />
       <p className="map-tactic-premise-text">{PREMISE_COPY[goldpos]}</p>
       <div className="map-wb-seg map-tactic-goldpos-seg" role="group" aria-label="在本卡切换敌方主金位置">
@@ -62,12 +62,12 @@ export function CastleDropRangeMetric({
 
   if (castleDrop.goldpos === 'back') {
     return (
-      <div className="map-tactic-metric">
-        <span className="map-tactic-k">有效射程 vs 背金录像样本</span>
+      <div className="map-tactic-metric ds-subcard ds-stack-md">
+        <span className="map-tactic-k ds-muted-xs">有效射程 vs 背金录像样本</span>
         <strong className="map-tactic-v num nw">
           {effRangeText} / {nearAcross.toFixed(2)}–{gateAcross.toFixed(2)} 格
         </strong>
-        <span className="map-tactic-sub">
+        <span className="map-tactic-sub ds-muted-xs">
           隔 <span className="num nw">{wallThick} 格</span>墙：最近侧墙 <span className="num nw">{nearAcross.toFixed(2)} 格</span>、朝敌前门墙段{' '}
           <span className="num nw">{gateAcross.toFixed(2)} 格</span>（<span className="num nw">1 局 1 家</span>，多局分布待校准）。
         </span>
@@ -77,12 +77,12 @@ export function CastleDropRangeMetric({
 
   if (castleDrop.goldpos === 'unknown') {
     return (
-      <div className="map-tactic-metric">
-        <span className="map-tactic-k">有效射程 vs 敌主金（若为前金）</span>
+      <div className="map-tactic-metric ds-subcard ds-stack-md">
+        <span className="map-tactic-k ds-muted-xs">有效射程 vs 敌主金（若为前金）</span>
         <strong className="map-tactic-v num nw">
           {effRangeText} / {shotDist !== null ? `${formatNumber(shotDist, 1)} 格` : '—'}
         </strong>
-        <span className="map-tactic-sub">
+        <span className="map-tactic-sub ds-muted-xs">
           {shotMargin !== null ? (
             <>
               若为前金：格差 <span className="num nw">{formatSignedTiles(shotMargin)}</span>（{seedZh}档位跨墙）。若为背金：样本隔墙{' '}
@@ -97,12 +97,12 @@ export function CastleDropRangeMetric({
   }
 
   return (
-    <div className="map-tactic-metric">
-      <span className="map-tactic-k">有效射程 vs 敌墙内主金</span>
+    <div className="map-tactic-metric ds-subcard ds-stack-md">
+      <span className="map-tactic-k ds-muted-xs">有效射程 vs 敌墙内主金</span>
       <strong className="map-tactic-v num nw">
         {effRangeText} / {shotDist !== null ? `${formatNumber(shotDist, 1)} 格` : '—'}
       </strong>
-      <span className="map-tactic-sub">
+      <span className="map-tactic-sub ds-muted-xs">
         {shotMargin !== null ? (
           <>
             格差 <span className="num nw">{formatSignedTiles(shotMargin)}</span>（{seedZh}档位跨墙）

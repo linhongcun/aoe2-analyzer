@@ -67,16 +67,16 @@ export function UnitCoreOutputStack({
   ) : undefined;
 
   return (
-    <div className="ud-output-stack" data-t="unit-core-output-stack">
+    <div className="ud-output-stack ds-stack-md" data-t="unit-core-output-stack">
       {showDps && (
-        <div className="ud-dps-kpi" data-t="unit-core-dps">
+        <div className="ud-dps-kpi ds-subcard" data-t="unit-core-dps">
           <div className="ud-stat-lab">
             <Icon name="swords" />
             <span>裸 DPS</span>
           </div>
           {dps.applicable ? (
             <>
-              <div className="ud-stat-val-row">
+              <div className="ud-stat-val-row ds-wrap">
                 <div className="ud-stat-val ud-dps-val">
                   <span className="num nw">{dps.valueText}</span>
                 </div>

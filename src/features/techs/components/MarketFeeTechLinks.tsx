@@ -13,7 +13,7 @@ export function MarketFeeTechLinks({ techId }: { techId: number }) {
   const core = useCore();
   if (!isMarketFeeTech(techId)) return null;
   return (
-    <div className="community-tool-row" data-t="market-fee-tech-links">
+    <div className="community-tool-row ds-row-wrap" data-t="market-fee-tech-links">
       <Link className="community-tool-entry" to={MARKET_FEE_HREF}>
         查看市场交易费与进贡税
       </Link>

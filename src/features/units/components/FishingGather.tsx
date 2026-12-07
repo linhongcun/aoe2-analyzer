@@ -24,7 +24,7 @@ function CarryValue({ value }: { value: number | null }) {
   if (value == null) return <span className="fg-pending nw">待确认</span>;
   return (
     <span className="fg-carry num nw">
-      <span className="fg-val">{formatCarryValue(value)}</span> <span className="fg-unit">食物</span>
+      <span className="fg-val">{formatCarryValue(value)}</span> <span className="fg-unit ds-field-label">食物</span>
     </span>
   );
 }
@@ -36,33 +36,33 @@ function MultiplierValue({ value }: { value: number | null }) {
 
 function TierCard({ scope, title, subtitle, tier }: { scope: string; title: string; subtitle: string; tier: FishingGatherTier }) {
   return (
-    <div className="fg-card" data-t={scope}>
-      <div className="fg-head">
+    <div className="fg-card ds-subcard" data-t={scope}>
+      <div className="fg-head ds-stack-md">
         <h3 className="fg-tier-title">{title}</h3>
         <p className="fg-tier-sub" data-t="tier-sub">
           {subtitle}
         </p>
       </div>
       <dl className="fg-rows">
-        <div className="fg-row" data-task="shore">
+        <div className="fg-row ds-row-between" data-task="shore">
           <dt>岸鱼速率</dt>
           <dd data-field="workRate">
             <RateValue value={tier.shoreWorkRate} />
           </dd>
         </div>
-        <div className="fg-row" data-task="deep">
+        <div className="fg-row ds-row-between" data-task="deep">
           <dt>深海鱼速率</dt>
           <dd data-field="workRate">
             <RateValue value={tier.deepWorkRate} />
           </dd>
         </div>
-        <div className="fg-row" data-task="trap">
+        <div className="fg-row ds-row-between" data-task="trap">
           <dt>养鱼场速率</dt>
           <dd data-field="workRate">
             <RateValue value={tier.fishTrapWorkRate} />
           </dd>
         </div>
-        <div className="fg-row" data-task="carry">
+        <div className="fg-row ds-row-between" data-task="carry">
           <dt>携带量</dt>
           <dd data-field="carry">
             <CarryValue value={tier.carry} />
@@ -101,7 +101,7 @@ export function FishingGather({ unitId, source }: { unitId: number; source?: Fis
     <DetailSection title="基准采集">
       <div className="fg" data-t="fishing-gather">
         <p className="fg-lead">理论工作速率，以食物 / 游戏秒计，不含往返、上交、等待和文明加成。</p>
-        <div className="fg-tiers">
+        <div className="fg-tiers ds-grid-2">
           <TierCard scope="fishing-gather-base" title="基准" subtitle="未研究钓线和刺网" tier={data.base} />
           <TierCard scope="fishing-gather-lines" title="钓线后" subtitle={data.fishingLines ? '已计入钓线' : '钓线效果待确认'} tier={data.afterFishingLines} />
           <TierCard scope="fishing-gather-gillnets" title="刺网后" subtitle={gillnetsSubtitle(data)} tier={data.afterGillnets} />
@@ -111,14 +111,14 @@ export function FishingGather({ unitId, source }: { unitId: number; source?: Fis
             {notice}
           </p>
         ))}
-        <dl className="fg-multipliers">
-          <div className="fg-mul-item" data-task="deep-multiplier">
+        <dl className="fg-multipliers ds-wrap">
+          <div className="fg-mul-item ds-inline-sm" data-task="deep-multiplier">
             <dt>深海倍率</dt>
             <dd data-field="multiplier">
               <MultiplierValue value={data.deepMultiplier} />
             </dd>
           </div>
-          <div className="fg-mul-item" data-task="trap-multiplier">
+          <div className="fg-mul-item ds-inline-sm" data-task="trap-multiplier">
             <dt>养鱼场倍率</dt>
             <dd data-field="multiplier">
               <MultiplierValue value={data.fishTrapMultiplier} />

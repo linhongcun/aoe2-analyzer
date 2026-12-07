@@ -20,9 +20,7 @@
   list-style: none;
   cursor: pointer;
 }
-#duel .mix-rules > details > summary::-webkit-details-marker {
-  display: none;
-}
+#duel .mix-rules > details > summary::-webkit-details-marker { display: none; }
 #duel .mix-rules-main {
   display: flex;
   align-items: center;
@@ -30,10 +28,7 @@
   min-width: 0;
   flex: 1;
 }
-#duel .mix-rules-ic {
-  flex: none;
-  color: var(--color-link);
-}
+#duel .mix-rules-ic { flex: none; color: var(--color-link); }
 #duel .mix-rules-title {
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -56,18 +51,9 @@
   white-space: nowrap;
   flex: none;
 }
-#duel .mix-rules-less {
-  display: none;
-}
-#duel .mix-rules > details[open] .mix-rules-more {
-  display: none;
-}
-#duel .mix-rules > details[open] .mix-rules-less {
-  display: inline;
-}
-#duel .mix-rules > details[open] .mix-rules-chevron {
-  transform: rotate(180deg);
-}
+#duel .mix-rules-less, #duel .mix-rules > details[open] .mix-rules-more { display: none; }
+#duel .mix-rules > details[open] .mix-rules-less { display: inline; }
+#duel .mix-rules > details[open] .mix-rules-chevron { transform: rotate(180deg); }
 #duel .mix-rules-body {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-border);
@@ -76,26 +62,13 @@
   font-size: var(--fs-sm);
   line-height: 1.6;
 }
-#duel .mix-rules-body p {
-  margin: 0 0 var(--space-2);
-}
-#duel .mix-rules-body ul {
-  margin: 0;
-  padding-left: var(--space-5);
-}
-#duel .mix-rules-body li {
-  margin-bottom: var(--space-2);
-}
-#duel .mix-rules-body li:last-child {
-  margin-bottom: 0;
-}
+#duel .mix-rules-body p { margin: 0 0 var(--space-2); }
+#duel .mix-rules-body ul { margin: 0; padding-left: var(--space-5); }
+#duel .mix-rules-body li { margin-bottom: var(--space-2); }
+#duel .mix-rules-body li:last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  #duel .mix-rules-chevron {
-    transition: transform 0.15s ease;
-  }
+  #duel .mix-rules-chevron { transition: transform 0.15s ease; }
 }
-@media (max-width: 780px) {
-  #duel .mix-rules-brief {
-    display: none;
-  }
+@media (max-width: 720px) {
+  #duel .mix-rules-brief { display: none; }
 }

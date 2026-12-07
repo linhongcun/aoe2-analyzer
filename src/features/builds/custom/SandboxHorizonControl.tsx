@@ -119,16 +119,16 @@ export function SandboxHorizonControl({
   const curNum = /^\d+$/.test(draftText.trim()) ? Number(draftText.trim()) : (value ?? 20);
 
   return (
-    <div className={`sbx-horizon-ctrl${compact ? ' is-compact' : ''}`} data-testid={`${idPrefix}-ctrl`}>
-      <div className="sbx-horizon-head">
-        <span id={labelId} className="sbx-horizon-label">
+    <div className={`ds-grid-sm sbx-horizon-ctrl${compact ? ' is-compact' : ''}`} data-testid={`${idPrefix}-ctrl`}>
+      <div className="sbx-horizon-head ds-row-wrap-between">
+        <span id={labelId} className="sbx-horizon-label ds-row-sm">
           <Icon name="clock" />
           <span>推演观察终点</span>
         </span>
         {otherSideMin !== undefined && otherSideMin !== value && onSyncTarget && (
           <button
             type="button"
-            className="sbx-horizon-sync"
+            className="sbx-horizon-sync ds-inline-sm"
             data-testid={`${idPrefix}-sync-btn`}
             onClick={() => {
               clearError();
@@ -146,7 +146,7 @@ export function SandboxHorizonControl({
         )}
       </div>
 
-      <div className="sbx-horizon-seg" role="radiogroup" aria-labelledby={labelId} onKeyDown={radioKeyboard}>
+      <div className="sbx-horizon-seg ds-wrap" role="radiogroup" aria-labelledby={labelId} onKeyDown={radioKeyboard}>
         <button
           type="button"
           role="radio"
@@ -190,11 +190,11 @@ export function SandboxHorizonControl({
       </div>
 
       {activeMode === 'custom' && (
-        <div className="sbx-horizon-custom">
-          <div className="sbx-horizon-stepper">
+        <div className="sbx-horizon-custom ds-row-wrap">
+          <div className="sbx-horizon-stepper ds-row-sm">
             <button
               type="button"
-              className="sbx-horizon-step-btn"
+              className="sbx-horizon-step-btn ds-surface ds-center"
               aria-label="减少观察终点分钟"
               disabled={errorMsg === null && curNum <= HORIZON_MIN_MIN}
               onClick={() => stepCustom(-1)}
@@ -205,7 +205,7 @@ export function SandboxHorizonControl({
               id={inputId}
               type="text"
               inputMode="numeric"
-              className={`sbx-horizon-input num${errorMsg ? ' is-invalid' : ''}`}
+              className={`ds-surface sbx-horizon-input num${errorMsg ? ' is-invalid' : ''}`}
               aria-label="自定义观察终点分钟"
               aria-invalid={errorMsg ? true : undefined}
               aria-describedby={errorMsg ? errId : undefined}
@@ -215,7 +215,7 @@ export function SandboxHorizonControl({
             <span className="sbx-horizon-unit nw">分钟</span>
             <button
               type="button"
-              className="sbx-horizon-step-btn"
+              className="sbx-horizon-step-btn ds-surface ds-center"
               aria-label="增加观察终点分钟"
               disabled={errorMsg === null && curNum >= maxMin}
               onClick={() => stepCustom(1)}
@@ -231,7 +231,7 @@ export function SandboxHorizonControl({
       )}
 
       {errorMsg && (
-        <p id={errId} className="sbx-horizon-err" data-testid={`${idPrefix}-err`}>
+        <p id={errId} className="sbx-horizon-err ds-field-label" data-testid={`${idPrefix}-err`}>
           {errorMsg}
         </p>
       )}

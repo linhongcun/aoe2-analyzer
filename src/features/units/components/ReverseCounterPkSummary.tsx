@@ -71,12 +71,12 @@ export function PkSummary({
   const resolvedTargetLabel = targetLabel ?? target.zh;
   const resolvedCounterLabel = counterLabel ?? row.unit.zh;
   return (
-    <div className="ud-reverse-pk" role="region" aria-label="核对单位 PK">
+    <div className="ud-reverse-pk ds-subcard" role="region" aria-label="核对单位 PK">
       <h3 tabIndex={-1} id={`reverse-counter-pk-title-${row.unit.id}`}>
         核对单位 PK
       </h3>
-      <div className="ud-reverse-pk-sides">
-        <div className="ud-reverse-pk-side">
+      <div className="ud-reverse-pk-sides ds-grid-2">
+        <div className="ud-reverse-pk-side ds-subcard ds-grid-sm">
           <span>A · 本单位</span>
           <Link id={`${id}-target-link`} className="ud-reverse-pk-link" to={`/unit/${target.id}`}>
             <UnitIcon u={target} />
@@ -84,7 +84,7 @@ export function PkSummary({
           </Link>
           <span>{civByEn(targetCiv)?.zh ?? '未选择本单位文明'}</span>
         </div>
-        <div className="ud-reverse-pk-side">
+        <div className="ud-reverse-pk-side ds-subcard ds-grid-sm">
           <span>B · 敌方单位</span>
           <Link id={`${id}-counter-link`} className="ud-reverse-pk-link" to={`/unit/${row.unit.id}`}>
             <UnitIcon u={row.unit} />
@@ -94,7 +94,7 @@ export function PkSummary({
           {buildingsText && <span className="ud-reverse-pk-meta">训练建筑：{buildingsText}</span>}
         </div>
       </div>
-      <p className="ud-reverse-pk-era">
+      <p className="ud-reverse-pk-era ds-row-wrap-between">
         双方时代：{age === null ? `${AGE_ZH[4]}（时代不限时用于核对）` : AGE_ZH[age]}
         <span>自选科技：无</span>
       </p>
@@ -119,7 +119,7 @@ export function PkSummary({
         showReady={showReadyAvailability}
       />
       <p className="ud-reverse-pk-note">PK 会按双方文明效果及现有模型计算，结果与基础目录类别贡献口径不同。</p>
-      <div className="ud-reverse-pk-actions">
+      <div className="ud-reverse-pk-actions ds-wrap">
         {duelHref ? (
           <Link id={`${id}-duel-link`} className="ud-btn ud-reverse-primary" to={duelHref} data-t="reverse-counter-open-duel">
             打开单位 PK

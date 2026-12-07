@@ -13,7 +13,7 @@ export function ToolFooter({ children, related }: { children?: ReactNode; relate
   if (children == null && links.length === 0) return null;
   return (
     <div className="tool-foot">
-      {children != null && children !== false && <div className="tool-foot-notes">{children}</div>}
+      {children != null && children !== false && <div className="tool-foot-notes ds-muted-sm">{children}</div>}
       {links.length > 0 && <ToolRelated label={related?.label} links={links} />}
     </div>
   );

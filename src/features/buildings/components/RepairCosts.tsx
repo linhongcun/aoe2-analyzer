@@ -125,7 +125,7 @@ export function RepairCosts({ facts }: { facts?: RepairCostFacts }) {
               )}
               城镇中心、城门复合体倍率待确认。固定每分钟修复量待确认。
             </p>
-            <div className="community-tool-row">
+            <div className="community-tool-row ds-row-wrap">
               <Link className="community-tool-entry" to={`/civ/${GEORGIANS_EN}`}>
                 {civ}
               </Link>

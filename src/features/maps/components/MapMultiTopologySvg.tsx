@@ -62,9 +62,9 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, spa
     spatialRouteTravel.travel.realSeconds !== null;
 
   return (
-    <section className="map-wb-card map-topo-card" aria-labelledby={headId}>
-      <div className="map-wb-card-head">
-        <h5 id={headId} className="map-wb-card-title">
+    <section className="map-wb-card map-topo-card ds-card ds-stack-md" aria-labelledby={headId}>
+      <div className="map-wb-card-head ds-row-wrap-between">
+        <h5 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="compass" className="ic map-wb-head-ic" />
           交互式 2D 比例拓扑图
         </h5>
@@ -243,9 +243,9 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, spa
 
       {/* 图外相邻双终点摘要条 */}
       {activeCard && primaryRange && secondaryRange && (
-        <div className="map-multi-summary" data-testid="map-multi-summary">
-          <div className="map-multi-summary-head">
-            <span className="map-multi-summary-route">
+        <div className="map-multi-summary ds-stack-md" data-testid="map-multi-summary">
+          <div className="map-multi-summary-head ds-row-wrap-between">
+            <span className="map-multi-summary-route ds-inline-wrap">
               当前路段：我方{roleZh}
               <Icon name="arrow-right" className="ic map-wb-inline-ic" />
               <strong>{activeCard.shortLabelZh}</strong>
@@ -253,21 +253,21 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, spa
             <span className="map-wb-pill map-wb-pill-warn nw">直线下界 · 1 局样本</span>
           </div>
 
-          <div className="map-multi-kpi-grid">
-            <div className="map-multi-kpi-box">
-              <span className="map-multi-kpi-label">{activeCard.isRelic ? '最近圣物下界' : '至任意墙/门'}</span>
+          <div className="map-multi-kpi-grid ds-grid-2">
+            <div className="map-multi-kpi-box ds-surface ds-stack-md">
+              <span className="map-multi-kpi-label ds-field-label">{activeCard.isRelic ? '最近圣物下界' : '至任意墙/门'}</span>
               <span className="map-multi-kpi-val num nw">{formatTiles2(primaryRange[seed])} 格</span>
-              <span className="map-multi-kpi-meta">
+              <span className="map-multi-kpi-meta ds-muted-xs">
                 {seedLabel} · 区间{' '}
                 <span className="num nw">
                   {formatTiles2(primaryRange.min)}–{formatTiles2(primaryRange.max)} 格
                 </span>
               </span>
             </div>
-            <div className="map-multi-kpi-box">
-              <span className="map-multi-kpi-label">{activeCard.isRelic ? '全图最远圣物下界' : '至城门（门对门）'}</span>
+            <div className="map-multi-kpi-box ds-surface ds-stack-md">
+              <span className="map-multi-kpi-label ds-field-label">{activeCard.isRelic ? '全图最远圣物下界' : '至城门（门对门）'}</span>
               <span className="map-multi-kpi-val num nw">{formatTiles2(secondaryRange[seed])} 格</span>
-              <span className="map-multi-kpi-meta">
+              <span className="map-multi-kpi-meta ds-muted-xs">
                 {seedLabel} · 区间{' '}
                 <span className="num nw">
                   {formatTiles2(secondaryRange.min)}–{formatTiles2(secondaryRange.max)} 格
@@ -277,7 +277,7 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, spa
           </div>
 
           {travelOk && spatialRouteTravel?.travel && (
-            <p className="map-multi-travel-note" data-testid="map-multi-travel-note">
+            <p className="map-multi-travel-note ds-row-sm" data-testid="map-multi-travel-note">
               <Icon name="footprints" className="ic map-wb-inline-ic" />
               <span>
                 理论最快直线参考（{scoutName} <span className="num nw">{formatNumber(spatialRouteTravel.travel.outbound.effectiveSpeed!, 2)} 格/秒</span>
@@ -293,7 +293,7 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, spa
       )}
 
       {/* 底部 6 项图例 */}
-      <ul className="map-topo-legend" aria-label="拓扑图图例">
+      <ul className="map-topo-legend ds-wrap ds-list-reset ds-text2-xs" aria-label="拓扑图图例">
         <li>
           <span className="map-topo-swatch map-multi-swatch-self" aria-hidden="true" />
           我方基地（双环）

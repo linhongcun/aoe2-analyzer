@@ -34,7 +34,7 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
               <strong>{row.civZh}</strong>
               <span className="econ-accent"><Num>{fmt2(row.displaySeconds)} 秒</Num></span>
               <span>单人 <Num>{fmt2(row.singleSeconds)} 秒</Num> · 村民秒 <Num>{fmt2(row.villagerSeconds)}</Num></span>
-              <span className="econ-row-actions">
+              <span className="econ-row-actions ds-inline-wrap">
                 <Link to={row.href}>施工验算</Link>
                 {benchmark.key === 'castle' && row.civ === 'Sicilians' && <Link to={constructionHrefWithTc(row.href, '0')}>首座起造对照</Link>}
               </span>
@@ -76,7 +76,7 @@ export default function EconomyConstructionSection({
       ) : constructionPending || !constructionResults ? (
         <DashboardSliceSkeleton label="多人施工工期" />
       ) : (
-        <div className="econ-construction-grid">
+        <div className="econ-construction-grid ds-grid-2">
           {constructionResults.map((result) => <ConstructionBenchmarkCard key={result.benchmark.key} ctx={ctx} result={result} />)}
           {donjon?.row && (
             <EconomyCard title="西西里城楼对照" note="封建替代防御建筑单独展示，不混入常规城堡/箭塔/TC 榜。">
@@ -86,7 +86,7 @@ export default function EconomyConstructionSection({
           )}
         </div>
       )}
-      <div className="econ-building-grid">
+      <div className="econ-building-grid ds-grid-2">
         <EconomyCard title="石料减免" note={<>建筑石料折扣独立展示并标明达峰时代；西西里初始石料 <Num>+100 石</Num> 属开局资源，不在本榜混排；模拟器链接均按 1v1 不含队友加成。</>}>
           <div className="econ-mini-list">
             {stoneRows.map((row) => (

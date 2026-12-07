@@ -45,7 +45,7 @@ function RuleList({ entry, units, unitById, fam }: { entry: TechEffectEntry; uni
       {view.groups.map((group) => (
         <div className="td-browse" key={group.name}>
           <h3 data-t="browse-group">{group.name}</h3>
-          <div className="td-objects" data-t="affect-objects">
+          <div className="td-objects ds-row-wrap" data-t="affect-objects">
             {group.lines.map((line) => (
               <LineChip key={line.members.map((member) => member.u.id).join('-')} g={line} />
             ))}
@@ -55,7 +55,7 @@ function RuleList({ entry, units, unitById, fam }: { entry: TechEffectEntry; uni
       {view.buildings.length > 0 && (
         <div className="td-browse">
           <h3 data-t="browse-group">建筑</h3>
-          <div className="td-objects" data-t="affect-objects">
+          <div className="td-objects ds-row-wrap" data-t="affect-objects">
             {view.buildings.map((building) => (
               <BuildingLink key={building.id} b={building} />
             ))}
@@ -96,7 +96,7 @@ export default function TechAffects({
   const count = listedGroupCount(shown, units, unitById, fam);
   const waiting = !!selected && !trees && civByEn(selected) !== undefined && tech.civs.includes(selected);
   return (
-    <section id="affects" className="td-section" aria-label="作用对象">
+    <section id="affects" className="td-section ds-panel" aria-label="作用对象">
       <h2>作用对象</h2>
       {entries.map((entry) => {
         const body = effectClause(entry.parts, (text) => techEffectText(tech.id, text));

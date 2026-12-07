@@ -36,7 +36,7 @@ export function SteadyStateCard({
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
   return (
     <aside className="cbo-steady" aria-labelledby="cbo-steady-title">
-      <div className="cbo-steady-head">
+      <div className="cbo-steady-head ds-row-wrap">
         <h3 id="cbo-steady-title">落地稳态分民参考</h3>
         {steady && <span className="cbo-pill num nw">共 {steady.requiredTotalVillagers} 人</span>}
       </div>
@@ -47,10 +47,10 @@ export function SteadyStateCard({
       )}
       {steady && pureVils && (
         <>
-          <div className="cbo-res-grid">
+          <div className="cbo-res-grid ds-grid-2">
             {(['food', 'wood', 'gold', 'stone'] as Res[]).map((res) => (
-              <div className={`cbo-res is-${res}`} key={res}>
-                <span className="cbo-res-name">
+              <div className={`ds-inset cbo-res is-${res}`} key={res}>
+                <span className="cbo-res-name ds-inline-sm ds-muted-xs">
                   <StatIcon k={RES_ICON[res]} t={RES_ZH[res]} /> {RES_ZH[res]}
                 </span>
                 <strong className="num nw">{steady.requiredVillagersCeil[res]} 人</strong>
@@ -62,7 +62,7 @@ export function SteadyStateCard({
               </div>
             ))}
           </div>
-          <dl className="cbo-steady-lines">
+          <dl className="cbo-steady-lines ds-grid-sm">
             <div>
               <dt>
                 纯训练基准（<span className="num nw">{draft.dist} 格</span> / 校准农田 <span className="num nw">2 格</span>）
@@ -111,7 +111,7 @@ export function SteadyStateCard({
         </>
       )}
       {dirty && (
-        <p className="cbo-dirty" role="status">
+        <p className="cbo-dirty ds-tone-link" role="status">
           目标已变更，点击重新生成刷新时间线。
         </p>
       )}

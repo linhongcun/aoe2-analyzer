@@ -172,7 +172,7 @@ export function MixedSideEditor({
       <header className="mix-side-head">
         <div className="mix-side-head-main">
           <h2 id={`${prefix}-title`}>
-            <span className={`civ-side-badge is-${side}`}>{side.toUpperCase()} 方</span>
+            <span className={`ds-pill civ-side-badge is-${side}`}>{side.toUpperCase()} 方</span>
             <span>军队</span>
           </h2>
           {civObj && (

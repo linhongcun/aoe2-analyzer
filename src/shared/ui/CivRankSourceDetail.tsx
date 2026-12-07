@@ -123,7 +123,7 @@ export function RankSourceCard({
   return (
     <section className="ucr-source-card" aria-label={label} data-t={testId} data-rank-content={contentKey}>
       <div className="ucr-source-copy">
-        <div className="ucr-source-head">
+        <div className="ucr-source-head ds-wrap">
           <strong>
             <NumWrappedText text={title} />
           </strong>

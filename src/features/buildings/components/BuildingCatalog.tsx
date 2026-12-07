@@ -71,7 +71,7 @@ function unitLine(entry: FamilyEntry, civ: string | null, query: string, context
       noElite,
       inScope: true,
       node: noElite ? (
-        <span className="bd-row-name">
+        <span className="bd-row-name ds-row">
           <UnitLink u={u} />
           <span className="bd-flag" data-state="no-elite">
             无精锐
@@ -179,7 +179,7 @@ export function BuildingCatalog({
 
   if (!lines.length) {
     return (
-      <section className="bd-section" id={id} aria-label={title} data-scope={scope}>
+      <section className="bd-section ds-card" id={id} aria-label={title} data-scope={scope}>
         <h2>{title}</h2>
         <p className="note">{empty}</p>
       </section>
@@ -188,7 +188,7 @@ export function BuildingCatalog({
 
   if (!civ && requestedCivZh && lines.every((line) => !line.inScope)) {
     return (
-      <section className="bd-section" id={id} aria-label={title} data-scope="union">
+      <section className="bd-section ds-card" id={id} aria-label={title} data-scope="union">
         <h2>{title}</h2>
         <p className="note">{requestedCivZh}没有这座建筑，生产条目不适用。</p>
       </section>
@@ -218,10 +218,10 @@ export function BuildingCatalog({
   };
 
   return (
-    <section className="bd-section" id={id} aria-label={title} data-scope={view.scope}>
-      <div className="bd-section-head">
+    <section className="bd-section ds-card" id={id} aria-label={title} data-scope={view.scope}>
+      <div className="bd-section-head ds-wrap">
         <h2>{title}</h2>
-        <p className="bd-count" data-t="catalog-count" data-available={view.available ?? undefined} data-total={view.total} data-shown={shownCount}>
+        <p className="bd-count ds-text2-sm" data-t="catalog-count" data-available={view.available ?? undefined} data-total={view.total} data-shown={shownCount}>
           {civZh ? (
             <>
               {civZh}可用 <span className="num nw">{view.available} 项</span>
@@ -239,7 +239,7 @@ export function BuildingCatalog({
           )}
         </p>
       </div>
-      <div className="bd-find">
+      <div className="bd-find ds-row-wrap">
         <input
           type="search"
           aria-label={`查找${title}的名称或拼音`}
@@ -260,7 +260,7 @@ export function BuildingCatalog({
         )}
       </div>
       {showEmpty && (
-        <div className="bd-empty" data-t="catalog-empty">
+        <div className="bd-empty ds-row-wrap ds-text2-sm" data-t="catalog-empty">
           <p role="status" aria-live="polite">
             {showAllMatches ? (
               <>
@@ -286,7 +286,7 @@ export function BuildingCatalog({
       {groups.map((group) => (
         <div key={group.group} data-t="catalog-group" data-group={group.group}>
           {group.collapsible ? (
-            <div className="bd-group-head">
+            <div className="bd-group-head ds-row-wrap-between">
               <h3>
                 {GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）
               </h3>
@@ -324,7 +324,7 @@ export function BuildingCatalog({
                 : '各文明的独特科技默认收起。在上方选择文明可直接看它的条目，也可以直接搜名称。'}
             </p>
           ) : (
-            <div className="bd-rows">
+            <div className="bd-rows ds-grid-2-sm">
               {group.rows.map((row) => (
                 <CatalogLine key={row.key} row={row} scope={view.scope} civ={civ} />
               ))}
@@ -337,7 +337,7 @@ export function BuildingCatalog({
           <p className="bd-kicker">
             另有 <span className="num nw">{view.unknown.length} 项</span>名单未知，未计入{civZh}可用。
           </p>
-          <div className="bd-rows">
+          <div className="bd-rows ds-grid-2-sm">
             {view.unknown.map((row) => (
               <CatalogLine key={row.key} row={row} scope={view.scope} civ={civ} />
             ))}
@@ -352,14 +352,14 @@ function CatalogLine({ row, scope, civ }: { row: Line; scope: CatalogScope; civ:
   const showFlag = row.membership !== null && (scope === 'all' || row.membership === 'unknown');
   const showOwners = row.group !== 'common' && !!row.owners && !(scope === 'civ' && civ !== null && row.soleOwner === civ);
   return (
-    <div className="bd-row" data-t="catalog-row" data-membership={row.membership ?? 'union'} data-elite={row.noElite ? 'none' : undefined}>
+    <div className="bd-row ds-row-wrap" data-t="catalog-row" data-membership={row.membership ?? 'union'} data-elite={row.noElite ? 'none' : undefined}>
       {row.node}
       {showFlag && row.membership && (
         <span className="bd-flag" data-state={row.membership}>
           {FLAG[row.membership]}
         </span>
       )}
-      {showOwners && <small className="bd-owners">{row.owners}</small>}
+      {showOwners && <small className="bd-owners ds-muted-sm">{row.owners}</small>}
     </div>
   );
 }

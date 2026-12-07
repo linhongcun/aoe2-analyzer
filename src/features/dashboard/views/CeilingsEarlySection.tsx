@@ -35,15 +35,15 @@ function itemActions(item: EarlyUnlockItem): CeilingsAction[] {
 
 function EarlyCard({ item }: { item: EarlyUnlockItem }) {
   return (
-    <li className="ceil-early-card">
-      <div className="ceil-early-head">
+    <li className="ceil-early-card ds-grid">
+      <div className="ceil-early-head ds-row">
         <CeilingsEntityIcon kind={item.kind} pic={item.pic} zh={item.zh} />
         <div className="ceil-row-copy">
-          <div className="ceil-row-titleline">
+          <div className="ceil-row-titleline ds-row-wrap">
             <h3>{item.zh}</h3>
             <span className={`ceil-kind-badge ${item.kind}`}>{KIND_LABEL[item.kind]}</span>
           </div>
-          <div className="ceil-leaders-line">
+          <div className="ceil-leaders-line ds-row-wrap">
             <CeilingsCivChip en={item.civ} />
             <span className="ceil-badge solo">
               提前 <span className="num nw">{item.modeAge - item.earlyAge}</span> 时代
@@ -51,7 +51,7 @@ function EarlyCard({ item }: { item: EarlyUnlockItem }) {
           </div>
         </div>
       </div>
-      <dl className="ceil-early-ages">
+      <dl className="ceil-early-ages ds-grid-2-sm">
         <div>
           <dt>{item.civZh}解锁</dt>
           <dd className="num nw">{AGE_SHORT_ZH[item.earlyAge as keyof typeof AGE_SHORT_ZH]}</dd>
@@ -67,7 +67,7 @@ function EarlyCard({ item }: { item: EarlyUnlockItem }) {
           </dd>
         </div>
       </dl>
-      <p className="ceil-early-note">
+      <p className="ceil-early-note ds-muted-xs">
         通用图鉴时代为{AGE_SHORT_ZH[item.catalogAge as keyof typeof AGE_SHORT_ZH] ?? item.catalogAge}；
         {item.kind === 'tech' ? '点「看文明科技树」可核对提前解锁位置。' : '按全部可用文明中多数派的解锁时代判定。'}
       </p>
@@ -91,8 +91,8 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
   };
 
   return (
-    <section id="thresholds-early" className="dash-topic ceil-topic" aria-labelledby="ceil-early-title">
-      <header className="ceil-topic-head">
+    <section id="thresholds-early" className="dash-topic ceil-topic ds-surface" aria-labelledby="ceil-early-title">
+      <header className="ceil-topic-head ds-grid-sm">
         <p className="ds-kicker">
           <Icon name="database" />
           EARLY UNLOCKS
@@ -102,7 +102,7 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
           <p>直接对比全 56 国科技树与建筑解锁时代自动检出，看看哪些文明能抢先出兵、起楼或升科技。</p>
         </div>
       </header>
-      <div className="ceil-controls">
+      <div className="ceil-controls ds-inset ds-wrap">
         <DashboardAgeSegmented
           label="解锁时代"
           value={String(ageFilter)}
@@ -189,7 +189,7 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
           onChange={setKindFilter}
         />
       </div>
-      <p className="ceil-list-note">
+      <p className="ceil-list-note ds-muted-xs">
         共 <span className="num nw">{items.length}</span> 项：<span className="num nw">{kindCount('building')}</span> 建筑 /{' '}
         <span className="num nw">{kindCount('unit')}</span> 单位 / <span className="num nw">{kindCount('tech')}</span> 科技。点科技详情仅查看通用词条，具体提前时代以文明科技树为准。
       </p>

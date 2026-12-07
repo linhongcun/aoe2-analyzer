@@ -9,15 +9,11 @@
   display: grid;
   gap: var(--space-3);
 }
-
 .win-eco-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3) var(--space-4);
 }
-
 .win-eco-head h3 {
   margin: 0;
   font-family: var(--font-serif);
@@ -25,7 +21,6 @@
   line-height: var(--lh-tight);
   color: var(--color-text);
 }
-
 .win-eco-head p {
   max-width: 720px;
   margin: var(--space-2) 0 0;
@@ -33,50 +28,26 @@
   font-size: var(--fs-xs);
   line-height: 1.6;
 }
-
-.win-eco-cliff .dash-civ-name .ico,
-.win-eco-cliff .dash-civ-name .civ-ic,
-#dash-nogold-eco .dash-civ-name .ico,
-#dash-nogold-eco .dash-civ-name .civ-ic {
+.win-eco-cliff .dash-civ-name .ico, #dash-nogold-eco .dash-civ-name .ico {
   width: 20px;
   height: 20px;
   flex: 0 0 auto;
 }
-
 .win-eco-operands {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-1);
   color: var(--color-text);
   font-size: var(--fs-sm);
 }
-
 .win-eco-operands .ic {
   width: 14px;
   height: 14px;
   color: var(--color-muted);
   flex: 0 0 auto;
 }
-
-.win-delta-good {
-  color: var(--color-good);
-  font-weight: 700;
-}
-
-.win-delta-bad {
-  color: var(--color-bad);
-  font-weight: 700;
-}
-
-.win-delta-flat {
-  color: var(--color-muted);
-  font-weight: 700;
-}
-
-.win-eco-cliff th:nth-child(4) {
-  text-align: center;
-}
-
+.win-delta-good { color: var(--color-good); font-weight: 700; }
+.win-delta-bad { color: var(--color-bad); font-weight: 700; }
+.win-delta-flat { color: var(--color-muted); font-weight: 700; }
+.win-eco-cliff th:nth-child(4) { text-align: center; }
 .win-eco-delta {
   display: grid;
   min-width: 112px;
@@ -94,7 +65,6 @@
   border-radius: var(--radius-pill);
   background: var(--color-control);
 }
-
 .win-bar-zero {
   position: absolute;
   left: 50%;
@@ -107,13 +77,11 @@
   pointer-events: none;
   z-index: 2;
 }
-
 .win-diverging-track.is-flat .win-bar-zero {
   width: 3px;
   height: 10px;
   background: var(--color-muted);
 }
-
 .win-diverging-track .dash-bar-fill {
   position: absolute;
   top: 0;
@@ -122,64 +90,26 @@
   max-width: 50%;
   z-index: 1;
 }
-
 .win-diverging-track .win-bar-fill-bad {
   right: 50%;
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
   background: var(--color-bad);
 }
-
 .win-diverging-track .win-bar-fill-good {
   left: 50%;
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
   background: var(--color-good);
 }
-
-.win-dual-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.nogold-eco-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  align-items: start;
-}
-
-.nogold-eco-col {
-  display: grid;
-  gap: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  min-width: 0;
-}
-
-.nogold-eco-col.gains {
-  border-top: 2px solid var(--color-good);
-}
-
-.nogold-eco-col.drops {
-  border-top: 2px solid var(--color-bad);
-}
-
-.nogold-eco-col-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
+.win-dual-actions { display: inline-flex; }
+.nogold-eco-grid { gap: var(--space-4); align-items: start; }
+.nogold-eco-col { min-width: 0; }
+.nogold-eco-col.gains { border-top: 2px solid var(--color-good); }
+.nogold-eco-col.drops { border-top: 2px solid var(--color-bad); }
 .nogold-eco-col-head h3 {
   margin: 0;
   font-size: var(--fs-body);
   color: var(--color-text);
 }
-
 .nogold-eco-pill {
   display: inline-flex;
   align-items: center;
@@ -190,103 +120,26 @@
   font-weight: 700;
   white-space: nowrap;
 }
-
-.nogold-eco-pill.gains {
-  background: var(--color-good-soft);
-  color: var(--color-good);
-}
-
-.nogold-eco-pill.drops {
-  background: var(--color-bad-soft);
-  color: var(--color-bad);
-}
-
-.nogold-eco-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.nogold-eco-item {
-  display: grid;
-  gap: var(--space-2);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  background: var(--color-surface-2);
-  min-width: 0;
-}
-
-.nogold-eco-item-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.nogold-eco-item-who {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.nogold-eco-item-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-}
-
+.nogold-eco-pill.gains { background: var(--color-good-soft); color: var(--color-good); }
+.nogold-eco-pill.drops { background: var(--color-bad-soft); color: var(--color-bad); }
+.nogold-eco-item { border: 1px solid var(--color-line); min-width: 0; }
+.nogold-eco-item-who { display: inline-flex; min-width: 0; }
 .nogold-eco-boundary {
   margin: 0;
-  border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
   line-height: 1.55;
 }
-
-.nogold-eco-all-wrap {
-  margin-top: var(--space-4);
+.nogold-eco-all-wrap { margin-top: var(--space-4); }
+@media (max-width: 900px) {
+  .nogold-eco-grid { grid-template-columns: 1fr; }
 }
-
-@media (max-width: 1020px) {
-  .nogold-eco-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 760px) {
-  .win-eco-cliff {
-    padding: var(--space-3);
-  }
-
-  .nogold-eco-col {
-    padding: var(--space-3);
-  }
-
-  .nogold-eco-item-bottom {
-    display: grid;
-    gap: var(--space-2);
-  }
-
+@media (max-width: 720px) {
+  .win-eco-cliff, .nogold-eco-col { padding: var(--space-3); }
+  .nogold-eco-item-bottom { display: grid; gap: var(--space-2); }
   .win-dual-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
-
-  .win-dual-actions .dash-action {
-    min-height: 44px;
-    width: 100%;
-  }
+  .win-dual-actions .dash-action { min-height: 44px; width: 100%; }
 }

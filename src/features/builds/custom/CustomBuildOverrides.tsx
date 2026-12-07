@@ -34,9 +34,9 @@ function SmallStepper({
   onChange: (n: number) => void;
 }) {
   return (
-    <div className="cbo-override-item">
-      <span className="cbo-label">{label}</span>
-      <span className="cbo-stepper">
+    <div className="cbo-override-item ds-inset">
+      <span className="cbo-label ds-muted-xs">{label}</span>
+      <span className="cbo-stepper ds-surface">
         <button type="button" aria-label={`${label}减少`} disabled={value <= min} onClick={() => onChange(value - 1)}>
           <Icon name="minus" />
         </button>
@@ -181,7 +181,7 @@ export function CustomBuildOverrides({
 
   return (
     <section className="cbo-overrides" aria-labelledby="cbo-overrides-heading">
-      <div className="cbo-section-head">
+      <div className="cbo-section-head ds-row-wrap">
         <Icon name="filter" />
         <h3 id="cbo-overrides-heading" tabIndex={-1}>
           手动微调（改动即时重算）
@@ -195,7 +195,7 @@ export function CustomBuildOverrides({
           <Icon name="rotate-ccw" /> 恢复引擎推荐值
         </button>
       </div>
-      <div className="cbo-override-grid">
+      <div className="cbo-override-grid ds-grid-2-sm">
         <SmallStepper label="点封建村民" value={fv} min={14} max={40} rec={recommendations.feudalClickVils} onChange={(n) => setScalar('feudalClickVils', n)} />
         {draft.targetAge >= 3 && (
           <SmallStepper label="封建补民" value={fev} min={0} max={15} rec={recommendations.feudalAddedVils} onChange={(n) => setScalar('feudalAddedVils', n)} />
@@ -233,7 +233,7 @@ export function CustomBuildOverrides({
           const bad = actual !== expected;
           return (
             <div className={`cbo-split${bad ? ' is-bad' : ''}`} key={phase}>
-              <span className="cbo-label">{PHASE_ZH[phase]}</span>
+              <span className="cbo-label ds-muted-xs">{PHASE_ZH[phase]}</span>
               {RES4.map((res) => (
                 <label key={res} className="num nw">
                   <span className="cbo-sr-only">{PHASE_ZH[phase]}</span>

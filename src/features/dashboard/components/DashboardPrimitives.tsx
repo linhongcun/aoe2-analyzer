@@ -56,7 +56,7 @@ export function DashboardSliceError({
 
 export function DashboardRankBadge({ rank, tied }: { rank: number; tied: boolean }) {
   return (
-    <span className="dash-rank-badge">
+    <span className="dash-rank-badge ds-inline-sm">
       <span className="num nw">第 {rank}</span>
       {tied && <span className="dash-tied-badge">并列</span>}
     </span>
@@ -229,5 +229,5 @@ export function navalAxisZh(key: NavalAxisKey): string {
 }
 
 export function DashboardListNote({ children }: { children: ReactNode }) {
-  return <p className="dash-list-note">{children}</p>;
+  return <p className="dash-list-note ds-muted-xs">{children}</p>;
 }

@@ -71,10 +71,10 @@ export function CounterGroup({
   const ariaId = groupId(group.category);
   const queryTrees = treesPending || treesError ? null : trees;
   return (
-    <section className="ud-reverse-group" data-reverse-group="" data-t="reverse-counter-group" id={ariaId} tabIndex={-1}>
-      <button type="button" className="ud-reverse-group-toggle" aria-expanded={!collapsed} aria-controls={`${ariaId}-rows`} onClick={onToggle}>
+    <section className="ud-reverse-group ds-surface" data-reverse-group="" data-t="reverse-counter-group" id={ariaId} tabIndex={-1}>
+      <button type="button" className="ud-reverse-group-toggle ds-row-between" aria-expanded={!collapsed} aria-controls={`${ariaId}-rows`} onClick={onToggle}>
         <span>{group.category}</span>
-        <span className="ud-reverse-count">
+        <span className="ud-reverse-count ds-muted-sm">
           本单位该类护甲 <span className="num nw">{group.armor}</span> · <span className="num nw">{group.rows.length} 项</span>
         </span>
         <span className="ud-btn">{collapsed ? '展开' : '收起'}</span>
@@ -113,9 +113,9 @@ export function CounterGroup({
                     <UnitIcon u={row.unit} />
                     <span>
                       <strong>{displayLabel}</strong>
-                      <span className="ud-reverse-unit-sub">
+                      <span className="ud-reverse-unit-sub ds-row-wrap">
                         <small>{row.unit.en}</small>
-                        {buildingsText && <span className="ud-reverse-buildings">{buildingsText}</span>}
+                        {buildingsText && <span className="ud-reverse-buildings ds-text2-xs">{buildingsText}</span>}
                       </span>
                     </span>
                   </Link>

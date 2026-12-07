@@ -26,7 +26,7 @@ function DeltaLine({
   suffix?: string;
 }) {
   return (
-    <li className="ud-core-ext-row">
+    <li className="ud-core-ext-row ds-row-wrap">
       <span className="ud-core-ext-label">{label}</span>{' '}
       <span className="ud-core-ext-val num nw">
         {fmtTrim2(value)}
@@ -82,7 +82,7 @@ function ExtendedRow({ row }: { row: UnitCoreExtendedChange }) {
         return (
           <Fragment key={res}>
             {index > 0 ? ' · ' : null}
-            <span className="ud-core-cost-item">
+            <span className="ud-core-cost-item ds-inline-sm">
               {RK[res] ? <StatIcon k={RK[res]} t="" /> : null}
               <span className="num nw">
                 {fmtTrim2(amount)} {RES_ZH[res] ?? res}
@@ -101,7 +101,7 @@ function Notice({ preview }: { preview: UnitCorePreviewResult }) {
   const age = AGE_SHORT[preview.activeAge] ?? `${preview.activeAge} 时代`;
   if (preview.isZeroChangeEmpty) {
     return (
-      <p className="ud-core-empty" data-t="unit-core-empty">
+      <p className="ud-core-empty ds-row ds-text2-sm" data-t="unit-core-empty">
         <Icon name="info" />
         <span>
           {preview.civZh}在{age}对本单位无已建模的被动属性或造价加成，面板维持基础值。可切换「帝王满科技」查看满配上限。
@@ -112,7 +112,7 @@ function Notice({ preview }: { preview: UnitCorePreviewResult }) {
   }
   if (preview.isAgeAutoOnlyEmpty) {
     return (
-      <p className="ud-core-empty" data-t="unit-core-age-auto-note">
+      <p className="ud-core-empty ds-row ds-text2-sm" data-t="unit-core-age-auto-note">
         <Icon name="info" />
         <span>
           {preview.civZh}在{age}对本单位无额外文明被动或造价加成（以上仅含全文明通用升时代自动变化）。
@@ -133,7 +133,7 @@ export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: Unit
     <div className="ud-core-footer" data-t="unit-core-footer">
       <Notice preview={preview} />
       {hasSources && (
-        <div className="ud-core-sources" data-t="unit-core-sources">
+        <div className="ud-core-sources ds-grid-sm" data-t="unit-core-sources">
           {sources.civPassives.length > 0 && (
             <div className="ud-core-source-row is-civ">
               <strong>文明被动</strong>
@@ -169,7 +169,7 @@ export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: Unit
               <strong>
                 已计入科技（<span className="num nw">{sources.appliedTechs.length} 项</span>）
               </strong>
-              <div className="ud-core-techs">
+              <div className="ud-core-techs ds-wrap">
                 {sources.appliedTechs.map((tech) => (
                   <Link className="ud-core-tech-chip" key={tech.id} to={`/tech/${tech.id}`} title={`${tech.zh}（${tech.en}）`}>
                     <TechIcon t={tech} />
@@ -199,16 +199,16 @@ export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: Unit
             <Icon name="triangle-alert" />
             未计入本面板的实战机制
           </h3>
-          <div className="ud-core-unmodeled-list">
+          <div className="ud-core-unmodeled-list ds-wrap">
             {preview.unmodeled.map((item) => (
-              <span className="ud-core-warn-pill" key={item.pill} title={item.detail}>
+              <span className="ud-core-warn-pill ds-tone-warn" key={item.pill} title={item.detail}>
                 {item.pill}
               </span>
             ))}
           </div>
         </section>
       )}
-      <div className="ud-core-footer-end">
+      <div className="ud-core-footer-end ds-row-between">
         <p>
           {preview.mode === 'custom'
             ? '当前已选配置与下方完整科技模拟器实时同步；累计研究费、跨文明满科技对照与圣物调节见下方。'

@@ -42,14 +42,14 @@ function NavalScoreCell({ score, status, leading, side }: { score: number; statu
   if (status === 'age-locked') {
     return (
       <td className="compare-score-cell">
-        <span className="compare-empty-state">未解锁</span>
+        <span className="compare-empty-state ds-center ds-field-label">未解锁</span>
       </td>
     );
   }
   if (status === 'missing-line') {
     return (
       <td className="compare-score-cell">
-        <span className="compare-empty-state is-nofree">
+        <span className="compare-empty-state is-nofree ds-center ds-field-label">
           <span className="compare-nofree-dash">—</span>
           <span className="compare-nofree-paren">（</span>
           <span className="compare-nofree-label">无此舰种</span>
@@ -84,11 +84,11 @@ export function CompareNavalBoard({ a, b, data, expanded: controlledExpanded, on
   return (
     <div className="compare-board is-naval" data-testid="compare-naval-board">
       <section className="compare-scores" aria-labelledby="compare-scores-title">
-        <div className="compare-scores-head">
+        <div className="compare-scores-head ds-row-wrap-between">
           <h3 id="compare-scores-title">
             海战 <span className="num nw">6</span> 维能力对照
           </h3>
-          <span className="compare-scores-hint">点击任一维度展开当前时代双文明舰船证据</span>
+          <span className="compare-scores-hint ds-muted-xs">点击任一维度展开当前时代双文明舰船证据</span>
         </div>
         <table id="ctab">
           <tbody>
@@ -110,7 +110,7 @@ export function CompareNavalBoard({ a, b, data, expanded: controlledExpanded, on
                     <td>
                       <button type="button" className="compare-axis-btn" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggleAxis(axis.key)}>
                         <span className="compare-axis-name">{axis.zh}</span>
-                        <span className="compare-axis-toggle">
+                        <span className="compare-axis-toggle ds-inline-sm ds-field-label">
                           <span className="compare-axis-toggle-text">{isOpen ? '收起' : '证据'}</span>
                           <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
                         </span>
@@ -139,7 +139,7 @@ export function CompareNavalBoard({ a, b, data, expanded: controlledExpanded, on
           ]}
           label={`${EVAL_AGE_ZH[age]} · 海战 6 轴客观能力模型指数雷达，不是胜率或精确战力`}
         />
-        <p className="compare-legend" data-testid="compare-legend">
+        <p className="compare-legend ds-wrap ds-muted-sm" data-testid="compare-legend">
           <span>
             <span className="compare-swatch compare-swatch-a" aria-hidden="true" />
             琥珀 = 文明 A「{a.zh}」
@@ -149,7 +149,7 @@ export function CompareNavalBoard({ a, b, data, expanded: controlledExpanded, on
             蓝色 = 文明 B「{b.zh}」
           </span>
         </p>
-        <p className="compare-radar-note" data-testid="compare-radar-note">
+        <p className="compare-radar-note ds-muted-xs" data-testid="compare-radar-note">
           {hasEmptyAxis ? (
             <>
               {EVAL_AGE_ZH[age]} · 海战 <span className="num nw">6</span> 维（空轴归 <span className="num nw">0</span>）

@@ -59,8 +59,8 @@ export function ProductionCivSupplySection({
     const invalid = Boolean(validation.fieldErrors.feitoria);
     const count = parseSupplyCount(raw) ?? 0;
     return (
-      <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-        <div className="supply-section-head">
+      <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
             {feitoriaBld ? <BuildingIcon b={feitoriaBld} /> : <Icon name="building-2" />}
             <span>葡萄牙专属 · 大商站供给</span>
@@ -69,7 +69,7 @@ export function ProductionCivSupplySection({
             {invalid ? '待修正座数' : `每座 ${rates.population} 人口 · 四资源外供`}
           </span>
         </div>
-        <div className="supply-grid-2">
+        <div className="supply-grid-2 ds-grid-2">
           <div className="production-field">
             <label htmlFor="production-supply-feitoria">
               大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）
@@ -86,23 +86,23 @@ export function ProductionCivSupplySection({
               onChange={(feitoria) => patchCiv({ feitoria })}
             />
             {invalid && (
-              <p className="production-field-error supply-field-error" id="production-supply-feitoria-error">
+              <p className="production-field-error supply-field-error ds-row" id="production-supply-feitoria-error">
                 <Icon name="triangle-alert" />
                 <span>{SUPPLY_COUNT_ERRORS.feitoria}</span>
               </p>
             )}
           </div>
-          <div className="supply-civ-note-box">
+          <div className="supply-civ-note-box ds-subcard">
             <strong>单座人口与条件</strong>
             <p className="note">
               仅帝王时代可用；每座占 <span className="num nw">{rates.population} 人口</span>，独立计入供给总人口，不并入所需村民数。
             </p>
           </div>
         </div>
-        <div className="feitoria-rates-grid">
+        <div className="feitoria-rates-grid ds-grid-2">
           {LEDGER_RESOURCE_ORDER.map((res) => (
-            <div key={res} className="supply-fact-card">
-              <span className="supply-fact-label">
+            <div key={res} className="supply-fact-card ds-subcard">
+              <span className="supply-fact-label ds-inline-sm ds-muted-xs">
                 <StatIcon k={RK[res] ?? ''} t="" />
                 {RES_ZH[res]}
               </span>
@@ -134,8 +134,8 @@ export function ProductionCivSupplySection({
       else patchCiv({ vineyards: nextChecked });
     };
     return (
-      <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-        <div className="supply-section-head">
+      <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
             {tech ? <TechIcon t={tech} /> : <Icon name="info" />}
             <span>勃艮第专属 · 勃艮第葡萄园</span>
@@ -199,8 +199,8 @@ export function ProductionCivSupplySection({
     };
     const tierHeadLabel = tierState.tierIndex === 0 ? tierState.tierLabel : `${tierState.tierLabel}档位`;
     return (
-      <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-        <div className="supply-section-head">
+      <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
             {tech ? <TechIcon t={tech} /> : <Icon name="info" />}
             <span>越南专属 · 纸币（伐木副产黄金）</span>
@@ -225,10 +225,10 @@ export function ProductionCivSupplySection({
             ）{mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
           </span>
         </label>
-        <div className="papermoney-tiers" data-testid="supply-papermoney-tiers">
+        <div className="papermoney-tiers ds-grid-2" data-testid="supply-papermoney-tiers">
           {tierState.tiers.map((tier) => (
-            <div key={tier.label} className={`supply-fact-card papermoney-tier${tier.active ? ' is-current' : ''}`}>
-              <span className="supply-fact-label">
+            <div key={tier.label} className={`ds-subcard supply-fact-card papermoney-tier${tier.active ? ' is-current' : ''}`}>
+              <span className="supply-fact-label ds-inline-sm ds-muted-xs">
                 {tier.label}
                 {tier.active && <small> · 当前</small>}
               </span>
@@ -279,8 +279,8 @@ export function ProductionCivSupplySection({
     const pastureBld = ctx.core.buildingById[p.building];
     const herder = p.herders.female;
     return (
-      <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-        <div className="supply-section-head">
+      <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
             {pastureBld ? <BuildingIcon b={pastureBld} /> : <Icon name="info" />}
             <span>契丹牧场 · 口径说明与固定数据</span>
@@ -292,21 +292,21 @@ export function ProductionCivSupplySection({
         <p className="supply-civ-banner is-warn" data-testid="supply-pasture-notice">
           契丹以牧场取代农田。因双人共用周转、动物游走与任务切换损耗尚缺客户端稳态实测，当前食物所需人数维持基础农田模型估算，暂不自动定量替代，绝不输出双人线性翻倍实收。
         </p>
-        <div className="pasture-facts-grid" data-testid="supply-pasture-facts">
-          <div className="supply-fact-card">
-            <span className="supply-fact-label">建造费用</span>
+        <div className="pasture-facts-grid ds-grid-2" data-testid="supply-pasture-facts">
+          <div className="supply-fact-card ds-subcard">
+            <span className="supply-fact-label ds-inline-sm ds-muted-xs">建造费用</span>
             <strong className="num nw">{p.cost.Wood ?? 0} 木</strong>
           </div>
-          <div className="supply-fact-card">
-            <span className="supply-fact-label">同时工作</span>
+          <div className="supply-fact-card ds-subcard">
+            <span className="supply-fact-label ds-inline-sm ds-muted-xs">同时工作</span>
             <strong className="num nw">最多 {p.maxWorkers} 人</strong>
           </div>
-          <div className="supply-fact-card">
-            <span className="supply-fact-label">牧工工作率</span>
+          <div className="supply-fact-card ds-subcard">
+            <span className="supply-fact-label ds-inline-sm ds-muted-xs">牧工工作率</span>
             <strong className="num nw">{herder.workRate} / 秒</strong>
           </div>
-          <div className="supply-fact-card">
-            <span className="supply-fact-label">携带 / 移速</span>
+          <div className="supply-fact-card ds-subcard">
+            <span className="supply-fact-label ds-inline-sm ds-muted-xs">携带 / 移速</span>
             <strong className="num nw">
               {herder.carry} 食 · {herder.speed} 格/秒
             </strong>

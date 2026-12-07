@@ -7,14 +7,8 @@
   margin: 12px 0;
   min-width: 0;
 }
-.contact-summary h3 {
-  margin: 0 0 10px;
-}
-.contact-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 8px;
-}
+.contact-summary h3 { margin: 0 0 10px; }
+.contact-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .contact-card {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -23,25 +17,11 @@
   min-width: 0;
   padding: 10px;
 }
-.contact-card h4 {
-  margin: 0 0 4px;
-}
-.contact-summary p {
-  overflow-wrap: anywhere;
-  margin: 4px 0;
-}
-.contact-summary > p {
-  margin-top: 8px;
-}
+.contact-card h4 { margin: 0 0 4px; }
+.contact-summary p { overflow-wrap: anywhere; margin: 4px 0; }
+.contact-summary > p { margin-top: 8px; }
 .contact-depth-badge {
-  display: inline-flex;
-  align-items: center;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-link-soft);
-  color: var(--color-link);
-  font-size: var(--fs-xs);
-  font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
 }
@@ -56,10 +36,7 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
-.contact-trample-detail {
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-}
+.contact-trample-detail { color: var(--color-text-2); font-size: var(--fs-xs); }
 .contact-trample-sub {
   margin: var(--space-1) 0 var(--space-2);
   padding-left: var(--space-2);
@@ -67,11 +44,8 @@
   color: var(--color-text-2);
   font-size: var(--fs-xs);
 }
-.contact-trample-sub.is-neutral {
-  border-left-color: var(--color-border);
-}
-#duel .contact-summary .contact-trample-badge,
-.contact-summary .contact-trample-badge {
+.contact-trample-sub.is-neutral { border-left-color: var(--color-border); }
+#duel .contact-summary .contact-trample-badge, .contact-summary .contact-trample-badge {
   display: inline-flex;
   align-items: center;
   padding: 2px var(--space-2);
@@ -83,8 +57,7 @@
   line-height: 1.35;
   white-space: nowrap;
 }
-#duel .contact-summary .contact-trample-badge.is-neutral,
-.contact-summary .contact-trample-badge.is-neutral {
+#duel .contact-summary .contact-trample-badge.is-neutral, .contact-summary .contact-trample-badge.is-neutral {
   background: var(--color-tag);
   color: var(--color-muted);
 }

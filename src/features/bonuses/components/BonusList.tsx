@@ -87,11 +87,11 @@ function Segment({
     buttons[next]?.focus();
   };
   return (
-    <div className="bon-line">
-      <span className="bon-k" aria-hidden="true">
+    <div className="bon-line ds-row">
+      <span className="bon-k ds-muted-sm" aria-hidden="true">
         {label}
       </span>
-      <div className="bon-seg" role="radiogroup" aria-label={label} onKeyDown={onKey}>
+      <div className="bon-seg ds-row" role="radiogroup" aria-label={label} onKeyDown={onKey}>
         {options.map((option) => {
           const on = value === option.value;
           return (
@@ -174,7 +174,7 @@ export default function BonusList() {
         }}
       />
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : { role: 'search' as const, 'aria-label': '筛选文明加成' })}>
-        <div className="bon-filter-main" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>
+        <div className="bon-filter-main ds-row" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>
           <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索加成或文明（中/英）" />
           <div className="bon-jump-wrap">
             <CivPicker
@@ -191,8 +191,8 @@ export default function BonusList() {
             />
           </div>
         </div>
-        <div className="bon-filter-segs">
-          <div className="bon-seg-scroll">
+        <div className="bon-filter-segs ds-row">
+          <div className="bon-seg-scroll ds-row">
             <Segment label="类别" value={cat} onChange={setCat} options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))} />
             <Segment
               label="计入"

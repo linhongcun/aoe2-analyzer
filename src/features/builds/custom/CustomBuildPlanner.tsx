@@ -119,7 +119,7 @@ export default function CustomBuildPlanner({
   return (
     <div className="cbo" data-civ={draft.civ}>
       {planner.marketLimit.invalid && planner.marketLimit.alertTitle && (
-        <div className="cbo-banner is-alert" role="alert">
+        <div className="cbo-banner is-alert ds-row" role="alert">
           <Icon name="circle-alert" />
           <div>
             <strong>{planner.marketLimit.alertTitle}</strong>
@@ -128,7 +128,7 @@ export default function CustomBuildPlanner({
         </div>
       )}
       {!planner.marketLimit.invalid && hasInvalidHorizon && (
-        <div className="cbo-banner is-alert" role="alert" data-testid="cbo-horizon-alert">
+        <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
           <div>
             <strong>推演观察终点参数有误</strong>
@@ -137,7 +137,7 @@ export default function CustomBuildPlanner({
         </div>
       )}
       {planner.recalcNotice && (
-        <div className="cbo-banner is-link" role="status">
+        <div className="cbo-banner is-link ds-row" role="status">
           <Icon name="info" />
           <span>
             <strong>已按当前版本重新计算较早收藏</strong> — 「{planner.recalcNotice.name}」保存于较早版本，已按当前数据（
@@ -147,23 +147,23 @@ export default function CustomBuildPlanner({
         </div>
       )}
       {planner.notices.length > 0 && (
-        <div className="cbo-banner is-link" role="status">
+        <div className="cbo-banner is-link ds-row" role="status">
           <Icon name="info" />
           <span>分享链接已自动容错修正：{planner.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。</span>
         </div>
       )}
       {planner.statusMessage && (
-        <p className="cbo-status-line" role="status">
+        <p className="cbo-status-line ds-tone-link" role="status">
           {planner.statusMessage}
         </p>
       )}
       <CustomBuildPresets disabled={planner.isSolving} onApply={planner.applyPreset} />
-      <div className="cbo-adv-presets" aria-label="进阶实战示例">
+      <div className="cbo-adv-presets ds-grid-2-sm" aria-label="进阶实战示例">
         {ADVANCED_CUSTOM_PRESETS.map((preset) => (
           <button
             key={preset.id}
             type="button"
-            className="cbo-preset"
+            className="cbo-preset ds-subcard"
             data-preset={preset.id}
             disabled={planner.isSolving}
             onClick={() => planner.applyPreset(preset)}
@@ -176,7 +176,7 @@ export default function CustomBuildPlanner({
           <button
             key={preset.id}
             type="button"
-            className="cbo-preset"
+            className="cbo-preset ds-subcard"
             data-macro-preset={preset.id}
             disabled={planner.isSolving}
             onClick={() => handleApplyMacroPreset(preset.id)}

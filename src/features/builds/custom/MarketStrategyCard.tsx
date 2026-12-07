@@ -116,7 +116,7 @@ export function MarketStrategyCard({
 
   return (
     <section className="cbo-card cbo-mkt-card" aria-labelledby="cbo-mkt-title">
-      <div className="cbo-card-head">
+      <div className="cbo-card-head ds-row-wrap">
         <Icon name="store" />
         <h3 id="cbo-mkt-title">市场策略</h3>
         <span className="cbo-pill num nw">{feeText}</span>
@@ -126,7 +126,7 @@ export function MarketStrategyCard({
         <span className="num nw">100</span>，买 <span className="num nw">+2</span> / 卖 <span className="num nw">-2</span>）。
       </p>
 
-      <div className="cbo-mkt-grid" role="radiogroup" aria-label="市场策略" onKeyDown={radioKeyboard}>
+      <div className="cbo-mkt-grid ds-grid-2" role="radiogroup" aria-label="市场策略" onKeyDown={radioKeyboard}>
         {strategyCards.map((opt) => (
           <button
             key={opt.id}
@@ -134,7 +134,7 @@ export function MarketStrategyCard({
             role="radio"
             aria-checked={market.strategy === opt.id}
             disabled={opt.disabled}
-            className={`cbo-mkt-opt${market.strategy === opt.id ? ' is-on' : ''}`}
+            className={`ds-surface cbo-mkt-opt${market.strategy === opt.id ? ' is-on' : ''}`}
             onClick={() => pickStrategy(opt.id)}
           >
             <strong>{opt.title}</strong>
@@ -144,7 +144,7 @@ export function MarketStrategyCard({
       </div>
 
       {market.strategy !== 'none' && (
-        <div className="cbo-mkt-status" role="status">
+        <div className="cbo-mkt-status ds-row" role="status">
           <Icon name="info" />
           <div>
             <strong>已自动补建市场并锁定成交前置</strong>
@@ -157,9 +157,9 @@ export function MarketStrategyCard({
       )}
 
       {market.strategy === 'buy-stone-castle' && (
-        <div className="cbo-mkt-sub">
-          <span className="cbo-label">买石手数</span>
-          <span className="cbo-stepper" data-label="买石手数">
+        <div className="cbo-mkt-sub ds-row-wrap">
+          <span className="cbo-label ds-muted-xs">买石手数</span>
+          <span className="cbo-stepper ds-surface" data-label="买石手数">
             <button
               type="button"
               aria-label="买石手数减少"
@@ -182,10 +182,10 @@ export function MarketStrategyCard({
       )}
 
       {market.strategy === 'sell-stone-fast-castle' && (
-        <div className="cbo-mkt-sub">
-          <div className="cbo-mkt-sub-pair">
-            <span className="cbo-label">卖出石料</span>
-            <span className="cbo-stepper" data-label="卖出石料手数">
+        <div className="cbo-mkt-sub ds-row-wrap">
+          <div className="cbo-mkt-sub-pair ds-row">
+            <span className="cbo-label ds-muted-xs">卖出石料</span>
+            <span className="cbo-stepper ds-surface" data-label="卖出石料手数">
               <button
                 type="button"
                 aria-label="卖出石料手数减少"
@@ -205,9 +205,9 @@ export function MarketStrategyCard({
               </button>
             </span>
           </div>
-          <div className="cbo-mkt-sub-pair">
-            <span className="cbo-label">补买食物</span>
-            <span className="cbo-stepper" data-label="补买食物手数">
+          <div className="cbo-mkt-sub-pair ds-row">
+            <span className="cbo-label ds-muted-xs">补买食物</span>
+            <span className="cbo-stepper ds-surface" data-label="补买食物手数">
               <button
                 type="button"
                 aria-label="补买食物手数减少"
@@ -231,9 +231,9 @@ export function MarketStrategyCard({
       )}
 
       {market.strategy === 'custom' && (
-        <div className="cbo-mkt-orders">
+        <div className="cbo-mkt-orders ds-grid-sm">
           {orders.map((order, idx) => (
-            <div className={`cbo-mkt-row${limitCheck.invalid ? ' is-bad' : ''}`} key={idx}>
+            <div className={`ds-surface-2 ds-row cbo-mkt-row${limitCheck.invalid ? ' is-bad' : ''}`} key={idx}>
               <select
                 className="cbo-mkt-timing"
                 aria-label={`交易批次 ${idx + 1} 时机`}
@@ -270,7 +270,7 @@ export function MarketStrategyCard({
                   </option>
                 ))}
               </select>
-              <span className="cbo-stepper" data-label={`交易批次 ${idx + 1} 手数`}>
+              <span className="cbo-stepper ds-surface" data-label={`交易批次 ${idx + 1} 手数`}>
                 <button
                   type="button"
                   aria-label={`交易批次 ${idx + 1} 手数减少`}
@@ -303,7 +303,7 @@ export function MarketStrategyCard({
               {limitCheck.inlineError}
             </p>
           )}
-          <div className="cbo-mkt-foot">
+          <div className="cbo-mkt-foot ds-row-wrap-between">
             <span className="cbo-pill num nw">
               已配 {limitCheck.itemCount}/4 项 · 合计 {limitCheck.totalLots}/10 手
             </span>

@@ -42,19 +42,19 @@ function itemActions(item: RangeBreakerItem): CeilingsAction[] {
 function RangeRow({ item }: { item: RangeBreakerItem }) {
   return (
     <li className="ceil-range-row" data-entity={item.entityKind}>
-      <div className="ceil-row-main">
+      <div className="ceil-row-main ds-row">
         <CeilingsEntityIcon kind={item.entityKind} pic={item.pic} zh={item.zh} />
         <div className="ceil-row-copy">
-          <div className="ceil-row-titleline">
+          <div className="ceil-row-titleline ds-row-wrap">
             <h3>{item.zh}</h3>
             <span className={`ceil-kind-badge ${item.category}`}>{CATEGORY_LABEL[item.category]}</span>
             {item.isMonkConversionRange && (
-              <span className="ceil-warn-badge">
+              <span className="ceil-warn-badge ds-pill ds-tone-warn">
                 <Icon name="triangle-alert" /> 招降射程
               </span>
             )}
           </div>
-          <div className="ceil-leaders-line">
+          <div className="ceil-leaders-line ds-row-wrap">
             <CeilingsCivChips civs={item.leaders} />
             <CeilingsLeaderMeta leaders={item.leaders} totalCivs={item.totalCivs} />
           </div>
@@ -62,7 +62,7 @@ function RangeRow({ item }: { item: RangeBreakerItem }) {
       </div>
       <div className="ceil-range-figure">
         <CeilingsValue value={item.maxRng} unit="射程" />
-        <div className="ceil-range-diffs">
+        <div className="ceil-range-diffs ds-wrap ds-text2-xs">
           <span>
             比常见值 <strong className="num nw">{fmtPlus(item.diffMode)}</strong>
           </span>
@@ -70,7 +70,7 @@ function RangeRow({ item }: { item: RangeBreakerItem }) {
             比白板 <strong className="num nw">{fmtPlus(item.diffBase)}</strong>
           </span>
         </div>
-        <p className="ceil-range-base">
+        <p className="ceil-range-base ds-muted-xs">
           常见射程 <span className="num nw">{item.modeRng}</span> · 白板射程 <span className="num nw">{item.baseRng}</span>
         </p>
       </div>
@@ -106,8 +106,8 @@ export default function CeilingsRangeSection({
   const castleCount = cachedCounts[3];
 
   return (
-    <section id="thresholds-range" className="dash-topic ceil-topic" aria-labelledby="ceil-range-title">
-      <header className="ceil-topic-head">
+    <section id="thresholds-range" className="dash-topic ceil-topic ds-surface" aria-labelledby="ceil-range-title">
+      <header className="ceil-topic-head ds-grid-sm">
         <p className="ds-kicker">
           <Icon name="crosshair" />
           RANGE BREAKERS
@@ -117,7 +117,7 @@ export default function CeilingsRangeSection({
           <p>同代满科技下，射程比多数文明更远、且只有少数文明做得到的单位与防御建筑。</p>
         </div>
       </header>
-      <div className="ceil-controls">
+      <div className="ceil-controls ds-inset ds-wrap">
         <DashboardAgeSegmented
           label="时代"
           value={String(age)}
@@ -163,12 +163,12 @@ export default function CeilingsRangeSection({
           ]}
           onChange={onCategoryChange}
         />
-        <label className="ceil-check">
+        <label className="ceil-check ds-row ds-text2-sm">
           <input type="checkbox" checked={showLowerForms} onChange={(event) => onShowLowerFormsChange(event.currentTarget.checked)} />
           <span>显示同兵线低阶形态</span>
         </label>
       </div>
-      <p className="ceil-list-note">
+      <p className="ceil-list-note ds-muted-xs">
         当前{showLowerForms ? '展开' : '按兵线合并'} <span className="num nw">{items.length}</span> 条；仅收录满科射程超过常见值、且领先文明不到一半（最多{' '}
         <span className="num nw">6</span> 国）的条目。
       </p>

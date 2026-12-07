@@ -57,9 +57,9 @@ export function MapOpenTopologySvg({ model, layout, seed, seedLabel }: MapOpenTo
   return (
     <div className="map-wb-spatial-grid map-open-spatial-grid" data-testid="map-open-spatial-section">
       {/* 左卡：2D 开放空间比例拓扑示意 */}
-      <section className="map-wb-card map-topo-card" aria-labelledby={`map-topo-head-${model.mapId}`}>
-        <div className="map-wb-card-head">
-          <h5 id={`map-topo-head-${model.mapId}`} className="map-wb-card-title">
+      <section className="map-wb-card map-topo-card ds-card ds-stack-md" aria-labelledby={`map-topo-head-${model.mapId}`}>
+        <div className="map-wb-card-head ds-row-wrap-between">
+          <h5 id={`map-topo-head-${model.mapId}`} className="map-wb-card-title ds-row-sm ds-title-sm">
             <Icon name="compass" className="ic map-wb-head-ic" />
             2D 开放空间比例拓扑示意
           </h5>
@@ -173,7 +173,7 @@ export function MapOpenTopologySvg({ model, layout, seed, seedLabel }: MapOpenTo
           </svg>
         </div>
 
-        <ul className="map-topo-legend" aria-label="开放图拓扑图图例">
+        <ul className="map-topo-legend ds-wrap ds-list-reset ds-text2-xs" aria-label="开放图拓扑图图例">
           <li>
             <span className="map-topo-swatch map-topo-swatch-forest" aria-hidden="true" />
             零散林团（非封闭）
@@ -204,9 +204,9 @@ export function MapOpenTopologySvg({ model, layout, seed, seedLabel }: MapOpenTo
       </section>
 
       {/* 右卡：开放空间几何速览 */}
-      <section className="map-wb-card map-open-geo-card" aria-labelledby="map-open-geo-head" data-testid="map-open-geometry-card">
-        <div className="map-wb-card-head">
-          <h5 id="map-open-geo-head" className="map-wb-card-title">
+      <section className="map-wb-card map-open-geo-card ds-card ds-stack-md" aria-labelledby="map-open-geo-head" data-testid="map-open-geometry-card">
+        <div className="map-wb-card-head ds-row-wrap-between">
+          <h5 id="map-open-geo-head" className="map-wb-card-title ds-row-sm ds-title-sm">
             <Icon name="map" className="ic map-wb-head-ic" />
             开放空间几何速览
           </h5>
@@ -217,31 +217,31 @@ export function MapOpenTopologySvg({ model, layout, seed, seedLabel }: MapOpenTo
           {model.name}为经典开放地形，开局零预置石墙与城门，不含隔墙射程覆盖判定。下方关键距离随顶部样本档位（偏近 / 典型 / 偏远）同步刷新。
         </p>
 
-        <div className="map-open-kpi-stack">
+        <div className="map-open-kpi-stack ds-stack-md">
           <div className="map-open-kpi-focus">
-            <div className="map-open-kpi-label">双方 TC 占地边缘直线下界（{seedLabel}档）</div>
+            <div className="map-open-kpi-label ds-field-label">双方 TC 占地边缘直线下界（{seedLabel}档）</div>
             <div className="map-open-kpi-focus-val num nw">{layout.tcEdgeTiles.toFixed(2)} 格</div>
-            <div className="map-open-kpi-meta">
+            <div className="map-open-kpi-meta ds-muted-xs">
               三档区间 <span className="num nw">{tcRange ? `${tcRange.min.toFixed(2)}–${tcRange.max.toFixed(2)} 格` : '66.22–73.00 格'}</span> · 中心距{' '}
               <span className="num nw">71.84 / 72.78 / 77.10 格</span>
             </div>
           </div>
 
-          <div className="map-open-kpi-pair">
-            <div className="map-open-kpi-box">
-              <div className="map-open-kpi-label map-open-inline-label">
+          <div className="map-open-kpi-pair ds-grid-2">
+            <div className="map-open-kpi-box ds-subcard">
+              <div className="map-open-kpi-label map-open-inline-label ds-field-label ds-inline-wrap">
                 <span>主金</span>
                 <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                 <span>备用金转场</span>
               </div>
               <div className="map-open-kpi-val num nw">{layout.relocateTiles.toFixed(2)} 格</div>
-              <div className="map-open-kpi-meta">
+              <div className="map-open-kpi-meta ds-muted-xs">
                 区间 <span className="num nw">{relocRange ? `${relocRange.min.toFixed(2)}–${relocRange.max.toFixed(2)} 格` : '20.10–32.14 格'}</span>
               </div>
             </div>
 
-            <div className="map-open-kpi-box">
-              <div className="map-open-kpi-label map-open-inline-label">
+            <div className="map-open-kpi-box ds-subcard">
+              <div className="map-open-kpi-label map-open-inline-label ds-field-label ds-inline-wrap">
                 <span>TC</span>
                 <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                 <span>主金 / 最近林缘</span>
@@ -249,14 +249,14 @@ export function MapOpenTopologySvg({ model, layout, seed, seedLabel }: MapOpenTo
               <div className="map-open-kpi-val num nw">
                 {layout.mainGoldTiles.toFixed(2)} / {woodCur !== null ? woodCur.toFixed(2) : '9.74'} 格
               </div>
-              <div className="map-open-kpi-meta">
+              <div className="map-open-kpi-meta ds-muted-xs">
                 林缘按 <span className="num nw">≥ 10 格</span>连通木测
               </div>
             </div>
           </div>
         </div>
 
-        <ul className="map-open-facts">
+        <ul className="map-open-facts ds-surface-2 ds-stack-md ds-list-reset ds-text2-xs">
           <li>
             <strong>零预置石墙与城门：</strong>开局无围墙封闭，须主动侦察高地与资源朝向并规划围家布防。
           </li>
@@ -271,19 +271,19 @@ export function MapOpenTopologySvg({ model, layout, seed, seedLabel }: MapOpenTo
         </ul>
 
         {goldSamplesGroup && (
-          <div className="map-open-axis-box" data-testid="map-open-gold-axis">
-            <div className="map-open-axis-head">
+          <div className="map-open-axis-box ds-surface ds-stack-md" data-testid="map-open-gold-axis">
+            <div className="map-open-axis-head ds-row-wrap-between">
               <span className="map-open-axis-title">
                 <span className="num nw">{goldSamplesGroup.samples.length}</span> 出生位主金前/背轴向参照
               </span>
               <span className="map-wb-pill map-wb-pill-warn nw">非概率 · 待校准</span>
             </div>
-            <div className="map-open-axis-chips">
+            <div className="map-open-axis-chips ds-wrap">
               {goldSamplesGroup.samples.map((s) => {
                 const signed = s.axialProjectionTiles > 0 ? `+${s.axialProjectionTiles.toFixed(2)}` : s.axialProjectionTiles.toFixed(2);
                 const isFwd = s.classification === 'forward';
                 return (
-                  <span key={`${s.matchId}:${s.slot}`} className={`map-open-axis-chip ${isFwd ? 'is-forward' : 'is-back'} nw`}>
+                  <span key={`${s.matchId}:${s.slot}`} className={`ds-inline-sm map-open-axis-chip ${isFwd ? 'is-forward' : 'is-back'} nw`}>
                     <span className="num nw">
                       {s.slot} {signed} 格
                     </span>{' '}

@@ -18,7 +18,7 @@ function PositiveBonusIcon({ spec, core }: { spec: PositiveBonusIconSpec | null;
     content = <Icon name={spec.icon} />;
   }
   return (
-    <span className="ud-counter-icon" aria-hidden="true">
+    <span className="ud-counter-icon ds-surface ds-center" aria-hidden="true">
       {content}
     </span>
   );
@@ -42,28 +42,28 @@ export function CounterSummaryCards({
   onJumpToKnightCase: () => void;
 }) {
   return (
-    <div className="ud-counter-summary" data-t="counter-summary-cards">
-      <section className="ud-counter-card is-positive" aria-labelledby="ud-counter-positive-title" data-t="counter-positive-card">
-        <div className="ud-counter-card-heading">
+    <div className="ud-counter-summary ds-grid-2" data-t="counter-summary-cards">
+      <section className="ud-counter-card is-positive ds-surface" aria-labelledby="ud-counter-positive-title" data-t="counter-positive-card">
+        <div className="ud-counter-card-heading ds-wrap">
           <h3 id="ud-counter-positive-title">
             <Icon name="check" /> 适于压制
           </h3>
           <span>正向类别加成</span>
         </div>
         {targetId === 331 && (
-          <p className="ud-counter-special" role="note">
+          <p className="ud-counter-special ds-muted-sm" role="note">
             按已核同的展开攻击字段列出。
           </p>
         )}
         {positive.items.length > 0 ? (
-          <ul className="ud-counter-positive-list">
+          <ul className="ud-counter-positive-list ds-list-reset">
             {positive.items.map((item) => (
               <li key={item.category} className="ud-counter-positive-item" data-t="counter-positive-item">
                 <PositiveBonusIcon spec={item.icon} core={core} />
                 <span className="ud-counter-item-copy">
                   <strong>
                     {item.category}
-                    {item.akaNote && <span className="ud-counter-aka">{item.akaNote}</span>}
+                    {item.akaNote && <span className="ud-counter-aka ds-pill">{item.akaNote}</span>}
                   </strong>
                   <small>{item.reason}</small>
                 </span>
@@ -75,7 +75,7 @@ export function CounterSummaryCards({
             ))}
           </ul>
         ) : (
-          <div className="ud-counter-empty" data-t="counter-positive-empty">
+          <div className="ud-counter-empty ds-subcard" data-t="counter-positive-empty">
             <p>
               <strong>基础目录无额外类别攻击加成</strong>
             </p>
@@ -83,7 +83,7 @@ export function CounterSummaryCards({
           </div>
         )}
         {positive.remainingCount > 0 && (
-          <button type="button" className="ud-counter-inline-action" data-t="counter-positive-more" onClick={onJumpToBonusBasis}>
+          <button type="button" className="ud-counter-inline-action ds-row-between" data-t="counter-positive-more" onClick={onJumpToBonusBasis}>
             <span>
               另有 <span className="num nw">{positive.remainingCount} 项</span>加成，见下方完整依据
             </span>
@@ -91,39 +91,39 @@ export function CounterSummaryCards({
           </button>
         )}
         {positive.items.length === 0 && positive.hasNegative && (
-          <button type="button" className="ud-counter-inline-action" data-t="counter-negative-jump" onClick={onJumpToBonusBasis}>
+          <button type="button" className="ud-counter-inline-action ds-row-between" data-t="counter-negative-jump" onClick={onJumpToBonusBasis}>
             <span>{detailsOpen ? '含负向类别修正，见下方攻击加成表' : '含负向类别修正，展开完整依据查看'}</span>
             <Icon name={detailsOpen ? 'chevron-down' : 'chevron-right'} />
           </button>
         )}
       </section>
 
-      <section className="ud-counter-card is-threat" aria-labelledby="ud-counter-threat-title" data-t="counter-threat-card">
-        <div className="ud-counter-card-heading">
+      <section className="ud-counter-card is-threat ds-surface" aria-labelledby="ud-counter-threat-title" data-t="counter-threat-card">
+        <div className="ud-counter-card-heading ds-wrap">
           <h3 id="ud-counter-threat-title">
             <Icon name="circle-alert" /> 需要警惕
           </h3>
           <span>反向类别贡献</span>
         </div>
         {targetId === 331 && (
-          <p className="ud-counter-special" role="note">
+          <p className="ud-counter-special ds-muted-sm" role="note">
             仅针对目录打包护甲，不代表展开态。
           </p>
         )}
         {threats.items.length > 0 ? (
-          <ul className="ud-counter-threat-list">
+          <ul className="ud-counter-threat-list ds-list-reset">
             {threats.items.map((item) => {
               const uniqueCiv = item.uniqueCivEn ? (civByEn(item.uniqueCivEn)?.zh ?? item.uniqueCivEn) : null;
               return (
                 <li key={`${item.rootId}:${item.unit.id}`} className="ud-counter-threat-item">
                   <Link className="ud-counter-threat-link" data-t="counter-threat-link" to={`/unit/${item.unit.id}`}>
-                    <span className="ud-counter-icon" aria-hidden="true">
+                    <span className="ud-counter-icon ds-surface ds-center" aria-hidden="true">
                       <UnitIcon u={item.unit} />
                     </span>
                     <span className="ud-counter-item-copy">
                       <strong>
                         {item.label}
-                        {uniqueCiv && <span className="ud-counter-unique">{uniqueCiv}独有</span>}
+                        {uniqueCiv && <span className="ud-counter-unique ds-pill">{uniqueCiv}独有</span>}
                       </strong>
                       <small>
                         对{item.category}类的基础类别贡献 <span className="num nw">+{fmtBonusNum(item.damage)}</span>
@@ -136,7 +136,7 @@ export function CounterSummaryCards({
             })}
           </ul>
         ) : (
-          <div className="ud-counter-empty" data-t="counter-threat-empty">
+          <div className="ud-counter-empty ds-subcard" data-t="counter-threat-empty">
             <p>
               <strong>基础目录未找到正贡献类别匹配</strong>
             </p>
@@ -144,7 +144,7 @@ export function CounterSummaryCards({
           </div>
         )}
         {targetId === 38 && !detailsOpen && (
-          <div className="ud-counter-case-note" data-t="counter-knight-case-note">
+          <div className="ud-counter-case-note ds-row-wrap-between ds-text2-sm" data-t="counter-knight-case-note">
             <span>另有「僧侣招降」非类别应对案例</span>
             <button type="button" className="ud-btn" data-t="counter-knight-case-jump" onClick={onJumpToKnightCase}>
               查看教学案例
@@ -152,7 +152,7 @@ export function CounterSummaryCards({
           </div>
         )}
         {threats.items.length > 0 && (
-          <p className="ud-counter-threat-boundary">
+          <p className="ud-counter-threat-boundary ds-muted-sm">
             仅列基础目录类别加成；未评估高近/远甲、射程、范围伤害（如投石车）、机动压制与招降等实战因素，不代表胜负。
           </p>
         )}

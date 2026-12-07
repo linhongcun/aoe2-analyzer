@@ -45,7 +45,7 @@ function cardFlags(b: Pick<Building, 'civs' | 'dlc'>): string {
 
 function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" className="b-chip" aria-pressed={pressed} onClick={onClick}>
+    <button type="button" className="b-chip ds-surface ds-center" aria-pressed={pressed} onClick={onClick}>
       {children}
     </button>
   );
@@ -80,8 +80,8 @@ export default function BuildingList() {
   };
   const toolbar = (
     <>
-      <div className="b-toolbar-top">
-        <nav className="b-guides" aria-label="时代升级说明">
+      <div className="b-toolbar-top ds-row-wrap-between">
+        <nav className="b-guides ds-row-wrap" aria-label="时代升级说明">
           {ageGuides.map(([id, label]) => (
             <Link key={id} to={`/tech/${id}`}>
               {label}
@@ -90,8 +90,8 @@ export default function BuildingList() {
         </nav>
         <CatalogViewToggle value={view} onChange={setView} />
       </div>
-      <div className="b-filters">
-        <div className="b-search">
+      <div className="b-filters ds-panel">
+        <div className="b-search ds-row">
           <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索中文、英文或拼音" label="搜索建筑，可搜中文、英文或拼音" />
           {dirty && (
             <button type="button" className="b-clear" onClick={reset}>
@@ -99,11 +99,11 @@ export default function BuildingList() {
             </button>
           )}
         </div>
-        <div className="b-type">
-          <p className="b-label" id="b-type-label">
+        <div className="b-type ds-row">
+          <p className="b-label ds-field-label" id="b-type-label">
             类型
           </p>
-          <div className="b-chips" role="group" aria-labelledby="b-type-label">
+          <div className="b-chips ds-wrap" role="group" aria-labelledby="b-type-label">
             <Chip pressed={type === ''} onClick={() => setType('')}>
               全部
             </Chip>
@@ -131,7 +131,7 @@ export default function BuildingList() {
           </summary>
           <div className="b-secondary">
             <div>
-              <p className="b-label" id="b-age-label">
+              <p className="b-label ds-field-label" id="b-age-label">
                 时代
               </p>
               <AgePicker
@@ -145,7 +145,7 @@ export default function BuildingList() {
               />
             </div>
             <div className="b-dlc">
-              <label className="b-label" htmlFor="bdlc">
+              <label className="b-label ds-field-label" htmlFor="bdlc">
                 资料片
               </label>
               <select id="bdlc" value={dlc} onChange={(event) => setDlc(event.target.value)}>
@@ -161,16 +161,16 @@ export default function BuildingList() {
           </div>
         </details>
       </div>
-      <div className="b-results-bar">
-        <div className="b-result">
+      <div className="b-results-bar ds-row-wrap-between">
+        <div className="b-result ds-row-wrap">
           <p className="b-count">
             <span id="bcnt" className="num nw">
               {r.length} / {all.length} 座建筑
             </span>
           </p>
-          {summary && <p className="b-summary">{summary}</p>}
+          {summary && <p className="b-summary ds-muted-sm">{summary}</p>}
         </div>
-        <p className="b-note">造价为目录基础值。时代按目录时代精确匹配。</p>
+        <p className="b-note ds-muted-sm">造价为目录基础值。时代按目录时代精确匹配。</p>
       </div>
     </>
   );
@@ -189,7 +189,7 @@ export default function BuildingList() {
       {!core ? (
         <Loading />
       ) : !r.length ? (
-        <div className="b-empty" role="status">
+        <div className="b-empty ds-card" role="status">
           <p>没有符合条件的建筑。</p>
           <button type="button" className="b-clear" onClick={reset}>
             清空筛选
@@ -212,19 +212,19 @@ export default function BuildingList() {
             if (view === 'compact') {
               return (
                 <Link key={b.id} className="b-row" to={`/building/${b.id}`} data-building-id={b.id}>
-                  <span className="b-row-id">
+                  <span className="b-row-id ds-row">
                     <BuildingIcon b={b} />
                     <span className="b-id">
                       <span className="b-zh">{b.zh}</span>
-                      <span className="b-en">{b.en}</span>
+                      <span className="b-en ds-muted-sm">{b.en}</span>
                     </span>
                   </span>
                   <span className="b-row-type">{BUILDING_TYPE_ZH[b.type]}</span>
                   <span className="b-row-age">{AGE_ZH[b.age] ?? ''}</span>
-                  <span className="b-row-cost">
+                  <span className="b-row-cost ds-wrap">
                     <CostView c={b.cost} />
                   </span>
-                  <span className="b-row-flags">{flags}</span>
+                  <span className="b-row-flags ds-muted-sm">{flags}</span>
                   <Icon name="chevron-right" className="b-go" />
                 </Link>
               );
@@ -234,18 +234,18 @@ export default function BuildingList() {
                 <BuildingIcon b={b} />
                 <div className="b-id">
                   <h2 className="b-zh">{b.zh}</h2>
-                  <p className="b-en">{b.en}</p>
+                  <p className="b-en ds-muted-sm">{b.en}</p>
                 </div>
-                <p className="b-meta">
+                <p className="b-meta ds-row-wrap ds-text2-sm">
                   <span className="b-type-tag">{BUILDING_TYPE_ZH[b.type]}</span>
                   <span>{AGE_ZH[b.age] ?? ''}</span>
                 </p>
-                <div className="b-foot">
-                  <p className="b-cost">
+                <div className="b-foot ds-wrap">
+                  <p className="b-cost ds-wrap">
                     <span className="b-cost-label">造价</span>
                     <CostView c={b.cost} />
                   </p>
-                  {flags && <p className="b-flags">{flags}</p>}
+                  {flags && <p className="b-flags ds-muted-sm">{flags}</p>}
                 </div>
               </Link>
             );

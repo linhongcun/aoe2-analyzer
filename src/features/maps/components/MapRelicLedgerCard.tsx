@@ -53,19 +53,19 @@ export function MapRelicLedgerCard({
   const escortFarSec = relicEscortFarthest?.gameSeconds?.[state.seed] ?? null;
 
   return (
-    <section className="map-wb-card map-ledger-card" aria-labelledby="map-ledger-relic-head" data-testid="map-ledger-relic">
-      <div className="map-wb-card-head">
-        <h5 id="map-ledger-relic-head" className="map-wb-card-title">
+    <section className="map-wb-card map-ledger-card ds-card ds-stack-md" aria-labelledby="map-ledger-relic-head" data-testid="map-ledger-relic">
+      <div className="map-wb-card-head ds-row-wrap-between">
+        <h5 id="map-ledger-relic-head" className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="sparkles" className="ic map-wb-head-ic" />
           中场 <span className="num nw">{model.zones.center.relicCount}</span> 圣物争夺时间账
         </h5>
         <span className="map-wb-pill map-wb-pill-good nw">.dat 实算</span>
       </div>
 
-      <div className="map-relic-controls">
-        <div className="map-relic-control-row">
+      <div className="map-relic-controls ds-stack-md">
+        <div className="map-relic-control-row ds-row-wrap">
           <span className="map-wb-label">控圣物</span>
-          <div className="map-wb-chip-group" role="group" aria-label="控圣物数量">
+          <div className="map-wb-chip-group ds-wrap" role="group" aria-label="控圣物数量">
             {RELIC_COUNTS.map((n) => (
               <button
                 key={n}
@@ -79,9 +79,9 @@ export function MapRelicLedgerCard({
             ))}
           </div>
         </div>
-        <div className="map-relic-control-row">
+        <div className="map-relic-control-row ds-row-wrap">
           <span className="map-wb-label">统计窗口</span>
-          <div className="map-wb-chip-group" role="group" aria-label="圣物统计窗口">
+          <div className="map-wb-chip-group ds-wrap" role="group" aria-label="圣物统计窗口">
             {RELIC_MINUTES.map((m) => (
               <button
                 key={m}
@@ -105,7 +105,7 @@ export function MapRelicLedgerCard({
       {relicStatus === 'error' && (
         <div className="map-wb-warn-box" role="alert">
           <p>固定圣物数据加载失败，暂无法计算圣物产出。</p>
-          <button type="button" className="map-wb-action-btn" onClick={actions.retryRelic}>
+          <button type="button" className="map-wb-action-btn ds-surface" onClick={actions.retryRelic}>
             重试加载数据
           </button>
         </div>
@@ -113,9 +113,9 @@ export function MapRelicLedgerCard({
 
       {relicControl && (
         <>
-          <div className="map-ledger-split">
-            <div className="map-ledger-subbox">
-              <div className="map-ledger-sublabel">
+          <div className="map-ledger-split ds-grid-2">
+            <div className="map-ledger-subbox ds-surface-2">
+              <div className="map-ledger-sublabel ds-row-sm ds-field-label">
                 {escortUnit && <UnitIcon u={escortUnit} />}
                 <span>{escortUnit?.zh ?? '探路单位'}探路</span>
               </div>
@@ -126,8 +126,8 @@ export function MapRelicLedgerCard({
               {relicControl.collection.escortUnit.note && <div className="map-ledger-submeta">{relicControl.collection.escortUnit.note}</div>}
             </div>
 
-            <div className="map-ledger-subbox">
-              <div className="map-ledger-sublabel">
+            <div className="map-ledger-subbox ds-surface-2">
+              <div className="map-ledger-sublabel ds-row-sm ds-field-label">
                 {monkUnit && <UnitIcon u={monkUnit} />}
                 <span>僧侣单件往返</span>
               </div>
@@ -149,15 +149,15 @@ export function MapRelicLedgerCard({
             </div>
           </div>
 
-          <div className="map-dist-section">
+          <div className="map-dist-section ds-stack-md">
             <div className="map-dist-title">
               {escortUnit?.zh ?? '探路单位'}从己方最近城门到圣物（{seedLabel}档）
             </div>
-            <ul className="map-dist-list">
+            <ul className="map-dist-list ds-stack-md ds-list-reset">
               <li>
                 <span className="map-dist-name">近侧圣物</span>
                 <span className="map-wb-pill map-wb-pill-neutral nw">情景估算</span>
-                <span className="map-dist-vals">
+                <span className="map-dist-vals ds-inline-sm">
                   <span className="num nw">{nearDist !== null ? `${formatNumber(nearDist, 0)} 格` : '待补'}</span>
                   <span className="num nw">{escortNearSec !== null ? `${formatNumber(escortNearSec, 1)} 秒` : '待补'}</span>
                 </span>
@@ -165,7 +165,7 @@ export function MapRelicLedgerCard({
               <li>
                 <span className="map-dist-name">中位圣物</span>
                 <span className="map-wb-pill map-wb-pill-neutral nw">情景估算</span>
-                <span className="map-dist-vals">
+                <span className="map-dist-vals ds-inline-sm">
                   <span className="num nw">{medianDist !== null ? `${formatNumber(medianDist, 0)} 格` : '待补'}</span>
                   <span className="num nw">{escortMedSec !== null ? `${formatNumber(escortMedSec, 1)} 秒` : '待补'}</span>
                 </span>
@@ -173,7 +173,7 @@ export function MapRelicLedgerCard({
               <li>
                 <span className="map-dist-name">全图最远圣物</span>
                 <span className="map-wb-pill map-wb-pill-warn nw">直线下界</span>
-                <span className="map-dist-vals">
+                <span className="map-dist-vals ds-inline-sm">
                   <span className="num nw">{farDist !== null ? `${formatNumber(farDist, 0)} 格` : '待补'}</span>
                   <span className="num nw">{escortFarSec !== null ? `${formatNumber(escortFarSec, 1)} 秒` : '待补'}</span>
                 </span>
@@ -185,7 +185,7 @@ export function MapRelicLedgerCard({
             </p>
           </div>
 
-          <div className="map-ledger-total-bar" data-testid="map-relic-income-total">
+          <div className="map-ledger-total-bar ds-row-wrap-between" data-testid="map-relic-income-total">
             <div>
               <div className="map-ledger-total-title">
                 已存放 <span className="num nw">{state.rmin} 分钟</span>累计产出
@@ -226,7 +226,7 @@ export function MapRelicLedgerCard({
           )}
           <p className="note map-relic-note">{relicControl.collection.depositStartRuleNote}</p>
 
-          <div className="map-ledger-footer">
+          <div className="map-ledger-footer ds-row-wrap-between">
             <span className="note">原工具仅复算已存放后的持续产出</span>
             {relicLink && (
               <Link className="map-wb-deeplink" to={relicLink}>

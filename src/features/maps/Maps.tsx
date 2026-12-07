@@ -234,7 +234,7 @@ export default function Maps() {
         mobileDetailCrumbs={showDetail}
         toolbar={
           <>
-            <div className="map-filters">
+            <div className="map-filters ds-card ds-wrap">
               <label className="map-search">
                 <span>搜索地图</span>
                 <span className="map-search-wrap">
@@ -248,7 +248,7 @@ export default function Maps() {
                   />
                 </span>
               </label>
-              <div className="map-filter-row">
+              <div className="map-filter-row ds-row">
                 <label>
                   <span>地图类型</span>
                   <select value={group} onChange={(event) => retarget(query, event.target.value)}>
@@ -295,12 +295,12 @@ export default function Maps() {
                   onClick={() => chooseMap(map.id)}
                 >
                   <img src={`${import.meta.env.BASE_URL}${map.preview.image}`} width="48" height="48" loading="lazy" alt="" />
-                  <span className="map-row-meta">
+                  <span className="map-row-meta ds-stack-md">
                     <span className="map-row-zh">{map.name}</span>
                     <span className="map-row-en" lang="en">
                       {map.en}
                     </span>
-                    <span className="map-row-tags">
+                    <span className="map-row-tags ds-wrap">
                       <span className="map-tag">{GROUPS[map.group] ?? GROUPS.other}</span>
                     </span>
                   </span>
@@ -316,21 +316,21 @@ export default function Maps() {
               返回目录
             </button>
             {missing && (
-              <p className="map-missing" role="alert">
+              <p className="map-missing ds-tone-bad" role="alert">
                 链接里的地图不存在
               </p>
             )}
             {selected && (
               <article id="map-details" ref={detailRef} aria-label={mapName(selected)} tabIndex={-1} data-map-id={selected.id}>
-                <div className="map-detail-head">
-                  <h3 className="map-detail-title">
+                <div className="map-detail-head ds-row-wrap-between">
+                  <h3 className="map-detail-title ds-wrap">
                     {selected.name} <span className="map-english">{selected.en}</span>
                     <span className="map-tag">{GROUPS[selected.group] ?? GROUPS.other}</span>
                     {physicalModel && <span className="map-tag map-tag-model nw">{multiSizeSupported ? '1v1–4v4 物理模型' : '1v1 物理模型'}</span>}
                   </h3>
                   {physicalModel && (
-                    <div className="map-detail-actions">
-                      <button type="button" className="map-share-btn" onClick={handleCopyAnalysisLink}>
+                    <div className="map-detail-actions ds-row">
+                      <button type="button" className="map-share-btn ds-subcard ds-row-sm" onClick={handleCopyAnalysisLink}>
                         <Icon name={share.copied ? 'check' : 'link'} className="ic" />
                         <span>{share.copied ? '已复制分析链接' : '复制分析链接'}</span>
                       </button>
@@ -353,7 +353,7 @@ export default function Maps() {
                   </>
                 )}
                 {unmodeledTeamSize && (
-                  <div className="map-unmodeled-size-bar" role="status" data-testid="map-unmodeled-size-notice">
+                  <div className="map-unmodeled-size-bar ds-surface-2 ds-row-wrap-between" role="status" data-testid="map-unmodeled-size-notice">
                     <div className="map-unmodeled-size-copy">
                       <Icon name="info" className="ic" />
                       <span>

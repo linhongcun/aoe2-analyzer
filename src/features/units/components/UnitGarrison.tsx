@@ -11,7 +11,7 @@ import { openUnitCivFrom } from '../unitCivGuide';
 function GarrisonHost({ row }: { row: UnitGarrisonHost }) {
   const r = row.result;
   return (
-    <li className="ud-garrison-row" data-host={row.building.id}>
+    <li className="ud-garrison-row ds-grid-2" data-host={row.building.id}>
       <div className="ud-garrison-host">
         <BuildingIcon b={row.building} />
         <div>
@@ -96,9 +96,9 @@ export default function UnitGarrison({
         驻军
       </h2>
       {!civ ? (
-        <div className="ud-garrison-empty">
+        <div className="ud-garrison-empty ds-subcard">
           <div className="ud-garrison-empty-copy">
-            <p className="ud-garrison-empty-title">选择文明后查看{name}的驻军建筑与火力结果</p>
+            <p className="ud-garrison-empty-title ds-title-md">选择文明后查看{name}的驻军建筑与火力结果</p>
             <p className="ud-kicker">文明在页顶统一选择，选好后会回到这里。</p>
           </div>
           {unit && unit.civs.length > 0 && (
@@ -132,7 +132,7 @@ export default function UnitGarrison({
           {summary.rows.length ? (
             <>
               {summary.rows.some((r) => !r.result) && <p role="status">部分宿主待核实，列表尚不完整。</p>}
-              <ul className="ud-garrison-list">
+              <ul className="ud-garrison-list ds-list-reset">
                 {summary.rows.map((row) => (
                   <GarrisonHost key={row.building.id} row={row} />
                 ))}

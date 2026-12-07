@@ -94,22 +94,22 @@ function WindowCard({
   const age = ageFor(kind);
   const scopeLabel = EVAL_AGE_SHORT_ZH[age];
   return (
-    <article className="dash-subcard">
-      <header className="dash-subcard-head">
+    <article className="dash-subcard ds-card">
+      <header className="dash-subcard-head ds-row-between">
         <h3>{title}</h3>
         <span className="dash-count-pill num nw">{ranked.length} 国</span>
       </header>
-      <p className="dash-subcard-caption">{caption}</p>
-      <ol className="dash-mini-ranking">
+      <p className="dash-subcard-caption ds-muted-xs">{caption}</p>
+      <ol className="dash-mini-ranking ds-grid-sm ds-list-reset">
         {shown.map(({ rank, tied, item: row }, index) => {
           const compareHref = buildCompareEvalHref({ a: row.en, age });
           return (
             <li key={row.en} className={!expanded && index >= narrowCapCount ? 'dash-row-wide-only' : undefined}>
-              <div className="dash-mini-main">
+              <div className="dash-mini-main ds-row-wrap">
                 <DashboardRankBadge rank={rank} tied={tied} />
                 <DashboardCivLink en={row.en} />
                 <DashboardRowCompare en={row.en} href={compareHref} scopeLabel={scopeLabel} />
-                <div className="dash-mini-metrics">{metricText(kind, row)}</div>
+                <div className="dash-mini-metrics ds-text2-xs">{metricText(kind, row)}</div>
               </div>
             </li>
           );
@@ -123,7 +123,7 @@ function WindowCard({
 function EcoCliffDualLinks({ en, fromAge }: { en: string; fromAge: 2 | 3 }) {
   const fromLabel = fromAge === 2 ? '封建端' : '城堡端';
   return (
-    <span className="win-dual-actions">
+    <span className="win-dual-actions ds-wrap">
       <Link className="dash-action" to={buildCompareEvalHref({ a: en, age: fromAge })}>
         {fromLabel}
       </Link>
@@ -179,7 +179,7 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
 
     body = (
       <>
-        <div className="dash-subcard-grid">
+        <div className="dash-subcard-grid ds-grid-3">
           <WindowCard kind="feudal" title="封建早发力" caption="封建开局综合得分最高（攻城与僧侣未解锁计 0，按 7 项平均）。" ranked={result.feudal} expanded={expanded.feudal} onToggle={() => toggle('feudal')} />
           <WindowCard kind="castlePeak" title="城堡强势期" caption="城堡时代比封建和帝王都更占优；按升帝王后的回落幅度排序。" ranked={result.castlePeak} expanded={expanded.castlePeak} onToggle={() => toggle('castlePeak')} />
           <WindowCard kind="lateBloom" title="后期大核" caption="帝王时代明显强于城堡时代；按城堡升帝王的涨幅排序。" ranked={result.lateBloom} expanded={expanded.lateBloom} onToggle={() => toggle('lateBloom')} />
@@ -190,7 +190,7 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
         </div>
 
         <div className="win-eco-cliff" id="dash-windows-eco-cliff">
-          <div className="win-eco-head">
+          <div className="win-eco-head ds-wrap">
             <div>
               <h3>单看经济轴：跨时代断崖（满金）</h3>
               <p>
@@ -211,7 +211,7 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
             />
           </div>
 
-          <div className="dash-table-wrap">
+          <div className="dash-table-wrap ds-surface">
             <table className="dash-table">
               <thead>
                 <tr>
@@ -228,7 +228,7 @@ export default function AgeWindowsSection({ states }: { states: LandFullSliceSta
                     <td><DashboardRankBadge rank={rank} tied={tied} /></td>
                     <td><DashboardCivName en={row.en} /></td>
                     <td>
-                      <span className="win-eco-operands">
+                      <span className="win-eco-operands ds-inline-sm">
                         <span className="num nw">{formatTenth(row.from10)}</span>
                         <Icon name="arrow-right" />
                         <strong className="num nw">{formatTenth(row.to10)}</strong>

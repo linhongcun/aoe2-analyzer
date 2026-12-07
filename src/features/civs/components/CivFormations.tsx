@@ -189,7 +189,7 @@ export function CivFormations({ civ, resources, suppressRestore }: { civ: string
   const activeView = views?.find((view) => view.route.id === activeRouteId) ?? views?.[0];
 
   return (
-    <section className="civ-formations" id="formations" data-testid="civ-formations" ref={root}>
+    <section className="civ-formations ds-card" id="formations" data-testid="civ-formations" ref={root}>
       <div className="formation-section-head">
         <h2 id="formations-title" tabIndex={-1}>推荐阵容</h2>
         <p className="formation-meta">核对数据 <span className="num nw">DE {DATA_PATCH.build}（{DATA_PATCH.date}）</span></p>

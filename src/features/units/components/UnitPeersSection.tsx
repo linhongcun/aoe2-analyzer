@@ -23,17 +23,17 @@ export function UnitPeersSection({
     <section className="ud-section upeers-section" id="unit-peers" aria-labelledby="unit-peers-heading" data-t="peers-section">
       <div className="upeers-heading-row">
         <div className="upeers-heading-main">
-          <p className="ds-kicker upeers-kicker">
+          <p className="ds-kicker upeers-kicker ds-row">
             <span className="ds-diamond" aria-hidden="true" />
             PEER COMPARISON
           </p>
           <h2 id="unit-peers-heading">同类实战对照</h2>
-          <p className="upeers-subtitle">{data.archetypeZh} · 目录基础值并排比较</p>
+          <p className="upeers-subtitle ds-muted-sm">{data.archetypeZh} · 目录基础值并排比较</p>
         </div>
-        <span className="upeers-scope-pill">未计文明被动与科技</span>
+        <span className="upeers-scope-pill ds-field-label">未计文明被动与科技</span>
       </div>
       {notice && (
-        <div className="upeers-confusable" data-t="peers-confusable">
+        <div className="upeers-confusable ds-row" data-t="peers-confusable">
           <Icon name="info" />
           <div className="upeers-confusable-copy">
             <strong>{notice.title}</strong>
@@ -63,7 +63,7 @@ export function UnitPeersSection({
       </p>
       <UnitPeersTable data={data} cz={cz} />
       <UnitPeersPkBar data={data} unitById={unitById} contextCiv={contextCiv} cz={cz} />
-      <div className="upeers-footnotes">
+      <div className="upeers-footnotes ds-stack-md ds-muted-xs">
         <p>
           <Icon name="info" />
           目录基础值未计文明被动与科技，不代表等资源实战结果。

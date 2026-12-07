@@ -96,14 +96,14 @@ export function SandboxDuelSideCard({
       </header>
 
       {showGenericBox && (
-        <div className={`sde-generic-box ${plan.isGeneric ? 'is-warn' : 'is-resolved'}`} data-testid={`sde-generic-box-${side}`}>
+        <div className={`ds-grid-sm sde-generic-box ${plan.isGeneric ? 'is-warn' : 'is-resolved'}`} data-testid={`sde-generic-box-${side}`}>
           {plan.isGeneric ? (
-            <p className="sde-generic-prompt">
+            <p className="sde-generic-prompt ds-row-sm">
               <Icon name="triangle-alert" />
               <span>单位 PK 不接受通用文明（混编拒算、单兵会静默换文明），请先指定具体对战文明：</span>
             </p>
           ) : (
-            <p className="sde-generic-prompt is-ok">
+            <p className="sde-generic-prompt is-ok ds-row-sm">
               <Icon name="check" />
               <span>已指定具体对战文明（可随时切换其他兼容文明）：</span>
             </p>
@@ -147,7 +147,7 @@ export function SandboxDuelSideCard({
             </p>
           ) : null}
           {plan.firstCombatUnitAt !== null ? (
-            <button type="button" className="sde-jump-btn" data-testid={`sde-jump-first-${side}`} onClick={() => onJumpFirstUnit(plan.firstCombatUnitAt!)}>
+            <button type="button" className="sde-jump-btn ds-row-sm" data-testid={`sde-jump-first-${side}`} onClick={() => onJumpFirstUnit(plan.firstCombatUnitAt!)}>
               <Icon name="clock" />
               <span>
                 跳至首兵成军时刻（<span className="num nw">{formatSandboxClock(plan.firstCombatUnitAt)}</span>）
@@ -162,7 +162,7 @@ export function SandboxDuelSideCard({
       ) : (
         <>
           {plan.eligibleCandidates.length > 3 && (
-            <div className="sde-cand-box" data-testid={`sde-candidates-${side}`}>
+            <div className="sde-cand-box ds-surface-2 ds-grid-sm" data-testid={`sde-candidates-${side}`}>
               <div className="sde-cand-head">
                 <span>
                   检测到 <span className="num nw">{plan.eligibleCandidates.length}</span> 种可战兵种，混编最多支持 <span className="num nw">3</span> 行主力
@@ -173,7 +173,7 @@ export function SandboxDuelSideCard({
                 {plan.eligibleCandidates.map((cand) => {
                   const disableNewCheck = !cand.selected && selectedCount >= 3;
                   return (
-                    <label key={cand.unitId} className={`sde-cand-item${cand.selected ? ' is-on' : ''}`}>
+                    <label key={cand.unitId} className={`ds-surface ds-row sde-cand-item${cand.selected ? ' is-on' : ''}`}>
                       <input
                         type="checkbox"
                         checked={cand.selected}
@@ -185,7 +185,7 @@ export function SandboxDuelSideCard({
                         <span className="sde-cand-name">
                           {cand.unit.zh} <span className="num nw">× {cand.rawCount}</span>
                         </span>
-                        <span className="sde-cand-cost">
+                        <span className="sde-cand-cost ds-text2-xs">
                           总造价 <span className="num nw">{Math.round(cand.totalEffectiveCost)}</span>
                         </span>
                       </span>
@@ -198,19 +198,19 @@ export function SandboxDuelSideCard({
           )}
 
           {plan.overCap && (
-            <div className="sde-cap-box" data-testid={`sde-overcap-${side}`}>
+            <div className="sde-cap-box ds-surface-2 ds-grid-sm" data-testid={`sde-overcap-${side}`}>
               <p className="sde-cap-title">
                 <Icon name="triangle-alert" />
                 <span>
                   已选主力共 <span className="num nw">{plan.rawSelectedTotal}</span> 人，超出 PK 单侧 <span className="num nw">200</span> 人上限
                 </span>
               </p>
-              <div className="sde-radio-seg" role="radiogroup" aria-label={`${headingTag}超 200 人处置方式`}>
+              <div className="sde-radio-seg ds-wrap" role="radiogroup" aria-label={`${headingTag}超 200 人处置方式`}>
                 <button
                   type="button"
                   role="radio"
                   aria-checked={plan.capMode === 'scale'}
-                  className={`sde-radio-btn${plan.capMode === 'scale' ? ' is-on' : ''}`}
+                  className={`ds-surface sde-radio-btn${plan.capMode === 'scale' ? ' is-on' : ''}`}
                   data-testid={`sde-cap-scale-${side}`}
                   onClick={() => onCapModeChange('scale')}
                 >
@@ -220,7 +220,7 @@ export function SandboxDuelSideCard({
                   type="button"
                   role="radio"
                   aria-checked={plan.capMode === 'manual'}
-                  className={`sde-radio-btn${plan.capMode === 'manual' ? ' is-on' : ''}`}
+                  className={`ds-surface sde-radio-btn${plan.capMode === 'manual' ? ' is-on' : ''}`}
                   data-testid={`sde-cap-manual-${side}`}
                   onClick={() => onCapModeChange('manual')}
                 >
@@ -238,7 +238,7 @@ export function SandboxDuelSideCard({
           {plan.rows.length > 0 && (
             <div className="sde-rows-section">
               {plan.rows.length >= 2 && (
-                <p className="sde-frontline-head">
+                <p className="sde-frontline-head ds-row-sm">
                   <Icon name="shield" />
                   <span>
                     受击顺序（第 <span className="num nw">1</span> 排最先承伤）
@@ -251,7 +251,7 @@ export function SandboxDuelSideCard({
                   const rowErrId = `sde-row-err-${side}-${row.unitId}`;
                   const manualVal = manualQtyDrafts[row.unitId] ?? String(row.qty);
                   return (
-                    <li key={row.unitId} className="sde-row" data-testid={`sde-row-${side}-${row.unitId}`} data-unit-id={row.unitId}>
+                    <li key={row.unitId} className="sde-row ds-surface-2 ds-row-wrap-between" data-testid={`sde-row-${side}-${row.unitId}`} data-unit-id={row.unitId}>
                       <div className="sde-row-main">
                         <UnitAvatar pic={row.unit.pic} zh={row.unit.zh} size="md" />
                         <div className="sde-row-info">
@@ -261,7 +261,7 @@ export function SandboxDuelSideCard({
                             {plan.rows.length >= 2 && <span className="sde-rank-tag nw">{rankLabel(idx, plan.rows.length)}</span>}
                           </div>
                           {plan.capMode === 'scale' && plan.scaled && row.rawCount !== row.qty && (
-                            <span className="sde-scaled-note">
+                            <span className="sde-scaled-note ds-field-label">
                               原 <span className="num nw">{row.rawCount}</span>
                               <Icon name="arrow-right" className="ic sde-arrow-ic" />
                               <span className="num nw">{row.qty} 人</span>
@@ -293,7 +293,7 @@ export function SandboxDuelSideCard({
                           <div className="sde-move-group">
                             <button
                               type="button"
-                              className="sde-move-btn"
+                              className="sde-move-btn ds-surface ds-center"
                               aria-label={`上移 ${row.unit.zh}`}
                               data-testid={`sde-move-up-${side}-${row.unitId}`}
                               disabled={idx === 0}
@@ -303,7 +303,7 @@ export function SandboxDuelSideCard({
                             </button>
                             <button
                               type="button"
-                              className="sde-move-btn"
+                              className="sde-move-btn ds-surface ds-center"
                               aria-label={`下移 ${row.unit.zh}`}
                               data-testid={`sde-move-down-${side}-${row.unitId}`}
                               disabled={idx === plan.rows.length - 1}
@@ -326,7 +326,7 @@ export function SandboxDuelSideCard({
       <div className="sde-techs-box" data-testid={`sde-techs-${side}`}>
         <span className="sde-techs-head">已生效适用军科（显式导出 · 不套满科）</span>
         {plan.techs.length > 0 ? (
-          <div className="sde-tech-pills">
+          <div className="sde-tech-pills ds-wrap">
             {plan.techs.map((t) => (
               <span key={t.id} className="sde-tech-pill nw">
                 {t.zh}

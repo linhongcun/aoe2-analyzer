@@ -33,15 +33,15 @@ export function UnitTrainingConditions({
         const row = core.buildingById[building];
         if (!row || !owner) return null;
         return (
-          <p className="ud-training-condition" key={owner}>
+          <p className="ud-training-condition ds-row-wrap" key={owner}>
             <span>{civByEn(owner)?.zh ?? owner}：</span>
             <BuildingTag building={row} id={row.id} zh={row.zh} civ={owner} />
           </p>
         );
       })}
       {conditional && (
-        <p className="ud-training-condition">
-          <span className="ud-training-requirement">
+        <p className="ud-training-condition ds-row-wrap">
+          <span className="ud-training-requirement ds-row">
             研究
             {tech ? (
               <Link className="ud-tag" to={entityCivLink('tech', tech.id, conditional.civ)}>
@@ -63,7 +63,7 @@ export function UnitTrainingConditions({
         const schedule = owner === MAPUCHE_CIV && building === SETTLEMENT ? mapucheSettlementUnitTimes(unit) : [];
         return (
           <Fragment key={`${owner}-${building}`}>
-            <p className="ud-training-condition">
+            <p className="ud-training-condition ds-row-wrap">
               <span>{prefix}</span>
               <BuildingTag building={row} id={row.id} zh={row.zh} civ={owner} />
             </p>

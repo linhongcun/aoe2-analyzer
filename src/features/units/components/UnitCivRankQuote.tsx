@@ -91,7 +91,7 @@ export function UnitCivRankQuote({ quote, narrow }: { quote: RankTrainingQuote; 
                 <NumWrappedText text={stageLabel(quote, stage)} />
               </strong>
               {stage.estimated && <span className="ucr-est">估算</span>}
-              <dl className="ucr-dl">
+              <dl className="ucr-dl ds-grid-2">
                 {resources.map((r) => (
                   <div className="ucr-dl-item" key={r}>
                     <dt>{RESOURCE_ZH[r]}</dt>

@@ -22,21 +22,21 @@ function SiegeBudgetCard({ row, active, unit, onApply }: SiegeBudgetCardProps) {
 
   return (
     <article
-      className={active ? 'sbg-card sbg-card-active' : 'sbg-card'}
+      className={active ? 'sbg-card sbg-card-active ds-subcard ds-stack-md' : 'sbg-card ds-subcard ds-stack-md'}
       data-testid="sbg-card"
       data-unit-id={row.unitId}
       data-rep-civ={row.repCiv}
       aria-current={active ? 'true' : undefined}
     >
       <div className="sbg-card-top">
-        <div className="sbg-card-id">
+        <div className="sbg-card-id ds-row">
           <span className="sbg-card-rank">
             <span className="num nw sbg-rank-num">{`#${row.rank}`}</span>
             {row.tied && <span className="sbg-tie-tag nw">并列</span>}
           </span>
           {unit && <UnitIcon u={unit} />}
-          <div className="sbg-scheme-body">
-            <span className="sbg-scheme-title">
+          <div className="sbg-scheme-body ds-stack-md">
+            <span className="sbg-scheme-title ds-row-wrap">
               <span className="nw">{row.unitZh}</span>
               <span className="sbg-civ-badge nw">{row.schemeLabel}</span>
             </span>
@@ -56,9 +56,9 @@ function SiegeBudgetCard({ row, active, unit, onApply }: SiegeBudgetCardProps) {
           </span>
         </div>
       </div>
-      <div className="sbg-card-mid">
+      <div className="sbg-card-mid ds-grid-2">
         <div>
-          <span className="sbg-card-label">训练预算</span>
+          <span className="sbg-card-label ds-muted-xs">训练预算</span>
           <span className="sbg-main-val nw">
             <span className="num nw">{`${formatBudgetNumber(row.unitTotal)} 资`}</span> × <span className="num nw">{`${row.count} ${row.counter}`}</span>
           </span>
@@ -72,7 +72,7 @@ function SiegeBudgetCard({ row, active, unit, onApply }: SiegeBudgetCardProps) {
           )}
         </div>
         <div>
-          <span className="sbg-card-label">一次性前置门槛</span>
+          <span className="sbg-card-label ds-muted-xs">一次性前置门槛</span>
           <PrereqBlock row={row} />
         </div>
       </div>
@@ -105,9 +105,9 @@ export function SiegeBudgetNarrowCards({ breakable, expanded, isRowActive, unitB
   const pinnedRow = activeIndex >= NARROW_PREVIEW_COUNT ? (breakable[activeIndex] ?? null) : null;
 
   return (
-    <div className="sbg-narrow">
+    <div className="sbg-narrow ds-stack-md">
       {canFold && (
-        <p className="sbg-fold-summary" data-testid="sbg-fold-summary">
+        <p className="sbg-fold-summary ds-text2-sm" data-testid="sbg-fold-summary">
           {isExpanded ? (
             <>
               已列出全部 <span className="num nw">{`${total} 项`}</span>可拆方案。
@@ -126,15 +126,15 @@ export function SiegeBudgetNarrowCards({ breakable, expanded, isRowActive, unitB
         </p>
       )}
 
-      <div id="sbg-card-list" className="sbg-cards" data-testid="sbg-cards">
+      <div id="sbg-card-list" className="sbg-cards ds-grid" data-testid="sbg-cards">
         {visibleRows.map((row) => (
           <SiegeBudgetCard key={row.key} row={row} active={isRowActive(row)} unit={unitById[row.unitId]} onApply={onApply} />
         ))}
       </div>
 
       {pinnedRow && (
-        <div className="sbg-pinned" data-testid="sbg-pinned" role="group" aria-labelledby="sbg-pinned-label">
-          <div id="sbg-pinned-label" className="sbg-pinned-label">
+        <div className="sbg-pinned ds-stack-md" data-testid="sbg-pinned" role="group" aria-labelledby="sbg-pinned-label">
+          <div id="sbg-pinned-label" className="sbg-pinned-label ds-row">
             <Icon name="crosshair" />
             <span>
               当前载入的方案 · 排在 <span className="num nw">{`#${pinnedRow.rank}`}</span>

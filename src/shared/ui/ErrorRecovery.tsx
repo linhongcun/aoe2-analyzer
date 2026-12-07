@@ -41,8 +41,8 @@ export function ErrorRecoveryView({ shell, kind, reloadReason, hashPath, error, 
 
   const isChunk = kind === 'chunk';
   const card = (
-    <section className="er-card" role="alert" aria-labelledby={headingId} data-testid="error-recovery" data-error-kind={kind} data-error-shell={shell}>
-      <span className={isChunk ? 'er-badge er-badge-warn' : 'er-badge er-badge-bad'}>
+    <section className="er-card ds-panel ds-stack-md" role="alert" aria-labelledby={headingId} data-testid="error-recovery" data-error-kind={kind} data-error-shell={shell}>
+      <span className={isChunk ? 'er-badge er-badge-warn ds-pill ds-tone-warn' : 'er-badge er-badge-bad ds-pill ds-tone-bad'}>
         <Icon name={isChunk ? 'triangle-alert' : 'circle-alert'} />
         <span>{isChunk ? '站点资源加载失败' : '页面运行出错'}</span>
       </span>
@@ -66,41 +66,41 @@ export function ErrorRecoveryView({ shell, kind, reloadReason, hashPath, error, 
         )}
       </p>
 
-      <div className="er-path-box">
-        <span className="er-path-label">{isChunk ? '目标地址' : '当前地址'}</span>
+      <div className="er-path-box ds-subcard ds-stack-md">
+        <span className="er-path-label ds-field-label">{isChunk ? '目标地址' : '当前地址'}</span>
         <code className="er-code">{hashPath}</code>
       </div>
 
-      <div className="er-actions">
-        <button type="button" className="er-btn er-btn-primary" onClick={onReload}>
+      <div className="er-actions ds-wrap">
+        <button type="button" className="er-btn er-btn-primary ds-pill" onClick={onReload}>
           <Icon name="rotate-ccw" />
           <span>刷新页面</span>
         </button>
-        <button type="button" className="er-btn er-btn-secondary" onClick={onGoHome}>
+        <button type="button" className="er-btn er-btn-secondary ds-pill" onClick={onGoHome}>
           <Icon name="home" />
           <span>返回首页</span>
         </button>
       </div>
 
-      <p className="er-hint">
+      <p className="er-hint ds-muted-sm">
         {isChunk
           ? '刷新页面会获取站点最新资源并尽量停留在当前地址；若刷新后仍无法打开，请检查网络连接或稍后再试。'
           : '如果该问题持续复现，可以保留下方错误信息并在反馈页提交。'}
       </p>
 
       {!isChunk && (
-        <details className="er-details" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
-          <summary className="er-summary">
+        <details className="er-details ds-surface" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
+          <summary className="er-summary ds-row-between">
             <span>查看错误详情（供排障参考）</span>
             <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} />
           </summary>
-          <div className="er-details-body">
-            <p className="er-detail-line">
-              <span className="er-detail-label">错误摘要</span>
+          <div className="er-details-body ds-stack-md">
+            <p className="er-detail-line ds-stack-md">
+              <span className="er-detail-label ds-muted-xs">错误摘要</span>
               <code className="er-code">{formatErrorDetail(error)}</code>
             </p>
-            <p className="er-detail-line">
-              <span className="er-detail-label">当前路由</span>
+            <p className="er-detail-line ds-stack-md">
+              <span className="er-detail-label ds-muted-xs">当前路由</span>
               <code className="er-code">{hashPath}</code>
             </p>
           </div>
@@ -115,7 +115,7 @@ export function ErrorRecoveryView({ shell, kind, reloadReason, hashPath, error, 
         <header className="er-topbar">
           <a
             href="#/"
-            className="er-brand"
+            className="er-brand ds-pill"
             onClick={(event) => {
               if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();

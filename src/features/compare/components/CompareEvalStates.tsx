@@ -10,7 +10,7 @@ import { Icon } from '../../../shared/ui/Icon';
 export function EvaluationSkeleton({ age, goldState }: { age: EvalAge; goldState: GoldState }) {
   return (
     <div className="compare-eval-loading" role="status" aria-live="polite" data-testid="compare-eval-loading">
-      <div className="compare-eval-status-bar">
+      <div className="compare-eval-status-bar ds-subcard ds-row">
         <Icon name="database" className="ic" />
         <span>
           正在加载「{EVAL_AGE_ZH[age]} · {EVAL_GOLD_ZH[goldState]}」切片数据…
@@ -20,7 +20,7 @@ export function EvaluationSkeleton({ age, goldState }: { age: EvalAge; goldState
         <div className="compare-scores compare-skeleton-box">
           <div className="compare-skeleton-line is-head" />
           {LAND_AXES.map((axis) => (
-            <div className="compare-skeleton-row" key={axis.key}>
+            <div className="compare-skeleton-row ds-grid-2" key={axis.key}>
               <span className="compare-skeleton-bar is-label" />
               <span className="compare-skeleton-bar is-val" />
               <span className="compare-skeleton-bar is-val" />
@@ -32,7 +32,7 @@ export function EvaluationSkeleton({ age, goldState }: { age: EvalAge; goldState
           <div className="compare-skeleton-radar" />
         </div>
       </div>
-      <p className="compare-skeleton-hint">切片数据按需加载中，上方参考开局与切换控件保持可用</p>
+      <p className="compare-skeleton-hint ds-muted-sm">切片数据按需加载中，上方参考开局与切换控件保持可用</p>
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function EvaluationError({
 }) {
   const isDefault = age === 4 && goldState === 'full';
   return (
-    <div className="compare-eval-error" role="alert" data-testid="compare-eval-error">
+    <div className="compare-eval-error ds-row-between" role="alert" data-testid="compare-eval-error">
       <div className="compare-eval-error-main">
         <Icon name="circle-alert" className="ic compare-eval-error-icon" />
         <div>
@@ -60,13 +60,13 @@ export function EvaluationError({
           </p>
         </div>
       </div>
-      <div className="compare-eval-error-actions">
-        <button type="button" className="compare-retry-btn" onClick={onRetry}>
+      <div className="compare-eval-error-actions ds-row">
+        <button type="button" className="compare-retry-btn ds-row-sm" onClick={onRetry}>
           <Icon name="rotate-ccw" className="ic" />
           重新加载当前切片
         </button>
         {!isDefault && onResetDefault && (
-          <button type="button" className="compare-reset-btn" onClick={onResetDefault}>
+          <button type="button" className="compare-reset-btn ds-surface ds-center" onClick={onResetDefault}>
             返回默认视图（帝王 · 黄金充足）
           </button>
         )}
@@ -78,7 +78,7 @@ export function EvaluationError({
 export function NavalEvaluationSkeleton({ age }: { age: EvalAge }) {
   return (
     <div className="compare-eval-loading" role="status" aria-live="polite" data-testid="compare-eval-loading">
-      <div className="compare-eval-status-bar">
+      <div className="compare-eval-status-bar ds-subcard ds-row">
         <Icon name="database" className="ic" />
         <span>正在加载「{EVAL_AGE_ZH[age]} · 海战能力」分片数据…</span>
       </div>
@@ -86,7 +86,7 @@ export function NavalEvaluationSkeleton({ age }: { age: EvalAge }) {
         <div className="compare-scores compare-skeleton-box">
           <div className="compare-skeleton-line is-head" />
           {NAVAL_AXES.map((axis) => (
-            <div className="compare-skeleton-row" key={axis.key}>
+            <div className="compare-skeleton-row ds-grid-2" key={axis.key}>
               <span className="compare-skeleton-bar is-label" />
               <span className="compare-skeleton-bar is-val" />
               <span className="compare-skeleton-bar is-val" />
@@ -98,14 +98,14 @@ export function NavalEvaluationSkeleton({ age }: { age: EvalAge }) {
           <div className="compare-skeleton-radar is-hex" />
         </div>
       </div>
-      <p className="compare-skeleton-hint">海战分片按需加载中，上方参考开局与切换控件保持可用</p>
+      <p className="compare-skeleton-hint ds-muted-sm">海战分片按需加载中，上方参考开局与切换控件保持可用</p>
     </div>
   );
 }
 
 export function NavalEvaluationError({ age, onRetry, onSwitchLand }: { age: EvalAge; onRetry: () => void; onSwitchLand?: () => void }) {
   return (
-    <div className="compare-eval-error" role="alert" data-testid="compare-eval-error">
+    <div className="compare-eval-error ds-row-between" role="alert" data-testid="compare-eval-error">
       <div className="compare-eval-error-main">
         <Icon name="circle-alert" className="ic compare-eval-error-icon" />
         <div>
@@ -113,13 +113,13 @@ export function NavalEvaluationError({ age, onRetry, onSwitchLand }: { age: Eval
           <p>「{EVAL_AGE_ZH[age]} · 海战能力」分片数据加载失败，请检查网络后重试，或切回陆战能力视图。</p>
         </div>
       </div>
-      <div className="compare-eval-error-actions">
-        <button type="button" className="compare-retry-btn" onClick={onRetry}>
+      <div className="compare-eval-error-actions ds-row">
+        <button type="button" className="compare-retry-btn ds-row-sm" onClick={onRetry}>
           <Icon name="rotate-ccw" className="ic" />
           重新加载海战分片
         </button>
         {onSwitchLand && (
-          <button type="button" className="compare-reset-btn" onClick={onSwitchLand}>
+          <button type="button" className="compare-reset-btn ds-surface ds-center" onClick={onSwitchLand}>
             返回陆战能力视图
           </button>
         )}

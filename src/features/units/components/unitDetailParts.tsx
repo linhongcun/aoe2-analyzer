@@ -43,14 +43,14 @@ export function CatalogStats({
   const radar = preview ? preview.radar : buildUnitPortraitRadar(u, baseStat, baseStat, dps, false);
 
   return (
-    <div className="ud-core-portrait-col" data-t="unit-core-portrait-col">
+    <div className="ud-core-portrait-col ds-stack-md" data-t="unit-core-portrait-col">
       {showRadar ? (
-        <div className="ud-radar-stage" id="unit-core-radar" data-t="unit-core-radar-stage">
+        <div className="ud-radar-stage ds-subcard ds-grid-2" id="unit-core-radar" data-t="unit-core-radar-stage">
           <UnitRadarChart radar={radar} />
           <UnitCoreOutputStack u={u} base={base} elite={elite} hasAttack={hasAttack} dps={dps} preview={preview} />
         </div>
       ) : (
-        <div className="ud-radar-stage is-no-radar">
+        <div className="ud-radar-stage is-no-radar ds-subcard ds-grid-2">
           <UnitCoreOutputStack u={u} base={base} elite={elite} hasAttack={hasAttack} dps={dps} preview={preview} showDps={false} />
         </div>
       )}
@@ -81,7 +81,7 @@ export function CatalogCostColumn({
         <CostView c={u.cost} />
       </div>
       {isPair && (
-        <p className="ud-pair-note" data-t="ud-pair-note">
+        <p className="ud-pair-note ds-wrap ds-muted-sm" data-t="ud-pair-note">
           <PairBadge dataT="ud-pair-badge">
             每次训练 <span className="num nw">{tc} 只</span>
           </PairBadge>
@@ -92,7 +92,7 @@ export function CatalogCostColumn({
       )}
       {(u.id === 1759 || u.id === 1761) && (u.cost.Food ?? 0) === 0 && <p className="ud-kicker">训练不消耗食物。</p>}
       {discount.kind === 'price' && (
-        <div className="ud-discount" data-t="discount-price">
+        <div className="ud-discount ds-inset ds-stack-md ds-muted-sm" data-t="discount-price">
           <span>折后训练价</span>
           <CostView c={discount.cost} />
           {discount.applied.map((a) => (
@@ -100,15 +100,15 @@ export function CatalogCostColumn({
               {minus(`已计入：${a.label} -${a.pct}%${a.res ? `，仅${a.res.map((r) => RES_ZH[r] ?? r).join('、')}` : ''}`)}
             </span>
           ))}
-          <p className="ud-discount-scope">仅含文明被动折扣，不含交互配置与模拟器科技改价。</p>
+          <p className="ud-discount-scope ds-muted-xs">仅含文明被动折扣，不含交互配置与模拟器科技改价。</p>
         </div>
       )}
       {discount.kind === 'unapplied' && (
-        <p className="ud-discount" data-t="discount-unapplied">
+        <p className="ud-discount ds-inset ds-stack-md ds-muted-sm" data-t="discount-unapplied">
           折扣未计入
         </p>
       )}
-      <dl className="ud-train-summary" data-t="catalog-training">
+      <dl className="ud-train-summary ds-grid-sm" data-t="catalog-training">
         <div>
           <dt>{isPair ? '训练时间（每对）' : '训练时间'}</dt>
           <dd className="num nw">
@@ -168,7 +168,7 @@ export function GatherLine({ u, cost, age, civ }: { u: Unit; cost: Cost; age?: n
         )}
         没有折后训练价时用目录造价。未选时代按城堡时代。食物按农田，不含播种。
       </p>
-      <p className="ud-gather" data-t="rc-uline">
+      <p className="ud-gather ds-row-wrap" data-t="rc-uline">
         <Icon name="clock" />
         {isPair && (
           <PairBadge dataT="rc-uline-pair-badge">

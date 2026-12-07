@@ -38,7 +38,7 @@ export default function BonusDetail() {
             topRow={<Breadcrumbs current={kind} />}
             className="bon-hero dhead"
             media={
-              <div className="bon-hero-ic">
+              <div className="bon-hero-ic ds-surface ds-center">
                 <CivIcon c={c} />
               </div>
             }

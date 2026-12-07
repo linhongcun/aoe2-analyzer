@@ -62,7 +62,7 @@ export function ArmyLedger({
   const visibleModifiers = modifiers.filter((m) => !m.superseded);
   return (
     <article className="army-ledger-entry">
-      <div className="army-section-heading">
+      <div className="army-section-heading ds-row-wrap-between">
         <h3>{entry.name}</h3>
         <span>{STATES[entry.status]}</span>
       </div>

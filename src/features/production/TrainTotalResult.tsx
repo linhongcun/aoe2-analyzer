@@ -25,7 +25,7 @@ export function TrainTotalResult({
   const blocked = result.blocked.length > 0;
   return (
     <section className="train-total-summary" aria-labelledby="train-total-result-title" data-testid="train-total-result">
-      <div className="train-total-summary-top">
+      <div className="train-total-summary-top ds-row-wrap-between">
         <h2 id="train-total-result-title" className="calc-dock-target" tabIndex={-1}>
           {summary.title}
           {summary.marks.map((mark) => (
@@ -49,7 +49,7 @@ export function TrainTotalResult({
         </div>
       )}
       {(decodedWarnings.length > 0 || (!blocked && (excluded.length > 0 || result.invalidTechIds.length > 0))) && (
-        <div className="train-total-alert" role="status">
+        <div className="train-total-alert ds-grid-sm" role="status">
           {decodedWarnings.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
@@ -84,7 +84,7 @@ export function TrainTotalResult({
       {summary.empty && (
         <div className="train-total-empty">
           <span data-testid="train-total-empty">{summary.empty}</span>
-          <span className="train-total-empty-scope">{TRAIN_TOTAL_EMPTY_SCOPE}</span>
+          <span className="train-total-empty-scope ds-text2-sm">{TRAIN_TOTAL_EMPTY_SCOPE}</span>
         </div>
       )}
       {summary.none && (
@@ -93,9 +93,9 @@ export function TrainTotalResult({
         </p>
       )}
       {summary.showCards && (
-        <div className="train-total-resources">
+        <div className="train-total-resources ds-grid-2">
           {RESOURCES.map((key) => (
-            <div className="train-total-resource" key={key} data-testid={'train-total-resource-' + key}>
+            <div className="train-total-resource ds-inset ds-stack-md" key={key} data-testid={'train-total-resource-' + key}>
               <span>
                 <StatIcon k={RK[key] ?? key.toLowerCase()} t={RES_ZH[key]} />
                 {RES_ZH[key]}
@@ -106,7 +106,7 @@ export function TrainTotalResult({
         </div>
       )}
       {summary.showCards && (
-        <ul className="train-total-lines">
+        <ul className="train-total-lines ds-grid ds-list-reset">
           {result.lines.flatMap((line, index) => {
             if (line.status !== 'ok' || !line.unit || !line.cost || !line.subtotal) return [];
             const isPair = line.trainCount > 1 && line.billedBatches !== null && line.deliveredQty !== null;

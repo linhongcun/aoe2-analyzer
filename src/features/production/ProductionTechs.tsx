@@ -36,7 +36,7 @@ export function ProductionTechs({
       <p className="note">
         免费科技自动生效；前置联动选择。本文明团队训练加成自动计入，其他盟友加成未计入。选择单位形态视为已经完成其升级；下列科技控制额外训练地点、费用和生产速度。
       </p>
-      <div className="production-tech-groups">
+      <div className="production-tech-groups ds-grid-2">
         {groups.map((group) => (
           <fieldset className="production-tech-group" key={group}>
             <legend>{group}</legend>

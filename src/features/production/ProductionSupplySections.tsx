@@ -32,7 +32,7 @@ import {
 
 function SupplyFieldError({ id, children }: { id: string; children: string }) {
   return (
-    <p className="production-field-error supply-field-error" id={id}>
+    <p className="production-field-error supply-field-error ds-row" id={id}>
       <Icon name="triangle-alert" />
       <span>{children}</span>
     </p>
@@ -122,8 +122,8 @@ export function ProductionSupplySections({
 
   return (
     <>
-      <section className="supply-section" aria-labelledby="supply-relic-title">
-        <div className="supply-section-head">
+      <section className="supply-section ds-grid" aria-labelledby="supply-relic-title">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-relic-title">
             <Icon name="church" />
             圣物供给
@@ -133,7 +133,7 @@ export function ProductionSupplySections({
           </span>
         </div>
         {relic.error ? (
-          <div className="supply-load-error" data-testid="supply-relic-error">
+          <div className="supply-load-error ds-grid" data-testid="supply-relic-error">
             <p>圣物收益数据加载失败，暂未计入圣物抵扣；其余渔船与村民采集计算不受影响。</p>
             <button
               ref={retryBtnRef}
@@ -149,7 +149,7 @@ export function ProductionSupplySections({
             </button>
           </div>
         ) : (
-          <div className="supply-grid-2">
+          <div className="supply-grid-2 ds-grid-2">
             <div className="production-field">
               <label htmlFor="production-supply-relics">
                 圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）
@@ -192,8 +192,8 @@ export function ProductionSupplySections({
         ))}
       </section>
 
-      <section className="supply-section" aria-labelledby="supply-fish-title">
-        <div className="supply-section-head">
+      <section className="supply-section ds-grid" aria-labelledby="supply-fish-title">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-fish-title">
             {fishShipUnit ? <UnitIcon u={fishShipUnit} /> : <Icon name="filter" />}
             捕鱼船供给
@@ -202,7 +202,7 @@ export function ProductionSupplySections({
             {fishingBadgeText(shipsInvalid, shipRates.foodPerShipPerMin, shipRates.goldPerShipPerMin)}
           </span>
         </div>
-        <div className="supply-grid-2">
+        <div className="supply-grid-2 ds-grid-2">
           <div className="production-field">
             <label htmlFor="production-supply-ships">
               捕鱼船数量（<span className="num nw">0–{SUPPLY_SHIP_MAX}</span>）
@@ -254,7 +254,7 @@ export function ProductionSupplySections({
           </p>
         ))}
         {supply.enabled && !shipsInvalid && ledger?.pureShips && (
-          <p className="supply-pure-banner" data-testid="supply-pure-banner">
+          <p className="supply-pure-banner ds-text2-sm" data-testid="supply-pure-banner">
             {foodRow && foodRow.netGap <= 0 && shipCount > 0 ? (
               <>
                 当前 <span className="num nw">{shipCount} 艘</span>渔船已完全覆盖{' '}
@@ -276,14 +276,14 @@ export function ProductionSupplySections({
         )}
       </section>
 
-      <section className="supply-section" aria-labelledby="supply-food-title">
-        <div className="supply-section-head">
+      <section className="supply-section ds-grid" aria-labelledby="supply-food-title">
+        <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-food-title">
             {villagerUnit ? <UnitIcon u={villagerUnit} /> : <Icon name="info" />}
             村民食物来源与采集修正
           </h3>
         </div>
-        <div className={`supply-grid-2${hasExtraFoodControl ? '' : ' is-single'}`}>
+        <div className={`ds-grid-2 supply-grid-2${hasExtraFoodControl ? '' : ' is-single'}`}>
           <label className="production-field">
             村民食物采集方式
             <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask })}>

@@ -34,7 +34,7 @@ interface UnitCivRankTechFilterProps {
 
 function AgeRemovedNotice({ notice }: { notice: UnitCivRankAgeNotice }) {
   return (
-    <div className="ucr-tf-notice" role="status" data-t="ucr-tech-age-notice">
+    <div className="ucr-tf-notice ds-row-wrap-between ds-text2-xs" role="status" data-t="ucr-tech-age-notice">
       <span className="ucr-tf-notice-body">
         <Icon name="info" />
         <span>
@@ -60,7 +60,7 @@ function UrlWarnNotice({ notice, onDismiss }: { notice: UnitRankUrlNotice; onDis
     </Fragment>
   ));
   return (
-    <div className="ucr-tf-notice is-warn" role="status" data-t="ucr-tech-url-notice">
+    <div className="ucr-tf-notice is-warn ds-row-wrap-between ds-text2-xs" role="status" data-t="ucr-tech-url-notice">
       <span className="ucr-tf-notice-body">
         <Icon name="triangle-alert" />
         <span>
@@ -71,7 +71,7 @@ function UrlWarnNotice({ notice, onDismiss }: { notice: UnitRankUrlNotice; onDis
           )}
         </span>
       </span>
-      <button type="button" className="ucr-tf-notice-btn" data-t="ucr-tech-url-dismiss" onClick={onDismiss}>
+      <button type="button" className="ucr-tf-notice-btn ds-surface ds-center ds-field-label" data-t="ucr-tech-url-dismiss" onClick={onDismiss}>
         {notice.kind === 'partial' ? '知道了' : '清除无效参数'}
       </button>
     </div>
@@ -104,12 +104,12 @@ export function UnitCivRankTechFilter({
   const selectedCount = selectedTechIds.length;
 
   return (
-    <div className="ucr-tech-filter" role="region" aria-label="按本单位适用科技筛选" data-t="ucr-tech-filter">
-      <div className="ucr-tf-head">
-        <div className="ucr-tf-title-group">
+    <div className="ucr-tech-filter ds-subcard" role="region" aria-label="按本单位适用科技筛选" data-t="ucr-tech-filter">
+      <div className="ucr-tf-head ds-row-wrap-between">
+        <div className="ucr-tf-title-group ds-row-wrap">
           <Icon name="filter" className="ic ucr-tf-ic" />
-          <span className="ucr-tf-label">按本单位适用科技筛选</span>
-          <span className="ucr-tf-sub">
+          <span className="ucr-tf-label ds-field-label">按本单位适用科技筛选</span>
+          <span className="ucr-tf-sub ds-muted-xs">
             {selectedCount === 0 ? (
               '多选同时具备（AND）· 仅列存在文明差异的科技'
             ) : (
@@ -121,13 +121,13 @@ export function UnitCivRankTechFilter({
           </span>
         </div>
         {selectedCount > 0 && (
-          <button type="button" className="ucr-tf-clear" data-t="ucr-tech-clear" onClick={onClearTechs}>
+          <button type="button" className="ucr-tf-clear ds-subcard ds-inline-sm ds-field-label" data-t="ucr-tech-clear" onClick={onClearTechs}>
             <Icon name="x" />
             <span>清空科技筛选</span>
           </button>
         )}
       </div>
-      <div className="ucr-tf-list">
+      <div className="ucr-tf-list ds-wrap">
         {filterTechs.map((t) => {
           const active = selectedSet.has(t.id);
           const techAgeZh = AGE_ZH[t.age] ?? `${t.age}时代`;
@@ -135,23 +135,23 @@ export function UnitCivRankTechFilter({
             <button
               key={t.id}
               type="button"
-              className={active ? 'ucr-tf-chip is-on' : 'ucr-tf-chip'}
+              className={active ? 'ucr-tf-chip is-on ds-surface-2 ds-row' : 'ucr-tf-chip ds-surface-2 ds-row'}
               aria-pressed={active}
               data-tech-id={t.id}
               title={`${t.zh}（${techAgeZh} · ${t.buildingZh} · ${t.availableCount}/${t.totalCount} 个文明可用）`}
               onClick={() => onToggleTech(t.id)}
             >
               <TechIcon t={t} />
-              <span className="ucr-tf-body">
+              <span className="ucr-tf-body ds-stack-md">
                 <span className="ucr-tf-name">{t.zh}</span>
-                <span className="ucr-tf-meta">
+                <span className="ucr-tf-meta ds-row-sm ds-muted-xs">
                   <span>{t.buildingZh}</span>
                   <span className="num nw">
                     {t.availableCount}/{t.totalCount}
                   </span>
                 </span>
               </span>
-              <span className="ucr-tf-check" aria-hidden="true">
+              <span className="ucr-tf-check ds-center" aria-hidden="true">
                 {active && <Icon name="check" />}
               </span>
             </button>
@@ -176,7 +176,7 @@ interface UnitCivRankEmptyProps {
 export function UnitCivRankEmpty({ emptyState, ageLabel, unitZh, onClearTechs, onClearSearch }: UnitCivRankEmptyProps) {
   if (emptyState.kind === 'search-only') {
     return (
-      <div className="ucr-empty" data-t="ucr-empty">
+      <div className="ucr-empty ds-subcard ds-row" data-t="ucr-empty">
         <p>{emptyState.message}</p>
         <button type="button" className="ud-btn" onClick={onClearSearch}>
           清除搜索
@@ -186,7 +186,7 @@ export function UnitCivRankEmpty({ emptyState, ageLabel, unitZh, onClearTechs, o
   }
   if (emptyState.kind === 'tech-zero') {
     return (
-      <div className="ucr-empty" data-t="ucr-empty">
+      <div className="ucr-empty ds-subcard ds-row" data-t="ucr-empty">
         <p>
           没有文明在{ageLabel}同时具备所选的 <span className="num nw">{emptyState.selectedTechs.length} 项</span>科技（
           {emptyState.selectedTechs.map((t, idx) => (
@@ -197,7 +197,7 @@ export function UnitCivRankEmpty({ emptyState, ageLabel, unitZh, onClearTechs, o
           ))}
           ）。
         </p>
-        <div className="ucr-empty-actions">
+        <div className="ucr-empty-actions ds-wrap">
           <button type="button" className="ud-btn" data-t="ucr-empty-clear-tech" onClick={onClearTechs}>
             清空科技筛选
           </button>
@@ -211,7 +211,7 @@ export function UnitCivRankEmpty({ emptyState, ageLabel, unitZh, onClearTechs, o
     );
   }
   return (
-    <div className="ucr-empty" data-t="ucr-empty">
+    <div className="ucr-empty ds-subcard ds-row" data-t="ucr-empty">
       <p>
         {emptyState.kind === 'tech-plus-search-excluded' ? (
           <>
@@ -224,7 +224,7 @@ export function UnitCivRankEmpty({ emptyState, ageLabel, unitZh, onClearTechs, o
           </>
         )}
       </p>
-      <div className="ucr-empty-actions">
+      <div className="ucr-empty-actions ds-wrap">
         <button type="button" className="ud-btn" data-t="ucr-empty-clear-search" onClick={onClearSearch}>
           清除搜索
         </button>
@@ -249,8 +249,8 @@ interface UnitCivRankChampionsProps {
 export function UnitCivRankChampions({ champions, matchedCount, hasActiveTechFilter, sortCol, sortDir, onSelectChampion }: UnitCivRankChampionsProps) {
   if (matchedCount < 2 || champions.length === 0) return null;
   return (
-    <div className="ucr-champs" role="group" aria-label="各项第一">
-      <span className="ucr-champs-label">
+    <div className="ucr-champs ds-row" role="group" aria-label="各项第一">
+      <span className="ucr-champs-label ds-field-label">
         {hasActiveTechFilter ? (
           <>
             各项第一（当前 <span className="num nw">{matchedCount}</span> 家）
@@ -270,7 +270,7 @@ export function UnitCivRankChampions({ champions, matchedCount, hasActiveTechFil
             <button
               key={champ.col}
               type="button"
-              className={active ? 'ucr-champ is-on' : 'ucr-champ'}
+              className={active ? 'ucr-champ is-on ds-surface ds-inline-sm' : 'ucr-champ ds-surface ds-inline-sm'}
               aria-pressed={active}
               onClick={() => onSelectChampion(champ.col, champ.bestDir)}
             >
@@ -335,23 +335,23 @@ export function UnitCivRankPkBar({
   );
 
   return (
-    <div className="ucr-pk" data-t="ucr-pk-bar">
+    <div className="ucr-pk ds-inset ds-stack-md" data-t="ucr-pk-bar">
       {removedNotice && (
-        <p className="ucr-notice" role="status" data-t="ucr-pk-notice">
+        <p className="ucr-notice ds-tone-warn" role="status" data-t="ucr-pk-notice">
           {removedNotice}
         </p>
       )}
       {!data.canDuel ? (
-        <p className="ucr-pk-disabled">{NO_NORMAL_ATTACK_REASON}，不适用单位 PK。</p>
+        <p className="ucr-pk-disabled ds-muted-sm">{NO_NORMAL_ATTACK_REASON}，不适用单位 PK。</p>
       ) : data.rows.length < 2 ? (
-        <p className="ucr-pk-disabled">
+        <p className="ucr-pk-disabled ds-muted-sm">
           {ageLabel}只有 <span className="num nw">1</span> 个文明能训练，没有可对打的另一方。切到{AGE_ZH[data.standardAge]}可选两个文明。
         </p>
       ) : techFilteredRows.length < 2 ? (
-        <div className="ucr-pk-row">
-          <div className="ucr-pk-slots">
+        <div className="ucr-pk-row ds-row-wrap-between">
+          <div className="ucr-pk-slots ds-row-wrap">
             <span className="ucr-pk-title">单位 PK</span>
-            <span className="ucr-pk-hint">
+            <span className="ucr-pk-hint ds-muted-sm">
               {techFilteredRows.length === 1 ? (
                 <>
                   当前筛选仅命中 <span className="num nw">1</span> 个文明（{techFilteredRows[0]!.civZh}），减少或清空科技筛选后可选两家对打。
@@ -363,7 +363,7 @@ export function UnitCivRankPkBar({
               )}
             </span>
           </div>
-          <div className="ucr-pk-actions">
+          <div className="ucr-pk-actions ds-row-wrap">
             <button type="button" className="ucr-pk-go is-disabled" aria-disabled="true" data-t="ucr-pk-go" onClick={(e) => e.preventDefault()}>
               <Icon name="swords" />
               <span>{duelBtnLabel}</span>
@@ -372,34 +372,34 @@ export function UnitCivRankPkBar({
           </div>
         </div>
       ) : (
-        <div className="ucr-pk-row">
-          <div className="ucr-pk-slots">
+        <div className="ucr-pk-row ds-row-wrap-between">
+          <div className="ucr-pk-slots ds-row-wrap">
             {selectedRows.length === 0 ? (
               <>
                 <span className="ucr-pk-title">单位 PK</span>
-                <span className="ucr-pk-hint">{narrow ? '点左侧圆圈选两个文明。' : '点表格左侧的圆圈选两个文明，带入单位 PK 对打。'}</span>
+                <span className="ucr-pk-hint ds-muted-sm">{narrow ? '点左侧圆圈选两个文明。' : '点表格左侧的圆圈选两个文明，带入单位 PK 对打。'}</span>
               </>
             ) : (
               <>
                 {selectedRows.map((row, idx) => (
-                  <span key={row.civ} className="ucr-pk-chip">
-                    <span className={idx === 0 ? 'ucr-slot is-a' : 'ucr-slot is-b'}>{idx === 0 ? 'A' : 'B'}</span>
+                  <span key={row.civ} className="ucr-pk-chip ds-surface ds-row-sm">
+                    <span className={idx === 0 ? 'ucr-slot is-a ds-pill' : 'ucr-slot is-b ds-pill'}>{idx === 0 ? 'A' : 'B'}</span>
                     <CivIcon c={{ en: row.civ }} alt="" />
                     <span className="ucr-pk-chip-name">{row.civZh}</span>
-                    <button type="button" className="ucr-chip-x" aria-label={`移出${row.civZh}`} onClick={() => onToggleSelect(row.civ)}>
+                    <button type="button" className="ucr-chip-x ds-center" aria-label={`移出${row.civZh}`} onClick={() => onToggleSelect(row.civ)}>
                       <Icon name="x" />
                     </button>
                   </span>
                 ))}
                 {selectedRows.length === 1 && (
-                  <span className="ucr-pk-hint">
+                  <span className="ucr-pk-hint ds-muted-sm">
                     再选 <span className="num nw">1</span> 个文明
                   </span>
                 )}
               </>
             )}
           </div>
-          <div className="ucr-pk-actions">
+          <div className="ucr-pk-actions ds-row-wrap">
             {selectedRows.length === 2 && (
               <button type="button" className="ud-btn ucr-clear-btn" onClick={onClearSelect}>
                 清空

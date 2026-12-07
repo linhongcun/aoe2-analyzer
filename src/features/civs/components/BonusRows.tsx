@@ -233,7 +233,7 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
       <button
         ref={buttonRef}
         type="button"
-        className="brow-action"
+        className="brow-action ds-center"
         data-bonus-action={b.id}
         aria-haspopup="dialog"
         aria-label={`作用与依据：${b.zh}`}
@@ -327,7 +327,7 @@ export function BonusRows({
           <p className="civ-team-note">团队加成在 1v1 中对本文明常驻生效。</p>
           <ul className="blrows">{team.map(row)}</ul>
           {c.en === 'Georgians' && (
-            <p className="community-tool-row">
+            <p className="community-tool-row ds-row-wrap">
               <Link className="community-tool-entry" to="/building/109#repair-cost">
                 查看建筑修复费用
               </Link>

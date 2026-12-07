@@ -57,7 +57,7 @@ export function SimResultColumn({
       </h2>
 
       {origin ? (
-        <p className="sim-form-cost-note" data-t="sim-form-cost-note">
+        <p className="sim-form-cost-note ds-subcard ds-row ds-text2-sm" data-t="sim-form-cost-note">
           <Icon name="info" className="ic" />
           <span>
             无独立训练造价 · 造价归属{origin.kind === 'dismount' ? '骑乘原单位' : '原单位'}「{origin.ownerZh}」（
@@ -92,7 +92,7 @@ export function SimResultColumn({
       </div>
 
       {(civNotes.length > 0 || ownTeamBonuses.length > 0) && (
-        <div className="simw-included-notes">
+        <div className="simw-included-notes ds-stack-md">
           {civNotes.length > 0 && (
             <p className="note simw-included-note" data-t="sim-civ-bonus-note">
               <Icon name="check" className="ic simw-included-ic" />

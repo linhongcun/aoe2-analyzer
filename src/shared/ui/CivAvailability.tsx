@@ -101,11 +101,11 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
     const slice = sliceCivAvailabilityList(items, expanded);
     return (
       <>
-        <div className="ca-grid" id={gridId}>
+        <div className="ca-grid ds-wrap" id={gridId}>
           {slice.visible.map((item) => renderChip(item, negative))}
         </div>
         {slice.collapsible && (
-          <button type="button" className="ca-more" aria-expanded={expanded} aria-controls={gridId} onClick={() => setExpanded((open) => !open)}>
+          <button type="button" className="ca-more ds-subcard ds-row-sm" aria-expanded={expanded} aria-controls={gridId} onClick={() => setExpanded((open) => !open)}>
             {expanded ? (
               <>
                 <span>
@@ -144,7 +144,7 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
         role="radio"
         aria-checked={isOn}
         tabIndex={isOn ? 0 : -1}
-        className={`ca-seg-btn${isOn ? ' is-on' : ''}${isNegative ? ' is-no' : ' is-ok'}`}
+        className={`ds-row-sm ca-seg-btn${isOn ? ' is-on' : ''}${isNegative ? ' is-no' : ' is-ok'}`}
         onClick={() => selectSide(side)}
       >
         <Icon name={isNegative ? 'x' : 'check'} />
@@ -176,14 +176,14 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
 
   return (
     <div className={rootClass} data-state={model.state}>
-      <div className="ca-head">
-        <div className="ca-head-left">
+      <div className="ca-head ds-row-wrap">
+        <div className="ca-head-left ds-row-wrap">
           {titleNode}
           <span className="ca-ratio num nw">
             {model.available.length}/{model.total}
           </span>
           {model.contextStatus && (
-            <span className={model.contextStatus.available ? 'ca-ctx is-ok' : 'ca-ctx is-no'}>
+            <span className={model.contextStatus.available ? 'ca-ctx is-ok ds-inline-sm' : 'ca-ctx is-no ds-inline-sm'}>
               <Icon name={model.contextStatus.available ? 'check' : 'x'} />
               <span>
                 当前：{model.contextStatus.civ.zh} · {model.contextStatus.available ? '可用' : '不可用'}
@@ -192,7 +192,7 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
           )}
         </div>
         {props.rankTargetId && (
-          <a href={rankHref} className="ca-rank-link" onClick={handleRankJump}>
+          <a href={rankHref} className="ca-rank-link ds-subcard ds-inline-sm" onClick={handleRankJump}>
             <span>看各文明满科技对照</span>
             <Icon name="arrow-right" />
           </a>
@@ -200,7 +200,7 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
       </div>
 
       {model.state === 'empty' && (
-        <p className="ca-empty">
+        <p className="ca-empty ds-subcard ds-row">
           <Icon name="info" />
           <span>
             暂无可用文明（<span className="num nw">0/{model.total}</span>）
@@ -210,14 +210,14 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
 
       {model.state === 'all' && (
         <>
-          <div className="ca-all-bar">
+          <div className="ca-all-bar ds-row-wrap">
             <span className="ca-all-copy">
               <Icon name="check" />
               <span>
                 <strong className="ca-all-em">全文明通用</strong> · 所有 <span className="num nw">{model.total} 个</span>文明均可{verb}
               </span>
             </span>
-            <button type="button" className="ca-all-toggle" aria-expanded={allOpen} aria-controls={allOpen ? gridId : undefined} onClick={toggleAllOpen}>
+            <button type="button" className="ca-all-toggle ds-surface ds-inline-sm" aria-expanded={allOpen} aria-controls={allOpen ? gridId : undefined} onClick={toggleAllOpen}>
               <span>{allOpen ? '收起列表' : '查看文明列表'}</span>
               <Icon name={allOpen ? 'chevron-up' : 'chevron-down'} />
             </button>
@@ -227,7 +227,7 @@ function CivAvailabilityBody({ props, model }: { props: CivAvailabilityProps; mo
       )}
 
       {model.state === 'unique' && (
-        <div className="ca-grid" id={gridId}>
+        <div className="ca-grid ds-wrap" id={gridId}>
           {model.available.map((item) => renderChip(item, false))}
         </div>
       )}

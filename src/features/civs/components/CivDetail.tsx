@@ -79,7 +79,7 @@ function chapterFocusTarget(id: string): HTMLElement | null {
 function TechTreePending() {
   return (
     <div className="civ-tt-frame is-start is-end">
-      <p className="civ-tt-skel" role="status">
+      <p className="civ-tt-skel ds-row-between" role="status">
         正在加载科技树…
       </p>
     </div>
@@ -322,7 +322,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                   <Icon name="git-branch" />
                   <span>查看科技树</span>
                 </Link>
-                <div className="civ-identity-secondary">
+                <div className="civ-identity-secondary ds-row-wrap">
                   <CivPicker
                     id="civ-head-switch"
                     label="切换文明"
@@ -477,7 +477,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
               <h2 id="civ-more-title" tabIndex={-1}>
                 工具
               </h2>
-              <p className="civ-continue" data-testid="civ-related-tools">
+              <p className="civ-continue ds-row-wrap" data-testid="civ-related-tools">
                 <span className="civ-continue-lab">用这个文明继续：</span>
                 {tools.map(([id, to, label]) => (
                   <Link key={id} data-testid={id} to={to}>

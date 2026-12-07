@@ -1,5 +1,4 @@
 /* 文明详情阅读页。颜色只引用现有主题令牌，随 data-theme 的 light / dark 切换。 */
-
 .civ-read {
   --civ-chapter-bar-height: 45px;
   --civ-bg: var(--color-bg);
@@ -25,69 +24,28 @@
   font-size: 16px;
   line-height: 1.65;
 }
-
-.civ-read :where(h1, h2, h3, h4) {
-  color: var(--civ-ink);
-  font-family: var(--font-sans);
-}
+.civ-read :where(h1, h2, h3, h4) { color: var(--civ-ink); font-family: var(--font-sans); }
 
 /* 身份、加成、兵种、科技树、其他资料各是一张卡。 */
-.civ-read .ds-main > section,
-.civ-techtree,
-.civ-patches,
-.civ-more {
+.civ-read .ds-main > section, .civ-techtree, .civ-patches, .civ-more {
   border: 1px solid var(--civ-line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-1);
 }
-
-.civ-read a {
-  color: var(--color-link);
-}
-
-.civ-read .note,
-.civ-read .detail-copy-fallback {
-  color: var(--civ-ink-3);
-  font-size: 13px;
-}
-
-.civ-read nav.crumbs,
-.civ-read nav.crumbs a {
-  color: var(--civ-ink-3);
-}
-
-.civ-identity,
-#bonuses,
-#kit,
-#techtree,
-#formations,
-#more,
-#patches {
+.civ-read a { color: var(--color-link); }
+.civ-read .note, .civ-read .detail-copy-fallback { color: var(--civ-ink-3); font-size: 13px; }
+.civ-read nav.crumbs, .civ-read nav.crumbs a { color: var(--civ-ink-3); }
+.civ-identity, #bonuses, #kit, #techtree, #formations, #more, #patches {
   scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
 }
-
-.civ-read :where(h1, h2)[tabindex='-1']:focus:not(:focus-visible),
-.civ-techtree:focus:not(:focus-visible) {
-  outline: none;
-}
-
-.civ-read :where(h1, h2)[tabindex='-1']:focus-visible {
+.civ-read :where(h1, h2)[tabindex='-1']:focus:not(:focus-visible), .civ-techtree:focus:not(:focus-visible) { outline: none; }
+.civ-read :where(h1, h2)[tabindex='-1']:focus-visible, .civ-techtree:focus-visible > .civ-tt-title h2 {
   outline: 2px solid var(--civ-focus);
   outline-offset: 4px;
   border-radius: 2px;
 }
-
-.civ-techtree:focus-visible > .civ-tt-title h2 {
-  outline: 2px solid var(--civ-focus);
-  outline-offset: 4px;
-  border-radius: 2px;
-}
-
-.civ-read .civ-identity > .dh-hero-body {
-  align-items: center;
-}
-
+.civ-read .civ-identity > .dh-hero-body { align-items: center; }
 .identity-art {
   position: absolute;
   top: 0;
@@ -103,19 +61,12 @@
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
   mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
 }
-
 .civ-crest {
   position: relative;
   width: 80px;
   height: 80px;
   object-fit: contain;
 }
-
-.civ-identity-main {
-  position: relative;
-  min-width: 0;
-}
-
 .civ-dlc {
   display: inline-flex;
   align-items: center;
@@ -125,13 +76,11 @@
   line-height: 1.3;
   color: var(--civ-ink-3);
 }
-
 .civ-dlc img {
   width: 18px;
   height: 18px;
   object-fit: contain;
 }
-
 .civ-identity h1 {
   margin: 0;
   font-family: var(--font-serif);
@@ -140,7 +89,6 @@
   line-height: 1.15;
   letter-spacing: 0.04em;
 }
-
 .civ-identity h1 span {
   display: inline-block;
   margin-left: 10px;
@@ -150,26 +98,19 @@
   font-weight: 500;
   letter-spacing: 0.06em;
 }
-
-.civ-official {
-  margin: 6px 0 0;
-  color: var(--civ-ink-2);
-}
-
+.civ-official { margin: 6px 0 0; color: var(--civ-ink-2); }
 .civ-official em {
   color: var(--civ-gold);
   font-size: 18px;
   font-style: normal;
   font-weight: 600;
 }
-
 .civ-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 6px;
 }
-
 .civ-read .tag {
   padding: 2px 7px;
   border: 1px solid var(--civ-line);
@@ -177,7 +118,6 @@
   font-size: 13px;
   background: transparent;
 }
-
 .civ-identity-actions {
   position: relative;
   z-index: 1;
@@ -188,86 +128,47 @@
   gap: 8px;
   max-width: 100%;
 }
-
-.civ-read .civ-identity-actions a.civ-techtree-cta,
-.civ-read .civ-identity-actions a.civ-techtree-cta:hover {
+.civ-read .civ-identity-actions a.civ-techtree-cta, .civ-read .civ-identity-actions a.civ-techtree-cta:hover {
   color: var(--color-on-accent);
 }
-
-.civ-techtree-cta {
-  white-space: nowrap;
-}
-
+.civ-techtree-cta { white-space: nowrap; }
 .civ-techtree-cta .ic {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
-
 .civ-identity-secondary {
-  display: flex;
   flex-wrap: nowrap;
-  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
   max-width: 100%;
 }
-
-.civ-identity-secondary .civpick {
-  min-width: 0;
-  flex: 0 1 auto;
-}
-
+.civ-identity-secondary .civpick { min-width: 0; flex: 0 1 auto; }
 .civ-list-return-note {
   margin: 0;
   color: var(--civ-ink-3);
   font-size: 13px;
   text-align: right;
 }
-
-.civ-read .detail-copy-button,
-.civ-read .civ-list-link {
+.civ-read .detail-copy-button, .civ-read .civ-list-link {
   border: 1px solid var(--civ-line-2);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--civ-ink-2);
 }
-
-.civ-read .detail-copy-button:hover,
-.civ-list-link:hover {
-  background: var(--civ-lift);
-  color: var(--civ-ink);
-}
-
+.civ-read .detail-copy-button:hover, .civ-list-link:hover { background: var(--civ-lift); color: var(--civ-ink); }
 .civ-list-link {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  box-sizing: border-box;
   min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
   text-decoration: none;
   white-space: nowrap;
 }
-
-.civ-read .detail-copy-fallback {
-  background: var(--civ-lift);
-  border-color: var(--civ-line-2);
-}
-
-.civ-read .detail-copy-fallback input {
-  color: var(--civ-ink);
-  background: var(--civ-bg);
-}
-
-.civ-read .ds-main > section,
-.civ-more,
-.civ-patches {
-  min-width: 0;
-  padding: 20px 24px 24px;
-}
-
+.civ-read .detail-copy-fallback { background: var(--civ-lift); border-color: var(--civ-line-2); }
+.civ-read .detail-copy-fallback input { color: var(--civ-ink); background: var(--civ-bg); }
+.civ-read .ds-main > section, .civ-more, .civ-patches { min-width: 0; padding: 20px 24px 24px; }
 .civ-kicker {
   margin: 0 0 4px;
   color: var(--civ-gold-2);
@@ -275,25 +176,16 @@
   font-weight: 600;
   letter-spacing: 0.08em;
 }
-
 .civ-read h2 {
   margin: 0 0 6px;
   font-size: 22px;
   font-weight: 700;
   line-height: 1.3;
 }
-
-.civ-read .ds-main .note {
-  margin: 0 0 14px;
-}
+.civ-read .ds-main .note { margin: 0 0 14px; }
 
 /* issue 1779：仅在文明加成正文与套件副文案内着色数字，杜绝穿透证据弹层与时间线。 */
-.civ-read .brow-t .num,
-.civ-read .kit-sub .num {
-  color: var(--civ-gold);
-  font-weight: 600;
-}
-
+.civ-read .brow-t .num, .civ-read .kit-sub .num { color: var(--civ-gold); font-weight: 600; }
 .civ-read .brow {
   margin: 0;
   border: 0;
@@ -301,7 +193,6 @@
   border-radius: 0;
   background: transparent;
 }
-
 .civ-read .brow-content {
   display: flex;
   align-items: center;
@@ -309,7 +200,6 @@
   min-width: 0;
   padding: 10px 8px;
 }
-
 .civ-read .brow-t {
   flex: 1;
   min-width: 0;
@@ -318,12 +208,8 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-
 .civ-read .brow-action {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -334,36 +220,23 @@
   font: inherit;
   cursor: pointer;
 }
-
-.civ-read .brow-action:hover,
-.civ-read .brow-action:active,
-.civ-read .brow-action:focus-visible {
+.civ-read .brow-action:hover, .civ-read .brow-action:active, .civ-read .brow-action:focus-visible {
   color: var(--color-link);
   background: var(--color-link-soft);
 }
-
-.civ-read .brow-action:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
 .brow-action-icon {
   display: block;
   width: 18px;
   height: 18px;
 }
-
 .civ-bonus-action-tip {
   position: fixed;
   z-index: 60;
-  box-sizing: border-box;
   max-width: calc(100vw - 16px);
   padding: 6px 0;
 }
-
 .civ-bonus-action-tip-bubble {
   display: block;
-  box-sizing: border-box;
   max-width: 100%;
   padding: 4px 9px;
   border-radius: 6px;
@@ -374,95 +247,30 @@
   line-height: 18px;
   white-space: nowrap;
 }
-
-.civ-read .civ-bonus-warning,
-.civ-read .civ-team-note {
-  margin: 0 8px 10px;
-  font-size: 13px;
-}
-
-.civ-read .civ-bonus-warning {
-  color: var(--color-warn);
-}
-
-.civ-read .civ-team-note {
-  color: var(--civ-ink-3);
-}
-
-.civ-read .blrows {
-  margin: 0;
-  box-shadow: 0 1px 0 var(--civ-line);
-}
-
-.civ-read .brow-h {
-  gap: 10px;
-  min-height: 52px;
-  padding: 10px 8px;
-  border-radius: var(--radius-sm);
-  color: var(--civ-ink);
-}
-
-.civ-read .brow-h .chev {
-  flex: none;
-  color: var(--civ-ink-3);
-}
-
-.civ-read .brow-h:hover {
-  background: var(--civ-lift);
-}
-
-.civ-read .brow.open .brow-h {
-  background: var(--civ-lift);
-}
-
-.civ-read .brow-b {
-  border-top: 0;
-  color: var(--civ-ink-3);
-  font-size: 13px;
-}
-
-.civ-read .brow-b a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-
+.civ-read .civ-bonus-warning, .civ-read .civ-team-note { margin: 0 8px 10px; font-size: 13px; }
+.civ-read .civ-bonus-warning { color: var(--color-warn); }
+.civ-read .civ-team-note { color: var(--civ-ink-3); }
+.civ-read .blrows { margin: 0; box-shadow: 0 1px 0 var(--civ-line); }
 .civ-team {
   margin: 18px 0 14px;
   padding: 12px 12px 4px;
   border-radius: var(--radius-md);
   background: var(--civ-lift);
 }
-
-.civ-team .blrows {
-  box-shadow: none;
-}
-
-.civ-team .civ-bonus-team,
-.civ-team .kicker {
+.civ-team .blrows { box-shadow: none; }
+.civ-team .civ-bonus-team {
   margin: 0 8px 6px;
   color: var(--civ-copper);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
-
-.civ-team .brow-h:hover,
-.civ-team .brow.open .brow-h {
-  background: var(--color-surface);
-}
-
-.civ-read .tag.ok,
-.civ-read .tag.txt {
+.civ-read .tag.ok, .civ-read .tag.txt {
   color: var(--civ-ink-2);
   background: transparent;
   border: 1px solid var(--civ-line);
 }
-
-.civ-kit-group {
-  margin: 0 0 20px;
-}
-
+.civ-kit-group { margin: 0 0 20px; }
 .civ-group-title {
   display: flex;
   flex-wrap: wrap;
@@ -472,13 +280,11 @@
   color: var(--civ-ink-3);
   font-size: 13px;
 }
-
 .civ-group-title b {
   color: var(--civ-ink);
   font-size: 15px;
   font-weight: 600;
 }
-
 .civ-read .kit-row {
   display: flex;
   gap: 12px;
@@ -490,22 +296,13 @@
   color: var(--civ-ink);
   text-decoration: none;
 }
-
-.civ-kit-group:last-child {
-  margin-bottom: 0;
-}
-
-.civ-read .kit-row:hover {
-  border-radius: var(--radius-sm);
-  background: var(--civ-lift);
-}
-
+.civ-kit-group:last-child { margin-bottom: 0; }
+.civ-read .kit-row:hover { border-radius: var(--radius-sm); background: var(--civ-lift); }
 .kit-icons {
   display: flex;
   flex: none;
   gap: 4px;
 }
-
 .civ-read .kit-row .uico {
   width: 42px;
   height: 42px;
@@ -514,26 +311,18 @@
   border-radius: var(--radius-sm);
   background: var(--civ-bg-deep);
 }
-
-.kit-meta {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
+.kit-meta { flex: 1 1 0; min-width: 0; }
 .kit-name {
   display: block;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
 }
-
-.kit-sub,
-.kit-age {
+.kit-sub, .kit-age {
   color: var(--civ-ink-3);
   font-size: 13px;
   line-height: 1.45;
 }
-
 .kit-age {
   margin-left: auto;
   padding: 2px 10px;
@@ -541,7 +330,6 @@
   background: var(--civ-lift);
   white-space: nowrap;
 }
-
 .civ-read .sideblk {
   margin: 0 0 16px;
   padding: 0;
@@ -550,13 +338,11 @@
   background: transparent;
   box-shadow: none;
 }
-
 .civ-read .sideblk h4 {
   margin: 0 0 8px;
   color: var(--civ-ink-2);
   font-size: 13px;
 }
-
 .civ-read .sideblk .ulink {
   display: inline-flex;
   align-items: center;
@@ -564,21 +350,12 @@
   margin: 0 12px 8px 0;
   color: var(--civ-ink);
 }
-
-.civ-more {
-  margin-top: 20px;
-}
-
-.civ-patches {
-  margin-top: 20px;
-}
-
+.civ-more, .civ-patches { margin-top: 20px; }
 .civ-patches .et-title {
   margin: 0;
   font-size: 22px;
   line-height: 1.3;
 }
-
 .civ-read .civ-inline-note {
   display: flex;
   align-items: flex-start;
@@ -592,11 +369,7 @@
   font-size: var(--fs-sm);
   line-height: 1.55;
 }
-
-.civ-read .civ-inline-note.is-kit {
-  margin: 2px 8px 10px;
-}
-
+.civ-read .civ-inline-note.is-kit { margin: 2px 8px 10px; }
 .civ-read .civ-inline-note-ic {
   width: 15px;
   height: 15px;
@@ -604,156 +377,63 @@
   flex-shrink: 0;
   color: var(--color-link);
 }
-
-.civ-read .civ-inline-note-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.civ-read .civ-inline-note-line {
-  margin: 0;
-}
-
-.civ-read .civ-inline-note .num {
-  font-weight: 600;
-}
-
-.civ-reading-note {
-  margin: 0;
-}
-
-.civ-read :where(a, button, summary):focus-visible {
-  outline: 2px solid var(--civ-focus);
-  outline-offset: 3px;
-}
-
+.civ-read .civ-inline-note-body { gap: 4px; min-width: 0; }
+.civ-read .civ-inline-note-line, .civ-reading-note { margin: 0; }
+.civ-read .civ-inline-note .num { font-weight: 600; }
+.civ-read :where(a, button, summary):focus-visible { outline: 2px solid var(--civ-focus); outline-offset: 3px; }
 @media (max-width: 900px) {
-  .civ-identity h1 {
-    font-size: 28px;
-  }
-
+  .civ-identity h1 { font-size: 28px; }
   .civ-identity-actions {
     align-items: flex-start;
     align-self: stretch;
     width: 100%;
   }
-
   .civ-identity-secondary {
     justify-content: flex-start;
     flex-wrap: wrap;
     width: 100%;
   }
-
-  .civ-list-return-note {
-    text-align: left;
-  }
+  .civ-list-return-note { text-align: left; }
 }
-
-@media (max-width: 600px) {
-  .civ-read {
-    margin: 0;
-    padding: 0 0 24px;
-  }
-
-  .civ-read .ds-main > section,
-  .civ-techtree,
-  .civ-more,
-  .civ-patches {
-    padding: 16px;
-  }
-
-  .civ-crest {
-    width: 64px;
-    height: 64px;
-  }
-
-  .civ-identity-actions {
-    align-items: stretch;
-  }
-
-  .civ-identity-actions .civ-techtree-cta {
-    width: 100%;
-  }
-
-  .civ-identity-secondary {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .civ-identity-secondary .civpick {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
+@media (max-width: 720px) {
+  .civ-read { margin: 0; padding: 0 0 24px; }
+  .civ-read .ds-main > section, .civ-techtree, .civ-more, .civ-patches { padding: 16px; }
+  .civ-crest { width: 64px; height: 64px; }
+  .civ-identity-actions { align-items: stretch; }
+  .civ-identity-actions .civ-techtree-cta { width: 100%; }
+  .civ-identity-secondary { flex-wrap: nowrap; gap: 6px; }
+  .civ-identity-secondary .civpick { flex: 1 1 0; min-width: 0; }
   .civ-identity-secondary .cp-trigger {
     width: 100%;
     padding: 3px 8px;
     gap: 5px;
     font-size: 14px;
   }
-
-  .civ-identity-actions .cp-trigger .cp-lab {
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .civ-identity-secondary .cp-trigger .ico {
-    width: 20px;
-    height: 20px;
-  }
-
-  .civ-identity-secondary .civ-list-link {
-    flex: 0 0 auto;
-    padding: 0 12px;
-  }
-
-  .civ-identity-secondary .detail-copy.is-icon-only {
-    flex: 0 0 auto;
-  }
-
-  .civ-read .brow-h {
-    padding-right: 0;
-    padding-left: 0;
-  }
-
+  .civ-identity-actions .cp-trigger .cp-lab { white-space: nowrap; flex-shrink: 0; }
+  .civ-identity-secondary .cp-trigger .ico { width: 20px; height: 20px; }
+  .civ-identity-secondary .civ-list-link { flex: 0 0 auto; padding: 0 12px; }
+  .civ-identity-secondary .detail-copy.is-icon-only { flex: 0 0 auto; }
   .civ-read .kit-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 10px;
     row-gap: 6px;
     align-items: center;
-    padding-right: 0;
-    padding-left: 0;
+    padding-inline: 0;
   }
-
-  .civ-read .kit-row .kit-icons {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .civ-read .kit-row .kit-meta {
-    display: contents;
-  }
-
+  .civ-read .kit-row .kit-icons { grid-column: 1; grid-row: 1; }
+  .civ-read .kit-row .kit-meta { display: contents; }
   .civ-read .kit-row .kit-name {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
   }
-
   .civ-read .kit-row .kit-age {
     grid-column: 3;
     grid-row: 1;
     margin-left: 0;
   }
-
-  .civ-read .kit-row .kit-sub {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
+  .civ-read .kit-row .kit-sub { grid-column: 1 / -1; grid-row: 2; }
   /* ≤600：标题卡保留插画。完整容纳，文字一侧淡出；不增加卡高，也不接收点击。 */
   .civ-read .identity-art {
     width: min(46%, 440px);
@@ -763,25 +443,13 @@
     mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-text) 25%, transparent) 35%, var(--color-text) 65%);
   }
 }
-
 @media (max-width: 359px) {
-  .civ-identity-secondary {
-    flex-wrap: wrap;
-  }
-
-  .civ-identity-secondary .civpick {
-    flex: 1 1 160px;
-  }
+  .civ-identity-secondary { flex-wrap: wrap; }
+  .civ-identity-secondary .civpick { flex: 1 1 160px; }
 }
 
 /* 插画是深色线稿，深色主题下反相并屏幕混合柔和呈现（issue 1779）。 */
-:root[data-theme='dark'] .civ-read .identity-art {
-  filter: invert(1) contrast(1.14) brightness(1.08);
-  mix-blend-mode: screen;
-}
-
-@media (min-width: 601px) {
-  :root[data-theme='dark'] .civ-read .identity-art {
-    opacity: 0.54;
-  }
+:root[data-theme='dark'] .civ-read .identity-art { filter: invert(1) contrast(1.14) brightness(1.08); mix-blend-mode: screen; }
+@media (min-width: 721px) {
+  :root[data-theme='dark'] .civ-read .identity-art { opacity: 0.54; }
 }

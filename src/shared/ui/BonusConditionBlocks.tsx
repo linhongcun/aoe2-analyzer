@@ -95,15 +95,15 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
   const { kind, unit, stats, delayAge, rows } = block;
   if (kind === 'enhance') {
     return (
-      <article className="bex-tech-card" data-t="bonus-tech-example-card" data-tech-example-kind="enhance" data-example-unit={unit.id}>
-        <div className="bex-tech-head">
+      <article className="bex-tech-card ds-subcard" data-t="bonus-tech-example-card" data-tech-example-kind="enhance" data-example-unit={unit.id}>
+        <div className="bex-tech-head ds-row-wrap">
           <div className="bex-tech-title">
             <Link className="ulink bex-unit-link" to={`/unit/${unit.id}`}>
               <UnitIcon u={unit} />
               <span>{unit.zh}</span>
             </Link>
           </div>
-          <div className="bex-tech-meta">
+          <div className="bex-tech-meta ds-inline-sm ds-muted-sm">
             <StatIcons stats={stats} />
             <span>{statLabel(stats)}</span>
           </div>
@@ -121,7 +121,7 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
               <tr key={idx} className={row.isBase ? 'bex-base-row' : undefined}>
                 <td>
                   <span>{row.label}</span>
-                  {row.delayAge && <span className="bonus-tech-delay">{AGE_ZH[row.delayAge]!.slice(0, 2)}起</span>}
+                  {row.delayAge && <span className="bonus-tech-delay ds-pill ds-tone-warn">{AGE_ZH[row.delayAge]!.slice(0, 2)}起</span>}
                 </td>
                 <td>
                   {row.isBase ? (
@@ -153,13 +153,13 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
 
   if (kind === 'chain') {
     return (
-      <article className="bex-tech-card" data-t="bonus-tech-example-card" data-tech-example-kind="chain" data-example-unit={unit.id}>
-        <div className="bex-tech-head">
+      <article className="bex-tech-card ds-subcard" data-t="bonus-tech-example-card" data-tech-example-kind="chain" data-example-unit={unit.id}>
+        <div className="bex-tech-head ds-row-wrap">
           <div className="bex-tech-title bex-chain-title">
             <StatIcons stats={stats} />
             <span>{statLabel(stats)}链</span>
           </div>
-          {delayAge && <span className="bonus-tech-delay">{AGE_ZH[delayAge]}起</span>}
+          {delayAge && <span className="bonus-tech-delay ds-pill ds-tone-warn">{AGE_ZH[delayAge]}起</span>}
         </div>
         <table className="stat bextab bextab-tech">
           <thead>
@@ -173,13 +173,13 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
               <tr key={idx} className={row.isBase ? 'bex-base-row' : undefined}>
                 <td>
                   <span>{row.label}</span>
-                  {row.delayAge && <span className="bonus-tech-delay">{AGE_ZH[row.delayAge]!.slice(0, 2)}起</span>}
+                  {row.delayAge && <span className="bonus-tech-delay ds-pill ds-tone-warn">{AGE_ZH[row.delayAge]!.slice(0, 2)}起</span>}
                 </td>
                 <td>
                   {row.isBase ? (
                     <span className="num nw">{formatStatGroup(row.stats, row.baseValues)}</span>
                   ) : (
-                    <span className="bex-arrow-val">
+                    <span className="bex-arrow-val ds-inline-sm">
                       <span className="num nw">{formatStatGroup(row.stats, row.baseValues)}</span> <Icon name="arrow-right" />{' '}
                       <b className="up num nw">{formatStatGroup(row.stats, row.civValues)}</b>
                     </span>
@@ -195,15 +195,15 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
 
   const isStack = kind === 'stack';
   return (
-    <article className="bex-tech-card" data-t="bonus-tech-example-card" data-tech-example-kind={kind} data-example-unit={unit.id}>
-      <div className="bex-tech-head">
+    <article className="bex-tech-card ds-subcard" data-t="bonus-tech-example-card" data-tech-example-kind={kind} data-example-unit={unit.id}>
+      <div className="bex-tech-head ds-row-wrap">
         <div className="bex-tech-title">
           <Link className="ulink bex-unit-link" to={`/unit/${unit.id}`}>
             <UnitIcon u={unit} />
             <span>{unit.zh}</span>
           </Link>
         </div>
-        <div className="bex-tech-meta">
+        <div className="bex-tech-meta ds-inline-sm ds-muted-sm">
           {isStack ? (
             <>
               <StatIcons stats={stats} />
@@ -227,7 +227,7 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
             <tr key={idx} className={row.isBase ? 'bex-base-row' : undefined}>
               <td>
                 {wrapCountUnits(row.label)}
-                {row.delayAge && <span className="bonus-tech-delay">{AGE_ZH[row.delayAge]!.slice(0, 2)}起</span>}
+                {row.delayAge && <span className="bonus-tech-delay ds-pill ds-tone-warn">{AGE_ZH[row.delayAge]!.slice(0, 2)}起</span>}
               </td>
               <td className="bex-stat-col">
                 <StatIcons stats={row.stats} />
@@ -240,7 +240,7 @@ function TechExampleCard({ block, civZh }: { block: TechExampleBlock; civZh: str
                     <span>（基础）</span>
                   </span>
                 ) : (
-                  <span className="bex-arrow-val">
+                  <span className="bex-arrow-val ds-inline-sm">
                     <span className="num nw">{formatStatGroup(row.stats, row.baseValues)}</span> <Icon name="arrow-right" />{' '}
                     <b className="up num nw">{formatStatGroup(row.stats, row.civValues)}</b>
                   </span>
@@ -307,7 +307,7 @@ export function BonusExampleSection({ b, ex, variant }: { b: CivBonusEnt; ex: Ex
     const body = (
       <div className="bex" data-t="bonus-tech-example">
         {variant === 'default' && (
-          <h4 className="bex-tech-heading">
+          <h4 className="bex-tech-heading ds-row-wrap">
             {ex.techMode === 'chain' ? (
               <>
                 数值示例：
@@ -330,7 +330,7 @@ export function BonusExampleSection({ b, ex, variant }: { b: CivBonusEnt; ex: Ex
             </Link>
           </h5>
         )}
-        <div className={ex.techBlocks.length > 1 ? 'bex-tech-grid multi' : 'bex-tech-grid'}>
+        <div className={ex.techBlocks.length > 1 ? 'bex-tech-grid multi ds-grid-2' : 'bex-tech-grid ds-grid-2'}>
           {ex.techBlocks.map((block, index) => (
             <TechExampleCard key={`${block.unit.id}-${block.stats.join('-')}-${index}`} block={block} civZh={civZh} />
           ))}

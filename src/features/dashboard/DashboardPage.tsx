@@ -116,7 +116,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
           <h1 id="dashboard-title">1v1 数据看板</h1>
           <p className="dash-head-desc">{activeView.headerDesc}</p>
         </div>
-        <div className="dash-head-util">
+        <div className="dash-head-util ds-row">
           <button type="button" className="btn btn-secondary dash-copy-btn" onClick={copyCurrent}>
             <Icon name={share.copied ? 'check' : 'copy'} />
             {share.copied ? '已复制链接' : '复制当前链接'}
@@ -125,7 +125,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
             {share.status}
           </span>
           {share.manualLink && (
-            <label className="dash-copy-fallback">
+            <label className="dash-copy-fallback ds-muted-xs">
               完整链接
               <textarea readOnly value={share.manualLink} onFocus={(event) => event.currentTarget.select()} />
             </label>
@@ -133,21 +133,21 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
         </div>
       </header>
 
-      <details className="dash-scope-bar">
-        <summary className="dash-scope-summary">
-          <span className="dash-scope-brief">
+      <details className="dash-scope-bar ds-surface">
+        <summary className="dash-scope-summary ds-row-between">
+          <span className="dash-scope-brief ds-row">
             <Icon name="database" />
             <span>
               DE <span className="num nw">{patch}</span> · 仅 <span className="num nw">1v1</span> 单排（无团战/商路）· 供备战参考，不等于实战胜率
             </span>
           </span>
-          <span className="dash-scope-toggle">
+          <span className="dash-scope-toggle ds-inline-sm">
             <span className="dash-scope-more">口径说明</span>
             <span className="dash-scope-less">收起说明</span>
             <Icon name="chevron-down" className="ic dash-scope-caret" />
           </span>
         </summary>
-        <div className="dash-scope-body">
+        <div className="dash-scope-body ds-text2-sm">
           <p>{activeView.renderScopeDetail(patch)}</p>
         </div>
       </details>
@@ -163,7 +163,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
       )}
 
       {views.length >= 2 && (
-        <div className="dash-tabs" role="tablist" aria-label="1v1 数据看板专题视图">
+        <div className="dash-tabs ds-grid-2-sm" role="tablist" aria-label="1v1 数据看板专题视图">
           {views.map((view, index) => {
             const active = view.key === activeView.key;
             return (

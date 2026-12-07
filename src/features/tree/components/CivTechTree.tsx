@@ -124,9 +124,9 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
       {jumpSlot ? createPortal(jump, jumpSlot) : null}
       {missing.length > 0 && (
         <div className="tother" data-civ={civ.en}>
-          <p className="tother-title">其他独特/区域建筑</p>
-          <p className="tother-note">这些建筑在本文明目录中，但科技树没有对应列（没有单位或科技格子）。此处只作补充，不表示时代位置、升级线或可用性。</p>
-          <ul className="tother-list">
+          <p className="tother-title ds-title-sm">其他独特/区域建筑</p>
+          <p className="tother-note ds-muted-xs">这些建筑在本文明目录中，但科技树没有对应列（没有单位或科技格子）。此处只作补充，不表示时代位置、升级线或可用性。</p>
+          <ul className="tother-list ds-wrap ds-list-reset">
             {missing.map((b) => {
               const ident = treeNodeIdentity('b', b.id, null);
               const key = `offcolumn:${b.id}`;
@@ -150,7 +150,7 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
                   >
                     <img src={img(`buildings/${b.pic}.webp`)} alt="" width={28} height={28} />
                     <span>{b.zh}</span>
-                    {ident && <span className={`tother-kind is-${ident.group === 'unique' ? 'uq' : 'rg'}`}>{ident.label}</span>}
+                    {ident && <span className={`ds-muted-xs tother-kind is-${ident.group === 'unique' ? 'uq' : 'rg'}`}>{ident.label}</span>}
                     <span className="tother-go">{preview.touchPreferred ? '预览' : '详情'}</span>
                   </Link>
                 </li>
@@ -160,7 +160,7 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
         </div>
       )}
       {scrollState.canScrollX && (
-        <div className="civ-tt-scrollbar" data-testid="civ-tt-scrollbar">
+        <div className="civ-tt-scrollbar ds-row-wrap-between" data-testid="civ-tt-scrollbar">
           {preview.touchPreferred ? (
             <p className="civ-tt-scroll-hint">轻点图标预览，左右滑动浏览科技树。</p>
           ) : (
@@ -169,11 +169,11 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
               {scrollState.atStart ? '当前位于最左侧，右侧还有更多建筑列' : scrollState.atEnd ? '已到达最右侧' : '左右均有更多建筑列'}）
             </p>
           )}
-          <div className="civ-tt-scroll-btns">
-            <button type="button" className="civ-tt-scroll-btn" aria-label="向左滚动科技树" disabled={scrollState.atStart} onClick={() => scrollHorizontal(-1)}>
+          <div className="civ-tt-scroll-btns ds-row-sm">
+            <button type="button" className="civ-tt-scroll-btn ds-center" aria-label="向左滚动科技树" disabled={scrollState.atStart} onClick={() => scrollHorizontal(-1)}>
               <Icon name="chevron-left" />
             </button>
-            <button type="button" className="civ-tt-scroll-btn" aria-label="向右滚动科技树" disabled={scrollState.atEnd} onClick={() => scrollHorizontal(1)}>
+            <button type="button" className="civ-tt-scroll-btn ds-center" aria-label="向右滚动科技树" disabled={scrollState.atEnd} onClick={() => scrollHorizontal(1)}>
               <Icon name="chevron-right" />
             </button>
           </div>
@@ -198,7 +198,7 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
           <div className="tree" style={{ width: L.W, height: L.H }}>
             {AGE_BANDS.map(([n, r, h], i) => (
               <div key={n} className={`tband b${i}`} style={{ top: HD + r * TH, height: h * TH, width: L.W }}>
-                <span className="tband-age">
+                <span className="tband-age ds-row ds-field-label">
                   <AgeImg age={i + 1} className="tband-age-icon" draggable={false} />
                   <span aria-hidden="true">{n.replace(/时代$/, '')}</span>
                 </span>
@@ -309,10 +309,10 @@ function TreeCanvas({ trees, core, civ, cmp, jumpSlot }: { trees: Trees; core: C
 function Placeholder({ text, alert, onRetry }: { text: string; alert?: boolean; onRetry?: () => void }) {
   return (
     <div className="civ-tt-frame is-start is-end">
-      <div className="civ-tt-skel" role={alert ? 'alert' : 'status'}>
+      <div className="civ-tt-skel ds-row-between" role={alert ? 'alert' : 'status'}>
         <p>{text}</p>
         {alert && onRetry && (
-          <button type="button" className="civ-tt-retry" onClick={onRetry}>
+          <button type="button" className="civ-tt-retry ds-surface" onClick={onRetry}>
             重试科技树
           </button>
         )}
@@ -369,8 +369,8 @@ export default function CivTechTree({ civEn, resources }: { civEn: string; resou
 
   return (
     <>
-      <div className="civ-tt-head">
-        <div className="civ-tt-tools">
+      <div className="civ-tt-head ds-wrap">
+        <div className="civ-tt-tools ds-row">
           <CivPicker
             id="civ-tt-civ"
             label="换文明看科技树"
@@ -382,7 +382,7 @@ export default function CivTechTree({ civEn, resources }: { civEn: string; resou
               }
             }}
           />
-          <span className="civ-tt-cmp">
+          <span className="civ-tt-cmp ds-inline-sm">
             <CivPicker
               id="civ-tt-cmp"
               label="差异对照"
@@ -394,7 +394,7 @@ export default function CivTechTree({ civEn, resources }: { civEn: string; resou
               onChange={(en) => setCompare(!en || en === civ.en ? '' : en)}
             />
             {activeCompare && (
-              <button type="button" className="civ-tt-clear" aria-label="取消差异对照" onClick={() => setCompare('')}>
+              <button type="button" className="civ-tt-clear ds-surface ds-center" aria-label="取消差异对照" onClick={() => setCompare('')}>
                 <Icon name="x" />
               </button>
             )}
@@ -427,10 +427,10 @@ export default function CivTechTree({ civEn, resources }: { civEn: string; resou
           </button>
         </div>
       </div>
-      <div className="civ-tt-meta">
+      <div className="civ-tt-meta ds-row-wrap-between">
         <Legend mine={civ.zh} other={showTree && activeCompare ? activeCompare.zh : null} />
         {showTree ? (
-          <span className="civ-tt-hint">
+          <span className="civ-tt-hint ds-row-sm">
             <Icon name="move-horizontal" />共 <span className="num nw">{blocks!.length}</span> 列建筑，横向滚动查看
           </span>
         ) : null}

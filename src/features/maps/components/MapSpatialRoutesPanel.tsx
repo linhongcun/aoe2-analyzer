@@ -29,9 +29,9 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
   const seedLabel = formatSeedLabel(seed);
 
   return (
-    <section className="map-wb-card map-spatial-card" aria-labelledby={headId} data-testid="map-spatial-routes-panel">
-      <div className="map-wb-card-head">
-        <h5 id={headId} className="map-wb-card-title">
+    <section className="map-wb-card map-spatial-card ds-card ds-stack-md" aria-labelledby={headId} data-testid="map-spatial-routes-panel">
+      <div className="map-wb-card-head ds-row-wrap-between">
+        <h5 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="move-horizontal" className="ic map-wb-head-ic" />
           角色空间距离检视
         </h5>
@@ -51,13 +51,13 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
       </p>
 
       {caveat && (
-        <div className="map-wb-notice-bar is-info map-spatial-caveat" data-testid="map-spatial-role-caveat">
+        <div className="map-wb-notice-bar is-info map-spatial-caveat ds-row" data-testid="map-spatial-role-caveat">
           <Icon name="info" className="ic map-wb-inline-ic" />
           <span>{caveat}</span>
         </div>
       )}
 
-      <div className="map-spatial-route-list" role="group" aria-label="角色空间路段列表">
+      <div className="map-spatial-route-list ds-stack-md" role="group" aria-label="角色空间路段列表">
         {cards.map((card) => {
           const active = activeCard?.primaryRouteId === card.primaryRouteId;
           const pRange = card.primaryRoute.metric.status === 'known' ? card.primaryRoute.metric.range : null;
@@ -67,31 +67,31 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
             <button
               key={card.primaryRouteId}
               type="button"
-              className={`map-spatial-route-btn${active ? ' is-active' : ''}`}
+              className={`ds-subcard ds-stack-md map-spatial-route-btn${active ? ' is-active' : ''}`}
               aria-pressed={active}
               data-spatial-route={card.primaryRouteId}
               onClick={() => onSelectRoute(card.primaryRouteId)}
             >
-              <span className="map-spatial-route-top">
+              <span className="map-spatial-route-top ds-row-wrap-between">
                 <span className="map-spatial-route-name">{title}</span>
                 <span className={`map-wb-pill map-wb-pill-${card.relationTone} nw`}>{card.relationBadgeZh}</span>
               </span>
               {pRange && sRange && (
-                <span className="map-spatial-route-metrics">
-                  <span className="map-spatial-metric-col">
-                    <span className="map-spatial-metric-label">{card.isRelic ? '最近圣物' : '至任意墙/门'}</span>
+                <span className="map-spatial-route-metrics ds-grid-2">
+                  <span className="map-spatial-metric-col ds-stack-md">
+                    <span className="map-spatial-metric-label ds-muted-xs">{card.isRelic ? '最近圣物' : '至任意墙/门'}</span>
                     <span className="map-spatial-metric-val num nw">{formatTiles2(pRange[seed])} 格</span>
-                    <span className="map-spatial-metric-range">
+                    <span className="map-spatial-metric-range ds-muted-xs">
                       区间{' '}
                       <span className="num nw">
                         {formatTiles2(pRange.min)}–{formatTiles2(pRange.max)}
                       </span>
                     </span>
                   </span>
-                  <span className="map-spatial-metric-col">
-                    <span className="map-spatial-metric-label">{card.isRelic ? '最远圣物' : '至城门'}</span>
+                  <span className="map-spatial-metric-col ds-stack-md">
+                    <span className="map-spatial-metric-label ds-muted-xs">{card.isRelic ? '最远圣物' : '至城门'}</span>
                     <span className="map-spatial-metric-val num nw">{formatTiles2(sRange[seed])} 格</span>
-                    <span className="map-spatial-metric-range">
+                    <span className="map-spatial-metric-range ds-muted-xs">
                       区间{' '}
                       <span className="num nw">
                         {formatTiles2(sRange.min)}–{formatTiles2(sRange.max)}
@@ -106,8 +106,8 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
       </div>
 
       {activeCard && activeCard.samples.length > 0 && (
-        <div className="map-spatial-samples">
-          <div className="map-spatial-samples-head">
+        <div className="map-spatial-samples ds-stack-md">
+          <div className="map-spatial-samples-head ds-row-wrap-between">
             <span className="map-wb-label">
               当前路段逐槽实测（{activeCard.shortLabelZh} · {seedLabel}档高亮）
             </span>
@@ -123,7 +123,7 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
                     {activeCard.isRelic ? (
                       '起点槽位'
                     ) : (
-                      <span className="map-spatial-th-route">
+                      <span className="map-spatial-th-route ds-inline-wrap">
                         起点
                         <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                         目标槽位
@@ -143,7 +143,7 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
                           <span className="num">{sample.fromSlot}</span> {sample.fromRoleShort}
                         </span>
                       ) : (
-                        <span className="map-spatial-slot-pair">
+                        <span className="map-spatial-slot-pair ds-inline-wrap">
                           <span className="nw">
                             <span className="num">{sample.fromSlot}</span> {sample.fromRoleShort}
                           </span>
