@@ -255,8 +255,9 @@ export function SandboxArenaDropTab({
             <div className="sbx-arena-ledger-card">
               <span className="sbx-arena-ledger-k">行军段（理论最快 · {tierLabel}档）</span>
               <strong className="num nw">{fmt(activeLedger?.travelSeconds?.[tier])} 秒</strong>
-              <span className="sbx-ms-muted num nw">
-                {travelDistTiles != null ? `${fmt(travelDistTiles, 1)} 格` : '—'} · 村民 {fmt(activeLedger?.villagerSpeed, 2)} 格/秒
+              <span className="sbx-ms-muted">
+                <span className="num nw">{travelDistTiles != null ? `${fmt(travelDistTiles, 1)} 格` : '—'}</span> · 村民{' '}
+                <span className="num nw">{fmt(activeLedger?.villagerSpeed, 2)} 格/秒</span>
               </span>
               {activeLedger?.travelSeconds && (
                 <span className="sbx-ms-muted num nw">
@@ -279,8 +280,9 @@ export function SandboxArenaDropTab({
               <strong className="num nw">{fmt(activeLedger?.totalSeconds?.[tier])} 秒</strong>
               <span className="sbx-ms-muted num nw">实时 {fmt(activeLedger?.totalRealSeconds?.[tier])} 秒</span>
               {activeStoneShare != null && activeStoneCap != null && (
-                <span className="sbx-ms-muted num nw">
-                  占墙内名义主石（{fmtInt(activeStoneCap)} 石）{fmt(activeStoneShare * 100, 1)}%
+                <span className="sbx-ms-muted">
+                  占墙内名义主石（<span className="num nw">{fmtInt(activeStoneCap)} 石</span>）
+                  <span className="num nw">{fmt(activeStoneShare * 100, 1)}%</span>
                 </span>
               )}
             </div>
@@ -342,7 +344,9 @@ export function SandboxArenaBreachTab({
           对手（<strong>{strategy.oppCivZh}</strong>）石墙 <strong className="num nw">{fmtInt(wallBreach.wallHp)} HP</strong> · 城门{' '}
           <strong className="num nw">{fmtInt(wallBreach.gateHp)} HP</strong>
         </span>
-        <span className="sbx-ms-pill is-neutral nw">前线攻城厂距敌墙 {wsDist.status === 'known' ? `${fmt(wsDist.range[tier], 1)} 格` : '—'}（情景估算）</span>
+        <span className="sbx-ms-pill is-neutral">
+          前线攻城厂距敌墙 <span className="num nw">{wsDist.status === 'known' ? `${fmt(wsDist.range[tier], 1)} 格` : '—'}</span>（情景估算）
+        </span>
       </div>
 
       {wallBreach.defenderCaveats.length > 0 && (
@@ -443,9 +447,18 @@ export function SandboxArenaBreachTab({
                   </Link>
                 </div>
                 {row.rowKind !== 'mangonel_unavailable' && (
-                  <p className="sbx-ms-muted num nw">
-                    单价 {fmtCost(row.wall.unitCost?.cost)} · 移速 {fmt(row.wall.effectiveSpeed, 2)} 格/秒 · 单程行军{' '}
-                    {fmt(row.wall.travel?.gameSeconds?.[tier])} 秒
+                  <p className="sbx-ms-muted">
+                    <span className="nw">
+                      单价 <span className="num">{fmtCost(row.wall.unitCost?.cost)}</span>
+                    </span>{' '}
+                    ·{' '}
+                    <span className="nw">
+                      移速 <span className="num">{fmt(row.wall.effectiveSpeed, 2)} 格/秒</span>
+                    </span>{' '}
+                    ·{' '}
+                    <span className="nw">
+                      单程行军 <span className="num">{fmt(row.wall.travel?.gameSeconds?.[tier])} 秒</span>
+                    </span>
                   </p>
                 )}
                 <p className="sbx-ms-muted">{meta.note}</p>

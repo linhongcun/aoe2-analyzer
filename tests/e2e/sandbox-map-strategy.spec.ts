@@ -186,6 +186,14 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arena-drop-ledger')).toContainText('城楼造价');
     await pickCiv(page, '#tlciv', 'Spanish');
     await expect(page.getByTestId('arena-normalize-note')).toContainText('自动切换为城堡');
+    // 时代降级同步清理 rangeTechIds：帝王勾选护腕(201) -> 降回城堡 -> 再切帝王不自动复选
+    const arenaAgeGroup = page.getByRole('radiogroup', { name: '竞技场策略参照时代' });
+    await arenaAgeGroup.getByRole('radio', { name: '帝王' }).click();
+    await page.getByTestId('arena-rtech-201').click();
+    await expect(page.getByTestId('arena-rtech-201')).toHaveAttribute('aria-pressed', 'true');
+    await arenaAgeGroup.getByRole('radio', { name: '城堡' }).click();
+    await arenaAgeGroup.getByRole('radio', { name: '帝王' }).click();
+    await expect(page.getByTestId('arena-rtech-201')).toHaveAttribute('aria-pressed', 'false');
 
     // 库曼封建：拍堡锁 + 拍塔可用 + 1,080 HP 锤墙 + 禁围圣物
     await openHash('/sandbox?map=arena&bo=scouts-18&civ=Cumans', {
@@ -305,15 +313,15 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('sandbox-map-strategy')).toHaveCount(0);
   });
 
-  test('AC9：1280/390/360 浅深双主题零溢出、不折行、44px 触控盒与 Axe WCAG 2A/2AA 零违规', async ({ page, openHash }) => {
-    test.setTimeout(90_000);
-    for (const [route, readySel] of [
-      ['/sandbox?map=arabia&bo=scouts-18&civ=Franks', '[data-testid="arabia-strategy-panel"]'],
-      ['/sandbox?map=arena&bo=fast-castle-knights&civ=Spanish', '[data-testid="arena-strategy-panel"]'],
+  test('AC9：1280/390/360 浅深双主题零溢出、不折行、44px 触控盒、配色隔离与 Axe WCAG 2A/2AA 零违规', async ({ page, openHash }) => {
+    test.setTimeout(120_000);
+    for (const [route, readySel, isArena] of [
+      ['/sandbox?map=arabia&bo=scouts-18&civ=Franks', '[data-testid="arabia-strategy-panel"]', false],
+      ['/sandbox?map=arena&bo=fast-castle-knights&civ=Spanish', '[data-testid="arena-strategy-panel"]', true],
     ] as const) {
       for (const theme of ['light', 'dark'] as const) {
         for (const width of [1280, 390, 360] as const) {
-          await openHash(route, { ready: '[data-testid="sandbox-map-strategy"]', viewport: { width, height: 900 } });
+          await openHash(route, { ready: '[data-testid="sandbox-map-strategy"]', viewport: { width, height: 844 } });
           await page.evaluate((t) => {
             document.documentElement.dataset.theme = t;
           }, theme);
@@ -322,11 +330,69 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
           expect(box!.height, `${route} ${theme} ${width} toggle height`).toBeGreaterThanOrEqual(44);
           await ensureStrategyExpanded(page);
           await expect(page.locator(readySel)).toBeVisible();
+          if (width === 1280) {
+            // 预置时间线内 .sbx-ms-shell 不继承 .pane.tl 的链接蓝，且真实链接保持链接蓝
+            const colors = await page.evaluate(() => {
+              const shell = document.querySelector<HTMLElement>('[data-testid="sandbox-map-strategy"]');
+              const physLink = document.querySelector<HTMLElement>('[data-testid="sbx-ms-physical-link"]');
+              const probe = document.createElement('span');
+              probe.style.color = 'var(--color-text)';
+              document.body.appendChild(probe);
+              const expectedText = getComputedStyle(probe).color;
+              probe.style.color = 'var(--color-link)';
+              const expectedLink = getComputedStyle(probe).color;
+              probe.remove();
+              return {
+                shell: shell ? getComputedStyle(shell).color : '',
+                physLink: physLink ? getComputedStyle(physLink).color : '',
+                expectedText,
+                expectedLink,
+              };
+            });
+            expect(colors.shell, `${route} ${theme} shell text color`).toBe(colors.expectedText);
+            expect(colors.shell, `${route} ${theme} shell not link blue`).not.toBe(colors.expectedLink);
+            expect(colors.physLink, `${route} ${theme} phys link color`).toBe(colors.expectedLink);
+          }
           await expectNoHorizontalOverflow(page);
           await expectNoWrappedNums(page, '[data-testid="sandbox-map-strategy"]');
+          if (isArena && width === 360) {
+            for (const tabId of ['castle', 'breach', 'relic', 'treecut'] as const) {
+              await page.getByTestId(`arena-tab-btn-${tabId}`).click();
+              await expect(page.getByTestId(`arena-tab-${tabId}`)).toBeVisible();
+              await expectNoHorizontalOverflow(page);
+              await expectNoWrappedNums(page, '[data-testid="sandbox-map-strategy"]');
+            }
+          }
           if (width === 1280 || width === 390) {
             const axe = await new AxeBuilder({ page }).include('[data-testid="sandbox-map-strategy"]').withTags(['wcag2a', 'wcag2aa']).analyze();
             expect(axe.violations, `${route} ${theme} ${width} axe`).toEqual([]);
+          }
+        }
+      }
+    }
+
+    // 360px 窄屏专项巡检：中国（440/280/1904 三张虚线卡）与勃艮第（圣物产食胶囊）全 4 Tab 零溢出且虚线卡右框在容器内
+    for (const civ of ['Chinese', 'Burgundians'] as const) {
+      await openHash(`/sandbox?map=arena&bo=fast-castle-boom&civ=${civ}`, {
+        ready: '[data-testid="sandbox-map-strategy"]',
+        viewport: { width: 360, height: 844 },
+      });
+      await ensureStrategyExpanded(page);
+      for (const tabId of ['castle', 'breach', 'relic', 'treecut'] as const) {
+        await page.getByTestId(`arena-tab-btn-${tabId}`).click();
+        await expect(page.getByTestId(`arena-tab-${tabId}`)).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        await expectNoWrappedNums(page, '[data-testid="sandbox-map-strategy"]');
+        if (tabId === 'breach') {
+          const bounds = await page.evaluate(() => {
+            const slot = document.querySelector<HTMLElement>('[data-testid="sandbox-map-strategy"]');
+            const slotRight = slot ? slot.getBoundingClientRect().right : 0;
+            const cards = [...document.querySelectorAll<HTMLElement>('.sbx-arena-breach-card.is-dashed')];
+            return { slotRight, cardRights: cards.map((c) => c.getBoundingClientRect().right) };
+          });
+          expect(bounds.cardRights.length).toBeGreaterThan(0);
+          for (const right of bounds.cardRights) {
+            expect(right, `${civ} 360px dashed card right <= slotRight`).toBeLessThanOrEqual(bounds.slotRight + 0.5);
           }
         }
       }

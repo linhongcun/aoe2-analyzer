@@ -215,8 +215,10 @@ export function SandboxArenaRangeSection({
                         {tierLabel}档格差 {fmtSigned(marginCur)}
                       </span>
                       {marginAll && (
-                        <span className="sbx-ms-muted num nw">
-                          偏近 {fmtSigned(marginAll.max)} / 典型 {fmtSigned(marginAll.typical)} / 偏远 {fmtSigned(marginAll.min)}
+                        <span className="sbx-ms-muted">
+                          <span className="num nw">偏近 {fmtSigned(marginAll.max)}</span> /{' '}
+                          <span className="num nw">典型 {fmtSigned(marginAll.typical)}</span> /{' '}
+                          <span className="num nw">偏远 {fmtSigned(marginAll.min)}</span>
                         </span>
                       )}
                     </div>

@@ -124,10 +124,17 @@ export default function SandboxArenaStrategyPanel({
 
   // 渲染期规整 overlayBuildingId / rangeTechIds（零 useEffect setState）
   const envKey = `${civ}|${age}`;
-  if (strategy.normalizedOverlay.buildingId !== overlayBuildingId) {
-    setOverlayBuildingId(strategy.normalizedOverlay.buildingId);
-    setRangeTechIds(strategy.normalizedOverlay.techIds);
-    setNormalizeNoteState({ key: envKey, note: strategy.normalizedOverlay.autoNormalizeNote });
+  const normalizedTechIds = strategy.normalizedOverlay.techIds;
+  const techIdsChanged =
+    normalizedTechIds.length !== rangeTechIds.length || normalizedTechIds.some((id, idx) => rangeTechIds[idx] !== id);
+  if (strategy.normalizedOverlay.buildingId !== overlayBuildingId || techIdsChanged) {
+    if (strategy.normalizedOverlay.buildingId !== overlayBuildingId) {
+      setOverlayBuildingId(strategy.normalizedOverlay.buildingId);
+      setNormalizeNoteState({ key: envKey, note: strategy.normalizedOverlay.autoNormalizeNote });
+    } else if (normalizeNoteState.key !== envKey && normalizeNoteState.note !== null) {
+      setNormalizeNoteState({ key: envKey, note: null });
+    }
+    if (techIdsChanged) setRangeTechIds(normalizedTechIds);
   } else if (normalizeNoteState.key !== envKey && normalizeNoteState.note !== null) {
     setNormalizeNoteState({ key: envKey, note: null });
   }

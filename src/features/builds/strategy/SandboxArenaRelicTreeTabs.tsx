@@ -169,8 +169,9 @@ export function SandboxArenaRelicTab({
                 </strong>
               </div>
               {foodRes?.perMinute != null && foodRes.perMinute > 0 && (
-                <span className="sbx-ms-pill is-good num nw" data-testid="arena-relic-burgundian-food">
-                  勃艮第额外产食 +{fmtInt(foodRes.total)} 食（{fmt(foodRes.perMinute, 1)} 食/分）
+                <span className="sbx-ms-pill is-good" data-testid="arena-relic-burgundian-food">
+                  勃艮第额外产食 <span className="num nw">+{fmtInt(foodRes.total)} 食</span>（
+                  <span className="num nw">{fmt(foodRes.perMinute, 1)} 食/分</span>）
                 </span>
               )}
             </div>
@@ -183,8 +184,9 @@ export function SandboxArenaRelicTab({
               <strong>
                 <span className="num nw">{card.stoneWallEnclosure.tileCount} 格</span>石墙围圣物
               </strong>
-              <span className="num nw">
-                {fmt(card.stoneWallEnclosure.totalStone, 1)} 石 · 单民约 {fmt(card.stoneWallEnclosure.singleVilBuildSec, 1)} 秒
+              <span>
+                <span className="num nw">{fmt(card.stoneWallEnclosure.totalStone, 1)} 石</span> · 单民约{' '}
+                <span className="num nw">{fmt(card.stoneWallEnclosure.singleVilBuildSec, 1)} 秒</span>
               </span>
               {card.stoneWallEnclosure.civNote && <p className="sbx-ms-muted">{card.stoneWallEnclosure.civNote}</p>}
             </div>
@@ -281,8 +283,9 @@ export function SandboxArenaTreeCutTab({
                       )}
                     </div>
                     <div className="sbx-arena-cut-meta">
-                      <span className="sbx-ms-muted num nw">
-                        单价 {fmtOptCost(opt.cost)} · 移速 {fmt(opt.speed, 2)} 格/秒
+                      <span className="sbx-ms-muted">
+                        单价 <span className="num nw">{fmtOptCost(opt.cost)}</span> · 移速{' '}
+                        <span className="num nw">{fmt(opt.speed, 2)} 格/秒</span>
                       </span>
                       <Link className="sbx-ms-btn nw" to={opt.unitLink} data-testid={`arena-treecut-wiki-${opt.unitId}`}>
                         <Icon name="book-open" />
