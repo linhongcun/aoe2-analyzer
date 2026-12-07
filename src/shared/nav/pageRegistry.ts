@@ -138,7 +138,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     desc: `${__CATALOG_COUNTS__.maps} 张标准随机地图的预览、地形与特点`,
     match: /^\/maps$/, component: 'Maps',
     metaTitle: '标准随机地图',
-    metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与开局参考。',
+    metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与已建模地图物理空间模型。',
   },
   {
     key: 'bonuses', path: '/bonuses', kind: 'page', lane: 'wiki', group: 'reference',

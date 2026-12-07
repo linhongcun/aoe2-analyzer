@@ -326,3 +326,22 @@
 @media (min-width: 721px) {
   .map-guide nav.crumbs a { min-height: 0; padding-inline: 0; }
 }
+
+/* Issue 1988：页头沙盘轻入口需覆写工作区通用链接内边距，保持 44px 触控热区。 */
+.map-guide .map-workspace a.map-sandbox-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.map-guide .map-workspace a.map-sandbox-link:hover { background: var(--color-route-current); color: var(--color-on-route-current); text-decoration: underline; }
+.map-guide .map-workspace a.map-sandbox-link .ic { width: 15px; height: 15px; flex: 0 0 auto; }

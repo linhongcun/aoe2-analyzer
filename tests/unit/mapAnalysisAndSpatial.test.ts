@@ -7,12 +7,16 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error 纯 JS 分层脚本
 import { parseImports } from '../../scripts/check-layers.mjs';
-import { civs, loadCore, loadTrees, type Core } from '../../src/data';
+
+import { loadCore, loadTrees, type Core } from '../../src/data';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/mapModels';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { decodeConstruction } from '../../src/domain/construction';
 import {
   ARENA_BREACH_CANDIDATE_UNIT_IDS,
+  buildSafeConstructionLink,
+  buildSafeRelicLink,
+  buildSafeSiegeLink,
   calculateBreachLedger,
   calculateForwardDropLedger,
   calculateRelicControlLedger,
@@ -20,19 +24,17 @@ import {
   calculateSpatialRouteTravelTime,
   calculateTravelTime,
   createMapAnalysisContext,
+  dedupeDefenderCaveats,
   detectDefenderWallCaveats,
   evaluateBreachOptions,
   evaluateRangeCoverage,
   MAP_GAME_SPEED_STANDARD,
+  selectDisplayBreachRows,
+  type BreachDisplayRow,
+  type BreachRowKind,
+  type DedupedDefenderCaveat,
   type MapAnalysisContext,
 } from '../../src/domain/mapAnalysis';
-import {
-  buildSafeConstructionLink,
-  buildSafeRelicLink,
-  buildSafeSiegeLink,
-  dedupeDefenderCaveats,
-  selectDisplayBreachRows,
-} from '../../src/domain/mapAnalysisDisplay';
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';
 import {
   defaultRoleForMatchSize,
@@ -51,36 +53,29 @@ import {
 import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { decodeSiegeWithTrim, SIEGE_MANGONEL_REASON } from '../../src/domain/siege';
 import type { Trees } from '../../src/domain/types';
+
 import {
   buildMapAnalysisShareUrl,
+  buildMapSandboxHref,
   buildMapShareUrlFromSearch,
-  defaultOverlayFor,
+  canonicalizeMapSearchParams,
   MAP_ANALYSIS_CANONICAL_KEYS,
+  MAP_URL_CANONICAL_KEYS,
   parseMapAnalysisParams,
-  RESERVED_DOWNSTREAM_KEYS,
   serializeMapAnalysisParams,
 } from '../../src/features/maps/mapAnalysisParams';
 import { computeMultiTopologyLayout } from '../../src/features/maps/mapMultiTopologyLayout';
 import {
   allowedPrimaryRoutesFor,
   buildSpatialRouteCards,
-  defaultEnemyAxisRouteFor,
   defaultPrimaryRouteFor,
   extractModelReplayMatchId,
   getSpatialRoleCaveat,
-  isEnemySpatialRoute,
   normalizePrimaryRouteId,
-  resolveEnemyAxisMeta,
 } from '../../src/features/maps/mapSpatialUi';
 import { computeTopologyLayout, detectLabelOverlaps, TOPO_VIEWBOX_SIZE } from '../../src/features/maps/mapTopologyLayout';
+import { getProvenanceBadgeMeta } from '../../src/features/maps/mapWorkbenchFormat';
 import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
-import { formatCostCompact, getProvenanceBadgeMeta } from '../../src/features/maps/mapWorkbenchFormat';
-import {
-  buildMapWorkbenchViewModel,
-  legalRangeTechsFor,
-  normalizeStateWithCore,
-  toggleRangeTech,
-} from '../../src/features/maps/mapWorkbenchViewModel';
 
 let core: Core;
 let trees: Trees;
@@ -114,35 +109,157 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
     expect(calculateScoutWallReachTime(ctx, arena, { civ: 'Franks', age: 1, distanceOverride: dist(24) }).travel.status).toBe('known');
 
     // Breach ledger: Franks Castle Ram 1258 vs Age 2/3 Stone Wall 117, Cumans Feudal Ram, unavailable vs unsupported
-    const ramA2 = calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) });
-    const ramA3 = calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) });
+    const ramA2 = calculateBreachLedger(ctx, {
+      attackerCiv: 'Franks',
+      attackerAge: 3,
+      defenderAge: 2,
+      targetBuildingId: 117,
+      unitId: 1258,
+      travelDistance: dist(24),
+    });
+    const ramA3 = calculateBreachLedger(ctx, {
+      attackerCiv: 'Franks',
+      attackerAge: 3,
+      defenderAge: 3,
+      targetBuildingId: 117,
+      unitId: 1258,
+      travelDistance: dist(24),
+    });
     expect([ramA2.breachStatus, ramA3.breachStatus]).toEqual(['supported', 'supported']);
     expect(ramA3.totalSeconds!.typical).toBeGreaterThan(ramA2.totalSeconds!.typical);
-    expect(calculateBreachLedger(ctx, { attackerCiv: 'Cumans', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) }).breachStatus).toBe('supported');
-    expect(calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) }).breachStatus).toBe('unavailable');
-    expect(calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 280, travelDistance: dist(24) }).breachStatus).toBe('unsupported');
-    expect(evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) }).length).toBeGreaterThan(0);
+    expect(
+      calculateBreachLedger(ctx, { attackerCiv: 'Cumans', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) })
+        .breachStatus,
+    ).toBe('supported');
+    expect(
+      calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) })
+        .breachStatus,
+    ).toBe('unavailable');
+    expect(
+      calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 280, travelDistance: dist(24) })
+        .breachStatus,
+    ).toBe('unsupported');
+    expect(
+      evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) }).length,
+    ).toBeGreaterThan(0);
     expect(detectDefenderWallCaveats(ctx, 117, 'Byzantines', 3).length).toBeGreaterThan(0);
 
     // Range coverage 3 states (outOfRange, seedDependent, covered) & unknown distance fail-closed
     const gDist = knownDistanceFromTiles({ min: 9, typical: 10, max: 11 }, { kind: 'rms_script_bound', summary: 'gold' });
-    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Franks', age: 3, targetDistanceInsideWall: gDist })).toMatchObject({ status: 'outOfRange', effectiveRange: 8 });
-    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist }).status).toBe('seedDependent');
-    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist, wallThicknessTiles: 0 }).status).toBe('covered');
+    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Franks', age: 3, targetDistanceInsideWall: gDist })).toMatchObject({
+      status: 'outOfRange',
+      effectiveRange: 8,
+    });
+    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist }).status).toBe(
+      'seedDependent',
+    );
+    expect(
+      evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist, wallThicknessTiles: 0 })
+        .status,
+    ).toBe('covered');
     expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Franks', age: 3, targetDistanceInsideWall: unknownDist }).status).toBe('unknown');
 
     // Forward drop ledger: Franks discount vs Spanish faster build vs unknown distance fail-closed
-    const frDrop = calculateForwardDropLedger(ctx, { civ: 'Franks', age: 3, buildingId: 82, builders: 8, travelDistance: dist(48), originalTask: 'wood', gatherWalkTiles: 3 });
-    const spDrop = calculateForwardDropLedger(ctx, { civ: 'Spanish', age: 3, buildingId: 82, builders: 8, travelDistance: dist(48), originalTask: 'wood', gatherWalkTiles: 3 });
+    const frDrop = calculateForwardDropLedger(ctx, {
+      civ: 'Franks',
+      age: 3,
+      buildingId: 82,
+      builders: 8,
+      travelDistance: dist(48),
+      originalTask: 'wood',
+      gatherWalkTiles: 3,
+    });
+    const spDrop = calculateForwardDropLedger(ctx, {
+      civ: 'Spanish',
+      age: 3,
+      buildingId: 82,
+      builders: 8,
+      travelDistance: dist(48),
+      originalTask: 'wood',
+      gatherWalkTiles: 3,
+    });
     expect([frDrop.status, spDrop.status]).toEqual(['ok', 'ok']);
     expect(frDrop.effectiveBuildingCost!.Stone).toBeLessThan(650);
     expect(spDrop.buildSeconds!).toBeLessThan(frDrop.buildSeconds!);
-    expect(calculateForwardDropLedger(ctx, { civ: 'Franks', age: 3, buildingId: 82, builders: 8, travelDistance: unknownDist, originalTask: 'wood', gatherWalkTiles: 3 }).status).toBe('unknown_travel');
+    expect(
+      calculateForwardDropLedger(ctx, {
+        civ: 'Franks',
+        age: 3,
+        buildingId: 82,
+        builders: 8,
+        travelDistance: unknownDist,
+        originalTask: 'wood',
+        gatherWalkTiles: 3,
+      }).status,
+    ).toBe('unknown_travel');
 
     // Relic control ledger: 3 relics x 10 min = 900g Franks vs bad relicData fail-closed
-    const relFr = calculateRelicControlLedger(ctx, { relicData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) }, investment: { Gold: 100 } });
+    const relFr = calculateRelicControlLedger(ctx, {
+      relicData,
+      civ: 'Franks',
+      relicCount: 3,
+      holdMinutes: 10,
+      distances: { outboundToRelic: dist(20) },
+      investment: { Gold: 100 },
+    });
     expect(relFr.status === 'valid' && relFr.income.resources.Gold.total).toBeCloseTo(900, 4);
-    expect(calculateRelicControlLedger(ctx, { relicData: {} as RelicIncomeData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) } }).status).toBe('invalid');
+    const invalidRelic = calculateRelicControlLedger(ctx, {
+      relicData: {} as RelicIncomeData,
+      civ: 'Franks',
+      relicCount: 3,
+      holdMinutes: 10,
+      distances: { outboundToRelic: dist(20) },
+    });
+    expect(invalidRelic.status).toBe('invalid');
+
+    // Display helpers & safe downstream links exported from domain/mapAnalysis barrel
+    const byzWall = evaluateBreachOptions(ctx, {
+      attackerCiv: 'Franks',
+      attackerAge: 3,
+      defenderCiv: 'Byzantines',
+      defenderAge: 3,
+      targetBuildingId: 117,
+      travelDistance: dist(24),
+    });
+    const byzGate = evaluateBreachOptions(ctx, {
+      attackerCiv: 'Franks',
+      attackerAge: 3,
+      defenderCiv: 'Byzantines',
+      defenderAge: 3,
+      targetBuildingId: 487,
+      travelDistance: dist(24),
+    });
+    const dedupSingle: readonly DedupedDefenderCaveat[] = dedupeDefenderCaveats(byzWall, core.buildingById);
+    const dedupDoubled = dedupeDefenderCaveats([...byzWall, ...byzWall], core.buildingById);
+    const dedupWallAndGate = dedupeDefenderCaveats([...byzWall, ...byzGate], core.buildingById);
+    expect(dedupSingle.length).toBeGreaterThan(0);
+    expect(dedupSingle[0]!.targetLabel).toBe('石墙');
+    expect(dedupDoubled).toEqual(dedupSingle);
+    expect(dedupWallAndGate.length).toBeGreaterThan(dedupSingle.length);
+
+    const displayRows: readonly BreachDisplayRow[] = selectDisplayBreachRows(byzWall, byzGate, 3, core.unitById);
+    const displayKinds: readonly BreachRowKind[] = displayRows.map((row) => row.kind);
+    expect(displayKinds).toEqual(expect.arrayContaining(['supported', 'petard', 'mangonel_unsupported']));
+    const supportedBreach = displayRows.find((row) => row.kind === 'supported')!;
+    const unsupportedBreach = displayRows.find((row) => row.kind === 'mangonel_unsupported')!;
+    expect(supportedBreach.gate?.targetBuildingId).toBe(487);
+
+    const conLink = buildSafeConstructionLink(frDrop);
+    expect(conLink?.startsWith('/construction?')).toBe(true);
+    expect(decodeConstruction('?' + conLink!.split('?')[1]!).errors).toEqual([]);
+    expect(buildSafeConstructionLink({ ...frDrop, constructionConfig: null })).toBeNull();
+
+    const siegeLink = buildSafeSiegeLink(supportedBreach.wall);
+    expect(siegeLink?.startsWith('/siege?')).toBe(true);
+    const siegeDec = decodeSiegeWithTrim('?' + siegeLink!.split('?')[1]!, { units: core.units, buildings: core.buildings, techs: core.techs, trees });
+    expect([siegeDec.trimmedTechs, siegeDec.trimmedArmor]).toEqual([[], []]);
+    expect([buildSafeSiegeLink(unsupportedBreach.wall), buildSafeSiegeLink(null)]).toEqual([null, null]);
+
+    const relicLink = buildSafeRelicLink(relFr);
+    expect(relicLink?.startsWith('/relic-income?')).toBe(true);
+    expect(decodeRelicIncome('?' + relicLink!.split('?')[1]!).errors).toEqual([]);
+    expect([buildSafeRelicLink(invalidRelic), buildSafeRelicLink(null)]).toEqual([null, null]);
+
     expect(arena.mapId).toBe('arena');
   });
 });
@@ -150,13 +267,22 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
 describe('Multi-size spatial model, ring topology & cold-load dependency guard (#1951)', () => {
   it('validates match sizes, role normalization, 4-state resolveSpatialDistance, ring geometry & static isolation', () => {
     expect([MAP_MATCH_SIZES, Object.keys(MAP_RANKED_SIZE_SPECS).length, getMapAvailableMatchSizes('arena')]).toEqual([
-      ['1v1', '2v2', '3v3', '4v4'], 4, ['1v1', '2v2', '3v3', '4v4'],
+      ['1v1', '2v2', '3v3', '4v4'],
+      4,
+      ['1v1', '2v2', '3v3', '4v4'],
     ]);
-    expect([isMapMatchSize('4v4'), isMapMatchSize('5v5'), isMapPlayerRole('pocket'), defaultRoleForMatchSize('4v4'), hasRoleChoiceForMatchSize('2v2'), hasRoleChoiceForMatchSize('4v4')]).toEqual([
-      true, false, true, 'flank', false, true,
-    ]);
+    expect([
+      isMapMatchSize('4v4'),
+      isMapMatchSize('5v5'),
+      isMapPlayerRole('pocket'),
+      defaultRoleForMatchSize('4v4'),
+      hasRoleChoiceForMatchSize('2v2'),
+      hasRoleChoiceForMatchSize('4v4'),
+    ]).toEqual([true, false, true, 'flank', false, true]);
     expect([getAvailableRolesForMatchSize('3v3'), normalizeRoleForMatchSize('4v4', ' pocket ').role, normalizeRoleForMatchSize('1v1', 'pocket').role]).toEqual([
-      ['flank', 'pocket'], 'pocket', 'solo',
+      ['flank', 'pocket'],
+      'pocket',
+      'solo',
     ]);
 
     const rFound = resolveSpatialDistance({ mapId: 'arena', routeId: 'solo_to_enemy_wall' });
@@ -174,7 +300,12 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
     expect(spTravel.travel?.status).toBe('known');
     expect(spTravel.travel?.gameSeconds).toEqual(directTravel.gameSeconds);
 
-    for (const [sz, count] of [['1v1', 2], ['2v2', 4], ['3v3', 6], ['4v4', 8]] as const) {
+    for (const [sz, count] of [
+      ['1v1', 2],
+      ['2v2', 4],
+      ['3v3', 6],
+      ['4v4', 8],
+    ] as const) {
       const m = getMapPhysicalModel('arena', sz)!;
       expect(generateRingTopologySlots(m, { selfRole: defaultRoleForMatchSize(sz) }).slots).toHaveLength(count);
     }
@@ -194,77 +325,82 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
   });
 });
 
-describe('Map workbench URL codecs, 2D topology layouts & 56-civ safe deep links (#1867 / #1952)', () => {
-  it('enforces canonical 15-key URL roundtrip, zero-overlap layouts & 56-civ x 3-age safe downstream links', () => {
-    expect(MAP_ANALYSIS_CANONICAL_KEYS.filter((k) => RESERVED_DOWNSTREAM_KEYS.includes(k as never))).toEqual([]);
+describe('Map workbench URL codecs, 2D topology layouts & pure physical contracts (#1867 / #1952 / Issue 1988)', () => {
+  it('enforces canonical 6-key URL roundtrip, silent legacy cleanup, zero-overlap layouts & sandbox href', () => {
+    expect(MAP_ANALYSIS_CANONICAL_KEYS).toEqual(['size', 'role', 'route', 'seed', 'herd']);
+    expect(MAP_URL_CANONICAL_KEYS).toEqual(['map', ...MAP_ANALYSIS_CANONICAL_KEYS]);
     const arena1v1 = getMapPhysicalModel('arena', '1v1')!;
     const arena4v4 = getMapPhysicalModel('arena', '4v4')!;
     const parsedDef = parseMapAnalysisParams(new URLSearchParams('map=arena'));
     expect(serializeMapAnalysisParams('arena', parsedDef.state).toString()).toBe('map=arena');
     expect(buildMapAnalysisShareUrl('https://x.test/#/maps', 'arena', parsedDef.state)).toContain('/maps');
     expect(buildMapShareUrlFromSearch('https://x.test/#/maps', 'map=arena')).toContain('map=arena');
-    expect([defaultOverlayFor('Franks', 3), getProvenanceBadgeMeta('seed_measured').tone, formatCostCompact({ Stone: 488 })]).toEqual(['82', 'good', expect.stringContaining('488')]);
+    expect(getProvenanceBadgeMeta('seed_measured').tone).toBe('good');
+    expect(buildMapSandboxHref('arena', { size: '1v1', seed: 'max' })).toBe('/sandbox?map=arena&tier=max');
+    expect(buildMapSandboxHref('arena', { size: '4v4', seed: 'typical' })).toBe('/sandbox?map=arena');
 
-    // 4v4 multi-size UI helpers & topology zero label overlap
+    const legacy = canonicalizeMapSearchParams({
+      params: new URLSearchParams('map=arena&size=3v3&role=pocket&seed=min&herd=cow&civ=Franks&goldpos=forward&unknown=1'),
+      rawMap: 'arena',
+      missing: false,
+      selectedId: 'arena',
+      selectedName: '竞技场',
+      availableSizes: ['1v1', '2v2', '3v3', '4v4'],
+      isOpenMap: false,
+      hasHerdChoice: true,
+    });
+    expect(legacy.canonicalSearch).toBe('map=arena&size=3v3&role=pocket&seed=min&herd=cow');
+    expect(legacy.needsClean).toBe(true);
+    const searchNone = canonicalizeMapSearchParams({
+      params: new URLSearchParams('map=arena&civ=Franks'),
+      rawMap: 'arena',
+      missing: false,
+      selectedId: null,
+      selectedName: null,
+      availableSizes: [],
+      isOpenMap: false,
+      hasHerdChoice: false,
+    });
+    expect([searchNone.needsClean, searchNone.parsed, searchNone.canonicalSearch]).toEqual([false, null, 'map=arena&civ=Franks']);
+    const bareDesktop = canonicalizeMapSearchParams({
+      params: new URLSearchParams(),
+      rawMap: null,
+      missing: false,
+      selectedId: 'arabia',
+      selectedName: '阿拉伯半岛',
+      availableSizes: ['1v1'],
+      isOpenMap: true,
+      hasHerdChoice: true,
+    });
+    expect([bareDesktop.canonicalSearch, bareDesktop.parsed?.state.size, bareDesktop.parsed?.notices]).toEqual(['', '1v1', []]);
+
     const parsed4v4 = parseMapAnalysisParams(new URLSearchParams('map=arena&size=4v4&role=pocket'));
     expect(serializeMapAnalysisParams('arena', parsed4v4.state).toString()).toContain('size=4v4');
-    const firstRoute = allowedPrimaryRoutesFor('4v4', 'pocket')[0]!;
     expect([
       allowedPrimaryRoutesFor('4v4', 'pocket').length > 0,
       defaultPrimaryRouteFor('4v4', 'pocket') !== null,
-      defaultEnemyAxisRouteFor('4v4', 'pocket') !== null,
       normalizePrimaryRouteId('4v4', 'pocket', 'bad') === defaultPrimaryRouteFor('4v4', 'pocket'),
-      isEnemySpatialRoute(defaultEnemyAxisRouteFor('4v4', 'pocket')!),
       (getSpatialRoleCaveat('4v4', 'pocket') ?? '').length > 0,
       extractModelReplayMatchId(arena4v4) !== null,
-    ]).toEqual([true, true, true, true, true, true, true]);
-    expect(resolveEnemyAxisMeta('4v4', 'pocket', firstRoute)).toBeDefined();
+    ]).toEqual([true, true, true, true, true]);
     expect(buildSpatialRouteCards(arena4v4, 'pocket').length).toBeGreaterThan(0);
     expect(resolveMapWorkbenchCapabilities(arena4v4, getMapAvailableMatchSizes('arena')).viewMode).toBe('closed_team');
 
-    const norm = normalizeStateWithCore(parsedDef.state, core, trees, ctx.simCtx);
-    const vm = buildMapWorkbenchViewModel({ model: arena1v1, state: norm.state, analysisCtx: ctx, relicData });
-    const dedupSingle = dedupeDefenderCaveats(vm.breachWall, core.buildingById);
-    const dedupDoubled = dedupeDefenderCaveats([...vm.breachWall, ...vm.breachWall], core.buildingById);
-    expect([TOPO_VIEWBOX_SIZE > 0, selectDisplayBreachRows(vm.breachWall, vm.breachGate, norm.state.age, core.unitById).length > 0, dedupDoubled.length === dedupSingle.length]).toEqual([
-      true, true, true,
-    ]);
-    const topo = computeTopologyLayout({
-      model: arena1v1,
-      seed: norm.state.seed,
-      overlay: norm.state.overlay,
-      pos: norm.state.pos,
-      goldpos: norm.state.goldpos,
-      activeRangeTiles: vm.activeOverlayRange,
-      overlayLabel: '城堡',
-      selfStartSummary: '我方',
-      oppStartSummary: '对手',
-    });
-    expect(detectLabelOverlaps(topo.labelBoxes)).toEqual([]);
-    const multiTopo = computeMultiTopologyLayout({
-      model: arena4v4,
-      role: 'pocket',
-      activeRouteId: defaultPrimaryRouteFor('4v4', 'pocket')!,
-      seed: 'typical',
-    });
-    expect(detectLabelOverlaps(multiTopo.labelBoxes)).toEqual([]);
-    const legalTechs = legalRangeTechsFor(ctx, 82, 'Britons', 4);
-    expect(toggleRangeTech(201, [], legalTechs, core.techById)).toEqual(expect.arrayContaining([199, 200, 201]));
-
-    // Full 56-civ safe downstream links zero decode errors
-    const siegeCat = { units: core.units, buildings: core.buildings, techs: core.techs, trees };
-    for (const c of civs) {
-      const st = normalizeStateWithCore({ ...parsedDef.state, civ: c.en, age: 4 }, core, trees, ctx.simCtx).state;
-      const v = buildMapWorkbenchViewModel({ model: arena1v1, state: st, analysisCtx: ctx, relicData });
-      const conLink = buildSafeConstructionLink(v.forwardDrop);
-      if (conLink) expect(decodeConstruction('?' + conLink.split('?')[1]!).errors, c.en).toEqual([]);
-      const relLink = buildSafeRelicLink(v.relicControl);
-      if (relLink) expect(decodeRelicIncome('?' + relLink.split('?')[1]!).errors, c.en).toEqual([]);
-      for (const row of v.breachWall) {
-        const sLink = buildSafeSiegeLink(row);
-        if (sLink) {
-          const dec = decodeSiegeWithTrim('?' + sLink.split('?')[1]!, siegeCat);
-          expect([dec.trimmedTechs, dec.trimmedArmor], `${c.en}/${row.unitId}`).toEqual([[], []]);
+    expect(TOPO_VIEWBOX_SIZE).toBeGreaterThan(0);
+    for (const seed of ['min', 'typical', 'max'] as const) {
+      const topo = computeTopologyLayout({ model: arena1v1, seed });
+      expect(detectLabelOverlaps(topo.labelBoxes)).toEqual([]);
+    }
+    for (const size of ['2v2', '3v3', '4v4'] as const) {
+      const model = getMapPhysicalModel('arena', size)!;
+      for (const role of getAvailableRolesForMatchSize(size)) {
+        const routes = getSpatialRoutes(model, { role });
+        expect(routes.length).toBeGreaterThan(0);
+        for (const route of routes) {
+          for (const seed of ['min', 'typical', 'max'] as const) {
+            const multiTopo = computeMultiTopologyLayout({ model, role, activeRouteId: route.routeId, seed });
+            expect(detectLabelOverlaps(multiTopo.labelBoxes), `${size}/${role}/${route.routeId}/${seed}`).toEqual([]);
+          }
         }
       }
     }

@@ -1,29 +1,10 @@
-/* 板块一：2D 比例拓扑图 SVG、侦察控制行与射程覆盖检视面板样式（issue 1867 / issue 1908）。 */
-.map-wb-scout-row { padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
-.map-wb-scout-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: end;
-}
-.map-wb-scout-note {
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: 1.55;
-}
-@media (min-width: 721px) {
-  .map-wb-scout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .map-wb-scout-note { grid-column: 1 / -1; }
-}
-@media (min-width: 901px) {
-  .map-wb-scout-grid { grid-template-columns: 0.7fr 1.05fr 1.85fr; }
-  .map-wb-scout-note { grid-column: auto; }
-}
+/* 板块一：2D 比例拓扑图 SVG 与纯空间几何面板样式（Issue 1867 / Issue 1908 / Issue 1988）。 */
 .map-wb-spatial-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+  margin-top: var(--space-5);
 }
 .map-topo-frame {
   width: 100%;
@@ -82,12 +63,6 @@
   stroke: var(--color-surface);
   stroke-width: 0.8;
 }
-.map-topo-workshop {
-  fill: var(--color-surface);
-  stroke: var(--color-text-2);
-  stroke-width: 1.4;
-  stroke-dasharray: 2 1.5;
-}
 .map-topo-relic {
   fill: var(--color-accent);
   stroke: var(--color-surface);
@@ -115,22 +90,6 @@
   font-weight: 700;
   font-family: var(--font-num);
 }
-.map-topo-range-circle {
-  fill: var(--color-accent-soft);
-  stroke: var(--color-accent);
-  stroke-width: 2;
-  stroke-dasharray: 5 3;
-}
-.map-topo-range-circle.is-conditional {
-  fill: var(--color-warn-soft);
-  stroke: var(--color-warn);
-  stroke-dasharray: 6 4;
-}
-.map-topo-anchor-dot {
-  fill: var(--color-accent);
-  stroke: var(--color-surface);
-  stroke-width: 1.6;
-}
 .map-topo-ruler-line {
   stroke: var(--color-link);
   stroke-width: 1.4;
@@ -141,11 +100,6 @@
   fill: var(--color-text-2);
   font-size: 12px;
   font-family: var(--font-sans);
-}
-.map-topo-leader {
-  stroke: var(--color-accent);
-  stroke-width: 1.3;
-  stroke-dasharray: 3 2;
 }
 .map-topo-pill { stroke-width: 1; }
 .map-topo-pill-surface { fill: var(--color-surface); stroke: var(--color-border); }
@@ -159,6 +113,29 @@
 .map-topo-pill-text-surface { fill: var(--color-text); }
 .map-topo-pill-text-link { fill: var(--color-link); }
 .map-topo-pill-text-accent { fill: var(--color-on-accent); }
+.map-topo-key-scale {
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.map-topo-key-scale-head {
+  grid-column: 1 / -1;
+  gap: 6px var(--space-2);
+}
+.map-topo-key-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 9px 10px;
+  min-width: 0;
+}
+.map-topo-key-box strong {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
 .map-topo-legend { gap: 6px 12px; }
 .map-topo-legend li {
   display: inline-flex;
@@ -178,11 +155,6 @@
 .map-topo-swatch-stone { background: var(--res-stone); }
 .map-topo-swatch-food { background: var(--res-food); }
 .map-topo-swatch-relic { background: var(--color-accent); transform: rotate(45deg); }
-.map-topo-swatch-range {
-  border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
-  border: 1.5px dashed var(--color-accent);
-}
 .map-topo-swatch-gold-ghost, .map-topo-swatch-gold-back {
   border-radius: var(--radius-pill);
   background: var(--res-gold);
@@ -190,75 +162,10 @@
   opacity: 0.55;
 }
 
-/* 射程覆盖面板 */
-.map-range-block { gap: 6px; }
-.map-range-building-grid { gap: var(--space-2); }
-.map-range-bldg-btn {
-  min-height: 48px;
-  padding: 6px 10px;
-  color: var(--color-text);
-  text-align: left;
-}
-.map-range-bldg-btn.is-active { background: var(--color-route-current); border-color: var(--color-accent-border); }
-.map-range-bldg-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.map-range-bldg-ic {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
-}
-.map-range-bldg-ic .uico {
-  width: 26px;
-  height: 26px;
-  margin: 0;
-}
-.map-range-bldg-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.map-range-bldg-name {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  line-height: 1.25;
-}
-.map-range-bldg-sub { line-height: 1.3; }
-.map-range-tech-btn {
-  display: inline-flex;
-  min-height: 44px;
-  padding: 6px 10px;
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.map-range-tech-btn .uico {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-}
-.map-range-tech-btn.on {
-  background: var(--color-selected);
-  color: var(--color-on-selected);
-  border-color: var(--color-selected);
-}
-.map-range-summary { gap: var(--space-3); padding: 10px 12px; }
-.map-range-summary-title { font-size: var(--fs-sm); font-weight: 700; }
-.map-range-summary-val {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-text);
-}
-.map-range-target-list { gap: var(--space-2); }
-.map-range-target-row { gap: 4px; padding: 10px 12px; }
-.map-range-row-top, .map-range-row-meta { gap: 4px 10px; }
-.map-range-row-name { font-size: var(--fs-sm); font-weight: 700; }
-.map-range-subnote { margin: 0; line-height: 1.45; }
-.map-range-margin { font-size: var(--fs-xs); font-weight: 700; }
-.map-range-margin.is-good { color: var(--color-good); }
-.map-range-margin.is-warn { color: var(--color-warn); }
-.map-range-margin.is-bad { color: var(--color-bad); }
-@media (max-width: 379px) {
-  .map-range-building-grid { grid-template-columns: minmax(0, 1fr); }
-}
 @media (min-width: 901px) {
   .map-wb-spatial-grid { grid-template-columns: 1.06fr 0.94fr; }
+}
+
+@media (min-width: 901px) {
+  .map-topo-card { position: sticky; top: calc(var(--nav-h) + 12px); }
 }

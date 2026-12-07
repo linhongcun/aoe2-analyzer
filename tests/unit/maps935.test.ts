@@ -80,7 +80,7 @@ describe('地图页标记 #935 / #1757', () => {
       label: '地图',
       desc: '83 张标准随机地图的预览、地形与特点',
       metaTitle: '标准随机地图',
-      metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与开局参考。',
+      metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与已建模地图物理空间模型。',
     });
     expect(maps?.hideNav).toBeUndefined();
     const visible = PAGES.filter((item) => item.lane === 'wiki' && !item.hideNav).map((item) => item.key);
@@ -125,7 +125,7 @@ describe('地图页标记 #935 / #1757', () => {
       expect(html, id).toContain(`data-map-id="${id}"`);
       expect(overview, id).toContain('<h4>地图特点</h4>');
       expect(overview, id).toContain('<h4>地形与侦察</h4>');
-      expect(overview, id).toContain('<h4>开局参考</h4>');
+      expect(overview, id).not.toContain('<h4>开局参考</h4>');
       expect(html, id).not.toContain('资源特点');
       expect(html, id).not.toContain('码头与渔船经济');
       expect(html, id).not.toContain('入门示例文明');

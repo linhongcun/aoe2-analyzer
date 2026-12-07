@@ -6,8 +6,6 @@
 import type { MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRelationKind, MapSpatialRoute, MapSpatialRouteId } from '../../domain/mapModelTypes';
 import { getSpatialRoute, getSpatialRoutes } from '../../domain/mapSpatial';
 
-export type TeamMatchSize = Exclude<MapMatchSize, '1v1'>;
-
 export interface SpatialRouteSamplePair {
   readonly fromSlot: string;
   readonly toSlot: string;
@@ -28,14 +26,7 @@ export interface SpatialRoutePairCard {
   readonly relationKind: MapSpatialRelationKind;
   readonly relationBadgeZh: '对位敌家' | '跨侧敌家' | '己方驰援' | '公共争夺';
   readonly relationTone: 'bad' | 'warn' | 'link' | 'accent';
-  readonly isEnemyAxis: boolean;
   readonly samples: readonly SpatialRouteSamplePair[];
-}
-
-export interface EnemyReferenceAxisMeta {
-  readonly routeId: MapSpatialRouteId;
-  readonly fromLabelZh: string;
-  readonly targetAxisZh: string;
 }
 
 const PRIMARY_TO_SECONDARY: Readonly<Partial<Record<MapSpatialRouteId, MapSpatialRouteId>>> = {
@@ -74,14 +65,6 @@ const ROUTES_34_POCKET: readonly MapSpatialRouteId[] = [
   'pocket_to_relic_nearest',
 ];
 
-const ENEMY_PRIMARY_ROUTES: ReadonlySet<MapSpatialRouteId> = new Set([
-  'flank_to_direct_enemy_wall',
-  'flank_to_cross_enemy_wall',
-  'pocket_to_direct_enemy_pocket_wall',
-  'pocket_to_same_enemy_flank_wall',
-  'pocket_to_opposite_enemy_flank_wall',
-]);
-
 const ROUTE_SHORT_LABELS: Readonly<Partial<Record<MapSpatialRouteId, string>>> = {
   flank_to_direct_enemy_wall: '对位敌边',
   flank_to_ally_flank_wall: '己方另一边',
@@ -94,14 +77,6 @@ const ROUTE_SHORT_LABELS: Readonly<Partial<Record<MapSpatialRouteId, string>>> =
   pocket_to_same_enemy_flank_wall: '同侧敌边',
   pocket_to_opposite_enemy_flank_wall: '异侧敌边',
   pocket_to_relic_nearest: '中场圣物',
-};
-
-const AXIS_LABEL_ZH: Readonly<Partial<Record<MapSpatialRouteId, string>>> = {
-  flank_to_direct_enemy_wall: '对位敌边轴',
-  flank_to_cross_enemy_wall: '斜对敌边轴',
-  pocket_to_direct_enemy_pocket_wall: '对位敌内轴',
-  pocket_to_same_enemy_flank_wall: '同侧敌边轴',
-  pocket_to_opposite_enemy_flank_wall: '异侧敌边轴',
 };
 
 export function allowedPrimaryRoutesFor(size: MapMatchSize, role: MapPlayerRole): readonly MapSpatialRouteId[] {
@@ -132,38 +107,6 @@ export function normalizePrimaryRouteId(size: MapMatchSize, role: MapPlayerRole,
     return mappedPrimary;
   }
   return fallback;
-}
-
-export function isEnemySpatialRoute(routeId: MapSpatialRouteId | null | undefined): boolean {
-  if (!routeId) return false;
-  if (ENEMY_PRIMARY_ROUTES.has(routeId)) return true;
-  const primary = SECONDARY_TO_PRIMARY[routeId];
-  return primary !== undefined && ENEMY_PRIMARY_ROUTES.has(primary);
-}
-
-export function defaultEnemyAxisRouteFor(size: MapMatchSize, role: MapPlayerRole): MapSpatialRouteId | null {
-  if (size === '1v1') return null;
-  if (role === 'pocket' && (size === '3v3' || size === '4v4')) return 'pocket_to_direct_enemy_pocket_wall';
-  return 'flank_to_direct_enemy_wall';
-}
-
-export function getSpatialRouteShortLabel(routeId: MapSpatialRouteId | null | undefined): string {
-  if (!routeId) return '对位敌边';
-  const primary = SECONDARY_TO_PRIMARY[routeId] ?? routeId;
-  return ROUTE_SHORT_LABELS[primary] ?? '目标路段';
-}
-
-export function resolveEnemyAxisMeta(size: TeamMatchSize, role: MapPlayerRole, axisRouteId: MapSpatialRouteId | null): EnemyReferenceAxisMeta {
-  const fallback = defaultEnemyAxisRouteFor(size, role) ?? 'flank_to_direct_enemy_wall';
-  const candidate = axisRouteId && isEnemySpatialRoute(axisRouteId) ? (SECONDARY_TO_PRIMARY[axisRouteId] ?? axisRouteId) : fallback;
-  const allowed = allowedPrimaryRoutesFor(size, role);
-  const routeId = allowed.includes(candidate) ? candidate : fallback;
-  const roleZh = role === 'pocket' ? '内家' : '边家';
-  return {
-    routeId,
-    fromLabelZh: `${size} ${roleZh}`,
-    targetAxisZh: AXIS_LABEL_ZH[routeId] ?? '对位敌家轴',
-  };
 }
 
 function relationMetaFor(relationKind: MapSpatialRelationKind): {
@@ -235,7 +178,6 @@ export function buildSpatialRouteCards(model: MapPhysicalModel, role: MapPlayerR
       relationKind: primaryRoute.relationKind,
       relationBadgeZh: rel.badge,
       relationTone: rel.tone,
-      isEnemyAxis: ENEMY_PRIMARY_ROUTES.has(primaryRouteId),
       samples,
     });
   }
